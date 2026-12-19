@@ -13,13 +13,9 @@ import (
 // stopped behind a lock while each page went on answering: the clock
 // ran, no flight left, and nothing said why.
 func TestAWorldSaysWhenItsDayIsBehind(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	defer cancel()
-	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Warp: 60, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Stop()
+	// A clock and a log are all of a world that this needs.
+	s := &Sim{clock: &simClock{}, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	s.clock.Sync(time.Now(), 6*60, 60)
 	said := func() (float64, string) {
 		t.Helper()
 		b, err := json.Marshal(s.World())
@@ -80,13 +76,8 @@ func TestAWorldSaysWhenItsDayIsBehind(t *testing.T) {
 // on books that were part written. The hold is now taken whatever the
 // pace, and a pace set during it waits for its end.
 func TestAStoppedClockIsHeldWhileTheBooksAreWritten(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	defer cancel()
-	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Warp: 60, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Stop()
+	s := &Sim{clock: &simClock{}, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	s.clock.Sync(time.Now(), 6*60, 60)
 	if err := s.SetWarp(0); err != nil {
 		t.Fatal(err)
 	}
@@ -168,50 +159,5 @@ func TestTheClockIsHeldWhileTheDayTurns(t *testing.T) {
 	// This world writes no books at midnight: the clock runs again.
 	if _, held := s.Held(); held || s.clock.Warp() != 120 {
 		t.Errorf("after the turn: held %v, pace %d", held, s.clock.Warp())
-	}
-}
-
-// The clock stays held at the start until the day's loop is about to
-// turn. The hold used to end when the books were in, and the ledger, the
-// settlement and the billing of what was sold before the day came after
-// it and before the loop's first turn. On a world of 35,000 flights under
-// load they took 10 minutes: the clock went through 2 midnights and no
-// flight left.
-func TestTheClockWaitsAtTheStartForTheDaysLoop(t *testing.T) {
-	if testing.Short() {
-		t.Skip("boots a world")
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	defer cancel()
-	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Fill: 0.8, Warp: 60, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
-	if err != nil {
-		t.Fatal(err)
-	}
-	defer s.Stop()
-	s.clock.Sync(time.Now(), 5*60, 60) // 05:00, at 1 minute of the day a second
-	go s.FlyDay(ctx)
-	// Watch for the first moment the clock runs, and ask then whether
-	// the loop has said that it is turning.
-	deadline := time.Now().Add(60 * time.Second)
-	held := false
-	for time.Now().Before(deadline) {
-		_, h := s.Held()
-		held = held || h
-		if held && !h {
-			break
-		}
-		time.Sleep(200 * time.Microsecond)
-	}
-	if !held {
-		t.Fatal("the clock was never held while the first day's books were written")
-	}
-	if s.clock.Warp() != 60 {
-		t.Fatalf("the hold ended and the clock runs at %d", s.clock.Warp())
-	}
-	if s.loop.turned.Load() == 0 {
-		t.Error("the clock runs and the day's loop has not begun: the day goes by with no flights until it does")
-	}
-	if pos := s.clock.Pos(time.Now()); pos > 5*60+5 {
-		t.Errorf("the clock stands at %.1f when the loop begins; the day began at 300", pos)
 	}
 }

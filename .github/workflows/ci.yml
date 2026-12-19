@@ -23,7 +23,8 @@ jobs:
       - name: compile a world
         run: go run ./cmd/worldc -countries "United Kingdom,France" -carriers 6 -o /tmp/ci-world.json
       - name: test (race)
-        run: go test -race -count=1 -timeout 10m ./...
+        # internal/sim takes 6 to 10 minutes here under the race detector.
+        run: go test -race -count=1 -timeout 20m ./...
       # The fare calibration fills a world of a million bookings after 30
       # days of booking windows, the revenue management test sells a
       # carrier's flights for 38 days three times, and the market test

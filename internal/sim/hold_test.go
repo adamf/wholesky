@@ -106,10 +106,14 @@ func TestAFilledWorldFliesItsFirstDayFromTheStart(t *testing.T) {
 	defer s.Stop()
 	s.clock.Sync(time.Now(), 5*60, 600) // 05:00, at 10 hours a minute
 	go s.FlyDay(ctx)
-	// While the books are written the clock is held near 05:00. The wait
-	// is short of the day's own midnight, which holds the clock too.
+	// While the books are written the clock is held near 05:00, and it
+	// stays held until the day's loop is about to turn: the ledger, the
+	// settlement and the billing come between. On a slow machine under
+	// the race detector that is more than 20 seconds. The day's own
+	// midnight, which holds the clock too, is 114 seconds of running
+	// clock away.
 	var sawHold bool
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(90 * time.Second)
 	for time.Now().Before(deadline) {
 		if _, held := s.Held(); held {
 			if pos := s.clock.Pos(time.Now()); pos < 5*60 || pos > 5*60+15 {
@@ -129,6 +133,14 @@ func TestAFilledWorldFliesItsFirstDayFromTheStart(t *testing.T) {
 	}
 	if got := s.clock.Warp(); got != 600 {
 		t.Errorf("the pace after the books were written: %d, want 600", got)
+	}
+	// The clock is let go when the day's loop is about to turn. It used
+	// to be let go when the books were in, with the ledger, the settlement
+	// and the billing still to do before the loop's first turn. On a world
+	// of 35,000 flights under load they took 10 minutes: the clock went
+	// through 2 midnights and no flight left.
+	if s.loop.turned.Load() == 0 {
+		t.Error("the clock runs and the day's loop has not begun: the day goes by with no flights until it does")
 	}
 }
 
