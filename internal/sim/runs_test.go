@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
@@ -35,6 +36,9 @@ func TestARunFromItsStartToItsStandings(t *testing.T) {
 		s.purgeTenants(ctx, time.Now())
 		s.fillDay(ctx)
 		s.rebuildInventories(ctx)
+		// The last day's books are garbage now, and they are as large as
+		// these: this test alone took 9 GB under the race detector.
+		debug.FreeOSMemory()
 	}
 	book()
 	turn := func() {

@@ -10,6 +10,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"runtime/debug"
 	"strings"
 	"testing"
 	"time"
@@ -32,6 +33,11 @@ import (
 // cannot quietly become a Type B-only test again.
 func smallWorld(t *testing.T) *world.Manifest {
 	t.Helper()
+	// A world's books are large, and the next test makes its own. The
+	// collector is asked for them when the test is over. Left to its own
+	// time it let the tests of this package stand at 20 GB under the race
+	// detector, and a machine of 16 GB that ran them stopped answering.
+	t.Cleanup(debug.FreeOSMemory)
 	m, err := world.Compile(world.CompileOptions{
 		DataDir: "../../data", Seed: 1,
 		Countries:   []string{"United Kingdom", "France", "Germany"},
