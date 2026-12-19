@@ -67,6 +67,9 @@ system must handle.
 | `retime` by N minutes | The carrier sends ASM TIM. The systems that sold the flight move their segments to TK. The flight departs at the new time. |
 | `substitute` the aircraft | The carrier rebuilds the cabin to a smaller type and re-seats or denies passengers. It sends ASM EQT to the distribution systems. |
 | `class` closed or reopened on a flight | The carrier overrides the inventory. It sends availability status (AVS) messages as the availability changes. |
+| `authorize`, `capacity`, `lift` | The carrier holds a class's limit or a cabin's limit on a departure, over what its revenue management sets, or takes the holds off. [revenue-management.md](revenue-management.md) describes these and the 2 below. |
+| `strategy` (`protect`, `overbook`, `floor`, for a flight, a market or every flight) | The carrier leans on its revenue management until the strategy is changed: the seats held back for higher fares, the bookings taken over the seats, and the lowest class sold. |
+| `forecaster` (`policy`) | The carrier chooses how it reads its flights' booking records. |
 | `fares` multiplier, optionally a market (`from`, `to`) | From now on, the multiplier scales every fare that the carrier files, in the pricing of every distribution system on every machine. With a market, it scales only the fares of that market, in both directions. The other carriers' desks see the change at the next filing. |
 | `hedge` (`policy`, `count`, `minutes`) | The carrier fixes the price of a share of its fuel. The policy is `swap`, `cap` or `collar`. The count is the per cent of the fuel, and the minutes are the days that the hedge runs. |
 | `channel` (`choice`, `unit`, `count`) | The carrier changes how it sells. The choice is the lever: `leave` or `join` a channel, `surcharge` it by `count` cents, pay it an `override` of `count` hundredths of a percent, `webonly`, `directfirst`, `fullcontent` or `connect` with `count` 1 or 0. The unit is the channel: `ota`, `tmc` or `agency`. [business.md](business.md) describes each lever. |
@@ -121,8 +124,9 @@ what the world is and lists each page and each file of data. A bar at
 the top of each page goes to the sky, the airlines, the systems, the
 message traffic and the switch's console (`/switch/`). `/ops/` is the
 lobby. It shows the standings and lets you take a carrier. `/ops/<code>`
-is the airline's own page, with tabs for its operations centre, its
-reservations and airport systems and its run. The page shows who holds
+is the airline's own page, with tabs for its revenue management desk
+(`/rm/<code>`), its operations centre, its reservations and airport
+systems and its run. The page shows who holds
 the seat, the scorecard and the inbox with its option buttons. It shows
 each department with what the autopilot does there, what the day asks
 when you run it, and a form for each of its levers with the call that
@@ -154,6 +158,9 @@ GET  /carrier/{XX}/economy               fuel prices, hedges, the fleet, the les
 GET  /carrier/{XX}/turn?flight=&board=   the turnaround before a departure, task by task
 GET  /carrier/{XX}/finance               cash, each closed day, the trend, the orders
 GET  /carrier/{XX}/growth?from=&to=&type=&daily=   what a new service would do
+GET  /carrier/{XX}/rm?find=&limit=       the revenue management desk: the booking windows, the strategies, the departures
+GET  /carrier/{XX}/rm/flight?flight=&board=   one departure, class by class and time frame by time frame
+POST /carrier/{XX}/rm/whatif             {"protect", "overbook", "floor", a scope, "days"}: a strategy tried, no seat needed
 GET  /economy.json                       the world's date and the price of fuel
 GET  /fares.json                         the fare multipliers in force and the desks' open moves
 GET  /billing.json                       what the carriers bill each other
@@ -166,9 +173,9 @@ POST /noc/inject                         {"kind", "airport", "in", "duration", "
 **MCP**: `cmd/skyagent` wraps that API as MCP tools over stdio. The tools are
 `world`, `lobby`, `take_seat`, `carrier_state`, `flights`, `inbox`, `wait`,
 `set_department`, `decide`, `act`, `note`, `tape`, `weather`, `fares`,
-`crew`, `crew_member`, `economy`, `turnaround`, `finance`, `growth`,
-`noc`, `project`, `inject`, `pack`, `claim`, `unclaim`, `register_node`
-and `release_seat`. `wait` returns when a decision is open, so a model
+`rm`, `rm_flight`, `rm_whatif`, `crew`, `crew_member`, `economy`,
+`turnaround`, `finance`, `growth`, `noc`, `project`, `inject`, `pack`,
+`claim`, `unclaim`, `register_node` and `release_seat`. `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures. The
 descriptions of `act` and `set_department` are made from the world's
 own lists of levers and departments. A test fails when a route of the

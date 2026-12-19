@@ -17,6 +17,7 @@ import (
 	"github.com/adamf/wholesky/internal/distribution"
 	"github.com/adamf/wholesky/internal/fuel"
 	"github.com/adamf/wholesky/internal/growth"
+	"github.com/adamf/wholesky/internal/rm"
 )
 
 // What a restart must not forget. A world's books start each day clean by
@@ -44,6 +45,9 @@ type worldState struct {
 	Fares *savedFares `json:"fares,omitempty"`
 	// Policies is how each carrier sells, where somebody has changed it.
 	Policies map[string]distribution.Policy `json:"policies,omitempty"`
+	// Strategies is each carrier's revenue management plan, where its
+	// seat has set one: its strategies and its forecaster.
+	Strategies map[string]*rm.Plan `json:"strategies,omitempty"`
 }
 
 type savedFares struct {
@@ -238,6 +242,17 @@ func (s *Sim) snapshot() worldState {
 		}
 		s.commerce.mu.RUnlock()
 	}
+	s.rev.mu.RLock()
+	for code, p := range s.rev.plans {
+		if len(p.Scopes()) == 0 && p.Forecaster == "" {
+			continue
+		}
+		if st.Strategies == nil {
+			st.Strategies = map[string]*rm.Plan{}
+		}
+		st.Strategies[code] = p.Clone()
+	}
+	s.rev.mu.RUnlock()
 	return st
 }
 
@@ -358,6 +373,17 @@ func (s *Sim) restoreState(ctx context.Context) {
 		s.SetNodeURL(code, u)
 	}
 	s.loadFares(st.Fares)
+	for code, p := range st.Strategies {
+		if p == nil {
+			continue
+		}
+		s.rev.mu.Lock()
+		s.rev.plans[code] = p.Clone()
+		s.rev.mu.Unlock()
+		if method, ok := rm.MethodByName(p.Forecaster); ok && s.rm != nil && p.Forecaster != "" {
+			s.rm.SetMethod(code, method)
+		}
+	}
 	if s.commerce != nil && len(st.Policies) > 0 {
 		s.commerce.mu.Lock()
 		for code, p := range st.Policies {

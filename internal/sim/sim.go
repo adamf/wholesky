@@ -431,6 +431,9 @@ type Sim struct {
 	// fillWorkers is how many carriers' books are written at one time;
 	// zero is one for each processor.
 	fillWorkers int
+	// rev is the revenue management desk: each carrier's strategies and
+	// what its booking windows last did (revdesk.go).
+	rev revDesk
 	// ledgerFilled says the fill has just counted the carriers' books
 	// into the ledger, so the rebuild that follows need not read them.
 	ledgerFilled atomic.Bool
@@ -662,6 +665,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		s.state = &stateKeeper{path: opts.StateFile}
 	}
 	s.initRevenueMemory(opts)
+	s.initRevDesk()
 	s.Airline.OnChange = s.saveState
 	// The flight recorder: every tape line carries the sim clock, every
 	// finished run goes to the disk or the core, and the scorecard is
@@ -916,6 +920,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			CountryOf:             s.countryOf,
 			Capacity:              capacity,
 			BookingDate:           s.BookingDate,
+			Strategy:              s.strategyOfLeg,
 			MaxMessages:           tenantMaxMsgs,
 			MaxRecords:            tenantMaxRecs,
 			AVSInterval:           opts.AVSInterval,
@@ -1470,6 +1475,12 @@ func (s *Sim) fillDay(ctx context.Context) {
 	opts := s.fillOptions(day)
 	opts.Remembered = s.remembered(day)
 	opts.Done = s.filled
+	// What each flight's booking window did, for the revenue management
+	// desk.
+	s.rev.mu.Lock()
+	s.rev.window = map[string]fill.Result{}
+	s.rev.mu.Unlock()
+	opts.Each = s.windowed
 	// The carriers' books are written side by side. The sink writes one
 	// carrier's records to that carrier's store, and the ledger and the
 	// progress count have their own locks.
@@ -3777,7 +3788,7 @@ func consoleSeatScript(code string) string {
 func consoleWayBack(code string, carrier bool) string {
 	links := `[["/","← wholesky","the world's front door"]`
 	if carrier {
-		links += `,["/ops/` + code + `","` + code + `: the airline","the scorecard, the decisions and the levers"],["/noc/` + code + `","operations centre",""]`
+		links += `,["/ops/` + code + `","` + code + `: the airline","the scorecard, the decisions and the levers"],["/rm/` + code + `","revenue management",""],["/noc/` + code + `","operations centre",""]`
 	}
 	links += `]`
 	return `<script>(function(){var h=document.querySelector("header");if(!h)return;var box=document.createElement("span");box.style.cssText="display:flex;gap:12px;align-items:center;margin-right:8px;font:12px ui-monospace,Menlo,monospace";` +

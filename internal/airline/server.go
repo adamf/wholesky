@@ -209,6 +209,13 @@ type Action struct {
 	Unit   string `json:"unit,omitempty"`
 	Choice string `json:"choice,omitempty"`
 	Policy string `json:"policy,omitempty"`
+	// Protect, Overbook and Floor are a revenue management strategy: the
+	// lean on the seats held back for higher fares, the lean on the
+	// bookings taken over the seats, and the lowest class sold. A field
+	// that is not given leaves what the scope has.
+	Protect  *float64 `json:"protect,omitempty"`
+	Overbook *float64 `json:"overbook,omitempty"`
+	Floor    *string  `json:"floor,omitempty"`
 }
 
 // Field is one thing an action needs, as a form asks for it.
@@ -254,6 +261,18 @@ var Actions = []ActionInfo{
 		[]Field{fFlight, fBoard, {Name: "class", Label: "class", Hint: "K"}, {Name: "status", Label: "set it", Type: "select", Options: []string{"C", ""}}}, false},
 	{"fares", "pricing", "Move the fares", "multiplier, optionally from and to", "multiply the carrier's fares, in every market or in the one that from and to name. 0.9 is a sale, 1.2 a premium, 0 restores the filing. Fares above the filing lose price-sensitive passengers",
 		[]Field{{Name: "multiplier", Label: "multiplier", Hint: "0.95", Type: "number"}, {Name: "from", Label: "market from", Hint: "ORD", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}}, false},
+	{"authorize", "pricing", "Hold a class's limit", "flight, board, class, count", "hold a booking class's authorisation on the departure at count bookings, over what the optimiser sets: the class and every class below it may hold that many. The ladder stays nested around the hold. The hold ends with the day, or when it is lifted",
+		[]Field{fFlight, fBoard, {Name: "class", Label: "class", Hint: "K"}, {Name: "count", Label: "bookings", Hint: "20", Type: "number"}}, false},
+	{"capacity", "pricing", "Hold a cabin's limit", "flight, board, count, optionally class", "hold the bookings a cabin may take on the departure at count: over its seats is overbooking by hand, under them holds seats back. class names the cabin (Y, C or F), Y when not given. No more than a fifth over the seats",
+		[]Field{fFlight, fBoard, {Name: "count", Label: "bookings", Hint: "186", Type: "number"}, {Name: "class", Label: "cabin", Type: "select", Options: []string{"Y", "C", "F"}, Optional: true}}, false},
+	{"lift", "pricing", "Lift the holds on a flight", "flight, board", "take every hold and every forced class status off the departure, and give it back to the optimiser",
+		[]Field{fFlight, fBoard}, false},
+	{"strategy", "pricing", "Set the booking strategy", "protect, overbook or floor, for a flight (flight, board), a market (from, to) or every flight", "lean on what each flight's own record sets, from now on: for the day's selling at once and for each later day's booking window. protect multiplies the seats held back for higher fares (1 as the record sets, 0 first come first served, 1.5 half as many again). overbook multiplies the bookings taken over the seats (0 none, 1 as the record of who came sets). floor is the lowest class sold. Name a flight, or a market in both directions, or neither for all the carrier's flights; the narrowest stands. status clear takes the scope's strategy away. Try it first with the what-if of the revenue management desk",
+		[]Field{{Name: "protect", Label: "protect ×", Hint: "1.2", Type: "number", Optional: true}, {Name: "overbook", Label: "overbook ×", Hint: "1", Type: "number", Optional: true}, {Name: "floor", Label: "lowest class sold", Hint: "Q", Optional: true},
+			{Name: "from", Label: "market from", Hint: "ORD", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}, {Name: "flight", Label: "or flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true},
+			{Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
+	{"forecaster", "pricing", "Choose the forecaster", "policy", "choose how the carrier reads its flights' booking records: fare adjusted (by which class was the lowest on sale, with the marginal revenue transformation), unconstrained (each class's bookings over the time it was on sale), or sales as demand (each class's bookings as they are, which spirals down)",
+		[]Field{{Name: "policy", Label: "method", Type: "select", Options: []string{"fare adjusted", "unconstrained", "sales as demand"}}}, false},
 	{"ready", "slots", "Ask for a better slot", "flight, board", "send REA (ready) to the Network Manager and request a slot improvement",
 		[]Field{fFlight, fBoard}, false},
 	{"reserves", "crew", "Call reserves for a flight", "flight, board", "call a reserve crew for a flight whose crew has timed out, instead of cancelling the flight. The flight must leave a crew base",

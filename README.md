@@ -536,6 +536,20 @@ its jetway console. `/node/BA/` is read-only for everyone else, and the
 seat holder can book, cancel and board from it. Every run is recorded from
 take to release and plays back at `/replay/<id>`. See below.
 
+Every carrier has a revenue management desk at `/rm/<code>`. It shows
+what the booking windows of the day's flights did, and each departure
+class by class: the fare, the limit, the bookings, the forecast and the
+price of the next seat. A seat can hold a limit on a departure, or set
+a strategy for a flight, a market or the whole carrier: how many seats
+to hold back for higher fares, how far to overbook, and the lowest
+class to sell. A trial sells the next days' booking windows under the
+strategy in force and under another, from the same travellers, and
+shows the difference before the strategy is set.
+[docs/revenue-management.md](docs/revenue-management.md) is an hour as
+United's analyst, and says where the model differs from an airline's.
+
+![United's revenue management desk: what the booking windows of the day's 2,330 flights did, and a trial of 7 days with no overbooking, which loses 1.4 % of the fares](docs/the-rm-desk.jpg)
+
 Every carrier has a roster of named crew members and the labour
 agreements that they work under. The roster staffs every duty by name
 under 14 CFR 117 and 121.467, including the cumulative limits and the rest

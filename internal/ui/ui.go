@@ -66,6 +66,7 @@ type Desk struct {
 // the carrier's code where %s is.
 var Desks = []Desk{
 	{"airline", "/ops/%s", "Airline", "The scorecard, the decisions the day asks for, each department and its levers"},
+	{"rm", "/rm/%s", "Revenue management", "Each departure's classes, limits, forecast and bid price, the strategy the booking window is sold under, and a trial of another"},
 	{"noc", "/noc/%s", "Operations centre", "Weather, slots and crews, and what a disruption will cost under each recovery policy"},
 	{"console", "/node/%s/", "Reservations and airport", "The carrier's own systems: its bookings, its departures, and each message it sends and receives"},
 	{"run", "/replay/%s", "The run", "What the seat's holder decided and did, played back against the clock"},

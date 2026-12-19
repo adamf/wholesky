@@ -38,6 +38,7 @@ import (
 	"github.com/adamf/jetway/pkg/transport"
 	"github.com/adamf/jetway/pkg/typeb"
 
+	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -51,6 +52,9 @@ type link interface {
 }
 
 type Tenant struct {
+	// controller is the carrier's revenue management: the forecast and
+	// the ladder each cabin sells under.
+	controller *inventory.Controller
 	// interline offers other carriers' flights to connect onto; pendingThrough
 	// are through check-in requests awaiting their DCRCKA.
 	interline   func(f world.Flight) []world.Flight
@@ -234,6 +238,10 @@ type Options struct {
 	// Nil, or a nil answer, keeps the fixed mix: a flight that has not
 	// flown long enough to have a record.
 	Learned func(carrier, flightNum, board, off, compartment string) []inventory.ClassDemand
+	// Strategy, when set, is the carrier's analyst's standing strategy for
+	// a flight (rm.Strategy): the lean on the seats held back and the
+	// lowest class sold. The overbooking it sets comes through Authorized.
+	Strategy func(carrier, flightNum, board string) rm.Strategy
 	// Authorized, when set, is the bookings a flight's cabin may hold, as
 	// the carrier's revenue management set it from its record of who
 	// comes (internal/rm): the cabin's seats, or more where the carrier
@@ -379,12 +387,21 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	}}
 	inv.Levels = rm.Levels
 	// A cabin the carrier overbooks sells to its authorised capacity, and
-	// its ladder is nested under that.
+	// its ladder is nested under that. The limit the ladder nests under is
+	// the inventory's own, so that an analyst's hold on a cabin's capacity
+	// nests the ladder too.
 	if opts.Authorized != nil {
 		inv.Authorized = func(carrier, flightNum, wireDate, board, compartment string, seats int) int {
 			return max(seats, opts.Authorized(carrier, flightNum, board, compartment, seats))
 		}
-		rm.Authorized = inv.Authorized
+	}
+	rm.Authorized = inv.CabinLimit
+	// The analyst's standing strategy leans on each ladder the optimiser
+	// makes, for the day's own selling as for the booking window.
+	if opts.Strategy != nil {
+		rm.Adjust = func(carrier, flightNum, wireDate, board, compartment string, lv []inventory.Level) []inventory.Level {
+			return opts.Strategy(carrier, flightNum, board).Levels(lv)
+		}
 	}
 	// Network control: with the forecast in money, a connecting itinerary
 	// must pay for the seats it displaces on every leg.
@@ -470,7 +487,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 		Name: "net", Format: format, TTYAddress: opts.WatchAddress,
 	})
 	t := &Tenant{
-		Carrier: c, Gateway: gw, Store: st, Inventory: inv,
+		Carrier: c, Gateway: gw, Store: st, Inventory: inv, controller: rm,
 		flights: flights, marketed: map[string]world.Flight{}, client: client, watch: opts.WatchAddress,
 		distribution: opts.DistributionAddresses,
 		partners:     opts.PartnerAddresses, log: log, bootCtx: ctx,

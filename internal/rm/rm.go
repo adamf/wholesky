@@ -115,6 +115,8 @@ type Cabin struct {
 	shows      inventory.Shows
 	limit      int
 	limitSeats int
+	// last is the last departure's bookings by time frame and class.
+	last [][]int
 }
 
 // Memory is every flight's record.
@@ -127,8 +129,10 @@ type Memory struct {
 
 	mu     sync.RWMutex
 	cabins map[string]*Cabin
-	day    int64
-	dated  bool
+	// methods is how a carrier reads its records, where it is not Method.
+	methods map[string]inventory.Method
+	day     int64
+	dated   bool
 }
 
 // Day is the last day of the world whose booking windows the records
@@ -204,6 +208,11 @@ func (m *Memory) Len() int {
 // flights do not all try their closed classes again on one day.
 func (m *Memory) dress(h *inventory.History, key string) {
 	h.Method, h.Memory, h.Spread = m.Method, m.Departures, Spread
+	if carrier, _, ok := strings.Cut(key, "/"); ok {
+		if method, set := m.methods[carrier]; set {
+			h.Method = method
+		}
+	}
 	salt := fnv.New64a()
 	salt.Write([]byte(key))
 	h.Salt = salt.Sum64()
@@ -289,6 +298,54 @@ func (c *Cabin) Authorize(seats, slack int, deniedCost, spoiledCost float64) int
 	c.limit, c.limitSeats = limit, seats
 	c.mu.Unlock()
 	return limit
+}
+
+// Optimal is the limit Authorize would set, and sets nothing: what the
+// record of who came gives, before an analyst leans on it.
+func (c *Cabin) Optimal(seats, slack int, deniedCost, spoiledCost float64) int {
+	limit := seats
+	if mean, deviation, ok := c.ShowRate(seats); ok && deniedCost > 0 && spoiledCost > 0 {
+		limit = inventory.CostBased(seats+max(slack, 0), mean, deviation, deniedCost, spoiledCost) - max(slack, 0)
+		limit = min(max(limit, seats), seats+int(float64(seats)*Over))
+	}
+	return limit
+}
+
+// SetLimit sets how many bookings a cabin of seats may hold for the
+// booking window now to be sold: Authorize's answer with an analyst's
+// strategy applied.
+func (c *Cabin) SetLimit(seats, limit int) {
+	c.mu.Lock()
+	c.limit, c.limitSeats = max(limit, seats), seats
+	c.mu.Unlock()
+}
+
+// Curve is the cabin's record of bookings: for each time frame, the
+// seats booked in each class at a departure.
+func (c *Cabin) Curve() [][]float64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.h.Curve()
+}
+
+// Sold keeps the bookings of the cabin's last departure by time frame
+// and class, and Last gives them back. They are not in the saved record.
+func (c *Cabin) Sold(book [Frames][]int) {
+	last := make([][]int, Frames)
+	for f := range last {
+		last[f] = append([]int(nil), book[f]...)
+	}
+	c.mu.Lock()
+	c.last = last
+	c.mu.Unlock()
+}
+
+// Last is the bookings of the cabin's last departure by time frame and
+// class, or nil when this run has sold none.
+func (c *Cabin) Last() [][]int {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.last
 }
 
 // Limit is the bookings a cabin of seats seats was authorised when its
@@ -452,4 +509,33 @@ func (m *Memory) Load(path string) error {
 	m.cabins, m.day, m.dated = cabins, head.Day, head.Dated
 	m.mu.Unlock()
 	return nil
+}
+
+// SetMethod changes how one carrier reads its flights' records, from now
+// on. The records themselves are kept: each holds what any method needs.
+func (m *Memory) SetMethod(carrier string, method inventory.Method) {
+	carrier = strings.ToUpper(carrier)
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	if m.methods == nil {
+		m.methods = map[string]inventory.Method{}
+	}
+	m.methods[carrier] = method
+	for key, c := range m.cabins {
+		if strings.HasPrefix(key, carrier+"/") {
+			c.mu.Lock()
+			c.h.SetMethod(method)
+			c.mu.Unlock()
+		}
+	}
+}
+
+// MethodOf is how a carrier reads its records.
+func (m *Memory) MethodOf(carrier string) inventory.Method {
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	if method, ok := m.methods[strings.ToUpper(carrier)]; ok {
+		return method
+	}
+	return m.Method
 }

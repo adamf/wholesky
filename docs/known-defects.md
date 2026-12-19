@@ -169,6 +169,20 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   passengers come than it has seats, with a volunteer and a passenger
   turned away, and that is true on 1 date in 3. A world can now name its
   day (`-day`), and the test does.
+- **A seat could not see or steer its revenue management.** It could
+  close 1 class on 1 flight. The limits, the forecast, the overbooking
+  and the price of the next seat were not shown. A seat now has a desk
+  with all of them, holds on a class and on a cabin, a strategy for a
+  flight, a market or the carrier, and a trial of a strategy before it
+  is set.
+- **The day's forecaster expected the whole booking window again.** A
+  flight's forecast on the day took the demand of all 16 time frames as
+  still to come, though 15 of them were sold when the day was filled.
+  A flight 2 hours from its departure with 33 seats left was forecast
+  270 more passengers, and held its low classes shut all day. The day
+  is now the window's last time frame.
+- **The price of the next seat was of a class that was not on sale.**
+  It counted a class by its own limit alone. Fixed in jetway v0.1.112.
 - **Earlier the same day.** The name list carried waitlisted passengers.
   A booked passenger at a full cabin was refused and reported as a
   no-show. An aircraft change gave 2 passengers 1 seat. The scorecard
@@ -243,6 +257,18 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: selling
 
+- **A carrier's travellers are its own in the booking window.** Each
+  flight draws its own travellers. One that the carrier turns away does
+  not go to a rival. The day's own travellers compare every carrier.
+  This is the largest difference from an airline's market, and
+  [revenue-management.md](revenue-management.md) lists the others.
+- **On the day, a class that its record would close is on sale.** The
+  window's last time frame closes a class whose passengers would have
+  paid more. The day's own selling opens every class with room. The
+  rules of the low fares stop most of those sales.
+- **The board's booked count has the infants on laps in it.** It takes
+  the larger of the inventory's count and the sales ledger's, and the
+  ledger counts each passenger. About 2 in 100. Traced in a test.
 - **An infant booked on the day is not known to the airport.** A
   booking request can mark a passenger as an infant, and the mark does
   not reach the carrier. The airport then gives the infant a seat. An

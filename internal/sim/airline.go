@@ -601,6 +601,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		pos, _ := w.Clock()
 		return s.applyPolicy(ctx, code, md, s.forecast(code, pos, md), pol), nil
 	}
+	if result, done, err := w.actRevenue(code, a); done {
+		return result, err
+	}
 	if a.Kind == "channel" {
 		return s.setChannel(code, a.Choice, a.Unit, a.Count)
 	}
@@ -1103,6 +1106,28 @@ func (c *lobbyCache) Project(ctx context.Context, code string, req json.RawMessa
 		return o.Project(ctx, code, req)
 	}
 	return nil, fmt.Errorf("this world has no operations centres")
+}
+
+// The revenue management desk, as the seats' server asks for it.
+func (c *lobbyCache) RM(code, find string, limit int) (any, bool) {
+	if d, ok := c.inner.(airline.RevenueDesk); ok {
+		return d.RM(code, find, limit)
+	}
+	return nil, false
+}
+
+func (c *lobbyCache) RMFlight(code, flight, board string) (any, bool) {
+	if d, ok := c.inner.(airline.RevenueDesk); ok {
+		return d.RMFlight(code, flight, board)
+	}
+	return nil, false
+}
+
+func (c *lobbyCache) RMWhatIf(ctx context.Context, code string, req json.RawMessage) (any, error) {
+	if d, ok := c.inner.(airline.RevenueDesk); ok {
+		return d.RMWhatIf(ctx, code, req)
+	}
+	return nil, fmt.Errorf("no revenue management desk for %s here", code)
 }
 
 // Economy and Turn pass the economy through.

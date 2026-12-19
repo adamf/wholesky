@@ -576,6 +576,13 @@ func (t *Tenant) Missed() []Missed {
 // date each day, so the 2 flights have the same key, and a cancellation
 // that outlived its day closed the next day's flight with no check-in.
 func (t *Tenant) NewDay() {
+	// An analyst's hold on a class or on a cabin is for one departure.
+	// The date is sold again from here, and the holds go with the day
+	// they were set in. A cancellation ends with its day too: its
+	// classes are given back with the rest.
+	if t.Inventory != nil {
+		t.Inventory.LiftAll()
+	}
 	t.groundMu.Lock()
 	t.tracing = Tracing{}
 	t.carried = map[string]int{}

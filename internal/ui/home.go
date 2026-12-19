@@ -72,7 +72,7 @@ const HomeHTML = `<!doctype html><meta charset="utf-8"><title>wholesky</title>
 </div>
 
 <h2 id="seat">What you run when you take an airline</h2>
-<p>A seat changes nothing until you act. Each department stays on autopilot until you set it to manual. A manual department sends you a decision for each event, with the options, their costs, a default and a deadline. The levers work at any time. The operations centre shows what the autopilot knows about weather, slots and crews.</p>
+<p>A seat changes nothing until you act. Each department stays on autopilot until you set it to manual. A manual department sends you a decision for each event, with the options, their costs, a default and a deadline. The levers work at any time. The revenue management desk and the operations centre show what the autopilot knows, and let you try a change before you make it.</p>
 <table><thead><tr><th style="width:17%">department</th><th style="width:33%">what the autopilot does</th><th style="width:25%">what the day asks you</th><th>the levers</th></tr></thead><tbody id="depts"><tr><td colspan="4" class="muted">reading the departments…</td></tr></tbody></table>
 
 <h2 id="players">Add players</h2>

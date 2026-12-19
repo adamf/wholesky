@@ -161,7 +161,7 @@ function build(){
   const acts={}; (state.actions||[]).forEach(a=>{ (acts[a.department]=acts[a.department]||[]).push(a); });
   $("#depts").innerHTML=(state.departments||[]).map(d=>{
     const levers=(acts[d.key]||[]).map(a=>"<details class='lever' data-kind='"+a.Kind+"'><summary>"+esc(a.label)+"<span>"+esc(a.Needs)+"</span></summary><div class='about'>"+esc(a.About)+"</div><div class='fields'>"+a.fields.map(f=>field(a,f)).join("")+"<label>&nbsp;<button class='"+(a.danger?"danger":"primary")+" pull' data-kind='"+a.Kind+"'>"+esc(a.label)+"</button></label></div><code class='call'></code><div class='res muted'></div></details>").join("");
-    const more=d.key==="noc"||d.key==="crew"||d.key==="labour"?"<div class='more'><a href='/noc/"+CODE+"'>Open the operations centre →</a></div>":"";
+    const more=d.key==="pricing"?"<div class='more'><a href='/rm/"+CODE+"'>Open the revenue management desk →</a></div>":d.key==="noc"||d.key==="crew"||d.key==="labour"?"<div class='more'><a href='/noc/"+CODE+"'>Open the operations centre →</a></div>":"";
     return "<div class='dept' data-key='"+d.key+"'><div class='head'><em>"+esc(d.name)+"</em>"+(d.decision?"<button class='mode' data-key='"+d.key+"'>autopilot</button>":"<span class='muted'>levers only</span>")+"</div><p><b>autopilot</b>"+esc(d.autopilot)+"</p>"+(d.decision?"<p><b>asks you</b>"+esc(d.decision)+"</p>":"")+levers+more+"</div>"; }).join("");
   const byKind={}; (state.actions||[]).forEach(a=>byKind[a.Kind]=a);
   document.querySelectorAll("details.lever").forEach(det=>{ const a=byKind[det.dataset.kind]; const show=()=>{ det.querySelector(".call").textContent="POST /carrier/"+CODE+"/act  "+JSON.stringify(body(a)); }; det.addEventListener("input",show); det.addEventListener("toggle",show); });

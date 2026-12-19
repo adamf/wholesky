@@ -71,13 +71,31 @@ func TestCarriersBeginWithWhatTheirFlightsTaughtThem(t *testing.T) {
 			if got := cab.Departures(); got != 10 {
 				t.Errorf("%s%s has %d departures on record, want 10", f.Carrier, f.Number, got)
 			}
-			var toCome float64
+			// The record holds the whole booking window: about the cabin's
+			// seats in demand over its 16 time frames.
+			one := func(string) float64 { return 1 }
+			var window, onTheDay, toCome float64
+			for _, d := range cab.ToCome(0, 1, one) {
+				window += d.Mean
+			}
+			for _, d := range cab.ToCome(rm.Frames-1, 1, one) {
+				onTheDay += d.Mean
+			}
 			for _, d := range base {
 				toCome += d.Mean
 			}
 			seats := host.Cabins(f, s.capacity)["Y"]
-			if toCome < 0.2*float64(seats) || toCome > 3*float64(seats) {
-				t.Errorf("%s%s draws %.0f over its booking window for %d seats", f.Carrier, f.Number, toCome, seats)
+			if window < 0.2*float64(seats) || window > 3*float64(seats) {
+				t.Errorf("%s%s draws %.0f over its booking window for %d seats", f.Carrier, f.Number, window, seats)
+			}
+			// The day is the window's last frame. What the day's own
+			// selling still expects is that frame's demand and no more:
+			// the frames before it were sold when the day was filled.
+			if d := toCome - onTheDay; d < -0.01 || d > 0.01 {
+				t.Errorf("%s%s expects %.2f bookings on the day, and its record's last frame holds %.2f", f.Carrier, f.Number, toCome, onTheDay)
+			}
+			if toCome > 0.2*window {
+				t.Errorf("%s%s expects %.1f bookings on the day of a window that draws %.1f in all", f.Carrier, f.Number, toCome, window)
 			}
 			// The ladder the carrier's system sells under is EMSRb on the
 			// flight's record, and is not the fixed mix's ladder. It is

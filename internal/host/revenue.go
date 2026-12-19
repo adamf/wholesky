@@ -1,0 +1,222 @@
+package host
+
+import (
+	"fmt"
+	"math"
+	"strings"
+	"time"
+
+	"github.com/adamf/jetway/pkg/inventory"
+
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// A departure as the carrier's revenue management has it: each cabin's
+// seats and limit, each class's fare, authorisation and bookings, the
+// demand the forecaster still expects, and the price of the next seat.
+// It is what an analyst reads before leaning on the optimiser, and what
+// a hold on a class or on a cabin's capacity is set against.
+
+// ClassRM is one booking class of a departure.
+type ClassRM struct {
+	Class string `json:"class"`
+	// Fare is the class's fare in the leg's own market, one way, in
+	// cents: the dearest that anyone may buy. Zero is a class the carrier
+	// files no fare for there.
+	Fare int64 `json:"fare"`
+	// Authorized is the bookings the class and every class below it may
+	// hold, and Optimal what the optimiser set before an analyst's hold.
+	// Both are -1 for a class the ladder does not name.
+	Authorized int `json:"authorized"`
+	Optimal    int `json:"optimal"`
+	// Sold is the bookings in the class, and Open how many more it may
+	// take now.
+	Sold int `json:"sold"`
+	Open int `json:"open"`
+	// Status is UC when the class is forced closed. Held says the
+	// authorisation is an analyst's hold.
+	Status string `json:"status,omitempty"`
+	Held   bool   `json:"held,omitempty"`
+	// ToCome is the bookings the forecaster still expects in the class
+	// before departure, Spread their standard deviation, and Value what
+	// a seat sold to that demand is worth to the carrier, in cents.
+	ToCome float64 `json:"to_come"`
+	Spread float64 `json:"spread"`
+	Value  float64 `json:"value"`
+}
+
+// CabinRM is one cabin of a departure.
+type CabinRM struct {
+	Cabin string `json:"cabin"`
+	// Seats is the cabin's seats and Limit the bookings it may hold.
+	// Optimal is the limit before an analyst's hold.
+	Seats      int  `json:"seats"`
+	Limit      int  `json:"limit"`
+	Optimal    int  `json:"optimal"`
+	LimitHeld  bool `json:"limit_held,omitempty"`
+	Sold       int  `json:"sold"`
+	Waitlisted int  `json:"waitlisted,omitempty"`
+	// Lowest is the lowest class on sale now, empty when none is.
+	Lowest string `json:"lowest"`
+	// BidPrice is the price of the cabin's next seat, in cents: what a
+	// request must be worth to be sold. Network says the network
+	// programme set it. Otherwise it is the value of the cheapest class
+	// on sale, or of the highest class when none is.
+	BidPrice int64     `json:"bid_price"`
+	Network  bool      `json:"network,omitempty"`
+	Classes  []ClassRM `json:"classes"`
+}
+
+// classFares is each class's fare in a leg's market, one way, in cents:
+// the dearest fare of the class that anyone may buy.
+func (t *Tenant) classFares(f world.Flight) map[string]int64 {
+	out := map[string]int64{}
+	if t.tariff == nil {
+		return out
+	}
+	for _, x := range t.tariff.Fares(f.Carrier, f.From, f.To) {
+		if x.RoundTrip || x.Rule.SaturdayNight || len(x.Rule.Sale.Accounts) > 0 {
+			continue
+		}
+		if x.OneWay.Amount > out[x.Class] {
+			out[x.Class] = x.OneWay.Amount
+		}
+	}
+	return out
+}
+
+// Revenue is a departure as the carrier's revenue management has it now.
+// ok is false for a flight the carrier keeps no inventory for.
+func (t *Tenant) Revenue(f world.Flight, day time.Time) ([]CabinRM, bool) {
+	if t.Inventory == nil {
+		return nil, false
+	}
+	wire := strings.ToUpper(day.Format("02Jan"))
+	cabins, ok := t.Inventory.Departure(f.Carrier, f.Number, wire, f.From)
+	if !ok {
+		return nil, false
+	}
+	fares := t.classFares(f)
+	out := make([]CabinRM, 0, len(cabins))
+	for _, c := range cabins {
+		v := CabinRM{Cabin: c.Compartment, Seats: c.Seats, Limit: c.Limit, Optimal: c.Optimal, LimitHeld: c.LimitHeld, Sold: c.Sold, Waitlisted: c.Waitlisted}
+		forecast := map[string]inventory.ClassDemand{}
+		if t.controller != nil && t.controller.Forecast != nil {
+			for _, d := range t.controller.Forecast(f.Carrier, f.Number, wire, f.From, c.Compartment, c.Seats) {
+				forecast[d.Class] = d
+			}
+		}
+		lowest, top := math.Inf(1), 0.0
+		for i, cl := range c.Classes {
+			d := forecast[cl.Class]
+			row := ClassRM{Class: cl.Class, Fare: fares[cl.Class], Authorized: cl.Authorized, Optimal: cl.Optimal, Sold: cl.Sold, Open: cl.Open,
+				Status: cl.Status, Held: cl.Held, ToCome: math.Max(d.Mean-float64(cl.Sold), 0), Spread: d.StdDev, Value: d.Fare}
+			if row.Value == 0 {
+				row.Value = float64(row.Fare)
+			}
+			if i == 0 {
+				top = row.Value
+			}
+			if cl.Open > 0 && cl.Authorized >= 0 {
+				v.Lowest = cl.Class
+				if row.Value > 0 && row.Value < lowest {
+					lowest = row.Value
+				}
+			}
+			v.Classes = append(v.Classes, row)
+		}
+		switch bid, priced := t.BidPrice(f.Carrier, f.Number, wire, f.From, c.Compartment); {
+		case priced:
+			v.BidPrice, v.Network = int64(math.Round(bid)), true
+		case !math.IsInf(lowest, 1):
+			v.BidPrice = int64(math.Round(lowest))
+		default:
+			v.BidPrice = int64(math.Round(top))
+		}
+		out = append(out, v)
+	}
+	return out, true
+}
+
+// HoldClass holds a class's authorisation on a departure at n bookings,
+// over what the optimiser sets. A negative n lifts the hold.
+func (t *Tenant) HoldClass(f world.Flight, day time.Time, class string, n int) error {
+	if t.Inventory == nil {
+		return fmt.Errorf("%s keeps no inventory here", f.Carrier)
+	}
+	class = strings.ToUpper(strings.TrimSpace(class))
+	wire := strings.ToUpper(day.Format("02Jan"))
+	cabins, ok := t.Inventory.Departure(f.Carrier, f.Number, wire, f.From)
+	if !ok {
+		return fmt.Errorf("%s%s from %s is not in the inventory", f.Carrier, f.Number, f.From)
+	}
+	known := false
+	for _, c := range cabins {
+		for _, cl := range c.Classes {
+			if cl.Class == class && cl.Authorized >= 0 {
+				known = true
+			}
+		}
+	}
+	if !known {
+		return fmt.Errorf("class %q is not on the ladder of %s%s", class, f.Carrier, f.Number)
+	}
+	t.Inventory.SetAuthorization(f.Carrier, f.Number, wire, f.From, class, n)
+	t.Touch(f.Number, f.From)
+	return nil
+}
+
+// HoldCabin holds a cabin's authorised capacity on a departure at n
+// bookings. A negative n lifts the hold. It answers the cabin's seats.
+func (t *Tenant) HoldCabin(f world.Flight, day time.Time, cabin string, n int) (seats int, err error) {
+	if t.Inventory == nil {
+		return 0, fmt.Errorf("%s keeps no inventory here", f.Carrier)
+	}
+	cabin = strings.ToUpper(strings.TrimSpace(cabin))
+	if cabin == "" {
+		cabin = "Y"
+	}
+	wire := strings.ToUpper(day.Format("02Jan"))
+	cabins, ok := t.Inventory.Departure(f.Carrier, f.Number, wire, f.From)
+	if !ok {
+		return 0, fmt.Errorf("%s%s from %s is not in the inventory", f.Carrier, f.Number, f.From)
+	}
+	for _, c := range cabins {
+		if c.Compartment != cabin {
+			continue
+		}
+		// No hold is believed past a fifth over the seats, which is the
+		// most a record of who came is believed.
+		if n > c.Seats+c.Seats/5 {
+			return c.Seats, fmt.Errorf("cabin %s of %s%s has %d seats: a limit of %d is more than a fifth over them", cabin, f.Carrier, f.Number, c.Seats, n)
+		}
+		t.Inventory.SetCapacity(f.Carrier, f.Number, wire, f.From, cabin, n)
+		t.Touch(f.Number, f.From)
+		return c.Seats, nil
+	}
+	return 0, fmt.Errorf("%s%s has no cabin %q", f.Carrier, f.Number, cabin)
+}
+
+// LiftHolds takes every hold and every forced class status off a
+// departure, unless the flight is cancelled: a cancelled flight's
+// classes stay closed.
+func (t *Tenant) LiftHolds(f world.Flight, day time.Time) {
+	if t.Inventory == nil {
+		return
+	}
+	wire := strings.ToUpper(day.Format("02Jan"))
+	if t.isCancelled(f, day) {
+		for _, c := range []string{"F", "C", "Y"} {
+			t.Inventory.SetCapacity(f.Carrier, f.Number, wire, f.From, c, -1)
+		}
+		cabins, _ := t.Inventory.Departure(f.Carrier, f.Number, wire, f.From)
+		for _, c := range cabins {
+			for _, cl := range c.Classes {
+				t.Inventory.SetAuthorization(f.Carrier, f.Number, wire, f.From, cl.Class, -1)
+			}
+		}
+		return
+	}
+	t.Inventory.Lift(f.Carrier, f.Number, wire, f.From)
+	t.Touch(f.Number, f.From)
+}

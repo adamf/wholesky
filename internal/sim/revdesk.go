@@ -1,0 +1,885 @@
+package sim
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"math"
+	"sort"
+	"strings"
+	"sync"
+	"time"
+
+	"github.com/adamf/jetway/pkg/inventory"
+
+	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/fill"
+	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/rm"
+	"github.com/adamf/wholesky/internal/tariff"
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// The revenue management desk.
+//
+// Each carrier's revenue management runs by itself: a forecast from the
+// flight's own booking record, a ladder of class limits from the
+// forecast, a limit over the seats from the record of who came. A seat
+// used to see none of it and could close 1 class on 1 flight. The desk
+// shows a seat what the optimiser knows and gives it the levers an
+// analyst has:
+//
+//   - a hold on a class's limit or on a cabin's limit, for 1 departure;
+//   - a strategy that leans on the optimiser for a flight, a market or
+//     the whole carrier, and stands until it is changed;
+//   - the forecaster the carrier reads its records with;
+//   - a trial: the next days' booking windows sold twice from the same
+//     seeds, under the strategy in force and under another, before the
+//     other is set.
+//
+// Nearly every seat of a day is sold in its booking window, which the
+// fill sells at midnight. So a strategy acts mostly on the next day, and
+// the trial is how its effect is seen without waiting for it.
+
+type revDesk struct {
+	mu    sync.RWMutex
+	plans map[string]*rm.Plan
+	// legs is each leg's destination, by carrier, flight number without
+	// zeros, and boarding point.
+	legs map[string]string
+	// window is what each flight's booking window did when the day was
+	// last filled, by the key of legs.
+	window map[string]fill.Result
+	// trials allows one trial for a carrier at a time.
+	trials sync.Map
+}
+
+func legName(carrier, number, board string) string {
+	return carrier + "/" + strings.TrimLeft(number, "0") + "/" + board
+}
+
+// initRevDesk indexes the legs. It is called once the flights are known.
+func (s *Sim) initRevDesk() {
+	d := &s.rev
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	d.plans, d.legs, d.window = map[string]*rm.Plan{}, map[string]string{}, map[string]fill.Result{}
+	for code, fs := range s.Flights {
+		for _, f := range fs {
+			d.legs[legName(code, f.Number, f.From)] = f.To
+		}
+	}
+}
+
+// strategyFor is the strategy a flight is sold under.
+func (s *Sim) strategyFor(f world.Flight) rm.Strategy {
+	s.rev.mu.RLock()
+	defer s.rev.mu.RUnlock()
+	return s.rev.plans[f.Carrier].For(f.Number, f.From, f.To)
+}
+
+// strategyOfLeg is strategyFor for a leg named as the inventory names it.
+func (s *Sim) strategyOfLeg(carrier, number, board string) rm.Strategy {
+	s.rev.mu.RLock()
+	defer s.rev.mu.RUnlock()
+	p := s.rev.plans[carrier]
+	if p == nil {
+		return rm.Strategy{}
+	}
+	return p.For(number, board, s.rev.legs[legName(carrier, number, board)])
+}
+
+// planOf is a copy of a carrier's plan.
+func (s *Sim) planOf(carrier string) *rm.Plan {
+	s.rev.mu.RLock()
+	defer s.rev.mu.RUnlock()
+	return s.rev.plans[carrier].Clone()
+}
+
+// windowed keeps what a flight's booking window did, for the desk.
+func (s *Sim) windowed(f world.Flight, r fill.Result) {
+	s.rev.mu.Lock()
+	s.rev.window[legName(f.Carrier, f.Number, f.From)] = r
+	s.rev.mu.Unlock()
+}
+
+// revScope reads the scope an action names: a flight, a market or all the
+// carrier's flights.
+func (w seatWorld) revScope(code string, a airline.Action) (scope, words string, err error) {
+	switch {
+	case a.Flight != "":
+		f, ok := w.findFlight(code, a.Flight, a.Board)
+		if !ok {
+			return "", "", fmt.Errorf("no departure %s from %s today", a.Flight, a.Board)
+		}
+		return rm.FlightKey(f.Number, f.From), f.Carrier + strings.TrimLeft(f.Number, "0") + " from " + f.From, nil
+	case a.From != "" || a.To != "":
+		if a.From == "" || a.To == "" {
+			return "", "", fmt.Errorf("a market has 2 ends: from and to")
+		}
+		key := rm.MarketKey(a.From, a.To)
+		found := false
+		for _, f := range w.s.Flights[code] {
+			if rm.MarketKey(f.From, f.To) == key {
+				found = true
+				break
+			}
+		}
+		if !found {
+			return "", "", fmt.Errorf("%s flies nothing between %s and %s", code, strings.ToUpper(a.From), strings.ToUpper(a.To))
+		}
+		return key, "the market " + key, nil
+	}
+	return "", "every flight", nil
+}
+
+// actRevenue is the revenue management levers. done is false for a kind
+// that is not one of them.
+func (w seatWorld) actRevenue(code string, a airline.Action) (result string, done bool, err error) {
+	s := w.s
+	t := s.Tenants[code]
+	day := s.BookingDate
+	switch a.Kind {
+	case "strategy":
+		scope, words, err := w.revScope(code, a)
+		if err != nil {
+			return "", true, err
+		}
+		if strings.EqualFold(a.Status, "clear") {
+			s.rev.mu.Lock()
+			had := s.rev.plans[code] != nil && s.rev.plans[code].Clear(scope)
+			s.rev.mu.Unlock()
+			if !had {
+				return "", true, fmt.Errorf("%s has no strategy of its own to clear", words)
+			}
+			s.strategyChanged(code)
+			return "the strategy for " + words + " is cleared", true, nil
+		}
+		st := rm.Strategy{Protect: a.Protect, Overbook: a.Overbook, Floor: a.Floor}
+		if st.Floor != nil {
+			up := strings.ToUpper(strings.TrimSpace(*st.Floor))
+			st.Floor = &up
+		}
+		if st.Empty() {
+			return "", true, fmt.Errorf("a strategy sets protect, overbook or floor")
+		}
+		if err := st.Check(tariff.Ladder()); err != nil {
+			return "", true, err
+		}
+		s.rev.mu.Lock()
+		if s.rev.plans[code] == nil {
+			s.rev.plans[code] = &rm.Plan{}
+		}
+		s.rev.plans[code].Set(scope, st)
+		s.rev.mu.Unlock()
+		s.strategyChanged(code)
+		return fmt.Sprintf("%s: %s. The day's selling follows it now, and each booking window from the next midnight", words, st), true, nil
+	case "forecaster":
+		if s.rm == nil {
+			return "", true, fmt.Errorf("this world's carriers keep no record of their flights (start it with -fill)")
+		}
+		method, ok := rm.MethodByName(a.Policy)
+		if !ok {
+			return "", true, fmt.Errorf("no forecaster %q: fare adjusted, unconstrained or sales as demand", a.Policy)
+		}
+		s.rm.SetMethod(code, method)
+		s.rev.mu.Lock()
+		if s.rev.plans[code] == nil {
+			s.rev.plans[code] = &rm.Plan{}
+		}
+		s.rev.plans[code].Forecaster = rm.MethodName(method)
+		s.rev.mu.Unlock()
+		s.strategyChanged(code)
+		return code + " now reads its flights' records " + rm.MethodName(method), true, nil
+	case "authorize", "capacity", "lift":
+	default:
+		return "", false, nil
+	}
+	f, ok := w.findFlight(code, a.Flight, a.Board)
+	if !ok {
+		return "", true, fmt.Errorf("no departure %s from %s today", a.Flight, a.Board)
+	}
+	if pos, _ := w.Clock(); pos >= float64(f.DepMin+s.fate.Of(f).DepDelay) {
+		return "", true, fmt.Errorf("%s has departed", a.Flight)
+	}
+	name := f.Carrier + strings.TrimLeft(f.Number, "0")
+	switch a.Kind {
+	case "authorize":
+		if a.Class == "" {
+			return "", true, fmt.Errorf("a hold needs a class")
+		}
+		if a.Count < 0 {
+			return "", true, fmt.Errorf("a hold is of 0 bookings or more; the lift lever takes it off")
+		}
+		if err := t.HoldClass(f, day, a.Class, a.Count); err != nil {
+			return "", true, err
+		}
+		return fmt.Sprintf("%s and the classes below it may hold %d bookings on %s, until the day ends or the hold is lifted", strings.ToUpper(a.Class), a.Count, name), true, nil
+	case "capacity":
+		if a.Count <= 0 {
+			return "", true, fmt.Errorf("a cabin's limit is a number of bookings over 0")
+		}
+		seats, err := t.HoldCabin(f, day, a.Class, a.Count)
+		if err != nil {
+			return "", true, err
+		}
+		cabin := strings.ToUpper(a.Class)
+		if cabin == "" {
+			cabin = "Y"
+		}
+		return fmt.Sprintf("cabin %s of %s may hold %d bookings in its %d seats, until the day ends or the hold is lifted", cabin, name, a.Count, seats), true, nil
+	}
+	t.LiftHolds(f, day)
+	return name + " is the optimiser's again", true, nil
+}
+
+// strategyChanged tells the carrier's systems and the state file that a
+// plan changed: availability is worked out again on every flight.
+func (s *Sim) strategyChanged(code string) {
+	if t := s.Tenants[code]; t != nil {
+		for _, f := range s.Flights[code] {
+			t.Touch(f.Number, f.From)
+		}
+	}
+	s.saveState()
+}
+
+// RevFlight is one departure on the desk's list.
+type RevFlight struct {
+	Flight string `json:"flight"`
+	From   string `json:"from"`
+	To     string `json:"to"`
+	STD    string `json:"std"`
+	Status string `json:"status"`
+	// Seats, Limit and Booked are of all the cabins together.
+	Seats  int `json:"seats"`
+	Limit  int `json:"limit"`
+	Booked int `json:"booked"`
+	// Lowest is the lowest class on sale in the main cabin and BidPrice
+	// the price of its next seat, in cents.
+	Lowest   string `json:"lowest"`
+	BidPrice int64  `json:"bid_price"`
+	Revenue  int64  `json:"revenue"`
+	// Held says an analyst's hold is on the departure. Strategy is the
+	// strategy it is sold under, in words, when one is set.
+	Held     bool   `json:"held,omitempty"`
+	Strategy string `json:"strategy,omitempty"`
+}
+
+// RevMarket is one market on the desk: the carrier's flights between 2
+// airports in both directions.
+type RevMarket struct {
+	Market  string `json:"market"`
+	Flights int    `json:"flights"`
+	Seats   int    `json:"seats"`
+	Booked  int    `json:"booked"`
+	Revenue int64  `json:"revenue"`
+	// Strategy is the market's own strategy, in words, when it has one.
+	Strategy string `json:"strategy,omitempty"`
+}
+
+// RevWindow is what a set of booking windows did.
+type RevWindow struct {
+	Flights int `json:"flights"`
+	Seats   int `json:"seats"`
+	// Limit is the bookings the cabins were authorised.
+	Limit   int   `json:"limit"`
+	Booked  int   `json:"booked"`
+	Fares   int64 `json:"fares"`
+	NoShows int   `json:"no_shows"`
+	Boarded int   `json:"boarded"`
+	Denied  int   `json:"denied"`
+	Spoiled int   `json:"spoiled"`
+	// LoadFactor is the passengers who fly over the seats, and Yield the
+	// fare for each booking, in cents.
+	LoadFactor float64        `json:"load_factor"`
+	Yield      float64        `json:"yield"`
+	Classes    map[string]int `json:"classes,omitempty"`
+}
+
+func (w *RevWindow) add(r fill.Result) {
+	w.Flights++
+	w.Seats, w.Limit, w.Booked, w.Fares = w.Seats+r.Seats, w.Limit+r.Limit, w.Booked+r.Booked, w.Fares+r.Fares
+	w.NoShows, w.Boarded, w.Denied, w.Spoiled = w.NoShows+r.NoShows, w.Boarded+r.Boarded, w.Denied+r.Denied, w.Spoiled+r.Spoiled
+	if w.Classes == nil {
+		w.Classes = map[string]int{}
+	}
+	for c, n := range r.Classes {
+		w.Classes[c] += n
+	}
+}
+
+func (w *RevWindow) rates() {
+	if w.Seats > 0 {
+		w.LoadFactor = float64(w.Boarded) / float64(w.Seats)
+	}
+	if w.Booked > 0 {
+		w.Yield = float64(w.Fares) / float64(w.Booked)
+	}
+}
+
+// RevDesk is the desk's first page: the carrier's revenue management in
+// all, its strategies, its markets and a list of its departures.
+type RevDesk struct {
+	Carrier string  `json:"carrier"`
+	Clock   string  `json:"clock"`
+	Pos     float64 `json:"pos"`
+	// Memory says the carrier keeps a record of its flights, and Learned
+	// how many of its cabins sell under their own record.
+	Memory     bool   `json:"memory"`
+	Cabins     int    `json:"cabins"`
+	Learned    int    `json:"learned"`
+	Forecaster string `json:"forecaster"`
+	// Overbooks says the carrier overbooks its main cabin as a rule.
+	Overbooks bool `json:"overbooks"`
+	// Ladder is the booking classes, the highest first.
+	Ladder []string `json:"ladder"`
+	// Plan is the strategies in force, and Scopes the same in words.
+	Plan   *rm.Plan   `json:"plan"`
+	Scopes []RevScope `json:"scopes"`
+	// Window is what the booking windows of today's flights did when the
+	// day was filled. Nil when this world fills no day.
+	Window  *RevWindow  `json:"window,omitempty"`
+	Markets []RevMarket `json:"markets"`
+	Flights []RevFlight `json:"flights"`
+	// Matched is how many departures matched the search, of Of.
+	Matched int `json:"matched"`
+	Of      int `json:"of"`
+}
+
+// RevScope is one strategy of a plan.
+type RevScope struct {
+	Scope    string      `json:"scope"`
+	What     string      `json:"what"`
+	Strategy rm.Strategy `json:"strategy"`
+	Words    string      `json:"words"`
+}
+
+func scopeWords(scope string) string {
+	switch {
+	case scope == "":
+		return "every flight"
+	case strings.Contains(scope, "/"):
+		return "flight " + strings.Replace(scope, "/", " from ", 1)
+	}
+	return "market " + scope
+}
+
+// RM implements airline.RevenueDesk: the desk's first page.
+func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
+	s := w.s
+	code := strings.ToUpper(carrier)
+	t := s.Tenants[code]
+	if t == nil || t.Inventory == nil || s.External(code) {
+		return nil, false
+	}
+	pos, _ := w.Clock()
+	plan := s.planOf(code)
+	d := RevDesk{Carrier: code, Clock: hhmm(int(pos)), Pos: pos, Memory: s.rm != nil, Overbooks: rm.Overbooks(code), Ladder: tariff.Ladder(), Plan: plan,
+		Forecaster: rm.MethodName(inventory.FareAdjusted), Scopes: []RevScope{}, Markets: []RevMarket{}, Flights: []RevFlight{}}
+	if s.rm != nil {
+		d.Forecaster = rm.MethodName(s.rm.MethodOf(code))
+	}
+	for _, scope := range plan.Scopes() {
+		var st rm.Strategy
+		switch {
+		case scope == "":
+			st = plan.All
+		case strings.Contains(scope, "/"):
+			st = plan.Flights[scope]
+		default:
+			st = plan.Markets[scope]
+		}
+		d.Scopes = append(d.Scopes, RevScope{Scope: scope, What: scopeWords(scope), Strategy: st, Words: st.String()})
+	}
+	if limit <= 0 {
+		limit = 150
+	}
+	limit = min(limit, 600)
+	words := strings.Fields(strings.ToLower(find))
+	flights := append([]world.Flight(nil), s.Flights[code]...)
+	sort.Slice(flights, func(i, j int) bool {
+		if flights[i].DepMin != flights[j].DepMin {
+			return flights[i].DepMin < flights[j].DepMin
+		}
+		return flights[i].Number+flights[i].From < flights[j].Number+flights[j].From
+	})
+	markets := map[string]*RevMarket{}
+	var window RevWindow
+	s.rev.mu.RLock()
+	for _, f := range flights {
+		if r, ok := s.rev.window[legName(code, f.Number, f.From)]; ok {
+			window.add(r)
+		}
+	}
+	s.rev.mu.RUnlock()
+	if window.Flights > 0 {
+		window.rates()
+		d.Window = &window
+	}
+	d.Of = len(flights)
+	for _, f := range flights {
+		booked, seats := w.booked(f)
+		rev := s.legRevenue(f)
+		key := rm.MarketKey(f.From, f.To)
+		m := markets[key]
+		if m == nil {
+			m = &RevMarket{Market: key}
+			if st, ok := plan.Markets[key]; ok {
+				m.Strategy = st.String()
+			}
+			markets[key] = m
+		}
+		m.Flights, m.Seats, m.Booked, m.Revenue = m.Flights+1, m.Seats+seats, m.Booked+booked, m.Revenue+rev
+		if s.rm != nil {
+			for comp := range host.Cabins(f, s.capacity) {
+				if cab := s.rm.Peek(rm.Key(code, f.Number, f.From, comp)); cab != nil {
+					d.Cabins++
+					if cab.Learned() {
+						d.Learned++
+					}
+				}
+			}
+		}
+		fate := s.fate.Of(f)
+		status := w.flightStatus(f, fate, pos)
+		hay := strings.ToLower(f.Carrier + f.Number + " " + f.Carrier + strings.TrimLeft(f.Number, "0") + " " + f.From + " " + f.To + " " + key + " " + status)
+		match := true
+		for _, word := range words {
+			if !strings.Contains(hay, word) {
+				match = false
+			}
+		}
+		// With no search the list is the flights still to leave.
+		if len(words) == 0 && (status == "departed" || status == "landed" || status == "cancelled") {
+			match = false
+		}
+		if !match {
+			continue
+		}
+		d.Matched++
+		if len(d.Flights) >= limit {
+			continue
+		}
+		row := RevFlight{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), Status: status, Seats: seats, Limit: seats, Booked: booked, Revenue: rev}
+		if st := plan.For(f.Number, f.From, f.To); !st.Empty() {
+			row.Strategy = st.String()
+		}
+		if cabins, ok := t.Revenue(f, s.BookingDate); ok {
+			row.Limit = 0
+			for _, c := range cabins {
+				row.Limit += c.Limit
+				row.Held = row.Held || c.LimitHeld
+				for _, cl := range c.Classes {
+					row.Held = row.Held || cl.Held || cl.Status != ""
+				}
+				if c.Cabin == "Y" || len(cabins) == 1 {
+					row.Lowest, row.BidPrice = c.Lowest, c.BidPrice
+				}
+			}
+		}
+		d.Flights = append(d.Flights, row)
+	}
+	for _, m := range markets {
+		d.Markets = append(d.Markets, *m)
+	}
+	sort.Slice(d.Markets, func(i, j int) bool {
+		if d.Markets[i].Seats != d.Markets[j].Seats {
+			return d.Markets[i].Seats > d.Markets[j].Seats
+		}
+		return d.Markets[i].Market < d.Markets[j].Market
+	})
+	if len(d.Markets) > 60 {
+		d.Markets = d.Markets[:60]
+	}
+	return d, true
+}
+
+// RevFrame is one time frame of a cabin's booking window.
+type RevFrame struct {
+	// From is the fewest days before departure in the frame.
+	From int `json:"from"`
+	// Record is the seats the record's departures booked in the frame,
+	// by class in the ladder's order, and Last what this departure
+	// booked. Last is nil when this run did not sell the window.
+	Record []float64 `json:"record"`
+	Last   []int     `json:"last,omitempty"`
+	// Protect is the seats the record holds back from each class at the
+	// frame's start, with the strategy applied, and Closed the classes it
+	// does not put on sale in the frame.
+	Protect []float64 `json:"protect"`
+	Closed  []bool    `json:"closed"`
+}
+
+// RevCabin is one cabin on a flight's page: the inventory now, who comes,
+// and the booking window frame by frame.
+type RevCabin struct {
+	host.CabinRM
+	// Departures is how many departures the cabin's record holds, and
+	// Learned says its limits come from the record.
+	Departures int  `json:"departures"`
+	Learned    bool `json:"learned"`
+	// ShowRate is the share of the booked passengers who come, with its
+	// deviation from one departure to the next, when the record has them.
+	ShowRate      float64 `json:"show_rate"`
+	ShowDeviation float64 `json:"show_deviation"`
+	ShowKnown     bool    `json:"show_known"`
+	// ExpectedDenied and ExpectedSpoiled are the passengers with no seat
+	// and the seats left empty that the cabin's limit is expected to
+	// give, by the record of who came.
+	ExpectedDenied  float64 `json:"expected_denied"`
+	ExpectedSpoiled float64 `json:"expected_spoiled"`
+	// Ladder is the cabin's classes, the highest first, for the frames.
+	Ladder []string   `json:"ladder"`
+	Frames []RevFrame `json:"frames"`
+}
+
+// RevDeparture is a flight's page on the desk.
+type RevDeparture struct {
+	Flight string `json:"flight"`
+	From   string `json:"from"`
+	To     string `json:"to"`
+	STD    string `json:"std"`
+	Status string `json:"status"`
+	Clock  string `json:"clock"`
+	// Strategy is the strategy the flight is sold under, in force and in
+	// words, and Sources the scopes it comes from.
+	Strategy rm.Strategy `json:"strategy"`
+	Words    string      `json:"words"`
+	Sources  []string    `json:"sources"`
+	Cabins   []RevCabin  `json:"cabins"`
+	// Window is what the flight's booking window did when the day was
+	// filled.
+	Window  *RevWindow `json:"window,omitempty"`
+	Revenue int64      `json:"revenue"`
+}
+
+// RMFlight implements airline.RevenueDesk: one departure.
+func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
+	s := w.s
+	code := strings.ToUpper(carrier)
+	t := s.Tenants[code]
+	if t == nil || t.Inventory == nil || s.External(code) {
+		return nil, false
+	}
+	f, ok := w.findFlight(code, flight, board)
+	if !ok {
+		return nil, false
+	}
+	cabins, ok := t.Revenue(f, s.BookingDate)
+	if !ok {
+		return nil, false
+	}
+	pos, _ := w.Clock()
+	plan := s.planOf(code)
+	st := plan.For(f.Number, f.From, f.To)
+	out := RevDeparture{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), Status: w.flightStatus(f, s.fate.Of(f), pos), Clock: hhmm(int(pos)),
+		Strategy: st, Words: st.String(), Sources: []string{}, Revenue: s.legRevenue(f)}
+	if !plan.All.Empty() {
+		out.Sources = append(out.Sources, "every flight: "+plan.All.String())
+	}
+	if m, ok := plan.Markets[rm.MarketKey(f.From, f.To)]; ok {
+		out.Sources = append(out.Sources, "market "+rm.MarketKey(f.From, f.To)+": "+m.String())
+	}
+	if fl, ok := plan.Flights[rm.FlightKey(f.Number, f.From)]; ok {
+		out.Sources = append(out.Sources, "this flight: "+fl.String())
+	}
+	s.rev.mu.RLock()
+	if r, ok := s.rev.window[legName(code, f.Number, f.From)]; ok {
+		win := RevWindow{}
+		win.add(r)
+		win.rates()
+		out.Window = &win
+	}
+	s.rev.mu.RUnlock()
+	for _, c := range cabins {
+		rc := RevCabin{CabinRM: c, Frames: []RevFrame{}, Ladder: []string{}}
+		for _, cl := range c.Classes {
+			if cl.Authorized >= 0 {
+				rc.Ladder = append(rc.Ladder, cl.Class)
+			}
+		}
+		var cab *rm.Cabin
+		if s.rm != nil {
+			cab = s.rm.Peek(rm.Key(code, f.Number, f.From, c.Cabin))
+		}
+		if cab != nil {
+			rc.Departures, rc.Learned = cab.Departures(), cab.Learned()
+			if mean, dev, ok := cab.ShowRate(c.Seats); ok {
+				rc.ShowRate, rc.ShowDeviation, rc.ShowKnown = mean, dev, true
+				rc.ExpectedDenied, rc.ExpectedSpoiled = inventory.Expected(c.Seats, c.Limit, mean, dev)
+			}
+			rc.Ladder = cab.Classes()
+			fares := map[string]float64{}
+			top := 0.0
+			for _, cl := range c.Classes {
+				fares[cl.Class] = float64(cl.Fare)
+			}
+			if len(rc.Ladder) > 0 {
+				top = fares[rc.Ladder[0]]
+			}
+			share := func(class string) float64 {
+				if top <= 0 {
+					return tariff.Share(class)
+				}
+				return fares[class] / top
+			}
+			curve, last := cab.Curve(), cab.Last()
+			for fr := 0; fr < rm.Frames; fr++ {
+				row := RevFrame{From: rm.FrameFrom(fr), Record: curve[fr], Protect: make([]float64, len(rc.Ladder)), Closed: make([]bool, len(rc.Ladder))}
+				if last != nil {
+					row.Last = last[fr]
+				}
+				if rc.Learned {
+					for k, ctl := range cab.Controls(fr, 1, share) {
+						row.Protect[k] = math.Round(st.Held(ctl.Protect)*10) / 10
+						row.Closed[k] = ctl.Closed || st.Below(ctl.Class, rc.Ladder)
+					}
+				}
+				rc.Frames = append(rc.Frames, row)
+			}
+		}
+		out.Cabins = append(out.Cabins, rc)
+	}
+	return out, true
+}
+
+// RevTrialRequest asks for a trial of a strategy.
+type RevTrialRequest struct {
+	// Protect, Overbook and Floor are the strategy to try, laid over the
+	// one in force for the scope. Clear tries the scope with no strategy
+	// of its own.
+	Protect  *float64 `json:"protect,omitempty"`
+	Overbook *float64 `json:"overbook,omitempty"`
+	Floor    *string  `json:"floor,omitempty"`
+	Clear    bool     `json:"clear,omitempty"`
+	// The scope: a flight, a market, or neither for every flight.
+	Flight string `json:"flight,omitempty"`
+	Board  string `json:"board,omitempty"`
+	From   string `json:"from,omitempty"`
+	To     string `json:"to,omitempty"`
+	// Days is how many days' booking windows are sold, 5 when not given
+	// and 30 at most.
+	Days int `json:"days,omitempty"`
+}
+
+// RevTrial is a strategy tried: the same days' booking windows sold
+// under the strategy in force and under the other.
+type RevTrial struct {
+	Carrier string `json:"carrier"`
+	Scope   string `json:"scope"`
+	What    string `json:"what"`
+	Days    int    `json:"days"`
+	// Now and Tried are the strategies of the scope, in words.
+	Now   string `json:"now"`
+	Tried string `json:"tried"`
+	// Carrier-wide, a day's average under each. Flights and the counts
+	// are for 1 day.
+	InForce RevWindow `json:"in_force"`
+	Trial   RevWindow `json:"trial"`
+	// The same for the flights of the scope alone, when it is not every
+	// flight.
+	ScopeInForce *RevWindow `json:"scope_in_force,omitempty"`
+	ScopeTrial   *RevWindow `json:"scope_trial,omitempty"`
+	// Fares is the change in a day's fares, the trial less the strategy
+	// in force, with the standard error of the mean over the days. Net
+	// is the same after each denied boarding is counted at DeniedCost
+	// average fares, which is how the carrier sets its own limits.
+	Fares      RevDelta `json:"fares"`
+	Net        RevDelta `json:"net"`
+	DeniedCost float64  `json:"denied_cost"`
+	Took       string   `json:"took"`
+	Note       string   `json:"note"`
+}
+
+// RevDelta is a difference between 2 arms of a trial, in cents a day.
+type RevDelta struct {
+	Mean float64 `json:"mean"`
+	SE   float64 `json:"se"`
+	// Share is the mean as a share of the arm in force.
+	Share float64 `json:"share"`
+}
+
+func delta(diffs []float64, base float64) RevDelta {
+	n := float64(len(diffs))
+	if n == 0 {
+		return RevDelta{}
+	}
+	var sum float64
+	for _, d := range diffs {
+		sum += d
+	}
+	mean := sum / n
+	var ss float64
+	for _, d := range diffs {
+		ss += (d - mean) * (d - mean)
+	}
+	out := RevDelta{Mean: mean}
+	if n > 1 {
+		out.SE = math.Sqrt(ss/(n-1)) / math.Sqrt(n)
+	}
+	if base != 0 {
+		out.Share = mean / base
+	}
+	return out
+}
+
+// RMWhatIf implements airline.RevenueDesk: a strategy tried on the
+// carrier's next booking windows before it is set.
+func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMessage) (any, error) {
+	s := w.s
+	code := strings.ToUpper(carrier)
+	if s.Tenants[code] == nil || s.External(code) {
+		return nil, fmt.Errorf("this machine does not run %s", code)
+	}
+	if s.rm == nil || s.fill <= 0 {
+		return nil, fmt.Errorf("this world sells no booking windows to try a strategy on (start it with -fill)")
+	}
+	var req RevTrialRequest
+	if len(raw) > 0 {
+		if err := json.Unmarshal(raw, &req); err != nil {
+			return nil, fmt.Errorf("malformed request: %w", err)
+		}
+	}
+	a := airline.Action{Flight: req.Flight, Board: req.Board, From: req.From, To: req.To}
+	scope, words, err := w.revScope(code, a)
+	if err != nil {
+		return nil, err
+	}
+	st := rm.Strategy{Protect: req.Protect, Overbook: req.Overbook, Floor: req.Floor}
+	if st.Floor != nil {
+		up := strings.ToUpper(strings.TrimSpace(*st.Floor))
+		st.Floor = &up
+	}
+	if st.Empty() && !req.Clear {
+		return nil, fmt.Errorf("a trial tries protect, overbook or floor, or clear")
+	}
+	if err := st.Check(tariff.Ladder()); err != nil {
+		return nil, err
+	}
+	days := req.Days
+	if days <= 0 {
+		days = 5
+	}
+	days = min(days, 30)
+	if _, busy := s.rev.trials.LoadOrStore(code, true); busy {
+		return nil, fmt.Errorf("a trial for %s is running; wait for it", code)
+	}
+	defer s.rev.trials.Delete(code)
+
+	inForce := s.planOf(code)
+	tried := inForce.Clone()
+	if req.Clear {
+		tried.Clear(scope)
+	}
+	if !st.Empty() {
+		tried.Set(scope, st)
+	}
+	inScope := func(f world.Flight) bool {
+		switch {
+		case scope == "":
+			return true
+		case strings.Contains(scope, "/"):
+			return rm.FlightKey(f.Number, f.From) == scope
+		}
+		return rm.MarketKey(f.From, f.To) == scope
+	}
+	sub := &world.Manifest{Flights: append([]world.Flight(nil), s.Flights[code]...)}
+	if s.Manifest != nil {
+		sub.Airports, sub.Carriers = s.Manifest.Airports, s.Manifest.Carriers
+	}
+	started := time.Now()
+	type arm struct {
+		all, scope RevWindow
+		fares      []float64
+		net        []float64
+	}
+	run := func(plan *rm.Plan) (arm, error) {
+		var out arm
+		today := s.today()
+		for d := 1; d <= days; d++ {
+			if err := ctx.Err(); err != nil {
+				return out, err
+			}
+			opts := s.fillOptions(today + int64(d))
+			opts.Dry, opts.Trial, opts.Workers, opts.Done = true, true, 1, nil
+			opts.Strategy = func(f world.Flight) rm.Strategy { return plan.For(f.Number, f.From, f.To) }
+			var dayAll RevWindow
+			var mu sync.Mutex
+			opts.Each = func(f world.Flight, r fill.Result) {
+				mu.Lock()
+				dayAll.add(r)
+				out.all.add(r)
+				if scope != "" && inScope(f) {
+					out.scope.add(r)
+				}
+				mu.Unlock()
+			}
+			if _, err := fill.Day(ctx, sub, opts, nil); err != nil {
+				return out, err
+			}
+			fares := float64(dayAll.Fares)
+			net := fares
+			if dayAll.Booked > 0 {
+				net -= rm.DeniedCost * fares / float64(dayAll.Booked) * float64(dayAll.Denied)
+			}
+			out.fares, out.net = append(out.fares, fares), append(out.net, net)
+		}
+		return out, nil
+	}
+	var a1, a2 arm
+	var e1, e2 error
+	var wg sync.WaitGroup
+	wg.Add(2)
+	go func() { defer wg.Done(); a1, e1 = run(inForce) }()
+	go func() { defer wg.Done(); a2, e2 = run(tried) }()
+	wg.Wait()
+	if e1 != nil {
+		return nil, e1
+	}
+	if e2 != nil {
+		return nil, e2
+	}
+	perDay := func(w RevWindow) RevWindow {
+		n := days
+		out := RevWindow{Flights: w.Flights / n, Seats: w.Seats / n, Limit: w.Limit / n, Booked: w.Booked / n, Fares: w.Fares / int64(n),
+			NoShows: w.NoShows / n, Boarded: w.Boarded / n, Denied: w.Denied / n, Spoiled: w.Spoiled / n, Classes: map[string]int{}}
+		for c, k := range w.Classes {
+			out.Classes[c] = k / n
+		}
+		// The rates are of all the days together, not of the rounded
+		// averages.
+		if w.Seats > 0 {
+			out.LoadFactor = float64(w.Boarded) / float64(w.Seats)
+		}
+		if w.Booked > 0 {
+			out.Yield = float64(w.Fares) / float64(w.Booked)
+		}
+		return out
+	}
+	res := RevTrial{Carrier: code, Scope: scope, What: words, Days: days, DeniedCost: rm.DeniedCost, InForce: perDay(a1.all), Trial: perDay(a2.all),
+		Took: time.Since(started).Round(time.Millisecond).String()}
+	scoped := func(p *rm.Plan) string {
+		switch {
+		case scope == "":
+			return p.All.String()
+		case strings.Contains(scope, "/"):
+			return p.Flights[scope].String()
+		}
+		return p.Markets[scope].String()
+	}
+	res.Now, res.Tried = scoped(inForce), scoped(tried)
+	if scope != "" {
+		x, y := perDay(a1.scope), perDay(a2.scope)
+		res.ScopeInForce, res.ScopeTrial = &x, &y
+	}
+	var dFares, dNet []float64
+	var baseFares, baseNet float64
+	for i := range a1.fares {
+		dFares, dNet = append(dFares, a2.fares[i]-a1.fares[i]), append(dNet, a2.net[i]-a1.net[i])
+		baseFares, baseNet = baseFares+a1.fares[i], baseNet+a1.net[i]
+	}
+	res.Fares, res.Net = delta(dFares, baseFares/float64(days)), delta(dNet, baseNet/float64(days))
+	res.Note = "In a trial each flight's travellers are drawn from the flight's own seed, so both strategies meet the same travellers, apart from a few whose connections fall another way. The carrier's flights are sold alone: a traveller this carrier turns away does not go to a rival, and a rival's closed class sends no one here. The trial adds nothing to the flights' records, so a strategy that changes what the forecaster would learn shows only its first effect."
+	return res, nil
+}

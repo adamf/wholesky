@@ -107,6 +107,9 @@ func (s *Sim) fillOptions(day int64) fill.Options {
 		// connecting time, as one sold on the day does.
 		Connect: s.connectTime,
 		RM:      s.rm,
+		// Each carrier's analyst's strategy leans on what its flights'
+		// records set.
+		Strategy: s.strategyFor,
 		// A ticket sold before the day is on the same stock as one sold
 		// during it, so that settlement and interline billing find its
 		// carrier.
@@ -172,7 +175,7 @@ func (s *Sim) shown(carrier, flightNum, board, compartment string, booked, away 
 	}
 }
 
-// learned is what a flight's cabin draws over its booking window, by
+// learned is what a flight's cabin draws on the day of its departure, by
 // class, as the carrier's record has it, or nil while the flight has not
 // flown long enough to have one. The answer is the day's: it is worked
 // out once for a flight and kept until the next day is filled.
@@ -200,7 +203,14 @@ func (s *Sim) learned(carrier, flightNum, board, off, compartment string) []inve
 			}
 		}
 		if top := fares[cab.Classes()[0]]; top > 0 {
-			base = cab.ToCome(0, 1, func(class string) float64 { return fares[class] / top })
+			// The day is the last time frame of the booking window: the
+			// frames before it were sold when the day was filled, and
+			// their bookings are in the cabin's count. The demand still
+			// to come is that frame's alone. This took the whole window's
+			// demand, so a flight 2 hours from its departure was forecast
+			// 270 more passengers for its 33 seats, and held its low
+			// classes shut all day for travellers who had booked already.
+			base = cab.ToCome(rm.Frames-1, 1, func(class string) float64 { return fares[class] / top })
 			for i := range base {
 				base[i].Fare *= top
 			}

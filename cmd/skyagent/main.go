@@ -220,6 +220,31 @@ type flightsArgs struct {
 	Limit   int    `json:"limit,omitempty" jsonschema:"how many to return, 40 when not given, 200 at most"`
 }
 
+type rmArgs struct {
+	Carrier string `json:"carrier,omitempty"`
+	Find    string `json:"find,omitempty" jsonschema:"words to match in the flight number, the airports, the market as DEN-ORD or the status; with none, the flights still to leave"`
+	Limit   int    `json:"limit,omitempty" jsonschema:"how many departures to return, 40 when not given, 300 at most"`
+}
+
+type rmFlightArgs struct {
+	Carrier string `json:"carrier,omitempty"`
+	Flight  string `json:"flight" jsonschema:"flight designator and number, e.g. UA0117"`
+	Board   string `json:"board" jsonschema:"boarding point IATA code of the departure"`
+}
+
+type rmTrialArgs struct {
+	Carrier  string   `json:"carrier,omitempty"`
+	Protect  *float64 `json:"protect,omitempty" jsonschema:"multiplies the seats held back for higher fares; 1 is what the record sets, 0 is first come first served"`
+	Overbook *float64 `json:"overbook,omitempty" jsonschema:"multiplies the bookings taken over the seats; 0 does not overbook, 1 is what the record of who came sets"`
+	Floor    *string  `json:"floor,omitempty" jsonschema:"the lowest class sold; an empty string sells every class"`
+	Clear    bool     `json:"clear,omitempty" jsonschema:"try the scope with no strategy of its own"`
+	Flight   string   `json:"flight,omitempty" jsonschema:"with board, the flight to try it on"`
+	Board    string   `json:"board,omitempty"`
+	From     string   `json:"from,omitempty" jsonschema:"with to, the market to try it on, both directions"`
+	To       string   `json:"to,omitempty"`
+	Days     int      `json:"days,omitempty" jsonschema:"how many days of booking windows to sell both ways, 5 when not given, 30 at most"`
+}
+
 type waitArgs struct {
 	Carrier string `json:"carrier,omitempty"`
 	Seconds int    `json:"seconds,omitempty" jsonschema:"how long to wait for a decision, 20 when not given, 50 at most"`
@@ -368,6 +393,50 @@ func newServer(s *seat) *mcp.Server {
 				return nil, nil, err
 			}
 			return text(findFlights(out, a)), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "rm", Description: "The revenue management desk. What the booking windows of today's flights did (booked, fares, the passengers expected not to come, to fly, to be denied boarding, and the seats expected to spoil), how many cabins sell by their own record, the forecaster, the strategies in force, the largest markets, and the departures that match: for each its bookings, the bookings its cabins may hold, its seats, the lowest class on sale, the price of its next seat and any hold or strategy on it. Money is in cents. Nearly every seat is sold in the booking window before the day, so a strategy acts mostly on the next day: try one with rm_whatif before you set it with act."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a rmArgs) (*mcp.CallToolResult, any, error) {
+			code, err := s.carrier(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			limit := a.Limit
+			if limit <= 0 {
+				limit = 40
+			}
+			out, err := s.call(ctx, "GET", fmt.Sprintf("/carrier/%s/rm?limit=%d&find=%s", code, min(limit, 300), url.QueryEscape(a.Find)), nil)
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(out), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "rm_flight", Description: "One departure as revenue management has it. For each cabin: the seats, the bookings it may hold and what the optimiser set, the share of booked passengers who come, and the denied boardings and empty seats expected at that limit. For each class: the fare, what a seat sold in it is worth, the booking limit (authorized) and the optimiser's, the bookings, how many more it may take, the bookings still expected, and whether it is held or closed. The price of the next seat (bid_price). And the booking window by time frame, from 63 days out to the day: what the record's departures booked in each class, what this departure booked, the seats held back and the classes not on sale."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a rmFlightArgs) (*mcp.CallToolResult, any, error) {
+			code, err := s.carrier(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			out, err := s.call(ctx, "GET", "/carrier/"+code+"/rm/flight?flight="+url.QueryEscape(a.Flight)+"&board="+url.QueryEscape(a.Board), nil)
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(out), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "rm_whatif", Description: "Try a revenue management strategy before you set it. The next days' booking windows are sold twice, under the strategy in force and under the one given, for a flight, a market or every flight. Returns a day's average under each (fares, booked, flown, load factor, fare a booking, bookings over the seats, denied boardings, seats spoiled), the change in a day's fares with its standard error, and the same after denied boardings are counted. It changes nothing and needs no seat. It takes a few seconds for each day. Set the strategy with act, kind strategy."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a rmTrialArgs) (*mcp.CallToolResult, any, error) {
+			code, err := s.carrier(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			b, _ := json.Marshal(a)
+			body := map[string]any{}
+			json.Unmarshal(b, &body) //nolint:errcheck
+			delete(body, "carrier")
+			out, err := s.call(ctx, "POST", "/carrier/"+code+"/rm/whatif", body)
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(out), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "wait", Description: "Wait for the day to ask something. Returns as soon as a decision is open, or after the seconds given, with the open decisions and the tape lines since the last wait. Call it in a loop in place of polling the inbox: a decision has a deadline in real time, and one that is not answered takes its default."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a waitArgs) (*mcp.CallToolResult, any, error) {
@@ -636,7 +705,7 @@ func main() {
 	record := flag.String("record", os.Getenv("SKYAGENT_RECORD"), "append every call and its answer to this JSONL file, for the record")
 	modelName := flag.String("model-name", os.Getenv("SKYAGENT_MODEL"), "the name of the model in the seat, for the world's standings")
 	flag.Parse()
-	s := &seat{world: *world, client: &http.Client{Timeout: 40 * time.Second}, code: strings.ToUpper(os.Getenv("SKYAGENT_CARRIER")), token: os.Getenv("SKYAGENT_TOKEN"), model: *modelName}
+	s := &seat{world: *world, client: &http.Client{Timeout: 100 * time.Second}, code: strings.ToUpper(os.Getenv("SKYAGENT_CARRIER")), token: os.Getenv("SKYAGENT_TOKEN"), model: *modelName}
 	if *record != "" {
 		f, err := os.OpenFile(*record, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 		if err != nil {

@@ -7,6 +7,7 @@ import (
 	"net/http"
 	"strconv"
 	"strings"
+	"time"
 )
 
 // Operations is the optional half of World that shows a carrier's people
@@ -34,6 +35,88 @@ type Economics interface {
 type Growth interface {
 	Finance(carrier string) (any, bool)
 	Growth(carrier, from, to, aircraft string, daily int) (any, error)
+}
+
+// RevenueDesk is what a world with revenue management shows a carrier's
+// analyst: the desk's first page, one departure, and a strategy tried
+// before it is set.
+type RevenueDesk interface {
+	RM(carrier, find string, limit int) (any, bool)
+	RMFlight(carrier, flight, board string) (any, bool)
+	RMWhatIf(ctx context.Context, carrier string, req json.RawMessage) (any, error)
+}
+
+func (s *Server) rm(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	code := strings.ToUpper(r.PathValue("carrier"))
+	d, ok := s.view().(RevenueDesk)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("this world has no revenue management desk"))
+		return
+	}
+	limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
+	v, ok := d.RM(code, r.URL.Query().Get("find"), limit)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("no revenue management desk for %s here", code))
+		return
+	}
+	writeJSON(w, v)
+}
+
+func (s *Server) rmFlight(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	code := strings.ToUpper(r.PathValue("carrier"))
+	d, ok := s.view().(RevenueDesk)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("this world has no revenue management desk"))
+		return
+	}
+	v, ok := d.RMFlight(code, r.URL.Query().Get("flight"), r.URL.Query().Get("board"))
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("no departure %s from %s in %s's inventory", r.URL.Query().Get("flight"), r.URL.Query().Get("board"), code))
+		return
+	}
+	writeJSON(w, v)
+}
+
+// rmWhatIf tries a strategy. A trial changes nothing, so it needs no
+// seat: an analyst who is watching can ask what a strategy would do.
+func (s *Server) rmWhatIf(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	code := strings.ToUpper(r.PathValue("carrier"))
+	d, ok := s.view().(RevenueDesk)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("this world has no revenue management desk"))
+		return
+	}
+	var raw json.RawMessage
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&raw); err != nil {
+		raw = nil
+	}
+	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
+	defer cancel()
+	v, err := d.RMWhatIf(ctx, code, raw)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, v)
+}
+
+func (s *Server) rmPage(w http.ResponseWriter, r *http.Request) {
+	code := strings.ToUpper(r.PathValue("carrier"))
+	if !codeRe.MatchString(code) {
+		http.NotFound(w, r)
+		return
+	}
+	pageHeaders(w)
+	w.Write([]byte(carrierPage(rmHTML, code, "rm"))) //nolint:errcheck
 }
 
 func (s *Server) finance(w http.ResponseWriter, r *http.Request) {
@@ -124,6 +207,10 @@ func (s *Server) operationsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /carrier/{carrier}/noc", s.nocState)
 	mux.HandleFunc("POST /carrier/{carrier}/noc/project", s.nocProject)
 	mux.HandleFunc("GET /noc/{carrier}", s.nocPage)
+	mux.HandleFunc("GET /carrier/{carrier}/rm", s.rm)
+	mux.HandleFunc("GET /carrier/{carrier}/rm/flight", s.rmFlight)
+	mux.HandleFunc("POST /carrier/{carrier}/rm/whatif", s.rmWhatIf)
+	mux.HandleFunc("GET /rm/{carrier}", s.rmPage)
 	mux.HandleFunc("GET /carrier/{carrier}/economy", s.economy)
 	mux.HandleFunc("GET /carrier/{carrier}/turn", s.turn)
 	mux.HandleFunc("GET /carrier/{carrier}/finance", s.finance)
