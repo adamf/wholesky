@@ -253,6 +253,24 @@ func New(window time.Duration) *Registry {
 		tape: map[string][]Event{}, subs: map[string]map[chan Event]struct{}{}}
 }
 
+// SetWindow changes how long a decision waits for its seat, for the
+// decisions asked from now on. One that is open keeps its deadline.
+func (r *Registry) SetWindow(d time.Duration) {
+	if d <= 0 {
+		return
+	}
+	r.mu.Lock()
+	r.Window = d
+	r.mu.Unlock()
+}
+
+// WindowNow is how long a decision waits for its seat.
+func (r *Registry) WindowNow() time.Duration {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return r.Window
+}
+
 // ErrHeld is a seat someone already has.
 var ErrHeld = fmt.Errorf("airline: seat is held")
 
@@ -414,7 +432,8 @@ func (r *Registry) Ask(ctx context.Context, d Decision) string {
 	r.seq++
 	d.ID = fmt.Sprintf("d%06d", r.seq)
 	d.Opened = r.Now()
-	d.Deadline = d.Opened.Add(r.Window)
+	window := r.Window
+	d.Deadline = d.Opened.Add(window)
 	d.chosen = make(chan string, 1)
 	if r.inbox[d.Carrier] == nil {
 		r.inbox[d.Carrier] = map[string]*Decision{}
@@ -423,7 +442,7 @@ func (r *Registry) Ask(ctx context.Context, d Decision) string {
 	r.emit(Event{At: d.Opened, Carrier: d.Carrier, Kind: "decision", Text: d.Title, Data: d})
 	r.mu.Unlock()
 
-	timer := time.NewTimer(r.Window)
+	timer := time.NewTimer(window)
 	defer timer.Stop()
 	var chosen, by string
 	select {

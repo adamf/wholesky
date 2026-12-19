@@ -173,7 +173,7 @@ POST /noc/inject                         {"kind", "airport", "in", "duration", "
 **MCP**: `cmd/skyagent` wraps that API as MCP tools over stdio. The tools are
 `world`, `lobby`, `take_seat`, `carrier_state`, `flights`, `inbox`, `wait`,
 `set_department`, `decide`, `act`, `note`, `tape`, `weather`, `fares`,
-`rm`, `rm_flight`, `rm_whatif`, `crew`, `crew_member`, `economy`,
+`rm`, `rm_flight`, `rm_whatif`, `run`, `crew`, `crew_member`, `economy`,
 `turnaround`, `finance`, `growth`, `noc`, `project`, `inject`, `pack`,
 `claim`, `unclaim`, `register_node` and `release_seat`. `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures. The
@@ -185,6 +185,22 @@ Desktop can then run a carrier with no code:
 ```json
 { "mcpServers": { "wholesky": { "command": "skyagent", "args": ["-world", "https://wholesky-demo.fly.dev"] } } }
 ```
+
+To seat a model with 1 command, from a copy of the repository:
+
+```sh
+scripts/seat-model.sh -world http://localhost:8080 -focus rm -model opus UA
+```
+
+The script builds `skyagent`, and starts the Claude Code command with
+the seat's brief and with `skyagent` as its tools. `skyagent brief`
+prints the brief: who the model is, which departments to set to manual,
+the loop to run and when to stop. `-focus` is `all`, `rm` or `ops`.
+`skyagent config` prints the configuration that starts the tools, and
+`skyagent tools` their names. Another agent runtime takes the same 3.
+The seat says that a model holds it, and which. To seat several models,
+start the script once for each carrier. To hand a seat that you hold to
+a model, the airline's page gives the command with the seat's token.
 
 A person and an agent have the same capabilities. The seat can move between
 a person and an agent during the day. Whoever holds the seat token holds the
@@ -213,6 +229,62 @@ machine that runs the carrier. On a single machine, everything is local.
 - Every lever sends a message that another system consumes. An announced
   retime becomes a TK on every sold segment in 3 distribution systems. Each
   distribution system then queues a task that an agent must work.
+
+## A run
+
+A world flies its day again and again. A run marks a stretch of those
+days: it has a name, a length, a pace, the time a seat has to answer,
+a way to score it, and events planned for a day and an hour. The Runs
+page (`/runs`) starts one, holds the clock, stops it, and lists the runs
+before it with their standings. Starting and stopping a run, the pace
+and a planned event need the operator's key, which is the world's link
+secret. A world that was given none writes its key in its log.
+
+```
+GET  /runs.json      the run in progress with its standings, and the runs before it
+GET  /run/{id}       one run
+POST /run/start      {"name", "days", "warp", "decision_window_seconds", "scoring", "events"}   X-Skyd-Secret
+POST /run/stop                                                                                  X-Skyd-Secret
+POST /run/event      {"day", "at", "kind", "airport" | "carrier" | "flight", "duration", "factor", "rate"}   X-Skyd-Secret
+```
+
+**The schedule** of a run is the world's own: the day of its manifest,
+flown once for each day of the run. The calendar moves. The price of
+fuel follows the record, the crews carry their hours from day to day,
+orders come due, and each airline's revenue management learns from each
+day. Each day's travellers are a new draw of the same market. There is
+no day of the week and no season. `-day MM-DD` names the day, so that a
+world has the same draws each time it starts.
+
+**A year** is a run of 365 days. At 600 times real time a day is 2.4
+minutes, so the days of a year are 15 hours. Each day's bookings are
+written before it with the clock stopped, and that time is on top: about
+10 seconds a day for a world of 6 carriers. To see
+what a revenue management strategy does over 30 days in seconds, use
+the trial of the [revenue management desk](revenue-management.md).
+
+**An event** is weather at an airport, a ground stop, a closure, a
+sick-out at a carrier or an aircraft gone technical. It is planned for
+a day of the run and an hour. Each day's events are added to the day at
+its start, so each operations centre sees them as a forecast.
+
+**The scoring** is 1 of 4:
+
+- `score`: the lobby's score, the mean of the run's days. It counts
+  where an airline started.
+- `profit`: the profit of the run's days. A large airline makes more.
+- `margin`: that profit over the revenue.
+- `against autopilot`: the run's margin less the margin of the
+  airline's own days on autopilot before the run, at most 7 of them. It
+  takes out where the airline started, so 2 seats on airlines of
+  different size compare. The world must fly a day on autopilot before
+  the run for an airline to have a baseline.
+
+Profit and margin are of whole days. Until a day of the run has closed,
+the standings have the day's score so far. The standings list the seats
+first and then the airlines on autopilot, which are the bar. When a run
+ends, the world takes up the pace and the time to answer that it had,
+and the run is kept with its standings.
 
 ## A multiplayer world
 

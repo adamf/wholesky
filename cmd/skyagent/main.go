@@ -454,6 +454,14 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "run", Description: "The run in progress, when the world's operator has started one: its name, the day of the run and how many it has, how it is scored (score, profit, margin, or against autopilot: the run's margin less the airline's own margin on autopilot before the run), the events planned for it with what the world said of each, and the standings: the seats first, then the airlines on autopilot. With no run, the world's own day by score."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
+			out, err := s.call(ctx, "GET", "/runs.json", nil)
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(compactRuns(out, s.held())), nil, nil
+		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "fares", Description: "The fare levels in force: each carrier's multiplier over its filing, by market where it has one, and the moves the pricing desks have open against each other."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
 			out, err := s.call(ctx, "GET", "/fares.json", nil)
@@ -701,6 +709,19 @@ func compactProjection(p map[string]any) map[string]any {
 }
 
 func main() {
+	// 3 commands print what an agent runtime needs to put a model in a
+	// seat: the seat's brief, the MCP configuration that starts this
+	// program as the model's tools, and the tools' names. With no command
+	// the program is those tools, over stdio.
+	if len(os.Args) > 1 {
+		switch os.Args[1] {
+		case "brief", "config", "tools":
+			if err := seatCommand(os.Args[1], os.Args[2:], os.Stdout); err != nil {
+				log.Fatal(err)
+			}
+			return
+		}
+	}
 	world := flag.String("world", envOr("SKYAGENT_WORLD", "http://localhost:8080"), "the wholesky world's URL")
 	record := flag.String("record", os.Getenv("SKYAGENT_RECORD"), "append every call and its answer to this JSONL file, for the record")
 	modelName := flag.String("model-name", os.Getenv("SKYAGENT_MODEL"), "the name of the model in the seat, for the world's standings")
@@ -964,4 +985,36 @@ func (s *seat) wait(ctx context.Context, code string, seconds int) map[string]an
 		}
 	}
 	return res
+}
+
+// compactRuns keeps the run in progress and the head of its standings:
+// the first 15, every seat, and the caller's own carrier.
+func compactRuns(out map[string]any, own string) map[string]any {
+	trim := func(v any) any {
+		rows, ok := v.([]any)
+		if !ok || len(rows) <= 20 {
+			return v
+		}
+		var keep []any
+		for i, r := range rows {
+			m, _ := r.(map[string]any)
+			if m == nil {
+				continue
+			}
+			holder, _ := m["holder"].(string)
+			code, _ := m["carrier"].(string)
+			if i < 15 || holder != "" || code == own {
+				keep = append(keep, m)
+			}
+		}
+		return keep
+	}
+	if run, ok := out["run"].(map[string]any); ok {
+		run["standings"] = trim(run["standings"])
+	}
+	out["world"] = trim(out["world"])
+	if past, ok := out["past"].([]any); ok && len(past) > 5 {
+		out["past"] = past[:5]
+	}
+	return out
 }

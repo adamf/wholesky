@@ -141,12 +141,12 @@ function seatbar(seat, mine){
   const el=$("#seatbar"); el.className="wide seatbar"+(mine?" mine":seat?" theirs":"");
   const O=location.origin;
   if(!seat){ let h=""; try{ h=localStorage.getItem("holder")||""; }catch(e){}
-    el.innerHTML="<span><b>Nobody holds "+CODE+".</b> The autopilot runs every department.</span> <input id='holder' placeholder='your name' value='"+esc(h)+"' style='width:160px'> <button class='primary' id='takebtn'>take the seat</button> <span class='muted'>or seat a model: give it these controls as tools.</span><pre>claude mcp add wholesky -- go run github.com/adamf/wholesky/cmd/skyagent@latest -world "+O+"</pre>";
+    el.innerHTML="<span><b>Nobody holds "+CODE+".</b> The autopilot runs every department.</span> <input id='holder' placeholder='your name' value='"+esc(h)+"' style='width:160px'> <button class='primary' id='takebtn'>take the seat</button> <span class='muted'>or seat a model, from a copy of the repository:</span><pre>scripts/seat-model.sh -world "+O+" "+CODE+"</pre>";
     $("#takebtn").onclick=take; return; }
   const kind=seat.kind==="model"?"a model"+(seat.model?" ("+esc(seat.model)+")":""):"a person";
   if(mine){ el.innerHTML="<span><b>You hold "+CODE+"</b> as "+esc(seat.holder)+". Set a department to manual to take its decisions. The levers work now.</span> <button class='danger' id='relbtn'>release the seat</button> <button id='handbtn'>hand it to a model</button><pre id='hand' hidden></pre>";
     $("#relbtn").onclick=release;
-    $("#handbtn").onclick=()=>{ const p=$("#hand"); p.hidden=!p.hidden; p.textContent="claude mcp add wholesky -e SKYAGENT_CARRIER="+CODE+" -e SKYAGENT_TOKEN="+token+" -- go run github.com/adamf/wholesky/cmd/skyagent@latest -world "+O+"\n\nThe token is the seat. Whoever has it runs "+CODE+"."; };
+    $("#handbtn").onclick=()=>{ const p=$("#hand"); p.hidden=!p.hidden; p.textContent="SKYAGENT_CARRIER="+CODE+" SKYAGENT_TOKEN="+token+" scripts/seat-model.sh -world "+O+" "+CODE+"\n\nThe token is the seat. Whoever has it runs "+CODE+". The model goes on from where you are."; };
     return; }
   el.innerHTML="<span><b>"+esc(seat.holder)+" holds "+CODE+"</b>, "+kind+". You are watching. The seat has answered "+seat.answered+" decisions and left "+seat.defaulted+" to the default.</span> <a href='/replay/"+CODE+"'>watch the run →</a>";
 }

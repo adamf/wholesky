@@ -348,6 +348,17 @@ type Day struct {
 	// they flew.
 	ASK float64 `json:"ask"`
 	RPK float64 `json:"rpk"`
+	// Score is the day's score as the lobby ranked it, OnTime the share
+	// of flights flown that left within 15 minutes, and Cancelled the
+	// flights cancelled.
+	Score     float64 `json:"score,omitempty"`
+	OnTime    float64 `json:"on_time,omitempty"`
+	Cancelled int     `json:"cancelled,omitempty"`
+	// Holder is who held the carrier's seat when the day closed, and
+	// Kind whether that was a person or a model. An empty holder is a
+	// day on autopilot.
+	Holder string `json:"holder,omitempty"`
+	Kind   string `json:"kind,omitempty"`
 }
 
 // Order is something a carrier has committed to.

@@ -434,6 +434,8 @@ type Sim struct {
 	// rev is the revenue management desk: each carrier's strategies and
 	// what its booking windows last did (revdesk.go).
 	rev revDesk
+	// runs is the run in progress and the runs before it (runs.go).
+	runs runDesk
 	// ledgerFilled says the fill has just counted the carriers' books
 	// into the ledger, so the rebuild that follows need not read them.
 	ledgerFilled atomic.Bool
@@ -703,6 +705,12 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	// is the process's, shared by every machine booted in this process.
 	if s.linkSecret == "" {
 		s.linkSecret = linkSecretOf(opts)
+	}
+	if opts.LinkSecret == "" && opts.Console != "" {
+		// The pace, a run and a planned event need the operator's key,
+		// and a world that was given none makes its own. Its operator
+		// finds it here.
+		log.Info("the operator's key for this run of the world; set -link-secret to choose one", "key", s.linkSecret)
 	}
 	s.Eye.Weather = s.fate.Picture
 	s.Eye.SimPos = func() float64 { return s.clock.Pos(time.Now()) }

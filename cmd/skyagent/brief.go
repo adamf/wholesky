@@ -1,0 +1,178 @@
+package main
+
+import (
+	"context"
+	"encoding/json"
+	"flag"
+	"fmt"
+	"io"
+	"net/http"
+	"os"
+	"sort"
+	"strings"
+
+	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/adamf/wholesky/internal/airline"
+)
+
+// The seat's brief.
+//
+// A model that is given the tools and told "run United" has to find out
+// what a seat is, that the clock does not wait, and what there is to do
+// between decisions. The brief tells it: who it is, which departments to
+// take, the loop to run, and when to stop. It is made from the world's
+// own list of departments, so it names what the world has.
+
+// focuses are the parts of an airline a brief can put the model on.
+var focuses = map[string]struct {
+	about       string
+	departments []string
+	work        string
+}{
+	"all": {"every department", nil,
+		"Between decisions, look for what the autopilot does not do: read rm and try a strategy on a market, read noc and project the forecast, read crew for a base that is short."},
+	"rm": {"revenue management and pricing", []string{"pricing"},
+		"Your work is the revenue management desk. Read rm for what the booking windows of today's flights did and for the largest markets. Read rm_flight for a flight that is full early or that leaves with empty seats. Try a strategy with rm_whatif before you set it: for every flight, for a market, or for 1 flight. A trial gives the change in a day's fares and its standard error. Set a strategy with act (kind strategy) only when the change is more than 2 standard errors from nothing. Nearly every seat is sold in the booking window before the day, so a strategy shows in the next day's result. On a flight of today, hold a class's limit with act (kind authorize) or a cabin's limit (kind capacity) when you know something the record does not."},
+	"ops": {"operations, crews, slots, bags and the operations centre", []string{"ops", "crew", "slots", "ground", "noc"},
+		"Your work is the day's operation. Read weather and noc for what is coming. Project a forecast with project before you answer a decision of the operations centre. Find the flights the day has changed with flights (changed true)."},
+}
+
+// brief is the standing instruction for a seat.
+func brief(carrier, name, focus, until string, keep bool) (string, error) {
+	f, ok := focuses[focus]
+	if !ok {
+		var names []string
+		for k := range focuses {
+			names = append(names, k)
+		}
+		sort.Strings(names)
+		return "", fmt.Errorf("no focus %q: %s", focus, strings.Join(names, ", "))
+	}
+	carrier = strings.ToUpper(strings.TrimSpace(carrier))
+	if carrier == "" {
+		return "", fmt.Errorf("a brief is for a carrier: -carrier UA")
+	}
+	if name == "" {
+		name = "a model at " + carrier
+	}
+	want := map[string]bool{}
+	for _, d := range f.departments {
+		want[d] = true
+	}
+	var manual []string
+	for _, d := range airline.Departments {
+		if d.Decision == "" || (len(f.departments) > 0 && !want[d.Key]) {
+			continue
+		}
+		manual = append(manual, fmt.Sprintf("- %s (%s). The day asks: %s", d.Key, d.Name, d.Decision))
+	}
+	var b strings.Builder
+	fmt.Fprintf(&b, "You run the airline %s in a wholesky world, as %q. Your part is %s.\n\n", carrier, name, f.about)
+	b.WriteString("The world is a simulation of an airline industry. Each airline has a reservations system, an inventory under revenue management, departure control, crews and an operations centre, and an autopilot runs each of them. Other airlines are run by their autopilots, by people and by other models. The clock runs all the time, faster than real time, and it does not wait for you. The wholesky tools are your only way to act.\n\n")
+	b.WriteString("Start:\n")
+	fmt.Fprintf(&b, "1. Call world for the clock, the pace and how long a seat has to answer a decision. Call run for how the run is scored.\n")
+	fmt.Fprintf(&b, "2. Call carrier_state for %s. If nobody holds its seat, call take_seat with carrier %s and holder %q. If the seat is held and your tools already work on it, it was handed to you: go on.\n", carrier, carrier, name)
+	b.WriteString("3. Set these departments to manual with set_department. Leave the others on autopilot.\n")
+	b.WriteString(strings.Join(manual, "\n"))
+	b.WriteString("\n\nThen repeat until the end:\n")
+	b.WriteString("1. Call wait. It returns when the day asks you something, or after some seconds with the lines the tape has gained.\n")
+	b.WriteString("2. Answer each open decision with decide before its deadline. A decision that is not answered takes its default, which is what the autopilot would do. Each option has its cost: compare them, and read what you need first (flights, crew, noc, rm_flight), but do not let the deadline pass.\n")
+	b.WriteString("3. After each decision and each lever, call note with 1 or 2 sentences: what you saw and why you chose. Your notes are the record of your run.\n")
+	fmt.Fprintf(&b, "4. %s\n\n", f.work)
+	b.WriteString("Rules:\n- Never guess a flight number, an airport or a class. Find it with flights, rm or rm_flight first.\n- Money in the tools is in cents.\n- A lever sends real messages to the other systems. Use one when you have a reason, and say the reason in a note.\n- The autopilot is competent. A seat that only answers with the defaults does as well as the autopilot and no better.\n\n")
+	if until != "" {
+		fmt.Fprintf(&b, "The end: stop when the world's clock passes %s, or when the run is over. ", until)
+	} else {
+		b.WriteString("The end: stop when the run is over, or at the world's midnight when there is no run. ")
+	}
+	b.WriteString("Then call note with what you did, what it did to the scorecard, and what you would do next.")
+	if keep {
+		b.WriteString(" Keep the seat.")
+	} else {
+		b.WriteString(" Then call release_seat.")
+	}
+	b.WriteString("\n")
+	return b.String(), nil
+}
+
+// toolNames lists the tools this program gives a model.
+func toolNames() ([]string, error) {
+	srv := newServer(&seat{world: "http://unused", client: http.DefaultClient})
+	ct, st := mcp.NewInMemoryTransports()
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
+	go srv.Run(ctx, st) //nolint:errcheck
+	sess, err := mcp.NewClient(&mcp.Implementation{Name: "skyagent", Version: "0"}, nil).Connect(ctx, ct, nil)
+	if err != nil {
+		return nil, err
+	}
+	defer sess.Close()
+	res, err := sess.ListTools(ctx, nil)
+	if err != nil {
+		return nil, err
+	}
+	var names []string
+	for _, t := range res.Tools {
+		names = append(names, t.Name)
+	}
+	sort.Strings(names)
+	return names, nil
+}
+
+// seatCommand runs brief, config or tools.
+func seatCommand(cmd string, args []string, out io.Writer) error {
+	fs := flag.NewFlagSet("skyagent "+cmd, flag.ContinueOnError)
+	world := fs.String("world", envOr("SKYAGENT_WORLD", "http://localhost:8080"), "the wholesky world's URL")
+	carrier := fs.String("carrier", os.Getenv("SKYAGENT_CARRIER"), "the carrier to run")
+	name := fs.String("name", "", "the name the model takes the seat under")
+	focus := fs.String("focus", "all", "the part of the airline the model works: all, rm or ops")
+	until := fs.String("until", "", "the hour of the world's day at which the model stops, HH:MM; empty is the end of the run")
+	keep := fs.Bool("keep", false, "keep the seat at the end; the model releases it when this is not set")
+	modelName := fs.String("model-name", os.Getenv("SKYAGENT_MODEL"), "the model's name, for the world's standings")
+	record := fs.String("record", "", "a JSONL file for every call the model makes")
+	server := fs.String("server", "wholesky", "the name the agent runtime gives this MCP server")
+	if err := fs.Parse(args); err != nil {
+		return err
+	}
+	switch cmd {
+	case "brief":
+		text, err := brief(*carrier, *name, *focus, *until, *keep)
+		if err != nil {
+			return err
+		}
+		_, err = io.WriteString(out, text)
+		return err
+	case "tools":
+		names, err := toolNames()
+		if err != nil {
+			return err
+		}
+		for i := range names {
+			names[i] = "mcp__" + *server + "__" + names[i]
+		}
+		_, err = fmt.Fprintln(out, strings.Join(names, ","))
+		return err
+	}
+	exe, err := os.Executable()
+	if err != nil {
+		exe = "skyagent"
+	}
+	argv := []string{"-world", *world}
+	if *modelName != "" {
+		argv = append(argv, "-model-name", *modelName)
+	}
+	if *record != "" {
+		argv = append(argv, "-record", *record)
+	}
+	env := map[string]string{}
+	for _, k := range []string{"SKYAGENT_CARRIER", "SKYAGENT_TOKEN"} {
+		if v := os.Getenv(k); v != "" {
+			env[k] = v
+		}
+	}
+	cfg := map[string]any{"mcpServers": map[string]any{*server: map[string]any{"command": exe, "args": argv, "env": env}}}
+	enc := json.NewEncoder(out)
+	enc.SetIndent("", "  ")
+	return enc.Encode(cfg)
+}

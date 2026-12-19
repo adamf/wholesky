@@ -183,6 +183,11 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   is now the window's last time frame.
 - **The price of the next seat was of a class that was not on sale.**
   It counted a class by its own limit alone. Fixed in jetway v0.1.112.
+- **A session of play had no start and no end.** A world flies its day
+  for as long as it is up. Nothing marked where a session began, set its
+  pace, planned its weather or kept its result. A run does. It can rank
+  each seat against its own airline's days on autopilot, because the
+  lobby's score counts where an airline started.
 - **Earlier the same day.** The name list carried waitlisted passengers.
   A booked passenger at a full cabin was refused and reported as a
   no-show. An aircraft change gave 2 passengers 1 seat. The scorecard

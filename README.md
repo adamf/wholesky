@@ -547,6 +547,8 @@ strategy in force and under another, from the same travellers, and
 shows the difference before the strategy is set.
 [docs/revenue-management.md](docs/revenue-management.md) is an hour as
 United's analyst, and says where the model differs from an airline's.
+[docs/demo.md](docs/demo.md) is a 15-minute walk through a world for
+people who work at an airline.
 
 ![United's revenue management desk: what the booking windows of the day's 2,330 flights did, and a trial of 7 days with no overbooking, which loses 1.4 % of the fares](docs/the-rm-desk.jpg)
 
@@ -598,9 +600,13 @@ stay up there. A dedicated address, or the Kubernetes layout in
 2. **Your own world for a group.** Compile a world with `worldc`. Run
    `skyd -console :8080 -decision-window 90s`. Share the URL. `-warp` sets
    the speed of the day.
-3. **Agents in the seats.** Run `cmd/skyagent -world URL` as an MCP
-   server. People and agents share one leaderboard and can hand a seat
-   between them.
+3. **Models in the seats.** `scripts/seat-model.sh -world URL UA` seats a
+   model in a carrier with 1 command: it gives the Claude Code command
+   the seat's brief and `cmd/skyagent` as its tools. People and models
+   share one table and can hand a seat between them. A run on the Runs
+   page (`/runs`) sets the pace and the time to answer, plans weather
+   and other events ahead, and ranks each seat, if you choose, against
+   its own airline's days on autopilot.
 4. **Bring your own jetway.** Claim a carrier. Run `jetwayd` with the
    pack. Register the URL of your node. The URL must be one that the
    internet reaches. The world then runs the timed ground events of your

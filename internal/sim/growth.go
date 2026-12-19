@@ -3,6 +3,7 @@ package sim
 import (
 	"encoding/json"
 	"fmt"
+	"github.com/adamf/wholesky/internal/airline"
 	"math"
 	"sort"
 	"strings"
@@ -72,12 +73,23 @@ func (s *Sim) closeDay() {
 	w := seatWorld{s}
 	pos := float64(dayEnd)
 	day := int(s.econ.day.Load())
+	// The day's scores are of each carrier against all of them, so every
+	// scorecard is in hand before any is ranked.
+	var rows []airline.CarrierInfo
 	for code := range s.Tenants {
 		if s.External(code) {
 			continue
 		}
-		sc := w.scoreAt(code, pos)
-		d := growth.Day{Day: day, Revenue: sc.Revenue, Cost: sc.Cost, Flown: sc.Flown, Passengers: sc.Passengers, Seats: sc.Seats}
+		rows = append(rows, airline.CarrierInfo{Code: code, Score: w.scoreAt(code, pos)})
+	}
+	airline.RankAgainstTheWorld(rows)
+	for _, row := range rows {
+		code, sc := row.Code, row.Score
+		d := growth.Day{Day: day, Revenue: sc.Revenue, Cost: sc.Cost, Flown: sc.Flown, Passengers: sc.Passengers, Seats: sc.Seats,
+			Score: sc.Score, OnTime: sc.OTP, Cancelled: sc.Cancelled}
+		if seat, held := s.Airline.Seat(code); held {
+			d.Holder, d.Kind = seat.Holder, seat.Kind
+		}
 		for _, f := range s.Flights[code] {
 			if st := w.flightStatus(f, s.fate.Of(f), pos); st != "departed" && st != "landed" {
 				continue

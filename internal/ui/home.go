@@ -68,7 +68,7 @@ const HomeHTML = `<!doctype html><meta charset="utf-8"><title>wholesky</title>
   <div class="door"><h3>Watch the day</h3><p>The globe shows each aircraft, each airport and each message as it happens. Click an aircraft to see the bookings on it. Click an airport to close it.</p><a class="go" href="/eye">Open the sky →</a></div>
   <div class="door"><h3>Run an airline</h3><p>Take an airline and run the parts you choose: revenue management, operations, crews, pricing. The autopilot keeps the rest.</p>
     <div class="row"><select id="pick"><option value="">choose an airline</option></select><a class="go" id="open" href="/ops/">or see them all →</a></div></div>
-  <div class="door"><h3>Play against people and models</h3><p>Each airline has 1 seat. People take seats in a browser. Models take seats through the same controls, as tools. All of them decide against the same clock, and 1 table ranks them.</p><a class="go" href="#players">How to add players ↓</a></div>
+  <div class="door"><h3>Play against people and models</h3><p>Each airline has 1 seat. People take seats in a browser. Models take seats with 1 command. All of them decide against the same clock, and a run ranks them.</p><a class="go" href="#players">How to add players ↓</a></div>
 </div>
 
 <h2 id="seat">What you run when you take an airline</h2>
@@ -79,11 +79,15 @@ const HomeHTML = `<!doctype html><meta charset="utf-8"><title>wholesky</title>
 <p>A player is whoever holds a seat's token: a person, a model, or a program. A seat can pass between them during the day. The standings count each airline against all the others and against its own days on autopilot.</p>
 <div class="cols">
   <div class="box"><h3>A person</h3><p>Send this link. They type a name and take an airline.</p><pre id="c-person"></pre></div>
-    <div class="box"><h3>A model in Claude Code or Claude Desktop</h3><p>The same controls as tools over the Model Context Protocol. Ask the model to take an airline and run it.</p><pre id="c-mcp"></pre></div>
+    <div class="box"><h3>A model, with 1 command</h3><p>From a copy of the repository. The model takes the seat, sets the departments of its focus to manual, answers each decision before its deadline, and writes down why. <code>-focus</code> is <code>all</code>, <code>rm</code> or <code>ops</code>. It runs on the Claude Code command and spends tokens on its account.</p><pre id="c-model"></pre></div>
+  <div class="box"><h3>A model in Claude Code or Claude Desktop</h3><p>The same controls as tools over the Model Context Protocol. Ask the model to take an airline and run it.</p><pre id="c-mcp"></pre></div>
   <div class="box"><h3>Your own airline systems</h3><p>Claim an airline that you hold. The world gives you its configuration and schedule, and your own jetway node dials in as that airline.</p><pre id="c-byo"></pre></div>
   <div class="box"><h3>Another world</h3><p>A second world joins this one. Each sells the other's flights over a trunk between their switches.</p><pre id="c-world"></pre></div>
   <div class="box"><h3>A program</h3><p>Everything a page does is an HTTP call with JSON. The list is in the guide.</p><pre id="c-api"></pre></div>
 </div>
+
+<h2 id="runs">Run the simulation</h2>
+<p>A run is a stretch of the world's days with a name, a length, a pace and a way to score it. Start one, hold the clock, stop it, and read the runs before it on the <a href="/runs">Runs</a> page. Weather, a closure, a sick-out and a broken aircraft can be planned for a day and an hour of a run, or added as the day goes. A run can rank each seat against its own airline's days on autopilot, so that a small airline and a large one compare.</p>
 
 <h2 id="map">Everything in this world</h2>
 <div class="cols">
@@ -118,6 +122,7 @@ function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ retu
 function hm(m){ m=Math.floor(m); return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+"z"; }
 var O=location.origin;
 $("#c-person").textContent=O+"/ops/";
+$("#c-model").textContent="scripts/seat-model.sh -world "+O+" -focus rm -model opus UA";
 $("#c-mcp").textContent="claude mcp add wholesky -- go run github.com/adamf/wholesky/cmd/skyagent@latest -world "+O;
 $("#c-byo").textContent="curl -s -X POST -H \"X-Seat-Token: $TOKEN\" "+O+"/carrier/UA/claim | jq -r .config_yaml > ua.yaml\ngo run github.com/adamf/jetway/cmd/jetwayd@latest -config ua.yaml";
 $("#c-world").textContent="skyd -world other.json -world-code 1Z -world-city MIA -peer-world "+O;
@@ -132,7 +137,7 @@ function world(){ fetch("/world.json").then(function(r){ return r.json(); }).the
     tile(seats.length?seats.length+" held":"none held",seats.length?(seats.length-models)+" by people, "+models+" by models":"every airline is on autopilot")+(w.run?tile(w.run.name,"run in progress, day "+w.run.day+(w.run.days?" of "+w.run.days:"")):"");
   var first=(w.codes||[])[0]||"UA";
   $("#desks").innerHTML=DESKS.map(function(d){ return "<li><a href='"+d.Path.replace("%s",first)+"'>"+esc(d.Label)+"</a><span>"+esc(d.About)+"</span></li>"; }).join("")+"<li><span class='muted'>The links open "+esc(first)+". Each airline has the same pages.</span></li>";
-  ["c-byo","c-api"].forEach(function(id){ var el=$("#"+id); el.textContent=el.textContent.replace(/\bUA\b/g, first).replace(/ua\.yaml/g, first.toLowerCase()+".yaml").replace("at United","at "+first); });
+  ["c-model","c-byo","c-api"].forEach(function(id){ var el=$("#"+id); el.textContent=el.textContent.replace(/\bUA\b/g, first).replace(/ua\.yaml/g, first.toLowerCase()+".yaml").replace("at United","at "+first); });
 }).catch(function(){}); }
 function lobby(){ fetch("/carriers.json").then(function(r){ return r.json(); }).then(function(d){
   var pick=$("#pick"); if(pick.options.length<=1){ d.carriers.slice().sort(function(a,b){ return b.flights-a.flights; }).slice(0,400).forEach(function(c){ var o=document.createElement("option"); o.value=c.code; o.textContent=c.code+"  "+(c.name||"")+"  ·  "+c.flights+" flights"+(c.seat?"  ·  held by "+c.seat.holder:""); pick.appendChild(o); }); }

@@ -48,6 +48,9 @@ type worldState struct {
 	// Strategies is each carrier's revenue management plan, where its
 	// seat has set one: its strategies and its forecaster.
 	Strategies map[string]*rm.Plan `json:"strategies,omitempty"`
+	// Run is the run in progress and Runs the runs before it.
+	Run  *PlayRun   `json:"run,omitempty"`
+	Runs []*PlayRun `json:"runs,omitempty"`
 }
 
 type savedFares struct {
@@ -253,6 +256,14 @@ func (s *Sim) snapshot() worldState {
 		st.Strategies[code] = p.Clone()
 	}
 	s.rev.mu.RUnlock()
+	s.runs.mu.Lock()
+	if s.runs.now != nil {
+		run := *s.runs.now
+		run.Events = append([]PlannedEvent(nil), run.Events...)
+		st.Run = &run
+	}
+	st.Runs = append([]*PlayRun(nil), s.runs.past...)
+	s.runs.mu.Unlock()
 	return st
 }
 
@@ -384,6 +395,9 @@ func (s *Sim) restoreState(ctx context.Context) {
 			s.rm.SetMethod(code, method)
 		}
 	}
+	s.runs.mu.Lock()
+	s.runs.now, s.runs.past = st.Run, st.Runs
+	s.runs.mu.Unlock()
 	if s.commerce != nil && len(st.Policies) > 0 {
 		s.commerce.mu.Lock()
 		for code, p := range st.Policies {

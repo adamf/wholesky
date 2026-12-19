@@ -1009,4 +1009,7 @@ func (s *Sim) newDay() {
 	s.noc.asked = map[string]bool{}
 	s.noc.events = nil
 	s.noc.mu.Unlock()
+	// A run ends at the midnight after its last day, and else the new
+	// day's planned events are added to it.
+	s.runTurned()
 }

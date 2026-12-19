@@ -26,6 +26,7 @@ import (
 func (s *Sim) frontRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /{$}", s.serveHome)
 	mux.HandleFunc("GET /world.json", s.serveWorld)
+	s.runsRoutes(mux)
 	// The console's page asks for its API by relative paths, so the API
 	// answers under the prefix too.
 	mux.HandleFunc("GET /switch/{$}", func(w http.ResponseWriter, r *http.Request) {
@@ -80,6 +81,17 @@ type WorldView struct {
 	Seats []airline.Seat `json:"seats"`
 	// Window is how long a seat has to answer a decision, in seconds.
 	Window int `json:"decision_window_seconds"`
+	// Run is the run in progress, when there is one.
+	Run *RunBrief `json:"run,omitempty"`
+}
+
+// RunBrief is a run in a line.
+type RunBrief struct {
+	ID      string `json:"id"`
+	Name    string `json:"name"`
+	Day     int    `json:"day"`
+	Days    int    `json:"days"`
+	Scoring string `json:"scoring"`
 }
 
 // World is the world as its front door describes it, now.
@@ -128,8 +140,13 @@ func (s *Sim) World() WorldView {
 	}
 	if s.Airline != nil {
 		v.Seats = append(v.Seats, s.Airline.Seats()...)
-		v.Window = int(s.Airline.Window.Seconds())
+		v.Window = int(s.Airline.WindowNow().Seconds())
 	}
+	s.runs.mu.Lock()
+	if run := s.runs.now; run != nil {
+		v.Run = &RunBrief{ID: run.ID, Name: run.Name, Day: run.Day, Days: run.Days, Scoring: run.Scoring}
+	}
+	s.runs.mu.Unlock()
 	return v
 }
 

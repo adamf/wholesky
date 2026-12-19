@@ -18,6 +18,7 @@ var Sections = []Section{
 	{"start", "/", "Start", "What this world is, and what you can do in it"},
 	{"sky", "/eye", "Sky", "The globe: each aircraft, airport and message as it happens"},
 	{"airlines", "/ops/", "Airlines", "Every carrier with its scorecard. Take one and run it"},
+	{"runs", "/runs", "Runs", "Start a run and stop it, set its pace and its scoring, plan its events, and read the runs before it"},
 	{"systems", "/fleet", "Systems", "Each system in the world, its links and its messages"},
 	{"traffic", "/stats", "Traffic", "Message rates by format and by kind"},
 	{"switch", "/switch/", "Switch", "The console of the message switch that every system dials"},
