@@ -477,9 +477,22 @@ flights from the vendored OpenFlights snapshot. The same seed gives the
 same world. `skyd` boots the world: the switch, the tenants and the
 distribution systems, over TCP on loopback. It then pushes bookings
 through the fabric and runs the flight day at `-warp`, with an MVT for
-every departure and arrival. The console of the switch is Jetway's own
-console, served on `-console`. Open any message there to read it field by
+every departure and arrival. The address given to `-console` serves the
+world's pages. Its root is the front door: what the world is, the ways
+into it, what each department's autopilot does, how to add people and
+models, and a list of each page and each file of data. A bar at the top
+of each page goes to the others. The console of the switch is Jetway's
+own console, at `/switch/`. Open any message there to read it field by
 field.
+
+A world started with `-fill` writes each flight's bookings before the
+day runs, and again at each midnight. The clock stops while they are
+written, and the pages say so. The carriers are filled side by side
+(`-fill-workers`). The recorded US day with 5 carriers is 14,733
+flights and 1.9 million passengers, and its books are written in 11
+seconds on a laptop. `-day MM-DD` names the day that the world flies.
+Who comes for a flight and what breaks are drawn from the date, so a
+world that names its day has the same draws each time.
 
 To run a world for other people, use `deploy/k8s`, which lays out the
 demo's shape on Kubernetes. The core, three distribution systems and two regions

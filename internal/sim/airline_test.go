@@ -4,6 +4,8 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -146,5 +148,50 @@ func TestSeatRunsACarrier(t *testing.T) {
 	}
 	if _, held := s.Airline.Seat(cc); held {
 		t.Error("released seat still held")
+	}
+}
+
+// The carrier's board is the carrier's own: it shows what the day has
+// done to a flight before the airport has the flight, and it shows no
+// passengers boarded on a flight whose door has not reported.
+func TestTheBoardShowsTheCarriersNotesBeforeTheAirportHasTheFlight(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	defer cancel()
+	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	cc := s.Manifest.Carriers[0].Designator
+	tn := s.Tenants[cc]
+	// The last flight of the day, with the clock at 00:01: the airport
+	// opens it hours from now.
+	f := s.Flights[cc][0]
+	for _, g := range s.Flights[cc] {
+		if g.DepMin > f.DepMin {
+			f = g
+		}
+	}
+	s.clock.Sync(time.Now(), 1, 1)
+	if _, held := tn.Summarise(f.Carrier+f.Number, f.From); held {
+		t.Fatalf("the airport already holds %s%s; the test needs a flight it does not", f.Carrier, f.Number)
+	}
+	row := func() airline.FlightState {
+		for _, st := range (seatWorld{s}).Flights(cc) {
+			if st.Flight == f.Carrier+f.Number && st.From == f.From {
+				return st
+			}
+		}
+		t.Fatalf("%s%s is not on the board", f.Carrier, f.Number)
+		return airline.FlightState{}
+	}
+	if got := row(); got.Boarded != 0 {
+		t.Errorf("a flight that has not opened shows %d boarded of %d seats", got.Boarded, got.Seats)
+	}
+	if err := tn.Retime(ctx, f, s.BookingDate, 55, 55); err != nil {
+		t.Fatal(err)
+	}
+	if got := row(); !strings.Contains(got.Retimed, "+55") {
+		t.Errorf("the board after a retime of 55 minutes: %q", got.Retimed)
 	}
 }

@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"html"
 	"net/http"
 	"strconv"
 	"strings"
@@ -210,5 +209,5 @@ func (s *Server) nocPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pageHeaders(w)
-	w.Write([]byte(strings.ReplaceAll(nocHTML, "{{CODE}}", html.EscapeString(code)))) //nolint:errcheck
+	w.Write([]byte(carrierPage(nocHTML, code, "noc"))) //nolint:errcheck
 }

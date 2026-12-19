@@ -13,6 +13,12 @@ The repository's owner found the faults in 6 of the fixed items on
 reading the work: 3 in the first fixes of this review, and 3 in the
 overbooking and the extras.
 
+A second pass on 18 December 2026 looked at how the world is used: its
+pages, its tools for models, and a large world on one machine. The
+items of that pass are at the end of the fixed list. The owner reported
+4 of them: the globe with nothing moving, the carrier's board, the tool
+that could not name a market, and the fill of one carrier at a time.
+
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
 
@@ -118,6 +124,51 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   departure as 00:00 and removed it from the carrier's book at 03:00, so
   the passenger was on no name list. Retention now takes the time from
   the schedule.
+- **A filled world flew nothing while its books were written.** A world
+  started with `-fill` writes each flight's bookings before the day
+  runs. The clock ran meanwhile, and the day's loop waited for the
+  books. On 5 large carriers the writing took over 15 minutes, which is
+  7 hours of the day at 30 times real time. No aircraft left in those
+  hours, and the scorecards counted the flights as flown with nobody on
+  them. The clock now stops while the books are written, at the start
+  and at each midnight, and the pages say so. A pace that is set during
+  the hold takes effect at its end.
+- **A large carrier kept the bookings of its last flights only.** Each
+  carrier's store had the bound on records that every node has, 20,000
+  unless set. A carrier of 2,000 flights writes 15 times that. The store
+  dropped the earliest flights' bookings as the latest were written.
+  jetway's store also sorted every record's id at each write past the
+  bound, which took 41 % of the processor. A filled carrier's bound is
+  now at least what its fill writes. Fixed here and in jetway v0.1.111.
+  The fill of the 5 carriers now takes 11 seconds.
+- **The carriers were filled one after another.** Each carrier's fill
+  is its own, and only the locators of the distribution systems were
+  shared. Each carrier now takes those from its own part of each
+  system's space, and the carriers are filled side by side. The records
+  are the same for any number of workers.
+- **The carrier's board made up its boarded counts.** A flight with no
+  count from its door showed 8 in 10 of its seats as boarded, also a
+  flight of that evening. The board also showed a retime or a slot only
+  once the airport had the flight, 3 hours before departure. To read
+  those notes it copied every flight in the station with its
+  passengers, once for each flight of the carrier. The board now reads
+  the carrier's own notes, and a flight with no count shows none.
+- **A low class stayed on sale after the class above it had closed.**
+  A class was counted against its own limit alone. The passenger of the
+  dearer fare then bought the cheaper one. Fixed in jetway v0.1.110.
+- **A model could not name a market.** The tool for the levers left out
+  the 2 ends of a market, so a model could not move the fares of one
+  market or order a new service. The tool now has each field that a
+  lever has, and a test holds the tools to the world's own lists of
+  levers, departments and routes.
+- **The globe opened on Europe.** A world of the United States was a
+  few marks at the edge of the globe. The globe now opens on the part
+  of the world that has the airports.
+- **A test of an oversold flight failed on 2 dates in 3.** Who comes for
+  a flight is drawn from the date. The test had a flight on which more
+  passengers come than it has seats, with a volunteer and a passenger
+  turned away, and that is true on 1 date in 3. A world can now name its
+  day (`-day`), and the test does.
 - **Earlier the same day.** The name list carried waitlisted passengers.
   A booked passenger at a full cabin was refused and reported as a
   no-show. An aircraft change gave 2 passengers 1 seat. The scorecard
@@ -134,12 +185,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   passes while the process is down is skipped. The selling date of a
   synthetic world is the moment of start plus 30 days, with its hour.
   Reported.
-- **The first minute of a day has the books of the day before.** At
-  midnight the new day's bookings are written, and that takes about 1
-  minute of real time. Until it is done, the inventory holds the sold
-  counts of the day before under the limits of the new day. The
-  invariants check then reported 1 cabin as sold 1 past its limit, on 1
-  flown day of 2. Traced once.
+- **On a world of several machines the day runs while its books are
+  written.** A machine that follows a core's clock does not stop it. At
+  midnight the new day's bookings are written while the day runs, and
+  until that is done the inventory holds the sold counts of the day
+  before under the limits of the new day. On a world of 1 machine the
+  clock now stops for the writing. Traced once, on 1 machine, before
+  that change: the invariants check reported 1 cabin as sold 1 past its
+  limit.
 - **A seat's answer is applied after its moment.** A seat asked about a
   crew answers in real time. At a warp of 60 the cancellation has been
   announced before the answer comes, and the answer still revives the
@@ -216,6 +269,11 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: money
 
+- **A day's revenue is counted before its flights fly.** The scorecard
+  has the fares of every booking for the day from 00:00, and the costs
+  of the flights flown so far. Early in the day nearly all the revenue
+  reads as profit. The fix is the one below: count a leg's revenue when
+  it flies.
 - **A cancelled flight keeps its fares.** Revenue is counted from 00:00
   for flights that have not flown. A cancellation refunds a flat 25 %.
   The fix is to count a leg's revenue when it flies. Reported.

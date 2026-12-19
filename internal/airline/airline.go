@@ -36,18 +36,56 @@ type Department struct {
 	Key   string `json:"key"`
 	Name  string `json:"name"`
 	About string `json:"about"`
+	// Autopilot is what the autopilot does in the department, and Decision
+	// what the day asks the seat when the department is manual. A
+	// department with no Decision has levers only: the day never asks,
+	// and the seat acts when it chooses.
+	Autopilot string `json:"autopilot"`
+	Decision  string `json:"decision,omitempty"`
 }
 
-// Departments a seat can take off autopilot.
+// Departments a seat can take off autopilot, and the 2 at the end that
+// have levers and no decisions.
 var Departments = []Department{
-	{"ops", "Operations control", "delay announcements to distribution, cancellations and aircraft substitutions"},
-	{"crew", "Crew control", "the response to a crew that times out: reserves or cancellation"},
-	{"slots", "Flow management", "the Network Manager's slots: accept them or request an improvement"},
-	{"pricing", "Pricing and revenue management", "the fare multiplier and the booking classes open on each flight"},
-	{"ground", "Ground and baggage", "bags left behind: rush them on the next flight or hold them for tomorrow"},
-	{"noc", "Network operations centre", "a forecast disruption: absorb it, thin the schedule ahead of it, or bring in standby crews, with each choice's projected cost"},
-	{"labour", "Labour relations", "a union's proposal when an agreement is open: accept, counter or refuse"},
-	{"network", "Network planning", "new services, and the answer in flights to a rival that enters a route from the hub"},
+	{"ops", "Operations control", "delay announcements to distribution, cancellations and aircraft substitutions",
+		"Announces a delay of 46 minutes or more to distribution 2 hours before departure, as a schedule message (ASM TIM). Puts a smaller aircraft on a flight whose aircraft goes technical after check-in opens.",
+		"Announce this delay, or hold it. Substitute a smaller aircraft, or cancel."},
+	{"crew", "Crew control", "the response to a crew that times out: reserves or cancellation",
+		"Staffs each duty by name under the flight time limits (14 CFR 117). When a crew times out or calls in sick it uses a reserve on call at a crew base. With no reserve it cancels the flight.",
+		"Cancel this flight, or bring in a standby crew. The standby crew is 90 minutes late and is paid half again."},
+	{"slots", "Flow management", "the Network Manager's slots: accept them or request an improvement",
+		"Takes each slot that the Network Manager gives a flight.",
+		"Take this slot, or send a ready message (REA) for an earlier one."},
+	{"pricing", "Pricing and revenue management", "the fares in each market, the classes on sale on each flight, and how far each cabin is overbooked",
+		"Files fares 4 times a day and answers each rival's change: it matches a cut by a carrier of its own kind, and follows or refuses an increase. Sets each flight's class limits from the flight's own booking record, and overbooks the main cabin by its record of who came. The limits and the fares you set stand over these.",
+		"A rival moved a fare in one of your markets: do what the desk would do, or hold your fares."},
+	{"ground", "Ground and baggage", "bags left behind: rush them on the next flight or hold them for tomorrow",
+		"Sends each bag that was left behind on the next flight over the sector.",
+		"Rush these bags, or hold them for tomorrow and pay the claims."},
+	{"noc", "Network operations centre", "a forecast disruption: absorb it, thin the schedule ahead of it, or bring in standby crews, with each choice's projected cost",
+		"Flies the schedule into the forecast weather. In a world started with -noc-autopilot it projects the weather and acts on the cheapest policy.",
+		"3 hours before weather reaches your stations: absorb it, thin the schedule by 15 % or 30 %, or bring in standby crews. Each choice has its projected cost."},
+	{"labour", "Labour relations", "a union's proposal when an agreement is open: accept, counter or refuse",
+		"At 06:00 it counters a union's open proposal at half of what the union asks.",
+		"Accept the union's proposal, counter it, or refuse it."},
+	{"network", "Network planning", "new services, and the answer in flights to a rival that enters a route from the hub",
+		"When a weak rival begins a service from the hub it orders half as many flights again on that route, if they earn their cost.",
+		"A rival entered a route from your hub: order a service, or do nothing. The autopilot no longer answers entrants for you."},
+	{"sales", "Sales and distribution", "the channels the carrier sells in and what each costs it",
+		"Keeps the carrier in the channels it sells in, on the terms it has.", ""},
+	{"treasury", "Fuel and treasury", "the price the carrier pays for its fuel",
+		"Keeps the fuel hedges the carrier has, and buys the rest at the day's price.", ""},
+}
+
+// departmentAsks reports whether the day puts decisions to a department's
+// seat when it is manual.
+func departmentAsks(key string) bool {
+	for _, d := range Departments {
+		if d.Key == key {
+			return d.Decision != ""
+		}
+	}
+	return false
 }
 
 func departmentKnown(key string) bool {
@@ -70,7 +108,12 @@ type Seat struct {
 	Defaulted int `json:"defaulted"`
 	// Recording is the id of the run being recorded for this seat.
 	Recording string `json:"recording,omitempty"`
-	token     string // returned once, on Take
+	// Kind says who holds the seat: a person, or a model. Model names the
+	// model, as its runner gave it. Both are what the holder said when it
+	// took the seat, and the world does not check them.
+	Kind  string `json:"kind"`
+	Model string `json:"model,omitempty"`
+	token string // returned once, on Take
 }
 
 // Option is one way a decision can go; Cost is what the world thinks it
@@ -151,6 +194,8 @@ type SeatState struct {
 	Manual    map[string]bool `json:"manual"`
 	Answered  int             `json:"answered"`
 	Defaulted int             `json:"defaulted"`
+	Kind      string          `json:"kind,omitempty"`
+	Model     string          `json:"model,omitempty"`
 }
 
 // Snapshot is every seat, for persisting.
@@ -163,7 +208,7 @@ func (r *Registry) Snapshot() []SeatState {
 		for k, v := range s.Manual {
 			m[k] = v
 		}
-		out = append(out, SeatState{Carrier: s.Carrier, Holder: s.Holder, Token: s.token, Since: s.Since, Manual: m, Answered: s.Answered, Defaulted: s.Defaulted})
+		out = append(out, SeatState{Carrier: s.Carrier, Holder: s.Holder, Token: s.token, Since: s.Since, Manual: m, Answered: s.Answered, Defaulted: s.Defaulted, Kind: s.Kind, Model: s.Model})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Carrier < out[j].Carrier })
 	return out
@@ -183,7 +228,7 @@ func (r *Registry) Restore(states []SeatState) {
 		if m == nil {
 			m = map[string]bool{}
 		}
-		s := &Seat{Carrier: code, Holder: st.Holder, Since: st.Since, Manual: m, Answered: st.Answered, Defaulted: st.Defaulted, token: st.Token}
+		s := &Seat{Carrier: code, Holder: st.Holder, Since: st.Since, Manual: m, Answered: st.Answered, Defaulted: st.Defaulted, Kind: seatKind(st.Kind), Model: st.Model, token: st.Token}
 		r.seats[code] = s
 		// The run before the restart is wherever the world kept it; a new
 		// one starts here.
@@ -214,9 +259,29 @@ var ErrHeld = fmt.Errorf("airline: seat is held")
 // ErrNotHeld is a seat nobody has, or a token that is not its holder's.
 var ErrNotHeld = fmt.Errorf("airline: seat is not held by this token")
 
-// Take gives the carrier to the holder. The token comes back once; every
+// Take gives the carrier to a person. The token comes back once; every
 // change to the seat needs it.
 func (r *Registry) Take(carrier, holder string) (Seat, string, error) {
+	return r.TakeAs(carrier, holder, Person, "")
+}
+
+// The kinds of holder a seat has.
+const (
+	Person = "person"
+	Model  = "model"
+)
+
+// seatKind is a kind as the seat keeps it: a model, or else a person.
+func seatKind(kind string) string {
+	if strings.EqualFold(strings.TrimSpace(kind), Model) {
+		return Model
+	}
+	return Person
+}
+
+// TakeAs gives the carrier to the holder, who says what it is: a person
+// or a model, and which model.
+func (r *Registry) TakeAs(carrier, holder, kind, model string) (Seat, string, error) {
 	carrier = strings.ToUpper(strings.TrimSpace(carrier))
 	holder = strings.TrimSpace(holder)
 	if carrier == "" || holder == "" {
@@ -229,10 +294,24 @@ func (r *Registry) Take(carrier, holder string) (Seat, string, error) {
 	}
 	b := make([]byte, 12)
 	rand.Read(b) //nolint:errcheck
-	s := &Seat{Carrier: carrier, Holder: holder, Since: r.Now(), Manual: map[string]bool{}, token: hex.EncodeToString(b)}
+	kind = seatKind(kind)
+	if kind != Model {
+		model = ""
+	}
+	if len(model) > 80 {
+		model = model[:80]
+	}
+	s := &Seat{Carrier: carrier, Holder: holder, Since: r.Now(), Manual: map[string]bool{}, Kind: kind, Model: strings.TrimSpace(model), token: hex.EncodeToString(b)}
 	r.seats[carrier] = s
 	r.startRecordingLocked(s)
-	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "seat", Text: holder + " took the seat"})
+	what := ""
+	if kind == Model {
+		what = ", a model"
+		if s.Model != "" {
+			what += " (" + s.Model + ")"
+		}
+	}
+	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "seat", Text: holder + what + " took the seat"})
 	r.changed()
 	return *s, s.token, nil
 }
@@ -288,6 +367,9 @@ func (r *Registry) Authorised(carrier, token string) bool {
 func (r *Registry) SetManual(carrier, token, dept string, manual bool) error {
 	if !departmentKnown(dept) {
 		return fmt.Errorf("airline: no department %q", dept)
+	}
+	if !departmentAsks(dept) {
+		return fmt.Errorf("airline: %s has no decisions to take over; its levers work at any time", dept)
 	}
 	carrier = strings.ToUpper(carrier)
 	r.mu.Lock()

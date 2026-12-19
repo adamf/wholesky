@@ -1,6 +1,10 @@
 package eye
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/adamf/wholesky/internal/ui"
+)
 
 func (e *Eye) page(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -12,7 +16,7 @@ func (e *Eye) page(w http.ResponseWriter, r *http.Request) {
 // draw themselves from airport density alone; a regional manifest renders
 // flat. Aircraft are flown by movement messages, halos are queue items, and
 // clicking an airport offers the one control the sky answers to.
-const pageHTML = `<!doctype html>
+var pageHTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>wholesky — the eye</title>
@@ -20,7 +24,11 @@ const pageHTML = `<!doctype html>
   :root { --bg:#06090d; --ink:#9fb4c8; --dim:#3d4c5c; --hot:#5fd38d; --warn:#e05a5a; --plane:#e8eef4; }
   html,body { margin:0; height:100%; background:var(--bg); color:var(--ink);
     font:13px/1.4 "SF Mono", ui-monospace, Menlo, monospace; overflow:hidden; }
-  #bar { position:fixed; top:0; left:0; right:0; display:flex; gap:16px; align-items:baseline;
+` + ui.CSS + `
+  #wsnav { position:fixed; top:0; left:0; right:0; background:#06090df2; }
+  #wsheld { position:fixed; top:36px; left:0; right:0; z-index:5; display:none; padding:7px 16px; background:#1b1708; border-bottom:1px solid #4a3f12; color:#e0b93c; }
+  #wsheld b { color:#f3d77a; font-weight:600; }
+  #bar { position:fixed; top:36px; left:0; right:0; display:flex; gap:16px; align-items:baseline;
     padding:10px 16px; background:linear-gradient(#06090df2,#06090d00); z-index:2; pointer-events:none;
     white-space:nowrap; flex-wrap:nowrap; overflow:hidden; }
   @media (max-width:1100px){ #bar .tot { display:none; } }
@@ -32,7 +40,7 @@ const pageHTML = `<!doctype html>
   #bar a.nav:first-of-type { margin-left:auto; }
   #bar a:hover { color:#e8eef4; }
   #simctl a { padding:0 3px; } #simctl a.on { color:var(--hot); }
-  #legend { position:fixed; right:16px; top:44px; z-index:3; background:#0b1118ee;
+  #legend { position:fixed; right:16px; top:80px; z-index:3; background:#0b1118ee;
     border:1px solid #1d2836; border-radius:6px; padding:10px 14px; max-width:290px;
     font-size:12px; line-height:1.55; }
   #legend b { color:var(--plane); }
@@ -58,8 +66,8 @@ const pageHTML = `<!doctype html>
   #closedlist { position:fixed; right:16px; bottom:16px; z-index:2; text-align:right; }
   #closedlist div { color:var(--warn); margin-top:4px; }
 </style>
+` + ui.Nav("sky") + `<div id="wsheld"></div>
 <div id="bar">
-  <b>WHOLESKY</b>
   <span id="modes" style="pointer-events:auto"><a id="m-sky" style="color:#e8eef4">sky</a> · <a id="m-net">net</a></span>
   <span id="netmodes" style="pointer-events:auto;display:none"><a id="l-web" style="color:#e8eef4">web</a> · <a id="l-ring">ring</a></span>
   <span class="qps" title="live messages per second crossing the switch">msg/s <i id="qps">–</i></span>
@@ -69,15 +77,13 @@ const pageHTML = `<!doctype html>
     <a id="w0" title="pause the day">⏸</a><a id="w60" title="one hour per minute">▶</a><a id="w300" title="five hours per minute">▶▶</a><a id="w600" title="ten hours per minute">▶▶▶</a></span>
   <span class="tot" title="running totals since this world booted">since boot — msgs <i id="msg">0</i> · mvts <i id="mvt">0</i> · bkgs <i id="bkg">0</i></span>
   <span class="tot" id="money" title="aloft: what every ticket on an aircraft in the air was sold for, synthetic tariff · sold: everything purchased since boot" style="display:none">aloft <i id="aloft">$0</i> · sold <i id="sold">$0</i><span id="settledwrap" style="display:none"> · <a href="/settlement.json" style="color:inherit" title="settled: the BSP's daily HOT to every airline, gross of the documents the agents sold">settled <i id="settled">$0</i></a></span></span>
-  <a class="nav" id="legendlink">what is this? →</a>
-  <a class="nav" href="/fleet">fleet →</a>
-  <a class="nav" href="/stats">stats →</a>
-  <a class="nav" href="/">console →</a>
+  <a class="nav" id="legendlink">what do the marks mean? →</a>
 </div>
 <div id="legend" style="display:none"></div>
 <div id="panel"></div>
 <div id="closedlist"></div>
 <canvas id="c"></canvas>
+<script>` + ui.HeldJS + `</script>
 <script>
 "use strict";
 const cv=document.getElementById("c"), cx=cv.getContext("2d");
@@ -205,6 +211,19 @@ fetch("/eye/world.json").then(r=>r.json()).then(w=>{
   if(w.hubs&&w.hubs.length) HUBS=new Set(w.hubs);
   globe=span(w.airports)>150;
   flatFit=fitFlat(w.airports);
+  /* A globe looks at where the world is. It opened on Europe, and a world
+     of the United States was a few marks on its edge. The middle of the
+     airports is the centre, and when 9 airports in 10 lie in a part of the
+     globe, that part fills the view and the globe stays where it is. */
+  if(globe&&w.airports.length){
+    let X=0,Y=0,Z=0;
+    for(const a of w.airports){ const p=a.lat*D,l=a.lon*D; X+=Math.cos(p)*Math.cos(l); Y+=Math.cos(p)*Math.sin(l); Z+=Math.sin(p); }
+    const n=Math.hypot(X,Y,Z)||1, lat0=Math.asin(Z/n), lon0=Math.atan2(Y,X);
+    const ang=w.airports.map(a=>{ const p=a.lat*D,l=a.lon*D;
+      return Math.acos(Math.max(-1,Math.min(1,Math.sin(lat0)*Math.sin(p)+Math.cos(lat0)*Math.cos(p)*Math.cos(l-lon0)))); }).sort((a,b)=>a-b);
+    const r90=ang[Math.floor(ang.length*0.9)];
+    if(r90<1.2){ rot={lam:lon0, phi:-lat0}; auto=false; zoom=Math.max(1,Math.min(3.2,0.85/Math.sin(Math.max(r90,0.2)))); }
+  }
   const lhr=w.airports.find(a=>a.iata==="LHR");
   anchor=lhr?[lhr.lat,lhr.lon]:[w.airports[0].lat,w.airports[0].lon];
   return fetch("/eye/planes.json");
@@ -472,7 +491,7 @@ function pickNode(x,y){
   const c=(world.carriers||[]).find(c=>c.code===best);
   const name=best==="1X"?"the switch":HUBS.has(best)?best+" · gds":best;
   const rate=(rates.get(best)||0).toFixed(1);
-  const consoleHref=best==="1X"?"/":"/node/"+best+"/";
+  const consoleHref=best==="1X"?"/switch/":"/node/"+best+"/";
   panel.innerHTML="<b>"+name+"</b><div class='sub'>"+rate+" msg/s on this link</div>"+
     "<a href='"+consoleHref+"' target='_blank' style='color:#5fd38d;pointer-events:auto'>open console →</a> · "+
     "<a href='/fleet' target='_blank' style='color:#3d4c5c;pointer-events:auto'>fleet</a>";

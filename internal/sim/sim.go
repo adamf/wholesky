@@ -213,6 +213,14 @@ type Options struct {
 	// and a looping flight day is a slow out-of-memory with extra steps.
 	MaxMessages int
 	MaxRecords  int
+	// Day is the day and month the world sells and flies, taken as the
+	// next such date. Zero is the recorded day of a replay, or 30 days
+	// from the start for a synthetic world.
+	Day time.Time
+	// FillWorkers is how many carriers' books the fill writes at one
+	// time. Zero is one for each processor. 1 writes them one after
+	// another, which needs the least memory.
+	FillWorkers int
 	// TenantMaxMessages and TenantMaxRecords bound each carrier's store,
 	// separately from the hub caps, because tenants are the multiplier: five
 	// hundred ledgers at the hub cap is gigabytes of retained wire bytes --
@@ -418,6 +426,11 @@ type Sim struct {
 	publicSwitch string
 	announced    sync.Map
 	ledgerSeen   sync.Map
+	// hold stops the clock while the day's books are written (hold.go).
+	hold clockHold
+	// fillWorkers is how many carriers' books are written at one time;
+	// zero is one for each processor.
+	fillWorkers int
 	// ledgerFilled says the fill has just counted the carriers' books
 	// into the ledger, so the rebuild that follows need not read them.
 	ledgerFilled atomic.Bool
@@ -590,12 +603,13 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		Ledger:          revenue.New(),
 		marketedBy:      marketedIndex(m),
 		fill:            opts.Fill,
+		fillWorkers:     opts.FillWorkers,
 		fillSeed:        opts.FillSeed,
 		refill:          opts.Refill,
 		reschedules:     opts.Reschedule,
 		rescheduled:     make(chan struct{}),
 		flightsByOrigin: byOrigin,
-		BookingDate:     sellingDate(m),
+		BookingDate:     opts.day(m),
 		maxMessages:     opts.MaxMessages, maxRecords: opts.MaxRecords,
 		clock: newSimClock(warp), Eye: eye.New(m, warp),
 		closed:   map[string]bool{},
@@ -634,12 +648,12 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	s.Eye.WarpNow = s.clock.Warp
 	var staff dayplan.Staff
 	if !opts.NoCrew {
-		s.Workforce = workforce.New(m, sellingDate(m), opts.crewFor)
+		s.Workforce = workforce.New(m, opts.day(m), opts.crewFor)
 		staff = s.Workforce
 	}
 	s.initEconomy(m, opts)
 	s.initCommerce(m)
-	s.fate = dayplan.BuildWith(m, sellingDate(m), delayFor, dayplan.Options{Staff: staff, MinTurn: minTurn})
+	s.fate = dayplan.BuildWith(m, opts.day(m), delayFor, dayplan.Options{Staff: staff, MinTurn: minTurn})
 	s.noc = newNOCDesk(opts)
 	s.Airline = airline.New(opts.DecisionWindow)
 	s.lobby = &lobbyCache{inner: seatWorld{s}}
@@ -706,6 +720,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		// visitor per half-minute.
 		s.Eye.Guard, s.Fleet.Guard = s.requireSecret, s.requireSecret
 		s.Eye.Allow = func(r *http.Request) bool { return s.chaosLimiter == nil || s.chaosLimiter.allow(clientIP(r)) }
+		s.frontRoutes(mux)
 		s.Eye.Routes(mux)
 		s.Fleet.Routes(mux)
 		s.Stats.Routes(mux)
@@ -865,6 +880,24 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 		}
 		if tenantMaxRecs == 0 {
 			tenantMaxRecs = opts.MaxRecords
+		}
+		// A carrier whose day is filled holds a record for each party
+		// before the day runs. A bound under that count dropped the first
+		// flights' bookings while the last were written: with the default
+		// of 20,000 a carrier of 2,000 flights kept the bookings of its
+		// last 150. The bound is at least what the fill can write, with as
+		// much again for the day's own sales.
+		if opts.Fill > 0 && tenantMaxRecs > 0 {
+			seats := 0
+			for _, f := range flights[c.Designator] {
+				seats += f.Seats
+			}
+			for _, f := range marketed[c.Designator] {
+				seats += f.Seats
+			}
+			if need := 2*seats + tenantMaxRecs; need > tenantMaxRecs {
+				tenantMaxRecs = need
+			}
 		}
 		t, err := host.Start(ctx, c, flights[c.Designator], host.Options{
 			SwitchAddr:            switchAddr,
@@ -1416,6 +1449,11 @@ func (s *Sim) fillDay(ctx context.Context) {
 		if err := t.Store.LoadPNRs(ctx, recs, "fill"); err != nil {
 			return err
 		}
+		pax := 0
+		for _, r := range recs {
+			pax += len(r.Passengers)
+		}
+		s.wrote(pax)
 		// The pre-sold day's money, by leg and by carrier. A codeshare is
 		// two records of one sale; the operator's copy carries the
 		// marketing carrier's locator and is not counted again.
@@ -1431,6 +1469,14 @@ func (s *Sim) fillDay(ctx context.Context) {
 	day := s.today()
 	opts := s.fillOptions(day)
 	opts.Remembered = s.remembered(day)
+	opts.Done = s.filled
+	// The carriers' books are written side by side. The sink writes one
+	// carrier's records to that carrier's store, and the ledger and the
+	// progress count have their own locks.
+	opts.Workers = s.fillWorkers
+	if opts.Workers == 0 {
+		opts.Workers = -1
+	}
 	plan, err := fill.Day(ctx, sub, opts, sink)
 	if err != nil {
 		s.log.Error("filling the day failed", "err", err, "records_written", plan.Records)
@@ -1670,6 +1716,16 @@ func (s *Sim) SetWarp(w int) error {
 	if w < 0 || w > 600 {
 		return fmt.Errorf("warp %d is outside 0..600", w)
 	}
+	// While the books are being written the clock stays held, and the
+	// pace asked for is the one it takes up afterwards.
+	s.hold.mu.Lock()
+	if s.hold.active {
+		s.hold.state.Resume = w
+		s.hold.mu.Unlock()
+		s.log.Info("chaos: warp set for the end of the hold", "warp", w)
+		return nil
+	}
+	s.hold.mu.Unlock()
 	s.clock.SetWarp(time.Now(), w)
 	s.log.Info("chaos: warp set", "warp", w)
 	return nil
@@ -1740,6 +1796,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 	// A filled world starts its day with the books loaded: whatever an
 	// earlier run left is purged and the day's bookings written before the
 	// first tick, so the first name lists out are the full ones.
+	release := func() {}
 	if s.fill > 0 {
 		// A restart in the middle of a filled day keeps the day: the books
 		// already hold it, and refilling would cost the first departures
@@ -1747,12 +1804,15 @@ func (s *Sim) FlyDay(ctx context.Context) {
 		if !s.refill && s.dayFilled(ctx) {
 			s.log.Info("day already filled; keeping the books", "date", day.Format("2006-01-02"))
 		} else {
+			// The clock waits for the books (hold.go).
+			release = s.holdClock("writing the bookings that the day's flights already hold", len(s.Tenants))
 			s.purgeTenants(ctx, time.Now())
 			s.burnIn(ctx)
 			s.fillDay(ctx)
 		}
 	}
 	s.rebuildInventories(ctx)
+	release()
 	s.rebuildLedger(ctx)
 	// The plan settles what was sold for the day: the advance sales the
 	// agents ticketed, handed to each airline as its HOT before the day
@@ -2092,6 +2152,29 @@ func (s *Sim) closedAt(iata string) bool {
 // sellingDate is the day the world sells and flies: the recorded day on a
 // replay, thirty days out on a synthetic one.
 func sellingDate(m *world.Manifest) time.Time { return world.SellingDate(m) }
+
+// day is the date this world sells and flies: the day and month asked
+// for, as the next such date, or else the manifest's own. Much of what a
+// day draws is drawn from its date (who comes for a flight, which
+// aircraft goes technical), so a world that names its day has the same
+// draws each time it runs.
+func (o Options) day(m *world.Manifest) time.Time {
+	day := o.Day
+	if day.IsZero() && m.Replay == nil {
+		day = defaultDay
+	}
+	if !day.IsZero() {
+		if d, err := pnr.ResolveDate(strings.ToUpper(day.Format("02Jan")), time.Now().UTC()); err == nil {
+			return d
+		}
+	}
+	return sellingDate(m)
+}
+
+// defaultDay names the day of every synthetic world that does not name
+// its own. It is zero outside the tests, which set it to run the whole
+// suite on a date of their choosing.
+var defaultDay time.Time
 
 // slotBefore is when the Network Manager issues a regulated flight its
 // slot: two hours before off-block, the manual's SIT1.
@@ -3067,6 +3150,11 @@ func buildSwitch(ctx context.Context, m *world.Manifest, opts Options, k, n int,
 		MaxMessages: opts.MaxMessages, MaxRecords: opts.MaxRecords}
 	cfg.Spool.Enabled = false
 	cfg.Demo.Carriers = false
+	// The switch that carries the world's pages gives the root of its
+	// address to the world's front door. Its console is at /switch/.
+	if extend != nil {
+		cfg.HTTP.Console = false
+	}
 	cfg.Routing.Relay = true
 	cfg.Ingress = nil
 	cfg.Peers = nil
@@ -3656,7 +3744,8 @@ func (s *Sim) serveNodeConsole(w http.ResponseWriter, r *http.Request) {
 		// The console page itself: hand it the seat's token.
 		iw := &injectWriter{ResponseWriter: w}
 		h.ServeHTTP(iw, r2)
-		iw.finish(consoleSeatScript(code))
+		_, carrier := s.Tenants[code]
+		iw.finish(consoleSeatScript(code) + consoleWayBack(code, carrier))
 		return
 	}
 	h.ServeHTTP(w, r2)
@@ -3678,6 +3767,21 @@ func consoleRefused(w http.ResponseWriter, status int, reason string) {
 // browser, so the seat holder works the console as the airline.
 func consoleSeatScript(code string) string {
 	return `<script>(function(){var c=` + strconv.Quote(code) + `,f=window.fetch;window.fetch=function(u,o){o=o||{};var t=null;try{t=localStorage.getItem("seat:"+c)}catch(e){}if(t){var h=new Headers(o.headers||{});h.set("X-Seat-Token",t);o.headers=h}return f(u,o)}})()</script>`
+}
+
+// consoleWayBack puts the way back to the world's pages into a jetway
+// console's own header: a link to the front door, and for a carrier's
+// console the carrier's other pages. The console is jetway's page and
+// knows nothing of the world it is running in. code has passed codeShape,
+// or is empty for the switch.
+func consoleWayBack(code string, carrier bool) string {
+	links := `[["/","← wholesky","the world's front door"]`
+	if carrier {
+		links += `,["/ops/` + code + `","` + code + `: the airline","the scorecard, the decisions and the levers"],["/noc/` + code + `","operations centre",""]`
+	}
+	links += `]`
+	return `<script>(function(){var h=document.querySelector("header");if(!h)return;var box=document.createElement("span");box.style.cssText="display:flex;gap:12px;align-items:center;margin-right:8px;font:12px ui-monospace,Menlo,monospace";` +
+		links[:0] + `var L=` + links + `;L.forEach(function(l){var a=document.createElement("a");a.href=l[0];a.textContent=l[1];a.title=l[2];a.style.cssText="color:#8fa6bc;text-decoration:none;white-space:nowrap";box.appendChild(a)});h.insertBefore(box,h.firstChild)})()</script>`
 }
 
 // injectWriter buffers an HTML response so a script can be appended; any
@@ -4006,10 +4110,15 @@ func (s *Sim) wrapDay(ctx context.Context) bool {
 		close(s.rescheduled)
 		return true
 	}
+	release := func() {}
+	if s.fill > 0 && len(s.Tenants) > 0 {
+		release = s.holdClock("writing the new day's bookings", len(s.Tenants))
+	}
 	go func() {
 		s.purgeTenants(ctx, before)
 		s.fillDay(ctx)
 		s.rebuildInventories(ctx)
+		release()
 		s.rebuildLedger(ctx)
 		s.Settle(ctx)
 		s.Bill(ctx)

@@ -91,7 +91,7 @@ func airportDeal(model equipment.Model) float64 {
 func (s *Sim) initEconomy(m *world.Manifest, opts Options) {
 	start := opts.EconomyStart
 	if start.IsZero() {
-		start = sellingDate(m)
+		start = opts.day(m)
 	}
 	e := &economy{fuel: fuel.New(start, m.Seed), deps: map[string]int{}, region: map[string]string{},
 		fleets: map[string]map[string]equipment.Aircraft{}, index: map[int]float64{}, hedges: map[string][]fuel.Hedge{}, burn: map[string]float64{}, books: map[string]*growth.Book{}}

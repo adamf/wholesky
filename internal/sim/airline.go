@@ -215,9 +215,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 		}
 		if t != nil {
 			st.Boarded = t.Boarded(f, w.s.BookingDate)
-			if sum, ok := t.Summarise(f.Carrier+f.Number, f.From); ok {
-				st.Slot, st.Retimed, st.Substituted, st.Rushed = sum.Slot, sum.Retimed, sum.Substituted, sum.Rushed
-			}
+			st.Slot, st.Retimed, st.Substituted, st.Rushed = t.DayNotes(f, w.s.BookingDate)
 		}
 		out = append(out, st)
 	}

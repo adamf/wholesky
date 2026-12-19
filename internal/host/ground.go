@@ -1297,8 +1297,26 @@ func (t *Tenant) SendClosure(ctx context.Context, cl *dcs.Closure) error {
 // cancelled today.
 func (t *Tenant) Cancelled(f world.Flight, day time.Time) bool { return t.isCancelled(f, day) }
 
-// Boarded is the departure's boarded count at the door, 0 before it closed.
-func (t *Tenant) Boarded(f world.Flight, day time.Time) int { return t.boardedFor(f, day) }
+// Boarded is the departure's boarded count at the door, 0 before it
+// closed. It gave 8 tenths of the seats for a flight with no count, which
+// is the figure the movement message carries when no door reported, and
+// the carrier's own board then showed every flight of the day as boarded.
+func (t *Tenant) Boarded(f world.Flight, day time.Time) int {
+	t.groundMu.Lock()
+	defer t.groundMu.Unlock()
+	return t.boarded[legKey(flightKey(f, day))]
+}
+
+// DayNotes is what the day has done to one departure, as the carrier's
+// own desks hold it: its slot, a retime, a substituted aircraft, bags
+// rushed after it. It reads the carrier's notes and not the airport's
+// record, so it answers for a flight the airport does not have yet.
+func (t *Tenant) DayNotes(f world.Flight, day time.Time) (slot, retimed, substituted, rushed string) {
+	key := flightKey(f, day)
+	t.groundMu.Lock()
+	defer t.groundMu.Unlock()
+	return t.slots[normaliseFlight(key.Flight)+"/"+key.Date], t.retimed[key], t.substituted[key], t.rushed[key]
+}
 
 // listedAll reports whether the airport's list held the flight's
 // bookings: at least 9 in 10 of the seats the carrier's inventory has
@@ -1548,13 +1566,37 @@ type OpsSummary struct {
 // everything the station and the ops desk hold on it. A carrier flies the
 // same number over several legs in a day, so the boarding point picks the
 // leg; "" takes whichever the station holds.
+//
+// The flight is asked for by its key. This used to copy every flight the
+// station held, each with its passengers, and look through the copies.
+// The carrier's board asks once for each of its flights, so a carrier
+// with 2,000 flights copied its whole station 2,000 times for a page.
 func (t *Tenant) Summarise(flight, board string) (*Summary, bool) {
 	flight = normaliseFlight(flight)
+	wire := strings.ToUpper(t.bookingDate.Format("02Jan"))
 	var fl *dcs.Flight
-	for _, f := range t.DCS.Flights() {
-		if f.Flight == flight && (board == "" || f.Board == board) {
-			fl = f
-			break
+	if board != "" {
+		fl, _ = t.DCS.Flight(dcs.Key{Flight: flight, Date: wire, Board: board})
+	} else {
+		// No boarding point: the first leg of the number that the station
+		// holds, in the order the schedule flies them.
+		for _, leg := range t.flights {
+			if normaliseFlight(leg.Carrier+leg.Number) != flight {
+				continue
+			}
+			if got, err := t.DCS.Flight(dcs.Key{Flight: flight, Date: wire, Board: leg.From}); err == nil {
+				fl = got
+				break
+			}
+		}
+	}
+	if fl == nil && t.bookingDate.IsZero() {
+		// A tenant that was given no date cannot name the key.
+		for _, f := range t.DCS.Flights() {
+			if f.Flight == flight && (board == "" || f.Board == board) {
+				fl = f
+				break
+			}
 		}
 	}
 	if fl == nil {

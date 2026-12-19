@@ -18,9 +18,10 @@ const replayHTML = `<!doctype html><meta charset="utf-8"><title>{{TITLE}} — re
   #tape .p { color:#5b6b7d; margin-right:8px; font-style:normal; }
   .live { color:var(--warn); } .badge { border:1px solid var(--line); border-radius:3px; padding:1px 6px; font-size:10px; letter-spacing:.1em; text-transform:uppercase; }
 </style>
-<header><b>WHOLESKY</b> <span><a href="/ops/">carriers</a> / <b id="code">{{TITLE}}</b> <span id="holder" class="muted"></span></span>
+{{NAV}}{{TABS}}
+<header><span>The run of <b id="code">{{TITLE}}</b> <span id="holder" class="muted"></span></span>
 <span class="muted" id="when"></span><span id="livebadge" class="badge live" hidden>live</span>
-<span style="margin-left:auto"><a id="opslink" href="/ops/">the ops centre →</a> · <a href="/eye">the sky →</a></span></header>
+<span style="margin-left:auto"><a id="opslink" href="/ops/">the airline →</a></span></header>
 <main>
 <section class="wide"><h2>The run</h2>
 <div class="bar"><button id="play" class="primary">▶ play</button>

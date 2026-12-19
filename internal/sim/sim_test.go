@@ -1366,7 +1366,9 @@ func TestBookingsArePricedAndClassesNest(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	m := smallWorld(t)
-	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	// The world flies 30 days from now, which is what the advance purchase
+	// checks below are worked from.
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Day: time.Now().UTC().AddDate(0, 0, 30), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

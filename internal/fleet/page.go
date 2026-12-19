@@ -1,6 +1,10 @@
 package fleet
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/adamf/wholesky/internal/ui"
+)
 
 func (c *Collector) page(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -9,7 +13,7 @@ func (c *Collector) page(w http.ResponseWriter, r *http.Request) {
 
 // The cluster board: every Jetway system in the world as a live row, and any
 // message's actual bytes two clicks away.
-const pageHTML = `<!doctype html>
+var pageHTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>wholesky — the fleet</title>
@@ -19,6 +23,7 @@ const pageHTML = `<!doctype html>
   html,body { margin:0; min-height:100%; background:var(--bg); color:var(--ink);
     font:13px/1.45 "SF Mono", ui-monospace, Menlo, monospace; }
   a { color:#8fa6bc; text-decoration:none; } a:hover { color:#e8eef4; }
+` + ui.CSS + `
   #bar { position:sticky; top:0; display:flex; gap:22px; align-items:baseline;
     padding:12px 18px; background:#06090df2; border-bottom:1px solid var(--line); z-index:5; }
   #bar b { color:var(--plane); letter-spacing:.08em; }
@@ -61,13 +66,14 @@ const pageHTML = `<!doctype html>
   #raw pre { color:#cfe3d6; margin:0; white-space:pre-wrap; word-break:break-all; }
   #raw .x { position:absolute; top:10px; right:16px; cursor:pointer; color:var(--dim); }
 </style>
+` + ui.Nav("systems") + `
 <div id="bar">
-  <b>WHOLESKY FLEET</b>
+  <b>SYSTEMS</b>
   <span>nodes <i id="nnodes">0</i></span>
   <span>links up <i id="nlinks">0</i></span>
   <span>messages <i id="nmsgs">0</i></span>
   <span>rate <i id="nrate">0</i>/s</span>
-  <div class="nav"><a href="/eye">globe →</a><a href="/stats">stats →</a><a href="/">switch console →</a></div>
+  <div class="nav"><span style="color:#5b6b7d">each system in the world; click one for its messages</span></div>
 </div>
 <div id="wrap">
   <div id="main">

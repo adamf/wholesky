@@ -1,10 +1,12 @@
 package airline
 
+import "github.com/adamf/wholesky/internal/ui"
+
 // nocHTML is a carrier's operations centre: the day's signals, the crews,
 // and projections of a disruption's cost under each policy. The charts
 // are one series each, in one hue; every number a chart draws is also in
 // a table beside it.
-const nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operations centre {{CODE}}</title>
+var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operations centre {{CODE}}</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>` + styleCSS + `
   .viz { width:100%; height:auto; display:block; }
   .viz .grid { stroke:#1d2836; stroke-width:1; }
@@ -19,8 +21,9 @@ const nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operat
   .form { display:grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr)); gap:8px; align-items:end; }
   .form label { display:flex; flex-direction:column; gap:3px; color:#5b6b7d; font-size:11px; } .form input, .form select { width:auto; }
 </style>
-<header><b>WHOLESKY</b> <span>operations centre</span> <i>{{CODE}}</i> <span class="muted">day <i id="clock">--:--</i></span> <span class="muted" id="manual"></span>
-<span style="margin-left:auto"><a href="/ops/{{CODE}}">ops →</a> · <a href="/eye">the sky →</a> · <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md">how this works →</a></span></header>
+{{NAV}}{{TABS}}<div id="wsheld"></div>
+<header><span>The operations centre of <i>{{CODE}}</i>: weather, slots and crews, and what a disruption will cost under each recovery policy.</span> <span class="muted">day <i id="clock">--:--</i></span> <span class="muted" id="manual"></span>
+<span style="margin-left:auto"><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md">how this works →</a></span></header>
 <main>
 <section class="wide"><h2>The day so far</h2><div class="kpis" id="day"></div></section>
 
@@ -203,4 +206,5 @@ $("ego").onclick = async () => {
   finally { setTimeout(() => b.disabled = false, 800); }
 };
 state(); setInterval(state, 10000);
-</script>`
+fetch("/carriers.json").then(r => r.json()).then(d => { const c = (d.carriers || []).find(c => c.code === CODE); const n = document.getElementById("wsname"); if (c && n) n.textContent = c.name || ""; }).catch(() => {});
+` + ui.HeldJS + `</script>`

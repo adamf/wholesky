@@ -37,7 +37,8 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	m := smallWorld(t)
-	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	// The day is named, because who comes is drawn from the date.
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -640,3 +641,11 @@ func TestAnInfantOnALapFromBookingToTheCount(t *testing.T) {
 
 // hhmmDigits is a minute of the day as a record's segment has it: 0730.
 func hhmmDigits(minute int) string { return fmt.Sprintf("%02d%02d", minute/60%24, minute%60) }
+
+// oversoldDay is the day and month the oversold flight's test flies on.
+// Who comes for a flight, and who takes the carrier's offer, are drawn
+// from the date. On 8 June, 74 of the 84 booked come for the 70 seats,
+// 1 passenger takes the offer and 3 are turned away. On 2 dates in 3 the
+// draw gives no passenger without a seat, or volunteers alone, and the
+// test had nothing to check: it failed on those dates.
+var oversoldDay = time.Date(2000, 6, 8, 0, 0, 0, 0, time.UTC)

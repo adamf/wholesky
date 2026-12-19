@@ -31,6 +31,8 @@ import (
 	"time"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/adamf/wholesky/internal/airline"
 )
 
 // seat is the session's connection to one world.
@@ -43,6 +45,10 @@ type seat struct {
 	// record, when set, gets one JSON line per call: what the agent asked
 	// the world and what it answered, for the record.
 	record *os.File
+	// model names the model in the seat, for the world's standings.
+	model string
+	// seen is the time of the last tape line the wait tool gave out.
+	seen time.Time
 }
 
 // logCall appends one line to the local record.
@@ -168,7 +174,7 @@ type takeArgs struct {
 
 type deptArgs struct {
 	Carrier    string `json:"carrier,omitempty"`
-	Department string `json:"department" jsonschema:"ops, crew, slots, pricing or ground"`
+	Department string `json:"department" jsonschema:"the department's key, as the tool's description lists them"`
 	Manual     bool   `json:"manual" jsonschema:"true takes the department off autopilot so the day asks you; false gives it back"`
 }
 
@@ -183,20 +189,40 @@ type nodeArgs struct {
 	URL     string `json:"url" jsonschema:"where the node's console answers, e.g. http://localhost:8080; empty forgets it"`
 }
 
+// actArgs is a lever and what it needs. The fields are the action's own
+// (airline.Action), so that a lever the world has is a lever a model has:
+// a test holds the 2 together.
 type actArgs struct {
-	Carrier    string  `json:"carrier,omitempty"`
-	Kind       string  `json:"kind" jsonschema:"cancel, retime, substitute, class, fares, ready, reserves, standby, noc, respond or hedge"`
-	Flight     string  `json:"flight,omitempty" jsonschema:"flight designator and number, e.g. BA0117"`
-	Board      string  `json:"board,omitempty" jsonschema:"boarding point IATA code of the departure"`
-	Minutes    int     `json:"minutes,omitempty" jsonschema:"retime: the delay to announce"`
-	Class      string  `json:"class,omitempty" jsonschema:"class: the booking class letter"`
-	Status     string  `json:"status,omitempty" jsonschema:"class: C to close, empty to return it to the ladder"`
-	Multiplier float64 `json:"multiplier,omitempty" jsonschema:"fares: factor over the filing; 0 restores it"`
-	Reason     string  `json:"reason,omitempty"`
-	Count      int     `json:"count,omitempty" jsonschema:"standby: how many crews"`
-	Unit       string  `json:"unit,omitempty" jsonschema:"respond: pilots, flight attendants or ground"`
-	Choice     string  `json:"choice,omitempty" jsonschema:"respond: accept, counter or refuse"`
-	Policy     string  `json:"policy,omitempty" jsonschema:"noc: absorb, thin 15%, thin 30% or standby crews"`
+	Carrier    string   `json:"carrier,omitempty"`
+	Kind       string   `json:"kind" jsonschema:"the lever, as the tool's description lists them"`
+	Flight     string   `json:"flight,omitempty" jsonschema:"flight designator and number, e.g. BA0117"`
+	Board      string   `json:"board,omitempty" jsonschema:"boarding point IATA code of the departure, or the crew base for standby"`
+	Minutes    int      `json:"minutes,omitempty" jsonschema:"retime: the delay to announce. hedge: the days it runs"`
+	Class      string   `json:"class,omitempty" jsonschema:"the booking class letter, or the cabin (Y, C, F) for capacity"`
+	Status     string   `json:"status,omitempty" jsonschema:"class: C to close, empty to return it to the ladder"`
+	Multiplier float64  `json:"multiplier,omitempty" jsonschema:"fares: factor over the filing; 0 restores it"`
+	From       string   `json:"from,omitempty" jsonschema:"fares, grow, strategy: one end of the market, an airport's IATA code"`
+	To         string   `json:"to,omitempty" jsonschema:"fares, grow, strategy: the other end of the market"`
+	Reason     string   `json:"reason,omitempty"`
+	Count      int      `json:"count,omitempty" jsonschema:"standby: how many crews. hedge: per cent of the fuel. grow: round trips a day. channel: the amount, or 1 and 0 for on and off. authorize, capacity: the number of bookings"`
+	Unit       string   `json:"unit,omitempty" jsonschema:"respond: pilots, flight attendants or ground. channel: ota, tmc or agency"`
+	Choice     string   `json:"choice,omitempty" jsonschema:"respond: accept, counter or refuse. channel: the lever"`
+	Policy     string   `json:"policy,omitempty" jsonschema:"noc: absorb, thin 15%, thin 30% or standby crews. hedge: swap, cap or collar. grow: the aircraft type"`
+	Protect    *float64 `json:"protect,omitempty" jsonschema:"strategy: multiplies the seats held back for higher fares; 1 is what the flight's record sets"`
+	Overbook   *float64 `json:"overbook,omitempty" jsonschema:"strategy: multiplies the bookings authorised over the seats; 0 does not overbook, 1 is what the record sets"`
+	Floor      *string  `json:"floor,omitempty" jsonschema:"strategy: the lowest class sold; an empty string sells every class"`
+}
+
+type flightsArgs struct {
+	Carrier string `json:"carrier,omitempty"`
+	Find    string `json:"find,omitempty" jsonschema:"words to match in the flight number, the airports, the status or what the day has done to the flight, e.g. ORD or cancelled"`
+	Changed bool   `json:"changed,omitempty" jsonschema:"only flights the day has changed: late, slotted, retimed, substituted, cancelled"`
+	Limit   int    `json:"limit,omitempty" jsonschema:"how many to return, 40 when not given, 200 at most"`
+}
+
+type waitArgs struct {
+	Carrier string `json:"carrier,omitempty"`
+	Seconds int    `json:"seconds,omitempty" jsonschema:"how long to wait for a decision, 20 when not given, 50 at most"`
 }
 
 type memberArgs struct {
@@ -238,7 +264,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "take_seat", Description: "Take a carrier. You run it until you release it. Every department stays on autopilot until you set it to manual. The seat token is kept for this session."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a takeArgs) (*mcp.CallToolResult, any, error) {
-			out, err := s.call(ctx, "POST", "/carrier/"+strings.ToUpper(a.Carrier)+"/take", map[string]string{"holder": a.Holder})
+			out, err := s.call(ctx, "POST", "/carrier/"+strings.ToUpper(a.Carrier)+"/take", map[string]string{"holder": a.Holder, "kind": "model", "model": s.model})
 			if err != nil {
 				return nil, nil, err
 			}
@@ -295,7 +321,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "set_department", Description: "Set a department to manual or back to autopilot. A manual department sends its decisions to your inbox: ops (delays, substitutions), crew (crews that cannot fly), slots (Network Manager slots), pricing, ground (bags left behind), noc (forecast weather: absorb, thin or bring in standby crews, each with its projected cost), labour (union proposals)."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "set_department", Description: departmentsText()},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a deptArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -319,15 +345,49 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "act", Description: "Apply a lever now: cancel a flight (flight, board, reason), retime it (flight, board, minutes), substitute a smaller aircraft (flight, board), close a booking class or reopen it (flight, board, class, status C or empty), multiply the fares (multiplier), send REA to request a better slot (flight, board), call reserves for a flight whose crew has timed out (flight, board), bring in standby crews at a crew base (board, count), act on the operations centre's forecast now (policy), answer a union (unit, choice), hedge fuel (kind hedge; policy swap, cap or collar; count the per cent of the fuel; minutes the days it runs), order a new service (kind grow; from, to; policy the aircraft type; count the daily round trips: see the growth tool first). Each lever sends the corresponding messages."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "act", Description: actionsText()},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a actArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
-			body := map[string]any{"kind": a.Kind, "flight": a.Flight, "board": a.Board, "minutes": a.Minutes, "class": a.Class, "status": a.Status, "multiplier": a.Multiplier, "reason": a.Reason,
-				"count": a.Count, "unit": a.Unit, "choice": a.Choice, "policy": a.Policy}
-			out, err := s.call(ctx, "POST", "/carrier/"+code+"/act", body)
+			out, err := s.call(ctx, "POST", "/carrier/"+code+"/act", actBody(a))
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(out), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "flights", Description: "The carrier's departures today, searched: each with its sector, times, status, bookings over seats, revenue and what the day has done to it. carrier_state gives only the flights due soon; this finds any flight, an airport's flights, or every flight that is cancelled or late."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a flightsArgs) (*mcp.CallToolResult, any, error) {
+			code, err := s.carrier(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			out, err := s.call(ctx, "GET", "/carrier/"+code+"/state", nil)
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(findFlights(out, a)), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "wait", Description: "Wait for the day to ask something. Returns as soon as a decision is open, or after the seconds given, with the open decisions and the tape lines since the last wait. Call it in a loop in place of polling the inbox: a decision has a deadline in real time, and one that is not answered takes its default."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a waitArgs) (*mcp.CallToolResult, any, error) {
+			code, err := s.carrier(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(s.wait(ctx, code, a.Seconds)), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "world", Description: "The world now: the minute of the day, the pace against real time, whether the clock is held, the date, how many carriers, flights and airports it has, which seats are held and by whom, and how long a seat has to answer a decision."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
+			out, err := s.call(ctx, "GET", "/world.json", nil)
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(out), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "fares", Description: "The fare levels in force: each carrier's multiplier over its filing, by market where it has one, and the moves the pricing desks have open against each other."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
+			out, err := s.call(ctx, "GET", "/fares.json", nil)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -574,8 +634,9 @@ func compactProjection(p map[string]any) map[string]any {
 func main() {
 	world := flag.String("world", envOr("SKYAGENT_WORLD", "http://localhost:8080"), "the wholesky world's URL")
 	record := flag.String("record", os.Getenv("SKYAGENT_RECORD"), "append every call and its answer to this JSONL file, for the record")
+	modelName := flag.String("model-name", os.Getenv("SKYAGENT_MODEL"), "the name of the model in the seat, for the world's standings")
 	flag.Parse()
-	s := &seat{world: *world, client: &http.Client{Timeout: 40 * time.Second}, code: strings.ToUpper(os.Getenv("SKYAGENT_CARRIER")), token: os.Getenv("SKYAGENT_TOKEN")}
+	s := &seat{world: *world, client: &http.Client{Timeout: 40 * time.Second}, code: strings.ToUpper(os.Getenv("SKYAGENT_CARRIER")), token: os.Getenv("SKYAGENT_TOKEN"), model: *modelName}
 	if *record != "" {
 		f, err := os.OpenFile(*record, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 		if err != nil {
@@ -682,4 +743,156 @@ func compactState(out map[string]any) map[string]any {
 	out["flights_summary"] = map[string]any{"total": len(flights), "by_status": byStatus,
 		"shown": fmt.Sprintf("%d the day has touched (delay 15+, slot, crew, retime, substitution, rush, cancellation) and %d leaving in the next three hours", len(touched), len(upcoming))}
 	return out
+}
+
+// actBody is a lever as the world takes it: the fields that were given.
+func actBody(a actArgs) map[string]any {
+	b, _ := json.Marshal(a)
+	body := map[string]any{}
+	json.Unmarshal(b, &body) //nolint:errcheck
+	delete(body, "carrier")
+	return body
+}
+
+// actionsText describes the act tool from the world's own list of levers,
+// so a lever added there is described here.
+func actionsText() string {
+	var b strings.Builder
+	b.WriteString("Apply a lever now. Each lever sends the messages an airline sends. The levers, by kind, with the fields each needs:")
+	for _, a := range airline.Actions {
+		fmt.Fprintf(&b, "\n- %s (%s): %s.", a.Kind, a.Needs, a.About)
+	}
+	return b.String()
+}
+
+// departmentsText describes the set_department tool from the world's own
+// list of departments.
+func departmentsText() string {
+	var b strings.Builder
+	b.WriteString("Set a department to manual or back to autopilot. A manual department sends its decisions to your inbox, and each decision has a deadline. The departments, by key:")
+	for _, d := range airline.Departments {
+		if d.Decision == "" {
+			continue
+		}
+		fmt.Fprintf(&b, "\n- %s (%s). The autopilot: %s Manual, the day asks: %s", d.Key, d.Name, d.Autopilot, d.Decision)
+	}
+	b.WriteString("\nThese have levers and no decisions, so they are not set to manual:")
+	for _, d := range airline.Departments {
+		if d.Decision == "" {
+			fmt.Fprintf(&b, " %s (%s).", d.Key, d.Name)
+		}
+	}
+	return b.String()
+}
+
+// findFlights picks the departures that match from a carrier's state.
+func findFlights(out map[string]any, a flightsArgs) map[string]any {
+	all, _ := out["flights"].([]any)
+	limit := a.Limit
+	if limit <= 0 {
+		limit = 40
+	}
+	limit = min(limit, 200)
+	words := strings.Fields(strings.ToLower(a.Find))
+	var hit []any
+	matched := 0
+	for _, f := range all {
+		m, _ := f.(map[string]any)
+		if m == nil {
+			continue
+		}
+		changed := num(m["delay_min"]) >= 15
+		hay := ""
+		for _, k := range []string{"flight", "from", "to", "status", "delay", "slot", "crew", "retimed", "substituted", "rushed", "cancelled"} {
+			v, _ := m[k].(string)
+			hay += " " + strings.ToLower(v)
+			if v != "" && k != "flight" && k != "from" && k != "to" && k != "status" && k != "crew" {
+				changed = true
+			}
+		}
+		if a.Changed && !changed {
+			continue
+		}
+		ok := true
+		for _, w := range words {
+			if !strings.Contains(hay, w) {
+				ok = false
+			}
+		}
+		if !ok {
+			continue
+		}
+		matched++
+		if len(hit) < limit {
+			hit = append(hit, m)
+		}
+	}
+	return map[string]any{"flights": hit, "matched": matched, "of": len(all), "pos": out["pos"]}
+}
+
+// wait blocks until the carrier has an open decision or the time is up.
+func (s *seat) wait(ctx context.Context, code string, seconds int) map[string]any {
+	if seconds <= 0 {
+		seconds = 20
+	}
+	seconds = min(seconds, 50)
+	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
+	var inbox map[string]any
+	for {
+		out, err := s.call(ctx, "GET", "/carrier/"+code+"/inbox", nil)
+		if err == nil {
+			inbox = out
+			if items, _ := out["items"].([]any); len(items) > 0 {
+				break
+			}
+		}
+		if time.Now().After(deadline) || ctx.Err() != nil {
+			break
+		}
+		select {
+		case <-ctx.Done():
+		case <-time.After(time.Second):
+		}
+	}
+	res := map[string]any{"decisions": []any{}}
+	if inbox != nil {
+		if items, ok := inbox["items"].([]any); ok {
+			res["decisions"] = items
+		}
+	}
+	// The tape lines since the last wait.
+	if tape, err := s.call(ctx, "GET", "/carrier/"+code+"/tape", nil); err == nil {
+		s.mu.Lock()
+		seen := s.seen
+		s.mu.Unlock()
+		var fresh []any
+		latest := seen
+		items, _ := tape["items"].([]any)
+		for _, it := range items {
+			m, _ := it.(map[string]any)
+			at, _ := m["at"].(string)
+			t, err := time.Parse(time.RFC3339Nano, at)
+			if err != nil || !t.After(seen) {
+				continue
+			}
+			fresh = append(fresh, map[string]any{"at": at, "kind": m["kind"], "text": m["text"]})
+			if t.After(latest) {
+				latest = t
+			}
+		}
+		if len(fresh) > 30 {
+			fresh = fresh[len(fresh)-30:]
+		}
+		s.mu.Lock()
+		s.seen = latest
+		s.mu.Unlock()
+		res["events"] = fresh
+	}
+	if w, err := s.call(ctx, "GET", "/world.json", nil); err == nil {
+		res["pos"], res["warp"] = w["pos"], w["warp"]
+		if h, ok := w["hold"]; ok && h != nil {
+			res["held"] = h
+		}
+	}
+	return res
 }

@@ -14,6 +14,8 @@ import (
 	"sync"
 	"sync/atomic"
 	"time"
+
+	"github.com/adamf/wholesky/internal/ui"
 )
 
 // CarrierInfo is one carrier as the lobby lists it.
@@ -209,23 +211,65 @@ type Action struct {
 	Policy string `json:"policy,omitempty"`
 }
 
+// Field is one thing an action needs, as a form asks for it.
+type Field struct {
+	// Name is the action's JSON field. Label is what a form calls it and
+	// Hint an example. Type is number or select; text when empty.
+	Name    string   `json:"name"`
+	Label   string   `json:"label"`
+	Hint    string   `json:"hint,omitempty"`
+	Type    string   `json:"type,omitempty"`
+	Options []string `json:"options,omitempty"`
+	// Optional says the action works without it.
+	Optional bool `json:"optional,omitempty"`
+}
+
+// ActionInfo describes a lever: the department it belongs to, what it
+// needs and what it does.
+type ActionInfo struct {
+	Kind       string  `json:"Kind"`
+	Department string  `json:"department"`
+	Label      string  `json:"label"`
+	Needs      string  `json:"Needs"`
+	About      string  `json:"About"`
+	Fields     []Field `json:"fields"`
+	// Danger marks a lever that a form confirms before it sends.
+	Danger bool `json:"danger,omitempty"`
+}
+
+var (
+	fFlight = Field{Name: "flight", Label: "flight", Hint: "UA0117"}
+	fBoard  = Field{Name: "board", Label: "from", Hint: "ORD"}
+)
+
 // Actions a seat can take, with what each needs.
-var Actions = []struct {
-	Kind, Needs, About string
-}{
-	{"cancel", "flight, board, reason", "cancel the departure. An ASM CNL goes to distribution, the airport is informed, the flight plan is withdrawn, and IROPS reprotects the passengers"},
-	{"retime", "flight, board, minutes", "announce a delay to distribution as an ASM TIM and move the bookings to the new times"},
-	{"substitute", "flight, board", "replace the aircraft with a smaller type. The cabin is re-seated and distribution receives an ASM EQT"},
-	{"class", "flight, board, class, status", "close a booking class on the departure (status C) or return it to the ladder (empty status)"},
-	{"fares", "multiplier, optionally from and to", "multiply the carrier's fares, in every market or in the one that from and to name. 0.9 is a sale, 1.2 a premium, 0 restores the filing. Fares above the filing lose price-sensitive passengers"},
-	{"ready", "flight, board", "send REA (ready) to the Network Manager and request a slot improvement"},
-	{"reserves", "flight, board", "call a reserve crew for a flight whose crew has timed out, instead of cancelling the flight. The flight must leave a crew base"},
-	{"hedge", "policy, count, minutes", "fix the price of fuel: policy is swap, cap or collar, count the per cent of the fuel to cover, minutes the days it runs (180 when not given)"},
-	{"channel", "choice, unit, count", "change how the carrier sells. choice is the lever and unit the channel (ota, tmc or agency) where the lever needs one: leave or join a channel, surcharge it by count cents, pay it an override of count hundredths of a percent, webonly (count 1 keeps the lowest fares to the carrier's own site), directfirst (count 1 holds the last seats of each class for its own channels and gives up the full-content deal), fullcontent (count 1 takes the deal back), connect (count 1 offers agencies a direct connection)"},
-	{"grow", "from, to, policy, count", "order a new service: count daily round trips between from and to on the aircraft type that policy names (320, 738, 77W). The lessors' deposits and the price of any slots leave the cash now. The service comes due in 6 weeks, or 3 months at a new station, and a world on one machine starts again at the end of that day and flies it. Ask /carrier/XX/growth first for what it would do"},
-	{"standby", "board, count", "bring standby crews in at a crew base for the rest of the day: volunteers on a day off, paid half again to sit reserve"},
-	{"noc", "policy", "act on the operations centre's forecast now: absorb, thin 15%, thin 30% or standby crews"},
-	{"respond", "unit, choice", "answer a union's open proposal: accept, counter or refuse"},
+var Actions = []ActionInfo{
+	{"cancel", "ops", "Cancel a flight", "flight, board, reason", "cancel the departure. An ASM CNL goes to distribution, the airport is informed, the flight plan is withdrawn, and IROPS reprotects the passengers",
+		[]Field{fFlight, fBoard, {Name: "reason", Label: "reason", Hint: "cancelled by operations", Optional: true}}, true},
+	{"retime", "ops", "Retime a flight", "flight, board, minutes", "announce a delay to distribution as an ASM TIM and move the bookings to the new times",
+		[]Field{fFlight, fBoard, {Name: "minutes", Label: "minutes late", Hint: "45", Type: "number"}}, false},
+	{"substitute", "ops", "Substitute the aircraft", "flight, board", "replace the aircraft with a smaller type. The cabin is re-seated and distribution receives an ASM EQT",
+		[]Field{fFlight, fBoard}, false},
+	{"class", "pricing", "Close or reopen a class", "flight, board, class, status", "close a booking class on the departure (status C) or return it to the ladder (empty status)",
+		[]Field{fFlight, fBoard, {Name: "class", Label: "class", Hint: "K"}, {Name: "status", Label: "set it", Type: "select", Options: []string{"C", ""}}}, false},
+	{"fares", "pricing", "Move the fares", "multiplier, optionally from and to", "multiply the carrier's fares, in every market or in the one that from and to name. 0.9 is a sale, 1.2 a premium, 0 restores the filing. Fares above the filing lose price-sensitive passengers",
+		[]Field{{Name: "multiplier", Label: "multiplier", Hint: "0.95", Type: "number"}, {Name: "from", Label: "market from", Hint: "ORD", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}}, false},
+	{"ready", "slots", "Ask for a better slot", "flight, board", "send REA (ready) to the Network Manager and request a slot improvement",
+		[]Field{fFlight, fBoard}, false},
+	{"reserves", "crew", "Call reserves for a flight", "flight, board", "call a reserve crew for a flight whose crew has timed out, instead of cancelling the flight. The flight must leave a crew base",
+		[]Field{fFlight, fBoard}, false},
+	{"hedge", "treasury", "Hedge fuel", "policy, count, minutes", "fix the price of fuel: policy is swap, cap or collar, count the per cent of the fuel to cover, minutes the days it runs (180 when not given)",
+		[]Field{{Name: "policy", Label: "kind", Type: "select", Options: []string{"swap", "cap", "collar"}}, {Name: "count", Label: "per cent of the fuel", Hint: "30", Type: "number"}, {Name: "minutes", Label: "days", Hint: "180", Type: "number", Optional: true}}, false},
+	{"channel", "sales", "Change a channel", "choice, unit, count", "change how the carrier sells. choice is the lever and unit the channel (ota, tmc or agency) where the lever needs one: leave or join a channel, surcharge it by count cents, pay it an override of count hundredths of a percent, webonly (count 1 keeps the lowest fares to the carrier's own site), directfirst (count 1 holds the last seats of each class for its own channels and gives up the full-content deal), fullcontent (count 1 takes the deal back), connect (count 1 offers agencies a direct connection)",
+		[]Field{{Name: "choice", Label: "lever", Type: "select", Options: []string{"leave", "join", "surcharge", "override", "webonly", "directfirst", "fullcontent", "connect"}}, {Name: "unit", Label: "channel", Type: "select", Options: []string{"", "ota", "tmc", "agency"}, Optional: true}, {Name: "count", Label: "amount, or 1 and 0 for on and off", Hint: "1", Type: "number", Optional: true}}, false},
+	{"grow", "network", "Order a new service", "from, to, policy, count", "order a new service: count daily round trips between from and to on the aircraft type that policy names (320, 738, 77W). The lessors' deposits and the price of any slots leave the cash now. The service comes due in 6 weeks, or 3 months at a new station, and a world on one machine starts again at the end of that day and flies it. Ask /carrier/XX/growth first for what it would do",
+		[]Field{{Name: "from", Label: "from", Hint: "ORD"}, {Name: "to", Label: "to", Hint: "AUS"}, {Name: "policy", Label: "aircraft type", Hint: "738"}, {Name: "count", Label: "round trips a day", Hint: "2", Type: "number"}}, true},
+	{"standby", "crew", "Bring in standby crews", "board, count", "bring standby crews in at a crew base for the rest of the day: volunteers on a day off, paid half again to sit reserve",
+		[]Field{{Name: "board", Label: "crew base", Hint: "ORD"}, {Name: "count", Label: "crews", Hint: "2", Type: "number"}}, false},
+	{"noc", "noc", "Act on the forecast now", "policy", "act on the operations centre's forecast now: absorb, thin 15%, thin 30% or standby crews",
+		[]Field{{Name: "policy", Label: "policy", Type: "select", Options: []string{"absorb", "thin 15%", "thin 30%", "standby crews"}}}, false},
+	{"respond", "labour", "Answer a union", "unit, choice", "answer a union's open proposal: accept, counter or refuse",
+		[]Field{{Name: "unit", Label: "union", Type: "select", Options: []string{"pilots", "flight attendants", "ground"}}, {Name: "choice", Label: "answer", Type: "select", Options: []string{"accept", "counter", "refuse"}}}, false},
 }
 
 // World is what the simulation gives the seats to act on.
@@ -430,6 +474,14 @@ func (s *Server) replayPage(w http.ResponseWriter, r *http.Request) {
 	pageHeaders(w)
 	page := strings.ReplaceAll(replayHTML, "{{ID}}", html.EscapeString(id))
 	page = strings.ReplaceAll(page, "{{TITLE}}", html.EscapeString(title))
+	// A held seat's run is one of the carrier's pages. A run that is over
+	// is played by its id and belongs to no carrier's tabs.
+	tabs := ""
+	if codeRe.MatchString(id) {
+		tabs = ui.CarrierTabs(id, "run")
+	}
+	page = strings.ReplaceAll(page, "{{NAV}}", ui.Nav("airlines"))
+	page = strings.ReplaceAll(page, "{{TABS}}", tabs)
 	w.Write([]byte(page)) //nolint:errcheck
 }
 
@@ -499,7 +551,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{
 		"carrier": code, "seat": seatp, "pos": pos, "warp": warp,
 		"score": s.view().Score(code), "flights": s.view().Flights(code),
-		"inbox": s.Reg.Inbox(code), "departments": Departments,
+		"inbox": s.Reg.Inbox(code), "departments": Departments, "actions": Actions,
 	})
 }
 
@@ -523,6 +575,9 @@ func (s *Server) take(w http.ResponseWriter, r *http.Request) {
 	}
 	var req struct {
 		Holder string `json:"holder"`
+		// Kind is person or model, and Model the model's name.
+		Kind  string `json:"kind"`
+		Model string `json:"model"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
@@ -543,7 +598,7 @@ func (s *Server) take(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, fmt.Errorf("no carrier %s in this world", code))
 		return
 	}
-	seat, token, err := s.Reg.Take(code, req.Holder)
+	seat, token, err := s.Reg.TakeAs(code, req.Holder, req.Kind, req.Model)
 	if err != nil {
 		fail(w, http.StatusConflict, err)
 		return
@@ -710,5 +765,14 @@ func (s *Server) opsPage(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pageHeaders(w)
-	w.Write([]byte(strings.ReplaceAll(opsHTML, "{{CARRIER}}", html.EscapeString(code)))) //nolint:errcheck
+	w.Write([]byte(carrierPage(opsHTML, code, "airline"))) //nolint:errcheck
+}
+
+// carrierPage fills a carrier's page: its code, the bar and its tabs.
+// The code has passed codeRe.
+func carrierPage(page, code, desk string) string {
+	page = strings.ReplaceAll(page, "{{NAV}}", ui.Nav("airlines"))
+	page = strings.ReplaceAll(page, "{{TABS}}", ui.CarrierTabs(code, desk))
+	page = strings.ReplaceAll(page, "{{CODE}}", html.EscapeString(code))
+	return strings.ReplaceAll(page, "{{CARRIER}}", html.EscapeString(code))
 }

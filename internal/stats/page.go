@@ -1,6 +1,10 @@
 package stats
 
-import "net/http"
+import (
+	"net/http"
+
+	"github.com/adamf/wholesky/internal/ui"
+)
 
 func (c *Collector) page(w http.ResponseWriter, r *http.Request) {
 	w.Header().Set("Content-Type", "text/html; charset=utf-8")
@@ -9,7 +13,7 @@ func (c *Collector) page(w http.ResponseWriter, r *http.Request) {
 
 // The instrument panel: the cluster as charts. Ten minutes of history,
 // two-second resolution, drawn on plain canvas.
-const pageHTML = `<!doctype html>
+var pageHTML = `<!doctype html>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>wholesky — stats</title>
@@ -19,6 +23,7 @@ const pageHTML = `<!doctype html>
   html,body { margin:0; min-height:100%; background:var(--bg); color:var(--ink);
     font:13px/1.45 "SF Mono", ui-monospace, Menlo, monospace; }
   a { color:#8fa6bc; text-decoration:none; } a:hover { color:#e8eef4; }
+` + ui.CSS + `
   #bar { position:sticky; top:0; display:flex; gap:22px; align-items:baseline;
     padding:12px 18px; background:#06090df2; border-bottom:1px solid var(--line); z-index:5; }
   #bar b { color:var(--plane); letter-spacing:.08em; }
@@ -36,15 +41,16 @@ const pageHTML = `<!doctype html>
   .legend i { font-style:normal; }
   .qrow { display:flex; justify-content:space-between; padding:3px 0; border-bottom:1px solid #0e1520; }
 </style>
+` + ui.Nav("traffic") + `
 <div id="bar">
-  <b>WHOLESKY STATS</b>
+  <b>TRAFFIC</b>
   <span>links <i id="hlinks">—</i></span>
   <span>messages <i id="hmsgs">—</i></span>
   <span>bookings <i id="hbkg">—</i></span>
   <span>sold <i id="hrev">—</i></span>
   <span>movements <i id="hmvt">—</i></span>
   <span>uptime <i id="hup">—</i></span>
-  <div class="nav"><a href="/eye">globe →</a><a href="/fleet">fleet →</a><a href="/">switch console →</a></div>
+  <div class="nav"><span style="color:#5b6b7d">message rates on the switch, the last 10 minutes</span></div>
 </div>
 <div id="grid">
   <div class="card"><h3>messages / second</h3><div class="big" id="b-total"></div>

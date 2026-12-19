@@ -98,25 +98,47 @@ demand:
   partners flew, what it paid partners, and the taxes it collected.
 - **Punctuality**: departures within 15 minutes (D15) as a fraction of flights
   flown, completion, and delay minutes.
-- **Score** = 100 × margin + 50 × on-time fraction − 2 × cancellations. The
-  lobby ranks all carriers by score, including the carriers on autopilot.
+- **Score** = 50 × on-time fraction + 50 × completion + 50 × revenue
+  position − 2 × cancellations. Completion is the share of the day's
+  flights that are not cancelled. The revenue position is the carrier's
+  revenue for each seat flown against the world's, from −1 to 1. A
+  carrier with fewer than 20 flights flown has a part of the first 3
+  terms. The lobby ranks all carriers by score, including the carriers
+  on autopilot.
+
+The score is of 1 day and starts again at midnight. It does not count
+cost or profit, which are on the scorecard beside it. It does count
+where the airline started: a carrier with long routes and high fares
+has a better revenue position than a regional carrier from its first
+minute, with nobody in its seat. To compare 2 seats on different
+airlines, compare each with its own airline's days on autopilot, which
+`GET /carrier/{XX}/finance` lists.
 
 ## Interfaces
 
-**People**: `/ops/` is the lobby. It shows the leaderboard and lets you take a
-carrier. `/ops/<code>` is the operations centre. It shows the scorecard, the
-inbox with its option buttons, a toggle for each department, the levers, the
-departures board and a live tape. The departures board shows the state of each
-flight. This includes the parts of its delay, its slot, its crew legality, and
-whether it was retimed, substituted or rushed. A link on the page opens the
-console of the carrier, with the messages, records and queues of its jetway
-node.
+**People**: the root of the world's address is its front door. It says
+what the world is and lists each page and each file of data. A bar at
+the top of each page goes to the sky, the airlines, the systems, the
+message traffic and the switch's console (`/switch/`). `/ops/` is the
+lobby. It shows the standings and lets you take a carrier. `/ops/<code>`
+is the airline's own page, with tabs for its operations centre, its
+reservations and airport systems and its run. The page shows who holds
+the seat, the scorecard and the inbox with its option buttons. It shows
+each department with what the autopilot does there, what the day asks
+when you run it, and a form for each of its levers with the call that
+the form sends. It also has the departures board and a live tape. The
+departures board shows the state of each flight. This includes the
+parts of its delay, its slot, its crew legality, and whether it was
+retimed, substituted or rushed. The tab for the reservations and
+airport systems opens the console of the carrier's jetway node, with
+its messages, records and queues.
 
 **Agents**: agents use the same HTTP API, with JSON requests and responses.
 
 ```
+GET  /world.json                         the clock, the pace, a hold on the clock, the seats held
 GET  /carriers.json                      the lobby
-POST /carrier/{XX}/take                  {"holder": "name"} → {"seat", "token"}
+POST /carrier/{XX}/take                  {"holder", "kind": "person" | "model", "model"} → {"seat", "token"}
 POST /carrier/{XX}/release               X-Seat-Token
 GET  /carrier/{XX}/state                 scorecard, flights, inbox, departments
 GET  /carrier/{XX}/inbox
@@ -142,10 +164,16 @@ POST /noc/inject                         {"kind", "airport", "in", "duration", "
 ```
 
 **MCP**: `cmd/skyagent` wraps that API as MCP tools over stdio. The tools are
-`lobby`, `take_seat`, `carrier_state`, `inbox`, `set_department`, `decide`,
-`act`, `tape`, `weather`, `crew`, `crew_member`, `economy`, `turnaround`,
-`finance`, `growth`, `noc`, `project`, `inject` and `release_seat`. Claude Code or Claude Desktop can
-then run a carrier with no code:
+`world`, `lobby`, `take_seat`, `carrier_state`, `flights`, `inbox`, `wait`,
+`set_department`, `decide`, `act`, `note`, `tape`, `weather`, `fares`,
+`crew`, `crew_member`, `economy`, `turnaround`, `finance`, `growth`,
+`noc`, `project`, `inject`, `pack`, `claim`, `unclaim`, `register_node`
+and `release_seat`. `wait` returns when a decision is open, so a model
+does not poll. `flights` finds any of the carrier's departures. The
+descriptions of `act` and `set_department` are made from the world's
+own lists of levers and departments. A test fails when a route of the
+world has no tool and no reason to have none. Claude Code or Claude
+Desktop can then run a carrier with no code:
 
 ```json
 { "mcpServers": { "wholesky": { "command": "skyagent", "args": ["-world", "https://wholesky-demo.fly.dev"] } } }

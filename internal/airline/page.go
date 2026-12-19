@@ -1,20 +1,20 @@
 package airline
 
-// The pages: a lobby to pick a carrier and the operations centre for one.
-// Same palette as the eye; no framework; the API underneath is the one an
-// agent uses, so what a person can do here is exactly what a model can.
+import "github.com/adamf/wholesky/internal/ui"
 
-const styleCSS = `
-  :root { --bg:#06090d; --ink:#9fb4c8; --dim:#3d4c5c; --hot:#5fd38d; --warn:#e05a5a; --amber:#e0b93c; --plane:#e8eef4; --line:#1d2836; --card:#0b1118; }
-  html,body { margin:0; background:var(--bg); color:var(--ink); font:13px/1.45 "SF Mono", ui-monospace, Menlo, monospace; }
-  a { color:#8fa6bc; text-decoration:none; } a:hover { color:var(--plane); }
+// The pages: a lobby to pick a carrier and the desk of one. Same palette
+// as the eye; no framework; the API underneath is the one an agent uses,
+// so what a person can do here is exactly what a model can.
+
+const styleCSS = ui.PageCSS + ui.CSS + `
   header { display:flex; gap:18px; align-items:baseline; padding:12px 18px; border-bottom:1px solid var(--line); flex-wrap:wrap; }
   header b { color:var(--plane); letter-spacing:.08em; font-weight:600; }
   header i { font-style:normal; color:var(--hot); }
-  main { padding:14px 18px; display:grid; gap:14px; grid-template-columns: 1.2fr 1fr; }
+  main { padding:14px 18px 60px; display:grid; gap:14px; grid-template-columns: 1.2fr 1fr; }
   @media (max-width:1000px){ main { grid-template-columns:1fr; } }
   section { background:var(--card); border:1px solid var(--line); border-radius:6px; padding:12px 14px; min-width:0; }
   section h2 { margin:0 0 8px; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:#5b6b7d; font-weight:600; }
+  section h2 .n { text-transform:none; letter-spacing:0; }
   .wide { grid-column: 1 / -1; }
   .kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap:10px; }
   .kpi b { display:block; font-size:20px; color:var(--plane); font-weight:600; }
@@ -24,44 +24,57 @@ const styleCSS = `
   th { text-align:left; color:#5b6b7d; font-weight:600; font-size:10px; letter-spacing:.1em; text-transform:uppercase; padding:4px 6px; border-bottom:1px solid var(--line); }
   td { padding:4px 6px; border-bottom:1px solid #111923; vertical-align:top; white-space:nowrap; }
   td.wrap { white-space:normal; color:#7d90a3; font-size:11px; }
-  tr.cancelled td { color:#7a4a4a; } tr.departed td { color:#5b6b7d; } tr.late td.etd { color:var(--amber); }
+  tr.cancelled td { color:#7a4a4a; } tr.departed td, tr.landed td { color:#5b6b7d; } tr.late td.etd { color:var(--amber); }
+  tr.picked td { background:#122030; }
   .scroll { overflow:auto; max-height:60vh; }
-  button, input, select { font:inherit; background:#0f1721; color:var(--ink); border:1px solid #223042; border-radius:4px; padding:4px 9px; cursor:pointer; }
-  button:hover { color:var(--plane); border-color:#3b4f66; } button.primary { border-color:var(--hot); color:var(--hot); }
   button:active { transform:translateY(1px); background:#16212d; } button.busy { opacity:.55; cursor:progress; }
   button.danger { border-color:var(--warn); color:var(--warn); } button:disabled { opacity:.4; cursor:default; }
   input { cursor:text; width:110px; }
   .decision { border:1px solid #2a3a2a; border-left:3px solid var(--hot); border-radius:4px; padding:8px 10px; margin:6px 0; background:#0a1410; }
   .decision b { color:var(--plane); } .decision .detail { color:#7d90a3; margin:3px 0 6px; white-space:pre-wrap; }
   .decision .opts { display:flex; gap:6px; flex-wrap:wrap; } .decision .due { float:right; color:#5b6b7d; font-size:11px; }
-  .dept { display:flex; justify-content:space-between; align-items:center; gap:10px; padding:5px 0; border-bottom:1px solid #111923; }
-  .dept span { color:#7d90a3; font-size:11px; } .dept em { font-style:normal; color:var(--plane); }
-  .dept button.on { border-color:var(--amber); color:var(--amber); }
   #tape { font-size:11px; max-height:34vh; overflow:auto; } #tape div { padding:1px 0; border-bottom:1px solid #0e151d; }
   #tape .t { color:#5b6b7d; margin-right:8px; } #tape .k-decision { color:var(--hot); } #tape .k-action { color:var(--amber); } #tape .k-incident { color:var(--warn); } #tape .k-agent { color:#c9d8e6; font-style:italic; border-left:2px solid var(--hot); padding-left:6px; }
-  .lever { display:flex; gap:6px; align-items:center; flex-wrap:wrap; margin:6px 0; } .lever span { color:#7d90a3; font-size:11px; min-width:70px; }
   .muted { color:#5b6b7d; } .row { display:flex; gap:8px; align-items:center; flex-wrap:wrap; }
   .lobby td a { color:var(--plane); } .lobby tr:hover td { background:#0f1721; }
   .rank { color:#5b6b7d; }
   .star { color:#3d4c5c; font-size:14px; } .star.on, .star:hover { color:var(--amber); } tr.fav td { background:#0c1410; }
+  .who { font-size:10px; letter-spacing:.08em; text-transform:uppercase; border:1px solid var(--line); border-radius:3px; padding:0 5px; color:#7d90a3; }
+  .who.model { color:#b48fd9; border-color:#3a2d52; } .who.person { color:var(--hot); border-color:#1f3a2a; }
+  .seatbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-left:3px solid var(--line); }
+  .seatbar.mine { border-left-color:var(--hot); } .seatbar.theirs { border-left-color:var(--amber); }
+  .seatbar b { color:var(--plane); } .seatbar pre { margin:6px 0 0; flex-basis:100%; padding:8px 10px; background:#080d13; border:1px solid var(--line); border-radius:4px; white-space:pre-wrap; word-break:break-all; color:#c9d8e6; font:12px/1.45 "SF Mono", ui-monospace, Menlo, monospace; }
+  .deptgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:12px; }
+  .dept { border:1px solid var(--line); border-radius:5px; padding:10px 12px; background:#080d13; }
+  .dept .head { display:flex; justify-content:space-between; align-items:center; gap:10px; margin-bottom:6px; }
+  .dept .head em { font-style:normal; color:var(--plane); font-weight:600; }
+  .dept p { margin:3px 0; color:#8ea2b6; font-size:12px; } .dept p b { color:#5b6b7d; font-weight:600; font-size:10px; letter-spacing:.1em; text-transform:uppercase; margin-right:6px; }
+  .dept button.on { border-color:var(--amber); color:var(--amber); }
+  .dept .more { margin-top:6px; }
+  details.lever { border-top:1px solid #111923; padding:5px 0 2px; } details.lever summary { cursor:pointer; color:var(--amber); }
+  details.lever summary span { color:#5b6b7d; margin-left:8px; font-size:11px; }
+  details.lever .about { color:#7d90a3; font-size:11px; margin:4px 0 6px; white-space:normal; }
+  details.lever .fields { display:flex; gap:8px; flex-wrap:wrap; align-items:end; }
+  details.lever label { display:flex; flex-direction:column; gap:2px; color:#5b6b7d; font-size:10px; } details.lever label input, details.lever label select { width:auto; min-width:70px; max-width:170px; }
+  details.lever .call { display:block; margin-top:6px; color:#5b6b7d; font-size:11px; white-space:normal; word-break:break-all; }
+  details.lever .res { margin-top:4px; font-size:11px; }
 `
 
-const lobbyHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — run a carrier</title>
+var lobbyHTML = `<!doctype html><meta charset="utf-8"><title>wholesky: the airlines</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>` + styleCSS + `</style>
-<header><b>WHOLESKY</b> <span>run a carrier</span> <span class="muted">day <i id="clock">--:--</i> · warp <i id="warp">-</i></span>
-<span style="margin-left:auto"><a href="/eye">the sky →</a> · <a href="/stats">instruments →</a> · <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md">how this works →</a></span></header>
+` + ui.Nav("airlines") + `<div id="wsheld"></div>
 <main>
-<section class="wide"><h2>The bar to beat</h2>
-<p class="muted" style="margin:0 0 8px">Every carrier runs on autopilot. Take a carrier, then choose the departments you run yourself. For each event in those departments the simulator sends you a decision with a deadline. If you do not answer in time, the simulator applies the default. The scorecard uses the same formula for every carrier. Agents use the same API (<code>/carrier/XX/…</code>, or <code>skyagent</code> as MCP tools).</p>
-<div class="row"><input id="holder" placeholder="your name" style="width:180px"> <span class="muted">then pick a carrier</span></div>
+<section class="wide"><h2>Take an airline</h2>
+<p class="muted" style="margin:0 0 8px;max-width:110ch">The autopilot runs each airline. Take one, then choose the departments you run yourself. A manual department sends you a decision for each event, with a deadline. If you do not answer in time, the default applies. The table ranks every airline by the same score, with or without a seat. <a href="/#seat">What a seat runs</a> · <a href="/#players">How to add people and models</a></p>
+<div class="row"><input id="holder" placeholder="your name" style="width:180px"> <span class="muted">then press take on an airline. Day <i id="clock" style="font-style:normal;color:var(--hot)">--:--</i>, pace ×<i id="warp" style="font-style:normal;color:var(--hot)">-</i>.</span></div>
 </section>
-<section class="wide lobby"><h2>Leaderboard · <span id="n"></span> carriers</h2>
-<div class="row" style="margin-bottom:8px"><input id="q" placeholder="find a carrier: code, name, hub, world, seat holder" style="width:340px" autofocus> <label class="muted"><input type="checkbox" id="favonly" style="width:auto;vertical-align:middle"> favourites only</label> <span class="muted" id="shown"></span></div>
-<div class="scroll"><table><thead><tr><th></th><th>#</th><th>carrier</th><th>hub</th><th>flights</th><th>flown</th><th>cxl</th><th>OTP</th><th>LF</th><th>revenue</th><th>profit</th><th>score</th><th>seat</th><th></th></tr></thead><tbody id="rows"><tr><td colspan="14" class="muted">building the lobby: every machine's scorecards, and the worlds joined to this one…</td></tr></tbody></table></div>
+<section class="wide lobby"><h2>Standings · <span id="n"></span> airlines</h2>
+<div class="row" style="margin-bottom:8px"><input id="q" placeholder="find an airline: code, name, hub, world, seat holder" style="width:340px" autofocus> <label class="muted"><input type="checkbox" id="favonly" style="width:auto;vertical-align:middle"> favourites only</label> <label class="muted"><input type="checkbox" id="heldonly" style="width:auto;vertical-align:middle"> seats held only</label> <span class="muted" id="shown"></span></div>
+<div class="scroll"><table><thead><tr><th></th><th>#</th><th>airline</th><th>hub</th><th>flights</th><th>flown</th><th>cxl</th><th title="departures within 15 minutes of schedule, of flights flown">on time</th><th title="passengers carried over seats flown">load</th><th title="fares and fees sold on today's flights">revenue</th><th>profit</th><th title="punctuality, completion and revenue for each seat against the world's">score</th><th>seat</th><th></th></tr></thead><tbody id="rows"><tr><td colspan="14" class="muted">reading every airline's scorecard…</td></tr></tbody></table></div>
 </section>
 </main>
-<script>
-const $=s=>document.querySelector(s); const money=c=>"$"+(c/100).toLocaleString(undefined,{maximumFractionDigits:0}); const pct=x=>(100*x).toFixed(0)+"%";
+<script>` + ui.HeldJS + `
+const $=s=>document.querySelector(s); const money=c=>(c<0?"-$":"$")+Math.abs(c/100).toLocaleString(undefined,{maximumFractionDigits:0}); const pct=x=>(100*x).toFixed(0)+"%";
 const mmz=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(Math.floor(m)%60).padStart(2,"0")+"z";
 let last=null, favs=new Set(), replays={};
 /* A click is answered at once and answered once: the button dims until the
@@ -70,25 +83,26 @@ let clicked=null; document.addEventListener("click",e=>{ const b=e.target.closes
 async function post(path, body, headers){ const b=clicked; if(b){ b.classList.add("busy"); b.disabled=true; } try{ const r=await fetch(path,{method:"POST",headers:headers||{"content-type":"application/json"},body:JSON.stringify(body)}); let d={}; try{ d=await r.json(); }catch(e){} return {ok:r.ok, status:r.status, d}; } catch(e){ return {ok:false, status:0, d:{error:String(e)}}; } finally{ if(b){ b.disabled=false; b.classList.remove("busy"); } } }
 try{ favs=new Set(JSON.parse(localStorage.getItem("favs")||"[]")); }catch(e){}
 function fav(code){ if(favs.has(code)) favs.delete(code); else favs.add(code); try{ localStorage.setItem("favs", JSON.stringify([...favs])); }catch(e){} render(); }
-function matches(c,q){ if(!q) return true; const hay=[c.code,c.name,c.hub,c.world,c.seat&&c.seat.holder].filter(Boolean).join(" ").toLowerCase(); return q.split(/\s+/).every(w=>hay.includes(w)); }
+function matches(c,q){ if(!q) return true; const hay=[c.code,c.name,c.hub,c.world,c.seat&&c.seat.holder,c.seat&&c.seat.model].filter(Boolean).join(" ").toLowerCase(); return q.split(/\s+/).every(w=>hay.includes(w)); }
+function who(seat){ if(!seat) return "<span class='muted'>autopilot</span>"; const k=seat.kind==="model"?"model":"person"; return "<span class='who "+k+"' title='"+esc(seat.model||"")+"'>"+k+"</span> "+esc(seat.holder); }
 function render(){
-  if(!last) return; const d=last; const q=$("#q").value.trim().toLowerCase(); const only=$("#favonly").checked;
-  const ranked=d.carriers.map((c,i)=>({c,rank:i+1})).filter(x=>matches(x.c,q)&&(!only||favs.has(x.c.code)));
+  if(!last) return; const d=last; const q=$("#q").value.trim().toLowerCase(); const only=$("#favonly").checked, held=$("#heldonly").checked;
+  const ranked=d.carriers.map((c,i)=>({c,rank:i+1})).filter(x=>matches(x.c,q)&&(!only||favs.has(x.c.code))&&(!held||x.c.seat));
   ranked.sort((a,b)=>(favs.has(b.c.code)-favs.has(a.c.code))||(a.rank-b.rank));
   $("#shown").textContent=ranked.length===d.carriers.length?"":ranked.length+" of "+d.carriers.length;
-  if(!ranked.length){ $("#rows").innerHTML="<tr><td colspan='14' class='muted'>no carrier matches"+(only?" among your favourites":"")+"</td></tr>"; return; }
-  $("#rows").innerHTML=ranked.map(({c,rank})=>{ const s=c.score; const star=favs.has(c.code); return "<tr"+(star?" class='fav'":"")+"><td><a href='#' class='star"+(star?" on":"")+"' title='"+(star?"drop from":"add to")+" favourites' onclick='fav(\""+c.code+"\");return false'>"+(star?"★":"☆")+"</a></td><td class='rank'>"+rank+"</td><td><a href='/ops/"+c.code+"'>"+c.code+"</a> <span class='muted'>"+esc(c.name||"")+(c.world?" · "+esc(c.world):"")+(c.external?" · external":"")+"</span></td><td>"+esc(c.hub)+"</td><td>"+c.flights+"</td><td>"+s.flown+"</td><td>"+s.cancelled+"</td><td>"+pct(s.otp)+"</td><td>"+pct(s.load_factor)+"</td><td>"+money(s.revenue)+"</td><td>"+money(s.profit)+"</td><td><b>"+s.score.toFixed(1)+"</b></td><td>"+(c.seat?esc(c.seat.holder)+" <a class='muted' href='/replay/"+c.code+"' title='watch the run so far'>live</a>":"<span class='muted'>autopilot</span>")+"</td><td>"+(c.seat?"":"<button onclick='take(\""+c.code+"\")'>take</button>")+(replays[c.code]?" <a class='muted' href='/replay/"+esc(replays[c.code])+"' title='the last run in this seat'>replay</a>":"")+"</td></tr>"; }).join("");
+  if(!ranked.length){ $("#rows").innerHTML="<tr><td colspan='14' class='muted'>no airline matches</td></tr>"; return; }
+  $("#rows").innerHTML=ranked.map(({c,rank})=>{ const s=c.score; const star=favs.has(c.code); return "<tr"+(star?" class='fav'":"")+"><td><a href='#' class='star"+(star?" on":"")+"' title='"+(star?"drop from":"add to")+" favourites' onclick='fav(\""+c.code+"\");return false'>"+(star?"★":"☆")+"</a></td><td class='rank'>"+rank+"</td><td><a href='/ops/"+c.code+"'>"+c.code+"</a> <span class='muted'>"+esc(c.name||"")+(c.world?" · "+esc(c.world):"")+(c.external?" · external":"")+"</span></td><td>"+esc(c.hub)+"</td><td>"+c.flights+"</td><td>"+s.flown+"</td><td>"+s.cancelled+"</td><td>"+(s.flown?pct(s.otp):"<span class='muted'>—</span>")+"</td><td>"+(s.seats?pct(s.load_factor):"<span class='muted'>—</span>")+"</td><td>"+money(s.revenue)+"</td><td>"+money(s.profit)+"</td><td><b>"+s.score.toFixed(1)+"</b></td><td>"+who(c.seat)+(c.seat?" <a class='muted' href='/replay/"+c.code+"' title='watch the run so far'>live</a>":"")+"</td><td>"+(c.seat?"":"<button onclick='take(\""+c.code+"\")'>take</button>")+(replays[c.code]?" <a class='muted' href='/replay/"+esc(replays[c.code])+"' title='the last run in this seat'>replay</a>":"")+"</td></tr>"; }).join("");
 }
 async function loadReplays(){ try{ const r=await fetch("/recordings.json"); if(!r.ok) return; const d=await r.json(); const m={}; for(const x of (d.recordings||[])){ if(!x.live && !m[x.carrier]) m[x.carrier]=x.id; } replays=m; render(); }catch(e){} }
 async function load(){
   let d; try{ const r=await fetch("/carriers.json"); if(!r.ok) throw new Error(r.status); d=await r.json(); }
-  catch(e){ if(!last) $("#rows").innerHTML="<tr><td colspan='14' class='muted'>the lobby is not answering yet ("+esc(e.message)+"); trying again…</td></tr>"; return; }
+  catch(e){ if(!last) $("#rows").innerHTML="<tr><td colspan='14' class='muted'>the world is not answering yet ("+esc(e.message)+"); trying again…</td></tr>"; return; }
   last=d; $("#clock").textContent=mmz(d.pos); $("#warp").textContent=d.warp; $("#n").textContent=d.carriers.length; render();
 }
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
-$("#q").addEventListener("input", render); $("#favonly").addEventListener("change", render);
+$("#q").addEventListener("input", render); $("#favonly").addEventListener("change", render); $("#heldonly").addEventListener("change", render);
 async function take(code){
-  const holder=$("#holder").value.trim(); if(!holder){ $("#holder").focus(); return; }
+  const holder=$("#holder").value.trim(); if(!holder){ $("#holder").focus(); $("#holder").style.borderColor="var(--amber)"; return; }
   const {ok,d}=await post("/carrier/"+code+"/take",{holder}); if(!ok){ alert(d.error||"the world did not answer"); return; }
   try{ localStorage.setItem("seat:"+code, d.token); localStorage.setItem("holder", holder); }catch(e){}
   location.href="/ops/"+code;
@@ -97,34 +111,22 @@ try{ $("#holder").value=localStorage.getItem("holder")||""; }catch(e){}
 load(); loadReplays(); setInterval(load, 10000); setInterval(loadReplays, 60000);
 </script>`
 
-const opsHTML = `<!doctype html><meta charset="utf-8"><title>{{CARRIER}} — operations centre</title>
+const opsHTML = `<!doctype html><meta charset="utf-8"><title>{{CARRIER}}: the airline</title>
 <meta name="viewport" content="width=device-width,initial-scale=1"><style>` + styleCSS + `</style>
-<header><b>WHOLESKY</b> <span><a href="/ops/">carriers</a> / <b id="code">{{CARRIER}}</b> <span id="name" class="muted"></span></span>
-<span class="muted">day <i id="clock">--:--</i> · warp <i id="warp">-</i></span>
-<span id="seat" class="muted"></span>
-<span style="margin-left:auto" class="row"><button id="takebtn" class="primary">take the seat</button><button id="relbtn" class="danger" hidden>release</button> <a href="/replay/{{CARRIER}}">this run →</a> <a href="/node/{{CARRIER}}/" target="_blank">the carrier's console →</a> <a href="/eye">the sky →</a></span></header>
+{{NAV}}{{TABS}}<div id="wsheld"></div>
 <main>
-<section class="wide"><h2>Scorecard</h2><div class="kpis" id="kpis"></div><div class="muted" id="costs" style="margin-top:8px;font-size:11px"></div></section>
-<section><h2>Decisions <span id="inboxn" class="muted"></span></h2><div id="inbox"><div class="muted">No open decisions. Switch a department to manual to receive its decisions.</div></div></section>
-<section><h2>Departments</h2><div id="depts"></div>
-<h2 style="margin-top:14px">Levers</h2>
-<div class="lever"><span>fares</span><input id="mult" type="number" step="0.05" min="0" placeholder="1.00"> <button onclick="act({kind:'fares',multiplier:+$('#mult').value})">set multiplier</button> <span class="muted">multiplies the filed fares; 0 restores them</span></div>
-<div class="lever"><span>flight</span><input id="fl" placeholder="{{CARRIER}}0117" style="width:90px"> <input id="bd" placeholder="LHR" style="width:52px"></div>
-<div class="lever"><span></span><input id="mins" type="number" placeholder="minutes" style="width:80px"> <button onclick="act({kind:'retime',flight:$('#fl').value,board:$('#bd').value,minutes:+$('#mins').value})">retime</button>
- <button onclick="act({kind:'substitute',flight:$('#fl').value,board:$('#bd').value})">substitute aircraft</button>
- <button onclick="act({kind:'ready',flight:$('#fl').value,board:$('#bd').value})">ask for a better slot</button>
- <button onclick="act({kind:'reserves',flight:$('#fl').value,board:$('#bd').value})">call reserves</button>
- <button class="danger" onclick="if(confirm('Cancel '+$('#fl').value+'?')) act({kind:'cancel',flight:$('#fl').value,board:$('#bd').value,reason:'cancelled by operations'})">cancel</button></div>
-<div class="lever"><span>class</span><input id="cls" placeholder="K" style="width:40px"> <button onclick="act({kind:'class',flight:$('#fl').value,board:$('#bd').value,class:$('#cls').value,status:'C'})">close on flight</button> <button onclick="act({kind:'class',flight:$('#fl').value,board:$('#bd').value,class:$('#cls').value,status:''})">back to the ladder</button></div>
-<div id="actresult" class="muted"></div>
-</section>
-<section class="wide"><h2>Departures today <span id="fln" class="muted"></span></h2>
+<section class="wide seatbar" id="seatbar"><span class="muted">reading the seat…</span></section>
+<section class="wide"><h2>Scorecard <span class="n muted" id="when"></span></h2><div class="kpis" id="kpis"></div><div class="muted" id="costs" style="margin-top:8px;font-size:11px"></div></section>
+<section class="wide"><h2>Decisions <span id="inboxn" class="n muted"></span></h2><div id="inbox"><div class="muted">No open decisions.</div></div></section>
+<section class="wide"><h2>Departments <span class="n muted">what the autopilot does in each, what it asks you when you run it, and its levers</span></h2><div class="deptgrid" id="depts"></div></section>
+<section class="wide"><h2>Departures today <span id="fln" class="n muted"></span></h2>
+<div class="row" style="margin-bottom:8px"><input id="fq" placeholder="find: flight, airport, status" style="width:240px"> <label class="muted"><input type="checkbox" id="touched" style="width:auto;vertical-align:middle"> only flights the day has changed</label> <span class="muted">Click a flight to put it in the levers.</span></div>
 <div class="scroll"><table><thead><tr><th>flight</th><th>sector</th><th>STD</th><th>ETD</th><th>status</th><th>booked/seats</th><th>revenue</th><th>the day</th></tr></thead><tbody id="flights"></tbody></table></div></section>
-<section class="wide"><h2>Tape</h2><div id="tape"></div></section>
+<section class="wide"><h2>Tape <span class="n muted">what happened, newest first</span></h2><div id="tape"></div></section>
 </main>
-<script>
+<script>` + ui.HeldJS + `
 const CODE="{{CARRIER}}"; const $=s=>document.querySelector(s);
-const money=c=>"$"+(c/100).toLocaleString(undefined,{maximumFractionDigits:0}); const pct=x=>(100*x).toFixed(0)+"%";
+const money=c=>(c<0?"-$":"$")+Math.abs(c/100).toLocaleString(undefined,{maximumFractionDigits:0}); const pct=x=>(100*x).toFixed(0)+"%";
 const mmz=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(Math.floor(m)%60).padStart(2,"0")+"z";
 function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
 let token=""; try{ token=localStorage.getItem("seat:"+CODE)||""; }catch(e){}
@@ -133,29 +135,66 @@ const hdr=()=>({"content-type":"application/json","X-Seat-Token":token});
    world has replied, and a second click on it in that time is dropped. */
 let clicked=null; document.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; if(b.disabled||b.classList.contains("busy")){ e.stopImmediatePropagation(); e.preventDefault(); return; } clicked=b; }, true);
 async function post(path, body, headers){ const b=clicked; if(b){ b.classList.add("busy"); b.disabled=true; } try{ const r=await fetch(path,{method:"POST",headers:headers||hdr(),body:JSON.stringify(body)}); let d={}; try{ d=await r.json(); }catch(e){} return {ok:r.ok, status:r.status, d}; } catch(e){ return {ok:false, status:0, d:{error:String(e)}}; } finally{ if(b){ b.disabled=false; b.classList.remove("busy"); } } }
-let state=null;
+let state=null, picked=null, built=false, seatKey="";
+function seatbar(seat, mine){
+  const key=(seat?seat.holder+"|"+seat.since:"none")+"|"+mine; if(key===seatKey) return; seatKey=key;
+  const el=$("#seatbar"); el.className="wide seatbar"+(mine?" mine":seat?" theirs":"");
+  const O=location.origin;
+  if(!seat){ let h=""; try{ h=localStorage.getItem("holder")||""; }catch(e){}
+    el.innerHTML="<span><b>Nobody holds "+CODE+".</b> The autopilot runs every department.</span> <input id='holder' placeholder='your name' value='"+esc(h)+"' style='width:160px'> <button class='primary' id='takebtn'>take the seat</button> <span class='muted'>or seat a model: give it these controls as tools.</span><pre>claude mcp add wholesky -- go run github.com/adamf/wholesky/cmd/skyagent@latest -world "+O+"</pre>";
+    $("#takebtn").onclick=take; return; }
+  const kind=seat.kind==="model"?"a model"+(seat.model?" ("+esc(seat.model)+")":""):"a person";
+  if(mine){ el.innerHTML="<span><b>You hold "+CODE+"</b> as "+esc(seat.holder)+". Set a department to manual to take its decisions. The levers work now.</span> <button class='danger' id='relbtn'>release the seat</button> <button id='handbtn'>hand it to a model</button><pre id='hand' hidden></pre>";
+    $("#relbtn").onclick=release;
+    $("#handbtn").onclick=()=>{ const p=$("#hand"); p.hidden=!p.hidden; p.textContent="claude mcp add wholesky -e SKYAGENT_CARRIER="+CODE+" -e SKYAGENT_TOKEN="+token+" -- go run github.com/adamf/wholesky/cmd/skyagent@latest -world "+O+"\n\nThe token is the seat. Whoever has it runs "+CODE+"."; };
+    return; }
+  el.innerHTML="<span><b>"+esc(seat.holder)+" holds "+CODE+"</b>, "+kind+". You are watching. The seat has answered "+seat.answered+" decisions and left "+seat.defaulted+" to the default.</span> <a href='/replay/"+CODE+"'>watch the run →</a>";
+}
+async function take(){ const h=($("#holder").value||"").trim(); if(!h){ $("#holder").focus(); return; } const {ok,d}=await post("/carrier/"+CODE+"/take",{holder:h},{"content-type":"application/json"}); if(!ok){ alert(d.error||"the world did not answer"); return; } token=d.token; try{ localStorage.setItem("seat:"+CODE, token); localStorage.setItem("holder", h);}catch(e){} load(); }
+async function release(){ if(!confirm("Hand "+CODE+" back to the autopilot?")) return; await post("/carrier/"+CODE+"/release",{}); token=""; try{ localStorage.removeItem("seat:"+CODE);}catch(e){} load(); }
+function field(a,f){ const id="f-"+a.Kind+"-"+f.name; const lab=esc(f.label)+(f.optional?" (optional)":"");
+  if(f.type==="select") return "<label>"+lab+"<select id='"+id+"' data-n='"+f.name+"'>"+(f.options||[]).map(o=>"<option value='"+esc(o)+"'>"+esc(o===""?(a.Kind==="class"?"back to the ladder":"none"):(a.Kind==="class"&&o==="C"?"closed":o))+"</option>").join("")+"</select></label>";
+  return "<label>"+lab+"<input id='"+id+"' data-n='"+f.name+"' "+(f.type==="number"?"type='number' step='any' ":"")+"placeholder='"+esc(f.hint||"")+"'></label>"; }
+function body(a){ const b={kind:a.Kind}; for(const f of a.fields){ const el=document.getElementById("f-"+a.Kind+"-"+f.name); if(!el) continue; let v=el.value.trim(); if(v==="") { if(f.type==="select") b[f.name]=""; continue; } if(f.type==="number") v=+v; else if(f.name!=="reason"&&f.name!=="choice"&&f.name!=="unit"&&f.name!=="policy") v=String(v).toUpperCase(); b[f.name]=v; } return b; }
+function build(){
+  if(built||!state) return; built=true;
+  const acts={}; (state.actions||[]).forEach(a=>{ (acts[a.department]=acts[a.department]||[]).push(a); });
+  $("#depts").innerHTML=(state.departments||[]).map(d=>{
+    const levers=(acts[d.key]||[]).map(a=>"<details class='lever' data-kind='"+a.Kind+"'><summary>"+esc(a.label)+"<span>"+esc(a.Needs)+"</span></summary><div class='about'>"+esc(a.About)+"</div><div class='fields'>"+a.fields.map(f=>field(a,f)).join("")+"<label>&nbsp;<button class='"+(a.danger?"danger":"primary")+" pull' data-kind='"+a.Kind+"'>"+esc(a.label)+"</button></label></div><code class='call'></code><div class='res muted'></div></details>").join("");
+    const more=d.key==="noc"||d.key==="crew"||d.key==="labour"?"<div class='more'><a href='/noc/"+CODE+"'>Open the operations centre →</a></div>":"";
+    return "<div class='dept' data-key='"+d.key+"'><div class='head'><em>"+esc(d.name)+"</em>"+(d.decision?"<button class='mode' data-key='"+d.key+"'>autopilot</button>":"<span class='muted'>levers only</span>")+"</div><p><b>autopilot</b>"+esc(d.autopilot)+"</p>"+(d.decision?"<p><b>asks you</b>"+esc(d.decision)+"</p>":"")+levers+more+"</div>"; }).join("");
+  const byKind={}; (state.actions||[]).forEach(a=>byKind[a.Kind]=a);
+  document.querySelectorAll("details.lever").forEach(det=>{ const a=byKind[det.dataset.kind]; const show=()=>{ det.querySelector(".call").textContent="POST /carrier/"+CODE+"/act  "+JSON.stringify(body(a)); }; det.addEventListener("input",show); det.addEventListener("toggle",show); });
+  document.querySelectorAll("button.pull").forEach(b=>b.onclick=async()=>{ const a=byKind[b.dataset.kind]; const det=b.closest("details"); const res=det.querySelector(".res"); if(a.danger&&!confirm(a.label+"?")) return; res.textContent="sending…"; const {ok,d}=await post("/carrier/"+CODE+"/act",body(a)); res.textContent=(ok?"✓ ":"✕ ")+(d.result||d.error||(ok?"done":"the world did not answer")); res.style.color=ok?"var(--hot)":"var(--warn)"; load(); });
+  document.querySelectorAll("button.mode").forEach(b=>b.onclick=async()=>{ const on=!b.classList.contains("on"); const {ok,d}=await post("/carrier/"+CODE+"/departments",{department:b.dataset.key,manual:on}); if(!ok) alert(d.error||"the world did not answer"); load(); });
+}
+function fill(){ if(!picked) return; document.querySelectorAll("details.lever input[data-n='flight']").forEach(i=>i.value=picked.flight); document.querySelectorAll("details.lever input[data-n='board']").forEach(i=>{ if(i.id!=="f-standby-board") i.value=picked.from; }); document.querySelectorAll("details.lever[open]").forEach(d=>d.dispatchEvent(new Event("input"))); }
+function flights(){
+  if(!state) return; const q=$("#fq").value.trim().toLowerCase(), only=$("#touched").checked; const all=state.flights||[];
+  const fl=all.filter(f=>{ const day=[f.delay,f.slot,f.retimed,f.substituted,f.rushed,f.cancelled].filter(Boolean).join(" "); if(only&&!day&&!(f.delay_min>=15)) return false; if(!q) return true; return (f.flight+" "+f.from+" "+f.to+" "+f.status+" "+day).toLowerCase().includes(q); });
+  $("#fln").textContent="· "+(fl.length===all.length?all.length:fl.length+" of "+all.length);
+  $("#flights").innerHTML=fl.slice(0,600).map(f=>{ const day=[f.delay,f.slot,f.crew,f.retimed,f.substituted,f.rushed,f.cancelled].filter(Boolean).join(" · "); const p=picked&&picked.flight===f.flight&&picked.from===f.from; return "<tr class='"+f.status+(f.delay_min>=15?" late":"")+(p?" picked":"")+"'><td><a href='#' onclick='pick(\""+f.flight+"\",\""+f.from+"\");return false'>"+f.flight+"</a></td><td>"+f.from+"–"+f.to+"</td><td>"+f.std+"</td><td class='etd'>"+f.etd+(f.delay_min>0?" (+"+f.delay_min+")":"")+"</td><td>"+f.status+"</td><td>"+f.booked+"/"+f.seats+(f.boarded?" · "+f.boarded+" boarded":"")+"</td><td>"+money(f.revenue)+"</td><td class='wrap'>"+esc(day)+"</td></tr>"; }).join("")+(fl.length>600?"<tr><td colspan='8' class='muted'>"+(fl.length-600)+" more: narrow the list with the box above</td></tr>":"");
+}
+function pick(f,b){ picked={flight:f,from:b}; fill(); flights(); }
 async function load(){
   state=await fetch("/carrier/"+CODE+"/state").then(r=>r.json());
-  $("#clock").textContent=mmz(state.pos); $("#warp").textContent=state.warp;
-  const s=state.score, seat=state.seat, mine=seat&&token;
-  $("#seat").textContent=seat?("seat: "+seat.holder+" · answered "+seat.answered+" · defaulted "+seat.defaulted):"autopilot";
-  $("#takebtn").hidden=!!seat; $("#relbtn").hidden=!mine;
-  const k=(v,l,cls)=>"<div class='kpi "+(cls||"")+"'><b>"+v+"</b><span>"+l+"</span></div>";
-  $("#kpis").innerHTML=k(s.score.toFixed(1),"score")+k(money(s.profit),"profit",s.profit<0?"bad":"good")+k(money(s.revenue),"revenue")+k(money(s.cost),"cost")+k(pct(s.otp),"on time (D15)",s.otp<0.8?"bad":"good")+k(s.flown+"/"+s.flights,"flown")+k(s.cancelled,"cancelled",s.cancelled?"bad":"")+k(pct(s.load_factor),"load factor")+k(s.delay_min+"m","delay minutes")+k(s.bags.Mishandled,"bags mishandled")+k(s.slots,"slots")+k(s.reserves,"reserve callouts");
-  $("#costs").textContent="costs: "+Object.entries(s.costs||{}).map(([k,v])=>k+" "+money(v)).join(" · ");
+  const s=state.score, seat=state.seat, mine=!!(seat&&token);
+  seatbar(seat, mine); build();
+  $("#when").textContent="at "+mmz(state.pos)+", pace ×"+state.warp;
+  const k=(v,l,cls,t)=>"<div class='kpi "+(cls||"")+"' title='"+esc(t||"")+"'><b>"+v+"</b><span>"+l+"</span></div>";
+  $("#kpis").innerHTML=k(s.score.toFixed(1),"score","","punctuality, completion and revenue for each seat against the world's")+k(money(s.profit),"profit so far",s.profit<0?"bad":"good","revenue less the costs of the flights flown so far")+k(money(s.revenue),"revenue","","fares and fees sold on today's flights, flown or not")+k(money(s.cost),"cost so far")+k(s.flown?pct(s.otp):"—","on time (D15)",s.flown&&s.otp<0.8?"bad":"good","departures within 15 minutes, of flights flown")+k(s.flown+"/"+s.flights,"flown")+k(s.cancelled,"cancelled",s.cancelled?"bad":"")+k(s.seats?pct(s.load_factor):"—","load factor","","passengers carried over seats flown")+k(s.delay_min+"m","delay minutes")+k(s.denied,"denied boarding",s.denied?"bad":"",s.volunteers+" of them volunteers")+k(s.misconnected,"missed connections")+k(s.bags.Mishandled,"bags mishandled")+k(s.slots,"slots")+k(s.reserves,"reserve callouts");
+  $("#costs").textContent="costs: "+Object.entries(s.costs||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+" "+money(v)).join(" · ");
   const inbox=state.inbox||[]; $("#inboxn").textContent=inbox.length?"· "+inbox.length+" open":"";
   if(inbox.length) $("#inbox").innerHTML=inbox.map(d=>"<div class='decision'><span class='due'>"+d.department+" · due "+new Date(d.deadline).toLocaleTimeString()+"</span><b>"+esc(d.title)+"</b><div class='detail'>"+esc(d.detail)+"</div><div class='opts'>"+d.options.map(o=>"<button "+(mine?"":"disabled ")+"onclick='decide(\""+d.id+"\",\""+o.key+"\")' class='"+(o.key===d.default?"primary":"")+"'>"+esc(o.label)+(o.cost?" <span class=muted>"+money(o.cost)+"</span>":"")+(o.key===d.default?" (default)":"")+"</button>").join("")+"</div></div>").join("");
-  else $("#inbox").innerHTML="<div class='muted'>No open decisions."+(mine?" Switch a department to manual to receive its decisions.":"")+"</div>";
-  $("#depts").innerHTML=(state.departments||[]).map(d=>{ const on=seat&&seat.manual&&seat.manual[d.key]; return "<div class='dept'><div><em>"+esc(d.name)+"</em><br><span>"+esc(d.about)+"</span></div><button "+(mine?"":"disabled ")+"class='"+(on?"on":"")+"' onclick='dept(\""+d.key+"\","+(!on)+")'>"+(on?"manual":"autopilot")+"</button></div>"; }).join("");
-  const fl=state.flights||[]; $("#fln").textContent="· "+fl.length;
-  $("#flights").innerHTML=fl.map(f=>{ const day=[f.delay,f.slot,f.crew,f.retimed,f.substituted,f.rushed,f.cancelled].filter(Boolean).join(" · "); return "<tr class='"+f.status+(f.delay_min>=15?" late":"")+"'><td><a href='#' onclick='pick(\""+f.flight+"\",\""+f.from+"\");return false'>"+f.flight+"</a></td><td>"+f.from+"–"+f.to+"</td><td>"+f.std+"</td><td class='etd'>"+f.etd+(f.delay_min?" (+"+f.delay_min+")":"")+"</td><td>"+f.status+"</td><td>"+f.booked+"/"+f.seats+(f.boarded?" · "+f.boarded+" boarded":"")+"</td><td>"+money(f.revenue)+"</td><td class='wrap'>"+esc(day)+"</td></tr>"; }).join("");
+  else $("#inbox").innerHTML="<div class='muted'>No open decisions. "+(mine?"The day sends one when something happens in a department that you set to manual.":"A seat's holder gets them from the departments set to manual.")+"</div>";
+  const manual=(seat&&seat.manual)||{};
+  document.querySelectorAll("button.mode").forEach(b=>{ const on=!!manual[b.dataset.key]; b.classList.toggle("on",on); b.textContent=on?"manual: you run it":"autopilot"; b.disabled=!mine; b.title=mine?(on?"give it back to the autopilot":"take its decisions yourself"):"take the seat to change this"; });
+  document.querySelectorAll("button.pull").forEach(b=>{ b.disabled=!mine; b.title=mine?"":"take the seat to use the levers"; });
+  flights();
 }
-function pick(f,b){ $("#fl").value=f; $("#bd").value=b; }
-async function dept(key,manual){ if(clicked) clicked.classList.toggle("on", manual); const {ok,d}=await post("/carrier/"+CODE+"/departments",{department:key,manual}); if(!ok) alert(d.error||"the world did not answer"); load(); }
 async function decide(id,option){ const card=clicked&&clicked.closest(".decision"); if(card){ card.querySelectorAll("button").forEach(b=>b.disabled=true); card.style.opacity=.5; } const {ok,d}=await post("/carrier/"+CODE+"/decide",{id,option}); if(!ok) alert(d.error||"the world did not answer"); load(); }
-async function act(a){ a.flight=(a.flight||"").toUpperCase(); a.board=(a.board||"").toUpperCase(); $("#actresult").textContent="… sending"; const {ok,d}=await post("/carrier/"+CODE+"/act",a); $("#actresult").textContent=(ok?"✓ ":"✕ ")+(d.result||d.error||""); load(); }
-$("#takebtn").onclick=async()=>{ let holder=""; try{ holder=localStorage.getItem("holder")||""; }catch(e){} holder=prompt("Your name", holder)||""; if(!holder) return; const {ok,d}=await post("/carrier/"+CODE+"/take",{holder},{"content-type":"application/json"}); if(!ok){ alert(d.error||"the world did not answer"); return; } token=d.token; try{ localStorage.setItem("seat:"+CODE, token); localStorage.setItem("holder", holder);}catch(e){} load(); };
-$("#relbtn").onclick=async()=>{ if(!confirm("Hand "+CODE+" back to the autopilot?")) return; await post("/carrier/"+CODE+"/release",{}); token=""; try{ localStorage.removeItem("seat:"+CODE);}catch(e){} load(); };
+$("#fq").addEventListener("input", flights); $("#touched").addEventListener("change", flights);
+fetch("/carriers.json").then(r=>r.json()).then(d=>{ const c=(d.carriers||[]).find(c=>c.code===CODE); const n=document.getElementById("wsname"); if(c&&n) n.textContent=c.name||""; }).catch(()=>{});
 const es=new EventSource("/carrier/"+CODE+"/events");
 es.onmessage=e=>{ const ev=JSON.parse(e.data); const t=$("#tape"); const div=document.createElement("div"); div.className="k-"+ev.kind; div.innerHTML="<span class='t'>"+new Date(ev.at).toLocaleTimeString()+"</span>"+esc(ev.text); t.prepend(div); while(t.children.length>200) t.lastChild.remove(); if(ev.kind==="decision"||ev.kind==="decided"||ev.kind==="seat") load(); };
 load(); setInterval(load, 5000);

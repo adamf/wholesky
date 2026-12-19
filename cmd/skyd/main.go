@@ -75,6 +75,7 @@ func run() error {
 		noCrew     = flag.Bool("no-crew", false, "fly with any crew and reserves at every hub: no rosters, agreements or labour (saves memory on the whole sky)")
 		nocAuto    = flag.Bool("noc-autopilot", false, "every carrier's operations centre projects forecast weather and acts on the cheapest policy, not only those run by a seat")
 		nocTrials  = flag.Int("noc-trials", 120, "plays of the day in each live projection")
+		dayFlag    = flag.String("day", "", "the day and month the world sells and flies, MM-DD, taken as the next such date; who comes for a flight and what breaks are drawn from the date, so a named day is the same each time; empty is the recorded day of a replay, or 30 days from now")
 		econStart  = flag.String("economy-start", "", "the calendar date of the world's first day, YYYY-MM-DD: jet fuel costs what it cost on that date while the record lasts (from 1990-04-02), so 2008-01-02 lives the 2008 spike; empty starts on the day the world sells")
 		liveWx     = flag.Bool("live-weather", false, "add the real terminal forecasts of the busiest airports (aviationweather.gov) to the day; meaningful at -warp 1")
 		gdsCount   = flag.Int("gds", 0, "how many distribution systems to run; 0 runs all five")
@@ -93,6 +94,7 @@ func run() error {
 		gdsList   = flag.String("gds-list", "", "region: comma-separated designators of the GDSes this deployment runs; empty means all five")
 		memLimit  = flag.String("memlimit", "", "soft memory limit for the Go runtime, e.g. 3200MiB; empty leaves GOMEMLIMIT alone")
 		fillLF    = flag.Float64("fill", 0, "load factor the day's flights already carry at 00:00, written into the carriers' books before the day runs and after each purge; 0 fills nothing (use with -tenant-dsn on a big world)")
+		fillWork  = flag.Int("fill-workers", 0, "with -fill: how many carriers' books are written at one time; 0 is one for each processor, 1 writes them one after another and needs the least memory")
 		refill    = flag.Bool("refill", false, "purge and refill the day at boot even if the books already hold it (to change -fill on a running world)")
 		burnIn    = flag.Int("rm-burn-in", 21, "with -fill: days of booking windows a world with no revenue management record sells, writing nothing, before its first day, so the carriers start with limits learned from their own flights; 0 starts them on the tariff's fixed limits")
 		noRM      = flag.Bool("no-rm-memory", false, "with -fill: carriers keep no record of their flights and sell every day under the tariff's fixed class limits")
@@ -172,7 +174,7 @@ func run() error {
 		}
 	}
 	opts := sim.Options{
-		Carriers: *carriers, Console: *console, Warp: *warp, Log: log, Switches: *switches, DecisionWindow: *decision, NoCrew: *noCrew, NOCAutopilot: *nocAuto, NOCTrials: *nocTrials, LiveWeather: *liveWx, EconomyStart: parseDay(*econStart), External: splitList(*external), PublicSwitch: *pubSwitch, LinkPort: *linkPort, WorldName: *worldName, WorldCode: *worldCode, WorldCity: *worldCity, PublicURL: *publicURL, PeerWorlds: splitList(*peerWorld), WantPeerMovements: *wantMoves, AllowPrivatePeers: *privPeers, StateFile: *stateFile, LinkSecret: *linkSecret,
+		Carriers: *carriers, Console: *console, Warp: *warp, Log: log, Switches: *switches, DecisionWindow: *decision, NoCrew: *noCrew, NOCAutopilot: *nocAuto, NOCTrials: *nocTrials, LiveWeather: *liveWx, EconomyStart: parseDay(*econStart), Day: parseMonthDay(*dayFlag), External: splitList(*external), PublicSwitch: *pubSwitch, LinkPort: *linkPort, WorldName: *worldName, WorldCode: *worldCode, WorldCity: *worldCity, PublicURL: *publicURL, PeerWorlds: splitList(*peerWorld), WantPeerMovements: *wantMoves, AllowPrivatePeers: *privPeers, StateFile: *stateFile, LinkSecret: *linkSecret,
 		MaxMessages: *maxMsgs, MaxRecords: *maxRecs, AVSInterval: *avsEvery,
 		TenantMaxMessages: *tMaxMsgs, TenantMaxRecords: *tMaxRecs,
 		GDSCount:        *gdsCount,
@@ -182,6 +184,7 @@ func run() error {
 		GDSDSN:          *gdsDSN,
 		SellDays:        *sellDays,
 		Fill:            *fillLF,
+		FillWorkers:     *fillWork,
 		FillSeed:        *seed,
 		Refill:          *refill,
 		BurnIn:          *burnIn,
@@ -323,6 +326,16 @@ func splitList(s string) []string {
 		}
 	}
 	return out
+}
+
+// parseMonthDay reads an MM-DD day; anything else is the zero time. The
+// year is a leap year, so that 02-29 is a day.
+func parseMonthDay(s string) time.Time {
+	t, err := time.Parse("2006-01-02", "2000-"+strings.TrimSpace(s))
+	if err != nil {
+		return time.Time{}
+	}
+	return t
 }
 
 // parseDay reads a YYYY-MM-DD date; anything else is the zero time.

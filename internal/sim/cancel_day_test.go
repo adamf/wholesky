@@ -699,14 +699,27 @@ func TestNoCancellationOutlivesItsDay(t *testing.T) {
 	reopenAirport(s, iata)
 	fly(24 * 60)
 	settle()
-	held := 0
+	// At the day's end each flight that the plan holds cancelled is closed
+	// for sale. The plan does not hold all that were cancelled above: a
+	// reserve crew takes some of the flights that had none, and how many
+	// is drawn from the date. On 15 November it is 10 of the 215.
+	held, planned, open := 0, 0, ""
 	for _, f := range all {
+		if !s.fate.Of(f).Cancelled {
+			continue
+		}
+		planned++
 		if forSale(t, s.Tenants[f.Carrier], f, day) == avail.Closed {
 			held++
+		} else if open == "" {
+			open = f.Carrier + f.Number + " from " + f.From
 		}
 	}
-	if held < cancelledDay1 {
-		t.Fatalf("day 1 cancelled %d flights and more at %s, and %d are closed for sale at its end", cancelledDay1, iata, held)
+	if planned < cancelledDay1/2 {
+		t.Fatalf("day 1 cancelled %d flights and more at %s, and the plan holds %d cancelled at its end", cancelledDay1, iata, planned)
+	}
+	if held != planned {
+		t.Fatalf("the plan holds %d flights cancelled at the end of day 1, and %d of them are closed for sale; %s is not", planned, held, open)
 	}
 
 	// Midnight.

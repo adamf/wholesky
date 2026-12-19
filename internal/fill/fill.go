@@ -159,6 +159,18 @@ type Options struct {
 	// when it sets a limit, in units of the cabin's average fare. Zero is
 	// rm.DeniedCost.
 	DeniedCost float64
+	// Workers is how many carriers are filled at one time. The records
+	// are the same for any number: each carrier's fill draws from its own
+	// seed and takes its locators from its own part of each channel's
+	// space. Zero fills the carriers one after another, in designator
+	// order, when the fill writes records, and one for each processor
+	// when it is dry. Above 1, the sink is called from several goroutines
+	// at one time: never twice at one time for the same carrier, and a
+	// carrier's own records in the same order each time. A negative
+	// number is one for each processor.
+	Workers int
+	// Done, when set, is told when a carrier's fill has ended.
+	Done func(carrier string)
 }
 
 // pool is how many travellers consider a flight for each seat it is meant
@@ -254,8 +266,10 @@ func (o Options) defaults() Options {
 }
 
 // Day fills every carrier's flights for the day and hands each carrier's
-// records to the sink. Carriers are filled in designator order, flights in
-// departure order, so the output is stable for a seed.
+// records to the sink. A carrier's flights are filled in departure order,
+// and the carriers side by side (Options.Workers), so the records are the
+// same for a seed and a carrier's own records reach the sink in the same
+// order each time.
 func Day(ctx context.Context, m *world.Manifest, opts Options, sink Sink) (Plan, error) {
 	opts = opts.defaults()
 	var plan Plan
@@ -281,37 +295,76 @@ func Day(ctx context.Context, m *world.Manifest, opts Options, sink Sink) (Plan,
 		codes = append(codes, c)
 	}
 	sort.Strings(codes)
-	// One allocator per selling channel, shared across carriers, so a
-	// channel's locators are unique across the day the way they are in
-	// the channel's own system.
-	channels := map[string]*allocator{}
-	for _, ch := range opts.Channels {
-		channels[ch] = &allocator{a: pnr.NewLocatorAllocator(opts.Secret(ch)), next: counterBase}
-	}
-	plans, errs := make([]Plan, len(codes)), make([]error, len(codes))
-	if opts.Dry {
-		// A dry day writes nothing and shares nothing between carriers, so
-		// the carriers sell side by side.
-		var wg sync.WaitGroup
-		gate := make(chan struct{}, runtime.GOMAXPROCS(0))
-		for i, code := range codes {
-			wg.Add(1)
-			gate <- struct{}{}
-			go func() {
-				defer func() { <-gate; wg.Done() }()
-				plans[i], errs[i] = fillCarrier(ctx, code, byCarrier[code], opts, channels, sink)
-			}()
+	// Each carrier takes its channel locators from its own part of the
+	// channel's space, so a channel's locators are unique across the day,
+	// the way they are in the channel's own system, and the same whatever
+	// order the carriers are filled in. A carrier's part is 2 locators for
+	// each seat it flies, which is more than it can sell.
+	starts := make([]uint64, len(codes))
+	next := counterBase
+	for i, code := range codes {
+		starts[i] = next
+		for _, f := range byCarrier[code] {
+			next += 2 * uint64(max(f.Seats, 0))
 		}
-		wg.Wait()
+		next += 1024
 	}
+	channelsFor := func(i int) map[string]*allocator {
+		out := map[string]*allocator{}
+		for _, ch := range opts.Channels {
+			out[ch] = &allocator{a: pnr.NewLocatorAllocator(opts.Secret(ch)), next: starts[i]}
+		}
+		return out
+	}
+	// A carrier's fill writes records to the books of the carriers that
+	// market its flights. Two carriers' fills may write to one book at one
+	// time, and the sink's own work for a carrier is kept whole by a lock
+	// for each.
+	if sink != nil && !opts.Dry {
+		var mu sync.Mutex
+		locks := map[string]*sync.Mutex{}
+		inner := sink
+		sink = func(ctx context.Context, carrier string, recs []*pnr.PNR) error {
+			mu.Lock()
+			l := locks[carrier]
+			if l == nil {
+				l = &sync.Mutex{}
+				locks[carrier] = l
+			}
+			mu.Unlock()
+			l.Lock()
+			defer l.Unlock()
+			return inner(ctx, carrier, recs)
+		}
+	}
+	workers := opts.Workers
+	if workers < 0 || (workers == 0 && opts.Dry) {
+		workers = runtime.GOMAXPROCS(0)
+	}
+	workers = max(workers, 1)
+	plans, errs := make([]Plan, len(codes)), make([]error, len(codes))
+	var wg sync.WaitGroup
+	gate := make(chan struct{}, workers)
+	for i, code := range codes {
+		if ctx.Err() != nil {
+			break
+		}
+		wg.Add(1)
+		gate <- struct{}{}
+		go func() {
+			defer func() { <-gate; wg.Done() }()
+			plans[i], errs[i] = fillCarrier(ctx, code, byCarrier[code], opts, channelsFor(i), sink)
+			if opts.Done != nil {
+				opts.Done(code)
+			}
+		}()
+	}
+	wg.Wait()
 	for i, code := range codes {
 		if err := ctx.Err(); err != nil {
 			return plan, err
 		}
 		p, err := plans[i], errs[i]
-		if !opts.Dry {
-			p, err = fillCarrier(ctx, code, byCarrier[code], opts, channels, sink)
-		}
 		if err != nil {
 			return plan, fmt.Errorf("fill %s: %w", code, err)
 		}
