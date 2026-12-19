@@ -28,6 +28,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/adamf/jetway/pkg/crew"
@@ -173,7 +174,13 @@ type Workforce struct {
 	rosters  map[string]*Roster
 	carriers map[string]world.Carrier
 	flights  map[string][]world.Flight
+	// copies counts the copies taken of this workforce (Clone). A copy is
+	// made with the lock held.
+	copies atomic.Int64
 }
+
+// Copies is how many copies have been taken of this workforce.
+func (w *Workforce) Copies() int64 { return w.copies.Load() }
 
 // New is the workforce for a world's day. owns, when set, limits the
 // rosters to the carriers this machine runs.
@@ -898,6 +905,7 @@ func (w *Workforce) NextDay() {
 func (w *Workforce) Clone(carriers ...string) *Workforce {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	w.copies.Add(1)
 	c := &Workforce{m: w.m, day: w.day, dayN: w.dayN, owns: w.owns, rosters: map[string]*Roster{}, carriers: w.carriers, flights: w.flights}
 	for _, code := range carriers {
 		r := w.roster(code)

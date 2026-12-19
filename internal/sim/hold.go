@@ -19,6 +19,11 @@ import (
 // The clock now stops while the books are written and goes on when they
 // are in. A pace that the operator sets during the hold takes effect at
 // its end. A machine that follows a core's clock does not hold its own.
+//
+// At midnight the hold begins before the day is closed and the next is
+// planned, and not after: those 2 steps wait for locks that the day's
+// work holds, and a clock that ran through them left the first hours of
+// the new day without their flights.
 
 // HoldState is the hold as the pages show it.
 type HoldState struct {
@@ -40,20 +45,26 @@ type clockHold struct {
 }
 
 // holdClock stops the day's clock and returns the call that lets it go.
-// It does nothing when the clock is another machine's to set, or when it
-// is stopped already.
+// It does nothing when the clock is another machine's to set, or when a
+// hold is in force already.
+//
+// A clock that is stopped already is held too, to go on stopped. A pace
+// that is set while the books are written then waits for them like any
+// other. Without the hold it started the clock at once.
 func (s *Sim) holdClock(why string, carriers int) (release func()) {
 	if s.coreURL != "" || s.clock == nil {
 		return func() {}
 	}
 	s.hold.mu.Lock()
 	defer s.hold.mu.Unlock()
-	w := s.clock.Warp()
-	if s.hold.active || w == 0 {
+	if s.hold.active {
 		return func() {}
 	}
+	w := s.clock.Warp()
 	now := time.Now()
-	s.clock.SetWarp(now, 0)
+	if w != 0 {
+		s.clock.SetWarp(now, 0)
+	}
 	s.hold.active = true
 	s.hold.state = HoldState{Why: why, Since: now, Resume: w, Carriers: carriers}
 	s.log.Info("the clock is held", "why", why, "pos", int(s.clock.Pos(now)))
@@ -64,11 +75,22 @@ func (s *Sim) holdClock(why string, carriers int) (release func()) {
 			return
 		}
 		s.hold.active = false
-		// A clock that someone set running in the meantime keeps that pace.
-		if s.clock.Warp() == 0 {
+		// The pace it had, or the one set during the hold. A clock that
+		// was stopped and was given no pace stays stopped.
+		if s.clock.Warp() == 0 && s.hold.state.Resume > 0 {
 			s.clock.SetWarp(time.Now(), s.hold.state.Resume)
 		}
 		s.log.Info("the clock runs again", "warp", s.clock.Warp(), "held", time.Since(s.hold.state.Since).Round(time.Second).String())
+	}
+}
+
+// holdFor says what the hold in force is now for: the hold at midnight
+// is first for the turn of the day and then for the books.
+func (s *Sim) holdFor(why string) {
+	s.hold.mu.Lock()
+	defer s.hold.mu.Unlock()
+	if s.hold.active {
+		s.hold.state.Why = why
 	}
 }
 

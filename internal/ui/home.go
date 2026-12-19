@@ -14,17 +14,21 @@ const PageCSS = `
   #wsheld b { color:#f3d77a; font-weight:600; }
 `
 
-// HeldJS shows a line under the bar while the clock is held, on any page
-// that has an element with the id wsheld. It asks the world every 5
-// seconds.
+// HeldJS shows a line under the bar while the clock is held, or while the
+// day's loop is behind the clock, on any page that has an element with
+// the id wsheld. It asks the world every 5 seconds.
 const HeldJS = `
 (function(){ var el=document.getElementById("wsheld"); if(!el) return;
   function hm(m){ m=Math.floor(m); return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0"); }
   function tick(){ fetch("/world.json").then(function(r){ return r.json(); }).then(function(w){
+    if(w.behind_seconds){ el.replaceChildren(); var s=document.createElement("b");
+      s.textContent="The day's loop has stood for "+Math.round(w.behind_seconds)+" seconds";
+      el.append(s, document.createTextNode(" at: "+(w.behind_at||"")+". No flight leaves until it goes on."+(w.hold?" The clock is held meanwhile.":" The clock runs meanwhile.")));
+      el.style.display="block"; return; }
     if(!w.hold){ el.style.display="none"; return; }
     var h=w.hold, n=Number(h.passengers||0).toLocaleString();
     el.replaceChildren(); var b=document.createElement("b"); b.textContent="The clock is held at "+hm(w.pos)+"z";
-    el.append(b, document.createTextNode(" while the world is "+h.why+": "+h.done+" of "+h.carriers+" airlines, "+n+" passengers. It goes on at "+h.resume+" times real time when they are written."));
+    el.append(b, document.createTextNode(" while the world is "+h.why+": "+h.done+" of "+h.carriers+" airlines, "+n+" passengers. "+(h.resume>0?"It goes on at "+h.resume+" times real time when they are written.":"It stays stopped when they are written, until a pace is set.")));
     el.style.display="block"; }).catch(function(){}); }
   tick(); setInterval(tick, 5000); })();
 `

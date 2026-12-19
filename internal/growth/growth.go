@@ -554,17 +554,21 @@ func Schedule(carrier string, o Order, existing []world.Flight, taken map[string
 			first, started = f.DepMin, true
 		}
 	}
-	next := func() string {
-		for {
+	// A carrier has 9,999 flight numbers. One that has used each of them
+	// gets no more flights: this used to look for a free number for ever,
+	// and the world that was starting with the order never started.
+	next := func() (string, bool) {
+		for range 9999 {
 			top++
 			if top > 9999 {
 				top = 1
 			}
 			if n := fmt.Sprintf("%04d", top); !used[n] {
 				used[n] = true
-				return n
+				return n, true
 			}
 		}
+		return "", false
 	}
 	tails := make([]string, 0, o.Aircraft)
 	for k := 1; len(tails) < o.Aircraft; k++ {
@@ -585,9 +589,15 @@ func Schedule(carrier string, o Order, existing []world.Flight, taken map[string
 			break
 		}
 		back := dep + block + turn
+		// A flight out needs a number for the flight back.
+		there, ok1 := next()
+		home, ok2 := next()
+		if !ok1 || !ok2 {
+			break
+		}
 		out = append(out,
-			world.Flight{Carrier: carrier, Number: next(), From: o.From, To: o.To, DepMin: dep, ArrMin: dep + block, BlockMin: block, Equipment: o.Type, Seats: seats, KM: km, Tail: tails[a]},
-			world.Flight{Carrier: carrier, Number: next(), From: o.To, To: o.From, DepMin: back, ArrMin: back + block, BlockMin: block, Equipment: o.Type, Seats: seats, KM: km, Tail: tails[a]})
+			world.Flight{Carrier: carrier, Number: there, From: o.From, To: o.To, DepMin: dep, ArrMin: dep + block, BlockMin: block, Equipment: o.Type, Seats: seats, KM: km, Tail: tails[a]},
+			world.Flight{Carrier: carrier, Number: home, From: o.To, To: o.From, DepMin: back, ArrMin: back + block, BlockMin: block, Equipment: o.Type, Seats: seats, KM: km, Tail: tails[a]})
 		free[a] = back + block + turn
 	}
 	return out

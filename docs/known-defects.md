@@ -19,6 +19,11 @@ items of that pass are at the end of the fixed list. The owner reported
 4 of them: the globe with nothing moving, the carrier's board, the tool
 that could not name a market, and the fill of one carrier at a time.
 
+A third pass on 18 and 19 December 2026 was a search for lock-ups: the
+ways a world that is up can stop. [lock-ups.md](lock-ups.md) says how it
+was made, what it found and fixed, and what it left open. The owner asked
+for it.
+
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
 

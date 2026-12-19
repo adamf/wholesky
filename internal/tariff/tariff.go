@@ -584,10 +584,15 @@ func (t *Synthetic) TaxesOn(segs []fare.Segment) []fare.Tax {
 	if len(segs) == 0 {
 		return nil
 	}
+	type leg struct {
+		carrier string
+		km      int
+		abroad  bool
+	}
+	legs := make([]leg, 0, len(segs))
 	t.mu.RLock()
 	first := t.places[strings.ToUpper(segs[0].Origin)]
 	usa, abroad := false, false
-	var surcharge int64
 	for _, s := range segs {
 		a, b := t.places[strings.ToUpper(s.Origin)], t.places[strings.ToUpper(s.Destination)]
 		if a.country == "United States" || b.country == "United States" {
@@ -596,13 +601,21 @@ func (t *Synthetic) TaxesOn(segs []fare.Segment) []fare.Tax {
 		if a.country != b.country {
 			abroad = true
 		}
-		if t.Surcharge != nil {
-			surcharge += t.Surcharge(strings.ToUpper(s.Carrier), t.distance(strings.ToUpper(s.Origin), strings.ToUpper(s.Destination)), a.country != b.country)
-		}
+		legs = append(legs, leg{strings.ToUpper(s.Carrier), t.distance(strings.ToUpper(s.Origin), strings.ToUpper(s.Destination)), a.country != b.country})
 	}
 	last := strings.ToUpper(segs[len(segs)-1].Destination)
 	trip := t.distance(strings.ToUpper(segs[0].Origin), last)
 	t.mu.RUnlock()
+	// The surcharge is asked for with the tariff's lock free. The world's
+	// answer takes the economy's lock, and the economy prices a carrier's
+	// book through this tariff. Asked under the lock, a sale and a book
+	// that opened at the same moment each waited for the other.
+	var surcharge int64
+	if t.Surcharge != nil {
+		for _, l := range legs {
+			surcharge += t.Surcharge(l.carrier, l.km, l.abroad)
+		}
+	}
 	var out []fare.Tax
 	switch {
 	case usa && !abroad:

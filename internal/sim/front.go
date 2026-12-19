@@ -60,6 +60,11 @@ type WorldView struct {
 	Warp int     `json:"warp"`
 	// Hold is set while the clock waits for the day's books.
 	Hold *HoldState `json:"hold,omitempty"`
+	// Behind is set when the day's loop has not turned for longer than a
+	// turn may take: the seconds since it did, and what it is at. No
+	// flight leaves while it stands (behind.go).
+	Behind   float64 `json:"behind_seconds,omitempty"`
+	BehindAt string  `json:"behind_at,omitempty"`
 	// Carriers, Flights and Airports count what the world flies in a day.
 	// Codes is its carriers, the one with the most flights first.
 	Carriers int      `json:"carriers"`
@@ -102,6 +107,9 @@ func (s *Sim) World() WorldView {
 		v.Hold = &h
 		// Held, the clock says 0. The pace is the one it takes up again.
 		v.Warp = 0
+	}
+	if d, at := s.Behind(now); d > 0 {
+		v.Behind, v.BehindAt = d.Seconds(), at
 	}
 	if s.econ != nil {
 		_, date := s.Day()

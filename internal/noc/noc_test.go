@@ -278,3 +278,49 @@ func TestPolicyTarget(t *testing.T) {
 		}
 	}
 }
+
+// A projection plays the day some hundreds of times, and each play staffs
+// its own copy of the carrier's crews. Each play used to take its copy
+// from the world's crews, with the world's lock held. With 2 projections
+// running, a change to the day's plan waited for that lock with the
+// plan's own lock held, and the day's loop and each page waited for the
+// plan: the world stood at midnight for 3 minutes.
+//
+// A projection now takes 1 copy of the world's crews, and its plays copy
+// that.
+func TestAProjectionCopiesTheWorldsCrewsOnce(t *testing.T) {
+	md := model(hubWorld())
+	crews := md.Roster
+	took := func(what string, f func() error) {
+		t.Helper()
+		before := crews.Copies()
+		if err := f(); err != nil {
+			t.Fatal(err)
+		}
+		if n := crews.Copies() - before; n != 1 {
+			t.Errorf("%s took %d copies of the world's crews, each with the world's lock held; 1 copy serves all its plays", what, n)
+		}
+	}
+	var first []Result
+	took("a comparison of 2 policies over 40 trials", func() error {
+		rs, err := md.Compare(storm(), []Policy{{Name: "absorb"}, {Name: "thin 30%", Thin: 0.3}}, Options{Trials: 40, Seed: 5})
+		first = rs
+		return err
+	})
+	took("a sensitivity run", func() error { _, err := md.Sensitivity(storm(), Policy{Name: "absorb"}); return err })
+	took("a stress run", func() error { _, err := md.Stress(storm(), Policy{Name: "absorb"}, 0.9); return err })
+	// The copy changes nothing in the answer: the same seed gives the
+	// same costs again, and the world's crews are as they were.
+	again, err := md.Compare(storm(), []Policy{{Name: "absorb"}, {Name: "thin 30%", Thin: 0.3}}, Options{Trials: 40, Seed: 5})
+	if err != nil {
+		t.Fatal(err)
+	}
+	for i := range first {
+		if first[i].Cost != again[i].Cost || first[i].Cancels != again[i].Cancels {
+			t.Errorf("policy %s: the same seed gave %+v and then %+v", first[i].Policy, first[i].Cost, again[i].Cost)
+		}
+	}
+	if md.Roster != crews {
+		t.Error("the model's crews were replaced by a copy")
+	}
+}

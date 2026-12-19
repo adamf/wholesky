@@ -173,6 +173,23 @@ func draws(o Options, d int) [][]float64 {
 	return out
 }
 
+// own is the model with crews of its own: 1 copy of the world's, which
+// each play then copies for itself.
+//
+// Each play used to copy the world's crews, with the world's lock held:
+// 81 copies for 2 policies over 40 trials. With 2 projections running the
+// lock was seldom free. A change to the day's plan waited for it with the
+// plan's own lock held, and the day's loop and each page waited for the
+// plan.
+func (m *Model) own() *Model {
+	if m.Roster == nil {
+		return m
+	}
+	c := *m
+	c.Roster = m.Roster.Clone(m.Carrier)
+	return &c
+}
+
 // Compare plays a scenario under each policy on the same draws -- common
 // random numbers -- so the differences between policies are the
 // policies', not the dice's. The first policy is the reference for Delta.
@@ -180,6 +197,7 @@ func (m *Model) Compare(sc Scenario, pols []Policy, o Options) ([]Result, error)
 	if err := m.Prepare(); err != nil {
 		return nil, err
 	}
+	m = m.own()
 	o = o.norm()
 	us := draws(o, sc.Dims())
 	baselines := m.baselines(o)
@@ -287,6 +305,7 @@ func (m *Model) Sensitivity(sc Scenario, p Policy) ([]Swing, error) {
 	if err := m.Prepare(); err != nil {
 		return nil, err
 	}
+	m = m.own()
 	d := p.Decide(m, sc)
 	base := m.Play(Realisation{}, Decided{}).Total
 	mid := make([]float64, sc.Dims())
@@ -344,6 +363,7 @@ func (m *Model) Stress(sc Scenario, p Policy, q float64) (Impact, error) {
 	if err := m.Prepare(); err != nil {
 		return Impact{}, err
 	}
+	m = m.own()
 	u := make([]float64, sc.Dims())
 	for i, e := range sc.Events {
 		v := u[i*dims : (i+1)*dims]

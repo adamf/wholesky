@@ -159,16 +159,12 @@ func TestAServiceIsProjectedOrderedAndFlown(t *testing.T) {
 
 	// The order: the cash to start leaves the book, and a carrier cannot
 	// order what it cannot pay to start.
-	s.econ.mu.Lock()
-	cash := s.bookOf(code).Cash
-	s.bookOf(code).Cash = proj.Start - 1
-	s.econ.mu.Unlock()
+	var cash int64
+	s.withBook(code, func(b *growth.Book) { cash, b.Cash = b.Cash, proj.Start-1 })
 	if _, err := w.Act(ctx, code, airline.Action{Kind: "grow", From: from, To: to, Policy: "320", Count: 3}); err == nil {
 		t.Fatal("an order the carrier could not pay for was placed")
 	}
-	s.econ.mu.Lock()
-	s.bookOf(code).Cash = cash
-	s.econ.mu.Unlock()
+	s.withBook(code, func(b *growth.Book) { b.Cash = cash })
 	said, err := w.Act(ctx, code, airline.Action{Kind: "grow", From: from, To: to, Policy: "320", Count: 3})
 	if err != nil {
 		t.Fatal(err)
@@ -304,17 +300,15 @@ func TestARunningWorldTakesAScheduleChangeOvernight(t *testing.T) {
 	default:
 	}
 	// The day before it is due.
-	s.econ.mu.Lock()
-	due := s.bookOf(code).Orders[0].Due
-	s.econ.mu.Unlock()
+	var due int
+	s.withBook(code, func(b *growth.Book) { due = b.Orders[0].Due })
 	s.econ.day.Store(int64(due) - 1)
 	if !s.wrapDay(ctx) {
 		t.Fatal("the service came due and the world went on without it")
 	}
 	// What the carrier had when the world stopped, after 2 days closed.
-	s.econ.mu.Lock()
-	cash := s.bookOf(code).Cash
-	s.econ.mu.Unlock()
+	var cash int64
+	s.withBook(code, func(b *growth.Book) { cash = b.Cash })
 	s2 := next()
 	if s2 == s {
 		t.Fatal("the same world came back")
@@ -334,10 +328,9 @@ func TestARunningWorldTakesAScheduleChangeOvernight(t *testing.T) {
 	if got := s2.econ.day.Load(); got != int64(due) || got <= day {
 		t.Errorf("the calendar is at day %d; the service was due on day %d", got, due)
 	}
-	s2.econ.mu.Lock()
-	b := s2.bookOf(code)
-	flying, cash2 := len(b.Orders) == 1 && b.Orders[0].Flying, b.Cash
-	s2.econ.mu.Unlock()
+	var flying bool
+	var cash2 int64
+	s2.withBook(code, func(b *growth.Book) { flying, cash2 = len(b.Orders) == 1 && b.Orders[0].Flying, b.Cash })
 	if !flying {
 		t.Error("the order is not marked as flying in the new world")
 	}
@@ -417,21 +410,20 @@ func TestAnIncumbentAnswersAWeakEntrant(t *testing.T) {
 	}
 	day := int(s.econ.day.Load())
 	enter := func(id string, cash int64) {
-		s.econ.mu.Lock()
-		b := s.bookOf(rival)
-		b.Days, b.Cash = nil, cash
-		b.Orders = append(b.Orders, growth.Order{ID: id, From: far, To: hub, Type: "320", Daily: 2, Aircraft: 1, Placed: day - leadDays, Due: day, Flying: true})
-		s.econ.mu.Unlock()
+		s.withBook(rival, func(b *growth.Book) {
+			b.Days, b.Cash = nil, cash
+			b.Orders = append(b.Orders, growth.Order{ID: id, From: far, To: hub, Type: "320", Daily: 2, Aircraft: 1, Placed: day - leadDays, Due: day, Flying: true})
+		})
 	}
 	answers := func(code string) []growth.Order {
-		s.econ.mu.Lock()
-		defer s.econ.mu.Unlock()
 		var out []growth.Order
-		for _, o := range s.bookOf(code).Orders {
-			if o.Answers != "" {
-				out = append(out, o)
+		s.withBook(code, func(b *growth.Book) {
+			for _, o := range b.Orders {
+				if o.Answers != "" {
+					out = append(out, o)
+				}
 			}
-		}
+		})
 		return out
 	}
 	// A rival with 10,000 dollars: the day it closes with no flights

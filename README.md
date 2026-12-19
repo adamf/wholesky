@@ -849,6 +849,8 @@ works out what it would take to run jetway in production on Google Cloud,
 with production load and high availability.
 [docs/known-defects.md](docs/known-defects.md) lists the faults that a
 review of the logic found, those fixed and those still open.
+[docs/lock-ups.md](docs/lock-ups.md) is a search for the ways a world
+that is up can stop: what it found, and the 2 tools to make it again.
 
 ## Licence
 

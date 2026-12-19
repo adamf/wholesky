@@ -428,6 +428,7 @@ type Sim struct {
 	ledgerSeen   sync.Map
 	// hold stops the clock while the day's books are written (hold.go).
 	hold clockHold
+	loop dayLoop
 	// fillWorkers is how many carriers' books are written at one time;
 	// zero is one for each processor.
 	fillWorkers int
@@ -1737,14 +1738,16 @@ func (s *Sim) SetWarp(w int) error {
 	}
 	// While the books are being written the clock stays held, and the
 	// pace asked for is the one it takes up afterwards.
+	// The pace is set under the hold's lock, as the hold sets it: a pace
+	// set in the moment a hold began would else start the clock again
+	// under the hold.
 	s.hold.mu.Lock()
+	defer s.hold.mu.Unlock()
 	if s.hold.active {
 		s.hold.state.Resume = w
-		s.hold.mu.Unlock()
 		s.log.Info("chaos: warp set for the end of the hold", "warp", w)
 		return nil
 	}
-	s.hold.mu.Unlock()
 	s.clock.SetWarp(time.Now(), w)
 	s.log.Info("chaos: warp set", "warp", w)
 	return nil
@@ -1831,7 +1834,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 		}
 	}
 	s.rebuildInventories(ctx)
-	release()
+	s.holdFor("settling what was sold before the day")
 	s.rebuildLedger(ctx)
 	// The plan settles what was sold for the day: the advance sales the
 	// agents ticketed, handed to each airline as its HOT before the day
@@ -1839,10 +1842,18 @@ func (s *Sim) FlyDay(ctx context.Context) {
 	// the carriers bill each other for the codeshare coupons.
 	s.Settle(ctx)
 	s.Bill(ctx)
+	// The loop says when it turns, and the world says when it does not
+	// (behind.go). The clock is let go when the loop is about to turn,
+	// and not when the books are in: the ledger, the settlement and the
+	// billing above took 10 minutes on a large world under load, and a
+	// clock that ran through them went past 2 midnights with no flights.
+	s.loopTurned(time.Now())
+	release()
 	prev := pos(time.Now()) // no replay of history on boot
 	sky := s.aloftAt(day, prev)
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
+	go s.watchLoop(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -1862,6 +1873,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 			// not left or landed by midnight is carried into the morning
 			// with the fate it had. Then the books close and the tenants'
 			// books of record start the new day clean.
+			s.loopAt("flying the last minutes of the day")
 			s.flyFlights(ctx, day, prev, 24*60, sky)
 			sky.overnight(s, day)
 			// The new day starts before its first minute, so that what is
@@ -1874,14 +1886,18 @@ func (s *Sim) FlyDay(ctx context.Context) {
 		if cur-prev > maxCatchUp {
 			prev = cur - maxCatchUp
 		}
+		s.loopAt("the day's weather, operations centres and labour")
 		s.weatherIncidents(prev, cur)
 		s.nocTick(ctx, cur)
 		s.labourTick(ctx, prev, cur)
 		// Four times a day the fares are filed: the desks see what moved
 		// since the last filing and answer it.
+		s.loopAt("the pricing desks")
 		s.pricingTicks(ctx, prev, cur)
+		s.loopAt("the flights due")
 		s.flyFlights(ctx, day, prev, cur, sky)
 		prev = cur
+		s.loopTurned(time.Now())
 	}
 }
 
@@ -4115,9 +4131,19 @@ func (s *Sim) wrapDay(ctx context.Context) bool {
 	before := s.dayStarted
 	s.dayStarted = time.Now()
 	s.dayMu.Unlock()
+	// The clock waits while the day turns, as it waits for the books
+	// (hold.go). The close reads each carrier's costs, and the new day
+	// waits for each cancellation that is being announced. Under load
+	// the 2 took 3 minutes. The clock ran on for 17 hours of the new day
+	// meanwhile, and the flights of those hours never left.
+	release := s.holdClock("closing the day and starting the next", len(s.Tenants))
+	s.loopAt("closing the day into the books")
 	s.closeDay()
+	s.loopAt("starting the new day: it waits for each cancellation that is being announced")
 	s.newDay()
+	s.loopAt("the new day's books")
 	if s.reschedules && s.scheduleDue() {
+		release()
 		// The schedule changes overnight: this world ends here, and the
 		// one that starts from its state flies the new service.
 		if s.state != nil {
@@ -4129,15 +4155,21 @@ func (s *Sim) wrapDay(ctx context.Context) bool {
 		close(s.rescheduled)
 		return true
 	}
-	release := func() {}
-	if s.fill > 0 && len(s.Tenants) > 0 {
-		release = s.holdClock("writing the new day's bookings", len(s.Tenants))
+	// A world that writes its books at midnight keeps the hold until
+	// they are in.
+	filled := s.fill > 0 && len(s.Tenants) > 0
+	if filled {
+		s.holdFor("writing the new day's bookings")
+	} else {
+		release()
 	}
 	go func() {
 		s.purgeTenants(ctx, before)
 		s.fillDay(ctx)
 		s.rebuildInventories(ctx)
-		release()
+		if filled {
+			release()
+		}
 		s.rebuildLedger(ctx)
 		s.Settle(ctx)
 		s.Bill(ctx)

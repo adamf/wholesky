@@ -44,21 +44,36 @@ const (
 	leadNewStation = 90
 )
 
-// bookOf is a carrier's book, opened the first time it is asked for.
-// Called with the economy's lock held.
-func (s *Sim) bookOf(code string) *growth.Book {
+// withBook runs f on a carrier's book with the economy's lock held. A
+// book is opened the first time it is asked for.
+//
+// The opening cash is priced from the tariff before the lock is taken.
+// The tariff has its own lock, and it asks the world for a carrier's
+// surcharge, whose answer takes the economy's lock. A book priced under
+// the economy's lock and a ticket priced at the same moment each waited
+// for the other's lock, and every scorecard and sale after them waited
+// too.
+func (s *Sim) withBook(code string, f func(b *growth.Book)) {
 	e := s.econ
-	if b := e.books[code]; b != nil {
-		return b
+	e.mu.Lock()
+	b := e.books[code]
+	e.mu.Unlock()
+	var open int64
+	if b == nil {
+		var day float64
+		for _, fl := range s.Flights[code] {
+			day += float64(fl.Seats) * 0.82 * float64(tariff.AverageFare(s.tariff, fl.Carrier, fl.From, fl.To))
+		}
+		open = int64(day * 365 * openingShare)
 	}
-	var day float64
-	for _, f := range s.Flights[code] {
-		day += float64(f.Seats) * 0.82 * float64(tariff.AverageFare(s.tariff, f.Carrier, f.From, f.To))
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	// Another caller may have opened it in between: the book is that one.
+	if b = e.books[code]; b == nil {
+		b = &growth.Book{Opening: open, Cash: open}
+		e.books[code] = b
 	}
-	open := int64(day * 365 * openingShare)
-	b := &growth.Book{Opening: open, Cash: open}
-	e.books[code] = b
-	return b
+	f(b)
 }
 
 // closeDay closes every carrier's day into its book. It runs as the day
@@ -98,9 +113,7 @@ func (s *Sim) closeDay() {
 			d.ASK += float64(seats) * float64(f.KM)
 			d.RPK += float64(booked) * float64(f.KM)
 		}
-		s.econ.mu.Lock()
-		s.bookOf(code).Close(d)
-		s.econ.mu.Unlock()
+		s.withBook(code, func(b *growth.Book) { b.Close(d) })
 	}
 	s.answerEntrants()
 	s.saveState()
@@ -217,16 +230,17 @@ func (w seatWorld) Finance(carrier string) (any, bool) {
 	if s.econ == nil || len(s.Flights[code]) == 0 {
 		return nil, false
 	}
-	s.econ.mu.Lock()
-	defer s.econ.mu.Unlock()
-	b := s.bookOf(code)
-	days := b.Days
-	if len(days) > 30 {
-		days = days[len(days)-30:]
-	}
-	return financeView{Day: int(s.econ.day.Load()), Opening: b.Opening, Cash: b.Cash, All: b.Trend(0), Week: b.Trend(7),
-		Days: append([]growth.Day{}, days...), Orders: append([]growth.Order{}, b.Orders...),
-		Note: "Money is in cents. A day is closed into the book when it ends. Opening cash is 18% of a year's revenue at the filed schedule. A world on one machine starts again at the end of the day an order comes due and flies it. A world on several machines flies it from its next start."}, true
+	var v financeView
+	s.withBook(code, func(b *growth.Book) {
+		days := b.Days
+		if len(days) > 30 {
+			days = days[len(days)-30:]
+		}
+		v = financeView{Day: int(s.econ.day.Load()), Opening: b.Opening, Cash: b.Cash, All: b.Trend(0), Week: b.Trend(7),
+			Days: append([]growth.Day{}, days...), Orders: append([]growth.Order{}, b.Orders...),
+			Note: "Money is in cents. A day is closed into the book when it ends. Opening cash is 18% of a year's revenue at the filed schedule. A world on one machine starts again at the end of the day an order comes due and flies it. A world on several machines flies it from its next start."}
+	})
+	return v, true
 }
 
 // marketFor is what is known of a market a service would be sold into.
@@ -383,12 +397,12 @@ func (s *Sim) orderFor(carrier, from, to, typ string, daily int, answers string)
 	day := int(s.econ.day.Load())
 	o := growth.Order{From: p.From, To: p.To, Type: p.Aircraft.IATA, Age: 8, Daily: daily, Aircraft: proj.Aircraft,
 		Placed: day, Due: day + s.leadFor(p.Carrier, p.From, p.To), Paid: proj.Start, Answers: answers}
-	s.econ.mu.Lock()
-	b := s.bookOf(p.Carrier)
-	o.ID = fmt.Sprintf("%s-%d-%d", p.Carrier, day, len(b.Orders)+1)
-	err = b.Place(o)
-	cash := b.Cash
-	s.econ.mu.Unlock()
+	var cash int64
+	s.withBook(p.Carrier, func(b *growth.Book) {
+		o.ID = fmt.Sprintf("%s-%d-%d", p.Carrier, day, len(b.Orders)+1)
+		err = b.Place(o)
+		cash = b.Cash
+	})
 	if err != nil {
 		return "", err
 	}
