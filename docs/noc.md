@@ -360,9 +360,13 @@ curl -X POST localhost:8080/noc/inject -d '{"kind":"sickout","carrier":"BA","rat
 curl -X POST localhost:8080/noc/inject -d '{"kind":"groundstop","airport":"JFK","in":60,"duration":90}'
 ```
 
-The plan slots the arrivals that are still on the ground, holds the
-stopped departures, and works again every tail that it touches: late
-aircraft, crews and reserves. Every carrier that the event touches gets an
+A recorded day takes no weather, no ground stop and no closure. Its
+delays are the record's, and the world refuses the event and says so. An
+aircraft gone technical does change a recorded day.
+
+On a day that is not a record, the plan slots the arrivals that are
+still on the ground, holds the stopped departures, and works again every
+tail that it touches: late aircraft, crews and reserves. Every carrier that the event touches gets an
 incident on its tape. Every operations centre sees the event as a
 forecast. On a multi-machine world, the core passes the event to every
 machine. Anyone may add an event, as anyone may close an airport. Each

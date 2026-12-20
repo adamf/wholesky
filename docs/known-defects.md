@@ -24,6 +24,11 @@ ways a world that is up can stop. [lock-ups.md](lock-ups.md) says how it
 was made, what it found and fixed, and what it left open. The owner asked
 for it.
 
+A fourth pass on 20 December 2026 was a day flown with a person and 2
+models in seats, to make a page of screens and stories. Its items are
+the last 2 of the fixed list and the part *Open: a day with seats*. The
+owner asked for the page.
+
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
 
@@ -197,6 +202,20 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   A booked passenger at a full cabin was refused and reported as a
   no-show. An aircraft change gave 2 passengers 1 seat. The scorecard
   forgot a flight's passenger count when the flight landed.
+- **A recorded day said that it took an event that it ignored.** The
+  plan of a recorded day takes no weather, no ground stop and no
+  closure: its delays are the record's. The world answered "0 flights
+  changed across 0 carriers" and put the event on the forecast of each
+  operations centre. In the run of 20 December 2026 a model projected a
+  ground stop at ATL that a run had planned, was told that to thin the
+  schedule was the cheapest plan, and cancelled 12 flights ahead of a
+  stop that never came. The world now refuses the event and says why,
+  and a run writes the refusal beside its planned event. The walk in
+  [demo.md](demo.md) told its reader to add weather to the recorded day.
+  It now uses a second world for that step.
+- **The figures of a carrier's scorecard ran into each other.** At the
+  width of a laptop, a profit of 8 figures was wider than its cell. The
+  cells are wider.
 
 ## Open: the day and its clock
 
@@ -226,6 +245,55 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   removes the other leg's bag tags, and an aircraft report can land on
   the wrong leg. 3,723 flight numbers in `thanksgiving.json` fly more
   than 1 leg. `world.json` has none. Reported by 3 reviewers.
+
+## Open: a day with seats
+
+These are from the run of 20 December 2026. Each was seen in the run.
+
+- **A recorded day takes no added weather.** The world refuses weather,
+  a ground stop or a closure on a recorded day. To take one, the plan
+  must hold the recorded flights that are still on the ground, give
+  each the later of its recorded delay and its slot, and work the day
+  again down each tail that moves. The plan does that work today for an
+  aircraft gone technical. The choice to make is what the record's later
+  legs keep of their own delays.
+- **A seat that is released before a run ends is not in the run.** The
+  standings of a run are of the seats held at its end. In the run, 2
+  models released their seats 30 minutes before midnight, as their brief
+  told them to. The run was kept with 1 seat, its standings gave the 2
+  carriers to the autopilot with 0 decisions, and the winner was the
+  seat with the lowest margin of the 4 large carriers.
+- **A manual department asks about each event.** A person who set 3
+  departments of UA to manual was sent 181 decisions in 10 hours of the
+  day, 1 for each delay, crew and bag. 180 passed their deadline. There
+  is no rule such as "ask me about a delay of 90 minutes or more", and
+  no sound, mark or count on the other pages when a decision is open.
+- **The console shows a baggage message or a movement message as
+  unknown.** jetway's console decodes each Type B message as a
+  reservations message. A BSM or an MVT that the systems applied reads
+  "AIRIMP unknown", with a warning for each line.
+- **The console's booking form lists flights that are not in the
+  world.** It has jetway's sample schedule: BA0175 LHR to JFK and 9
+  others.
+- **The switch of a healthy world shows links that are down.** A world
+  of 5 carriers and 3 distribution systems reads "16 links, 11 up, 5
+  down". 2 of the 5 are the distribution systems that the world did not
+  start. The other 3 are not traced.
+- **On a recorded day each recorded delay is a regulation with no
+  rate.** The operations centre of UA listed about 80 regulations at "0
+  of 0 an hour", most with 1 flight.
+- **A model's tools do not agree with each other.** `inbox` answers
+  with `items` and `wait` with `decisions`. `flights` does not find
+  DL367: the number is DL0367. `world` has 2 fields named `day`, the
+  world's and the run's. Money is in cents, and a model's notes gave a
+  loss of 755,171 cents as "755k".
+- **`scripts/seat-model.sh` does not start from a Claude Code
+  session.** The `claude` command refuses to start in another session.
+  The script started 2 models once and refused the second time.
+- **A day's margin is 43 to 48 %.** That is the margin of the 4 large
+  carriers of `thanksgiving.json` at the end of the day. An airline
+  earns less than 10 %. The cause is not traced. Read a margin against
+  another carrier's and not against an airline's.
 
 ## Open: cancellations and recovery
 

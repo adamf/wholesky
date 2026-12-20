@@ -16,7 +16,7 @@ const styleCSS = ui.PageCSS + ui.CSS + `
   section h2 { margin:0 0 8px; font-size:10px; letter-spacing:.14em; text-transform:uppercase; color:#5b6b7d; font-weight:600; }
   section h2 .n { text-transform:none; letter-spacing:0; }
   .wide { grid-column: 1 / -1; }
-  .kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(120px,1fr)); gap:10px; }
+  .kpis { display:grid; grid-template-columns: repeat(auto-fit, minmax(150px,1fr)); gap:10px; }
   .kpi b { display:block; font-size:20px; color:var(--plane); font-weight:600; }
   .kpi span { color:#5b6b7d; font-size:11px; }
   .kpi.bad b { color:var(--warn); } .kpi.good b { color:var(--hot); }

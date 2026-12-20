@@ -442,6 +442,15 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		if !ok {
 			return "", fmt.Errorf("no airport %q in this world", ev.Airport)
 		}
+		if s.fate != nil && s.fate.Replay {
+			// The plan of a recorded day takes no weather and no stop: its
+			// delays are the record's. An event that is refused here goes on
+			// no operations centre's forecast, so no seat is asked about it
+			// and no flight is cancelled ahead of it.
+			what := map[string]string{"weather": "weather", "groundstop": "a ground stop", "closure": "a closure"}[ev.Kind]
+			return "", fmt.Errorf("this world flies a recorded day, and its delays are the record's: %s added to it would change no flight. "+
+				"An aircraft gone technical (aog) does change the day. For weather, use a world whose schedule is not a record", what)
+		}
 		if ev.Kind == "weather" {
 			if ev.Factor <= 0 || ev.Factor >= 1 {
 				ev.Factor = 0.5

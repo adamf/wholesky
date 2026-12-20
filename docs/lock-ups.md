@@ -171,7 +171,12 @@ the day, with the clock running: see below.
   flights of the minutes it passed over did not leave. The log and the
   line under the bar said so. This search did not run the world under
   load at the pace a person plays at, 30 to 60 times real time, where it
-  sends a tenth as much.
+  sends a tenth as much. On 20 December 2026 the 5 carriers of
+  `thanksgiving.json` did the same with no load from pages: at 180 and
+  360 times real time, with 800 to 2,700 aircraft in the air, the log
+  had 697,416 warnings of a link that was not read, 8,000 a second, and
+  25,979 lines of dead letters, and a carrier's scorecard had 24,619
+  bags mishandled. At 30 times it had none of them through a whole day.
 - **Each flight's ground steps run on a goroutine of their own, with no
   bound.** When a store was slow they grew to 12,000. With the stores
   fixed they stay in the hundreds, and nothing limits them.

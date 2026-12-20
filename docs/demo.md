@@ -20,6 +20,19 @@ The world writes each flight's bookings before it flies anything. That
 takes about 50 seconds, the clock waits, and each page says so. Open
 `http://127.0.0.1:8090/` when the log says that the clock runs again.
 
+A recorded day takes no added weather: its delays are the record's. For
+the step on operations, start a second world beside the first. Its
+schedule is not a record. It needs about 20 GB of memory.
+
+```sh
+go run ./cmd/skyd -world world.json -carriers 6 -gds 2 \
+    -fill 0.8 -warp 30 -link-secret demo -console 127.0.0.1:8091
+```
+
+Keep each world at 30 times real time or slower while its aircraft are
+in the air. At 180 times and more a world of this size sends more
+messages than its links carry, and the scorecards are wrong after it.
+
 ## The walk
 
 1. **The front door**, 1 minute. The root page says what the world is.
@@ -44,16 +57,21 @@ takes about 50 seconds, the clock waits, and each page says so. Open
    days of booking windows twice and shows that United loses 1.4 % of
    its fares. Then try a market: click one in the table, set protect to
    1.3, and try again.
-5. **Operations**, 3 minutes. Open the *Operations centre* tab. Add
-   weather at ORD that starts in 200 minutes. Press *project the
-   forecast*: the centre plays the day 200 times under each recovery
-   policy and gives the cost of each, with the 1 day in 20. Go back to
-   the *Airline* tab, set the network operations centre to manual, and
-   the decision comes to you with those costs when the weather is 3
-   hours out.
-6. **People and models**, 2 minutes. Open *Runs*. Type the key `demo`.
-   Start a run of 1 day, scored against autopilot, with a sick-out at
-   UA planned for 14:00. In a terminal, seat a model in another
+5. **Operations**, 3 minutes. This step is in the second world, at
+   `http://127.0.0.1:8091/ops/DL`. Take the seat and set the network
+   operations centre to manual. Open the *Operations centre* tab. Add
+   weather at ATL that starts in 200 minutes. The world says how many
+   flights it moved, and the regulation is on the page with its rate.
+   Press *project the forecast*: the centre plays the day 200 times
+   under each recovery policy and gives the cost of each, with the 1
+   day in 20. Go back to the *Airline* tab. In less than a minute the
+   decision comes to you with those costs, 3 hours before the weather.
+   On the recorded day, set United's operations control to manual in
+   place of this: the record's own delays come to you, 1 decision each.
+6. **People and models**, 2 minutes. Go back to the first world. Open
+   *Runs*. Type the key `demo`. Start a run of 1 day, scored by margin.
+   A run that is scored against autopilot needs a whole day on
+   autopilot before it. In a terminal, seat a model in another
    carrier:
 
    ```sh
@@ -97,6 +115,8 @@ Say these before they do. Each is in
   season.
 - A day's revenue is on the scorecard from 00:00, and its costs come as
   the flights fly. Read the profit at the end of the day.
+- A recorded day takes no added weather, ground stop or closure.
+- A day's margin is 43 to 48 %. Read it against another carrier's.
 - A cancelled flight does not stop the aircraft's later flights.
 - The seats sold before the day are moved to another flight only when a
   distribution system holds the booking.
