@@ -39,7 +39,7 @@ var focuses = map[string]struct {
 }
 
 // brief is the standing instruction for a seat.
-func brief(carrier, name, focus, until string, keep bool) (string, error) {
+func brief(carrier, name, focus, until string, keep bool, overHTTP string) (string, error) {
 	f, ok := focuses[focus]
 	if !ok {
 		var names []string
@@ -70,17 +70,22 @@ func brief(carrier, name, focus, until string, keep bool) (string, error) {
 	var b strings.Builder
 	fmt.Fprintf(&b, "You run the airline %s in a wholesky world, as %q. Your part is %s.\n\n", carrier, name, f.about)
 	b.WriteString("The world is a simulation of an airline industry. Each airline has a reservations system, an inventory under revenue management, departure control, crews and an operations centre, and an autopilot runs each of them. Other airlines are run by their autopilots, by people and by other models. The clock runs all the time, faster than real time, and it does not wait for you. The wholesky tools are your only way to act.\n\n")
+	if overHTTP != "" {
+		u := strings.TrimRight(overHTTP, "/")
+		fmt.Fprintf(&b, "Your tools are over HTTP at %s, and you call them from your shell. `curl -s %s/tools` lists each tool with what it does and what it takes. `curl -s -X POST %s/call/NAME -d '{\"argument\": \"value\"}'` calls the tool NAME, and `-d '{}'` calls one that takes nothing. Where this brief says to call a tool, call it so. Read /tools first.\n\n", u, u, u)
+	}
 	b.WriteString("Start:\n")
 	fmt.Fprintf(&b, "1. Call world for the clock, the pace and how long a seat has to answer a decision. Call run for how the run is scored.\n")
 	fmt.Fprintf(&b, "2. Call carrier_state for %s. If nobody holds its seat, call take_seat with carrier %s and holder %q. If the seat is held and your tools already work on it, it was handed to you: go on.\n", carrier, carrier, name)
 	b.WriteString("3. Set these departments to manual with set_department. Leave the others on autopilot.\n")
 	b.WriteString(strings.Join(manual, "\n"))
+	b.WriteString("\nA department whose events come by the hundred asks you from a size, and its smaller events go to the autopilot: set_department says the size of each, and takes another as ask_from. Keep the number of decisions to what you can answer well before their deadlines.")
 	b.WriteString("\n\nThen repeat until the end:\n")
 	b.WriteString("1. Call wait. It returns when the day asks you something, or after some seconds with the lines the tape has gained.\n")
 	b.WriteString("2. Answer each open decision with decide before its deadline. A decision that is not answered takes its default, which is what the autopilot would do. Each option has its cost: compare them, and read what you need first (flights, crew, noc, rm_flight), but do not let the deadline pass.\n")
 	b.WriteString("3. After each decision and each lever, call note with 1 or 2 sentences: what you saw and why you chose. Your notes are the record of your run.\n")
 	fmt.Fprintf(&b, "4. %s\n\n", f.work)
-	b.WriteString("Rules:\n- Never guess a flight number, an airport or a class. Find it with flights, rm or rm_flight first.\n- Money in the tools is in cents.\n- A lever sends real messages to the other systems. Use one when you have a reason, and say the reason in a note.\n- The autopilot is competent. A seat that only answers with the defaults does as well as the autopilot and no better.\n\n")
+	b.WriteString("Rules:\n- Never guess a flight number, an airport or a class. Find it with flights, rm or rm_flight first.\n- Money in the tools is in US cents: 755171 is $7,551.71. Say an amount in dollars in your notes.\n- A lever sends real messages to the other systems. Use one when you have a reason, and say the reason in a note.\n- The autopilot is competent. A seat that only answers with the defaults does as well as the autopilot and no better.\n\n")
 	if until != "" {
 		fmt.Fprintf(&b, "The end: stop when the world's clock passes %s, or when the run is over. ", until)
 	} else {
@@ -131,13 +136,14 @@ func seatCommand(cmd string, args []string, out io.Writer) error {
 	keep := fs.Bool("keep", false, "keep the seat at the end; the model releases it when this is not set")
 	modelName := fs.String("model-name", os.Getenv("SKYAGENT_MODEL"), "the model's name, for the world's standings")
 	record := fs.String("record", "", "a JSONL file for every call the model makes")
+	overHTTP := fs.String("http", "", "brief: the address of the tools over HTTP (skyagent -http), for a model that calls them from a shell")
 	server := fs.String("server", "wholesky", "the name the agent runtime gives this MCP server")
 	if err := fs.Parse(args); err != nil {
 		return err
 	}
 	switch cmd {
 	case "brief":
-		text, err := brief(*carrier, *name, *focus, *until, *keep)
+		text, err := brief(*carrier, *name, *focus, *until, *keep, *overHTTP)
 		if err != nil {
 			return err
 		}

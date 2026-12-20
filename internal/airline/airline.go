@@ -42,6 +42,13 @@ type Department struct {
 	// and the seat acts when it chooses.
 	Autopilot string `json:"autopilot"`
 	Decision  string `json:"decision,omitempty"`
+	// Measure is what the size of one of the department's decisions
+	// counts, for a department whose events come by the hundred: minutes
+	// of delay, bags. AskFrom is the least size that the day asks the seat
+	// about when the seat has set no other: a smaller event goes to the
+	// autopilot. A department with no Measure asks about each event.
+	Measure string `json:"measure,omitempty"`
+	AskFrom int    `json:"ask_from,omitempty"`
 }
 
 // Departments a seat can take off autopilot, and the 2 at the end that
@@ -49,32 +56,32 @@ type Department struct {
 var Departments = []Department{
 	{"ops", "Operations control", "delay announcements to distribution, cancellations and aircraft substitutions",
 		"Announces a delay of 46 minutes or more to distribution 2 hours before departure, as a schedule message (ASM TIM). Puts a smaller aircraft on a flight whose aircraft goes technical after check-in opens.",
-		"Announce this delay, or hold it. Substitute a smaller aircraft, or cancel."},
+		"Announce this delay, or hold it. Substitute a smaller aircraft, or cancel.", "minutes of delay", 90},
 	{"crew", "Crew control", "the response to a crew that times out: reserves or cancellation",
 		"Staffs each duty by name under the flight time limits (14 CFR 117). When a crew times out or calls in sick it uses a reserve on call at a crew base. With no reserve it cancels the flight.",
-		"Cancel this flight, or bring in a standby crew. The standby crew is 90 minutes late and is paid half again."},
+		"Cancel this flight, or bring in a standby crew. The standby crew is 90 minutes late and is paid half again.", "", 0},
 	{"slots", "Flow management", "the Network Manager's slots: accept them or request an improvement",
 		"Takes each slot that the Network Manager gives a flight.",
-		"Take this slot, or send a ready message (REA) for an earlier one."},
+		"Take this slot, or send a ready message (REA) for an earlier one.", "minutes that the slot holds the flight", 30},
 	{"pricing", "Pricing and revenue management", "the fares in each market, the classes on sale on each flight, and how far each cabin is overbooked",
 		"Files fares 4 times a day and answers each rival's change: it matches a cut by a carrier of its own kind, and follows or refuses an increase. Sets each flight's class limits from the flight's own booking record, and overbooks the main cabin by its record of who came. The limits and the fares you set stand over these.",
-		"A rival moved a fare in one of your markets: do what the desk would do, or hold your fares."},
+		"A rival moved a fare in one of your markets: do what the desk would do, or hold your fares.", "", 0},
 	{"ground", "Ground and baggage", "bags left behind: rush them on the next flight or hold them for tomorrow",
 		"Sends each bag that was left behind on the next flight over the sector.",
-		"Rush these bags, or hold them for tomorrow and pay the claims."},
+		"Rush these bags, or hold them for tomorrow and pay the claims.", "bags left behind", 10},
 	{"noc", "Network operations centre", "a forecast disruption: absorb it, thin the schedule ahead of it, or bring in standby crews, with each choice's projected cost",
 		"Flies the schedule into the forecast weather. In a world started with -noc-autopilot it projects the weather and acts on the cheapest policy.",
-		"3 hours before weather reaches your stations: absorb it, thin the schedule by 15 % or 30 %, or bring in standby crews. Each choice has its projected cost."},
+		"3 hours before weather reaches your stations: absorb it, thin the schedule by 15 % or 30 %, or bring in standby crews. Each choice has its projected cost.", "", 0},
 	{"labour", "Labour relations", "a union's proposal when an agreement is open: accept, counter or refuse",
 		"At 06:00 it counters a union's open proposal at half of what the union asks.",
-		"Accept the union's proposal, counter it, or refuse it."},
+		"Accept the union's proposal, counter it, or refuse it.", "", 0},
 	{"network", "Network planning", "new services, and the answer in flights to a rival that enters a route from the hub",
 		"When a weak rival begins a service from the hub it orders half as many flights again on that route, if they earn their cost.",
-		"A rival entered a route from your hub: order a service, or do nothing. The autopilot no longer answers entrants for you."},
+		"A rival entered a route from your hub: order a service, or do nothing. The autopilot no longer answers entrants for you.", "", 0},
 	{"sales", "Sales and distribution", "the channels the carrier sells in and what each costs it",
-		"Keeps the carrier in the channels it sells in, on the terms it has.", ""},
+		"Keeps the carrier in the channels it sells in, on the terms it has.", "", "", 0},
 	{"treasury", "Fuel and treasury", "the price the carrier pays for its fuel",
-		"Keeps the fuel hedges the carrier has, and buys the rest at the day's price.", ""},
+		"Keeps the fuel hedges the carrier has, and buys the rest at the day's price.", "", "", 0},
 }
 
 // departmentAsks reports whether the day puts decisions to a department's
@@ -86,6 +93,16 @@ func departmentAsks(key string) bool {
 		}
 	}
 	return false
+}
+
+// departmentOf is a department by its key.
+func departmentOf(key string) (Department, bool) {
+	for _, d := range Departments {
+		if d.Key == key {
+			return d, true
+		}
+	}
+	return Department{}, false
 }
 
 func departmentKnown(key string) bool {
@@ -103,9 +120,15 @@ type Seat struct {
 	Holder  string          `json:"holder"`
 	Since   time.Time       `json:"since"`
 	Manual  map[string]bool `json:"manual"`
-	// Answered and Defaulted count the seat's decisions.
+	// Answered and Defaulted count the seat's decisions. Passed counts the
+	// events of a manual department that were smaller than the seat asks
+	// about, and went to the autopilot.
 	Answered  int `json:"answered"`
 	Defaulted int `json:"defaulted"`
+	Passed    int `json:"passed"`
+	// AskFrom is, for each manual department that has a measure, the
+	// least size of event that the day asks the seat about.
+	AskFrom map[string]int `json:"ask_from,omitempty"`
 	// Recording is the id of the run being recorded for this seat.
 	Recording string `json:"recording,omitempty"`
 	// Kind says who holds the seat: a person, or a model. Model names the
@@ -126,17 +149,21 @@ type Option struct {
 
 // Decision is the simulation asking the seat something.
 type Decision struct {
-	ID         string    `json:"id"`
-	Carrier    string    `json:"carrier"`
-	Department string    `json:"department"`
-	Flight     string    `json:"flight,omitempty"`
-	Board      string    `json:"board,omitempty"`
-	Title      string    `json:"title"`
-	Detail     string    `json:"detail"`
-	Options    []Option  `json:"options"`
-	Default    string    `json:"default"`
-	Opened     time.Time `json:"opened"`
-	Deadline   time.Time `json:"deadline"`
+	ID         string   `json:"id"`
+	Carrier    string   `json:"carrier"`
+	Department string   `json:"department"`
+	Flight     string   `json:"flight,omitempty"`
+	Board      string   `json:"board,omitempty"`
+	Title      string   `json:"title"`
+	Detail     string   `json:"detail"`
+	Options    []Option `json:"options"`
+	Default    string   `json:"default"`
+	// Size is how large the event is, in the department's measure: the
+	// minutes of the delay, the bags left behind. Zero is an event with
+	// no size, which is always asked.
+	Size     int       `json:"size,omitempty"`
+	Opened   time.Time `json:"opened"`
+	Deadline time.Time `json:"deadline"`
 	// Chosen is set once the decision is closed, and By says who: the seat
 	// or the deadline.
 	Chosen string `json:"chosen,omitempty"`
@@ -166,6 +193,9 @@ type Registry struct {
 	// OnChange, when set, is called after a seat is taken, released or
 	// changed, so the world can persist the seats.
 	OnChange func()
+	// OnRelease, when set, is called with a seat as it was when it was
+	// released, before Release returns: a run keeps who sat in it.
+	OnRelease func(Seat)
 	// Pos, when set, is the sim clock in minutes of the day; every tape
 	// line and sample carries it.
 	Pos func() float64
@@ -194,6 +224,8 @@ type SeatState struct {
 	Manual    map[string]bool `json:"manual"`
 	Answered  int             `json:"answered"`
 	Defaulted int             `json:"defaulted"`
+	Passed    int             `json:"passed,omitempty"`
+	AskFrom   map[string]int  `json:"ask_from,omitempty"`
 	Kind      string          `json:"kind,omitempty"`
 	Model     string          `json:"model,omitempty"`
 }
@@ -208,7 +240,8 @@ func (r *Registry) Snapshot() []SeatState {
 		for k, v := range s.Manual {
 			m[k] = v
 		}
-		out = append(out, SeatState{Carrier: s.Carrier, Holder: s.Holder, Token: s.token, Since: s.Since, Manual: m, Answered: s.Answered, Defaulted: s.Defaulted, Kind: s.Kind, Model: s.Model})
+		out = append(out, SeatState{Carrier: s.Carrier, Holder: s.Holder, Token: s.token, Since: s.Since, Manual: m, Answered: s.Answered, Defaulted: s.Defaulted,
+			Passed: s.Passed, AskFrom: copyInts(s.AskFrom), Kind: s.Kind, Model: s.Model})
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Carrier < out[j].Carrier })
 	return out
@@ -228,13 +261,26 @@ func (r *Registry) Restore(states []SeatState) {
 		if m == nil {
 			m = map[string]bool{}
 		}
-		s := &Seat{Carrier: code, Holder: st.Holder, Since: st.Since, Manual: m, Answered: st.Answered, Defaulted: st.Defaulted, Kind: seatKind(st.Kind), Model: st.Model, token: st.Token}
+		s := &Seat{Carrier: code, Holder: st.Holder, Since: st.Since, Manual: m, Answered: st.Answered, Defaulted: st.Defaulted,
+			Passed: st.Passed, AskFrom: copyInts(st.AskFrom), Kind: seatKind(st.Kind), Model: st.Model, token: st.Token}
 		r.seats[code] = s
 		// The run before the restart is wherever the world kept it; a new
 		// one starts here.
 		r.startRecordingLocked(s)
 		r.emit(Event{At: r.Now(), Carrier: code, Kind: "seat", Text: st.Holder + "'s seat restored after a restart"})
 	}
+}
+
+// copyInts is a copy of a seat's map, so that no two seats share one.
+func copyInts(m map[string]int) map[string]int {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make(map[string]int, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
 }
 
 // changed tells the world the seats changed.
@@ -339,9 +385,9 @@ func (r *Registry) TakeAs(carrier, holder, kind, model string) (Seat, string, er
 func (r *Registry) Release(carrier, token string) error {
 	carrier = strings.ToUpper(carrier)
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	s, ok := r.seats[carrier]
 	if !ok || !tokenMatch(s.token, token) {
+		r.mu.Unlock()
 		return ErrNotHeld
 	}
 	delete(r.seats, carrier)
@@ -354,10 +400,21 @@ func (r *Registry) Release(carrier, token string) error {
 		delete(r.inbox[carrier], id)
 	}
 	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "seat", Text: s.Holder + " released the seat; autopilot resumes"})
-	rec := r.finishRecordingLocked(s)
+	var kept *Recording
+	if rec := r.finishRecordingLocked(s); rec != nil {
+		kept = rec.clone()
+	}
+	was := *s
+	was.Manual, was.AskFrom, was.token = nil, nil, ""
+	r.mu.Unlock()
+	// The hook runs with no lock of the registry's held, and before the
+	// release is answered: whoever reads the run next finds the seat in it.
+	if r.OnRelease != nil {
+		r.OnRelease(was)
+	}
 	r.changed()
-	if rec != nil && r.OnRecording != nil {
-		go r.OnRecording(rec.clone())
+	if kept != nil && r.OnRecording != nil {
+		go r.OnRecording(kept)
 	}
 	return nil
 }
@@ -370,7 +427,9 @@ func (r *Registry) Seat(carrier string) (Seat, bool) {
 	if !ok {
 		return Seat{}, false
 	}
-	return *s, true
+	out := *s
+	out.AskFrom = copyInts(s.AskFrom)
+	return out, true
 }
 
 // Authorised says the token holds the seat.
@@ -396,15 +455,58 @@ func (r *Registry) SetManual(carrier, token, dept string, manual bool) error {
 	if !ok || !tokenMatch(s.token, token) {
 		return ErrNotHeld
 	}
+	was := s.Manual[dept]
 	s.Manual[dept] = manual
 	if !manual {
 		delete(s.Manual, dept)
+		delete(s.AskFrom, dept)
 	}
 	mode := "autopilot"
 	if manual {
 		mode = "manual"
+		// A department whose events come by the hundred starts at the
+		// size its own description gives. The seat can set another.
+		if d, _ := departmentOf(dept); d.Measure != "" && !was {
+			if s.AskFrom == nil {
+				s.AskFrom = map[string]int{}
+			}
+			s.AskFrom[dept] = d.AskFrom
+			mode += fmt.Sprintf(", and asks from %d %s", d.AskFrom, d.Measure)
+		}
 	}
 	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "department", Text: dept + " is now " + mode})
+	r.changed()
+	return nil
+}
+
+// SetAskFrom sets the least size of event that a manual department asks
+// its seat about. 0 asks about each event.
+func (r *Registry) SetAskFrom(carrier, token, dept string, from int) error {
+	d, ok := departmentOf(dept)
+	if !ok {
+		return fmt.Errorf("airline: no department %q", dept)
+	}
+	if d.Measure == "" {
+		return fmt.Errorf("airline: %s asks about each of its events: they have no size", dept)
+	}
+	if from < 0 || from > 100000 {
+		return fmt.Errorf("airline: the size to ask from is 0 or more")
+	}
+	carrier = strings.ToUpper(carrier)
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	s, ok := r.seats[carrier]
+	if !ok || !tokenMatch(s.token, token) {
+		return ErrNotHeld
+	}
+	if !s.Manual[dept] {
+		return fmt.Errorf("airline: %s is on autopilot: set it to manual first", dept)
+	}
+	if s.AskFrom == nil {
+		s.AskFrom = map[string]int{}
+	}
+	s.AskFrom[dept] = from
+	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "department", Text: fmt.Sprintf("%s now asks from %d %s", dept, from, d.Measure)})
 	r.changed()
 	return nil
 }
@@ -429,6 +531,12 @@ func (r *Registry) Ask(ctx context.Context, d Decision) string {
 		return d.Default
 	}
 	r.mu.Lock()
+	if s, ok := r.seats[d.Carrier]; ok && d.Size > 0 && d.Size < s.AskFrom[d.Department] {
+		// Smaller than the seat asks about: the autopilot's.
+		s.Passed++
+		r.mu.Unlock()
+		return d.Default
+	}
 	r.seq++
 	d.ID = fmt.Sprintf("d%06d", r.seq)
 	d.Opened = r.Now()

@@ -365,6 +365,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /carriers.json", s.carriers)
 	mux.HandleFunc("GET /carrier/{carrier}/state", s.state)
 	mux.HandleFunc("GET /carrier/{carrier}/inbox", s.inbox)
+	mux.HandleFunc("GET /carrier/{carrier}/open", s.open)
 	mux.HandleFunc("GET /carrier/{carrier}/events", s.events)
 	mux.HandleFunc("GET /carrier/{carrier}/tape", s.tape)
 	mux.HandleFunc("POST /carrier/{carrier}/take", s.take)
@@ -581,6 +582,18 @@ func (s *Server) inbox(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, s.Reg.Inbox(r.PathValue("carrier")))
 }
 
+// open is GET /carrier/{carrier}/open: how many decisions wait for the
+// seat, and whether the token that came with the request holds it. The
+// bar across each page asks it for each seat that the browser has taken,
+// and marks the page when a decision is open.
+func (s *Server) open(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	code := strings.ToUpper(r.PathValue("carrier"))
+	writeJSON(w, map[string]any{"carrier": code, "open": len(s.Reg.Inbox(code)), "mine": s.Reg.Authorised(code, s.token(r))})
+}
+
 func (s *Server) tape(w http.ResponseWriter, r *http.Request) {
 	if s.forwarded(w, r) {
 		return
@@ -643,21 +656,40 @@ func (s *Server) departments(w http.ResponseWriter, r *http.Request) {
 	if s.forwarded(w, r) {
 		return
 	}
+	// manual takes the department off autopilot or gives it back. ask_from
+	// is the least size of event that the day asks the seat about, for a
+	// department that has a measure. Either can be sent without the other.
 	var req struct {
 		Department string `json:"department"`
-		Manual     bool   `json:"manual"`
+		Manual     *bool  `json:"manual"`
+		AskFrom    *int   `json:"ask_from"`
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
 		return
 	}
-	if err := s.Reg.SetManual(r.PathValue("carrier"), s.token(r), req.Department, req.Manual); err != nil {
+	refuse := func(err error) {
 		code := http.StatusBadRequest
 		if err == ErrNotHeld {
 			code = http.StatusForbidden
 		}
 		fail(w, code, err)
+	}
+	if req.Manual == nil && req.AskFrom == nil {
+		refuse(fmt.Errorf("airline: say manual (true or false), ask_from (a size), or both"))
 		return
+	}
+	if req.Manual != nil {
+		if err := s.Reg.SetManual(r.PathValue("carrier"), s.token(r), req.Department, *req.Manual); err != nil {
+			refuse(err)
+			return
+		}
+	}
+	if req.AskFrom != nil && (req.Manual == nil || *req.Manual) {
+		if err := s.Reg.SetAskFrom(r.PathValue("carrier"), s.token(r), req.Department, *req.AskFrom); err != nil {
+			refuse(err)
+			return
+		}
 	}
 	seat, _ := s.Reg.Seat(r.PathValue("carrier"))
 	writeJSON(w, seat)

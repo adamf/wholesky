@@ -11,6 +11,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/ui"
 )
 
@@ -125,9 +126,15 @@ type RunStanding struct {
 	BaselineDays int      `json:"baseline_days"`
 	Baseline     float64  `json:"baseline"`
 	Versus       *float64 `json:"versus,omitempty"`
-	// Answered and Defaulted are the seat's decisions.
+	// Answered and Defaulted are the seat's decisions, and Passed the
+	// events smaller than the seat asked about.
 	Answered  int `json:"answered"`
 	Defaulted int `json:"defaulted"`
+	Passed    int `json:"passed"`
+	// ReleasedDay and ReleasedAt say when the seat was released, when it
+	// was released before the run ended: the day of the run and the hour.
+	ReleasedDay int    `json:"released_day,omitempty"`
+	ReleasedAt  string `json:"released_at,omitempty"`
 	// Value is what the run ranks by, in the run's scoring.
 	Value  float64 `json:"value"`
 	Ranked bool    `json:"ranked"`
@@ -157,6 +164,76 @@ type PlayRun struct {
 	// Standings are the run's, worked out when asked while it runs and
 	// kept when it ends.
 	Standings []RunStanding `json:"standings"`
+	// Released are the seats that were given back while the run was in
+	// progress. A run is of the seats that played it, and a seat that
+	// leaves before the end is still one of them.
+	Released []RunSeat `json:"released,omitempty"`
+}
+
+// RunSeat is a seat that was released during a run, as it then was.
+type RunSeat struct {
+	Carrier string `json:"carrier"`
+	Holder  string `json:"holder"`
+	Kind    string `json:"kind"`
+	Model   string `json:"model,omitempty"`
+	// Since and Until are when the seat was taken and released.
+	Since time.Time `json:"since"`
+	Until time.Time `json:"until"`
+	// Day is the day of the run at the release, and At the hour.
+	Day       int    `json:"day"`
+	At        string `json:"at"`
+	Answered  int    `json:"answered"`
+	Defaulted int    `json:"defaulted"`
+	Passed    int    `json:"passed"`
+}
+
+// seatReleased keeps a seat that is given back while a run is in
+// progress. The registry calls it before the release is answered.
+func (s *Sim) seatReleased(seat airline.Seat) {
+	now := time.Now()
+	pos := s.clock.Pos(now)
+	s.runs.mu.Lock()
+	defer s.runs.mu.Unlock()
+	run := s.runs.now
+	if run == nil {
+		return
+	}
+	run.Released = append(run.Released, RunSeat{Carrier: seat.Carrier, Holder: seat.Holder, Kind: seat.Kind, Model: seat.Model,
+		Since: seat.Since, Until: now, Day: int(s.today()-run.StartDay) + 1, At: fmt.Sprintf("%02d:%02d", int(pos)/60%24, int(pos)%60),
+		Answered: seat.Answered, Defaulted: seat.Defaulted, Passed: seat.Passed})
+}
+
+// seatOf is the seat that a run's standings give a carrier: of the seat
+// that holds it now and the seats released during the run, the one that
+// held the carrier for the longest part of the run.
+func seatOf(run *PlayRun, code string, held *airline.Seat, now time.Time) (RunSeat, bool) {
+	end := now
+	if run.Over {
+		end = run.Ended
+	}
+	tenure := func(since, until time.Time) time.Duration {
+		if since.Before(run.Started) {
+			since = run.Started
+		}
+		return until.Sub(since)
+	}
+	var best RunSeat
+	var longest time.Duration
+	found := false
+	if held != nil {
+		best = RunSeat{Carrier: code, Holder: held.Holder, Kind: held.Kind, Model: held.Model, Since: held.Since,
+			Answered: held.Answered, Defaulted: held.Defaulted, Passed: held.Passed}
+		longest, found = tenure(held.Since, end), true
+	}
+	for _, r := range run.Released {
+		if r.Carrier != code {
+			continue
+		}
+		if t := tenure(r.Since, r.Until); !found || t > longest {
+			best, longest, found = r, t, true
+		}
+	}
+	return best, found
 }
 
 type runDesk struct {
@@ -272,8 +349,10 @@ func (s *Sim) StopRun(why string) (*PlayRun, error) {
 		s.runs.mu.Unlock()
 		return nil, errNoRun
 	}
+	view := *run
+	view.Released = append([]RunSeat(nil), run.Released...)
 	s.runs.mu.Unlock()
-	standings := s.standings(run)
+	standings := s.standings(&view)
 	s.runs.mu.Lock()
 	if s.runs.now != run {
 		s.runs.mu.Unlock()
@@ -371,8 +450,15 @@ func (s *Sim) standings(run *PlayRun) []RunStanding {
 	var out []RunStanding
 	for _, c := range rows {
 		st := RunStanding{Carrier: c.Code, Name: c.Name, Score: c.Score.Score}
-		if seat, held := s.Airline.Seat(c.Code); held {
-			st.Holder, st.Kind, st.Model, st.Answered, st.Defaulted = seat.Holder, seat.Kind, seat.Model, seat.Answered, seat.Defaulted
+		var held *airline.Seat
+		if seat, ok := s.Airline.Seat(c.Code); ok {
+			held = &seat
+		}
+		if seat, ok := seatOf(run, c.Code, held, time.Now()); ok {
+			st.Holder, st.Kind, st.Model, st.Answered, st.Defaulted, st.Passed = seat.Holder, seat.Kind, seat.Model, seat.Answered, seat.Defaulted, seat.Passed
+			if !seat.Until.IsZero() {
+				st.ReleasedDay, st.ReleasedAt = seat.Day, seat.At
+			}
 		}
 		var days []dayOf
 		if s.econ != nil {
@@ -463,6 +549,7 @@ func (s *Sim) runView(run *PlayRun) *PlayRun {
 	s.runs.mu.Lock()
 	out := *run
 	out.Events = append([]PlannedEvent(nil), run.Events...)
+	out.Released = append([]RunSeat(nil), run.Released...)
 	s.runs.mu.Unlock()
 	if !out.Over {
 		out.Standings = s.standings(&out)

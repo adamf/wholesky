@@ -12,6 +12,11 @@
 // The world, the carrier and the seat token can also come from
 // SKYAGENT_WORLD, SKYAGENT_CARRIER and SKYAGENT_TOKEN; the take_seat tool
 // remembers the token for the session.
+//
+// With -http the same tools are served as plain HTTP, for a model that
+// has a shell and no MCP: see http.go.
+//
+//	skyagent -http 127.0.0.1:8791 -world http://127.0.0.1:8090
 package main
 
 import (
@@ -22,6 +27,7 @@ import (
 	"fmt"
 	"io"
 	"log"
+	"net"
 	"net/http"
 	"net/url"
 	"os"
@@ -132,6 +138,51 @@ func text(v any) *mcp.CallToolResult {
 	return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: string(b)}}}
 }
 
+// moneyUnit is said in each answer that has an amount of money in it. A
+// tool's description says it once, and a model reads the figure many
+// calls later: on 20 December 2026 a model's notes gave a loss of 755,171
+// cents as "755k".
+const moneyUnit = "US cents. 755171 is $7,551.71."
+
+// money is an answer with the unit of its amounts on it.
+func money(v map[string]any) *mcp.CallToolResult {
+	if v != nil {
+		v["money_unit"] = moneyUnit
+	}
+	return text(v)
+}
+
+// decisions is an inbox as every tool gives it: the open decisions under
+// the name decisions. The world answers a list, which the call wraps as
+// items; wait gave it as decisions and inbox as items.
+func decisions(inbox map[string]any) map[string]any {
+	list, _ := inbox["items"].([]any)
+	if list == nil {
+		list = []any{}
+	}
+	return map[string]any{"decisions": list}
+}
+
+// compactWorld gives the world's 2 days their own names. The world's day
+// counts from 0 and the run's from 1, and both were called day.
+func compactWorld(v map[string]any) map[string]any {
+	if d, ok := v["day"].(float64); ok {
+		v["world_day"] = d + 1
+		delete(v, "day")
+	}
+	if run, ok := v["run"].(map[string]any); ok {
+		if d, ok := run["day"]; ok {
+			run["run_day"] = d
+			delete(run, "day")
+		}
+		if d, ok := run["days"]; ok {
+			run["run_days"] = d
+			delete(run, "days")
+		}
+	}
+	return v
+}
+
 type growthArgs struct {
 	Carrier string `json:"carrier,omitempty" jsonschema:"the carrier, when not the seat's own"`
 	From    string `json:"from" jsonschema:"the airport the service flies from"`
@@ -176,6 +227,7 @@ type deptArgs struct {
 	Carrier    string `json:"carrier,omitempty"`
 	Department string `json:"department" jsonschema:"the department's key, as the tool's description lists them"`
 	Manual     bool   `json:"manual" jsonschema:"true takes the department off autopilot so the day asks you; false gives it back"`
+	AskFrom    *int   `json:"ask_from,omitempty" jsonschema:"with manual true, for a department that has a measure: the least size of event that the day asks you about. A smaller event goes to the autopilot. 0 asks about each event"`
 }
 
 type decideArgs struct {
@@ -285,7 +337,7 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(compactLobby(out, s.held())), nil, nil
+			return money(compactLobby(out, s.held())), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "take_seat", Description: "Take a carrier. You run it until you release it. Every department stays on autopilot until you set it to manual. The seat token is kept for this session."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a takeArgs) (*mcp.CallToolResult, any, error) {
@@ -332,9 +384,9 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(compactState(out)), nil, nil
+			return money(compactState(out)), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "inbox", Description: "The open decisions, each with its options, default and deadline. A decision that is not answered by its deadline takes the default."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "inbox", Description: "The open decisions, under decisions as wait gives them, each with its options, default and deadline. A decision that is not answered by its deadline takes the default."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -344,7 +396,7 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(out), nil, nil
+			return money(decisions(out)), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "set_department", Description: departmentsText()},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a deptArgs) (*mcp.CallToolResult, any, error) {
@@ -352,7 +404,11 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			out, err := s.call(ctx, "POST", "/carrier/"+code+"/departments", map[string]any{"department": a.Department, "manual": a.Manual})
+			body := map[string]any{"department": a.Department, "manual": a.Manual}
+			if a.AskFrom != nil && a.Manual {
+				body["ask_from"] = *a.AskFrom
+			}
+			out, err := s.call(ctx, "POST", "/carrier/"+code+"/departments", body)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -382,7 +438,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "flights", Description: "The carrier's departures today, searched: each with its sector, times, status, bookings over seats, revenue and what the day has done to it. carrier_state gives only the flights due soon; this finds any flight, an airport's flights, or every flight that is cancelled or late."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "flights", Description: "The carrier's departures today, searched: each with its sector, times, status, bookings over seats, revenue and what the day has done to it. carrier_state gives only the flights due soon; this finds any flight, an airport's flights, or every flight that is cancelled or late. A flight is found by its number with or without the zeros: DL367 and DL0367 are the same flight. Give a lever the number as this tool prints it."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a flightsArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -392,7 +448,7 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(findFlights(out, a)), nil, nil
+			return money(findFlights(out, a)), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "rm", Description: "The revenue management desk. What the booking windows of today's flights did (booked, fares, the passengers expected not to come, to fly, to be denied boarding, and the seats expected to spoil), how many cabins sell by their own record, the forecaster, the strategies in force, the largest markets, and the departures that match: for each its bookings, the bookings its cabins may hold, its seats, the lowest class on sale, the price of its next seat and any hold or strategy on it. Money is in cents. Nearly every seat is sold in the booking window before the day, so a strategy acts mostly on the next day: try one with rm_whatif before you set it with act."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a rmArgs) (*mcp.CallToolResult, any, error) {
@@ -408,7 +464,7 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(out), nil, nil
+			return money(out), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "rm_flight", Description: "One departure as revenue management has it. For each cabin: the seats, the bookings it may hold and what the optimiser set, the share of booked passengers who come, and the denied boardings and empty seats expected at that limit. For each class: the fare, what a seat sold in it is worth, the booking limit (authorized) and the optimiser's, the bookings, how many more it may take, the bookings still expected, and whether it is held or closed. The price of the next seat (bid_price). And the booking window by time frame, from 63 days out to the day: what the record's departures booked in each class, what this departure booked, the seats held back and the classes not on sale."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a rmFlightArgs) (*mcp.CallToolResult, any, error) {
@@ -420,7 +476,7 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(out), nil, nil
+			return money(out), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "rm_whatif", Description: "Try a revenue management strategy before you set it. The next days' booking windows are sold twice, under the strategy in force and under the one given, for a flight, a market or every flight. Returns a day's average under each (fares, booked, flown, load factor, fare a booking, bookings over the seats, denied boardings, seats spoiled), the change in a day's fares with its standard error, and the same after denied boardings are counted. It changes nothing and needs no seat. It takes a few seconds for each day. Set the strategy with act, kind strategy."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a rmTrialArgs) (*mcp.CallToolResult, any, error) {
@@ -436,7 +492,7 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(out), nil, nil
+			return money(out), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "wait", Description: "Wait for the day to ask something. Returns as soon as a decision is open, or after the seconds given, with the open decisions and the tape lines since the last wait. Call it in a loop in place of polling the inbox: a decision has a deadline in real time, and one that is not answered takes its default."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a waitArgs) (*mcp.CallToolResult, any, error) {
@@ -444,15 +500,15 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(s.wait(ctx, code, a.Seconds)), nil, nil
+			return money(s.wait(ctx, code, a.Seconds)), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "world", Description: "The world now: the minute of the day, the pace against real time, whether the clock is held, the date, how many carriers, flights and airports it has, which seats are held and by whom, and how long a seat has to answer a decision."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "world", Description: "The world now: the minute of the day (pos), the pace against real time, whether the clock is held, the date, which day of this world it is (world_day, from 1), how many carriers, flights and airports it has, which seats are held and by whom, how long a seat has to answer a decision, and the run in progress with the day of the run (run_day, from 1) and how many days it has (run_days)."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
 			out, err := s.call(ctx, "GET", "/world.json", nil)
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(out), nil, nil
+			return text(compactWorld(out)), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "run", Description: "The run in progress, when the world's operator has started one: its name, the day of the run and how many it has, how it is scored (score, profit, margin, or against autopilot: the run's margin less the airline's own margin on autopilot before the run), the events planned for it with what the world said of each, and the standings: the seats first, then the airlines on autopilot. With no run, the world's own day by score."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
@@ -460,7 +516,7 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(compactRuns(out, s.held())), nil, nil
+			return money(compactRuns(out, s.held())), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "fares", Description: "The fare levels in force: each carrier's multiplier over its filing, by market where it has one, and the moves the pricing desks have open against each other."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
@@ -612,7 +668,7 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(out), nil, nil
+			return money(out), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "growth", Description: "What a new service would do before you order it: daily round trips between two airports on an aircraft type (320, 321, 738, 77W, AT7 and the other types the lessors offer). Returns the market (travellers a day, the average fare, each carrier there with its flights and fare level), and the projection: aircraft needed, share of the market, passengers and load factor once it has filled, the fare, a day's revenue and cost by line, the break-even load factor, the cash to start (lessors' deposits and slots), the first 180 days while loads build, the days to pay the start back, and notes on what was assumed. To order it use act with kind grow, from, to, policy (the type) and count (the daily round trips)."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a growthArgs) (*mcp.CallToolResult, any, error) {
@@ -627,7 +683,7 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(out), nil, nil
+			return money(out), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "noc", Description: "The operations centre's picture: weather forecast and in force over your stations with your arrivals in each, the regulations on your flights, the day so far (late, cancelled, reserves), the events added to the day, and the last projection."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
@@ -639,7 +695,7 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(compactNOC(out)), nil, nil
+			return money(compactNOC(out)), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "project", Description: "Project what a disruption will cost: the forecast (or real forecasts, or events you describe) played through the day many times under each policy, with the expected cost, the median, the 95th percentile, and each policy's difference from the first with its 95% interval. With sensitivity, the uncertainties that move the cost most and the expected, bad and severe cases. Takes seconds."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a projectArgs) (*mcp.CallToolResult, any, error) {
@@ -652,7 +708,7 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			return text(compactProjection(out)), nil, nil
+			return money(compactProjection(out)), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "inject", Description: "Add an event to the world's day: weather at an airport, a ground stop, a closure, a sick-out at a carrier, an aircraft gone technical. Every operations centre it touches sees it."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a injectArgs) (*mcp.CallToolResult, any, error) {
@@ -725,6 +781,7 @@ func main() {
 	world := flag.String("world", envOr("SKYAGENT_WORLD", "http://localhost:8080"), "the wholesky world's URL")
 	record := flag.String("record", os.Getenv("SKYAGENT_RECORD"), "append every call and its answer to this JSONL file, for the record")
 	modelName := flag.String("model-name", os.Getenv("SKYAGENT_MODEL"), "the name of the model in the seat, for the world's standings")
+	httpAddr := flag.String("http", "", "serve the tools as plain HTTP on this address, in place of MCP over stdio: for a model that has a shell and no MCP. Whoever can reach the address runs the airline")
 	flag.Parse()
 	s := &seat{world: *world, client: &http.Client{Timeout: 100 * time.Second}, code: strings.ToUpper(os.Getenv("SKYAGENT_CARRIER")), token: os.Getenv("SKYAGENT_TOKEN"), model: *modelName}
 	if *record != "" {
@@ -733,6 +790,15 @@ func main() {
 			log.Fatal(err)
 		}
 		s.record = f
+	}
+	if *httpAddr != "" {
+		err := serveHTTP(context.Background(), s, *httpAddr, func(a net.Addr) {
+			log.Printf("the tools of a seat at %s are on http://%s: GET /tools, POST /call/<tool>", *world, a)
+		})
+		if err != nil {
+			log.Fatal(err)
+		}
+		return
 	}
 	if err := newServer(s).Run(context.Background(), &mcp.StdioTransport{}); err != nil {
 		log.Fatal(err)
@@ -865,6 +931,9 @@ func departmentsText() string {
 			continue
 		}
 		fmt.Fprintf(&b, "\n- %s (%s). The autopilot: %s Manual, the day asks: %s", d.Key, d.Name, d.Autopilot, d.Decision)
+		if d.Measure != "" {
+			fmt.Fprintf(&b, " It asks from %d %s, and a smaller event goes to the autopilot: give ask_from for another size.", d.AskFrom, d.Measure)
+		}
 	}
 	b.WriteString("\nThese have levers and no decisions, so they are not set to manual:")
 	for _, d := range airline.Departments {
@@ -873,6 +942,38 @@ func departmentsText() string {
 		}
 	}
 	return b.String()
+}
+
+// isFlightNumber says a word is a carrier's designator and a number:
+// dl367, b60123.
+func isFlightNumber(w string) bool {
+	if len(w) < 3 {
+		return false
+	}
+	letter := false
+	for _, c := range w[:2] {
+		switch {
+		case c >= 'a' && c <= 'z', c >= 'A' && c <= 'Z':
+			letter = true
+		case c < '0' || c > '9':
+			return false
+		}
+	}
+	for _, c := range w[2:] {
+		if c < '0' || c > '9' {
+			return false
+		}
+	}
+	return letter
+}
+
+// shortNumber is a flight's number as a person says it: no zeros before
+// the number, and small letters.
+func shortNumber(f string) string {
+	if len(f) < 3 {
+		return strings.ToLower(f)
+	}
+	return strings.ToLower(f[:2] + strings.TrimLeft(f[2:], "0"))
 }
 
 // findFlights picks the departures that match from a carrier's state.
@@ -896,6 +997,10 @@ func findFlights(out map[string]any, a flightsArgs) map[string]any {
 		for _, k := range []string{"flight", "from", "to", "status", "delay", "slot", "crew", "retimed", "substituted", "rushed", "cancelled"} {
 			v, _ := m[k].(string)
 			hay += " " + strings.ToLower(v)
+			if k == "flight" {
+				// The world prints DL0367, and a person says DL367.
+				hay += " " + shortNumber(v)
+			}
 			if v != "" && k != "flight" && k != "from" && k != "to" && k != "status" && k != "crew" {
 				changed = true
 			}
@@ -904,7 +1009,15 @@ func findFlights(out map[string]any, a flightsArgs) map[string]any {
 			continue
 		}
 		ok := true
+		flight, _ := m["flight"].(string)
 		for _, w := range words {
+			if isFlightNumber(w) {
+				// A flight's number is the whole number: DL367 is not DL3670.
+				if shortNumber(w) != shortNumber(flight) {
+					ok = false
+				}
+				continue
+			}
 			if !strings.Contains(hay, w) {
 				ok = false
 			}
@@ -944,12 +1057,7 @@ func (s *seat) wait(ctx context.Context, code string, seconds int) map[string]an
 		case <-time.After(time.Second):
 		}
 	}
-	res := map[string]any{"decisions": []any{}}
-	if inbox != nil {
-		if items, ok := inbox["items"].([]any); ok {
-			res["decisions"] = items
-		}
-	}
+	res := decisions(inbox)
 	// The tape lines since the last wait.
 	if tape, err := s.call(ctx, "GET", "/carrier/"+code+"/tape", nil); err == nil {
 		s.mu.Lock()

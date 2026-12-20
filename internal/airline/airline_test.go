@@ -95,3 +95,109 @@ func TestSubscribersHearEvents(t *testing.T) {
 		t.Fatal("no event")
 	}
 }
+
+// A department whose events come by the hundred asks its seat from a
+// size. On 20 December 2026 a person set 3 departments of an airline to
+// manual and was sent 181 decisions in 10 hours of a day, 1 for each
+// delay, crew and bag: 180 passed their deadline. A smaller event now
+// goes to the autopilot at once and is counted, and the seat sets the
+// size.
+func TestAManualDepartmentAsksFromASize(t *testing.T) {
+	r := New(200 * time.Millisecond)
+	_, token, err := r.Take("UA", "Riley")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SetAskFrom("UA", token, "ops", 60); err == nil {
+		t.Error("a department on autopilot took a size to ask from")
+	}
+	if err := r.SetManual("UA", token, "ops", true); err != nil {
+		t.Fatal(err)
+	}
+	// Operations control starts at 90 minutes of delay.
+	if s, _ := r.Seat("UA"); s.AskFrom["ops"] != 90 {
+		t.Fatalf("operations control set to manual asks from %d minutes, want 90", s.AskFrom["ops"])
+	}
+	late := func(min int) Decision {
+		return Decision{Carrier: "UA", Department: "ops", Title: "a delay", Size: min,
+			Options: []Option{{Key: "announce", Label: "announce"}, {Key: "hold", Label: "hold"}}}
+	}
+	// 52 minutes: the autopilot's, at once.
+	start := time.Now()
+	if got := r.Ask(context.Background(), late(52)); got != "announce" || time.Since(start) > 50*time.Millisecond {
+		t.Errorf("a delay of 52 minutes was answered %q after %s, want the default at once", got, time.Since(start))
+	}
+	if s, _ := r.Seat("UA"); s.Passed != 1 || s.Defaulted != 0 || len(r.Inbox("UA")) != 0 {
+		t.Errorf("after a delay of 52 minutes the seat has %d passed and %d defaulted, want 1 and 0", s.Passed, s.Defaulted)
+	}
+	// 90 minutes: the seat's, and it waits for the seat.
+	start = time.Now()
+	if got := r.Ask(context.Background(), late(90)); got != "announce" || time.Since(start) < 150*time.Millisecond {
+		t.Errorf("a delay of 90 minutes was answered %q after %s, want the default at the deadline", got, time.Since(start))
+	}
+	if s, _ := r.Seat("UA"); s.Passed != 1 || s.Defaulted != 1 {
+		t.Errorf("after a delay of 90 minutes the seat has %d passed and %d defaulted, want 1 and 1", s.Passed, s.Defaulted)
+	}
+	// The seat asks for each one: 52 minutes now waits.
+	if err := r.SetAskFrom("UA", token, "ops", 0); err != nil {
+		t.Fatal(err)
+	}
+	start = time.Now()
+	r.Ask(context.Background(), late(52))
+	if time.Since(start) < 150*time.Millisecond {
+		t.Errorf("with the size at 0 a delay of 52 minutes was answered after %s, want the deadline", time.Since(start))
+	}
+	// An event with no size is always the seat's: an aircraft gone technical.
+	if err := r.SetAskFrom("UA", token, "ops", 500); err != nil {
+		t.Fatal(err)
+	}
+	start = time.Now()
+	r.Ask(context.Background(), late(0))
+	if time.Since(start) < 150*time.Millisecond {
+		t.Errorf("an event with no size was answered after %s, want the deadline", time.Since(start))
+	}
+	// Crew control's events have no size.
+	if err := r.SetManual("UA", token, "crew", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SetAskFrom("UA", token, "crew", 3); err == nil {
+		t.Error("crew control took a size to ask from, and its events have none")
+	}
+	// Back on autopilot the size is gone, and it starts at 90 again.
+	r.SetManual("UA", token, "ops", false) //nolint:errcheck
+	if s, _ := r.Seat("UA"); len(s.AskFrom) != 0 {
+		t.Errorf("a department given back keeps a size to ask from: %v", s.AskFrom)
+	}
+	// The seat's sizes and its count come back after a restart.
+	r.SetManual("UA", token, "ground", true) //nolint:errcheck
+	r.SetAskFrom("UA", token, "ground", 25)  //nolint:errcheck
+	again := New(time.Second)
+	again.Restore(r.Snapshot())
+	if s, _ := again.Seat("UA"); s.AskFrom["ground"] != 25 || s.Passed != 1 {
+		t.Errorf("the seat after a restart asks about bags from %d and has %d passed, want 25 and 1", s.AskFrom["ground"], s.Passed)
+	}
+}
+
+// A release hands the seat, as it was, to whoever the world set to hear
+// of it, before the release returns: a run keeps the seats that played it.
+func TestAReleaseTellsTheWorldWhoHeldTheSeat(t *testing.T) {
+	r := New(50 * time.Millisecond)
+	var heard []Seat
+	r.OnRelease = func(s Seat) {
+		// The registry holds none of its locks here.
+		r.Seats()
+		heard = append(heard, s)
+	}
+	_, token, _ := r.TakeAs("DL", "Sonnet", Model, "claude-sonnet-5-5")
+	r.SetManual("DL", token, "crew", true) //nolint:errcheck
+	r.Ask(context.Background(), Decision{Carrier: "DL", Department: "crew", Title: "a crew", Options: []Option{{Key: "cancel"}}})
+	if err := r.Release("DL", "not the token"); err != ErrNotHeld || len(heard) != 0 {
+		t.Fatalf("a release with the wrong token: %v, and the world heard of %d", err, len(heard))
+	}
+	if err := r.Release("DL", token); err != nil {
+		t.Fatal(err)
+	}
+	if len(heard) != 1 || heard[0].Carrier != "DL" || heard[0].Holder != "Sonnet" || heard[0].Kind != Model || heard[0].Model != "claude-sonnet-5-5" || heard[0].Defaulted != 1 {
+		t.Errorf("the world heard of %+v", heard)
+	}
+}

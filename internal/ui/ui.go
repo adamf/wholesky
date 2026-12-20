@@ -33,6 +33,9 @@ const CSS = `
   #wsnav a.on { color:#e8eef4; background:#122030; }
   #wsnav a.brand { color:#e8eef4; font-weight:600; letter-spacing:.08em; padding-left:4px; margin-right:8px; }
   #wsnav .sp { flex:1; }
+  #wsnav a.dec { color:#0b0f14; background:#ffb454; font-weight:600; }
+  #wsnav a.dec:hover { color:#0b0f14; background:#ffc77a; }
+  #wsnav a.snd { color:#5b6b7d; }
   #wstabs { display:flex; gap:2px; align-items:center; padding:6px 14px 0; background:#080d13; border-bottom:1px solid #1d2836;
     font:13px/1.4 "SF Mono", ui-monospace, Menlo, monospace; white-space:nowrap; overflow-x:auto; }
   #wstabs b { color:#e8eef4; font-weight:600; letter-spacing:.06em; margin-right:6px; }
@@ -54,9 +57,36 @@ func Nav(active string) string {
 		}
 		b.WriteString(`<a href="` + s.Href + `"` + class + ` title="` + html.EscapeString(s.About) + `">` + s.Label + `</a>`)
 	}
-	b.WriteString(`<span class="sp"></span><a href="https://github.com/adamf/wholesky#readme" title="The documentation and the source">Docs</a></nav>`)
+	b.WriteString(`<span class="sp"></span><a id="wsdec" class="dec" href="/ops/" hidden></a><a id="wssnd" class="snd" href="#" hidden title="A tone when a decision opens for a seat that you hold"></a>` +
+		`<a href="https://github.com/adamf/wholesky#readme" title="The documentation and the source">Docs</a></nav>` + decisionsJS)
 	return b.String()
 }
+
+// decisionsJS marks every page when a decision is open for a seat that
+// this browser took. A seat's token is in the browser's storage under
+// seat:XX. The script asks the world, for each one, how many decisions
+// wait and whether the token still holds the seat. It puts the count in
+// the bar and in the page's title, and it sounds a tone when the count
+// rises, if the person turned the tone on.
+const decisionsJS = `<script>(function(){
+  var el=document.getElementById("wsdec"), snd=document.getElementById("wssnd"), last=0, ctx=null;
+  function get(k){ try{ return localStorage.getItem(k)||""; }catch(e){ return ""; } }
+  function seats(){ var out=[]; try{ for(var i=0;i<localStorage.length;i++){ var k=localStorage.key(i); if(k&&k.indexOf("seat:")===0&&localStorage.getItem(k)) out.push(k.slice(5)); } }catch(e){} return out; }
+  function label(){ snd.textContent=get("wssound")==="on"?"tone on":"tone off"; }
+  function tone(){ if(get("wssound")!=="on") return; try{ var C=window.AudioContext||window.webkitAudioContext; ctx=ctx||new C(); var o=ctx.createOscillator(), g=ctx.createGain(); o.frequency.value=880; g.gain.value=0.06; o.connect(g); g.connect(ctx.destination); o.start(); o.stop(ctx.currentTime+0.18); }catch(e){} }
+  snd.onclick=function(e){ e.preventDefault(); try{ localStorage.setItem("wssound", get("wssound")==="on"?"off":"on"); }catch(x){} label(); tone(); };
+  function title(n){ var t=document.title.replace(/^\(\d+\) /,""); document.title=n?"("+n+") "+t:t; }
+  async function poll(){
+    var codes=seats(), n=0, first="", mine=0;
+    for(var i=0;i<codes.length;i++){ try{ var r=await fetch("/carrier/"+codes[i]+"/open",{headers:{"X-Seat-Token":get("seat:"+codes[i])}}); if(!r.ok) continue; var d=await r.json(); if(!d.mine) continue; mine++; if(d.open>0){ n+=d.open; first=first||codes[i]; } }catch(e){} }
+    snd.hidden=!mine; if(mine) label();
+    el.hidden=!n; title(n);
+    if(n){ el.href="/ops/"+first; el.textContent=n+(n===1?" decision":" decisions")+" open at "+first; el.title="The day asks the seat that you hold. Each decision takes its default when its time is up."; }
+    if(n>last) tone();
+    last=n;
+  }
+  poll(); setInterval(poll, 5000);
+})();</script>`
 
 // Desk is one of a carrier's pages.
 type Desk struct {

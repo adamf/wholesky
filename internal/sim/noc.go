@@ -442,15 +442,6 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		if !ok {
 			return "", fmt.Errorf("no airport %q in this world", ev.Airport)
 		}
-		if s.fate != nil && s.fate.Replay {
-			// The plan of a recorded day takes no weather and no stop: its
-			// delays are the record's. An event that is refused here goes on
-			// no operations centre's forecast, so no seat is asked about it
-			// and no flight is cancelled ahead of it.
-			what := map[string]string{"weather": "weather", "groundstop": "a ground stop", "closure": "a closure"}[ev.Kind]
-			return "", fmt.Errorf("this world flies a recorded day, and its delays are the record's: %s added to it would change no flight. "+
-				"An aircraft gone technical (aog) does change the day. For weather, use a world whose schedule is not a record", what)
-		}
 		if ev.Kind == "weather" {
 			if ev.Factor <= 0 || ev.Factor >= 1 {
 				ev.Factor = 0.5
@@ -534,8 +525,22 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 	default:
 		return "", fmt.Errorf("an event is weather, groundstop, closure, sickout, aog or fuel")
 	}
+	// The day's plan has every flight of the schedule, and the world may
+	// fly some of its carriers: the answer counts the flights of the
+	// carriers that this world flies.
+	s.flightsMu.RLock()
+	flown := make(map[string]bool, len(s.Flights))
+	for code := range s.Flights {
+		flown[code] = true
+	}
+	s.flightsMu.RUnlock()
 	byCarrier := map[string][2]int{}
+	n := 0
 	for _, f := range changed {
+		if !flown[f.Carrier] {
+			continue
+		}
+		n++
 		fate := s.fate.Of(f)
 		n := byCarrier[f.Carrier]
 		if fate.Cancelled {
@@ -553,7 +558,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 			}
 		}
 	}
-	ev.Result = fmt.Sprintf("%s: %d flights changed across %d carriers", what, len(changed), len(byCarrier))
+	ev.Result = fmt.Sprintf("%s: %d flights changed across %d carriers", what, n, len(byCarrier))
 	s.noc.mu.Lock()
 	s.noc.events = append(s.noc.events, ev)
 	if len(s.noc.events) > 200 {
@@ -783,6 +788,59 @@ type daySignal struct {
 	Extended  int `json:"extended"`
 }
 
+// rateText is a regulation's rate in words. A regulation read from a
+// record has no rate: the record gives its flights and their minutes. A
+// ground stop lets nothing leave, then releases at the airport's rate.
+func rateText(r dayplan.Regulation) string {
+	switch {
+	case r.Recorded:
+		return "from the record"
+	case r.Rate == 0:
+		return fmt.Sprintf("none, then %d an hour", r.NormalRate)
+	}
+	return fmt.Sprintf("%d of %d an hour", r.Rate, r.NormalRate)
+}
+
+// fewFlights is the number of a carrier's flights under which a recorded
+// regulation is not a line of its own on the carrier's page.
+const fewFlights = 3
+
+// regulationRows is the list of regulations on a carrier's flights. mine
+// has, for each regulation's name, the carrier's flights in it and their
+// minutes, and under the empty name the flights that the record holds in
+// no regulation. A regulation that was added to the day has a line of its
+// own, and so has a recorded one with fewFlights of the carrier's flights
+// or more, the longest delay first. The other recorded ones are 1 line,
+// and the flights held on their own are another: a list of 80 lines of 1
+// flight each said nothing.
+func regulationRows(regs []dayplan.Regulation, mine map[string][2]int) []regSignal {
+	var rows []regSignal
+	var few, fewRegs [2]int
+	for _, r := range regs {
+		n, ok := mine[r.Name]
+		if !ok {
+			continue
+		}
+		if r.Recorded && n[0] < fewFlights {
+			few[0], few[1] = few[0]+n[0], few[1]+n[1]
+			fewRegs[0]++
+			continue
+		}
+		rows = append(rows, regSignal{Name: r.Name, Airport: r.Airport, Window: hhmm(r.Start) + "-" + hhmm(r.End),
+			Rate: rateText(r), Cause: r.CauseText, Flights: n[0], DelayMin: n[1]})
+	}
+	sort.SliceStable(rows, func(i, j int) bool { return rows[i].DelayMin > rows[j].DelayMin })
+	if few[0] > 0 {
+		rows = append(rows, regSignal{Name: fmt.Sprintf("%d more of the record's", fewRegs[0]), Window: "the day", Rate: "from the record",
+			Cause: fmt.Sprintf("airspace or weather, with 1 or %d of your flights in each", fewFlights-1), Flights: few[0], DelayMin: few[1]})
+	}
+	if n := mine[""]; n[0] > 0 {
+		rows = append(rows, regSignal{Name: "held on their own", Window: "the day", Rate: "from the record",
+			Cause: "airspace or weather, in no regulation", Flights: n[0], DelayMin: n[1]})
+	}
+	return rows
+}
+
 // NOC implements airline.Operations.
 func (w seatWorld) NOC(code string) (any, bool) {
 	s := w.s
@@ -833,7 +891,10 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		if fate.Extended {
 			v.Day.Extended++
 		}
-		if fate.Regulation != "" {
+		// A flight is slotted when the airspace or the weather holds it. On
+		// a recorded day the record holds some flights on their own, in no
+		// regulation: they are counted, and listed in 1 line.
+		if fate.ATFM > 0 && !fate.Cancelled {
 			v.Day.Slotted++
 			n := mine[fate.Regulation]
 			n[0]++
@@ -841,15 +902,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 			mine[fate.Regulation] = n
 		}
 	}
-	for _, r := range regs {
-		n, ok := mine[r.Name]
-		if !ok {
-			continue
-		}
-		v.Regulations = append(v.Regulations, regSignal{Name: r.Name, Airport: r.Airport, Window: hhmm(r.Start) + "-" + hhmm(r.End),
-			Rate: fmt.Sprintf("%d of %d an hour", r.Rate, r.NormalRate), Cause: r.CauseText, Flights: n[0], DelayMin: n[1]})
-		delete(mine, r.Name)
-	}
+	v.Regulations = regulationRows(regs, mine)
 	if s.Workforce != nil {
 		if o, ok := s.Workforce.Overview(code, pos); ok {
 			v.Crew = &o

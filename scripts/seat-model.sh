@@ -11,6 +11,8 @@
 #
 # It needs the claude command (Claude Code) and Go. A run spends tokens
 # on the account that claude is signed in to: -budget stops it at a sum.
+# Run it from a terminal of its own. Inside a Claude Code session it says
+# how that session can seat a model, and stops.
 set -eu
 
 world=${SKYAGENT_WORLD:-http://127.0.0.1:8080}
@@ -38,6 +40,21 @@ if [ $# -ne 1 ]; then
 fi
 carrier=$1
 [ -n "$name" ] || name="$model at $carrier"
+
+# Claude Code does not start inside another Claude Code session, and this
+# script does not go round that. From such a session a model is seated as
+# a subagent, which has a shell: the tools are served to it over HTTP.
+if [ -n "${CLAUDECODE:-}" ]; then
+  echo "seat-model.sh: this shell is inside a Claude Code session, and Claude Code" >&2
+  echo "does not start inside another. Run this script from a terminal of its own." >&2
+  echo >&2
+  echo "To seat a model from this session, serve the tools over HTTP and give a" >&2
+  echo "subagent the brief that the second command prints:" >&2
+  echo >&2
+  echo "  go run ./cmd/skyagent -http 127.0.0.1:8791 -world $world -model-name $model -record runs/$carrier-$model.jsonl &" >&2
+  echo "  go run ./cmd/skyagent brief -carrier $carrier -focus $focus -name \"$name\" -http http://127.0.0.1:8791" >&2
+  exit 3
+fi
 
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)

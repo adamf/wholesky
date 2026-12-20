@@ -675,6 +675,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	// sampled while a seat is held.
 	s.Airline.Pos = func() float64 { return s.clock.Pos(time.Now()) }
 	s.Airline.OnRecording = s.storeRecording
+	s.Airline.OnRelease = s.seatReleased
 	s.airlineSrv.Recordings = s
 	s.airlineSrv.OnRelease = func(code string) {
 		// A seat that leaves while its carrier is claimed would strand it

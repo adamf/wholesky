@@ -12,6 +12,8 @@
 // flight instead of inventing it as it goes. On a recorded day the record
 // is the plan: its delays stand, its NAS and weather minutes become the
 // slots that explain them, and crew legality is reported, not enforced.
+// A recorded day can still be changed while it runs: see record.go for
+// what the record keeps when weather or a ground stop is added to it.
 package dayplan
 
 import (
@@ -81,8 +83,11 @@ type Regulation struct {
 	CauseText string `json:"cause"`
 	Flights   int    `json:"flights"`
 	DelayMin  int    `json:"delay_min"`
-	// book is the regulation's slot list; nil on a recorded day, whose
-	// slots are read from the record and do not move.
+	// Recorded says the regulation is read from a record's causes: the
+	// record gives its flights and their minutes, and no rate.
+	Recorded bool `json:"recorded,omitempty"`
+	// book is the regulation's slot list; nil for a recorded regulation,
+	// whose slots are read from the record and do not move.
 	book *slotBook
 }
 
@@ -125,6 +130,9 @@ type Plan struct {
 	// they hold no slot. ready are the flights that have reported ready
 	// and may take an earlier slot at short notice.
 	released, ready map[string]bool
+	// rec is the fate the record gives each flight of a recorded day, as
+	// the plan was built. It does not change; see record.go.
+	rec map[string]Flight
 	// rot caches the schedule's rotations for the manifest the plan was
 	// built from: a day with thousands of cancellations works thousands of
 	// tails again, and each must not cost a pass over every flight.
@@ -231,6 +239,7 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 	p.Summary.Flights = len(m.Flights)
 	if p.Replay {
 		p.recordedSlots(m)
+		p.keepRecord(m)
 	} else {
 		switch {
 		case opts.Weather != nil:
@@ -387,13 +396,13 @@ func (p *Plan) regulate(m *world.Manifest, cells []Cell, now int) {
 			if loc == "" {
 				loc = ap
 			}
-			reg := Regulation{Name: fmt.Sprintf("%sA%02d%s", loc, p.Day.Day(), period), Airport: ap, Start: c.Start, End: c.End,
+			reg := Regulation{Name: p.regName(fmt.Sprintf("%sA%02d%s", loc, p.Day.Day(), period)), Airport: ap, Start: c.Start, End: c.End,
 				Rate: rate, NormalRate: normal, Cause: atfm.NewCause(atfm.CauseWeather, 'A'), Mode: modeFor(country[ap])}
 			reg.CauseText = reg.Cause.String()
 			book := newSlotBook(float64(c.Start), 60.0/float64(rate), false)
 			var held []world.Flight
 			for _, f := range arr {
-				if f.Actual != nil || p.released[Key(f)] || p.Flights[Key(f)] == nil {
+				if p.released[Key(f)] || p.Flights[Key(f)] == nil {
 					continue
 				}
 				if f.ArrMin >= c.Start && f.ArrMin < c.End {
@@ -429,27 +438,37 @@ func (p *Plan) regulate(m *world.Manifest, cells []Cell, now int) {
 			p.Regulations = append(p.Regulations, reg)
 			p.Summary.Regulations++
 			for _, f := range held {
-				if !p.settle(f) {
-					continue
+				if p.settle(f) {
+					p.hold(f)
 				}
-				pf := p.Flights[Key(f)]
-				pf.DepDelay = max(pf.DepDelay, pf.ATFM)
-				pf.ArrDelay = max(pf.ArrDelay, pf.ATFM)
 			}
 		}
 	}
 	p.recount()
 }
 
+// RecordedRegulation is the least number of flights that a record must
+// hold into one airport in one part of the day, for one cause, before the
+// plan calls it a regulation. A record gives each flight its minutes of
+// airspace and of weather delay, and does not say which programme held
+// it. A programme holds many flights. In the record of 26 November 2025,
+// half of the 524 groups are 1 flight, and the groups of 5 or more hold 2
+// in 3 of the flights: Chicago's has 235. The number is the world's.
+const RecordedRegulation = 5
+
 // recordedSlots reads the record's causes back into slots: a flight the
-// record delays for the national airspace or for weather was held by a
-// regulation, and the plan says which kind.
+// record delays for the national airspace or for weather was held, and
+// the plan says for which cause. Where the record holds
+// RecordedRegulation flights or more together, the plan names the
+// regulation and gives each its calculated take-off time. A flight held
+// on its own keeps its minutes and its cause, and no regulation.
 func (p *Plan) recordedSlots(m *world.Manifest) {
 	icao := map[string]string{}
 	for _, a := range m.Airports {
 		icao[a.IATA] = a.ICAO
 	}
 	regs := map[string]*Regulation{}
+	held := map[string][]world.Flight{}
 	for _, f := range m.Flights {
 		if f.Actual == nil || f.Actual.Cancelled {
 			continue
@@ -476,28 +495,66 @@ func (p *Plan) recordedSlots(m *world.Manifest) {
 			period = "N"
 		}
 		name := fmt.Sprintf("%sA%02d%s", loc, p.Day.Day(), period)
-		reg := regs[name+cause.String()]
+		group := name + cause.String()
+		reg := regs[group]
 		if reg == nil {
-			reg = &Regulation{Name: name, Airport: f.To, Start: (f.ArrMin / 360) * 360, End: (f.ArrMin/360)*360 + 360, Cause: cause, CauseText: cause.String()}
-			regs[name+cause.String()] = reg
+			reg = &Regulation{Name: name, Airport: f.To, Start: f.ArrMin, End: f.ArrMin, Cause: cause, CauseText: cause.String(), Recorded: true}
+			regs[group] = reg
 		}
+		// The window is the hours that its flights were due in.
+		reg.Start, reg.End = min(reg.Start, (f.ArrMin/60)*60), max(reg.End, (f.ArrMin/60+1)*60)
 		pf := p.Flights[Key(f)]
-		pf.ATFM, pf.Regulation, pf.Cause = mins, name, cause
-		pf.CTOT = f.DepMin + pf.DepDelay + TaxiMin
+		pf.ATFM, pf.Cause = mins, cause
+		held[group] = append(held[group], f)
 		reg.Flights++
 		reg.DelayMin += mins
 	}
-	names := make([]string, 0, len(regs))
+	groups := make([]string, 0, len(regs))
 	for k := range regs {
-		names = append(names, k)
+		groups = append(groups, k)
 	}
-	sort.Strings(names)
-	for _, k := range names {
-		p.Regulations = append(p.Regulations, *regs[k])
+	sort.Strings(groups)
+	for _, k := range groups {
+		// Every flight that the record holds is counted, in a regulation
+		// or not.
 		p.Summary.Slotted += regs[k].Flights
 		p.Summary.SlotDelayMin += regs[k].DelayMin
+		if regs[k].Flights < RecordedRegulation {
+			continue
+		}
+		reg := *regs[k]
+		// 2 causes at 1 airport in 1 part of the day are 2 regulations,
+		// and each has a name of its own.
+		reg.Name = p.regName(reg.Name)
+		for _, f := range held[k] {
+			pf := p.Flights[Key(f)]
+			pf.Regulation = reg.Name
+			pf.CTOT = f.DepMin + pf.DepDelay + TaxiMin
+		}
+		p.Regulations = append(p.Regulations, reg)
 	}
 	p.Summary.Regulations = len(p.Regulations)
+}
+
+// regName is a regulation's name, with a number after it when the day
+// already has a regulation of that name.
+func (p *Plan) regName(name string) string {
+	taken := func(n string) bool {
+		for i := range p.Regulations {
+			if p.Regulations[i].Name == n {
+				return true
+			}
+		}
+		return false
+	}
+	if !taken(name) {
+		return name
+	}
+	for i := 2; ; i++ {
+		if n := fmt.Sprintf("%s%d", name, i); !taken(n) {
+			return n
+		}
+	}
 }
 
 // Replan recomputes a tail's fate after someone changed one of its legs:
@@ -521,17 +578,14 @@ func (p *Plan) Replan(m *world.Manifest, carrier, tail string) []world.Flight {
 		if pf := p.Flights[Key(f)]; pf != nil {
 			before[Key(f)] = *pf
 			// Back to the leg's own fate: what the carrier, the slot and a
-			// reserve callout did to it, without the chain.
-			base := max(pf.Own, pf.ATFM)
+			// reserve callout did to it, without the chain. On a recorded
+			// day that is the record, and what was added to it.
 			if p.Staff != nil {
 				// The roster calls the reserves again as it works the tail.
 				pf.Reserve = false
-			} else if pf.Reserve {
-				base += ReserveCall
 			}
 			pf.LateAircraft = 0
-			pf.DepDelay = base
-			pf.ArrDelay = base
+			pf.DepDelay, pf.ArrDelay = p.standing(f, pf)
 			if strings.HasPrefix(pf.Reason, "crew") {
 				// A crew cancellation from before is worked again below.
 				pf.Cancelled, pf.Reason, pf.Code = false, "", ""
@@ -551,7 +605,7 @@ func (p *Plan) Replan(m *world.Manifest, carrier, tail string) []world.Flight {
 			continue
 		}
 		b := before[Key(f)]
-		if b.DepDelay != pf.DepDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve || b.Reason != pf.Reason {
+		if b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve || b.Reason != pf.Reason {
 			changed = append(changed, f)
 		}
 	}
@@ -595,6 +649,7 @@ func rotations(m *world.Manifest) map[string][]world.Flight {
 func (p *Plan) rotate(m *world.Manifest) {
 	for _, legs := range rotations(m) {
 		prevIn, prevSched := -1, -1
+		var prev world.Flight
 		for _, f := range legs {
 			pf := p.Flights[Key(f)]
 			if pf.Cancelled {
@@ -609,6 +664,10 @@ func (p *Plan) rotate(m *world.Manifest) {
 			if prevSched >= 0 && f.DepMin-prevSched < turn {
 				turn = max(f.DepMin-prevSched, 0)
 			}
+			if prevSched >= 0 {
+				turn = p.recordedTurn(prev, f, turn)
+			}
+			prev = f
 			if prevIn >= 0 && prevIn+turn > dep {
 				late := prevIn + turn - dep
 				pf.LateAircraft = late
@@ -633,8 +692,9 @@ func (p *Plan) rotate(m *world.Manifest) {
 // roster, at a crew base with reserves left with one -- or cancelled for
 // crew, a carrier-caused cancellation, code A. On a recorded day the
 // duties are reported and nothing is cancelled: the record already says
-// what did not fly. Tails are worked in a fixed order so every machine
-// staffs the same crews.
+// what did not fly. The exception is a duty that the record kept and a
+// change to the day breaks; see record.go. Tails are worked in a fixed
+// order so every machine staffs the same crews.
 func (p *Plan) crews(m *world.Manifest) {
 	hubs := map[string]string{}
 	for _, c := range m.Carriers {
@@ -704,9 +764,17 @@ func (p *Plan) cut(legs []world.Flight) []cutDuty {
 
 func (p *Plan) at(min int) time.Time { return p.Day.Add(time.Duration(min) * time.Minute) }
 
-// ref describes a duty to the roster: the legs given, at scheduled times
-// or as the day has them.
-func (p *Plan) ref(legs []world.Flight, idx []int, n, relief int, long, actual bool, report time.Time) DutyRef {
+// The times a duty is described at: the schedule's, the day's as it now
+// stands, or the record's.
+const (
+	asScheduled = iota
+	asFlown
+	asRecorded
+)
+
+// ref describes a duty to the roster: the legs given, at scheduled times,
+// as the day has them, or as the record has them.
+func (p *Plan) ref(legs []world.Flight, idx []int, n, relief int, long bool, times int, report time.Time) DutyRef {
 	f := legs[idx[0]]
 	r := DutyRef{Carrier: f.Carrier, Tail: f.Tail, N: n, Relief: relief, LongHaul: long, Equipment: f.Equipment, Seats: f.Seats, From: f.From, To: legs[idx[len(idx)-1]].To}
 	r.Duty = crew.Duty{Rules: crew.Part117, Report: report, Release: Release}
@@ -714,12 +782,16 @@ func (p *Plan) ref(legs []world.Flight, idx []int, n, relief int, long, actual b
 		g := legs[i]
 		pf := p.Flights[Key(g)]
 		r.Keys = append(r.Keys, Key(g))
-		if actual && pf.Cancelled {
+		fate := *pf
+		if rec, ok := p.rec[Key(g)]; ok && times == asRecorded {
+			fate = rec
+		}
+		if times != asScheduled && fate.Cancelled {
 			continue
 		}
 		dep, arr := g.DepMin, g.ArrMin
-		if actual {
-			dep, arr = dep+pf.DepDelay, arr+pf.ArrDelay
+		if times != asScheduled {
+			dep, arr = dep+fate.DepDelay, arr+fate.ArrDelay
 		}
 		r.Duty.Legs = append(r.Duty.Legs, crew.Leg{Flight: g.Carrier + g.Number, Depart: p.at(dep), Arrive: p.at(arr)})
 		r.Seats = max(r.Seats, g.Seats)
@@ -739,7 +811,7 @@ func (p *Plan) crewTail(legs []world.Flight, hubs map[string]string) {
 		if staff == nil {
 			continue
 		}
-		ok, reason := staff.Assign(p.ref(legs, d.idx, n+1, 0, d.long, false, p.at(legs[d.idx[0]].DepMin).Add(-ReportLead)))
+		ok, reason := staff.Assign(p.ref(legs, d.idx, n+1, 0, d.long, asScheduled, p.at(legs[d.idx[0]].DepMin).Add(-ReportLead)))
 		if ok || p.Replay {
 			continue
 		}
@@ -760,25 +832,36 @@ func (p *Plan) crewTail(legs []world.Flight, hubs map[string]string) {
 			if pf.Cancelled {
 				continue
 			}
-			var v crew.Verdict
-			if staff != nil {
-				v = staff.Check(p.ref(legs, d.idx[start:k+1], n+1, relief, d.long, true, report))
-			} else if !d.long {
-				v = p.ref(legs, d.idx[start:k+1], n+1, relief, false, true, report).Duty.Check()
-			} else {
-				v.Legal = true
+			check := func(times int) crew.Verdict {
+				r := p.ref(legs, d.idx[start:k+1], n+1, relief, d.long, times, report)
+				switch {
+				case staff != nil:
+					return staff.Check(r)
+				case !d.long:
+					return r.Duty.Check()
+				}
+				return crew.Verdict{Legal: true}
+			}
+			v := check(asFlown)
+			enforce := !p.Replay
+			if !v.Legal && p.Replay && p.changed(legs, d.idx[start:k+1]) {
+				// A change to a recorded day made this duty later. It is held
+				// to the limits when the record's own times kept them.
+				enforce = check(asRecorded).Legal
+				// The roster keeps the last check's verdict for the reserves.
+				v = check(asFlown)
 			}
 			switch {
 			case v.Legal && v.Extended:
 				pf.Extended = true
 				p.Summary.Extended++
-			case !v.Legal && !p.Replay:
+			case !v.Legal && enforce:
 				// A reserve crew reports for the rest of the duty; the
 				// flight waits for them.
 				rreport := p.at(f.DepMin + pf.DepDelay + ReserveCall).Add(-ReportLead)
 				answered := false
 				if staff != nil {
-					answered = staff.Reserve(p.ref(legs, d.idx[k:], n+1, relief+1, d.long, true, rreport), f.From)
+					answered = staff.Reserve(p.ref(legs, d.idx[k:], n+1, relief+1, d.long, asFlown, rreport), f.From)
 				} else {
 					answered = hubs[f.Carrier] == f.From
 				}

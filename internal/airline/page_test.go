@@ -1,10 +1,13 @@
 package airline
 
 import (
+	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"testing"
+	"time"
 )
 
 // The operations page reflects the carrier's code into its markup, so the
@@ -57,5 +60,81 @@ func TestSubscribeLeavesNoEmptyTables(t *testing.T) {
 	r.mu.Unlock()
 	if n != 0 {
 		t.Fatalf("%d empty subscription tables left behind", n)
+	}
+}
+
+// The bar across each page asks how many decisions wait for a seat, and
+// whether the browser's token still holds it. A page then marks an open
+// decision for the person whose seat it is, and for nobody else.
+func TestTheBarLearnsOfAnOpenDecision(t *testing.T) {
+	reg := New(300 * time.Millisecond)
+	s := &Server{Reg: reg}
+	mux := http.NewServeMux()
+	s.Routes(mux)
+	_, token, err := reg.Take("UA", "Riley")
+	if err != nil {
+		t.Fatal(err)
+	}
+	ask := func(tok string) (open float64, mine bool) {
+		req := httptest.NewRequest(http.MethodGet, "/carrier/ua/open", nil)
+		if tok != "" {
+			req.Header.Set("X-Seat-Token", tok)
+		}
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		var out struct {
+			Open float64 `json:"open"`
+			Mine bool    `json:"mine"`
+		}
+		if rec.Code != http.StatusOK || json.Unmarshal(rec.Body.Bytes(), &out) != nil {
+			t.Fatalf("GET /carrier/ua/open: %d %s", rec.Code, rec.Body.String())
+		}
+		return out.Open, out.Mine
+	}
+	if n, mine := ask(token); n != 0 || !mine {
+		t.Errorf("with no decision open the holder is told %v open, mine %v", n, mine)
+	}
+	post := func(body string) int {
+		req := httptest.NewRequest(http.MethodPost, "/carrier/UA/departments", strings.NewReader(body))
+		req.Header.Set("X-Seat-Token", token)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		return rec.Code
+	}
+	// The page sets a department to manual, and then the size it asks from.
+	if code := post(`{"department":"ops","manual":true}`); code != http.StatusOK {
+		t.Fatalf("manual: %d", code)
+	}
+	if code := post(`{"department":"ops","ask_from":120}`); code != http.StatusOK {
+		t.Fatalf("ask_from: %d", code)
+	}
+	if seat, _ := reg.Seat("UA"); !seat.Manual["ops"] || seat.AskFrom["ops"] != 120 {
+		t.Errorf("after the 2 requests the seat is %+v", seat)
+	}
+	if code := post(`{"department":"ops"}`); code != http.StatusBadRequest {
+		t.Errorf("a request that says neither manual nor ask_from answered %d", code)
+	}
+	go reg.Ask(context.Background(), Decision{Carrier: "UA", Department: "ops", Title: "an aircraft has gone technical", Options: []Option{{Key: "substitute"}}})
+	var n float64
+	for i := 0; i < 50 && n == 0; i++ {
+		time.Sleep(5 * time.Millisecond)
+		n, _ = ask(token)
+	}
+	if n != 1 {
+		t.Errorf("with a decision open the holder is told %v open", n)
+	}
+	if _, mine := ask("somebody else's token"); mine {
+		t.Error("a token that does not hold the seat was told that the seat is its own")
+	}
+	if _, mine := ask(""); mine {
+		t.Error("a request with no token was told that the seat is its own")
+	}
+	// Every page has the bar, and the bar has the mark.
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ops/ua", nil))
+	for _, want := range []string{`id="wsdec"`, `/open`, `input.af`} {
+		if !strings.Contains(rec.Body.String(), want) {
+			t.Errorf("the airline's page lacks %q", want)
+		}
 	}
 }

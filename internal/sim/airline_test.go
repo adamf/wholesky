@@ -60,7 +60,9 @@ func TestSeatRunsACarrier(t *testing.T) {
 	if code, _ := call("POST", "/carrier/"+cc+"/take", "", map[string]string{"holder": "someone"}); code != 409 {
 		t.Errorf("a held seat answers 409, got %d", code)
 	}
-	if code, _ := call("POST", "/carrier/"+cc+"/departments", token, map[string]any{"department": "ops", "manual": true}); code != 200 {
+	// Operations control asks from 90 minutes of delay unless the seat
+	// says another size. This seat asks about each delay.
+	if code, _ := call("POST", "/carrier/"+cc+"/departments", token, map[string]any{"department": "ops", "manual": true, "ask_from": 0}); code != 200 {
 		t.Fatalf("departments %d", code)
 	}
 

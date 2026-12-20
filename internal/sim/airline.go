@@ -851,7 +851,7 @@ func (s *Sim) askRetime(ctx context.Context, f world.Flight, dep, arr int) bool 
 	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
 		Title:   fmt.Sprintf("%s%s %s-%s will leave %d minutes late", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To, dep),
 		Detail:  fmt.Sprintf("STD %s, now expected %s. Announce: an ASM TIM goes to distribution, the systems that sold the flight move their bookings to the new times and queue the advice. Hold: passengers learn of the delay at the airport.", hhmm(f.DepMin), hhmm(f.DepMin+dep)),
-		Options: []airline.Option{{Key: "announce", Label: "announce the delay (ASM TIM)"}, {Key: "hold", Label: "hold the announcement"}}, Default: "announce"})
+		Options: []airline.Option{{Key: "announce", Label: "announce the delay (ASM TIM)"}, {Key: "hold", Label: "hold the announcement"}}, Default: "announce", Size: dep})
 	return choice == "announce"
 }
 
@@ -916,7 +916,7 @@ func (s *Sim) askSlot(ctx context.Context, t *host.Tenant, f world.Flight, fate 
 	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "slots", Flight: f.Carrier + f.Number, Board: f.From,
 		Title:   fmt.Sprintf("%s%s %s-%s has a slot: CTOT %s (+%d)", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To, hhmm(fate.CTOT), fate.ATFM),
 		Detail:  fmt.Sprintf("Regulation %s, cause %s. Take the slot, or send REA (ready) to take an earlier one at short notice. An earlier slot exists only when a flight ahead in the regulation has been cancelled.", fate.Regulation, fate.Cause),
-		Options: []airline.Option{{Key: "accept", Label: "take the slot"}, {Key: "ready", Label: "send REA, ask for a better one"}}, Default: "accept"})
+		Options: []airline.Option{{Key: "accept", Label: "take the slot"}, {Key: "ready", Label: "send REA, ask for a better one"}}, Default: "accept", Size: fate.ATFM})
 	if choice == "ready" {
 		if res, err := s.readyForImprovement(ctx, t, f, s.BookingDate); err == nil {
 			s.Airline.Emit(f.Carrier, "incident", f.Carrier+strings.TrimLeft(f.Number, "0")+": "+res, nil)
@@ -931,7 +931,7 @@ func (s *Sim) askRush(ctx context.Context, f world.Flight, day time.Time, bags i
 	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "ground", Flight: f.Carrier + f.Number, Board: f.From,
 		Title:   fmt.Sprintf("%s%s left %d bags behind at %s", f.Carrier, strings.TrimLeft(f.Number, "0"), bags, f.From),
 		Detail:  "Rush: the bags travel on the next flight over the sector, a BUM goes ahead of each, and the arrival station traces and delivers them. Hold: the bags travel tomorrow and the passengers file claims.",
-		Options: []airline.Option{{Key: "rush", Label: "rush on the next flight"}, {Key: "hold", Label: "hold for tomorrow", Cost: costPerMishandledBag * int64(bags)}}, Default: "rush"})
+		Options: []airline.Option{{Key: "rush", Label: "rush on the next flight"}, {Key: "hold", Label: "hold for tomorrow", Cost: costPerMishandledBag * int64(bags)}}, Default: "rush", Size: bags})
 	return choice == "rush"
 }
 

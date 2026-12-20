@@ -27,7 +27,7 @@ func TestABriefNamesTheDepartmentsOfItsFocus(t *testing.T) {
 		}
 		return keys
 	}
-	all, err := brief("ua", "Opus at United", "all", "", false)
+	all, err := brief("ua", "Opus at United", "all", "", false, "")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -42,21 +42,21 @@ func TestABriefNamesTheDepartmentsOfItsFocus(t *testing.T) {
 	if !strings.Contains(all, "You run the airline UA") || !strings.Contains(all, `holder "Opus at United"`) || !strings.Contains(all, "release_seat") || strings.Contains(all, "Keep the seat") {
 		t.Errorf("the brief for UA:\n%s", all)
 	}
-	rm, _ := brief("UA", "", "rm", "23:00", true)
+	rm, _ := brief("UA", "", "rm", "23:00", true, "")
 	if got := manual(rm); len(got) != 1 || got[0] != "pricing" {
 		t.Errorf("a revenue management brief sets %v to manual, want pricing alone", got)
 	}
 	if !strings.Contains(rm, "rm_whatif") || !strings.Contains(rm, "passes 23:00") || !strings.Contains(rm, "Keep the seat") || strings.Contains(rm, "release_seat") || !strings.Contains(rm, `"a model at UA"`) {
 		t.Errorf("the revenue management brief:\n%s", rm)
 	}
-	ops, _ := brief("UA", "", "ops", "", false)
+	ops, _ := brief("UA", "", "ops", "", false, "")
 	if got := manual(ops); len(got) != 5 {
 		t.Errorf("an operations brief sets %v to manual, want 5 departments", got)
 	}
-	if _, err := brief("UA", "", "marketing", "", false); err == nil {
+	if _, err := brief("UA", "", "marketing", "", false, ""); err == nil {
 		t.Error("a brief was written for a focus that does not exist")
 	}
-	if _, err := brief("", "", "all", "", false); err == nil {
+	if _, err := brief("", "", "all", "", false, ""); err == nil {
 		t.Error("a brief was written for no carrier")
 	}
 	// Each tool the brief tells the model to call is a tool it has.

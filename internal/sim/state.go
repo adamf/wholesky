@@ -260,6 +260,7 @@ func (s *Sim) snapshot() worldState {
 	if s.runs.now != nil {
 		run := *s.runs.now
 		run.Events = append([]PlannedEvent(nil), run.Events...)
+		run.Released = append([]RunSeat(nil), run.Released...)
 		st.Run = &run
 	}
 	st.Runs = append([]*PlayRun(nil), s.runs.past...)

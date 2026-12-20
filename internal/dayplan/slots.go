@@ -289,12 +289,16 @@ func (p *Plan) fill(r *Regulation, now int) []world.Flight {
 
 // settle works out a flight's slot from every regulation that holds it:
 // the longest wait binds, and names the regulation and the cause. It
-// reports whether the wait changed.
+// reports whether the wait changed. A recorded flight is settled against
+// its record; see record.go.
 func (p *Plan) settle(f world.Flight) bool {
 	key := Key(f)
 	pf := p.Flights[key]
 	if pf == nil {
 		return false
+	}
+	if r, ok := p.rec[key]; ok {
+		return p.settleRecorded(f, pf, r)
 	}
 	best := 0
 	var by *Regulation
@@ -345,7 +349,7 @@ type Change struct {
 // returns the flights that took an earlier slot, with the fate each had,
 // and works the day again down every tail that moved.
 func (p *Plan) Release(m *world.Manifest, f world.Flight, now int) []Change {
-	if p == nil || p.Replay {
+	if p == nil {
 		return nil
 	}
 	key := Key(f)
@@ -395,7 +399,7 @@ func (p *Plan) Release(m *world.Manifest, f world.Flight, now int) []Change {
 // ready flight needs. A flight is improved only when a slot ahead of it
 // has really been given back.
 func (p *Plan) Ready(m *world.Manifest, f world.Flight, now int) []Change {
-	if p == nil || p.Replay {
+	if p == nil {
 		return nil
 	}
 	key := Key(f)
@@ -486,12 +490,8 @@ func (p *Plan) apply(moved []world.Flight, before map[string]Flight) []Change {
 		// The flight's delay without the chain down its tail: its own or
 		// the slot's, whichever is longer, and a reserve callout on top.
 		// A tail's chain is worked again by the caller.
-		base := max(pf.Own, pf.ATFM)
-		if pf.Reserve && p.Staff == nil {
-			base += ReserveCall
-		}
 		if g.Tail == "" {
-			pf.DepDelay, pf.ArrDelay = base, base
+			pf.DepDelay, pf.ArrDelay = p.standing(g, pf)
 		}
 		out = append(out, Change{Flight: g, Was: was})
 	}

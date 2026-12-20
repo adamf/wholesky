@@ -25,9 +25,10 @@ was made, what it found and fixed, and what it left open. The owner asked
 for it.
 
 A fourth pass on 20 December 2026 was a day flown with a person and 2
-models in seats, to make a page of screens and stories. Its items are
-the last 2 of the fixed list and the part *Open: a day with seats*. The
-owner asked for the page.
+models in seats, to make a page of screens and stories. It found 12
+items. The owner asked for the page, and then for each item to be
+fixed. They are at the end of the fixed list, and the part *Open: a day
+with seats* has what is left of them.
 
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
@@ -209,13 +210,63 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   operations centre. In the run of 20 December 2026 a model projected a
   ground stop at ATL that a run had planned, was told that to thin the
   schedule was the cheapest plan, and cancelled 12 flights ahead of a
-  stop that never came. The world now refuses the event and says why,
-  and a run writes the refusal beside its planned event. The walk in
-  [demo.md](demo.md) told its reader to add weather to the recorded day.
-  It now uses a second world for that step.
+  stop that never came. The world first refused such an event and said
+  why. The plan of a recorded day now takes it: see the item *A recorded
+  day took no added weather* below.
 - **The figures of a carrier's scorecard ran into each other.** At the
   width of a laptop, a profit of 8 figures was wider than its cell. The
   cells are wider.
+- **A recorded day took no added weather.** The world first refused the
+  event. The plan of a recorded day now takes weather, a ground stop
+  and a closure. It holds the recorded flights that are still on the
+  ground, and the record is the least that a flight is late.
+  [noc.md](noc.md) has the 4 rules. A change to a recorded day by an
+  aircraft gone technical or by a seat's retime follows the same rules:
+  before, it made each leg's arrival as late as its departure, and
+  added a delay to a leg that the record had turned in less than 30
+  minutes.
+- **A ground stop let a late flight leave into it.** A flight that was
+  due before the stop and late by the day's own delays left for the
+  stopped airport while the stop was in force. On a day that is running,
+  a stop now holds a flight by the time that the day gives it.
+- **A seat that was released before a run ended was not in the run.**
+  The standings of a run were of the seats held at its end. In the run,
+  2 models released their seats 30 minutes before midnight, as their
+  brief told them to. The run was kept with 1 seat, and its standings
+  gave the 2 carriers to the autopilot with 0 decisions. A run now
+  keeps each seat that is released in it. A carrier's standing has the
+  seat that held it for the longest part of the run, with the hour of
+  its release.
+- **A manual department asked about each event.** A person who set 3
+  departments of UA to manual was sent 181 decisions in 10 hours of the
+  day, 1 for each delay, crew and bag. 180 passed their deadline.
+  Operations control now asks from 90 minutes of delay, flow management
+  from a slot of 30 minutes and ground from 10 bags. A smaller event
+  goes to the autopilot and is counted. The seat sets each size on the
+  page or with `ask_from`. The bar of each page shows the number of
+  open decisions, and the page's title has it. A tone is there for
+  whoever turns it on.
+- **On a recorded day each recorded delay was a regulation with no
+  rate.** The operations centre of UA listed about 80 regulations at "0
+  of 0 an hour", most with 1 flight. The record does not name a
+  regulation. The plan now calls 5 or more flights held together a
+  regulation, and a carrier's page lists those with 3 or more of its
+  flights: 13 lines for UA, and 2 for the rest. A recorded regulation
+  reads "from the record" where its rate was. 2 causes at 1 airport in
+  1 part of the day had 1 name, and the page listed 1 of them.
+- **A model's tools did not agree with each other.** `inbox` answered
+  with `items` and `wait` with `decisions`. `flights` did not find
+  DL367: the number is DL0367. `world` had 2 fields named `day`, the
+  world's and the run's. Money is in cents, and a model's notes gave a
+  loss of 755,171 cents as "755k". The 2 tools now answer with
+  `decisions`, a flight is found with its zeros or without them, the 2
+  days are `world_day` and `run_day`, and each answer with money in it
+  says "US cents. 755171 is $7,551.71."
+- **`scripts/seat-model.sh` did not start from a Claude Code
+  session.** Claude Code does not start inside another session, and the
+  script does not go round that. It now says so, and says how the
+  session can seat a model as a subagent: `skyagent -http` serves the
+  seat's tools as plain HTTP for a model that has a shell.
 
 ## Open: the day and its clock
 
@@ -250,24 +301,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 These are from the run of 20 December 2026. Each was seen in the run.
 
-- **A recorded day takes no added weather.** The world refuses weather,
-  a ground stop or a closure on a recorded day. To take one, the plan
-  must hold the recorded flights that are still on the ground, give
-  each the later of its recorded delay and its slot, and work the day
-  again down each tail that moves. The plan does that work today for an
-  aircraft gone technical. The choice to make is what the record's later
-  legs keep of their own delays.
-- **A seat that is released before a run ends is not in the run.** The
-  standings of a run are of the seats held at its end. In the run, 2
-  models released their seats 30 minutes before midnight, as their brief
-  told them to. The run was kept with 1 seat, its standings gave the 2
-  carriers to the autopilot with 0 decisions, and the winner was the
-  seat with the lowest margin of the 4 large carriers.
-- **A manual department asks about each event.** A person who set 3
-  departments of UA to manual was sent 181 decisions in 10 hours of the
-  day, 1 for each delay, crew and bag. 180 passed their deadline. There
-  is no rule such as "ask me about a delay of 90 minutes or more", and
-  no sound, mark or count on the other pages when a decision is open.
 - **The console shows a baggage message or a movement message as
   unknown.** jetway's console decodes each Type B message as a
   reservations message. A BSM or an MVT that the systems applied reads
@@ -279,17 +312,6 @@ These are from the run of 20 December 2026. Each was seen in the run.
   of 5 carriers and 3 distribution systems reads "16 links, 11 up, 5
   down". 2 of the 5 are the distribution systems that the world did not
   start. The other 3 are not traced.
-- **On a recorded day each recorded delay is a regulation with no
-  rate.** The operations centre of UA listed about 80 regulations at "0
-  of 0 an hour", most with 1 flight.
-- **A model's tools do not agree with each other.** `inbox` answers
-  with `items` and `wait` with `decisions`. `flights` does not find
-  DL367: the number is DL0367. `world` has 2 fields named `day`, the
-  world's and the run's. Money is in cents, and a model's notes gave a
-  loss of 755,171 cents as "755k".
-- **`scripts/seat-model.sh` does not start from a Claude Code
-  session.** The `claude` command refuses to start in another session.
-  The script started 2 models once and refused the second time.
 - **A day's margin is 43 to 48 %.** That is the margin of the 4 large
   carriers of `thanksgiving.json` at the end of the day. An airline
   earns less than 10 %. The cause is not traced. Read a margin against

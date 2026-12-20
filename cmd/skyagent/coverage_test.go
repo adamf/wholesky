@@ -176,6 +176,7 @@ var toolFor = map[string]string{
 	"GET /fares.json":                       "fares",
 	"POST /noc/inject":                      "inject",
 	"GET /carrier/{carrier}/events":         "- a stream; the wait tool asks the inbox and the tape in its place",
+	"GET /carrier/{carrier}/open":           "- the count of open decisions for the bar of each page; inbox and wait give a model the decisions",
 	"GET /carrier/{carrier}/recording.json": "- the run so far, for the replay page; the tape tool has its lines",
 	"GET /recordings.json":                  "- the runs kept for replay, which a seat does not act on",
 	"GET /recording/{id}":                   "- a kept run, for the replay page",

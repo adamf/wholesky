@@ -20,16 +20,7 @@ The world writes each flight's bookings before it flies anything. That
 takes about 50 seconds, the clock waits, and each page says so. Open
 `http://127.0.0.1:8090/` when the log says that the clock runs again.
 
-A recorded day takes no added weather: its delays are the record's. For
-the step on operations, start a second world beside the first. Its
-schedule is not a record. It needs about 20 GB of memory.
-
-```sh
-go run ./cmd/skyd -world world.json -carriers 6 -gds 2 \
-    -fill 0.8 -warp 30 -link-secret demo -console 127.0.0.1:8091
-```
-
-Keep each world at 30 times real time or slower while its aircraft are
+Keep the world at 30 times real time or slower while its aircraft are
 in the air. At 180 times and more a world of this size sends more
 messages than its links carry, and the scorecards are wrong after it.
 
@@ -57,19 +48,20 @@ messages than its links carry, and the scorecards are wrong after it.
    days of booking windows twice and shows that United loses 1.4 % of
    its fares. Then try a market: click one in the table, set protect to
    1.3, and try again.
-5. **Operations**, 3 minutes. This step is in the second world, at
-   `http://127.0.0.1:8091/ops/DL`. Take the seat and set the network
-   operations centre to manual. Open the *Operations centre* tab. Add
-   weather at ATL that starts in 200 minutes. The world says how many
-   flights it moved, and the regulation is on the page with its rate.
-   Press *project the forecast*: the centre plays the day 200 times
-   under each recovery policy and gives the cost of each, with the 1
-   day in 20. Go back to the *Airline* tab. In less than a minute the
-   decision comes to you with those costs, 3 hours before the weather.
-   On the recorded day, set United's operations control to manual in
-   place of this: the record's own delays come to you, 1 decision each.
-6. **People and models**, 2 minutes. Go back to the first world. Open
-   *Runs*. Type the key `demo`. Start a run of 1 day, scored by margin.
+5. **Operations**, 3 minutes. On the *Airline* tab, set the network
+   operations centre to manual. Open the *Operations centre* tab. The
+   regulations are the record's: the 2 largest, at Chicago, hold 141 of
+   United's flights. Add weather at ORD that starts in 200 minutes. The world
+   says how many flights it moved, and the new regulation is on the
+   page with its rate. This is the recorded day with a storm that it
+   did not have. Press *project the forecast*: the centre plays the day
+   200 times under each recovery policy and gives the cost of each,
+   with the 1 day in 20. Go back to the *Airline* tab. In less than a
+   minute the decision comes to you with those costs. The bar at the
+   top of each page shows an open decision. Set operations control to
+   manual too: it sends you each delay of 90 minutes or more, and you
+   set that size on the page.
+6. **People and models**, 2 minutes. Open *Runs*. Type the key `demo`. Start a run of 1 day, scored by margin.
    A run that is scored against autopilot needs a whole day on
    autopilot before it. In a terminal, seat a model in another
    carrier:
@@ -80,7 +72,12 @@ messages than its links carry, and the scorecards are wrong after it.
 
    The standings show a person and a model, each against its own
    airline's autopilot. *The run* tab of DL plays what the model
-   decided, with its notes.
+   decided, with its notes. A seat that is released before the run ends
+   stays in the standings, with the hour of its release.
+
+   Claude Code does not start inside another Claude Code session. From
+   such a session the script says how to seat a model as a subagent,
+   with the tools over HTTP.
 
 ## When they ask what is real
 
@@ -115,7 +112,6 @@ Say these before they do. Each is in
   season.
 - A day's revenue is on the scorecard from 00:00, and its costs come as
   the flights fly. Read the profit at the end of the day.
-- A recorded day takes no added weather, ground stop or closure.
 - A day's margin is 43 to 48 %. Read it against another carrier's.
 - A cancelled flight does not stop the aircraft's later flights.
 - The seats sold before the day are moved to another flight only when a

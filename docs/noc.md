@@ -360,13 +360,39 @@ curl -X POST localhost:8080/noc/inject -d '{"kind":"sickout","carrier":"BA","rat
 curl -X POST localhost:8080/noc/inject -d '{"kind":"groundstop","airport":"JFK","in":60,"duration":90}'
 ```
 
-A recorded day takes no weather, no ground stop and no closure. Its
-delays are the record's, and the world refuses the event and says so. An
-aircraft gone technical does change a recorded day.
+The plan slots the arrivals that are still on the ground, holds the
+stopped departures, and works again every tail that it touches: late
+aircraft, crews and reserves.
 
-On a day that is not a record, the plan slots the arrivals that are
-still on the ground, holds the stopped departures, and works again every
-tail that it touches: late aircraft, crews and reserves. Every carrier that the event touches gets an
+A recorded day takes an event too, and the record is the least that a
+flight is late. The plan uses 4 rules for it:
+
+- A flight that a new regulation holds lands at the later of its
+  recorded time and its slot. It leaves that much later than the record.
+  A flight that a ground stop holds leaves at the later of its recorded
+  time and its release, and lands that much later.
+- A flight whose record is later than its new slot does not change. It
+  keeps the cause that the record gives it.
+- A leg waits for its aircraft. Where the record has a turn shorter than
+  the plan's least turn, the plan uses the record's turn. A tail that
+  nothing changed stays as recorded.
+- The plan's crews are its own, and the record does not name crews. A
+  duty that is over the limits at the record's own times was flown, and
+  the plan reports it. A duty that the record kept and the event breaks
+  gets a reserve or is cancelled, as on any other day.
+
+A ground stop on a day that is running holds a flight by the time that
+the day gives it, and not by its scheduled time.
+
+The record gives each flight its minutes of airspace delay and of
+weather delay, and it does not name a regulation. The plan calls 5 or
+more flights that were held into one airport, in one part of the day,
+for one cause, a regulation. A flight that the record held alone keeps
+its minutes and its cause. On the day of 26 November 2025 the record has
+94 such regulations, and Chicago's largest has 235 flights. The
+operations centre gives a recorded regulation no rate. It lists the
+regulations that hold 3 or more of the carrier's flights, and gives the
+others in 1 line. Every carrier that the event touches gets an
 incident on its tape. Every operations centre sees the event as a
 forecast. On a multi-machine world, the core passes the event to every
 machine. Anyone may add an event, as anyone may close an airport. Each

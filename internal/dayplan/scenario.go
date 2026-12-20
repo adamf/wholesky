@@ -113,7 +113,10 @@ func placeCells(m *world.Manifest, cells []Cell) []Cell {
 // groundStops holds the departures to each stopped airport: a flight due
 // to leave inside the window waits for the end, and the flights released
 // together leave at the airport's normal rate. A flight that has left by
-// `now` keeps its fate.
+// `now` keeps its fate. Before the day a flight is due when the schedule
+// says. On a day that is running it is due when the day has it: a flight
+// that is late into the window is held, and one that is late out of it
+// is not.
 func (p *Plan) groundStops(m *world.Manifest, stops []GroundStop, now int) {
 	if len(stops) == 0 {
 		return
@@ -135,10 +138,14 @@ func (p *Plan) groundStops(m *world.Manifest, stops []GroundStop, now int) {
 			}
 			perHour[(f.ArrMin/60)%24]++
 			pf := p.Flights[Key(f)]
-			if pf == nil || pf.Cancelled || f.Actual != nil {
+			if pf == nil || pf.Cancelled {
 				continue
 			}
-			if f.DepMin >= gs.Start && f.DepMin < gs.End {
+			due := f.DepMin
+			if now >= 0 {
+				due += pf.DepDelay
+			}
+			if due >= gs.Start && due < gs.End {
 				held = append(held, f)
 			}
 		}
@@ -162,7 +169,7 @@ func (p *Plan) groundStops(m *world.Manifest, stops []GroundStop, now int) {
 		}
 		name := gs.Regulation
 		if name == "" {
-			name = fmt.Sprintf("%sGS%02d", loc, p.Day.Day())
+			name = p.regName(fmt.Sprintf("%sGS%02d", loc, p.Day.Day()))
 		}
 		reg := Regulation{Name: name, Airport: gs.Airport, Start: gs.Start, End: gs.End, Rate: 0, NormalRate: normal, Cause: cause, CauseText: cause.String(), Mode: modeFor(country[gs.Airport])}
 		// The stop lifts at its end and the held departures leave in turn,
@@ -191,12 +198,9 @@ func (p *Plan) groundStops(m *world.Manifest, stops []GroundStop, now int) {
 		p.Regulations = append(p.Regulations, reg)
 		p.Summary.Regulations++
 		for _, f := range placed {
-			if !p.settle(f) {
-				continue
+			if p.settle(f) {
+				p.hold(f)
 			}
-			pf := p.Flights[Key(f)]
-			pf.DepDelay = max(pf.DepDelay, pf.ATFM)
-			pf.ArrDelay = max(pf.ArrDelay, pf.ATFM)
 		}
 	}
 	p.recount()
@@ -217,9 +221,10 @@ func (p *Plan) Picture() ([]Cell, []Regulation, Summary) {
 // arrivals still on the ground are slotted, the stopped departures held,
 // and every tail they touch worked again down the day -- late aircraft,
 // crews, reserves. now is the day's position in minutes; nothing that has
-// left changes. It returns the flights whose fate changed.
+// left changes. A recorded day takes them too, with the record as the
+// floor; see record.go. It returns the flights whose fate changed.
 func (p *Plan) Inject(m *world.Manifest, cells []Cell, stops []GroundStop, now int) []world.Flight {
-	if p == nil || p.Replay {
+	if p == nil {
 		return nil
 	}
 	cells = placeCells(m, cells)
@@ -234,7 +239,8 @@ func (p *Plan) Inject(m *world.Manifest, cells []Cell, stops []GroundStop, now i
 	p.groundStops(m, stops, now)
 	touched := map[string]world.Flight{}
 	for _, f := range m.Flights {
-		if b, ok := before[Key(f)]; ok && b.ATFM != p.Flights[Key(f)].ATFM && f.Tail != "" {
+		b, ok := before[Key(f)]
+		if pf := p.Flights[Key(f)]; ok && f.Tail != "" && (b.ATFM != pf.ATFM || b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay) {
 			touched[f.Carrier+"/"+f.Tail] = f
 		}
 	}
@@ -253,7 +259,7 @@ func (p *Plan) Inject(m *world.Manifest, cells []Cell, stops []GroundStop, now i
 	for _, f := range m.Flights {
 		b, ok := before[Key(f)]
 		pf := p.Flights[Key(f)]
-		if ok && pf != nil && (b.DepDelay != pf.DepDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve) {
+		if ok && pf != nil && (b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve) {
 			changed = append(changed, f)
 		}
 	}
@@ -274,6 +280,6 @@ func (p *Plan) Rebuild(m *world.Manifest, own Own) {
 	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn})
 	p.mu.Lock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
-	p.released, p.ready = fresh.released, fresh.ready
+	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec
 	p.mu.Unlock()
 }

@@ -147,7 +147,8 @@ POST /carrier/{XX}/release               X-Seat-Token
 GET  /carrier/{XX}/state                 scorecard, flights, inbox, departments
 GET  /carrier/{XX}/inbox
 POST /carrier/{XX}/decide                {"id", "option"}          X-Seat-Token
-POST /carrier/{XX}/departments           {"department", "manual"}  X-Seat-Token
+POST /carrier/{XX}/departments           {"department", "manual", "ask_from"}  X-Seat-Token
+GET  /carrier/{XX}/open                  how many decisions are open, and whether the token holds the seat
 POST /carrier/{XX}/act                   {"kind", ...}             X-Seat-Token
 GET  /carrier/{XX}/events                server-sent events: decisions, actions, incidents
 GET  /carrier/{XX}/tape                  the recent events
@@ -201,6 +202,37 @@ the loop to run and when to stop. `-focus` is `all`, `rm` or `ops`.
 The seat says that a model holds it, and which. To seat several models,
 start the script once for each carrier. To hand a seat that you hold to
 a model, the airline's page gives the command with the seat's token.
+
+Some agent runtimes give a model a shell and no MCP. A subagent of a
+Claude Code session is one: Claude Code does not start inside another
+Claude Code session, and the script says so and stops. For such a
+model, `skyagent -http` serves the same tools as plain HTTP:
+
+```sh
+go run ./cmd/skyagent -http 127.0.0.1:8791 -world http://localhost:8080 -model-name sonnet &
+go run ./cmd/skyagent brief -carrier DL -focus ops -http http://127.0.0.1:8791
+```
+
+`GET /tools` lists each tool with its arguments. `POST /call/<tool>`
+takes the arguments as JSON and answers the tool's text. The second
+command prints the brief for a model that calls the tools with `curl`.
+The seat token stays in the `skyagent` process. Any program that can
+reach the address controls the carrier, so use a loopback address.
+
+A department with many small events has a measure: minutes of delay for
+operations control, minutes of slot delay for flow management, bags for
+ground and baggage. When a seat sets such a department to manual, the
+simulator sends it the events from a size: 90 minutes, 30 minutes and
+10 bags. A smaller event goes to the autopilot, and the seat counts it.
+`ask_from` sets another size, and 0 sends each event. Each page of the
+world shows the number of open decisions for a seat that the browser
+holds, in the bar and in the page's title.
+
+The tools use one vocabulary. `inbox` and `wait` give the open
+decisions as `decisions`. `flights` finds DL0367 as DL367. `world`
+gives the world's day as `world_day` and the run's as `run_day`. Each
+answer with an amount of money has a `money_unit` line: the amounts are
+US cents.
 
 A person and an agent have the same capabilities. The seat can move between
 a person and an agent during the day. Whoever holds the seat token holds the

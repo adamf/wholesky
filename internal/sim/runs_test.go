@@ -222,8 +222,36 @@ func TestARunFromItsStartToItsStandings(t *testing.T) {
 	if code, out := call("GET", "/run/"+id, "", nil); code != 200 || out["scoring"] != ByProfit {
 		t.Errorf("the run by its id: %d %v", code, out["scoring"])
 	}
+	// A second model takes another airline and gives the seat back
+	// before the run's first midnight. The run keeps it: it is in the
+	// standings while the run goes on, and when the run is kept.
+	other := s.Manifest.Carriers[1].Designator
+	_, token, err := s.Airline.TakeAs(other, "Haiku", airline.Model, "claude-haiku-5-5")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.Release(other, token); err != nil {
+		t.Fatal(err)
+	}
+	released := func(list []RunStanding) RunStanding {
+		for _, st := range list {
+			if st.Carrier == other {
+				return st
+			}
+		}
+		return RunStanding{}
+	}
+	if st := released(s.RunNow().Standings); st.Holder != "Haiku" || st.Kind != airline.Model || st.ReleasedDay != 1 || st.ReleasedAt == "" {
+		t.Errorf("the standing of a seat released during the run: %+v", st)
+	}
 	if code, _ := call("POST", "/run/stop", "key", nil); code != 200 {
 		t.Errorf("stopping the run answered %d", code)
+	}
+	if st := released(s.PastRuns()[0].Standings); st.Holder != "Haiku" || st.ReleasedDay != 1 {
+		t.Errorf("the kept standing of a seat released during the run: %+v", st)
+	}
+	if st := s.snapshot(); len(st.Runs) != 2 || len(st.Runs[0].Released) != 1 {
+		t.Errorf("the state keeps the run's released seats: %+v", st.Runs[0].Released)
 	}
 	if code, _ := call("POST", "/run/stop", "key", nil); code != http.StatusConflict {
 		t.Errorf("stopping when none is in progress answered %d", code)

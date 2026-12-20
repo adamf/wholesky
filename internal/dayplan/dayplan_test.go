@@ -149,17 +149,25 @@ func TestRotationsPassDelayOnAndCrewsTimeOut(t *testing.T) {
 }
 
 // On a recorded day the record is the plan: its delays stand, a flight the
-// record blames on the national airspace or the weather gets the slot that
-// explains it, and nothing new is cancelled.
+// record blames on the national airspace or the weather gets the cause
+// that explains it, and nothing new is cancelled. 5 flights held together
+// are a regulation, and each has a calculated take-off time. A flight
+// held on its own has its minutes and its cause, and no regulation.
 func TestRecordedDayReadsItsSlotsFromTheCauses(t *testing.T) {
 	day := time.Date(2025, 11, 26, 0, 0, 0, 0, time.UTC)
-	m := &world.Manifest{Replay: &world.Replay{Source: "bts"}, Airports: []world.Airport{{IATA: "JFK", ICAO: "KJFK"}},
+	m := &world.Manifest{Replay: &world.Replay{Source: "bts"}, Airports: []world.Airport{{IATA: "JFK", ICAO: "KJFK"}, {IATA: "BOS", ICAO: "KBOS"}},
 		Carriers: []world.Carrier{{Designator: "B6", Hub: "JFK"}},
 		Flights: []world.Flight{
 			{Carrier: "B6", Number: "0100", From: "BOS", To: "JFK", DepMin: 900, ArrMin: 975, Tail: "N1", Actual: &world.Actual{DepDelay: 40, ArrDelay: 35, Weather: 30, NAS: 10}},
 			{Carrier: "B6", Number: "0101", From: "JFK", To: "BOS", DepMin: 1020, ArrMin: 1095, Tail: "N1", Actual: &world.Actual{DepDelay: 20, ArrDelay: 15, Carrier: 20}},
 			{Carrier: "B6", Number: "0102", From: "BOS", To: "JFK", DepMin: 1200, ArrMin: 1275, Tail: "N2", Actual: &world.Actual{Cancelled: true, CancelCode: "B"}},
+			// Held on its own into BOS in the morning, for the airspace.
+			{Carrier: "B6", Number: "0120", From: "JFK", To: "BOS", DepMin: 600, ArrMin: 675, Actual: &world.Actual{DepDelay: 25, ArrDelay: 25, NAS: 25}},
 		}}
+	// 4 more arrivals that the weather held into JFK in the afternoon.
+	for i := 0; i < 4; i++ {
+		m.Flights = append(m.Flights, world.Flight{Carrier: "B6", Number: pad(110 + i), From: "BOS", To: "JFK", DepMin: 910 + 10*i, ArrMin: 985 + 10*i, Actual: &world.Actual{DepDelay: 20, ArrDelay: 20, Weather: 20}})
+	}
 	p := Build(m, day, nil)
 	if !p.Replay {
 		t.Fatal("a replay")
@@ -174,8 +182,47 @@ func TestRecordedDayReadsItsSlotsFromTheCauses(t *testing.T) {
 	if c := p.Of(m.Flights[2]); !c.Cancelled || c.Code != "B" {
 		t.Errorf("recorded cancellation: %+v", c)
 	}
-	if p.Summary.Cancelled != 1 || p.Summary.Regulations != 1 || p.Summary.Slotted != 1 || len(p.Weather) != 0 {
+	if d := p.Of(m.Flights[3]); d.ATFM != 25 || d.Cause == nil || d.Cause.IATA != "83" || d.Regulation != "" || d.CTOT != 0 || d.DepDelay != 25 {
+		t.Errorf("an arrival held on its own: %+v", d)
+	}
+	// 5 flights for 30+4*20 minutes in the regulation, and 1 for 25 outside it.
+	if p.Summary.Cancelled != 1 || p.Summary.Regulations != 1 || p.Summary.Slotted != 6 || p.Summary.SlotDelayMin != 135 || len(p.Weather) != 0 {
 		t.Errorf("summary %+v", p.Summary)
+	}
+	_, regs, _ := p.Picture()
+	// Its flights were due at 1615 to 1655: the window is 1600 to 1700.
+	if len(regs) != 1 || regs[0].Name != "KJFKA26A" || !regs[0].Recorded || regs[0].Flights != 5 || regs[0].DelayMin != 110 || regs[0].Start != 16*60 || regs[0].End != 17*60 {
+		t.Errorf("the regulations of the record: %+v", regs)
+	}
+}
+
+// The record can hold flights into 1 airport in 1 part of the day for 2
+// causes. They are 2 regulations, and each has a name of its own: the
+// operations centre lists a regulation by its name.
+func TestTwoCausesAtOneAirportAreTwoRegulations(t *testing.T) {
+	day := time.Date(2025, 11, 26, 0, 0, 0, 0, time.UTC)
+	m := &world.Manifest{Replay: &world.Replay{Source: "bts"}, Airports: []world.Airport{{IATA: "JFK", ICAO: "KJFK"}},
+		Carriers: []world.Carrier{{Designator: "B6", Hub: "JFK"}}}
+	for i := 0; i < 5; i++ {
+		m.Flights = append(m.Flights,
+			world.Flight{Carrier: "B6", Number: pad(110 + i), From: "BOS", To: "JFK", DepMin: 910 + 10*i, ArrMin: 985 + 10*i, Actual: &world.Actual{DepDelay: 20, ArrDelay: 20, Weather: 20}},
+			world.Flight{Carrier: "B6", Number: pad(210 + i), From: "DCA", To: "JFK", DepMin: 915 + 10*i, ArrMin: 990 + 10*i, Actual: &world.Actual{DepDelay: 30, ArrDelay: 30, NAS: 30}})
+	}
+	p := Build(m, day, nil)
+	_, regs, _ := p.Picture()
+	if len(regs) != 2 || regs[0].Name == regs[1].Name {
+		t.Fatalf("2 causes at JFK in the afternoon: %+v", regs)
+	}
+	byName := map[string]Regulation{}
+	for _, r := range regs {
+		byName[r.Name] = r
+	}
+	for _, f := range m.Flights {
+		a := p.Of(f)
+		r, ok := byName[a.Regulation]
+		if !ok || a.Cause == nil || r.Cause.String() != a.Cause.String() || r.Flights != 5 {
+			t.Errorf("%s is in %q for %v, and that regulation is %+v", Key(f), a.Regulation, a.Cause, r)
+		}
 	}
 }
 
