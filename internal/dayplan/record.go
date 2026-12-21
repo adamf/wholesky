@@ -159,6 +159,15 @@ func (p *Plan) recordedTurn(prev, f world.Flight, turn int) int {
 	return min(turn, (f.DepMin+r.DepDelay)-(prev.ArrMin+rp.ArrDelay))
 }
 
+// landsLater says a recorded leg's arrival changed. On a recorded day a
+// leg has a time in the air of its own, and its arrival can move when
+// its departure does not. On a day that is not a record a leg lands as
+// late as it leaves once its tail is worked, so its departure says all.
+func (p *Plan) landsLater(f world.Flight, was Flight, pf *Flight) bool {
+	_, recorded := p.rec[Key(f)]
+	return recorded && was.ArrDelay != pf.ArrDelay
+}
+
 // changed says the day has one of these legs at other times than the
 // record does.
 func (p *Plan) changed(legs []world.Flight, idx []int) bool {

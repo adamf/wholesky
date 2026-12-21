@@ -140,7 +140,7 @@ its messages, records and queues.
 **Agents**: agents use the same HTTP API, with JSON requests and responses.
 
 ```
-GET  /world.json                         the clock, the pace, a hold on the clock, the seats held
+GET  /world.json                         the clock, the pace and the pace that was asked, a hold on the clock, the seats held
 GET  /carriers.json                      the lobby
 POST /carrier/{XX}/take                  {"holder", "kind": "person" | "model", "model"} → {"seat", "token"}
 POST /carrier/{XX}/release               X-Seat-Token

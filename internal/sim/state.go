@@ -92,6 +92,10 @@ type savedEconomy struct {
 	Hedges map[string][]fuel.Hedge `json:"hedges,omitempty"`
 	// Books is each carrier's money across days and its orders.
 	Books map[string]*growth.Book `json:"books,omitempty"`
+	// Overheads is each carrier's rate for the staff and the overheads
+	// that the world does not model, in cents a seat-mile. It is set
+	// once, so a restart must not work it out again.
+	Overheads map[string]float64 `json:"overheads,omitempty"`
 }
 
 type savedWorld struct {
@@ -229,6 +233,12 @@ func (s *Sim) snapshot() worldState {
 				cp.Days = append([]growth.Day(nil), b.Days...)
 				cp.Orders = append([]growth.Order(nil), b.Orders...)
 				se.Books[code] = &cp
+			}
+		}
+		if len(e.overhead) > 0 {
+			se.Overheads = map[string]float64{}
+			for code, rate := range e.overhead {
+				se.Overheads[code] = rate
 			}
 		}
 		e.mu.Unlock()
@@ -425,6 +435,14 @@ func (s *Sim) restoreState(ctx context.Context) {
 					b.Orders[i].Flying = int64(b.Orders[i].Due) <= st.Economy.Day
 				}
 				e.books[code] = b
+			}
+		}
+		for code, rate := range st.Economy.Overheads {
+			if _, ok := e.fleets[code]; ok {
+				if e.overhead == nil {
+					e.overhead = map[string]float64{}
+				}
+				e.overhead[code] = rate
 			}
 		}
 		e.mu.Unlock()

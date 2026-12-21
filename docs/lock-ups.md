@@ -138,6 +138,62 @@ the wall, so each run flew a different part of the day.
 In the last run the loop also stood once for 33 seconds in the middle of
 the day, with the clock running: see below.
 
+## The pace gives way to the messages
+
+The search left one item open that a later day closed: at 360 times real
+time this world sent more than its links carried. The carriers of a
+large world then send some thousands of messages a second. A link whose
+queue is full refuses the next message, and the message goes to the dead
+letter queue. In the search's last run 36 links were closed and 33,929
+messages went to the dead letter queue. On 20 December 2026 the 5
+carriers of `thanksgiving.json` did the same at 180 and 360 times: the
+log had 697,416 warnings of a link that was not read and 25,979 lines of
+dead letters, and a carrier's scorecard had 24,619 bags mishandled. At
+30 times real time the world had none of them.
+
+6 trials on that day found 2 causes and the rule for each.
+
+- **A flight's own messages were late.** A carrier's check-in desk, its
+  sortation system and its departure control send each other the bag
+  messages and the report of the hold. The timetable puts the report 2
+  minutes before the door closes. At 360 times real time the 2 steps
+  are in 1 turn of the day's loop, and the door closed before the
+  report came back: 45,390 bags of 4,063 flights were left behind, with
+  no link full. The sortation system now waits for the bag messages,
+  and the door waits for the report, each for 3 seconds of real time at
+  most.
+- **The pace was more than the world could carry.** The world now
+  measures 4 times a second how late the carriers' own messages are. It
+  also reads the depth of its fullest link from jetway, and the count
+  of refused messages. When the messages are 1 minute of the day late,
+  or a link fills, the world halves its pace. After each second on time
+  it takes back a fortieth of the pace that the operator set. At 30
+  times real time it does not go slower, and it holds the clock. The
+  line under the bar of each page gives the pace and the pace that the
+  operator set.
+
+| Trial at 360 times real time | Messages refused | Bags mishandled |
+| --- | --- | --- |
+| Before | 25,979 dead letters | 24,619 at 1 carrier |
+| The clock held at a link a quarter full | 37,187 | 47,156 at 1 carrier |
+| Held at a depth in proportion to the pace | 0 | 45,390 in 4,063 flights |
+| The desks wait for their messages | 0 | 7,725 in 5,346 flights |
+| Held when the messages are late | 0 | 4,508 in 9,400 flights |
+| The pace halved, and a quarter taken back each second | 0 | 1,924 in 7,534 flights |
+| The pace halved, and a fortieth taken back each second | 0 | 0 in 3,317 flights |
+
+Each count of flights is of the flights that the trial flew. In the
+last trial the operator set 360 times and the world flew the evening
+bank, with 2,000 aircraft in the air, at 60 to 130 times. The bags that
+it lost after those flights were in the hours on each side of midnight,
+and a control at 30 times real time lost them too: see the item on
+departures before 03:00 in [known-defects.md](known-defects.md).
+
+The trials also found 3 faults in jetway, which are fixed there. Its
+gateway sent each missing bag file to the dead letter queue, 11,900 in
+1 evening. Its parser refused a ticket list that its own builder had
+folded. Its paginator ended a part between a name and its fold.
+
 ## What is open
 
 - **A projection or a trial takes more than a minute on a large
@@ -160,23 +216,6 @@ the day, with the clock running: see below.
   against the duty limits. Under this load the turn took up to 100
   seconds. The clock now waits for it, so no flight is lost, and the
   line under the bar says what the loop is at.
-- **At 360 times real time this world sends more than its links carry.**
-  When the day flies as it should, the carriers of this world send some
-  thousands of messages a second, and the links to the switch refuse
-  what they cannot take: the message goes to the dead letter queue, and
-  a link that does not drain in 30 seconds is closed and made again. In
-  the last run 36 links were closed and 33,929 messages went to the dead
-  letter queue. What the day's loop sends itself waits for such a link:
-  1 turn of the loop took 33 seconds, with the clock running, and the
-  flights of the minutes it passed over did not leave. The log and the
-  line under the bar said so. This search did not run the world under
-  load at the pace a person plays at, 30 to 60 times real time, where it
-  sends a tenth as much. On 20 December 2026 the 5 carriers of
-  `thanksgiving.json` did the same with no load from pages: at 180 and
-  360 times real time, with 800 to 2,700 aircraft in the air, the log
-  had 697,416 warnings of a link that was not read, 8,000 a second, and
-  25,979 lines of dead letters, and a carrier's scorecard had 24,619
-  bags mishandled. At 30 times it had none of them through a whole day.
 - **Each flight's ground steps run on a goroutine of their own, with no
   bound.** When a store was slow they grew to 12,000. With the stores
   fixed they stay in the hundreds, and nothing limits them.

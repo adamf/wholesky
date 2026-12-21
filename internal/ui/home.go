@@ -25,9 +25,12 @@ const HeldJS = `
       s.textContent="The day's loop has stood for "+Math.round(w.behind_seconds)+" seconds";
       el.append(s, document.createTextNode(" at: "+(w.behind_at||"")+". No flight leaves until it goes on."+(w.hold?" The clock is held meanwhile.":" The clock runs meanwhile.")));
       el.style.display="block"; return; }
+    if(!w.hold && w.pace_asked){ el.replaceChildren(); var a=document.createElement("b"); a.textContent="The pace is "+w.warp+" times real time, of the "+w.pace_asked+" asked";
+      el.append(a, document.createTextNode(". At a faster pace the airlines' own messages were late, and a flight whose messages are late leaves its bags behind. The world takes the pace back as the messages come on time.")); el.style.display="block"; return; }
     if(!w.hold){ el.style.display="none"; return; }
     var h=w.hold, n=Number(h.passengers||0).toLocaleString();
     el.replaceChildren(); var b=document.createElement("b"); b.textContent="The clock is held at "+hm(w.pos)+"z";
+    if(h.links){ el.append(b, document.createTextNode(" while the world is "+h.why+". It goes on at "+h.resume+" times real time when they are home.")); el.style.display="block"; return; }
     el.append(b, document.createTextNode(" while the world is "+h.why+": "+h.done+" of "+h.carriers+" airlines, "+n+" passengers. "+(h.resume>0?"It goes on at "+h.resume+" times real time when they are written.":"It stays stopped when they are written, until a pace is set.")));
     el.style.display="block"; }).catch(function(){}); }
   tick(); setInterval(tick, 5000); })();

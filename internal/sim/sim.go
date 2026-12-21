@@ -85,6 +85,34 @@ var gdsSlots = []struct{ Designator, City, Name string }{
 	{"1P", "ATL", "gds papa"},
 }
 
+// switchLinks says which of the other systems the switch has a link for:
+// how many shards of the other networks, and which distribution systems.
+// A link that nothing dials reads as a link that is down. A world on one
+// machine has 1 shard and the distribution systems that it starts. A
+// core's regions and distribution systems are on other machines: each
+// shard can be dialled, and the systems are the ones the deployment
+// names, or every one when it names none.
+func switchLinks(opts Options) (shards int, slots []struct{ Designator, City, Name string }) {
+	if !opts.NoGDS {
+		n := opts.GDSCount
+		if n <= 0 || n > len(gdsSlots) {
+			n = len(gdsSlots)
+		}
+		return 1, gdsSlots[:n]
+	}
+	if len(opts.GDSList) == 0 {
+		return networkShards, gdsSlots
+	}
+	for _, slot := range gdsSlots {
+		for _, d := range opts.GDSList {
+			if d == slot.Designator {
+				slots = append(slots, slot)
+			}
+		}
+	}
+	return networkShards, slots
+}
+
 func gdsAddress(slot struct{ Designator, City, Name string }) string {
 	return slot.City + "DD" + slot.Designator
 }
@@ -437,6 +465,8 @@ type Sim struct {
 	rev revDesk
 	// runs is the run in progress and the runs before it (runs.go).
 	runs runDesk
+	// links is the world's watch on its message links (links.go).
+	links linkWatch
 	// ledgerFilled says the fill has just counted the carriers' books
 	// into the ledger, so the rebuild that follows need not read them.
 	ledgerFilled atomic.Bool
@@ -1744,6 +1774,9 @@ func (s *Sim) SetWarp(w int) error {
 	// under the hold.
 	s.hold.mu.Lock()
 	defer s.hold.mu.Unlock()
+	// A pace that the operator sets is the pace asked from here on: the
+	// watch on the messages starts again from it (links.go).
+	s.links.asked.Store(0)
 	if s.hold.active {
 		s.hold.state.Resume = w
 		s.log.Info("chaos: warp set for the end of the hold", "warp", w)
@@ -1843,6 +1876,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 	// the carriers bill each other for the codeshare coupons.
 	s.Settle(ctx)
 	s.Bill(ctx)
+	s.setOverheads()
 	// The loop says when it turns, and the world says when it does not
 	// (behind.go). The clock is let go when the loop is about to turn,
 	// and not when the books are in: the ledger, the settlement and the
@@ -1855,6 +1889,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
 	go s.watchLoop(ctx)
+	go s.watchLinks(ctx)
 	for {
 		select {
 		case <-ctx.Done():
@@ -3241,7 +3276,8 @@ func buildSwitch(ctx context.Context, m *world.Manifest, opts Options, k, n int,
 		cfg.Peers[len(cfg.Peers)-1].Token = linkToken(linkSecretOf(opts), c.Designator)
 	}
 	// The other networks: a datalink provider and an ANSP per region shard.
-	for shard := 0; shard < networkShards; shard++ {
+	shards, slots := switchLinks(opts)
+	for shard := 0; shard < shards; shard++ {
 		cfg.Peers = append(cfg.Peers, config.Peer{
 			Name: dspPeer(shard), TTYAddress: dspAddress(shard), Format: "typeb",
 			Egress: viaTrunk(0),
@@ -3261,7 +3297,7 @@ func buildSwitch(ctx context.Context, m *world.Manifest, opts Options, k, n int,
 			Egress: viaTrunk(0),
 		})
 	}
-	for _, slot := range gdsSlots {
+	for _, slot := range slots {
 		addPeer(slot.Designator, gdsAddressIn(gdsCityOf(opts), slot), "typeb", 0)
 	}
 	// The trunks. The first switch accepts each later switch's link; a
@@ -4174,6 +4210,7 @@ func (s *Sim) wrapDay(ctx context.Context) bool {
 		s.rebuildLedger(ctx)
 		s.Settle(ctx)
 		s.Bill(ctx)
+		s.setOverheads()
 	}()
 	return false
 }

@@ -254,10 +254,14 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			sc.Costs["labour"] = wc.Grievances
 		}
 	}
+	// seatMiles is the day as scheduled: the staff and the overheads that
+	// the world does not model are charged by it (overheads.go).
+	var seatMiles float64
 	for _, f := range w.s.Flights[code] {
 		fate := w.s.fate.Of(f)
 		sc.Flights++
 		booked, seats := w.booked(f)
+		seatMiles += float64(seats) * float64(f.KM) * milesPerKM
 		sc.Revenue += w.s.legRevenue(f)
 		status := w.flightStatus(f, fate, pos)
 		if fate.ATFM > 0 {
@@ -382,6 +386,7 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		rent, own := e.fixedCosts(code, share)
 		sc.Costs["aircraft rent"] += rent
 		sc.Costs["aircraft ownership"] += own
+		sc.Costs["staff and overheads"] += w.s.overheadFor(code, seatMiles, share)
 		sc.Costs["fuel hedges"] -= e.hedgeResult(code, share)
 		sc.Costs["fuel hedges"] += e.premiumsToday(code)
 	}

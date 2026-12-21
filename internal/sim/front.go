@@ -65,6 +65,16 @@ type WorldView struct {
 	// flight leaves while it stands (behind.go).
 	Behind   float64 `json:"behind_seconds,omitempty"`
 	BehindAt string  `json:"behind_at,omitempty"`
+	// PaceAsked is the pace that the operator set, while the world flies
+	// a slower one because its messages were late at that pace
+	// (links.go). PaceSlows is how many times the pace gave way,
+	// LinkHolds how many times the clock was held for the messages, and
+	// Refused the messages that a full link refused. A world at a pace
+	// that it can carry has none of them.
+	PaceAsked int    `json:"pace_asked,omitempty"`
+	PaceSlows uint64 `json:"pace_slows,omitempty"`
+	LinkHolds uint64 `json:"link_holds,omitempty"`
+	Refused   uint64 `json:"messages_refused,omitempty"`
 	// Carriers, Flights and Airports count what the world flies in a day.
 	// Codes is its carriers, the one with the most flights first.
 	Carriers int      `json:"carriers"`
@@ -111,6 +121,8 @@ func (s *Sim) World() WorldView {
 	if d, at := s.Behind(now); d > 0 {
 		v.Behind, v.BehindAt = d.Seconds(), at
 	}
+	v.PaceAsked, v.PaceSlows = int(s.links.asked.Load()), s.links.slows.Load()
+	v.LinkHolds, v.Refused = s.links.holds.Load(), s.links.turned.Load()
 	if s.econ != nil {
 		_, date := s.Day()
 		v.Date = date.Format("2 January 2006")

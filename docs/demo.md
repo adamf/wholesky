@@ -20,9 +20,10 @@ The world writes each flight's bookings before it flies anything. That
 takes about 50 seconds, the clock waits, and each page says so. Open
 `http://127.0.0.1:8090/` when the log says that the clock runs again.
 
-Keep the world at 30 times real time or slower while its aircraft are
-in the air. At 180 times and more a world of this size sends more
-messages than its links carry, and the scorecards are wrong after it.
+Show the world at 30 times real time. A faster pace is safe: when the
+airlines' own messages come late, the world slows to the pace that it
+can carry, and the line under the bar says so. On this machine a pace
+of 360 times is flown at 60 to 130 times in the busy hours.
 
 ## The walk
 
@@ -112,7 +113,10 @@ Say these before they do. Each is in
   season.
 - A day's revenue is on the scorecard from 00:00, and its costs come as
   the flights fly. Read the profit at the end of the day.
-- A day's margin is 43 to 48 %. Read it against another carrier's.
+- A day's margin is higher than an airline's year: 22 to 24 % for the 3
+  network carriers and 36 % for Southwest. This day is the busiest of
+  the year, and each carrier pays for its staff and its overheads at a
+  rate from Form 41 for 2019.
 - A cancelled flight does not stop the aircraft's later flights.
 - The seats sold before the day are moved to another flight only when a
   distribution system holds the booking.

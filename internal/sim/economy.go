@@ -46,6 +46,9 @@ type economy struct {
 	hedges map[string][]fuel.Hedge                  // carrier
 	burn   map[string]float64                       // carrier -> gallons a day as scheduled
 	books  map[string]*growth.Book                  // carrier -> its money across days
+	// overhead is each carrier's rate for the staff and the overheads
+	// that the world does not model, in cents a seat-mile (overheads.go).
+	overhead map[string]float64
 }
 
 // groundHandling is what a handler charges for a turnaround, in dollars:

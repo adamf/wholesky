@@ -27,8 +27,8 @@ for it.
 A fourth pass on 20 December 2026 was a day flown with a person and 2
 models in seats, to make a page of screens and stories. It found 12
 items. The owner asked for the page, and then for each item to be
-fixed. They are at the end of the fixed list, and the part *Open: a day
-with seats* has what is left of them.
+fixed. They are at the end of the fixed list, with 5 more that the
+fixes found on the way.
 
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
@@ -267,13 +267,65 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   script does not go round that. It now says so, and says how the
   session can seat a model as a subagent: `skyagent -http` serves the
   seat's tools as plain HTTP for a model that has a shell.
+- **The console showed a baggage message or a movement message as
+  unknown.** jetway's console decoded each Type B message as a
+  reservations message. A BSM or an MVT that the systems had applied
+  read "AIRIMP unknown", with a warning for each line. The console now
+  uses the codec of the message's family (jetway v0.1.115).
+- **The console's booking form listed flights that are not in the
+  world.** It had jetway's sample schedule: BA0175 LHR to JFK and 9
+  others. A node with no sample carriers now lists the flights that it
+  holds availability for, and takes a flight that is typed.
+- **The switch of a healthy world showed links that were down.** A
+  world of 5 carriers and 3 distribution systems read "16 links, 11 up,
+  5 down". The switch kept the links of a second region's datalink
+  provider, control centre and border agency, and of the 2 distribution
+  systems that the world did not start. A world on one machine has no
+  second region. Its switch now has the links that something dials: 11
+  of 11 up.
+- **A day's margin was 43 to 48 %.** The carriers' revenue for a
+  seat-mile was near what the airlines report, and their cost was two
+  thirds of it. The world priced what it flies and nothing else: no
+  staff but crews and handlers, and no overheads. A line of the
+  scorecard now carries them, at a rate from Form 41 for 2019 by kind of
+  carrier and by haul. [business.md](business.md) has the table and the
+  rule. The same day now ends at 22 to 24 % for the 3 network carriers
+  and 36 % for Southwest. It is the busiest day of the year, and the
+  fares are of a later year than the costs.
+- **A pace of 180 times real time or more lost messages and bags.** The
+  links refused what they could not carry, and the door of a flight
+  closed before the report of its hold was home. The desks now wait for
+  their own messages, and the world slows its pace when those messages
+  are late. [lock-ups.md](lock-ups.md) has the 6 trials. At a pace of
+  360 times set by the operator, the evening bank of the recorded day
+  flew at 60 to 130 times with no message refused and no bag lost.
+- **Each missing bag file went to the dead letter queue.** jetway's
+  gateway has the codec for a bag office's files and did not use it. A
+  carrier's log had an error for each bag that was left behind: 11,900
+  in 1 evening. The gateway now files them (jetway v0.1.117).
+- **A ticket list with a long name was refused.** jetway folds a long
+  name item onto 2 lines, and its parser for the ticket list and the
+  final sales message did not read the fold. Its paginator could also
+  end a part between the 2 lines. Both are fixed (jetway v0.1.117 and
+  v0.1.118).
+- **An event's answer counted carriers that the world does not fly.**
+  The recorded schedule has every carrier of the day, and a world flies
+  some of them. Weather at ORD answered "114 flights changed across 9
+  carriers" in a world of 5. The answer now counts the world's own.
+- **A test of cancellations counted too soon.** It counted an
+  announcement when the announcement began. On the test runner, 2 of 209
+  cancelled flights were not yet closed for sale at the count. The test
+  now waits for the count to hold.
 
 ## Open: the day and its clock
 
 - **Departures before 03:00.** Their ground story starts the evening
   before. Midnight then purges the book and writes the new day's, in the
   middle of their check-in. 3,623 flights in `thanksgiving.json` leave
-  before 03:00. Reported.
+  before 03:00. Seen on 20 December 2026: at 30 times real time, the 579
+  flights that left between 01:24 and 02:14 of a second day left 473
+  bags behind. A day that starts with the world has none: the first
+  evening of the same world lost no bag in 3,317 flights.
 - **A restart does not give back the same day.** Crews start again at
   day 0. Cancellations that were announced are lost. A midnight that
   passes while the process is down is skipped. The selling date of a
@@ -296,26 +348,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   removes the other leg's bag tags, and an aircraft report can land on
   the wrong leg. 3,723 flight numbers in `thanksgiving.json` fly more
   than 1 leg. `world.json` has none. Reported by 3 reviewers.
-
-## Open: a day with seats
-
-These are from the run of 20 December 2026. Each was seen in the run.
-
-- **The console shows a baggage message or a movement message as
-  unknown.** jetway's console decodes each Type B message as a
-  reservations message. A BSM or an MVT that the systems applied reads
-  "AIRIMP unknown", with a warning for each line.
-- **The console's booking form lists flights that are not in the
-  world.** It has jetway's sample schedule: BA0175 LHR to JFK and 9
-  others.
-- **The switch of a healthy world shows links that are down.** A world
-  of 5 carriers and 3 distribution systems reads "16 links, 11 up, 5
-  down". 2 of the 5 are the distribution systems that the world did not
-  start. The other 3 are not traced.
-- **A day's margin is 43 to 48 %.** That is the margin of the 4 large
-  carriers of `thanksgiving.json` at the end of the day. An airline
-  earns less than 10 %. The cause is not traced. Read a margin against
-  another carrier's and not against an airline's.
 
 ## Open: cancellations and recovery
 

@@ -703,16 +703,28 @@ func TestNoCancellationOutlivesItsDay(t *testing.T) {
 	// for sale. The plan does not hold all that were cancelled above: a
 	// reserve crew takes some of the flights that had none, and how many
 	// is drawn from the date. On 15 November it is 10 of the 215.
+	//
+	// An announcement is counted when it begins, and it closes the flight
+	// for sale some messages later: settle can return with the last ones
+	// on their way. On a runner of 4 processors under the race detector, 2
+	// of 209 were. The count is taken again until it holds, for 30 seconds
+	// at most.
 	held, planned, open := 0, 0, ""
-	for _, f := range all {
-		if !s.fate.Of(f).Cancelled {
-			continue
+	for until := time.Now().Add(30 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+		held, planned, open = 0, 0, ""
+		for _, f := range all {
+			if !s.fate.Of(f).Cancelled {
+				continue
+			}
+			planned++
+			if forSale(t, s.Tenants[f.Carrier], f, day) == avail.Closed {
+				held++
+			} else if open == "" {
+				open = f.Carrier + f.Number + " from " + f.From
+			}
 		}
-		planned++
-		if forSale(t, s.Tenants[f.Carrier], f, day) == avail.Closed {
-			held++
-		} else if open == "" {
-			open = f.Carrier + f.Number + " from " + f.From
+		if held == planned || time.Now().After(until) {
+			break
 		}
 	}
 	if planned < cancelledDay1/2 {

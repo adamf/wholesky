@@ -605,7 +605,7 @@ func (p *Plan) Replan(m *world.Manifest, carrier, tail string) []world.Flight {
 			continue
 		}
 		b := before[Key(f)]
-		if b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve || b.Reason != pf.Reason {
+		if b.DepDelay != pf.DepDelay || p.landsLater(f, b, pf) || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve || b.Reason != pf.Reason {
 			changed = append(changed, f)
 		}
 	}

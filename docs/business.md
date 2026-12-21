@@ -69,6 +69,35 @@ from the tail number, and every machine therefore agrees. The scorecard
 charges rent or ownership cost for each hour of the day, and maintenance
 for each block hour flown.
 
+## Staff and overheads that the world does not model
+
+The scorecard prices what the world flies: fuel, crews, maintenance,
+airports, airspace, the handler at the gate, the aircraft and the cost
+of each sale. An airline also pays the people who are not crews or
+handlers, and for catering, insurance, computers and offices. The world
+has no model of them. One line of the scorecard, *staff and overheads*,
+carries them.
+
+| Item | Source | Kind |
+| --- | --- | --- |
+| A carrier's cost other than fuel for an equivalent seat-mile: 11.24 cents for a network carrier, 8.03 for a hybrid carrier, 5.34 for an ultra-low-cost carrier | Form 41 for 2019, from the table of the MIT Airline Data Project | Published |
+| The haul of an equivalent seat-mile: 1,152 miles. A cost for a seat-mile at another haul is the figure times the square root of 1,152 over the haul | The same table | Published |
+| A carrier whose aircraft have fewer than 100 seats on average is regional and has no such line | The table has no regional carriers | Estimate |
+
+The simulator sets the rate once for each carrier, from the plan of its
+first day. The rate is the table's figure at the carrier's haul, less
+the cost of the world's own models for a seat-mile of that plan. The
+day pays the rate for each seat-mile scheduled, by the hour, flown or
+not. The rate does not change when a seat lowers another cost. On the
+recorded day the rates are 3.6 to 4.4 cents a seat-mile for the 3
+network carriers and 1.9 cents for Southwest. Before this line a day of
+those carriers ended with margins of 43 to 48 %. With it the same day
+ends at 22 to 24 % for the 3 network carriers and 36 % for Southwest.
+
+The year of the figures is 2019, as for the world's other Form 41
+figures, and the fares are of a later year. A recorded day's margin is
+therefore higher than the airline's own.
+
 ## Airports
 
 `internal/airport` holds what an airport costs and what it constrains.

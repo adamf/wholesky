@@ -129,10 +129,13 @@ type Tenant struct {
 
 	// DCS is this carrier's departure control, fed through the gateway's
 	// Ground seam; the rest of the ground side is in ground.go.
-	DCS          *dcs.Station
-	groundMu     sync.Mutex
-	sortation    map[string]map[string]bool // flight/date -> tags the sortation system holds
-	boarded      map[string]int             // flight/date -> boarded count at close
+	DCS       *dcs.Station
+	groundMu  sync.Mutex
+	sortation map[string]map[string]bool // flight/date -> tags the sortation system holds
+	// wires counts what the carrier's own desks have sent each other for
+	// each departure, and what has arrived (wire.go).
+	wires        map[string]*wire
+	boarded      map[string]int // flight/date -> boarded count at close
 	arrivals     map[dcs.Kind]int
 	cancelled    map[string]cancelMark // flight/date/board -> the day's cancellation
 	flightsByNum map[string]world.Flight

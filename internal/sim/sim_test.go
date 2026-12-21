@@ -706,31 +706,10 @@ func TestGroundStoryFromNameListToLoadsheet(t *testing.T) {
 		if !strings.Contains(string(bsm.Raw), ".N/0") || !strings.Contains(string(bsm.Raw), f.From+"KB"+c.Designator) {
 			t.Errorf("the BSM carries no licence plate or went to the wrong desk:\n%s", bsm.Raw)
 		}
-		// Every passenger with bags has a BSM of their own, and the
-		// sortation system must have heard them all before it reports:
-		// in the timetable that is an hour later, here it is a moment.
-		tagged := 0
-		for _, p := range fl.Passengers {
-			if len(p.Bags) > 0 {
-				tagged++
-			}
-		}
-		for wait := time.Now().Add(20 * time.Second); ; {
-			heard := 0
-			msgs, _ := tn.Store.ListMessages(ctx, store.MessageFilter{Limit: 10000})
-			for _, msg := range msgs {
-				if strings.HasPrefix(msg.Kind, "BSM/") && msg.Direction == store.Inbound {
-					heard++
-				}
-			}
-			if heard >= tagged {
-				break
-			}
-			if time.Now().After(wait) {
-				t.Fatalf("sortation heard %d of %d bag messages", heard, tagged)
-			}
-			time.Sleep(50 * time.Millisecond)
-		}
+		// Every passenger with bags has a BSM of their own. The sortation
+		// system waits for each of them before it reports: in the
+		// timetable the report is half an hour later, and here it is a
+		// moment. The test does not wait for them.
 	}
 	if err := tn.CloseCheckIn(ctx, f, day); err != nil {
 		t.Fatalf("CloseCheckIn: %v", err)
@@ -742,21 +721,9 @@ func TestGroundStoryFromNameListToLoadsheet(t *testing.T) {
 		t.Fatalf("ReportBags: %v", err)
 	}
 	// The report crosses the wire to the airport before the door closes on
-	// it: two minutes apart in the timetable, a moment here.
-	loaded := func() bool {
-		fl, _ := tn.DCS.Flight(key)
-		for _, p := range fl.Passengers {
-			for _, b := range p.Bags {
-				if p.Status == dcs.StatusBoarded && !b.Loaded {
-					return false
-				}
-			}
-		}
-		return true
-	}
-	for wait := time.Now().Add(40 * time.Second); !loaded() && time.Now().Before(wait); {
-		time.Sleep(50 * time.Millisecond)
-	}
+	// it: 2 minutes apart in the timetable, a moment here. The door waits
+	// for it, and the test does not. At 360 times real time the 2 fell in
+	// one turn of the day's loop, and the door left each bag behind.
 	if err := tn.Close(ctx, f, day); err != nil {
 		t.Fatalf("Close: %v", err)
 	}

@@ -67,7 +67,10 @@ func TestSubscribeLeavesNoEmptyTables(t *testing.T) {
 // whether the browser's token still holds it. A page then marks an open
 // decision for the person whose seat it is, and for nobody else.
 func TestTheBarLearnsOfAnOpenDecision(t *testing.T) {
-	reg := New(300 * time.Millisecond)
+	// The decision of this test stays open until the test ends.
+	reg := New(time.Minute)
+	ctx, cancel := context.WithCancel(context.Background())
+	defer cancel()
 	s := &Server{Reg: reg}
 	mux := http.NewServeMux()
 	s.Routes(mux)
@@ -114,9 +117,9 @@ func TestTheBarLearnsOfAnOpenDecision(t *testing.T) {
 	if code := post(`{"department":"ops"}`); code != http.StatusBadRequest {
 		t.Errorf("a request that says neither manual nor ask_from answered %d", code)
 	}
-	go reg.Ask(context.Background(), Decision{Carrier: "UA", Department: "ops", Title: "an aircraft has gone technical", Options: []Option{{Key: "substitute"}}})
+	go reg.Ask(ctx, Decision{Carrier: "UA", Department: "ops", Title: "an aircraft has gone technical", Options: []Option{{Key: "substitute"}}})
 	var n float64
-	for i := 0; i < 50 && n == 0; i++ {
+	for i := 0; i < 2000 && n == 0; i++ {
 		time.Sleep(5 * time.Millisecond)
 		n, _ = ask(token)
 	}

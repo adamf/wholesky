@@ -240,7 +240,7 @@ func (p *Plan) Inject(m *world.Manifest, cells []Cell, stops []GroundStop, now i
 	touched := map[string]world.Flight{}
 	for _, f := range m.Flights {
 		b, ok := before[Key(f)]
-		if pf := p.Flights[Key(f)]; ok && f.Tail != "" && (b.ATFM != pf.ATFM || b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay) {
+		if pf := p.Flights[Key(f)]; ok && f.Tail != "" && (b.ATFM != pf.ATFM || b.DepDelay != pf.DepDelay || p.landsLater(f, b, pf)) {
 			touched[f.Carrier+"/"+f.Tail] = f
 		}
 	}
@@ -259,7 +259,7 @@ func (p *Plan) Inject(m *world.Manifest, cells []Cell, stops []GroundStop, now i
 	for _, f := range m.Flights {
 		b, ok := before[Key(f)]
 		pf := p.Flights[Key(f)]
-		if ok && pf != nil && (b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve) {
+		if ok && pf != nil && (b.DepDelay != pf.DepDelay || p.landsLater(f, b, pf) || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve) {
 			changed = append(changed, f)
 		}
 	}

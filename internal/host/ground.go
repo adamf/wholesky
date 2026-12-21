@@ -263,6 +263,7 @@ func (t *Tenant) Baggage(ctx context.Context, m *baggage.Message, origin typeb.A
 	}
 	switch m.Kind {
 	case baggage.KindBSM:
+		t.bagMessageHome(m)
 		key := m.Outbound.Flight + "/" + m.Outbound.Date
 		t.groundMu.Lock()
 		defer t.groundMu.Unlock()
@@ -289,6 +290,8 @@ func (t *Tenant) Baggage(ctx context.Context, m *baggage.Message, origin typeb.A
 		return nil
 	case baggage.KindBPM:
 		_, _, err := t.DCS.ApplyBagReport(ctx, m)
+		// Applied or refused, the report is home.
+		t.bagMessageHome(m)
 		return err
 	case baggage.KindBUM:
 		// A bag is coming without its passenger: the station it is going
@@ -914,7 +917,23 @@ func (t *Tenant) announceBags(ctx context.Context, fl *dcs.Flight, p *dcs.Passen
 	if err != nil {
 		return err
 	}
-	return t.sendTypeBFrom(ctx, t.stationAddress(fl.Board, deptCheckIn), []string{t.stationAddress(fl.Board, deptBaggage)}, text, "BSM")
+	// The count is made before the message goes: it can be home before
+	// the send returns.
+	wk, counted := wireOf(m)
+	n := bagTags(m)
+	if change == "DEL" {
+		n = -n
+	}
+	if counted {
+		t.onWire(wk, true, func(w *wire) { w.announced += n })
+	}
+	if err := t.sendTypeBFrom(ctx, t.stationAddress(fl.Board, deptCheckIn), []string{t.stationAddress(fl.Board, deptBaggage)}, text, "BSM"); err != nil {
+		if counted {
+			t.onWire(wk, false, func(w *wire) { w.announced -= n })
+		}
+		return err
+	}
+	return nil
 }
 
 // OnAccept is the console hook: an agent's acceptance announces bags the
@@ -1044,6 +1063,9 @@ func (t *Tenant) ReportBags(ctx context.Context, f world.Flight, day time.Time) 
 		return nil
 	}
 	key := flightKey(f, day)
+	// The sortation system reports when it has heard of each bag that
+	// check-in told it of (wire.go).
+	t.awaitWire(ctx, key, holdMayReport)
 	t.groundMu.Lock()
 	tags := t.sortation[key.Flight+"/"+key.Date]
 	var list []string
@@ -1052,6 +1074,7 @@ func (t *Tenant) ReportBags(ctx context.Context, f world.Flight, day time.Time) 
 	}
 	delete(t.sortation, key.Flight+"/"+key.Date)
 	t.groundMu.Unlock()
+	t.onWire(wireKey(key.Flight, key.Date, key.Board), true, func(w *wire) { w.reported, w.made = len(list), true })
 	if len(list) == 0 {
 		return nil
 	}
@@ -1109,6 +1132,14 @@ func (t *Tenant) Close(ctx context.Context, f world.Flight, day time.Time) error
 		return nil
 	}
 	key := flightKey(f, day)
+	// The door closes when the hold's report is home (wire.go). A
+	// departure with no bag announced has no report to wait for.
+	t.awaitWire(ctx, key, doorMayClose)
+	defer func() {
+		t.groundMu.Lock()
+		delete(t.wires, wireKey(key.Flight, key.Date, key.Board))
+		t.groundMu.Unlock()
+	}()
 	h := hashOf(f.Carrier + f.Number + day.Format("0102"))
 	cargo, mail := cargoFor(f, h)
 	// The door does not close over a loaded bag whose passenger is not on
