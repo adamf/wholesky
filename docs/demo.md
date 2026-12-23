@@ -130,7 +130,8 @@ Say these before they do. Each is in
   network carriers and 36 % for Southwest. This day is the busiest of
   the year, and each carrier pays for its staff and its overheads at a
   rate from Form 41 for 2019.
-- An airline on autopilot does not recover a line. It cancels the legs
-  that have no aircraft, and a person or a model must swap or ferry.
+- An airline on autopilot recovers a line by a simple rule: the fewest
+  flights cancelled, then the fewest minutes of delay. It does not weigh
+  what a flight is worth, as an airline's recovery tools do.
 - A passenger whom the airline moves keeps the old ticket: the airline's
   own system does not reissue it.

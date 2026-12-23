@@ -473,6 +473,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   is not a schedule is an error. The simulator's tests have the test
   runner to themselves.
 
+- **A carrier that nobody ran cancelled every leg that its aircraft
+  could not reach.** The levers to swap, ferry and position were for a
+  seat, and the autopilot had none of them. The operations desk now
+  recovers a line by itself: it tries each way that a seat has and
+  keeps the one that leaves the fewest flights cancelled. On the
+  compiled sky it gives 118 of 216 such legs an aircraft, and the day's
+  cancellations fall from 642 to 463.
+- **In a world with no roster, a reserve kept its 90 minutes for
+  ever.** The plan called a reserve at the hub for a crew that would
+  time out. When the day changed and the crew no longer timed out, the
+  plan kept the reserve and its 90 minutes. A reserve is now the plan's
+  to take back, unless a seat called it by hand.
+
 ## Open: the day and its clock
 
 - **Departures before 03:00.** Their ground story starts the evening

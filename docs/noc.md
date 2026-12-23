@@ -435,11 +435,26 @@ the maintenance, the airports and the airspace of a flight with nobody
 on it, from the minute it leaves.
 
 When a cancellation leaves legs with no aircraft, the answer of the
-`cancel` lever names them, and the operations seat gets a decision:
-cancel them, ferry the aircraft, or swap with an aircraft of the type
-that is at the station, the ones with no more legs today first. The
-default is to cancel. While the decision is open, the cancellations are
-not announced. The crew decision, 150 minutes before a flight that is
+`cancel` lever names them, and the operations seat gets a decision: let
+the desk recover the line, cancel the legs, ferry the aircraft, or swap
+with an aircraft of the type that is at the station, the ones with no
+more legs today first. While the decision is open, the cancellations
+are not announced.
+
+The default is the desk's own recovery, and it is what a carrier does
+that nobody runs. The desk tries the ways that a seat has: a ferry, a
+swap with each of up to 4 aircraft at the station, and that swap with a
+ferry for the aircraft that was left behind. After each, it positions a
+reserve crew for a leg that has an aircraft and no crew. It tries each
+way on the day as it stands, reads the day, and undoes it. It keeps the
+way that leaves the fewest flights cancelled, then the fewest minutes of
+delay, then the fewest steps, and it does nothing when no way is better
+than the day as it is. It flies no ferry to or from a closed airport.
+On the compiled sky of 103,688 flights, the day's crew cancellations
+leave 351 legs with no aircraft. The desk is asked 216 times and gives
+the leg an aircraft 118 times: 59 times with a swap alone, 49 times with
+a swap and 1 or 2 positioned crews, and 9 times with a ferry. The day's
+cancellations fall from 642 to 463. The crew decision, 150 minutes before a flight that is
 cancelled for crew, has a third choice away from a crew base: position a
 reserve, with the flight that it rides and the time the flight then
 leaves.
@@ -539,8 +554,9 @@ laptop.
   where it is.
 - A positioned crew rides only the carrier's own flights, and it does
   not take a seat from a passenger.
-- An autopilot that recovers. A carrier that nobody runs cancels the
-  legs that have no aircraft. It does not swap or ferry.
+- A desk that weighs what a flight is worth. The desk's recovery counts
+  flights and minutes. It does not count the passengers on a flight or
+  the cost of a ferry.
 - A ferry files no flight plan, takes no slot and is not on the globe.
 - A swap between 2 types, with the cabin sold on one and flown on the
   other.

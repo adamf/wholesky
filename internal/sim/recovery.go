@@ -393,8 +393,8 @@ func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
 		names = []string{flightName(f) + " " + hhmm(f.DepMin)}
 	}
 	block := s.ferryBlock(tl.At, f.From)
-	opts := []airline.Option{{Key: "cancel", Label: "cancel them"}}
-	detail := fmt.Sprintf("%s is at %s. These legs have no aircraft: %s.", tail, tl.At, strings.Join(names, ", "))
+	opts := []airline.Option{{Key: "recover", Label: "let the desk recover the line"}, {Key: "cancel", Label: "cancel them"}}
+	detail := fmt.Sprintf("%s is at %s. These legs have no aircraft: %s. Recover: the desk tries a ferry, a swap with an aircraft at the station, and a swap with a ferry. It positions a reserve crew for a leg that has an aircraft and no crew, and keeps the way that leaves the fewest flights cancelled. It cancels the legs when no way helps.", tail, tl.At, strings.Join(names, ", "))
 	if tl.At != "" && tl.At != f.From {
 		// The label has the time in the air and not the time of arrival:
 		// the ferry leaves when its crew is at the aircraft, and the plan
@@ -408,10 +408,12 @@ func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
 	}
 	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
 		Title:  fmt.Sprintf("%s has no aircraft: %s is at %s", flightName(f), tail, tl.At),
-		Detail: detail, Options: opts, Default: "cancel"})
+		Detail: detail, Options: opts, Default: "recover"})
 	var res string
 	var err error
 	switch {
+	case choice == "recover":
+		res = s.deskRecovers(f)
 	case choice == "ferry":
 		res, err = s.ferryTail(f.Carrier, tail, f.From, &f, 0)
 	case strings.HasPrefix(choice, "swap "):
@@ -423,6 +425,66 @@ func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
 		res = "not done: " + err.Error()
 	}
 	s.Airline.Emit(f.Carrier, "action", res, nil)
+}
+
+// deskRecovers is what the operations desk does about a leg with no
+// aircraft when nobody answers for it: the plan tries the ways that a
+// seat has and keeps the best (dayplan.Recover). It says what was done.
+// No ferry flies to or from an airport that is closed, and a leg at a
+// closed airport is left alone.
+func (s *Sim) deskRecovers(f world.Flight) string {
+	if s.isClosed(f.From, f.To) {
+		return fmt.Sprintf("the desk leaves %s: its airport is closed", flightName(f))
+	}
+	pos := s.minute()
+	var tails []string
+	for _, sp := range s.spares(f, pos) {
+		if len(tails) < 4 {
+			tails = append(tails, sp.tail)
+		}
+	}
+	isBase := map[string]bool{s.carriers[f.Carrier].Hub: true}
+	if s.Workforce != nil {
+		if r := s.Workforce.Roster(f.Carrier); r != nil {
+			isBase = map[string]bool{}
+			for _, b := range r.Bases {
+				isBase[b] = true
+			}
+		}
+	}
+	rec, changed := s.fate.Recover(s.Manifest, f, pos, dayplan.RecoverOptions{
+		Spares: tails,
+		Block: func(from, to string) int {
+			if s.closedAt(from) || s.closedAt(to) {
+				return 0
+			}
+			return s.ferryBlock(from, to)
+		},
+		// The plan asks for rides with its lock held, so this answer is
+		// from the schedule alone: the plan itself passes over a ride that
+		// is cancelled, and counts a ride's delay. An answer that read the
+		// day's fates waited for the plan's lock, which its caller held,
+		// and the world stopped.
+		Rides: func(station string) []dayplan.Ride {
+			var out []dayplan.Ride
+			for _, g := range s.Flights[f.Carrier] {
+				if isBase[g.From] && g.From != station && g.To == station && g.DepMin >= pos+int(dayplan.ReportLead/time.Minute) {
+					out = append(out, dayplan.Ride{Base: g.From, On: g})
+				}
+			}
+			sort.Slice(out, func(i, j int) bool {
+				if out[i].On.ArrMin != out[j].On.ArrMin {
+					return out[i].On.ArrMin < out[j].On.ArrMin
+				}
+				return dayplan.Key(out[i].On) < dayplan.Key(out[j].On)
+			})
+			return out[:min(3, len(out))]
+		},
+	})
+	if len(rec.Steps) == 0 {
+		return fmt.Sprintf("the desk found no way to give %s an aircraft: the legs stay cancelled", flightName(f))
+	}
+	return fmt.Sprintf("the desk recovered the line of %s: %s. %d flights cancelled where %d were. %s", flightName(f), strings.Join(rec.Steps, ", "), rec.Cancelled, rec.WasCancelled, s.tell(changed))
 }
 
 // askStranded asks about each aircraft that a change left legs without.
