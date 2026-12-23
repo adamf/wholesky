@@ -621,8 +621,8 @@ func (t *Tenant) lateConnections(parties []party, f world.Flight, day time.Time,
 	for _, pt := range parties {
 		h, inb, comes, connects := t.drawn(pt, f, day)
 		if !comes || !connects || (t.inboundCancelled != nil && t.inboundCancelled(inb, day)) {
-			// A party off a cancelled flight is not on its way: no wait
-			// brings it.
+			// The party stays away, or it does not connect. A party off a
+			// cancelled flight is not on its way, and no wait brings it.
 			continue
 		}
 		delay, held := 0, 0

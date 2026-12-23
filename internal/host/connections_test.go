@@ -20,7 +20,7 @@ import (
 // makes the flight at x = -2, where it gives 119.2. That passenger
 // makes a connection that is no shorter than the minimum. The inbound
 // flight lands 12 minutes late, the connecting time is 35 minutes, and
-// the departure is 40 minutes after the scheduled arrival: the
+// the departure is 40 minutes after the scheduled arrival. The
 // connection is 7 minutes short, and a wait of 7 minutes brings the
 // passenger. With the inbound flight 30 minutes late it is 25 minutes
 // short, and 20 minutes are too few. With the inbound flight 22 minutes
@@ -64,7 +64,7 @@ func TestTheLeastWaitThatBringsAPassenger(t *testing.T) {
 // station that needs 45: 45 minutes in hand. The inbound flight is 60
 // minutes late, so x is (60 - 45 - 10)/5 = 1 and the curve has 731 in
 // 1,000 of the connecting passengers miss. With a wait of 5 minutes x is
-// 0 and half miss. With 20 minutes x is -3 and 47 in 1,000 miss: those
+// 0 and half miss. With 20 minutes x is -3 and 47 in 1,000 miss. Those
 // are the parties that no wait within the bound brings.
 //
 // The list of late connections is the parties that the counter counts
@@ -134,5 +134,26 @@ func TestTheDeskReadsTheCountersDraw(t *testing.T) {
 	// the list is of the parties that miss the flight as the day stands.
 	if still := tn.lateConnections(parties, out, day, 20); len(still) == 0 || len(still) >= len(late) {
 		t.Errorf("with the departure 20 minutes late %d parties are late connections, and %d were", len(still), len(late))
+	}
+	// The wait is counted from the time that the day has. With the
+	// departure 5 minutes late already, a party that needed 12 minutes
+	// needs 7 more, and so for each wait from 6 to 20 minutes.
+	held = 5
+	first, more := map[int]int{}, map[int]int{}
+	for _, lc := range late {
+		first[lc.Wait]++
+	}
+	for _, lc := range tn.lateConnections(parties, out, day, 20) {
+		more[lc.Wait]++
+	}
+	moved := 0
+	for k := 1; k <= 15; k++ {
+		moved += first[k+5]
+		if more[k] != first[k+5] {
+			t.Errorf("%d parties needed %d minutes, and with the departure 5 minutes late %d need %d more; want the same parties", first[k+5], k+5, more[k], k)
+		}
+	}
+	if moved == 0 {
+		t.Error("no party needed a wait of 6 to 20 minutes")
 	}
 }

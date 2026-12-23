@@ -294,7 +294,8 @@ Each carrier's operations centre is at `/noc/<code>`. Its JSON is at
   with the carrier's arrivals in each,
 - the Network Manager's regulations on the carrier's flights,
 - the day so far: late, cancelled, cancelled for crew, slotted, reserves
-  called, crews on the extension,
+  called, crews on the extension, departures that waited for connecting
+  passengers,
 - the crews: who is flying, on call, called out or sick, the pilots with
   the least time left under a cumulative limit after today's duty, and the
   agreements,
@@ -538,6 +539,32 @@ ferry, 30 minutes on the ground before one, 30 minutes from the arrival
 of a positioned crew to its departure, 0600 for the pilots who are sent
 in the night, 8 hours of waiting for rested pilots, and 3 hours as the
 longest delay for which the crew desk positions a reserve.
+
+## Waits for connecting passengers
+
+75 minutes before a departure, the operations desk reads the passengers
+who miss it because their inbound flight is late. It makes the departure
+wait, for up to 20 minutes, when the wait costs no more than the missed
+connections. The operations seat gets the decision when it asks for
+events of that size.
+[run-a-carrier.md](run-a-carrier.md#the-wait-for-connecting-passengers)
+gives the rule, the costs and the decision.
+
+The operations centre's day has 3 counts for the waits: the departures
+that waited (`waited`), the minutes that they waited (`wait_min`), and
+the passengers who made their flights because of it
+(`connections_saved`). The page shows them with the day's other counts,
+and the carrier's tape has a line for each wait. The counts start again
+at midnight.
+
+In a trial, a world of 4 carriers and 1,501 flights flew from 05:00 to
+23:00 twice, with the day's bookings written: with the waits and with
+none. 177 departures waited, for 1,421 minutes in all. The missed
+connections fell from 1,193 to 810, and 26 fewer departures left within
+15 minutes of their time. The desks counted 438 passengers that the
+waits brought, so 55 other passengers missed a connection that they made
+on the day with no waits. A flight that waits lands later, and the rule
+does not count the connections off it.
 
 ## Adding events
 

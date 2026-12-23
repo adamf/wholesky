@@ -50,7 +50,7 @@ system must handle.
 
 | Department | Autopilot rule | Decision sent to the seat |
 | --- | --- | --- |
-| **ops** (operations control) | When a flight runs 46 minutes late or more, the autopilot announces the delay 2 hours before departure. The announcement is an ad hoc schedule message (ASM) of type TIM. When an aircraft goes technical after check-in, the autopilot substitutes a smaller type. | *Announce the delay, or hold it.* An announced delay moves the sold segments to TK. With a held delay, the passengers learn of it at the airport. *Substitute a smaller aircraft, or cancel.* *These legs have no aircraft: let the desk recover the line, cancel them, ferry the aircraft, or swap it.* A cancelled flight leaves its aircraft where it is. The autopilot takes the desk's recovery: the way that leaves the fewest flights cancelled, of a ferry, a swap, and a swap with a ferry, each with reserve crews positioned where a leg has none. *This aircraft ends the day where its line does not begin: ferry it there, or leave it.* The aircraft begins the next day where this day leaves it. The autopilot ferries it. |
+| **ops** (operations control) | When a flight runs 46 minutes late or more, the autopilot announces the delay 2 hours before departure. The announcement is an ad hoc schedule message (ASM) of type TIM. When an aircraft goes technical after check-in, the autopilot substitutes a smaller type. 75 minutes before a departure, the autopilot makes it wait up to 20 minutes for passengers off a late inbound flight, when the wait costs no more than their missed connections. | *Announce the delay, or hold it.* An announced delay moves the sold segments to TK. With a held delay, the passengers learn of it at the airport. *Substitute a smaller aircraft, or cancel.* *These legs have no aircraft: let the desk recover the line, cancel them, ferry the aircraft, or swap it.* A cancelled flight leaves its aircraft where it is. The autopilot takes the desk's recovery: the way that leaves the fewest flights cancelled, of a ferry, a swap, and a swap with a ferry, each with reserve crews positioned where a leg has none. *This aircraft ends the day where its line does not begin: ferry it there, or leave it.* The aircraft begins the next day where this day leaves it. The autopilot ferries it. *Passengers off a late inbound flight miss this departure: leave at its time, or wait for them.* Each choice has its cost. See [the wait for connecting passengers](#the-wait-for-connecting-passengers). |
 | **crew** | The roster staffs every duty by name (see [noc.md](noc.md)). A crew that times out under 14 CFR 117, a pilot pushed over a cumulative limit, or a pilot who calls in sick at report needs a reserve on call at a crew base. Without one, the flight is cancelled (code A). | *Cancel, or bring in a standby crew.* A standby crew adds 90 minutes and is paid half again. The simulator sends this decision at T-150, before the cancellation would be announced. Away from a crew base, the choice is to cancel, or to position a reserve crew on a flight from a crew base when one gets there in time. The autopilot positions the reserve when the flight then leaves no more than 3 hours late. |
 | **slots** (flow management) | The autopilot accepts the slot allocation message (SAM) from the Network Manager. | *Take the slot, or send a ready message (REA)* to take an earlier one at short notice. The Network Manager answers with a slot revision message (SRM) only when a flight ahead in the regulation has been cancelled and its slot is free. |
 | **pricing** | Each carrier has a pricing desk. Fares are filed 4 times a day, at 10:00, 13:00, 16:00 and 20:00. At each filing the desk answers the fare changes that other carriers made. It matches a cut by a carrier of its own kind, follows or refuses an increase, and restores its fares when a cut is withdrawn. [business.md](business.md) gives the rules. | When another carrier moves a fare in one of your markets: *do what the desk would do, or hold your fares.* The decision names the carrier, its share of the seats, and the desk's move. The default is the desk's move. Travellers compare every carrier in a market. |
@@ -83,6 +83,82 @@ system must handle.
 | `noc` (`policy`) | The operations centre acts on its forecast now: thins the schedule ahead of the weather, or brings in standby crews. |
 | `respond` (`unit`, `choice`) | The carrier answers a union's open proposal: accept, counter or refuse. |
 | `reaccommodate` (`policy`, optionally `flight` and `board`) | The carrier says how far it goes to carry the passengers of a cancelled flight: `own`, `partners` or `any`. With a flight, the passengers still on that cancelled flight are tried again under the policy. With no flight, the policy stands for the cancellations to come. See the section below. |
+
+## The wait for connecting passengers
+
+When an inbound flight lands late, the passengers who connect off it miss
+their next flight unless that flight waits. Operations control decides
+for each departure, 75 minutes before its scheduled time. The carrier
+knows the delay of each inbound flight by then. A wait must be in the
+day's plan before the counter's last wave, 46 minutes before the
+departure. The counter gives the seats of absent passengers away when it
+closes.
+
+The carrier reads the parties that miss the departure as the day stands,
+and the least wait that brings each. The world's curve has 88 passengers
+in 100 make a connection that is as long as the station's minimum
+connecting time. 50 in 100 make one that is 10 minutes shorter, and 12 in
+100 make one that is 20 minutes shorter. Each party has its own place on
+the curve, and the counter and operations control read the same one.
+
+The autopilot takes the choice that costs least, from no wait to a wait
+of 20 minutes. It counts in the scorecard's own figures:
+
+- A wait costs $50 for each minute of delay past 15, on the departure and
+  on each later leg of its aircraft that the wait reaches. A later leg
+  leaves later by the minutes that its time on the ground cannot take up.
+  The ground staff's overtime is added where the world keeps rosters, and
+  what the law owes the passengers of a flight that lands 2 hours late.
+- A passenger who is left costs what the law owes for a missed
+  connection, by the wait for the carrier's next flight over the pair. On
+  the last flight of the day that wait is a night, and a hotel is owed.
+
+At equal cost the autopilot takes the wait that brings more passengers,
+and then the shorter wait. A wait that keeps the departure within 15
+minutes costs nothing on the scorecard, so the autopilot makes it for
+each passenger that it brings.
+
+In this example 9 passengers miss a departure in the United States. 6 of
+them need a wait of 7 minutes, 2 need 19 minutes, and no wait brings the
+last. The departure is on time, and its aircraft has 10 minutes more on
+the ground than it needs. A passenger who is left is owed a meal of $15
+after 3 hours, and a hotel of $150 for a night.
+
+| The carrier's next flight | No wait | 7 minutes | 19 minutes | The autopilot |
+| --- | --- | --- | --- | --- |
+| 4 hours later | $135 | $45 | $215 | waits 7 minutes |
+| tomorrow | $1,485 | $495 | $365 | waits 19 minutes |
+| 2 hours later | $0 | $0 | $200 | waits 7 minutes |
+
+A seat that runs operations control gets the decision when the flight's
+delay with the longest wait on offer is `ask_from` minutes or more.
+Operations control starts at 90 minutes, so a seat that wants these
+decisions sets a smaller size. The choices are to leave, the wait that
+is first by the autopilot's rule, and the wait that brings the most
+passengers. The default is the autopilot's choice. The decision closes 2
+minutes before the counter's last wave, and the simulator then applies
+the default.
+
+A wait is a retime. The day's plan has the new time as the flight's own
+delay, the carrier sends ASM TIM, and the plan works the aircraft's later
+legs again. The ground events of the flight that are still to come move
+by the wait: the counter's waves and its close, boarding, the bag report
+and the door. The counter's last wave accepts the passengers that the
+flight waits for, and the carrier's count of missed connections does not
+have them. `GET /carrier/{XX}/noc` counts the day's departures that
+waited, the minutes, and the passengers who made their flights.
+
+The numbers of this section are the world's: the decision at 75 minutes,
+the longest wait of 20 minutes, and the scorecard's $50 and 15 minutes.
+
+These are not done. The `retime` lever does not move a flight's ground
+events. A flight that is late for another reason has its ground events
+at their scheduled times, and a wait moves them by the wait alone. A
+flight whose delay was announced sends no second schedule message. A
+departure in the first 75 minutes of the day does not wait, and neither
+does a flight that holds a slot or a flight of a carrier on its own
+node. The rule does not count the connections that the departure's own
+passengers then miss at its destination.
 
 ## The passengers of a cancelled flight
 

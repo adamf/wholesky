@@ -2,9 +2,15 @@ package sim
 
 import (
 	"context"
+	"fmt"
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/jetway/pkg/pnr"
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
@@ -30,6 +36,8 @@ func waitWorld(back, next int) (*Sim, world.Flight, []host.LateConnection) {
 		leg("0010", "DEN", "ORD", 7*60, 9*60+20, "N3"),
 		leg("0012", "MSP", "ORD", 7*60+50, 9*60+15, "N4"),
 		leg("0014", "STL", "ORD", 8*60, 9*60+10, "N5"),
+		// A flight that the schedule gives no aircraft by name.
+		leg("0040", "DEN", "MSP", 10*60, 12*60, ""),
 	}}
 	if next > 0 {
 		m.Flights = append(m.Flights, leg("0030", "ORD", "BOS", next, next+120, "N2"))
@@ -64,15 +72,15 @@ func waitWorld(back, next int) (*Sim, world.Flight, []host.LateConnection) {
 // minutes past 15 are $200, UA21 leaves 9 minutes late for nothing, and 1
 // meal makes $215. The desk waits 7 minutes.
 //
-// UA20 is the last flight to Boston: each passenger left waits the night
-// and is owed a meal and a hotel, $165. No wait: $1,485. 7 minutes: 3
+// When UA20 is the last flight to Boston, each passenger left waits the
+// night and is owed a meal and a hotel, $165. No wait: $1,485. 7 minutes: 3
 // passengers, $495. 19 minutes: $200 and 1 passenger, $365. The desk waits
 // 19 minutes. It waits 7 when UA21 has no more than its 30 minutes on the
 // ground: 19 minutes then make UA21 19 minutes late too, $200 more, and
 // $565 is more than $495.
 //
-// The next flight is 2 hours later: nothing is owed, and no wait and 7
-// minutes both cost nothing. The desk waits the 7 minutes for the 6
+// When the next flight is 2 hours later, nothing is owed, and no wait and
+// 7 minutes both cost nothing. The desk waits the 7 minutes for the 6
 // passengers. It does not wait 19 for $200.
 //
 // UA20 is 10 minutes late already, and the next flight is 4 hours later.
@@ -259,6 +267,15 @@ func TestAWaitIsInThePlanAndTheGroundFollows(t *testing.T) {
 	if got := s.groundLater(back, 12*60+20, 12*60+10); got != 0 {
 		t.Errorf("the door of UA21, which does not wait, is %d minutes later", got)
 	}
+	// A flight with no aircraft by name has no line for the plan to work
+	// again. It leaves and lands 12 minutes later all the same.
+	plain := s.Manifest.Flights[5]
+	if _, err := s.planWait(plain, 12, 3); err != nil {
+		t.Fatal(err)
+	}
+	if a := s.fate.Of(plain); a.DepDelay != 12 || a.ArrDelay != 12 {
+		t.Errorf("UA40 after a wait of 12 minutes: %+v, want 12 minutes late out and in", a)
+	}
 
 	// The loop first sees a wait after the counter's last wave has run:
 	// that wave and the counter's close do not come again, and boarding
@@ -287,5 +304,252 @@ func TestAWaitIsInThePlanAndTheGroundFollows(t *testing.T) {
 	}
 	if n, _, _ := s.waitsToday("UA"); n != 0 {
 		t.Errorf("%d departures are counted as waiting, want none", n)
+	}
+	// The longest wait is 20 minutes. The door closes by midnight. A
+	// flight due out at 2355 has its door at 2345 and may wait 15 minutes.
+	// A flight due out at 0030 is decided on the evening before, and does
+	// not wait. A flight that holds a slot or is cancelled does not wait.
+	for _, c := range []struct{ dep, want int }{{10 * 60, 20}, {23*60 + 50, 20}, {23*60 + 55, 15}, {75, 20}, {30, 0}} {
+		if got := waitLimit(world.Flight{DepMin: c.dep}, dayplan.Flight{}); got != c.want {
+			t.Errorf("a flight at %s may wait %d minutes, want %d", hhmm(c.dep), got, c.want)
+		}
+	}
+	if slot, cancelled := waitLimit(f, dayplan.Flight{CTOT: 10*60 + 30, ATFM: 15}), waitLimit(f, dayplan.Flight{Cancelled: true}); slot != 0 || cancelled != 0 {
+		t.Errorf("a flight with a slot may wait %d minutes and a cancelled flight %d, want 0 for each", slot, cancelled)
+	}
+}
+
+// A departure waits for its connecting passengers, from the desk's
+// decision to the door, on a world of real sockets. The departure is a
+// carrier's last flight of the day over its pair, with 90 passengers in
+// the carrier's book and no delay of its own. Each of the carrier's
+// arrivals that a passenger can connect off, on another aircraft, is made
+// 22 minutes later than the station's connecting time allows. On the
+// curve of internal/airport 917 in 1,000 of the passengers off such a
+// flight miss the departure, and 168 in 1,000 still miss it when it waits
+// 20 minutes.
+//
+// Nobody runs the carrier. 75 minutes before the departure the desk takes
+// the wait that costs least, which the test works out from the same list,
+// and the day's plan has it. The counter's wave of 60 minutes then comes
+// that much later, and the counter is still open at the minute the
+// timetable closes it. The counter's last wave accepts the passengers
+// that the flight waits for: the carrier's count of missed connections
+// falls to the passengers that the desk left. The door closes 10 minutes
+// before the new time and not at its time by the timetable, and the
+// flight leaves at the new time. The operations centre counts 1 departure,
+// its minutes and the passengers.
+func TestADepartureWaitsForItsConnections(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	m := smallWorld(t)
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Day: time.Date(2000, 6, 8, 0, 0, 0, 0, time.UTC), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	s.DSP = nil
+	// The departure, and the arrivals that its passengers connect off.
+	var f world.Flight
+	var others, own []world.Flight
+	for _, c := range m.Carriers {
+		for _, g := range s.Flights[c.Designator] {
+			cabins := host.Cabins(g, s.capacity)
+			if _, last := s.nextFlight(g); f.Number != "" || !last || len(cabins) != 1 || cabins["Y"] < 100 || g.Marketing != "" || g.Tail == "" || g.DepMin < 9*60 || g.DepMin > 21*60 {
+				continue
+			}
+			var in, same []world.Flight
+			for _, h := range s.Flights[g.Carrier] {
+				if gap := g.DepMin - h.ArrMin%1440; h.To != g.From || gap < s.connectTime(h, g) || gap > 300 {
+					continue
+				}
+				if h.Tail == g.Tail {
+					same = append(same, h)
+				} else {
+					in = append(in, h)
+				}
+			}
+			if len(in) >= 2 {
+				f, others, own = g, in, same
+			}
+		}
+	}
+	if f.Number == "" {
+		t.Fatal("the world has no last flight of the day with 2 arrivals to connect off")
+	}
+	tn, day, T := s.Tenants[f.Carrier], s.BookingDate, f.DepMin
+	wire := strings.ToUpper(day.Format("02Jan"))
+	key := dcs.Key{Flight: f.Carrier + f.Number, Date: wire, Board: f.From}
+	s.clock.Sync(time.Now(), float64(T-200), 0)
+	s.fate.Update(f, func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty} })
+	for _, h := range own {
+		s.fate.Update(h, func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty} })
+	}
+	for _, h := range others {
+		late := T - h.ArrMin%1440 - s.connectTime(h, f) + 22
+		s.fate.Update(h, func(pf *dayplan.Flight) {
+			*pf = dayplan.Flight{Duty: pf.Duty, Own: late, DepDelay: late, ArrDelay: late}
+		})
+	}
+	const booked = 90
+	for i := 0; i < booked; i++ {
+		rec := &pnr.PNR{RecordLocator: fmt.Sprintf("CX%04d", i), Status: pnr.StatusTicketed,
+			Passengers: []pnr.Passenger{{Ref: 1, Surname: fmt.Sprintf("WAIT%c%c", 'A'+i/26, 'A'+i%26), Given: "PAX", Title: "MR", Type: pnr.PaxAdult}},
+			Segments: []pnr.Segment{{Ref: 1, Type: pnr.SegmentAir, Carrier: f.Carrier, FlightNum: f.Number, Class: "Y", Depart: day, WireDate: wire,
+				DepartTime: hhmmDigits(T), Board: f.From, Off: f.To, Status: "HK", Seats: 1}},
+		}
+		if err := tn.Store.CreatePNR(ctx, rec, nil); err != nil {
+			t.Fatal(err)
+		}
+		tn.Inventory.Seed(rec.Segments[0])
+	}
+	if err := tn.SendPNL(ctx, f, day); err != nil {
+		t.Fatal(err)
+	}
+	at := func() *dcs.Flight {
+		fl, err := tn.DCS.Flight(key)
+		if err != nil {
+			return &dcs.Flight{}
+		}
+		return fl
+	}
+	until := func(what string, ok func() bool) {
+		t.Helper()
+		for wait := time.Now().Add(30 * time.Second); !ok(); time.Sleep(20 * time.Millisecond) {
+			if time.Now().After(wait) {
+				t.Fatalf("%s: never. The airport has %+v, state %q", what, at().Counts(), at().State)
+			}
+		}
+	}
+	// steady waits until a count has not changed for half a second.
+	steady := func(count func() int) int {
+		last, since := count(), time.Now()
+		for wait := time.Now().Add(30 * time.Second); time.Since(since) < 500*time.Millisecond && time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+			if n := count(); n != last {
+				last, since = n, time.Now()
+			}
+		}
+		return last
+	}
+	until("the name list", func() bool { return at().Counts().Listed == booked })
+	for _, out := range []int{150, 120, 90} {
+		if err := tn.CheckIn(ctx, f, day, out); err != nil {
+			t.Fatalf("the counter's wave of %d: %v", out, err)
+		}
+	}
+	missedOn := func() int {
+		n := 0
+		for _, x := range tn.Missed() {
+			if x.Flight.Number == f.Number && x.Flight.From == f.From {
+				n += x.Pax
+			}
+		}
+		return n
+	}
+
+	// 75 minutes before the departure: what the desk reads, and what it
+	// then takes.
+	s.clock.Sync(time.Now(), float64(T-waitBefore), 0)
+	late, err := tn.LateConnections(f, day, waitBound)
+	if err != nil {
+		t.Fatal(err)
+	}
+	choices := s.waitChoices(f, late)
+	pick := bestWait(choices)
+	h := pick.Minutes
+	t.Logf("%s at %s, %d arrivals made late: %d passengers miss it; the choices are %+v; the desk waits %d minutes for %d and leaves %d", flightName(f), hhmm(T), len(others), choices[0].Left, choices, h, pick.Saved, pick.Left)
+	if missed := missedOn(); missed != choices[0].Left || missed == 0 {
+		t.Fatalf("the desk reads %d passengers in late connections; the counter counts %d missed", choices[0].Left, missed)
+	}
+	if h < 2 || pick.Saved == 0 {
+		t.Fatalf("the desk takes a wait of %d minutes for %d passengers: the test needs a wait of 2 minutes or more", h, pick.Saved)
+	}
+	// The desk decides once for a departure. With a wait on record for the
+	// flight, it makes no other.
+	on := &flightWait{carrier: f.Carrier}
+	on.from.Store(unseen)
+	s.waits.Store(dayplan.Key(f), on)
+	if err := s.waitForConnections(ctx, tn, f, day); err != nil || s.fate.Of(f).DepDelay != 0 {
+		t.Fatalf("the desk decided again for a flight that waits: %v, and the plan has it %d minutes late", err, s.fate.Of(f).DepDelay)
+	}
+	s.waits.Delete(dayplan.Key(f))
+	sky := s.aloftAt(day, T-waitBefore-1)
+	s.flyFlights(ctx, day, T-waitBefore-1, T-waitBefore, sky)
+	said := fmt.Sprintf("%s waits %d minutes for %d connecting passengers and leaves at %s", flightName(f), h, pick.Saved, hhmm(T+h))
+	until("the tape says "+said, func() bool {
+		for _, e := range s.Airline.Tape(f.Carrier) {
+			if e.Kind == "action" && strings.Contains(e.Text, said) {
+				return true
+			}
+		}
+		return false
+	})
+	if a := s.fate.Of(f); a.DepDelay != h || a.Own != h || a.ArrDelay != h {
+		t.Errorf("the plan after the wait: %+v, want %d minutes late by the flight's own delay", a, h)
+	}
+	if _, retimed, _, _ := tn.DayNotes(f, day); !strings.Contains(retimed, "ASM TIM") || !strings.Contains(retimed, fmt.Sprintf("(+%d)", h)) {
+		t.Errorf("distribution was told %q, want an ASM TIM of %d minutes", retimed, h)
+	}
+
+	// Up to the minute at which the timetable has the counter closed. The
+	// wave of 60 minutes comes, and the last wave and the close do not.
+	accepted := func() int { c := at().Counts(); return c.Accepted + c.Boarded }
+	before := accepted()
+	s.clock.Sync(time.Now(), float64(T-47+h), 0)
+	s.flyFlights(ctx, day, T-waitBefore, T-47+h, sky)
+	if now := steady(accepted); now <= before {
+		t.Fatalf("the wave of 60 minutes accepted nobody: %d before it and %d after", before, now)
+	}
+	if st, missed := at().State, missedOn(); st != dcs.StateOpen || missed != choices[0].Left {
+		t.Fatalf("at %s, when the timetable has the counter closed, the counter is %q and %d are counted missed; want it open and the %d not yet accepted", hhmm(T-47+h), st, missed, choices[0].Left)
+	}
+	// The last wave and the close, 46 and 45 minutes before the new time.
+	s.clock.Sync(time.Now(), float64(T-45+h), 0)
+	s.flyFlights(ctx, day, T-47+h, T-45+h, sky)
+	until("the counter closes", func() bool { return at().State == dcs.StateCheckInClosed })
+	if missed := missedOn(); missed != pick.Left {
+		t.Errorf("after the counter's last wave %d passengers are counted missed, want the %d that the desk left: the flight waited for %d", missed, pick.Left, pick.Saved)
+	}
+	if sc := (seatWorld{s}).scoreAt(f.Carrier, float64(T)); sc.Misconnected != pick.Left {
+		t.Errorf("the scorecard has %d missed connections, want %d", sc.Misconnected, pick.Left)
+	}
+	// Boarding and the bag report. The door stays open at the minute the
+	// timetable closes it.
+	boarded := func() int { return at().Counts().Boarded }
+	s.clock.Sync(time.Now(), float64(T-doorCloses-1+h), 0)
+	s.flyFlights(ctx, day, T-45+h, T-doorCloses-1+h, sky)
+	if n := steady(boarded); n == 0 {
+		t.Fatal("nobody boarded")
+	}
+	if st := at().State; st == dcs.StateClosed {
+		t.Fatalf("the door closed by %s: it follows the timetable and not the wait", hhmm(T-doorCloses-1+h))
+	}
+	s.clock.Sync(time.Now(), float64(T-doorCloses+h), 0)
+	s.flyFlights(ctx, day, T-doorCloses-1+h, T-doorCloses+h, sky)
+	until("the door closes", func() bool { return at().State == dcs.StateClosed })
+	if n, ok := tn.Carried(f, day); !ok || n != boarded() || n == 0 {
+		t.Errorf("the carrier counts %d carried (%v); the door counted %d", n, ok, boarded())
+	}
+	// It leaves at the new time.
+	s.flyFlights(ctx, day, T-doorCloses+h, T+h-1, sky)
+	if sky.air[dayplan.Key(f)] != nil {
+		t.Errorf("the flight left before %s", hhmm(T+h))
+	}
+	s.flyFlights(ctx, day, T+h-1, T+h, sky)
+	if sky.air[dayplan.Key(f)] == nil {
+		t.Errorf("the flight did not leave at %s", hhmm(T+h))
+	}
+	v, ok := (seatWorld{s}).NOC(f.Carrier)
+	if !ok {
+		t.Fatal("no operations centre")
+	}
+	if d := v.(nocView).Day; d.Waited != 1 || d.WaitMin != h || d.Connected != pick.Saved {
+		t.Errorf("the operations centre counts %d departures that waited %d minutes for %d passengers; want 1, %d and %d", d.Waited, d.WaitMin, d.Connected, h, pick.Saved)
+	}
+	// The count is a day's, and so is the wait. The next day's flight
+	// follows the timetable.
+	s.newDay()
+	if n, _, _ := s.waitsToday(f.Carrier); n != 0 || s.groundLater(f, T-doorCloses, T-doorCloses-1) != 0 {
+		t.Errorf("the new day begins with %d departures that wait, and the door of %s %d minutes later", n, flightName(f), s.groundLater(f, T-doorCloses, T-doorCloses-1))
 	}
 }
