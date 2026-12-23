@@ -551,7 +551,7 @@ United's analyst, and says where the model differs from an airline's.
 [docs/demo.md](docs/demo.md) is a 15-minute walk through a world for
 people who work at an airline.
 
-![United's revenue management desk: what the booking windows of the day's 2,330 flights did, and a trial of 7 days with no overbooking, which loses 1.4 % of the fares](docs/the-rm-desk.jpg)
+![United's revenue management desk: what the booking windows of the day's 2,330 flights did, and a trial of 7 days with no overbooking, which loses 1.5 % of the fares](docs/the-rm-desk.jpg)
 
 Every carrier has a roster of named crew members and the labour
 agreements that they work under. The roster staffs every duty by name

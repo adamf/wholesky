@@ -208,13 +208,13 @@ at 2 average fares, which is how the carrier counts one when it sets a
 limit. Each scope that a plan names has its own flights apart, with the
 change in their fares, for up to 24 scopes.
 
-A trial of United's 2,330 flights over 7 days took about 10 seconds
-before the carriers kept a record of whole trips. With those records
-and the network programme, a day's booking windows of a carrier of 942
-flights take about twice as long to sell. The programme costs a larger
-carrier more than its share: for a carrier of 4,222 flights it took 6
-seconds of a day. A trial of 2 days of that carrier's flights took 9
-seconds.
+A trial of United's 2,330 flights over 7 days takes about 13 seconds
+on the recorded day with its 5 largest carriers. It took about 10
+before the carriers kept a record of whole trips. The network programme
+prices United's 2,330 legs from 7,498 trips in under a second. It costs
+a larger carrier more than its share: for a carrier of 4,222 flights it
+took 6 seconds of a day, and a trial of 2 days of that carrier's
+flights took 9 seconds.
 
 ## What the optimiser does
 

@@ -46,10 +46,10 @@ of 360 times is flown at 60 to 130 times in the busy hours.
    did. Search `ORD DEN` and click a flight: each class has its fare,
    its limit, its bookings and what the forecaster still expects, and
    the chart has the bookings as they built up over 63 days. Set
-   overbook to 0 and press *try it*. In 10 seconds the desk has sold 7
-   days of booking windows twice and shows that United loses 1.4 % of
-   its fares. Then try a market: click one in the table, set protect to
-   1.3, and try again.
+   overbook to 0 and press *try it*. In 13 seconds the desk has sold 7
+   days of booking windows twice and shows that United loses 1.5 % of
+   its fares and flies 2.8 points fewer of its seats full. Then try a
+   market: click one in the table, set protect to 1.3, and try again.
 5. **Operations**, 3 minutes. On the *Airline* tab, set the network
    operations centre to manual. Open the *Operations centre* tab. The
    regulations are the record's: the 2 largest, at Chicago, hold 141 of
