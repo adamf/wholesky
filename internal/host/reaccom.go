@@ -83,6 +83,9 @@ type Moved struct {
 	// on. It is empty when every flight is sold under the carrier's own
 	// code. The world reads it to know whom the carrier pays for the seat.
 	Carrier string `json:"carrier,omitempty"`
+	// Reissued says the pass reissued the party's tickets for the flights
+	// that it now holds.
+	Reissued bool `json:"reissued,omitempty"`
 }
 
 // Reaccommodated is one cancelled departure and its passengers.
@@ -370,6 +373,7 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	r.mu.Unlock()
 
 	inner := r.world.Router(f.Carrier, f, job.day, job.policy)
+	reissued := map[string]bool{}
 	e := &irops.Engine{
 		Gateway: t.Gateway, Store: t.Store, Queues: r.queues, By: "reaccom",
 		MaxCandidates: 6, ReplyTimeout: 4 * time.Second, Log: t.log,
@@ -412,6 +416,22 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 			}
 			r.mu.Unlock()
 		},
+		// The ticket of a passenger who is moved has a coupon for the
+		// cancelled flight and none for the new flights. The involuntary
+		// reissue exchanges it for a document over the flights now held, as
+		// a distribution system's engine does for the bookings that it
+		// moves. A record with no ticket has nothing to reissue.
+		OnRebooked: func(ctx context.Context, item *store.QueueItem, out irops.Outcome) {
+			rec, err := t.Store.GetPNR(ctx, out.Locator)
+			if err != nil || len(rec.FlightTickets()) == 0 {
+				return
+			}
+			if _, err := t.Gateway.Exchange(ctx, out.Locator, gateway.ExchangeOptions{By: "reaccom", Reason: item.Reason}); err != nil {
+				t.log.Debug("reaccommodation: the ticket was not reissued", "locator", out.Locator, "err", err)
+				return
+			}
+			reissued[out.Locator] = true
+		},
 	}
 	outs, err := e.Reaccommodate(ctx, irops.FlightRef{Carrier: f.Carrier, FlightNum: f.Number, Date: job.day, Board: f.From}, job.reason)
 	if err != nil {
@@ -422,7 +442,7 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	touched := map[string]world.Flight{}
 	pass := make([]Moved, 0, len(outs))
 	for _, o := range outs {
-		m := Moved{Locator: o.Locator, Seats: o.Seats, Class: class[o.Locator], Kind: o.Kind, Left: o.Left}
+		m := Moved{Locator: o.Locator, Seats: o.Seats, Class: class[o.Locator], Kind: o.Kind, Left: o.Left, Reissued: reissued[o.Locator]}
 		for _, sg := range o.Held {
 			m.To = append(m.To, fmt.Sprintf("%s%s %s-%s %s %s", sg.Carrier, sg.FlightNum, sg.Board, sg.Off, sg.WireDate, sg.DepartTime))
 			if m.Carrier == "" && sg.Carrier != t.Carrier.Designator {

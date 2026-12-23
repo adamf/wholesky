@@ -133,5 +133,5 @@ Say these before they do. Each is in
 - An airline on autopilot recovers a line by a simple rule: the fewest
   flights cancelled, then the fewest minutes of delay. It does not weigh
   what a flight is worth, as an airline's recovery tools do.
-- A passenger whom the airline moves keeps the old ticket: the airline's
-  own system does not reissue it.
+- When an airline moves a passenger, the agency that sold the booking
+  is told nothing.

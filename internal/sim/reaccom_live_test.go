@@ -439,7 +439,9 @@ func TestTheCarrierMovesThePassengersOfItsOwnBook(t *testing.T) {
 // left, and none is lost or counted twice. The cancelled flight counts as
 // sold the passengers who are left on it and no more. No cabin anywhere
 // holds more than it may. A booking that was moved holds no seat on the
-// cancelled flight, and one that was left holds its seat still.
+// cancelled flight, and one that was left holds its seat still. A booking
+// that was moved has its tickets reissued: each open coupon is for a
+// flight that the booking holds, and the world counts each reissue.
 func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 	if raceEnabled {
 		t.Skip("a filled world and 1,175 passengers moved: the 2 tests of the world worked by hand run the same code under the race detector")
@@ -511,6 +513,7 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 	}
 	wire := strings.ToUpper(day.Format("02Jan"))
 	seats, moved, left := 0, 0, 0
+	reissues := int64(0)
 	kinds := map[string]int{}
 	for _, f := range dead {
 		r, ok := tn.ReaccommodationOf(f)
@@ -542,10 +545,33 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 			if on != (m.Left != "") {
 				t.Errorf("%s of %s: on the cancelled flight %v, and the list says left %q", m.Locator, r.Flight, on, m.Left)
 			}
+			// The fill gives each passenger a ticket with a coupon for
+			// each leg.
+			open, stale := 0, 0
+			for _, tk := range rec.Tickets {
+				for _, c := range tk.Coupons {
+					if c.Status != pnr.CouponOpen {
+						continue
+					}
+					open++
+					if sg := rec.SegmentByRef(c.SegmentRef); sg == nil || sg.Status == "XX" {
+						stale++
+					}
+				}
+			}
+			if m.Left == "" && (!m.Reissued || open == 0 || stale != 0) {
+				t.Errorf("%s of %s was moved: the list says reissued %v, and its tickets have %d open coupons, %d of them for a flight that it does not hold", m.Locator, r.Flight, m.Reissued, open, stale)
+			}
+			if m.Reissued {
+				reissues++
+			}
 		}
 	}
 	if moved == 0 {
 		t.Errorf("nobody was moved off 6 flights with %d passengers", seats)
+	}
+	if n := s.Exchanged.Load(); n != reissues || n == 0 {
+		t.Errorf("the world counts %d reissues, and the lists have %d bookings whose tickets were reissued", n, reissues)
 	}
 	if v := s.Invariants(); !v.OK() {
 		t.Errorf("cabins hold more than they may after the passengers were moved: %+v", v.Oversold)

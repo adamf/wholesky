@@ -777,7 +777,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "reaccommodate", Description: "Say how far you go to carry the passengers of a cancelled flight. own: your own flights, direct or over a connection, today and then tomorrow. partners: and then your joint venture, codeshare and alliance partners (the default). any: and then every other carrier. With a flight, the passengers still on that cancelled flight are tried again under the policy now. With no flight, the policy stands for the cancellations to come. A seat on another carrier is that carrier's revenue. Read reaccommodation for the result. It is the reaccommodate lever of act."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "reaccommodate", Description: "Say how far you go to carry the passengers of a cancelled flight. own: your own flights, direct or over a connection, today and then tomorrow. partners: and then your joint venture, codeshare and alliance partners (the default). any: and then every other carrier. With a flight, the passengers still on that cancelled flight are tried again under the policy now. With no flight, the policy stands for the cancellations to come. On your scorecard a passenger who is left has the fare back in full (refunds), a passenger on your own flight costs no refund, and a seat on another carrier costs the passenger's share of the fare less the service charge between you (seats on other carriers). Read reaccommodation for the result. It is the reaccommodate lever of act."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a reaccommodateArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {

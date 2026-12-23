@@ -604,6 +604,11 @@ func (s *Sim) reaccommodated(code string, r host.Reaccommodated, pass []host.Mov
 		moved += m.Seats
 		s.Rebooked.Add(1)
 		s.Stats.OnRebooked()
+		// The involuntary reissue of a booking that held a ticket, counted
+		// with those of the distribution systems' engines (irops.go).
+		if m.Reissued {
+			s.Exchanged.Add(1)
+		}
 	}
 	if s.Airline == nil || len(pass) == 0 {
 		return

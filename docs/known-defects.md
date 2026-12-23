@@ -513,6 +513,16 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   passengers than the flight held, the scorecard lost each passenger
   who was moved. Its count is now no lower than the passengers that
   the carrier's list has for the flight.
+- **A passenger whom the carrier moved kept the old ticket.** The
+  carrier's own system did not reissue the ticket of a passenger that
+  it moved, and the ticket's coupon named the cancelled flight. A
+  distribution system reissued the tickets of the passengers that it
+  moved. The carrier's own system now does the same. It marks the open
+  coupons of the old ticket exchanged, and it issues each passenger a
+  ticket for the flights now held. The world counts the reissue with
+  those of the distribution systems. A seat that another carrier gives
+  is then a coupon in the interline billing. The agency that sold the
+  booking is still told nothing: see "Open: passengers and bags".
 
 ## Open: the day and its clock
 
@@ -565,11 +575,10 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **Volunteers and denials go by passenger and not by party.** Reported.
 - **Rush bags can go on a cancelled flight.** The bag office's files
   outlive the day's counts. Reported.
-- **A passenger whom the carrier moves keeps the old ticket.** The
-  carrier's own system does not reissue it, and its coupon names the
-  cancelled flight. A distribution system reissues the tickets of the
-  passengers that it moves. The agency that sold a booking before the
-  day is told nothing. Traced.
+- **The agency that sold a booking is not told when the carrier moves
+  it.** The carrier's own system moves the passenger and reissues the
+  ticket. It sends no message to the agency that sold the booking
+  before the day. Traced.
 - **A party is moved whole or stays.** A party of 4 does not take the 3
   seats of the next flight. No system divides a booking. Traced.
 - **The marketing carrier's copy of a codeshare booking is not moved.**

@@ -169,12 +169,20 @@ What the law owes the passengers of a cancelled flight is counted for
 every passenger that the flight had when it was cancelled. A passenger
 whom the carrier has moved since is still owed.
 
-These are not done. The carrier's own system does not reissue the ticket
-of a passenger that it moves, and it sends no message to the agency that
-sold the booking. It does not divide a party to fit the seats. The
-marketing carrier's copy of a codeshare booking is not moved. The
-carrier that flies another carrier's passenger has no revenue for the
-seat on its own scorecard.
+The carrier's own system reissues the tickets of a booking that it
+moves, as a distribution system does for the bookings that it moves.
+Each open coupon of the old ticket is marked exchanged. Each passenger
+has a new ticket in exchange for the old one, with a coupon for each
+flight now held. The list marks the booking `reissued`. A seat on
+another carrier is then a coupon that the other carrier flies on the
+first carrier's ticket, and the interline billing of `/billing.json` has
+it.
+
+These are not done. The carrier's own system sends no message to the
+agency that sold the booking. It does not divide a party to fit the
+seats. The marketing carrier's copy of a codeshare booking is not moved.
+The carrier that flies another carrier's passenger has no revenue for
+the seat on its own scorecard.
 
 ## The scorecard
 

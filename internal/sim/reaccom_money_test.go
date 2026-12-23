@@ -3,8 +3,11 @@ package sim
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -13,6 +16,7 @@ import (
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/interline"
 	"github.com/adamf/wholesky/internal/partners"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -84,9 +88,24 @@ func priced(rec *pnr.PNR, cents int64) *pnr.PNR {
 	return rec
 }
 
+// ticketed gives a booking its tickets as the day's fill writes them: 1
+// for each name on the carrier's stock, with an open coupon for each leg.
+func ticketed(rec *pnr.PNR, stock string, n int) *pnr.PNR {
+	for _, p := range rec.Passengers {
+		tk := pnr.Ticket{Number: pnr.TicketNumber{AirlineCode: stock, Serial: fmt.Sprintf("%08d%02d", n, p.Ref)},
+			PaxRef: p.Ref, IssuedAt: rec.CreatedAt, IssuedBy: "FILL"}
+		for _, sg := range rec.Segments {
+			tk.Coupons = append(tk.Coupons, pnr.Coupon{Number: sg.Ref, SegmentRef: sg.Ref, Status: pnr.CouponOpen})
+		}
+		rec.Tickets = append(rec.Tickets, tk)
+	}
+	return rec
+}
+
 // bookCancelledDay puts the same book in the world of the routings for
 // each test of a cancelled flight's money and counts. Every passenger
 // paid 150 dollars for the leg, and the ledger has counted each fare.
+// Every passenger holds a ticket on BA's stock with a coupon for the leg.
 //
 // BA0100, XAA to XBB at 10:00, has 13 passengers: 2 in J, then bookings
 // of 4, 5 and 1 in Y in the order they were booked, and 1 passenger whose
@@ -118,8 +137,8 @@ func bookCancelledDay(ctx context.Context, t *testing.T, s *Sim, by map[string]w
 		preDay(6, "LATER", 2, day, "ota", by["BA0104"]),
 	}
 	recs[0].Segments[0].Class = "J"
-	for _, rec := range recs {
-		s.Ledger.Load(priced(rec, 15000))
+	for i, rec := range recs {
+		s.Ledger.Load(priced(ticketed(rec, s.accountingCode("BA"), i+1), 15000))
 	}
 	if got := s.Ledger.Total(); got != 225000 {
 		t.Fatalf("the ledger has %d cents for 15 fares of 150 dollars, want 225000", got)
@@ -312,5 +331,127 @@ func TestTheBoardHasThePassengersStillOnACancelledFlight(t *testing.T) {
 	}
 	if got := sc.Costs["passenger rights"]; got != 22500 {
 		t.Errorf("the passengers of BA0100 are owed %d cents, want 22500: a meal of 1500 for each of the 15 whom the flight had", got)
+	}
+}
+
+// documents is a record's tickets, each as the flights of its coupons
+// with their status. A ticket that was issued in exchange for another
+// begins with "new", and must name a ticket of the same passenger.
+func documents(t *testing.T, tn *host.Tenant, locator string) string {
+	t.Helper()
+	rec, err := tn.Store.GetPNR(context.Background(), locator)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var out []string
+	for _, tk := range rec.Tickets {
+		var coupons []string
+		for _, c := range tk.Coupons {
+			sg := rec.SegmentByRef(c.SegmentRef)
+			if sg == nil {
+				t.Fatalf("%s: a coupon of %s is for no segment of the record", locator, tk.Number)
+			}
+			coupons = append(coupons, sg.Carrier+sg.FlightNum+" "+string(c.Status))
+		}
+		doc := strings.Join(coupons, "+")
+		if tk.ExchangedFrom != nil {
+			doc = "new " + doc
+			old := false
+			for _, o := range rec.Tickets {
+				old = old || (o.Number == *tk.ExchangedFrom && o.PaxRef == tk.PaxRef && o.ExchangedFrom == nil)
+			}
+			if !old {
+				t.Errorf("%s: %s was issued in exchange for %s, which is no ticket of the same passenger", locator, tk.Number, tk.ExchangedFrom)
+			}
+		}
+		out = append(out, doc)
+	}
+	sort.Strings(out)
+	return strings.Join(out, ", ")
+}
+
+// The carrier's own system reissues the ticket of a passenger whom it
+// moves. The book is the one of bookCancelledDay: each of the 13
+// passengers of BA0100 holds a ticket with 1 open coupon for BA0100.
+//
+// The first pass moves 3 bookings. The 2 in J and the 1 go to BA0102, and
+// the 4 go over the hub on BA0200 and BA0302. Each of those 7 passengers
+// has the coupon for BA0100 marked exchanged (E), and a new ticket in
+// exchange for the old one: with 1 open coupon (O) for BA0102, or with 2
+// for BA0200 and BA0302. The 5 who are left keep the open coupon for
+// BA0100, and so does the passenger whose booking a distribution system
+// holds. The world counts 3 reissues, 1 for each booking.
+//
+// Then the seat allows any carrier and LH takes the 5 on LH0902. Each of
+// the 5 has a new ticket with 1 open coupon for LH0902, and the world
+// counts 4 reissues.
+//
+// The interline billing now has those 5 coupons: LH flew them on BA's
+// tickets. Each passenger's fare is 15,000 cents, LH bills BA the 75,000
+// less the interline service charge of 9 per cent, 6,750, and the net is
+// 68,250. That is the amount that BA's scorecard has for the seats on
+// other carriers.
+//
+// Before 23 December 2026 the carrier's own system reissued nothing. A
+// passenger whom it moved held a ticket whose coupon named the cancelled
+// flight, and the billing had no coupon that LH flew.
+func TestTheCarrierReissuesTheTicketOfAPassengerItMoves(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	s, by := bootRerouteWorld(ctx, t, time.Hour)
+	ba, dead := s.Tenants["BA"], by["BA0100"]
+	bookCancelledDay(ctx, t, s, by)
+	if got := documents(t, ba, "PAX001"); got != "BA0100 O, BA0100 O" {
+		t.Fatalf("before the flight is cancelled the 2 in J hold %q, want an open coupon for BA0100 each", got)
+	}
+	w := seatWorld{s}
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
+		t.Fatal(err)
+	}
+	r := passOver(t, ba, dead, 1)
+	if r.Moved != 7 || r.Left != 5 {
+		t.Fatalf("after the first pass: %+v\nwant 7 moved and 5 left", r)
+	}
+	repeat := func(n int, doc string) string {
+		return strings.TrimSuffix(strings.Repeat(doc+", ", n), ", ")
+	}
+	for loc, want := range map[string]string{
+		"PAX001": repeat(2, "BA0100 E") + ", " + repeat(2, "new BA0102 O"),
+		"PAX002": repeat(4, "BA0100 E") + ", " + repeat(4, "new BA0200 O+BA0302 O"),
+		"PAX003": repeat(5, "BA0100 O"),
+		"PAX004": "BA0100 E, new BA0102 O",
+		"PAX005": "BA0100 O",
+	} {
+		if got := documents(t, ba, loc); got != want {
+			t.Errorf("after the first pass %s holds the tickets %q, want %q", loc, got, want)
+		}
+	}
+	for _, m := range r.List {
+		if want := m.Left == ""; m.Reissued != want {
+			t.Errorf("the list says reissued %v for %s (%s%s), want %v", m.Reissued, m.Locator, m.Kind, m.Left, want)
+		}
+	}
+	if n := s.Exchanged.Load(); n != 3 {
+		t.Errorf("the world counts %d reissues after the first pass, want 3: 1 for each booking that was moved", n)
+	}
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "reaccommodate", Flight: "BA0100", Board: "XAA", Policy: "any"}); err != nil {
+		t.Fatal(err)
+	}
+	if r = passOver(t, ba, dead, 2); r.Left != 0 || r.ByKind[kindOther] != 5 {
+		t.Fatalf("after any carrier was allowed: %+v\nwant 5 on another airline and none left", r)
+	}
+	if got, want := documents(t, ba, "PAX003"), repeat(5, "BA0100 E")+", "+repeat(5, "new LH0902 O"); got != want {
+		t.Errorf("after LH took the 5 they hold the tickets %q, want %q", got, want)
+	}
+	if n := s.Exchanged.Load(); n != 4 {
+		t.Errorf("the world counts %d reissues after the second pass, want 4", n)
+	}
+	s.Bill(ctx)
+	inv := s.Billing().ByPair[interline.PairKey("LH", "BA")]
+	if inv == nil || inv.Coupons != 5 || inv.Prorate != 75000 || inv.ServiceCharge != 6750 || inv.Net != 68250 {
+		t.Errorf("LH bills BA %+v\nwant 5 coupons of 75000 cents, a service charge of 6750 and 68250 net", inv)
+	}
+	if got := w.scoreAt("BA", 540).Costs[costOtherCarriers]; inv != nil && got != inv.Net {
+		t.Errorf("BA's scorecard has %d cents for the seats on other carriers, and LH bills %d", got, inv.Net)
 	}
 }
