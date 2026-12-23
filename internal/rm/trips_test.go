@@ -160,6 +160,16 @@ func TestTheNetworkProgrammeReadsTheTripsRecords(t *testing.T) {
 	if y := r.Bid("0002", "HUB", 1); y != 0 {
 		t.Errorf("leg 2, with 100 seats for 30 passengers, is priced at %.2f", y)
 	}
+	// The legs in another order are the same legs: each leg has its own
+	// room, whatever its place in the list.
+	turned := late.Prices("XX", []NetLeg{legs[1], legs[0]}, Programme{Fares: fares})
+	if x, y, z := turned.Bid("0001", "AAA", 0), turned.Bid("0001", "AAA", 1), turned.Bid("0002", "HUB", 1); !near(x, 20000) || !near(y, 30000) || z != 0 {
+		t.Errorf("with the legs in the other order leg 1 is priced at %.2f and %.2f and leg 2 at %.2f, want 20000, 30000 and 0", x, y, z)
+	}
+	// 1 leg of the 2 is short of seats, and it alone has a price.
+	if turned.Priced != 1 || turned.Legs != 2 {
+		t.Errorf("the programme found %d of %d legs short of seats, want 1 of 2", turned.Priced, turned.Legs)
+	}
 
 	// With no trip to forecast there is no programme.
 	if New().Prices("XX", legs, Programme{Fares: fares}) != nil {

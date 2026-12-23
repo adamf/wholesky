@@ -159,8 +159,11 @@ type TripFares func(legs []NetLeg) map[string]float64
 type Prices struct {
 	bid map[string]*[Frames]float64
 	// Legs is the legs the programme had, Trips the whole trips with a
-	// forecast, Products the trips by class in the first frame, and
-	// Priced the legs with a price in any frame.
+	// forecast, and Products the trips by class in the first frame.
+	// Priced is the legs that the programme found short of seats in
+	// some frame: the trips over the leg wanted more than its room, so
+	// the leg has a price there. A leg with seats to spare in every
+	// frame has a price of nothing.
 	Legs, Trips, Products, Priced int
 	// Bound is the most the programme could earn from each frame on, in
 	// cents: the value of its dual at the prices.
@@ -351,34 +354,54 @@ func (m *Memory) Prices(carrier string, legs []NetLeg, pr Programme) *Prices {
 		return nil
 	}
 	out := &Prices{bid: make(map[string]*[Frames]float64, len(legs)), Legs: len(legs), Trips: trips}
+	// The legs and the products are the same in every frame, so the
+	// network is made once and its names are read once. The legs are in
+	// the order of their names, which is the order that the descent
+	// steps them in.
+	names := make([]string, 0, len(at))
 	for key := range at {
+		names = append(names, key)
 		out.bid[key] = &[Frames]float64{}
 	}
-	capacity := make(map[string]float64, len(legs))
-	var last map[string]float64
-	its := make([]inventory.Itinerary, 0, len(products))
+	sort.Strings(names)
+	leg := make([]int, len(names))
+	for i, key := range names {
+		leg[i] = at[key]
+	}
+	uses := make([][]string, len(products))
+	for k := range products {
+		uses[k] = products[k].legs
+	}
+	net := inventory.NewDualNetwork(names, uses)
+	capacity := make([]float64, len(names))
+	fare, demand := make([]float64, len(products)), make([]float64, len(products))
+	var last []float64
 	for g := 0; g < Frames; g++ {
-		for key, i := range at {
-			capacity[key] = room[i][g]
+		for i := range names {
+			capacity[i] = room[leg[i]][g]
 		}
-		its = its[:0]
-		for i := range products {
-			p := &products[i]
+		// A product with nothing to come from the frame on has a demand
+		// of 0, and takes no part.
+		selling := 0
+		for k := range products {
+			p := &products[k]
+			fare[k], demand[k] = 0, 0
 			if p.demand[g] > 0 && p.paid[g] > 0 {
-				its = append(its, inventory.Itinerary{Legs: p.legs, Fare: p.paid[g] / p.demand[g], Demand: p.demand[g]})
+				fare[k], demand[k] = p.paid[g]/p.demand[g], p.demand[g]
+				selling++
 			}
 		}
 		if g == 0 {
-			out.Products = len(its)
+			out.Products = selling
 		}
 		// The first frame is priced from nothing. Each later frame is the
 		// same network with a little less room and a little less to come,
 		// and is priced from the frame before.
-		bids, bound := inventory.DualPricesFrom(capacity, its, last, last != nil)
+		bids, bound := net.Prices(capacity, fare, demand, last, last != nil)
 		last = bids
 		out.Bound[g] = bound
-		for key, b := range bids {
-			out.bid[key][g] = b
+		for i, key := range names {
+			out.bid[key][g] = bids[i]
 		}
 	}
 	for _, b := range out.bid {

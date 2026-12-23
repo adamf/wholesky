@@ -210,11 +210,15 @@ change in their fares, for up to 24 scopes.
 
 A trial of United's 2,330 flights over 7 days takes about 13 seconds
 on the recorded day with its 5 largest carriers. It took about 10
-before the carriers kept a record of whole trips. The network programme
-prices United's 2,330 legs from 7,498 trips in under a second. It costs
-a larger carrier more than its share: for a carrier of 4,222 flights it
-took 6 seconds of a day, and a trial of 2 days of that carrier's
-flights took 9 seconds.
+before the carriers kept a record of whole trips.
+
+The network programme prices United's 2,330 legs from 7,400 trips in
+0.3 seconds, and the 4,222 legs of the largest carrier from 14,800
+trips in 0.8 seconds. Its time follows the legs that are short of
+seats: 1,000 of United's and 3,800 of the other's. With jetway 0.1.120
+the same 2 took 1.1 and 6.6 seconds. `WHOLESKY_WORLD=$PWD/thanksgiving.json
+WHOLESKY_CARRIER=UA go test ./internal/fill -run
+TestTheNetworkProgrammesTime -v` measures it.
 
 ## What the optimiser does
 

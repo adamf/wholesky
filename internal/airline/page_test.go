@@ -141,3 +141,26 @@ func TestTheBarLearnsOfAnOpenDecision(t *testing.T) {
 		}
 	}
 }
+
+// The revenue management desk says which legs the network programme's
+// count is of: the legs that it found short of seats. Those are the
+// legs with a price, because a leg with seats to spare has a price of
+// nothing. The line said "760 legs with a price" for a carrier of 2,330
+// legs, which read as a fault in the other 1,570.
+func TestTheRevenueDeskSaysWhichLegsHaveAPrice(t *testing.T) {
+	s := &Server{}
+	mux := http.NewServeMux()
+	s.Routes(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/rm/ua", nil))
+	body := rec.Body.String()
+	if rec.Code != http.StatusOK || !strings.Contains(body, `const CODE="UA"`) {
+		t.Fatalf("GET /rm/ua: %d", rec.Code)
+	}
+	if want := `a price on the "+nw.priced+" legs that it found short of seats`; !strings.Contains(body, want) {
+		t.Errorf("the desk's line of the network programme lacks %q", want)
+	}
+	if strings.Contains(body, "legs with a price") {
+		t.Error("the desk's line still says legs with a price")
+	}
+}

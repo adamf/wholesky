@@ -228,8 +228,9 @@ type RevNetwork struct {
 	On  bool `json:"on"`
 	Ran bool `json:"ran"`
 	// Legs is the legs it had, Trips the whole trips with a forecast,
-	// Products those trips by class, and Priced the legs with a price in
-	// some time frame.
+	// and Products those trips by class. Priced is the legs that it found
+	// short of seats in some time frame, which are the legs with a
+	// price. A leg with seats to spare has a price of nothing.
 	Legs     int    `json:"legs,omitempty"`
 	Trips    int    `json:"trips,omitempty"`
 	Products int    `json:"products,omitempty"`

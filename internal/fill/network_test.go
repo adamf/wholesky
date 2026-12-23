@@ -2,6 +2,7 @@ package fill
 
 import (
 	"context"
+	"encoding/json"
 	"math"
 	"os"
 	"strconv"
@@ -241,5 +242,62 @@ func TestTheNetworkProgrammeEarnsMoreInTheBookingWindow(t *testing.T) {
 	}
 	if gain := mean / base; demand == 1 && (gain < 0.002 || gain > 0.02) {
 		t.Errorf("the programme earns %+.2f%% more: the measured figure is 0.34%%, and the lecture's chart has 0.3%% to 1.9%%", 100*gain)
+	}
+}
+
+// The time that the network programme takes for one carrier of a world
+// file. WHOLESKY_WORLD names the file and WHOLESKY_CARRIER the carrier,
+// and without them the test does nothing. It sells 12 days of the
+// carrier's booking windows. The programme runs from the eighth day,
+// when the trips have their records.
+//
+// Measured on 23 December 2026 on the recorded US day of 26 November
+// 2025, on an Apple M2 Max, from the eighth day to the twelfth. UA has
+// 2,330 legs and 55,000 products: 0.10, 0.22, 0.27, 0.28 and 0.28
+// seconds. WN has 4,222 legs and 118,000 products: 0.47, 0.72, 0.82,
+// 0.82 and 0.85 seconds. With jetway 0.1.120, whose descent took a step
+// of every leg in each pass, the same days took 0.13, 0.49, 1.14, 0.65
+// and 1.07 seconds for UA, and 1.70, 3.54, 6.63, 3.71 and 5.37 for WN.
+func TestTheNetworkProgrammesTimeOnAWorld(t *testing.T) {
+	path, code := os.Getenv("WHOLESKY_WORLD"), os.Getenv("WHOLESKY_CARRIER")
+	if path == "" || code == "" {
+		t.Skip("WHOLESKY_WORLD and WHOLESKY_CARRIER name the world file and the carrier to measure")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var m world.Manifest
+	if err := json.Unmarshal(raw, &m); err != nil {
+		t.Fatal(err)
+	}
+	one := &world.Manifest{Carriers: m.Carriers, Airports: m.Airports}
+	for _, f := range m.Flights {
+		if f.Carrier == code {
+			one.Flights = append(one.Flights, f)
+		}
+	}
+	if len(one.Flights) == 0 {
+		t.Fatalf("%s has no flight of %s", path, code)
+	}
+	tf := tariff.FromManifest(&m)
+	mem := rm.New()
+	date := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	for d := 0; d < 12; d++ {
+		o := Options{LoadFactor: 0.85, Seed: 3 + int64(d)*7919, Day: date, Tariff: tf, Base: tf.BaseFare,
+			Cabins: func(f world.Flight) map[string]int { return host.Cabins(f, 0) },
+			RM:     mem, Dry: true, Workers: 1, Network: func(string) bool { return true }}
+		started := time.Now()
+		p, err := Day(context.Background(), one, o, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		n := p.By[code].Network
+		if n == nil {
+			t.Logf("day %d: %d flights sold in %v, and no trip has a record yet", d+1, len(one.Flights), time.Since(started).Round(time.Millisecond))
+			continue
+		}
+		t.Logf("day %d: the programme priced %d legs from %d trips and %d products in %v, and found %d legs short of seats; the day was sold in %v",
+			d+1, n.Legs, n.Trips, n.Products, n.Took.Round(time.Millisecond), n.Priced, time.Since(started).Round(time.Millisecond))
 	}
 }
