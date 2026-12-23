@@ -52,6 +52,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/partners"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -490,6 +491,87 @@ func (r *reroutes) Routings(ctx context.Context, t irops.Trip) ([]irops.Routing,
 		out = append(out, rt)
 	}
 	return out, nil
+}
+
+// costOtherCarriers is the scorecard's line for what a carrier pays the
+// carriers that now fly the passengers of its cancelled flights.
+const costOtherCarriers = "seats on other carriers"
+
+// onAnotherCarrier says a kind of routing is a seat that another carrier
+// sells: a partner's or another airline's, today or tomorrow.
+func onAnotherCarrier(kind string) bool {
+	return strings.HasPrefix(kind, kindPartner) || strings.HasPrefix(kind, kindOther)
+}
+
+// cancelledFares is what the fares of a cancelled flight cost the
+// carrier: the refunds, and what it pays the other carriers that now fly
+// its passengers.
+//
+// A carrier that has the list of what became of the flight's passengers
+// is charged by the list (faresByList). A carrier with no list is charged
+// the world's flat share: a quarter of the fares are refunded. A carrier
+// on its own node has no list here, and a world with no reaccommodation
+// has none. A flight whose first pass has not read the book has none yet.
+func (s *Sim) cancelledFares(f world.Flight) (refunds, others int64) {
+	fares := s.legRevenue(f)
+	if t := s.Tenants[f.Carrier]; t != nil && !s.External(f.Carrier) {
+		if r, ok := t.ReaccommodationOf(f); ok && r.Seats+r.Elsewhere > 0 {
+			return faresByList(fares, r, func(flown string) int {
+				if s.commerce == nil {
+					return partners.InterlineCharge
+				}
+				return s.commerce.charge(f.Carrier, flown)
+			})
+		}
+	}
+	return int64(float64(fares) * refundShare), 0
+}
+
+// faresByList divides a cancelled flight's fares by the list of what
+// became of its passengers. The fares are split by seats. The share of a
+// group of passengers is the leg's fares times the group's seats over the
+// seats that the flight has in the list: the carrier's own and those held
+// elsewhere.
+//
+//   - A passenger who is left with no seat has the fare back in full.
+//   - A passenger on the carrier's own flight keeps the ticket, and the
+//     carrier keeps the fare. That flight is today's, a connection's or
+//     tomorrow's.
+//   - A passenger on another carrier's flight travels on the first
+//     carrier's ticket. The first carrier pays the other as the world
+//     has it for any coupon that another carrier flies: the coupon's share
+//     of the fare, less the service charge that the 2 carriers have
+//     agreed (commerce.charge). The coupon's share is the passenger's
+//     share of the cancelled leg's fares. That is the world's
+//     simplification: an airline pays by the agreement, which can be the
+//     other carrier's own fare.
+//   - A booking that a distribution system holds is moved by that system,
+//     and the list does not say where it went. A quarter of its share is
+//     refunded, as for a flight with no list. A booking that no pass has
+//     reached yet is charged the same.
+//
+// charge is the service charge for a carrier that flies, in hundredths of
+// a percent.
+func faresByList(fares int64, r host.Reaccommodated, charge func(flown string) int) (refunds, others int64) {
+	total := r.Seats + r.Elsewhere
+	if total <= 0 {
+		return 0, 0
+	}
+	share := func(seats int) int64 { return fares * int64(seats) / int64(total) }
+	refunds = share(r.Left)
+	waiting := max(r.Seats-r.Moved-r.Left, 0)
+	refunds += int64(float64(share(r.Elsewhere+waiting)) * refundShare)
+	seats := map[string]int{}
+	for _, m := range r.List {
+		if m.Left == "" && onAnotherCarrier(m.Kind) {
+			seats[m.Carrier] += m.Seats
+		}
+	}
+	for flown, n := range seats {
+		value := share(n)
+		others += value - value*int64(charge(flown))/10000
+	}
+	return refunds, others
 }
 
 // minutesOf reads a record's HHMM as minutes of the day.

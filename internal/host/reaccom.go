@@ -79,6 +79,10 @@ type Moved struct {
 	Kind string   `json:"kind,omitempty"`
 	To   []string `json:"to,omitempty"`
 	Left string   `json:"left,omitempty"`
+	// Carrier is the first other carrier that the party now holds a seat
+	// on. It is empty when every flight is sold under the carrier's own
+	// code. The world reads it to know whom the carrier pays for the seat.
+	Carrier string `json:"carrier,omitempty"`
 }
 
 // Reaccommodated is one cancelled departure and its passengers.
@@ -421,6 +425,9 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 		m := Moved{Locator: o.Locator, Seats: o.Seats, Class: class[o.Locator], Kind: o.Kind, Left: o.Left}
 		for _, sg := range o.Held {
 			m.To = append(m.To, fmt.Sprintf("%s%s %s-%s %s %s", sg.Carrier, sg.FlightNum, sg.Board, sg.Off, sg.WireDate, sg.DepartTime))
+			if m.Carrier == "" && sg.Carrier != t.Carrier.Designator {
+				m.Carrier = sg.Carrier
+			}
 		}
 		pass = append(pass, m)
 		for _, sg := range append(append([]pnr.Segment(nil), o.Held...), o.Dropped...) {

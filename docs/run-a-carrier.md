@@ -133,15 +133,42 @@ carrier's own book, the seats moved by the kind of way (`own flight`,
 the seats still on the cancelled flight (`left`), and the seats of the
 bookings that a distribution system holds (`elsewhere`). With `flight`
 and `board` it is 1 flight with each booking: the flights that the party
-now holds, or why it has none. The airline's page has the same list under
+now holds, or why it has none, and the other carrier that flies the
+party (`carrier`). The airline's page has the same list under
 the departures, with a button for each policy. The tools are
 `reaccommodation` and `reaccommodate`. Each pass puts a line on the tape.
+
+The scorecard charges the fares of a cancelled flight by this list. The
+fares are split by seats. Each seat has the leg's fares divided by the
+seats that the flight had: the carrier's own and those held elsewhere.
+
+- A passenger who is left has the fare back in full, on the line
+  `refunds`.
+- A passenger on the carrier's own flight keeps the ticket, and the
+  carrier keeps the fare. That flight is today's, a connection's or
+  tomorrow's.
+- A passenger on a partner or on another carrier costs the carrier what
+  it pays that carrier, on the line `seats on other carriers`. The
+  amount is the passenger's share of the cancelled leg's fares, less the
+  service charge between the 2 carriers. The charge is 0 in a joint
+  venture, 7 % for a codeshare partner, 6 % in an alliance and 9 % for
+  any other carrier.
+- A quarter of the share of the bookings held elsewhere is refunded. The
+  list does not say where a distribution system moved them.
+
+The amount for a seat on another carrier is the world's simplification.
+It is the world's rule for any coupon that another carrier flies.
+Airlines settle such a seat by their agreement, and the amount can be
+the other carrier's own fare. A carrier that has no list is charged a
+quarter of the fares of the whole flight. That is a carrier on its own
+node, and a flight whose first pass has not read the book.
 
 These are not done. The carrier's own system does not reissue the ticket
 of a passenger that it moves, and it sends no message to the agency that
 sold the booking. It does not divide a party to fit the seats. The
-marketing carrier's copy of a codeshare booking is not moved. A seat on
-another carrier moves no money.
+marketing carrier's copy of a codeshare booking is not moved. The
+carrier that flies another carrier's passenger has no revenue for the
+seat on its own scorecard.
 
 ## The scorecard
 
@@ -157,9 +184,12 @@ demand:
   Then distribution and card fees for each ticket sold. Then delay minutes
   past 15, the crews under their agreements (pay, premiums, per diem,
   hotels, reserves, grievances), ground staff overtime, what passengers are
-  owed under the law that covers their flight, refunds, and mishandled
-  bags. [business.md](business.md) gives the source of each rate, and
-  [noc.md](noc.md) describes the crew and passenger costs.
+  owed under the law that covers their flight, refunds, seats on other
+  carriers, and mishandled bags. The refunds are the fares that the
+  passengers of a cancelled flight have back. The seats on other carriers
+  are what the carrier pays the carriers that fly those passengers. The
+  section above gives both. [business.md](business.md) gives the source of each
+  rate, and [noc.md](noc.md) describes the crew and passenger costs.
 - **Sales**: tickets by channel, what the carrier kept on coupons that
   partners flew, what it paid partners, and the taxes it collected.
 - **Punctuality**: departures within 15 minutes (D15) as a fraction of flights

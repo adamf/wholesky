@@ -485,6 +485,23 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   time out. When the day changed and the crew no longer timed out, the
   plan kept the reserve and its 90 minutes. A reserve is now the plan's
   to take back, unless a seat called it by hand.
+- **A cancelled flight kept its fares.** The scorecard refunded a flat
+  25 % of the fares of every cancelled flight, whatever became of its
+  passengers. A carrier now has the list of what became of the
+  passengers in its own book, and the scorecard charges by that list. A
+  passenger who is left with no seat has the fare back in full. A
+  passenger on the carrier's own flight costs no refund. The flat 25 %
+  stays for a booking that a distribution system holds, and for a
+  carrier that has no list. The fares of the day are still counted from
+  00:00: see the first item of "Open: money".
+- **Reprotection onto another carrier moved no money.** A carrier that
+  put its passengers on another carrier's flight paid nothing for the
+  seats. The scorecard now has the line `seats on other carriers`. It
+  is the passengers' share of the cancelled leg's fares, less the
+  service charge between the 2 carriers, which is the world's rule for
+  a coupon that another carrier flies. The carrier that cancelled the
+  flight is charged. The carrier that flies the passengers is not paid
+  yet: see "Open: money".
 
 ## Open: the day and its clock
 
@@ -611,18 +628,17 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **A day's revenue is counted before its flights fly.** The scorecard
   has the fares of every booking for the day from 00:00, and the costs
   of the flights flown so far. Early in the day nearly all the revenue
-  reads as profit. The fix is the one below: count a leg's revenue when
-  it flies.
-- **A cancelled flight keeps its fares.** Revenue is counted from 00:00
-  for flights that have not flown. A cancellation refunds a flat 25 %.
-  The fix is to count a leg's revenue when it flies. Reported.
+  reads as profit. The fix is to count a leg's revenue when it flies.
+- **A carrier that takes another carrier's passengers is not paid.**
+  The carrier that cancels a flight is charged for the seats that
+  another carrier gives its passengers. The scorecard of the carrier
+  that flies them has no revenue for those seats. Traced in the code.
 - **The sales ledger is not a day's on a split world.** A distribution
   machine never resets its ledger, and a region reads the running total.
   A round trip sold yesterday is counted again today. Reported by 2
   reviewers.
 - **Interline billing bills every ticketed coupon**, flown or not.
   Reported.
-- **Reprotection onto another carrier moves no money.** Reported.
 - **An agency's own fee is counted as the carrier's revenue.** Reported.
 - **A reissue adds the fare to the settlement's gross again.** Reported.
 - **Settlement is worked out again from books that retention is

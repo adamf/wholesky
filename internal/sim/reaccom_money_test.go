@@ -1,0 +1,226 @@
+package sim
+
+import (
+	"context"
+	"testing"
+	"time"
+
+	"github.com/adamf/jetway/pkg/pnr"
+
+	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/fill"
+	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/partners"
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// The fares of a cancelled flight go by the list of what became of its
+// passengers. BA cancels a flight of 18 passengers who paid 100 dollars
+// each for the leg: 180,000 cents of fares, and 10,000 for each seat. 16
+// of the passengers are in BA's own book and a distribution system holds
+// the other 2.
+//
+//   - 3 are on BA's next flight and 2 on a BA connection tomorrow. BA
+//     keeps their fares: 0.
+//   - 4 are on CX, which is in BA's alliance. Their share is 40,000. CX
+//     leaves BA the alliance's service charge of 6 per cent, 2,400. BA
+//     pays 37,600.
+//   - 2 are on LH, which is no partner. Their share is 20,000 and the
+//     interline service charge is 9 per cent, 1,800. BA pays 18,200.
+//   - 3 are left with no seat. BA refunds their 30,000 in full.
+//   - No pass has reached 2 of BA's own, and the distribution system
+//     moves its 2. A quarter of the 40,000 of those 4 is refunded: 10,000.
+//
+// So the refunds are 40,000 and the seats on other carriers cost 55,800.
+// Before 23 December 2026 the scorecard refunded a quarter of the fares
+// of every cancelled flight, 45,000 here, whatever became of the
+// passengers.
+func TestTheFaresOfACancelledFlightGoByTheList(t *testing.T) {
+	c := &commerce{partners: partners.New([]string{"BA", "CX", "LH"}, nil)}
+	charge := func(flown string) int { return c.charge("BA", flown) }
+	if a, b := charge("CX"), charge("LH"); a != 600 || b != 900 {
+		t.Fatalf("the service charges are %d for CX and %d for LH, want 600 and 900", a, b)
+	}
+	r := host.Reaccommodated{Flight: "BA0100", Seats: 16, Elsewhere: 2, Moved: 11, Left: 3, List: []host.Moved{
+		{Locator: "LEFT01", Seats: 3, Left: "no alternative with a seat"},
+		{Locator: "OWN001", Seats: 3, Kind: kindOwn},
+		{Locator: "OWN002", Seats: 2, Kind: kindConnection + tomorrow},
+		{Locator: "PART01", Seats: 3, Kind: kindPartner, Carrier: "CX"},
+		{Locator: "PART02", Seats: 1, Kind: kindPartner + tomorrow, Carrier: "CX"},
+		{Locator: "OTHER1", Seats: 2, Kind: kindOther, Carrier: "LH"},
+	}}
+	refunds, others := faresByList(180000, r, charge)
+	if refunds != 40000 {
+		t.Errorf("the refunds are %d cents, want 40000: 30000 for the 3 who are left and a quarter of the 40000 of the 4 whom the list does not place", refunds)
+	}
+	if others != 55800 {
+		t.Errorf("the seats on other carriers cost %d cents, want 55800: 37600 to CX and 18200 to LH", others)
+	}
+	// Before the first pass has placed anybody, the list has the counts
+	// and no booking. Every seat is charged the flat quarter: 45,000.
+	waiting := host.Reaccommodated{Flight: "BA0100", Seats: 16, Elsewhere: 2}
+	if refunds, others := faresByList(180000, waiting, charge); refunds != 45000 || others != 0 {
+		t.Errorf("a list with nobody placed: %d refunded and %d to other carriers, want 45000 and 0", refunds, others)
+	}
+}
+
+// priced gives a booking a fare for each passenger on each leg, in cents.
+func priced(rec *pnr.PNR, cents int64) *pnr.PNR {
+	pr := &pnr.Pricing{Currency: "USD"}
+	for _, p := range rec.Passengers {
+		pp := pnr.PassengerPricing{Ref: p.Ref, Type: "ADT"}
+		for range rec.Segments {
+			pp.Segments = append(pp.Segments, cents)
+			pp.Base += cents
+		}
+		pp.Total = pp.Base
+		pr.Passengers = append(pr.Passengers, pp)
+		pr.Base, pr.Total = pr.Base+pp.Base, pr.Total+pp.Total
+	}
+	rec.Pricing = pr
+	return rec
+}
+
+// bookCancelledDay puts the same book in the world of the routings for
+// each test of a cancelled flight's money and counts. Every passenger
+// paid 150 dollars for the leg, and the ledger has counted each fare.
+//
+// BA0100, XAA to XBB at 10:00, has 13 passengers: 2 in J, then bookings
+// of 4, 5 and 1 in Y in the order they were booked, and 1 passenger whose
+// booking came from a distribution system over the link. BA0104 at 15:00
+// has 2 passengers, and the day's plan has it cancelled. Every BA flight
+// tomorrow was full at midnight.
+//
+// When BA cancels BA0100 at 09:00 under its policy of partners:
+//
+//   - The 2 in J take 2 of the 3 seats of BA0102.
+//   - The 4 do not fit the 1 seat left. They go over the hub on BA0200
+//     and BA0302, which have 10 and 4 seats.
+//   - The 5 fit nowhere on BA: BA0102 has 1 seat, BA0302 has none, and
+//     BA0304 behind BA0202 has 4. LH is no partner. They are left.
+//   - The 1 takes the last seat of BA0102.
+//   - BA does not move the booking from the distribution system.
+//
+// So 7 of BA's 12 are moved, 3 on an own flight and 4 over a connection,
+// 5 are left, and 1 is held elsewhere.
+func bookCancelledDay(ctx context.Context, t *testing.T, s *Sim, by map[string]world.Flight) {
+	t.Helper()
+	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
+	recs := []*pnr.PNR{
+		preDay(1, "FRONT", 2, day, "direct", dead),
+		preDay(2, "FOUR", 4, day, "ota", dead),
+		preDay(3, "FIVE", 5, day, "ota", dead),
+		preDay(4, "ONE", 1, day, "tmc", dead),
+		preDay(5, "THEIRS", 1, day, "typeb", dead),
+		preDay(6, "LATER", 2, day, "ota", by["BA0104"]),
+	}
+	recs[0].Segments[0].Class = "J"
+	for _, rec := range recs {
+		s.Ledger.Load(priced(rec, 15000))
+	}
+	if got := s.Ledger.Total(); got != 225000 {
+		t.Fatalf("the ledger has %d cents for 15 fares of 150 dollars, want 225000", got)
+	}
+	if err := ba.Store.LoadPNRs(ctx, recs, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ba.RebuildInventory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	s.rev.mu.Lock()
+	s.rev.window = map[string]fill.Result{}
+	for _, f := range s.Flights["BA"] {
+		s.rev.window[legName("BA", f.Number, f.From)] = fill.Result{Seats: f.Seats, Booked: f.Seats, Classes: map[string]int{"Y": f.Seats}}
+	}
+	s.rev.mu.Unlock()
+	if n := soldOn(ba, dead, day); n != 13 {
+		t.Fatalf("BA0100 has %d seats sold before it is cancelled, want 13", n)
+	}
+}
+
+// passOver waits for the pass of a number over a cancelled flight to end,
+// and gives the list as it is then.
+func passOver(t *testing.T, tn *host.Tenant, f world.Flight, n int) host.Reaccommodated {
+	t.Helper()
+	for wait := time.Now().Add(30 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+		if r, ok := tn.ReaccommodationOf(f); ok && r.Passes == n && !r.Working {
+			return r
+		}
+	}
+	r, _ := tn.ReaccommodationOf(f)
+	t.Fatalf("pass %d over %s did not end: %+v", n, f.Carrier+f.Number, r)
+	return r
+}
+
+// A carrier's scorecard charges the fares of a cancelled flight by what
+// became of the passengers. The book is the one of bookCancelledDay:
+// BA0100 has 13 passengers at 15,000 cents each, 195,000 cents of fares.
+//
+// After the first pass 5 of BA's own are left and 1 is held elsewhere.
+// The 5 have their fares back, 75,000. A quarter of the 15,000 of the 1
+// held elsewhere is 3,750. The 7 on BA's own flights cost nothing. The
+// refunds are 78,750 and no other carrier is paid.
+//
+// Then the seat allows any carrier for the flight, and LH takes the 5 on
+// LH0902. Nobody is left: the refunds are the 3,750. LH is no partner of
+// BA, so BA keeps the interline service charge of 9 per cent of the
+// 75,000, which is 6,750, and pays LH 68,250.
+//
+// Before 23 December 2026 the scorecard refunded a quarter of the
+// 195,000, which is 48,750, at each of these moments, and paid LH
+// nothing.
+//
+// BA0104 is cancelled by the day's plan, and the airport has not heard at
+// 09:00. BA has no list for it. At 13:20, when the plan's cancellation is
+// announced, its 2 passengers' 30,000 is charged the flat quarter: 7,500
+// more in refunds, 11,250 in all.
+func TestTheScorecardChargesACancelledFlightByItsPassengers(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	s, by := bootRerouteWorld(ctx, t, time.Hour)
+	ba, dead := s.Tenants["BA"], by["BA0100"]
+	bookCancelledDay(ctx, t, s, by)
+	w := seatWorld{s}
+	if sc := w.scoreAt("BA", 540); sc.Costs["refunds"] != 0 || sc.Costs[costOtherCarriers] != 0 || sc.Cancelled != 0 {
+		t.Fatalf("before any flight is cancelled: %d flights cancelled, refunds %d, other carriers %d", sc.Cancelled, sc.Costs["refunds"], sc.Costs[costOtherCarriers])
+	}
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
+		t.Fatal(err)
+	}
+	r := passOver(t, ba, dead, 1)
+	if r.Seats != 12 || r.Elsewhere != 1 || r.Moved != 7 || r.Left != 5 || r.ByKind[kindOwn] != 3 || r.ByKind[kindConnection] != 4 {
+		t.Fatalf("after the first pass: %+v\nwant 12 seats, 1 elsewhere, 7 moved (3 on an own flight, 4 over a connection), 5 left", r)
+	}
+	sc := w.scoreAt("BA", 540)
+	if sc.Cancelled != 1 || sc.Costs["refunds"] != 78750 || sc.Costs[costOtherCarriers] != 0 {
+		t.Errorf("after the first pass: %d cancelled, refunds %d, other carriers %d\nwant 1 cancelled, 78750 refunded (75000 for the 5 who are left, 3750 for the 1 held elsewhere) and no other carrier paid",
+			sc.Cancelled, sc.Costs["refunds"], sc.Costs[costOtherCarriers])
+	}
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "reaccommodate", Flight: "BA0100", Board: "XAA", Policy: "any"}); err != nil {
+		t.Fatal(err)
+	}
+	r = passOver(t, ba, dead, 2)
+	if r.Moved != 12 || r.Left != 0 || r.ByKind[kindOther] != 5 {
+		t.Fatalf("after any carrier was allowed: %+v\nwant 12 moved, 5 of them on another airline, and none left", r)
+	}
+	for _, m := range r.List {
+		want := ""
+		if m.Kind == kindOther {
+			want = "LH"
+		}
+		if m.Carrier != want {
+			t.Errorf("%s (%s) is on the carrier %q, want %q", m.Locator, m.Kind, m.Carrier, want)
+		}
+	}
+	sc = w.scoreAt("BA", 540)
+	if sc.Costs["refunds"] != 3750 || sc.Costs[costOtherCarriers] != 68250 {
+		t.Errorf("after LH took the 5: refunds %d, other carriers %d\nwant 3750 refunded for the 1 held elsewhere, and 68250 paid to LH: 75000 less 9 per cent",
+			sc.Costs["refunds"], sc.Costs[costOtherCarriers])
+	}
+	// The plan's own cancellation, for which BA has no list.
+	sc = w.scoreAt("BA", 800)
+	if sc.Cancelled != 2 || sc.Costs["refunds"] != 11250 || sc.Costs[costOtherCarriers] != 68250 {
+		t.Errorf("at 13:20: %d cancelled, refunds %d, other carriers %d\nwant 2 cancelled, 11250 refunded (3750 and a quarter of the 30000 of BA0104) and 68250 paid to LH",
+			sc.Cancelled, sc.Costs["refunds"], sc.Costs[costOtherCarriers])
+	}
+}

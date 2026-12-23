@@ -47,8 +47,9 @@ const (
 	costPerCancelledPax  = 30000 // cents per booked passenger, the reprotection estimate a decision quotes
 	costPerReserveCall   = 800000
 	costPerMishandledBag = 15000
-	// refundShare is how many of a cancelled flight's passengers take the
-	// fare back rather than the next flight.
+	// refundShare is the share of a cancelled flight's fares that is
+	// refunded where no list says what became of the passengers
+	// (reaccom.go, cancelledFares).
 	refundShare = 0.25
 )
 
@@ -279,7 +280,11 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			owed := w.s.owed(f, fate, true)
 			sc.Costs["passenger rights"] += int64(booked) * (owed.Compensation + owed.Care)
 			if booked > 0 {
-				sc.Costs["refunds"] += int64(float64(w.s.legRevenue(f)) * refundShare)
+				// The fares go by what became of the passengers, where the
+				// carrier has the list (reaccom.go).
+				refunds, others := w.s.cancelledFares(f)
+				sc.Costs["refunds"] += refunds
+				sc.Costs[costOtherCarriers] += others
 			}
 			if roster {
 				sc.Costs["ground staff"] += w.s.Workforce.GroundCost(code, seats, 0, true, booked)
