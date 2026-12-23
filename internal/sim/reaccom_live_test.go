@@ -75,7 +75,20 @@ func holds(t *testing.T, tn *host.Tenant, locator string) string {
 // interval given.
 func bootRerouteWorld(ctx context.Context, t *testing.T, interval time.Duration) (*Sim, map[string]world.Flight) {
 	t.Helper()
+	return bootRerouteWorldIn(ctx, t, interval, "")
+}
+
+// bootRerouteWorldIn is bootRerouteWorld with the 4 airports in a country
+// that is named. The world's own country has no law for a disrupted
+// passenger, and a test of what passengers are owed needs one that has.
+func bootRerouteWorldIn(ctx context.Context, t *testing.T, interval time.Duration, country string) (*Sim, map[string]world.Flight) {
+	t.Helper()
 	_, m, _ := rerouteWorld(t)
+	for i := range m.Airports {
+		if country != "" {
+			m.Airports[i].Country = country
+		}
+	}
 	var carriers []world.Carrier
 	for _, c := range m.Carriers {
 		if c.Designator != "CX" {

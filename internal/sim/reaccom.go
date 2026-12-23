@@ -503,28 +503,37 @@ func onAnotherCarrier(kind string) bool {
 	return strings.HasPrefix(kind, kindPartner) || strings.HasPrefix(kind, kindOther)
 }
 
-// cancelledFares is what the fares of a cancelled flight cost the
-// carrier: the refunds, and what it pays the other carriers that now fly
-// its passengers.
+// cancelledFlight is what the scorecard counts for a cancelled flight:
+// the passengers that the flight had when it was cancelled, the refunds,
+// and what the carrier pays the other carriers that now fly its
+// passengers. booked is the count of the seats sold, as booked gives it.
 //
 // A carrier that has the list of what became of the flight's passengers
 // is charged by the list (faresByList). A carrier with no list is charged
 // the world's flat share: a quarter of the fares are refunded. A carrier
 // on its own node has no list here, and a world with no reaccommodation
 // has none. A flight whose first pass has not read the book has none yet.
-func (s *Sim) cancelledFares(f world.Flight) (refunds, others int64) {
+//
+// The passengers are owed for the cancellation, also those whom the
+// carrier has moved since. The count of the seats sold is the larger of
+// the inventory's and the ledger's. The inventory gives up the seat of
+// each passenger who is moved, so where the ledger has fewer passengers
+// than the flight had, that count falls with each move. The list has what
+// the carrier's book held when the first pass read it.
+func (s *Sim) cancelledFlight(f world.Flight, booked int) (had int, refunds, others int64) {
 	fares := s.legRevenue(f)
 	if t := s.Tenants[f.Carrier]; t != nil && !s.External(f.Carrier) {
 		if r, ok := t.ReaccommodationOf(f); ok && r.Seats+r.Elsewhere > 0 {
-			return faresByList(fares, r, func(flown string) int {
+			refunds, others = faresByList(fares, r, func(flown string) int {
 				if s.commerce == nil {
 					return partners.InterlineCharge
 				}
 				return s.commerce.charge(f.Carrier, flown)
 			})
+			return max(booked, r.Seats+r.Elsewhere), refunds, others
 		}
 	}
-	return int64(float64(fares) * refundShare), 0
+	return booked, int64(float64(fares) * refundShare), 0
 }
 
 // faresByList divides a cancelled flight's fares by the list of what

@@ -2,6 +2,9 @@ package sim
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 	"time"
 
@@ -222,5 +225,92 @@ func TestTheScorecardChargesACancelledFlightByItsPassengers(t *testing.T) {
 	if sc.Cancelled != 2 || sc.Costs["refunds"] != 11250 || sc.Costs[costOtherCarriers] != 68250 {
 		t.Errorf("at 13:20: %d cancelled, refunds %d, other carriers %d\nwant 2 cancelled, 11250 refunded (3750 and a quarter of the 30000 of BA0104) and 68250 paid to LH",
 			sc.Cancelled, sc.Costs["refunds"], sc.Costs[costOtherCarriers])
+	}
+}
+
+// The board has the passengers who are still on a cancelled flight, and
+// the scorecard still owes every passenger that the flight had.
+//
+// The book is the one of bookCancelledDay, with the airports in the
+// United States, and 2 more bookings. An agency booked 2 passengers on
+// BA0100, and the ledger has no fare for them: the flight has 15
+// passengers and the ledger has 13. The ledger also has the fares of 2
+// passengers on BA0400 whom BA's own book does not hold.
+//
+// Before BA cancels BA0100 the board has 15 for it, the inventory's count.
+// The first pass moves the 2 in J and the 1 to BA0102, the 4 over the hub
+// on BA0200 and BA0302, and the agency's 2 over the hub on BA0202 and
+// BA0304. The 5 are left and the distribution system holds 1, so 6 are
+// still on the flight, and the board has 6. Before 23 December 2026 the
+// board had 13 for it: the larger of the inventory's 6 and the ledger's
+// 13. A seat that read the board saw no passenger moved.
+//
+// A flight that is not cancelled keeps the larger count. BA0400 has 2
+// from the ledger with none in the inventory, and BA0102 has the 3 who
+// were moved onto it.
+//
+// United States law owes a meal to each passenger of a flight that the
+// carrier cancels: 1,500 cents here. The scorecard owes the 15 whom the
+// flight had, 22,500. The count of the seats sold is 13 after the pass,
+// and a scorecard that owed by it lost 2 passengers and 3,000 cents.
+func TestTheBoardHasThePassengersStillOnACancelledFlight(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
+	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
+	bookCancelledDay(ctx, t, s, by)
+	if err := ba.Store.LoadPNRs(ctx, []*pnr.PNR{preDay(8, "AGENCY", 2, day, "agency", dead)}, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ba.RebuildInventory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	s.Ledger.Load(priced(preDay(9, "LEDGER", 2, day, "ota", by["BA0400"]), 15000))
+	if inv, led := soldOn(ba, dead, day), s.legSeats(dead); inv != 15 || led != 13 {
+		t.Fatalf("BA0100 has %d seats in the inventory and %d in the ledger, want 15 and 13", inv, led)
+	}
+	// The world's own server: the request goes through the lobby's cache.
+	mux := http.NewServeMux()
+	s.airlineSrv.Routes(mux)
+	state := func() (map[string]int, airline.Scorecard) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/carrier/BA/state", nil))
+		var out struct {
+			Flights []airline.FlightState `json:"flights"`
+			Score   airline.Scorecard     `json:"score"`
+		}
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil || rec.Code != http.StatusOK {
+			t.Fatalf("GET /carrier/BA/state: %d %v", rec.Code, err)
+		}
+		booked := map[string]int{}
+		for _, f := range out.Flights {
+			booked[f.Flight+" "+f.Status] = f.Booked
+		}
+		return booked, out.Score
+	}
+	board, sc := state()
+	if board["BA0100 open"] != 15 || board["BA0400 open"] != 2 || sc.Costs["passenger rights"] != 0 {
+		t.Fatalf("before the flight is cancelled the board has %v and the passengers are owed %d\nwant 15 on BA0100, 2 on BA0400 and nothing owed", board, sc.Costs["passenger rights"])
+	}
+	if _, err := (seatWorld{s}).Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
+		t.Fatal(err)
+	}
+	r := passOver(t, ba, dead, 1)
+	if r.Seats != 14 || r.Elsewhere != 1 || r.Moved != 9 || r.Left != 5 || r.ByKind[kindOwn] != 3 || r.ByKind[kindConnection] != 6 {
+		t.Fatalf("after the first pass: %+v\nwant 14 seats, 1 elsewhere, 9 moved (3 on an own flight, 6 over a connection), 5 left", r)
+	}
+	if inv, led := soldOn(ba, dead, day), s.legSeats(dead); inv != 6 || led != 13 {
+		t.Fatalf("BA0100 has %d seats in the inventory and %d in the ledger after the pass, want 6 and 13", inv, led)
+	}
+	board, sc = state()
+	if got := board["BA0100 cancelled"]; got != 6 {
+		t.Errorf("the board has %d passengers on the cancelled BA0100, want the 6 who are still on it: 5 left and 1 held elsewhere", got)
+	}
+	if a, b := board["BA0400 open"], board["BA0102 open"]; a != 2 || b != 3 {
+		t.Errorf("the board has %d on BA0400 and %d on BA0102, want the ledger's 2 and the inventory's 3: neither flight is cancelled", a, b)
+	}
+	if got := sc.Costs["passenger rights"]; got != 22500 {
+		t.Errorf("the passengers of BA0100 are owed %d cents, want 22500: a meal of 1500 for each of the 15 whom the flight had", got)
 	}
 }

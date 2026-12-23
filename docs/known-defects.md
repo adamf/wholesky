@@ -502,6 +502,17 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   a coupon that another carrier flies. The carrier that cancelled the
   flight is charged. The carrier that flies the passengers is not paid
   yet: see "Open: money".
+- **The board counted the passengers whom the carrier had moved.** The
+  board's count for a flight is the larger of the inventory's count and
+  the ledger's. The inventory gives up the seat of a passenger who is
+  moved off a cancelled flight, and the ledger keeps the count that was
+  sold. The board showed a cancelled flight with every passenger still
+  on it. For a flight whose cancellation is announced, the board now has
+  the inventory's count alone. The scorecard owed the passengers of a
+  cancelled flight by the larger count. Where the ledger had fewer
+  passengers than the flight held, the scorecard lost each passenger
+  who was moved. Its count is now no lower than the passengers that
+  the carrier's list has for the flight.
 
 ## Open: the day and its clock
 

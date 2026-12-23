@@ -49,7 +49,7 @@ const (
 	costPerMishandledBag = 15000
 	// refundShare is the share of a cancelled flight's fares that is
 	// refunded where no list says what became of the passengers
-	// (reaccom.go, cancelledFares).
+	// (reaccom.go, cancelledFlight).
 	refundShare = 0.25
 )
 
@@ -169,18 +169,11 @@ func (w seatWorld) flightStatus(f world.Flight, fate dayplan.Flight, pos float64
 }
 
 func (w seatWorld) booked(f world.Flight) (booked, seats int) {
-	t := w.s.Tenants[f.Carrier]
-	if t == nil || t.Inventory == nil || w.s.External(f.Carrier) {
+	booked, seats, ok := w.inInventory(f)
+	if !ok {
 		// No book of the carrier's here: what the distribution systems
 		// sold on the leg, from the ledger or the core's feed.
 		return w.s.legSeats(f), f.Seats
-	}
-	wire := strings.ToUpper(w.s.BookingDate.Format("02Jan"))
-	for comp, n := range host.Cabins(f, w.s.capacity) {
-		seats += n
-		for _, sold := range t.Inventory.SoldByClass(f.Carrier, f.Number, wire, f.From, comp) {
-			booked += sold
-		}
 	}
 	// The schedule's own seat count is the cabin when the fleet table
 	// knows less; the distribution systems' word on seats sold is the
@@ -188,6 +181,29 @@ func (w seatWorld) booked(f world.Flight) (booked, seats int) {
 	seats = max(seats, f.Seats)
 	booked = max(booked, w.s.legSeats(f))
 	return booked, seats
+}
+
+// inInventory is the seats that the carrier's own inventory counts as
+// sold on a flight today, and the seats of its cabins. ok is false for a
+// carrier whose book is not on this machine.
+//
+// The ledger counts a fare once, on the leg that it was sold for. The
+// inventory gives up the seat of a passenger who is moved. So for a
+// cancelled flight this is the passengers who are still on it, and the
+// ledger's count is the passengers that the flight was sold to.
+func (w seatWorld) inInventory(f world.Flight) (sold, seats int, ok bool) {
+	t := w.s.Tenants[f.Carrier]
+	if t == nil || t.Inventory == nil || w.s.External(f.Carrier) {
+		return 0, 0, false
+	}
+	wire := strings.ToUpper(w.s.BookingDate.Format("02Jan"))
+	for comp, n := range host.Cabins(f, w.s.capacity) {
+		seats += n
+		for _, k := range t.Inventory.SoldByClass(f.Carrier, f.Number, wire, f.From, comp) {
+			sold += k
+		}
+	}
+	return sold, seats, true
 }
 
 // Flights implements airline.World.
@@ -199,8 +215,17 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 	for _, f := range w.s.Flights[code] {
 		fate := w.s.fate.Of(f)
 		booked, seats := w.booked(f)
+		status := w.flightStatus(f, fate, pos)
+		if status == "cancelled" {
+			// The board has the passengers who are still on a cancelled
+			// flight. The count that was sold stays in the ledger, and the
+			// larger of the 2 hid every passenger that the carrier moved.
+			if on, _, ok := w.inInventory(f); ok {
+				booked = on
+			}
+		}
 		st := airline.FlightState{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), ETD: hhmm(f.DepMin + fate.DepDelay), STA: hhmm(f.ArrMin + fate.ArrDelay),
-			DelayMin: fate.DepDelay, Status: w.flightStatus(f, fate, pos), Tail: w.s.reg(f), Type: f.Equipment, Seats: seats, Booked: booked,
+			DelayMin: fate.DepDelay, Status: status, Tail: w.s.reg(f), Type: f.Equipment, Seats: seats, Booked: booked,
 			Revenue: w.s.legRevenue(f)}
 		st.Delay, st.Crew = fateLines(fate)
 		if w.s.Workforce != nil && fate.Duty > 0 {
@@ -277,17 +302,18 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		switch status {
 		case "cancelled":
 			sc.Cancelled++
+			// The passengers that the flight had when it was cancelled, and
+			// the fares by what became of them, where the carrier has the
+			// list (reaccom.go).
+			had, refunds, others := w.s.cancelledFlight(f, booked)
 			owed := w.s.owed(f, fate, true)
-			sc.Costs["passenger rights"] += int64(booked) * (owed.Compensation + owed.Care)
-			if booked > 0 {
-				// The fares go by what became of the passengers, where the
-				// carrier has the list (reaccom.go).
-				refunds, others := w.s.cancelledFares(f)
+			sc.Costs["passenger rights"] += int64(had) * (owed.Compensation + owed.Care)
+			if had > 0 {
 				sc.Costs["refunds"] += refunds
 				sc.Costs[costOtherCarriers] += others
 			}
 			if roster {
-				sc.Costs["ground staff"] += w.s.Workforce.GroundCost(code, seats, 0, true, booked)
+				sc.Costs["ground staff"] += w.s.Workforce.GroundCost(code, seats, 0, true, had)
 			}
 		case "departed", "landed":
 			sc.Flown++

@@ -91,7 +91,9 @@ reservation system moves the passengers in its own book. Nearly every
 passenger of a filled day is in that book, because the day's fill writes
 its bookings there. A distribution system moves the bookings that it
 holds a copy of, in the same way. The cancelled flight gives up the seat
-of each passenger who is moved.
+of each passenger who is moved. The board of `GET /carrier/{XX}/state`
+then has the passengers who are still on the cancelled flight, and not
+the count that was sold.
 
 The passengers are moved in this order: the first cabin, then business,
 then the main cabin, the higher fare first in a cabin, and then the first
@@ -162,6 +164,10 @@ Airlines settle such a seat by their agreement, and the amount can be
 the other carrier's own fare. A carrier that has no list is charged a
 quarter of the fares of the whole flight. That is a carrier on its own
 node, and a flight whose first pass has not read the book.
+
+What the law owes the passengers of a cancelled flight is counted for
+every passenger that the flight had when it was cancelled. A passenger
+whom the carrier has moved since is still owed.
 
 These are not done. The carrier's own system does not reissue the ticket
 of a passenger that it moves, and it sends no message to the agency that
