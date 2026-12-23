@@ -58,6 +58,9 @@ type Flight struct {
 	// Over says the duty was over the limits and flew all the same: the
 	// record of a recorded day has it so.
 	Over bool
+	// ByHand says a seat called the reserve crew by hand, in a world with
+	// no roster: the callout stands when the plan works the line again.
+	ByHand bool
 }
 
 // Cell is one weather system: a centre, a radius and a window during

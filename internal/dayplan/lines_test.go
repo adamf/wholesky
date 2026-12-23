@@ -519,3 +519,57 @@ func TestTheListOfAircraftFollowsThePlan(t *testing.T) {
 		t.Errorf("UA13 after the ferry: %+v", a)
 	}
 }
+
+// A reserve that the plan called goes back when it is no longer needed,
+// and one that a seat called by hand stands. The world has no roster.
+//
+// With the hub at Chicago, UA4 lands 7 hours late and the plan calls a
+// reserve for UA5 there: it leaves 480 minutes late. Then UA4 is on time
+// after all. The plan works the line again, and UA5 leaves on time with
+// its own crew. Until 23 December 2026 the reserve's 90 minutes stayed.
+//
+// With the hub at Los Angeles, no reserve is at Chicago and UA5 is
+// cancelled for crew. A seat calls a reserve by hand. That crew is ready
+// 90 minutes after the scheduled time, at 0030, and the aircraft has
+// turned at 0530: UA5 leaves then, 390 minutes late. The plan works the
+// line again, twice, and UA5 still leaves with that reserve.
+func TestAReserveOfThePlanGoesBackAndOneCalledByHandStands(t *testing.T) {
+	late := func(f world.Flight, _ time.Time) (int, int) {
+		if f.Number == "0004" {
+			return 420, 420
+		}
+		return 0, 0
+	}
+	m := lineOfFive()
+	p := BuildWith(m, testDay, late, Options{Calm: true})
+	four, five := m.Flights[3], m.Flights[4]
+	if a := p.Of(five); !a.Reserve || a.DepDelay != 480 {
+		t.Fatalf("UA5 with the hub's reserve: %+v", a)
+	}
+	p.Update(four, func(pf *Flight) { pf.Own, pf.Recover, pf.DepDelay, pf.ArrDelay = 0, 0, 0, 0 })
+	p.Replan(m, "UA", "N1", -1)
+	if a := p.Of(five); a.Reserve || a.Cancelled || a.DepDelay != 0 {
+		t.Errorf("UA5 after UA4 was on time: %+v", a)
+	}
+	if p.Summary.Reserves != 0 {
+		t.Errorf("the day has %d reserves called, want none", p.Summary.Reserves)
+	}
+
+	m = lineOfFive()
+	m.Carriers[0].Hub = "LAX"
+	p = BuildWith(m, testDay, late, Options{Calm: true})
+	five = m.Flights[4]
+	if a := p.Of(five); !a.ForCrew() {
+		t.Fatalf("UA5 away from the hub: %+v", a)
+	}
+	p.Update(five, func(pf *Flight) {
+		pf.Cancelled, pf.Reason, pf.Code = false, "", ""
+		pf.Reserve, pf.ByHand = true, true
+	})
+	for n := 0; n < 2; n++ {
+		p.Replan(m, "UA", "N1", -1)
+		if a := p.Of(five); a.Cancelled || !a.Reserve || a.DepDelay != 390 || a.LateAircraft != 300 {
+			t.Errorf("UA5 with the reserve that a seat called, after the line was worked %d times: %+v", n+1, a)
+		}
+	}
+}

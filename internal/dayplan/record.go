@@ -93,7 +93,7 @@ func (p *Plan) standing(f world.Flight, pf *Flight) (dep, arr int) {
 			}
 		}
 	}
-	if pf.Reserve && p.Staff == nil {
+	if pf.ByHand && p.Staff == nil {
 		dep += ReserveCall
 		arr += ReserveCall
 	}
@@ -144,10 +144,10 @@ func (p *Plan) settleRecorded(f world.Flight, pf *Flight, r Flight) bool {
 		pf.ATFM, pf.Regulation, pf.Cause, pf.CTOT = r.ATFM, r.Regulation, r.Cause, r.CTOT
 	} else {
 		pf.ATFM, pf.Regulation, pf.Cause = best, by.Name, by.Cause
-		reserve := pf.Reserve
-		pf.Reserve = false
+		byHand := pf.ByHand
+		pf.ByHand = false
 		off, _ := p.standing(f, pf)
-		pf.Reserve = reserve
+		pf.ByHand = byHand
 		pf.CTOT = f.DepMin + off + TaxiMin
 	}
 	return was != pf.ATFM || wasReg != pf.Regulation

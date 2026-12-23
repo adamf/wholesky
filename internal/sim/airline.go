@@ -735,7 +735,7 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		}
 		s.fate.Update(f, func(pf *dayplan.Flight) {
 			pf.Cancelled, pf.Reason, pf.Code = false, "", ""
-			pf.Reserve = true
+			pf.Reserve, pf.ByHand = true, true
 			pf.DepDelay += dayplan.ReserveCall
 			pf.ArrDelay += dayplan.ReserveCall
 		})
@@ -964,7 +964,7 @@ func (s *Sim) askCrew(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 	if choice == "reserves" && !s.heard(f) {
 		s.fate.Update(f, func(pf *dayplan.Flight) {
 			pf.Cancelled, pf.Reason, pf.Code = false, "", ""
-			pf.Reserve = true
+			pf.Reserve, pf.ByHand = true, true
 			pf.DepDelay += dayplan.ReserveCall
 			pf.ArrDelay += dayplan.ReserveCall
 		})

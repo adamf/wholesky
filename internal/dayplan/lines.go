@@ -338,10 +338,13 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			// Back to the leg's own fate: what the carrier, the slot and a
 			// reserve called by hand did to it, without the chain. On a
 			// recorded day that is the record, and what was added to it.
-			if staff != nil {
-				// The roster calls the reserves again as the line is worked.
-				pf.Reserve = false
-			}
+			// The plan calls the reserves again as the line is worked. A
+			// reserve that a seat called by hand, in a world with no
+			// roster, stands. Until 23 December 2026 every reserve of such
+			// a world stood: one that the plan had called at the hub, or
+			// had positioned, kept its 90 minutes when the plan worked the
+			// line again and no longer needed it.
+			pf.Reserve = pf.ByHand && staff == nil
 			pf.LateAircraft, pf.Extended, pf.Over = 0, false, false
 			pf.DepDelay, pf.ArrDelay = p.standing(f, pf)
 			if pf.own() && !p.released[Key(f)] {
@@ -567,6 +570,15 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 	// The crew: at the station, and within the limits at the day's times.
 	// With a roster, the check uses the named crew's own history.
 	staff := p.Staff
+	if pf.ByHand && staff == nil {
+		// A seat called a reserve crew for this leg by hand: that crew
+		// flies it and the rest of the duty.
+		pf.Reserve = true
+		dr.start, dr.relief, dr.extra, dr.stuck = k, dr.relief+1, nil, ""
+		dr.report = p.at(f.DepMin + pf.DepDelay).Add(-ReportLead)
+		flew(a, dr, f, pf, ev.line)
+		return
+	}
 	check := func(times int) crew.Verdict {
 		r := p.ref(dr.legs, dr.d.idx[dr.start:k+1], dr.n, dr.relief, dr.d.long, times, dr.report)
 		r.Duty.Legs = append(r.Duty.Legs, dr.extra...)
@@ -826,6 +838,14 @@ func (p *Plan) Swap(m *world.Manifest, carrier, a, b string, now int) ([]world.F
 	if p == nil {
 		return nil, fmt.Errorf("the day has no plan")
 	}
+	p.lines(m)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.swap(m, carrier, a, b, now)
+}
+
+// swap is Swap with the lock held.
+func (p *Plan) swap(m *world.Manifest, carrier, a, b string, now int) ([]world.Flight, error) {
 	all, _ := p.lines(m)
 	if a == b {
 		return nil, fmt.Errorf("%s is 1 aircraft", a)
@@ -838,8 +858,6 @@ func (p *Plan) Swap(m *world.Manifest, carrier, a, b string, now int) ([]world.F
 	if ta, tb := typeOf(all, carrier, a), typeOf(all, carrier, b); ta != tb {
 		return nil, fmt.Errorf("%s is a %s and %s is a %s: a swap needs 2 aircraft of 1 type", a, ta, b, tb)
 	}
-	p.mu.Lock()
-	defer p.mu.Unlock()
 	if p.ac == nil {
 		p.ac, p.acLine = map[string]string{}, map[string]string{}
 	}
@@ -933,6 +951,11 @@ func (p *Plan) AddFerry(m *world.Manifest, fe Ferry, now int) (Ferry, []world.Fl
 	p.lines(m)
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	return p.addFerry(m, fe, now)
+}
+
+// addFerry is AddFerry with the lock held.
+func (p *Plan) addFerry(m *world.Manifest, fe Ferry, now int) (Ferry, []world.Flight) {
 	if p.ferries == nil {
 		p.ferries = map[string][]*Ferry{}
 	}
@@ -952,6 +975,20 @@ func (p *Plan) AddFerry(m *world.Manifest, fe Ferry, now int) (Ferry, []world.Fl
 		changed = p.rework(m, lk, now)
 	}
 	return f, changed
+}
+
+// removeFerry takes a ferry that has not left out of the day, and works
+// its lines again. The caller holds the lock.
+func (p *Plan) removeFerry(m *world.Manifest, carrier, aircraft, number string, now int) {
+	lk := lineKey(carrier, aircraft)
+	list := p.ferries[lk]
+	for i, fe := range list {
+		if fe.Number == number && !fe.left(now) {
+			p.ferries[lk] = append(list[:i:i], list[i+1:]...)
+			p.rework(m, lk, now)
+			return
+		}
+	}
 }
 
 // Ferries is the day's positioning flights for a carrier.
@@ -990,6 +1027,11 @@ func (p *Plan) Position(m *world.Manifest, f world.Flight, base string, on world
 	p.lines(m)
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	return p.position(m, f, base, on, now)
+}
+
+// position is Position with the lock held.
+func (p *Plan) position(m *world.Manifest, f world.Flight, base string, on world.Flight, now int) (Positioning, []world.Flight) {
 	if p.posn == nil {
 		p.posn = map[string]*Positioning{}
 	}
@@ -1045,9 +1087,15 @@ func (p *Plan) Fleet(m *world.Manifest, carrier string, now int) []Tail {
 	if p == nil {
 		return nil
 	}
-	all, _ := p.lines(m)
+	p.lines(m)
 	p.mu.RLock()
 	defer p.mu.RUnlock()
+	return p.fleet(m, carrier, now)
+}
+
+// fleet is Fleet with the lock held.
+func (p *Plan) fleet(m *world.Manifest, carrier string, now int) []Tail {
+	all, _ := p.lines(m)
 	type item struct {
 		f     world.Flight
 		ferry *Ferry
