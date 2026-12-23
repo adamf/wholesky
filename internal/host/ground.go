@@ -412,22 +412,11 @@ func partiesOf(f *dcs.Flight, status dcs.Status) []party {
 // those on fares that can be refunded (tariff.NoShow); a share connect
 // off an inbound flight and miss the connection when that flight is late.
 func (t *Tenant) arrival(pt party, f world.Flight, day time.Time) (minutesOut int, inbound *dcs.Connection, ok bool) {
-	h := hashOf(pt.key + f.Carrier + f.Number + day.Format("0102"))
-	class := ""
-	if pt.lead != nil {
-		class = pt.lead.Class
-	}
-	if staysAway(h, class) {
+	h, inb, comes, connects := t.drawn(pt, f, day)
+	if !comes {
 		return 0, nil, false // no-show
 	}
-	r := h % 100
-	switch {
-	case r < 14:
-		// Connecting off one of this carrier's own arrivals into f.From.
-		inb, found := t.inboundFor(f, h)
-		if !found {
-			break
-		}
+	if connects {
 		// The inbound flight was cancelled: the passenger is not here.
 		if t.inboundCancelled != nil && t.inboundCancelled(inb, day) {
 			t.missedMu.Lock()
@@ -460,6 +449,26 @@ func (t *Tenant) arrival(pt party, f world.Flight, day time.Time) (minutesOut in
 		return max(min(arrives-10, 170), lastWave), conn, true
 	}
 	return 46 + (h/100)%125, nil, true // 46..170 minutes before departure
+}
+
+// drawn is what a party's identity gives it for a flight: its own number,
+// whether it comes, and the arrival that it connects off when it is one
+// of the 14 parties in 100 that connect and the carrier has such an
+// arrival. The counter and the operations desk read the same draw.
+func (t *Tenant) drawn(pt party, f world.Flight, day time.Time) (h int, inb world.Flight, comes, connects bool) {
+	h = hashOf(pt.key + f.Carrier + f.Number + day.Format("0102"))
+	class := ""
+	if pt.lead != nil {
+		class = pt.lead.Class
+	}
+	if staysAway(h, class) {
+		return h, world.Flight{}, false, false
+	}
+	if h%100 < 14 {
+		// Connecting off one of this carrier's own arrivals into f.From.
+		inb, connects = t.inboundFor(f, h)
+	}
+	return h, inb, true, connects
 }
 
 // staysAway says whether a party booked in a class does not come for the
@@ -572,6 +581,78 @@ func (t *Tenant) Missed() []Missed {
 		out = append(out, m)
 	}
 	return out
+}
+
+// LateConnection is one party that misses a departure as the day stands,
+// because its inbound flight lands late.
+type LateConnection struct {
+	Inbound world.Flight
+	Pax     int
+	// Late is the minutes by which the inbound flight lands late.
+	Late int
+	// Wait is the least number of minutes that the departure must leave
+	// later than the day has it for the party to make it. It is 0 when no
+	// wait within the bound brings the party.
+	Wait int
+}
+
+// LateConnections is the parties on a departure's list that the counter
+// has not accepted and that miss the departure because their inbound
+// flight is late. It reads the draw that the counter reads, with the
+// delays of the day as it stands, so a departure that waits the minutes
+// given here has the party at its counter. It gives nothing for a flight
+// whose counter has closed.
+func (t *Tenant) LateConnections(f world.Flight, day time.Time, bound int) ([]LateConnection, error) {
+	if t.isCancelled(f, day) {
+		return nil, nil
+	}
+	fl, err := t.DCS.Flight(flightKey(f, day))
+	if err != nil {
+		return nil, err
+	}
+	if fl.State != dcs.StateOpen {
+		return nil, nil
+	}
+	return t.lateConnections(partiesOf(fl, dcs.StatusListed), f, day, bound), nil
+}
+
+func (t *Tenant) lateConnections(parties []party, f world.Flight, day time.Time, bound int) []LateConnection {
+	var out []LateConnection
+	for _, pt := range parties {
+		h, inb, comes, connects := t.drawn(pt, f, day)
+		if !comes || !connects || (t.inboundCancelled != nil && t.inboundCancelled(inb, day)) {
+			// A party off a cancelled flight is not on its way: no wait
+			// brings it.
+			continue
+		}
+		delay, held := 0, 0
+		if t.inboundDelay != nil {
+			delay = t.inboundDelay(inb, day)
+		}
+		if t.departureDelay != nil {
+			held = t.departureDelay(f, day)
+		}
+		slack := f.DepMin - inb.ArrMin%1440 - t.connectTime(inb, f)
+		if !missesConnection(h, slack, delay, held) {
+			continue
+		}
+		out = append(out, LateConnection{Inbound: inb, Pax: len(pt.pax), Late: delay, Wait: leastWait(h, slack, delay, held, bound)})
+	}
+	return out
+}
+
+// leastWait is the least number of minutes, from 1 to bound, that a
+// departure must leave later for a passenger to make a connection that
+// the passenger misses now. It is 0 when bound minutes are too few. The
+// passenger's own number h and the curve of missesConnection decide, so
+// the answer agrees with the counter's.
+func leastWait(h, slack, inbound, outbound, bound int) int {
+	for k := 1; k <= bound; k++ {
+		if !missesConnection(h, slack, inbound, outbound+k) {
+			return k
+		}
+	}
+	return 0
 }
 
 // NewDay starts the counts that are a day's over: the bag office's

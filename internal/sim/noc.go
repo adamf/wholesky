@@ -800,6 +800,12 @@ type daySignal struct {
 	Extended  int `json:"extended"`
 	// NoAircraft is the legs whose aircraft is at another airport.
 	NoAircraft int `json:"no_aircraft"`
+	// Waited is the departures that waited for connecting passengers,
+	// WaitMin the minutes that they waited, and Connected the passengers
+	// who made their flights because of it.
+	Waited    int `json:"waited"`
+	WaitMin   int `json:"wait_min"`
+	Connected int `json:"connections_saved"`
 }
 
 // rateText is a regulation's rate in words. A regulation read from a
@@ -917,6 +923,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		}
 	}
 	v.Regulations = regulationRows(regs, mine)
+	v.Day.Waited, v.Day.WaitMin, v.Day.Connected = s.waitsToday(code)
 	_, v.OutOfPlace, v.Day.NoAircraft = s.tailSignals(code, int(pos))
 	if v.Morning = s.fate.Strays(s.Manifest, code); v.Morning == nil {
 		v.Morning = []dayplan.Stray{}
@@ -1079,6 +1086,7 @@ func (s *Sim) newDay() {
 	s.askedAircraft.Clear()
 	s.askedTomorrow.Clear()
 	s.saidStays.Clear()
+	s.waits.Clear()
 	s.turn.Unlock()
 	s.recoverOvernight()
 	// An airport that is still closed cancels the new day's flights as it

@@ -469,6 +469,9 @@ type Sim struct {
 	// morning, and saidStays the ones that it has said it could not send.
 	askedTomorrow sync.Map
 	saidStays     sync.Map
+	// waits is the departures that wait for connecting passengers today
+	// (connections.go).
+	waits sync.Map
 	// hold stops the clock while the day's books are written (hold.go).
 	hold clockHold
 	loop dayLoop
@@ -2201,6 +2204,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 						continue
 					}
 					w := f.DepMin - g.before
+					w += s.groundLater(f, w, prev)
 					if w < 0 {
 						// A departure in the first hours after midnight
 						// opens its counter the evening before. Left
@@ -2892,6 +2896,12 @@ var groundEvents = []groundEvent{
 	}},
 	{90, "check-in", func(ctx context.Context, s *Sim, t *host.Tenant, f world.Flight, day time.Time) error {
 		return t.CheckIn(ctx, f, day, 90)
+	}},
+	{waitBefore, "connections", func(ctx context.Context, s *Sim, t *host.Tenant, f world.Flight, day time.Time) error {
+		// The departure may wait for the passengers of a late inbound
+		// flight. The events after this one then come later by the wait
+		// (connections.go).
+		return s.waitForConnections(ctx, t, f, day)
 	}},
 	{60, "flight plan", func(ctx context.Context, s *Sim, t *host.Tenant, f world.Flight, day time.Time) error {
 		return t.FileFlightPlan(ctx, f, day)
