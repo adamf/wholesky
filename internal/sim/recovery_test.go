@@ -2,6 +2,7 @@ package sim
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
@@ -320,5 +321,173 @@ func TestTheWorldsServerPassesEveryPartOn(t *testing.T) {
 		if _, ok := cache.MethodByName(name); !ok {
 			t.Errorf("the world answers %s and the lobby's cache does not pass it on", name)
 		}
+	}
+}
+
+// answer waits for a carrier's 1 open decision and answers it.
+func answer(t *testing.T, s *Sim, code, token, option string) airline.Decision {
+	t.Helper()
+	var inbox []airline.Decision
+	for wait := time.Now().Add(10 * time.Second); len(inbox) == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("%s was asked nothing", code)
+		}
+		inbox = s.Airline.Inbox(code)
+	}
+	if len(inbox) != 1 {
+		t.Fatalf("%s has %d decisions open, want 1: %+v", code, len(inbox), inbox)
+	}
+	if err := s.Airline.Answer(code, token, inbox[0].ID, option); err != nil {
+		t.Fatalf("the answer %q: %v", option, err)
+	}
+	return inbox[0]
+}
+
+func optionKeys(d airline.Decision) string {
+	var keys []string
+	for _, o := range d.Options {
+		keys = append(keys, o.Key)
+	}
+	return strings.Join(keys, ", ")
+}
+
+// The operations seat is asked about legs that have no aircraft. At 0600
+// UA1 from Chicago is cancelled and N1 stays there: UA2 from Boston has
+// no aircraft. N2 of the same type lands at Boston at 0700, and its next
+// leg leaves at 1500. The seat is asked once, for the aircraft, with 3
+// choices: cancel the legs, ferry N1 to Boston, or swap with N2. While the
+// question is open the cancellation of UA2 is not announced. The seat
+// answers ferry: N1 flies to Boston with its crew, and UA2 flies.
+func TestTheSeatIsAskedAboutLegsWithNoAircraft(t *testing.T) {
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, Tail: tail, Equipment: "738"}
+	}
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg("0001", "ORD", "BOS", 7*60, 9*60, "N1"),
+		leg("0002", "BOS", "ORD", 9*60+50, 12*60, "N1"),
+		leg("0003", "ORD", "LAX", 13*60, 17*60, "N1"),
+		leg("0021", "ORD", "BOS", 5*60, 7*60, "N2"),
+		leg("0022", "BOS", "JFK", 15*60, 16*60, "N2"),
+	}}
+	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
+		fate: dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true}), Flights: map[string][]world.Flight{"UA": m.Flights},
+		Airline: airline.New(20 * time.Second)}
+	s.clock.Sync(time.Now(), 6*60, 0)
+	_, token, err := s.Airline.Take("UA", "ops")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "ops", true); err != nil {
+		t.Fatal(err)
+	}
+	one, two := m.Flights[0], m.Flights[1]
+	s.fate.Update(one, func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+	s.askStranded(context.Background(), s.replan(one))
+	var asked []airline.Decision
+	for wait := time.Now().Add(10 * time.Second); len(asked) == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatal("the seat was asked nothing")
+		}
+		asked = s.Airline.Inbox("UA")
+	}
+	if _, held := s.deciding.Load(dayplan.Key(two)); !held {
+		t.Error("the cancellation of UA2 is not held while the seat is asked about it")
+	}
+	// The seat is asked once for a leg, however often the day comes to it.
+	go s.askAircraft(context.Background(), two)
+	time.Sleep(100 * time.Millisecond)
+	d := answer(t, s, "UA", token, "ferry")
+	if d.Department != "ops" || d.Title != "UA2 BOS-ORD has no aircraft: N1 is at ORD" || d.Default != "cancel" {
+		t.Errorf("the question: %+v", d)
+	}
+	if got := optionKeys(d); got != "cancel, ferry, swap N2" {
+		t.Errorf("the choices are %q, want cancel, ferry, swap N2", got)
+	}
+	if !strings.Contains(d.Options[1].Label, "ferry N1 ORD-BOS, 120 minutes in the air") || !strings.Contains(d.Options[2].Label, "its next leg UA22 BOS-JFK leaves at 1500") {
+		t.Errorf("the labels: %q and %q", d.Options[1].Label, d.Options[2].Label)
+	}
+	for wait := time.Now().Add(10 * time.Second); s.fate.Of(two).Cancelled; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("UA2 after the seat answered ferry: %+v", s.fate.Of(two))
+		}
+	}
+	// The crew of UA1 is at the aircraft at 0700: off then, in at 0900.
+	if fe := s.fate.Ferries("UA"); len(fe) != 1 || fe[0].Out != 7*60 || fe[0].In != 9*60 || fe[0].To != "BOS" {
+		t.Errorf("the ferry: %+v", fe)
+	}
+	for wait := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		if _, held := s.deciding.Load(dayplan.Key(two)); !held {
+			break
+		}
+		if time.Now().After(wait) {
+			t.Fatal("UA2 is still held after the answer")
+		}
+	}
+}
+
+// The crew seat may position a reserve. Chicago is the only crew base.
+// N0 flies to Los Angeles in the morning, and a second crew brings it back
+// at 1700. At noon every crew member who has not reported calls in sick:
+// the second crew does, at Los Angeles, and so do the reserves. A standby
+// crew then comes in at Chicago. The seat is asked about the 1700: cancel
+// it, or position a reserve crew on UA13, which leaves Chicago at 1345
+// with a crew that was at work at noon and lands at 1815. The seat
+// positions the crew, and the 1700 leaves at 1845, 105 minutes late.
+func TestTheCrewSeatMayPositionAReserve(t *testing.T) {
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, BlockMin: arr - dep, Tail: tail, Equipment: "E75", Seats: 50}
+	}
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD", Country: "United States"}}, Flights: []world.Flight{
+		leg("0001", "ORD", "LAX", 8*60, 12*60+30, "N0"),
+		leg("0002", "LAX", "ORD", 17*60, 21*60, "N0"),
+		leg("0011", "ORD", "BOS", 8*60, 10*60, "N2"),
+		leg("0012", "BOS", "ORD", 10*60+45, 13*60, "N2"),
+		leg("0013", "ORD", "LAX", 13*60+45, 18*60+15, "N2"),
+	}}
+	wf := workforce.New(m, day, nil)
+	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]}, Workforce: wf,
+		fate: dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true, Staff: wf}), Flights: map[string][]world.Flight{"UA": m.Flights},
+		Airline: airline.New(20 * time.Second)}
+	s.clock.Sync(time.Now(), 12*60, 0)
+	back := m.Flights[1]
+	if r := wf.Roster("UA"); r.IsBase("LAX") || s.fate.Of(back).Duty != 2 {
+		t.Fatalf("the 1700 is the second duty's, and LAX is no crew base: bases %v, fate %+v", r.Bases, s.fate.Of(back))
+	}
+	wf.SickCalls("UA", 1, "noon", day.Add(12*time.Hour))
+	s.fate.Replan(m, "UA", "N0", 12*60)
+	s.fate.Replan(m, "UA", "N2", 12*60)
+	if a := s.fate.Of(back); !a.ForCrew() {
+		t.Fatalf("the 1700 from LAX with a sick crew: %+v", a)
+	}
+	if a := s.fate.Of(m.Flights[4]); a.Cancelled {
+		t.Fatalf("UA13 is flown by a crew that was at work at noon: %+v", a)
+	}
+	if got := wf.AddStandby("UA", "ORD", 1); got != 1 {
+		t.Fatalf("%d standby crews came", got)
+	}
+	_, token, err := s.Airline.Take("UA", "crew")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "crew", true); err != nil {
+		t.Fatal(err)
+	}
+	go s.askCrew(context.Background(), back, s.fate.Of(back))
+	d := answer(t, s, "UA", token, "position")
+	if got := optionKeys(d); d.Department != "crew" || got != "cancel, position" {
+		t.Errorf("the crew question is of %q with the choices %q", d.Department, got)
+	}
+	if want := "position a reserve crew from ORD on UA13 ORD-LAX (leaves 1845)"; d.Options[1].Label != want {
+		t.Errorf("the choice reads %q, want %q", d.Options[1].Label, want)
+	}
+	for wait := time.Now().Add(10 * time.Second); s.fate.Of(back).Cancelled; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("the 1700 after the seat positioned a crew: %+v", s.fate.Of(back))
+		}
+	}
+	if a := s.fate.Of(back); !a.Reserve || a.DepDelay != 105 {
+		t.Errorf("the 1700 with the positioned crew: %+v", a)
 	}
 }

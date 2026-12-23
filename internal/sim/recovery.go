@@ -395,10 +395,12 @@ func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
 	block := s.ferryBlock(tl.At, f.From)
 	opts := []airline.Option{{Key: "cancel", Label: "cancel them"}}
 	detail := fmt.Sprintf("%s is at %s. These legs have no aircraft: %s.", tail, tl.At, strings.Join(names, ", "))
-	if !tl.Airborne && tl.At != "" && tl.At != f.From {
-		in := pos + dayplan.FerryNotice + block
-		opts = append(opts, airline.Option{Key: "ferry", Label: fmt.Sprintf("ferry %s %s-%s, in at %s", tail, tl.At, f.From, hhmm(in)), Cost: s.ferryCost(f.Carrier, tail, tl.At, f.From, block)})
-		detail += fmt.Sprintf(" Ferry: %s flies empty to %s with the crew that is with it, %d minutes in the air, and %s waits for it.", tail, f.From, block, flightName(f))
+	if tl.At != "" && tl.At != f.From {
+		// The label has the time in the air and not the time of arrival:
+		// the ferry leaves when its crew is at the aircraft, and the plan
+		// works that out when the ferry is asked for.
+		opts = append(opts, airline.Option{Key: "ferry", Label: fmt.Sprintf("ferry %s %s-%s, %d minutes in the air", tail, tl.At, f.From, block), Cost: s.ferryCost(f.Carrier, tail, tl.At, f.From, block)})
+		detail += fmt.Sprintf(" Ferry: %s flies empty to %s with the crew that is with it, when that crew is at the aircraft, and %s waits for it.", tail, f.From, flightName(f))
 	}
 	for _, sp := range s.spares(f, pos)[:min(2, len(s.spares(f, pos)))] {
 		opts = append(opts, airline.Option{Key: "swap " + sp.tail, Label: fmt.Sprintf("swap with %s (%s)", sp.tail, sp.note)})
