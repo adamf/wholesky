@@ -84,8 +84,11 @@ type Tenant struct {
 	tracing     Tracing
 	tracingSeq  int
 	tracingSend func(ctx context.Context, from string, addrs []string, text, kind string) error
-	// The network programme (network.go) and what it reads.
+	// The network programme (network.go) and what it reads. seatPrice
+	// is the price of a seat as the controller has it: an analyst's
+	// where a rule sets one, and else the programme's.
 	net            *networkRM
+	seatPrice      func(carrier, flightNum, wireDate, board, compartment string) (float64, bool)
 	rushDecision   func(ctx context.Context, f world.Flight, day time.Time, bags int) bool
 	dayPos         func() float64
 	tariff         fare.Tariff
@@ -249,6 +252,16 @@ type Options struct {
 	// a flight (rm.Strategy): the lean on the seats held back and the
 	// lowest class sold. The overbooking it sets comes through Authorized.
 	Strategy func(carrier, flightNum, board string) rm.Strategy
+	// Rules, when set, is what the rules of the carrier's analyst's own
+	// plan set for a flight on the day of departure (rm.Frame): the
+	// bookings a class may hold, the lowest class sold, and the price of
+	// a seat. Nil, or a nil answer, sets nothing. They stand over the
+	// ladder that the optimiser makes and over Strategy.
+	Rules func(carrier, flightNum, board string) *rm.Frame
+	// Networked reports whether the network programme prices the
+	// carrier's legs. Nil is that it does. Where it does not, a request
+	// over 2 legs is valued by the legs' own ladders.
+	Networked func(carrier string) bool
 	// Authorized, when set, is the bookings a flight's cabin may hold, as
 	// the carrier's revenue management set it from its record of who
 	// comes (internal/rm): the cabin's seats, or more where the carrier
@@ -397,17 +410,41 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	// its ladder is nested under that. The limit the ladder nests under is
 	// the inventory's own, so that an analyst's hold on a cabin's capacity
 	// nests the ladder too.
+	// The limit is the carrier's own: its seats, more where it overbooks,
+	// and fewer only where an analyst's plan holds seats back.
 	if opts.Authorized != nil {
 		inv.Authorized = func(carrier, flightNum, wireDate, board, compartment string, seats int) int {
-			return max(seats, opts.Authorized(carrier, flightNum, board, compartment, seats))
+			if n := opts.Authorized(carrier, flightNum, board, compartment, seats); n > 0 {
+				return n
+			}
+			return seats
 		}
 	}
 	rm.Authorized = inv.CabinLimit
 	// The analyst's standing strategy leans on each ladder the optimiser
 	// makes, for the day's own selling as for the booking window.
-	if opts.Strategy != nil {
+	if opts.Strategy != nil || opts.Rules != nil {
 		rm.Adjust = func(carrier, flightNum, wireDate, board, compartment string, lv []inventory.Level) []inventory.Level {
-			return opts.Strategy(carrier, flightNum, board).Levels(lv)
+			if opts.Strategy != nil {
+				lv = opts.Strategy(carrier, flightNum, board).Levels(lv)
+			}
+			if opts.Rules == nil || compartment != "Y" {
+				return lv
+			}
+			set := opts.Rules(carrier, flightNum, board)
+			if set == nil {
+				return lv
+			}
+			// A class under the analyst's price of a seat is not sold: its
+			// fare is the leg's own, as the desk shows it. The fares are
+			// read only where a rule sets a price.
+			var fares map[string]int64
+			return set.Levels(lv, func(class string) int64 {
+				if fares == nil {
+					fares = classFaresOf(opts.Tariff, carrier, board, legs[carrier+strings.TrimLeft(flightNum, "0")+"/"+board].to)
+				}
+				return fares[class]
+			})
 		}
 	}
 	// Network control: with the forecast in money, a connecting itinerary
@@ -557,7 +594,21 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	// once the world has a clock and a tariff to read; see network.go.
 	if opts.Tariff != nil && opts.DayPos != nil {
 		t.net = &networkRM{}
-		rm.BidPrice = t.BidPrice
+		// The price of a seat on a leg is the analyst's where a rule sets
+		// one, and else the programme's, unless the analyst has the legs
+		// sold by their own ladders.
+		t.seatPrice = func(carrier, flightNum, wireDate, board, compartment string) (float64, bool) {
+			if opts.Rules != nil && compartment == "Y" {
+				if set := opts.Rules(carrier, flightNum, board); set != nil && set.Bid != nil {
+					return float64(*set.Bid), true
+				}
+			}
+			if opts.Networked != nil && !opts.Networked(carrier) {
+				return 0, false
+			}
+			return t.BidPrice(carrier, flightNum, wireDate, board, compartment)
+		}
+		rm.BidPrice = t.seatPrice
 		go t.runNetwork(linkCtx, 30*time.Second)
 	}
 	interval := opts.AVSInterval

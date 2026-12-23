@@ -323,6 +323,7 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 		t.Fatal("no second flight")
 	}
 	other := s.rm.Cabin(rm.Key(g.Carrier, g.Number, g.From, "Y"), classes)
+	held := soldOn(tn, g, day)
 	var more []string
 	for i := 0; i < 6; i++ {
 		res, err := s.Book(ctx, g, "Y", 0, fmt.Sprintf("LATE%c", 'A'+i))
@@ -342,6 +343,7 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 			time.Sleep(25 * time.Millisecond)
 		}
 	}
+	inTheCarriersBook(t, tn, g, day, held+6)
 	gkey := dcs.Key{Flight: g.Carrier + g.Number, Date: wire, Board: g.From}
 	if err := tn.SendPNL(ctx, g, day); err != nil {
 		t.Fatal(err)
@@ -388,6 +390,7 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 		t.Fatal("no third flight")
 	}
 	part := s.rm.Cabin(rm.Key(h.Carrier, h.Number, h.From, "Y"), classes)
+	booked := soldOn(tn, h, day)
 	book := func(n int, name string) {
 		t.Helper()
 		var locs []string
@@ -409,6 +412,8 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 				time.Sleep(25 * time.Millisecond)
 			}
 		}
+		booked += n
+		inTheCarriersBook(t, tn, h, day, booked)
 	}
 	book(4, "EARLY")
 	hkey := dcs.Key{Flight: h.Carrier + h.Number, Date: wire, Board: h.From}
@@ -446,6 +451,22 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 	}
 	if got := part.Shown(); got != 0 {
 		t.Errorf("the record of who came took a flight closed on a third of its bookings: %d departures", got)
+	}
+}
+
+// inTheCarriersBook waits until the carrier's own book holds a number of
+// bookings on a flight. A booking is confirmed at the distribution system
+// on free sale before the carrier has counted it. On a busy machine, or
+// under the race detector, the name list went or the door closed while
+// the carrier's count was short: the list had fewer names than the test
+// had booked, or a flight seemed to have its whole list. The test of the
+// oversold flight failed for that, at 3 of its steps on different runs.
+func inTheCarriersBook(t *testing.T, tn *host.Tenant, f world.Flight, day time.Time, want int) {
+	t.Helper()
+	for wait := time.Now().Add(30 * time.Second); soldOn(tn, f, day) < want; time.Sleep(25 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("the carrier's book has %d of the %d bookings on %s%s", soldOn(tn, f, day), want, f.Carrier, f.Number)
+		}
 	}
 }
 

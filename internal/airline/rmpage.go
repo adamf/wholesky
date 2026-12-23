@@ -3,8 +3,10 @@ package airline
 import "github.com/adamf/wholesky/internal/ui"
 
 // rmHTML is a carrier's revenue management desk: what its booking windows
-// did, the strategies in force, a trial of another, its markets, its
-// departures, and one departure class by class and frame by frame.
+// did, the strategies in force, a trial of another, a whole plan of the
+// analyst's own as JSON, its markets, its departures, and one departure
+// class by class and frame by frame, with the whole trips of its
+// passengers.
 //
 // The chart is a flight's bookings as they built up, against its record.
 // Its 2 series are the 2 first slots of the palette that the operations
@@ -36,6 +38,8 @@ var rmHTML = `<!doctype html><meta charset="utf-8"><title>{{CODE}}: revenue mana
   #tip { position:fixed; pointer-events:none; background:#0f1721; border:1px solid #223042; border-radius:4px; padding:5px 8px; font-size:11px; display:none; z-index:9; color:#9fb4c8; }
   #tip b { color:var(--plane); display:block; font-size:12px; }
   details { margin-top:8px; } summary { cursor:pointer; color:#5b6b7d; font-size:11px; }
+  textarea.plan { width:100%; min-height:150px; box-sizing:border-box; background:#080d13; color:#cfe0f0; border:1px solid var(--line); border-radius:4px; padding:8px; font:12px/1.4 ui-monospace,Menlo,monospace; }
+  .rules div { padding:2px 0; border-bottom:1px solid #111923; } .rules b { color:var(--plane); font-weight:600; }
 </style>
 {{NAV}}{{TABS}}<div id="wsheld"></div>
 <main>
@@ -61,8 +65,21 @@ var rmHTML = `<!doctype html><meta charset="utf-8"><title>{{CODE}}: revenue mana
 <section><h2>Trial <span class="n muted" id="twhat">the same days' booking windows, sold both ways</span></h2>
 <div id="trial"><p class="muted">Fill in a strategy and press try it. A trial changes nothing, and needs no seat.</p></div></section>
 
-<section class="wide"><h2>Markets <span class="n muted">the largest by seats, both directions together. Click one to set a strategy for it</span></h2>
+<section class="wide"><h2>A plan of your own <span class="n muted" id="pline"></span></h2>
+<p class="how">A strategy leans on what each flight's record sets. A <b>plan</b> can also hold <b>rules</b> with numbers of your own, as an optimiser of your own would give them. Each rule is for a flight (<code>flight</code>, <code>board</code>), a market (<code>from</code>, <code>to</code>) or every flight, and for a part of the booking window (<code>days_from</code> down to <code>days_to</code> days before departure). It sets any of: <code>limits</code>, the bookings that a class and the classes below it may hold; <code>cabin_limit</code>, the bookings the main cabin may take; <code>floor</code>, the lowest class sold; <code>bid_price</code>, the least a seat on the leg is sold for, in cents; <code>demand</code>, which multiplies the forecast by class, or every class under <code>*</code>. <code>network: false</code> has each leg sold by its own classes, with no network programme. A plan that is set stands in place of the plan before it. A trial sells the same travellers under the plan in force and under this one, or under 2 plans of yours.</p>
+<div class="rules" id="rules"></div>
+<textarea class="plan" id="p-json" spellcheck="false" placeholder='{"name":"mine","rules":[{"from":"ORD","to":"DEN","days_to":8,"floor":"Q"}]}'></textarea>
+<details><summary>try it against another plan, and not against the plan in force</summary><textarea class="plan" id="p-against" spellcheck="false" style="min-height:90px" placeholder='{} is the plan that sets nothing. {"network":false} is each leg by its own classes.'></textarea></details>
+<div class="form" style="margin-top:8px">
+<label>trial of<select id="p-days"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option><option value="30">30 days</option></select></label>
+<label>&nbsp;<button id="p-try" class="primary">try the plan</button></label><label>&nbsp;<button id="p-set">set the plan</button></label><label>&nbsp;<button id="p-clear">clear the plan</button></label>
+<label>&nbsp;<button id="p-now">show the plan in force</button></label><label>&nbsp;<button id="p-ex">an example</button></label>
+</div><p class="muted" id="pmsg" style="margin:6px 0 0"></p></section>
+
+<section class="wide"><h2>Markets <span class="n muted">the largest by seats, both directions together. Click one to set a strategy for it and to see its trips</span></h2>
 <div class="scroll" style="max-height:30vh"><table><thead><tr><th>market</th><th class="num">flights</th><th class="num">seats</th><th class="num">booked</th><th class="num">booked/seats</th><th class="num">revenue</th><th class="num">revenue a seat</th><th>strategy</th></tr></thead><tbody id="markets"></tbody></table></div></section>
+
+<section class="wide" id="mt" hidden><h2 id="mttitle">The trips of a market</h2><div id="mtbody"></div></section>
 
 <section class="wide"><h2>Departures <span class="n muted" id="fln"></span></h2>
 <div class="row" style="margin-bottom:8px"><input id="q" placeholder="find: flight, airport, market as DEN-ORD, status" style="width:330px"> <span class="muted">With nothing typed the list is the flights still to leave. Click a flight for its classes.</span></div>
@@ -98,30 +115,48 @@ async function load(){
   $("#fc").value=d.forecaster;
   const fl=$("#s-floor"); if(fl.options.length<=1){ const o=document.createElement("option"); o.textContent="every class"; fl.appendChild(o); for(const c of d.ladder){ const x=document.createElement("option"); x.textContent=c; fl.appendChild(x); } }
   $("#scopes").innerHTML=d.scopes.length?d.scopes.map(s=>"<div><b>"+esc(s.what)+"</b><span>"+esc(s.words)+"</span><button data-scope='"+esc(s.scope)+"' class='clr'"+(mine?"":" disabled")+">clear</button></div>").join(""):"<div class='muted'>No strategy is set. Every flight sells as its own record sets"+(d.overbooks?"":", and "+CODE+" does not overbook")+".</div>";
+  const nw=d.network||{};
+  $("#pline").textContent=(d.plan&&d.plan.name?"in force: "+d.plan.name+" · ":"")+(d.rules.length?d.rules.length+" rules · ":"no rules · ")+(nw.on?"the network programme prices the legs"+(nw.ran?": "+nw.legs+" legs, "+nw.trips+" trips with a forecast, "+nw.priced+" legs with a price, in "+nw.took:""):"each leg is sold by its own classes")+" · "+n0(nw.records||0)+" trips on record";
+  $("#rules").innerHTML=d.rules.slice(0,12).map(r=>"<div><b>"+esc(r.what)+"</b> "+esc(r.words)+"</div>").join("")+(d.rules.length>12?"<div class='muted'>and "+(d.rules.length-12)+" more, in the plan in force</div>":"");
+  if(!planShown){ planShown=true; showPlan(); }
   document.querySelectorAll("button.clr").forEach(b=>b.onclick=()=>{ const s=b.dataset.scope, body={kind:"strategy",status:"clear"}; if(s.includes("/")){ const p=s.split("/"); body.flight=CODE+p[0]; body.board=p[1]; } else if(s){ const p=s.split("-"); body.from=p[0]; body.to=p[1]; } act(body,$("#smsg")); });
   $("#markets").innerHTML=d.markets.map(m=>"<tr class='click' data-m='"+m.market+"'><td>"+m.market+"</td><td class='num'>"+m.flights+"</td><td class='num'>"+n0(m.seats)+"</td><td class='num'>"+n0(m.booked)+"</td><td class='num'>"+pct(m.booked/Math.max(m.seats,1))+"</td><td class='num'>"+big(m.revenue)+"</td><td class='num'>"+money(m.revenue/Math.max(m.seats,1))+"</td><td class='held'>"+esc(m.strategy||"")+"</td></tr>").join("");
-  document.querySelectorAll("#markets tr").forEach(tr=>tr.onclick=()=>{ const p=tr.dataset.m.split("-"); $("#s-scope").value="market"; scopeShow(); $("#s-from").value=p[0]; $("#s-to").value=p[1]; $("#q").value=tr.dataset.m; load(); $("#s-protect").focus(); });
+  document.querySelectorAll("#markets tr").forEach(tr=>tr.onclick=()=>{ const p=tr.dataset.m.split("-"); $("#s-scope").value="market"; scopeShow(); $("#s-from").value=p[0]; $("#s-to").value=p[1]; $("#q").value=tr.dataset.m; load(); marketTrips(p[0],p[1]); $("#s-protect").focus(); });
   $("#fln").textContent="· "+(d.matched>d.flights.length?d.flights.length+" shown of "+d.matched+" that match, of "+d.of:d.matched+" of "+d.of);
   $("#flights").innerHTML=d.flights.map(f=>{ const sel=open&&open.flight===f.flight&&open.from===f.from; return "<tr class='click"+(sel?" sel":"")+"' data-f='"+f.flight+"' data-b='"+f.from+"'><td>"+f.flight+"</td><td>"+f.from+"–"+f.to+"</td><td>"+f.std+"</td><td>"+f.status+"</td><td class='num'>"+f.booked+"</td><td class='num'>"+f.limit+"</td><td class='num'>"+f.seats+"</td><td class='num'>"+pct(f.booked/Math.max(f.seats,1))+"</td><td>"+(f.lowest||"<span class='muted'>none</span>")+"</td><td class='num'>"+money(f.bid_price)+"</td><td class='num'>"+money(f.revenue)+"</td><td class='held'>"+(f.held?"<span class='tag'>held</span> ":"")+esc(f.strategy||"")+"</td></tr>"; }).join("")||"<tr><td colspan='12' class='muted'>no departure matches</td></tr>";
   document.querySelectorAll("#flights tr.click").forEach(tr=>tr.onclick=()=>show(tr.dataset.f,tr.dataset.b,true));
 }
 async function seat(){ try{ const w=await fetch("/world.json").then(r=>r.json()); const s=(w.seats||[]).find(s=>s.carrier===CODE); mine=!!(s&&token);
   $("#seatline").innerHTML=s?(mine?"You hold "+CODE+": the holds and the strategy are yours to set.":esc(s.holder)+" holds "+CODE+". You can read the desk and run a trial."):"Nobody holds "+CODE+". <a href='/ops/"+CODE+"'>Take the seat</a> to set a hold or a strategy. You can read the desk and run a trial without it.";
-  $("#set").disabled=!mine; $("#fcset").disabled=!mine; const n=document.getElementById("wsname"); if(n&&!n.textContent){ const c=await fetch("/carriers.json").then(r=>r.json()); const me=(c.carriers||[]).find(c=>c.code===CODE); if(me) n.textContent=me.name||""; } }catch(e){} }
+  $("#set").disabled=!mine; $("#fcset").disabled=!mine; $("#p-set").disabled=!mine; $("#p-clear").disabled=!mine; const n=document.getElementById("wsname"); if(n&&!n.textContent){ const c=await fetch("/carriers.json").then(r=>r.json()); const me=(c.carriers||[]).find(c=>c.code===CODE); if(me) n.textContent=me.name||""; } }catch(e){} }
 $("#set").onclick=()=>{ const b=strategyBody(); b.kind="strategy"; act(b,$("#smsg")); };
 $("#fcset").onclick=()=>act({kind:"forecaster",policy:$("#fc").value},$("#smsg"));
 $("#try").onclick=async()=>{ const b=strategyBody(); b.days=+$("#s-days").value; $("#trial").innerHTML="<p class='muted'>selling "+b.days+" days of booking windows twice…</p>"; const {ok,d}=await send("/carrier/"+CODE+"/rm/whatif", b); if(!ok){ $("#trial").innerHTML="<p class='bad'>"+esc(d.error||"the trial failed")+"</p>"; return; } trial(d); };
+let planShown=false;
+function showPlan(){ const p=Object.assign({},desk&&desk.plan||{}); if(p.all&&!Object.keys(p.all).length) delete p.all; $("#p-json").value=Object.keys(p).length?JSON.stringify(p,null,1):""; }
+function readPlan(id){ const v=$(id).value.trim(); if(!v) return null; return JSON.parse(v); }
+$("#p-now").onclick=showPlan;
+$("#p-ex").onclick=()=>{ const m=desk&&desk.markets[0]?desk.markets[0].market.split("-"):["ORD","DEN"]; $("#p-json").value=JSON.stringify({name:"an example",rules:[{from:m[0],to:m[1],days_to:8,floor:"Q"},{from:m[0],to:m[1],days_from:7,limits:{V:0},demand:{"*":1.2}},{days_from:3,bid_price:9000}]},null,1); };
+$("#p-set").onclick=()=>{ let p; try{ p=readPlan("#p-json"); }catch(e){ $("#pmsg").textContent="✕ the plan is not JSON: "+e.message; $("#pmsg").style.color="var(--warn)"; return; } if(!p){ $("#pmsg").textContent="✕ write a plan, or press an example"; return; } act({kind:"plan",plan:p},$("#pmsg")); };
+$("#p-clear").onclick=()=>act({kind:"plan",status:"clear"},$("#pmsg")).then(()=>{ planShown=false; });
+$("#p-try").onclick=async()=>{ let p,a; try{ p=readPlan("#p-json"); a=readPlan("#p-against"); }catch(e){ $("#trial").innerHTML="<p class='bad'>the plan is not JSON: "+esc(e.message)+"</p>"; return; } const b={plan:p||{},days:+$("#p-days").value}; if(a) b.against=a; $("#trial").innerHTML="<p class='muted'>selling "+b.days+" days of booking windows twice…</p>"; $("#trial").scrollIntoView({behavior:"smooth",block:"center"}); const {ok,d}=await send("/carrier/"+CODE+"/rm/whatif", b); if(!ok){ $("#trial").innerHTML="<p class='bad'>"+esc(d.error||"the trial failed")+"</p>"; return; } trial(d); };
+function tripRows(list, flight){ return list.map(t=>"<tr><td>"+esc(t.kind)+"</td><td>"+esc(t.from)+(t.via?"–"+esc(t.via):"")+"–"+esc(t.to)+"</td><td>"+esc(t.trip)+"</td><td class='num'>"+t.record.toFixed(1)+"</td><td class='num'>"+(t.booked<0?"":t.booked)+"</td><td class='num'>"+t.forecast.toFixed(1)+"</td><td class='num'>"+t.to_come.toFixed(1)+"</td><td class='num'>"+(t.worth?money(t.worth):"")+"</td>"+(flight?"<td class='num'>"+(t.net?money(t.net):"")+"</td>":"")+"<td class='num'>"+t.departures+"</td></tr>").join(""); }
+function tripTable(d, flight){ return "<p class='how' style='margin:0 0 6px'>By the record a departure has <b style='color:var(--plane)'>"+d.local.toFixed(1)+"</b> passengers whose trip is 1 leg and <b style='color:var(--plane)'>"+d.connecting.toFixed(1)+"</b> on trips over 2 legs."+(d.of>d.trips.length?" The "+d.trips.length+" largest of "+d.of+" trips are shown.":"")+"</p>"+
+  "<div class='scroll' style='max-height:36vh'><table><thead><tr><th>trip</th><th>from, through, to</th><th>flights</th><th class='num' title='passengers a departure booked on the trip, by the record'>record</th><th class='num' title='what this departure&#39;s booking window sold'>booked</th><th class='num' title='the demand of the whole booking window with every class on sale that is worth having on sale'>forecast</th><th class='num' title='the part of the forecast still to come now'>to come</th><th class='num' title='what a passenger of the forecast pays for the whole trip'>worth</th>"+(flight?"<th class='num' title='worth, less the price of a seat on the other flight now: what the trip is worth to this leg'>to this leg</th>":"")+"<th class='num'>departures on record</th></tr></thead><tbody>"+tripRows(d.trips,flight)+"</tbody></table></div><p class='muted' style='margin:6px 0 0'>"+esc(d.note)+"</p>"; }
+async function marketTrips(a,b){ $("#mt").hidden=false; $("#mttitle").textContent="The trips of "+a+"-"+b; $("#mtbody").innerHTML="<p class='muted'>reading the trips' records…</p>"; try{ const r=await fetch("/carrier/"+CODE+"/rm/trips?from="+a+"&to="+b); const d=await r.json(); if(!r.ok) throw new Error(d.error||r.status); $("#mtbody").innerHTML=d.trips.length?tripTable(d,false):"<p class='muted'>No trip between "+a+" and "+b+" has a record yet.</p>"; }catch(e){ $("#mtbody").innerHTML="<p class='bad'>"+esc(e.message)+"</p>"; } }
 function trial(t){
   $("#twhat").textContent=t.what+", "+t.days+" days, in "+t.took;
   const row=(l,a,b,f,better)=>{ const d=b-a; const cls=d===0?"":((d>0)===(better>0)?"good":"bad"); return "<tr><td>"+l+"</td><td class='num'>"+f(a)+"</td><td class='num'><b>"+f(b)+"</b></td><td class='num "+(better?cls:"")+"'>"+(d>0?"+":"")+f(d)+"</td></tr>"; };
-  const tbl=(a,b,title)=>"<table class='cmp'><thead><tr><th>"+title+"</th><th class='num'>in force</th><th class='num'>tried</th><th class='num'>change</th></tr></thead><tbody>"+
+  const first=t.against?"the other plan":"in force";
+  const tbl=(a,b,title)=>"<table class='cmp'><thead><tr><th>"+title+"</th><th class='num'>"+first+"</th><th class='num'>tried</th><th class='num'>change</th></tr></thead><tbody>"+
     row("fares sold a day",a.fares,b.fares,big,1)+row("booked a day",a.booked,b.booked,n0,0)+row("fly a day",a.boarded,b.boarded,n0,1)+
     "<tr><td>of seats fly full</td><td class='num'>"+pct(a.load_factor)+"</td><td class='num'><b>"+pct(b.load_factor)+"</b></td><td class='num'>"+((b.load_factor-a.load_factor)*100).toFixed(1)+" points</td></tr>"+
     row("fare a booking",a.yield,b.yield,money,1)+row("bookings over the seats",a.limit-a.seats,b.limit-b.seats,n0,0)+row("denied boarding a day",a.denied,b.denied,n0,-1)+row("seats spoiled a day",a.spoiled,b.spoiled,n0,-1)+"</tbody></table>";
   const d=t.fares, n=t.net, sure=Math.abs(d.mean)>2*d.se;
   $("#trial").innerHTML="<p style='margin:0 0 8px'><b style='color:var(--plane)'>"+esc(t.what)+"</b>: "+esc(t.now)+" → <b style='color:var(--plane)'>"+esc(t.tried)+"</b></p>"+
     "<div class='kpis' style='margin-bottom:8px'>"+tile((d.mean>0?"+":"")+big(d.mean),"fares a day, ± "+big(d.se),d.mean>0?"good":d.mean<0?"bad":"","the change in a day's fares with its standard error over "+t.days+" days")+tile((d.share*100).toFixed(2)+"%","of the fares in force")+tile((n.mean>0?"+":"")+big(n.mean),"after denied boardings","","each denied boarding counted at "+t.denied_cost+" average fares, as the carrier counts it when it sets a limit")+tile(sure?"clear":"within the noise","over "+t.days+" days",sure?"good":"","clear when the change is more than 2 standard errors from nothing")+"</div>"+
-    tbl(t.in_force,t.trial,"every flight of "+CODE)+(t.scope_in_force?"<div style='height:8px'></div>"+tbl(t.scope_in_force,t.scope_trial,esc(t.what)+" alone"):"")+"<p class='muted' style='margin:8px 0 0'>"+esc(t.note)+"</p>";
+    tbl(t.in_force,t.trial,"every flight of "+CODE)+(t.scopes||[]).map(sc=>"<div style='height:8px'></div>"+tbl(sc.in_force,sc.trial,esc(sc.what)+" alone: "+(sc.fares.mean>0?"+":"")+big(sc.fares.mean)+" a day, ± "+big(sc.fares.se))).join("")+
+    "<p class='muted' style='margin:8px 0 0'>The network programme priced the legs "+(t.network_in_force?"":"not ")+"under the first plan and "+(t.network_trial?"":"not ")+"under the second. "+esc(t.note)+"</p>";
 }
 const tip=$("#tip"); function tipAt(x,y,head,lines){ tip.innerHTML="<b>"+esc(head)+"</b>"+lines.map(esc).join("<br>"); tip.style.display="block"; tip.style.left=Math.min(x+14,innerWidth-230)+"px"; tip.style.top=(y+14)+"px"; }
 const NS="http://www.w3.org/2000/svg"; function el(n,a,p){ const e=document.createElementNS(NS,n); for(const k in a) e.setAttribute(k,a[k]); if(p) p.appendChild(e); return e; }
@@ -162,7 +197,7 @@ async function show(flight, from, scroll){
   open={flight,from}; $("#one").hidden=false;
   $("#otitle").innerHTML=esc(d.flight)+" "+d.from+"–"+d.to+" <span class='n muted'>STD "+d.std+" · "+esc(d.status)+" · at "+d.clock+"</span>";
   const w=d.window, gone=d.status==="departed"||d.status==="landed"||d.status==="cancelled", can=mine&&!gone, dis=can?"":" disabled";
-  let h="<p class='how' style='margin-bottom:6px'><b style='color:var(--plane)'>Sold under:</b> "+esc(d.words)+(d.sources.length?" <span class='muted'>("+d.sources.map(esc).join("; ")+")</span>":"")+". "+
+  let h="<p class='how' style='margin-bottom:6px'><b style='color:var(--plane)'>Sold under:</b> "+esc(d.words)+(d.sources.length?" <span class='muted'>("+d.sources.map(esc).join("; ")+")</span>":"")+". "+((d.rules||[]).length?"<b style='color:var(--plane)'>Rules:</b> "+d.rules.map(esc).join(" · ")+". ":"")+
     (w?"Its booking window booked <b style='color:var(--plane)'>"+w.booked+"</b> for "+money(w.fares)+", "+money(w.yield)+" a booking. Of them "+w.no_shows+" are expected not to come, "+w.boarded+" to fly"+(w.denied?", and "+w.denied+" to be denied boarding":"")+".":"")+" Revenue so far "+money(d.revenue)+".</p>"+
     "<div class='row'><button id='o-lift'"+dis+">lift every hold on this flight</button><button id='o-scope'>set a strategy for this flight</button><span class='muted' id='omsg'>"+(mine?(gone?"This flight has gone: its limits are no longer set.":""):"Take the seat to set a hold.")+"</span></div>";
   d.cabins.forEach((c,ci)=>{
@@ -177,7 +212,10 @@ async function show(flight, from, scroll){
         "<details><summary>the booking window, frame by frame: what the record booked in each class, what today's departure booked, and what the record holds back</summary><div class='scroll'><table><thead><tr><th>from days out</th>"+c.ladder.map(k=>"<th class='num'>"+k+"</th>").join("")+"</tr></thead><tbody>"+
         c.frames.map(f=>"<tr><td>"+f.from+"</td>"+c.ladder.map((k,i)=>"<td class='num"+(f.closed[i]?" shut":"")+"' title='"+k+" from "+f.from+" days out: the record booked "+f.record[i].toFixed(1)+(f.last?", today booked "+f.last[i]:"")+(f.closed[i]?"; not on sale by the record or the strategy":"; "+f.protect[i]+" seats held back from it")+"'>"+(f.last?f.last[i]+" ":"")+"<span class='muted'>("+f.record[i].toFixed(1)+")</span></td>").join("")+"</tr>").join("")+"</tbody></table></div><p class='muted' style='margin:6px 0 0'>Each cell is today's bookings, with the record's average in brackets. A dim cell is a class that was not on sale in that frame.</p></details></div>":"")+"</div>";
   });
+  h+="<div class='cab'><h3>Who is on the flight<span>its passengers by whole trip, from the carrier's record of trips</span></h3><div id='otrips'><p class='muted'>reading the trips' records…</p></div></div>";
   $("#obody").innerHTML=h;
+  fetch("/carrier/"+CODE+"/rm/trips?flight="+flight+"&board="+from).then(r=>r.json().then(tr=>{ const el=document.getElementById("otrips"); if(!el) return; if(!r.ok){ el.innerHTML="<p class='muted'>"+esc(tr.error||"no record of trips")+"</p>"; return; }
+    el.innerHTML=(tr.bid_price?"<p class='how' style='margin:0 0 6px'>The network programme's price of a seat on this leg, by days before departure: "+tr.frames.map((f,i)=>"<span title='from "+f+" days out'>"+f+": <b style='color:var(--plane)'>"+money(tr.bid_price[i])+"</b></span>").join(" · ")+"</p>":"")+(tr.trips.length?tripTable(tr,true):"<p class='muted'>No trip over this flight has a record yet.</p>"); })).catch(()=>{});
   d.cabins.forEach((c,ci)=>{ const svg=document.getElementById("cv-"+ci); if(svg) curve(svg,c); });
   const msg=$("#omsg"), base={flight:d.flight,board:d.from};
   $("#o-lift").onclick=()=>act(Object.assign({kind:"lift"},base),msg);

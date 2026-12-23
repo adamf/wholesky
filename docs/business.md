@@ -208,12 +208,15 @@ carriers in the test do the same.
 
 | Measure | Target | Result |
 | --- | --- | --- |
-| Load factor, of passengers carried | 0.82 | 0.824 |
-| Fare paid, as a share of the report's line | 1.00 | 1.003 |
-| Ultra-low-cost carriers, as a share of their markets | 0.749 in the report | 0.77 |
+| Load factor, of passengers carried | 0.82 | 0.835 |
+| Fare paid, as a share of the report's line | 1.00 | 1.019 |
+| Ultra-low-cost carriers, as a share of their markets | 0.749 in the report | 0.76 |
 | Bookings that do not come | about 0.10 | 0.095 |
-| Passengers denied boarding in each 10,000 carried | 4.4 in 2018 | 4.1 |
+| Passengers denied boarding in each 10,000 carried | 4.4 in 2018 | 4.6 |
 | Travellers who chose a fare that the engine refused | 0 | 0 |
+
+The results are of 23 December 2026, with each carrier's network
+programme pricing its legs in the booking window.
 
 The targets for the no-shows and the denied boardings are from the
 Government Accountability Office's report on denied boarding
@@ -272,6 +275,14 @@ sets the class limits from a forecast of demand by class. For a
 connecting request the controller compares the fare with the bid prices
 of the legs. A leg's room is the bookings its cabin may still take,
 which is more than the seats left where the carrier overbooks.
+
+Each carrier also keeps a record of each whole trip of its main cabin:
+over 1 leg, or over 2. In the booking window a network programme prices
+each leg from those records at each of the 16 time frames, and a trip
+over 2 legs is sold by what it is worth to each leg: its fare less the
+other leg's price. [revenue-management.md](revenue-management.md) has
+the method, its sources and what it earns: 0.3 % of a day's fares at
+the load of an ordinary day, and 0.9 % on a busy one.
 
 ### The forecast
 
@@ -826,9 +837,11 @@ that takes the `network` department decides for itself.
   class early does not know who would pay more. The first 7 departures
   on the fixed limits try some strategies. No carrier runs an
   experiment.
-- **A forecast by origin and destination.** The record is by flight leg.
-  A connecting passenger is in the record of each leg, and the legs do
-  not know that they share the passenger.
+- **A network programme that knows the bookings in hand.** The
+  programme prices a day's booking windows before they are sold, from
+  what each leg's record expects to hold at each time frame. It does
+  not read what a departure has booked. A trip has 2 legs at most, and
+  a trip that few travellers take is forecast from few bookings.
 - **Cancellations before departure.** A booking is never cancelled
   inside the booking window, so a limit does not fall as the departure
   comes nearer. The travellers who change their plans late are counted

@@ -222,19 +222,47 @@ func TestTheRevenueDeskFromTheLeversToTheNextWindow(t *testing.T) {
 	}
 	// The frames hold this departure's bookings, and they add up to the
 	// window's for the cabin's classes.
-	last := 0
+	last, shut := 0, 0
 	for _, fr := range main.Frames {
 		for k, n := range fr.Last {
 			last += n
 			if n > 0 && fr.Closed[k] && !(rm.Strategy{Floor: &floor}).Below(main.Ladder[k], main.Ladder) {
-				// A class the record closes in a frame took no booking
-				// in it. The floor was set after the window was sold.
-				t.Errorf("%d days out, %s booked %d while its record had it closed", fr.From, main.Ladder[k], n)
+				shut += n
 			}
 		}
 	}
 	if last == 0 || last > page.Window.Booked {
 		t.Errorf("the frames hold %d bookings of the main cabin, and the flight's window booked %d in all", last, page.Window.Booked)
+	}
+	// A class that the leg's record keeps closed in a frame took no
+	// booking of the leg's own travellers in it. Under network control a
+	// trip over 2 legs is sold by what it is worth and not by its class
+	// on each leg, so the only bookings in such a class are of the
+	// passengers who connect. The floor was set after the window was
+	// sold. The flight's whole trips say how many connect.
+	whole, err := w.RMTrips(code, name, f.From, "", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	trips := whole.(RevTrips)
+	connecting, local := 0, 0
+	for _, tr := range trips.Trips {
+		switch {
+		case tr.Booked < 0:
+			t.Errorf("the trip %s has no count of what this departure's window sold", tr.Trip)
+		case tr.Via != "":
+			connecting += tr.Booked
+		default:
+			local += tr.Booked
+		}
+	}
+	if shut > connecting {
+		t.Errorf("%d bookings are in a class that the record had closed, and %d passengers of the flight connect", shut, connecting)
+	}
+	// Every passenger of the main cabin is on 1 whole trip: the leg's
+	// own, or a trip over 2 legs.
+	if local == 0 || local+connecting != last {
+		t.Errorf("the flight's whole trips hold %d local and %d connecting passengers, and its main cabin booked %d", local, connecting, last)
 	}
 
 	// The forecaster.

@@ -468,27 +468,32 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 	dead := later[:6]
 	before := map[string]int{}
 	w := seatWorld{s}
-	for _, f := range dead {
+	// The flights are cancelled one at a time, and each pass ends before
+	// the next flight's count is read. A pass can move its passengers onto
+	// a flight that is cancelled next: read while that pass ran, the count
+	// was short of the passengers still to come, by 3 seats on a day whose
+	// travellers connect more.
+	for n, f := range dead {
 		before[f.Number+f.From] = soldOn(tn, f, day)
 		if _, err := w.Act(ctx, code, airline.Action{Kind: "cancel", Flight: f.Carrier + f.Number, Board: f.From}); err != nil {
 			t.Fatal(err)
 		}
-	}
-	done := func() bool {
-		rs := tn.Reaccommodation(false)
-		if len(rs) != len(dead) {
-			return false
-		}
-		for _, r := range rs {
-			if r.Working || r.Passes == 0 {
+		done := func() bool {
+			rs := tn.Reaccommodation(false)
+			if len(rs) != n+1 {
 				return false
 			}
+			for _, r := range rs {
+				if r.Working || r.Passes == 0 {
+					return false
+				}
+			}
+			return true
 		}
-		return true
-	}
-	for wait := time.Now().Add(2 * time.Minute); !done(); time.Sleep(50 * time.Millisecond) {
-		if time.Now().After(wait) {
-			t.Fatalf("the passes did not end: %+v", tn.Reaccommodation(false))
+		for wait := time.Now().Add(2 * time.Minute); !done(); time.Sleep(50 * time.Millisecond) {
+			if time.Now().After(wait) {
+				t.Fatalf("the passes did not end: %+v", tn.Reaccommodation(false))
+			}
 		}
 	}
 	wire := strings.ToUpper(day.Format("02Jan"))

@@ -63,12 +63,13 @@ type Growth interface {
 }
 
 // RevenueDesk is what a world with revenue management shows a carrier's
-// analyst: the desk's first page, one departure, and a strategy tried
-// before it is set.
+// analyst: the desk's first page, one departure, a strategy or a plan
+// tried before it is set, and who is on a flight or flies a market.
 type RevenueDesk interface {
 	RM(carrier, find string, limit int) (any, bool)
 	RMFlight(carrier, flight, board string) (any, bool)
 	RMWhatIf(ctx context.Context, carrier string, req json.RawMessage) (any, error)
+	RMTrips(carrier, flight, board, from, to string) (any, error)
 }
 
 func (s *Server) rm(w http.ResponseWriter, r *http.Request) {
@@ -120,13 +121,36 @@ func (s *Server) rmWhatIf(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusNotFound, fmt.Errorf("this world has no revenue management desk"))
 		return
 	}
+	// A trial of a plan carries the plan, which can be a rule for each
+	// flight.
 	var raw json.RawMessage
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<10)).Decode(&raw); err != nil {
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&raw); err != nil {
 		raw = nil
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 90*time.Second)
 	defer cancel()
 	v, err := d.RMWhatIf(ctx, code, raw)
+	if err != nil {
+		fail(w, http.StatusBadRequest, err)
+		return
+	}
+	writeJSON(w, v)
+}
+
+// rmTrips is who is on a flight, or who flies a market: the carrier's
+// record of whole trips.
+func (s *Server) rmTrips(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	code := strings.ToUpper(r.PathValue("carrier"))
+	d, ok := s.view().(RevenueDesk)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("this world has no revenue management desk"))
+		return
+	}
+	q := r.URL.Query()
+	v, err := d.RMTrips(code, q.Get("flight"), q.Get("board"), q.Get("from"), q.Get("to"))
 	if err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return
@@ -236,6 +260,7 @@ func (s *Server) operationsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /carrier/{carrier}/rm", s.rm)
 	mux.HandleFunc("GET /carrier/{carrier}/rm/flight", s.rmFlight)
 	mux.HandleFunc("POST /carrier/{carrier}/rm/whatif", s.rmWhatIf)
+	mux.HandleFunc("GET /carrier/{carrier}/rm/trips", s.rmTrips)
 	mux.HandleFunc("GET /rm/{carrier}", s.rmPage)
 	mux.HandleFunc("GET /carrier/{carrier}/economy", s.economy)
 	mux.HandleFunc("GET /carrier/{carrier}/turn", s.turn)

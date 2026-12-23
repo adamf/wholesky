@@ -1211,6 +1211,13 @@ func (c *lobbyCache) RMWhatIf(ctx context.Context, code string, req json.RawMess
 	return nil, fmt.Errorf("no revenue management desk for %s here", code)
 }
 
+func (c *lobbyCache) RMTrips(code, flight, board, from, to string) (any, error) {
+	if d, ok := c.inner.(airline.RevenueDesk); ok {
+		return d.RMTrips(code, flight, board, from, to)
+	}
+	return nil, fmt.Errorf("no revenue management desk for %s here", code)
+}
+
 // Economy and Turn pass the economy through.
 func (c *lobbyCache) Economy(code string) (any, bool) {
 	if e, ok := c.inner.(airline.Economics); ok {

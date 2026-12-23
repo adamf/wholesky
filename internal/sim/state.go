@@ -257,7 +257,7 @@ func (s *Sim) snapshot() worldState {
 	}
 	s.rev.mu.RLock()
 	for code, p := range s.rev.plans {
-		if len(p.Scopes()) == 0 && p.Forecaster == "" {
+		if planEmpty(p) {
 			continue
 		}
 		if st.Strategies == nil {

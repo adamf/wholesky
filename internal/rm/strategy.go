@@ -151,10 +151,15 @@ func (s Strategy) Levels(lv []inventory.Level) []inventory.Level {
 	return out
 }
 
-// Plan is a carrier's strategies: one for all its flights, and others
-// for a market or for a flight that stand over it.
+// Plan is how a carrier's analyst has its flights sold. It holds the
+// carrier's strategies: one for all its flights, and others for a
+// market or for a flight that stand over it. It also holds the rules of
+// the analyst's own (rules.go), the forecaster, and whether the network
+// programme prices the legs.
 type Plan struct {
-	All Strategy `json:"all"`
+	// Name is the analyst's name for the plan.
+	Name string   `json:"name,omitempty"`
+	All  Strategy `json:"all"`
 	// Markets is by market, the 2 airports in order of the alphabet with
 	// a dash between: DEN-ORD is both directions.
 	Markets map[string]Strategy `json:"markets,omitempty"`
@@ -164,6 +169,16 @@ type Plan struct {
 	// Forecaster is how the carrier reads its flights' records: fare
 	// adjusted when empty, or unconstrained, or sales as demand.
 	Forecaster string `json:"forecaster,omitempty"`
+	// Rules are the analyst's own numbers, each for a scope and for a
+	// part of the booking window.
+	Rules []Rule `json:"rules,omitempty"`
+	// Network says whether the network programme prices the carrier's
+	// legs in the booking window, so that a trip over 2 legs is sold by
+	// what it is worth less what it displaces. It does when Network is
+	// not given. False sells each leg by its own classes alone.
+	Network *bool `json:"network,omitempty"`
+
+	idx *ruleIndex
 }
 
 // MarketKey names a market in both directions.
@@ -238,7 +253,16 @@ func (p *Plan) Clone() *Plan {
 	if p == nil {
 		return &Plan{}
 	}
-	out := &Plan{All: p.All, Forecaster: p.Forecaster}
+	out := &Plan{Name: p.Name, All: p.All, Forecaster: p.Forecaster}
+	if p.Network != nil {
+		on := *p.Network
+		out.Network = &on
+	}
+	if len(p.Rules) > 0 {
+		// Prepare makes each rule's maps anew, so the copy shares none.
+		out.Rules = append([]Rule(nil), p.Rules...)
+		out.Prepare()
+	}
 	if len(p.Markets) > 0 {
 		out.Markets = make(map[string]Strategy, len(p.Markets))
 		for k, v := range p.Markets {

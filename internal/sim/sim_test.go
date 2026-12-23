@@ -1005,6 +1005,12 @@ func TestIROPSRebooksOffACancelledFlight(t *testing.T) {
 	if !found {
 		t.Skip("the small world has no city pair flown twice by one carrier")
 	}
+	// The day stands at 00:01, so that both flights are still to leave. A
+	// world's clock starts at the time of day of the machine. Late in
+	// that day the later flight had left, the passenger was moved to
+	// tomorrow, and this test failed in the evening and passed in the
+	// morning.
+	s.clock.Sync(time.Now(), 1, 0)
 	res, err := s.Book(ctx, dead, "Y", 0, "REROUTE")
 	if err != nil {
 		t.Fatal(err)
@@ -1056,13 +1062,19 @@ func TestIROPSRebooksOffACancelledFlight(t *testing.T) {
 		for i := range rec.Segments {
 			seg := &rec.Segments[i]
 			switch {
-			case seg.FlightNum == dead.Number:
+			// The cancelled flight is today's. Tomorrow's flight of the
+			// same number is another flight.
+			case seg.FlightNum == dead.Number && seg.WireDate == date:
 				onDead = seg
 			case seg.Carrier == dead.Carrier && seg.Board == dead.From && seg.Off == dead.To && seg.Status == "HK":
 				onAlt = seg
 			}
 		}
 		if onAlt != nil && onDead != nil && onDead.Status == "XX" {
+			// Own metal today comes before tomorrow.
+			if onAlt.WireDate != date {
+				t.Errorf("the passenger was moved to %s%s on %s with a flight of today still to leave", onAlt.Carrier, onAlt.FlightNum, onAlt.WireDate)
+			}
 			if s.Rebooked.Load() < 1 {
 				t.Errorf("rebooked counter %d", s.Rebooked.Load())
 			}

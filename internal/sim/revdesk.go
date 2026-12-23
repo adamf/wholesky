@@ -52,6 +52,8 @@ type revDesk struct {
 	window map[string]fill.Result
 	// trials allows one trial for a carrier at a time.
 	trials sync.Map
+	// prices is each carrier's network prices from the day's fill.
+	prices map[string]*rm.Prices
 }
 
 func legName(carrier, number, board string) string {
@@ -63,7 +65,7 @@ func (s *Sim) initRevDesk() {
 	d := &s.rev
 	d.mu.Lock()
 	defer d.mu.Unlock()
-	d.plans, d.legs, d.window = map[string]*rm.Plan{}, map[string]string{}, map[string]fill.Result{}
+	d.plans, d.legs, d.window, d.prices = map[string]*rm.Plan{}, map[string]string{}, map[string]fill.Result{}, map[string]*rm.Prices{}
 	for code, fs := range s.Flights {
 		for _, f := range fs {
 			d.legs[legName(code, f.Number, f.From)] = f.To
@@ -174,6 +176,33 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 		s.rev.mu.Unlock()
 		s.strategyChanged(code)
 		return fmt.Sprintf("%s: %s. The day's selling follows it now, and each booking window from the next midnight", words, st), true, nil
+	case "plan":
+		if strings.EqualFold(a.Status, "clear") {
+			s.rev.mu.RLock()
+			had := !planEmpty(s.rev.plans[code])
+			s.rev.mu.RUnlock()
+			if !had {
+				return "", true, fmt.Errorf("%s has no plan to clear", code)
+			}
+			s.setPlan(code, nil)
+			return "the plan is cleared: every flight is sold as its record sets, and the network programme prices the legs", true, nil
+		}
+		if a.Plan == nil {
+			return "", true, fmt.Errorf("the plan lever needs a plan, or status clear")
+		}
+		raw, err := json.Marshal(a.Plan)
+		if err != nil {
+			return "", true, err
+		}
+		p, err := w.readPlan(code, raw)
+		if err != nil {
+			return "", true, err
+		}
+		if planEmpty(p) {
+			return "", true, fmt.Errorf("the plan sets nothing; status clear takes a plan away")
+		}
+		s.setPlan(code, p)
+		return fmt.Sprintf("the plan is %s. It stands in place of the plan before it. The day's selling follows it now, and each booking window from the next midnight", planWords(p)), true, nil
 	case "forecaster":
 		if s.rm == nil {
 			return "", true, fmt.Errorf("this world's carriers keep no record of their flights (start it with -fill)")
@@ -236,6 +265,9 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 // strategyChanged tells the carrier's systems and the state file that a
 // plan changed: availability is worked out again on every flight.
 func (s *Sim) strategyChanged(code string) {
+	// What each cabin still draws today is worked out once and kept: a
+	// plan may change the forecast, so it is worked out again.
+	s.rmBase.Store(&sync.Map{})
 	if t := s.Tenants[code]; t != nil {
 		for _, f := range s.Flights[code] {
 			t.Touch(f.Number, f.From)
@@ -334,9 +366,13 @@ type RevDesk struct {
 	Overbooks bool `json:"overbooks"`
 	// Ladder is the booking classes, the highest first.
 	Ladder []string `json:"ladder"`
-	// Plan is the strategies in force, and Scopes the same in words.
-	Plan   *rm.Plan   `json:"plan"`
-	Scopes []RevScope `json:"scopes"`
+	// Plan is the plan in force: its strategies, its rules, its
+	// forecaster and whether the network programme prices the legs.
+	// Scopes is the strategies in words, and Rules the rules.
+	Plan    *rm.Plan   `json:"plan"`
+	Scopes  []RevScope `json:"scopes"`
+	Rules   []RevRule  `json:"rules"`
+	Network RevNetwork `json:"network"`
 	// Window is what the booking windows of today's flights did when the
 	// day was filled. Nil when this world fills no day.
 	Window  *RevWindow  `json:"window,omitempty"`
@@ -380,6 +416,7 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 	if s.rm != nil {
 		d.Forecaster = rm.MethodName(s.rm.MethodOf(code))
 	}
+	d.Rules, d.Network = revRules(plan), s.revNetwork(code, plan)
 	for _, scope := range plan.Scopes() {
 		var st rm.Strategy
 		switch {
@@ -465,6 +502,9 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 		if st := plan.For(f.Number, f.From, f.To); !st.Empty() {
 			row.Strategy = st.String()
 		}
+		if n := len(plan.Selling(f.Number, f.From, f.To).Words()); n > 0 {
+			row.Strategy = strings.TrimPrefix(row.Strategy+fmt.Sprintf("; %d rules", n), "; ")
+		}
 		if cabins, ok := t.Revenue(f, s.BookingDate); ok {
 			row.Limit = 0
 			for _, c := range cabins {
@@ -543,10 +583,13 @@ type RevDeparture struct {
 	Status string `json:"status"`
 	Clock  string `json:"clock"`
 	// Strategy is the strategy the flight is sold under, in force and in
-	// words, and Sources the scopes it comes from.
+	// words, and Sources the scopes it comes from. Rules is the rules of
+	// the plan that reach the flight, the widest scope first: of 2 that
+	// set the same thing, the later stands.
 	Strategy rm.Strategy `json:"strategy"`
 	Words    string      `json:"words"`
 	Sources  []string    `json:"sources"`
+	Rules    []string    `json:"rules"`
 	Cabins   []RevCabin  `json:"cabins"`
 	// Window is what the flight's booking window did when the day was
 	// filled.
@@ -583,6 +626,10 @@ func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
 	}
 	if fl, ok := plan.Flights[rm.FlightKey(f.Number, f.From)]; ok {
 		out.Sources = append(out.Sources, "this flight: "+fl.String())
+	}
+	selling := plan.Selling(f.Number, f.From, f.To)
+	if out.Rules = selling.Words(); out.Rules == nil {
+		out.Rules = []string{}
 	}
 	s.rev.mu.RLock()
 	if r, ok := s.rev.window[legName(code, f.Number, f.From)]; ok {
@@ -631,9 +678,14 @@ func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
 					row.Last = last[fr]
 				}
 				if rc.Learned {
-					for k, ctl := range cab.Controls(fr, 1, share) {
+					set := selling.At(fr)
+					in := inventory.Influence{}
+					if selling.Influences() {
+						in.Demand = func(frame int, class string) float64 { return selling.At(frame).Demand(class) }
+					}
+					for k, ctl := range cab.ControlsUnder(in, fr, 1, share) {
 						row.Protect[k] = math.Round(st.Held(ctl.Protect)*10) / 10
-						row.Closed[k] = ctl.Closed || st.Below(ctl.Class, rc.Ladder)
+						row.Closed[k] = ctl.Closed || st.Below(ctl.Class, rc.Ladder) || set.Below(ctl.Class, rc.Ladder)
 					}
 				}
 				rc.Frames = append(rc.Frames, row)
@@ -644,7 +696,8 @@ func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
 	return out, true
 }
 
-// RevTrialRequest asks for a trial of a strategy.
+// RevTrialRequest asks for a trial: of a strategy laid over the plan in
+// force, or of a whole plan.
 type RevTrialRequest struct {
 	// Protect, Overbook and Floor are the strategy to try, laid over the
 	// one in force for the scope. Clear tries the scope with no strategy
@@ -658,29 +711,52 @@ type RevTrialRequest struct {
 	Board  string `json:"board,omitempty"`
 	From   string `json:"from,omitempty"`
 	To     string `json:"to,omitempty"`
+	// Plan is a whole plan to try, as the plan lever takes one. It is
+	// tried in place of the plan in force, and not laid over it: what it
+	// does not name is as each flight's record sets. Against is a
+	// second plan to try it against, in place of the plan in force. An
+	// empty object is the plan that sets nothing.
+	Plan    json.RawMessage `json:"plan,omitempty"`
+	Against json.RawMessage `json:"against,omitempty"`
 	// Days is how many days' booking windows are sold, 5 when not given
 	// and 30 at most.
 	Days int `json:"days,omitempty"`
 }
 
-// RevTrial is a strategy tried: the same days' booking windows sold
-// under the strategy in force and under the other.
+// RevTrialScope is the flights of one scope under each arm of a trial.
+type RevTrialScope struct {
+	Scope   string    `json:"scope"`
+	What    string    `json:"what"`
+	InForce RevWindow `json:"in_force"`
+	Trial   RevWindow `json:"trial"`
+	// Fares is the change in a day's fares on the scope's flights.
+	Fares RevDelta `json:"fares"`
+}
+
+// RevTrial is a strategy or a plan tried: the same days' booking windows
+// sold under the plan in force and under the other.
 type RevTrial struct {
 	Carrier string `json:"carrier"`
 	Scope   string `json:"scope"`
 	What    string `json:"what"`
 	Days    int    `json:"days"`
-	// Now and Tried are the strategies of the scope, in words.
-	Now   string `json:"now"`
-	Tried string `json:"tried"`
+	// Now and Tried are the 2 arms in words: the strategies of the
+	// scope, or the plans. Against says that the first arm is a plan
+	// that the request gave, and not the plan in force.
+	Now     string `json:"now"`
+	Tried   string `json:"tried"`
+	Against bool   `json:"against,omitempty"`
 	// Carrier-wide, a day's average under each. Flights and the counts
 	// are for 1 day.
 	InForce RevWindow `json:"in_force"`
 	Trial   RevWindow `json:"trial"`
-	// The same for the flights of the scope alone, when it is not every
-	// flight.
+	// The same for the flights of the scope alone, when a strategy was
+	// tried on a scope that is not every flight.
 	ScopeInForce *RevWindow `json:"scope_in_force,omitempty"`
 	ScopeTrial   *RevWindow `json:"scope_trial,omitempty"`
+	// Scopes is the same for the flights of each scope that either arm
+	// names: up to 24 of them, the widest first.
+	Scopes []RevTrialScope `json:"scopes,omitempty"`
 	// Fares is the change in a day's fares, the trial less the strategy
 	// in force, with the standard error of the mean over the days. Net
 	// is the same after each denied boarding is counted at DeniedCost
@@ -688,8 +764,12 @@ type RevTrial struct {
 	Fares      RevDelta `json:"fares"`
 	Net        RevDelta `json:"net"`
 	DeniedCost float64  `json:"denied_cost"`
-	Took       string   `json:"took"`
-	Note       string   `json:"note"`
+	// NetworkInForce and NetworkTrial say whether the network programme
+	// priced the legs under each arm.
+	NetworkInForce bool   `json:"network_in_force"`
+	NetworkTrial   bool   `json:"network_trial"`
+	Took           string `json:"took"`
+	Note           string `json:"note"`
 }
 
 // RevDelta is a difference between 2 arms of a trial, in cents a day.
@@ -724,8 +804,8 @@ func delta(diffs []float64, base float64) RevDelta {
 	return out
 }
 
-// RMWhatIf implements airline.RevenueDesk: a strategy tried on the
-// carrier's next booking windows before it is set.
+// RMWhatIf implements airline.RevenueDesk: a strategy or a whole plan
+// tried on the carrier's next booking windows before it is set.
 func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMessage) (any, error) {
 	s := w.s
 	code := strings.ToUpper(carrier)
@@ -741,45 +821,89 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 			return nil, fmt.Errorf("malformed request: %w", err)
 		}
 	}
-	a := airline.Action{Flight: req.Flight, Board: req.Board, From: req.From, To: req.To}
-	scope, words, err := w.revScope(code, a)
-	if err != nil {
-		return nil, err
-	}
-	st := rm.Strategy{Protect: req.Protect, Overbook: req.Overbook, Floor: req.Floor}
-	if st.Floor != nil {
-		up := strings.ToUpper(strings.TrimSpace(*st.Floor))
-		st.Floor = &up
-	}
-	if st.Empty() && !req.Clear {
-		return nil, fmt.Errorf("a trial tries protect, overbook or floor, or clear")
-	}
-	if err := st.Check(tariff.Ladder()); err != nil {
-		return nil, err
-	}
 	days := req.Days
 	if days <= 0 {
 		days = 5
 	}
 	days = min(days, 30)
+	res := RevTrial{Carrier: code, Days: days, DeniedCost: rm.DeniedCost}
+	inForce := s.planOf(code)
+	var tried *rm.Plan
+	var scopes []string
+	if len(req.Plan) > 0 {
+		// A whole plan, against the plan in force or against another.
+		var err error
+		if tried, err = w.readPlan(code, req.Plan); err != nil {
+			return nil, err
+		}
+		if len(req.Against) > 0 {
+			if inForce, err = w.readPlan(code, req.Against); err != nil {
+				return nil, fmt.Errorf("against: %w", err)
+			}
+			res.Against = true
+		}
+		res.What, res.Now, res.Tried = "every flight", planWords(inForce), planWords(tried)
+		seen := map[string]bool{"": true}
+		for _, list := range [][]string{inForce.Scopes(), inForce.RuleScopes(), tried.Scopes(), tried.RuleScopes()} {
+			for _, sc := range list {
+				if !seen[sc] {
+					seen[sc] = true
+					scopes = append(scopes, sc)
+				}
+			}
+		}
+		sort.SliceStable(scopes, func(i, j int) bool {
+			return strings.Contains(scopes[j], "/") && !strings.Contains(scopes[i], "/")
+		})
+		if len(scopes) > 24 {
+			scopes = scopes[:24]
+		}
+	} else {
+		a := airline.Action{Flight: req.Flight, Board: req.Board, From: req.From, To: req.To}
+		scope, words, err := w.revScope(code, a)
+		if err != nil {
+			return nil, err
+		}
+		st := rm.Strategy{Protect: req.Protect, Overbook: req.Overbook, Floor: req.Floor}
+		if st.Floor != nil {
+			up := strings.ToUpper(strings.TrimSpace(*st.Floor))
+			st.Floor = &up
+		}
+		if st.Empty() && !req.Clear {
+			return nil, fmt.Errorf("a trial tries protect, overbook or floor, or clear, or a whole plan")
+		}
+		if err := st.Check(tariff.Ladder()); err != nil {
+			return nil, err
+		}
+		tried = inForce.Clone()
+		if req.Clear {
+			tried.Clear(scope)
+		}
+		if !st.Empty() {
+			tried.Set(scope, st)
+		}
+		scoped := func(p *rm.Plan) string {
+			switch {
+			case scope == "":
+				return p.All.String()
+			case strings.Contains(scope, "/"):
+				return p.Flights[scope].String()
+			}
+			return p.Markets[scope].String()
+		}
+		res.Scope, res.What, res.Now, res.Tried = scope, words, scoped(inForce), scoped(tried)
+		if scope != "" {
+			scopes = []string{scope}
+		}
+	}
+	res.NetworkInForce, res.NetworkTrial = inForce.Networked(), tried.Networked()
 	if _, busy := s.rev.trials.LoadOrStore(code, true); busy {
 		return nil, fmt.Errorf("a trial for %s is running; wait for it", code)
 	}
 	defer s.rev.trials.Delete(code)
 
-	inForce := s.planOf(code)
-	tried := inForce.Clone()
-	if req.Clear {
-		tried.Clear(scope)
-	}
-	if !st.Empty() {
-		tried.Set(scope, st)
-	}
-	inScope := func(f world.Flight) bool {
-		switch {
-		case scope == "":
-			return true
-		case strings.Contains(scope, "/"):
+	inScope := func(scope string, f world.Flight) bool {
+		if strings.Contains(scope, "/") {
 			return rm.FlightKey(f.Number, f.From) == scope
 		}
 		return rm.MarketKey(f.From, f.To) == scope
@@ -790,13 +914,19 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 	}
 	started := time.Now()
 	type arm struct {
-		all, scope RevWindow
-		fares      []float64
-		net        []float64
+		all   RevWindow
+		by    []RevWindow // by scope
+		fares []float64
+		net   []float64
+		scope [][]float64 // a day's fares, by scope and day
 	}
 	run := func(plan *rm.Plan) (arm, error) {
-		var out arm
+		out := arm{by: make([]RevWindow, len(scopes)), scope: make([][]float64, len(scopes))}
 		today := s.today()
+		method, _ := rm.MethodByName(plan.Forecaster)
+		// The records do not change through a trial, so the network's
+		// prices are worked out for its first day and kept.
+		var prices *rm.Prices
 		for d := 1; d <= days; d++ {
 			if err := ctx.Err(); err != nil {
 				return out, err
@@ -804,19 +934,31 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 			opts := s.fillOptions(today + int64(d))
 			opts.Dry, opts.Trial, opts.Workers, opts.Done = true, true, 1, nil
 			opts.Strategy = func(f world.Flight) rm.Strategy { return plan.For(f.Number, f.From, f.To) }
+			opts.Rules = func(f world.Flight) *rm.Selling { return plan.Selling(f.Number, f.From, f.To) }
+			opts.Network = func(string) bool { return plan.Networked() }
+			opts.Forecaster = func(string) (inventory.Method, bool) { return method, true }
+			opts.Prices = func(string) *rm.Prices { return prices }
 			var dayAll RevWindow
+			dayScope := make([]float64, len(scopes))
 			var mu sync.Mutex
 			opts.Each = func(f world.Flight, r fill.Result) {
 				mu.Lock()
 				dayAll.add(r)
 				out.all.add(r)
-				if scope != "" && inScope(f) {
-					out.scope.add(r)
+				for i, sc := range scopes {
+					if inScope(sc, f) {
+						out.by[i].add(r)
+						dayScope[i] += float64(r.Fares)
+					}
 				}
 				mu.Unlock()
 			}
-			if _, err := fill.Day(ctx, sub, opts, nil); err != nil {
+			sold, err := fill.Day(ctx, sub, opts, nil)
+			if err != nil {
 				return out, err
+			}
+			if prices == nil {
+				prices = sold.By[code].Network
 			}
 			fares := float64(dayAll.Fares)
 			net := fares
@@ -824,6 +966,9 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 				net -= rm.DeniedCost * fares / float64(dayAll.Booked) * float64(dayAll.Denied)
 			}
 			out.fares, out.net = append(out.fares, fares), append(out.net, net)
+			for i := range scopes {
+				out.scope[i] = append(out.scope[i], dayScope[i])
+			}
 		}
 		return out, nil
 	}
@@ -857,29 +1002,24 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 		}
 		return out
 	}
-	res := RevTrial{Carrier: code, Scope: scope, What: words, Days: days, DeniedCost: rm.DeniedCost, InForce: perDay(a1.all), Trial: perDay(a2.all),
-		Took: time.Since(started).Round(time.Millisecond).String()}
-	scoped := func(p *rm.Plan) string {
-		switch {
-		case scope == "":
-			return p.All.String()
-		case strings.Contains(scope, "/"):
-			return p.Flights[scope].String()
+	diff := func(x, y []float64) RevDelta {
+		var d []float64
+		var base float64
+		for i := range x {
+			d = append(d, y[i]-x[i])
+			base += x[i]
 		}
-		return p.Markets[scope].String()
+		return delta(d, base/float64(days))
 	}
-	res.Now, res.Tried = scoped(inForce), scoped(tried)
-	if scope != "" {
-		x, y := perDay(a1.scope), perDay(a2.scope)
-		res.ScopeInForce, res.ScopeTrial = &x, &y
+	res.InForce, res.Trial = perDay(a1.all), perDay(a2.all)
+	res.Took = time.Since(started).Round(time.Millisecond).String()
+	for i, sc := range scopes {
+		res.Scopes = append(res.Scopes, RevTrialScope{Scope: sc, What: scopeWords(sc), InForce: perDay(a1.by[i]), Trial: perDay(a2.by[i]), Fares: diff(a1.scope[i], a2.scope[i])})
 	}
-	var dFares, dNet []float64
-	var baseFares, baseNet float64
-	for i := range a1.fares {
-		dFares, dNet = append(dFares, a2.fares[i]-a1.fares[i]), append(dNet, a2.net[i]-a1.net[i])
-		baseFares, baseNet = baseFares+a1.fares[i], baseNet+a1.net[i]
+	if res.Scope != "" && len(res.Scopes) == 1 {
+		res.ScopeInForce, res.ScopeTrial = &res.Scopes[0].InForce, &res.Scopes[0].Trial
 	}
-	res.Fares, res.Net = delta(dFares, baseFares/float64(days)), delta(dNet, baseNet/float64(days))
-	res.Note = "In a trial each flight's travellers are drawn from the flight's own seed, so both strategies meet the same travellers, apart from a few whose connections fall another way. The carrier's flights are sold alone: a traveller this carrier turns away does not go to a rival, and a rival's closed class sends no one here. The trial adds nothing to the flights' records, so a strategy that changes what the forecaster would learn shows only its first effect."
+	res.Fares, res.Net = diff(a1.fares, a2.fares), diff(a1.net, a2.net)
+	res.Note = "In a trial each flight's travellers are drawn from the flight's own seed, and how many are drawn does not depend on what the carrier sells, so both arms meet the same travellers. The carrier's flights are sold alone: a traveller this carrier turns away does not go to a rival, and a rival's closed class sends no one here. The trial adds nothing to the flights' records, so a plan that changes what the forecaster would learn shows only its first effect."
 	return res, nil
 }

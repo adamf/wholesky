@@ -1,6 +1,7 @@
 package airline
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
@@ -222,6 +223,36 @@ type Action struct {
 	Protect  *float64 `json:"protect,omitempty"`
 	Overbook *float64 `json:"overbook,omitempty"`
 	Floor    *string  `json:"floor,omitempty"`
+	// Plan is a whole revenue management plan, for the plan lever: the
+	// strategies, the rules of the analyst's own, the forecaster and
+	// whether the network programme prices the legs.
+	Plan PlanJSON `json:"plan,omitempty"`
+}
+
+// PlanJSON is a revenue management plan as a lever carries it: a JSON
+// object, which the world reads and checks. A form sends the plan as
+// text, so a string that holds the object is read as the object.
+type PlanJSON map[string]any
+
+// UnmarshalJSON reads the object, or a string that holds it.
+func (p *PlanJSON) UnmarshalJSON(b []byte) error {
+	b = bytes.TrimSpace(b)
+	if len(b) > 0 && b[0] == '"' {
+		var text string
+		if err := json.Unmarshal(b, &text); err != nil {
+			return err
+		}
+		if b = bytes.TrimSpace([]byte(text)); len(b) == 0 {
+			*p = nil
+			return nil
+		}
+	}
+	var m map[string]any
+	if err := json.Unmarshal(b, &m); err != nil {
+		return fmt.Errorf("a plan is a JSON object: %w", err)
+	}
+	*p = m
+	return nil
 }
 
 // Field is one thing an action needs, as a form asks for it.
@@ -277,6 +308,8 @@ var Actions = []ActionInfo{
 		[]Field{{Name: "protect", Label: "protect ×", Hint: "1.2", Type: "number", Optional: true}, {Name: "overbook", Label: "overbook ×", Hint: "1", Type: "number", Optional: true}, {Name: "floor", Label: "lowest class sold", Hint: "Q", Optional: true},
 			{Name: "from", Label: "market from", Hint: "ORD", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}, {Name: "flight", Label: "or flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true},
 			{Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
+	{"plan", "pricing", "Set a revenue management plan", "plan, or status clear", "put a whole plan of your own in force, in place of the plan before it: for the day's selling at once and for each later day's booking window. plan is an object. name is your name for it. rules is a list, and each rule has a scope, a part of the booking window and what it sets. The scope is flight and board, or from and to for a market in both directions, or neither for every flight: of 2 rules that set the same thing the narrower scope stands, and then the later rule. days_from and days_to are the days before departure that the rule is in force, both counted, and without them it is the whole window. A rule sets any of: limits, the bookings that a class and every class below it may hold, by class, as {\"Q\": 40, \"V\": 12}; cabin_limit, the bookings the main cabin may take, over its seats or under them; floor, the lowest class sold; bid_price, the least a seat on the leg is sold for in cents, with a trip over 2 legs needing the 2 prices together; demand, which multiplies the forecast by class or for every class under *, as {\"*\": 1.3}. all, markets (by DEN-ORD) and flights (by 117/ORD) are strategies as the strategy lever sets them. forecaster is as the forecaster lever. network false has each leg sold by its own classes, with no network programme. What a plan does not name is as each flight's record sets. status clear takes the plan away. Try a plan first with rm_whatif",
+		[]Field{{Name: "plan", Label: "the plan, as JSON", Hint: `{"name":"mine","rules":[{"from":"ORD","to":"DEN","days_to":8,"floor":"Q"}]}`, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
 	{"forecaster", "pricing", "Choose the forecaster", "policy", "choose how the carrier reads its flights' booking records: fare adjusted (by which class was the lowest on sale, with the marginal revenue transformation), unconstrained (each class's bookings over the time it was on sale), or sales as demand (each class's bookings as they are, which spirals down)",
 		[]Field{{Name: "policy", Label: "method", Type: "select", Options: []string{"fare adjusted", "unconstrained", "sales as demand"}}}, false},
 	{"reaccommodate", "ops", "Move a cancelled flight's passengers", "policy, optionally flight and board", "say how far the carrier goes to carry the passengers of a cancelled flight: own (its own flights, direct or over a connection, today or tomorrow), partners (and its joint venture, codeshare and alliance partners) or any (and every other carrier). With a flight, the passengers still on that cancelled flight are tried again under the policy. With no flight, the policy stands for the cancellations to come. Read /carrier/XX/reaccom for where each passenger went",
@@ -742,7 +775,8 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	var a Action
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&a); err != nil {
+	// A plan of revenue management can be a rule for each flight.
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&a); err != nil {
 		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
 		return
 	}

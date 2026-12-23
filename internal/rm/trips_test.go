@@ -1,0 +1,263 @@
+package rm
+
+import (
+	"math"
+	"path/filepath"
+	"reflect"
+	"testing"
+
+	"github.com/adamf/jetway/pkg/inventory"
+)
+
+// A trip's key names its carrier and its legs, and is read back.
+func TestATripIsNamedByItsLegs(t *testing.T) {
+	one := TripKey("UA", Hop{"0117", "ORD"})
+	two := TripKey("UA", Hop{"0117", "ORD"}, Hop{"455", "DEN"})
+	if one != "UA|117/ORD" || two != "UA|117/ORD>455/DEN" {
+		t.Errorf("the keys are %q and %q", one, two)
+	}
+	carrier, hops, ok := TripHops(two)
+	if !ok || carrier != "UA" || !reflect.DeepEqual(hops, []Hop{{"117", "ORD"}, {"455", "DEN"}}) {
+		t.Errorf("%q reads back as %s %v, %v", two, carrier, hops, ok)
+	}
+	for _, bad := range []string{"", "UA", "UA|", "UA|117", "UA/117/ORD/Y"} {
+		if _, _, ok := TripHops(bad); ok {
+			t.Errorf("%q was read as a trip", bad)
+		}
+	}
+	if carrierOf(two) != "UA" || carrierOf(Key("B6", "0117", "JFK", "Y")) != "B6" {
+		t.Error("the carrier of a key is what leads it")
+	}
+}
+
+// departures adds n departures to a record of 1 class, each with seats
+// booked at a fare in the first time frame while a shopper looked. The
+// revenue is in shares of the fare, as a record keeps it.
+func departures(c *Cabin, n, seats int) {
+	for i := 0; i < n; i++ {
+		l := c.Begin()
+		l.Expose(0, "Y", 1)
+		l.Sale(0, "Y", "Y", seats, float64(seats))
+		c.Record(l)
+	}
+}
+
+// The network programme on the 2 legs of jetway's own example, read
+// from the records of whole trips. Each leg may take 100 bookings. The
+// trip over leg A alone draws 60 a departure at 200 dollars, the trip
+// over leg B alone 80 at 150, and the trip over both 50 at 300. The
+// best is 60 locals on A, 60 on B and 40 through, and a seat on either
+// leg is worth 150 dollars. Every booking is in the first time frame,
+// so from the second frame on nothing is to come and no leg has a
+// price.
+func TestTheNetworkProgrammeReadsTheTripsRecords(t *testing.T) {
+	m := New()
+	// A long memory, so each departure weighs the same.
+	m.Departures = 1e7
+	classes := []string{"Y"}
+	a, b := Hop{"0001", "AAA"}, Hop{"0002", "HUB"}
+	departures(m.Trip(TripKey("XX", a), classes), Warm, 60)
+	departures(m.Trip(TripKey("XX", b), classes), Warm, 80)
+	departures(m.Trip(TripKey("XX", a, b), classes), Warm, 50)
+	// A trip with too few departures to forecast, and a trip over a leg
+	// that is not flown today: the programme reads neither.
+	departures(m.Trip(TripKey("XX", Hop{"0002", "HUB"}, Hop{"0009", "BBB"}), classes), Warm, 500)
+	thin := m.Trip(TripKey("XX", Hop{"0003", "BBB"}), classes)
+	departures(thin, Warm-1, 500)
+	// Another carrier's trips are not this carrier's.
+	departures(m.Trip(TripKey("ZZ", a), classes), Warm, 500)
+
+	legs := []NetLeg{{Number: "0001", Board: "AAA", Off: "HUB", Limit: 100}, {Number: "0002", Board: "HUB", Off: "BBB", Limit: 100}, {Number: "0003", Board: "BBB", Off: "AAA", Limit: 100}}
+	fares := func(over []NetLeg) map[string]float64 {
+		switch {
+		case len(over) == 2:
+			return map[string]float64{"Y": 30000}
+		case over[0].Number == "0001":
+			return map[string]float64{"Y": 20000}
+		}
+		return map[string]float64{"Y": 15000}
+	}
+	p := m.Prices("xx", legs, Programme{Fares: fares})
+	if p == nil {
+		t.Fatal("the programme priced nothing")
+	}
+	if p.Legs != 3 || p.Trips != 3 || p.Products != 3 || p.Priced != 2 {
+		t.Errorf("the programme had %d legs, %d trips and %d products, and priced %d legs; want 3, 3, 3 and 2", p.Legs, p.Trips, p.Products, p.Priced)
+	}
+	// A record keeps its sums in 32 bits: 1 part in a million.
+	near := func(got, want float64) bool { return math.Abs(got-want) <= 0.01+want*1e-6 }
+	if x, y, z := p.Bid("0001", "AAA", 0), p.Bid("2", "HUB", 0), p.Bid("0003", "BBB", 0); !near(x, 15000) || !near(y, 15000) || z != 0 {
+		t.Errorf("in the first frame the legs are priced at %.2f, %.2f and %.2f cents; want 15000, 15000 and 0", x, y, z)
+	}
+	// 60 at 200 dollars, 60 at 150 and 40 at 300: 33,000 dollars.
+	if !near(p.Bound[0], 3300000) {
+		t.Errorf("the most the programme earns is %.2f cents, want 3300000", p.Bound[0])
+	}
+	for g := 1; g < Frames; g++ {
+		if p.Bid("0001", "AAA", g) != 0 || p.Bid("0002", "HUB", g) != 0 || p.Bound[g] != 0 {
+			t.Errorf("in frame %d, with nothing to come, leg 1 is priced at %.2f and leg 2 at %.2f", g, p.Bid("0001", "AAA", g), p.Bid("0002", "HUB", g))
+		}
+	}
+	if _, ok := p.Of("0009", "BBB"); ok {
+		t.Error("the programme has a price for a leg that is not flown")
+	}
+	if bids, ok := p.Of("0001", "AAA"); !ok || !near(bids[0], 15000) {
+		t.Errorf("leg 1's prices by frame begin %.2f, %v", bids[0], ok)
+	}
+	var none *Prices
+	if none.Bid("0001", "AAA", 0) != 0 {
+		t.Error("no programme, and a leg has a price")
+	}
+
+	// An analyst halves the demand of the trips over leg 2. The trip
+	// over leg 2 alone draws 40, and the trip over both legs takes the
+	// mean of its 2 legs' multipliers, 0.75, and draws 37.5. Leg 1 then
+	// has 97.5 for its 100 and leg 2 has 77.5: neither is filled, and
+	// neither has a price.
+	half := Programme{Fares: fares, Influence: func(leg NetLeg) inventory.Influence {
+		if leg.Number != "0002" {
+			return inventory.Influence{}
+		}
+		return inventory.Influence{Demand: func(int, string) float64 { return 0.5 }}
+	}}
+	q := m.Prices("XX", legs, half)
+	if x, y := q.Bid("0001", "AAA", 0), q.Bid("0002", "HUB", 0); x != 0 || y != 0 {
+		t.Errorf("with half the demand over leg 2 the legs are priced at %.2f and %.2f, want 0 and 0", x, y)
+	}
+	// 60 at 200, 40 at 150 and 37.5 at 300: 29,250 dollars.
+	if !near(q.Bound[0], 2925000) {
+		t.Errorf("with half the demand over leg 2 the programme earns %.2f cents, want 2925000", q.Bound[0])
+	}
+
+	// A leg's room in a frame is what it may take less what its own
+	// record expects it to hold by then. Leg 1's record books 70 in the
+	// first frame, so from the second frame it has 30 left. With the
+	// same trips to come from the second frame, 60 locals at 200 and 50
+	// through at 300 want its 30 seats, and the through passengers also
+	// need leg 2.
+	late := New()
+	late.Departures = 1e7
+	second := func(c *Cabin, seats int) {
+		for i := 0; i < Warm; i++ {
+			l := c.Begin()
+			l.Expose(1, "Y", 1)
+			l.Sale(1, "Y", "Y", seats, float64(seats))
+			c.Record(l)
+		}
+	}
+	second(late.Trip(TripKey("XX", a), classes), 60)
+	second(late.Trip(TripKey("XX", a, b), classes), 50)
+	leg := late.Cabin(Key("XX", "0001", "AAA", "Y"), classes)
+	departures(leg, Warm, 70)
+	r := late.Prices("XX", legs[:2], Programme{Fares: fares})
+	// In the first frame leg 1 has 100 seats for 110: the 50 at 300 and
+	// 50 of the 60 at 200, and its price is 200 dollars. From the second
+	// frame it has 30 seats, the through passengers take them all, and
+	// its price is 300 dollars.
+	if x, y := r.Bid("0001", "AAA", 0), r.Bid("0001", "AAA", 1); !near(x, 20000) || !near(y, 30000) {
+		t.Errorf("leg 1 is priced at %.2f in the first frame and %.2f in the second, want 20000 and 30000", x, y)
+	}
+	if y := r.Bid("0002", "HUB", 1); y != 0 {
+		t.Errorf("leg 2, with 100 seats for 30 passengers, is priced at %.2f", y)
+	}
+
+	// With no trip to forecast there is no programme.
+	if New().Prices("XX", legs, Programme{Fares: fares}) != nil {
+		t.Error("a carrier with no record of a trip has prices")
+	}
+}
+
+// A whole trip as its record forecasts it, in cents.
+func TestATripsForecast(t *testing.T) {
+	m := New()
+	m.Departures = 1e7
+	key := TripKey("XX", Hop{"0001", "AAA"}, Hop{"0002", "HUB"})
+	c := m.Trip(key, []string{"Y", "Q"})
+	// Each departure: in the first frame Q is the lowest on sale for
+	// half the shoppers, and books 6 in Q at 100 dollars and 2 in Y at
+	// 300. For the other half Y alone is on sale and books 2. The top
+	// fare is 300 dollars, and the record keeps revenue in shares of it.
+	for i := 0; i < Warm; i++ {
+		l := c.Begin()
+		l.Expose(0, "Q", 1)
+		l.Sale(0, "Q", "Q", 6, 6*100.0/300)
+		l.Sale(0, "Q", "Y", 2, 2)
+		l.Expose(0, "Y", 1)
+		l.Sale(0, "Y", "Y", 2, 2)
+		c.Record(l)
+		c.Sold([Frames][]int{{4, 6}})
+	}
+	fares := func(class string) float64 { return map[string]float64{"Y": 30000, "Q": 10000}[class] }
+	f := m.Forecast(key, inventory.Influence{}, fares)
+	if f == nil || f.Departures != Warm || len(f.Hops) != 2 || !reflect.DeepEqual(f.Classes, []string{"Y", "Q"}) || !reflect.DeepEqual(f.Fares, []float64{30000, 10000}) {
+		t.Fatalf("the forecast: %+v", f)
+	}
+	// A whole frame with Y alone draws 4 at 300 dollars, and Q on sale
+	// adds 12 at 100: 16 in all, worth 2,400 dollars.
+	near := func(got, want float64) bool { return math.Abs(got-want) < want*1e-5 }
+	if !near(f.Demand[0][0], 4) || !near(f.Demand[0][1], 12) || !near(f.Value[0][0], 30000) || !near(f.Value[0][1], 10000) {
+		t.Errorf("the first frame's demand is %v at %v cents, want 4 and 12 at 30000 and 10000", f.Demand[0], f.Value[0])
+	}
+	if d, r := f.ToCome(0); !near(d, 16) || !near(r, 240000) {
+		t.Errorf("from the first frame %.3f are to come for %.0f cents, want 16 and 240000", d, r)
+	}
+	if d, _ := f.ToCome(1); d != 0 {
+		t.Errorf("from the second frame %.3f are to come, want none", d)
+	}
+	// The record's bookings a departure: 4 in Y and 6 in Q.
+	if !near(f.Curve[0][0], 4) || !near(f.Curve[0][1], 6) || f.Last[0][0] != 4 || f.Last[0][1] != 6 {
+		t.Errorf("the record booked %v a departure and the last one %v", f.Curve[0], f.Last[0])
+	}
+	if m.Forecast(TripKey("XX", Hop{"7", "AAA"}), inventory.Influence{}, fares) != nil {
+		t.Error("a trip with no record has a forecast")
+	}
+}
+
+// The records of whole trips are saved with the flights' records and
+// read back, and a carrier's forecaster is theirs too.
+func TestTheTripsRecordsAreSavedAndRead(t *testing.T) {
+	m := New()
+	classes := []string{"Y", "Q"}
+	key := TripKey("UA", Hop{"0117", "ORD"}, Hop{"0455", "DEN"})
+	departures(m.Trip(key, classes), 3, 5)
+	departures(m.Trip(TripKey("DL", Hop{"9", "ATL"}), classes), 2, 1)
+	departures(m.Cabin(Key("UA", "0117", "ORD", "Y"), classes), 4, 9)
+	m.SetDay(12)
+	m.SetMethod("ua", inventory.Unconstrained)
+	path := filepath.Join(t.TempDir(), "rm")
+	if err := m.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	back := New()
+	back.SetMethod("UA", inventory.Unconstrained)
+	if err := back.Load(path); err != nil {
+		t.Fatal(err)
+	}
+	if back.Len() != 1 || back.Trips() != 2 || !reflect.DeepEqual(back.TripKeys("ua"), []string{key}) {
+		t.Fatalf("read back: %d cabins, %d trips, UA's trips %v", back.Len(), back.Trips(), back.TripKeys("ua"))
+	}
+	got := back.PeekTrip(key)
+	if got == nil || got.Departures() != 3 || !reflect.DeepEqual(got.Classes(), classes) {
+		t.Fatalf("the trip read back: %+v", got)
+	}
+	if got.h.Method != inventory.Unconstrained || !got.h.Complete || back.PeekTrip(TripKey("DL", Hop{"9", "ATL"})).h.Method != inventory.FareAdjusted {
+		t.Errorf("a trip's record is read as its carrier reads its records, and as a complete log: method %v, complete %v", got.h.Method, got.h.Complete)
+	}
+	if day, ok := back.Day(); !ok || day != 12 {
+		t.Errorf("the day read back is %d, %v", day, ok)
+	}
+	// A carrier that changes its forecaster changes it for its trips.
+	back.SetMethod("UA", inventory.SalesAsDemand)
+	if got.h.Method != inventory.SalesAsDemand {
+		t.Errorf("after the carrier chose another forecaster its trip is read by %v", got.h.Method)
+	}
+	// A memory with no trips writes a file that reads back with none.
+	bare := New()
+	departures(bare.Cabin(Key("UA", "0117", "ORD", "Y"), classes), 1, 1)
+	if err := bare.Save(path); err != nil {
+		t.Fatal(err)
+	}
+	if err := back.Load(path); err != nil || back.Trips() != 0 || back.Len() != 1 {
+		t.Errorf("a file with no trips: %v, %d trips, %d cabins", err, back.Trips(), back.Len())
+	}
+}

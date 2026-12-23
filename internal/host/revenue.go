@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/adamf/jetway/pkg/fare"
 	"github.com/adamf/jetway/pkg/inventory"
 
 	"github.com/adamf/wholesky/internal/world"
@@ -70,11 +71,16 @@ type CabinRM struct {
 // classFares is each class's fare in a leg's market, one way, in cents:
 // the dearest fare of the class that anyone may buy.
 func (t *Tenant) classFares(f world.Flight) map[string]int64 {
+	return classFaresOf(t.tariff, f.Carrier, f.From, f.To)
+}
+
+// classFaresOf is classFares for a market of a tariff.
+func classFaresOf(tr fare.Tariff, carrier, from, to string) map[string]int64 {
 	out := map[string]int64{}
-	if t.tariff == nil {
+	if tr == nil {
 		return out
 	}
-	for _, x := range t.tariff.Fares(f.Carrier, f.From, f.To) {
+	for _, x := range tr.Fares(carrier, from, to) {
 		if x.RoundTrip || x.Rule.SaturdayNight || len(x.Rule.Sale.Accounts) > 0 {
 			continue
 		}
@@ -125,7 +131,11 @@ func (t *Tenant) Revenue(f world.Flight, day time.Time) ([]CabinRM, bool) {
 			}
 			v.Classes = append(v.Classes, row)
 		}
-		switch bid, priced := t.BidPrice(f.Carrier, f.Number, wire, f.From, c.Compartment); {
+		price := t.BidPrice
+		if t.seatPrice != nil {
+			price = t.seatPrice
+		}
+		switch bid, priced := price(f.Carrier, f.Number, wire, f.From, c.Compartment); {
 		case priced:
 			v.BidPrice, v.Network = int64(math.Round(bid)), true
 		case !math.IsInf(lowest, 1):

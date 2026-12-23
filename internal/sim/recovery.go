@@ -404,7 +404,6 @@ func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
 		opts = append(opts, airline.Option{Key: "swap " + sp.tail, Label: fmt.Sprintf("swap with %s (%s)", sp.tail, sp.note)})
 		detail += fmt.Sprintf(" Swap with %s: it takes these legs and %s takes its legs. The crews stay with their legs.", sp.tail, tail)
 	}
-	s.Airline.Emit(f.Carrier, "incident", fmt.Sprintf("%s has no aircraft: %s is at %s", flightName(f), tail, tl.At), map[string]any{"flight": f.Carrier + f.Number, "board": f.From})
 	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
 		Title:  fmt.Sprintf("%s has no aircraft: %s is at %s", flightName(f), tail, tl.At),
 		Detail: detail, Options: opts, Default: "cancel"})

@@ -110,8 +110,11 @@ func TestFillSellsTheReportsFares(t *testing.T) {
 	tf := tariff.FromManifest(m)
 	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
 	mem := rm.New()
+	// The world's carriers sell with the network programme, so the day
+	// that is held against the report is sold with it.
 	opts := Options{LoadFactor: 0.82, Day: day, Tariff: tf, Base: tf.BaseFare, RM: mem,
-		Cabins: func(f world.Flight) map[string]int { return host.Cabins(f, 0) }}
+		Cabins:  func(f world.Flight) map[string]int { return host.Cabins(f, 0) },
+		Network: func(string) bool { return true }}
 	const learning = 30
 	for d := 0; d < learning; d++ {
 		dry := opts

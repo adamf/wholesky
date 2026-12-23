@@ -108,8 +108,12 @@ func (s *Sim) fillOptions(day int64) fill.Options {
 		Connect: s.connectTime,
 		RM:      s.rm,
 		// Each carrier's analyst's strategy leans on what its flights'
-		// records set.
+		// records set, and the rules of the analyst's own stand over it.
 		Strategy: s.strategyFor,
+		Rules:    s.rulesFor,
+		// Each carrier's network programme prices its legs from its
+		// record of whole trips, unless its analyst has it not do so.
+		Network: s.networked,
 		// A ticket sold before the day is on the same stock as one sold
 		// during it, so that settlement and interline billing find its
 		// carrier.
@@ -155,13 +159,18 @@ func (s *Sim) burnIn(ctx context.Context) {
 // the carrier set when the day was filled, or the seats when it set none
 // or when another aircraft has the flight.
 func (s *Sim) authorized(carrier, flightNum, board, compartment string, seats int) int {
-	if s.rm == nil {
-		return seats
+	limit := seats
+	if s.rm != nil {
+		if cab := s.rm.Peek(rm.Key(carrier, flightNum, board, compartment)); cab != nil {
+			limit = cab.Limit(seats)
+		}
 	}
-	if cab := s.rm.Peek(rm.Key(carrier, flightNum, board, compartment)); cab != nil {
-		return cab.Limit(seats)
+	// A rule of the analyst's own plan may set the bookings the main
+	// cabin may take, over its seats or under them.
+	if compartment == "Y" {
+		limit = s.rulesOfLeg(carrier, flightNum, board).CabinLimit(seats, limit)
 	}
-	return seats
+	return limit
 }
 
 // shown adds a closed flight's cabin to the carrier's record of who
@@ -210,7 +219,13 @@ func (s *Sim) learned(carrier, flightNum, board, off, compartment string) []inve
 			// demand, so a flight 2 hours from its departure was forecast
 			// 270 more passengers for its 33 seats, and held its low
 			// classes shut all day for travellers who had booked already.
-			base = cab.ToCome(rm.Frames-1, 1, func(class string) float64 { return fares[class] / top })
+			// A rule of the analyst's own plan may multiply what a class
+			// is forecast to draw.
+			var in inventory.Influence
+			if set := s.rulesOfLeg(carrier, flightNum, board); set != nil && compartment == "Y" {
+				in.Demand = func(_ int, class string) float64 { return set.Demand(class) }
+			}
+			base = cab.ToComeUnder(in, rm.Frames-1, 1, func(class string) float64 { return fares[class] / top })
 			for i := range base {
 				base[i].Fare *= top
 			}

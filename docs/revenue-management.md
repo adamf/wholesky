@@ -2,11 +2,13 @@
 
 Each carrier in a world has a revenue management system. It forecasts
 each flight from the flight's own booking record, sets a limit for each
-booking class, and sets how many bookings to take over the seats. An
-autopilot runs it. This page describes how a person or a model takes it
-over: what the desk shows, what the levers do, and how to try a change
-before you make it. It also says what the model is taken from, and where
-it differs from the system of an airline.
+booking class, and sets how many bookings to take over the seats. It
+keeps a record of each whole trip, and a network programme prices each
+leg from those records. An autopilot runs it. This page describes how a
+person or a model takes it over: what the desk shows, what the levers
+do, how to give it a plan of your own, and how to try a change before
+you make it. It also says what the model is taken from, and where it
+differs from the system of an airline.
 
 ![United's desk, with a trial of 7 days with no overbooking](the-rm-desk.jpg)
 
@@ -23,13 +25,13 @@ go run ./cmd/skyd -world thanksgiving.json -carriers 5 -gds 3 \
 
 This is the recorded US day of 26 November 2025 with its 5 largest
 carriers: 14,733 flights. The world first sells 21 days of booking
-windows that nobody flies, so that each flight has a record. It then
-writes the day's 1.9 million passengers. Both take about 50 seconds, and
-the clock waits for them.
+windows that nobody flies, so that each flight and each trip has a
+record. It then writes the day's passengers. The clock waits for both:
+about 2 minutes and a quarter on the machine that measured it.
 
 1. **Open the desk.** `http://127.0.0.1:8090/rm/UA`. The top row is what
-   the booking windows of today's 2,330 flights did: the bookings, the
-   fares, the passengers who are expected not to come, and the denied
+   the booking windows of today's flights did: the bookings, the fares,
+   the passengers who are expected not to come, and the denied
    boardings and empty seats that the limits are expected to give.
 2. **Read a flight.** Type `ORD DEN` in the search box and click a
    flight. Each class has its fare, what a seat sold in it is worth,
@@ -38,25 +40,36 @@ the clock waits for them.
    days, against the average of the flight's record. The table under it
    has each time frame: what was booked in each class, and which
    classes were not on sale.
-3. **Try a strategy.** In the strategy form set overbook to 0 and press
-   *try it*. The desk sells the next 7 days' booking windows twice,
-   with the strategy in force and without overbooking, and shows a
-   day's average under each. On this world United loses 1.4 % of its
-   fares and flies 2.3 points fewer of its seats full. A trial changes
-   nothing and needs no seat.
-4. **Try a narrower one.** Click a market in the markets table. The form
-   takes its 2 airports. Set protect to 1.3, or the lowest class sold
-   to Q, and try it. The result has the market's flights apart from the
-   carrier's total.
-5. **Take the seat and set it.** On the Airline tab type a name and take
-   the seat. Back on the desk, *set it* is now live. The day's own
-   selling follows the strategy at once. Each booking window follows it
-   from the next midnight.
-6. **Watch the next day.** At 30 times real time a day is 48 minutes. At
+3. **Read who is on it.** Under the cabins, *Who is on the flight* has
+   the flight's passengers by whole trip: the trip over the leg alone,
+   each trip that goes on over a second flight, and each that came in
+   on one. Each trip has what a departure books by the record, what
+   this departure's window sold, the forecast, and what a passenger
+   pays for the whole trip. The line above the table is the price of a
+   seat on the leg in each time frame, from the network programme.
+4. **Try a strategy.** In the strategy form set overbook to 0 and press
+   *try it*. The desk sells the next 7 days' booking windows twice, to
+   the same travellers, with the plan in force and without overbooking.
+   It shows a day's average under each. A trial changes nothing and
+   needs no seat.
+5. **Try a narrower one.** Click a market in the markets table. The form
+   takes its 2 airports, and the market's trips come up under the
+   table. Set protect to 1.3, or the lowest class sold to Q, and try
+   it. The result has the market's flights apart from the carrier's
+   total.
+6. **Try a plan of your own.** Under *A plan of your own*, press *an
+   example* and then *try the plan*. The result has each scope that the
+   plan names apart. Write `{"network": false}` in the box under it to
+   try your plan against each leg sold by its own classes.
+7. **Take the seat and set it.** On the Airline tab type a name and take
+   the seat. Back on the desk, *set it* and *set the plan* are now
+   live. The day's own selling follows what you set at once. Each
+   booking window follows it from the next midnight.
+8. **Watch the next day.** At 30 times real time a day is 48 minutes. At
    midnight the clock stops, the new day's windows are sold under your
-   strategy, and the top row has their result. The Airline tab has the
+   plan, and the top row has their result. The Airline tab has the
    scorecard, and `GET /carrier/UA/finance` has each closed day.
-7. **Hold a limit by hand.** On a flight that has not left, type a
+9. **Hold a limit by hand.** On a flight that has not left, type a
    number beside a class and press *hold*. The class and the classes
    below it may then hold that many bookings and no more. *Hold the
    cabin* sets the bookings the cabin may take: over its seats is
@@ -64,7 +77,8 @@ the clock waits for them.
    day.
 
 A model does the same with tools. `rm` is the desk, `rm_flight` is a
-departure, `rm_whatif` is a trial, and `act` has the levers. See
+departure, `rm_trips` is the whole trips of a flight or of a market,
+`rm_whatif` is a trial, and `act` has the levers. See
 [run-a-carrier.md](run-a-carrier.md) for how to give a model the tools.
 
 ## What the desk shows
@@ -77,9 +91,14 @@ departure, `rm_whatif` is a trial, and `act` has the levers. See
 | worth | What a seat sold in the class is worth to the carrier: its marginal revenue, from the record. A class that mostly takes passengers who would have paid more is worth less than its fare. |
 | to come | The bookings that the forecaster still expects in the class today. |
 | limit of a cabin | Its authorised capacity: the bookings it may hold, at or over its seats. |
-| next seat | The bid price: what a request must be worth to be sold. The network programme sets it for the legs it reaches. For the others it is the worth of the lowest class on sale. |
+| next seat | The bid price: what a request must be worth to be sold. It is the analyst's where a rule of the plan sets one. If not, the network programme sets it for the legs it reaches. For the others it is the worth of the lowest class on sale. |
 | the booked who come | The cabin's show-up rate from its record of who came, and how much it moves from one departure to the next. |
 | time frame | One of the 16 parts of the booking window. They begin 63, 56, 49, 42, 35, 30, 24, 21, 17, 14, 10, 7, 5, 3, 1 and 0 days before departure. |
+| trip | A whole trip of the carrier's passengers: over 1 leg, or over 2 legs through the airport where the first lands. |
+| record of a trip | The passengers that a departure booked on the trip, as the record weighs its departures. |
+| forecast of a trip | The demand of the whole booking window with every class on sale that is worth having on sale. It is more than the record where a class was closed. |
+| worth of a trip | What a passenger of the forecast pays for the whole trip. *To this leg* is that amount less the price of a seat on the trip's other leg. |
+| price of a seat by frame | What the network programme priced the leg at in each time frame when the day was filled. |
 
 ## The levers
 
@@ -93,30 +112,109 @@ the Airline tab.
 | `class` (`flight`, `board`, `class`, `status`) | Closes a class on a departure, or gives it back. |
 | `lift` (`flight`, `board`) | Takes every hold off a departure. |
 | `strategy` (`protect`, `overbook`, `floor`, and a scope) | Leans on what each flight's record sets, until it is changed. `protect` multiplies the seats held back from each class for the higher fares still to come: 1 is the record's, 0 sells to whoever comes first, 1.5 holds back half as many again. `overbook` multiplies the bookings taken over the seats: 0 is none, 1 is what the record of who came sets. It also makes a carrier that does not overbook do so. `floor` is the lowest class sold. The scope is a flight (`flight`, `board`), a market in both directions (`from`, `to`), or every flight. The narrowest scope stands, field by field. `status: clear` takes a scope's strategy away. |
+| `plan` (`plan`, or `status: clear`) | Puts a whole plan in force, in place of the plan before it. See the next section. |
 | `forecaster` (`policy`) | How the carrier reads its records: `fare adjusted`, `unconstrained` or `sales as demand`. |
 | `fares` (`multiplier`, and a market) | Multiplies the fares that the carrier files. This is pricing, and the other carriers' desks answer it. |
 
 `POST /carrier/{XX}/rm/whatif` is the trial. It takes a strategy and a
-scope as the `strategy` lever does, and `days`, from 1 to 30.
+scope as the `strategy` lever does, or a `plan`, and `days`, from 1 to
+30. `GET /carrier/{XX}/rm/trips` gives the whole trips of a flight
+(`flight`, `board`) or of a market (`from`, `to`).
+
+## A plan of your own
+
+A strategy leans on the optimiser. A plan can also hold rules, each with
+numbers of your own, as a forecast or an optimiser of your own gives
+them. A plan is 1 JSON object:
+
+```json
+{
+  "name": "more for the late fares at Denver",
+  "all": {"overbook": 0.8},
+  "forecaster": "fare adjusted",
+  "network": true,
+  "rules": [
+    {"from": "ORD", "to": "DEN", "days_to": 8, "floor": "Q"},
+    {"from": "ORD", "to": "DEN", "days_from": 7,
+     "demand": {"Y": 1.3, "B": 1.3}},
+    {"flight": "UA0117", "board": "ORD",
+     "limits": {"M": 60, "Q": 25, "V": 0}, "cabin_limit": 172},
+    {"flight": "UA0117", "board": "ORD", "days_from": 3,
+     "bid_price": 21000}
+  ]
+}
+```
+
+| Field | What it is |
+| --- | --- |
+| `name` | Your name for the plan. |
+| `all`, `markets`, `flights` | Strategies, as the `strategy` lever sets them: for every flight, by market (`DEN-ORD`) and by flight (`117/ORD`). |
+| `forecaster` | As the `forecaster` lever. |
+| `network` | `false` has each leg sold by its own classes, with no network programme. |
+| `rules` | The rules, 50,000 at most. |
+
+Each rule has a scope, a part of the booking window, and what it sets.
+
+| In a rule | What it is |
+| --- | --- |
+| `flight`, `board` | The rule is for 1 flight. |
+| `from`, `to` | The rule is for a market, in both directions. With no scope the rule is for every flight. |
+| `days_from`, `days_to` | The rule is in force from `days_from` days before departure to `days_to` days before, both counted. It is in force in each time frame that begins in those days. Without them it is in force for the whole window. |
+| `limits` | By class, the bookings that the class and every class below it may hold on a departure. A class below may then hold no more, and a class above no fewer. Where a limit decides, the optimiser does not. |
+| `cabin_limit` | The bookings the main cabin may take: over its seats is overbooking, and under them holds seats back. No more than a fifth over the seats. |
+| `floor` | The lowest class sold. |
+| `bid_price` | The least a seat on the leg is sold for, in cents. A trip over 2 legs must pay the 2 prices together. On a leg with such a price, a class whose fare is under it is not sold. |
+| `demand` | Multiplies the forecast, by class, or every class under `*`. The optimiser then holds back more or less for the higher fares, and the network programme prices the legs from the changed forecast. A trip over 2 legs takes the mean of its 2 legs' multipliers. |
+
+Of 2 rules that set the same thing for a flight, the rule of the
+narrower scope stands: a flight's over a market's, and a market's over
+the carrier's. Of 2 rules of one scope the later in the list stands. A
+rule changes only what it sets.
+
+A plan that is set stands in place of the plan before it. What it does
+not name is as each flight's record sets, with the network programme.
+The day's own selling follows the rules that are in force on the day of
+departure, and each booking window follows the plan from the next
+midnight. A hold on a departure stands over the plan. The plan is in the
+world's state file, and a seat's run has the lever with its plan on its
+tape.
+
+The trial takes a plan in place of a strategy:
+
+```sh
+curl -X POST localhost:8090/carrier/UA/rm/whatif -d '{"days": 7,
+  "plan": {"rules": [{"from": "ORD", "to": "DEN", "floor": "Q"}]},
+  "against": {"network": false}}'
+```
+
+`plan` is tried in place of the plan in force, and is not laid over it.
+`against` is a second plan to try it against. Without `against` the
+first arm is the plan in force. `{}` is the plan that sets nothing.
 
 ## What a trial is
 
 A trial sells the booking windows of the next days from the same seeds
 twice. In a trial each flight's travellers are drawn from the flight's
 own seed, with what each does about a connection and whether each comes.
-Both strategies then meet the same travellers, so the difference is of
-the strategies and not of the luck of a day. In a test, 9 flights in 10
-outside a market do the same thing in both trials when the strategy
-changes that market alone.
+How many travellers a flight draws does not depend on what the carrier
+sells. Both arms then meet the same travellers, so the difference is of
+the plans and not of the luck of a day.
 
-The result is a day's average under each strategy, the change in a
-day's fares, and the standard error of that change over the days. The
-desk calls a change clear when it is more than 2 standard errors from
+The result is a day's average under each arm, the change in a day's
+fares, and the standard error of that change over the days. The desk
+calls a change clear when it is more than 2 standard errors from
 nothing. It also gives the change after denied boardings, each counted
 at 2 average fares, which is how the carrier counts one when it sets a
-limit.
+limit. Each scope that a plan names has its own flights apart, with the
+change in their fares, for up to 24 scopes.
 
-A trial of United's 2,330 flights over 7 days takes about 10 seconds.
+A trial of United's 2,330 flights over 7 days took about 10 seconds
+before the carriers kept a record of whole trips. With those records
+and the network programme, a day's booking windows of a carrier of 942
+flights take about twice as long to sell. The programme costs a larger
+carrier more than its share: for a carrier of 4,222 flights it took 6
+seconds of a day. A trial of 2 days of that carrier's flights took 9
+seconds.
 
 ## What the optimiser does
 
@@ -134,14 +232,80 @@ A trial of United's 2,330 flights over 7 days takes about 10 seconds.
 - **Overbooking.** The limit with the least expected cost of denied
   boardings and empty seats together, from the cabin's record of who
   came. A denied boarding is counted at 2 average fares.
-- **Connections.** On the day a linear programme over each connecting
-  point prices the legs, and a connecting passenger must pay the sum of
-  the legs' prices.
+- **The record of whole trips.** The carrier keeps the same record for
+  each whole trip of its main cabin: the trip over 1 leg, and each trip
+  over 2 legs that it has sold. The record is by the lowest class on
+  sale for the whole trip, and its revenue is the fare of the whole
+  trip. It is read as a flight's record is. A departure in which nobody
+  looked at a trip is in the record as a departure with no demand.
+- **The network programme in the booking window.** Before a day's
+  windows are sold, the programme prices each leg at each of the 16
+  time frames. It takes each trip's demand still to come by class and
+  what that demand pays, from the trips' records. It takes each leg's
+  room: the bookings the cabin may take, less what the leg's own record
+  expects to hold by the frame. It gives the room to the trips so as to
+  earn the most. The price of a leg is what 1 more seat on it would
+  earn.
+- **A trip over 2 legs.** With the programme, a trip over 2 legs is sold
+  by what it is worth and not by its class on each leg. What a sale
+  brings is its fare, or less where the trip's own record says that
+  travellers who would have paid more buy the class. That amount must
+  be worth the 2 legs' prices together. To each leg the trip is worth
+  that amount less the other leg's price. The leg holds back the seats
+  that EMSRb protects for the demand that is worth more than that, and
+  sells the trip while more seats are left. A trip over 1 leg is sold
+  by its class, as before. Without the programme a trip over 2 legs is
+  sold when its class is on sale on both legs.
+- **Connections on the day.** A linear programme over each connecting
+  point prices the legs of the next 4 hours, and a connecting passenger
+  must pay the sum of the legs' prices.
 - **Channels.** A sale is worth its fare less what the channel costs,
   and is nested by that worth.
 
 A flight sells under the tariff's fixed limits until its record holds 7
-departures. [business.md](business.md) has each rule and its source.
+departures, and a trip is in the programme when its record holds 7.
+[business.md](business.md) has each rule and its source.
+
+### What the network programme earns
+
+One network carrier's 942 flights of a US world were sold for 30 days
+twice from the same seeds: with each leg sold by its own classes, and
+with the programme. Each world learned under its own control. The 14
+days after were sold to the same travellers under each.
+
+| Demand | Seats flown full, legs alone | Change in a day's fares with the programme | Standard error |
+| --- | --- | --- | --- |
+| an ordinary day | 0.79 | +0.34 % | 0.02 |
+| 1.25 times | 0.84 | +0.82 % | 0.03 |
+| 1.5 times | 0.85 | +0.92 % | 0.03 |
+
+On the ordinary day the programme flies 1.5 points more of the seats
+full, with 8 % more parties on trips over 2 legs: it sells the trips
+that are worth more than the seats they take, where a closed class on 1
+leg stopped them. The gain grows with the load. `go test ./internal/fill
+-run TestTheNetworkProgrammeEarnsMore -v` measures the first row, and
+`WHOLESKY_DEMAND=1.25` the others.
+
+Belobaba's lecture has a chart of what the same method earns over leg
+control in the Passenger Origin Destination Simulator. Read by eye, it
+is about 0.3 % at a load factor of 0.70, 0.8 % at 0.78, 1.4 % at 0.83
+and 1.9 % at 0.87. The figures here are under that chart at the same
+load.
+
+3 things were measured on the way, and each one changed the figure:
+
+- A trip that few travellers look at was forecast at 2.4 times its
+  bookings, because a time frame in which nobody looked was read as not
+  observed. The programme then priced most legs as full, and refused 3
+  parties in 10 on trips over 2 legs. It lost 1.8 % of the fares.
+- A flight drew more travellers of its own when fewer came to it from
+  other flights. A carrier that turned connecting travellers away was
+  then given other travellers in their place. That showed a gain of
+  2.8 % that was not there.
+- A leg's record that held each connecting sale at its whole fare less
+  the other leg's price earned less than one that holds it at the leg's
+  share of the fare by distance: 0.5 % against 1.0 % at 1.25 times the
+  demand. The leg's record holds the share by distance.
 
 ## What the model is taken from
 
@@ -153,10 +317,16 @@ departures. [business.md](business.md) has each rule and its source.
 | Overbooking | The cost-based model of 16.75J lecture 19 |
 | Who does not come | About 1 booking in 10, from GAO-20-191. The split between fares that can be refunded and the others is an estimate |
 | The fares | A synthetic tariff shaped on public fare ladders, held to the Consumer Airfare Report's average fare by market length |
+| A trip over 2 legs sold by its worth to each leg | Displacement-adjusted virtual nesting, from Belobaba's lecture on origin-destination control (16.75J lecture 20, 2006): the network value on a leg is the fare less the displacement cost of the other legs, and the data and the forecasts are by trip. jetway's tests hold its functions against that lecture's virtual class mapping and its bid price example. The value classes here are continuous: a leg protects for a request of any worth |
+| The trip's fare read as its marginal revenue | Fiig, Isler, Hopperstad and Belobaba, 2010 |
+| The network programme | The deterministic linear programme whose shadow prices are the legs' bid prices, as jetway's `inventory.NetworkBidPrices` states it. jetway names Talluri and van Ryzin's textbook for it, which is sold and was not read. Their paper of 1998 was read in its abstract: bid-price control is not optimal in general, and is close to it when capacities and volumes are large |
+| How the programme is solved for a whole schedule | jetway's `inventory.DualPrices`: a descent on the programme's dual. It is jetway's own method. Its tests hold it within 1 part in 2,000 of a simplex on networks small enough for both |
+| A departure in which nobody looked at a trip | This project's reading. A record that counts time in the shoppers who looked has no time for a frame in which none looked |
 
-Measured over a US world of 12 carriers, 0.824 of seats fly full, and
-4.1 passengers in 10,000 are denied boarding against the 4.4 that
-airlines reported for 2018. No constant was fitted to the second figure.
+Measured over a US world of 12 carriers, with the network programme,
+0.835 of seats fly full, and 4.6 passengers in 10,000
+are denied boarding against the 4.4 that airlines reported for 2018. No
+constant was fitted to the second figure.
 [research/rm-fares.md](research/rm-fares.md) has what was read and what
 was not found.
 
@@ -169,19 +339,40 @@ These are the parts that an analyst from an airline would find wrong.
   priced under its rivals. A traveller that the carrier turns away does
   not go to a rival, and a rival's closed class sends nobody here. The
   day's own travellers do compare every carrier. A trial therefore
-  tells you what a strategy does to your flights with the rivals as
-  they are, and not what the rivals lose or gain.
+  tells you what a plan does to your flights with the rivals as they
+  are, and not what the rivals lose or gain.
+- **A traveller who connects is drawn for the first flight.** A fifth
+  of a flight's travellers go on over a second flight of the carrier
+  where one connects. What such a traveller will pay is measured in the
+  fares of the first flight's market and not of the market from end to
+  end. The travellers who connect are therefore those who will pay
+  most, which is not how an airline's connecting traffic is. A
+  traveller whom the carrier does not sell the whole trip tries up to 3
+  other onward flights, and then does not travel.
+- **A trip has 2 legs at most**, both on the carrier's own flights, and
+  only the main cabin is in the trips' records and in the programme.
+- **The programme prices the window before it is sold.** It reads what
+  each leg's record expects to be booked by each time frame, and not
+  what the departure has booked. An airline runs its network optimiser
+  again at each data collection point with the bookings in hand. A
+  flight that books under its record keeps the prices of one that books
+  as usual.
+- **A trip that few travellers take has a thin record.** A trip over 2
+  flights books about 6 passengers at a departure. Its forecast by
+  class and time frame is from few bookings. An airline pools such
+  trips before it forecasts them.
+- **A connecting record may be priced over what it was shown.** A
+  traveller is shown the carrier's through fare for the 2 airports. The
+  record is priced by the fare rules, and where the through fare's
+  routing does not allow the trip, the record has the 2 local fares.
 - **Nobody cancels.** A booking in the window stays until the day. Some
   passengers do not come, and that is all. An airline's overbooking
   counts cancellations too.
 - **No groups, and no day of the week.** Each day flies the same
   schedule, and its travellers are a new draw of the same market.
-- **Forecasts are by leg and class.** They are not by origin and
-  destination. Connections are priced on the day and not in the window.
 - **A trial does not teach the forecaster.** It adds nothing to the
-  records, so a strategy that changes what the forecaster would learn
-  shows its first effect only. Run the world for some days to see the
-  rest.
+  records, so a plan that changes what the forecaster would learn shows
+  its first effect only. Run the world for some days to see the rest.
 - **On the day, every class with room is on sale.** The window's last
   frame closes a class when its passengers would have paid more. The
   day's own selling does not. The rules of the fares stop most of those

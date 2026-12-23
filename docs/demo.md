@@ -17,7 +17,8 @@ Transportation Statistics recorded it, for its 5 largest carriers:
 memory.
 
 The world writes each flight's bookings before it flies anything. That
-takes about 50 seconds, the clock waits, and each page says so. Open
+takes about 2 minutes and a quarter, the clock waits, and each page
+says so. Open
 `http://127.0.0.1:8090/` when the log says that the clock runs again.
 
 Show the world at 30 times real time. A faster pace is safe: when the
@@ -108,7 +109,7 @@ of 360 times is flown at 60 to 130 times in the busy hours.
   average fare by market length of the Consumer Airfare Report. Costs
   are from public figures.
 - **Measured against the record**: over a US world of 12 carriers,
-  0.824 of seats fly full, and 4.1 passengers in 10,000 are denied
+  0.835 of seats fly full, and 4.6 passengers in 10,000 are denied
   boarding against the 4.4 that the airlines reported for 2018.
 
 ## What they will find wrong

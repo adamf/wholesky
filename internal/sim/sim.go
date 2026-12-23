@@ -970,6 +970,8 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			Capacity:              capacity,
 			BookingDate:           s.BookingDate,
 			Strategy:              s.strategyOfLeg,
+			Rules:                 s.rulesOfLeg,
+			Networked:             s.networked,
 			MaxMessages:           tenantMaxMsgs,
 			MaxRecords:            tenantMaxRecs,
 			AVSInterval:           opts.AVSInterval,
@@ -1546,6 +1548,10 @@ func (s *Sim) fillDay(ctx context.Context) {
 	if s.rm != nil && !opts.Remembered {
 		s.rm.SetDay(day)
 		s.saveRevenueMemory()
+	}
+	// Each carrier's network prices for the day's windows, for the desk.
+	for code, p := range plan.By {
+		s.priced(code, p.Network)
 	}
 	s.rmBase.Store(&sync.Map{})
 	s.ledgerFilled.Store(true)

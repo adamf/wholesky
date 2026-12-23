@@ -224,7 +224,8 @@ GET  /carrier/{XX}/finance               cash, each closed day, the trend, the o
 GET  /carrier/{XX}/growth?from=&to=&type=&daily=   what a new service would do
 GET  /carrier/{XX}/rm?find=&limit=       the revenue management desk: the booking windows, the strategies, the departures
 GET  /carrier/{XX}/rm/flight?flight=&board=   one departure, class by class and time frame by time frame
-POST /carrier/{XX}/rm/whatif             {"protect", "overbook", "floor", a scope, "days"}: a strategy tried, no seat needed
+POST /carrier/{XX}/rm/whatif             {"protect", "overbook", "floor", a scope, "days"}: a strategy tried, no seat needed. Or {"plan", "against", "days"}: a whole plan tried
+GET  /carrier/{XX}/rm/trips?flight=&board=    the whole trips of a flight's passengers: the leg alone, and each trip over 2 legs. Or ?from=&to= for a market
 GET  /economy.json                       the world's date and the price of fuel
 GET  /fares.json                         the fare multipliers in force and the desks' open moves
 GET  /billing.json                       what the carriers bill each other
@@ -238,9 +239,9 @@ GET  /carrier/{XX}/reaccom?flight=&board=   the cancelled flights and where thei
 **MCP**: `cmd/skyagent` wraps that API as MCP tools over stdio. The tools are
 `world`, `lobby`, `take_seat`, `carrier_state`, `flights`, `inbox`, `wait`,
 `set_department`, `decide`, `act`, `note`, `tape`, `weather`, `fares`,
-`rm`, `rm_flight`, `rm_whatif`, `run`, `crew`, `crew_member`, `economy`,
-`turnaround`, `finance`, `growth`, `noc`, `project`, `inject`,
-`reaccommodation`, `reaccommodate`, `pack`,
+`rm`, `rm_flight`, `rm_trips`, `rm_whatif`, `run`, `crew`, `crew_member`,
+`economy`, `turnaround`, `finance`, `growth`, `noc`, `aircraft`, `project`,
+`inject`, `reaccommodation`, `reaccommodate`, `pack`,
 `claim`, `unclaim`, `register_node` and `release_seat`. `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures. The
 descriptions of `act` and `set_department` are made from the world's

@@ -27,9 +27,10 @@ jobs:
         run: go test -race -count=1 -timeout 20m ./...
       # The fare calibration fills a world of a million bookings after 30
       # days of booking windows, the revenue management test sells a
-      # carrier's flights for 38 days three times, and the market test
-      # prices seven thousand travellers. They have nothing for the race
-      # detector to find and take many times as long under it, so they
-      # run here.
+      # carrier's flights for 38 days three times, the network programme
+      # test sells a carrier's flights for 44 days twice, and the market
+      # test prices seven thousand travellers. They have nothing for the
+      # race detector to find and take many times as long under it, so
+      # they run here.
       - name: the market (no race detector)
-        run: go test -count=1 -timeout 30m -run 'TestFillSellsTheReportsFares|TestAForecastThatReadsItsOwnSalesSpiralsDown|TestOverbookingFillsTheSeatsNoShowsLeave|TestTheMarketAnswersToFares' ./internal/fill/ ./internal/sim/
+        run: go test -count=1 -timeout 30m -run 'TestFillSellsTheReportsFares|TestAForecastThatReadsItsOwnSalesSpiralsDown|TestOverbookingFillsTheSeatsNoShowsLeave|TestTheMarketAnswersToFares|TestTheNetworkProgrammeEarnsMoreInTheBookingWindow' ./internal/fill/ ./internal/sim/

@@ -30,14 +30,17 @@ items. The owner asked for the page, and then for each item to be
 fixed. They are at the end of the fixed list, with 5 more that the
 fixes found on the way.
 
-A fifth pass on 23 December 2026 was the day's plan after a
-cancellation. The owner reported 5 faults: a cancelled flight whose
-later legs flew, a flight that got a crew and flew with no aircraft,
-standby crews that changed other crews, a sick call at midday that
-changed flights already flown, and passengers who bought before the day
-and were not moved. The owner also asked for tail swaps, ferry flights,
-positioned crews and rerouting. They are at the end of the fixed list,
-with 4 more that the fixes found.
+A fifth pass on 23 December 2026 was the day after a cancellation, and
+the revenue management desk. The owner reported 5 faults: a cancelled
+flight whose later legs flew, a flight that got a crew and flew with no
+aircraft, standby crews that changed other crews, a sick call at midday
+that changed flights already flown, and passengers who bought before
+the day and were not moved. The owner also asked for tail swaps, ferry
+flights, positioned crews, rerouting, a trial of an analyst's own plan,
+and forecasts of whole trips. The work was done in 3 parts at one time
+and then put together. All of it is at the end of the fixed list, with
+the faults that the fixes found: in the plan, in the booking window, in
+jetway, and in 2 tests.
 
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
@@ -419,6 +422,47 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   no crew base. A seat now has the levers `swap`, `ferry` and
   `position`, a list of where each aircraft is, and a decision when legs
   have no aircraft.
+- **A traveller who was not sold a trip over 2 flights bought the first
+  flight alone.** A fifth of a flight's travellers go on over a second
+  flight. One whom the carrier turned away, or who would not pay the
+  through fare, then bought half the trip. Such a traveller now tries
+  up to 3 other onward flights and then does not travel. Found on 23
+  December 2026, when the network programme was measured: turning a
+  connecting traveller away cost the carrier only the second leg.
+- **A flight drew more travellers when fewer came to it from other
+  flights.** The pool of a flight was sized by the seats that
+  connecting passengers had not yet taken. A carrier that sold fewer
+  connections was given other travellers in their place, and the 2 arms
+  of a trial did not meet the same travellers. That showed 2.8 % more
+  fares for the network programme, and the true figure at that point
+  was a loss. The pool is now sized by the travellers who ask to
+  connect, sold or not.
+- **A trip that few travellers look at was forecast at several times
+  its demand.** A time frame in which nobody looked at a trip was read
+  as not observed, and a departure in which nobody looked was not
+  counted. The records of trips over 2 flights forecast 2.4 times what
+  they booked. Both are now counted as no demand (jetway's `Complete`).
+- **The model's tool for a trial dropped an empty plan.** `{}` is the
+  plan that sets nothing, and a trial against it was run against the
+  plan in force. A test of the tool found it before any model did.
+
+- **A list that the world had was not served.** The world's server asks
+  the lobby's cache, and the cache asks the world. The cache had no
+  method for the list of aircraft, and none for the list of a cancelled
+  flight's passengers: each answered 404 in a running world, and 200 in
+  the tests, which asked the world itself. A live world found both. A
+  test now holds the cache to every method that the world answers.
+- **The test of an oversold flight failed 1 run in some tens.** A
+  booking is confirmed at the distribution system on free sale before
+  the carrier has counted it. The test sent a name list, or closed a
+  door, as soon as the distribution system had the bookings. On a busy
+  machine the carrier's count was short at that moment. The test now
+  waits for the carrier's own book at each of its 3 steps.
+- **A test of a filled day read a count while passengers moved.** It
+  cancelled 6 flights at once and read each flight's bookings as it
+  went. A pass that was still running moved 3 passengers onto a flight
+  after its count was read. The test now ends each pass before it
+  reads the next count.
 
 ## Open: the day and its clock
 
@@ -523,6 +567,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   Reported.
 - **Sales use scheduled times.** A connection onto a retimed flight is
   still sold. Reported.
+- **A connecting booking's record may be priced over what the traveller
+  was shown.** In the booking window a traveller over 2 flights is
+  shown the carrier's through fare between the 2 airports. The record
+  is priced by the fare rules. Where the through fare's routing does
+  not allow the trip, the record has the 2 local fares, which are
+  more. Seen on 23 December 2026 in 1 carrier's 400 flights: 2,627 of
+  4,637 such records are priced over the fare shown, and 278 under
+  it.
 - **A new service can take another service's flight numbers** at a later
   restart, and with them its booking record. Reported.
 - **The pricing desks forget their open fights at a restart.** Reported.

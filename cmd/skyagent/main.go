@@ -279,7 +279,11 @@ type actArgs struct {
 	Tail       string   `json:"tail,omitempty" jsonschema:"swap, ferry: the aircraft by its tail, in place of a flight that it is to fly"`
 	With       string   `json:"with,omitempty" jsonschema:"swap: the other aircraft, as a tail or as a flight that it is to fly"`
 	WithBoard  string   `json:"with_board,omitempty" jsonschema:"swap: the boarding point of the flight that with names"`
+	Plan       planArg  `json:"plan,omitempty" jsonschema:"plan: the whole revenue management plan to put in force, as the lever describes it: name, rules, all, markets, flights, forecaster, network"`
 }
+
+// planArg is a revenue management plan as the plan lever carries it.
+type planArg = airline.PlanJSON
 
 type flightsArgs struct {
 	Carrier string `json:"carrier,omitempty"`
@@ -311,6 +315,20 @@ type rmTrialArgs struct {
 	From     string   `json:"from,omitempty" jsonschema:"with to, the market to try it on, both directions"`
 	To       string   `json:"to,omitempty"`
 	Days     int      `json:"days,omitempty" jsonschema:"how many days of booking windows to sell both ways, 5 when not given, 30 at most"`
+	Plan     planPtr  `json:"plan,omitempty" jsonschema:"a whole plan to try in place of the plan in force, as the plan lever of act takes one: name, rules, all, markets, flights, forecaster, network. With a plan, do not give protect, overbook, floor or a scope"`
+	Against  planPtr  `json:"against,omitempty" jsonschema:"with plan: a second plan to try it against, in place of the plan in force. An empty object is the plan that sets nothing"`
+}
+
+// planPtr is a plan in a trial's arguments. It is a pointer so that the
+// empty plan, which sets nothing, is sent and is not left out.
+type planPtr = *map[string]any
+
+type rmTripsArgs struct {
+	Carrier string `json:"carrier,omitempty"`
+	Flight  string `json:"flight,omitempty" jsonschema:"with board, the flight whose passengers to split by trip, e.g. UA0117"`
+	Board   string `json:"board,omitempty" jsonschema:"boarding point IATA code of the flight"`
+	From    string `json:"from,omitempty" jsonschema:"with to, the market whose trips to list: an origin and a destination, in either direction, nonstop and connecting"`
+	To      string `json:"to,omitempty"`
 }
 
 type waitArgs struct {
@@ -494,7 +512,25 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return money(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "rm_whatif", Description: "Try a revenue management strategy before you set it. The next days' booking windows are sold twice, under the strategy in force and under the one given, for a flight, a market or every flight. Returns a day's average under each (fares, booked, flown, load factor, fare a booking, bookings over the seats, denied boardings, seats spoiled), the change in a day's fares with its standard error, and the same after denied boardings are counted. It changes nothing and needs no seat. It takes a few seconds for each day. Set the strategy with act, kind strategy."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "rm_trips", Description: "Who is on a flight, or who flies a market, from the carrier's record of whole trips. For a flight: the trip over the leg alone (local), each trip that goes on over a second flight (onward) and each that came in on one (inbound), with where from, where to and through where. For a market: the nonstop and the connecting trips between 2 airports. Each trip has the passengers a departure booked on it by the record, what this departure's booking window sold (-1 when not known), the forecast of its demand with every class on sale that is worth having on sale, what is still to come now, what a passenger pays for the whole trip in cents, and for a flight's connecting trips what that is worth to the leg after the price of the seat on the other flight. A flight also has the price of its seat in each time frame of the booking window, as the network programme set it."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a rmTripsArgs) (*mcp.CallToolResult, any, error) {
+			code, err := s.carrier(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			q := url.Values{}
+			for k, v := range map[string]string{"flight": a.Flight, "board": a.Board, "from": a.From, "to": a.To} {
+				if v != "" {
+					q.Set(k, v)
+				}
+			}
+			out, err := s.call(ctx, "GET", "/carrier/"+code+"/rm/trips?"+q.Encode(), nil)
+			if err != nil {
+				return nil, nil, err
+			}
+			return money(out), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "rm_whatif", Description: "Try a revenue management strategy, or a whole plan of your own, before you set it. The next days' booking windows are sold twice, to the same travellers: under the plan in force and under the one given. Give protect, overbook or floor with a scope to try a strategy laid over the plan in force. Or give plan to try a whole plan in place of the plan in force, and against to try it against a second plan: the plan lever of act describes a plan. Returns a day's average under each (fares, booked, flown, load factor, fare a booking, bookings over the seats, denied boardings, seats spoiled) for the carrier and for each scope the plans name, the change in a day's fares with its standard error, and the same after denied boardings are counted. It changes nothing and needs no seat. It takes a few seconds for each day. Set a strategy with act, kind strategy, and a plan with act, kind plan."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a rmTrialArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {

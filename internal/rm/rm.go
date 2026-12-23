@@ -15,6 +15,11 @@
 // how many bookings the cabin may hold: its authorised capacity, at or
 // over its seats.
 //
+// It keeps the same record for each whole trip of a carrier's main
+// cabin, over 1 leg or over 2 (trips.go), and runs the network programme
+// that prices each leg from those records. An analyst's own numbers for
+// a flight, a market or every flight are a plan's rules (rules.go).
+//
 // The carrier sees what an airline sees: its own bookings and its own
 // controls. It does not see the travellers who looked and did not buy.
 // The time a class was on sale within a frame is counted in the
@@ -129,6 +134,8 @@ type Memory struct {
 
 	mu     sync.RWMutex
 	cabins map[string]*Cabin
+	// trips is the record of each whole trip (trips.go), by TripKey.
+	trips map[string]*Cabin
 	// methods is how a carrier reads its records, where it is not Method.
 	methods map[string]inventory.Method
 	day     int64
@@ -151,7 +158,7 @@ func (m *Memory) SetDay(day int64) {
 }
 
 // New makes an empty memory.
-func New() *Memory { return &Memory{cabins: map[string]*Cabin{}} }
+func New() *Memory { return &Memory{cabins: map[string]*Cabin{}, trips: map[string]*Cabin{}} }
 
 // Key names a flight's cabin: the carrier, the flight number, where it
 // boards and the compartment.
@@ -207,11 +214,9 @@ func (m *Memory) Len() int {
 // longer uses after its own number of departures, so the carrier's
 // flights do not all try their closed classes again on one day.
 func (m *Memory) dress(h *inventory.History, key string) {
-	h.Method, h.Memory, h.Spread = m.Method, m.Departures, Spread
-	if carrier, _, ok := strings.Cut(key, "/"); ok {
-		if method, set := m.methods[carrier]; set {
-			h.Method = method
-		}
+	h.Method, h.Memory, h.Spread, h.Complete = m.Method, m.Departures, Spread, true
+	if method, set := m.methods[carrierOf(key)]; set {
+		h.Method = method
 	}
 	salt := fnv.New64a()
 	salt.Write([]byte(key))
@@ -385,11 +390,44 @@ func (c *Cabin) Controls(frame int, share float64, fare func(class string) float
 	return c.h.Controls(frame, share, fare)
 }
 
+// ControlsUnder is Controls with an analyst's influence on the
+// forecast: another reading of the record, or a class's demand
+// multiplied.
+func (c *Cabin) ControlsUnder(in inventory.Influence, frame int, share float64, fare func(class string) float64) []inventory.Control {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.h.ControlsUnder(in, frame, share, fare)
+}
+
 // ToCome is the demand still to come from a time frame on, by class.
 func (c *Cabin) ToCome(frame int, share float64, fare func(class string) float64) []inventory.ClassDemand {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	return c.h.ToCome(frame, share, fare)
+}
+
+// ToComeUnder is ToCome with an analyst's influence on the forecast.
+func (c *Cabin) ToComeUnder(in inventory.Influence, frame int, share float64, fare func(class string) float64) []inventory.ClassDemand {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.h.ToComeUnder(in, frame, share, fare)
+}
+
+// ProtectionUnder is the demand still to come from a time frame on, in order
+// of what it is worth: how many seats to hold back from a request of
+// any value.
+func (c *Cabin) ProtectionUnder(in inventory.Influence, frame int, share float64, fare func(class string) float64) *inventory.Protection {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.h.ProtectionUnder(in, frame, share, fare)
+}
+
+// ByFrame is the forecast frame by frame: by time frame and class, the
+// demand that opening the class adds and what a unit of it is worth.
+func (c *Cabin) ByFrame(in inventory.Influence, fare func(class string) float64) (demand, value [][]float64) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.h.ByFrame(in, fare)
 }
 
 // Save writes every record to a file, whole, beside its old copy until
@@ -411,7 +449,8 @@ func (m *Memory) Save(path string) error {
 	zw := gzip.NewWriter(bw)
 	enc := gob.NewEncoder(zw)
 	day, dated := m.Day()
-	if err := enc.Encode(header{Cabins: len(keys), Day: day, Dated: dated}); err != nil {
+	trips := m.tripKeys("")
+	if err := enc.Encode(header{Cabins: len(keys), Day: day, Dated: dated, Trips: len(trips)}); err != nil {
 		return err
 	}
 	for _, k := range keys {
@@ -431,6 +470,21 @@ func (m *Memory) Save(path string) error {
 			return err
 		}
 	}
+	for _, k := range trips {
+		c := m.PeekTrip(k)
+		if c == nil {
+			continue
+		}
+		c.mu.Lock()
+		b, err := c.h.MarshalBinary()
+		c.mu.Unlock()
+		if err != nil {
+			return err
+		}
+		if err := enc.Encode(saved{Key: k, Record: b}); err != nil {
+			return err
+		}
+	}
 	if err := zw.Close(); err != nil {
 		return err
 	}
@@ -447,6 +501,9 @@ type header struct {
 	Cabins int
 	Day    int64
 	Dated  bool
+	// Trips is how many whole-trip records follow the cabins. A file
+	// written before they were kept has none.
+	Trips int
 }
 
 type saved struct {
@@ -505,8 +562,26 @@ func (m *Memory) Load(path string) error {
 		}
 		cabins[s.Key] = c
 	}
+	trips := map[string]*Cabin{}
+	for i := 0; i < head.Trips; i++ {
+		var s saved
+		if err := dec.Decode(&s); err == io.EOF {
+			break
+		} else if err != nil {
+			return err
+		}
+		h := &inventory.History{}
+		if err := h.UnmarshalBinary(s.Record); err != nil {
+			return fmt.Errorf("rm: %s: %w", s.Key, err)
+		}
+		if h.Frames != Frames {
+			continue
+		}
+		m.dress(h, s.Key)
+		trips[s.Key] = &Cabin{h: h}
+	}
 	m.mu.Lock()
-	m.cabins, m.day, m.dated = cabins, head.Day, head.Dated
+	m.cabins, m.trips, m.day, m.dated = cabins, trips, head.Day, head.Dated
 	m.mu.Unlock()
 	return nil
 }
@@ -523,6 +598,13 @@ func (m *Memory) SetMethod(carrier string, method inventory.Method) {
 	m.methods[carrier] = method
 	for key, c := range m.cabins {
 		if strings.HasPrefix(key, carrier+"/") {
+			c.mu.Lock()
+			c.h.SetMethod(method)
+			c.mu.Unlock()
+		}
+	}
+	for key, c := range m.trips {
+		if strings.HasPrefix(key, carrier+"|") {
 			c.mu.Lock()
 			c.h.SetMethod(method)
 			c.mu.Unlock()
