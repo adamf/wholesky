@@ -22,9 +22,15 @@ jobs:
         run: go vet ./...
       - name: compile a world
         run: go run ./cmd/worldc -countries "United Kingdom,France" -carriers 6 -o /tmp/ci-world.json
-      - name: test (race)
-        # internal/sim takes 6 to 10 minutes here under the race detector.
-        run: go test -race -count=1 -timeout 20m ./...
+      # The simulator's tests boot real worlds and wait on real sockets.
+      # They have the machine to themselves: beside the tests of the
+      # booking windows, which use every processor for 4 minutes, 2 worlds
+      # did not learn each other's schedules in the time a test gives them.
+      - name: test (race), all but the simulator
+        run: go test -race -count=1 -timeout 20m $(go list ./... | grep -v '/internal/sim$')
+      - name: test (race), the simulator
+        # internal/sim takes 8 to 12 minutes here under the race detector.
+        run: go test -race -count=1 -timeout 25m ./internal/sim
       # The fare calibration fills a world of a million bookings after 30
       # days of booking windows, the revenue management test sells a
       # carrier's flights for 38 days three times, the network programme

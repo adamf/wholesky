@@ -464,6 +464,15 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   after its count was read. The test now ends each pass before it
   reads the next count.
 
+- **2 joined worlds did not learn each other's flights.** A world that
+  joins another reads the other's schedule once. When that fetch
+  failed, the world knew the other's carriers and none of their
+  flights, and nothing asked again. The test runner found it on the
+  day the tests of the booking windows became 3 times as long and ran
+  beside the simulator's. A world now asks 3 times, and an answer that
+  is not a schedule is an error. The simulator's tests have the test
+  runner to themselves.
+
 ## Open: the day and its clock
 
 - **Departures before 03:00.** Their ground story starts the evening

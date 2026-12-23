@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"net/http"
@@ -92,7 +93,7 @@ func TestTwoWorldsJoinAndSellEachOthersFlights(t *testing.T) {
 	// Each world knows the other's carriers and flights.
 	cA := mA.Carriers[1].Designator // the EDIFACT carrier of the small world
 	cB := mB.Carriers[0].Designator
-	deadline = time.Now().Add(30 * time.Second)
+	deadline = time.Now().Add(90 * time.Second)
 	for {
 		_, okA := b.foreignCarrier(cA)
 		_, okB := a.foreignCarrier(cB)
@@ -100,7 +101,7 @@ func TestTwoWorldsJoinAndSellEachOthersFlights(t *testing.T) {
 			break
 		}
 		if time.Now().After(deadline) {
-			t.Fatalf("the worlds never learned each other's flights: bravo knows %s %v, alpha knows %s %v", cA, okA, cB, okB)
+			t.Fatalf("the worlds never learned each other's flights: bravo knows %s %v with %d flights, alpha knows %s %v with %d flights", cA, okA, len(b.foreignFlights(cA)), cB, okB, len(a.foreignFlights(cB)))
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -236,5 +237,45 @@ func TestShardWorldTakesAJoinedWorld(t *testing.T) {
 	}
 	if s.GDS.Peer("ZQ") == nil {
 		t.Error("the distribution system has no peer for the joined carrier")
+	}
+}
+
+// A world asks another for its schedule 3 times before it gives up, and an
+// answer that is not the schedule is an error. The first server answers
+// 503 twice and then with a schedule of 1 flight: the third asking has it.
+// The second answers 200 with a page of text, and the third 404 with a
+// body that would read as an empty schedule: neither is taken for a
+// schedule with no flights. Before this, 1 failed fetch left 2 joined
+// worlds that knew each other's carriers and none of their flights.
+func TestAWorldAsksAgainForAnotherWorldsSchedule(t *testing.T) {
+	was := manifestRetry
+	manifestRetry = 10 * time.Millisecond
+	defer func() { manifestRetry = was }()
+	asked := 0
+	busy := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		asked++
+		if r.URL.Path != "/world/manifest.json" {
+			t.Errorf("the world was asked for %s", r.URL.Path)
+		}
+		if asked < 3 {
+			http.Error(w, "the world is starting", http.StatusServiceUnavailable)
+			return
+		}
+		json.NewEncoder(w).Encode(world.Manifest{Flights: []world.Flight{{Carrier: "AZ", Number: "0001", From: "FCO", To: "LIN"}}}) //nolint:errcheck
+	}))
+	defer busy.Close()
+	m, err := fetchManifest(context.Background(), busy.URL+"/")
+	if err != nil || m == nil || len(m.Flights) != 1 || asked != 3 {
+		t.Errorf("a world that answers at the third asking: %+v after %d askings, %v", m, asked, err)
+	}
+	for name, answer := range map[string]http.HandlerFunc{
+		"a page of text": func(w http.ResponseWriter, r *http.Request) { fmt.Fprint(w, "<html>not here</html>") },
+		"404":            func(w http.ResponseWriter, r *http.Request) { w.WriteHeader(http.StatusNotFound); fmt.Fprint(w, "{}") },
+	} {
+		srv := httptest.NewServer(answer)
+		if m, err := fetchManifest(context.Background(), srv.URL); err == nil {
+			t.Errorf("%s was taken for a schedule of %d flights", name, len(m.Flights))
+		}
+		srv.Close()
 	}
 }

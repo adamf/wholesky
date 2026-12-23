@@ -264,19 +264,14 @@ func (s *Sim) joinWorld(ctx context.Context, h worldHello, accepting bool) error
 	// comes up last, so nothing is routable before it is sellable.
 	var flights []world.Flight
 	if h.URL != "" {
-		client := peerClient(60 * time.Second)
-		resp, err := client.Get(strings.TrimRight(h.URL, "/") + "/world/manifest.json")
-		if err == nil {
-			var m world.Manifest
-			if err := json.NewDecoder(io.LimitReader(resp.Body, maxManifestBytes)).Decode(&m); err == nil {
-				flights = m.Flights
-				if s.Eye != nil {
-					s.Eye.AddAirports(m.Airports)
-				}
-			}
-			resp.Body.Close()
-		} else {
+		m, err := fetchManifest(ctx, h.URL)
+		if err != nil {
 			s.log.Warn("joined world's manifest not fetched", "world", h.Name, "err", err)
+		} else {
+			flights = m.Flights
+			if s.Eye != nil {
+				s.Eye.AddAirports(m.Airports)
+			}
 		}
 	}
 	s.foreignMu.RLock()
@@ -307,6 +302,45 @@ func (s *Sim) joinWorld(ctx context.Context, h worldHello, accepting bool) error
 	return nil
 }
 
+// fetchManifest reads another world's schedule from its console. It asks
+// 3 times before it gives up. A world that joins without the other's
+// schedule knows the other's carriers and none of their flights, and
+// nothing asks again: on a loaded machine 1 fetch that failed left 2
+// joined worlds that could not sell each other's flights. An answer that
+// is not the schedule is an error, and not an empty schedule.
+var manifestRetry = 2 * time.Second
+
+func fetchManifest(ctx context.Context, url string) (*world.Manifest, error) {
+	client := peerClient(60 * time.Second)
+	var last error
+	for try := 0; try < 3; try++ {
+		if try > 0 {
+			select {
+			case <-ctx.Done():
+				return nil, ctx.Err()
+			case <-time.After(manifestRetry):
+			}
+		}
+		resp, err := client.Get(strings.TrimRight(url, "/") + "/world/manifest.json")
+		if err != nil {
+			last = err
+			continue
+		}
+		var m world.Manifest
+		err = json.NewDecoder(io.LimitReader(resp.Body, maxManifestBytes)).Decode(&m)
+		resp.Body.Close()
+		switch {
+		case resp.StatusCode != http.StatusOK:
+			last = fmt.Errorf("the world answered %s", resp.Status)
+		case err != nil:
+			last = fmt.Errorf("the answer is not a schedule: %w", err)
+		default:
+			return &m, nil
+		}
+	}
+	return nil, last
+}
+
 // serveShardWorld is POST /shard/world: the core telling a peer machine
 // about a world it joined. A distribution system's machine takes the other
 // world's carriers as peers and its flights to sell; a region tells its
@@ -319,13 +353,10 @@ func (s *Sim) serveShardWorld(w http.ResponseWriter, r *http.Request) {
 	}
 	var flights []world.Flight
 	if h.URL != "" && len(s.GDSes) > 0 {
-		client := peerClient(60 * time.Second)
-		if resp, err := client.Get(strings.TrimRight(h.URL, "/") + "/world/manifest.json"); err == nil {
-			var m world.Manifest
-			if err := json.NewDecoder(io.LimitReader(resp.Body, maxManifestBytes)).Decode(&m); err == nil {
-				flights = m.Flights
-			}
-			resp.Body.Close()
+		if m, err := fetchManifest(r.Context(), h.URL); err != nil {
+			s.log.Warn("joined world's manifest not fetched", "world", h.Name, "err", err)
+		} else {
+			flights = m.Flights
 		}
 	}
 	s.foreignMu.RLock()
