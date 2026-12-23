@@ -134,10 +134,14 @@ type Tenant struct {
 	sortation map[string]map[string]bool // flight/date -> tags the sortation system holds
 	// wires counts what the carrier's own desks have sent each other for
 	// each departure, and what has arrived (wire.go).
-	wires        map[string]*wire
-	boarded      map[string]int // flight/date -> boarded count at close
-	arrivals     map[dcs.Kind]int
-	cancelled    map[string]cancelMark // flight/date/board -> the day's cancellation
+	wires     map[string]*wire
+	boarded   map[string]int // flight/date -> boarded count at close
+	arrivals  map[dcs.Kind]int
+	cancelled map[string]cancelMark // flight/date/board -> the day's cancellation
+	// reaccom moves the passengers of a cancelled flight who are in the
+	// carrier's own book (reaccom.go). Nil until the world gives it the
+	// schedule to move them in.
+	reaccom      *reaccom
 	flightsByNum map[string]world.Flight
 	// marketed are the legs this carrier sells but does not fly, by
 	// marketing number and boarding point.

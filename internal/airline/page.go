@@ -122,7 +122,7 @@ const opsHTML = `<!doctype html><meta charset="utf-8"><title>{{CARRIER}}: the ai
 <section class="wide"><h2>Departures today <span id="fln" class="n muted"></span></h2>
 <div class="row" style="margin-bottom:8px"><input id="fq" placeholder="find: flight, airport, status" style="width:240px"> <label class="muted"><input type="checkbox" id="touched" style="width:auto;vertical-align:middle"> only flights the day has changed</label> <span class="muted">Click a flight to put it in the levers.</span></div>
 <div class="scroll"><table><thead><tr><th>flight</th><th>sector</th><th>STD</th><th>ETD</th><th>status</th><th>booked/seats</th><th>revenue</th><th>the day</th></tr></thead><tbody id="flights"></tbody></table></div></section>
-<section class="wide"><h2>Tape <span class="n muted">what happened, newest first</span></h2><div id="tape"></div></section>
+` + passengersHTML + `<section class="wide"><h2>Tape <span class="n muted">what happened, newest first</span></h2><div id="tape"></div></section>
 </main>
 <script>` + ui.HeldJS + `
 const CODE="{{CARRIER}}"; const $=s=>document.querySelector(s);
@@ -201,4 +201,4 @@ fetch("/carriers.json").then(r=>r.json()).then(d=>{ const c=(d.carriers||[]).fin
 const es=new EventSource("/carrier/"+CODE+"/events");
 es.onmessage=e=>{ const ev=JSON.parse(e.data); const t=$("#tape"); const div=document.createElement("div"); div.className="k-"+ev.kind; div.innerHTML="<span class='t'>"+new Date(ev.at).toLocaleTimeString()+"</span>"+esc(ev.text); t.prepend(div); while(t.children.length>200) t.lastChild.remove(); if(ev.kind==="decision"||ev.kind==="decided"||ev.kind==="seat") load(); };
 load(); setInterval(load, 5000);
-</script>`
+` + passengersJS + `</script>`

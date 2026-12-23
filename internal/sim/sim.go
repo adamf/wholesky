@@ -531,6 +531,10 @@ type Sim struct {
 	closed   map[string]bool
 
 	flightsByOrigin map[string][]world.Flight
+	// legs finds a flight by the code and number it is sold under and
+	// its boarding point (reaccom.go).
+	legsOnce sync.Once
+	legs     map[string]world.Flight
 
 	demMu sync.Mutex
 	// DemCancelledLocs lists the locators demand cancelled, so a test can
@@ -987,6 +991,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			return nil, fmt.Errorf("start carrier %s: %w", c.Designator, err)
 		}
 		t.SetDay(s.BookingDate)
+		s.wireReaccommodation(t)
 		s.Tenants[c.Designator] = t
 		s.Fleet.Add(ctx, c.Designator, c.Name, fleet.KindCarrier,
 			c.Format, c.Transport, c.Hub, len(flights[c.Designator]), t.Store, tenantBus)

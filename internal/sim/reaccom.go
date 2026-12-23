@@ -1,0 +1,649 @@
+package sim
+
+// The routings a carrier's reservation system moves a cancelled flight's
+// passengers over, and what a seat sees and steers of it.
+//
+// The carrier's own system does the moving (internal/host, with jetway's
+// pkg/irops). The world gives it the ways to go, because the world has
+// the schedule of every carrier, the day's delays and cancellations, and
+// which carriers are partners.
+//
+// The order is the one alternatives() has for a distribution system's
+// bookings, with connections added. A carrier carries its stranded
+// passengers on its own flights, however much later, before it gives the
+// fare to another carrier:
+//
+//  1. its own flight over the pair, today
+//  2. 2 of its own flights that connect, today
+//  3. its own flight tomorrow, and then 2 that connect tomorrow
+//  4. a partner's flight today, then tomorrow: joint venture first, then
+//     codeshare, then alliance
+//  5. any other carrier's flight today, then tomorrow
+//
+// The policy says how far down the list a carrier goes: "own" stops after
+// 3, "partners" after 4, and "any" uses it all. A flight the carrier
+// sells under its own code and a partner flies is its own.
+//
+// A passenger is not put on a flight that leaves before the one they
+// held, or one whose check-in has closed. A connection is one that the
+// day still makes: the second flight leaves, as the day has it, no sooner
+// than the station's minimum connecting time after the first lands, as
+// the day has it, and no later than 6 hours after.
+//
+// Tomorrow is the same schedule, and its passengers are not in the books
+// until midnight. A flight tomorrow is taken to be as full as the same
+// flight was at midnight today: it has that flight's empty seats, less
+// the passengers already moved onto it. Without this every flight
+// tomorrow was empty, and tomorrow took every passenger that today could
+// not. The world flies the same date again, so a passenger moved to
+// tomorrow leaves the world's day: the count is what the day keeps.
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/adamf/jetway/pkg/avail"
+	"github.com/adamf/jetway/pkg/irops"
+	"github.com/adamf/jetway/pkg/pnr"
+
+	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/world"
+)
+
+const (
+	// rerouteWait is the longest wait at a connecting point that a
+	// rerouted passenger is given, in minutes. The world's number.
+	rerouteWait = 6 * 60
+	// rerouteOffers is how many routings with room the carrier's system
+	// is given for one party.
+	rerouteOffers = 4
+)
+
+// The kinds of routing, as the carrier's page and the tools name them.
+const (
+	kindOwn        = "own flight"
+	kindConnection = "own connection"
+	kindPartner    = "partner"
+	kindOther      = "other airline"
+	tomorrow       = " tomorrow"
+)
+
+// wireReaccommodation gives a carrier's reservation system the world it
+// moves passengers in.
+func (s *Sim) wireReaccommodation(t *host.Tenant) {
+	code := t.Carrier.Designator
+	t.SetReaccommodation(host.ReaccomWorld{
+		Router: func(carrier string, f world.Flight, day time.Time, policy string) irops.Router {
+			return &reroutes{s: s, code: carrier, day: day, policy: policy, left: map[string]map[string]int{}}
+		},
+		Departed: s.segmentDeparted,
+		Address: func(carrier string) string {
+			return s.carriers[carrier].TTYAddress
+		},
+		// The ledger counts a carrier's own sale the first time it hears
+		// of the record. A booking of the day's fill was counted when the
+		// fill wrote it, and the ledger hears of it first when it is moved.
+		Known: func(locator string) { s.ledgerSeen.Store(locator, true) },
+		Done:  func(r host.Reaccommodated, pass []host.Moved) { s.reaccommodated(code, r, pass) },
+	})
+}
+
+// routings is the ways for a booking that a distribution system holds
+// and moves: the same ways, under the standing policy of the carrier
+// whose code the cancelled segment is sold under. How far a carrier goes
+// for its passengers is the carrier's to say, whoever holds the booking.
+func (s *Sim) routings(ctx context.Context, t irops.Trip) ([]irops.Routing, error) {
+	policy := host.ReaccomPartners
+	if tn := s.Tenants[t.Dead.Carrier]; tn != nil && tn.ReaccomPolicy() != "" {
+		policy = tn.ReaccomPolicy()
+	}
+	r := &reroutes{s: s, code: t.Dead.Carrier, day: s.BookingDate, policy: policy, left: map[string]map[string]int{}}
+	return r.Routings(ctx, t)
+}
+
+// legOf finds the flight of a record's segment: the carrier's own, or one
+// that it sells under its code and another flies.
+func (s *Sim) legOf(carrier, number, board string) (world.Flight, bool) {
+	s.legsOnce.Do(func() {
+		s.legs = map[string]world.Flight{}
+		for _, fs := range s.Flights {
+			for _, f := range fs {
+				s.legs[f.Carrier+strings.TrimLeft(f.Number, "0")+"/"+f.From] = f
+				if f.Marketing != "" && f.Marketing != f.Carrier && f.MarketingNumber != "" {
+					s.legs[f.Marketing+strings.TrimLeft(f.MarketingNumber, "0")+"/"+f.From] = f
+				}
+			}
+		}
+	})
+	f, ok := s.legs[carrier+strings.TrimLeft(number, "0")+"/"+board]
+	return f, ok
+}
+
+// segmentDeparted says the flight of a record's segment has left today.
+func (s *Sim) segmentDeparted(sg pnr.Segment) bool {
+	if sg.WireDate != strings.ToUpper(s.BookingDate.Format("02Jan")) {
+		return false
+	}
+	f, ok := s.legOf(sg.Carrier, sg.FlightNum, sg.Board)
+	if !ok {
+		return false
+	}
+	return s.clock.Pos(time.Now()) >= float64(f.DepMin+s.fate.Of(f).DepDelay)
+}
+
+// reroutes gives the routings for one pass over one cancelled flight. It
+// remembers the seats it has offered in the pass, so that 2 parties are
+// not sent after the same last seat.
+type reroutes struct {
+	s      *Sim
+	code   string
+	day    time.Time
+	policy string
+	// left is the seats each class of a leg has for the pass, by the
+	// leg's key and then the class: what the inventory said when the pass
+	// first asked, less what the pass has offered since.
+	left map[string]map[string]int
+	// found is the ways already worked out in the pass, by the trip: most
+	// parties of a flight make the same trip.
+	found map[string][]way
+}
+
+// cabinTop is the highest class of the cabin a class is paid for.
+func cabinTop(class string) string {
+	cs := host.ReaccomClasses(class)
+	return cs[len(cs)-1]
+}
+
+func legKeyOf(x soldAs, date time.Time) string {
+	return x.carrier + x.number + "/" + x.f.From + "/" + date.Format("0102")
+}
+
+// sold is how a carrier sells a flight to its own passengers: under its
+// own number, or under its own code on a flight a partner flies.
+type soldAs struct {
+	f       world.Flight
+	carrier string
+	number  string
+}
+
+// own says the carrier sells a flight as its own, and under what number.
+func (r *reroutes) own(f world.Flight) (soldAs, bool) {
+	switch {
+	case f.Carrier == r.code:
+		return soldAs{f, f.Carrier, f.Number}, true
+	case f.Marketing == r.code && f.MarketingNumber != "":
+		return soldAs{f, f.Marketing, f.MarketingNumber}, true
+	}
+	return soldAs{}, false
+}
+
+// flown is the flights of a list whose carrier this world flies. A
+// world of some of a schedule's carriers has the flights of all of them
+// in its markets, and a carrier that is not flown has no seat to ask
+// for and nobody to ask.
+func (r *reroutes) flown(fs []world.Flight) []world.Flight {
+	out := make([]world.Flight, 0, len(fs))
+	for _, f := range fs {
+		if _, ok := r.s.carriers[f.Carrier]; ok {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// flies says the day still flies a flight.
+func (r *reroutes) flies(f world.Flight) bool {
+	if f.Actual != nil && f.Actual.Cancelled {
+		return false
+	}
+	return !r.s.fate.Of(f).Cancelled && !r.s.isClosed(f.From, f.To) && !r.s.notFlying(f)
+}
+
+// room finds a class with seats for the party on a leg: the passenger's
+// own, or the highest of the cabin they paid for. known is false for a
+// carrier whose seats this machine cannot read. The engine then asks.
+func (r *reroutes) room(x soldAs, date time.Time, own string, seats int) (class string, ok, known bool) {
+	t := r.s.Tenants[x.carrier]
+	if t == nil || t.Inventory == nil {
+		return "", true, false
+	}
+	key := legKeyOf(x, date)
+	if r.left[key] == nil {
+		r.left[key] = map[string]int{}
+	}
+	for _, c := range host.ReaccomClasses(own) {
+		n, seen := r.left[key][c]
+		if !seen {
+			n = 0
+			for _, e := range t.Inventory.Availability([]avail.Key{avail.NewKey(x.carrier, x.number, date, x.f.From, x.f.To, c)}, time.Now()) {
+				if e.Status == avail.Open {
+					n = e.Seats
+				}
+			}
+			if !date.Equal(r.day) {
+				n -= r.s.bookedAtMidnight(x.carrier, x.number, x.f.From, c)
+			}
+			r.left[key][c] = n
+		}
+		if n >= seats {
+			return c, true, true
+		}
+	}
+	return "", false, true
+}
+
+// bookedAtMidnight is the passengers that a flight held at midnight in the
+// cabin of a class, as the day's fill wrote them. It is 0 on a world with
+// no fill.
+func (s *Sim) bookedAtMidnight(carrier, number, board, class string) int {
+	s.rev.mu.RLock()
+	defer s.rev.mu.RUnlock()
+	n := 0
+	for c, k := range s.rev.window[legName(carrier, number, board)].Classes {
+		if cabinTop(c) == cabinTop(class) {
+			n += k
+		}
+	}
+	return n
+}
+
+// take counts the seats of a routing that the pass has offered first,
+// against every class of the leg's cabin that the pass has read.
+func (r *reroutes) take(x soldAs, date time.Time, class string, seats int) {
+	if class == "" {
+		return
+	}
+	for c := range r.left[legKeyOf(x, date)] {
+		if cabinTop(c) == cabinTop(class) {
+			r.left[legKeyOf(x, date)][c] -= seats
+		}
+	}
+}
+
+type way struct {
+	legs []soldAs
+	kind string
+	next bool // tomorrow
+	// rank orders the ways of one kind: a time, or a partner's tier and a
+	// time.
+	rank int
+}
+
+// String names a way for a log or a test: its kind and its flights.
+func (w way) String() string {
+	out := w.kind
+	if w.next {
+		out += tomorrow
+	}
+	out += ":"
+	for _, x := range w.legs {
+		out += " " + x.carrier + x.number
+	}
+	return out
+}
+
+// ways is every way to carry a trip's party under the policy, in the
+// carrier's order, before anyone asks whether a way has room. isHeld says
+// the record already holds a flight of the trip.
+func (r *reroutes) ways(t irops.Trip) (ways []way, isHeld func(world.Flight) bool) {
+	s := r.s
+	now := int(s.clock.Pos(time.Now()))
+	// When the trip was to begin: the passenger is not moved to a flight
+	// that leaves before it.
+	start := 0
+	held := map[string]bool{}
+	for i, sg := range t.Held {
+		f, ok := s.legOf(sg.Carrier, sg.FlightNum, sg.Board)
+		if i == 0 {
+			start = minutesOf(sg.DepartTime)
+			if ok {
+				start = f.DepMin
+			}
+		}
+		if ok && !(sg.Carrier == t.Dead.Carrier && sg.FlightNum == t.Dead.FlightNum && sg.Board == t.Dead.Board) {
+			held[f.Carrier+f.Number+"/"+f.From] = true
+		}
+	}
+	isHeld = func(f world.Flight) bool { return held[f.Carrier+f.Number+"/"+f.From] }
+	heldKeys := make([]string, 0, len(held))
+	for k := range held {
+		heldKeys = append(heldKeys, k)
+	}
+	sort.Strings(heldKeys)
+	trip := fmt.Sprintf("%s/%s/%d/%s", t.Board, t.Off, start, strings.Join(heldKeys, ","))
+	if ws, ok := r.found[trip]; ok {
+		return ws, isHeld
+	}
+	// today says a passenger can still take a flight today as the first
+	// of a routing. A flight they hold already is theirs to take.
+	today := func(f world.Flight) bool {
+		if !r.flies(f) {
+			return false
+		}
+		return isHeld(f) || (f.DepMin >= start && now < f.DepMin-checkinCloses)
+	}
+	connects := func(f1, f2 world.Flight, asFlown bool) bool {
+		wait := f2.DepMin - f1.ArrMin
+		if asFlown {
+			wait = f2.DepMin + s.fate.Of(f2).DepDelay - (f1.ArrMin + s.fate.Of(f1).ArrDelay)
+		}
+		return wait >= s.connectTime(f1, f2) && wait <= rerouteWait
+	}
+	arrives := func(f world.Flight, asFlown bool) int {
+		if asFlown {
+			return f.ArrMin + s.fate.Of(f).ArrDelay
+		}
+		return f.ArrMin
+	}
+	direct := r.flown(s.commerce.pair[t.Board+"/"+t.Off])
+	// 1 and 3: the carrier's own flights over the pair.
+	for _, f := range direct {
+		x, ok := r.own(f)
+		if !ok {
+			continue
+		}
+		if today(f) {
+			ways = append(ways, way{legs: []soldAs{x}, kind: kindOwn, rank: f.DepMin})
+		}
+		if !(f.Actual != nil && f.Actual.Cancelled) {
+			ways = append(ways, way{legs: []soldAs{x}, kind: kindOwn, next: true, rank: f.DepMin})
+		}
+	}
+	// 2 and 3: 2 of its own flights that connect. For each first flight,
+	// the onward flight that lands soonest.
+	for _, f1 := range r.flown(s.onwardFrom(t.Board)) {
+		x1, ok := r.own(f1)
+		if !ok || f1.To == t.Off || f1.To == t.Board {
+			continue
+		}
+		for _, asFlown := range []bool{true, false} {
+			if asFlown && !today(f1) {
+				continue
+			}
+			if !asFlown && f1.Actual != nil && f1.Actual.Cancelled {
+				continue
+			}
+			var best *soldAs
+			for _, f2 := range r.flown(s.commerce.pair[f1.To+"/"+t.Off]) {
+				x2, ok := r.own(f2)
+				if !ok || !connects(f1, f2, asFlown) {
+					continue
+				}
+				if asFlown && !r.flies(f2) {
+					continue
+				}
+				if !asFlown && f2.Actual != nil && f2.Actual.Cancelled {
+					continue
+				}
+				if best == nil || arrives(f2, asFlown) < arrives(best.f, asFlown) {
+					y := x2
+					best = &y
+				}
+			}
+			if best != nil {
+				ways = append(ways, way{legs: []soldAs{x1, *best}, kind: kindConnection, next: !asFlown, rank: arrives(best.f, asFlown)})
+			}
+		}
+	}
+	// 4 and 5: the other carriers' flights over the pair.
+	if r.policy != host.ReaccomOwn {
+		for _, f := range direct {
+			if _, mine := r.own(f); mine {
+				continue
+			}
+			tier := s.commerce.partners.Rank(r.code, f.Carrier)
+			kind := kindPartner
+			if tier >= 4 {
+				if r.policy != host.ReaccomAny {
+					continue
+				}
+				kind = kindOther
+			}
+			x := soldAs{f, f.Carrier, f.Number}
+			if today(f) {
+				ways = append(ways, way{legs: []soldAs{x}, kind: kind, rank: tier*10000 + f.DepMin})
+			}
+			if !(f.Actual != nil && f.Actual.Cancelled) {
+				ways = append(ways, way{legs: []soldAs{x}, kind: kind, next: true, rank: tier*10000 + f.DepMin})
+			}
+		}
+	}
+	order := func(w way) int {
+		switch {
+		case w.kind == kindOwn && !w.next:
+			return 0
+		case w.kind == kindConnection && !w.next:
+			return 1
+		case w.kind == kindOwn:
+			return 2
+		case w.kind == kindConnection:
+			return 3
+		case w.kind == kindPartner && !w.next:
+			return 4
+		case w.kind == kindPartner:
+			return 5
+		case !w.next:
+			return 6
+		}
+		return 7
+	}
+	sort.SliceStable(ways, func(i, j int) bool {
+		if oi, oj := order(ways[i]), order(ways[j]); oi != oj {
+			return oi < oj
+		}
+		if ways[i].rank != ways[j].rank {
+			return ways[i].rank < ways[j].rank
+		}
+		return ways[i].legs[0].number < ways[j].legs[0].number
+	})
+	if r.found == nil {
+		r.found = map[string][]way{}
+	}
+	r.found[trip] = ways
+	return ways, isHeld
+}
+
+// Routings implements irops.Router: the first few ways with room for the
+// party, in order.
+func (r *reroutes) Routings(ctx context.Context, t irops.Trip) ([]irops.Routing, error) {
+	ways, isHeld := r.ways(t)
+	var out []irops.Routing
+	for _, w := range ways {
+		if len(out) >= rerouteOffers {
+			break
+		}
+		date := r.day
+		if w.next {
+			date = r.day.AddDate(0, 0, 1)
+		}
+		rt := irops.Routing{Kind: w.kind}
+		if w.next {
+			rt.Kind += tomorrow
+		}
+		fits := true
+		for _, x := range w.legs {
+			c := irops.Candidate{Carrier: x.carrier, FlightNum: x.number, Board: x.f.From, Off: x.f.To, Depart: date,
+				DepartTime: hhmm(x.f.DepMin), ArriveTime: hhmm(x.f.ArrMin)}
+			if !(isHeld(x.f) && !w.next) {
+				class, ok, _ := r.room(x, date, t.Dead.Class, t.Seats)
+				if !ok {
+					fits = false
+					break
+				}
+				c.Class = class
+			}
+			rt.Legs = append(rt.Legs, c)
+		}
+		if !fits {
+			continue
+		}
+		if len(out) == 0 {
+			for i, x := range w.legs {
+				r.take(x, date, rt.Legs[i].Class, t.Seats)
+			}
+		}
+		out = append(out, rt)
+	}
+	return out, nil
+}
+
+// minutesOf reads a record's HHMM as minutes of the day.
+func minutesOf(hhmm string) int {
+	n, err := strconv.Atoi(hhmm)
+	if err != nil || len(hhmm) != 4 {
+		return 0
+	}
+	return n/100*60 + n%100
+}
+
+// reaccommodated hears the end of a pass: the count, and a line on the
+// carrier's tape for whoever runs it.
+func (s *Sim) reaccommodated(code string, r host.Reaccommodated, pass []host.Moved) {
+	moved, left := 0, 0
+	for _, m := range pass {
+		if m.Left != "" {
+			left += m.Seats
+			continue
+		}
+		moved += m.Seats
+		s.Rebooked.Add(1)
+		s.Stats.OnRebooked()
+	}
+	if s.Airline == nil || len(pass) == 0 {
+		return
+	}
+	text := fmt.Sprintf("%s %s-%s: %d of the %d passengers in our own book have another flight (%s)", shortFlight(r.Flight), r.Board, r.Off, r.Moved, r.Seats, kindsText(r.ByKind))
+	if r.Left > 0 {
+		text += fmt.Sprintf("; %d have none under the policy %q", r.Left, r.Policy)
+	}
+	s.Airline.Emit(code, "incident", text, map[string]any{"flight": r.Flight, "board": r.Board, "moved": r.Moved, "left": r.Left, "policy": r.Policy})
+}
+
+// shortFlight is a flight number without the zeros that fill it out.
+func shortFlight(number string) string {
+	if len(number) < 3 {
+		return number
+	}
+	return number[:2] + strings.TrimLeft(number[2:], "0")
+}
+
+// kindsText is the seats by kind of routing, the most first.
+func kindsText(by map[string]int) string {
+	if len(by) == 0 {
+		return "none moved"
+	}
+	kinds := make([]string, 0, len(by))
+	for k := range by {
+		kinds = append(kinds, k)
+	}
+	sort.Slice(kinds, func(i, j int) bool {
+		if by[kinds[i]] != by[kinds[j]] {
+			return by[kinds[i]] > by[kinds[j]]
+		}
+		return kinds[i] < kinds[j]
+	})
+	parts := make([]string, len(kinds))
+	for i, k := range kinds {
+		parts[i] = fmt.Sprintf("%d %s", by[k], k)
+	}
+	return strings.Join(parts, ", ")
+}
+
+// reaccomView is what a seat reads: the carrier's policy, the day's
+// cancelled flights with what became of their passengers, and the sum.
+type reaccomView struct {
+	Carrier  string   `json:"carrier"`
+	Policy   string   `json:"policy"`
+	Policies []string `json:"policies"`
+	// What the policies mean, and the kinds of routing, for a reader who
+	// has not seen the page.
+	Meaning string `json:"meaning"`
+	// The sums over the day's cancelled flights: the seats in the
+	// carrier's own book, the seats moved, by kind, and the seats left.
+	Cancelled int                   `json:"cancelled"`
+	Seats     int                   `json:"seats"`
+	Moved     int                   `json:"moved"`
+	ByKind    map[string]int        `json:"by_kind"`
+	Left      int                   `json:"left"`
+	Working   int                   `json:"working"`
+	Flights   []host.Reaccommodated `json:"flights"`
+}
+
+const reaccomMeaning = "own: the carrier's own flights, direct or over a connection, today or tomorrow. partners: and its joint venture, codeshare and alliance partners. any: and every other carrier. A booking that a distribution system holds is moved by that system and is counted in elsewhere. left is the passengers still on the cancelled flight."
+
+// Reaccommodation implements airline.Passengers: the carrier's cancelled
+// flights and their passengers, or one flight with each booking.
+func (w seatWorld) Reaccommodation(carrier, flight, board string) (any, bool) {
+	s := w.s
+	code := strings.ToUpper(carrier)
+	t, ok := s.Tenants[code]
+	if !ok || t.ReaccomPolicy() == "" {
+		return nil, false
+	}
+	if flight != "" {
+		f, ok := w.findFlight(code, flight, board)
+		if !ok {
+			return nil, false
+		}
+		r, ok := t.ReaccommodationOf(f)
+		if !ok {
+			return nil, false
+		}
+		return r, true
+	}
+	v := reaccomView{Carrier: code, Policy: t.ReaccomPolicy(), Policies: host.ReaccomPolicies(), Meaning: reaccomMeaning, ByKind: map[string]int{}}
+	v.Flights = t.Reaccommodation(false)
+	for _, r := range v.Flights {
+		v.Cancelled++
+		v.Seats += r.Seats
+		v.Moved += r.Moved
+		v.Left += r.Left
+		for k, n := range r.ByKind {
+			v.ByKind[k] += n
+		}
+		if r.Working {
+			v.Working++
+		}
+	}
+	return v, true
+}
+
+// actPassengers is the passengers' lever. done is false for a kind that
+// is not it.
+func (w seatWorld) actPassengers(code string, a airline.Action) (result string, done bool, err error) {
+	if a.Kind != "reaccommodate" {
+		return "", false, nil
+	}
+	s := w.s
+	t := s.Tenants[code]
+	policy := strings.ToLower(strings.TrimSpace(a.Policy))
+	if t == nil || t.ReaccomPolicy() == "" {
+		return "", true, fmt.Errorf("%s moves no passengers here", code)
+	}
+	if a.Flight == "" {
+		// The standing policy, for the cancellations to come.
+		if policy == "" {
+			return "", true, fmt.Errorf("a policy is needed: %s", strings.Join(host.ReaccomPolicies(), ", "))
+		}
+		if err := t.SetReaccomPolicy(policy); err != nil {
+			return "", true, err
+		}
+		return fmt.Sprintf("the passengers of a cancelled flight now go under the policy %q", policy), true, nil
+	}
+	f, ok := w.findFlight(code, a.Flight, a.Board)
+	if !ok {
+		return "", true, fmt.Errorf("no departure %s from %s today", a.Flight, a.Board)
+	}
+	if err := t.Reaccommodate(f, s.BookingDate, policy); err != nil {
+		return "", true, err
+	}
+	if policy == "" {
+		policy = t.ReaccomPolicy()
+	}
+	return fmt.Sprintf("the passengers still on %s%s %s-%s are tried again under the policy %q; read reaccommodation for the result", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To, policy), true, nil
+}

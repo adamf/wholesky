@@ -1,0 +1,67 @@
+package airline
+
+import (
+	"fmt"
+	"net/http"
+	"strings"
+)
+
+// Passengers is the optional part of World that shows what became of the
+// passengers of a carrier's cancelled flights: who has another way to
+// travel, of what kind, and who is still on the cancelled flight.
+type Passengers interface {
+	// Reaccommodation is the carrier's cancelled flights of the day with
+	// the count of each, or with a flight named that flight and each of
+	// its bookings.
+	Reaccommodation(carrier, flight, board string) (any, bool)
+}
+
+func (s *Server) reaccommodation(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	code := strings.ToUpper(r.PathValue("carrier"))
+	p, ok := s.view().(Passengers)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("this world moves no passengers"))
+		return
+	}
+	flight, board := r.URL.Query().Get("flight"), r.URL.Query().Get("board")
+	v, ok := p.Reaccommodation(code, flight, board)
+	if !ok {
+		if flight != "" {
+			fail(w, http.StatusNotFound, fmt.Errorf("%s from %s is not a cancelled flight of %s today", flight, board, code))
+			return
+		}
+		fail(w, http.StatusNotFound, fmt.Errorf("%s moves no passengers here", code))
+		return
+	}
+	writeJSON(w, v)
+}
+
+// passengersHTML is the carrier page's list of the day's cancelled
+// flights. It is hidden while the day has none.
+const passengersHTML = `<section class="wide" id="paxsec" hidden><h2>Cancelled flights: where the passengers went <span id="paxn" class="n muted"></span></h2>
+<div class="scroll"><table><thead><tr><th>flight</th><th>sector</th><th>STD</th><th>in our own book</th><th>moved</th><th>how</th><th title="passengers still on the cancelled flight: they have no seat under the policy">left</th><th title="seats of the bookings that a distribution system holds and moves itself">elsewhere</th><th>policy</th><th>try again under</th></tr></thead><tbody id="pax"></tbody></table></div>
+<div id="paxlist" class="muted" style="margin-top:8px;font-size:11px"></div></section>
+`
+
+// passengersJS fills the list every 5 seconds. A click on a flight lists
+// its bookings, and the buttons pull the reaccommodate lever for it.
+const passengersJS = `let paxOpen=null;
+async function pax(){
+  let d; try{ const r=await fetch("/carrier/"+CODE+"/reaccom"); if(!r.ok) return; d=await r.json(); }catch(e){ return; }
+  const fl=d.flights||[]; $("#paxsec").hidden=!fl.length; if(!fl.length) return;
+  $("#paxn").textContent="· "+d.moved+" of the "+d.seats+" passengers in our own book have another flight, "+d.left+" have none · policy: "+d.policy;
+  const how=b=>Object.entries(b||{}).sort((a,c)=>c[1]-a[1]).map(([k,v])=>v+" "+k).join(", ")||"—";
+  const mine=!!token;
+  $("#pax").innerHTML=fl.map(f=>"<tr class='"+(f.left?"late":"")+"'><td><a href='#' onclick='paxShow(\""+f.flight+"\",\""+f.board+"\");return false'>"+f.flight+"</a></td><td>"+f.board+"–"+f.off+"</td><td>"+mmz(f.dep_min)+"</td><td>"+f.seats+" in "+f.bookings+" bookings</td><td>"+f.moved+"</td><td class='wrap'>"+esc(how(f.by_kind))+"</td><td>"+(f.working?"working…":f.left)+"</td><td>"+f.elsewhere+"</td><td>"+esc(f.policy)+"</td><td>"+(d.policies||[]).map(p=>"<button "+(mine?"":"disabled title='take the seat to use the levers' ")+"onclick='paxTry(\""+f.flight+"\",\""+f.board+"\",\""+p+"\")'>"+p+"</button>").join(" ")+"</td></tr>").join("");
+  if(paxOpen) paxShow(paxOpen.flight, paxOpen.board);
+}
+async function paxShow(flight, board){
+  paxOpen={flight,board}; let f; try{ const r=await fetch("/carrier/"+CODE+"/reaccom?flight="+encodeURIComponent(flight)+"&board="+encodeURIComponent(board)); if(!r.ok){ $("#paxlist").textContent=""; return; } f=await r.json(); }catch(e){ return; }
+  $("#paxlist").innerHTML="<b>"+esc(f.flight)+" "+esc(f.board)+"–"+esc(f.off)+"</b>, each booking, the ones with no seat first:<br>"+(f.list||[]).slice(0,200).map(m=>esc(m.locator)+" · "+m.seats+" in "+esc(m.class||"?")+" → "+(m.left?"<span style='color:var(--warn)'>"+esc(m.left)+"</span>":esc(m.kind)+": "+esc((m.to||[]).join(", ")))).join("<br>");
+}
+async function paxTry(flight, board, policy){ const {ok,d}=await post("/carrier/"+CODE+"/act",{kind:"reaccommodate",flight,board,policy}); if(!ok) alert(d.error||"the world did not answer"); setTimeout(pax, 800); }
+pax(); setInterval(pax, 5000);
+`

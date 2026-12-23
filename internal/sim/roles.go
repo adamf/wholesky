@@ -1191,6 +1191,7 @@ func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 			return nil, fmt.Errorf("start carrier %s: %w", c.Designator, err)
 		}
 		t.SetDay(s.BookingDate)
+		s.wireReaccommodation(t)
 		s.Tenants[c.Designator] = t
 		s.Fleet.Add(ctx, c.Designator, c.Name, fleet.KindCarrier,
 			c.Format, c.Transport, c.Hub, len(s.Flights[c.Designator]), t.Store, tenantBus)

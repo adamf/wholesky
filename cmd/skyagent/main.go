@@ -197,6 +197,19 @@ type turnArgs struct {
 	Board   string `json:"board" jsonschema:"boarding point IATA code of the departure"`
 }
 
+type reaccomArgs struct {
+	Carrier string `json:"carrier,omitempty"`
+	Flight  string `json:"flight,omitempty" jsonschema:"a cancelled flight, e.g. BA0117, for each of its bookings; every cancelled flight with its counts when omitted"`
+	Board   string `json:"board,omitempty" jsonschema:"boarding point IATA code of the cancelled flight"`
+}
+
+type reaccommodateArgs struct {
+	Carrier string `json:"carrier,omitempty"`
+	Policy  string `json:"policy" jsonschema:"own, partners or any"`
+	Flight  string `json:"flight,omitempty" jsonschema:"a cancelled flight to try again under the policy; the policy stands for the cancellations to come when omitted"`
+	Board   string `json:"board,omitempty" jsonschema:"boarding point IATA code of the cancelled flight"`
+}
+
 // compactEconomy drops the list of tails from the economy view: a large
 // carrier has hundreds, and the totals by type say what an agent needs.
 func compactEconomy(v map[string]any) map[string]any {
@@ -711,6 +724,38 @@ func newServer(s *seat) *mcp.Server {
 				return nil, nil, err
 			}
 			return money(compactNOC(out)), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "reaccommodation", Description: "What became of the passengers of your cancelled flights. With no flight: your policy, and each cancelled flight of the day with the bookings and seats your own book held on it, the seats moved (by_kind: own flight, own connection, partner, other airline, each also with tomorrow), the seats still on the cancelled flight (left), and the seats that a distribution system holds and moves itself (elsewhere). With a flight: each booking, the ones left behind first, with the flights the party now holds or why it has none. A passenger who is left has no seat anywhere under the policy: try the flight again with reaccommodate."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a reaccomArgs) (*mcp.CallToolResult, any, error) {
+			code, err := s.carrier(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			path := "/carrier/" + code + "/reaccom"
+			if a.Flight != "" {
+				path += "?flight=" + url.QueryEscape(a.Flight) + "&board=" + url.QueryEscape(a.Board)
+			}
+			out, err := s.call(ctx, "GET", path, nil)
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(out), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "reaccommodate", Description: "Say how far you go to carry the passengers of a cancelled flight. own: your own flights, direct or over a connection, today and then tomorrow. partners: and then your joint venture, codeshare and alliance partners (the default). any: and then every other carrier. With a flight, the passengers still on that cancelled flight are tried again under the policy now. With no flight, the policy stands for the cancellations to come. A seat on another carrier is that carrier's revenue. Read reaccommodation for the result. It is the reaccommodate lever of act."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a reaccommodateArgs) (*mcp.CallToolResult, any, error) {
+			code, err := s.carrier(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			body := map[string]any{"kind": "reaccommodate", "policy": a.Policy}
+			if a.Flight != "" {
+				body["flight"], body["board"] = a.Flight, a.Board
+			}
+			out, err := s.call(ctx, "POST", "/carrier/"+code+"/act", body)
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(out), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "project", Description: "Project what a disruption will cost: the forecast (or real forecasts, or events you describe) played through the day many times under each policy, with the expected cost, the median, the 95th percentile, and each policy's difference from the first with its 95% interval. With sensitivity, the uncertainties that move the cost most and the expected, bad and severe cases. Takes seconds."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a projectArgs) (*mcp.CallToolResult, any, error) {

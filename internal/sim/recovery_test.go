@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"sort"
 	"strings"
 	"testing"
@@ -302,6 +303,22 @@ func TestADayWorkedAgainIsTheSameDay(t *testing.T) {
 		}
 		if _, _, sum := p.Picture(); sum != built {
 			t.Errorf("after the day was worked again at %d its summary is %+v, and it was %+v", now, sum, built)
+		}
+	}
+}
+
+// The world's own server passes on every part of the world. A request
+// goes to the lobby's cache, and the cache hands it to the world. A part
+// of the world that the cache does not pass on answers 404 in a running
+// world and 200 in a test that asks the world itself. That happened to
+// the list of aircraft and to the list of a cancelled flight's
+// passengers, on the day each was written.
+func TestTheWorldsServerPassesEveryPartOn(t *testing.T) {
+	world, cache := reflect.TypeOf(seatWorld{}), reflect.TypeOf(&lobbyCache{})
+	for i := 0; i < world.NumMethod(); i++ {
+		name := world.Method(i).Name
+		if _, ok := cache.MethodByName(name); !ok {
+			t.Errorf("the world answers %s and the lobby's cache does not pass it on", name)
 		}
 	}
 }

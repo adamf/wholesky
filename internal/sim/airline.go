@@ -621,6 +621,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 	if result, done, err := w.actRecovery(code, a); done {
 		return result, err
 	}
+	if result, done, err := w.actPassengers(code, a); done {
+		return result, err
+	}
 	if a.Kind == "channel" {
 		return s.setChannel(code, a.Choice, a.Unit, a.Count)
 	}
@@ -1173,6 +1176,15 @@ func (c *lobbyCache) Project(ctx context.Context, code string, req json.RawMessa
 func (c *lobbyCache) Aircraft(code string) (any, bool) {
 	if f, ok := c.inner.(airline.Fleet); ok {
 		return f.Aircraft(code)
+	}
+	return nil, false
+}
+
+// Reaccommodation passes the list of a cancelled flight's passengers
+// through.
+func (c *lobbyCache) Reaccommodation(code, flight, board string) (any, bool) {
+	if p, ok := c.inner.(airline.Passengers); ok {
+		return p.Reaccommodation(code, flight, board)
 	}
 	return nil, false
 }

@@ -68,7 +68,7 @@ func TestABriefNamesTheDepartmentsOfItsFocus(t *testing.T) {
 	for _, n := range names {
 		have[n] = true
 	}
-	for _, tool := range []string{"world", "run", "carrier_state", "take_seat", "set_department", "wait", "decide", "note", "flights", "crew", "noc", "rm", "rm_flight", "rm_whatif", "act", "weather", "project", "release_seat"} {
+	for _, tool := range []string{"world", "run", "carrier_state", "take_seat", "set_department", "wait", "decide", "note", "flights", "crew", "noc", "rm", "rm_flight", "rm_whatif", "act", "weather", "project", "reaccommodation", "reaccommodate", "release_seat"} {
 		if !have[tool] {
 			t.Errorf("the briefs name the tool %s, which the model does not have", tool)
 		}

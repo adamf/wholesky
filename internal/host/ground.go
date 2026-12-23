@@ -221,6 +221,11 @@ func (t *Tenant) CancelFlight(ctx context.Context, f world.Flight, day time.Time
 	// closed, to passengers whom nobody would move: the queue of bookings
 	// to move was made when the cancellation went out.
 	t.sales(f, day, "UN")
+	// The passengers in the carrier's own book are moved from here. The
+	// airport has heard, so the cancellation is final.
+	if r := t.desk(); r != nil {
+		t.enqueueReaccom(r, f, day, reason, "")
+	}
 	c, err := t.DCS.CancelFlight(ctx, key, reason)
 	if errors.Is(err, dcs.ErrFlightNotFound) || errors.Is(err, dcs.ErrFlightClosed) {
 		return nil
@@ -593,6 +598,7 @@ func (t *Tenant) NewDay() {
 	lifted := t.cancelled
 	t.cancelled = map[string]cancelMark{}
 	t.groundMu.Unlock()
+	t.resetReaccom()
 	t.missedMu.Lock()
 	t.missed = map[string]Missed{}
 	t.denied = nil

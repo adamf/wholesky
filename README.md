@@ -724,21 +724,27 @@ Here is what works. `go test ./...` proves it on every run.
 - The bar of the globe prices the sky. It shows what every ticket on an
   aircraft now in the air was sold for, and the total of the day's
   purchases.
-- The irregular operations (irops) engines of the distribution systems
-  handle cancellations. When a flight is cancelled, by chaos or by the
-  record, the engines work the schedule-change queue as a desk does:
-  - They try the next flights over the same city pair: own metal first,
-    then the codeshares that the carrier markets under its own number,
-    then joint venture partners, codeshare partners, the alliance, and
-    last any other carrier.
-  - They use free sale where the cache offers it and send a request to the
-    carrier where it does not. They wait for each request until the
-    carrier answers.
-  - A confirmed seat drops the dead leg, with a sell and a cancel on the
-    wire. A waitlist is kept and named. A refusal comes off the record.
+- The irregular operations (irops) engines handle cancellations. When a
+  flight is cancelled, by chaos, by a seat or by the record, the
+  carrier's own reservation system moves the passengers in its own book,
+  and each distribution system moves the bookings that it holds:
+  - A passenger is moved for the rest of the trip: over the carrier's own
+    flight, then 2 of its flights that connect, then tomorrow, then a
+    partner (joint venture, codeshare, alliance), and then any other
+    carrier when the carrier's policy allows it. A flight that the
+    carrier markets under its own number is its own.
+  - A seat on the carrier's own flight is decided by its own inventory. A
+    seat on another carrier is requested over the link, and the engine
+    waits until the carrier answers.
+  - Every leg of the new way is held before the old legs are cancelled,
+    with a sell and a cancel on the wire. A leg that is refused or
+    waitlisted comes off the record.
   - Meanwhile, the airport offloads the passengers who had checked in and
     pulls their bags.
-  - Passengers that no flight can carry stay on the queue for a person.
+  - Passengers that no flight can carry stay on the queue for a person,
+    and on the carrier's list of the passengers who are left.
+    [docs/run-a-carrier.md](docs/run-a-carrier.md) has the order, the
+    policy and the list.
 - The connecting passengers of another airline are through-checked over
   interline through check-in (IATCI). Of all connections, one in four is
   interline. The onward seat is on the manifest.

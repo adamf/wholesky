@@ -1,0 +1,91 @@
+package airline
+
+import (
+	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"testing"
+)
+
+// movers is a world that moves passengers: 1 carrier with 1 cancelled
+// flight.
+type movers struct{ plain }
+
+func (movers) Reaccommodation(carrier, flight, board string) (any, bool) {
+	switch {
+	case carrier != "UA":
+		return nil, false
+	case flight == "":
+		return map[string]any{"carrier": "UA", "cancelled": 1}, true
+	case flight == "UA0117" && board == "ORD":
+		return map[string]any{"flight": "UA0117", "left": 4}, true
+	}
+	return nil, false
+}
+
+// plain is a world with nothing optional.
+type plain struct{}
+
+func (plain) Carriers() []CarrierInfo                             { return nil }
+func (plain) Flights(string) []FlightState                        { return nil }
+func (plain) Score(string) Scorecard                              { return Scorecard{} }
+func (plain) Act(context.Context, string, Action) (string, error) { return "", nil }
+func (plain) Clock() (float64, int)                               { return 0, 0 }
+
+// What became of a cancelled flight's passengers is the carrier's to
+// read: its list, or one flight with a board point. A flight that is not
+// on the list, a carrier that is not here, and a world that moves no
+// passengers each answer 404 and say which.
+func TestTheReaccommodationOfACarrierIsServed(t *testing.T) {
+	get := func(w World, path string) (int, map[string]any) {
+		mux := http.NewServeMux()
+		(&Server{World: w, Reg: New(0)}).Routes(mux)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, path, nil))
+		var body map[string]any
+		json.Unmarshal(rec.Body.Bytes(), &body) //nolint:errcheck
+		return rec.Code, body
+	}
+	if code, body := get(movers{}, "/carrier/ua/reaccom"); code != 200 || body["cancelled"] != float64(1) {
+		t.Errorf("the carrier's list: %d %v", code, body)
+	}
+	if code, body := get(movers{}, "/carrier/UA/reaccom?flight=UA0117&board=ORD"); code != 200 || body["left"] != float64(4) {
+		t.Errorf("one flight: %d %v", code, body)
+	}
+	for path, want := range map[string]string{
+		"/carrier/UA/reaccom?flight=UA0200&board=ORD": "UA0200 from ORD is not a cancelled flight of UA today",
+		"/carrier/DL/reaccom":                         "DL moves no passengers here",
+	} {
+		if code, body := get(movers{}, path); code != 404 || body["error"] != want {
+			t.Errorf("GET %s: %d %v, want 404 %q", path, code, body, want)
+		}
+	}
+	if code, body := get(plain{}, "/carrier/UA/reaccom"); code != 404 || body["error"] != "this world moves no passengers" {
+		t.Errorf("a world that moves no passengers: %d %v", code, body)
+	}
+}
+
+// The carrier's page has the list of cancelled flights, asks the world
+// for it, and pulls the reaccommodate lever from it.
+func TestTheCarriersPageListsTheCancelledFlights(t *testing.T) {
+	mux := http.NewServeMux()
+	(&Server{}).Routes(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ops/UA", nil))
+	page := rec.Body.String()
+	for _, want := range []string{`<section class="wide" id="paxsec" hidden>`, `fetch("/carrier/"+CODE+"/reaccom")`, `{kind:"reaccommodate",flight,board,policy}`, `pax(); setInterval(pax, 5000);`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page has no %q", want)
+		}
+	}
+	// The lever is one of the operations department's.
+	found := false
+	for _, a := range Actions {
+		found = found || (a.Kind == "reaccommodate" && a.Department == "ops")
+	}
+	if !found {
+		t.Error("the operations department has no reaccommodate lever")
+	}
+}

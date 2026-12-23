@@ -325,6 +325,45 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   announcement when the announcement began. On the test runner, 2 of 209
   cancelled flights were not yet closed for sale at the count. The test
   now waits for the count to hold.
+- **Only the bookings that a distribution system held were moved off a
+  cancelled flight.** The day's fill writes its bookings to the carrier's
+  own book, and nothing moved those: on a filled day a cancelled flight
+  kept nearly all its passengers and its sold count. The owner asked for
+  this on 23 December 2026. The carrier's own reservation system now
+  moves them when the airport hears of the cancellation, with jetway's
+  `irops.Reaccommodate`. A test cancels the 6 fullest flights of a
+  carrier in the compiled world of 4, at 85 % full. Of the 1,175
+  passengers in the carrier's book, 517 went to another flight of the
+  pair the same day, 237 over a connection the same day, 419 to the
+  next day, and 2 were left. Each cancelled flight counts as sold the
+  passengers who are left on it and no more.
+  [run-a-carrier.md](run-a-carrier.md) has the order and the policy.
+- **A passenger who was to connect was moved 1 leg at a time.** The
+  cancelled leg went to the next flight of its pair, and the leg onward
+  stayed, also when the passenger could no longer reach it. A passenger
+  is now moved for the rest of the trip, over a connection when no
+  flight of the pair has room, and the leg onward that the new way does
+  not use is cancelled. The distribution systems' engines use the same
+  ways.
+- **A flight tomorrow took every passenger.** Tomorrow's bookings are
+  written at midnight, so every flight tomorrow was empty to a passenger
+  who was moved today. A flight tomorrow now has the seats that the same
+  flight had empty at midnight today.
+- **A passenger whom a distribution system moved stayed counted on the
+  cancelled flight at the airline.** The system asked the carrier for
+  the new leg with its own locator and not the carrier's. The carrier
+  opened a second record for the leg. The cancellation of the old leg
+  named the second record, the carrier logged an unknown segment, and
+  the seat on the cancelled flight stayed sold. With that fixed, a
+  carrier that speaks EDIFACT answered the request for the new leg with
+  NO for the old one, and the system read the held seat as refused. Both
+  are fixed in jetway (the version of the merge), each with a test in
+  both dialects.
+- **A world of some of a schedule's carriers asked the others for
+  seats.** A recorded schedule has the flights of every carrier of the
+  day, and a world flies some of them. A distribution system of a world
+  of 2 carriers logged that it had no link to UA or to YV. The ways for
+  a passenger now have the flights of the world's own carriers only.
 
 - **A cancelled flight's later legs flew.** The plan passed a late
   aircraft's delay down its legs, and after a cancelled leg it started
@@ -411,10 +450,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: cancellations and recovery
 
-- **Only bookings that a distribution system holds are reprotected.**
-  The seats sold before the day are in the carrier's book alone. Nobody
-  moves those passengers, and the cancelled flight keeps its sold count.
-  Reported by 2 reviewers.
 - **The ground timetable follows the schedule and not the delay.** A
   flight 2 hours late closes its door at its scheduled time. A cancel
   after that leaves it closed with its passengers boarded. Reported by 2
@@ -436,6 +471,22 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **Volunteers and denials go by passenger and not by party.** Reported.
 - **Rush bags can go on a cancelled flight.** The bag office's files
   outlive the day's counts. Reported.
+- **A passenger whom the carrier moves keeps the old ticket.** The
+  carrier's own system does not reissue it, and its coupon names the
+  cancelled flight. A distribution system reissues the tickets of the
+  passengers that it moves. The agency that sold a booking before the
+  day is told nothing. Traced.
+- **A party is moved whole or stays.** A party of 4 does not take the 3
+  seats of the next flight. No system divides a booking. Traced.
+- **The marketing carrier's copy of a codeshare booking is not moved.**
+  The operator moves the passenger in its own book, and the copy under
+  the marketing carrier's number stays on the cancelled flight. Traced
+  in the code, and not in a test.
+- **The airport's own draw of who connects does not read the move.** A
+  passenger who is moved off a flight onward is off its name list. The
+  airport still draws 14 in 100 of a flight's passengers as connecting,
+  and those do not come when the flight they are drawn from is
+  cancelled. See the first item of this section.
 
 ## Open: selling
 
@@ -444,6 +495,12 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   not go to a rival. The day's own travellers compare every carrier.
   This is the largest difference from an airline's market, and
   [revenue-management.md](revenue-management.md) lists the others.
+- **A world of some of a schedule's carriers sells the others'
+  flights.** The day's travellers compare every carrier of the schedule
+  in a market. In a world that flies 2 of them, a traveller who chooses
+  another carrier's flight is asked for at a carrier that has no link.
+  The sale fails with a warning: 52 in half a day of the recorded world
+  with 2 carriers. Seen on 23 December 2026.
 - **On the day, a class that its record would close is on sale.** The
   window's last time frame closes a class whose passengers would have
   paid more. The day's own selling opens every class with room. The

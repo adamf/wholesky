@@ -241,6 +241,7 @@ func (s *Server) operationsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /carrier/{carrier}/turn", s.turn)
 	mux.HandleFunc("GET /carrier/{carrier}/finance", s.finance)
 	mux.HandleFunc("GET /carrier/{carrier}/growth", s.growth)
+	mux.HandleFunc("GET /carrier/{carrier}/reaccom", s.reaccommodation)
 }
 
 func (s *Server) crew(w http.ResponseWriter, r *http.Request) {

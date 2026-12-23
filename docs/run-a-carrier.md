@@ -82,6 +82,66 @@ system must handle.
 | `standby` at a base (`board`, `count`) | Standby crews come in at a crew base for the rest of the day. The roster staffs every pending crew cancellation again. |
 | `noc` (`policy`) | The operations centre acts on its forecast now: thins the schedule ahead of the weather, or brings in standby crews. |
 | `respond` (`unit`, `choice`) | The carrier answers a union's open proposal: accept, counter or refuse. |
+| `reaccommodate` (`policy`, optionally `flight` and `board`) | The carrier says how far it goes to carry the passengers of a cancelled flight: `own`, `partners` or `any`. With a flight, the passengers still on that cancelled flight are tried again under the policy. With no flight, the policy stands for the cancellations to come. See the section below. |
+
+## The passengers of a cancelled flight
+
+When the airport hears that a flight is cancelled, the carrier's own
+reservation system moves the passengers in its own book. Nearly every
+passenger of a filled day is in that book, because the day's fill writes
+its bookings there. A distribution system moves the bookings that it
+holds a copy of, in the same way. The cancelled flight gives up the seat
+of each passenger who is moved.
+
+The passengers are moved in this order: the first cabin, then business,
+then the main cabin, the higher fare first in a cabin, and then the first
+booked. A passenger is asked for in the class that they hold, and then in
+the highest class of the cabin that they paid for. A party is moved whole
+or stays.
+
+A passenger is moved for the rest of the trip. The first way with room
+for the party is taken:
+
+1. the carrier's own flight to the destination, today
+2. 2 of its own flights that connect, today
+3. its own flight tomorrow, and then 2 that connect tomorrow
+4. a partner's flight today, and then tomorrow: joint venture, then
+   codeshare, then alliance
+5. another carrier's flight today, and then tomorrow
+
+A flight that the carrier sells under its own code is its own. A flight
+today must leave no earlier than the flight that the passenger held, and
+its check-in must be open. A connection is one that the day still makes:
+the second flight leaves, with its delay, no sooner than the station's
+minimum connecting time after the first lands, with its delay, and no
+later than 6 hours after. A passenger who was to connect off the
+cancelled flight loses the flight onward when the new way does not use
+it, and that seat goes back on sale. A flight tomorrow has the seats that
+the same flight had empty at midnight today. The world flies the same
+date again, so a passenger who is moved to tomorrow leaves the world's
+day.
+
+The policy says how far down the list the carrier goes. `own` stops after
+3. `partners` stops after 4 and is the default. `any` uses the whole
+list. A seat on another carrier is asked for over the link to that
+carrier, and is that carrier's to sell.
+
+`GET /carrier/{XX}/reaccom` is the carrier's policy and its cancelled
+flights of the day. Each flight has the bookings and the seats of the
+carrier's own book, the seats moved by the kind of way (`own flight`,
+`own connection`, `partner`, `other airline`, each also with `tomorrow`),
+the seats still on the cancelled flight (`left`), and the seats of the
+bookings that a distribution system holds (`elsewhere`). With `flight`
+and `board` it is 1 flight with each booking: the flights that the party
+now holds, or why it has none. The airline's page has the same list under
+the departures, with a button for each policy. The tools are
+`reaccommodation` and `reaccommodate`. Each pass puts a line on the tape.
+
+These are not done. The carrier's own system does not reissue the ticket
+of a passenger that it moves, and it sends no message to the agency that
+sold the booking. It does not divide a party to fit the seats. The
+marketing carrier's copy of a codeshare booking is not moved. A seat on
+another carrier moves no money.
 
 ## The scorecard
 
@@ -172,13 +232,15 @@ GET  /agencies.json                      the agencies, what each sold and what i
 GET  /carrier/{XX}/noc                   the operations centre's signals and last projection
 POST /carrier/{XX}/noc/project           {"trials", "method", "policies", "sensitivity", "scenario" | "taf" | "events"}
 POST /noc/inject                         {"kind", "airport", "in", "duration", "factor", "carrier", "rate", "flight"}
+GET  /carrier/{XX}/reaccom?flight=&board=   the cancelled flights and where their passengers went, or 1 flight with each booking
 ```
 
 **MCP**: `cmd/skyagent` wraps that API as MCP tools over stdio. The tools are
 `world`, `lobby`, `take_seat`, `carrier_state`, `flights`, `inbox`, `wait`,
 `set_department`, `decide`, `act`, `note`, `tape`, `weather`, `fares`,
 `rm`, `rm_flight`, `rm_whatif`, `run`, `crew`, `crew_member`, `economy`,
-`turnaround`, `finance`, `growth`, `noc`, `project`, `inject`, `pack`,
+`turnaround`, `finance`, `growth`, `noc`, `project`, `inject`,
+`reaccommodation`, `reaccommodate`, `pack`,
 `claim`, `unclaim`, `register_node` and `release_seat`. `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures. The
 descriptions of `act` and `set_department` are made from the world's

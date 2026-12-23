@@ -21,6 +21,7 @@ import (
 	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/jetway/pkg/store"
 
+	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -137,8 +138,14 @@ func (s *Sim) startIROPS(ctx context.Context, g *GDSNode, every time.Duration, l
 	eng := &irops.Engine{
 		Gateway: g.GW, Store: g.Store, Queues: g.GW.Queues,
 		Schedule: irops.ScheduleFunc(s.alternatives),
-		By:       "irops-" + strings.ToLower(g.Designator),
-		Log:      log,
+		// The rest of the trip, over a connection when no flight of the
+		// pair has room (reaccom.go). The engine then uses these and
+		// not the flights of Schedule.
+		Routes:     irops.RouterFunc(s.routings),
+		Departed:   s.segmentDeparted,
+		ClassOrder: host.ReaccomClasses,
+		By:         "irops-" + strings.ToLower(g.Designator),
+		Log:        log,
 		// Full flights are the normal case on a filled day: ask the carriers
 		// for what the cache does not offer on free sale, and give each
 		// answer the time a real link takes.
