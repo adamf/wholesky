@@ -1,6 +1,6 @@
 # Show it to an airline
 
-This is a 15-minute walk through a world for people who work at an
+This is an 18-minute walk through a world for people who work at an
 airline. It says what to start, what to open and in what order, and
 what to answer when they ask what is real.
 
@@ -62,7 +62,19 @@ of 360 times is flown at 60 to 130 times in the busy hours.
    top of each page shows an open decision. Set operations control to
    manual too: it sends you each delay of 90 minutes or more, and you
    set that size on the page.
-6. **People and models**, 2 minutes. Open *Runs*. Type the key `demo`. Start a run of 1 day, scored by margin.
+6. **A cancellation**, 3 minutes. On the *Airline* tab, cancel a flight
+   that leaves in some hours and whose aircraft has more legs after it.
+   The answer names the aircraft, the airport where it stays, and the
+   later legs that now have no aircraft. The *Operations centre* tab
+   lists the aircraft as out of place. The *Airline* tab has a new
+   section: where the passengers of the cancelled flight went, on a
+   later flight, over a connection or tomorrow, and how many are left.
+   Then recover the line: ferry the aircraft, or swap it with one of
+   its type that is at the station. A swap gives the legs an aircraft
+   and not a crew: when the crew is at the other airport too, position
+   a reserve crew from a crew base. Each lever answers with what now
+   flies and how late.
+7. **People and models**, 2 minutes. Open *Runs*. Type the key `demo`. Start a run of 1 day, scored by margin.
    A run that is scored against autopilot needs a whole day on
    autopilot before it. In a terminal, seat a model in another
    carrier:
@@ -117,6 +129,7 @@ Say these before they do. Each is in
   network carriers and 36 % for Southwest. This day is the busiest of
   the year, and each carrier pays for its staff and its overheads at a
   rate from Form 41 for 2019.
-- A cancelled flight does not stop the aircraft's later flights.
-- The seats sold before the day are moved to another flight only when a
-  distribution system holds the booking.
+- An airline on autopilot does not recover a line. It cancels the legs
+  that have no aircraft, and a person or a model must swap or ferry.
+- A passenger whom the airline moves keeps the old ticket: the airline's
+  own system does not reissue it.
