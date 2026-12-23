@@ -55,15 +55,23 @@ func own(pf *Flight, r Flight) (dep, arr int) {
 
 // standing is a leg's delay without the chain down its tail. On a day
 // that is not a record it is the leg's own delay or its slot's,
-// whichever is longer. On a recorded day it is the record's, with what
-// was added to the leg's own and what each regulation with a slot list
-// holds it for. A reserve callout is on top where no roster works it.
+// whichever is longer, and the leg lands as much less late as it makes
+// up of its own delay in the air. On a recorded day it is the record's,
+// with what was added to the leg's own and what each regulation with a
+// slot list holds it for. A reserve callout is on top where no roster
+// works it.
+//
+// A line that is worked again with nothing changed must come out as it
+// was. Until 23 December 2026 a leg that was worked again landed as late
+// as it left: the minutes that it made up in the air were lost, the legs
+// after it left later, and working every line of a day of 103,688
+// flights again changed 4,945 of them.
 func (p *Plan) standing(f world.Flight, pf *Flight) (dep, arr int) {
 	key := Key(f)
 	r, ok := p.rec[key]
 	if !ok {
 		dep = max(pf.Own, pf.ATFM)
-		arr = dep
+		arr = max(pf.Own-pf.Recover, pf.ATFM)
 	} else {
 		dep, arr = own(pf, r)
 		for i := range p.Regulations {

@@ -129,14 +129,23 @@ type dutyState struct {
 	layover bool
 	// short counts the flight attendants the duty flies without, seats
 	// blocked.
-	short   int
-	fleet   Fleet
-	base    string
+	short int
+	fleet Fleet
+	base  string
+	// reliefs are the callouts on the duty, in the order they were made.
+	reliefs []relief
 	pay     int64
 	premium int64
 	perDiem int64
 	hotel   int64
 	dirty   bool
+}
+
+// relief is one callout: the reserves that took a duty over part way,
+// the members they relieved, and when the reserves reported.
+type relief struct {
+	got, out []int32
+	report   time.Time
 }
 
 // Roster is one carrier's crew.
@@ -583,6 +592,14 @@ func (w *Workforce) Assign(d dayplan.DutyRef) (bool, string) {
 	}
 	id := d.ID()
 	if old, ok := r.duties[id]; ok {
+		// A duty keeps the crew that it was given. Until 23 December 2026
+		// a line that was worked again was staffed again from its first
+		// leg: the crews of duties that had flown changed, and so did the
+		// crews of every duty that the next member in turn would have
+		// had.
+		if len(old.crew) > 0 {
+			return true, ""
+		}
 		r.free(old)
 	}
 	block, length := dutySpan(d.Duty)
@@ -731,6 +748,18 @@ func (w *Workforce) Check(d dayplan.DutyRef) crew.Verdict {
 // must be a crew base, of the same fleet and position and legal for the
 // rest of the duty. All of them or none.
 func (w *Workforce) Reserve(d dayplan.DutyRef, station string) bool {
+	return w.relieve(d, station)
+}
+
+// Position implements dayplan.Staff: the same, with reserves on call at
+// another crew base, who ride a flight to the station. d carries the
+// duty from the time they report for that flight.
+func (w *Workforce) Position(d dayplan.DutyRef, base string) bool {
+	return w.relieve(d, base)
+}
+
+// relieve replaces members of a duty with reserves on call at a crew base.
+func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	r := w.roster(d.Carrier)
@@ -738,11 +767,15 @@ func (w *Workforce) Reserve(d dayplan.DutyRef, station string) bool {
 		return false
 	}
 	ds, ok := r.duties[d.ID()]
-	if !ok || !r.IsBase(station) {
+	if !ok || !r.IsBase(base) {
 		return false
 	}
-	failing := ds.failing
-	if len(failing) == 0 {
+	failing := append([]int32(nil), ds.failing...)
+	switch {
+	case d.Whole:
+		// Nobody of the crew is at the station.
+		failing = append([]int32(nil), ds.crew...)
+	case len(failing) == 0:
 		for _, i := range ds.crew {
 			if r.Members[i].Group != FlightAttendant {
 				failing = append(failing, i)
@@ -753,13 +786,10 @@ func (w *Workforce) Reserve(d dayplan.DutyRef, station string) bool {
 	for _, i := range failing {
 		g := r.Members[i].Group
 		found := int32(-1)
-		k := poolKey{station, ds.fleet, g, true}
+		k := poolKey{base, ds.fleet, g, true}
 		for _, j := range r.pools[k] {
 			m := &r.Members[j]
-			if m.called || m.duty != "" || (m.sick && !m.short) || !(m.line.On(w.dayN) || m.Standby) {
-				continue
-			}
-			if m.sick {
+			if m.called || m.duty != "" || m.sick || !(m.line.On(w.dayN) || m.Standby) {
 				continue
 			}
 			if !w.legal(m, d, true).Legal {
@@ -796,27 +826,58 @@ func (w *Workforce) Reserve(d dayplan.DutyRef, station string) bool {
 	}
 	ds.crew = append(keep, got...)
 	ds.called = append(ds.called, got...)
+	ds.reliefs = append(ds.reliefs, relief{got: got, out: failing, report: d.Duty.Report})
 	ds.failing = nil
 	ds.dirty = true
 	return true
 }
 
-// Release implements dayplan.Staff.
-func (w *Workforce) Release(carrier, tail string) {
+// without is a list with some members taken out.
+func without(list, out []int32) []int32 {
+	keep := list[:0]
+	for _, i := range list {
+		gone := false
+		for _, j := range out {
+			gone = gone || i == j
+		}
+		if !gone {
+			keep = append(keep, i)
+		}
+	}
+	return keep
+}
+
+// Rewind implements dayplan.Staff: the callouts on a duty after the first
+// keep of them are forgotten. The reserves go back on call, and the
+// members they relieved go back on the duty. The plan then works the
+// duty's legs that are still to come, and calls a reserve again where one
+// is needed. The crew that Assign named is not changed.
+func (w *Workforce) Rewind(d dayplan.DutyRef, keep int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.rosters[carrier]
+	r := w.rosters[d.Carrier]
 	if r == nil {
 		return
 	}
-	key := carrier + "/" + tail
-	for _, id := range r.byTail[key] {
-		if ds, ok := r.duties[id]; ok {
-			r.free(ds)
-			delete(r.duties, id)
-		}
+	ds, ok := r.duties[d.ID()]
+	if !ok || len(ds.reliefs) <= keep {
+		return
 	}
-	delete(r.byTail, key)
+	for n := len(ds.reliefs) - 1; n >= keep; n-- {
+		rl := ds.reliefs[n]
+		for _, j := range rl.got {
+			r.Members[j].called, r.Members[j].duty = false, ""
+		}
+		ds.crew, ds.called = without(ds.crew, rl.got), without(ds.called, rl.got)
+		for _, j := range rl.out {
+			r.Members[j].relieve = false
+		}
+		ds.off = without(ds.off, rl.out)
+		ds.crew = append(ds.crew, rl.out...)
+	}
+	ds.reliefs = ds.reliefs[:keep]
+	ds.failing = nil
+	ds.dirty = true
 }
 
 // AddStandby brings members in for the day at a base: volunteers on a day
@@ -956,6 +1017,59 @@ func (w *Workforce) SetSickRate(carrier string, rate float64, seed string) {
 		m.sick = draw(m.ID, seed, "sickout") < rate
 		m.short = m.sick && draw(m.ID, seed, "short") < shortNotice
 	}
+}
+
+// SickCalls draws sick calls while the day runs, at a share of the
+// carrier's crews, and returns how many called. Only a member who has not
+// reported can call in sick: a member who is flying, or who has flown,
+// is not asked. A member with a duty still to come calls at report, and
+// the plan finds the call when it works that duty. A reserve who calls
+// is off the list of reserves. The plan must work the carrier's lines
+// again for the calls to bite.
+//
+// Until 23 December 2026 a sick-out added to a day drew every member
+// again, the ones in the air too, and the plan then staffed each line
+// again from its first leg. Flights that had landed became cancelled.
+func (w *Workforce) SickCalls(carrier string, rate float64, seed string, now time.Time) int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := w.roster(carrier)
+	if r == nil {
+		return 0
+	}
+	// When each member with a duty reports, or reported.
+	report := map[int32]time.Time{}
+	for _, ds := range r.duties {
+		for _, i := range ds.crew {
+			report[i] = ds.sched.Duty.Report
+		}
+		for _, i := range ds.off {
+			// Relieved: the member reported, or is sick already.
+			report[i] = time.Time{}
+		}
+		for _, rl := range ds.reliefs {
+			for _, i := range rl.got {
+				report[i] = rl.report
+			}
+		}
+	}
+	n := 0
+	for i := range r.Members {
+		m := &r.Members[i]
+		if m.sick {
+			continue
+		}
+		at, onDuty := report[int32(i)]
+		if onDuty && !at.After(now) {
+			continue
+		}
+		if draw(m.ID, seed, "sickout") >= rate {
+			continue
+		}
+		m.sick, m.short = true, onDuty
+		n++
+	}
+	return n
 }
 
 // CrewOf names the crew on a duty: position and employee number.

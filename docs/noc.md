@@ -82,11 +82,13 @@ three ways:
 
 A pilot who cannot fly needs a reserve. The reserve must be on call at
 the station, the station must be a crew base, and the reserve must be
-legal for the rest of the duty. The flight then leaves 90 minutes later.
-Away from a base, no reserve can reach the aircraft, and the flight is
-cancelled for crew. A flight attendant who calls in sick at report does
-not stop the flight while another flight attendant is aboard. The flight
-goes one short with seats blocked.
+legal for the rest of the duty. The flight then leaves 90 minutes later,
+and the legs after it wait for the aircraft as they do after any late
+leg. Away from a base, no reserve is at the station. The flight is
+cancelled for crew, unless a seat positions a reserve there (see
+[Recovery by hand](#recovery-by-hand)). A flight attendant who calls in
+sick at report does not stop the flight while another flight attendant is
+aboard. The flight goes one short with seats blocked.
 
 Most sick calls come the evening before and keep the member off the
 roster. One sick call in 12 comes at report. The share of members who
@@ -101,6 +103,43 @@ Part 117's Table C, the augmented crew's limits by rest facility, is not
 transcribed in jetway. A long-haul duty is therefore checked against the
 cumulative limits and the rest rules only.
 
+### Where the aircraft and the crews are
+
+The plan works each aircraft's legs in the order of departure, and keeps
+where the aircraft is and where each crew is.
+
+- **A cancelled flight's aircraft stays where it is.** The aircraft's
+  next leg leaves from another airport, in most cases. That leg has no
+  aircraft, and the plan cancels it with the reason `no aircraft: N123
+  is at ORD`. So is each leg after it, until the aircraft's legs come
+  back to where it is. On the compiled sky of 103,688 flights, the day's
+  crew cancellations are about 340, and they leave about 400 more legs
+  with no aircraft.
+- **A crew stays with its leg that did not fly.** The crew of a
+  cancelled leg is at the airport where that leg began. When its next
+  leg begins at another airport, that leg needs a reserve at its
+  station, and the reserve takes every position: the pilots' and the
+  cabin's.
+- **What has left has left.** When something changes in the day, the
+  plan works again only the legs whose time of departure is still to
+  come. A flight that has left keeps its fate and its crew, and so does
+  a cancellation that the world has heard. A duty that has begun keeps
+  the crew that the roster named. A duty that has not begun keeps its
+  crew too: the roster names a crew for a duty once.
+- **A day that is worked again with nothing changed is the same day.**
+  A test works every line of a compiled world again at 5 times of the
+  day, and no flight changes.
+- **The record of a recorded day is trusted.** Where the record cancels
+  a leg and flies the aircraft's next one, the airline got the aircraft
+  there. Where a tail's legs in the record do not join, which is 1 pair
+  of legs in 5 on the day of 26 November 2025, the plan takes the gap
+  for a positioning flight that the record does not have. Only a
+  cancellation that somebody adds to the day leaves an aircraft behind.
+
+A cancellation that the plan makes is not final until the world hears
+it, 2 hours before the flight was to leave. Until then the plan works it
+out again each time the day changes, and a seat can get the flight back.
+
 ### A new day
 
 The world flies the same date again and again. At each day wrap the
@@ -109,8 +148,10 @@ lines on by one day. It draws the sick calls again. The plan then works
 the day out again from the schedule and staffs it afresh. Hours flown
 yesterday therefore count against today's limits, and a long day can
 leave a pilot unable to fly an early duty the next morning. Seats'
-cancellations, injected weather and standby crews belong to the day on
-which they happened, and they do not carry over.
+cancellations, injected weather, standby crews, swaps, ferries and
+positioned crews belong to the day on which they happened, and they do
+not carry over: each aircraft begins the new day where the schedule has
+it.
 
 ## The agreements
 
@@ -221,10 +262,15 @@ policies:
 
 - **absorb**: fly the schedule and take the delays.
 - **thin 15%** and **thin 30%**: cancel that share of the carrier's
-  arrivals into the weather, in its window, now. The cheapest arrivals go
-  first, each with the same aircraft's next departure out. The flights
-  that still operate get the slots, and the cancellations are announced
-  with every message a cancellation sends.
+  arrivals into the weather that are still on the ground, in its window,
+  now. An arrival is cancelled as a round trip that leaves its aircraft
+  where the aircraft's next leg begins: with the leg out of the airport
+  before it, when that leg has not left, or with the leg straight back
+  after it. The round trips go first, and among them the cheapest. An
+  arrival that is no part of a round trip goes with the aircraft's next
+  departure out, and the plan cancels the legs after it that have no
+  aircraft. The flights that still operate get the slots, and the
+  cancellations are announced with every message a cancellation sends.
 - **standby crews**: bring in 2 standby crews at each crew base under the
   weather. A standby crew is a set of volunteers on a day off, paid half
   again to sit reserve.
@@ -350,6 +396,58 @@ airports every half hour. It adds the weather that they forecast, when
 more likely than not, to the day as each forecast is issued. This is
 meaningful at `-warp 1`, when the world's clock is the real one.
 
+## Recovery by hand
+
+A seat has 3 levers for a leg that has no aircraft or no crew. Each is a
+kind of `POST /carrier/<code>/act`, and the Airline tab has a form for
+each. `GET /carrier/<code>/aircraft` lists every aircraft: its type,
+where it is, its next legs, the legs that it cannot reach, and whether
+it has no more legs today.
+
+| Lever | What it does |
+| --- | --- |
+| `swap` (`flight` and `board`, or `tail`; `with`, a tail or a flight; `with_board`) | The 2 aircraft take each other's legs that have not left. The crews stay with their legs. The aircraft must be of 1 type: the crews are qualified on it, and the cabin that was sold is the cabin that flies. |
+| `ferry` (`flight` and `board`, or `tail` and `to`; `minutes`) | The aircraft flies empty to where the leg begins, or to the airport `to`. It leaves 45 minutes from now, or in `minutes` when that is more, and takes the shortest block time that the schedule has over the pair. The leg waits for it. |
+| `position` (`flight`, `board`, `from`) | A reserve crew from a crew base rides one of the carrier's flights to the station of a flight that is cancelled for crew. The reserve must be able to report an hour before that flight, and the first flight to land is taken. The flight leaves 30 minutes after the crew lands, or at its own time when that is later. |
+
+A swap does not ask where the 2 aircraft are. An aircraft that is not
+where its new leg begins does not fly that leg, and the answer of the
+lever says so. A swap alone can make the day worse. The common recovery
+is a swap and a ferry together: an aircraft that is at the station takes
+the stranded legs now, and the aircraft that was left behind is ferried
+in to fly that aircraft's later legs.
+
+The crew that is with an aircraft flies its ferry: the crew of the leg
+that did not fly. That crew is at the aircraft from the time its leg was
+to leave, so a ferry leaves no earlier than that. The ferry is a leg of
+the crew's duty and counts against its limits. When the crew cannot fly
+it within the limits, a reserve at the station takes the duty over from
+the ferry, 90 minutes later. With no crew at the aircraft, the ferry
+does not fly, and the lever says why.
+
+A positioned reserve is on duty from the report for the flight that it
+rides, as 14 CFR 117.3 counts a deadhead before a flight segment. It
+does not count the ride as flight time.
+
+A ferry sends a movement message when it leaves and when it lands, with
+nobody on board. The scorecard has a line for ferry flights: the fuel,
+the maintenance, the airports and the airspace of a flight with nobody
+on it, from the minute it leaves.
+
+When a cancellation leaves legs with no aircraft, the answer of the
+`cancel` lever names them, and the operations seat gets a decision:
+cancel them, ferry the aircraft, or swap with an aircraft of the type
+that is at the station, the ones with no more legs today first. The
+default is to cancel. While the decision is open, the cancellations are
+not announced. The crew decision, 150 minutes before a flight that is
+cancelled for crew, has a third choice away from a crew base: position a
+reserve, with the flight that it rides and the time the flight then
+leaves.
+
+The numbers of this section are the world's: 45 minutes of notice for a
+ferry, 30 minutes on the ground before one, and 30 minutes from the
+arrival of a positioned crew to its departure.
+
 ## Adding events
 
 `POST /noc/inject` adds an event to the running day:
@@ -405,15 +503,16 @@ link secret, has no limit.
 | --- | --- |
 | `GET /carrier/<code>/crew` | the roster: headcount by base, fleet and position, the agreements, the costs so far, the pilots nearest a limit |
 | `GET /carrier/<code>/crew/<id>` | one member: the last 28 days and the time left under each limit |
-| `GET /carrier/<code>/noc` | the operations centre's signals and its last projection |
+| `GET /carrier/<code>/noc` | the operations centre's signals and its last projection, with the aircraft that are out of place and the day's ferries |
+| `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach |
 | `POST /carrier/<code>/noc/project` | a projection: `trials`, `method`, `policies`, `sensitivity`, and a `scenario`, real forecasts (`taf`) or `events` added to the forecast |
 | `POST /noc/inject` | an event added to the day |
 | `GET /noc/<code>` | the operations centre's page |
 
-The levers gain `standby` (`board`, `count`), `noc` (`policy`) and
-`respond` (`unit`, `choice`). The departments gain `noc` and `labour`.
-`cmd/skyagent` has the tools `crew`, `crew_member`, `noc`, `project` and
-`inject`.
+The levers gain `standby` (`board`, `count`), `noc` (`policy`),
+`respond` (`unit`, `choice`), `swap`, `ferry` and `position`. The
+departments gain `noc` and `labour`. `cmd/skyagent` has the tools `crew`,
+`crew_member`, `noc`, `aircraft`, `project` and `inject`.
 
 `cmd/skynoc` runs a projection offline against a compiled world, without
 a running sky:
@@ -435,12 +534,19 @@ laptop.
 
 - Pairings across days. A duty away from a base is a layover crew from
   the hub, and the roster does not build the trip that brought it there.
-- Deadheads to bring a reserve to an outstation.
+- A crew that is left without its leg does not take another crew's
+  legs. It flies a ferry, or the later legs of its own duty that begin
+  where it is.
+- A positioned crew rides only the carrier's own flights, and it does
+  not take a seat from a passenger.
+- An autopilot that recovers. A carrier that nobody runs cancels the
+  legs that have no aircraft. It does not swap or ferry.
+- A ferry files no flight plan, takes no slot and is not on the globe.
+- A swap between 2 types, with the cabin sold on one and flown on the
+  other.
 - Monthly guarantees, line value and overtime above it.
 - Crew regimes other than Part 117 and Part 121, starting with EASA
   ORO.FTL.
 - Ground staff by name. Stations have staffing costs, not rosters.
 - Maintenance crews, dispatchers and the operations centre's own staff.
 - Arrival rates by runway configuration for the real forecasts.
-- Recovery that swaps aircraft between tails, which a real operations
-  centre does before it cancels.

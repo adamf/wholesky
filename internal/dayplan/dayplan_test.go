@@ -260,7 +260,7 @@ func TestReplanChainsASeatsRetimeDownTheTail(t *testing.T) {
 	}
 	// The seat retimes the first leg by ninety minutes.
 	p.Update(m.Flights[0], func(pf *Flight) { pf.Own, pf.DepDelay, pf.ArrDelay = 90, 90, 90 })
-	changed := p.Replan(m, "UA", "N1")
+	changed := p.Replan(m, "UA", "N1", -1)
 	if two := p.Of(m.Flights[1]); two.LateAircraft != 70 || two.DepDelay != 70 {
 		t.Errorf("second leg after the retime: %+v", two)
 	}
@@ -273,7 +273,7 @@ func TestReplanChainsASeatsRetimeDownTheTail(t *testing.T) {
 	m.Carriers[0].Hub = "LAX"
 	p = Build(m, day, func(world.Flight, time.Time) (int, int) { return 0, 0 })
 	p.Update(m.Flights[3], func(pf *Flight) { pf.Own, pf.DepDelay, pf.ArrDelay = 420, 420, 420 })
-	changed = p.Replan(m, "UA", "N1")
+	changed = p.Replan(m, "UA", "N1", -1)
 	five := p.Of(m.Flights[4])
 	if !five.Cancelled || !strings.HasPrefix(five.Reason, "crew") {
 		t.Errorf("fifth leg after the fourth's retime: %+v", five)

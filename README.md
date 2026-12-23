@@ -514,6 +514,7 @@ deadline, the simulator applies the default. Examples of decisions are:
 
 - Announce this delay, or hold it.
 - Cancel this flight whose crew cannot fly it, or bring in a standby crew.
+- Cancel these legs that have no aircraft, ferry the aircraft, or swap it.
 - Take this slot, or ask for a better one.
 - Rush these bags, or hold them.
 - Absorb the weather forecast for your hub, thin the schedule ahead of it,
@@ -522,7 +523,7 @@ deadline, the simulator applies the default. Examples of decisions are:
 
 The levers are cancel, retime, substitute, close a class, move the fares,
 hedge fuel, change the channels, order a new service, REA, reserves,
-standby crews, the
+standby crews, a tail swap, a ferry flight, a positioned crew, the
 operations centre's policy, and the answer to a union. Each lever goes out on the wire as the message that the
 airline industry uses. The scorecard uses the same formula for every
 carrier. It counts revenue, costs from public data on fuel, aircraft,

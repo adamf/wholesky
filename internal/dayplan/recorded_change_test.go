@@ -125,7 +125,7 @@ func TestAGroundStopAddedToARecordedDayHoldsTheFlightsOnTheGround(t *testing.T) 
 func TestARecordedTailWorkedAgainKeepsTheRecord(t *testing.T) {
 	m := recordedHub()
 	p := Build(m, recordDay, nil)
-	if changed := p.Replan(m, "BB", "N9"); len(changed) != 0 {
+	if changed := p.Replan(m, "BB", "N9", -1); len(changed) != 0 {
 		t.Errorf("nothing changed on the tail, and %d legs were reported as changed", len(changed))
 	}
 	if a := p.Of(find(t, m, "BB", "0020")); a.DepDelay != 40 || a.ArrDelay != 45 {
@@ -290,7 +290,7 @@ func TestADutyThatTheRecordFlewOverTheLimitsIsNotCancelled(t *testing.T) {
 	// The fourth leg is retimed to 430 late, 10 more than the record, and
 	// the tail is worked again.
 	p.Update(m.Flights[3], func(pf *Flight) { pf.Own, pf.DepDelay, pf.ArrDelay = 430, 430, 430 })
-	p.Replan(m, "UA", "N1")
+	p.Replan(m, "UA", "N1", -1)
 	if four := p.Of(m.Flights[3]); four.Cancelled || four.DepDelay != 430 || four.ArrDelay != 430 {
 		t.Errorf("the fourth leg after its retime: %+v", four)
 	}

@@ -22,6 +22,31 @@ type Operations interface {
 	Project(ctx context.Context, carrier string, req json.RawMessage) (any, error)
 }
 
+// Fleet is what a world that keeps the day's plan tells about a carrier's
+// aircraft: where each one is, what it is still to fly, the legs that it
+// cannot reach, and the day's ferry flights.
+type Fleet interface {
+	Aircraft(carrier string) (any, bool)
+}
+
+func (s *Server) aircraft(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	code := strings.ToUpper(r.PathValue("carrier"))
+	f, ok := s.view().(Fleet)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("this world keeps no plan of the day"))
+		return
+	}
+	v, ok := f.Aircraft(code)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("no aircraft of %s here", code))
+		return
+	}
+	writeJSON(w, v)
+}
+
 // Economics is what a world with an economy tells about a carrier's
 // money: its fuel and fleet, and what an aircraft does on the ground
 // before a departure.
@@ -205,6 +230,7 @@ func (s *Server) operationsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /carrier/{carrier}/crew", s.crew)
 	mux.HandleFunc("GET /carrier/{carrier}/crew/{id}", s.crewMember)
 	mux.HandleFunc("GET /carrier/{carrier}/noc", s.nocState)
+	mux.HandleFunc("GET /carrier/{carrier}/aircraft", s.aircraft)
 	mux.HandleFunc("POST /carrier/{carrier}/noc/project", s.nocProject)
 	mux.HandleFunc("GET /noc/{carrier}", s.nocPage)
 	mux.HandleFunc("GET /carrier/{carrier}/rm", s.rm)

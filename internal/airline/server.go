@@ -209,6 +209,12 @@ type Action struct {
 	Unit   string `json:"unit,omitempty"`
 	Choice string `json:"choice,omitempty"`
 	Policy string `json:"policy,omitempty"`
+	// Tail names an aircraft for a swap or a ferry, in place of a flight
+	// that it is to fly. With is the other aircraft of a swap, as a tail
+	// or as a flight, and WithBoard that flight's boarding point.
+	Tail      string `json:"tail,omitempty"`
+	With      string `json:"with,omitempty"`
+	WithBoard string `json:"with_board,omitempty"`
 	// Protect, Overbook and Floor are a revenue management strategy: the
 	// lean on the seats held back for higher fares, the lean on the
 	// bookings taken over the seats, and the lowest class sold. A field
@@ -277,6 +283,12 @@ var Actions = []ActionInfo{
 		[]Field{fFlight, fBoard}, false},
 	{"reserves", "crew", "Call reserves for a flight", "flight, board", "call a reserve crew for a flight whose crew has timed out, instead of cancelling the flight. The flight must leave a crew base",
 		[]Field{fFlight, fBoard}, false},
+	{"swap", "ops", "Swap 2 aircraft", "flight and board (or tail), with, optionally with_board", "give 2 aircraft of one type each other's remaining legs: the aircraft that was to fly the flight (or the tail) and the other, which with names as a tail or as a flight (with_board is that flight's boarding point). The crews stay with their legs. An aircraft that is not where its new leg begins does not fly it: read aircraft first, and ferry what a swap leaves in the wrong place",
+		[]Field{{Name: "flight", Label: "flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true}, {Name: "tail", Label: "or tail", Hint: "N12345", Optional: true}, {Name: "with", Label: "with tail or flight", Hint: "N67890"}, {Name: "with_board", Label: "that flight's from", Hint: "ORD", Optional: true}}, false},
+	{"ferry", "ops", "Ferry an aircraft", "flight and board, or tail and to; optionally minutes", "fly an aircraft empty to where a leg needs it: the aircraft of the flight goes to the flight's boarding point, or the tail goes to the airport to. It leaves 45 minutes from now, or in minutes when that is more, with the crew that is with it, or a reserve crew at a crew base. The leg waits for it. A cancelled flight leaves its aircraft where it is, and a ferry is how the aircraft gets to its next leg",
+		[]Field{{Name: "flight", Label: "for flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true}, {Name: "tail", Label: "or tail", Hint: "N12345", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}, {Name: "minutes", Label: "leaves in minutes", Hint: "45", Type: "number", Optional: true}}, false},
+	{"position", "crew", "Position a reserve crew", "flight, board, optionally from", "send a reserve crew from a crew base to the station of a flight that is cancelled for crew, on one of the carrier's own flights there. from names the crew base, and the first flight to land is taken when it is not given. The flight waits for the crew and 30 minutes more",
+		[]Field{fFlight, fBoard, {Name: "from", Label: "crew base", Hint: "ORD", Optional: true}}, false},
 	{"hedge", "treasury", "Hedge fuel", "policy, count, minutes", "fix the price of fuel: policy is swap, cap or collar, count the per cent of the fuel to cover, minutes the days it runs (180 when not given)",
 		[]Field{{Name: "policy", Label: "kind", Type: "select", Options: []string{"swap", "cap", "collar"}}, {Name: "count", Label: "per cent of the fuel", Hint: "30", Type: "number"}, {Name: "minutes", Label: "days", Hint: "180", Type: "number", Optional: true}}, false},
 	{"channel", "sales", "Change a channel", "choice, unit, count", "change how the carrier sells. choice is the lever and unit the channel (ota, tmc or agency) where the lever needs one: leave or join a channel, surcharge it by count cents, pay it an override of count hundredths of a percent, webonly (count 1 keeps the lowest fares to the carrier's own site), directfirst (count 1 holds the last seats of each class for its own channels and gives up the full-content deal), fullcontent (count 1 takes the deal back), connect (count 1 offers agencies a direct connection)",

@@ -13,9 +13,10 @@ import (
 type Policy struct {
 	Name string `json:"name"`
 	// Thin is the share of the carrier's flights into the disruption, in
-	// its window, cancelled ahead of time with the aircraft's turn back
-	// out: the slots left go to the flights that still operate, and the
-	// crews and aircraft stay where tomorrow needs them.
+	// its window, cancelled ahead of time with the other leg of the
+	// aircraft's round trip: the slots left go to the flights that still
+	// operate, and the aircraft and its crew stay where their next leg
+	// begins.
 	Thin float64 `json:"thin,omitempty"`
 	// Standby is how many standby crews to bring in at each crew base the
 	// disruption touches, or at the hub when it touches none.
@@ -49,8 +50,17 @@ func PolicyByName(name string) (Policy, bool) {
 // Cancellations are the flights the policy cancels ahead of the day,
 // chosen once against the forecast's median: the desk thins against what
 // it expects, not what will happen. An event less likely than not is not
-// thinned for. The cheapest inbound legs go first, each with the same
-// aircraft's next departure out of the airport within three hours.
+// thinned for.
+//
+// A cancelled flight leaves its aircraft where it is, so an arrival is
+// thinned as a round trip that leaves the aircraft where its next leg
+// begins. Where the aircraft came out from the airport for this arrival
+// (W-X-W), and that leg has not left, the 2 legs go and the aircraft
+// stays at W. Where it goes straight back (X-W-X), the 2 legs go and it
+// stays at X. An arrival that is neither goes with the aircraft's next
+// departure out of the airport within 3 hours, and the legs after it have
+// no aircraft: the plan cancels them, and the projection counts them.
+// The round trips go first, and among them the cheapest.
 func (p Policy) Cancellations(m *Model, sc Scenario) map[string]string {
 	out := map[string]string{}
 	if p.Thin <= 0 {
@@ -102,29 +112,59 @@ func (p Policy) Cancellations(m *Model, sc Scenario) map[string]string {
 	for _, legs := range byTail {
 		sort.Slice(legs, func(i, j int) bool { return legs[i].DepMin < legs[j].DepMin })
 	}
+	// trip is what goes with an arrival: the legs, what they earn, and
+	// whether the aircraft is left where its next leg begins.
+	type trip struct {
+		legs  []world.Flight
+		worth int64
+		whole bool
+	}
+	tripOf := func(f world.Flight) trip {
+		legs := byTail[f.Tail]
+		at := -1
+		for i, g := range legs {
+			if dayplan.Key(g) == dayplan.Key(f) {
+				at = i
+			}
+		}
+		t := trip{legs: []world.Flight{f}, worth: revenue(f)}
+		if at < 0 {
+			return t
+		}
+		if at > 0 {
+			if out := legs[at-1]; out.From == f.To && out.To == f.From && out.DepMin > m.Now {
+				return trip{legs: []world.Flight{out, f}, worth: revenue(out) + revenue(f), whole: true}
+			}
+		}
+		for _, g := range legs[at+1:] {
+			if g.From == f.To && g.DepMin > f.ArrMin && g.DepMin <= f.ArrMin+180 {
+				return trip{legs: []world.Flight{f, g}, worth: revenue(f) + revenue(g), whole: g.To == f.From}
+			}
+		}
+		return t
+	}
 	for _, w := range ws {
-		var in []world.Flight
+		var in []trip
 		for _, f := range m.flights {
-			if f.To == w.airport && f.ArrMin >= w.start && f.ArrMin < w.end {
-				in = append(in, f)
+			// An arrival that has left is in the air, and is not thinned.
+			if f.To == w.airport && f.ArrMin >= w.start && f.ArrMin < w.end && f.DepMin > m.Now {
+				in = append(in, tripOf(f))
 			}
 		}
 		sort.Slice(in, func(i, j int) bool {
-			ri, rj := revenue(in[i]), revenue(in[j])
-			if ri != rj {
-				return ri < rj
+			if in[i].whole != in[j].whole {
+				return in[i].whole
 			}
-			return dayplan.Key(in[i]) < dayplan.Key(in[j])
+			if in[i].worth != in[j].worth {
+				return in[i].worth < in[j].worth
+			}
+			return dayplan.Key(in[i].legs[0]) < dayplan.Key(in[j].legs[0])
 		})
 		n := int(math.Ceil(float64(len(in)) * p.Thin))
 		reason := fmt.Sprintf("noc: thinned ahead of the disruption at %s", w.airport)
-		for _, f := range in[:min(n, len(in))] {
-			out[dayplan.Key(f)] = reason
-			for _, g := range byTail[f.Tail] {
-				if g.From == w.airport && g.DepMin > f.ArrMin && g.DepMin <= f.ArrMin+180 {
-					out[dayplan.Key(g)] = reason
-					break
-				}
+		for _, t := range in[:min(n, len(in))] {
+			for _, g := range t.legs {
+				out[dayplan.Key(g)] = reason
 			}
 		}
 	}

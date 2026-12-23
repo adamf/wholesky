@@ -390,7 +390,7 @@ func (p *Plan) Release(m *world.Manifest, f world.Flight, now int) []Change {
 	p.settle(f)
 	changes := p.apply(moved, before)
 	p.mu.Unlock()
-	p.replanTails(m, changes)
+	p.replanTails(m, changes, now)
 	return changes
 }
 
@@ -435,7 +435,7 @@ func (p *Plan) Ready(m *world.Manifest, f world.Flight, now int) []Change {
 	}
 	changes := p.apply(moved, before)
 	p.mu.Unlock()
-	p.replanTails(m, changes)
+	p.replanTails(m, changes, now)
 	return changes
 }
 
@@ -500,7 +500,7 @@ func (p *Plan) apply(moved []world.Flight, before map[string]Flight) []Change {
 }
 
 // replanTails works the day again down each tail whose leg moved.
-func (p *Plan) replanTails(m *world.Manifest, changes []Change) {
+func (p *Plan) replanTails(m *world.Manifest, changes []Change, now int) {
 	done := map[string]bool{}
 	for _, c := range changes {
 		f := c.Flight
@@ -508,7 +508,7 @@ func (p *Plan) replanTails(m *world.Manifest, changes []Change) {
 			continue
 		}
 		done[f.Carrier+"/"+f.Tail] = true
-		p.Replan(m, f.Carrier, f.Tail)
+		p.Replan(m, f.Carrier, f.Tail, now)
 	}
 }
 

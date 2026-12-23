@@ -324,3 +324,82 @@ func TestAProjectionCopiesTheWorldsCrewsOnce(t *testing.T) {
 		t.Error("the model's crews were replaced by a copy")
 	}
 }
+
+// Thinning cancels round trips, and leaves each aircraft where its next
+// leg begins. A cancelled flight's aircraft stays where it is. The storm
+// is at JFK in the afternoon, and each B6 aircraft flies out of JFK and
+// back. For an arrival into the storm the policy cancels the leg out of
+// JFK with it: the aircraft waits at JFK. In the day played with those
+// cancellations, no later leg is without an aircraft.
+//
+// Until 23 December 2026 the policy cancelled an arrival and the
+// aircraft's next departure out of JFK. With the aircraft left at Boston
+// or Chicago, every later leg of its day had none.
+func TestThinningLeavesEachAircraftWhereItsNextLegBegins(t *testing.T) {
+	w := hubWorld()
+	m := &Model{World: w, Carrier: "B6", Day: day}
+	d := Policy{Name: "thin 30%", Thin: 0.3}.Decide(m, storm())
+	if len(d.Cancel) == 0 || len(d.Cancel)%2 != 0 {
+		t.Fatalf("%d flights thinned, want pairs", len(d.Cancel))
+	}
+	byKey := map[string]world.Flight{}
+	for _, f := range w.Flights {
+		byKey[dayplan.Key(f)] = f
+	}
+	out, back := 0, 0
+	for k := range d.Cancel {
+		switch f := byKey[k]; {
+		case f.From == "JFK":
+			out++
+		case f.To == "JFK":
+			back++
+		}
+	}
+	if out != back {
+		t.Errorf("%d legs out of JFK and %d into it were thinned, want as many of each", out, back)
+	}
+	p := dayplan.BuildWith(w, day, nil, dayplan.Options{Calm: true, Cancel: d.Cancel})
+	for _, f := range w.Flights {
+		if a := p.Of(f); a.NoAircraft() {
+			t.Errorf("%s%s %s-%s: %s", f.Carrier, f.Number, f.From, f.To, a.Reason)
+		}
+	}
+	if p.Summary.Cancelled != len(d.Cancel) {
+		t.Errorf("%d flights cancelled in the day played, and %d were thinned", p.Summary.Cancelled, len(d.Cancel))
+	}
+	// At 1400 the legs out of JFK for the first arrivals of the storm have
+	// left. A policy decided then cancels none of them.
+	m.Now = 14 * 60
+	for k := range (Policy{Name: "thin 30%", Thin: 0.3}).Decide(m, storm()).Cancel {
+		if f := byKey[k]; f.DepMin <= m.Now {
+			t.Errorf("a policy decided at 1400 cancels %s%s, which left at %d", f.Carrier, f.Number, f.DepMin)
+		}
+	}
+}
+
+// A round trip is thinned before a flight that would leave its aircraft
+// in the wrong place, also when the round trip earns more. 2 arrivals are
+// due into the storm at JFK. N1 flies JFK-BOS-JFK with 150 seats a leg.
+// N2 comes in from Chicago with 100 seats and goes on to Boston. Half of
+// the arrivals are thinned, which is 1: the round trip of N1, and N2
+// flies.
+func TestARoundTripIsThinnedFirst(t *testing.T) {
+	w := &world.Manifest{
+		Airports: []world.Airport{
+			{IATA: "JFK", ICAO: "KJFK", Country: "United States", Lat: 40.64, Lon: -73.78},
+			{IATA: "BOS", ICAO: "KBOS", Country: "United States", Lat: 42.36, Lon: -71.01},
+			{IATA: "ORD", ICAO: "KORD", Country: "United States", Lat: 41.98, Lon: -87.90},
+		},
+		Carriers: []world.Carrier{{Designator: "B6", Hub: "JFK", Country: "United States"}},
+		Flights: []world.Flight{
+			{Carrier: "B6", Number: "0001", From: "JFK", To: "BOS", DepMin: 12*60 + 30, ArrMin: 13*60 + 45, Seats: 150, Tail: "N1"},
+			{Carrier: "B6", Number: "0002", From: "BOS", To: "JFK", DepMin: 14*60 + 30, ArrMin: 15*60 + 50, Seats: 150, Tail: "N1"},
+			{Carrier: "B6", Number: "0011", From: "ORD", To: "JFK", DepMin: 13 * 60, ArrMin: 15*60 + 20, Seats: 100, Tail: "N2"},
+			{Carrier: "B6", Number: "0012", From: "JFK", To: "BOS", DepMin: 16 * 60, ArrMin: 17*60 + 15, Seats: 100, Tail: "N2"},
+		},
+	}
+	d := Policy{Name: "thin half", Thin: 0.5}.Decide(&Model{World: w, Carrier: "B6", Day: day}, storm())
+	if len(d.Cancel) != 2 || d.Cancel[dayplan.Key(w.Flights[0])] == "" || d.Cancel[dayplan.Key(w.Flights[1])] == "" {
+		t.Errorf("thinned %v, want the 2 legs of N1's round trip", d.Cancel)
+	}
+}

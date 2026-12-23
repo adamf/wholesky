@@ -199,7 +199,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 		fate := w.s.fate.Of(f)
 		booked, seats := w.booked(f)
 		st := airline.FlightState{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), ETD: hhmm(f.DepMin + fate.DepDelay), STA: hhmm(f.ArrMin + fate.ArrDelay),
-			DelayMin: fate.DepDelay, Status: w.flightStatus(f, fate, pos), Tail: f.Tail, Type: f.Equipment, Seats: seats, Booked: booked,
+			DelayMin: fate.DepDelay, Status: w.flightStatus(f, fate, pos), Tail: w.s.reg(f), Type: f.Equipment, Seats: seats, Booked: booked,
 			Revenue: w.s.legRevenue(f)}
 		st.Delay, st.Crew = fateLines(fate)
 		if w.s.Workforce != nil && fate.Duty > 0 {
@@ -361,6 +361,15 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		tr := t.Tracing()
 		sc.Bags.Mishandled = tr.AHL
 		sc.Costs["bags"] += int64(tr.AHL) * costPerMishandledBag
+	}
+	// A ferry that has left: the fuel, the maintenance, the airports and
+	// the airspace of a flight with nobody on it.
+	if w.s.fate != nil {
+		for _, fe := range w.s.fate.Ferries(code) {
+			if fe.Failed == "" && fe.Out > 0 && float64(fe.Out) <= pos {
+				sc.Costs["ferry flights"] += w.s.ferryCost(code, fe.Aircraft, fe.From, fe.To, fe.In-fe.Out)
+			}
+		}
 	}
 	// What the selling cost: the distribution systems' booking fees, the
 	// commissions and overrides paid to sellers, and the carrier's own
@@ -609,6 +618,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 	if result, done, err := w.actRevenue(code, a); done {
 		return result, err
 	}
+	if result, done, err := w.actRecovery(code, a); done {
+		return result, err
+	}
 	if a.Kind == "channel" {
 		return s.setChannel(code, a.Choice, a.Unit, a.Count)
 	}
@@ -648,8 +660,21 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		}
 		s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, reason, "A" })
 		s.announceCancellation(ctx, t, f, day, reason)
-		s.replan(f)
-		return "cancelled: ASM CNL to distribution, the airport told, the flight plan withdrawn", nil
+		changed := s.replan(f)
+		res := "cancelled: ASM CNL to distribution, the airport told, the flight plan withdrawn"
+		// The aircraft stays where it is, and the legs that it cannot
+		// reach have none.
+		var stranded []string
+		for _, g := range changed {
+			if s.fate.Of(g).NoAircraft() {
+				stranded = append(stranded, flightName(g)+" "+hhmm(g.DepMin))
+			}
+		}
+		if len(stranded) > 0 {
+			res += fmt.Sprintf(". %s stays at %s, and %d later legs have no aircraft: %s. Swap or ferry to keep them, or they are cancelled 2 hours before each leaves", s.reg(f), f.From, len(stranded), strings.Join(stranded, ", "))
+			s.askStranded(context.WithoutCancel(ctx), changed)
+		}
+		return res, nil
 	case "retime":
 		if a.Minutes <= 0 {
 			return "", fmt.Errorf("a retime needs minutes")
@@ -720,24 +745,37 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 // replan works a tail's day again after a seat changed one of its legs,
 // and tells the seat what else changed: the flights that are now later
 // because the aircraft is, and the ones whose crew now times out.
-func (s *Sim) replan(f world.Flight) {
+func (s *Sim) replan(f world.Flight) []world.Flight {
 	if f.Tail == "" || s.fate == nil {
-		return
+		return nil
 	}
-	changed := s.fate.Replan(s.Manifest, f.Carrier, f.Tail)
+	changed := s.fate.Replan(s.Manifest, f.Carrier, f.Tail, s.minute())
 	for _, g := range changed {
 		if g.Number == f.Number && g.From == f.From {
 			continue
 		}
 		fate := s.fate.Of(g)
 		text := fmt.Sprintf("%s%s %s-%s now leaves %s (+%d) because the aircraft does", g.Carrier, strings.TrimLeft(g.Number, "0"), g.From, g.To, hhmm(g.DepMin+fate.DepDelay), fate.DepDelay)
-		if fate.Cancelled {
+		switch {
+		case fate.NoAircraft():
+			text = fmt.Sprintf("%s%s %s-%s: %s -- cancelled unless the aircraft is ferried or swapped", g.Carrier, strings.TrimLeft(g.Number, "0"), g.From, g.To, fate.Reason)
+		case fate.Cancelled:
 			text = fmt.Sprintf("%s%s %s-%s: %s -- cancelled unless reserves are called", g.Carrier, strings.TrimLeft(g.Number, "0"), g.From, g.To, fate.Reason)
 		}
 		if s.Airline != nil {
 			s.Airline.Emit(g.Carrier, "incident", text, map[string]any{"flight": g.Carrier + g.Number, "board": g.From, "delay": fate.DepDelay, "cancelled": fate.Cancelled})
 		}
 	}
+	return changed
+}
+
+// minute is the minute of the day at the present, or -1 before the world
+// has a clock.
+func (s *Sim) minute() int {
+	if s.clock == nil {
+		return -1
+	}
+	return int(s.clock.Pos(time.Now()))
 }
 
 // callStandbyReserve rescues a crew cancellation with the roster: a
@@ -748,6 +786,12 @@ func (s *Sim) callStandbyReserve(f world.Flight) (string, error) {
 	r := s.Workforce.Roster(f.Carrier)
 	if r == nil || !r.IsBase(f.From) {
 		return "", fmt.Errorf("%s is not a crew base: no reserve can reach the aircraft", f.From)
+	}
+	// A cancellation that the world has heard is final. A seat's answer
+	// can come after that moment, and it used to bring the flight back:
+	// with its passengers moved and its flight plan withdrawn.
+	if s.heard(f) {
+		return "", fmt.Errorf("too late: the cancellation of %s has been announced", flightName(f))
 	}
 	s.Workforce.AddStandby(f.Carrier, f.From, 1)
 	s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = false, "", "" })
@@ -884,17 +928,29 @@ func (s *Sim) askCrew(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 		if r.IsBase(f.From) {
 			opts = append(opts, airline.Option{Key: "reserves", Label: "bring in a standby crew (+90 min)", Cost: s.standbyCost(f)})
 			detail += " Bring in a standby crew: volunteers on a day off, paid half again; the flight leaves 90 minutes later."
+		} else if rides := s.rides(f.Carrier, f.From, "", s.minute()); len(rides) > 0 {
+			ride := rides[0]
+			leaves := max(f.DepMin+fate.DepDelay, ride.in+dayplan.PositionConnect)
+			opts = append(opts, airline.Option{Key: "position", Label: fmt.Sprintf("position a reserve crew from %s on %s (leaves %s)", ride.base, flightName(ride.on), hhmm(leaves))})
+			detail += fmt.Sprintf(" %s is no crew base. Position a reserve crew: it rides %s from %s, in at %s, and the flight leaves at %s.", f.From, flightName(ride.on), ride.base, hhmm(ride.in), hhmm(leaves))
 		} else {
-			detail += " " + f.From + " is no crew base: nobody can reach the aircraft in time."
+			detail += " " + f.From + " is no crew base, and no flight from a crew base gets there in time."
 		}
 		choice := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "crew", Flight: f.Carrier + f.Number, Board: f.From,
 			Title:   fmt.Sprintf("%s%s %s-%s: the crew cannot fly it", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To),
 			Detail:  detail,
 			Options: opts, Default: "cancel"})
-		if choice == "reserves" {
+		switch choice {
+		case "reserves":
 			if res, err := s.callStandbyReserve(f); err == nil {
 				s.Airline.Emit(f.Carrier, "action", res, nil)
 			}
+		case "position":
+			res, err := s.positionCrew(f, "")
+			if err != nil {
+				res = "not done: " + err.Error()
+			}
+			s.Airline.Emit(f.Carrier, "action", res, nil)
 		}
 		return
 	}
@@ -902,7 +958,7 @@ func (s *Sim) askCrew(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 		Title:   fmt.Sprintf("%s%s %s-%s: the crew has timed out", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To),
 		Detail:  fate.Reason + ". Cancel: the default away from the base. Call reserves: the flight leaves 90 minutes later than planned, and the callout is charged to the scorecard.",
 		Options: []airline.Option{{Key: "cancel", Label: "cancel the flight"}, {Key: "reserves", Label: "call reserves (+90 min)", Cost: costPerReserveCall}}, Default: "cancel"})
-	if choice == "reserves" {
+	if choice == "reserves" && !s.heard(f) {
 		s.fate.Update(f, func(pf *dayplan.Flight) {
 			pf.Cancelled, pf.Reason, pf.Code = false, "", ""
 			pf.Reserve = true
@@ -1111,6 +1167,14 @@ func (c *lobbyCache) Project(ctx context.Context, code string, req json.RawMessa
 		return o.Project(ctx, code, req)
 	}
 	return nil, fmt.Errorf("this world has no operations centres")
+}
+
+// Aircraft passes the list of a carrier's aircraft through.
+func (c *lobbyCache) Aircraft(code string) (any, bool) {
+	if f, ok := c.inner.(airline.Fleet); ok {
+		return f.Aircraft(code)
+	}
+	return nil, false
 }
 
 // The revenue management desk, as the seats' server asks for it.

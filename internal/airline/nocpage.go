@@ -31,6 +31,11 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <h2 style="margin-top:12px">Regulations on your flights</h2><table><thead><tr><th>regulation</th><th>window</th><th>rate</th><th>cause</th><th>flights</th><th>delay</th></tr></thead><tbody id="regs"></tbody></table>
 <p class="muted" id="live"></p></section>
 
+<section class="wide"><h2>Aircraft out of place</h2>
+<p class="muted" style="margin:0 0 8px">A cancelled flight leaves its aircraft where it is. These legs have no aircraft, and each is cancelled 2 hours before it leaves unless the aircraft is ferried or swapped: the levers are on the Airline tab.</p>
+<table><thead><tr><th>aircraft</th><th>type</th><th>where it is</th><th>legs with no aircraft</th><th>its next legs</th></tr></thead><tbody id="tails"></tbody></table>
+<table style="margin-top:8px"><thead><tr><th>ferry</th><th>aircraft</th><th>from</th><th>to</th><th>off</th><th>in</th><th>crew</th></tr></thead><tbody id="ferries"></tbody></table></section>
+
 <section><h2>Add an event to the day</h2>
 <p class="muted" style="margin:0 0 8px">Every operations centre it touches sees it as it would a forecast. One event per visitor per half-minute.</p>
 <div class="form">
@@ -164,7 +169,10 @@ async function state() {
   const d = $("day"); d.replaceChildren();
   tile(d, "flights", v.day.flights); tile(d, "flown", v.day.flown); tile(d, "late (>15 min)", v.day.late, v.day.late ? "bad" : "");
   tile(d, "cancelled", v.day.cancelled, v.day.cancelled ? "bad" : ""); tile(d, "of them for crew", v.day.crew_cancelled); tile(d, "slotted", v.day.slotted);
-  tile(d, "reserves called", v.day.reserves); tile(d, "on the extension", v.day.extended);
+  tile(d, "reserves called", v.day.reserves); tile(d, "on the extension", v.day.extended); tile(d, "legs with no aircraft", v.day.no_aircraft, v.day.no_aircraft ? "bad" : "");
+  rows($("tails"), v.out_of_place || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, (a.airborne ? "lands at " : "") + a.at + (a.since ? " since " + a.since : "")); cell(tr, (a.stranded || []).join(", "), "wrap"); cell(tr, (a.next || []).slice(0, 3).join(", "), "wrap"); });
+  if (!(v.out_of_place || []).length) { const tr = document.createElement("tr"); cell(tr, "every aircraft is where its next leg begins").colSpan = 5; $("tails").appendChild(tr); }
+  rows($("ferries"), v.ferries || [], (tr, f) => { cell(tr, f.carrier + f.number); cell(tr, f.aircraft); cell(tr, f.from); cell(tr, f.to); cell(tr, hm(f.out)); cell(tr, hm(f.in)); cell(tr, f.reserve ? "reserve" : "its own"); });
   rows($("wx"), v.weather || [], (tr, w) => { cell(tr, w.name); cell(tr, w.airports.join(" "), "wrap"); cell(tr, w.start + "-" + w.end); cell(tr, "×" + w.factor.toFixed(2)); cell(tr, w.state); cell(tr, w.arrivals); });
   rows($("regs"), v.regulations || [], (tr, g) => { cell(tr, g.name); cell(tr, g.window); cell(tr, g.rate); cell(tr, g.cause); cell(tr, g.flights); cell(tr, g.delay_min + "m"); });
   rows($("events"), (v.events || []).slice().reverse(), (tr, e) => cell(tr, (e.source ? e.source + ": " : "") + (e.result || e.kind), "wrap"));

@@ -454,6 +454,11 @@ type Sim struct {
 	publicSwitch string
 	announced    sync.Map
 	ledgerSeen   sync.Map
+	// askedAircraft is the legs with no aircraft that a seat was asked
+	// about, and deciding the legs whose cancellation waits for an answer
+	// (recovery.go).
+	askedAircraft sync.Map
+	deciding      sync.Map
 	// hold stops the clock while the day's books are written (hold.go).
 	hold clockHold
 	loop dayLoop
@@ -2013,7 +2018,7 @@ func (sky *skyState) overnight(s *Sim, day time.Time) {
 			}
 			depDelay, arrDelay := s.flightDelays(f, day)
 			if d := f.DepMin + depDelay; d > 24*60 {
-				sky.late[dayplan.Key(f)] = &aloft{t: t, f: f, reg: regOf(f), due: d - 24*60, depDelay: depDelay, arrDelay: arrDelay}
+				sky.late[dayplan.Key(f)] = &aloft{t: t, f: f, reg: s.reg(f), due: d - 24*60, depDelay: depDelay, arrDelay: arrDelay}
 			}
 		}
 	}
@@ -2048,8 +2053,11 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 			// carrier's own story (name lists, check-in, the door, the
 			// cancellation it announces) to the node.
 			external := s.External(code)
+			if !external {
+				s.flyFerries(ctx, t, code, day, prev, cur)
+			}
 			for _, f := range s.Flights[code] {
-				reg := regOf(f)
+				reg := s.reg(f)
 				depDelay, arrDelay := s.flightDelays(f, day)
 				fate := s.fate.Of(f)
 				closed := s.isClosed(f.From, f.To)
@@ -2090,7 +2098,8 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					// before departure, a world that starts after the
 					// moment. Left unannounced it kept its flight plan,
 					// its checked-in passengers and its slots.
-					if _, done := s.announced.Load(dayplan.Key(f)); !done {
+					_, asking := s.deciding.Load(dayplan.Key(f))
+					if _, done := s.announced.Load(dayplan.Key(f)); !done && !asking {
 						at := f.DepMin - cancelledBefore
 						if w := wrapMin(at); (w > prev && w <= cur) || (at <= prev && prev < f.DepMin+depDelay) {
 							go s.announceCancellation(ctx, t, f, day, fate.Reason)
@@ -2784,6 +2793,11 @@ var groundEvents = []groundEvent{
 		if fate := s.fate.Of(f); fate.Cancelled && strings.HasPrefix(fate.Reason, "crew") {
 			s.askCrew(ctx, f, fate)
 		}
+		// A leg whose aircraft is at another airport: the seat may ferry
+		// the aircraft or swap it.
+		if fate := s.fate.Of(f); fate.NoAircraft() {
+			s.askAircraft(ctx, f)
+		}
 		return nil
 	}},
 	{150, "check-in", func(ctx context.Context, s *Sim, t *host.Tenant, f world.Flight, day time.Time) error {
@@ -2814,7 +2828,7 @@ var groundEvents = []groundEvent{
 				pf.Cancelled, pf.Reason, pf.Code = true, "cancelled: aircraft unserviceable", "A"
 			})
 			s.announceCancellation(ctx, t, f, day, "cancelled: aircraft unserviceable")
-			s.replan(f)
+			s.askStranded(ctx, s.replan(f))
 			return nil
 		}
 		_, err := t.Substitute(ctx, f, day)

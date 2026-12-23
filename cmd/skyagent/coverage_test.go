@@ -153,6 +153,7 @@ var toolFor = map[string]string{
 	"GET /carrier/{carrier}/crew":           "crew",
 	"GET /carrier/{carrier}/crew/{id}":      "crew_member",
 	"GET /carrier/{carrier}/noc":            "noc",
+	"GET /carrier/{carrier}/aircraft":       "aircraft",
 	"POST /carrier/{carrier}/noc/project":   "project",
 	"GET /carrier/{carrier}/rm":             "rm",
 	"GET /carrier/{carrier}/rm/flight":      "rm_flight",

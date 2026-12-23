@@ -30,6 +30,15 @@ items. The owner asked for the page, and then for each item to be
 fixed. They are at the end of the fixed list, with 5 more that the
 fixes found on the way.
 
+A fifth pass on 23 December 2026 was the day's plan after a
+cancellation. The owner reported 5 faults: a cancelled flight whose
+later legs flew, a flight that got a crew and flew with no aircraft,
+standby crews that changed other crews, a sick call at midday that
+changed flights already flown, and passengers who bought before the day
+and were not moved. The owner also asked for tail swaps, ferry flights,
+positioned crews and rerouting. They are at the end of the fixed list,
+with 4 more that the fixes found.
+
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
 
@@ -317,6 +326,61 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   cancelled flights were not yet closed for sale at the count. The test
   now waits for the count to hold.
 
+- **A cancelled flight's later legs flew.** The plan passed a late
+  aircraft's delay down its legs, and after a cancelled leg it started
+  again from nothing: the next leg left on time from an airport where
+  the aircraft was not. A cancelled flight's aircraft now stays where it
+  is. A leg that it cannot reach is cancelled for `no aircraft`, and so
+  is each leg after it until the aircraft's legs come back to where it
+  is. The record of a recorded day is trusted: only a cancellation that
+  is added to the day leaves an aircraft behind. [noc.md](noc.md) has
+  the rules.
+- **A flight had a crew and no aircraft, and flew.** It is the item
+  above, seen from the crew's side. A crew now stays with its leg that
+  did not fly, too. A leg whose crew is at another airport needs a whole
+  crew of reserves at its station.
+- **Standby crews changed other crews.** When standby crews came in, the
+  plan gave back every crew of each line that it worked again and asked
+  the roster for crews afresh. The roster gives each position to the
+  next member in turn, so the second asking named other people, for the
+  duties that had flown too. A duty now keeps the crew that the roster
+  named for it. The reserves that the plan called for legs still to
+  come go back on call, and are called again where they are needed.
+- **A sick call at midday changed flights that had flown.** A sick-out
+  added to a day drew every crew member again, the ones in the air too,
+  and the plan then staffed each line again from its first leg. A flight
+  that had landed could become cancelled. Only a member who has not
+  reported can now call in sick, and the plan works only the legs whose
+  time of departure is still to come. A cancellation that the world has
+  heard stays, and a flight that has left keeps its fate.
+- **A reserve crew's 90 minutes delayed 1 leg.** The plan worked the
+  aircraft down its legs first and the crews after. The legs after a
+  callout kept their times, and could leave before their aircraft
+  landed. The plan now works a line in 1 pass, and a leg waits for an
+  aircraft that a reserve brought in late.
+- **A seat's late answer brought a cancelled flight back.** A seat
+  answers a crew decision in real time. At a fast pace the cancellation
+  had been announced before the answer came, and the answer still gave
+  the flight a standby crew: with its passengers moved and its flight
+  plan withdrawn. A cancellation that the world has heard is now final.
+- **A line that was worked again changed with nothing changed.** A
+  flight that leaves late makes up some minutes in the air. The plan
+  lost those minutes when it worked a line again, and the legs after it
+  left later. On the compiled sky, working every line again changed
+  4,945 flights of 103,688. A test now works every line of a compiled
+  world again at 5 times of the day, and nothing changes.
+- **The operations centre thinned a schedule and stranded it.** It
+  cancelled an arrival into the weather and the same aircraft's next
+  departure out. The aircraft stayed at the airport where the arrival
+  began, and every later leg of its day needed it somewhere else. It
+  now cancels round trips that leave each aircraft where its next leg
+  begins.
+- **Nothing could move an aircraft or a crew.** The world had no tail
+  swap, no ferry flight and no way to get a reserve to a station that is
+  no crew base. A seat now has the levers `swap`, `ferry` and
+  `position`, a list of where each aircraft is, and a decision when legs
+  have no aircraft.
+
 ## Open: the day and its clock
 
 - **Departures before 03:00.** Their ground story starts the evening
@@ -339,10 +403,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   clock now stops for the writing. Traced once, on 1 machine, before
   that change: the invariants check reported 1 cabin as sold 1 past its
   limit.
-- **A seat's answer is applied after its moment.** A seat asked about a
-  crew answers in real time. At a warp of 60 the cancellation has been
-  announced before the answer comes, and the answer still revives the
-  flight. Reported.
 - **The sortation system, the name list cache and the datalink match by
   flight number.** On a number with several legs, 1 leg's landing
   removes the other leg's bag tags, and an aircraft report can land on
@@ -351,20 +411,10 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: cancellations and recovery
 
-- **A cancelled leg does not stop the aircraft's later legs.** The
-  aircraft is still where the cancelled leg began, and its next leg
-  leaves from another airport on time. Only 17 % of consecutive legs are
-  an out and back. The fix needs a decision: cancel down the rotation,
-  or assume a spare aircraft. Reported.
 - **Only bookings that a distribution system holds are reprotected.**
   The seats sold before the day are in the carrier's book alone. Nobody
   moves those passengers, and the cancelled flight keeps its sold count.
   Reported by 2 reviewers.
-- **A new plan has no present.** Planning a tail again staffs its crews
-  from the first leg. A crew cancellation that was announced can come
-  back to life, and a flight in the air can become cancelled. Reported.
-- **A reserve crew's 90 minutes delay 1 leg.** The legs after it keep
-  their times. Reported.
 - **The ground timetable follows the schedule and not the delay.** A
   flight 2 hours late closes its door at its scheduled time. A cancel
   after that leaves it closed with its passengers boarded. Reported by 2

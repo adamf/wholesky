@@ -263,6 +263,9 @@ type actArgs struct {
 	Protect    *float64 `json:"protect,omitempty" jsonschema:"strategy: multiplies the seats held back for higher fares; 1 is what the flight's record sets"`
 	Overbook   *float64 `json:"overbook,omitempty" jsonschema:"strategy: multiplies the bookings authorised over the seats; 0 does not overbook, 1 is what the record sets"`
 	Floor      *string  `json:"floor,omitempty" jsonschema:"strategy: the lowest class sold; an empty string sells every class"`
+	Tail       string   `json:"tail,omitempty" jsonschema:"swap, ferry: the aircraft by its tail, in place of a flight that it is to fly"`
+	With       string   `json:"with,omitempty" jsonschema:"swap: the other aircraft, as a tail or as a flight that it is to fly"`
+	WithBoard  string   `json:"with_board,omitempty" jsonschema:"swap: the boarding point of the flight that with names"`
 }
 
 type flightsArgs struct {
@@ -684,6 +687,18 @@ func newServer(s *seat) *mcp.Server {
 				return nil, nil, err
 			}
 			return money(out), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "aircraft", Description: "Where each of the carrier's aircraft is now and what it is still to fly. A cancelled flight leaves its aircraft where it is, so the list has the aircraft that are out of place with the legs that each cannot reach (stranded: these are cancelled 2 hours before each leaves unless you act), every aircraft with its type, its airport, its next legs, and whether it is free (no more legs today), and the day's ferry flights. Read it before a swap or a ferry: a swap needs 2 aircraft of one type, and a free aircraft at the right airport is the cheapest one."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
+			code, err := s.carrier(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			out, err := s.call(ctx, "GET", "/carrier/"+code+"/aircraft", nil)
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(out), nil, nil
 		})
 	mcp.AddTool(srv, &mcp.Tool{Name: "noc", Description: "The operations centre's picture: weather forecast and in force over your stations with your arrivals in each, the regulations on your flights, the day so far (late, cancelled, reserves), the events added to the day, and the last projection."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {

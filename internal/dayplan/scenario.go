@@ -61,9 +61,15 @@ type Staff interface {
 	// remaining legs, which d carries with the callout's delay. True when
 	// one answers.
 	Reserve(d DutyRef, station string) bool
-	// Release forgets every assignment and callout on the tail, before the
-	// plan works the tail's day again.
-	Release(carrier, tail string)
+	// Rewind forgets the callouts on a duty after the first keep of them,
+	// before the plan works the duty's legs that are still to come: the
+	// reserves go back on call, and the members they relieved go back on
+	// the duty. The crew that Assign named stays.
+	Rewind(d DutyRef, keep int)
+	// Position asks for a reserve crew from a crew base to fly the duty's
+	// remaining legs, which d carries with the time the crew needs to
+	// reach the station. True when one answers.
+	Position(d DutyRef, base string) bool
 }
 
 // DutyRef is one duty as the plan hands it to the roster.
@@ -83,6 +89,9 @@ type DutyRef struct {
 	From, To string
 	// Keys are the plan's keys of every leg of the duty, cancelled or not.
 	Keys []string
+	// Whole says nobody of the duty's crew is at the station: a reserve
+	// must take every position, the cabin's too.
+	Whole bool
 }
 
 // ID names the duty on the tail, whoever flies it.
@@ -252,7 +261,7 @@ func (p *Plan) Inject(m *world.Manifest, cells []Cell, stops []GroundStop, now i
 	sort.Strings(keys)
 	for _, k := range keys {
 		f := touched[k]
-		p.Replan(m, f.Carrier, f.Tail)
+		p.Replan(m, f.Carrier, f.Tail, now)
 	}
 	var changed []world.Flight
 	p.mu.RLock()
@@ -281,5 +290,6 @@ func (p *Plan) Rebuild(m *world.Manifest, own Own) {
 	p.mu.Lock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
 	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec
+	p.ac, p.acLine, p.ferries, p.posn, p.dutiesCut = nil, nil, nil, nil, fresh.dutiesCut
 	p.mu.Unlock()
 }

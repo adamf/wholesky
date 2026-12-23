@@ -37,6 +37,9 @@ type Model struct {
 	World   *world.Manifest
 	Carrier string
 	Day     time.Time
+	// Now is the minute of the day at which a policy is decided. A flight
+	// that has left by then is not one that a policy cancels.
+	Now int
 	// Own is the world's own-delay model; nil for none.
 	Own dayplan.Own
 	// Roster is the carrier's crew as the day starts; each play staffs

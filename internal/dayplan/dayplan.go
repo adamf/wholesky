@@ -36,6 +36,9 @@ type Flight struct {
 	// carrier's), the slot's (ATFM) and the inbound aircraft's.
 	DepDelay, ArrDelay      int
 	Own, ATFM, LateAircraft int
+	// Recover is the minutes of its own delay that the flight makes up in
+	// the air: it lands that much less late than it left.
+	Recover int
 	// CTOT is the calculated take-off time the slot gave, minutes into the
 	// day, when the flight is regulated; Regulation and Cause name why.
 	CTOT       int
@@ -52,6 +55,9 @@ type Flight struct {
 	Duty     int
 	Extended bool
 	Reserve  bool
+	// Over says the duty was over the limits and flew all the same: the
+	// record of a recorded day has it so.
+	Over bool
 }
 
 // Cell is one weather system: a centre, a radius and a window during
@@ -139,9 +145,21 @@ type Plan struct {
 	rotMu  sync.Mutex
 	rotOf  *world.Manifest
 	rotAll map[string][]world.Flight
+	hubs   map[string]string
+	// ac is the aircraft that flies a leg when it is not the schedule's,
+	// and acLine is the line of each such leg. ferries are the day's
+	// positioning flights by aircraft, and posn the crews positioned for
+	// a leg. See lines.go.
+	ac, acLine map[string]string
+	ferries    map[string][]*Ferry
+	ferrySeq   int
+	posn       map[string]*Positioning
+	// dutiesCut is the duties that the schedule cuts the day into.
+	dutiesCut int
 }
 
-// Update changes one flight's fate under the lock.
+// Update changes one flight's fate under the lock, and keeps the day's
+// summary in step with it.
 func (p *Plan) Update(f world.Flight, fn func(*Flight)) bool {
 	if p == nil {
 		return false
@@ -152,7 +170,9 @@ func (p *Plan) Update(f world.Flight, fn func(*Flight)) bool {
 	if !ok {
 		return false
 	}
+	p.tally(pf, -1)
 	fn(pf)
+	p.tally(pf, +1)
 	return true
 }
 
@@ -224,7 +244,7 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 			}
 		} else if own != nil {
 			pf.Own, pf.ArrDelay = own(f, day)
-			pf.DepDelay = pf.Own
+			pf.DepDelay, pf.Recover = pf.Own, pf.Own-pf.ArrDelay
 		}
 		if reason, ok := opts.Cancel[Key(f)]; ok && !pf.Cancelled {
 			pf.Cancelled, pf.Code, pf.Reason = true, "A", reason
@@ -250,15 +270,34 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 		}
 		p.regulate(m, p.Weather, -1)
 		p.groundStops(m, opts.GroundStops, -1)
-		p.rotate(m)
 	}
-	p.crews(m)
 	for _, pf := range p.Flights {
-		if pf.Cancelled {
-			p.Summary.Cancelled++
-		}
+		p.tally(pf, +1)
 	}
+	p.workAll(m)
 	return p
+}
+
+// workAll works every line of the schedule for the first time: the late
+// aircraft down each line, where each aircraft is, and the crews. Lines
+// are worked in a fixed order so every machine staffs the same crews.
+func (p *Plan) workAll(m *world.Manifest) {
+	all, _ := p.lines(m)
+	keys := make([]string, 0, len(all))
+	for k := range all {
+		keys = append(keys, k)
+	}
+	sort.Slice(keys, func(i, j int) bool {
+		a, b := all[keys[i]][0], all[keys[j]][0]
+		if a.DepMin != b.DepMin {
+			return a.DepMin < b.DepMin
+		}
+		return keys[i] < keys[j]
+	})
+	for _, k := range keys {
+		p.work(m, []string{k}, -1, false)
+	}
+	p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
 }
 
 // hash is the plan's deterministic draw.
@@ -557,70 +596,25 @@ func (p *Plan) regName(name string) string {
 	}
 }
 
-// Replan recomputes a tail's fate after someone changed one of its legs:
-// a cancellation, a retime, reserves called. The legs' own delays, slots
-// and reserve callouts stand; the late-aircraft chain and the crews'
-// legality are worked again down the tail, and a leg whose crew now times
-// out away from the base is cancelled for crew, as the boot plan would
-// have. It returns the legs whose fate changed, for the world to announce.
-func (p *Plan) Replan(m *world.Manifest, carrier, tail string) []world.Flight {
+// Replan works a line again after someone changed one of its legs: a
+// cancellation, a retime, reserves called. now is the minute of the day,
+// or -1 before the day. The legs that have left keep their fate and their
+// crews. For the legs still to come, their own delays, slots and reserve
+// callouts stand; the chain of the late aircraft, where the aircraft and
+// the crews are, and the crews' legality are worked again down the line.
+// A leg whose aircraft is at another airport is cancelled, and so is a
+// leg whose crew now times out away from a base. It returns the legs
+// whose fate changed, for the world to announce.
+func (p *Plan) Replan(m *world.Manifest, carrier, tail string, now int) []world.Flight {
 	if p == nil || tail == "" {
 		return nil
 	}
-	legs := p.rotation(m, carrier, tail)
-	if len(legs) == 0 {
+	if all, _ := p.lines(m); len(all[lineKey(carrier, tail)]) == 0 {
 		return nil
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	before := map[string]Flight{}
-	for _, f := range legs {
-		if pf := p.Flights[Key(f)]; pf != nil {
-			before[Key(f)] = *pf
-			// Back to the leg's own fate: what the carrier, the slot and a
-			// reserve callout did to it, without the chain. On a recorded
-			// day that is the record, and what was added to it.
-			if p.Staff != nil {
-				// The roster calls the reserves again as it works the tail.
-				pf.Reserve = false
-			}
-			pf.LateAircraft = 0
-			pf.DepDelay, pf.ArrDelay = p.standing(f, pf)
-			if strings.HasPrefix(pf.Reason, "crew") {
-				// A crew cancellation from before is worked again below.
-				pf.Cancelled, pf.Reason, pf.Code = false, "", ""
-			}
-		}
-	}
-	sub := &world.Manifest{Carriers: m.Carriers, Flights: legs}
-	if p.Staff != nil {
-		p.Staff.Release(carrier, tail)
-	}
-	p.rotate(sub)
-	p.crews(sub)
-	var changed []world.Flight
-	for _, f := range legs {
-		pf := p.Flights[Key(f)]
-		if pf == nil {
-			continue
-		}
-		b := before[Key(f)]
-		if b.DepDelay != pf.DepDelay || p.landsLater(f, b, pf) || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve || b.Reason != pf.Reason {
-			changed = append(changed, f)
-		}
-	}
-	return changed
-}
-
-// rotation is one tail's legs in departure order, from the cache when the
-// manifest is the one last asked about.
-func (p *Plan) rotation(m *world.Manifest, carrier, tail string) []world.Flight {
-	p.rotMu.Lock()
-	defer p.rotMu.Unlock()
-	if p.rotOf != m || p.rotAll == nil {
-		p.rotOf, p.rotAll = m, rotations(m)
-	}
-	return p.rotAll[carrier+"/"+tail]
+	return p.rework(m, lineKey(carrier, tail), now)
 }
 
 // rotations groups a carrier's flights by tail in departure order.
@@ -640,82 +634,20 @@ func rotations(m *world.Manifest) map[string][]world.Flight {
 	return tails
 }
 
-// rotate passes a late aircraft's delay to its next leg: a departure
-// cannot leave before the aircraft has arrived and turned. The turn is
-// the type's minimum for the carrier, and never more than the time the
-// schedule itself gave the aircraft: a schedule that plans a turn is
-// taken to know its own ground operation. What the schedule gave beyond
-// the minimum is the slack that absorbs a late arrival.
-func (p *Plan) rotate(m *world.Manifest) {
-	for _, legs := range rotations(m) {
-		prevIn, prevSched := -1, -1
-		var prev world.Flight
-		for _, f := range legs {
-			pf := p.Flights[Key(f)]
-			if pf.Cancelled {
-				prevIn, prevSched = -1, -1
-				continue
-			}
-			dep := f.DepMin + pf.DepDelay
-			turn := MinTurnMin
-			if p.MinTurn != nil {
-				turn = p.MinTurn(f)
-			}
-			if prevSched >= 0 && f.DepMin-prevSched < turn {
-				turn = max(f.DepMin-prevSched, 0)
-			}
-			if prevSched >= 0 {
-				turn = p.recordedTurn(prev, f, turn)
-			}
-			prev = f
-			if prevIn >= 0 && prevIn+turn > dep {
-				late := prevIn + turn - dep
-				pf.LateAircraft = late
-				pf.DepDelay += late
-				pf.ArrDelay += late
-				p.Summary.LateAircraft++
-			}
-			prevIn, prevSched = f.ArrMin+pf.ArrDelay, f.ArrMin
-		}
-	}
-}
-
-// crews gives each tail its crews. The tail's day is cut into duties as
-// scheduled: a duty runs as many legs as Part 117 allows, then a fresh
-// crew takes the aircraft. A long-haul leg is a duty of its own, flown
-// augmented. When the plan has a roster, each duty is staffed by name, and
-// a duty no legal crew can be found for is cancelled for crew. Then each
-// duty is checked again with the day's delays (and, with a roster, against
-// the named crew's own history): one that only fits on the two-hour
-// extension is noted, and one that does not fit at all is either rescued
-// by a reserve crew where one answers -- at the carrier's hub without a
-// roster, at a crew base with reserves left with one -- or cancelled for
-// crew, a carrier-caused cancellation, code A. On a recorded day the
-// duties are reported and nothing is cancelled: the record already says
-// what did not fly. The exception is a duty that the record kept and a
-// change to the day breaks; see record.go. Tails are worked in a fixed
-// order so every machine staffs the same crews.
-func (p *Plan) crews(m *world.Manifest) {
-	hubs := map[string]string{}
-	for _, c := range m.Carriers {
-		hubs[c.Designator] = c.Hub
-	}
-	rot := rotations(m)
-	keys := make([]string, 0, len(rot))
-	for k := range rot {
-		keys = append(keys, k)
-	}
-	sort.Slice(keys, func(i, j int) bool {
-		a, b := rot[keys[i]][0], rot[keys[j]][0]
-		if a.DepMin != b.DepMin {
-			return a.DepMin < b.DepMin
-		}
-		return keys[i] < keys[j]
-	})
-	for _, k := range keys {
-		p.crewTail(rot[k], hubs)
-	}
-}
+// The crews. A line's day is cut into duties as scheduled: a duty runs as
+// many legs as Part 117 allows, then a fresh crew takes the aircraft. A
+// long-haul leg is a duty of its own, flown augmented. When the plan has a
+// roster, each duty is staffed by name, and a duty no legal crew can be
+// found for is cancelled for crew. Then each duty is checked again with
+// the day's delays (and, with a roster, against the named crew's own
+// history): one that only fits on the two-hour extension is noted, and one
+// that does not fit at all is either rescued by a reserve crew where one
+// answers -- at the carrier's hub without a roster, at a crew base with
+// reserves left with one -- or cancelled for crew, a carrier-caused
+// cancellation, code A. On a recorded day the duties are reported and
+// nothing is cancelled: the record already says what did not fly. The
+// exception is a duty that the record kept and a change to the day breaks;
+// see record.go. The pass that does this is in lines.go.
 
 // cutDuty is one duty of a tail's day as scheduled: the legs, by index.
 type cutDuty struct {
@@ -797,90 +729,4 @@ func (p *Plan) ref(legs []world.Flight, idx []int, n, relief int, long bool, tim
 		r.Seats = max(r.Seats, g.Seats)
 	}
 	return r
-}
-
-func (p *Plan) crewTail(legs []world.Flight, hubs map[string]string) {
-	duties := p.cut(legs)
-	staff := p.Staff
-	// Staffed as scheduled.
-	for n, d := range duties {
-		for _, i := range d.idx {
-			p.Flights[Key(legs[i])].Duty = n + 1
-		}
-		p.Summary.Duties++
-		if staff == nil {
-			continue
-		}
-		ok, reason := staff.Assign(p.ref(legs, d.idx, n+1, 0, d.long, asScheduled, p.at(legs[d.idx[0]].DepMin).Add(-ReportLead)))
-		if ok || p.Replay {
-			continue
-		}
-		for _, i := range d.idx {
-			if pf := p.Flights[Key(legs[i])]; !pf.Cancelled {
-				pf.Cancelled, pf.Code, pf.Reason = true, "A", "crew: "+reason
-				p.Summary.TimedOut++
-			}
-		}
-	}
-	// As the day runs.
-	for n, d := range duties {
-		report := p.at(legs[d.idx[0]].DepMin).Add(-ReportLead)
-		start, relief := 0, 0
-		for k, i := range d.idx {
-			f := legs[i]
-			pf := p.Flights[Key(f)]
-			if pf.Cancelled {
-				continue
-			}
-			check := func(times int) crew.Verdict {
-				r := p.ref(legs, d.idx[start:k+1], n+1, relief, d.long, times, report)
-				switch {
-				case staff != nil:
-					return staff.Check(r)
-				case !d.long:
-					return r.Duty.Check()
-				}
-				return crew.Verdict{Legal: true}
-			}
-			v := check(asFlown)
-			enforce := !p.Replay
-			if !v.Legal && p.Replay && p.changed(legs, d.idx[start:k+1]) {
-				// A change to a recorded day made this duty later. It is held
-				// to the limits when the record's own times kept them.
-				enforce = check(asRecorded).Legal
-				// The roster keeps the last check's verdict for the reserves.
-				v = check(asFlown)
-			}
-			switch {
-			case v.Legal && v.Extended:
-				pf.Extended = true
-				p.Summary.Extended++
-			case !v.Legal && enforce:
-				// A reserve crew reports for the rest of the duty; the
-				// flight waits for them.
-				rreport := p.at(f.DepMin + pf.DepDelay + ReserveCall).Add(-ReportLead)
-				answered := false
-				if staff != nil {
-					answered = staff.Reserve(p.ref(legs, d.idx[k:], n+1, relief+1, d.long, asFlown, rreport), f.From)
-				} else {
-					answered = hubs[f.Carrier] == f.From
-				}
-				if answered {
-					pf.Reserve = true
-					pf.DepDelay += ReserveCall
-					pf.ArrDelay += ReserveCall
-					p.Summary.Reserves++
-					p.Summary.Duties++
-					start, relief, report = k, relief+1, rreport
-				} else {
-					pf.Cancelled, pf.Code = true, "A"
-					pf.Reason = "crew duty limit: " + v.Reason
-					p.Summary.TimedOut++
-				}
-			case !v.Legal:
-				pf.Extended = true
-				p.Summary.TimedOut++
-			}
-		}
-	}
 }

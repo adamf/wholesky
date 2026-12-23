@@ -101,7 +101,7 @@ func newNOCDesk(opts Options) *nocDesk {
 // record, because a record's delays would not move for any weather.
 func (s *Sim) nocModel(code string) (*noc.Model, error) {
 	m := s.Manifest
-	md := &noc.Model{World: m, Carrier: code, Day: s.BookingDate, Own: delayFor, Base: map[string]string{}}
+	md := &noc.Model{World: m, Carrier: code, Day: s.BookingDate, Own: delayFor, Base: map[string]string{}, Now: max(s.minute(), 0)}
 	if s.Workforce != nil && s.Workforce.Roster(code) != nil {
 		md.Roster = s.Workforce
 	}
@@ -125,7 +125,9 @@ func (s *Sim) nocModel(code string) (*noc.Model, error) {
 		b, _ := w.booked(f)
 		booked[dayplan.Key(f)] = b
 		revenue[dayplan.Key(f)] = s.legRevenue(f)
-		if fate := s.fate.Of(f); fate.Cancelled && !strings.HasPrefix(fate.Reason, "crew") && !strings.HasPrefix(fate.Reason, "cancelled as recorded") {
+		// The plays work out again the cancellations that the plan makes:
+		// for crew, and for an aircraft that is at another airport.
+		if fate := s.fate.Of(f); fate.Cancelled && !fate.ForCrew() && !fate.NoAircraft() && !strings.HasPrefix(fate.Reason, "cancelled as recorded") {
 			md.Base[dayplan.Key(f)] = fate.Reason
 		}
 	}
@@ -466,7 +468,10 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		if ev.Rate <= 0 || ev.Rate > 0.5 {
 			ev.Rate = 0.12
 		}
-		s.Workforce.SetSickRate(ev.Carrier, ev.Rate, fmt.Sprint("inject", len(s.noc.events)))
+		// Only the members who have not reported can call in sick, and
+		// only the legs still to come are worked again.
+		day, _ := s.Workforce.Day()
+		s.Workforce.SickCalls(ev.Carrier, ev.Rate, fmt.Sprint("inject", len(s.noc.events)), day.Add(time.Duration(pos)*time.Minute))
 		seen := map[string]bool{}
 		for _, f := range s.Flights[ev.Carrier] {
 			fate := s.fate.Of(f)
@@ -474,7 +479,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 				continue
 			}
 			seen[f.Tail] = true
-			changed = append(changed, s.fate.Replan(s.Manifest, f.Carrier, f.Tail)...)
+			changed = append(changed, s.fate.Replan(s.Manifest, f.Carrier, f.Tail, int(pos))...)
 		}
 	case "aog":
 		code := ev.Carrier
@@ -490,7 +495,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 			pf.DepDelay = max(pf.DepDelay, pf.Own)
 			pf.ArrDelay = max(pf.ArrDelay, pf.Own)
 		})
-		changed = append([]world.Flight{f}, s.fate.Replan(s.Manifest, f.Carrier, f.Tail)...)
+		changed = append([]world.Flight{f}, s.fate.Replan(s.Manifest, f.Carrier, f.Tail, int(pos))...)
 	case "fuel":
 		// A shock to the price of fuel: Factor is the size of the step (0.4
 		// is about half as much again), Duration its half-life in days.
@@ -752,9 +757,13 @@ type nocView struct {
 	Regulations []regSignal         `json:"regulations"`
 	Day         daySignal           `json:"day"`
 	Crew        *workforce.Overview `json:"crew,omitempty"`
-	Events      []nocEvent          `json:"events"`
-	Projection  *projection         `json:"projection,omitempty"`
-	LiveWeather string              `json:"live_weather,omitempty"`
+	// OutOfPlace are the aircraft with legs that they cannot reach, and
+	// Ferries the day's positioning flights.
+	OutOfPlace  []tailSignal    `json:"out_of_place"`
+	Ferries     []dayplan.Ferry `json:"ferries"`
+	Events      []nocEvent      `json:"events"`
+	Projection  *projection     `json:"projection,omitempty"`
+	LiveWeather string          `json:"live_weather,omitempty"`
 }
 
 type weatherSignal struct {
@@ -786,6 +795,8 @@ type daySignal struct {
 	Reserves  int `json:"reserves"`
 	CrewCxl   int `json:"crew_cancelled"`
 	Extended  int `json:"extended"`
+	// NoAircraft is the legs whose aircraft is at another airport.
+	NoAircraft int `json:"no_aircraft"`
 }
 
 // rateText is a regulation's rate in words. A regulation read from a
@@ -903,6 +914,13 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		}
 	}
 	v.Regulations = regulationRows(regs, mine)
+	_, v.OutOfPlace, v.Day.NoAircraft = s.tailSignals(code, int(pos))
+	if v.OutOfPlace == nil {
+		v.OutOfPlace = []tailSignal{}
+	}
+	if v.Ferries = s.fate.Ferries(code); v.Ferries == nil {
+		v.Ferries = []dayplan.Ferry{}
+	}
 	if s.Workforce != nil {
 		if o, ok := s.Workforce.Overview(code, pos); ok {
 			v.Crew = &o
@@ -1052,6 +1070,7 @@ func (s *Sim) newDay() {
 		t.NewDay()
 	}
 	s.announced.Clear()
+	s.askedAircraft.Clear()
 	s.turn.Unlock()
 	// An airport that is still closed cancels the new day's flights as it
 	// cancelled yesterday's. The new plan has them flying, and the day's

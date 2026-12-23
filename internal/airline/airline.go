@@ -56,10 +56,10 @@ type Department struct {
 var Departments = []Department{
 	{"ops", "Operations control", "delay announcements to distribution, cancellations and aircraft substitutions",
 		"Announces a delay of 46 minutes or more to distribution 2 hours before departure, as a schedule message (ASM TIM). Puts a smaller aircraft on a flight whose aircraft goes technical after check-in opens.",
-		"Announce this delay, or hold it. Substitute a smaller aircraft, or cancel.", "minutes of delay", 90},
+		"Announce this delay, or hold it. Substitute a smaller aircraft, or cancel. These legs have no aircraft: cancel them, ferry the aircraft, or swap it.", "minutes of delay", 90},
 	{"crew", "Crew control", "the response to a crew that times out: reserves or cancellation",
 		"Staffs each duty by name under the flight time limits (14 CFR 117). When a crew times out or calls in sick it uses a reserve on call at a crew base. With no reserve it cancels the flight.",
-		"Cancel this flight, or bring in a standby crew. The standby crew is 90 minutes late and is paid half again.", "", 0},
+		"Cancel this flight, or bring in a standby crew. The standby crew is 90 minutes late and is paid half again. Away from a crew base: cancel, or position a reserve crew on a flight from a crew base.", "", 0},
 	{"slots", "Flow management", "the Network Manager's slots: accept them or request an improvement",
 		"Takes each slot that the Network Manager gives a flight.",
 		"Take this slot, or send a ready message (REA) for an earlier one.", "minutes that the slot holds the flight", 30},
