@@ -164,3 +164,31 @@ func TestTheRevenueDeskSaysWhichLegsHaveAPrice(t *testing.T) {
 		t.Error("the desk's line still says legs with a price")
 	}
 }
+
+// Each of the desk's 2 trial forms has a control for the days that each
+// arm learns from first. The form sends it as learn, and the line over
+// the result says how many days each arm learned from.
+func TestTheRevenueDesksTrialsMayLearn(t *testing.T) {
+	s := &Server{}
+	mux := http.NewServeMux()
+	s.Routes(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/rm/ua", nil))
+	body := rec.Body.String()
+	for _, want := range []string{
+		// The 2 controls, with no learning as what is chosen.
+		`<select id="s-learn"><option value="0" selected>no learning</option>`,
+		`<select id="p-learn"><option value="0" selected>no learning</option>`,
+		`<option value="30">30 days learned</option>`,
+		// What the 2 buttons send.
+		`b.learn=+$("#s-learn").value;`,
+		`learn:+$("#p-learn").value}`,
+		// What the page says while it waits, and over the result.
+		`", after "+b.learn+" days that each arm learns from"`,
+		`" after "+t.learn+" days that each arm learned from"`,
+	} {
+		if !strings.Contains(body, want) {
+			t.Errorf("the desk's page lacks %q", want)
+		}
+	}
+}

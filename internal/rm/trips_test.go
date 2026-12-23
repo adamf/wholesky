@@ -271,3 +271,83 @@ func TestTheTripsRecordsAreSavedAndRead(t *testing.T) {
 		t.Errorf("a file with no trips: %v, %d trips, %d cabins", err, back.Trips(), back.Len())
 	}
 }
+
+// A copy of one carrier's records is that carrier's records and no
+// other's, and shares nothing with them.
+//
+// UA has a cabin with 4 departures of 9 bookings and a trip with 3
+// departures of 5. The cabin's record of who came holds 8 departures of
+// 100 bookings with 10 who did not come, and its limit is 108 for 100
+// seats. DL has a cabin and a trip. The memory is long, so each
+// departure weighs the same.
+//
+// The copy holds UA's cabin and trip with the same numbers. A fifth
+// departure of 29 bookings is then added to the copy's cabin: its
+// record books (4 x 9 + 29) / 5 = 13 a departure, and the carrier's own
+// still books 9. A departure of 100 bookings with 50 who did not come
+// is added to the copy's record of who came: 9 departures there, and 8
+// in the carrier's own. The copy's limit is set to 100, and the
+// carrier's own is 108.
+func TestACopyOfACarriersRecords(t *testing.T) {
+	m := New()
+	m.Departures = 1e7
+	classes := []string{"Y", "Q"}
+	cabinKey := Key("UA", "0117", "ORD", "Y")
+	tripKey := TripKey("UA", Hop{"0117", "ORD"}, Hop{"0455", "DEN"})
+	cab := m.Cabin(cabinKey, classes)
+	departures(cab, 4, 9)
+	for i := 0; i < 8; i++ {
+		cab.Show(100, 10)
+	}
+	cab.SetLimit(100, 108)
+	cab.Sold([Frames][]int{{9, 0}})
+	departures(m.Trip(tripKey, classes), 3, 5)
+	departures(m.Cabin(Key("DL", "0009", "ATL", "Y"), classes), 2, 1)
+	departures(m.Trip(TripKey("DL", Hop{"9", "ATL"}), classes), 2, 1)
+	m.SetDay(12)
+	m.SetMethod("ua", inventory.Unconstrained)
+
+	c, err := m.CopyOf("ua")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if c.Len() != 1 || c.Trips() != 1 || !reflect.DeepEqual(c.TripKeys("UA"), []string{tripKey}) || c.Peek(Key("DL", "0009", "ATL", "Y")) != nil {
+		t.Fatalf("the copy holds %d cabins and %d trips, want UA's 1 and 1", c.Len(), c.Trips())
+	}
+	if day, ok := c.Day(); !ok || day != 12 || c.MethodOf("UA") != inventory.Unconstrained || c.Departures != 1e7 {
+		t.Errorf("the copy is of day %d, %v, read by %v, with a memory of %v departures", day, ok, c.MethodOf("UA"), c.Departures)
+	}
+	twin, trip := c.Peek(cabinKey), c.PeekTrip(tripKey)
+	if twin == nil || trip == nil || twin == cab || twin.h == cab.h {
+		t.Fatalf("the copy's cabin %p and trip %p; the carrier's own cabin is %p", twin, trip, cab)
+	}
+	was, _ := cab.h.MarshalBinary()
+	if got, _ := twin.h.MarshalBinary(); string(got) != string(was) || twin.h.Method != inventory.Unconstrained || !twin.h.Complete || twin.h.Salt != cab.h.Salt {
+		t.Errorf("the copy's record is not the carrier's own, number for number, or is not read as it is")
+	}
+	rate, _, _ := twin.ShowRate(100)
+	if twin.Departures() != 4 || twin.Shown() != 8 || math.Abs(rate-0.9) > 1e-9 || twin.Limit(100) != 108 || !reflect.DeepEqual(twin.Last(), cab.Last()) || trip.Departures() != 3 || trip.h.Method != inventory.Unconstrained {
+		t.Errorf("the copy's cabin: %d departures, %d of who came at %.3f, a limit of %d, last %v; its trip: %d departures", twin.Departures(), twin.Shown(), rate, twin.Limit(100), twin.Last(), trip.Departures())
+	}
+
+	// What is added to the copy is not added to the carrier's own.
+	departures(twin, 1, 29)
+	twin.Show(100, 50)
+	twin.SetLimit(100, 100)
+	twin.Sold([Frames][]int{{29, 0}})
+	departures(trip, 1, 5)
+	near := func(got, want float64) bool { return math.Abs(got-want) < want*1e-5 }
+	if got := twin.Curve()[0][0]; twin.Departures() != 5 || !near(got, 13) || twin.Shown() != 9 || twin.Limit(100) != 100 || trip.Departures() != 4 {
+		t.Errorf("after a fifth departure the copy books %.3f a departure over %d, want 13 over 5", got, twin.Departures())
+	}
+	if got := cab.Curve()[0][0]; cab.Departures() != 4 || !near(got, 9) || cab.Shown() != 8 || cab.Limit(100) != 108 || cab.Last()[0][0] != 9 || m.PeekTrip(tripKey).Departures() != 3 {
+		t.Errorf("the carrier's own cabin now books %.3f a departure over %d, with %d of who came and a limit of %d; want 9 over 4, 8 and 108", got, cab.Departures(), cab.Shown(), cab.Limit(100))
+	}
+	if now, _ := cab.h.MarshalBinary(); string(now) != string(was) {
+		t.Error("the carrier's own record changed when the copy learned")
+	}
+	// A carrier with no record has an empty copy.
+	if none, err := m.CopyOf("ZZ"); err != nil || none.Len() != 0 || none.Trips() != 0 {
+		t.Errorf("the copy of a carrier with no record: %v", err)
+	}
+}

@@ -56,7 +56,9 @@ about 2 minutes and a quarter on the machine that measured it.
    takes its 2 airports, and the market's trips come up under the
    table. Set protect to 1.3, or the lowest class sold to Q, and try
    it. The result has the market's flights apart from the carrier's
-   total.
+   total. A closed class changes what the forecaster learns. Choose *7
+   days learned* beside the trial's days and try it again: each arm
+   then first sells 7 days under its own plan and learns from them.
 6. **Try a plan of your own.** Under *A plan of your own*, press *an
    example* and then *try the plan*. The result has each scope that the
    plan names apart. Write `{"network": false}` in the box under it to
@@ -118,7 +120,8 @@ the Airline tab.
 
 `POST /carrier/{XX}/rm/whatif` is the trial. It takes a strategy and a
 scope as the `strategy` lever does, or a `plan`, and `days`, from 1 to
-30. `GET /carrier/{XX}/rm/trips` gives the whole trips of a flight
+30. `learn` is the days that each arm learns from first, from 0 to 30.
+`GET /carrier/{XX}/rm/trips` gives the whole trips of a flight
 (`flight`, `board`) or of a market (`from`, `to`).
 
 ## A plan of your own
@@ -190,6 +193,7 @@ curl -X POST localhost:8090/carrier/UA/rm/whatif -d '{"days": 7,
 `plan` is tried in place of the plan in force, and is not laid over it.
 `against` is a second plan to try it against. Without `against` the
 first arm is the plan in force. `{}` is the plan that sets nothing.
+`"learn": 7` has each arm learn from 7 days first.
 
 ## What a trial is
 
@@ -219,6 +223,60 @@ seats: 1,000 of United's and 3,800 of the other's. With jetway 0.1.120
 the same 2 took 1.1 and 6.6 seconds. `WHOLESKY_WORLD=$PWD/thanksgiving.json
 WHOLESKY_CARRIER=UA go test ./internal/fill -run
 TestTheNetworkProgrammesTime -v` measures it.
+
+### The days that an arm learns from
+
+With no `learn`, both arms sell from the carrier's records as they
+stand. A plan that changes what the forecaster would learn then shows
+its first effect only: a class that is closed, a limit that is raised,
+another forecaster.
+
+With `learn`, each arm first sells that many days under its own plan.
+It learns from them in its own copy of the carrier's records: each
+flight's booking record, who came, and each whole trip. The network
+programme prices each of those days from the copy. The days that are
+measured come after them. Both arms meet the same travellers on each
+day, the learning days too. The carrier's own records do not change.
+
+The answer has `learn`, the days that each arm learned from,
+`most_learn`, the most that a trial of the carrier may ask for when it
+measures that many days, and `took`, how long the trial took.
+
+Each day of a trial sells every booking window of the carrier again
+under each arm, so a trial that learns has a bound. An arm learns from
+30 days at most. It sells 70,000 flights' booking windows at most, the
+days that it learns from and the days that are measured together. The
+desk refuses a trial that asks for more, and the refusal says how many
+learning days fit. A trial with no `learn` has no such bound.
+
+| Flights of the carrier | Days measured | Most days to learn from |
+| --- | --- | --- |
+| 1,166 or fewer | 30 | 30 |
+| 2,330 | 7 | 23 |
+| 2,330 | 14 | 16 |
+| 4,222 | 7 | 9 |
+| 4,222 | 14 | 2 |
+
+In a world that flies its day, a learning day takes 0.9 ms for a
+flight and a measured day 0.8 ms, so 70,000 flights' windows are about
+a minute. The server gives a trial 90 seconds.
+
+A record weighs each new departure at 2 parts in 27. After 9 learning
+days half of a record's weight is from those days. After 16 days it is
+71 %, after 23 days 83 %, and after 30 days 90 %.
+
+The table is of a US world of 2 carriers, for the carrier of 2,194
+flights. The plan reads the records as sales as demand, which is the
+forecaster that spirals down. Each trial measured 7 days.
+
+| Days that each arm learns from | Change in a day's fares | Standard error | Time of the trial |
+| --- | --- | --- | --- |
+| 0 | -3.49 % | 0.03 | 14 s |
+| 7 | -5.06 % | 0.05 | 27 s |
+| 18 | -6.99 % | 0.05 | 47 s |
+
+With no learning the trial shows half of what the plan loses after 18
+days.
 
 ## What the optimiser does
 
@@ -374,9 +432,14 @@ These are the parts that an analyst from an airline would find wrong.
   counts cancellations too.
 - **No groups, and no day of the week.** Each day flies the same
   schedule, and its travellers are a new draw of the same market.
-- **A trial does not teach the forecaster.** It adds nothing to the
-  records, so a plan that changes what the forecaster would learn shows
-  its first effect only. Run the world for some days to see the rest.
+- **A trial teaches the forecaster for 30 days at most.** With `learn`
+  each arm sells up to 30 days under its own plan and learns from
+  them, and a large carrier fewer: 9 days for 4,222 flights when 7
+  days are measured, which is half of a record's weight. An airline
+  judges a forecaster over months of departures. With no `learn` a trial adds nothing to the
+  records, and a plan that changes what the forecaster would learn
+  shows its first effect only. Run the world for more days to see the
+  rest.
 - **On the day, every class with room is on sale.** The window's last
   frame closes a class when its passengers would have paid more. The
   day's own selling does not. The rules of the fares stop most of those

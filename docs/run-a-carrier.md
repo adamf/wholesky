@@ -268,7 +268,7 @@ GET  /carrier/{XX}/finance               cash, each closed day, the trend, the o
 GET  /carrier/{XX}/growth?from=&to=&type=&daily=   what a new service would do
 GET  /carrier/{XX}/rm?find=&limit=       the revenue management desk: the booking windows, the strategies, the departures
 GET  /carrier/{XX}/rm/flight?flight=&board=   one departure, class by class and time frame by time frame
-POST /carrier/{XX}/rm/whatif             {"protect", "overbook", "floor", a scope, "days"}: a strategy tried, no seat needed. Or {"plan", "against", "days"}: a whole plan tried
+POST /carrier/{XX}/rm/whatif             {"protect", "overbook", "floor", a scope, "days"}: a strategy tried, no seat needed. Or {"plan", "against", "days"}: a whole plan tried. "learn": the days that each arm learns from first
 GET  /carrier/{XX}/rm/trips?flight=&board=    the whole trips of a flight's passengers: the leg alone, and each trip over 2 legs. Or ?from=&to= for a market
 GET  /economy.json                       the world's date and the price of fuel
 GET  /fares.json                         the fare multipliers in force and the desks' open moves

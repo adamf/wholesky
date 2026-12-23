@@ -35,7 +35,8 @@ import (
 //   - the forecaster the carrier reads its records with;
 //   - a trial: the next days' booking windows sold twice from the same
 //     seeds, under the strategy in force and under another, before the
-//     other is set.
+//     other is set. Each arm may first sell some days that it learns
+//     from, in its own copy of the carrier's records.
 //
 // Nearly every seat of a day is sold in its booking window, which the
 // fill sells at midnight. So a strategy acts mostly on the next day, and
@@ -54,6 +55,40 @@ type revDesk struct {
 	trials sync.Map
 	// prices is each carrier's network prices from the day's fill.
 	prices map[string]*rm.Prices
+	// work is the most booking windows of a flight that each arm of a
+	// trial that learns may sell: TrialWork.
+	work int
+}
+
+// TrialLearnDays is the most days that each arm of a trial may learn
+// from. A forecast remembers 26 departures, and after 30 new ones 9
+// parts in 10 of a record's weight are new.
+const TrialLearnDays = 30
+
+// TrialWork bounds a trial that learns: the carrier's flights, times
+// the days that each arm learns from and the days that are measured
+// together. Each of those days sells every booking window of the
+// carrier again under each arm. A learning day also adds the windows to
+// the arm's records and runs the network programme from them.
+//
+// Measured on the recorded US day with a carrier sold alone and the 2
+// arms side by side, a learning day is 0.75 ms for a flight of a
+// carrier of 2,330 flights and 0.80 ms for one of 4,222, and a day that
+// is measured is 0.6 ms. In a world of 2 carriers that flies its day, a
+// learning day of a carrier of 2,194 flights took 0.85 ms for a flight,
+// and a trial of 18 learning days and 7 measured days took 47 seconds.
+// 70,000 flights' windows are then about a minute. The server gives a
+// trial 90 seconds.
+const TrialWork = 70000
+
+// learnFits is the most days that each arm of a trial may learn from,
+// for a carrier of so many flights and a trial that measures so many
+// days.
+func learnFits(flights, days, work int) int {
+	if flights <= 0 {
+		return TrialLearnDays
+	}
+	return min(TrialLearnDays, max(work/flights-days, 0))
 }
 
 func legName(carrier, number, board string) string {
@@ -66,6 +101,7 @@ func (s *Sim) initRevDesk() {
 	d.mu.Lock()
 	defer d.mu.Unlock()
 	d.plans, d.legs, d.window, d.prices = map[string]*rm.Plan{}, map[string]string{}, map[string]fill.Result{}, map[string]*rm.Prices{}
+	d.work = TrialWork
 	for code, fs := range s.Flights {
 		for _, f := range fs {
 			d.legs[legName(code, f.Number, f.From)] = f.To
@@ -721,6 +757,11 @@ type RevTrialRequest struct {
 	// Days is how many days' booking windows are sold, 5 when not given
 	// and 30 at most.
 	Days int `json:"days,omitempty"`
+	// Learn is how many days each arm first sells under its own plan and
+	// learns from, in its own copy of the carrier's records. The days
+	// that are measured come after them. It is 0 when not given, and no
+	// more than TrialLearnDays or than TrialWork allows the carrier.
+	Learn int `json:"learn,omitempty"`
 }
 
 // RevTrialScope is the flights of one scope under each arm of a trial.
@@ -740,6 +781,11 @@ type RevTrial struct {
 	Scope   string `json:"scope"`
 	What    string `json:"what"`
 	Days    int    `json:"days"`
+	// Learn is how many days each arm sold under its own plan and
+	// learned from before the days that were measured. MostLearn is the
+	// most that a trial of this carrier that measures Days may ask for.
+	Learn     int `json:"learn"`
+	MostLearn int `json:"most_learn"`
 	// Now and Tried are the 2 arms in words: the strategies of the
 	// scope, or the plans. Against says that the first arm is a plan
 	// that the request gave, and not the plan in force.
@@ -766,10 +812,12 @@ type RevTrial struct {
 	DeniedCost float64  `json:"denied_cost"`
 	// NetworkInForce and NetworkTrial say whether the network programme
 	// priced the legs under each arm.
-	NetworkInForce bool   `json:"network_in_force"`
-	NetworkTrial   bool   `json:"network_trial"`
-	Took           string `json:"took"`
-	Note           string `json:"note"`
+	NetworkInForce bool `json:"network_in_force"`
+	NetworkTrial   bool `json:"network_trial"`
+	// Took is how long the trial took, the learning and the measured
+	// days together.
+	Took string `json:"took"`
+	Note string `json:"note"`
 }
 
 // RevDelta is a difference between 2 arms of a trial, in cents a day.
@@ -804,6 +852,110 @@ func delta(diffs []float64, base float64) RevDelta {
 	return out
 }
 
+// trialArm is what one arm of a trial sold on the days that were
+// measured.
+type trialArm struct {
+	all   RevWindow
+	by    []RevWindow // by scope
+	fares []float64
+	net   []float64
+	scope [][]float64 // a day's fares, by scope and day
+	// mem is the records that the arm sold the measured days from: the
+	// records that it was given, or its copy of them when it learned.
+	mem *rm.Memory
+}
+
+// sellArm sells one arm of a trial: the booking windows of a carrier's
+// flights under a plan, to the travellers of a trial, from the records
+// given. The days are those after the day given. On the first learn of
+// them the arm learns: each day's windows go into the arm's own copy of
+// the records, and the next day is sold from the copy. The days after
+// those are measured, and add nothing to any record. With learn 0 the
+// arm sells from the records given and leaves them as they are.
+func (s *Sim) sellArm(ctx context.Context, code string, sub *world.Manifest, plan *rm.Plan, scopes []string, from *rm.Memory, after int64, learn, days int) (trialArm, error) {
+	out := trialArm{by: make([]RevWindow, len(scopes)), scope: make([][]float64, len(scopes)), mem: from}
+	inScope := func(scope string, f world.Flight) bool {
+		if strings.Contains(scope, "/") {
+			return rm.FlightKey(f.Number, f.From) == scope
+		}
+		return rm.MarketKey(f.From, f.To) == scope
+	}
+	method, _ := rm.MethodByName(plan.Forecaster)
+	if learn > 0 {
+		var err error
+		if out.mem, err = from.CopyOf(code); err != nil {
+			return out, err
+		}
+	}
+	// selling is how the arm sells a day: as a trial's day, to each
+	// flight's own travellers, under the arm's plan.
+	selling := func(day int64) fill.Options {
+		opts := s.fillOptions(day)
+		opts.RM = out.mem
+		opts.Dry, opts.Trial, opts.Workers, opts.Done = true, true, 1, nil
+		opts.Strategy = func(f world.Flight) rm.Strategy { return plan.For(f.Number, f.From, f.To) }
+		opts.Rules = func(f world.Flight) *rm.Selling { return plan.Selling(f.Number, f.From, f.To) }
+		opts.Network = func(string) bool { return plan.Networked() }
+		opts.Forecaster = func(string) (inventory.Method, bool) { return method, true }
+		return opts
+	}
+	// The days that the arm learns from. Each goes into the arm's
+	// records, and the network programme prices the next from them.
+	for d := 1; d <= learn; d++ {
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		opts := selling(after + int64(d))
+		opts.Learn = true
+		if _, err := fill.Day(ctx, sub, opts, nil); err != nil {
+			return out, err
+		}
+	}
+	// The records do not change through the days that are measured, so
+	// the network's prices are worked out for the first of them and
+	// kept.
+	var prices *rm.Prices
+	for d := 1; d <= days; d++ {
+		if err := ctx.Err(); err != nil {
+			return out, err
+		}
+		opts := selling(after + int64(learn+d))
+		opts.Prices = func(string) *rm.Prices { return prices }
+		var dayAll RevWindow
+		dayScope := make([]float64, len(scopes))
+		var mu sync.Mutex
+		opts.Each = func(f world.Flight, r fill.Result) {
+			mu.Lock()
+			dayAll.add(r)
+			out.all.add(r)
+			for i, sc := range scopes {
+				if inScope(sc, f) {
+					out.by[i].add(r)
+					dayScope[i] += float64(r.Fares)
+				}
+			}
+			mu.Unlock()
+		}
+		sold, err := fill.Day(ctx, sub, opts, nil)
+		if err != nil {
+			return out, err
+		}
+		if prices == nil {
+			prices = sold.By[code].Network
+		}
+		fares := float64(dayAll.Fares)
+		net := fares
+		if dayAll.Booked > 0 {
+			net -= rm.DeniedCost * fares / float64(dayAll.Booked) * float64(dayAll.Denied)
+		}
+		out.fares, out.net = append(out.fares, fares), append(out.net, net)
+		for i := range scopes {
+			out.scope[i] = append(out.scope[i], dayScope[i])
+		}
+	}
+	return out, nil
+}
+
 // RMWhatIf implements airline.RevenueDesk: a strategy or a whole plan
 // tried on the carrier's next booking windows before it is set.
 func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMessage) (any, error) {
@@ -826,7 +978,17 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 		days = 5
 	}
 	days = min(days, 30)
-	res := RevTrial{Carrier: code, Days: days, DeniedCost: rm.DeniedCost}
+	// A trial that learns is bounded by its work: each day, learned from
+	// or measured, is every booking window of the carrier, sold again
+	// under each arm.
+	learn, most := req.Learn, learnFits(len(s.Flights[code]), days, s.rev.work)
+	if learn < 0 || learn > TrialLearnDays {
+		return nil, fmt.Errorf("learn is the days that each arm learns from before the days that are measured, from 0 to %d", TrialLearnDays)
+	}
+	if learn > most {
+		return nil, fmt.Errorf("learn is %d, and with days %d the most for %s is %d: each day of a trial that learns sells the booking windows of its %d flights again under each arm, and an arm sells %d flights' windows at most, which is about a minute. Measure fewer days to learn from more", learn, days, code, most, len(s.Flights[code]), s.rev.work)
+	}
+	res := RevTrial{Carrier: code, Days: days, Learn: learn, MostLearn: most, DeniedCost: rm.DeniedCost}
 	inForce := s.planOf(code)
 	var tried *rm.Plan
 	var scopes []string
@@ -902,77 +1064,15 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 	}
 	defer s.rev.trials.Delete(code)
 
-	inScope := func(scope string, f world.Flight) bool {
-		if strings.Contains(scope, "/") {
-			return rm.FlightKey(f.Number, f.From) == scope
-		}
-		return rm.MarketKey(f.From, f.To) == scope
-	}
 	sub := &world.Manifest{Flights: append([]world.Flight(nil), s.Flights[code]...)}
 	if s.Manifest != nil {
 		sub.Airports, sub.Carriers = s.Manifest.Airports, s.Manifest.Carriers
 	}
 	started := time.Now()
-	type arm struct {
-		all   RevWindow
-		by    []RevWindow // by scope
-		fares []float64
-		net   []float64
-		scope [][]float64 // a day's fares, by scope and day
+	run := func(plan *rm.Plan) (trialArm, error) {
+		return s.sellArm(ctx, code, sub, plan, scopes, s.rm, s.today(), learn, days)
 	}
-	run := func(plan *rm.Plan) (arm, error) {
-		out := arm{by: make([]RevWindow, len(scopes)), scope: make([][]float64, len(scopes))}
-		today := s.today()
-		method, _ := rm.MethodByName(plan.Forecaster)
-		// The records do not change through a trial, so the network's
-		// prices are worked out for its first day and kept.
-		var prices *rm.Prices
-		for d := 1; d <= days; d++ {
-			if err := ctx.Err(); err != nil {
-				return out, err
-			}
-			opts := s.fillOptions(today + int64(d))
-			opts.Dry, opts.Trial, opts.Workers, opts.Done = true, true, 1, nil
-			opts.Strategy = func(f world.Flight) rm.Strategy { return plan.For(f.Number, f.From, f.To) }
-			opts.Rules = func(f world.Flight) *rm.Selling { return plan.Selling(f.Number, f.From, f.To) }
-			opts.Network = func(string) bool { return plan.Networked() }
-			opts.Forecaster = func(string) (inventory.Method, bool) { return method, true }
-			opts.Prices = func(string) *rm.Prices { return prices }
-			var dayAll RevWindow
-			dayScope := make([]float64, len(scopes))
-			var mu sync.Mutex
-			opts.Each = func(f world.Flight, r fill.Result) {
-				mu.Lock()
-				dayAll.add(r)
-				out.all.add(r)
-				for i, sc := range scopes {
-					if inScope(sc, f) {
-						out.by[i].add(r)
-						dayScope[i] += float64(r.Fares)
-					}
-				}
-				mu.Unlock()
-			}
-			sold, err := fill.Day(ctx, sub, opts, nil)
-			if err != nil {
-				return out, err
-			}
-			if prices == nil {
-				prices = sold.By[code].Network
-			}
-			fares := float64(dayAll.Fares)
-			net := fares
-			if dayAll.Booked > 0 {
-				net -= rm.DeniedCost * fares / float64(dayAll.Booked) * float64(dayAll.Denied)
-			}
-			out.fares, out.net = append(out.fares, fares), append(out.net, net)
-			for i := range scopes {
-				out.scope[i] = append(out.scope[i], dayScope[i])
-			}
-		}
-		return out, nil
-	}
-	var a1, a2 arm
+	var a1, a2 trialArm
 	var e1, e2 error
 	var wg sync.WaitGroup
 	wg.Add(2)
@@ -1020,6 +1120,11 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 		res.ScopeInForce, res.ScopeTrial = &res.Scopes[0].InForce, &res.Scopes[0].Trial
 	}
 	res.Fares, res.Net = diff(a1.fares, a2.fares), diff(a1.net, a2.net)
-	res.Note = "In a trial each flight's travellers are drawn from the flight's own seed, and how many are drawn does not depend on what the carrier sells, so both arms meet the same travellers. The carrier's flights are sold alone: a traveller this carrier turns away does not go to a rival, and a rival's closed class sends no one here. The trial adds nothing to the flights' records, so a plan that changes what the forecaster would learn shows only its first effect."
+	res.Note = "In a trial each flight's travellers are drawn from the flight's own seed, and how many are drawn does not depend on what the carrier sells, so both arms meet the same travellers. The carrier's flights are sold alone: a traveller this carrier turns away does not go to a rival, and a rival's closed class sends no one here."
+	if learn > 0 {
+		res.Note += fmt.Sprintf(" Each arm first sold %d days under its own plan and learned from them in its own copy of the carrier's records. The days that were measured came after. The carrier's own records are as they were.", learn)
+	} else {
+		res.Note += fmt.Sprintf(" The trial adds nothing to the flights' records, so a plan that changes what the forecaster would learn shows only its first effect. With learn, each arm first sells that many days under its own plan and learns from them: with days %d, learn is %d at most for this carrier.", days, most)
+	}
 	return res, nil
 }

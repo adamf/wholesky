@@ -586,6 +586,70 @@ func (m *Memory) Load(path string) error {
 	return nil
 }
 
+// CopyOf is a memory that holds a copy of one carrier's records: each
+// flight's cabin with who came and its limit, and each whole trip. It
+// reads them as m does. What is added to the copy is not added to m, so
+// a trial sells days that a carrier learns from into a copy, and the
+// carrier's own records stay as they are.
+func (m *Memory) CopyOf(carrier string) (*Memory, error) {
+	carrier = strings.ToUpper(carrier)
+	out := New()
+	out.Method, out.Departures = m.Method, m.Departures
+	m.mu.RLock()
+	defer m.mu.RUnlock()
+	out.day, out.dated = m.day, m.dated
+	if method, set := m.methods[carrier]; set {
+		out.methods = map[string]inventory.Method{carrier: method}
+	}
+	for key, c := range m.cabins {
+		if !strings.HasPrefix(key, carrier+"/") {
+			continue
+		}
+		twin, err := c.twin()
+		if err != nil {
+			return nil, fmt.Errorf("rm: %s: %w", key, err)
+		}
+		out.dress(twin.h, key)
+		out.cabins[key] = twin
+	}
+	for key, c := range m.trips {
+		if !strings.HasPrefix(key, carrier+"|") {
+			continue
+		}
+		twin, err := c.twin()
+		if err != nil {
+			return nil, fmt.Errorf("rm: %s: %w", key, err)
+		}
+		out.dress(twin.h, key)
+		out.trips[key] = twin
+	}
+	return out, nil
+}
+
+// twin is a copy of the cabin that shares nothing with it. The record is
+// copied through the form that a file holds, which is every number of
+// it.
+func (c *Cabin) twin() (*Cabin, error) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	b, err := c.h.MarshalBinary()
+	if err != nil {
+		return nil, err
+	}
+	h := &inventory.History{}
+	if err := h.UnmarshalBinary(b); err != nil {
+		return nil, err
+	}
+	out := &Cabin{h: h, shows: c.shows, limit: c.limit, limitSeats: c.limitSeats}
+	if c.last != nil {
+		out.last = make([][]int, len(c.last))
+		for f := range c.last {
+			out.last[f] = append([]int(nil), c.last[f]...)
+		}
+	}
+	return out, nil
+}
+
 // SetMethod changes how one carrier reads its flights' records, from now
 // on. The records themselves are kept: each holds what any method needs.
 func (m *Memory) SetMethod(carrier string, method inventory.Method) {

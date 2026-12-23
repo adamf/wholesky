@@ -60,6 +60,13 @@ func TestAPlanAndTheTripsThroughTheTools(t *testing.T) {
 	if want := map[string]any{"plan": plan, "against": map[string]any{}, "days": float64(3)}; !reflect.DeepEqual(sent["/rm/whatif"], want) {
 		t.Errorf("the trial of a plan sent %v, want %v", sent["/rm/whatif"], want)
 	}
+	// A trial that learns sends how many days each arm learns from.
+	if res, err = sess.CallTool(ctx, &mcp.CallToolParams{Name: "rm_whatif", Arguments: map[string]any{"plan": plan, "days": 7, "learn": 14}}); err != nil || res.IsError {
+		t.Fatalf("rm_whatif: %v %+v", err, res)
+	}
+	if want := map[string]any{"plan": plan, "days": float64(7), "learn": float64(14)}; !reflect.DeepEqual(sent["/rm/whatif"], want) {
+		t.Errorf("the trial that learns sent %v, want %v", sent["/rm/whatif"], want)
+	}
 	// A trial of a strategy sends no plan.
 	if res, err = sess.CallTool(ctx, &mcp.CallToolParams{Name: "rm_whatif", Arguments: map[string]any{"overbook": 0, "days": 2}}); err != nil || res.IsError {
 		t.Fatalf("rm_whatif: %v %+v", err, res)
@@ -88,5 +95,8 @@ func TestAPlanAndTheTripsThroughTheTools(t *testing.T) {
 	}
 	if !strings.Contains(tools["rm_whatif"], "against") || !strings.Contains(tools["rm_trips"], "onward") {
 		t.Error("rm_whatif does not name a second plan, or rm_trips the trips that go on")
+	}
+	if !strings.Contains(tools["rm_whatif"], "Give learn") || !strings.Contains(tools["rm_whatif"], "first effect only") {
+		t.Error("rm_whatif does not say what a trial with no learning shows, or how to have the arms learn")
 	}
 }

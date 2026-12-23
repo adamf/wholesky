@@ -193,6 +193,14 @@ type Options struct {
 	// limit is kept. The limits are worked out from the records and the
 	// strategy, as on a day that counts. It is used with Dry.
 	Trial bool
+	// Learn, with Trial, has the day go into the records as a day that
+	// counts does: each booking window is added to its flight's record
+	// and to its trips', and the limit is kept. The travellers are still
+	// a trial's, drawn for each flight from the flight's own seed. A
+	// trial uses it for the days that an arm learns from, with RM a copy
+	// of the carrier's records: 2 arms that learn in 2 copies then meet
+	// the same travellers on each day.
+	Learn bool
 	// Each, when set, is told what each flight did when its booking
 	// window has closed. It is called from the carrier's own goroutine.
 	Each func(f world.Flight, r Result)
@@ -612,6 +620,9 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		}
 		return opts.Rules(flights[i])
 	}
+	// still says that the day leaves the carrier's records as they are:
+	// a trial's day that the carrier does not learn from.
+	still := opts.Trial && !opts.Learn
 	// How the carrier's records are read for this fill, where it is not
 	// how the carrier reads them.
 	var reading *inventory.Method
@@ -770,7 +781,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		// stop a carrier overbooking or start it.
 		if comp == "Y" && c.learned && (overbooks || c.st.Overbook != nil) && opts.RM != nil {
 			switch {
-			case opts.Remembered && !opts.Trial:
+			case opts.Remembered && !still:
 				c.limit = c.cab.Limit(c.seats)
 			case c.st.Overbooks(overbooks):
 				c.limit = c.st.Limit(c.seats, c.cab.Optimal(c.seats, 0, opts.DeniedCost, 1))
@@ -783,7 +794,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				c.limits[g] = c.rules.At(g).CabinLimit(c.seats, c.limit)
 				c.most = max(c.most, c.limits[g])
 			}
-			if !opts.Remembered && !opts.Trial && c.learned {
+			if !opts.Remembered && !still && c.learned {
 				c.cab.SetLimit(c.seats, c.limits[rm.Frames-1])
 			}
 			plan.Over += max(c.limits[rm.Frames-1]-c.seats, 0)
@@ -941,7 +952,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			paths[[2]int{idx[0], idx[1]}] = t
 		}
 		name := rm.TripKey(code, hops...)
-		if opts.Remembered || opts.Trial {
+		if opts.Remembered || still {
 			t.cab = opts.RM.PeekTrip(name)
 		} else {
 			t.name = name
@@ -1506,7 +1517,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// a dry day so does who came, which on a flown day the airport tells.
 	for i, cabins := range revman {
 		for comp, c := range cabins {
-			if !opts.Remembered && !opts.Trial {
+			if !opts.Remembered && !still {
 				c.cab.Record(c.log)
 				c.cab.Sold(c.book)
 				if opts.Dry {
@@ -1535,7 +1546,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// demand. Left out, the record would be of the departures in which
 	// somebody looked, and a trip that few look at would be forecast at
 	// what it draws when somebody does.
-	if opts.RM != nil && !opts.Remembered && !opts.Trial {
+	if opts.RM != nil && !opts.Remembered && !still {
 		flown := make(map[string]bool, len(flights))
 		for _, f := range flights {
 			flown[rm.FlightKey(f.Number, f.From)] = true
