@@ -14,10 +14,15 @@ package host
 //   - The door closes and the flight leaves: flown (F) for each passenger
 //     on board.
 //   - A passenger who does not come keeps an open coupon. A passenger who
-//     was accepted and does not fly has an open coupon again: one who did
-//     not come to the gate, one who gave up the seat, one whom a smaller
-//     aircraft has no seat for, and each passenger of a flight that is
-//     cancelled after check-in.
+//     was accepted and does not fly has an open coupon again. An agent
+//     who takes a passenger off, and a flight that is cancelled after
+//     check-in, give the coupon back at once. The door gives back the
+//     coupon of a passenger who did not come to the gate, of one who gave
+//     up the seat, and of one whom a smaller aircraft has no seat for:
+//     between that step and the door the coupon reads checked in.
+//   - A passenger who waits for a seat and has it when check-in closes is
+//     not marked checked in. The coupon goes from open to lifted at the
+//     gate.
 //
 // The statuses and the rule for which may follow which are jetway's. The
 // steps and their times are the world's ground timetable.
@@ -129,7 +134,8 @@ func issuerLink(party string) *gateway.Peer {
 
 // doorCoupons is the coupons of a flight whose door has closed. Each
 // passenger on board has flown. A passenger who was accepted and is not on
-// board has an open coupon again. A passenger who never came has an open
+// board has an open coupon again: one whom departure control took off, and
+// one who was denied boarding. A passenger who never came has an open
 // coupon still, and the record is not read for it. A carrier that writes
 // at the door only has changed no coupon before, and reads the records of
 // the passengers on board alone.
@@ -158,7 +164,7 @@ func (t *Tenant) rowCoupons(key dcs.Key, rows []PassengerRow) {
 	recs := map[string]*pnr.PNR{}
 	for i := range rows {
 		r := &rows[i]
-		if r.Locator == "" || r.Ticket == "" {
+		if r.Ticket == "" {
 			continue
 		}
 		rec, read := recs[r.Locator]

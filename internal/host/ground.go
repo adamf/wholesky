@@ -1077,8 +1077,6 @@ func (t *Tenant) CloseCheckIn(ctx context.Context, f world.Flight, day time.Time
 	if err != nil {
 		return err
 	}
-	// The passengers who had waited and have a seat are checked in.
-	t.couponsAt(ctx, key, false, cleared...)
 	for _, p := range cleared {
 		if aerr := t.announceBags(ctx, fl, p, ""); aerr != nil && err == nil {
 			err = aerr
@@ -1115,13 +1113,6 @@ func (t *Tenant) solicit(ctx context.Context, f world.Flight, key dcs.Key, fl *d
 			continue
 		}
 		t.noteDenied(f, v.Volunteer)
-		// The volunteer's coupon is open again, with those of the infants
-		// who came off, and the passenger who has the seat is checked in.
-		changed := append([]*dcs.Passenger{v.Volunteer}, v.With...)
-		if v.Seated != nil {
-			changed = append(changed, v.Seated)
-		}
-		t.couponsAt(ctx, key, false, changed...)
 		if err := t.announceBags(ctx, v.Flight, v.Volunteer, "DEL"); err != nil && firstErr == nil {
 			firstErr = err
 		}
@@ -1970,9 +1961,6 @@ func (t *Tenant) Substitute(ctx context.Context, f world.Flight, day time.Time) 
 		return "", err
 	}
 	t.overrides.set(f.Carrier, f.Number, f.From, best)
-	// A passenger whom the smaller aircraft has no seat for waits for one,
-	// and is not checked in: the coupon is open again.
-	t.couponsAt(ctx, key, false, ch.Displaced...)
 	t.groundMu.Lock()
 	t.substituted[key] = fmt.Sprintf("%s → %s, %d re-seated, %d denied boarding", ch.From, ch.To, len(ch.Reseated), len(ch.Displaced))
 	t.groundMu.Unlock()

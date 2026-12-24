@@ -79,6 +79,19 @@ func TestCodeshareCouponIsProratedAndBilledOnce(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	// The agent is told too, and its copy has the coupon flown. The
+	// coupon is still billed once.
+	theirs, err := agent.GetPNR(ctx, "CODESH")
+	if err != nil {
+		t.Fatal(err)
+	}
+	theirs.Tickets[0].Coupons[1].Status = pnr.CouponFlown
+	if err := agent.UpdatePNR(ctx, theirs, theirs.Version, nil); err != nil {
+		t.Fatal(err)
+	}
+	if both, err := p.Run(ctx, dep, m, books); err != nil || both.Coupons != 1 || both.Net != 18200 {
+		t.Errorf("with the coupon flown in 2 books the plan bills %+v (%v), want 1 coupon and 18200 net", both, err)
+	}
 	if sum.Invoices != 1 || sum.Coupons != 1 {
 		t.Fatalf("one invoice for one codeshare coupon: %+v", sum)
 	}

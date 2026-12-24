@@ -2949,12 +2949,12 @@ func (s *Sim) tapTenantRevenue(ctx context.Context, carrier string, bus *gateway
 }
 
 // couponTaken says a record has a coupon that a departure control has
-// taken: under airport control, checked in, lifted or flown.
+// taken: at an interim status, as under airport control or checked in, or
+// flown.
 func couponTaken(rec *pnr.PNR) bool {
 	for _, tk := range rec.Tickets {
 		for _, c := range tk.Coupons {
-			switch c.Status {
-			case pnr.CouponAirport, pnr.CouponCheckedIn, pnr.CouponLifted, pnr.CouponFlown:
+			if c.Status.Class() == pnr.ClassInterim || c.Status == pnr.CouponFlown {
 				return true
 			}
 		}

@@ -8,7 +8,10 @@ import (
 	"time"
 
 	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/jetway/pkg/edifact"
 	"github.com/adamf/jetway/pkg/gateway"
+	"github.com/adamf/jetway/pkg/padis"
+	"github.com/adamf/jetway/pkg/pnr"
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/host"
@@ -74,16 +77,22 @@ func atTheCounter(ctx context.Context, t *testing.T, tn *host.Tenant, f world.Fl
 // the 5 of PAX003, the 1 of PAX004 and the 1 of PAX005. Each has a BA
 // ticket with 1 coupon for BA0100, open (O) from the sale.
 //
-//   - Check-in accepts the 13: each coupon is checked in (C).
+//   - Check-in accepts the 13: each coupon is checked in (C). 5 bookings
+//     are read and written.
 //   - An agent takes the passenger of PAX004 off: that coupon is open
-//     again.
-//   - The 12 are through the gate: lifted (L).
-//   - The door closes: the 12 coupons are flown (F), and the 1 is open.
+//     again. 1 booking.
+//   - The gate has 1 wave. The passenger of PAX005 does not come to it:
+//     the gate's own draw for that passenger is 0, and a draw of 0 in 300
+//     stays away. The other 11 are through the gate: lifted (L). 3
+//     bookings.
+//   - The door closes: the 11 coupons are flown (F). Departure control
+//     takes the passenger of PAX005 off, and that coupon is open again.
+//     The door reads the 5 bookings and writes 4: the booking of PAX004
+//     has its open coupon already.
 //
-// That is 13 + 1 + 12 + 12 = 38 coupons changed. Check-in writes 5
-// records and the agent 1. The gate has 1 wave and writes the 4 records
-// of the 12. The door reads the 5 records of the 13 who came and writes
-// those 4: 14 writes in 4 steps.
+// That is 13 + 1 + 11 + 12 = 37 coupons changed with 5 + 1 + 3 + 4 = 13
+// writes, in 8 steps: a step is 1 call for 1 party at check-in and for
+// the agent, and 1 call for the gate's wave and for the door.
 //
 // After the flight a refund that names no segment finds nothing in the
 // booking of the 4, and an exchange finds nothing. The booking of the
@@ -91,10 +100,10 @@ func atTheCounter(ctx context.Context, t *testing.T, tn *host.Tenant, f world.Fl
 // it.
 //
 // The money is as it was. The ledger has the 15 fares of 150 dollars
-// before the first step and after the last, 225,000 cents, and BA's
-// revenue of the day is the same 225,000 after the flight has left: the
-// 13 fares of BA0100, and the 2 of BA0104, which the day's plan has
-// cancelled. The settlement's gross does not change.
+// before the first step and after the last, 225,000 cents. BA's revenue
+// at 11:00 is the 13 fares of BA0100, which left at 10:00: 195,000 cents
+// before the airport's steps and after them. The 2 fares of BA0104 are
+// not revenue yet. The settlement's gross does not change.
 func TestTheCouponsOfAFlightThatFlies(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
@@ -105,8 +114,8 @@ func TestTheCouponsOfAFlightThatFlies(t *testing.T) {
 	s.Settle(ctx)
 	gross := s.Settlement().Gross
 	revenue := w.scoreAt("BA", 660).Revenue
-	if revenue != 225000 {
-		t.Fatalf("before the airport BA's revenue at 11:00 is %d cents, want 225000", revenue)
+	if revenue != 195000 {
+		t.Fatalf("before the airport BA's revenue at 11:00 is %d cents, want 195000", revenue)
 	}
 	docs := func(want map[string]string) {
 		t.Helper()
@@ -131,6 +140,11 @@ func TestTheCouponsOfAFlightThatFlies(t *testing.T) {
 	if got, want := ba.Coupons(), (host.CouponCounts{Steps: 5, Records: 5, Written: 5, Changed: 13}); got != want {
 		t.Errorf("after check-in the counts are %+v, want %+v", got, want)
 	}
+	// The manifest that a seat reads has each passenger's ticket and the
+	// status of its coupon.
+	if sum, ok := ba.Summarise("BA0100", "XAA"); !ok || len(sum.Passengers) != 13 || sum.Passengers[0].Coupon != "C" || !strings.HasSuffix(sum.Passengers[0].Ticket, "C1") {
+		t.Errorf("the manifest of BA0100 has the first line %+v, want a ticket with coupon 1 checked in", sum.Passengers)
+	}
 	// The agent takes the passenger of PAX004 off.
 	for _, p := range fl.Passengers {
 		if p.Locator != "PAX004" {
@@ -149,13 +163,13 @@ func TestTheCouponsOfAFlightThatFlies(t *testing.T) {
 	if err := ba.Board(ctx, f, day, 14); err != nil {
 		t.Fatal(err)
 	}
-	if fl, _ = ba.DCS.Flight(key); fl.Counts().Boarded != 12 {
-		t.Fatalf("the gate boarded %d, want 12: %+v", fl.Counts().Boarded, fl.Counts())
+	if fl, _ = ba.DCS.Flight(key); fl.Counts().Boarded != 11 {
+		t.Fatalf("the gate boarded %d, want 11: %+v", fl.Counts().Boarded, fl.Counts())
 	}
 	want = all("L")
-	want["PAX004"] = "BA0100 O"
+	want["PAX004"], want["PAX005"] = "BA0100 O", "BA0100 C"
 	docs(want)
-	if got, want := ba.Coupons(), (host.CouponCounts{Steps: 7, Records: 10, Written: 10, Changed: 26}); got != want {
+	if got, want := ba.Coupons(), (host.CouponCounts{Steps: 7, Records: 9, Written: 9, Changed: 25}); got != want {
 		t.Errorf("after the gate the counts are %+v, want %+v", got, want)
 	}
 
@@ -163,9 +177,9 @@ func TestTheCouponsOfAFlightThatFlies(t *testing.T) {
 		t.Fatal(err)
 	}
 	want = all("F")
-	want["PAX004"] = "BA0100 O"
+	want["PAX004"], want["PAX005"] = "BA0100 O", "BA0100 O"
 	docs(want)
-	if got, want := ba.Coupons(), (host.CouponCounts{Steps: 8, Records: 15, Written: 14, Changed: 38}); got != want {
+	if got, want := ba.Coupons(), (host.CouponCounts{Steps: 8, Records: 14, Written: 13, Changed: 37}); got != want {
 		t.Errorf("after the door the counts are %+v, want %+v", got, want)
 	}
 
@@ -187,8 +201,11 @@ func TestTheCouponsOfAFlightThatFlies(t *testing.T) {
 	if got := s.Ledger.Total(); got != 225000 {
 		t.Errorf("the ledger has %d cents after the flight, want the 225000 that it had", got)
 	}
-	if got := w.scoreAt("BA", 660).Revenue; got != revenue {
-		t.Errorf("BA's revenue at 11:00 is %d cents after the airport, want the %d that it was", got, revenue)
+	// The revenue has the fares and what the passengers who flew bought
+	// beside the seat, which is sold at the door. The fares are as they
+	// were.
+	if sc := w.scoreAt("BA", 660); sc.Revenue-sc.Ancillary != revenue {
+		t.Errorf("BA's fares at 11:00 are %d cents after the airport (revenue %d less %d beside the seat), want the %d that they were", sc.Revenue-sc.Ancillary, sc.Revenue, sc.Ancillary, revenue)
 	}
 	s.Settle(ctx)
 	if got := s.Settlement().Gross; got != gross {
@@ -341,6 +358,16 @@ func TestTheCarrierThatFliesACouponTellsTheCarrierThatIssuedIt(t *testing.T) {
 		t.Errorf("LH's copy holds %q after the door, want %q", got, want)
 	}
 	within(t, "BA was not told that LH flew 4 coupons", func() bool { return documents(t, ba, "PAX003") == held("F", 4, "new LH0902 O") })
+	// The seat reads the same on the list of the cancelled flight.
+	list, _ := ba.ReaccommodationOf(dead)
+	for _, m := range list.List {
+		if want := "5 x BA0100 E, 4 x new LH0902 F, new LH0902 O"; m.Locator == "PAX003" && m.Coupons != want {
+			t.Errorf("the list has the tickets of the 5 as %q, want %q", m.Coupons, want)
+		}
+		if m.Coupons == "" {
+			t.Errorf("the list has no tickets for %s", m.Locator)
+		}
+	}
 	// LH told BA 5 times at check-in, once for the passenger who was
 	// taken off, and 4 times at the door.
 	if got := lh.Coupons(); got.Told != 10 || got.Changed != 5+1+4+4 {
@@ -354,5 +381,233 @@ func TestTheCarrierThatFliesACouponTellsTheCarrierThatIssuedIt(t *testing.T) {
 	}
 	if got := s.Ledger.Total(); got != 225000 {
 		t.Errorf("the ledger has %d cents after LH told BA, want the 225000 that it had: a coupon that changes is no sale", got)
+	}
+}
+
+// tells is a ticket control request from a carrier that says what became
+// of coupon 1 of a document.
+func tells(t *testing.T, from, to string, number pnr.TicketNumber, status pnr.CouponStatus, ref string) []byte {
+	t.Helper()
+	ic, err := padis.BuildTKCREQ(nil, number, 1, []padis.CouponRef{{Number: 1, Status: status}}, padis.BuildOptions{
+		Sender: edifact.Party{ID: from, Qualifier: "ZZ"}, Recipient: edifact.Party{ID: to, Qualifier: "ZZ"}, ControlRef: ref, MessageRef: "1"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	raw, err := ic.Encode(edifact.EncodeOptions{SegmentPerLine: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return raw
+}
+
+// A coupon that another carrier changes is no sale. BA sold a passenger
+// a seat on LH0902 on its own site for 150 dollars, before the day: the
+// fill counted the fare, and the ledger has 15,000 cents. LH tells BA that
+// it has the coupon (A), and then that it gives the coupon back (O). Each
+// message changes BA's record, and BA's reservation system says so on its
+// bus. The world heard of the booking there for the first time, and
+// counted its fare as a new sale: the ledger had 30,000.
+//
+// A sale that BA makes afterwards for 100 dollars is counted: 25,000.
+//
+// A distribution system that is told of a coupon does not count a
+// booking either. The system holds a booking, BA tells it that the coupon
+// is flown, and the world's count of bookings is as it was. The next
+// booking that the system makes is counted: 1 more.
+func TestACouponThatAnotherCarrierChangesIsNoSale(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	defer cancel()
+	s, by := bootRerouteWorld(ctx, t, time.Hour)
+	ba, day := s.Tenants["BA"], s.BookingDate
+	own := func(n int, cents int64) *pnr.PNR {
+		rec := priced(ticketed(preDay(n, "OWNER", 1, day, "direct", by["LH0902"]), s.accountingCode("BA"), n), cents)
+		rec.Origin = pnr.Origin{Party: "BA", Agent: "web", Channel: "direct"}
+		return rec
+	}
+	sold := own(7, 15000)
+	s.Ledger.Load(sold)
+	if err := ba.Store.LoadPNRs(ctx, []*pnr.PNR{sold}, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	if got := s.Ledger.Total(); got != 15000 {
+		t.Fatalf("the ledger has %d cents for 1 fare of 150 dollars, want 15000", got)
+	}
+	for i, status := range []pnr.CouponStatus{pnr.CouponAirport, pnr.CouponOpen} {
+		res, err := ba.Gateway.Ingest(ctx, "net", tells(t, "LH", "BA", sold.Tickets[0].Number, status, "CPN"+string(rune('1'+i))))
+		if err != nil || res.Err != nil {
+			t.Fatalf("LH's message that the coupon is %s: %v %v", status, err, res.Err)
+		}
+		if got := documents(t, ba, "PAX007"); got != "LH0902 "+string(status) {
+			t.Fatalf("after LH's message BA's ticket is %q, want LH0902 %s", got, status)
+		}
+	}
+	// A sale of the day, as BA's reservation system says it.
+	fresh := own(8, 10000)
+	fresh.Version = 1
+	ba.Gateway.Bus.Publish(gateway.EvPNR, map[string]any{"record": fresh})
+	within(t, "the world did not count BA's sale of the day", func() bool { return s.Ledger.Holds("PAX008") })
+	if got := s.Ledger.Total(); got != 25000 {
+		t.Errorf("the ledger has %d cents, want 25000: the 15000 of the fare that was sold before the day, and the 10000 of the sale of the day", got)
+	}
+
+	g := s.GDSes[0]
+	theirs := priced(ticketed(preDay(9, "AGENT", 1, day, "ota", by["BA0102"]), s.accountingCode("BA"), 9), 15000)
+	if err := g.Store.LoadPNRs(ctx, []*pnr.PNR{theirs}, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	before := s.Stats.BookingsTotal()
+	res, err := g.GW.Ingest(ctx, "net", tells(t, "BA", g.Designator, theirs.Tickets[0].Number, pnr.CouponFlown, "CPN3"))
+	if err != nil || res.Err != nil {
+		t.Fatalf("BA's message to the distribution system: %v %v", err, res.Err)
+	}
+	held, _ := g.Store.GetPNR(ctx, "PAX009")
+	if held.Tickets[0].Coupons[0].Status != pnr.CouponFlown {
+		t.Fatalf("the distribution system has the coupon at %s, want F", held.Tickets[0].Coupons[0].Status)
+	}
+	booking := priced(preDay(10, "NEWONE", 1, day, "ota", by["BA0102"]), 10000)
+	booking.Version = 1
+	g.Bus.Publish(gateway.EvPNR, map[string]any{"record": booking})
+	within(t, "the world did not count the distribution system's booking", func() bool { return s.Ledger.Holds("PAX010") })
+	if got := s.Stats.BookingsTotal(); got != before+1 {
+		t.Errorf("the world counts %d bookings more, want 1: the message of a coupon is no booking", got-before)
+	}
+}
+
+// asPlaced checks each ticketed passenger of a departure against the
+// carrier's book: the coupon for the flight has the status that the
+// passenger's place in the departure means. It gives the passengers by
+// their place.
+func asPlaced(t *testing.T, tn *host.Tenant, key dcs.Key, departed bool) map[dcs.Status]int {
+	t.Helper()
+	fl, err := tn.DCS.Flight(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	places := map[dcs.Status]int{}
+	for _, p := range fl.Passengers {
+		places[p.Status]++
+		rec, err := tn.Store.GetPNR(context.Background(), p.Locator)
+		if err != nil {
+			t.Fatalf("%s: %v", p.Locator, err)
+		}
+		_, c, ok := gateway.CouponOf(rec, key, p.Ticket)
+		if want := gateway.CouponStatusFor(p.Status, departed); !ok || c.Status != want {
+			t.Errorf("%s/%s of %s is %s, and the coupon is %q (found %v), want %s", p.Surname, p.Given, p.Locator, p.Status, c.Status, ok, want)
+		}
+	}
+	return places
+}
+
+// The counter's own waves check the coupons in, and the gate's waves and
+// the door do the rest. Who comes for BA0100 is the world's draw for the
+// date, so the test reads the places from departure control and holds the
+// book to them: after each step each of the 13 passengers has the coupon
+// that the place means. At least 1 party comes.
+func TestTheWavesOfTheAirportLeaveTheCouponsAsThePlacesAre(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	defer cancel()
+	s, by := bootRerouteWorld(ctx, t, time.Hour)
+	ba, day, f := s.Tenants["BA"], s.BookingDate, by["BA0100"]
+	bookCancelledDay(ctx, t, s, by)
+	key := dcs.Key{Flight: "BA0100", Date: strings.ToUpper(day.Format("02Jan")), Board: f.From}
+	if err := ba.SendPNL(ctx, f, day); err != nil {
+		t.Fatal(err)
+	}
+	within(t, "the airport does not have the name list of BA0100", func() bool {
+		fl, err := ba.DCS.Flight(key)
+		return err == nil && fl.Complete && len(fl.Passengers) == 13
+	})
+	if places := asPlaced(t, ba, key, false); places[dcs.StatusListed] != 13 {
+		t.Fatalf("before the counter opens the places are %v, want 13 listed", places)
+	}
+	for _, out := range []int{150, 120, 90, 60, 46} {
+		if err := ba.CheckIn(ctx, f, day, out); err != nil {
+			t.Fatal(err)
+		}
+	}
+	places := asPlaced(t, ba, key, false)
+	if places[dcs.StatusAccepted] == 0 || places[dcs.StatusAccepted]+places[dcs.StatusListed] != 13 {
+		t.Fatalf("after the counter's waves the places are %v, want the 13 accepted or listed, and somebody accepted", places)
+	}
+	came := places[dcs.StatusAccepted]
+	if err := ba.CloseCheckIn(ctx, f, day); err != nil {
+		t.Fatal(err)
+	}
+	for _, out := range []int{30, 20, 14} {
+		if err := ba.Board(ctx, f, day, out); err != nil {
+			t.Fatal(err)
+		}
+		asPlaced(t, ba, key, false)
+	}
+	if err := ba.Close(ctx, f, day); err != nil {
+		t.Fatal(err)
+	}
+	places = asPlaced(t, ba, key, true)
+	if places[dcs.StatusBoarded] == 0 || places[dcs.StatusBoarded]+places[dcs.StatusOffloaded] != came || places[dcs.StatusNoShow] != 13-came {
+		t.Errorf("after the door the places are %v, want the %d who came on board or taken off, and %d who did not come", places, came, 13-came)
+	}
+}
+
+// A distribution system that ticketed a booking is told what became of
+// its coupon. The system 1G books 1 passenger on BA0102 and issues the
+// ticket on BA's stock. BA's book has the ticket as 1G advised it. BA's
+// airport checks the passenger in: 1G's ticket has the coupon at A. The
+// passenger boards and the door closes: BA's copy has the coupon at F,
+// and so has 1G's ticket. A refund at the system then finds nothing to
+// refund.
+func TestADistributionSystemIsToldOfTheCouponOfItsTicket(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
+	defer cancel()
+	s, by := bootRerouteWorld(ctx, t, time.Hour)
+	ba, day, f := s.Tenants["BA"], s.BookingDate, by["BA0102"]
+	g := s.GDSes[0]
+	res, err := s.Book(ctx, f, "Y", 0, "AGENCY")
+	if err != nil {
+		t.Fatal(err)
+	}
+	locator := res.PNR.RecordLocator
+	settleAll(t, s, []string{locator})
+	if _, err := g.GW.IssueTickets(ctx, locator, gateway.IssueOptions{AirlineCode: s.accountingCode("BA"), IssuedBy: g.Designator}); err != nil {
+		t.Fatal(err)
+	}
+	theirs := func() pnr.CouponStatus {
+		rec, err := g.Store.GetPNR(ctx, locator)
+		if err != nil || len(rec.Tickets) != 1 || len(rec.Tickets[0].Coupons) != 1 {
+			t.Fatalf("the system's booking: %+v %v", rec, err)
+		}
+		return rec.Tickets[0].Coupons[0].Status
+	}
+	wire := strings.ToUpper(day.Format("02Jan"))
+	ours := func() (pnr.CouponStatus, string) {
+		recs, _ := ba.Store.FindPNRsByFlight(ctx, "BA0102", wire, 100)
+		for _, rec := range recs {
+			for _, tk := range rec.Tickets {
+				if len(tk.Coupons) == 1 {
+					return tk.Coupons[0].Status, tk.AdvisedBy
+				}
+			}
+		}
+		return "", ""
+	}
+	within(t, "BA's book does not have the ticket that the system advised", func() bool {
+		status, by := ours()
+		return status == pnr.CouponOpen && by == g.Designator
+	})
+	if _, fl := atTheCounter(ctx, t, ba, f, day, 1); fl.Counts().Accepted != 1 {
+		t.Fatalf("check-in accepted %d of 1", fl.Counts().Accepted)
+	}
+	within(t, "the system was not told that BA has the coupon", func() bool { return theirs() == pnr.CouponAirport })
+	if err := ba.Board(ctx, f, day, 14); err != nil {
+		t.Fatal(err)
+	}
+	if err := ba.Close(ctx, f, day); err != nil {
+		t.Fatal(err)
+	}
+	if status, _ := ours(); status != pnr.CouponFlown {
+		t.Errorf("BA's copy has the coupon at %s after the door, want F", status)
+	}
+	within(t, "the system was not told that BA flew the coupon", func() bool { return theirs() == pnr.CouponFlown })
+	if _, err := g.GW.Refund(ctx, locator, gateway.RefundOptions{By: "agent", Reason: "after the flight"}); !errors.Is(err, gateway.ErrNothingToRefund) {
+		t.Errorf("a refund at the system after the flight: %v, want nothing to refund", err)
 	}
 }

@@ -100,6 +100,13 @@ func TestTheCarriersPageListsTheCancelledFlights(t *testing.T) {
 	if !found {
 		t.Error("the operations department has no reinstate lever with a flight, a boarding point and optional minutes")
 	}
+	// Each booking of the list has its tickets, with what the statuses of
+	// a coupon mean.
+	for _, want := range []string{`m.coupons`, `tickets: "+esc(m.coupons)`, `O open, C checked in, L lifted (through the gate), F flown`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page has no %q", want)
+		}
+	}
 	// The page has what the passengers were told and what they answered,
 	// and pulls the tell lever. The lever has the 3 policies.
 	for _, want := range []string{`<div id="paxtold"`, `d.notices||{}`, `n.not_reached`, `n.answers`, `money(d.refund_asked||0)`, `{kind:"tell",policy}`, `m.told_at`,

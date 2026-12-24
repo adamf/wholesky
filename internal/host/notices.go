@@ -356,8 +356,8 @@ func answerFor(u float64, tomorrow bool) string {
 // pays them back too. The coupon of a leg that the party flew before is
 // flown since 24 December 2026, when the doors began to lift the coupons,
 // and no refund takes it, named or not. The seats that the party was moved
-// to are given up. The world is told first, so that it counts the refund
-// and not a traveller who cancelled.
+// to are given up. The world is told first. It then counts the refund, and
+// not a traveller who cancelled.
 //
 // A booking with no ticket has no coupon to refund, and neither has one
 // whose tickets the pass could not reissue: the scorecard counts the

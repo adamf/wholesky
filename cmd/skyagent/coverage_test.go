@@ -98,6 +98,20 @@ func TestTheToolsDescribeEveryLeverAndDepartment(t *testing.T) {
 	}
 }
 
+// The tool that lists the bookings of a cancelled flight says what the
+// statuses of a coupon mean: a model reads the tickets as
+// "5 x BA0100 E, 5 x new LH0902 F", and each letter is in the text with
+// its meaning.
+func TestTheReaccommodationToolSaysWhatACouponsStatusMeans(t *testing.T) {
+	tools, _, _ := listTools(t, &seat{world: "http://unused", client: http.DefaultClient})
+	for _, want := range []string{"(coupons)", "O open", "C checked in", "L lifted", "F flown", "A another carrier flies this coupon", "E exchanged", "R refunded",
+		"bills you for it when it is F"} {
+		if !strings.Contains(tools["reaccommodation"], want) {
+			t.Errorf("the reaccommodation tool does not say %q", want)
+		}
+	}
+}
+
 // A market's fares, through the tool: from and to reach the world, and a
 // field that was not given is not sent as an empty one.
 func TestAMarketsFaresThroughTheActTool(t *testing.T) {

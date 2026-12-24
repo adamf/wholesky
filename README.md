@@ -823,10 +823,14 @@ Here is what works. `go test ./...` proves it on every run.
   their ticket numbers as SSR TKNE, and the books therefore agree. The
   files are served at `/settlement.json` and `/settlement/<carrier>.hot`.
   The day's gross is on the money bar of the globe.
-- Carriers bill each other for interline coupons. Every codeshare coupon
-  that one carrier flies on another carrier's ticket is prorated by mileage
+- Carriers bill each other for interline coupons. Every coupon that one
+  carrier has flown on another carrier's ticket is prorated by mileage
   (jetway's `pkg/prorate`) and invoiced at `/billing.json`, less the
   interline service charge.
+- A carrier's departure control changes the coupons of its passengers:
+  checked in, lifted at the gate, and flown when the door closes. A flown
+  coupon is not refunded or exchanged, and the carrier that issued a
+  ticket is told what became of its coupon.
 - A ticketed booking that cancels is refunded first. The settlement plan
   then reports the document again as a refund, with the amounts reversed.
 - A bag that the hold never reported is rushed on the next flight over the

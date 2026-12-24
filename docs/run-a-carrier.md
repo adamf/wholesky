@@ -381,11 +381,13 @@ flight, and whether the carrier told it or not.
 
 The refund is of the cancelled leg. The carrier refunds the coupons of
 the flights that the party was moved to in its place, with jetway's
-refund of named segments. The coupon of a leg that the party flew
-before, or keeps for later, is not refunded. No door of this world
-lifts a coupon, so the coupon of a flown leg is open: a refund of each
-open coupon paid that leg back too. The settlement reports a refund of
-the coupons that were refunded, at their part of the fare.
+refund of named segments. The coupon of a leg that the party keeps for
+later is open, and the refund names its segments to leave that coupon
+alone. The coupon of a leg that the party flew before is flown, and no
+refund takes it: see
+[the coupons at the airport](#the-coupons-at-the-airport). The
+settlement reports a refund of the coupons that were refunded, at their
+part of the fare.
 
 ### The money
 
@@ -491,8 +493,6 @@ These are not done.
   after it. The scorecard takes each passenger of a cancelled flight to
   arrive 3 hours late. The desk's record does not have the arrival of
   each party's new flights at the end of its trip.
-- No door lifts a coupon. The coupon of a flown leg stays open, and a
-  refund must name its segments.
 - A refund that a party asks for is of the cancelled leg. The party
   keeps the other legs of its booking, and their coupons.
 - A party that is not coming to the airport answers as the others do,
@@ -586,6 +586,79 @@ moved. A world
 that stops and starts again has the flight in its plan, and does not
 have the flight's new ground timetable or the costs of the passengers
 who were moved. The 45 minutes is the world's number.
+
+## The coupons at the airport
+
+A ticket has 1 coupon for each flight, and each coupon has a status.
+The carrier's departure control changes the status as the passenger
+goes through the airport. Until 24 December 2026 each coupon stayed open
+from the sale to the end of the day. A refund or an exchange takes an
+open coupon, so a refund of a cancelled leg also paid back a leg that
+the passenger had flown.
+
+The statuses and the rule for their order are jetway's
+(`gateway.ChangeCoupons`). The steps are the world's ground timetable.
+
+| Step | The carrier's own ticket | Another carrier's ticket, at the carrier that issued it |
+| --- | --- | --- |
+| The sale | `O` open | `O` |
+| Check-in accepts the passenger, from 150 to 46 minutes before | `C` checked in | `A` airport control |
+| The passenger is through the gate, from 30 to 14 minutes before | `L` lifted | `A` |
+| The door closes, 10 minutes before, and the flight leaves | `F` flown | `F` |
+| The passenger does not come | `O` | `O` |
+| An agent takes the passenger off | `O` | `O` |
+| The passenger does not come to the gate, gives up the seat, or has no seat on a smaller aircraft | `O` at the door | `O` at the door |
+| The flight is cancelled after check-in | `O` | `O` |
+| The flight is put back | `O`, and check-in begins again | `O` |
+
+jetway's [protocols.md](https://github.com/adamf/jetway/blob/main/docs/protocols.md)
+gives the page that each status was read on. Travelport's and Delta's
+pages for agents give the meanings, and that a checked-in coupon goes
+back to open. 3 steps are the industry's common practice as this project
+knows it, and no public page was read for them. The carrier that issued
+a ticket hears `A` and not `C`. The door sets `F`. A cancelled flight
+gives each coupon back.
+
+A flown coupon is final. A late message does not open it again, and a
+refund or an exchange that names no segment leaves it. The reissue of a
+moved passenger's ticket gives the new ticket a coupon for each flight
+that the passenger has no standing coupon for, so a flown leg stays on
+the old ticket.
+
+A ticket of another carrier is on the carrier's record as that carrier
+advised it. The carrier that flies the passenger tells the carrier that
+issued the ticket with a ticket control message: `A` at check-in, and
+`F` or `O` at the door. A booking that a distribution system ticketed
+on the day goes the same way, and the system is told. The interline
+billing of `/billing.json` bills a coupon when the ticket has it as `F`,
+and not before. It billed each ticketed coupon that another carrier was
+to fly, flown or not.
+
+A seat reads the statuses in 2 places. The manifest of a flight on the
+globe has `cpn` and the letter for each passenger. The list of a
+cancelled flight's bookings has the tickets of each booking: each ticket
+as the flights of its coupons with the status of each, as in
+`5 x BA0100 E, 4 x new LH0902 F, new LH0902 O`. A ticket that was
+issued in exchange for another begins with `new`. `E` is a coupon that
+was exchanged for a new ticket, and `R` one that was refunded.
+
+These are not done.
+
+- A passenger who waits for a seat and has it when check-in closes is
+  not marked `C`. The coupon goes from `O` to `L` at the gate.
+- A passenger who gives up the seat, or whom a smaller aircraft has no
+  seat for, has a coupon that reads `C` until the door closes.
+- A no-show keeps an open coupon. Delta's page says that the carrier's
+  own process suspends such a coupon later, and no process here does.
+- A codeshare booking that a distribution system sells on the day has
+  its ticket at the marketing carrier. The operating carrier is not
+  advised of it, changes no coupon, and bills nothing for it. The
+  codeshare bookings of the day's fill are advised and billed.
+- A flight that the world did not have under departure control changes
+  no coupon: a world that starts after the flight's check-in, and a
+  carrier on its own node.
+- The carrier that issued a ticket and is not in the world is told, and
+  no carrier answers.
 
 ## The scorecard
 
@@ -686,7 +759,8 @@ revenue management desk shows the seats that were cancelled before the
 day, the fares kept of them, the travellers whom the limits turned away
 and those of them who took another of the carrier's departures. When a
 flight is cancelled, the airline's page lists where its passengers went
-and for how many bookings the tickets were reissued. It lists the
+and for how many bookings the tickets were reissued. Each booking of
+the list has its tickets with the status of each coupon. It lists the
 notices by channel, the passengers who were not reached and why, the
 answers, the passengers who are still to answer at the airport, and the
 fares that passengers asked back, with a button for each policy of the

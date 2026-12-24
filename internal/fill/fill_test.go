@@ -122,13 +122,37 @@ func TestFillLoadsTheDay(t *testing.T) {
 	if len(oo) == 0 || len(dl) == 0 || len(dl) > len(oo) || plan.Marketed != len(dl) {
 		t.Fatalf("codeshare records: %d at the operator, %d at the marketing carrier, plan says %d marketed", len(oo), len(dl), plan.Marketed)
 	}
+	// The tickets are Delta's. SkyWest's copy has each as Delta advised
+	// it: the same number, for the same passenger, with Delta named as
+	// the carrier to tell what becomes of the coupon. A booking that
+	// SkyWest sold itself has SkyWest's own tickets, which nobody advised.
 	viaDL := 0
 	for _, r := range oo {
+		sold := false
 		for _, l := range r.Locators {
 			if l.Owner == "DL" {
 				viaDL++
-				if got, err := stores["DL"].GetPNR(ctx, l.Value); err != nil || got.Passengers[0].Surname != r.Passengers[0].Surname {
-					t.Errorf("the operator's record should point at the marketing carrier's: %v %v", l, err)
+				sold = true
+				got, err := stores["DL"].GetPNR(ctx, l.Value)
+				if err != nil || got.Passengers[0].Surname != r.Passengers[0].Surname {
+					t.Fatalf("the operator's record should point at the marketing carrier's: %v %v", l, err)
+				}
+				if len(r.Tickets) == 0 || len(r.Tickets) != len(got.Tickets) {
+					t.Fatalf("%s has %d tickets at the operator and %d at the marketing carrier", r.RecordLocator, len(r.Tickets), len(got.Tickets))
+				}
+				for i, tk := range r.Tickets {
+					theirs := got.Tickets[i]
+					if tk.Number != theirs.Number || tk.PaxRef != theirs.PaxRef || tk.AdvisedBy != "DL" || theirs.AdvisedBy != "" ||
+						len(tk.Coupons) != 1 || tk.Coupons[0].SegmentRef != r.Segments[0].Ref {
+						t.Fatalf("the operator's copy has the ticket %+v, and Delta's is %+v\nwant Delta's number for the same passenger, advised by DL", tk, theirs)
+					}
+				}
+			}
+		}
+		if !sold {
+			for _, tk := range r.Tickets {
+				if tk.AdvisedBy != "" {
+					t.Fatalf("a ticket that SkyWest sold itself is advised by %q", tk.AdvisedBy)
 				}
 			}
 		}

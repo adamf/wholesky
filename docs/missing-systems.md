@@ -48,8 +48,11 @@ records show as documents that the agent reported and that the carrier
 does not hold. The cause is eviction and not a wire fault. Interline
 billing is done as far as the method goes, in jetway v0.1.77
 `pkg/prorate` and wholesky `internal/interline`. The plan bills every
-ticketed coupon that one carrier flies on another carrier's document,
-codeshare or not. On the recorded day that is 7,000 codeshares. A coupon
+coupon that one carrier has flown on another carrier's document,
+codeshare or not. A coupon is flown when the flight leaves with the
+passenger on board: see
+[the coupons at the airport](run-a-carrier.md#the-coupons-at-the-airport).
+The recorded day has 7,000 codeshare coupons before it flies. A coupon
 is worth its part of its own fare component, which the pricing divides
 by miles. A record without that detail is prorated whole by miles. The
 operating carrier invoices the ticketing carrier the coupon's share less
@@ -334,8 +337,7 @@ airport. A passenger who was told before leaving home waits there.
 [run-a-carrier.md](run-a-carrier.md#the-passengers-are-told-and-they-answer)
 describes it. The world sends no e-mail and no text message. jetway hands
 each notice to a sink, and the world's sink counts it. These parts are not
-done: an answer to new times, vouchers, and the lift of a coupon when a
-passenger boards. A distribution system sends no notice to the customers
+done: an answer to new times, and vouchers. A distribution system sends no notice to the customers
 of its own bookings. The compensation of Regulation (EC) 261/2004 is on
 the scorecard, and it does not yet depend on when a passenger was told
 or on when the new flight arrives.

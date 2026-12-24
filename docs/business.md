@@ -717,7 +717,8 @@ divides in 2 steps.
    their miles. This is straight-rate proration. A segment with a fare
    of its own keeps that fare.
 2. The carrier that flew the coupon bills the ticketing carrier for the
-   coupon's share. The ticketing carrier keeps the service charge.
+   coupon's share, when the ticket has the coupon as flown. The
+   ticketing carrier keeps the service charge.
 
 An example from the tests: United tickets Chicago to Athens on a through
 fare of $880 and flies the first leg. Lufthansa flies the second leg.

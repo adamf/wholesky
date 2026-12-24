@@ -1213,6 +1213,12 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 			if ssr.Code == "" || ssr.Sensitive || pnr.IsContactSSR(ssr.Code) {
 				continue
 			}
+			// The request with which another carrier advised a ticket is
+			// not for the airport: the ticket is on the list below, with
+			// its number.
+			if ssr.Code == "TKNE" {
+				continue
+			}
 			el := fmt.Sprintf(".R/%s HK%d", ssr.Code, max(1, ssr.Count))
 			if who, ok := nameOf[ssr.PaxRef]; ok && len(r.Passengers) > 1 {
 				el += " " + who
@@ -1249,11 +1255,16 @@ type legTicket struct {
 // passenger with no such coupon has each of their documents on the list
 // as coupon 1, as the list had them before: a document that another
 // system advised with no segment for its coupon.
+//
+// A document that another carrier advised over a teletype link has the
+// type of a ticket, and a document of the fill has no type: both are
+// tickets. The list had the second kind alone, and the airport had no
+// ticket for a passenger whom another carrier had moved to the flight.
 func legTickets(r *pnr.PNR, leg int) []legTicket {
 	var out []legTicket
 	has := map[int]bool{}
 	for _, tk := range r.Tickets {
-		if tk.Type != "" {
+		if tk.Type.IsEMD() {
 			continue // an EMD is not the document they fly on
 		}
 		if c := tk.CouponFor(leg); c != nil && c.Status.Usable() {
@@ -1262,7 +1273,7 @@ func legTickets(r *pnr.PNR, leg int) []legTicket {
 		}
 	}
 	for _, tk := range r.Tickets {
-		if tk.Type == "" && !has[tk.PaxRef] {
+		if !tk.Type.IsEMD() && !has[tk.PaxRef] {
 			out = append(out, legTicket{number: tk.Number.String() + "C1", pax: tk.PaxRef})
 		}
 	}

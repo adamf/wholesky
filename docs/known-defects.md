@@ -764,6 +764,31 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the cancellation did: see
   [a cancelled flight that is put back](run-a-carrier.md#a-cancelled-flight-that-is-put-back).
 
+- **No door lifted a coupon.** Each coupon of a ticket was open from
+  the sale to the end of the day. A refund or an exchange takes an open
+  coupon. On 24 December 2026 a refund of a cancelled leg also paid back
+  a leg that the passenger had flown, and the reissue of a moved
+  passenger's ticket gave the new ticket an open coupon for the flown
+  leg. The carrier's departure control now changes the coupons at
+  check-in, at the gate and at the door, and the 2 faults are fixed in
+  jetway. See
+  [the coupons at the airport](run-a-carrier.md#the-coupons-at-the-airport).
+- **Interline billing billed every ticketed coupon**, flown or not. It
+  now bills a coupon that the ticket has as flown. The carrier that
+  flies the passenger tells the carrier that issued the ticket.
+- **The airport had no ticket for a passenger of another carrier's
+  ticket.** The name list left out each ticket that another carrier had
+  advised over a teletype link. A passenger whom another carrier had
+  moved to the flight was on the list with no ticket number. The list
+  also gave each ticket as coupon 1, and gave a passenger whose ticket
+  was reissued 2 numbers.
+- **A carrier's message about a coupon was a sale.** The world counts a
+  booking of a carrier's own book the first time that the carrier's
+  system reports it. The fill counts its bookings with no report. The
+  first report of such a booking was then a message of another carrier
+  about a coupon, and the world counted the fare a second time. No such
+  message was sent before 24 December 2026.
+
 ## Open: the day and its clock
 
 - **The schedule does not know the night rules.** The compiler plans
@@ -965,6 +990,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   The operator moves the passenger in its own book, and the copy under
   the marketing carrier's number stays on the cancelled flight. Traced
   in the code, and not in a test.
+- **A party that is checked in for its new flight and then asks for the
+  money back has no refund on its ticket.** The party answers at the
+  minute of the counter's draw for the cancelled flight, and the counter
+  of its new flight can accept it before that minute. The coupon is then
+  checked in, and a refund takes an open coupon and no other. The
+  scorecard counts the refund and the seats are given up. The passenger
+  stays on the airport's list, and can fly. Traced in the code, and not
+  in a test.
 - **The airport's own draw of who connects does not read the move.** A
   passenger who is moved off a flight onward is off its name list. The
   airport still draws 14 in 100 of a flight's passengers as connecting,
@@ -1033,8 +1066,10 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   machine never resets its ledger, and a region reads the running total.
   A round trip sold yesterday is counted again today. Reported by 2
   reviewers.
-- **Interline billing bills every ticketed coupon**, flown or not.
-  Reported.
+- **A codeshare sale of the day is not billed.** A distribution system
+  tickets the booking at the marketing carrier, and the operating
+  carrier is not advised of the ticket. It changes no coupon, and the
+  billing has none that is flown. Traced in the code.
 - **An agency's own fee is counted as the carrier's revenue.** Reported.
 - **A reissue adds the fare to the settlement's gross again.** Reported.
 - **Settlement is worked out again from books that retention is

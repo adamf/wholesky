@@ -107,9 +107,10 @@ var ba0100 = dcs.Key{Flight: "BA0100", Date: "26NOV", Board: "XAA"}
 //     SOLO01 "CO": 2 records read and written, 4 coupons.
 //   - ANN and BOB are through the gate: "LO LO CO". 1 record, 2 coupons.
 //   - The door closes with ANN and BOB on board. CAT did not come to the
-//     gate and DAN was taken off: both were offloaded. EVE never came.
-//     FAM001 is "FO FO OO" and SOLO01 "OO": 2 records, 4 coupons. NOSH01
-//     is "OO" and is not read: its version is as it was.
+//     gate and was offloaded. DAN gave up his seat for the carrier's
+//     offer: he was denied boarding. EVE never came. FAM001 is "FO FO OO"
+//     and SOLO01 "OO": 2 records, 4 coupons. NOSH01 is "OO" and is not
+//     read: its version is as it was.
 //
 // In all: 3 steps, 5 records read, 5 written, 10 coupons changed.
 func TestDepartureControlChangesTheCouponsAtEachStep(t *testing.T) {
@@ -140,7 +141,7 @@ func TestDepartureControlChangesTheCouponsAtEachStep(t *testing.T) {
 	want("a wave of the gate with nobody", "LO LO CO", "CO", CouponCounts{Steps: 2, Records: 3, Written: 3, Changed: 6})
 	closed := &dcs.Flight{Key: ba0100, State: dcs.StateClosed, Passengers: []*dcs.Passenger{
 		at("FAM001", 1, dcs.StatusBoarded), at("FAM001", 2, dcs.StatusBoarded), at("FAM001", 3, dcs.StatusOffloaded),
-		at("SOLO01", 4, dcs.StatusOffloaded), at("NOSH01", 5, dcs.StatusNoShow),
+		at("SOLO01", 4, dcs.StatusDenied), at("NOSH01", 5, dcs.StatusNoShow),
 	}}
 	tn.doorCoupons(ctx, closed)
 	want("the door", "FO FO OO", "OO", CouponCounts{Steps: 3, Records: 5, Written: 5, Changed: 10})
@@ -263,7 +264,11 @@ func TestTheCarrierThatIssuedATicketIsTold(t *testing.T) {
 //     BA0600 has the new number for ANN, and not the old one. The list
 //     for BA0100 has no coupon of ANN's that can be used, and gives each
 //     of her documents as coupon 1, as the list did before.
-//   - An EMD is not a document that a passenger flies on.
+//   - An EMD is not a document that a passenger flies on. ANN has one for
+//     a bag on BA0600, and it is on neither list.
+//   - A ticket that another carrier advised has the type of a ticket, and
+//     is on the list. The request that advised it is not on the list a
+//     second time with no number.
 func TestTheNameListHasTheCouponOfTheLeg(t *testing.T) {
 	ctx := context.Background()
 	tn, _ := couponTenant(t)
@@ -277,7 +282,7 @@ func TestTheNameListHasTheCouponOfTheLeg(t *testing.T) {
 		}
 		var tkne []string
 		for _, el := range items["FAM001/SMITH"].name.Elements {
-			if strings.HasPrefix(el, ".R/TKNE ") {
+			if strings.HasPrefix(el, ".R/TKNE") {
 				tkne = append(tkne, strings.TrimPrefix(el, ".R/TKNE HK1 "))
 			}
 		}
@@ -294,7 +299,7 @@ func TestTheNameListHasTheCouponOfTheLeg(t *testing.T) {
 	rec.Tickets[0].Coupons[0].Status, rec.Tickets[0].Coupons[1].Status = pnr.CouponExchanged, pnr.CouponExchanged
 	rec.Tickets = append(rec.Tickets,
 		pnr.Ticket{Number: ticketNo(7), PaxRef: 1, ExchangedFrom: &old, Coupons: []pnr.Coupon{{Number: 1, SegmentRef: 2, Status: pnr.CouponOpen}}},
-		pnr.Ticket{Number: ticketNo(8), Type: pnr.DocEMDA, PaxRef: 2, Coupons: []pnr.Coupon{{Number: 1, SegmentRef: 2, Status: pnr.CouponOpen}}})
+		pnr.Ticket{Number: ticketNo(8), Type: pnr.DocEMDA, PaxRef: 1, Coupons: []pnr.Coupon{{Number: 1, SegmentRef: 2, Status: pnr.CouponOpen}}})
 	if err := tn.Store.UpdatePNR(ctx, rec, rec.Version, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -303,6 +308,15 @@ func TestTheNameListHasTheCouponOfTheLeg(t *testing.T) {
 	}
 	if got, want := list("0100"), "125-0000000002C1 SMITH/BOBMR | 125-0000000001C1 SMITH/ANNMR | 125-0000000007C1 SMITH/ANNMR"; got != want {
 		t.Errorf("after the reissue the list of BA0100 has the tickets %q, want %q", got, want)
+	}
+	rec, _ = tn.Store.GetPNR(ctx, "FAM001")
+	rec.Tickets[1].Type, rec.Tickets[1].AdvisedBy = pnr.DocTicket, "LH"
+	rec.SSRs = append(rec.SSRs, pnr.SSR{Code: "TKNE", Carrier: "BA", Status: "HK", Count: 1, SegmentRef: 2, Text: "/1250000000002C2"})
+	if err := tn.Store.UpdatePNR(ctx, rec, rec.Version, nil); err != nil {
+		t.Fatal(err)
+	}
+	if got, want := list("0600"), "125-0000000002C2 SMITH/BOBMR | 125-0000000007C1 SMITH/ANNMR"; got != want {
+		t.Errorf("with a ticket that another carrier advised the list of BA0600 has the tickets %q, want %q", got, want)
 	}
 }
 
