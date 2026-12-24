@@ -307,6 +307,14 @@ func (t *Tenant) stayedHome(locator, surname, class string, f world.Flight, day 
 	return toldAt <= f.DepMin-counterAt(h)-travelToAirport
 }
 
+// StaysHome is stayedHome for a test of the world. The draw is made from
+// the date of the flight, and on some dates it has a party on its way from
+// another airport. A test reads it to choose a booking, and does not
+// assume it.
+func (t *Tenant) StaysHome(locator, surname, class string, f world.Flight, day time.Time, toldAt int) bool {
+	return t.stayedHome(locator, surname, class, f, day, toldAt)
+}
+
 // AnswerDraw is a party's own number for its answer, from 0 to 1. It is
 // made from the booking's locator, so a party answers the same way each
 // time it is asked. A test of the world reads it to choose its bookings.

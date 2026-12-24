@@ -592,7 +592,13 @@ func TestAPartyWhoseTripBeganBeforeIsNotAtHome(t *testing.T) {
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
 	s.clock.Sync(time.Now(), 360, 0)
 	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0302"]
+	// LOCAL is a booking that the counter's draw of the date has at home at
+	// 06:00. On some dates the draw has a party on its way from another
+	// airport: on 15 July it had the first booking so, and the test failed.
 	nl := paxWith(t, 1, 0.37, 1)
+	for !ba.StaysHome(fmt.Sprintf("PAX%03d", nl), "LOCAL", "Y", dead, day, 360) {
+		nl = paxWith(t, nl+1, 0.37, 1)
+	}
 	nt := paxWith(t, nl+1, 0.37, 1)
 	local, through := fmt.Sprintf("PAX%03d", nl), fmt.Sprintf("PAX%03d", nt)
 	recs := []*pnr.PNR{

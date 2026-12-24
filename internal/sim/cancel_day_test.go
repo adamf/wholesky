@@ -47,10 +47,18 @@ func listed(ctx context.Context, t *testing.T, tn *host.Tenant, f world.Flight, 
 
 // flies gives a flight the new day's plan: on time and not cancelled. The
 // crews of a new day are drawn again, so the test says what it needs.
+//
+// The delay of the flight's own that the day drew goes too, with the
+// minutes that it makes up in the air and its slot. The plan works out a
+// flight's delay from those again when it works the flight's line, as it
+// does when a cancelled flight is put back. A test that left them had a
+// flight that was on time on one date and 39 minutes late on another.
 func flies(s *Sim, f world.Flight) {
 	s.fate.Update(f, func(pf *dayplan.Flight) {
 		pf.Cancelled, pf.Reason, pf.Code = false, "", ""
 		pf.DepDelay, pf.ArrDelay, pf.CTOT = 0, 0, 0
+		pf.Own, pf.Recover, pf.ATFM, pf.LateAircraft, pf.LateCrew = 0, 0, 0, 0, 0
+		pf.Regulation, pf.Cause = "", nil
 	})
 }
 
