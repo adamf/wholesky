@@ -2372,6 +2372,9 @@ func record(rng *rand.Rand, carrier, acct string, legs []world.Flight, seats int
 	if who != nil {
 		rec.Origin.Account = who.Account
 	}
+	// The contact for operations, by the channel that sold the booking
+	// (contacts.go).
+	rec.SSRs = append(rec.SSRs, contactsOf(rec)...)
 	if opts.Tariff != nil && !price(rec, opts.Tariff, booked, legs) && who != nil {
 		// The traveller chose a fare the pricing would not sell them: the
 		// two disagree about a rule, and the record says so.

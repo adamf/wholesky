@@ -1203,7 +1203,10 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 		// airport attaches it to that name and not to the whole item. One
 		// with no passenger reference is the party's.
 		for _, ssr := range r.SSRs {
-			if ssr.Code == "" || ssr.Sensitive {
+			// The passenger's contact is for the carrier's notices, and the
+			// airport's list does not carry it: no address, no number, and
+			// no refusal.
+			if ssr.Code == "" || ssr.Sensitive || pnr.IsContactSSR(ssr.Code) {
 				continue
 			}
 			el := fmt.Sprintf(".R/%s HK%d", ssr.Code, max(1, ssr.Count))
