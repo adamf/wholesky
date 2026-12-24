@@ -267,3 +267,53 @@ func TestAMachineKeepsThePartOfARegionalRosterThatFliesForItsCarriers(t *testing
 		t.Error("the machine that runs AA has a roster for BB")
 	}
 }
+
+// The pilots of a ferry are of the carrier that flies the aircraft. NRA0
+// is an aircraft of 76 seats that RR flies for AA, and its line begins at
+// Chicago. It stood for the night at Boston, which is no crew base of RR.
+// The airline sent 2 reserve pilots of RR from Chicago, RR's hub, and they
+// fly the ferry of 2 hours from 0600. AA's own pilots do not fly an
+// aircraft of RR.
+func TestThePilotsOfAFerryAreOfTheCarrierThatFliesTheAircraft(t *testing.T) {
+	m := regionalWorld(t)
+	w := New(m, day, nil)
+	r := w.Roster("RR")
+	well(r)
+	for i := range r.Members {
+		if r.Members[i].Reserve {
+			r.Members[i].hist = history{}
+		}
+	}
+	// Madison is a crew base of RR, and no station of AA's own flights.
+	if w.Base("AA", "NRA0", "BOS") || w.BaseFor("AA", "NRA0", "BOS") != "ORD" || !w.Base("AA", "NRA0", "MSN") || w.BaseFor("AA", "NRA0", "MSN") != "MSN" || w.Base("AA", "NA0", "MSN") {
+		t.Fatalf("the bases for an aircraft that RR flies for AA: RR has %v; at BOS %v, for BOS %q, at MSN %v, for MSN %q; AA's own aircraft at MSN %v",
+			r.Bases, w.Base("AA", "NRA0", "BOS"), w.BaseFor("AA", "NRA0", "BOS"), w.Base("AA", "NRA0", "MSN"), w.BaseFor("AA", "NRA0", "MSN"), w.Base("AA", "NA0", "MSN"))
+	}
+	p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, Staff: w, Starts: map[string]string{"AA/NRA0": "BOS"}})
+	var first world.Flight
+	for _, f := range m.Flights {
+		if f.Tail == "NRA0" && f.From == "ORD" {
+			first = f
+		}
+	}
+	if a := p.Of(first); a.Reason != "no aircraft: NRA0 is at BOS" {
+		t.Fatalf("the first leg of NRA0 with the aircraft at Boston: %+v", a)
+	}
+	fe, _ := p.AddFerry(m, dayplan.Ferry{Carrier: "AA", Aircraft: "NRA0", From: "BOS", To: "ORD", Dep: dayplan.FerryNotice, Block: 120, Before: dayplan.Key(first)}, 0)
+	if fe.Failed != "" || fe.Out != 6*60 || fe.In != 8*60 {
+		t.Fatalf("the ferry: %+v", fe)
+	}
+	ds := r.duties["AA/NRA0/"+fe.Number]
+	if ds == nil || len(ds.crew) != 2 {
+		t.Fatalf("RR's roster has the ferry's duty as %+v", ds)
+	}
+	for _, i := range ds.crew {
+		if mb := r.Members[i]; !strings.HasPrefix(mb.ID, "RR-") || mb.Base != "ORD" || mb.Fleet != Regional || !mb.Reserve {
+			t.Errorf("a pilot of the ferry: %+v", mb)
+		}
+	}
+	w.Unassign(dayplan.DutyRef{Carrier: "AA", Tail: "NRA0", N: 9001})
+	if r.duties["AA/NRA0/"+fe.Number] != nil {
+		t.Error("the ferry's duty is still in RR's roster after it was let go")
+	}
+}

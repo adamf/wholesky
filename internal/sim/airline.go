@@ -997,7 +997,7 @@ func (s *Sim) askCrew(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 		if r.IsBase(f.From) {
 			opts = append(opts, airline.Option{Key: "reserves", Label: "bring in a standby crew (+90 min)", Cost: s.standbyCost(f)})
 			detail += " Bring in a standby crew: volunteers on a day off, paid half again; the flight leaves 90 minutes later."
-		} else if rides := s.rides(f.Carrier, f.From, "", s.minute()); len(rides) > 0 {
+		} else if rides := s.rides(f.Carrier, f.FlownBy(), f.From, "", s.minute()); len(rides) > 0 {
 			ride := rides[0]
 			leaves := max(f.DepMin+fate.DepDelay, ride.in+dayplan.PositionConnect)
 			opts = append(opts, airline.Option{Key: "position", Label: fmt.Sprintf("position a reserve crew from %s on %s (leaves %s)", ride.base, flightName(ride.on), hhmm(leaves))})

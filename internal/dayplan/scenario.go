@@ -74,12 +74,14 @@ type Staff interface {
 	// remaining legs, which d carries with the time the crew needs to
 	// reach the station. True when one answers.
 	Position(d DutyRef, base string) bool
-	// Base says a station is one of the carrier's crew bases.
-	Base(carrier, station string) bool
-	// BaseFor is the crew base whose crews fly a duty that begins at a
-	// station: the station when it is a crew base, and else the base
-	// whose crews are there on a layover.
-	BaseFor(carrier, station string) string
+	// Base says a station is a crew base of the carrier that flies an
+	// aircraft. That is the carrier of the line, or the regional carrier
+	// that flies the aircraft for it.
+	Base(carrier, tail, station string) bool
+	// BaseFor is the crew base whose crews fly a duty of the aircraft
+	// that begins at a station: the station when it is a crew base, and
+	// else the base whose crews are there on a layover.
+	BaseFor(carrier, tail, station string) string
 	// Ferry asks for reserve pilots at a crew base to fly a ferry, which
 	// d carries as a duty of its own: an aircraft that has no crew with
 	// it. They are 2, and more for a long ferry, as for a long-haul leg.

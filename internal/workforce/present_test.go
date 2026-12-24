@@ -375,8 +375,8 @@ func TestPilotsOfTheHubFlyAnAircraftThatStoodForTheNight(t *testing.T) {
 			r.Members[i].hist = history{}
 		}
 	}
-	if w.BaseFor("UA", "LAX") != "ORD" || w.BaseFor("UA", "ORD") != "ORD" {
-		t.Fatalf("the base for LAX is %q and for ORD %q, want ORD for both", w.BaseFor("UA", "LAX"), w.BaseFor("UA", "ORD"))
+	if w.BaseFor("UA", "N000UA", "LAX") != "ORD" || w.BaseFor("UA", "N000UA", "ORD") != "ORD" {
+		t.Fatalf("the base for LAX is %q and for ORD %q, want ORD for both", w.BaseFor("UA", "N000UA", "LAX"), w.BaseFor("UA", "N000UA", "ORD"))
 	}
 	p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, Staff: w, Starts: map[string]string{"UA/N000UA": "LAX"}})
 	first := m.Flights[0]

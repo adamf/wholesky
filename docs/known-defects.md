@@ -640,13 +640,11 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: cancellations and recovery
 
-- **With `-regionals mainline`, a reserve for a regional flight is
-  looked for at the seller's crew bases.** The position lever and the
-  operations desk's own recovery find a ride from a crew base of the
-  carrier that sells the flight. The reserve must be at a base of the
-  carrier that flies it. Where the 2 carriers share no base, no reserve
-  is positioned. A sick-out is of one carrier's own roster, and the
-  standby lever of a seat brings in crews of its own carrier only.
+- **With `-regionals mainline`, a sick-out and the standby lever are of
+  one carrier's own roster.** A sick-out takes the crews of the carrier
+  that is named, and the standby lever of a seat brings in crews of its
+  own carrier only. The crews of a regional carrier that flies for it
+  are not in either.
 - **With `-regionals mainline`, the seller files the flight plan.** Its
   operations desk files the plan under the regional carrier's callsign
   and has the towers' messages. In an airline the regional carrier's own

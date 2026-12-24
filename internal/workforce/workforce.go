@@ -963,19 +963,20 @@ func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 	return true
 }
 
-// Base implements dayplan.Staff.
-func (w *Workforce) Base(carrier, station string) bool {
+// Base implements dayplan.Staff. The bases are those of the carrier that
+// flies the aircraft.
+func (w *Workforce) Base(carrier, tail, station string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.roster(carrier)
+	r := w.crew(carrier, tail)
 	return r != nil && r.IsBase(station)
 }
 
 // BaseFor implements dayplan.Staff.
-func (w *Workforce) BaseFor(carrier, station string) string {
+func (w *Workforce) BaseFor(carrier, tail, station string) string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	if r := w.roster(carrier); r != nil {
+	if r := w.crew(carrier, tail); r != nil {
 		return r.baseFor(station)
 	}
 	return ""
@@ -987,7 +988,9 @@ func (w *Workforce) BaseFor(carrier, station string) string {
 func (w *Workforce) Ferry(d dayplan.DutyRef, base string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.roster(d.Carrier)
+	// The pilots are of the carrier that flies the aircraft: a regional
+	// carrier's own, for an aircraft that it flies for another.
+	r := w.crew(d.Carrier, d.Tail)
 	if r == nil || !r.IsBase(base) {
 		return false
 	}
@@ -1034,7 +1037,7 @@ func (w *Workforce) Ferry(d dayplan.DutyRef, base string) bool {
 func (w *Workforce) Unassign(d dayplan.DutyRef) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.rosters[d.Carrier]
+	r := w.crewOf(d.Carrier, d.Tail)
 	if r == nil {
 		return
 	}

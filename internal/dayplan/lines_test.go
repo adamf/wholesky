@@ -146,15 +146,15 @@ func (s *stubStaff) Reserve(_ DutyRef, station string) bool {
 }
 func (s *stubStaff) Rewind(DutyRef, int)           { s.rewinds++ }
 func (s *stubStaff) Position(DutyRef, string) bool { return s.onBase }
-func (s *stubStaff) Base(_, station string) bool {
+func (s *stubStaff) Base(_, _, station string) bool {
 	if s.home != "" {
 		return station == s.home
 	}
 	return s.onBase
 }
-func (s *stubStaff) BaseFor(string, string) string { return s.home }
-func (s *stubStaff) Ferry(DutyRef, string) bool    { return s.reserve || s.pilots }
-func (s *stubStaff) Unassign(DutyRef)              {}
+func (s *stubStaff) BaseFor(string, string, string) string { return s.home }
+func (s *stubStaff) Ferry(DutyRef, string) bool            { return s.reserve || s.pilots }
+func (s *stubStaff) Unassign(DutyRef)                      {}
 
 // What has left has left. At 1230 the captains call in sick, and nobody
 // answers a callout. UA1 and UA2 have flown: they keep their fate, and

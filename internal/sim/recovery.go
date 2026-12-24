@@ -154,7 +154,8 @@ func (s *Sim) ferryTail(code, tail, to string, f *world.Flight, inMinutes int) (
 		// No crew is with the aircraft and none is on call where it is:
 		// pilots from a crew base ride a flight to it.
 		why := got.Failed
-		for _, r := range s.rides(code, tl.At, "", pos)[:min(3, len(s.rides(code, tl.At, "", pos)))] {
+		list := s.rides(code, s.flies(code, tail), tl.At, "", pos)
+		for _, r := range list[:min(3, len(list))] {
 			on := r.on
 			fe.Base, fe.Ride = r.base, &on
 			if got, changed = s.fate.AddFerry(s.Manifest, fe, pos); got.Failed == "" {
@@ -177,15 +178,40 @@ type ride struct {
 	in   int
 }
 
-// rides are the carrier's flights from its crew bases to a station that a
-// reserve can still report for, the first to land first.
-func (s *Sim) rides(code, station, only string, pos int) []ride {
-	bases := []string{s.carriers[code].Hub}
-	if s.Workforce != nil {
-		if r := s.Workforce.Roster(code); r != nil {
-			bases = r.Bases
+// flies is the carrier that flies an aircraft of a carrier: the carrier
+// itself, or the regional carrier that flies the aircraft for it.
+func (s *Sim) flies(code, tail string) string {
+	for _, g := range s.Flights[code] {
+		if g.Tail == tail {
+			return g.FlownBy()
 		}
 	}
+	return code
+}
+
+// crewBases is the crew bases of the carrier that flies for a carrier:
+// the roster's, or the hub in a world with no roster.
+func (s *Sim) crewBases(code, flown string) []string {
+	if s.Workforce != nil {
+		if r := s.Workforce.Roster(flown); r != nil {
+			return r.Bases
+		}
+	}
+	if c, ok := s.operators[flown]; ok {
+		return []string{c.Hub}
+	}
+	if c, ok := s.carriers[flown]; ok {
+		return []string{c.Hub}
+	}
+	return []string{s.carriers[code].Hub}
+}
+
+// rides are the carrier's flights to a station that a reserve can still
+// report for, the first to land first. They leave from the crew bases of
+// the carrier that flies the aircraft, flown: a regional carrier's crews
+// ride the flights of the carrier that they fly for.
+func (s *Sim) rides(code, flown, station, only string, pos int) []ride {
+	bases := s.crewBases(code, flown)
 	isBase := map[string]bool{}
 	for _, b := range bases {
 		if b != station && (only == "" || b == only) {
@@ -224,7 +250,7 @@ func (s *Sim) positionCrew(f world.Flight, base string) (string, error) {
 	if s.heard(f) {
 		return "", fmt.Errorf("too late: the cancellation of %s has been announced", flightName(f))
 	}
-	list := s.rides(f.Carrier, f.From, strings.ToUpper(base), pos)
+	list := s.rides(f.Carrier, f.FlownBy(), f.From, strings.ToUpper(base), pos)
 	if len(list) == 0 {
 		return "", fmt.Errorf("no flight of %s goes from a crew base to %s in time", f.Carrier, f.From)
 	}
@@ -459,14 +485,9 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 			tails = append(tails, sp.tail)
 		}
 	}
-	isBase := map[string]bool{s.carriers[f.Carrier].Hub: true}
-	if s.Workforce != nil {
-		if r := s.Workforce.Roster(f.Carrier); r != nil {
-			isBase = map[string]bool{}
-			for _, b := range r.Bases {
-				isBase[b] = true
-			}
-		}
+	isBase := map[string]bool{}
+	for _, b := range s.crewBases(f.Carrier, f.FlownBy()) {
+		isBase[b] = true
 	}
 	// The desk weighs the passengers where the world counts them. The
 	// count is the carrier's inventory and the ledger: it does not read

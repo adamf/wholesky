@@ -223,17 +223,17 @@ func TestAReserveRidesTheFirstFlightFromABase(t *testing.T) {
 	if a := s.fate.Of(five); !a.ForCrew() {
 		t.Fatalf("UA5 away from the base: %+v", a)
 	}
-	list := s.rides("UA", "ORD", "", 20*60)
+	list := s.rides("UA", "UA", "ORD", "", 20*60)
 	if len(list) != 3 || list[0].on.Number != "0004" || list[0].in != 29*60 || list[1].on.Number != "0040" || list[2].on.Number != "0041" {
 		t.Fatalf("the flights that a reserve can ride to ORD, the first to land first: %+v", list)
 	}
 	// A reserve reports an hour before the flight that it rides. At 0030
 	// UA4 leaves in 30 minutes, and it is no longer a ride.
-	if later := s.rides("UA", "ORD", "", 24*60+30); len(later) != 2 || later[0].on.Number != "0040" {
+	if later := s.rides("UA", "UA", "ORD", "", 24*60+30); len(later) != 2 || later[0].on.Number != "0040" {
 		t.Errorf("the rides at 0030: %+v", later)
 	}
 	// From a crew base that the carrier does not have, nothing.
-	if none := s.rides("UA", "ORD", "BOS", 20*60); len(none) != 0 {
+	if none := s.rides("UA", "UA", "ORD", "BOS", 20*60); len(none) != 0 {
 		t.Errorf("rides from a station that is no crew base: %+v", none)
 	}
 	res, err := s.positionCrew(five, "")
@@ -914,5 +914,44 @@ func TestTheDeskIsToldThePassengers(t *testing.T) {
 	got := s.deskRecovers(two)
 	if want := "the desk recovered the line of UA2 BOS-HNL: ferry N1 ORD-BOS. 1 flights cancelled where 2 were, with 100 passengers where 350 were."; !strings.HasPrefix(got, want) {
 		t.Errorf("the desk says %q, want it to begin %q", got, want)
+	}
+}
+
+// A regional carrier's crew rides from its own crew base. AA's hub is XAA.
+// RR flies NRA1 for AA, and RR's hub is XCC. 3 of AA's flights land at
+// XBB: AA5003 from XAA at 0700, AA5001 from XCC at 0800 and AA1 from XAA
+// at 0900. A crew of RR rides AA5001, the 1 flight from XCC. A crew of AA
+// rides AA5003 or AA1, the first to land first.
+func TestARegionalCrewRidesFromItsOwnBase(t *testing.T) {
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	leg := func(n, from, to string, dep, arr int, tail, flown string) world.Flight {
+		return world.Flight{Carrier: "AA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, Tail: tail, Equipment: "E75", Operator: flown}
+	}
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "AA", Hub: "XAA"}}, Flights: []world.Flight{
+		leg("0001", "XAA", "XBB", 8*60, 9*60, "NA1", ""),
+		leg("5001", "XCC", "XBB", 7*60, 8*60, "NRA1", "RR"),
+		leg("5003", "XAA", "XBB", 6*60, 7*60, "NRA2", "RR"),
+	}}
+	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"AA": m.Carriers[0]},
+		operators: map[string]world.Carrier{"RR": {Designator: "RR", Hub: "XCC"}},
+		fate:      dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true}), Flights: map[string][]world.Flight{"AA": m.Flights}}
+	if got := s.flies("AA", "NRA1"); got != "RR" {
+		t.Errorf("NRA1 is flown by %q, want RR", got)
+	}
+	if got := s.flies("AA", "NA1"); got != "AA" {
+		t.Errorf("NA1 is flown by %q, want AA", got)
+	}
+	numbers := func(list []ride) string {
+		var out []string
+		for _, r := range list {
+			out = append(out, r.base+" "+r.on.Number)
+		}
+		return strings.Join(out, ", ")
+	}
+	if got := numbers(s.rides("AA", "RR", "XBB", "", 0)); got != "XCC 5001" {
+		t.Errorf("a crew of RR can ride %q to XBB, want XCC 5001", got)
+	}
+	if got := numbers(s.rides("AA", "AA", "XBB", "", 0)); got != "XAA 5003, XAA 0001" {
+		t.Errorf("a crew of AA can ride %q to XBB, want XAA 5003, XAA 0001", got)
 	}
 }

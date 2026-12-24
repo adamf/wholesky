@@ -122,7 +122,7 @@ func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) boo
 	staff := p.Staff
 	isBase := func(station string) bool {
 		if staff != nil {
-			return staff.Base(fe.Carrier, station)
+			return staff.Base(fe.Carrier, fe.Aircraft, station)
 		}
 		return hubs[fe.Carrier] == station
 	}
@@ -148,7 +148,7 @@ func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) boo
 		// They are at the aircraft NightCrew minutes into the day.
 		base := hubs[fe.Carrier]
 		if staff != nil {
-			base = staff.BaseFor(fe.Carrier, fe.From)
+			base = staff.BaseFor(fe.Carrier, fe.Aircraft, fe.From)
 		}
 		out = max(out, NightCrew)
 		ok := base != ""
