@@ -5,9 +5,9 @@ package fill
 // An airline that cancels a flight tells its passengers at the contact
 // that the record carries: an SSR CTCE for an e-mail address, an SSR CTCM
 // for a mobile phone number, and an SSR CTCR for a passenger who refused
-// to give one (jetway's pkg/pnr). IATA Resolution 830d makes the agent
-// ask. How many bookings have a contact is in no source that was read, so
-// the shares below are the world's numbers.
+// to give one (jetway's pkg/pnr). Agents pass it to the airline under
+// IATA Resolution 830d. How many bookings have a contact is in no source
+// that was read, so the shares below are the world's numbers.
 //
 // The shares are by the channel of sale. The carrier's own site does not
 // sell without an e-mail address. A travel management company books for an
