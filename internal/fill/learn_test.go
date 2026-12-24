@@ -20,7 +20,7 @@ import (
 //
 // One network carrier's 900 flights are sold for 38 days at a peak: 175
 // travellers consider a flight for each 100 seats it is meant to fill,
-// against 149 on an ordinary day, so that cabins fill and the limits
+// against 151 on an ordinary day, so that cabins fill and the limits
 // matter. The first 7 days run on the tariff's fixed limits. The carrier
 // then reads its record in one of 3 ways.
 //
@@ -41,6 +41,16 @@ import (
 // transformation of Fiig, Isler, Hopperstad and Belobaba (2010), the
 // record says what opening each class adds and what it takes from the
 // classes above it. Revenue holds and is the highest of the 3.
+//
+// Measured on 23 December 2026, with travellers recaptured and bookings
+// cancelled: reading sales as demand loses 3.3 percent and ends 2.8
+// percent over the fixed limits, and full fare goes from 2.1 percent of
+// the seats sold to 1.5. Fare adjustment ends 0.9 percent over the
+// unconstrained reading and 16 percent over the fixed limits. Before
+// those 2 mechanics the loss was 4.3 percent and fare adjustment ended
+// 4.2 percent over the unconstrained reading. No cabin is sold past its
+// seats here, so the seat of a full fare that is cancelled late leaves
+// empty.
 func TestAForecastThatReadsItsOwnSalesSpiralsDown(t *testing.T) {
 	if raceEnabled {
 		t.Skip("38 days of a carrier's booking windows, read three ways: CI runs it without the race detector")
@@ -120,10 +130,10 @@ func TestAForecastThatReadsItsOwnSalesSpiralsDown(t *testing.T) {
 	if late(sales) > 0.97*early(sales) {
 		t.Errorf("reading sales as demand, revenue went from %.0f to %.0f a day; it should have fallen by more than 3%%", early(sales), late(sales))
 	}
-	if sales.full[days-1] > 0.7*sales.full[rm.Warm+1] {
-		t.Errorf("reading sales as demand, full fare went from %.3f to %.3f of seats; it should have lost a third", sales.full[rm.Warm+1], sales.full[days-1])
+	if sales.full[days-1] > 0.75*sales.full[rm.Warm+1] {
+		t.Errorf("reading sales as demand, full fare went from %.3f to %.3f of seats; it should have lost a quarter", sales.full[rm.Warm+1], sales.full[days-1])
 	}
-	if late(sales) > 1.02*fixed {
+	if late(sales) > 1.04*fixed {
 		t.Errorf("reading sales as demand, the carrier ends at %.0f a day; the fixed limits it began on earned %.0f", late(sales), fixed)
 	}
 	if late(unconstrained) < 0.99*early(unconstrained) {
@@ -132,7 +142,7 @@ func TestAForecastThatReadsItsOwnSalesSpiralsDown(t *testing.T) {
 	if late(adjusted) < early(adjusted) {
 		t.Errorf("fare adjusted, revenue went from %.0f to %.0f a day; it should hold", early(adjusted), late(adjusted))
 	}
-	if late(adjusted) < 1.02*late(unconstrained) || late(adjusted) < 1.10*late(sales) || late(adjusted) < 1.10*fixed {
+	if late(adjusted) < 1.005*late(unconstrained) || late(adjusted) < 1.10*late(sales) || late(adjusted) < 1.10*fixed {
 		t.Errorf("fare adjusted earns %.0f a day against %.0f unconstrained, %.0f reading sales and %.0f on fixed limits", late(adjusted), late(unconstrained), late(sales), fixed)
 	}
 	// Buy-down. K and L have the same rules and K costs more. Read class

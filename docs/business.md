@@ -208,25 +208,36 @@ carriers in the test do the same.
 
 | Measure | Target | Result |
 | --- | --- | --- |
-| Load factor, of passengers carried | 0.82 | 0.835 |
-| Fare paid, as a share of the report's line | 1.00 | 1.019 |
-| Ultra-low-cost carriers, as a share of their markets | 0.749 in the report | 0.76 |
-| Bookings that do not come | about 0.10 | 0.095 |
-| Passengers denied boarding in each 10,000 carried | 4.4 in 2018 | 4.6 |
+| Load factor, of passengers carried | 0.82 | 0.837 |
+| Fare paid, as a share of the report's line | 1.00 | 1.015 |
+| Ultra-low-cost carriers, as a share of their markets | 0.749 in the report | 0.73 |
+| Bookings that do not come | about 0.10 | 0.092 |
+| Passengers denied boarding in each 10,000 carried | 4.4 in 2018, 10 in 2012 | 6.2 |
+| Travellers turned away by a limit who take another departure | 0.15 to 0.55 | 0.22 |
+| Seats booked that are cancelled before the day | 0.046 to 0.144 at 1 airline | 0.064 |
 | Travellers who chose a fare that the engine refused | 0 | 0 |
 
 The results are of 23 December 2026, with each carrier's network
-programme pricing its legs in the booking window.
+programme pricing its legs in the booking window, with travellers
+recaptured and with bookings cancelled. Those 2 mechanics moved the
+world, and it was calibrated again. 100 travellers who consider a
+flight now put 66 passengers in seats, where they put 67. The fares are
+filed 6 % higher, because the bookings at full fare are cancelled most
+and the passengers who fly pay less of the ladder. Before the 2
+mechanics the world flew 0.835 full at 1.020 of the report's line, and
+denied boarding to 4.7 passengers in 10,000.
 
 The targets for the no-shows and the denied boardings are from the
 Government Accountability Office's report on denied boarding
-(GAO-20-191, 2019). The denied boardings are a check and not a fit. No
-constant was moved to meet them.
+(GAO-20-191, 2019). The denied boardings, the recaptured travellers and
+the cancelled seats are checks and not fits. No constant was moved to
+meet them. The carriers keep the fares of cancelled bookings that
+cannot be refunded, which is 2.7 % of their fares.
 
 The test fails when a change to the ladder, the class limits or the
 traveller model moves these results. The test output says which constant
 to move. On the tariff's fixed class limits, with no cabin sold past its
-seats, the same world books 0.77 of its seats and flies 0.69 full.
+seats, the same world books 0.75 of its seats and flies 0.68 full.
 
 ## Travellers
 
@@ -281,8 +292,8 @@ over 1 leg, or over 2. In the booking window a network programme prices
 each leg from those records at each of the 16 time frames, and a trip
 over 2 legs is sold by what it is worth to each leg: its fare less the
 other leg's price. [revenue-management.md](revenue-management.md) has
-the method, its sources and what it earns: 0.3 % of a day's fares at
-the load of an ordinary day, and 0.9 % on a busy one.
+the method, its sources and what it earns: 0.6 % of a day's fares at
+the load of an ordinary day, and 1.2 % on a busy one.
 
 ### The forecast
 
@@ -327,20 +338,20 @@ of the paper by Fiig and others.
 A test sells the 942 flights of 1 network carrier for 38 days at a
 peak, so that the cabins fill. At the peak 175 travellers consider a
 flight for each 100 seats that it is meant to fill. On an ordinary day
-149 do. No cabin is sold past its seats in this test, so that the 3
+151 do. No cabin is sold past its seats in this test, so that the 3
 readings differ in the forecast alone. For the first 7 days the carrier
-uses the tariff's fixed limits and earns $35.8 million a day. The
+uses the tariff's fixed limits and earns $35.4 million a day. The
 carrier then reads its record in 1 of 3 ways.
 
 | Reading | Days 9 to 13 | Last 5 days | Change |
 | --- | --- | --- | --- |
-| Sales read as demand | $37.2 million | $35.6 million | −4.3 % |
-| Unconstrained, class by class | $39.4 million | $40.1 million | +1.5 % |
-| Fare adjusted | $40.7 million | $41.8 million | +2.9 % |
+| Sales read as demand | $37.6 million | $36.3 million | −3.3 % |
+| Unconstrained, class by class | $40.0 million | $40.5 million | +1.3 % |
+| Fare adjusted | $39.7 million | $40.9 million | +3.0 % |
 
 - **Sales read as demand.** The forecast for the dear classes falls,
   the carrier holds fewer seats for them, and the cheap classes take the
-  seats. Full fare goes from 2.4 % of the seats sold to 1.4 %. Revenue
+  seats. Full fare goes from 2.1 % of the seats sold to 1.5 %. Revenue
   is still falling on the last day. This is the spiral-down effect that
   Cooper, Homem-de-Mello and Kleywegt described in 2006.
 - **Unconstrained.** The fall stops. Buy-down continues. Classes K and L
@@ -445,12 +456,12 @@ ways. A busy day has a quarter more travellers than an ordinary day.
 
 | Carrier | Limits over seats | Seats flown full | Seats spoiled | Denied in 10,000 | Fares a day |
 | --- | --- | --- | --- | --- | --- |
-| No overbooking | 0 | 0.796 | 1.51 % | 0 | $43.9 million |
-| A denied boarding counted at 2 fares | 7.2 % | 0.848 | 0.46 % | 2.2 | $44.6 million |
-| A denied boarding counted at 20 fares | 3.5 % | 0.822 | 0.94 % | 0.02 | $44.2 million |
+| No overbooking | 0 | 0.788 | 1.42 % | 0 | $42.6 million |
+| A denied boarding counted at 2 fares | 7.1 % | 0.849 | 0.45 % | 3.9 | $44.0 million |
+| A denied boarding counted at 20 fares | 3.4 % | 0.824 | 1.22 % | 0.12 | $43.4 million |
 
-The carrier that overbooks carries 6.5 % more passengers in the same
-seats and earns 1.7 % more. Its compensation is under 0.1 % of its
+The carrier that overbooks carries 7.7 % more passengers in the same
+seats and earns 3.2 % more. Its compensation is under 0.1 % of its
 fares. A network carrier denies fewer boardings than the industry does,
 because the airport seats an oversold main cabin in the empty seats in
 front.
@@ -480,8 +491,8 @@ A flight with no record uses a fixed mix that every flight shares. The
 day's selling holds each main cabin to the limit that the carrier set
 when the day was filled.
 
-On the calibration day, 1 traveller in 11 pays full fare. More than half
-fly in the 4 cheapest classes. About 1 in 40 flies in the front cabin.
+On the calibration day, 1 traveller in 16 pays full fare. More than half
+fly in the 4 cheapest classes. About 1 in 45 flies in the front cabin.
 
 A network carrier's narrow-body has a front cabin with 2 seats on each
 side of the aisle: 12 seats on an A320, 16 on a 737-800 and 20 on an

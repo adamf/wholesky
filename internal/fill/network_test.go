@@ -159,12 +159,14 @@ func TestTheNetworkProgrammePricesTheLegsFromTheTripsRecords(t *testing.T) {
 // trials, in which both meet the same travellers, and the difference in
 // a day's fares is measured day by day.
 //
-// Measured on 23 December 2026, at the demand of an ordinary day, which
-// flies 0.79 of the seats: the programme earns 0.34 per cent more, with
-// a standard error of 0.02, and flies 1.5 points more of the seats full
-// with 8 per cent more parties on trips over 2 legs. At 1.25 times the
-// demand, which flies 0.84 full, it earns 0.82 per cent more (0.03),
-// and at 1.5 times, 0.85 full, 0.92 per cent (0.03). Belobaba's lecture
+// Measured on 23 December 2026, with travellers recaptured and bookings
+// cancelled, at the demand of an ordinary day, which flies 0.79 of the
+// seats: the programme earns 0.56 per cent more, with a standard error
+// of 0.02, and flies 1.2 points more of the seats full with 6 per cent
+// more parties on trips over 2 legs. Before those 2 mechanics it earned
+// 0.34 per cent more. At 1.25 times the demand, which flies 0.85 full,
+// it earns 0.78 per cent more (0.04), and at 1.5 times, 0.87 full, 1.25
+// per cent (0.04). Belobaba's lecture
 // on origin-destination control (MIT OpenCourseWare 16.75J, lecture 20,
 // 2006) has a chart of what displacement-adjusted virtual nesting earns
 // over leg control in a simulator: read by eye, about 0.3 per cent at a
@@ -241,7 +243,7 @@ func TestTheNetworkProgrammeEarnsMoreInTheBookingWindow(t *testing.T) {
 		t.Errorf("the programme earns %+.3f%% of a day's fares, with a standard error of %.3f%%: no more than the noise", 100*mean/base, 100*se/base)
 	}
 	if gain := mean / base; demand == 1 && (gain < 0.002 || gain > 0.02) {
-		t.Errorf("the programme earns %+.2f%% more: the measured figure is 0.34%%, and the lecture's chart has 0.3%% to 1.9%%", 100*gain)
+		t.Errorf("the programme earns %+.2f%% more: the measured figure is 0.56%%, and the lecture's chart has 0.3%% to 1.9%%", 100*gain)
 	}
 }
 

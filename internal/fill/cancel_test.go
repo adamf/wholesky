@@ -182,14 +182,42 @@ func TestACancelledTripOverTwoLegsGivesBothSeatsBack(t *testing.T) {
 // traveller who books 16 days out is in a frame with a limit of 10, and
 // is turned away. No booking is cancelled after that, so 11 passengers
 // come for 10 seats, and 1 is denied boarding.
+//
+// The 7 days are also sold as the days that a trial learns from, into
+// a copy of the records. The copy learns the same, and day 8 is the
+// same day.
 func TestACarrierThatOverbooksCountsTheBookingsThatWillBeCancelled(t *testing.T) {
+	for _, learning := range []bool{false, true} {
+		countsTheBookingsThatWillBeCancelled(t, learning)
+	}
+}
+
+func countsTheBookingsThatWillBeCancelled(t *testing.T, learning bool) {
 	m := &world.Manifest{Flights: []world.Flight{flight("0001", "AAA", "BBB", 8*60, 10*60, 10)}}
 	pool := map[string][]drawn{
 		"0001": append(append([]drawn{canceller(30, 0.19)}, people(9, 25)...), someone(21, 0.9), someone(20, 0.9), someone(16, 0.9)),
 	}
 	mem := rm.New()
+	var change func(o *Options)
+	if learning {
+		// The carrier's own records hold the flight with no departure,
+		// and the trial learns in a copy of them.
+		key := rm.Key("UA", "0001", "AAA", "Y")
+		mem.Cabin(key, tariff.Ladder()[4:])
+		own := mem
+		var err error
+		if mem, err = own.CopyOf("UA"); err != nil {
+			t.Fatal(err)
+		}
+		change = func(o *Options) { o.Trial, o.Learn = true, true }
+		defer func() {
+			if c := own.Peek(key); c.Departures() != 0 || c.Cancellations()[rm.FrameOf(20)] != 0 {
+				t.Errorf("the carrier's own record holds %d departures after a trial learned in a copy", c.Departures())
+			}
+		}()
+	}
 	for day := 1; day <= rm.Warm; day++ {
-		_, each := handSold(t, m, mem, pool, nil)
+		_, each := handSold(t, m, mem, pool, change)
 		if got := each["0001"]; got.Booked != 10 || got.Limit != 10 || got.Spilled != 2 || got.Denied != 0 || got.Cancelled != 1 {
 			t.Fatalf("on day %d UA0001 holds %d bookings of %d, turned %d away, denied %d and had %d cancelled; want 10 of 10, 2, 0 and 1",
 				day, got.Booked, got.Limit, got.Spilled, got.Denied, got.Cancelled)
@@ -199,7 +227,14 @@ func TestACarrierThatOverbooksCountsTheBookingsThatWillBeCancelled(t *testing.T)
 	if got := cab.Profile(10, 10, rm.Frames); got[rm.FrameOf(21)] != 11 || got[rm.FrameOf(20)] != 11 || got[rm.FrameOf(16)] != 10 || got[rm.Frames-1] != 10 {
 		t.Fatalf("by its record the cabin may hold %v; want 11 in the frames of 21 and of 20 days out, and 10 after them", got)
 	}
-	_, each := handSold(t, m, mem, pool, nil)
+	if learning {
+		// The day that is measured leaves the records as they are.
+		change = func(o *Options) { o.Trial = true }
+	}
+	_, each := handSold(t, m, mem, pool, change)
+	if learning && cab.Departures() != rm.Warm {
+		t.Errorf("the copy holds %d departures after the day that was measured; want %d", cab.Departures(), rm.Warm)
+	}
 	if got := each["0001"]; got.Booked != 11 || got.Limit != 10 || got.Spilled != 1 || got.Boarded != 10 || got.Denied != 1 || got.Cancelled != 1 {
 		t.Errorf("on day %d UA0001 holds %d bookings, with %d at departure allowed, turned %d away, flew %d, denied %d and had %d cancelled; want 11, 10, 1, 10, 1 and 1",
 			rm.Warm+1, got.Booked, got.Limit, got.Spilled, got.Boarded, got.Denied, got.Cancelled)

@@ -234,7 +234,8 @@ another forecaster.
 
 With `learn`, each arm first sells that many days under its own plan.
 It learns from them in its own copy of the carrier's records: each
-flight's booking record, who came, and each whole trip. The network
+flight's booking record, who came, its cancellations, and each whole
+trip. The network
 programme prices each of those days from the copy. The days that are
 measured come after them. Both arms meet the same travellers on each
 day, the learning days too. The carrier's own records do not change.
@@ -419,14 +420,16 @@ days after were sold to the same travellers under each.
 
 | Demand | Seats flown full, legs alone | Change in a day's fares with the programme | Standard error |
 | --- | --- | --- | --- |
-| an ordinary day | 0.79 | +0.34 % | 0.02 |
-| 1.25 times | 0.84 | +0.82 % | 0.03 |
-| 1.5 times | 0.85 | +0.92 % | 0.03 |
+| an ordinary day | 0.79 | +0.56 % | 0.02 |
+| 1.25 times | 0.85 | +0.78 % | 0.04 |
+| 1.5 times | 0.87 | +1.25 % | 0.04 |
 
-On the ordinary day the programme flies 1.5 points more of the seats
-full, with 8 % more parties on trips over 2 legs: it sells the trips
+On the ordinary day the programme flies 1.2 points more of the seats
+full, with 6 % more parties on trips over 2 legs: it sells the trips
 that are worth more than the seats they take, where a closed class on 1
-leg stopped them. The gain grows with the load. `go test ./internal/fill
+leg stopped them. The gain grows with the load. These figures are with
+travellers recaptured and bookings cancelled. Before those 2 mechanics
+the 3 rows were +0.34 %, +0.82 % and +0.92 %. `go test ./internal/fill
 -run TestTheNetworkProgrammeEarnsMore -v` measures the first row, and
 `WHOLESKY_DEMAND=1.25` the others.
 
@@ -471,9 +474,12 @@ load.
 | A departure in which nobody looked at a trip | This project's reading. A record that counts time in the shoppers who looked has no time for a frame in which none looked |
 
 Measured over a US world of 12 carriers, with the network programme,
-0.835 of seats fly full, and 4.6 passengers in 10,000
-are denied boarding against the 4.4 that airlines reported for 2018. No
-constant was fitted to the second figure.
+0.837 of seats fly full, and 6.2 passengers in 10,000 are denied
+boarding. Airlines reported 4.4 for 2018 and 10 for 2012. No constant
+was fitted to that figure. It was 4.7 before a traveller whom a flight
+turned away could take another departure. The limits turn 278,000
+travellers away on that day, and 22 % of them take another departure.
+Of the seats booked, 6.4 % are cancelled before the day.
 [research/rm-fares.md](research/rm-fares.md) has what was read and what
 was not found.
 

@@ -64,8 +64,10 @@ const (
 // when every flight sold under the fixed limits below: carriers that
 // know their flights fill more seats at lower fares. It was 1.275 before
 // any traveller stayed away from a flight and before any cabin was sold
-// past its seats.
-const mixRatio = 1.335
+// past its seats. It was 1.335 before any booking was cancelled. The
+// bookings at full fare are cancelled most, so the passengers who fly
+// pay less of the ladder.
+const mixRatio = 1.258
 
 // MixRatio is the average fare travellers pay over the lowest regular
 // fare a network carrier files.

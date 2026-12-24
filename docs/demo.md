@@ -118,8 +118,8 @@ of 360 times is flown at 60 to 130 times in the busy hours.
   average fare by market length of the Consumer Airfare Report. Costs
   are from public figures.
 - **Measured against the record**: over a US world of 12 carriers,
-  0.835 of seats fly full, and 4.6 passengers in 10,000 are denied
-  boarding against the 4.4 that the airlines reported for 2018.
+  0.837 of seats fly full, and 6.2 passengers in 10,000 are denied
+  boarding. The airlines reported 4.4 for 2018 and 10 for 2012.
 
 ## What they will find wrong
 

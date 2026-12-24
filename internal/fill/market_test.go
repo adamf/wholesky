@@ -168,6 +168,21 @@ func TestFillSellsTheReportsFares(t *testing.T) {
 	if plan.Boarded+plan.Denied+plan.NoShows != plan.Sold {
 		t.Errorf("%d booked, and %d flew, %d were denied and %d did not come", plan.Sold, plan.Boarded, plan.Denied, plan.NoShows)
 	}
+	// Of the travellers whom a flight's limits turn away, some take
+	// another departure of the same carrier. Practitioners report
+	// recapture rates of 15 to 55 percent. Of the seats booked, some are
+	// cancelled before the day. One airline's tickets were cancelled at
+	// 4.6 to 14.4 percent across its flights. Neither figure was fitted.
+	recaptured := float64(plan.Recaptured) / float64(max(plan.Spilled, 1))
+	cancelled := float64(plan.Cancelled) / float64(max(plan.Sold+plan.Cancelled, 1))
+	t.Logf("%d travellers are turned away by a limit and %d of them take another departure (%.3f); %d of %d seats booked are cancelled (%.3f), and the fares kept of them are %.3f of the fares",
+		plan.Spilled, plan.Recaptured, recaptured, plan.Cancelled, plan.Sold+plan.Cancelled, cancelled, float64(plan.Kept)/float64(max(plan.Fares, 1)))
+	if recaptured < 0.15 || recaptured > 0.55 {
+		t.Errorf("%.3f of the travellers whom a limit turns away take another departure: practitioners report 0.15 to 0.55", recaptured)
+	}
+	if cancelled < 0.046 || cancelled > 0.144 {
+		t.Errorf("%.3f of the seats booked are cancelled before the day: one airline's tickets have 0.046 to 0.144", cancelled)
+	}
 	if got.repriced != 0 {
 		t.Errorf("%d travellers chose a fare the pricing would not sell them", got.repriced)
 	}

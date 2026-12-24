@@ -243,10 +243,13 @@ type drawn struct {
 // some who book do not come, so the pool is larger than the load.
 // Measured over a filled world at the fares as filed, with each flight's
 // limits set from its own record and the main cabins overbooked by the
-// carriers that do so, 100 travellers in the pool make 74 bookings and
-// put 67 passengers in seats. Before any traveller stayed away from a
-// flight, the pool was 100 for each 80.
-const pool = 1.0 / 0.67
+// carriers that do so, 100 travellers in the pool put 66 passengers in
+// seats. Some of the travellers whom a flight turns away take another
+// departure of the carrier, which puts more of the pool in seats. Some
+// bookings are cancelled before the day, which puts fewer. Before
+// either, 100 travellers put 67 in seats. Before any traveller stayed
+// away from a flight, the pool was 100 for each 80.
+const pool = 1.0 / 0.662
 
 // Result is what one flight's booking window did.
 type Result struct {
