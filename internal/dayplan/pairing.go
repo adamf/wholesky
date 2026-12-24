@@ -849,6 +849,9 @@ func (p *Plan) follow(m *world.Manifest, now int, note func(lines []string)) {
 	}
 	cr := p.crews(m)
 	times := map[string]int{}
+	// together has, for each line that this call worked with another line,
+	// the lines that it was worked with.
+	together := map[string][]string{}
 	for len(p.stale) > 0 {
 		// The legs of the list, the earliest first. A line that is worked
 		// can put a later leg in the list: it is worked in its turn, or in
@@ -901,8 +904,21 @@ func (p *Plan) follow(m *world.Manifest, now int, note func(lines []string)) {
 			// scheduled, which is what a handoff with nothing said has. The
 			// leg of the list is the first leg of a crew on its second
 			// aircraft, so the duty has a leg before it.
+			//
+			// Lines that were worked together stay together in this call.
+			// The answer of some lines can be another when they are worked
+			// with a line more: a reserve goes to the leg that asks first,
+			// and a line that is not there has its callout taken back.
+			// Worked in 2 groups by turns, each group would take back the
+			// answer of the other, with no end.
 			if forced || !s.agrees(p.hand[key]) {
 				group = union(group, p.group(ref.d.on[ref.k-1]))
+				for _, l := range group {
+					group = union(group, together[l])
+				}
+				for _, l := range group {
+					together[l] = group
+				}
 			}
 			if note != nil {
 				note(group)

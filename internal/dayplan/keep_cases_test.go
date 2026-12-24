@@ -362,7 +362,7 @@ func TestTheLegsAndTheCalloutsOfAKeptAircraftAreItsDutys(t *testing.T) {
 // change as scheduled, and a reserve takes each leg, 90 minutes late. The
 // line of N1 worked again takes back the callout for UA22, and the line
 // of N2 that for UA12. Until 24 December 2026 the plan then worked each
-// line again for the other, with no end, and gave up after 8 times with
+// line again for the other, with no end, and gave up after 32 times with
 // the callouts as the last line left them.
 func TestTwoLinesThatTakeBackEachOthersCalloutComeToAnEnd(t *testing.T) {
 	m := crewWorld("ORD")
@@ -387,6 +387,135 @@ func TestTwoLinesThatTakeBackEachOthersCalloutComeToAnEnd(t *testing.T) {
 	for _, tail := range []string{"N1", "N2"} {
 		if changed := p.Replan(m, "UA", tail, -1); len(changed) != 0 {
 			t.Errorf("the line of %s worked again changed %v", tail, changed)
+		}
+		check("after the line of " + tail)
+	}
+}
+
+// poolStaff is a roster with some reserves for duty 1 of N1, and none for
+// another duty. Each answers 1 callout of that duty after the plan has
+// taken its callouts back: the first that are asked for have them.
+type poolStaff struct {
+	crewStaff
+	reserves, free int
+}
+
+func (s *poolStaff) Reserve(d DutyRef, station string) bool {
+	s.asked = append(s.asked, askedReserve{d: d, at: station})
+	if d.ID() != "UA/N1/1" || s.free == 0 {
+		return false
+	}
+	s.free--
+	return true
+}
+
+func (s *poolStaff) Rewind(d DutyRef, keep int) {
+	if d.ID() == "UA/N1/1" {
+		s.free = max(0, s.reserves-keep)
+	}
+}
+
+func (s *poolStaff) Check(d DutyRef) crew.Verdict { return s.crewStaff.Check(d) }
+
+// Lines that were worked together stay together until the plan has an
+// answer. On 24 December 2026 a world showed this with 4 aircraft of Okay
+// Airways at Tianjin and Yuncheng, and the plan gave up on a line 7 times
+// in 1 day. This is the same case, with 4 aircraft.
+//
+//	N1: UA11 BOS-ORD 0800-1000, UA12 ORD-DEN 1300-1500
+//	N2: UA21 LGA-ORD 0900-1100, UA22 ORD-MSP 1145-1300
+//	N3: UA31 DTW-MKE 1300-1400, UA32 MKE-DTW 1600-1700
+//	N4: UA41 ORD-MKE 1400-1445, UA42 MKE-ORD 1530-1615
+//
+// The crews of N1 and N2 change aircraft at Chicago, and those of N3 and
+// N4 at Milwaukee: the crew of N4 takes UA32, and the crew of N3 takes
+// UA42. A swap gives the aircraft N1 the legs of N4 from 1200, and the
+// aircraft N4 has UA12.
+//
+// Operations cancel UA11. The aircraft N1 and its crew are at Boston. The
+// crew of N2 cannot fly UA22, so it does not keep its aircraft, and UA22
+// needs a reserve of duty 1 of N1. The desk has the aircraft N1 flown
+// empty to Chicago at 1200, for UA41. Its crew cannot fly that ferry, and
+// the ferry needs a reserve of duty 1 of N1 too. The roster has 2, and
+// each has 1. Then the roster has 1, and the line of N1 is worked again.
+//
+// When the lines of N1 and N2 are worked together, UA22 asks first, at
+// 1145: it has the reserve, and the ferry does not fly. UA41 and UA42
+// then have no aircraft, the crew of N4 does not come to UA32, and the
+// crew of N3 keeps N3. When the line of N1 is worked without that of N2,
+// the plan takes the callout for UA22 back, and the ferry has the
+// reserve: UA41 flies, and the crews at Milwaukee change as scheduled.
+// The lines of N3 and N4 must then be worked with what the line of N1
+// gave, and the line of N2 with what it took back. Until the plan kept
+// the lines together, it worked them in 2 groups by turns, each of which
+// took the answer of the other back, and it gave up.
+//
+// Together the lines have 1 answer: UA22 has the reserve.
+func TestLinesThatWereWorkedTogetherStayTogether(t *testing.T) {
+	m := crewWorld("SEA")
+	m.Flights = append(m.Flights,
+		leg738("0031", "DTW", "MKE", 13*60, 14*60, "N3"), leg738("0032", "MKE", "DTW", 16*60, 17*60, "N3"),
+		leg738("0041", "ORD", "MKE", 14*60, 14*60+45, "N4"), leg738("0042", "MKE", "ORD", 15*60+30, 16*60+15, "N4"))
+	s := &poolStaff{reserves: 2, free: 2}
+	s.illegal = func(d DutyRef) bool {
+		if overWith("UA/N2/1", "UA22/ORD")(d) {
+			return true
+		}
+		for _, l := range d.Duty.Legs {
+			if l.Flight == "UA9001" && d.ID() == "UA/N1/1" && d.Relief == 0 {
+				return true
+			}
+		}
+		return false
+	}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true, Staff: s, Cancel: map[string]string{Key(m.Flights[0]): "cancelled by operations"}})
+	got := fates(p, m)
+	if a, b := got["32"], got["42"]; a.DutyTail != "N4" || b.DutyTail != "N3" || a.Cancelled || b.Cancelled {
+		t.Fatalf("the crews of N3 and N4 change aircraft at Milwaukee: UA32 %+v, UA42 %+v", a, b)
+	}
+	if _, err := p.SwapFrom(m, "UA", "N1", "N4", -1, 12*60); err != nil {
+		t.Fatal(err)
+	}
+	if a, b := p.Aircraft(flightOf(t, m, "UA0041")), p.Aircraft(flightOf(t, m, "UA0012")); a != "N1" || b != "N4" {
+		t.Fatalf("UA41 has the aircraft %s and UA12 has %s, want N1 and N4", a, b)
+	}
+	// With 2 reserves the ferry leaves at 1330 and lands at 1530. N1 turns
+	// in 30 minutes, and UA41 leaves at 1600.
+	fe, _ := p.AddFerry(m, Ferry{Carrier: "UA", Aircraft: "N1", From: "BOS", To: "ORD", Dep: 12 * 60, Block: 120}, -1)
+	if fe.Failed != "" || !fe.Reserve || fe.Out != 13*60+30 {
+		t.Fatalf("a reserve flies the ferry at 1330: %+v", fe)
+	}
+	got = fates(p, m)
+	if a, b := got["22"], got["41"]; !a.Reserve || a.DepDelay != 90 || b.Cancelled || b.LateAircraft != 120 {
+		t.Fatalf("with 2 reserves UA22 leaves 90 minutes late and UA41 leaves at 1600: UA22 %+v, UA41 %+v", a, b)
+	}
+	s.reserves = 1
+	p.Replan(m, "UA", "N1", -1)
+	check := func(when string) {
+		t.Helper()
+		got := fates(p, m)
+		if a := got["22"]; !a.Reserve || a.DepDelay != 90 || a.Cancelled {
+			t.Errorf("%s: the reserve takes UA22, 90 minutes late: %+v", when, a)
+		}
+		if fe := p.Ferries("UA"); len(fe) != 1 || fe[0].Failed == "" {
+			t.Errorf("%s: the ferry has no crew and does not fly: %+v", when, fe)
+		}
+		for _, n := range []string{"41", "42"} {
+			if a := got[n]; a.Reason != "no aircraft: N1 is at BOS" {
+				t.Errorf("%s: UA%s has no aircraft: %+v", when, n, a)
+			}
+		}
+		if a := got["32"]; a.Kept != KeptAbsent || a.Cancelled || a.DepDelay != 0 || a.DutyTail != "" {
+			t.Errorf("%s: UA32 leaves on time with the crew that came in on N3: %+v", when, a)
+		}
+		if n := p.FollowDrops(); n != 0 {
+			t.Errorf("%s: the plan gave up on a line %d times", when, n)
+		}
+	}
+	check("with 1 reserve")
+	for _, tail := range []string{"N1", "N3", "N4", "N2", "N1"} {
+		if changed := p.Replan(m, "UA", tail, -1); len(changed) != 0 {
+			t.Errorf("the line of %s worked again changed %v", tail, numbers(changed))
 		}
 		check("after the line of " + tail)
 	}
