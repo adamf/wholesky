@@ -273,6 +273,11 @@ func locatorWith(t *testing.T, prefix, answer string) string {
 // At minute 479 nobody is there. At minute 500 the desk has 3 answers to
 // take, in the order of the minutes and then of the locators: W1, W2, W3.
 // The flight is at work with 3. W4 waits, and is taken at minute 520.
+//
+// A party that waits for 2 flights at 1 minute answers in the order of
+// the flights. W5 was moved off BA0100 and off BA0090, and is at the
+// counter of each at minute 530: the desk takes its answer for BA0100
+// first, whose key 100/XAA is before 90/XAA.
 func TestThePartiesAtTheAirportAnswerInTheirOrder(t *testing.T) {
 	f := world.Flight{Carrier: "BA", Number: "0100", From: "XAA", To: "XBB", DepMin: 600, ArrMin: 700}
 	// The desk is marked as at work, so that the test reads its list and no
@@ -303,6 +308,19 @@ func TestThePartiesAtTheAirportAnswerInTheirOrder(t *testing.T) {
 	tn.AtTheAirport(520)
 	if len(r.jobs) != 4 || r.jobs[3].again != "W4" || len(fl.waits) != 0 || fl.waiting != 4 {
 		t.Errorf("at minute 520: %d answers to take, %d wait, %d to work\nwant 4, 0 and 4", len(r.jobs), len(fl.waits), fl.waiting)
+	}
+	early := world.Flight{Carrier: "BA", Number: "0090", From: "XAA", To: "XBB", DepMin: 590, ArrMin: 690}
+	other := r.flight(early, "cancelled by operations")
+	for i := 0; i < 20; i++ {
+		// The desk reads its flights from a map: the order must not come
+		// from it, whichever flight the map gives first.
+		r.jobs = nil
+		fl.waits["W5"] = reaccomJob{f: f, again: "W5", asks: true, at: 530}
+		other.waits["W5"] = reaccomJob{f: early, again: "W5", asks: true, at: 530}
+		tn.AtTheAirport(530)
+		if len(r.jobs) != 2 || r.jobs[0].f.Number != "0100" || r.jobs[1].f.Number != "0090" {
+			t.Fatalf("the answers of W5 are taken for %+v, want BA0100 and then BA0090", r.jobs)
+		}
 	}
 	// A carrier with no desk has nobody to ask.
 	(&Tenant{}).AtTheAirport(600)

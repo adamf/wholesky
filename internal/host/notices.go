@@ -367,8 +367,8 @@ func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, job reaccomJob) {
 
 // AtTheAirport is the world's minute of the day. Each party that was not
 // told of its cancelled flight, and is at the airport by that minute,
-// answers: the desk takes the answers in the order of the minutes, and
-// then of the locators.
+// answers: the desk takes the answers in the order of the minutes, then
+// of the locators, and then of the flights.
 func (t *Tenant) AtTheAirport(minute int) {
 	r := t.desk()
 	if r == nil {
@@ -390,7 +390,10 @@ func (t *Tenant) AtTheAirport(minute int) {
 		if due[i].at != due[j].at {
 			return due[i].at < due[j].at
 		}
-		return due[i].again < due[j].again
+		if due[i].again != due[j].again {
+			return due[i].again < due[j].again
+		}
+		return reaccomKey(due[i].f) < reaccomKey(due[j].f)
 	})
 	r.jobs = append(r.jobs, due...)
 	start := len(due) > 0 && !r.running
