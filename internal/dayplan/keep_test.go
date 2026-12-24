@@ -91,9 +91,14 @@ func TestTheCrewAtTheStationKeepsItsAircraft(t *testing.T) {
 		t.Errorf("the roster's record of duty 1 of N2 was given as %q, want UA21 alone before UA22 is checked", record["UA/N2/1"])
 	}
 	// A duty that the roster has no crew for is a crew that does not come.
+	// UA12 is then a leg of that duty again. N1 is at Boston, and UA12 has
+	// no aircraft: that is its reason, before the crew.
 	p = BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true, Staff: &crewStaff{unstaffed: "UA/N1/1"}})
-	if first, _ = pairOf(t, p, m); first.Kept != KeptAbsent || first.Cancelled || first.DepDelay != 0 {
+	if first, last = pairOf(t, p, m); first.Kept != KeptAbsent || first.Cancelled || first.DepDelay != 0 {
 		t.Errorf("duty 1 of N1 has no crew, and UA22 leaves with the crew that came in on N2: %+v", first)
+	}
+	if last.Reason != "no aircraft: N1 is at BOS" || last.Kept != KeptOther {
+		t.Errorf("duty 1 of N1 has no crew, and UA12 has no aircraft: %+v", last)
 	}
 }
 

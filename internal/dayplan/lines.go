@@ -617,12 +617,8 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 				// The pair: the crew that came in on this line's aircraft,
 				// and the leg that it goes to.
 				c := Key(d.legs[st.lo])
-				if h, ok := cr.home[c]; ok {
-					if hr := duties[runKey(h.d.line, h.d.n, h.part)]; hr != nil && h.d.stints[h.part].line == lk {
-						m := cr.of[cr.mate[c]]
-						dr.home, dr.mate, dr.ownDuty = hr, m.d.legs[m.k], cr.own[c]
-					}
-				}
+				h, m := cr.home[c], cr.of[cr.mate[c]]
+				dr.home, dr.mate, dr.ownDuty = duties[runKey(h.d.line, h.d.n, h.part)], m.d.legs[m.k], cr.own[c]
 			}
 			if staff == nil {
 				continue
@@ -1022,7 +1018,7 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	// crews of the pair can each keep its aircraft: see keep. settle
 	// decides it, with what this line says of the leg: whether the leg
 	// wants the crew that came in on its aircraft, and whether it is free.
-	pair := k == dr.lo && dr.part > 0 && dr.home != nil
+	pair := k == dr.lo && dr.part > 0
 	settle := func(wants, free bool, cause string) {
 		if !pair {
 			return
@@ -1082,19 +1078,26 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 		flew(a, dr, f, pf, ev.line)
 		return
 	}
-	// nobody says the roster gave the duty of the crew that was to come no
-	// crew, and the line on which the duty begins cancelled its legs there.
-	// Nobody comes to this aircraft. A leg of a pair is asked after it is
-	// settled: it can have the crew that came in on its aircraft.
+	// nobody says the roster gave the duty of the leg no crew, and cancels
+	// the leg for crew with the roster's reason. The line on which such a
+	// duty begins cancelled its legs there. The legs here are those that
+	// the duty has on another aircraft, where nobody comes to it, and those
+	// that it has again on its own aircraft where the 2 crews of a pair
+	// each kept its aircraft. A leg of a pair is asked after it is settled:
+	// it can have the crew that came in on its aircraft.
+	//
+	// A leg on another aircraft is asked before its aircraft is. A leg on
+	// the duty's own aircraft is asked after: that aircraft is most often
+	// where the duty's first legs did not fly, and the leg has no aircraft.
 	nobody := func() bool {
-		if dr.staffed || dr.part <= 0 || p.Replay {
+		if dr.staffed || p.Replay {
 			return false
 		}
 		pf.Cancelled, pf.Code, pf.Reason = true, "A", reasonCrew+": "+dr.why
 		stay(a, dr, f)
 		return true
 	}
-	if !pair && nobody() {
+	if !pair && dr.part > 0 && nobody() {
 		return
 	}
 	// The leg has no aircraft when the aircraft is at another airport, or
@@ -1114,7 +1117,7 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	}
 	if why != "" {
 		// The leg does not fly, and is free for the other leg of its pair.
-		if settle(false, true, ""); nobody() {
+		if settle(false, true, ""); dr.part > 0 && nobody() {
 			return
 		}
 		pf.Cancelled, pf.Code, pf.Reason = true, "A", why

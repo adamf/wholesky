@@ -207,19 +207,13 @@ func (cr *crewing) pairs(all map[string][]world.Flight) {
 			}
 			st := sr.d.stints[sr.part]
 			leg := sr.d.legs[st.lo]
-			prev, ok := before[Key(leg)]
-			if !ok {
-				continue
-			}
 			// The crew that came in on the aircraft flew the leg before
 			// this one on the line, as the last leg of a stint, and goes to
-			// another aircraft after it.
-			h := cr.of[Key(prev)]
+			// the other aircraft after it: cross gives 2 duties each
+			// other's later legs, and gives no duty the legs of a third.
+			h := cr.of[Key(before[Key(leg)])]
 			part := h.d.stintOf(h.k)
 			hs := h.d.stints[part]
-			if hs.hi != h.k+1 || hs.hi >= len(h.d.legs) {
-				continue
-			}
 			key := Key(leg)
 			cr.home[key] = stintRef{d: h.d, part: part}
 			cr.mate[key] = Key(h.d.legs[hs.hi])
@@ -701,7 +695,9 @@ func (p *Plan) wish(visit *dutyRun, f world.Flight, pf *Flight, a *acRun) (wants
 	switch {
 	case (!visit.staffed && !p.Replay) || (visit.stuck != "" && visit.stuck != f.From):
 		cause = KeptAbsent
-	case visit.start < visit.lo && visit.in >= 0 && visit.in+p.crewConnect(visit, f, a)-dep > ReserveCall:
+	case visit.in+p.crewConnect(visit, f, a)-dep > ReserveCall:
+		// A crew that is at the station, or that the record has there, has
+		// no minute at which it comes (-1), and is not late.
 		cause = KeptLate
 	}
 	free = p.canStay(visit, f, pf, a, dep)

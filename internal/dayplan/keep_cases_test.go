@@ -455,3 +455,158 @@ func TestTheAirportsBeginAgainWhenALegHasATimeBeforeTheirs(t *testing.T) {
 		t.Errorf("the airports worked again changed %v", changed)
 	}
 }
+
+// The airports begin again when a leg that they worked is cancelled.
+//
+// UA11 leaves 615 minutes late, at 1815, and is to land at 2015. Its crew
+// reported at 0700: with 2 legs it has 14 hours, and 16 with the
+// extension. It would be 550 minutes late for UA22, and each crew keeps
+// its aircraft: UA22 leaves at 1145. N1 turns in 30 minutes, UA12 is to
+// leave at 2045 and land at 2245, and the duty of the crew of N1 ends 15
+// minutes later: 16 hours. ZZ1 leaves Boston at 1815, before UA11 in the
+// queue. ZZ3 leaves Chicago at 1146 and waits 2 minutes for the runway
+// behind UA22 in its schedule.
+//
+// The airports work UA22 at 1145, and ZZ3 behind it. They work UA11 at
+// 1815: it waits 3 minutes behind ZZ1 and lands at 2018. The duty of the
+// crew of N1 with UA12 is then 16 hours 3 minutes. That crew cannot keep
+// N1, so UA12 is not free, and the crews change as scheduled. The crew of
+// N1 is 553 minutes late for UA22, no reserve answers at Chicago, and
+// UA22 is cancelled. The airports have worked it, and begin again. ZZ3
+// then has no flight before it at the runway: it waits 2 minutes less
+// than its schedule has. UA12 leaves at 2048 with the crew of N2, which
+// reported at 0800 and flies it on the extension. The airports worked
+// again change nothing.
+func TestTheAirportsBeginAgainWhenALegThatTheyWorkedIsCancelled(t *testing.T) {
+	m := crewWorld("DEN")
+	m.Carriers = append(m.Carriers, world.Carrier{Designator: "ZZ", Hub: "MKE"})
+	other := func(n, from, to string, dep int, tail string) world.Flight {
+		return world.Flight{Carrier: "ZZ", Number: n, From: from, To: to, DepMin: dep, ArrMin: dep + 120, BlockMin: 120, Tail: tail, Equipment: "320"}
+	}
+	m.Flights = append([]world.Flight{other("0001", "BOS", "MSP", 18*60+15, "Z1")}, m.Flights...)
+	m.Flights = append(m.Flights, other("0003", "ORD", "MSP", 11*60+46, "Z3"))
+	p := BuildWith(m, testDay, delays(map[string][2]int{"0011": {615, 615}}), Options{Calm: true})
+	got := fates(p, m)
+	if a := got["11"]; a.Queue != 3 || a.DepDelay != 615 || a.ArrDelay != 618 {
+		t.Fatalf("UA11 waits 3 minutes for the runway, and lands 618 minutes late: %+v", a)
+	}
+	if a := got["22"]; !a.ForCrew() || a.Reason != "crew: the crew is 553 minutes late off UA11" || a.Kept != "" {
+		t.Errorf("UA22 is cancelled for a crew that is 553 minutes late: %+v", a)
+	}
+	if a := got["12"]; a.Cancelled || a.Kept != "" || a.DutyTail != "N2" || a.LateAircraft != 468 || !a.Extended {
+		t.Errorf("UA12 leaves at 2048 with the crew of N2, on the extension: %+v", a)
+	}
+	if a := got["3"]; a.Queue != -2 {
+		t.Errorf("ZZ3 waits 2 minutes less than its schedule has: %+v", a)
+	}
+	if again, gaveUp := p.SurfacePasses(); again != 1 || gaveUp != 0 {
+		t.Errorf("the airports began again %d times and gave up %d times, want 1 and 0", again, gaveUp)
+	}
+	p.Update(m.Flights[0], func(*Flight) {})
+	if changed := p.Surface(m, -1); len(changed) != 0 {
+		t.Errorf("the airports worked again changed %v", changed)
+	}
+}
+
+// outAndBack is the world of the crews with a first aircraft that is at
+// Chicago when the day begins:
+//
+//	N1: UA11 ORD-MKE 0800-0845, UA13 MKE-ORD 0915-1000, UA12 ORD-DEN 1300-1500,
+//	    UA14 DEN-ORD 1530-1730, UA16 ORD-MKE 1800-1845
+//	N2: UA21 LGA-ORD 0900-1100, UA22 ORD-MSP 1145-1300
+//
+// The crew of N1 flies UA11 and UA13 and takes UA22. The crew of N2 flies
+// UA21 and takes UA12, UA14 and UA16.
+func outAndBack() *world.Manifest {
+	m := crewWorld("DEN")
+	n2 := append([]world.Flight(nil), m.Flights[2:]...)
+	m.Flights = append([]world.Flight{
+		leg738("0011", "ORD", "MKE", 8*60, 8*60+45, "N1"),
+		leg738("0013", "MKE", "ORD", 9*60+15, 10*60, "N1"),
+		m.Flights[1],
+		leg738("0014", "DEN", "ORD", 15*60+30, 17*60+30, "N1"),
+		leg738("0016", "ORD", "MKE", 18*60, 18*60+45, "N1"),
+	}, n2...)
+	return m
+}
+
+// A crew whose legs did not leave the station is at the station.
+//
+// As scheduled, UA22 is in the duty of N1 and UA12, UA14 and UA16 are in
+// the duty of N2.
+//
+// Operations cancel UA11. N1 stays at Chicago, and UA13 has no aircraft.
+// The crew of N1 is at Chicago, where its next leg begins: it is not a
+// crew that does not come. It takes UA22 on time, as scheduled, and the
+// crew of N2 takes UA12 on N1.
+//
+// Operations cancel UA12 too. UA12 is then free, and the crew of N2 could
+// keep N2. UA22 does not want that crew: it has the crew of N1.
+func TestACrewWhoseLegsDidNotLeaveTheStationIsThere(t *testing.T) {
+	m := outAndBack()
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true})
+	got := fates(p, m)
+	for n, tail := range map[string]string{"11": "", "13": "", "22": "N1", "21": "", "12": "N2", "14": "N2", "16": "N2"} {
+		if a := got[n]; a.Cancelled || a.DepDelay != 0 || a.Duty != 1 || a.DutyTail != tail {
+			t.Fatalf("as scheduled UA%s is on time in duty 1 of %q: %+v", n, tail, a)
+		}
+	}
+	cancel := map[string]string{Key(flightOf(t, m, "UA0011")): "cancelled by operations"}
+	p = BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true, Cancel: cancel})
+	first, last := pairOf(t, p, m)
+	if first.Kept != "" || first.Cancelled || first.DepDelay != 0 || first.Reserve {
+		t.Errorf("UA22 leaves on time with the crew of N1: %+v", first)
+	}
+	if last.Kept != "" || last.Cancelled || last.DepDelay != 0 || last.Reserve {
+		t.Errorf("UA12 leaves on time with the crew of N2: %+v", last)
+	}
+	if a := fates(p, m)["13"]; a.Reason != "no aircraft: N1 is at ORD" {
+		t.Errorf("UA13 has no aircraft: %+v", a)
+	}
+	cancel[Key(flightOf(t, m, "UA0012"))] = "cancelled by operations"
+	p = BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true, Cancel: cancel})
+	if first, _ = pairOf(t, p, m); first.Kept != "" || first.Cancelled || first.DepDelay != 0 || first.Reserve {
+		t.Errorf("with UA12 cancelled, UA22 leaves on time with the crew of N1: %+v", first)
+	}
+}
+
+// A duty with no crew is a crew that does not come, and a leg of such a
+// duty does not fly.
+//
+// The roster names nobody for duty 1 of N1, and no reserve answers. UA11
+// and UA13 are cancelled for crew, and N1 stays at Chicago. Operations
+// cancel UA12, so UA12 is free. The crew of N2 keeps N2, and UA22 leaves
+// on time with it.
+//
+// UA14 and UA16 are then legs of duty 1 of N1, which has no crew. UA14
+// has no aircraft: N1 is at Chicago. N1 is there for UA16, and UA16 is
+// cancelled for crew with the roster's reason. The roster is told nothing
+// of the legs of a duty that has no crew.
+func TestALegOfADutyWithNoCrewDoesNotFlyOnAKeptAircraft(t *testing.T) {
+	m := outAndBack()
+	s := &crewStaff{unstaffed: "UA/N1/1", answer: func(DutyRef) bool { return false }}
+	cancel := map[string]string{Key(flightOf(t, m, "UA0012")): "cancelled by operations"}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true, Staff: s, Cancel: cancel})
+	const reason = "crew: no legal captain at ORD for the 0800 duty"
+	first, last := pairOf(t, p, m)
+	if first.Kept != KeptAbsent || first.Cancelled || first.DepDelay != 0 || first.Reserve {
+		t.Errorf("UA22 leaves on time with the crew that came in on N2: %+v", first)
+	}
+	if last.Kept != KeptOther || last.Reason != "cancelled by operations" {
+		t.Errorf("UA12 is cancelled by operations: %+v", last)
+	}
+	got := fates(p, m)
+	for _, n := range []string{"11", "13", "16"} {
+		if a := got[n]; !a.ForCrew() || a.Reason != reason {
+			t.Errorf("UA%s is cancelled for crew with the roster's reason: %+v", n, a)
+		}
+	}
+	if a := got["14"]; a.Reason != "no aircraft: N1 is at ORD" {
+		t.Errorf("UA14 has no aircraft: %+v", a)
+	}
+	for _, d := range s.flown {
+		if d.ID() == "UA/N1/1" {
+			t.Errorf("the roster was told the legs of duty 1 of N1, which has no crew: %v", d.Keys)
+		}
+	}
+}

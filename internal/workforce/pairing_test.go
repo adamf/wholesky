@@ -335,6 +335,15 @@ func TestACrewThatKeptItsAircraftHasTheLegsThatItFlew(t *testing.T) {
 		}
 		check("after the line of " + tail)
 	}
+	// At 1600 UA22 and UA12 have left. A leg that has left keeps its crew,
+	// and the roster is not told again what that crew had flown before the
+	// leg: the record has the leg.
+	for _, tail := range []string{"N2", "N1"} {
+		if changed := p.Replan(m, "UA", tail, 16*60); len(changed) != 0 {
+			t.Errorf("at 1600 the line of %s worked again changed %v", tail, changed)
+		}
+		check("at 1600, after the line of " + tail)
+	}
 	captain := func(id string) int32 {
 		for _, i := range r.duties[id].crew {
 			if r.Members[i].Group == Captain {
