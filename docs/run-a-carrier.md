@@ -50,14 +50,14 @@ system must handle.
 
 | Department | Autopilot rule | Decision sent to the seat |
 | --- | --- | --- |
-| **ops** (operations control) | When a flight runs 46 minutes late or more, the autopilot announces the delay 2 hours before departure. The announcement is an ad hoc schedule message (ASM) of type TIM. When an aircraft goes technical after check-in, the autopilot substitutes a smaller type. 75 minutes before a departure, the autopilot makes it wait up to 20 minutes for passengers off a late inbound flight, when the wait costs no more than their missed connections. | *Announce the delay, or hold it.* An announced delay moves the sold segments to TK. With a held delay, the passengers learn of it at the airport. *Substitute a smaller aircraft, or cancel.* *These legs have no aircraft: let the desk recover the line, cancel them, ferry the aircraft, or swap it.* A cancelled flight leaves its aircraft where it is. The autopilot takes the desk's recovery: the way that leaves the fewest passengers on cancelled flights, of a ferry, a swap, and a swap with a ferry, each with reserve crews positioned where a leg has none. *This aircraft ends the day where its line does not begin: ferry it there, or leave it.* The aircraft begins the next day where this day leaves it. The autopilot ferries it. *Passengers off a late inbound flight miss this departure: leave at its time, or wait for them.* Each choice has its cost. See [the wait for connecting passengers](#the-wait-for-connecting-passengers). |
+| **ops** (operations control) | When a flight runs 46 minutes late or more, the autopilot announces the delay 2 hours before departure. The announcement is an ad hoc schedule message (ASM) of type TIM. When an aircraft goes technical after check-in, the autopilot substitutes a smaller type. 75 minutes before a departure, the autopilot makes it wait up to 20 minutes for passengers off a late inbound flight, when the wait costs no more than their missed connections. | *Announce the delay, or hold it.* An announced delay moves the sold segments to TK. With a held delay, the passengers learn of it at the airport. *Substitute a smaller aircraft, or cancel.* *These legs have no aircraft: let the desk recover the line, cancel them, ferry the aircraft, or swap it.* A cancelled flight leaves its aircraft where it is. The autopilot takes the desk's recovery: the way that leaves the fewest passengers on cancelled flights, of a ferry, a swap, and a swap with a ferry, each with reserve crews positioned where a leg has none. *This aircraft ends the day where its line does not begin: ferry it there, or leave it.* The aircraft begins the next day where this day leaves it. The autopilot ferries it. *Passengers off a late inbound flight miss this departure: leave at its time, or wait for them.* Each choice has its cost. The size of this question is the flight's delay and the longest wait on offer: 20 minutes at the most for a flight on time, and often less. Set `ask_from` to 1 to get each one. The seat is then also asked about each delay of 46 minutes or more. The question closes 48 minutes before the departure, and its `deadline` is that time. See [the wait for connecting passengers](#the-wait-for-connecting-passengers). |
 | **crew** | The roster staffs every duty by name (see [noc.md](noc.md)). A crew that times out under 14 CFR 117, a pilot pushed over a cumulative limit, or a pilot who calls in sick at report needs a reserve on call at a crew base. Without one, the flight is cancelled (code A). | *Cancel, or bring in a standby crew.* A standby crew adds 90 minutes and is paid half again. The simulator sends this decision at T-150, before the cancellation would be announced. Away from a crew base, the choice is to cancel, or to position a reserve crew on a flight from a crew base when one gets there in time. The autopilot positions the reserve when the flight then leaves no more than 3 hours late. |
 | **slots** (flow management) | The autopilot accepts the slot allocation message (SAM) from the Network Manager. | *Take the slot, or send a ready message (REA)* to take an earlier one at short notice. The Network Manager answers with a slot revision message (SRM) only when a flight ahead in the regulation has been cancelled and its slot is free. |
 | **pricing** | Each carrier has a pricing desk. Fares are filed 4 times a day, at 10:00, 13:00, 16:00 and 20:00. At each filing the desk answers the fare changes that other carriers made. It matches a cut by a carrier of its own kind, follows or refuses an increase, and restores its fares when a cut is withdrawn. [business.md](business.md) gives the rules. | When another carrier moves a fare in one of your markets: *do what the desk would do, or hold your fares.* The decision names the carrier, its share of the seats, and the desk's move. The default is the desk's move. Travellers compare every carrier in a market. |
 | **ground** (baggage) | The autopilot rushes short-shipped bags on the next flight over the sector. | *Rush the bags, or hold them for tomorrow.* If the bags are held, the carrier pays the claims. |
 | **noc** (network operations centre) | The autopilot flies the schedule into forecast weather. With `skyd -noc-autopilot`, it projects the weather and takes the cheapest policy. | Three hours before a weather system reaches the carrier's stations: *absorb, thin 15%, thin 30%, or bring in standby crews*, each with its projected expected cost and 95th percentile. The default is the cheapest. |
 | **labour** (labour relations) | At 06:00 the autopilot counters a union's open proposal at half the ask. | *Accept, counter or refuse.* Accepting raises the scale. Refusing breaks off the talks, stops day-off assignments and more than doubles sick calls. |
-| **network** (network planning) | When a weak rival begins a service on a route from the hub, the autopilot orders half as many flights again on that route. It does this only when the flights earn their cost without the aircraft rent. | *Order a service with the `grow` lever, or do nothing.* The autopilot no longer answers entrants for this carrier. |
+| **network** (network planning) | When a weak rival begins a service on a route from the hub, the autopilot orders half as many flights again on that route. It does this only when the flights earn their cost without the aircraft rent. | *A rival entered a route from your hub: order flights in answer, or do nothing.* The world asks once for each of a rival's services, at the end of the day on which it began. The question gives the number of flights that the autopilot would order. The default is to do nothing. The `grow` lever orders a service at any time. The autopilot no longer answers entrants for this carrier. |
 
 ## Levers
 
@@ -72,6 +72,7 @@ system must handle.
 | `class` closed or reopened on a flight | The carrier overrides the inventory. It sends availability status (AVS) messages as the availability changes. |
 | `authorize`, `capacity`, `lift` | The carrier holds a class's limit or a cabin's limit on a departure, over what its revenue management sets, or takes the holds off. [revenue-management.md](revenue-management.md) describes these and the 2 below. |
 | `strategy` (`protect`, `overbook`, `floor`, for a flight, a market or every flight) | The carrier leans on its revenue management until the strategy is changed: the seats held back for higher fares, the bookings taken over the seats, and the lowest class sold. |
+| `plan` (`plan`, or `status` `clear`) | The carrier puts a whole revenue management plan of its own in force, in place of the plan before it. A plan is a JSON object with a name and a list of rules. Each rule has a scope (a flight, a market, or every flight), a part of the booking window, and what it sets: a floor, limits by class, a demand multiplier, or a bid price. `clear` goes back to the plan that the strategies make. Try a plan with `rm/whatif` first. [revenue-management.md](revenue-management.md) describes the rules. |
 | `forecaster` (`policy`) | The carrier chooses how it reads its flights' booking records. |
 | `fares` multiplier, optionally a market (`from`, `to`) | From now on, the multiplier scales every fare that the carrier files, in the pricing of every distribution system on every machine. With a market, it scales only the fares of that market, in both directions. The other carriers' desks see the change at the next filing. |
 | `hedge` (`policy`, `count`, `minutes`) | The carrier fixes the price of a share of its fuel. The policy is `swap`, `cap` or `collar`. The count is the per cent of the fuel, and the minutes are the days that the hedge runs. |
@@ -276,7 +277,9 @@ demand:
   past 15, the crews under their agreements (pay, premiums, per diem,
   hotels, reserves, grievances), ground staff overtime, what passengers are
   owed under the law that covers their flight, refunds, seats on other
-  carriers, and mishandled bags. The refunds are the fares that the
+  carriers, mishandled bags, and ferry flights. A carrier that buys
+  regional capacity has a line for what it pays the regional operators.
+  The refunds are the fares that the
   passengers of a cancelled flight have back. The seats on other carriers
   are what the carrier pays the carriers that fly those passengers. The
   section above gives both. [business.md](business.md) gives the source of each
@@ -315,9 +318,21 @@ the seat, the scorecard and the inbox with its option buttons. It shows
 each department with what the autopilot does there, what the day asks
 when you run it, and a form for each of its levers with the call that
 the form sends. It also has the departures board and a live tape. The
-departures board shows the state of each flight. This includes the
+departures board shows the state of each flight. This includes its
+aircraft and type, the regional operator that flies it, the
 parts of its delay, its slot, its crew legality, and whether it was
-retimed, substituted or rushed. The tab for the reservations and
+retimed, substituted or rushed. Under the board, a section named The
+business reads the fuel and the fleet, the cash and the orders, a
+turnaround, the projection of a new service and a crew member's record,
+and takes a note for the run's record. The operations centre
+(`/noc/<code>`) lists each aircraft with where it is and its next legs,
+the aircraft that are out of place, the ferries with their crews, and
+the aircraft that the day leaves where their lines do not begin. The
+revenue management desk shows the seats that were cancelled before the
+day, the fares kept of them, the travellers whom the limits turned away
+and those of them who took another of the carrier's departures. When a
+flight is cancelled, the airline's page lists where its passengers went
+and for how many bookings the tickets were reissued. The tab for the reservations and
 airport systems opens the console of the carrier's jetway node, with
 its messages, records and queues.
 
@@ -336,16 +351,18 @@ GET  /carrier/{XX}/open                  how many decisions are open, and whethe
 POST /carrier/{XX}/act                   {"kind", ...}             X-Seat-Token
 GET  /carrier/{XX}/events                server-sent events: decisions, actions, incidents
 GET  /carrier/{XX}/tape                  the recent events
+POST /carrier/{XX}/note                  {"text"}: a note for the run's record            X-Seat-Token
 GET  /dayplan.json                       the weather and the regulations
 GET  /carrier/{XX}/crew                  the roster, the agreements, the pilots nearest a limit
 GET  /carrier/{XX}/crew/{id}             one crew member's record
+GET  /carrier/{XX}/aircraft              each aircraft and where it is (fleet), the aircraft with legs that they cannot reach (out_of_place, stranded), the ferries, and the aircraft that the day leaves where their lines do not begin (morning)
 GET  /carrier/{XX}/economy               fuel prices, hedges, the fleet, the lessors' offers
 GET  /carrier/{XX}/turn?flight=&board=   the turnaround before a departure, task by task
 GET  /carrier/{XX}/finance               cash, each closed day, the trend, the orders
 GET  /carrier/{XX}/growth?from=&to=&type=&daily=   what a new service would do
 GET  /carrier/{XX}/rm?find=&limit=       the revenue management desk: the booking windows, the strategies, the departures
 GET  /carrier/{XX}/rm/flight?flight=&board=   one departure, class by class and time frame by time frame
-POST /carrier/{XX}/rm/whatif             {"protect", "overbook", "floor", a scope, "days"}: a strategy tried, no seat needed. Or {"plan", "against", "days"}: a whole plan tried. "learn": the days that each arm learns from first
+POST /carrier/{XX}/rm/whatif             {"protect", "overbook", "floor", a scope, "days"}: a strategy tried, no seat needed. Or {"clear": true, a scope, "days"}: the scope tried with no strategy of its own. Or {"plan", "against", "days"}: a whole plan tried. "learn": the days that each arm learns from first
 GET  /carrier/{XX}/rm/trips?flight=&board=    the whole trips of a flight's passengers: the leg alone, and each trip over 2 legs. Or ?from=&to= for a market
 GET  /economy.json                       the world's date and the price of fuel
 GET  /fares.json                         the fare multipliers in force and the desks' open moves
@@ -354,7 +371,8 @@ GET  /agencies.json                      the agencies, what each sold and what i
 GET  /carrier/{XX}/noc                   the operations centre's signals and last projection
 POST /carrier/{XX}/noc/project           {"trials", "method", "policies", "sensitivity", "scenario" | "taf" | "events"}
 POST /noc/inject                         {"kind", "airport", "in", "duration", "factor", "carrier", "rate", "flight"}
-GET  /carrier/{XX}/reaccom?flight=&board=   the cancelled flights and where their passengers went, or 1 flight with each booking
+GET  /carrier/{XX}/reaccom?flight=&board=   the cancelled flights and where their passengers went, or 1 flight with each booking. reissued counts the bookings whose tickets were reissued
+GET  /carrier/{XX}/recording.json        the run of the seat so far, as a recording
 ```
 
 **MCP**: `cmd/skyagent` wraps that API as MCP tools over stdio. The tools are

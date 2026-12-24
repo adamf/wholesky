@@ -46,6 +46,12 @@ A sixth pass on 23 December 2026 was the restart of a world. The owner
 asked for it. Its item is the last of the fixed list, and what a restart
 still does not give back is under "Open: the day and its clock".
 
+A seventh pass on 24 December 2026 was the pages and the tools of a
+model. The owner asked that both show all that the earlier passes added.
+Each page was read against the routes of the world, and then used in a
+browser on a world of 5 carriers. Its items are the last 5 of the fixed
+list.
+
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
 
@@ -617,6 +623,50 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   places of the aircraft. On `world.json` the first file is 6.3 MB and
   the second 73.4 MB. The rules and the figures are in
   [noc.md](noc.md), "A world that stops and starts again".
+- **The pages did not show what the day now does.** No page listed the
+  aircraft, and the departures board had no aircraft, type or regional
+  operator. The fuel, the fleet, the cash, the orders, a turnaround, the
+  projection of a new service and a crew member's record had routes and
+  no page. The count of reissued tickets was shown nowhere. The revenue
+  desk did not show the bookings that were cancelled before the day, or
+  the travellers who were turned away and took another departure. The
+  form of the plan lever put the plan in capital letters: the world
+  refused a plan with `true` or `false` in it, and each other plan had
+  its name changed. The operations centre now lists each aircraft, and
+  the airline's page has the rest. A test gives the
+  script of each page to `node --check`.
+- **A model's view of the day left out the cancellations.** The
+  `carrier_state` tool shows 40 of the flights that the day has touched.
+  It kept the last 40 by time. On a day with 369 delays of 15 minutes or
+  more at United, the day's 4 cancellations were not in the list. It
+  also counted each flight with a legal crew as touched, and it left out
+  no flight that had landed. The list now has the cancellations first,
+  then the crews that timed out, then slots and retimes, then the delays
+  that leave soonest. The `economy` tool gave dollars with no unit,
+  where each other tool gives cents. It now says its unit.
+- **Network planning in a seat's hands was never asked.** The
+  department's text promised a question when a rival entered a route
+  from the hub. The autopilot stopped for a seat that took the
+  department, and the world asked nothing. The seat is now asked once
+  for each of a rival's services, with the number of flights that the
+  autopilot would order.
+- **The question about a wait said that it closed later than it did.**
+  The question closes 48 minutes before the departure. Its deadline was
+  the seat's window: 45 seconds, where the question closes after 27 at
+  60 times real time. A question now carries the time that its asker gives. No text
+  said the size of the question. It is the flight's delay and the
+  longest wait on offer: a seat that asked from 90 minutes of delay did
+  not get it.
+- **A stopped world wrote its state again.** A change to the state is
+  written half a second later, and a stop did not wait for that write. A
+  world that started again from the same file could have its state
+  written over by the world that had stopped. The files of the day made
+  the fault visible: 2 tests failed when the directory of a test got a
+  file while the test removed it. A stop now writes the state that waits
+  and then writes no more. Another test reads the state back on a world
+  that runs, which put the day back a second time and started a second
+  keeper of the day's files. The race detector found it. A world now
+  puts its day back once.
 
 ## Open: the day and its clock
 
@@ -665,6 +715,12 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the world writes does not say who flies a regional flight.
 
 ## Open: cancellations and recovery
+
+- **A cancelled flight cannot be put back.** No lever reinstates a
+  flight. On 24 December 2026 a seat cancelled a flight of 288
+  passengers whose aircraft was serviceable. The desk found no aircraft
+  for the 3 later legs of the line, and then flew the aircraft empty
+  over the same 2 airports at the time of the cancelled flight.
 
 - **With `-regionals mainline`, a sick-out and the standby lever are of
   one carrier's own roster.** A sick-out takes the crews of the carrier
