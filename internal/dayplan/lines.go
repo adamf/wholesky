@@ -570,9 +570,6 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			if !again || left[Key(f)] {
 				continue
 			}
-			// Whether the 2 crews of a pair keep their aircraft is decided
-			// again when the leg is worked.
-			pf.Kept = ""
 			// Back to the leg's own fate: what the carrier, the slot and a
 			// reserve called by hand did to it, without the chain. On a
 			// recorded day that is the record, and what was added to it.
@@ -1100,27 +1097,30 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	if !pair && nobody() {
 		return
 	}
-	if a.at != f.From {
-		if settle(false, true, ""); nobody() {
-			return
-		}
-		pf.Cancelled, pf.Code = true, "A"
-		pf.Reason = fmt.Sprintf("%s: %s is at %s", reasonNoAircraft, a.name, a.at)
+	// The leg has no aircraft when the aircraft is at another airport, or
+	// is over the limit of its check. An aircraft that has stood long
+	// enough at a station has had the check.
+	elsewhere, why := a.at != f.From, ""
+	switch {
+	case elsewhere:
+		why = fmt.Sprintf("%s: %s is at %s", reasonNoAircraft, a.name, a.at)
 		if p.due(a) {
-			pf.Reason += " and is due its check"
+			why += " and is due its check"
 		}
-		p.reportAtAircraft(a, dr, k)
-		stay(a, dr, f)
-		return
+	default:
+		if p.stood(a, f.DepMin+pf.DepDelay); p.due(a) {
+			why = fmt.Sprintf("%s: %s is due its check", reasonNoAircraft, a.name)
+		}
 	}
-	// The check. An aircraft that has stood long enough at a station has
-	// had it. One that is over its limit does not fly this leg.
-	if p.stood(a, f.DepMin+pf.DepDelay); p.due(a) {
+	if why != "" {
+		// The leg does not fly, and is free for the other leg of its pair.
 		if settle(false, true, ""); nobody() {
 			return
 		}
-		pf.Cancelled, pf.Code = true, "A"
-		pf.Reason = fmt.Sprintf("%s: %s is due its check", reasonNoAircraft, a.name)
+		pf.Cancelled, pf.Code, pf.Reason = true, "A", why
+		if elsewhere {
+			p.reportAtAircraft(a, dr, k)
+		}
 		stay(a, dr, f)
 		return
 	}

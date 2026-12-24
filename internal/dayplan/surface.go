@@ -638,9 +638,6 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 	q.init()
 	stops := map[int32]int{}
 	for h.Len() > 0 {
-		if moved && restart {
-			return false
-		}
 		e := heap.Pop(h).(surfEvent)
 		f := m.Flights[e.i]
 		pf := p.Flights[g.keys[e.i]]

@@ -434,6 +434,23 @@ func TestTheRosterAnswersWithoutKeepingAnything(t *testing.T) {
 	if now := w.Snapshot(true); !reflect.DeepEqual(now, was) {
 		t.Error("the roster is not as it was before the 2 questions")
 	}
+	// A cabin with each member sick at report cannot fly, and a cabin with
+	// 1 member well can: the flight goes with seats blocked.
+	other := r.duties["UA/N2/1"]
+	var cabin []int32
+	for _, i := range other.crew {
+		if r.Members[i].Group == FlightAttendant {
+			cabin = append(cabin, i)
+			r.Members[i].sick, r.Members[i].short = true, true
+		}
+	}
+	if v := w.Could(other.sched); len(cabin) != 4 || v.Legal || !strings.Contains(v.Reason, "each flight attendant called in sick") {
+		t.Errorf("a cabin of %d with each member sick: the roster says %+v", len(cabin), v)
+	}
+	r.Members[cabin[0]].sick = false
+	if v := w.Could(other.sched); !v.Legal {
+		t.Errorf("a cabin with 1 member well can fly, and the roster says %+v", v)
+	}
 	// The record of a duty is the legs that the plan says its crew flew.
 	flown := d
 	flown.Duty.Legs = flown.Duty.Legs[:1]

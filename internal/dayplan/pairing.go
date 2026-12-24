@@ -542,8 +542,13 @@ func (p *Plan) handOff(dr *dutyRun, f world.Flight, pf *Flight) {
 	if p.hand == nil {
 		p.hand, p.seen, p.stale = map[string]Handoff{}, map[string]Handoff{}, map[string]bool{}
 	}
-	// What the line says of its own leg of the pair stays as it was until
-	// that leg is worked, later in this pass: see says.
+	// What the line says of its own leg of the pair comes when that leg
+	// is worked, later in this pass (says). Until then it stands as the
+	// line last said it. When 2 lines are worked together, the leg of the
+	// other line can be worked between this leg and that one: it reads
+	// what this line last said, and the 2 lines come to 1 answer. With
+	// no word yet, the leg is as scheduled: nobody is late for it, and it
+	// is free.
 	h.Free = true
 	if old, ok := p.hand[key]; ok {
 		h.Wants, h.Free = old.Wants, old.Free
