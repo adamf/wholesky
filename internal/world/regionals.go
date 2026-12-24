@@ -253,7 +253,7 @@ func FoldRegionals(m *Manifest, limit int) int {
 		return 0
 	}
 	m.Carriers = carriers
-	m.Operators = m.Operators[:0]
+	m.Operators = make([]Carrier, 0, len(operators))
 	for _, c := range operators {
 		m.Operators = append(m.Operators, c)
 	}

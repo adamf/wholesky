@@ -652,7 +652,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   and has the towers' messages. In an airline the regional carrier's own
   dispatchers file the plan, and the major carrier decides which
   flights are late or cancelled.
-
 - **The ground timetable follows the schedule and not the delay.** A
   flight 2 hours late closes its door at its scheduled time. A cancel
   after that leaves it closed with its passengers boarded. Reported by 2

@@ -146,8 +146,8 @@ func TestARegionalFlightGoesToTheCarrierThatSellsIt(t *testing.T) {
 // BB 8, RR 7, AA 5, so the 2 largest are BB and RR. AA is then not a
 // carrier of the world: R1 and R2 stay RR's, and RR has 12 - 2 = 10
 // flights. BB has 8. Only R3 and S1 moved: 4 flights. The 2 largest are
-// BB and RR again, so that is the world. Without the fold the 2 largest
-// were RR 12 and BB 4, and BB had no regional flight.
+// BB and RR again, and the world is those 2. Without the fold the 2
+// largest were RR 12 and BB 4, and BB had no regional flight.
 func TestTheLargestCarriersAreCountedAfterTheFold(t *testing.T) {
 	m := regionalWorld()
 	if n := FoldRegionals(m, 2); n != 4 {
