@@ -566,6 +566,13 @@ func (s *Sim) restoreDay(ctx context.Context) {
 	if s.state == nil || s.state.path == "" || s.fate == nil {
 		return
 	}
+	// A world puts its day back once, at its start. The state can be
+	// read again while the world runs, and the day then stays as it is:
+	// a second keeper would write the same files, and the first reads
+	// s.day with no lock.
+	if s.day != nil {
+		return
+	}
 	k := &dayKeeper{path: s.state.path}
 	s.day = k
 	defer func() { go s.keepDay(ctx) }()

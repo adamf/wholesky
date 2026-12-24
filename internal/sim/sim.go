@@ -1137,6 +1137,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 // Stop tears the world down. The day is written first, as it stands.
 func (s *Sim) Stop() {
 	s.stopDay()
+	s.stopState()
 	s.cancel()
 	for _, sw := range s.Switches {
 		sw.Close()

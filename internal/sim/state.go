@@ -117,7 +117,13 @@ type stateKeeper struct {
 	name    string
 	mu      sync.Mutex
 	timer   *time.Timer
+	// pending is set while a change waits for its write.
+	pending bool
 	peers   map[string]json.RawMessage
+	// writing is held while the state is written. stopped is set under it
+	// when the world stops: nothing is written after.
+	writing sync.Mutex
+	stopped bool
 }
 
 // PeerState is what a peer machine keeps at the core.
@@ -184,6 +190,7 @@ func (s *Sim) saveState() {
 	}
 	s.state.mu.Lock()
 	defer s.state.mu.Unlock()
+	s.state.pending = true
 	if s.state.timer != nil {
 		return
 	}
@@ -195,6 +202,30 @@ func (s *Sim) saveState() {
 			s.log.Warn("state not saved", "path", s.state.path, "err", err)
 		}
 	})
+}
+
+// stopState writes the state for the last time when the world stops: a
+// change that waits for its write is written at once, and nothing is
+// written after. Until 24 December 2026 the write that a change had
+// scheduled came up to half a second after the stop. A world that started
+// again from the same file could have its state written over by the one
+// that had stopped, and a test's directory got a file while the test
+// removed it.
+func (s *Sim) stopState() {
+	if s.state == nil {
+		return
+	}
+	s.state.mu.Lock()
+	pending := s.state.pending
+	s.state.mu.Unlock()
+	if pending {
+		if err := s.writeState(); err != nil {
+			s.log.Warn("state not saved at the stop", "path", s.state.path, "err", err)
+		}
+	}
+	s.state.writing.Lock()
+	s.state.stopped = true
+	s.state.writing.Unlock()
 }
 
 // snapshot is the state now.
@@ -285,6 +316,16 @@ func (s *Sim) snapshot() worldState {
 // writeState writes the state: to the file, atomically, and to the core
 // where this machine keeps its state there.
 func (s *Sim) writeState() error {
+	s.state.writing.Lock()
+	defer s.state.writing.Unlock()
+	if s.state.stopped {
+		return nil
+	}
+	// The change that waits is in this write: the state is read after
+	// the mark is cleared.
+	s.state.mu.Lock()
+	s.state.pending = false
+	s.state.mu.Unlock()
 	st := s.snapshot()
 	s.state.mu.Lock()
 	if len(s.state.peers) > 0 {

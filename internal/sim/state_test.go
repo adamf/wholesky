@@ -98,3 +98,49 @@ func indexOf(s, sub string) int {
 	}
 	return -1
 }
+
+// A world that stops writes its state at once, and then no more. A change
+// schedules its write half a second later. The world is stopped 0 seconds
+// after a seat is taken: the file has the seat when Stop returns. The file
+// is then removed, a second change is made, and 800 ms later there is no
+// file: the stopped world wrote nothing.
+func TestAStoppedWorldWritesItsStateOnceAndNoMore(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	m := smallWorld(t)
+	s, err := Boot(ctx, m, Options{Log: log, AllowPrivatePeers: true, StateFile: path, LinkSecret: "keep"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	code := m.Carriers[0].Designator
+	// The writes of the start are done before the change under test.
+	time.Sleep(700 * time.Millisecond)
+	if _, _, err := s.Airline.Take(code, "Late"); err != nil {
+		s.Stop()
+		t.Fatal(err)
+	}
+	s.saveState()
+	s.Stop()
+	b, err := os.ReadFile(path)
+	if err != nil || !containsAll(string(b), code, "Late") {
+		t.Fatalf("the world stopped with a change that waited for its write, and the file has: %s (%v)", b, err)
+	}
+	if err := os.Remove(path); err != nil {
+		t.Fatal(err)
+	}
+	s.saveState()
+	time.Sleep(800 * time.Millisecond)
+	// The day's files are the day keeper's: they are written at the stop
+	// and they stay.
+	left, err := os.ReadDir(filepath.Dir(path))
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range left {
+		if e.Name() == "state.json" || e.Name() == "state.json.tmp" {
+			t.Fatalf("a stopped world wrote its state: the directory has %s", e.Name())
+		}
+	}
+}
