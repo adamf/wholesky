@@ -712,6 +712,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   aircraft in 27.5 per cent of the connections of the duties. See "Crews
   that change aircraft" in [noc.md](noc.md), with the figures of 14 days
   before and with the change.
+- **A flight could be cancelled at its airport and fly in the plan.**
+  The world announced a cancellation with its messages first, and told
+  the plan last. In that time the work of a desk could give the flight
+  its aircraft or its crew back, and the plan then flew a flight that
+  distribution and the airport had as cancelled. It was seen 1 time, in a
+  run of the tests on a machine under load. The world now tells the plan
+  before the first message, and the plan keeps a cancellation that the
+  world announces.
 - **The desk's recovery did not see the other line of a crew.** The
   desk counted the flights cancelled on the lines that it worked. With
   crews that change aircraft, a swap that got those lines back could

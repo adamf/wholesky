@@ -1019,11 +1019,20 @@ func (s *Sim) announceCancellation(ctx context.Context, t *host.Tenant, f world.
 	mu := s.oneAtATime(f)
 	mu.Lock()
 	defer mu.Unlock()
-	if s.fate != nil && !s.fate.Of(f).Cancelled {
-		return
-	}
 	if _, done := s.announced.LoadOrStore(dayplan.Key(f), true); done {
 		return
+	}
+	// The plan is told first, and holds the cancellation from here. The
+	// flight's slots go back to the regulation and the flights behind it
+	// move up. A desk that works the plan while the messages go out does
+	// not then take back a cancellation that the airport has heard. A
+	// flight that the plan does not hold cancelled is not announced.
+	if !s.holdCancellation(ctx, f, reason) {
+		s.announced.Delete(dayplan.Key(f))
+		return
+	}
+	if s.beforeMessages != nil {
+		s.beforeMessages()
 	}
 	s.sendSchedule(ctx, t, "CNL", f, day)
 	if err := t.CancelFlight(ctx, f, day, reason); err != nil {
@@ -1034,10 +1043,6 @@ func (s *Sim) announceCancellation(ctx context.Context, t *host.Tenant, f world.
 			s.log.Debug("flight plan cancellation not sent", "flight", f.Carrier+f.Number, "err", err)
 		}
 	}
-	// The flight plan is withdrawn, so the Network Manager knows: the
-	// flight's slots go back to the regulation and the flights behind it
-	// move up.
-	s.releaseSlots(ctx, f, reason)
 	if s.Airline != nil {
 		s.Airline.Emit(f.Carrier, "incident", f.Carrier+strings.TrimLeft(f.Number, "0")+" "+f.From+"-"+f.To+" cancelled: "+reason, nil)
 	}

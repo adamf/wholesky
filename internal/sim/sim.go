@@ -642,9 +642,12 @@ type Sim struct {
 	// events remembers the world events applied here; onEvent, on a core,
 	// relays one to every peer; eventHandlers apply the kinds other parts
 	// of the world register.
-	events        eventLog
-	onEvent       func(worldEvent)
-	eventHandlers map[string]func(context.Context, worldEvent)
+	events  eventLog
+	onEvent func(worldEvent)
+	// beforeMessages is for a test: it is called in the announcement of a
+	// cancellation after the plan is told and before the first message.
+	beforeMessages func()
+	eventHandlers  map[string]func(context.Context, worldEvent)
 
 	// Eye is the world's observer and map, mounted on the switch console.
 	Eye *eye.Eye

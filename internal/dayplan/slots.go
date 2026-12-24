@@ -349,17 +349,42 @@ type Change struct {
 // returns the flights that took an earlier slot, with the fate each had,
 // and works the day again down every tail that moved.
 func (p *Plan) Release(m *world.Manifest, f world.Flight, now int) []Change {
+	changes, _ := p.release(m, f, now, false)
+	return changes
+}
+
+// Announce is Release for the machine that announces a cancellation, and
+// it is called before the first message goes out. It releases only while
+// the plan holds the flight cancelled, and says whether it does. From
+// then the plan keeps the cancellation: the work of a line does not take
+// back a cancellation that the world was told of.
+//
+// Until 24 December 2026 the world sent its messages first and told the
+// plan last. A desk that got the flight its aircraft back while the
+// messages went out took the plan's cancellation away, and the flight was
+// cancelled at its airport and flew in the plan.
+func (p *Plan) Announce(m *world.Manifest, f world.Flight, now int) (changes []Change, held bool) {
+	return p.release(m, f, now, true)
+}
+
+// release is Release. With held, it releases nothing when the plan does
+// not hold the flight cancelled, and says so.
+func (p *Plan) release(m *world.Manifest, f world.Flight, now int, held bool) ([]Change, bool) {
 	if p == nil {
-		return nil
+		return nil, !held
 	}
 	key := Key(f)
 	p.mu.Lock()
+	if pf := p.Flights[key]; held && (pf == nil || !pf.Cancelled) {
+		p.mu.Unlock()
+		return nil, false
+	}
 	if p.released == nil {
 		p.released = map[string]bool{}
 	}
 	if p.released[key] {
 		p.mu.Unlock()
-		return nil
+		return nil, true
 	}
 	p.released[key] = true
 	before := map[string]Flight{}
@@ -391,7 +416,7 @@ func (p *Plan) Release(m *world.Manifest, f world.Flight, now int) []Change {
 	changes := p.apply(moved, before)
 	p.mu.Unlock()
 	p.replanTails(m, changes, now)
-	return changes
+	return changes, true
 }
 
 // Ready records that a flight has reported ready (REA) and offers it, and

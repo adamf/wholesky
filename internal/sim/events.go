@@ -157,23 +157,31 @@ func (s *Sim) applyEvent(ctx context.Context, ev worldEvent) {
 	}
 }
 
-// releaseSlots gives back the slots of a flight whose cancellation has
-// just been announced, here and on every machine of the world, and tells
-// the flights that move up.
-func (s *Sim) releaseSlots(ctx context.Context, f world.Flight, reason string) {
+// holdCancellation tells the plan that the world announces a flight's
+// cancellation, before the first message. It says false when the plan no
+// longer holds the flight cancelled: nothing is then announced. With the
+// plan told, the flight's slots go back to the regulation, the flights
+// that took an earlier slot hear of it, and the other machines of the
+// world hear of the cancellation.
+func (s *Sim) holdCancellation(ctx context.Context, f world.Flight, reason string) bool {
 	if s.fate == nil {
-		return
+		return true
 	}
-	s.releaseSlotsAt(ctx, f, reason, int(s.clock.Pos(time.Now())))
+	_, held := s.holdCancellationAt(ctx, f, reason, int(s.clock.Pos(time.Now())))
+	return held
 }
 
-// releaseSlotsAt is releaseSlots at a given minute of the day.
-func (s *Sim) releaseSlotsAt(ctx context.Context, f world.Flight, reason string, pos int) []dayplan.Change {
+// holdCancellationAt is holdCancellation at a given minute of the day,
+// with the flights that took an earlier slot.
+func (s *Sim) holdCancellationAt(ctx context.Context, f world.Flight, reason string, pos int) ([]dayplan.Change, bool) {
 	fate := s.fate.Of(f)
-	changes := s.fate.Release(s.Manifest, f, pos)
+	changes, held := s.fate.Announce(s.Manifest, f, pos)
+	if !held {
+		return nil, false
+	}
 	s.slotsImproved(ctx, changes, f.Carrier+strings.TrimLeft(f.Number, "0")+" was cancelled", pos)
 	s.publish(worldEvent{Kind: evCancel, Carrier: f.Carrier, Number: f.Number, From: f.From, Pos: pos, Reason: reason, Code: fate.Code})
-	return changes
+	return changes, true
 }
 
 // slotsImproved tells each flight that took an earlier slot: the Network

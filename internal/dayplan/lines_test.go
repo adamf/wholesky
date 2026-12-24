@@ -608,3 +608,64 @@ func TestAReserveOfThePlanGoesBackAndOneCalledByHandStands(t *testing.T) {
 		}
 	}
 }
+
+// The plan keeps a cancellation from the minute that the world begins to
+// announce it. At 0600 operations cancel UA1, N1 stays at Chicago, and the
+// plan cancels UA2 from Boston, which has no aircraft.
+//
+// The world announces the cancellation of UA2: the plan holds it. Then N1
+// is swapped with N2, which is at Boston, and UA2 has an aircraft. The
+// plan does not fly it: the airport has heard that it is cancelled. With
+// no announcement, the same swap gives UA2 its aircraft and the plan
+// flies or cancels it by what the day then has.
+//
+// An announcement of a flight that the plan does not hold cancelled is
+// refused, and it leaves no mark.
+func TestThePlanKeepsACancellationThatTheWorldAnnounces(t *testing.T) {
+	build := func() (*world.Manifest, *Plan, world.Flight) {
+		m := twoLines()
+		p := BuildWith(m, testDay, onTime, Options{Calm: true})
+		p.Update(m.Flights[0], func(pf *Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+		p.Replan(m, "UA", "N1", 6*60)
+		two := m.Flights[1]
+		if a := p.Of(two); !a.NoAircraft() {
+			t.Fatalf("UA2 has no aircraft after UA1 is cancelled: %+v", a)
+		}
+		return m, p, two
+	}
+	// With no announcement the swap takes the plan's cancellation away.
+	m, p, two := build()
+	if _, err := p.Swap(m, "UA", "N1", "N2", 6*60+30); err != nil {
+		t.Fatal(err)
+	}
+	if a := p.Of(two); a.NoAircraft() {
+		t.Fatalf("UA2 has the aircraft N2 after the swap, when nobody was told: %+v", a)
+	}
+	// Announced first, the cancellation stands through the same swap.
+	m, p, two = build()
+	if _, held := p.Announce(m, two, 6*60+10); !held {
+		t.Fatal("the plan holds UA2 cancelled, and the announcement is refused")
+	}
+	if _, held := p.Announce(m, two, 6*60+11); !held {
+		t.Error("a second announcement of the same cancellation is refused")
+	}
+	was := p.Of(two)
+	if _, err := p.Swap(m, "UA", "N1", "N2", 6*60+30); err != nil {
+		t.Fatal(err)
+	}
+	if a := p.Of(two); !a.Cancelled || a.Reason != was.Reason {
+		t.Errorf("UA2 after the swap: %+v\nwant it cancelled as the world was told: %q", a, was.Reason)
+	}
+	// A flight that flies is not announced, and nothing is kept of it:
+	// UA31 of N3, which no part of this touches.
+	other := m.Flights[7]
+	if other.Number != "0031" || p.Of(other).Cancelled {
+		t.Fatalf("UA31 flies: %+v %+v", other, p.Of(other))
+	}
+	if changes, held := p.Announce(m, other, 6*60+40); held || len(changes) != 0 {
+		t.Errorf("the plan flies UA31, and its cancellation is announced: %v %v", held, changes)
+	}
+	if p.released[Key(other)] {
+		t.Error("a refused announcement left UA31 as a flight that the world was told of")
+	}
+}

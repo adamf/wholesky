@@ -74,7 +74,10 @@ func TestACancellationGivesItsSlotToTheFlightsBehind(t *testing.T) {
 	}
 	before := wait()
 	s.fate.Update(gone, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "cancelled by operations", "A" })
-	changes := s.releaseSlotsAt(ctx, gone, "cancelled by operations", 0)
+	changes, told := s.holdCancellationAt(ctx, gone, "cancelled by operations", 0)
+	if !told {
+		t.Fatal("the plan does not hold the cancellation that the test made")
+	}
 	if len(s.fate.Slots(gone)) != 0 {
 		t.Errorf("the cancelled flight still holds %+v", s.fate.Slots(gone))
 	}
