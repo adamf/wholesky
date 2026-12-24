@@ -425,7 +425,7 @@ func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
 	}
 	// When the day's recovery is decided, an aircraft that it leaves with
 	// no more legs can go to where it begins the next day.
-	defer s.positionForTomorrow(ctx, f.Carrier)
+	defer s.sendHome(ctx, f.Carrier)
 	defer func() {
 		for _, k := range held {
 			s.deciding.Delete(k)
@@ -551,13 +551,24 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 // with the aircraft and the reserves are on call. A world that left it to
 // the night lost more flights each day: of 103,688 flights it cancelled
 // 426 on the first day and 1,346 on the fourteenth.
+//
+// Each hour the desk looks at the checks first (maintenance.go): an
+// aircraft that is due takes the legs of another, and the day then leaves
+// the 2 at other airports.
 func (s *Sim) positionForTomorrow(ctx context.Context, code string) {
+	s.routeToChecks(ctx, code)
+	s.sendHome(ctx, code)
+}
+
+// sendHome is the part of positionForTomorrow for the aircraft that the
+// day leaves out of place. The desk comes here also when a seat has
+// decided about a leg with no aircraft, and it does not look at the
+// checks then: a seat that answered 1 question is not asked about each
+// aircraft that is due.
+func (s *Sim) sendHome(ctx context.Context, code string) {
 	if s.fate == nil || s.Airline == nil || s.External(code) {
 		return
 	}
-	// The checks come first: an aircraft that is due takes the legs of
-	// another, and the day then leaves the 2 at other airports.
-	s.routeToChecks(ctx, code)
 	strays := s.fate.Strays(s.Manifest, code)
 	if len(strays) == 0 {
 		return
