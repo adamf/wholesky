@@ -165,3 +165,41 @@ func TestOffer(t *testing.T) {
 		t.Errorf("a $700 fare: %d cents, want 107500", got)
 	}
 }
+
+// A passenger who waits at home is owed no care, and the compensation is
+// as it is for any passenger. A short flight under Regulation 261 is
+// cancelled for a crew, and the passenger is put on a flight that arrives
+// 3 hours late: the compensation is 250 euros, 27,000 cents. A passenger
+// at the airport is owed a meal too, 1,500 cents, and a hotel of 15,000
+// cents when the wait runs past the night: 16,500 cents of care. A
+// passenger at home is owed 0 cents of care in both cases.
+//
+// In the United States the carrier's commitment is the same meal and the
+// same hotel when the carrier caused the cancellation, and the passenger
+// at home has neither. The right to the money back does not change.
+func TestAPassengerWhoWaitsAtHomeIsOwedNoCare(t *testing.T) {
+	d := Disruption{Regime: EU261, KM: 900, Cause: Crew, Cancelled: true, Rerouted: true, ArrDelay: 180, DepDelay: 180}
+	if o := For(d); o.Compensation != 27000 || o.Care != 1500 || !o.RefundRight {
+		t.Errorf("at the airport: %+v, want 27000 of compensation, 1500 of care and the right to the money", o)
+	}
+	d.AtHome = true
+	if o := For(d); o.Compensation != 27000 || o.Care != 0 || !o.RefundRight {
+		t.Errorf("at home: %+v, want 27000 of compensation, no care and the right to the money", o)
+	}
+	d.AtHome, d.Overnight = false, true
+	if o := For(d); o.Care != 16500 {
+		t.Errorf("at the airport past the night: %d of care, want 16500", o.Care)
+	}
+	d.AtHome = true
+	if o := For(d); o.Care != 0 || o.Compensation != 27000 {
+		t.Errorf("at home past the night: %+v, want no care and 27000 of compensation", o)
+	}
+	us := Disruption{Regime: US, KM: 900, Cause: Crew, Cancelled: true, Overnight: true, Domestic: true}
+	if o := For(us); o.Care != 16500 || !o.RefundRight {
+		t.Errorf("the United States, at the airport: %+v, want 16500 of care", o)
+	}
+	us.AtHome = true
+	if o := For(us); o.Care != 0 || !o.RefundRight {
+		t.Errorf("the United States, at home: %+v, want no care and the right to the money", o)
+	}
+}

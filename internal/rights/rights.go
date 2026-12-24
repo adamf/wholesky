@@ -16,7 +16,8 @@
 // The amounts of compensation and the thresholds are the regulations'
 // (Articles 5 to 9 of the adopted text, read on legislation.gov.uk; 14
 // CFR 260.2 from the eCFR). What a meal or a hotel costs, and the
-// exchange rates, are the world's numbers.
+// exchange rates, are the world's numbers. So is the rule that a
+// passenger who waits at home is owed no care (Disruption.AtHome).
 package rights
 
 import (
@@ -151,6 +152,9 @@ type Disruption struct {
 	// Domestic marks a US domestic itinerary, for the refund rule's
 	// threshold.
 	Domestic bool
+	// AtHome says the passenger was told before leaving home, where the
+	// journey begins, and waits there.
+	AtHome bool
 }
 
 // Owed is what a passenger is owed, in US cents.
@@ -211,6 +215,15 @@ func For(d Disruption) Owed {
 		}
 	default:
 		o.RefundRight = d.Cancelled
+	}
+	// A passenger who waits at home is owed no care. This is the world's
+	// own rule, and no regulation's. Article 9 of Regulation 261 gives the
+	// meals in a reasonable relation to the waiting time, and the hotel
+	// where a stay becomes necessary: the world takes a passenger at home,
+	// where the journey begins, to need neither. The compensation and the
+	// right to the money are as for any passenger.
+	if d.AtHome {
+		o.Care = 0
 	}
 	return o
 }
