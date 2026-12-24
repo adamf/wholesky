@@ -273,11 +273,10 @@ special service requests: CTCE for an e-mail address, CTCM for a mobile
 phone number, and CTCR for a passenger who refused to give one. Agents
 pass the contact to an airline in this form under IATA Resolution 830d.
 jetway's `pkg/notify` makes 1 notice for each passenger of a booking
-that has a contact. A notice is a text message when the passenger has a
-number and the flight leaves on that day or the next, and an e-mail
-when the passenger has an address alone or the flight leaves later. The
-world sends nothing. jetway hands each notice to a sink, and the world's
-sink counts it.
+that has a contact. A passenger with a number has a text message when
+the flight leaves on that day or the next. A passenger with an address
+alone, or with a later flight, has an e-mail. The world sends nothing.
+jetway hands each notice to a sink, and the world's sink counts it.
 
 The carrier tells its passengers of 4 events:
 
@@ -324,9 +323,10 @@ A party that is told before it leaves for the airport does not come to
 the counter of the cancelled flight. The counter draws when each party
 is there, from 170 to 46 minutes before the departure. The party leaves
 for the airport 45 minutes before that. A party that connects off
-another flight is on its way and comes. A cancellation that the plan
-announces 2 hours before the departure reaches at home the parties that
-would be at the counter 75 minutes before the departure or later.
+another flight is on its way and comes. The plan announces a
+cancellation 2 hours before the departure. That word reaches at home
+the parties that would be at the counter 75 minutes before the
+departure or later.
 
 A party that is told of its new flights answers. Its own number
 decides, so a party answers the same way each time.
@@ -358,7 +358,7 @@ of another flight.
   passenger declines the rebooking. The text was read at
   law.cornell.edu/cfr/text/14/260.6.
 - Under Regulation (EC) 261/2004, Article 5(1)(a) gives the passenger
-  of a cancelled flight the choice of Article 8, and Article 8(1)(a) is
+  of a cancelled flight the choice of Article 8. Article 8(1)(a) is the
   reimbursement of the ticket. The United Kingdom's copy says the same.
   The text was read at legislation.gov.uk/eur/2004/261.
 - Where neither rule is in force, the world takes the carrier's own
@@ -395,6 +395,46 @@ cancellation first, and for another flight when it does not.
 | `with the flight` | 9 | 9 | 9 | 4 | 0 | $637.50 | 5 |
 | `nobody` | 0 | 0 | 9 | 4 | 0 | $637.50 | 14 |
 
+### A measured day
+
+`TestWhatTheNoticesDoToADayOnAWorld` flies 4 carriers of the compiled
+world 3 times, once for each policy: Alaska Airlines (AS), Aegean
+Airlines (A3), British Airways (BA) and Jetstar Airways (JQ). Each
+flight is 85 % full. Each carrier cancels the 6 fullest of its flights
+that leave after 08:00, each 2 hours before it leaves. The 24 flights
+have 5,599 passengers in the carriers' own books. Run it with
+`WHOLESKY_WORLD=world.json go test ./internal/sim -run TestWhatTheNoticesDoToADayOnAWorld -v`.
+
+| | `nobody` | `at once` | `with the flight` |
+| --- | --- | --- | --- |
+| Passengers told | 0 | 4,940 | 4,940 |
+| Told before they left for the airport | 0 | 1,530 | 1,530 |
+| Passengers not reached: no contact | | 510 | 510 |
+| Passengers not reached: refused | | 160 | 160 |
+| Notices by text message | 0 | 5,872 | 3,810 |
+| Notices by e-mail | 0 | 2,133 | 1,398 |
+| Bookings that accepted the new flight | | 1,117 | 1,207 |
+| Bookings that asked for another flight, and have one | | 115 | 130 |
+| Bookings that asked for another flight, and none had room | | 78 | 77 |
+| Bookings that asked for the money back | | 457 | 350 |
+| Passengers moved | 3,144 | 2,406 | 2,565 |
+| Passengers left with no flight | 2,455 | 2,455 | 2,455 |
+| Passengers with the money back because they asked | 0 | 738 | 579 |
+| Fares that they asked back | $0 | $418,284 | $329,428 |
+| Refunds on the scorecards | $1,684,006 | $2,102,290 | $2,013,434 |
+| Agents' overtime at the airport | $12,800 | $10,194 | $10,194 |
+| The day's profit of the 4 carriers | $8,099,962 | less $405,146 | less $320,989 |
+
+The passengers who were not reached are counted by name, and an infant
+on a lap is one of them. The other counts of passengers are seats.
+
+Telling the passengers costs the carriers money in this world. A
+passenger who is told can ask for the money back, and a passenger at the
+airport cannot. The agents' time that the notices save is small beside
+the fares. The clock of the measurement stands while a pass runs, so the
+2 policies reach the same passengers at home. On a running world a pass
+takes time, and `with the flight` reaches fewer of them at home.
+
 `GET /carrier/{XX}/reaccom` has the day's notices under `notices`: the
 policy, `sent` by channel, `by_kind`, `not_reached` by the reason, and
 `answers` by kind. It has `told`, `home`, `refunded` and `refund_asked`
@@ -404,15 +444,16 @@ The airline's page has the same under the departures, and the
 operations centre has the day's line.
 
 These are not done. A passenger at the airport takes the agent's
-flight and does not ask for the money back, so a carrier that tells
-nobody pays fewer refunds than one that tells. A passenger who is told
-of new times does not answer. The compensation of Regulation 261 does
-not depend on when a passenger was told, though Article 5(1)(c) takes
-it away when the passenger is told and the new flight arrives less than
-2 hours late. A distribution system tells nobody of the bookings that
-it holds, and the carrier does not tell their passengers. A party that
-connects is not told on its way. A world that stops and starts again
-does not have the day's notices.
+flight and does not ask for the money back. A carrier that tells nobody
+therefore pays fewer refunds than a carrier that tells. A passenger who
+is told of new times does not answer. The compensation of Regulation
+261 does not depend on when a passenger was told. Article 5(1)(c) takes
+the compensation away when the passenger is told and the new flight
+arrives less than 2 hours late. A distribution system tells nobody of
+the bookings that it holds, and the carrier does not tell their
+passengers. A party that connects is not told on its way. A booking
+that the demand makes during the day has no contact. A world that stops
+and starts again does not have the day's notices.
 
 ## A cancelled flight that is put back
 

@@ -324,15 +324,16 @@ decide whether a booking is genuine.
 **Disruption communication.** Partly done (jetway `pkg/notify`, wholesky
 `internal/host`). Each booking of the day's fill has a contact for
 operations, as the special service requests CTCE, CTCM and CTCR. A carrier
-tells the passengers of a cancelled flight, of the flights that they are
-moved to, of a flight that is put back, and of the new times of a delay
-that it announces. A seat sets whether and when with the `tell` lever. A
-passenger who is told of a new flight accepts it, asks for another, or
-asks for the money back. [run-a-carrier.md](run-a-carrier.md#the-passengers-are-told-and-they-answer)
-describes it. The world sends no e-mail and no text message: jetway hands
+tells the passengers of a cancelled flight, and tells each of the flights
+that the passenger is moved to. It also tells them of a flight that is
+put back, and of the new times of a delay that it announces. A seat sets
+whether and when with the `tell` lever. A passenger who is told of a new
+flight accepts it, asks for another, or asks for the money back.
+[run-a-carrier.md](run-a-carrier.md#the-passengers-are-told-and-they-answer)
+describes it. The world sends no e-mail and no text message. jetway hands
 each notice to a sink, and the world's sink counts it. These parts are not
 done: a passenger at the airport who asks for the money back, an answer
-to new times, vouchers, and a notice from a distribution system to the
+to new times, and vouchers. A distribution system sends no notice to the
 customers of its own bookings. The compensation of Regulation (EC)
 261/2004 is on the scorecard, and it does not yet depend on when a
 passenger was told.
