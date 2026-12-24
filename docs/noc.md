@@ -161,7 +161,8 @@ one airport and begin at another. The plan takes it that the airline
 flies the aircraft between the 2 in the night, as it takes the gaps of a
 recorded day. An aircraft that ends the day where its last leg was to
 land is therefore in place for the morning. An aircraft that does not is
-where it stopped, and it begins the new day there.
+where it stopped, and it begins the new day there. The days since each
+aircraft's check carry over too: see [the checks](#the-checks).
 
 - **The line is flown from where the aircraft is.** The legs of the
   line before that airport have no aircraft on the new day. The aircraft
@@ -199,6 +200,161 @@ and 43 aircraft home each day.
 The day is the same day at every airport: 0000 to 2400 UTC. The night of
 this section is the turn of that day, and it is not the local night.
 
+### The checks
+
+Each aircraft has a routine check. The plan counts the days that the
+aircraft has flown since its last one.
+
+- **An aircraft flies 4 days between 2 checks.** Gopalan and Talluri
+  give the rule of the large carriers of the United States in
+  [The Aircraft Maintenance Routing Problem](https://ideas.repec.org/a/inm/oropre/v46y1998i2p260-271.html)
+  (Operations Research 46(2), 1998). Each aircraft spends a night at a
+  maintenance station at least each 3 or 4 days. Talluri's
+  [The Four-Day Aircraft Maintenance Routing Problem](https://ideas.repec.org/a/inm/ortrsc/v32y1998i1p43-53.html)
+  (Transportation Science 32(1), 1998) has the limit as 4 days of
+  flying, and the plan takes 4.
+- **A check needs 6 hours on the ground at a maintenance station.** The
+  stand is the night, or the time between 2 legs. The weekly check of an
+  Airbus A320 takes about 11 man-hours
+  ([A320 family maintenance analysis & budget](https://aircraft-commerce.com/wp-content/uploads/aircraft-commerce-docs/Aircraft%20guides/A320%20FAMILY/ISSUE%2044-A320%20MTCE.pdf),
+  Aircraft Commerce 44, 2006). Two mechanics do it in 5.5 hours, and the
+  plan asks for 6 hours for each type.
+- **An aircraft over its limit does not fly.** Each leg that it was to
+  fly has no aircraft, with the reason `no aircraft: N123 is due its
+  check`. The levers and the desk's rule apply to that leg as to each
+  leg with no aircraft. The aircraft flies again when it has stood 6
+  hours at a station.
+- **An aircraft over its limit flies empty only to a station.** A
+  special flight permit under
+  [14 CFR 21.197](https://www.law.cornell.edu/cfr/text/14/21.197) is for
+  a flight to a base where maintenance is done. A ferry to another
+  airport does not fly.
+- **The check holds a ferry.** An aircraft at a station does not leave
+  empty before its check is done. This rule is for an aircraft that must
+  have its check in the night to come, and for one that is over its
+  limit.
+- **A recorded day holds no aircraft.** The record is trusted, as it is
+  for the crews.
+
+The world has no list of maintenance stations. The plan derives the
+stations of each carrier from the schedule, with 3 rules.
+
+1. The hub of the carrier is a station.
+2. An airport where 2 or more aircraft of the carrier end the day is a
+   station.
+3. The airport where a line with no partner has its longest stand is a
+   station. The plan takes it that the carrier buys the check there from
+   a contractor.
+
+Rule 3 needs these terms. A line gives a check when its aircraft stands
+6 hours at a station each day. A line that gives none needs a partner. A
+partner is a line of the same type that gives a check each night. The
+aircraft of the 2 lines stand at 1 airport together, each with the time
+of a turn before the other's next leg. A line with a check is the
+partner of 2 lines at the most, in the order of the tails. A line with no partner, and with no stand of
+6 hours, is not held to the hours: its aircraft has its check in the
+time that the line has. No airline flies such a line with 1 aircraft.
+
+The schedule is of 1 day, and a line can end at one airport and begin at
+another. The plan takes it that the airline flies the aircraft between
+the 2 in the night. An aircraft that is in place therefore has its night
+at both airports, and its check at the one that is a station. The plan
+does not count the time of that night flight. An aircraft that is out of
+place has its night where it is.
+
+These are the figures of the compiled sky.
+
+| Measure | Count |
+| --- | --- |
+| Aircraft, each with 1 line | 39,940 |
+| Airports where a carrier has an aircraft for the night, counted for each carrier | 12,453 |
+| Stations by rules 1 and 2 | 5,749 |
+| Stations by rule 3 | 785 |
+| Lines with a check each night | 37,606 |
+| Lines with a check only between 2 legs | 177 |
+| Lines that need a swap for each check | 2,071 |
+| Lines not held to the hours | 86 |
+
+With rules 1 and 2 alone, 3,076 lines give no check. A swap takes 2,071
+of them to a station. The other 1,005 lines never reach a station
+without rule 3, and each of their aircraft is over its limit 1 day in
+5.
+
+**A swap takes an aircraft to its check.** The aircraft that is due
+takes the remaining legs of an aircraft of its type whose day ends at a
+station. It takes them from a minute at which the 2 stand at 1 airport,
+and that aircraft takes its legs. The plan tries each such swap on the
+day as it stands, as the desk's recovery does. It keeps a swap on 3
+conditions.
+
+- The night then gives the aircraft its check.
+- The other aircraft can fly on the next day.
+- No more flights are cancelled or late than before.
+
+The plan tries first the aircraft that can fly 2 days more.
+
+**The names stay with the lines.** After a swap each aircraft flies the
+line that it ended, under the name that the schedule gives that line.
+Its days since the check go with it. A seat that swaps N123 to a station
+therefore finds the days of N123 under the other name on the next day.
+
+**The desk looks each hour, and when the day begins.** It looks at each
+aircraft that must have its check in the next 2 nights. It passes over
+an aircraft that the day as planned gives a check. It takes the aircraft
+that are nearest their limit first.
+
+- The desk of a carrier that nobody runs plans the swap that the plan
+  finds. The swap is in the plan from then, also when the 2 aircraft
+  meet 10 hours later.
+- A seat that holds operations is asked once for each aircraft. The
+  default is the swap. The seat that answers `leave` swaps by hand, or
+  the aircraft comes to its limit.
+- When no swap is found on the last day, the desk waits until the
+  aircraft has flown its last leg. It then sends the aircraft empty to
+  the nearest station, and leaves it there for the night.
+- The desk sends an aircraft that is over its limit empty to the nearest
+  station. The crew of its first leg that did not fly is with it. A seat
+  is asked, with the ferry as the default.
+
+The world stays flyable with the checks. These are 9 days of the
+compiled sky with the desks on autopilot, flown with the checks and
+without them. Each figure is of the end of the day.
+
+| Day | Cancelled, no checks | Cancelled, with the checks | Out of place, no checks | Out of place, with the checks | Cancelled with an aircraft over its limit | Swaps for a check | Ferries to a check |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 305 | 307 | 77 | 77 | 0 | 1,063 | 1 |
+| 2 | 316 | 332 | 69 | 70 | 14 | 455 | 10 |
+| 3 | 327 | 332 | 69 | 74 | 4 | 2,046 | 3 |
+| 4 | 317 | 334 | 67 | 70 | 13 | 381 | 10 |
+| 5 | 376 | 390 | 72 | 74 | 13 | 1,470 | 7 |
+| 6 | 341 | 352 | 78 | 78 | 8 | 424 | 6 |
+| 7 | 338 | 338 | 78 | 76 | 5 | 1,485 | 0 |
+| 8 | 270 | 286 | 61 | 63 | 16 | 294 | 13 |
+| 9 | 321 | 325 | 68 | 71 | 6 | 1,324 | 2 |
+
+The checks add between 0 and 17 cancelled flights on a day, of 103,688
+flights. The swaps come in 2 sizes because the first day begins with
+each aircraft at a number of days that its name gives, and the desk
+swaps an aircraft a day before its last day.
+
+These parts of maintenance are not in the plan.
+
+- Checks that take an aircraft out for days or weeks. The A, C and D
+  checks of a type remove an aircraft from the schedule, and the world
+  has no spare aircraft to fly its line.
+- Defects. An aircraft goes technical only as an event that somebody
+  adds, or as 1 flight in 150 after check-in opens. No defect is found
+  in service and deferred to a station under the minimum equipment
+  list.
+- The daily check. The A320's planning document has routine tasks at 36
+  hours. The plan takes it that the crew or a mechanic does them where
+  the aircraft is.
+- Limits in flight hours or cycles. The limit is in days for each type.
+- The mechanics and the hangars of a station. A station checks each
+  aircraft that stands there.
+- The cost of a check, and what a contractor charges. The scorecard has
+  maintenance as a rate for each block hour, as before.
+
 ### A world that stops and starts again
 
 A world that is stopped and started again continues its day. With
@@ -235,12 +391,14 @@ The day file has 3 parts.
   world has heard and the flights that reported ready. It has the
   weather and the regulations with their slot lists. It has the swapped
   legs, the ferries and the positioned crews. It has where each aircraft
-  began the day and where the day leaves it.
+  began the day and where the day leaves it. It has the days since each
+  aircraft's check, and the aircraft that each line has for the morning.
 - **The crews of the day.** It has each duty with its crew and its
   callouts, the sick calls and the standby members. It has the next
   member in turn of each pool, and the agreements.
 - **What the world has told others.** It has the cancellations that were
-  announced and the questions that the desks asked. It has the
+  announced and the questions that the desks asked, with the aircraft
+  whose check a seat was asked about. It has the
   departures that wait for connecting passengers, and the airports that
   are closed.
 
@@ -746,8 +904,8 @@ link secret, has no limit.
 | --- | --- |
 | `GET /carrier/<code>/crew` | the roster: headcount by base, fleet and position, the agreements, the costs so far, the pilots nearest a limit |
 | `GET /carrier/<code>/crew/<id>` | one member: the last 28 days and the time left under each limit |
-| `GET /carrier/<code>/noc` | the operations centre's signals and its last projection, with the aircraft that are out of place and the day's ferries |
-| `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach |
+| `GET /carrier/<code>/noc` | the operations centre's signals and its last projection, with the aircraft that are out of place, the day's ferries, the checks that are due and the maintenance stations |
+| `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach, the days since its check and where it has the next one; the checks that are due, the maintenance stations, the limit in days and the hours of a check |
 | `POST /carrier/<code>/noc/project` | a projection: `trials`, `method`, `policies`, `sensitivity`, and a `scenario`, real forecasts (`taf`) or `events` added to the forecast |
 | `POST /noc/inject` | an event added to the day |
 | `GET /noc/<code>` | the operations centre's page |

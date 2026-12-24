@@ -236,9 +236,14 @@ done.
 schedule. One flight in 150 goes technical after check-in opens. A smaller
 aircraft takes the flight, the cabin is re-seated, the overflow is denied
 boarding by name, and distribution receives an equipment change ASM (see
-Schedules). What is missing is a maintenance programme: scheduled checks
-that remove a tail from the rotation, and unserviceability that depends on
-the aircraft's history.
+Schedules). Each aircraft has a routine check: it flies 4 days between 2
+checks, has its check when it stands 6 hours at a maintenance station of
+its carrier, and does not fly over its limit. The operations desk swaps
+an aircraft that is due with one whose day ends at a station (see
+[noc.md](noc.md#the-checks)). What is missing is the rest of a
+maintenance programme: the heavy checks that remove a tail from the
+rotation for days, defects that are found in service and deferred, and
+unserviceability that depends on the aircraft's history.
 
 **Flight planning and dispatch.** The ops desk files a synthetic route.
 In the industry, dispatch computes the route, fuel and alternates from

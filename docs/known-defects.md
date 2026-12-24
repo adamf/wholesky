@@ -683,6 +683,13 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   for the flights that are still to leave are shown apart. The fares of
   a cancelled flight are counted when it is cancelled, with the refunds
   that are their cost. A day's totals at its end are as they were.
+- **An aircraft had no maintenance life.** Each aircraft flew its line
+  each day, and no rule sent it to a place where mechanics are. Each
+  aircraft now flies 4 days between 2 routine checks, and has its check
+  when it stands 6 hours at a maintenance station of its carrier. An
+  aircraft over its limit does not fly. The operations desk swaps an
+  aircraft that is due with one whose day ends at a station, and a seat
+  that holds operations is asked. See [the checks](noc.md#the-checks).
 
 ## Open: the day and its clock
 
@@ -761,6 +768,35 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **A carrier on its own node.** A flight that the plan cancels still
   departs, and keeps its slot. Reported.
 - **A duty that is wholly cancelled is paid as flown.** Reported.
+- **The maintenance stations are more than an airline has.** The rule
+  makes a station of each airport where 2 aircraft of a carrier end the
+  day, and of the airport where a line with no swap partner has its
+  longest stand. The compiled sky has 6,534 stations for 518 carriers.
+  The schedule gives each aircraft the same line each day, and with
+  fewer stations more lines need a swap on each second day.
+- **Some aircraft come to their limit with no swap.** On the compiled sky between
+  0 and 16 flights a day are cancelled with an aircraft over its limit.
+  The aircraft that was to give its night had none to give on that day,
+  or the day's own cancellations kept the 2 aircraft apart. The desk
+  then sends the aircraft empty to a station, and the legs of that day
+  are for the desk's recovery.
+- **The night flight between the end of a line and its beginning takes
+  no time.** An aircraft that is in place has its check at either
+  airport, with the whole night on the ground.
+- **After a swap the names stay with the lines.** The days since the
+  check go with the aircraft, and its age and its lease stay with the
+  name.
+- **A check costs nothing of its own.** The scorecard has maintenance as
+  a rate for each block hour. A contractor's check, a ferry to a station
+  apart from its flight, and a swap have no price.
+- **A seat is asked about each aircraft that is due.** A carrier of the
+  compiled sky with 48 lines that need a swap is asked about 16 to 24
+  aircraft a day. A seat has no way to let the desk do all of them.
+- **86 lines are not held to the hours of a check.** The schedule gives
+  their aircraft no stand of 6 hours, and no swap takes them to a
+  station.
+- **Heavy checks and deferred defects are not modelled.** See
+  [the checks](noc.md#the-checks).
 
 ## Open: passengers and bags
 
