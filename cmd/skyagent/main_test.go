@@ -95,10 +95,12 @@ func TestToolsRunACarrierOverHTTP(t *testing.T) {
 // The compact state is the flights that a seat acts on: the ones that the
 // day has touched and that have not landed, the gravest first, then the
 // ones that leave in the next 3 hours. The clock is at 1000, minute 600,
-// and the day has 11 flights. 6 are touched, and they come in this order:
-// the cancellation, the crew that timed out, the slot, the crew on the
-// extension, then the 2 delays: the one at 1700 that is still to leave,
-// and then the flight in the air that left at 0930. 2 more leave before
+// and the day has 14 flights. 9 are touched, and they come in this order:
+// the cancellation, the crew that timed out, the slot and then the 3 that
+// an airport stops (a hold at the gate for the runway, a hold for a night
+// rule, and a landing at another airport), the crew on the extension, then
+// the 2 delays: the one at 1700 that is still to leave, and then the flight
+// in the air that left at 0930. 2 more leave before
 // 1300. The other 3 are not shown: a flight that landed late, one that
 // leaves at 1300, and one with a delay of 14 minutes at 1800. Every flight
 // of a crewed world has a crew line, and "legal" on it does not make a
@@ -131,17 +133,20 @@ func TestCompactStateShowsTheFlightsThatADayTouched(t *testing.T) {
 		row("UA9", "1300", "scheduled", 0, nil),
 		row("UA10", "0930", "departed", 20, nil),
 		row("UA11", "2000", "scheduled", 0, map[string]any{"slot": "slot 12m (KORD arrivals)"}),
+		row("UA12", "2100", "scheduled", 0, map[string]any{"gate_hold": 20.0}),
+		row("UA13", "2110", "scheduled", 0, map[string]any{"night_hold": 60.0, "night_at": "SNA"}),
+		row("UA14", "2120", "scheduled", 0, map[string]any{"divert": "ONT"}),
 	}
 	out := compactState(map[string]any{"pos": 600.0, "flights": flights})
-	if got, want := names(out), "UA5 UA3 UA11 UA4 UA6 UA10 UA2 UA8"; got != want {
+	if got, want := names(out), "UA5 UA3 UA11 UA12 UA13 UA14 UA4 UA6 UA10 UA2 UA8"; got != want {
 		t.Errorf("the compact state shows %s, want %s", got, want)
 	}
 	sum := out["flights_summary"].(map[string]any)
 	by := sum["by_status"].(map[string]int)
-	if sum["total"] != 11 || sum["touched"] != 6 || by["scheduled"] != 8 || by["landed"] != 1 || by["departed"] != 1 || by["cancelled"] != 1 {
-		t.Errorf("the summary counts %v flights, %v touched, %v by status; want 11 and 6: 8 scheduled, 1 landed, 1 departed, 1 cancelled", sum["total"], sum["touched"], by)
+	if sum["total"] != 14 || sum["touched"] != 9 || by["scheduled"] != 11 || by["landed"] != 1 || by["departed"] != 1 || by["cancelled"] != 1 {
+		t.Errorf("the summary counts %v flights, %v touched, %v by status; want 14 and 9: 11 scheduled, 1 landed, 1 departed, 1 cancelled", sum["total"], sum["touched"], by)
 	}
-	if shown, _ := sum["shown"].(string); !strings.HasPrefix(shown, "6 of the 6 that the day has touched") || !strings.Contains(shown, "Then 2 that leave in the next three hours") {
+	if shown, _ := sum["shown"].(string); !strings.HasPrefix(shown, "9 of the 9 that the day has touched") || !strings.Contains(shown, "Then 2 that leave in the next three hours") {
 		t.Errorf("the summary says %q, want 6 of 6 touched and 2 that leave", shown)
 	}
 }

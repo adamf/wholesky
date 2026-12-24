@@ -1041,7 +1041,7 @@ func compactState(out map[string]any) map[string]any {
 	}
 	out["flights"] = append(shown, upcoming...)
 	out["flights_summary"] = map[string]any{"total": len(flights), "by_status": byStatus, "touched": total,
-		"shown": fmt.Sprintf("%d of the %d that the day has touched and that have not landed: the cancellations first, then the crews that timed out, then slot, retime, substitution and rush, then the crews on the extension, then the delays of 15 minutes or more, and in each group the flights that leave soonest. Then %d that leave in the next three hours. The flights tool finds the others (changed true)", len(touched), total, len(upcoming))}
+		"shown": fmt.Sprintf("%d of the %d that the day has touched and that have not landed: the cancellations first, then the crews that timed out, then slot, retime, substitution, rush and the flights that an airport holds or sends to another, then the crews on the extension, then the delays of 15 minutes or more, and in each group the flights that leave soonest. Then %d that leave in the next three hours. The flights tool finds the others (changed true)", len(touched), total, len(upcoming))}
 	return out
 }
 
