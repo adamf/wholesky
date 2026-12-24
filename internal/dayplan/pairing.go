@@ -610,11 +610,6 @@ func (p *Plan) rest(dr *dutyRun, r *DutyRef) {
 	if dr.hi >= len(dr.legs) {
 		return
 	}
-	if p.Flights[Key(dr.legs[dr.hi])].Kept != "" {
-		// The crew of the other aircraft kept it: the legs there are not
-		// this crew's.
-		return
-	}
 	for _, st := range dr.duty.stints[dr.part+1:] {
 		for _, fe := range p.ferries[st.line] {
 			if fe.crewLine == dr.line && fe.crewDuty == dr.n && fe.crewPart > dr.part && fe.Failed == "" && fe.Out > 0 {
@@ -713,9 +708,6 @@ func (p *Plan) wish(visit *dutyRun, f world.Flight, pf *Flight, a *acRun) (wants
 // its duty with the leg passes the check.
 func (p *Plan) canStay(visit *dutyRun, f world.Flight, pf *Flight, a *acRun, dep int) bool {
 	hr := visit.home
-	if !hr.staffed || hr.stuck != "" {
-		return false
-	}
 	last := hr.legs[hr.hi-1]
 	switch pl := p.Flights[Key(last)]; {
 	case pl.Cancelled && p.rec[Key(last)].Cancelled:
@@ -865,7 +857,6 @@ func (p *Plan) follow(m *world.Manifest, now int, note func(lines []string)) {
 	}
 	cr := p.crews(m)
 	times := map[string]int{}
-	var together []string
 	for len(p.stale) > 0 {
 		// The legs of the list, the earliest first. A line that is worked
 		// can put a later leg in the list: it is worked in its turn, or in
@@ -911,14 +902,16 @@ func (p *Plan) follow(m *world.Manifest, now int, note func(lines []string)) {
 			// pair has changed: the 2 crews then keep their aircraft, or no
 			// longer do, and each line counts the callouts of a duty from
 			// the other's answer. It is also so when that line took back a
-			// callout for the leg. Each line that such a callout joins
-			// stays in the set, so the set does not go round.
-			if ref.k > 0 && (forced || (read && !s.agrees(p.hand[key]))) {
+			// callout for the leg: worked alone, each of the 2 lines would
+			// take back the other's callout and have the other worked
+			// again, with no end. A line that was worked before the other
+			// line had said anything was worked with the crews as
+			// scheduled.
+			if !read {
+				s = Handoff{Free: true}
+			}
+			if ref.k > 0 && (forced || !s.agrees(p.hand[key])) {
 				group = union(group, p.group(ref.d.on[ref.k-1]))
-				if forced {
-					together = union(together, group)
-					group = together
-				}
 			}
 			if note != nil {
 				note(group)

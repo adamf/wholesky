@@ -354,6 +354,44 @@ func TestACrewThatKeptItsAircraftHasTheLegsThatItFlew(t *testing.T) {
 	}
 }
 
+// A crew that does not come has no leg of the other aircraft in its
+// record. A seat cancels UA11 in a day that is built. Its crew is at
+// Boston and flies nothing. The crew of N2 keeps N2 and flies UA21 and
+// UA22. Until the plan gave the roster the legs that a crew has flown,
+// the roster kept duty 1 of N1 as the last check described it: UA11 and
+// UA22, 195 minutes that its crew did not fly.
+func TestACrewThatDidNotComeHasNoLegInItsRecord(t *testing.T) {
+	m := crewWorld()
+	w := New(m, day, nil)
+	r := w.Roster("UA")
+	well(r)
+	p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
+	if block, _ := dutySpan(r.duties["UA/N1/1"].actual); block != 195*time.Minute {
+		t.Fatalf("as scheduled the roster has duty 1 of N1 as %s of flight, want 3h15m", block)
+	}
+	p.Update(m.Flights[0], cancelByOperations)
+	p.Replan(m, "UA", "N1", -1)
+	if a := p.Of(m.Flights[3]); a.Kept != dayplan.KeptAbsent || a.Cancelled || a.DutyOn("N2") != "N2" {
+		t.Fatalf("UA22 leaves with the crew that came in on N2: %+v", a)
+	}
+	if legs := r.duties["UA/N1/1"].actual.Legs; len(legs) != 0 {
+		t.Errorf("the roster has duty 1 of N1 with the legs %v, want none", legs)
+	}
+	if block, length := dutySpan(r.duties["UA/N2/1"].actual); block != 195*time.Minute || length != 315*time.Minute {
+		t.Errorf("the roster has duty 1 of N2 as %s of flight and %s of duty, want 3h15m and 5h15m", block, length)
+	}
+	var captain int32
+	for _, i := range r.duties["UA/N1/1"].crew {
+		if r.Members[i].Group == Captain {
+			captain = i
+		}
+	}
+	w.NextDay()
+	if got := r.Members[captain].hist.days[0]; got.kind == kindFlight || got.flight != 0 {
+		t.Errorf("the record of the captain who stayed at Boston is %+v, want a day with no flight", got)
+	}
+}
+
 // The roster answers whether a crew could fly a duty and keeps nothing of
 // the question. The members are those who fly the duty after the callouts
 // that the question names, whatever callouts came after.

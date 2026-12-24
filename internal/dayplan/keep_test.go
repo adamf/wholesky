@@ -201,6 +201,65 @@ func TestTheLegThatLeavesLastHasTheLateCrew(t *testing.T) {
 	if first.Kept != KeptOther || first.LateAircraft != 156 || first.DepDelay != 156 || first.LateCrew != 0 || first.Cancelled {
 		t.Errorf("UA22 leaves 156 minutes late with the crew that came in on N2: %+v", first)
 	}
+	// A seat calls a reserve for UA22 by hand, in a world with no roster.
+	// UA22 then needs no crew from N1, and is free: UA12 keeps the crew
+	// that came in on N1, and leaves on time.
+	p.Update(m.Flights[3], func(pf *Flight) { pf.ByHand = true })
+	p.Replan(m, "UA", "N2", -1)
+	first, last = pairOf(t, p, m)
+	if !first.Reserve || first.Cancelled || first.Kept != KeptOther {
+		t.Errorf("UA22 leaves with the reserve that the seat called: %+v", first)
+	}
+	if last.Kept != KeptLate || last.DepDelay != 0 || last.LateCrew != 0 {
+		t.Errorf("UA12 leaves on time with the crew that came in on N1: %+v", last)
+	}
+}
+
+// The case that a world on the recorded day of 26 November 2025 showed on
+// 24 December 2026, with its flights and its 2 aircraft at Washington
+// Dulles.
+//
+//	N894UA: UA1257 RDU-IAD in at 1154, UA1734 IAD-PIT at 1335
+//	N16701: UA1787 ATL-IAD in at 1245, UA1257 IAD-BDL at 1315
+//
+// The crew of N894UA was to take UA1257 to Hartford on N16701, and the
+// crew of N16701 was to take UA1734 on N894UA. A seat cancelled UA1257
+// from Raleigh. N894UA and its crew stayed at Raleigh, and UA1734 had no
+// aircraft. The crew of N16701 was at Dulles with no leg, and N16701 was
+// there with no crew: the plan cancelled the leg to Hartford for crew.
+// The desk then swapped and ferried aircraft to get the next legs back,
+// and made 6 flights of 2 other lines 184 to 443 minutes late.
+//
+// The crew of N16701 now keeps N16701 and flies the leg to Hartford on
+// time. Only the line of N894UA changes.
+func TestTheCrewOfN16701KeepsItAtDulles(t *testing.T) {
+	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, BlockMin: arr - dep, Tail: tail, Equipment: "738"}
+	}
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg("1257", "RDU", "IAD", 10*60+54, 11*60+54, "N894UA"),
+		leg("1734", "IAD", "PIT", 13*60+35, 14*60+35, "N894UA"),
+		leg("1787", "ATL", "IAD", 11*60, 12*60+45, "N16701"),
+		leg("1257", "IAD", "BDL", 13*60+15, 14*60+30, "N16701"),
+	}}
+	p := crewPlan(m, onTime)
+	if from, ok := p.CrewChange(m, m.Flights[3]); !ok || from.From != "RDU" {
+		t.Fatalf("the crew of the leg to Hartford comes off UA1257 from Raleigh: %v %+v", ok, from)
+	}
+	p.Update(m.Flights[0], cancelByOperations)
+	changed := p.Replan(m, "UA", "N894UA", 9*60)
+	if len(changed) != 1 || changed[0].Number != "1734" {
+		t.Errorf("the legs that changed are %v, want UA1734 alone", changed)
+	}
+	if a := p.Of(m.Flights[1]); a.Reason != "no aircraft: N894UA is at RDU" {
+		t.Errorf("UA1734 has no aircraft: %+v", a)
+	}
+	if a := p.Of(m.Flights[3]); a.Kept != KeptAbsent || a.Cancelled || a.DepDelay != 0 || a.Reserve || a.DutyTail != "" || a.Duty != 1 {
+		t.Errorf("the leg to Hartford leaves on time with the crew that came in on N16701: %+v", a)
+	}
+	if a := p.Of(m.Flights[2]); a.Cancelled || a.DepDelay != 0 {
+		t.Errorf("UA1787 flies as it did: %+v", a)
+	}
 }
 
 // A leg that has left keeps the crew that it left with, and the other leg
