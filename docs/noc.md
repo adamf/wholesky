@@ -1771,13 +1771,15 @@ last 7 is 427 and 100. 169 arrivals a day wait for a gate in the first 7
 days, and 169 in the last 7. On each day the airports worked again when
 the day ends change no flight, and the plan gave up on no line. In the
 14 days the airports began again 84 times, where they began again 43
-times before the gates, and did not give up. A day of the probe takes 57
-to 120 s to compute.
+times before the gates, and did not give up. A day of the probe takes 53
+to 105 s to compute.
 
-The second column has more than the gates. Its world also has the
-notices to passengers and the cancellation that the plan holds, which
-came after the first column was flown. The gates are therefore not the
-only difference between the 2 columns.
+The second column has more than the gates. Its world also has what came
+after the first column was flown: the notices to passengers, the
+cancellation that the plan holds, and the coupons that change at the
+airport. The gates are therefore not the only difference between the 2
+columns. The 14 days with the gates were flown before and after the last
+2 of those changes, and each figure of the table was the same.
 
 The 14 days have no de-icing: the world draws no snow. The figures of
 the de-icing are of 2 days that are built with snow added. On the day of
