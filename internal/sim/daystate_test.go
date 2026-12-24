@@ -328,12 +328,23 @@ func TestAWorldThatStopsAndStartsAgainContinuesItsDay(t *testing.T) {
 	}
 	// The last leg of another line is cancelled: its aircraft ends the day
 	// where the leg was to leave.
+	// The aircraft has the name of the line that it ends. The desk for the
+	// checks can have swapped the line's aircraft with another: the leg is
+	// then flown by that one, and that one stays.
+	flies := s2.fate.Aircraft(last)
+	wasLeft := s2.fate.Left()
 	s2.fate.Update(last, func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
 	s2.replan(last)
-	if got := s2.fate.Left()[cc+"/"+last.Tail]; got != last.From {
-		t.Fatalf("the day leaves %s at %q, want %s", last.Tail, got, last.From)
-	}
 	left := s2.fate.Left()
+	var stays []string
+	for line, at := range left {
+		if at == last.From && wasLeft[line] != at {
+			stays = append(stays, strings.TrimPrefix(line, cc+"/"))
+		}
+	}
+	if len(stays) != 1 || stays[0] != flies {
+		t.Fatalf("the cancellation of %s, which %s was to fly, leaves %v at %s, want %s: before %v, after %v", flightName(last), flies, stays, last.From, flies, wasLeft, left)
+	}
 	// The duty that the record must have: the first duty of a line that
 	// flies whole, with the crew that the roster gave it.
 	duty := lines[flown.Tail]
@@ -369,12 +380,12 @@ func TestAWorldThatStopsAndStartsAgainContinuesItsDay(t *testing.T) {
 	if !ok || len(mv.Days) == 0 || mv.Days[0] != want {
 		t.Errorf("the record of %s for the day that was saved: %+v, want %+v", captain, mv.Days[:min(1, len(mv.Days))], want)
 	}
-	if got := s3.fate.Starts(); !reflect.DeepEqual(got, left) || got[cc+"/"+last.Tail] != last.From {
+	if got := s3.fate.Starts(); !reflect.DeepEqual(got, left) || got[cc+"/"+flies] != last.From {
 		t.Errorf("the aircraft begin the new day at %v, and the saved day left them at %v", got, left)
 	}
 	for _, tl := range s3.fate.Fleet(s3.Manifest, cc, 0) {
-		if tl.Tail == last.Tail && tl.At != last.From {
-			t.Errorf("%s begins the new day at %s, want %s", last.Tail, tl.At, last.From)
+		if tl.Tail == flies && tl.At != last.From {
+			t.Errorf("%s begins the new day at %s, want %s", flies, tl.At, last.From)
 		}
 	}
 	if len(s3.fate.Ferries(cc)) != 0 || s3.heard(first) || len(keysOfMap(&s3.askedAircraft)) != 0 {

@@ -687,9 +687,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   each day, and no rule sent it to a place where mechanics are. Each
   aircraft now flies 4 days between 2 routine checks, and has its check
   when it stands 6 hours at a maintenance station of its carrier. An
-  aircraft over its limit does not fly. The operations desk swaps an
-  aircraft that is due with one whose day ends at a station, and a seat
-  that holds operations is asked. See [the checks](noc.md#the-checks).
+  aircraft over its limit does not fly. The desk swaps an aircraft that is due with one whose day ends at a
+  station, and a seat that has taken maintenance control is asked. See
+  [the checks](noc.md#the-checks).
 
 ## Open: the day and its clock
 
@@ -789,9 +789,11 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **A check costs nothing of its own.** The scorecard has maintenance as
   a rate for each block hour. A contractor's check, a ferry to a station
   apart from its flight, and a swap have no price.
-- **A seat is asked about each aircraft that is due.** A carrier of the
-  compiled sky with 48 lines that need a swap is asked about 16 to 24
-  aircraft a day. A seat has no way to let the desk do all of them.
+- **A seat that takes maintenance control is asked about each aircraft
+  that is due.** A carrier of the compiled sky with 48 lines that need a
+  swap is asked about 16 to 24 aircraft a day. The seat has no way to
+  let the desk do some of them and to keep the others. A seat that does
+  not take the department is asked nothing, and the desk does all.
 - **86 lines are not held to the hours of a check.** The schedule gives
   their aircraft no stand of 6 hours, and no swap takes them to a
   station.

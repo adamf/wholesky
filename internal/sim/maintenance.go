@@ -6,7 +6,8 @@ package sim
 // line ends at no station needs a swap in the day: it takes the remaining
 // legs of an aircraft whose day ends at a station. This file is the
 // operations desk's part: it looks each hour for the aircraft that are
-// due, plans the swap or asks the seat that holds operations, and sends
+// due, plans the swap or asks the seat that has taken maintenance control,
+// and sends
 // an aircraft that is over its limit to a station.
 
 import (
@@ -18,6 +19,10 @@ import (
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/world"
 )
+
+// checkDepartment is the department of the seat that is asked about the
+// checks.
+const checkDepartment = "maintenance"
 
 // checkKey is the mark of a question about the check of an aircraft that
 // a seat still has open.
@@ -92,8 +97,10 @@ func (s *Sim) checkSignals(code string, fleet []dayplan.Tail) (map[string]daypla
 // each hour of the clock it looks at the aircraft of a carrier that must
 // have a check in the next 2 nights and that the day as planned gives
 // none. The desk of a carrier that nobody runs plans the swap that the
-// plan finds. A seat that holds operations is asked once for each
-// aircraft, with the swap as the default. An aircraft that is over its
+// plan finds. A seat that has taken maintenance control is asked once for
+// each aircraft, with the swap as the default. The questions are of their
+// own department: a seat that takes operations control is not asked 20
+// times a day about routine checks. An aircraft that is over its
 // limit is sent empty to the nearest station.
 func (s *Sim) routeToChecks(ctx context.Context, code string) {
 	if s.fate == nil || s.Airline == nil || s.External(code) {
@@ -103,7 +110,7 @@ func (s *Sim) routeToChecks(ctx context.Context, code string) {
 	if last, ok := s.routedAt.Swap(code, pos/60); ok && last.(int) == pos/60 {
 		return
 	}
-	manual := s.Airline.Manual(code, "ops")
+	manual := s.Airline.Manual(code, checkDepartment)
 	var fleet map[string]dayplan.Tail
 	// The aircraft that are nearest their limit first: 2 aircraft can need
 	// the night of 1 other.
@@ -210,7 +217,8 @@ func (s *Sim) ferryToCheck(code, tail string, tl dayplan.Tail) {
 	s.Airline.Emit(code, "action", fmt.Sprintf("%s flies to its check at %s. %s", tail, station, res), nil)
 }
 
-// askCheck asks the seat that holds operations about the check of 1
+// askCheck asks the seat that has taken maintenance control about the
+// check of 1
 // aircraft. The default is what the desk does by itself.
 func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, tl dayplan.Tail) {
 	key := code + "/" + c.Tail
@@ -221,7 +229,7 @@ func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, tl day
 			s.askedCheck.Delete(key)
 			return
 		}
-		choice := s.Airline.Ask(ctx, airline.Decision{Carrier: code, Department: "ops",
+		choice := s.Airline.Ask(ctx, airline.Decision{Carrier: code, Department: checkDepartment,
 			Title: fmt.Sprintf("%s is over its limit of %d days with no check, and does not fly", c.Tail, dayplan.CheckDays),
 			Detail: fmt.Sprintf("%s is at %s, which is no maintenance station. It carries nobody until it has stood %d hours at a station: %v. Ferry: it flies empty to %s, %d minutes in the air, and has its check there. Leave: it stays, and its legs have no aircraft.",
 				c.Tail, tl.At, dayplan.CheckHours, stations, station, block),
@@ -246,7 +254,7 @@ func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, tl day
 		return
 	}
 	s.checkPlans.Store(key, r)
-	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: code, Department: "ops",
+	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: code, Department: checkDepartment,
 		Title: fmt.Sprintf("%s must have its check %s: swap it with %s at %s from %s", c.Tail, dueWords(c), r.With, r.At, hhmm(r.From)),
 		Detail: fmt.Sprintf("%s has flown %d days since its last check, and the limit is %d. A check needs %d hours on the ground at a maintenance station: %v. The day leaves %s at no station. Swap: from %s, when the 2 aircraft are at %s, %s has the legs of %s and ends the day at %s, where it has its check. %s has the legs of %s. The crews stay with their legs. Leave: nothing is done now. You can swap 2 aircraft of 1 type by hand, and an aircraft that is over its limit does not fly.",
 			c.Tail, c.Days, dayplan.CheckDays, dayplan.CheckHours, stations, c.Tail, hhmm(r.From), r.At, c.Tail, r.With, r.Night, r.With, c.Tail),

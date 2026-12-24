@@ -114,8 +114,8 @@ func TestTheDeskSwapsAnAircraftThatIsDueItsCheck(t *testing.T) {
 	}
 }
 
-// A seat that holds operations is asked about an aircraft that is due its
-// check, with the swap that the plan found as the default. While the
+// A seat that has taken maintenance control is asked about an aircraft
+// that is due its check, with the swap that the plan found as the default. While the
 // question is open the list of checks has the swap, and the day as a file
 // keeps it does not have the aircraft as asked about. The seat answers
 // swap, and the plan has the swap.
@@ -130,7 +130,7 @@ func TestASeatIsAskedAboutAnAircraftThatIsDueItsCheck(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err := s.Airline.SetManual("UA", token, "ops", true); err != nil {
+		if err := s.Airline.SetManual("UA", token, "maintenance", true); err != nil {
 			t.Fatal(err)
 		}
 		s.routeToChecks(context.Background(), "UA")
@@ -152,7 +152,7 @@ func TestASeatIsAskedAboutAnAircraftThatIsDueItsCheck(t *testing.T) {
 			t.Fatalf("UA2 is flown by %s before the seat answered", a)
 		}
 		d := answer(t, s, "UA", token, choice)
-		if d.Department != "ops" || d.Title != "N2 must have its check in the night to come: swap it with N1 at BOS from 1000" || d.Default != "swap" || optionKeys(d) != "swap, leave" {
+		if d.Department != "maintenance" || d.Title != "N2 must have its check in the night to come: swap it with N1 at BOS from 1000" || d.Default != "swap" || optionKeys(d) != "swap, leave" {
 			t.Fatalf("the question: %+v", d)
 		}
 		for wait := time.Now().Add(10 * time.Second); s.desksBusy.Load() > 0; time.Sleep(10 * time.Millisecond) {

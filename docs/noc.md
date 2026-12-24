@@ -308,9 +308,11 @@ that are nearest their limit first.
 - The desk of a carrier that nobody runs plans the swap that the plan
   finds. The swap is in the plan from then, also when the 2 aircraft
   meet 10 hours later.
-- A seat that holds operations is asked once for each aircraft. The
-  default is the swap. The seat that answers `leave` swaps by hand, or
-  the aircraft comes to its limit.
+- A seat that has taken maintenance control is asked once for each
+  aircraft. The default is the swap. The seat that answers `leave` swaps
+  by hand, or the aircraft comes to its limit. The questions are of
+  their own department: a seat that takes operations control alone is
+  not asked, and the desk plans the swaps for it.
 - When no swap is found on the last day, the desk waits until the
   aircraft has flown its last leg. It then sends the aircraft empty to
   the nearest station, and leaves it there for the night.
