@@ -763,10 +763,15 @@ type nocView struct {
 	Ferries    []dayplan.Ferry `json:"ferries"`
 	// Morning are the aircraft that the day leaves where their lines do
 	// not begin.
-	Morning     []dayplan.Stray `json:"morning"`
-	Events      []nocEvent      `json:"events"`
-	Projection  *projection     `json:"projection,omitempty"`
-	LiveWeather string          `json:"live_weather,omitempty"`
+	Morning []dayplan.Stray `json:"morning"`
+	// Checks are the aircraft that must have a check in the next 2 nights
+	// and that the day as planned gives none, and Stations the carrier's
+	// maintenance stations.
+	Checks      []checkSignal `json:"checks"`
+	Stations    []string      `json:"stations"`
+	Events      []nocEvent    `json:"events"`
+	Projection  *projection   `json:"projection,omitempty"`
+	LiveWeather string        `json:"live_weather,omitempty"`
 }
 
 type weatherSignal struct {
@@ -924,7 +929,8 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	}
 	v.Regulations = regulationRows(regs, mine)
 	v.Day.Waited, v.Day.WaitMin, v.Day.Connected = s.waitsToday(code)
-	_, v.OutOfPlace, v.Day.NoAircraft = s.tailSignals(code, int(pos))
+	_, v.OutOfPlace, v.Day.NoAircraft, v.Checks = s.tailSignals(code, int(pos))
+	v.Stations = s.fate.Stations(s.Manifest, code)
 	if v.Morning = s.fate.Strays(s.Manifest, code); v.Morning == nil {
 		v.Morning = []dayplan.Stray{}
 	}
@@ -1086,9 +1092,27 @@ func (s *Sim) newDay() {
 	s.askedAircraft.Clear()
 	s.askedTomorrow.Clear()
 	s.saidStays.Clear()
+	s.askedCheck.Clear()
+	s.saidCheck.Clear()
+	s.routedAt.Clear()
+	s.checkPlans.Clear()
 	s.waits.Clear()
 	s.turn.Unlock()
 	s.recoverOvernight()
+	// The desks plan the day's swaps for the checks when the day begins:
+	// a swap is found while the 2 aircraft still have their legs to fly.
+	ctx := s.ctx
+	if ctx == nil {
+		ctx = context.Background()
+	}
+	codes := make([]string, 0, len(s.Flights))
+	for code := range s.Flights {
+		codes = append(codes, code)
+	}
+	sort.Strings(codes)
+	for _, code := range codes {
+		s.routeToChecks(ctx, code)
+	}
 	// An airport that is still closed cancels the new day's flights as it
 	// cancelled yesterday's. The new plan has them flying, and the day's
 	// loop passes over a flight at a closed airport: left alone they were

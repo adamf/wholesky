@@ -17,6 +17,7 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
   #tip { position:fixed; pointer-events:none; background:#0f1721; border:1px solid #223042; border-radius:4px; padding:5px 8px; font-size:11px; display:none; z-index:9; }
   #tip b { color:var(--plane); display:block; font-size:13px; }
   tr.pick td { background:#0f1721; } tr.sel td { background:#122030; } tr.best td:first-child { color:var(--hot); }
+  td.bad { color:var(--warn); }
   details { margin-top:6px; } summary { cursor:pointer; color:#5b6b7d; font-size:11px; }
   .form { display:grid; grid-template-columns: repeat(auto-fit, minmax(130px,1fr)); gap:8px; align-items:end; }
   .form label { display:flex; flex-direction:column; gap:3px; color:#5b6b7d; font-size:11px; } .form input, .form select { width:auto; }
@@ -37,10 +38,14 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <table style="margin-top:8px"><thead><tr><th>ferry</th><th>aircraft</th><th>from</th><th>to</th><th>off</th><th>in</th><th>crew</th></tr></thead><tbody id="ferries"></tbody></table>
 <table style="margin-top:8px"><thead><tr><th>for the morning</th><th>the day leaves it at</th><th>the line of</th><th>begins at</th></tr></thead><tbody id="morning"></tbody></table></section>
 
+<section class="wide"><h2>Checks due <span class="n muted" id="checksn"></span></h2>
+<p class="muted" style="margin:0 0 8px" id="checkrule"></p>
+<table><thead><tr><th>aircraft</th><th>type</th><th>where it is</th><th>days since its check</th><th>it must have its check</th><th>the swap that the desk found</th></tr></thead><tbody id="checks"></tbody></table></section>
+
 <section class="wide"><h2>The aircraft <span class="n muted" id="fleetn"></span></h2>
-<p class="muted" style="margin:0 0 8px">Every aircraft: its type, where it is, and what it is still to fly. A swap needs 2 aircraft of 1 type, and a free aircraft at the right airport is the cheapest one. The levers swap and ferry on the Airline tab take a tail from this list.</p>
+<p class="muted" style="margin:0 0 8px">Every aircraft: its type, where it is, what it is still to fly, and its check. A swap needs 2 aircraft of 1 type, and a free aircraft at the right airport is the cheapest one. The levers swap and ferry on the Airline tab take a tail from this list.</p>
 <div class="form" style="margin-bottom:8px"><label>find: tail, type, airport<input id="fleetq" placeholder="738 ORD"></label><label style="flex:0 0 auto"><input type="checkbox" id="fleetfree" style="width:auto;vertical-align:middle"> free: no more legs today</label></div>
-<div style="max-height:360px;overflow:auto"><table><thead><tr><th>aircraft</th><th>type</th><th>where it is</th><th>free</th><th>its next legs</th><th>legs with no aircraft</th></tr></thead><tbody id="fleet"></tbody></table></div></section>
+<div style="max-height:360px;overflow:auto"><table><thead><tr><th>aircraft</th><th>type</th><th>where it is</th><th>free</th><th>days since its check</th><th>its next check</th><th>its next legs</th><th>legs with no aircraft</th></tr></thead><tbody id="fleet"></tbody></table></div></section>
 
 <section><h2>Add an event to the day</h2>
 <p class="muted" style="margin:0 0 8px">Every operations centre it touches sees it as it would a forecast. One event per visitor per half-minute.</p>
@@ -175,16 +180,35 @@ function shown() {
   const q = $("fleetq").value.trim().toUpperCase().split(/\s+/).filter(Boolean), free = $("fleetfree").checked;
   return aircraft.filter(a => (!free || a.free) && q.every(w => (a.tail + " " + a.type + " " + a.at).toUpperCase().includes(w)));
 }
+// The next check of an aircraft in words: where the day gives it one in
+// the night to come, or by when it must have one.
+function checkWords(a) {
+  if (a.overdue) return "over its limit: it does not fly";
+  if (a.check_tonight) return "tonight at " + a.check_tonight;
+  if (a.days_left === 0) return "due tonight, and the day gives none";
+  return "due in " + (a.days_left + 1) + " nights";
+}
 function drawFleet() {
   const list = shown();
   $("fleetn").textContent = "· " + (list.length === aircraft.length ? aircraft.length : list.length + " of " + aircraft.length);
-  rows($("fleet"), list.slice(0, 400), (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, a.airborne ? "lands at " + a.at + (a.since ? " at " + a.since : "") : a.at + (a.since ? " since " + a.since : "")); cell(tr, a.free ? "free" : ""); cell(tr, (a.next || []).slice(0, 4).join(", ") + ((a.next || []).length > 4 ? " and " + ((a.next || []).length - 4) + " more" : ""), "wrap"); cell(tr, (a.stranded || []).join(", "), "wrap"); });
-  if (list.length > 400) { const tr = document.createElement("tr"); cell(tr, (list.length - 400) + " more: narrow the list with the box above").colSpan = 6; $("fleet").appendChild(tr); }
+  rows($("fleet"), list.slice(0, 400), (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, a.airborne ? "lands at " + a.at + (a.since ? " at " + a.since : "") : a.at + (a.since ? " since " + a.since : "")); cell(tr, a.free ? "free" : ""); cell(tr, a.days_since_check + (a.checked ? ", checked at " + a.checked : "")); cell(tr, checkWords(a), a.overdue || (!a.check_tonight && a.days_left < 2) ? "bad" : ""); cell(tr, (a.next || []).slice(0, 4).join(", ") + ((a.next || []).length > 4 ? " and " + ((a.next || []).length - 4) + " more" : ""), "wrap"); cell(tr, (a.stranded || []).join(", "), "wrap"); });
+  if (list.length > 400) { const tr = document.createElement("tr"); cell(tr, (list.length - 400) + " more: narrow the list with the box above").colSpan = 8; $("fleet").appendChild(tr); }
+}
+// The checks that are due are the aircraft that must have a check in the
+// next 2 nights and that the day as planned gives none.
+function drawChecks(v) {
+  const due = v.checks || [];
+  $("checksn").textContent = "· " + due.length;
+  $("checkrule").textContent = "An aircraft flies " + v.check_days + " days between 2 checks, and then it does not fly. A check needs " + v.check_hours + " hours on the ground at a maintenance station: " + (v.stations || []).join(" ") + ". The desk swaps an aircraft that is due with one of its type whose day ends at a station. With the lever swap on the Airline tab you do it by hand.";
+  rows($("checks"), due, (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, a.at); cell(tr, a.days_since_check); cell(tr, a.due, a.overdue || a.days_left === 0 ? "bad" : ""); cell(tr, a.swap || "", "wrap"); });
+  if (!due.length) { const tr = document.createElement("tr"); cell(tr, "the day gives a check to each aircraft that is due").colSpan = 6; $("checks").appendChild(tr); }
 }
 async function fleet() {
   const r = await fetch("/carrier/" + CODE + "/aircraft"); if (!r.ok) return;
-  aircraft = (await r.json()).fleet || [];
+  const v = await r.json();
+  aircraft = v.fleet || [];
   drawFleet();
+  drawChecks(v);
 }
 
 async function state() {

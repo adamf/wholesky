@@ -511,6 +511,15 @@ type Sim struct {
 	// morning, and saidStays the ones that it has said it could not send.
 	askedTomorrow sync.Map
 	saidStays     sync.Map
+	// The checks (maintenance.go). askedCheck is the aircraft whose check
+	// a seat was asked about, and saidCheck the ones that the desk has
+	// said it could not route. routedAt is the hour of the clock at which
+	// each carrier's desk last looked, and checkPlans the swap that it
+	// found for an aircraft and did not do yet.
+	askedCheck sync.Map
+	saidCheck  sync.Map
+	routedAt   sync.Map
+	checkPlans sync.Map
 	// waits is the departures that wait for connecting passengers today
 	// (connections.go).
 	waits sync.Map

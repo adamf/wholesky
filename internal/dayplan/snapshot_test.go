@@ -477,7 +477,7 @@ func TestADayOnAChangedScheduleBeginsWhereTheAircraftAre(t *testing.T) {
 	m := lineOfFive()
 	m.Flights[0].DepMin += 5
 	p := BuildWith(m, testDay, onTime, Options{Calm: true})
-	p.RebuildFrom(m, onTime, map[string]string{"UA/N1": "LAX", "UA/N9": "SEA"})
+	p.RebuildFrom(m, onTime, map[string]string{"UA/N1": "LAX", "UA/N9": "SEA"}, nil)
 	if got := p.Starts(); !reflect.DeepEqual(got, map[string]string{"UA/N1": "LAX"}) {
 		t.Errorf("the aircraft begin the day at %v, want N1 at LAX and no N9", got)
 	}

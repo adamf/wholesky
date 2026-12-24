@@ -420,8 +420,10 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 // world that starts again on a changed schedule: the state of the day
 // before does not go back on the new plan, and the aircraft are still
 // where that day left them. An aircraft that the new schedule does not
-// have is passed over.
-func (p *Plan) RebuildFrom(m *world.Manifest, own Own, starts map[string]string) {
+// have is passed over. checks is the days since its check with which each
+// aircraft begins the day; an aircraft that it does not have begins as on
+// a first day.
+func (p *Plan) RebuildFrom(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState) {
 	if p == nil {
 		return
 	}
@@ -432,11 +434,11 @@ func (p *Plan) RebuildFrom(m *world.Manifest, own Own, starts map[string]string)
 			kept[lk] = at
 		}
 	}
-	checks := p.nextChecks(m)
-	for lk := range checks {
-		if len(all[lk]) == 0 {
-			delete(checks, lk)
+	state := map[string]CheckState{}
+	for lk, c := range checks {
+		if len(all[lk]) > 0 {
+			state[lk] = c
 		}
 	}
-	p.rebuild(m, own, kept, checks)
+	p.rebuild(m, own, kept, state)
 }

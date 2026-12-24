@@ -1,0 +1,252 @@
+package sim
+
+import (
+	"context"
+	"encoding/json"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// checkWorld is the world of the tests of the check, at a minute of the
+// day. UA has its hub at Chicago, which is its only maintenance station.
+// N1 flies UA1 ORD-BOS 0700-0900 and UA2 BOS-ORD 1000-1200, and has its
+// check at Chicago each night. N2 flies UA11 DEN-BOS 0600-0930 and UA12
+// BOS-DEN 1100-1500, and Denver gives it no check. The 2 aircraft are at
+// Boston together from 0930 to 1000. N1 has flown 1 day since its check,
+// and N2 the days given.
+func checkWorld(days, minute int) (*Sim, *world.Manifest) {
+	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, BlockMin: arr - dep, Seats: 150, Tail: tail, Equipment: "738"}
+	}
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg("0001", "ORD", "BOS", 7*60, 9*60, "N1"),
+		leg("0002", "BOS", "ORD", 10*60, 12*60, "N1"),
+		leg("0011", "DEN", "BOS", 6*60, 9*60+30, "N2"),
+		leg("0012", "BOS", "DEN", 11*60, 15*60, "N2"),
+	}}
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
+		fate: dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true, Checks: map[string]dayplan.CheckState{
+			"UA/N1": {Days: 1, Since: 12*60 - 24*60},
+			"UA/N2": {Days: days, Since: 15*60 - 24*60},
+		}}),
+		Flights: map[string][]world.Flight{"UA": m.Flights}, closed: map[string]bool{}, Airline: airline.New(20 * time.Second)}
+	s.clock.Sync(time.Now(), float64(minute), 0)
+	return s, m
+}
+
+// actions is the actions on a carrier's tape that have some words.
+func actions(s *Sim, code, has string) []string {
+	var out []string
+	for _, e := range s.Airline.Tape(code) {
+		if e.Kind == "action" && strings.Contains(e.Text, has) {
+			out = append(out, e.Text)
+		}
+	}
+	return out
+}
+
+// The desk of a carrier that nobody runs swaps an aircraft that is due
+// its check. N2 is on its last day. At 0100 the desk plans the swap with
+// N1 at Boston from 1000: N2 flies UA2 to Chicago and has its check
+// there, and N1 flies UA12 to Denver. The desk looks once in an hour.
+//
+// After the swap the aircraft of the line of N2 has flown 1 day since its
+// check when the next day begins, and can fly 2 days more: the desk looks
+// for its check from the day after. It swaps on each second day, the days
+// 1, 3, 5 and 7 of 8, and no flight is cancelled on any of them.
+func TestTheDeskSwapsAnAircraftThatIsDueItsCheck(t *testing.T) {
+	s, m := checkWorld(3, 60)
+	ctx := context.Background()
+	two, twelve := m.Flights[1], m.Flights[3]
+	_, _, _, due := s.tailSignals("UA", 60)
+	if want := []checkSignal{{Tail: "N2", Type: "738", At: "DEN", Days: 3, Due: "in the night to come"}}; !reflect.DeepEqual(due, want) {
+		t.Fatalf("the checks that are due: %+v, want %+v", due, want)
+	}
+	s.routeToChecks(ctx, "UA")
+	want := "N2 has its check at ORD in the night: it has the legs of N1 from 1000, when the 2 are at BOS, and N1 has its legs. no flight changed"
+	if got := actions(s, "UA", "has its check"); len(got) != 1 || got[0] != want {
+		t.Fatalf("the tape after the desk looked: %q", got)
+	}
+	if a, b := s.fate.Aircraft(two), s.fate.Aircraft(twelve); a != "N2" || b != "N1" {
+		t.Fatalf("UA2 is flown by %s and UA12 by %s", a, b)
+	}
+	all, _, _, due := s.tailSignals("UA", 60)
+	if len(due) != 0 {
+		t.Fatalf("after the swap these checks are due: %+v", due)
+	}
+	if a := all[1]; a.Tail != "N2" || a.DaysSince != 0 || a.DaysLeft != 3 || a.Checked != "ORD" || a.CheckTonight != "ORD" || a.Overdue {
+		t.Fatalf("N2 on the list of aircraft: %+v", a)
+	}
+	// The same hour: the desk does not look again.
+	s.fate.SwapFrom(m, "UA", "N2", "N1", 60, 10*60) //nolint:errcheck
+	s.routeToChecks(ctx, "UA")
+	if got := actions(s, "UA", "has its check"); len(got) != 1 {
+		t.Fatalf("the desk looked 2 times in 1 hour: %q", got)
+	}
+	// The next hour.
+	s.clock.Sync(time.Now(), 120, 0)
+	s.routeToChecks(ctx, "UA")
+	if got := actions(s, "UA", "has its check"); len(got) != 2 {
+		t.Fatalf("the desk did not look in the next hour: %q", got)
+	}
+	swaps := []int{1}
+	for day := 2; day <= 8; day++ {
+		s.clock.Sync(time.Now(), 0, 0)
+		before := len(actions(s, "UA", "has its check"))
+		s.newDay()
+		if _, _, sum := s.fate.Picture(); sum.Cancelled != 0 {
+			t.Fatalf("day %d: %d flights cancelled: %+v", day, sum.Cancelled, s.fate.Checks(m, "UA"))
+		}
+		if len(actions(s, "UA", "has its check")) > before {
+			swaps = append(swaps, day)
+		}
+	}
+	if !reflect.DeepEqual(swaps, []int{1, 3, 5, 7}) {
+		t.Fatalf("the desk swapped on the days %v, want 1, 3, 5 and 7", swaps)
+	}
+}
+
+// A seat that holds operations is asked about an aircraft that is due its
+// check, with the swap that the plan found as the default. While the
+// question is open the list of checks has the swap, and the day as a file
+// keeps it does not have the aircraft as asked about. The seat answers
+// swap, and the plan has the swap.
+//
+// A seat that answers leave is not asked again on that day, and the plan
+// has no swap.
+func TestASeatIsAskedAboutAnAircraftThatIsDueItsCheck(t *testing.T) {
+	for _, choice := range []string{"swap", "leave"} {
+		s, m := checkWorld(3, 60)
+		two := m.Flights[1]
+		_, token, err := s.Airline.Take("UA", "ops")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := s.Airline.SetManual("UA", token, "ops", true); err != nil {
+			t.Fatal(err)
+		}
+		s.routeToChecks(context.Background(), "UA")
+		var asked []airline.Decision
+		for wait := time.Now().Add(10 * time.Second); len(asked) == 0; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(wait) {
+				t.Fatal("the seat was asked nothing")
+			}
+			asked = s.Airline.Inbox("UA")
+		}
+		_, _, _, due := s.tailSignals("UA", 60)
+		if len(due) != 1 || due[0].Swap != "swap N2 with N1 at BOS from 1000: N2 has its check at ORD in the night" {
+			t.Fatalf("the checks that are due while the seat is asked: %+v", due)
+		}
+		if st, _ := s.dayNow(false); len(st.AskedCheck) != 0 {
+			t.Fatalf("the day file has %v as asked about while the question is open", st.AskedCheck)
+		}
+		if a := s.fate.Aircraft(two); a != "N1" {
+			t.Fatalf("UA2 is flown by %s before the seat answered", a)
+		}
+		d := answer(t, s, "UA", token, choice)
+		if d.Department != "ops" || d.Title != "N2 must have its check in the night to come: swap it with N1 at BOS from 1000" || d.Default != "swap" || optionKeys(d) != "swap, leave" {
+			t.Fatalf("the question: %+v", d)
+		}
+		for wait := time.Now().Add(10 * time.Second); s.desksBusy.Load() > 0; time.Sleep(10 * time.Millisecond) {
+			if time.Now().After(wait) {
+				t.Fatal("the desk is still busy after the answer")
+			}
+		}
+		want := map[string]string{"swap": "N2", "leave": "N1"}[choice]
+		if a := s.fate.Aircraft(two); a != want {
+			t.Fatalf("after the answer %s, UA2 is flown by %s, want %s", choice, a, want)
+		}
+		if st, _ := s.dayNow(false); !reflect.DeepEqual(st.AskedCheck, []string{"UA/N2"}) {
+			t.Fatalf("the day file has %v as asked about, want N2", st.AskedCheck)
+		}
+		// The next hour: the seat is not asked again.
+		s.clock.Sync(time.Now(), 120, 0)
+		s.routeToChecks(context.Background(), "UA")
+		time.Sleep(50 * time.Millisecond)
+		if inbox := s.Airline.Inbox("UA"); len(inbox) != 0 {
+			t.Fatalf("after the answer %s the seat is asked again: %+v", choice, inbox)
+		}
+	}
+}
+
+// The desk sends an aircraft that is over its limit to a station. N2 has
+// flown 4 days since its check: UA11 and UA12 have no aircraft. At 0100
+// the desk ferries N2 to Chicago, the nearest station, which is the only
+// one. The crew of UA11 is with the aircraft from 0600: off at 0600, 2
+// hours, in at 0800. N2 has stood 6 hours at Chicago at 1400 and has its
+// check on that day. The desk sends no second ferry.
+func TestTheDeskSendsAnAircraftOverItsLimitToAStation(t *testing.T) {
+	s, m := checkWorld(4, 60)
+	ctx := context.Background()
+	eleven := m.Flights[2]
+	if a := s.fate.Of(eleven); a.Reason != "no aircraft: N2 is due its check" {
+		t.Fatalf("UA11 with N2 over its limit: %+v", a)
+	}
+	all, _, _, due := s.tailSignals("UA", 60)
+	if want := []checkSignal{{Tail: "N2", Type: "738", At: "DEN", Days: 4, Left: -1, Overdue: true, Due: "over its limit: it does not fly"}}; !reflect.DeepEqual(due, want) {
+		t.Fatalf("the checks that are due: %+v, want %+v", due, want)
+	}
+	if a := all[1]; !a.Overdue || a.DaysSince != 4 || a.DaysLeft != -1 {
+		t.Fatalf("N2 on the list of aircraft: %+v", a)
+	}
+	s.routeToChecks(ctx, "UA")
+	got := actions(s, "UA", "flies to its check")
+	if len(got) != 1 || !strings.HasPrefix(got[0], "N2 flies to its check at ORD. N2 flies DEN-ORD empty as UA9001 with the crew that is with it: off 0600, in 0800.") {
+		t.Fatalf("the tape after the desk looked: %q", got)
+	}
+	if c := s.fate.Checks(m, "UA")[1]; c.Tail != "N2" || c.Done != "ORD" || c.Overdue {
+		t.Fatalf("the check of N2 after the ferry: %+v", c)
+	}
+	s.clock.Sync(time.Now(), 120, 0)
+	s.routeToChecks(ctx, "UA")
+	if fe := s.fate.Ferries("UA"); len(fe) != 1 {
+		t.Fatalf("the desk sent %d ferries, want 1: %+v", len(fe), fe)
+	}
+}
+
+// The list of aircraft that a seat reads has the checks: the stations,
+// the limit, the hours, the aircraft that are due, and each aircraft with
+// its days.
+func TestTheListOfAircraftHasTheChecks(t *testing.T) {
+	s, _ := checkWorld(2, 60)
+	s.Tenants = map[string]*host.Tenant{"UA": nil}
+	v, ok := seatWorld{s}.Aircraft("UA")
+	if !ok {
+		t.Fatal("the world has no list of aircraft for UA")
+	}
+	raw, err := json.Marshal(v)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got struct {
+		Stations   []string         `json:"stations"`
+		CheckDays  int              `json:"check_days"`
+		CheckHours int              `json:"check_hours"`
+		Checks     []map[string]any `json:"checks"`
+		Fleet      []map[string]any `json:"fleet"`
+	}
+	if err := json.Unmarshal(raw, &got); err != nil {
+		t.Fatal(err)
+	}
+	if !reflect.DeepEqual(got.Stations, []string{"ORD"}) || got.CheckDays != 4 || got.CheckHours != 6 {
+		t.Fatalf("the rule on the list: %+v", got)
+	}
+	wantDue := map[string]any{"tail": "N2", "type": "738", "at": "DEN", "days_since_check": 2.0, "days_left": 1.0, "due": "in the night to come or in the next night"}
+	if len(got.Checks) != 1 || !reflect.DeepEqual(got.Checks[0], wantDue) {
+		t.Fatalf("the checks that are due: %+v, want %+v", got.Checks, wantDue)
+	}
+	if a := got.Fleet[0]; a["tail"] != "N1" || a["days_since_check"] != 0.0 || a["days_left"] != 3.0 || a["checked"] != "ORD" || a["check_tonight"] != "ORD" {
+		t.Fatalf("N1 on the list: %+v", a)
+	}
+	if a := got.Fleet[1]; a["tail"] != "N2" || a["days_since_check"] != 2.0 || a["days_left"] != 1.0 || a["checked"] != nil || a["check_tonight"] != nil {
+		t.Fatalf("N2 on the list: %+v", a)
+	}
+}

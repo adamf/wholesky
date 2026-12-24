@@ -360,11 +360,27 @@ func (p *Plan) nightOf(all map[string][]world.Flight, lk, found string, a *acRun
 // begins the next day: the state of the aircraft that the line has for
 // the morning.
 func (p *Plan) nextChecks(m *world.Manifest) map[string]CheckState {
-	all, _ := p.lines(m)
 	p.mu.RLock()
-	defer p.mu.RUnlock()
-	out := make(map[string]CheckState, len(p.night))
-	for lk, n := range p.night {
+	night := copyMap(p.night)
+	p.mu.RUnlock()
+	return p.checksAfter(m, night)
+}
+
+// ChecksAfter is the maintenance state with which each line's aircraft
+// begins the day after a saved day. It is for a world that starts again
+// after the saved day ended, on a plan that the state does not go back on.
+func (p *Plan) ChecksAfter(m *world.Manifest, st PlanState) map[string]CheckState {
+	if p == nil {
+		return nil
+	}
+	return p.checksAfter(m, st.Night)
+}
+
+// checksAfter is the state of the next day from the nights of a day.
+func (p *Plan) checksAfter(m *world.Manifest, night map[string]NightState) map[string]CheckState {
+	all, _ := p.lines(m)
+	out := make(map[string]CheckState, len(night))
+	for lk, n := range night {
 		legs := all[lk]
 		if len(legs) == 0 {
 			continue

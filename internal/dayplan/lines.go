@@ -1105,16 +1105,16 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 	}
 	// An aircraft that is over its limit carries nobody, and flies empty
 	// only to a place where its check can be done. At a station the check
-	// holds it: the ferry leaves when the check is done.
+	// holds an aircraft that must have it in the night to come, or that
+	// is over its limit: the ferry leaves when the check is done.
 	a.hold = 0
-	if p.due(a) {
-		switch {
-		case p.station(a.carrier, a.at) || (a.was != "" && p.station(a.carrier, a.was)):
-			a.hold = a.since + CheckHours*60
-		case !p.station(a.carrier, fe.To):
-			fe.Failed = a.name + " is due its check: it flies only to a maintenance station"
-			return
-		}
+	switch {
+	case p.Replay:
+	case a.days >= CheckDays-1 && (p.station(a.carrier, a.at) || (a.was != "" && p.station(a.carrier, a.was))):
+		a.hold = a.since + CheckHours*60
+	case p.due(a) && !p.station(a.carrier, fe.To):
+		fe.Failed = a.name + " is due its check: it flies only to a maintenance station"
+		return
 	}
 	dr := a.crew
 	if dr == nil || !dr.staffed {

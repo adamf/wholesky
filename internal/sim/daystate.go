@@ -56,6 +56,9 @@ type dayState struct {
 	// with no aircraft that a seat was asked about, the aircraft that a
 	// desk decided about for the morning, and the ones that it said stay.
 	Announced, AskedAircraft, AskedTomorrow, SaidStays []string
+	// AskedCheck is the aircraft whose check a seat was asked about, and
+	// SaidCheck the ones that a desk said it could not route.
+	AskedCheck, SaidCheck []string
 	// Waits is the departures that wait for connecting passengers.
 	Waits []waitState
 	// Closed is the airports that are closed.
@@ -201,6 +204,12 @@ func (s *Sim) dayNow(records bool) (dayState, *workforce.State) {
 		}
 	}
 	st.SaidStays = keysOfMap(&s.saidStays)
+	for _, k := range keysOfMap(&s.askedCheck) {
+		if _, open := s.deciding.Load(checkKey(k)); !open {
+			st.AskedCheck = append(st.AskedCheck, k)
+		}
+	}
+	st.SaidCheck = keysOfMap(&s.saidCheck)
 	s.waits.Range(func(k, v any) bool {
 		fw := v.(*flightWait)
 		ws := waitState{Key: k.(string), Carrier: fw.carrier, Minutes: fw.minutes, Saved: fw.saved}
@@ -634,9 +643,9 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 		// Another schedule, or a midnight half written: the plan is built
 		// from the schedule. The crews keep their records, and each
 		// aircraft begins where the saved day has it.
-		starts := st.Plan.Starts
+		starts, checks := st.Plan.Starts, st.Plan.Checks
 		if !same || filed {
-			starts = leftOf(st.Plan)
+			starts, checks = leftOf(st.Plan), s.fate.ChecksAfter(m, st.Plan)
 		}
 		if wf != nil && st.Crew != nil {
 			crew := withRecords(*st.Crew, rec)
@@ -648,7 +657,7 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 				wf.NextDay()
 			}
 		}
-		s.fate.RebuildFrom(m, delayFor, starts)
+		s.fate.RebuildFrom(m, delayFor, starts, checks)
 		s.newDayAfterRestart()
 		if fits != nil {
 			return fmt.Sprintf("the schedule has changed (%v): the day is built from it, with the crews' records and each aircraft where the saved day has it", fits)
@@ -692,6 +701,12 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 	}
 	for _, key := range st.SaidStays {
 		s.saidStays.Store(key, true)
+	}
+	for _, key := range st.AskedCheck {
+		s.askedCheck.Store(key, true)
+	}
+	for _, key := range st.SaidCheck {
+		s.saidCheck.Store(key, true)
 	}
 	for _, ws := range st.Waits {
 		fw := &flightWait{carrier: ws.Carrier, minutes: ws.Minutes, saved: ws.Saved}

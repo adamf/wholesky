@@ -555,6 +555,9 @@ func (s *Sim) positionForTomorrow(ctx context.Context, code string) {
 	if s.fate == nil || s.Airline == nil || s.External(code) {
 		return
 	}
+	// The checks come first: an aircraft that is due takes the legs of
+	// another, and the day then leaves the 2 at other airports.
+	s.routeToChecks(ctx, code)
 	strays := s.fate.Strays(s.Manifest, code)
 	if len(strays) == 0 {
 		return
@@ -564,9 +567,19 @@ func (s *Sim) positionForTomorrow(ctx context.Context, code string) {
 	for _, tl := range s.fate.Fleet(s.Manifest, code, pos) {
 		fleet[tl.Tail] = tl
 	}
+	checks := map[string]dayplan.Check{}
+	for _, c := range s.fate.Checks(s.Manifest, code) {
+		checks[c.Tail] = c
+	}
 	for _, st := range strays {
 		tl, ok := fleet[st.Tail]
 		if !ok || tl.Airborne || len(tl.Next) > 0 || tl.At != st.At || s.isClosed(st.At, st.Begins) {
+			continue
+		}
+		// An aircraft that must have its check in the night to come, and
+		// that is at a station for it, stays there. The desk brings it to
+		// its line in the morning.
+		if c := checks[st.Tail]; c.Tonight == st.At && c.Left == 0 {
 			continue
 		}
 		// The day's own recovery comes first: the desk is asked about the
@@ -802,6 +815,17 @@ type tailSignal struct {
 	// Free says it has no more legs today: a swap can give it another
 	// aircraft's.
 	Free bool `json:"free,omitempty"`
+	// The check. DaysSince is the days that it has flown since its last
+	// check, and DaysLeft the days after this one that it can fly with no
+	// check: with 0 it must have its check in the night to come. Checked
+	// is the station where this day gave it its check, and CheckTonight
+	// the station where the day as planned gives it one in the night to
+	// come. Overdue says it is over its limit and does not fly.
+	DaysSince    int    `json:"days_since_check"`
+	DaysLeft     int    `json:"days_left"`
+	Checked      string `json:"checked,omitempty"`
+	CheckTonight string `json:"check_tonight,omitempty"`
+	Overdue      bool   `json:"overdue,omitempty"`
 }
 
 // aircraftView is a carrier's aircraft for the page and the agents.
@@ -817,10 +841,18 @@ type aircraftView struct {
 	// not begin: the line has no aircraft for its first legs of the next
 	// day unless the aircraft is ferried there.
 	Morning []dayplan.Stray `json:"morning"`
-	Fleet   []tailSignal    `json:"fleet,omitempty"`
+	// Checks are the aircraft that must have a check in the next 2 nights
+	// and that the day as planned gives none. Stations are the carrier's
+	// maintenance stations, CheckDays the days that an aircraft flies
+	// between 2 checks and CheckHours the hours that a check takes.
+	Checks     []checkSignal `json:"checks"`
+	Stations   []string      `json:"stations"`
+	CheckDays  int           `json:"check_days"`
+	CheckHours int           `json:"check_hours"`
+	Fleet      []tailSignal  `json:"fleet,omitempty"`
 }
 
-func (s *Sim) tailSignals(code string, pos int) (all, out []tailSignal, stranded int) {
+func (s *Sim) tailSignals(code string, pos int) (all, out []tailSignal, stranded int, due []checkSignal) {
 	legs := func(list []world.Flight) []string {
 		var names []string
 		for _, g := range list {
@@ -828,18 +860,25 @@ func (s *Sim) tailSignals(code string, pos int) (all, out []tailSignal, stranded
 		}
 		return names
 	}
-	for _, t := range s.fate.Fleet(s.Manifest, code, pos) {
+	fleet := s.fate.Fleet(s.Manifest, code, pos)
+	checks, due := s.checkSignals(code, fleet)
+	if due == nil {
+		due = []checkSignal{}
+	}
+	for _, t := range fleet {
 		sig := tailSignal{Tail: t.Tail, Type: t.Type, At: t.At, Airborne: t.Airborne, Next: legs(t.Next), Stranded: legs(t.Stranded), Free: len(t.Next) == 0 && len(t.Stranded) == 0}
 		if t.Since >= 0 {
 			sig.Since = hhmm(t.Since)
 		}
+		c := checks[t.Tail]
+		sig.DaysSince, sig.DaysLeft, sig.Checked, sig.CheckTonight, sig.Overdue = c.Days, c.Left, c.Done, c.Tonight, c.Overdue
 		all = append(all, sig)
 		if len(t.Stranded) > 0 {
 			out = append(out, sig)
 			stranded += len(t.Stranded)
 		}
 	}
-	return all, out, stranded
+	return all, out, stranded, due
 }
 
 // Aircraft implements airline.Operations: where each aircraft of a
@@ -850,8 +889,9 @@ func (w seatWorld) Aircraft(code string) (any, bool) {
 		return nil, false
 	}
 	pos := s.minute()
-	v := aircraftView{Carrier: code, Clock: hhmm(pos), Ferries: s.fate.Ferries(code)}
-	v.Fleet, v.OutOfPlace, v.Stranded = s.tailSignals(code, pos)
+	v := aircraftView{Carrier: code, Clock: hhmm(pos), Ferries: s.fate.Ferries(code), CheckDays: dayplan.CheckDays, CheckHours: dayplan.CheckHours}
+	v.Fleet, v.OutOfPlace, v.Stranded, v.Checks = s.tailSignals(code, pos)
+	v.Stations = s.fate.Stations(s.Manifest, code)
 	if v.Morning = s.fate.Strays(s.Manifest, code); v.Morning == nil {
 		v.Morning = []dayplan.Stray{}
 	}

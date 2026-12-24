@@ -659,7 +659,7 @@ func TestADayOnAChangedScheduleKeepsTheCrewsAndTheAircraft(t *testing.T) {
 	for n := 0; n < 3; n++ {
 		a.Workforce.NextDay()
 	}
-	a.fate.RebuildFrom(m, nil, map[string]string{"UA/N1": "LAX"})
+	a.fate.RebuildFrom(m, nil, map[string]string{"UA/N1": "LAX"}, nil)
 	if c, ok := a.Workforce.Contract("UA", workforce.Pilots); ok {
 		c.Settle(0.07, day)
 	}
