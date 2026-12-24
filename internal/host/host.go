@@ -91,6 +91,7 @@ type Tenant struct {
 	seatPrice      func(carrier, flightNum, wireDate, board, compartment string) (float64, bool)
 	rushDecision   func(ctx context.Context, f world.Flight, day time.Time, bags int) bool
 	dayPos         func() float64
+	taxi           func(f world.Flight) (out, in int)
 	tariff         fare.Tariff
 	learned        func(carrier, flightNum, board, off, compartment string) []inventory.ClassDemand
 	capacity       inventory.Capacity
@@ -246,6 +247,10 @@ type Options struct {
 	// the revenue management forecaster to read the booking curve by; nil
 	// forecasts as if the day had not begun.
 	DayPos func() float64
+	// Taxi is a flight's taxi times on the day, in minutes: from the gate
+	// to the take-off, and from the landing to the gate. Unset, a flight
+	// taxies 12 minutes out and 8 in.
+	Taxi func(f world.Flight) (out, in int)
 	// Learned, when set, is the demand a flight's cabin draws over its
 	// booking window, by class, as the carrier's own record of the
 	// flight's past departures has it (internal/rm). The forecaster then
@@ -590,6 +595,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	t.openAHL = map[string]*baggage.TracingFile{}
 	t.traced = map[dcs.Key]string{}
 	t.dayPos, t.tariff, t.capacity, t.bookingDate = opts.DayPos, opts.Tariff, capacity, opts.BookingDate
+	t.taxi = opts.Taxi
 	t.learned, t.shown = opts.Learned, opts.Shown
 	t.channelCost, t.avsSent, t.touched = opts.ChannelCost, map[avail.Key]avail.Status{}, map[string]bool{}
 	t.touchSignal = make(chan struct{}, 1)
@@ -958,10 +964,19 @@ func cabinOf(class string) string {
 	return "Y"
 }
 
+// taxiOf is a flight's taxi times on the day, out and in, in minutes.
+func (t *Tenant) taxiOf(f world.Flight) (out, in int) {
+	if t.taxi == nil {
+		return 12, 8
+	}
+	return t.taxi(f)
+}
+
 // Depart emits the movement message for a flight leaving now.
 func (t *Tenant) Depart(ctx context.Context, f world.Flight, day time.Time, reg string, delayMin int) error {
 	dep := day.Add(time.Duration(f.DepMin+delayMin) * time.Minute)
-	off := dep.Add(12 * time.Minute)
+	out, _ := t.taxiOf(f)
+	off := dep.Add(time.Duration(out) * time.Minute)
 	eta := day.Add(time.Duration(f.ArrMin+delayMin) * time.Minute)
 	m := &mvt.Message{
 		Kind:         mvt.KindMVT,
@@ -996,13 +1011,14 @@ func (t *Tenant) Depart(ctx context.Context, f world.Flight, day time.Time, reg 
 // Arrive emits the movement message for a flight landing now.
 func (t *Tenant) Arrive(ctx context.Context, f world.Flight, day time.Time, reg string, delayMin int) error {
 	on := day.Add(time.Duration(f.ArrMin+delayMin) * time.Minute)
+	_, in := t.taxiOf(f)
 	m := &mvt.Message{
 		Kind:         mvt.KindMVT,
 		Flight:       f.Carrier + strings.TrimLeft(f.Number, "0"),
 		Day:          fmt.Sprintf("%02d", day.Day()),
 		Registration: reg,
 		Station:      f.To,
-		AA:           &mvt.TimePair{First: on.Add(-8 * time.Minute).Format("1504"), Second: on.Format("1504")},
+		AA:           &mvt.TimePair{First: on.Add(-time.Duration(in) * time.Minute).Format("1504"), Second: on.Format("1504")},
 		FLD:          fmt.Sprintf("%02d", day.Day()),
 	}
 	text, err := m.Build()

@@ -73,7 +73,7 @@ func TestAGroundStopAddedToARecordedDayHoldsTheFlightsOnTheGround(t *testing.T) 
 	// the order of the schedule: BB10 at 1200, AA1 at 1210.
 	// BB10 was to leave at 0950+15. It leaves at 1200, 130 late, which is
 	// 115 later than the record, and lands 115 later than the record's 10.
-	if a := p.Of(find(t, m, "BB", "0010")); a.DepDelay != 130 || a.ArrDelay != 125 || a.ATFM != 130 || a.Regulation != "XHUBGS26" || a.CTOT != 590+130+TaxiMin {
+	if a := p.Of(find(t, m, "BB", "0010")); a.DepDelay != 130 || a.ArrDelay != 125 || a.ATFM != 130 || a.Regulation != "XHUBGS26" || a.CTOT != 590+130+smallTaxi {
 		t.Errorf("BB10, recorded to leave inside the stop: %+v", a)
 	}
 	// AA1 was to leave at 1000+10. It leaves at 1210, 130 late, 120 later
@@ -180,7 +180,7 @@ func TestWeatherAddedToARecordedDaySlotsTheFlightsOnTheGround(t *testing.T) {
 	}
 	// Scheduled at 1450 and recorded 10 early. Its slot is 1540: it lands
 	// 50 late, 60 later than the record, and leaves 60 later.
-	if a := p.Of(held[5]); a.ArrDelay != 50 || a.DepDelay != 60 || a.ATFM != 50 || a.Regulation != "XHUBA26A" || a.CTOT != held[5].DepMin+60+TaxiMin {
+	if a := p.Of(held[5]); a.ArrDelay != 50 || a.DepDelay != 60 || a.ATFM != 50 || a.Regulation != "XHUBA26A" || a.CTOT != held[5].DepMin+60+smallTaxi {
 		t.Errorf("the arrival that the record has early: %+v", a)
 	}
 	// Scheduled at 1500 and recorded 85 late. Its slot is 1600, 60 late:

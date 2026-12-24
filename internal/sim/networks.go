@@ -230,6 +230,14 @@ type ANSP struct {
 	// operators are the carriers that fly flights for the carriers of the
 	// world, by designator.
 	operators map[string]world.Carrier
+	// taxi is the taxi time of an airport from the gate to the runway, in
+	// minutes: the TAXITIME of a slot message.
+	taxi func(iata string) int
+}
+
+// taxiTime is an airport's taxi time as a slot message has it.
+func (a *ANSP) taxiTime(iata string) string {
+	return fmt.Sprintf("%04d", a.taxi(iata))
 }
 
 // callsign is a flight as air traffic services know it: under the
@@ -321,7 +329,10 @@ func (s *Sim) startNetworks(ctx context.Context, shard int, switchAddr string, l
 	s.Border = &Border{netNode: gov, byDest: map[string]int64{}}
 	gov.GW.APIS = s.Border.receive
 	gov.GW.PNRGOV = s.Border.receivePush
-	ansp := &ANSP{operators: s.operators}
+	ansp := &ANSP{operators: s.operators, taxi: func(iata string) int {
+		out, _ := s.fate.TaxiTimes(iata)
+		return out
+	}}
 	node, err := s.startNetNode(ctx, atcPeer(shard), "AT", atcAddress(shard), "XXXXZQZX", switchAddr,
 		gateway.GroundFuncs{OnATS: func(ctx context.Context, m *ats.Message, env *aftn.Message) error {
 			if m.Type == ats.TypeFPL {
@@ -352,7 +363,7 @@ func (a *ANSP) Slot(ctx context.Context, c world.Carrier, f world.Flight, day ti
 	}
 	m := &atfm.Message{Title: atfm.TitleSAM, ARCID: a.callsign(c, f), IFPLID: fmt.Sprintf("AA%08d", aogHash(f.Carrier+f.Number+f.From+day.Format("0102"))%100000000),
 		ADEP: dep, ADES: dest, EOBD: day.Format("020106"), EOBT: hhmmOf(f.DepMin), CTOT: hhmmOf(fate.CTOT),
-		REGUL: []string{fate.Regulation}, TAXITIME: fmt.Sprintf("%04d", dayplan.TaxiMin), REGCAUSE: fate.Cause}
+		REGUL: []string{fate.Regulation}, TAXITIME: a.taxiTime(f.From), REGCAUSE: fate.Cause}
 	text, err := atfm.Build(m)
 	if err != nil {
 		return err
@@ -393,7 +404,7 @@ func (a *ANSP) Revise(ctx context.Context, c world.Carrier, f world.Flight, day 
 	}
 	m := &atfm.Message{Title: atfm.TitleSRM, ARCID: a.callsign(c, f), IFPLID: fmt.Sprintf("AA%08d", aogHash(f.Carrier+f.Number+f.From+day.Format("0102"))%100000000),
 		ADEP: dep, ADES: dest, EOBD: day.Format("020106"), EOBT: hhmmOf(f.DepMin), NEWCTOT: hhmmOf(fate.CTOT),
-		REGUL: []string{fate.Regulation}, TAXITIME: fmt.Sprintf("%04d", dayplan.TaxiMin), REGCAUSE: fate.Cause}
+		REGUL: []string{fate.Regulation}, TAXITIME: a.taxiTime(f.From), REGCAUSE: fate.Cause}
 	return a.sendATFM(ctx, m, nmAddress, []string{dep + c.ICAO + "X", dep + "ZPZX"})
 }
 
@@ -405,7 +416,7 @@ func (a *ANSP) Lift(ctx context.Context, c world.Carrier, f world.Flight, day ti
 		return nil
 	}
 	m := &atfm.Message{Title: atfm.TitleSLC, ARCID: a.callsign(c, f), IFPLID: fmt.Sprintf("AA%08d", aogHash(f.Carrier+f.Number+f.From+day.Format("0102"))%100000000),
-		ADEP: dep, ADES: dest, EOBD: day.Format("020106"), EOBT: hhmmOf(f.DepMin), REASON: "OUTREG", TAXITIME: fmt.Sprintf("%04d", dayplan.TaxiMin)}
+		ADEP: dep, ADES: dest, EOBD: day.Format("020106"), EOBT: hhmmOf(f.DepMin), REASON: "OUTREG", TAXITIME: a.taxiTime(f.From)}
 	return a.sendATFM(ctx, m, nmAddress, []string{dep + c.ICAO + "X", dep + "ZPZX"})
 }
 

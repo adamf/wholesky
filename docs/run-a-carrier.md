@@ -328,7 +328,10 @@ the form sends. It also has the departures board and a live tape. The
 departures board shows the state of each flight. This includes its
 aircraft and type, the regional operator that flies it, the
 parts of its delay, its slot, its crew legality, and whether it was
-retimed, substituted or rushed. Under the board, a section named The
+retimed, substituted or rushed. It also shows the flight's taxi times
+on the day (`taxi_out` and `taxi_in`), the minutes that it waits for
+the runway beyond its schedule's wait (`runway_wait`), and the minutes
+that the tower holds it at its gate for that queue (`gate_hold`). Under the board, a section named The
 business reads the fuel and the fleet, the cash and the orders, a
 turnaround, the projection of a new service and a crew member's record,
 and takes a note for the run's record. The operations centre

@@ -283,7 +283,8 @@ built, but no component sends them yet.
 
 **Airport systems.** These are common-use check-in (CUPPS), gate
 management, FIDS, stand allocation and de-icing. Today the airport is a
-set of addresses. Gate and stand allocation matter for connections,
+set of addresses, with taxi times and a queue for its runway in the
+day's plan ([noc.md](noc.md), "The airports"). Gate and stand allocation matter for connections,
 because a bag makes or misses its connection depending on the stand
 distance. CUPPS is how a departure control system (DCS) is driven at a
 shared airport.

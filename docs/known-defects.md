@@ -690,6 +690,13 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   aircraft over its limit does not fly. The desk swaps an aircraft that
   is due with one whose day ends at a station, and a seat that has taken
   maintenance control is asked. See [the checks](noc.md#the-checks).
+- **Each flight had the same taxi time.** A flight was 15 minutes from
+  its gate to its calculated take-off time at each airport, and no
+  departure waited for a runway. An airport now has its published taxi
+  times, and its departures take the runway in turn: see "The airports"
+  in [noc.md](noc.md). A flight that waits longer than its schedule has
+  lands later, and the tower holds a departure at its gate when the
+  queue is longer than 60 minutes.
 
 ## Open: the day and its clock
 

@@ -315,7 +315,7 @@ func (p *Plan) settle(f world.Flight) bool {
 	pf.ATFM = best
 	if by != nil {
 		pf.Regulation, pf.Cause = by.Name, by.Cause
-		pf.CTOT = f.DepMin + best + TaxiMin
+		pf.CTOT = f.DepMin + best + p.taxiOut(f.From)
 	} else {
 		pf.Regulation, pf.Cause, pf.CTOT = "", nil, 0
 	}

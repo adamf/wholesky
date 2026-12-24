@@ -98,7 +98,7 @@ const restartNow = 13*60 + 10
 //     N7 stays at Chicago, and its line begins at Denver.
 func restartDay(t *testing.T, m *world.Manifest, day time.Time) *Plan {
 	t.Helper()
-	p := BuildWith(m, day, restartDelays, Options{Calm: true, Starts: map[string]string{"UA/N6": "ORD"}})
+	p := BuildWith(m, day, restartDelays, Options{Calm: true, NoAirports: true, Starts: map[string]string{"UA/N6": "ORD"}})
 	fl := func(name string) world.Flight { return flightOf(t, m, name) }
 	if pos, _ := p.Position(m, fl("DL0005"), "LAX", fl("DL0040"), -1); !pos.Used {
 		t.Fatalf("the positioning for DL5: %+v", pos)
@@ -162,7 +162,7 @@ func checkRestartDay(t *testing.T, who string, m *world.Manifest, p *Plan) {
 	if a := of("UA0031"); a.DepDelay != 30 || a.ArrDelay != 22 || a.Recover != 8 {
 		t.Errorf("%s: UA31 leaves 30 minutes late and lands 22 late: %+v", who, a)
 	}
-	if a := of("UA0042"); a.Cancelled || a.DepDelay != 240 || a.ArrDelay != 240 || a.ATFM != 240 || a.CTOT != 15*60+15 || a.Regulation != "DENGS26" || a.Cause == nil {
+	if a := of("UA0042"); a.Cancelled || a.DepDelay != 240 || a.ArrDelay != 240 || a.ATFM != 240 || a.CTOT != 15*60+28 || a.Regulation != "DENGS26" || a.Cause == nil {
 		t.Errorf("%s: UA42 is held 240 minutes by the ground stop: %+v", who, a)
 	}
 	if a := of("DL0004"); a.Cancelled || a.DepDelay != 420 || a.Own != 420 {
@@ -393,7 +393,7 @@ func TestARestoredPlanIsThePlan(t *testing.T) {
 	checkRestartDay(t, "the plan that ran", m, p)
 
 	st := throughAFile(t, p.Snapshot(m))
-	got := BuildWith(m, testDay, restartDelays, Options{Calm: true})
+	got := BuildWith(m, testDay, restartDelays, Options{Calm: true, NoAirports: true})
 	if a := got.Of(flightOf(t, m, "UA0001")); a.Cancelled || len(got.Ferries("UA")) != 0 {
 		t.Fatalf("the plan from the schedule already has the day's changes: UA1 %+v", a)
 	}
@@ -449,7 +449,7 @@ func TestAStateGoesBackOnlyOnItsSchedule(t *testing.T) {
 
 	other := restartWorld()
 	other.Flights[0].DepMin += 5
-	q := BuildWith(other, testDay, restartDelays, Options{Calm: true})
+	q := BuildWith(other, testDay, restartDelays, Options{Calm: true, NoAirports: true})
 	if err := q.Restore(other, st); err == nil {
 		t.Error("a state went back on a plan of another schedule")
 	}
@@ -457,7 +457,7 @@ func TestAStateGoesBackOnlyOnItsSchedule(t *testing.T) {
 		t.Errorf("the plan of the other schedule changed: UA1 %+v, %d ferries", a, len(q.Ferries("UA")))
 	}
 
-	next := BuildWith(m, testDay.AddDate(0, 0, 1), restartDelays, Options{Calm: true})
+	next := BuildWith(m, testDay.AddDate(0, 0, 1), restartDelays, Options{Calm: true, NoAirports: true})
 	if err := next.Restore(m, st); err != nil {
 		t.Fatalf("the state did not go back on a plan of the next date: %v", err)
 	}

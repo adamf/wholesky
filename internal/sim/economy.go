@@ -515,6 +515,16 @@ func (w seatWorld) Turn(code, flight, board string) (any, bool) {
 		// Slack is the scheduled ground time less the minimum: what a late
 		// arrival can use before the departure is late.
 		Slack int `json:"slack"`
+		// TaxiIn is the minutes from the landing of the inbound leg to the
+		// gate at this station. TaxiOut is the minutes from the gate to
+		// the take-off of this departure on the day, and RunwayWait the
+		// minutes of it that the flight waits for the runway beyond its
+		// schedule's wait. GateHold is the minutes that the tower holds
+		// the departure at its gate for the queue.
+		TaxiIn     int `json:"taxi_in,omitempty"`
+		TaxiOut    int `json:"taxi_out"`
+		RunwayWait int `json:"runway_wait"`
+		GateHold   int `json:"gate_hold"`
 	}
 	v := view{Flight: f.Carrier + f.Number, Station: f.From, Aircraft: equipment.Type(f.Equipment, f.Seats).Name, Tail: f.Tail, Departs: hhmm(f.DepMin)}
 	off := f.Seats * 8 / 10
@@ -531,7 +541,11 @@ func (w seatWorld) Turn(code, flight, board string) (any, bool) {
 		on = f.Seats * 8 / 10
 	}
 	km := f.KM
+	fate := s.fate.Of(f)
+	v.TaxiOut, _ = s.taxi(f)
+	v.RunwayWait, v.GateHold = max(fate.Queue, 0), fate.Hold
 	if prev != nil {
+		_, v.TaxiIn = s.taxi(*prev)
 		v.Inbound, v.Arrives = prev.Carrier+prev.Number+" from "+prev.From, hhmm(prev.ArrMin)
 		v.GroundTime = f.DepMin - prev.ArrMin
 		if n, _ := w.booked(*prev); n > 0 {

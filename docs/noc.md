@@ -913,13 +913,142 @@ machine. Anyone may add an event, as anyone may close an airport. Each
 visitor may add one event per half-minute. The world's operator, with the
 link secret, has no limit.
 
+## The airports
+
+The plan works each aircraft's line alone, and an airport is shared. The
+plan therefore works the airports in a pass of their own, after the
+lines, in the order of time across the whole day
+(`internal/dayplan/surface.go`). When the pass changes a flight, it
+works the line of that flight again and goes on. A change at one minute
+changes only what comes after that minute, so the pass sees each event
+once and the day agrees with itself at the end.
+
+The pass runs when the day is built, when weather or a ground stop is
+added, and in each turn of the world's loop when the day has changed.
+
+### Taxi times
+
+Each airport has a mean taxi time from the gate to the take-off and a
+mean taxi time from the landing to the gate. Before 23 December 2026
+each flight was 15 minutes from its gate to its calculated take-off
+time, and its movement messages had it off the ground 12 minutes after
+it left the gate and on the ground 8 minutes before it came to the
+gate.
+
+- 43 airports have published means of their own
+  (`internal/airport/taxi.go`). 33 are in the United States, from the
+  on-time record of the Bureau of Transportation Statistics and from FAA
+  data, as 4 publications tabulate them. New York JFK and Chicago O'Hare
+  have 28 minutes out, and St. Louis has 13. 10 are in Europe, from
+  EUROCONTROL's taxi times of the summer of 2013, the last season that
+  it published as a document. The file names the source of each row.
+- Each other airport has EUROCONTROL's means of 2022 for the airports of
+  its size: 14 minutes out and 7 in for an airport of more than 150,000
+  movements a year, and 11 out and 5 in for a smaller one ([Standard
+  Inputs for Economic Analyses, table
+  38.1](https://ansperformance.eu/economics/cba/standard-inputs/latest/chapters/taxiing_times.html)).
+
+The calculated take-off time of a regulated flight is its time off the
+gate and the airport's taxi time, and the slot message has that taxi
+time. The Network Manager holds a taxi time for each runway of each
+aerodrome in the same way.
+
+### The queue for the runway
+
+A departure leaves its gate, taxies, and asks for the runway. The runway
+gives 1 take-off each 60/rate minutes, to the departures in the order
+that they ask. A departure that finds the runway taken waits, and the
+wait is part of its taxi time.
+
+- **The rate.** The runway's normal rate is the busiest scheduled hour
+  of departures at the airport, as an airport's arrival rate is its
+  busiest hour of arrivals. It is no less than 20 an hour. A runway that
+  only departures use gives about 40 an hour when the queue for it is
+  never empty: 42 at New York JFK, 39.7 at Newark, 42.4 at Boston and
+  46 at Philadelphia ([Simaiakis and Balakrishnan, Transportation
+  Research Record
+  2184](https://www.mit.edu/~hamsa/pubs/SimaiakisBalakrishnanTRR.pdf)).
+  20 is half of that, for 1 runway that the arrivals use too, and the
+  half is the world's number.
+- **Weather.** A weather system over the airport cuts the rate of the
+  runway to the system's fraction for the system's hours, as it cuts the
+  arrivals. That the departures lose the same fraction as the arrivals
+  is the world's rule.
+- **What the schedule has.** The block time of a flight has the
+  airport's usual taxi time in it, with the usual queue: an airline
+  plans a block time from the times that the flight took before. The
+  plan works the queue 2 times. The first time is the reference day:
+  each departure at its scheduled time, with the runway at its normal
+  rate. The second time is the day as it stands. Only the wait beyond
+  the reference wait is a delay. The flight takes off that much later
+  and lands that much later, and its time off the gate does not change.
+- **A shorter wait.** A flight that waits less than its reference wait
+  makes up that many minutes of its delay. It does not land before the
+  time that it had.
+- **The gate hold.** A departure that would wait more than 60 minutes
+  in the queue keeps its place and waits the rest of the time at its
+  gate. This is departure metering: a tower does not let a queue grow
+  without limit, and an aircraft may not stay on the tarmac with its
+  passengers for 3 hours ([14 CFR
+  259.4](https://www.ecfr.gov/current/title-14/chapter-II/subchapter-A/part-259/section-259.4)).
+  60 minutes is the world's number. A wait of the schedule's own that is
+  longer than that stands.
+- **The taxi time of a flight.** The published mean is the mean of the
+  airport's day, with its waits. The time from the gate to the runway
+  with no wait is the mean less the mean wait of the reference day, and
+  no less than half the mean. A flight's taxi time on the day is that
+  time and its wait. A departure at the busiest hour therefore has a
+  longer taxi time than one at night, and the movement message of a
+  flight has the aircraft off the ground after its own taxi time.
+- **What has left has left.** A flight that has left its gate keeps its
+  wait, and the runway is taken for it.
+
+On a recorded day the reference day is the record: each departure at
+its recorded time. The record's delays have the real waits of that day
+in them, and the plan adds none. A flight waits longer than its record
+only when something is added to the day: weather over its airport, or
+flights that a ground stop or a late aircraft pushes into its hour.
+On the recorded day with nothing added, each flight is as recorded to
+the minute.
+
+The on-time record of the Bureau of Transportation Statistics has each
+flight's own taxi times (the columns `TaxiOut`, `TaxiIn`, `WheelsOff`
+and `WheelsOn`). The file of 26 November 2025 in this repository does
+not have those columns, and `cmd/worldc` does not read them.
+
+### What the airports cost a day
+
+The whole sky of 103,688 flights, built 2 times with no rosters: with
+the airports and with none
+(`TestWhatTheAirportsCostADayOnAWorld`, 23 December 2026). The storm
+leaves Beijing, the busiest airport, 45 per cent of its rate from 1400
+to 1800.
+
+| Day | Airports | Leave within 15 minutes | Land within 15 minutes | Mean delay in | Cancelled | Held at the gate |
+| --- | --- | --- | --- | --- | --- | --- |
+| No weather | none | 77.24% | 78.49% | 12.73 min | 87 | |
+| No weather | with | 77.24% | 78.54% | 13.08 min | 104 | 0 |
+| As drawn, 3 weather systems | none | 76.07% | 77.31% | 13.55 min | 98 | |
+| As drawn, 3 weather systems | with | 75.95% | 76.66% | 14.51 min | 152 | 350 flights, 3,272 min |
+| Storm over Beijing | none | 77.05% | 78.30% | 12.90 min | 87 | |
+| Storm over Beijing | with | 76.80% | 78.06% | 13.64 min | 139 | 374 flights, 13,723 min |
+
+On the day with no weather, 23,545 flights wait 62,892 minutes more
+than their schedule has, and the longest waits 20 minutes. The flights
+that the day's own delays move into a busier minute wait longer, and
+the flights that they move out of one make up delay. The cancellations
+that the airports add are crews at a limit of flight time: a wait for
+the runway is flight time, and 14 CFR 117 Table A has no extension. In
+the storm the departures of Beijing wait 37,227 minutes more than their
+schedule has, and the longest is held 115 minutes.
+
 ## The API and the tools
 
 | Path | What it answers |
 | --- | --- |
 | `GET /carrier/<code>/crew` | the roster: headcount by base, fleet and position, the agreements, the costs so far, the pilots nearest a limit |
 | `GET /carrier/<code>/crew/<id>` | one member: the last 28 days and the time left under each limit |
-| `GET /carrier/<code>/noc` | the operations centre's signals and its last projection, with the aircraft that are out of place, the day's ferries, the checks that are due and the maintenance stations |
+| `GET /carrier/<code>/noc` | the operations centre's signals and its last projection, with the aircraft that are out of place, the day's ferries, the checks that are due and the maintenance stations, and the airports where the carrier's departures wait longer for a runway than their schedule has |
 | `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach, the days since its check and where it has the next one; the checks that are due, the maintenance stations, the limit in days and the hours of a check |
 | `POST /carrier/<code>/noc/project` | a projection: `trials`, `method`, `policies`, `sensitivity`, and a `scenario`, real forecasts (`taf`) or `events` added to the forecast |
 | `POST /noc/inject` | an event added to the day |

@@ -1036,6 +1036,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			SwitchAddr:            switchAddr,
 			LinkToken:             linkToken(linkSecretOf(opts), c.Designator),
 			DayPos:                func() float64 { return s.clock.Pos(time.Now()) },
+			Taxi:                  s.taxi,
 			Tariff:                s.tariff,
 			Miles:                 s.tariff.Miles,
 			ChannelCost:           s.channelCost,
@@ -2167,6 +2168,9 @@ func regOf(f world.Flight) string {
 // cancellations announced, the slots given, each departure's ground
 // story, and the departures and arrivals.
 func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky *skyState) {
+	// The airports of the day are worked again when the day has changed:
+	// the queues for the runways follow the flights as they now leave.
+	s.fate.Surface(s.Manifest, cur)
 	// Yesterday's flights that leave after midnight.
 	for key, x := range sky.late {
 		if x.due <= cur {
@@ -2925,6 +2929,9 @@ func fateLines(f dayplan.Flight) (delay, crew string) {
 	if f.Reserve {
 		parts = append(parts, fmt.Sprintf("reserve crew callout %dm", dayplan.ReserveCall))
 	}
+	if f.Hold > 0 {
+		parts = append(parts, fmt.Sprintf("held at the gate for the runway %dm", f.Hold))
+	}
 	if len(parts) > 0 {
 		delay = fmt.Sprintf("%dm: %s", f.DepDelay, strings.Join(parts, " · "))
 	}
@@ -2942,6 +2949,21 @@ func fateLines(f dayplan.Flight) (delay, crew string) {
 		}
 	}
 	return delay, crew
+}
+
+// airportLine is the panel's line for what the airports of the day do to
+// a flight: its taxi times, and its wait for the runway where that is
+// longer than its schedule has.
+func (s *Sim) airportLine(f world.Flight, fate dayplan.Flight) string {
+	if s.fate == nil || fate.Cancelled {
+		return ""
+	}
+	out, in := s.taxi(f)
+	line := fmt.Sprintf("taxi %dm out at %s, %dm in at %s", out, f.From, in, f.To)
+	if fate.Queue > 0 {
+		line += fmt.Sprintf(" · waits %dm more than its schedule for the runway, and lands that much later", fate.Queue)
+	}
+	return line
 }
 
 // cancelledBefore is when a recorded cancellation is announced: two hours
@@ -3857,7 +3879,8 @@ func (s *Sim) mountConsole(code string, srv *api.Server) {
 func (s *Sim) departure(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, reg string, delay int) {
 	c := s.carriers[f.Carrier]
 	dep := day.Add(time.Duration(f.DepMin+delay) * time.Minute)
-	off := dep.Add(12 * time.Minute)
+	out, _ := s.taxi(f)
+	off := dep.Add(time.Duration(out) * time.Minute)
 	s.Departures.Add(1)
 	if s.DSP == nil {
 		if err := t.Depart(ctx, f, day, reg, delay); err != nil {
@@ -3887,7 +3910,8 @@ func (s *Sim) departure(ctx context.Context, t *host.Tenant, f world.Flight, day
 func (s *Sim) arrival(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, reg string, delay int) {
 	c := s.carriers[f.Carrier]
 	in := day.Add(time.Duration(f.ArrMin+delay) * time.Minute)
-	on := in.Add(-8 * time.Minute)
+	_, taxiIn := s.taxi(f)
+	on := in.Add(-time.Duration(taxiIn) * time.Minute)
 	if s.DSP == nil {
 		if err := t.Arrive(ctx, f, day, reg, delay); err != nil {
 			s.log.Debug("arrival not sent", "flight", f.Carrier+f.Number, "err", err)
@@ -3904,6 +3928,13 @@ func (s *Sim) arrival(ctx context.Context, t *host.Tenant, f world.Flight, day t
 			}
 		}
 	}()
+}
+
+// taxi is a flight's taxi times on the day, in minutes: from its gate to
+// its take-off, with the wait for the runway that the day gives it, and
+// from its landing to its gate.
+func (s *Sim) taxi(f world.Flight) (out, in int) {
+	return s.fate.TaxiOut(f), s.fate.TaxiIn(f)
 }
 
 // wrapMin folds a minute of the day into 0..1440.

@@ -228,6 +228,10 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 			DelayMin: fate.DepDelay, Status: status, Tail: w.s.reg(f), Type: f.Equipment, Operator: f.Operator, Seats: seats, Booked: booked,
 			Revenue: w.s.legRevenue(f)}
 		st.Delay, st.Crew = fateLines(fate)
+		if st.Airport = w.s.airportLine(f, fate); st.Airport != "" {
+			st.TaxiOut, st.TaxiIn = w.s.taxi(f)
+			st.RunwayWait, st.GateHold = max(fate.Queue, 0), fate.Hold
+		}
 		if w.s.Workforce != nil && fate.Duty > 0 {
 			if names := w.s.Workforce.CrewOf(code, f.Tail, fate.Duty); len(names) > 0 {
 				st.Crew += " · " + strings.Join(names[:min(2, len(names))], ", ")

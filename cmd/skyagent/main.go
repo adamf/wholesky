@@ -481,7 +481,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "flights", Description: "The carrier's departures today, searched: each with its sector, times, status, bookings over seats, revenue and what the day has done to it. carrier_state gives only the flights due soon; this finds any flight, an airport's flights, or every flight that is cancelled or late. Each flight has its aircraft (tail), the type, and the operator when a regional carrier flies it for you. The booked count of a cancelled flight is the passengers who are still on it: it falls as they are moved. A flight is found by its number with or without the zeros: DL367 and DL0367 are the same flight. Give a lever the number as this tool prints it."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "flights", Description: "The carrier's departures today, searched: each with its sector, times, status, bookings over seats, revenue and what the day has done to it (airport: its taxi times out and in, with runway_wait, the minutes that it waits for the runway beyond its schedule's wait and lands later, and gate_hold, the minutes that the tower holds it at its gate when the queue for the runway is longer than 60 minutes). carrier_state gives only the flights due soon; this finds any flight, an airport's flights, or every flight that is cancelled or late. Each flight has its aircraft (tail), the type, and the operator when a regional carrier flies it for you. The booked count of a cancelled flight is the passengers who are still on it: it falls as they are moved. A flight is found by its number with or without the zeros: DL367 and DL0367 are the same flight. Give a lever the number as this tool prints it."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a flightsArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -758,7 +758,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "noc", Description: "The operations centre's picture: weather forecast and in force over your stations with your arrivals in each, the regulations on your flights, the day so far (late, cancelled, reserves, no_aircraft: the legs whose aircraft is at another airport, waited, wait_min and connections_saved: the departures that waited for connecting passengers), the aircraft out of place with the legs that each cannot reach, the day's ferries, the aircraft that the day leaves where their lines do not begin (morning), the aircraft that must have a routine check in the next 2 nights and that the day gives none (checks, with the swap that the desk found) and your maintenance stations (stations), the events added to the day, and the last projection."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "noc", Description: "The operations centre's picture: weather forecast and in force over your stations with your arrivals in each, the regulations on your flights, the airports where your departures wait longer for a runway than their schedule has (airports: the runway's rate now and its normal rate, the mean taxi times, your flights that wait, their minutes, and the ones held at the gate), the day so far (queued and queue_min: those departures and their minutes, late, cancelled, reserves, no_aircraft: the legs whose aircraft is at another airport, waited, wait_min and connections_saved: the departures that waited for connecting passengers), the aircraft out of place with the legs that each cannot reach, the day's ferries, the aircraft that the day leaves where their lines do not begin (morning), the aircraft that must have a routine check in the next 2 nights and that the day gives none (checks, with the swap that the desk found) and your maintenance stations (stations), the events added to the day, and the last projection."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -993,7 +993,7 @@ func compactState(out map[string]any) map[string]any {
 			rank = 0
 		case strings.Contains(crew, "timed out"):
 			rank = 1
-		case text("slot") != "" || text("retimed") != "" || text("substituted") != "" || text("rushed") != "":
+		case text("slot") != "" || text("retimed") != "" || text("substituted") != "" || text("rushed") != "" || num(m["gate_hold"]) > 0:
 			rank = 2
 		case strings.Contains(crew, "extension"):
 			rank = 3

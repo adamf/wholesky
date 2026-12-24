@@ -37,6 +37,10 @@ type Options struct {
 	// Checks is the maintenance state with which an aircraft begins the
 	// day, by carrier and tail. See CheckState.
 	Checks map[string]CheckState
+	// NoAirports builds the day with no queue for a runway: each flight
+	// has its usual taxi time. It is for the measure of what the airports
+	// cost a day.
+	NoAirports bool
 }
 
 // GroundStop holds every departure to an airport from Start to End:
@@ -286,12 +290,16 @@ func (p *Plan) Inject(m *world.Manifest, cells []Cell, stops []GroundStop, now i
 		f := touched[k]
 		p.Replan(m, f.Carrier, f.Tail, now)
 	}
+	// The weather changes the rate of the runways under it.
+	p.mu.Lock()
+	p.surface(m, now)
+	p.mu.Unlock()
 	var changed []world.Flight
 	p.mu.RLock()
 	for _, f := range m.Flights {
 		b, ok := before[Key(f)]
 		pf := p.Flights[Key(f)]
-		if ok && pf != nil && (b.DepDelay != pf.DepDelay || p.landsLater(f, b, pf) || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve) {
+		if ok && pf != nil && (b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve) {
 			changed = append(changed, f)
 		}
 	}
@@ -317,12 +325,13 @@ func (p *Plan) Rebuild(m *world.Manifest, own Own) {
 // rebuild is Rebuild with each aircraft where starts has it, and with the
 // days since its check that checks has.
 func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState) {
-	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks})
+	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports})
 	p.mu.Lock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
 	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec
 	p.ac, p.acLine, p.ferries, p.posn, p.dutiesCut = nil, nil, nil, nil, fresh.dutiesCut
 	p.starts, p.left = fresh.starts, fresh.left
 	p.checks, p.night, p.maint = fresh.checks, fresh.night, fresh.maint
+	p.gr, p.dirty, p.noAirports = fresh.gr, false, fresh.noAirports
 	p.mu.Unlock()
 }

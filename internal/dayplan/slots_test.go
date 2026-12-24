@@ -129,7 +129,7 @@ func TestReleaseMovesTheQueueUp(t *testing.T) {
 		}
 		if is.ATFM < was.ATFM {
 			improved++
-			if is.DepDelay != is.ATFM || (is.ATFM > 0 && is.CTOT != f.DepMin+is.ATFM+TaxiMin) {
+			if is.DepDelay != is.ATFM || (is.ATFM > 0 && is.CTOT != f.DepMin+is.ATFM+smallTaxi) {
 				t.Errorf("%s improved to %+v: the delay and the take-off time must follow the slot", Key(f), is)
 			}
 		}

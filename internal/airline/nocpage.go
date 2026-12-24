@@ -29,6 +29,7 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <section class="wide"><h2>The day so far</h2><div class="kpis" id="day"></div></section>
 
 <section><h2>Weather over your stations</h2><table><thead><tr><th>system</th><th>airports</th><th>window</th><th>rate</th><th>state</th><th>your arrivals</th></tr></thead><tbody id="wx"></tbody></table>
+<h2 style="margin-top:12px">Runways that your departures wait for</h2><table><thead><tr><th>airport</th><th>departure rate</th><th>mean taxi</th><th>flights</th><th>beyond schedule</th><th>held at the gate</th></tr></thead><tbody id="airports"></tbody></table>
 <h2 style="margin-top:12px">Regulations on your flights</h2><table><thead><tr><th>regulation</th><th>window</th><th>rate</th><th>cause</th><th>flights</th><th>delay</th></tr></thead><tbody id="regs"></tbody></table>
 <p class="muted" id="live"></p></section>
 
@@ -221,6 +222,7 @@ async function state() {
   tile(d, "cancelled", v.day.cancelled, v.day.cancelled ? "bad" : ""); tile(d, "of them for crew", v.day.crew_cancelled); tile(d, "slotted", v.day.slotted);
   tile(d, "reserves called", v.day.reserves); tile(d, "on the extension", v.day.extended); tile(d, "legs with no aircraft", v.day.no_aircraft, v.day.no_aircraft ? "bad" : "");
   tile(d, "waited for connections", v.day.waited); tile(d, "minutes waited", v.day.wait_min); tile(d, "connections saved", v.day.connections_saved);
+  tile(d, "wait longer for a runway", v.day.queued); tile(d, "minutes for a runway", v.day.queue_min);
   rows($("tails"), v.out_of_place || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, (a.airborne ? "lands at " : "") + a.at + (a.since ? " since " + a.since : "")); cell(tr, (a.stranded || []).join(", "), "wrap"); cell(tr, (a.next || []).slice(0, 3).join(", "), "wrap"); });
   if (!(v.out_of_place || []).length) { const tr = document.createElement("tr"); cell(tr, "every aircraft is where its next leg begins").colSpan = 5; $("tails").appendChild(tr); }
   rows($("morning"), v.morning || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.at); cell(tr, a.line); cell(tr, a.begins); });
@@ -228,6 +230,8 @@ async function state() {
   rows($("ferries"), v.ferries || [], (tr, f) => { cell(tr, f.carrier + f.number); cell(tr, f.aircraft); cell(tr, f.from); cell(tr, f.to); cell(tr, f.failed ? "—" : hm(f.out)); cell(tr, f.failed ? "—" : hm(f.in)); cell(tr, f.failed ? "does not fly: " + f.failed : f.reserve ? (f.base ? "reserve pilots from " + f.base + (f.ride ? ", who ride " + f.ride.carrier + f.ride.number.replace(/^0+/, "") : "") : "reserve pilots") : "the crew that is with it", "wrap"); });
   fleet();
   rows($("wx"), v.weather || [], (tr, w) => { cell(tr, w.name); cell(tr, w.airports.join(" "), "wrap"); cell(tr, w.start + "-" + w.end); cell(tr, "×" + w.factor.toFixed(2)); cell(tr, w.state); cell(tr, w.arrivals); });
+  rows($("airports"), v.airports || [], (tr, a) => { cell(tr, a.airport); cell(tr, Math.round(a.rate_now) + " of " + Math.round(a.rate) + " an hour", a.rate_now < a.rate ? "bad" : ""); cell(tr, a.taxi_out + "m out, " + a.taxi_in + "m in"); cell(tr, a.flights); cell(tr, a.minutes + "m"); cell(tr, a.held); });
+  if (!(v.airports || []).length) { const tr = document.createElement("tr"); cell(tr, "no departure waits longer for a runway than its schedule has").colSpan = 6; $("airports").appendChild(tr); }
   rows($("regs"), v.regulations || [], (tr, g) => { cell(tr, g.name); cell(tr, g.window); cell(tr, g.rate); cell(tr, g.cause); cell(tr, g.flights); cell(tr, g.delay_min + "m"); });
   rows($("events"), (v.events || []).slice().reverse(), (tr, e) => cell(tr, (e.source ? e.source + ": " : "") + (e.result || e.kind), "wrap"));
   $("live").textContent = v.live_weather ? "Live weather: " + v.live_weather + "." : "";

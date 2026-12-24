@@ -379,6 +379,8 @@ type event struct {
 	// left says the leg's time of departure was before the present when
 	// the pass began.
 	left bool
+	// arr is the leg's delay in, before its wait for the runway.
+	arr int
 }
 
 // tally is what one flight adds to the day's summary.
@@ -397,6 +399,9 @@ func (p *Plan) tally(pf *Flight, sign int) {
 	}
 	if pf.Cancelled {
 		p.Summary.Cancelled += sign
+	} else if pf.Queue > 0 || pf.Hold > 0 {
+		p.Summary.Queued += sign
+		p.Summary.QueueMin += sign * (pf.Queue + pf.Hold)
 	}
 }
 
@@ -412,6 +417,9 @@ func gone(f world.Flight, pf *Flight, now int) bool {
 // the world has not heard are worked out again. The caller holds the
 // lock, or is the only user of the plan.
 func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
+	if again {
+		p.dirty = true
+	}
 	all, hubs := p.lines(m)
 	staff := p.Staff
 	var evs []event
@@ -481,7 +489,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			// line again and no longer needed it.
 			pf.Reserve = pf.ByHand && staff == nil
 			pf.LateAircraft, pf.Extended, pf.Over = 0, false, false
-			pf.DepDelay, pf.ArrDelay = p.standing(f, pf)
+			pf.DepDelay, pf.ArrDelay = p.unqueued(f, pf)
 			if pf.own() && !p.released[Key(f)] {
 				pf.Cancelled, pf.Reason, pf.Code = false, "", ""
 			}
@@ -914,6 +922,10 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 		pf.DepDelay += late
 		pf.ArrDelay += late
 	}
+	// The wait for the runway, on the leg's delay with the late aircraft.
+	// ev.arr is the delay before it: a reserve's callout comes on that.
+	ev.arr = pf.ArrDelay
+	pf.ArrDelay = landed(ev.arr, pf.Queue)
 	// The crew: at the station, and within the limits at the day's times.
 	// With a roster, the check uses the named crew's own history.
 	staff := p.Staff
@@ -984,12 +996,12 @@ func (p *Plan) relieve(ev event, pf *Flight, hubs map[string]string, whole bool)
 	staff := p.Staff
 	take := func(wait int, report time.Time, ask func(DutyRef) bool) bool {
 		pf.DepDelay += wait
-		pf.ArrDelay += wait
+		pf.ArrDelay = landed(ev.arr+wait, pf.Queue)
 		r := p.ref(dr.legs, dr.d.idx[k:], dr.n, dr.relief+1, dr.d.long, asFlown, report)
 		r.Whole = whole
 		if !ask(r) {
 			pf.DepDelay -= wait
-			pf.ArrDelay -= wait
+			pf.ArrDelay = landed(ev.arr, pf.Queue)
 			return false
 		}
 		pf.Reserve = true

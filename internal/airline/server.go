@@ -57,8 +57,19 @@ type FlightState struct {
 	Boarded  int    `json:"boarded,omitempty"`
 	Revenue  int64  `json:"revenue"`
 	// The day's account of the flight, as the panel has it.
-	Delay       string `json:"delay,omitempty"`
-	Slot        string `json:"slot,omitempty"`
+	Delay string `json:"delay,omitempty"`
+	Slot  string `json:"slot,omitempty"`
+	// Airport is what the airports of the day do to the flight: its taxi
+	// times, and its wait for the runway beyond its schedule's. TaxiOut
+	// and TaxiIn are the minutes from its gate to its take-off and from
+	// its landing to its gate, RunwayWait the minutes that it waits in the
+	// queue for the runway beyond its schedule's wait, and GateHold the
+	// minutes that the tower holds it at its gate for that queue.
+	Airport     string `json:"airport,omitempty"`
+	TaxiOut     int    `json:"taxi_out,omitempty"`
+	TaxiIn      int    `json:"taxi_in,omitempty"`
+	RunwayWait  int    `json:"runway_wait,omitempty"`
+	GateHold    int    `json:"gate_hold,omitempty"`
 	Crew        string `json:"crew,omitempty"`
 	Retimed     string `json:"retimed,omitempty"`
 	Substituted string `json:"substituted,omitempty"`

@@ -31,7 +31,7 @@ func TestSlotReachesTheOperationsCentre(t *testing.T) {
 	}
 	settleAll(t, s, []string{res.PNR.RecordLocator})
 	quiesce(t, s)
-	fate := dayplan.Flight{DepDelay: 40, ArrDelay: 40, ATFM: 40, CTOT: f.DepMin + 40 + dayplan.TaxiMin,
+	fate := dayplan.Flight{DepDelay: 40, ArrDelay: 40, ATFM: 40, CTOT: f.DepMin + 40 + 11,
 		Regulation: "KJFKA26A", Cause: atfm.NewCause(atfm.CauseWeather, 'A')}
 	if s.ANSP == nil {
 		t.Skip("this world runs no ANSP")

@@ -748,15 +748,18 @@ func money(cents float64) string {
 
 // nocView is a desk's picture for the page and the agents.
 type nocView struct {
-	Carrier     string              `json:"carrier"`
-	Hub         string              `json:"hub"`
-	Pos         float64             `json:"pos"`
-	Clock       string              `json:"clock"`
-	Manual      bool                `json:"manual"`
-	Weather     []weatherSignal     `json:"weather"`
-	Regulations []regSignal         `json:"regulations"`
-	Day         daySignal           `json:"day"`
-	Crew        *workforce.Overview `json:"crew,omitempty"`
+	Carrier     string          `json:"carrier"`
+	Hub         string          `json:"hub"`
+	Pos         float64         `json:"pos"`
+	Clock       string          `json:"clock"`
+	Manual      bool            `json:"manual"`
+	Weather     []weatherSignal `json:"weather"`
+	Regulations []regSignal     `json:"regulations"`
+	// Airports is the airports where the carrier's departures wait longer
+	// for the runway than their schedule has, the most minutes first.
+	Airports []airportSignal     `json:"airports"`
+	Day      daySignal           `json:"day"`
+	Crew     *workforce.Overview `json:"crew,omitempty"`
 	// OutOfPlace are the aircraft with legs that they cannot reach, and
 	// Ferries the day's positioning flights.
 	OutOfPlace []tailSignal    `json:"out_of_place"`
@@ -811,6 +814,29 @@ type daySignal struct {
 	Waited    int `json:"waited"`
 	WaitMin   int `json:"wait_min"`
 	Connected int `json:"connections_saved"`
+	// Queued is the departures that wait for a runway longer than their
+	// schedule has, in the queue or at the gate, and QueueMin the minutes.
+	Queued   int `json:"queued"`
+	QueueMin int `json:"queue_min"`
+}
+
+// airportSignal is one airport where the carrier's departures wait for
+// the runway longer than their schedule has.
+type airportSignal struct {
+	Airport string `json:"airport"`
+	// Rate is the runway's normal rate in departures an hour, and Now the
+	// rate that the weather leaves at the present.
+	Rate float64 `json:"rate"`
+	Now  float64 `json:"rate_now"`
+	// TaxiOut and TaxiIn are the airport's mean taxi times, in minutes.
+	TaxiOut int `json:"taxi_out"`
+	TaxiIn  int `json:"taxi_in"`
+	// Flights is the carrier's departures that wait, Minutes their
+	// minutes beyond the schedule's, and Held the ones that the tower
+	// holds at the gate.
+	Flights int `json:"flights"`
+	Minutes int `json:"minutes"`
+	Held    int `json:"held"`
 }
 
 // rateText is a regulation's rate in words. A regulation read from a
@@ -894,6 +920,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		v.Weather = append(v.Weather, weatherSignal{Name: cell.Name, Airports: cell.Airports, Start: hhmm(cell.Start), End: hhmm(cell.End), Factor: cell.Factor, State: state, Arrivals: n})
 	}
 	mine := map[string][2]int{}
+	waits := map[string]*airportSignal{}
 	for _, f := range s.Flights[code] {
 		fate := s.fate.Of(f)
 		v.Day.Flights++
@@ -919,6 +946,22 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		// A flight is slotted when the airspace or the weather holds it. On
 		// a recorded day the record holds some flights on their own, in no
 		// regulation: they are counted, and listed in 1 line.
+		if !fate.Cancelled && (fate.Queue > 0 || fate.Hold > 0) {
+			v.Day.Queued++
+			v.Day.QueueMin += max(fate.Queue, 0) + fate.Hold
+			a := waits[f.From]
+			if a == nil {
+				a = &airportSignal{Airport: f.From}
+				a.Rate, a.Now = s.fate.RunwayRate(f.From, int(pos))
+				a.TaxiOut, a.TaxiIn = s.fate.TaxiTimes(f.From)
+				waits[f.From] = a
+			}
+			a.Flights++
+			a.Minutes += max(fate.Queue, 0) + fate.Hold
+			if fate.Hold > 0 {
+				a.Held++
+			}
+		}
 		if fate.ATFM > 0 && !fate.Cancelled {
 			v.Day.Slotted++
 			n := mine[fate.Regulation]
@@ -928,6 +971,21 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		}
 	}
 	v.Regulations = regulationRows(regs, mine)
+	// The airports where the carrier's departures wait the longest for
+	// the runway: the 8 with the most minutes.
+	v.Airports = []airportSignal{}
+	for _, a := range waits {
+		v.Airports = append(v.Airports, *a)
+	}
+	sort.Slice(v.Airports, func(i, j int) bool {
+		if v.Airports[i].Minutes != v.Airports[j].Minutes {
+			return v.Airports[i].Minutes > v.Airports[j].Minutes
+		}
+		return v.Airports[i].Airport < v.Airports[j].Airport
+	})
+	if len(v.Airports) > 8 {
+		v.Airports = v.Airports[:8]
+	}
 	v.Day.Waited, v.Day.WaitMin, v.Day.Connected = s.waitsToday(code)
 	_, v.OutOfPlace, v.Day.NoAircraft, v.Checks = s.tailSignals(code, int(pos))
 	v.Stations = s.fate.Stations(s.Manifest, code)

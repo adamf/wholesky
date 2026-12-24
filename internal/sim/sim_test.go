@@ -1170,7 +1170,13 @@ func TestAircraftReportsAndATSDriveTheDay(t *testing.T) {
 	waitFor("the MVT at the watcher", func() bool { return inbound(s.GDSStore, "MVT/", "SKY777") != nil })
 	mvt := string(inbound(s.GDSStore, "MVT/", "SKY777").Raw)
 	dep := day.Add(time.Duration(f.DepMin+5) * time.Minute)
-	wantAD := "AD" + dep.Format("1504") + "/" + dep.Add(12*time.Minute).Format("1504")
+	// The aircraft is off the ground after the taxi time that the day's
+	// plan gives the flight at its airport, and not after a fixed time.
+	out := s.fate.TaxiOut(f)
+	if apt, _ := s.fate.TaxiTimes(f.From); out < (apt+1)/2 || out > apt+60 {
+		t.Errorf("the plan has %s %d minutes from its gate to its take-off at %s, where the mean is %d", flightName(f), out, f.From, apt)
+	}
+	wantAD := "AD" + dep.Format("1504") + "/" + dep.Add(time.Duration(out)*time.Minute).Format("1504")
 	if !strings.Contains(mvt, wantAD) || !strings.Contains(mvt, "SKY777") {
 		t.Errorf("the MVT does not carry the aircraft's OUT/OFF (%s) and registration:\n%s", wantAD, mvt)
 	}

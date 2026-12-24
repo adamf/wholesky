@@ -27,6 +27,13 @@ func testManifest() *world.Manifest {
 	return m
 }
 
+// smallTaxi is the taxi time from the gate to the runway at an airport
+// with fewer than 50 departures a day and no figure of its own.
+const smallTaxi = 11
+
+// bostonTaxi is the taxi time from the gate to the runway at Boston.
+const bostonTaxi = 21
+
 func pad(n int) string { return "0" + itoa(n) }
 func itoa(n int) string {
 	s := ""
@@ -73,7 +80,7 @@ func TestRegulationSlotsArrivalsFirstComeFirstServed(t *testing.T) {
 			if pf.ATFM < prev {
 				t.Errorf("%s waits %d after a wait of %d", Key(f), pf.ATFM, prev)
 			}
-			if pf.CTOT != f.DepMin+pf.ATFM+TaxiMin || pf.Cause.IATA != "84" || pf.Regulation != reg.Name || pf.DepDelay != pf.ATFM {
+			if pf.CTOT != f.DepMin+pf.ATFM+bostonTaxi || pf.Cause.IATA != "84" || pf.Regulation != reg.Name || pf.DepDelay != pf.ATFM {
 				t.Errorf("%s slot %+v", Key(f), pf)
 			}
 			prev = pf.ATFM
@@ -173,7 +180,7 @@ func TestRecordedDayReadsItsSlotsFromTheCauses(t *testing.T) {
 		t.Fatal("a replay")
 	}
 	a := p.Of(m.Flights[0])
-	if a.DepDelay != 40 || a.ArrDelay != 35 || a.ATFM != 30 || a.Cause == nil || a.Cause.IATA != "84" || a.CTOT != 900+40+TaxiMin || a.Regulation != "KJFKA26A" {
+	if a.DepDelay != 40 || a.ArrDelay != 35 || a.ATFM != 30 || a.Cause == nil || a.Cause.IATA != "84" || a.CTOT != 900+40+bostonTaxi || a.Regulation != "KJFKA26A" {
 		t.Errorf("weather-delayed arrival: %+v", a)
 	}
 	if b := p.Of(m.Flights[1]); b.ATFM != 0 || b.DepDelay != 20 || b.Cancelled {

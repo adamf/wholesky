@@ -63,6 +63,12 @@ type Flight struct {
 	ByHand bool
 	// Left says the world has flown the departure: see Plan.Depart.
 	Left bool
+	// Queue is the minutes that the flight waits for the runway beyond the
+	// wait that its schedule or its record has: it takes off and lands
+	// that much later. Hold is the minutes that the tower holds it at its
+	// gate because the queue for the runway is too long: it leaves the
+	// gate and lands that much later. See surface.go.
+	Queue, Hold int
 }
 
 // Depart is the world's word that a flight leaves, in the turn of its
@@ -143,6 +149,10 @@ type Summary struct {
 	Reserves     int `json:"reserves"`
 	TimedOut     int `json:"timed_out"`
 	Cancelled    int `json:"cancelled"`
+	// Queued is the flights that wait for a runway longer than their
+	// schedule has, in the queue or at the gate, and QueueMin the minutes.
+	Queued   int `json:"queued"`
+	QueueMin int `json:"queue_min"`
 }
 
 // Plan is the day.
@@ -204,6 +214,12 @@ type Plan struct {
 	checks map[string]CheckState
 	night  map[string]NightState
 	maint  map[string]MaintState
+	// gr is the airports of the schedule, and dirty says the day changed
+	// after the airports were last worked. See surface.go.
+	gr    *ground
+	dirty bool
+	// noAirports says the airports are not worked: Options.NoAirports.
+	noAirports bool
 }
 
 // leftAt is an aircraft and the airport where the day leaves it.
@@ -224,6 +240,7 @@ func (p *Plan) Update(f world.Flight, fn func(*Flight)) bool {
 	p.tally(pf, -1)
 	fn(pf)
 	p.tally(pf, +1)
+	p.dirty = true
 	return true
 }
 
@@ -261,12 +278,12 @@ func (p *Plan) Lookup(f world.Flight) (Flight, bool) {
 // Own is the flight's own delay model: what the carrier does to itself.
 type Own func(f world.Flight, day time.Time) (dep, arr int)
 
-// The plan's constants: the taxi time a CTOT stands off from off-block, the
-// minimum turnaround a tail needs, the report lead and release a crew has,
-// the reserve callout, and how far a slot may push a flight before the
-// regulation would suspend it instead.
+// The plan's constants: the minimum turnaround a tail needs, the report
+// lead and release a crew has, the reserve callout, and how far a slot may
+// push a flight before the regulation would suspend it instead. The taxi
+// time that a CTOT stands off from off-block is the airport's: see
+// surface.go.
 const (
-	TaxiMin      = 15
 	MinTurnMin   = 30
 	ReportLead   = 60 * time.Minute
 	Release      = 15 * time.Minute
@@ -285,7 +302,8 @@ func Build(m *world.Manifest, day time.Time, own Own) *Plan {
 // cancellations in place of the drawn ones, and a crew roster.
 func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 	p := &Plan{Day: day, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
-		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks}
+		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports}
+	p.grounds(m)
 	for _, f := range m.Flights {
 		pf := &Flight{}
 		if f.Actual != nil {
@@ -327,6 +345,7 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 		p.tally(pf, +1)
 	}
 	p.workAll(m)
+	p.surface(m, -1)
 	return p
 }
 
@@ -620,7 +639,7 @@ func (p *Plan) recordedSlots(m *world.Manifest) {
 		for _, f := range held[k] {
 			pf := p.Flights[Key(f)]
 			pf.Regulation = reg.Name
-			pf.CTOT = f.DepMin + pf.DepDelay + TaxiMin
+			pf.CTOT = f.DepMin + pf.DepDelay + p.taxiOut(f.From)
 		}
 		p.Regulations = append(p.Regulations, reg)
 	}
