@@ -227,14 +227,19 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 		st := airline.FlightState{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), ETD: hhmm(f.DepMin + fate.DepDelay), STA: hhmm(f.ArrMin + fate.ArrDelay),
 			DelayMin: fate.DepDelay, Status: status, Tail: w.s.reg(f), Type: f.Equipment, Operator: f.Operator, Seats: seats, Booked: booked,
 			Revenue: w.s.legRevenue(f)}
-		st.Delay, st.Crew = fateLines(fate)
+		st.Delay, st.Crew = fateLines(fate, w.s.crewFrom(f))
+		if !fate.Cancelled {
+			st.CrewWait = fate.LateCrew
+		}
 		if st.Airport = w.s.airportLine(f, fate); st.Airport != "" {
 			st.TaxiOut, st.TaxiIn = w.s.taxi(f)
 			st.RunwayWait, st.GateHold = max(fate.Queue, 0), fate.Hold
 		}
 		st.NightHold, st.NightAt, st.Divert = fate.Curfew, fate.CurfewAt, fate.Divert
 		if w.s.Workforce != nil && fate.Duty > 0 {
-			if names := w.s.Workforce.CrewOf(code, f.Tail, fate.Duty); len(names) > 0 {
+			// The duty has the name of the aircraft of its first leg, which
+			// is another aircraft when the crew has changed.
+			if names := w.s.Workforce.CrewOf(code, fate.DutyOn(f.Tail), fate.Duty); len(names) > 0 {
 				st.Crew += " · " + strings.Join(names[:min(2, len(names))], ", ")
 				if len(names) > 2 {
 					st.Crew += fmt.Sprintf(" and %d cabin", len(names)-2)

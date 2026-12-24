@@ -115,10 +115,25 @@ type DutyRef struct {
 	// From is where the duty starts and To where its last leg lands.
 	From, To string
 	// Keys are the plan's keys of every leg of the duty, cancelled or not.
-	Keys []string
+	// Tails is the aircraft that the schedule gives each of those legs: 2
+	// aircraft where the crew changes from one to the other. Tail is the
+	// aircraft of the duty's name, which is that of its first leg.
+	Keys  []string
+	Tails []string
 	// Whole says nobody of the duty's crew is at the station: a reserve
 	// must take every position, the cabin's too.
 	Whole bool
+	// Later and Kept are for the roster's record of the duty as the day
+	// flies it, and not for a check. A crew that changes aircraft has legs
+	// on 2 lines, and the plan works a line alone. A check from the line
+	// of the first aircraft describes the legs that the crew has flown
+	// there. Later is the legs that the crew then flies on the other
+	// aircraft, as the day has them: the record has them too. Kept says
+	// the roster keeps the record that it has. Another crew took the duty
+	// over on the other aircraft, or the crew flew a ferry there, and the
+	// line of that aircraft gave the roster the record.
+	Later []crew.Leg
+	Kept  bool
 }
 
 // ID names the duty on the tail, whoever flies it.

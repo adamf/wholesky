@@ -808,6 +808,12 @@ type daySignal struct {
 	Extended  int `json:"extended"`
 	// NoAircraft is the legs whose aircraft is at another airport.
 	NoAircraft int `json:"no_aircraft"`
+	// LateCrew is the legs that wait at the gate for a crew that comes
+	// off a late flight of another aircraft, and LateCrewMin the minutes.
+	// CrewChanges is the legs whose crew comes off another aircraft.
+	LateCrew    int `json:"late_crew"`
+	LateCrewMin int `json:"late_crew_min"`
+	CrewChanges int `json:"crew_changes"`
 	// Waited is the departures that waited for connecting passengers,
 	// WaitMin the minutes that they waited, and Connected the passengers
 	// who made their flights because of it.
@@ -945,6 +951,13 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		}
 		if fate.Extended {
 			v.Day.Extended++
+		}
+		if fate.LateCrew > 0 && !fate.Cancelled {
+			v.Day.LateCrew++
+			v.Day.LateCrewMin += fate.LateCrew
+		}
+		if s.crewFrom(f) != "" {
+			v.Day.CrewChanges++
 		}
 		// A flight is slotted when the airspace or the weather holds it. On
 		// a recorded day the record holds some flights on their own, in no

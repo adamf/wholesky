@@ -124,7 +124,9 @@ type RefState struct {
 	Seats         int
 	From, To      string
 	Keys          []string
-	Whole         bool
+	// Tails is the aircraft of each leg of Keys.
+	Tails []string
+	Whole bool
 }
 
 // TimesState is the times of a duty, in minutes from the midnight of the
@@ -280,7 +282,7 @@ func (w *Workforce) rosterState(r *Roster, records bool) RosterState {
 			Layover: ds.layover, Short: ds.short, Fleet: ds.fleet, Base: ds.base}
 		s := ds.sched
 		d.Sched = RefState{Carrier: s.Carrier, Tail: s.Tail, N: s.N, Relief: s.Relief, Duty: w.times(s.Duty), LongHaul: s.LongHaul,
-			Equipment: s.Equipment, Seats: s.Seats, From: s.From, To: s.To, Keys: append([]string(nil), s.Keys...), Whole: s.Whole}
+			Equipment: s.Equipment, Seats: s.Seats, From: s.From, To: s.To, Keys: append([]string(nil), s.Keys...), Tails: append([]string(nil), s.Tails...), Whole: s.Whole}
 		for _, rl := range ds.reliefs {
 			d.Reliefs = append(d.Reliefs, ReliefState{Got: ints(rl.got), Out: ints(rl.out), Report: w.minuteOf(rl.report)})
 		}
@@ -463,7 +465,7 @@ func (w *Workforce) Restore(st State) error {
 			ds := &dutyState{actual: w.duty(d.Actual), crew: ints(d.Crew), off: ints(d.Off), called: ints(d.Called), failing: ints(d.Failing),
 				layover: d.Layover, short: d.Short, fleet: d.Fleet, base: d.Base, dirty: true}
 			ds.sched = dayplan.DutyRef{Carrier: s.Carrier, Tail: s.Tail, N: s.N, Relief: s.Relief, Duty: w.duty(s.Duty), LongHaul: s.LongHaul,
-				Equipment: s.Equipment, Seats: s.Seats, From: s.From, To: s.To, Keys: append([]string(nil), s.Keys...), Whole: s.Whole}
+				Equipment: s.Equipment, Seats: s.Seats, From: s.From, To: s.To, Keys: append([]string(nil), s.Keys...), Tails: append([]string(nil), s.Tails...), Whole: s.Whole}
 			for _, rl := range d.Reliefs {
 				ds.reliefs = append(ds.reliefs, relief{got: ints(rl.Got), out: ints(rl.Out), report: w.timeOf(rl.Report)})
 			}

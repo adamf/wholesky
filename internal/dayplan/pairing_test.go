@@ -269,6 +269,20 @@ func TestTheDeskTakesAReserveForACrewThatIsVeryLate(t *testing.T) {
 	if a := fates(p, m)["22"]; a.Reserve || a.LateCrew != 91 || a.DepDelay != 91 {
 		t.Errorf("no reserve answers at Chicago, and UA22 waits 91 minutes: %+v", a)
 	}
+	// The desk holds a leg 180 minutes for its crew, and no longer. UA11
+	// lands 245 minutes late, at 1405, and its crew is at N2 at 1445: 180
+	// minutes after 1145. At 246 minutes the desk cancels UA22 for crew.
+	p = crewPlan(m, delays(map[string][2]int{"0011": {245, 245}}))
+	if a := fates(p, m)["22"]; a.LateCrew != 180 || a.DepDelay != 180 || a.Cancelled {
+		t.Errorf("UA22 waits 180 minutes for its crew: %+v", a)
+	}
+	p = crewPlan(m, delays(map[string][2]int{"0011": {246, 246}}))
+	if a := fates(p, m)["22"]; !a.ForCrew() || a.Reason != "crew: the crew is 181 minutes late off UA11" || a.Code != "A" || a.LateCrew != 0 || a.DepDelay != 0 {
+		t.Errorf("the desk cancels UA22, whose crew is 181 minutes late: %+v", a)
+	}
+	if _, _, sum := p.Picture(); sum.LateCrew != 0 || sum.TimedOut != 1 || sum.Cancelled != 1 {
+		t.Errorf("1 leg is cancelled for crew and none waits: %+v", sum)
+	}
 }
 
 // A leg whose crew was on a flight that did not fly has no crew.

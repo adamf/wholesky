@@ -74,10 +74,14 @@ type FlightState struct {
 	// at its gate for the night rule of the airport NightAt, and Divert
 	// the airport where the flight lands in place of its own, which that
 	// rule closes to it.
-	NightHold   int    `json:"night_hold,omitempty"`
-	NightAt     string `json:"night_at,omitempty"`
-	Divert      string `json:"divert,omitempty"`
-	Crew        string `json:"crew,omitempty"`
+	NightHold int    `json:"night_hold,omitempty"`
+	NightAt   string `json:"night_at,omitempty"`
+	Divert    string `json:"divert,omitempty"`
+	Crew      string `json:"crew,omitempty"`
+	// CrewWait is the minutes that the flight waits at its gate for its
+	// crew, which comes off a late flight of another aircraft. The crew
+	// line names that flight.
+	CrewWait    int    `json:"crew_wait,omitempty"`
 	Retimed     string `json:"retimed,omitempty"`
 	Substituted string `json:"substituted,omitempty"`
 	Rushed      string `json:"rushed,omitempty"`

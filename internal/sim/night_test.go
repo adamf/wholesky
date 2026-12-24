@@ -126,7 +126,7 @@ func TestTheDeskAsksASeatAboutAFlightThatANightRuleStops(t *testing.T) {
 	}
 	free(three)
 	// The board's lines have both.
-	if delay, _ := fateLines(s.fate.Of(one)); !strings.Contains(delay, "held for the night rule of SNA 510m") {
+	if delay, _ := fateLines(s.fate.Of(one), ""); !strings.Contains(delay, "held for the night rule of SNA 510m") {
 		t.Errorf("the board's line for the delay of UA1: %q", delay)
 	}
 	if line := s.airportLine(three, s.fate.Of(three)); !strings.Contains(line, "lands at ONT: SNA is closed for the night") {

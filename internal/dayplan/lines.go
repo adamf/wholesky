@@ -1066,12 +1066,22 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 	// ReserveCall minutes from the callout. The desk therefore waits for a
 	// crew that is no later than that, and takes a reserve for a crew that
 	// is later, when one answers: the leg then leaves sooner. With no
-	// reserve the leg waits for its crew.
+	// reserve the leg waits for its crew, and no longer than MaxCrewWait:
+	// the desk cancels a leg whose crew is later than that, as it cancels
+	// a leg that a night rule would hold longer. The crew desk is then
+	// asked about the leg, as about any leg with no crew.
 	if k == dr.lo && dr.part > 0 && dr.start < dr.lo && dr.stuck == "" && dr.in >= 0 {
 		if wait := dr.in + p.crewConnect(dr, f, a) - (f.DepMin + pf.DepDelay); wait > 0 {
 			if wait > ReserveCall && p.relieve(ev, pf, hubs, true) {
 				surface()
 				flew(a, dr, f, pf, ev.line)
+				return
+			}
+			if wait > MaxCrewWait {
+				from := dr.legs[dr.lo-1]
+				pf.Cancelled, pf.Code = true, "A"
+				pf.Reason = fmt.Sprintf("%s: the crew is %d minutes late off %s%s", reasonCrew, wait, from.Carrier, shortNumber(from.Number))
+				stay(a, dr, f)
 				return
 			}
 			pf.LateCrew = wait
@@ -1082,6 +1092,9 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 	check := func(times int) crew.Verdict {
 		r := p.ref(dr, dr.d.idx[dr.start:k+1], dr.relief, times, dr.report)
 		r.Duty.Legs = append(r.Duty.Legs, dr.extra...)
+		if times == asFlown {
+			p.rest(dr, &r)
+		}
 		switch {
 		case staff != nil:
 			return staff.Check(r)
@@ -1291,6 +1304,7 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 	// The crew's duty as it stands, with the ferry in it.
 	var v crew.Verdict
 	r := p.flownRef(dr, dr.relief, dr.report, append(append([]crew.Leg(nil), dr.extra...), leg()))
+	p.rest(dr, &r)
 	switch {
 	case staff != nil:
 		v = staff.Check(r)

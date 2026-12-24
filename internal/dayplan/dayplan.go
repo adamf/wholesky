@@ -832,6 +832,7 @@ func (p *Plan) ref(dr *dutyRun, idx []int, relief int, times int, report time.Ti
 		g := legs[i]
 		pf := p.Flights[Key(g)]
 		r.Keys = append(r.Keys, Key(g))
+		r.Tails = append(r.Tails, g.Tail)
 		fate := *pf
 		if rec, ok := p.rec[Key(g)]; ok && times == asRecorded {
 			fate = rec

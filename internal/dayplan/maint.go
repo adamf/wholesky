@@ -615,7 +615,11 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 			return cancelled, delay
 		}
 		wasCancelled, wasDelay := cost()
+		// A crew that changes aircraft takes a change to a line that the
+		// swap does not join: the legs of such lines are in the answer.
+		rippled := p.ripples()
 		if _, err := p.swap(m, carrier, tail, t.with, now, t.from); err != nil {
+			rippled(nil)
 			continue
 		}
 		night, spare, again := "", false, false
@@ -645,6 +649,7 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 			p.swap(m, carrier, tail, t.with, now, t.from) //nolint:errcheck
 		}
 		if !good {
+			rippled(nil)
 			continue
 		}
 		p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
@@ -655,6 +660,7 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 				changed = append(changed, f)
 			}
 		}
+		changed = append(changed, rippled(before)...)
 		return Routing{Tail: tail, With: t.with, At: t.at, From: t.from, Night: night}, changed, true
 	}
 	return Routing{}, nil, false

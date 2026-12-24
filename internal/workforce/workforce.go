@@ -586,47 +586,22 @@ type schedDuty struct {
 
 // scheduledDuties cuts each tail's day the way the plan does, as
 // scheduled, so the roster is sized for the duties it will be asked for.
+//
+// The duties are the plan's own (dayplan.Duties): a line is an aircraft's
+// flights under the carrier that sells them, and a crew can change from
+// one aircraft to another. Until 24 December 2026 this function cut each
+// line again by the plan's rule, and each duty had the legs of 1 aircraft.
 func scheduledDuties(fs []world.Flight, day time.Time) []schedDuty {
-	// The plan cuts a line, which is an aircraft's flights under the
-	// carrier that sells them.
-	tails := map[string][]world.Flight{}
-	for _, f := range fs {
-		if f.Tail != "" {
-			tails[lineOf(f.Carrier, f.Tail)] = append(tails[lineOf(f.Carrier, f.Tail)], f)
-		}
-	}
 	at := func(min int) time.Time { return day.Add(time.Duration(min) * time.Minute) }
 	var out []schedDuty
-	for _, legs := range tails {
-		sort.Slice(legs, func(i, j int) bool { return legs[i].DepMin < legs[j].DepMin })
-		var cur *schedDuty
+	for _, legs := range dayplan.Duties(fs, day) {
+		d := schedDuty{from: legs[0].From, long: len(legs) == 1 && legs[0].ArrMin-legs[0].DepMin >= dayplan.LongHaulMin,
+			duty: crew.Duty{Rules: crew.Part117, Report: at(legs[0].DepMin).Add(-dayplan.ReportLead), Release: dayplan.Release}}
 		for _, f := range legs {
-			leg := crew.Leg{Depart: at(f.DepMin), Arrive: at(f.ArrMin)}
-			if f.ArrMin-f.DepMin >= dayplan.LongHaulMin {
-				if cur != nil {
-					out = append(out, *cur)
-					cur = nil
-				}
-				out = append(out, schedDuty{from: f.From, seats: f.Seats, long: true, duty: crew.Duty{Rules: crew.Part117, Report: leg.Depart.Add(-dayplan.ReportLead), Release: dayplan.Release, Legs: []crew.Leg{leg}}})
-				continue
-			}
-			if cur != nil {
-				trial := cur.duty
-				trial.Legs = append(append([]crew.Leg(nil), cur.duty.Legs...), leg)
-				if v := trial.Check(); !v.Legal || v.Extended {
-					out = append(out, *cur)
-					cur = nil
-				}
-			}
-			if cur == nil {
-				cur = &schedDuty{from: f.From, duty: crew.Duty{Rules: crew.Part117, Report: leg.Depart.Add(-dayplan.ReportLead), Release: dayplan.Release}}
-			}
-			cur.duty.Legs = append(cur.duty.Legs, leg)
-			cur.seats = max(cur.seats, f.Seats)
+			d.duty.Legs = append(d.duty.Legs, crew.Leg{Depart: at(f.DepMin), Arrive: at(f.ArrMin)})
+			d.seats = max(d.seats, f.Seats)
 		}
-		if cur != nil {
-			out = append(out, *cur)
-		}
+		out = append(out, d)
 	}
 	return out
 }
@@ -800,7 +775,15 @@ func (w *Workforce) Check(d dayplan.DutyRef) crew.Verdict {
 	if !ok {
 		return fallback()
 	}
-	ds.actual = d.Duty
+	// The record of the duty as the day flies it: the legs of the check,
+	// and the legs that the crew then flies on another aircraft. The
+	// record stands when the line of that aircraft gave it (DutyRef.Kept).
+	if !d.Kept {
+		ds.actual = d.Duty
+		if len(d.Later) > 0 {
+			ds.actual.Legs = append(append([]crew.Leg(nil), d.Duty.Legs...), d.Later...)
+		}
+	}
 	ds.dirty = true
 	ds.failing = ds.failing[:0]
 	// Short-notice sick calls are found at report, by the crew scheduled.

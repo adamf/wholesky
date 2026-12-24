@@ -128,6 +128,9 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 	for _, g := range legs {
 		before[Key(g)] = *p.Flights[Key(g)]
 	}
+	// A crew that changes aircraft takes a change to a line that is not
+	// one of these: the legs of such lines are in the answer too.
+	rippled := p.ripples()
 	pax := map[string]int{}
 	for _, g := range legs {
 		pax[Key(g)] = 1
@@ -292,7 +295,7 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 			changed = append(changed, g)
 		}
 	}
-	return rec, changed
+	return rec, append(changed, rippled(before)...)
 }
 
 // shortNumber is a flight number without the zeros that fill it out.

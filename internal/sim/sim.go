@@ -2920,9 +2920,36 @@ func (s *Sim) serveDayPlan(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// crewFrom says which flight the crew of a flight comes off, when the crew
+// changes aircraft for it: the flight, its aircraft and when it is in.
+// It is "" for a flight whose crew is on the aircraft already.
+func (s *Sim) crewFrom(f world.Flight) string {
+	if s.fate == nil || s.Manifest == nil {
+		return ""
+	}
+	from, ok := s.fate.CrewChange(s.Manifest, f)
+	if !ok {
+		return ""
+	}
+	name := fmt.Sprintf("%s%s on %s", from.Carrier, strings.TrimLeft(from.Number, "0"), s.fate.Aircraft(from))
+	switch fate := s.fate.Of(from); {
+	case fate.Cancelled:
+		return name + ", which is cancelled"
+	case fate.Divert != "":
+		return name + ", which lands at " + fate.Divert
+	default:
+		return name + ", in at " + hhmm(from.ArrMin+fate.ArrDelay)
+	}
+}
+
 // fateLines are the panel's lines for a flight's fate: the delay in its
-// parts, and the crew.
-func fateLines(f dayplan.Flight) (delay, crew string) {
+// parts, and the crew. from is the flight that the crew comes off when it
+// changes aircraft for this one (crewFrom), and "" when it does not.
+//
+// A duty has the name of the aircraft of its first leg. A crew that has
+// changed aircraft is in a duty of another aircraft than the flight's, and
+// the line names that aircraft.
+func fateLines(f dayplan.Flight, from string) (delay, crew string) {
 	var parts []string
 	if f.Own > 0 {
 		parts = append(parts, fmt.Sprintf("carrier %dm", f.Own))
@@ -2932,6 +2959,9 @@ func fateLines(f dayplan.Flight) (delay, crew string) {
 	}
 	if f.LateAircraft > 0 {
 		parts = append(parts, fmt.Sprintf("late aircraft %dm", f.LateAircraft))
+	}
+	if f.LateCrew > 0 {
+		parts = append(parts, fmt.Sprintf("late crew from another aircraft %dm", f.LateCrew))
 	}
 	if f.Reserve {
 		parts = append(parts, fmt.Sprintf("reserve crew callout %dm", dayplan.ReserveCall))
@@ -2947,6 +2977,12 @@ func fateLines(f dayplan.Flight) (delay, crew string) {
 	}
 	if f.Duty > 0 {
 		crew = fmt.Sprintf("duty %d of the tail's day", f.Duty)
+		if f.DutyTail != "" {
+			crew = fmt.Sprintf("duty %d of the day of %s", f.Duty, f.DutyTail)
+		}
+		if from != "" {
+			crew += " · the crew comes off " + from
+		}
 		switch {
 		case f.Cancelled && strings.HasPrefix(f.Reason, "crew"):
 			crew += " · timed out, cancelled"
@@ -4017,7 +4053,7 @@ func (s *Sim) flightDCS(flight, board string) any {
 	}
 	for _, f := range s.Flights[flight[:2]] {
 		if f.Carrier+f.Number == flight && f.From == board {
-			sum.Delay, sum.CrewDuty = fateLines(s.fate.Of(f))
+			sum.Delay, sum.CrewDuty = fateLines(s.fate.Of(f), s.crewFrom(f))
 			break
 		}
 	}

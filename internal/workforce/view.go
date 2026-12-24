@@ -47,16 +47,20 @@ func limits(ts []crew.Total) []Limit {
 
 // MemberView is one crew member for the page.
 type MemberView struct {
-	ID        string  `json:"id"`
-	Group     Group   `json:"group"`
-	Base      string  `json:"base"`
-	Fleet     Fleet   `json:"fleet"`
-	Seniority int     `json:"seniority"`
-	Years     int     `json:"years"`
-	Reserve   bool    `json:"reserve"`
-	Status    string  `json:"status"`
-	Duty      string  `json:"duty,omitempty"`
-	Limits    []Limit `json:"limits"`
+	ID        string `json:"id"`
+	Group     Group  `json:"group"`
+	Base      string `json:"base"`
+	Fleet     Fleet  `json:"fleet"`
+	Seniority int    `json:"seniority"`
+	Years     int    `json:"years"`
+	Reserve   bool   `json:"reserve"`
+	Status    string `json:"status"`
+	Duty      string `json:"duty,omitempty"`
+	// Legs is the legs of the duty as scheduled, each with its aircraft:
+	// "UA11/BOS on N1". A duty has the name of the aircraft of its first
+	// leg, and its crew can fly its later legs on another aircraft.
+	Legs   []string `json:"legs,omitempty"`
+	Limits []Limit  `json:"limits"`
 	// Days are the last 28 days, newest first: report and release as
 	// HHMM, block in minutes, the kind.
 	Days []DayView `json:"days,omitempty"`
@@ -117,6 +121,14 @@ func (w *Workforce) member(r *Roster, i int32, days bool) MemberView {
 	m := &r.Members[i]
 	mv := MemberView{ID: m.ID, Group: m.Group, Base: m.Base, Fleet: m.Fleet, Seniority: m.Seniority, Years: m.Years, Reserve: m.Reserve, Status: w.status(r, m), Duty: m.duty}
 	v := view{h: &m.hist, day: w.day}
+	if ds, ok := r.duties[m.duty]; ok && m.duty != "" {
+		for i, key := range ds.sched.Keys {
+			if i < len(ds.sched.Tails) {
+				key += " on " + ds.sched.Tails[i]
+			}
+			mv.Legs = append(mv.Legs, key)
+		}
+	}
 	if ds, ok := r.duties[m.duty]; ok && m.duty != "" && m.Group != FlightAttendant && len(ds.actual.Legs) > 0 {
 		d := ds.actual
 		d.Rules = rulesFor(ds.sched.LongHaul)

@@ -417,7 +417,7 @@ func newServer(s *seat) *mcp.Server {
 			s.mu.Unlock()
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "carrier_state", Description: "The carrier now: the scorecard (revenue, costs by line, profit, on-time, cancellations, load factor; a fare is revenue when its flight leaves, and unflown is the fares sold for the flights still to leave), the departures that the day has touched and that have not landed (40 at the most: the cancellations first, then the crews that timed out, then slots and retimes, then delays, and flights_summary.touched counts them all) and the next ones due, the open decisions, and the departments. The costs have a line for each thing that the day does: ferry flights for each aircraft flown empty, seats on other carriers and refunds for the passengers of cancelled flights, regional capacity purchase where a regional carrier flies for you. The booked count of a cancelled flight is the passengers who are still on it."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "carrier_state", Description: "The carrier now: the scorecard (revenue, costs by line, profit, on-time, cancellations, load factor; a fare is revenue when its flight leaves, and unflown is the fares sold for the flights still to leave), the departures that the day has touched and that have not landed (40 at the most: the cancellations first, then the crews that timed out, then slots, retimes and the flights that wait for a crew from another aircraft, then delays, and flights_summary.touched counts them all) and the next ones due, the open decisions, and the departments. The costs have a line for each thing that the day does: ferry flights for each aircraft flown empty, seats on other carriers and refunds for the passengers of cancelled flights, regional capacity purchase where a regional carrier flies for you. The booked count of a cancelled flight is the passengers who are still on it."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -481,7 +481,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "flights", Description: "The carrier's departures today, searched: each with its sector, times, status, bookings over seats, revenue and what the day has done to it (airport: its taxi times out and in, with runway_wait, the minutes that it waits for the runway beyond its schedule's wait and lands later, and gate_hold, the minutes that the tower holds it at its gate when the queue for the runway is longer than 60 minutes; night_hold and night_at, the minutes that the operations desk holds it for the night rule of that airport, and divert, the airport where it lands when that rule closes its own). carrier_state gives only the flights due soon; this finds any flight, an airport's flights, or every flight that is cancelled or late. Each flight has its aircraft (tail), the type, and the operator when a regional carrier flies it for you. The booked count of a cancelled flight is the passengers who are still on it: it falls as they are moved. A flight is found by its number with or without the zeros: DL367 and DL0367 are the same flight. Give a lever the number as this tool prints it."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "flights", Description: "The carrier's departures today, searched: each with its sector, times, status, bookings over seats, revenue and what the day has done to it (airport: its taxi times out and in, with runway_wait, the minutes that it waits for the runway beyond its schedule's wait and lands later, and gate_hold, the minutes that the tower holds it at its gate when the queue for the runway is longer than 60 minutes; night_hold and night_at, the minutes that the operations desk holds it for the night rule of that airport, and divert, the airport where it lands when that rule closes its own; crew, the duty of its crew and whether the crew is within its limits. A duty has the name of the aircraft of its first leg, and a crew can change aircraft 1 time in it, at a station where 2 aircraft of 1 type are on the ground together. The first flight after the change says which flight the crew comes off and when that flight is in, and crew_wait is the minutes that it waits at its gate for a crew that is late). carrier_state gives only the flights due soon; this finds any flight, an airport's flights, or every flight that is cancelled or late. Each flight has its aircraft (tail), the type, and the operator when a regional carrier flies it for you. The booked count of a cancelled flight is the passengers who are still on it: it falls as they are moved. A flight is found by its number with or without the zeros: DL367 and DL0367 are the same flight. Give a lever the number as this tool prints it."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a flightsArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -683,7 +683,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "crew_member", Description: "One crew member's record: the last 28 days of duty, and the time left under each cumulative limit."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "crew_member", Description: "One crew member's record: the last 28 days of duty, the time left under each cumulative limit, and the legs of today's duty, each with its aircraft (legs). A duty has the name of the aircraft of its first leg, and its legs are on 2 aircraft when the crew changes from one to the other."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a memberArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -758,7 +758,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "noc", Description: "The operations centre's picture: weather forecast and in force over your stations with your arrivals in each, the regulations on your flights, the airports where your departures wait longer for a runway than their schedule has (airports: the runway's rate now and its normal rate, the mean taxi times, your flights that wait, their minutes, and the ones held at the gate), the day so far (queued and queue_min: those departures and their minutes, night: the flights that an airport's night rule holds, cancels or diverts, late, cancelled, reserves, no_aircraft: the legs whose aircraft is at another airport, waited, wait_min and connections_saved: the departures that waited for connecting passengers), the aircraft out of place with the legs that each cannot reach, the day's ferries, the aircraft that the day leaves where their lines do not begin (morning), the aircraft that must have a routine check in the next 2 nights and that the day gives none (checks, with the swap that the desk found) and your maintenance stations (stations), the events added to the day, and the last projection."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "noc", Description: "The operations centre's picture: weather forecast and in force over your stations with your arrivals in each, the regulations on your flights, the airports where your departures wait longer for a runway than their schedule has (airports: the runway's rate now and its normal rate, the mean taxi times, your flights that wait, their minutes, and the ones held at the gate), the day so far (queued and queue_min: those departures and their minutes, night: the flights that an airport's night rule holds, cancels or diverts, late, cancelled, reserves, no_aircraft: the legs whose aircraft is at another airport, crew_changes: the legs whose crew comes off another aircraft, late_crew and late_crew_min: the legs that wait at the gate for such a crew from a late flight, and their minutes, waited, wait_min and connections_saved: the departures that waited for connecting passengers), the aircraft out of place with the legs that each cannot reach, the day's ferries, the aircraft that the day leaves where their lines do not begin (morning), the aircraft that must have a routine check in the next 2 nights and that the day gives none (checks, with the swap that the desk found) and your maintenance stations (stations), the events added to the day, and the last projection."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -993,7 +993,7 @@ func compactState(out map[string]any) map[string]any {
 			rank = 0
 		case strings.Contains(crew, "timed out"):
 			rank = 1
-		case text("slot") != "" || text("retimed") != "" || text("substituted") != "" || text("rushed") != "" || num(m["gate_hold"]) > 0 || num(m["night_hold"]) > 0 || text("divert") != "":
+		case text("slot") != "" || text("retimed") != "" || text("substituted") != "" || text("rushed") != "" || num(m["gate_hold"]) > 0 || num(m["night_hold"]) > 0 || text("divert") != "" || num(m["crew_wait"]) > 0:
 			rank = 2
 		case strings.Contains(crew, "extension"):
 			rank = 3
@@ -1041,7 +1041,7 @@ func compactState(out map[string]any) map[string]any {
 	}
 	out["flights"] = append(shown, upcoming...)
 	out["flights_summary"] = map[string]any{"total": len(flights), "by_status": byStatus, "touched": total,
-		"shown": fmt.Sprintf("%d of the %d that the day has touched and that have not landed: the cancellations first, then the crews that timed out, then slot, retime, substitution, rush and the flights that an airport holds or sends to another, then the crews on the extension, then the delays of 15 minutes or more, and in each group the flights that leave soonest. Then %d that leave in the next three hours. The flights tool finds the others (changed true)", len(touched), total, len(upcoming))}
+		"shown": fmt.Sprintf("%d of the %d that the day has touched and that have not landed: the cancellations first, then the crews that timed out, then slot, retime, substitution, rush, the flights that an airport holds or sends to another and the flights that wait for a crew from another aircraft, then the crews on the extension, then the delays of 15 minutes or more, and in each group the flights that leave soonest. Then %d that leave in the next three hours. The flights tool finds the others (changed true)", len(touched), total, len(upcoming))}
 	return out
 }
 

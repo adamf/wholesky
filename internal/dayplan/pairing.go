@@ -51,6 +51,11 @@ const (
 	// MaxChanges is the most times that a duty changes aircraft. It is the
 	// world's number.
 	MaxChanges = 1
+	// MaxCrewWait is the longest that the operations desk holds a leg at
+	// its gate for a crew that comes off a late flight of another
+	// aircraft, in minutes, before it cancels the leg. It is the world's
+	// number, and the same as MaxCurfewHold and MaxSlotDelay.
+	MaxCrewWait = 180
 )
 
 // crewDuty is one duty of a crew: its legs in order, on 1 line or on
@@ -260,6 +265,38 @@ func (p *Plan) scheduled(legs []world.Flight) bool {
 	return v.Legal && !v.Extended
 }
 
+// Duties is the duties that the plan of a day cuts from some flights: each
+// is the legs of 1 crew, in order, on 1 aircraft or on 2. The flights are
+// those of whole aircraft. The duties are in the order of their names. A
+// roster is sized from them.
+func Duties(flights []world.Flight, day time.Time) [][]world.Flight {
+	p := &Plan{Day: day}
+	cr := pair(rotations(&world.Manifest{Flights: flights}), p.cut, p.scheduled)
+	lines := make([]string, 0, len(cr.byLine))
+	for lk := range cr.byLine {
+		lines = append(lines, lk)
+	}
+	sort.Strings(lines)
+	var out [][]world.Flight
+	for _, lk := range lines {
+		for _, sr := range cr.byLine[lk] {
+			if sr.part == 0 {
+				out = append(out, sr.d.legs)
+			}
+		}
+	}
+	return out
+}
+
+// DutyOn is the aircraft in the name of the duty that flies a leg, where
+// tail is the aircraft that the schedule gives the leg.
+func (f Flight) DutyOn(tail string) string {
+	if f.DutyTail != "" {
+		return f.DutyTail
+	}
+	return tail
+}
+
 // crews is the duties of the schedule, from the cache when the schedule is
 // the one last asked about.
 func (p *Plan) crews(m *world.Manifest) *crewing {
@@ -416,6 +453,37 @@ func (p *Plan) join(dr *dutyRun) {
 	dr.joined = true
 }
 
+// rest gives a duty, as a check describes it to the roster, what the
+// roster's record needs of the stints after the one that is worked: see
+// DutyRef.Later. The roster keeps a duty as the last check described it.
+// Until a crew could change aircraft, the last check of a duty was that
+// of its last leg. The line of a crew's first aircraft can now be worked
+// again alone, and its check has only the legs on that aircraft: without
+// this, the member's record of the day, the pay and the limits of the
+// next days had the first legs and no others.
+func (p *Plan) rest(dr *dutyRun, r *DutyRef) {
+	for _, st := range dr.duty.stints[dr.part+1:] {
+		for _, fe := range p.ferries[st.line] {
+			if fe.crewLine == dr.line && fe.crewDuty == dr.n && fe.crewPart > dr.part && fe.Failed == "" && fe.Out > 0 {
+				r.Kept, r.Later = true, nil
+				return
+			}
+		}
+	}
+	for k := dr.hi; k < len(dr.legs); k++ {
+		g := dr.legs[k]
+		pf := p.Flights[Key(g)]
+		switch {
+		case pf.Cancelled:
+			continue
+		case pf.Reserve:
+			r.Kept, r.Later = true, nil
+			return
+		}
+		r.Later = append(r.Later, crew.Leg{Flight: g.Carrier + g.Number, Depart: p.at(g.DepMin + pf.DepDelay), Arrive: p.at(g.ArrMin + pf.ArrDelay)})
+	}
+}
+
 // restale has the line of a leg worked again, whatever the handoff of the
 // leg's crew is.
 func (p *Plan) restale(key string) {
@@ -464,42 +532,54 @@ func (p *Plan) follow(m *world.Manifest, now int, note func(lines []string)) {
 	cr := p.crews(m)
 	times := map[string]int{}
 	for len(p.stale) > 0 {
-		key, at := "", 0
+		// The legs of the list, the earliest first. A line that is worked
+		// can put a later leg in the list: it is worked in its turn, or in
+		// the next pass over the list.
+		keys := make([]string, 0, len(p.stale))
 		for k := range p.stale {
-			ref, ok := cr.of[k]
-			if s, read := p.seen[k]; !ok || (read && s.same(p.hand[k])) {
+			if _, ok := cr.of[k]; !ok {
 				delete(p.stale, k)
 				continue
 			}
-			if t := ref.d.legs[ref.k].DepMin; key == "" || t < at || (t == at && k < key) {
-				key, at = k, t
+			keys = append(keys, k)
+		}
+		sort.Slice(keys, func(i, j int) bool {
+			a, b := cr.of[keys[i]], cr.of[keys[j]]
+			if ta, tb := a.d.legs[a.k].DepMin, b.d.legs[b.k].DepMin; ta != tb {
+				return ta < tb
 			}
-		}
-		if key == "" {
-			return
-		}
-		ref := cr.of[key]
-		line := ref.d.on[ref.k]
-		// The line reads the handoff when it is worked, and the leg is then
-		// no longer in the list.
-		delete(p.stale, key)
-		if times[line]++; times[line] > maxFollow {
-			continue
-		}
-		group := p.group(line)
-		if note != nil {
-			note(group)
-		}
-		if p.ripple != nil {
-			for _, lk := range group {
-				for _, f := range p.rotAll[lk] {
-					if _, ok := p.ripple[Key(f)]; !ok {
-						p.ripple[Key(f)] = rippled{f: f, was: *p.Flights[Key(f)]}
+			return keys[i] < keys[j]
+		})
+		for _, key := range keys {
+			if !p.stale[key] {
+				continue
+			}
+			// The line reads the handoff when it is worked, and the leg is
+			// then no longer in the list.
+			delete(p.stale, key)
+			if s, read := p.seen[key]; read && s.same(p.hand[key]) {
+				continue
+			}
+			ref := cr.of[key]
+			line := ref.d.on[ref.k]
+			if times[line]++; times[line] > maxFollow {
+				continue
+			}
+			group := p.group(line)
+			if note != nil {
+				note(group)
+			}
+			if p.ripple != nil {
+				for _, lk := range group {
+					for _, f := range p.rotAll[lk] {
+						if _, ok := p.ripple[Key(f)]; !ok {
+							p.ripple[Key(f)] = rippled{f: f, was: *p.Flights[Key(f)]}
+						}
 					}
 				}
 			}
+			p.work(m, group, now, true)
 		}
-		p.work(m, group, now, true)
 	}
 }
 
