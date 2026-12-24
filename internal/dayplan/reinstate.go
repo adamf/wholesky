@@ -120,17 +120,27 @@ func (p *Plan) Reinstate(m *world.Manifest, f world.Flight, minutes, now, notice
 	// The flight's line is worked again, and then the airports. A crew
 	// that changes aircraft takes the change to the line of another
 	// aircraft: a leg that had no crew, because its crew was to come off
-	// this flight, has its crew again. A pass that cancels the flight
-	// again has worked those lines with it cancelled, so the other legs
-	// are then as they were.
-	rippled := p.ripples()
-	if onLine {
-		p.rework(m, lk, now)
+	// this flight, has its crew again.
+	again := func() {
+		if onLine {
+			p.rework(m, lk, now)
+		}
+		p.surface(m, now)
 	}
-	p.surface(m, now)
+	rippled := p.ripples()
+	again()
 	if pf.Cancelled {
+		// The day is worked again with the flight as it was. The pass that
+		// cancelled the flight again worked the lines with it cancelled,
+		// and for a late aircraft that is the day as it was. It is not for
+		// 2 crews that change aircraft with each other (pairing.go). A
+		// flight that somebody cancelled is free, and the crew that was to
+		// take it can keep its own aircraft. A flight that the plan cancels
+		// for its crew is not free, and the trial had that crew change
+		// aircraft as scheduled.
 		reason := pf.Reason
 		back()
+		again()
 		rippled(before)
 		return nil, &AgainError{Reason: reason}
 	}

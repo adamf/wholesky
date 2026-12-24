@@ -1,7 +1,9 @@
 package dayplan
 
 import (
+	"errors"
 	"fmt"
+	"reflect"
 	"strings"
 	"testing"
 
@@ -997,5 +999,103 @@ func TestThePlanSaysThatItGaveUpOnALine(t *testing.T) {
 	p.Rebuild(m, late)
 	if n := p.FollowDrops(); n != 2 {
 		t.Errorf("after the next day the plan gave up on a line %d times, want 2", n)
+	}
+}
+
+// A flight that is put back flies with the crew that came in on its
+// aircraft, where the crew that was to take it kept another aircraft.
+//
+// UA11 lands 156 minutes late, at 1236, and its crew would be 91 minutes
+// late for UA22. At 0600 a seat cancels UA12. The crew of N2 was to take
+// UA12: it keeps N2, and UA22 leaves on time. At 0610 the seat puts UA12
+// back. The crew of N1 comes in at 1236 and flies it: N1 turns in 30
+// minutes, and UA12 leaves at 1306. UA22 is as it was, and the answer has
+// UA12 alone.
+//
+// The same at 1200, when UA22 has left with the crew of N2: UA12 follows
+// the leg that has left, and flies with the crew of N1.
+func TestAFlightThatIsPutBackFliesWithTheCrewThatKeptItsAircraft(t *testing.T) {
+	for _, at := range []int{370, 12 * 60} {
+		m := crewWorld("DEN")
+		p := crewPlan(m, delays(map[string][2]int{"0011": {156, 156}}))
+		heardCancelled(p, m, m.Flights[1], 360)
+		if first, last := pairOf(t, p, m); first.Kept != KeptLate || first.DepDelay != 0 || last.Kept != KeptOther || last.Reason != "cancelled by operations" {
+			t.Fatalf("with UA12 cancelled the crew of N2 keeps N2: UA22 %+v, UA12 %+v", first, last)
+		}
+		if at > 11*60+45 && !p.Depart(m.Flights[3], 11*60+45) {
+			t.Fatal("the plan did not let UA22 leave at 1145")
+		}
+		changed, err := p.Reinstate(m, m.Flights[1], 0, at, 45)
+		if err != nil {
+			t.Fatalf("at %d: %v", at, err)
+		}
+		if got := numbers(changed); got != "12" {
+			t.Errorf("at %d the legs that changed are %q, want UA12", at, got)
+		}
+		first, last := pairOf(t, p, m)
+		if first.Kept != KeptLate || first.DepDelay != 0 || first.Cancelled {
+			t.Errorf("at %d UA22 is as it was: %+v", at, first)
+		}
+		if last.Kept != KeptOther || last.Cancelled || last.LateAircraft != 6 || last.DepDelay != 6 || last.LateCrew != 0 {
+			t.Errorf("at %d UA12 leaves at 1306 with the crew that came in on N1: %+v", at, last)
+		}
+		for _, tail := range []string{"N1", "N2"} {
+			if again := p.Replan(m, "UA", tail, at); len(again) != 0 {
+				t.Errorf("at %d the line of %s worked again changed %q", at, tail, numbers(again))
+			}
+		}
+	}
+}
+
+// A flight that is not put back leaves the crews as they were.
+//
+// UA11 lands 156 minutes late, and its crew would be 91 minutes late for
+// UA22. At 0600 a seat cancels UA12, so UA12 is free: the crew of N2
+// keeps N2, and UA22 leaves on time. The roster finds each of the 2 crews
+// over a limit with UA12, and no reserve answers.
+//
+// At 0610 the seat puts UA12 back. The crew that came in on N1 cannot fly
+// it, so UA12 is not free while the plan tries it, and the crews change
+// as scheduled: UA22 waits 91 minutes for the crew of N1. The crew of N2
+// cannot fly UA12, and the plan cancels UA12 again. The day then goes
+// back to what it was: UA12 is cancelled by operations and is free, the
+// crew of N2 keeps N2, and UA22 leaves on time. What each line says of
+// its own leg is as it was too.
+//
+// The airports are as they were too. ZZ2 leaves Chicago at 1315. While
+// the plan tries UA12, UA22 asks for the runway at 1316 behind it, and
+// waits 2 minutes. Back at 1145, it has no wait.
+func TestAFlightThatIsNotPutBackLeavesTheCrewsAsTheyWere(t *testing.T) {
+	m := crewWorld("DEN")
+	m.Carriers = append(m.Carriers, world.Carrier{Designator: "ZZ", Hub: "MKE"})
+	m.Flights = append(m.Flights, world.Flight{Carrier: "ZZ", Number: "0002", From: "ORD", To: "MSP", DepMin: 13*60 + 15, ArrMin: 15*60 + 15, BlockMin: 120, Tail: "Z2", Equipment: "320"})
+	s := &crewStaff{table: true, answer: func(DutyRef) bool { return false }, illegal: func(d DutyRef) bool {
+		return d.Keys[len(d.Keys)-1] == "UA12/ORD"
+	}}
+	p := BuildWith(m, testDay, delays(map[string][2]int{"0011": {156, 156}}), Options{Calm: true, Staff: s})
+	heardCancelled(p, m, m.Flights[1], 360)
+	p.Surface(m, 360)
+	if first, last := pairOf(t, p, m); first.Kept != KeptLate || first.DepDelay != 0 || last.Kept != KeptOther || last.Reason != "cancelled by operations" {
+		t.Fatalf("with UA12 cancelled the crew of N2 keeps N2: UA22 %+v, UA12 %+v", first, last)
+	}
+	was, said := fates(p, m), p.Snapshot(m).Crews
+	_, err := p.Reinstate(m, m.Flights[1], 0, 370, 45)
+	var again *AgainError
+	if !errors.As(err, &again) || again.Reason != "crew duty limit: over a limit" {
+		t.Fatalf("the plan cancels UA12 again for its crew: %v", err)
+	}
+	if got := fates(p, m); !reflect.DeepEqual(got, was) {
+		t.Errorf("the day was %+v and is %+v", was, got)
+	}
+	if got := p.Snapshot(m).Crews; !reflect.DeepEqual(got, said) {
+		t.Errorf("the crews were %+v and are %+v", said, got)
+	}
+	for _, tail := range []string{"N1", "N2"} {
+		if changed := p.Replan(m, "UA", tail, 370); len(changed) != 0 {
+			t.Errorf("the line of %s worked again changed %q", tail, numbers(changed))
+		}
+	}
+	if n := p.FollowDrops(); n != 0 {
+		t.Errorf("the plan gave up on a line %d times", n)
 	}
 }

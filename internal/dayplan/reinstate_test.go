@@ -472,9 +472,12 @@ func TestAFlightThatIsPutBackAsksAGroundStopByItsDeparture(t *testing.T) {
 }
 
 // A flight that is put back gives its crew back to the aircraft that the
-// crew changes to. The world is crewWorld with the hub at Denver: the
-// crew of UA11 flies UA22 on another aircraft, N2, and no reserve answers
-// at Chicago.
+// crew changes to. The world is crewWorld: the crew of UA11 flies UA22 on
+// another aircraft, N2, and no reserve answers at Chicago. The crew that
+// came in on N2 cannot fly UA22 in this test (noStay), so it does not
+// keep its aircraft when the crew of UA11 does not come: see
+// TestAFlightThatIsPutBackFliesWithTheCrewThatKeptItsAircraft for the
+// crew that does.
 //
 // At 0600 a seat cancels UA11, Boston to Chicago at 0800. Its aircraft
 // and its crew stay at Boston: UA12 has no aircraft, and UA22 has its
@@ -487,7 +490,7 @@ func TestAFlightThatIsPutBackAsksAGroundStopByItsDeparture(t *testing.T) {
 func TestAFlightThatIsPutBackGivesItsCrewToTheOtherAircraft(t *testing.T) {
 	plan := func() (*Plan, *world.Manifest) {
 		m := crewWorld("DEN")
-		p := crewPlan(m, onTime)
+		p := waitPlan(m, onTime, false)
 		heardCancelled(p, m, m.Flights[0], 360)
 		got := fates(p, m)
 		if a, b := got["12"], got["22"]; !a.NoAircraft() || !b.ForCrew() || b.Reason != "crew: the crew is at BOS" {
