@@ -382,6 +382,15 @@ is a denied boarding.
   refunded stays away from 8.5 %. The split is an estimate. The average
   is 9.5 % of bookings. The Government Accountability Office gives about
   10 % for US airlines, down from 12 % to 15 % (GAO-20-191).
+- **Who cancels.** A booking in the window is cancelled before the day
+  with a probability for each day that it is held: 1.7 % for a fare
+  that can be refunded, 0.075 % for a fare with a change fee and
+  0.0375 % for a fare that cannot be changed. The probability is twice that on
+  the day of the booking and the day after, and twice that from 7 days
+  before departure. The numbers are estimates.
+  [revenue-management.md](revenue-management.md) has what was read. The
+  seat is on sale again on the day of the cancellation. The carrier
+  gives back a fare that can be refunded and keeps one that cannot.
 - **The record.** When a flight's door closes, departure control counts
   each cabin: the bookings, the no-shows, the passengers who flew and
   the passengers who were denied boarding. The carrier keeps the count
@@ -397,6 +406,11 @@ is a denied boarding.
   19). A spoiled seat costs the cabin's average fare. A denied boarding
   costs twice that, which is the carrier's offer to a volunteer. No
   limit is more than 20 % over the seats.
+- **The limit before the day.** Each main cabin keeps a record of
+  cancellations by time frame. In a time frame the cabin may hold its
+  limit at departure over the share of its bookings that stays. A cabin
+  that may hold 107 bookings at departure, and that keeps 0.9 of the
+  bookings it holds 3 weeks out, may hold 118 then.
 - **Who overbooks.** JetBlue and Southwest say that they do not
   overbook, and their cabins sell to the seat count. No carrier
   overbooks a front cabin. A flight overbooks only after 7 departures
@@ -842,10 +856,14 @@ that takes the `network` department decides for itself.
   what each leg's record expects to hold at each time frame. It does
   not read what a departure has booked. A trip has 2 legs at most, and
   a trip that few travellers take is forecast from few bookings.
-- **Cancellations before departure.** A booking is never cancelled
-  inside the booking window, so a limit does not fall as the departure
-  comes nearer. The travellers who change their plans late are counted
-  among the no-shows.
+- **A booking that is changed.** A booking in the window is cancelled
+  or held. No traveller changes to another flight, and a traveller who
+  cancels does not book again. The probability of a cancellation is the
+  same for every carrier and market.
+- **The 24 hours after a booking.** A US carrier must give back a fare
+  that is cancelled within 24 hours of a booking made 7 days or more
+  before departure. The carriers here keep a fare that cannot be
+  refunded.
 - **A no-show forecast by passenger.** A carrier has 1 show-up rate for
   each cabin of each flight. It does not forecast by fare, by connection
   or by passenger.

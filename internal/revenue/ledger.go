@@ -120,6 +120,10 @@ type Account struct {
 	Paid int64 `json:"paid"`
 	// Taxes is what its tickets collected for governments and airports.
 	Taxes int64 `json:"taxes"`
+	// Forfeited is the fares it kept of bookings on its flights that were
+	// cancelled before the day and could not be refunded. The money is
+	// also in the totals of the legs.
+	Forfeited int64 `json:"forfeited,omitempty"`
 	// System, Commission, Payment and Own are the cost of its sales.
 	System     int64 `json:"system"`
 	Commission int64 `json:"commission"`
@@ -140,6 +144,7 @@ func (a *Account) add(d Account, sign int64) {
 	a.Kept += sign * d.Kept
 	a.Paid += sign * d.Paid
 	a.Taxes += sign * d.Taxes
+	a.Forfeited += sign * d.Forfeited
 	a.System += sign * d.System
 	a.Commission += sign * d.Commission
 	a.Payment += sign * d.Payment
@@ -209,6 +214,22 @@ func (l *Ledger) Add(key string, cents int64) {
 	l.legs[key] += cents
 	l.total += cents
 	l.mu.Unlock()
+}
+
+// Keep credits a leg with the fares that its carrier kept of bookings
+// that were cancelled before the day: fares that cannot be refunded. The
+// travellers do not fly, so the leg's count of passengers does not
+// change. No record holds such a booking, so the ledger is told the
+// amount.
+func (l *Ledger) Keep(carrier, number, board string, cents int64) {
+	if cents == 0 {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.legs[Key(carrier, number, board)] += cents
+	l.total += cents
+	l.account(strings.ToUpper(carrier)).Forfeited += cents
 }
 
 // Record credits a priced record: each air segment flown today with its

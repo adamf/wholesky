@@ -292,9 +292,23 @@ days.
   This is the marginal revenue transformation.
 - **The limits.** EMSRb, at the start of each time frame, on the demand
   still to come that is worth more than the class.
-- **Overbooking.** The limit with the least expected cost of denied
-  boardings and empty seats together, from the cabin's record of who
-  came. A denied boarding is counted at 2 average fares.
+- **Overbooking.** The limit at departure is the one with the least
+  expected cost of denied boardings and empty seats together, from the
+  cabin's record of who came. A denied boarding is counted at 2 average
+  fares.
+- **Cancellations.** The record is of the bookings that a departure
+  holds when it leaves, by the time frame in which each was made. A
+  booking that is cancelled before the day is a look with no sale. The
+  forecast of the bookings still to come is therefore net of
+  cancellations. Each main cabin also keeps a record of cancellations:
+  by time frame, the bookings that it held when the frame began, how
+  many of those were cancelled later, and the bookings cancelled in the
+  frame.
+- **The limit before the day.** A carrier that overbooks counts the
+  bookings that will be cancelled. In a time frame the cabin may hold
+  its limit at departure over the share of its bookings that stays, by
+  its record of cancellations. No limit is more than a fifth over the
+  seats. This is the overbooking profile of an airline.
 - **The record of whole trips.** The carrier keeps the same record for
   each whole trip of its main cabin: the trip over 1 leg, and each trip
   over 2 legs that it has sold. The record is by the lowest class on
@@ -357,6 +371,45 @@ Practitioners report recapture rates of 15 % to 55 %. No source that
 was read gives the rate by the hours between the 2 departures, so the 2
 half-lives are this world's.
 
+### Bookings that are cancelled
+
+A booking in the window is cancelled before the day with a probability
+that the fare's rules and the days set.
+
+| The fare | Classes | Probability on a day | The fare of a cancelled booking |
+| --- | --- | --- | --- |
+| Can be refunded | F, J, C, Y | 1.7 % | The carrier gives it back |
+| Has a change fee | D, B, M, H, Q, K, L, V, S | 0.075 % | The carrier keeps it |
+| Cannot be changed | N | 0.0375 % | The carrier keeps it |
+
+The probability is of each day on which the booking is held. It is
+twice that on the day of the booking and on the day after, and twice
+that from 7 days before departure. A full fare that is booked 10 days
+out is cancelled 30 times in 100. A fare with a change fee that is
+booked 30 days out is cancelled 3 times in 100, and a fare that cannot
+be changed, booked 45 days out, 2 times in 100.
+
+- **The seat.** The seat is on sale again on the day of the
+  cancellation, and a later traveller of the flight can buy it.
+- **The money.** A fare that the carrier keeps is revenue of the leg,
+  with no passenger. A fare that it gives back is not revenue. The
+  carrier keeps the whole fare, and takes no fee from a refund.
+- **The books.** No record is written for a booking that was cancelled
+  in the window. The day's fill tells the ledger the fares that each
+  leg kept, and the scorecard has them in the carrier's revenue.
+- **The traveller.** A traveller who cancels does not book again.
+
+Studies of tickets give the direction of each number and not its size.
+The probability is higher for a ticket that was bought a short time ago
+and when the departure is near (Iliescu, Garrow and Parker, 2008). An
+exchange fee lowers it (Chiew, Daziano and Garrow, 2017). One airline's
+tickets were cancelled at 4.6 % to 14.4 % across its flights, and the
+tickets with no refund least (Scott, a working paper). These studies
+were read in their abstracts. A figure of 30 % to 35 % of the bookings
+of the 1990s was found in a search result, and its source was not read.
+This project takes it as the figure for a booking that costs nothing to
+cancel.
+
 ### What the network programme earns
 
 One network carrier's 942 flights of a US world were sold for 30 days
@@ -407,6 +460,8 @@ load.
 | Reading the record by the lowest class on sale | Fiig, Isler, Hopperstad and Belobaba, 2010, and the spiral-down of Cooper, Homem-de-Mello and Kleywegt, 2006 |
 | Overbooking | The cost-based model of 16.75J lecture 19 |
 | Who does not come | About 1 booking in 10, from GAO-20-191. The split between fares that can be refunded and the others is an estimate |
+| Who cancels | A probability for each day that a booking is held, as in the model of Iliescu, Garrow and Parker (Transportation Research Part B 42, 2008). Its numbers are this project's estimates, set by the fare's rules |
+| The limit before the day | The overbooking profile: the limit at departure over the share of bookings that stays. Petraru's MIT thesis of 2016 measures cancellation forecasts and overbooking in the Passenger Origin Destination Simulator. It was read in its abstract |
 | Recapture | The range of 15 % to 55 % that practitioners report (Ja and others, 2001, as later papers on recapture cite them). The Passenger Origin Destination Simulator adds a replanning cost to a path that is not at the time the traveller wants (Carrier, MIT thesis, 2003). The fall by the hour is this project's estimate |
 | The fares | A synthetic tariff shaped on public fare ladders, held to the Consumer Airfare Report's average fare by market length |
 | A trip over 2 legs sold by its worth to each leg | Displacement-adjusted virtual nesting, from Belobaba's lecture on origin-destination control (16.75J lecture 20, 2006): the network value on a leg is the fare less the displacement cost of the other legs, and the data and the forecasts are by trip. jetway's tests hold its functions against that lecture's virtual class mapping and its bid price example. The value classes here are continuous: a leg protects for a request of any worth |
@@ -474,9 +529,24 @@ These are the parts that an analyst from an airline would find wrong.
   traveller is shown the carrier's through fare for the 2 airports. The
   record is priced by the fare rules, and where the through fare's
   routing does not allow the trip, the record has the 2 local fares.
-- **Nobody cancels.** A booking in the window stays until the day. Some
-  passengers do not come, and that is all. An airline's overbooking
-  counts cancellations too.
+- **A cancellation is by the fare and the days alone.** The
+  probability is the same for every carrier, market and traveller, and
+  its numbers are this world's. A traveller who cancels does not book
+  again, and no booking is changed to another flight. An airline counts
+  the changes with the cancellations.
+- **A fare that cannot be refunded is kept whole.** A US carrier must
+  give back any fare that is cancelled within 24 hours of a booking
+  made 7 days or more before departure (14 CFR 259.5). The carriers
+  here keep it. What a cancelled booking cost to sell is not counted.
+- **The limit before the day is from the mean.** A cabin's limit in a
+  time frame is its limit at departure over the share of its bookings
+  that stays. It does not count how much that share moves from one
+  departure to the next, as the limit at departure does for the
+  passengers who come.
+- **A cancelled booking of the window is in no book of record.** The
+  ledger is told the fares that the carrier kept. A ledger that is
+  built again from the books, as after a restart in the middle of a
+  day, does not have them.
 - **No groups, and no day of the week.** Each day flies the same
   schedule, and its travellers are a new draw of the same market.
 - **A trial teaches the forecaster for 30 days at most.** With `learn`

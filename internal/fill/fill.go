@@ -233,6 +233,9 @@ type drawn struct {
 	// move decides how far the traveller goes to another departure of
 	// the carrier (market.Traveller.Moves).
 	move float64
+	// cancel decides whether the traveller cancels the booking before
+	// the day, and when (tariff.Cancelled).
+	cancel float64
 }
 
 // pool is how many travellers consider a flight for each seat it is meant
@@ -250,10 +253,17 @@ type Result struct {
 	// Seats is the aircraft's seats and Limit the bookings its cabins
 	// were authorised in all.
 	Seats, Limit int
-	// Booked is the passengers booked and Fares what they paid for this
-	// leg in cents, a fare over 2 legs counted by the distance of each.
+	// Booked is the passengers booked at departure. Fares is what the
+	// leg earned in cents: what those passengers paid for it, a fare over
+	// 2 legs counted by the distance of each, and Kept.
 	Booked int
 	Fares  int64
+	// Cancelled is the seats of the bookings that were cancelled before
+	// the day. They are not in Booked. Kept is the fares of those
+	// bookings that the carrier did not give back, in cents: a fare that
+	// cannot be refunded.
+	Cancelled int
+	Kept      int64
 	// NoShows is the booked passengers who do not come, Boarded those
 	// who fly, Denied those who come and have no seat, and Spoiled the
 	// seats that leave empty from a cabin that had reached its limit.
@@ -278,12 +288,19 @@ type Plan struct {
 	// Marketed counts the records sold under a marketing carrier's code on
 	// a leg another carrier flies: each is two records, one at each.
 	Marketed int
-	// Sold is the seats sold to the market's travellers, leg by leg, Fares
-	// what they were asked for them in cents at the adult fare, and
-	// Classes the seats by booking class.
+	// Sold is the seats that the market's travellers hold at departure,
+	// leg by leg, and Classes those seats by booking class. Fares is what
+	// the booking windows earned in cents at the adult fare: what those
+	// travellers were asked, and Kept.
 	Sold    int
 	Fares   int64
 	Classes map[string]int
+	// Cancelled is the seats of the bookings that were cancelled before
+	// the day, leg by leg. They are not in Sold. Kept is the fares of
+	// those bookings that the carriers did not give back, in cents: the
+	// fares that cannot be refunded. Refunded is the fares given back.
+	Cancelled      int
+	Kept, Refunded int64
 	// The day as it would fly, for the seats sold to the market's
 	// travellers. NoShows is the booked passengers who do not come.
 	// Boarded is those who fly. Denied is those who come and have no seat
@@ -480,6 +497,9 @@ func Day(ctx context.Context, m *world.Manifest, opts Options, sink Sink) (Plan,
 		plan.Shoppers += p.Shoppers
 		plan.Spilled += p.Spilled
 		plan.Recaptured += p.Recaptured
+		plan.Cancelled += p.Cancelled
+		plan.Kept += p.Kept
+		plan.Refunded += p.Refunded
 		if plan.ExtrasBy == nil {
 			plan.ExtrasBy, plan.By = map[string]int64{}, map[string]Plan{}
 		}
@@ -530,6 +550,8 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// What a traveller does when the flight wanted is not sold is drawn
 	// apart too, so that it does not move the draws of who books.
 	moveRng := rand.New(rand.NewSource(opts.Seed ^ int64(h.Sum64()) ^ 0x2545f4914f6cdd1d))
+	// So is whether a booking is cancelled before the day.
+	cancelRng := rand.New(rand.NewSource(opts.Seed ^ int64(h.Sum64()) ^ 0x4cf5ad432745937f))
 	overbooks := opts.RM != nil && ((opts.Overbooks == nil && rm.Overbooks(code)) || (opts.Overbooks != nil && opts.Overbooks(code)))
 	own := &allocator{a: pnr.NewLocatorAllocator(opts.Secret(code)), next: counterBase}
 	acct := opts.Accounting(code)
@@ -582,6 +604,9 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// What each flight's limits turned away, and what it took in from
 	// another departure.
 	spilled, recaptured := make([]int, len(flights)), make([]int, len(flights))
+	// The seats of each flight that were booked and cancelled before the
+	// day, and the fares of those bookings that the carrier kept.
+	dropped, keptBy := make([]int, len(flights)), make([]float64, len(flights))
 	plan.Flights = len(flights)
 
 	// A trial sells a day twice, under 2 strategies, to compare them. On a
@@ -593,6 +618,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// Both strategies then meet the same travellers on each flight.
 	pickOnward := rng.Intn
 	stays := showRng.Float64
+	quits := cancelRng.Float64
 	draws := rng
 	flightStream := func(i int) *rand.Rand {
 		fh := fnv.New64a()
@@ -867,8 +893,25 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		// A rule may set the bookings the main cabin may take, frame by
 		// frame. The limit kept for the day is the last frame's.
 		if comp == "Y" {
+			// A carrier that overbooks counts the bookings that will be
+			// cancelled as well as the passengers who will not come: in a
+			// time frame the cabin may hold the limit at departure over
+			// the share of its bookings that stays, by the cabin's record
+			// of cancellations. A day sold a second time has the limit of
+			// its last frame.
+			var profile [rm.Frames]int
+			for g := range profile {
+				profile[g] = c.limit
+			}
+			if c.learned && c.st.Overbooks(overbooks) {
+				at := rm.Frames
+				if opts.Remembered && !still {
+					at = rm.Frames - 1
+				}
+				profile = c.cab.Profile(c.seats, c.limit, at)
+			}
 			for g := 0; g < rm.Frames; g++ {
-				c.limits[g] = c.rules.At(g).CabinLimit(c.seats, c.limit)
+				c.limits[g] = c.rules.At(g).CabinLimit(c.seats, profile[g])
 				c.most = max(c.most, c.limits[g])
 			}
 			if !opts.Remembered && !still && c.learned {
@@ -910,6 +953,26 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// whom a later departure turns away can still book it, in the time
 	// frame of that traveller's booking.
 	done := make([]bool, len(flights))
+	// pending is, for each flight, the bookings that will be cancelled
+	// before the day and still hold their seats. The booking that is
+	// cancelled first is last.
+	pending := make([][]hold, len(flights))
+	// release gives back the seats of the bookings on a flight that are
+	// cancelled lead days before departure or earlier. A later traveller
+	// can buy them.
+	release := func(i, lead int) {
+		p := pending[i]
+		for len(p) > 0 && p[len(p)-1].at >= lead {
+			h := p[len(p)-1]
+			p = p[:len(p)-1]
+			sold[i][h.comp] -= h.party
+			assigned[i] -= h.party
+			if h.nest >= 0 {
+				revman[i][h.comp].free(h.frame, h.nest, h.party)
+			}
+		}
+		pending[i] = p
+	}
 	// roomy reports whether a cabin may hold a party more in a time
 	// frame. A booking on a flight whose own travellers have all come
 	// must also fit the limit of the last frame, because no later frame
@@ -1210,8 +1273,9 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// traveller's look at the flight. spill says that the traveller buys
 	// nothing and that the carrier's limits are the cause: a fare that
 	// the rules sell the traveller, at no more than the traveller will
-	// pay, was not on sale.
-	choose := func(idx []int, t market.Traveller, looked []bool) (class string, spill bool) {
+	// pay, was not on sale. gone says that the traveller buys the class
+	// and cancels the booking before the day.
+	choose := func(idx []int, t market.Traveller, looked []bool) (class string, spill, gone bool) {
 		shown := faresFor(idx)
 		want := seated(idx, t)
 		frame := rm.FrameOf(t.Lead)
@@ -1278,7 +1342,59 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		}
 		pick := t.Choose(offers)
 		if pick < 0 {
-			return "", spill
+			return "", spill, false
+		}
+		km := 0
+		for _, i := range idx {
+			km += max(flights[i].KM, 1)
+		}
+		if at, cancelled := tariff.Cancelled(classes[pick], t.Lead, quits()); cancelled {
+			// The traveller cancels the booking at days before departure.
+			// It holds its seats on each leg until then. The records of
+			// bookings are of the bookings held at departure, so they have
+			// the traveller's look and no sale, and the cabin's record of
+			// cancellations has the booking. The carrier gives back a fare
+			// that can be refunded and keeps one that cannot.
+			var kept int64
+			if !offers[pick].Refundable {
+				kept = amounts[pick] * int64(t.Party)
+			}
+			plan.Cancelled += t.Party * len(idx)
+			plan.Kept += kept
+			plan.Refunded += amounts[pick]*int64(t.Party) - kept
+			plan.Fares += kept
+			for li, i := range idx {
+				comp := inventory.CompartmentFor(classes[pick], cabinsOf(i))
+				dropped[i] += t.Party
+				// A fare over two legs is each leg's by its distance.
+				share := float64(kept) * float64(max(flights[i].KM, 1)) / float64(km)
+				keptBy[i] += share
+				if legFares != nil {
+					legFares[i] += share
+				}
+				c := rmOf(i, comp)
+				if c != nil {
+					c.cancelled(frame, rm.FrameOf(at), t.Party)
+				}
+				if done[i] {
+					// The flight's own travellers have all come, so nobody
+					// is left to buy the seats when they come back.
+					continue
+				}
+				h := hold{at: at, comp: comp, party: t.Party, frame: frame, nest: -1}
+				if c != nil {
+					h.nest = c.hold(frame, classes[pick], t.Party, nests[pick][li])
+				}
+				sold[i][comp] += t.Party
+				assigned[i] += t.Party
+				p := pending[i]
+				n := sort.Search(len(p), func(k int) bool { return p[k].at >= at })
+				p = append(p, hold{})
+				copy(p[n+1:], p[n:])
+				p[n] = h
+				pending[i] = p
+			}
+			return classes[pick], false, true
 		}
 		if trip != nil && trip.log != nil {
 			trip.sell(frame, tripState, classes[pick], t.Party, float64(amounts[pick])*float64(t.Party))
@@ -1289,10 +1405,6 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		// Whether the party comes for the trip is theirs alone, and the
 		// fare they bought says how likely they are to.
 		stays := stays() < tariff.NoShow(classes[pick])
-		km := 0
-		for _, i := range idx {
-			km += max(flights[i].KM, 1)
-		}
 		for li, i := range idx {
 			comp := inventory.CompartmentFor(classes[pick], cabinsOf(i))
 			sold[i][comp] += t.Party
@@ -1342,7 +1454,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				c.sell(frame, state[li], classes[pick], t.Party, paid, nests[pick][li])
 			}
 		}
-		return classes[pick], false
+		return classes[pick], false, false
 	}
 	// baseOf is a market's lowest regular fare, from which what a
 	// traveller will pay is measured.
@@ -1381,7 +1493,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			d := drawn{t: market.Draw(draws, base, mix)}
 			if opts.Trial {
 				d.connect, d.come, d.pick = draws.Float64(), draws.Float64(), draws.Intn(1<<30)
-				d.move = draws.Float64()
+				d.move, d.cancel = draws.Float64(), draws.Float64()
 			}
 			if opts.Offered != nil && !opts.Offered(code, d.t.Channel) {
 				// Not sold where this traveller shops: two in three find
@@ -1509,11 +1621,12 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// where the trip goes on to over a second leg, or "". Such a
 	// traveller takes another first leg with a leg that connects from it
 	// to the same airport. The answer is the legs and the class, or no
-	// class for a traveller who does not travel.
-	recapture := func(i int, t market.Traveller, move float64, to string) ([]int, string) {
+	// class for a traveller who does not travel. gone says that the
+	// traveller cancels the booking before the day.
+	recapture := func(i int, t market.Traveller, move float64, to string) (legs []int, class string, gone bool) {
 		reach, ok := t.Moves(move)
 		if !ok {
-			return nil, ""
+			return nil, "", false
 		}
 		for _, k := range nearby(i, reach) {
 			if crowded(k, t) {
@@ -1521,20 +1634,20 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 			if to == "" {
 				var looked [1]bool
-				if class, _ := choose([]int{k}, t, looked[:]); class != "" {
-					return []int{k}, class
+				if class, _, gone := choose([]int{k}, t, looked[:]); class != "" {
+					return []int{k}, class, gone
 				}
 				continue
 			}
 			var looked [2]bool
 			for _, j := range via(k, to) {
 				looked[1] = false
-				if class, _ := choose([]int{k, j}, t, looked[:]); class != "" {
-					return []int{k, j}, class
+				if class, _, gone := choose([]int{k, j}, t, looked[:]); class != "" {
+					return []int{k, j}, class, gone
 				}
 			}
 		}
-		return nil, ""
+		return nil, "", false
 	}
 	for i, f := range flights {
 		if opts.Tariff != nil {
@@ -1545,11 +1658,15 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 			for _, who := range travellers(f, target[i]-spoken(i)) {
 				t := who.t
+				// The seats of the bookings that were cancelled before
+				// this traveller's day are on sale again.
+				release(i, t.Lead)
 				// The draws that are the traveller's own.
 				connect, move := who.connect, who.move
 				if opts.Trial || opts.pool != nil {
 					pickOnward = func(n int) int { return who.pick % n }
 					stays = func() float64 { return who.come }
+					quits = func() float64 { return who.cancel }
 				} else {
 					connect, move = rng.Float64(), -1
 				}
@@ -1564,7 +1681,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 						wanted[fits[0]] += float64(t.Party)
 					}
 				}
-				idx, class, spill := []int{i}, "", false
+				idx, class, spill, gone := []int{i}, "", false, false
 				switch {
 				case crowded(i, t):
 					// The aircraft is full. The limits turned the traveller
@@ -1581,16 +1698,16 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 					var looked [2]bool
 					for _, j := range fits {
 						looked[1] = false
-						c, s := choose([]int{i, j}, t, looked[:])
+						c, s, g := choose([]int{i, j}, t, looked[:])
 						if c != "" {
-							idx, class = []int{i, j}, c
+							idx, class, gone = []int{i, j}, c, g
 							break
 						}
 						spill = spill || s
 					}
 				default:
 					var looked [1]bool
-					class, spill = choose(idx, t, looked[:])
+					class, spill, gone = choose(idx, t, looked[:])
 				}
 				if class == "" && spill {
 					// The carrier's limits turned the traveller away. The
@@ -1605,12 +1722,12 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 					if len(fits) > 0 {
 						to = flights[fits[0]].To
 					}
-					if idx, class = recapture(i, t, move, to); class != "" {
+					if idx, class, gone = recapture(i, t, move, to); class != "" && !gone {
 						recaptured[idx[0]] += t.Party
 						plan.Recaptured += t.Party
 					}
 				}
-				if class == "" {
+				if class == "" || gone {
 					continue // the traveller does not travel
 				}
 				legs := make([]world.Flight, len(idx))
@@ -1630,6 +1747,8 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 					return plan, err
 				}
 			}
+			// The flight leaves: every booking that is cancelled has been.
+			release(i, 0)
 			done[i] = true
 			continue
 		}
@@ -1700,6 +1819,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				r.Boarded, r.Denied, r.Spoiled = r.Boarded+moved, short-moved, max(spoiled-moved, 0)
 				r.Fares, r.Classes = int64(math.Round(legFares[i])), legClasses[i]
 				r.Spilled, r.Recaptured = spilled[i], recaptured[i]
+				r.Cancelled, r.Kept = dropped[i], int64(math.Round(keptBy[i]))
 				opts.Each(flights[i], r)
 			}
 		}
@@ -1711,6 +1831,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			if !opts.Remembered && !still {
 				c.cab.Record(c.log)
 				c.cab.Sold(c.book)
+				c.cab.Cancelled(c.onHand(), c.lost, c.taken)
 				if opts.Dry {
 					c.cab.Show(sold[i][comp], away[i][comp])
 				}
@@ -1808,6 +1929,69 @@ type cabinRM struct {
 	// floor is the least value of each class for nesting: its fare, or
 	// more than any value where the class has no fare here.
 	floor []float64
+	// The bookings that were cancelled before the day, by time frame.
+	// taken is those cancelled in the frame. lost is those that the
+	// cabin held when the frame began and that were cancelled in it or
+	// later.
+	lost, taken [rm.Frames]int
+}
+
+// hold is a booking on a flight that is cancelled before the day, while
+// it still holds its seats: the days before departure at which it is
+// cancelled, its cabin and seats, the time frame in which it was made,
+// and the place of the class that it is counted as, or -1.
+type hold struct {
+	at                 int
+	comp               string
+	party, frame, nest int
+}
+
+// hold takes the seats of a booking that is cancelled before the day.
+// The seats count against the limits until then. nest is as for sell.
+// The answer is the place of the class that the seats are counted as,
+// or -1 when the cabin does not sell the class.
+func (c *cabinRM) hold(frame int, class string, seats, nest int) int {
+	k, ok := c.at[class]
+	if !ok {
+		return -1
+	}
+	if nest < 0 || nest >= len(c.classes) {
+		nest = k
+	}
+	c.nest[frame][nest] += seats
+	c.held[nest] += seats
+	c.total[frame] += seats
+	return nest
+}
+
+// free gives back the seats that hold took.
+func (c *cabinRM) free(frame, nest, seats int) {
+	c.nest[frame][nest] -= seats
+	c.held[nest] -= seats
+	c.total[frame] -= seats
+}
+
+// cancelled writes a booking to the cabin's count of cancellations: it
+// was made in one time frame and is cancelled in until.
+func (c *cabinRM) cancelled(frame, until, seats int) {
+	c.taken[until] += seats
+	for g := frame + 1; g <= until; g++ {
+		c.lost[g] += seats
+	}
+}
+
+// onHand is the bookings that the cabin held when each time frame
+// began: those made before it that stay to the day, and those made
+// before it that are cancelled in it or later.
+func (c *cabinRM) onHand() (held [rm.Frames]int) {
+	stay := 0
+	for g := 0; g < rm.Frames; g++ {
+		held[g] = stay + c.lost[g]
+		for _, n := range c.book[g] {
+			stay += n
+		}
+	}
+	return held
 }
 
 // controls is how the cabin's classes are sold in a time frame, worked

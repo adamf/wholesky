@@ -122,6 +122,21 @@ type Cabin struct {
 	limitSeats int
 	// last is the last departure's bookings by time frame and class.
 	last [][]int
+	// gone is the cabin's record of the bookings that were cancelled
+	// before departure.
+	gone cancels
+}
+
+// cancels is a cabin's record of cancellations over its past
+// departures, by time frame. For each frame it holds the bookings that
+// the cabin held when the frame began, how many of those were cancelled
+// before departure, and the bookings that were cancelled in the frame.
+// The record is weighed down at each departure, as the record of who
+// came is.
+type cancels struct {
+	n                 int
+	weight            float64
+	held, lost, taken [Frames]float64
 }
 
 // Memory is every flight's record.
@@ -187,7 +202,7 @@ func (m *Memory) Cabin(key string, classes []string) *Cabin {
 		// The classes changed and the booking record starts again. Who
 		// came does not depend on the classes, and is kept.
 		old.mu.Lock()
-		c.shows, c.limit, c.limitSeats = old.shows, old.limit, old.limitSeats
+		c.shows, c.limit, c.limitSeats, c.gone = old.shows, old.limit, old.limitSeats, old.gone
 		old.mu.Unlock()
 	}
 	c.shows.Memory = m.Departures
@@ -283,6 +298,92 @@ func (c *Cabin) ShowRate(seats int) (mean, deviation float64, ok bool) {
 		deviation = least
 	}
 	return mean, deviation, true
+}
+
+// Cancelled adds a departure to the record of cancellations. For each
+// time frame, held is the bookings that the cabin held when the frame
+// began, lost is how many of those were cancelled before departure, and
+// taken is the bookings that were cancelled in the frame.
+func (c *Cabin) Cancelled(held, lost, taken [Frames]int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	memory := c.shows.Memory
+	if memory <= 0 {
+		memory = 26
+	}
+	keep := 1 - 2/(memory+1)
+	g := &c.gone
+	g.weight = g.weight*keep + 1
+	g.n++
+	for f := 0; f < Frames; f++ {
+		g.held[f] = g.held[f]*keep + float64(max(held[f], 0))
+		g.lost[f] = g.lost[f]*keep + float64(min(max(lost[f], 0), max(held[f], 0)))
+		g.taken[f] = g.taken[f]*keep + float64(max(taken[f], 0))
+	}
+}
+
+// Cancellations is the cabin's record of cancellations: for each time
+// frame, the bookings that are cancelled in it at a departure, as the
+// record weighs its departures.
+func (c *Cabin) Cancellations() []float64 {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	out := make([]float64, Frames)
+	if c.gone.weight > 0 {
+		for f := range out {
+			out[f] = c.gone.taken[f] / c.gone.weight
+		}
+	}
+	return out
+}
+
+// Staying is the share of the bookings that the cabin holds when a time
+// frame begins that it still holds at departure, from its record of
+// cancellations. A frame at whose start the record holds no booking has
+// 1. ok is false until the record holds Warm departures.
+func (c *Cabin) Staying(frame int) (share float64, ok bool) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	return c.staying(frame), c.gone.n >= Warm
+}
+
+func (c *Cabin) staying(frame int) float64 {
+	if frame < 0 || frame >= Frames || c.gone.held[frame] <= 0 {
+		return 1
+	}
+	return 1 - c.gone.lost[frame]/c.gone.held[frame]
+}
+
+// Profile is the bookings that a cabin of seats may hold in each time
+// frame, given the bookings that it may hold at departure. Some of the
+// bookings that the cabin holds in a frame are cancelled before
+// departure. The cabin may therefore hold more of them in the frame:
+// the limit at departure over the share that stays. It is the
+// overbooking profile of an airline. A limit is rounded down, and no
+// limit is more than Over above the seats. Until the record of
+// cancellations holds Warm departures, each frame has the limit at
+// departure.
+//
+// at says which frame limit is the limit of: Frames for the limit at
+// departure, or a frame for a limit that was set for that frame.
+func (c *Cabin) Profile(seats, limit, at int) (out [Frames]int) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	most := max(limit, seats+int(float64(seats)*Over))
+	base := c.staying(at)
+	for f := range out {
+		out[f] = limit
+		if c.gone.n < Warm || f == at {
+			continue
+		}
+		stay := c.staying(f)
+		if stay <= 0 {
+			out[f] = most
+			continue
+		}
+		out[f] = min(max(int(float64(limit)*base/stay+1e-9), limit), most)
+	}
+	return out
 }
 
 // Authorize sets how many bookings the cabin may hold for the booking
@@ -462,11 +563,15 @@ func (m *Memory) Save(path string) error {
 		b, err := c.h.MarshalBinary()
 		sh, _ := c.shows.MarshalBinary()
 		limit, limitSeats := c.limit, c.limitSeats
+		var gone *savedCancels
+		if g := c.gone; g.n > 0 {
+			gone = &savedCancels{N: g.n, Weight: g.weight, Held: g.held, Lost: g.lost, Taken: g.taken}
+		}
 		c.mu.Unlock()
 		if err != nil {
 			return err
 		}
-		if err := enc.Encode(saved{Key: k, Record: b, Shows: sh, Limit: limit, LimitSeats: limitSeats}); err != nil {
+		if err := enc.Encode(saved{Key: k, Record: b, Shows: sh, Limit: limit, LimitSeats: limitSeats, Cancels: gone}); err != nil {
 			return err
 		}
 	}
@@ -515,6 +620,16 @@ type saved struct {
 	Shows      []byte
 	Limit      int
 	LimitSeats int
+	// Cancels is the record of cancellations. A file written before it
+	// was kept has none.
+	Cancels *savedCancels
+}
+
+// savedCancels is a cabin's record of cancellations as a file holds it.
+type savedCancels struct {
+	N                 int
+	Weight            float64
+	Held, Lost, Taken [Frames]float64
 }
 
 // Load reads the records Save wrote. A file that is not there is an
@@ -560,6 +675,9 @@ func (m *Memory) Load(path string) error {
 				return fmt.Errorf("rm: %s: %w", s.Key, err)
 			}
 		}
+		if g := s.Cancels; g != nil {
+			c.gone = cancels{n: g.N, weight: g.Weight, held: g.Held, lost: g.Lost, taken: g.Taken}
+		}
 		cabins[s.Key] = c
 	}
 	trips := map[string]*Cabin{}
@@ -587,7 +705,8 @@ func (m *Memory) Load(path string) error {
 }
 
 // CopyOf is a memory that holds a copy of one carrier's records: each
-// flight's cabin with who came and its limit, and each whole trip. It
+// flight's cabin with who came, its cancellations and its limit, and
+// each whole trip. It
 // reads them as m does. What is added to the copy is not added to m, so
 // a trial sells days that a carrier learns from into a copy, and the
 // carrier's own records stay as they are.
@@ -640,7 +759,7 @@ func (c *Cabin) twin() (*Cabin, error) {
 	if err := h.UnmarshalBinary(b); err != nil {
 		return nil, err
 	}
-	out := &Cabin{h: h, shows: c.shows, limit: c.limit, limitSeats: c.limitSeats}
+	out := &Cabin{h: h, shows: c.shows, limit: c.limit, limitSeats: c.limitSeats, gone: c.gone}
 	if c.last != nil {
 		out.last = make([][]int, len(c.last))
 		for f := range c.last {

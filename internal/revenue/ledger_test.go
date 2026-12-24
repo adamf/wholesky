@@ -92,3 +92,41 @@ func TestLedgerCreditsLegsWithTheirShare(t *testing.T) {
 		t.Errorf("the agency after the cancellation: %+v", ag)
 	}
 }
+
+// The fare that a carrier kept of a booking that was cancelled before
+// the day is revenue of the leg, and no passenger flies for it.
+//
+// A record of 1 passenger puts 20,000 cents on DL100 from SEA. The
+// carrier kept 15,000 cents of a cancelled booking on the same leg, and
+// 4,000 on DL200 from ATL. The first leg has 35,000 cents and 1
+// passenger. The second has 4,000 and none. The ledger has 39,000 in
+// all, and Delta's account has 19,000 of kept fares and 1 ticket.
+func TestAFareKeptOfACancelledBookingIsRevenueOfTheLeg(t *testing.T) {
+	l := New()
+	l.Load(&pnr.PNR{
+		RecordLocator: "ABC123",
+		Passengers:    []pnr.Passenger{{Ref: 1, Surname: "ONE"}},
+		Segments:      []pnr.Segment{{Type: pnr.SegmentAir, Carrier: "DL", FlightNum: "0100", Board: "SEA", Off: "ATL", Seats: 1}},
+		Pricing:       &pnr.Pricing{Currency: "USD", Base: 20000, Total: 20000, Passengers: []pnr.PassengerPricing{{Ref: 1, Segments: []int64{20000}, Total: 20000}}},
+	})
+	l.Keep("dl", "0100", "SEA", 15000)
+	l.Keep("DL", "200", "ATL", 4000)
+	l.Keep("DL", "300", "ATL", 0)
+	first, second := Key("DL", "100", "SEA"), Key("DL", "200", "ATL")
+	if l.Sum([]string{first}) != 35000 || l.Sum([]string{second}) != 4000 || l.Total() != 39000 {
+		t.Errorf("the legs have %d and %d cents and the ledger %d; want 35000, 4000 and 39000", l.Sum([]string{first}), l.Sum([]string{second}), l.Total())
+	}
+	if l.Seats([]string{first}) != 1 || l.Seats([]string{second}) != 0 {
+		t.Errorf("the legs have %d and %d passengers; want 1 and 0", l.Seats([]string{first}), l.Seats([]string{second}))
+	}
+	if dl := l.AccountOf("DL"); dl.Forfeited != 19000 || dl.Tickets != 1 || dl.Flown != 20000 {
+		t.Errorf("Delta's account has %d cents of kept fares, %d tickets and %d flown; want 19000, 1 and 20000", dl.Forfeited, dl.Tickets, dl.Flown)
+	}
+	// Another machine's account is added whole.
+	var sum Account
+	sum.Merge(l.AccountOf("DL"))
+	sum.Merge(l.AccountOf("DL"))
+	if sum.Forfeited != 38000 {
+		t.Errorf("2 accounts with 19000 cents of kept fares each add up to %d", sum.Forfeited)
+	}
+}

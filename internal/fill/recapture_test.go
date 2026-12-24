@@ -15,9 +15,10 @@ import (
 
 // someone is a leisure traveller alone who books lead days out on the
 // carrier's own site and pays any fare, with the draw that decides how
-// far the traveller moves to another departure.
+// far the traveller moves to another departure. The traveller's trip is
+// over 1 leg. The traveller comes, and does not cancel.
 func someone(lead int, move float64) drawn {
-	return drawn{t: market.Traveller{Kind: market.Leisure, Party: 1, Lead: lead, Channel: market.Direct, Most: 1 << 40}, connect: 0.9, come: 0.99, move: move}
+	return drawn{t: market.Traveller{Kind: market.Leisure, Party: 1, Lead: lead, Channel: market.Direct, Most: 1 << 40}, connect: 0.9, come: 0.99, move: move, cancel: 0.99}
 }
 
 // people is n travellers of that kind who take no other departure.

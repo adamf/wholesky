@@ -153,6 +153,81 @@ func NoShow(class string) float64 {
 	return noShowRestricted
 }
 
+// The bookings that are cancelled before the day of departure. The
+// carrier gives back a fare that can be refunded, and keeps one that
+// cannot.
+//
+// On each day that a booking is held, it is cancelled with a
+// probability that the fare's rules set. Iliescu, Garrow and Parker
+// (Transportation Research Part B 42, 2008) fitted such a hazard to the
+// refunds and exchanges of tickets. They found it higher for a ticket
+// that was bought a short time ago and higher when the departure is
+// near. A later paper found that fewer tickets are cancelled when an
+// exchange costs a fee (Chiew, Daziano and Garrow, Transportation
+// Research Part A 96, 2017). One airline's tickets were cancelled at
+// 4.6 to 14.4 percent across its flights, and the tickets with no
+// refund least (Scott, a working paper). These were read in their
+// abstracts. A figure of 30 to 35 percent of the bookings of the 1990s
+// was found in a search result, and its source was not read. No source
+// that was read gives the hazard by fare and by day. The numbers here
+// are this world's, set by the fare's rules.
+// A full fare that is booked 10 days out is cancelled 3 times in 10. A
+// fare with a change fee that is booked 30 days out is cancelled 3
+// times in 100, and a fare that cannot be changed half as often.
+const (
+	// The probability on a day, for a fare that can be refunded, for one
+	// that can be changed for a fee, and for one that cannot be changed.
+	cancelFlexible = 0.017
+	cancelFee      = 0.00075
+	cancelFixed    = 0.000375
+	// The probability is twice that on the day of the booking and on the
+	// day after, and twice that from 7 days before departure.
+	cancelSoon = 1
+	cancelNear = 7
+)
+
+// CancelHazard is the probability that a booking in a class is
+// cancelled on a day on which it is still held. lead is the days before
+// departure on which it was booked, and days the days before departure
+// of the day in question.
+func CancelHazard(class string, lead, days int) float64 {
+	h := cancelFee
+	for _, s := range ladder {
+		if s.class == class {
+			switch {
+			case s.rule.Refundable:
+				h = cancelFlexible
+			case s.rule.NoChanges:
+				h = cancelFixed
+			}
+			break
+		}
+	}
+	if lead-days <= cancelSoon {
+		h *= 2
+	}
+	if days <= cancelNear {
+		h *= 2
+	}
+	return h
+}
+
+// Cancelled is the day on which a booking in a class is cancelled, in
+// days before departure. lead is the days before departure on which it
+// was booked, and u the booking's own draw from 0 to 1. ok is false for
+// a booking that is held to the day. A booking is cancelled on the first
+// day by which the probability of a cancellation is more than u.
+func Cancelled(class string, lead int, u float64) (days int, ok bool) {
+	held := 1.0
+	for d := max(lead, 0); d >= 0; d-- {
+		held *= 1 - CancelHazard(class, lead, d)
+		if 1-held > u {
+			return d, true
+		}
+	}
+	return 0, false
+}
+
 // Ladder is the booking classes in fare order, highest first, for the
 // revenue management ladder and for a seller choosing a cheaper class.
 func Ladder() []string {

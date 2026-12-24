@@ -1611,7 +1611,12 @@ func (s *Sim) fillDay(ctx context.Context) {
 	s.rev.mu.Lock()
 	s.rev.window = map[string]fill.Result{}
 	s.rev.mu.Unlock()
-	opts.Each = s.windowed
+	opts.Each = func(f world.Flight, r fill.Result) {
+		s.windowed(f, r)
+		// A booking that was cancelled in the window has no record. The
+		// fare that the carrier kept of it is revenue of the leg.
+		s.Ledger.Keep(f.Carrier, f.Number, f.From, r.Kept)
+	}
 	// The carriers' books are written side by side. The sink writes one
 	// carrier's records to that carrier's store, and the ledger and the
 	// progress count have their own locks.
