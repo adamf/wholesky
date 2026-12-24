@@ -719,7 +719,7 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 	var q, pads runwayQueue
 	q.init()
 	pads.init()
-	icy := p.icing(g)
+	icy := p.icing()
 	var gates gateRun
 	gates.init()
 	// taxiing is the arrival that waits for a gate, by its aircraft, and

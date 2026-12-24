@@ -18,9 +18,10 @@ import (
 // the rosters.
 //
 // Each day is built 2 times: with the airports and with none. The days
-// are a day with no weather, the day as the world draws it on 26 November
-// and on 23 January, and a day with snow over the busiest airport of the
-// north from 1400 for 4 hours that leaves 60 per cent of its rate. The
+// are a day with no weather, the day as the world draws it, and a day
+// with snow over the busiest airport from 1400 for 4 hours that leaves 60
+// per cent of its rate. The systems that the world draws say no kind, and
+// only the snow that is added puts de-icing in force. The
 // plan of a recorded day has no weather of its own: the snow is added to
 // it, as a seat adds weather to a day. The figures are in docs/noc.md.
 func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
@@ -37,9 +38,8 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 		t.Fatal(err)
 	}
 	autumn := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
-	winter := time.Date(2027, 1, 23, 0, 0, 0, 0, time.UTC)
 	if m.Replay != nil {
-		autumn, winter = m.Replay.Date, m.Replay.Date
+		autumn = m.Replay.Date
 	}
 	deps := map[string]int{}
 	for _, f := range m.Flights {
@@ -47,7 +47,7 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 	}
 	var busiest world.Airport
 	for _, a := range m.Airports {
-		if a.Lat >= dayplan.WinterLat && deps[a.IATA] > deps[busiest.IATA] {
+		if deps[a.IATA] > deps[busiest.IATA] {
 			busiest = a
 		}
 	}
@@ -58,8 +58,7 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 		opts dayplan.Options
 	}{
 		{"a day with no weather", autumn, dayplan.Options{Calm: true}},
-		{"the day as drawn on 26 November", autumn, dayplan.Options{}},
-		{"the day as drawn on 23 January", winter, dayplan.Options{}},
+		{"the day as drawn", autumn, dayplan.Options{}},
 		{"snow over " + busiest.IATA, autumn, dayplan.Options{Weather: snow}},
 	}
 	for _, d := range days {

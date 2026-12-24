@@ -369,7 +369,7 @@ type injectArgs struct {
 	Duration int     `json:"duration,omitempty" jsonschema:"minutes it lasts. fuel: the days in which the step fades by half, 120 when not given"`
 	Factor   float64 `json:"factor,omitempty" jsonschema:"weather: the share of the arrival rate kept, e.g. 0.5. fuel: the size of the step in the price, from -1.5 to 1.5: 0.4 is about half as much again"`
 	Rate     float64 `json:"rate,omitempty" jsonschema:"sickout: the share of crews calling in sick, e.g. 0.1"`
-	Wx       string  `json:"wx,omitempty" jsonschema:"weather: the kind of weather. snow or freezing rain puts de-icing in force at the airport. Another word, such as rain or fog, does not. With none, the date and the latitude of the airport say"`
+	Wx       string  `json:"wx,omitempty" jsonschema:"weather: the kind of weather. snow or freezing rain puts de-icing in force at the airport. Another word, such as rain or fog, does not, and neither does none"`
 }
 
 // newServer builds the MCP server over one world.
@@ -664,7 +664,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "weather", Description: "The weather systems and Network Manager regulations for the day: the airports with reduced rates, the times, the fraction of the normal rate, and the kind of each system when it says one. Snow or freezing rain puts de-icing in force at the airports under the system. A system with no kind brings snow to an airport 35 degrees or more from the equator in the 3 months of its winter."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "weather", Description: "The weather systems and Network Manager regulations for the day: the airports with reduced rates, the times, the fraction of the normal rate, and the kind of each system when it says one. Snow or freezing rain puts de-icing in force at the airports under the system. The systems that the world draws say no kind and bring neither: a day has de-icing only when somebody adds snow or freezing rain with inject (wx), or a forecast has it."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
 			out, err := s.call(ctx, "GET", "/dayplan.json", nil)
 			if err != nil {

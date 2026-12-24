@@ -51,8 +51,8 @@ type nocEvent struct {
 	RadiusKM float64 `json:"radius_km,omitempty"`
 	Rate     float64 `json:"rate,omitempty"`
 	// Wx is the kind of a weather event: snow and freezing rain put
-	// de-icing in force, another word does not, and with none the date
-	// and the latitude of each airport say (dayplan.Freezing).
+	// de-icing in force, and another word or none does not
+	// (dayplan.Freezing).
 	Wx     string `json:"wx,omitempty"`
 	Flight string `json:"flight,omitempty"`
 	Board  string `json:"board,omitempty"`

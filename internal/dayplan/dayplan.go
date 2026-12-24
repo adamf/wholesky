@@ -150,8 +150,8 @@ type Cell struct {
 	Airports []string `json:"airports"`
 	// Kind is the kind of weather that the system brings: KindSnow,
 	// KindFreezingRain, or another word for a system that brings neither.
-	// A system with no kind brings snow where the date and the latitude of
-	// an airport say so: see Freezing, in deice.go.
+	// A system that the world draws has no kind, and brings neither: see
+	// deice.go.
 	Kind string `json:"kind,omitempty"`
 }
 

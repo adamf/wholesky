@@ -263,8 +263,7 @@ var _ = dayplan.Key
 
 // A forecast says its kind of weather, and the event has it: freezing
 // rain and snow put de-icing in force, and the other kinds do not. A
-// group with no weather string is cloud, so the plan does not take its
-// kind from the date and the latitude.
+// group with no weather string is cloud.
 func TestAForecastSaysItsKindOfWeather(t *testing.T) {
 	str := func(s string) *string { return &s }
 	for wx, want := range map[string]string{
@@ -294,11 +293,10 @@ func TestAForecastSaysItsKindOfWeather(t *testing.T) {
 	if len(r.Cells) != 1 || r.Cells[0].Kind != dayplan.KindSnow {
 		t.Errorf("the play of a system of snow: %+v", r.Cells)
 	}
-	// The snow is of the forecast, and the cloud brings none in January at
-	// 42 degrees north.
+	// The snow is of the forecast, and the cloud brings none.
 	for i, want := range []bool{true, false} {
-		if got := dayplan.Freezing(sc.Events[i].Wx, day, 41.98); got != want {
-			t.Errorf("the event of %q in January at Chicago: de-icing %v, want %v", sc.Events[i].Wx, got, want)
+		if got := dayplan.Freezing(sc.Events[i].Wx); got != want {
+			t.Errorf("the event of %q: de-icing %v, want %v", sc.Events[i].Wx, got, want)
 		}
 	}
 }

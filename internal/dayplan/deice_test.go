@@ -25,63 +25,37 @@ func snow(from, to int, factor float64) []Cell {
 	return []Cell{{Name: "RWYS", Lat: 50, Lon: 8, RadiusKM: 50, Start: from, End: to, Factor: factor, Airports: []string{"RWY"}, Kind: KindSnow}}
 }
 
-// A system that says its kind brings snow or does not. A system with no
-// kind brings snow to an airport 35 degrees or more from the equator, in
-// the 3 months of that airport's winter.
-func TestWinterBringsSnowWhereTheDateAndTheLatitudeSay(t *testing.T) {
-	day := func(month time.Month, d int) time.Time { return time.Date(2027, month, d, 0, 0, 0, 0, time.UTC) }
-	for _, c := range []struct {
-		kind string
-		day  time.Time
-		lat  float64
-		want bool
-	}{
-		{KindSnow, day(time.July, 15), 0, true},
-		{KindFreezingRain, day(time.July, 15), 0, true},
-		{"rain", day(time.January, 15), 60, false},
-		{"thunderstorm", day(time.January, 15), 60, false},
-		{"", day(time.January, 15), 35, true},
-		{"", day(time.January, 15), 34.9, false},
-		{"", day(time.January, 15), -40, false},
-		{"", day(time.July, 15), -40, true},
-		{"", day(time.July, 15), -35, true},
-		{"", day(time.July, 15), -34.9, false},
-		{"", day(time.July, 15), 40, false},
-		{"", day(time.November, 30), 50, false},
-		{"", day(time.December, 1), 50, true},
-		{"", day(time.February, 28), 50, true},
-		{"", day(time.March, 1), 50, false},
-		{"", day(time.May, 31), -50, false},
-		{"", day(time.June, 1), -50, true},
-		{"", day(time.August, 31), -50, true},
-		{"", day(time.September, 1), -50, false},
-	} {
-		if got := Freezing(c.kind, c.day, c.lat); got != c.want {
-			t.Errorf("a system of kind %q on %s at %v degrees: %v, want %v", c.kind, c.day.Format("2 January"), c.lat, got, c.want)
+// Only a system that says snow or freezing rain puts de-icing in force. A
+// system of another kind does not, and neither does a system that says no
+// kind: the world draws its systems with no kind, and has no temperature.
+// The date and the place of the airport change nothing.
+//
+// 1 flight of 180 seats leaves RWY, at 50 degrees north, at 1000 on 15
+// January, under a system from 1000 to 1200. With snow or freezing rain it
+// is de-iced in 15 minutes. With rain, with a thunderstorm and with no
+// kind it is not.
+func TestOnlyASystemThatSaysSnowPutsDeIcingInForce(t *testing.T) {
+	january := time.Date(2027, time.January, 15, 0, 0, 0, 0, time.UTC)
+	for kind, want := range map[string]bool{KindSnow: true, KindFreezingRain: true, "rain": false, "thunderstorm": false, "cloud": false, "": false} {
+		if got := Freezing(kind); got != want {
+			t.Errorf("a system of the kind %q: %v, want %v", kind, got, want)
 		}
-	}
-	// The day's plan has the rule. A system with no kind over RWY, at 50
-	// degrees north, de-ices on 15 January and not on 26 November. A
-	// system that says rain does not in January.
-	m := iceWorld(600)
-	cell := snow(600, 720, 1)
-	cell[0].Kind = ""
-	if a := fates(BuildWith(m, day(time.January, 15), calm, Options{Weather: cell}), m)["1"]; a.DeIce != 15 || a.DeIced != 1 {
-		t.Errorf("a system with no kind over RWY in January brings snow: %+v", a)
-	}
-	if a := fates(BuildWith(m, testDay, calm, Options{Weather: cell}), m)["1"]; a.DeIce != 0 || a.DeIced != 0 {
-		t.Errorf("a system with no kind over RWY in November brings none: %+v", a)
-	}
-	cell[0].Kind = "rain"
-	if a := fates(BuildWith(m, day(time.January, 15), calm, Options{Weather: cell}), m)["1"]; a.DeIce != 0 {
-		t.Errorf("a system of rain brings no snow: %+v", a)
-	}
-	// An airport at 30 degrees has no snow in January under a system with
-	// no kind.
-	cell[0].Kind = ""
-	m.Airports[0].Lat = 30
-	if a := fates(BuildWith(m, day(time.January, 15), calm, Options{Weather: cell}), m)["1"]; a.DeIce != 0 {
-		t.Errorf("RWY at 30 degrees north has no snow: %+v", a)
+		for _, day := range []time.Time{january, testDay} {
+			m := iceWorld(600)
+			cell := snow(600, 720, 1)
+			cell[0].Kind = kind
+			p := BuildWith(m, day, calm, Options{Weather: cell})
+			a := fates(p, m)["1"]
+			if on, _ := p.DeIcing("RWY", 600); on != want {
+				t.Errorf("under a system of the kind %q on %s, de-icing in force is %v, want %v", kind, day.Format("2 January"), on, want)
+			}
+			if want && (a.DeIce != 15 || a.DeIced != 1 || a.DepDelay != 15) {
+				t.Errorf("under a system of the kind %q on %s, UA1 is de-iced in 15 minutes: %+v", kind, day.Format("2 January"), a)
+			}
+			if !want && (a.DeIce != 0 || a.DeIced != 0 || a.DepDelay != 0) {
+				t.Errorf("under a system of the kind %q on %s, UA1 is not de-iced: %+v", kind, day.Format("2 January"), a)
+			}
+		}
 	}
 }
 

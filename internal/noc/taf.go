@@ -155,8 +155,7 @@ func (g Group) Factor() float64 {
 // Wx is the kind of weather that a group forecasts, in the words of
 // dayplan.Cell.Kind: freezing rain or drizzle, snow, a thunderstorm, rain,
 // or cloud for a group whose weather string has none of these. A forecast
-// says its weather, so the plan does not take the kind from the date and
-// the latitude.
+// says its weather, and each event from a forecast has a kind.
 func (g Group) Wx() string {
 	wx := ""
 	if g.Weather != nil {

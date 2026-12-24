@@ -1,23 +1,19 @@
 package dayplan
 
-import (
-	"math"
-	"time"
-)
-
 // De-icing. In freezing weather with precipitation an aircraft is de-iced
 // before it leaves, and an airport de-ices a limited count of aircraft an
 // hour. The surface pass has that as a queue for the pads, before the
 // queue for the runway. docs/noc.md has the numbers and what is read from
 // a public page.
 //
-// When it is in force. A weather system says its kind (Cell.Kind). Snow
-// and freezing rain put de-icing in force at each airport under the
-// system for the hours of the system. A system of another kind does not.
-// A system that says no kind, which is each system that the world draws,
-// brings snow to an airport that is WinterLat degrees or more from the
-// equator, in the 3 months of that airport's winter (Freezing). The
-// world has no temperature.
+// When it is in force. A weather system can say its kind (Cell.Kind).
+// Snow and freezing rain put de-icing in force at each airport under the
+// system for the hours of the system. A system of another kind does not,
+// and neither does a system that says no kind. Each system that the world
+// draws says no kind: the world has no temperature and no record of a
+// climate, and a date and a latitude do not say where snow falls. A day
+// therefore has de-icing only when somebody adds snow or freezing rain to
+// it: a seat, a model, a forecast or a scenario.
 //
 // The pads. A departure that is ready asks for a pad. The pads take 1
 // aircraft each 60/rate minutes, in the order that the departures ask, as
@@ -47,9 +43,6 @@ const (
 	// put de-icing in force.
 	KindSnow         = "snow"
 	KindFreezingRain = "freezing rain"
-	// WinterLat is the least latitude, in degrees north or south, at which
-	// a system with no kind brings snow in the winter.
-	WinterLat = 35
 	// PadShare is the rate of an airport's pads as a share of the normal
 	// rate of its runway. A runway gives no less than RunwayFloor, so the
 	// pads of an airport de-ice no fewer than 10 aircraft an hour.
@@ -75,26 +68,9 @@ func DeIceTime(seats int) int {
 }
 
 // Freezing says a weather system of a kind brings precipitation that
-// freezes to an airport at a latitude, on a day.
-func Freezing(kind string, day time.Time, lat float64) bool {
-	switch kind {
-	case KindSnow, KindFreezingRain:
-		return true
-	case "":
-	default:
-		return false
-	}
-	if math.Abs(lat) < WinterLat {
-		return false
-	}
-	switch day.Month() {
-	case time.December, time.January, time.February:
-		return lat > 0
-	case time.June, time.July, time.August:
-		return lat < 0
-	}
-	return false
-}
+// freezes on an aircraft: snow or freezing rain. A system of another kind
+// does not, and neither does one that says no kind.
+func Freezing(kind string) bool { return kind == KindSnow || kind == KindFreezingRain }
 
 // padRate is the rate of an airport's pads, in aircraft an hour.
 func (g *ground) padRate(ap string) float64 {
@@ -104,16 +80,14 @@ func (g *ground) padRate(ap string) float64 {
 // icing is the hours in which de-icing is in force at each airport of the
 // day: the hours of the weather systems that bring snow or freezing rain
 // to it.
-func (p *Plan) icing(g *ground) map[string][][2]int {
+func (p *Plan) icing() map[string][][2]int {
 	var out map[string][][2]int
 	for i := range p.Weather {
 		c := &p.Weather[i]
+		if !Freezing(c.Kind) {
+			continue
+		}
 		for _, ap := range c.Airports {
-			// An airport that the schedule does not have is at no latitude:
-			// only a system that says its kind brings snow to it.
-			if !Freezing(c.Kind, p.Day, g.where[ap][0]) {
-				continue
-			}
 			if out == nil {
 				out = map[string][][2]int{}
 			}
@@ -144,7 +118,7 @@ func (p *Plan) DeIcing(iata string, at int) (inForce bool, rate float64) {
 	if p.gr == nil || p.noAirports {
 		return false, 0
 	}
-	return iced(p.icing(p.gr)[iata], at), p.gr.padRate(iata)
+	return iced(p.icing()[iata], at), p.gr.padRate(iata)
 }
 
 // iceRun is the de-icing of 1 departure as the surface pass works it.

@@ -104,12 +104,11 @@ func TestTheLoopLandsAFlightWithItsWaitForAGate(t *testing.T) {
 // The board, the turnaround and the operations centre show the gates and
 // the de-icing. Snow is added over the hub of the largest carrier for the
 // whole day, with the word that a seat types. Each departure of the hub
-// is de-iced, and each view has the plan's own figures. A flight is
-// de-iced where de-icing is in force when it is ready, and nowhere else:
-// in the winter the systems that the world draws bring snow to other
-// airports too. A flight that the plan has wait 7 minutes for a gate and
-// go to a remote stand has that on the board and in the operations
-// centre.
+// is de-iced, and each view has the plan's own figures. No flight is
+// de-iced at another airport, on any date: the systems that the world
+// draws say no kind, and bring no snow. A flight that the plan has wait 7
+// minutes for a gate and go to a remote stand has that on the board and
+// in the operations centre.
 func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 	s := bootWorld(t, Options{DecisionWindow: 3 * time.Second})
 	s.clock.Sync(time.Now(), 1, 0)
@@ -159,12 +158,13 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 		}
 		iced++
 		minutes += fate.DeIce
-		if f.From == hub {
-			hubIced++
-			hubMinutes += fate.DeIce
-			if fate.DeIced > 1 {
-				hubAgain++
-			}
+		if f.From != hub {
+			t.Errorf("%s leaves %s, where nobody added snow, and is de-iced: %+v", st.Flight, f.From, fate)
+		}
+		hubIced++
+		hubMinutes += fate.DeIce
+		if fate.DeIced > 1 {
+			hubAgain++
 		}
 		if !strings.Contains(st.Delay, "de-icing") {
 			t.Errorf("%s is de-iced in %d minutes, and the board says %q", st.Flight, fate.DeIce, st.Delay)
@@ -274,8 +274,8 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 		t.Errorf("the operations centre counts %d departures de-iced in %d minutes; the plan has %d in %d", noc.Day.DeIced, noc.Day.DeIceMin, iced, minutes)
 	}
 	normal, _ := s.fate.RunwayRate(hub, 1)
-	if want := (deiceSignal{Airport: hub, Rate: normal / 2, InForce: true, Flights: hubIced, Minutes: hubMinutes, Again: hubAgain}); len(noc.DeIcing) == 0 || noc.DeIcing[0] != want {
-		t.Errorf("the hub has the most minutes of de-icing, %+v: %+v", want, noc.DeIcing)
+	if want := (deiceSignal{Airport: hub, Rate: normal / 2, InForce: true, Flights: hubIced, Minutes: hubMinutes, Again: hubAgain}); len(noc.DeIcing) != 1 || noc.DeIcing[0] != want {
+		t.Errorf("the hub is the 1 airport with de-icing, %+v: %+v", want, noc.DeIcing)
 	}
 	if noc.Day.GateWaits < 1 || noc.Day.GateWaitMin < 7 || noc.Day.RemoteStands < 1 {
 		t.Errorf("the operations centre counts %d arrivals that wait %d minutes for a gate, and %d at a remote stand", noc.Day.GateWaits, noc.Day.GateWaitMin, noc.Day.RemoteStands)

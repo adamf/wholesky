@@ -817,13 +817,13 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   later, and its wait at the runway is of a later minute than its own.
   On a day of the compiled sky, 1 such pair of flights was seen. This
   was so before a crew could change aircraft.
-- **Snow follows the date and the latitude.** The world has no
-  temperature. A weather system that says no kind brings snow to each
-  airport 35 degrees or more from the equator in the 3 months of its
-  winter, and to no other airport. San Francisco and Lisbon have snow in
-  January that they do not have. The times of a de-icing, the rate of
-  the pads and the holdover time are the world's numbers: no public
-  figure for them was read. See "De-icing" in [noc.md](noc.md).
+- **The world's own weather brings no snow.** The world has no
+  temperature and no record of a climate. Each weather system that the
+  world draws says no kind, and a day has de-icing only when a seat, a
+  model, a forecast or a scenario adds snow or freezing rain. The times
+  of a de-icing, the rate of the pads and the holdover time are the
+  world's numbers: no public figure for them was read. See "De-icing" in
+  [noc.md](noc.md).
 - **A carrier's gates are 1 group.** A gate has no size and no terminal,
   and 2 carriers share none. The count of the gates is from the
   schedule, with a margin that is the world's number. The aircraft of a

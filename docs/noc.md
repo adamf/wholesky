@@ -1468,17 +1468,15 @@ system can now say its kind (`kind`).
 - Snow and freezing rain put de-icing in force at each airport under the
   system, for the hours of the system.
 - A system of another kind does not: rain, a thunderstorm or fog.
-- A system that says no kind brings snow to an airport that is 35
-  degrees or more from the equator, in the 3 months of that airport's
-  winter. Those are December to February in the north, and June to
-  August in the south. Each system that the world draws says no kind.
+- A system that says no kind does not.
 
-The world has no temperature. The rule of the date and the latitude is
-the world's, and it is coarse. It gives snow to San Francisco and to
-Lisbon in January, and none to an airport in the mountains that is
-nearer the equator. A real forecast says its weather, so an event from a
-forecast has its kind: snow, freezing rain, a thunderstorm, rain, or
-cloud. A seat or a model that adds weather can say the kind (`wx`).
+Each system that the world draws says no kind. The world has no
+temperature and no record of a climate, and a date and a latitude do not
+say where snow falls. A day of the world therefore has no de-icing until
+somebody adds winter weather to it. A seat, a model or the operator adds
+an event with its kind (`wx`). A real forecast says its weather, so an
+event from a forecast has its kind: snow, freezing rain, a thunderstorm,
+rain, or cloud. An event of a scenario can say its kind too.
 
 **The pads.** A departure that is ready asks for a pad. The pads take 1
 aircraft each 60/rate minutes, in the order that the departures ask, as
@@ -1530,11 +1528,11 @@ no more than 3 times, and then takes off after the wait that it has.
 The limit is there so that no fault in a rule can keep the pass from its
 end.
 
-The pads are slower than the runway in most weather. A system that the
-world draws leaves a runway 50 to 75 per cent of its rate, and the pads
-take 50 per cent. The aircraft that come off the pads then find a short
-queue, and few are de-iced again. A storm that leaves the runway less
-than the pads take makes a queue behind the pads, and aircraft go back.
+The pads take half of the runway's normal rate. Under snow that leaves
+the runway more than half of its rate, the pads are slower than the
+runway. The aircraft that come off the pads then find a short queue, and
+few are de-iced again. Snow that leaves the runway less than the pads
+take makes a queue behind the pads, and aircraft go back.
 
 **What is ready is ready.** A flight that was ready before the present
 keeps the de-icing that it has, and the pad is taken for it. Snow that
@@ -1753,26 +1751,25 @@ flight has a wait beyond its record, and no night rule stops a flight.
 **The gates and the de-icing.** The whole sky again, built with no
 rosters, with the airports and with none
 (`TestWhatTheGatesAndTheDeIcingCostADayOnAWorld`, 24 December 2026). The
-first row is the plan before it had gates. The snow over Beijing falls
-from 1400 to 1800 and leaves 60 per cent of the rate.
+first row is the plan before it had gates. The world's own systems say
+no kind and bring no snow. The snow over Beijing is added to the day: it
+falls from 1400 to 1800 and leaves 60 per cent of the rate.
 
 | Day | Land within 15 minutes | Mean delay in | Cancelled | Arrivals that wait for a gate | Departures de-iced |
 | --- | --- | --- | --- | --- | --- |
 | No weather, before the gates | 77.96% | 13.34 min | 160 | | |
 | No weather | 77.94% | 13.35 min | 161 | 124, 816 min | 0 |
-| As drawn on 26 November, 4 systems | 76.04% | 14.80 min | 173 | 138, 920 min | 0 |
-| As drawn on 23 January, 4 systems | 75.96% | 15.04 min | 207 | 203, 2,364 min | 336, 12,961 min |
-| Snow over Beijing | 77.46% | 13.78 min | 164 | 191, 1,803 min | 207, 18,825 min |
+| As drawn, 4 systems | 76.04% | 14.80 min | 173 | 138, 920 min | 0 |
+| Snow added over Beijing | 77.46% | 13.78 min | 164 | 191, 1,803 min | 207, 18,825 min |
 
 On the day with no weather, 124 of 103,527 arrivals wait for a gate, the
-longest for 60 minutes, and the desk sends 1 to a remote stand. The 4
-systems of 23 January are over Miami, Mumbai, Zhengzhou and Charlotte.
-By the rule of the date and the latitude, 20 of the 69 airports under
-them have snow. The longest de-icing is 194 minutes there, and 273
-minutes in the snow over Beijing. 207 departures ask for the pads of
-Beijing in those 4 hours, and the pads take half of the runway's normal
-rate. No departure is de-iced a second time on these days. The runways
-under those systems give no less than the pads take.
+longest for 60 minutes, and the desk sends 1 to a remote stand. In the
+snow over Beijing 207 departures ask for the pads in the 4 hours, and
+the pads take half of the runway's normal rate. The longest de-icing is
+273 minutes. 191 arrivals of the day wait for a gate, where 124 wait on
+the day with no weather: the aircraft that are de-iced keep their gates.
+No departure is de-iced a second time. The runway keeps 60 per cent of
+its rate, which is more than the pads take.
 
 The schedule gives 21,357 gates to 6,211 pairs of a carrier and an
 airport. 2,760 of the pairs have 2 gates, for 1 aircraft at a time. The
@@ -1893,9 +1890,12 @@ laptop.
   and the first departure and the last arrival of an aircraft take none.
 - A seat's choice for an arrival that waits for a gate, and a departure
   that the desk holds so that a gate is free.
-- A temperature. De-icing follows the kind of a weather system, or the
-  date and the latitude. The fluid has no type and no cost on the
-  scorecard, and `cmd/skynoc` has no flag for the kind of weather.
+- Winter weather of the world's own. The systems that the world draws
+  say no kind, so a day has no de-icing unless somebody adds snow or
+  freezing rain. A kind for a drawn system needs a source for the
+  climate of each airport, and the world has none.
+- A temperature, a type of fluid, and a cost of de-icing on the
+  scorecard. `cmd/skynoc` has no flag for the kind of weather.
 - A swap between 2 types, with the cabin sold on one and flown on the
   other.
 - Monthly guarantees, line value and overtime above it.
