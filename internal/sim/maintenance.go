@@ -50,6 +50,9 @@ func dueWords(c dayplan.Check) string {
 	switch {
 	case c.Overdue:
 		return "over its limit: it does not fly"
+	case c.Left < 0:
+		// A recorded day holds no aircraft: the record flew it.
+		return "past its limit, and the recorded day flies it"
 	case c.Left == 0:
 		return "in the night to come"
 	case c.Left == 1:

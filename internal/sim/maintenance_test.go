@@ -353,3 +353,25 @@ func TestAnAircraftWithACheckInTheNightIsNotDue(t *testing.T) {
 		t.Fatalf("these checks are due: %+v", due)
 	}
 }
+
+// The words for when an aircraft must have its check. An aircraft with 2
+// days left has 3 nights. A recorded day holds no aircraft, so an aircraft
+// of such a day can be past its limit and fly: the words say so, and do
+// not count the nights below 0.
+func TestTheWordsForWhenACheckIsDue(t *testing.T) {
+	for _, c := range []struct {
+		check dayplan.Check
+		want  string
+	}{
+		{dayplan.Check{Left: -1, Overdue: true}, "over its limit: it does not fly"},
+		{dayplan.Check{Left: -1}, "past its limit, and the recorded day flies it"},
+		{dayplan.Check{Left: -3}, "past its limit, and the recorded day flies it"},
+		{dayplan.Check{Left: 0}, "in the night to come"},
+		{dayplan.Check{Left: 1}, "in the night to come or in the next night"},
+		{dayplan.Check{Left: 2}, "in 3 nights at the latest"},
+	} {
+		if got := dueWords(c.check); got != c.want {
+			t.Errorf("an aircraft with %d days left, over its limit %v: %q, want %q", c.check.Left, c.check.Overdue, got, c.want)
+		}
+	}
+}

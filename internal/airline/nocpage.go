@@ -185,6 +185,7 @@ function shown() {
 function checkWords(a) {
   if (a.overdue) return "over its limit: it does not fly";
   if (a.check_tonight) return "tonight at " + a.check_tonight;
+  if (a.days_left < 0) return "past its limit, and the recorded day flies it";
   if (a.days_left === 0) return "due tonight, and the day gives none";
   return "due in " + (a.days_left + 1) + " nights";
 }

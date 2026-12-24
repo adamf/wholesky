@@ -558,6 +558,16 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 		if o.Tail == tail || o.Type != mine.Type || c.Left < 1 {
 			continue
 		}
+		// An aircraft that can fly the next day takes no night from one
+		// that is as near its limit. The other would then be due, and
+		// would take the night back when the desk next looks: on 24
+		// December 2026 a world on the recorded day had 2 aircraft of
+		// United take 1 night at Los Angeles from each other each hour.
+		// The aircraft waits a day, and then takes the night of any
+		// aircraft that can fly the day after.
+		if state[tail].Left >= 1 && c.Left < RouteAhead {
+			continue
+		}
 		theirs := stands(o)
 		// The night that the aircraft has when it ends the day of the other.
 		last := theirs[len(theirs)-1]

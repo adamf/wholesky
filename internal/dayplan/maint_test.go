@@ -303,6 +303,79 @@ func TestASwapTakesAnAircraftToItsCheck(t *testing.T) {
 	}
 }
 
+// An aircraft that can fly the next day takes no night from one that is as
+// near its limit.
+//
+// N1 flies UA1 ORD-BOS 1300-1500 and UA2 BOS-ORD 1900-2100, and has the
+// night at Chicago, 16 hours. N2 flies UA11 DEN-BOS 1100-1430 and UA12
+// BOS-DEN 1600-2000, and its line gives no check. The 2 are at Boston from
+// 1500 to 1600.
+//
+// Each has flown 2 days, and N1 came to Chicago at 0800, 5 hours before
+// its first leg: it had no check in the night. Each can fly this day and
+// the next. A swap would give N2 the night at Chicago and leave N1 with
+// none, 1 day from its limit: N1 would take the night back when the desk
+// next looked, and N2 after it. The plan finds no swap for N2. On the next
+// day N1 has had its check and N2 is on its last day: N2 takes the night
+// of N1, and N1 does not take it back.
+//
+// With N1 at 1 day, N2 takes the night on the first day: N1 can then fly
+// 2 days more. With N2 at 3 days and N1 at 2, N2 is on its last day and
+// takes the night: N1 can fly the next day, and the desk finds it a check
+// then.
+func TestAnAircraftTakesNoNightFromOneAsNearItsLimit(t *testing.T) {
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg738("0001", "ORD", "BOS", 13*60, 15*60, "N1"),
+		leg738("0002", "BOS", "ORD", 19*60, 21*60, "N1"),
+		leg738("0011", "DEN", "BOS", 11*60, 14*60+30, "N2"),
+		leg738("0012", "BOS", "DEN", 16*60, 20*60, "N2"),
+	}}
+	start := func(n1, n2 int) Options {
+		return Options{Calm: true, Checks: map[string]CheckState{
+			"UA/N1": {Days: n1, Since: 8 * 60},
+			"UA/N2": {Days: n2, Since: 20*60 - 24*60},
+		}}
+	}
+	p := BuildWith(m, testDay, onTime, start(2, 2))
+	if c, want := checkOfTail(t, p, m, "N1"), (Check{Tail: "N1", Days: 2, Left: 1, Tonight: "ORD"}); c != want {
+		t.Fatalf("the check of N1 is %+v, want %+v", c, want)
+	}
+	if c, want := checkOfTail(t, p, m, "N2"), (Check{Tail: "N2", Days: 2, Left: 1}); c != want {
+		t.Fatalf("the check of N2 is %+v, want %+v", c, want)
+	}
+	if r, _, ok := p.RouteToCheck(m, "UA", "N2", 0, true); ok {
+		t.Fatalf("N2 can fly the next day, and took the night of N1, which is as near its limit: %+v", r)
+	}
+	// The next day: N1 had its check, and N2 is on its last day.
+	p.Rebuild(m, onTime)
+	if c, want := checkOfTail(t, p, m, "N2"), (Check{Tail: "N2", Days: 3}); c != want {
+		t.Fatalf("the check of N2 on the next day is %+v, want %+v", c, want)
+	}
+	want := Routing{Tail: "N2", With: "N1", At: "BOS", From: 16 * 60, Night: "ORD"}
+	if r, _, ok := p.RouteToCheck(m, "UA", "N2", 0, true); !ok || r != want {
+		t.Fatalf("on its last day N2 finds %+v %v, want %+v", r, ok, want)
+	}
+	if r, _, ok := p.RouteToCheck(m, "UA", "N1", 0, true); ok {
+		t.Fatalf("N1 took the night back on the same day: %+v", r)
+	}
+
+	p = BuildWith(m, testDay, onTime, start(1, 2))
+	if r, _, ok := p.RouteToCheck(m, "UA", "N2", 0, true); !ok || r != want {
+		t.Fatalf("with N1 at 1 day N2 finds %+v %v, want %+v", r, ok, want)
+	}
+	if c, want := checkOfTail(t, p, m, "N1"), (Check{Tail: "N1", Days: 1, Left: 2}); c != want {
+		t.Fatalf("the check of N1 after the swap is %+v, want %+v", c, want)
+	}
+
+	p = BuildWith(m, testDay, onTime, start(2, 3))
+	if r, _, ok := p.RouteToCheck(m, "UA", "N2", 0, true); !ok || r != want {
+		t.Fatalf("on its last day, with N1 at 2 days, N2 finds %+v %v, want %+v", r, ok, want)
+	}
+	if c, want := checkOfTail(t, p, m, "N1"), (Check{Tail: "N1", Days: 2, Left: 1}); c != want {
+		t.Fatalf("the check of N1 after that swap is %+v, want %+v", c, want)
+	}
+}
+
 // The plan keeps no swap that makes the day worse or that takes the check
 // from an aircraft that needs it.
 //
