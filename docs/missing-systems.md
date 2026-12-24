@@ -204,7 +204,8 @@ transcribed and tested value by value. So are the flight attendant rules
 of §121.467 and §121.391. Every tail's rotation is cut into duties as
 scheduled, and 2 crews change aircraft with each other where both
 aircraft are on the ground together. A leg waits for a crew that comes
-off a late flight of another aircraft. Every carrier has a roster of named captains, first officers
+off a late flight of another aircraft. Where that crew does not come or
+is more than 90 minutes late, each of the 2 crews keeps its aircraft. Every carrier has a roster of named captains, first officers
 and flight attendants by crew base and fleet. The roster staffs each
 duty with members who are legal for it against their own records of the
 last 28 days. Each duty is checked again with the day's delays. A pilot

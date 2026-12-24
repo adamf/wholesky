@@ -715,6 +715,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **The roster cut its own duties.** The roster was sized from a cut of
   each aircraft's day that it made itself, by the plan's rule. It is now
   sized from the duties that the plan cuts (`dayplan.Duties`).
+- **The desk did not move a crew in the day.** A leg whose crew did not
+  come from the other aircraft, or was more than 90 minutes late, had a
+  reserve, a wait or a cancellation. The crew that had come in on the
+  leg's aircraft sat at the station, because its own next aircraft was
+  absent or late. The desk now has each of the 2 crews keep its
+  aircraft, where the crew at the station can fly the leg within its
+  limits. See "The crew that keeps its aircraft" in [noc.md](noc.md),
+  with the figures of 14 days.
+- **The airports worked a flight once.** The airports work the flights
+  in the order of time, and a change passed only to later flights. A
+  crew that keeps its aircraft gives a leg an earlier time than the
+  flight that changed it. When a new wait at a runway does that, the
+  airports begin again from the day as it stands.
 
 - **A flight that landed at another airport let its passengers go
   there.** The world sent the diversion message and had the aircraft at
@@ -746,6 +759,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   airline's schedule leaves room before a ban, and has fewer. The fix is
   in the compiler, and it changes the compiled sky. The recorded day
   is not changed: its flights are planned as they flew.
+- **A night rule can put a flight out of the airports' order.** The
+  airports work the flights in the order of time. Where the desk cancels
+  a flight for a night rule, another flight can then have an earlier
+  time: a swap gave 1 aircraft both flights, and the aircraft is now
+  free. The airports work that flight next, after flights that left
+  later, and its wait at the runway is of a later minute than its own.
+  On a day of the compiled sky, 1 such pair of flights was seen. This
+  was so before a crew could change aircraft.
 - **The bags of a flight that lands at another airport are not
   worked.** The passengers are carried on to their own airport. The bag
   office there does not work the flight, so a bag that the flight left
@@ -821,9 +842,17 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **The pilots and the cabin crew change aircraft together.** At an
   airline they have separate pairings, and a late cabin crew holds a
   flight whose pilots are there.
-- **The desk does not move a crew in the day.** A leg whose crew is late
-  waits, takes a reserve or is cancelled. The desk does not give it the
-  crew of a later leg that is at the station, which an airline does.
+- **The desk moves only the 2 crews of a change.** Where a crew does not
+  come or is more than 90 minutes late, each of the 2 crews keeps its
+  aircraft. The desk does not give the leg to a third crew that is at
+  the station with a later leg, which an airline also does. A crew whose
+  own legs did not leave the station does not keep its aircraft either:
+  its last leg did not fly, and the plan takes it as a crew that did not
+  come in on the aircraft.
+- **A member's page lists the legs of the duty as scheduled.** A crew
+  that kept its aircraft did not fly the legs that the list has on the
+  other aircraft. The limits on the page and the member's record are
+  from the legs that the crew flew.
 - **The roster keeps 1 record of a duty for all its members.** A reserve
   and the member that it relieved both have the duty as the plan last
   described it to the roster, and neither has only the legs that it
