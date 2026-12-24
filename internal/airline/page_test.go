@@ -3,8 +3,13 @@ package airline
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -189,6 +194,42 @@ func TestTheRevenueDesksTrialsMayLearn(t *testing.T) {
 	} {
 		if !strings.Contains(body, want) {
 			t.Errorf("the desk's page lacks %q", want)
+		}
+	}
+}
+
+// The pages' scripts parse. A page is a Go string with its script in it,
+// and a slip in the script leaves a page that loads and does nothing. Each
+// script of the Airline tab, the operations centre and the revenue desk is
+// given to node to parse. The test is skipped where node is not installed.
+func TestThePagesScriptsParse(t *testing.T) {
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	s := &Server{}
+	mux := http.NewServeMux()
+	s.Routes(mux)
+	script := regexp.MustCompile(`(?s)<script>(.*?)</script>`)
+	for _, p := range []string{"/ops/", "/ops/UA", "/noc/UA", "/rm/UA", "/replay/UA"} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		if rec.Code != http.StatusOK {
+			t.Errorf("GET %s: %d", p, rec.Code)
+			continue
+		}
+		found := script.FindAllStringSubmatch(rec.Body.String(), -1)
+		if len(found) == 0 {
+			t.Errorf("GET %s has no script", p)
+		}
+		for i, m := range found {
+			file := filepath.Join(t.TempDir(), fmt.Sprintf("page%d.js", i))
+			if err := os.WriteFile(file, []byte(m[1]), 0o600); err != nil {
+				t.Fatal(err)
+			}
+			if out, err := exec.Command(node, "--check", file).CombinedOutput(); err != nil {
+				t.Errorf("script %d of %s does not parse: %s", i, p, out)
+			}
 		}
 	}
 }

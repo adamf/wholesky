@@ -3,9 +3,11 @@ package sim
 import (
 	"context"
 	"encoding/json"
+	"github.com/adamf/wholesky/internal/fill"
 	"io"
 	"log/slog"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -388,3 +390,33 @@ func TestTheRevenueDeskFromTheLeversToTheNextWindow(t *testing.T) {
 }
 
 func ptrTo[T any](v T) *T { return &v }
+
+// A window is the sum of its flights, and a day's average of several days.
+// 2 flights: 150 and 100 seats, 140 and 90 booked for 2,800,000 and
+// 1,350,000 cents, 6 and 2 seats cancelled with 90,000 and 0 cents kept, 9
+// and 3 travellers turned away, 4 and 1 recaptured. The sum is 250 seats,
+// 230 booked, 4,150,000 cents, 8 cancelled, 90,000 kept, 12 turned away and
+// 5 recaptured. The same 2 flights on each of 2 days is twice that, and its
+// average for a day is the sum again. 200 fly from 250 seats: 0.8 of the
+// seats. The fare for a booking is 4,150,000 / 230 = 18,043.48 cents.
+func TestAWindowSumsItsFlightsAndAveragesItsDays(t *testing.T) {
+	a := fill.Result{Seats: 150, Limit: 160, Booked: 140, Fares: 2_800_000, Cancelled: 6, Kept: 90_000, NoShows: 12, Boarded: 128, Denied: 0, Spoiled: 3, Spilled: 9, Recaptured: 4, Classes: map[string]int{"Y": 100, "Q": 40}}
+	b := fill.Result{Seats: 100, Limit: 104, Booked: 90, Fares: 1_350_000, Cancelled: 2, Kept: 0, NoShows: 18, Boarded: 72, Denied: 1, Spoiled: 0, Spilled: 3, Recaptured: 1, Classes: map[string]int{"Y": 90}}
+	var day RevWindow
+	day.add(a)
+	day.add(b)
+	day.rates()
+	want := RevWindow{Flights: 2, Seats: 250, Limit: 264, Booked: 230, Fares: 4_150_000, NoShows: 30, Boarded: 200, Denied: 1, Spoiled: 3,
+		LoadFactor: 0.8, Yield: 4_150_000.0 / 230, Classes: map[string]int{"Y": 190, "Q": 40}, Cancelled: 8, Kept: 90_000, Spilled: 12, Recaptured: 5}
+	if !reflect.DeepEqual(day, want) {
+		t.Errorf("the window of 2 flights is\n%+v, want\n%+v", day, want)
+	}
+	var two RevWindow
+	for range 2 {
+		two.add(a)
+		two.add(b)
+	}
+	if got := two.perDay(2); !reflect.DeepEqual(got, want) {
+		t.Errorf("the day's average of 2 such days is\n%+v, want\n%+v", got, want)
+	}
+}

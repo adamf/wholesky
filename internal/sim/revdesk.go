@@ -363,18 +363,48 @@ type RevWindow struct {
 	LoadFactor float64        `json:"load_factor"`
 	Yield      float64        `json:"yield"`
 	Classes    map[string]int `json:"classes,omitempty"`
+	// Cancelled is the seats of the bookings that were cancelled before
+	// the day: they are not in Booked. Kept is the fares of those
+	// bookings that the carrier did not give back, in cents: it is in
+	// Fares.
+	Cancelled int   `json:"cancelled"`
+	Kept      int64 `json:"kept"`
+	// Spilled is the travellers whom the flights' limits turned away, and
+	// Recaptured the passengers booked whom another departure of the
+	// carrier had turned away: they are in Booked.
+	Spilled    int `json:"spilled"`
+	Recaptured int `json:"recaptured"`
 }
 
 func (w *RevWindow) add(r fill.Result) {
 	w.Flights++
 	w.Seats, w.Limit, w.Booked, w.Fares = w.Seats+r.Seats, w.Limit+r.Limit, w.Booked+r.Booked, w.Fares+r.Fares
 	w.NoShows, w.Boarded, w.Denied, w.Spoiled = w.NoShows+r.NoShows, w.Boarded+r.Boarded, w.Denied+r.Denied, w.Spoiled+r.Spoiled
+	w.Cancelled, w.Kept, w.Spilled, w.Recaptured = w.Cancelled+r.Cancelled, w.Kept+r.Kept, w.Spilled+r.Spilled, w.Recaptured+r.Recaptured
 	if w.Classes == nil {
 		w.Classes = map[string]int{}
 	}
 	for c, n := range r.Classes {
 		w.Classes[c] += n
 	}
+}
+
+// perDay is a window of n days as a day's average. The rates are of all
+// the days together, and not of the rounded averages.
+func (w RevWindow) perDay(n int) RevWindow {
+	out := RevWindow{Flights: w.Flights / n, Seats: w.Seats / n, Limit: w.Limit / n, Booked: w.Booked / n, Fares: w.Fares / int64(n),
+		NoShows: w.NoShows / n, Boarded: w.Boarded / n, Denied: w.Denied / n, Spoiled: w.Spoiled / n, Classes: map[string]int{},
+		Cancelled: w.Cancelled / n, Kept: w.Kept / int64(n), Spilled: w.Spilled / n, Recaptured: w.Recaptured / n}
+	for c, k := range w.Classes {
+		out.Classes[c] = k / n
+	}
+	if w.Seats > 0 {
+		out.LoadFactor = float64(w.Boarded) / float64(w.Seats)
+	}
+	if w.Booked > 0 {
+		out.Yield = float64(w.Fares) / float64(w.Booked)
+	}
+	return out
 }
 
 func (w *RevWindow) rates() {
@@ -1085,23 +1115,7 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 	if e2 != nil {
 		return nil, e2
 	}
-	perDay := func(w RevWindow) RevWindow {
-		n := days
-		out := RevWindow{Flights: w.Flights / n, Seats: w.Seats / n, Limit: w.Limit / n, Booked: w.Booked / n, Fares: w.Fares / int64(n),
-			NoShows: w.NoShows / n, Boarded: w.Boarded / n, Denied: w.Denied / n, Spoiled: w.Spoiled / n, Classes: map[string]int{}}
-		for c, k := range w.Classes {
-			out.Classes[c] = k / n
-		}
-		// The rates are of all the days together, not of the rounded
-		// averages.
-		if w.Seats > 0 {
-			out.LoadFactor = float64(w.Boarded) / float64(w.Seats)
-		}
-		if w.Booked > 0 {
-			out.Yield = float64(w.Fares) / float64(w.Booked)
-		}
-		return out
-	}
+	perDay := func(w RevWindow) RevWindow { return w.perDay(days) }
 	diff := func(x, y []float64) RevDelta {
 		var d []float64
 		var base float64

@@ -112,6 +112,9 @@ type Reaccommodated struct {
 	Moved  int            `json:"moved"`
 	ByKind map[string]int `json:"by_kind,omitempty"`
 	Left   int            `json:"left"`
+	// Reissued is the bookings whose tickets were reissued for the
+	// flights that they now hold.
+	Reissued int `json:"reissued"`
 	// List is each booking, the ones left behind first.
 	List []Moved `json:"list,omitempty"`
 }
@@ -500,9 +503,12 @@ func (t *Tenant) reachable(r *reaccom, rt irops.Routing) bool {
 // tally counts a flight's bookings by what became of them, and orders
 // the list: the parties left behind first, then the largest.
 func (fl *reaccomFlight) tally() {
-	fl.Moved, fl.Left, fl.ByKind = 0, 0, map[string]int{}
+	fl.Moved, fl.Left, fl.Reissued, fl.ByKind = 0, 0, 0, map[string]int{}
 	fl.List = fl.List[:0]
 	for _, m := range fl.by {
+		if m.Reissued {
+			fl.Reissued++
+		}
 		if m.Left != "" {
 			fl.Left += m.Seats
 		} else {

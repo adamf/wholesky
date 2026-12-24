@@ -434,6 +434,14 @@ func TestTheCarrierReissuesTheTicketOfAPassengerItMoves(t *testing.T) {
 	if n := s.Exchanged.Load(); n != 3 {
 		t.Errorf("the world counts %d reissues after the first pass, want 3: 1 for each booking that was moved", n)
 	}
+	// The seat reads the same count: 3 bookings of the flight, and 3 in
+	// the day's sum.
+	if r.Reissued != 3 {
+		t.Errorf("the flight's record counts %d bookings reissued, want 3", r.Reissued)
+	}
+	if v, ok := w.Reaccommodation("BA", "", ""); !ok || v.(reaccomView).Reissued != 3 {
+		t.Errorf("the seat's view of the day counts %+v bookings reissued, want 3", v)
+	}
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "reaccommodate", Flight: "BA0100", Board: "XAA", Policy: "any"}); err != nil {
 		t.Fatal(err)
 	}
@@ -445,6 +453,11 @@ func TestTheCarrierReissuesTheTicketOfAPassengerItMoves(t *testing.T) {
 	}
 	if n := s.Exchanged.Load(); n != 4 {
 		t.Errorf("the world counts %d reissues after the second pass, want 4", n)
+	}
+	// The flight's record counts each booking once, however many passes
+	// went over it: the 3 of the first pass and the 5 passengers of PAX003.
+	if r.Reissued != 4 {
+		t.Errorf("the flight's record counts %d bookings reissued after the second pass, want 4", r.Reissued)
 	}
 	s.Bill(ctx)
 	inv := s.Billing().ByPair[interline.PairKey("LH", "BA")]

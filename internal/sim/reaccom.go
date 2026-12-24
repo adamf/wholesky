@@ -661,13 +661,16 @@ type reaccomView struct {
 	Meaning string `json:"meaning"`
 	// The sums over the day's cancelled flights: the seats in the
 	// carrier's own book, the seats moved, by kind, and the seats left.
-	Cancelled int                   `json:"cancelled"`
-	Seats     int                   `json:"seats"`
-	Moved     int                   `json:"moved"`
-	ByKind    map[string]int        `json:"by_kind"`
-	Left      int                   `json:"left"`
-	Working   int                   `json:"working"`
-	Flights   []host.Reaccommodated `json:"flights"`
+	Cancelled int            `json:"cancelled"`
+	Seats     int            `json:"seats"`
+	Moved     int            `json:"moved"`
+	ByKind    map[string]int `json:"by_kind"`
+	Left      int            `json:"left"`
+	Working   int            `json:"working"`
+	// Reissued is the bookings whose tickets the carrier reissued for the
+	// flights that they now hold.
+	Reissued int                   `json:"reissued"`
+	Flights  []host.Reaccommodated `json:"flights"`
 }
 
 const reaccomMeaning = "own: the carrier's own flights, direct or over a connection, today or tomorrow. partners: and its joint venture, codeshare and alliance partners. any: and every other carrier. A booking that a distribution system holds is moved by that system and is counted in elsewhere. left is the passengers still on the cancelled flight."
@@ -699,6 +702,7 @@ func (w seatWorld) Reaccommodation(carrier, flight, board string) (any, bool) {
 		v.Seats += r.Seats
 		v.Moved += r.Moved
 		v.Left += r.Left
+		v.Reissued += r.Reissued
 		for k, n := range r.ByKind {
 			v.ByKind[k] += n
 		}

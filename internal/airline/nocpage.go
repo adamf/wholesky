@@ -37,14 +37,19 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <table style="margin-top:8px"><thead><tr><th>ferry</th><th>aircraft</th><th>from</th><th>to</th><th>off</th><th>in</th><th>crew</th></tr></thead><tbody id="ferries"></tbody></table>
 <table style="margin-top:8px"><thead><tr><th>for the morning</th><th>the day leaves it at</th><th>the line of</th><th>begins at</th></tr></thead><tbody id="morning"></tbody></table></section>
 
+<section class="wide"><h2>The aircraft <span class="n muted" id="fleetn"></span></h2>
+<p class="muted" style="margin:0 0 8px">Every aircraft: its type, where it is, and what it is still to fly. A swap needs 2 aircraft of 1 type, and a free aircraft at the right airport is the cheapest one. The levers swap and ferry on the Airline tab take a tail from this list.</p>
+<div class="form" style="margin-bottom:8px"><label>find: tail, type, airport<input id="fleetq" placeholder="738 ORD"></label><label style="flex:0 0 auto"><input type="checkbox" id="fleetfree" style="width:auto;vertical-align:middle"> free: no more legs today</label></div>
+<div style="max-height:360px;overflow:auto"><table><thead><tr><th>aircraft</th><th>type</th><th>where it is</th><th>free</th><th>its next legs</th><th>legs with no aircraft</th></tr></thead><tbody id="fleet"></tbody></table></div></section>
+
 <section><h2>Add an event to the day</h2>
 <p class="muted" style="margin:0 0 8px">Every operations centre it touches sees it as it would a forecast. One event per visitor per half-minute.</p>
 <div class="form">
-<label>kind<select id="ekind"><option>weather</option><option>groundstop</option><option>closure</option><option>sickout</option><option>aog</option></select></label>
+<label>kind<select id="ekind"><option>weather</option><option>groundstop</option><option>closure</option><option>sickout</option><option>aog</option><option>fuel</option></select></label>
 <label>airport<input id="eap" placeholder="LHR"></label>
 <label>starts in (min)<input id="ein" value="200"></label>
-<label>lasts (min)<input id="edur" value="240"></label>
-<label>rate kept (weather)<input id="efac" value="0.5"></label>
+<label>lasts (min; fuel: days to fade by half)<input id="edur" value="240"></label>
+<label>rate kept (weather); step (fuel, 0.4 is half as much again)<input id="efac" value="0.5"></label>
 <label>sick share (sick-out)<input id="erate" value="0.12"></label>
 <label>flight (aog)<input id="efl" placeholder="{{CODE}}123"></label>
 <label><button id="ego" class="primary">add it</button></label>
@@ -163,6 +168,25 @@ function showProjection(p) {
   rows($("stress"), ["expected", "bad", "severe"].filter(k => st[k]), (tr, k) => { const im = st[k]; cell(tr, k + (k === "bad" ? " (P90)" : k === "severe" ? " (P99)" : " (P50)")); cell(tr, money(im.total - absorb.baseline.total)); cell(tr, im.cancelled); cell(tr, im.delay_min); cell(tr, im.timeouts); });
 }
 
+// The fleet is every aircraft of the carrier, from its own route: the
+// operations centre's picture has only those that are out of place.
+let aircraft = [];
+function shown() {
+  const q = $("fleetq").value.trim().toUpperCase().split(/\s+/).filter(Boolean), free = $("fleetfree").checked;
+  return aircraft.filter(a => (!free || a.free) && q.every(w => (a.tail + " " + a.type + " " + a.at).toUpperCase().includes(w)));
+}
+function drawFleet() {
+  const list = shown();
+  $("fleetn").textContent = "· " + (list.length === aircraft.length ? aircraft.length : list.length + " of " + aircraft.length);
+  rows($("fleet"), list.slice(0, 400), (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, a.airborne ? "lands at " + a.at + (a.since ? " at " + a.since : "") : a.at + (a.since ? " since " + a.since : "")); cell(tr, a.free ? "free" : ""); cell(tr, (a.next || []).slice(0, 4).join(", ") + ((a.next || []).length > 4 ? " and " + ((a.next || []).length - 4) + " more" : ""), "wrap"); cell(tr, (a.stranded || []).join(", "), "wrap"); });
+  if (list.length > 400) { const tr = document.createElement("tr"); cell(tr, (list.length - 400) + " more: narrow the list with the box above").colSpan = 6; $("fleet").appendChild(tr); }
+}
+async function fleet() {
+  const r = await fetch("/carrier/" + CODE + "/aircraft"); if (!r.ok) return;
+  aircraft = (await r.json()).fleet || [];
+  drawFleet();
+}
+
 async function state() {
   const r = await fetch("/carrier/" + CODE + "/noc"); if (!r.ok) { $("day").textContent = "this world runs no operations centre for " + CODE; return; }
   const v = await r.json();
@@ -176,7 +200,8 @@ async function state() {
   if (!(v.out_of_place || []).length) { const tr = document.createElement("tr"); cell(tr, "every aircraft is where its next leg begins").colSpan = 5; $("tails").appendChild(tr); }
   rows($("morning"), v.morning || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.at); cell(tr, a.line); cell(tr, a.begins); });
   if (!(v.morning || []).length) { const tr = document.createElement("tr"); cell(tr, "the day leaves every aircraft where a line has it").colSpan = 4; $("morning").appendChild(tr); }
-  rows($("ferries"), v.ferries || [], (tr, f) => { cell(tr, f.carrier + f.number); cell(tr, f.aircraft); cell(tr, f.from); cell(tr, f.to); cell(tr, hm(f.out)); cell(tr, hm(f.in)); cell(tr, f.reserve ? "reserve" : "its own"); });
+  rows($("ferries"), v.ferries || [], (tr, f) => { cell(tr, f.carrier + f.number); cell(tr, f.aircraft); cell(tr, f.from); cell(tr, f.to); cell(tr, f.failed ? "—" : hm(f.out)); cell(tr, f.failed ? "—" : hm(f.in)); cell(tr, f.failed ? "does not fly: " + f.failed : f.reserve ? (f.base ? "reserve pilots from " + f.base + (f.ride ? ", who ride " + f.ride.carrier + f.ride.number.replace(/^0+/, "") : "") : "reserve pilots") : "the crew that is with it", "wrap"); });
+  fleet();
   rows($("wx"), v.weather || [], (tr, w) => { cell(tr, w.name); cell(tr, w.airports.join(" "), "wrap"); cell(tr, w.start + "-" + w.end); cell(tr, "×" + w.factor.toFixed(2)); cell(tr, w.state); cell(tr, w.arrivals); });
   rows($("regs"), v.regulations || [], (tr, g) => { cell(tr, g.name); cell(tr, g.window); cell(tr, g.rate); cell(tr, g.cause); cell(tr, g.flights); cell(tr, g.delay_min + "m"); });
   rows($("events"), (v.events || []).slice().reverse(), (tr, e) => cell(tr, (e.source ? e.source + ": " : "") + (e.result || e.kind), "wrap"));
@@ -213,10 +238,12 @@ $("ego").onclick = async () => {
   const kind = $("ekind").value, ev = {kind, in: parseInt($("ein").value)||0, duration: parseInt($("edur").value)||180};
   if (kind === "sickout") { ev.carrier = CODE; ev.rate = parseFloat($("erate").value)||0.12; }
   else if (kind === "aog") { ev.flight = $("efl").value; }
+  else if (kind === "fuel") { ev.factor = parseFloat($("efac").value)||0.4; }
   else { ev.airport = $("eap").value; ev.factor = parseFloat($("efac").value)||0.5; }
   try { const r = await fetch("/noc/inject", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(ev)}); const t = await r.text(); let v; try { v = JSON.parse(t); } catch { v = {error: t}; } $("eres").textContent = v.ok || v.error; state(); }
   finally { setTimeout(() => b.disabled = false, 800); }
 };
+$("fleetq").addEventListener("input", drawFleet); $("fleetfree").addEventListener("change", drawFleet);
 state(); setInterval(state, 10000);
 fetch("/carriers.json").then(r => r.json()).then(d => { const c = (d.carriers || []).find(c => c.code === CODE); const n = document.getElementById("wsname"); if (c && n) n.textContent = c.name || ""; }).catch(() => {});
 ` + ui.HeldJS + `</script>`
