@@ -410,7 +410,7 @@ func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
 	}
 	block := s.ferryBlock(tl.At, f.From)
 	opts := []airline.Option{{Key: "recover", Label: "let the desk recover the line"}, {Key: "cancel", Label: "cancel them"}}
-	detail := fmt.Sprintf("%s is at %s. These legs have no aircraft: %s. Recover: the desk tries a ferry, a swap with an aircraft at the station, and a swap with a ferry. It positions a reserve crew for a leg that has an aircraft and no crew, and keeps the way that leaves the fewest flights cancelled. It cancels the legs when no way helps.", tail, tl.At, strings.Join(names, ", "))
+	detail := fmt.Sprintf("%s is at %s. These legs have no aircraft: %s. Recover: the desk tries a ferry, a swap with an aircraft at the station, and a swap with a ferry. It positions a reserve crew for a leg that has an aircraft and no crew, and keeps the way that leaves the fewest passengers on cancelled flights. It cancels the legs when no way helps.", tail, tl.At, strings.Join(names, ", "))
 	if tl.At != "" && tl.At != f.From {
 		// The label has the time in the air and not the time of arrival:
 		// the ferry leaves when its crew is at the aircraft, and the plan
@@ -468,8 +468,19 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 			}
 		}
 	}
+	// The desk weighs the passengers where the world counts them. The
+	// count is the carrier's inventory and the ledger: it does not read
+	// the plan, which asks for it with its lock held.
+	var booked func(world.Flight) int
+	if s.Ledger != nil {
+		booked = func(g world.Flight) int {
+			n, _ := seatWorld{s}.booked(g)
+			return n
+		}
+	}
 	rec, changed := s.fate.Recover(s.Manifest, f, pos, dayplan.RecoverOptions{
-		Spares: tails,
+		Passengers: booked,
+		Spares:     tails,
 		Block: func(from, to string) int {
 			if s.closedAt(from) || s.closedAt(to) {
 				return 0
@@ -500,7 +511,11 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 	if len(rec.Steps) == 0 {
 		return fmt.Sprintf("the desk found no way to give %s an aircraft: the legs stay cancelled", flightName(f))
 	}
-	return fmt.Sprintf("the desk recovered the line of %s: %s. %d flights cancelled where %d were. %s", flightName(f), strings.Join(rec.Steps, ", "), rec.Cancelled, rec.WasCancelled, s.tell(changed))
+	with := ""
+	if booked != nil {
+		with = fmt.Sprintf(", with %d passengers where %d were", rec.Left, rec.WasLeft)
+	}
+	return fmt.Sprintf("the desk recovered the line of %s: %s. %d flights cancelled where %d were%s. %s", flightName(f), strings.Join(rec.Steps, ", "), rec.Cancelled, rec.WasCancelled, with, s.tell(changed))
 }
 
 // positionForTomorrow is the desk's care for the morning. The day leaves

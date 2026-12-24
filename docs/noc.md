@@ -193,7 +193,7 @@ compiled sky the first day begins with 675 flights cancelled and ends
 with 305, after the desks' recoveries. With the aircraft carried over
 and none of the rules above, the fourteenth day ended with 1,346. With
 the rules, 14 days end with between 270 and 385 flights cancelled, and
-with between 58 and 82 aircraft out of place. The desks send between 21
+with between 59 and 83 aircraft out of place. The desks send between 21
 and 43 aircraft home each day.
 
 The day is the same day at every airport: 0000 to 2400 UTC. The night of
@@ -516,14 +516,19 @@ swap with each of up to 4 aircraft at the station, and that swap with a
 ferry for the aircraft that was left behind. After each, it positions a
 reserve crew for a leg that has an aircraft and no crew. It tries each
 way on the day as it stands, reads the day, and undoes it. It keeps the
-way that leaves the fewest flights cancelled, then the fewest minutes of
-delay, then the fewest steps, and it does nothing when no way is better
-than the day as it is. It flies no ferry to or from a closed airport.
+way that leaves the fewest passengers on cancelled flights. Of 2 ways
+that leave as many, it keeps the one with the fewer flights cancelled,
+then the fewer minutes of delay that the passengers have, then the fewer
+minutes of ferry flight, and then the fewer steps. It does nothing when
+no way is better than the day as it is. It flies no ferry to or from a
+closed airport. A swap that flies a flight of 250 passengers and leaves
+one of 40 is therefore made, and the swap the other way is not.
 On the compiled sky of 103,688 flights, the first day's crew
 cancellations leave 369 legs with no aircraft. The desk is asked 185
-times and gives the leg an aircraft 123 times: 36 times with a swap
-alone, 21 times with a swap and positioned crews, 26 times with a swap
-and a ferry, and 40 times with a ferry.
+times and gives the leg an aircraft 123 times: 37 times with a swap
+alone, 22 times with a swap and positioned crews, 26 times with a swap
+and a ferry, and 38 times with a ferry. That desk counts each flight as
+1 passenger: the compiled sky is measured with no bookings.
 
 The crew decision, 150 minutes before a flight that is cancelled for
 crew, has a third choice away from a crew base: position a reserve, with
@@ -665,9 +670,10 @@ laptop.
 - A restart of the world. The day's plan and where the aircraft are are
   not in the saved state: a world that starts again has each aircraft
   where the schedule has it.
-- A desk that weighs what a flight is worth. The desk's recovery counts
-  flights and minutes. It does not count the passengers on a flight or
-  the cost of a ferry.
+- A desk that solves the day. The desk recovers 1 line at a time, with
+  the aircraft of the station. It counts the passengers of a flight and
+  not their fares or their connections, and it does not solve the
+  aircraft, the crews and the passengers of the whole day together.
 - A ferry files no flight plan, takes no slot and is not on the globe.
 - A swap between 2 types, with the cabin sold on one and flown on the
   other.

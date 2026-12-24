@@ -131,7 +131,9 @@ Say these before they do. Each is in
   the year, and each carrier pays for its staff and its overheads at a
   rate from Form 41 for 2019.
 - An airline on autopilot recovers a line by a simple rule: the fewest
-  flights cancelled, then the fewest minutes of delay. It does not weigh
-  what a flight is worth, as an airline's recovery tools do.
+  passengers on cancelled flights, then the fewest flights cancelled,
+  then the least delay. It works 1 line at a time. An airline's recovery
+  tools solve the aircraft, the crews and the passengers of the whole
+  day together.
 - When an airline moves a passenger, the agency that sold the booking
   is told nothing.

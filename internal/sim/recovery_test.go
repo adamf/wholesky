@@ -17,6 +17,7 @@ import (
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/revenue"
 	"github.com/adamf/wholesky/internal/workforce"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -883,5 +884,35 @@ func TestTheDeskSendsHomeAnAircraftThatHasNoMoreLegs(t *testing.T) {
 	time.Sleep(200 * time.Millisecond)
 	if len(s.fate.Ferries("UA")) != 0 || len(s.Airline.Inbox("UA")) != 0 {
 		t.Errorf("after the seat left it, %d ferries and %d questions open", len(s.fate.Ferries("UA")), len(s.Airline.Inbox("UA")))
+	}
+}
+
+// The desk is told the passengers of each flight. UA1 from Chicago has
+// 100 passengers and is cancelled at 0600. UA2 from Boston, a flight of 10
+// hours with a crew of its own, has 250 and no aircraft: 350 passengers
+// are on cancelled flights. The desk ferries N1 to Boston, UA2 flies, and
+// the tape has the 100 who are left.
+func TestTheDeskIsToldThePassengers(t *testing.T) {
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, Tail: tail, Equipment: "789"}
+	}
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg("0001", "ORD", "BOS", 7*60, 9*60, "N1"),
+		leg("0002", "BOS", "HNL", 10*60, 20*60, "N1"),
+		leg("0021", "ORD", "BOS", 5*60, 7*60, "N2"),
+		leg("0022", "BOS", "JFK", 11*60, 12*60, "N2"),
+	}}
+	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
+		fate: dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true}), Flights: map[string][]world.Flight{"UA": m.Flights},
+		Airline: airline.New(20 * time.Second), Ledger: revenue.New(),
+		seatsFeed: map[string]int{"UA1/ORD": 100, "UA2/BOS": 250, "UA21/ORD": 80, "UA22/BOS": 40}}
+	s.clock.Sync(time.Now(), 6*60, 0)
+	one, two := m.Flights[0], m.Flights[1]
+	s.fate.Update(one, func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+	s.replan(one)
+	got := s.deskRecovers(two)
+	if want := "the desk recovered the line of UA2 BOS-HNL: ferry N1 ORD-BOS. 1 flights cancelled where 2 were, with 100 passengers where 350 were."; !strings.HasPrefix(got, want) {
+		t.Errorf("the desk says %q, want it to begin %q", got, want)
 	}
 }

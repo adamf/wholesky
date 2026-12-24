@@ -570,6 +570,12 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   book. The defect showed when the day of a synthetic world began at
   midnight: before that, no booking of the fill had the time of day of
   the count.
+- **The desk's recovery counted flights and not passengers.** A swap
+  that flew a flight of 250 passengers and left one of 40 was no better
+  to the desk than the day as it was, and the desk did not make it. The
+  desk now keeps the way that leaves the fewest passengers on cancelled
+  flights, then the fewest flights, then the least delay for the
+  passengers, then the fewest minutes of ferry flight.
 
 ## Open: the day and its clock
 

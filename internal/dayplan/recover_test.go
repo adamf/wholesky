@@ -123,3 +123,134 @@ func TestTheDeskPositionsACrewForALegThatASwapGaveAnAircraft(t *testing.T) {
 		t.Errorf("UA3 after it: %+v with %s", a, p.Aircraft(m.Flights[2]))
 	}
 }
+
+// longFromBoston is 2 aircraft of 1 type. N1 flies UA1 ORD-BOS at 0700 and
+// UA2 BOS-HNL at 1000, a flight of 10 hours with a crew of its own at
+// Boston. N2 flew UA21 to Boston at 0500, and flies UA22 BOS-JFK at 1100
+// when the world has that leg.
+func longFromBoston(withUA22 bool) *world.Manifest {
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		{Carrier: "UA", Number: "0001", From: "ORD", To: "BOS", DepMin: 7 * 60, ArrMin: 9 * 60, Tail: "N1", Equipment: "789"},
+		{Carrier: "UA", Number: "0002", From: "BOS", To: "HNL", DepMin: 10 * 60, ArrMin: 20 * 60, Tail: "N1", Equipment: "789"},
+		{Carrier: "UA", Number: "0021", From: "ORD", To: "BOS", DepMin: 5 * 60, ArrMin: 7 * 60, Tail: "N2", Equipment: "789"},
+	}}
+	if withUA22 {
+		m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "0022", From: "BOS", To: "JFK", DepMin: 11 * 60, ArrMin: 12 * 60, Tail: "N2", Equipment: "789"})
+	}
+	return m
+}
+
+// The desk weighs the passengers. UA1 is cancelled at Chicago, and UA2
+// from Boston has no aircraft. No ferry can fly. N2 is at Boston, and its
+// next leg is UA22 at 1100. A swap gives UA2 the aircraft N2 and leaves
+// UA22 with N1, which is at Chicago: 2 flights are cancelled with the
+// swap, as with no swap.
+//
+// UA1 has 100 passengers, UA2 250 and UA22 40. With no swap 350
+// passengers are on cancelled flights, and with it 140: the desk swaps.
+// With 40 on UA2 and 250 on UA22 the swap would leave 350 where 140 are,
+// and the desk does nothing. A desk that is not told the passengers
+// counts 2 flights each way, and does nothing.
+func TestTheDeskWeighsThePassengers(t *testing.T) {
+	m := longFromBoston(true)
+	two, last := m.Flights[1], m.Flights[3]
+	closed := func(from, to string) int { return 0 }
+	build := func() *Plan {
+		p := BuildWith(m, testDay, onTime, Options{Calm: true})
+		p.Update(m.Flights[0], func(pf *Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+		p.Replan(m, "UA", "N1", 6*60)
+		return p
+	}
+	booked := func(onTwo, onLast int) func(world.Flight) int {
+		return func(f world.Flight) int {
+			return map[string]int{"0001": 100, "0002": onTwo, "0021": 80, "0022": onLast}[f.Number]
+		}
+	}
+	p := build()
+	rec, _ := p.Recover(m, two, 7*60+30, RecoverOptions{Spares: []string{"N2"}, Block: closed, Passengers: booked(250, 40)})
+	if len(rec.Steps) != 1 || rec.Steps[0] != "swap N1 with N2" || rec.WasCancelled != 2 || rec.Cancelled != 2 || rec.WasLeft != 350 || rec.Left != 140 {
+		t.Fatalf("the desk's recovery with 250 passengers on UA2: %+v", rec)
+	}
+	if a := p.Of(two); a.Cancelled || p.Aircraft(two) != "N2" {
+		t.Errorf("UA2 after the swap: %+v with %s", a, p.Aircraft(two))
+	}
+	if a := p.Of(last); a.Reason != "no aircraft: N1 is at ORD" {
+		t.Errorf("UA22 after the swap: %+v", a)
+	}
+	p = build()
+	if rec, _ := p.Recover(m, two, 7*60+30, RecoverOptions{Spares: []string{"N2"}, Block: closed, Passengers: booked(40, 250)}); len(rec.Steps) != 0 || rec.WasLeft != 140 || rec.Left != 140 {
+		t.Errorf("the desk's recovery with 40 passengers on UA2: %+v", rec)
+	}
+	p = build()
+	if rec, _ := p.Recover(m, two, 7*60+30, RecoverOptions{Spares: []string{"N2"}, Block: closed}); len(rec.Steps) != 0 || rec.WasLeft != 2 {
+		t.Errorf("the desk's recovery with no count of passengers: %+v", rec)
+	}
+}
+
+// Of 2 ways that leave the same day, the desk keeps the one with the
+// fewer minutes of ferry flight. N2 is at Boston with no more legs. A
+// ferry of N1 to Boston, 2 hours, gives UA2 its aircraft on time. So does
+// a swap with N2, with no flight at all: the desk swaps.
+func TestTheDeskFliesNoFerryThatASwapSaves(t *testing.T) {
+	m := longFromBoston(false)
+	two := m.Flights[1]
+	p := BuildWith(m, testDay, onTime, Options{Calm: true})
+	p.Update(m.Flights[0], func(pf *Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+	p.Replan(m, "UA", "N1", 6*60)
+	rec, _ := p.Recover(m, two, 6*60, RecoverOptions{Spares: []string{"N2"}, Block: func(from, to string) int { return 120 }})
+	if len(rec.Steps) != 1 || rec.Steps[0] != "swap N1 with N2" || rec.Cancelled != 1 || len(p.Ferries("UA")) != 0 {
+		t.Errorf("the desk's recovery: %+v with %d ferries, want the swap alone", rec, len(p.Ferries("UA")))
+	}
+	if a := p.Of(two); a.Cancelled || a.DepDelay != 0 || p.Aircraft(two) != "N2" {
+		t.Errorf("UA2 after the swap: %+v with %s", a, p.Aircraft(two))
+	}
+}
+
+// The desk counts passengers before it counts flights. N1 has a third
+// leg, UA3 from Honolulu at 2130, with a crew of its own. UA1 is
+// cancelled at Chicago, and UA2 and UA3 have no aircraft: 3 flights with
+// 100, 20 and 20 passengers. No ferry can fly.
+//
+// N2 is at Boston with UA22 to fly, which has 250 passengers. A swap with
+// N2 flies UA2 and UA3 and leaves UA22: 2 flights cancelled where 3 were,
+// and 350 passengers where 140 were. The desk does not swap.
+//
+// N3 is at Boston too, with UA32 and UA33 to fly, 5 passengers each. A
+// swap with N3 leaves 3 flights cancelled and 110 passengers. With UA22 at
+// 30 passengers a swap with N2 leaves 2 flights and 130 passengers. Both
+// are better than the day as it is, and the desk takes the swap with N3:
+// fewer passengers, and 1 flight more.
+func TestTheDeskCountsPassengersBeforeFlights(t *testing.T) {
+	m := longFromBoston(true)
+	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, Tail: tail, Equipment: "789"}
+	}
+	m.Flights = append(m.Flights,
+		leg("0003", "HNL", "SFO", 21*60+30, 26*60, "N1"),
+		leg("0031", "ORD", "BOS", 4*60, 6*60, "N3"),
+		leg("0032", "BOS", "JFK", 12*60, 13*60, "N3"),
+		leg("0033", "JFK", "BOS", 14*60, 15*60, "N3"))
+	two := m.Flights[1]
+	closed := func(from, to string) int { return 0 }
+	build := func() *Plan {
+		p := BuildWith(m, testDay, onTime, Options{Calm: true})
+		p.Update(m.Flights[0], func(pf *Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+		p.Replan(m, "UA", "N1", 6*60)
+		return p
+	}
+	booked := func(on22 int) func(world.Flight) int {
+		return func(f world.Flight) int {
+			return map[string]int{"0001": 100, "0002": 20, "0003": 20, "0021": 80, "0022": on22, "0031": 60, "0032": 5, "0033": 5}[f.Number]
+		}
+	}
+	p := build()
+	rec, _ := p.Recover(m, two, 7*60+30, RecoverOptions{Spares: []string{"N2"}, Block: closed, Passengers: booked(250)})
+	if len(rec.Steps) != 0 || rec.WasCancelled != 3 || rec.WasLeft != 140 || rec.Left != 140 {
+		t.Errorf("a swap that cancels fewer flights and leaves more passengers: %+v", rec)
+	}
+	p = build()
+	rec, _ = p.Recover(m, two, 7*60+30, RecoverOptions{Spares: []string{"N2", "N3"}, Block: closed, Passengers: booked(30)})
+	if len(rec.Steps) != 1 || rec.Steps[0] != "swap N1 with N3" || rec.Cancelled != 3 || rec.Left != 110 {
+		t.Errorf("of 2 swaps the desk took %+v, want the swap with N3: 3 flights and 110 passengers", rec)
+	}
+}

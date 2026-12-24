@@ -10,8 +10,11 @@ import (
 // Recover is what an operations desk does about legs that have no
 // aircraft, when nobody answers for it. It tries the ways that a person
 // has, each on the day as it stands, and keeps the one that leaves the
-// fewest flights cancelled. Of 2 that leave as many, it keeps the one
-// with the fewer minutes of delay, and then the one with the fewer steps.
+// fewest passengers on cancelled flights. Of 2 that leave as many, it
+// keeps the one with the fewer flights cancelled, then the fewer minutes
+// of delay that the passengers have, then the fewer minutes of ferry
+// flight, and then the fewer steps. Where the world does not say how many
+// passengers a flight has, each flight counts as 1 passenger.
 //
 // The ways are these. A ferry takes the aircraft to where the leg begins.
 // A swap gives the legs to an aircraft of the type that is at the
@@ -45,6 +48,9 @@ type RecoverOptions struct {
 	// Rides are the flights from a crew base to a station that a reserve
 	// crew can still report for, the first to land first.
 	Rides func(station string) []Ride
+	// Passengers is the passengers that a flight has booked. With nil,
+	// each flight counts as 1.
+	Passengers func(f world.Flight) int
 }
 
 // Recovery is what Recover did.
@@ -52,17 +58,43 @@ type Recovery struct {
 	// Steps are the levers pulled, in words. None says nothing helped.
 	Steps []string `json:"steps"`
 	// Cancelled and DelayMin are the flights cancelled and the minutes of
-	// delay among the legs concerned, before and after.
+	// delay among the legs concerned, before and after. Left is the
+	// passengers on those cancelled flights.
 	WasCancelled int `json:"was_cancelled"`
 	WasDelayMin  int `json:"was_delay_min"`
+	WasLeft      int `json:"was_left"`
 	Cancelled    int `json:"cancelled"`
 	DelayMin     int `json:"delay_min"`
+	Left         int `json:"left"`
 }
 
-// way is one recovery to try: its steps, each with how to undo it.
+// toll is what a day costs among the legs that a recovery concerns, in the
+// order in which the desk compares 2 ways.
+type toll struct {
+	// left is the passengers on cancelled flights, cancelled the flights,
+	// delay the minutes of delay times the passengers who have them, and
+	// plain the minutes of delay of the flights.
+	left, cancelled, delay, plain int
+	// ferry is the minutes of ferry flight, and steps the levers pulled.
+	ferry, steps int
+}
+
+// less says a day costs less than another.
+func (a toll) less(b toll) bool {
+	for _, d := range [...]int{a.left - b.left, a.cancelled - b.cancelled, a.delay - b.delay, a.ferry - b.ferry, a.steps - b.steps} {
+		if d != 0 {
+			return d < 0
+		}
+	}
+	return false
+}
+
+// way is one recovery to try: its steps, each with how to undo it, and
+// the minutes of ferry flight in it.
 type way struct {
 	words []string
 	undo  []func()
+	ferry int
 }
 
 // Recover tries the ways to give a leg its aircraft back and keeps the
@@ -96,18 +128,27 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 	for _, g := range legs {
 		before[Key(g)] = *p.Flights[Key(g)]
 	}
-	measure := func() (cancelled, delay int) {
+	pax := map[string]int{}
+	for _, g := range legs {
+		pax[Key(g)] = 1
+		if opt.Passengers != nil {
+			pax[Key(g)] = max(opt.Passengers(g), 0)
+		}
+	}
+	measure := func() (t toll) {
 		for _, g := range legs {
 			pf := p.Flights[Key(g)]
 			switch {
 			case pf.Cancelled && p.rec[Key(g)].Cancelled:
 			case pf.Cancelled:
-				cancelled++
+				t.cancelled++
+				t.left += pax[Key(g)]
 			case !gone(g, pf, now):
-				delay += pf.DepDelay
+				t.plain += pf.DepDelay
+				t.delay += pf.DepDelay * pax[Key(g)]
 			}
 		}
-		return cancelled, delay
+		return t
 	}
 	// where is the airport an aircraft is at for its next leg.
 	where := func(tail string) (Tail, bool) {
@@ -145,6 +186,7 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 		if fe.Failed != "" {
 			return false
 		}
+		w.ferry += fe.Block
 		w.words = append(w.words, fmt.Sprintf("ferry %s %s-%s%s", tail, fe.From, fe.To, how))
 		w.undo = append(w.undo, func() { p.removeFerry(m, carrier, tail, fe.Number, now) })
 		return true
@@ -214,16 +256,22 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 			})
 	}
 	rec := Recovery{}
-	rec.WasCancelled, rec.WasDelayMin = measure()
-	best, bestC, bestD, bestN := -1, rec.WasCancelled, rec.WasDelayMin, 0
+	was := measure()
+	rec.WasCancelled, rec.WasDelayMin, rec.WasLeft = was.cancelled, was.plain, was.left
+	// A way is kept when it leaves fewer passengers, fewer flights or
+	// less delay than the day as it is: a ferry that changes nothing is
+	// not flown. Of the ways that do, the desk keeps the one that costs
+	// least.
+	best, least := -1, was
 	for i, try := range tries {
 		w := &way{}
 		try(w)
 		if len(w.undo) > 0 {
 			crews(w)
-			c, d := measure()
-			if c < bestC || (c == bestC && d < bestD) || (c == bestC && d == bestD && best >= 0 && len(w.undo) < bestN) {
-				best, bestC, bestD, bestN = i, c, d, len(w.undo)
+			t := measure()
+			t.ferry, t.steps = w.ferry, len(w.undo)
+			if better := t.left < was.left || (t.left == was.left && (t.cancelled < was.cancelled || (t.cancelled == was.cancelled && t.delay < was.delay))); better && (best < 0 || t.less(least)) {
+				best, least = i, t
 			}
 		}
 		back(w)
@@ -234,7 +282,8 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 		crews(w)
 		rec.Steps = w.words
 	}
-	rec.Cancelled, rec.DelayMin = measure()
+	now2 := measure()
+	rec.Cancelled, rec.DelayMin, rec.Left = now2.cancelled, now2.plain, now2.left
 	p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
 	var changed []world.Flight
 	for _, g := range legs {
