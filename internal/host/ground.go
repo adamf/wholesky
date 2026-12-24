@@ -22,7 +22,6 @@ import (
 	"github.com/adamf/jetway/pkg/paxlst"
 	"strings"
 	"sync"
-	"sync/atomic"
 	"time"
 
 	"github.com/adamf/jetway/pkg/baggage"
@@ -683,11 +682,8 @@ func (t *Tenant) NewDay() {
 	if t.Inventory != nil {
 		t.Inventory.LiftAll()
 	}
-	for _, n := range []*atomic.Int64{&t.couponCount.steps, &t.couponCount.records, &t.couponCount.written, &t.couponCount.changed, &t.couponCount.told, &t.couponCount.refused,
-		&t.couponCount.unticketed, &t.couponCount.gone} {
-		n.Store(0)
-	}
 	t.groundMu.Lock()
+	t.couponCount = CouponCounts{}
 	t.tracing = Tracing{}
 	t.carried = map[string]int{}
 	t.extras, t.extraUnits = map[string]int64{}, map[string]int{}

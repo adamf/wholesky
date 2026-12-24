@@ -37,7 +37,6 @@ import (
 	"context"
 	"fmt"
 	"strings"
-	"sync/atomic"
 
 	"github.com/adamf/jetway/pkg/dcs"
 	"github.com/adamf/jetway/pkg/gateway"
@@ -86,10 +85,6 @@ type CouponCounts struct {
 	Gone       int64 `json:"gone"`
 }
 
-type couponCounters struct {
-	steps, records, written, changed, told, refused, unticketed, gone atomic.Int64
-}
-
 // CouponModes is the choices for when the carrier's departure control
 // changes the coupons, the default first.
 func CouponModes() []string { return []string{CouponsAtEachStep, CouponsAtTheDoor, CouponsNever} }
@@ -115,10 +110,9 @@ func (t *Tenant) CouponsAt() string {
 // Coupons is the day's count of the coupons that departure control
 // changed.
 func (t *Tenant) Coupons() CouponCounts {
-	c := &t.couponCount
-	return CouponCounts{Steps: c.steps.Load(), Records: c.records.Load(), Written: c.written.Load(),
-		Changed: c.changed.Load(), Told: c.told.Load(), Refused: c.refused.Load(),
-		Unticketed: c.unticketed.Load(), Gone: c.gone.Load()}
+	t.groundMu.Lock()
+	defer t.groundMu.Unlock()
+	return t.couponCount
 }
 
 // couponsAt gives the coupons of passengers of 1 departure the statuses
@@ -136,15 +130,17 @@ func (t *Tenant) couponsAt(ctx context.Context, key dcs.Key, door bool, pax ...*
 	if err != nil {
 		t.log.Debug("the coupons of a departure were not all changed", "flight", key.Flight, "board", key.Board, "err", err)
 	}
+	t.groundMu.Lock()
+	defer t.groundMu.Unlock()
 	c := &t.couponCount
-	c.steps.Add(1)
-	c.records.Add(int64(sum.Records))
-	c.written.Add(int64(sum.Written))
-	c.changed.Add(int64(sum.Changed))
-	c.told.Add(int64(sum.Told))
-	c.refused.Add(int64(sum.Refused))
-	c.unticketed.Add(int64(sum.Unticketed))
-	c.gone.Add(int64(sum.Gone))
+	c.Steps++
+	c.Records += int64(sum.Records)
+	c.Written += int64(sum.Written)
+	c.Changed += int64(sum.Changed)
+	c.Told += int64(sum.Told)
+	c.Refused += int64(sum.Refused)
+	c.Unticketed += int64(sum.Unticketed)
+	c.Gone += int64(sum.Gone)
 }
 
 // issuerLink is the link to the carrier or the system that issued a

@@ -149,7 +149,7 @@ type Tenant struct {
 	// couponMode is when departure control changes the coupons, and
 	// couponCount what it did to them today (coupons.go).
 	couponMode   string
-	couponCount  couponCounters
+	couponCount  CouponCounts
 	flightsByNum map[string]world.Flight
 	// marketed are the legs this carrier sells but does not fly, by
 	// marketing number and boarding point.

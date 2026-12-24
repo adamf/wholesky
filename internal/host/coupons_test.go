@@ -147,6 +147,10 @@ func TestDepartureControlChangesTheCouponsAtEachStep(t *testing.T) {
 	if got := other.Coupons(); got != (CouponCounts{Steps: 1, Unticketed: 1, Gone: 1}) {
 		t.Errorf("a go-show and a lost booking: %+v, want 1 step, 1 unticketed and 1 gone", got)
 	}
+	other.NewDay()
+	if got := other.Coupons(); got != (CouponCounts{}) {
+		t.Errorf("the counts of a new day are %+v, want none", got)
+	}
 	closed := &dcs.Flight{Key: ba0100, State: dcs.StateClosed, Passengers: []*dcs.Passenger{
 		at("FAM001", 1, dcs.StatusBoarded), at("FAM001", 2, dcs.StatusBoarded), at("FAM001", 3, dcs.StatusOffloaded),
 		at("SOLO01", 4, dcs.StatusDenied), at("NOSH01", 5, dcs.StatusNoShow),
@@ -156,6 +160,10 @@ func TestDepartureControlChangesTheCouponsAtEachStep(t *testing.T) {
 	if got, v := statuses(t, tn, "NOSH01"); got != "OO" || v != v0 {
 		t.Errorf("the booking of the passenger who never came has %q at version %d, want OO at version %d: it is not read", got, v, v0)
 	}
+	// A late word that ANN was taken off is refused: her coupon is flown.
+	// The refusal is counted, and the booking is read and not written.
+	tn.couponsAt(ctx, ba0100, false, at("FAM001", 1, dcs.StatusOffloaded))
+	want("a late word after the door", "FO FO OO", "OO", CouponCounts{Steps: 4, Records: 6, Written: 5, Changed: 10, Refused: 1})
 	// The tickets are BA's own, and nobody is told.
 	if len(sent.by) != 0 {
 		t.Errorf("messages went to %d links for BA's own tickets, want none", len(sent.by))
