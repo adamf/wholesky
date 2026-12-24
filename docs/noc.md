@@ -191,11 +191,13 @@ aircraft's check carry over too: see [the checks](#the-checks).
 
 The world needs all of these to fly more than a few days. On the
 compiled sky the first day begins with 675 flights cancelled and ends
-with 305, after the desks' recoveries. With the aircraft carried over
+with 307, after the desks' recoveries. With the aircraft carried over
 and none of the rules above, the fourteenth day ended with 1,346. With
-the rules, 14 days end with between 270 and 385 flights cancelled, and
-with between 59 and 83 aircraft out of place. The desks send between 21
-and 43 aircraft home each day.
+the rules, 14 days end with between 286 and 399 flights cancelled, and
+with between 61 and 84 aircraft out of place. The desks send between 20
+and 43 aircraft home each day. These figures are with the checks of the
+next section. Without the checks the 14 days end with between 270 and
+385 flights cancelled.
 
 The day is the same day at every airport: 0000 to 2400 UTC. The night of
 this section is the turn of that day, and it is not the local night.
@@ -316,7 +318,7 @@ that are nearest their limit first.
   station. The crew of its first leg that did not fly is with it. A seat
   is asked, with the ferry as the default.
 
-The world stays flyable with the checks. These are 9 days of the
+The world stays flyable with the checks. These are 14 days of the
 compiled sky with the desks on autopilot, flown with the checks and
 without them. Each figure is of the end of the day.
 
@@ -331,6 +333,11 @@ without them. Each figure is of the end of the day.
 | 7 | 338 | 338 | 78 | 76 | 5 | 1,485 | 0 |
 | 8 | 270 | 286 | 61 | 63 | 16 | 294 | 13 |
 | 9 | 321 | 325 | 68 | 71 | 6 | 1,324 | 2 |
+| 10 | 281 | 291 | 59 | 61 | 16 | 353 | 8 |
+| 11 | 301 | 306 | 65 | 62 | 3 | 1,175 | 0 |
+| 12 | 385 | 399 | 83 | 78 | 12 | 295 | 10 |
+| 13 | 373 | 383 | 75 | 84 | 10 | 1,115 | 0 |
+| 14 | 341 | 356 | 79 | 81 | 11 | 297 | 5 |
 
 The checks add between 0 and 17 cancelled flights on a day, of 103,688
 flights. The swaps come in 2 sizes because the first day begins with
