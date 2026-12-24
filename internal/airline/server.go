@@ -49,6 +49,9 @@ type FlightState struct {
 	Status   string `json:"status"`
 	Tail     string `json:"tail,omitempty"`
 	Type     string `json:"type,omitempty"`
+	// Operator is the carrier that flies the flight for this one, with
+	// its own aircraft and crews. Empty when the carrier flies it itself.
+	Operator string `json:"operator,omitempty"`
 	Seats    int    `json:"seats"`
 	Booked   int    `json:"booked"`
 	Boarded  int    `json:"boarded,omitempty"`

@@ -39,10 +39,39 @@ var icaoTypes = map[string]struct{ code, wake string }{
 	"789": {"B789", "H"}, "77W": {"B77W", "H"}, "E75": {"E75L", "M"}, "73H": {"B738", "M"},
 }
 
-// Callsign is the flight as air traffic services know it: the carrier's
-// ICAO designator and the flight number without leading zeros.
+// Callsign is the flight as air traffic services know it: the ICAO
+// designator of the carrier that flies it, and that carrier's number for
+// the flight without leading zeros. c is the carrier that flies the
+// flight: the operator of a flight that one carrier flies for another
+// (world.Flight.Operator), and else the flight's carrier.
 func Callsign(c world.Carrier, f world.Flight) string {
-	return c.ICAO + strings.TrimLeft(f.Number, "0")
+	number := f.Number
+	if f.Operator != "" && f.Operator == c.Designator {
+		number = f.FlownNumber()
+	}
+	return c.ICAO + strings.TrimLeft(number, "0")
+}
+
+// callsign is one of this carrier's flights as air traffic services know
+// it. A flight that a regional carrier flies for this carrier has the
+// regional carrier's callsign.
+func (t *Tenant) callsign(f world.Flight) string {
+	if op, ok := t.operators[f.Operator]; ok && f.Operator != "" {
+		return Callsign(op, f)
+	}
+	return Callsign(t.Carrier, f)
+}
+
+// setOperators gives the tenant the carriers that fly flights for it, and
+// the callsign of each of those flights, to find the flight when air
+// traffic services write about it.
+func (t *Tenant) setOperators(operators map[string]world.Carrier) {
+	t.operators, t.callsigns = operators, map[string]string{}
+	for _, f := range t.flights {
+		if _, ok := operators[f.Operator]; ok && f.Operator != "" {
+			t.callsigns[t.callsign(f)] = f.Carrier + f.Number
+		}
+	}
 }
 
 // icaoOf is the location indicator for an airport, or "" when unknown.
@@ -89,7 +118,7 @@ func (t *Tenant) FileFlightPlan(ctx context.Context, f world.Flight, day time.Ti
 	}
 	reg := strings.ReplaceAll(registrationOf(f), "-", "")
 	m := &ats.Message{
-		Type: ats.TypeFPL, AircraftID: Callsign(t.Carrier, f), Rules: "I", FlightType: "S",
+		Type: ats.TypeFPL, AircraftID: t.callsign(f), Rules: "I", FlightType: "S",
 		AircraftType: typ.code, Wake: typ.wake, Equipment: "SDE2E3FGHIRWXY/LB1",
 		Departure: dep, EOBT: hhmm(f.DepMin), Route: speed + level + " DCT",
 		Destination: dest, EET: hhmm(f.BlockMin),
@@ -285,6 +314,11 @@ func (t *Tenant) SlotsHeard() map[string]int {
 // flightFromCallsign turns the callsign air traffic services use (BAW117)
 // back into the carrier's flight (BA0117), or "" when it is not ours.
 func (t *Tenant) flightFromCallsign(callsign string) string {
+	// A flight that another carrier flies for this one has that carrier's
+	// callsign.
+	if fl, ok := t.callsigns[callsign]; ok {
+		return fl
+	}
 	if t.Carrier.ICAO == "" || !strings.HasPrefix(callsign, t.Carrier.ICAO) {
 		return ""
 	}

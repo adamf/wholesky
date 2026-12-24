@@ -1041,6 +1041,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			Shown:                 s.shown,
 			RushDecision:          s.askRush,
 			ICAO:                  s.icaoOf,
+			Operators:             s.operators,
 			Store:                 tenantStore(c.Designator),
 			Bus:                   tenantBus,
 			Log:                   log,

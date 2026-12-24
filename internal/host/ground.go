@@ -1795,7 +1795,7 @@ func (t *Tenant) Summarise(flight, board string) (*Summary, bool) {
 		sum.SSRs = nil
 	}
 	if wf, ok := t.legOf(flight, fl.Board); ok {
-		sum.Ops.Callsign = Callsign(t.Carrier, wf)
+		sum.Ops.Callsign = t.callsign(wf)
 		if typ, ok := icaoTypes[wf.Equipment]; ok {
 			sum.Ops.ICAOType = typ.code
 		}

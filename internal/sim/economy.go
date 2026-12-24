@@ -49,6 +49,10 @@ type economy struct {
 	// overhead is each carrier's rate for the staff and the overheads
 	// that the world does not model, in cents a seat-mile (overheads.go).
 	overhead map[string]float64
+	// regional is the aircraft that other carriers fly for each carrier
+	// under a capacity purchase agreement, by tail (regional.go). They
+	// are the operators' aircraft, and they are not in fleets.
+	regional map[string]map[string]equipment.Aircraft
 }
 
 // groundHandling is what a handler charges for a turnaround, in dollars:
@@ -97,16 +101,23 @@ func (s *Sim) initEconomy(m *world.Manifest, opts Options) {
 		start = opts.day(m)
 	}
 	e := &economy{fuel: fuel.New(start, m.Seed), deps: map[string]int{}, region: map[string]string{},
-		fleets: map[string]map[string]equipment.Aircraft{}, index: map[int]float64{}, hedges: map[string][]fuel.Hedge{}, burn: map[string]float64{}, books: map[string]*growth.Book{}}
+		fleets: map[string]map[string]equipment.Aircraft{}, regional: map[string]map[string]equipment.Aircraft{},
+		index: map[int]float64{}, hedges: map[string][]fuel.Hedge{}, burn: map[string]float64{}, books: map[string]*growth.Book{}}
 	for _, a := range m.Airports {
 		e.region[a.IATA] = refdata.Region(a.Country, a.TZ)
 	}
 	for _, f := range m.Flights {
 		e.deps[f.From]++
-		tails := e.fleets[f.Carrier]
+		// The carrier that flies a flight has the aircraft. The carrier
+		// that sells it buys the fuel.
+		fleets := e.fleets
+		if f.Operator != "" {
+			fleets = e.regional
+		}
+		tails := fleets[f.Carrier]
 		if tails == nil {
 			tails = map[string]equipment.Aircraft{}
-			e.fleets[f.Carrier] = tails
+			fleets[f.Carrier] = tails
 		}
 		tail := f.Tail
 		if tail == "" {
@@ -115,7 +126,7 @@ func (s *Sim) initEconomy(m *world.Manifest, opts Options) {
 		// A tail is the largest type it flies: a schedule compiled before
 		// tails kept one type may chain several.
 		if ac, ok := tails[tail]; !ok || f.Seats > ac.Seats {
-			tails[tail] = equipment.New(f.Carrier, tail, f.Equipment, f.Seats)
+			tails[tail] = equipment.New(f.FlownBy(), tail, f.Equipment, f.Seats)
 		}
 		e.burn[f.Carrier] += fuel.Gallons(fuel.Burn(f.Equipment, f.Seats, f.KM))
 	}
@@ -205,9 +216,13 @@ func (e *economy) aircraftOf(f world.Flight) equipment.Aircraft {
 	}
 	e.mu.Lock()
 	ac, ok := e.fleets[f.Carrier][tail]
+	if !ok {
+		// An aircraft that another carrier flies for this one.
+		ac, ok = e.regional[f.Carrier][tail]
+	}
 	e.mu.Unlock()
 	if !ok {
-		ac = equipment.New(f.Carrier, tail, f.Equipment, f.Seats)
+		ac = equipment.New(f.FlownBy(), tail, f.Equipment, f.Seats)
 	}
 	return ac
 }

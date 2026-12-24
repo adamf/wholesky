@@ -225,7 +225,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 			}
 		}
 		st := airline.FlightState{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), ETD: hhmm(f.DepMin + fate.DepDelay), STA: hhmm(f.ArrMin + fate.ArrDelay),
-			DelayMin: fate.DepDelay, Status: status, Tail: w.s.reg(f), Type: f.Equipment, Seats: seats, Booked: booked,
+			DelayMin: fate.DepDelay, Status: status, Tail: w.s.reg(f), Type: f.Equipment, Operator: f.Operator, Seats: seats, Booked: booked,
 			Revenue: w.s.legRevenue(f)}
 		st.Delay, st.Crew = fateLines(fate)
 		if w.s.Workforce != nil && fate.Duty > 0 {
@@ -281,13 +281,26 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		}
 	}
 	// seatMiles is the day as scheduled: the staff and the overheads that
-	// the world does not model are charged by it (overheads.go).
+	// the world does not model are charged by it (overheads.go). The
+	// flights that another carrier flies for this one are not in it.
 	var seatMiles float64
+	// bought is what the carriers that fly for this one have spent on its
+	// flights, which it pays them with a margin (regional.go).
+	var bought int64
+	if w.s.Workforce != nil {
+		if pc, ok := w.s.Workforce.Purchased(code, pos); ok {
+			bought += pc.Total
+		}
+	}
 	for _, f := range w.s.Flights[code] {
 		fate := w.s.fate.Of(f)
 		sc.Flights++
 		booked, seats := w.booked(f)
-		seatMiles += float64(seats) * float64(f.KM) * milesPerKM
+		// regional says another carrier flies the flight for this one.
+		regional := f.Operator != ""
+		if !regional {
+			seatMiles += float64(seats) * float64(f.KM) * milesPerKM
+		}
 		sc.Revenue += w.s.legRevenue(f)
 		status := w.flightStatus(f, fate, pos)
 		if fate.ATFM > 0 {
@@ -335,19 +348,31 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			if w.s.econ != nil {
 				fc := w.s.econ.flightCost(f, booked)
 				sc.Costs["fuel"] += fc.Fuel
-				sc.Costs["maintenance"] += fc.Maintenance + fc.Reserves
 				sc.Costs["airports"] += fc.Airports
 				sc.Costs["navigation"] += fc.Navigation
 				sc.Costs["ground handling"] += fc.Handling
-				if !roster {
-					sc.Costs["crew"] += int64(block) * costPerBlockMinCrew
+				if regional {
+					// The operator's aircraft and crew are in the fee.
+					bought += fc.Maintenance + fc.Reserves
+					if !roster {
+						bought += int64(block) * costPerBlockMinCrew
+					}
+				} else {
+					sc.Costs["maintenance"] += fc.Maintenance + fc.Reserves
+					if !roster {
+						sc.Costs["crew"] += int64(block) * costPerBlockMinCrew
+					}
 				}
 			} else {
 				perMin := costPerBlockMinBase + costPerBlockMinSeat*int64(seats)
 				if !roster {
 					perMin += costPerBlockMinCrew
 				}
-				sc.Costs["block hours"] += int64(block) * perMin
+				if regional {
+					bought += int64(block) * perMin
+				} else {
+					sc.Costs["block hours"] += int64(block) * perMin
+				}
 			}
 			if fate.DepDelay <= 15 {
 				sc.OnTime++
@@ -426,10 +451,12 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		rent, own := e.fixedCosts(code, share)
 		sc.Costs["aircraft rent"] += rent
 		sc.Costs["aircraft ownership"] += own
+		bought += e.regionalAircraft(code, share)
 		sc.Costs["staff and overheads"] += w.s.overheadFor(code, seatMiles, share)
 		sc.Costs["fuel hedges"] -= e.hedgeResult(code, share)
 		sc.Costs["fuel hedges"] += e.premiumsToday(code)
 	}
+	sc.Costs[regionalLine] += capacityFee(bought)
 	for k, v := range sc.Costs {
 		if v == 0 {
 			delete(sc.Costs, k)
@@ -823,7 +850,8 @@ const positionWithin = 180
 // base, and the tail is staffed again; the roster's reserve takes the
 // duty and the flight waits the callout.
 func (s *Sim) callStandbyReserve(f world.Flight) (string, error) {
-	r := s.Workforce.Roster(f.Carrier)
+	// The crews of a flight are those of the carrier that flies it.
+	r := s.Workforce.Roster(f.FlownBy())
 	if r == nil || !r.IsBase(f.From) {
 		return "", fmt.Errorf("%s is not a crew base: no reserve can reach the aircraft", f.From)
 	}
@@ -833,7 +861,7 @@ func (s *Sim) callStandbyReserve(f world.Flight) (string, error) {
 	if s.heard(f) {
 		return "", fmt.Errorf("too late: the cancellation of %s has been announced", flightName(f))
 	}
-	s.Workforce.AddStandby(f.Carrier, f.From, 1)
+	s.Workforce.AddStandby(f.FlownBy(), f.From, 1)
 	s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = false, "", "" })
 	s.replan(f)
 	fate := s.fate.Of(f)
@@ -845,8 +873,8 @@ func (s *Sim) callStandbyReserve(f world.Flight) (string, error) {
 
 // standbyCost is what a standby crew costs the day, for a decision's quote.
 func (s *Sim) standbyCost(f world.Flight) int64 {
-	c, ok := s.Workforce.Contract(f.Carrier, workforce.Pilots)
-	k, ok2 := s.Workforce.Contract(f.Carrier, workforce.FlightAttendants)
+	c, ok := s.Workforce.Contract(f.FlownBy(), workforce.Pilots)
+	k, ok2 := s.Workforce.Contract(f.FlownBy(), workforce.FlightAttendants)
 	if !ok || !ok2 {
 		return costPerReserveCall
 	}
@@ -961,8 +989,8 @@ func (s *Sim) askCrew(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 		return
 	}
 	s.Airline.Emit(f.Carrier, "incident", fmt.Sprintf("%s%s %s-%s: crew timed out (%s)", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To, fate.Reason), nil)
-	if s.Workforce != nil && s.Workforce.Roster(f.Carrier) != nil {
-		r := s.Workforce.Roster(f.Carrier)
+	if s.Workforce != nil && s.Workforce.Roster(f.FlownBy()) != nil {
+		r := s.Workforce.Roster(f.FlownBy())
 		opts := []airline.Option{{Key: "cancel", Label: "cancel the flight"}}
 		byDefault := "cancel"
 		detail := fate.Reason + ". No reserve on call at " + f.From + " can take the duty."

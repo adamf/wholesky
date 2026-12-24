@@ -91,6 +91,12 @@ func (s *Sim) costPlanOf(code string) costPlan {
 	flights := s.Flights[code]
 	s.flightsMu.RUnlock()
 	for _, f := range flights {
+		// The table's figure leaves out what a carrier pays its regional
+		// carriers, which Form 41 has under transport-related expenses.
+		// The plan leaves out the flights that they fly for it.
+		if f.Operator != "" {
+			continue
+		}
 		booked, seats := w.booked(f)
 		if seats <= 0 {
 			seats = f.Seats

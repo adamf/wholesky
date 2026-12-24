@@ -174,9 +174,14 @@ type Tenant struct {
 	carried map[string]int
 	// The operations desk: which day is being flown, the ICAO indicators
 	// of the airports, and the air traffic services messages received.
-	day     time.Time
-	icao    func(iata string) string
-	atsSeen map[ats.Type]int
+	day  time.Time
+	icao func(iata string) string
+	// operators is Options.Operators. callsigns gives the carrier's
+	// flight for the callsign of each flight that an operator flies for
+	// it.
+	operators map[string]world.Carrier
+	callsigns map[string]string
+	atsSeen   map[ats.Type]int
 	// atfmSeen counts the Network Manager's slot messages by title; slots
 	// is the current slot line per flight and date.
 	atfmSeen map[atfm.Title]int
@@ -317,6 +322,11 @@ type Options struct {
 	// ICAO resolves an airport's IATA code to its ICAO location indicator,
 	// for flight plans and the aircraft's reports. Nil files no plans.
 	ICAO func(iata string) string
+	// Operators are the carriers that fly flights for this carrier under
+	// a capacity purchase agreement (world.Flight.Operator), by
+	// designator. Such a flight has its operator's callsign on its flight
+	// plan and in the air traffic services messages.
+	Operators map[string]world.Carrier
 	// Store, when set, is the tenant's book of record -- a node view of a
 	// shared Postgres, wrapped so the message log stays in memory. Nil
 	// keeps everything in a bounded in-memory store.
@@ -552,6 +562,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	for _, f := range opts.Marketed {
 		t.marketed[strings.TrimLeft(f.MarketingNumber, "0")+"/"+f.From] = f
 	}
+	t.setOperators(opts.Operators)
 	// The operating carriers of the legs this carrier markets are peers in
 	// their own right: a forwarded sell is addressed to them by name and
 	// carried down the one circuit like everything else.

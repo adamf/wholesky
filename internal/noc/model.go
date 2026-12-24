@@ -519,6 +519,11 @@ func (m *Model) price(plan *dayplan.Plan, roster *workforce.Workforce) Impact {
 			im.Crew = c.Pay + c.PerDiem + c.Hotels + c.Reserves + c.Grievances
 			im.CrewPremium = c.Premium
 		}
+		// The crews of the carriers that fly for this one, at their cost.
+		if c, ok := roster.Purchased(m.Carrier, 24*60); ok {
+			im.Crew += c.Pay + c.PerDiem + c.Hotels + c.Reserves + c.Grievances
+			im.CrewPremium += c.Premium
+		}
 		for _, f := range m.flights {
 			fate := plan.Of(f)
 			im.Ground += roster.GroundCost(m.Carrier, f.Seats, fate.DepDelay, fate.Cancelled, booked(f))
