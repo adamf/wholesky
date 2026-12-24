@@ -150,6 +150,9 @@ func TestThePlanSaysWhyAFlightIsNotPutBack(t *testing.T) {
 	if after := p.Snapshot(m); !reflect.DeepEqual(before, after) {
 		t.Errorf("the plan changed when it cancelled the flight again:\n before %+v\n after  %+v", before.Flights, after.Flights)
 	}
+	if p.ripple != nil {
+		t.Error("the plan still keeps the record of the legs that the trial reached")
+	}
 	// UA1 is put back first, and then UA2 flies.
 	if _, err := p.Reinstate(m, ua1, 0, 370, 45); err != nil {
 		t.Fatal(err)
@@ -465,5 +468,58 @@ func TestAFlightThatIsPutBackAsksAGroundStopByItsDeparture(t *testing.T) {
 	}
 	if s := p.Slots(f); len(s) != 1 || s[0].At != 14*60+50 || s[0].Wait != 0 {
 		t.Errorf("with 90 minutes it holds %+v, want the slot at 1450 with no wait", s)
+	}
+}
+
+// A flight that is put back gives its crew back to the aircraft that the
+// crew changes to. The world is crewWorld with the hub at Denver: the
+// crew of UA11 flies UA22 on another aircraft, N2, and no reserve answers
+// at Chicago.
+//
+// At 0600 a seat cancels UA11, Boston to Chicago at 0800. Its aircraft
+// and its crew stay at Boston: UA12 has no aircraft, and UA22 has its
+// aircraft and no crew. At 0610 the seat puts UA11 back. The 3 legs fly
+// on time, and the answer has all 3: UA22 is on the line of N2.
+//
+// Put back with 150 minutes, UA11 lands at 1230. Its crew is at N2 40
+// minutes later, at 1310. UA22 was to leave at 1145, and waits 85 minutes
+// for the crew. N1 has turned by 1300, and UA12 leaves on time.
+func TestAFlightThatIsPutBackGivesItsCrewToTheOtherAircraft(t *testing.T) {
+	plan := func() (*Plan, *world.Manifest) {
+		m := crewWorld("DEN")
+		p := crewPlan(m, onTime)
+		heardCancelled(p, m, m.Flights[0], 360)
+		got := fates(p, m)
+		if a, b := got["12"], got["22"]; !a.NoAircraft() || !b.ForCrew() || b.Reason != "crew: the crew is at BOS" {
+			t.Fatalf("after UA11 was cancelled UA12 has no aircraft and UA22 no crew: %+v, %+v", a, b)
+		}
+		return p, m
+	}
+	p, m := plan()
+	changed, err := p.Reinstate(m, m.Flights[0], 0, 370, 45)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := numbers(changed); got != "11 12 22" {
+		t.Errorf("the legs that changed are %q, want UA11, UA12 and UA22", got)
+	}
+	for n, a := range fates(p, m) {
+		if a.Cancelled || a.DepDelay != 0 || a.Reserve {
+			t.Errorf("UA%s flies on time with its own crew: %+v", n, a)
+		}
+	}
+	p, m = plan()
+	if _, err := p.Reinstate(m, m.Flights[0], 150, 370, 45); err != nil {
+		t.Fatal(err)
+	}
+	got := fates(p, m)
+	if a := got["22"]; a.Cancelled || a.LateCrew != 85 || a.DepDelay != 85 {
+		t.Errorf("UA22 waits 85 minutes for the crew off UA11: %+v", a)
+	}
+	if a := got["12"]; a.Cancelled || a.DepDelay != 0 {
+		t.Errorf("UA12 leaves on time: %+v", a)
+	}
+	if a := got["11"]; a.Cancelled || a.DepDelay != 150 {
+		t.Errorf("UA11 leaves 150 minutes late: %+v", a)
 	}
 }

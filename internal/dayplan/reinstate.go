@@ -58,8 +58,9 @@ func (e *AgainError) Error() string { return "the plan cancels the flight again:
 // own, as a retime's are. notice is the least number of minutes from the
 // present to the flight's departure.
 //
-// It returns the legs of the flight's line whose fate changed, the flight
-// among them. When it returns an error the plan is as it was.
+// It returns the legs whose fate changed: the flight, the legs of its
+// line, and the legs of another line whose crew comes off this one. When
+// it returns an error the plan is as it was.
 func (p *Plan) Reinstate(m *world.Manifest, f world.Flight, minutes, now, notice int) ([]world.Flight, error) {
 	if p == nil {
 		return nil, errors.New("the day has no plan")
@@ -116,9 +117,13 @@ func (p *Plan) Reinstate(m *world.Manifest, f world.Flight, minutes, now, notice
 		back()
 		return nil, &TooSoonError{Leaves: leaves, Notice: notice}
 	}
-	// The flight's line is worked again, and then the airports. A pass
-	// that cancels the flight again has worked the line with it cancelled,
-	// so the other legs are then as they were.
+	// The flight's line is worked again, and then the airports. A crew
+	// that changes aircraft takes the change to the line of another
+	// aircraft: a leg that had no crew, because its crew was to come off
+	// this flight, has its crew again. A pass that cancels the flight
+	// again has worked those lines with it cancelled, so the other legs
+	// are then as they were.
+	rippled := p.ripples()
 	if onLine {
 		p.rework(m, lk, now)
 	}
@@ -126,6 +131,7 @@ func (p *Plan) Reinstate(m *world.Manifest, f world.Flight, minutes, now, notice
 	if pf.Cancelled {
 		reason := pf.Reason
 		back()
+		rippled(before)
 		return nil, &AgainError{Reason: reason}
 	}
 	var changed []world.Flight
@@ -140,7 +146,7 @@ func (p *Plan) Reinstate(m *world.Manifest, f world.Flight, minutes, now, notice
 	} else {
 		changed = append(changed, f)
 	}
-	return changed, nil
+	return append(changed, rippled(before)...), nil
 }
 
 // slotsAgain gives a flight that holds no slot a slot in each regulation
