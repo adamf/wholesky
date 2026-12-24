@@ -448,7 +448,11 @@ func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
 		opts = append(opts, airline.Option{Key: "ferry", Label: fmt.Sprintf("ferry %s %s-%s, %d minutes in the air", tail, tl.At, f.From, block), Cost: s.ferryCost(f.Carrier, tail, tl.At, f.From, block)})
 		detail += fmt.Sprintf(" Ferry: %s flies empty to %s with the crew that is with it, when that crew is at the aircraft, and %s waits for it. Reserve pilots from a crew base fly it when no crew is with it.", tail, f.From, flightName(f))
 	}
-	for _, sp := range s.spares(f, pos)[:min(2, len(s.spares(f, pos)))] {
+	// The list is read 1 time. It was read 2 times, for its length and for
+	// its entries, and a plan that changed between the 2 gave a length that
+	// was not the list's: the world stopped.
+	free := s.spares(f, pos)
+	for _, sp := range free[:min(2, len(free))] {
 		opts = append(opts, airline.Option{Key: "swap " + sp.tail, Label: fmt.Sprintf("swap with %s (%s)", sp.tail, sp.note)})
 		detail += fmt.Sprintf(" Swap with %s: it takes these legs and %s takes its legs. The crews stay with their legs.", sp.tail, tail)
 	}
