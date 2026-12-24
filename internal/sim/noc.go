@@ -1175,6 +1175,7 @@ func (s *Sim) newDay() {
 	s.checkPlans.Clear()
 	s.waits.Clear()
 	s.nightTold.Clear()
+	s.reinstated.Clear()
 	s.turn.Unlock()
 	s.recoverOvernight()
 	// The desks plan the day's swaps for the checks when the day begins:

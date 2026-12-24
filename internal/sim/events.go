@@ -131,9 +131,13 @@ func (s *Sim) serveEvent(w http.ResponseWriter, r *http.Request) {
 // applyEvent does on this machine what another machine did on its own.
 func (s *Sim) applyEvent(ctx context.Context, ev worldEvent) {
 	switch ev.Kind {
-	case evCancel, evReady:
+	case evCancel, evReady, evReinstate:
 		f, ok := seatWorld{s}.findFlight(strings.ToUpper(ev.Carrier), ev.Carrier+ev.Number, ev.From)
 		if !ok || s.fate == nil {
+			return
+		}
+		if ev.Kind == evReinstate {
+			s.reinstateHere(ev, f)
 			return
 		}
 		if ev.Kind == evReady {

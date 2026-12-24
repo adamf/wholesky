@@ -117,6 +117,11 @@ type Reaccommodated struct {
 	Reissued int `json:"reissued"`
 	// List is each booking, the ones left behind first.
 	List []Moved `json:"list,omitempty"`
+	// Reinstated says the flight was put back: it flies. Staying is the
+	// seats that were still held on it then. Those passengers fly on it,
+	// and the passengers who were moved stay on their new flights.
+	Reinstated bool `json:"reinstated,omitempty"`
+	Staying    int  `json:"staying,omitempty"`
 }
 
 type reaccomJob struct {
@@ -147,6 +152,24 @@ type reaccomFlight struct {
 	Reaccommodated
 	waiting int
 	by      map[string]Moved
+	// stopped says the flight was put back, and no more of its passengers
+	// are moved (reinstate.go).
+	stopped bool
+}
+
+// view is the flight's record as a caller reads it, with each booking
+// when list says so.
+func (fl *reaccomFlight) view(list bool) Reaccommodated {
+	v := fl.Reaccommodated
+	v.ByKind = map[string]int{}
+	for k, n := range fl.ByKind {
+		v.ByKind[k] = n
+	}
+	v.List = nil
+	if list {
+		v.List = append([]Moved(nil), fl.List...)
+	}
+	return v
 }
 
 // SetReaccommodation gives the carrier's reservation system the world it
@@ -242,6 +265,8 @@ func (t *Tenant) enqueueReaccom(r *reaccom, f world.Flight, day time.Time, reaso
 		fl.Flight, fl.Board, fl.Off, fl.DepMin, fl.Reason = f.Carrier+f.Number, f.From, f.To, f.DepMin, reason
 		r.flights[reaccomKey(f)] = fl
 	}
+	// A flight that was put back and is cancelled again is moved again.
+	fl.stopped, fl.Reinstated, fl.Staying = false, false, 0
 	fl.waiting++
 	fl.Working = true
 	fl.Policy = policy
@@ -380,7 +405,10 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	e := &irops.Engine{
 		Gateway: t.Gateway, Store: t.Store, Queues: r.queues, By: "reaccom",
 		MaxCandidates: 6, ReplyTimeout: 4 * time.Second, Log: t.log,
-		Departed: r.world.Departed, ClassOrder: ReaccomClasses, Moves: reaccomMoves,
+		Departed: r.world.Departed, ClassOrder: ReaccomClasses,
+		// A flight that is put back while the pass is at work keeps the
+		// passengers that the pass has not come to.
+		Moves: func(rec *pnr.PNR) bool { return reaccomMoves(rec) && !r.stopped(key) },
 		// The call on the seats: the cabins from the front, the higher
 		// fare first in a cabin, and then the first booked.
 		Before: func(a, b *pnr.PNR) bool {
@@ -541,16 +569,7 @@ func (t *Tenant) Reaccommodation(list bool) []Reaccommodated {
 	defer r.mu.Unlock()
 	out := make([]Reaccommodated, 0, len(r.flights))
 	for _, fl := range r.flights {
-		v := fl.Reaccommodated
-		v.ByKind = map[string]int{}
-		for k, n := range fl.ByKind {
-			v.ByKind[k] = n
-		}
-		v.List = nil
-		if list {
-			v.List = append([]Moved(nil), fl.List...)
-		}
-		out = append(out, v)
+		out = append(out, fl.view(list))
 	}
 	sort.Slice(out, func(i, j int) bool {
 		if out[i].DepMin != out[j].DepMin {
@@ -573,13 +592,7 @@ func (t *Tenant) ReaccommodationOf(f world.Flight) (Reaccommodated, bool) {
 	if !ok {
 		return Reaccommodated{}, false
 	}
-	v := fl.Reaccommodated
-	v.ByKind = map[string]int{}
-	for k, n := range fl.ByKind {
-		v.ByKind[k] = n
-	}
-	v.List = append([]Moved(nil), fl.List...)
-	return v, true
+	return fl.view(true), true
 }
 
 // resetReaccom forgets the day's passes when the day ends. The standing

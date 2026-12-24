@@ -99,6 +99,13 @@ func (s *Sim) wireReaccommodation(t *host.Tenant) {
 // whose code the cancelled segment is sold under. How far a carrier goes
 // for its passengers is the carrier's to say, whoever holds the booking.
 func (s *Sim) routings(ctx context.Context, t irops.Trip) ([]irops.Routing, error) {
+	// A flight that was put back flies, and a distribution system does not
+	// move a passenger off a flight that flies. Its task for the booking
+	// stays on its queue for a person, beside the task that the
+	// reinstatement put there.
+	if f, ok := s.legOf(t.Dead.Carrier, t.Dead.FlightNum, t.Dead.Board); ok && s.reinstatedOf(f) != nil && !s.fate.Of(f).Cancelled {
+		return nil, nil
+	}
 	policy := host.ReaccomPartners
 	if tn := s.Tenants[t.Dead.Carrier]; tn != nil && tn.ReaccomPolicy() != "" {
 		policy = tn.ReaccomPolicy()
@@ -667,6 +674,10 @@ type reaccomView struct {
 	ByKind    map[string]int `json:"by_kind"`
 	Left      int            `json:"left"`
 	Working   int            `json:"working"`
+	// Reinstated is the flights of the list that were put back. The sums
+	// have the passengers of such a flight who were moved, and not those
+	// who stayed on it.
+	Reinstated int `json:"reinstated"`
 	// Reissued is the bookings whose tickets the carrier reissued for the
 	// flights that they now hold.
 	Reissued int                   `json:"reissued"`
@@ -698,8 +709,13 @@ func (w seatWorld) Reaccommodation(carrier, flight, board string) (any, bool) {
 	v := reaccomView{Carrier: code, Policy: t.ReaccomPolicy(), Policies: host.ReaccomPolicies(), Meaning: reaccomMeaning, ByKind: map[string]int{}}
 	v.Flights = t.Reaccommodation(false)
 	for _, r := range v.Flights {
-		v.Cancelled++
-		v.Seats += r.Seats
+		if r.Reinstated {
+			v.Reinstated++
+			v.Seats += r.Moved
+		} else {
+			v.Cancelled++
+			v.Seats += r.Seats
+		}
 		v.Moved += r.Moved
 		v.Left += r.Left
 		v.Reissued += r.Reissued

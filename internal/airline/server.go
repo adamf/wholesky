@@ -86,6 +86,9 @@ type FlightState struct {
 	Substituted string `json:"substituted,omitempty"`
 	Rushed      string `json:"rushed,omitempty"`
 	Cancelled   string `json:"cancelled,omitempty"`
+	// Reinstated says the flight was cancelled today and put back, with
+	// the passengers who stayed on it and those who were moved.
+	Reinstated string `json:"reinstated,omitempty"`
 }
 
 // Scorecard is how a carrier's day is going, in money and punctuality.
@@ -224,7 +227,8 @@ type Action struct {
 	// Flight and Board name the departure most actions act on.
 	Flight string `json:"flight,omitempty"`
 	Board  string `json:"board,omitempty"`
-	// Minutes is a retime's delay; Class and Status a booking class and
+	// Minutes is a retime's delay, or the delay with which a flight that
+	// is put back leaves; Class and Status a booking class and
 	// the status to force it to (closed "C", open "" ); Multiplier the
 	// fares' factor over the filing; Reason free text for the record.
 	Minutes    int     `json:"minutes,omitempty"`
@@ -323,6 +327,8 @@ var (
 var Actions = []ActionInfo{
 	{"cancel", "ops", "Cancel a flight", "flight, board, reason", "cancel the departure. An ASM CNL goes to distribution, the airport is informed, the flight plan is withdrawn, and IROPS reprotects the passengers",
 		[]Field{fFlight, fBoard, {Name: "reason", Label: "reason", Hint: "cancelled by operations", Optional: true}}, true},
+	{"reinstate", "ops", "Reinstate a cancelled flight", "flight, board, optionally minutes", "put back a flight that the day cancelled: a seat, the desk or the plan. With minutes it leaves that much later than its schedule. It must leave 45 minutes from now or later: its check-in opens again. The plan works the leg again, and the flight flies only if its aircraft and a crew are there and no night rule stops it: if not, the answer says why and nothing is announced. An ASM RIN goes to distribution, the airport opens the flight again, the flight plan is filed again and the flight asks for its slot again. The passengers who were moved to other flights stay there, and those who are still on the flight fly on it: the answer counts both. A flight that the record of a recorded day cancelled is not put back",
+		[]Field{fFlight, fBoard, {Name: "minutes", Label: "minutes late", Hint: "60", Type: "number", Optional: true}}, false},
 	{"retime", "ops", "Retime a flight", "flight, board, minutes", "announce a delay to distribution as an ASM TIM and move the bookings to the new times",
 		[]Field{fFlight, fBoard, {Name: "minutes", Label: "minutes late", Hint: "45", Type: "number"}}, false},
 	{"substitute", "ops", "Substitute the aircraft", "flight, board", "replace the aircraft with a smaller type. The cabin is re-seated and distribution receives an ASM EQT",

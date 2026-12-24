@@ -526,6 +526,11 @@ type Sim struct {
 	// nightTold is the flights that a night rule stops and whose carrier
 	// the desk has told, by the plan's key.
 	nightTold sync.Map
+	// reinstated is the flights that were cancelled today and put back,
+	// and announcing the lock of each flight whose cancellation is
+	// announced or undone (reinstate.go). Both are by the plan's key.
+	reinstated sync.Map
+	announcing sync.Map
 	// hold stops the clock while the day's books are written (hold.go).
 	hold clockHold
 	loop dayLoop
@@ -2320,11 +2325,20 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					}
 				}
 				var due []groundEvent
+				// A flight that was put back has its timetable from the
+				// time that it then had. The steps whose time had come ran
+				// when it was put back (reinstate.go).
+				back := s.reinstatedOf(f)
 				for _, g := range groundEvents {
 					if external || (cancelled && g.before < cancelledBefore) {
 						continue
 					}
 					w := f.DepMin - g.before
+					if back != nil {
+						if w = back.due(f, g); w <= back.at {
+							continue
+						}
+					}
 					w += s.groundLater(f, w, prev)
 					if w < 0 {
 						// A departure in the first hours after midnight
@@ -2410,7 +2424,11 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 	// stays closed for sale until the day ends.
 	for key, x := range sky.gone {
 		if x.due <= cur {
-			x.t.ForgetCancelled(ctx, x.f, day)
+			// A flight that was put back since is not let go: it flies,
+			// and its departure control record is the one of its new time.
+			if s.fate.Of(x.f).Cancelled {
+				x.t.ForgetCancelled(ctx, x.f, day)
+			}
 			delete(sky.gone, key)
 		}
 	}

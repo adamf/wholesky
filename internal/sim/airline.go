@@ -175,6 +175,12 @@ func (w seatWorld) booked(f world.Flight) (booked, seats int) {
 		// sold on the leg, from the ledger or the core's feed.
 		return w.s.legSeats(f), f.Seats
 	}
+	if w.s.reinstatedOf(f) != nil {
+		// A flight that was cancelled and put back has the passengers who
+		// are still on it. The ledger still counts on the leg the fares of
+		// the passengers who were moved.
+		return booked, max(seats, f.Seats)
+	}
 	// The schedule's own seat count is the cabin when the fleet table
 	// knows less; the distribution systems' word on seats sold is the
 	// floor when the inventory here knows less.
@@ -248,6 +254,8 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 		}
 		if fate.Cancelled {
 			st.Cancelled = fate.Reason
+		} else if re := w.s.reinstatedOf(f); re != nil {
+			st.Reinstated = fmt.Sprintf("cancelled and put back at %s: %d passengers stayed on it, %d were moved and stay on their new flights", hhmm(re.at), re.staying, re.moved)
 		}
 		if t != nil {
 			st.Boarded = t.Boarded(f, w.s.BookingDate)
@@ -412,6 +420,19 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			}
 		default:
 			sc.Remaining++
+		}
+		if re := w.s.reinstatedOf(f); re != nil && status != "cancelled" {
+			// The flight was cancelled and put back. Its fares are revenue
+			// when it leaves, as any flight's are, and nobody has a fare
+			// back. The passengers whom the cancellation moved stay on
+			// their new flights: the carrier pays the other carriers that
+			// fly them, the law owes them for the cancellation, and the
+			// agents rebooked them.
+			sc.Costs[costOtherCarriers] += re.others
+			sc.Costs["passenger rights"] += re.owed
+			if roster {
+				sc.Costs["ground staff"] += w.s.Workforce.GroundCost(code, seats, 0, true, re.moved)
+			}
 		}
 	}
 	// earned is the share of the day's fares that is revenue now. What the
@@ -770,6 +791,8 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 			s.askStranded(context.WithoutCancel(ctx), changed)
 		}
 		return res, nil
+	case "reinstate":
+		return s.reinstate(ctx, t, f, day, a.Minutes)
 	case "retime":
 		if a.Minutes <= 0 {
 			return "", fmt.Errorf("a retime needs minutes")
@@ -958,6 +981,11 @@ func (s *Sim) readyForImprovement(ctx context.Context, t *host.Tenant, f world.F
 func (s *Sim) announceCancellation(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, reason string) {
 	s.turn.RLock()
 	defer s.turn.RUnlock()
+	// A seat can put the flight back while this runs (reinstate.go). The
+	// cancellation is announced whole first, or not at all.
+	mu := s.oneAtATime(f)
+	mu.Lock()
+	defer mu.Unlock()
 	if s.fate != nil && !s.fate.Of(f).Cancelled {
 		return
 	}
