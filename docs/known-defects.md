@@ -990,6 +990,12 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   The operator moves the passenger in its own book, and the copy under
   the marketing carrier's number stays on the cancelled flight. Traced
   in the code, and not in a test.
+- **The second of 2 passengers with 1 name in a booking has no ticket
+  at the airport.** The name list gives each ticket with the name of its
+  passenger, and departure control gives both tickets to the first of
+  the 2. The coupon of the second stays open when the passenger flies.
+  On 4 carriers of the compiled world that is 447 of 190,583 passengers
+  on board. Traced in the measurement of the coupons.
 - **A party that is checked in for its new flight and then asks for the
   money back has no refund on its ticket.** The party answers at the
   minute of the counter's draw for the cancelled flight, and the counter

@@ -52,10 +52,15 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 	}
 	type figures struct {
 		flights, passengers, boarded, records, events, refused int
-		coupons                                                map[string]int
-		counts                                                 host.CouponCounts
-		took                                                   time.Duration
-		books, heap                                            uint64
+		// noBooking is the passengers on board with no booking: the
+		// go-shows. sameName is those with a booking and no ticket number
+		// at the airport, who have the name of another passenger of their
+		// party, and noTicket the others with none.
+		noBooking, sameName, noTicket int
+		coupons                       map[string]int
+		counts                        host.CouponCounts
+		took                          time.Duration
+		books, heap                   uint64
 	}
 	fly := func(mode string) figures {
 		var all world.Manifest
@@ -162,10 +167,25 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 						continue
 					}
 					c := fl.Counts()
+					names := map[string]int{}
+					for _, p := range fl.Passengers {
+						names[p.Party+"/"+p.Given]++
+					}
 					mu.Lock()
 					fg.passengers += len(fl.Passengers)
 					fg.boarded += c.Boarded
 					fg.refused += bad
+					for _, p := range fl.Passengers {
+						switch {
+						case p.Status != dcs.StatusBoarded || p.Ticket != "":
+						case p.Locator == "":
+							fg.noBooking++
+						case names[p.Party+"/"+p.Given] > 1:
+							fg.sameName++
+						default:
+							fg.noTicket++
+						}
+					}
 					mu.Unlock()
 				}
 			}()
@@ -220,6 +240,8 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 			mode, f.flights, f.passengers, f.boarded, f.took.Round(time.Millisecond), f.counts.Steps, f.counts.Records, f.counts.Written, f.counts.Changed, f.counts.Refused, f.counts.Told, f.counts.Unticketed, f.counts.Gone)
 		t.Logf("    the books have %d records with %d events; the heap was %.1f MB with the day's books in, and grew by %.1f MB over the timetable; coupons by status at the end %v; %d steps ended with an error of a message",
 			f.records, f.events, float64(f.books)/(1<<20), float64(f.heap)/(1<<20), f.coupons, f.refused)
+		t.Logf("    on board with no ticket number at the airport: %d with no booking, %d with the name of another passenger of the party, %d others",
+			f.noBooking, f.sameName, f.noTicket)
 	}
 	never, door, each := got[host.CouponsNever], got[host.CouponsAtTheDoor], got[host.CouponsAtEachStep]
 	if never.counts != (host.CouponCounts{}) || never.coupons["F"] != 0 || never.coupons["C"] != 0 {

@@ -687,10 +687,10 @@ the airport. The carrier that issued another carrier's ticket hears `F`
 with no `A` before it.
 
 463 of the passengers on board have no ticket number on the airport's
-list, and their coupons stay open. A go-show has no booking. The others
-were not traced: 2 passengers of 1 booking with the same name are a
-likely cause, because the airport gives a ticket to a passenger by the
-name.
+list, and their coupons stay open. 16 are go-shows, who have no booking.
+447 have the name of another passenger of their booking: the airport
+gives a ticket to a passenger by the name, and the second of 2 passengers
+with 1 name has none.
 
 These are not done.
 
