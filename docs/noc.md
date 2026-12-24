@@ -1766,13 +1766,18 @@ day, and the figure in parentheses is the mean of the 14 days.
 | Legs that fly with a crew that kept its aircraft | 259 to 287 (270) | 258 to 291 (271) |
 
 The figures do not grow from day to day. The mean of the first 7 days is
-428 flights cancelled and 102 aircraft out of place, and that of
-the last 7 is 427 and 100. 169 arrivals a day wait for a gate
-in the first 7 days, and 169 in the last 7. On each day the airports
-worked again when the day ends change no flight, and the plan gave up on
-no line. In the 14 days the airports began again 84 times, where
-they began again 43 times before the gates, and did not give up. A
-day of the probe takes 56 to 115 s to compute.
+428 flights cancelled and 102 aircraft out of place, and that of the
+last 7 is 427 and 100. 169 arrivals a day wait for a gate in the first 7
+days, and 169 in the last 7. On each day the airports worked again when
+the day ends change no flight, and the plan gave up on no line. In the
+14 days the airports began again 84 times, where they began again 43
+times before the gates, and did not give up. A day of the probe takes 57
+to 120 s to compute.
+
+The second column has more than the gates. Its world also has the
+notices to passengers and the cancellation that the plan holds, which
+came after the first column was flown. The gates are therefore not the
+only difference between the 2 columns.
 
 The 14 days have no de-icing: the world draws no snow. The figures of
 the de-icing are of 2 days that are built with snow added. On the day of
@@ -1799,7 +1804,7 @@ falls from 1400 to 1800 and leaves 60 per cent of the rate.
 | --- | --- | --- | --- | --- | --- |
 | No weather, before the gates | 77.96% | 13.34 min | 160 | | |
 | No weather | 77.94% | 13.35 min | 161 | 124, 816 min | 0 |
-| As drawn, 4 systems | 76.04% | 14.80 min | 173 | 138, 920 min | 0 |
+| As drawn on 26 November 2026, 4 systems | 76.04% | 14.80 min | 173 | 138, 920 min | 0 |
 | Snow added over Beijing | 77.46% | 13.78 min | 164 | 191, 1,803 min | 207, 18,825 min |
 
 On the day with no weather, 124 of 103,527 arrivals wait for a gate, the
@@ -1846,11 +1851,14 @@ gate, the longest for 24. 22,822 flights fly and 67 are cancelled, and
 79.61 per cent leave and 77.65 per cent land within 15 minutes. The same
 snow with no airports holds the arrivals only: 80.75 and 78.35 per cent.
 
-**The time.** The airports worked again in the day take 0.12 s on the
-whole sky, on an Apple M2 Max. With the gates and the de-icing they take
-0.2 s. The day is built in about 2.1 s, as before. The pass changes nothing when the day has
-not changed: on each of the 3 days, the airports worked again at 1200
-change no flight.
+**The time.** The gates and the de-icing make the airports slower to
+work. These are 3 runs of each plan in turn on the whole sky, on an
+Apple M2 Max that had other work (24 December 2026). Before the gates,
+the airports worked again in the day take 0.07 to 0.10 s, and a day with
+the airports is built in 1.8 to 2.0 s. With the gates and the de-icing
+they take 0.19 to 0.23 s, and the day is built in 2.1 to 2.5 s. The pass
+changes nothing when the day has not changed: on each of the 3 days, the
+airports worked again at 1200 change no flight.
 
 ## The API and the tools
 
