@@ -292,6 +292,13 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			bought += pc.Total
 		}
 	}
+	// sold is the fares of all the day's flights. A flight's fares are
+	// revenue when it leaves, as an airline counts them: United's annual
+	// report says that passenger revenue is recognised when the
+	// transportation is provided. Until 24 December 2026 the scorecard had
+	// every fare of the day from 00:00, and early in the day nearly all of
+	// it read as profit.
+	var sold int64
 	for _, f := range w.s.Flights[code] {
 		fate := w.s.fate.Of(f)
 		sc.Flights++
@@ -301,7 +308,8 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		if !regional {
 			seatMiles += float64(seats) * float64(f.KM) * milesPerKM
 		}
-		sc.Revenue += w.s.legRevenue(f)
+		fare := w.s.legRevenue(f)
+		sold += fare
 		status := w.flightStatus(f, fate, pos)
 		if fate.ATFM > 0 {
 			sc.Slots++
@@ -314,6 +322,10 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		}
 		switch status {
 		case "cancelled":
+			// The fares of a cancelled flight are counted when it is
+			// cancelled: its passengers are then moved or paid back, and
+			// the refunds and the seats on other carriers are below.
+			sc.Revenue += fare
 			sc.Cancelled++
 			// The passengers that the flight had when it was cancelled, and
 			// the fares by what became of them, where the carrier has the
@@ -329,6 +341,7 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 				sc.Costs["ground staff"] += w.s.Workforce.GroundCost(code, seats, 0, true, had)
 			}
 		case "departed", "landed":
+			sc.Revenue += fare
 			sc.Flown++
 			// The passengers a flight carried are those its door counted.
 			// Some who booked did not come, and a cabin the carrier
@@ -391,6 +404,17 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			sc.Remaining++
 		}
 	}
+	// earned is the share of the day's fares that is revenue now. What the
+	// selling cost, and what the partners' coupons and the joint ventures
+	// brought, are counted in the same share: United capitalises the cost
+	// of selling a ticket and counts it as distribution expense at the
+	// time of travel.
+	sc.Unflown = sold - sc.Revenue
+	earned := 1.0
+	if sold > 0 {
+		earned = float64(sc.Revenue) / float64(sold)
+	}
+	part := func(cents int64) int64 { return int64(math.Round(float64(cents) * earned)) }
 	if t != nil {
 		missed := t.Missed()
 		for _, m := range missed {
@@ -433,14 +457,14 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 	// another. What the carrier kept on coupons its partners flew is
 	// revenue no leg of its own carries.
 	acct := w.s.accountOf(code)
-	sc.Costs["distribution"] += acct.System + acct.Commission + acct.Own
-	sc.Costs["card fees"] += acct.Payment
-	sc.Revenue += acct.Kept
+	sc.Costs["distribution"] += part(acct.System + acct.Commission + acct.Own)
+	sc.Costs["card fees"] += part(acct.Payment)
+	sc.Revenue += part(acct.Kept)
 	sc.Sales = airline.Sales{Tickets: acct.Tickets, Channels: acct.Channels, Kept: acct.Kept, Paid: acct.Paid, Taxes: acct.Taxes}
 	// A joint venture shares what its routes earn: what the carrier
 	// received from the pool, or paid into it, is revenue too.
 	if pool, _ := w.s.pooled(); pool[code] != 0 {
-		sc.Revenue += pool[code]
+		sc.Revenue += part(pool[code])
 		sc.Sales.Pooled = pool[code]
 	}
 	if e := w.s.econ; e != nil {

@@ -181,7 +181,8 @@ func TestTheMarketAnswersToFares(t *testing.T) {
 // A filled day's scorecard counts the selling: revenue is fares and the
 // carrier's own fees with the taxes left out, every ticket has a channel,
 // and what the channels cost is on the bill, at a few per cent of the
-// fares.
+// fares. The scorecard is read at the end of the day, when each flight
+// has left and each fare is revenue.
 func TestScorecardCountsTheSelling(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -201,7 +202,9 @@ func TestScorecardCountsTheSelling(t *testing.T) {
 			continue
 		}
 		counted++
-		sc := w.score(code)
+		// The day at its end: what a sale cost is counted with the fare,
+		// when the flight leaves.
+		sc := w.scoreAt(code, dayEnd)
 		dist, cards := sc.Costs["distribution"], sc.Costs["card fees"]
 		sold := acct.Flown + acct.Kept
 		t.Logf("%s: %d tickets %v; fares %d, taxes collected %d; distribution %d (%.1f%%), card fees %d (%.1f%%)", code, acct.Tickets, acct.Channels,

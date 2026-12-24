@@ -268,7 +268,11 @@ The simulator computes the scorecard per carrier, over the whole day, on
 demand:
 
 - **Revenue**: the fares and the carrier's own fees on the legs that the
-  carrier flies, from the revenue ledger. Taxes are counted apart and are
+  carrier flies, from the revenue ledger. A fare is revenue when its
+  flight leaves, as an airline counts it. The fares sold for the flights
+  that are still to leave are shown apart as `unflown`. The fares of a
+  cancelled flight are counted when it is cancelled, with the refunds
+  that are their cost. Taxes are counted apart and are
   not revenue. A coupon that the carrier flies on another carrier's ticket
   counts less the service charge. A cancelled booking leaves the ledger.
 - **Costs**: fuel, maintenance, airport charges, navigation, ground
@@ -285,7 +289,9 @@ demand:
   section above gives both. [business.md](business.md) gives the source of each
   rate, and [noc.md](noc.md) describes the crew and passenger costs.
 - **Sales**: tickets by channel, what the carrier kept on coupons that
-  partners flew, what it paid partners, and the taxes it collected.
+  partners flew, what it paid partners, and the taxes it collected. The
+  costs of selling, what was kept, and a joint venture's pool are counted
+  in the share of the day's fares that is revenue so far.
 - **Punctuality**: departures within 15 minutes (D15) as a fraction of flights
   flown, completion, and delay minutes.
 - **Score** = 50 × on-time fraction + 50 × completion + 50 × revenue

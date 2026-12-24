@@ -49,8 +49,8 @@ still does not give back is under "Open: the day and its clock".
 A seventh pass on 24 December 2026 was the pages and the tools of a
 model. The owner asked that both show all that the earlier passes added.
 Each page was read against the routes of the world, and then used in a
-browser on a world of 5 carriers. Its items are the last 5 of the fixed
-list.
+browser on a world of 5 carriers. Its items are at the end of the fixed
+list, with the count of a day's revenue by the flight.
 
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
@@ -502,8 +502,8 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   passenger who is left with no seat has the fare back in full. A
   passenger on the carrier's own flight costs no refund. The flat 25 %
   stays for a booking that a distribution system holds, and for a
-  carrier that has no list. The fares of the day are still counted from
-  00:00: see the first item of "Open: money".
+  carrier that has no list. The fares of the day were still counted from
+  00:00: the last item of this list is the fix.
 - **Reprotection onto another carrier moved no money.** A carrier that
   put its passengers on another carrier's flight paid nothing for the
   seats. The scorecard now has the line `seats on other carriers`. It
@@ -667,6 +667,22 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   that runs, which put the day back a second time and started a second
   keeper of the day's files. The race detector found it. A world now
   puts its day back once.
+- **A day's revenue was counted before its flights flew.** The scorecard
+  had the fares of every booking for the day from 00:00, and the costs
+  of the flights flown so far. Early in the day nearly all the revenue
+  read as profit: at 01:00 on the recorded day United had a margin of
+  90 %. A fare is now revenue when its flight leaves, as an airline
+  counts it: United's
+  [annual report for 2022](https://www.sec.gov/Archives/edgar/data/100517/000010051723000048/ual-20221231.htm)
+  says that passenger revenue is recognised when the transportation is
+  provided, and that the cost of selling a ticket is held and counted as
+  distribution expense at the time of travel. The scorecard does the
+  same with the costs of selling, with what the carrier kept on its
+  partners' coupons, and with a joint venture's pool: each is counted in
+  the share of the day's fares that is revenue so far. The fares sold
+  for the flights that are still to leave are shown apart. The fares of
+  a cancelled flight are counted when it is cancelled, with the refunds
+  that are their cost. A day's totals at its end are as they were.
 
 ## Open: the day and its clock
 
@@ -823,10 +839,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: money
 
-- **A day's revenue is counted before its flights fly.** The scorecard
-  has the fares of every booking for the day from 00:00, and the costs
-  of the flights flown so far. Early in the day nearly all the revenue
-  reads as profit. The fix is to count a leg's revenue when it flies.
 - **A carrier that takes another carrier's passengers is not paid.**
   The carrier that cancels a flight is charged for the seats that
   another carrier gives its passengers. The scorecard of the carrier

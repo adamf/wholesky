@@ -72,22 +72,30 @@ type FlightState struct {
 // mishandled -- and are labelled as such; the point is the comparison
 // between carriers run by people and carriers run by the autopilot.
 type Scorecard struct {
-	Carrier    string           `json:"carrier"`
-	Flights    int              `json:"flights"`
-	Flown      int              `json:"flown"`
-	Cancelled  int              `json:"cancelled"`
-	Remaining  int              `json:"remaining"`
-	OnTime     int              `json:"on_time"`
-	OTP        float64          `json:"otp"`
-	DelayMin   int              `json:"delay_min"`
-	Passengers int              `json:"passengers"`
-	Seats      int              `json:"seats"`
-	LoadFactor float64          `json:"load_factor"`
-	Revenue    int64            `json:"revenue"`
-	Cost       int64            `json:"cost"`
-	Profit     int64            `json:"profit"`
-	Margin     float64          `json:"margin"`
-	Costs      map[string]int64 `json:"costs"`
+	Carrier    string  `json:"carrier"`
+	Flights    int     `json:"flights"`
+	Flown      int     `json:"flown"`
+	Cancelled  int     `json:"cancelled"`
+	Remaining  int     `json:"remaining"`
+	OnTime     int     `json:"on_time"`
+	OTP        float64 `json:"otp"`
+	DelayMin   int     `json:"delay_min"`
+	Passengers int     `json:"passengers"`
+	Seats      int     `json:"seats"`
+	LoadFactor float64 `json:"load_factor"`
+	// Revenue is the fares of the flights that have left, with the
+	// extras of their passengers. A fare is revenue when the flight
+	// leaves, and not when the ticket is sold. Unflown is the fares sold
+	// for the flights that are still to leave: in an airline's accounts
+	// it is the air traffic liability. The fares of a cancelled flight
+	// are counted when it is cancelled, with the refunds and the seats on
+	// other carriers that are their cost.
+	Revenue int64            `json:"revenue"`
+	Unflown int64            `json:"unflown"`
+	Cost    int64            `json:"cost"`
+	Profit  int64            `json:"profit"`
+	Margin  float64          `json:"margin"`
+	Costs   map[string]int64 `json:"costs"`
 	// Score is the composite the leaderboard ranks by: margin points plus
 	// punctuality points less a penalty per cancellation.
 	Score float64 `json:"score"`
