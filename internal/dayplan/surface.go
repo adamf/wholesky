@@ -531,7 +531,6 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 			}
 		}
 		p.work(m, group, now, true)
-		p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
 		for _, l := range group {
 			for _, leg := range all[l] {
 				i := g.index[Key(leg)]
@@ -643,6 +642,9 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 		}
 	}
 	p.dirty = false
+	// The reserves that the lines called when they were worked again are
+	// duties of the day.
+	p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
 	var changed []world.Flight
 	for _, f := range touched {
 		b, pf := before[Key(f)], p.Flights[Key(f)]

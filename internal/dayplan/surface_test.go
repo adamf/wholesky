@@ -343,6 +343,10 @@ func TestTheCrewOfALegIsCheckedWithoutItsWaitForTheRunway(t *testing.T) {
 	if a := got["44"]; !a.Reserve || a.LateAircraft != 9 || a.DepDelay != 99 || a.ArrDelay != 99 {
 		t.Errorf("UA44 waits 9 minutes for the aircraft and 90 for a reserve: %+v", a)
 	}
+	// The 4 duties of the schedule and the reserve's.
+	if _, _, sum := p.Picture(); sum.Duties != 5 || sum.Reserves != 1 {
+		t.Errorf("the day has 5 duties with the reserve's: %+v", sum)
+	}
 	p.Update(m.Flights[0], func(*Flight) {})
 	if changed := p.Surface(m, -1); len(changed) != 0 {
 		t.Errorf("the airports worked again changed %v", changed)
