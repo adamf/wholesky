@@ -25,6 +25,7 @@ import (
 
 	"github.com/adamf/jetway/pkg/gateway"
 	"github.com/adamf/jetway/pkg/irops"
+	"github.com/adamf/jetway/pkg/notify"
 	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/jetway/pkg/queue"
 	"github.com/adamf/jetway/pkg/store"
@@ -66,6 +67,18 @@ type ReaccomWorld struct {
 	Known func(locator string)
 	// Done, when set, is told the result of each pass over a flight.
 	Done func(r Reaccommodated, pass []Moved)
+	// Minute, when set, is the minute of the world's day. The carrier
+	// reads it for when a passenger was told of a cancellation
+	// (notices.go). Unset, every passenger was told at minute 0. Now is
+	// the same moment as a date and a time, for the notices: a passenger
+	// whose flight leaves on that day is told by text message.
+	Minute func() int
+	Now    func() time.Time
+	// Refunded, when set, is told a booking whose passenger asks for the
+	// money back, before the booking is cancelled. The world has counted
+	// the fare, and counts the refund: it must not take the cancelled
+	// record for a traveller who cancelled before the day.
+	Refunded func(locator string)
 }
 
 // Moved is one booking of a cancelled flight and what became of it.
@@ -86,6 +99,19 @@ type Moved struct {
 	// Reissued says the pass reissued the party's tickets for the flights
 	// that it now holds.
 	Reissued bool `json:"reissued,omitempty"`
+	// Told says a notice of the cancellation or of the new flights reached
+	// the party, and ToldAt is the minute of the day of the first one.
+	// Home says the party was told before it left for the airport: it does
+	// not come to the counter of the cancelled flight (notices.go).
+	Told   bool `json:"told,omitempty"`
+	ToldAt int  `json:"told_at,omitempty"`
+	Home   bool `json:"home,omitempty"`
+	// Answer is what a party that was told of its new flights answered:
+	// accepted, another flight, or refund. Refunded says the party asked
+	// for the money back and has it: it holds no flight, and its seats are
+	// counted apart from the seats moved and the seats left.
+	Answer   string `json:"answer,omitempty"`
+	Refunded bool   `json:"refunded,omitempty"`
 }
 
 // Reaccommodated is one cancelled departure and its passengers.
@@ -122,6 +148,15 @@ type Reaccommodated struct {
 	// and the passengers who were moved stay on their new flights.
 	Reinstated bool `json:"reinstated,omitempty"`
 	Staying    int  `json:"staying,omitempty"`
+	// Told is the seats of the parties that a notice reached, and Home
+	// those of them who were told before they left for the airport.
+	// Answers is the parties that were told of their new flights, by what
+	// they answered. Refunded is the seats of the parties that asked for
+	// the money back: they are not in Moved and not in Left.
+	Told     int            `json:"told"`
+	Home     int            `json:"home"`
+	Answers  map[string]int `json:"answers,omitempty"`
+	Refunded int            `json:"refunded"`
 }
 
 type reaccomJob struct {
@@ -129,6 +164,11 @@ type reaccomJob struct {
 	day    time.Time
 	reason string
 	policy string
+	// again is the booking of a party that asked for another flight than
+	// the one it was moved to, and refs the segments that it was moved to.
+	// It is empty for a pass over the flight.
+	again string
+	refs  []int
 }
 
 // reaccom is a tenant's reaccommodation desk.
@@ -146,6 +186,10 @@ type reaccom struct {
 	// deaf are the carriers that did not answer a request today.
 	deaf map[string]int
 	legs map[string]world.Flight
+	// tell says whether and when the carrier tells its passengers of a
+	// cancellation, and notifier makes the notices (notices.go).
+	tell     string
+	notifier *notify.Notifier
 }
 
 type reaccomFlight struct {
@@ -155,6 +199,9 @@ type reaccomFlight struct {
 	// stopped says the flight was put back, and no more of its passengers
 	// are moved (reinstate.go).
 	stopped bool
+	// heard is the first word that each booking had of the cancellation,
+	// by its locator.
+	heard map[string]heard
 }
 
 // view is the flight's record as a caller reads it, with each booking
@@ -164,6 +211,13 @@ func (fl *reaccomFlight) view(list bool) Reaccommodated {
 	v.ByKind = map[string]int{}
 	for k, n := range fl.ByKind {
 		v.ByKind[k] = n
+	}
+	v.Answers = nil
+	for k, n := range fl.Answers {
+		if v.Answers == nil {
+			v.Answers = map[string]int{}
+		}
+		v.Answers[k] = n
 	}
 	v.List = nil
 	if list {
@@ -177,7 +231,8 @@ func (fl *reaccomFlight) view(list bool) Reaccommodated {
 // moves the bookings in the carrier's own book.
 func (t *Tenant) SetReaccommodation(w ReaccomWorld) {
 	r := &reaccom{world: w, policy: ReaccomPartners, flights: map[string]*reaccomFlight{}, deaf: map[string]int{}, legs: map[string]world.Flight{},
-		queues: &queue.Manager{Store: t.Store, Log: t.log}}
+		queues: &queue.Manager{Store: t.Store, Log: t.log}, tell: TellAtOnce}
+	r.notifier = &notify.Notifier{Sink: noticeSink{carrier: t.Carrier.Designator, r: r}, Log: t.log, Keep: 200000, Now: w.Now}
 	for _, f := range t.flights {
 		r.legs[strings.TrimLeft(f.Number, "0")+"/"+f.From] = f
 	}
@@ -259,12 +314,7 @@ func (t *Tenant) enqueueReaccom(r *reaccom, f world.Flight, day time.Time, reaso
 	if policy == "" {
 		policy = r.policy
 	}
-	fl := r.flights[reaccomKey(f)]
-	if fl == nil {
-		fl = &reaccomFlight{by: map[string]Moved{}}
-		fl.Flight, fl.Board, fl.Off, fl.DepMin, fl.Reason = f.Carrier+f.Number, f.From, f.To, f.DepMin, reason
-		r.flights[reaccomKey(f)] = fl
-	}
+	fl := r.flight(f, reason)
 	// A flight that was put back and is cancelled again is moved again.
 	fl.stopped, fl.Reinstated, fl.Staying = false, false, 0
 	fl.waiting++
@@ -279,6 +329,18 @@ func (t *Tenant) enqueueReaccom(r *reaccom, f world.Flight, day time.Time, reaso
 	}
 }
 
+// flight is the record of a cancelled flight, made when the flight has
+// none. The caller holds the lock.
+func (r *reaccom) flight(f world.Flight, reason string) *reaccomFlight {
+	fl := r.flights[reaccomKey(f)]
+	if fl == nil {
+		fl = &reaccomFlight{by: map[string]Moved{}, heard: map[string]heard{}}
+		fl.Flight, fl.Board, fl.Off, fl.DepMin, fl.Reason = f.Carrier+f.Number, f.From, f.To, f.DepMin, reason
+		r.flights[reaccomKey(f)] = fl
+	}
+	return fl
+}
+
 func (t *Tenant) workReaccom(r *reaccom) {
 	for {
 		r.mu.Lock()
@@ -290,6 +352,10 @@ func (t *Tenant) workReaccom(r *reaccom) {
 		job := r.jobs[0]
 		r.jobs = r.jobs[1:]
 		r.mu.Unlock()
+		if job.again != "" {
+			t.moveAgain(r, job)
+			continue
+		}
 		t.reaccommodate(r, job)
 	}
 }
@@ -377,6 +443,9 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 		return
 	}
 	class := map[string]string{}
+	// lead is the surname that each booking's party has on the airport's
+	// list: the first passenger's.
+	lead := map[string]string{}
 	bookings, seats, elsewhere := 0, 0, 0
 	for _, rec := range recs {
 		sg := onFlight(rec)
@@ -390,6 +459,9 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 		bookings++
 		seats += sg.Seats
 		class[rec.RecordLocator] = sg.Class
+		if len(rec.Passengers) > 0 {
+			lead[rec.RecordLocator] = rec.Passengers[0].Surname
+		}
 		if r.world.Known != nil {
 			r.world.Known(rec.RecordLocator)
 		}
@@ -400,27 +472,91 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	}
 	r.mu.Unlock()
 
-	inner := r.world.Router(f.Carrier, f, job.day, job.policy)
 	reissued := map[string]bool{}
-	e := &irops.Engine{
+	e := t.reaccomEngine(r, job, reissued)
+	// A flight that is put back while the pass is at work keeps the
+	// passengers that the pass has not come to.
+	e.Moves = func(rec *pnr.PNR) bool { return reaccomMoves(rec) && !r.stopped(key) }
+	// The call on the seats: the cabins from the front, the higher fare
+	// first in a cabin, and then the first booked.
+	e.Before = func(a, b *pnr.PNR) bool {
+		ca, cb := classRank(class[a.RecordLocator]), classRank(class[b.RecordLocator])
+		if ca != cb {
+			return ca < cb
+		}
+		if !a.CreatedAt.Equal(b.CreatedAt) {
+			return a.CreatedAt.Before(b.CreatedAt)
+		}
+		return a.RecordLocator < b.RecordLocator
+	}
+	outs, err := e.Reaccommodate(ctx, irops.FlightRef{Carrier: f.Carrier, FlightNum: f.Number, Date: job.day, Board: f.From}, job.reason)
+	if err != nil {
+		t.log.Warn("reaccommodation did not finish", "flight", f.Carrier+f.Number, "err", err)
+	}
+	// The flights that gained or lost a passenger tell their airports, if
+	// their name lists have gone.
+	touched := map[string]world.Flight{}
+	touch := func(segs ...pnr.Segment) {
+		for _, sg := range segs {
+			if g, ok := r.legs[strings.TrimLeft(sg.FlightNum, "0")+"/"+sg.Board]; ok && sg.Carrier == t.Carrier.Designator && sg.WireDate == wire {
+				touched[reaccomKey(g)] = g
+			}
+		}
+	}
+	pass := make([]Moved, 0, len(outs))
+	var again []reaccomJob
+	for _, o := range outs {
+		m := t.movedOf(o, class[o.Locator], reissued[o.Locator])
+		touch(o.Held...)
+		touch(o.Dropped...)
+		// What the party was told, and what it answers (notices.go).
+		if h, ok := r.heardOf(key, o.Locator); ok {
+			m.Told, m.ToldAt = true, h.at
+			m.Home = t.stayedHome(o.Locator, lead[o.Locator], m.Class, f, job.day, h.at)
+			if m.Left == "" {
+				refs := make([]int, len(o.Held))
+				tomorrow := false
+				for i, sg := range o.Held {
+					refs[i] = sg.Ref
+					tomorrow = tomorrow || sg.WireDate != wire
+				}
+				switch m.Answer = answerOf(o.Locator, tomorrow, h.cancelFirst); m.Answer {
+				case AnswerRefund:
+					m.Refunded = t.refundAsked(ctx, r, o.Locator, refs)
+				case AnswerAnother:
+					again = append(again, reaccomJob{f: f, day: job.day, reason: job.reason, policy: job.policy, again: o.Locator, refs: refs})
+				}
+			}
+		}
+		pass = append(pass, m)
+	}
+	t.amendLists(ctx, touched, job.day)
+	// The parties that asked for another flight are tried when the pass
+	// has ended, in the order of the pass and behind the passes that wait.
+	// They are on the desk's list before the pass is counted as ended, so
+	// that the flight reads as at work until the last of them is done.
+	r.mu.Lock()
+	if fl := r.flights[key]; fl != nil && !fl.stopped {
+		fl.waiting += len(again)
+		r.jobs = append(r.jobs, again...)
+	}
+	r.mu.Unlock()
+	done(pass)
+}
+
+// reaccomEngine is the engine of 1 pass, or of 1 party that asks for
+// another flight: jetway's reaccommodation with the world's routings, the
+// carrier's cabins, and the reissue of the tickets. reissued is told each
+// booking whose tickets the engine reissues.
+func (t *Tenant) reaccomEngine(r *reaccom, job reaccomJob, reissued map[string]bool) *irops.Engine {
+	inner := r.world.Router(job.f.Carrier, job.f, job.day, job.policy)
+	return &irops.Engine{
 		Gateway: t.Gateway, Store: t.Store, Queues: r.queues, By: "reaccom",
 		MaxCandidates: 6, ReplyTimeout: 4 * time.Second, Log: t.log,
 		Departed: r.world.Departed, ClassOrder: ReaccomClasses,
-		// A flight that is put back while the pass is at work keeps the
-		// passengers that the pass has not come to.
-		Moves: func(rec *pnr.PNR) bool { return reaccomMoves(rec) && !r.stopped(key) },
-		// The call on the seats: the cabins from the front, the higher
-		// fare first in a cabin, and then the first booked.
-		Before: func(a, b *pnr.PNR) bool {
-			ca, cb := classRank(class[a.RecordLocator]), classRank(class[b.RecordLocator])
-			if ca != cb {
-				return ca < cb
-			}
-			if !a.CreatedAt.Equal(b.CreatedAt) {
-				return a.CreatedAt.Before(b.CreatedAt)
-			}
-			return a.RecordLocator < b.RecordLocator
-		},
+		// The passengers are told what the engine did, unless the carrier
+		// tells nobody.
+		Notify: r.telling(),
 		Routes: irops.RouterFunc(func(ctx context.Context, tr irops.Trip) ([]irops.Routing, error) {
 			all, err := inner.Routings(ctx, tr)
 			if err != nil {
@@ -464,40 +600,34 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 			reissued[out.Locator] = true
 		},
 	}
-	outs, err := e.Reaccommodate(ctx, irops.FlightRef{Carrier: f.Carrier, FlightNum: f.Number, Date: job.day, Board: f.From}, job.reason)
-	if err != nil {
-		t.log.Warn("reaccommodation did not finish", "flight", f.Carrier+f.Number, "err", err)
-	}
-	// The flights that gained or lost a passenger tell their airports, if
-	// their name lists have gone.
-	touched := map[string]world.Flight{}
-	pass := make([]Moved, 0, len(outs))
-	for _, o := range outs {
-		m := Moved{Locator: o.Locator, Seats: o.Seats, Class: class[o.Locator], Kind: o.Kind, Left: o.Left, Reissued: reissued[o.Locator]}
-		for _, sg := range o.Held {
-			m.To = append(m.To, fmt.Sprintf("%s%s %s-%s %s %s", sg.Carrier, sg.FlightNum, sg.Board, sg.Off, sg.WireDate, sg.DepartTime))
-			if m.Carrier == "" && sg.Carrier != t.Carrier.Designator {
-				m.Carrier = sg.Carrier
-			}
-		}
-		pass = append(pass, m)
-		for _, sg := range append(append([]pnr.Segment(nil), o.Held...), o.Dropped...) {
-			if g, ok := r.legs[strings.TrimLeft(sg.FlightNum, "0")+"/"+sg.Board]; ok && sg.Carrier == t.Carrier.Designator && sg.WireDate == wire {
-				touched[reaccomKey(g)] = g
-			}
+}
+
+// movedOf is a booking of a cancelled flight as the list has it, from the
+// engine's outcome for it.
+func (t *Tenant) movedOf(o irops.Outcome, class string, reissued bool) Moved {
+	m := Moved{Locator: o.Locator, Seats: o.Seats, Class: class, Kind: o.Kind, Left: o.Left, Reissued: reissued}
+	for _, sg := range o.Held {
+		m.To = append(m.To, fmt.Sprintf("%s%s %s-%s %s %s", sg.Carrier, sg.FlightNum, sg.Board, sg.Off, sg.WireDate, sg.DepartTime))
+		if m.Carrier == "" && sg.Carrier != t.Carrier.Designator {
+			m.Carrier = sg.Carrier
 		}
 	}
+	return m
+}
+
+// amendLists sends the airport of each flight that gained or lost a
+// passenger an amended name list, in the order of the flights' keys.
+func (t *Tenant) amendLists(ctx context.Context, touched map[string]world.Flight, day time.Time) {
 	keys := make([]string, 0, len(touched))
 	for k := range touched {
 		keys = append(keys, k)
 	}
 	sort.Strings(keys)
 	for _, k := range keys {
-		if err := t.SendADL(ctx, touched[k], job.day); err != nil {
+		if err := t.SendADL(ctx, touched[k], day); err != nil {
 			t.log.Debug("reaccommodation: the name list was not amended", "flight", touched[k].Carrier+touched[k].Number, "err", err)
 		}
 	}
-	done(pass)
 }
 
 // reachable says every carrier of a routing can be asked for a seat, and
@@ -532,16 +662,33 @@ func (t *Tenant) reachable(r *reaccom, rt irops.Routing) bool {
 // the list: the parties left behind first, then the largest.
 func (fl *reaccomFlight) tally() {
 	fl.Moved, fl.Left, fl.Reissued, fl.ByKind = 0, 0, 0, map[string]int{}
+	fl.Told, fl.Home, fl.Refunded, fl.Answers = 0, 0, 0, nil
 	fl.List = fl.List[:0]
 	for _, m := range fl.by {
 		if m.Reissued {
 			fl.Reissued++
 		}
-		if m.Left != "" {
+		switch {
+		case m.Refunded:
+			// A party that has its money back holds no flight.
+			fl.Refunded += m.Seats
+		case m.Left != "":
 			fl.Left += m.Seats
-		} else {
+		default:
 			fl.Moved += m.Seats
 			fl.ByKind[m.Kind] += m.Seats
+		}
+		if m.Told {
+			fl.Told += m.Seats
+		}
+		if m.Home {
+			fl.Home += m.Seats
+		}
+		if m.Answer != "" {
+			if fl.Answers == nil {
+				fl.Answers = map[string]int{}
+			}
+			fl.Answers[m.Answer]++
 		}
 		fl.List = append(fl.List, m)
 	}
@@ -610,4 +757,7 @@ func (t *Tenant) resetReaccom() {
 		r.stop()
 	}
 	r.mu.Unlock()
+	// The notices are a day's too: the next day's flight of the same
+	// number is another flight.
+	r.notifier.Reset()
 }

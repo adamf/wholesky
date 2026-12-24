@@ -91,6 +91,15 @@ func (s *Sim) wireReaccommodation(t *host.Tenant) {
 		// fill wrote it, and the ledger hears of it first when it is moved.
 		Known: func(locator string) { s.ledgerSeen.Store(locator, true) },
 		Done:  func(r host.Reaccommodated, pass []host.Moved) { s.reaccommodated(code, r, pass) },
+		// When a passenger was told of a cancellation, by the world's clock.
+		Minute: s.minute,
+		Now:    func() time.Time { return s.BookingDate.Add(time.Duration(s.minute()) * time.Minute) },
+		// A passenger who asks for the money back has it on the scorecard's
+		// line of refunds (faresByList). The fare stays in the ledger, on
+		// the leg that it was sold for: the ledger does not take the
+		// cancelled record for a traveller who cancelled, which would take
+		// the fare out of the revenue and count the refund a second time.
+		Refunded: func(locator string) { s.refundAsked.Store(locator, true) },
 	})
 }
 
@@ -527,7 +536,11 @@ func onAnotherCarrier(kind string) bool {
 // each passenger who is moved, so where the ledger has fewer passengers
 // than the flight had, that count falls with each move. The list has what
 // the carrier's book held when the first pass read it.
-func (s *Sim) cancelledFlight(f world.Flight, booked int) (had int, refunds, others int64) {
+//
+// home is the passengers of the list who were told of the cancellation
+// before they left for the airport. They do not come to the counter, and
+// the agents there do not rebook them.
+func (s *Sim) cancelledFlight(f world.Flight, booked int) (had, home int, refunds, others int64) {
 	fares := s.legRevenue(f)
 	if t := s.Tenants[f.Carrier]; t != nil && !s.External(f.Carrier) {
 		if r, ok := t.ReaccommodationOf(f); ok && r.Seats+r.Elsewhere > 0 {
@@ -537,10 +550,10 @@ func (s *Sim) cancelledFlight(f world.Flight, booked int) (had int, refunds, oth
 				}
 				return s.commerce.charge(f.Carrier, flown)
 			})
-			return max(booked, r.Seats+r.Elsewhere), refunds, others
+			return max(booked, r.Seats+r.Elsewhere), r.Home, refunds, others
 		}
 	}
-	return booked, int64(float64(fares) * refundShare), 0
+	return booked, 0, int64(float64(fares) * refundShare), 0
 }
 
 // faresByList divides a cancelled flight's fares by the list of what
@@ -565,6 +578,9 @@ func (s *Sim) cancelledFlight(f world.Flight, booked int) (had int, refunds, oth
 //     and the list does not say where it went. A quarter of its share is
 //     refunded, as for a flight with no list. A booking that no pass has
 //     reached yet is charged the same.
+//   - A passenger who was moved, was told, and asked for the money back
+//     has the fare back in full, as one who is left. The carrier does not
+//     pay another carrier for a seat that the passenger gave up.
 //
 // charge is the service charge for a carrier that flies, in hundredths of
 // a percent.
@@ -574,12 +590,12 @@ func faresByList(fares int64, r host.Reaccommodated, charge func(flown string) i
 		return 0, 0
 	}
 	share := func(seats int) int64 { return fares * int64(seats) / int64(total) }
-	refunds = share(r.Left)
-	waiting := max(r.Seats-r.Moved-r.Left, 0)
+	refunds = share(r.Left) + refundsAsked(fares, r)
+	waiting := max(r.Seats-r.Moved-r.Left-r.Refunded, 0)
 	refunds += int64(float64(share(r.Elsewhere+waiting)) * refundShare)
 	seats := map[string]int{}
 	for _, m := range r.List {
-		if m.Left == "" && onAnotherCarrier(m.Kind) {
+		if m.Left == "" && !m.Refunded && onAnotherCarrier(m.Kind) {
 			seats[m.Carrier] += m.Seats
 		}
 	}
@@ -588,6 +604,18 @@ func faresByList(fares int64, r host.Reaccommodated, charge func(flown string) i
 		others += value - value*int64(charge(flown))/10000
 	}
 	return refunds, others
+}
+
+// refundsAsked is the fares that the passengers of a cancelled flight
+// have back because they asked: the share of the flight's fares of the
+// seats of the parties that were moved, were told, and asked for the
+// money back.
+func refundsAsked(fares int64, r host.Reaccommodated) int64 {
+	total := r.Seats + r.Elsewhere
+	if total <= 0 {
+		return 0
+	}
+	return fares * int64(r.Refunded) / int64(total)
 }
 
 // minutesOf reads a record's HHMM as minutes of the day.
@@ -624,7 +652,19 @@ func (s *Sim) reaccommodated(code string, r host.Reaccommodated, pass []host.Mov
 	if r.Left > 0 {
 		text += fmt.Sprintf("; %d have none under the policy %q", r.Left, r.Policy)
 	}
-	s.Airline.Emit(code, "incident", text, map[string]any{"flight": r.Flight, "board": r.Board, "moved": r.Moved, "left": r.Left, "policy": r.Policy})
+	// What the passengers were told, and what those with a new flight
+	// answered.
+	if r.Told > 0 {
+		text += fmt.Sprintf("; %d were told, %d of them before they left for the airport", r.Told, r.Home)
+	}
+	if len(r.Answers) > 0 {
+		text += "; answers: " + kindsText(r.Answers)
+	}
+	if r.Refunded > 0 {
+		text += fmt.Sprintf("; %d asked for the money back", r.Refunded)
+	}
+	s.Airline.Emit(code, "incident", text, map[string]any{"flight": r.Flight, "board": r.Board, "moved": r.Moved, "left": r.Left, "policy": r.Policy,
+		"told": r.Told, "home": r.Home, "refunded": r.Refunded})
 }
 
 // shortFlight is a flight number without the zeros that fill it out.
@@ -680,11 +720,23 @@ type reaccomView struct {
 	Reinstated int `json:"reinstated"`
 	// Reissued is the bookings whose tickets the carrier reissued for the
 	// flights that they now hold.
-	Reissued int                   `json:"reissued"`
-	Flights  []host.Reaccommodated `json:"flights"`
+	Reissued int `json:"reissued"`
+	// Notices is what the carrier told its passengers today, by channel
+	// and by kind, the passengers whom it could not reach and why, and
+	// what the passengers answered. Told is the passengers of the
+	// cancelled flights whom a notice reached, and Home those of them who
+	// were told before they left for the airport. Refunded is the
+	// passengers who asked for the money back, and RefundAsked the fares
+	// that they have back, in cents.
+	Notices     host.Notices          `json:"notices"`
+	Told        int                   `json:"told"`
+	Home        int                   `json:"home"`
+	Refunded    int                   `json:"refunded"`
+	RefundAsked int64                 `json:"refund_asked"`
+	Flights     []host.Reaccommodated `json:"flights"`
 }
 
-const reaccomMeaning = "own: the carrier's own flights, direct or over a connection, today or tomorrow. partners: and its joint venture, codeshare and alliance partners. any: and every other carrier. A booking that a distribution system holds is moved by that system and is counted in elsewhere. left is the passengers still on the cancelled flight."
+const reaccomMeaning = "own: the carrier's own flights, direct or over a connection, today or tomorrow. partners: and its joint venture, codeshare and alliance partners. any: and every other carrier. A booking that a distribution system holds is moved by that system and is counted in elsewhere. left is the passengers still on the cancelled flight. notices is what the carrier told its passengers: sent by channel, not_reached by reason, and answers by kind. The policy of the notices is at once (the passengers hear of a cancellation when the airport does), with the flight (they hear when they have a new flight, or when none is found) or nobody. told is the passengers of cancelled flights whom a notice reached, and home those who were told before they left for the airport: the agents at the airport do not rebook them. A passenger who is told of a new flight accepts it, asks for another flight, or asks for the money back: refunded is those passengers and refund_asked their fares in cents, which are on the scorecard's line refunds."
 
 // Reaccommodation implements airline.Passengers: the carrier's cancelled
 // flights and their passengers, or one flight with each booking.
@@ -708,7 +760,14 @@ func (w seatWorld) Reaccommodation(carrier, flight, board string) (any, bool) {
 	}
 	v := reaccomView{Carrier: code, Policy: t.ReaccomPolicy(), Policies: host.ReaccomPolicies(), Meaning: reaccomMeaning, ByKind: map[string]int{}}
 	v.Flights = t.Reaccommodation(false)
+	v.Notices, _ = t.Notices()
 	for _, r := range v.Flights {
+		v.Told += r.Told
+		v.Home += r.Home
+		v.Refunded += r.Refunded
+		if f, ok := w.findFlight(code, r.Flight, r.Board); ok {
+			v.RefundAsked += refundsAsked(s.legRevenue(f), r)
+		}
 		if r.Reinstated {
 			v.Reinstated++
 			v.Seats += r.Moved
@@ -732,6 +791,19 @@ func (w seatWorld) Reaccommodation(carrier, flight, board string) (any, bool) {
 // actPassengers is the passengers' lever. done is false for a kind that
 // is not it.
 func (w seatWorld) actPassengers(code string, a airline.Action) (result string, done bool, err error) {
+	if a.Kind == "tell" {
+		// Whether and when the carrier tells its passengers of a
+		// cancellation: a policy of the carrier, for the day to come.
+		t := w.s.Tenants[code]
+		policy := strings.ToLower(strings.TrimSpace(a.Policy))
+		if t == nil || t.TellPolicy() == "" {
+			return "", true, fmt.Errorf("%s tells no passengers here", code)
+		}
+		if err := t.SetTellPolicy(policy); err != nil {
+			return "", true, err
+		}
+		return fmt.Sprintf("the passengers of a cancelled flight are now told %q", policy), true, nil
+	}
 	if a.Kind != "reaccommodate" {
 		return "", false, nil
 	}

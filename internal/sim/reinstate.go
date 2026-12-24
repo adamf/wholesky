@@ -73,8 +73,9 @@ type reinstatement struct {
 	staying, moved int
 	// others is what the carrier pays the other carriers that fly the
 	// passengers who were moved to them, and owed what the law owes the
-	// passengers who were moved, both in cents.
-	others, owed int64
+	// passengers who were moved, both in cents. refunded is the fares of
+	// the passengers who were moved and asked for the money back.
+	others, owed, refunded int64
 }
 
 // deskEvents are the steps of the ground timetable that ask a desk or
@@ -210,10 +211,13 @@ func (s *Sim) announceReinstatement(ctx context.Context, t *host.Tenant, f world
 			}
 			return s.commerce.charge(f.Carrier, flown)
 		})
+		re.refunded = refundsAsked(s.legRevenue(f), out.Record)
 	}
 	// The passengers who were moved are owed for the cancellation.
 	owed := s.owed(f, was, true)
-	re.owed = int64(re.moved) * (owed.Compensation + owed.Care)
+	// A passenger who was moved and then asked for the money back is owed
+	// for the cancellation too.
+	re.owed = int64(re.moved+out.Record.Refunded) * (owed.Compensation + owed.Care)
 	s.reinstated.Store(key, re)
 	// The other machines of the world fly the flight again.
 	body, _ := json.Marshal(map[string]int{"minutes": minutes})

@@ -84,6 +84,9 @@ func (t *Tenant) Reinstate(ctx context.Context, f world.Flight, day time.Time) R
 			t.workCancellationTask(ctx, rec.ID, sg.Ref)
 		}
 	}
+	// The passengers who are still on the flight, and were told that it
+	// was cancelled, are told that it flies.
+	t.tellReinstated(ctx, f, day)
 	if r := t.desk(); r != nil {
 		r.mu.Lock()
 		if fl := r.flights[reaccomKey(f)]; fl != nil {
@@ -91,6 +94,13 @@ func (t *Tenant) Reinstate(ctx context.Context, f world.Flight, day time.Time) R
 			for loc, m := range fl.by {
 				if m.Left != "" {
 					delete(fl.by, loc)
+				}
+			}
+			// What they were told is of a cancellation that is over. A
+			// second cancellation is told afresh.
+			for loc := range fl.heard {
+				if _, moved := fl.by[loc]; !moved {
+					delete(fl.heard, loc)
 				}
 			}
 			fl.tally()

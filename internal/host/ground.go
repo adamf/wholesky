@@ -224,6 +224,9 @@ func (t *Tenant) CancelFlight(ctx context.Context, f world.Flight, day time.Time
 	// The passengers in the carrier's own book are moved from here. The
 	// airport has heard, so the cancellation is final.
 	if r := t.desk(); r != nil {
+		// The passengers are told first, when the carrier tells them at
+		// once: the word of the cancellation comes before a new flight.
+		t.tellCancelled(ctx, r, f, day, reason)
 		t.enqueueReaccom(r, f, day, reason, "")
 	}
 	c, err := t.DCS.CancelFlight(ctx, key, reason)
@@ -448,7 +451,7 @@ func (t *Tenant) arrival(pt party, f world.Flight, day time.Time) (minutesOut in
 		// no-show although it had made the flight.
 		return max(min(arrives-10, 170), lastWave), conn, true
 	}
-	return 46 + (h/100)%125, nil, true // 46..170 minutes before departure
+	return counterAt(h), nil, true // 46..170 minutes before departure
 }
 
 // drawn is what a party's identity gives it for a flight: its own number,
@@ -1974,6 +1977,8 @@ func (t *Tenant) Retime(ctx context.Context, f world.Flight, day time.Time, depD
 	t.groundMu.Lock()
 	t.retimed[key] = fmt.Sprintf("STD %s → ETD %s (+%d), ASM TIM to distribution", hhmmOf(f.DepMin), hhmmOf(f.DepMin+depDelay), depDelay)
 	t.groundMu.Unlock()
+	// The passengers in the carrier's own book are told the new times.
+	t.tellRetimed(ctx, f, day, depDelay, arrDelay)
 	t.log.Info("flight retimed", "flight", key.Flight, "board", key.Board, "delay", depDelay)
 	return nil
 }

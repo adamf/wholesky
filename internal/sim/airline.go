@@ -353,7 +353,7 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			// The passengers that the flight had when it was cancelled, and
 			// the fares by what became of them, where the carrier has the
 			// list (reaccom.go).
-			had, refunds, others := w.s.cancelledFlight(f, booked)
+			had, home, refunds, others := w.s.cancelledFlight(f, booked)
 			owed := w.s.owed(f, fate, true)
 			sc.Costs["passenger rights"] += int64(had) * (owed.Compensation + owed.Care)
 			if had > 0 {
@@ -361,7 +361,10 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 				sc.Costs[costOtherCarriers] += others
 			}
 			if roster {
-				sc.Costs["ground staff"] += w.s.Workforce.GroundCost(code, seats, 0, true, had)
+				// The agents at the airport rebook the passengers who come
+				// to the counter. A passenger who was told before leaving
+				// for the airport does not come (host/notices.go).
+				sc.Costs["ground staff"] += w.s.Workforce.GroundCost(code, seats, 0, true, had-home)
 			}
 		case "departed", "landed":
 			sc.Revenue += fare
@@ -445,6 +448,9 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			// fly them, and the law owes them for the cancellation.
 			sc.Costs[costOtherCarriers] += re.others
 			sc.Costs["passenger rights"] += re.owed
+			// A passenger who was moved and asked for the money back has
+			// it, whether the flight flies again or not.
+			sc.Costs["refunds"] += re.refunded
 		}
 	}
 	// earned is the share of the day's fares that is revenue now. What the

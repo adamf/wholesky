@@ -493,6 +493,10 @@ type Sim struct {
 	publicSwitch string
 	announced    sync.Map
 	ledgerSeen   sync.Map
+	// refundAsked is the bookings whose passengers asked for the money
+	// back after a cancellation, by locator. Their fares stay in the
+	// ledger, and the scorecard has the refund (reaccom.go).
+	refundAsked sync.Map
 	// askedAircraft is the legs with no aircraft that a seat was asked
 	// about, and deciding the legs whose cancellation waits for an answer
 	// (recovery.go).
@@ -1363,6 +1367,7 @@ func marketedIndex(m *world.Manifest) map[string]string {
 func (s *Sim) rebuildLedger(ctx context.Context) {
 	// A rebuilt ledger starts the tenant-side count over.
 	s.ledgerSeen.Range(func(k, _ any) bool { s.ledgerSeen.Delete(k); return true })
+	s.refundAsked.Range(func(k, _ any) bool { s.refundAsked.Delete(k); return true })
 	started := time.Now()
 	// A fill that has just run counted the carriers' books as it wrote
 	// them; only the distribution systems' are left to read.
@@ -2904,6 +2909,12 @@ func (s *Sim) tapTenantRevenue(ctx context.Context, carrier string, bus *gateway
 			return
 		}
 		if rec.Status == pnr.StatusCancelled {
+			// A passenger who asked for the money back after a cancellation
+			// has the refund on the scorecard, and the fare stays where it
+			// was counted. Taken out here too, the fare was lost twice.
+			if _, asked := s.refundAsked.Load(rec.RecordLocator); asked {
+				return
+			}
 			s.Ledger.Reverse(rec.RecordLocator)
 			return
 		}
