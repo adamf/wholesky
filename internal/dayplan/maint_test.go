@@ -48,9 +48,10 @@ func checkOfTail(t *testing.T, p *Plan, m *world.Manifest, tail string) Check {
 
 // The maintenance stations of a carrier come from its schedule.
 //
-// Chicago is the hub. N3 ends the day at Miami after UA21 ATL-MIA
-// 0800-1000 and N4 after UA22 TPA-MIA 0900-1000: 2 aircraft end the day
-// there, and Miami is a station. Their nights are 22 and 23 hours.
+// Chicago is the hub. N3 ends the day at Miami after UA21 ORD-MIA
+// 0800-1100 and N4 after UA22 ORD-MIA 0900-1200: 2 aircraft end the day
+// there, and Miami is a station. With 1 aircraft it is none: each of the
+// 2 lines begins at Chicago and has its check there.
 //
 // N5 flies UA51 SEA-PDX 0800-0900 and UA52 PDX-SEA 1000-1100. No aircraft
 // of its type is at Seattle or Portland with it, so no swap takes it to a
@@ -61,6 +62,10 @@ func checkOfTail(t *testing.T, p *Plan, m *world.Manifest, tail string) Check {
 // Boston. N1 is at Boston with it, and N1 is a Boeing 737: a swap needs 2
 // aircraft of 1 type. Phoenix is a station for N7, and Denver is none for
 // N2.
+//
+// N10 flies UA101 SLC-BOS 1200-1500 and UA102 BOS-SLC 1600-2000. It is at
+// Boston from 1500 to 1600, and N1 left Boston at 1000: the 2 are not
+// there together. Salt Lake City is a station for N10.
 //
 // N6 flies ANC-HNL 0030-0530, HNL-ANC 0630-1130, ANC-HNL 1230-1730 and
 // HNL-ANC 1830-2330. Its night is 1 hour and each stand in the day is 1
@@ -74,8 +79,10 @@ func TestTheStationsOfACarrierComeFromItsSchedule(t *testing.T) {
 		return f
 	}
 	m.Flights = append(m.Flights,
-		leg738("0021", "ATL", "MIA", 8*60, 10*60, "N3"),
-		leg738("0022", "TPA", "MIA", 9*60, 10*60, "N4"),
+		leg738("0021", "ORD", "MIA", 8*60, 11*60, "N3"),
+		leg738("0022", "ORD", "MIA", 9*60, 12*60, "N4"),
+		leg738("0101", "SLC", "BOS", 12*60, 15*60, "N10"),
+		leg738("0102", "BOS", "SLC", 16*60, 20*60, "N10"),
 		leg738("0051", "SEA", "PDX", 8*60, 9*60, "N5"),
 		leg738("0052", "PDX", "SEA", 10*60, 11*60, "N5"),
 		leg738("0061", "ANC", "HNL", 30, 5*60+30, "N6"),
@@ -85,7 +92,7 @@ func TestTheStationsOfACarrierComeFromItsSchedule(t *testing.T) {
 		a320("0071", "PHX", "BOS", 6*60, 9*60+30),
 		a320("0072", "BOS", "PHX", 11*60, 15*60))
 	p := BuildWith(m, testDay, onTime, Options{Calm: true})
-	if got, want := p.Stations(m, "UA"), []string{"MIA", "ORD", "PHX", "SEA"}; !reflect.DeepEqual(got, want) {
+	if got, want := p.Stations(m, "UA"), []string{"MIA", "ORD", "PHX", "SEA", "SLC"}; !reflect.DeepEqual(got, want) {
 		t.Fatalf("the stations of UA are %v, want %v", got, want)
 	}
 	// The aircraft of the line with no stand of 6 hours is never due.
@@ -306,7 +313,8 @@ func TestASwapTakesAnAircraftToItsCheck(t *testing.T) {
 // N1 came to Chicago at 0140 and has stood 5 hours 20 minutes at 0700: it
 // had no check in the night, and it is on its last day too. Its own line
 // takes it back to Chicago at 1200, where it has its check in the evening.
-// A swap sends it to Denver with no check, and the plan does not keep it.
+// A swap sends it to Denver with no check, and it cannot fly on the next
+// day: the plan does not keep the swap.
 func TestThePlanKeepsNoSwapThatCostsAFlightOrACheck(t *testing.T) {
 	m := checkWorld()
 	two := m.Flights[1]
@@ -331,6 +339,31 @@ func TestThePlanKeepsNoSwapThatCostsAFlightOrACheck(t *testing.T) {
 	}
 	if a := p.Aircraft(two); a != "N1" {
 		t.Fatalf("UA2 is flown by %s after a swap that the plan did not keep", a)
+	}
+
+	// With 2 days flown, N1 ends the day of the swap at Denver with 3, and
+	// can fly the next day: the plan keeps the swap.
+	p = BuildWith(m, testDay, onTime, Options{Calm: true,
+		Checks: map[string]CheckState{"UA/N1": {Days: 2, Since: 100}, "UA/N2": due}})
+	if _, _, ok := p.RouteToCheck(m, "UA", "N2", 0, true); !ok {
+		t.Fatal("the plan found no swap with N1, which can fly the next day after it")
+	}
+	if c, want := checkOfTail(t, p, m, "N1"), (Check{Tail: "N1", Days: 2, Left: 1}); c != want {
+		t.Fatalf("the check of N1 after it gave its night away is %+v, want %+v", c, want)
+	}
+
+	// N5 flies UA51 PVD-BOS 0500-0600 and has no more legs. At 0700 N1
+	// needs its own night, and N5 stands at Boston. A swap with N5 gives
+	// it UA12 and leaves N2 at Boston, which is no station: the plan does
+	// not keep it.
+	m.Flights = append(m.Flights, leg738("0051", "PVD", "BOS", 5*60, 6*60, "N5"))
+	p = BuildWith(m, testDay, onTime, Options{Calm: true, Checks: map[string]CheckState{
+		"UA/N1": {Days: 3, Since: 100}, "UA/N2": due, "UA/N5": {Days: 0, Since: 6*60 - 24*60}}})
+	if r, _, ok := p.RouteToCheck(m, "UA", "N2", 7*60, true); ok {
+		t.Fatalf("the plan kept a swap that leaves N2 at no station: %+v", r)
+	}
+	if a := p.Aircraft(m.Flights[3]); a != "N2" {
+		t.Fatalf("UA12 is flown by %s after a swap that the plan did not keep", a)
 	}
 }
 
@@ -383,6 +416,16 @@ func TestASavedPlanKeepsTheChecks(t *testing.T) {
 		"UA/N1": {Days: 1, Since: 12*60 - 24*60},
 		"UA/N2": {Days: 3, Since: 15*60 - 24*60},
 	}})
+	// Before the swap: a plan that takes the state and works a line again
+	// has the days that the day began with.
+	early := BuildWith(m, testDay, onTime, Options{Calm: true})
+	if err := early.Restore(m, p.Snapshot(m)); err != nil {
+		t.Fatal(err)
+	}
+	early.Replan(m, "UA", "N2", 30)
+	if c, want := checkOfTail(t, early, m, "N2"), (Check{Tail: "N2", Days: 3}); c != want {
+		t.Fatalf("the check of N2 on a plan that took the state is %+v, want %+v", c, want)
+	}
 	if _, _, ok := p.RouteToCheck(m, "UA", "N2", 0, true); !ok {
 		t.Fatal("no swap for the check of N2")
 	}
@@ -419,5 +462,144 @@ func TestASavedPlanKeepsTheChecks(t *testing.T) {
 	q.Rebuild(m, onTime)
 	if got, want := q.Checks(m, "UA"), p.Checks(m, "UA"); !reflect.DeepEqual(got, want) || q.Summary.Cancelled != 0 {
 		t.Fatalf("the next day after the state went back: %+v, want %+v, %d cancelled", got, want, q.Summary.Cancelled)
+	}
+}
+
+// The night of an aircraft that is in place is at 2 airports when its
+// line ends at one and begins at another: the plan takes it that the
+// airline flies the aircraft between them in the night. The check is at
+// the one that is a station.
+//
+// N8 flies UA81 ORD-PIT 0800-0900. It ends the day at Pittsburgh, which
+// is no station, and its line begins at Chicago: 23 hours, and the check
+// is at Chicago. N9 is an Airbus A320 and flies UA91 PIT-ORD 1900-2000.
+// It ends the day at Chicago and its line begins at Pittsburgh: 23 hours,
+// and the check is at Chicago. It has stood 4 hours at Chicago when the
+// day ends, so the check is of the night and not of the evening. Each has
+// its check again on the next day. Pittsburgh is no station: each line
+// has a check, and no contractor is needed.
+func TestTheNightOfALineIsWhereItEndsAndWhereItBegins(t *testing.T) {
+	nine := leg738("0091", "PIT", "ORD", 19*60, 20*60, "N9")
+	nine.Equipment = "320"
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg738("0081", "ORD", "PIT", 8*60, 9*60, "N8"), nine,
+	}}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Checks: map[string]CheckState{
+		"UA/N8": {Days: 3, Since: 9*60 - 24*60, Was: "PIT"},
+		"UA/N9": {Days: 3, Since: 20*60 - 24*60, Was: "ORD"},
+	}})
+	if got, want := p.Stations(m, "UA"), []string{"ORD"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the stations of UA are %v, want %v", got, want)
+	}
+	for day := 1; day <= 2; day++ {
+		for _, tail := range []string{"N8", "N9"} {
+			if c, want := checkOfTail(t, p, m, tail), (Check{Tail: tail, Left: 3, Done: "ORD", Tonight: "ORD"}); c != want {
+				t.Fatalf("day %d: the check of %s is %+v, want %+v", day, tail, c, want)
+			}
+		}
+		p.Rebuild(m, onTime)
+	}
+}
+
+// A ferry with reserve pilots waits for the check too. The night left N2
+// at Chicago, where it came at 2200, and N2 is over its limit. At 0000
+// operations ask for a ferry to Denver, where its line begins. Reserve
+// pilots are at the aircraft at 0130. The check is done at 0400, 6 hours
+// after 2200: off at 0400, in at 0600. UA11 leaves Denver at 0630 with
+// the turn of 30 minutes, and no flight is cancelled.
+//
+// The check holds N2 in the same way on its last day, with 3 days flown:
+// it must have its check in the night to come, and it is at a station.
+func TestAFerryWithReservePilotsWaitsForTheCheck(t *testing.T) {
+	for days, why := range map[int]string{3: "no aircraft: N2 is at ORD", 4: "no aircraft: N2 is at ORD and is due its check"} {
+		ferryWaits(t, days, why)
+	}
+}
+
+func ferryWaits(t *testing.T, days int, why string) {
+	m := checkWorld()
+	eleven := m.Flights[2]
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Starts: map[string]string{"UA/N2": "ORD"}, Checks: map[string]CheckState{
+		"UA/N1": {Days: 1, Since: 12*60 - 24*60},
+		"UA/N2": {Days: days, Since: 22*60 - 24*60},
+	}})
+	if a := p.Of(eleven); a.Reason != why {
+		t.Fatalf("UA11 with N2 at Chicago after %d days: %+v", days, a)
+	}
+	fe, _ := p.AddFerry(m, Ferry{Carrier: "UA", Aircraft: "N2", From: "ORD", To: "DEN", Dep: FerryNotice, Block: 120, Before: Key(eleven)}, 0)
+	if fe.Failed != "" || fe.Out != 4*60 || fe.In != 6*60 || !fe.Reserve {
+		t.Fatalf("the ferry of N2 to Denver, which the check holds until 0400: %+v", fe)
+	}
+	if a := p.Of(eleven); a.Cancelled || a.DepDelay != 30 || a.LateAircraft != 30 {
+		t.Fatalf("UA11 after the ferry: %+v", a)
+	}
+	if c, want := checkOfTail(t, p, m, "N2"), (Check{Tail: "N2", Left: 3, Done: "ORD"}); c != want || p.Summary.Cancelled != 0 {
+		t.Fatalf("the check of N2 after the ferry is %+v, want %+v; %d flights cancelled", c, want, p.Summary.Cancelled)
+	}
+}
+
+// The record of a recorded day is trusted: the plan holds no aircraft of
+// such a day for its check, however many days it has flown.
+func TestARecordedDayHoldsNoAircraftForItsCheck(t *testing.T) {
+	m := checkWorld()
+	m.Replay = &world.Replay{Source: "a record"}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Checks: map[string]CheckState{"UA/N2": {Days: 9, Since: 15*60 - 24*60}}})
+	if c, want := checkOfTail(t, p, m, "N2"), (Check{Tail: "N2", Days: 9, Left: -6}); c != want || p.Summary.Cancelled != 0 {
+		t.Fatalf("the check of N2 on a recorded day is %+v, want %+v; %d flights cancelled", c, want, p.Summary.Cancelled)
+	}
+}
+
+// A line that ends at a station with a short night gives no check. N11
+// flies ORD-SFO 0100-0500, SFO-ORD 0600-1000, ORD-SFO 1100-1500 and
+// SFO-ORD 1600-2000. It stands at Chicago from 2000 to 0100, which is 5
+// hours, and 1 hour between 2 legs. It has no check in the night, and
+// with 2 days flown it can fly 1 day more. N1 is at Chicago with it
+// before 0100, so a swap can take it to a check.
+//
+// N12 flies UA121 SJC-SFO 0400-0450 and UA122 SFO-SJC 0700-0750. It is at
+// San Francisco with N11 from 0500 to 0600, and with no other aircraft.
+// N11 has no check to give: no swap takes N12 to a station, and San Jose
+// is a station for it.
+func TestALineWithAShortNightAtAStationGivesNoCheck(t *testing.T) {
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg738("0001", "ORD", "BOS", 7*60, 9*60, "N1"),
+		leg738("0002", "BOS", "ORD", 10*60, 12*60, "N1"),
+		leg738("0111", "ORD", "SFO", 1*60, 5*60, "N11"),
+		leg738("0112", "SFO", "ORD", 6*60, 10*60, "N11"),
+		leg738("0113", "ORD", "SFO", 11*60, 15*60, "N11"),
+		leg738("0114", "SFO", "ORD", 16*60, 20*60, "N11"),
+		leg738("0121", "SJC", "SFO", 4*60, 4*60+50, "N12"),
+		leg738("0122", "SFO", "SJC", 7*60, 7*60+50, "N12"),
+	}}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Checks: map[string]CheckState{
+		"UA/N11": {Days: 2, Since: 20*60 - 24*60},
+	}})
+	if got, want := p.Stations(m, "UA"), []string{"ORD", "SJC"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the stations of UA are %v, want %v", got, want)
+	}
+	if c, want := checkOfTail(t, p, m, "N11"), (Check{Tail: "N11", Days: 2, Left: 1}); c != want {
+		t.Fatalf("the check of N11 is %+v, want %+v", c, want)
+	}
+	if c := checkOfTail(t, p, m, "N12"); c.Done != "SJC" || c.Tonight != "SJC" {
+		t.Fatalf("the check of N12 is %+v, want it at San Jose", c)
+	}
+}
+
+// A line that gives a check serves 2 lines that give none. N2, N20 and
+// N21 fly the times of N2 between Boston and Denver, Salt Lake City and
+// Phoenix: each is at Boston with N1 from 0930 to 1000, and each needs a
+// swap on each second or third day. N1 gives 1 night each day. It serves
+// N2 and N20, in the order of the tails. N21 has no partner left, and the
+// carrier buys its check at Phoenix.
+func TestALineWithACheckServesTwoLinesWithNone(t *testing.T) {
+	m := checkWorld()
+	m.Flights = append(m.Flights,
+		leg738("0201", "SLC", "BOS", 6*60, 9*60+30, "N20"),
+		leg738("0202", "BOS", "SLC", 11*60, 15*60, "N20"),
+		leg738("0211", "PHX", "BOS", 6*60, 9*60+30, "N21"),
+		leg738("0212", "BOS", "PHX", 11*60, 15*60, "N21"))
+	p := BuildWith(m, testDay, onTime, Options{Calm: true})
+	if got, want := p.Stations(m, "UA"), []string{"ORD", "PHX"}; !reflect.DeepEqual(got, want) {
+		t.Fatalf("the stations of UA are %v, want %v", got, want)
 	}
 }

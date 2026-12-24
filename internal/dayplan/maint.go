@@ -44,6 +44,10 @@ const (
 	// for a swap that takes an aircraft to its check: 2 is the night of
 	// this day and the night of the next.
 	RouteAhead = 2
+	// SwapsPerLine is the lines with no check that 1 line with a check
+	// each night can serve. The aircraft of a line with no check needs a
+	// swap each second or third day, and a line gives 1 night each day.
+	SwapsPerLine = 2
 )
 
 // CheckState is the maintenance state of the aircraft of a line when a
@@ -122,10 +126,10 @@ func standsOf(legs []world.Flight) []lineStand {
 }
 
 // together says 2 aircraft that stand at 1 airport can take each other's
-// next legs: they are there in the same minutes, one of them has a leg to
-// fly, and each has the time of a turn before the leg that it takes.
+// next legs: one of them has a leg to fly, and each has the time of a turn
+// before the leg that it takes. The 2 are then there in the same minutes.
 func together(a, b lineStand) bool {
-	if a.at != b.at || max(a.in, b.in) >= min(a.out, b.out) || min(a.out, b.out) == never {
+	if a.at != b.at || min(a.out, b.out) == never {
 		return false
 	}
 	return (a.out == never || a.out-b.in >= MinTurnMin) && (b.out == never || b.out-a.in >= MinTurnMin)
@@ -164,8 +168,10 @@ func (mm *maintMap) byDay(legs []world.Flight) bool {
 //
 // The third rule is for a line that gives no check and that no swap
 // takes to one: no aircraft of its type, on a line that gives a check each
-// night, stands at an airport together with its aircraft. The carrier
-// buys the check from a contractor at the airport where that line has its
+// night, stands at an airport together with its aircraft. A line that
+// gives a check serves SwapsPerLine lines that give none, in the order of
+// the tails, and is no partner for more. The carrier buys the check from
+// a contractor at the airport where a line with no partner has its
 // longest stand, and the airport is a station of the carrier. A line whose
 // longest stand is shorter than the check is not held to the hours: no
 // airline flies such a line with 1 aircraft.
@@ -197,8 +203,13 @@ func stationsOf(m *world.Manifest, all map[string][]world.Flight) *maintMap {
 		}
 	}
 	// The stands of the lines that give a check each night, by carrier,
-	// type and airport.
-	given := map[string][]lineStand{}
+	// type and airport, and the lines that each of them serves.
+	type givenStand struct {
+		lineStand
+		line string
+	}
+	given := map[string][]givenStand{}
+	serves := map[string]int{}
 	var rest []string
 	for _, lk := range keys {
 		legs := all[lk]
@@ -206,7 +217,7 @@ func stationsOf(m *world.Manifest, all map[string][]world.Flight) *maintMap {
 		case mm.byNight(legs):
 			for _, st := range standsOf(legs) {
 				k := legs[0].Carrier + "/" + legs[0].Equipment + "/" + st.at
-				given[k] = append(given[k], st)
+				given[k] = append(given[k], givenStand{st, lk})
 			}
 		case !mm.byDay(legs):
 			rest = append(rest, lk)
@@ -217,7 +228,8 @@ func stationsOf(m *world.Manifest, all map[string][]world.Flight) *maintMap {
 		found := false
 		for _, st := range standsOf(legs) {
 			for _, o := range given[legs[0].Carrier+"/"+legs[0].Equipment+"/"+st.at] {
-				if together(st, o) {
+				if together(st, o.lineStand) && serves[o.line] < SwapsPerLine {
+					serves[o.line]++
 					found = true
 					break
 				}
@@ -480,12 +492,14 @@ func (r Routing) String() string {
 // the night to come. The aircraft takes the remaining legs of another
 // aircraft of its type, from a minute at which the 2 stand at 1 airport,
 // and that aircraft takes its legs. The plan keeps a swap only when the
-// night then gives the aircraft its check, the other aircraft can still
-// fly 2 days after this one, and no more flights are cancelled or late
-// than before. Each swap is tried by doing it and reading the day, as
-// Recover does. With keep false the plan says what it found and leaves
-// the day as it was. It returns the swap, the legs whose fate changed,
-// and whether it found one.
+// night then gives the aircraft its check, the other aircraft can fly on
+// the next day, and no more flights are cancelled or late than before. It
+// tries first the aircraft that can fly 2 days more: an aircraft that
+// can fly only the next day needs a swap of its own on that day. Each
+// swap is tried by doing it and reading the day, as Recover does. With
+// keep false the plan says what it found and leaves the day as it was. It
+// returns the swap, the legs whose fate changed, and whether it found
+// one.
 func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, keep bool) (Routing, []world.Flight, bool) {
 	if p == nil {
 		return Routing{}, nil, false
@@ -500,7 +514,7 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 			mine = &fleet[i]
 		}
 	}
-	if mine == nil || len(mine.Stranded) > 0 {
+	if mine == nil {
 		return Routing{}, nil, false
 	}
 	state := map[string]Check{}
@@ -529,14 +543,18 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 		with string
 		at   string
 		from int
+		// last says the other aircraft can fly only the next day after it
+		// gave its night away.
+		last bool
 	}
 	var tries []try
 	own := stands(mine)
 	for i := range fleet {
 		o := &fleet[i]
 		// The other aircraft gives its night away. It must be able to fly
-		// 2 days more, in which the desk finds it a check.
-		if c := state[o.Tail]; o.Tail == tail || o.Type != mine.Type || len(o.Stranded) > 0 || c.Left < RouteAhead {
+		// on the next day, when the desk finds it a check.
+		c := state[o.Tail]
+		if o.Tail == tail || o.Type != mine.Type || c.Left < 1 {
 			continue
 		}
 		theirs := stands(o)
@@ -551,8 +569,8 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 		for _, a := range own {
 			found := false
 			for _, b := range theirs {
-				if from := min(a.out, b.out); together(a, b) && from > now {
-					tries = append(tries, try{with: o.Tail, at: a.at, from: from})
+				if together(a, b) {
+					tries = append(tries, try{with: o.Tail, at: a.at, from: min(a.out, b.out), last: c.Left < RouteAhead})
 					found = true
 					break
 				}
@@ -563,6 +581,9 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 		}
 	}
 	sort.Slice(tries, func(i, j int) bool {
+		if tries[i].last != tries[j].last {
+			return tries[j].last
+		}
 		if tries[i].from != tries[j].from {
 			return tries[i].from < tries[j].from
 		}
@@ -602,7 +623,7 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 			case tail:
 				night = n.Check
 			case t.with:
-				spare = n.Check != "" || n.Days <= CheckDays-RouteAhead
+				spare = n.Check != "" || n.Days < CheckDays
 			}
 		}
 		cancelled, delay := cost()

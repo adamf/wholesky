@@ -448,14 +448,6 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			}
 		}
 	}
-	// Each line of the set has its aircraft in the pass, also one that
-	// gave every leg away in a swap: the day leaves it somewhere, and its
-	// check is counted.
-	for _, lk := range lineKeys {
-		if i := strings.Index(lk, "/"); len(all[lk]) > 0 {
-			ac(lk[:i], lk[i+1:])
-		}
-	}
 	duties := map[string]*dutyRun{}
 	legAt := map[string]int{}
 	// The reserves that took a duty over at a ferry that has left.
@@ -668,7 +660,6 @@ func (p *Plan) leaveJoined(all map[string][]world.Flight, lines []string, acs ma
 	free := map[string]bool{}
 	for _, lk := range lines {
 		delete(p.left, lk)
-		delete(p.night, lk)
 		legs := all[lk]
 		if len(legs) == 0 {
 			continue

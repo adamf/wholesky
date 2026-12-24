@@ -105,10 +105,16 @@ func (s *Sim) routeToChecks(ctx context.Context, code string) {
 	}
 	manual := s.Airline.Manual(code, "ops")
 	var fleet map[string]dayplan.Tail
+	// The aircraft that are nearest their limit first: 2 aircraft can need
+	// the night of 1 other.
+	var due []dayplan.Check
 	for _, c := range s.fate.Checks(s.Manifest, code) {
-		if !needsCheck(c) {
-			continue
+		if needsCheck(c) {
+			due = append(due, c)
 		}
+	}
+	sort.SliceStable(due, func(i, j int) bool { return due[i].Left < due[j].Left })
+	for _, c := range due {
 		if fleet == nil {
 			fleet = map[string]dayplan.Tail{}
 			for _, tl := range s.fate.Fleet(s.Manifest, code, pos) {
