@@ -28,6 +28,9 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <main>
 <section class="wide"><h2>The day so far</h2><div class="kpis" id="day"></div></section>
 
+<section class="wide"><h2>What the passengers of cancelled flights were told</h2>
+<p class="muted" style="margin:0" id="told"></p></section>
+
 <section><h2>Weather over your stations</h2><table><thead><tr><th>system</th><th>airports</th><th>window</th><th>rate</th><th>state</th><th>your arrivals</th></tr></thead><tbody id="wx"></tbody></table>
 <h2 style="margin-top:12px">Runways that your departures wait for</h2><table><thead><tr><th>airport</th><th>departure rate</th><th>mean taxi</th><th>flights</th><th>beyond schedule</th><th>held at the gate</th></tr></thead><tbody id="airports"></tbody></table>
 <h2 style="margin-top:12px">Regulations on your flights</h2><table><thead><tr><th>regulation</th><th>window</th><th>rate</th><th>cause</th><th>flights</th><th>delay</th></tr></thead><tbody id="regs"></tbody></table>
@@ -277,6 +280,15 @@ $("ego").onclick = async () => {
   finally { setTimeout(() => b.disabled = false, 800); }
 };
 $("fleetq").addEventListener("input", drawFleet); $("fleetfree").addEventListener("change", drawFleet);
+// told is the notices to the passengers of the day's cancelled flights,
+// from the list that the airline's page has in full.
+async function told() {
+  const r = await fetch("/carrier/" + CODE + "/reaccom"); if (!r.ok) { $("told").textContent = "this world moves no passengers for " + CODE; return; }
+  const v = await r.json(), n = v.notices || {};
+  const kv = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, x]) => x + " " + k).join(", ") || "none";
+  $("told").textContent = "The carrier tells them: " + (n.policy || "nobody") + ". Notices sent: " + kv(n.sent) + ". Of: " + kv(n.by_kind) + ". Not reached: " + kv(n.not_reached) + ". " + (v.told || 0) + " passengers of cancelled flights were told, " + (v.home || 0) + " before they left for the airport. Answers: " + kv(n.answers) + ". " + (v.refunded || 0) + " asked for the money back: " + money(v.refund_asked || 0) + ". The tell lever of operations control sets the policy.";
+}
 state(); setInterval(state, 10000);
+told(); setInterval(told, 10000);
 fetch("/carriers.json").then(r => r.json()).then(d => { const c = (d.carriers || []).find(c => c.code === CODE); const n = document.getElementById("wsname"); if (c && n) n.textContent = c.name || ""; }).catch(() => {});
 ` + ui.HeldJS + `</script>`

@@ -426,15 +426,7 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	r.stop = cancel
 	r.mu.Unlock()
 	wire := strings.ToUpper(job.day.Format("02Jan"))
-	onFlight := func(rec *pnr.PNR) *pnr.Segment {
-		for i := range rec.Segments {
-			sg := &rec.Segments[i]
-			if store.SegmentOnFlight(sg, f.Carrier+f.Number, wire) && sg.Board == f.From {
-				return sg
-			}
-		}
-		return nil
-	}
+	onFlight := func(rec *pnr.PNR) *pnr.Segment { return segmentOn(rec, f, wire) }
 	// What the book holds on the flight before the pass.
 	recs, err := t.Store.FindPNRsByFlight(ctx, f.Carrier+f.Number, wire, 5000)
 	if err != nil {
@@ -522,7 +514,8 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 				}
 				switch m.Answer = answerOf(o.Locator, tomorrow, h.cancelFirst); m.Answer {
 				case AnswerRefund:
-					m.Refunded = t.refundAsked(ctx, r, o.Locator, refs)
+					t.refundAsked(ctx, r, o.Locator, refs)
+					m.Refunded = true
 				case AnswerAnother:
 					again = append(again, reaccomJob{f: f, day: job.day, reason: job.reason, policy: job.policy, again: o.Locator, refs: refs})
 				}

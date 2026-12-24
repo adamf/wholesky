@@ -1,10 +1,18 @@
 package host
 
 import (
+	"context"
+	"io"
+	"log/slog"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/jetway/pkg/notify"
+	"github.com/adamf/jetway/pkg/pnr"
+	"github.com/adamf/jetway/pkg/queue"
+	"github.com/adamf/jetway/pkg/store"
 
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
@@ -50,6 +58,132 @@ func TestTheAnswersOfThePartiesThatAreTold(t *testing.T) {
 	}
 	if AnswerDraw("PAX001") == AnswerDraw("PAX002") && AnswerDraw("PAX002") == AnswerDraw("PAX003") {
 		t.Error("3 bookings have 1 number")
+	}
+}
+
+// The carrier keeps the first word that each booking had of a cancelled
+// flight: the minute, and whether it was the cancellation with no flight
+// yet. BA0100 from XAA is cancelled, and the world's clock is at minute
+// 123, then 200.
+//
+//   - L1 is told of the cancellation at 123, and of its new flight at 200:
+//     its first word is the cancellation, at 123.
+//   - L2 is told of its new flight at 200, with no word before it.
+//   - New times and a flight that is put back are no word of a
+//     cancellation.
+//   - A notice of another flight, or of another carrier's flight with the
+//     same number, is not of this flight.
+func TestTheFirstWordThatABookingHad(t *testing.T) {
+	minute := 123
+	r := &reaccom{flights: map[string]*reaccomFlight{}, world: ReaccomWorld{Minute: func() int { return minute }}}
+	f := world.Flight{Carrier: "BA", Number: "0100", From: "XAA", To: "XBB", DepMin: 600}
+	r.flight(f, "cancelled by operations")
+	sink := noticeSink{carrier: "BA", r: r}
+	on := func(carrier, number string) notify.Flight {
+		return notify.Flight{Carrier: carrier, Number: number, Board: "XAA", Off: "XBB"}
+	}
+	ctx := context.Background()
+	sink.Deliver(ctx, notify.Notice{Kind: notify.Cancelled, Locator: "L1", Flight: on("BA", "0100")})  //nolint:errcheck
+	sink.Deliver(ctx, notify.Notice{Kind: notify.Retimed, Locator: "L3", Flight: on("BA", "0100")})    //nolint:errcheck
+	sink.Deliver(ctx, notify.Notice{Kind: notify.Reinstated, Locator: "L4", Flight: on("BA", "0100")}) //nolint:errcheck
+	sink.Deliver(ctx, notify.Notice{Kind: notify.Cancelled, Locator: "L5", Flight: on("LH", "0100")})  //nolint:errcheck
+	sink.Deliver(ctx, notify.Notice{Kind: notify.Cancelled, Locator: "L6", Flight: on("BA", "0102")})  //nolint:errcheck
+	minute = 200
+	sink.Deliver(ctx, notify.Notice{Kind: notify.Moved, Locator: "L1", Flight: on("BA", "0100")}) //nolint:errcheck
+	sink.Deliver(ctx, notify.Notice{Kind: notify.Moved, Locator: "L2", Flight: on("BA", "0100")}) //nolint:errcheck
+	for loc, want := range map[string]heard{"L1": {at: 123, cancelFirst: true}, "L2": {at: 200}} {
+		if got, ok := r.heardOf("100/XAA", loc); !ok || got != want {
+			t.Errorf("%s heard %+v (%v), want %+v", loc, got, ok, want)
+		}
+	}
+	for _, loc := range []string{"L3", "L4", "L5", "L6"} {
+		if got, ok := r.heardOf("100/XAA", loc); ok {
+			t.Errorf("%s has a first word of the cancellation of BA0100: %+v", loc, got)
+		}
+	}
+	if _, ok := r.heardOf("102/XAA", "L6"); ok {
+		t.Error("a flight that is not cancelled has a first word")
+	}
+	// A world with no clock has every word at minute 0.
+	r.world.Minute = nil
+	sink.Deliver(ctx, notify.Notice{Kind: notify.Cancelled, Locator: "L7", Flight: on("BA", "0100")}) //nolint:errcheck
+	if got, _ := r.heardOf("100/XAA", "L7"); got != (heard{cancelFirst: true}) {
+		t.Errorf("with no clock L7 heard %+v", got)
+	}
+}
+
+// The name list for the airport carries the requests that the airport
+// works, and no contact: no address, no number and no refusal.
+func TestTheNameListCarriesNoContact(t *testing.T) {
+	ctx := context.Background()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	f := world.Flight{Carrier: "BA", Number: "0100", From: "XAA", To: "XBB", DepMin: 600, ArrMin: 700}
+	tn := &Tenant{Carrier: world.Carrier{Designator: "BA"}, Store: store.NewMem()}
+	rec := &pnr.PNR{RecordLocator: "LIST01", Status: pnr.StatusTicketed, CreatedAt: day, UpdatedAt: day,
+		Passengers: []pnr.Passenger{{Ref: 1, Surname: "SMITH", Given: "JOHN", Title: "MR"}},
+		Segments:   []pnr.Segment{{Ref: 1, Type: pnr.SegmentAir, Carrier: "BA", FlightNum: "0100", Class: "Y", Depart: day, WireDate: "26NOV", Board: "XAA", Off: "XBB", Status: "HK", Seats: 1}},
+		SSRs:       []pnr.SSR{{Code: "VGML", Carrier: "BA", Status: "HK", Count: 1, PaxRef: 1}}}
+	for _, c := range []struct{ code, value string }{{pnr.SSRContactEmail, "john@example.com"}, {pnr.SSRContactMobile, "447700900123"}, {pnr.SSRContactRefused, ""}} {
+		s, err := pnr.ContactSSR(c.code, pnr.AnyCarrier, 0, c.value, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		rec.SSRs = append(rec.SSRs, s)
+	}
+	if err := tn.Store.LoadPNRs(ctx, []*pnr.PNR{rec}, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	items, _, err := tn.nameItems(ctx, f, day)
+	if err != nil || len(items) != 1 {
+		t.Fatalf("%d items (%v), want 1", len(items), err)
+	}
+	for _, item := range items {
+		els := strings.Join(item.name.Elements, " | ")
+		if !strings.Contains(els, ".R/VGML HK1") || strings.Contains(els, "CTC") || strings.Contains(els, "EXAMPLE") {
+			t.Errorf("the name item has %q, want the meal and no contact", els)
+		}
+	}
+}
+
+// A party that asked for another flight keeps the flight that it has when
+// the book no longer has that flight as its seat. BA0100 is cancelled, and
+// 2 parties of its list asked for another flight. The booking of the
+// first is not in the book. The second holds no confirmed seat on the
+// flight that it was given: that segment is cancelled. Each keeps what it
+// has, nothing is asked of the engine, and the flight is no longer at
+// work.
+func TestAPartyWhoseFlightIsGoneKeepsWhatItHas(t *testing.T) {
+	ctx := context.Background()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	f := world.Flight{Carrier: "BA", Number: "0100", From: "XAA", To: "XBB", DepMin: 600, ArrMin: 700}
+	tn := &Tenant{Carrier: world.Carrier{Designator: "BA"}, Store: store.NewMem(), bootCtx: ctx, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	r := &reaccom{flights: map[string]*reaccomFlight{}, queues: &queue.Manager{Store: tn.Store, Log: tn.log}}
+	fl := r.flight(f, "cancelled by operations")
+	fl.by["GONE01"] = Moved{Locator: "GONE01", Seats: 1, Kind: "own flight", Answer: AnswerAnother}
+	fl.by["HELD01"] = Moved{Locator: "HELD01", Seats: 2, Kind: "own flight", Answer: AnswerAnother}
+	fl.waiting, fl.Working = 2, true
+	rec := &pnr.PNR{RecordLocator: "HELD01", Status: pnr.StatusTicketed, CreatedAt: day, UpdatedAt: day,
+		Passengers: []pnr.Passenger{{Ref: 1, Surname: "SMITH", Given: "JOHN"}},
+		Segments: []pnr.Segment{
+			{Ref: 1, Type: pnr.SegmentAir, Carrier: "BA", FlightNum: "0100", Class: "Y", Depart: day, WireDate: "26NOV", Board: "XAA", Off: "XBB", Status: "XX", Seats: 2},
+			{Ref: 2, Type: pnr.SegmentAir, Carrier: "BA", FlightNum: "0102", Class: "Y", Depart: day, WireDate: "26NOV", Board: "XAA", Off: "XBB", Status: "XX", Seats: 2},
+		}}
+	if err := tn.Store.LoadPNRs(ctx, []*pnr.PNR{rec}, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	tn.moveAgain(r, reaccomJob{f: f, day: day, again: "GONE01", refs: []int{1}})
+	if m := fl.by["GONE01"]; m.Answer != AnswerNoOther || fl.waiting != 1 || !fl.Working {
+		t.Errorf("the party whose booking is gone: %+v, with %d still to work (at work %v)\nwant it to keep its flight, and 1 to work", m, fl.waiting, fl.Working)
+	}
+	tn.moveAgain(r, reaccomJob{f: f, day: day, again: "HELD01", refs: []int{2}})
+	if m := fl.by["HELD01"]; m.Answer != AnswerNoOther || m.Kind != "own flight" || fl.waiting != 0 || fl.Working {
+		t.Errorf("the party whose seat is cancelled: %+v, with %d still to work (at work %v)\nwant it to keep its flight, and nothing to work", m, fl.waiting, fl.Working)
+	}
+	if items, _ := tn.Store.ListQueue(ctx, store.QueueFilter{Queue: store.QueueScheduleChange, IncludeWorked: true}); len(items) != 0 {
+		t.Errorf("the queue has %d tasks for parties that had no flight to decline", len(items))
+	}
+	if fl.Answers[AnswerNoOther] != 2 {
+		t.Errorf("the flight counts the answers %v, want 2 that keep their flight", fl.Answers)
 	}
 }
 

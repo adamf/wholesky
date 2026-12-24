@@ -86,6 +86,7 @@ system must handle.
 | `noc` (`policy`) | The operations centre acts on its forecast now: thins the schedule ahead of the weather, or brings in standby crews. |
 | `respond` (`unit`, `choice`) | The carrier answers a union's open proposal: accept, counter or refuse. |
 | `reaccommodate` (`policy`, optionally `flight` and `board`) | The carrier says how far it goes to carry the passengers of a cancelled flight: `own`, `partners` or `any`. With a flight, the passengers still on that cancelled flight are tried again under the policy. With no flight, the policy stands for the cancellations to come. See the section below. |
+| `tell` (`policy`) | The carrier says whether and when it tells its passengers of a cancellation: `at once`, `with the flight` or `nobody`. The policy stands for the cancellations to come. See [the passengers are told, and they answer](#the-passengers-are-told-and-they-answer). |
 
 ## The wait for connecting passengers
 
@@ -264,6 +265,155 @@ seats. The marketing carrier's copy of a codeshare booking is not moved.
 The carrier that flies another carrier's passenger has no revenue for
 the seat on its own scorecard.
 
+## The passengers are told, and they answer
+
+A carrier tells its passengers of a change to their flight, at the
+contact that each booking carries. The record has the contact as 3
+special service requests: CTCE for an e-mail address, CTCM for a mobile
+phone number, and CTCR for a passenger who refused to give one. Agents
+pass the contact to an airline in this form under IATA Resolution 830d.
+jetway's `pkg/notify` makes 1 notice for each passenger of a booking
+that has a contact. A notice is a text message when the passenger has a
+number and the flight leaves on that day or the next, and an e-mail
+when the passenger has an address alone or the flight leaves later. The
+world sends nothing. jetway hands each notice to a sink, and the world's
+sink counts it.
+
+The carrier tells its passengers of 4 events:
+
+- a cancellation
+- the flights that a passenger is moved to
+- a cancelled flight that is put back, for a passenger who is still on
+  it and was told of the cancellation
+- the new times of a delay that the carrier announces with an ASM TIM
+
+The `tell` lever sets the policy for cancellations. The desk of a
+carrier on autopilot tells its passengers at once.
+
+| Policy | When a passenger hears of a cancellation |
+| --- | --- |
+| `at once` | When the airport hears, and again when the reaccommodation has a flight for the passenger. |
+| `with the flight` | When the reaccommodation has a flight for the passenger, or has found none. |
+| `nobody` | At the airport. No notice goes out for a cancellation, for a delay or for a flight that is put back. |
+
+### The contacts of the bookings
+
+The day's fill gives each booking a contact by the channel that sold
+it. The contact names no passenger, so each passenger of the booking is
+reached by it. No source was read for these shares. They are the
+world's numbers, per 100 bookings.
+
+| Channel | Address and number | Address | Number | Refused | None |
+| --- | --- | --- | --- | --- | --- |
+| the carrier's own site (`direct`) | 70 | 22 | 5 | 0 | 3 |
+| an agency on the carrier's own system (`ndc`) | 40 | 25 | 15 | 5 | 15 |
+| an online agency (`ota`) | 35 | 30 | 10 | 5 | 20 |
+| a travel management company (`tmc`) | 55 | 25 | 10 | 2 | 8 |
+| a travel agent (`agency`) | 25 | 20 | 20 | 10 | 25 |
+
+The addresses are in the domains that RFC 2606 reserves for examples.
+The numbers are in the ranges that are reserved for fiction: 555-0100
+to 555-0199 in North America, and 07700 900000 to 900999 in the United
+Kingdom. A booking that the demand makes during the day has no contact.
+
+### What a passenger does
+
+This part is made up. Each number is the world's.
+
+A party that is told before it leaves for the airport does not come to
+the counter of the cancelled flight. The counter draws when each party
+is there, from 170 to 46 minutes before the departure. The party leaves
+for the airport 45 minutes before that. A party that connects off
+another flight is on its way and comes. A cancellation that the plan
+announces 2 hours before the departure reaches at home the parties that
+would be at the counter 75 minutes before the departure or later.
+
+A party that is told of its new flights answers. Its own number
+decides, so a party answers the same way each time.
+
+| Of 100 parties told of a new flight | Money back | Another flight | Accept |
+| --- | --- | --- | --- |
+| today, with no word before it | 8 | 12 | 80 |
+| tomorrow, with no word before it | 25 | 12 | 63 |
+| today, after the word of the cancellation | 14 | 12 | 74 |
+| tomorrow, after the word of the cancellation | 31 | 12 | 57 |
+
+A party that asks for another flight is tried again when the pass has
+ended. jetway's reaccommodation takes the next way with room under the
+carrier's policy, holds it whole, and gives up the seats that the party
+declined. With no other way the party keeps the flight that it was
+given. A party that asks for the money back has the open coupons of its
+tickets refunded, and its new seats go back on sale.
+
+A party that was not reached finds out at the airport and takes the
+flight that the agent gives it. It has no contact, it refused to give
+one, or the carrier tells nobody.
+
+### The right to the money
+
+A passenger whose flight is cancelled may have the fare back in place
+of another flight.
+
+- In the United States, 14 CFR 260.6(a) owes a refund when the
+  passenger declines the rebooking. The text was read at
+  law.cornell.edu/cfr/text/14/260.6.
+- Under Regulation (EC) 261/2004, Article 5(1)(a) gives the passenger
+  of a cancelled flight the choice of Article 8, and Article 8(1)(a) is
+  reimbursement of the ticket. The United Kingdom's copy says the same.
+  The text was read at legislation.gov.uk/eur/2004/261.
+- Where neither rule is in force, the world takes the carrier's own
+  conditions to give the same choice. No rule was read for it.
+
+So each party that is told of a new flight may ask, whatever the
+country of the flight.
+
+### The money
+
+The scorecard counts each fare once. The ledger has a fare on the leg
+that it was sold for, and a party that asks for the money back does not
+take the fare out of the ledger.
+
+- A party that asks for the money back has its share of the cancelled
+  flight's fares on the line `refunds`, as a party that is left has.
+- The carrier pays no other carrier for a seat that the party gave up.
+- The agents at the airport rebook the passengers who come to the
+  counter: 4 minutes of overtime for each. A passenger who was told at
+  home is not among them. The line is `ground staff`, where the world
+  keeps rosters.
+- A flight that is put back keeps the refunds that its passengers asked
+  for.
+
+In this example a flight at 10:00 has 14 passengers who paid $150
+each. 13 are in the carrier's own book and a distribution system holds
+1. 9 of the 13 have a contact. The carrier cancels the flight at 06:00.
+One booking of 2 asks for the money back when it hears of the
+cancellation first, and for another flight when it does not.
+
+| Policy | Told | Told at home | Moved | Left | Money back | Refunds | Agents rebook |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| `at once` | 9 | 9 | 7 | 4 | 2 | $937.50 | 5 |
+| `with the flight` | 9 | 9 | 9 | 4 | 0 | $637.50 | 5 |
+| `nobody` | 0 | 0 | 9 | 4 | 0 | $637.50 | 14 |
+
+`GET /carrier/{XX}/reaccom` has the day's notices under `notices`: the
+policy, `sent` by channel, `by_kind`, `not_reached` by the reason, and
+`answers` by kind. It has `told`, `home`, `refunded` and `refund_asked`
+for the day, and each flight has its own. With `flight` and `board`,
+each booking has `told`, `told_at`, `home`, `answer` and `refunded`.
+The airline's page has the same under the departures, and the
+operations centre has the day's line.
+
+These are not done. A passenger at the airport takes the agent's
+flight and does not ask for the money back, so a carrier that tells
+nobody pays fewer refunds than one that tells. A passenger who is told
+of new times does not answer. The compensation of Regulation 261 does
+not depend on when a passenger was told, though Article 5(1)(c) takes
+it away when the passenger is told and the new flight arrives less than
+2 hours late. A distribution system tells nobody of the bookings that
+it holds, and the carrier does not tell their passengers. A party that
+connects is not told on its way. A world that stops and starts again
+does not have the day's notices.
+
 ## A cancelled flight that is put back
 
 The `reinstate` lever puts back a flight that the day cancelled. A seat
@@ -438,12 +588,17 @@ and takes a note for the run's record. The operations centre
 the aircraft that are out of place, the ferries with their crews, and
 the aircraft that the day leaves where their lines do not begin. It
 lists the checks that are due with the swap that the desk found, and
-each aircraft's days since its check and where it has its next one. The
+each aircraft's days since its check and where it has its next one. It
+has the passengers of the day's cancelled flights: how many were told
+and how, how many were not reached, and what they answered. The
 revenue management desk shows the seats that were cancelled before the
 day, the fares kept of them, the travellers whom the limits turned away
 and those of them who took another of the carrier's departures. When a
 flight is cancelled, the airline's page lists where its passengers went
-and for how many bookings the tickets were reissued. The tab for the reservations and
+and for how many bookings the tickets were reissued. It lists the
+notices by channel, the passengers who were not reached and why, the
+answers, and the fares that passengers asked back, with a button for
+each policy of the `tell` lever. The tab for the reservations and
 airport systems opens the console of the carrier's jetway node, with
 its messages, records and queues.
 
@@ -482,7 +637,7 @@ GET  /agencies.json                      the agencies, what each sold and what i
 GET  /carrier/{XX}/noc                   the operations centre's signals and last projection
 POST /carrier/{XX}/noc/project           {"trials", "method", "policies", "sensitivity", "scenario" | "taf" | "events"}
 POST /noc/inject                         {"kind", "airport", "in", "duration", "factor", "carrier", "rate", "flight"}
-GET  /carrier/{XX}/reaccom?flight=&board=   the cancelled flights and where their passengers went, or 1 flight with each booking. reissued counts the bookings whose tickets were reissued
+GET  /carrier/{XX}/reaccom?flight=&board=   the cancelled flights and where their passengers went, or 1 flight with each booking. reissued counts the bookings whose tickets were reissued. notices is what the carrier told its passengers, whom it did not reach, and what they answered
 GET  /carrier/{XX}/recording.json        the run of the seat so far, as a recording
 ```
 

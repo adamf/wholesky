@@ -663,8 +663,10 @@ func (s *Sim) reaccommodated(code string, r host.Reaccommodated, pass []host.Mov
 	if r.Refunded > 0 {
 		text += fmt.Sprintf("; %d asked for the money back", r.Refunded)
 	}
+	// working says that a party of the pass asked for another flight, and
+	// is still to be tried.
 	s.Airline.Emit(code, "incident", text, map[string]any{"flight": r.Flight, "board": r.Board, "moved": r.Moved, "left": r.Left, "policy": r.Policy,
-		"told": r.Told, "home": r.Home, "refunded": r.Refunded})
+		"told": r.Told, "home": r.Home, "refunded": r.Refunded, "working": r.Working})
 }
 
 // shortFlight is a flight number without the zeros that fill it out.
@@ -794,12 +796,8 @@ func (w seatWorld) actPassengers(code string, a airline.Action) (result string, 
 	if a.Kind == "tell" {
 		// Whether and when the carrier tells its passengers of a
 		// cancellation: a policy of the carrier, for the day to come.
-		t := w.s.Tenants[code]
 		policy := strings.ToLower(strings.TrimSpace(a.Policy))
-		if t == nil || t.TellPolicy() == "" {
-			return "", true, fmt.Errorf("%s tells no passengers here", code)
-		}
-		if err := t.SetTellPolicy(policy); err != nil {
+		if err := w.s.Tenants[code].SetTellPolicy(policy); err != nil {
 			return "", true, err
 		}
 		return fmt.Sprintf("the passengers of a cancelled flight are now told %q", policy), true, nil

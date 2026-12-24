@@ -435,13 +435,21 @@ func TestTheCarrierMovesThePassengersOfItsOwnBook(t *testing.T) {
 // carrier cancels the 6 fullest of its flights that leave after 08:00.
 //
 // The figures are not worked by hand here: they are the laws that every
-// such day keeps. Each passenger of the carrier's own book is moved or is
-// left, and none is lost or counted twice. The cancelled flight counts as
-// sold the passengers who are left on it and no more. No cabin anywhere
-// holds more than it may. A booking that was moved holds no seat on the
-// cancelled flight, and one that was left holds its seat still. A booking
-// that was moved has its tickets reissued: each open coupon is for a
-// flight that the booking holds, and the world counts each reissue.
+// such day keeps. Each passenger of the carrier's own book is moved, is
+// left, or has the money back, and none is lost or counted twice. The
+// cancelled flight counts as sold the passengers who are left on it and no
+// more. No cabin anywhere holds more than it may. A booking that was moved
+// holds no seat on the cancelled flight, and one that was left holds its
+// seat still. A booking that was moved has its tickets reissued: each
+// open coupon is for a flight that the booking holds, and the world
+// counts each reissue.
+//
+// The bookings of a filled day have contacts, and the carrier tells its
+// passengers at once (notices_test.go). Since 24 December 2026 a party
+// that is told of its new flight can ask for the money back. Such a
+// booking holds no flight and has no open coupon. Before that day every
+// booking of the list was moved or left, and the test held each list to
+// that.
 func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 	if raceEnabled {
 		t.Skip("a filled world and 1,175 passengers moved: the 2 tests of the world worked by hand run the same code under the race detector")
@@ -512,7 +520,7 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 		}
 	}
 	wire := strings.ToUpper(day.Format("02Jan"))
-	seats, moved, left := 0, 0, 0
+	seats, moved, left, refunded, told := 0, 0, 0, 0, 0
 	reissues := int64(0)
 	kinds := map[string]int{}
 	for _, f := range dead {
@@ -520,15 +528,15 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 		if !ok {
 			t.Fatalf("%s%s has no list", f.Carrier, f.Number)
 		}
-		seats, moved, left = seats+r.Seats, moved+r.Moved, left+r.Left
+		seats, moved, left, refunded, told = seats+r.Seats, moved+r.Moved, left+r.Left, refunded+r.Refunded, told+r.Told
 		for k, n := range r.ByKind {
 			kinds[k] += n
 		}
 		if r.Seats+r.Elsewhere != before[f.Number+f.From] {
 			t.Errorf("%s: the book held %d seats, and the list has %d of the carrier's own and %d elsewhere", r.Flight, before[f.Number+f.From], r.Seats, r.Elsewhere)
 		}
-		if r.Moved+r.Left != r.Seats {
-			t.Errorf("%s: %d moved and %d left are not the %d seats of the carrier's own book", r.Flight, r.Moved, r.Left, r.Seats)
+		if r.Moved+r.Left+r.Refunded != r.Seats {
+			t.Errorf("%s: %d moved, %d left and %d with the money back are not the %d seats of the carrier's own book", r.Flight, r.Moved, r.Left, r.Refunded, r.Seats)
 		}
 		if got := soldOn(tn, f, day); got != r.Left+r.Elsewhere {
 			t.Errorf("%s still counts %d seats sold, with %d passengers left on it and %d held elsewhere", r.Flight, got, r.Left, r.Elsewhere)
@@ -538,9 +546,12 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			on := false
+			on, holding := false, 0
 			for _, sg := range rec.Segments {
 				on = on || (sg.Status != "XX" && sg.FlightNum == f.Number && sg.Board == f.From && sg.WireDate == wire)
+				if sg.Status != "XX" {
+					holding++
+				}
 			}
 			if on != (m.Left != "") {
 				t.Errorf("%s of %s: on the cancelled flight %v, and the list says left %q", m.Locator, r.Flight, on, m.Left)
@@ -559,8 +570,19 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 					}
 				}
 			}
-			if m.Left == "" && (!m.Reissued || open == 0 || stale != 0) {
+			switch {
+			case m.Refunded:
+				// A party that asked for the money back: no flight, and no
+				// coupon that is still to be flown.
+				if m.Left != "" || m.Answer != host.AnswerRefund || !m.Told || holding != 0 || open != 0 {
+					t.Errorf("%s of %s has the money back: left %q, answer %q, told %v, and it holds %d flights with %d open coupons", m.Locator, r.Flight, m.Left, m.Answer, m.Told, holding, open)
+				}
+			case m.Left == "" && (!m.Reissued || open == 0 || stale != 0):
 				t.Errorf("%s of %s was moved: the list says reissued %v, and its tickets have %d open coupons, %d of them for a flight that it does not hold", m.Locator, r.Flight, m.Reissued, open, stale)
+			}
+			// A party that was not told has no answer.
+			if !m.Told && m.Answer != "" {
+				t.Errorf("%s of %s was not told and answers %q", m.Locator, r.Flight, m.Answer)
 			}
 			if m.Reissued {
 				reissues++
@@ -570,11 +592,14 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 	if moved == 0 {
 		t.Errorf("nobody was moved off 6 flights with %d passengers", seats)
 	}
+	if told == 0 || refunded == 0 {
+		t.Errorf("of %d passengers %d were told and %d asked for the money back: the day's bookings have no contacts", seats, told, refunded)
+	}
 	if n := s.Exchanged.Load(); n != reissues || n == 0 {
 		t.Errorf("the world counts %d reissues, and the lists have %d bookings whose tickets were reissued", n, reissues)
 	}
 	if v := s.Invariants(); !v.OK() {
 		t.Errorf("cabins hold more than they may after the passengers were moved: %+v", v.Oversold)
 	}
-	t.Logf("%s: 6 flights, %d passengers in its own book, %d moved (%v), %d left", code, seats, moved, kinds, left)
+	t.Logf("%s: 6 flights, %d passengers in its own book, %d moved (%v), %d left, %d with the money back; %d were told", code, seats, moved, kinds, left, refunded, told)
 }

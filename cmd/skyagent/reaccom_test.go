@@ -5,6 +5,7 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"strings"
 	"testing"
 	"time"
 
@@ -28,15 +29,27 @@ func TestTheToolsForACancelledFlightsPassengers(t *testing.T) {
 		json.NewEncoder(w).Encode(map[string]string{"ok": "done"}) //nolint:errcheck
 	}))
 	defer world.Close()
-	_, sess, ctx := listTools(t, &seat{world: world.URL, client: &http.Client{Timeout: 5 * time.Second}, code: "UA", token: "tok"})
+	tools, sess, ctx := listTools(t, &seat{world: world.URL, client: &http.Client{Timeout: 5 * time.Second}, code: "UA", token: "tok"})
+	answer := ""
 	call := func(tool string, args map[string]any) {
 		t.Helper()
 		res, err := sess.CallTool(ctx, &mcp.CallToolParams{Name: tool, Arguments: args})
 		if err != nil || res.IsError {
 			t.Fatalf("%s: %v %+v", tool, err, res)
 		}
+		answer = ""
+		for _, c := range res.Content {
+			if tc, ok := c.(*mcp.TextContent); ok {
+				answer += tc.Text
+			}
+		}
 	}
 	call("reaccommodation", map[string]any{})
+	// The answer has the fares that passengers asked back, so it says its
+	// unit.
+	if !strings.Contains(answer, "money_unit") || !strings.Contains(answer, "cents") {
+		t.Errorf("the answer of reaccommodation does not say the unit of its amounts: %s", answer)
+	}
 	call("reaccommodation", map[string]any{"flight": "UA0117", "board": "ORD"})
 	want := []string{"GET /carrier/UA/reaccom", "GET /carrier/UA/reaccom?flight=UA0117&board=ORD"}
 	if !reflect.DeepEqual(asked, want) {
@@ -49,5 +62,18 @@ func TestTheToolsForACancelledFlightsPassengers(t *testing.T) {
 	call("reaccommodate", map[string]any{"policy": "own"})
 	if want := map[string]any{"kind": "reaccommodate", "policy": "own"}; !reflect.DeepEqual(sent, want) {
 		t.Errorf("the standing policy was sent as %v, want %v", sent, want)
+	}
+	// Whether and when the passengers are told is the tell lever of act.
+	call("act", map[string]any{"kind": "tell", "policy": "with the flight"})
+	if want := map[string]any{"kind": "tell", "policy": "with the flight"}; !reflect.DeepEqual(sent, want) {
+		t.Errorf("the policy of the notices was sent as %v, want %v", sent, want)
+	}
+	if d := tools["act"]; !strings.Contains(d, "tell") || !strings.Contains(d, "with the flight") {
+		t.Error("the act tool does not describe the tell lever")
+	}
+	for _, want := range []string{"notices", "not_reached", "refund_asked", "kind tell"} {
+		if !strings.Contains(tools["reaccommodation"], want) {
+			t.Errorf("the reaccommodation tool does not say %q", want)
+		}
 	}
 }

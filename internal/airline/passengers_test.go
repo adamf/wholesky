@@ -100,4 +100,29 @@ func TestTheCarriersPageListsTheCancelledFlights(t *testing.T) {
 	if !found {
 		t.Error("the operations department has no reinstate lever with a flight, a boarding point and optional minutes")
 	}
+	// The page has what the passengers were told and what they answered,
+	// and pulls the tell lever. The lever has the 3 policies.
+	for _, want := range []string{`<div id="paxtold"`, `d.notices||{}`, `n.not_reached`, `n.answers`, `money(d.refund_asked||0)`, `{kind:"tell",policy}`, `m.told_at`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page has no %q", want)
+		}
+	}
+	found = false
+	for _, a := range Actions {
+		if a.Kind == "tell" {
+			found = a.Department == "ops" && len(a.Fields) == 1 && a.Fields[0].Name == "policy" && strings.Join(a.Fields[0].Options, ", ") == "at once, with the flight, nobody"
+		}
+	}
+	if !found {
+		t.Error("the operations department has no tell lever with the 3 policies")
+	}
+	// The operations centre has the day's line of it.
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/noc/UA", nil))
+	page = rec.Body.String()
+	for _, want := range []string{`id="told"`, `fetch("/carrier/" + CODE + "/reaccom")`, `kv(n.not_reached)`, `told(); setInterval(told, 10000);`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the operations centre has no %q", want)
+		}
+	}
 }

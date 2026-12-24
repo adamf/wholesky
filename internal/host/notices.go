@@ -44,7 +44,6 @@ package host
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -186,29 +185,36 @@ func (t *Tenant) SetTellPolicy(policy string) error {
 	return fmt.Errorf("no such policy %q: %s", policy, strings.Join(TellPolicies(), ", "))
 }
 
-// ownOnFlight is the bookings of the carrier's own book that hold a
-// confirmed seat on a flight, each with its segment on the flight.
+// ownOnFlight is the bookings of the carrier's own book on a flight, each
+// with its segment on the flight. A booking on the waitlist is among them:
+// its passenger is told too. A booking that a distribution system holds is
+// not: that system tells its own customers.
 func (t *Tenant) ownOnFlight(ctx context.Context, f world.Flight, day time.Time) map[*pnr.PNR]*pnr.Segment {
 	wire := strings.ToUpper(day.Format("02Jan"))
 	recs, err := t.Store.FindPNRsByFlight(ctx, f.Carrier+f.Number, wire, 5000)
 	if err != nil {
 		t.log.Warn("the bookings of a flight could not be read for its notices", "flight", f.Carrier+f.Number, "err", err)
-		return nil
 	}
 	out := map[*pnr.PNR]*pnr.Segment{}
 	for _, rec := range recs {
-		if !reaccomMoves(rec) {
-			continue
-		}
-		for i := range rec.Segments {
-			sg := &rec.Segments[i]
-			if store.SegmentOnFlight(sg, f.Carrier+f.Number, wire) && sg.Board == f.From && rescode.ActionCode(sg.Status).Confirmed() {
-				out[rec] = sg
-				break
-			}
+		if sg := segmentOn(rec, f, wire); sg != nil && reaccomMoves(rec) {
+			out[rec] = sg
 		}
 	}
 	return out
+}
+
+// segmentOn is a record's segment on a flight of a date, or nil. A flight
+// number can fly 2 legs: the segment is the one that boards where the
+// flight does.
+func segmentOn(rec *pnr.PNR, f world.Flight, wire string) *pnr.Segment {
+	for i := range rec.Segments {
+		sg := &rec.Segments[i]
+		if store.SegmentOnFlight(sg, f.Carrier+f.Number, wire) && sg.Board == f.From {
+			return sg
+		}
+	}
+	return nil
 }
 
 // tell hands the notifier an event for each booking of the carrier's own
@@ -320,20 +326,19 @@ func answerFor(u float64, tomorrow, cancelFirst bool) string {
 // refundAsked gives a party its money back: the open coupons of its
 // tickets are refunded, and the seats that it was moved to are given up.
 // The world is told first, so that it counts the refund and not a
-// traveller who cancelled. It reports whether the seats were given up.
-func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, locator string, refs []int) bool {
+// traveller who cancelled.
+func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, locator string, refs []int) {
 	if r.world.Refunded != nil {
 		r.world.Refunded(locator)
 	}
 	const why = "the flight was cancelled, and the passenger asked for the money back"
-	if _, err := t.Gateway.Refund(ctx, locator, gateway.RefundOptions{By: "passenger", Reason: why}); err != nil && !errors.Is(err, gateway.ErrNothingToRefund) {
-		t.log.Debug("a passenger's refund was not recorded on the ticket", "locator", locator, "err", err)
+	if _, err := t.Gateway.Refund(ctx, locator, gateway.RefundOptions{By: "passenger", Reason: why}); err != nil {
+		// A booking with no ticket has no coupon to refund.
+		t.log.Debug("a passenger's refund was not recorded on a ticket", "locator", locator, "err", err)
 	}
 	if _, err := t.Gateway.Cancel(ctx, locator, gateway.CancelOptions{Segments: refs, By: "passenger", Reason: why}); err != nil {
 		t.log.Warn("a passenger who asked for the money back still holds the new flight", "locator", locator, "err", err)
-		return false
 	}
-	return true
 }
 
 // moveAgain moves a party that asked for another flight than the one it
@@ -357,45 +362,19 @@ func (t *Tenant) moveAgain(r *reaccom, job reaccomJob) {
 		r.mu.Unlock()
 	}
 	keeps := func(m *Moved) { m.Answer = AnswerNoOther }
-	t.groundMu.Lock()
-	today := t.day
-	t.groundMu.Unlock()
-	if (!today.IsZero() && !today.Equal(job.day)) || len(job.refs) == 0 {
-		end(keeps)
-		return
-	}
 	ctx, cancel := context.WithTimeout(t.bootCtx, 2*time.Minute)
 	defer cancel()
-	rec, err := t.Store.GetPNR(ctx, job.again)
-	if err != nil {
-		end(keeps)
-		return
-	}
-	declined := rec.SegmentByRef(job.refs[0])
-	if declined == nil || !rescode.ActionCode(declined.Status).Confirmed() {
-		end(keeps)
-		return
-	}
-	const code = "passenger_asked"
-	if _, err := r.queues.PlaceForSegment(ctx, rec, declined, store.QueueScheduleChange, code, declined.Describe()+": the passenger asked for another flight", ""); err != nil {
-		end(keeps)
-		return
-	}
-	var item *store.QueueItem
-	items, _ := t.Store.ListQueue(ctx, store.QueueFilter{Queue: store.QueueScheduleChange, PNRID: rec.ID})
-	for _, it := range items {
-		if it.Pending() && it.Code == code && it.SegmentRef == declined.Ref {
-			item = it
-		}
-	}
+	item, declined := t.declinedTask(ctx, r, job)
 	if item == nil {
+		// The book no longer has the flight that the party was given: the
+		// day ended, or the booking changed.
 		end(keeps)
 		return
 	}
 	reissued := map[string]bool{}
 	e := t.reaccomEngine(r, job, reissued)
 	out, err := e.Rebook(ctx, item)
-	if err != nil || out == nil || len(out.Held) == 0 {
+	if err != nil {
 		// No other way with room: the task is done, and the party flies
 		// on what it holds.
 		if err := r.queues.Work(ctx, item.ID, "reaccom", "no other flight has room: the passenger keeps this one"); err != nil {
@@ -417,6 +396,34 @@ func (t *Tenant) moveAgain(r *reaccom, job reaccomJob) {
 		now := t.movedOf(*out, m.Class, m.Reissued || reissued[job.again])
 		m.Kind, m.To, m.Carrier, m.Reissued = now.Kind, now.To, now.Carrier, now.Reissued
 	})
+}
+
+// declinedTask puts the task of a party's request for another flight on
+// the carrier's queue, and gives it with the first of the flights that the
+// party declines. It gives nil when the book does not have that flight as
+// a confirmed seat of the booking.
+func (t *Tenant) declinedTask(ctx context.Context, r *reaccom, job reaccomJob) (*store.QueueItem, *pnr.Segment) {
+	rec, err := t.Store.GetPNR(ctx, job.again)
+	if err != nil {
+		return nil, nil
+	}
+	const code = "passenger_asked"
+	for _, ref := range job.refs {
+		declined := rec.SegmentByRef(ref)
+		if declined == nil || !rescode.ActionCode(declined.Status).Confirmed() {
+			continue
+		}
+		if _, err := r.queues.PlaceForSegment(ctx, rec, declined, store.QueueScheduleChange, code, declined.Describe()+": the passenger asked for another flight", ""); err != nil {
+			t.log.Debug("a passenger's request for another flight was not queued", "locator", job.again, "err", err)
+		}
+		items, _ := t.Store.ListQueue(ctx, store.QueueFilter{Queue: store.QueueScheduleChange, PNRID: rec.ID})
+		for _, it := range items {
+			if it.Pending() && it.Code == code && it.SegmentRef == declined.Ref {
+				return it, declined
+			}
+		}
+	}
+	return nil, nil
 }
 
 // Notices is what the carrier told its passengers today, and what they

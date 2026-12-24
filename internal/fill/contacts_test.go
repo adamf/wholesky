@@ -92,6 +92,14 @@ func TestTheBookingsOfAFilledDayHaveContacts(t *testing.T) {
 			if !north && !kingdom {
 				t.Errorf("%s has the number %q, which is in no range for fiction", rec.RecordLocator, n)
 			}
+			if north {
+				kinds["a number of North America"]++
+			} else {
+				kinds["a number of the United Kingdom"]++
+			}
+		}
+		if strings.HasSuffix(c.Email, ".com") || strings.HasSuffix(c.Email, ".net") || strings.HasSuffix(c.Email, ".org") {
+			kinds[c.Email[len(c.Email)-4:]]++
 		}
 		for _, s := range rec.SSRs {
 			if pnr.IsContactSSR(s.Code) && (s.Carrier != pnr.AnyCarrier || s.PaxRef != 0 || s.Status != "HK" || s.Sensitive != (s.Code != pnr.SSRContactRefused)) {
@@ -102,7 +110,8 @@ func TestTheBookingsOfAFilledDayHaveContacts(t *testing.T) {
 			t.Errorf("%s has other contacts a second time: %+v", rec.RecordLocator, again)
 		}
 	}
-	for _, k := range []string{ContactBoth, ContactEmail, ContactMobile, ContactRefused, ContactNone} {
+	for _, k := range []string{ContactBoth, ContactEmail, ContactMobile, ContactRefused, ContactNone,
+		"a number of North America", "a number of the United Kingdom", ".com", ".net", ".org"} {
 		if kinds[k] == 0 {
 			t.Errorf("no booking of %d has the contact %q: %v", len(all), k, kinds)
 		}
