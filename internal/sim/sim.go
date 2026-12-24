@@ -217,6 +217,16 @@ type Options struct {
 	DecisionWindow time.Duration
 	// Carriers caps how many carriers run, largest first. Zero runs all.
 	Carriers int
+	// Regionals says which carrier has the flights that a regional
+	// carrier flies for another carrier under a capacity purchase
+	// agreement. Empty leaves them with the regional carrier: it sells
+	// them itself, and the other carrier sells a share of the seats as
+	// codeshares. RegionalsMainline puts each such flight under the
+	// carrier that sells it, before the largest carriers are counted
+	// (world.FoldRegionals). That carrier has the flight's schedule,
+	// inventory, fares, operations centre and scorecard. The regional
+	// carrier supplies the aircraft and the crews.
+	Regionals string
 	// SettleEvery is how often the settlement plan re-runs over the books
 	// this machine holds; zero is every five minutes.
 	SettleEvery time.Duration
@@ -348,6 +358,27 @@ type Options struct {
 	// crewFor says which carriers this machine staffs; nil staffs every
 	// carrier it has.
 	crewFor func(string) bool
+}
+
+// RegionalsMainline is the value of Options.Regionals that puts a regional
+// flight under the carrier that sells it.
+const RegionalsMainline = "mainline"
+
+// foldRegionals puts the regional flights of a manifest under the
+// carriers that sell them, when the options ask for it. A second call on
+// the same manifest changes nothing.
+func foldRegionals(m *world.Manifest, opts Options) error {
+	switch opts.Regionals {
+	case "":
+		return nil
+	case RegionalsMainline:
+	default:
+		return fmt.Errorf("regionals: %q is not known; use %q, or leave it empty", opts.Regionals, RegionalsMainline)
+	}
+	if n := world.FoldRegionals(m, opts.Carriers); n > 0 && opts.Log != nil {
+		opts.Log.Info("regional flights are under the carriers that sell them", "flights", n, "operators", len(m.Operators))
+	}
+	return nil
 }
 
 // Sim is a running world.
@@ -529,6 +560,10 @@ type Sim struct {
 	ANSP     *ANSP
 	Border   *Border
 	carriers map[string]world.Carrier
+	// operators are the carriers that fly flights for the carriers of the
+	// world (world.Flight.Operator). An operator can be one that the world
+	// does not run.
+	operators map[string]world.Carrier
 	// Each GDSNode's up flag flips when its client link is established. The
 	// switch counting a session is not enough: there is a window where the
 	// listener has accepted the connection but the client has not yet marked
@@ -616,6 +651,9 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	if log == nil {
 		log = slog.Default()
 	}
+	if err := foldRegionals(m, opts); err != nil {
+		return nil, err
+	}
 	if opts.Carriers > 0 && opts.Carriers < len(m.Carriers) {
 		m.Carriers = m.Carriers[:opts.Carriers]
 	}
@@ -682,6 +720,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	for _, c := range m.Carriers {
 		s.carriers[c.Designator] = c
 	}
+	s.operators = m.OperatorByCode()
 	s.Eye.Chaos = s.chaos
 	s.Eye.FlightPNRs = s.flightRecords
 	s.Eye.FlightDCS = s.flightDCS
@@ -891,6 +930,11 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 	// A schedule changes when the world starts: the services the carriers
 	// ordered that have come due are flown from here on.
+	// The regional flights move first: a service that a carrier ordered
+	// takes a number that the carrier's flights do not have.
+	if err := foldRegionals(m, opts); err != nil {
+		return nil, err
+	}
 	if opts.StateFile != "" {
 		if b, err := os.ReadFile(opts.StateFile); err == nil {
 			if n := GrowManifest(m, b); n > 0 && opts.Log != nil {

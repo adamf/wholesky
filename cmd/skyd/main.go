@@ -50,6 +50,7 @@ func run() error {
 		switches   = flag.Int("switches", 1, "message switches in the fabric, 1 or 2; two are joined by a trunk and carriers are homed on one by hash")
 		ssimPath   = flag.String("ssim", "", "take the day's schedule from this SSIM chapter 7 file instead of the manifest's flights")
 		carriers   = flag.Int("carriers", 12, "how many carriers to run, largest first; 0 for all")
+		regionals  = flag.String("regionals", "", "which carrier has the flights a regional carrier flies for another: mainline puts each under the carrier that sells it, with the regional's aircraft, crews and callsign, and counts the largest carriers after that; empty leaves the regional an airline of its own")
 		warp       = flag.Int("warp", 60, "sim minutes per real minute for the flight day")
 		demand     = flag.Int("demand", 30, "bookings per minute; 0 disables demand")
 		seed       = flag.Int64("seed", 1, "demand seed")
@@ -189,6 +190,7 @@ func run() error {
 		Refill:          *refill,
 		BurnIn:          *burnIn,
 		NoRevenueMemory: *noRM,
+		Regionals:       *regionals,
 	}
 	if *gdsList != "" {
 		for _, d := range strings.Split(*gdsList, ",") {

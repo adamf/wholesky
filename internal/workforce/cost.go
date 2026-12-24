@@ -100,6 +100,11 @@ func (r *Roster) price(ds *dutyState) {
 // minutes: a duty counts once its first leg is due off, a cancelled one
 // once the cancellation would be announced, and the reserves' guarantee
 // accrues through the day.
+//
+// A carrier that flies for other carriers is charged here for the duties
+// on its own flights, and for its own share of its reserves and its
+// grievances. The carriers that it flies for are charged the rest
+// (Purchased).
 func (w *Workforce) Costs(carrier string, pos float64) (Costs, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
@@ -107,9 +112,47 @@ func (w *Workforce) Costs(carrier string, pos float64) (Costs, bool) {
 	if r == nil {
 		return Costs{}, false
 	}
+	return w.costs(r, carrier, pos), true
+}
+
+// Purchased is what the crews of other carriers have cost on the flights
+// that they fly for a carrier, by the day's position: their duties on
+// those flights at their own agreements, and the share of their reserves
+// and grievances that goes with those flights. It is false for a carrier
+// that no other carrier flies for, and where this machine staffs none of
+// them.
+func (w *Workforce) Purchased(carrier string, pos float64) (Costs, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	var sum Costs
+	found := false
+	for _, op := range w.operators[carrier] {
+		r := w.roster(op)
+		if r == nil {
+			continue
+		}
+		found = true
+		c := w.costs(r, carrier, pos)
+		sum.Pay += c.Pay
+		sum.Premium += c.Premium
+		sum.PerDiem += c.PerDiem
+		sum.Hotels += c.Hotels
+		sum.Reserves += c.Reserves
+		sum.Protected += c.Protected
+		sum.Grievances += c.Grievances
+		sum.Total += c.Total
+		sum.Duties += c.Duties
+	}
+	return sum, found
+}
+
+// costs is what a roster has cost on the lines of one carrier that sells
+// its flights, which can be the roster's own carrier. The caller holds
+// w.mu.
+func (w *Workforce) costs(r *Roster, seller string, pos float64) Costs {
 	var c Costs
 	for _, ds := range r.duties {
-		if len(ds.sched.Duty.Legs) == 0 {
+		if len(ds.sched.Duty.Legs) == 0 || ds.sched.Carrier != seller {
 			continue
 		}
 		first := ds.sched.Duty.Legs[0].Depart.Sub(w.day).Minutes()
@@ -141,8 +184,12 @@ func (w *Workforce) Costs(carrier string, pos float64) (Costs, bool) {
 		c.Reserves += int64(float64(day) * frac)
 	}
 	c.Grievances = int64(r.Grievances) * r.Contracts[Pilots].GrievanceCost
+	if share := r.share(seller); share != 1 {
+		c.Reserves = int64(float64(c.Reserves) * share)
+		c.Grievances = int64(float64(c.Grievances) * share)
+	}
 	c.Total = c.Pay + c.Premium + c.PerDiem + c.Hotels + c.Reserves + c.Grievances
-	return c, true
+	return c
 }
 
 // GroundCost is what a departure's disruption costs the station's staff

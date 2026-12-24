@@ -241,15 +241,19 @@ func (w *Workforce) Overview(carrier string, pos float64) (Overview, bool) {
 func (w *Workforce) Member(carrier, id string) (MemberView, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.roster(strings.ToUpper(carrier))
-	if r == nil {
-		return MemberView{}, false
+	carrier, id = strings.ToUpper(carrier), strings.ToUpper(id)
+	// The member is the carrier's own, or one of a carrier that flies for
+	// it.
+	for _, code := range append([]string{carrier}, w.operators[carrier]...) {
+		r := w.roster(code)
+		if r == nil {
+			continue
+		}
+		if i, ok := r.byID[id]; ok {
+			return w.member(r, i, true), true
+		}
 	}
-	i, ok := r.byID[strings.ToUpper(id)]
-	if !ok {
-		return MemberView{}, false
-	}
-	return w.member(r, i, true), true
+	return MemberView{}, false
 }
 
 // Contract is a carrier's agreement for a unit.

@@ -170,6 +170,24 @@ type Roster struct {
 	Standby int
 	byID    map[string]int32
 	planned map[poolKey]int // members working today the schedule needs
+	// flown is the block minutes that the roster's schedule flies for
+	// each carrier that sells its flights, the roster's own carrier among
+	// them, and flownAll is their sum.
+	flown    map[string]int
+	flownAll int
+}
+
+// share is the part of the roster's flying that it does for a carrier, by
+// scheduled block minutes. The costs that belong to no duty, which are
+// the reserves on call and the grievances, are divided by it.
+func (r *Roster) share(carrier string) float64 {
+	if r.flownAll == 0 {
+		if carrier == r.Carrier {
+			return 1
+		}
+		return 0
+	}
+	return float64(r.flown[carrier]) / float64(r.flownAll)
 }
 
 // Workforce is every carrier's roster that this machine staffs.
@@ -183,7 +201,17 @@ type Workforce struct {
 	owns     func(string) bool
 	rosters  map[string]*Roster
 	carriers map[string]world.Carrier
-	flights  map[string][]world.Flight
+	// flights are each carrier's flights that its own crews fly: the
+	// flights that it flies for itself, and the flights that it flies for
+	// another carrier (world.Flight.Operator).
+	flights map[string][]world.Flight
+	// operator is the carrier whose crews fly a line that another carrier
+	// sells, by the line's carrier and tail. operators are the carriers
+	// that fly for each carrier, and sellers the carriers that each
+	// operator flies for.
+	operator  map[string]string
+	operators map[string][]string
+	sellers   map[string][]string
 	// copies counts the copies taken of this workforce (Clone). A copy is
 	// made with the lock held.
 	copies atomic.Int64
@@ -194,15 +222,78 @@ func (w *Workforce) Copies() int64 { return w.copies.Load() }
 
 // New is the workforce for a world's day. owns, when set, limits the
 // rosters to the carriers this machine runs.
+//
+// A flight that one carrier flies for another (world.Flight.Operator) is
+// staffed from the roster of the carrier that flies it, under that
+// carrier's agreements. Each flight of an aircraft has one operator
+// (world.FoldRegionals), so a duty has the crews of one carrier.
 func New(m *world.Manifest, day time.Time, owns func(string) bool) *Workforce {
-	w := &Workforce{m: m, day: day, owns: owns, rosters: map[string]*Roster{}, carriers: map[string]world.Carrier{}, flights: map[string][]world.Flight{}}
+	w := &Workforce{m: m, day: day, owns: owns, rosters: map[string]*Roster{}, carriers: map[string]world.Carrier{}, flights: map[string][]world.Flight{},
+		operator: map[string]string{}, operators: map[string][]string{}, sellers: map[string][]string{}}
+	// An operator that the world does not run has a roster too.
+	for _, c := range m.Operators {
+		w.carriers[c.Designator] = c
+	}
 	for _, c := range m.Carriers {
 		w.carriers[c.Designator] = c
 	}
 	for _, f := range m.Flights {
-		w.flights[f.Carrier] = append(w.flights[f.Carrier], f)
+		w.flights[f.FlownBy()] = append(w.flights[f.FlownBy()], f)
+		if f.Operator == "" || f.Operator == f.Carrier {
+			continue
+		}
+		// A flight with no tail is in no line, and the plan cuts no duty
+		// for it.
+		if _, ok := w.operator[lineOf(f.Carrier, f.Tail)]; !ok && f.Tail != "" {
+			w.operator[lineOf(f.Carrier, f.Tail)] = f.Operator
+		}
+		w.operators[f.Carrier] = appendOnce(w.operators[f.Carrier], f.Operator)
+		w.sellers[f.Operator] = appendOnce(w.sellers[f.Operator], f.Carrier)
+	}
+	for _, list := range w.operators {
+		sort.Strings(list)
 	}
 	return w
+}
+
+// lineOf names a line: an aircraft's flights under the carrier that sells
+// them.
+func lineOf(carrier, tail string) string { return carrier + "/" + tail }
+
+// staffs says this machine keeps a carrier's roster: the roster of a
+// carrier that it runs, or of a carrier that flies for one that it runs.
+func (w *Workforce) staffs(code string) bool {
+	if w.owns == nil || w.owns(code) {
+		return true
+	}
+	for _, seller := range w.sellers[code] {
+		if w.owns(seller) {
+			return true
+		}
+	}
+	return false
+}
+
+// crew is the roster that staffs a line: the roster of the carrier that
+// flies it. It is nil for a line of a carrier that this machine does not
+// run. The caller holds w.mu.
+func (w *Workforce) crew(carrier, tail string) *Roster {
+	if w.owns != nil && !w.owns(carrier) {
+		return nil
+	}
+	if op, ok := w.operator[lineOf(carrier, tail)]; ok {
+		return w.roster(op)
+	}
+	return w.roster(carrier)
+}
+
+// crewOf is the same roster when it is built, and does not build it. The
+// caller holds w.mu.
+func (w *Workforce) crewOf(carrier, tail string) *Roster {
+	if op, ok := w.operator[lineOf(carrier, tail)]; ok {
+		return w.rosters[op]
+	}
+	return w.rosters[carrier]
 }
 
 // Day is the ops day and how many days the workforce has worked.
@@ -218,7 +309,7 @@ func (w *Workforce) roster(code string) *Roster {
 	if r, ok := w.rosters[code]; ok {
 		return r
 	}
-	if w.owns != nil && !w.owns(code) {
+	if !w.staffs(code) {
 		w.rosters[code] = nil
 		return nil
 	}
@@ -330,9 +421,28 @@ func dutySpan(d crew.Duty) (block, length time.Duration) {
 // the agreement's share of reserves on top.
 func (w *Workforce) build(c world.Carrier) *Roster {
 	fs := w.flights[c.Designator]
+	if w.owns != nil {
+		// A machine that runs some of the carriers that this one flies
+		// for keeps the part of the roster that flies for them.
+		var here []world.Flight
+		for _, f := range fs {
+			if w.owns(f.Carrier) {
+				here = append(here, f)
+			}
+		}
+		fs = here
+	}
 	r := &Roster{Carrier: c.Designator, Country: c.Country, Hub: c.Hub, Bases: bases(c, fs),
 		Contracts: map[Unit]*Contract{}, pools: map[poolKey][]int32{}, cursor: map[poolKey]int{},
-		duties: map[string]*dutyState{}, byTail: map[string][]string{}, byID: map[string]int32{}, planned: map[poolKey]int{}}
+		duties: map[string]*dutyState{}, byTail: map[string][]string{}, byID: map[string]int32{}, planned: map[poolKey]int{}, flown: map[string]int{}}
+	for _, f := range fs {
+		block := f.BlockMin
+		if block <= 0 {
+			block = f.ArrMin - f.DepMin
+		}
+		r.flown[f.Carrier] += block
+		r.flownAll += block
+	}
 	for _, u := range []Unit{Pilots, FlightAttendants, Ground} {
 		r.Contracts[u] = NewContract(c.Designator, c.Country, u, w.day)
 	}
@@ -477,10 +587,12 @@ type schedDuty struct {
 // scheduledDuties cuts each tail's day the way the plan does, as
 // scheduled, so the roster is sized for the duties it will be asked for.
 func scheduledDuties(fs []world.Flight, day time.Time) []schedDuty {
+	// The plan cuts a line, which is an aircraft's flights under the
+	// carrier that sells them.
 	tails := map[string][]world.Flight{}
 	for _, f := range fs {
 		if f.Tail != "" {
-			tails[f.Tail] = append(tails[f.Tail], f)
+			tails[lineOf(f.Carrier, f.Tail)] = append(tails[lineOf(f.Carrier, f.Tail)], f)
 		}
 	}
 	at := func(min int) time.Time { return day.Add(time.Duration(min) * time.Minute) }
@@ -605,7 +717,7 @@ func (w *Workforce) pick(r *Roster, base string, fl Fleet, g Group, d dayplan.Du
 func (w *Workforce) Assign(d dayplan.DutyRef) (bool, string) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.roster(d.Carrier)
+	r := w.crew(d.Carrier, d.Tail)
 	if r == nil {
 		return true, ""
 	}
@@ -680,7 +792,7 @@ func (w *Workforce) Check(d dayplan.DutyRef) crew.Verdict {
 		}
 		return d.Duty.Check()
 	}
-	r := w.roster(d.Carrier)
+	r := w.crew(d.Carrier, d.Tail)
 	if r == nil {
 		return fallback()
 	}
@@ -781,7 +893,7 @@ func (w *Workforce) Position(d dayplan.DutyRef, base string) bool {
 func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.roster(d.Carrier)
+	r := w.crew(d.Carrier, d.Tail)
 	if r == nil {
 		return false
 	}
@@ -964,7 +1076,7 @@ func without(list, out []int32) []int32 {
 func (w *Workforce) Rewind(d dayplan.DutyRef, keep int) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.rosters[d.Carrier]
+	r := w.crewOf(d.Carrier, d.Tail)
 	if r == nil {
 		return
 	}
@@ -1076,8 +1188,22 @@ func (w *Workforce) Clone(carriers ...string) *Workforce {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.copies.Add(1)
-	c := &Workforce{m: w.m, day: w.day, dayN: w.dayN, owns: w.owns, rosters: map[string]*Roster{}, carriers: w.carriers, flights: w.flights}
+	c := &Workforce{m: w.m, day: w.day, dayN: w.dayN, owns: w.owns, rosters: map[string]*Roster{}, carriers: w.carriers, flights: w.flights,
+		operator: w.operator, operators: w.operators, sellers: w.sellers}
+	mine := map[string]bool{}
 	for _, code := range carriers {
+		mine[code] = true
+	}
+	// The copy has the rosters of the carriers, and of the carriers that
+	// fly for them.
+	var codes []string
+	for _, code := range carriers {
+		codes = appendOnce(codes, code)
+		for _, op := range w.operators[code] {
+			codes = appendOnce(codes, op)
+		}
+	}
+	for _, code := range codes {
 		r := w.roster(code)
 		if r == nil {
 			continue
@@ -1085,6 +1211,11 @@ func (w *Workforce) Clone(carriers ...string) *Workforce {
 		cp := *r
 		cp.Members = append([]Member(nil), r.Members...)
 		for i := range cp.Members {
+			// A member who flies today for a carrier that the copy does
+			// not staff is not free in the copy.
+			if seller, _, _ := strings.Cut(cp.Members[i].duty, "/"); seller != "" && !mine[seller] {
+				continue
+			}
 			cp.Members[i].duty, cp.Members[i].called, cp.Members[i].relieve = "", false, false
 			cp.Members[i].junior = false
 		}
@@ -1107,7 +1238,7 @@ func (w *Workforce) Clone(carriers ...string) *Workforce {
 		c.rosters[code] = &cp
 	}
 	// A clone staffs only the carriers it was made for.
-	c.owns = func(code string) bool { _, ok := c.rosters[code]; return ok }
+	c.owns = func(code string) bool { return mine[code] }
 	return c
 }
 
@@ -1185,7 +1316,7 @@ func (w *Workforce) SickCalls(carrier string, rate float64, seed string, now tim
 func (w *Workforce) CrewOf(carrier, tail string, n int) []string {
 	w.mu.Lock()
 	defer w.mu.Unlock()
-	r := w.rosters[carrier]
+	r := w.crewOf(carrier, tail)
 	if r == nil {
 		return nil
 	}

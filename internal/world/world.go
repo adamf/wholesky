@@ -95,6 +95,13 @@ type Flight struct {
 	// as, when that differs from who flew it: AS3000 operated by OO.
 	Marketing       string `json:"marketing,omitempty"`
 	MarketingNumber string `json:"marketing_number,omitempty"`
+	// Operator and OperatorNumber name the carrier that flies the flight
+	// for Carrier under a capacity purchase agreement, and that carrier's
+	// own number for it (FoldRegionals). Carrier sells the flight and
+	// controls it. The operator supplies the aircraft and the crews.
+	// Empty when Carrier flies the flight itself.
+	Operator       string `json:"operator,omitempty"`
+	OperatorNumber string `json:"operator_number,omitempty"`
 	// Actual is what really happened, on a replayed day. Nil on a synthetic
 	// one, whose delays the flight day invents.
 	Actual *Actual `json:"actual,omitempty"`
@@ -111,6 +118,10 @@ type Manifest struct {
 	Airports []Airport `json:"airports"`
 	Carriers []Carrier `json:"carriers"`
 	Flights  []Flight  `json:"flights"`
+	// Operators are the carriers that fly flights for the carriers of the
+	// world (Flight.Operator). An operator is in the list whether or not
+	// it is also a carrier of the world.
+	Operators []Carrier `json:"operators,omitempty"`
 	// Replay is set when the manifest is a recording of a real day.
 	Replay *Replay `json:"replay,omitempty"`
 
