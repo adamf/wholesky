@@ -130,6 +130,9 @@ type Event struct {
 	Rate Dist `json:"rate,omitempty"`
 	// RadiusKM is a weather event's reach; 0 means the airport alone.
 	RadiusKM float64 `json:"radius_km,omitempty"`
+	// Wx is the kind of a weather event, as dayplan.Cell.Kind has it:
+	// snow and freezing rain put de-icing in force.
+	Wx string `json:"wx,omitempty"`
 }
 
 // dims is how many uniform draws an event takes: occurrence, onset,

@@ -21,7 +21,8 @@ import (
 // are a day with no weather, the day as the world draws it on 26 November
 // and on 23 January, and a day with snow over the busiest airport of the
 // north from 1400 for 4 hours that leaves 60 per cent of its rate. The
-// figures are in docs/noc.md.
+// plan of a recorded day has no weather of its own: the snow is added to
+// it, as a seat adds weather to a day. The figures are in docs/noc.md.
 func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 	path := os.Getenv("WHOLESKY_WORLD")
 	if path == "" {
@@ -70,6 +71,9 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 			}
 			started := time.Now()
 			p := dayplan.BuildWith(&m, d.day, delayFor, opts)
+			if m.Replay != nil && d.opts.Weather != nil {
+				p.Inject(&m, d.opts.Weather, nil, -1)
+			}
 			took := time.Since(started)
 			var n, dep15, arr15, cancelled, depMin, arrMin, waits, waitMin, longest, remote, iced, iceMin, twice, longestIce int
 			gateAt, iceAt := map[string]int{}, map[string]int{}

@@ -151,7 +151,7 @@ func (m *Model) Realise(sc Scenario, u []float64, trial uint64) Realisation {
 		case KindWeather:
 			a := m.airports[e.Airport]
 			f := math.Min(1, math.Max(0.05, e.Factor.Quantile(v[3])))
-			c := dayplan.Cell{Name: nameOr(e.Name, e.Airport+"WX"), Lat: a.Lat, Lon: a.Lon, RadiusKM: e.RadiusKM, Start: onset, End: onset + dur, Factor: f}
+			c := dayplan.Cell{Name: nameOr(e.Name, e.Airport+"WX"), Lat: a.Lat, Lon: a.Lon, RadiusKM: e.RadiusKM, Start: onset, End: onset + dur, Factor: f, Kind: e.Wx}
 			if e.RadiusKM <= 0 {
 				c.Airports = []string{e.Airport}
 			}

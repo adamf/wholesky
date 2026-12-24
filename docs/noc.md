@@ -223,6 +223,10 @@ depends on the day of another.
   for it, the desk first has each of the 2 crews keep the aircraft that
   it came in on. See "The crew that keeps its aircraft" below. The 2
   answers that follow are for a leg whose own crew cannot do that.
+- **The desk counts from the landing.** The desk decides how late a
+  crew is from the minute at which its flight lands, without that
+  flight's wait for a gate. The leg waits for the crew with that wait.
+  See "The gates".
 - **The desk takes a reserve for a crew that is very late.** A reserve
   needs 90 minutes from the callout. The desk waits for a crew that is
   no more than 90 minutes late. For a crew that is later it takes a
@@ -1249,7 +1253,9 @@ changes only what comes after that minute, so the pass sees each event
 once and the day agrees with itself at the end.
 
 The pass runs when the day is built, when weather or a ground stop is
-added, and in each turn of the world's loop when the day has changed.
+added, and in each turn of the world's loop when the day has changed. It
+has the taxi times, the de-icing, the queue for the runway, the night
+rules and the gates.
 
 ### Taxi times
 
@@ -1335,7 +1341,9 @@ wait is part of its taxi time.
   the duty when the crew's next leg is checked. A check with them has no
   answer that stands: a reserve's callout moves the leg to a time with
   another wait. The plan first had the wait in the check, and 74 flights
-  of the whole sky changed each time the airports were worked.
+  of the whole sky changed each time the airports were worked. The same
+  is true of the leg's de-icing, and of its wait for a gate where it
+  lands.
 
 On a recorded day the reference day is the record: each departure at
 its recorded time. The record's delays have the real waits of that day
@@ -1349,6 +1357,193 @@ The on-time record of the Bureau of Transportation Statistics has each
 flight's own taxi times (the columns `TaxiOut`, `TaxiIn`, `WheelsOff`
 and `WheelsOn`). The file of 26 November 2025 in this repository does
 not have those columns, and `cmd/worldc` does not read them.
+
+### The gates
+
+An aircraft that lands needs a gate. Until 24 December 2026 each arrival
+had a gate at once. The plan now has the gates of each carrier at each
+airport as 1 group (`internal/dayplan/gates.go`). An arrival takes any
+gate of its carrier that is free, and waits on the taxiway when none is.
+A regional carrier that flies for a carrier uses that carrier's gates.
+
+- **The count.** A carrier's gates at an airport are the most aircraft
+  that its schedule has at a gate there at 1 time, and 1 gate more for
+  each 10 of those, or part of 10. A carrier with 1 aircraft at a time
+  has 2 gates, one with 11 has 13, and one with 25 has 28. The schedule
+  says how many gates the carrier needs, as the busiest hour says what
+  the runway gives.
+- **The margin.** The gates beyond the schedule's own are the gates that
+  an airline keeps for a day that does not go as planned. The margin is
+  the world's number, and no public count of gates was read. With no
+  margin, an arrival waits each time the departure before it at a small
+  station is late. "What the airports cost a day" has the waits with 5
+  margins.
+- **Who holds a gate.** An aircraft holds a gate from its arrival at the
+  gate to the departure of the next leg of its line. It holds one only
+  when that leg leaves the same airport no more than 180 minutes after
+  the arrival, by the schedule. An aircraft that stands longer goes to a
+  remote stand and holds no gate. So does the aircraft of the last
+  arrival of a line, and of the first departure. 180 minutes is the
+  world's number.
+- **The tug.** On the day no aircraft holds a gate for more than 180
+  minutes. When its next leg is later than that, or is cancelled, a tug
+  takes the aircraft off the gate.
+- **The wait.** An arrival that finds no gate free waits, behind the
+  arrivals that asked before it. The flight has the minutes as
+  `gate_wait`, and they are part of its arrival delay. The passengers
+  and the crew come off that much later. The next leg of the aircraft
+  can leave that much later, a crew that changes aircraft is at its next
+  aircraft that much later, and a connection has that much less time.
+- **The remote stand.** The operations desk does not let an arrival wait
+  longer than 60 minutes. It then sends the aircraft to a remote stand,
+  where it holds no gate (`remote_stand`). The desk does not know the
+  wait before, so the arrival waits the 60 minutes first. A gate that a
+  departure frees at that minute is taken. 60 minutes is the world's
+  number, and the same as the longest wait in the queue for a runway.
+- **What has landed has landed.** A flight that has asked for a gate
+  keeps its wait, and takes its gate at the minute that it had.
+- **The taxi time in.** A flight is the airport's taxi time and its own
+  wait from its landing to its gate. The movement message has the
+  aircraft on the ground that long before it is at its gate. The plan
+  can give a flight its wait after the flight left, and the world lands
+  the flight at the minute that the plan then has.
+
+The published mean taxi time of an airport from the landing to the gate
+has the usual waits for a gate in it. The plan adds a wait only when no
+gate is free. A schedule that is flown on time has none.
+
+**The record.** On a recorded day the count of a carrier's gates is from
+the larger of 2 figures: the most aircraft that the schedule has at a
+gate at 1 time, and the most that the record has. The airline had a gate
+for each aircraft of the record. The record's times at the gate have the
+waits of that day in them, and the plan adds none. The recorded day with
+nothing added has no wait for a gate, and an arrival waits only when
+somebody changes the day. An aircraft that the record has leave before
+it comes in holds no gate: the airline flew that leg with another
+aircraft. Neither does a leg that the record cancels.
+
+**One answer that stands.** The pass works each event in the order of
+time. It does not know how long an arrival waits until a gate is free. A
+departure that waits for the aircraft of such an arrival has no time
+until then, and neither has a departure whose crew comes off it. The
+pass does not work that departure while the arrival waits. It works the
+departure when the arrival has its gate, at the time that the departure
+then has.
+
+The desk decides about a late crew from the minute at which the crew's
+flight lands, without that flight's wait for a gate. The leg waits for
+the crew with that wait. A decision with the wait had no answer that
+stands where the aircraft of the leg held the gate that the crew's
+flight waited for. The leg that waited held the gate longer, the crew
+was more than 90 minutes late, and the desk had the leg leave with the
+crew at the station. The leg that left freed the gate, the crew was then
+less than 90 minutes late, and the desk had the leg wait. On the day of
+26 November with the weather as drawn, the airports worked again changed
+106 flights of the whole sky each time, and gave up. The decisions are
+whether each crew keeps its aircraft, whether a reserve is called, and
+whether the leg is cancelled.
+
+`TestWhatTheCrewsThatChangeAircraftDoToADayOnAWorld` and
+`TestWhatTheGatesAndTheDeIcingCostADayOnAWorld` work the airports of the
+whole sky a second time. No flight changes, on 4 days with other
+weather, and the airports do not give up.
+
+**What the desk does not do.** A seat is not asked about an arrival that
+waits. The desk holds no departure for a gate, and it gives no arrival
+the gate of another carrier. After a swap the plan counts the gates by
+the legs of the schedule's lines: an aircraft that comes in after the
+leg that it was to fly has left holds a gate until the tug takes it off.
+
+### De-icing
+
+In freezing weather with precipitation an aircraft is de-iced before it
+leaves. Until 24 December 2026 the world had no de-icing. The plan now
+has it as a queue for the pads of an airport, before the queue for the
+runway (`internal/dayplan/deice.go`).
+
+**When it is in force.** A weather system had a place, its hours and the
+share of the rate that it leaves. It had no kind and no temperature. A
+system can now say its kind (`kind`).
+
+- Snow and freezing rain put de-icing in force at each airport under the
+  system, for the hours of the system.
+- A system of another kind does not: rain, a thunderstorm or fog.
+- A system that says no kind brings snow to an airport that is 35
+  degrees or more from the equator, in the 3 months of that airport's
+  winter. Those are December to February in the north, and June to
+  August in the south. Each system that the world draws says no kind.
+
+The world has no temperature. The rule of the date and the latitude is
+the world's, and it is coarse. It gives snow to San Francisco and to
+Lisbon in January, and none to an airport in the mountains that is
+nearer the equator. A real forecast says its weather, so an event from a
+forecast has its kind: snow, freezing rain, a thunderstorm, rain, or
+cloud. A seat or a model that adds weather can say the kind (`wx`).
+
+**The pads.** A departure that is ready asks for a pad. The pads take 1
+aircraft each 60/rate minutes, in the order that the departures ask, as
+the runway does. The de-icing itself then takes a time for the size of
+the aircraft. The departure then asks for the runway.
+
+| Number | Value | Source |
+| --- | --- | --- |
+| De-icing of an aircraft of fewer than 100 seats | 10 minutes | The world's number. |
+| De-icing of an aircraft of 100 to 249 seats | 15 minutes | The world's number. |
+| De-icing of an aircraft of 250 seats or more | 25 minutes | The world's number. |
+| Rate of the pads of an airport | Half of the normal rate of its runway | The world's number. A runway gives 20 an hour or more, so the pads take 10 or more. |
+| Holdover time | 45 minutes | The world's number. |
+| Most de-icings of 1 departure | 3 | The world's number. |
+
+No time for the de-icing of an aircraft was read on a public page. One
+page of a university gives times and says that it invented them
+(<https://www.polyu.edu.hk/aae/AAEVirtualLab/modules/terminal-operations/de-icing.html>).
+The FAA and Transport Canada publish holdover times as tables in files,
+and no file was opened.
+
+2 public figures of 1 airport were read, and neither gives the world's
+rate. The operator of Toronto Pearson says that its 6 pads de-ice up to
+500 aircraft in a day, and that it set departures at 36 an hour in the
+storm of 23 December 2022
+(<https://www.newswire.ca/news-releases/toronto-pearson-provides-operational-update-as-winter-storm-impacts-holiday-travel-872827708.html>).
+Its pads take 12 aircraft of the size of a Boeing 737 at 1 time
+(<https://esemag.com/archives/central-de-icing-facility-at-torontos-airport-largest-facility-of-its-kind-in-the-world/>).
+In the compiled sky Toronto has 288 departures a day, its runway gives
+24 an hour, and its pads take 12.
+
+**Where the minutes are.** The world has 1 rule for an airport that
+de-ices at the gate and for one that de-ices on a pad away from it: the
+aircraft keeps its gate until the de-icing is done. The wait for a pad
+and the de-icing are a delay of the departure (`deice`), and the flight
+lands that much later. The gate is not free for an arrival in that time,
+so snow at an airport also makes arrivals wait for gates. At an airport
+with pads away from the gates, an airline's record has those minutes in
+the taxi time.
+
+**The holdover time.** The fluid protects the aircraft for a time. The
+tower says the wait for the runway when the aircraft asks. When the
+aircraft would take off more than 45 minutes after its de-icing, it
+waits those 45 minutes, gives its place in the queue back, and goes to
+the pads again. The flight has the count of its de-icings (`deiced`),
+and its minutes of de-icing run from the time that it was ready to the
+time that it is off the pads for the last time. An aircraft is de-iced
+no more than 3 times, and then takes off after the wait that it has.
+The limit is there so that no fault in a rule can keep the pass from its
+end.
+
+The pads are slower than the runway in most weather. A system that the
+world draws leaves a runway 50 to 75 per cent of its rate, and the pads
+take 50 per cent. The aircraft that come off the pads then find a short
+queue, and few are de-iced again. A storm that leaves the runway less
+than the pads take makes a queue behind the pads, and aircraft go back.
+
+**What is ready is ready.** A flight that was ready before the present
+keeps the de-icing that it has, and the pad is taken for it. Snow that
+comes in the day de-ices the flights that are ready after it comes.
+
+**The crew and the night.** The crew of a leg is checked without the
+leg's de-icing, as it is checked without the wait for the runway. A
+night rule has the minute at which the aircraft takes off, after its
+de-icing, and the minute at which it lands, before its wait for a gate.
 
 ### Night rules
 
@@ -1566,11 +1761,11 @@ change no flight.
 | --- | --- |
 | `GET /carrier/<code>/crew` | the roster: headcount by base, fleet and position, the agreements, the costs so far, the pilots nearest a limit |
 | `GET /carrier/<code>/crew/<id>` | one member: the last 28 days, the time left under each limit, and the legs of today's duty, each with its aircraft (`legs`) |
-| `GET /carrier/<code>/flights` | each departure. `crew` has the duty and, for the first flight after a change of aircraft, the flight that the crew comes off. `crew_wait` is the minutes that the flight waits for that crew. `crew_kept` says the crew that came in on the flight's aircraft kept it, and why: `absent`, `late` or `other` |
-| `GET /carrier/<code>/noc` | the operations centre's signals (in `day`: `crew_changes`, the legs whose crew comes off another aircraft, `late_crew` and `late_crew_min`, the legs that wait for such a crew and their minutes, and `crew_kept`, the legs whose crew kept its aircraft) and its last projection, with the aircraft that are out of place, the day's ferries, the checks that are due and the maintenance stations, and the airports where the carrier's departures wait longer for a runway than their schedule has |
+| `GET /carrier/<code>/flights` | each departure. `crew` has the duty and, for the first flight after a change of aircraft, the flight that the crew comes off. `crew_wait` is the minutes that the flight waits for that crew. `crew_kept` says the crew that came in on the flight's aircraft kept it, and why: `absent`, `late` or `other`. `gate_wait` is the minutes that the flight waits for a gate where it lands, and `remote_stand` says the desk sent it to a remote stand. `deice` is the minutes that it keeps its gate for de-icing, and `deiced` the times that it is de-iced |
+| `GET /carrier/<code>/noc` | the operations centre's signals (in `day`: `crew_changes`, the legs whose crew comes off another aircraft, `late_crew` and `late_crew_min`, the legs that wait for such a crew and their minutes, `crew_kept`, the legs whose crew kept its aircraft, `gate_waits`, `gate_wait_min` and `remote_stands`, the arrivals that wait for a gate, and `deiced` and `deice_min`, the departures that are de-iced) and its last projection, with the aircraft that are out of place, the day's ferries, the checks that are due and the maintenance stations, the airports where the carrier's departures wait longer for a runway than their schedule has, the airports where its arrivals wait for a gate (`gates`), and the airports where its departures are de-iced (`deicing`). Each weather system has its `kind` and the airports where it puts de-icing in force |
 | `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach, the days since its check and where it has the next one; the checks that are due, the maintenance stations, the limit in days and the hours of a check |
 | `POST /carrier/<code>/noc/project` | a projection: `trials`, `method`, `policies`, `sensitivity`, and a `scenario`, real forecasts (`taf`) or `events` added to the forecast |
-| `POST /noc/inject` | an event added to the day |
+| `POST /noc/inject` | an event added to the day. A weather event can say its kind (`wx`): `snow` or `freezing rain` puts de-icing in force |
 | `GET /noc/<code>` | the operations centre's page |
 
 The levers gain `standby` (`board`, `count`), `noc` (`policy`),
@@ -1632,6 +1827,15 @@ laptop.
   not their fares or their connections, and it does not solve the
   aircraft, the crews and the passengers of the whole day together.
 - A ferry files no flight plan, takes no slot and is not on the globe.
+  It takes no gate and is not de-iced.
+- Gates by the size of the aircraft, by terminal, or of 1 flight. A
+  carrier's gates at an airport are 1 group. 2 carriers share no gate,
+  and the first departure and the last arrival of an aircraft take none.
+- A seat's choice for an arrival that waits for a gate, and a departure
+  that the desk holds so that a gate is free.
+- A temperature. De-icing follows the kind of a weather system, or the
+  date and the latitude. The fluid has no type and no cost on the
+  scorecard, and `cmd/skynoc` has no flag for the kind of weather.
 - A swap between 2 types, with the cabin sold on one and flown on the
   other.
 - Monthly guarantees, line value and overtime above it.

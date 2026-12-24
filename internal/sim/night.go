@@ -51,6 +51,13 @@ func nightText(f world.Flight, fate dayplan.Flight) (text, choice string) {
 	return "", ""
 }
 
+// readyAt is the minute at which a flight would be ready to leave its
+// gate with no hold of a night rule: its time without that hold, the
+// tower's hold and its de-icing.
+func readyAt(f world.Flight, fate dayplan.Flight) int {
+	return f.DepMin + fate.DepDelay - fate.Curfew - fate.Hold - fate.DeIce
+}
+
 // askNight tells a carrier what the desk does with a flight that a night
 // rule stops, and asks the seat that runs operations. The answer goes to
 // the plan, and the airports are worked again with it.
@@ -89,7 +96,7 @@ func (s *Sim) askNight(ctx context.Context, f world.Flight) {
 		detail += " Fly: the flight lands at another airport. Its passengers go to their own airport by road when it is within 150 km, or are flown on when it opens, and the scorecard has the cost of each passenger. The aircraft and the crew are at the other airport for their next legs."
 	}
 	// The question closes when the flight would be ready to leave.
-	ask, done := s.untilMinute(ctx, f.DepMin+fate.DepDelay-fate.Curfew-fate.Hold)
+	ask, done := s.untilMinute(ctx, readyAt(f, fate))
 	defer done()
 	choice := s.Airline.Ask(ask, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
 		Title:   fmt.Sprintf("%s %s", flightName(f), text),

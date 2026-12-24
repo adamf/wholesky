@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/adamf/wholesky/internal/dayplan"
 )
 
 // TAF is one terminal aerodrome forecast as aviationweather.gov's data
@@ -150,6 +152,29 @@ func (g Group) Factor() float64 {
 	return f
 }
 
+// Wx is the kind of weather that a group forecasts, in the words of
+// dayplan.Cell.Kind: freezing rain or drizzle, snow, a thunderstorm, rain,
+// or cloud for a group whose weather string has none of these. A forecast
+// says its weather, so the plan does not take the kind from the date and
+// the latitude.
+func (g Group) Wx() string {
+	wx := ""
+	if g.Weather != nil {
+		wx = *g.Weather
+	}
+	switch {
+	case strings.Contains(wx, "FZRA"), strings.Contains(wx, "FZDZ"):
+		return dayplan.KindFreezingRain
+	case strings.Contains(wx, "SN"):
+		return dayplan.KindSnow
+	case strings.Contains(wx, "TS"):
+		return "thunderstorm"
+	case strings.Contains(wx, "RA"), strings.Contains(wx, "DZ"):
+		return "rain"
+	}
+	return "cloud"
+}
+
 // Kind names the group's change: "base", "FM", "BECMG", "TEMPO", "PROB".
 func (g Group) Kind() string {
 	if g.Change == nil || *g.Change == "" {
@@ -189,7 +214,7 @@ func FromTAFs(tafs []TAF, day time.Time, iata func(icao string) string) Scenario
 			start = math.Max(0, start)
 			period := end - start
 			e := Event{Kind: KindWeather, Airport: ap, Name: fmt.Sprintf("%s %s %s", t.ICAO, g.Kind(), g.Category()),
-				Factor: Tri(math.Max(0.05, f-0.1), f, math.Min(1, f+0.1))}
+				Factor: Tri(math.Max(0.05, f-0.1), f, math.Min(1, f+0.1)), Wx: g.Wx()}
 			if g.Probability != nil {
 				e.Probability = float64(*g.Probability) / 100
 			}

@@ -240,6 +240,8 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 		if st.Airport = w.s.airportLine(f, fate); st.Airport != "" {
 			st.TaxiOut, st.TaxiIn = w.s.taxi(f)
 			st.RunwayWait, st.GateHold = max(fate.Queue, 0), fate.Hold
+			st.GateWait, st.RemoteStand = fate.GateWait, fate.Remote
+			st.DeIce, st.DeIced = fate.DeIce, fate.DeIced
 		}
 		st.NightHold, st.NightAt, st.Divert = fate.Curfew, fate.CurfewAt, fate.Divert
 		if fate.Divert != "" {

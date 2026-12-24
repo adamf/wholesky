@@ -136,11 +136,14 @@ func iced(hours [][2]int, at int) bool {
 // DeIcing says de-icing is in force at an airport at a minute of the day,
 // and gives the rate of the airport's pads in aircraft an hour.
 func (p *Plan) DeIcing(iata string, at int) (inForce bool, rate float64) {
-	if p == nil || p.gr == nil || p.noAirports {
+	if p == nil {
 		return false, 0
 	}
 	p.mu.RLock()
 	defer p.mu.RUnlock()
+	if p.gr == nil || p.noAirports {
+		return false, 0
+	}
 	return iced(p.icing(p.gr)[iata], at), p.gr.padRate(iata)
 }
 

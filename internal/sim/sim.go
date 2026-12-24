@@ -2117,6 +2117,20 @@ type aloft struct {
 	reg                string
 	due                int
 	depDelay, arrDelay int
+	// today says the flight is of the plan of the day that is flown.
+	today bool
+}
+
+// land gives a flight in the air the delay with which the plan now has it
+// at its gate. A flight that has left keeps its fate in the plan, but for
+// its wait for a gate: the plan gives an arrival that wait when the gates
+// of its airport are known, and that can be after the flight left. A
+// flight of the day before keeps the time that it has: the plan is of
+// another day.
+func (x *aloft) land(arrDelay int) {
+	if x.today {
+		x.due, x.arrDelay = x.f.ArrMin+arrDelay, arrDelay
+	}
 }
 
 // skyState is what the day's loop keeps of the flights between their
@@ -2149,7 +2163,7 @@ func (s *Sim) aloftAt(day time.Time, pos int) *skyState {
 			}
 			switch {
 			case d <= pos && a > pos:
-				sky.air[dayplan.Key(f)] = &aloft{t: t, f: f, reg: regOf(f), due: a, depDelay: depDelay, arrDelay: arrDelay}
+				sky.air[dayplan.Key(f)] = &aloft{t: t, f: f, reg: regOf(f), due: a, depDelay: depDelay, arrDelay: arrDelay, today: true}
 			case d-24*60 <= pos && a-24*60 > pos:
 				// It left yesterday evening and lands this morning.
 				sky.air[dayplan.Key(f)] = &aloft{t: t, f: f, reg: regOf(f), due: a - 24*60, depDelay: depDelay, arrDelay: arrDelay}
@@ -2166,6 +2180,7 @@ func (s *Sim) aloftAt(day time.Time, pos int) *skyState {
 func (sky *skyState) overnight(s *Sim, day time.Time) {
 	for _, x := range sky.air {
 		x.due -= 24 * 60
+		x.today = false
 	}
 	// A cancellation ends with its day: each carrier lets its cancelled
 	// flights go when the day turns. The hour one of them would have
@@ -2413,7 +2428,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 						continue
 					}
 					s.departure(ctx, t, f, day, reg, depDelay)
-					sky.air[dayplan.Key(f)] = &aloft{t: t, f: f, reg: reg, due: f.ArrMin + arrDelay, depDelay: depDelay, arrDelay: arrDelay}
+					sky.air[dayplan.Key(f)] = &aloft{t: t, f: f, reg: reg, due: f.ArrMin + arrDelay, depDelay: depDelay, arrDelay: arrDelay, today: true}
 				}
 				if f.Actual != nil && f.Actual.Diverted && f.Actual.DivertedTo != "" {
 					// The record says the aircraft landed somewhere else
@@ -2430,6 +2445,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 	// airport that has closed went somewhere else: its departure control
 	// record is let go, and nothing arrives at the closed field.
 	for key, x := range sky.air {
+		x.land(s.fate.Of(x.f).ArrDelay)
 		if x.due > cur {
 			continue
 		}
@@ -3070,6 +3086,12 @@ func fateLines(f dayplan.Flight, from string) (delay, crew string) {
 	if f.Hold > 0 {
 		parts = append(parts, fmt.Sprintf("held at the gate for the runway %dm", f.Hold))
 	}
+	switch {
+	case f.DeIced > 1:
+		parts = append(parts, fmt.Sprintf("de-icing %dm, %d times", f.DeIce, f.DeIced))
+	case f.DeIce > 0:
+		parts = append(parts, fmt.Sprintf("de-icing %dm", f.DeIce))
+	}
 	if f.Curfew > 0 {
 		parts = append(parts, fmt.Sprintf("held for the night rule of %s %dm", f.CurfewAt, f.Curfew))
 	}
@@ -3107,8 +3129,8 @@ func fateLines(f dayplan.Flight, from string) (delay, crew string) {
 }
 
 // airportLine is the panel's line for what the airports of the day do to
-// a flight: its taxi times, and its wait for the runway where that is
-// longer than its schedule has.
+// a flight: its taxi times, its wait for the runway where that is longer
+// than its schedule has, and its wait for a gate where it lands.
 func (s *Sim) airportLine(f world.Flight, fate dayplan.Flight) string {
 	if s.fate == nil || fate.Cancelled {
 		return ""
@@ -3117,6 +3139,12 @@ func (s *Sim) airportLine(f world.Flight, fate dayplan.Flight) string {
 	line := fmt.Sprintf("taxi %dm out at %s, %dm in at %s", out, f.From, in, f.To)
 	if fate.Queue > 0 {
 		line += fmt.Sprintf(" · waits %dm more than its schedule for the runway, and lands that much later", fate.Queue)
+	}
+	switch {
+	case fate.Remote:
+		line += fmt.Sprintf(" · waits %dm for a gate at %s, and goes to a remote stand", fate.GateWait, f.To)
+	case fate.GateWait > 0:
+		line += fmt.Sprintf(" · waits %dm for a gate at %s", fate.GateWait, f.To)
 	}
 	if fate.Divert != "" {
 		line += fmt.Sprintf(" · lands at %s: %s is closed for the night", fate.Divert, fate.CurfewAt)

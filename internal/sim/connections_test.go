@@ -419,6 +419,11 @@ func TestADepartureWaitsForItsConnections(t *testing.T) {
 			*pf = dayplan.Flight{Duty: pf.Duty, Own: late, DepDelay: late, ArrDelay: late}
 		})
 	}
+	// The airports are worked with these delays before the counter and the
+	// desk read them, as the day's loop works them. The arrivals come in
+	// within minutes of each other, and one that finds no gate waits for
+	// it: its passengers are that much later.
+	s.fate.Surface(s.Manifest, T-200)
 	const booked = 90
 	for i := 0; i < booked; i++ {
 		rec := &pnr.PNR{RecordLocator: fmt.Sprintf("CX%04d", i), Status: pnr.StatusTicketed,
@@ -512,7 +517,9 @@ func TestADepartureWaitsForItsConnections(t *testing.T) {
 		}
 		return false
 	})
-	if a := s.fate.Of(f); a.DepDelay != h || a.Own != h || a.ArrDelay != h {
+	// The flight lands that much late, and later by its wait for the
+	// runway: the aircraft of the late arrivals leave near its new time.
+	if a := s.fate.Of(f); a.DepDelay != h || a.Own != h || a.ArrDelay != max(h+a.Queue, 0) || a.Hold != 0 {
 		t.Errorf("the plan after the wait: %+v, want %d minutes late by the flight's own delay", a, h)
 	}
 	// A wait of 19 minutes is learned at the gate.

@@ -525,6 +525,9 @@ func (w seatWorld) Turn(code, flight, board string) (any, bool) {
 		TaxiOut    int `json:"taxi_out"`
 		RunwayWait int `json:"runway_wait"`
 		GateHold   int `json:"gate_hold"`
+		// DeIce is the minutes that this departure keeps the gate for its
+		// de-icing. TaxiIn has the wait of the inbound leg for a gate.
+		DeIce int `json:"deice,omitempty"`
 	}
 	v := view{Flight: f.Carrier + f.Number, Station: f.From, Aircraft: equipment.Type(f.Equipment, f.Seats).Name, Tail: f.Tail, Departs: hhmm(f.DepMin)}
 	off := f.Seats * 8 / 10
@@ -543,7 +546,7 @@ func (w seatWorld) Turn(code, flight, board string) (any, bool) {
 	km := f.KM
 	fate := s.fate.Of(f)
 	v.TaxiOut, _ = s.taxi(f)
-	v.RunwayWait, v.GateHold = max(fate.Queue, 0), fate.Hold
+	v.RunwayWait, v.GateHold, v.DeIce = max(fate.Queue, 0), fate.Hold, fate.DeIce
 	if prev != nil {
 		_, v.TaxiIn = s.taxi(*prev)
 		v.Inbound, v.Arrives = prev.Carrier+prev.Number+" from "+prev.From, hhmm(prev.ArrMin)

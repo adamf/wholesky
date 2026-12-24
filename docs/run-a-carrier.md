@@ -781,6 +781,10 @@ retimed, substituted or rushed. It also shows the flight's taxi times
 on the day (`taxi_out` and `taxi_in`), the minutes that it waits for
 the runway beyond its schedule's wait (`runway_wait`), and the minutes
 that the tower holds it at its gate for that queue (`gate_hold`). A
+flight that waits after its landing for a gate has those minutes
+(`gate_wait`), and `remote_stand` when the desk sent it to a remote
+stand. A flight that is de-iced has the minutes that it keeps its gate
+for it (`deice`). A
 flight that an airport's night rule stops has the minutes that the
 desk holds it (`night_hold`), the airport (`night_at`), and the airport
 where it lands in place of its own (`divert`), with what becomes of

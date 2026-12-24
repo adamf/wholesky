@@ -146,7 +146,12 @@ func (g *ground) gateTables(m *world.Manifest, all map[string][]world.Flight, re
 // Gates is the count of the gates of a carrier at an airport in the plan:
 // 0 when no aircraft of the carrier holds a gate there.
 func (p *Plan) Gates(carrier, iata string) int {
-	if p == nil || p.gr == nil {
+	if p == nil {
+		return 0
+	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	if p.gr == nil {
 		return 0
 	}
 	return p.gr.gates[gateKey(carrier, iata)]

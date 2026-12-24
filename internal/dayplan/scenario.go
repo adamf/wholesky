@@ -37,9 +37,9 @@ type Options struct {
 	// Checks is the maintenance state with which an aircraft begins the
 	// day, by carrier and tail. See CheckState.
 	Checks map[string]CheckState
-	// NoAirports builds the day with no queue for a runway: each flight
-	// has its usual taxi time. It is for the measure of what the airports
-	// cost a day.
+	// NoAirports builds the day with no queue for a runway, no gates, no
+	// de-icing and no night rule: each flight has its usual taxi time. It
+	// is for the measure of what the airports cost a day.
 	NoAirports bool
 }
 

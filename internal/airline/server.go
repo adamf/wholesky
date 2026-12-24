@@ -70,6 +70,17 @@ type FlightState struct {
 	TaxiIn     int    `json:"taxi_in,omitempty"`
 	RunwayWait int    `json:"runway_wait,omitempty"`
 	GateHold   int    `json:"gate_hold,omitempty"`
+	// GateWait is the minutes that the flight waits after its landing for
+	// a gate at the airport where it lands. They are in its arrival delay
+	// and in TaxiIn. RemoteStand says the desk sent it to a remote stand
+	// when it had waited 60 minutes.
+	GateWait    int  `json:"gate_wait,omitempty"`
+	RemoteStand bool `json:"remote_stand,omitempty"`
+	// DeIce is the minutes that the flight keeps its gate for de-icing:
+	// its wait for a pad and the de-icing. They are in its departure
+	// delay. DeIced is the times that it is de-iced.
+	DeIce  int `json:"deice,omitempty"`
+	DeIced int `json:"deiced,omitempty"`
 	// NightHold is the minutes that the operations desk holds the flight
 	// at its gate for the night rule of the airport NightAt, and Divert
 	// the airport where the flight lands in place of its own, which that

@@ -31,8 +31,10 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <section class="wide"><h2>What the passengers of cancelled flights were told</h2>
 <p class="muted" style="margin:0" id="told"></p></section>
 
-<section><h2>Weather over your stations</h2><table><thead><tr><th>system</th><th>airports</th><th>window</th><th>rate</th><th>state</th><th>your arrivals</th></tr></thead><tbody id="wx"></tbody></table>
+<section><h2>Weather over your stations</h2><table><thead><tr><th>system</th><th>airports</th><th>window</th><th>rate</th><th>kind</th><th>state</th><th>your arrivals</th></tr></thead><tbody id="wx"></tbody></table>
 <h2 style="margin-top:12px">Runways that your departures wait for</h2><table><thead><tr><th>airport</th><th>departure rate</th><th>mean taxi</th><th>flights</th><th>beyond schedule</th><th>held at the gate</th></tr></thead><tbody id="airports"></tbody></table>
+<h2 style="margin-top:12px">Gates that your arrivals wait for</h2><table><thead><tr><th>airport</th><th>your gates</th><th>arrivals that wait</th><th>minutes</th><th>longest</th><th>sent to a remote stand</th></tr></thead><tbody id="gates"></tbody></table>
+<h2 style="margin-top:12px">De-icing of your departures</h2><table><thead><tr><th>airport</th><th>pads</th><th>departures</th><th>minutes at the gate</th><th>de-iced again</th></tr></thead><tbody id="deicing"></tbody></table>
 <h2 style="margin-top:12px">Regulations on your flights</h2><table><thead><tr><th>regulation</th><th>window</th><th>rate</th><th>cause</th><th>flights</th><th>delay</th></tr></thead><tbody id="regs"></tbody></table>
 <p class="muted" id="live"></p></section>
 
@@ -60,6 +62,7 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <label>starts in (min)<input id="ein" value="200"></label>
 <label>lasts (min; fuel: days to fade by half)<input id="edur" value="240"></label>
 <label>rate kept (weather); step (fuel, 0.4 is half as much again)<input id="efac" value="0.5"></label>
+<label>kind of weather<select id="ewx"><option value="">not said</option><option>snow</option><option>freezing rain</option><option>rain</option><option>thunderstorm</option><option>fog</option></select></label>
 <label>sick share (sick-out)<input id="erate" value="0.12"></label>
 <label>flight (aog)<input id="efl" placeholder="{{CODE}}123"></label>
 <label><button id="ego" class="primary">add it</button></label>
@@ -228,6 +231,7 @@ async function state() {
   tile(d, "crews that change aircraft", v.day.crew_changes); tile(d, "crews that kept their aircraft", v.day.crew_kept); tile(d, "legs that wait for such a crew", v.day.late_crew, v.day.late_crew ? "bad" : ""); tile(d, "minutes for a crew", v.day.late_crew_min);
   tile(d, "waited for connections", v.day.waited); tile(d, "minutes waited", v.day.wait_min); tile(d, "connections saved", v.day.connections_saved);
   tile(d, "wait longer for a runway", v.day.queued); tile(d, "minutes for a runway", v.day.queue_min); tile(d, "stopped by a night rule", v.day.night, v.day.night ? "bad" : "");
+  tile(d, "wait for a gate", v.day.gate_waits); tile(d, "minutes for a gate", v.day.gate_wait_min); tile(d, "sent to a remote stand", v.day.remote_stands, v.day.remote_stands ? "bad" : ""); tile(d, "de-iced", v.day.deiced); tile(d, "minutes of de-icing", v.day.deice_min);
   rows($("tails"), v.out_of_place || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, (a.airborne ? "lands at " : "") + a.at + (a.since ? " since " + a.since : "")); cell(tr, (a.stranded || []).join(", "), "wrap"); cell(tr, (a.next || []).slice(0, 3).join(", "), "wrap"); });
   if (!(v.out_of_place || []).length) { const tr = document.createElement("tr"); cell(tr, "every aircraft is where its next leg begins").colSpan = 5; $("tails").appendChild(tr); }
   rows($("morning"), v.morning || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.at); cell(tr, a.line); cell(tr, a.begins); });
@@ -236,9 +240,13 @@ async function state() {
   if (!(v.diversions || []).length) { const tr = document.createElement("tr"); cell(tr, "no flight landed at another airport").colSpan = 5; $("diverted").appendChild(tr); }
   rows($("ferries"), v.ferries || [], (tr, f) => { cell(tr, f.carrier + f.number); cell(tr, f.aircraft); cell(tr, f.from); cell(tr, f.to); cell(tr, f.failed ? "—" : hm(f.out)); cell(tr, f.failed ? "—" : hm(f.in)); cell(tr, f.failed ? "does not fly: " + f.failed : f.reserve ? (f.base ? "reserve pilots from " + f.base + (f.ride ? ", who ride " + f.ride.carrier + f.ride.number.replace(/^0+/, "") : "") : "reserve pilots") : "the crew that is with it", "wrap"); });
   fleet();
-  rows($("wx"), v.weather || [], (tr, w) => { cell(tr, w.name); cell(tr, w.airports.join(" "), "wrap"); cell(tr, w.start + "-" + w.end); cell(tr, "×" + w.factor.toFixed(2)); cell(tr, w.state); cell(tr, w.arrivals); });
+  rows($("wx"), v.weather || [], (tr, w) => { cell(tr, w.name); cell(tr, w.airports.join(" "), "wrap"); cell(tr, w.start + "-" + w.end); cell(tr, "×" + w.factor.toFixed(2)); cell(tr, (w.kind || "not said") + ((w.deicing || []).length ? ": de-icing at " + w.deicing.join(" ") : ""), "wrap"); cell(tr, w.state); cell(tr, w.arrivals); });
   rows($("airports"), v.airports || [], (tr, a) => { cell(tr, a.airport); cell(tr, Math.round(a.rate_now) + " of " + Math.round(a.rate) + " an hour", a.rate_now < a.rate ? "bad" : ""); cell(tr, a.taxi_out + "m out, " + a.taxi_in + "m in"); cell(tr, a.flights); cell(tr, a.minutes + "m"); cell(tr, a.held); });
   if (!(v.airports || []).length) { const tr = document.createElement("tr"); cell(tr, "no departure waits longer for a runway than its schedule has").colSpan = 6; $("airports").appendChild(tr); }
+  rows($("gates"), v.gates || [], (tr, a) => { cell(tr, a.airport); cell(tr, a.gates); cell(tr, a.flights); cell(tr, a.minutes + "m"); cell(tr, a.longest + "m"); cell(tr, a.remote, a.remote ? "bad" : ""); });
+  if (!(v.gates || []).length) { const tr = document.createElement("tr"); cell(tr, "no arrival waits for a gate").colSpan = 6; $("gates").appendChild(tr); }
+  rows($("deicing"), v.deicing || [], (tr, a) => { cell(tr, a.airport); cell(tr, Math.round(a.rate) + " an hour" + (a.in_force ? ", in force now" : ""), a.in_force ? "bad" : ""); cell(tr, a.flights); cell(tr, a.minutes + "m"); cell(tr, a.again); });
+  if (!(v.deicing || []).length) { const tr = document.createElement("tr"); cell(tr, "no departure is de-iced").colSpan = 5; $("deicing").appendChild(tr); }
   rows($("regs"), v.regulations || [], (tr, g) => { cell(tr, g.name); cell(tr, g.window); cell(tr, g.rate); cell(tr, g.cause); cell(tr, g.flights); cell(tr, g.delay_min + "m"); });
   rows($("events"), (v.events || []).slice().reverse(), (tr, e) => cell(tr, (e.source ? e.source + ": " : "") + (e.result || e.kind), "wrap"));
   $("live").textContent = v.live_weather ? "Live weather: " + v.live_weather + "." : "";
@@ -275,7 +283,7 @@ $("ego").onclick = async () => {
   if (kind === "sickout") { ev.carrier = CODE; ev.rate = parseFloat($("erate").value)||0.12; }
   else if (kind === "aog") { ev.flight = $("efl").value; }
   else if (kind === "fuel") { ev.factor = parseFloat($("efac").value)||0.4; }
-  else { ev.airport = $("eap").value; ev.factor = parseFloat($("efac").value)||0.5; }
+  else { ev.airport = $("eap").value; ev.factor = parseFloat($("efac").value)||0.5; if (kind === "weather" && $("ewx").value) ev.wx = $("ewx").value; }
   try { const r = await fetch("/noc/inject", {method:"POST", headers:{"Content-Type":"application/json"}, body: JSON.stringify(ev)}); const t = await r.text(); let v; try { v = JSON.parse(t); } catch { v = {error: t}; } $("eres").textContent = v.ok || v.error; state(); }
   finally { setTimeout(() => b.disabled = false, 800); }
 };

@@ -697,6 +697,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   in [noc.md](noc.md). A flight that waits longer than its schedule has
   lands later, and the tower holds a departure at its gate when the
   queue is longer than 60 minutes.
+- **Each arrival had a gate at once.** A carrier had no count of gates
+  at an airport, and a late departure held no gate that an arrival
+  needed. A carrier now has a count of gates from its schedule, and an
+  arrival waits for one: see "The gates" in [noc.md](noc.md).
+- **No aircraft was de-iced.** Snow cut the rate of a runway and nothing
+  else. A departure in snow or freezing rain is now de-iced at a pad
+  with a rate, and is de-iced again after its holdover time: see
+  "De-icing" in [noc.md](noc.md).
 - **No airport was closed at night.** A flight that was hours late left
   Santa Ana or landed at Frankfurt at any time. 15 airports now have
   their published night rule, and the operations desk holds or cancels
@@ -809,6 +817,18 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   later, and its wait at the runway is of a later minute than its own.
   On a day of the compiled sky, 1 such pair of flights was seen. This
   was so before a crew could change aircraft.
+- **Snow follows the date and the latitude.** The world has no
+  temperature. A weather system that says no kind brings snow to each
+  airport 35 degrees or more from the equator in the 3 months of its
+  winter, and to no other airport. San Francisco and Lisbon have snow in
+  January that they do not have. The times of a de-icing, the rate of
+  the pads and the holdover time are the world's numbers: no public
+  figure for them was read. See "De-icing" in [noc.md](noc.md).
+- **A carrier's gates are 1 group.** A gate has no size and no terminal,
+  and 2 carriers share none. The count of the gates is from the
+  schedule, with a margin that is the world's number. The aircraft of a
+  first departure and of a last arrival take no gate. See "The gates" in
+  [noc.md](noc.md).
 - **The bags of a flight that lands at another airport are not
   worked.** The passengers are carried on to their own airport. The bag
   office there does not work the flight, so a bag that the flight left

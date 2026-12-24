@@ -144,18 +144,23 @@ func TestCompactStateShowsTheFlightsThatADayTouched(t *testing.T) {
 		// A crew that kept its aircraft leaves on time, and the day has
 		// not touched its flight either: UA17 is not shown.
 		row("UA17", "2150", "scheduled", 0, map[string]any{"crew_kept": "late", "crew": "duty 2 of the tail's day · its crew stayed with the aircraft: the crew that was to come off UA7 on N1, in at 2330, is more than 90 minutes late · legal"}),
+		// A flight that waits for a gate where it lands leaves on time, and
+		// so can a flight that is de-iced for fewer than 15 minutes: UA18
+		// and UA19 are shown with the flights that an airport holds.
+		row("UA18", "2200", "scheduled", 0, map[string]any{"gate_wait": 12.0}),
+		row("UA19", "2210", "scheduled", 10, map[string]any{"deice": 10.0, "deiced": 1.0}),
 	}
 	out := compactState(map[string]any{"pos": 600.0, "flights": flights})
-	if got, want := names(out), "UA5 UA3 UA11 UA12 UA13 UA14 UA15 UA4 UA6 UA10 UA2 UA8"; got != want {
+	if got, want := names(out), "UA5 UA3 UA11 UA12 UA13 UA14 UA15 UA18 UA19 UA4 UA6 UA10 UA2 UA8"; got != want {
 		t.Errorf("the compact state shows %s, want %s", got, want)
 	}
 	sum := out["flights_summary"].(map[string]any)
 	by := sum["by_status"].(map[string]int)
-	if sum["total"] != 17 || sum["touched"] != 10 || by["scheduled"] != 14 || by["landed"] != 1 || by["departed"] != 1 || by["cancelled"] != 1 {
-		t.Errorf("the summary counts %v flights, %v touched, %v by status; want 17 and 10: 14 scheduled, 1 landed, 1 departed, 1 cancelled", sum["total"], sum["touched"], by)
+	if sum["total"] != 19 || sum["touched"] != 12 || by["scheduled"] != 16 || by["landed"] != 1 || by["departed"] != 1 || by["cancelled"] != 1 {
+		t.Errorf("the summary counts %v flights, %v touched, %v by status; want 19 and 12: 16 scheduled, 1 landed, 1 departed, 1 cancelled", sum["total"], sum["touched"], by)
 	}
-	if shown, _ := sum["shown"].(string); !strings.HasPrefix(shown, "10 of the 10 that the day has touched") || !strings.Contains(shown, "Then 2 that leave in the next three hours") {
-		t.Errorf("the summary says %q, want 10 of 10 touched and 2 that leave", shown)
+	if shown, _ := sum["shown"].(string); !strings.HasPrefix(shown, "12 of the 12 that the day has touched") || !strings.Contains(shown, "Then 2 that leave in the next three hours") {
+		t.Errorf("the summary says %q, want 12 of 12 touched and 2 that leave", shown)
 	}
 }
 

@@ -65,6 +65,12 @@ import (
 // flight that is in the air when its landing falls in the hours goes to
 // that airport: nobody can hold it.
 //
+// The pads and the gates. In snow a departure is de-iced before it asks
+// for the runway, and the pads of an airport have a rate of their own
+// (deice.go). An arrival needs a gate of its carrier, and waits for one
+// that a late departure still holds (gates.go). Both are worked in this
+// pass, in the same order of time.
+//
 // The pass changes a flight's wait, works the flight's line again, and
 // goes on. A change at one minute changes only what comes after that
 // minute: the flight lands later, and the legs of its aircraft after it

@@ -152,7 +152,7 @@ func main() {
 		for _, c := range cells {
 			d := float64(c.End - c.Start)
 			sc.Events = append(sc.Events, noc.Event{Kind: noc.KindWeather, Name: c.Name, Airport: c.Name[:3], RadiusKM: c.RadiusKM,
-				Onset: noc.Normal(float64(c.Start), 45), Duration: noc.Tri(0.7*d, d, 1.3*d), Factor: noc.Tri(c.Factor-0.1, c.Factor, min(1, c.Factor+0.1))})
+				Onset: noc.Normal(float64(c.Start), 45), Duration: noc.Tri(0.7*d, d, 1.3*d), Factor: noc.Tri(c.Factor-0.1, c.Factor, min(1, c.Factor+0.1)), Wx: c.Kind})
 		}
 	}
 	if *taf {

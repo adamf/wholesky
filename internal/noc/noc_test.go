@@ -261,6 +261,48 @@ func TestTAFsFromTheService(t *testing.T) {
 
 var _ = dayplan.Key
 
+// A forecast says its kind of weather, and the event has it: freezing
+// rain and snow put de-icing in force, and the other kinds do not. A
+// group with no weather string is cloud, so the plan does not take its
+// kind from the date and the latitude.
+func TestAForecastSaysItsKindOfWeather(t *testing.T) {
+	str := func(s string) *string { return &s }
+	for wx, want := range map[string]string{
+		"-SN": dayplan.KindSnow, "+SHSN": dayplan.KindSnow, "TSSN": dayplan.KindSnow, "FZRA": dayplan.KindFreezingRain, "-FZDZ BR": dayplan.KindFreezingRain,
+		"TSRA": "thunderstorm", "-RA": "rain", "DZ": "rain", "BR": "cloud", "": "cloud",
+	} {
+		if got := (Group{Weather: str(wx)}).Wx(); got != want {
+			t.Errorf("a group with the weather %q is %q, want %q", wx, got, want)
+		}
+	}
+	if got := (Group{}).Wx(); got != "cloud" {
+		t.Errorf("a group with no weather string is %q, want cloud", got)
+	}
+	day := time.Date(2027, 1, 15, 0, 0, 0, 0, time.UTC)
+	base := 800
+	taf := TAF{ICAO: "KORD", From: day.Unix(), To: day.Add(24 * time.Hour).Unix(), Groups: []Group{
+		{From: day.Add(10 * time.Hour).Unix(), To: day.Add(14 * time.Hour).Unix(), Weather: str("-SN"), Clouds: []CloudBase{{Cover: "OVC", Base: &base}}},
+		{From: day.Add(14 * time.Hour).Unix(), To: day.Add(18 * time.Hour).Unix(), Clouds: []CloudBase{{Cover: "OVC", Base: &base}}},
+	}}
+	sc := FromTAFs([]TAF{taf}, day, func(string) string { return "ORD" })
+	if len(sc.Events) != 2 || sc.Events[0].Wx != dayplan.KindSnow || sc.Events[1].Wx != "cloud" {
+		t.Fatalf("the forecast of snow and then of cloud: %+v", sc.Events)
+	}
+	// A play of the scenario has the kind in its weather system.
+	m := model(hubWorld())
+	r := m.Realise(Scenario{Events: []Event{{Kind: KindWeather, Name: "ORDS", Airport: "ORD", Onset: Fixed(600), Duration: Fixed(120), Factor: Fixed(0.5), Wx: dayplan.KindSnow}}}, []float64{0.5, 0.5, 0.5, 0.5, 0.5}, 1)
+	if len(r.Cells) != 1 || r.Cells[0].Kind != dayplan.KindSnow {
+		t.Errorf("the play of a system of snow: %+v", r.Cells)
+	}
+	// The snow is of the forecast, and the cloud brings none in January at
+	// 42 degrees north.
+	for i, want := range []bool{true, false} {
+		if got := dayplan.Freezing(sc.Events[i].Wx, day, 41.98); got != want {
+			t.Errorf("the event of %q in January at Chicago: de-icing %v, want %v", sc.Events[i].Wx, got, want)
+		}
+	}
+}
+
 // A policy aimed at one event thins for that event alone.
 func TestPolicyTarget(t *testing.T) {
 	m := model(hubWorld())

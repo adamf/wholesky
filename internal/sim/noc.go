@@ -50,10 +50,14 @@ type nocEvent struct {
 	Factor   float64 `json:"factor,omitempty"`
 	RadiusKM float64 `json:"radius_km,omitempty"`
 	Rate     float64 `json:"rate,omitempty"`
-	Flight   string  `json:"flight,omitempty"`
-	Board    string  `json:"board,omitempty"`
-	Source   string  `json:"source,omitempty"`
-	Result   string  `json:"result,omitempty"`
+	// Wx is the kind of a weather event: snow and freezing rain put
+	// de-icing in force, another word does not, and with none the date
+	// and the latitude of each airport say (dayplan.Freezing).
+	Wx     string `json:"wx,omitempty"`
+	Flight string `json:"flight,omitempty"`
+	Board  string `json:"board,omitempty"`
+	Source string `json:"source,omitempty"`
+	Result string `json:"result,omitempty"`
 }
 
 // projection is a desk's last look ahead.
@@ -202,7 +206,7 @@ func (s *Sim) forecast(code string, pos float64, md *noc.Model) noc.Scenario {
 		d := float64(c.End - c.Start)
 		sc.Events = append(sc.Events, noc.Event{Kind: noc.KindWeather, Name: c.Name, Airport: s.centreOf(c), RadiusKM: c.RadiusKM,
 			Onset: noc.Normal(float64(c.Start), 15+lead/4), Duration: noc.Tri(0.7*d, d, 1.3*d),
-			Factor: noc.Tri(math.Max(0.05, c.Factor-0.1), c.Factor, math.Min(1, c.Factor+0.1))})
+			Factor: noc.Tri(math.Max(0.05, c.Factor-0.1), c.Factor, math.Min(1, c.Factor+0.1)), Wx: c.Kind})
 	}
 	s.noc.mu.Lock()
 	events := append([]nocEvent(nil), s.noc.events...)
@@ -449,7 +453,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 				ev.Factor = 0.5
 			}
 			c := dayplan.Cell{Name: fmt.Sprintf("%sX%02d", ev.Airport, ev.Start/60), Lat: a.Lat, Lon: a.Lon, RadiusKM: math.Min(ev.RadiusKM, 600),
-				Start: ev.Start, End: ev.Start + ev.Duration, Factor: ev.Factor}
+				Start: ev.Start, End: ev.Start + ev.Duration, Factor: ev.Factor, Kind: strings.ToLower(strings.TrimSpace(ev.Wx))}
 			if ev.RadiusKM <= 0 {
 				c.Airports = []string{ev.Airport}
 			}
@@ -757,9 +761,14 @@ type nocView struct {
 	Regulations []regSignal     `json:"regulations"`
 	// Airports is the airports where the carrier's departures wait longer
 	// for the runway than their schedule has, the most minutes first.
-	Airports []airportSignal     `json:"airports"`
-	Day      daySignal           `json:"day"`
-	Crew     *workforce.Overview `json:"crew,omitempty"`
+	Airports []airportSignal `json:"airports"`
+	// Gates is the airports where the carrier's arrivals wait for a gate,
+	// and DeIcing the airports where its departures are de-iced, each with
+	// the most minutes first.
+	Gates   []gateSignal        `json:"gates"`
+	DeIcing []deiceSignal       `json:"deicing"`
+	Day     daySignal           `json:"day"`
+	Crew    *workforce.Overview `json:"crew,omitempty"`
 	// OutOfPlace are the aircraft with legs that they cannot reach, and
 	// Ferries the day's positioning flights.
 	OutOfPlace []tailSignal    `json:"out_of_place"`
@@ -788,6 +797,10 @@ type weatherSignal struct {
 	Factor   float64  `json:"factor"`
 	State    string   `json:"state"`
 	Arrivals int      `json:"arrivals"`
+	// Kind is the kind of weather that the system says, and DeIcing the
+	// airports under it where it puts de-icing in force.
+	Kind    string   `json:"kind,omitempty"`
+	DeIcing []string `json:"deicing,omitempty"`
 }
 
 type regSignal struct {
@@ -833,6 +846,43 @@ type daySignal struct {
 	// Night is the flights that an airport's night rule holds, cancels or
 	// diverts.
 	Night int `json:"night"`
+	// GateWaits is the arrivals that wait for a gate, GateWaitMin the
+	// minutes, and RemoteStands the ones that the desk sent to a remote
+	// stand. DeIced is the departures that are de-iced, and DeIceMin the
+	// minutes that they keep their gates for it.
+	GateWaits    int `json:"gate_waits"`
+	GateWaitMin  int `json:"gate_wait_min"`
+	RemoteStands int `json:"remote_stands"`
+	DeIced       int `json:"deiced"`
+	DeIceMin     int `json:"deice_min"`
+}
+
+// gateSignal is one airport where the carrier's arrivals wait for a gate.
+type gateSignal struct {
+	Airport string `json:"airport"`
+	// Gates is the count of the carrier's gates at the airport. Flights is
+	// its arrivals that wait, Minutes their minutes, Longest the longest
+	// wait, and Remote the ones that the desk sent to a remote stand.
+	Gates   int `json:"gates"`
+	Flights int `json:"flights"`
+	Minutes int `json:"minutes"`
+	Longest int `json:"longest"`
+	Remote  int `json:"remote"`
+}
+
+// deiceSignal is one airport where the carrier's departures are de-iced.
+type deiceSignal struct {
+	Airport string `json:"airport"`
+	// Rate is the rate of the airport's pads in aircraft an hour, and
+	// InForce says de-icing is in force there at the present. Flights is
+	// the carrier's departures that are de-iced, Minutes the minutes that
+	// they keep their gates for it, and Again the ones that are de-iced
+	// more than 1 time.
+	Rate    float64 `json:"rate"`
+	InForce bool    `json:"in_force"`
+	Flights int     `json:"flights"`
+	Minutes int     `json:"minutes"`
+	Again   int     `json:"again"`
 }
 
 // airportSignal is one airport where the carrier's departures wait for
@@ -932,10 +982,17 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		case pos >= float64(cell.Start):
 			state = "in force"
 		}
-		v.Weather = append(v.Weather, weatherSignal{Name: cell.Name, Airports: cell.Airports, Start: hhmm(cell.Start), End: hhmm(cell.End), Factor: cell.Factor, State: state, Arrivals: n})
+		sig := weatherSignal{Name: cell.Name, Airports: cell.Airports, Start: hhmm(cell.Start), End: hhmm(cell.End), Factor: cell.Factor, State: state, Arrivals: n, Kind: cell.Kind}
+		for _, ap := range cell.Airports {
+			if on, _ := s.fate.DeIcing(ap, cell.Start); on {
+				sig.DeIcing = append(sig.DeIcing, ap)
+			}
+		}
+		v.Weather = append(v.Weather, sig)
 	}
 	mine := map[string][2]int{}
 	waits := map[string]*airportSignal{}
+	gates, pads := map[string]*gateSignal{}, map[string]*deiceSignal{}
 	for _, f := range s.Flights[code] {
 		fate := s.fate.Of(f)
 		v.Day.Flights++
@@ -991,6 +1048,37 @@ func (w seatWorld) NOC(code string) (any, bool) {
 				a.Held++
 			}
 		}
+		if !fate.Cancelled && fate.GateWait > 0 {
+			v.Day.GateWaits++
+			v.Day.GateWaitMin += fate.GateWait
+			a := gates[f.To]
+			if a == nil {
+				a = &gateSignal{Airport: f.To, Gates: s.fate.Gates(code, f.To)}
+				gates[f.To] = a
+			}
+			a.Flights++
+			a.Minutes += fate.GateWait
+			a.Longest = max(a.Longest, fate.GateWait)
+			if fate.Remote {
+				v.Day.RemoteStands++
+				a.Remote++
+			}
+		}
+		if !fate.Cancelled && fate.DeIce > 0 {
+			v.Day.DeIced++
+			v.Day.DeIceMin += fate.DeIce
+			a := pads[f.From]
+			if a == nil {
+				a = &deiceSignal{Airport: f.From}
+				a.InForce, a.Rate = s.fate.DeIcing(f.From, int(pos))
+				pads[f.From] = a
+			}
+			a.Flights++
+			a.Minutes += fate.DeIce
+			if fate.DeIced > 1 {
+				a.Again++
+			}
+		}
 		if fate.ATFM > 0 && !fate.Cancelled {
 			v.Day.Slotted++
 			n := mine[fate.Regulation]
@@ -1015,6 +1103,29 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	if len(v.Airports) > 8 {
 		v.Airports = v.Airports[:8]
 	}
+	// The 8 airports with the most minutes of wait for a gate, and the 8
+	// with the most minutes of de-icing.
+	v.Gates, v.DeIcing = []gateSignal{}, []deiceSignal{}
+	for _, a := range gates {
+		v.Gates = append(v.Gates, *a)
+	}
+	sort.Slice(v.Gates, func(i, j int) bool {
+		if v.Gates[i].Minutes != v.Gates[j].Minutes {
+			return v.Gates[i].Minutes > v.Gates[j].Minutes
+		}
+		return v.Gates[i].Airport < v.Gates[j].Airport
+	})
+	v.Gates = v.Gates[:min(8, len(v.Gates))]
+	for _, a := range pads {
+		v.DeIcing = append(v.DeIcing, *a)
+	}
+	sort.Slice(v.DeIcing, func(i, j int) bool {
+		if v.DeIcing[i].Minutes != v.DeIcing[j].Minutes {
+			return v.DeIcing[i].Minutes > v.DeIcing[j].Minutes
+		}
+		return v.DeIcing[i].Airport < v.DeIcing[j].Airport
+	})
+	v.DeIcing = v.DeIcing[:min(8, len(v.DeIcing))]
 	v.Day.Waited, v.Day.WaitMin, v.Day.Connected = s.waitsToday(code)
 	_, v.OutOfPlace, v.Day.NoAircraft, v.Checks = s.tailSignals(code, int(pos))
 	v.Stations = s.fate.Stations(s.Manifest, code)
