@@ -158,7 +158,7 @@ func (s *Sim) deskRoutes(code string, c dayplan.Check, tl dayplan.Tail, pos int)
 			return
 		}
 	}
-	s.ferryToCheck(code, c.Tail, tl, pos)
+	s.ferryToCheck(code, c.Tail, tl)
 }
 
 // routedWords says a swap for a check in words, for the tape.
@@ -187,22 +187,18 @@ func (s *Sim) nearestStation(code, at string) (string, int) {
 }
 
 // ferryToCheck sends an aircraft empty to the nearest maintenance
-// station, when it is on the ground away from one and no ferry has it. It
-// says once when the ferry does not fly, and the desk tries again in the
-// next hour: a crew comes on call, or a flight that pilots can ride comes
-// into reach.
-func (s *Sim) ferryToCheck(code, tail string, tl dayplan.Tail, pos int) {
+// station, when it is on the ground away from one. It says once when the
+// ferry does not fly, and the desk tries again in the next hour: a crew
+// comes on call, or a flight that pilots can ride comes into reach. An
+// aircraft that a ferry takes to a station has its check there in the
+// plan, and the desk does not come to it again.
+func (s *Sim) ferryToCheck(code, tail string, tl dayplan.Tail) {
 	if tl.Airborne || tl.At == "" {
 		return
 	}
 	station, _ := s.nearestStation(code, tl.At)
 	if station == "" {
 		return
-	}
-	for _, fe := range s.fate.Ferries(code) {
-		if fe.Aircraft == tail && fe.Failed == "" && fe.Out > pos {
-			return
-		}
 	}
 	res, err := s.ferryTail(code, tail, station, nil, 0)
 	if err != nil {
@@ -234,7 +230,7 @@ func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, tl day
 				{Key: "leave", Label: "leave it at " + tl.At},
 			}, Default: "ferry"})
 		if choice == "ferry" {
-			s.ferryToCheck(code, c.Tail, tl, s.minute())
+			s.ferryToCheck(code, c.Tail, tl)
 		}
 		return
 	}

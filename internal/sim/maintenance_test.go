@@ -303,4 +303,53 @@ func TestTheDeskFerriesAnAircraftOnItsLastDayAfterItsLastLeg(t *testing.T) {
 	if got := actions(s, "UA", ""); len(got) != 1 || got[0] != want {
 		t.Fatalf("the tape after the desk looked at 1600 and at 1700: %q", got)
 	}
+
+	// An aircraft that can fly 1 day more waits for a swap on the next
+	// day: the desk sends it nowhere.
+	s, _ = checkWorld(2, 16*60)
+	s.routeToChecks(ctx, "UA")
+	if got := actions(s, "UA", ""); len(got) != 0 {
+		t.Fatalf("at 1600 the desk did this for N2, which can fly 1 day more: %q", got)
+	}
+
+	// An aircraft with a leg that it cannot reach is for the desk's
+	// recovery first. Operations cancel UA11 at 0700: N2 is at Denver on
+	// its last day, UA12 has no aircraft, and the crew of UA11 is with N2.
+	// The desk for the checks does not ferry N2 to Chicago.
+	s, m := checkWorld(3, 7*60)
+	s.fate.Update(m.Flights[2], func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+	s.fate.Replan(m, "UA", "N2", 7*60)
+	if a := s.fate.Of(m.Flights[3]); a.Reason != "no aircraft: N2 is at DEN" {
+		t.Fatalf("UA12 after UA11 was cancelled: %+v", a)
+	}
+	s.routeToChecks(ctx, "UA")
+	if got, fe := actions(s, "UA", ""), s.fate.Ferries("UA"); len(got) != 0 || len(fe) != 0 {
+		t.Fatalf("the desk did this for N2, which has a leg that it cannot reach: %q %+v", got, fe)
+	}
+}
+
+// An aircraft that the day takes to a station for the night is not due,
+// also on its last day. UA2 leaves Boston at 1800 and lands at Chicago at
+// 2000. After the swap from 1100, N2 flies it and has stood 4 hours at
+// Chicago when the day ends: the check is of the night. The list of the
+// checks that are due is empty.
+func TestAnAircraftWithACheckInTheNightIsNotDue(t *testing.T) {
+	s, m := checkWorld(3, 60)
+	m.Flights[1].DepMin, m.Flights[1].ArrMin = 18*60, 20*60
+	s.Flights["UA"] = m.Flights
+	s.fate = dayplan.BuildWith(m, s.fate.Day, nil, dayplan.Options{Calm: true, Checks: map[string]dayplan.CheckState{
+		"UA/N1": {Days: 1, Since: 20*60 - 24*60},
+		"UA/N2": {Days: 3, Since: 15*60 - 24*60},
+	}})
+	s.routeToChecks(context.Background(), "UA")
+	if got := actions(s, "UA", "has its check at ORD in the night: it has the legs of N1 from 1100"); len(got) != 1 {
+		t.Fatalf("the tape after the desk looked: %q", actions(s, "UA", ""))
+	}
+	all, _, _, due := s.tailSignals("UA", 60)
+	if a := all[1]; a.Tail != "N2" || a.DaysSince != 3 || a.DaysLeft != 0 || a.Checked != "" || a.CheckTonight != "ORD" {
+		t.Fatalf("N2 on the list of aircraft: %+v", a)
+	}
+	if len(due) != 0 {
+		t.Fatalf("these checks are due: %+v", due)
+	}
 }
