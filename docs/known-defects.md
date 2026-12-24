@@ -706,8 +706,15 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 ## Open: the day and its clock
 
 - **The schedule does not know the night rules.** The compiler plans
-  flights into the hours in which an airport is closed. Such a flight
-  has the airport's leave on the day.
+  flights into the hours in which an airport is closed: 380 departures a
+  day of the compiled sky. Such a flight has the airport's leave on the
+  day. The compiler also plans 141 departures a day in the hour before a
+  ban, with no room for a delay. The night rules cancel 40 to 47 flights
+  on a day of the compiled sky with no weather, and the legs that those
+  flights leave with no aircraft or no crew are as many again. An
+  airline's schedule leaves room before a ban, and has fewer. The fix is
+  in the compiler, and it changes the compiled sky. The recorded day
+  is not changed: its flights are planned as they flew.
 - **A flight that lands at another airport lets its passengers go
   there.** The world sends the diversion message and has the aircraft at
   that airport. It does not carry the passengers on to their own

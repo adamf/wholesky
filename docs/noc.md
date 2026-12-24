@@ -1128,6 +1128,30 @@ than an airline has: the compiled schedule plans departures up to the
 first minute of a ban, and an airline's schedule leaves room before
 one. The schedule is not changed here.
 
+The compiled schedule does not know the night rules. Of its 3,457
+departures a day from the 13 airports of the table that it serves, 380
+are planned inside the hours of a ban on departures, and have the
+airport's leave. 141 more are planned in the hour before a ban, and 34 of
+those in its last 15 minutes: each is cancelled when the day makes it
+late by more than the airport's grace.
+
+**With the crews and the desks.** 14 days of the compiled sky with the
+rosters, the checks and the desks on autopilot, flown with the airports
+and with none (24 December 2026). Each figure is of the end of a day.
+
+| | With no airports | With the airports |
+| --- | --- | --- |
+| Flights cancelled | 286 to 399 | 350 to 499 |
+| Of them for a night rule | | 40 to 47 |
+| Flights that land at another airport for a night rule | | 1 to 3 |
+| Aircraft out of place | 61 to 84 | 81 to 112 |
+| Departures held at the gate for a runway | | 262 to 271 |
+
+The airports add 59 to 105 cancelled flights on a day, of 103,688. The
+figures do not grow from day to day. About half of the added
+cancellations are the night rules' own, and the others are the legs that
+those flights leave with no aircraft or no crew.
+
 **The recorded day.** The day of 26 November 2025 is the same day with
 the airports and with none: 22,825 flights fly and 64 are cancelled,
 81.01 per cent leave and 78.57 per cent land within 15 minutes, no
