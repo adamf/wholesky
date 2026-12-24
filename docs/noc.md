@@ -1743,6 +1743,46 @@ figures do not grow from day to day. About half of the added
 cancellations are the night rules' own, and the others are the legs that
 those flights leave with no aircraft or no crew.
 
+**The 14 days with the gates.** The same 14 days of the compiled sky,
+with the rosters, the checks and the desks on autopilot, before the plan
+had gates and with them (24 December 2026). The first column is the last
+column of the table in "Crews that change aircraft". Each figure is of 1
+day, and the figure in parentheses is the mean of the 14 days.
+
+| | Before the gates | With the gates |
+| --- | --- | --- |
+| Cancelled for crew when the day begins | 290 to 368 (325) | 291 to 362 (325) |
+| Flights cancelled when the day ends | 384 to 479 (424) | 381 to 471 (427) |
+| Of them for crew | 203 to 277 (233) | 206 to 270 (234) |
+| Of them with no aircraft | 115 to 167 (147) | 115 to 175 (150) |
+| Of them for another cause | 40 to 47 | 40 to 47 |
+| Aircraft out of place when the day ends | 87 to 117 (98) | 87 to 121 (101) |
+| Arrivals that wait for a gate | None | 160 to 180 (169) |
+| Minutes that they wait | None | 1,667 to 2,668 (2,018) |
+| Longest wait of the day, in minutes | None | 39 to 46 |
+| Arrivals sent to a remote stand | None | None |
+| Departures de-iced | None | None |
+| Legs that wait for a crew from another aircraft | 878 to 891 | 879 to 892 |
+| Legs that fly with a crew that kept its aircraft | 259 to 287 (270) | 258 to 291 (271) |
+
+The figures do not grow from day to day. The mean of the first 7 days is
+428 flights cancelled and 102 aircraft out of place, and that of
+the last 7 is 427 and 100. 169 arrivals a day wait for a gate
+in the first 7 days, and 169 in the last 7. On each day the airports
+worked again when the day ends change no flight, and the plan gave up on
+no line. In the 14 days the airports began again 84 times, where
+they began again 43 times before the gates, and did not give up. A
+day of the probe takes 56 to 115 s to compute.
+
+The 14 days have no de-icing: the world draws no snow. The figures of
+the de-icing are of 2 days that are built with snow added. On the day of
+the compiled sky with snow over Beijing from 1400 to 1800, 207 departures
+are de-iced in 18,825 minutes, the longest in 273, and 191 arrivals wait
+1,803 minutes for a gate. On the recorded day with snow over Chicago
+O'Hare from 1400 to 1800, 264 departures are de-iced in 17,159 minutes,
+the longest in 104, and 26 arrivals wait 284 minutes for a gate. Each
+snow leaves 60 per cent of the rate.
+
 **The recorded day.** The day of 26 November 2025 is the same day with
 the airports and with none: 22,825 flights fly and 64 are cancelled,
 81.01 per cent leave and 78.57 per cent land within 15 minutes, no
