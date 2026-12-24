@@ -326,6 +326,17 @@ type dutyRun struct {
 	joined       bool
 	in           int
 	why          string
+	// The pair, for a stint that begins with a change of aircraft (keep,
+	// in pairing.go). home is the stint of the crew that came in on this
+	// line's aircraft, mate the leg that that crew goes to on the other
+	// aircraft, and ownDuty the duty that it flies when it keeps this one.
+	// mateWants and mateFree are what the line of the mate says of that
+	// leg. over is the stint that has the legs of this one when the crew
+	// of home keeps its aircraft.
+	home, over          *dutyRun
+	mate                world.Flight
+	ownDuty             *crewDuty
+	mateWants, mateFree bool
 	// start is the place in d.idx from which the present crew flies,
 	// relief counts the crews that have taken the duty over, and report is
 	// when the present crew reported.
@@ -407,6 +418,9 @@ func (p *Plan) tally(pf *Flight, sign int) {
 	}
 	if pf.LateCrew > 0 && !pf.Cancelled {
 		p.Summary.LateCrew += sign
+	}
+	if pf.Kept != "" && !pf.Cancelled {
+		p.Summary.Kept += sign
 	}
 	if pf.Extended && !pf.Over {
 		p.Summary.Extended += sign
@@ -505,7 +519,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 		n := 0
 		count := func(lk string) {
 			for _, fe := range p.ferries[lk] {
-				if fe.Reserve && fe.left(now) && fe.crewLine == d.line && fe.crewDuty == d.n && fe.crewPart >= from {
+				if fe.Reserve && fe.left(now) && fe.crewLine == d.line && fe.crewDuty == d.n && (from == 0 || fe.crewPart >= from) {
 					n++
 				}
 			}
@@ -520,6 +534,26 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 		}
 		return n
 	}
+	// stand is the callouts in some legs of a duty that stand: the leg has
+	// left with a reserve.
+	stand := func(d *crewDuty, lo, hi int) (n int) {
+		for k := lo; k < hi; k++ {
+			if pf := p.Flights[Key(d.legs[k])]; went(d, k) && pf.Reserve && !pf.Cancelled {
+				n++
+			}
+		}
+		return n
+	}
+	// keptWas says the 2 crews of a pair each kept its aircraft at a leg,
+	// as the day stood before this pass.
+	was := map[string]bool{}
+	keptWas := func(key string) bool {
+		if v, ok := was[key]; ok {
+			return v
+		}
+		pf := p.Flights[key]
+		return pf != nil && pf.Kept != ""
+	}
 	for _, lk := range lineKeys {
 		legs := all[lk]
 		if len(legs) == 0 {
@@ -532,9 +566,13 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 		for _, f := range legs {
 			pf := p.Flights[Key(f)]
 			p.tally(pf, -1)
+			was[Key(f)] = pf.Kept != ""
 			if !again || left[Key(f)] {
 				continue
 			}
+			// Whether the 2 crews of a pair keep their aircraft is decided
+			// again when the leg is worked.
+			pf.Kept = ""
 			// Back to the leg's own fate: what the carrier, the slot and a
 			// reserve called by hand did to it, without the chain. On a
 			// recorded day that is the record, and what was added to it.
@@ -578,39 +616,68 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			if !again && sr.part == 0 {
 				p.dutiesCut++
 			}
+			if sr.part > 0 {
+				// The pair: the crew that came in on this line's aircraft,
+				// and the leg that it goes to.
+				c := Key(d.legs[st.lo])
+				if h, ok := cr.home[c]; ok {
+					if hr := duties[runKey(h.d.line, h.d.n, h.part)]; hr != nil && h.d.stints[h.part].line == lk {
+						m := cr.of[cr.mate[c]]
+						dr.home, dr.mate, dr.ownDuty = hr, m.d.legs[m.k], cr.own[c]
+					}
+				}
+			}
 			if staff == nil {
 				continue
 			}
-			// The callouts that stand: those on the legs of this stint and
-			// of the stints after it that have left, and those before this
-			// stint, which the handoff counts.
-			kept, begun := ferried(d, sr.part), false
+			// The callouts of the duty that stand, from this stint on: those
+			// on its legs that have left. A stint that begins with a change
+			// of aircraft has those before it too, which the handoff counts.
+			// Where the 2 crews of a pair each kept its aircraft, the legs
+			// after the station are of the duty of their own aircraft: the
+			// callouts on them are that duty's, and not those of the duty
+			// that was to change to the aircraft.
+			begun := false
 			for k := range d.legs {
-				if !went(d, k) {
-					continue
-				}
-				begun = true
-				if pf := p.Flights[Key(d.legs[k])]; k >= st.lo && pf.Reserve && !pf.Cancelled {
-					kept++
+				if begun = went(d, k); begun {
+					break
 				}
 			}
-			if sr.part > 0 {
+			kept, rewind, owns := ferried(d, sr.part)+stand(d, st.lo, st.hi), again, false
+			switch {
+			case sr.part == 0 && len(d.stints) > 1:
+				mate := Key(d.legs[d.stints[1].lo])
+				if c, ok := cr.mate[mate]; ok && keptWas(c) {
+					o := cr.of[c]
+					os := o.d.stints[o.d.stintOf(o.k)]
+					kept += stand(o.d, os.lo, os.hi)
+				}
+				if owns = !keptWas(mate); owns {
+					for _, later := range d.stints[1:] {
+						kept += stand(d, later.lo, later.hi)
+					}
+				}
+			case sr.part > 0:
 				h, ok := p.hand[Key(d.legs[st.lo])]
 				if !ok {
 					h = p.planned(d, st.lo)
 				}
 				kept += h.Relief
+				// The line of the duty's first aircraft counts when it is
+				// worked in this pass. The legs are not this duty's where
+				// the crew of this line's aircraft kept it.
+				rewind = again && !here[d.line] && !keptWas(Key(d.legs[st.lo]))
 			}
 			sched := p.ref(dr, d.idx, 0, asScheduled, dr.report)
-			if again && (sr.part == 0 || !here[d.line]) {
+			if rewind {
 				// The reserves that the plan called for legs still to come
 				// go back on call, and the crews they relieved go back on
 				// the duty. A callout for a leg that the crew flies on a
 				// later aircraft goes back with them, and the line of that
-				// aircraft is worked again to make it.
+				// aircraft is worked again with this one to make it.
 				staff.Rewind(sched, kept)
 				for _, later := range d.stints[sr.part+1:] {
-					if here[later.line] {
+					if here[later.line] || !owns {
 						continue
 					}
 					for k := later.lo; k < later.hi; k++ {
@@ -694,7 +761,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 				break
 			}
 		}
-		p.workLeg(ev, a, hubs, now)
+		p.workLeg(ev, a, duties, hubs, now)
 		if a.crew != nil && len(waiting[a]) > 0 {
 			flush(a)
 		}
@@ -935,13 +1002,43 @@ func flew(a *acRun, dr *dutyRun, f world.Flight, pf *Flight, line string) {
 }
 
 // workLeg works one leg of a line: the aircraft, then the crew.
-func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
+func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[string]string, now int) {
 	f, dr, k := ev.f, ev.duty, ev.k
 	key := Key(f)
 	pf := p.Flights[key]
 	if k == dr.lo && dr.part > 0 && !dr.joined {
 		// The crew comes off another aircraft.
 		p.join(dr)
+	}
+	// take gives the leg to the stint of the crew that came in on its
+	// aircraft, where that crew keeps the aircraft: the duty of the leg is
+	// then that crew's.
+	take := func(kept *dutyRun) {
+		k = dr.home.hi + k - dr.lo
+		dr = kept
+		ev.duty, ev.k = dr, k
+		if pf.Duty, pf.DutyTail = dr.n, ""; dr.line != ev.line {
+			pf.DutyTail = dr.tail
+		}
+	}
+	// A leg that a crew changes aircraft for is 1 of a pair, and the 2
+	// crews of the pair can each keep its aircraft: see keep. settle
+	// decides it, with what this line says of the leg: whether the leg
+	// wants the crew that came in on its aircraft, and whether it is free.
+	pair := k == dr.lo && dr.part > 0 && dr.home != nil
+	settle := func(wants, free bool, cause string) {
+		if !pair {
+			return
+		}
+		pair = false
+		if kept := p.keep(dr, f, pf, wants, free, cause, ev.left, now, runs); kept != nil {
+			take(kept)
+		}
+	}
+	if !pair && dr.over != nil {
+		// A later leg of a stint whose first leg has the crew that kept the
+		// aircraft.
+		take(dr.over)
 	}
 	defer func() {
 		dr.k = k
@@ -963,6 +1060,7 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 		// The record cancelled it and has the aircraft at its next leg.
 		// The chain of a late aircraft does not pass a leg that did not
 		// fly.
+		settle(false, true, "")
 		if a.at == f.From {
 			a.at, a.in, a.sched, a.line, a.onLine = f.To, -1, -1, ev.line, true
 			a.came(f.ArrMin)
@@ -971,12 +1069,14 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 	case pf.Cancelled:
 		// The day cancelled it: a seat, the operations centre, an airport
 		// that closed, or the plan with the world told.
+		settle(false, true, "")
 		if pf.NoAircraft() && a.at != f.From {
 			p.reportAtAircraft(a, dr, k)
 		}
 		stay(a, dr, f)
 		return
 	case ev.left:
+		settle(false, false, "")
 		if pf.Reserve {
 			dr.start, dr.relief, dr.extra = k, dr.relief+1, nil
 			dr.report = p.at(f.DepMin + pf.DepDelay).Add(-ReportLead)
@@ -985,14 +1085,25 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 		flew(a, dr, f, pf, ev.line)
 		return
 	}
-	if !dr.staffed && dr.part > 0 && !p.Replay {
-		// The roster gave the duty no crew, and the line on which the duty
-		// begins cancelled its legs there. Nobody comes to this aircraft.
+	// nobody says the roster gave the duty of the crew that was to come no
+	// crew, and the line on which the duty begins cancelled its legs there.
+	// Nobody comes to this aircraft. A leg of a pair is asked after it is
+	// settled: it can have the crew that came in on its aircraft.
+	nobody := func() bool {
+		if dr.staffed || dr.part <= 0 || p.Replay {
+			return false
+		}
 		pf.Cancelled, pf.Code, pf.Reason = true, "A", reasonCrew+": "+dr.why
 		stay(a, dr, f)
+		return true
+	}
+	if !pair && nobody() {
 		return
 	}
 	if a.at != f.From {
+		if settle(false, true, ""); nobody() {
+			return
+		}
 		pf.Cancelled, pf.Code = true, "A"
 		pf.Reason = fmt.Sprintf("%s: %s is at %s", reasonNoAircraft, a.name, a.at)
 		if p.due(a) {
@@ -1005,6 +1116,9 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 	// The check. An aircraft that has stood long enough at a station has
 	// had it. One that is over its limit does not fly this leg.
 	if p.stood(a, f.DepMin+pf.DepDelay); p.due(a) {
+		if settle(false, true, ""); nobody() {
+			return
+		}
 		pf.Cancelled, pf.Code = true, "A"
 		pf.Reason = fmt.Sprintf("%s: %s is due its check", reasonNoAircraft, a.name)
 		stay(a, dr, f)
@@ -1053,7 +1167,9 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 	staff := p.Staff
 	if pf.ByHand && staff == nil {
 		// A seat called a reserve crew for this leg by hand: that crew
-		// flies it and the rest of the duty.
+		// flies it and the rest of the duty. The leg needs no crew from
+		// the other aircraft.
+		settle(false, true, "")
 		pf.Reserve = true
 		dr.start, dr.relief, dr.extra, dr.stuck = k, dr.relief+1, nil, ""
 		dr.report = p.at(f.DepMin + pf.DepDelay).Add(-ReportLead)
@@ -1070,6 +1186,17 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 	// the desk cancels a leg whose crew is later than that, as it cancels
 	// a leg that a night rule would hold longer. The crew desk is then
 	// asked about the leg, as about any leg with no crew.
+	//
+	// Before all of that, the desk has each crew of the pair keep its
+	// aircraft when the crew that was to come is absent or more than
+	// ReserveCall minutes late, and the crew that came in on this aircraft
+	// can fly the leg: see keep.
+	if pair {
+		settle(p.wish(dr, f, pf, a))
+	}
+	if nobody() {
+		return
+	}
 	if k == dr.lo && dr.part > 0 && dr.start < dr.lo && dr.stuck == "" && dr.in >= 0 {
 		if wait := dr.in + p.crewConnect(dr, f, a) - (f.DepMin + pf.DepDelay); wait > 0 {
 			if wait > ReserveCall && p.relieve(ev, pf, hubs, true) {

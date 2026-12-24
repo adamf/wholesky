@@ -857,6 +857,86 @@ func (w *Workforce) Check(d dayplan.DutyRef) crew.Verdict {
 	return out
 }
 
+// Could implements dayplan.Staff: the verdict of Check for the duty, and
+// the roster is as it was. The members are those who fly the duty after
+// d.Relief callouts: each later callout is taken back for the question,
+// with the reserves off and the members that they relieved on. The plan
+// asks it about a crew that could keep its aircraft, and a callout that
+// the other aircraft's line made for the duty must not decide the answer.
+func (w *Workforce) Could(d dayplan.DutyRef) crew.Verdict {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := w.crew(d.Carrier, d.Tail)
+	var ds *dutyState
+	if r != nil {
+		ds = r.duties[d.ID()]
+	}
+	if ds == nil {
+		if d.LongHaul {
+			return crew.Verdict{Legal: true}
+		}
+		return d.Duty.Check()
+	}
+	members := append([]int32(nil), ds.crew...)
+	for n := len(ds.reliefs) - 1; n >= d.Relief && n >= 0; n-- {
+		members = append(without(members, ds.reliefs[n].got), ds.reliefs[n].out...)
+	}
+	// A pilot who called in sick at report cannot fly, and neither can a
+	// cabin with every member sick: see Check.
+	if d.Relief == 0 {
+		var sick []string
+		cabin, cabinSick := 0, 0
+		for _, i := range members {
+			m := &r.Members[i]
+			switch {
+			case m.Group != FlightAttendant && m.sick && m.short:
+				sick = append(sick, string(m.Group)+" "+m.ID)
+			case m.Group == FlightAttendant:
+				cabin++
+				if m.sick && m.short {
+					cabinSick++
+				}
+			}
+		}
+		if cabin > 0 && cabinSick == cabin {
+			sick = append(sick, "each flight attendant")
+		}
+		if len(sick) > 0 {
+			return crew.Verdict{Reason: strings.Join(sick, ", ") + " called in sick"}
+		}
+	}
+	out := crew.Verdict{Legal: true}
+	for _, i := range members {
+		m := &r.Members[i]
+		if m.Group == FlightAttendant {
+			continue
+		}
+		v := w.legal(m, d, false)
+		if v.Extended {
+			out.Extended = true
+		}
+		if !v.Legal && out.Legal {
+			out = v
+			out.Reason = string(m.Group) + " " + m.ID + ": " + v.Reason
+		}
+	}
+	return out
+}
+
+// Flown implements dayplan.Staff: the duty as its crew has flown it is
+// the roster's record of the duty.
+func (w *Workforce) Flown(d dayplan.DutyRef) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := w.crewOf(d.Carrier, d.Tail)
+	if r == nil {
+		return
+	}
+	if ds, ok := r.duties[d.ID()]; ok {
+		ds.actual, ds.dirty = d.Duty, true
+	}
+}
+
 // Reserve implements dayplan.Staff: every member the last check found
 // unable to fly is replaced by a reserve on call at the station, which
 // must be a crew base, of the same fleet and position and legal for the

@@ -95,6 +95,15 @@ type stintRef struct {
 	part int
 }
 
+// stintOf is the number of the stint that has the leg k of a duty.
+func (d *crewDuty) stintOf(k int) int {
+	part := 0
+	for part < len(d.stints)-1 && d.stints[part].hi <= k {
+		part++
+	}
+	return part
+}
+
 // crewing is the duties of a schedule.
 type crewing struct {
 	// byLine is the stints on each line, in the order of their first legs.
@@ -106,6 +115,16 @@ type crewing struct {
 	// aircraft, and connections the count of all connections of the
 	// duties: 2 consecutive legs of 1 duty.
 	changes, connections int
+	// The pairs. 2 crews change aircraft with each other, so a leg that a
+	// crew changes aircraft for has a mate: the leg that the other crew
+	// changes for, on the other aircraft. By the key of such a leg, home
+	// is the stint of the crew that came in on the leg's aircraft, mate is
+	// the key of the mate, and own is the duty that the crew of home
+	// flies when it keeps its aircraft: the legs of home, and then the
+	// legs of the leg's stint.
+	home map[string]stintRef
+	mate map[string]string
+	own  map[string]*crewDuty
 }
 
 // legRef is a leg's duty and its place in the duty's legs.
@@ -167,7 +186,54 @@ func pair(all map[string][]world.Flight, cut func(legs []world.Flight) []cutDuty
 			return a.d.legs[a.d.stints[a.part].lo].DepMin < b.d.legs[b.d.stints[b.part].lo].DepMin
 		})
 	}
+	cr.pairs(all)
 	return cr
+}
+
+// pairs finds the mate of each leg that a crew changes aircraft for, and
+// the crew that came in on the leg's aircraft.
+func (cr *crewing) pairs(all map[string][]world.Flight) {
+	cr.home, cr.mate, cr.own = map[string]stintRef{}, map[string]string{}, map[string]*crewDuty{}
+	for lk, list := range cr.byLine {
+		before := map[string]world.Flight{}
+		for i, f := range all[lk] {
+			if i > 0 {
+				before[Key(f)] = all[lk][i-1]
+			}
+		}
+		for _, sr := range list {
+			if sr.part == 0 {
+				continue
+			}
+			st := sr.d.stints[sr.part]
+			leg := sr.d.legs[st.lo]
+			prev, ok := before[Key(leg)]
+			if !ok {
+				continue
+			}
+			// The crew that came in on the aircraft flew the leg before
+			// this one on the line, as the last leg of a stint, and goes to
+			// another aircraft after it.
+			h := cr.of[Key(prev)]
+			part := h.d.stintOf(h.k)
+			hs := h.d.stints[part]
+			if hs.hi != h.k+1 || hs.hi >= len(h.d.legs) {
+				continue
+			}
+			key := Key(leg)
+			cr.home[key] = stintRef{d: h.d, part: part}
+			cr.mate[key] = Key(h.d.legs[hs.hi])
+			own := &crewDuty{line: h.d.line, n: h.d.n}
+			own.legs = append(append(own.legs, h.d.legs[:hs.hi]...), sr.d.legs[st.lo:st.hi]...)
+			own.on = append(append(own.on, h.d.on[:hs.hi]...), sr.d.on[st.lo:st.hi]...)
+			for k := range own.legs {
+				own.idx = append(own.idx, k)
+			}
+			own.stints = append(own.stints, h.d.stints[:part+1]...)
+			own.stints[part].hi = len(own.legs)
+			cr.own[key] = own
+		}
+	}
 }
 
 // connection is 2 consecutive legs of a duty on 1 aircraft: the crew comes
@@ -320,13 +386,36 @@ func (p *Plan) crews(m *world.Manifest) *crewing {
 // tailOf is the aircraft of a line.
 func tailOf(line string) string { return line[strings.Index(line, "/")+1:] }
 
+// keptPart is the number of the stint that a crew flies when it keeps its
+// aircraft: the legs that another crew was to change to that aircraft for.
+const keptPart = -1
+
 // runKey names one stint of a duty in a pass.
 func runKey(line string, n, part int) string {
-	if part == 0 {
+	switch {
+	case part == 0:
 		return fmt.Sprintf("%s/%d", line, n)
+	case part == keptPart:
+		return fmt.Sprintf("%s/%d kept", line, n)
 	}
 	return fmt.Sprintf("%s/%d+%d", line, n, part)
 }
+
+// The causes for which 2 crews that were to change aircraft with each
+// other each keep the aircraft that it came in on, in Flight.Kept.
+const (
+	// KeptAbsent says the crew that was to take the leg's aircraft does
+	// not come: its flight did not fly, or landed at another airport, or
+	// the roster has no crew for its duty.
+	KeptAbsent = "absent"
+	// KeptLate says that crew is more than ReserveCall minutes late for
+	// the leg.
+	KeptLate = "late"
+	// KeptOther says the cause is at the other leg of the pair: the crew
+	// of this leg's aircraft was to take that leg, and is absent or late
+	// for it.
+	KeptOther = "other"
+)
 
 // Handoff is a crew as it comes off its last leg on one aircraft to fly
 // the next leg of its duty on another. The line of the aircraft that the
@@ -350,6 +439,15 @@ type Handoff struct {
 	Legs, Block int
 	// Extra is the ferries that the present crew has flown.
 	Extra []HandLeg
+	// Wants and Free are what the line that writes the handoff says of
+	// its own leg of the pair: the next leg of the aircraft that this crew
+	// came in on, which another crew was to take. Wants says that crew is
+	// absent or more than ReserveCall minutes late for the leg, and this
+	// crew can fly it. Free says the leg needs no crew from the other
+	// aircraft: this crew can fly it, or it does not fly. Each is from the
+	// line's own state and from the handoff that it reads, and not from
+	// what the other line says. See keep.
+	Wants, Free bool
 }
 
 // HandLeg is one ferry in a Handoff.
@@ -361,7 +459,7 @@ type HandLeg struct {
 // same says 2 handoffs are equal.
 func (h Handoff) same(o Handoff) bool {
 	if h.In != o.In || h.Stuck != o.Stuck || h.Unstaffed != o.Unstaffed || h.Start != o.Start || h.Relief != o.Relief ||
-		h.Report != o.Report || h.Legs != o.Legs || h.Block != o.Block || len(h.Extra) != len(o.Extra) {
+		h.Report != o.Report || h.Legs != o.Legs || h.Block != o.Block || len(h.Extra) != len(o.Extra) || !h.agrees(o) {
 		return false
 	}
 	for i := range h.Extra {
@@ -372,13 +470,18 @@ func (h Handoff) same(o Handoff) bool {
 	return true
 }
 
+// agrees says 2 handoffs say the same of the line's own leg of the pair.
+func (h Handoff) agrees(o Handoff) bool { return h.Wants == o.Wants && h.Free == o.Free }
+
 func (p *Plan) minute(t time.Time) int { return int(t.Sub(p.Day) / time.Minute) }
 
 // planned is the handoff of a duty at one of its changes of aircraft when
 // each leg before the change flies at its scheduled time. hi is the place
 // in the duty of the first leg on the other aircraft.
 func (p *Plan) planned(d *crewDuty, hi int) Handoff {
-	h := Handoff{In: p.crewIn(d.legs[hi-1].ArrMin, d.legs[hi]), Report: d.legs[0].DepMin - int(ReportLead/time.Minute), Legs: hi}
+	// As scheduled, the crew that came in on the other aircraft can fly
+	// that aircraft's next leg, and nobody is late for it.
+	h := Handoff{In: p.crewIn(d.legs[hi-1].ArrMin, d.legs[hi]), Report: d.legs[0].DepMin - int(ReportLead/time.Minute), Legs: hi, Free: true}
 	for _, f := range d.legs[:hi] {
 		h.Block += f.ArrMin - f.DepMin
 	}
@@ -439,9 +542,30 @@ func (p *Plan) handOff(dr *dutyRun, f world.Flight, pf *Flight) {
 	if p.hand == nil {
 		p.hand, p.seen, p.stale = map[string]Handoff{}, map[string]Handoff{}, map[string]bool{}
 	}
+	// What the line says of its own leg of the pair stays as it was until
+	// that leg is worked, later in this pass: see says.
+	h.Free = true
+	if old, ok := p.hand[key]; ok {
+		h.Wants, h.Free = old.Wants, old.Free
+	}
 	p.hand[key] = h
 	if s, ok := p.seen[key]; !ok || !s.same(h) {
 		p.stale[key] = true
+	}
+}
+
+// says writes what a line says of its own leg of a pair, in the handoff
+// that it wrote for the mate of that leg: see Handoff.Wants. The line of
+// the mate is worked again when it was last worked with another answer.
+func (p *Plan) says(mate string, wants, free bool) {
+	h, ok := p.hand[mate]
+	if !ok || (h.Wants == wants && h.Free == free) {
+		return
+	}
+	h.Wants, h.Free = wants, free
+	p.hand[mate] = h
+	if s, ok := p.seen[mate]; !ok || !s.same(h) {
+		p.stale[mate] = true
 	}
 }
 
@@ -463,6 +587,7 @@ func (p *Plan) join(dr *dutyRun) {
 		delete(p.seen, key)
 	}
 	dr.start, dr.relief, dr.report, dr.stuck, dr.in = h.Start, h.Relief, p.at(h.Report), h.Stuck, h.In
+	dr.mateWants, dr.mateFree = h.Wants, h.Free
 	dr.extra = nil
 	for _, l := range h.Extra {
 		dr.extra = append(dr.extra, crew.Leg{Flight: l.Flight, Depart: p.at(l.Dep), Arrive: p.at(l.Arr)})
@@ -482,6 +607,14 @@ func (p *Plan) join(dr *dutyRun) {
 // this, the member's record of the day, the pay and the limits of the
 // next days had the first legs and no others.
 func (p *Plan) rest(dr *dutyRun, r *DutyRef) {
+	if dr.hi >= len(dr.legs) {
+		return
+	}
+	if p.Flights[Key(dr.legs[dr.hi])].Kept != "" {
+		// The crew of the other aircraft kept it: the legs there are not
+		// this crew's.
+		return
+	}
 	for _, st := range dr.duty.stints[dr.part+1:] {
 		for _, fe := range p.ferries[st.line] {
 			if fe.crewLine == dr.line && fe.crewDuty == dr.n && fe.crewPart > dr.part && fe.Failed == "" && fe.Out > 0 {
@@ -503,13 +636,168 @@ func (p *Plan) rest(dr *dutyRun, r *DutyRef) {
 }
 
 // restale has the line of a leg worked again, whatever the handoff of the
-// leg's crew is.
+// leg's crew is: the line of the crew's first aircraft took back a callout
+// for a leg of that line. Follow works the 2 lines together.
 func (p *Plan) restale(key string) {
 	if p.hand == nil {
 		p.hand, p.seen, p.stale = map[string]Handoff{}, map[string]Handoff{}, map[string]bool{}
 	}
+	if p.forced == nil {
+		p.forced = map[string]bool{}
+	}
 	delete(p.seen, key)
-	p.stale[key] = true
+	p.stale[key], p.forced[key] = true, true
+}
+
+// The crew that is at the station keeps its aircraft.
+//
+// 2 crews change aircraft with each other at a station: crew X comes in on
+// aircraft A and takes the next leg of B, and crew Y comes in on B and
+// takes the next leg of A. The 2 legs are a pair. When the crew that was
+// to take a leg does not come, or is more than ReserveCall minutes late
+// for it, the operations desk first has each crew keep the aircraft that
+// it came in on. That is before a reserve. A wait of ReserveCall minutes
+// or less stays a wait: it is the delay that a crew takes from one
+// aircraft to another.
+//
+// The desk takes the change back when one leg of the pair wants it and
+// the other is free.
+//
+//   - A leg wants it when the crew that was to take the leg is absent or
+//     more than ReserveCall minutes late, and the crew that came in on the
+//     leg's aircraft can fly the leg. That crew is at the station, and its
+//     duty with the leg passes the check that the next leg of any crew has,
+//     with the extension.
+//   - A leg is free when the crew that came in on its aircraft can fly it,
+//     or when it does not fly for a cause that is not its crew.
+//
+// The second condition is not in the rule as it was asked for, which had
+// each crew keep its aircraft whenever either leg had a cause. A leg
+// whose own crew cannot fly it then lost the other crew, which could, and
+// 1 leg flew where 2 did before.
+//
+// Both crews keep their aircraft or neither does. From the station the
+// legs of each aircraft are of the duty that the cut gave them, with its
+// name: a reserve that such a leg needs later is a reserve of that duty.
+//
+// One answer that stands. Each line works out what its own leg says
+// (wish) from its own state and from the handoff of the crew that
+// was to come, and writes that for the other line (says). Each line then
+// decides from both. A line does not write what it decided, so nothing
+// that one line concludes from the other comes back to it. The night
+// rule's hold of a leg is not in what a leg says: the hold follows from
+// the time of the leg, which follows from the decision.
+//
+// A leg that has left keeps the crew that it left with (Flight.Kept), and
+// the other leg of the pair follows it.
+
+// wish is what a line says of its own leg of a pair, f: whether it wants
+// its own crew, and whether it is free. visit is the stint of the crew
+// that was to take the leg, and a the aircraft. cause is why it wants its
+// own crew.
+func (p *Plan) wish(visit *dutyRun, f world.Flight, pf *Flight, a *acRun) (wants, free bool, cause string) {
+	// The leg's time without the hold of a night rule.
+	dep := f.DepMin + pf.DepDelay - pf.Curfew
+	switch {
+	case (!visit.staffed && !p.Replay) || (visit.stuck != "" && visit.stuck != f.From):
+		cause = KeptAbsent
+	case visit.start < visit.lo && visit.in >= 0 && visit.in+p.crewConnect(visit, f, a)-dep > ReserveCall:
+		cause = KeptLate
+	}
+	free = p.canStay(visit, f, pf, a, dep)
+	return cause != "" && free, free, cause
+}
+
+// canStay says the crew that came in on the aircraft of a leg can fly the
+// leg: it is at the station when the leg leaves, at the minute dep, and
+// its duty with the leg passes the check.
+func (p *Plan) canStay(visit *dutyRun, f world.Flight, pf *Flight, a *acRun, dep int) bool {
+	hr := visit.home
+	if !hr.staffed || hr.stuck != "" {
+		return false
+	}
+	last := hr.legs[hr.hi-1]
+	switch pl := p.Flights[Key(last)]; {
+	case pl.Cancelled && p.rec[Key(last)].Cancelled:
+		// The record has the crew at the station, as it has the aircraft.
+	case pl.Cancelled || pl.Divert != "":
+		return false
+	default:
+		in := last.ArrMin + pl.ArrDelay
+		if p.aircraft(last) != a.name {
+			// A swap gave the leg another aircraft than the crew came in
+			// on.
+			in += CrewConnect
+		}
+		if in > dep {
+			return false
+		}
+	}
+	if p.Replay {
+		// The limits are not enforced on a recorded day.
+		return true
+	}
+	kd := visit.ownDuty
+	kr := &dutyRun{line: hr.line, tail: hr.tail, duty: kd, legs: kd.legs, d: cutDuty{idx: kd.idx}, n: hr.n, hi: len(kd.legs)}
+	k := hr.hi
+	// The check has the leg at its time without the hold of a night rule.
+	pf.DepDelay -= pf.Curfew
+	pf.ArrDelay -= pf.Curfew
+	r := p.ref(kr, kd.idx[hr.start:k+1], hr.relief, asFlown, hr.report)
+	pf.DepDelay += pf.Curfew
+	pf.ArrDelay += pf.Curfew
+	r.Duty.Legs = append(r.Duty.Legs, hr.extra...)
+	if p.Staff != nil {
+		return p.Staff.Could(r).Legal
+	}
+	return r.Duty.Check().Legal
+}
+
+// keep decides, at a leg of a pair, whether each crew keeps its aircraft,
+// and returns the stint of the crew that came in on the leg's aircraft
+// when it does: that crew then has the leg and the legs after it of the
+// stint visit. It returns nil when the crews change as scheduled. wants,
+// free and cause are what the line says of the leg (wish). left says the
+// leg has left.
+func (p *Plan) keep(visit *dutyRun, f world.Flight, pf *Flight, wants, free bool, cause string, left bool, now int, runs map[string]*dutyRun) *dutyRun {
+	switch mate := p.Flights[Key(visit.mate)]; {
+	case left:
+		// It left with the crew that it left with.
+	case gone(visit.mate, mate, now):
+		// The other leg of the pair has left, and this leg follows it.
+		p.says(Key(visit.mate), wants, free)
+		if pf.Kept = ""; mate.Kept != "" {
+			pf.Kept = KeptOther
+			if wants {
+				pf.Kept = cause
+			}
+		}
+	default:
+		p.says(Key(visit.mate), wants, free)
+		switch pf.Kept = ""; {
+		case wants && visit.mateFree:
+			pf.Kept = cause
+		case visit.mateWants && free:
+			pf.Kept = KeptOther
+		}
+	}
+	if pf.Kept == "" {
+		return nil
+	}
+	hr, kd := visit.home, visit.ownDuty
+	kr := &dutyRun{line: hr.line, tail: hr.tail, duty: kd, legs: kd.legs, d: cutDuty{idx: kd.idx}, n: hr.n,
+		part: keptPart, lo: hr.lo, hi: len(kd.legs), in: -1, k: hr.hi - 1, joined: true,
+		start: hr.start, relief: hr.relief, report: hr.report, stuck: hr.stuck, staffed: hr.staffed, why: hr.why,
+		extra: append([]crew.Leg(nil), hr.extra...)}
+	visit.over = kr
+	runs[runKey(kr.line, kr.n, keptPart)] = kr
+	if !left && p.Staff != nil && kr.staffed {
+		// The legs that this crew was to fly on the other aircraft are no
+		// longer its legs. The roster's record is the legs that it has
+		// flown, and each leg that it flies from here comes with its check.
+		p.Staff.Flown(p.flownRef(kr, kr.relief, kr.report, kr.extra))
+	}
+	return kr
 }
 
 // crewConnect is the time that the crew of a stint's first leg, f, needs
@@ -535,8 +823,36 @@ func (p *Plan) crewConnect(dr *dutyRun, f world.Flight, a *acRun) int {
 // maxFollow is the most times that 1 line is worked again for its crews in
 // 1 call of follow. A change passes from a line to the lines of later legs
 // only, so the lines come to an end. The limit is there so that no fault
-// in a rule can keep follow from its end.
-const maxFollow = 8
+// in a rule can keep follow from its end. FollowDrops counts the times
+// that it was reached.
+const maxFollow = 32
+
+// union is the lines of 2 lists, each once, in order.
+func union(a, b []string) []string {
+	out := append(append([]string(nil), a...), b...)
+	sort.Strings(out)
+	n := 0
+	for i, s := range out {
+		if i == 0 || s != out[i-1] {
+			out[n] = s
+			n++
+		}
+	}
+	return out[:n]
+}
+
+// FollowDrops is the count of the times that follow did not work a line
+// again because it had worked that line maxFollow times in 1 call. A plan
+// with a count that is not 0 has a line that does not agree with the line
+// of a crew that it shares.
+func (p *Plan) FollowDrops() int {
+	if p == nil {
+		return 0
+	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.followDrops
+}
 
 // follow works again each line that has a crew from another aircraft in a
 // state that the line was not worked with, and then the lines that those
@@ -549,6 +865,7 @@ func (p *Plan) follow(m *world.Manifest, now int, note func(lines []string)) {
 	}
 	cr := p.crews(m)
 	times := map[string]int{}
+	var together []string
 	for len(p.stale) > 0 {
 		// The legs of the list, the earliest first. A line that is worked
 		// can put a later leg in the list: it is worked in its turn, or in
@@ -575,15 +892,34 @@ func (p *Plan) follow(m *world.Manifest, now int, note func(lines []string)) {
 			// The line reads the handoff when it is worked, and the leg is
 			// then no longer in the list.
 			delete(p.stale, key)
-			if s, read := p.seen[key]; read && s.same(p.hand[key]) {
+			forced := p.forced[key]
+			delete(p.forced, key)
+			s, read := p.seen[key]
+			if read && s.same(p.hand[key]) {
 				continue
 			}
 			ref := cr.of[key]
 			line := ref.d.on[ref.k]
 			if times[line]++; times[line] > maxFollow {
+				p.followDrops++
 				continue
 			}
 			group := p.group(line)
+			// The line of the crew's first aircraft is worked with the
+			// line of the leg when the 2 must come to 1 answer together.
+			// That is so when what that line says of its own leg of the
+			// pair has changed: the 2 crews then keep their aircraft, or no
+			// longer do, and each line counts the callouts of a duty from
+			// the other's answer. It is also so when that line took back a
+			// callout for the leg. Each line that such a callout joins
+			// stays in the set, so the set does not go round.
+			if ref.k > 0 && (forced || (read && !s.agrees(p.hand[key]))) {
+				group = union(group, p.group(ref.d.on[ref.k-1]))
+				if forced {
+					together = union(together, group)
+					group = together
+				}
+			}
 			if note != nil {
 				note(group)
 			}

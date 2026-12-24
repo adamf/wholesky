@@ -135,4 +135,9 @@ func TestWhatTheCrewsThatChangeAircraftDoToADayOnAWorld(t *testing.T) {
 		t.Errorf("%d flights are not as they were", differ)
 	}
 	count()
+	// A line that the plan gave up does not agree with the line of a crew
+	// that it shares.
+	if n := p.FollowDrops(); n != 0 {
+		t.Errorf("the plan gave up %d times on a line that it had worked again too often for its crews", n)
+	}
 }

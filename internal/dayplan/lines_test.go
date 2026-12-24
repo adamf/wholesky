@@ -121,8 +121,10 @@ type stubStaff struct {
 	// assigned is the number of each duty that the plan asked a crew for.
 	assigned []int
 	rewinds  int
-	// checked is each duty that the plan asked the roster to check.
+	// checked is each duty that the plan asked the roster to check, and
+	// flown each duty that the plan gave the roster for its record.
 	checked []DutyRef
+	flown   []DutyRef
 	// sickID is a duty whose captain is sick. home is the 1 crew base,
 	// which has reserves; with none named, every station is as onBase
 	// says. pilots says reserve pilots answer for a ferry.
@@ -139,6 +141,11 @@ func (s *stubStaff) Assign(d DutyRef) (bool, string) {
 }
 func (s *stubStaff) Check(d DutyRef) crew.Verdict {
 	s.checked = append(s.checked, d)
+	return s.Could(d)
+}
+
+// Could is the verdict of Check, and the roster keeps nothing of it.
+func (s *stubStaff) Could(d DutyRef) crew.Verdict {
 	if s.sick || (s.sickID != "" && d.ID() == s.sickID) {
 		return crew.Verdict{Reason: "captain UA-CA-00001 called in sick"}
 	}
@@ -163,6 +170,7 @@ func (s *stubStaff) Base(_, _, station string) bool {
 func (s *stubStaff) BaseFor(string, string, string) string { return s.home }
 func (s *stubStaff) Ferry(DutyRef, string) bool            { return s.reserve || s.pilots }
 func (s *stubStaff) Unassign(DutyRef)                      {}
+func (s *stubStaff) Flown(d DutyRef)                       { s.flown = append(s.flown, d) }
 
 // What has left has left. At 1230 the captains call in sick, and nobody
 // answers a callout. UA1 and UA2 have flown: they keep their fate, and

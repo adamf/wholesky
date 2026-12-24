@@ -63,6 +63,13 @@ type Flight struct {
 	// begins, when that is not the aircraft that the schedule gives the
 	// leg: the crew changed aircraft. The duty's name has that aircraft.
 	DutyTail string
+	// Kept says the 2 crews that were to change aircraft with each other
+	// for this leg did not: the leg has the crew of its own aircraft's
+	// duty, which came in on that aircraft. It is "" where the crews
+	// change as scheduled, and else the cause: KeptAbsent, KeptLate or
+	// KeptOther. It is on the first leg that the crew flies after the
+	// station. A leg that has left keeps it. See keep, in pairing.go.
+	Kept string
 	// Over says the duty was over the limits and flew all the same: the
 	// record of a recorded day has it so.
 	Over bool
@@ -176,6 +183,9 @@ type Summary struct {
 	// Night is the flights that an airport's night rule holds, cancels or
 	// diverts.
 	Night int `json:"night"`
+	// Kept is the legs that fly with a crew that kept its aircraft, where
+	// 2 crews were to change aircraft with each other.
+	Kept int `json:"kept"`
 }
 
 // Plan is the day.
@@ -254,6 +264,12 @@ type Plan struct {
 	cr         *crewing
 	hand, seen map[string]Handoff
 	stale      map[string]bool
+	// followDrops is the count of the lines that follow gave up: see
+	// FollowDrops. forced is the legs whose lines follow works again
+	// together with the line of the crew's first aircraft, because that
+	// line took back a callout of theirs.
+	followDrops int
+	forced      map[string]bool
 	// ripple is the legs of the lines that follow works again, each as it
 	// was, while a change keeps a record of them: see ripples.
 	ripple map[string]rippled

@@ -129,9 +129,47 @@ func TestTheRosterIsSizedFromThePlansDuties(t *testing.T) {
 	}
 }
 
+// longWorld is the world of the crews with a long second leg for N2: UA22
+// ORD-SEA 1145-1745, 6 hours. The crew of N2 flies UA21 and UA12 as
+// scheduled, 4 hours from the blocks to the blocks. If it kept N2 it
+// would fly UA21 and UA22, 8 hours.
+func longWorld() *world.Manifest {
+	m := crewWorld()
+	m.Flights[3].To, m.Flights[3].ArrMin, m.Flights[3].BlockMin = "SEA", 17*60+45, 360
+	return m
+}
+
+// tired gives the captain of a duty 94 hours of flight in the last 28
+// days: 20 days of 282 minutes, each in a duty of 8 hours. A pilot may fly
+// 100 hours in 672 consecutive hours (14 CFR 117.23(b)). The captain of
+// the crew of N2 can then fly its 4 hours as scheduled, and cannot keep
+// N2 for 8.
+func tired(t *testing.T, r *Roster, duty string) {
+	t.Helper()
+	for _, i := range r.duties[duty].crew {
+		if mb := &r.Members[i]; mb.Group == Captain {
+			mb.hist = history{}
+			for d := 2; d < 22; d++ {
+				mb.hist.days[d] = dayRec{report: 360, length: 480, flight: 282, kind: kindFlight}
+			}
+			return
+		}
+	}
+	t.Fatalf("duty %s has no captain", duty)
+}
+
+// delayUA11 gives UA11 a delay of 156 minutes in a day that is built, and
+// works its line again: its crew is then 91 minutes late for UA22.
+func delayUA11(p *dayplan.Plan, m *world.Manifest) {
+	p.Update(m.Flights[0], func(pf *dayplan.Flight) { pf.Own = 156 })
+	p.Replan(m, "UA", "N1", -1)
+}
+
 // A reserve that takes the leg of a late crew takes the whole crew's
 // place, because nobody of the crew is at the station. UA11 lands 156
 // minutes late: UA22 would wait 91 minutes, and Chicago is a crew base.
+// The captain of the crew that came in on N2 cannot fly UA22 (tired), so
+// that crew does not keep its aircraft.
 //
 // The roster of 2 duties has 1 reserve captain, 1 reserve first officer
 // and fewer than 4 reserve cabin crew. The reserves take every position
@@ -140,18 +178,14 @@ func TestTheRosterIsSizedFromThePlansDuties(t *testing.T) {
 // Then 2 standby crews are at Chicago: 2 captains, 2 first officers and 4
 // cabin crew. Reserves take UA22: 2 pilots and 4 cabin crew.
 func TestAReserveForALateCrewTakesEveryPosition(t *testing.T) {
-	m := crewWorld()
-	late := func(f world.Flight, _ time.Time) (int, int) {
-		if f.Number == "0011" {
-			return 156, 156
-		}
-		return 0, 0
-	}
+	m := longWorld()
 	w := New(m, day, nil)
 	r := w.Roster("UA")
 	well(r)
-	p := dayplan.BuildWith(m, day, late, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
-	if a := p.Of(m.Flights[3]); a.Reserve || a.LateCrew != 91 || a.DepDelay != 91 || a.Cancelled {
+	p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
+	tired(t, r, "UA/N2/1")
+	delayUA11(p, m)
+	if a := p.Of(m.Flights[3]); a.Reserve || a.LateCrew != 91 || a.DepDelay != 91 || a.Cancelled || a.Kept != "" {
 		t.Fatalf("no whole crew of reserves answers, and UA22 waits 91 minutes: %+v", a)
 	}
 	if got := called(r); len(got) != 0 {
@@ -164,8 +198,10 @@ func TestAReserveForALateCrewTakesEveryPosition(t *testing.T) {
 	if n := w.AddStandby("UA", "ORD", 2); n != 2 {
 		t.Fatalf("%d standby crews came, want 2", n)
 	}
-	p = dayplan.BuildWith(m, day, late, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
-	if a := p.Of(m.Flights[3]); !a.Reserve || a.DepDelay != 90 || a.LateCrew != 0 || a.Cancelled {
+	p = dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
+	tired(t, r, "UA/N2/1")
+	delayUA11(p, m)
+	if a := p.Of(m.Flights[3]); !a.Reserve || a.DepDelay != 90 || a.LateCrew != 0 || a.Cancelled || a.Kept != "" {
 		t.Fatalf("reserves take UA22, and it leaves 90 minutes late: %+v", a)
 	}
 	got := called(r)
@@ -178,36 +214,34 @@ func TestAReserveForALateCrewTakesEveryPosition(t *testing.T) {
 }
 
 // A callout for a leg on the other aircraft is made again when the line
-// of the first aircraft is worked again. N2 flies a third leg, UA23
-// MSP-ORD 1400-1515, and the crew of N1 flies UA11, UA22 and UA23. UA11
-// lands 156 minutes late, and reserves take UA22 at 1315. They land at
-// 1430, N2 turns in 30 minutes, and they fly UA23 at 1500. The roster has
-// the duty as the reserves fly it: a report at 1215, 150 minutes of
-// flight, and a release at 1630, 255 minutes after the report.
+// of the first aircraft is worked again. N2 flies UA22 to Seattle and a
+// third leg, UA23 SEA-PDX 1830-1915, and the crew of N1 flies UA11, UA22
+// and UA23. The captain of the crew that came in on N2 cannot fly UA22
+// (tired), so that crew does not keep its aircraft. UA11 lands 156
+// minutes late, and reserves take UA22 at 1315. They land at 1915, N2
+// turns in 30 minutes, and they fly UA23 at 1945, 75 minutes late. The
+// roster has the duty as the reserves fly it: a report at 1215, 405
+// minutes of flight, and a release at 2045, 510 minutes after the report.
 //
 // The line of N1 is then worked again alone. The plan takes back each
 // callout for a leg that is still to come, and the callout for UA22 is
 // one. The plan works the line of N2 again and makes it: the roster has
 // the reserves called and the duty as before.
 func TestACalloutOnTheOtherAircraftIsMadeAgain(t *testing.T) {
-	m := crewWorld()
-	m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "0023", From: "MSP", To: "ORD", DepMin: 14 * 60, ArrMin: 15*60 + 15, BlockMin: 75, Seats: 180, Equipment: "320", Tail: "N2"})
-	late := func(f world.Flight, _ time.Time) (int, int) {
-		if f.Number == "0011" {
-			return 156, 156
-		}
-		return 0, 0
-	}
+	m := longWorld()
+	m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "0023", From: "SEA", To: "PDX", DepMin: 18*60 + 30, ArrMin: 19*60 + 15, BlockMin: 45, Seats: 180, Equipment: "320", Tail: "N2"})
 	w := New(m, day, nil)
 	r := w.Roster("UA")
 	well(r)
 	w.AddStandby("UA", "ORD", 2)
-	p := dayplan.BuildWith(m, day, late, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
-	if a := p.Of(m.Flights[3]); !a.Reserve || a.DepDelay != 90 {
+	p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
+	tired(t, r, "UA/N2/1")
+	delayUA11(p, m)
+	if a := p.Of(m.Flights[3]); !a.Reserve || a.DepDelay != 90 || a.Kept != "" {
 		t.Fatalf("reserves take UA22: %+v", a)
 	}
-	if a := p.Of(m.Flights[4]); a.Duty != 1 || a.DutyOn("N2") != "N1" || a.LateAircraft != 60 || a.Cancelled {
-		t.Fatalf("UA23 is in duty 1 of N1 and waits 60 minutes for its aircraft: %+v", a)
+	if a := p.Of(m.Flights[4]); a.Duty != 1 || a.DutyOn("N2") != "N1" || a.LateAircraft != 75 || a.Cancelled {
+		t.Fatalf("UA23 is in duty 1 of N1 and waits 75 minutes for its aircraft: %+v", a)
 	}
 	check := func(when string) {
 		t.Helper()
@@ -216,8 +250,8 @@ func TestACalloutOnTheOtherAircraftIsMadeAgain(t *testing.T) {
 		}
 		ds := r.duties["UA/N1/1"]
 		block, length := dutySpan(ds.actual)
-		if block != 150*time.Minute || length != 255*time.Minute || !ds.actual.Report.Equal(day.Add(12*time.Hour+15*time.Minute)) {
-			t.Errorf("%s: the roster has the duty as %s of flight and %s of duty from %s, want 2h30m and 4h15m from 1215", when, block, length, ds.actual.Report.Format("1504"))
+		if block != 405*time.Minute || length != 510*time.Minute || !ds.actual.Report.Equal(day.Add(12*time.Hour+15*time.Minute)) {
+			t.Errorf("%s: the roster has the duty as %s of flight and %s of duty from %s, want 6h45m and 8h30m from 1215", when, block, length, ds.actual.Report.Format("1504"))
 		}
 	}
 	check("as built")

@@ -97,6 +97,17 @@ type Staff interface {
 	// Unassign lets the crew of a ferry's own duty go back on call: the
 	// ferry is worked again, or does not fly.
 	Unassign(d DutyRef)
+	// Could is the verdict that Check has for the duty, and the roster
+	// keeps nothing of it: no record, and no member that cannot fly. The
+	// members are those who fly the duty after d.Relief callouts, whatever
+	// callouts came after. The plan asks it for a crew that could keep its
+	// aircraft, before it decides (keep, in pairing.go).
+	Could(d DutyRef) crew.Verdict
+	// Flown gives the roster the duty as its crew has flown it, for the
+	// member's record of the day. The plan says it when a crew keeps its
+	// aircraft and the legs that it was to fly on another are no longer
+	// its legs.
+	Flown(d DutyRef)
 }
 
 // DutyRef is one duty as the plan hands it to the roster.
@@ -349,5 +360,6 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	p.checks, p.night, p.maint = fresh.checks, fresh.night, fresh.maint
 	p.gr, p.dirty, p.noAirports, p.nights = fresh.gr, false, fresh.noAirports, fresh.nights
 	p.hand, p.seen, p.stale = fresh.hand, fresh.seen, fresh.stale
+	p.forced, p.followDrops = fresh.forced, p.followDrops+fresh.followDrops
 	p.mu.Unlock()
 }

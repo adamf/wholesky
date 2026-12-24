@@ -21,6 +21,24 @@ type crewStaff struct {
 	unstaffed string
 	asked     []askedReserve
 	kept      map[string][]int
+	// table says each duty that illegal does not name has the limits of
+	// Table A and Table B of 14 CFR Part 117.
+	table bool
+}
+
+// noStay is a roster in which the crew that came in on N2 cannot fly
+// UA22: it is over a limit with that leg. That crew does not keep its
+// aircraft, and UA22 has what a late crew or an absent crew does to a leg
+// with no such crew. Each other duty has the limits of Table A and Table
+// B. reserves says a reserve answers at each station.
+func noStay(reserves bool) *crewStaff {
+	return &crewStaff{table: true, answer: func(DutyRef) bool { return reserves },
+		illegal: func(d DutyRef) bool { return d.ID() == "UA/N2/1" && d.Keys[len(d.Keys)-1] == "UA22/ORD" }}
+}
+
+// waitPlan is a day of the world of the crews with the roster noStay.
+func waitPlan(m *world.Manifest, own Own, reserves bool) *Plan {
+	return BuildWith(m, testDay, own, Options{Calm: true, NoAirports: true, Staff: noStay(reserves)})
 }
 
 type askedReserve struct {
@@ -36,8 +54,16 @@ func (s *crewStaff) Assign(d DutyRef) (bool, string) {
 }
 
 func (s *crewStaff) Check(d DutyRef) crew.Verdict {
-	if s.illegal != nil && s.illegal(d) {
+	s.checked = append(s.checked, d)
+	return s.Could(d)
+}
+
+func (s *crewStaff) Could(d DutyRef) crew.Verdict {
+	switch {
+	case s.illegal != nil && s.illegal(d):
 		return crew.Verdict{Reason: "over a limit"}
+	case s.table:
+		return d.Duty.Check()
 	}
 	return crew.Verdict{Legal: true}
 }
@@ -111,13 +137,18 @@ func TestAReserveForALateCrewThatCannotFly(t *testing.T) {
 	}
 }
 
-// A duty that the roster has no crew for has no crew on either aircraft.
-// The roster names nobody for duty 1 of N1. UA11 is cancelled for crew,
-// and so is UA22 on the other aircraft, with the roster's reason. UA21
-// flies. N1 stays at Boston, and UA12 has no aircraft.
+// A duty that the roster has no crew for has no crew on either aircraft,
+// where the crew that came in on the other aircraft cannot keep it. The
+// roster names nobody for duty 1 of N1, and the crew of N2 cannot fly
+// UA22. UA11 is cancelled for crew, and so is UA22 on the other aircraft,
+// with the roster's reason. UA21 flies. N1 stays at Boston, and UA12 has
+// no aircraft. Until 24 December 2026 this was so for each such duty:
+// see TestTheCrewAtTheStationKeepsItsAircraft for the crew that can fly.
 func TestADutyWithNoCrewHasNoneOnEitherAircraft(t *testing.T) {
 	m := crewWorld("ORD")
-	p := BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true, Staff: &crewStaff{unstaffed: "UA/N1/1"}})
+	s := noStay(true)
+	s.unstaffed = "UA/N1/1"
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true, Staff: s})
 	got := fates(p, m)
 	for _, n := range []string{"11", "22"} {
 		if a := got[n]; !a.ForCrew() || a.Reason != "crew: no legal captain at ORD for the 0800 duty" || a.Code != "A" {
@@ -201,10 +232,11 @@ func TestACalloutOnTheFirstAircraftStands(t *testing.T) {
 
 // A crew whose flight lands at another airport does not come. A night
 // rule sends UA11 to Milwaukee. N1 is there, and so is its crew: UA12 has
-// no aircraft and UA22 has no crew.
+// no aircraft and UA22 has no crew. The crew that came in on N2 cannot
+// fly UA22 in this test (noStay), and no reserve answers.
 func TestACrewThatLandsAtAnotherAirportDoesNotCome(t *testing.T) {
 	m := crewWorld("DEN")
-	p := crewPlan(m, onTime)
+	p := waitPlan(m, onTime, false)
 	p.Update(m.Flights[0], func(pf *Flight) { pf.Divert, pf.CurfewAt = "MKE", "ORD" })
 	changed := p.Replan(m, "UA", "N1", -1)
 	if got := numbers(changed); got != "12 22" {
