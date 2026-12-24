@@ -294,11 +294,12 @@ conditions.
 - No more flights are cancelled or late than before.
 
 The plan tries first the aircraft that can fly 2 days more. An aircraft
-that can itself fly the next day takes the night of such an aircraft
-only: it takes no night from one that is as near its limit. The other
-would then be due, and would take the night back when the desk next
-looked. An aircraft on its last day takes the night of any aircraft
-that can fly the next day.
+that can itself fly the next day takes no night from an aircraft that
+the swap leaves 1 day from its limit. The other would then be due, and
+would take the night back when the desk next looked. The plan looks at
+the other aircraft as the swap leaves it: the day can have a check for
+it that the swap takes. An aircraft on its last day takes the night of
+any aircraft that can fly the next day.
 
 **The names stay with the lines.** After a swap each aircraft flies the
 line that it ended, under the name that the schedule gives that line.

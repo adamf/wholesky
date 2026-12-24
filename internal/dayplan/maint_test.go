@@ -323,6 +323,9 @@ func TestASwapTakesAnAircraftToItsCheck(t *testing.T) {
 // 2 days more. With N2 at 3 days and N1 at 2, N2 is on its last day and
 // takes the night: N1 can fly the next day, and the desk finds it a check
 // then.
+//
+// The plan looks at the other aircraft as the swap leaves it, and not as
+// the day had it: the last part of the test.
 func TestAnAircraftTakesNoNightFromOneAsNearItsLimit(t *testing.T) {
 	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
 		leg738("0001", "ORD", "BOS", 13*60, 15*60, "N1"),
@@ -373,6 +376,29 @@ func TestAnAircraftTakesNoNightFromOneAsNearItsLimit(t *testing.T) {
 	}
 	if c, want := checkOfTail(t, p, m, "N1"), (Check{Tail: "N1", Days: 2, Left: 1}); c != want {
 		t.Fatalf("the check of N1 after that swap is %+v, want %+v", c, want)
+	}
+
+	// The day can have a check for the other aircraft that the swap takes.
+	// In the world of the first tests N1 is back at Chicago at 1200, and
+	// has its check there in the day. It came to Chicago at 0140 and had
+	// none in the night: it has flown 2 days, and by the plan of the day
+	// it can fly 3 days more. With the legs of N2 it ends the day at
+	// Denver with no check and 3 days flown, and it is due at once. N2 can
+	// fly the next day, and the plan keeps no such swap.
+	m = checkWorld()
+	day := Options{Calm: true, Checks: map[string]CheckState{
+		"UA/N1": {Days: 2, Since: 100},
+		"UA/N2": {Days: 2, Since: 15*60 - 24*60},
+	}}
+	p = BuildWith(m, testDay, onTime, day)
+	if c, want := checkOfTail(t, p, m, "N1"), (Check{Tail: "N1", Left: 3, Done: "ORD", Tonight: "ORD"}); c != want {
+		t.Fatalf("the check of N1, which has its check in the day, is %+v, want %+v", c, want)
+	}
+	if r, _, ok := p.RouteToCheck(m, "UA", "N2", 0, true); ok {
+		t.Fatalf("N2 can fly the next day, and took the check of N1, which is then due: %+v", r)
+	}
+	if a, b := p.Aircraft(m.Flights[1]), p.Aircraft(m.Flights[3]); a != "N1" || b != "N2" {
+		t.Fatalf("a swap that the plan did not keep is in the day: UA2 by %s, UA12 by %s", a, b)
 	}
 }
 

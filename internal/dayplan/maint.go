@@ -558,16 +558,6 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 		if o.Tail == tail || o.Type != mine.Type || c.Left < 1 {
 			continue
 		}
-		// An aircraft that can fly the next day takes no night from one
-		// that is as near its limit. The other would then be due, and
-		// would take the night back when the desk next looks: on 24
-		// December 2026 a world on the recorded day had 2 aircraft of
-		// United take 1 night at Los Angeles from each other each hour.
-		// The aircraft waits a day, and then takes the night of any
-		// aircraft that can fly the day after.
-		if state[tail].Left >= 1 && c.Left < RouteAhead {
-			continue
-		}
 		theirs := stands(o)
 		// The night that the aircraft has when it ends the day of the other.
 		last := theirs[len(theirs)-1]
@@ -628,17 +618,29 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 		if _, err := p.swap(m, carrier, tail, t.with, now, t.from); err != nil {
 			continue
 		}
-		night, spare := "", false
+		night, spare, again := "", false, false
 		for lk := range group {
 			switch n := p.night[lk]; n.Tail {
 			case tail:
 				night = n.Check
 			case t.with:
 				spare = n.Check != "" || n.Days < CheckDays
+				// again says the other aircraft then ends the day 1 day
+				// from its limit or at it. Its days before the swap do
+				// not say so when the day had a check for it that the
+				// swap takes.
+				again = CheckDays-n.Days < RouteAhead
 			}
 		}
 		cancelled, delay := cost()
-		good := night != "" && spare && cancelled <= wasCancelled && delay <= wasDelay
+		// An aircraft that can fly the next day takes no night from one
+		// that the swap leaves as near its limit. The other would then be
+		// due, and would take the night back when the desk next looks: on
+		// 24 December 2026 a world on the recorded day had 2 aircraft of
+		// United take 1 night from each other each hour. The aircraft
+		// waits a day, and on its last day it takes the night of any
+		// aircraft that can fly the day after.
+		good := night != "" && spare && (!again || state[tail].Left < 1) && cancelled <= wasCancelled && delay <= wasDelay
 		if !good || !keep {
 			p.swap(m, carrier, tail, t.with, now, t.from) //nolint:errcheck
 		}
