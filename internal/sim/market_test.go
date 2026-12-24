@@ -276,6 +276,40 @@ func TestLedgerIsRecountedFromADatabase(t *testing.T) {
 			Pricing:    &pnr.Pricing{Currency: "USD", Base: 12300, Taxes: 2000, Total: 14300, Passengers: []pnr.PassengerPricing{{Ref: 1, Segments: []int64{12300}, Taxes: 2000, Total: 14300}}}}
 	}
 	first, second := sale("LIVE01"), sale("LIVE02")
+	// Some of the fill's bookings are as new as the count: the fill gives
+	// its bookings times of creation on the days before the flight, and a
+	// few fall in the minutes in which a count runs. 20 that a
+	// distribution system sold are given this minute. They are not sales
+	// in the making, and the count has them.
+	systems := map[string]bool{}
+	for _, g := range s.GDSes {
+		systems[g.Designator] = true
+	}
+	now, aged := time.Now(), 0
+	for _, tn := range s.Tenants {
+		mem, ok := tn.Store.(*store.Mem)
+		if !ok {
+			continue
+		}
+		var young []*pnr.PNR
+		mem.ExportPNRs(ctx, func(r *pnr.PNR) error { //nolint:errcheck
+			if aged+len(young) < 20 && r.Pricing != nil && r.Status != pnr.StatusCancelled && len(r.Locators) > 0 && systems[r.Locators[0].Owner] {
+				c := *r
+				c.CreatedAt = now
+				young = append(young, &c)
+			}
+			return nil
+		})
+		for _, r := range young {
+			if err := mem.UpdatePNR(ctx, r, r.Version, nil); err != nil {
+				t.Fatal(err)
+			}
+		}
+		aged += len(young)
+	}
+	if aged != 20 {
+		t.Fatalf("%d bookings that a distribution system sold were given this minute, want 20", aged)
+	}
 	// The same books in the store of a carrier on a database: a split
 	// store, with the records in one store and the messages in another.
 	// The ledger reads it in one aggregate and then record by record.

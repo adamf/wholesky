@@ -1386,9 +1386,30 @@ func (s *Sim) recountLedger(ctx context.Context, books []slowBook, coarse []stor
 	young := func(r *pnr.PNR) bool {
 		return r.CreatedAt.After(began.Add(-time.Minute)) && r.CreatedAt.Before(time.Now().Add(time.Minute))
 	}
-	here := map[string]bool{}
+	here := map[string]store.Store{}
 	for _, g := range s.GDSes {
-		here[g.Designator] = true
+		here[g.Designator] = g.Store
+	}
+	// sells says a distribution system on this machine has the sale
+	// priced in its own book. The ledger records such a sale from the
+	// system's copy: now, or in a moment for a sale that is being made.
+	// A young record whose system has no priced copy is not a sale in
+	// the making, and nobody else counts it. Until 24 December 2026 the
+	// count left out every young record that a system sold. The fill
+	// gives its bookings times of creation on the days before the
+	// flight, and some fall in the minutes of a count: at most hours of
+	// a day a count lost 1 to 3 of 103,000 tickets.
+	sells := func(r *pnr.PNR) bool {
+		for _, l := range r.Locators {
+			st := here[l.Owner]
+			if st == nil {
+				continue
+			}
+			if g, err := st.GetPNR(ctx, l.Value); err == nil && g != nil && g.Pricing != nil && g.Status != pnr.StatusCancelled {
+				return true
+			}
+		}
+		return false
 	}
 	// The carriers' books first: a sale a carrier holds priced is not
 	// counted again from its distribution system's copy.
@@ -1409,7 +1430,7 @@ func (s *Sim) recountLedger(ctx context.Context, books []slowBook, coarse []stor
 			}
 			system := false
 			for _, l := range r.Locators {
-				if here[l.Owner] {
+				if here[l.Owner] != nil {
 					system = true
 					if s.Ledger.Holds(l.Value) {
 						return nil // recorded from the system's copy
@@ -1417,7 +1438,7 @@ func (s *Sim) recountLedger(ctx context.Context, books []slowBook, coarse []stor
 				}
 			}
 			switch {
-			case young(r) && system:
+			case young(r) && system && sells(r):
 				return nil // the system's copy is the one that counts
 			case young(r):
 				exact.Record(r)

@@ -558,6 +558,18 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   report. A world that was started at 15:00 held a 06:00 duty to the
   limits of a 21:00 one, and no 2 runs cancelled the same flights. The
   day now begins at 00:00.
+- **A recount of the ledger lost a few bookings of the fill.** After a
+  restart on a database the ledger counts the books record by record.
+  It took a record that was made in the 2 minutes around its own start
+  for a sale in the making, and left the carrier's copy out when a
+  distribution system had sold it. The fill gives its bookings times of
+  creation on the days before the flight, and a few fall in those 2
+  minutes. On 24 December 2026 a count lost 3 tickets of 103,000 at
+  01:05 UTC and 1 at 01:17. The count now leaves the carrier's copy out
+  only when the distribution system has the sale priced in its own
+  book. The defect showed when the day of a synthetic world began at
+  midnight: before that, no booking of the fill had the time of day of
+  the count.
 
 ## Open: the day and its clock
 
@@ -684,15 +696,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: money
 
-- **A recount of the ledger can lose a few bookings of the fill.** The
-  recount takes a record that was made in the 2 minutes around its own
-  start for a sale that the world made while it ran, and leaves the
-  carrier's copy out when a distribution system sold it
-  (`recountLedger`). The fill gives its bookings times of creation on
-  the days before the flight, and at some minutes of a day a few of
-  them fall in those 2 minutes. Seen on 24 December 2026:
-  `TestLedgerIsRecountedFromADatabase` lost 3 tickets of 103,000 at
-  01:05 UTC and 1 at 01:17, and none at 01:11 and 01:13.
 - **A day's revenue is counted before its flights fly.** The scorecard
   has the fares of every booking for the day from 00:00, and the costs
   of the flights flown so far. Early in the day nearly all the revenue
