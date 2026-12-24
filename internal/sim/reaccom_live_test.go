@@ -252,6 +252,13 @@ func TestADistributionSystemsBookingGoesTheSameWays(t *testing.T) {
 // and BA0100 still counts 5 seats sold. Then the seat allows any carrier
 // for the flight: BA asks LH for 4 seats on LH0902 over the link, LH
 // confirms them from its own inventory, and BA0100 counts 1.
+//
+// Nobody has a contact, and each party answers at the airport
+// (host/notices.go). The numbers of the bookings for their answers are
+// 0.4265, 0.6665, 0.9065, 0.1465 for the 1, and 0.8675 for the 2 in J: 4
+// parties accept, and the 1 asks for another flight than BA0400. The
+// engine finds it no other way to XCC, and it keeps BA0400. Until 24
+// December 2026 no party answered.
 func TestTheCarrierMovesThePassengersOfItsOwnBook(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -315,17 +322,8 @@ func TestTheCarrierMovesThePassengersOfItsOwnBook(t *testing.T) {
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
 		t.Fatal(err)
 	}
-	pass := func(n int) host.Reaccommodated {
-		t.Helper()
-		for wait := time.Now().Add(30 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
-			if r, ok := ba.ReaccommodationOf(dead); ok && r.Passes == n && !r.Working {
-				return r
-			}
-		}
-		r, _ := ba.ReaccommodationOf(dead)
-		t.Fatalf("pass %d over BA0100 did not end: %+v", n, r)
-		return r
-	}
+	// Each party is at the airport when the pass has ended, and answers.
+	pass := func(n int) host.Reaccommodated { return passOver(t, ba, dead, n) }
 	r := pass(1)
 	if r.Bookings != 6 || r.Seats != 14 || r.Elsewhere != 1 || r.Moved != 10 || r.Left != 4 || r.Policy != host.ReaccomPartners ||
 		r.ByKind[kindOwn] != 3 || r.ByKind[kindConnection] != 7 || len(r.ByKind) != 2 {
@@ -333,6 +331,9 @@ func TestTheCarrierMovesThePassengersOfItsOwnBook(t *testing.T) {
 	}
 	if len(r.List) != 6 || r.List[0].Locator != "PAX005" || r.List[0].Left == "" || r.List[0].Seats != 4 {
 		t.Errorf("the list begins with %+v, want the 4 who are left", r.List)
+	}
+	if got, want := counts(r.Answers), "accepted=4 another flight: none, keeps the flight=1"; got != want || r.Refunded != 0 || r.ToAnswer != 0 {
+		t.Errorf("the answers at the airport are %q, with %d refunded and %d still to answer\nwant %q, 0 and 0", got, r.Refunded, r.ToAnswer, want)
 	}
 	if n := s.Rebooked.Load(); n != 5 {
 		t.Errorf("the world counts %d bookings moved, want 5", n)
@@ -446,10 +447,14 @@ func TestTheCarrierMovesThePassengersOfItsOwnBook(t *testing.T) {
 //
 // The bookings of a filled day have contacts, and the carrier tells its
 // passengers at once (notices_test.go). Since 24 December 2026 a party
-// that is told of its new flight can ask for the money back. Such a
-// booking holds no flight and has no open coupon. Before that day every
-// booking of the list was moved or left, and the test held each list to
-// that.
+// with a new flight can ask for the money back, and each such party
+// answers: when it is told, or at the airport when it was not told. The
+// test has each party at the airport before it reads the lists. A booking
+// with the money back is not on the cancelled flight, and each coupon
+// that it has open is for a flight that it still holds: the refund is of
+// the cancelled leg, and not of a leg that the booking keeps. Before that
+// day every booking of the list was moved or left, and the test held each
+// list to that.
 func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 	if raceEnabled {
 		t.Skip("a filled world and 1,175 passengers moved: the 2 tests of the world worked by hand run the same code under the race detector")
@@ -519,8 +524,22 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 			}
 		}
 	}
+	// Each party that was not told comes to the airport, and answers.
+	tn.AtTheAirport(24 * 60)
+	for wait := time.Now().Add(2 * time.Minute); ; time.Sleep(50 * time.Millisecond) {
+		busy := false
+		for _, r := range tn.Reaccommodation(false) {
+			busy = busy || r.Working
+		}
+		if !busy {
+			break
+		}
+		if time.Now().After(wait) {
+			t.Fatalf("the answers at the airport did not end: %+v", tn.Reaccommodation(false))
+		}
+	}
 	wire := strings.ToUpper(day.Format("02Jan"))
-	seats, moved, left, refunded, told := 0, 0, 0, 0, 0
+	seats, moved, left, refunded, told, atAirport := 0, 0, 0, 0, 0, 0
 	reissues := int64(0)
 	kinds := map[string]int{}
 	for _, f := range dead {
@@ -572,17 +591,26 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 			}
 			switch {
 			case m.Refunded:
-				// A party that asked for the money back: no flight, and no
-				// coupon that is still to be flown.
-				if m.Left != "" || m.Answer != host.AnswerRefund || !m.Told || holding != 0 || open != 0 {
-					t.Errorf("%s of %s has the money back: left %q, answer %q, told %v, and it holds %d flights with %d open coupons", m.Locator, r.Flight, m.Left, m.Answer, m.Told, holding, open)
+				// A party that asked for the money back: each coupon that is
+				// still to be flown is for a flight that it holds. A booking
+				// that holds no flight has no open coupon.
+				if m.Left != "" || m.Answer != host.AnswerRefund || stale != 0 || (holding == 0 && open != 0) {
+					t.Errorf("%s of %s has the money back: left %q, answer %q, and it holds %d flights with %d open coupons, %d of them for a flight that it does not hold", m.Locator, r.Flight, m.Left, m.Answer, holding, open, stale)
 				}
 			case m.Left == "" && (!m.Reissued || open == 0 || stale != 0):
 				t.Errorf("%s of %s was moved: the list says reissued %v, and its tickets have %d open coupons, %d of them for a flight that it does not hold", m.Locator, r.Flight, m.Reissued, open, stale)
 			}
-			// A party that was not told has no answer.
-			if !m.Told && m.Answer != "" {
-				t.Errorf("%s of %s was not told and answers %q", m.Locator, r.Flight, m.Answer)
+			// A party with new flights has answered, unless it no longer
+			// holds them: a party that the next cancellation moved on
+			// answers for that flight. A party that is left has no answer.
+			if m.Left != "" && m.Answer != "" {
+				t.Errorf("%s of %s is left and answers %q", m.Locator, r.Flight, m.Answer)
+			}
+			if m.Left == "" && m.Answer == "" && (m.Told || m.AnswersAt != 0) {
+				t.Errorf("%s of %s has new flights and no answer: %+v", m.Locator, r.Flight, m)
+			}
+			if m.Left == "" && !m.Told && m.Answer != "" {
+				atAirport++
 			}
 			if m.Reissued {
 				reissues++
@@ -594,6 +622,9 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 	}
 	if told == 0 || refunded == 0 {
 		t.Errorf("of %d passengers %d were told and %d asked for the money back: the day's bookings have no contacts", seats, told, refunded)
+	}
+	if atAirport == 0 {
+		t.Errorf("of %d passengers no party that was not told answered at the airport", seats)
 	}
 	if n := s.Exchanged.Load(); n != reissues || n == 0 {
 		t.Errorf("the world counts %d reissues, and the lists have %d bookings whose tickets were reissued", n, reissues)

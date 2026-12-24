@@ -286,7 +286,7 @@ async function told() {
   const r = await fetch("/carrier/" + CODE + "/reaccom"); if (!r.ok) { $("told").textContent = "this world moves no passengers for " + CODE; return; }
   const v = await r.json(), n = v.notices || {};
   const kv = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, x]) => x + " " + k).join(", ") || "none";
-  $("told").textContent = "The carrier tells them: " + (n.policy || "nobody") + ". Notices sent: " + kv(n.sent) + ". Of: " + kv(n.by_kind) + ". Not reached: " + kv(n.not_reached) + ". " + (v.told || 0) + " passengers of cancelled flights were told, " + (v.home || 0) + " before they left for the airport. Answers: " + kv(n.answers) + ". " + (v.refunded || 0) + " asked for the money back: " + money(v.refund_asked || 0) + ". The tell lever of operations control sets the policy.";
+  $("told").textContent = "The carrier tells them: " + (n.policy || "nobody") + ". Notices sent, 1 for each contact: " + kv(n.sent) + ". Of: " + kv(n.by_kind) + ". For " + (n.passengers || 0) + " passengers. Not reached: " + kv(n.not_reached) + ". " + (v.told || 0) + " passengers of cancelled flights were told, " + (v.home || 0) + " before they left home. Answers: " + kv(n.answers) + ". " + (v.to_answer || 0) + " were not told and answer at the airport. " + (v.refunded || 0) + " asked for the money back: " + money(v.refund_asked || 0) + ". The tell lever of operations control sets the policy.";
 }
 state(); setInterval(state, 10000);
 told(); setInterval(told, 10000);

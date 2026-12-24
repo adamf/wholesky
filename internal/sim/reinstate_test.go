@@ -216,8 +216,10 @@ func TestACancelledFlightIsPutBack(t *testing.T) {
 	if got := holds(t, ba, "PAX003"); got != "BA0100/"+strings.ToUpper(day.Format("02Jan"))+" HK5" {
 		t.Errorf("the 5 who were left hold %q, want their seats on BA0100", got)
 	}
-	if got := holds(t, ba, "PAX004"); !strings.HasPrefix(got, "BA0102/") {
-		t.Errorf("the 1 who was moved holds %q, want the seat on BA0102", got)
+	// The 1 was moved to BA0102, and asked at the airport for another
+	// flight (bookCancelledDay): it is over the hub, and stays there.
+	if got := holds(t, ba, "PAX004"); !strings.HasPrefix(got, "BA0202/") || !strings.Contains(got, " BA0304/") {
+		t.Errorf("the 1 who was moved holds %q, want the seats on BA0202 and BA0304", got)
 	}
 	if inv := soldOn(ba, dead, day); inv != 6 {
 		t.Errorf("BA0100 has %d seats sold, want 6", inv)

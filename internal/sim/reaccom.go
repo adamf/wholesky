@@ -578,9 +578,11 @@ func (s *Sim) cancelledFlight(f world.Flight, booked int) (had, home int, refund
 //     and the list does not say where it went. A quarter of its share is
 //     refunded, as for a flight with no list. A booking that no pass has
 //     reached yet is charged the same.
-//   - A passenger who was moved, was told, and asked for the money back
-//     has the fare back in full, as one who is left. The carrier does not
-//     pay another carrier for a seat that the passenger gave up.
+//   - A passenger who was moved and asked for the money back has the
+//     fare of the cancelled leg back in full, as one who is left. The
+//     carrier does not pay another carrier for a seat that the passenger
+//     gave up. A passenger asks when a notice has the new flight, or at
+//     the airport when no notice came (host/notices.go).
 //
 // charge is the service charge for a carrier that flies, in hundredths of
 // a percent.
@@ -608,8 +610,8 @@ func faresByList(fares int64, r host.Reaccommodated, charge func(flown string) i
 
 // refundsAsked is the fares that the passengers of a cancelled flight
 // have back because they asked: the share of the flight's fares of the
-// seats of the parties that were moved, were told, and asked for the
-// money back.
+// seats of the parties that were moved and asked for the money back. It
+// is of the cancelled leg, and of no other leg of a booking.
 func refundsAsked(fares int64, r host.Reaccommodated) int64 {
 	total := r.Seats + r.Elsewhere
 	if total <= 0 {
@@ -655,7 +657,10 @@ func (s *Sim) reaccommodated(code string, r host.Reaccommodated, pass []host.Mov
 	// What the passengers were told, and what those with a new flight
 	// answered.
 	if r.Told > 0 {
-		text += fmt.Sprintf("; %d were told, %d of them before they left for the airport", r.Told, r.Home)
+		text += fmt.Sprintf("; %d were told, %d of them before they left home", r.Told, r.Home)
+	}
+	if r.ToAnswer > 0 {
+		text += fmt.Sprintf("; %d were not told and answer at the airport", r.ToAnswer)
 	}
 	if len(r.Answers) > 0 {
 		text += "; answers: " + kindsText(r.Answers)
@@ -666,7 +671,7 @@ func (s *Sim) reaccommodated(code string, r host.Reaccommodated, pass []host.Mov
 	// working says that a party of the pass asked for another flight, and
 	// is still to be tried.
 	s.Airline.Emit(code, "incident", text, map[string]any{"flight": r.Flight, "board": r.Board, "moved": r.Moved, "left": r.Left, "policy": r.Policy,
-		"told": r.Told, "home": r.Home, "refunded": r.Refunded, "working": r.Working})
+		"told": r.Told, "home": r.Home, "to_answer": r.ToAnswer, "refunded": r.Refunded, "working": r.Working})
 }
 
 // shortFlight is a flight number without the zeros that fill it out.
@@ -727,18 +732,20 @@ type reaccomView struct {
 	// and by kind, the passengers whom it could not reach and why, and
 	// what the passengers answered. Told is the passengers of the
 	// cancelled flights whom a notice reached, and Home those of them who
-	// were told before they left for the airport. Refunded is the
-	// passengers who asked for the money back, and RefundAsked the fares
-	// that they have back, in cents.
+	// were told before they left home. ToAnswer is the passengers with a
+	// new flight who were not told and have not been to the airport yet.
+	// Refunded is the passengers who asked for the money back, and
+	// RefundAsked the fares that they have back, in cents.
 	Notices     host.Notices          `json:"notices"`
 	Told        int                   `json:"told"`
 	Home        int                   `json:"home"`
+	ToAnswer    int                   `json:"to_answer"`
 	Refunded    int                   `json:"refunded"`
 	RefundAsked int64                 `json:"refund_asked"`
 	Flights     []host.Reaccommodated `json:"flights"`
 }
 
-const reaccomMeaning = "own: the carrier's own flights, direct or over a connection, today or tomorrow. partners: and its joint venture, codeshare and alliance partners. any: and every other carrier. A booking that a distribution system holds is moved by that system and is counted in elsewhere. left is the passengers still on the cancelled flight. notices is what the carrier told its passengers: sent by channel, not_reached by reason, and answers by kind. The policy of the notices is at once (the passengers hear of a cancellation when the airport does), with the flight (they hear when they have a new flight, or when none is found) or nobody. told is the passengers of cancelled flights whom a notice reached, and home those who were told before they left for the airport: the agents at the airport do not rebook them. A passenger who is told of a new flight accepts it, asks for another flight, or asks for the money back: refunded is those passengers and refund_asked their fares in cents, which are on the scorecard's line refunds."
+const reaccomMeaning = "own: the carrier's own flights, direct or over a connection, today or tomorrow. partners: and its joint venture, codeshare and alliance partners. any: and every other carrier. A booking that a distribution system holds is moved by that system and is counted in elsewhere. left is the passengers still on the cancelled flight. notices is what the carrier told its passengers: sent by channel (1 notice for each contact of a booking), passengers whom the notices were for, not_reached by reason, and answers by kind. The policy of the notices is at once (the passengers hear of a cancellation when the airport does), with the flight (they hear when they have a new flight, or when none is found) or nobody. told is the passengers of cancelled flights whom a notice reached, and home those who were told before they left home: the agents at the airport do not rebook them, and they are owed no meal. A passenger with a new flight accepts it, asks for another flight, or asks for the money back, whether the passenger was told or not: refunded is those passengers and refund_asked their fares of the cancelled leg in cents, which are on the scorecard's line refunds. A passenger who was told answers at once. A passenger who was not told answers at the airport, and holds the new seats until then: to_answer is those passengers."
 
 // Reaccommodation implements airline.Passengers: the carrier's cancelled
 // flights and their passengers, or one flight with each booking.
@@ -766,6 +773,7 @@ func (w seatWorld) Reaccommodation(carrier, flight, board string) (any, bool) {
 	for _, r := range v.Flights {
 		v.Told += r.Told
 		v.Home += r.Home
+		v.ToAnswer += r.ToAnswer
 		v.Refunded += r.Refunded
 		if f, ok := w.findFlight(code, r.Flight, r.Board); ok {
 			v.RefundAsked += refundsAsked(s.legRevenue(f), r)

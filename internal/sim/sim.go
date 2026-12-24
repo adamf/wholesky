@@ -2203,6 +2203,9 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 			// cancellation it announces) to the node.
 			external := s.External(code)
 			if !external {
+				// The parties of cancelled flights that were not told, and
+				// are at the airport by now, answer (host/notices.go).
+				t.AtTheAirport(cur)
 				s.flyFerries(ctx, t, code, day, prev, cur)
 			}
 			for _, f := range s.Flights[code] {

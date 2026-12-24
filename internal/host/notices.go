@@ -3,10 +3,11 @@ package host
 // The carrier tells its passengers, and the passengers answer.
 //
 // Until 24 December 2026 the carrier moved the passengers of a cancelled
-// flight and told nobody. Each passenger found out at the airport. The
-// carrier now tells them, with jetway's notices (pkg/notify): 1 notice for
-// each passenger whose booking has a contact (an SSR CTCE or an SSR CTCM),
-// by text message or by e-mail. It tells them of a cancellation, of the
+// flight and told nobody. Each passenger found out at the airport, and
+// took the flight that the agent gave. The carrier now tells them, with
+// jetway's notices (pkg/notify): 1 notice for each contact of a booking
+// (an SSR CTCE or an SSR CTCM), by text message or by e-mail, with the
+// passengers whom it is for. It tells them of a cancellation, of the
 // flights that they are moved to, of a flight that is put back, and of
 // the new times of a delay that it announces.
 //
@@ -19,19 +20,30 @@ package host
 //
 // What a passenger does is made up, and each number here is the world's.
 //
-//   - A party that is told before it leaves for the airport does not come
-//     to the counter of the cancelled flight. The counter's own draw says
-//     when the party would be there (arrival), and the party leaves for
-//     the airport travelToAirport minutes before that. A party that
-//     connects off another flight is on its way and comes. A party that
-//     was not coming is at home whenever it is told.
-//   - A party that is told of its new flights accepts them, asks for
-//     another of the flights that the carrier's policy allows, or asks
-//     for the money back. A party asks for the money back more when the
-//     new flight is tomorrow, and more when it was told of the
-//     cancellation before it had a flight.
-//   - A party that was not reached finds out at the airport and takes the
-//     flight that the agent gives it, as every party did before.
+//   - A party with new flights accepts them, asks for another of the
+//     flights that the carrier's policy allows, or asks for the money
+//     back. A party asks for the money back more when the new flight is
+//     tomorrow. The shares are the same for a party that was told and for
+//     one that was not: the right to the money does not come from the
+//     notice.
+//   - A party that is told answers when it is told. A party that was not
+//     reached finds out at the airport and answers there: at the minute
+//     at which the counter's own draw has it at the counter of the
+//     cancelled flight (arrival), or at once when that minute has passed.
+//     Until then the carrier does not know that the party will not fly,
+//     and the party holds its new seats.
+//   - A party that is told before it leaves home waits at home. It does
+//     not come to the counter of the cancelled flight, an agent does not
+//     rebook it there, and the carrier owes it no meal (internal/rights).
+//     The party leaves for the airport travelToAirport minutes before the
+//     minute of the counter's draw. A party that connects off another
+//     flight, or whose booking has a flight before the cancelled one, is
+//     on its way and comes. A party that was not coming is at home
+//     whenever it is told.
+//
+// So what telling changes is where a party is when it answers, the work of
+// the agents, the care, and how soon the carrier knows who will not fly.
+// It does not change who asks for the money back.
 //
 // The right to the money. A passenger whose flight is cancelled may have
 // the fare back in place of another flight. In the United States 14 CFR
@@ -39,8 +51,10 @@ package host
 // in Europe Article 5(1)(a) of Regulation (EC) 261/2004 gives the choice
 // of Article 8(1)(a). Where neither rule is in force the world takes the
 // carrier's own conditions to give the same choice: that is the world's
-// assumption, and internal/rights has it. So each party that is told of a
-// new flight may ask.
+// assumption, and internal/rights has it. So each party with a new flight
+// may ask. The refund is of the cancelled leg: the coupons of the flights
+// that the party was moved to in its place. The coupon of a leg that the
+// party flew before, or keeps for later, is not refunded.
 
 import (
 	"context"
@@ -89,19 +103,14 @@ const (
 	// new flight is tomorrow.
 	refundToday    = 0.08
 	refundTomorrow = 0.25
-	// refundCancelFirst is added for a party that was told of the
-	// cancellation before it had a flight: it has looked for another way.
-	refundCancelFirst = 0.06
 	// anotherShare is the share that asks for another flight.
 	anotherShare = 0.12
 )
 
 // heard is the first word that a booking had of a cancellation: the
-// minute of the day, and whether it was the cancellation alone, with no
-// flight yet.
+// minute of the day.
 type heard struct {
-	at          int
-	cancelFirst bool
+	at int
 }
 
 // noticeSink is where jetway's notifier hands the carrier's notices. The
@@ -128,7 +137,7 @@ func (s noticeSink) Deliver(_ context.Context, n notify.Notice) error {
 		return nil
 	}
 	if _, ok := fl.heard[n.Locator]; !ok {
-		fl.heard[n.Locator] = heard{at: at, cancelFirst: n.Kind == notify.Cancelled}
+		fl.heard[n.Locator] = heard{at: at}
 	}
 	return nil
 }
@@ -273,6 +282,16 @@ func (t *Tenant) tellReinstated(ctx context.Context, f world.Flight, day time.Ti
 // number h is at the counter: from 46 to 170.
 func counterAt(h int) int { return 46 + (h/100)%125 }
 
+// CounterMinute is the minute of the day at which a party is at the
+// counter of a flight, by the counter's own draw for the party. A party
+// that was not told of a cancellation finds out then. The draw is made
+// from the date of the flight, so a test of the world reads the minute
+// and does not assume it.
+func (t *Tenant) CounterMinute(locator, surname, class string, f world.Flight, day time.Time) int {
+	h, _, _, _ := t.drawn(party{key: locator + "/" + surname, lead: &dcs.Passenger{Class: class}}, f, day)
+	return f.DepMin - counterAt(h)
+}
+
 // stayedHome says a party that was told of a cancellation at a minute of
 // the day had not left for the airport. It reads the counter's own draw
 // for the party.
@@ -295,24 +314,21 @@ func AnswerDraw(locator string) float64 {
 	return (float64((hashOf(locator+"answer")/7)%1000) + 0.5) / 1000
 }
 
-// answerOf is what a party that is told of its new flights answers. The
-// party's own number decides, against the world's shares.
-func answerOf(locator string, tomorrow, cancelFirst bool) string {
-	return answerFor(AnswerDraw(locator), tomorrow, cancelFirst)
+// answerOf is what a party with new flights answers. The party's own
+// number decides, against the world's shares.
+func answerOf(locator string, tomorrow bool) string {
+	return answerFor(AnswerDraw(locator), tomorrow)
 }
 
 // answerFor is the answer of a party whose own number is u. The shares
-// are the world's: of 100 parties told of a new flight today, 8 ask for
-// the money back, 12 ask for another flight and 80 accept. 25 ask for the
-// money back when the new flight is tomorrow, and 6 more in each case
-// when the party was told of the cancellation before it had a flight.
-func answerFor(u float64, tomorrow, cancelFirst bool) string {
+// are the world's: of 100 parties with a new flight today, 8 ask for the
+// money back, 12 ask for another flight and 80 accept. 25 ask for the
+// money back when the new flight is tomorrow. They are the same for a
+// party that was told and for a party that finds out at the airport.
+func answerFor(u float64, tomorrow bool) string {
 	refund := refundToday
 	if tomorrow {
 		refund = refundTomorrow
-	}
-	if cancelFirst {
-		refund += refundCancelFirst
 	}
 	switch {
 	case u < refund:
@@ -323,21 +339,138 @@ func answerFor(u float64, tomorrow, cancelFirst bool) string {
 	return AnswerAccepted
 }
 
-// refundAsked gives a party its money back: the open coupons of its
-// tickets are refunded, and the seats that it was moved to are given up.
-// The world is told first, so that it counts the refund and not a
+// refundAsked gives a party its money back for the cancelled leg. The
+// refund is of the coupons of the flights that the party was moved to:
+// the pass reissued its tickets for them. The coupon of another leg stays
+// as it is: the world's doors lift no coupon, so the coupon of a leg that
+// the party flew before is open, and a refund of each open coupon would
+// pay that leg back too. The seats that the party was moved to are given
+// up. The world is told first, so that it counts the refund and not a
 // traveller who cancelled.
-func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, locator string, refs []int) {
+//
+// A booking with no ticket has no coupon to refund, and neither has one
+// whose tickets the pass could not reissue: the scorecard counts the
+// refund, and no document has it.
+func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, job reaccomJob) {
+	locator := job.again
 	if r.world.Refunded != nil {
 		r.world.Refunded(locator)
 	}
 	const why = "the flight was cancelled, and the passenger asked for the money back"
-	if _, err := t.Gateway.Refund(ctx, locator, gateway.RefundOptions{By: "passenger", Reason: why}); err != nil {
-		// A booking with no ticket has no coupon to refund.
+	if _, err := t.Gateway.Refund(ctx, locator, gateway.RefundOptions{By: "passenger", Reason: why, Segments: job.refs}); err != nil {
 		t.log.Debug("a passenger's refund was not recorded on a ticket", "locator", locator, "err", err)
 	}
-	if _, err := t.Gateway.Cancel(ctx, locator, gateway.CancelOptions{Segments: refs, By: "passenger", Reason: why}); err != nil {
+	if _, err := t.Gateway.Cancel(ctx, locator, gateway.CancelOptions{Segments: job.refs, By: "passenger", Reason: why}); err != nil {
 		t.log.Warn("a passenger who asked for the money back still holds the new flight", "locator", locator, "err", err)
+	}
+}
+
+// AtTheAirport is the world's minute of the day. Each party that was not
+// told of its cancelled flight, and is at the airport by that minute,
+// answers: the desk takes the answers in the order of the minutes, and
+// then of the locators.
+func (t *Tenant) AtTheAirport(minute int) {
+	r := t.desk()
+	if r == nil {
+		return
+	}
+	r.mu.Lock()
+	var due []reaccomJob
+	for _, fl := range r.flights {
+		for loc, w := range fl.waits {
+			if w.at <= minute {
+				due = append(due, w)
+				delete(fl.waits, loc)
+				fl.waiting++
+				fl.Working = true
+			}
+		}
+	}
+	sort.Slice(due, func(i, j int) bool {
+		if due[i].at != due[j].at {
+			return due[i].at < due[j].at
+		}
+		return due[i].again < due[j].again
+	})
+	r.jobs = append(r.jobs, due...)
+	start := len(due) > 0 && !r.running
+	if start {
+		r.running = true
+	}
+	r.mu.Unlock()
+	if start {
+		go t.workReaccom(r)
+	}
+}
+
+// endAnswer counts 1 answer of a flight's party as done, and changes the
+// party's line in the flight's record.
+func (r *reaccom) endAnswer(key, locator string, change func(m *Moved)) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	fl := r.flights[key]
+	if fl == nil {
+		return
+	}
+	fl.waiting--
+	fl.Working = fl.waiting > 0
+	if m, ok := fl.by[locator]; ok {
+		change(&m)
+		fl.by[locator] = m
+		fl.tally()
+	}
+}
+
+// answerAtAirport is the answer of a party that was not told, when it is
+// at the airport: it accepts its new flights, asks for another, or asks
+// for the money back, as a party that was told does.
+//
+// A party that no longer holds the flights that it was given does not
+// answer for this flight: one of them was cancelled in its turn, and the
+// party answers for that one.
+func (t *Tenant) answerAtAirport(r *reaccom, job reaccomJob) {
+	key := reaccomKey(job.f)
+	ctx, cancel := context.WithTimeout(t.bootCtx, 2*time.Minute)
+	defer cancel()
+	rec, err := t.Store.GetPNR(ctx, job.again)
+	holds := err == nil
+	for _, ref := range job.refs {
+		sg := (*pnr.Segment)(nil)
+		if rec != nil {
+			sg = rec.SegmentByRef(ref)
+		}
+		holds = holds && sg != nil && rescode.ActionCode(sg.Status).Confirmed()
+	}
+	if !holds {
+		r.endAnswer(key, job.again, func(m *Moved) { m.AnswersAt = 0 })
+		return
+	}
+	switch answer := answerOf(job.again, job.tomorrow); answer {
+	case AnswerRefund:
+		// The flights that lose the party tell their airports.
+		touched := map[string]world.Flight{}
+		wire := strings.ToUpper(job.day.Format("02Jan"))
+		for _, ref := range job.refs {
+			sg := rec.SegmentByRef(ref)
+			if g, ok := r.legs[strings.TrimLeft(sg.FlightNum, "0")+"/"+sg.Board]; ok && sg.Carrier == t.Carrier.Designator && sg.WireDate == wire {
+				touched[reaccomKey(g)] = g
+			}
+		}
+		t.refundAsked(ctx, r, job)
+		t.amendLists(ctx, touched, job.day)
+		r.endAnswer(key, job.again, func(m *Moved) { m.Answer, m.Refunded = answer, true })
+	case AnswerAnother:
+		r.mu.Lock()
+		if fl := r.flights[key]; fl != nil {
+			if m, ok := fl.by[job.again]; ok {
+				m.Answer = answer
+				fl.by[job.again] = m
+			}
+		}
+		r.mu.Unlock()
+		t.moveAgain(r, job)
+	default:
+		r.endAnswer(key, job.again, func(m *Moved) { m.Answer = answer })
 	}
 }
 
@@ -348,19 +481,7 @@ func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, locator string, re
 // no other way the party keeps the flight that it was given.
 func (t *Tenant) moveAgain(r *reaccom, job reaccomJob) {
 	key := reaccomKey(job.f)
-	end := func(change func(m *Moved)) {
-		r.mu.Lock()
-		if fl := r.flights[key]; fl != nil {
-			fl.waiting--
-			fl.Working = fl.waiting > 0
-			if m, ok := fl.by[job.again]; ok {
-				change(&m)
-				fl.by[job.again] = m
-				fl.tally()
-			}
-		}
-		r.mu.Unlock()
-	}
+	end := func(change func(m *Moved)) { r.endAnswer(key, job.again, change) }
 	keeps := func(m *Moved) { m.Answer = AnswerNoOther }
 	ctx, cancel := context.WithTimeout(t.bootCtx, 2*time.Minute)
 	defer cancel()
@@ -435,18 +556,24 @@ type Notices struct {
 	Policies []string `json:"policies"`
 	// Sent is the notices by channel (sms, email), and ByKind the same by
 	// what they told: cancelled, moved, retimed, reinstated. A notice is
-	// to 1 passenger.
+	// to 1 contact.
 	Sent   map[string]int `json:"sent"`
 	ByKind map[string]int `json:"by_kind"`
 	// NotReached is the passengers whom a notice could not reach, by the
 	// reason: no contact, or refused.
 	NotReached map[string]int `json:"not_reached"`
+	// Passengers is the passengers whom the notices were for: a notice to
+	// the contact of a booking of 4 is 1 notice for 4 passengers.
+	Passengers int `json:"passengers"`
 	// Home is the passengers of cancelled flights who were told before
-	// they left for the airport. Answers is the bookings that were told of
-	// a new flight, by what they answered. Refunded is the passengers who
-	// asked for the money back.
+	// they left home. Answers is the bookings with a new flight, by what
+	// they answered: a booking that was told answers when it is told, and
+	// one that was not answers at the airport. ToAnswer is the passengers
+	// who were not told and have not been to the airport yet. Refunded is
+	// the passengers who asked for the money back.
 	Home     int            `json:"home"`
 	Answers  map[string]int `json:"answers"`
+	ToAnswer int            `json:"to_answer"`
 	Refunded int            `json:"refunded"`
 }
 
@@ -457,7 +584,7 @@ func (t *Tenant) Notices() (Notices, bool) {
 		return Notices{}, false
 	}
 	st := r.notifier.Stats()
-	out := Notices{Policies: TellPolicies(), Sent: map[string]int{}, ByKind: map[string]int{}, NotReached: map[string]int{}, Answers: map[string]int{}}
+	out := Notices{Policies: TellPolicies(), Sent: map[string]int{}, ByKind: map[string]int{}, NotReached: map[string]int{}, Answers: map[string]int{}, Passengers: st.Passengers}
 	for k, n := range st.Sent {
 		out.Sent[string(k)] = n
 	}
@@ -480,6 +607,7 @@ func (t *Tenant) Notices() (Notices, bool) {
 	for _, fl := range r.flights {
 		out.Home += fl.Home
 		out.Refunded += fl.Refunded
+		out.ToAnswer += fl.ToAnswer
 		for k, n := range fl.Answers {
 			out.Answers[k] += n
 		}

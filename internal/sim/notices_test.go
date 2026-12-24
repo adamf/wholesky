@@ -64,18 +64,35 @@ func contact(t *testing.T, rec *pnr.PNR, email, mobile string, refused bool) *pn
 // booked, and 1 is in a booking from a distribution system.
 //
 //	A  2 in J  an address and a number   its number says: accepts
-//	B  2 in Y  an address                 asks for the money back when it is
-//	                                      told of the cancellation first, and
-//	                                      for another flight when it is not
+//	B  2 in Y  an address                 asks for the money back
 //	C  1 in Y  a number                   asks for another flight
-//	D  3 in Y  no contact
+//	D  3 in Y  no contact                 asks for the money back
 //	E  4 in Y  a number
-//	H  1 in Y  refused to give a contact
+//	H  1 in Y  refused to give a contact  accepts
 //
-// B is BA's own sale of the day: the ledger holds it by its locator, and
-// can take it out again. The others are counted as the day's fill counts
-// them. BA0102 at 12:00 has 3 seats, BA0302 and BA0304 from the hub have
-// 4 each, and every BA flight tomorrow was full at midnight.
+// A party's number for its answer is made from its locator, and the
+// answer is the same whether the party is told or not. B is BA's own sale
+// of the day: the ledger holds it by its locator, and can take it out
+// again. The others are counted as the day's fill counts them. BA0102 at
+// 12:00 has 3 seats, BA0302 and BA0304 from the hub have 4 each, and
+// every BA flight tomorrow was full at midnight.
+//
+// The pass moves the parties in the order of the cabins and of the
+// bookings, whatever the carrier tells them.
+//
+//   - A takes 2 of the 3 seats of BA0102.
+//   - B does not fit the 1 seat left, and goes over the hub on BA0200 and
+//     BA0302.
+//   - C takes the last seat of BA0102.
+//   - D fits neither BA0102 nor the 2 seats left on BA0302, and goes over
+//     the hub on BA0202 and BA0304, which has 4 seats.
+//   - E, of 4, fits nowhere and is left: BA0304 has 1 seat.
+//   - H takes 1 of the 2 seats left on BA0302, with BA0200.
+//
+// Then the parties answer. A and H keep what they have. B and D give up
+// their seats and have 5 fares back, 75,000 cents. C asks for another
+// flight than BA0102. The flights after it are BA0202 and BA0304 over the
+// hub, and BA0304 has a seat for C before D gives up its 3 and after.
 type toldBook struct {
 	s                *Sim
 	ba               *host.Tenant
@@ -93,12 +110,13 @@ func bookToldWith(ctx context.Context, t *testing.T, lo, hi float64) toldBook {
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
 	s.clock.Sync(time.Now(), 360, 0)
 	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
-	na := paxWith(t, 1, 0.26, 1)
-	nb := paxWith(t, na+1, 0.08, 0.14)
-	nc := paxWith(t, nb+1, 0.14, 0.20)
-	nd := nc + 1
+	na := paxWith(t, 1, 0.37, 1)
+	nb := paxWith(t, na+1, 0, 0.08)
+	nc := paxWith(t, nb+1, 0.08, 0.20)
+	nd := paxWith(t, nc+1, 0, 0.08)
 	ne := paxWith(t, nd+1, lo, hi)
-	nh, nf := ne+1, ne+2
+	nh := paxWith(t, ne+1, 0.37, 1)
+	nf := nh + 1
 	loc := func(n int) string { return fmt.Sprintf("PAX%03d", n) }
 	recs := []*pnr.PNR{
 		contact(t, preDay(na, "ALPHA", 2, day, "direct", dead), "alpha@example.com", "+1 202 555 0101", false),
@@ -164,44 +182,66 @@ func byLocator(r host.Reaccommodated) map[string]host.Moved {
 	return out
 }
 
+// atTheAirport has each party of a cancelled flight that is at the airport
+// by a minute answer, and gives the flight's list when the desk has taken
+// the answers.
+func atTheAirport(t *testing.T, tn *host.Tenant, f world.Flight, minute int) host.Reaccommodated {
+	t.Helper()
+	tn.AtTheAirport(minute)
+	for wait := time.Now().Add(30 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+		if r, ok := tn.ReaccommodationOf(f); ok && !r.Working {
+			return r
+		}
+	}
+	r, _ := tn.ReaccommodationOf(f)
+	t.Fatalf("the answers at the airport for %s were not all taken: %+v", f.Carrier+f.Number, r)
+	return r
+}
+
+// agentsFor is what the agents at the airport cost for a number of the
+// passengers of a cancelled flight at the counter.
+func agentsFor(s *Sim, f world.Flight, atCounter int) int64 {
+	seats := 0
+	for _, n := range host.Cabins(f, s.capacity) {
+		seats += n
+	}
+	return s.Workforce.GroundCost(f.Carrier, max(seats, f.Seats), 0, true, atCounter)
+}
+
 // A carrier tells the passengers of a cancelled flight at once, and they
 // answer. The book is told's, at 06:00. BA cancels BA0100, which was to
 // leave at 10:00.
 //
-// The word of the cancellation goes to the 9 passengers with a contact: A
-// and C and E by text message, 7 passengers, and B by e-mail, 2. D has no
-// contact and H refused: 4 passengers are not reached.
+// The word of the cancellation goes to the 4 contacts of the book: A, C
+// and E by text message and B by e-mail, 1 notice each for 9 passengers. D
+// has no contact and H refused: 4 passengers are not reached.
 //
-// The pass moves them in the order of the cabins and of the bookings.
+// The pass moves the parties as told's book says, and tells A, B and C of
+// their new flights: 3 notices. Each of them answers at once. B has its
+// 30,000 cents back, and its 2 seats over the hub go back on sale. C is
+// moved again when the pass has ended, to BA0202 and BA0304, and is told:
+// 1 notice. D and H were not told. They hold their new seats, and nobody
+// knows yet what they will say.
 //
-//   - A takes 2 of the 3 seats of BA0102, and accepts.
-//   - B does not fit the 1 seat left, and goes over the hub on BA0200 and
-//     BA0302. It was told of the cancellation first, and its number is
-//     under 0.14: it asks for the money back. Its 2 seats over the hub go
-//     back on sale, and its 30,000 cents are refunded.
-//   - C takes the last seat of BA0102, and asks for another flight.
-//   - D fits neither BA0102 nor the 2 seats left on BA0302, and goes over
-//     the hub on BA0202 and BA0304, which has 4 seats. Nobody told it.
-//   - E, of 4, fits nowhere and is left: BA0304 has 1 seat.
-//   - H takes 1 of the 2 seats left on BA0302, with BA0200.
-//
-// When the pass has ended C is moved again. The flights after BA0102 are
-// BA0202 and BA0304 over the hub, with the 1 seat: C takes it, and its
-// seat on BA0102 goes back on sale.
-//
-// So 7 are moved (A 2, C 1, D 3, H 1), 4 are left and 2 have the money
-// back. The notices: 9 of the cancellation, and 6 of new flights (A 2, B
-// 2, C 1 and C 1 again): 11 text messages and 4 e-mails. All 9 who were
-// told were told 4 hours before the flight, before they left for the
-// airport.
+// So at 06:00 7 are moved (A 2, C 1, D 3, H 1), 4 are left and 2 have the
+// money back. 8 notices went out for 15 passengers: 6 text messages and 2
+// e-mails. All 9 who were told were told 4 hours before the flight, at
+// home, and their journey begins on BA0100.
 //
 // The money at 06:00. A seat's share of the fares is 210,000 / 14 =
 // 15,000 cents. The 4 who are left have 60,000 back, and B has its
 // 30,000. A quarter of the 15,000 of the booking held elsewhere is 3,750.
-// The refunds are 93,750. Without B's request they were 63,750. The fare
-// of B stays in the ledger: its refund is counted once, on the line of
-// refunds. The agents at the airport rebook the 14 less the 9 who stayed
-// at home: 5 passengers.
+// The refunds are 93,750. The fare of B stays in the ledger: its refund is
+// counted once, on the line of refunds. The agents at the airport rebook
+// the 14 less the 9 who stayed at home: 5 passengers. United States law
+// owes a meal of 1,500 cents to a passenger of a flight that the carrier
+// cancels, and the world owes none to a passenger who waits at home: 5
+// meals, 7,500 cents.
+//
+// Then D and H come to the airport, each at the minute of the counter's
+// draw. A minute before the first of them nobody answers. When both are
+// there D asks for the money back and H accepts: 4 are moved, 4 are left
+// and 5 have 75,000 cents back. The refunds are 138,750.
 func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -214,9 +254,9 @@ func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
 		t.Fatal(err)
 	}
-	r := passOver(t, ba, dead, 1)
-	if r.Seats != 13 || r.Elsewhere != 1 || r.Moved != 7 || r.Left != 4 || r.Refunded != 2 || r.Told != 9 || r.Home != 9 {
-		t.Fatalf("after the pass: %+v\nwant 13 seats and 1 elsewhere, 7 moved, 4 left, 2 with the money back, 9 told and 9 at home", r)
+	r := passEnds(t, ba, dead, 1)
+	if r.Seats != 13 || r.Elsewhere != 1 || r.Moved != 7 || r.Left != 4 || r.Refunded != 2 || r.Told != 9 || r.Home != 9 || r.ToAnswer != 4 {
+		t.Fatalf("after the pass: %+v\nwant 13 seats and 1 elsewhere, 7 moved, 4 left, 2 with the money back, 9 told, 9 at home and 4 still to answer", r)
 	}
 	if got, want := counts(r.Answers), "accepted=1 another flight=1 refund=1"; got != want {
 		t.Errorf("the answers are %q, want %q", got, want)
@@ -237,6 +277,20 @@ func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
 	}
 	if list[b.e].Left == "" {
 		t.Errorf("E is %+v, want it left", list[b.e])
+	}
+	// D and H answer at the airport, at the minute of the counter's draw:
+	// from 170 to 46 minutes before 10:00.
+	atD, atH := list[b.d].AnswersAt, list[b.h].AnswersAt
+	if want := ba.CounterMinute(b.d, "DELTA", "Y", dead, day); atD != want || atD < 430 || atD > 554 {
+		t.Errorf("D answers at minute %d, want the %d of the counter's draw, from 430 to 554", atD, want)
+	}
+	if want := ba.CounterMinute(b.h, "HOTEL", "Y", dead, day); atH != want || atH < 430 || atH > 554 {
+		t.Errorf("H answers at minute %d, want the %d of the counter's draw, from 430 to 554", atH, want)
+	}
+	for _, loc := range []string{b.a, b.b, b.c, b.e} {
+		if list[loc].AnswersAt != 0 {
+			t.Errorf("%s was told, and answers at the airport at minute %d", loc, list[loc].AnswersAt)
+		}
 	}
 	wire := strings.ToUpper(day.Format("02Jan"))
 	for loc, want := range map[string]string{
@@ -279,14 +333,14 @@ func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
 	// What the carrier told, and whom it did not reach.
 	v, ok := w.Reaccommodation("BA", "", "")
 	view, _ := v.(reaccomView)
-	if !ok || view.Seats != 13 || view.Moved != 7 || view.Left != 4 || view.Refunded != 2 || view.Told != 9 || view.Home != 9 || view.RefundAsked != 30000 {
-		t.Errorf("the view of the day: %+v\nwant 13 seats, 7 moved, 4 left, 2 with 30000 cents back, 9 told and 9 at home", view)
+	if !ok || view.Seats != 13 || view.Moved != 7 || view.Left != 4 || view.Refunded != 2 || view.Told != 9 || view.Home != 9 || view.ToAnswer != 4 || view.RefundAsked != 30000 {
+		t.Errorf("the view of the day: %+v\nwant 13 seats, 7 moved, 4 left, 2 with 30000 cents back, 9 told, 9 at home and 4 to answer", view)
 	}
 	n := view.Notices
-	if n.Policy != host.TellAtOnce || counts(n.Sent) != "email=4 sms=11" || counts(n.ByKind) != "cancelled=9 moved=6" ||
-		counts(n.NotReached) != "no contact=3 refused=1" || counts(n.Answers) != "accepted=1 another flight=1 refund=1" || n.Home != 9 || n.Refunded != 2 {
-		t.Errorf("the notices: policy %q, sent %q, by kind %q, not reached %q, answers %q, %d at home, %d with the money back\nwant at once, email=4 sms=11, cancelled=9 moved=6, no contact=3 refused=1, accepted=1 another flight=1 refund=1, 9 and 2",
-			n.Policy, counts(n.Sent), counts(n.ByKind), counts(n.NotReached), counts(n.Answers), n.Home, n.Refunded)
+	if n.Policy != host.TellAtOnce || counts(n.Sent) != "email=2 sms=6" || counts(n.ByKind) != "cancelled=4 moved=4" || n.Passengers != 15 ||
+		counts(n.NotReached) != "no contact=3 refused=1" || counts(n.Answers) != "accepted=1 another flight=1 refund=1" || n.Home != 9 || n.Refunded != 2 || n.ToAnswer != 4 {
+		t.Errorf("the notices: policy %q, sent %q, by kind %q, for %d passengers, not reached %q, answers %q, %d at home, %d with the money back, %d to answer\nwant at once, email=2 sms=6, cancelled=4 moved=4, 15, no contact=3 refused=1, accepted=1 another flight=1 refund=1, 9, 2 and 4",
+			n.Policy, counts(n.Sent), counts(n.ByKind), n.Passengers, counts(n.NotReached), counts(n.Answers), n.Home, n.Refunded, n.ToAnswer)
 	}
 
 	// The money.
@@ -295,16 +349,11 @@ func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
 		t.Errorf("the ledger has %d cents after B had its money back, and holds B %v: want the 210000 that it had, and true", got, s.Ledger.Holds(b.b))
 	}
 	sc := w.scoreAt("BA", 360)
-	if sc.Cancelled != 1 || sc.Revenue != 210000 || sc.Costs["refunds"] != 93750 || sc.Costs[costOtherCarriers] != 0 || sc.Costs["passenger rights"] != 21000 {
-		t.Errorf("the scorecard: %d cancelled, revenue %d, refunds %d, other carriers %d, rights %d\nwant 1, 210000, 93750, 0 and 21000",
+	if sc.Cancelled != 1 || sc.Revenue != 210000 || sc.Costs["refunds"] != 93750 || sc.Costs[costOtherCarriers] != 0 || sc.Costs["passenger rights"] != 7500 {
+		t.Errorf("the scorecard: %d cancelled, revenue %d, refunds %d, other carriers %d, rights %d\nwant 1, 210000, 93750, 0 and 7500",
 			sc.Cancelled, sc.Revenue, sc.Costs["refunds"], sc.Costs[costOtherCarriers], sc.Costs["passenger rights"])
 	}
-	seats := 0
-	for _, n := range host.Cabins(dead, s.capacity) {
-		seats += n
-	}
-	seats = max(seats, dead.Seats)
-	atCounter, all := s.Workforce.GroundCost("BA", seats, 0, true, 5), s.Workforce.GroundCost("BA", seats, 0, true, 14)
+	atCounter, all := agentsFor(s, dead, 5), agentsFor(s, dead, 14)
 	if got := sc.Costs["ground staff"]; got != atCounter || atCounter == 0 || atCounter >= all {
 		t.Errorf("the agents' work at the airport is %d cents, want the %d of 5 passengers at the counter (14 passengers are %d)", got, atCounter, all)
 	}
@@ -317,32 +366,69 @@ func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
 			working, _ = ev.Data.(map[string]any)["working"].(bool)
 		}
 	}
-	if !strings.Contains(said, "9 were told, 9 of them before they left for the airport") || !strings.Contains(said, "2 asked for the money back") || !working {
+	if !strings.Contains(said, "9 were told, 9 of them before they left home") || !strings.Contains(said, "4 were not told and answer at the airport") ||
+		!strings.Contains(said, "2 asked for the money back") || !working {
 		t.Errorf("the tape says %q, and that the flight was still at work: %v", said, working)
 	}
 
+	// The airport. A minute before the first of D and H is there, nobody
+	// answers.
+	if r = atTheAirport(t, ba, dead, min(atD, atH)-1); r.ToAnswer != 4 || r.Refunded != 2 || counts(r.Answers) != "accepted=1 another flight=1 refund=1" {
+		t.Fatalf("a minute before D and H are at the airport: %+v\nwant 4 still to answer", r)
+	}
+	r = atTheAirport(t, ba, dead, max(atD, atH))
+	if r.Moved != 4 || r.Left != 4 || r.Refunded != 5 || r.ToAnswer != 0 || r.Told != 9 || r.Home != 9 || counts(r.Answers) != "accepted=2 another flight=1 refund=2" {
+		t.Fatalf("with D and H at the airport: %+v\nwant 4 moved, 4 left, 5 with the money back, nobody to answer, and the answers accepted=2 another flight=1 refund=2", r)
+	}
+	list = byLocator(r)
+	if m := list[b.d]; m.Told || !m.Refunded || m.Answer != host.AnswerRefund || m.Home {
+		t.Errorf("D is %+v, want it not told, with the money back", m)
+	}
+	if m := list[b.h]; m.Told || m.Refunded || m.Answer != host.AnswerAccepted {
+		t.Errorf("H is %+v, want it not told, and accepting", m)
+	}
+	if got := holds(t, ba, b.d); got != "" {
+		t.Errorf("D holds %q, want no flight", got)
+	}
+	for n, want := range map[string]int{"BA0100": 5, "BA0102": 2, "BA0200": 1, "BA0302": 1, "BA0202": 1, "BA0304": 1} {
+		if got := soldOn(ba, b.by[n], day); got != want {
+			t.Errorf("with D and H at the airport %s has %d seats sold, want %d", n, got, want)
+		}
+	}
+	time.Sleep(300 * time.Millisecond)
+	sc = w.scoreAt("BA", 360)
+	if sc.Costs["refunds"] != 138750 || sc.Costs["passenger rights"] != 7500 || sc.Costs["ground staff"] != atCounter || s.Ledger.Total() != 210000 {
+		t.Errorf("with D and H at the airport: refunds %d, rights %d, agents %d, and the ledger has %d\nwant 138750, 7500, %d and 210000",
+			sc.Costs["refunds"], sc.Costs["passenger rights"], sc.Costs["ground staff"], s.Ledger.Total(), atCounter)
+	}
+	if n, _ := ba.Notices(); counts(n.Sent) != "email=2 sms=6" || n.Refunded != 5 || n.ToAnswer != 0 {
+		t.Errorf("the notices after the answers at the airport: sent %q, %d with the money back, %d to answer\nwant email=2 sms=6, 5 and 0", counts(n.Sent), n.Refunded, n.ToAnswer)
+	}
+
 	// A delay that BA announces is told to the passengers of that flight:
-	// the 2 of A on BA0102.
+	// the 2 of A on BA0102, in 1 notice.
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "retime", Flight: "BA0102", Board: "XAA", Minutes: 60}); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := ba.Notices(); counts(n.ByKind) != "cancelled=9 moved=6 retimed=2" || counts(n.Sent) != "email=4 sms=13" {
-		t.Errorf("after the delay of BA0102: by kind %q, sent %q\nwant cancelled=9 moved=6 retimed=2 and email=4 sms=13", counts(n.ByKind), counts(n.Sent))
+	if n, _ := ba.Notices(); counts(n.ByKind) != "cancelled=4 moved=4 retimed=1" || counts(n.Sent) != "email=2 sms=7" || n.Passengers != 17 {
+		t.Errorf("after the delay of BA0102: by kind %q, sent %q, for %d passengers\nwant cancelled=4 moved=4 retimed=1, email=2 sms=7 and 17", counts(n.ByKind), counts(n.Sent), n.Passengers)
 	}
 
 	// BA puts BA0100 back. The 4 of E are still on it, and were told that
-	// it was cancelled: they are told that it flies. The 7 who were moved
-	// stay, and B keeps its money: the refund stays on the scorecard. The 9
-	// who were moved or have the money back are owed their meals: 13,500.
+	// it was cancelled: they are told that it flies, in 1 notice. The 4 who
+	// were moved stay, and B and D keep their money: the refund stays on
+	// the scorecard. The 9 who were moved or have the money back are owed
+	// for the cancellation. 5 of them waited at home, A and B and C, and 4
+	// are owed a meal: 6,000.
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "reinstate", Flight: "BA0100", Board: "XAA"}); err != nil {
 		t.Fatal(err)
 	}
-	if n, _ := ba.Notices(); counts(n.ByKind) != "cancelled=9 moved=6 reinstated=4 retimed=2" || n.Sent["sms"] != 17 {
-		t.Errorf("after the flight was put back: by kind %q, %d text messages\nwant cancelled=9 moved=6 reinstated=4 retimed=2 and 17", counts(n.ByKind), n.Sent["sms"])
+	if n, _ := ba.Notices(); counts(n.ByKind) != "cancelled=4 moved=4 reinstated=1 retimed=1" || n.Sent["sms"] != 8 || n.Passengers != 21 {
+		t.Errorf("after the flight was put back: by kind %q, %d text messages, for %d passengers\nwant cancelled=4 moved=4 reinstated=1 retimed=1, 8 and 21", counts(n.ByKind), n.Sent["sms"], n.Passengers)
 	}
 	sc = w.scoreAt("BA", 360)
-	if sc.Cancelled != 0 || sc.Revenue != 0 || sc.Costs["refunds"] != 30000 || sc.Costs["passenger rights"] != 13500 {
-		t.Errorf("with the flight put back: %d cancelled, revenue %d, refunds %d, rights %d\nwant 0, 0, 30000 and 13500", sc.Cancelled, sc.Revenue, sc.Costs["refunds"], sc.Costs["passenger rights"])
+	if sc.Cancelled != 0 || sc.Revenue != 0 || sc.Costs["refunds"] != 75000 || sc.Costs["passenger rights"] != 6000 {
+		t.Errorf("with the flight put back: %d cancelled, revenue %d, refunds %d, rights %d\nwant 0, 0, 75000 and 6000", sc.Cancelled, sc.Revenue, sc.Costs["refunds"], sc.Costs["passenger rights"])
 	}
 
 	// At 09:10 BA cancels the flight a second time. E is told again, 50
@@ -352,18 +438,18 @@ func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
 		t.Fatal(err)
 	}
-	r = passOver(t, ba, dead, 2)
-	if m := byLocator(r)[b.e]; !m.Told || m.ToldAt != 550 {
-		t.Errorf("E after the second cancellation: %+v, want it told at minute 550", m)
+	r = passEnds(t, ba, dead, 2)
+	if m := byLocator(r)[b.e]; !m.Told || m.ToldAt != 550 || m.Left == "" {
+		t.Errorf("E after the second cancellation: %+v, want it left, and told at minute 550", m)
 	}
-	if n, _ := ba.Notices(); n.ByKind["cancelled"] != 13 {
-		t.Errorf("after the second cancellation %d passengers were told of a cancellation in all, want 9 and the 4 of E again", n.ByKind["cancelled"])
+	if n, _ := ba.Notices(); n.ByKind["cancelled"] != 5 {
+		t.Errorf("after the second cancellation %d notices of a cancellation went out in all, want 4 and the 1 to E again", n.ByKind["cancelled"])
 	}
 
 	// The notices are a day's, and so is the note that keeps the fare of B
 	// in the ledger.
 	ba.NewDay()
-	if n, _ := ba.Notices(); len(n.Sent) != 0 || len(n.NotReached) != 0 || n.Policy != host.TellAtOnce {
+	if n, _ := ba.Notices(); len(n.Sent) != 0 || len(n.NotReached) != 0 || n.Passengers != 0 || n.Policy != host.TellAtOnce {
 		t.Errorf("after midnight the carrier has the notices %+v, want none and the policy that it had", n)
 	}
 	s.rebuildLedger(ctx)
@@ -373,21 +459,21 @@ func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
 }
 
 // A party that is moved to a flight tomorrow asks for the money back more:
-// 25 in 100, and 31 when it was told of the cancellation first. The book
-// is told's, with the number of E from 0.26 to 0.31, and BA0098 tomorrow
-// has 4 seats: it held 6 of its 10 at midnight.
+// 25 in 100, and 8 in 100 for a flight today. The book is told's, with
+// the number of E from 0.20 to 0.25, and BA0098 tomorrow has 4 seats: it
+// held 6 of its 10 at midnight.
 //
 // BA tells its passengers at once. E fits no flight today and takes the 4
 // seats of BA0098 tomorrow. A party with its number accepts a flight
 // today. E asks for the money back.
 //
-// So 7 are moved, nobody is left, and B and E have the money back: 6
-// seats, 90,000 cents. The refunds are 93,750 with the quarter of the
-// booking held elsewhere.
+// So at 06:00 7 are moved, nobody is left, and B and E have the money
+// back: 6 seats, 90,000 cents. The refunds are 93,750 with the quarter of
+// the booking held elsewhere. D and H have not been to the airport.
 func TestAPartyThatIsMovedToTomorrowAsksForItsMoneyMore(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	b := bookToldWith(ctx, t, 0.26, 0.31)
+	b := bookToldWith(ctx, t, 0.20, 0.25)
 	s, ba, dead := b.s, b.ba, b.by["BA0100"]
 	s.rev.mu.Lock()
 	s.rev.window[legName("BA", "0098", "XAA")] = fill.Result{Seats: 10, Booked: 6, Classes: map[string]int{"Y": 6}}
@@ -396,9 +482,9 @@ func TestAPartyThatIsMovedToTomorrowAsksForItsMoneyMore(t *testing.T) {
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
 		t.Fatal(err)
 	}
-	r := passOver(t, ba, dead, 1)
-	if r.Moved != 7 || r.Left != 0 || r.Refunded != 6 || counts(r.Answers) != "accepted=1 another flight=1 refund=2" {
-		t.Fatalf("after the pass: %+v\nwant 7 moved, nobody left, 6 with the money back, and the answers accepted=1 another flight=1 refund=2", r)
+	r := passEnds(t, ba, dead, 1)
+	if r.Moved != 7 || r.Left != 0 || r.Refunded != 6 || r.ToAnswer != 4 || counts(r.Answers) != "accepted=1 another flight=1 refund=2" {
+		t.Fatalf("after the pass: %+v\nwant 7 moved, nobody left, 6 with the money back, 4 to answer, and the answers accepted=1 another flight=1 refund=2", r)
 	}
 	if m := byLocator(r)[b.e]; m.Kind != kindOwn+tomorrow || !m.Refunded || m.Answer != host.AnswerRefund {
 		t.Errorf("E is %+v, want it moved to an own flight tomorrow, with the money back", m)
@@ -413,11 +499,11 @@ func TestAPartyThatIsMovedToTomorrowAsksForItsMoneyMore(t *testing.T) {
 	}
 }
 
-// A party whose first flight has left keeps that flight when it has its
-// money back for the rest. The world is the one of the routings at 11:00,
-// with the airports in the United States. 1 passenger with an e-mail
-// address flies XAA to XHB on BA0200, which left at 10:30, and on to XBB
-// on BA0302 at 11:55. Each leg cost 15,000 cents.
+// A party whose first flight has left keeps that flight, and the money
+// for it, when it has its money back for the rest. The world is the one
+// of the routings at 11:00, with the airports in the United States. 1
+// passenger with an e-mail address flies XAA to XHB on BA0200, which left
+// at 10:30, and on to XBB on BA0302 at 11:55. Each leg cost 15,000 cents.
 //
 // BA cancels BA0302 and tells the passenger at once. The passenger is at
 // the hub, or in the air: the rest of the trip is from XHB, and BA0304 at
@@ -427,6 +513,16 @@ func TestAPartyThatIsMovedToTomorrowAsksForItsMoneyMore(t *testing.T) {
 // The seat on BA0304 goes back on sale. The seat on BA0200 stays: that
 // flight has left. The refund is the fare of the leg that was cancelled,
 // 15,000 cents.
+//
+// The ticket. The world's doors lift no coupon, so the coupon of BA0200
+// is open after that flight has left. The first ticket had a coupon for
+// each leg, and the pass exchanged it for a ticket with a coupon for
+// BA0200 and 1 for BA0304. The refund is of the coupon for BA0304 alone.
+// The coupon for BA0200 stays open: until 24 December 2026 the refund
+// took each open coupon, and paid the flown leg back too.
+//
+// The passenger's journey did not begin on BA0302, so the passenger did
+// not wait at home.
 func TestAPartyKeepsTheFlightThatHasLeft(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -446,13 +542,17 @@ func TestAPartyKeepsTheFlightThatHasLeft(t *testing.T) {
 	if !s.segmentDeparted(rec.Segments[0]) || s.segmentDeparted(rec.Segments[1]) {
 		t.Fatal("at 11:00 BA0200 has left and BA0302 has not")
 	}
+	if got, want := documents(t, ba, loc), "BA0200 O+BA0302 O"; got != want {
+		t.Fatalf("before the cancellation the passenger holds the ticket %q, want %q", got, want)
+	}
 	w := seatWorld{s}
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0302", Board: "XHB", Reason: "aircraft unserviceable"}); err != nil {
 		t.Fatal(err)
 	}
-	r := passOver(t, ba, by["BA0302"], 1)
-	if m := byLocator(r)[loc]; r.Seats != 1 || r.Refunded != 1 || r.Moved != 0 || !m.Refunded || !strings.HasPrefix(strings.Join(m.To, ","), "BA0304 XHB-XBB") {
-		t.Fatalf("after the pass: %+v\nwant the 1 passenger moved to BA0304, with the money back", r)
+	r := passEnds(t, ba, by["BA0302"], 1)
+	m := byLocator(r)[loc]
+	if r.Seats != 1 || r.Refunded != 1 || r.Moved != 0 || !m.Refunded || !m.Told || m.Home || !strings.HasPrefix(strings.Join(m.To, ","), "BA0304 XHB-XBB") {
+		t.Fatalf("after the pass: %+v\nwant the 1 passenger told, not at home, moved to BA0304, with the money back", r)
 	}
 	wire := strings.ToUpper(day.Format("02Jan"))
 	if got, want := holds(t, ba, loc), "BA0200/"+wire+" HK1"; got != want {
@@ -461,9 +561,68 @@ func TestAPartyKeepsTheFlightThatHasLeft(t *testing.T) {
 	if a, b := soldOn(ba, by["BA0200"], day), soldOn(ba, by["BA0304"], day); a != 1 || b != 0 {
 		t.Errorf("BA0200 has %d seats sold and BA0304 %d, want 1 and 0", a, b)
 	}
+	if got, want := documents(t, ba, loc), "BA0200 E+BA0302 E, new BA0200 O+BA0304 R"; got != want {
+		t.Errorf("after the refund the passenger holds the tickets %q, want %q", got, want)
+	}
 	v, _ := w.Reaccommodation("BA", "", "")
 	if view := v.(reaccomView); view.RefundAsked != 15000 {
 		t.Errorf("the fares asked back are %d cents, want the 15000 of the cancelled leg", view.RefundAsked)
+	}
+}
+
+// A party is at home when it is told before it leaves home and its
+// journey begins on the cancelled flight. The world is the one of the
+// routings at 06:00, with the airports in the United States. BA0302
+// leaves the hub XHB for XBB at 11:55, and 2 passengers hold it, each
+// with an e-mail address and a number that accepts.
+//
+//   - LOCAL begins the journey at XHB.
+//   - THROUGH comes from XAA on BA0200 at 10:30.
+//
+// BA cancels BA0302 and tells both at once, almost 6 hours before the
+// flight. Both go to BA0304. LOCAL waits at home. THROUGH is on its way:
+// it flies to the hub and waits there.
+//
+// So 1 of the 2 is at home. The agents at the hub rebook 1 passenger, and
+// BA owes 1 meal: 1,500 cents. The 2 fares of 15,000 cents for the leg
+// are not refunded.
+func TestAPartyWhoseJourneyBeganBeforeIsNotAtHome(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
+	s.clock.Sync(time.Now(), 360, 0)
+	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0302"]
+	nl := paxWith(t, 1, 0.37, 1)
+	nt := paxWith(t, nl+1, 0.37, 1)
+	local, through := fmt.Sprintf("PAX%03d", nl), fmt.Sprintf("PAX%03d", nt)
+	recs := []*pnr.PNR{
+		contact(t, preDay(nl, "LOCAL", 1, day, "ota", dead), "local@example.com", "", false),
+		contact(t, preDay(nt, "THROUGH", 1, day, "ota", by["BA0200"], dead), "through@example.net", "", false),
+	}
+	for i, rec := range recs {
+		s.Ledger.Load(priced(ticketed(rec, s.accountingCode("BA"), i+1), 15000))
+	}
+	if err := ba.Store.LoadPNRs(ctx, recs, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ba.RebuildInventory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	w := seatWorld{s}
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0302", Board: "XHB", Reason: "aircraft unserviceable"}); err != nil {
+		t.Fatal(err)
+	}
+	r := passEnds(t, ba, dead, 1)
+	list := byLocator(r)
+	if r.Seats != 2 || r.Moved != 2 || r.Told != 2 || r.Home != 1 || r.ToAnswer != 0 || counts(r.Answers) != "accepted=2" {
+		t.Fatalf("after the pass: %+v\nwant 2 moved, 2 told, 1 at home, and both accepting", r)
+	}
+	if !list[local].Home || list[through].Home || list[local].ToldAt != 360 || list[through].ToldAt != 360 {
+		t.Errorf("LOCAL is %+v and THROUGH is %+v\nwant both told at minute 360, LOCAL at home and THROUGH not", list[local], list[through])
+	}
+	sc := w.scoreAt("BA", 360)
+	if got, one := sc.Costs["ground staff"], agentsFor(s, dead, 1); sc.Costs["passenger rights"] != 1500 || got != one || one == 0 || sc.Costs["refunds"] != 0 {
+		t.Errorf("rights %d, agents %d and refunds %d\nwant 1500 for 1 meal, the %d of 1 passenger at the counter, and 0", sc.Costs["passenger rights"], got, sc.Costs["refunds"], one)
 	}
 }
 
@@ -503,20 +662,20 @@ func TestTheFaresOfPassengersWhoAskedForTheMoneyBack(t *testing.T) {
 // flight. The book is told's, and the seat sets the policy with the lever,
 // through the world's server.
 //
-// Nobody is told when BA cancels BA0100. The pass moves A, B, C, D and H
-// as it does in the test above, and tells each party that has a contact of
-// its new flights: A, B and C. E has no flight, and is told of the
-// cancellation when the pass has found none.
+// Nobody is told when BA cancels BA0100. The pass moves the parties as
+// told's book says, and tells each party that has a contact of its new
+// flights: A, B and C, 3 notices. E has no flight, and is told of the
+// cancellation when the pass has found none: 1 notice. Each of the 9
+// passengers is told at 06:00, at home.
 //
-// B was not told of the cancellation first, and its number is from 0.08
-// to 0.14: it asks for another flight, and not for the money. When the
-// pass has ended B is tried first. BA0102 has no seat, and BA0304 has 1
-// for its 2: B keeps BA0200 and BA0302. Then C takes that seat of BA0304.
+// The answers are the same as when the carrier tells them at once. B has
+// its money back. C is moved to BA0202 and BA0304 and told again: 1
+// notice. D and H have not been to the airport.
 //
-// So 9 are moved and 4 are left, and nobody has the money back: the
-// refunds are the 60,000 of E and the 3,750, 63,750. The notices are 6 of
-// new flights (A 2, B 2, C 1 and C 1 again) and 4 of the cancellation: 8
-// text messages and 2 e-mails.
+// So 7 are moved, 4 are left and 2 have the money back, and the refunds
+// are 93,750, as they are at 06:00 for a carrier that tells at once. The
+// notices are 5, for 10 passengers: 4 text messages and 1 e-mail. A
+// carrier that tells at once sent 8.
 func TestTheCarrierHoldsTheWordUntilThePassengerHasAFlight(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -550,36 +709,39 @@ func TestTheCarrierHoldsTheWordUntilThePassengerHasAFlight(t *testing.T) {
 	if code, res := act(airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); code != http.StatusOK {
 		t.Fatalf("the cancellation: %d %s", code, res)
 	}
-	r := passOver(t, ba, dead, 1)
-	if r.Seats != 13 || r.Moved != 9 || r.Left != 4 || r.Refunded != 0 || r.Told != 9 || r.Home != 9 {
-		t.Fatalf("after the pass: %+v\nwant 13 seats, 9 moved, 4 left, nobody with the money back, 9 told and 9 at home", r)
+	r := passEnds(t, ba, dead, 1)
+	if r.Seats != 13 || r.Moved != 7 || r.Left != 4 || r.Refunded != 2 || r.Told != 9 || r.Home != 9 || r.ToAnswer != 4 {
+		t.Fatalf("after the pass: %+v\nwant 13 seats, 7 moved, 4 left, 2 with the money back, 9 told, 9 at home and 4 to answer", r)
 	}
-	if got, want := counts(r.Answers), "accepted=1 another flight=1 another flight: none, keeps the flight=1"; got != want {
+	if got, want := counts(r.Answers), "accepted=1 another flight=1 refund=1"; got != want {
 		t.Errorf("the answers are %q, want %q", got, want)
 	}
 	list := byLocator(r)
-	if m := list[b.b]; m.Answer != host.AnswerNoOther || m.Refunded || m.Kind != kindConnection {
-		t.Errorf("B is %+v, want it to keep its connection, with no other flight", m)
+	if m := list[b.b]; m.Answer != host.AnswerRefund || !m.Refunded || !m.Told || m.ToldAt != 360 {
+		t.Errorf("B is %+v, want it told at minute 360, with the money back", m)
 	}
 	if m := list[b.c]; m.Answer != host.AnswerAnother || m.Kind != kindConnection || len(m.To) != 2 || !strings.HasPrefix(m.To[0], "BA0202 ") {
 		t.Errorf("C is %+v, want it on BA0202 and BA0304", m)
 	}
+	if m := list[b.e]; !m.Told || m.ToldAt != 360 || !m.Home || m.Left == "" {
+		t.Errorf("E is %+v, want it left, and told at minute 360 at home", m)
+	}
 	wire := strings.ToUpper(day.Format("02Jan"))
 	for loc, want := range map[string]string{
-		b.b: "BA0200/" + wire + " HK2 BA0302/" + wire + " HK2",
+		b.b: "",
 		b.c: "BA0202/" + wire + " HK1 BA0304/" + wire + " HK1",
 	} {
 		if got := holds(t, ba, loc); got != want {
 			t.Errorf("%s holds %q, want %q", loc, got, want)
 		}
 	}
-	for n, want := range map[string]int{"BA0100": 5, "BA0102": 2, "BA0200": 3, "BA0302": 3, "BA0202": 4, "BA0304": 4} {
+	for n, want := range map[string]int{"BA0100": 5, "BA0102": 2, "BA0200": 1, "BA0302": 1, "BA0202": 4, "BA0304": 4} {
 		if got := soldOn(ba, b.by[n], day); got != want {
 			t.Errorf("%s has %d seats sold, want %d", n, got, want)
 		}
 	}
-	// The task of B's request is done, and stays on no queue.
-	rec, err := ba.Store.GetPNR(ctx, b.b)
+	// The task of C's request is done, and stays on no queue.
+	rec, err := ba.Store.GetPNR(ctx, b.c)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -594,28 +756,47 @@ func TestTheCarrierHoldsTheWordUntilThePassengerHasAFlight(t *testing.T) {
 		}
 	}
 	if asked != 1 || open != 0 {
-		t.Errorf("B has %d tasks for its request and %d tasks open, want 1 and 0: %+v", asked, open, items)
+		t.Errorf("C has %d tasks for its request and %d tasks open, want 1 and 0: %+v", asked, open, items)
 	}
 	n, _ := ba.Notices()
-	if n.Policy != host.TellWithFlight || counts(n.Sent) != "email=2 sms=8" || counts(n.ByKind) != "cancelled=4 moved=6" || counts(n.NotReached) != "no contact=3 refused=1" || n.Refunded != 0 {
-		t.Errorf("the notices: policy %q, sent %q, by kind %q, not reached %q, %d with the money back\nwant with the flight, email=2 sms=8, cancelled=4 moved=6, no contact=3 refused=1 and 0",
-			n.Policy, counts(n.Sent), counts(n.ByKind), counts(n.NotReached), n.Refunded)
+	if n.Policy != host.TellWithFlight || counts(n.Sent) != "email=1 sms=4" || counts(n.ByKind) != "cancelled=1 moved=4" || n.Passengers != 10 ||
+		counts(n.NotReached) != "no contact=3 refused=1" || n.Refunded != 2 {
+		t.Errorf("the notices: policy %q, sent %q, by kind %q, for %d passengers, not reached %q, %d with the money back\nwant with the flight, email=1 sms=4, cancelled=1 moved=4, 10, no contact=3 refused=1 and 2",
+			n.Policy, counts(n.Sent), counts(n.ByKind), n.Passengers, counts(n.NotReached), n.Refunded)
 	}
+	time.Sleep(300 * time.Millisecond)
 	sc := w.scoreAt("BA", 360)
-	if sc.Revenue != 210000 || sc.Costs["refunds"] != 63750 || s.Ledger.Total() != 210000 {
-		t.Errorf("revenue %d, refunds %d, and the ledger has %d\nwant 210000, 63750 and 210000", sc.Revenue, sc.Costs["refunds"], s.Ledger.Total())
+	if sc.Revenue != 210000 || sc.Costs["refunds"] != 93750 || sc.Costs["passenger rights"] != 7500 || s.Ledger.Total() != 210000 {
+		t.Errorf("revenue %d, refunds %d, rights %d, and the ledger has %d\nwant 210000, 93750, 7500 and 210000", sc.Revenue, sc.Costs["refunds"], sc.Costs["passenger rights"], s.Ledger.Total())
 	}
 	// What a seat reads has the policy and its choices.
 	v, _ := w.Reaccommodation("BA", "", "")
-	if view := v.(reaccomView); view.Notices.Policy != host.TellWithFlight || strings.Join(view.Notices.Policies, ", ") != "at once, with the flight, nobody" || view.RefundAsked != 0 {
+	if view := v.(reaccomView); view.Notices.Policy != host.TellWithFlight || strings.Join(view.Notices.Policies, ", ") != "at once, with the flight, nobody" || view.RefundAsked != 30000 {
 		t.Errorf("the view: %+v", view.Notices)
 	}
 }
 
-// A carrier that tells nobody is as every carrier was before the notices.
-// The book is told's. Nobody is told and nobody answers: A, B, C, D and H
-// are moved as the pass moves them, C stays on BA0102, and E is left. The
-// refunds are 63,750, and the agents at the airport rebook all 14.
+// A carrier that tells nobody has the same passengers ask for the money
+// back, and learns of it later. The book is told's. BA cancels BA0100 at
+// 06:00 and tells nobody.
+//
+// The pass moves the parties as told's book says. At 06:00 nobody has
+// answered: 9 are moved, 4 are left, and the 9 hold their new seats. The
+// refunds are the 60,000 of E and the 3,750 of the booking held
+// elsewhere, 63,750.
+//
+// Then the parties come to the airport, from 170 to 46 minutes before
+// 10:00, and each answers as it does when it is told. B and D ask for
+// the money back, C asks for another flight and is moved to BA0202 and
+// BA0304, and A and H accept. So 4 are moved, 4 are left and 5 have
+// 75,000 cents back: the refunds are 138,750, as they are for a carrier
+// that tells its passengers.
+//
+// What the carrier did not save. All 14 passengers were at the counter,
+// and the agents rebook 14: a carrier that tells them has 5 there. No
+// passenger waited at home, so 14 meals are owed, 21,000 cents: a carrier
+// that tells them owes 7,500. Until the parties were at the airport the
+// 5 seats of B and D were held, and no other passenger could have them.
 func TestACarrierThatTellsNobody(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -628,13 +809,70 @@ func TestACarrierThatTellsNobody(t *testing.T) {
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
 		t.Fatal(err)
 	}
-	r := passOver(t, ba, dead, 1)
-	if r.Moved != 9 || r.Left != 4 || r.Refunded != 0 || r.Told != 0 || r.Home != 0 || len(r.Answers) != 0 {
-		t.Fatalf("after the pass: %+v\nwant 9 moved, 4 left, and nobody told", r)
+	r := passEnds(t, ba, dead, 1)
+	if r.Moved != 9 || r.Left != 4 || r.Refunded != 0 || r.Told != 0 || r.Home != 0 || len(r.Answers) != 0 || r.ToAnswer != 9 {
+		t.Fatalf("after the pass: %+v\nwant 9 moved, 4 left, nobody told, no answer, and 9 to answer", r)
 	}
-	if got, want := holds(t, ba, b.c), "BA0102/"+strings.ToUpper(day.Format("02Jan"))+" HK1"; got != want {
+	wire := strings.ToUpper(day.Format("02Jan"))
+	if got, want := holds(t, ba, b.c), "BA0102/"+wire+" HK1"; got != want {
 		t.Errorf("C holds %q, want %q", got, want)
 	}
+	for n, want := range map[string]int{"BA0102": 3, "BA0200": 3, "BA0302": 3, "BA0202": 3, "BA0304": 3} {
+		if got := soldOn(ba, b.by[n], day); got != want {
+			t.Errorf("before the parties are at the airport %s has %d seats sold, want %d", n, got, want)
+		}
+	}
+	sc := w.scoreAt("BA", 360)
+	if sc.Costs["refunds"] != 63750 || sc.Costs["passenger rights"] != 21000 || sc.Costs["ground staff"] != agentsFor(s, dead, 14) {
+		t.Errorf("at 06:00: refunds %d, rights %d, agents %d\nwant 63750, 21000 and the %d of 14 passengers at the counter", sc.Costs["refunds"], sc.Costs["passenger rights"], sc.Costs["ground staff"], agentsFor(s, dead, 14))
+	}
+	// The tape says how many are still to answer, and nothing of notices
+	// that were not sent. No party is still to be tried when the pass ends.
+	for _, ev := range s.Airline.Tape("BA") {
+		if !strings.HasPrefix(ev.Text, "BA100 XAA-XBB: ") {
+			continue
+		}
+		if !strings.Contains(ev.Text, "9 were not told and answer at the airport") || strings.Contains(ev.Text, "were told,") || strings.Contains(ev.Text, "answers:") || strings.Contains(ev.Text, "money") {
+			t.Errorf("the tape of a carrier that tells nobody says %q", ev.Text)
+		}
+		if working, _ := ev.Data.(map[string]any)["working"].(bool); working {
+			t.Errorf("the pass of a carrier that tells nobody ended with a party still to try: %q", ev.Text)
+		}
+	}
+
+	// The airport: at 09:14 each party has been at the counter.
+	r = atTheAirport(t, ba, dead, 554)
+	if r.Moved != 4 || r.Left != 4 || r.Refunded != 5 || r.Told != 0 || r.Home != 0 || r.ToAnswer != 0 || counts(r.Answers) != "accepted=2 another flight=1 refund=2" {
+		t.Fatalf("with the parties at the airport: %+v\nwant 4 moved, 4 left, 5 with the money back, nobody told, and the answers accepted=2 another flight=1 refund=2", r)
+	}
+	for loc, want := range map[string]string{
+		b.a: "BA0102/" + wire + " HK2",
+		b.b: "",
+		b.c: "BA0202/" + wire + " HK1 BA0304/" + wire + " HK1",
+		b.d: "",
+		b.e: "BA0100/" + wire + " HK4",
+		b.h: "BA0200/" + wire + " HK1 BA0302/" + wire + " HK1",
+	} {
+		if got := holds(t, ba, loc); got != want {
+			t.Errorf("%s holds %q, want %q", loc, got, want)
+		}
+	}
+	for n, want := range map[string]int{"BA0100": 5, "BA0102": 2, "BA0200": 1, "BA0302": 1, "BA0202": 1, "BA0304": 1} {
+		if got := soldOn(ba, b.by[n], day); got != want {
+			t.Errorf("with the parties at the airport %s has %d seats sold, want %d", n, got, want)
+		}
+	}
+	time.Sleep(300 * time.Millisecond)
+	sc = w.scoreAt("BA", 360)
+	if sc.Costs["refunds"] != 138750 || sc.Costs["passenger rights"] != 21000 || sc.Costs["ground staff"] != agentsFor(s, dead, 14) || s.Ledger.Total() != 210000 {
+		t.Errorf("with the parties at the airport: refunds %d, rights %d, agents %d, and the ledger has %d\nwant 138750, 21000, the %d of 14 passengers at the counter, and 210000",
+			sc.Costs["refunds"], sc.Costs["passenger rights"], sc.Costs["ground staff"], s.Ledger.Total(), agentsFor(s, dead, 14))
+	}
+	v, _ := w.Reaccommodation("BA", "", "")
+	if view := v.(reaccomView); view.RefundAsked != 75000 || view.Refunded != 5 || view.Told != 0 {
+		t.Errorf("the view has %d cents asked back by %d passengers, and %d told\nwant 75000, 5 and 0", view.RefundAsked, view.Refunded, view.Told)
+	}
+
 	// A delay is told to nobody either, and a flight that is put back.
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "retime", Flight: "BA0102", Board: "XAA", Minutes: 60}); err != nil {
 		t.Fatal(err)
@@ -645,34 +883,74 @@ func TestACarrierThatTellsNobody(t *testing.T) {
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
 		t.Fatal(err)
 	}
-	passOver(t, ba, dead, 2)
+	passEnds(t, ba, dead, 2)
 	n, _ := ba.Notices()
-	if n.Policy != host.TellNobody || len(n.Sent) != 0 || len(n.ByKind) != 0 || len(n.NotReached) != 0 || len(n.Answers) != 0 {
-		t.Errorf("the notices of a carrier that tells nobody: %+v", n)
+	if n.Policy != host.TellNobody || len(n.Sent) != 0 || len(n.ByKind) != 0 || len(n.NotReached) != 0 || n.Passengers != 0 || counts(n.Answers) != "accepted=2 another flight=1 refund=2" {
+		t.Errorf("the notices of a carrier that tells nobody: %+v\nwant no notice, and the answers at the airport", n)
 	}
-	sc := w.scoreAt("BA", 360)
-	seats := 0
-	for _, k := range host.Cabins(dead, s.capacity) {
-		seats += k
-	}
-	if got, want := sc.Costs["ground staff"], s.Workforce.GroundCost("BA", max(seats, dead.Seats), 0, true, 14); sc.Costs["refunds"] != 63750 || got != want {
-		t.Errorf("refunds %d and the agents' work %d\nwant 63750 and the %d of 14 passengers at the counter", sc.Costs["refunds"], got, want)
-	}
-	// The tape says nothing of notices that were not sent, and no party is
-	// still to be tried when a pass ends.
-	for _, ev := range s.Airline.Tape("BA") {
-		if !strings.HasPrefix(ev.Text, "BA100 XAA-XBB: ") {
-			continue
-		}
-		if strings.Contains(ev.Text, "told") || strings.Contains(ev.Text, "answers") || strings.Contains(ev.Text, "money") {
-			t.Errorf("the tape of a carrier that tells nobody says %q", ev.Text)
-		}
-		if working, _ := ev.Data.(map[string]any)["working"].(bool); working {
-			t.Errorf("the pass of a carrier that tells nobody ended with a party still to try: %q", ev.Text)
-		}
+	sc = w.scoreAt("BA", 360)
+	if got, want := sc.Costs["ground staff"], agentsFor(s, dead, 14); sc.Costs["refunds"] != 138750 || got != want {
+		t.Errorf("after the second cancellation: refunds %d and the agents' work %d\nwant 138750 and the %d of 14 passengers at the counter", sc.Costs["refunds"], got, want)
 	}
 	// A carrier of another machine has no policy to set.
 	if _, err := w.Act(ctx, "ZZ", airline.Action{Kind: "tell", Policy: "nobody"}); err == nil {
 		t.Error("a carrier that this machine does not run took the lever")
+	}
+}
+
+// A party that was not told answers in the pass when it is at the airport
+// by then, and at the airport when it is not. The book is told's, and BA
+// tells nobody. The world's clock is at the minute at which D is at the
+// counter of BA0100, by the counter's own draw.
+//
+// BA cancels BA0100 at that minute. D is at the airport, and answers when
+// the pass has its flights: it asks for the money back. Each other party
+// with a new flight has answered if the minute of its own draw has come,
+// and has not if it is later.
+func TestAPartyAtTheAirportAnswersWhenItHasAFlight(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	b := bookTold(ctx, t)
+	s, ba, day, dead := b.s, b.ba, b.day, b.by["BA0100"]
+	w := seatWorld{s}
+	at := map[string]int{}
+	for loc, surname := range map[string]string{b.a: "ALPHA", b.b: "BRAVO", b.c: "CHARLIE", b.d: "DELTA", b.h: "HOTEL"} {
+		class := "Y"
+		if loc == b.a {
+			class = "J"
+		}
+		at[loc] = ba.CounterMinute(loc, surname, class, dead, day)
+	}
+	now := at[b.d]
+	if now < 430 || now > 554 {
+		t.Fatalf("D is at the counter at minute %d, want from 430 to 554", now)
+	}
+	s.clock.Sync(time.Now(), float64(now), 0)
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "tell", Policy: "nobody"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
+		t.Fatal(err)
+	}
+	r := passEnds(t, ba, dead, 1)
+	list := byLocator(r)
+	if m := list[b.d]; m.Told || m.Answer != host.AnswerRefund || !m.Refunded || m.AnswersAt != 0 {
+		t.Errorf("D, at the counter at minute %d, with the pass at that minute: %+v\nwant its answer in the pass, and the money back", now, m)
+	}
+	waiting := 0
+	for loc, minute := range at {
+		m := list[loc]
+		if here := minute <= now; here != (m.Answer != "") || here != (m.AnswersAt == 0) {
+			t.Errorf("%s is at the counter at minute %d and the pass was at %d: answer %q, and to answer at %d", loc, minute, now, m.Answer, m.AnswersAt)
+		}
+		if minute > now {
+			waiting += m.Seats
+			if m.AnswersAt != minute {
+				t.Errorf("%s answers at minute %d, want the %d of its draw", loc, m.AnswersAt, minute)
+			}
+		}
+	}
+	if r.ToAnswer != waiting || r.Told != 0 {
+		t.Errorf("%d seats are still to answer and %d were told, want %d and 0", r.ToAnswer, r.Told, waiting)
 	}
 }

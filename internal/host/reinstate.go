@@ -150,6 +150,14 @@ func (t *Tenant) stopReaccom(f world.Flight) {
 		return
 	}
 	fl.stopped = true
+	// A party that has not answered keeps the flight that it was given.
+	for loc := range fl.waits {
+		if m, ok := fl.by[loc]; ok {
+			m.AnswersAt = 0
+			fl.by[loc] = m
+		}
+	}
+	fl.waits = map[string]reaccomJob{}
 	rest := r.jobs[:0]
 	for _, job := range r.jobs {
 		if reaccomKey(job.f) == key {

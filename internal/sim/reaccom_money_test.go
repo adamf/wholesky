@@ -123,8 +123,18 @@ func ticketed(rec *pnr.PNR, stock string, n int) *pnr.PNR {
 //   - The 1 takes the last seat of BA0102.
 //   - BA does not move the booking from the distribution system.
 //
-// So 7 of BA's 12 are moved, 3 on an own flight and 4 over a connection,
-// 5 are left, and 1 is held elsewhere.
+// Nobody has a contact, so nobody is told: each party finds out at the
+// airport and answers there (host/notices.go). The number of each booking
+// for its answer is host.AnswerDraw of its locator. The 2 (0.4265), the 4
+// (0.6665) and the 5 (0.9065) accept what they are given. The 1 (0.1465)
+// asks for another flight: it goes over the hub on BA0202 and BA0304,
+// which are the flights after BA0102, and its seat on BA0102 is for sale
+// again.
+//
+// So 7 of BA's 12 are moved, 2 on an own flight and 5 over a connection,
+// 5 are left, and 1 is held elsewhere. Until 24 December 2026 no party
+// answered, and the 1 stayed on BA0102: 3 on an own flight and 4 over a
+// connection.
 func bookCancelledDay(ctx context.Context, t *testing.T, s *Sim, by map[string]world.Flight) {
 	t.Helper()
 	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
@@ -160,9 +170,10 @@ func bookCancelledDay(ctx context.Context, t *testing.T, s *Sim, by map[string]w
 	}
 }
 
-// passOver waits for the pass of a number over a cancelled flight to end,
-// and gives the list as it is then.
-func passOver(t *testing.T, tn *host.Tenant, f world.Flight, n int) host.Reaccommodated {
+// passEnds waits for the pass of a number over a cancelled flight to end,
+// and gives the list as it is then. A party that was not told, and is not
+// at the airport at the world's minute, has not answered then.
+func passEnds(t *testing.T, tn *host.Tenant, f world.Flight, n int) host.Reaccommodated {
 	t.Helper()
 	for wait := time.Now().Add(30 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
 		if r, ok := tn.ReaccommodationOf(f); ok && r.Passes == n && !r.Working {
@@ -171,6 +182,28 @@ func passOver(t *testing.T, tn *host.Tenant, f world.Flight, n int) host.Reaccom
 	}
 	r, _ := tn.ReaccommodationOf(f)
 	t.Fatalf("pass %d over %s did not end: %+v", n, f.Carrier+f.Number, r)
+	return r
+}
+
+// passOver waits for the pass of a number over a cancelled flight to end,
+// has each party that was not told come to the airport and answer, and
+// gives the list as it is then.
+//
+// The minute at which a party is at the counter is the counter's own draw,
+// and that draw is made from the date of the flight. A test that left the
+// parties where the world's minute has them had other parties at the
+// airport on another date.
+func passOver(t *testing.T, tn *host.Tenant, f world.Flight, n int) host.Reaccommodated {
+	t.Helper()
+	passEnds(t, tn, f, n)
+	tn.AtTheAirport(24 * 60)
+	for wait := time.Now().Add(30 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+		if r, ok := tn.ReaccommodationOf(f); ok && !r.Working && r.ToAnswer == 0 {
+			return r
+		}
+	}
+	r, _ := tn.ReaccommodationOf(f)
+	t.Fatalf("the parties of %s that were not told did not all answer: %+v", f.Carrier+f.Number, r)
 	return r
 }
 
@@ -210,8 +243,11 @@ func TestTheScorecardChargesACancelledFlightByItsPassengers(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := passOver(t, ba, dead, 1)
-	if r.Seats != 12 || r.Elsewhere != 1 || r.Moved != 7 || r.Left != 5 || r.ByKind[kindOwn] != 3 || r.ByKind[kindConnection] != 4 {
-		t.Fatalf("after the first pass: %+v\nwant 12 seats, 1 elsewhere, 7 moved (3 on an own flight, 4 over a connection), 5 left", r)
+	if r.Seats != 12 || r.Elsewhere != 1 || r.Moved != 7 || r.Left != 5 || r.ByKind[kindOwn] != 2 || r.ByKind[kindConnection] != 5 || r.Refunded != 0 {
+		t.Fatalf("after the first pass: %+v\nwant 12 seats, 1 elsewhere, 7 moved (2 on an own flight, 5 over a connection), 5 left", r)
+	}
+	if got, want := counts(r.Answers), "accepted=2 another flight=1"; got != want {
+		t.Errorf("the answers at the airport are %q, want %q", got, want)
 	}
 	sc := w.scoreAt("BA", 540)
 	if sc.Cancelled != 1 || sc.Costs["refunds"] != 78750 || sc.Costs[costOtherCarriers] != 0 {
@@ -264,9 +300,15 @@ func TestTheScorecardChargesACancelledFlightByItsPassengers(t *testing.T) {
 // board had 13 for it: the larger of the inventory's 6 and the ledger's
 // 13. A seat that read the board saw no passenger moved.
 //
+// At the airport the 1 asks for another flight, as in bookCancelledDay,
+// and takes 1 of the 2 seats left on BA0304 with BA0202. The agency's 2
+// ask for another flight too: the number of their booking is 0.1075. No
+// flight leaves after BA0202 with room, and they keep what they have. So
+// 9 are moved: 2 on an own flight and 7 over a connection.
+//
 // A flight that is not cancelled keeps the larger count. BA0400 has 2
-// from the ledger with none in the inventory, and BA0102 has the 3 who
-// were moved onto it.
+// from the ledger with none in the inventory, and BA0102 has the 2 in J
+// who were moved onto it. Until 24 December 2026 it had 3: the 1 stayed.
 //
 // United States law owes a meal to each passenger of a flight that the
 // carrier cancels: 1,500 cents here. The scorecard owes the 15 whom the
@@ -316,8 +358,11 @@ func TestTheBoardHasThePassengersStillOnACancelledFlight(t *testing.T) {
 		t.Fatal(err)
 	}
 	r := passOver(t, ba, dead, 1)
-	if r.Seats != 14 || r.Elsewhere != 1 || r.Moved != 9 || r.Left != 5 || r.ByKind[kindOwn] != 3 || r.ByKind[kindConnection] != 6 {
-		t.Fatalf("after the first pass: %+v\nwant 14 seats, 1 elsewhere, 9 moved (3 on an own flight, 6 over a connection), 5 left", r)
+	if r.Seats != 14 || r.Elsewhere != 1 || r.Moved != 9 || r.Left != 5 || r.ByKind[kindOwn] != 2 || r.ByKind[kindConnection] != 7 {
+		t.Fatalf("after the first pass: %+v\nwant 14 seats, 1 elsewhere, 9 moved (2 on an own flight, 7 over a connection), 5 left", r)
+	}
+	if got, want := counts(r.Answers), "accepted=2 another flight=1 another flight: none, keeps the flight=1"; got != want {
+		t.Errorf("the answers at the airport are %q, want %q", got, want)
 	}
 	if inv, led := soldOn(ba, dead, day), s.legSeats(dead); inv != 6 || led != 13 {
 		t.Fatalf("BA0100 has %d seats in the inventory and %d in the ledger after the pass, want 6 and 13", inv, led)
@@ -326,8 +371,8 @@ func TestTheBoardHasThePassengersStillOnACancelledFlight(t *testing.T) {
 	if got := board["BA0100 cancelled"]; got != 6 {
 		t.Errorf("the board has %d passengers on the cancelled BA0100, want the 6 who are still on it: 5 left and 1 held elsewhere", got)
 	}
-	if a, b := board["BA0400 open"], board["BA0102 open"]; a != 2 || b != 3 {
-		t.Errorf("the board has %d on BA0400 and %d on BA0102, want the ledger's 2 and the inventory's 3: neither flight is cancelled", a, b)
+	if a, b := board["BA0400 open"], board["BA0102 open"]; a != 2 || b != 2 {
+		t.Errorf("the board has %d on BA0400 and %d on BA0102, want the ledger's 2 and the inventory's 2: neither flight is cancelled", a, b)
 	}
 	if got := sc.Costs["passenger rights"]; got != 22500 {
 		t.Errorf("the passengers of BA0100 are owed %d cents, want 22500: a meal of 1500 for each of the 15 whom the flight had", got)
@@ -336,7 +381,10 @@ func TestTheBoardHasThePassengersStillOnACancelledFlight(t *testing.T) {
 
 // documents is a record's tickets, each as the flights of its coupons
 // with their status. A ticket that was issued in exchange for another
-// begins with "new", and must name a ticket of the same passenger.
+// begins with "new", and must name a ticket of the same passenger that
+// has no open coupon. A party that asks for another flight has its ticket
+// reissued a second time, and that ticket names the first reissue: until
+// 24 December 2026 the ticket named had to be the first of all.
 func documents(t *testing.T, tn *host.Tenant, locator string) string {
 	t.Helper()
 	rec, err := tn.Store.GetPNR(context.Background(), locator)
@@ -358,7 +406,11 @@ func documents(t *testing.T, tn *host.Tenant, locator string) string {
 			doc = "new " + doc
 			old := false
 			for _, o := range rec.Tickets {
-				old = old || (o.Number == *tk.ExchangedFrom && o.PaxRef == tk.PaxRef && o.ExchangedFrom == nil)
+				spent := o.Number != tk.Number
+				for _, c := range o.Coupons {
+					spent = spent && c.Status != pnr.CouponOpen
+				}
+				old = old || (o.Number == *tk.ExchangedFrom && o.PaxRef == tk.PaxRef && spent)
 			}
 			if !old {
 				t.Errorf("%s: %s was issued in exchange for %s, which is no ticket of the same passenger", locator, tk.Number, tk.ExchangedFrom)
@@ -381,6 +433,11 @@ func documents(t *testing.T, tn *host.Tenant, locator string) string {
 // for BA0200 and BA0302. The 5 who are left keep the open coupon for
 // BA0100, and so does the passenger whose booking a distribution system
 // holds. The world counts 3 reissues, 1 for each booking.
+//
+// At the airport the 1 asks for another flight, as in bookCancelledDay.
+// Its ticket for BA0102 is exchanged in its turn, for a ticket with 2 open
+// coupons for BA0202 and BA0304. The world's count is of the bookings that
+// a pass moved, and stays at 3.
 //
 // Then the seat allows any carrier and LH takes the 5 on LH0902. Each of
 // the 5 has a new ticket with 1 open coupon for LH0902, and the world
@@ -419,7 +476,7 @@ func TestTheCarrierReissuesTheTicketOfAPassengerItMoves(t *testing.T) {
 		"PAX001": repeat(2, "BA0100 E") + ", " + repeat(2, "new BA0102 O"),
 		"PAX002": repeat(4, "BA0100 E") + ", " + repeat(4, "new BA0200 O+BA0302 O"),
 		"PAX003": repeat(5, "BA0100 O"),
-		"PAX004": "BA0100 E, new BA0102 O",
+		"PAX004": "BA0100 E, new BA0102 E, new BA0202 O+BA0304 O",
 		"PAX005": "BA0100 O",
 	} {
 		if got := documents(t, ba, loc); got != want {

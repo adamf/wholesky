@@ -27,12 +27,15 @@ import (
 // time the carriers' flights are filled to 85 per cent, and each carrier
 // cancels the 6 fullest of its flights that leave after 08:00, each 2
 // hours before it leaves: that is when the plan announces a cancellation.
-// The scorecard is read at the end of the day.
+// Before each cancellation the parties that were not told, and are at the
+// airport by that minute, answer. At the end of the day each party has
+// been to the airport, and the scorecard is read.
 //
 // It is a measurement, and it holds the day to its laws. Each passenger
-// of a carrier's own book is moved, is left or has the money back. A
-// carrier that tells nobody has nobody told and no answer. The 3 days
-// cancel the same flights with the same passengers.
+// of a carrier's own book is moved, is left or has the money back, and
+// no party is still to answer. A carrier that tells nobody has nobody
+// told and no notice, and its passengers answer at the airport. The 3
+// days cancel the same flights with the same passengers.
 func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 	path := os.Getenv("WHOLESKY_WORLD")
 	if path == "" {
@@ -48,8 +51,13 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 	}
 	type figures struct {
 		flights, seats, elsewhere, moved, left, refunded, told, home int
-		notReached, answers, sent                                    map[string]int
-		asked, refunds, others, ground, rights, profit, revenue      int64
+		// passengers is the passengers whom the notices were for, and held
+		// the minutes for which the seats of the passengers who asked for
+		// the money back were held before the carrier knew: a seat for a
+		// minute is 1.
+		passengers, toAnswer, held                              int
+		notReached, answers, sent                               map[string]int
+		asked, refunds, others, ground, rights, profit, revenue int64
 	}
 	fly := func(policy string) map[string]figures {
 		var all world.Manifest
@@ -117,8 +125,29 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 			}
 			return dead[i].Carrier+dead[i].Number < dead[j].Carrier+dead[j].Number
 		})
+		// airport has each party that was not told, and is at the airport
+		// by a minute, answer.
+		airport := func(minute int) {
+			for _, code := range codes {
+				tn := s.Tenants[code]
+				tn.AtTheAirport(minute)
+				for wait := time.Now().Add(10 * time.Minute); ; time.Sleep(50 * time.Millisecond) {
+					busy := false
+					for _, r := range tn.Reaccommodation(false) {
+						busy = busy || r.Working
+					}
+					if !busy {
+						break
+					}
+					if time.Now().After(wait) {
+						t.Fatalf("the answers of %s at the airport at minute %d did not end", code, minute)
+					}
+				}
+			}
+		}
 		for _, f := range dead {
 			s.clock.Sync(time.Now(), float64(f.DepMin-cancelledBefore), 0)
+			airport(f.DepMin - cancelledBefore)
 			if _, err := w.Act(ctx, f.Carrier, airline.Action{Kind: "cancel", Flight: f.Carrier + f.Number, Board: f.From}); err != nil {
 				t.Fatal(err)
 			}
@@ -132,6 +161,7 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 				}
 			}
 		}
+		airport(24 * 60)
 		out := map[string]figures{}
 		for _, code := range codes {
 			tn := s.Tenants[code]
@@ -141,11 +171,23 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 			}
 			view := v.(reaccomView)
 			fg := figures{flights: view.Cancelled, seats: view.Seats, moved: view.Moved, left: view.Left, refunded: view.Refunded, told: view.Told, home: view.Home,
+				passengers: view.Notices.Passengers, toAnswer: view.ToAnswer,
 				notReached: view.Notices.NotReached, answers: view.Notices.Answers, sent: view.Notices.Sent, asked: view.RefundAsked}
 			for _, r := range view.Flights {
 				fg.elsewhere += r.Elsewhere
 				if r.Moved+r.Left+r.Refunded != r.Seats {
 					t.Errorf("%s under %q: %d moved, %d left and %d with the money back are not the %d seats of the carrier's own book", r.Flight, policy, r.Moved, r.Left, r.Refunded, r.Seats)
+				}
+			}
+			// How long the seats of a passenger who asked for the money
+			// back were held: from the cancellation to the minute at which
+			// a party that was not told was at the airport. A party that
+			// was told, or was at the airport already, answered at once.
+			for _, r := range tn.Reaccommodation(true) {
+				for _, m := range r.List {
+					if m.Refunded && m.AnswersAt > r.DepMin-cancelledBefore {
+						fg.held += m.Seats * (m.AnswersAt - (r.DepMin - cancelledBefore))
+					}
 				}
 			}
 			if n, _ := tn.Notices(); n.Policy != policy {
@@ -166,18 +208,21 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 	}
 	for _, code := range codes {
 		base := got[host.TellNobody][code]
-		if base.told != 0 || base.refunded != 0 || len(base.answers) != 0 || len(base.sent) != 0 {
-			t.Errorf("%s told nobody, and has %d told, %d with the money back, the answers %v and the notices %v", code, base.told, base.refunded, base.answers, base.sent)
+		if base.told != 0 || base.home != 0 || len(base.sent) != 0 || base.passengers != 0 || len(base.answers) == 0 {
+			t.Errorf("%s told nobody, and has %d told, %d at home, the notices %v for %d passengers, and the answers %v at the airport", code, base.told, base.home, base.sent, base.passengers, base.answers)
 		}
 		for _, p := range policies {
 			f := got[p][code]
 			if f.flights != base.flights || f.seats != base.seats || f.elsewhere != base.elsewhere {
 				t.Errorf("%s under %q: %d flights with %d and %d seats, and with nobody told %d flights with %d and %d", code, p, f.flights, f.seats, f.elsewhere, base.flights, base.seats, base.elsewhere)
 			}
-			t.Logf("%s, tell %q: %d cancelled flights, %d passengers in its own book and %d held elsewhere; told %d (at home %d), not reached %v; notices %v; answers %v; moved %d, left %d, money back %d",
-				code, p, f.flights, f.seats, f.elsewhere, f.told, f.home, f.notReached, f.sent, f.answers, f.moved, f.left, f.refunded)
-			t.Logf("    fares asked back $%.2f; refunds $%.2f; seats on other carriers $%.2f; agents at the airport $%.2f; passenger rights $%.2f; profit of the day $%.2f (%+.2f against nobody told)",
-				usd(f.asked), usd(f.refunds), usd(f.others), usd(f.ground), usd(f.rights), usd(f.profit), usd(f.profit-base.profit))
+			if f.toAnswer != 0 {
+				t.Errorf("%s under %q: %d passengers have not answered at the end of the day", code, p, f.toAnswer)
+			}
+			t.Logf("%s, tell %q: %d cancelled flights, %d passengers in its own book and %d held elsewhere; told %d (at home %d), not reached %v; notices %v for %d passengers; answers %v; moved %d, left %d, money back %d",
+				code, p, f.flights, f.seats, f.elsewhere, f.told, f.home, f.notReached, f.sent, f.passengers, f.answers, f.moved, f.left, f.refunded)
+			t.Logf("    fares asked back $%.2f; refunds $%.2f; seats on other carriers $%.2f; agents at the airport $%.2f; passenger rights $%.2f; seats held before the carrier knew %.1f seat-hours; profit of the day $%.2f (%+.2f against nobody told)",
+				usd(f.asked), usd(f.refunds), usd(f.others), usd(f.ground), usd(f.rights), float64(f.held)/60, usd(f.profit), usd(f.profit-base.profit))
 		}
 	}
 }

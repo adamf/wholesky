@@ -354,8 +354,7 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			// the fares by what became of them, where the carrier has the
 			// list (reaccom.go).
 			had, home, refunds, others := w.s.cancelledFlight(f, booked)
-			owed := w.s.owed(f, fate, true)
-			sc.Costs["passenger rights"] += int64(had) * (owed.Compensation + owed.Care)
+			sc.Costs["passenger rights"] += w.s.owedCancelled(f, fate, had, home)
 			if had > 0 {
 				sc.Costs["refunds"] += refunds
 				sc.Costs[costOtherCarriers] += others
@@ -548,6 +547,11 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 // law covering it, as the scorecard counts it: a cancelled passenger
 // rebooked onto a later flight the same day, about three hours late.
 func (s *Sim) owed(f world.Flight, fate dayplan.Flight, cancelled bool) rights.Owed {
+	return rights.For(s.disrupted(f, fate, cancelled))
+}
+
+// disrupted is a passenger's disruption on a flight, as owed counts it.
+func (s *Sim) disrupted(f world.Flight, fate dayplan.Flight, cancelled bool) rights.Disruption {
 	from, to := s.airports[f.From], s.airports[f.To]
 	reg := rights.Of(from.Country, to.Country, s.carriers[f.Carrier].Country)
 	intra := rights.Intra(reg, from.Country, to.Country)
@@ -556,7 +560,19 @@ func (s *Sim) owed(f world.Flight, fate dayplan.Flight, cancelled bool) rights.O
 	if cancelled {
 		d.Rerouted, d.ArrDelay, d.DepDelay = true, 180, 180
 	}
-	return rights.For(d)
+	return d
+}
+
+// owedCancelled is what the passengers of a cancelled flight are owed: had
+// passengers, of whom home were told before they left home and wait
+// there. Those are owed the compensation and no care (rights.AtHome).
+func (s *Sim) owedCancelled(f world.Flight, fate dayplan.Flight, had, home int) int64 {
+	d := s.disrupted(f, fate, true)
+	owed := rights.For(d)
+	d.AtHome = true
+	atHome := rights.For(d)
+	home = min(home, had)
+	return int64(had-home)*(owed.Compensation+owed.Care) + int64(home)*(atHome.Compensation+atHome.Care)
 }
 
 // misconnectCost is what a carrier owes the passengers who missed a

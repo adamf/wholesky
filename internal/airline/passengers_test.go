@@ -102,7 +102,8 @@ func TestTheCarriersPageListsTheCancelledFlights(t *testing.T) {
 	}
 	// The page has what the passengers were told and what they answered,
 	// and pulls the tell lever. The lever has the 3 policies.
-	for _, want := range []string{`<div id="paxtold"`, `d.notices||{}`, `n.not_reached`, `n.answers`, `money(d.refund_asked||0)`, `{kind:"tell",policy}`, `m.told_at`} {
+	for _, want := range []string{`<div id="paxtold"`, `d.notices||{}`, `n.not_reached`, `n.answers`, `money(d.refund_asked||0)`, `{kind:"tell",policy}`, `m.told_at`,
+		`(n.passengers||0)`, `(d.to_answer||0)`, `(f.to_answer||0)`, `m.answers_at`, `<th title="passengers with a new flight who were not told, and have not been to the airport yet: they hold the new seats">to answer</th>`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page has no %q", want)
 		}
@@ -120,7 +121,7 @@ func TestTheCarriersPageListsTheCancelledFlights(t *testing.T) {
 	rec = httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/noc/UA", nil))
 	page = rec.Body.String()
-	for _, want := range []string{`id="told"`, `fetch("/carrier/" + CODE + "/reaccom")`, `kv(n.not_reached)`, `told(); setInterval(told, 10000);`} {
+	for _, want := range []string{`id="told"`, `fetch("/carrier/" + CODE + "/reaccom")`, `kv(n.not_reached)`, `(n.passengers || 0)`, `(v.to_answer || 0)`, `told(); setInterval(told, 10000);`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the operations centre has no %q", want)
 		}
