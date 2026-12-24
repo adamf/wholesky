@@ -417,8 +417,10 @@ const (
 // other aircraft reads it. Each time is a minute of the plan's day.
 type Handoff struct {
 	// In is the minute at which the crew is at the station; -1 when it is
-	// there with no wait, or does not come.
-	In int
+	// there with no wait, or does not come. Gate is the minutes of its
+	// flight's wait for a gate, which are in that minute. The desk decides
+	// what to do about a late crew without them: see land, in dutyRun.
+	In, Gate int
 	// Stuck is the airport where the crew is when it does not come: its
 	// leg did not fly, or landed at another airport.
 	Stuck string
@@ -454,7 +456,7 @@ type HandLeg struct {
 
 // same says 2 handoffs are equal.
 func (h Handoff) same(o Handoff) bool {
-	if h.In != o.In || h.Stuck != o.Stuck || h.Unstaffed != o.Unstaffed || h.Start != o.Start || h.Relief != o.Relief ||
+	if h.In != o.In || h.Gate != o.Gate || h.Stuck != o.Stuck || h.Unstaffed != o.Unstaffed || h.Start != o.Start || h.Relief != o.Relief ||
 		h.Report != o.Report || h.Legs != o.Legs || h.Block != o.Block || len(h.Extra) != len(o.Extra) || !h.agrees(o) {
 		return false
 	}
@@ -521,6 +523,9 @@ func (p *Plan) handOff(dr *dutyRun, f world.Flight, pf *Flight) {
 		h.In = -1
 	case h.In >= 0:
 		h.In = p.crewIn(h.In, next)
+		if !pf.Cancelled {
+			h.Gate = pf.GateWait
+		}
 	}
 	for k := dr.start; k < dr.hi; k++ {
 		g := dr.legs[k]
@@ -582,7 +587,10 @@ func (p *Plan) join(dr *dutyRun) {
 		h = p.planned(dr.duty, dr.lo)
 		delete(p.seen, key)
 	}
-	dr.start, dr.relief, dr.report, dr.stuck, dr.in = h.Start, h.Relief, p.at(h.Report), h.Stuck, h.In
+	dr.start, dr.relief, dr.report, dr.stuck, dr.in, dr.land = h.Start, h.Relief, p.at(h.Report), h.Stuck, h.In, h.In
+	if h.In >= 0 {
+		dr.land = p.crewIn(h.In-h.Gate, dr.legs[dr.lo])
+	}
 	dr.mateWants, dr.mateFree = h.Wants, !h.Held
 	dr.extra = nil
 	for _, l := range h.Extra {
@@ -692,9 +700,11 @@ func (p *Plan) wish(visit *dutyRun, f world.Flight, pf *Flight, a *acRun) (wants
 	switch {
 	case (!visit.staffed && !p.Replay) || (visit.stuck != "" && visit.stuck != f.From):
 		cause = KeptAbsent
-	case visit.in+p.crewConnect(visit, f, a)-dep > ReserveCall:
+	case visit.land+p.crewConnect(visit, f, a)-dep > ReserveCall:
 		// A crew that is at the station, or that the record has there, has
-		// no minute at which it comes (-1), and is not late.
+		// no minute at which it comes (-1), and is not late. The desk
+		// decides from the minute at which the crew's flight lands, without
+		// that flight's wait for a gate.
 		cause = KeptLate
 	}
 	free = p.canStay(visit, f, pf, a, dep)

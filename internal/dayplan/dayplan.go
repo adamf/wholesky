@@ -94,6 +94,19 @@ type Flight struct {
 	CurfewAt     string
 	Divert       string
 	CurfewChoice string
+	// GateWait is the minutes that the flight waits after its landing for
+	// a gate at the airport where it lands: the aircraft, its passengers
+	// and its crew are at the gate that much later. The minutes are part
+	// of the arrival delay. See gates.go.
+	GateWait int
+	// Remote says the operations desk sent the flight to a remote stand
+	// when it had waited MaxGateWait minutes for a gate.
+	Remote bool
+	// DeIce is the minutes that the flight keeps its gate for de-icing:
+	// its wait for a pad and the de-icing, 1 time or more. The minutes are
+	// part of the departure delay, and the flight lands that much later.
+	// DeIced is the count of the times that it is de-iced. See deice.go.
+	DeIce, DeIced int
 }
 
 // Depart is the world's word that a flight leaves, in the turn of its
@@ -135,6 +148,11 @@ type Cell struct {
 	End      int      `json:"end"`
 	Factor   float64  `json:"factor"`
 	Airports []string `json:"airports"`
+	// Kind is the kind of weather that the system brings: KindSnow,
+	// KindFreezingRain, or another word for a system that brings neither.
+	// A system with no kind brings snow where the date and the latitude of
+	// an airport say so: see Freezing, in deice.go.
+	Kind string `json:"kind,omitempty"`
 }
 
 // Regulation is one ATFM regulation: an airport's arrivals in a window
@@ -186,6 +204,14 @@ type Summary struct {
 	// Kept is the legs that fly with a crew that kept its aircraft, where
 	// 2 crews were to change aircraft with each other.
 	Kept int `json:"kept"`
+	// GateWaits is the flights that wait for a gate after they land, and
+	// GateWaitMin the minutes.
+	GateWaits   int `json:"gate_waits"`
+	GateWaitMin int `json:"gate_wait_min"`
+	// DeIced is the flights that are de-iced before they leave, and
+	// DeIceMin the minutes that they keep their gates for it.
+	DeIced   int `json:"deiced"`
+	DeIceMin int `json:"deice_min"`
 }
 
 // Plan is the day.

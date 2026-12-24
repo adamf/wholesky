@@ -320,11 +320,21 @@ type dutyRun struct {
 	// legs: the legs lo to hi-1 of the duty. joined says a stint that
 	// begins with a change of aircraft has its crew from the handoff, and
 	// in is the minute at which that crew is at the station; -1 when the
-	// leg does not wait for it. why is the roster's reason when the duty
-	// has no crew.
+	// leg does not wait for it. land is that minute without the wait for a
+	// gate of the flight that the crew comes off. why is the roster's
+	// reason when the duty has no crew.
+	//
+	// The leg waits for its crew until in. The desk decides from land
+	// whether the crew is too late: whether each crew keeps its aircraft,
+	// whether a reserve is called, and whether the leg is cancelled. A
+	// decision from in has no answer that stands where the aircraft of the
+	// leg holds the gate that the crew's flight waits for. The leg that
+	// waits holds the gate longer, the crew is later, and the desk has the
+	// leg leave without it. The leg that leaves frees the gate, the crew is
+	// then less late, and the desk has the leg wait.
 	part, lo, hi int
 	joined       bool
-	in           int
+	in, land     int
 	why          string
 	// The pair, for a stint that begins with a change of aircraft (keep,
 	// in pairing.go). home is the stint of the crew that came in on this
@@ -436,6 +446,14 @@ func (p *Plan) tally(pf *Flight, sign int) {
 	} else if pf.Queue > 0 || pf.Hold > 0 {
 		p.Summary.Queued += sign
 		p.Summary.QueueMin += sign * (pf.Queue + pf.Hold)
+	}
+	if pf.GateWait > 0 && !pf.Cancelled {
+		p.Summary.GateWaits += sign
+		p.Summary.GateWaitMin += sign * pf.GateWait
+	}
+	if pf.DeIce > 0 && !pf.Cancelled {
+		p.Summary.DeIced += sign
+		p.Summary.DeIceMin += sign * pf.DeIce
 	}
 	if pf.night() {
 		p.Summary.Night += sign
@@ -1155,15 +1173,16 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	// take a crew past its limits.
 	pf.DepDelay += pf.Curfew
 	pf.ArrDelay += pf.Curfew
-	// The tower's hold at the gate and the wait for the runway come last,
-	// when the leg flies. The crew of the leg is checked without them: the
-	// decision on the crew is made at the gate, before the runway is asked
-	// for. They are in the duty when the crew's next leg is checked. A
-	// check with them would have no answer that stands: a reserve's
-	// callout moves the leg to a time with another wait.
+	// The tower's hold at the gate, the de-icing and the wait for the
+	// runway come last, when the leg flies, and then the wait for a gate
+	// where the leg lands. The crew of the leg is checked without them: the
+	// decision on the crew is made at the gate, before the pads and the
+	// runway are asked for. They are in the duty when the crew's next leg
+	// is checked. A check with them would have no answer that stands: a
+	// reserve's callout moves the leg to a time with another wait.
 	surface := func() {
-		pf.DepDelay += pf.Hold
-		pf.ArrDelay = landed(pf.ArrDelay+pf.Hold, pf.Queue)
+		pf.DepDelay += pf.Hold + pf.DeIce
+		pf.ArrDelay = landed(pf.ArrDelay+pf.Hold+pf.DeIce, pf.Queue) + pf.GateWait
 	}
 	// The crew: at the station, and within the limits at the day's times.
 	// With a roster, the check uses the named crew's own history.
@@ -1200,17 +1219,24 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	if nobody() {
 		return
 	}
+	//
+	// late is the minutes by which the crew is late for the leg when its
+	// flight lands, without that flight's wait for a gate. The desk
+	// decides from it, and the leg waits for the crew with that wait.
+	late := 0
 	if k == dr.lo && dr.part > 0 && dr.start < dr.lo && dr.stuck == "" && dr.in >= 0 {
-		if wait := dr.in + p.crewConnect(dr, f, a) - (f.DepMin + pf.DepDelay); wait > 0 {
-			if wait > ReserveCall && p.relieve(ev, pf, hubs, true) {
+		connect := p.crewConnect(dr, f, a)
+		if wait := dr.in + connect - (f.DepMin + pf.DepDelay); wait > 0 {
+			late = dr.land + connect - (f.DepMin + pf.DepDelay)
+			if late > ReserveCall && p.relieve(ev, pf, hubs, true) {
 				surface()
 				flew(a, dr, f, pf, ev.line)
 				return
 			}
-			if wait > MaxCrewWait {
+			if late > MaxCrewWait {
 				from := dr.legs[dr.lo-1]
 				pf.Cancelled, pf.Code = true, "A"
-				pf.Reason = fmt.Sprintf("%s: the crew is %d minutes late off %s%s", reasonCrew, wait, from.Carrier, shortNumber(from.Number))
+				pf.Reason = fmt.Sprintf("%s: the crew is %d minutes late off %s%s", reasonCrew, late, from.Carrier, shortNumber(from.Number))
 				stay(a, dr, f)
 				return
 			}
@@ -1258,11 +1284,10 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 		// than that is at the station then, and the reserve takes the
 		// place of the members who cannot fly. A crew that is later is not
 		// there, and the reserve takes every position.
-		late := pf.LateCrew > ReserveCall
 		pf.DepDelay -= pf.LateCrew
 		pf.ArrDelay -= pf.LateCrew
 		pf.LateCrew = 0
-		if p.relieve(ev, pf, hubs, away || late) {
+		if p.relieve(ev, pf, hubs, away || late > ReserveCall) {
 			break
 		}
 		pf.Cancelled, pf.Code = true, "A"

@@ -90,11 +90,13 @@ func (p *Plan) Reinstate(m *world.Manifest, f world.Flight, minutes, now, notice
 	}
 	// The flight with no cancellation, with no choice of a seat for a
 	// night rule, and with nothing of the airports: the surface pass gives
-	// it its wait for the runway and decides about the night again.
+	// it its de-icing and its waits for the runway and for a gate, and
+	// decides about the night again.
 	p.tally(pf, -1)
 	pf.Cancelled, pf.Reason, pf.Code = false, "", ""
 	pf.CurfewChoice, pf.Curfew, pf.CurfewAt, pf.Divert = "", 0, "", ""
 	pf.Hold, pf.Queue = 0, 0
+	pf.GateWait, pf.Remote, pf.DeIce, pf.DeIced = 0, false, 0, 0
 	pf.Own = max(pf.Own, minutes)
 	p.tally(pf, +1)
 	delete(p.released, key)
