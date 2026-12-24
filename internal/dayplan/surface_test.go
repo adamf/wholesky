@@ -128,6 +128,17 @@ func TestWeatherCutsTheRateOfTheRunway(t *testing.T) {
 	if _, now := p.RunwayRate("RWY", 599); now != 20 {
 		t.Errorf("the runway gives 20 an hour before the weather: %v", now)
 	}
+	// A reserve crew that a seat called by hand, in a world with no
+	// roster, has the wait too: UA4 leaves 90 minutes late, behind the 3
+	// others, and does not wait. That is 9 minutes less than its schedule
+	// has, and it lands 81 minutes late.
+	hand := BuildWith(m, testDay, calm, Options{Weather: runwayWeather(0.5)})
+	hand.Update(m.Flights[3], func(pf *Flight) { pf.ByHand = true })
+	hand.Replan(m, "UA", "N4", -1)
+	hand.Surface(m, -1)
+	if a := fates(hand, m)["4"]; !a.Reserve || a.DepDelay != 90 || a.Queue != -9 || a.ArrDelay != 81 {
+		t.Errorf("UA4 with a reserve called by hand leaves 90 late and lands 81 late: %+v", a)
+	}
 	// With no airports, the day has no wait.
 	off := BuildWith(m, testDay, calm, Options{Weather: runwayWeather(0.5), NoAirports: true})
 	if a := fates(off, m)["4"]; a.Queue != 0 || a.ArrDelay != 0 {
@@ -159,6 +170,12 @@ func TestTheTowerHoldsADepartureAtItsGate(t *testing.T) {
 	}
 	if _, _, sum := p.Picture(); sum.Queued != 7 || sum.QueueMin != 252 {
 		t.Errorf("7 flights wait 252 minutes: %+v", sum)
+	}
+	// A flight with no aircraft named is held in the same way.
+	bare := runwayWorld(600, 600, 600, 600, 600, 600, 600, 600)
+	bare.Flights[7].Tail = ""
+	if a := fates(BuildWith(bare, testDay, calm, Options{Weather: runwayWeather(0.25)}), bare)["8"]; a.Hold != 24 || a.Queue != 39 || a.DepDelay != 24 || a.ArrDelay != 63 {
+		t.Errorf("UA8 with no aircraft named is held 24 minutes and waits 60: %+v", a)
 	}
 	// UA8 is 6 minutes from its gate to the runway and 60 in the queue.
 	if out := p.TaxiOut(m.Flights[7]); out != 66 {
@@ -298,6 +315,55 @@ func TestTheSchedulesOwnRateAndWaitsStand(t *testing.T) {
 	// UA22, UA23 and UA24 have all of it at the gate.
 	if _, _, sum := p.Picture(); sum.Queued != 23 || sum.QueueMin != 828 {
 		t.Errorf("23 flights wait 828 minutes: %+v", sum)
+	}
+}
+
+// The crew of a leg is checked at the gate, without the leg's own wait
+// for the runway, and the wait is in the duty when the crew's next leg is
+// checked. Until 23 December 2026 the check had the wait: a crew at a
+// limit got a reserve for its wait, the callout moved the leg to a time
+// with no wait, and the airports worked again took the reserve back. On
+// the whole sky 74 flights changed each time.
+//
+// These crews may fly no leg longer than 120 minutes, and a reserve
+// answers at each station. At half the rate UA4 waits 9 minutes more than
+// its schedule has and is 129 minutes from its gate to its gate. It
+// leaves on time with its own crew. UA44 is the next leg of that crew.
+// It waits 9 minutes for the aircraft, and its duty now has a leg of 129
+// minutes: a reserve takes it, and it leaves 90 minutes later. The
+// airports worked again change nothing.
+func TestTheCrewOfALegIsCheckedWithoutItsWaitForTheRunway(t *testing.T) {
+	m := runwayWorld(600, 600, 600, 600)
+	m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "0044", From: "OUT", To: "RWY", DepMin: 750, ArrMin: 870, BlockMin: 120, Tail: "N4", Equipment: "738"})
+	p := BuildWith(m, testDay, calm, Options{Weather: runwayWeather(0.5), Staff: &stubStaff{longest: 120 * time.Minute, reserve: true}})
+	got := fates(p, m)
+	if a := got["4"]; a.Reserve || a.Queue != 9 || a.DepDelay != 0 || a.ArrDelay != 9 {
+		t.Errorf("UA4 leaves on time with its own crew and lands 9 late: %+v", a)
+	}
+	if a := got["44"]; !a.Reserve || a.LateAircraft != 9 || a.DepDelay != 99 || a.ArrDelay != 99 {
+		t.Errorf("UA44 waits 9 minutes for the aircraft and 90 for a reserve: %+v", a)
+	}
+	p.Update(m.Flights[0], func(*Flight) {})
+	if changed := p.Surface(m, -1); len(changed) != 0 {
+		t.Errorf("the airports worked again changed %v", changed)
+	}
+	if again := fates(p, m); again["4"] != got["4"] || again["44"] != got["44"] {
+		t.Errorf("UA4 and UA44 were %+v and %+v, and are %+v and %+v", got["4"], got["44"], again["4"], again["44"])
+	}
+}
+
+// The tower's hold comes on a leg's delay with its late aircraft. At a
+// quarter of the rate UA8 is held 24 minutes, as in the test of the hold.
+// Its aircraft then comes in 20 minutes late for it: UA8 is ready at
+// 1020, when the 7 others have asked. It takes the runway after them, 84
+// minutes after the first, and waits 64 minutes: 4 at its gate and 60 in
+// the queue. It leaves 24 minutes late, and not 20 or 44.
+func TestTheTowersHoldComesAfterTheLateAircraft(t *testing.T) {
+	m := runwayWorld(600, 600, 600, 600, 600, 600, 600, 600)
+	m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "0080", From: "OUT", To: "RWY", DepMin: 440, ArrMin: 560, BlockMin: 120, Tail: "N8", Equipment: "738"})
+	p := BuildWith(m, testDay, delays(map[string][2]int{"0080": {30, 30}}), Options{Weather: runwayWeather(0.25)})
+	if a := fates(p, m)["8"]; a.LateAircraft != 20 || a.Hold != 4 || a.Queue != 39 || a.DepDelay != 24 || a.ArrDelay != 63 {
+		t.Errorf("UA8 waits 20 minutes for its aircraft and 4 at its gate for the runway: %+v", a)
 	}
 }
 

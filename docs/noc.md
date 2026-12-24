@@ -1002,6 +1002,15 @@ wait is part of its taxi time.
   flight has the aircraft off the ground after its own taxi time.
 - **What has left has left.** A flight that has left its gate keeps its
   wait, and the runway is taken for it.
+- **The hold comes last.** The tower's hold is on the leg's delay with
+  its late aircraft and its crew: the leg asks for the runway when it is
+  ready.
+- **The crew is checked at the gate.** The crew of a leg is checked
+  without the leg's own hold and wait for the runway, and they are in
+  the duty when the crew's next leg is checked. A check with them has no
+  answer that stands: a reserve's callout moves the leg to a time with
+  another wait. The plan first had the wait in the check, and 74 flights
+  of the whole sky changed each time the airports were worked.
 
 On a recorded day the reference day is the record: each departure at
 its recorded time. The record's delays have the real waits of that day
@@ -1016,6 +1025,75 @@ flight's own taxi times (the columns `TaxiOut`, `TaxiIn`, `WheelsOff`
 and `WheelsOn`). The file of 26 November 2025 in this repository does
 not have those columns, and `cmd/worldc` does not read them.
 
+### Night rules
+
+15 airports have a published rule that closes them to an airline's
+flights at night (`internal/airport/curfew.go`). Each rule is from the
+airport's own document, which the file names, and each was read on 23
+December 2026. The hours are of the airport's own clock.
+
+| Airport | No take-off | No landing | For a flight that is late |
+| --- | --- | --- | --- |
+| Santa Ana (SNA) | 2200 to 0700, to 0800 on Sunday | 2300 to 0700, to 0800 on Sunday | 30 minutes more |
+| San Diego (SAN) | 2330 to 0630 | no rule | none |
+| Long Beach (LGB) | 2200 to 0700 | 2200 to 0700 | to 2300 |
+| Aspen (ASE) | 2230 to 0700 | 2300 to 0700 | none |
+| Frankfurt (FRA) | 2300 to 0500 | 2300 to 0500 | a landing to 2400 |
+| Zurich (ZRH) | 2300 to 0600 | 2300 to 0600 | to 2330 |
+| Munich (MUC) | 0000 to 0500 | 0000 to 0500 | none |
+| Duesseldorf (DUS) | 2200 to 0600 | 2300 to 0600 | a landing to 2330 |
+| Hamburg (HAM) | 2300 to 0600 | 2300 to 0600 | to 2400 |
+| Berlin (BER) | 2330 to 0530 | 2330 to 0530 | a landing to 2400 |
+| Stuttgart (STR) | 2300 to 0600 | 2330 to 0600 | a landing to 2400 |
+| Geneva (GVA) | 0000 to 0600 | 0000 to 0600 | to 0030 |
+| Sydney (SYD) | 2300 to 0600 | 2300 to 0600 | none |
+| Toronto City (YTZ) | 2300 to 0645 | 2300 to 0645 | none |
+| Tokyo Narita (NRT) | 0000 to 0600 | 0000 to 0600 | to 0030 |
+
+The table has bans only. A rule that is a count of movements or a limit
+of noise is not in it. London Heathrow has a quota of night movements
+and no ban. Amsterdam has a count of movements a year. Paris Charles de
+Gaulle has night slots and limits of noise. Washington National has a
+limit of noise for each type of aircraft from 2200 to 0659, and its
+operator says that it is not a curfew. Paris Orly has a ban, and its
+text could not be read. Munich's counts for the hours before and after
+its ban are not in the table.
+
+The surface pass has the rule, at the minute that a flight would take
+off or land.
+
+- **A flight that the schedule has in the hours has the airport's
+  leave.** The compiled schedule does not know the rules, and the record
+  of a recorded day has the flights that flew. The rule stops only a
+  flight that the day pushes into the hours.
+- **The desk holds or cancels.** The operations desk holds the flight at
+  its gate until the airport opens, when that is no more than 180
+  minutes away. It cancels the flight when it is more. A night is longer
+  than that from its start, so a flight that misses the evening is
+  cancelled, and a flight that is hours late and comes near the morning
+  is held. 180 minutes is the world's number. The hold is a delay of
+  the flight: the legs of its aircraft after it wait, and its crew can
+  pass a limit.
+- **A flight that cannot land is held where it leaves.** The desk
+  decides before the flight leaves its gate.
+- **A flight in the air goes to the nearest airport that is open.** The
+  plan has the aircraft there. The next leg of its line has no aircraft,
+  and the desk recovers the line as it does after a cancellation. The
+  world sends a diversion message, and the flight's passengers are let
+  go where it lands.
+- **The desk's work is worked out again.** Each time the airports are
+  worked, the pass takes back each hold and each cancellation that it
+  made, and decides again from the day as it stands. A cancellation that
+  the world has announced stands.
+
+A seat that runs operations is asked once for each flight: hold it,
+cancel it, or, when it is the landing that the rule stops, fly at the
+flight's time and land at the nearest airport that is open. The
+default is the desk's own choice. The question closes when the flight
+would be ready to leave, and the cancellation is not announced while
+the question is open. Each carrier's tape has a line for each flight
+that a rule stops.
+
 ### What the airports cost a day
 
 The whole sky of 103,688 flights, built 2 times with no rosters: with
@@ -1024,23 +1102,36 @@ the airports and with none
 leaves Beijing, the busiest airport, 45 per cent of its rate from 1400
 to 1800.
 
-| Day | Airports | Leave within 15 minutes | Land within 15 minutes | Mean delay in | Cancelled | Held at the gate |
+| Day | Airports | Leave within 15 minutes | Land within 15 minutes | Mean delay in | Cancelled | Held at the gate for a runway |
 | --- | --- | --- | --- | --- | --- | --- |
 | No weather | none | 77.24% | 78.49% | 12.73 min | 87 | |
-| No weather | with | 77.24% | 78.54% | 13.08 min | 104 | 0 |
+| No weather | with | 77.28% | 78.58% | 13.03 min | 165 | 0 |
 | As drawn, 3 weather systems | none | 76.07% | 77.31% | 13.55 min | 98 | |
-| As drawn, 3 weather systems | with | 75.95% | 76.66% | 14.51 min | 152 | 350 flights, 3,272 min |
+| As drawn, 3 weather systems | with | 75.97% | 76.67% | 14.48 min | 181 | 361 flights, 3,372 min |
 | Storm over Beijing | none | 77.05% | 78.30% | 12.90 min | 87 | |
-| Storm over Beijing | with | 76.80% | 78.06% | 13.64 min | 139 | 374 flights, 13,723 min |
+| Storm over Beijing | with | 76.82% | 78.08% | 13.68 min | 181 | 384 flights, 14,092 min |
 
-On the day with no weather, 23,545 flights wait 62,892 minutes more
-than their schedule has, and the longest waits 20 minutes. The flights
-that the day's own delays move into a busier minute wait longer, and
-the flights that they move out of one make up delay. The cancellations
-that the airports add are crews at a limit of flight time: a wait for
-the runway is flight time, and 14 CFR 117 Table A has no extension. In
-the storm the departures of Beijing wait 37,227 minutes more than their
-schedule has, and the longest is held 115 minutes.
+**The runways.** On the day with no weather, 23,498 flights wait 62,742
+minutes more than their schedule has, and the longest waits 20 minutes.
+The flights that the day's own delays move into a busier minute wait
+longer, and the flights that they move out of one make up delay: the
+share of flights on time does not fall. In the storm 384 departures are
+held at the gate, the longest for 115 minutes.
+
+**The night rules.** They cancel 51 flights on the day with no weather:
+12 at Duesseldorf, 8 at Frankfurt, 7 at Munich, 7 at Stuttgart, 5 at
+Sydney, 4 at Geneva, 3 at Narita, 2 at Hamburg, 2 at San Diego and 1 at
+Zurich. They hold 1 flight, for 4 minutes. The other 27 cancellations
+that the airports add are the legs that those flights leave with no
+aircraft, and crews that a late leg takes past a limit. The 51 are more
+than an airline has: the compiled schedule plans departures up to the
+first minute of a ban, and an airline's schedule leaves room before
+one. The schedule is not changed here.
+
+**The time.** The airports worked again in the day take 0.12 s on the
+whole sky, on an Apple M2 Max. The pass changes nothing when the day has
+not changed: on each of the 3 days, the airports worked again at 1200
+change no flight.
 
 ## The API and the tools
 

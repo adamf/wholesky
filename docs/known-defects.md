@@ -697,8 +697,24 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   in [noc.md](noc.md). A flight that waits longer than its schedule has
   lands later, and the tower holds a departure at its gate when the
   queue is longer than 60 minutes.
+- **No airport was closed at night.** A flight that was hours late left
+  Santa Ana or landed at Frankfurt at any time. 15 airports now have
+  their published night rule, and the operations desk holds or cancels
+  a flight that the day pushes into the hours: see "Night rules" in
+  [noc.md](noc.md).
 
 ## Open: the day and its clock
+
+- **The schedule does not know the night rules.** The compiler plans
+  flights into the hours in which an airport is closed. Such a flight
+  has the airport's leave on the day.
+- **A flight that lands at another airport lets its passengers go
+  there.** The world sends the diversion message and has the aircraft at
+  that airport. It does not carry the passengers on to their own
+  airport, and the scorecard has no cost for it.
+- **A night rule that is a count or a quota is not in the plan.** London
+  Heathrow, Amsterdam and Paris Charles de Gaulle are open all night in
+  the world.
 
 - **A restart does not give back all of the day.** The carriers'
   departure control is in memory: the passengers who were accepted and

@@ -379,8 +379,6 @@ type event struct {
 	// left says the leg's time of departure was before the present when
 	// the pass began.
 	left bool
-	// arr is the leg's delay in, before its wait for the runway.
-	arr int
 }
 
 // tally is what one flight adds to the day's summary.
@@ -402,6 +400,9 @@ func (p *Plan) tally(pf *Flight, sign int) {
 	} else if pf.Queue > 0 || pf.Hold > 0 {
 		p.Summary.Queued += sign
 		p.Summary.QueueMin += sign * (pf.Queue + pf.Hold)
+	}
+	if pf.night() {
+		p.Summary.Night += sign
 	}
 }
 
@@ -838,6 +839,11 @@ func flew(a *acRun, dr *dutyRun, f world.Flight, pf *Flight, line string) {
 	a.line, a.onLine, a.crew, a.night = line, true, nil, false
 	a.came(a.in)
 	dr.stuck = ""
+	if pf.Divert != "" {
+		// The leg landed at another airport, and the aircraft is there:
+		// the next leg of the line has none.
+		a.at, a.onLine = pf.Divert, false
+	}
 }
 
 // workLeg works one leg of a line: the aircraft, then the crew.
@@ -922,10 +928,21 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 		pf.DepDelay += late
 		pf.ArrDelay += late
 	}
-	// The wait for the runway, on the leg's delay with the late aircraft.
-	// ev.arr is the delay before it: a reserve's callout comes on that.
-	ev.arr = pf.ArrDelay
-	pf.ArrDelay = landed(ev.arr, pf.Queue)
+	// The desk's hold for a night rule comes on the leg's delay with the
+	// late aircraft, and the crew is checked with it: a hold of hours can
+	// take a crew past its limits.
+	pf.DepDelay += pf.Curfew
+	pf.ArrDelay += pf.Curfew
+	// The tower's hold at the gate and the wait for the runway come last,
+	// when the leg flies. The crew of the leg is checked without them: the
+	// decision on the crew is made at the gate, before the runway is asked
+	// for. They are in the duty when the crew's next leg is checked. A
+	// check with them would have no answer that stands: a reserve's
+	// callout moves the leg to a time with another wait.
+	surface := func() {
+		pf.DepDelay += pf.Hold
+		pf.ArrDelay = landed(pf.ArrDelay+pf.Hold, pf.Queue)
+	}
 	// The crew: at the station, and within the limits at the day's times.
 	// With a roster, the check uses the named crew's own history.
 	staff := p.Staff
@@ -935,6 +952,7 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 		pf.Reserve = true
 		dr.start, dr.relief, dr.extra, dr.stuck = k, dr.relief+1, nil, ""
 		dr.report = p.at(f.DepMin + pf.DepDelay).Add(-ReportLead)
+		surface()
 		flew(a, dr, f, pf, ev.line)
 		return
 	}
@@ -984,6 +1002,7 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 		// The record flew it over the limits, and the plan says so.
 		pf.Extended, pf.Over = true, true
 	}
+	surface()
 	flew(a, dr, f, pf, ev.line)
 }
 
@@ -996,12 +1015,12 @@ func (p *Plan) relieve(ev event, pf *Flight, hubs map[string]string, whole bool)
 	staff := p.Staff
 	take := func(wait int, report time.Time, ask func(DutyRef) bool) bool {
 		pf.DepDelay += wait
-		pf.ArrDelay = landed(ev.arr+wait, pf.Queue)
+		pf.ArrDelay += wait
 		r := p.ref(dr.legs, dr.d.idx[k:], dr.n, dr.relief+1, dr.d.long, asFlown, report)
 		r.Whole = whole
 		if !ask(r) {
 			pf.DepDelay -= wait
-			pf.ArrDelay = landed(ev.arr, pf.Queue)
+			pf.ArrDelay -= wait
 			return false
 		}
 		pf.Reserve = true

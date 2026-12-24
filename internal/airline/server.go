@@ -65,11 +65,18 @@ type FlightState struct {
 	// its landing to its gate, RunwayWait the minutes that it waits in the
 	// queue for the runway beyond its schedule's wait, and GateHold the
 	// minutes that the tower holds it at its gate for that queue.
-	Airport     string `json:"airport,omitempty"`
-	TaxiOut     int    `json:"taxi_out,omitempty"`
-	TaxiIn      int    `json:"taxi_in,omitempty"`
-	RunwayWait  int    `json:"runway_wait,omitempty"`
-	GateHold    int    `json:"gate_hold,omitempty"`
+	Airport    string `json:"airport,omitempty"`
+	TaxiOut    int    `json:"taxi_out,omitempty"`
+	TaxiIn     int    `json:"taxi_in,omitempty"`
+	RunwayWait int    `json:"runway_wait,omitempty"`
+	GateHold   int    `json:"gate_hold,omitempty"`
+	// NightHold is the minutes that the operations desk holds the flight
+	// at its gate for the night rule of the airport NightAt, and Divert
+	// the airport where the flight lands in place of its own, which that
+	// rule closes to it.
+	NightHold   int    `json:"night_hold,omitempty"`
+	NightAt     string `json:"night_at,omitempty"`
+	Divert      string `json:"divert,omitempty"`
 	Crew        string `json:"crew,omitempty"`
 	Retimed     string `json:"retimed,omitempty"`
 	Substituted string `json:"substituted,omitempty"`

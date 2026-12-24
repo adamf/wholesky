@@ -69,6 +69,16 @@ type Flight struct {
 	// gate because the queue for the runway is too long: it leaves the
 	// gate and lands that much later. See surface.go.
 	Queue, Hold int
+	// Curfew is the minutes that the operations desk holds the flight at
+	// its gate for an airport's night rule, and CurfewAt that airport.
+	// Divert is the airport where the flight lands in place of its own,
+	// which is closed to it. CurfewChoice is what a seat chose for the
+	// flight: CurfewHold, CurfewCancel or CurfewDivert, and "" for the
+	// desk's own rule. See surface.go.
+	Curfew       int
+	CurfewAt     string
+	Divert       string
+	CurfewChoice string
 }
 
 // Depart is the world's word that a flight leaves, in the turn of its
@@ -153,6 +163,9 @@ type Summary struct {
 	// schedule has, in the queue or at the gate, and QueueMin the minutes.
 	Queued   int `json:"queued"`
 	QueueMin int `json:"queue_min"`
+	// Night is the flights that an airport's night rule holds, cancels or
+	// diverts.
+	Night int `json:"night"`
 }
 
 // Plan is the day.
@@ -218,6 +231,9 @@ type Plan struct {
 	// after the airports were last worked. See surface.go.
 	gr    *ground
 	dirty bool
+	// nights is the flights that a night rule holds, cancels or diverts,
+	// as the airports were last worked.
+	nights []world.Flight
 	// noAirports says the airports are not worked: Options.NoAirports.
 	noAirports bool
 }

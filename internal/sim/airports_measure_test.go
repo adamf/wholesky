@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"sort"
+	"strings"
 	"testing"
 	"time"
 
@@ -68,12 +69,20 @@ func TestWhatTheAirportsCostADayOnAWorld(t *testing.T) {
 			p := dayplan.BuildWith(&m, day, delayFor, opts)
 			took := time.Since(started)
 			var n, dep15, arr15, cancelled, depMin, arrMin, queued, queueMin, held, holdMin, longest int
+			var nightCancelled, nightHeld, nightMin int
 			byAirport := map[string]int{}
 			for _, f := range m.Flights {
 				pf := p.Of(f)
+				if pf.ForCurfew() {
+					nightCancelled++
+				}
 				if pf.Cancelled {
 					cancelled++
 					continue
+				}
+				if pf.Curfew > 0 {
+					nightHeld++
+					nightMin += pf.Curfew
 				}
 				n++
 				if pf.DepDelay <= 15 {
@@ -104,6 +113,27 @@ func TestWhatTheAirportsCostADayOnAWorld(t *testing.T) {
 				float64(depMin)/float64(n), float64(arrMin)/float64(n), queued, queueMin, held, holdMin, longest)
 			if off {
 				continue
+			}
+			t.Logf("    the night rules cancel %d flights and hold %d for %d minutes", nightCancelled, nightHeld, nightMin)
+			// The airports worked again in the day with 1 flight changed,
+			// which is what a turn of the world's loop pays.
+			was := map[string]dayplan.Flight{}
+			nightAt := map[string]int{}
+			for _, f := range m.Flights {
+				pf := p.Of(f)
+				was[dayplan.Key(f)] = pf
+				if pf.ForCurfew() {
+					nightAt[strings.Fields(pf.Reason)[2]]++
+				}
+			}
+			t.Logf("    the night rules by airport: %v", nightAt)
+			p.Update(m.Flights[0], func(*dayplan.Flight) {})
+			again := time.Now()
+			changed := p.Surface(&m, 12*60)
+			t.Logf("    the airports worked again at 1200 in %v, %d flights changed", time.Since(again).Round(time.Millisecond), len(changed))
+			for _, f := range changed[:min(6, len(changed))] {
+				t.Logf("      %s %s-%s %d: was %+v", dayplan.Key(f), f.From, f.To, f.DepMin, was[dayplan.Key(f)])
+				t.Logf("      %s %s-%s %d:  is %+v", dayplan.Key(f), f.From, f.To, f.DepMin, p.Of(f))
 			}
 			var aps []string
 			for ap := range byAirport {

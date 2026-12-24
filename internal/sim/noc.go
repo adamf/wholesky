@@ -818,6 +818,9 @@ type daySignal struct {
 	// schedule has, in the queue or at the gate, and QueueMin the minutes.
 	Queued   int `json:"queued"`
 	QueueMin int `json:"queue_min"`
+	// Night is the flights that an airport's night rule holds, cancels or
+	// diverts.
+	Night int `json:"night"`
 }
 
 // airportSignal is one airport where the carrier's departures wait for
@@ -946,6 +949,9 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		// A flight is slotted when the airspace or the weather holds it. On
 		// a recorded day the record holds some flights on their own, in no
 		// regulation: they are counted, and listed in 1 line.
+		if fate.Curfew > 0 || fate.Divert != "" || fate.ForCurfew() {
+			v.Day.Night++
+		}
 		if !fate.Cancelled && (fate.Queue > 0 || fate.Hold > 0) {
 			v.Day.Queued++
 			v.Day.QueueMin += max(fate.Queue, 0) + fate.Hold
@@ -1155,6 +1161,7 @@ func (s *Sim) newDay() {
 	s.routedAt.Clear()
 	s.checkPlans.Clear()
 	s.waits.Clear()
+	s.nightTold.Clear()
 	s.turn.Unlock()
 	s.recoverOvernight()
 	// The desks plan the day's swaps for the checks when the day begins:

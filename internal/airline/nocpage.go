@@ -222,7 +222,7 @@ async function state() {
   tile(d, "cancelled", v.day.cancelled, v.day.cancelled ? "bad" : ""); tile(d, "of them for crew", v.day.crew_cancelled); tile(d, "slotted", v.day.slotted);
   tile(d, "reserves called", v.day.reserves); tile(d, "on the extension", v.day.extended); tile(d, "legs with no aircraft", v.day.no_aircraft, v.day.no_aircraft ? "bad" : "");
   tile(d, "waited for connections", v.day.waited); tile(d, "minutes waited", v.day.wait_min); tile(d, "connections saved", v.day.connections_saved);
-  tile(d, "wait longer for a runway", v.day.queued); tile(d, "minutes for a runway", v.day.queue_min);
+  tile(d, "wait longer for a runway", v.day.queued); tile(d, "minutes for a runway", v.day.queue_min); tile(d, "stopped by a night rule", v.day.night, v.day.night ? "bad" : "");
   rows($("tails"), v.out_of_place || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, (a.airborne ? "lands at " : "") + a.at + (a.since ? " since " + a.since : "")); cell(tr, (a.stranded || []).join(", "), "wrap"); cell(tr, (a.next || []).slice(0, 3).join(", "), "wrap"); });
   if (!(v.out_of_place || []).length) { const tr = document.createElement("tr"); cell(tr, "every aircraft is where its next leg begins").colSpan = 5; $("tails").appendChild(tr); }
   rows($("morning"), v.morning || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.at); cell(tr, a.line); cell(tr, a.begins); });

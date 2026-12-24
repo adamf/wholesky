@@ -68,7 +68,7 @@ func own(pf *Flight, r Flight) (dep, arr int) {
 // flights again changed 4,945 of them.
 func (p *Plan) standing(f world.Flight, pf *Flight) (dep, arr int) {
 	dep, arr = p.unqueued(f, pf)
-	return dep, landed(arr, pf.Queue)
+	return dep + pf.Curfew + pf.Hold, landed(arr+pf.Curfew+pf.Hold, pf.Queue)
 }
 
 // landed is the delay with which a leg lands, from its delay before the
@@ -77,9 +77,10 @@ func (p *Plan) standing(f world.Flight, pf *Flight) (dep, arr int) {
 // and does not make the leg land before the time that it had.
 func landed(arr, queue int) int { return max(arr+queue, min(arr, 0)) }
 
-// unqueued is standing before the wait in the queue for the runway. The
-// tower's hold at the gate is in it: the leg leaves and lands that much
-// later. See surface.go.
+// unqueued is standing before what the airports add to the leg: the
+// desk's hold for a night rule, the tower's hold at the gate and the wait
+// in the queue for the runway. Those come on the leg's delay with its
+// late aircraft: see workLeg and surface.go.
 func (p *Plan) unqueued(f world.Flight, pf *Flight) (dep, arr int) {
 	key := Key(f)
 	r, ok := p.rec[key]
@@ -111,7 +112,7 @@ func (p *Plan) unqueued(f world.Flight, pf *Flight) (dep, arr int) {
 		dep += ReserveCall
 		arr += ReserveCall
 	}
-	return dep + pf.Hold, arr + pf.Hold
+	return dep, arr
 }
 
 // hold makes a flight as late as its slot does, after a regulation took
@@ -160,7 +161,7 @@ func (p *Plan) settleRecorded(f world.Flight, pf *Flight, r Flight) bool {
 		pf.ATFM, pf.Regulation, pf.Cause = best, by.Name, by.Cause
 		byHand := pf.ByHand
 		pf.ByHand = false
-		off, _ := p.standing(f, pf)
+		off, _ := p.unqueued(f, pf)
 		pf.ByHand = byHand
 		pf.CTOT = f.DepMin + off + p.taxiOut(f.From)
 	}

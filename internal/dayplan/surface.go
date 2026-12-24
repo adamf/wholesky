@@ -2,8 +2,11 @@ package dayplan
 
 import (
 	"container/heap"
+	"fmt"
 	"math"
 	"sort"
+	"strings"
+	"time"
 
 	"github.com/adamf/wholesky/internal/airport"
 	"github.com/adamf/wholesky/internal/world"
@@ -49,6 +52,19 @@ import (
 // over the airport cuts the rate to the cell's fraction for the cell's
 // hours, as it cuts the arrivals.
 //
+// The night. An airport with a published night rule is closed to a
+// take-off or a landing in its hours (internal/airport/curfew.go). A
+// flight that the schedule or the record has in those hours has the
+// airport's leave, and the rule does not touch it. A flight that the day
+// pushes into them cannot leave or land there. The operations desk then
+// holds it at its gate until the airport opens, when that is no more than
+// MaxCurfewHold minutes away, and cancels it when it is more: the night
+// is longer than that from its start, so a flight that misses the evening
+// is cancelled in most cases. A seat can choose the other, or have a
+// flight that cannot land fly to the nearest airport that is open. A
+// flight that is in the air when its landing falls in the hours goes to
+// that airport: nobody can hold it.
+//
 // The pass changes a flight's wait, works the flight's line again, and
 // goes on. A change at one minute changes only what comes after that
 // minute: the flight lands later, and the legs of its aircraft after it
@@ -68,7 +84,33 @@ const (
 	// https://www.mit.edu/~hamsa/pubs/SimaiakisBalakrishnanTRR.pdf). The
 	// floor is half of that, and the half is the world's number.
 	RunwayFloor = 20
+	// MaxCurfewHold is the longest that the operations desk holds a flight
+	// for an airport's night rule, in minutes, before it cancels it. It is
+	// the world's number, and the same as MaxSlotDelay.
+	MaxCurfewHold = 180
+	// maxStops is the most times that the desk holds 1 flight for night
+	// rules in 1 pass. A flight that is held at one airport can come to
+	// the hours of the other, and is then held again. The hours of 2
+	// airports leave a time that is open to a flight after 1 or 2 holds.
+	// The pass cancels a flight that it would hold more often than this,
+	// so that no fault in a rule can keep the pass from its end.
+	maxStops = 4
 )
+
+// The choices of a seat for a flight that a night rule stops, in
+// Flight.CurfewChoice.
+const (
+	CurfewHold   = "hold"
+	CurfewCancel = "cancel"
+	CurfewDivert = "divert"
+)
+
+// reasonCurfew begins the reason of a flight that is cancelled for an
+// airport's night rule.
+const reasonCurfew = "curfew"
+
+// ForCurfew says a flight is cancelled for an airport's night rule.
+func (f Flight) ForCurfew() bool { return f.Cancelled && strings.HasPrefix(f.Reason, reasonCurfew) }
 
 // ground is what the plan keeps of the airports of a schedule. It is built
 // with the plan and does not change in the day.
@@ -88,14 +130,69 @@ type ground struct {
 	// no wait: its taxi time less the mean wait of its reference day, and
 	// no less than half its taxi time.
 	free map[string]int
+	// night is the airports with a night rule, each with its own clock,
+	// and day the date of the plan. leaveOut and leaveIn say a flight's
+	// reference day has its take-off or its landing in the hours of the
+	// rule: the flight has the airport's leave.
+	night             map[string]nightRule
+	day               time.Time
+	leaveOut, leaveIn []bool
+	// where is each airport's place, for the nearest airport that is open.
+	where map[string][2]float64
+}
+
+// nightRule is an airport's night rule and its clock.
+type nightRule struct {
+	airport.Curfew
+	loc *time.Location
+}
+
+// closed says an airport is closed at a minute of the plan's day to a
+// take-off or a landing, and for how many minutes. late says the flight
+// was planned outside the hours.
+func (g *ground) closed(ap string, minute int, departure, late bool) (bool, int) {
+	r, ok := g.night[ap]
+	if !ok {
+		return false, 0
+	}
+	return r.Closed(g.day.Add(time.Duration(minute)*time.Minute).In(r.loc), departure, late)
+}
+
+// open is the nearest airport to one that is closed to a landing at a
+// minute, that is itself open then; "" when the schedule has none.
+func (g *ground) open(ap string, minute int) string {
+	from, ok := g.where[ap]
+	best, bestKM := "", 0.0
+	for other, at := range g.where {
+		if _, used := g.out[other]; !ok || !used {
+			continue
+		}
+		if shut, _ := g.closed(other, minute, false, true); shut {
+			continue
+		}
+		if km := distKM(from[0], from[1], at[0], at[1]); best == "" || km < bestKM || (km == bestKM && other < best) {
+			best, bestKM = other, km
+		}
+	}
+	return best
 }
 
 // newGround builds the tables of a schedule's airports. ref is the minute
 // at which each flight leaves its gate on the reference day, and false for
 // a flight that does not fly on that day.
-func newGround(m *world.Manifest, ref func(i int) (int, bool)) *ground {
+func newGround(m *world.Manifest, day time.Time, ref func(i int) (int, bool)) *ground {
 	g := &ground{of: m, index: make(map[string]int, len(m.Flights)), keys: make([]string, len(m.Flights)),
-		out: map[string]int{}, in: map[string]int{}, rate: map[string]float64{}, base: make([]int, len(m.Flights))}
+		out: map[string]int{}, in: map[string]int{}, rate: map[string]float64{}, base: make([]int, len(m.Flights)),
+		night: map[string]nightRule{}, day: day, where: map[string][2]float64{},
+		leaveOut: make([]bool, len(m.Flights)), leaveIn: make([]bool, len(m.Flights))}
+	for _, a := range m.Airports {
+		g.where[a.IATA] = [2]float64{a.Lat, a.Lon}
+		if c, ok := airport.CurfewOf(a.IATA); ok && a.TZ != "" {
+			if loc, err := time.LoadLocation(a.TZ); err == nil {
+				g.night[a.IATA] = nightRule{Curfew: c, loc: loc}
+			}
+		}
+	}
 	perDay := map[string]int{}
 	perHour := map[string]map[int]int{}
 	for i, f := range m.Flights {
@@ -150,7 +247,26 @@ func newGround(m *world.Manifest, ref func(i int) (int, bool)) *ground {
 		}
 		g.free[ap] = max(out-mean, (out+1)/2)
 	}
+	// The flights that the reference day has in the hours of a night rule.
+	if len(g.night) > 0 {
+		for i, f := range m.Flights {
+			at, ok := ref(i)
+			if !ok {
+				continue
+			}
+			g.leaveOut[i], _ = g.closed(f.From, at+g.out[f.From]+g.base[i], true, false)
+			g.leaveIn[i], _ = g.closed(f.To, f.ArrMin+refArr(f)-g.in[f.To], false, false)
+		}
+	}
 	return g
+}
+
+// refArr is the delay with which a flight lands on its reference day.
+func refArr(f world.Flight) int {
+	if f.Actual == nil {
+		return 0
+	}
+	return f.Actual.ArrDelay
 }
 
 // runwayQueue is the runways of the day's airports: the minute from which
@@ -209,7 +325,7 @@ func (h *surfHeap) Pop() any {
 // day of a flight with a record is the record.
 func (p *Plan) grounds(m *world.Manifest) *ground {
 	if p.gr == nil || p.gr.of != m {
-		p.gr = newGround(m, func(i int) (int, bool) {
+		p.gr = newGround(m, p.Day, func(i int) (int, bool) {
 			f := m.Flights[i]
 			if f.Actual == nil {
 				return f.DepMin, true
@@ -295,6 +411,20 @@ func (p *Plan) rateFactor(ap string, at float64) float64 {
 	return f
 }
 
+// night says a night rule holds, cancels or diverts the flight.
+func (f *Flight) night() bool { return f.Curfew > 0 || f.Divert != "" || f.ForCurfew() }
+
+// Nights is the flights that a night rule holds, cancels or diverts, as
+// the airports were last worked, in the order of the schedule.
+func (p *Plan) Nights() []world.Flight {
+	if p == nil {
+		return nil
+	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return append([]world.Flight(nil), p.nights...)
+}
+
 // Surface works the airports of the day again when the day has changed
 // since they were last worked: see the head of this file. now is the
 // minute of the day, or -1 before the day. A flight that has left its gate
@@ -332,10 +462,6 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 		}
 		*h = append(*h, surfEvent{at: ready(m.Flights[i], pf), kind: evRunway, i: int32(i)})
 	}
-	for i := range m.Flights {
-		push(i)
-	}
-	heap.Init(h)
 	before := map[string]Flight{}
 	var touched []world.Flight
 	note := func(f world.Flight) {
@@ -344,6 +470,48 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 			touched = append(touched, f)
 		}
 	}
+	// What the desk did for a night rule is worked out again from a day
+	// with none of it: a flight that the day no longer pushes into the
+	// night leaves at its time. A cancellation that the world has heard
+	// stands.
+	var undone []world.Flight
+	for i, f := range m.Flights {
+		pf := p.Flights[g.keys[i]]
+		if pf == nil || gone(f, pf, now) || (pf.Curfew == 0 && pf.Divert == "" && !(pf.ForCurfew() && !p.released[g.keys[i]])) {
+			continue
+		}
+		note(f)
+		p.tally(pf, -1)
+		if pf.ForCurfew() {
+			pf.Cancelled, pf.Code, pf.Reason = false, "", ""
+		}
+		pf.Curfew, pf.CurfewAt, pf.Divert = 0, "", ""
+		p.tally(pf, +1)
+		undone = append(undone, f)
+	}
+	worked := map[string]bool{}
+	for _, f := range undone {
+		lk := lineKey(f.Carrier, f.Tail)
+		if f.Tail == "" || len(all[lk]) == 0 {
+			pf := p.Flights[Key(f)]
+			pf.DepDelay, pf.ArrDelay = p.standing(f, pf)
+			continue
+		}
+		if !worked[lk] {
+			group := p.group(lk)
+			for _, l := range group {
+				worked[l] = true
+				for _, leg := range all[l] {
+					note(leg)
+				}
+			}
+			p.work(m, group, now, true)
+		}
+	}
+	for i := range m.Flights {
+		push(i)
+	}
+	heap.Init(h)
 	// again works a flight's line again after the pass changed the flight,
 	// and puts the events of the line that are still to come back in the
 	// order.
@@ -351,6 +519,9 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 		lk := lineKey(f.Carrier, f.Tail)
 		if f.Tail == "" || len(all[lk]) == 0 {
 			pf.DepDelay, pf.ArrDelay = p.standing(f, pf)
+			if i := g.index[Key(f)]; !done[i] && !pf.Cancelled {
+				heap.Push(h, surfEvent{at: ready(f, pf), kind: evRunway, i: int32(i)})
+			}
 			return
 		}
 		group := p.group(lk)
@@ -372,6 +543,7 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 	}
 	var q runwayQueue
 	q.init()
+	stops := map[int32]int{}
 	for h.Len() > 0 {
 		e := heap.Pop(h).(surfEvent)
 		f := m.Flights[e.i]
@@ -384,23 +556,91 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 		done[e.i] = true
 		want := float64(e.at + g.out[f.From])
 		iv := 60 / (g.rate[f.From] * p.rateFactor(f.From, want))
+		was := q.free[f.From]
 		_, wait := q.take(f.From, want, iv)
 		if gone(f, pf, now) {
 			// It has left its gate, and keeps the wait that it had. The
-			// runway is taken for it.
+			// runway is taken for it. When its landing falls in the hours
+			// of a night rule, it goes to the nearest airport that is open.
+			if land := f.ArrMin + pf.ArrDelay - g.in[f.To]; land > now && !g.leaveIn[e.i] {
+				if shut, _ := g.closed(f.To, land, false, true); shut {
+					if alt := g.open(f.To, land); alt != "" && alt != pf.Divert {
+						note(f)
+						p.tally(pf, -1)
+						pf.Divert, pf.CurfewAt = alt, f.To
+						p.tally(pf, +1)
+						again(f, pf)
+					}
+				}
+			}
 			continue
+		}
+		// stop has the desk act on a night rule that closes an airport to
+		// the flight for some minutes: it gives the runway back, and the
+		// flight asks again when it is ready.
+		stop := func(ap string, minutes int, landing bool) {
+			q.free[f.From] = was
+			note(f)
+			p.tally(pf, -1)
+			stops[e.i]++
+			switch {
+			case stops[e.i] > maxStops:
+				pf.Cancelled, pf.Code = true, "A"
+				pf.Reason = fmt.Sprintf("%s at %s: no time is open to the flight", reasonCurfew, ap)
+			case pf.CurfewChoice == CurfewHold || (pf.CurfewChoice == "" && minutes <= MaxCurfewHold):
+				pf.Curfew, pf.CurfewAt = pf.Curfew+minutes, ap
+				done[e.i] = false
+			default:
+				what := "take off"
+				if landing {
+					what = "land"
+				}
+				pf.Cancelled, pf.Code = true, "A"
+				pf.Reason = fmt.Sprintf("%s at %s: the flight cannot %s there for %d minutes", reasonCurfew, ap, what, minutes)
+			}
+			p.tally(pf, +1)
+			again(f, pf)
 		}
 		limit := max(MaxQueue, g.base[e.i])
 		hold := max(0, wait-limit)
 		queue := min(wait, limit) - g.base[e.i]
-		if hold == pf.Hold && queue == pf.Queue {
+		if !g.leaveOut[e.i] {
+			if shut, minutes := g.closed(f.From, e.at+g.out[f.From]+wait, true, true); shut {
+				stop(f.From, minutes, false)
+				continue
+			}
+		}
+		if hold != pf.Hold || queue != pf.Queue {
+			note(f)
+			p.tally(pf, -1)
+			pf.Hold, pf.Queue = hold, queue
+			p.tally(pf, +1)
+			again(f, pf)
+		}
+		if g.leaveIn[e.i] {
 			continue
 		}
-		note(f)
-		p.tally(pf, -1)
-		pf.Hold, pf.Queue = hold, queue
-		p.tally(pf, +1)
-		again(f, pf)
+		land := f.ArrMin + pf.ArrDelay - g.in[f.To]
+		shut, minutes := g.closed(f.To, land, false, true)
+		switch {
+		case !shut:
+		case pf.CurfewChoice == CurfewDivert:
+			if alt := g.open(f.To, land); alt != "" {
+				note(f)
+				p.tally(pf, -1)
+				pf.Divert, pf.CurfewAt = alt, f.To
+				p.tally(pf, +1)
+				again(f, pf)
+			}
+		default:
+			stop(f.To, minutes, true)
+		}
+	}
+	p.nights = p.nights[:0]
+	for i, f := range m.Flights {
+		if pf := p.Flights[g.keys[i]]; pf != nil && pf.night() {
+			p.nights = append(p.nights, f)
+		}
 	}
 	p.dirty = false
 	var changed []world.Flight

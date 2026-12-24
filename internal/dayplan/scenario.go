@@ -332,6 +332,6 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	p.ac, p.acLine, p.ferries, p.posn, p.dutiesCut = nil, nil, nil, nil, fresh.dutiesCut
 	p.starts, p.left = fresh.starts, fresh.left
 	p.checks, p.night, p.maint = fresh.checks, fresh.night, fresh.maint
-	p.gr, p.dirty, p.noAirports = fresh.gr, false, fresh.noAirports
+	p.gr, p.dirty, p.noAirports, p.nights = fresh.gr, false, fresh.noAirports, fresh.nights
 	p.mu.Unlock()
 }

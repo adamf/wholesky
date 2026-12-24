@@ -523,6 +523,9 @@ type Sim struct {
 	// waits is the departures that wait for connecting passengers today
 	// (connections.go).
 	waits sync.Map
+	// nightTold is the flights that a night rule stops and whose carrier
+	// the desk has told, by the plan's key.
+	nightTold sync.Map
 	// hold stops the clock while the day's books are written (hold.go).
 	hold clockHold
 	loop dayLoop
@@ -2171,6 +2174,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 	// The airports of the day are worked again when the day has changed:
 	// the queues for the runways follow the flights as they now leave.
 	s.fate.Surface(s.Manifest, cur)
+	s.nightDesk(ctx)
 	// Yesterday's flights that leave after midnight.
 	for key, x := range sky.late {
 		if x.due <= cur {
@@ -2394,6 +2398,9 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 		}
 		if s.closedAt(x.f.To) {
 			x.t.Forget(ctx, x.f, day)
+		} else if alt := s.fate.Of(x.f).Divert; alt != "" {
+			// A night rule closed its airport to it.
+			s.divert(ctx, x.t, x.f, day, x.reg, alt)
 		} else {
 			s.arrival(ctx, x.t, x.f, day, x.reg, x.arrDelay)
 		}
@@ -2932,6 +2939,9 @@ func fateLines(f dayplan.Flight) (delay, crew string) {
 	if f.Hold > 0 {
 		parts = append(parts, fmt.Sprintf("held at the gate for the runway %dm", f.Hold))
 	}
+	if f.Curfew > 0 {
+		parts = append(parts, fmt.Sprintf("held for the night rule of %s %dm", f.CurfewAt, f.Curfew))
+	}
 	if len(parts) > 0 {
 		delay = fmt.Sprintf("%dm: %s", f.DepDelay, strings.Join(parts, " · "))
 	}
@@ -2962,6 +2972,9 @@ func (s *Sim) airportLine(f world.Flight, fate dayplan.Flight) string {
 	line := fmt.Sprintf("taxi %dm out at %s, %dm in at %s", out, f.From, in, f.To)
 	if fate.Queue > 0 {
 		line += fmt.Sprintf(" · waits %dm more than its schedule for the runway, and lands that much later", fate.Queue)
+	}
+	if fate.Divert != "" {
+		line += fmt.Sprintf(" · lands at %s: %s is closed for the night", fate.Divert, fate.CurfewAt)
 	}
 	return line
 }

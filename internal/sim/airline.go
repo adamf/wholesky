@@ -232,6 +232,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 			st.TaxiOut, st.TaxiIn = w.s.taxi(f)
 			st.RunwayWait, st.GateHold = max(fate.Queue, 0), fate.Hold
 		}
+		st.NightHold, st.NightAt, st.Divert = fate.Curfew, fate.CurfewAt, fate.Divert
 		if w.s.Workforce != nil && fate.Duty > 0 {
 			if names := w.s.Workforce.CrewOf(code, f.Tail, fate.Duty); len(names) > 0 {
 				st.Crew += " · " + strings.Join(names[:min(2, len(names))], ", ")

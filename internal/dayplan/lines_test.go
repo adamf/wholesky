@@ -128,6 +128,9 @@ type stubStaff struct {
 	// says. pilots says reserve pilots answer for a ferry.
 	sickID, home string
 	pilots       bool
+	// longest, when set, is the longest leg that a crew may fly: a duty
+	// with a longer leg is over the limits.
+	longest time.Duration
 }
 
 func (s *stubStaff) Assign(d DutyRef) (bool, string) {
@@ -138,6 +141,11 @@ func (s *stubStaff) Check(d DutyRef) crew.Verdict {
 	s.checked = append(s.checked, d)
 	if s.sick || (s.sickID != "" && d.ID() == s.sickID) {
 		return crew.Verdict{Reason: "captain UA-CA-00001 called in sick"}
+	}
+	for _, l := range d.Duty.Legs {
+		if s.longest > 0 && l.Arrive.Sub(l.Depart) > s.longest {
+			return crew.Verdict{Reason: "a leg of " + l.Arrive.Sub(l.Depart).String()}
+		}
 	}
 	return crew.Verdict{Legal: true}
 }

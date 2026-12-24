@@ -70,6 +70,15 @@ func TestTheBoardAndTheOperationsCentreShowTheRunways(t *testing.T) {
 			}
 		}
 	}
+	// The board has what a night rule does to a flight.
+	first := s.Flights[cc][0]
+	s.fate.Update(first, func(pf *dayplan.Flight) { pf.Curfew, pf.CurfewAt, pf.Divert = 7, "XXX", "YYY" })
+	for _, st := range w.Flights(cc) {
+		if st.Flight == first.Carrier+first.Number && st.From == first.From && (st.NightHold != 7 || st.NightAt != "XXX" || st.Divert != "YYY") {
+			t.Errorf("the board's row for a flight that a night rule holds 7 minutes at XXX and sends to YYY: %+v", st)
+		}
+	}
+	s.fate.Update(first, func(pf *dayplan.Flight) { pf.Curfew, pf.CurfewAt, pf.Divert = 0, "", "" })
 	if waits == 0 || held == 0 {
 		t.Fatalf("at a tenth of the rate, %d departures of %s wait for the runway and %d are held: the test needs both", waits, cc, held)
 	}
