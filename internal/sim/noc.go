@@ -1110,4 +1110,6 @@ func (s *Sim) newDay() {
 	// A run ends at the midnight after its last day, and else the new
 	// day's planned events are added to it.
 	s.runTurned()
+	// The new day and the crews' records go to their files.
+	s.dayTurned()
 }

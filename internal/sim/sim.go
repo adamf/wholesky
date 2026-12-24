@@ -189,7 +189,9 @@ type Options struct {
 	// it again, and the service is in the schedule. Run sets it.
 	Reschedule bool
 	// StateFile, when set, is where the world keeps what a restart must
-	// not forget: seats, claims, nodes, joined worlds. See state.go.
+	// not forget: seats, claims, nodes, joined worlds. See state.go. The
+	// day that the world is flying is in 2 files beside it, with ".day"
+	// and ".crew" after its name. See daystate.go.
 	StateFile string
 	// A world among worlds. WorldName names it to its peers; WorldCode is
 	// its first switch's designator (1X unless set; a joined world needs its
@@ -358,6 +360,10 @@ type Options struct {
 	// crewFor says which carriers this machine staffs; nil staffs every
 	// carrier it has.
 	crewFor func(string) bool
+	// clockAt is the tests' clock: the minute of the day at which the
+	// world starts, with the clock stopped. A world reads its clock when
+	// it puts a saved day back, before a test can set it.
+	clockAt *float64
 }
 
 // RegionalsMainline is the value of Options.Regionals that puts a regional
@@ -470,8 +476,10 @@ type Sim struct {
 	// onWorldJoined, on a core, relays a joined world to its peers.
 	onWorldJoined func(worldHello)
 	// onInject, on a core, relays an event added to the day to its peers.
-	onInject   func(nocEvent)
-	state      *stateKeeper
+	onInject func(nocEvent)
+	state    *stateKeeper
+	// day keeps the day in its files beside the state file (daystate.go).
+	day        *dayKeeper
 	externalMu sync.RWMutex
 	// On a machine without switches: where each carrier's switch is, the
 	// core's URL, and the addresses the internet dials, from the welcome.
@@ -712,6 +720,9 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		airports: map[string]world.Airport{},
 		consoles: map[string]http.Handler{},
 		log:      log, ctx: ctx, cancel: cancel,
+	}
+	if opts.clockAt != nil {
+		s.clock.Sync(time.Now(), *opts.clockAt, 0)
 	}
 	for _, a := range m.Airports {
 		s.airports[a.IATA] = a
@@ -1123,8 +1134,9 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 	return s, nil
 }
 
-// Stop tears the world down.
+// Stop tears the world down. The day is written first, as it stands.
 func (s *Sim) Stop() {
+	s.stopDay()
 	s.cancel()
 	for _, sw := range s.Switches {
 		sw.Close()
@@ -1984,6 +1996,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 	// clock that ran through them went past 2 midnights with no flights.
 	s.loopTurned(time.Now())
 	release()
+	s.retellCancellations(ctx, day)
 	prev := pos(time.Now()) // no replay of history on boot
 	s.loopFrom.Store(int64(prev))
 	sky := s.aloftAt(day, prev)

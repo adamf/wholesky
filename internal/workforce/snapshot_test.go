@@ -33,8 +33,8 @@ func cancelByOperations(pf *dayplan.Flight) {
 const restartNow = 12*60 + 50
 
 // restartWorld is the world of the restart test: outstationWorld with the
-// first leg of N000UA taken out, so that its line begins at Boston with
-// the 0845 to Chicago. The tails from N002UA fly to Boston and back
+// first leg of N000UA taken out. Its line then begins at Boston with the
+// 0845 to Chicago. The tails from N002UA fly to Boston and back
 // twice. N005UA is at 0650, 0935, 1235 and 1520. N006UA is at 0700, 0945,
 // 1245 and 1530, and N007UA 10 minutes after it. N008UA is at 0720, 1005,
 // 1305 and 1550.

@@ -370,6 +370,15 @@ days of booking windows before its first day, and writes no booking.
 tariff's fixed limits. `-no-rm-memory` keeps the fixed limits for good.
 With `-state`, the records are in a file beside the state file.
 
+`-state` names the file where the world keeps what a restart must not
+forget: the seats, the carriers that run on their own nodes, the joined
+worlds, the calendar, the fares and the revenue desks' plans. The world
+keeps the day that it is flying in 2 more files beside it. A world that
+is stopped and started again continues that day: each flight has the
+fate that it had, each aircraft is where it was, and the crews have
+their records. [docs/noc.md](docs/noc.md) has the rules, under "A world
+that stops and starts again".
+
 The filled books contain parties weighted as in holiday travel, with
 children and infants, and special service requests at their industry
 rates. The itineraries connect on legs that connect in the schedule, and a

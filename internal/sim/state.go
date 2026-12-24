@@ -26,6 +26,10 @@ import (
 // and which worlds this one has joined. The state is one JSON file,
 // written whole after every change (debounced) and read back at boot;
 // each machine keeps its own, since seats live where the tenant does.
+//
+// The day that the world is flying is not in this file. It is 66.5 MB as
+// JSON on the whole sky, and this file is written after each small
+// change. The day has 2 files of its own beside this one: daystate.go.
 
 // worldState is the file.
 type worldState struct {
@@ -357,6 +361,8 @@ func (s *Sim) readState() ([]byte, error) {
 // the joined worlds -- the dialling side dials again with the token it
 // used; the accepting side accepts it again.
 func (s *Sim) restoreState(ctx context.Context) {
+	// The day goes back after the people and the calendar (daystate.go).
+	defer s.restoreDay(ctx)
 	if s.state == nil {
 		return
 	}

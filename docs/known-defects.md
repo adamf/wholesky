@@ -42,6 +42,10 @@ and then put together. All of it is at the end of the fixed list, with
 the faults that the fixes found: in the plan, in the booking window, in
 jetway, and in 2 tests.
 
+A sixth pass on 23 December 2026 was the restart of a world. The owner
+asked for it. Its item is the last of the fixed list, and what a restart
+still does not give back is under "Open: the day and its clock".
+
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
 
@@ -597,13 +601,32 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   ExpressJet's agreement with Continental, from its
   [report for 2003](https://www.sec.gov/Archives/edgar/data/0001144331/000114433104000017/xjt10k123103.pdf).
   The option is off unless it is set.
+- **A restart forgot the day.** The saved state had the calendar, the
+  fares and the plans of the revenue desks. A world that started again
+  built the day's plan from the schedule. Each cancellation, swap, ferry
+  and positioned crew of the day was gone. Each aircraft was where the
+  schedule has it, the crews' records began again at day 0, and the
+  cancellations that were announced were forgotten. The world now keeps
+  the day in 2 files beside the state file. The first has the plan, the
+  crews of the day, and what the world has announced and asked. The
+  second has each crew member's record of the last 28 days. A world that
+  starts again continues its day at the minute that its clock has. When
+  the clock has passed midnight, the crews' records take the saved day,
+  and the new day begins with each aircraft where that day left it. A
+  world that starts on a changed schedule keeps the records and the
+  places of the aircraft. On `world.json` the first file is 6.3 MB and
+  the second 73.4 MB. The rules and the figures are in
+  [noc.md](noc.md), "A world that stops and starts again".
 
 ## Open: the day and its clock
 
-- **A restart forgets the day.** The saved state has the calendar, the
-  fares and the plans of the revenue desks. It does not have the day's
-  plan, the crews' records or where the aircraft are. A world that
-  starts again has each aircraft where the schedule has it.
+- **A restart does not give back all of the day.** The carriers'
+  departure control is in memory: the passengers who were accepted and
+  the bags that were loaded are gone. The bookings of a world with no
+  database are in memory too, and the fill writes the day's books again.
+  A world that stops with no warning has the day of its last write, which
+  is at most 6 seconds old on `world.json`. The list of the events that
+  were added to the day is not kept.
 - **Departures before 03:00.** Their ground timetable starts the evening
   before. Midnight then purges the book and writes the new day's, in the
   middle of their check-in. 3,623 flights in `thanksgiving.json` leave
@@ -611,11 +634,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   flights that left between 01:24 and 02:14 of a second day left 473
   bags behind. A day that starts with the world has none: the first
   evening of the same world lost no bag in 3,317 flights.
-- **A restart does not give back the same day.** Crews start again at
-  day 0. Cancellations that were announced are lost. A midnight that
-  passes while the process is down is skipped. The selling date of a
-  synthetic world is the moment of start plus 30 days, with its hour.
-  Reported.
+- **A midnight that passes while the process is down is half a
+  midnight.** The crews' records take the day, and the new day begins
+  with the aircraft where they are. The day's books are not closed into
+  the carriers' accounts, and the calendar of the economy does not move.
+  A world that was down for 2 midnights or more begins 1 new day. The
+  selling date of a synthetic world is the day of the start plus 30
+  days: a world that starts again on another date has its saved day
+  under the new date.
 - **On a world of several machines the day runs while its books are
   written.** A machine that follows a core's clock does not stop it. At
   midnight the new day's bookings are written while the day runs, and
@@ -772,6 +798,11 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: a world on several machines
 
+- **A region with no state file of its own keeps no day.** It keeps its
+  seats at the core, as 1 JSON document of at most 8 MB. The day does
+  not go that way. Such a region builds its day from the schedule when
+  it starts again. The cancellations that the rest of the world made
+  while it was down do not reach it.
 - **Nothing on the core runs a day.** Fares are never filed and the
   calendar never moves. Reported.
 - **A failed poll adds a peer's whole total again**, and the invariants

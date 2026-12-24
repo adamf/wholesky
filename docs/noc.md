@@ -199,6 +199,126 @@ and 43 aircraft home each day.
 The day is the same day at every airport: 0000 to 2400 UTC. The night of
 this section is the turn of that day, and it is not the local night.
 
+### A world that stops and starts again
+
+A world that is stopped and started again continues its day. With
+`-state`, the world keeps the day in 2 files beside the state file, and
+reads them when it starts. Each flight then has the fate that it had,
+each aircraft is where it was, and each duty has the crew that it had.
+
+The clock of a world is the machine's time of day multiplied by the
+pace, so a world that starts later is later in its day. The day's loop
+starts at the minute that the clock has. A world that starts in the
+middle of a day for the first time does the same.
+
+A flight whose time of departure passed while the world was down is
+taken as flown at its time. A cancellation that the world announced
+before the stop stays announced. When the clock has passed midnight
+while the world was down, the saved day has ended. The world then begins
+a new day as it does at midnight.
+
+Until 23 December 2026 a world that started again built the day from the
+schedule. Each cancellation, swap, ferry and positioned crew of the day
+was gone, each aircraft was where the schedule has it, and the crews'
+records began again from the past that the roster draws.
+
+The 2 files have different sizes and change at different times.
+
+| File | Contents | Written | Size on the whole sky |
+| --- | --- | --- | --- |
+| `state.json.day` | The plan, the crews of the day, and what the world has told others | Each 2 seconds at the least, at midnight, and when the world stops | 6.3 MB |
+| `state.json.crew` | Each crew member's record of the last 28 days | At midnight, and with the first write after a start | 73.4 MB |
+
+The day file has 3 parts.
+
+- **The plan.** It has each flight's fate, the cancellations that the
+  world has heard and the flights that reported ready. It has the
+  weather and the regulations with their slot lists. It has the swapped
+  legs, the ferries and the positioned crews. It has where each aircraft
+  began the day and where the day leaves it.
+- **The crews of the day.** It has each duty with its crew and its
+  callouts, the sick calls and the standby members. It has the next
+  member in turn of each pool, and the agreements.
+- **What the world has told others.** It has the cancellations that were
+  announced and the questions that the desks asked. It has the
+  departures that wait for connecting passengers, and the airports that
+  are closed.
+
+Each time in the file is a minute of the day. A world that starts again
+under another date has the same day.
+
+The whole sky has 103,688 flights and 913,411 crew members. These
+figures are from an Apple M2 Max.
+
+| Step | Time | Size |
+| --- | --- | --- |
+| The world reads the day from the plan and the rosters | 0.12 s | |
+| The day as gob | 0.09 s | 16.8 MB |
+| The day as JSON | 0.26 s | 66.5 MB |
+| The day file, compressed | 0.08 s to write, 0.17 s to read | 6.3 MB |
+| The file of records, compressed | 0.83 s to write, 0.83 s to read | 73.4 MB |
+| The file of records, not compressed | 0.09 s to write, 0.02 s to read | 183.0 MB |
+| The world puts the day and the records back | 0.22 s | |
+
+The state file is 1 JSON document that the world writes after each
+small change. The day is not in it, because the day as JSON is 66.5 MB.
+The 2 files are gob, compressed with DEFLATE at its fastest level.
+
+The world writes the day file each 2 seconds at the least, and waits 20
+times as long as its last write took. On the whole sky a write takes
+0.3 s with the reading of the day, and the day file is at most 6 seconds
+old. The world does not ask whether the day has changed. A flight
+leaves in each turn of a world that flies, and the day has changed.
+
+A crew member's record is 200 bytes and changes only at midnight, so the
+records have a file of their own. The world writes it at midnight, while
+the clock is held. It holds a copy of the records while it writes them,
+which is 183 MB on the whole sky.
+
+These rules apply when a world starts from the files.
+
+- **The flights of the time that the world was down.** The plan has
+  each as a flight that has left. Its aircraft and its crew are where it
+  took them. It lands when its time of arrival is still to come. The
+  world sends no message for its departure, and announces no
+  cancellation whose flight was due in that time.
+- **What the carriers' systems hear.** A carrier's own system starts
+  with the world and has forgotten the day. The world tells it again of
+  each cancellation that was announced before the stop. The flight is
+  closed for sale, and the passengers still on it are queued to be
+  moved. Distribution, the flight plan and the slots are not told
+  again.
+- **Questions.** A question that a seat had open when the world stopped
+  is asked again. A question that was answered is not.
+- **A midnight while the world was down.** The clock is then before the
+  minute that was saved, or a day of the world's time has passed. A
+  world that starts at another pace has another clock, and can be in
+  this case. The crews' records take the saved day as the plan had it.
+  The plan of the new day is built from the schedule, with each aircraft
+  where the saved day left it, and the books are written again. The
+  world does this once, however many midnights passed.
+- **A changed schedule.** A world that starts with other flights builds
+  its day from that schedule. Each crew member's record goes to the
+  member in the same place of the same pool, and each aircraft begins
+  where the saved day has it.
+- **A stop in the middle of a midnight.** The records are written before
+  the day file. When the records are of the day after the day file's,
+  the saved day is in the records, and the world begins the new day.
+
+A world writes the day once more when it stops: when its owner stops it,
+or at the moment a signal ends it. A question that a seat has open takes
+its default when a signal ends the world. The day file can have what
+that default did. A world that stops with no warning has the day of its
+last write.
+
+A world on several machines keeps the day on each machine that has a
+state file of its own. A region with no such file keeps what a restart
+must not forget at the core, as 1 JSON document of at most 8 MB inside
+the core's state file. The day does not go that way: the day of the
+whole sky is 66.5 MB as JSON. Such a region builds its day from the
+schedule when it starts again, as before. The core then tells it the
+clock, the calendar day, the fares and the closed airports.
+
 ## The agreements
 
 Each carrier has three agreements: pilots, flight attendants and ground
@@ -667,9 +787,12 @@ laptop.
 - Aircraft that no swap joined do not take each other's lines in the
   night, where an airline assigns its aircraft to the next day's lines
   each night.
-- A restart of the world. The day's plan and where the aircraft are are
-  not in the saved state: a world that starts again has each aircraft
-  where the schedule has it.
+- All of a restart. A world that starts again has its day: see "A world
+  that stops and starts again". It does not have the carriers' departure
+  control, which is in memory, or the bookings of a world with no
+  database. A midnight that passes while the world is down does not
+  close the day's books or move the calendar, and 2 such midnights count
+  as 1. A region with no state file of its own keeps no day.
 - A desk that solves the day. The desk recovers 1 line at a time, with
   the aircraft of the station. It counts the passengers of a flight and
   not their fares or their connections, and it does not solve the

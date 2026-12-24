@@ -341,7 +341,9 @@ order they should be done:
 
 1. ~~Persistence.~~ Done. Seats, claims, nodes and joined worlds survive a
    restart. The core keeps a state file, and the regions keep their state
-   at the core.
+   at the core. A machine with a state file also keeps the day that it is
+   flying, in 2 files beside it (docs/noc.md, "A world that stops and
+   starts again").
 2. ~~Consequences that cascade.~~ Done. A seat's cancellation, retime or
    reserve callout recomputes the tail's day, including late aircraft and
    crews. Every other change lands on the tape.

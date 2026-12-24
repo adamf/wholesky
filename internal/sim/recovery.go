@@ -585,6 +585,10 @@ func (s *Sim) positionForTomorrow(ctx context.Context, code string) {
 		s.desksBusy.Add(1)
 		go func(st dayplan.Stray) {
 			defer s.desksBusy.Add(-1)
+			// The question is open until it is answered: a world that
+			// stops meanwhile does not keep it as asked (daystate.go).
+			s.deciding.Store(tomorrowKey(code+"/"+st.Tail), true)
+			defer s.deciding.Delete(tomorrowKey(code + "/" + st.Tail))
 			s.askTomorrow(ctx, code, st)
 		}(st)
 	}
