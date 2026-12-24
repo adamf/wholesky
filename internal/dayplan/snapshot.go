@@ -1,0 +1,406 @@
+package dayplan
+
+import (
+	"fmt"
+	"sort"
+
+	"github.com/adamf/jetway/pkg/atfm"
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// A world that stops and starts again continues its day. The plan of a
+// day is built from the schedule, and then the day changes it: a seat
+// cancels a flight, a desk swaps 2 aircraft, a ferry flies, a crew is
+// positioned, a slot is given back. None of that is in the schedule, so a
+// plan that is built again does not have it. PlanState is the plan as a
+// file keeps it: every part of the plan that the schedule and the date do
+// not give. Snapshot takes it and Restore puts it on a plan that was
+// built from the same schedule. The record of a recorded day and the
+// count of the duties that the schedule cuts are in the plan that Restore
+// is given, and not in the state.
+//
+// The state has no time of the clock in it. Each time is a minute of the
+// day, so a world that starts again under another date has the same day.
+
+// PlanState is the day's plan as a state file keeps it.
+type PlanState struct {
+	// Day is the date that the plan was of, for the log.
+	Day string
+	// Schedule is the mark of the schedule that the plan was built from
+	// (ScheduleMark). A state goes back only on a plan of that schedule.
+	Schedule uint64
+	// Replay says the day was a recorded day.
+	Replay bool
+	// Flights is each flight's fate as it stands, by the plan's key.
+	Flights map[string]Flight
+	// Released is the flights whose cancellation the world has heard, and
+	// Ready the flights that have reported ready.
+	Released, Ready []string
+	Weather         []Cell
+	Regulations     []RegulationState
+	Summary         Summary
+	// Aircraft is the aircraft of each leg that a swap gave to another
+	// aircraft, and Lines the line of each such leg.
+	Aircraft, Lines map[string]string
+	// Ferries is the day's positioning flights, each line's in the order
+	// that they were asked for. FerrySeq numbers the next one.
+	Ferries  []FerryState
+	FerrySeq int
+	// Positioned is the crews positioned, by the key of the leg.
+	Positioned map[string]Positioning
+	// Starts is where the day before left each aircraft that began this
+	// day out of place, and Left where this day leaves each, by line.
+	Starts map[string]string
+	Left   map[string]Stand
+}
+
+// Stand is an aircraft and the airport where the day leaves it.
+type Stand struct{ Tail, At string }
+
+// FerryState is one ferry with the duty whose crew flies it.
+type FerryState struct {
+	// Line is the line of the aircraft, by carrier and tail.
+	Line  string
+	Ferry Ferry
+	// CrewLine and CrewDuty name the duty whose crew flies it. Own says
+	// the ferry has pilots of its own.
+	CrewLine string
+	CrewDuty int
+	Own      bool
+}
+
+// RegulationState is one regulation with its list of slots.
+type RegulationState struct {
+	Name       string
+	Airport    string
+	Start, End int
+	Rate       int
+	NormalRate int
+	Cause      *atfm.Cause
+	Mode       string
+	CauseText  string
+	Flights    int
+	DelayMin   int
+	Recorded   bool
+	// Book is the list of slots. A recorded regulation has none.
+	Book *BookState
+}
+
+// BookState is the slot list of one regulation.
+type BookState struct {
+	Start, Interval float64
+	Depart          bool
+	// Held is every flight that the regulation ever held, by key.
+	Held  []string
+	Slot  map[string]int
+	Taken map[int]string
+	Owner map[int]string
+	Delay map[string]int
+	// Frozen is the flights that had left when the regulation began.
+	Frozen []string
+	Open   []int
+}
+
+// ScheduleMark is a number that 2 schedules share only when they have the
+// same flights in the same order, each with the same aircraft, airports
+// and times, and the same carriers with the same hubs. The plan of a day
+// depends on all of these.
+func ScheduleMark(m *world.Manifest) uint64 {
+	var h uint64 = 1469598103934665603
+	str := func(s string) {
+		for i := 0; i < len(s); i++ {
+			h ^= uint64(s[i])
+			h *= 1099511628211
+		}
+		h ^= '/'
+		h *= 1099511628211
+	}
+	num := func(n int) {
+		h ^= uint64(uint32(n))
+		h *= 1099511628211
+	}
+	for _, c := range m.Carriers {
+		str(c.Designator)
+		str(c.Hub)
+	}
+	for _, f := range m.Flights {
+		str(f.Carrier)
+		str(f.Number)
+		str(f.From)
+		str(f.To)
+		str(f.Tail)
+		str(f.Equipment)
+		num(f.DepMin)
+		num(f.ArrMin)
+		num(f.Seats)
+	}
+	return h
+}
+
+func keysOf(set map[string]bool) []string {
+	out := make([]string, 0, len(set))
+	for k, v := range set {
+		if v {
+			out = append(out, k)
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+func setOf(keys []string) map[string]bool {
+	out := make(map[string]bool, len(keys))
+	for _, k := range keys {
+		out[k] = true
+	}
+	return out
+}
+
+func copyStrings(m map[string]string) map[string]string {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func copyCause(c *atfm.Cause) *atfm.Cause {
+	if c == nil {
+		return nil
+	}
+	cp := *c
+	return &cp
+}
+
+func copyFerry(fe Ferry) Ferry {
+	if fe.Ride != nil {
+		ride := *fe.Ride
+		fe.Ride = &ride
+	}
+	return fe
+}
+
+func (b *slotBook) state() *BookState {
+	if b == nil {
+		return nil
+	}
+	st := &BookState{Start: b.start, Interval: b.iv, Depart: b.depart,
+		Slot: make(map[string]int, len(b.slot)), Taken: make(map[int]string, len(b.taken)),
+		Owner: make(map[int]string, len(b.owner)), Delay: make(map[string]int, len(b.delay)),
+		Frozen: keysOf(b.frozen), Open: append([]int(nil), b.open...)}
+	for k := range b.flights {
+		st.Held = append(st.Held, k)
+	}
+	sort.Strings(st.Held)
+	for k, v := range b.slot {
+		st.Slot[k] = v
+	}
+	for k, v := range b.taken {
+		st.Taken[k] = v
+	}
+	for k, v := range b.owner {
+		st.Owner[k] = v
+	}
+	for k, v := range b.delay {
+		st.Delay[k] = v
+	}
+	return st
+}
+
+func (st *BookState) book(byKey map[string]world.Flight) *slotBook {
+	if st == nil {
+		return nil
+	}
+	b := newSlotBook(st.Start, st.Interval, st.Depart)
+	for _, k := range st.Held {
+		if f, ok := byKey[k]; ok {
+			b.flights[k] = f
+		}
+	}
+	for k, v := range st.Slot {
+		b.slot[k] = v
+	}
+	for k, v := range st.Taken {
+		b.taken[k] = v
+	}
+	for k, v := range st.Owner {
+		b.owner[k] = v
+	}
+	for k, v := range st.Delay {
+		b.delay[k] = v
+	}
+	b.frozen = setOf(st.Frozen)
+	b.open = append([]int(nil), st.Open...)
+	return b
+}
+
+// Snapshot is the plan as it stands, for a state file. m is the schedule
+// that the plan was built from. The state shares nothing with the plan:
+// the caller writes it to a file after the plan's lock is let go.
+func (p *Plan) Snapshot(m *world.Manifest) PlanState {
+	if p == nil {
+		return PlanState{}
+	}
+	mark := ScheduleMark(m)
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	st := PlanState{Day: p.Day.Format("2006-01-02"), Schedule: mark, Replay: p.Replay}
+	st.Flights = make(map[string]Flight, len(p.Flights))
+	for k, pf := range p.Flights {
+		f := *pf
+		f.Cause = copyCause(pf.Cause)
+		st.Flights[k] = f
+	}
+	st.Released = keysOf(p.released)
+	st.Ready = keysOf(p.ready)
+	for _, c := range p.Weather {
+		c.Airports = append([]string(nil), c.Airports...)
+		st.Weather = append(st.Weather, c)
+	}
+	for i := range p.Regulations {
+		r := &p.Regulations[i]
+		st.Regulations = append(st.Regulations, RegulationState{Name: r.Name, Airport: r.Airport, Start: r.Start, End: r.End,
+			Rate: r.Rate, NormalRate: r.NormalRate, Cause: copyCause(r.Cause), Mode: r.Mode, CauseText: r.CauseText,
+			Flights: r.Flights, DelayMin: r.DelayMin, Recorded: r.Recorded, Book: r.book.state()})
+	}
+	st.Summary = p.Summary
+	st.Aircraft = copyStrings(p.ac)
+	st.Lines = copyStrings(p.acLine)
+	lines := make([]string, 0, len(p.ferries))
+	for lk := range p.ferries {
+		lines = append(lines, lk)
+	}
+	sort.Strings(lines)
+	for _, lk := range lines {
+		for _, fe := range p.ferries[lk] {
+			st.Ferries = append(st.Ferries, FerryState{Line: lk, Ferry: copyFerry(*fe), CrewLine: fe.crewLine, CrewDuty: fe.crewDuty, Own: fe.own})
+		}
+	}
+	st.FerrySeq = p.ferrySeq
+	if len(p.posn) > 0 {
+		st.Positioned = make(map[string]Positioning, len(p.posn))
+		for k, pos := range p.posn {
+			st.Positioned[k] = *pos
+		}
+	}
+	st.Starts = copyStrings(p.starts)
+	if len(p.left) > 0 {
+		st.Left = make(map[string]Stand, len(p.left))
+		for k, l := range p.left {
+			st.Left[k] = Stand{Tail: l.tail, At: l.at}
+		}
+	}
+	return st
+}
+
+// Fits says a state can go back on this plan: the plan was built from the
+// schedule that the state is of. m is the schedule of the plan.
+func (p *Plan) Fits(m *world.Manifest, st PlanState) error {
+	switch {
+	case p == nil:
+		return fmt.Errorf("the day has no plan")
+	case st.Schedule != ScheduleMark(m):
+		return fmt.Errorf("the state is of another schedule")
+	case st.Replay != p.Replay:
+		return fmt.Errorf("the state is of a recorded day and the plan is not, or the plan is and the state is not")
+	case len(st.Flights) != len(p.Flights):
+		return fmt.Errorf("the state has %d flights and the plan has %d", len(st.Flights), len(p.Flights))
+	}
+	return nil
+}
+
+// Restore puts a state back on the plan. The plan was built from the
+// schedule m, with the roster and the turn times that the world has. When
+// the state is of another schedule the plan does not change, and Restore
+// says why. The roster's own state goes back apart from this: the plan
+// holds no crew by name.
+//
+// The restored plan is the plan that was saved. A line that is worked
+// again with nothing changed comes out as it was, as on the plan before
+// the stop.
+func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
+	if err := p.Fits(m, st); err != nil {
+		return err
+	}
+	byKey := make(map[string]world.Flight, len(m.Flights))
+	for _, f := range m.Flights {
+		byKey[Key(f)] = f
+	}
+	flights := make(map[string]*Flight, len(st.Flights))
+	for k, f := range st.Flights {
+		pf := f
+		pf.Cause = copyCause(f.Cause)
+		flights[k] = &pf
+	}
+	var weather []Cell
+	for _, c := range st.Weather {
+		c.Airports = append([]string(nil), c.Airports...)
+		weather = append(weather, c)
+	}
+	var regs []Regulation
+	for _, r := range st.Regulations {
+		regs = append(regs, Regulation{Name: r.Name, Airport: r.Airport, Start: r.Start, End: r.End,
+			Rate: r.Rate, NormalRate: r.NormalRate, Cause: copyCause(r.Cause), Mode: r.Mode, CauseText: r.CauseText,
+			Flights: r.Flights, DelayMin: r.DelayMin, Recorded: r.Recorded, book: r.Book.book(byKey)})
+	}
+	var ferries map[string][]*Ferry
+	for _, fs := range st.Ferries {
+		if ferries == nil {
+			ferries = map[string][]*Ferry{}
+		}
+		fe := copyFerry(fs.Ferry)
+		fe.crewLine, fe.crewDuty, fe.own = fs.CrewLine, fs.CrewDuty, fs.Own
+		ferries[fs.Line] = append(ferries[fs.Line], &fe)
+	}
+	var posn map[string]*Positioning
+	for k, pos := range st.Positioned {
+		if posn == nil {
+			posn = map[string]*Positioning{}
+		}
+		cp := pos
+		posn[k] = &cp
+	}
+	left := make(map[string]leftAt, len(st.Left))
+	for k, l := range st.Left {
+		left[k] = leftAt{tail: l.Tail, at: l.At}
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.Flights = flights
+	p.released = setOf(st.Released)
+	p.ready = setOf(st.Ready)
+	p.Weather = weather
+	p.Regulations = regs
+	p.Summary = st.Summary
+	p.ac = copyStrings(st.Aircraft)
+	p.acLine = copyStrings(st.Lines)
+	p.ferries = ferries
+	p.ferrySeq = st.FerrySeq
+	p.posn = posn
+	p.starts = copyStrings(st.Starts)
+	p.left = left
+	return nil
+}
+
+// RebuildFrom works the day out again from the schedule, as Rebuild does,
+// with each aircraft where the caller says it begins the day. It is for a
+// world that starts again on a changed schedule: the state of the day
+// before does not go back on the new plan, and the aircraft are still
+// where that day left them. An aircraft that the new schedule does not
+// have is passed over.
+func (p *Plan) RebuildFrom(m *world.Manifest, own Own, starts map[string]string) {
+	if p == nil {
+		return
+	}
+	all, _ := p.lines(m)
+	kept := map[string]string{}
+	for lk, at := range starts {
+		if len(all[lk]) > 0 {
+			kept[lk] = at
+		}
+	}
+	p.rebuild(m, own, kept)
+}

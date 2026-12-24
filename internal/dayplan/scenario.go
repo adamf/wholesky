@@ -308,7 +308,12 @@ func (p *Plan) Rebuild(m *world.Manifest, own Own) {
 	}
 	// An aircraft that the day left out of place begins the new day
 	// there, and not where the schedule has it.
-	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: p.Left()})
+	p.rebuild(m, own, p.Left())
+}
+
+// rebuild is Rebuild with each aircraft where starts has it.
+func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string) {
+	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts})
 	p.mu.Lock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
 	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec
