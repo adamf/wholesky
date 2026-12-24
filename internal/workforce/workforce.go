@@ -25,6 +25,7 @@ package workforce
 
 import (
 	"fmt"
+	"math"
 	"sort"
 	"strings"
 	"sync"
@@ -339,12 +340,14 @@ func (w *Workforce) build(c world.Carrier) *Roster {
 	// demand: a duty starting away from a base is flown by a crew of the
 	// hub on a layover.
 	need := map[poolKey]int{}
+	hours := map[poolKey]time.Duration{}
 	for _, d := range scheduledDuties(fs, w.day) {
 		base := r.baseFor(d.from)
 		block, length := dutySpan(d.duty)
 		fl := FleetOf(d.seats, d.long)
 		for g, n := range complement(d.seats, d.long, block, length) {
 			need[poolKey{base, fl, g, false}] += n
+			hours[poolKey{base, fl, g, false}] += block * time.Duration(n)
 		}
 	}
 	keys := make([]poolKey, 0, len(need))
@@ -360,6 +363,14 @@ func (w *Workforce) build(c world.Carrier) *Roster {
 		// duties need work each day, for the ones who cannot fly a given
 		// duty under the rules.
 		line := (need[k]*6*7 + 5*4 - 1) / (5 * 4)
+		if k.group != FlightAttendant {
+			// A pool of pilots is also no smaller than its flying needs.
+			// A pool sized by its duties alone gave the line holders of
+			// long duties 180 block hours in 28 days, where the limit is
+			// 100. The world flew 8 days on the past that the roster
+			// began with, and then lost more flights to crew each day.
+			line = max(line, int(math.Ceil(hours[k].Hours()*28/LineHours)))
+		}
 		reserves := max(1, int(float64(line)*c.ReserveShare+0.5))
 		for i := 0; i < line+reserves; i++ {
 			seq[k.group]++
@@ -408,6 +419,14 @@ func (r *Roster) rank() {
 		}
 	}
 }
+
+// LineHours is the block hours that a pool of pilots is sized for: what
+// a line holder flies in 28 days, on average, when the pool's flying is
+// spread over its line holders. 14 CFR 117.23(b) allows 100 hours in 672
+// consecutive hours and 1,000 in 365 days. 70 in 28 days is 913 in a
+// year, and it leaves room for a pilot whose duties are the long ones of
+// the pool.
+const LineHours = 70
 
 // shortNotice is the share of sick calls that come at report, after the
 // roster is made, rather than the evening before.
@@ -830,6 +849,96 @@ func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 	ds.failing = nil
 	ds.dirty = true
 	return true
+}
+
+// Base implements dayplan.Staff.
+func (w *Workforce) Base(carrier, station string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := w.roster(carrier)
+	return r != nil && r.IsBase(station)
+}
+
+// BaseFor implements dayplan.Staff.
+func (w *Workforce) BaseFor(carrier, station string) string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if r := w.roster(carrier); r != nil {
+		return r.baseFor(station)
+	}
+	return ""
+}
+
+// Ferry implements dayplan.Staff: reserve pilots at a crew base take a
+// ferry as a duty of its own. They are the pilots that a leg of its
+// length needs: 2, and relief pilots for a long ferry.
+func (w *Workforce) Ferry(d dayplan.DutyRef, base string) bool {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := w.roster(d.Carrier)
+	if r == nil || !r.IsBase(base) {
+		return false
+	}
+	id := d.ID()
+	if old, ok := r.duties[id]; ok {
+		r.free(old)
+		delete(r.duties, id)
+	}
+	fl := FleetOf(d.Seats, d.LongHaul)
+	ds := &dutyState{sched: d, actual: d.Duty, layover: base != d.From, fleet: fl, base: base, dirty: true}
+	block, length := dutySpan(d.Duty)
+	need := complement(d.Seats, d.LongHaul, block, length)
+	for _, g := range []Group{Captain, FirstOfficer} {
+		for n := 0; n < need[g]; n++ {
+			found := int32(-1)
+			for _, j := range r.pools[poolKey{base, fl, g, true}] {
+				m := &r.Members[j]
+				if m.called || m.duty != "" || m.sick || !(m.line.On(w.dayN) || m.Standby) {
+					continue
+				}
+				if !w.legal(m, d, true).Legal {
+					continue
+				}
+				found = j
+				break
+			}
+			if found < 0 {
+				r.free(ds)
+				return false
+			}
+			r.Members[found].called, r.Members[found].duty = true, id
+			ds.crew = append(ds.crew, found)
+			ds.called = append(ds.called, found)
+		}
+	}
+	r.duties[id] = ds
+	tailKey := d.Carrier + "/" + d.Tail
+	r.byTail[tailKey] = appendOnce(r.byTail[tailKey], id)
+	return true
+}
+
+// Unassign implements dayplan.Staff: a duty's crew goes back to the
+// roster, and the duty is forgotten.
+func (w *Workforce) Unassign(d dayplan.DutyRef) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := w.rosters[d.Carrier]
+	if r == nil {
+		return
+	}
+	id := d.ID()
+	if ds, ok := r.duties[id]; ok {
+		r.free(ds)
+		delete(r.duties, id)
+	}
+	key := d.Carrier + "/" + d.Tail
+	list := r.byTail[key][:0]
+	for _, x := range r.byTail[key] {
+		if x != id {
+			list = append(list, x)
+		}
+	}
+	r.byTail[key] = list
 }
 
 // without is a list with some members taken out.

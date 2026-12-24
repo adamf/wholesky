@@ -759,8 +759,11 @@ type nocView struct {
 	Crew        *workforce.Overview `json:"crew,omitempty"`
 	// OutOfPlace are the aircraft with legs that they cannot reach, and
 	// Ferries the day's positioning flights.
-	OutOfPlace  []tailSignal    `json:"out_of_place"`
-	Ferries     []dayplan.Ferry `json:"ferries"`
+	OutOfPlace []tailSignal    `json:"out_of_place"`
+	Ferries    []dayplan.Ferry `json:"ferries"`
+	// Morning are the aircraft that the day leaves where their lines do
+	// not begin.
+	Morning     []dayplan.Stray `json:"morning"`
 	Events      []nocEvent      `json:"events"`
 	Projection  *projection     `json:"projection,omitempty"`
 	LiveWeather string          `json:"live_weather,omitempty"`
@@ -915,6 +918,9 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	}
 	v.Regulations = regulationRows(regs, mine)
 	_, v.OutOfPlace, v.Day.NoAircraft = s.tailSignals(code, int(pos))
+	if v.Morning = s.fate.Strays(s.Manifest, code); v.Morning == nil {
+		v.Morning = []dayplan.Stray{}
+	}
 	if v.OutOfPlace == nil {
 		v.OutOfPlace = []tailSignal{}
 	}
@@ -1071,7 +1077,10 @@ func (s *Sim) newDay() {
 	}
 	s.announced.Clear()
 	s.askedAircraft.Clear()
+	s.askedTomorrow.Clear()
+	s.saidStays.Clear()
 	s.turn.Unlock()
+	s.recoverOvernight()
 	// An airport that is still closed cancels the new day's flights as it
 	// cancelled yesterday's. The new plan has them flying, and the day's
 	// loop passes over a flight at a closed airport: left alone they were

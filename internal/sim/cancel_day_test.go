@@ -3,6 +3,7 @@ package sim
 import (
 	"context"
 	"errors"
+	"fmt"
 	"io"
 	"log/slog"
 	"strings"
@@ -698,6 +699,8 @@ func TestNoCancellationOutlivesItsDay(t *testing.T) {
 	fly(18 * 60)
 	reopenAirport(s, iata)
 	fly(24 * 60)
+	// The loop's last word before it closes a day.
+	s.lastCall(ctx, day)
 	settle()
 	// At the day's end each flight that the plan holds cancelled is closed
 	// for sale. The plan does not hold all that were cancelled above: a
@@ -720,7 +723,8 @@ func TestNoCancellationOutlivesItsDay(t *testing.T) {
 			if forSale(t, s.Tenants[f.Carrier], f, day) == avail.Closed {
 				held++
 			} else if open == "" {
-				open = f.Carrier + f.Number + " from " + f.From
+				_, told := s.announced.Load(dayplan.Key(f))
+				open = fmt.Sprintf("%s%s from %s at %s (%+v, announced %v)", f.Carrier, f.Number, f.From, hhmm(f.DepMin), s.fate.Of(f), told)
 			}
 		}
 		if held == planned || time.Now().After(until) {
@@ -756,4 +760,157 @@ func TestNoCancellationOutlivesItsDay(t *testing.T) {
 		}
 	}
 	t.Logf("%d flights; day 1 cancelled %d and the flights at %s; %d were closed for sale at its end; day 2 has none that its plan does not cancel", len(all), cancelledDay1, iata, held)
+}
+
+// The day has a last word on its cancellations. The desks decide beside
+// the loop, and one of them cancels a flight after the loop has passed it:
+// the plan holds the flight cancelled, and nobody was told. Before the day
+// closes the loop waits for the desks that are still at work, and then
+// announces the flight, which closes it for sale. A flight that a seat is
+// still asked about is left to the seat's answer, and a flight that the
+// world has flown is not announced.
+func TestTheDayHasALastWordOnItsCancellations(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	m := smallWorld(t)
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	s.DSP = nil
+	day := s.BookingDate
+	var late, asked, flown world.Flight
+	for code := range s.Tenants {
+		for _, f := range s.Flights[code] {
+			if f.Marketing != "" || s.fate.Of(f).Cancelled {
+				continue
+			}
+			switch {
+			case late.Carrier == "":
+				late = f
+			case asked.Carrier == "":
+				asked = f
+			case flown.Carrier == "":
+				flown = f
+			}
+		}
+	}
+	if flown.Carrier == "" {
+		t.Fatal("the world has no 3 flights to cancel")
+	}
+	if !s.fate.Depart(flown, 48*60) {
+		t.Fatalf("the plan does not let %s%s leave", flown.Carrier, flown.Number)
+	}
+	for _, f := range []world.Flight{late, asked, flown} {
+		s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "no aircraft: N1 is at XXX", "A" })
+	}
+	s.deciding.Store(dayplan.Key(asked), true)
+	// A desk is at work for 300 ms more.
+	s.desksBusy.Add(1)
+	go func() {
+		time.Sleep(300 * time.Millisecond)
+		s.desksBusy.Add(-1)
+	}()
+	start := time.Now()
+	s.lastCall(ctx, day)
+	if waited := time.Since(start); waited < 300*time.Millisecond {
+		t.Errorf("the day's last word came after %s, and a desk was at work for 300 ms", waited)
+	}
+	told := func(f world.Flight) bool { _, ok := s.announced.Load(dayplan.Key(f)); return ok }
+	if !told(late) || forSale(t, s.Tenants[late.Carrier], late, day) != avail.Closed {
+		t.Errorf("%s%s is cancelled in the plan and was not announced: told %v, for sale %v", late.Carrier, late.Number, told(late), forSale(t, s.Tenants[late.Carrier], late, day))
+	}
+	if told(asked) {
+		t.Errorf("%s%s was announced while its question was open", asked.Carrier, asked.Number)
+	}
+	if told(flown) {
+		t.Errorf("%s%s had left, and it was announced cancelled", flown.Carrier, flown.Number)
+	}
+}
+
+// A flight that is cancelled after its own time is announced at once. It
+// waited on the ground past its time for a crew or an aircraft, and the
+// plan then cancelled it. The loop announces it on its next turn when the
+// flight's time came while the loop ran. A flight whose time was before
+// the world started is not announced: the world does not play back the
+// hours before it began. Until 23 December 2026 the loop announced a
+// cancellation only until the flight's time, and such a flight was neither
+// flown nor closed for sale.
+func TestAFlightCancelledAfterItsTimeIsAnnounced(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	m := smallWorld(t)
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	s.DSP = nil
+	day := s.BookingDate
+	// 2 flights that the plan flies, due out between 1000 and 1100.
+	var picked []world.Flight
+	for code := range s.Tenants {
+		for _, f := range s.Flights[code] {
+			a := s.fate.Of(f)
+			if due := f.DepMin + a.DepDelay; f.Marketing == "" && !a.Cancelled && due > 10*60 && due <= 11*60 && len(picked) < 2 {
+				picked = append(picked, f)
+			}
+		}
+	}
+	if len(picked) < 2 {
+		t.Fatal("the world has no 2 flights due out between 1000 and 1100")
+	}
+	told := func(f world.Flight) bool {
+		for wait := time.Now().Add(5 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+			if _, ok := s.announced.Load(dayplan.Key(f)); ok {
+				return true
+			}
+		}
+		return false
+	}
+	cancelNow := func(f world.Flight) {
+		s.fate.Update(f, func(pf *dayplan.Flight) {
+			pf.Cancelled, pf.Reason, pf.Code = true, "crew: the flight that the crew was to ride is cancelled", "A"
+		})
+	}
+	sky := s.aloftAt(day, 0)
+	// The loop tells the plan of each flight that it flies: a change that
+	// is made later with an earlier minute does not take the flight for
+	// one still to come.
+	var flown world.Flight
+	for code := range s.Tenants {
+		for _, f := range s.Flights[code] {
+			a := s.fate.Of(f)
+			if due := f.DepMin + a.DepDelay; f.Marketing == "" && !a.Cancelled && due > 9*60 && due <= 9*60+30 && flown.Carrier == "" {
+				flown = f
+			}
+		}
+	}
+	if flown.Carrier == "" {
+		t.Fatal("the world has no flight due out between 0900 and 0930")
+	}
+	s.clock.Sync(time.Now(), 9*60+30, s.clock.Warp())
+	s.flyFlights(ctx, day, 9*60, 9*60+30, sky)
+	if a := s.fate.Of(flown); !a.Left {
+		t.Errorf("the loop flew %s%s and the plan does not have it as left: %+v", flown.Carrier, flown.Number, a)
+	}
+	// The loop has flown this day from its first minute. At 1130 the first
+	// flight is cancelled, and the loop's next turn announces it.
+	s.loopFrom.Store(-1)
+	cancelNow(picked[0])
+	s.clock.Sync(time.Now(), 12*60, s.clock.Warp())
+	s.flyFlights(ctx, day, 11*60+30, 12*60, sky)
+	if !told(picked[0]) {
+		t.Errorf("%s%s was cancelled after its time and was not announced", picked[0].Carrier, picked[0].Number)
+	}
+	// A world that started at 1130 does not announce a flight whose time
+	// was before that.
+	s.loopFrom.Store(11*60 + 30)
+	cancelNow(picked[1])
+	s.flyFlights(ctx, day, 12*60, 12*60+30, sky)
+	time.Sleep(300 * time.Millisecond)
+	if _, ok := s.announced.Load(dayplan.Key(picked[1])); ok {
+		t.Errorf("%s%s left before the world started, and its cancellation was announced", picked[1].Carrier, picked[1].Number)
+	}
 }

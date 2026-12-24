@@ -16,6 +16,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/workforce"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -432,22 +433,19 @@ func TestTheSeatIsAskedAboutLegsWithNoAircraft(t *testing.T) {
 	}
 }
 
-// The crew seat may position a reserve. Chicago is the only crew base.
-// N0 flies to Los Angeles in the morning, and a second crew brings it back
-// at 1700. At noon every crew member who has not reported calls in sick:
-// the second crew does, at Los Angeles, and so do the reserves. A standby
-// crew then comes in at Chicago. The seat is asked about the 1700: cancel
-// it, or position a reserve crew on UA13, which leaves Chicago at 1345
-// with a crew that was at work at noon and lands at 1815. The seat
-// positions the crew, and the 1700 leaves at 1845, 105 minutes late.
-func TestTheCrewSeatMayPositionAReserve(t *testing.T) {
+// sickCrewAtAnOutstation is the world of the crew tests at noon: the crew
+// of UA2 from Los Angeles has called in sick, Chicago is the only crew
+// base, and a standby crew is at Chicago. UA13 leaves Chicago at 1345 and
+// lands at Los Angeles at 1815. UA2 has the times given.
+func sickCrewAtAnOutstation(t *testing.T, backDep, backArr int) (*Sim, world.Flight) {
+	t.Helper()
 	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
 	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
 		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, BlockMin: arr - dep, Tail: tail, Equipment: "E75", Seats: 50}
 	}
 	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD", Country: "United States"}}, Flights: []world.Flight{
 		leg("0001", "ORD", "LAX", 8*60, 12*60+30, "N0"),
-		leg("0002", "LAX", "ORD", 17*60, 21*60, "N0"),
+		leg("0002", "LAX", "ORD", backDep, backArr, "N0"),
 		leg("0011", "ORD", "BOS", 8*60, 10*60, "N2"),
 		leg("0012", "BOS", "ORD", 10*60+45, 13*60, "N2"),
 		leg("0013", "ORD", "LAX", 13*60+45, 18*60+15, "N2"),
@@ -459,19 +457,50 @@ func TestTheCrewSeatMayPositionAReserve(t *testing.T) {
 	s.clock.Sync(time.Now(), 12*60, 0)
 	back := m.Flights[1]
 	if r := wf.Roster("UA"); r.IsBase("LAX") || s.fate.Of(back).Duty != 2 {
-		t.Fatalf("the 1700 is the second duty's, and LAX is no crew base: bases %v, fate %+v", r.Bases, s.fate.Of(back))
+		t.Fatalf("UA2 is the second duty's, and LAX is no crew base: bases %v, fate %+v", r.Bases, s.fate.Of(back))
 	}
 	wf.SickCalls("UA", 1, "noon", day.Add(12*time.Hour))
 	s.fate.Replan(m, "UA", "N0", 12*60)
 	s.fate.Replan(m, "UA", "N2", 12*60)
 	if a := s.fate.Of(back); !a.ForCrew() {
-		t.Fatalf("the 1700 from LAX with a sick crew: %+v", a)
+		t.Fatalf("UA2 from LAX with a sick crew: %+v", a)
 	}
 	if a := s.fate.Of(m.Flights[4]); a.Cancelled {
 		t.Fatalf("UA13 is flown by a crew that was at work at noon: %+v", a)
 	}
 	if got := wf.AddStandby("UA", "ORD", 1); got != 1 {
 		t.Fatalf("%d standby crews came", got)
+	}
+	return s, back
+}
+
+// The crew desk of a carrier that nobody runs positions a reserve when the
+// flight then leaves no more than 3 hours late. UA13 is in at 1815, and a
+// crew that rides it can leave at 1845. A flight that was due out at 1700
+// is then 105 minutes late, and the desk positions the crew. A flight that
+// was due out at 1530 would be 195 minutes late: the desk cancels it, and
+// so would a seat that did not answer. Until 23 December 2026 the desk
+// cancelled both.
+func TestTheCrewDeskPositionsAReserveByItself(t *testing.T) {
+	s, back := sickCrewAtAnOutstation(t, 17*60, 21*60)
+	s.askCrew(context.Background(), back, s.fate.Of(back))
+	if a := s.fate.Of(back); a.Cancelled || !a.Reserve || a.DepDelay != 105 {
+		t.Errorf("the 1700 of a carrier that nobody runs: %+v", a)
+	}
+	positioned := false
+	for _, e := range s.Airline.Tape("UA") {
+		if e.Kind == "action" && strings.Contains(e.Text, "a reserve crew from ORD rides UA13 ORD-LAX, in at 1815. UA2 LAX-ORD leaves 1845 (+105)") {
+			positioned = true
+		}
+	}
+	if !positioned {
+		t.Errorf("the tape does not say that the desk positioned a crew: %+v", s.Airline.Tape("UA"))
+	}
+
+	s, back = sickCrewAtAnOutstation(t, 15*60+30, 20*60+30)
+	s.askCrew(context.Background(), back, s.fate.Of(back))
+	if a := s.fate.Of(back); !a.ForCrew() {
+		t.Errorf("the 1530 when a crew can leave at 1845: %+v", a)
 	}
 	_, token, err := s.Airline.Take("UA", "crew")
 	if err != nil {
@@ -481,9 +510,32 @@ func TestTheCrewSeatMayPositionAReserve(t *testing.T) {
 		t.Fatal(err)
 	}
 	go s.askCrew(context.Background(), back, s.fate.Of(back))
+	if d := answer(t, s, "UA", token, "cancel"); d.Default != "cancel" || optionKeys(d) != "cancel, position" {
+		t.Errorf("the question when the flight would leave 195 minutes late: default %q, choices %q", d.Default, optionKeys(d))
+	}
+}
+
+// The crew seat may position a reserve. Chicago is the only crew base.
+// N0 flies to Los Angeles in the morning, and a second crew brings it back
+// at 1700. At noon every crew member who has not reported calls in sick:
+// the second crew does, at Los Angeles, and so do the reserves. A standby
+// crew then comes in at Chicago. The seat is asked about the 1700: cancel
+// it, or position a reserve crew on UA13, which leaves Chicago at 1345
+// with a crew that was at work at noon and lands at 1815. The seat
+// positions the crew, and the 1700 leaves at 1845, 105 minutes late.
+func TestTheCrewSeatMayPositionAReserve(t *testing.T) {
+	s, back := sickCrewAtAnOutstation(t, 17*60, 21*60)
+	_, token, err := s.Airline.Take("UA", "crew")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "crew", true); err != nil {
+		t.Fatal(err)
+	}
+	go s.askCrew(context.Background(), back, s.fate.Of(back))
 	d := answer(t, s, "UA", token, "position")
-	if got := optionKeys(d); d.Department != "crew" || got != "cancel, position" {
-		t.Errorf("the crew question is of %q with the choices %q", d.Department, got)
+	if got := optionKeys(d); d.Department != "crew" || got != "cancel, position" || d.Default != "position" {
+		t.Errorf("the crew question is of %q with the choices %q and the default %q", d.Department, got, d.Default)
 	}
 	if want := "position a reserve crew from ORD on UA13 ORD-LAX (leaves 1845)"; d.Options[1].Label != want {
 		t.Errorf("the choice reads %q, want %q", d.Options[1].Label, want)
@@ -567,5 +619,269 @@ func TestACarrierThatNobodyRunsRecoversALine(t *testing.T) {
 	}
 	if a := s.fate.Of(two); !a.NoAircraft() || len(s.fate.Ferries("UA")) != 0 {
 		t.Errorf("UA2 with Boston closed: %+v, and %d ferries", a, len(s.fate.Ferries("UA")))
+	}
+}
+
+// The desk's night: an aircraft that the day before left where its line
+// does not begin is brought back before the morning. The line of N1 is
+// UA41 BOS-ORD 0800-1000 and UA42 ORD-DEN 1100-1300.
+//
+// N1 begins the day at Chicago, the crew base, and UA41 has no aircraft.
+// At 0000 the desk of a carrier that nobody runs asks for a ferry. No crew
+// is with N1: reserve pilots are at it 90 minutes after the call, off at
+// 0130, 2 hours, in at 0330. UA41 flies, and no flight is cancelled where
+// 1 was. A seat that holds operations by hand is left to decide.
+//
+// The whole path: operations cancel UA42 at noon, N1 stays at Chicago,
+// the day turns, and the tape of the new day has the desk's ferry.
+func TestTheDeskBringsBackAnAircraftThatTheNightLeft(t *testing.T) {
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		{Carrier: "UA", Number: "0041", From: "BOS", To: "ORD", DepMin: 8 * 60, ArrMin: 10 * 60, Tail: "N1", Equipment: "738"},
+		{Carrier: "UA", Number: "0042", From: "ORD", To: "DEN", DepMin: 11 * 60, ArrMin: 13 * 60, Tail: "N1", Equipment: "738"},
+	}}
+	one, two := m.Flights[0], m.Flights[1]
+	build := func(starts map[string]string, minute float64) *Sim {
+		s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
+			fate:    dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true, Starts: starts}),
+			Flights: map[string][]world.Flight{"UA": m.Flights}, Airline: airline.New(20 * time.Second)}
+		s.clock.Sync(time.Now(), minute, 0)
+		return s
+	}
+	said := func(s *Sim, words string) bool {
+		for _, e := range s.Airline.Tape("UA") {
+			if e.Kind == "action" && strings.Contains(e.Text, words) {
+				return true
+			}
+		}
+		return false
+	}
+	const ferried = "the desk recovered the line of UA41 BOS-ORD: ferry N1 ORD-BOS. 0 flights cancelled where 1 were"
+	night := map[string]string{"UA/N1": "ORD"}
+
+	s := build(night, 0)
+	if a := s.fate.Of(one); a.Reason != "no aircraft: N1 is at ORD" {
+		t.Fatalf("UA41 with N1 at Chicago: %+v", a)
+	}
+	s.recoverOvernight()
+	if !said(s, ferried) {
+		t.Fatalf("the tape after the desk's night: %+v", s.Airline.Tape("UA"))
+	}
+	if fe := s.fate.Ferries("UA"); len(fe) != 1 || fe[0].Out != 90 || fe[0].In != 210 || !fe[0].Reserve {
+		t.Errorf("the desk's ferry: %+v", fe)
+	}
+	if a := s.fate.Of(one); a.Cancelled || a.DepDelay != 0 {
+		t.Errorf("UA41 after the desk's night: %+v", a)
+	}
+
+	// A seat holds operations by hand: the night is the seat's.
+	s = build(night, 0)
+	_, token, err := s.Airline.Take("UA", "ops")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "ops", true); err != nil {
+		t.Fatal(err)
+	}
+	s.recoverOvernight()
+	if said(s, "the desk") || !s.fate.Of(one).NoAircraft() || len(s.fate.Ferries("UA")) != 0 {
+		t.Errorf("with operations held by hand the desk acted in the night: %+v", s.Airline.Tape("UA"))
+	}
+
+	// The whole path, from a cancellation at noon over midnight.
+	s = build(nil, 12*60)
+	s.fate.Update(two, func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+	s.replan(two)
+	if left := s.fate.Left(); !reflect.DeepEqual(left, night) {
+		t.Fatalf("the day leaves %v, want N1 at ORD", left)
+	}
+	s.clock.Sync(time.Now(), 0, 0)
+	s.newDay()
+	if !reflect.DeepEqual(s.fate.Starts(), night) {
+		t.Fatalf("the new day begins with %v, want N1 at ORD", s.fate.Starts())
+	}
+	if !said(s, ferried) {
+		t.Errorf("the tape of the new day: %+v", s.Airline.Tape("UA"))
+	}
+	if a := s.fate.Of(one); a.Cancelled {
+		t.Errorf("UA41 on the new day: %+v", a)
+	}
+}
+
+// The ferry lever finds pilots for an aircraft whose crew cannot fly it.
+// At noon the crew of UA2, the 1700 from Los Angeles, has called in sick.
+// N0 is at Los Angeles with that crew, Los Angeles is no crew base, and a
+// standby crew is at Chicago. UA13 leaves Chicago at 1345 and lands at Los
+// Angeles at 1815. The lever asks for a ferry to Chicago: the standby
+// pilots ride UA13, are at N0 at 1845, and fly it in 4 hours, in at 2245.
+//
+// An aircraft that stood for the night away from a crew base has pilots
+// from 0600: the airline sent them when the day before ended. N1 is at
+// Denver, and its line begins at Chicago at 1200. The ferry is 2 hours:
+// off at 0600, in at 0800.
+func TestTheFerryLeverFindsPilots(t *testing.T) {
+	s, back := sickCrewAtAnOutstation(t, 17*60, 21*60)
+	res, err := s.ferryTail("UA", "N0", "ORD", nil, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "with reserve pilots from ORD, who ride UA13 ORD-LAX: off 1845, in 2245"; !strings.Contains(res, want) {
+		t.Errorf("the lever says %q, want it to say %q", res, want)
+	}
+	if a := s.fate.Of(back); !a.ForCrew() {
+		t.Errorf("UA2 stays cancelled for crew: %+v", a)
+	}
+
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		{Carrier: "UA", Number: "0051", From: "ORD", To: "BOS", DepMin: 12 * 60, ArrMin: 14 * 60, Tail: "N1", Equipment: "738"},
+		{Carrier: "UA", Number: "0052", From: "BOS", To: "ORD", DepMin: 15 * 60, ArrMin: 17 * 60, Tail: "N1", Equipment: "738"},
+		{Carrier: "UA", Number: "0062", From: "DEN", To: "ORD", DepMin: 9 * 60, ArrMin: 11 * 60, Tail: "N2", Equipment: "738"},
+	}}
+	one := m.Flights[0]
+	s = &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
+		fate:    dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true, Starts: map[string]string{"UA/N1": "DEN"}}),
+		Flights: map[string][]world.Flight{"UA": m.Flights}, Airline: airline.New(20 * time.Second)}
+	s.clock.Sync(time.Now(), 0, 0)
+	res, err = s.ferryTail("UA", "N1", "ORD", &one, 0)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if want := "N1 flies DEN-ORD empty as UA9001 with a reserve crew: off 0600, in 0800."; !strings.Contains(res, want) {
+		t.Errorf("the lever says %q, want it to say %q", res, want)
+	}
+	if a := s.fate.Of(one); a.Cancelled || a.DepDelay != 0 {
+		t.Errorf("UA51 after the ferry: %+v", a)
+	}
+}
+
+// The desk sends home an aircraft that has no more legs. The line of N1 is
+// UA1 ORD-BOS 0700, UA2 BOS-ORD 0950, UA3 ORD-LAX 1300-1700, UA4 LAX-ORD
+// 1800-2200 and UA5 ORD-BOS 2300. At 1230 operations cancel UA4 and UA5.
+// N1 has UA3 still to fly, and the desk does nothing.
+//
+// At 1730 N1 is at Los Angeles with no more legs, and its line begins at
+// Chicago tomorrow. The desk of a carrier that nobody runs ferries it: the
+// crew of UA4 is with it, off at 1815, 4 hours, in at 2215. The new day
+// begins with N1 at Chicago and no leg without an aircraft.
+//
+// A seat that holds operations is asked once, and may leave the aircraft.
+func TestTheDeskSendsHomeAnAircraftThatHasNoMoreLegs(t *testing.T) {
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	leg := func(n, from, to string, dep, arr int) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, Tail: "N1", Equipment: "738"}
+	}
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg("0001", "ORD", "BOS", 7*60, 9*60),
+		leg("0002", "BOS", "ORD", 9*60+50, 12*60),
+		leg("0003", "ORD", "LAX", 13*60, 17*60),
+		leg("0004", "LAX", "ORD", 18*60, 22*60),
+		leg("0005", "ORD", "BOS", 23*60, 25*60),
+	}}
+	four, five := m.Flights[3], m.Flights[4]
+	ctx := context.Background()
+	build := func(cancel ...world.Flight) *Sim {
+		s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
+			fate: dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true}), Flights: map[string][]world.Flight{"UA": m.Flights},
+			Airline: airline.New(20 * time.Second)}
+		s.clock.Sync(time.Now(), 12*60+30, 0)
+		for _, f := range cancel {
+			s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+		}
+		s.replan(four)
+		return s
+	}
+	said := func(s *Sim, words string) bool {
+		for wait := time.Now().Add(5 * time.Second); time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
+			for _, e := range s.Airline.Tape("UA") {
+				if e.Kind == "action" && strings.Contains(e.Text, words) {
+					return true
+				}
+			}
+		}
+		return false
+	}
+	const home = "N1 goes to ORD, where its line begins tomorrow. N1 flies LAX-ORD empty as UA9001 with the crew that is with it: off 1815, in 2215."
+
+	s := build(four, five)
+	s.positionForTomorrow(ctx, "UA")
+	time.Sleep(100 * time.Millisecond)
+	if len(s.fate.Ferries("UA")) != 0 || len(s.Airline.Tape("UA")) != 0 {
+		t.Fatalf("at 1230 N1 has UA3 to fly, and the desk acted: %+v, %+v", s.fate.Ferries("UA"), s.Airline.Tape("UA"))
+	}
+	// The list of aircraft says which the day leaves out of place.
+	s.Tenants = map[string]*host.Tenant{"UA": nil}
+	view, _ := seatWorld{s}.Aircraft("UA")
+	if raw, _ := json.Marshal(view); !strings.Contains(string(raw), `"morning":[{"tail":"N1","at":"LAX","line":"N1","begins":"ORD"}]`) {
+		t.Errorf("the list of aircraft at 1230: %s", raw)
+	}
+	s.clock.Sync(time.Now(), 17*60+30, 0)
+	s.positionForTomorrow(ctx, "UA")
+	if !said(s, home) {
+		t.Fatalf("the tape at 1730: %+v", s.Airline.Tape("UA"))
+	}
+	view, _ = seatWorld{s}.Aircraft("UA")
+	if raw, _ := json.Marshal(view); !strings.Contains(string(raw), `"morning":[]`) {
+		t.Errorf("the list of aircraft after the ferry: %s", raw)
+	}
+	s.Tenants = nil
+	s.positionForTomorrow(ctx, "UA")
+	time.Sleep(100 * time.Millisecond)
+	if fe := s.fate.Ferries("UA"); len(fe) != 1 || fe[0].Out != 18*60+15 || fe[0].In != 22*60+15 {
+		t.Errorf("the ferry for the morning: %+v", fe)
+	}
+	s.clock.Sync(time.Now(), 0, 0)
+	s.newDay()
+	if got := s.fate.Starts(); !reflect.DeepEqual(got, map[string]string{"UA/N1": "ORD"}) {
+		t.Errorf("the new day begins with %v, want N1 at ORD", got)
+	}
+	for _, f := range m.Flights {
+		if a := s.fate.Of(f); a.NoAircraft() {
+			t.Errorf("UA%s on the new day: %+v", f.Number, a)
+		}
+	}
+
+	// The day's own recovery comes first. UA4 alone is cancelled, and UA5
+	// has no aircraft. The desk has not been asked about UA5, and N1 is
+	// not sent home. When the desk is asked, it ferries N1 for UA5, which
+	// flies, and N1 ends the day where its last leg lands.
+	s = build(four)
+	s.clock.Sync(time.Now(), 17*60+30, 0)
+	s.positionForTomorrow(ctx, "UA")
+	time.Sleep(100 * time.Millisecond)
+	if len(s.fate.Ferries("UA")) != 0 {
+		t.Fatalf("N1 was sent home before the desk was asked about UA5: %+v", s.Airline.Tape("UA"))
+	}
+	s.askAircraft(ctx, five)
+	if !said(s, "the desk recovered the line of UA5 ORD-BOS: ferry N1 LAX-ORD. 1 flights cancelled where 2 were") {
+		t.Errorf("the tape after the desk was asked about UA5: %+v", s.Airline.Tape("UA"))
+	}
+	time.Sleep(100 * time.Millisecond)
+	if a := s.fate.Of(five); a.Cancelled || len(s.fate.Ferries("UA")) != 1 || len(s.fate.Strays(m, "UA")) != 0 {
+		t.Errorf("UA5 after the recovery: %+v, %d ferries, out of place %+v", a, len(s.fate.Ferries("UA")), s.fate.Strays(m, "UA"))
+	}
+
+	// A seat that holds operations decides, and is asked once.
+	s = build(four, five)
+	_, token, err := s.Airline.Take("UA", "ops")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "ops", true); err != nil {
+		t.Fatal(err)
+	}
+	s.clock.Sync(time.Now(), 17*60+30, 0)
+	s.positionForTomorrow(ctx, "UA")
+	s.positionForTomorrow(ctx, "UA")
+	d := answer(t, s, "UA", token, "leave")
+	if d.Department != "ops" || d.Title != "N1 ends the day at LAX, and its line begins at ORD" || d.Default != "ferry" || optionKeys(d) != "ferry, leave" {
+		t.Errorf("the question: %+v", d)
+	}
+	if want := "ferry N1 LAX-ORD, 240 minutes in the air"; d.Options[0].Label != want {
+		t.Errorf("the choice reads %q, want %q", d.Options[0].Label, want)
+	}
+	time.Sleep(200 * time.Millisecond)
+	if len(s.fate.Ferries("UA")) != 0 || len(s.Airline.Inbox("UA")) != 0 {
+		t.Errorf("after the seat left it, %d ferries and %d questions open", len(s.fate.Ferries("UA")), len(s.Airline.Inbox("UA")))
 	}
 }

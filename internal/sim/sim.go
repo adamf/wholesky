@@ -459,6 +459,16 @@ type Sim struct {
 	// (recovery.go).
 	askedAircraft sync.Map
 	deciding      sync.Map
+	// loopFrom is the minute of the day from which the day's loop has
+	// flown this day: where the world started, or -1 after a midnight.
+	loopFrom atomic.Int64
+	// desksBusy counts the ground stories and the desks' decisions that
+	// run beside the loop: the day does not close while they are at work.
+	desksBusy atomic.Int64
+	// askedTomorrow is the aircraft that a desk has decided about for the
+	// morning, and saidStays the ones that it has said it could not send.
+	askedTomorrow sync.Map
+	saidStays     sync.Map
 	// hold stops the clock while the day's books are written (hold.go).
 	hold clockHold
 	loop dayLoop
@@ -1901,6 +1911,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 	s.loopTurned(time.Now())
 	release()
 	prev := pos(time.Now()) // no replay of history on boot
+	s.loopFrom.Store(int64(prev))
 	sky := s.aloftAt(day, prev)
 	tick := time.NewTicker(2 * time.Second)
 	defer tick.Stop()
@@ -1927,10 +1938,12 @@ func (s *Sim) FlyDay(ctx context.Context) {
 			// books of record start the new day clean.
 			s.loopAt("flying the last minutes of the day")
 			s.flyFlights(ctx, day, prev, 24*60, sky)
+			s.lastCall(ctx, day)
 			sky.overnight(s, day)
 			// The new day starts before its first minute, so that what is
 			// due at 00:00 is in the first window.
 			prev = -1
+			s.loopFrom.Store(-1)
 			if s.wrapDay(ctx) {
 				return
 			}
@@ -1948,6 +1961,13 @@ func (s *Sim) FlyDay(ctx context.Context) {
 		s.pricingTicks(ctx, prev, cur)
 		s.loopAt("the flights due")
 		s.flyFlights(ctx, day, prev, cur, sky)
+		if prev >= 0 && cur/60 != prev/60 {
+			// Each hour the desks look at the aircraft that the day
+			// leaves where their lines do not begin.
+			for code := range s.Tenants {
+				go s.positionForTomorrow(ctx, code)
+			}
+		}
 		prev = cur
 		s.loopTurned(time.Now())
 	}
@@ -2109,11 +2129,25 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					// before departure, a world that starts after the
 					// moment. Left unannounced it kept its flight plan,
 					// its checked-in passengers and its slots.
+					//
+					// A flight that waits on the ground can be cancelled
+					// after its own time: it waited for a positioned crew,
+					// and the flight that the crew rode was cancelled. It
+					// is announced at once too, when its time came while
+					// this loop ran. Left alone it was neither flown nor
+					// closed for sale, and its passengers were not let go.
+					// A flight that this loop flew is not announced,
+					// whatever the plan is told of it afterwards.
 					_, asking := s.deciding.Load(dayplan.Key(f))
-					if _, done := s.announced.Load(dayplan.Key(f)); !done && !asking {
-						at := f.DepMin - cancelledBefore
-						if w := wrapMin(at); (w > prev && w <= cur) || (at <= prev && prev < f.DepMin+depDelay) {
+					if _, done := s.announced.Load(dayplan.Key(f)); !done && !asking && !fate.Left {
+						at, due := f.DepMin-cancelledBefore, f.DepMin+depDelay
+						if w := wrapMin(at); (w > prev && w <= cur) || (at <= prev && (prev < due || due >= int(s.loopFrom.Load()))) {
 							go s.announceCancellation(ctx, t, f, day, fate.Reason)
+							if due <= prev {
+								if _, ok := sky.gone[dayplan.Key(f)]; !ok {
+									sky.gone[dayplan.Key(f)] = &aloft{t: t, f: f, due: max(f.ArrMin+arrDelay, cur+30)}
+								}
+							}
 						}
 					}
 					// The hour it would have landed is counted from
@@ -2179,7 +2213,9 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					}
 				}
 				if len(due) > 0 {
+					s.desksBusy.Add(1)
 					go func(f world.Flight, due []groundEvent) {
+						defer s.desksBusy.Add(-1)
 						for _, g := range due {
 							err := g.do(ctx, s, t, f, day)
 							if err == nil || errors.Is(err, dcs.ErrFlightNotFound) {
@@ -2195,6 +2231,12 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					continue
 				}
 				if d := f.DepMin + depDelay; d > prev && d <= cur {
+					if !s.fate.Depart(f, cur) {
+						// The plan changed while this turn ran: the flight
+						// is cancelled, or waits. The next turn takes it
+						// as the plan then has it.
+						continue
+					}
 					s.departure(ctx, t, f, day, reg, depDelay)
 					sky.air[dayplan.Key(f)] = &aloft{t: t, f: f, reg: reg, due: f.ArrMin + arrDelay, depDelay: depDelay, arrDelay: arrDelay}
 				}

@@ -61,6 +61,36 @@ type Flight struct {
 	// ByHand says a seat called the reserve crew by hand, in a world with
 	// no roster: the callout stands when the plan works the line again.
 	ByHand bool
+	// Left says the world has flown the departure: see Plan.Depart.
+	Left bool
+}
+
+// Depart is the world's word that a flight leaves, in the turn of its
+// loop that ends at the minute by. The plan says no when it has cancelled
+// the flight, or has it leave after that minute: the plan changed while
+// the turn ran, and the flight does not leave in this turn. When it says
+// yes the flight has left, whatever time a later change is made with.
+//
+// A change to the plan carries the minute at which it was asked for. A
+// desk that waited for the plan while the loop flew the next half hour
+// made its change with an old minute. The plan then took a flight that
+// had left for one still to come, and could cancel it: the world had
+// flown a flight that the plan held cancelled.
+func (p *Plan) Depart(f world.Flight, by int) bool {
+	if p == nil {
+		return true
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	pf := p.Flights[Key(f)]
+	if pf == nil {
+		return true
+	}
+	if pf.Cancelled || f.DepMin+pf.DepDelay > by {
+		return false
+	}
+	pf.Left = true
+	return true
 }
 
 // Cell is one weather system: a centre, a radius and a window during
@@ -159,7 +189,16 @@ type Plan struct {
 	posn       map[string]*Positioning
 	// dutiesCut is the duties that the schedule cuts the day into.
 	dutiesCut int
+	// starts is where the aircraft of a line begins the day when the day
+	// before left it out of place. left is the aircraft that the day as
+	// planned leaves where its last leg was not to land, by the line of
+	// that leg. Both are by carrier and line.
+	starts map[string]string
+	left   map[string]leftAt
 }
+
+// leftAt is an aircraft and the airport where the day leaves it.
+type leftAt struct{ tail, at string }
 
 // Update changes one flight's fate under the lock, and keeps the day's
 // summary in step with it.
@@ -236,7 +275,8 @@ func Build(m *world.Manifest, day time.Time, own Own) *Plan {
 // BuildWith computes the day with a scenario's weather, ground stops and
 // cancellations in place of the drawn ones, and a crew roster.
 func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
-	p := &Plan{Day: day, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{}}
+	p := &Plan{Day: day, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
+		starts: opts.Starts, left: map[string]leftAt{}}
 	for _, f := range m.Flights {
 		pf := &Flight{}
 		if f.Actual != nil {

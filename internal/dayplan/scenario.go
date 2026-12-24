@@ -30,6 +30,10 @@ type Options struct {
 	Staff Staff
 	// MinTurn is the least ground time before a leg; see Plan.MinTurn.
 	MinTurn func(f world.Flight) int
+	// Starts is where an aircraft begins the day when it is not where the
+	// schedule has it, by carrier and tail ("UA/N123"): the airport where
+	// the day before left it. See Plan.Left.
+	Starts map[string]string
 }
 
 // GroundStop holds every departure to an airport from Start to End:
@@ -70,6 +74,20 @@ type Staff interface {
 	// remaining legs, which d carries with the time the crew needs to
 	// reach the station. True when one answers.
 	Position(d DutyRef, base string) bool
+	// Base says a station is one of the carrier's crew bases.
+	Base(carrier, station string) bool
+	// BaseFor is the crew base whose crews fly a duty that begins at a
+	// station: the station when it is a crew base, and else the base
+	// whose crews are there on a layover.
+	BaseFor(carrier, station string) string
+	// Ferry asks for reserve pilots at a crew base to fly a ferry, which
+	// d carries as a duty of its own: an aircraft that has no crew with
+	// it. They are 2, and more for a long ferry, as for a long-haul leg.
+	// No cabin crew flies an empty aircraft. True when all answer.
+	Ferry(d DutyRef, base string) bool
+	// Unassign lets the crew of a ferry's own duty go back on call: the
+	// ferry is worked again, or does not fly.
+	Unassign(d DutyRef)
 }
 
 // DutyRef is one duty as the plan hands it to the roster.
@@ -286,10 +304,13 @@ func (p *Plan) Rebuild(m *world.Manifest, own Own) {
 	if p == nil {
 		return
 	}
-	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn})
+	// An aircraft that the day left out of place begins the new day
+	// there, and not where the schedule has it.
+	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: p.Left()})
 	p.mu.Lock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
 	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec
 	p.ac, p.acLine, p.ferries, p.posn, p.dutiesCut = nil, nil, nil, nil, fresh.dutiesCut
+	p.starts, p.left = fresh.starts, fresh.left
 	p.mu.Unlock()
 }

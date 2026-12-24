@@ -121,6 +121,13 @@ type stubStaff struct {
 	// assigned is the number of each duty that the plan asked a crew for.
 	assigned []int
 	rewinds  int
+	// checked is each duty that the plan asked the roster to check.
+	checked []DutyRef
+	// sickID is a duty whose captain is sick. home is the 1 crew base,
+	// which has reserves; with none named, every station is as onBase
+	// says. pilots says reserve pilots answer for a ferry.
+	sickID, home string
+	pilots       bool
 }
 
 func (s *stubStaff) Assign(d DutyRef) (bool, string) {
@@ -128,14 +135,26 @@ func (s *stubStaff) Assign(d DutyRef) (bool, string) {
 	return true, ""
 }
 func (s *stubStaff) Check(d DutyRef) crew.Verdict {
-	if s.sick {
+	s.checked = append(s.checked, d)
+	if s.sick || (s.sickID != "" && d.ID() == s.sickID) {
 		return crew.Verdict{Reason: "captain UA-CA-00001 called in sick"}
 	}
 	return crew.Verdict{Legal: true}
 }
-func (s *stubStaff) Reserve(DutyRef, string) bool  { return s.reserve }
+func (s *stubStaff) Reserve(_ DutyRef, station string) bool {
+	return s.reserve || (s.home != "" && station == s.home)
+}
 func (s *stubStaff) Rewind(DutyRef, int)           { s.rewinds++ }
 func (s *stubStaff) Position(DutyRef, string) bool { return s.onBase }
+func (s *stubStaff) Base(_, station string) bool {
+	if s.home != "" {
+		return station == s.home
+	}
+	return s.onBase
+}
+func (s *stubStaff) BaseFor(string, string) string { return s.home }
+func (s *stubStaff) Ferry(DutyRef, string) bool    { return s.reserve || s.pilots }
+func (s *stubStaff) Unassign(DutyRef)              {}
 
 // What has left has left. At 1230 the captains call in sick, and nobody
 // answers a callout. UA1 and UA2 have flown: they keep their fate, and

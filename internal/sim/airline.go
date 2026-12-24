@@ -812,6 +812,12 @@ func (s *Sim) minute() int {
 	return int(s.clock.Pos(time.Now()))
 }
 
+// positionWithin is the longest delay, in minutes, for which the crew
+// desk of a carrier that nobody runs positions a reserve crew. A flight
+// that would leave later than that is cancelled. It is the world's
+// number.
+const positionWithin = 180
+
 // callStandbyReserve rescues a crew cancellation with the roster: a
 // standby crew comes in at the flight's station, which must be a crew
 // base, and the tail is staffed again; the roster's reserve takes the
@@ -958,6 +964,7 @@ func (s *Sim) askCrew(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 	if s.Workforce != nil && s.Workforce.Roster(f.Carrier) != nil {
 		r := s.Workforce.Roster(f.Carrier)
 		opts := []airline.Option{{Key: "cancel", Label: "cancel the flight"}}
+		byDefault := "cancel"
 		detail := fate.Reason + ". No reserve on call at " + f.From + " can take the duty."
 		if r.IsBase(f.From) {
 			opts = append(opts, airline.Option{Key: "reserves", Label: "bring in a standby crew (+90 min)", Cost: s.standbyCost(f)})
@@ -966,6 +973,11 @@ func (s *Sim) askCrew(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 			ride := rides[0]
 			leaves := max(f.DepMin+fate.DepDelay, ride.in+dayplan.PositionConnect)
 			opts = append(opts, airline.Option{Key: "position", Label: fmt.Sprintf("position a reserve crew from %s on %s (leaves %s)", ride.base, flightName(ride.on), hhmm(leaves))})
+			if leaves-f.DepMin <= positionWithin {
+				// The desk of a carrier that nobody runs positions a crew
+				// when the flight then leaves no more than 3 hours late.
+				byDefault = "position"
+			}
 			detail += fmt.Sprintf(" %s is no crew base. Position a reserve crew: it rides %s from %s, in at %s, and the flight leaves at %s.", f.From, flightName(ride.on), ride.base, hhmm(ride.in), hhmm(leaves))
 		} else {
 			detail += " " + f.From + " is no crew base, and no flight from a crew base gets there in time."
@@ -973,7 +985,7 @@ func (s *Sim) askCrew(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 		choice := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "crew", Flight: f.Carrier + f.Number, Board: f.From,
 			Title:   fmt.Sprintf("%s%s %s-%s: the crew cannot fly it", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To),
 			Detail:  detail,
-			Options: opts, Default: "cancel"})
+			Options: opts, Default: byDefault})
 		switch choice {
 		case "reserves":
 			if res, err := s.callStandbyReserve(f); err == nil {

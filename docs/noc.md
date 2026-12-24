@@ -19,7 +19,12 @@ A duty that starts away from a base is flown by a crew from the hub on a
 layover.
 
 Each pool holds a fifth more members than the day needs, and the
-agreement's share of reserves. Every line is 4 days on and 3 days off.
+agreement's share of reserves. A pool of pilots is also no smaller than
+its flying needs: the block hours that it flies in 28 days, divided by
+70. That is what a line holder flies in 28 days when the pool's flying
+is spread over its line holders. The limit is 100 hours in 672
+consecutive hours and 1,000 in 365 days (14 CFR 117.23(b)). Every line
+is 4 days on and 3 days off.
 The members of a pool start the cycle on different days, spread evenly,
 so each day of the week has the same share of the pool at work. Every
 member has an employee number, a seniority, years of service and a
@@ -28,7 +33,7 @@ and block time. The block time of the 336 days before the record is
 carried as one number. At boot the record is drawn from the member's
 line, and some members have flown hard enough to be near a limit.
 
-The whole sky has about 885,000 crew members. Their rosters take about
+The whole sky has about 913,000 crew members. Their rosters take about
 500 MB and 5 s to staff. `skyd -no-crew` turns the rosters off. The plan
 then flies every duty with any crew and calls reserves at every hub, as
 it did before rosters.
@@ -113,7 +118,7 @@ where the aircraft is and where each crew is.
   aircraft, and the plan cancels it with the reason `no aircraft: N123
   is at ORD`. So is each leg after it, until the aircraft's legs come
   back to where it is. On the compiled sky of 103,688 flights, the day's
-  crew cancellations are about 340, and they leave about 400 more legs
+  crew cancellations are about 310, and they leave about 370 more legs
   with no aircraft.
 - **A crew stays with its leg that did not fly.** The crew of a
   cancelled leg is at the airport where that leg began. When its next
@@ -149,9 +154,50 @@ the day out again from the schedule and staffs it afresh. Hours flown
 yesterday therefore count against today's limits, and a long day can
 leave a pilot unable to fly an early duty the next morning. Seats'
 cancellations, injected weather, standby crews, swaps, ferries and
-positioned crews belong to the day on which they happened, and they do
-not carry over: each aircraft begins the new day where the schedule has
-it.
+positioned crews belong to the day on which they happened.
+
+The aircraft carry over. The schedule is of 1 day, and a line can end at
+one airport and begin at another. The plan takes it that the airline
+flies the aircraft between the 2 in the night, as it takes the gaps of a
+recorded day. An aircraft that ends the day where its last leg was to
+land is therefore in place for the morning. An aircraft that does not is
+where it stopped, and it begins the new day there.
+
+- **The line is flown from where the aircraft is.** The legs of the
+  line before that airport have no aircraft on the new day. The aircraft
+  flies the line from the leg that leaves that airport, and ends the day
+  in place.
+- **The crew reports where the aircraft is.** The airline knows in the
+  night where its aircraft are. A crew whose duty comes to the airport
+  where its aircraft stood reports there, an hour before the leg that
+  leaves it, and not where the duty was to begin. A cancellation in the
+  day is not known in the night, and its crew is where its duty began.
+- **The desk sends an aircraft home in the day.** An aircraft that has
+  no more legs to fly, and that the day leaves where its line does not
+  begin, is ferried to where the line begins. The desk does this each
+  hour, and when it has been asked about the first leg that the aircraft
+  cannot reach. A seat that holds operations is asked once for each
+  aircraft: ferry it, or leave it. The crew of the cancelled leg is with
+  the aircraft in the day, and the reserves are on call.
+- **The desk has the night.** When the day turns, the desk of a carrier
+  that nobody runs recovers each line whose aircraft is out of place, in
+  the order of the first departures. It has more time than a desk that
+  is asked 150 minutes before a leg.
+- **Aircraft that a swap joined are given to the lines by where they
+  are.** A line has its aircraft for the morning when any of them is
+  where the line ends. An aircraft that is left over is given first to a
+  line that leaves the airport where it is.
+
+The world needs all of these to fly more than a few days. On the
+compiled sky the first day begins with 675 flights cancelled and ends
+with 305, after the desks' recoveries. With the aircraft carried over
+and none of the rules above, the fourteenth day ended with 1,346. With
+the rules, 14 days end with between 270 and 385 flights cancelled, and
+with between 58 and 82 aircraft out of place. The desks send between 21
+and 43 aircraft home each day.
+
+The day is the same day at every airport: 0000 to 2400 UTC. The night of
+this section is the turn of that day, and it is not the local night.
 
 ## The agreements
 
@@ -422,8 +468,30 @@ that did not fly. That crew is at the aircraft from the time its leg was
 to leave, so a ferry leaves no earlier than that. The ferry is a leg of
 the crew's duty and counts against its limits. When the crew cannot fly
 it within the limits, a reserve at the station takes the duty over from
-the ferry, 90 minutes later. With no crew at the aircraft, the ferry
-does not fly, and the lever says why.
+the ferry, 90 minutes later.
+
+A ferry has pilots of its own when no crew is with the aircraft, or
+when its crew cannot fly and the station has no reserve. A sick call at
+report is the common case: the leg is cancelled, and the aircraft stays
+with a crew that is 1 member short.
+
+- At a crew base, reserve pilots are at the aircraft 90 minutes after
+  the call. The ferry waits up to 8 hours for pilots who have had their
+  rest.
+- Away from a crew base, reserve pilots from a crew base ride one of the
+  carrier's flights to the station. They must be able to report an hour
+  before that flight, and the ferry leaves 30 minutes after it lands.
+  The lever tries the first 3 flights to land.
+- An aircraft that stood for the night away from a crew base has pilots
+  from 0600. The airline sent them when the day before ended, as it
+  sends the crew of each duty that begins away from a crew base. They
+  are reserves of the base whose crews lay over at that station.
+
+The pilots are 2. A ferry of 8 hours or more has relief pilots, as a
+long-haul leg has. No cabin crew flies an empty aircraft. A ferry leaves
+on the day on which it is asked for: the plan is of 1 day, and it
+refuses a ferry that cannot leave before midnight. When no pilots can be
+found, the ferry does not fly, and the lever says why.
 
 A positioned reserve is on duty from the report for the flight that it
 rides, as 14 CFR 117.3 counts a deadhead before a flight segment. It
@@ -450,18 +518,26 @@ way on the day as it stands, reads the day, and undoes it. It keeps the
 way that leaves the fewest flights cancelled, then the fewest minutes of
 delay, then the fewest steps, and it does nothing when no way is better
 than the day as it is. It flies no ferry to or from a closed airport.
-On the compiled sky of 103,688 flights, the day's crew cancellations
-leave 351 legs with no aircraft. The desk is asked 216 times and gives
-the leg an aircraft 118 times: 59 times with a swap alone, 49 times with
-a swap and 1 or 2 positioned crews, and 9 times with a ferry. The day's
-cancellations fall from 642 to 463. The crew decision, 150 minutes before a flight that is
-cancelled for crew, has a third choice away from a crew base: position a
-reserve, with the flight that it rides and the time the flight then
-leaves.
+On the compiled sky of 103,688 flights, the first day's crew
+cancellations leave 369 legs with no aircraft. The desk is asked 185
+times and gives the leg an aircraft 123 times: 36 times with a swap
+alone, 21 times with a swap and positioned crews, 26 times with a swap
+and a ferry, and 40 times with a ferry.
+
+The crew decision, 150 minutes before a flight that is cancelled for
+crew, has a third choice away from a crew base: position a reserve, with
+the flight that it rides and the time the flight then leaves. The desk
+of a carrier that nobody runs positions the reserve when the flight then
+leaves no more than 3 hours late, and cancels the flight when it would
+leave later. On that first day the crew desk is asked 305 times and
+positions 61 crews. With the 2 desks, and 40 aircraft sent home for the
+morning, the day's cancellations fall from 675 to 305.
 
 The numbers of this section are the world's: 45 minutes of notice for a
-ferry, 30 minutes on the ground before one, and 30 minutes from the
-arrival of a positioned crew to its departure.
+ferry, 30 minutes on the ground before one, 30 minutes from the arrival
+of a positioned crew to its departure, 0600 for the pilots who are sent
+in the night, 8 hours of waiting for rested pilots, and 3 hours as the
+longest delay for which the crew desk positions a reserve.
 
 ## Adding events
 
@@ -554,6 +630,14 @@ laptop.
   where it is.
 - A positioned crew rides only the carrier's own flights, and it does
   not take a seat from a passenger.
+- How the pilots who are sent in the night get to the aircraft. The
+  roster has them there at 0600, and the scorecard has no cost for it.
+- Aircraft that no swap joined do not take each other's lines in the
+  night, where an airline assigns its aircraft to the next day's lines
+  each night.
+- A restart of the world. The day's plan and where the aircraft are are
+  not in the saved state: a world that starts again has each aircraft
+  where the schedule has it.
 - A desk that weighs what a flight is worth. The desk's recovery counts
   flights and minutes. It does not count the passengers on a flight or
   the cost of a ferry.

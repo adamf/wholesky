@@ -125,7 +125,7 @@ Say these before they do. Each is in
 - Each day flies the same schedule. There is no day of the week and no
   season.
 - A day's revenue is on the scorecard from 00:00, and its costs come as
-  the flights fly. Read the profit at the end of the day.
+  the flights fly. Read the profit when the day closes.
 - A day's margin is higher than an airline's year: 22 to 24 % for the 3
   network carriers and 36 % for Southwest. This day is the busiest of
   the year, and each carrier pays for its staff and its overheads at a

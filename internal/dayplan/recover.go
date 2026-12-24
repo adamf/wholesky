@@ -127,11 +127,25 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 		if block <= 0 {
 			return false
 		}
-		fe, _ := p.addFerry(m, Ferry{Carrier: carrier, Aircraft: tail, From: t.At, To: to.From, Dep: now + FerryNotice, Block: block, Before: Key(to)}, now)
+		ask := Ferry{Carrier: carrier, Aircraft: tail, From: t.At, To: to.From, Dep: now + FerryNotice, Block: block, Before: Key(to)}
+		fe, _ := p.addFerry(m, ask, now)
+		how := ""
+		if fe.Failed != "" && opt.Rides != nil {
+			// No crew is with the aircraft and none is on call where it
+			// is: a crew from a crew base rides a flight to it.
+			for _, r := range opt.Rides(t.At) {
+				on := r.On
+				ask.Base, ask.Ride = r.Base, &on
+				if fe, _ = p.addFerry(m, ask, now); fe.Failed == "" {
+					how = fmt.Sprintf(" with a crew from %s", r.Base)
+					break
+				}
+			}
+		}
 		if fe.Failed != "" {
 			return false
 		}
-		w.words = append(w.words, fmt.Sprintf("ferry %s %s-%s", tail, fe.From, fe.To))
+		w.words = append(w.words, fmt.Sprintf("ferry %s %s-%s%s", tail, fe.From, fe.To, how))
 		w.undo = append(w.undo, func() { p.removeFerry(m, carrier, tail, fe.Number, now) })
 		return true
 	}

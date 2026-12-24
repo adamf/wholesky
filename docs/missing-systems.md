@@ -356,7 +356,7 @@ order they should be done:
    answer the unions. Events that anyone adds to the day compound with
    the plan's own. A carrier can order a new service, and a carrier
    answers a weak entrant with more flights. A world on one machine
-   takes the change overnight: it stops at the end of the day and
+   takes the change overnight: it stops when the day closes and
    starts again with the new flights. A world on several machines takes
    it at its next start. There are no seasons.
 5. **Identity.** Anyone can take any free carrier. The token is the only

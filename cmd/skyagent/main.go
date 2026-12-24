@@ -738,7 +738,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return money(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "aircraft", Description: "Where each of the carrier's aircraft is now and what it is still to fly. A cancelled flight leaves its aircraft where it is, so the list has the aircraft that are out of place with the legs that each cannot reach (stranded: these are cancelled 2 hours before each leaves unless you act), every aircraft with its type, its airport, its next legs, and whether it is free (no more legs today), and the day's ferry flights. Read it before a swap or a ferry: a swap needs 2 aircraft of one type, and a free aircraft at the right airport is the cheapest one."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "aircraft", Description: "Where each of the carrier's aircraft is now and what it is still to fly. A cancelled flight leaves its aircraft where it is, so the list has the aircraft that are out of place with the legs that each cannot reach (stranded: these are cancelled 2 hours before each leaves unless you act), every aircraft with its type, its airport, its next legs, and whether it is free (no more legs today), the day's ferry flights, and the aircraft that the day leaves where their lines do not begin (morning: ferry each with tail and to before the day ends, or the first legs of that line have no aircraft tomorrow). Read it before a swap or a ferry: a swap needs 2 aircraft of one type, and a free aircraft at the right airport is the cheapest one."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {

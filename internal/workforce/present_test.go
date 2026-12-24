@@ -256,3 +256,193 @@ func TestACrewLeftBehindIsReplacedWhole(t *testing.T) {
 		t.Errorf("the reserves called were %v and %d members came off, want 1 captain, 1 first officer, 4 flight attendants and 6 off", got, len(ds.off))
 	}
 }
+
+// called is the members of a roster who are called out, by group.
+func called(r *Roster) map[Group]int {
+	out := map[Group]int{}
+	for i := range r.Members {
+		if r.Members[i].called {
+			out[r.Members[i].Group]++
+		}
+	}
+	return out
+}
+
+// Reserve pilots at a crew base fly a ferry, and no cabin crew goes with
+// an empty aircraft. N000UA has lost its first leg from Chicago, so that
+// its line begins at Boston with the 0845 to Chicago. The night left the
+// aircraft at Chicago, and the 0845 has no aircraft.
+//
+// At 0000 operations ask for a ferry to Boston, 2 hours. Every reserve is
+// rested. The pilots are at the aircraft 90 minutes after the call: off at
+// 0130, in at 0330. They are 1 captain and 1 first officer, reserves of
+// Chicago, and nobody else is called out. The 0845 leaves on time with its
+// own crew.
+//
+// Then every reserve pilot was on call until 1900 the day before. A pilot
+// needs 10 hours of rest before a duty, so none can report before 0500.
+// The ferry leaves 1 hour after that, at 0600, and is in at 0800. The
+// 0845 still leaves on time.
+func TestReservePilotsFlyAFerryAndNoCabinCrew(t *testing.T) {
+	build := func(yesterday dayRec, starts map[string]string) (*world.Manifest, *Workforce, *Roster, *dayplan.Plan) {
+		m := testWorld()
+		m.Flights = m.Flights[1:]
+		w := New(m, day, nil)
+		r := w.Roster("UA")
+		well(r)
+		for i := range r.Members {
+			if r.Members[i].Reserve {
+				r.Members[i].hist = history{}
+				r.Members[i].hist.days[0] = yesterday
+			}
+		}
+		p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, Staff: w, Starts: starts})
+		return m, w, r, p
+	}
+	night := map[string]string{"UA/N000UA": "ORD"}
+	_, _, plain, _ := build(dayRec{}, nil)
+	if got := called(plain); len(got) != 0 {
+		t.Fatalf("the schedule itself calls out %v, want nobody", got)
+	}
+	m, w, r, p := build(dayRec{}, night)
+	first := m.Flights[0]
+	if first.From != "BOS" || first.DepMin != 8*60+45 || first.Tail != "N000UA" {
+		t.Fatalf("the first leg of the test: %+v", first)
+	}
+	if a := p.Of(first); a.Reason != "no aircraft: N000UA is at ORD" {
+		t.Fatalf("the 0845 from Boston with the aircraft at Chicago: %+v", a)
+	}
+	ask := dayplan.Ferry{Carrier: "UA", Aircraft: "N000UA", From: "ORD", To: "BOS", Dep: dayplan.FerryNotice, Block: 120, Before: dayplan.Key(first)}
+	fe, _ := p.AddFerry(m, ask, 0)
+	if fe.Failed != "" || fe.Out != 90 || fe.In != 210 || !fe.Reserve {
+		t.Fatalf("the ferry with rested reserves: %+v", fe)
+	}
+	id := "UA/N000UA/" + fe.Number
+	ds := r.duties[id]
+	if ds == nil || len(ds.crew) != 2 {
+		t.Fatalf("the ferry's duty %s: %+v", id, ds)
+	}
+	groups := map[Group]int{}
+	for _, i := range ds.crew {
+		mb := r.Members[i]
+		groups[mb.Group]++
+		if !mb.Reserve || mb.Base != "ORD" || mb.Fleet != Narrowbody || !mb.called || mb.duty != id {
+			t.Errorf("a pilot of the ferry: %+v", mb)
+		}
+	}
+	if groups[Captain] != 1 || groups[FirstOfficer] != 1 {
+		t.Errorf("the ferry's crew is %v, want 1 captain and 1 first officer", groups)
+	}
+	if got := called(r); got[Captain] != 1 || got[FirstOfficer] != 1 || got[FlightAttendant] != 0 {
+		t.Errorf("the reserves called out are %v, want the 2 pilots of the ferry", got)
+	}
+	if a := p.Of(first); a.Cancelled || a.DepDelay != 0 || a.Reserve {
+		t.Errorf("the 0845 after the ferry: %+v", a)
+	}
+	// The line worked again asks for the same 2 pilots, and no more.
+	p.Replan(m, "UA", "N000UA", 30)
+	if got := called(r); got[Captain] != 1 || got[FirstOfficer] != 1 || got[FlightAttendant] != 0 {
+		t.Errorf("after the line was worked again the reserves called out are %v", got)
+	}
+	w.Unassign(dayplan.DutyRef{Carrier: "UA", Tail: "N000UA", N: 9001})
+	if got := called(r); len(got) != 0 || r.duties[id] != nil {
+		t.Errorf("after the ferry's duty was let go, %v are called out and the duty is %+v", got, r.duties[id])
+	}
+
+	m, _, _, p = build(dayRec{report: 300, length: 840, kind: kindReserve}, night)
+	first = m.Flights[0]
+	fe, _ = p.AddFerry(m, ask, 0)
+	if fe.Failed != "" || fe.Out != 6*60 || fe.In != 8*60 {
+		t.Fatalf("the ferry with reserves who were on call until 1900: %+v", fe)
+	}
+	if a := p.Of(first); a.Cancelled || a.DepDelay != 0 {
+		t.Errorf("the 0845 after the ferry at 0600: %+v", a)
+	}
+}
+
+// Pilots of the hub fly an aircraft that stood for the night away from a
+// crew base. N000UA is at Los Angeles, which is no crew base, and its line
+// begins at Chicago with the 0600. The airline sent 2 reserve pilots of
+// Chicago in the night, and they are at the aircraft at 0600: the ferry of
+// 4 hours is in at 1000. The duty is a layover for them.
+func TestPilotsOfTheHubFlyAnAircraftThatStoodForTheNight(t *testing.T) {
+	m := outstationWorld()
+	w := New(m, day, nil)
+	r := w.Roster("UA")
+	well(r)
+	for i := range r.Members {
+		if r.Members[i].Reserve {
+			r.Members[i].hist = history{}
+		}
+	}
+	if w.BaseFor("UA", "LAX") != "ORD" || w.BaseFor("UA", "ORD") != "ORD" {
+		t.Fatalf("the base for LAX is %q and for ORD %q, want ORD for both", w.BaseFor("UA", "LAX"), w.BaseFor("UA", "ORD"))
+	}
+	p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, Staff: w, Starts: map[string]string{"UA/N000UA": "LAX"}})
+	first := m.Flights[0]
+	if a := p.Of(first); a.Reason != "no aircraft: N000UA is at LAX" {
+		t.Fatalf("the 0600 from Chicago with the aircraft at Los Angeles: %+v", a)
+	}
+	fe, _ := p.AddFerry(m, dayplan.Ferry{Carrier: "UA", Aircraft: "N000UA", From: "LAX", To: "ORD", Dep: dayplan.FerryNotice, Block: 240, Before: dayplan.Key(first)}, 0)
+	if fe.Failed != "" || fe.Out != 6*60 || fe.In != 10*60 || !fe.Reserve {
+		t.Fatalf("the ferry: %+v", fe)
+	}
+	ds := r.duties["UA/N000UA/"+fe.Number]
+	if ds == nil || len(ds.crew) != 2 || !ds.layover || ds.base != "ORD" {
+		t.Fatalf("the ferry's duty: %+v", ds)
+	}
+	for _, i := range ds.crew {
+		if mb := r.Members[i]; !mb.Reserve || mb.Base != "ORD" || mb.Group == FlightAttendant {
+			t.Errorf("a pilot of the ferry: %+v", mb)
+		}
+	}
+}
+
+// A long ferry has relief pilots, as a long-haul leg has. The world has 2
+// long-haul aircraft of 300 seats, each with a 1000 from Chicago of 13
+// hours. N900UA stood for the night at Los Angeles, which is no crew base.
+// A ferry of 10 hours to Chicago is flown by 1 captain and 2 first
+// officers, reserves of the long-haul fleet at Chicago: off at 0600, in at
+// 1600. A ferry of 13 hours is over 12 and has 2 captains and 2 first
+// officers. 2 pilots may not fly either: the limit of flight time without
+// relief is 9 hours.
+func TestALongFerryHasReliefPilots(t *testing.T) {
+	for _, tc := range []struct{ block, captains, firsts int }{{600, 1, 2}, {780, 2, 2}} {
+		m := outstationWorld()
+		for _, tail := range []string{"N900UA", "N901UA"} {
+			m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "09" + tail[2:4], From: "ORD", To: "NRT", DepMin: 10 * 60, ArrMin: 23 * 60, BlockMin: 780, Seats: 300, Equipment: "777", Tail: tail})
+		}
+		w := New(m, day, nil)
+		r := w.Roster("UA")
+		well(r)
+		for i := range r.Members {
+			if r.Members[i].Reserve {
+				r.Members[i].hist = history{}
+			}
+		}
+		p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, Staff: w, Starts: map[string]string{"UA/N900UA": "LAX"}})
+		long := m.Flights[len(m.Flights)-2]
+		if a := p.Of(long); a.Reason != "no aircraft: N900UA is at LAX" {
+			t.Fatalf("the 1000 of N900UA: %+v", a)
+		}
+		fe, _ := p.AddFerry(m, dayplan.Ferry{Carrier: "UA", Aircraft: "N900UA", From: "LAX", To: "ORD", Dep: dayplan.FerryNotice, Block: tc.block, Before: dayplan.Key(long)}, 0)
+		if fe.Failed != "" || fe.Out != 6*60 || fe.In != 6*60+tc.block {
+			t.Fatalf("the ferry of %d minutes: %+v", tc.block, fe)
+		}
+		ds := r.duties["UA/N900UA/"+fe.Number]
+		if ds == nil {
+			t.Fatalf("the ferry of %d minutes has no duty", tc.block)
+		}
+		got := map[Group]int{}
+		for _, i := range ds.crew {
+			mb := r.Members[i]
+			got[mb.Group]++
+			if !mb.Reserve || mb.Base != "ORD" || mb.Fleet != Widebody {
+				t.Errorf("a pilot of the ferry of %d minutes: %+v", tc.block, mb)
+			}
+		}
+		if got[Captain] != tc.captains || got[FirstOfficer] != tc.firsts || got[FlightAttendant] != 0 {
+			t.Errorf("the ferry of %d minutes is flown by %v, want %d captains and %d first officers", tc.block, got, tc.captains, tc.firsts)
+		}
+	}
+}

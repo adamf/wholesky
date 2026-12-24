@@ -55,10 +55,10 @@ type Department struct {
 // have levers and no decisions.
 var Departments = []Department{
 	{"ops", "Operations control", "delay announcements to distribution, cancellations and aircraft substitutions",
-		"Announces a delay of 46 minutes or more to distribution 2 hours before departure, as a schedule message (ASM TIM). Puts a smaller aircraft on a flight whose aircraft goes technical after check-in opens. Recovers a line whose legs have no aircraft: it ferries or swaps the aircraft and positions a reserve crew, whichever leaves the fewest flights cancelled.",
-		"Announce this delay, or hold it. Substitute a smaller aircraft, or cancel. These legs have no aircraft: let the desk recover the line, cancel them, ferry the aircraft, or swap it.", "minutes of delay", 90},
+		"Announces a delay of 46 minutes or more to distribution 2 hours before departure, as a schedule message (ASM TIM). Puts a smaller aircraft on a flight whose aircraft goes technical after check-in opens. Recovers a line whose legs have no aircraft: it ferries or swaps the aircraft and positions a reserve crew, whichever leaves the fewest flights cancelled. Ferries an aircraft that has no more legs to where its line begins the next day.",
+		"Announce this delay, or hold it. Substitute a smaller aircraft, or cancel. These legs have no aircraft: let the desk recover the line, cancel them, ferry the aircraft, or swap it. This aircraft ends the day where its line does not begin: ferry it there, or leave it.", "minutes of delay", 90},
 	{"crew", "Crew control", "the response to a crew that times out: reserves or cancellation",
-		"Staffs each duty by name under the flight time limits (14 CFR 117). When a crew times out or calls in sick it uses a reserve on call at a crew base. With no reserve it cancels the flight.",
+		"Staffs each duty by name under the flight time limits (14 CFR 117). When a crew times out or calls in sick it uses a reserve on call at a crew base. Away from a crew base it positions a reserve crew on a flight from a crew base, when the flight then leaves no more than 3 hours late. With no reserve it cancels the flight.",
 		"Cancel this flight, or bring in a standby crew. The standby crew is 90 minutes late and is paid half again. Away from a crew base: cancel, or position a reserve crew on a flight from a crew base.", "", 0},
 	{"slots", "Flow management", "the Network Manager's slots: accept them or request an improvement",
 		"Takes each slot that the Network Manager gives a flight.",

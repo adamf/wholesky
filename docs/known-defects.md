@@ -523,10 +523,49 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   those of the distribution systems. A seat that another carrier gives
   is then a coupon in the interline billing. The agency that sold the
   booking is still told nothing: see "Open: passengers and bags".
+- **Every aircraft began each day where the schedule has it.** An
+  aircraft that a cancellation left at Los Angeles flew from Chicago the
+  next morning. The plan now begins each day with the aircraft where the
+  day before left them. A line is flown from the airport where its
+  aircraft is, and the legs before that airport have no aircraft. The
+  rules that this needed are in [noc.md](noc.md), "A new day". A crew
+  reports where the night left its aircraft. The desk sends an aircraft
+  home in the day, and has the night for the rest.
+- **A world that was flown for 2 weeks lost more flights to crew each
+  day.** The roster sized a pool by its duties. The line holders of
+  long duties then had up to 180 block hours in 28 days, where the limit
+  is 100. The world flew 8 days on the past that the roster began with.
+  Its crew cancellations were then 294 at the start of the eighth day
+  and 1,002 at the start of the fourteenth, of 103,688 flights. A pool
+  of pilots is now also sized by its block hours, at 70 hours a line
+  holder in 28 days. The crew cancellations of 14 days are between 279
+  and 368 at the start of each day.
+- **The crew desk cancelled a flight that a positioned reserve could
+  fly.** A carrier that nobody ran cancelled each flight whose crew
+  called in sick away from a crew base. Its desk now positions a reserve
+  when the flight then leaves no more than 3 hours late. On the first
+  day of the compiled sky it positions 61 crews.
+- **A ferry needed a crew at the aircraft.** An aircraft with no crew
+  did not move, and an aircraft whose captain was sick did not either.
+  Reserve pilots now fly such a ferry: at a crew base after a callout,
+  from a crew base on one of the carrier's flights, or in the morning
+  for an aircraft that stood for the night. A long ferry has relief
+  pilots.
+- **A synthetic world's day began at the hour at which it was
+  started.** The day of a compiled world is 30 days from now, and it
+  kept the time of day of the process. The plan counts each flight's
+  minutes from the day, and a crew's limits follow the hour of its
+  report. A world that was started at 15:00 held a 06:00 duty to the
+  limits of a 21:00 one, and no 2 runs cancelled the same flights. The
+  day now begins at 00:00.
 
 ## Open: the day and its clock
 
-- **Departures before 03:00.** Their ground story starts the evening
+- **A restart forgets the day.** The saved state has the calendar, the
+  fares and the plans of the revenue desks. It does not have the day's
+  plan, the crews' records or where the aircraft are. A world that
+  starts again has each aircraft where the schedule has it.
+- **Departures before 03:00.** Their ground timetable starts the evening
   before. Midnight then purges the book and writes the new day's, in the
   middle of their check-in. 3,623 flights in `thanksgiving.json` leave
   before 03:00. Seen on 20 December 2026: at 30 times real time, the 579
@@ -645,6 +684,15 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: money
 
+- **A recount of the ledger can lose a few bookings of the fill.** The
+  recount takes a record that was made in the 2 minutes around its own
+  start for a sale that the world made while it ran, and leaves the
+  carrier's copy out when a distribution system sold it
+  (`recountLedger`). The fill gives its bookings times of creation on
+  the days before the flight, and at some minutes of a day a few of
+  them fall in those 2 minutes. Seen on 24 December 2026:
+  `TestLedgerIsRecountedFromADatabase` lost 3 tickets of 103,000 at
+  01:05 UTC and 1 at 01:17, and none at 01:11 and 01:13.
 - **A day's revenue is counted before its flights fly.** The scorecard
   has the fares of every booking for the day from 00:00, and the costs
   of the flights flown so far. Early in the day nearly all the revenue
