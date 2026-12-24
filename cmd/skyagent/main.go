@@ -31,6 +31,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"sort"
 	"strconv"
 	"strings"
 	"sync"
@@ -144,6 +145,10 @@ func text(v any) *mcp.CallToolResult {
 // cents as "755k".
 const moneyUnit = "US cents. 755171 is $7,551.71."
 
+// economyUnit is said in the answer of the economy tool, whose amounts
+// are in dollars.
+const economyUnit = "US dollars, not cents. Fuel prices are dollars a gallon. Rent, value, deposit and the rates for an hour are whole dollars: a rent_month of 260367 is $260,367."
+
 // money is an answer with the unit of its amounts on it.
 func money(v map[string]any) *mcp.CallToolResult {
 	if v != nil {
@@ -213,6 +218,9 @@ type reaccommodateArgs struct {
 // compactEconomy drops the list of tails from the economy view: a large
 // carrier has hundreds, and the totals by type say what an agent needs.
 func compactEconomy(v map[string]any) map[string]any {
+	// The economy is in dollars, and the other tools' money is in cents.
+	// The answer says so: a rent of 260367 is 260,367 dollars a month.
+	v["money_unit"] = economyUnit
 	if fleet, ok := v["fleet"].(map[string]any); ok {
 		delete(fleet, "tails")
 		if offers, ok := fleet["offers"].([]any); ok && len(offers) > 24 {
@@ -262,17 +270,17 @@ type actArgs struct {
 	Kind       string   `json:"kind" jsonschema:"the lever, as the tool's description lists them"`
 	Flight     string   `json:"flight,omitempty" jsonschema:"flight designator and number, e.g. BA0117"`
 	Board      string   `json:"board,omitempty" jsonschema:"boarding point IATA code of the departure, or the crew base for standby"`
-	Minutes    int      `json:"minutes,omitempty" jsonschema:"retime: the delay to announce. hedge: the days it runs"`
+	Minutes    int      `json:"minutes,omitempty" jsonschema:"retime: the delay to announce. hedge: the days it runs. ferry: the minutes from now at which the aircraft can leave, 45 at the least"`
 	Class      string   `json:"class,omitempty" jsonschema:"the booking class letter, or the cabin (Y, C, F) for capacity"`
-	Status     string   `json:"status,omitempty" jsonschema:"class: C to close, empty to return it to the ladder"`
+	Status     string   `json:"status,omitempty" jsonschema:"class: C to close, empty to return it to the ladder. strategy, plan: clear takes it out of force"`
 	Multiplier float64  `json:"multiplier,omitempty" jsonschema:"fares: factor over the filing; 0 restores it"`
-	From       string   `json:"from,omitempty" jsonschema:"fares, grow, strategy: one end of the market, an airport's IATA code"`
-	To         string   `json:"to,omitempty" jsonschema:"fares, grow, strategy: the other end of the market"`
+	From       string   `json:"from,omitempty" jsonschema:"fares, grow, strategy: one end of the market, an airport's IATA code. position: the crew base that the reserve crew comes from"`
+	To         string   `json:"to,omitempty" jsonschema:"fares, grow, strategy: the other end of the market. ferry: the airport that the aircraft flies to, with tail"`
 	Reason     string   `json:"reason,omitempty"`
 	Count      int      `json:"count,omitempty" jsonschema:"standby: how many crews. hedge: per cent of the fuel. grow: round trips a day. channel: the amount, or 1 and 0 for on and off. authorize, capacity: the number of bookings"`
 	Unit       string   `json:"unit,omitempty" jsonschema:"respond: pilots, flight attendants or ground. channel: ota, tmc or agency"`
 	Choice     string   `json:"choice,omitempty" jsonschema:"respond: accept, counter or refuse. channel: the lever"`
-	Policy     string   `json:"policy,omitempty" jsonschema:"noc: absorb, thin 15%, thin 30% or standby crews. hedge: swap, cap or collar. grow: the aircraft type"`
+	Policy     string   `json:"policy,omitempty" jsonschema:"noc: absorb, thin 15%, thin 30% or standby crews. hedge: swap, cap or collar. grow: the aircraft type. forecaster: the forecaster's name. reaccommodate: own, partners or any"`
 	Protect    *float64 `json:"protect,omitempty" jsonschema:"strategy: multiplies the seats held back for higher fares; 1 is what the flight's record sets"`
 	Overbook   *float64 `json:"overbook,omitempty" jsonschema:"strategy: multiplies the bookings authorised over the seats; 0 does not overbook, 1 is what the record sets"`
 	Floor      *string  `json:"floor,omitempty" jsonschema:"strategy: the lowest class sold; an empty string sells every class"`
@@ -353,13 +361,13 @@ type projectArgs struct {
 }
 
 type injectArgs struct {
-	Kind     string  `json:"kind" jsonschema:"weather, groundstop, closure, sickout or aog"`
+	Kind     string  `json:"kind" jsonschema:"weather, groundstop, closure, sickout, aog or fuel"`
 	Airport  string  `json:"airport,omitempty" jsonschema:"IATA code: weather, groundstop, closure"`
 	Carrier  string  `json:"carrier,omitempty" jsonschema:"sickout: the carrier"`
 	Flight   string  `json:"flight,omitempty" jsonschema:"aog: the flight"`
 	In       int     `json:"in,omitempty" jsonschema:"minutes from now until it starts"`
-	Duration int     `json:"duration,omitempty" jsonschema:"minutes it lasts"`
-	Factor   float64 `json:"factor,omitempty" jsonschema:"weather: the share of the arrival rate kept, e.g. 0.5"`
+	Duration int     `json:"duration,omitempty" jsonschema:"minutes it lasts. fuel: the days in which the step fades by half, 120 when not given"`
+	Factor   float64 `json:"factor,omitempty" jsonschema:"weather: the share of the arrival rate kept, e.g. 0.5. fuel: the size of the step in the price, from -1.5 to 1.5: 0.4 is about half as much again"`
 	Rate     float64 `json:"rate,omitempty" jsonschema:"sickout: the share of crews calling in sick, e.g. 0.1"`
 }
 
@@ -409,7 +417,7 @@ func newServer(s *seat) *mcp.Server {
 			s.mu.Unlock()
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "carrier_state", Description: "The carrier now: the scorecard (revenue, costs, profit, on-time, cancellations, load factor), the departures the day has affected and the next ones due, the open decisions, and the departments."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "carrier_state", Description: "The carrier now: the scorecard (revenue, costs by line, profit, on-time, cancellations, load factor), the departures that the day has touched and that have not landed (40 at the most: the cancellations first, then the crews that timed out, then slots and retimes, then delays, and flights_summary.touched counts them all) and the next ones due, the open decisions, and the departments. The costs have a line for each thing that the day does: ferry flights for each aircraft flown empty, seats on other carriers and refunds for the passengers of cancelled flights, regional capacity purchase where a regional carrier flies for you. The booked count of a cancelled flight is the passengers who are still on it."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -473,7 +481,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "flights", Description: "The carrier's departures today, searched: each with its sector, times, status, bookings over seats, revenue and what the day has done to it. carrier_state gives only the flights due soon; this finds any flight, an airport's flights, or every flight that is cancelled or late. A flight is found by its number with or without the zeros: DL367 and DL0367 are the same flight. Give a lever the number as this tool prints it."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "flights", Description: "The carrier's departures today, searched: each with its sector, times, status, bookings over seats, revenue and what the day has done to it. carrier_state gives only the flights due soon; this finds any flight, an airport's flights, or every flight that is cancelled or late. Each flight has its aircraft (tail), the type, and the operator when a regional carrier flies it for you. The booked count of a cancelled flight is the passengers who are still on it: it falls as they are moved. A flight is found by its number with or without the zeros: DL367 and DL0367 are the same flight. Give a lever the number as this tool prints it."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a flightsArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -485,7 +493,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return money(findFlights(out, a)), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "rm", Description: "The revenue management desk. What the booking windows of today's flights did (booked, fares, the passengers expected not to come, to fly, to be denied boarding, and the seats expected to spoil), how many cabins sell by their own record, the forecaster, the strategies in force, the largest markets, and the departures that match: for each its bookings, the bookings its cabins may hold, its seats, the lowest class on sale, the price of its next seat and any hold or strategy on it. Money is in cents. Nearly every seat is sold in the booking window before the day, so a strategy acts mostly on the next day: try one with rm_whatif before you set it with act."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "rm", Description: "The revenue management desk. What the booking windows of today's flights did (booked, fares, the passengers expected not to come, to fly, to be denied boarding, the seats expected to spoil, the seats of the bookings that were cancelled before the day (cancelled) with the fares kept of them (kept, which is in fares), the travellers whom the limits turned away (spilled) and the passengers booked whom another of your departures had turned away (recaptured)), how many cabins sell by their own record, the forecaster, the strategies in force, the largest markets, and the departures that match: for each its bookings, the bookings its cabins may hold, its seats, the lowest class on sale, the price of its next seat and any hold or strategy on it. Money is in cents. Nearly every seat is sold in the booking window before the day, so a strategy acts mostly on the next day: try one with rm_whatif before you set it with act."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a rmArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -531,7 +539,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return money(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "rm_whatif", Description: "Try a revenue management strategy, or a whole plan of your own, before you set it. The next days' booking windows are sold twice, to the same travellers: under the plan in force and under the one given. Give protect, overbook or floor with a scope to try a strategy laid over the plan in force. Or give plan to try a whole plan in place of the plan in force, and against to try it against a second plan: the plan lever of act describes a plan. Returns a day's average under each (fares, booked, flown, load factor, fare a booking, bookings over the seats, denied boardings, seats spoiled) for the carrier and for each scope the plans name, the change in a day's fares with its standard error, and the same after denied boardings are counted. It changes nothing and needs no seat. It takes a few seconds for each day. With no learn the records are as they stand for both arms, so a plan that changes what the forecaster would learn, such as a closed class or a raised limit, shows its first effect only. Give learn to have each arm first sell that many days under its own plan and learn from them. Set a strategy with act, kind strategy, and a plan with act, kind plan."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "rm_whatif", Description: "Try a revenue management strategy, or a whole plan of your own, before you set it. The next days' booking windows are sold twice, to the same travellers: under the plan in force and under the one given. Give protect, overbook or floor with a scope to try a strategy laid over the plan in force. Or give plan to try a whole plan in place of the plan in force, and against to try it against a second plan: the plan lever of act describes a plan. Returns a day's average under each (fares, booked, flown, load factor, fare a booking, bookings over the seats, denied boardings, seats spoiled, seats cancelled before the day and the fares kept of them, travellers turned away and those of them recaptured on another of your departures) for the carrier and for each scope the plans name, the change in a day's fares with its standard error, and the same after denied boardings are counted. It changes nothing and needs no seat. It takes a few seconds for each day. With no learn the records are as they stand for both arms, so a plan that changes what the forecaster would learn, such as a closed class or a raised limit, shows its first effect only. Give learn to have each arm first sell that many days under its own plan and learn from them: most_learn in the answer is the most that a trial of that length may ask for. Set a strategy with act, kind strategy, and a plan with act, kind plan."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a rmTrialArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -687,7 +695,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "economy", Description: "The carrier's money side: the world's date, the price of jet fuel today (the recorded Gulf Coast spot price while the record lasts), the index the carrier pays on and what it pays at its hub, the forward prices 3, 6 and 12 months out, the share of its fuel that is hedged and each hedge's value; and its fleet by type with ages, which aircraft are leased, the monthly rent, and what lessors offer today. The 400 tails are left out."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "economy", Description: "The carrier's money side: the world's date, the price of jet fuel today (the recorded Gulf Coast spot price while the record lasts), the index the carrier pays on and what it pays at its hub, the forward prices 3, 6 and 12 months out, the share of its fuel that is hedged and each hedge's value; and its fleet by type with ages, which aircraft are leased, the monthly rent, and what lessors offer today. Money here is in US dollars, where the other tools give cents: fuel prices are dollars a gallon, and rent, value and deposit are whole dollars. The list of each aircraft is left out: read aircraft for where each one is."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -750,7 +758,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "noc", Description: "The operations centre's picture: weather forecast and in force over your stations with your arrivals in each, the regulations on your flights, the day so far (late, cancelled, reserves), the events added to the day, and the last projection."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "noc", Description: "The operations centre's picture: weather forecast and in force over your stations with your arrivals in each, the regulations on your flights, the day so far (late, cancelled, reserves, no_aircraft: the legs whose aircraft is at another airport, waited, wait_min and connections_saved: the departures that waited for connecting passengers), the aircraft out of place with the legs that each cannot reach, the day's ferries, the aircraft that the day leaves where their lines do not begin (morning), the events added to the day, and the last projection."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -762,7 +770,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return money(compactNOC(out)), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "reaccommodation", Description: "What became of the passengers of your cancelled flights. With no flight: your policy, and each cancelled flight of the day with the bookings and seats your own book held on it, the seats moved (by_kind: own flight, own connection, partner, other airline, each also with tomorrow), the seats still on the cancelled flight (left), and the seats that a distribution system holds and moves itself (elsewhere). With a flight: each booking, the ones left behind first, with the flights the party now holds or why it has none. A passenger who is left has no seat anywhere under the policy: try the flight again with reaccommodate."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "reaccommodation", Description: "What became of the passengers of your cancelled flights. With no flight: your policy, and each cancelled flight of the day with the bookings and seats your own book held on it, the seats moved (by_kind: own flight, own connection, partner, other airline, each also with tomorrow), the seats still on the cancelled flight (left), the bookings whose tickets were reissued for the flights that they now hold (reissued), and the seats that a distribution system holds and moves itself (elsewhere). With a flight: each booking, the ones left behind first, with the flights the party now holds or why it has none, the other carrier that now flies the party (carrier), and whether its tickets were reissued for the flights now held (reissued). A passenger who is left has no seat anywhere under the policy: try the flight again with reaccommodate."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a reaccomArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -807,7 +815,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return money(compactProjection(out)), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "inject", Description: "Add an event to the world's day: weather at an airport, a ground stop, a closure, a sick-out at a carrier, an aircraft gone technical. Every operations centre it touches sees it."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "inject", Description: "Add an event to the world's day: weather at an airport, a ground stop, a closure, a sick-out at a carrier, an aircraft gone technical, or a shock to the price of fuel (kind fuel: factor is the size of the step, 0.4 is about half as much again, and duration is the days in which it fades by half). Every operations centre it touches sees it."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a injectArgs) (*mcp.CallToolResult, any, error) {
 			out, err := s.call(ctx, "POST", "/noc/inject", a)
 			if err != nil {
@@ -952,7 +960,8 @@ func compactLobby(out map[string]any, own string) map[string]any {
 }
 
 // compactState keeps the scorecard, the inbox and the departments whole,
-// and of the flights the ones the day has touched plus the next dozen.
+// and of the flights the ones that the day has touched, the gravest
+// first, plus the next dozen.
 func compactState(out map[string]any) map[string]any {
 	flights, ok := out["flights"].([]any)
 	if !ok {
@@ -960,7 +969,13 @@ func compactState(out map[string]any) map[string]any {
 	}
 	pos := num(out["pos"])
 	byStatus := map[string]int{}
-	var touched, upcoming []any
+	type row struct {
+		m    map[string]any
+		rank int
+		std  float64
+	}
+	var touched []row
+	var upcoming []any
 	for _, f := range flights {
 		m, _ := f.(map[string]any)
 		if m == nil {
@@ -968,11 +983,22 @@ func compactState(out map[string]any) map[string]any {
 		}
 		st, _ := m["status"].(string)
 		byStatus[st]++
-		annotated := num(m["delay_min"]) >= 15
-		for _, k := range []string{"slot", "crew", "retimed", "substituted", "rushed", "cancelled"} {
-			if v, _ := m[k].(string); v != "" {
-				annotated = true
-			}
+		// What the day did to the flight, the gravest first. Every flight
+		// of a crewed world has a crew line, and the day has touched the
+		// flight when the line says more than that the crew is legal.
+		rank := -1
+		text := func(k string) string { v, _ := m[k].(string); return v }
+		switch crew := text("crew"); {
+		case text("cancelled") != "":
+			rank = 0
+		case strings.Contains(crew, "timed out"):
+			rank = 1
+		case text("slot") != "" || text("retimed") != "" || text("substituted") != "" || text("rushed") != "":
+			rank = 2
+		case strings.Contains(crew, "extension"):
+			rank = 3
+		case num(m["delay_min"]) >= 15:
+			rank = 4
 		}
 		std, _ := m["std"].(string)
 		var stdMin float64 = -1
@@ -983,20 +1009,47 @@ func compactState(out map[string]any) map[string]any {
 				stdMin = float64(h*60 + mi)
 			}
 		}
-		if annotated && st != "arrived" {
-			touched = append(touched, m)
+		if rank >= 0 && st != "landed" {
+			touched = append(touched, row{m, rank, stdMin})
 		} else if stdMin >= pos && stdMin < pos+180 && len(upcoming) < 12 {
 			upcoming = append(upcoming, m)
 		}
 	}
-	if len(touched) > 40 {
-		touched = touched[len(touched)-40:]
+	// The gravest first, and of 2 as grave the one that leaves sooner:
+	// the flights still to leave in the order of their times, then the
+	// ones whose time has passed, the latest first.
+	sort.SliceStable(touched, func(i, j int) bool {
+		a, b := touched[i], touched[j]
+		if a.rank != b.rank {
+			return a.rank < b.rank
+		}
+		if (a.std >= pos) != (b.std >= pos) {
+			return a.std >= pos
+		}
+		if a.std >= pos {
+			return a.std < b.std
+		}
+		return a.std > b.std
+	})
+	total := len(touched)
+	if len(touched) > compactTouched {
+		touched = touched[:compactTouched]
 	}
-	out["flights"] = append(touched, upcoming...)
-	out["flights_summary"] = map[string]any{"total": len(flights), "by_status": byStatus,
-		"shown": fmt.Sprintf("%d the day has touched (delay 15+, slot, crew, retime, substitution, rush, cancellation) and %d leaving in the next three hours", len(touched), len(upcoming))}
+	shown := make([]any, 0, len(touched)+len(upcoming))
+	for _, r := range touched {
+		shown = append(shown, r.m)
+	}
+	out["flights"] = append(shown, upcoming...)
+	out["flights_summary"] = map[string]any{"total": len(flights), "by_status": byStatus, "touched": total,
+		"shown": fmt.Sprintf("%d of the %d that the day has touched and that have not landed: the cancellations first, then the crews that timed out, then slot, retime, substitution and rush, then the crews on the extension, then the delays of 15 minutes or more, and in each group the flights that leave soonest. Then %d that leave in the next three hours. The flights tool finds the others (changed true)", len(touched), total, len(upcoming))}
 	return out
 }
+
+// compactTouched is the most flights that the day has touched in a compact
+// state. On 24 December 2026 a day of 5 carriers had 369 delays of 15
+// minutes or more at United, the list kept the last 40 by time, and the
+// day's 4 cancellations were not in it.
+const compactTouched = 40
 
 // actBody is a lever as the world takes it: the fields that were given.
 func actBody(a actArgs) map[string]any {

@@ -3,6 +3,7 @@ package main
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -88,5 +89,107 @@ func TestToolsRunACarrierOverHTTP(t *testing.T) {
 	res, err = sess.CallTool(ctx, &mcp.CallToolParams{Name: "act", Arguments: map[string]any{"kind": "cancel", "flight": "BA0117"}})
 	if err == nil && !res.IsError {
 		t.Errorf("a refused action should be a tool error: %+v", res)
+	}
+}
+
+// The compact state is the flights that a seat acts on: the ones that the
+// day has touched and that have not landed, the gravest first, then the
+// ones that leave in the next 3 hours. The clock is at 1000, minute 600,
+// and the day has 11 flights. 6 are touched, and they come in this order:
+// the cancellation, the crew that timed out, the slot, the crew on the
+// extension, then the 2 delays: the one at 1700 that is still to leave,
+// and then the flight in the air that left at 0930. 2 more leave before
+// 1300. The other 3 are not shown: a flight that landed late, one that
+// leaves at 1300, and one with a delay of 14 minutes at 1800. Every flight
+// of a crewed world has a crew line, and "legal" on it does not make a
+// flight one that the day touched.
+func TestCompactStateShowsTheFlightsThatADayTouched(t *testing.T) {
+	legal := "duty 1 of the tail's day · legal"
+	row := func(flight, std, status string, delay float64, more map[string]any) map[string]any {
+		m := map[string]any{"flight": flight, "std": std, "status": status, "delay_min": delay, "crew": legal}
+		for k, v := range more {
+			m[k] = v
+		}
+		return m
+	}
+	names := func(out map[string]any) string {
+		var got []string
+		for _, f := range out["flights"].([]any) {
+			got = append(got, f.(map[string]any)["flight"].(string))
+		}
+		return strings.Join(got, " ")
+	}
+	flights := []any{
+		row("UA1", "0900", "landed", 30, nil),
+		row("UA2", "1030", "scheduled", 0, nil),
+		row("UA3", "1400", "scheduled", 0, map[string]any{"crew": "duty 2 of the tail's day · timed out, reserves called at the base"}),
+		row("UA4", "1500", "scheduled", 0, map[string]any{"crew": "duty 2 of the tail's day · legal on the two-hour extension"}),
+		row("UA5", "1600", "cancelled", 0, map[string]any{"cancelled": "no aircraft"}),
+		row("UA6", "1700", "scheduled", 15, nil),
+		row("UA7", "1800", "scheduled", 14, nil),
+		row("UA8", "1259", "scheduled", 0, nil),
+		row("UA9", "1300", "scheduled", 0, nil),
+		row("UA10", "0930", "departed", 20, nil),
+		row("UA11", "2000", "scheduled", 0, map[string]any{"slot": "slot 12m (KORD arrivals)"}),
+	}
+	out := compactState(map[string]any{"pos": 600.0, "flights": flights})
+	if got, want := names(out), "UA5 UA3 UA11 UA4 UA6 UA10 UA2 UA8"; got != want {
+		t.Errorf("the compact state shows %s, want %s", got, want)
+	}
+	sum := out["flights_summary"].(map[string]any)
+	by := sum["by_status"].(map[string]int)
+	if sum["total"] != 11 || sum["touched"] != 6 || by["scheduled"] != 8 || by["landed"] != 1 || by["departed"] != 1 || by["cancelled"] != 1 {
+		t.Errorf("the summary counts %v flights, %v touched, %v by status; want 11 and 6: 8 scheduled, 1 landed, 1 departed, 1 cancelled", sum["total"], sum["touched"], by)
+	}
+	if shown, _ := sum["shown"].(string); !strings.HasPrefix(shown, "6 of the 6 that the day has touched") || !strings.Contains(shown, "Then 2 that leave in the next three hours") {
+		t.Errorf("the summary says %q, want 6 of 6 touched and 2 that leave", shown)
+	}
+}
+
+// A day with more touched flights than the list holds keeps the gravest.
+// 45 flights are 20 minutes late, 1 a minute from 1001 to 1045, and the
+// last flight of the day, at 2359, is cancelled. Until 24 December 2026
+// the list was the last 40 by time, and on a day with hundreds of delays
+// the cancellations were not in it. The list is the cancellation and then
+// the 39 delays that leave soonest, 1001 to 1039, and the summary counts
+// all 46. A delayed flight that left at 0959 comes after every flight
+// that is still to leave: with it the day has 47, and it is not shown.
+func TestCompactStateKeepsTheGravestOfManyFlights(t *testing.T) {
+	var flights []any
+	flights = append(flights, map[string]any{"flight": "UA0959", "std": "0959", "status": "departed", "delay_min": 20.0})
+	for i := 1; i <= 45; i++ {
+		std := fmt.Sprintf("10%02d", i)
+		flights = append(flights, map[string]any{"flight": "UA" + std, "std": std, "status": "scheduled", "delay_min": 20.0})
+	}
+	flights = append(flights, map[string]any{"flight": "UA2359", "std": "2359", "status": "cancelled", "delay_min": 0.0, "cancelled": "no aircraft"})
+	out := compactState(map[string]any{"pos": 600.0, "flights": flights})
+	shown := out["flights"].([]any)
+	if len(shown) != 40 {
+		t.Fatalf("the compact state shows %d flights, want 40", len(shown))
+	}
+	name := func(i int) string { return shown[i].(map[string]any)["flight"].(string) }
+	if name(0) != "UA2359" || name(1) != "UA1001" || name(39) != "UA1039" {
+		t.Errorf("the list begins %s, %s and ends %s; want the cancelled UA2359, then UA1001 to UA1039", name(0), name(1), name(39))
+	}
+	if sum := out["flights_summary"].(map[string]any); sum["touched"] != 47 || !strings.HasPrefix(sum["shown"].(string), "40 of the 47 that the day has touched") {
+		t.Errorf("the summary: %v touched, %q; want 47 and 40 of the 47", sum["touched"], sum["shown"])
+	}
+}
+
+// The economy tool's answer is in dollars, and says so: the other tools'
+// money is in cents. The list of each aircraft is left out, and the
+// lessors' offers are cut at 24.
+func TestTheEconomyAnswerSaysItsUnit(t *testing.T) {
+	var offers []any
+	for range 30 {
+		offers = append(offers, map[string]any{"type": "320", "rent_month": 260367.0})
+	}
+	out := compactEconomy(map[string]any{"day": 3.0, "fleet": map[string]any{"aircraft": 2.0, "tails": []any{"N1", "N2"}, "offers": offers}})
+	if unit, _ := out["money_unit"].(string); !strings.HasPrefix(unit, "US dollars, not cents.") {
+		t.Errorf("the economy answer gives its unit as %q, want US dollars", unit)
+	}
+	fleet := out["fleet"].(map[string]any)
+	if _, has := fleet["tails"]; has || len(fleet["offers"].([]any)) != 24 || fleet["aircraft"] != 2.0 {
+		t.Errorf("the fleet in the answer: tails %v, %d offers, %v aircraft; want no tails, 24 offers, 2 aircraft", has, len(fleet["offers"].([]any)), fleet["aircraft"])
 	}
 }
