@@ -443,15 +443,19 @@ func documents(t *testing.T, tn *host.Tenant, locator string) string {
 // the 5 has a new ticket with 1 open coupon for LH0902, and the world
 // counts 4 reissues.
 //
-// The interline billing now has those 5 coupons: LH flew them on BA's
-// tickets. Each passenger's fare is 15,000 cents, LH bills BA the 75,000
-// less the interline service charge of 9 per cent, 6,750, and the net is
-// 68,250. That is the amount that BA's scorecard has for the seats on
-// other carriers.
+// The interline billing has those 5 coupons when LH has flown them on
+// BA's tickets, and not before: a coupon is billed when it is flown.
+// LH's airport checks the 5 in, boards them and closes the door. LH's
+// reservation system tells BA, and each of BA's 5 coupons for LH0902 is
+// flown (F). Each passenger's fare is 15,000 cents, LH bills BA the
+// 75,000 less the interline service charge of 9 per cent, 6,750, and the
+// net is 68,250. That is the amount that BA's scorecard has for the
+// seats on other carriers.
 //
 // Before 23 December 2026 the carrier's own system reissued nothing. A
 // passenger whom it moved held a ticket whose coupon named the cancelled
-// flight, and the billing had no coupon that LH flew.
+// flight, and the billing had no coupon that LH flew. Until 24 December
+// 2026 the billing had the 5 coupons from the reissue on, flown or not.
 func TestTheCarrierReissuesTheTicketOfAPassengerItMoves(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -516,6 +520,23 @@ func TestTheCarrierReissuesTheTicketOfAPassengerItMoves(t *testing.T) {
 	if r.Reissued != 4 {
 		t.Errorf("the flight's record counts %d bookings reissued after the second pass, want 4", r.Reissued)
 	}
+	s.Bill(ctx)
+	if inv := s.Billing().ByPair[interline.PairKey("LH", "BA")]; inv != nil {
+		t.Errorf("before LH has flown the 5 it bills BA %+v, want nothing", inv)
+	}
+	// LH flies the 5.
+	lh, lh0902 := s.Tenants["LH"], by["LH0902"]
+	if _, fl := atTheCounter(ctx, t, lh, lh0902, s.BookingDate, 5); fl.Counts().Accepted != 5 {
+		t.Fatalf("LH's check-in accepted %d of 5", fl.Counts().Accepted)
+	}
+	if err := lh.Board(ctx, lh0902, s.BookingDate, 14); err != nil {
+		t.Fatal(err)
+	}
+	if err := lh.Close(ctx, lh0902, s.BookingDate); err != nil {
+		t.Fatal(err)
+	}
+	flown := repeat(5, "BA0100 E") + ", " + repeat(5, "new LH0902 F")
+	within(t, "BA was not told that LH flew the 5: they hold "+documents(t, ba, "PAX003"), func() bool { return documents(t, ba, "PAX003") == flown })
 	s.Bill(ctx)
 	inv := s.Billing().ByPair[interline.PairKey("LH", "BA")]
 	if inv == nil || inv.Coupons != 5 || inv.Prorate != 75000 || inv.ServiceCharge != 6750 || inv.Net != 68250 {

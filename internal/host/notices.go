@@ -54,7 +54,8 @@ package host
 // assumption, and internal/rights has it. So each party with a new flight
 // may ask. The refund is of the cancelled leg: the coupons of the flights
 // that the party was moved to in its place. The coupon of a leg that the
-// party flew before, or keeps for later, is not refunded.
+// party keeps for later is not refunded, and neither is the coupon of a
+// leg that the party flew before: that one is flown (coupons.go).
 
 import (
 	"context"
@@ -349,12 +350,14 @@ func answerFor(u float64, tomorrow bool) string {
 
 // refundAsked gives a party its money back for the cancelled leg. The
 // refund is of the coupons of the flights that the party was moved to:
-// the pass reissued its tickets for them. The coupon of another leg stays
-// as it is: the world's doors lift no coupon, so the coupon of a leg that
-// the party flew before is open, and a refund of each open coupon would
-// pay that leg back too. The seats that the party was moved to are given
-// up. The world is told first, so that it counts the refund and not a
-// traveller who cancelled.
+// the pass reissued its tickets for them. The refund names those
+// segments, and it must: the party keeps the legs of its trip that are
+// still to come, their coupons are open, and a refund of each open coupon
+// pays them back too. The coupon of a leg that the party flew before is
+// flown since 24 December 2026, when the doors began to lift the coupons,
+// and no refund takes it, named or not. The seats that the party was moved
+// to are given up. The world is told first, so that it counts the refund
+// and not a traveller who cancelled.
 //
 // A booking with no ticket has no coupon to refund, and neither has one
 // whose tickets the pass could not reissue: the scorecard counts the

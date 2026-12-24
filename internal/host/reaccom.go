@@ -117,6 +117,11 @@ type Moved struct {
 	Answer    string `json:"answer,omitempty"`
 	AnswersAt int    `json:"answers_at,omitempty"`
 	Refunded  bool   `json:"refunded,omitempty"`
+	// Coupons is the booking's tickets as they are when the list is read:
+	// each ticket as the flights of its coupons with the status of each
+	// (CouponMeaning), and equal tickets counted. It is on the list of 1
+	// flight, and not in the day's sums.
+	Coupons string `json:"coupons,omitempty"`
 }
 
 // Reaccommodated is one cancelled departure and its passengers.
@@ -625,7 +630,9 @@ func (t *Tenant) reaccomEngine(r *reaccom, job reaccomJob, reissued map[string]b
 		// cancelled flight and none for the new flights. The involuntary
 		// reissue exchanges it for a document over the flights now held, as
 		// a distribution system's engine does for the bookings that it
-		// moves. A record with no ticket has nothing to reissue.
+		// moves. A record with no ticket has nothing to reissue. A leg
+		// that the passenger flew before has a flown coupon, which stays
+		// on the old document: the new one has no coupon for that leg.
 		OnRebooked: func(ctx context.Context, item *store.QueueItem, out irops.Outcome) {
 			rec, err := t.Store.GetPNR(ctx, out.Locator)
 			if err != nil || len(rec.FlightTickets()) == 0 {
@@ -785,12 +792,21 @@ func (t *Tenant) ReaccommodationOf(f world.Flight) (Reaccommodated, bool) {
 		return Reaccommodated{}, false
 	}
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	fl, ok := r.flights[reaccomKey(f)]
 	if !ok {
+		r.mu.Unlock()
 		return Reaccommodated{}, false
 	}
-	return fl.view(true), true
+	v := fl.view(true)
+	r.mu.Unlock()
+	// The tickets of each booking, as the book has them now: a coupon
+	// changes at the airport after the pass has ended.
+	for i := range v.List {
+		if rec, err := t.Store.GetPNR(context.Background(), v.List[i].Locator); err == nil {
+			v.List[i].Coupons = documentsOf(rec)
+		}
+	}
+	return v, true
 }
 
 // resetReaccom forgets the day's passes when the day ends. The standing

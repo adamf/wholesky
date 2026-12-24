@@ -7,6 +7,16 @@
 // the bill is raised from the books the machine holds, once a day and as
 // the day goes, and each pair of carriers gets an invoice.
 //
+// A coupon is billed when it is flown: its status on the document is F.
+// The carrier that flies the passenger sets that status. Its departure
+// control lifts the coupon at the door, and its reservation system tells
+// the carrier that issued the document with a ticket control message
+// (jetway's gateway.ChangeCoupons). So the document that is billed and the
+// carrier that bills it have 1 status for the coupon. Until 24 December
+// 2026 the plan billed each ticketed coupon that another carrier was to
+// fly, flown or not: a coupon of a passenger who did not come, and a
+// coupon that was refunded.
+//
 // Who gets what. A coupon's share is its part of the fare component
 // that covers it: the pricing divided each through fare between its
 // segments by their miles, which is straight rate proration, and a
@@ -171,10 +181,11 @@ type operated struct {
 	km              int
 }
 
-// Run bills one day: every ticketed coupon in the books that a carrier
-// other than the ticketing one flew, at its share of the fare less the
-// service charge. A coupon is billed once however many books hold the
-// record.
+// Run bills one day: every flown coupon in the books that a carrier other
+// than the ticketing one flew, at its share of the fare less the service
+// charge. A coupon is billed once however many books hold the record. A
+// coupon that is not flown is not billed, and it is still a part of the
+// fare: the flown coupon's share is its own.
 func (p *Plan) Run(ctx context.Context, day time.Time, m *world.Manifest, books []Book) (*Summary, error) {
 	shares := map[string]operated{}
 	kmOf := map[string]int{}
@@ -216,6 +227,7 @@ func (p *Plan) Run(ctx context.Context, day time.Time, m *world.Manifest, books 
 				// the prorate; the fare is this passenger's share of the base.
 				var coupons []prorate.Coupon
 				var segs []*pnr.Segment
+				var flew []bool
 				for _, c := range tk.Coupons {
 					seg := rec.SegmentByRef(c.SegmentRef)
 					if seg == nil || seg.Type != pnr.SegmentAir {
@@ -228,6 +240,7 @@ func (p *Plan) Run(ctx context.Context, day time.Time, m *world.Manifest, books 
 					}
 					coupons = append(coupons, prorate.Coupon{Number: c.Number, Carrier: seg.Carrier, Distance: km})
 					segs = append(segs, seg)
+					flew = append(flew, c.Status == pnr.CouponFlown)
 				}
 				if len(coupons) == 0 {
 					continue
@@ -269,6 +282,11 @@ func (p *Plan) Run(ctx context.Context, day time.Time, m *world.Manifest, books 
 					}
 					if flown == validating {
 						continue // flown by the seller: nothing to bill
+					}
+					if !flew[i] {
+						// Open, at the airport, refunded or exchanged: the
+						// carrier has not flown the passenger on it.
+						continue
 					}
 					id := doc + "/" + fmt.Sprint(coupons[i].Number)
 					if billed[id] {

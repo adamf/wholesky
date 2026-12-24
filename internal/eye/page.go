@@ -439,7 +439,7 @@ async function showFlight(p){
       h+="<h4>manifest · "+dcs.total+" names</h4>";
       h+=dcs.passengers.slice(0,40).map(x=>"<div class='pax'><i>"+esc(x.name).padEnd(22).slice(0,22)+"</i> "+esc(x.class)+" "+esc((x.seat||"—").padEnd(4))+" "+
         esc(x.status.padEnd(9))+(x.sequence?" #"+String(x.sequence).padStart(3):"     ")+(x.bags?" "+x.bags+"bag"+(x.bags>1?"s":""):"")+
-        (x.category?" "+x.category:"")+(x.ssrs?" "+esc(x.ssrs):"")+(x.inbound?" ex "+esc(x.inbound):"")+(x.onward?" → "+esc(x.onward):"")+(x.reason?" ("+esc(x.reason)+")":"")+"</div>").join("");
+        (x.coupon?" <span title='the status of the coupon for this flight: O open, C checked in, L lifted (through the gate), F flown, A under another carrier&#39;s airport control, E exchanged, R refunded'>cpn "+esc(x.coupon)+"</span>":"")+(x.category?" "+x.category:"")+(x.ssrs?" "+esc(x.ssrs):"")+(x.inbound?" ex "+esc(x.inbound):"")+(x.onward?" → "+esc(x.onward):"")+(x.reason?" ("+esc(x.reason)+")":"")+"</div>").join("");
       if(dcs.total>40) h+="<div class='sub'>… and "+(dcs.total-40)+" more on the <a href='/node/"+cc+"/' target='_blank' style='color:#5fd38d'>departures board</a></div>";
     }
   } else {

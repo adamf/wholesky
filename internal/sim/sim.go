@@ -2924,6 +2924,16 @@ func (s *Sim) tapTenantRevenue(ctx context.Context, carrier string, bus *gateway
 			s.Ledger.Reverse(rec.RecordLocator)
 			return
 		}
+		if couponTaken(rec) {
+			// Another carrier flies a coupon of this record and has told
+			// this one: the record was sold before the passenger came to
+			// the airport, and its fare is counted. The fill counts a
+			// booking with no word here, and this is then the first that
+			// is heard of it: it is not a sale, now or when the coupon is
+			// open again.
+			s.ledgerSeen.Store(rec.RecordLocator, true)
+			return
+		}
 		// The carrier's copy is priced when the fare reaches it, which
 		// may be a version or two after the sell; count each record the
 		// first time it is seen priced.
@@ -2936,6 +2946,20 @@ func (s *Sim) tapTenantRevenue(ctx context.Context, carrier string, bus *gateway
 			}
 		}
 	})
+}
+
+// couponTaken says a record has a coupon that a departure control has
+// taken: under airport control, checked in, lifted or flown.
+func couponTaken(rec *pnr.PNR) bool {
+	for _, tk := range rec.Tickets {
+		for _, c := range tk.Coupons {
+			switch c.Status {
+			case pnr.CouponAirport, pnr.CouponCheckedIn, pnr.CouponLifted, pnr.CouponFlown:
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // Fate is the day's plan.
@@ -3746,6 +3770,13 @@ func (s *Sim) buildGDSNode(ctx context.Context, m *world.Manifest, g *GDSNode,
 				s.Eye.OnMovement(p)
 			}
 		case gateway.EvPNR:
+			// A carrier that tells the system what became of a coupon
+			// changes the record, and that is no booking.
+			if p, ok := ev.Data.(map[string]any); ok {
+				if rec, ok := p["record"].(*pnr.PNR); ok && rec != nil && couponTaken(rec) {
+					return
+				}
+			}
 			s.Eye.OnBooking()
 			s.Stats.OnBooking()
 			// The price rides the record; count it once, when the record

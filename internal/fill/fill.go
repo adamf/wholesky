@@ -1546,6 +1546,12 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				for j := range rec.Tickets[i].Coupons {
 					rec.Tickets[i].Coupons[j].Amount, rec.Tickets[i].Coupons[j].Currency = "", ""
 				}
+				// The documents are the marketing carrier's, and the
+				// operator's copy has them as that carrier advised them.
+				// The operator flies the coupon and tells the marketing
+				// carrier that it did. The copy had documents of the
+				// operator's own stock, which no passenger held.
+				rec.Tickets[i].Number, rec.Tickets[i].AdvisedBy = mrec.Tickets[i].Number, m.Marketing
 			}
 			marketedOut[m.Marketing] = append(marketedOut[m.Marketing], mrec)
 			plan.Marketed++

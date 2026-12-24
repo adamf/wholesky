@@ -145,7 +145,11 @@ type Tenant struct {
 	// reaccom moves the passengers of a cancelled flight who are in the
 	// carrier's own book (reaccom.go). Nil until the world gives it the
 	// schedule to move them in.
-	reaccom      *reaccom
+	reaccom *reaccom
+	// couponMode is when departure control changes the coupons, and
+	// couponCount what it did to them today (coupons.go).
+	couponMode   string
+	couponCount  couponCounters
 	flightsByNum map[string]world.Flight
 	// marketed are the legs this carrier sells but does not fly, by
 	// marketing number and boarding point.
@@ -1165,7 +1169,7 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 		}
 		// A number flies several legs in a day; the list for this one
 		// carries the passengers boarding here, not everyone on the number.
-		class, onLeg := "Y", false
+		class, onLeg, leg := "Y", false, 0
 		for _, sg := range r.Segments {
 			if sg.Carrier != f.Carrier || sg.FlightNum != f.Number {
 				continue
@@ -1178,7 +1182,7 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 			if sg.Status != "" && !rescode.ActionCode(sg.Status).Confirmed() {
 				continue
 			}
-			onLeg = true
+			onLeg, leg = true, sg.Ref
 			if sg.Class != "" {
 				class = sg.Class
 			}
@@ -1215,13 +1219,14 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 			}
 			n.Elements = append(n.Elements, el)
 		}
-		// Each name flies on its own ticket.
-		for _, tk := range r.Tickets {
-			if tk.Type != "" {
-				continue // an EMD is not the document they fly on
-			}
-			el := ".R/TKNE HK1 " + tk.Number.String() + "C1"
-			if who, ok := nameOf[tk.PaxRef]; ok && len(r.Passengers) > 1 {
+		// Each name flies on its own ticket: the document that has the
+		// passenger's coupon for this leg, with the number of that coupon.
+		// The list gave each document of the record as coupon 1. A
+		// passenger whose ticket was reissued then had 2 numbers on the
+		// list, and the airport kept the old one.
+		for _, tk := range legTickets(r, leg) {
+			el := ".R/TKNE HK1 " + tk.number
+			if who, ok := nameOf[tk.pax]; ok && len(r.Passengers) > 1 {
 				el += " " + who
 			}
 			n.Elements = append(n.Elements, el)
@@ -1229,6 +1234,39 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 		items[r.RecordLocator+"/"+n.Surname] = nameItem{name: n, class: class}
 	}
 	return items, wireDate, nil
+}
+
+// legTicket is the document that a passenger flies a leg on, as the name
+// list writes it: the number, and the coupon after the letter C.
+type legTicket struct {
+	number string
+	pax    int
+}
+
+// legTickets is the documents that the passengers of a record fly a leg
+// on, in the order of the record's tickets. A passenger's document is the
+// one with a coupon for the leg's segment that can still be used. A
+// passenger with no such coupon has each of their documents on the list
+// as coupon 1, as the list had them before: a document that another
+// system advised with no segment for its coupon.
+func legTickets(r *pnr.PNR, leg int) []legTicket {
+	var out []legTicket
+	has := map[int]bool{}
+	for _, tk := range r.Tickets {
+		if tk.Type != "" {
+			continue // an EMD is not the document they fly on
+		}
+		if c := tk.CouponFor(leg); c != nil && c.Status.Usable() {
+			has[tk.PaxRef] = true
+			out = append(out, legTicket{number: fmt.Sprintf("%sC%d", tk.Number, c.Number), pax: tk.PaxRef})
+		}
+	}
+	for _, tk := range r.Tickets {
+		if tk.Type == "" && !has[tk.PaxRef] {
+			out = append(out, legTicket{number: tk.Number.String() + "C1", pax: tk.PaxRef})
+		}
+	}
+	return out
 }
 
 // capacityFor is the carrier's schedule as the inventory asks it: the seats

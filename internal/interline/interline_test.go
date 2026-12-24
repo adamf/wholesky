@@ -14,6 +14,10 @@ import (
 // codeshare SEA-GEG that OO flies as OO3000. The fare prorates by mileage,
 // OO bills AS the codeshare coupon's share less nine per cent, and the
 // same record held in two books is billed once.
+//
+// The coupon is billed when it is flown. The agent's copy of the record
+// has both coupons open: the agent was not told. AS's copy has coupon 2
+// flown, because OO told AS. OO bills the coupon once, from AS's copy.
 func TestCodeshareCouponIsProratedAndBilledOnce(t *testing.T) {
 	ctx := context.Background()
 	m := &world.Manifest{
@@ -38,11 +42,40 @@ func TestCodeshareCouponIsProratedAndBilledOnce(t *testing.T) {
 	agent.CreatePNR(ctx, rec, nil)
 	copy := *rec
 	copy.RecordLocator = "ASCOPY"
+	copy.Tickets = []pnr.Ticket{rec.Tickets[0]}
+	copy.Tickets[0].Coupons = []pnr.Coupon{{Number: 1, SegmentRef: 1, Status: pnr.CouponOpen}, {Number: 2, SegmentRef: 2, Status: pnr.CouponOpen}}
 	carrier.CreatePNR(ctx, &copy, nil)
 
 	acct := func(d string) string { return map[string]string{"AS": "027", "OO": "412"}[d] }
 	p := &Plan{ServiceCharge: 900, Accounting: acct}
-	sum, err := p.Run(ctx, dep, m, []Book{{Name: "1G", Store: agent}, {Name: "AS", Store: carrier}})
+	books := []Book{{Name: "1G", Store: agent}, {Name: "AS", Store: carrier}}
+	// Before the flight each coupon is open, and OO bills nothing. It
+	// bills nothing while the passenger is checked in (C), on board (L) or
+	// under OO's control as AS's document has it (A), and nothing for a
+	// coupon that was refunded (R) or exchanged (E).
+	held, err := carrier.GetPNR(ctx, "ASCOPY")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, status := range []pnr.CouponStatus{pnr.CouponOpen, pnr.CouponCheckedIn, pnr.CouponLifted, pnr.CouponAirport, pnr.CouponRefunded, pnr.CouponExchanged} {
+		held.Tickets[0].Coupons[1].Status = status
+		if err := carrier.UpdatePNR(ctx, held, held.Version, nil); err != nil {
+			t.Fatal(err)
+		}
+		none, err := p.Run(ctx, dep, m, books)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if none.Invoices != 0 || none.Coupons != 0 || none.Net != 0 {
+			t.Errorf("with the codeshare coupon at %s the plan bills %+v, want nothing: the coupon is not flown", status, none)
+		}
+	}
+	// OO flew the passenger and told AS: coupon 2 is flown on AS's copy.
+	held.Tickets[0].Coupons[1].Status = pnr.CouponFlown
+	if err := carrier.UpdatePNR(ctx, held, held.Version, nil); err != nil {
+		t.Fatal(err)
+	}
+	sum, err := p.Run(ctx, dep, m, books)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -94,7 +127,8 @@ func TestEachCouponIsBilledByItsComponentAndItsTie(t *testing.T) {
 		Passengers: []pnr.Passenger{{Ref: 1, Surname: "JONES", Given: "ANN"}},
 		Segments:   []pnr.Segment{seg(1, "UA", "0900", "ORD", "FRA"), seg(2, "LH", "1280", "FRA", "ATH"), seg(3, "A3", "0350", "ATH", "JTR"), seg(4, "UA", "5500", "JTR", "HER")},
 		Tickets: []pnr.Ticket{{Number: pnr.TicketNumber{AirlineCode: "016", Serial: "2400000009"}, PaxRef: 1, IssuedAt: dep.AddDate(0, 0, -10),
-			Coupons: []pnr.Coupon{{Number: 1, SegmentRef: 1}, {Number: 2, SegmentRef: 2}, {Number: 3, SegmentRef: 3}, {Number: 4, SegmentRef: 4}}}},
+			Coupons: []pnr.Coupon{{Number: 1, SegmentRef: 1, Status: pnr.CouponFlown}, {Number: 2, SegmentRef: 2, Status: pnr.CouponFlown},
+				{Number: 3, SegmentRef: 3, Status: pnr.CouponFlown}, {Number: 4, SegmentRef: 4, Status: pnr.CouponFlown}}}},
 		// A through fare of 880.00 ORD-ATH divided by miles, 700.00 and
 		// 180.00; 90.00 for the island hop; 50.00 for the codeshare.
 		Pricing: &pnr.Pricing{Currency: "USD", Base: 102000, Taxes: 9000, Total: 111000,
@@ -141,6 +175,11 @@ func TestEachCouponIsBilledByItsComponentAndItsTie(t *testing.T) {
 	rec2.RecordLocator = "NODETL"
 	rec2.Tickets = []pnr.Ticket{rec.Tickets[0]}
 	rec2.Tickets[0].Number.Serial = "2400000010"
+	// The passenger flew to Athens and went no further: coupons 3 and 4
+	// are open. Lufthansa's share is still its part of the whole trip's
+	// 9,170 kilometres, and A3 and OO bill nothing.
+	rec2.Tickets[0].Coupons = []pnr.Coupon{{Number: 1, SegmentRef: 1, Status: pnr.CouponFlown}, {Number: 2, SegmentRef: 2, Status: pnr.CouponFlown},
+		{Number: 3, SegmentRef: 3, Status: pnr.CouponOpen}, {Number: 4, SegmentRef: 4, Status: pnr.CouponOpen}}
 	rec2.Pricing = &pnr.Pricing{Currency: "USD", Base: 102000, Taxes: 9000, Total: 111000}
 	plain := store.NewMem()
 	plain.CreatePNR(ctx, &rec2, nil)
@@ -150,5 +189,8 @@ func TestEachCouponIsBilledByItsComponentAndItsTie(t *testing.T) {
 	}
 	if l := sum2.ByPair[PairKey("LH", "UA")].Lines[0]; l.Prorate != 102000*1800/9170 {
 		t.Errorf("by miles Lufthansa's coupon is %d, want %d", l.Prorate, 102000*1800/9170)
+	}
+	if sum2.Invoices != 1 || sum2.Coupons != 1 {
+		t.Errorf("with 2 coupons open the plan has %d invoices for %d coupons, want 1 for 1", sum2.Invoices, sum2.Coupons)
 	}
 }

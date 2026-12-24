@@ -22,6 +22,7 @@ import (
 	"github.com/adamf/jetway/pkg/paxlst"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/adamf/jetway/pkg/baggage"
@@ -221,6 +222,14 @@ func (t *Tenant) CancelFlight(ctx context.Context, f world.Flight, day time.Time
 	// closed, to passengers whom nobody would move: the queue of bookings
 	// to move was made when the cancellation went out.
 	t.sales(f, day, "UN")
+	// Departure control closes the flight and offloads each passenger whom
+	// it had accepted. Their coupons are open again before the passengers
+	// are moved: the reissue of a moved passenger's ticket exchanges an
+	// open coupon, and leaves one that is checked in.
+	c, err := t.DCS.CancelFlight(ctx, key, reason)
+	if err == nil {
+		t.couponsAt(ctx, key, false, c.Offloaded...)
+	}
 	// The passengers in the carrier's own book are moved from here. The
 	// airport has heard, so the cancellation is final.
 	if r := t.desk(); r != nil {
@@ -229,7 +238,6 @@ func (t *Tenant) CancelFlight(ctx context.Context, f world.Flight, day time.Time
 		t.tellCancelled(ctx, r, f, day, reason)
 		t.enqueueReaccom(r, f, day, reason, "")
 	}
-	c, err := t.DCS.CancelFlight(ctx, key, reason)
 	if errors.Is(err, dcs.ErrFlightNotFound) || errors.Is(err, dcs.ErrFlightClosed) {
 		return nil
 	}
@@ -675,6 +683,9 @@ func (t *Tenant) NewDay() {
 	if t.Inventory != nil {
 		t.Inventory.LiftAll()
 	}
+	for _, n := range []*atomic.Int64{&t.couponCount.steps, &t.couponCount.records, &t.couponCount.written, &t.couponCount.changed, &t.couponCount.told, &t.couponCount.refused} {
+		n.Store(0)
+	}
 	t.groundMu.Lock()
 	t.tracing = Tracing{}
 	t.carried = map[string]int{}
@@ -974,6 +985,8 @@ func (t *Tenant) CheckIn(ctx context.Context, f world.Flight, day time.Time, min
 			// to them. Its bags are held until it has them.
 			continue
 		}
+		// The party is accepted: its coupons are checked in.
+		t.couponsAt(ctx, key, false, acc.Passengers...)
 		if len(acc.Tags) > 0 {
 			if err := t.announceBags(ctx, acc.Flight, acc.Passengers[0], ""); err != nil && firstErr == nil {
 				firstErr = err
@@ -1029,7 +1042,13 @@ func (t *Tenant) announceBags(ctx context.Context, fl *dcs.Flight, p *dcs.Passen
 // OnAccept is the console hook: an agent's acceptance announces bags the
 // same way the wave does.
 func (t *Tenant) OnAccept(ctx context.Context, acc *dcs.Acceptance) {
-	if acc == nil || len(acc.Tags) == 0 || len(acc.Passengers) == 0 {
+	if acc == nil || len(acc.Passengers) == 0 {
+		return
+	}
+	// A passenger whom the agent accepted has a coupon that is checked
+	// in. One who waits for a seat keeps an open coupon.
+	t.couponsAt(ctx, acc.Flight.Key, false, acc.Passengers...)
+	if len(acc.Tags) == 0 {
 		return
 	}
 	if err := t.announceBags(ctx, acc.Flight, acc.Passengers[0], ""); err != nil {
@@ -1039,6 +1058,8 @@ func (t *Tenant) OnAccept(ctx context.Context, acc *dcs.Acceptance) {
 
 // OnOffload is the console hook: an offloaded passenger's bags must come off.
 func (t *Tenant) OnOffload(ctx context.Context, fl *dcs.Flight, p *dcs.Passenger) {
+	// The coupon of a passenger whom the agent took off is open again.
+	t.couponsAt(ctx, fl.Key, false, p)
 	if err := t.announceBags(ctx, fl, p, "DEL"); err != nil {
 		t.log.Debug("bsm del not sent", "err", err)
 	}
@@ -1056,6 +1077,8 @@ func (t *Tenant) CloseCheckIn(ctx context.Context, f world.Flight, day time.Time
 	if err != nil {
 		return err
 	}
+	// The passengers who had waited and have a seat are checked in.
+	t.couponsAt(ctx, key, false, cleared...)
 	for _, p := range cleared {
 		if aerr := t.announceBags(ctx, fl, p, ""); aerr != nil && err == nil {
 			err = aerr
@@ -1092,6 +1115,13 @@ func (t *Tenant) solicit(ctx context.Context, f world.Flight, key dcs.Key, fl *d
 			continue
 		}
 		t.noteDenied(f, v.Volunteer)
+		// The volunteer's coupon is open again, with those of the infants
+		// who came off, and the passenger who has the seat is checked in.
+		changed := append([]*dcs.Passenger{v.Volunteer}, v.With...)
+		if v.Seated != nil {
+			changed = append(changed, v.Seated)
+		}
+		t.couponsAt(ctx, key, false, changed...)
 		if err := t.announceBags(ctx, v.Flight, v.Volunteer, "DEL"); err != nil && firstErr == nil {
 			firstErr = err
 		}
@@ -1126,6 +1156,7 @@ func (t *Tenant) Board(ctx context.Context, f world.Flight, day time.Time, minut
 		return nil
 	}
 	var firstErr error
+	var boarded []*dcs.Passenger
 	for _, p := range fl.Passengers {
 		if p.Status != dcs.StatusAccepted {
 			continue
@@ -1138,10 +1169,18 @@ func (t *Tenant) Board(ctx context.Context, f world.Flight, day time.Time, minut
 		if at < minutesOut {
 			continue
 		}
-		if _, err := t.DCS.Board(ctx, key, p.ID); err != nil && firstErr == nil {
-			firstErr = err
+		on, err := t.DCS.Board(ctx, key, p.ID)
+		if err != nil {
+			if firstErr == nil {
+				firstErr = err
+			}
+			continue
 		}
+		boarded = append(boarded, on)
 	}
+	// The coupons of the passengers of this wave are lifted, with 1 write
+	// for each booking.
+	t.couponsAt(ctx, key, false, boarded...)
 	return firstErr
 }
 
@@ -1361,6 +1400,11 @@ func (t *Tenant) SendClosure(ctx context.Context, cl *dcs.Closure) error {
 		t.carried[fl.Flight+"/"+fl.Date+"/"+fl.Board] = inSeats(fl)
 	}
 	t.groundMu.Unlock()
+
+	// The door is closed and the flight leaves: the coupon of each
+	// passenger on board is flown, and the coupon of a passenger who was
+	// accepted and did not fly is open again.
+	t.doorCoupons(ctx, fl)
 
 	var firstErr error
 	checkIn, loadControl := t.stationAddress(fl.Board, deptCheckIn), t.stationAddress(fl.Board, deptLoad)
@@ -1676,6 +1720,12 @@ type PassengerRow struct {
 	Inbound  string `json:"inbound,omitempty"`
 	SSRs     string `json:"ssrs,omitempty"`
 	Reason   string `json:"reason,omitempty"`
+	// Ticket is the passenger's ticket as the name list gave it. Coupon is
+	// the status of the passenger's coupon for this flight on the
+	// carrier's record of the booking (CouponMeaning). Both are empty for
+	// a passenger with no ticket.
+	Ticket string `json:"ticket,omitempty"`
+	Coupon string `json:"coupon,omitempty"`
 }
 
 // OpsSummary is what the operations desk knows: the callsign it filed
@@ -1763,7 +1813,7 @@ func (t *Tenant) Summarise(flight, board string) (*Summary, bool) {
 		if len(sum.Passengers) < 60 {
 			row := PassengerRow{Name: p.Display(), Class: p.Class, Cabin: p.Compartment, Seat: p.Seat,
 				Status: string(p.Status), Category: string(p.Category), Sequence: p.Sequence,
-				Bags: len(p.Bags), Locator: p.Locator, Reason: p.OffloadReason}
+				Bags: len(p.Bags), Locator: p.Locator, Reason: p.OffloadReason, Ticket: p.Ticket}
 			if p.Onward != nil {
 				row.Onward = p.Onward.Flight + " " + p.Onward.Dest
 				switch {
@@ -1797,6 +1847,7 @@ func (t *Tenant) Summarise(flight, board string) (*Summary, bool) {
 	if len(sum.SSRs) == 0 {
 		sum.SSRs = nil
 	}
+	t.rowCoupons(fl.Key, sum.Passengers)
 	if wf, ok := t.legOf(flight, fl.Board); ok {
 		sum.Ops.Callsign = t.callsign(wf)
 		if typ, ok := icaoTypes[wf.Equipment]; ok {
@@ -1919,6 +1970,9 @@ func (t *Tenant) Substitute(ctx context.Context, f world.Flight, day time.Time) 
 		return "", err
 	}
 	t.overrides.set(f.Carrier, f.Number, f.From, best)
+	// A passenger whom the smaller aircraft has no seat for waits for one,
+	// and is not checked in: the coupon is open again.
+	t.couponsAt(ctx, key, false, ch.Displaced...)
 	t.groundMu.Lock()
 	t.substituted[key] = fmt.Sprintf("%s → %s, %d re-seated, %d denied boarding", ch.From, ch.To, len(ch.Reseated), len(ch.Displaced))
 	t.groundMu.Unlock()
