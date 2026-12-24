@@ -212,7 +212,7 @@ func (p *Plan) Run(ctx context.Context, day time.Time, agents []Agent, airlines 
 				tx := transactionFor(rec, tk, ag, p)
 				k := key{al.Designator, ag.Designator}
 				sold[k] = append(sold[k], tx)
-				if r, ok := refundFor(tx, tk, day); ok {
+				if r, ok := refundFor(rec, tx, tk, day); ok {
 					sold[k] = append(sold[k], r)
 				}
 				if reported[al.Designator] == nil {
@@ -269,7 +269,7 @@ func (p *Plan) Run(ctx context.Context, day time.Time, agents []Agent, airlines 
 				k := key{al.Designator, agent}
 				tx := transactionFor(rec, tk, ag, p)
 				sold[k] = append(sold[k], tx)
-				if r, ok := refundFor(tx, tk, day); ok {
+				if r, ok := refundFor(rec, tx, tk, day); ok {
 					sold[k] = append(sold[k], r)
 				}
 			}
@@ -476,7 +476,7 @@ func (p *Plan) WriteRET(ctx context.Context, day time.Time, ag Agent, airlines [
 			tx := transactionFor(rec, tk, ag, p)
 			tx.Compute()
 			ret.Transactions = append(ret.Transactions, tx)
-			if r, ok := refundFor(tx, tk, day); ok {
+			if r, ok := refundFor(rec, tx, tk, day); ok {
 				r.Compute()
 				ret.Transactions = append(ret.Transactions, r)
 			}
@@ -609,28 +609,95 @@ func transactionFor(rec *pnr.PNR, tk pnr.Ticket, ag Agent, p *Plan) bsp.Transact
 }
 
 // refundFor is the refund transaction a refunded document adds after its
-// sale: the same document with every amount reversed, dated when it was
+// sale: the same document with the amounts reversed, dated when it was
 // refunded, so the commission the agent kept comes back with it. The
 // handbook has refunds reported with negative amounts and the commission
 // recalled positive, which the reversed signs give.
-func refundFor(sale bsp.Transaction, tk pnr.Ticket, day time.Time) (bsp.Transaction, bool) {
-	if !tk.Refunded() || tk.RefundedAt == nil || tk.RefundedAt.After(day.Add(24*time.Hour)) {
+//
+// The refund is of the coupons that were refunded, and of no other. A
+// document whose every coupon was refunded has every amount reversed. A
+// document with 1 leg refunded has that leg's part reversed: the coupon
+// of a leg that the passenger flew, or keeps, is not paid back
+// (refundedPart). Until 24 December 2026 a document with a refund date
+// and no open coupon was reversed whole, with its flown legs.
+func refundFor(rec *pnr.PNR, sale bsp.Transaction, tk pnr.Ticket, day time.Time) (bsp.Transaction, bool) {
+	if tk.RefundedAt == nil || tk.RefundedAt.After(day.Add(24*time.Hour)) {
 		return bsp.Transaction{}, false
 	}
+	num, den := refundedPart(rec, tk)
+	if num == 0 {
+		return bsp.Transaction{}, false
+	}
+	part := func(v int64) int64 { return -(v * num / den) }
 	r := sale
 	r.Code = bsp.TransRefund
 	r.Issued = *tk.RefundedAt
-	r.Fare, r.Total, r.CommissionAmount = -sale.Fare, -sale.Total, 0
+	r.Fare, r.CommissionAmount = part(sale.Fare), 0
+	r.Total = r.Fare
 	r.Taxes = nil
 	for _, t := range sale.Taxes {
-		r.Taxes = append(r.Taxes, bsp.Tax{Code: t.Code, Amount: -t.Amount})
+		r.Taxes = append(r.Taxes, bsp.Tax{Code: t.Code, Amount: part(t.Amount)})
+		r.Total += part(t.Amount)
 	}
 	r.Payments = nil
 	for _, pm := range sale.Payments {
-		r.Payments = append(r.Payments, bsp.Payment{Type: pm.Type, Amount: -pm.Amount})
+		r.Payments = append(r.Payments, bsp.Payment{Type: pm.Type, Amount: part(pm.Amount)})
 	}
 	r.Segments = nil
 	return r, true
+}
+
+// refundedPart is the part of a document's value that its refunded
+// coupons are, as 2 numbers to divide. Where the pricing has the
+// passenger's fare for each flight of the record, the part is the fares of
+// the refunded coupons over the fares of all the coupons. Where it has
+// not, each coupon is an equal part: that is the world's simplification.
+func refundedPart(rec *pnr.PNR, tk pnr.Ticket) (num, den int64) {
+	fares := couponFares(rec, tk)
+	for i, c := range tk.Coupons {
+		v := int64(1)
+		if fares != nil {
+			v = fares[i]
+		}
+		den += v
+		if c.Status == pnr.CouponRefunded {
+			num += v
+		}
+	}
+	return num, den
+}
+
+// couponFares is the passenger's fare for the flight of each coupon of a
+// document. It is nil when the pricing does not have a fare for each
+// flight of the record, and when a coupon is for a flight that the record
+// no longer has: the fares then do not say what each coupon is worth.
+func couponFares(rec *pnr.PNR, tk pnr.Ticket) []int64 {
+	var own []int64
+	if rec.Pricing != nil {
+		for _, pp := range rec.Pricing.Passengers {
+			if pp.Ref == tk.PaxRef {
+				own = pp.Segments
+			}
+		}
+	}
+	air := map[int]int{} // segment reference to its place among the flights
+	for i := range rec.Segments {
+		if rec.Segments[i].Type == pnr.SegmentAir {
+			air[rec.Segments[i].Ref] = len(air)
+		}
+	}
+	if len(own) == 0 || len(own) != len(air) {
+		return nil
+	}
+	out := make([]int64, len(tk.Coupons))
+	for i, c := range tk.Coupons {
+		k, ok := air[c.SegmentRef]
+		if !ok {
+			return nil
+		}
+		out[i] = own[k]
+	}
+	return out
 }
 
 func cabinOf(class string) string {

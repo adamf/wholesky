@@ -250,3 +250,68 @@ func TestPlanRaisesMemosWhereTheCarrierPricesDifferently(t *testing.T) {
 		t.Errorf("memos read back with their related documents: %d", found)
 	}
 }
+
+// A refund of 1 leg of a journey is a refund of that leg's part of the
+// document, and not of the leg that was flown. The document is for LHR to
+// JFK and on to BOS, at 50,000 cents of fare and 5,000 of taxes. The
+// passenger flew the first leg. No door lifted its coupon, so it is open.
+// The second leg was cancelled, and its coupon is refunded.
+//
+// With no fare for each leg in the pricing, the refund is 1 coupon of 2:
+// 25,000 of fare and 2,500 of taxes go back, 27,500 in all. With the legs
+// priced at 30,000 and 20,000 the refund is the 20,000 of the second leg
+// and 2,000 of taxes, 22,000. The first coupon turns to flown and nothing
+// changes. A document with a refund date and no refunded coupon has no
+// refund.
+func TestARefundOfOneLegIsOfThatLeg(t *testing.T) {
+	ctx := context.Background()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	at := day.Add(10 * time.Hour)
+	p := &Plan{BSP: "WSK", Country: "XX", Currency: "USD2", CommissionRate: 100}
+	run := func(change func(rec *pnr.PNR)) (sale, refund *bsp.Transaction) {
+		t.Helper()
+		rec := ticketedRecord("LEG001", "1G", "125", "2400000011", 50000)
+		onward := rec.Segments[0]
+		onward.Ref, onward.FlightNum, onward.Board, onward.Off = 2, "0213", "JFK", "BOS"
+		rec.Segments = append(rec.Segments, onward)
+		rec.Tickets[0].Coupons = []pnr.Coupon{{Number: 1, SegmentRef: 1, Status: pnr.CouponOpen}, {Number: 2, SegmentRef: 2, Status: pnr.CouponRefunded}}
+		rec.Tickets[0].RefundedAt = &at
+		change(rec)
+		agent := store.NewMem()
+		agent.CreatePNR(ctx, rec, nil) //nolint:errcheck
+		sum, err := p.Run(ctx, day, []Agent{{Designator: "1G", Store: agent}}, []Airline{{Designator: "BA", Accounting: "125"}})
+		if err != nil {
+			t.Fatal(err)
+		}
+		st := sum.Statements["BA"]
+		for i := range st.File.Offices[0].Transactions {
+			tx := &st.File.Offices[0].Transactions[i]
+			if tx.Code == bsp.TransRefund {
+				refund = tx
+			} else {
+				sale = tx
+			}
+		}
+		return sale, refund
+	}
+	sale, refund := run(func(*pnr.PNR) {})
+	if sale == nil || refund == nil || sale.Fare != 50000 || sale.Total != 55000 {
+		t.Fatalf("the sale %+v and the refund %+v: want a sale of 50000 with 55000 in all, and a refund", sale, refund)
+	}
+	if refund.Fare != -25000 || refund.Taxes[0].Amount != -2500 || refund.Total != -27500 || refund.Payments[0].Amount != -27500 {
+		t.Errorf("the refund of 1 coupon of 2: fare %d, taxes %d, total %d, paid %d\nwant -25000, -2500, -27500 and -27500", refund.Fare, refund.Taxes[0].Amount, refund.Total, refund.Payments[0].Amount)
+	}
+	_, refund = run(func(rec *pnr.PNR) {
+		rec.Pricing.Passengers = []pnr.PassengerPricing{{Ref: 1, Segments: []int64{30000, 20000}}}
+	})
+	if refund == nil || refund.Fare != -20000 || refund.Taxes[0].Amount != -2000 || refund.Total != -22000 {
+		t.Errorf("the refund of the leg priced at 20000: %+v\nwant a fare of -20000, taxes of -2000 and -22000 in all", refund)
+	}
+	_, refund = run(func(rec *pnr.PNR) { rec.Tickets[0].Coupons[0].Status = pnr.CouponFlown })
+	if refund == nil || refund.Fare != -25000 || refund.Total != -27500 {
+		t.Errorf("with the first coupon flown: %+v\nwant the same refund of -25000 and -27500", refund)
+	}
+	if _, refund = run(func(rec *pnr.PNR) { rec.Tickets[0].Coupons[1].Status = pnr.CouponOpen }); refund != nil {
+		t.Errorf("a document with no refunded coupon has the refund %+v", refund)
+	}
+}
