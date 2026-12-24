@@ -221,11 +221,23 @@ func TestACrewKeepsItsAircraftOnTheExtension(t *testing.T) {
 // its aircraft. Operations cancel UA22, and the crew of N2 is with N2 at
 // Chicago. It is asked to fly N2 empty to Minneapolis at 1500. The roster
 // finds it over a limit with the ferry, and a reserve of duty 1 of N2
-// takes the ferry, 90 minutes later. The ferry leaves. At 1700 the line of
-// N2 is worked again: the roster is told that 1 callout of duty 1 of N2
-// stands.
+// takes the ferry, 90 minutes later. The ferry leaves at 1630 and lands at
+// 1730. At 1700 the line of N2 is worked again: the roster is told that 1
+// callout of duty 1 of N2 stands.
+//
+// N2 has a third leg here, UA24 MSP-ORD 1800-1915, which is a leg of duty
+// 1 of N2 again. The reserve is at Minneapolis with N2, which turns in 30
+// minutes, and flies UA24 on time: so it is at 1700 too, when the ferry
+// has left.
 func TestAFerryOfACrewThatKeptItsAircraft(t *testing.T) {
 	m := crewWorld("DEN")
+	m.Flights = append(m.Flights, leg738("0024", "MSP", "ORD", 18*60, 19*60+15, "N2"))
+	third := func(when string, p *Plan) {
+		t.Helper()
+		if a := fates(p, m)["24"]; a.Cancelled || a.DepDelay != 0 || a.Reserve || a.Duty != 1 || a.DutyTail != "" {
+			t.Errorf("%s: UA24 leaves on time in duty 1 of N2, with the crew that flew the ferry: %+v", when, a)
+		}
+	}
 	s := &crewStaff{illegal: func(d DutyRef) bool {
 		for _, l := range d.Duty.Legs {
 			if l.Flight == "UA9001" && d.Relief == 0 {
@@ -245,11 +257,13 @@ func TestAFerryOfACrewThatKeptItsAircraft(t *testing.T) {
 	if got := s.last(t); got.d.ID() != "UA/N2/1" || got.at != "ORD" {
 		t.Errorf("the reserve was asked for %s at %s, want duty 1 of N2 at Chicago", got.d.ID(), got.at)
 	}
+	third("as the ferry is added", p)
 	s.kept = nil
 	p.Replan(m, "UA", "N2", 17*60)
 	if got := s.kept["UA/N2/1"]; len(got) != 1 || got[0] != 1 {
 		t.Errorf("the line of N2 told the roster that %v callouts of duty 1 of N2 stand, want 1", got)
 	}
+	third("at 1700", p)
 	if got := p.Ferries("UA"); len(got) != 1 || got[0].Failed != "" || !got[0].Reserve || got[0].Out != 16*60+30 {
 		t.Errorf("the ferry that left is %+v", got)
 	}

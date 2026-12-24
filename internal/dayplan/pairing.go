@@ -754,9 +754,11 @@ func (p *Plan) keep(visit *dutyRun, f world.Flight, pf *Flight, wants, free bool
 	case left:
 		// It left with the crew that it left with.
 	case gone(visit.mate, mate, now):
-		// The other leg of the pair has left, and this leg follows it.
+		// The other leg of the pair has left, and this leg follows it. The
+		// 2 legs agreed when that leg left: where the crews changed as
+		// scheduled there, this leg has no crew that kept its aircraft.
 		p.says(Key(visit.mate), wants, free)
-		if pf.Kept = ""; mate.Kept != "" {
+		if mate.Kept != "" {
 			pf.Kept = KeptOther
 			if wants {
 				pf.Kept = cause
