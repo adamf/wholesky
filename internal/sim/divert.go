@@ -182,7 +182,11 @@ func (w seatWorld) onBoard(f world.Flight) int {
 func (w seatWorld) diversions(code string, pos float64) []airline.Diversion {
 	out := []airline.Diversion{}
 	for _, f := range w.s.Flights[code] {
-		if d := w.s.diversionOf(f, w.s.fate.Of(f), w.onBoard(f), pos); d != nil {
+		fate := w.s.fate.Of(f)
+		if fate.Divert == "" {
+			continue
+		}
+		if d := w.s.diversionOf(f, fate, w.onBoard(f), pos); d != nil {
 			out = append(out, *d)
 		}
 	}

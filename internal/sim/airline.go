@@ -242,7 +242,11 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 			st.RunwayWait, st.GateHold = max(fate.Queue, 0), fate.Hold
 		}
 		st.NightHold, st.NightAt, st.Divert = fate.Curfew, fate.CurfewAt, fate.Divert
-		st.Diversion = w.s.diversionOf(f, fate, w.onBoard(f), pos)
+		if fate.Divert != "" {
+			// The passengers on board are read only for a flight that
+			// lands at another airport: the board has thousands of flights.
+			st.Diversion = w.s.diversionOf(f, fate, w.onBoard(f), pos)
+		}
 		if w.s.Workforce != nil && fate.Duty > 0 {
 			// The duty has the name of the aircraft of its first leg, which
 			// is another aircraft when the crew has changed.
