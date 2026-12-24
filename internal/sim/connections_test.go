@@ -487,8 +487,9 @@ func TestADepartureWaitsForItsConnections(t *testing.T) {
 	if a := s.fate.Of(f); a.DepDelay != h || a.Own != h || a.ArrDelay != h {
 		t.Errorf("the plan after the wait: %+v, want %d minutes late by the flight's own delay", a, h)
 	}
-	if _, retimed, _, _ := tn.DayNotes(f, day); !strings.Contains(retimed, "ASM TIM") || !strings.Contains(retimed, fmt.Sprintf("(+%d)", h)) {
-		t.Errorf("distribution was told %q, want an ASM TIM of %d minutes", retimed, h)
+	// A wait of 19 minutes is learned at the gate.
+	if _, retimed, _, _ := tn.DayNotes(f, day); retimed != "" {
+		t.Errorf("distribution was told %q of a wait of %d minutes, want nothing", retimed, h)
 	}
 
 	// Up to the minute at which the timetable has the counter closed. The
@@ -545,6 +546,25 @@ func TestADepartureWaitsForItsConnections(t *testing.T) {
 	}
 	if d := v.(nocView).Day; d.Waited != 1 || d.WaitMin != h || d.Connected != pick.Saved {
 		t.Errorf("the operations centre counts %d departures that waited %d minutes for %d passengers; want 1, %d and %d", d.Waited, d.WaitMin, d.Connected, h, pick.Saved)
+	}
+	// Distribution is told of a flight that is 46 minutes late or more
+	// with its wait: one that was 40 minutes late and waits 10 more.
+	var slow world.Flight
+	for _, g := range s.Flights[f.Carrier] {
+		if g.DepMin > T+180 && g.Marketing == "" && !s.fate.Of(g).Cancelled && s.fate.Of(g).DepDelay == 0 {
+			slow = g
+			break
+		}
+	}
+	if slow.Number == "" {
+		t.Fatal("the carrier has no later flight on time")
+	}
+	s.fate.Update(slow, func(pf *dayplan.Flight) { pf.DepDelay, pf.ArrDelay, pf.Own = 40, 40, 40 })
+	if _, err := s.applyWait(ctx, tn, slow, day, 50, 1); err != nil {
+		t.Fatal(err)
+	}
+	if _, retimed, _, _ := tn.DayNotes(slow, day); !strings.Contains(retimed, "ASM TIM") || !strings.Contains(retimed, "(+50)") {
+		t.Errorf("distribution was told %q of a flight that is 50 minutes late with its wait, want an ASM TIM", retimed)
 	}
 	// The count is a day's, and so is the wait. The next day's flight
 	// follows the timetable.

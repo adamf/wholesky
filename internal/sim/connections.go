@@ -418,15 +418,22 @@ func (s *Sim) applyWait(ctx context.Context, t *host.Tenant, f world.Flight, day
 		return "", err
 	}
 	fate := s.fate.Of(f)
-	// The carrier sends 1 schedule message for a flight in a day. A flight
-	// whose delay was announced 2 hours before keeps those times in
+	// A wait is a delay of minutes, and the passengers learn of it at the
+	// gate. Distribution is told, as of any delay, when the flight is then
+	// 46 minutes late or more: a schedule message for each wait moved the
+	// sold segments of 177 flights a day for 8 minutes each. The carrier
+	// sends 1 schedule message for a flight in a day, and a flight whose
+	// delay was announced 2 hours before keeps those times in
 	// distribution.
-	told := "ASM TIM to distribution"
-	if _, before, _, _ := t.DayNotes(f, day); before != "" {
-		told = "distribution keeps the delay that was announced before"
-	}
-	if err := t.Retime(ctx, f, day, fate.DepDelay, fate.ArrDelay); err != nil {
-		s.log.Debug("wait not announced", "flight", f.Carrier+f.Number, "err", err)
+	told := "the passengers learn of it at the gate"
+	if fate.DepDelay >= announceFrom {
+		told = "ASM TIM to distribution"
+		if _, before, _, _ := t.DayNotes(f, day); before != "" {
+			told = "distribution keeps the delay that was announced before"
+		}
+		if err := t.Retime(ctx, f, day, fate.DepDelay, fate.ArrDelay); err != nil {
+			s.log.Debug("wait not announced", "flight", f.Carrier+f.Number, "err", err)
+		}
 	}
 	return fmt.Sprintf("%s waits %d minutes for %d connecting passengers and leaves at %s: %s, and the counter and the door follow", flightName(f), minutes, saved, hhmm(f.DepMin+fate.DepDelay), told), nil
 }

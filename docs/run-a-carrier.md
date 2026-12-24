@@ -139,9 +139,10 @@ passengers. The default is the autopilot's choice. The decision closes 2
 minutes before the counter's last wave, and the simulator then applies
 the default.
 
-A wait is a retime. The day's plan has the new time as the flight's own
-delay, the carrier sends ASM TIM, and the plan works the aircraft's later
-legs again. The ground events of the flight that are still to come move
+A wait is a delay of the flight's own. The day's plan has the new time,
+and it works the aircraft's later legs again. The passengers learn of a
+wait at the gate. The carrier sends ASM TIM, as for any delay, when the
+flight is then 46 minutes late or more. The ground events of the flight that are still to come move
 by the wait: the counter's waves and its close, boarding, the bag report
 and the door. The counter's last wave accepts the passengers that the
 flight waits for, and the carrier's count of missed connections does not

@@ -2834,6 +2834,11 @@ type groundEvent struct {
 // groundEvents is the timetable every departure follows. Check-in opens
 // three hours out and closes at forty-five minutes; boarding runs from
 // thirty; the door closes at ten.
+// announceFrom is the delay, in minutes, from which a carrier tells
+// distribution of it with a schedule message. A shorter delay is learned
+// at the airport.
+const announceFrom = 46
+
 var groundEvents = []groundEvent{
 	{180, "pnl", func(ctx context.Context, s *Sim, t *host.Tenant, f world.Flight, day time.Time) error {
 		return t.SendPNL(ctx, f, day)
@@ -2865,7 +2870,7 @@ var groundEvents = []groundEvent{
 		// start; the carrier learns it about two hours out, and announces
 		// the ones long enough to matter: forty-six minutes and up.
 		dep, arr := s.flightDelays(f, day)
-		if dep < 46 {
+		if dep < announceFrom {
 			return nil
 		}
 		if !s.askRetime(ctx, f, dep, arr) {
