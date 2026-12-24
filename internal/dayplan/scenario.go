@@ -360,6 +360,9 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	p.checks, p.night, p.maint = fresh.checks, fresh.night, fresh.maint
 	p.gr, p.dirty, p.noAirports, p.nights = fresh.gr, false, fresh.noAirports, fresh.nights
 	p.hand, p.seen, p.stale = fresh.hand, fresh.seen, fresh.stale
+	// The counts of the times that the plan gave up are of the plan from
+	// its first day.
 	p.forced, p.followDrops = fresh.forced, p.followDrops+fresh.followDrops
+	p.surfaceAgain, p.surfaceDrops = p.surfaceAgain+fresh.surfaceAgain, p.surfaceDrops+fresh.surfaceDrops
 	p.mu.Unlock()
 }

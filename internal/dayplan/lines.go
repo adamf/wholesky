@@ -1018,12 +1018,12 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	// crews of the pair can each keep its aircraft: see keep. settle
 	// decides it, with what this line says of the leg: whether the leg
 	// wants the crew that came in on its aircraft, and whether it is free.
+	// Each way through the leg settles it 1 time.
 	pair := k == dr.lo && dr.part > 0
 	settle := func(wants, free bool, cause string) {
 		if !pair {
 			return
 		}
-		pair = false
 		if kept := p.keep(dr, f, pf, wants, free, cause, ev.left, now, runs); kept != nil {
 			take(kept)
 		}

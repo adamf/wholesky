@@ -79,6 +79,11 @@ func TestAFlightThatTheDayPushesIntoTheNightCannotTakeOff(t *testing.T) {
 	if _, _, sum := p.Picture(); sum.Night != 1 || sum.Cancelled != 1 {
 		t.Errorf("1 flight is stopped and cancelled: %+v", sum)
 	}
+	// The airports cancelled the flight that they worked, and do not begin
+	// again for it.
+	if again, gaveUp := p.SurfacePasses(); again != 0 || gaveUp != 0 {
+		t.Errorf("the airports began again %d times and gave up %d times, want 0 and 0", again, gaveUp)
+	}
 	// The seat holds it.
 	p.Update(m.Flights[0], func(pf *Flight) { pf.CurfewChoice = CurfewHold })
 	changed := p.Surface(m, -1)

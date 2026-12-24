@@ -433,15 +433,17 @@ type Handoff struct {
 	Legs, Block int
 	// Extra is the ferries that the present crew has flown.
 	Extra []HandLeg
-	// Wants and Free are what the line that writes the handoff says of
+	// Wants and Held are what the line that writes the handoff says of
 	// its own leg of the pair: the next leg of the aircraft that this crew
 	// came in on, which another crew was to take. Wants says that crew is
 	// absent or more than ReserveCall minutes late for the leg, and this
-	// crew can fly it. Free says the leg needs no crew from the other
-	// aircraft: this crew can fly it, or it does not fly. Each is from the
-	// line's own state and from the handoff that it reads, and not from
-	// what the other line says. See keep.
-	Wants, Free bool
+	// crew can fly it. Held says the leg is not free. A leg is free when
+	// it needs no crew from the other aircraft: this crew can fly it, or
+	// it does not fly. Each is from the line's own state and from the
+	// handoff that it reads, and not from what the other line says. See
+	// keep. Before the line has worked the leg, neither is set: the leg is
+	// as scheduled, nobody is late for it, and it is free.
+	Wants, Held bool
 }
 
 // HandLeg is one ferry in a Handoff.
@@ -465,7 +467,7 @@ func (h Handoff) same(o Handoff) bool {
 }
 
 // agrees says 2 handoffs say the same of the line's own leg of the pair.
-func (h Handoff) agrees(o Handoff) bool { return h.Wants == o.Wants && h.Free == o.Free }
+func (h Handoff) agrees(o Handoff) bool { return h.Wants == o.Wants && h.Held == o.Held }
 
 func (p *Plan) minute(t time.Time) int { return int(t.Sub(p.Day) / time.Minute) }
 
@@ -473,9 +475,7 @@ func (p *Plan) minute(t time.Time) int { return int(t.Sub(p.Day) / time.Minute) 
 // each leg before the change flies at its scheduled time. hi is the place
 // in the duty of the first leg on the other aircraft.
 func (p *Plan) planned(d *crewDuty, hi int) Handoff {
-	// As scheduled, the crew that came in on the other aircraft can fly
-	// that aircraft's next leg, and nobody is late for it.
-	h := Handoff{In: p.crewIn(d.legs[hi-1].ArrMin, d.legs[hi]), Report: d.legs[0].DepMin - int(ReportLead/time.Minute), Legs: hi, Free: true}
+	h := Handoff{In: p.crewIn(d.legs[hi-1].ArrMin, d.legs[hi]), Report: d.legs[0].DepMin - int(ReportLead/time.Minute), Legs: hi}
 	for _, f := range d.legs[:hi] {
 		h.Block += f.ArrMin - f.DepMin
 	}
@@ -543,9 +543,8 @@ func (p *Plan) handOff(dr *dutyRun, f world.Flight, pf *Flight) {
 	// what this line last said, and the 2 lines come to 1 answer. With
 	// no word yet, the leg is as scheduled: nobody is late for it, and it
 	// is free.
-	h.Free = true
 	if old, ok := p.hand[key]; ok {
-		h.Wants, h.Free = old.Wants, old.Free
+		h.Wants, h.Held = old.Wants, old.Held
 	}
 	p.hand[key] = h
 	if s, ok := p.seen[key]; !ok || !s.same(h) {
@@ -556,12 +555,10 @@ func (p *Plan) handOff(dr *dutyRun, f world.Flight, pf *Flight) {
 // says writes what a line says of its own leg of a pair, in the handoff
 // that it wrote for the mate of that leg: see Handoff.Wants. The line of
 // the mate is worked again when it was last worked with another answer.
+// The line wrote that handoff in this pass, at the leg before this one.
 func (p *Plan) says(mate string, wants, free bool) {
-	h, ok := p.hand[mate]
-	if !ok || (h.Wants == wants && h.Free == free) {
-		return
-	}
-	h.Wants, h.Free = wants, free
+	h := p.hand[mate]
+	h.Wants, h.Held = wants, !free
 	p.hand[mate] = h
 	if s, ok := p.seen[mate]; !ok || !s.same(h) {
 		p.stale[mate] = true
@@ -586,7 +583,7 @@ func (p *Plan) join(dr *dutyRun) {
 		delete(p.seen, key)
 	}
 	dr.start, dr.relief, dr.report, dr.stuck, dr.in = h.Start, h.Relief, p.at(h.Report), h.Stuck, h.In
-	dr.mateWants, dr.mateFree = h.Wants, h.Free
+	dr.mateWants, dr.mateFree = h.Wants, !h.Held
 	dr.extra = nil
 	for _, l := range h.Extra {
 		dr.extra = append(dr.extra, crew.Leg{Flight: l.Flight, Depart: p.at(l.Dep), Arrive: p.at(l.Arr)})
@@ -779,7 +776,7 @@ func (p *Plan) keep(visit *dutyRun, f world.Flight, pf *Flight, wants, free bool
 	}
 	hr, kd := visit.home, visit.ownDuty
 	kr := &dutyRun{line: hr.line, tail: hr.tail, duty: kd, legs: kd.legs, d: cutDuty{idx: kd.idx}, n: hr.n,
-		part: keptPart, lo: hr.lo, hi: len(kd.legs), in: -1, k: hr.hi - 1, joined: true,
+		part: keptPart, lo: hr.lo, hi: len(kd.legs), in: -1, k: hr.hi - 1,
 		start: hr.start, relief: hr.relief, report: hr.report, stuck: hr.stuck, staffed: hr.staffed, why: hr.why,
 		extra: append([]crew.Leg(nil), hr.extra...)}
 	visit.over = kr
@@ -814,11 +811,12 @@ func (p *Plan) crewConnect(dr *dutyRun, f world.Flight, a *acRun) int {
 }
 
 // maxFollow is the most times that 1 line is worked again for its crews in
-// 1 call of follow. A change passes from a line to the lines of later legs
-// only, so the lines come to an end. The limit is there so that no fault
-// in a rule can keep follow from its end. FollowDrops counts the times
-// that it was reached.
-const maxFollow = 32
+// 1 call of follow. A change passes from a line to the lines of later
+// legs, and to the other line of a pair, which is then worked with it: the
+// lines come to an end. The limit is there so that no fault in a rule can
+// keep follow from its end. FollowDrops counts the times that it was
+// reached. A test sets the limit.
+var maxFollow = 32
 
 // union is the lines of 2 lists, each once, in order.
 func union(a, b []string) []string {
@@ -907,11 +905,10 @@ func (p *Plan) follow(m *world.Manifest, now int, note func(lines []string)) {
 			// take back the other's callout and have the other worked
 			// again, with no end. A line that was worked before the other
 			// line had said anything was worked with the crews as
-			// scheduled.
-			if !read {
-				s = Handoff{Free: true}
-			}
-			if ref.k > 0 && (forced || !s.agrees(p.hand[key])) {
+			// scheduled, which is what a handoff with nothing said has. The
+			// leg of the list is the first leg of a crew on its second
+			// aircraft, so the duty has a leg before it.
+			if forced || !s.agrees(p.hand[key]) {
 				group = union(group, p.group(ref.d.on[ref.k-1]))
 			}
 			if note != nil {

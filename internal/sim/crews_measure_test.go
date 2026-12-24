@@ -3,6 +3,7 @@ package sim
 import (
 	"encoding/json"
 	"os"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -92,6 +93,58 @@ func TestWhatTheCrewsThatChangeAircraftDoToADayOnAWorld(t *testing.T) {
 			crew, away, tooLate, noAircraft, other, sum)
 	}
 	count()
+	// The 2 legs of a change of aircraft are the next legs of the 2
+	// aircraft. The 2 lines agree at each change: each crew kept its
+	// aircraft, or neither did, and a leg whose crew kept its aircraft is
+	// in the duty of that aircraft.
+	byTail := map[string][]world.Flight{}
+	for _, f := range m.Flights {
+		if f.Tail != "" {
+			byTail[f.Carrier+"/"+f.Tail] = append(byTail[f.Carrier+"/"+f.Tail], f)
+		}
+	}
+	after := map[string]world.Flight{}
+	for _, legs := range byTail {
+		sort.SliceStable(legs, func(i, j int) bool { return legs[i].DepMin < legs[j].DepMin })
+		for i := 1; i < len(legs); i++ {
+			after[dayplan.Key(legs[i-1])] = legs[i]
+		}
+	}
+	agree := func(when string) {
+		legs, alone, differ, misnamed := 0, 0, 0, 0
+		kept := map[string]int{}
+		for _, f := range m.Flights {
+			from, ok := p.CrewChange(&m, f)
+			if !ok {
+				continue
+			}
+			legs++
+			mate := after[dayplan.Key(from)]
+			back, is := p.CrewChange(&m, mate)
+			if !is || dayplan.Key(after[dayplan.Key(back)]) != dayplan.Key(f) {
+				alone++
+				continue
+			}
+			a, b := p.Of(f), p.Of(mate)
+			if (a.Kept != "") != (b.Kept != "") {
+				if differ++; differ <= 3 {
+					t.Logf("      %s has %q and %s has %q", dayplan.Key(f), a.Kept, dayplan.Key(mate), b.Kept)
+				}
+			}
+			if (a.Kept != "") != (a.DutyTail == "") {
+				misnamed++
+			}
+			if a.Kept != "" && !a.Cancelled {
+				kept[a.Kept]++
+			}
+		}
+		t.Logf("    %s: %d legs are 1 of the 2 legs of a change; %d fly with a crew that kept its aircraft (the crew that was to come absent %d, late %d, the cause at the other leg %d)",
+			when, legs, kept[dayplan.KeptAbsent]+kept[dayplan.KeptLate]+kept[dayplan.KeptOther], kept[dayplan.KeptAbsent], kept[dayplan.KeptLate], kept[dayplan.KeptOther])
+		if alone != 0 || differ != 0 || misnamed != 0 {
+			t.Errorf("%s: %d legs of a change have no other leg, at %d the 2 lines do not agree, and %d are in the duty of the wrong aircraft", when, alone, differ, misnamed)
+		}
+	}
+	agree("the day as built")
 	was := map[string]dayplan.Flight{}
 	for _, f := range m.Flights {
 		was[dayplan.Key(f)] = p.Of(f)
@@ -127,7 +180,8 @@ func TestWhatTheCrewsThatChangeAircraftDoToADayOnAWorld(t *testing.T) {
 	differ := 0
 	for _, f := range m.Flights {
 		a, b := was[dayplan.Key(f)], p.Of(f)
-		if a.DepDelay != b.DepDelay || a.ArrDelay != b.ArrDelay || a.Cancelled != b.Cancelled || a.Reserve != b.Reserve || a.Reason != b.Reason || a.LateCrew != b.LateCrew {
+		if a.DepDelay != b.DepDelay || a.ArrDelay != b.ArrDelay || a.Cancelled != b.Cancelled || a.Reserve != b.Reserve || a.Reason != b.Reason || a.LateCrew != b.LateCrew ||
+			a.Kept != b.Kept || a.Duty != b.Duty || a.DutyTail != b.DutyTail {
 			differ++
 		}
 	}
@@ -135,6 +189,7 @@ func TestWhatTheCrewsThatChangeAircraftDoToADayOnAWorld(t *testing.T) {
 		t.Errorf("%d flights are not as they were", differ)
 	}
 	count()
+	agree("the day worked again")
 	// A line that the plan gave up does not agree with the line of a crew
 	// that it shares.
 	if n := p.FollowDrops(); n != 0 {

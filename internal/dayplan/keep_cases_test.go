@@ -119,11 +119,23 @@ func TestTheHoldOfANightRuleIsNotInWhatALegSays(t *testing.T) {
 		last := d.Duty.Legs[len(d.Duty.Legs)-1]
 		return overWith("UA/N2/1", "UA22/ORD")(d) && last.Depart.Sub(testDay).Minutes() > 11*60+45
 	}}
-	if first := hold(BuildWith(m, testDay, late, Options{Calm: true, NoAirports: true, Staff: s})); first.Kept != KeptLate || !first.Reserve || first.DepDelay != 130 {
+	p := BuildWith(m, testDay, late, Options{Calm: true, NoAirports: true, Staff: s})
+	if first := hold(p); first.Kept != KeptLate || !first.Reserve || first.DepDelay != 130 {
 		t.Errorf("a reserve takes UA22 90 minutes after the hold: %+v", first)
 	}
 	if got := s.last(t); got.d.ID() != "UA/N2/1" || got.d.Whole {
 		t.Errorf("the reserve was asked for %s, whole %v: want the members of duty 1 of N2 who cannot fly", got.d.ID(), got.d.Whole)
+	}
+	// UA22 is then to leave at 1355. N1 turns in 30 minutes, and UA12
+	// leaves at 1340, before it. At 1345 the line of N2 is worked again.
+	// UA22 follows the leg that has left, and the cause is still its own:
+	// the crew that was to come is late.
+	if !p.Depart(m.Flights[1], 13*60+40) {
+		t.Fatal("the plan did not let UA12 leave at 1340")
+	}
+	p.Replan(m, "UA", "N2", 13*60+45)
+	if first, last := pairOf(t, p, m); first.Kept != KeptLate || !first.Reserve || first.DepDelay != 130 || last.Kept != KeptOther || !last.Left {
+		t.Errorf("UA22 keeps its cause when UA12 has left: UA22 %+v, UA12 %+v", first, last)
 	}
 }
 
@@ -390,7 +402,8 @@ func TestTheAirportsBeginAgainWhenALegHasAnotherTime(t *testing.T) {
 	}
 	m.Flights[0].From, m.Flights[0].DepMin, m.Flights[0].BlockMin = "MKE", 9*60+15, 45
 	m.Flights = append([]world.Flight{other("0001", "MKE", "MSP", 9*60+15, "Z1"), other("0002", "ORD", "MSP", 13*60+13, "Z2")}, m.Flights...)
-	p := BuildWith(m, testDay, delays(map[string][2]int{"0011": {156, 156}}), Options{Calm: true})
+	late := delays(map[string][2]int{"0011": {156, 156}})
+	p := BuildWith(m, testDay, late, Options{Calm: true})
 	got := fates(p, m)
 	if a := got["11"]; a.Queue != -3 || a.DepDelay != 156 || a.ArrDelay != 153 {
 		t.Fatalf("UA11 waits 3 minutes less than its schedule has, and lands 153 minutes late: %+v", a)
@@ -407,6 +420,12 @@ func TestTheAirportsBeginAgainWhenALegHasAnotherTime(t *testing.T) {
 	}
 	if now := fates(p, m)["22"]; now != got["22"] {
 		t.Errorf("UA22 was %+v and is %+v", got["22"], now)
+	}
+	// The count is of the plan from its first day. The next day is the
+	// same day, and the airports begin again 1 time more.
+	p.Rebuild(m, late)
+	if again, gaveUp := p.SurfacePasses(); again != 2 || gaveUp != 0 {
+		t.Errorf("after the next day the airports began again %d times and gave up %d times, want 2 and 0", again, gaveUp)
 	}
 }
 
@@ -608,5 +627,166 @@ func TestALegOfADutyWithNoCrewDoesNotFlyOnAKeptAircraft(t *testing.T) {
 		if d.ID() == "UA/N1/1" {
 			t.Errorf("the roster was told the legs of duty 1 of N1, which has no crew: %v", d.Keys)
 		}
+	}
+}
+
+// ferryWorld is a world of the crews in which the crew of N1 can fly a
+// ferry before it comes to Chicago, with the hub at Seattle: no reserve
+// answers at a station of these flights.
+//
+//	N1: UA11 ORD-MKE 0800-0845, UA13 MKE-ORD 0915-1000, and the legs later
+//	N2: UA21 LGA-ORD 0900-1100, UA22 ORD-MSP 1145-1300
+//
+// The crew of N1 flies UA11 and UA13 and takes UA22. The crew of N2 flies
+// UA21 and takes the later legs of N1.
+//
+// ferried is the day of the tests on it. Operations cancel UA11 and UA21.
+// The crew of N1 is with N1 at Chicago, and flies it empty to Milwaukee at
+// 0805, 100 minutes. N1 turns in 30 minutes: UA13 leaves at 1015 and lands
+// at 1100. The crew of N2 is at New York, and N2 with it. UA22 has no
+// aircraft, and is free. Nobody comes for the next leg of N1.
+func ferryWorld(later ...world.Flight) *world.Manifest {
+	m := crewWorld("SEA")
+	n2 := append([]world.Flight(nil), m.Flights[2:]...)
+	m.Flights = append([]world.Flight{
+		leg738("0011", "ORD", "MKE", 8*60, 8*60+45, "N1"),
+		leg738("0013", "MKE", "ORD", 9*60+15, 10*60, "N1"),
+	}, later...)
+	m.Flights = append(m.Flights, n2...)
+	return m
+}
+
+func ferried(t *testing.T, m *world.Manifest) map[string]Flight {
+	t.Helper()
+	cancel := map[string]string{}
+	for _, n := range []string{"UA0011", "UA0021"} {
+		cancel[Key(flightOf(t, m, n))] = "cancelled by operations"
+	}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true, Cancel: cancel})
+	fe, _ := p.AddFerry(m, Ferry{Carrier: "UA", Aircraft: "N1", From: "ORD", To: "MKE", Dep: 8*60 + 5, Block: 100}, -1)
+	if fe.Failed != "" || fe.Reserve || fe.Out != 8*60+5 || fe.In != 9*60+45 {
+		t.Fatalf("the crew of N1 flies the ferry from 0805 to 0945: %+v", fe)
+	}
+	got := fates(p, m)
+	if a := got["13"]; a.Cancelled || a.LateAircraft != 60 || a.ArrDelay != 60 {
+		t.Fatalf("UA13 leaves at 1015 and lands at 1100: %+v", a)
+	}
+	if a := got["22"]; a.Reason != "no aircraft: N2 is at LGA" {
+		t.Fatalf("UA22 has no aircraft: %+v", a)
+	}
+	return got
+}
+
+// A ferry that a crew flew is in the check of the leg that the crew would
+// keep its aircraft for. A crew that reports at 0700 flies 9 hours at the
+// most (Table A of 14 CFR Part 117).
+//
+// UA12 is ORD-DEN 1200-1850, 410 minutes. The crew of N1 has flown the
+// ferry and UA13, 145 minutes. With UA12 it would fly 555 minutes: it
+// cannot keep N1. UA12 does not want it, and is cancelled, because its
+// crew is at New York. Without the ferry the crew would fly 455 minutes.
+func TestAFerryIsInTheCheckOfACrewThatWouldKeepItsAircraft(t *testing.T) {
+	got := ferried(t, ferryWorld(leg738("0012", "ORD", "DEN", 12*60, 18*60+50, "N1")))
+	if a := got["12"]; a.Kept != "" || !a.ForCrew() || a.Reason != "crew: the crew is at LGA" {
+		t.Errorf("the crew of N1 cannot keep N1, and UA12 is cancelled for its crew at New York: %+v", a)
+	}
+}
+
+// A crew that keeps its aircraft has the ferry that it flew in its duty.
+//
+// UA12 is ORD-DEN 1200-1520, 200 minutes, and UA14 is DEN-ORD 1600-1930,
+// 210 minutes. The crew of N1 has flown the ferry and UA13, 145 minutes.
+// With UA12 it flies 345 minutes: it keeps N1, and UA12 leaves on time.
+// With UA14 it would fly 555 minutes, more than 9 hours: UA14 is cancelled
+// for the limit. Without the ferry the crew would fly 455 minutes.
+func TestACrewThatKeepsItsAircraftHasTheFerryThatItFlew(t *testing.T) {
+	got := ferried(t, ferryWorld(leg738("0012", "ORD", "DEN", 12*60, 15*60+20, "N1"), leg738("0014", "DEN", "ORD", 16*60, 19*60+30, "N1")))
+	if a := got["12"]; a.Kept != KeptAbsent || a.Cancelled || a.DepDelay != 0 || a.DutyTail != "" {
+		t.Errorf("UA12 leaves on time with the crew that came in on N1: %+v", a)
+	}
+	if a := got["14"]; !a.ForCrew() || !strings.HasPrefix(a.Reason, "crew duty limit: ") {
+		t.Errorf("UA14 is cancelled for the limit of the crew of N1: %+v", a)
+	}
+}
+
+// A crew that keeps its aircraft is where it is. Operations cancel UA11,
+// and the crew of N1 is at Boston with N1. The crew of N2 keeps N2, and
+// UA12 and UA14 are legs of duty 1 of N1 again. UA12 has no aircraft.
+//
+// N3 lands at Denver at 1400, and a swap gives it UA14, DEN-ORD 1600-1800,
+// in place of N1. UA14 then has an aircraft. Its crew is at Boston, no
+// reserve answers at Denver, and UA14 is cancelled for crew.
+func TestACrewThatKeptItsAircraftIsWhereItIs(t *testing.T) {
+	m := crewWorld("SEA")
+	m.Flights = append(m.Flights, leg738("0014", "DEN", "ORD", 16*60, 18*60, "N1"), leg738("0031", "SEA", "DEN", 11*60, 14*60, "N3"))
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true, Cancel: map[string]string{Key(m.Flights[0]): "cancelled by operations"}})
+	if _, err := p.SwapFrom(m, "UA", "N1", "N3", -1, 15*60+30); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Aircraft(flightOf(t, m, "UA0014")); got != "N3" {
+		t.Fatalf("UA14 has the aircraft %s, want N3", got)
+	}
+	first, last := pairOf(t, p, m)
+	if first.Kept != KeptAbsent || first.Cancelled || first.DepDelay != 0 {
+		t.Errorf("UA22 leaves on time with the crew that came in on N2: %+v", first)
+	}
+	if last.Kept != KeptOther || last.Reason != "no aircraft: N1 is at BOS" {
+		t.Errorf("UA12 has no aircraft: %+v", last)
+	}
+	if a := fates(p, m)["14"]; !a.ForCrew() || a.Reason != "crew: the crew is at BOS" || a.DutyTail != "" {
+		t.Errorf("UA14 is a leg of duty 1 of N1, and is cancelled for its crew at Boston: %+v", a)
+	}
+}
+
+// The airports that cannot begin again say so. This is the day on which
+// UA22 has another time than the time at which the airports worked it
+// (TestTheAirportsBeginAgainWhenALegHasAnotherTime), with no pass after
+// the first.
+func TestTheAirportsSayThatTheyGaveUp(t *testing.T) {
+	defer func(n int) { maxPasses = n }(maxPasses)
+	maxPasses = 0
+	m := crewWorld("DEN")
+	m.Carriers = append(m.Carriers, world.Carrier{Designator: "ZZ", Hub: "MKE"})
+	other := func(n, from, to string, dep int, tail string) world.Flight {
+		return world.Flight{Carrier: "ZZ", Number: n, From: from, To: to, DepMin: dep, ArrMin: dep + 120, BlockMin: 120, Tail: tail, Equipment: "320"}
+	}
+	m.Flights[0].From, m.Flights[0].DepMin, m.Flights[0].BlockMin = "MKE", 9*60+15, 45
+	m.Flights = append([]world.Flight{other("0001", "MKE", "MSP", 9*60+15, "Z1"), other("0002", "ORD", "MSP", 13*60+13, "Z2")}, m.Flights...)
+	late := delays(map[string][2]int{"0011": {156, 156}})
+	p := BuildWith(m, testDay, late, Options{Calm: true})
+	if again, gaveUp := p.SurfacePasses(); again != 0 || gaveUp != 1 {
+		t.Errorf("the airports began again %d times and gave up %d times, want 0 and 1", again, gaveUp)
+	}
+	// The count is of the plan from its first day. The next day is the
+	// same day, and the airports give up 1 time more.
+	p.Rebuild(m, late)
+	if again, gaveUp := p.SurfacePasses(); again != 0 || gaveUp != 2 {
+		t.Errorf("after the next day the airports began again %d times and gave up %d times, want 0 and 2", again, gaveUp)
+	}
+}
+
+// The plan that cannot work a line again for its crews says so. This is a
+// day on which the plan may work no line again.
+//
+// UA11 lands 156 minutes late, and the roster finds its crew over a limit
+// with UA12. The plan works the legs in the order of their times. At UA22
+// the line of N1 has said nothing of UA12: UA22 takes it as free, and the
+// crew of N2 keeps N2. At UA12 the crew of N1 cannot fly the leg, and
+// UA12 is not free. The line of N2 must be worked again, and the plan
+// gives up on it 1 time. The count is of the plan from its first day: the
+// next day is the same day, and the count is 2.
+func TestThePlanSaysThatItGaveUpOnALine(t *testing.T) {
+	defer func(n int) { maxFollow = n }(maxFollow)
+	maxFollow = 0
+	m := crewWorld("ORD")
+	late := delays(map[string][2]int{"0011": {156, 156}})
+	s := &crewStaff{table: true, illegal: overWith("UA/N1/1", "UA12/ORD")}
+	p := BuildWith(m, testDay, late, Options{Calm: true, NoAirports: true, Staff: s})
+	if n := p.FollowDrops(); n != 1 {
+		t.Errorf("the plan gave up on a line %d times, want 1", n)
+	}
+	p.Rebuild(m, late)
+	if n := p.FollowDrops(); n != 2 {
+		t.Errorf("after the next day the plan gave up on a line %d times, want 2", n)
 	}
 }

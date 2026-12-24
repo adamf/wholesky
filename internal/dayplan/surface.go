@@ -499,8 +499,9 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 
 // maxPasses is the most times that the surface pass begins again in 1
 // call. The limit is there so that no fault in a rule can keep the pass
-// from its end: SurfacePasses counts the times that it was reached.
-const maxPasses = 8
+// from its end: SurfacePasses counts the times that it was reached. A
+// test sets it.
+var maxPasses = 8
 
 // SurfacePasses is the count of the times that the surface pass began
 // again because a flight that it had worked had another time, and the

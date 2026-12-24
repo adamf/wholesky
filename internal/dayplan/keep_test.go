@@ -83,12 +83,12 @@ func TestTheCrewAtTheStationKeepsItsAircraft(t *testing.T) {
 	if got := keysOfLast(s, "UA/N2/1"); got != "UA21/LGA UA22/ORD" {
 		t.Errorf("the roster last checked duty 1 of N2 with the legs %q, want UA21 and UA22", got)
 	}
-	record := map[string]string{}
+	record, legs := map[string]string{}, map[string]int{}
 	for _, d := range s.flown {
-		record[d.ID()] = strings.Join(d.Keys, " ")
+		record[d.ID()], legs[d.ID()] = strings.Join(d.Keys, " "), len(d.Duty.Legs)
 	}
-	if record["UA/N2/1"] != "UA21/LGA" {
-		t.Errorf("the roster's record of duty 1 of N2 was given as %q, want UA21 alone before UA22 is checked", record["UA/N2/1"])
+	if record["UA/N2/1"] != "UA21/LGA" || legs["UA/N2/1"] != 1 {
+		t.Errorf("the roster's record of duty 1 of N2 was given as %q with %d legs, want UA21 alone before UA22 is checked", record["UA/N2/1"], legs["UA/N2/1"])
 	}
 	// A duty that the roster has no crew for is a crew that does not come.
 	// UA12 is then a leg of that duty again. N1 is at Boston, and UA12 has
@@ -385,10 +385,10 @@ func TestARestartKeepsTheCrewThatKeptItsAircraft(t *testing.T) {
 	// What each line says of its own leg is in the state: the line of N2
 	// says that UA22 wants the crew of N2, and the line of N1 says that
 	// UA12 is free.
-	if h := st.Crews[Key(m.Flights[1])]; !h.Wants || !h.Free {
+	if h := st.Crews[Key(m.Flights[1])]; !h.Wants || h.Held {
 		t.Errorf("the line of N2 says of UA22: %+v, want a leg that wants its own crew", h)
 	}
-	if h := st.Crews[Key(m.Flights[3])]; h.Wants || !h.Free {
+	if h := st.Crews[Key(m.Flights[3])]; h.Wants || h.Held {
 		t.Errorf("the line of N1 says of UA12: %+v, want a leg that is free", h)
 	}
 	var buf bytes.Buffer
