@@ -449,12 +449,8 @@ func (t *Tenant) answerAtAirport(r *reaccom, job reaccomJob) {
 	case AnswerRefund:
 		// The flights that lose the party tell their airports.
 		touched := map[string]world.Flight{}
-		wire := strings.ToUpper(job.day.Format("02Jan"))
 		for _, ref := range job.refs {
-			sg := rec.SegmentByRef(ref)
-			if g, ok := r.legs[strings.TrimLeft(sg.FlightNum, "0")+"/"+sg.Board]; ok && sg.Carrier == t.Carrier.Designator && sg.WireDate == wire {
-				touched[reaccomKey(g)] = g
-			}
+			t.ownLegs(r, strings.ToUpper(job.day.Format("02Jan")), touched, *rec.SegmentByRef(ref))
 		}
 		t.refundAsked(ctx, r, job)
 		t.amendLists(ctx, touched, job.day)
@@ -505,13 +501,8 @@ func (t *Tenant) moveAgain(r *reaccom, job reaccomJob) {
 		return
 	}
 	e.OnRebooked(ctx, item, *out)
-	wire := strings.ToUpper(job.day.Format("02Jan"))
 	touched := map[string]world.Flight{}
-	for _, sg := range append(append([]pnr.Segment{*declined}, out.Held...), out.Dropped...) {
-		if g, ok := r.legs[strings.TrimLeft(sg.FlightNum, "0")+"/"+sg.Board]; ok && sg.Carrier == t.Carrier.Designator && sg.WireDate == wire {
-			touched[reaccomKey(g)] = g
-		}
-	}
+	t.ownLegs(r, strings.ToUpper(job.day.Format("02Jan")), touched, append(append([]pnr.Segment{*declined}, out.Held...), out.Dropped...)...)
 	t.amendLists(ctx, touched, job.day)
 	end(func(m *Moved) {
 		now := t.movedOf(*out, m.Class, m.Reissued || reissued[job.again])

@@ -686,7 +686,7 @@ func couponFares(rec *pnr.PNR, tk pnr.Ticket) []int64 {
 			air[rec.Segments[i].Ref] = len(air)
 		}
 	}
-	if len(own) == 0 || len(own) != len(air) {
+	if len(own) != len(air) {
 		return nil
 	}
 	out := make([]int64, len(tk.Coupons))

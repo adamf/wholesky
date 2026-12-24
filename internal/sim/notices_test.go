@@ -865,7 +865,20 @@ func TestACarrierThatTellsNobody(t *testing.T) {
 		}
 	}
 
-	// The airport: at 09:14 each party has been at the counter.
+	// The airport's list for BA0202 when 1 of C and D has been at the
+	// counter and the other has not. The minutes are the counter's draw.
+	// D gives up its 3 seats, and the list loses them at that minute. C
+	// comes onto the list when it has asked for another flight.
+	atC, atD := ba.CounterMinute(b.c, "CHARLIE", "Y", dead, day), ba.CounterMinute(b.d, "DELTA", "Y", dead, day)
+	switch {
+	case atD < atC:
+		atTheAirport(t, ba, dead, atD)
+		onList("with D at the airport and C not yet there,", 0)
+	case atC < atD:
+		atTheAirport(t, ba, dead, atC)
+		onList("with C at the airport and D not yet there,", 4)
+	}
+	// At 09:14 each party has been at the counter.
 	r = atTheAirport(t, ba, dead, 554)
 	if r.Moved != 4 || r.Left != 4 || r.Refunded != 5 || r.Told != 0 || r.Home != 0 || r.ToAnswer != 0 || counts(r.Answers) != "accepted=2 another flight=1 refund=2" {
 		t.Fatalf("with the parties at the airport: %+v\nwant 4 moved, 4 left, 5 with the money back, nobody told, and the answers accepted=2 another flight=1 refund=2", r)
@@ -980,5 +993,62 @@ func TestAPartyAtTheAirportAnswersWhenItHasAFlight(t *testing.T) {
 	}
 	if r.ToAnswer != waiting || r.Told != 0 {
 		t.Errorf("%d seats are still to answer and %d were told, want %d and 0", r.ToAnswer, r.Told, waiting)
+	}
+}
+
+// The day's own loop has the parties at the airport answer. The book is
+// told's, BA tells nobody, and BA cancels BA0100 at 06:00: 9 passengers
+// hold new seats and have not answered. The loop then flies the minute at
+// which the first of the 5 parties is at the counter, by the counter's own
+// draw. Each party of that minute has answered when the turn has ended,
+// and each later party has not.
+func TestTheDaysLoopHasThePartiesAtTheAirportAnswer(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	b := bookTold(ctx, t)
+	s, ba, day, dead := b.s, b.ba, b.day, b.by["BA0100"]
+	w := seatWorld{s}
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "tell", Policy: "nobody"}); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
+		t.Fatal(err)
+	}
+	r := passEnds(t, ba, dead, 1)
+	if r.ToAnswer != 9 {
+		t.Fatalf("after the pass %d passengers are to answer, want 9", r.ToAnswer)
+	}
+	first := 24 * 60
+	for _, m := range r.List {
+		if m.AnswersAt > 0 {
+			first = min(first, m.AnswersAt)
+		}
+	}
+	if first < 430 || first > 554 {
+		t.Fatalf("the first party is at the counter at minute %d, want from 430 to 554", first)
+	}
+	// The turn before that minute, and the turn of the minute.
+	sky := s.aloftAt(day, first-2)
+	s.flyFlights(ctx, day, first-2, first-1, sky)
+	if r = atTheAirport(t, ba, dead, 0); r.ToAnswer != 9 {
+		t.Fatalf("a minute before the first party is at the counter %d passengers are to answer, want 9", r.ToAnswer)
+	}
+	s.flyFlights(ctx, day, first-1, first, sky)
+	r = atTheAirport(t, ba, dead, 0)
+	here := 0
+	for _, m := range r.List {
+		switch {
+		case m.Left != "":
+		case m.AnswersAt == first:
+			here += m.Seats
+			if m.Answer == "" {
+				t.Errorf("%s is at the counter at minute %d and has no answer after the turn of that minute", m.Locator, first)
+			}
+		case m.Answer != "":
+			t.Errorf("%s is at the counter at minute %d and answers %q at minute %d", m.Locator, m.AnswersAt, m.Answer, first)
+		}
+	}
+	if here == 0 || r.ToAnswer != 9-here {
+		t.Errorf("%d passengers were at the counter at minute %d, and %d are still to answer: want 9 less those", here, first, r.ToAnswer)
 	}
 }

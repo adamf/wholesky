@@ -511,13 +511,7 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	// The flights that gained or lost a passenger tell their airports, if
 	// their name lists have gone.
 	touched := map[string]world.Flight{}
-	touch := func(segs ...pnr.Segment) {
-		for _, sg := range segs {
-			if g, ok := r.legs[strings.TrimLeft(sg.FlightNum, "0")+"/"+sg.Board]; ok && sg.Carrier == t.Carrier.Designator && sg.WireDate == wire {
-				touched[reaccomKey(g)] = g
-			}
-		}
-	}
+	touch := func(segs ...pnr.Segment) { t.ownLegs(r, wire, touched, segs...) }
 	now := 0
 	if r.world.Minute != nil {
 		now = r.world.Minute()
@@ -657,6 +651,16 @@ func (t *Tenant) movedOf(o irops.Outcome, class string, reissued bool) Moved {
 		}
 	}
 	return m
+}
+
+// ownLegs puts the carrier's own flights of a date, among the segments
+// given, into a list of the flights that gained or lost a passenger.
+func (t *Tenant) ownLegs(r *reaccom, wire string, touched map[string]world.Flight, segs ...pnr.Segment) {
+	for _, sg := range segs {
+		if g, ok := r.legs[strings.TrimLeft(sg.FlightNum, "0")+"/"+sg.Board]; ok && sg.Carrier == t.Carrier.Designator && sg.WireDate == wire {
+			touched[reaccomKey(g)] = g
+		}
+	}
 }
 
 // amendLists sends the airport of each flight that gained or lost a

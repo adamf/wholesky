@@ -571,7 +571,6 @@ func (s *Sim) owedCancelled(f world.Flight, fate dayplan.Flight, had, home int) 
 	owed := rights.For(d)
 	d.AtHome = true
 	atHome := rights.For(d)
-	home = min(home, had)
 	return int64(had-home)*(owed.Compensation+owed.Care) + int64(home)*(atHome.Compensation+atHome.Care)
 }
 

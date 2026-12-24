@@ -263,6 +263,12 @@ func TestPlanRaisesMemosWhereTheCarrierPricesDifferently(t *testing.T) {
 // and 2,000 of taxes, 22,000. The first coupon turns to flown and nothing
 // changes. A document with a refund date and no refunded coupon has no
 // refund.
+//
+// The fares of the legs say what a coupon is worth only when the pricing
+// has 1 for each flight of the record and each coupon is for a flight of
+// the record. A record that has a third flight with 2 fares, and a
+// refunded coupon for a flight that the record does not have, are each
+// refunded as 1 coupon of 2: 25,000.
 func TestARefundOfOneLegIsOfThatLeg(t *testing.T) {
 	ctx := context.Background()
 	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
@@ -313,5 +319,22 @@ func TestARefundOfOneLegIsOfThatLeg(t *testing.T) {
 	}
 	if _, refund = run(func(rec *pnr.PNR) { rec.Tickets[0].Coupons[1].Status = pnr.CouponOpen }); refund != nil {
 		t.Errorf("a document with no refunded coupon has the refund %+v", refund)
+	}
+	fares := []pnr.PassengerPricing{{Ref: 1, Segments: []int64{30000, 20000}}}
+	_, refund = run(func(rec *pnr.PNR) {
+		rec.Pricing.Passengers = fares
+		third := rec.Segments[1]
+		third.Ref, third.Board, third.Off = 3, "BOS", "ORD"
+		rec.Segments = append(rec.Segments, third)
+	})
+	if refund == nil || refund.Fare != -25000 {
+		t.Errorf("2 fares for a record of 3 flights: %+v\nwant the refund of 1 coupon of 2, -25000", refund)
+	}
+	_, refund = run(func(rec *pnr.PNR) {
+		rec.Pricing.Passengers = fares
+		rec.Tickets[0].Coupons[1].SegmentRef = 9
+	})
+	if refund == nil || refund.Fare != -25000 {
+		t.Errorf("a refunded coupon for a flight that the record does not have: %+v\nwant the refund of 1 coupon of 2, -25000", refund)
 	}
 }
