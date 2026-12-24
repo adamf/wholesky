@@ -834,6 +834,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   A world that stops with no warning has the day of its last write, which
   is at most 6 seconds old on `world.json`. The list of the events that
   were added to the day is not kept.
+- **A coupon message can come after midnight for a booking of the day
+  before.** The carrier that flies a coupon of another carrier's document
+  tells that carrier what became of it. A message that is sent in the last
+  minutes of a day can come when the day's books are gone. The gateway
+  then logs 1 error, "could not record a coupon status change", and
+  refuses the change. On the recorded day of 26 November 2025 with 5
+  carriers it was seen 1 time at 1 midnight. Nothing else follows from it:
+  the booking is of a day that has ended.
+- **Memory with the coupons.** A world with its books in memory writes each
+  coupon at check-in, at the gate and at the door, and keeps each write as
+  an event. The recorded day with 5 carriers took about 16 to 17 GB with
+  them, and about 14 to 15 GB without. `-coupons "the door"` writes 1
+  time, and is the default for a world with its books in a database.
 - **Departures before 03:00.** Their ground timetable starts the evening
   before. Midnight then purges the book and writes the new day's, in the
   middle of their check-in. 3,623 flights in `thanksgiving.json` leave
