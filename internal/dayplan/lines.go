@@ -126,7 +126,7 @@ func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) boo
 		}
 		return hubs[fe.Carrier] == station
 	}
-	out := max(fe.Dep, now+1)
+	out := max(fe.Dep, now+1, a.hold)
 	if a.in >= 0 {
 		out = max(out, a.in+FerryTurn)
 	}
@@ -263,6 +263,7 @@ func (p *Plan) lines(m *world.Manifest) (map[string][]world.Flight, map[string]s
 		for _, c := range m.Carriers {
 			p.hubs[c.Designator] = c.Hub
 		}
+		p.mm = stationsOf(m, p.rotAll)
 	}
 	return p.rotAll, p.hubs
 }
@@ -347,6 +348,19 @@ type acRun struct {
 	// night says the aircraft is where the day before left it, away from
 	// where its line begins, and has not moved.
 	night bool
+	// The check (maint.go). days is the days that it has flown since its
+	// last check, and done is the station where this day gave it the check.
+	// since is the minute at which it came to where it is. was and waive
+	// are of the night before, until it moves: see CheckState. hold is the
+	// minute before which a ferry does not leave, because the check is not
+	// done.
+	carrier string
+	days    int
+	done    string
+	since   int
+	was     string
+	waive   bool
+	hold    int
 }
 
 // event is one leg or one ferry in the order that the pass works them.
@@ -406,7 +420,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 		k := lineKey(carrier, tail)
 		a := acs[k]
 		if a == nil {
-			a = &acRun{name: tail, in: -1, sched: -1}
+			a = &acRun{name: tail, carrier: carrier, in: -1, sched: -1}
 			if own := all[k]; len(own) > 0 {
 				// An aircraft with no leg flown yet is where its own line
 				// begins.
@@ -417,6 +431,8 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 				a.night = at != a.at
 				a.at = at
 			}
+			c := p.checkOf(k, all[k])
+			a.days, a.since, a.was, a.waive = c.Days, c.Since, c.Was, c.Waive
 			acs[k] = a
 		}
 		return a
@@ -430,6 +446,14 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			if pf := p.Flights[Key(f)]; gone(f, pf, now) {
 				left[Key(f)] = true
 			}
+		}
+	}
+	// Each line of the set has its aircraft in the pass, also one that
+	// gave every leg away in a swap: the day leaves it somewhere, and its
+	// check is counted.
+	for _, lk := range lineKeys {
+		if i := strings.Index(lk, "/"); len(all[lk]) > 0 {
+			ac(lk[:i], lk[i+1:])
 		}
 	}
 	duties := map[string]*dutyRun{}
@@ -594,6 +618,15 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			p.tally(p.Flights[Key(f)], +1)
 		}
 	}
+	// An aircraft that has stood long enough at a station when the day
+	// ends has had its check, also when it flew no leg after.
+	if p.maint == nil {
+		p.maint = map[string]MaintState{}
+	}
+	for k, a := range acs {
+		p.stood(a, 24*60)
+		p.maint[k] = MaintState{Days: a.days, Done: a.done}
+	}
 	p.leave(all, lineKeys, acs)
 }
 
@@ -608,6 +641,9 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 func (p *Plan) leave(all map[string][]world.Flight, lineKeys []string, acs map[string]*acRun) {
 	if p.left == nil {
 		p.left = map[string]leftAt{}
+	}
+	if p.night == nil {
+		p.night = map[string]NightState{}
 	}
 	// Only the lines that a swap joined give each other their aircraft.
 	// The whole day is worked as 1 list when it is built, and a line that
@@ -632,6 +668,7 @@ func (p *Plan) leaveJoined(all map[string][]world.Flight, lines []string, acs ma
 	free := map[string]bool{}
 	for _, lk := range lines {
 		delete(p.left, lk)
+		delete(p.night, lk)
 		legs := all[lk]
 		if len(legs) == 0 {
 			continue
@@ -670,6 +707,9 @@ func (p *Plan) leaveJoined(all map[string][]world.Flight, lines []string, acs ma
 			if at[found] != legs[len(legs)-1].To {
 				p.left[lk] = leftAt{tail: found[strings.Index(found, "/")+1:], at: at[found]}
 			}
+			// The aircraft flies this line on the next day, and its days
+			// since the check go with it.
+			p.night[lk] = p.nightOf(all, lk, found, acs[found], at[found])
 		}
 		open = rest
 	}
@@ -797,6 +837,7 @@ func stay(a *acRun, dr *dutyRun, f world.Flight) {
 func flew(a *acRun, dr *dutyRun, f world.Flight, pf *Flight, line string) {
 	a.at, a.in, a.sched, a.prev = f.To, f.ArrMin+pf.ArrDelay, f.ArrMin, f
 	a.line, a.onLine, a.crew, a.night = line, true, nil, false
+	a.came(a.in)
 	dr.stuck = ""
 }
 
@@ -821,6 +862,7 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 		// fly.
 		if a.at == f.From {
 			a.at, a.in, a.sched, a.line, a.onLine = f.To, -1, -1, ev.line, true
+			a.came(f.ArrMin)
 		}
 		return
 	case pf.Cancelled:
@@ -836,13 +878,25 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 			dr.start, dr.relief, dr.extra = k, dr.relief+1, nil
 			dr.report = p.at(f.DepMin + pf.DepDelay).Add(-ReportLead)
 		}
+		p.stood(a, f.DepMin+pf.DepDelay)
 		flew(a, dr, f, pf, ev.line)
 		return
 	}
 	if a.at != f.From {
 		pf.Cancelled, pf.Code = true, "A"
 		pf.Reason = fmt.Sprintf("%s: %s is at %s", reasonNoAircraft, a.name, a.at)
+		if p.due(a) {
+			pf.Reason += " and is due its check"
+		}
 		p.reportAtAircraft(a, dr, k)
+		stay(a, dr, f)
+		return
+	}
+	// The check. An aircraft that has stood long enough at a station has
+	// had it. One that is over its limit does not fly this leg.
+	if p.stood(a, f.DepMin+pf.DepDelay); p.due(a) {
+		pf.Cancelled, pf.Code = true, "A"
+		pf.Reason = fmt.Sprintf("%s: %s is due its check", reasonNoAircraft, a.name)
 		stay(a, dr, f)
 		return
 	}
@@ -1013,15 +1067,22 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 	leg := func() crew.Leg {
 		return crew.Leg{Flight: fe.Carrier + fe.Number, Depart: p.at(fe.Out), Arrive: p.at(fe.In)}
 	}
-	land := func(dr *dutyRun) {
+	// move takes the aircraft to where the ferry lands. An aircraft that
+	// has stood long enough at a station when it leaves has had its check.
+	move := func(dr *dutyRun) {
+		p.stood(a, fe.Out)
 		a.at, a.in, a.sched, a.onLine, a.crew, a.night = fe.To, fe.In, -1, false, dr, false
+		a.came(fe.In)
+	}
+	land := func(dr *dutyRun) {
+		move(dr)
 		dr.stuck = fe.To
 	}
 	if fe.left(now) {
 		// It left.
 		dr := duties[fmt.Sprintf("%s/%d", fe.crewLine, fe.crewDuty)]
 		if dr == nil || fe.own {
-			a.at, a.in, a.sched, a.onLine, a.crew, a.night = fe.To, fe.In, -1, false, nil, false
+			move(nil)
 			return
 		}
 		if fe.Reserve {
@@ -1042,6 +1103,19 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 		fe.Failed = fmt.Sprintf("%s is at %s", a.name, a.at)
 		return
 	}
+	// An aircraft that is over its limit carries nobody, and flies empty
+	// only to a place where its check can be done. At a station the check
+	// holds it: the ferry leaves when the check is done.
+	a.hold = 0
+	if p.due(a) {
+		switch {
+		case p.station(a.carrier, a.at) || (a.was != "" && p.station(a.carrier, a.was)):
+			a.hold = a.since + CheckHours*60
+		case !p.station(a.carrier, fe.To):
+			fe.Failed = a.name + " is due its check: it flies only to a maintenance station"
+			return
+		}
+	}
 	dr := a.crew
 	if dr == nil || !dr.staffed {
 		// No crew is with the aircraft: it was left here by the day
@@ -1051,12 +1125,12 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 			fe.Failed = "no crew is with " + a.name + " at " + fe.From
 			return
 		}
-		a.at, a.in, a.sched, a.onLine, a.crew, a.night = fe.To, fe.In, -1, false, nil, false
+		move(nil)
 		return
 	}
 	// It leaves when it can, when the aircraft has turned, and when the
 	// crew is at the aircraft: from the minute its own leg was to leave.
-	fe.Out = max(fe.Dep, now+1, a.crewAt)
+	fe.Out = max(fe.Dep, now+1, a.crewAt, a.hold)
 	if a.in >= 0 {
 		fe.Out = max(fe.Out, a.in+FerryTurn)
 	}
@@ -1096,7 +1170,7 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 		// Pilots of the ferry's own, where they can be had: reserves at a
 		// crew base who come on call later, or pilots who ride to it.
 		if p.ownCrew(fe, a, hubs, now) {
-			a.at, a.in, a.sched, a.onLine, a.crew, a.night = fe.To, fe.In, -1, false, nil, false
+			move(nil)
 			return
 		}
 		fe.Failed = "the crew at " + fe.From + " cannot fly it: " + v.Reason
@@ -1155,17 +1229,24 @@ func typeOf(all map[string][]world.Flight, carrier, tail string) string {
 // that is not where its new leg begins does not fly that leg, and the
 // plan says so. It returns the legs whose fate changed.
 func (p *Plan) Swap(m *world.Manifest, carrier, a, b string, now int) ([]world.Flight, error) {
+	return p.SwapFrom(m, carrier, a, b, now, -1)
+}
+
+// SwapFrom is Swap from a later minute of the day: each of the 2 aircraft
+// has the other's legs that the schedule has leave at that minute or
+// after. A desk plans a swap with it before the 2 aircraft are together.
+func (p *Plan) SwapFrom(m *world.Manifest, carrier, a, b string, now, from int) ([]world.Flight, error) {
 	if p == nil {
 		return nil, fmt.Errorf("the day has no plan")
 	}
 	p.lines(m)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	return p.swap(m, carrier, a, b, now)
+	return p.swap(m, carrier, a, b, now, from)
 }
 
-// swap is Swap with the lock held.
-func (p *Plan) swap(m *world.Manifest, carrier, a, b string, now int) ([]world.Flight, error) {
+// swap is SwapFrom with the lock held.
+func (p *Plan) swap(m *world.Manifest, carrier, a, b string, now, from int) ([]world.Flight, error) {
 	all, _ := p.lines(m)
 	if a == b {
 		return nil, fmt.Errorf("%s is 1 aircraft", a)
@@ -1204,7 +1285,7 @@ func (p *Plan) swap(m *world.Manifest, carrier, a, b string, now int) ([]world.F
 	for _, f := range legs {
 		key := Key(f)
 		pf := p.Flights[key]
-		if pf == nil || gone(f, pf, now) || (pf.Cancelled && !pf.own()) || (pf.Cancelled && p.released[key]) {
+		if pf == nil || gone(f, pf, now) || f.DepMin < from || (pf.Cancelled && !pf.own()) || (pf.Cancelled && p.released[key]) {
 			continue
 		}
 		to := ""

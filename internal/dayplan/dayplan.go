@@ -195,6 +195,15 @@ type Plan struct {
 	// that leg. Both are by carrier and line.
 	starts map[string]string
 	left   map[string]leftAt
+	// The checks (maint.go). mm is the maintenance stations, cached with
+	// the rotations. checks is the state with which the aircraft of each
+	// line begins the day, night the aircraft that each line has for the
+	// morning, and maint what the day does for each aircraft. All are by
+	// carrier and line.
+	mm     *maintMap
+	checks map[string]CheckState
+	night  map[string]NightState
+	maint  map[string]MaintState
 }
 
 // leftAt is an aircraft and the airport where the day leaves it.
@@ -276,7 +285,7 @@ func Build(m *world.Manifest, day time.Time, own Own) *Plan {
 // cancellations in place of the drawn ones, and a crew roster.
 func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 	p := &Plan{Day: day, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
-		starts: opts.Starts, left: map[string]leftAt{}}
+		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks}
 	for _, f := range m.Flights {
 		pf := &Flight{}
 		if f.Actual != nil {

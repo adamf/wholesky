@@ -192,11 +192,11 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 		return true
 	}
 	swap := func(w *way, other string) bool {
-		if _, err := p.swap(m, carrier, mine, other, now); err != nil {
+		if _, err := p.swap(m, carrier, mine, other, now, -1); err != nil {
 			return false
 		}
 		w.words = append(w.words, fmt.Sprintf("swap %s with %s", mine, other))
-		w.undo = append(w.undo, func() { p.swap(m, carrier, mine, other, now) }) //nolint:errcheck
+		w.undo = append(w.undo, func() { p.swap(m, carrier, mine, other, now, -1) }) //nolint:errcheck
 		return true
 	}
 	// crews positions a reserve for each leg that has an aircraft and no

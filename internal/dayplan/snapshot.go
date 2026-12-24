@@ -52,6 +52,13 @@ type PlanState struct {
 	// day out of place, and Left where this day leaves each, by line.
 	Starts map[string]string
 	Left   map[string]Stand
+	// Checks is the days since its check with which the aircraft of each
+	// line began this day. Night is the aircraft that each line has for
+	// the morning, and Maint what the day does for the check of each
+	// aircraft. All are by line.
+	Checks map[string]CheckState
+	Night  map[string]NightState
+	Maint  map[string]MaintState
 }
 
 // Stand is an aircraft and the airport where the day leaves it.
@@ -156,11 +163,24 @@ func setOf(keys []string) map[string]bool {
 	return out
 }
 
+// copyStrings copies a map. A map with nothing in it is no map: a swap
+// that the plan tried and took back leaves the state as it was.
 func copyStrings(m map[string]string) map[string]string {
-	if m == nil {
+	if len(m) == 0 {
 		return nil
 	}
 	out := make(map[string]string, len(m))
+	for k, v := range m {
+		out[k] = v
+	}
+	return out
+}
+
+func copyMap[V any](m map[string]V) map[string]V {
+	if m == nil {
+		return nil
+	}
+	out := make(map[string]V, len(m))
 	for k, v := range m {
 		out[k] = v
 	}
@@ -301,6 +321,7 @@ func (p *Plan) Snapshot(m *world.Manifest, with ...func()) PlanState {
 			st.Left[k] = Stand{Tail: l.tail, At: l.at}
 		}
 	}
+	st.Checks, st.Night, st.Maint = copyMap(p.checks), copyMap(p.night), copyMap(p.maint)
 	return st
 }
 
@@ -390,6 +411,7 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 	p.posn = posn
 	p.starts = copyStrings(st.Starts)
 	p.left = left
+	p.checks, p.night, p.maint = copyMap(st.Checks), copyMap(st.Night), copyMap(st.Maint)
 	return nil
 }
 
@@ -410,5 +432,11 @@ func (p *Plan) RebuildFrom(m *world.Manifest, own Own, starts map[string]string)
 			kept[lk] = at
 		}
 	}
-	p.rebuild(m, own, kept)
+	checks := p.nextChecks(m)
+	for lk := range checks {
+		if len(all[lk]) == 0 {
+			delete(checks, lk)
+		}
+	}
+	p.rebuild(m, own, kept, checks)
 }

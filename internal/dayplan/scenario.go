@@ -34,6 +34,9 @@ type Options struct {
 	// schedule has it, by carrier and tail ("UA/N123"): the airport where
 	// the day before left it. See Plan.Left.
 	Starts map[string]string
+	// Checks is the maintenance state with which an aircraft begins the
+	// day, by carrier and tail. See CheckState.
+	Checks map[string]CheckState
 }
 
 // GroundStop holds every departure to an airport from Start to End:
@@ -308,16 +311,18 @@ func (p *Plan) Rebuild(m *world.Manifest, own Own) {
 	}
 	// An aircraft that the day left out of place begins the new day
 	// there, and not where the schedule has it.
-	p.rebuild(m, own, p.Left())
+	p.rebuild(m, own, p.Left(), p.nextChecks(m))
 }
 
-// rebuild is Rebuild with each aircraft where starts has it.
-func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string) {
-	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts})
+// rebuild is Rebuild with each aircraft where starts has it, and with the
+// days since its check that checks has.
+func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState) {
+	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks})
 	p.mu.Lock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
 	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec
 	p.ac, p.acLine, p.ferries, p.posn, p.dutiesCut = nil, nil, nil, nil, fresh.dutiesCut
 	p.starts, p.left = fresh.starts, fresh.left
+	p.checks, p.night, p.maint = fresh.checks, fresh.night, fresh.maint
 	p.mu.Unlock()
 }
