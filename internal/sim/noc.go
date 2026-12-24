@@ -813,10 +813,13 @@ type daySignal struct {
 	NoAircraft int `json:"no_aircraft"`
 	// LateCrew is the legs that wait at the gate for a crew that comes
 	// off a late flight of another aircraft, and LateCrewMin the minutes.
-	// CrewChanges is the legs whose crew comes off another aircraft.
+	// CrewChanges is the legs whose crew comes off another aircraft, and
+	// CrewKept the legs whose crew was to and did not: the 2 crews of the
+	// change each kept its own aircraft, and the leg flies.
 	LateCrew    int `json:"late_crew"`
 	LateCrewMin int `json:"late_crew_min"`
 	CrewChanges int `json:"crew_changes"`
+	CrewKept    int `json:"crew_kept"`
 	// Waited is the departures that waited for connecting passengers,
 	// WaitMin the minutes that they waited, and Connected the passengers
 	// who made their flights because of it.
@@ -959,8 +962,12 @@ func (w seatWorld) NOC(code string) (any, bool) {
 			v.Day.LateCrew++
 			v.Day.LateCrewMin += fate.LateCrew
 		}
-		if s.crewFrom(f) != "" {
+		switch {
+		case s.crewFrom(f) == "":
+		case fate.Kept == "":
 			v.Day.CrewChanges++
+		case !fate.Cancelled:
+			v.Day.CrewKept++
 		}
 		// A flight is slotted when the airspace or the weather holds it. On
 		// a recorded day the record holds some flights on their own, in no

@@ -84,7 +84,13 @@ type FlightState struct {
 	// CrewWait is the minutes that the flight waits at its gate for its
 	// crew, which comes off a late flight of another aircraft. The crew
 	// line names that flight.
-	CrewWait    int    `json:"crew_wait,omitempty"`
+	CrewWait int `json:"crew_wait,omitempty"`
+	// CrewKept says the crew that came in on the flight's aircraft stayed
+	// with it, where another crew was to take it, and why: "absent" when
+	// that crew does not come, "late" when it is more than 90 minutes
+	// late, and "other" when the cause is at the flight that this crew was
+	// to take. The crew line says it in words.
+	CrewKept    string `json:"crew_kept,omitempty"`
 	Retimed     string `json:"retimed,omitempty"`
 	Substituted string `json:"substituted,omitempty"`
 	Rushed      string `json:"rushed,omitempty"`

@@ -222,7 +222,7 @@ async function state() {
   tile(d, "flights", v.day.flights); tile(d, "flown", v.day.flown); tile(d, "late (>15 min)", v.day.late, v.day.late ? "bad" : "");
   tile(d, "cancelled", v.day.cancelled, v.day.cancelled ? "bad" : ""); tile(d, "of them for crew", v.day.crew_cancelled); tile(d, "slotted", v.day.slotted);
   tile(d, "reserves called", v.day.reserves); tile(d, "on the extension", v.day.extended); tile(d, "legs with no aircraft", v.day.no_aircraft, v.day.no_aircraft ? "bad" : "");
-  tile(d, "crews that change aircraft", v.day.crew_changes); tile(d, "legs that wait for such a crew", v.day.late_crew, v.day.late_crew ? "bad" : ""); tile(d, "minutes for a crew", v.day.late_crew_min);
+  tile(d, "crews that change aircraft", v.day.crew_changes); tile(d, "crews that kept their aircraft", v.day.crew_kept); tile(d, "legs that wait for such a crew", v.day.late_crew, v.day.late_crew ? "bad" : ""); tile(d, "minutes for a crew", v.day.late_crew_min);
   tile(d, "waited for connections", v.day.waited); tile(d, "minutes waited", v.day.wait_min); tile(d, "connections saved", v.day.connections_saved);
   tile(d, "wait longer for a runway", v.day.queued); tile(d, "minutes for a runway", v.day.queue_min); tile(d, "stopped by a night rule", v.day.night, v.day.night ? "bad" : "");
   rows($("tails"), v.out_of_place || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, (a.airborne ? "lands at " : "") + a.at + (a.since ? " since " + a.since : "")); cell(tr, (a.stranded || []).join(", "), "wrap"); cell(tr, (a.next || []).slice(0, 3).join(", "), "wrap"); });

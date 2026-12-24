@@ -141,6 +141,9 @@ func TestCompactStateShowsTheFlightsThatADayTouched(t *testing.T) {
 		// such a crew, and is shown with the flights that an airport holds.
 		row("UA15", "2130", "scheduled", 10, map[string]any{"crew_wait": 10.0, "crew": "duty 1 of the day of N1 · the crew comes off UA7 on N1, in at 2100 · legal"}),
 		row("UA16", "2140", "scheduled", 0, map[string]any{"crew": "duty 1 of the day of N1 · the crew comes off UA7 on N1, in at 2100 · legal"}),
+		// A crew that kept its aircraft leaves on time, and the day has
+		// not touched its flight either: UA17 is not shown.
+		row("UA17", "2150", "scheduled", 0, map[string]any{"crew_kept": "late", "crew": "duty 2 of the tail's day · its crew stayed with the aircraft: the crew that was to come off UA7 on N1, in at 2330, is more than 90 minutes late · legal"}),
 	}
 	out := compactState(map[string]any{"pos": 600.0, "flights": flights})
 	if got, want := names(out), "UA5 UA3 UA11 UA12 UA13 UA14 UA15 UA4 UA6 UA10 UA2 UA8"; got != want {
@@ -148,8 +151,8 @@ func TestCompactStateShowsTheFlightsThatADayTouched(t *testing.T) {
 	}
 	sum := out["flights_summary"].(map[string]any)
 	by := sum["by_status"].(map[string]int)
-	if sum["total"] != 16 || sum["touched"] != 10 || by["scheduled"] != 13 || by["landed"] != 1 || by["departed"] != 1 || by["cancelled"] != 1 {
-		t.Errorf("the summary counts %v flights, %v touched, %v by status; want 16 and 10: 13 scheduled, 1 landed, 1 departed, 1 cancelled", sum["total"], sum["touched"], by)
+	if sum["total"] != 17 || sum["touched"] != 10 || by["scheduled"] != 14 || by["landed"] != 1 || by["departed"] != 1 || by["cancelled"] != 1 {
+		t.Errorf("the summary counts %v flights, %v touched, %v by status; want 17 and 10: 14 scheduled, 1 landed, 1 departed, 1 cancelled", sum["total"], sum["touched"], by)
 	}
 	if shown, _ := sum["shown"].(string); !strings.HasPrefix(shown, "10 of the 10 that the day has touched") || !strings.Contains(shown, "Then 2 that leave in the next three hours") {
 		t.Errorf("the summary says %q, want 10 of 10 touched and 2 that leave", shown)

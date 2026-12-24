@@ -290,3 +290,117 @@ func TestTheRecordKeepsAFerryOnTheSecondAircraft(t *testing.T) {
 		}
 	}
 }
+
+// A crew that keeps its aircraft has the legs that it flew in its record,
+// under the name of its duty. UA11 lands 156 minutes late, at 1236, and
+// its crew would be 91 minutes late for UA22. Each crew keeps its
+// aircraft.
+//
+// The crew of N2 flies UA21 and UA22 in duty 1 of N2: a report at 0800,
+// 195 minutes of flight, and a release at 1315, 315 minutes after the
+// report. The crew of N1 flies UA11, 1036 to 1236, and UA12 at 1306, when
+// N1 has turned: a report at 0700, 240 minutes of flight, and a release
+// at 1521, 501 minutes after the report. The roster has both duties so
+// whichever line the plan worked last, and each member's record of the
+// day has them.
+func TestACrewThatKeptItsAircraftHasTheLegsThatItFlew(t *testing.T) {
+	m := crewWorld()
+	w := New(m, day, nil)
+	r := w.Roster("UA")
+	well(r)
+	p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
+	delayUA11(p, m)
+	first, last := p.Of(m.Flights[3]), p.Of(m.Flights[1])
+	if first.Kept != dayplan.KeptLate || first.DepDelay != 0 || first.Duty != 1 || first.DutyOn("N2") != "N2" || first.Reserve {
+		t.Fatalf("UA22 leaves on time in duty 1 of N2: %+v", first)
+	}
+	if last.Kept != dayplan.KeptOther || last.DepDelay != 6 || last.DutyOn("N1") != "N1" || last.Reserve {
+		t.Fatalf("UA12 leaves 6 minutes late in duty 1 of N1: %+v", last)
+	}
+	if got := called(r); len(got) != 0 {
+		t.Errorf("the reserves called are %v, want none", got)
+	}
+	check := func(when string) {
+		t.Helper()
+		for id, want := range map[string][2]time.Duration{"UA/N2/1": {195 * time.Minute, 315 * time.Minute}, "UA/N1/1": {240 * time.Minute, 501 * time.Minute}} {
+			if block, length := dutySpan(r.duties[id].actual); block != want[0] || length != want[1] {
+				t.Errorf("%s: the roster has %s as %s of flight and %s of duty, want %s and %s", when, id, block, length, want[0], want[1])
+			}
+		}
+	}
+	check("as the line of N1 was worked")
+	for _, tail := range []string{"N2", "N1", "N2"} {
+		if changed := p.Replan(m, "UA", tail, -1); len(changed) != 0 {
+			t.Errorf("the line of %s worked again changed %v", tail, changed)
+		}
+		check("after the line of " + tail)
+	}
+	captain := func(id string) int32 {
+		for _, i := range r.duties[id].crew {
+			if r.Members[i].Group == Captain {
+				return i
+			}
+		}
+		t.Fatalf("duty %s has no captain", id)
+		return -1
+	}
+	second, firstCrew := captain("UA/N2/1"), captain("UA/N1/1")
+	w.NextDay()
+	if got := r.Members[second].hist.days[0]; got.report != 8*60 || got.flight != 195 || got.length != 315 {
+		t.Errorf("the record of the captain who kept N2 is %+v, want a report at 0800, 195 minutes of flight and a duty of 315", got)
+	}
+	if got := r.Members[firstCrew].hist.days[0]; got.report != 7*60 || got.flight != 240 || got.length != 501 {
+		t.Errorf("the record of the captain who kept N1 is %+v, want a report at 0700, 240 minutes of flight and a duty of 501", got)
+	}
+}
+
+// The roster answers whether a crew could fly a duty and keeps nothing of
+// the question. The members are those who fly the duty after the callouts
+// that the question names, whatever callouts came after.
+//
+// The captain of duty 1 of N1 calls in sick at report. The check says so,
+// and a standby captain at Chicago takes the duty: the roster then has 1
+// callout for it. Asked about the crew before that callout, the roster
+// says that the captain is sick. Asked about the crew after it, the
+// roster says that the crew can fly. The roster is as it was after each
+// question.
+func TestTheRosterAnswersWithoutKeepingAnything(t *testing.T) {
+	m := crewWorld()
+	w := New(m, day, nil)
+	r := w.Roster("UA")
+	well(r)
+	w.AddStandby("UA", "ORD", 1)
+	dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
+	ds := r.duties["UA/N1/1"]
+	for _, i := range ds.crew {
+		if mb := &r.Members[i]; mb.Group == Captain {
+			mb.sick, mb.short = true, true
+		}
+	}
+	d := ds.sched
+	if v := w.Check(d); v.Legal || !strings.Contains(v.Reason, "called in sick") {
+		t.Fatalf("the check of duty 1 of N1 says %+v, want a captain who called in sick", v)
+	}
+	after := d
+	after.Relief = 1
+	if !w.Reserve(after, "ORD") {
+		t.Fatal("no standby captain took duty 1 of N1")
+	}
+	was := w.Snapshot(true)
+	if v := w.Could(d); v.Legal || !strings.Contains(v.Reason, "called in sick") {
+		t.Errorf("before the callout the crew has a sick captain, and the roster says %+v", v)
+	}
+	if v := w.Could(after); !v.Legal {
+		t.Errorf("after the callout the crew can fly, and the roster says %+v", v)
+	}
+	if now := w.Snapshot(true); !reflect.DeepEqual(now, was) {
+		t.Error("the roster is not as it was before the 2 questions")
+	}
+	// The record of a duty is the legs that the plan says its crew flew.
+	flown := d
+	flown.Duty.Legs = flown.Duty.Legs[:1]
+	w.Flown(flown)
+	if block, _ := dutySpan(ds.actual); block != 120*time.Minute {
+		t.Errorf("the roster has duty 1 of N1 as %s of flight, want UA11 alone: 2h", block)
+	}
+}

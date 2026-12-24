@@ -235,7 +235,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 			Revenue: w.s.legRevenue(f)}
 		st.Delay, st.Crew = fateLines(fate, w.s.crewFrom(f))
 		if !fate.Cancelled {
-			st.CrewWait = fate.LateCrew
+			st.CrewWait, st.CrewKept = fate.LateCrew, fate.Kept
 		}
 		if st.Airport = w.s.airportLine(f, fate); st.Airport != "" {
 			st.TaxiOut, st.TaxiIn = w.s.taxi(f)

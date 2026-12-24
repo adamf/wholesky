@@ -2967,6 +2967,10 @@ func (s *Sim) crewFrom(f world.Flight) string {
 // A duty has the name of the aircraft of its first leg. A crew that has
 // changed aircraft is in a duty of another aircraft than the flight's, and
 // the line names that aircraft.
+//
+// Where the 2 crews that were to change aircraft each kept its own
+// (dayplan.Flight.Kept), the line says so, with the flight that the crew
+// that was to take this aircraft comes off, and why it did not take it.
 func fateLines(f dayplan.Flight, from string) (delay, crew string) {
 	var parts []string
 	if f.Own > 0 {
@@ -2998,7 +3002,15 @@ func fateLines(f dayplan.Flight, from string) (delay, crew string) {
 		if f.DutyTail != "" {
 			crew = fmt.Sprintf("duty %d of the day of %s", f.Duty, f.DutyTail)
 		}
-		if from != "" {
+		switch {
+		case from == "":
+		case f.Kept == dayplan.KeptAbsent:
+			crew += " · its crew stayed with the aircraft: the crew that was to come off " + from + ", does not come"
+		case f.Kept == dayplan.KeptLate:
+			crew += fmt.Sprintf(" · its crew stayed with the aircraft: the crew that was to come off %s, is more than %d minutes late", from, dayplan.ReserveCall)
+		case f.Kept != "":
+			crew += " · its crew stayed with the aircraft: the crew that was to come off " + from + ", stayed with its own"
+		default:
 			crew += " · the crew comes off " + from
 		}
 		switch {
