@@ -199,7 +199,8 @@ first arm is the plan in force. `{}` is the plan that sets nothing.
 
 A trial sells the booking windows of the next days from the same seeds
 twice. In a trial each flight's travellers are drawn from the flight's
-own seed, with what each does about a connection and whether each comes.
+own seed, with what each does about a connection, about another
+departure when the one wanted is not sold, and whether each comes.
 How many travellers a flight draws does not depend on what the carrier
 sells. Both arms then meet the same travellers, so the difference is of
 the plans and not of the luck of a day.
@@ -328,6 +329,34 @@ A flight sells under the tariff's fixed limits until its record holds 7
 departures, and a trip is in the programme when its record holds 7.
 [business.md](business.md) has each rule and its source.
 
+### What a traveller does when a flight is not sold
+
+A flight's limits turn a traveller away when a fare that the traveller
+would pay is not on sale, because the class is closed or the cabin is
+full. The flight's record keeps the look and has no sale. Airlines call
+these travellers spill. The share of them to whom the carrier sells
+another departure is the recapture rate.
+
+- **Where the traveller looks.** At the carrier's other departures over
+  the same 2 airports on the day, the nearest in time first, before or
+  after the departure wanted. The traveller takes the first that sells
+  a fare the traveller accepts. That flight's record has the booking in
+  the class sold.
+- **How far the traveller moves.** Of the travellers turned away, 55 %
+  take a departure at the hour they wanted. That share halves for each
+  4 hours of difference for a leisure traveller, and for each 2 hours
+  for a business traveller. A leisure traveller 8 hours away and a
+  business traveller 4 hours away are at 14 %.
+- **A trip over 2 legs.** The traveller looks at another first flight
+  over the same 2 airports, with a flight that connects from it to the
+  same airport.
+- **The others.** A traveller who finds no such departure does not
+  travel. A traveller whom no fare suits at any limit does not look.
+
+Practitioners report recapture rates of 15 % to 55 %. No source that
+was read gives the rate by the hours between the 2 departures, so the 2
+half-lives are this world's.
+
 ### What the network programme earns
 
 One network carrier's 942 flights of a US world were sold for 30 days
@@ -378,6 +407,7 @@ load.
 | Reading the record by the lowest class on sale | Fiig, Isler, Hopperstad and Belobaba, 2010, and the spiral-down of Cooper, Homem-de-Mello and Kleywegt, 2006 |
 | Overbooking | The cost-based model of 16.75J lecture 19 |
 | Who does not come | About 1 booking in 10, from GAO-20-191. The split between fares that can be refunded and the others is an estimate |
+| Recapture | The range of 15 % to 55 % that practitioners report (Ja and others, 2001, as later papers on recapture cite them). The Passenger Origin Destination Simulator adds a replanning cost to a path that is not at the time the traveller wants (Carrier, MIT thesis, 2003). The fall by the hour is this project's estimate |
 | The fares | A synthetic tariff shaped on public fare ladders, held to the Consumer Airfare Report's average fare by market length |
 | A trip over 2 legs sold by its worth to each leg | Displacement-adjusted virtual nesting, from Belobaba's lecture on origin-destination control (16.75J lecture 20, 2006): the network value on a leg is the fare less the displacement cost of the other legs, and the data and the forecasts are by trip. jetway's tests hold its functions against that lecture's virtual class mapping and its bid price example. The value classes here are continuous: a leg protects for a request of any worth |
 | The trip's fare read as its marginal revenue | Fiig, Isler, Hopperstad and Belobaba, 2010 |
@@ -398,11 +428,26 @@ These are the parts that an analyst from an airline would find wrong.
 
 - **A carrier's travellers are its own.** In the booking window each
   flight draws its own travellers, more of them when the carrier is
-  priced under its rivals. A traveller that the carrier turns away does
-  not go to a rival, and a rival's closed class sends nobody here. The
-  day's own travellers do compare every carrier. A trial therefore
-  tells you what a plan does to your flights with the rivals as they
-  are, and not what the rivals lose or gain.
+  priced under its rivals. A traveller whom a flight's limits turn away
+  looks at the carrier's other departures over the same 2 airports on
+  the day. A traveller who takes none of them does not travel. That
+  traveller does not go to a rival, and a rival's closed class sends
+  nobody here. The day's own travellers do compare every carrier. A
+  trial therefore tells you what a plan does to your flights with the
+  rivals as they are, and not what the rivals lose or gain.
+- **A recaptured traveller is in 2 records.** The flight that turned
+  the traveller away has the look and no sale. The flight that sold the
+  seat has the booking as its own. The forecaster does not know that
+  the 2 are 1 traveller, so the carrier's forecasts count that demand
+  twice. An airline's forecaster does the same unless it models
+  recapture.
+- **Each flight's booking window is sold whole.** The windows are sold
+  flight after flight, in the order of departure. A traveller whom a
+  later departure turns away books an earlier one after that flight's
+  own travellers have come. The booking is in the time frame of the
+  traveller's own day, and the flight takes it only when its last limit
+  has room. An airline's flights take their bookings in the order of
+  the days.
 - **A traveller who connects is drawn for the first flight.** A fifth
   of a flight's travellers go on over a second flight of the carrier
   where one connects. What such a traveller will pay is measured in the
@@ -410,7 +455,9 @@ These are the parts that an analyst from an airline would find wrong.
   end. The travellers who connect are therefore those who will pay
   most, which is not how an airline's connecting traffic is. A
   traveller whom the carrier does not sell the whole trip tries up to 3
-  other onward flights, and then does not travel.
+  other onward flights. The traveller then looks for another first
+  flight over the same 2 airports, with a flight that connects from it
+  to the same airport.
 - **A trip has 2 legs at most**, both on the carrier's own flights, and
   only the main cabin is in the trips' records and in the programme.
 - **The programme prices the window before it is sold.** It reads what

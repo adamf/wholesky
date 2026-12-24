@@ -288,6 +288,48 @@ func Draw(rng *rand.Rand, base int64, mix Mix) Traveller {
 	return t
 }
 
+// A traveller whom a departure turns away may take another departure of
+// the same carrier on the same day. Airlines call that recapture, and
+// the share of travellers who do so the recapture rate. Practitioners
+// report rates of 15 to 55 percent (Ja and others, 2001, as later
+// papers on recapture cite them). The rate falls as the other departure
+// is less like the one wanted. The Passenger Origin Destination
+// Simulator adds a replanning cost to a path that is not at the time
+// the traveller wants (Carrier, 2003). No source that was read gives the
+// rate by the hours between the 2 departures. The numbers here are this
+// world's. They put the top of the reported range at a departure at the
+// same hour. They put the bottom of it at 8 hours away for a leisure
+// traveller and at 4 hours away for a business traveller.
+const (
+	// recaptureMost is the share of travellers who take another
+	// departure of the carrier that leaves at the hour they wanted.
+	recaptureMost = 0.55
+	// The hours over which that share falls by half.
+	recaptureHalfBusiness, recaptureHalfLeisure = 2.0, 4.0
+	// recaptureDay is the most a traveller moves: the day is the same.
+	recaptureDay = 24 * 60
+)
+
+// Moves is how far a traveller whom a departure turns away will move to
+// another departure of the same carrier, in minutes before or after the
+// departure wanted. u is the traveller's own draw from 0 to 1. The share
+// of travellers who will move m minutes is recaptureMost, halved for
+// each half-life of their kind in m. ok is false for a traveller who
+// takes no other departure.
+func (t Traveller) Moves(u float64) (minutes int, ok bool) {
+	if u >= recaptureMost {
+		return 0, false
+	}
+	half := recaptureHalfLeisure
+	if t.Kind == Business {
+		half = recaptureHalfBusiness
+	}
+	if u <= 0 {
+		return recaptureDay, true
+	}
+	return min(int(60*half*math.Log2(recaptureMost/u)), recaptureDay), true
+}
+
 // Offer is one way to make the trip at one price.
 type Offer struct {
 	// Carriers are the airlines that fly it, the first being the one that

@@ -221,3 +221,40 @@ func TestFrontCabin(t *testing.T) {
 		}
 	}
 }
+
+// How far a traveller whom a departure turns away moves to another
+// departure of the carrier. The share who will move m minutes is 0.55,
+// halved for each 4 hours for a leisure traveller and for each 2 hours
+// for a business traveller. A traveller with a draw of u therefore moves
+// 60 * half * log2(0.55/u) minutes at most.
+//
+//   - A draw of 0.55 or more: no other departure.
+//   - A draw of 0.275, half of 0.55: 240 minutes on leisure, 120 on
+//     business.
+//   - A draw of 0.1375, a quarter of 0.55: 480 minutes and 240.
+//   - A draw of 0.20: log2(2.75) is 1.4594, so 350 minutes and 175.
+//   - A draw of 0.50: log2(1.1) is 0.1375, so 33 minutes and 16.
+//   - A draw of 0: the whole day, which is 1,440 minutes.
+func TestATravellerMovesLessFarAsTheHoursGrow(t *testing.T) {
+	for _, c := range []struct {
+		u                 float64
+		leisure, business int
+		ok                bool
+	}{
+		{0.55, 0, 0, false},
+		{0.80, 0, 0, false},
+		{0.275, 240, 120, true},
+		{0.1375, 480, 240, true},
+		{0.20, 350, 175, true},
+		{0.50, 33, 16, true},
+		{0, 1440, 1440, true},
+		{1e-9, 1440, 1440, true},
+	} {
+		l, lok := Traveller{Kind: Leisure}.Moves(c.u)
+		b, bok := Traveller{Kind: Business}.Moves(c.u)
+		if l != c.leisure || b != c.business || lok != c.ok || bok != c.ok {
+			t.Errorf("with a draw of %v a leisure traveller moves %d minutes (%v) and a business traveller %d (%v); want %d and %d (%v)",
+				c.u, l, lok, b, bok, c.leisure, c.business, c.ok)
+		}
+	}
+}
