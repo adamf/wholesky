@@ -201,3 +201,61 @@ func TestAReleaseTellsTheWorldWhoHeldTheSeat(t *testing.T) {
 		t.Errorf("the world heard of %+v", heard)
 	}
 }
+
+// A question that the world closes sooner than the seat's window says so.
+// The window is 20 seconds, and the asker gives a time 150 ms away: the
+// seat is shown that time, and the default is taken then. A time that is
+// later than the window does not make the window longer.
+func TestAQuestionClosesWhenItsAskerSays(t *testing.T) {
+	r := New(20 * time.Second)
+	_, token, err := r.Take("BA", "ops")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := r.SetManual("BA", token, "ops", true); err != nil {
+		t.Fatal(err)
+	}
+	ask := func(deadline time.Time) (string, time.Duration, time.Time) {
+		start := time.Now()
+		shown := make(chan time.Time, 1)
+		go func() {
+			for wait := time.Now().Add(5 * time.Second); time.Now().Before(wait); time.Sleep(5 * time.Millisecond) {
+				if in := r.Inbox("BA"); len(in) == 1 {
+					shown <- in[0].Deadline
+					return
+				}
+			}
+			shown <- time.Time{}
+		}()
+		got := r.Ask(context.Background(), Decision{Carrier: "BA", Department: "ops", Title: "a departure can wait",
+			Options: []Option{{Key: "go", Label: "leave"}, {Key: "wait", Label: "wait"}}, Default: "wait", Deadline: deadline})
+		return got, time.Since(start), <-shown
+	}
+	soon := time.Now().Add(150 * time.Millisecond)
+	got, took, shown := ask(soon)
+	if got != "wait" || took < 100*time.Millisecond || took > 3*time.Second {
+		t.Errorf("the question that closes in 150 ms answered %q after %s", got, took)
+	}
+	if d := shown.Sub(soon); d < -20*time.Millisecond || d > 20*time.Millisecond {
+		t.Errorf("the seat was shown %s, want the asker's time %s", shown.Format("15:04:05.000"), soon.Format("15:04:05.000"))
+	}
+	// A time after the window: the window stands. The seat answers, so
+	// that the test does not wait for it.
+	done := make(chan time.Time, 1)
+	go func() {
+		for wait := time.Now().Add(5 * time.Second); time.Now().Before(wait); time.Sleep(5 * time.Millisecond) {
+			if in := r.Inbox("BA"); len(in) == 1 {
+				done <- in[0].Deadline
+				r.Answer("BA", token, in[0].ID, "go") //nolint:errcheck
+				return
+			}
+		}
+		done <- time.Time{}
+	}()
+	opened := time.Now()
+	r.Ask(context.Background(), Decision{Carrier: "BA", Department: "ops", Title: "a departure can wait",
+		Options: []Option{{Key: "go", Label: "leave"}, {Key: "wait", Label: "wait"}}, Default: "wait", Deadline: opened.Add(time.Hour)})
+	if late := (<-done).Sub(opened); late < 19*time.Second || late > 21*time.Second {
+		t.Errorf("a question whose asker gave 1 hour closes %s after it was opened, want the window of 20 s", late)
+	}
+}

@@ -367,14 +367,23 @@ func (s *Sim) askWait(ctx context.Context, f world.Flight, fate dayplan.Flight, 
 	if wait, overnight := s.nextFlight(f); !overnight {
 		next = fmt.Sprintf("The next %s flight to %s leaves at %s.", f.Carrier, f.To, hhmm(f.DepMin+wait))
 	}
-	detail := fmt.Sprintf("The flight leaves at %s as the day stands. %d passengers who connect miss it: %s. %s Wait: the flight leaves later, an ASM TIM goes to distribution, the counter and the door follow the new time, and the later legs of the aircraft leave later where the turn has no room. Leave: the passengers miss the flight, and the carrier owes them what the law gives for the wait until its next flight. Each cost is what the scorecard charges for the delay and for the passengers who miss the flight.",
+	detail := fmt.Sprintf("The flight leaves at %s as the day stands. %d passengers who connect miss it: %s. %s Wait: the flight leaves later, the passengers learn of it at the gate, the counter and the door follow the new time, and the later legs of the aircraft leave later where the turn has no room. Distribution is told when the flight is then 46 minutes late or more. Leave: the passengers miss the flight, and the carrier owes them what the law gives for the wait until its next flight. Each cost is what the scorecard charges for the delay and for the passengers who miss the flight.",
 		hhmm(leaves), total, strings.Join(from, "; "), next)
-	ctx, done := s.untilMinute(ctx, f.DepMin-lastCounterWave-2)
+	closes := f.DepMin - lastCounterWave - 2
+	ctx, done := s.untilMinute(ctx, closes)
 	defer done()
+	// The question closes by the world's clock. The seat is shown that
+	// time, where the clock runs: at 60 times real time it is 27 seconds
+	// away, and the seat's own window would say 45.
+	var deadline time.Time
+	if warp := s.clock.Warp(); warp > 0 {
+		deadline = time.Now().Add(time.Duration(float64(closes-s.minute()) / float64(warp) * float64(time.Minute)))
+	}
 	key := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
-		Title:   fmt.Sprintf("%s: %d connecting passengers miss it", flightName(f), total),
-		Detail:  detail,
-		Options: opts, Default: pick.key(),
+		Deadline: deadline,
+		Title:    fmt.Sprintf("%s: %d connecting passengers miss it", flightName(f), total),
+		Detail:   detail,
+		Options:  opts, Default: pick.key(),
 		// The size is the delay of the flight with the longest wait on
 		// offer, in minutes, as a delay announcement's size is its delay.
 		Size: fate.DepDelay + offered[len(offered)-1].Minutes})

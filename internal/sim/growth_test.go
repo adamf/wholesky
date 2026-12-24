@@ -3,6 +3,7 @@ package sim
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -476,5 +477,51 @@ func TestAnIncumbentAnswersAWeakEntrant(t *testing.T) {
 		if o.Answers == "R-3" {
 			t.Errorf("network planning is in a seat's hands and the carrier answered for it: %+v", o)
 		}
+	}
+	// The seat is asked about each of the rival's services that the
+	// carrier has not answered, once, and the default is to do nothing.
+	// The rival is weak now, so the autopilot would answer its second and
+	// third services: the seat declines the first question and orders at
+	// the second.
+	title := fmt.Sprintf("%s has entered %s-%s with 2 round trips a day", rival, hub, far)
+	seen := map[string]bool{}
+	before := len(answers(inc))
+	for wait := time.Now().Add(10 * time.Second); len(seen) < 2; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("the seat was asked %d questions about the rival's 2 services: %+v", len(seen), s.Airline.Inbox(inc))
+		}
+		for _, d := range s.Airline.Inbox(inc) {
+			if seen[d.ID] {
+				continue
+			}
+			if d.Department != "network" || d.Title != title || d.Default != "nothing" || optionKeys(d) != "nothing, order" {
+				t.Fatalf("the question to network planning: %+v, want %q with nothing and order", d, title)
+			}
+			if want := fmt.Sprintf("order %d round trips a day %s-%s", add, hub, far); d.Options[1].Label != want || !strings.Contains(d.Detail, fmt.Sprintf("The autopilot would order %d more round trips a day.", add)) {
+				t.Errorf("the choice reads %q and the detail %q, want %q and the autopilot's number", d.Options[1].Label, d.Detail, want)
+			}
+			choice := "nothing"
+			if len(seen) == 1 {
+				choice = "order"
+			}
+			seen[d.ID] = true
+			if err := s.Airline.Answer(inc, token, d.ID, choice); err != nil {
+				t.Fatal(err)
+			}
+		}
+	}
+	for wait := time.Now().Add(10 * time.Second); len(answers(inc)) != before+1; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("the seat ordered once, and the carrier's answers went from %d to %+v", before, answers(inc))
+		}
+	}
+	if o := answers(inc)[before]; (o.Answers != "R-2" && o.Answers != "R-3") || o.Daily != add || o.From != hub || o.To != far {
+		t.Errorf("the seat's order is %+v, want %d a day %s-%s in answer to the rival", o, add, hub, far)
+	}
+	// The service that the seat declined is not asked about again.
+	s.closeDay()
+	time.Sleep(300 * time.Millisecond)
+	if open := s.Airline.Inbox(inc); len(open) != 0 {
+		t.Errorf("the seat was asked again about a service that it has answered: %+v", open)
 	}
 }

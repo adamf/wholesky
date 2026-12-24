@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"github.com/adamf/wholesky/internal/airline"
@@ -174,8 +175,7 @@ func (s *Sim) answerEntrants() {
 		sort.Strings(codes)
 		for _, code := range codes {
 			hub := s.carriers[code].Hub
-			if code == en.rival || s.External(code) || answered[code+"/"+en.o.ID] || (hub != en.o.From && hub != en.o.To) ||
-				(s.Airline != nil && s.Airline.Manual(code, "network")) {
+			if code == en.rival || s.External(code) || answered[code+"/"+en.o.ID] || (hub != en.o.From && hub != en.o.To) {
 				continue
 			}
 			far := en.o.To
@@ -191,14 +191,25 @@ func (s *Sim) answerEntrants() {
 				}
 			}
 			add := growth.Answer(own, en.e)
-			if add == 0 {
-				continue
-			}
 			typ := ""
 			for t, n := range types {
 				if n > types[typ] || (n == types[typ] && t < typ) {
 					typ = t
 				}
+			}
+			if s.Airline != nil && s.Airline.Manual(code, "network") {
+				// The seat has network planning in hand: it is asked
+				// once about each of a rival's services. Until 24
+				// December 2026 the department's text promised this
+				// question, and the world asked nothing: the autopilot
+				// stopped, and the seat did not hear of the rival.
+				if _, asked := s.askedEntrant.LoadOrStore(code+"/"+en.o.ID, true); !asked {
+					go s.askEntrant(code, en.rival, hub, far, typ, own, add, en.o)
+				}
+				continue
+			}
+			if add == 0 {
+				continue
 			}
 			said, err := s.orderFor(code, hub, far, typ, add, en.o.ID)
 			if err != nil {
@@ -209,6 +220,34 @@ func (s *Sim) answerEntrants() {
 			s.log.Info("answered an entrant with flights", "carrier", code, "rival", en.rival, "route", hub+"-"+far, "order", said)
 		}
 	}
+}
+
+// askEntrant asks the seat that holds network planning about a rival's
+// new service on a route from its hub: order flights in answer, or do
+// nothing. The number on offer is the autopilot's, and 1 round trip a day
+// where the autopilot would not answer.
+func (s *Sim) askEntrant(code, rival, hub, far, typ string, own, add int, o growth.Order) {
+	daily := max(add, 1)
+	would := fmt.Sprintf("The autopilot would order %d more round trips a day.", add)
+	if add == 0 {
+		would = "The autopilot would not answer: the rival is not weak enough, or you fly nothing on the route."
+	}
+	choice := s.Airline.Ask(context.Background(), airline.Decision{Carrier: code, Department: "network",
+		Title: fmt.Sprintf("%s has entered %s-%s with %d round trips a day", rival, hub, far, o.Daily),
+		Detail: fmt.Sprintf("%s began a service between %s and %s. You fly %d departures a day from %s on the route. %s An order is flown after the lead time of 6 weeks, and it is refused when the flights would not earn what they cost or the cash is not there. Read the growth view for the projection first.",
+			rival, o.From, o.To, own, hub, would),
+		Options: []airline.Option{
+			{Key: "nothing", Label: "do nothing"},
+			{Key: "order", Label: fmt.Sprintf("order %d round trips a day %s-%s", daily, hub, far)},
+		}, Default: "nothing"})
+	if choice != "order" {
+		return
+	}
+	said, err := s.orderFor(code, hub, far, typ, daily, o.ID)
+	if err != nil {
+		said = "no order: " + err.Error()
+	}
+	s.Airline.Emit(code, "action", said, nil)
 }
 
 // financeView is a carrier's money across days, for its seat.

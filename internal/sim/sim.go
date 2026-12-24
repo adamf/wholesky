@@ -504,6 +504,9 @@ type Sim struct {
 	// desksBusy counts the ground stories and the desks' decisions that
 	// run beside the loop: the day does not close while they are at work.
 	desksBusy atomic.Int64
+	// askedEntrant is the rivals' services that a seat has been asked
+	// about, by carrier and order.
+	askedEntrant sync.Map
 	// askedTomorrow is the aircraft that a desk has decided about for the
 	// morning, and saidStays the ones that it has said it could not send.
 	askedTomorrow sync.Map

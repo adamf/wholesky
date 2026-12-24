@@ -216,6 +216,34 @@ func TestTheSeatIsAskedWhetherADepartureWaits(t *testing.T) {
 	case <-time.After(3 * time.Second):
 		t.Fatal("at 0912 the question is still open: the default would come after the counter's last wave")
 	}
+
+	// The seat is shown when the question closes. At 0845 with the clock
+	// at 600 times real time, 0912 is 27 minutes of the world and 2.7
+	// seconds away. The seat's own window is 20 seconds, and the question
+	// once said that.
+	s.clock.Sync(time.Now(), 8*60+45, 600)
+	asked := time.Now()
+	go func() { took <- s.askWait(context.Background(), f, fate, late, choices) }()
+	var shown time.Time
+	for wait := time.Now().Add(2 * time.Second); shown.IsZero(); time.Sleep(5 * time.Millisecond) {
+		if in := s.Airline.Inbox("UA"); len(in) == 1 {
+			shown = in[0].Deadline
+		}
+		if time.Now().After(wait) {
+			t.Fatal("the seat was not asked a third time")
+		}
+	}
+	if d := shown.Sub(asked); d < 2*time.Second || d > 3500*time.Millisecond {
+		t.Errorf("the question says that it closes %s after it was asked, want about 2.7 s", d)
+	}
+	select {
+	case got := <-took:
+		if got.Minutes != 7 {
+			t.Errorf("the question closed with a wait of %d minutes, want the default, 7", got.Minutes)
+		}
+	case <-time.After(6 * time.Second):
+		t.Fatal("the question did not close by the world's clock")
+	}
 }
 
 // A wait is in the day's plan, and the ground events that are still to

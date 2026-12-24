@@ -56,7 +56,7 @@ type Department struct {
 var Departments = []Department{
 	{"ops", "Operations control", "delay announcements to distribution, cancellations and aircraft substitutions",
 		"Announces a delay of 46 minutes or more to distribution 2 hours before departure, as a schedule message (ASM TIM). Puts a smaller aircraft on a flight whose aircraft goes technical after check-in opens. Recovers a line whose legs have no aircraft: it ferries or swaps the aircraft and positions a reserve crew, whichever leaves the fewest passengers on cancelled flights. Ferries an aircraft that has no more legs to where its line begins the next day. Makes a departure wait up to 20 minutes for passengers off a late inbound flight, when the wait costs no more than their missed connections.",
-		"Announce this delay, or hold it. Substitute a smaller aircraft, or cancel. These legs have no aircraft: let the desk recover the line, cancel them, ferry the aircraft, or swap it. This aircraft ends the day where its line does not begin: ferry it there, or leave it. Passengers off a late inbound flight miss this departure: leave at its time, or wait for them.", "minutes of delay", 90},
+		"Announce this delay, or hold it. Substitute a smaller aircraft, or cancel. These legs have no aircraft: let the desk recover the line, cancel them, ferry the aircraft, or swap it. This aircraft ends the day where its line does not begin: ferry it there, or leave it. Passengers off a late inbound flight miss this departure: leave at its time, or wait for them. The size of that last question is the flight's delay and the longest wait on offer: 20 minutes at the most for a flight on time, and often less. Ask from 1 to get each one: you are then also asked about each delay of 46 minutes or more.", "minutes of delay", 90},
 	{"crew", "Crew control", "the response to a crew that times out: reserves or cancellation",
 		"Staffs each duty by name under the flight time limits (14 CFR 117). When a crew times out or calls in sick it uses a reserve on call at a crew base. Away from a crew base it positions a reserve crew on a flight from a crew base, when the flight then leaves no more than 3 hours late. With no reserve it cancels the flight.",
 		"Cancel this flight, or bring in a standby crew. The standby crew is 90 minutes late and is paid half again. Away from a crew base: cancel, or position a reserve crew on a flight from a crew base.", "", 0},
@@ -77,7 +77,7 @@ var Departments = []Department{
 		"Accept the union's proposal, counter it, or refuse it.", "", 0},
 	{"network", "Network planning", "new services, and the answer in flights to a rival that enters a route from the hub",
 		"When a weak rival begins a service from the hub it orders half as many flights again on that route, if they earn their cost.",
-		"A rival entered a route from your hub: order a service, or do nothing. The autopilot no longer answers entrants for you.", "", 0},
+		"A rival entered a route from your hub: order flights in answer, or do nothing. You are asked once for each of a rival's services, at the end of the day on which it began. The autopilot no longer answers entrants for you.", "", 0},
 	{"sales", "Sales and distribution", "the channels the carrier sells in and what each costs it",
 		"Keeps the carrier in the channels it sells in, on the terms it has.", "", "", 0},
 	{"treasury", "Fuel and treasury", "the price the carrier pays for its fuel",
@@ -161,8 +161,11 @@ type Decision struct {
 	// Size is how large the event is, in the department's measure: the
 	// minutes of the delay, the bags left behind. Zero is an event with
 	// no size, which is always asked.
-	Size     int       `json:"size,omitempty"`
-	Opened   time.Time `json:"opened"`
+	Size   int       `json:"size,omitempty"`
+	Opened time.Time `json:"opened"`
+	// Deadline is when the question closes and the default is taken:
+	// the seat's window from the time it was opened, or the time that the
+	// asker gave when that is sooner.
 	Deadline time.Time `json:"deadline"`
 	// Chosen is set once the decision is closed, and By says who: the seat
 	// or the deadline.
@@ -540,7 +543,13 @@ func (r *Registry) Ask(ctx context.Context, d Decision) string {
 	r.seq++
 	d.ID = fmt.Sprintf("d%06d", r.seq)
 	d.Opened = r.Now()
+	// A question closes when the seat's window ends. The world closes
+	// some sooner, by its own clock: it gives the time, and the seat is
+	// shown the time at which the question closes, and not a later one.
 	window := r.Window
+	if at := d.Deadline; !at.IsZero() && at.Before(d.Opened.Add(window)) {
+		window = max(at.Sub(d.Opened), 0)
+	}
 	d.Deadline = d.Opened.Add(window)
 	d.chosen = make(chan string, 1)
 	if r.inbox[d.Carrier] == nil {
