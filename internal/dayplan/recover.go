@@ -59,7 +59,11 @@ type Recovery struct {
 	Steps []string `json:"steps"`
 	// Cancelled and DelayMin are the flights cancelled and the minutes of
 	// delay among the legs concerned, before and after. Left is the
-	// passengers on those cancelled flights.
+	// passengers on those cancelled flights. The legs concerned are those
+	// of the lines that the desk works, and each leg of another line that
+	// a way changed: 2 crews that change aircraft with each other join
+	// their 2 lines, and a way that gets one line back can leave a leg of
+	// the other with no crew.
 	WasCancelled int `json:"was_cancelled"`
 	WasDelayMin  int `json:"was_delay_min"`
 	WasLeft      int `json:"was_left"`
@@ -129,29 +133,52 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 		before[Key(g)] = *p.Flights[Key(g)]
 	}
 	// A crew that changes aircraft takes a change to a line that is not
-	// one of these: the legs of such lines are in the answer too.
+	// one of these: the legs of such lines are in the answer too, and in
+	// what a way costs.
 	rippled := p.ripples()
 	pax := map[string]int{}
-	for _, g := range legs {
-		pax[Key(g)] = 1
-		if opt.Passengers != nil {
-			pax[Key(g)] = max(opt.Passengers(g), 0)
+	paxOf := func(g world.Flight) int {
+		n, ok := pax[Key(g)]
+		if !ok {
+			n = 1
+			if opt.Passengers != nil {
+				n = max(opt.Passengers(g), 0)
+			}
+			pax[Key(g)] = n
+		}
+		return n
+	}
+	add := func(t *toll, g world.Flight, pf *Flight) {
+		switch {
+		case pf.Cancelled && p.rec[Key(g)].Cancelled:
+		case pf.Cancelled:
+			t.cancelled++
+			t.left += paxOf(g)
+		case !gone(g, pf, now):
+			t.plain += pf.DepDelay
+			t.delay += pf.DepDelay * paxOf(g)
 		}
 	}
-	measure := func() (t toll) {
+	// measure is the toll of the day as it is, and with it the toll of
+	// the day as it was among the legs of other lines that a way has
+	// changed (others). The desk works the lines of the leg, of its
+	// aircraft and of each spare. Until 24 December 2026 it counted the
+	// legs of those lines alone. A way that got them back by a swap could
+	// take a crew from a leg of another line, and the desk did not see
+	// that leg: it called 3 flights cancelled where 2 were a recovery.
+	measure := func() (t, others toll) {
 		for _, g := range legs {
-			pf := p.Flights[Key(g)]
-			switch {
-			case pf.Cancelled && p.rec[Key(g)].Cancelled:
-			case pf.Cancelled:
-				t.cancelled++
-				t.left += pax[Key(g)]
-			case !gone(g, pf, now):
-				t.plain += pf.DepDelay
-				t.delay += pf.DepDelay * pax[Key(g)]
-			}
+			add(&t, g, p.Flights[Key(g)])
 		}
-		return t
+		for k, r := range p.ripple {
+			if _, mine := before[k]; mine {
+				continue
+			}
+			add(&t, r.f, p.Flights[k])
+			b := r.was
+			add(&others, r.f, &b)
+		}
+		return t, others
 	}
 	// where is the airport an aircraft is at for its next leg.
 	where := func(tail string) (Tail, bool) {
@@ -259,22 +286,32 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 			})
 	}
 	rec := Recovery{}
-	was := measure()
-	rec.WasCancelled, rec.WasDelayMin, rec.WasLeft = was.cancelled, was.plain, was.left
+	// base is the toll of the lines that the desk works, as the day is. A
+	// way is held against it with the legs of other lines that some way
+	// changed, each as it was: the 2 tolls are then of the same legs.
+	base, _ := measure()
+	wasWith := func(others toll) toll {
+		return toll{left: base.left + others.left, cancelled: base.cancelled + others.cancelled, delay: base.delay + others.delay, plain: base.plain + others.plain}
+	}
 	// A way is kept when it leaves fewer passengers, fewer flights or
 	// less delay than the day as it is: a ferry that changes nothing is
 	// not flown. Of the ways that do, the desk keeps the one that costs
 	// least.
-	best, least := -1, was
+	// least is what the best way changes: its toll less the toll of the
+	// day as it was, among the same legs. 2 ways are compared by what each
+	// changes, because the legs of other lines that one way changed are
+	// not those that another did.
+	best, least := -1, toll{}
 	for i, try := range tries {
 		w := &way{}
 		try(w)
 		if len(w.undo) > 0 {
 			crews(w)
-			t := measure()
-			t.ferry, t.steps = w.ferry, len(w.undo)
-			if better := t.left < was.left || (t.left == was.left && (t.cancelled < was.cancelled || (t.cancelled == was.cancelled && t.delay < was.delay))); better && (best < 0 || t.less(least)) {
-				best, least = i, t
+			t, others := measure()
+			was := wasWith(others)
+			d := toll{left: t.left - was.left, cancelled: t.cancelled - was.cancelled, delay: t.delay - was.delay, plain: t.plain - was.plain, ferry: w.ferry, steps: len(w.undo)}
+			if better := d.left < 0 || (d.left == 0 && (d.cancelled < 0 || (d.cancelled == 0 && d.delay < 0))); better && (best < 0 || d.less(least)) {
+				best, least = i, d
 			}
 		}
 		back(w)
@@ -285,7 +322,9 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 		crews(w)
 		rec.Steps = w.words
 	}
-	now2 := measure()
+	now2, others := measure()
+	was := wasWith(others)
+	rec.WasCancelled, rec.WasDelayMin, rec.WasLeft = was.cancelled, was.plain, was.left
 	rec.Cancelled, rec.DelayMin, rec.Left = now2.cancelled, now2.plain, now2.left
 	p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
 	var changed []world.Flight

@@ -1130,6 +1130,14 @@ minutes of ferry flight, and then the fewer steps. It does nothing when
 no way is better than the day as it is. It flies no ferry to or from a
 closed airport. A swap that flies a flight of 250 passengers and leaves
 one of 40 is therefore made, and the swap the other way is not.
+
+The desk reads the lines that it works: those of the leg, of its
+aircraft and of each aircraft that it can swap with. It also reads each
+leg of another line that a way changes. 2 crews that change aircraft
+with each other join their 2 lines, and a swap that gets one line back
+can take the crew from a leg of the other. Such a leg is in the count
+before and in the count after, so a way that flies 1 flight and leaves 2
+others with no crew is not made.
 On the compiled sky of 103,688 flights, the first day's crew
 cancellations leave 369 legs with no aircraft. The desk is asked 185
 times and gives the leg an aircraft 123 times: 37 times with a swap

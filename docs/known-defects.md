@@ -712,6 +712,15 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   aircraft in 27.5 per cent of the connections of the duties. See "Crews
   that change aircraft" in [noc.md](noc.md), with the figures of 14 days
   before and with the change.
+- **The desk's recovery did not see the other line of a crew.** The
+  desk counted the flights cancelled on the lines that it worked. With
+  crews that change aircraft, a swap that got those lines back could
+  take the crew from a leg of another line, and the desk did not count
+  that leg. On a world of the recorded day on 24 December 2026 it
+  called a swap a recovery with 1 flight cancelled where 6 were, and
+  the swap left 4 flights of another aircraft with no crew or no
+  aircraft. The desk now counts each leg of another line that a way
+  changes, before and after.
 - **The roster cut its own duties.** The roster was sized from a cut of
   each aircraft's day that it made itself, by the plan's rule. It is now
   sized from the duties that the plan cuts (`dayplan.Duties`).

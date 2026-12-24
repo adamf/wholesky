@@ -254,3 +254,122 @@ func TestTheDeskCountsPassengersBeforeFlights(t *testing.T) {
 		t.Errorf("of 2 swaps the desk took %+v, want the swap with N3: 3 flights and 110 passengers", rec)
 	}
 }
+
+// The desk counts what a way does to a leg of another line. 2 crews that
+// change aircraft with each other join their 2 lines, and a way that gets
+// one line back can take the crew from a leg of the other.
+//
+//	N894UA: UA1257 RDU-IAD in at 1154, UA1734 IAD-PIT at 1335
+//	N16701: UA1787 ATL-IAD in at 1245, UA1257 IAD-BDL at 1315, UA1786 BDL-IAD at 1534
+//	N17265: UA1999 ORD-IAD in at 0800, and no more legs
+//
+// The crew of N894UA was to take the leg to Hartford on N16701, and the
+// crew of N16701 was to take UA1734 on N894UA. A seat cancels UA1257 from
+// Raleigh. N894UA stays there, UA1734 has no aircraft, and the crew of
+// N16701 keeps N16701: 2 flights are cancelled.
+//
+// A swap gives UA1734 the aircraft N17265, which is at Dulles. UA1734
+// then flies and needs its crew, the crew of N16701. The leg to Hartford
+// has no crew, Dulles has no reserve, and the leg from Hartford has no
+// aircraft: 3 flights are cancelled where 2 were. The desk does not swap.
+// Until 24 December 2026 it counted the lines of N894UA and N17265 alone,
+// saw 1 flight cancelled where 2 were, and swapped.
+//
+// Then N894UA has 3 more legs, and all 4 have no aircraft: 5 flights are
+// cancelled. The swap gets 4 back and leaves the 2 Hartford legs: 3 are
+// cancelled where 5 were, and the desk swaps. Its count has the legs of
+// N16701.
+//
+// Last, N894UA has 1 more leg, and a seat has cancelled the leg from
+// Hartford too: 4 flights are cancelled, 3 of N894UA and that one. The
+// swap gets 2 back and takes the crew from the leg to Hartford: 3 are
+// cancelled where 4 were, and the desk swaps. The leg that the seat
+// cancelled is in the count before and in the count after. A count that
+// had it only after would have 3 where 3 were, and no swap.
+func TestTheDeskCountsALegOfAnotherLineThatLosesItsCrew(t *testing.T) {
+	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, BlockMin: arr - dep, Tail: tail, Equipment: "738"}
+	}
+	flights := []world.Flight{
+		leg("1257", "RDU", "IAD", 10*60+54, 11*60+54, "N894UA"),
+		leg("1734", "IAD", "PIT", 13*60+35, 14*60+35, "N894UA"),
+		leg("1787", "ATL", "IAD", 11*60, 12*60+45, "N16701"),
+		leg("1257", "IAD", "BDL", 13*60+15, 14*60+30, "N16701"),
+		leg("1786", "BDL", "IAD", 15*60+34, 16*60+50, "N16701"),
+		leg("1999", "ORD", "IAD", 6*60, 8*60, "N17265"),
+	}
+	more := []world.Flight{
+		leg("1497", "PIT", "IAD", 15*60+35, 16*60+35, "N894UA"),
+		leg("0773", "IAD", "CMH", 17*60+40, 18*60+50, "N894UA"),
+		leg("1695", "CMH", "IAD", 20*60+5, 21*60+10, "N894UA"),
+	}
+	build := func(fs []world.Flight) (*world.Manifest, *Plan) {
+		m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: fs}
+		p := crewPlan(m, onTime)
+		if from, ok := p.CrewChange(m, m.Flights[3]); !ok || from.From != "RDU" {
+			t.Fatalf("the crew of the leg to Hartford comes off UA1257 from Raleigh: %v %+v", ok, from)
+		}
+		p.Update(m.Flights[0], cancelByOperations)
+		p.Replan(m, "UA", "N894UA", 9*60)
+		if a := p.Of(m.Flights[3]); a.Kept != KeptAbsent || a.Cancelled {
+			t.Fatalf("the leg to Hartford leaves with the crew that came in on N16701: %+v", a)
+		}
+		return m, p
+	}
+	spare := RecoverOptions{Spares: []string{"N17265"}}
+
+	m, p := build(flights)
+	rec, changed := p.Recover(m, m.Flights[1], 9*60, spare)
+	if len(rec.Steps) != 0 || len(changed) != 0 {
+		t.Errorf("the desk's steps are %q and %d legs changed, want no step: the swap leaves 3 flights cancelled where 2 were", rec.Steps, len(changed))
+	}
+	if rec.WasCancelled != 2 || rec.Cancelled != 2 {
+		t.Errorf("before and after: %+v, want 2 cancelled and 2", rec)
+	}
+	if a := p.Of(m.Flights[3]); a.Kept != KeptAbsent || a.Cancelled || a.DepDelay != 0 {
+		t.Errorf("the leg to Hartford still leaves on time with the crew of N16701: %+v", a)
+	}
+	if a := p.Of(m.Flights[4]); a.Cancelled {
+		t.Errorf("the leg from Hartford still flies: %+v", a)
+	}
+	if p.Aircraft(m.Flights[1]) != "N894UA" || !p.Of(m.Flights[1]).NoAircraft() {
+		t.Errorf("UA1734 is still of N894UA and has no aircraft: %s %+v", p.Aircraft(m.Flights[1]), p.Of(m.Flights[1]))
+	}
+
+	m, p = build(append(append([]world.Flight(nil), flights...), more...))
+	rec, changed = p.Recover(m, m.Flights[1], 9*60, spare)
+	if len(rec.Steps) != 1 || rec.Steps[0] != "swap N894UA with N17265" {
+		t.Errorf("the desk's steps are %q, want the swap: it leaves 3 flights cancelled where 5 were", rec.Steps)
+	}
+	if rec.WasCancelled != 5 || rec.Cancelled != 3 || rec.WasLeft != 5 || rec.Left != 3 {
+		t.Errorf("before and after: %+v, want 5 cancelled and 3, the 2 Hartford legs with them", rec)
+	}
+	got := map[string]bool{}
+	for _, g := range changed {
+		got[g.Number+g.From] = true
+	}
+	for _, want := range []string{"1734IAD", "1497PIT", "0773IAD", "1695CMH", "1257IAD", "1786BDL"} {
+		if !got[want] {
+			t.Errorf("the legs that changed are %v, want UA%s with them", changed, want)
+		}
+	}
+	if a := p.Of(m.Flights[3]); !a.Cancelled || a.Reason != "crew: the crew is at RDU" {
+		t.Errorf("the leg to Hartford has no crew after the swap: %+v", a)
+	}
+	for _, i := range []int{1, 6, 7, 8} {
+		if a := p.Of(m.Flights[i]); a.Cancelled || a.DepDelay != 0 || p.Aircraft(m.Flights[i]) != "N17265" {
+			t.Errorf("UA%s leaves on time with N17265 after the swap: %s %+v", m.Flights[i].Number, p.Aircraft(m.Flights[i]), a)
+		}
+	}
+
+	m, p = build(append(append([]world.Flight(nil), flights...), more[0]))
+	p.Update(m.Flights[4], cancelByOperations)
+	p.Replan(m, "UA", "N16701", 9*60)
+	rec, _ = p.Recover(m, m.Flights[1], 9*60, spare)
+	if len(rec.Steps) != 1 || rec.Steps[0] != "swap N894UA with N17265" {
+		t.Errorf("the desk's steps are %q, want the swap: it leaves 3 flights cancelled where 4 were", rec.Steps)
+	}
+	if rec.WasCancelled != 4 || rec.Cancelled != 3 {
+		t.Errorf("before and after: %+v, want 4 cancelled and 3, the leg from Hartford in both", rec)
+	}
+}
