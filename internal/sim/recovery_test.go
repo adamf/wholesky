@@ -534,6 +534,15 @@ func TestTheCrewSeatMayPositionAReserve(t *testing.T) {
 		t.Fatal(err)
 	}
 	go s.askCrew(context.Background(), back, s.fate.Of(back))
+	// While the seat is asked, the cancellation is not announced.
+	for wait := time.Now().Add(10 * time.Second); len(s.Airline.Inbox("UA")) == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatal("the seat was asked nothing")
+		}
+	}
+	if _, held := s.deciding.Load(dayplan.Key(back)); !held {
+		t.Error("the cancellation of the 1700 is not held while the crew seat is asked about it")
+	}
 	d := answer(t, s, "UA", token, "position")
 	if got := optionKeys(d); d.Department != "crew" || got != "cancel, position" || d.Default != "position" {
 		t.Errorf("the crew question is of %q with the choices %q and the default %q", d.Department, got, d.Default)

@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -81,11 +82,14 @@ func TestACancellationEndsWithItsDay(t *testing.T) {
 		t.Fatalf("before anything the flight is %v for sale", got)
 	}
 	// The name list has gone and the flight is open at the airport when
-	// its crew times out. The cancellation is announced 2 hours out.
+	// operations cancel it. The cancellation is announced 2 hours out. It
+	// is not a cancellation for crew: the crew desk is asked about one of
+	// those 150 minutes out, in this same turn of the loop, and positions
+	// a reserve crew where it can.
 	if !listed(ctx, t, tn, f, day) {
 		t.Fatal("departure control never opened the flight")
 	}
-	s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "crew: no legal crew", "A" })
+	s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "cancelled by operations", "A" })
 	sky := s.aloftAt(day, 20*60)
 	s.flyFlights(ctx, day, 20*60, 21*60, sky)
 	for wait := time.Now().Add(20 * time.Second); !tn.Cancelled(f, day); time.Sleep(20 * time.Millisecond) {
@@ -912,5 +916,77 @@ func TestAFlightCancelledAfterItsTimeIsAnnounced(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	if _, ok := s.announced.Load(dayplan.Key(picked[1])); ok {
 		t.Errorf("%s%s left before the world started, and its cancellation was announced", picked[1].Carrier, picked[1].Number)
+	}
+}
+
+// A flight that its desk gets back is not announced cancelled. The first
+// leg of an aircraft is cancelled, and the second leg has no aircraft. The
+// desk is asked about the second leg 150 minutes before it, and the
+// cancellation would be announced at 120 minutes. A turn of the loop of 50
+// minutes has both. The desk ferries the aircraft and the leg flies: the
+// announcement follows the desk's answer, and there is none. The 2 once
+// ran side by side, and the leg was announced cancelled while its desk got
+// it back.
+func TestAFlightThatItsDeskGetsBackIsNotAnnounced(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	defer cancel()
+	m := smallWorld(t)
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	s.DSP = nil
+	day := s.BookingDate
+	code := m.Carriers[0].Designator
+	lines := map[string][]world.Flight{}
+	var tails []string
+	for _, f := range s.Flights[code] {
+		if len(lines[f.Tail]) == 0 {
+			tails = append(tails, f.Tail)
+		}
+		lines[f.Tail] = append(lines[f.Tail], f)
+	}
+	sort.Strings(tails)
+	var first, second world.Flight
+	for _, tail := range tails {
+		legs := lines[tail]
+		sort.Slice(legs, func(i, j int) bool { return legs[i].DepMin < legs[j].DepMin })
+		if len(legs) >= 2 && legs[0].DepMin >= 300 && legs[1].DepMin-legs[0].DepMin >= 150 && legs[1].From == legs[0].To && legs[1].From != legs[0].From && !s.fate.Of(legs[0]).Cancelled && !s.fate.Of(legs[1]).Cancelled {
+			first, second = legs[0], legs[1]
+			break
+		}
+	}
+	if first.Tail == "" {
+		t.Fatal("the world has no line of 2 legs to cancel the first of")
+	}
+	T := second.DepMin
+	s.clock.Sync(time.Now(), float64(T-deskBefore), 0)
+	s.loopFrom.Store(-1)
+	s.fate.Update(first, func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+	s.announced.Store(dayplan.Key(first), true)
+	s.replan(first)
+	if a := s.fate.Of(second); !a.NoAircraft() {
+		t.Fatalf("the second leg after the first was cancelled: %+v", a)
+	}
+	sky := s.aloftAt(day, T-deskBefore-10)
+	s.flyFlights(ctx, day, T-deskBefore-10, T-cancelledBefore+10, sky)
+	recovered := false
+	for wait := time.Now().Add(10 * time.Second); !recovered && time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+		for _, e := range s.Airline.Tape(code) {
+			if e.Kind == "action" && strings.Contains(e.Text, "the desk recovered the line of "+flightName(second)) {
+				recovered = true
+			}
+		}
+	}
+	if !recovered {
+		t.Fatalf("the desk did not recover %s: %+v", flightName(second), s.Airline.Tape(code))
+	}
+	time.Sleep(300 * time.Millisecond)
+	if a := s.fate.Of(second); a.Cancelled {
+		t.Fatalf("%s after the desk's recovery: %+v", flightName(second), a)
+	}
+	if _, told := s.announced.Load(dayplan.Key(second)); told || s.Tenants[code].Cancelled(second, day) {
+		t.Errorf("%s flies, and its cancellation was announced", flightName(second))
 	}
 }

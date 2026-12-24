@@ -988,6 +988,9 @@ func (s *Sim) askCrew(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 	if s.Airline == nil {
 		return
 	}
+	// The cancellation is not announced while the desk decides.
+	s.deciding.Store(dayplan.Key(f), true)
+	defer s.deciding.Delete(dayplan.Key(f))
 	s.Airline.Emit(f.Carrier, "incident", fmt.Sprintf("%s%s %s-%s: crew timed out (%s)", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To, fate.Reason), nil)
 	if s.Workforce != nil && s.Workforce.Roster(f.FlownBy()) != nil {
 		r := s.Workforce.Roster(f.FlownBy())

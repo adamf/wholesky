@@ -2177,6 +2177,9 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					fate = s.fate.Of(f)
 				}
 				cancelled := fate.Cancelled
+				// announceAfter says the flight's cancellation is announced
+				// when its desks have been asked, in this turn.
+				announceAfter := false
 				// The ground story of a departure, at the hours it really
 				// happens: reservations sends the airport the name list,
 				// the counter fills in waves, the amendments follow, the
@@ -2207,11 +2210,24 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					// closed for sale, and its passengers were not let go.
 					// A flight that this loop flew is not announced,
 					// whatever the plan is told of it afterwards.
+					//
+					// The desks are asked about a cancelled flight 150
+					// minutes before it, and a desk can get the flight back:
+					// it positions a crew, or ferries the aircraft. A turn
+					// of more than 30 minutes has the question and the
+					// announcement in it. The announcement then follows the
+					// question, in the flight's own ground story below. The
+					// 2 once ran side by side, and a flight could be
+					// announced cancelled while its desk got it back.
 					_, asking := s.deciding.Load(dayplan.Key(f))
 					if _, done := s.announced.Load(dayplan.Key(f)); !done && !asking && !fate.Left {
 						at, due := f.DepMin-cancelledBefore, f.DepMin+depDelay
 						if w := wrapMin(at); (w > prev && w <= cur) || (at <= prev && (prev < due || due >= int(s.loopFrom.Load()))) {
-							go s.announceCancellation(ctx, t, f, day, fate.Reason)
+							if w := wrapMin(f.DepMin - deskBefore); w > prev && w <= cur {
+								announceAfter = true
+							} else {
+								go s.announceCancellation(ctx, t, f, day, fate.Reason)
+							}
 							if due <= prev {
 								if _, ok := sky.gone[dayplan.Key(f)]; !ok {
 									sky.gone[dayplan.Key(f)] = &aloft{t: t, f: f, due: max(f.ArrMin+arrDelay, cur+30)}
@@ -2282,9 +2298,9 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 						due = append(due, g)
 					}
 				}
-				if len(due) > 0 {
+				if len(due) > 0 || announceAfter {
 					s.desksBusy.Add(1)
-					go func(f world.Flight, due []groundEvent) {
+					go func(f world.Flight, due []groundEvent, announce bool) {
 						defer s.desksBusy.Add(-1)
 						for _, g := range due {
 							err := g.do(ctx, s, t, f, day)
@@ -2295,7 +2311,20 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 							}
 							s.log.Debug(g.what+" failed", "flight", f.Carrier+f.Number, "err", err)
 						}
-					}(f, due)
+						if !announce {
+							return
+						}
+						// The desks have answered. A flight that is still
+						// cancelled is announced now; one that a desk is
+						// still asked about, by another question, waits
+						// for the next turn.
+						if _, asking := s.deciding.Load(dayplan.Key(f)); asking {
+							return
+						}
+						if now := s.fate.Of(f); now.Cancelled {
+							s.announceCancellation(ctx, t, f, day, now.Reason)
+						}
+					}(f, due, announceAfter)
 				}
 				if cancelled && !external {
 					continue
@@ -2900,6 +2929,11 @@ type groundEvent struct {
 // groundEvents is the timetable every departure follows. Check-in opens
 // three hours out and closes at forty-five minutes; boarding runs from
 // thirty; the door closes at ten.
+// deskBefore is the minutes before a departure at which the crew desk and
+// the operations desk are asked about a flight that the plan has
+// cancelled.
+const deskBefore = 150
+
 // announceFrom is the delay, in minutes, from which a carrier tells
 // distribution of it with a schedule message. A shorter delay is learned
 // at the airport.
@@ -2915,7 +2949,7 @@ var groundEvents = []groundEvent{
 		// once the name list has.
 		return t.PushPNRGOV(ctx, f, day)
 	}},
-	{150, "crew", func(ctx context.Context, s *Sim, t *host.Tenant, f world.Flight, day time.Time) error {
+	{deskBefore, "crew", func(ctx context.Context, s *Sim, t *host.Tenant, f world.Flight, day time.Time) error {
 		// A crew the plan times out: the seat may call reserves before
 		// the cancellation is announced at two hours.
 		if fate := s.fate.Of(f); fate.Cancelled && strings.HasPrefix(fate.Reason, "crew") {
