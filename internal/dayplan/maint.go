@@ -343,7 +343,8 @@ func (p *Plan) nightOf(all map[string][]world.Flight, lk, found string, a *acRun
 	if at != last.To {
 		// It is out of place. It flies the line from the leg that leaves
 		// the airport where it is, or it is ferried: a ferry can leave at
-		// the first minute of the day.
+		// the first minute of the day. An aircraft that is over its limit
+		// on the next day does not leave a station before its check.
 		dep := 0
 		for _, f := range legs {
 			if f.From == at {
@@ -351,7 +352,7 @@ func (p *Plan) nightOf(all map[string][]world.Flight, lk, found string, a *acRun
 				break
 			}
 		}
-		if p.station(first.Carrier, at) && 24*60-n.Since+dep >= CheckHours*60 {
+		if p.station(first.Carrier, at) && (24*60-n.Since+dep >= CheckHours*60 || n.Days >= CheckDays) {
 			n.Check = at
 		}
 		return n

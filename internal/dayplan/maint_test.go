@@ -403,6 +403,28 @@ func TestAnAircraftOutOfPlaceHasItsCheckOnlyAtAStation(t *testing.T) {
 	if c, want := checkOfTail(t, p, m, "N2"), (Check{Tail: "N2", Left: 3, Done: "ORD", Tonight: "ORD"}); c != want {
 		t.Fatalf("the check of N2, which the day leaves at Chicago, is %+v, want %+v", c, want)
 	}
+
+	// The roster of this part lets the crew of UA12 fly a ferry at 2000.
+	// A ferry that lands at Chicago at 2200 leaves 2 hours of the day. A
+	// ferry on the next day can leave at its first minute, so the night
+	// gives N2 no check that the plan can count on. On its last day N2
+	// is over its limit when the next day begins: it does not leave
+	// Chicago before its check, and the night gives it.
+	for days, tonight := range map[int]string{2: "", 3: "ORD"} {
+		p = BuildWith(m, testDay, onTime, Options{Calm: true, Staff: &stubStaff{home: "ORD", pilots: true}, Checks: map[string]CheckState{
+			"UA/N1": {Days: 1, Since: 12*60 - 24*60},
+			"UA/N2": {Days: days, Since: 15*60 - 24*60},
+		}})
+		p.Update(twelve, cancelByOperations)
+		p.Replan(m, "UA", "N2", 10*60)
+		fe, _ = p.AddFerry(m, Ferry{Carrier: "UA", Aircraft: "N2", From: "BOS", To: "ORD", Dep: 20 * 60, Block: 120}, 10*60)
+		if fe.Failed != "" || fe.Out != 20*60 || fe.In != 22*60 {
+			t.Fatalf("the late ferry of N2 to Chicago: %+v", fe)
+		}
+		if c, want := checkOfTail(t, p, m, "N2"), (Check{Tail: "N2", Days: days, Left: 3 - days, Tonight: tonight}); c != want {
+			t.Fatalf("the check of N2 after %d days, which the day leaves at Chicago at 2200, is %+v, want %+v", days, c, want)
+		}
+	}
 }
 
 // A plan that is saved and put back has the checks that it had. The day

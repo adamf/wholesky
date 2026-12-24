@@ -250,3 +250,57 @@ func TestTheListOfAircraftHasTheChecks(t *testing.T) {
 		t.Fatalf("N2 on the list: %+v", a)
 	}
 }
+
+// The desk looks first at the aircraft that is nearest its limit. N20
+// flies the times of N2 between Salt Lake City and Boston. N2 can fly 1
+// day more and N20 is on its last day, and each needs the night of N1.
+// The desk gives it to N20. N2 finds no swap on this day.
+func TestTheDeskRoutesTheAircraftNearestItsLimitFirst(t *testing.T) {
+	s, m := checkWorld(2, 60)
+	for _, f := range m.Flights[2:4] {
+		f.Number, f.Tail = "02"+f.Number[2:], "N20"
+		if f.From == "DEN" {
+			f.From = "SLC"
+		} else {
+			f.To = "SLC"
+		}
+		m.Flights = append(m.Flights, f)
+	}
+	s.Flights["UA"] = m.Flights
+	s.fate = dayplan.BuildWith(m, s.fate.Day, nil, dayplan.Options{Calm: true, Checks: map[string]dayplan.CheckState{
+		"UA/N1":  {Days: 1, Since: 12*60 - 24*60},
+		"UA/N2":  {Days: 2, Since: 15*60 - 24*60},
+		"UA/N20": {Days: 3, Since: 15*60 - 24*60},
+	}})
+	if got := s.fate.Stations(m, "UA"); !reflect.DeepEqual(got, []string{"ORD"}) {
+		t.Fatalf("the stations of UA are %v, want ORD", got)
+	}
+	s.routeToChecks(context.Background(), "UA")
+	got := actions(s, "UA", "has its check")
+	if len(got) != 1 || !strings.HasPrefix(got[0], "N20 has its check at ORD in the night: it has the legs of N1 from 1000") {
+		t.Fatalf("the tape after the desk looked: %q", got)
+	}
+}
+
+// On its last day, an aircraft that no swap takes to a station goes
+// there empty when it has flown its last leg. At 1030 N1 has left Boston
+// and no swap is left for N2, which has UA12 to fly: the desk does
+// nothing. At 1600 N2 is at Denver with no more legs, and the desk asks
+// for a ferry to Chicago. No crew is with N2 and Denver is no crew base:
+// the ferry does not fly, and the desk says so once.
+func TestTheDeskFerriesAnAircraftOnItsLastDayAfterItsLastLeg(t *testing.T) {
+	s, _ := checkWorld(3, 10*60+30)
+	ctx := context.Background()
+	s.routeToChecks(ctx, "UA")
+	if got := actions(s, "UA", ""); len(got) != 0 {
+		t.Fatalf("at 1030 the desk did this for N2, which has a leg to fly: %q", got)
+	}
+	for _, minute := range []int{16 * 60, 17 * 60} {
+		s.clock.Sync(time.Now(), float64(minute), 0)
+		s.routeToChecks(ctx, "UA")
+	}
+	want := "N2 is due its check and stays at DEN: the ferry does not fly: no crew is with N2 at DEN"
+	if got := actions(s, "UA", ""); len(got) != 1 || got[0] != want {
+		t.Fatalf("the tape after the desk looked at 1600 and at 1700: %q", got)
+	}
+}

@@ -567,19 +567,9 @@ func (s *Sim) positionForTomorrow(ctx context.Context, code string) {
 	for _, tl := range s.fate.Fleet(s.Manifest, code, pos) {
 		fleet[tl.Tail] = tl
 	}
-	checks := map[string]dayplan.Check{}
-	for _, c := range s.fate.Checks(s.Manifest, code) {
-		checks[c.Tail] = c
-	}
 	for _, st := range strays {
 		tl, ok := fleet[st.Tail]
 		if !ok || tl.Airborne || len(tl.Next) > 0 || tl.At != st.At || s.isClosed(st.At, st.Begins) {
-			continue
-		}
-		// An aircraft that must have its check in the night to come, and
-		// that is at a station for it, stays there. The desk brings it to
-		// its line in the morning.
-		if c := checks[st.Tail]; c.Tonight == st.At && c.Left == 0 {
 			continue
 		}
 		// The day's own recovery comes first: the desk is asked about the
