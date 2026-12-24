@@ -311,6 +311,35 @@ recorded tail numbers, 64 cancellations and 44 diversions. Of the flights,
 7,157 are sold under a major carrier's number and flown by a regional
 carrier.
 
+The simulator runs each regional carrier as an airline of its own unless
+you start it with `-regionals mainline`. That option puts each aircraft
+that a regional carrier flies for one carrier of the world under the
+carrier that sells its flights. The flight then has that carrier's number,
+inventory, fares, revenue management, operations centre and scorecard.
+The regional carrier supplies the aircraft and the crews, and the flight
+plan has the regional carrier's callsign. The scorecard charges the
+carrier that sells the flight for the fuel, the airports and the airspace.
+It also charges a fee, on the line `regional capacity purchase`: the
+regional carrier's crews, maintenance and aircraft, with an operating
+margin of 10 %.
+
+The simulator counts the largest carriers after the flights move, and a
+regional carrier with no flight left is not a carrier of the world. This
+table gives the flights of the world that `-carriers 5` starts.
+
+| Carrier | As the record has it | With `-regionals mainline` |
+| --- | --- | --- |
+| Southwest | 4,222 | 4,222 |
+| Delta | 2,917 | 4,603 |
+| American | 2,896 | 5,926 |
+| SkyWest | 2,368 | not a carrier |
+| United | 2,330 | 4,259 |
+| Frontier | not among the 5 | 706 |
+| All 5 | 14,733 | 19,716 |
+
+United's 4,259 flights are its own 2,330 and the 1,929 that SkyWest,
+Republic, GoJet, CommuteAir and Mesa fly for it.
+
 At warp 1, the day takes one day. The delays are the recorded delays, and
 the MVTs carry the causes from the record as reason codes. The carrier
 announces a cancelled flight by ASM 2 hours before departure, after its
@@ -720,7 +749,9 @@ Here is what works. `go test ./...` proves it on every run.
   7,157 are sold under a major carrier's code and flown by a regional
   carrier. The marketing carrier answers for the seats from the cabin of
   the operating leg. It forwards each sale to the operator as an interline
-  sell. It relays a cancellation under its own number.
+  sell. It relays a cancellation under its own number. With
+  `-regionals mainline` those flights are the major carrier's own, and it
+  forwards nothing.
 - The bar of the globe prices the sky. It shows what every ticket on an
   aircraft now in the air was sold for, and the total of the day's
   purchases.

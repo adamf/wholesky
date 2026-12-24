@@ -11,10 +11,10 @@ import "math"
 //
 // The carrier pays 4 costs itself, on its own lines and with no margin:
 // the fuel, the airports, the airspace and the handler at the gate.
-// SkyWest's annual report for 2023 says that its partners pay for or
-// reimburse the fuel, which is "passed through" to them. Republic's
-// report for 2015 says that it is "generally reimbursed" for the landing
-// fees, and its report for 2012 says that its partners supply the fuel
+// SkyWest's annual report for 2023 says that its partners "directly pay
+// for or reimburse" such costs, the fuel among them. Republic's report
+// for 2015 says that it is "generally reimbursed" for the landing fees,
+// and its report for 2012 says that its partners supply the fuel
 // "directly".
 //
 // The carrier pays the operator a fee for the rest: the operator's crews

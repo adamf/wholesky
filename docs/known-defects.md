@@ -576,6 +576,27 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   desk now keeps the way that leaves the fewest passengers on cancelled
   flights, then the fewest flights, then the least delay for the
   passengers, then the fewest minutes of ferry flight.
+- **A regional carrier was an airline of its own.** The recorded day
+  has 7,157 flights that a major carrier sold and a regional carrier
+  flew. The world ran each regional carrier with its own fares, revenue
+  management and operations centre. The major carrier sold a share of
+  the seats as codeshares. A world of 5 carriers had SkyWest as an
+  airline. United had none of the 951 flights that 4 other regional
+  carriers flew for it. `-regionals mainline` now puts each such
+  aircraft under the carrier that sells its flights. The regional
+  carrier supplies the aircraft, the crews from its own roster, and the
+  callsign. The scorecard charges the seller the fuel, the airports and
+  the airspace, and a fee: the regional carrier's crews, maintenance
+  and aircraft with an operating margin of 10 %. The reports of
+  [SkyWest for 2023](https://www.sec.gov/Archives/edgar/data/793733/000155837024001237/skyw-20231231x10k.htm)
+  and of Republic for
+  [2012](https://www.sec.gov/Archives/edgar/data/0001159154/000115915413000018/rjet12311210k.htm)
+  and
+  [2015](https://www.sec.gov/Archives/edgar/data/0001159154/000115915416000178/rjet12311510k.htm)
+  say which costs the major carrier pays. The margin is that of
+  ExpressJet's agreement with Continental, from its
+  [report for 2003](https://www.sec.gov/Archives/edgar/data/0001144331/000114433104000017/xjt10k123103.pdf).
+  The option is off unless it is set.
 
 ## Open: the day and its clock
 
@@ -608,8 +629,29 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   removes the other leg's bag tags, and an aircraft report can land on
   the wrong leg. 3,723 flight numbers in `thanksgiving.json` fly more
   than 1 leg. `world.json` has none. Reported by 3 reviewers.
+- **With `-regionals mainline`, an aircraft that flies for 2 carriers
+  does not move.** An aircraft goes to the carrier that sells its
+  flights only when that carrier sells all of them and one other
+  carrier flies all of them. Each regional aircraft of
+  `thanksgiving.json` is so. A schedule from an SSIM file has tails that
+  the simulator chains, and a chain can have flights for 2 carriers.
+  Those flights stay with the regional carrier. The schedule file that
+  the world writes does not say who flies a regional flight.
 
 ## Open: cancellations and recovery
+
+- **With `-regionals mainline`, a reserve for a regional flight is
+  looked for at the seller's crew bases.** The position lever and the
+  operations desk's own recovery find a ride from a crew base of the
+  carrier that sells the flight. The reserve must be at a base of the
+  carrier that flies it. Where the 2 carriers share no base, no reserve
+  is positioned. A sick-out is of one carrier's own roster, and the
+  standby lever of a seat brings in crews of its own carrier only.
+- **With `-regionals mainline`, the seller files the flight plan.** Its
+  operations desk files the plan under the regional carrier's callsign
+  and has the towers' messages. In an airline the regional carrier's own
+  dispatchers file the plan, and the major carrier decides which
+  flights are late or cancelled.
 
 - **The ground timetable follows the schedule and not the delay.** A
   flight 2 hours late closes its door at its scheduled time. A cancel
@@ -720,6 +762,16 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **A reissue adds the fare to the settlement's gross again.** Reported.
 - **Settlement is worked out again from books that retention is
   emptying.** Reported.
+- **The fee for regional flying has no rate card.** An agreement pays a
+  rate for each departure, each block hour and each aircraft, with
+  incentives for completed flights and flights on time. The world's fee
+  is the regional carrier's costs for the day, as the world's models
+  have them, divided by 0.9. It has no incentive, and none of the
+  regional carrier's overheads. A regional carrier that is also a
+  carrier of the world has no line for the fees that it earns. The
+  operations desk's projection counts the regional crews at their cost,
+  with no margin. A booking on a regional flight does not name the
+  carrier that flies it.
 
 ## Open: a world on several machines
 
@@ -727,3 +779,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   calendar never moves. Reported.
 - **A failed poll adds a peer's whole total again**, and the invariants
   check passes when a machine is down. Reported.
+- **With `-regionals mainline`, each machine keeps a part of a regional
+  carrier's roster.** A machine that runs a carrier keeps the part of
+  the regional roster that flies for it. A reserve of one part does not
+  fly for a carrier on another machine. Each machine must be started
+  with the same `-regionals` and `-carriers`. In the code, and not in a
+  test on 2 machines.

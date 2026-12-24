@@ -16,6 +16,15 @@ Transportation Statistics recorded it, for its 5 largest carriers:
 14,733 flights and 1.9 million passengers. It needs about 12 GB of
 memory.
 
+In that world SkyWest is an airline of its own, and United has only the
+2,330 flights that it flies itself. Add `-regionals mainline` to the
+command to give United its regional flights. United then also has the
+1,929 flights that SkyWest, Republic, GoJet, CommuteAir and Mesa fly for
+it. The 5 carriers are American, Southwest, Delta, United and Frontier,
+with 19,716 flights. Nobody has measured the memory or the time that
+this larger world needs. The figures in the walk below are of the world
+without the option.
+
 The world writes each flight's bookings before it flies anything. That
 takes about 2 minutes and a quarter, the clock waits, and each page
 says so. Open
