@@ -293,7 +293,12 @@ conditions.
 - The other aircraft can fly on the next day.
 - No more flights are cancelled or late than before.
 
-The plan tries first the aircraft that can fly 2 days more.
+The plan tries first the aircraft that can fly 2 days more. An aircraft
+that can itself fly the next day takes the night of such an aircraft
+only: it takes no night from one that is as near its limit. The other
+would then be due, and would take the night back when the desk next
+looked. An aircraft on its last day takes the night of any aircraft
+that can fly the next day.
 
 **The names stay with the lines.** After a swap each aircraft flies the
 line that it ended, under the name that the schedule gives that line.
@@ -326,20 +331,20 @@ without them. Each figure is of the end of the day.
 
 | Day | Cancelled, no checks | Cancelled, with the checks | Out of place, no checks | Out of place, with the checks | Cancelled with an aircraft over its limit | Swaps for a check | Ferries to a check |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| 1 | 305 | 307 | 77 | 77 | 0 | 1,063 | 1 |
-| 2 | 316 | 332 | 69 | 70 | 14 | 455 | 10 |
-| 3 | 327 | 332 | 69 | 74 | 4 | 2,046 | 3 |
-| 4 | 317 | 334 | 67 | 70 | 13 | 381 | 10 |
-| 5 | 376 | 390 | 72 | 74 | 13 | 1,470 | 7 |
-| 6 | 341 | 352 | 78 | 78 | 8 | 424 | 6 |
-| 7 | 338 | 338 | 78 | 76 | 5 | 1,485 | 0 |
-| 8 | 270 | 286 | 61 | 63 | 16 | 294 | 13 |
-| 9 | 321 | 325 | 68 | 71 | 6 | 1,324 | 2 |
-| 10 | 281 | 291 | 59 | 61 | 16 | 353 | 8 |
-| 11 | 301 | 306 | 65 | 62 | 3 | 1,175 | 0 |
-| 12 | 385 | 399 | 83 | 78 | 12 | 295 | 10 |
-| 13 | 373 | 383 | 75 | 84 | 10 | 1,115 | 0 |
-| 14 | 341 | 356 | 79 | 81 | 11 | 297 | 5 |
+| 1 | 305 | 307 | 77 | 77 | 0 | 1,033 | 1 |
+| 2 | 316 | 332 | 69 | 70 | 14 | 436 | 10 |
+| 3 | 327 | 332 | 69 | 74 | 4 | 1,842 | 3 |
+| 4 | 317 | 334 | 67 | 70 | 13 | 359 | 11 |
+| 5 | 376 | 391 | 72 | 74 | 14 | 1,476 | 7 |
+| 6 | 341 | 352 | 78 | 78 | 8 | 409 | 6 |
+| 7 | 338 | 338 | 78 | 76 | 5 | 1,477 | 0 |
+| 8 | 270 | 286 | 61 | 63 | 16 | 282 | 13 |
+| 9 | 321 | 325 | 68 | 71 | 6 | 1,332 | 2 |
+| 10 | 281 | 291 | 59 | 61 | 16 | 352 | 8 |
+| 11 | 301 | 306 | 65 | 62 | 3 | 1,202 | 0 |
+| 12 | 385 | 399 | 83 | 78 | 12 | 299 | 10 |
+| 13 | 373 | 383 | 75 | 84 | 10 | 1,119 | 0 |
+| 14 | 341 | 357 | 79 | 82 | 11 | 297 | 5 |
 
 The checks add between 0 and 17 cancelled flights on a day, of 103,688
 flights. The swaps come in 2 sizes because the first day begins with

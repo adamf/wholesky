@@ -687,9 +687,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   each day, and no rule sent it to a place where mechanics are. Each
   aircraft now flies 4 days between 2 routine checks, and has its check
   when it stands 6 hours at a maintenance station of its carrier. An
-  aircraft over its limit does not fly. The desk swaps an aircraft that is due with one whose day ends at a
-  station, and a seat that has taken maintenance control is asked. See
-  [the checks](noc.md#the-checks).
+  aircraft over its limit does not fly. The desk swaps an aircraft that
+  is due with one whose day ends at a station, and a seat that has taken
+  maintenance control is asked. See [the checks](noc.md#the-checks).
 
 ## Open: the day and its clock
 
