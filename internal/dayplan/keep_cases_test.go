@@ -779,6 +779,72 @@ func TestTheAirportsSayThatTheyGaveUp(t *testing.T) {
 	}
 }
 
+// The airports do not begin again for what the desk does for a night
+// rule. On 24 December 2026 a world showed this with 2 flights of Pegasus
+// at Istanbul, and the airports gave up 35 times in 1 day.
+//
+// This is the world of the night rule at Santa Ana (nightWorld), where a
+// flight that lands after 2330 local cannot land. UA3 is DEN-SNA on N3,
+// and UA8 is DEN-ONT 0500-0740 on N8. A swap gives N3 the legs of N8 from
+// 0410: N3 flies UA3 and then UA8. UA3 leaves 80 minutes late, at 0520.
+// The lines are worked in the order of the schedule: N3 flies UA3 to
+// Santa Ana, and UA8 has no aircraft at Denver.
+//
+// The airports work UA3 at 0520. It would land at 2355 local, the desk
+// cancels it, and N3 stays at Denver. UA8 then has its aircraft and
+// leaves at 0500: before the event that the airports work. The desk's
+// answers for a night rule are worked out again in each pass, so a pass
+// that began again would come to the same event with the same answer.
+// The airports work UA8 then, and do not begin again.
+func TestTheAirportsDoNotBeginAgainForANightRule(t *testing.T) {
+	m := nightWorld()
+	m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "0008", From: "DEN", To: "ONT", DepMin: 300, ArrMin: 460, BlockMin: 160, Tail: "N8", Equipment: "738"})
+	p := nightPlan(m, map[string][2]int{"0003": {80, 80}})
+	if _, err := p.SwapFrom(m, "UA", "N3", "N8", -1, 250); err != nil {
+		t.Fatal(err)
+	}
+	if got := p.Aircraft(flightOf(t, m, "UA0008")); got != "N3" {
+		t.Fatalf("UA8 has the aircraft %s, want N3", got)
+	}
+	p.Surface(m, -1)
+	got := fates(p, m)
+	if a := got["3"]; !a.ForCurfew() || a.Reason != "curfew at SNA: the flight cannot land there for 425 minutes" {
+		t.Errorf("UA3 would land at 2355 local and is cancelled: %+v", a)
+	}
+	if a := got["8"]; a.Cancelled || a.DepDelay != 0 {
+		t.Errorf("UA8 leaves on time with N3: %+v", a)
+	}
+	if again, gaveUp := p.SurfacePasses(); again != 0 || gaveUp != 0 {
+		t.Errorf("the airports began again %d times and gave up %d times, want 0 and 0", again, gaveUp)
+	}
+	if changed := p.Surface(m, -1); len(changed) != 0 {
+		t.Errorf("the airports worked again changed %v", changed)
+	}
+}
+
+// The airports do not begin again for a flight that they cancelled. UA3
+// leaves 55 minutes late and would land at Santa Ana at 2330 local: the
+// desk cancels it at 0455, and N3 stays at Denver. N3 has a later leg
+// here, UA6 DEN-ONT 0950-1230, which leaves 10 minutes late, at 1000, with
+// the 2 flights that the schedule has there at 1000. It waits for the
+// runway more than its schedule has, and its line is worked again. UA3 is
+// on that line, and is as the airports left it.
+func TestTheAirportsDoNotBeginAgainForAFlightThatTheyCancelled(t *testing.T) {
+	m := nightWorld()
+	m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "0006", From: "DEN", To: "ONT", DepMin: 590, ArrMin: 750, BlockMin: 160, Tail: "N3", Equipment: "738"})
+	p := nightPlan(m, map[string][2]int{"0003": {55, 55}, "0006": {10, 10}})
+	got := fates(p, m)
+	if a := got["3"]; !a.ForCurfew() {
+		t.Errorf("UA3 is cancelled for the night rule: %+v", a)
+	}
+	if a := got["6"]; a.Cancelled || a.Queue <= 0 {
+		t.Errorf("UA6 leaves, and waits for the runway more than its schedule has: %+v", a)
+	}
+	if again, gaveUp := p.SurfacePasses(); again != 0 || gaveUp != 0 {
+		t.Errorf("the airports began again %d times and gave up %d times, want 0 and 0", again, gaveUp)
+	}
+}
+
 // The plan that cannot work a line again for its crews says so. This is a
 // day on which the plan may work no line again.
 //

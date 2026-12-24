@@ -583,22 +583,23 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 		push(i)
 	}
 	heap.Init(h)
-	// cur is the event that the pass works, and moved says a flight has
-	// another time than the time at which the pass worked it, or a time
-	// before the event that the pass works: the pass must begin again.
+	// cur is the event that the pass works, and moved says the pass must
+	// begin again: see the wait for the runway below.
 	var cur surfEvent
 	moved := false
 	// again works a flight's line again after the pass changed the flight,
 	// and puts the events of the line that are still to come back in the
-	// order.
-	again := func(f world.Flight, pf *Flight) {
+	// order. It says whether a flight is then out of the order of the
+	// pass: a flight that the pass worked has another time or does not
+	// fly, or a flight has a time before the event that the pass works.
+	again := func(f world.Flight, pf *Flight) (out bool) {
 		lk := lineKey(f.Carrier, f.Tail)
 		if f.Tail == "" || len(all[lk]) == 0 {
 			pf.DepDelay, pf.ArrDelay = p.standing(f, pf)
 			if i := g.index[Key(f)]; !done[i] && !pf.Cancelled {
 				heap.Push(h, surfEvent{at: ready(f, pf), kind: evRunway, i: int32(i)})
 			}
-			return
+			return false
 		}
 		// The lines that are worked: the flight's own, and each line that
 		// has a crew from an aircraft of a line that this changes.
@@ -621,19 +622,20 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 				ev := surfEvent{at: ready(leg, pl), kind: evRunway, i: int32(i)}
 				switch {
 				case done[i]:
-					// The flight that the pass works is where the pass is.
-					// Any other has the time at which it was worked.
-					if ev.i != cur.i && (pl.Cancelled || ev.at != doneAt[i]) {
-						moved = true
+					// The flight that the pass works has the time of its
+					// event: its wait for the runway is not in that time.
+					if pl.Cancelled || ev.at != doneAt[i] {
+						out = true
 					}
 				case !pl.Cancelled:
 					if ev.before(cur) {
-						moved = true
+						out = true
 					}
 					heap.Push(h, ev)
 				}
 			}
 		}
+		return out
 	}
 	var q runwayQueue
 	q.init()
@@ -678,13 +680,15 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 			note(f)
 			p.tally(pf, -1)
 			stops[e.i]++
+			// The pass has not worked the flight: it asks again after a
+			// hold, or it does not fly.
+			done[e.i] = false
 			switch {
 			case stops[e.i] > maxStops:
 				pf.Cancelled, pf.Code = true, "A"
 				pf.Reason = fmt.Sprintf("%s at %s: no time is open to the flight", reasonCurfew, ap)
 			case pf.CurfewChoice == CurfewHold || (pf.CurfewChoice == "" && minutes <= MaxCurfewHold):
 				pf.Curfew, pf.CurfewAt = pf.Curfew+minutes, ap
-				done[e.i] = false
 			default:
 				what := "take off"
 				if landing {
@@ -710,7 +714,18 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 			p.tally(pf, -1)
 			pf.Hold, pf.Queue = hold, queue
 			p.tally(pf, +1)
-			again(f, pf)
+			// The pass begins again when the new wait puts a flight out of
+			// its order. A wait stays when the pass begins again, so the
+			// next pass has each flight at the time that it then has. What
+			// the desk does for a night rule does not stay: each pass works
+			// it out again from a day with none of it, and a pass that
+			// began again for it would come to the same event with the same
+			// answer. For that, the pass goes on as it did before a crew
+			// could keep its aircraft, and works a flight that has a time
+			// before the event next.
+			if again(f, pf) {
+				moved = true
+			}
 		}
 		if g.leaveIn[e.i] {
 			continue
