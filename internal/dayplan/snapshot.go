@@ -240,13 +240,21 @@ func (st *BookState) book(byKey map[string]world.Flight) *slotBook {
 // Snapshot is the plan as it stands, for a state file. m is the schedule
 // that the plan was built from. The state shares nothing with the plan:
 // the caller writes it to a file after the plan's lock is let go.
-func (p *Plan) Snapshot(m *world.Manifest) PlanState {
+//
+// Each function of with runs while the plan is held still. It is for the
+// state of what changes together with the plan: the roster, whose duties
+// the plan staffs with its lock held. A function of with must not call
+// the plan.
+func (p *Plan) Snapshot(m *world.Manifest, with ...func()) PlanState {
 	if p == nil {
 		return PlanState{}
 	}
 	mark := ScheduleMark(m)
 	p.mu.RLock()
 	defer p.mu.RUnlock()
+	for _, fn := range with {
+		fn()
+	}
 	st := PlanState{Day: p.Day.Format("2006-01-02"), Schedule: mark, Replay: p.Replay}
 	st.Flights = make(map[string]Flight, len(p.Flights))
 	for k, pf := range p.Flights {
