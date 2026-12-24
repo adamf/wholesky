@@ -226,7 +226,7 @@ func agentsFor(s *Sim, f world.Flight, atCounter int) int64 {
 // So at 06:00 7 are moved (A 2, C 1, D 3, H 1), 4 are left and 2 have the
 // money back. 8 notices went out for 15 passengers: 6 text messages and 2
 // e-mails. All 9 who were told were told 4 hours before the flight, at
-// home, and their journey begins on BA0100.
+// home, and their trip begins on BA0100.
 //
 // The money at 06:00. A seat's share of the fares is 210,000 / 14 =
 // 15,000 cents. The 4 who are left have 60,000 back, and B has its
@@ -521,7 +521,7 @@ func TestAPartyThatIsMovedToTomorrowAsksForItsMoneyMore(t *testing.T) {
 // The coupon for BA0200 stays open: until 24 December 2026 the refund
 // took each open coupon, and paid the flown leg back too.
 //
-// The passenger's journey did not begin on BA0302, so the passenger did
+// The passenger's trip did not begin on BA0302, so the passenger did
 // not wait at home.
 func TestAPartyKeepsTheFlightThatHasLeft(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
@@ -571,12 +571,12 @@ func TestAPartyKeepsTheFlightThatHasLeft(t *testing.T) {
 }
 
 // A party is at home when it is told before it leaves home and its
-// journey begins on the cancelled flight. The world is the one of the
+// trip begins on the cancelled flight. The world is the one of the
 // routings at 06:00, with the airports in the United States. BA0302
 // leaves the hub XHB for XBB at 11:55, and 2 passengers hold it, each
 // with an e-mail address and a number that accepts.
 //
-//   - LOCAL begins the journey at XHB.
+//   - LOCAL begins the trip at XHB.
 //   - THROUGH comes from XAA on BA0200 at 10:30.
 //
 // BA cancels BA0302 and tells both at once, almost 6 hours before the
@@ -586,7 +586,7 @@ func TestAPartyKeepsTheFlightThatHasLeft(t *testing.T) {
 // So 1 of the 2 is at home. The agents at the hub rebook 1 passenger, and
 // BA owes 1 meal: 1,500 cents. The 2 fares of 15,000 cents for the leg
 // are not refunded.
-func TestAPartyWhoseJourneyBeganBeforeIsNotAtHome(t *testing.T) {
+func TestAPartyWhoseTripBeganBeforeIsNotAtHome(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
@@ -774,6 +774,15 @@ func TestTheCarrierHoldsTheWordUntilThePassengerHasAFlight(t *testing.T) {
 	if view := v.(reaccomView); view.Notices.Policy != host.TellWithFlight || strings.Join(view.Notices.Policies, ", ") != "at once, with the flight, nobody" || view.RefundAsked != 30000 {
 		t.Errorf("the view: %+v", view.Notices)
 	}
+	// With D and H at the airport the day is as it is for a carrier that
+	// tells at once: 4 moved, 4 left, 5 with the money back, and 138,750
+	// cents of refunds.
+	r = atTheAirport(t, ba, dead, 554)
+	time.Sleep(300 * time.Millisecond)
+	if sc = w.scoreAt("BA", 360); r.Moved != 4 || r.Left != 4 || r.Refunded != 5 || r.ToAnswer != 0 || sc.Costs["refunds"] != 138750 || sc.Costs["passenger rights"] != 7500 || sc.Costs["ground staff"] != agentsFor(s, dead, 5) {
+		t.Errorf("with D and H at the airport: %+v\nrefunds %d, rights %d, agents %d\nwant 4 moved, 4 left, 5 with the money back, and 138750, 7500 and the %d of 5 passengers at the counter",
+			r, sc.Costs["refunds"], sc.Costs["passenger rights"], sc.Costs["ground staff"], agentsFor(s, dead, 5))
+	}
 }
 
 // A carrier that tells nobody has the same passengers ask for the money
@@ -806,6 +815,21 @@ func TestACarrierThatTellsNobody(t *testing.T) {
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "tell", Policy: "nobody"}); err != nil {
 		t.Fatal(err)
 	}
+	// The name list of BA0202 has gone to the airport, with nobody on it.
+	if !listed(ctx, t, ba, b.by["BA0202"], day) {
+		t.Fatal("BA0202 did not open at the airport")
+	}
+	onList := func(when string, want int) {
+		t.Helper()
+		got := -1
+		for wait := time.Now().Add(5 * time.Second); got != want && time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+			c := listedAt(t, ba, b.by["BA0202"], day)
+			got = c.Listed + c.Accepted
+		}
+		if got != want {
+			t.Errorf("%s the airport has %d passengers on its list for BA0202, want %d", when, got, want)
+		}
+	}
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
 		t.Fatal(err)
 	}
@@ -813,6 +837,7 @@ func TestACarrierThatTellsNobody(t *testing.T) {
 	if r.Moved != 9 || r.Left != 4 || r.Refunded != 0 || r.Told != 0 || r.Home != 0 || len(r.Answers) != 0 || r.ToAnswer != 9 {
 		t.Fatalf("after the pass: %+v\nwant 9 moved, 4 left, nobody told, no answer, and 9 to answer", r)
 	}
+	onList("after the pass, with the 3 of D,", 3)
 	wire := strings.ToUpper(day.Format("02Jan"))
 	if got, want := holds(t, ba, b.c), "BA0102/"+wire+" HK1"; got != want {
 		t.Errorf("C holds %q, want %q", got, want)
@@ -862,6 +887,9 @@ func TestACarrierThatTellsNobody(t *testing.T) {
 			t.Errorf("with the parties at the airport %s has %d seats sold, want %d", n, got, want)
 		}
 	}
+	// The airport's list for BA0202 lost the 3 of D, who have the money
+	// back, and gained C.
+	onList("with the parties at the airport, with C alone,", 1)
 	time.Sleep(300 * time.Millisecond)
 	sc = w.scoreAt("BA", 360)
 	if sc.Costs["refunds"] != 138750 || sc.Costs["passenger rights"] != 21000 || sc.Costs["ground staff"] != agentsFor(s, dead, 14) || s.Ledger.Total() != 210000 {

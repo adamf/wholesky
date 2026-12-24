@@ -58,7 +58,8 @@ func listedAt(t *testing.T, tn *host.Tenant, f world.Flight, day time.Time) dcs.
 // is cancelled by the day's plan. The ledger has 225,000 cents.
 //
 // At 0900 BA cancels BA0100. The first pass moves 7 passengers: 3 to
-// BA0102 and 4 over the hub. 5 are left, and a distribution system holds
+// BA0102 and 4 over the hub. At the airport the 1 asks for another flight
+// and goes over the hub too (bookCancelledDay). 5 are left, and a distribution system holds
 // 1. The scorecard counts the 195,000 as revenue, refunds 78,750, and
 // owes each of the 13 a meal of 1,500 cents: 19,500.
 //

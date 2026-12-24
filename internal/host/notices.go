@@ -432,14 +432,14 @@ func (t *Tenant) answerAtAirport(r *reaccom, job reaccomJob) {
 	key := reaccomKey(job.f)
 	ctx, cancel := context.WithTimeout(t.bootCtx, 2*time.Minute)
 	defer cancel()
-	rec, err := t.Store.GetPNR(ctx, job.again)
-	holds := err == nil
+	rec, _ := t.Store.GetPNR(ctx, job.again)
+	holds := rec != nil
 	for _, ref := range job.refs {
-		sg := (*pnr.Segment)(nil)
-		if rec != nil {
-			sg = rec.SegmentByRef(ref)
+		if !holds {
+			break
 		}
-		holds = holds && sg != nil && rescode.ActionCode(sg.Status).Confirmed()
+		sg := rec.SegmentByRef(ref)
+		holds = sg != nil && rescode.ActionCode(sg.Status).Confirmed()
 	}
 	if !holds {
 		r.endAnswer(key, job.again, func(m *Moved) { m.AnswersAt = 0 })

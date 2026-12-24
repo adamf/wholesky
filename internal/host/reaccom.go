@@ -101,7 +101,7 @@ type Moved struct {
 	Reissued bool `json:"reissued,omitempty"`
 	// Told says a notice of the cancellation or of the new flights reached
 	// the party, and ToldAt is the minute of the day of the first one.
-	// Home says the party was told before it left home, and its journey
+	// Home says the party was told before it left home, and its trip
 	// begins on the cancelled flight: it waits at home, and does not come
 	// to the counter of the cancelled flight (notices.go).
 	Told   bool `json:"told,omitempty"`
@@ -456,7 +456,7 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	}
 	class := map[string]string{}
 	// lead is the surname that each booking's party has on the airport's
-	// list: the first passenger's. begins says the booking's journey
+	// list: the first passenger's. begins says the booking's trip
 	// begins on this flight.
 	lead := map[string]string{}
 	begins := map[string]bool{}
@@ -577,7 +577,7 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	done(pass)
 }
 
-// beginsOn says a booking's journey begins on a segment: no other flight
+// beginsOn says a booking's trip begins on a segment: no other flight
 // of the booking is before it.
 func beginsOn(rec *pnr.PNR, sg *pnr.Segment) bool {
 	for i := range rec.Segments {

@@ -385,10 +385,10 @@ func TestTheMinuteAtWhichAPartyIsAtTheCounter(t *testing.T) {
 	}
 }
 
-// A booking's journey begins on its first flight. A booking from XCC to
+// A booking's trip begins on its first flight. A booking from XCC to
 // XAA and on to XBB begins on the first of the 2. A booking with a part
 // by road before its flight begins on the flight.
-func TestWhereABookingsJourneyBegins(t *testing.T) {
+func TestWhereABookingsTripBegins(t *testing.T) {
 	air := func(ref int, board, off string) pnr.Segment {
 		return pnr.Segment{Ref: ref, Type: pnr.SegmentAir, Carrier: "BA", FlightNum: "0100", Board: board, Off: off}
 	}

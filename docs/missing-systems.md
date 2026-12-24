@@ -327,16 +327,18 @@ operations, as the special service requests CTCE, CTCM and CTCR. A carrier
 tells the passengers of a cancelled flight, and tells each of the flights
 that the passenger is moved to. It also tells them of a flight that is
 put back, and of the new times of a delay that it announces. A seat sets
-whether and when with the `tell` lever. A passenger who is told of a new
-flight accepts it, asks for another, or asks for the money back.
+whether and when with the `tell` lever. A passenger with a new flight
+accepts it, asks for another, or asks for the money back. A passenger who
+was told answers at once, and one who was not told answers at the
+airport. A passenger who was told before leaving home waits there.
 [run-a-carrier.md](run-a-carrier.md#the-passengers-are-told-and-they-answer)
 describes it. The world sends no e-mail and no text message. jetway hands
 each notice to a sink, and the world's sink counts it. These parts are not
-done: a passenger at the airport who asks for the money back, an answer
-to new times, and vouchers. A distribution system sends no notice to the
-customers of its own bookings. The compensation of Regulation (EC)
-261/2004 is on the scorecard, and it does not yet depend on when a
-passenger was told.
+done: an answer to new times, vouchers, and the lift of a coupon when a
+passenger boards. A distribution system sends no notice to the customers
+of its own bookings. The compensation of Regulation (EC) 261/2004 is on
+the scorecard, and it does not yet depend on when a passenger was told
+or on when the new flight arrives.
 
 ## The network
 

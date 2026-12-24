@@ -251,7 +251,7 @@ func TestPlanRaisesMemosWhereTheCarrierPricesDifferently(t *testing.T) {
 	}
 }
 
-// A refund of 1 leg of a journey is a refund of that leg's part of the
+// A refund of 1 leg of a trip is a refund of that leg's part of the
 // document, and not of the leg that was flown. The document is for LHR to
 // JFK and on to BOS, at 50,000 cents of fare and 5,000 of taxes. The
 // passenger flew the first leg. No door lifted its coupon, so it is open.

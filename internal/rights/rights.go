@@ -153,7 +153,7 @@ type Disruption struct {
 	// threshold.
 	Domestic bool
 	// AtHome says the passenger was told before leaving home, where the
-	// journey begins, and waits there.
+	// trip begins, and waits there.
 	AtHome bool
 }
 
@@ -220,7 +220,7 @@ func For(d Disruption) Owed {
 	// own rule, and no regulation's. Article 9 of Regulation 261 gives the
 	// meals in a reasonable relation to the waiting time, and the hotel
 	// where a stay becomes necessary: the world takes a passenger at home,
-	// where the journey begins, to need neither. The compensation and the
+	// where the trip begins, to need neither. The compensation and the
 	// right to the money are as for any passenger.
 	if d.AtHome {
 		o.Care = 0

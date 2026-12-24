@@ -272,9 +272,10 @@ contact that each booking carries. The record has the contact as 3
 special service requests: CTCE for an e-mail address, CTCM for a mobile
 phone number, and CTCR for a passenger who refused to give one. Agents
 pass the contact to an airline in this form under IATA Resolution 830d.
-jetway's `pkg/notify` makes 1 notice for each passenger of a booking
-that has a contact. A passenger with a number has a text message when
-the flight leaves on that day or the next. A passenger with an address
+jetway's `pkg/notify` makes 1 notice for each contact of a booking, and
+the notice names the passengers whom it is for. A booking of 4 with 1
+address has 1 notice. A contact with a number has a text message when
+the flight leaves on that day or the next. A contact with an address
 alone, or with a later flight, has an e-mail. The world sends nothing.
 jetway hands each notice to a sink, and the world's sink counts it.
 
@@ -319,35 +320,46 @@ Kingdom. A booking that the demand makes during the day has no contact.
 
 This part is made up. Each number is the world's.
 
-A party that is told before it leaves for the airport does not come to
-the counter of the cancelled flight. The counter draws when each party
-is there, from 170 to 46 minutes before the departure. The party leaves
-for the airport 45 minutes before that. A party that connects off
-another flight is on its way and comes. The plan announces a
-cancellation 2 hours before the departure. That word reaches at home
-the parties that would be at the counter 75 minutes before the
-departure or later.
+A party with new flights answers. Its own number decides, so a party
+answers the same way each time. The shares are the same for a party
+that was told and for a party that was not. The right to the money does
+not come from the notice.
 
-A party that is told of its new flights answers. Its own number
-decides, so a party answers the same way each time.
-
-| Of 100 parties told of a new flight | Money back | Another flight | Accept |
+| Of 100 parties with a new flight | Money back | Another flight | Accept |
 | --- | --- | --- | --- |
-| today, with no word before it | 8 | 12 | 80 |
-| tomorrow, with no word before it | 25 | 12 | 63 |
-| today, after the word of the cancellation | 14 | 12 | 74 |
-| tomorrow, after the word of the cancellation | 31 | 12 | 57 |
+| today | 8 | 12 | 80 |
+| tomorrow | 25 | 12 | 63 |
 
-A party that asks for another flight is tried again when the pass has
-ended. jetway's reaccommodation takes the next way with room under the
-carrier's policy, holds it whole, and gives up the seats that the party
-declined. With no other way the party keeps the flight that it was
-given. A party that asks for the money back has the open coupons of its
-tickets refunded, and its new seats go back on sale.
+A party that asks for another flight is tried again. jetway's
+reaccommodation takes the next way with room under the carrier's
+policy, holds it whole, and gives up the seats that the party declined.
+With no other way the party keeps the flight that it was given. A party
+that asks for the money back gives up its new seats, and they go back
+on sale.
 
-A party that was not reached finds out at the airport and takes the
-flight that the agent gives it. It has no contact, it refused to give
-one, or the carrier tells nobody.
+What the notice changes is when a party answers and where it is.
+
+- A party that is told answers when it is told.
+- A party that was not reached finds out at the airport, and answers
+  there. It has no contact, it refused to give one, or the carrier tells
+  nobody. The counter draws when each party is there, from 170 to 46
+  minutes before the departure. Until that minute the party holds its
+  new seats, and the carrier does not know that 8 in 100 will give them
+  up. `to_answer` counts those passengers. A party that is at the
+  airport when it has its new flight answers at once.
+- A party that is told before it leaves home waits at home. It leaves
+  for the airport 45 minutes before the minute of the counter's draw. It
+  does not come to the counter of the cancelled flight, and the carrier
+  owes it no meal. A party that connects off another flight, or whose
+  booking has a flight before the cancelled one, is on its way and
+  comes.
+
+The plan announces a cancellation 2 hours before the departure. That
+word reaches at home the parties that would be at the counter 75
+minutes before the departure or later.
+
+A flight that is put back keeps the parties that were moved on their new
+flights. A party that had not answered then is not asked.
 
 ### The right to the money
 
@@ -364,8 +376,16 @@ of another flight.
 - Where neither rule is in force, the world takes the carrier's own
   conditions to give the same choice. No rule was read for it.
 
-So each party that is told of a new flight may ask, whatever the
-country of the flight.
+So each party with a new flight may ask, whatever the country of the
+flight, and whether the carrier told it or not.
+
+The refund is of the cancelled leg. The carrier refunds the coupons of
+the flights that the party was moved to in its place, with jetway's
+refund of named segments. The coupon of a leg that the party flew
+before, or keeps for later, is not refunded. No door of this world
+lifts a coupon, so the coupon of a flown leg is open: a refund of each
+open coupon paid that leg back too. The settlement reports a refund of
+the coupons that were refunded, at their part of the fare.
 
 ### The money
 
@@ -377,23 +397,34 @@ take the fare out of the ledger.
   flight's fares on the line `refunds`, as a party that is left has.
 - The carrier pays no other carrier for a seat that the party gave up.
 - The agents at the airport rebook the passengers who come to the
-  counter: 4 minutes of overtime for each. A passenger who was told at
+  counter: 4 minutes of overtime for each. A passenger who waits at
   home is not among them. The line is `ground staff`, where the world
   keeps rosters.
+- A passenger who waits at home is owed no meal and no hotel. That is
+  the world's own rule, in `internal/rights`, and no regulation has it.
+  The compensation is as for any passenger. The line is `passenger
+  rights`.
 - A flight that is put back keeps the refunds that its passengers asked
   for.
 
-In this example a flight at 10:00 has 14 passengers who paid $150
-each. 13 are in the carrier's own book and a distribution system holds
-1. 9 of the 13 have a contact. The carrier cancels the flight at 06:00.
-One booking of 2 asks for the money back when it hears of the
-cancellation first, and for another flight when it does not.
+In this example a flight at 10:00 in the United States has 14
+passengers who paid $150 each. 13 are in the carrier's own book and a
+distribution system holds 1. 9 of the 13 have a contact, in 4 bookings.
+The carrier cancels the flight at 06:00. 9 passengers have new flights
+and 4 have none. A booking of 2 with a contact and a booking of 3 with
+none ask for the money back. A meal is $15. The table is of the day
+when each party has been to the airport.
 
-| Policy | Told | Told at home | Moved | Left | Money back | Refunds | Agents rebook |
-| --- | --- | --- | --- | --- | --- | --- | --- |
-| `at once` | 9 | 9 | 7 | 4 | 2 | $937.50 | 5 |
-| `with the flight` | 9 | 9 | 9 | 4 | 0 | $637.50 | 5 |
-| `nobody` | 0 | 0 | 9 | 4 | 0 | $637.50 | 14 |
+| Policy | Notices | Told at home | Money back | Refunds | Meals owed | Agents rebook |
+| --- | --- | --- | --- | --- | --- | --- |
+| `at once` | 8 | 9 | 5 | $1,387.50 | 5 | 5 |
+| `with the flight` | 5 | 9 | 5 | $1,387.50 | 5 | 5 |
+| `nobody` | 0 | 0 | 5 | $1,387.50 | 14 | 14 |
+
+At 06:00 the carrier that tells its passengers knows of the 2 who ask
+for the money back, and their 2 seats are on sale again. It learns of
+the other 3 at the airport, because that booking has no contact. The
+carrier that tells nobody learns of all 5 at the airport.
 
 ### A measured day
 
@@ -408,52 +439,71 @@ have 5,599 passengers in the carriers' own books. Run it with
 | | `nobody` | `at once` | `with the flight` |
 | --- | --- | --- | --- |
 | Passengers told | 0 | 4,940 | 4,940 |
-| Told before they left for the airport | 0 | 1,530 | 1,530 |
+| Told before they left home | 0 | 1,524 | 1,524 |
 | Passengers not reached: no contact | | 510 | 510 |
 | Passengers not reached: refused | | 160 | 160 |
-| Notices by text message | 0 | 5,872 | 3,810 |
-| Notices by e-mail | 0 | 2,133 | 1,398 |
-| Bookings that accepted the new flight | | 1,117 | 1,207 |
-| Bookings that asked for another flight, and have one | | 115 | 130 |
-| Bookings that asked for another flight, and none had room | | 78 | 77 |
-| Bookings that asked for the money back | | 457 | 350 |
-| Passengers moved | 3,144 | 2,406 | 2,565 |
+| Notices by text message | 0 | 3,508 | 2,210 |
+| Notices by e-mail | 0 | 1,282 | 816 |
+| Bookings that accepted the new flight | 1,365 | 1,365 | 1,365 |
+| Bookings that asked for another flight, and have one | 142 | 145 | 145 |
+| Bookings that asked for another flight, and none had room | 93 | 90 | 90 |
+| Bookings that asked for the money back | 405 | 406 | 406 |
+| Passengers moved | 2,477 | 2,476 | 2,476 |
 | Passengers left with no flight | 2,455 | 2,455 | 2,455 |
-| Passengers with the money back because they asked | 0 | 738 | 579 |
-| Fares that they asked back | $0 | $418,284 | $329,428 |
-| Refunds on the scorecards | $1,684,006 | $2,102,290 | $2,013,434 |
-| Agents' overtime at the airport | $12,800 | $10,194 | $10,194 |
-| The day's profit of the 4 carriers | $8,099,962 | less $405,146 | less $320,989 |
+| Passengers with the money back because they asked | 667 | 668 | 668 |
+| Fares that they asked back | $387,445 | $388,433 | $388,433 |
+| Refunds on the scorecards | $2,047,567 | $2,048,555 | $2,048,555 |
+| Seats on other carriers | $54,913 | $52,417 | $52,417 |
+| Agents' overtime at the airport | $13,061 | $10,466 | $10,466 |
+| Compensation and care | $832,035 | $813,045 | $813,045 |
+| Seat-hours held before the carrier knew of a refund | 260 | 38 | 38 |
+| The day's profit of the 4 carriers | $7,768,757 | more by $22,344 | more by $22,344 |
 
 The passengers who were not reached are counted by name, and an infant
 on a lap is one of them. The other counts of passengers are seats.
 
-Telling the passengers costs the carriers money in this world. A
-passenger who is told can ask for the money back, and a passenger at the
-airport cannot. The agents' time that the notices save is small beside
-the fares. The clock of the measurement stands while a pass runs, so the
-2 policies reach the same passengers at home. On a running world a pass
-takes time, and `with the flight` reaches fewer of them at home.
+The same passengers ask for the money back under each policy. The 1
+booking of difference is a party that had another flight when the seats
+came back sooner. A carrier that tells its passengers saves the agents'
+time and the meals of the passengers who wait at home, and it has the
+seats of the passengers who give them up sooner: 0.3 % of the day's
+profit here. The clock of the measurement stands while a pass runs, so
+the 2 policies reach the same passengers at the same minute. On a
+running world a pass takes time, and `with the flight` reaches fewer
+passengers at home.
 
 `GET /carrier/{XX}/reaccom` has the day's notices under `notices`: the
-policy, `sent` by channel, `by_kind`, `not_reached` by the reason, and
-`answers` by kind. It has `told`, `home`, `refunded` and `refund_asked`
-for the day, and each flight has its own. With `flight` and `board`,
-each booking has `told`, `told_at`, `home`, `answer` and `refunded`.
-The airline's page has the same under the departures, and the
-operations centre has the day's line.
+policy, `sent` by channel, `by_kind`, the `passengers` whom the notices
+were for, `not_reached` by the reason, and `answers` by kind. It has
+`told`, `home`, `to_answer`, `refunded` and `refund_asked` for the day,
+and each flight has its own. With `flight` and `board`, each booking has
+`told`, `told_at`, `home`, `answer`, `answers_at` and `refunded`. The
+airline's page has the same under the departures, and the operations
+centre has the day's line.
 
-These are not done. A passenger at the airport takes the agent's
-flight and does not ask for the money back. A carrier that tells nobody
-therefore pays fewer refunds than a carrier that tells. A passenger who
-is told of new times does not answer. The compensation of Regulation
-261 does not depend on when a passenger was told. Article 5(1)(c) takes
-the compensation away when the passenger is told and the new flight
-arrives less than 2 hours late. A distribution system tells nobody of
-the bookings that it holds, and the carrier does not tell their
-passengers. A party that connects is not told on its way. A booking
-that the demand makes during the day has no contact. A world that stops
-and starts again does not have the day's notices.
+These are not done.
+
+- A passenger who is told of new times does not answer.
+- The compensation of Regulation 261 does not depend on when a
+  passenger was told, or on when the new flight arrives. Article
+  5(1)(c)(iii) takes the compensation away when the new flight leaves
+  no more than 1 hour before the old one and arrives less than 2 hours
+  after it. The scorecard takes each passenger of a cancelled flight to
+  arrive 3 hours late. The desk's record does not have the arrival of
+  each party's new flights at the end of its trip.
+- No door lifts a coupon. The coupon of a flown leg stays open, and a
+  refund must name its segments.
+- A refund that a party asks for is of the cancelled leg. The party
+  keeps the other legs of its booking, and their coupons.
+- A party that is not coming to the airport answers as the others do,
+  at the minute of the counter's draw.
+- A distribution system tells nobody of the bookings that it holds, and
+  the carrier does not tell their passengers. Those passengers do not
+  answer.
+- A party that connects is not told on its way.
+- A booking that the demand makes during the day has no contact.
+- A world that stops and starts again does not have the day's notices,
+  or the parties that are still to answer.
 
 ## A cancelled flight that is put back
 
@@ -638,8 +688,9 @@ and those of them who took another of the carrier's departures. When a
 flight is cancelled, the airline's page lists where its passengers went
 and for how many bookings the tickets were reissued. It lists the
 notices by channel, the passengers who were not reached and why, the
-answers, and the fares that passengers asked back, with a button for
-each policy of the `tell` lever. The tab for the reservations and
+answers, the passengers who are still to answer at the airport, and the
+fares that passengers asked back, with a button for each policy of the
+`tell` lever. The tab for the reservations and
 airport systems opens the console of the carrier's jetway node, with
 its messages, records and queues.
 
