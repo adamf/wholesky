@@ -249,6 +249,11 @@ plan has the leg leave as the record does. A delay that somebody adds to
 the first leg then passes whole to the second. A cancellation that
 somebody adds leaves the crew behind, as on any other day.
 
+On the recorded day of 26 November 2025, with 5 carriers, the rosters
+and the desks, each carrier has 302 to 384 legs whose crew comes off
+another aircraft. Of those of 1 carrier, no more than 6 wait for the
+crew, and they wait 16 minutes in all.
+
 **One answer that stands.** The plan works a line alone, and a crew that
 changes aircraft joins 2 lines. The line that the crew comes off writes
 the crew as it leaves it: when it is at the station, which members fly,
@@ -271,36 +276,31 @@ the 14 days.
 
 | | Crews follow their aircraft | Crews change aircraft |
 | --- | --- | --- |
-| Cancelled for crew when the day begins | 285 to 378 (329) | 341 to 420 (391) |
-| Flights cancelled when the day ends | 350 to 499 (419) | 372 to 510 (439) |
-| Of them for crew | 193 to 289 (233) | 202 to 292 (249) |
-| Of them with no aircraft | 114 to 170 (143) | 107 to 172 (145) |
+| Cancelled for crew when the day begins | 285 to 378 (329) | 337 to 422 (392) |
+| Flights cancelled when the day ends | 350 to 499 (419) | 361 to 521 (438) |
+| Of them for crew | 193 to 289 (233) | 196 to 300 (249) |
+| Of them with no aircraft | 114 to 170 (143) | 107 to 175 (144) |
 | Of them for another cause | 40 to 47 | 42 to 47 |
-| Aircraft out of place when the day ends | 81 to 112 (95) | 91 to 127 (108) |
+| Aircraft out of place when the day ends | 81 to 112 (95) | 85 to 119 (107) |
 
 When a day begins, about 60 more legs are cancelled for crew than
 before. They are the legs whose crew does not come from another
 aircraft. The flight that the crew was on is cancelled for its own crew
 or its aircraft, and a cancellation now leaves a second aircraft with no
 crew. The desks get most of them back with a reserve or a positioned
-crew. When the day ends, 16 more flights are cancelled for crew than
-before, as a mean, and 13 more aircraft are out of place. A leg that is
+crew. When the day ends, 15 more flights are cancelled for crew than
+before, as a mean, and 11 more aircraft are out of place. A leg that is
 cancelled for crew leaves its aircraft where it is. The figures do not
 grow from day to day. The mean of the first 7 days is 436 flights
-cancelled, and that of the last 7 is 442.
+cancelled, and that of the last 7 is 441.
 
-On each of the 14 days, 945 to 964 legs wait for a crew from another
-aircraft, 32,506 to 34,121 minutes in all. 570 to 587 wait more than 15
-minutes and 72 to 83 more than 90. Reserves fly 65 to 79 of the 13,140
-first legs after a change. When the day ends, 4 to 11 legs are cancelled
+On each of the 14 days, 944 to 964 legs wait for a crew from another
+aircraft, 32,345 to 34,121 minutes in all. 568 to 587 wait more than 15
+minutes and 70 to 83 more than 90. Reserves fly 62 to 85 of the 13,140
+first legs after a change. When the day ends, 4 to 12 legs are cancelled
 with the crew at another airport and 10 to 15 with a crew more than 180
 minutes late. On each day the airports worked again when the day ends
 change no flight.
-
-The 14 days were flown before the last change to the rule on which
-positions a reserve takes for a late crew. That change was not flown for
-14 days. The first day as the plan builds it, before the desks, has the
-same count of each of these figures with the change and without it.
 
 What would bring the figures back is a desk that moves a crew in the
 day. An airline gives the leg of a late crew to a crew that is at the
