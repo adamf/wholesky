@@ -751,19 +751,10 @@ func (p *Plan) canStay(visit *dutyRun, f world.Flight, pf *Flight, a *acRun, dep
 // leg has left.
 func (p *Plan) keep(visit *dutyRun, f world.Flight, pf *Flight, wants, free bool, cause string, left bool, now int, runs map[string]*dutyRun) *dutyRun {
 	switch mate := p.Flights[Key(visit.mate)]; {
-	case left:
-		// It left with the crew that it left with.
-	case gone(visit.mate, mate, now):
-		// The other leg of the pair has left, and this leg follows it. The
-		// 2 legs agreed when that leg left: where the crews changed as
-		// scheduled there, this leg has no crew that kept its aircraft.
-		p.says(Key(visit.mate), wants, free)
-		if mate.Kept != "" {
-			pf.Kept = KeptOther
-			if wants {
-				pf.Kept = cause
-			}
-		}
+	case left || gone(visit.mate, mate, now):
+		// The leg left with the crew that it left with. When the other leg
+		// of the pair has left, this leg follows it: the 2 legs agreed when
+		// that leg left, and this leg is as it then was.
 	default:
 		p.says(Key(visit.mate), wants, free)
 		switch pf.Kept = ""; {
