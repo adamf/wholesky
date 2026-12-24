@@ -129,9 +129,9 @@ type DutyRef struct {
 	// of the first aircraft describes the legs that the crew has flown
 	// there. Later is the legs that the crew then flies on the other
 	// aircraft, as the day has them: the record has them too. Kept says
-	// the roster keeps the record that it has. Another crew took the duty
-	// over on the other aircraft, or the crew flew a ferry there, and the
-	// line of that aircraft gave the roster the record.
+	// the roster keeps the record that it has. The crew flew a ferry on
+	// the other aircraft, and the line of that aircraft gave the roster
+	// the record with the ferry in it.
 	Later []crew.Leg
 	Kept  bool
 }

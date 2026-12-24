@@ -88,6 +88,11 @@ func TestAFlightSaysWhichFlightItsCrewComesOff(t *testing.T) {
 	if got := s.crewFrom(m.Flights[3]); got != "UA11 on N1, which is cancelled" {
 		t.Errorf("the crew of UA22 comes off %q", got)
 	}
+	// A night rule sends UA21 to Milwaukee.
+	s.fate.Update(m.Flights[2], func(pf *dayplan.Flight) { pf.Divert, pf.CurfewAt = "MKE", "ORD" })
+	if got := s.crewFrom(m.Flights[1]); got != "UA21 on N2, which lands at MKE" {
+		t.Errorf("the crew of UA12 comes off %q", got)
+	}
 }
 
 // The board and the operations centre show the crews that change aircraft

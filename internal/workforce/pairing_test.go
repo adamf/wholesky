@@ -176,3 +176,83 @@ func TestAReserveForALateCrewTakesEveryPosition(t *testing.T) {
 		t.Errorf("duty 1 of N1 has %d members relieved and %d on it, want 6 and 6", len(ds.off), len(ds.crew))
 	}
 }
+
+// A callout for a leg on the other aircraft is made again when the line
+// of the first aircraft is worked again. N2 flies a third leg, UA23
+// MSP-ORD 1400-1515, and the crew of N1 flies UA11, UA22 and UA23. UA11
+// lands 156 minutes late, and reserves take UA22 at 1315. They land at
+// 1430, N2 turns in 30 minutes, and they fly UA23 at 1500. The roster has
+// the duty as the reserves fly it: a report at 1215, 150 minutes of
+// flight, and a release at 1630, 255 minutes after the report.
+//
+// The line of N1 is then worked again alone. The plan takes back each
+// callout for a leg that is still to come, and the callout for UA22 is
+// one. The plan works the line of N2 again and makes it: the roster has
+// the reserves called and the duty as before.
+func TestACalloutOnTheOtherAircraftIsMadeAgain(t *testing.T) {
+	m := crewWorld()
+	m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "0023", From: "MSP", To: "ORD", DepMin: 14 * 60, ArrMin: 15*60 + 15, BlockMin: 75, Seats: 180, Equipment: "320", Tail: "N2"})
+	late := func(f world.Flight, _ time.Time) (int, int) {
+		if f.Number == "0011" {
+			return 156, 156
+		}
+		return 0, 0
+	}
+	w := New(m, day, nil)
+	r := w.Roster("UA")
+	well(r)
+	w.AddStandby("UA", "ORD", 2)
+	p := dayplan.BuildWith(m, day, late, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
+	if a := p.Of(m.Flights[3]); !a.Reserve || a.DepDelay != 90 {
+		t.Fatalf("reserves take UA22: %+v", a)
+	}
+	if a := p.Of(m.Flights[4]); a.Duty != 1 || a.DutyOn("N2") != "N1" || a.LateAircraft != 60 || a.Cancelled {
+		t.Fatalf("UA23 is in duty 1 of N1 and waits 60 minutes for its aircraft: %+v", a)
+	}
+	check := func(when string) {
+		t.Helper()
+		if got := called(r); got[Captain] != 1 || got[FirstOfficer] != 1 || got[FlightAttendant] != 4 {
+			t.Errorf("%s: the reserves called are %v, want 1 captain, 1 first officer and 4 cabin crew", when, got)
+		}
+		ds := r.duties["UA/N1/1"]
+		block, length := dutySpan(ds.actual)
+		if block != 150*time.Minute || length != 255*time.Minute || !ds.actual.Report.Equal(day.Add(12*time.Hour+15*time.Minute)) {
+			t.Errorf("%s: the roster has the duty as %s of flight and %s of duty from %s, want 2h30m and 4h15m from 1215", when, block, length, ds.actual.Report.Format("1504"))
+		}
+	}
+	check("as built")
+	for _, tail := range []string{"N1", "N2", "N1"} {
+		if changed := p.Replan(m, "UA", tail, -1); len(changed) != 0 {
+			t.Errorf("the line of %s worked again changed %v", tail, changed)
+		}
+		check("after the line of " + tail)
+	}
+}
+
+// The roster's record of a duty has a ferry that the crew flew on its
+// second aircraft, whichever line the plan worked last. Operations cancel
+// UA22 before the day. The crew of N1 comes off UA11 and is with N2 at
+// Chicago, and it flies N2 empty to Minneapolis at 1200, 60 minutes. The
+// roster has UA11 and the ferry: 180 minutes of flight. The line of N1
+// worked again checks UA11 only, and the record stands.
+func TestTheRecordKeepsAFerryOnTheSecondAircraft(t *testing.T) {
+	m := crewWorld()
+	w := New(m, day, nil)
+	r := w.Roster("UA")
+	well(r)
+	p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
+	p.Update(m.Flights[3], cancelByOperations)
+	p.Replan(m, "UA", "N2", -1)
+	fe, _ := p.AddFerry(m, dayplan.Ferry{Carrier: "UA", Aircraft: "N2", From: "ORD", To: "MSP", Dep: 12 * 60, Block: 60}, -1)
+	if fe.Failed != "" || fe.Reserve || fe.Out != 12*60 {
+		t.Fatalf("the crew of UA11 flies the ferry at 1200: %+v", fe)
+	}
+	for _, tail := range []string{"", "N1"} {
+		if tail != "" {
+			p.Replan(m, "UA", tail, -1)
+		}
+		if block, _ := dutySpan(r.duties["UA/N1/1"].actual); block != 180*time.Minute {
+			t.Errorf("after the line of %q, the roster has the duty as %s of flight, want 3h with the ferry", tail, block)
+		}
+	}
+}

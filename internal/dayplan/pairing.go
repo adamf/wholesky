@@ -35,11 +35,18 @@ import (
 // The 2 crews keep the legs that they flew before the station. From the
 // station, each has the legs that the other was to fly. The count of the
 // duties does not change, and neither does the station where a duty
-// begins: the roster that was sized for the duties as they were cut is
-// sized for these.
+// begins. The roster is sized from these duties (Duties).
 //
 // A duty keeps the name that it was cut with: the carrier, the aircraft of
 // its first leg, and its number on that aircraft's line.
+//
+// The day. A leg whose crew comes off another aircraft waits for it, takes
+// a reserve, or has no crew (workLeg, in lines.go). The plan works a line
+// alone, and a crew that changes aircraft joins 2 lines. The line of the
+// first aircraft writes the crew as it leaves it (Handoff), and the plan
+// works the line of the other aircraft again when that changes (follow).
+// A change passes only from a leg to later legs, so the lines come to an
+// end with 1 answer.
 const (
 	// CrewConnect is the least time from the arrival of a crew to the
 	// departure that it takes on another aircraft, in minutes. An
@@ -131,9 +138,9 @@ func pair(all map[string][]world.Flight, cut func(legs []world.Flight) []cutDuty
 				d.on = append(d.on, lk)
 			}
 			duties = append(duties, d)
-			if !c.long {
-				groups[group] = append(groups[group], d)
-			}
+			// A long-haul duty is 1 leg and has no connection: it is in the
+			// list and changes nothing.
+			groups[group] = append(groups[group], d)
 		}
 	}
 	cr := &crewing{byLine: map[string][]stintRef{}, of: map[string]legRef{}}
@@ -221,9 +228,13 @@ func cross(duties []*crewDuty, legal func(legs []world.Flight) bool) int {
 			if y.out.DepMin >= x.out.DepMin {
 				break
 			}
+			// y is of another duty than x. The legs of a line are in the
+			// order of their departures, so a later connection of x's own
+			// duty leaves later than x does, and an earlier one came in
+			// earlier.
 			yr, ok := intact(y)
 			switch {
-			case !ok || yr.d == xr.d || changed[yr.d] >= MaxChanges:
+			case !ok || changed[yr.d] >= MaxChanges:
 				continue
 			case y.in.ArrMin <= x.in.ArrMin:
 				// The crew of the other aircraft came in first, and leaves
@@ -367,14 +378,25 @@ func (p *Plan) minute(t time.Time) int { return int(t.Sub(p.Day) / time.Minute) 
 // each leg before the change flies at its scheduled time. hi is the place
 // in the duty of the first leg on the other aircraft.
 func (p *Plan) planned(d *crewDuty, hi int) Handoff {
-	h := Handoff{In: d.legs[hi-1].ArrMin, Report: d.legs[0].DepMin - int(ReportLead/time.Minute), Legs: hi}
+	h := Handoff{In: p.crewIn(d.legs[hi-1].ArrMin, d.legs[hi]), Report: d.legs[0].DepMin - int(ReportLead/time.Minute), Legs: hi}
 	for _, f := range d.legs[:hi] {
 		h.Block += f.ArrMin - f.DepMin
 	}
-	if !p.Replay {
-		h.In = max(h.In, d.legs[hi].DepMin-CrewConnect)
-	}
 	return h
+}
+
+// crewIn is the minute of a handoff at which a crew is at the station for
+// the leg next, when it lands at the minute in. A crew that is in time for
+// the scheduled departure is in time, and each such crew has the same
+// minute: the leg does not leave before its scheduled time, and the plan
+// need not work its line again for a crew that lands some minutes earlier
+// or later. A leg of a recorded day can leave before its scheduled time,
+// and the minute of such a day is the minute that the crew lands.
+func (p *Plan) crewIn(in int, next world.Flight) int {
+	if p.Replay {
+		return in
+	}
+	return max(in, next.DepMin-CrewConnect)
 }
 
 // handOff writes the handoff of a crew that has come to the last leg of a
@@ -400,10 +422,8 @@ func (p *Plan) handOff(dr *dutyRun, f world.Flight, pf *Flight) {
 	switch {
 	case h.Stuck != "" || h.Unstaffed != "":
 		h.In = -1
-	case h.In >= 0 && !p.Replay:
-		// A crew that is in time for the scheduled departure is in time:
-		// the leg does not leave before that.
-		h.In = max(h.In, next.DepMin-CrewConnect)
+	case h.In >= 0:
+		h.In = p.crewIn(h.In, next)
 	}
 	for k := dr.start; k < dr.hi; k++ {
 		g := dr.legs[k]
@@ -470,17 +490,15 @@ func (p *Plan) rest(dr *dutyRun, r *DutyRef) {
 			}
 		}
 	}
+	// A later leg that a reserve is to fly is in the list too. The plan
+	// takes that callout back when it works this line, and works the line
+	// of the other aircraft again to make it: that line then gives the
+	// roster the reserve's legs.
 	for k := dr.hi; k < len(dr.legs); k++ {
 		g := dr.legs[k]
-		pf := p.Flights[Key(g)]
-		switch {
-		case pf.Cancelled:
-			continue
-		case pf.Reserve:
-			r.Kept, r.Later = true, nil
-			return
+		if pf := p.Flights[Key(g)]; !pf.Cancelled {
+			r.Later = append(r.Later, crew.Leg{Flight: g.Carrier + g.Number, Depart: p.at(g.DepMin + pf.DepDelay), Arrive: p.at(g.ArrMin + pf.ArrDelay)})
 		}
-		r.Later = append(r.Later, crew.Leg{Flight: g.Carrier + g.Number, Depart: p.at(g.DepMin + pf.DepDelay), Arrive: p.at(g.ArrMin + pf.ArrDelay)})
 	}
 }
 

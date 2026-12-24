@@ -1123,9 +1123,12 @@ func (p *Plan) workLeg(ev event, a *acRun, hubs map[string]string, now int) {
 	case v.Legal && v.Extended:
 		pf.Extended = true
 	case !v.Legal && enforce:
-		// A reserve does not wait for the crew that is late: nobody of
-		// that crew is at the station when the reserve leaves.
-		late := pf.LateCrew > 0
+		// A reserve does not wait for the crew that is late: it leaves
+		// ReserveCall minutes after the leg's time. A crew that is no later
+		// than that is at the station then, and the reserve takes the
+		// place of the members who cannot fly. A crew that is later is not
+		// there, and the reserve takes every position.
+		late := pf.LateCrew > ReserveCall
 		pf.DepDelay -= pf.LateCrew
 		pf.ArrDelay -= pf.LateCrew
 		pf.LateCrew = 0

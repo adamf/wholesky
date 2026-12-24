@@ -138,15 +138,18 @@ func TestWhereTheCrewsStayWithTheirAircraft(t *testing.T) {
 		{"another carrier flies 1 of the aircraft", func(m *world.Manifest) {
 			m.Flights[2].Operator, m.Flights[3].Operator = "OO", "OO"
 		}, 0},
-		// UA12 lands at 2030. UA21 and UA12 are then 9 hours 30 minutes
-		// from the blocks to the blocks, and a crew that reports at 0800
-		// may fly 9 hours.
-		{"a duty that results is over the limits", func(m *world.Manifest) {
-			retime(m, "0012", 13*60, 20*60+30)
+		// UA21 is LGA-ORD 0700-1100, 4 hours, and UA12 lands at 1801, 5
+		// hours 1 minute. The crew of N1 flies UA11 and UA12 in 7 hours 1
+		// minute, and N1 has 1 duty. The crew of N2 with UA12 would fly 9
+		// hours 1 minute, and a crew may fly 9 hours.
+		{"the second duty that results is over the limits", func(m *world.Manifest) {
+			retime(m, "0021", 7*60, 11*60)
+			retime(m, "0012", 13*60, 18*60+1)
 		}, 0},
-		// UA12 lands at 2000: 9 hours.
-		{"a duty that results is at the limit", func(m *world.Manifest) {
-			retime(m, "0012", 13*60, 20*60)
+		// UA12 lands at 1800: 9 hours.
+		{"the second duty that results is at the limit", func(m *world.Manifest) {
+			retime(m, "0021", 7*60, 11*60)
+			retime(m, "0012", 13*60, 18*60)
 		}, 2},
 		// The 4 legs are earlier: UA11 0600-0730, UA12 1100-1300, UA21
 		// 0730-0900 and UA22 0945-1645. The crew of N1 reports at 0500,
@@ -209,6 +212,25 @@ func TestADutyChangesAircraftOnce(t *testing.T) {
 	if changes, all := p.CrewChanges(m); changes != 2 || all != 5 {
 		t.Errorf("%d of %d connections change aircraft, want 2 of 5", changes, all)
 	}
+	// A crew that has changed aircraft is not given to a crew that comes
+	// in before it, either. N5 flies UA51 PHX-DEN 1200-1400 and UA52
+	// DEN-SEA 1830-2030. Its crew comes in at Denver before the crew from
+	// N2, at 1500, and leaves after it, at 1830: it could take UA13 at
+	// 1800. The crew from N2 has changed aircraft 1 time, and keeps UA13.
+	m = crewWorld("ORD")
+	m.Flights = append(m.Flights,
+		leg738("0013", "DEN", "SLC", 18*60, 19*60+30, "N1"),
+		leg738("0051", "PHX", "DEN", 12*60, 14*60, "N5"),
+		leg738("0052", "DEN", "SEA", 18*60+30, 20*60+30, "N5"))
+	p = crewPlan(m, onTime)
+	for n, want := range map[string]string{"0013": "21 12 13", "0052": "51 52"} {
+		if got := numbers(p.CrewDuty(m, flightOf(t, m, "UA"+n))); got != want {
+			t.Errorf("the crew of UA%s flies %q, want %q", n, got, want)
+		}
+	}
+	if changes, all := p.CrewChanges(m); changes != 2 || all != 4 {
+		t.Errorf("%d of %d connections change aircraft, want 2 of 4", changes, all)
+	}
 }
 
 // A leg waits for a crew that comes off a late flight of another aircraft.
@@ -230,6 +252,11 @@ func TestALegWaitsForACrewFromALateFlight(t *testing.T) {
 	}
 	if _, _, sum := p.Picture(); sum.LateCrew != 1 || sum.Reserves != 0 || sum.Cancelled != 0 {
 		t.Errorf("1 leg waits for a crew: %+v", sum)
+	}
+	// A leg that a seat then cancels does not wait.
+	p.Update(m.Flights[3], cancelByOperations)
+	if _, _, sum := p.Picture(); sum.LateCrew != 0 || sum.Cancelled != 1 {
+		t.Errorf("UA22 is cancelled, and no leg waits for a crew: %+v", sum)
 	}
 	// A crew that is in time for the departure is not waited for: UA11
 	// lands 65 minutes late, at 1105, and its crew is at N2 at 1145.
@@ -437,6 +464,11 @@ func TestARestartKeepsTheCrewsThatChangeAircraft(t *testing.T) {
 	st := p.Snapshot(m)
 	if h := st.Crews[Key(m.Flights[3])]; h.In != 12*60+30 || h.Start != 0 || h.Relief != 0 || h.Report != 7*60 || h.Legs != 1 || h.Block != 120 || h.Stuck != "" {
 		t.Errorf("the crew of UA22 is at Chicago at 1230, after 1 leg of 120 minutes: %+v", h)
+	}
+	// The crew of UA12 lands at 1100 and is in time for 1300. Each crew
+	// that is in time has the minute 1220, 40 minutes before the leg.
+	if h := st.Crews[Key(m.Flights[1])]; h.In != 12*60+20 || h.Legs != 1 || h.Block != 120 {
+		t.Errorf("the crew of UA12 is in time, at the minute 1220: %+v", h)
 	}
 	var buf bytes.Buffer
 	if err := gob.NewEncoder(&buf).Encode(st); err != nil {
