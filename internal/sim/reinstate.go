@@ -200,17 +200,7 @@ func (s *Sim) reinstate(ctx context.Context, t *host.Tenant, f world.Flight, day
 // the lever's answer. The caller holds the flight's lock.
 func (s *Sim) announceReinstatement(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, was, now dayplan.Flight, minutes, pos int) string {
 	key := dayplan.Key(f)
-	date := strings.ToUpper(day.Format("02Jan"))
-	text := fmt.Sprintf("ASM\nUTC\nRIN\n%s%s/%s\n%s %s", f.Carrier, f.Number, date, f.From, f.To)
-	if err := t.SendSchedule(ctx, text); err != nil {
-		s.log.Debug("reinstatement not sent", "flight", f.Carrier+f.Number, "err", err)
-	}
-	if mt, ok := s.Tenants[f.Marketing]; ok && f.Marketing != "" && f.Marketing != f.Carrier {
-		mtext := fmt.Sprintf("ASM\nUTC\nRIN\n%s%s/%s\n%s %s", f.Marketing, f.MarketingNumber, date, f.From, f.To)
-		if err := mt.SendSchedule(ctx, mtext); err != nil {
-			s.log.Debug("marketing reinstatement not sent", "flight", f.Marketing+f.MarketingNumber, "err", err)
-		}
-	}
+	s.sendSchedule(ctx, t, "RIN", f, day)
 	out := t.Reinstate(ctx, f, day)
 	re := &reinstatement{carrier: f.Carrier, at: pos, later: now.DepDelay, staying: out.Staying, moved: out.Moved}
 	if out.HasRecord {
@@ -231,7 +221,7 @@ func (s *Sim) announceReinstatement(ctx context.Context, t *host.Tenant, f world
 	res := ": ASM RIN to distribution, the airport told, the flight for sale and its check-in open again"
 	// The slot message goes out 2 hours before the scheduled time. A
 	// flight that is put back after that hears of its slot now.
-	if now.CTOT > 0 && s.ANSP != nil && f.DepMin-slotBefore <= pos {
+	if s.ANSP != nil && f.DepMin-slotBefore <= pos {
 		if err := s.ANSP.Slot(ctx, s.carriers[f.Carrier], f, day, now); err != nil {
 			s.log.Debug("slot not sent", "flight", f.Carrier+f.Number, "err", err)
 		}
@@ -244,12 +234,41 @@ func (s *Sim) announceReinstatement(ctx context.Context, t *host.Tenant, f world
 		defer s.desksBusy.Add(-1)
 		s.groundAgain(context.WithoutCancel(ctx), t, f, day, re)
 	}()
-	res += fmt.Sprintf(". %d passengers are still on it and fly on it", out.Staying)
-	if out.Staying > out.Own {
-		res += fmt.Sprintf(": %d of our own book, and %d whose bookings a distribution system holds", out.Own, out.Staying-out.Own)
-	}
-	res += fmt.Sprintf(". %d were moved to other flights and stay there", out.Moved)
+	res += fmt.Sprintf(". %d passengers are still on it and fly on it: %d of our own book, and %d whose bookings a distribution system holds", out.Staying, out.Own, out.Staying-out.Own)
+	res += fmt.Sprintf(". %d of our own book were moved to other flights and stay there", out.Moved)
 	return res
+}
+
+// scheduleNotices is the ad hoc schedule message with an action for a
+// flight, for each code that the flight is sold under: the code of the
+// carrier that flies it, and the marketing carrier's for a codeshare. A
+// message that 1 of the 2 codes does not hear leaves that code's bookings
+// as they were.
+func scheduleNotices(action string, f world.Flight, day time.Time) map[string]string {
+	date := strings.ToUpper(day.Format("02Jan"))
+	out := map[string]string{f.Carrier: fmt.Sprintf("ASM\nUTC\n%s\n%s%s/%s\n%s %s", action, f.Carrier, f.Number, date, f.From, f.To)}
+	if f.Marketing != "" && f.Marketing != f.Carrier {
+		out[f.Marketing] = fmt.Sprintf("ASM\nUTC\n%s\n%s%s/%s\n%s %s", action, f.Marketing, f.MarketingNumber, date, f.From, f.To)
+	}
+	return out
+}
+
+// sendSchedule sends a flight's schedule message with an action to
+// distribution: from the carrier t that flies the flight, and from the
+// marketing carrier of a codeshare when this machine runs it.
+func (s *Sim) sendSchedule(ctx context.Context, t *host.Tenant, action string, f world.Flight, day time.Time) {
+	for code, text := range scheduleNotices(action, f, day) {
+		from := t
+		if code != f.Carrier {
+			from = s.Tenants[code]
+		}
+		if from == nil {
+			continue
+		}
+		if err := from.SendSchedule(ctx, text); err != nil {
+			s.log.Debug("schedule message not sent", "action", action, "flight", code+f.Number, "err", err)
+		}
+	}
 }
 
 // groundAgain runs the steps of a reinstated flight's ground timetable
@@ -288,5 +307,9 @@ func (s *Sim) reinstateHere(ev worldEvent, f world.Flight) {
 	json.Unmarshal(ev.Body, &body) //nolint:errcheck
 	if _, err := s.fate.Reinstate(s.Manifest, f, body.Minutes, ev.Pos, 0); err != nil {
 		s.log.Warn("a flight that another machine reinstated is not reinstated here", "flight", f.Carrier+f.Number, "err", err)
+		return
 	}
+	// The record keeps this machine's distribution systems from moving
+	// the flight's passengers (reaccom.go).
+	s.reinstated.Store(dayplan.Key(f), &reinstatement{carrier: f.Carrier, at: ev.Pos, later: s.fate.Of(f).DepDelay})
 }

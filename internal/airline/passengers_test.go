@@ -75,7 +75,7 @@ func TestTheCarriersPageListsTheCancelledFlights(t *testing.T) {
 	rec := httptest.NewRecorder()
 	mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "/ops/UA", nil))
 	page := rec.Body.String()
-	for _, want := range []string{`<section class="wide" id="paxsec" hidden>`, `fetch("/carrier/"+CODE+"/reaccom")`, `{kind:"reaccommodate",flight,board,policy}`, `pax(); setInterval(pax, 5000);`} {
+	for _, want := range []string{`<section class="wide" id="paxsec" hidden>`, `fetch("/carrier/"+CODE+"/reaccom")`, `{kind:"reaccommodate",flight,board,policy}`, `{kind:"reinstate",flight,board}`, `pax(); setInterval(pax, 5000);`} {
 		if !strings.Contains(page, want) {
 			t.Errorf("the page has no %q", want)
 		}
@@ -87,5 +87,17 @@ func TestTheCarriersPageListsTheCancelledFlights(t *testing.T) {
 	}
 	if !found {
 		t.Error("the operations department has no reaccommodate lever")
+	}
+	// So is the lever that puts a cancelled flight back. Its minutes are
+	// optional, and a form does not ask before it sends.
+	found = false
+	for _, a := range Actions {
+		if a.Kind != "reinstate" {
+			continue
+		}
+		found = a.Department == "ops" && !a.Danger && len(a.Fields) == 3 && a.Fields[2].Name == "minutes" && a.Fields[2].Optional && !a.Fields[0].Optional && !a.Fields[1].Optional
+	}
+	if !found {
+		t.Error("the operations department has no reinstate lever with a flight, a boarding point and optional minutes")
 	}
 }

@@ -203,3 +203,26 @@ func TestTheEconomyAnswerSaysItsUnit(t *testing.T) {
 		t.Errorf("the fleet in the answer: tails %v, %d offers, %v aircraft; want no tails, 24 offers, 2 aircraft", has, len(fleet["offers"].([]any)), fleet["aircraft"])
 	}
 }
+
+// A flight that was cancelled and put back is one that the day touched:
+// the compact state shows it with the flights that the day changed, and a
+// search for changed flights finds it.
+func TestCompactStateShowsAFlightThatWasPutBack(t *testing.T) {
+	legal := "duty 1 of the tail's day · legal"
+	flights := []any{
+		map[string]any{"flight": "UA1", "std": "2000", "status": "scheduled", "delay_min": 0.0, "crew": legal},
+		map[string]any{"flight": "UA2", "std": "2100", "status": "scheduled", "delay_min": 0.0, "crew": legal, "reinstated": "cancelled and put back at 0900: 6 passengers stayed on it, 7 were moved and stay on their new flights"},
+	}
+	out := compactState(map[string]any{"pos": 600.0, "flights": flights})
+	got := out["flights"].([]any)
+	if len(got) != 1 || got[0].(map[string]any)["flight"] != "UA2" {
+		t.Errorf("the compact state shows %v, want UA2 alone: UA1 leaves in more than 3 hours and the day has not touched it", got)
+	}
+	if sum := out["flights_summary"].(map[string]any); sum["touched"] != 1 {
+		t.Errorf("the summary counts %v touched flights, want 1", sum["touched"])
+	}
+	found := findFlights(map[string]any{"flights": flights}, flightsArgs{Changed: true})
+	if hit := found["flights"].([]any); len(hit) != 1 || hit[0].(map[string]any)["flight"] != "UA2" {
+		t.Errorf("a search for the flights that the day changed finds %v, want UA2 alone", hit)
+	}
+}

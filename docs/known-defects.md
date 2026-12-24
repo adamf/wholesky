@@ -716,6 +716,15 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   each aircraft's day that it made itself, by the plan's rule. It is now
   sized from the duties that the plan cuts (`dayplan.Duties`).
 
+- **A cancelled flight could not be put back.** No lever reinstated a
+  flight. On 24 December 2026 a seat cancelled a flight of 288
+  passengers whose aircraft was serviceable. The desk found no aircraft
+  for the 3 later legs of the line, and then flew the aircraft empty
+  over the same 2 airports at the time of the cancelled flight. The
+  `reinstate` lever now puts a flight back, and undoes each thing that
+  the cancellation did: see
+  [a cancelled flight that is put back](run-a-carrier.md#a-cancelled-flight-that-is-put-back).
+
 ## Open: the day and its clock
 
 - **The schedule does not know the night rules.** The compiler plans
@@ -801,11 +810,23 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   described it to the roster, and neither has only the legs that it
   flew. This was so before a crew could change aircraft. It is seen more
   now, because a reserve also takes the leg of a crew that is late.
-- **A cancelled flight cannot be put back.** No lever reinstates a
-  flight. On 24 December 2026 a seat cancelled a flight of 288
-  passengers whose aircraft was serviceable. The desk found no aircraft
-  for the 3 later legs of the line, and then flew the aircraft empty
-  over the same 2 airports at the time of the cancelled flight.
+- **A flight that is put back has the passengers that the day's draw
+  brings.** The world draws who comes for a flight from each party's
+  name. A passenger of a cancelled flight who was not moved comes for
+  the flight when it is put back, as for any flight. No passenger went
+  home.
+- **A regulation that began while a flight was cancelled does not hold
+  the flight when it is put back.** The flight asks again only in the
+  regulations that held it before.
+- **A distribution system keeps the task of a cancellation after the
+  flight is put back.** The task of the reinstatement is on its queue
+  beside it. Its engine moves no passenger off the flight.
+- **A world that stops and starts again does not keep a
+  reinstatement.** The plan has the flight. The flight's new ground
+  timetable and the costs of the passengers who were moved are in
+  memory.
+- **The agents' overtime for a cancelled flight goes when the flight is
+  put back.** The agents rebooked the passengers who were moved.
 
 - **With `-regionals mainline`, a sick-out and the standby lever are of
   one carrier's own roster.** A sick-out takes the crews of the carrier

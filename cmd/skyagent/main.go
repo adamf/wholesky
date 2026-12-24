@@ -270,7 +270,7 @@ type actArgs struct {
 	Kind       string   `json:"kind" jsonschema:"the lever, as the tool's description lists them"`
 	Flight     string   `json:"flight,omitempty" jsonschema:"flight designator and number, e.g. BA0117"`
 	Board      string   `json:"board,omitempty" jsonschema:"boarding point IATA code of the departure, or the crew base for standby"`
-	Minutes    int      `json:"minutes,omitempty" jsonschema:"retime: the delay to announce. hedge: the days it runs. ferry: the minutes from now at which the aircraft can leave, 45 at the least"`
+	Minutes    int      `json:"minutes,omitempty" jsonschema:"retime: the delay to announce. reinstate: the minutes by which the flight leaves later than its schedule, 0 when not given. hedge: the days it runs. ferry: the minutes from now at which the aircraft can leave, 45 at the least"`
 	Class      string   `json:"class,omitempty" jsonschema:"the booking class letter, or the cabin (Y, C, F) for capacity"`
 	Status     string   `json:"status,omitempty" jsonschema:"class: C to close, empty to return it to the ladder. strategy, plan: clear takes it out of force"`
 	Multiplier float64  `json:"multiplier,omitempty" jsonschema:"fares: factor over the filing; 0 restores it"`
@@ -770,7 +770,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return money(compactNOC(out)), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "reaccommodation", Description: "What became of the passengers of your cancelled flights. With no flight: your policy, and each cancelled flight of the day with the bookings and seats your own book held on it, the seats moved (by_kind: own flight, own connection, partner, other airline, each also with tomorrow), the seats still on the cancelled flight (left), the bookings whose tickets were reissued for the flights that they now hold (reissued), and the seats that a distribution system holds and moves itself (elsewhere). With a flight: each booking, the ones left behind first, with the flights the party now holds or why it has none, the other carrier that now flies the party (carrier), and whether its tickets were reissued for the flights now held (reissued). A passenger who is left has no seat anywhere under the policy: try the flight again with reaccommodate."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "reaccommodation", Description: "What became of the passengers of your cancelled flights. With no flight: your policy, and each cancelled flight of the day with the bookings and seats your own book held on it, the seats moved (by_kind: own flight, own connection, partner, other airline, each also with tomorrow), the seats still on the cancelled flight (left), the bookings whose tickets were reissued for the flights that they now hold (reissued), and the seats that a distribution system holds and moves itself (elsewhere). With a flight: each booking, the ones left behind first, with the flights the party now holds or why it has none, the other carrier that now flies the party (carrier), and whether its tickets were reissued for the flights now held (reissued). A passenger who is left has no seat anywhere under the policy: try the flight again with reaccommodate. A flight that you put back with act (kind reinstate) stays in the list with reinstated true: staying is the seats that fly on it, and its list has the bookings that were moved and stay on their new flights."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a reaccomArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -993,7 +993,7 @@ func compactState(out map[string]any) map[string]any {
 			rank = 0
 		case strings.Contains(crew, "timed out"):
 			rank = 1
-		case text("slot") != "" || text("retimed") != "" || text("substituted") != "" || text("rushed") != "" || num(m["gate_hold"]) > 0 || num(m["night_hold"]) > 0 || text("divert") != "" || num(m["crew_wait"]) > 0:
+		case text("slot") != "" || text("retimed") != "" || text("reinstated") != "" || text("substituted") != "" || text("rushed") != "" || num(m["gate_hold"]) > 0 || num(m["night_hold"]) > 0 || text("divert") != "" || num(m["crew_wait"]) > 0:
 			rank = 2
 		case strings.Contains(crew, "extension"):
 			rank = 3
@@ -1144,7 +1144,7 @@ func findFlights(out map[string]any, a flightsArgs) map[string]any {
 		}
 		changed := num(m["delay_min"]) >= 15
 		hay := ""
-		for _, k := range []string{"flight", "from", "to", "status", "delay", "slot", "crew", "retimed", "substituted", "rushed", "cancelled"} {
+		for _, k := range []string{"flight", "from", "to", "status", "delay", "slot", "crew", "retimed", "substituted", "rushed", "cancelled", "reinstated"} {
 			v, _ := m[k].(string)
 			hay += " " + strings.ToLower(v)
 			if k == "flight" {

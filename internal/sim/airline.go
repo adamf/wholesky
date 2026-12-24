@@ -426,13 +426,9 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			// when it leaves, as any flight's are, and nobody has a fare
 			// back. The passengers whom the cancellation moved stay on
 			// their new flights: the carrier pays the other carriers that
-			// fly them, the law owes them for the cancellation, and the
-			// agents rebooked them.
+			// fly them, and the law owes them for the cancellation.
 			sc.Costs[costOtherCarriers] += re.others
 			sc.Costs["passenger rights"] += re.owed
-			if roster {
-				sc.Costs["ground staff"] += w.s.Workforce.GroundCost(code, seats, 0, true, re.moved)
-			}
 		}
 	}
 	// earned is the share of the day's fares that is revenue now. What the
@@ -992,16 +988,7 @@ func (s *Sim) announceCancellation(ctx context.Context, t *host.Tenant, f world.
 	if _, done := s.announced.LoadOrStore(dayplan.Key(f), true); done {
 		return
 	}
-	text := fmt.Sprintf("ASM\nUTC\nCNL\n%s%s/%s\n%s %s", f.Carrier, f.Number, strings.ToUpper(day.Format("02Jan")), f.From, f.To)
-	if err := t.SendSchedule(ctx, text); err != nil {
-		s.log.Debug("cancellation not sent", "flight", f.Carrier+f.Number, "err", err)
-	}
-	if mt, ok := s.Tenants[f.Marketing]; ok && f.Marketing != "" && f.Marketing != f.Carrier {
-		mtext := fmt.Sprintf("ASM\nUTC\nCNL\n%s%s/%s\n%s %s", f.Marketing, f.MarketingNumber, strings.ToUpper(day.Format("02Jan")), f.From, f.To)
-		if err := mt.SendSchedule(ctx, mtext); err != nil {
-			s.log.Debug("marketing cancellation not sent", "flight", f.Marketing+f.MarketingNumber, "err", err)
-		}
-	}
+	s.sendSchedule(ctx, t, "CNL", f, day)
 	if err := t.CancelFlight(ctx, f, day, reason); err != nil {
 		s.log.Debug("dcs cancellation failed", "flight", f.Carrier+f.Number, "err", err)
 	}

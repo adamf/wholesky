@@ -559,7 +559,7 @@ deadline, the simulator applies the default. Examples of decisions are:
   or bring in standby crews. Each choice shows its projected cost.
 - Accept the union's proposal, counter it, or refuse it.
 
-The levers are cancel, retime, substitute, close a class, move the fares,
+The levers are cancel, reinstate, retime, substitute, close a class, move the fares,
 hedge fuel, change the channels, order a new service, REA, reserves,
 standby crews, a tail swap, a ferry flight, a positioned crew, the
 operations centre's policy, and the answer to a union. Each lever goes out on the wire as the message that the

@@ -36,17 +36,14 @@ var reinstateWait = 5 * time.Second
 // Reinstatement is what the carrier's systems did when a cancelled flight
 // was put back, and what became of the flight's passengers.
 type Reinstatement struct {
-	// Heard says the airport had heard of the cancellation. When it had
-	// not, the carrier's systems had nothing to undo.
-	Heard bool `json:"heard"`
 	// Staying is the seats that are still held on the flight: those
 	// passengers fly on it. Own is the part of them in the carrier's own
 	// book. The others are bookings that a distribution system holds.
 	Staying int `json:"staying"`
 	Own     int `json:"own"`
-	// Moved is the seats that the cancellation moved to other flights, and
-	// that stay there: those that the carrier moved, and those that a
-	// distribution system moved.
+	// Moved is the seats of the carrier's own book that the carrier moved
+	// to other flights, and that stay there. A distribution system moves
+	// the bookings that it holds, and they are not in this count.
 	Moved int `json:"moved"`
 	// Record is the flight's record of the passengers that the carrier
 	// moved, and HasRecord says the carrier has one.
@@ -60,26 +57,19 @@ func (t *Tenant) Reinstate(ctx context.Context, f world.Flight, day time.Time) R
 	var out Reinstatement
 	key := flightKey(f, day)
 	t.groundMu.Lock()
-	_, out.Heard = t.cancelled[legKey(key)]
 	delete(t.cancelled, legKey(key))
-	delete(t.wires, wireKey(key.Flight, key.Date, key.Board))
 	t.groundMu.Unlock()
-	if !out.Heard {
-		return out
-	}
 	t.stopReaccom(f)
 	// The record that the cancellation closed goes, with what the carrier
 	// held about the departure. A new name list opens the flight.
 	t.Forget(ctx, f, day)
 	t.sales(f, day, "")
-	t.Touch(f.Number, f.From)
 	// The bookings that are still on the flight.
 	wire := strings.ToUpper(day.Format("02Jan"))
 	recs, err := t.Store.FindPNRsByFlight(ctx, f.Carrier+f.Number, wire, 5000)
 	if err != nil {
 		t.log.Warn("a reinstated flight's bookings could not be read", "flight", f.Carrier+f.Number, "err", err)
 	}
-	elsewhere := 0
 	for _, rec := range recs {
 		for i := range rec.Segments {
 			sg := &rec.Segments[i]
@@ -88,7 +78,6 @@ func (t *Tenant) Reinstate(ctx context.Context, f world.Flight, day time.Time) R
 			}
 			out.Staying += sg.Seats
 			if !reaccomMoves(rec) {
-				elsewhere += sg.Seats
 				continue
 			}
 			out.Own += sg.Seats
@@ -106,7 +95,7 @@ func (t *Tenant) Reinstate(ctx context.Context, f world.Flight, day time.Time) R
 			}
 			fl.tally()
 			fl.Reinstated, fl.Staying = true, out.Staying
-			out.Moved = fl.Moved + max(fl.Elsewhere-elsewhere, 0)
+			out.Moved = fl.Moved
 			out.Record, out.HasRecord = fl.view(true), true
 		}
 		r.mu.Unlock()

@@ -65,6 +65,7 @@ system must handle.
 | Lever | Effect |
 | --- | --- |
 | `cancel` a departure | The carrier sends ASM CNL to every distribution system, and to the marketing carrier for a codeshare. It tells the DCS at the airport and withdraws the flight plan with CNL to the towers. Irregular operations (IROPS) reprotects the bookings. The flight plan holds the flight cancelled, and the flight never departs. The aircraft stays where it is, and the answer names the later legs that have no aircraft. |
+| `reinstate` (`flight`, `board`; `minutes`) | The carrier puts back a flight that the day cancelled. With `minutes` the flight leaves that much later than its schedule. The flight must leave 45 minutes from now or later. The plan works the leg again, and the flight flies only when its aircraft and a crew are there. The carrier sends ASM RIN to every distribution system, and the airport opens the flight again. The passengers who were moved stay on their new flights. See [a cancelled flight that is put back](#a-cancelled-flight-that-is-put-back). |
 | `swap` (`flight` and `board`, or `tail`; `with`; `with_board`) | 2 aircraft of 1 type take each other's legs that have not left. The crews stay with their legs. A swap is also how an aircraft that is due its check gets to a maintenance station for the night: swap it when the 2 aircraft are at 1 airport. [noc.md](noc.md) describes this lever and the 2 below. |
 | `ferry` (`flight` and `board`, or `tail` and `to`; `minutes`) | An aircraft flies empty to where a leg needs it, with the crew that is with it, or with reserve pilots when no crew is with it or its crew cannot fly. The leg waits for it. With `tail` and `to` it is how an aircraft gets to where its line begins the next day, and how an aircraft that is over its limit gets to a maintenance station. |
 | `position` (`flight`, `board`, `from`) | A reserve crew from a crew base rides a flight to the station of a flight that is cancelled for crew. |
@@ -263,6 +264,88 @@ seats. The marketing carrier's copy of a codeshare booking is not moved.
 The carrier that flies another carrier's passenger has no revenue for
 the seat on its own scorecard.
 
+## A cancelled flight that is put back
+
+The `reinstate` lever puts back a flight that the day cancelled. A seat
+cancelled it, or the operations desk did, or the plan did: for an
+aircraft at another airport, for a crew, or for a night rule. The
+operations desk does not use the lever by itself. The lever undoes each
+thing that the cancellation did.
+
+- **The plan.** The plan works the leg again, with the minutes as a
+  delay of the flight's own. The flight flies only when its aircraft and
+  a crew are there and no night rule stops it. When the plan cancels the
+  flight again, the answer has the plan's reason, and the world announces
+  nothing. A later leg of the aircraft flies again when the world has
+  not announced its cancellation. A leg of another aircraft whose crew
+  comes off the flight has its crew again.
+- **The slot.** In each regulation that held the flight, the flight
+  takes the first free slot at or after its own time. The flights that
+  moved up when it was cancelled keep their slots, so the flight can wait
+  longer than it did.
+- **Distribution.** The carrier sends an ad hoc schedule message with
+  the action RIN to each distribution system. The marketing carrier of a
+  codeshare sends one under its own number. The carrier's classes are
+  for sale again. A delay of 46 minutes or more also has its ASM TIM.
+- **The airport.** The airport lets the closed departure go and opens
+  the flight from a new name list. The flight's ground timetable is
+  counted from its new time: the counter, the flight plan, the gate and
+  the door. The steps whose time has passed run at once. The slot
+  message goes at once when the scheduled time is less than 2 hours
+  away.
+- **The passengers.** A passenger whom the carrier or a distribution
+  system moved stays on the new flight. A passenger who is still on the
+  flight flies on it, and the task to move that passenger comes off the
+  carrier's queue. The answer of the lever has the 2 counts, and the
+  board has the passengers who are still on the flight.
+
+The lever refuses a flight that would leave less than 45 minutes after
+the present, and says how many minutes are enough. The counter of a
+flight closes 45 minutes before the departure, so a later flight has no
+counter. The lever also refuses a flight that the record of a recorded
+day cancelled, a flight at a closed airport, and a flight that is not
+cancelled.
+
+A flight that is put back alone can take its aircraft from the legs
+after it. The aircraft of a cancelled flight stays where it is, and the
+legs that leave that airport later fly with it. When the flight is put
+back, the aircraft goes with it. The answer of the lever names the legs
+that then have no aircraft, and the operations desk is asked about them.
+
+The scorecard counts each fare once. The ledger has a fare on the leg
+that it was sold for, also when the passenger was moved. The fares of a
+flight that is put back are again the fares of a flight that is still to
+leave, and they are revenue when it leaves. Nobody has a fare back. The
+carrier still pays the other carriers that fly the passengers who were
+moved to them. The law still owes the passengers who were moved for the
+cancellation.
+
+In this example a flight has 13 passengers who paid $150 each, and the
+law owes a meal of $15 to each passenger of a cancelled flight. The
+carrier moves 7 passengers to its own flights, 5 have no seat, and a
+distribution system holds the booking of 1.
+
+| | Cancelled | Put back, before it leaves | After it leaves |
+| --- | --- | --- | --- |
+| Revenue | $1,950 | $0 | $1,950 |
+| Refunds | $787.50 | $0 | $0 |
+| Owed for the cancellation | $195 to 13 passengers | $105 to 7 passengers | $105 to 7 passengers |
+| Passengers on the board | 6 | 6 | 6 |
+
+These are not done. The passengers who are still on the flight come to
+the airport as the world draws them for any flight: no passenger went
+home when the flight was cancelled. A regulation that began while the
+flight was cancelled does not hold it. The distribution systems keep the
+task of the cancellation on their queues, and their engines move no
+passenger off the flight. The overtime of the agents who rebooked the
+passengers is not on the scorecard after the flight is put back. The
+count of the passengers who were moved, and what the law owes them, has
+the carrier's own book and not the bookings that a distribution system
+moved. A world
+that stops and starts again has the flight in its plan, and does not
+have the flight's new ground timetable or the costs of the passengers
+who were moved. The 45 minutes is the world's number.
+
 ## The scorecard
 
 The simulator computes the scorecard per carrier, over the whole day, on
@@ -273,7 +356,8 @@ demand:
   flight leaves, as an airline counts it. The fares sold for the flights
   that are still to leave are shown apart as `unflown`. The fares of a
   cancelled flight are counted when it is cancelled, with the refunds
-  that are their cost. Taxes are counted apart and are
+  that are their cost. The fares of a flight that is put back are
+  revenue when it leaves. Taxes are counted apart and are
   not revenue. A coupon that the carrier flies on another carrier's ticket
   counts less the service charge. A cancelled booking leaves the ledger.
 - **Costs**: fuel, maintenance, airport charges, navigation, ground

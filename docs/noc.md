@@ -914,6 +914,14 @@ it has no more legs today.
 | `ferry` (`flight` and `board`, or `tail` and `to`; `minutes`) | The aircraft flies empty to where the leg begins, or to the airport `to`. It leaves 45 minutes from now, or in `minutes` when that is more, and takes the shortest block time that the schedule has over the pair. The leg waits for it. |
 | `position` (`flight`, `board`, `from`) | A reserve crew from a crew base rides one of the carrier's flights to the station of a flight that is cancelled for crew. The reserve must be able to report an hour before that flight, and the first flight to land is taken. The flight leaves 30 minutes after the crew lands, or at its own time when that is later. |
 
+A fourth lever, `reinstate` (`flight`, `board`; `minutes`), puts back a
+flight that the day cancelled. The plan works the leg again, and the
+flight flies only when its aircraft and a crew are there and no night
+rule stops it. The flight leaves 45 minutes from the present or later.
+It takes the first free slot in each regulation that held it.
+[run-a-carrier.md](run-a-carrier.md#a-cancelled-flight-that-is-put-back)
+gives what the lever undoes and what becomes of the passengers.
+
 A swap does not ask where the 2 aircraft are. An aircraft that is not
 where its new leg begins does not fly that leg, and the answer of the
 lever says so. A swap alone can make the day worse. The common recovery
@@ -1340,7 +1348,8 @@ change no flight.
 | `GET /noc/<code>` | the operations centre's page |
 
 The levers gain `standby` (`board`, `count`), `noc` (`policy`),
-`respond` (`unit`, `choice`), `swap`, `ferry` and `position`. The
+`respond` (`unit`, `choice`), `swap`, `ferry`, `position` and
+`reinstate`. The
 departments gain `noc` and `labour`. `cmd/skyagent` has the tools `crew`,
 `crew_member`, `noc`, `aircraft`, `project` and `inject`.
 
