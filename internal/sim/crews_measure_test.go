@@ -140,4 +140,9 @@ func TestWhatTheCrewsThatChangeAircraftDoToADayOnAWorld(t *testing.T) {
 	if n := p.FollowDrops(); n != 0 {
 		t.Errorf("the plan gave up %d times on a line that it had worked again too often for its crews", n)
 	}
+	again2, gaveUp := p.SurfacePasses()
+	t.Logf("    the airports began again %d times for a flight that had another time than the time at which they had worked it", again2)
+	if gaveUp != 0 {
+		t.Errorf("the airports gave up %d times: a flight can have the runway's wait of another time than its own", gaveUp)
+	}
 }

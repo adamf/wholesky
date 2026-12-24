@@ -450,18 +450,9 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 	}
 	g := p.grounds(m)
 	all, _ := p.lines(m)
-	done := make([]bool, len(m.Flights))
-	h := &surfHeap{}
 	// ready is the minute at which a flight is ready to leave its gate:
 	// its time off the gate without the tower's hold.
 	ready := func(f world.Flight, pf *Flight) int { return f.DepMin + pf.DepDelay - pf.Hold }
-	push := func(i int) {
-		pf := p.Flights[g.keys[i]]
-		if pf == nil || pf.Cancelled || done[i] {
-			return
-		}
-		*h = append(*h, surfEvent{at: ready(m.Flights[i], pf), kind: evRunway, i: int32(i)})
-	}
 	before := map[string]Flight{}
 	var touched []world.Flight
 	note := func(f world.Flight) {
@@ -469,6 +460,75 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 			before[Key(f)] = *p.Flights[Key(f)]
 			touched = append(touched, f)
 		}
+	}
+	// The pass works each event once, in the order of time, and a change
+	// at one minute changes what comes after that minute. One thing can
+	// change what came before. Where a crew is more than ReserveCall
+	// minutes late for a leg, the crew that is at the station keeps its
+	// aircraft and the leg leaves at its own time (keep, in pairing.go).
+	// The flight that the late crew is on can take the runway after that
+	// time, and land some minutes sooner or later than it was to: the
+	// crew is then no longer too late, or is too late where it was not,
+	// and the leg has another time. The pass has worked the leg at the
+	// first time. It then begins again from the day as it now stands, and
+	// works each flight at the time that it has. again says the pass can
+	// begin again. It returns false when it must.
+	pass := func(again bool) bool { return p.surfaceOnce(m, now, g, all, ready, note, again) }
+	for n := 0; !pass(n < maxPasses); n++ {
+		p.surfaceAgain++
+	}
+	p.nights = p.nights[:0]
+	for i, f := range m.Flights {
+		if pf := p.Flights[g.keys[i]]; pf != nil && pf.night() {
+			p.nights = append(p.nights, f)
+		}
+	}
+	p.dirty = false
+	// The reserves that the lines called when they were worked again are
+	// duties of the day.
+	p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
+	var changed []world.Flight
+	for _, f := range touched {
+		b, pf := before[Key(f)], p.Flights[Key(f)]
+		if b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve || b.Reason != pf.Reason {
+			changed = append(changed, f)
+		}
+	}
+	return changed
+}
+
+// maxPasses is the most times that the surface pass begins again in 1
+// call. The limit is there so that no fault in a rule can keep the pass
+// from its end: SurfacePasses counts the times that it was reached.
+const maxPasses = 8
+
+// SurfacePasses is the count of the times that the surface pass began
+// again because a flight that it had worked had another time, and the
+// count of the times that it did not begin again because it had done so
+// maxPasses times. A plan with a second count that is not 0 can have a
+// flight whose wait for the runway is of another time than its own.
+func (p *Plan) SurfacePasses() (again, gaveUp int) {
+	if p == nil {
+		return 0, 0
+	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.surfaceAgain, p.surfaceDrops
+}
+
+// surfaceOnce is the surface pass from its first event to its last. again
+// says it can stop and ask to begin again: it then returns false.
+func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string][]world.Flight, ready func(world.Flight, *Flight) int, note func(world.Flight), restart bool) bool {
+	done := make([]bool, len(m.Flights))
+	// doneAt is the minute at which the pass worked each flight.
+	doneAt := make([]int, len(m.Flights))
+	h := &surfHeap{}
+	push := func(i int) {
+		pf := p.Flights[g.keys[i]]
+		if pf == nil || pf.Cancelled || done[i] {
+			return
+		}
+		*h = append(*h, surfEvent{at: ready(m.Flights[i], pf), kind: evRunway, i: int32(i)})
 	}
 	// What the desk did for a night rule is worked out again from a day
 	// with none of it: a flight that the day no longer pushes into the
@@ -522,6 +582,11 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 		push(i)
 	}
 	heap.Init(h)
+	// cur is the event that the pass works, and moved says a flight has
+	// another time than the time at which the pass worked it, or a time
+	// before the event that the pass works: the pass must begin again.
+	var cur surfEvent
+	moved := false
 	// again works a flight's line again after the pass changed the flight,
 	// and puts the events of the line that are still to come back in the
 	// order.
@@ -548,8 +613,23 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 		for _, l := range lines {
 			for _, leg := range all[l] {
 				i := g.index[Key(leg)]
-				if pl := p.Flights[g.keys[i]]; pl != nil && !pl.Cancelled && !done[i] {
-					heap.Push(h, surfEvent{at: ready(leg, pl), kind: evRunway, i: int32(i)})
+				pl := p.Flights[g.keys[i]]
+				if pl == nil {
+					continue
+				}
+				ev := surfEvent{at: ready(leg, pl), kind: evRunway, i: int32(i)}
+				switch {
+				case done[i]:
+					// The flight that the pass works is where the pass is.
+					// Any other has the time at which it was worked.
+					if ev.i != cur.i && (pl.Cancelled || ev.at != doneAt[i]) {
+						moved = true
+					}
+				case !pl.Cancelled:
+					if ev.before(cur) {
+						moved = true
+					}
+					heap.Push(h, ev)
 				}
 			}
 		}
@@ -558,6 +638,9 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 	q.init()
 	stops := map[int32]int{}
 	for h.Len() > 0 {
+		if moved && restart {
+			return false
+		}
 		e := heap.Pop(h).(surfEvent)
 		f := m.Flights[e.i]
 		pf := p.Flights[g.keys[e.i]]
@@ -566,7 +649,8 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 			// has another event at its new time.
 			continue
 		}
-		done[e.i] = true
+		cur = e
+		done[e.i], doneAt[e.i] = true, e.at
 		want := float64(e.at + g.out[f.From])
 		iv := 60 / (g.rate[f.From] * p.rateFactor(f.From, want))
 		was := q.free[f.From]
@@ -649,22 +733,11 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 			stop(f.To, minutes, true)
 		}
 	}
-	p.nights = p.nights[:0]
-	for i, f := range m.Flights {
-		if pf := p.Flights[g.keys[i]]; pf != nil && pf.night() {
-			p.nights = append(p.nights, f)
-		}
+	switch {
+	case moved && restart:
+		return false
+	case moved:
+		p.surfaceDrops++
 	}
-	p.dirty = false
-	// The reserves that the lines called when they were worked again are
-	// duties of the day.
-	p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
-	var changed []world.Flight
-	for _, f := range touched {
-		b, pf := before[Key(f)], p.Flights[Key(f)]
-		if b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve || b.Reason != pf.Reason {
-			changed = append(changed, f)
-		}
-	}
-	return changed
+	return true
 }

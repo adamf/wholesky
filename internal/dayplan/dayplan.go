@@ -270,6 +270,8 @@ type Plan struct {
 	// line took back a callout of theirs.
 	followDrops int
 	forced      map[string]bool
+	// surfaceAgain and surfaceDrops are the counts of SurfacePasses.
+	surfaceAgain, surfaceDrops int
 	// ripple is the legs of the lines that follow works again, each as it
 	// was, while a change keeps a record of them: see ripples.
 	ripple map[string]rippled
