@@ -139,6 +139,14 @@ func TestDepartureControlChangesTheCouponsAtEachStep(t *testing.T) {
 	// A step with nobody is no step.
 	tn.couponsAt(ctx, ba0100, false)
 	want("a wave of the gate with nobody", "LO LO CO", "CO", CouponCounts{Steps: 2, Records: 3, Written: 3, Changed: 6})
+	// A go-show has no ticket at the airport, and a booking that the
+	// book does not have is gone: the 2 are counted, and no coupon
+	// changes.
+	other, _ := couponTenant(t)
+	other.couponsAt(ctx, ba0100, false, &dcs.Passenger{Surname: "GOSHOW", Status: dcs.StatusBoarded}, at("LOST01", 9, dcs.StatusBoarded))
+	if got := other.Coupons(); got != (CouponCounts{Steps: 1, Unticketed: 1, Gone: 1}) {
+		t.Errorf("a go-show and a lost booking: %+v, want 1 step, 1 unticketed and 1 gone", got)
+	}
 	closed := &dcs.Flight{Key: ba0100, State: dcs.StateClosed, Passengers: []*dcs.Passenger{
 		at("FAM001", 1, dcs.StatusBoarded), at("FAM001", 2, dcs.StatusBoarded), at("FAM001", 3, dcs.StatusOffloaded),
 		at("SOLO01", 4, dcs.StatusDenied), at("NOSH01", 5, dcs.StatusNoShow),

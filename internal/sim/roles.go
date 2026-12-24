@@ -1156,6 +1156,7 @@ func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 			tenantMaxRecs = opts.MaxRecords
 		}
 		t, err := host.Start(ctx, c, s.Flights[c.Designator], host.Options{
+			Coupons:               couponsFor(opts),
 			SwitchAddr:            switchAddr,
 			LinkToken:             linkToken(linkSecretOf(opts), c.Designator),
 			DayPos:                func() float64 { return s.clock.Pos(time.Now()) },

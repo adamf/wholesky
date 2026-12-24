@@ -13,6 +13,8 @@ import (
 
 	"github.com/adamf/jetway/pkg/gateway"
 	"github.com/adamf/jetway/pkg/store"
+
+	"github.com/adamf/wholesky/internal/host"
 )
 
 func freeAddr(t *testing.T) string {
@@ -64,12 +66,19 @@ func TestMultiMachineWorld(t *testing.T) {
 	serveMux(t, ctx, gdsAddr, g.Mux)
 
 	regAddr := freeAddr(t)
-	r, err := BootRegion(ctx, m, Options{Log: log}, coreURL, "http://"+regAddr, 0, 1)
+	r, err := BootRegion(ctx, m, Options{Log: log, Coupons: host.CouponsAtTheDoor}, coreURL, "http://"+regAddr, 0, 1)
 	if err != nil {
 		t.Fatalf("region: %v", err)
 	}
 	defer r.Sim.Stop()
 	serveMux(t, ctx, regAddr, r.Mux)
+	// The region's carriers change the coupons when the region's options
+	// say.
+	for code, tn := range r.Sim.Tenants {
+		if got := tn.CouponsAt(); got != host.CouponsAtTheDoor {
+			t.Errorf("%s on the region changes the coupons at %q, want at the door", code, got)
+		}
+	}
 
 	waitFor := func(what string, cond func() bool) {
 		t.Helper()

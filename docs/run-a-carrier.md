@@ -642,6 +642,56 @@ as the flights of its coupons with the status of each, as in
 issued in exchange for another begins with `new`. `E` is a coupon that
 was exchanged for a new ticket, and `R` one that was refunded.
 
+### What the coupons cost
+
+`TestWhatTheCouponsCostADayOnAWorld` runs the ground timetable of 4
+carriers of the compiled world 3 times: Alaska Airlines (AS), Aegean
+Airlines (A3), British Airways (BA) and Jetstar Airways (JQ). Each
+flight is 85 % full. The 1,532 flights have 210,849 passengers on the
+airports' lists, and 190,583 on board. The books are in memory, and the
+clock stands still. Run it with
+`WHOLESKY_WORLD=world.json go test ./internal/sim -run TestWhatTheCouponsCostADayOnAWorld -v`.
+
+| | `never` | `the door` | `each step` |
+| --- | --- | --- | --- |
+| Bookings read and written | 0 | 117,422 | 397,853 |
+| Coupons changed | 0 | 190,120 | 571,560 |
+| Events in the books at the end | 129,115 | 246,537 | 526,968 |
+| Memory that the timetable adds | 727 MB | 762 MB | 852 MB |
+| Time of the timetable, in 4 runs | 23.1 s to 26.7 s | 22.5 s to 27.5 s | 23.6 s to 25.2 s |
+
+`never` is the world before 24 December 2026. The day's books are 393 MB
+before the timetable.
+
+A write is a read of the booking and a write of it with 1 event: 4.4 µs
+in jetway's benchmark, with the books in memory. The time of the
+timetable changes by less than 2 runs of 1 choice differ. The cost is
+memory. Each write leaves 1 event of about 320 bytes, which stays until
+the booking leaves the book. That is 160 bytes for each passenger at the
+door, and 600 bytes at each step. A day of 2 million passengers has 320
+MB or 1.2 GB of those events, if no booking leaves the books before the
+day ends.
+
+The `-coupons` flag of `skyd` sets the choice for a world: `each step`,
+`the door` or `never`. With no flag, a world whose books are in memory
+writes at each step. A world whose books are in a database
+(`-tenant-dsn`) writes at the door. A write is then a round trip to the
+database, each step has 3.4 times the writes of the door, and that cost
+was not measured.
+
+A world that writes at the door has 1 write for each booking of a
+flight, from `O` to `F`. Its records do not show that a passenger is
+checked in or on board. A refund or an exchange in the 140 minutes
+between check-in and the door takes the coupon of a passenger who is at
+the airport. The carrier that issued another carrier's ticket hears `F`
+with no `A` before it.
+
+463 of the passengers on board have no ticket number on the airport's
+list, and their coupons stay open. A go-show has no booking. The others
+were not traced: 2 passengers of 1 booking with the same name are a
+likely cause, because the airport gives a ticket to a passenger by the
+name.
+
 These are not done.
 
 - A passenger who waits for a seat and has it when check-in closes is

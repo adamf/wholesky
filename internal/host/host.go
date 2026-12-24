@@ -328,6 +328,10 @@ type Options struct {
 	// AccountingCode is the carrier's three-digit numeric code, which leads
 	// its bag tags. Empty derives a stable stand-in from the designator.
 	AccountingCode string
+	// Coupons is when the carrier's departure control changes the coupons
+	// of its passengers' tickets: CouponsAtEachStep, CouponsAtTheDoor or
+	// CouponsNever (coupons.go). Empty is at each step.
+	Coupons string
 	// ICAO resolves an airport's IATA code to its ICAO location indicator,
 	// for flight plans and the aircraft's reports. Nil files no plans.
 	ICAO func(iata string) string
@@ -599,6 +603,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	t.openAHL = map[string]*baggage.TracingFile{}
 	t.traced = map[dcs.Key]string{}
 	t.dayPos, t.tariff, t.capacity, t.bookingDate = opts.DayPos, opts.Tariff, capacity, opts.BookingDate
+	t.couponMode = opts.Coupons
 	t.taxi = opts.Taxi
 	t.learned, t.shown = opts.Learned, opts.Shown
 	t.channelCost, t.avsSent, t.touched = opts.ChannelCost, map[avail.Key]avail.Status{}, map[string]bool{}

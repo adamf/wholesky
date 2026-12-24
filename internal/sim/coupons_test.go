@@ -3,6 +3,8 @@ package sim
 import (
 	"context"
 	"errors"
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -609,5 +611,45 @@ func TestADistributionSystemIsToldOfTheCouponOfItsTicket(t *testing.T) {
 	within(t, "the system was not told that BA flew the coupon", func() bool { return theirs() == pnr.CouponFlown })
 	if _, err := g.GW.Refund(ctx, locator, gateway.RefundOptions{By: "agent", Reason: "after the flight"}); !errors.Is(err, gateway.ErrNothingToRefund) {
 		t.Errorf("a refund at the system after the flight: %v, want nothing to refund", err)
+	}
+}
+
+// A world says when its carriers change the coupons. With no choice each
+// carrier writes at each step. A world that names the door has each
+// carrier write there, and a choice that is none of the 3 starts no world.
+func TestAWorldSaysWhenItsCarriersChangeTheCoupons(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	for choice, want := range map[string]string{"": host.CouponsAtEachStep, host.CouponsAtTheDoor: host.CouponsAtTheDoor} {
+		s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Coupons: choice, Log: log})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(s.Tenants) == 0 {
+			t.Fatal("the world has no carrier")
+		}
+		for code, tn := range s.Tenants {
+			if got := tn.CouponsAt(); got != want {
+				t.Errorf("with the choice %q %s changes the coupons at %q, want %q", choice, code, got, want)
+			}
+		}
+		s.Stop()
+	}
+	// With no choice, books in a database are written at the door: each
+	// write is a round trip. A choice stands.
+	for _, c := range []struct{ choice, dsn, want string }{
+		{"", "", ""}, {"", "postgres://books", host.CouponsAtTheDoor},
+		{host.CouponsAtEachStep, "postgres://books", host.CouponsAtEachStep}, {host.CouponsNever, "", host.CouponsNever},
+	} {
+		if got := couponsFor(Options{Coupons: c.choice, TenantDSN: c.dsn}); got != c.want {
+			t.Errorf("with the choice %q and the books at %q the carriers change the coupons at %q, want %q", c.choice, c.dsn, got, c.want)
+		}
+	}
+	if s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Coupons: "sometimes", Log: log}); err == nil || !strings.Contains(err.Error(), `no such choice for the coupons "sometimes": each step, the door, never`) {
+		if s != nil {
+			s.Stop()
+		}
+		t.Errorf("a world with the choice \"sometimes\": %v, want no world and the 3 choices", err)
 	}
 }

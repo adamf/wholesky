@@ -219,6 +219,14 @@ type Options struct {
 	DecisionWindow time.Duration
 	// Carriers caps how many carriers run, largest first. Zero runs all.
 	Carriers int
+	// Coupons is when each carrier's departure control changes the coupons
+	// of its passengers' tickets: "each step" (check-in, the gate and the
+	// door), "the door" (1 write for each booking of a flight, from open to
+	// flown) or "never". Empty is each step for books in memory, and the
+	// door for books in a database (TenantDSN): a write is then a round
+	// trip to the database. docs/run-a-carrier.md has the measured cost of
+	// each for books in memory.
+	Coupons string
 	// Regionals says which carrier has the flights that a regional
 	// carrier flies for another carrier under a capacity purchase
 	// agreement. Empty leaves them with the regional carrier: it sells
@@ -966,6 +974,9 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 }
 
 func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
+	if err := couponsOption(opts); err != nil {
+		return nil, err
+	}
 	// A schedule changes when the world starts: the services the carriers
 	// ordered that have come due are flown from here on.
 	// The regional flights move first: a service that a carrier ordered
@@ -1048,6 +1059,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			}
 		}
 		t, err := host.Start(ctx, c, flights[c.Designator], host.Options{
+			Coupons:               couponsFor(opts),
 			SwitchAddr:            switchAddr,
 			LinkToken:             linkToken(linkSecretOf(opts), c.Designator),
 			DayPos:                func() float64 { return s.clock.Pos(time.Now()) },
@@ -2946,6 +2958,32 @@ func (s *Sim) tapTenantRevenue(ctx context.Context, carrier string, bus *gateway
 			}
 		}
 	})
+}
+
+// couponsFor is when the carriers of a world change the coupons: the
+// choice of the options, and with no choice each step for books in memory
+// and the door for books in a database. A write at each step is 3 to 4
+// writes for each booking of a flight where the door has 1, and each is a
+// round trip to the database. That cost was not measured.
+func couponsFor(opts Options) string {
+	if opts.Coupons == "" && opts.TenantDSN != "" {
+		return host.CouponsAtTheDoor
+	}
+	return opts.Coupons
+}
+
+// couponsOption says the option for the coupons is 1 of the choices, or
+// is not set.
+func couponsOption(opts Options) error {
+	if opts.Coupons == "" {
+		return nil
+	}
+	for _, mode := range host.CouponModes() {
+		if mode == opts.Coupons {
+			return nil
+		}
+	}
+	return fmt.Errorf("no such choice for the coupons %q: %s", opts.Coupons, strings.Join(host.CouponModes(), ", "))
 }
 
 // couponTaken says a record has a coupon that a departure control has

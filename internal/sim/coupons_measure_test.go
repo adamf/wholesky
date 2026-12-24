@@ -51,11 +51,11 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 		codes = strings.Split(v, ",")
 	}
 	type figures struct {
-		flights, passengers, boarded, records, events int
-		coupons                                       map[string]int
-		counts                                        host.CouponCounts
-		took                                          time.Duration
-		heap                                          uint64
+		flights, passengers, boarded, records, events, refused int
+		coupons                                                map[string]int
+		counts                                                 host.CouponCounts
+		took                                                   time.Duration
+		books, heap                                            uint64
 	}
 	fly := func(mode string) figures {
 		var all world.Manifest
@@ -111,6 +111,7 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 		runtime.GC()
 		var before runtime.MemStats
 		runtime.ReadMemStats(&before)
+		fg.books = before.HeapAlloc
 		started := time.Now()
 		var mu sync.Mutex
 		work := make(chan leg)
@@ -147,9 +148,13 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 						func() error { return l.tn.ReportBags(ctx, l.f, day) },
 						func() error { return l.tn.Close(ctx, l.f, day) },
 					}
+					// A step can end with an error of a message that it could
+					// not send: a transfer list with a line of more than 63
+					// characters. The step is done, and the errors are counted.
+					bad := 0
 					for _, step := range steps {
 						if err := step(); err != nil && !errors.Is(err, dcs.ErrNoSeat) {
-							t.Logf("%s: %v", key, err)
+							bad++
 						}
 					}
 					fl, err := l.tn.DCS.Flight(key)
@@ -160,6 +165,7 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 					mu.Lock()
 					fg.passengers += len(fl.Passengers)
 					fg.boarded += c.Boarded
+					fg.refused += bad
 					mu.Unlock()
 				}
 			}()
@@ -186,6 +192,8 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 			fg.counts.Changed += c.Changed
 			fg.counts.Told += c.Told
 			fg.counts.Refused += c.Refused
+			fg.counts.Unticketed += c.Unticketed
+			fg.counts.Gone += c.Gone
 			recs, err := tn.Store.ListPNRs(ctx, 10_000_000)
 			if err != nil {
 				t.Fatal(err)
@@ -208,10 +216,10 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 	for _, mode := range modes {
 		got[mode] = fly(mode)
 		f := got[mode]
-		t.Logf("coupons %q: %d flights, %d passengers on the lists, %d on board; the ground timetable took %s; %d steps read %d records and wrote %d, for %d coupons changed, %d refused and %d messages to issuers",
-			mode, f.flights, f.passengers, f.boarded, f.took.Round(time.Millisecond), f.counts.Steps, f.counts.Records, f.counts.Written, f.counts.Changed, f.counts.Refused, f.counts.Told)
-		t.Logf("    the books have %d records with %d events; the heap grew by %.1f MB over the timetable; coupons by status at the end %v",
-			f.records, f.events, float64(f.heap)/(1<<20), f.coupons)
+		t.Logf("coupons %q: %d flights, %d passengers on the lists, %d on board; the ground timetable took %s; %d steps read %d records and wrote %d, for %d coupons changed, %d refused and %d messages to issuers; the steps had %d passengers with no ticket at the airport and %d bookings that were gone",
+			mode, f.flights, f.passengers, f.boarded, f.took.Round(time.Millisecond), f.counts.Steps, f.counts.Records, f.counts.Written, f.counts.Changed, f.counts.Refused, f.counts.Told, f.counts.Unticketed, f.counts.Gone)
+		t.Logf("    the books have %d records with %d events; the heap was %.1f MB with the day's books in, and grew by %.1f MB over the timetable; coupons by status at the end %v; %d steps ended with an error of a message",
+			f.records, f.events, float64(f.books)/(1<<20), float64(f.heap)/(1<<20), f.coupons, f.refused)
 	}
 	never, door, each := got[host.CouponsNever], got[host.CouponsAtTheDoor], got[host.CouponsAtEachStep]
 	if never.counts != (host.CouponCounts{}) || never.coupons["F"] != 0 || never.coupons["C"] != 0 {

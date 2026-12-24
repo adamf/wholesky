@@ -683,7 +683,8 @@ func (t *Tenant) NewDay() {
 	if t.Inventory != nil {
 		t.Inventory.LiftAll()
 	}
-	for _, n := range []*atomic.Int64{&t.couponCount.steps, &t.couponCount.records, &t.couponCount.written, &t.couponCount.changed, &t.couponCount.told, &t.couponCount.refused} {
+	for _, n := range []*atomic.Int64{&t.couponCount.steps, &t.couponCount.records, &t.couponCount.written, &t.couponCount.changed, &t.couponCount.told, &t.couponCount.refused,
+		&t.couponCount.unticketed, &t.couponCount.gone} {
 		n.Store(0)
 	}
 	t.groundMu.Lock()

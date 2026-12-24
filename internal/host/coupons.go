@@ -78,11 +78,21 @@ type CouponCounts struct {
 	// document. Refused is the changes that the rule refused.
 	Told    int64 `json:"told"`
 	Refused int64 `json:"refused"`
+	// Unticketed is the passengers of those steps for whom the airport
+	// has no booking or no ticket number: their coupons, if they have
+	// any, are not changed. Gone is the bookings that the book no longer
+	// has.
+	Unticketed int64 `json:"unticketed"`
+	Gone       int64 `json:"gone"`
 }
 
 type couponCounters struct {
-	steps, records, written, changed, told, refused atomic.Int64
+	steps, records, written, changed, told, refused, unticketed, gone atomic.Int64
 }
+
+// CouponModes is the choices for when the carrier's departure control
+// changes the coupons, the default first.
+func CouponModes() []string { return []string{CouponsAtEachStep, CouponsAtTheDoor, CouponsNever} }
 
 // SetCoupons sets when the carrier's departure control changes the
 // coupons: CouponsAtEachStep, CouponsAtTheDoor or CouponsNever.
@@ -92,12 +102,23 @@ func (t *Tenant) SetCoupons(mode string) {
 	t.groundMu.Unlock()
 }
 
+// CouponsAt is when the carrier's departure control changes the coupons.
+func (t *Tenant) CouponsAt() string {
+	t.groundMu.Lock()
+	defer t.groundMu.Unlock()
+	if t.couponMode == "" {
+		return CouponsAtEachStep
+	}
+	return t.couponMode
+}
+
 // Coupons is the day's count of the coupons that departure control
 // changed.
 func (t *Tenant) Coupons() CouponCounts {
 	c := &t.couponCount
 	return CouponCounts{Steps: c.steps.Load(), Records: c.records.Load(), Written: c.written.Load(),
-		Changed: c.changed.Load(), Told: c.told.Load(), Refused: c.refused.Load()}
+		Changed: c.changed.Load(), Told: c.told.Load(), Refused: c.refused.Load(),
+		Unticketed: c.unticketed.Load(), Gone: c.gone.Load()}
 }
 
 // couponsAt gives the coupons of passengers of 1 departure the statuses
@@ -122,6 +143,8 @@ func (t *Tenant) couponsAt(ctx context.Context, key dcs.Key, door bool, pax ...*
 	c.changed.Add(int64(sum.Changed))
 	c.told.Add(int64(sum.Told))
 	c.refused.Add(int64(sum.Refused))
+	c.unticketed.Add(int64(sum.Unticketed))
+	c.gone.Add(int64(sum.Gone))
 }
 
 // issuerLink is the link to the carrier or the system that issued a
