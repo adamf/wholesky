@@ -129,3 +129,22 @@ func TestMirrorRenamesEveryCarrierTogether(t *testing.T) {
 		t.Errorf("flights %+v", m.Flights)
 	}
 }
+
+// The day of a world begins at 0000 UTC. A synthetic world is flown 30
+// days out, and the plan counts each flight's minutes from the day: a day
+// that began at the hour the process started moved every duty's report by
+// that hour.
+func TestTheDayOfAWorldBeginsAtMidnight(t *testing.T) {
+	day := SellingDate(&Manifest{})
+	if h, m, s := day.Clock(); h != 0 || m != 0 || s != 0 || day.Nanosecond() != 0 || day.Location() != time.UTC {
+		t.Errorf("the day of a synthetic world is %s, want 0000 UTC", day.Format(time.RFC3339Nano))
+	}
+	now := time.Now().UTC()
+	if d := day.Sub(now.Truncate(24 * time.Hour)); d != 30*24*time.Hour {
+		t.Errorf("the day is %s after today, want 30 days", d)
+	}
+	recorded := SellingDate(&Manifest{Replay: &Replay{Date: time.Date(2025, 11, 26, 0, 0, 0, 0, time.UTC)}})
+	if h, m, s := recorded.Clock(); h != 0 || m != 0 || s != 0 || recorded.Day() != 26 || recorded.Month() != time.November {
+		t.Errorf("the day of a recorded world is %s, want a 26 November at 0000", recorded.Format(time.RFC3339Nano))
+	}
+}

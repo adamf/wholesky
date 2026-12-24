@@ -183,7 +183,12 @@ func SellingDate(m *Manifest) time.Time {
 		}
 		return m.Replay.Date
 	}
-	return time.Now().UTC().AddDate(0, 0, 30)
+	// The day begins at 0000: the plan counts each flight's minutes from
+	// it. Until 23 December 2026 the day of a synthetic world began at
+	// the time of day at which the process started. A crew's limits
+	// follow the hour of its report, so a world that was started at 1500
+	// held a 0600 duty to the limits of a 2100 one.
+	return time.Now().UTC().AddDate(0, 0, 30).Truncate(24 * time.Hour)
 }
 
 // season is the IATA season the day falls in: winter from the last Sunday
