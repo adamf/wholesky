@@ -59,6 +59,11 @@ type PlanState struct {
 	Checks map[string]CheckState
 	Night  map[string]NightState
 	Maint  map[string]MaintState
+	// Crews is each crew as it comes off its last leg on one aircraft to
+	// fly on another, by the key of the leg that it goes to. CrewsSeen is
+	// the same as the line of that leg was last worked with it. See
+	// pairing.go.
+	Crews, CrewsSeen map[string]Handoff
 }
 
 // Stand is an aircraft and the airport where the day leaves it.
@@ -69,10 +74,12 @@ type FerryState struct {
 	// Line is the line of the aircraft, by carrier and tail.
 	Line  string
 	Ferry Ferry
-	// CrewLine and CrewDuty name the duty whose crew flies it. Own says
-	// the ferry has pilots of its own.
+	// CrewLine and CrewDuty name the duty whose crew flies it, and
+	// CrewPart the stint of that duty. Own says the ferry has pilots of
+	// its own.
 	CrewLine string
 	CrewDuty int
+	CrewPart int
 	Own      bool
 }
 
@@ -304,7 +311,7 @@ func (p *Plan) Snapshot(m *world.Manifest, with ...func()) PlanState {
 	sort.Strings(lines)
 	for _, lk := range lines {
 		for _, fe := range p.ferries[lk] {
-			st.Ferries = append(st.Ferries, FerryState{Line: lk, Ferry: copyFerry(*fe), CrewLine: fe.crewLine, CrewDuty: fe.crewDuty, Own: fe.own})
+			st.Ferries = append(st.Ferries, FerryState{Line: lk, Ferry: copyFerry(*fe), CrewLine: fe.crewLine, CrewDuty: fe.crewDuty, CrewPart: fe.crewPart, Own: fe.own})
 		}
 	}
 	st.FerrySeq = p.ferrySeq
@@ -322,7 +329,22 @@ func (p *Plan) Snapshot(m *world.Manifest, with ...func()) PlanState {
 		}
 	}
 	st.Checks, st.Night, st.Maint = copyMap(p.checks), copyMap(p.night), copyMap(p.maint)
+	st.Crews, st.CrewsSeen = copyHands(p.hand), copyHands(p.seen)
 	return st
+}
+
+// copyHands copies the handoffs of the crews. A map with nothing in it is
+// no map.
+func copyHands(m map[string]Handoff) map[string]Handoff {
+	if len(m) == 0 {
+		return nil
+	}
+	out := make(map[string]Handoff, len(m))
+	for k, h := range m {
+		h.Extra = append([]HandLeg(nil), h.Extra...)
+		out[k] = h
+	}
+	return out
 }
 
 // Fits says a state can go back on this plan: the plan was built from the
@@ -381,7 +403,7 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 			ferries = map[string][]*Ferry{}
 		}
 		fe := copyFerry(fs.Ferry)
-		fe.crewLine, fe.crewDuty, fe.own = fs.CrewLine, fs.CrewDuty, fs.Own
+		fe.crewLine, fe.crewDuty, fe.crewPart, fe.own = fs.CrewLine, fs.CrewDuty, fs.CrewPart, fs.Own
 		ferries[fs.Line] = append(ferries[fs.Line], &fe)
 	}
 	var posn map[string]*Positioning
@@ -412,6 +434,21 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 	p.starts = copyStrings(st.Starts)
 	p.left = left
 	p.checks, p.night, p.maint = copyMap(st.Checks), copyMap(st.Night), copyMap(st.Maint)
+	// The crews that change aircraft, and the lines that must be worked
+	// again for them: each leg whose line was last worked with another
+	// handoff than the present one.
+	p.hand, p.seen, p.stale = copyHands(st.Crews), copyHands(st.CrewsSeen), map[string]bool{}
+	if p.hand == nil {
+		p.hand = map[string]Handoff{}
+	}
+	if p.seen == nil {
+		p.seen = map[string]Handoff{}
+	}
+	for k, h := range p.hand {
+		if s, ok := p.seen[k]; !ok || !s.same(h) {
+			p.stale[k] = true
+		}
+	}
 	p.dirty = true
 	return nil
 }

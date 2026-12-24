@@ -489,6 +489,14 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 		p.tally(pf, +1)
 		undone = append(undone, f)
 	}
+	// noteLines notes the legs of some lines before they are worked again.
+	noteLines := func(lines []string) {
+		for _, l := range lines {
+			for _, leg := range all[l] {
+				note(leg)
+			}
+		}
+	}
 	worked := map[string]bool{}
 	for _, f := range undone {
 		lk := lineKey(f.Carrier, f.Tail)
@@ -501,13 +509,15 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 			group := p.group(lk)
 			for _, l := range group {
 				worked[l] = true
-				for _, leg := range all[l] {
-					note(leg)
-				}
 			}
+			noteLines(group)
 			p.work(m, group, now, true)
 		}
 	}
+	// A line that has a crew from an aircraft of one of those lines is
+	// worked again with the crew as the day now has it (pairing.go). So is
+	// a line that a change to the day left in that state.
+	p.follow(m, now, noteLines)
 	for i := range m.Flights {
 		push(i)
 	}
@@ -524,14 +534,18 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 			}
 			return
 		}
-		group := p.group(lk)
-		for _, l := range group {
-			for _, leg := range all[l] {
-				note(leg)
-			}
+		// The lines that are worked: the flight's own, and each line that
+		// has a crew from an aircraft of a line that this changes.
+		var lines []string
+		step := func(group []string) {
+			lines = append(lines, group...)
+			noteLines(group)
 		}
+		group := p.group(lk)
+		step(group)
 		p.work(m, group, now, true)
-		for _, l := range group {
+		p.follow(m, now, step)
+		for _, l := range lines {
 			for _, leg := range all[l] {
 				i := g.index[Key(leg)]
 				if pl := p.Flights[g.keys[i]]; pl != nil && !pl.Cancelled && !done[i] {

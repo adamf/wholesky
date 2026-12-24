@@ -36,6 +36,10 @@ type Flight struct {
 	// carrier's), the slot's (ATFM) and the inbound aircraft's.
 	DepDelay, ArrDelay      int
 	Own, ATFM, LateAircraft int
+	// LateCrew is the minutes that the flight waits at its gate for its
+	// crew, which comes off a late flight of another aircraft. They are
+	// part of the departure delay. See pairing.go.
+	LateCrew int
 	// Recover is the minutes of its own delay that the flight makes up in
 	// the air: it lands that much less late than it left.
 	Recover int
@@ -55,6 +59,10 @@ type Flight struct {
 	Duty     int
 	Extended bool
 	Reserve  bool
+	// DutyTail is the aircraft on whose line the duty of the leg's crew
+	// begins, when that is not the aircraft that the schedule gives the
+	// leg: the crew changed aircraft. The duty's name has that aircraft.
+	DutyTail string
 	// Over says the duty was over the limits and flew all the same: the
 	// record of a recorded day has it so.
 	Over bool
@@ -154,11 +162,13 @@ type Summary struct {
 	Slotted      int `json:"slotted"`
 	SlotDelayMin int `json:"slot_delay_min"`
 	LateAircraft int `json:"late_aircraft"`
-	Duties       int `json:"duties"`
-	Extended     int `json:"extended"`
-	Reserves     int `json:"reserves"`
-	TimedOut     int `json:"timed_out"`
-	Cancelled    int `json:"cancelled"`
+	// LateCrew is the flights that wait for a crew from another aircraft.
+	LateCrew  int `json:"late_crew"`
+	Duties    int `json:"duties"`
+	Extended  int `json:"extended"`
+	Reserves  int `json:"reserves"`
+	TimedOut  int `json:"timed_out"`
+	Cancelled int `json:"cancelled"`
 	// Queued is the flights that wait for a runway longer than their
 	// schedule has, in the queue or at the gate, and QueueMin the minutes.
 	Queued   int `json:"queued"`
@@ -236,6 +246,17 @@ type Plan struct {
 	nights []world.Flight
 	// noAirports says the airports are not worked: Options.NoAirports.
 	noAirports bool
+	// The crews that change aircraft (pairing.go). cr is the duties of the
+	// schedule, cached with the rotations. hand is each crew as it comes
+	// off its last leg on one aircraft, by the key of the leg that it goes
+	// to on another, and seen is the same as the line of that leg was last
+	// worked with it. stale is the legs whose lines must be worked again.
+	cr         *crewing
+	hand, seen map[string]Handoff
+	stale      map[string]bool
+	// ripple is the legs of the lines that follow works again, each as it
+	// was, while a change keeps a record of them: see ripples.
+	ripple map[string]rippled
 }
 
 // leftAt is an aircraft and the airport where the day leaves it.
@@ -384,6 +405,9 @@ func (p *Plan) workAll(m *world.Manifest) {
 	for _, k := range keys {
 		p.work(m, []string{k}, -1, false)
 	}
+	// A line that was worked before the line that its crew comes off is
+	// worked again with that crew as the day has it.
+	p.follow(m, -1, nil)
 	p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
 }
 
@@ -791,11 +815,18 @@ const (
 	asRecorded
 )
 
-// ref describes a duty to the roster: the legs given, at scheduled times,
-// as the day has them, or as the record has them.
-func (p *Plan) ref(legs []world.Flight, idx []int, n, relief int, long bool, times int, report time.Time) DutyRef {
+// ref describes a duty to the roster: some of its legs, at scheduled times,
+// as the day has them, or as the record has them. The duty has the name
+// that it was cut with, on whichever aircraft the legs are. A leg that the
+// crew flies on another aircraft after the stint that is worked is
+// described at its scheduled time. The line of that aircraft is worked
+// after this one, with the crew as this line leaves it, and its fate must
+// not decide what this line does: the 2 lines would then have no answer
+// that stands.
+func (p *Plan) ref(dr *dutyRun, idx []int, relief int, times int, report time.Time) DutyRef {
+	legs := dr.legs
 	f := legs[idx[0]]
-	r := DutyRef{Carrier: f.Carrier, Tail: f.Tail, N: n, Relief: relief, LongHaul: long, Equipment: f.Equipment, Seats: f.Seats, From: f.From, To: legs[idx[len(idx)-1]].To}
+	r := DutyRef{Carrier: f.Carrier, Tail: dr.tail, N: dr.n, Relief: relief, LongHaul: dr.d.long, Equipment: f.Equipment, Seats: f.Seats, From: f.From, To: legs[idx[len(idx)-1]].To}
 	r.Duty = crew.Duty{Rules: crew.Part117, Report: report, Release: Release}
 	for _, i := range idx {
 		g := legs[i]
@@ -804,6 +835,13 @@ func (p *Plan) ref(legs []world.Flight, idx []int, n, relief int, long bool, tim
 		fate := *pf
 		if rec, ok := p.rec[Key(g)]; ok && times == asRecorded {
 			fate = rec
+		}
+		times := times
+		if times == asFlown && i >= dr.hi {
+			if fate.Cancelled && (!fate.own() || p.released[Key(g)]) {
+				continue
+			}
+			times = asScheduled
 		}
 		if times != asScheduled && fate.Cancelled {
 			continue

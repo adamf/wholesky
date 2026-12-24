@@ -333,5 +333,6 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	p.starts, p.left = fresh.starts, fresh.left
 	p.checks, p.night, p.maint = fresh.checks, fresh.night, fresh.maint
 	p.gr, p.dirty, p.noAirports, p.nights = fresh.gr, false, fresh.noAirports, fresh.nights
+	p.hand, p.seen, p.stale = fresh.hand, fresh.seen, fresh.stale
 	p.mu.Unlock()
 }
