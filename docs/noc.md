@@ -390,15 +390,15 @@ mean of the 14 days.
 
 | | Crews follow their aircraft | Crews change aircraft | The crew at the station keeps its aircraft |
 | --- | --- | --- | --- |
-| Cancelled for crew when the day begins | 285 to 378 (329) | 337 to 422 (392) | 293 to 367 (325) |
-| Flights cancelled when the day ends | 350 to 499 (419) | 361 to 521 (438) | 376 to 482 (421) |
-| Of them for crew | 193 to 289 (233) | 196 to 300 (249) | 204 to 273 (235) |
-| Of them with no aircraft | 114 to 170 (143) | 107 to 175 (144) | 108 to 177 (142) |
+| Cancelled for crew when the day begins | 285 to 378 (329) | 337 to 422 (392) | 290 to 368 (325) |
+| Flights cancelled when the day ends | 350 to 499 (419) | 361 to 521 (438) | 384 to 479 (424) |
+| Of them for crew | 193 to 289 (233) | 196 to 300 (249) | 203 to 277 (233) |
+| Of them with no aircraft | 114 to 170 (143) | 107 to 175 (144) | 115 to 167 (147) |
 | Of them for another cause | 40 to 47 | 42 to 47 | 40 to 47 |
-| Aircraft out of place when the day ends | 81 to 112 (95) | 85 to 119 (107) | 92 to 117 (100) |
-| Legs that wait for a crew from another aircraft | None | 944 to 964 | 876 to 891 |
+| Aircraft out of place when the day ends | 81 to 112 (95) | 85 to 119 (107) | 87 to 117 (98) |
+| Legs that wait for a crew from another aircraft | None | 944 to 964 | 878 to 891 |
 | Of them more than 90 minutes | None | 70 to 83 | 1 to 3 |
-| Legs that fly with a crew that kept its aircraft | None | None | 254 to 278 (264) |
+| Legs that fly with a crew that kept its aircraft | None | None | 259 to 287 (270) |
 
 With the change alone, about 60 more legs were cancelled for crew when a
 day began than before. They were the legs whose crew did not come from
@@ -411,35 +411,38 @@ cancelled for crew leaves its aircraft where it is.
 
 The crew that keeps its aircraft takes those legs back. A day begins
 with 325 legs cancelled for crew, as a mean, where 329 were before the
-crews changed aircraft. When the day ends, 235 flights are cancelled for
-crew, where 233 were, and 421 flights are cancelled in all, where 419
-were. 100 aircraft are out of place, where 95 were, and 107 with the
-change alone. That difference of 5 is less than the difference from one
-day to the next, and no cause was found for it. The figures do not grow
-from day to day. The mean of the first 7 days is 422 flights cancelled,
-and that of the last 7 is 420.
+crews changed aircraft. When the day ends, 233 flights are cancelled for
+crew, where 233 were, and 424 flights are cancelled in all, where 419
+were. 98 aircraft are out of place, where 95 were, and 107 with the
+change alone. Those differences of 5 flights and of 3 aircraft are less
+than the difference from one day to the next. The figures do not grow
+from day to day. The mean of the first 7 days is 424 flights cancelled,
+and that of the last 7 is 425.
 
-The third column also has a later change of the day: an aircraft whose
+The third column also has 2 later changes of the day. An aircraft whose
 flight lands at another airport is at that airport, and its next legs
-have no aircraft. The same 14 days before that change had 418 flights
-cancelled when the day ends, as a mean, and 139 of them with no
-aircraft. The other rows of the column were the same.
+have no aircraft. The desk's recovery counts a leg of another line that
+loses its crew, and no longer makes a swap that leaves more passengers
+with no flight that way. The same 14 days before the first change had
+418 flights cancelled when the day ends, as a mean, and 139 of them with
+no aircraft. Before the second they had 421 and 142, and 9 legs a day
+were cancelled with the crew at another airport, where 4 are now.
 
 The delay that a crew takes from one aircraft to another stays. On each
-of the 14 days, 876 to 891 legs wait for a crew from another aircraft,
-23,733 to 24,225 minutes in all. 501 to 511 wait more than 15 minutes
-and 1 to 3 more than 90. 254 to 278 legs fly with a crew that kept its
-aircraft. At 7 to 18 of them the crew that was to come is absent, at 122
-to 134 it is more than 90 minutes late, and at 123 to 134 the cause is
-at the other leg. 6 to 16 legs more have such a crew and do not fly.
-Reserves fly 13 to 39 of the 13,140 first legs after a change, where
-they flew 62 to 85. When the day ends, 5 to 14 legs are cancelled with
-the crew at another airport, and 0 to 3 with a crew more than 180
+of the 14 days, 878 to 891 legs wait for a crew from another aircraft,
+23,734 to 24,254 minutes in all. 501 to 510 wait more than 15 minutes
+and 1 to 3 more than 90. 259 to 287 legs fly with a crew that kept its
+aircraft. At 10 to 27 of them the crew that was to come is absent, at
+123 to 133 it is more than 90 minutes late, and at 122 to 133 the cause
+is at the other leg. 11 to 26 legs more have such a crew and do not fly.
+Reserves fly 17 to 32 of the 13,140 first legs after a change, where
+they flew 62 to 85. When the day ends, 2 to 10 legs are cancelled with
+the crew at another airport, and 0 to 2 with a crew more than 180
 minutes late.
 
 On each day the airports worked again when the day ends change no
 flight, and the plan gave up on no line. In the 14 days the airports
-began again 46 times for a wait at a runway, and did not give up.
+began again 43 times for a wait at a runway, and did not give up.
 
 ### A new day
 
