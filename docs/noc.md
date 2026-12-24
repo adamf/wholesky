@@ -11,9 +11,11 @@ the world's own numbers.
 ## The roster
 
 The compiler gives each carrier a schedule. `internal/workforce` sizes a
-roster from it. The day plan cuts each tail's day into duties, and the
-roster counts the captains, first officers and flight attendants that
-those duties need, by crew base and by fleet. A carrier's crew bases are
+roster from it. The day plan cuts each tail's day into duties, and lets
+2 crews change aircraft with each other at a station (see [Crews that
+change aircraft](#crews-that-change-aircraft)). The roster counts the
+captains, first officers and flight attendants that those duties need,
+by crew base and by fleet. A carrier's crew bases are
 its hub and up to 2 other stations, each with a tenth of its departures.
 A duty that starts away from a base is flown by a crew from the hub on a
 layover.
@@ -144,6 +146,166 @@ where the aircraft is and where each crew is.
 A cancellation that the plan makes is not final until the world hears
 it, 2 hours before the flight was to leave. Until then the plan works it
 out again each time the day changes, and a seat can get the flight back.
+
+### Crews that change aircraft
+
+An airline plans its aircraft and its crews apart, and a crew does not
+stay with 1 aircraft for its whole duty. Until 24 December 2026 each duty
+of the plan was consecutive legs of 1 aircraft. A late crew then made
+only its own aircraft late. The plan now cuts each duty for 1 aircraft as
+before, and then lets 2 crews change aircraft with each other at a
+station.
+
+**The rule.** Crew X comes in on aircraft A, and A stands. Crew Y comes
+in later on aircraft B, and B leaves before A does. The 2 crews then
+change aircraft. X, which came in first, leaves first on B. Y leaves on
+A. The plan makes the change when all of these are true.
+
+- Each crew has 40 minutes or more from its arrival to the departure
+  that it takes.
+- The 2 aircraft are of 1 type. One carrier sells the flights of both,
+  and one carrier flies both.
+- Each of the 2 duties that result is within Table B and Table A of 14
+  CFR Part 117 at the scheduled times, without the 2-hour extension.
+- Neither duty is a long-haul duty, and neither has changed aircraft
+  before. A duty changes aircraft 1 time.
+
+The plan asks the crews in the order that they come in, and offers each
+the departure that leaves first. The 2 crews keep the legs that they
+flew before the station. From the station, each has the legs that the
+other was to fly. The count of the duties does not change, and neither
+does the station where each duty begins. The roster is sized from these
+duties (`dayplan.Duties`).
+
+The rule needs no limit on the time that a crew sits on the ground. X
+sits for less time than before. Y sits from its arrival to the departure
+of A. That is less than X sat before the change, because Y came in after
+X.
+
+A duty keeps the name that the cut gave it, which has the aircraft of
+its first leg. `UA/N14228/1` is the first duty that begins on N14228,
+and its crew can fly its later legs on another aircraft.
+
+**The numbers.**
+
+| Number | Value | Source |
+| --- | --- | --- |
+| Least time for a crew to change aircraft (`CrewConnect`) | 40 minutes | An agreement of the pilots of Virgin Blue has 30 minutes between 2 sectors when a pairing is built, and 40 minutes where the aircraft changes (<https://www.lawinsider.com/clause/turnarounds/_7>). It is an Australian agreement, and the one such number that was read from a public page. |
+| Most time for a crew to change aircraft | No limit | The rule makes no crew sit longer than a crew sat before. No public limit was found. |
+| Changes of aircraft in a duty (`MaxChanges`) | 1 | The world's number. |
+| Limits of a duty | Table A and Table B of 14 CFR Part 117 | <https://www.law.cornell.edu/cfr/text/14/appendix-Table_B_to_part_117> |
+| Longest wait for a late crew before a reserve | 90 minutes | The callout of a reserve (`ReserveCall`), which is the world's number. 14 CFR 117.21 has the rules for reserves and no callout time (<https://www.law.cornell.edu/cfr/text/14/117.21>). |
+| Longest wait for a late crew (`MaxCrewWait`) | 180 minutes | The world's number. It is the longest that the desk holds a flight for a night rule, and the longest that a slot holds one. No public figure was found. |
+
+On the compiled sky of 103,688 flights the schedule cuts 55,924 duties
+with 47,764 connections. A connection is 2 consecutive legs of 1 duty.
+The crew changes aircraft in 13,140 of them, which is 27.5 per cent.
+
+No public figure was found for that share at an airline. The papers on
+the subject that the search found could not be opened, or give no share
+in the part that is free to read. One thesis reports a pairing model
+that has 32 per cent fewer connections with a change of aircraft, for a
+major airline of the United States
+(<https://dspace.mit.edu/handle/1721.1/36168>, the abstract). The 27.5
+per cent is therefore what the rule gives on this schedule, and it is
+held against no measurement.
+
+**The day.** With a crew that changes aircraft, the day of one aircraft
+depends on the day of another.
+
+- **A leg waits for its crew.** The crew is at the other aircraft 40
+  minutes after its flight lands. A leg whose crew is later than its
+  departure waits at its gate, and the flight's delay has those minutes
+  as a late crew from another aircraft.
+- **The desk takes a reserve for a crew that is very late.** A reserve
+  needs 90 minutes from the callout. The desk waits for a crew that is
+  no more than 90 minutes late. For a crew that is later it takes a
+  reserve, where one answers, and the leg leaves 90 minutes late. The
+  reserve takes every position, because nobody of the crew is at the
+  station. With no reserve the leg waits for its own crew, and no longer
+  than 180 minutes. The desk cancels a leg whose crew is later than
+  that, with the reason `crew: the crew is 181 minutes late off UA11`.
+  The crew desk is then asked about the leg, as about any leg with no
+  crew.
+- **A leg whose crew did not come has no crew.** The flight that the
+  crew was on is cancelled, or the day strands the crew at another
+  airport, or the flight lands at another airport for a night rule. The
+  leg then has the answers of any leg with no crew: a reserve at a crew
+  base, a crew that a seat or the desk positions, or a cancellation with
+  the reason `crew: the crew is at BOS`.
+- **A late leg of one aircraft can take the crew past a limit on the
+  other.** The plan checks the duty with the legs that the crew flew on
+  the first aircraft at the times of the day. A reserve that takes the
+  leg does not wait for the late crew.
+
+A swap gives 2 aircraft each other's legs, and the crews stay with their
+legs. When a swap gives the 2 legs of a change to 1 aircraft, the crew is
+on that aircraft and needs no 40 minutes.
+
+**The record.** On a recorded day a crew needs no more time than the
+record has between the 2 legs. Where the record has the second leg leave
+before the first lands, the airline had another crew for it, and the
+plan has the leg leave as the record does. A delay that somebody adds to
+the first leg then passes whole to the second. A cancellation that
+somebody adds leaves the crew behind, as on any other day.
+
+**One answer that stands.** The plan works a line alone, and a crew that
+changes aircraft joins 2 lines. The line that the crew comes off writes
+the crew as it leaves it: when it is at the station, which members fly,
+when they reported and what they have flown. The plan works the line of
+the other aircraft again when that changes, in the order of the legs
+that the crews go to. A change passes only to later legs, so the lines
+come to an end. `TestWhatTheCrewsThatChangeAircraftDoToADayOnAWorld`
+works the airports of the whole sky again, then each of its 39,940
+lines, then the airports, with and without the rosters. No flight
+changes.
+
+The pilots and the cabin crew of a duty change aircraft together. At an
+airline they have separate pairings.
+
+**What the changes cost a day.** The figures are of 14 days of the
+compiled sky with the rosters, the checks, the airports and the desks on
+autopilot, before the crews changed aircraft and with it (24 December
+2026). Each is of 1 day, and the figure in parentheses is the mean of
+the 14 days.
+
+| | Crews follow their aircraft | Crews change aircraft |
+| --- | --- | --- |
+| Cancelled for crew when the day begins | 285 to 378 (329) | 341 to 420 (391) |
+| Flights cancelled when the day ends | 350 to 499 (419) | 372 to 510 (439) |
+| Of them for crew | 193 to 289 (233) | 202 to 292 (249) |
+| Of them with no aircraft | 114 to 170 (143) | 107 to 172 (145) |
+| Of them for another cause | 40 to 47 | 42 to 47 |
+| Aircraft out of place when the day ends | 81 to 112 (95) | 91 to 127 (108) |
+
+When a day begins, about 60 more legs are cancelled for crew than
+before. They are the legs whose crew does not come from another
+aircraft. The flight that the crew was on is cancelled for its own crew
+or its aircraft, and a cancellation now leaves a second aircraft with no
+crew. The desks get most of them back with a reserve or a positioned
+crew. When the day ends, 16 more flights are cancelled for crew than
+before, as a mean, and 13 more aircraft are out of place. A leg that is
+cancelled for crew leaves its aircraft where it is. The figures do not
+grow from day to day. The mean of the first 7 days is 436 flights
+cancelled, and that of the last 7 is 442.
+
+On each of the 14 days, 945 to 964 legs wait for a crew from another
+aircraft, 32,506 to 34,121 minutes in all. 570 to 587 wait more than 15
+minutes and 72 to 83 more than 90. Reserves fly 65 to 79 of the 13,140
+first legs after a change. When the day ends, 4 to 11 legs are cancelled
+with the crew at another airport and 10 to 15 with a crew more than 180
+minutes late. On each day the airports worked again when the day ends
+change no flight.
+
+The 14 days were flown before the last change to the rule on which
+positions a reserve takes for a late crew. That change was not flown for
+14 days. The first day as the plan builds it, before the desks, has the
+same count of each of these figures with the change and without it.
+
+What would bring the figures back is a desk that moves a crew in the
+day. An airline gives the leg of a late crew to a crew that is at the
+station with a later leg. The desk here has a reserve, a positioned crew
+and a cancellation.
 
 ### A new day
 
@@ -405,8 +567,9 @@ The day file has 3 parts.
 - **The plan.** It has each flight's fate, the cancellations that the
   world has heard and the flights that reported ready. It has the
   weather and the regulations with their slot lists. It has the swapped
-  legs, the ferries and the positioned crews. It has where each aircraft
-  began the day and where the day leaves it. It has the days since each
+  legs, the ferries and the positioned crews. It has each crew that
+  changes aircraft, as the line of its first aircraft left it. It has
+  where each aircraft began the day and where the day leaves it. It has the days since each
   aircraft's check, and the aircraft that each line has for the morning.
 - **The crews of the day.** It has each duty with its crew and its
   callouts, the sick calls and the standby members. It has the next
@@ -587,8 +750,9 @@ Each carrier's operations centre is at `/noc/<code>`. Its JSON is at
   with the carrier's arrivals in each,
 - the Network Manager's regulations on the carrier's flights,
 - the day so far: late, cancelled, cancelled for crew, slotted, reserves
-  called, crews on the extension, departures that waited for connecting
-  passengers,
+  called, crews on the extension, the crews that change aircraft, the
+  legs that wait for such a crew and their minutes, departures that
+  waited for connecting passengers,
 - the crews: who is flying, on call, called out or sick, the pilots with
   the least time left under a cumulative limit after today's duty, and the
   agreements,
@@ -1167,8 +1331,9 @@ change no flight.
 | Path | What it answers |
 | --- | --- |
 | `GET /carrier/<code>/crew` | the roster: headcount by base, fleet and position, the agreements, the costs so far, the pilots nearest a limit |
-| `GET /carrier/<code>/crew/<id>` | one member: the last 28 days and the time left under each limit |
-| `GET /carrier/<code>/noc` | the operations centre's signals and its last projection, with the aircraft that are out of place, the day's ferries, the checks that are due and the maintenance stations, and the airports where the carrier's departures wait longer for a runway than their schedule has |
+| `GET /carrier/<code>/crew/<id>` | one member: the last 28 days, the time left under each limit, and the legs of today's duty, each with its aircraft (`legs`) |
+| `GET /carrier/<code>/flights` | each departure. `crew` has the duty and, for the first flight after a change of aircraft, the flight that the crew comes off. `crew_wait` is the minutes that the flight waits for that crew |
+| `GET /carrier/<code>/noc` | the operations centre's signals (in `day`: `crew_changes`, the legs whose crew comes off another aircraft, and `late_crew` and `late_crew_min`, the legs that wait for such a crew and their minutes) and its last projection, with the aircraft that are out of place, the day's ferries, the checks that are due and the maintenance stations, and the airports where the carrier's departures wait longer for a runway than their schedule has |
 | `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach, the days since its check and where it has the next one; the checks that are due, the maintenance stations, the limit in days and the hours of a check |
 | `POST /carrier/<code>/noc/project` | a projection: `trials`, `method`, `policies`, `sensitivity`, and a `scenario`, real forecasts (`taf`) or `events` added to the forecast |
 | `POST /noc/inject` | an event added to the day |
@@ -1199,6 +1364,13 @@ laptop.
 
 - Pairings across days. A duty away from a base is a layover crew from
   the hub, and the roster does not build the trip that brought it there.
+- Pairings that an optimiser builds. The plan cuts each duty for 1
+  aircraft and then lets 2 crews change aircraft by 1 rule (see "Crews
+  that change aircraft"). A duty changes aircraft 1 time, the pilots and
+  the cabin crew change together, and no measurement of an airline holds
+  the share of the changes.
+- A crew that the desk moves in the day. The desk does not give a late
+  crew's leg to a crew that is at the station with a later leg.
 - A crew that is left without its leg does not take another crew's
   legs. It flies a ferry, or the later legs of its own duty that begin
   where it is.

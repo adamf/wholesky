@@ -202,7 +202,9 @@ are not done.
 extension, the cumulative limits of §117.23 and the rest of §117.25 are
 transcribed and tested value by value. So are the flight attendant rules
 of §121.467 and §121.391. Every tail's rotation is cut into duties as
-scheduled. Every carrier has a roster of named captains, first officers
+scheduled, and 2 crews change aircraft with each other where both
+aircraft are on the ground together. A leg waits for a crew that comes
+off a late flight of another aircraft. Every carrier has a roster of named captains, first officers
 and flight attendants by crew base and fleet. The roster staffs each
 duty with members who are legal for it against their own records of the
 last 28 days. Each duty is checked again with the day's delays. A pilot
@@ -213,7 +215,9 @@ cancelled for crew, code A. Each day's flying goes into the records for
 the next day. Labour agreements price every duty, and their standing
 moves sick calls and grievances. On the recorded day the duties are
 reported, and no new flight is cancelled. [noc.md](noc.md) describes all
-of it. These parts are not done: pairings across days, deadheads,
+of it. These parts are not done: pairings that an optimiser builds,
+separate pairings for pilots and cabin crew, pairings across days,
+deadheads,
 monthly guarantees, Part 117's Table C for augmented crews, and any regime
 other than Parts 117 and 121. The rules are a value, and EASA ORO.FTL
 would be another table.

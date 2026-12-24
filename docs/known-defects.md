@@ -702,6 +702,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   their published night rule, and the operations desk holds or cancels
   a flight that the day pushes into the hours: see "Night rules" in
   [noc.md](noc.md).
+- **A crew followed its aircraft.** Each duty was consecutive legs of 1
+  aircraft, and a late crew made only its own aircraft late. An airline
+  plans its crews apart from its aircraft, and a crew that changes
+  aircraft takes a delay from one aircraft to another. 2 crews now
+  change aircraft with each other at a station where both aircraft are
+  on the ground together. The leg that a crew goes to waits for it,
+  takes a reserve, or has no crew. On the compiled sky the crew changes
+  aircraft in 27.5 per cent of the connections of the duties. See "Crews
+  that change aircraft" in [noc.md](noc.md), with the figures of 14 days
+  before and with the change.
+- **The roster cut its own duties.** The roster was sized from a cut of
+  each aircraft's day that it made itself, by the plan's rule. It is now
+  sized from the duties that the plan cuts (`dayplan.Duties`).
 
 ## Open: the day and its clock
 
@@ -769,6 +782,25 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: cancellations and recovery
 
+- **The crews that change aircraft are held against no measurement.**
+  The plan lets 2 crews change aircraft by 1 rule, and the crew changes
+  aircraft in 27.5 per cent of the connections of the compiled sky. No
+  public figure for that share at an airline was found, and the papers
+  that count it could not be read. The least time for a change, 40
+  minutes, is from 1 agreement of pilots. The most changes in a duty, 1,
+  and the longest wait for a late crew, 180 minutes, are the world's
+  numbers. See "Crews that change aircraft" in [noc.md](noc.md).
+- **The pilots and the cabin crew change aircraft together.** At an
+  airline they have separate pairings, and a late cabin crew holds a
+  flight whose pilots are there.
+- **The desk does not move a crew in the day.** A leg whose crew is late
+  waits, takes a reserve or is cancelled. The desk does not give it the
+  crew of a later leg that is at the station, which an airline does.
+- **The roster keeps 1 record of a duty for all its members.** A reserve
+  and the member that it relieved both have the duty as the plan last
+  described it to the roster, and neither has only the legs that it
+  flew. This was so before a crew could change aircraft. It is seen more
+  now, because a reserve also takes the leg of a crew that is late.
 - **A cancelled flight cannot be put back.** No lever reinstates a
   flight. On 24 December 2026 a seat cancelled a flight of 288
   passengers whose aircraft was serviceable. The desk found no aircraft
