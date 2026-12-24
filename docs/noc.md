@@ -1750,8 +1750,68 @@ the airports and with none: 22,825 flights fly and 64 are cancelled,
 81.01 per cent leave and 78.57 per cent land within 15 minutes, no
 flight has a wait beyond its record, and no night rule stops a flight.
 
+**The gates and the de-icing.** The whole sky again, built with no
+rosters, with the airports and with none
+(`TestWhatTheGatesAndTheDeIcingCostADayOnAWorld`, 24 December 2026). The
+first row is the plan before it had gates. The snow over Beijing falls
+from 1400 to 1800 and leaves 60 per cent of the rate.
+
+| Day | Land within 15 minutes | Mean delay in | Cancelled | Arrivals that wait for a gate | Departures de-iced |
+| --- | --- | --- | --- | --- | --- |
+| No weather, before the gates | 77.96% | 13.34 min | 160 | | |
+| No weather | 77.94% | 13.35 min | 161 | 124, 816 min | 0 |
+| As drawn on 26 November, 4 systems | 76.04% | 14.80 min | 173 | 138, 920 min | 0 |
+| As drawn on 23 January, 4 systems | 75.96% | 15.04 min | 207 | 203, 2,364 min | 336, 12,961 min |
+| Snow over Beijing | 77.46% | 13.78 min | 164 | 191, 1,803 min | 207, 18,825 min |
+
+On the day with no weather, 124 of 103,527 arrivals wait for a gate, the
+longest for 60 minutes, and the desk sends 1 to a remote stand. The 4
+systems of 23 January are over Miami, Mumbai, Zhengzhou and Charlotte.
+By the rule of the date and the latitude, 20 of the 69 airports under
+them have snow. The longest de-icing is 194 minutes there, and 273
+minutes in the snow over Beijing. 207 departures ask for the pads of
+Beijing in those 4 hours, and the pads take half of the runway's normal
+rate. No departure is de-iced a second time on these days. The runways
+under those systems give no less than the pads take.
+
+The schedule gives 21,357 gates to 6,211 pairs of a carrier and an
+airport. 2,760 of the pairs have 2 gates, for 1 aircraft at a time. The
+most are 32, and the hubs of the largest carriers have 25. The margin
+decides how many arrivals wait. These are the waits of the day with no
+weather with 5 margins:
+
+| Margin | Gates | Arrivals that wait | Minutes | Sent to a remote stand |
+| --- | --- | --- | --- | --- |
+| None | 15,024 | 1,085 | 12,340 | 19 |
+| 1 gate for each 10 aircraft, and none for fewer | 15,187 | 869 | 10,895 | 19 |
+| 1 gate at each airport | 21,235 | 194 | 1,140 | 1 |
+| 1 gate for each 10 aircraft, or part of 10 | 21,357 | 124 | 816 | 1 |
+| 1 gate for each 5 aircraft, or part of 5 | 21,902 | 36 | 336 | 1 |
+
+The plan has the fourth row. With no margin, 1 arrival in 100 waits. 1
+gate more at each airport takes 891 of those 1,085 waits away, and 1
+gate for each 10 aircraft takes 216: most of the waits are at stations
+where the carrier has fewer than 10 aircraft at a time. No measurement
+of an airline was read to hold these figures against.
+
+**The recorded day and the gates.** The day of 26 November 2025 is as it
+was before the plan had gates: 22,825 flights fly and 64 are cancelled,
+81.01 per cent leave and 78.57 per cent land within 15 minutes, and the
+mean delays are 15.15 minutes out and 16.81 in. No arrival waits for a
+gate and no departure is de-iced. The record gives 5,350 gates to 1,533
+pairs of a carrier and an airport. The airports worked again change no
+flight.
+
+When somebody adds snow over Chicago O'Hare from 1400 to 1800, with 60
+per cent of the rate, the day changes. 264 departures are de-iced in
+17,159 minutes, the longest in 104. 26 arrivals wait 284 minutes for a
+gate, the longest for 24. 22,822 flights fly and 67 are cancelled, and
+79.61 per cent leave and 77.65 per cent land within 15 minutes. The same
+snow with no airports holds the arrivals only: 80.75 and 78.35 per cent.
+
 **The time.** The airports worked again in the day take 0.12 s on the
-whole sky, on an Apple M2 Max. The pass changes nothing when the day has
+whole sky, on an Apple M2 Max. With the gates and the de-icing they take
+0.2 s. The day is built in about 2.1 s, as before. The pass changes nothing when the day has
 not changed: on each of the 3 days, the airports worked again at 1200
 change no flight.
 
