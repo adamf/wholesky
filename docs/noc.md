@@ -391,9 +391,9 @@ mean of the 14 days.
 | | Crews follow their aircraft | Crews change aircraft | The crew at the station keeps its aircraft |
 | --- | --- | --- | --- |
 | Cancelled for crew when the day begins | 285 to 378 (329) | 337 to 422 (392) | 293 to 367 (325) |
-| Flights cancelled when the day ends | 350 to 499 (419) | 361 to 521 (438) | 373 to 479 (418) |
+| Flights cancelled when the day ends | 350 to 499 (419) | 361 to 521 (438) | 376 to 482 (421) |
 | Of them for crew | 193 to 289 (233) | 196 to 300 (249) | 204 to 273 (235) |
-| Of them with no aircraft | 114 to 170 (143) | 107 to 175 (144) | 105 to 174 (139) |
+| Of them with no aircraft | 114 to 170 (143) | 107 to 175 (144) | 108 to 177 (142) |
 | Of them for another cause | 40 to 47 | 42 to 47 | 40 to 47 |
 | Aircraft out of place when the day ends | 81 to 112 (95) | 85 to 119 (107) | 92 to 117 (100) |
 | Legs that wait for a crew from another aircraft | None | 944 to 964 | 876 to 891 |
@@ -412,12 +412,18 @@ cancelled for crew leaves its aircraft where it is.
 The crew that keeps its aircraft takes those legs back. A day begins
 with 325 legs cancelled for crew, as a mean, where 329 were before the
 crews changed aircraft. When the day ends, 235 flights are cancelled for
-crew, where 233 were, and 418 flights are cancelled in all, where 419
+crew, where 233 were, and 421 flights are cancelled in all, where 419
 were. 100 aircraft are out of place, where 95 were, and 107 with the
 change alone. That difference of 5 is less than the difference from one
 day to the next, and no cause was found for it. The figures do not grow
-from day to day. The mean of the first 7 days is 418 flights cancelled,
-and that of the last 7 is 417.
+from day to day. The mean of the first 7 days is 422 flights cancelled,
+and that of the last 7 is 420.
+
+The third column also has a later change of the day: an aircraft whose
+flight lands at another airport is at that airport, and its next legs
+have no aircraft. The same 14 days before that change had 418 flights
+cancelled when the day ends, as a mean, and 139 of them with no
+aircraft. The other rows of the column were the same.
 
 The delay that a crew takes from one aircraft to another stays. On each
 of the 14 days, 876 to 891 legs wait for a crew from another aircraft,
@@ -1049,6 +1055,14 @@ rule stops it. The flight leaves 45 minutes from the present or later.
 It takes the first free slot in each regulation that held it.
 [run-a-carrier.md](run-a-carrier.md#a-cancelled-flight-that-is-put-back)
 gives what the lever undoes and what becomes of the passengers.
+
+A flight that somebody cancelled is free for the 2 crews of a change,
+and the crew that was to take it can keep its own aircraft (see "The
+crew that keeps its aircraft"). When the flight is put back, the crew
+that came in on its aircraft flies it. Where that crew cannot, the crews
+change as scheduled again, and the other leg can then wait for a late
+crew. When the plan cancels the flight again, it works the day again
+with the flight as it was, and the 2 crews are as they were.
 
 A swap does not ask where the 2 aircraft are. An aircraft that is not
 where its new leg begins does not fly that leg, and the answer of the
