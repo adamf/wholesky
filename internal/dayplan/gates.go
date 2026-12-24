@@ -56,12 +56,11 @@ const (
 
 // gatesFor is the count of gates of a carrier at an airport whose
 // schedule has at most peak of its aircraft at a gate at 1 time.
-func gatesFor(peak int) int {
-	if peak <= 0 {
-		return 0
-	}
-	return peak + (peak+9)/10
-}
+func gatesFor(peak int) int { return peak + (peak+9)/10 }
+
+// holdsGate says an aircraft that comes to its gate at the minute in and
+// leaves at the minute out holds a gate between the 2.
+func holdsGate(in, out int) bool { return out >= in && out-in <= GateStand }
 
 // gateKey names the gates of a carrier at an airport.
 func gateKey(carrier, ap string) string { return carrier + "/" + ap }
@@ -118,7 +117,7 @@ func (g *ground) gateTables(m *world.Manifest, all map[string][]world.Flight, re
 				continue
 			}
 			group := gateKey(b.Carrier, b.From)
-			if stand := b.DepMin - a.ArrMin; stand >= 0 && stand <= GateStand {
+			if holdsGate(a.ArrMin, b.DepMin) {
 				sched = append(sched, gateTick{at: a.ArrMin, group: group}, gateTick{at: b.DepMin, leave: true, group: group})
 			}
 			ia, ib := g.index[Key(a)], g.index[Key(b)]
@@ -127,8 +126,7 @@ func (g *ground) gateTables(m *world.Manifest, all map[string][]world.Flight, re
 			if !flies || !leaves {
 				continue
 			}
-			in := a.ArrMin + refArr(a)
-			if stand := out - in; stand >= 0 && stand <= GateStand {
+			if in := a.ArrMin + refArr(a); holdsGate(in, out) {
 				g.after[ia], g.before[ib] = int32(ib), int32(ia)
 				flown = append(flown, gateTick{at: in, group: group}, gateTick{at: out, leave: true, group: group})
 			}

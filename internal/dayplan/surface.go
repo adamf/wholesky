@@ -302,16 +302,19 @@ type surfEvent struct {
 }
 
 // The kinds of event, in the order that they are worked at 1 minute. An
-// aircraft that leaves a gate at a minute frees it for an arrival of that
-// minute, and an arrival that has landed takes the gate that it had
-// before any other is given one.
+// arrival that has landed takes the gate that it had before any other is
+// given one. An aircraft that leaves a gate at a minute frees it for an
+// arrival that waits: the event that frees the gate is put in the order
+// when the departure is worked, and it is the next that the pass works.
+// The desk sends an arrival to a remote stand when the departures of the
+// minute have left.
 const (
 	evTake   = iota // an arrival that has landed takes the gate that it had
 	evFree          // an aircraft leaves its gate, or a tug takes it off
-	evRemote        // an arrival has waited MaxGateWait minutes for a gate
 	evGate          // an arrival asks for a gate
 	evPad           // a departure is ready to leave its gate
 	evRunway        // a departure is off the pads and asks for the runway
+	evRemote        // an arrival has waited MaxGateWait minutes for a gate
 )
 
 // The states of an arrival in the surface pass.
@@ -554,7 +557,8 @@ func (p *Plan) SurfacePasses() (again, gaveUp int) {
 // says it can stop and ask to begin again: it then returns false.
 func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string][]world.Flight, ready func(world.Flight, *Flight) int, note func(world.Flight), restart bool) bool {
 	// done says the pass has worked the departure of a flight to its end,
-	// and doneAt is the minute at which the flight was ready.
+	// and doneAt is the minute at which the flight was ready when the pass
+	// began to work it.
 	done := make([]bool, len(m.Flights))
 	doneAt := make([]int, len(m.Flights))
 	// ice is the de-icing of each departure, arr the state of each arrival,
@@ -638,10 +642,10 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 	asked := func(f world.Flight, pf *Flight) bool { return now >= 0 && gateAt(f, pf) <= now }
 	// arrive puts the arrival of a flight in the order, when the pass has
 	// worked the departure of the flight. A flight whose aircraft holds no
-	// gate has no event, when it has no wait to take back.
+	// gate where it lands has no event: it does not wait.
 	arrive := func(i int32) {
 		f, pf := m.Flights[i], p.Flights[g.keys[i]]
-		if pf == nil || pf.Cancelled || arr[i] != arrNone || (g.after[i] < 0 && pf.GateWait == 0 && !pf.Remote) {
+		if g.after[i] < 0 {
 			return
 		}
 		if asked(f, pf) {
@@ -684,26 +688,17 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 				}
 				ev := surfEvent{at: ready(leg, pl), kind: evPad, i: int32(i)}
 				switch {
-				case done[i]:
+				case done[i] || ice[i].from >= 0:
 					// The flight that the pass works has the time of its
-					// event: its wait for the runway is not in that time.
-					switch {
-					case pl.Cancelled || ev.at != doneAt[i]:
+					// event: its wait for the runway is not in that time. So
+					// has a flight that is at the pads.
+					if pl.Cancelled || ev.at != doneAt[i] {
 						out = true
-					case arr[i] == arrNone:
-						arrive(int32(i))
-					case gateAt(leg, pl) != arrAt[i]:
-						// It asked for a gate at another minute.
-						out = true
-					}
-				case ice[i].from >= 0:
-					// The flight is at the pads, and asked for one at the
-					// time that it then had.
-					if pl.Cancelled || ev.at != ice[i].from {
-						out = true
-					}
-					if !pl.Cancelled && ev.at != ice[i].from {
-						heap.Push(h, ev)
+						if !done[i] && !pl.Cancelled {
+							// It asks for a pad again at the time that it now
+							// has.
+							heap.Push(h, ev)
+						}
 					}
 				case !pl.Cancelled:
 					if ev.before(cur) {
@@ -730,9 +725,9 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 	held := map[int32][]int32{}
 	cr := p.crews(m)
 	// waitsFor says a departure waits for an arrival that waits for a
-	// gate: the arrival of its aircraft, or the flight on another aircraft
-	// that its crew comes off. The time of such a departure is not known
-	// until the arrival has its gate.
+	// gate: the arrival of its aircraft, or the flight that its crew comes
+	// off. The time of such a departure is not known until the arrival has
+	// its gate.
 	waitsFor := func(i int32, f world.Flight, pf *Flight) (int32, bool) {
 		if len(onTaxi) == 0 {
 			return 0, false
@@ -740,12 +735,12 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 		if k, ok := taxiing[lineKey(f.Carrier, p.aircraft(f))]; ok {
 			return k, true
 		}
-		if pf.Kept != "" || pf.Reserve || pf.ByHand {
-			// The crew that came in on the aircraft flies it, or a reserve.
+		if pf.Reserve {
+			// A reserve flies it, and does not wait for the crew.
 			return 0, false
 		}
 		ref, ok := cr.of[g.keys[i]]
-		if !ok || ref.k == 0 || ref.d.on[ref.k] == ref.d.on[ref.k-1] {
+		if !ok || ref.k == 0 {
 			return 0, false
 		}
 		if k, ok := g.index[Key(ref.d.legs[ref.k-1])]; ok && arr[k] == arrWaits {
@@ -783,9 +778,7 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 			}
 		}
 		for _, d := range held[i] {
-			if pd := p.Flights[g.keys[d]]; pd != nil && !pd.Cancelled && !done[d] && ice[d].from < 0 {
-				heap.Push(h, surfEvent{at: ready(m.Flights[d], pd), kind: evPad, i: d})
-			}
+			heap.Push(h, surfEvent{at: ready(m.Flights[d], p.Flights[g.keys[d]]), kind: evPad, i: d})
 		}
 		delete(held, i)
 	}
@@ -821,49 +814,29 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 			for gates.used[group] < g.gates[group] && len(gates.queue[group]) > 0 {
 				k := gates.queue[group][0]
 				gates.queue[group] = gates.queue[group][1:]
-				if arr[k] != arrWaits {
-					continue
+				if arr[k] == arrWaits {
+					settle(k, e.at-arrAt[k], true, false)
 				}
-				// An aircraft whose next leg has left with another aircraft
-				// holds no gate.
-				next := g.after[k]
-				settle(k, e.at-arrAt[k], next >= 0 && !done[next], false)
 			}
 			continue
 		case evRemote:
-			if arr[e.i] != arrWaits || e.at != arrAt[e.i]+MaxGateWait {
-				continue
-			}
-			cur = e
-			settle(e.i, MaxGateWait, false, true)
-			continue
-		case evGate, evTake:
-			if arr[e.i] != arrNone || !done[e.i] || pf.Cancelled {
-				continue
-			}
-			at := gateAt(f, pf)
-			next := g.after[e.i]
-			gated := pf.Divert == "" && next >= 0 && !done[next]
-			if e.kind == evTake {
-				// It has landed, and keeps the wait and the gate that it had.
-				if !asked(f, pf) || e.at != at+pf.GateWait {
-					continue
-				}
+			if arr[e.i] == arrWaits {
 				cur = e
-				arrAt[e.i] = at
-				settle(e.i, pf.GateWait, gated && !pf.Remote, pf.Remote)
-				continue
+				settle(e.i, MaxGateWait, false, true)
 			}
-			if asked(f, pf) || e.at != at {
-				continue
-			}
+			continue
+		case evTake:
+			// It has landed, and keeps the wait and the gate that it had.
 			cur = e
-			arrAt[e.i] = at
+			settle(e.i, pf.GateWait, pf.Divert == "" && !pf.Remote, pf.Remote)
+			continue
+		case evGate:
+			cur = e
+			arrAt[e.i] = e.at
 			group := gateKey(f.Carrier, f.To)
 			switch {
-			case !gated:
-				// Its aircraft holds no gate here, or it lands at another
-				// airport.
+			case pf.Divert != "":
+				// It lands at another airport, and takes no gate here.
 				settle(e.i, 0, false, false)
 			case gates.used[group] < g.gates[group]:
 				settle(e.i, 0, true, false)
@@ -872,7 +845,7 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 				gates.queue[group] = append(gates.queue[group], e.i)
 				key := lineKey(f.Carrier, p.aircraft(f))
 				taxiing[key], onTaxi[e.i] = e.i, key
-				heap.Push(h, surfEvent{at: at + MaxGateWait, kind: evRemote, i: e.i})
+				heap.Push(h, surfEvent{at: e.at + MaxGateWait, kind: evRemote, i: e.i})
 			}
 			continue
 		}
@@ -904,25 +877,22 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 				continue
 			}
 		}
-		cur = e
+		cur, doneAt[e.i] = e, base
 		if e.kind == evPad {
 			iv := 60 / g.padRate(f.From)
 			switch {
-			case st.from < 0 && (left || (now >= 0 && base <= now)):
+			case st.from < 0 && now >= 0 && base <= now:
 				// It was ready before the present, and keeps the de-icing
 				// that it has. The pad is taken for it.
 				if pf.DeIce > 0 {
 					pads.take(f.From, float64(base), iv)
-					*st = iceRun{from: base, at: base + pf.DeIce, n: max(pf.DeIced, 1)}
+					*st = iceRun{from: base, at: base + pf.DeIce, n: pf.DeIced}
 					heap.Push(h, surfEvent{at: st.at, kind: evRunway, i: e.i})
 					continue
 				}
 			case iced(icy[f.From], e.at):
 				_, wait := pads.take(f.From, float64(e.at), iv)
-				if st.from < 0 {
-					st.from = base
-				}
-				st.at, st.again, st.n = e.at+wait+DeIceTime(f.Seats), false, st.n+1
+				st.from, st.at, st.again, st.n = base, e.at+wait+DeIceTime(f.Seats), false, st.n+1
 				heap.Push(h, surfEvent{at: st.at, kind: evRunway, i: e.i})
 				continue
 			}
@@ -933,7 +903,7 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 		if st.from >= 0 {
 			deice, times = e.at-base, st.n
 		}
-		done[e.i], doneAt[e.i] = true, base
+		done[e.i] = true
 		want := float64(e.at + g.out[f.From])
 		iv := 60 / (g.rate[f.From] * p.rateFactor(f.From, want))
 		was := q.free[f.From]
@@ -967,7 +937,6 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 			// The pass has not worked the flight: it asks again after a
 			// hold, or it does not fly.
 			done[e.i] = false
-			*st = iceRun{from: -1}
 			switch {
 			case stops[e.i] > maxStops:
 				pf.Cancelled, pf.Code = true, "A"
@@ -1003,7 +972,7 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 				continue
 			}
 		}
-		if hold != pf.Hold || queue != pf.Queue || deice != pf.DeIce || times != pf.DeIced {
+		if hold != pf.Hold || queue != pf.Queue || deice != pf.DeIce {
 			note(f)
 			p.tally(pf, -1)
 			pf.Hold, pf.Queue, pf.DeIce, pf.DeIced = hold, queue, deice, times

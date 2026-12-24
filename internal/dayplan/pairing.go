@@ -522,10 +522,7 @@ func (p *Plan) handOff(dr *dutyRun, f world.Flight, pf *Flight) {
 	case h.Stuck != "" || h.Unstaffed != "":
 		h.In = -1
 	case h.In >= 0:
-		h.In = p.crewIn(h.In, next)
-		if !pf.Cancelled {
-			h.Gate = pf.GateWait
-		}
+		h.In, h.Gate = p.crewIn(h.In, next), pf.GateWait
 	}
 	for k := dr.start; k < dr.hi; k++ {
 		g := dr.legs[k]
@@ -587,10 +584,7 @@ func (p *Plan) join(dr *dutyRun) {
 		h = p.planned(dr.duty, dr.lo)
 		delete(p.seen, key)
 	}
-	dr.start, dr.relief, dr.report, dr.stuck, dr.in, dr.land = h.Start, h.Relief, p.at(h.Report), h.Stuck, h.In, h.In
-	if h.In >= 0 {
-		dr.land = p.crewIn(h.In-h.Gate, dr.legs[dr.lo])
-	}
+	dr.start, dr.relief, dr.report, dr.stuck, dr.in, dr.land = h.Start, h.Relief, p.at(h.Report), h.Stuck, h.In, h.In-h.Gate
 	dr.mateWants, dr.mateFree = h.Wants, !h.Held
 	dr.extra = nil
 	for _, l := range h.Extra {

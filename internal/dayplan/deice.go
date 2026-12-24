@@ -21,9 +21,9 @@ import (
 //
 // The pads. A departure that is ready asks for a pad. The pads take 1
 // aircraft each 60/rate minutes, in the order that the departures ask, as
-// the runway does. The rate is PadShare of the runway's normal rate, and
-// no less than PadFloor. The de-icing itself then takes DeIceTime minutes
-// for the size of the aircraft.
+// the runway does. The rate is PadShare of the runway's normal rate. The
+// de-icing itself then takes DeIceTime minutes for the size of the
+// aircraft.
 //
 // Where the minutes are. The world has 1 rule for an airport that de-ices
 // at the gate and one that de-ices on a pad away from it: the aircraft
@@ -51,9 +51,9 @@ const (
 	// a system with no kind brings snow in the winter.
 	WinterLat = 35
 	// PadShare is the rate of an airport's pads as a share of the normal
-	// rate of its runway, and PadFloor the least rate, in aircraft an hour.
+	// rate of its runway. A runway gives no less than RunwayFloor, so the
+	// pads of an airport de-ice no fewer than 10 aircraft an hour.
 	PadShare = 0.5
-	PadFloor = 10
 	// Holdover is the longest time from the end of a de-icing to the
 	// take-off, in minutes.
 	Holdover = 45
@@ -98,7 +98,7 @@ func Freezing(kind string, day time.Time, lat float64) bool {
 
 // padRate is the rate of an airport's pads, in aircraft an hour.
 func (g *ground) padRate(ap string) float64 {
-	return math.Max(PadShare*g.rate[ap], PadFloor)
+	return PadShare * g.rate[ap]
 }
 
 // icing is the hours in which de-icing is in force at each airport of the

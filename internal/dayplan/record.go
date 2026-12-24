@@ -68,7 +68,7 @@ func own(pf *Flight, r Flight) (dep, arr int) {
 // flights again changed 4,945 of them.
 func (p *Plan) standing(f world.Flight, pf *Flight) (dep, arr int) {
 	dep, arr = p.unqueued(f, pf)
-	return dep + pf.Curfew + pf.Hold + pf.DeIce, landed(arr+pf.Curfew+pf.Hold+pf.DeIce, pf.Queue) + pf.GateWait
+	return dep + pf.Curfew + pf.Hold + pf.DeIce, landed(arr+pf.Curfew+pf.Hold+pf.DeIce, pf.Queue)
 }
 
 // landed is the delay with which a leg lands, from its delay before the
@@ -79,9 +79,10 @@ func landed(arr, queue int) int { return max(arr+queue, min(arr, 0)) }
 
 // unqueued is standing before what the airports add to the leg: the
 // desk's hold for a night rule, the tower's hold at the gate, the
-// de-icing, the wait in the queue for the runway and the wait for a gate.
-// Those come on the leg's delay with its late aircraft: see workLeg and
-// surface.go.
+// de-icing and the wait in the queue for the runway. Those come on the
+// leg's delay with its late aircraft: see workLeg and surface.go. The
+// wait for a gate is not in standing. Only a leg of a line has one, and
+// the line's work adds it (workLeg).
 func (p *Plan) unqueued(f world.Flight, pf *Flight) (dep, arr int) {
 	key := Key(f)
 	r, ok := p.rec[key]
