@@ -3,6 +3,7 @@ package sim
 import (
 	"encoding/json"
 	"fmt"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -99,16 +100,41 @@ func TestAFlightSaysWhichFlightItsCrewComesOff(t *testing.T) {
 // on a world that runs. A flight is found whose crew comes off another
 // aircraft, and the flight that the crew comes off is made late enough
 // for the crew to be 30 minutes late for it.
+//
+// The carriers are tried in the order of their codes, so that the flight
+// is the same in each run of a day. The first flight is taken that then
+// waits for its crew: a crew that the 30 minutes take past a limit has a
+// reserve, and its flight does not wait. The counts of the operations
+// centre are held against the plan's own, and not against the counts
+// before: a flight that is made late makes the later legs of its aircraft
+// late, and one of those that waited for a crew can then wait no more.
 func TestTheBoardAndTheOperationsCentreShowTheCrewsThatChangeAircraft(t *testing.T) {
 	s := bootWorld(t, Options{DecisionWindow: 3 * time.Second})
 	s.clock.Sync(time.Now(), 1, 0)
 	w := seatWorld{s: s}
-	var f, from world.Flight
-	found := false
+	codes := make([]string, 0, len(s.Tenants))
 	for code := range s.Tenants {
+		codes = append(codes, code)
+	}
+	sort.Strings(codes)
+	var f, from world.Flight
+	var fate dayplan.Flight
+	found, tried := false, 0
+	for _, code := range codes {
 		for _, g := range s.Flights[code] {
-			if h, ok := s.fate.CrewChange(s.Manifest, g); ok && !s.fate.Of(g).Cancelled && !s.fate.Of(h).Cancelled && s.fate.Of(g).LateCrew == 0 && !s.fate.Of(g).Reserve {
-				f, from, found = g, h, true
+			h, ok := s.fate.CrewChange(s.Manifest, g)
+			if !ok || s.fate.Of(g).Cancelled || s.fate.Of(h).Cancelled || s.fate.Of(g).LateCrew != 0 || s.fate.Of(g).Reserve {
+				continue
+			}
+			tried++
+			// The flight in lands so that its crew is at the other aircraft
+			// 30 minutes after that aircraft was to leave.
+			was, to := s.fate.Of(h), s.fate.Of(g)
+			more := g.DepMin + to.DepDelay + 30 - dayplan.CrewConnect - (h.ArrMin + was.ArrDelay)
+			s.fate.Update(h, func(pf *dayplan.Flight) { pf.Own += was.DepDelay - pf.Own + more; pf.Recover = 0 })
+			s.fate.Replan(s.Manifest, h.Carrier, h.Tail, 1)
+			if now := s.fate.Of(g); now.LateCrew > 0 && !now.Cancelled {
+				f, from, fate, found = g, h, now, true
 				break
 			}
 		}
@@ -117,22 +143,18 @@ func TestTheBoardAndTheOperationsCentreShowTheCrewsThatChangeAircraft(t *testing
 		}
 	}
 	if !found {
-		t.Fatal("no crew of a carrier that this world runs changes aircraft: the test shows nothing")
+		t.Fatalf("no flight of a carrier that this world runs waits for a crew from another aircraft, of %d that were tried: the test shows nothing", tried)
 	}
 	cc := f.Carrier
-	state := func() (st struct {
+	var st struct {
 		Crew, Delay string
 		CrewWait    int
-	}) {
-		for _, x := range w.Flights(cc) {
-			if x.Flight == f.Carrier+f.Number && x.From == f.From {
-				st.Crew, st.Delay, st.CrewWait = x.Crew, x.Delay, x.CrewWait
-			}
-		}
-		return st
 	}
-	fate := s.fate.Of(f)
-	st := state()
+	for _, x := range w.Flights(cc) {
+		if x.Flight == f.Carrier+f.Number && x.From == f.From {
+			st.Crew, st.Delay, st.CrewWait = x.Crew, x.Delay, x.CrewWait
+		}
+	}
 	if want := fmt.Sprintf("duty %d of the day of %s · the crew comes off %s%s on %s", fate.Duty, from.Tail, from.Carrier, strings.TrimLeft(from.Number, "0"), s.fate.Aircraft(from)); !strings.HasPrefix(st.Crew, want) {
 		t.Errorf("the board says %q of the crew, want it to begin %q", st.Crew, want)
 	}
@@ -142,43 +164,39 @@ func TestTheBoardAndTheOperationsCentreShowTheCrewsThatChangeAircraft(t *testing
 			t.Errorf("the board says %q of the crew, and the duty of %s has %v", st.Crew, from.Tail, names)
 		}
 	}
-	day := func() (d struct {
-		LateCrew    int `json:"late_crew"`
-		LateCrewMin int `json:"late_crew_min"`
-		CrewChanges int `json:"crew_changes"`
-	}) {
-		v, ok := w.NOC(cc)
-		if !ok {
-			t.Fatalf("no operations centre for %s", cc)
-		}
-		b, _ := json.Marshal(v)
-		var view struct {
-			Day json.RawMessage `json:"day"`
-		}
-		json.Unmarshal(b, &view)     //nolint:errcheck
-		json.Unmarshal(view.Day, &d) //nolint:errcheck
-		return d
-	}
-	before := day()
-	if before.CrewChanges < 1 {
-		t.Errorf("the operations centre counts %d crews that change aircraft", before.CrewChanges)
-	}
-	// The flight in lands so that its crew is at the other aircraft 30
-	// minutes after that aircraft was to leave.
-	was := s.fate.Of(from)
-	more := f.DepMin + fate.DepDelay + 30 - dayplan.CrewConnect - (from.ArrMin + was.ArrDelay)
-	s.fate.Update(from, func(pf *dayplan.Flight) { pf.Own += was.DepDelay - pf.Own + more; pf.Recover = 0 })
-	s.fate.Replan(s.Manifest, from.Carrier, from.Tail, 1)
-	fate = s.fate.Of(f)
-	if fate.LateCrew <= 0 || fate.Cancelled {
-		t.Fatalf("%s%s does not wait for its crew: %+v, and the flight in is %+v", f.Carrier, f.Number, fate, s.fate.Of(from))
-	}
-	st = state()
 	if st.CrewWait != fate.LateCrew || !strings.Contains(st.Delay, fmt.Sprintf("late crew from another aircraft %dm", fate.LateCrew)) {
 		t.Errorf("the board says %q and a wait of %d, and the plan has a wait of %d", st.Delay, st.CrewWait, fate.LateCrew)
 	}
-	after := day()
-	if after.LateCrew != before.LateCrew+1 || after.LateCrewMin != before.LateCrewMin+fate.LateCrew {
-		t.Errorf("the operations centre counted %+v, and counts %+v after a wait of %d", before, after, fate.LateCrew)
+	// The plan's own counts for the carrier.
+	var legs, minutes, changes int
+	for _, g := range s.Flights[cc] {
+		if a := s.fate.Of(g); a.LateCrew > 0 && !a.Cancelled {
+			legs++
+			minutes += a.LateCrew
+		}
+		if _, ok := s.fate.CrewChange(s.Manifest, g); ok {
+			changes++
+		}
+	}
+	v, ok := w.NOC(cc)
+	if !ok {
+		t.Fatalf("no operations centre for %s", cc)
+	}
+	b, _ := json.Marshal(v)
+	var view struct {
+		Day struct {
+			LateCrew    int `json:"late_crew"`
+			LateCrewMin int `json:"late_crew_min"`
+			CrewChanges int `json:"crew_changes"`
+		} `json:"day"`
+	}
+	if err := json.Unmarshal(b, &view); err != nil {
+		t.Fatal(err)
+	}
+	if legs < 1 || minutes < fate.LateCrew || changes < 1 {
+		t.Fatalf("the plan has %d legs that wait %d minutes and %d crews that change aircraft, and %s%s waits %d", legs, minutes, changes, f.Carrier, f.Number, fate.LateCrew)
+	}
+	if d := view.Day; d.LateCrew != legs || d.LateCrewMin != minutes || d.CrewChanges != changes {
+		t.Errorf("the operations centre counts %+v, and the plan has %d legs that wait %d minutes and %d crews that change aircraft", d, legs, minutes, changes)
 	}
 }
