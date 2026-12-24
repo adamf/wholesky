@@ -1128,6 +1128,11 @@ than an airline has: the compiled schedule plans departures up to the
 first minute of a ban, and an airline's schedule leaves room before
 one. The schedule is not changed here.
 
+**The recorded day.** The day of 26 November 2025 is the same day with
+the airports and with none: 22,825 flights fly and 64 are cancelled,
+81.01 per cent leave and 78.57 per cent land within 15 minutes, no
+flight has a wait beyond its record, and no night rule stops a flight.
+
 **The time.** The airports worked again in the day take 0.12 s on the
 whole sky, on an Apple M2 Max. The pass changes nothing when the day has
 not changed: on each of the 3 days, the airports worked again at 1200
