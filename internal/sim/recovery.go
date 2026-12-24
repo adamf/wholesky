@@ -142,6 +142,10 @@ func (s *Sim) ferryTail(code, tail, to string, f *world.Flight, inMinutes int) (
 		return "", fmt.Errorf("%s is at %s already", tail, to)
 	}
 	fe := dayplan.Ferry{Carrier: code, Aircraft: tail, From: tl.At, To: to, Dep: pos + max(inMinutes, dayplan.FerryNotice), Block: s.ferryBlock(tl.At, to)}
+	// A ferry does not land at an airport that a night rule closes. It
+	// leaves so that it lands when the airport opens: an aircraft that
+	// landed at another airport for that rule goes home in the morning.
+	fe.Dep += s.opensIn(to, fe.Dep+fe.Block)
 	if f != nil {
 		fe.Before = dayplan.Key(*f)
 	}
@@ -506,7 +510,15 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 			if s.closedAt(from) || s.closedAt(to) {
 				return 0
 			}
-			return s.ferryBlock(from, to)
+			// The desk's ferry leaves 45 minutes from the present. The desk
+			// flies none that would land while a night rule closes the
+			// airport: the leg stays cancelled, and the aircraft goes home
+			// when the airport opens (sendHome).
+			block := s.ferryBlock(from, to)
+			if s.opensIn(to, pos+dayplan.FerryNotice+block) > 0 {
+				return 0
+			}
+			return block
 		},
 		// The plan asks for rides with its lock held, so this answer is
 		// from the schedule alone: the plan itself passes over a ride that

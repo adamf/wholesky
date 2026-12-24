@@ -37,7 +37,8 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <p class="muted" style="margin:0 0 8px">A cancelled flight leaves its aircraft where it is. These legs have no aircraft, and each is cancelled 2 hours before it leaves unless the aircraft is ferried or swapped: the levers are on the Airline tab.</p>
 <table><thead><tr><th>aircraft</th><th>type</th><th>where it is</th><th>legs with no aircraft</th><th>its next legs</th></tr></thead><tbody id="tails"></tbody></table>
 <table style="margin-top:8px"><thead><tr><th>ferry</th><th>aircraft</th><th>from</th><th>to</th><th>off</th><th>in</th><th>crew</th></tr></thead><tbody id="ferries"></tbody></table>
-<table style="margin-top:8px"><thead><tr><th>for the morning</th><th>the day leaves it at</th><th>the line of</th><th>begins at</th></tr></thead><tbody id="morning"></tbody></table></section>
+<table style="margin-top:8px"><thead><tr><th>for the morning</th><th>the day leaves it at</th><th>the line of</th><th>begins at</th></tr></thead><tbody id="morning"></tbody></table>
+<table style="margin-top:8px"><thead><tr><th>landed at another airport</th><th>its passengers</th><th>the way on</th><th>at their own airport</th><th>cost</th></tr></thead><tbody id="diverted"></tbody></table></section>
 
 <section class="wide"><h2>Checks due <span class="n muted" id="checksn"></span></h2>
 <p class="muted" style="margin:0 0 8px" id="checkrule"></p>
@@ -228,6 +229,8 @@ async function state() {
   if (!(v.out_of_place || []).length) { const tr = document.createElement("tr"); cell(tr, "every aircraft is where its next leg begins").colSpan = 5; $("tails").appendChild(tr); }
   rows($("morning"), v.morning || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.at); cell(tr, a.line); cell(tr, a.begins); });
   if (!(v.morning || []).length) { const tr = document.createElement("tr"); cell(tr, "the day leaves every aircraft where a line has it").colSpan = 4; $("morning").appendChild(tr); }
+  rows($("diverted"), v.diversions || [], (tr, d) => { cell(tr, d.flight + " at " + d.at + ", " + d.landed); cell(tr, d.passengers + ", " + d.where, "wrap"); cell(tr, d.how + ", " + d.km + " km"); cell(tr, d.there + " at " + d.to + " (+" + d.late + ")"); cell(tr, "$" + ((d.cost + d.owed) / 100).toFixed(0) + ": the way on $" + (d.cost / 100).toFixed(0) + ", owed $" + (d.owed / 100).toFixed(0), "wrap"); });
+  if (!(v.diversions || []).length) { const tr = document.createElement("tr"); cell(tr, "no flight landed at another airport").colSpan = 5; $("diverted").appendChild(tr); }
   rows($("ferries"), v.ferries || [], (tr, f) => { cell(tr, f.carrier + f.number); cell(tr, f.aircraft); cell(tr, f.from); cell(tr, f.to); cell(tr, f.failed ? "—" : hm(f.out)); cell(tr, f.failed ? "—" : hm(f.in)); cell(tr, f.failed ? "does not fly: " + f.failed : f.reserve ? (f.base ? "reserve pilots from " + f.base + (f.ride ? ", who ride " + f.ride.carrier + f.ride.number.replace(/^0+/, "") : "") : "reserve pilots") : "the crew that is with it", "wrap"); });
   fleet();
   rows($("wx"), v.weather || [], (tr, w) => { cell(tr, w.name); cell(tr, w.airports.join(" "), "wrap"); cell(tr, w.start + "-" + w.end); cell(tr, "×" + w.factor.toFixed(2)); cell(tr, w.state); cell(tr, w.arrivals); });

@@ -2414,7 +2414,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 			x.t.Forget(ctx, x.f, day)
 		} else if alt := s.fate.Of(x.f).Divert; alt != "" {
 			// A night rule closed its airport to it.
-			s.divert(ctx, x.t, x.f, day, x.reg, alt)
+			s.landedElsewhere(ctx, x.t, x.f, day, x.reg, alt)
 		} else {
 			s.arrival(ctx, x.t, x.f, day, x.reg, x.arrDelay)
 		}
@@ -4052,6 +4052,13 @@ func (s *Sim) departureDelay(f world.Flight, day time.Time) int {
 // the connecting passengers who depend on it.
 func (s *Sim) inboundDelay(f world.Flight, day time.Time) int {
 	_, arr := s.flightDelays(f, day)
+	// The passengers of a flight that lands at another airport are at
+	// their own airport when they have been carried on (divert.go).
+	if s.fate != nil {
+		if _, _, there, _, ok := s.carriedOn(f, s.fate.Of(f)); ok {
+			return there - f.ArrMin
+		}
+	}
 	return arr
 }
 

@@ -1251,8 +1251,9 @@ off or land.
 - **A flight in the air goes to the nearest airport that is open.** The
   plan has the aircraft there. The next leg of its line has no aircraft,
   and the desk recovers the line as it does after a cancellation. The
-  world sends a diversion message, and the flight's passengers are let
-  go where it lands.
+  world sends a diversion message, and the airline carries the
+  passengers on to their own airport: see "The passengers of a flight
+  that lands at another airport".
 - **The desk's work is worked out again.** Each time the airports are
   worked, the pass takes back each hold and each cancellation that it
   made, and decides again from the day as it stands. A cancellation that
@@ -1265,6 +1266,78 @@ default is the desk's own choice. The question closes when the flight
 would be ready to leave, and the cancellation is not announced while
 the question is open. Each carrier's tape has a line for each flight
 that a rule stops.
+
+### The passengers of a flight that lands at another airport
+
+A flight that lands at another airport has its passengers at the wrong
+airport. The airline carries them on by 1 of 2 ways.
+
+- **By road**, when the 2 airports are 150 km apart or nearer by the
+  great circle. The coaches leave 60 minutes after the flight is at its
+  gate, and make 50 km of the great circle in an hour.
+- **On a flight**, when the airports are further apart. The airline
+  flies the passengers on when their own airport opens. That flight
+  leaves 30 minutes after the aircraft came in at the earliest, and
+  takes the time of a ferry over the pair.
+
+The scorecard has 2 costs for each passenger, from the minute at which
+the flight is at its gate at the other airport.
+
+- The line `diversions` has the way on. A seat in a coach costs $0.25
+  for each kilometre of the great circle. A passenger who is flown on
+  costs $300, the scorecard's estimate for a passenger who is moved to
+  another flight.
+- The line `passenger rights` has what the law owes a passenger who is
+  that late at the airport of the ticket. It is counted in place of
+  what the law owes for the flight's own delay. A passenger who waits
+  for the airport to open waits a night, and a hotel is owed.
+
+A passenger who was to connect at the airport is late for the connection
+by the same minutes. The counter of the flight onward counts a missed
+connection as it does behind any late flight.
+
+In this example a flight from Denver to Santa Ana has 142 passengers and
+is 55 minutes late. It would land at 2330, when Santa Ana is closed, and
+it is at its gate at the other airport at 2335.
+
+| | It lands at Ontario, 49 km away | It lands at Denver, 1,360 km away |
+| --- | --- | --- |
+| The way on | by road | on a flight, when Santa Ana opens at 0700 |
+| The passengers are at Santa Ana | at 0134, 174 minutes late | at 0700, 500 minutes late |
+| `diversions` | $1,739.50 | $42,600 |
+| `passenger rights`, United States | $0 | $23,430 |
+
+The coaches leave Ontario at 0035 and take 59 minutes. United States law
+owes a meal for a wait of 3 hours, and 174 minutes are fewer. A night at
+Denver is a hotel of $150 and a meal of $15 for each passenger.
+
+The board has the flight's `diversion`: the airport, the way on, when
+the passengers are at their own airport, where they are now, and the 2
+costs. `GET /carrier/<code>/noc` lists the day's `diversions`, and the
+page of the operations centre has them with the aircraft out of place.
+The carrier's tape has a line when the flight is at its gate.
+
+**The aircraft.** The aircraft is at the airport where it landed. The
+list of aircraft has it there, the next leg of its line has no aircraft,
+and the desk recovers the line. When the aircraft has no more legs, the
+desk ferries it to where its line begins the next day, as it ferries any
+aircraft out of place. The `ferry` lever and that ferry have an aircraft
+land at an airport with a night rule when the airport opens. The desk's
+own recovery of a line flies no ferry that would land sooner. Until 24
+December 2026 the list of aircraft had a diverted aircraft at the
+flight's own airport, and the desk did not send it home.
+
+The numbers of this section are the world's: 150 km, 60 minutes, 50 km
+an hour, and $0.25 for a passenger and a kilometre by road. No source
+was read for the price of the road.
+
+These are not done. The bag office at the passengers' own airport does
+not work a diverted flight. The flight that carries the passengers on is
+not in the plan: it has no aircraft and no crew, and its cost is the
+$300 for each passenger. The desk's own recovery of a line does not wait
+for an airport to open, and the leg stays cancelled. The record of a
+recorded day can have a diversion, and an event can close an airport to
+a flight in the air. Neither has its passengers carried on.
 
 ### What the airports cost a day
 

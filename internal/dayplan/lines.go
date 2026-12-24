@@ -1753,6 +1753,11 @@ func (p *Plan) fleet(m *world.Manifest, carrier string, now int) []Tail {
 				t.At, t.Since = f.To, f.ArrMin+pf.ArrDelay
 				t.Airborne = t.Since > now
 				onLine, last = true, line
+				if pf.Divert != "" {
+					// The leg lands at another airport, and the aircraft
+					// is there, as the pass has it (flew).
+					t.At, onLine = pf.Divert, false
+				}
 			}
 		}
 		if len(t.Next) == 0 {

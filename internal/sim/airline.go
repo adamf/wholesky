@@ -242,6 +242,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 			st.RunwayWait, st.GateHold = max(fate.Queue, 0), fate.Hold
 		}
 		st.NightHold, st.NightAt, st.Divert = fate.Curfew, fate.CurfewAt, fate.Divert
+		st.Diversion = w.s.diversionOf(f, fate, w.onBoard(f), pos)
 		if w.s.Workforce != nil && fate.Duty > 0 {
 			// The duty has the name of the aircraft of its first leg, which
 			// is another aircraft when the crew has changed.
@@ -405,6 +406,17 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 					sc.Costs["block hours"] += int64(block) * perMin
 				}
 			}
+			// A flight that is at its gate at another airport: its
+			// passengers are carried on, and the law owes them by the time
+			// at which they reach their own airport (divert.go).
+			var div *airline.Diversion
+			if status == "landed" {
+				div = w.s.diversionOf(f, fate, booked, pos)
+			}
+			if div != nil {
+				sc.Costs[costDiversions] += div.Cost
+				sc.Costs["passenger rights"] += div.Owed
+			}
 			if fate.DepDelay <= 15 {
 				sc.OnTime++
 			} else {
@@ -413,7 +425,7 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 				if roster {
 					sc.Costs["ground staff"] += w.s.Workforce.GroundCost(code, seats, fate.DepDelay, false, booked)
 				}
-				if fate.ArrDelay >= 120 {
+				if fate.ArrDelay >= 120 && div == nil {
 					owed := w.s.owed(f, fate, false)
 					sc.Costs["passenger rights"] += int64(booked) * (owed.Compensation + owed.Care)
 				}

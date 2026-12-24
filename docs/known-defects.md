@@ -716,6 +716,15 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   each aircraft's day that it made itself, by the plan's rule. It is now
   sized from the duties that the plan cuts (`dayplan.Duties`).
 
+- **A flight that landed at another airport let its passengers go
+  there.** The world sent the diversion message and had the aircraft at
+  that airport. The passengers were taken as at their own airport at the
+  flight's time, and the scorecard had no cost. The list of aircraft had
+  the aircraft at the flight's own airport, so the desk did not send it
+  home. The passengers now go on by road or on a flight, with a cost for
+  each on the scorecard: see "The passengers of a flight that lands at
+  another airport" in [noc.md](noc.md). The list has the aircraft where
+  it landed.
 - **A cancelled flight could not be put back.** No lever reinstated a
   flight. On 24 December 2026 a seat cancelled a flight of 288
   passengers whose aircraft was serviceable. The desk found no aircraft
@@ -737,10 +746,20 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   airline's schedule leaves room before a ban, and has fewer. The fix is
   in the compiler, and it changes the compiled sky. The recorded day
   is not changed: its flights are planned as they flew.
-- **A flight that lands at another airport lets its passengers go
-  there.** The world sends the diversion message and has the aircraft at
-  that airport. It does not carry the passengers on to their own
-  airport, and the scorecard has no cost for it.
+- **The bags of a flight that lands at another airport are not
+  worked.** The passengers are carried on to their own airport. The bag
+  office there does not work the flight, so a bag that the flight left
+  behind has no file.
+- **The flight that carries diverted passengers on is not in the plan.**
+  It has no aircraft and no crew, and the scorecard has $300 for each
+  passenger. The desk's ferry brings the aircraft apart from it.
+- **The desk's recovery of a line does not wait for an airport to
+  open.** It flies no ferry that would land while a night rule closes
+  the airport, and the leg stays cancelled. The `ferry` lever and the
+  desk's ferry for the morning leave later and land when the airport
+  opens.
+- **A recorded diversion has no passengers carried on.** Neither has a
+  flight that goes to another airport because an event closed its own.
 - **A night rule that is a count or a quota is not in the plan.** London
   Heathrow, Amsterdam and Paris Charles de Gaulle are open all night in
   the world.

@@ -77,7 +77,10 @@ type FlightState struct {
 	NightHold int    `json:"night_hold,omitempty"`
 	NightAt   string `json:"night_at,omitempty"`
 	Divert    string `json:"divert,omitempty"`
-	Crew      string `json:"crew,omitempty"`
+	// Diversion is what becomes of the passengers of a flight that lands
+	// at the airport Divert, and what it costs.
+	Diversion *Diversion `json:"diversion,omitempty"`
+	Crew      string     `json:"crew,omitempty"`
 	// CrewWait is the minutes that the flight waits at its gate for its
 	// crew, which comes off a late flight of another aircraft. The crew
 	// line names that flight.
@@ -89,6 +92,37 @@ type FlightState struct {
 	// Reinstated says the flight was cancelled today and put back, with
 	// the passengers who stayed on it and those who were moved.
 	Reinstated string `json:"reinstated,omitempty"`
+}
+
+// Diversion is a flight that lands at another airport than its own, and
+// what becomes of its passengers.
+type Diversion struct {
+	Flight string `json:"flight"`
+	Board  string `json:"board"`
+	// At is the airport where the flight lands, To its own airport, and
+	// KM the great circle between the 2.
+	At string `json:"at"`
+	To string `json:"to"`
+	KM int    `json:"km"`
+	// How is the way on of the passengers: road, or flown on when their
+	// own airport opens.
+	How string `json:"how"`
+	// Landed is when the flight is at its gate at At, and There when the
+	// passengers are at To, both as HHMM. Late is the minutes from the
+	// scheduled arrival to There.
+	Landed string `json:"landed"`
+	There  string `json:"there"`
+	Late   int    `json:"late"`
+	// Passengers is the passengers on the flight, and Where says where
+	// they are now.
+	Passengers int    `json:"passengers"`
+	Where      string `json:"where"`
+	// Cost is what the way on costs the carrier, and Owed what the law
+	// owes the passengers for the time at which they arrive, in cents.
+	Cost int64 `json:"cost"`
+	Owed int64 `json:"owed"`
+	// Text is all of it in words.
+	Text string `json:"text"`
 }
 
 // Scorecard is how a carrier's day is going, in money and punctuality.

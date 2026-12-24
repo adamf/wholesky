@@ -86,7 +86,7 @@ func (s *Sim) askNight(ctx context.Context, f world.Flight) {
 	detail := fmt.Sprintf("The day has pushed %s into the hours of the night rule of %s (%s). Hold: the flight leaves when the airport opens. Its passengers wait, the legs of its aircraft after it leave later, and its crew can pass a limit. Cancel: the passengers are moved to other flights, and the aircraft stays where it is.", flightName(f), at, rule.Rule)
 	if at == f.To {
 		opts = append(opts, airline.Option{Key: dayplan.CurfewDivert, Label: "fly at the flight's time and land at the nearest airport that is open"})
-		detail += " Fly: the flight lands at another airport. Its passengers are let go there, and the aircraft and the crew are there for their next legs."
+		detail += " Fly: the flight lands at another airport. Its passengers go to their own airport by road when it is within 150 km, or are flown on when it opens, and the scorecard has the cost of each passenger. The aircraft and the crew are at the other airport for their next legs."
 	}
 	// The question closes when the flight would be ready to leave.
 	ask, done := s.untilMinute(ctx, f.DepMin+fate.DepDelay-fate.Curfew-fate.Hold)

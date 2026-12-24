@@ -767,6 +767,9 @@ type nocView struct {
 	// Morning are the aircraft that the day leaves where their lines do
 	// not begin.
 	Morning []dayplan.Stray `json:"morning"`
+	// Diversions are the flights that land at another airport than their
+	// own, with where their passengers are and what it costs.
+	Diversions []airline.Diversion `json:"diversions"`
 	// Checks are the aircraft that must have a check in the next 2 nights
 	// and that the day as planned gives none, and Stations the carrier's
 	// maintenance stations.
@@ -1014,6 +1017,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	if v.OutOfPlace == nil {
 		v.OutOfPlace = []tailSignal{}
 	}
+	v.Diversions = w.diversions(code, pos)
 	if v.Ferries = s.fate.Ferries(code); v.Ferries == nil {
 		v.Ferries = []dayplan.Ferry{}
 	}
