@@ -1515,6 +1515,13 @@ func (p *Plan) rework(m *world.Manifest, line string, now int) []world.Flight {
 // (follow). It returns the legs whose fate changed, on all of those lines.
 // The caller holds the lock.
 func (p *Plan) reworkLines(m *world.Manifest, group []string, now int) []world.Flight {
+	changed, _ := p.reworkWas(m, group, now)
+	return changed
+}
+
+// reworkWas is reworkLines, and returns also the fate that each leg of
+// the lines that were worked had before.
+func (p *Plan) reworkWas(m *world.Manifest, group []string, now int) ([]world.Flight, map[string]Flight) {
 	all, _ := p.lines(m)
 	before := map[string]Flight{}
 	var worked []string
@@ -1552,7 +1559,7 @@ func (p *Plan) reworkLines(m *world.Manifest, group []string, now int) []world.F
 			}
 		}
 	}
-	return changed
+	return changed, before
 }
 
 // typeOf is the type of an aircraft: the equipment of the first leg that

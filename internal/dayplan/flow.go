@@ -198,14 +198,15 @@ func (p *Plan) geo(m *world.Manifest) *geography {
 
 // Contiguous says an airport is in the contiguous United States: the 48
 // states and the District of Columbia. The world's airports have a
-// country and no state, so the plan reads the place: north of 24 degrees
-// and south of 50, and between 125 and 66 degrees west. An airport of the
-// United States with no place is taken to be there.
+// country and no state, so the plan reads the place: north of 24 degrees,
+// and between 125 and 66 degrees west. Alaska is west of that, and so are
+// the islands of the Pacific. Puerto Rico is south of it. An airport of
+// the United States with no place is taken to be there.
 func Contiguous(a world.Airport) bool {
 	if a.Country != unitedStates {
 		return false
 	}
-	return (a.Lat == 0 && a.Lon == 0) || (a.Lat > 24 && a.Lat < 50 && a.Lon > -125 && a.Lon < -66)
+	return (a.Lat == 0 && a.Lon == 0) || (a.Lat > 24 && a.Lon > -125 && a.Lon < -66)
 }
 
 // nmBetween is the great circle between 2 airports in nautical miles.
@@ -312,9 +313,6 @@ func (ar Area) Around(from, to world.Airport) (more float64, ok bool) {
 	// tangent points.
 	theta := math.Acos(math.Max(-1, math.Min(1, (ax*bx+ay*by)/(la*lb))))
 	arc := theta - math.Acos(r/la) - math.Acos(r/lb)
-	if arc < 0 {
-		arc = 0
-	}
 	path := math.Sqrt(la*la-r*r) + math.Sqrt(lb*lb-r*r) + r*arc
 	return path/direct - 1, true
 }
@@ -331,7 +329,7 @@ func aroundMin(f world.Flight, more float64) int {
 // airspace. A ground stop and a regulation of the Network Manager control
 // no such time.
 func (r *Regulation) controlled(f world.Flight, wait int) int {
-	if r.book == nil || r.book.depart || (r.Kind != KindGDP && r.Kind != KindAFP && r.Kind != KindMIT) {
+	if r.book == nil || (r.Kind != KindGDP && r.Kind != KindAFP && r.Kind != KindMIT) {
 		return 0
 	}
 	return int(math.Round(r.book.eto(f))) + wait
@@ -347,10 +345,9 @@ func (p *Plan) flowName(m *world.Manifest, ap, mark string) string {
 	return p.regName(fmt.Sprintf("%s%s%02d", loc, mark, p.Day.Day()))
 }
 
-// arrivalName is the name of a program for the arrivals of an airport, as
-// the plan names a regulation of the Network Manager: the location, the
-// letter A, the day, and a letter for the part of the day in which it
-// begins.
+// arrivalName is the name of a regulation or a program for the arrivals
+// of an airport: the location, the letter A, the day, and a letter for the
+// part of the day in which it begins.
 func (p *Plan) arrivalName(m *world.Manifest, ap string, start int) string {
 	loc := ap
 	if a, ok := p.geo(m).airports[ap]; ok && a.ICAO != "" {
@@ -678,15 +675,15 @@ func (p *Plan) count(kind string) int {
 	return n
 }
 
-// from says a flight leaves one of the airports or centres of a list. An
-// empty list takes each flight.
+// leaves says an airport is one of the airports of a list, or is in one of
+// its centres. An empty list takes each airport.
 func leaves(g *geography, list []string, a world.Airport) bool {
 	if len(list) == 0 {
 		return true
 	}
 	c := g.centre(a)
 	for _, x := range list {
-		if x == a.IATA || (c != "" && x == c) {
+		if x == a.IATA || x == c {
 			return true
 		}
 	}
@@ -719,8 +716,10 @@ func (p *Plan) reroute(m *world.Manifest, fl Flow, now int) {
 		if due < fl.Start || due >= fl.End || (now >= 0 && f.DepMin+pf.DepDelay <= now) {
 			continue
 		}
-		more, ok := fl.Area.Around(from, to)
-		if !ok || more <= 0 {
+		// The path is no longer when it does not enter the area, and when
+		// no route goes around.
+		more, _ := fl.Area.Around(from, to)
+		if more <= 0 {
 			continue
 		}
 		book.flights[key] = f
@@ -852,19 +851,10 @@ func (p *Plan) change(m *world.Manifest, now int, do func()) []world.Flight {
 	touched := map[string]world.Flight{}
 	for _, f := range m.Flights {
 		b, ok := before[Key(f)]
-		pf := p.Flights[Key(f)]
-		if !ok || pf == nil || (b.ATFM == pf.ATFM && b.DepDelay == pf.DepDelay && b.Route == pf.Route && !p.landsLater(f, b, pf)) {
-			continue
+		if pf := p.Flights[Key(f)]; ok && f.Tail != "" && (b.ATFM != pf.ATFM || b.DepDelay != pf.DepDelay || p.landsLater(f, b, pf)) {
+			touched[f.Carrier+"/"+f.Tail] = f
 		}
-		if f.Tail == "" {
-			if !gone(f, pf, now) {
-				pf.DepDelay, pf.ArrDelay = p.standing(f, pf)
-			}
-			continue
-		}
-		touched[f.Carrier+"/"+f.Tail] = f
 	}
-	p.dirty = true
 	p.mu.Unlock()
 	keys := make([]string, 0, len(touched))
 	for k := range touched {
@@ -875,6 +865,7 @@ func (p *Plan) change(m *world.Manifest, now int, do func()) []world.Flight {
 		f := touched[k]
 		p.Replan(m, f.Carrier, f.Tail, now)
 	}
+	// The weather changes the rate of the runways under it.
 	p.mu.Lock()
 	p.surface(m, now)
 	p.mu.Unlock()
@@ -883,8 +874,7 @@ func (p *Plan) change(m *world.Manifest, now int, do func()) []world.Flight {
 	for _, f := range m.Flights {
 		b, ok := before[Key(f)]
 		pf := p.Flights[Key(f)]
-		if ok && pf != nil && (b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve ||
-			b.ATFM != pf.ATFM || b.Regulation != pf.Regulation || b.Route != pf.Route) {
+		if ok && pf != nil && (b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve) {
 			changed = append(changed, f)
 		}
 	}
@@ -910,6 +900,25 @@ type CannotUseError struct {
 
 func (e *CannotUseError) Error() string {
 	return fmt.Sprintf("%s cannot use the slot of %s: it is there at %s at the earliest", e.Flight, clock(e.Slot), clock(e.Earliest))
+}
+
+// CancelsError says the plan cancels a flight when 2 flights exchange
+// their slots: the longer wait takes a crew out of its duty time, and no
+// reserve answers. The exchange is not made.
+type CancelsError struct {
+	// Flight is the first flight that the plan cancels, Reason why, and
+	// Count the flights that it cancels.
+	Flight string
+	Reason string
+	Count  int
+}
+
+func (e *CancelsError) Error() string {
+	more := ""
+	if e.Count > 1 {
+		more = fmt.Sprintf(", and %d more", e.Count-1)
+	}
+	return fmt.Sprintf("the exchange is not made: with it the plan cancels %s (%s)%s", e.Flight, e.Reason, more)
 }
 
 func clock(min int) string {
@@ -943,10 +952,7 @@ func (p *Plan) substitutable(a, b world.Flight) (*Regulation, error) {
 func (p *Plan) free(b *slotBook, f world.Flight, now int) bool {
 	key := Key(f)
 	pf := p.Flights[key]
-	if pf == nil || pf.Cancelled || b.frozen[key] || b.exempt[key] || p.released[key] {
-		return false
-	}
-	return now < 0 || f.DepMin+pf.DepDelay > now
+	return pf != nil && !pf.Cancelled && !b.exempt[key] && !gone(f, pf, now)
 }
 
 // exchange gives 2 flights each other's slots in a book. The caller has
@@ -974,22 +980,26 @@ func (p *Plan) usable(b *slotBook, f world.Flight, k, now int) bool {
 // Substitute exchanges the slots of 2 flights of 1 carrier in the program
 // that holds both. The flight that takes the earlier slot must be able to
 // use it: it cannot be at the airport before its own time, and it needs
-// ImproveNotice minutes before its new time off the gate. It returns the
-// 2 flights with the fate that each had.
+// ImproveNotice minutes before its new time off the gate. The lines of
+// the 2 flights are worked again. When the plan then cancels a flight
+// that it did not cancel before, the exchange is taken back, and the
+// error is a CancelsError: a carrier that wants a slot for a flight
+// cancels a flight itself and names the flight that takes its slot (Heir).
+// Substitute returns the 2 flights with the fate that each had.
 func (p *Plan) Substitute(m *world.Manifest, a, b world.Flight, now int) ([]Change, error) {
 	if p == nil {
 		return nil, ErrNoProgram
 	}
+	p.lines(m)
 	p.mu.Lock()
+	defer p.mu.Unlock()
 	r, err := p.substitutable(a, b)
 	if err != nil {
-		p.mu.Unlock()
 		return nil, err
 	}
 	book := r.book
 	for _, f := range []world.Flight{a, b} {
 		if !p.free(book, f, now) {
-			p.mu.Unlock()
 			return nil, fmt.Errorf("%s%s has left, is cancelled or is not held by %s", f.Carrier, shortNumber(f.Number), r.Name)
 		}
 	}
@@ -998,17 +1008,59 @@ func (p *Plan) Substitute(m *world.Manifest, a, b world.Flight, now int) ([]Chan
 		early, late = late, early
 	}
 	if k := book.slot[Key(early)]; !p.usable(book, late, k, now) {
-		p.mu.Unlock()
 		return nil, &CannotUseError{Flight: late.Carrier + shortNumber(late.Number), Slot: int(book.timeOf(k)), Earliest: int(math.Ceil(p.earliest(book, late, now)))}
 	}
 	was := []Change{{Flight: a, Was: *p.Flights[Key(a)]}, {Flight: b, Was: *p.Flights[Key(b)]}}
+	// The slots and the waits as they are, for an exchange that is taken
+	// back.
+	type place struct {
+		slot, delay int
+		waits       bool
+	}
+	had := map[string]place{}
+	for _, f := range []world.Flight{a, b} {
+		d, waits := book.delay[Key(f)]
+		had[Key(f)] = place{book.slot[Key(f)], d, waits}
+	}
 	p.exchange(book, a, b, now)
 	p.resettle([]world.Flight{a, b})
-	p.mu.Unlock()
 	// The lines of the 2 flights are worked again. The airports are
 	// worked when the day next works them (Surface): the plan is marked.
-	p.replanTails(m, was, now)
-	return was, nil
+	lost := p.reworkTails(m, was, now)
+	if len(lost) == 0 {
+		return was, nil
+	}
+	e := &CancelsError{Flight: lost[0].Carrier + shortNumber(lost[0].Number), Reason: p.Flights[Key(lost[0])].Reason, Count: len(lost)}
+	for _, f := range []world.Flight{a, b} {
+		key := Key(f)
+		h := had[key]
+		book.slot[key], book.taken[h.slot] = h.slot, key
+		if delete(book.delay, key); h.waits {
+			book.delay[key] = h.delay
+		}
+	}
+	p.resettle([]world.Flight{a, b})
+	p.reworkTails(m, was, now)
+	return nil, e
+}
+
+// reworkTails works the lines of some flights again, and returns the
+// flights that the plan then cancels and did not cancel before. The
+// caller holds the lock.
+func (p *Plan) reworkTails(m *world.Manifest, changes []Change, now int) []world.Flight {
+	var lost []world.Flight
+	for _, c := range changes {
+		// A flight with no aircraft is of no line, and the work of no line
+		// changes nothing.
+		lk := lineKey(c.Flight.Carrier, c.Flight.Tail)
+		changed, before := p.reworkWas(m, p.group(lk), now)
+		for _, f := range changed {
+			if p.Flights[Key(f)].Cancelled && !before[Key(f)].Cancelled {
+				lost = append(lost, f)
+			}
+		}
+	}
+	return lost
 }
 
 // resettle works out the fate of flights whose slots changed, later or
@@ -1151,118 +1203,14 @@ func (p *Plan) BestSub(m *world.Manifest, f world.Flight, weight func(world.Flig
 			if !ok || s.Gain <= 0 {
 				continue
 			}
-			if !found || s.Gain > best.Gain || (s.Gain == best.Gain && Key(g) < Key(otherOf(best, f))) {
+			// Of 2 exchanges that save the same, the first stands: the one
+			// with the flight that is due first.
+			if !found || s.Gain > best.Gain {
 				best, found = s, true
 			}
 		}
 	}
 	return best, found
-}
-
-func otherOf(s Sub, f world.Flight) world.Flight {
-	if Key(s.Up) == Key(f) {
-		return s.Down
-	}
-	return s.Up
-}
-
-// DeskSubs is what the flow desk of a carrier that nobody runs does with
-// the slots of its flights: in each program it gives its earlier slots to
-// the flights whose wait costs most. It goes through the carrier's slots
-// from the first, and gives each to the flight of the carrier with the
-// most weight that can use it. For flights that each take 1 slot, that
-// order has the least weighted wait. carrier is the carrier, or empty for
-// each carrier. It returns the flights that have another slot, each with
-// the fate that it had.
-func (p *Plan) DeskSubs(m *world.Manifest, carrier string, weight func(world.Flight) int, now int) []Change {
-	if p == nil {
-		return nil
-	}
-	p.mu.Lock()
-	var was []Change
-	for i := range p.Regulations {
-		r := &p.Regulations[i]
-		if r.book == nil || (r.Kind != KindGDP && r.Kind != KindAFP) {
-			continue
-		}
-		b := r.book
-		byCarrier := map[string][]world.Flight{}
-		for _, f := range b.held() {
-			if (carrier == "" || f.Carrier == carrier) && p.free(b, f, now) {
-				byCarrier[f.Carrier] = append(byCarrier[f.Carrier], f)
-			}
-		}
-		codes := make([]string, 0, len(byCarrier))
-		for c := range byCarrier {
-			codes = append(codes, c)
-		}
-		sort.Strings(codes)
-		for _, c := range codes {
-			flights := byCarrier[c]
-			if len(flights) < 2 {
-				continue
-			}
-			slots := make([]int, len(flights))
-			for j, f := range flights {
-				slots[j] = b.slot[Key(f)]
-			}
-			sort.Ints(slots)
-			// Each slot goes to the flight with the most weight that can use
-			// it. Of 2 flights with 1 weight, the one with the earlier slot
-			// keeps its place.
-			left := append([]world.Flight(nil), flights...)
-			sort.SliceStable(left, func(x, y int) bool { return b.slot[Key(left[x])] < b.slot[Key(left[y])] })
-			give := map[string]int{}
-			for _, k := range slots {
-				pick := -1
-				for j, f := range left {
-					if !p.usable(b, f, k, now) {
-						continue
-					}
-					if pick < 0 || weight(f) > weight(left[pick]) {
-						pick = j
-					}
-				}
-				if pick < 0 {
-					// No flight can use it: the plan leaves the carrier's
-					// slots as they are.
-					give = nil
-					break
-				}
-				give[Key(left[pick])] = k
-				left = append(left[:pick], left[pick+1:]...)
-			}
-			var moved []world.Flight
-			for _, f := range flights {
-				if k, ok := give[Key(f)]; ok && k != b.slot[Key(f)] {
-					moved = append(moved, f)
-				}
-			}
-			if len(moved) == 0 {
-				continue
-			}
-			for _, f := range moved {
-				was = append(was, Change{Flight: f, Was: *p.Flights[Key(f)]})
-			}
-			for _, f := range moved {
-				key := Key(f)
-				b.slot[key] = give[key]
-				b.taken[give[key]] = key
-				if d := b.wait(f, give[key], p.earliest(b, f, now)); d > 0 {
-					b.delay[key] = d
-				} else {
-					delete(b.delay, key)
-				}
-			}
-			p.resettle(moved)
-		}
-	}
-	p.mu.Unlock()
-	if len(was) == 0 {
-		return nil
-	}
-	p.replanTails(m, was, now)
-	return was
 }
 
 // Answer is a carrier's answer to a route around an airspace for 1 of
@@ -1313,10 +1261,10 @@ func (p *Plan) Answer(m *world.Manifest, f world.Flight, choice string, now int)
 		}
 	}
 	_, slotted := b.slot[key]
-	routed := b.route[key] > 0
 	switch {
-	case choice == RouteAround && routed, choice == RouteGround && slotted && !routed:
-		// It has that answer already.
+	case choice == RouteGround && slotted:
+		// It waits on the ground already, and keeps its slot. A flight
+		// with a slot flies no route around the airspace.
 		p.mu.Unlock()
 		return nil, nil
 	case choice == RouteAround:

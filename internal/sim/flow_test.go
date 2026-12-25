@@ -562,3 +562,119 @@ func TestTheFlowDeskAnswersARequiredReroute(t *testing.T) {
 		}
 	}
 }
+
+// bootCrewFlowWorld is a world of 2 carriers at Chicago O'Hare, held at
+// 1100, with the flights of the plan's test of an exchange that cancels a
+// flight. 8 flights are due at O'Hare from 1600, 1 each 10 minutes:
+//
+//	due    1600 1610 1620 1630 1640 1650 1700 1710
+//	       AA   AA   AA   AA   AA   A    AA   B
+//
+// A is UA601 with 60 seats and B UA602 with 180. A is the second leg of
+// the aircraft N1. Its crew flew UA600 from O'Hare at 0610, and reported
+// at 0510.
+func bootCrewFlowWorld(t *testing.T) (*Sim, map[string]world.Flight) {
+	t.Helper()
+	airport := func(iata string, lat, lon float64) world.Airport {
+		return world.Airport{IATA: iata, ICAO: "K" + iata, Name: iata, City: iata, Country: "United States", Lat: lat, Lon: lon, TZ: "UTC"}
+	}
+	carrier := func(code, icao string) world.Carrier {
+		return world.Carrier{Designator: code, Name: code + " Airways", Country: "United States", ICAO: icao, Hub: "ORD", TTYAddress: "ORDRM" + code, Format: "typeb", Transport: "tcp"}
+	}
+	m := &world.Manifest{
+		Airports: []world.Airport{airport("ORD", 41.98, -87.90), airport("IND", 39.72, -86.29)},
+		Carriers: []world.Carrier{carrier("UA", "UAL"), carrier("AA", "AAL")},
+	}
+	land := func(c string, n int, from, to string, arr, seats int, tail string) {
+		m.Flights = append(m.Flights, world.Flight{Carrier: c, Number: fmt.Sprintf("%04d", n), From: from, To: to, DepMin: arr - 75, ArrMin: arr, BlockMin: 75, Seats: seats, KM: 400, Tail: tail})
+	}
+	for i := 0; i < 6; i++ {
+		land("AA", 100+i, "IND", "ORD", 8*60+i*10, 100, "")
+	}
+	land("UA", 600, "ORD", "IND", 7*60+25, 60, "N1")
+	for i := 0; i < 5; i++ {
+		land("AA", 500+i, "IND", "ORD", 16*60+i*10, 100, "")
+	}
+	land("UA", 601, "IND", "ORD", 16*60+50, 60, "N1")
+	land("AA", 506, "IND", "ORD", 17*60, 100, "")
+	land("UA", 602, "IND", "ORD", 17*60+10, 180, "")
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	t.Cleanup(cancel)
+	s, err := Boot(ctx, m, Options{GDSCount: 1, IROPSInterval: time.Hour, NoCrew: true, DecisionWindow: 20 * time.Second, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Stop)
+	s.DSP = nil
+	s.clock.Sync(time.Now(), 11*60, 0)
+	by := map[string]world.Flight{}
+	for _, fs := range s.Flights {
+		for _, f := range fs {
+			by[f.Carrier+f.Number] = f
+			flies(s, f)
+		}
+	}
+	if cells, regs, _ := s.fate.Picture(); len(cells) != 0 || len(regs) != 0 {
+		t.Fatalf("the world of the test has weather of its own: %+v %+v", cells, regs)
+	}
+	return s, by
+}
+
+// An exchange that cancels a flight, through the world's own server.
+// Somebody adds a ground delay program at O'Hare with 2 an hour from 1600
+// to 2000: flight i has the slot at 1600 plus 30 i minutes. A waits 100
+// minutes in the slot at 1830, and B 140 in the slot at 1930.
+//
+// The desk's rule finds the exchange for B: 180 seats wait 60 minutes
+// less and 60 seats 60 more, which saves 7,200 seat-minutes. In the slot
+// at 1930 A is at the gate at 1930, and the duty of its crew ends at
+// 1945. The crew reported at 0510 and has 12 hours, and 14 with the
+// extension: to 1910. The plan would cancel A, so the exchange is not
+// made: for a seat that pulls the lever, and for the desk on autopilot.
+func TestAnExchangeThatCancelsAFlightIsRefusedThroughTheServer(t *testing.T) {
+	s, by := bootCrewFlowWorld(t)
+	call := flowAPI(s)
+	code, out := call("POST", "/noc/inject", "", map[string]any{"kind": "gdp", "airport": "ORD", "start": 16 * 60, "duration": 240, "called": 2})
+	if code != 200 {
+		t.Fatalf("the program: %d %v", code, out)
+	}
+	waits := func() (a, b int, flow map[string]any) {
+		_, flow = call("GET", "/carrier/UA/flow", "", nil)
+		_, rows := rowsOf(t, flow, "gdp")
+		return num(rows["UA0601"]["wait_min"]), num(rows["UA0602"]["wait_min"]), flow
+	}
+	a, b, flow := waits()
+	if a != 100 || b != 140 {
+		t.Fatalf("A waits %d and B %d, want 100 and 140", a, b)
+	}
+	_, rows := rowsOf(t, flow, "gdp")
+	if sub, _ := rows["UA0602"]["subs"].(map[string]any); sub == nil || sub["with"] != "UA0601" || num(sub["saves_seat_min"]) != 7200 || num(sub["wait_min"]) != 80 || num(sub["with_wait_min"]) != 160 {
+		t.Errorf("the exchange that the rule finds for B is %v", rows["UA0602"]["subs"])
+	}
+	code, taken := call("POST", "/carrier/UA/take", "", map[string]string{"holder": "a test"})
+	token, _ := taken["token"].(string)
+	if code != 200 || token == "" {
+		t.Fatalf("take: %d %v", code, taken)
+	}
+	const why = "the exchange is not made: with it the plan cancels UA601 (crew duty limit: duty 14h35m0s over the 12h0m0s limit even extended)"
+	code, act := call("POST", "/carrier/UA/act", token, airline.Action{Kind: "subs", Flight: "UA0602", Board: "IND", With: "UA0601", WithBoard: "IND"})
+	if code == 200 || !strings.Contains(fmt.Sprint(act["error"]), why) {
+		t.Errorf("the exchange: %d %v", code, act)
+	}
+	if a, b, flow := waits(); a != 100 || b != 140 || num(flow["subs"]) != 0 || s.fate.Of(by["UA0601"]).Cancelled {
+		t.Errorf("after the lever A waits %d and B %d, with %v substitutions", a, b, flow["subs"])
+	}
+	// On autopilot the desk tries the exchange for B 2 hours before B
+	// leaves, and the tape says that it was not made.
+	s.askEDCT(context.Background(), by["UA0602"], s.fate.Of(by["UA0602"]))
+	said := false
+	for _, ev := range s.Airline.Tape("UA") {
+		said = said || (ev.Kind == "action" && strings.Contains(ev.Text, "flow desk: not done: "+why))
+	}
+	if !said {
+		t.Errorf("the tape does not say that the exchange was not made: %+v", s.Airline.Tape("UA"))
+	}
+	if a, b, flow := waits(); a != 100 || b != 140 || num(flow["subs"]) != 0 || s.fate.Of(by["UA0601"]).Cancelled {
+		t.Errorf("after the desk's try A waits %d and B %d, with %v substitutions", a, b, flow["subs"])
+	}
+}

@@ -588,9 +588,8 @@ func distKM(lat1, lon1, lat2, lon2 float64) float64 {
 // the air. The slot lists are kept; see slots.go for what happens to a
 // slot that is given back.
 func (p *Plan) regulate(m *world.Manifest, cells []Cell, now int) {
-	icao, country := map[string]string{}, map[string]string{}
+	country := map[string]string{}
 	for _, a := range m.Airports {
-		icao[a.IATA] = a.ICAO
 		country[a.IATA] = a.Country
 	}
 	arrivalsAt := map[string][]world.Flight{}
@@ -619,26 +618,13 @@ func (p *Plan) regulate(m *world.Manifest, cells []Cell, now int) {
 				continue
 			}
 			rate := max(1, int(math.Floor(float64(normal)*c.Factor)))
-			period := "M"
-			switch {
-			case c.Start >= 21*60 || c.Start < 5*60:
-				period = "N"
-			case c.Start >= 12*60:
-				period = "A"
-			case c.Start < 7*60:
-				period = "E"
-			}
-			loc := icao[ap]
-			if loc == "" {
-				loc = ap
-			}
 			if country[ap] == unitedStates {
 				// The command centre of the United States calls a rate and
 				// issues a program: see flow.go.
 				p.terminal(m, Flow{Kind: KindGDP, Airport: ap, Start: c.Start, End: c.End, Factor: c.Factor, Wx: c.Kind}, now)
 				continue
 			}
-			reg := Regulation{Name: p.regName(fmt.Sprintf("%sA%02d%s", loc, p.Day.Day(), period)), Airport: ap, Start: c.Start, End: c.End, Issued: now,
+			reg := Regulation{Name: p.arrivalName(m, ap, c.Start), Airport: ap, Start: c.Start, End: c.End, Issued: now,
 				Rate: rate, NormalRate: normal, Cause: atfm.NewCause(atfm.CauseWeather, 'A'), Mode: modeFor(country[ap])}
 			reg.CauseText = reg.Cause.String()
 			book := newSlotBook(float64(c.Start), 60.0/float64(rate), false)

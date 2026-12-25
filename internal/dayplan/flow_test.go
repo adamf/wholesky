@@ -561,16 +561,12 @@ func TestACarrierNamesTheFlightThatTakesASlot(t *testing.T) {
 	}
 }
 
-// The desk of a carrier that nobody runs gives its earlier slots to the
-// flights with the most seats. UA has the slots at 1500, 1520, 1540 and
-// 1630. B has the most seats of the 3 that can use the first, and takes
-// it. D can use the second and has 250 seats. C keeps the third, and A
-// has the last.
+// The desk's rule finds for a flight the exchange that saves the most
+// seat-minutes. UA has the slots at 1500, 1520, 1540 and 1630.
 //
 //	         A     B     C     D
 //	seats    60   180   120   250
-//	before   30    40    50    60   30,000 seat-minutes
-//	after   120    20    50     0   16,800 seat-minutes
+//	wait     30    40    50    60   30,000 seat-minutes
 func TestTheDeskGivesItsEarlierSlotsToItsLargerFlights(t *testing.T) {
 	m, a, b, c, d, aa := subWorld()
 	p := BuildWith(m, slotDay, calm, Options{Weather: ordWeather(), NoAirports: true})
@@ -598,27 +594,106 @@ func TestTheDeskGivesItsEarlierSlotsToItsLargerFlights(t *testing.T) {
 	if best, ok := p.BestSub(m, aa[1], seats, -1); ok {
 		t.Errorf("a substitution for a flight of AA: %+v", best)
 	}
-	moved := p.DeskSubs(m, "UA", seats, -1)
-	if len(moved) != 3 {
-		t.Errorf("the desk moved %d flights, want A, B and D: %+v", len(moved), moved)
+	// The desk makes the exchange for D. The 4 flights then wait 23,500
+	// seat-minutes, and the flights of AA keep their slots.
+	if _, err := p.Substitute(m, best.Up, best.Down, -1); err != nil {
+		t.Fatal(err)
 	}
-	for f, want := range map[world.Flight]int{a: 120, b: 20, c: 50, d: 0} {
+	for f, want := range map[world.Flight]int{a: 30, b: 40, c: 100, d: 10} {
 		if got := p.Of(f).ATFM; got != want {
-			t.Errorf("after the desk UA%s waits %d, want %d", f.Number, got, want)
+			t.Errorf("after the exchange UA%s waits %d, want %d", f.Number, got, want)
 		}
 	}
-	if weighted() != 16800 {
-		t.Errorf("after the desk the 4 flights wait %d seat-minutes, want 16,800", weighted())
+	if weighted() != 23500 {
+		t.Errorf("after the exchange the 4 flights wait %d seat-minutes, want 23,500", weighted())
 	}
-	// The flights of AA keep their slots, and a second pass changes
-	// nothing.
 	for _, f := range aa {
 		if got := p.Of(f).ATFM; got != map[string]int{"0500": 0, "0501": 10, "0502": 20, "0510": 60, "0511": 60, "0512": 60}[f.Number] {
-			t.Errorf("AA%s waits %d after the desk of UA", f.Number, got)
+			t.Errorf("AA%s waits %d after the exchange of UA", f.Number, got)
 		}
 	}
-	if again := p.DeskSubs(m, "", seats, -1); len(again) != 0 {
-		t.Errorf("a second pass moved %+v", again)
+}
+
+// crewSubWorld is O'Hare with a third of its 6 arrivals an hour from 1600
+// to 2000: 2 slots an hour. 8 flights are due from 1600, 1 each 10
+// minutes, and flight i has the slot at 1600 plus 30 i minutes.
+//
+//	due    1600 1610 1620 1630 1640 1650 1700 1710
+//	       AA   AA   AA   AA   AA   A    AA   B
+//	slot   1600 1630 1700 1730 1800 1830 1900 1930
+//	wait      0   20   40   60   80  100  120  140
+//
+// A has 60 seats and B 180. A is the second leg of an aircraft of UA. Its
+// crew flew the first leg from O'Hare at the minute first, and reports 60
+// minutes before it.
+func crewSubWorld(first int) (m *world.Manifest, a, b world.Flight) {
+	m = flowWorld()
+	morning(m)
+	m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "0600", From: "ORD", To: "IND", DepMin: first, ArrMin: first + 75, BlockMin: 75, Seats: 60, Tail: "N1"})
+	for i := 0; i < 5; i++ {
+		land(m, "AA", 500+i, "IND", "ORD", 16*60+i*10, 75, 100)
+	}
+	a = world.Flight{Carrier: "UA", Number: "0601", From: "IND", To: "ORD", DepMin: 15*60 + 35, ArrMin: 16*60 + 50, BlockMin: 75, Seats: 60, Tail: "N1"}
+	m.Flights = append(m.Flights, a)
+	land(m, "AA", 506, "IND", "ORD", 17*60, 75, 100)
+	b = land(m, "UA", 602, "IND", "ORD", 17*60+10, 75, 180)
+	return m, a, b
+}
+
+func lateWeather() []Cell {
+	return []Cell{{Name: "ORDA", Lat: 41.98, Lon: -87.90, RadiusKM: 50, Start: 16 * 60, End: 20 * 60, Factor: 0.34, Airports: []string{"ORD"}}}
+}
+
+// An exchange that cancels a flight is not made. The crew of A reports at
+// 0510, and a duty of 2 legs that begins then has 12 hours, and 14 with
+// the extension: it must end by 1910. The duty ends 15 minutes after A is
+// at the gate. In the slot at 1830 A waits 100 minutes: its duty ends at
+// 1845, 13 hours 35 minutes long. In the slot of B at 1930 A waits 160
+// minutes: its duty ends at 1945, 14 hours 35 minutes long, and no
+// reserve is at Indianapolis. The exchange saves 7,200 seat-minutes (180
+// seats wait 60 minutes less and 60 seats 60 more), and the plan takes it
+// back.
+//
+// A crew that reports at 0610 has 13 hours, and 15 with the extension:
+// to 2110. The same exchange is then made.
+func TestAnExchangeThatCancelsAFlightIsNotMade(t *testing.T) {
+	m, a, b := crewSubWorld(6*60 + 10)
+	p := BuildWith(m, slotDay, calm, Options{Weather: lateWeather(), NoAirports: true})
+	wasA, wasB := p.Of(a), p.Of(b)
+	if wasA.ATFM != 100 || wasB.ATFM != 140 || wasA.Cancelled || !wasA.Extended {
+		t.Fatalf("before the exchange A waits %d and B %d, and A is %+v", wasA.ATFM, wasB.ATFM, wasA)
+	}
+	gdp := program(t, p, KindGDP)
+	if best, ok := p.BestSub(m, b, seats, -1); !ok || Key(best.Down) != Key(a) || best.Gain != 7200 || best.DownNow != 160 || best.UpNow != 80 {
+		t.Errorf("the rule finds for B %+v, want the exchange with A that saves 7,200", best)
+	}
+	_, err := p.Substitute(m, a, b, -1)
+	var cancels *CancelsError
+	if !errors.As(err, &cancels) || cancels.Flight != "UA601" || cancels.Count != 1 || cancels.Reason != "crew duty limit: duty 14h35m0s over the 12h0m0s limit even extended" {
+		t.Fatalf("the exchange says %v (%+v), want that it cancels UA601 for the limit of its crew", err, cancels)
+	}
+	if nowA, nowB := p.Of(a), p.Of(b); !reflect.DeepEqual(nowA, wasA) || !reflect.DeepEqual(nowB, wasB) {
+		t.Errorf("after the exchange that was taken back:\nA %+v\nwas %+v\nB %+v\nwas %+v", nowA, wasA, nowB, wasB)
+	}
+	if again := program(t, p, KindGDP); again.Flights != gdp.Flights || again.DelayMin != gdp.DelayMin || again.DelayMin != 560 {
+		t.Errorf("the program has %d flights and %d minutes after, and had %d and %d: want 560 minutes", again.Flights, again.DelayMin, gdp.Flights, gdp.DelayMin)
+	}
+	// The slots are as they were: A can exchange again with nobody, and a
+	// second try has the same answer.
+	if _, err := p.Substitute(m, b, a, -1); !errors.As(err, &cancels) {
+		t.Errorf("a second try says %v", err)
+	}
+
+	m, a, b = crewSubWorld(7*60 + 10)
+	p = BuildWith(m, slotDay, calm, Options{Weather: lateWeather(), NoAirports: true})
+	if x := p.Of(a); x.ATFM != 100 || x.Extended {
+		t.Fatalf("with the later report A waits %d before the exchange: %+v", x.ATFM, x)
+	}
+	if _, err := p.Substitute(m, a, b, -1); err != nil {
+		t.Fatalf("with the later report the exchange says %v", err)
+	}
+	if x, y := p.Of(a), p.Of(b); x.ATFM != 160 || y.ATFM != 80 || x.Cancelled || !x.Extended || x.CTA != 19*60+30 || y.CTA != 18*60+30 {
+		t.Errorf("after the exchange A waits %d and B %d: %+v", x.ATFM, y.ATFM, x)
 	}
 }
 

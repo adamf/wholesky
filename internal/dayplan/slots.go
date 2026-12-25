@@ -258,7 +258,7 @@ func (p *Plan) earliest(b *slotBook, f world.Flight, now int) float64 {
 func (p *Plan) movable(b *slotBook, f world.Flight, now int) bool {
 	key := Key(f)
 	pf := p.Flights[key]
-	if pf == nil || b.frozen[key] || b.exempt[key] || p.released[key] || b.delay[key] <= 0 {
+	if pf == nil || b.frozen[key] || p.released[key] || b.delay[key] <= 0 {
 		return false
 	}
 	return now < 0 || f.DepMin+pf.DepDelay > now
@@ -474,6 +474,8 @@ func (p *Plan) release(m *world.Manifest, f world.Flight, now int, held bool) ([
 		if b == nil {
 			continue
 		}
+		// A flight that does not fly flies no route around an airspace.
+		delete(b.route, key)
 		k, ok := b.slot[key]
 		if !ok {
 			continue
@@ -481,8 +483,6 @@ func (p *Plan) release(m *world.Manifest, f world.Flight, now int, held bool) ([
 		delete(b.slot, key)
 		delete(b.taken, k)
 		delete(b.delay, key)
-		delete(b.exempt, key)
-		delete(b.route, key)
 		if !b.frozen[key] {
 			b.open = append(b.open, k)
 		}

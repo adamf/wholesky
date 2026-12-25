@@ -2,6 +2,7 @@ package sim
 
 import (
 	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"sort"
@@ -61,10 +62,11 @@ func (x flowFigures) String() string {
 
 // deskDay is what the flow desks do in a day on autopilot, at the plan:
 // for each flight, 2 hours before it leaves, the rule of askEDCT and of
-// askRoute. It returns the counts of the exchanges, of the flights routed
-// out of an airspace flow program, and of the flights that wait on the
-// ground in place of a required reroute.
-func deskDay(p *dayplan.Plan, m *world.Manifest) (subs, routedOut, grounded int) {
+// askRoute. It returns the counts of the exchanges, of the exchanges that
+// the plan did not make because they cancel a flight, of the flights
+// routed out of an airspace flow program, and of the flights that wait on
+// the ground in place of a required reroute.
+func deskDay(p *dayplan.Plan, m *world.Manifest) (subs, refused, routedOut, grounded int) {
 	order := append([]world.Flight(nil), m.Flights...)
 	sort.SliceStable(order, func(i, j int) bool { return order[i].DepMin < order[j].DepMin })
 	for _, f := range order {
@@ -80,8 +82,13 @@ func deskDay(p *dayplan.Plan, m *world.Manifest) (subs, routedOut, grounded int)
 				continue
 			}
 			if best, ok := p.BestSub(m, f, seatsOf, now); ok {
-				if _, err := p.Substitute(m, best.Up, best.Down, now); err == nil {
+				_, err := p.Substitute(m, best.Up, best.Down, now)
+				var cancels *dayplan.CancelsError
+				switch {
+				case err == nil:
 					subs++
+				case errors.As(err, &cancels):
+					refused++
 				}
 			}
 		case a.Route > 0:
@@ -93,7 +100,7 @@ func deskDay(p *dayplan.Plan, m *world.Manifest) (subs, routedOut, grounded int)
 		}
 	}
 	p.Surface(m, -1)
-	return subs, routedOut, grounded
+	return subs, refused, routedOut, grounded
 }
 
 // What flow management costs a day, on a world file. It is a measurement
@@ -200,9 +207,9 @@ func TestWhatFlowManagementCostsADayOnAWorld(t *testing.T) {
 		if before.held+before.routed == 0 || m.Replay != nil && len(d.cells)+len(d.flows) == 0 {
 			continue
 		}
-		subs, out, ground := deskDay(p, &m)
+		subs, refused, out, ground := deskDay(p, &m)
 		after := measureFlow(p, &m)
-		t.Logf("    after the desks: %d exchanges of slots, %d flights routed out, %d flights on the ground in place of a route: %v", subs, out, ground, after)
+		t.Logf("    after the desks: %d exchanges of slots and %d that the plan did not make, %d flights routed out, %d flights on the ground in place of a route: %v", subs, refused, out, ground, after)
 		t.Logf("    the desks change: %+d cancelled, %+d minutes held, %+d seat-minutes held, %+d minutes of delay in", after.cancelled-before.cancelled, after.heldMin-before.heldMin, after.seatMin-before.seatMin, after.arrMin-before.arrMin)
 	}
 }

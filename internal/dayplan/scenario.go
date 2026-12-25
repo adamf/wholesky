@@ -280,7 +280,6 @@ func (p *Plan) groundStops(m *world.Manifest, stops []GroundStop, now int) {
 		}
 		reg.book = book
 		reg.Flights, reg.DelayMin = book.counts()
-		reg.MaxDelay = book.longest()
 		if reg.Flights == 0 {
 			continue
 		}
@@ -317,47 +316,12 @@ func (p *Plan) Inject(m *world.Manifest, cells []Cell, stops []GroundStop, now i
 		return nil
 	}
 	cells = placeCells(m, cells)
-	p.mu.Lock()
-	before := map[string]Flight{}
-	for k, pf := range p.Flights {
-		before[k] = *pf
-	}
-	p.Weather = append(p.Weather, cells...)
-	p.Summary.Cells = len(p.Weather)
-	p.regulate(m, cells, now)
-	p.groundStops(m, stops, now)
-	touched := map[string]world.Flight{}
-	for _, f := range m.Flights {
-		b, ok := before[Key(f)]
-		if pf := p.Flights[Key(f)]; ok && f.Tail != "" && (b.ATFM != pf.ATFM || b.DepDelay != pf.DepDelay || p.landsLater(f, b, pf)) {
-			touched[f.Carrier+"/"+f.Tail] = f
-		}
-	}
-	p.mu.Unlock()
-	keys := make([]string, 0, len(touched))
-	for k := range touched {
-		keys = append(keys, k)
-	}
-	sort.Strings(keys)
-	for _, k := range keys {
-		f := touched[k]
-		p.Replan(m, f.Carrier, f.Tail, now)
-	}
-	// The weather changes the rate of the runways under it.
-	p.mu.Lock()
-	p.surface(m, now)
-	p.mu.Unlock()
-	var changed []world.Flight
-	p.mu.RLock()
-	for _, f := range m.Flights {
-		b, ok := before[Key(f)]
-		pf := p.Flights[Key(f)]
-		if ok && pf != nil && (b.DepDelay != pf.DepDelay || b.ArrDelay != pf.ArrDelay || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve) {
-			changed = append(changed, f)
-		}
-	}
-	p.mu.RUnlock()
-	return changed
+	return p.change(m, now, func() {
+		p.Weather = append(p.Weather, cells...)
+		p.Summary.Cells = len(p.Weather)
+		p.regulate(m, cells, now)
+		p.groundStops(m, stops, now)
+	})
 }
 
 // Rebuild works the day out again from the schedule, as it was first

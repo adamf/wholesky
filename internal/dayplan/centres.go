@@ -57,15 +57,12 @@ func newGeography(airports []world.Airport) *geography {
 }
 
 // centre is the centre of an airport of the contiguous United States:
-// its own in the table, or that of the nearest airport of the table that
-// the schedule has. It is empty for an airport outside the contiguous
-// United States.
+// that of the nearest airport of the table that the schedule has, which
+// for an airport of the table is its own. It is empty for an airport
+// outside the contiguous United States.
 func (g *geography) centre(a world.Airport) string {
 	if !Contiguous(a) {
 		return ""
-	}
-	if c, ok := centreAnchors[a.IATA]; ok {
-		return c
 	}
 	best, bestKM := "", 0.0
 	for code, at := range g.anchors {
