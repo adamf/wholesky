@@ -1774,6 +1774,24 @@ the day ends change no flight, and the plan gave up on no line. In the
 times before the gates, and did not give up. A day of the probe takes 53
 to 105 s to compute.
 
+**The date of the 14 days.** The plan draws a day's weather and each
+flight's own delay from the date of the day, and the 14 days are flown
+for the date 30 days after the day on which they are flown. Each table of
+14 days in this document that was made on 24 December 2026 is of 23
+January: 4 weather systems, and 40 to 47 flights a day cancelled for a
+night rule. 2 tables of 14 days are held against each other only when
+both are of 1 date.
+
+The same 14 days were flown for 24 January, before the gates and with
+them, on the same world. That date has 2 other weather systems, and 104
+flights a day are cancelled for a night rule. Before the gates, 418 to
+559 flights are cancelled when a day ends, 477 as a mean, and 83 to 120
+aircraft are out of place, 95 as a mean. With the gates, 421 to 549 are
+cancelled, 478 as a mean, and 78 to 118 aircraft are out of place, 96 as
+a mean. 138 to 152 arrivals a day wait for a gate, about 1,870 minutes in
+all as a mean, and 2 to 7 a day go to a remote stand. The plan gave up on
+no line and the airports did not give up on either run.
+
 The second column has more than the gates. Its world also has what came
 after the first column was flown: the notices to passengers, the
 cancellation that the plan holds, and the coupons that change at the
