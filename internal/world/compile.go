@@ -161,6 +161,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 	// where both ends are the carrier's own top airports -- a crude bank
 	// structure that makes hubs look like hubs.
 	var flights []Flight
+	var rots []rotation
 	usedAirport := map[string]bool{}
 	numbers := map[string]int{}
 	for _, c := range carriers {
@@ -225,8 +226,9 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 				}
 				// Departure spread deterministically across the operating day,
 				// offset per frequency so the second rotation is an evening one.
-				h := hash32(c.Designator + r.src + r.dst + strconv.Itoa(i) + strconv.FormatInt(opts.Seed, 10))
-				dep := 6*60 + int(h%(16*60))
+				name := c.Designator + r.src + r.dst + strconv.Itoa(i) + strconv.FormatInt(opts.Seed, 10)
+				h := hash32(name)
+				dep := firstDeparture + int(h%(lastDeparture-firstDeparture))
 				flights = append(flights, Flight{
 					Carrier: c.Designator, Number: fmt.Sprintf("%04d", n),
 					From: r.src, To: r.dst,
@@ -234,33 +236,43 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 					Equipment: eq, Seats: seats, KM: int(km),
 				})
 				usedAirport[r.src], usedAirport[r.dst] = true, true
+				rot := rotation{out: len(flights) - 1, back: -1, draw: hash32(name + "/night")}
 				if !returns {
+					rots = append(rots, rot)
 					continue
 				}
 				numbers[c.Designator]++
 				if n = numbers[c.Designator]; n > 9999 {
+					rots = append(rots, rot)
 					break
 				}
 				// Home again after the turnaround the type needs, and a
 				// few minutes the schedule rounds up by.
-				back := dep + block + ScheduledTurn(eq, seats, model, int(km)) + int(h>>12%4)*5
+				rot.ground = ScheduledTurn(eq, seats, model, int(km)) + int(h>>12%4)*5
+				back := dep + block + rot.ground
 				flights = append(flights, Flight{
 					Carrier: c.Designator, Number: fmt.Sprintf("%04d", n),
 					From: r.dst, To: r.src,
 					DepMin: back, ArrMin: back + block, BlockMin: block,
 					Equipment: eq, Seats: seats, KM: int(km),
 				})
+				rot.back = len(flights) - 1
+				rots = append(rots, rot)
 			}
 		}
 	}
-
-	assignTails(flights)
 
 	var apts []Airport
 	for code := range usedAirport {
 		apts = append(apts, *airports[code])
 	}
 	sortAirports(apts)
+
+	// No flight is planned in the hours of an airport's night rule, or in
+	// the room before one (night.go). The aircraft are given their legs
+	// after that, from the times that the flights then have.
+	planNights(flights, rots, NewNights(apts, flights))
+	assignTails(flights)
 
 	m := &Manifest{
 		Seed: opts.Seed, Scale: opts.Scale,
