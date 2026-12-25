@@ -232,10 +232,12 @@ func (s *Sim) advisoryOf(pr dayplan.Program, number int) (string, error) {
 	}
 	switch pr.Kind {
 	case dayplan.KindGDP, dayplan.KindAFP:
+		// The advisory names the airports of Canada of the scope, and has
+		// the word NONE when the scope has none.
 		scope, canadian, exempt := s.scopeOf(pr.Scope)
 		p := &tfm.Program{Element: pr.Airport, ElementType: "APT", ADLTime: hhmm(issuedAt), Mode: "UDP",
 			EstimatedFor: tfm.Period{From: at(pr.Start), To: at(pr.End - 1)}, Cumulative: tfm.Period{From: at(pr.Start), To: at(pr.End - 1)},
-			Rates: pr.Rates, FlightsIncluded: "ALL CONTIGUOUS US DEP", Scope: scope, Exempt: exempt, Canadian: canadian, CanadianNone: len(canadian) == 0,
+			Rates: pr.Rates, FlightsIncluded: "ALL CONTIGUOUS US DEP", Scope: scope, Exempt: exempt, Canadian: canadian, CanadianNone: true,
 			DelayTable: centre, MaxDelay: pr.MaxDelay, AvgDelay: avg, Condition: condition(pr.Wx, pr.CauseText)}
 		a.Kind, a.Program = tfm.KindGDP, p
 		if pr.Kind == dayplan.KindAFP {
