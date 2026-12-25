@@ -101,6 +101,7 @@ departure, `rm_trips` is the whole trips of a flight or of a market,
 | forecast of a trip | The demand of the whole booking window with every class on sale that is worth having on sale. It is more than the record where a class was closed. |
 | worth of a trip | What a passenger of the forecast pays for the whole trip. *To this leg* is that amount less the price of a seat on the trip's other leg. |
 | price of a seat by frame | What the network programme priced the leg at in each time frame when the day was filled. |
+| groups | The groups of 10 or more that asked for seats, in a world where groups ask. `today` has the day's totals. `requests` has today's groups and `tomorrow` the groups that ask for tomorrow's flights. Each has its size, its quote for each seat, what the desk knows of the flight, the passengers that the group displaces, the least that it must pay (`min_fare`), what a counter-offer asks (`counter_price`), the default answer and the answer. A request of tomorrow with no answer is an open decision. [business.md](business.md) describes the groups. |
 | brands | The ladder of brands that the carrier sells each cabin as. Each brand has its step, its classes, what its price includes, the seats that today's booking windows sold in it, their fares, and its share of the seats sold in a brand. [business.md](business.md) describes the brands. |
 
 ## The levers
@@ -559,8 +560,8 @@ These are the parts that an analyst from an airline would find wrong.
   ledger is told the fares that the carrier kept. A ledger that is
   built again from the books, as after a restart in the middle of a
   day, does not have them.
-- **No groups, and no day of the week.** Each day flies the same
-  schedule, and its travellers are a new draw of the same market.
+- **No day of the week.** Each day flies the same schedule, and its
+  travellers are a new draw of the same market.
 - **A trial teaches the forecaster for 30 days at most.** With `learn`
   each arm sells up to 30 days under its own plan and learns from
   them, and a large carrier fewer: 9 days for 4,222 flights when 7

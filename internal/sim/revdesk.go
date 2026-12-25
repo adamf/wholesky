@@ -527,6 +527,10 @@ type RevDesk struct {
 	Brands        []RevBrand `json:"brands"`
 	BrandsDefault bool       `json:"brands_default"`
 	BrandsWords   string     `json:"brands_words"`
+	// Groups is the groups that asked for space: today's, with what the
+	// day's fill did with them, and tomorrow's requests. Nil in a world
+	// with no groups.
+	Groups *RevGroups `json:"groups,omitempty"`
 	// Window is what the booking windows of today's flights did when the
 	// day was filled. Nil when this world fills no day.
 	Window  *RevWindow  `json:"window,omitempty"`
@@ -650,6 +654,7 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 	}
 	ladder := s.ladderFor(code)
 	d.Brands, d.BrandsDefault, d.BrandsWords = revBrands(ladder, d.Window), plan.Brands == nil, ladder.String()
+	d.Groups = s.revGroups(code)
 	d.Of = len(flights)
 	for _, f := range flights {
 		booked, seats := w.booked(f)
@@ -1068,6 +1073,10 @@ func (s *Sim) sellArm(ctx context.Context, code string, sub *world.Manifest, pla
 		// The arm's own ladder of brands, and not the one that the
 		// carrier's fares are filed by.
 		opts.Brands = func(c string) brand.Ladder { return s.ladderOf(plan, c) }
+		// A trial sells to the travellers who book alone. It holds no
+		// group, so that the days that it sells ask no seat and keep no
+		// answer.
+		opts.Groups = nil
 		return opts
 	}
 	// The days that the arm learns from. Each goes into the arm's

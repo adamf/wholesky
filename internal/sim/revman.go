@@ -115,6 +115,8 @@ func (s *Sim) fillOptions(day int64) fill.Options {
 		// pool of travellers is that of a world with brands.
 		Brands: s.ladderFor,
 		Pool:   s.pool(),
+		// The groups that the carrier accepted hold their seats first.
+		Groups: s.groupsFor(day),
 		// Each carrier's network programme prices its legs from its
 		// record of whole trips, unless its analyst has it not do so.
 		Network: s.networked,
@@ -159,6 +161,8 @@ func (s *Sim) burnIn(ctx context.Context) {
 		}
 		opts := s.fillOptions(day - int64(back))
 		opts.Dry = true
+		// What each flight did, for the groups that ask for it next.
+		opts.Each = s.groupSeen
 		if _, err := fill.Day(ctx, sub, opts, nil); err != nil {
 			s.log.Warn("burn-in stopped", "err", err)
 			return

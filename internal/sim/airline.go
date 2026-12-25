@@ -527,6 +527,11 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		}
 		sc.Sales.Brands[b] = airline.BrandSales{Passengers: v.Passengers, Fares: v.Fares}
 	}
+	if g := w.s.revGroups(code); g != nil {
+		t := g.Today
+		sc.Sales.Groups = &airline.GroupSales{Asked: t.Asked, Accepted: t.Accepted, Countered: t.Countered, Refused: t.Refused, Declined: t.Declined,
+			Groups: t.Groups, Seats: t.Seats, Early: t.Early, Late: t.Late, TooLate: t.TooLate, Passengers: t.Passengers, Fares: t.Fares}
+	}
 	// A joint venture shares what its routes earn: what the carrier
 	// received from the pool, or paid into it, is revenue too.
 	if pool, _ := w.s.pooled(); pool[code] != 0 {

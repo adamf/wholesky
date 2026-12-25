@@ -455,6 +455,156 @@ carrier.
 - **ATPCO's records.** The brands are not filed in ATPCO's record
   layouts, which were not read.
 
+## Groups
+
+A group is 10 or more passengers who travel together and pay 1 price
+for each seat. A group asks for space months before the flight. The
+carrier holds seats with no names, and the group names its passengers
+later and gives some seats back. `internal/groups` holds the requests
+and the answer. jetway carries the group record, its names and the seats
+that come back. Its `docs/protocols.md` describes that under "Groups".
+
+### What the public pages say
+
+- Travelport's help says "Ten or more passengers traveling together
+  constitutes a group". Delta's and JetBlue's group pages have the same
+  10.
+- JetBlue's page says "All customer names are due 30 days prior to
+  departure". Frontier's page has 21 days.
+- Delta's page says that until the last day to reduce, "100% of the
+  seats may be cancelled without a cancellation fee". After that day a
+  group pays a fee for each seat under a share of its contract.
+- Frontier's page says "Groups that reduce to fewer than 10 passengers
+  must cancel", and that each passenger of a group pays the same fare.
+- A thesis of 1991 at the Massachusetts Institute of Technology gives
+  "a model for determining the minimum per passenger fare an airline
+  should charge an ad hoc group request", from the passengers that the
+  group displaces (Svrcek, dspace.mit.edu/handle/1721.1/68097). A page
+  of altexsoft.com says that a group desk accepts, rejects or makes a
+  counter-offer.
+- A patent application gives the share of a group that flies as its
+  materialization rate, with 50 % and 90 % as examples
+  (patents.google.com/patent/US20140136247A1).
+
+### Who asks
+
+A carrier has 1 request for each 40 flights of its day whose main cabin
+can hold a group, and 1 more with the probability of the flights that
+are left over. A group asks for 10 to 40 seats, and for a quarter of
+the main cabin at the most. It offers from 0.85 to 1.35 of the market's
+lowest regular fare for each seat. It will pay up to a quarter more
+than its offer, and each group has its own limit. Each of these numbers
+is the world's own.
+
+A group asks on the day before its flight. The request stands for a
+booking that was made 70 to 299 days before, which no day of the world
+reaches. The fill of the next day holds the group's seats from before
+its first traveller.
+
+### The answer
+
+The seat that holds pricing is asked each request as a decision:
+`accept`, `counter` or `refuse`. The desk works out what the seats earn
+without the group.
+
+1. The desk expects 0.8 of the seats to fly. That share is the world's
+   own.
+2. The flight had some seats of its main cabin empty at departure on
+   the last day that was sold. The expected seats over those are the
+   passengers that the group displaces.
+3. The displaced passengers would pay the flight's mean fare. That sum,
+   divided by the seats that are expected to fly, is the least that the
+   group must pay for each seat. It is rounded up to a dollar.
+
+A flight with 150 seats that held 140 bookings at a mean fare of $200
+has 10 seats empty. A group of 20 is expected to fly 16, and displaces
+6 passengers. It must pay 6 times $200 over 16 seats, which is $75 a
+seat.
+
+The default accepts a quote that is the least or more. It makes a
+counter-offer when the least is no more than a quarter over the quote.
+If not, it refuses. A counter-offer asks the least, or the quote and a
+tenth of it when that is more. The group takes a counter-offer that is
+within its limit, and goes when it is not. The quarter and the tenth
+are the world's own.
+
+### The seats that come back
+
+- A group gives its names 30 days before departure, as JetBlue's page
+  has it. Until then it gives seats back at no cost, as Delta's page
+  has it. A group gives back up to 0.3 of its seats before that day.
+- After that day it gives back up to 0.1 of its seats, 1 to 14 days
+  before departure, and pays the fare for each. Delta's fee for a seat
+  under a share of the contract is not built in that form.
+- A group that would have fewer than 10 passengers left gives each
+  seat back when its names are due, as Frontier's page has it.
+
+The shares and the days are the world's own. A seat that comes back is
+on sale again from the day that it comes back. The scorecard has the
+seats that came back late on a flight that then left with seats empty
+as `too_late`: the fewer of the seats that came back late and the seats
+that were empty.
+
+A group's record has the passengers who fly, each by name, at the fare
+that was agreed. The name list has each surname of the group as 1 item
+with the group's identification and its name. The group's bookings are
+not in the flight's record of demand, so the forecast is of the
+travellers who book alone.
+
+### What the groups do to a day
+
+A test sells and flies 1 day of 4 carriers of the compiled world 2 times
+from the same seed: Alaska, Aegean, British Airways and Jetstar, with
+1,532 flights. The day is 25 December 2026. Each carrier has the default
+ladder of brands both times. The first time no group asks. The second
+time 37 groups ask, and each has its default answer. The test is
+`TestWhatTheGroupsDoToADayOnAWorld`.
+
+| Measure | No groups | Groups |
+| --- | --- | --- |
+| Seats booked in the booking windows | 262,555 | 263,130 |
+| Passengers on board | 242,475 | 242,567 |
+| Revenue | $88.62 million | $88.84 million |
+| Profit of the day | $24.09 million | $24.32 million |
+
+| Groups | Number |
+| --- | --- |
+| Asked | 37 |
+| Accepted at the quote | 28 |
+| Given a counter-offer | 8, of which 5 did not take it |
+| Refused | 1 |
+| Held seats | 31 groups, 694 seats |
+| Seats given back before the names were due | 123 |
+| Seats given back after | 35 |
+| Seats that came back too late to sell | 16 |
+| Passengers booked at departure | 536 |
+| What the groups paid | $129,299, which is $226.44 for each seat that was paid for |
+
+The profit of the day is $224,993 more with the groups. The 4 carriers
+do not gain alike. The revenue of British Airways is $329,179 more and
+that of Aegean $82,381 more. The revenue of Alaska is $112,037 less and
+that of Jetstar $77,632 less. The
+desk works out what a group displaces from the last day that was sold.
+On the day that is flown some of those flights sell more seats, and
+the group keeps off passengers who would pay more than it does.
+
+### What the groups leave out
+
+- **A group over 2 flights.** A group asks for 1 flight. It has no
+  connection and no return.
+- **A forecast of who comes.** The carrier expects 0.8 of each group.
+  It does not learn the share from its groups, and it does not overbook
+  against a group's seats.
+- **A deposit and a contract.** A group pays nothing before its names
+  are due.
+- **A brand.** A group's fare has no brand. Its passengers pay for
+  extras as the price list has them for the class.
+- **The front cabins.** A group sits in the main cabin.
+- **A trial.** A trial of the revenue management desk sells to the
+  travellers who book alone, and holds no group.
+- **A restart.** A world that starts again asks the open requests
+  again, and a seat's answers before the restart are not kept.
+
 ## Revenue management
 
 Each carrier's inventory nests its booking classes. An EMSR-b controller

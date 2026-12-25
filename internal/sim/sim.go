@@ -311,6 +311,10 @@ type Options struct {
 	// NoBrands has each carrier sell each class at its fare as filed, with
 	// no ladder of brands, until a seat sets one (internal/brand).
 	NoBrands bool
+	// Groups has groups ask each carrier for space on the flights of the
+	// next day, and hold seats in the day's booking windows when they are
+	// accepted (groups.go). It needs Fill.
+	Groups bool
 	// Refill purges and refills the day at boot even when the books already
 	// hold it: the way to change the load factor on a running world.
 	Refill bool
@@ -423,6 +427,8 @@ type Sim struct {
 	// brands says the carriers file their fares by ladders of brands.
 	brands bool
 	refill bool
+	// grp is the groups that ask the carriers for space (groups.go).
+	grp groupDesk
 	// The carriers' revenue management memory (revman.go).
 	rm     *rm.Memory
 	rmPath string
@@ -752,6 +758,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		marketedBy:      marketedIndex(m),
 		fill:            opts.Fill,
 		brands:          !opts.NoBrands,
+		grp:             groupDesk{on: opts.Groups},
 		fillWorkers:     opts.FillWorkers,
 		fillSeed:        opts.FillSeed,
 		refill:          opts.Refill,
@@ -1683,6 +1690,7 @@ func (s *Sim) fillDay(ctx context.Context) {
 	s.rev.mu.Unlock()
 	opts.Each = func(f world.Flight, r fill.Result) {
 		s.windowed(f, r)
+		s.groupSeen(f, r)
 		// A booking that was cancelled in the window has no record. The
 		// fare that the carrier kept of it is revenue of the leg.
 		s.Ledger.Keep(f.Carrier, f.Number, f.From, r.Kept)
@@ -2036,6 +2044,8 @@ func (s *Sim) FlyDay(ctx context.Context) {
 			s.burnIn(ctx)
 			s.fillDay(ctx)
 		}
+		// The groups that want space on tomorrow's flights ask today.
+		s.askGroups(ctx, s.today()+1)
 	}
 	s.rebuildInventories(ctx)
 	s.holdFor("settling what was sold before the day")
@@ -4676,6 +4686,7 @@ func (s *Sim) wrapDay(ctx context.Context) bool {
 		if filled {
 			release()
 		}
+		s.askGroups(ctx, s.today()+1)
 		s.rebuildLedger(ctx)
 		s.Settle(ctx)
 		s.Bill(ctx)

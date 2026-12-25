@@ -234,6 +234,9 @@ type Options struct {
 	// records needs the tariff to file the same ladder, because the tariff
 	// prices the records.
 	Brands func(carrier string) brand.Ladder
+	// Groups, when set, gives the groups that a carrier holds seats for on
+	// the day's flights (groups.go). It needs Tariff.
+	Groups func(carrier string) []Group
 	// pool, when set, gives a flight's travellers in place of a draw, each
 	// with the draws that are the traveller's own. A test sets it.
 	pool func(f world.Flight) []drawn
@@ -324,6 +327,12 @@ type Result struct {
 	// Brands is the passengers booked by brand, with the leg's part of
 	// what they paid, where the carrier has a ladder of brands.
 	Brands map[string]BrandSales
+	// MainSeats is the seats of the main cabin, and MainBooked the
+	// passengers booked in it at departure.
+	MainSeats, MainBooked int
+	// Groups is what the groups on the flight did. Their passengers are
+	// in Booked and their fares in Fares.
+	Groups GroupSales
 }
 
 // Plan is what a fill produced.
@@ -375,6 +384,9 @@ type Plan struct {
 	// passengers paid, where a carrier has a ladder of brands. The seats
 	// add up to the seats of Sold that were sold in a class with brands.
 	Brands map[string]BrandSales
+	// Groups is what the day's groups did. Their passengers are in Sold
+	// and their fares in Fares.
+	Groups GroupSales
 	// By is the plan carrier by carrier.
 	By map[string]Plan
 	// Network is a carrier's network prices for the day's booking
@@ -553,6 +565,7 @@ func Day(ctx context.Context, m *world.Manifest, opts Options, sink Sink) (Plan,
 		plan.Cancelled += p.Cancelled
 		plan.Kept += p.Kept
 		plan.Refunded += p.Refunded
+		plan.Groups.add(p.Groups)
 		for code, b := range p.Brands {
 			if plan.Brands == nil {
 				plan.Brands = map[string]BrandSales{}
@@ -629,6 +642,8 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	cancelRng := rand.New(rand.NewSource(opts.Seed ^ int64(h.Sum64()) ^ 0x4cf5ad432745937f))
 	// So is what a traveller needs of a brand.
 	needRng := rand.New(rand.NewSource(opts.Seed ^ int64(h.Sum64()) ^ 0x1f83d9abfb41bd6b))
+	// So are the names of a group's passengers.
+	groupRng := rand.New(rand.NewSource(opts.Seed ^ int64(h.Sum64()) ^ 0x51ed270b3c6ef372))
 	overbooks := opts.RM != nil && ((opts.Overbooks == nil && rm.Overbooks(code)) || (opts.Overbooks != nil && opts.Overbooks(code)))
 	own := &allocator{a: pnr.NewLocatorAllocator(opts.Secret(code)), next: counterBase}
 	acct := opts.Accounting(code)
@@ -1837,6 +1852,98 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		}
 		return nil, "", false
 	}
+	// The groups that hold seats on the day's flights. A group booked
+	// before the booking window opened, so its seats are held before the
+	// first traveller comes. The seats that it gives back are held until
+	// the day that they come back, as a booking that is cancelled is.
+	var groupBy []GroupSales
+	var lateBy []int
+	if opts.Groups != nil && opts.Tariff != nil {
+		groupBy, lateBy = make([]GroupSales, len(flights)), make([]int, len(flights))
+		at := map[string]int{}
+		for i, f := range flights {
+			at[f.Number+"/"+f.From] = i
+		}
+		for _, g := range opts.Groups(code) {
+			i, ok := at[g.Flight+"/"+g.From]
+			seats, has := 0, false
+			if ok {
+				seats, has = cabinsOf(i)["Y"]
+			}
+			if !ok || !has || g.Size <= 0 || g.Fare <= 0 || sold[i]["Y"]+g.Size > seats {
+				continue // no such flight, or its main cabin cannot hold the group
+			}
+			early := min(max(g.Early, 0), g.Size)
+			late := min(max(g.Late, 0), g.Size-early)
+			final := g.Size - early - late
+			c := rmOf(i, "Y")
+			frame := rm.FrameOf(g.Asked)
+			class := groupClass(c, g.Fare)
+			// take holds seats of the group. back is the days before
+			// departure at which they come back, or -1 for the seats of the
+			// passengers who fly.
+			take := func(n, back int) {
+				if n <= 0 {
+					return
+				}
+				h := hold{at: back, comp: "Y", party: n, frame: frame, nest: -1}
+				if c != nil {
+					h.nest = c.hold(frame, class, n, -1)
+				}
+				sold[i]["Y"] += n
+				assigned[i] += n
+				if back < 0 {
+					return
+				}
+				p := pending[i]
+				k := sort.Search(len(p), func(k int) bool { return p[k].at >= back })
+				p = append(p, hold{})
+				copy(p[k+1:], p[k:])
+				p[k] = h
+				pending[i] = p
+			}
+			take(final, -1)
+			take(early, g.Due)
+			take(late, g.LateAt)
+			// The passengers who fly pay the group's fare, and the group
+			// pays for each seat that it gives back after its names are
+			// due. A seat given back before that costs it nothing.
+			paid, fee := g.Fare*int64(final), g.Fare*int64(late)
+			plan.Sold += final
+			plan.Fares += paid + fee
+			plan.Kept += fee
+			plan.Classes[class] += final
+			keptBy[i] += float64(fee)
+			if legFares != nil {
+				legFares[i] += float64(paid + fee)
+				if legClasses[i] == nil {
+					legClasses[i] = map[string]int{}
+				}
+				legClasses[i][class] += final
+			}
+			did := GroupSales{Groups: 1, Seats: g.Size, Early: early, Late: late, Passengers: final, Fares: paid + fee}
+			groupBy[i].add(did)
+			plan.Groups.add(did)
+			lateBy[i] += late
+			if final == 0 {
+				continue
+			}
+			if opts.Dry {
+				plan.Records++
+				plan.Passengers += final
+				continue
+			}
+			rec := groupRecord(groupRng, code, acct, flights[i], g, final, class, opts, own, &ticketSeq)
+			plan.Records++
+			plan.Passengers += len(rec.Passengers)
+			batch = append(batch, rec)
+			if len(batch) >= opts.Batch {
+				if err := flush(); err != nil {
+					return plan, err
+				}
+			}
+		}
+	}
 	for i, f := range flights {
 		if opts.Tariff != nil {
 			// The market: the pool buys in booking order until the flight
@@ -1998,6 +2105,17 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				spoiled += d.Spoiled()
 				r.Seats, r.Limit, r.Booked = r.Seats+seats, r.Limit+d.Authorized, r.Booked+d.Booked
 				r.NoShows, r.Boarded = r.NoShows+d.Booked-d.ShowUps(), r.Boarded+d.Boarded()
+				if comp == "Y" {
+					r.MainSeats, r.MainBooked = seats, d.Booked
+				}
+			}
+			if groupBy != nil && lateBy[i] > 0 {
+				// The seats that a group gave back late and that left
+				// empty: the main cabin's seats with no booking, up to the
+				// seats that came back late.
+				late := min(lateBy[i], max(cab["Y"]-sold[i]["Y"], 0))
+				groupBy[i].TooLate = late
+				plan.Groups.TooLate += late
 			}
 			moved := min(short, empty)
 			plan.Boarded += moved
@@ -2010,6 +2128,9 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				r.Cancelled, r.Kept = dropped[i], int64(math.Round(keptBy[i]))
 				if legBrands != nil {
 					r.Brands = legBrands[i]
+				}
+				if groupBy != nil {
+					r.Groups = groupBy[i]
 				}
 				opts.Each(flights[i], r)
 			}

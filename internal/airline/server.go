@@ -237,6 +237,32 @@ type Sales struct {
 	// each brand on each leg, and what the legs earn of their fares, in
 	// cents. It is of every flight of the day, flown or not.
 	Brands map[string]BrandSales `json:"brands,omitempty"`
+	// Groups is the day's groups, in a world where groups ask for space.
+	Groups *GroupSales `json:"groups,omitempty"`
+}
+
+// GroupSales is a carrier's groups of the day. Asked is the groups that
+// asked for space, and Accepted, Countered and Refused the carrier's
+// answers. Declined is the groups that did not take a counter-offer.
+// Groups is the groups that held seats, and Seats the seats that they
+// held. Early is the seats that they gave back before their names were
+// due, Late those given back after, and TooLate the late seats that left
+// empty. Passengers is the group passengers booked at departure. Fares
+// is what the groups paid, in cents: the fares of those passengers and
+// the fares of the seats given back late.
+type GroupSales struct {
+	Asked      int   `json:"asked"`
+	Accepted   int   `json:"accepted"`
+	Countered  int   `json:"countered"`
+	Refused    int   `json:"refused"`
+	Declined   int   `json:"declined"`
+	Groups     int   `json:"groups"`
+	Seats      int   `json:"seats"`
+	Early      int   `json:"given_back_early"`
+	Late       int   `json:"given_back_late"`
+	TooLate    int   `json:"too_late"`
+	Passengers int   `json:"passengers"`
+	Fares      int64 `json:"fares"`
 }
 
 // BrandSales is the bookings of 1 brand.

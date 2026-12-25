@@ -1183,6 +1183,7 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 		return nil, wireDate, err
 	}
 	items := map[string]nameItem{}
+	var groups []*pnr.PNR
 	// The brand of each booking on the leg, for what its passengers pay
 	// for at the airport (ground.go, sellExtras).
 	brandOf := map[string]string{}
@@ -1222,6 +1223,13 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 			}
 		}
 		if !onLeg {
+			continue
+		}
+		if r.Group != nil {
+			// A group's passengers have surnames of their own. Each
+			// surname is 1 item, and each item has the group's
+			// identification and its name.
+			groups = append(groups, r)
 			continue
 		}
 		n := pnl.Name{
@@ -1273,7 +1281,92 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 		}
 		items[r.RecordLocator+"/"+n.Surname] = nameItem{name: n, class: class}
 	}
+	// The groups of the flight, in the order of their locators: the first
+	// is group A on the list, the second B.
+	sort.Slice(groups, func(i, j int) bool { return groups[i].RecordLocator < groups[j].RecordLocator })
+	for k, r := range groups {
+		class, leg := "Y", 0
+		for _, sg := range r.Segments {
+			if sg.Carrier == f.Carrier && sg.FlightNum == f.Number && (sg.Board == "" || sg.Board == f.From) &&
+				(sg.Status == "" || rescode.ActionCode(sg.Status).Confirmed()) {
+				leg = sg.Ref
+				if sg.Class != "" {
+					class = sg.Class
+				}
+			}
+		}
+		for surname, n := range groupItems(r, groupLetters(k), legTickets(r, leg)) {
+			items[r.RecordLocator+"/"+surname] = nameItem{name: n, class: class}
+		}
+	}
 	return items, wireDate, nil
+}
+
+// groupLetters is the party or group identification of the nth group of
+// a name list, from 0: A to Z, and then AA to ZZ.
+func groupLetters(n int) string {
+	if n < 26 {
+		return string(rune('A' + n))
+	}
+	n -= 26
+	return string(rune('A'+(n/26)%26)) + string(rune('A'+n%26))
+}
+
+// groupItems is the name items of a group record, by surname. The
+// passengers of 1 surname are 1 item. Each item has the group's
+// identification, which is the letters and the seats of the whole group,
+// the record locator, and the group's name with a slash for each space.
+// A service request or a ticket of 1 passenger is on that passenger's
+// item. The first item has the requests of the whole group.
+func groupItems(r *pnr.PNR, letters string, tickets []legTicket) map[string]pnl.Name {
+	out := map[string]pnl.Name{}
+	var order []string
+	in := map[int]string{}
+	nameOf := map[int]string{}
+	for _, p := range r.Passengers {
+		n, ok := out[p.Surname]
+		if !ok {
+			order = append(order, p.Surname)
+			n = pnl.Name{Surname: p.Surname, Group: letters, GroupSeats: r.Group.Size}
+			if r.RecordLocator != "" {
+				n.Elements = append(n.Elements, ".L/"+r.RecordLocator)
+			}
+			if r.Group.Name != "" {
+				n.Elements = append(n.Elements, ".C/"+strings.ReplaceAll(r.Group.Name, " ", "/"))
+			}
+		}
+		n.Givens = append(n.Givens, p.Given+p.Title)
+		n.Party = len(n.Givens)
+		out[p.Surname] = n
+		in[p.Ref], nameOf[p.Ref] = p.Surname, p.Surname+"/"+p.Given+p.Title
+	}
+	if len(order) == 0 {
+		return out
+	}
+	add := func(surname, el string, pax int) {
+		n := out[surname]
+		if who, ok := nameOf[pax]; ok && n.Party > 1 {
+			el += " " + who
+		}
+		n.Elements = append(n.Elements, el)
+		out[surname] = n
+	}
+	for _, ssr := range r.SSRs {
+		if ssr.Code == "" || ssr.Sensitive || pnr.IsContactSSR(ssr.Code) || ssr.Code == "TKNE" {
+			continue
+		}
+		surname, ok := in[ssr.PaxRef]
+		if !ok {
+			surname = order[0]
+		}
+		add(surname, fmt.Sprintf(".R/%s HK%d", ssr.Code, max(1, ssr.Count)), ssr.PaxRef)
+	}
+	for _, tk := range tickets {
+		if surname, ok := in[tk.pax]; ok {
+			add(surname, ".R/TKNE HK1 "+tk.number, tk.pax)
+		}
+	}
+	return out
 }
 
 // brandKey names a leg of the day for the table of the bookings' brands.

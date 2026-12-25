@@ -237,3 +237,77 @@ func TestWhatTheBrandsDoToADayOnAWorld(t *testing.T) {
 	}
 	t.Logf("the profit of the day with the ladders is $%.0f more than with none", usd(after.sum(func(sc airline.Scorecard) int64 { return sc.Profit })-before.sum(func(sc airline.Scorecard) int64 { return sc.Profit })))
 }
+
+// What the groups do to a day, on a world file. Run it with
+// WHOLESKY_WORLD=world.json and -v. WHOLESKY_CARRIERS names the carriers
+// of the world file to fly, and is AS, A3, BA and JQ when it is not set.
+// The figures are in docs/business.md.
+//
+// The day is sold and flown 2 times from the same seed: with no groups,
+// and with the groups that ask each carrier, each answered with its
+// default. It is a measurement, and it holds the day to its laws. A day
+// with no groups has none on its scorecards. On a day with groups each
+// request has 1 answer, the groups that hold seats are those accepted
+// and those that took a counter-offer, the passengers who fly are the
+// seats held less the seats given back, and no more seats came back too
+// late than came back late.
+func TestWhatTheGroupsDoToADayOnAWorld(t *testing.T) {
+	path := os.Getenv("WHOLESKY_WORLD")
+	if path == "" {
+		t.Skip("WHOLESKY_WORLD names the world file to measure")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	codes := []string{"AS", "A3", "BA", "JQ"}
+	if v := os.Getenv("WHOLESKY_CARRIERS"); v != "" {
+		codes = strings.Split(v, ",")
+	}
+	usd := func(cents int64) float64 { return float64(cents) / 100 }
+	before := flyCommercialDay(t, raw, codes, Options{}, nil)
+	after := flyCommercialDay(t, raw, codes, Options{Groups: true}, nil)
+	for _, run := range []struct {
+		name string
+		d    commercialDay
+	}{{"no groups", before}, {"groups", after}} {
+		d := run.d
+		var booked int64
+		for _, desk := range d.desk {
+			if desk.Window != nil {
+				booked += int64(desk.Window.Booked)
+			}
+		}
+		t.Logf("%s: %d flights, %d booked in the windows, %d on board, revenue $%.0f, profit of the day $%.0f, in %s", run.name, d.flights, booked, d.boarded,
+			usd(d.sum(func(sc airline.Scorecard) int64 { return sc.Revenue })), usd(d.sum(func(sc airline.Scorecard) int64 { return sc.Profit })), d.took.Round(time.Second))
+		var all airline.GroupSales
+		for _, code := range codes {
+			sc := d.score[code]
+			g := sc.Sales.Groups
+			if run.name == "no groups" {
+				if g != nil || d.desk[code].Groups != nil {
+					t.Errorf("%s has groups on a day with none: %+v", code, g)
+				}
+				t.Logf("    %s: %d passengers on %d seats (%.3f), revenue $%.0f, profit $%.0f", code, sc.Passengers, sc.Seats, sc.LoadFactor, usd(sc.Revenue), usd(sc.Profit))
+				continue
+			}
+			if g == nil {
+				t.Errorf("%s has no groups on its scorecard", code)
+				continue
+			}
+			t.Logf("    %s: %d passengers on %d seats (%.3f), revenue $%.0f, profit $%.0f; groups: %d asked, %d accepted, %d countered (%d did not take it), %d refused; %d hold %d seats, %d given back early, %d late, %d too late; %d passengers for $%.0f",
+				code, sc.Passengers, sc.Seats, sc.LoadFactor, usd(sc.Revenue), usd(sc.Profit), g.Asked, g.Accepted, g.Countered, g.Declined, g.Refused, g.Groups, g.Seats, g.Early, g.Late, g.TooLate, g.Passengers, usd(g.Fares))
+			if g.Asked != g.Accepted+g.Countered+g.Refused || g.Groups != g.Accepted+g.Countered-g.Declined || g.Passengers != g.Seats-g.Early-g.Late || g.TooLate > g.Late {
+				t.Errorf("%s: the groups do not add up: %+v", code, g)
+			}
+			all.Asked, all.Accepted, all.Countered, all.Refused, all.Declined = all.Asked+g.Asked, all.Accepted+g.Accepted, all.Countered+g.Countered, all.Refused+g.Refused, all.Declined+g.Declined
+			all.Groups, all.Seats, all.Early, all.Late, all.TooLate = all.Groups+g.Groups, all.Seats+g.Seats, all.Early+g.Early, all.Late+g.Late, all.TooLate+g.TooLate
+			all.Passengers, all.Fares = all.Passengers+g.Passengers, all.Fares+g.Fares
+		}
+		if run.name == "groups" {
+			t.Logf("    all: %d asked, %d accepted, %d countered (%d did not take it), %d refused; %d groups hold %d seats, %d given back early, %d late, %d too late; %d passengers for $%.0f, $%.2f a seat that was paid for",
+				all.Asked, all.Accepted, all.Countered, all.Declined, all.Refused, all.Groups, all.Seats, all.Early, all.Late, all.TooLate, all.Passengers, usd(all.Fares), usd(all.Fares)/float64(max(all.Passengers+all.Late, 1)))
+		}
+	}
+	t.Logf("the profit of the day with the groups is $%.0f more than with none", usd(after.sum(func(sc airline.Scorecard) int64 { return sc.Profit })-before.sum(func(sc airline.Scorecard) int64 { return sc.Profit })))
+}

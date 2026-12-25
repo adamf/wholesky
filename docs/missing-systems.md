@@ -330,6 +330,14 @@ The `brand` lever sets a step of the ladder. ATPCO's record layouts for
 branded fares were not read and are not built. A teletype sell carries
 no brand.
 
+**Groups.** Done (jetway `pkg/pnr`, `pkg/gateway`, `pkg/pnl`, `pkg/dcs`,
+`pkg/padis`, wholesky `internal/groups`). A group of 10 or more asks a
+carrier for seats on a flight at a price for each seat. The seat that
+holds pricing accepts, makes a counter-offer or refuses. An accepted
+group holds its seats, gives its names 30 days before departure, and
+gives some seats back. A group on another carrier's flight is not
+built: the AIRIMP element for a group's name was not read.
+
 **Direct channels and loyalty.** These are the carrier's own website and
 app, and its loyalty programme with accrual, redemption and tiers. They
 also include the customer identity that ties bookings across records.
