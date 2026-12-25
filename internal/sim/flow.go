@@ -366,7 +366,9 @@ func (s *Sim) advise(ctx context.Context, pos int) {
 			case fate.Cancelled:
 			case fate.Program != "" && fate.Regulation == pr.Name:
 				go s.askEDCT(context.WithoutCancel(ctx), f, fate)
-			case pr.Kind == dayplan.KindReroute && row.Route > 0:
+			case row.Route > 0:
+				// The desk is asked about a required reroute, and not about
+				// a route out of an airspace flow program that it chose.
 				go s.askRoute(context.WithoutCancel(ctx), f)
 			}
 		}
