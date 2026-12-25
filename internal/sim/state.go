@@ -55,6 +55,9 @@ type worldState struct {
 	// Run is the run in progress and Runs the runs before it.
 	Run  *PlayRun   `json:"run,omitempty"`
 	Runs []*PlayRun `json:"runs,omitempty"`
+	// Members is what the members of each carrier's frequent flyer
+	// programme remember of the award seats that they found (loyalty.go).
+	Members map[string]savedMembers `json:"members,omitempty"`
 }
 
 type savedFares struct {
@@ -310,6 +313,7 @@ func (s *Sim) snapshot() worldState {
 	}
 	st.Runs = append([]*PlayRun(nil), s.runs.past...)
 	s.runs.mu.Unlock()
+	st.Members = s.membersNow()
 	return st
 }
 
@@ -459,6 +463,7 @@ func (s *Sim) restoreState(ctx context.Context) {
 	s.runs.mu.Lock()
 	s.runs.now, s.runs.past = st.Run, st.Runs
 	s.runs.mu.Unlock()
+	s.loadMembers(st.Members)
 	if s.commerce != nil && len(st.Policies) > 0 {
 		s.commerce.mu.Lock()
 		for code, p := range st.Policies {

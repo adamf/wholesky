@@ -1,6 +1,7 @@
 package loyalty
 
 import (
+	"math"
 	"reflect"
 	"sort"
 	"testing"
@@ -147,9 +148,11 @@ func TestTheSalesOfAProgrammeAddUp(t *testing.T) {
 	if !all.Empty() {
 		t.Error("a count of nothing is not empty")
 	}
-	all.Add(Sales{Members: map[string]int{"member": 3, "gold": 1}, Earned: 4000, Deferred: 3320, Awards: 1, Spent: 18300, AwardRevenue: 15189, Refused: 2, Upgrades: 1})
-	all.Add(Sales{Members: map[string]int{"member": 2}, Earned: 1000, Deferred: 830, Upgrades: 2})
-	want := Sales{Members: map[string]int{"member": 5, "gold": 1}, Earned: 5000, Deferred: 4150, Awards: 1, Spent: 18300, AwardRevenue: 15189, Refused: 2, Upgrades: 3}
+	all.Add(Sales{Members: map[string]int{"member": 3, "gold": 1}, Earned: 4000, Deferred: 3320, Awards: 1, Spent: 18300, AwardRevenue: 15189, Wanted: 3, Refused: 2, Upgrades: 1,
+		Pulled: 1, Travel: 86700, PartnerCash: 44217, PartnerRevenue: 22109, PartnerDeferred: 22108})
+	all.Add(Sales{Members: map[string]int{"member": 2}, Earned: 1000, Deferred: 830, Wanted: 1, Upgrades: 2, Pulled: 2, Travel: 13300, PartnerCash: 783, PartnerRevenue: 392, PartnerDeferred: 391})
+	want := Sales{Members: map[string]int{"member": 5, "gold": 1}, Earned: 5000, Deferred: 4150, Awards: 1, Spent: 18300, AwardRevenue: 15189, Wanted: 4, Refused: 2, Upgrades: 3,
+		Pulled: 3, Travel: 100000, PartnerCash: 45000, PartnerRevenue: 22501, PartnerDeferred: 22499}
 	if !reflect.DeepEqual(all, want) || all.Empty() {
 		t.Errorf("the sum is %+v, want %+v", all, want)
 	}
@@ -157,5 +160,164 @@ func TestTheSalesOfAProgrammeAddUp(t *testing.T) {
 		if one.Empty() {
 			t.Errorf("%+v is empty", one)
 		}
+	}
+}
+
+// What the miles of a fare are worth to a member, worked by hand. A mile
+// is worth 1 cent to a member who can spend it, times the share of the
+// members' award wishes that were met.
+//
+//   - A member with no standing earns 1,000 miles on 200.00. With each
+//     wish met they are worth 10.00. With 3 wishes in 4 met they are
+//     worth 7.50.
+//   - Silver earns 1,400. With 1 wish in 2 met they are worth 7.00.
+//   - Gold on a flexible brand earns 2,240. With 1 wish in 4 met they
+//     are worth 5.60.
+//   - A basic brand earns nothing, so it is worth nothing to Platinum.
+//   - With no wish met the miles are worth nothing.
+//   - A memory over 1 is 1, and one under 0 is 0.
+//   - 617 miles at 0.75 are 462.75 cents, and so 463.
+//   - 1,140 miles on 228.00 at 0.5 are 5.70.
+func TestWhatTheMilesAreWorthToAMember(t *testing.T) {
+	for _, c := range []struct {
+		fare  int64
+		tier  Tier
+		brand float64
+		found float64
+		want  int64
+	}{
+		{20000, Member, 1, 1, 1000}, {20000, Member, 1, 0.75, 750}, {20000, Silver, 1, 0.5, 700}, {20000, Gold, 1.4, 0.25, 560},
+		{20000, Platinum, 0, 1, 0}, {20000, Member, 1, 0, 0}, {20000, Member, 1, 1.5, 1000}, {20000, Member, 1, -0.5, 0},
+		{12345, Member, 1, 0.75, 463}, {22800, Member, 1, 0.5, 570},
+	} {
+		if got := Worth(c.fare, c.tier, c.brand, c.found); got != c.want {
+			t.Errorf("the miles of %d cents are worth %d cents to a %s member on a brand of %.1f with %.2f of the wishes met, want %d", c.fare, got, c.tier, c.brand, c.found, c.want)
+		}
+	}
+}
+
+// What the members remember, worked by hand. The memory moves 1 part in
+// 3 of the way to the day's share of award wishes that were met.
+//
+//   - From 0.75, a day with 6 wishes in 10 met: 0.75 - 0.15 / 3 = 0.70.
+//   - From 0.75, a day with none of 10 met: 0.50. The next such day:
+//     0.3333. After 4 such days: 0.75 x 16 / 81 = 0.1481.
+//   - A day on which no member wanted an award leaves 0.40 at 0.40.
+//   - 9 refused of 5 is 5 of 5: from 0.60 to 0.40. Fewer than none
+//     refused is none: from 0.40 to 0.60.
+//   - From nothing, a day with each of 8 met: 0.3333.
+func TestWhatTheMembersRemember(t *testing.T) {
+	for _, c := range []struct {
+		found           float64
+		wanted, refused int
+		want            float64
+	}{
+		{0.75, 10, 4, 0.70}, {0.75, 10, 10, 0.50}, {0.50, 10, 10, 1.0 / 3}, {0.40, 0, 0, 0.40}, {0.40, 0, 3, 0.40}, {0.40, -2, 0, 0.40},
+		{0.60, 5, 9, 0.40}, {0.40, 5, -2, 0.60}, {0, 8, 0, 1.0 / 3},
+	} {
+		// The test is written so that a memory that is no number fails.
+		if got := Remember(c.found, c.wanted, c.refused); !(math.Abs(got-c.want) <= 1e-9) {
+			t.Errorf("from %.4f, a day with %d wishes and %d refused leaves %.4f, want %.4f", c.found, c.wanted, c.refused, got, c.want)
+		}
+	}
+	found := FoundAtStart
+	for day := 0; day < 4; day++ {
+		found = Remember(found, 7, 7)
+	}
+	if math.Abs(found-0.75*16/81) > 1e-9 || FoundAtStart != 0.75 || MemoryDays != 3 {
+		t.Errorf("after 4 days with no award seat the members remember %.4f, want 0.1481", found)
+	}
+}
+
+// What the partners pay, worked by hand. The partners pay 85 cents for
+// each dollar of the members' own travel, times the share of the award
+// wishes that the members found met. A half of the cash is revenue at
+// once, and the other part is deferred.
+//
+//   - Travel of 1,000.00 with 1 wish in 2 met: 425.00 of cash, 212.50
+//     at once and 212.50 deferred.
+//   - Travel of 867.00 with 6 wishes in 10 met: 867 x 0.85 x 0.6 =
+//     442.17. A half is 221.085: 221.09 at once, and 221.08 deferred.
+//   - Travel of 123.45 with 1 in 2: 52.46625, and so 52.47. A half is
+//     26.235: 26.24 at once and 26.23 deferred.
+//   - With no wish met the partners buy nothing. Travel under nothing is
+//     nothing. A memory over 1 is 1: 850.00 for 1,000.00.
+func TestWhatThePartnersPay(t *testing.T) {
+	for _, c := range []struct {
+		travel              int64
+		found               float64
+		cash, now, deferred int64
+	}{
+		{100000, 0.5, 42500, 21250, 21250}, {86700, 0.6, 44217, 22109, 22108}, {12345, 0.5, 5247, 2624, 2623},
+		{100000, 0, 0, 0, 0}, {-500, 1, 0, 0, 0}, {100000, 2, 85000, 42500, 42500}, {100000, -1, 0, 0, 0},
+	} {
+		cash, now, deferred := Partners(c.travel, c.found)
+		if cash != c.cash || now != c.now || deferred != c.deferred {
+			t.Errorf("for travel of %d cents with %.2f of the wishes met the partners pay %d, %d at once and %d deferred; want %d, %d and %d", c.travel, c.found, cash, now, deferred, c.cash, c.now, c.deferred)
+		}
+	}
+	day := Sales{Travel: 86700, Earned: 5}
+	day.Sell(0.6)
+	if want := (Sales{Travel: 86700, Earned: 5, PartnerCash: 44217, PartnerRevenue: 22109, PartnerDeferred: 22108}); !reflect.DeepEqual(day, want) {
+		t.Errorf("the day's miles sold are %+v, want %+v", day, want)
+	}
+}
+
+// The members whom a programme brings, worked by hand and counted. The
+// chance that 1 more member shops the carrier beside a member is 2 times
+// the part of a fare that the miles are worth.
+//
+//   - No standing, 3 wishes in 4 met: 2 x 5 x 0.01 x 0.75 = 0.075.
+//   - Platinum, the same: 2 x 9 x 0.01 x 0.75 = 0.135.
+//   - Silver with each wish met: 0.14. Gold with 1 in 2: 0.08.
+//   - With no wish met the chance is nothing, and a memory over 1 is 1.
+//
+// Of 100,000 members on leisure about 92 in 100 have no standing, so at
+// 0.75 about 7.7 in 100 bring a member. The member who is brought is
+// another member, of the same tier, and is a member on leisure and so on
+// business too. A member who brings one at 0.5 brings the same one at
+// 0.75, and none brings one at 0.
+func TestTheMembersThatAProgrammeBrings(t *testing.T) {
+	for _, c := range []struct {
+		tier  Tier
+		found float64
+		want  float64
+	}{{Member, 0.75, 0.075}, {Platinum, 0.75, 0.135}, {Silver, 1, 0.14}, {Gold, 0.5, 0.08}, {Gold, 0, 0}, {Member, 2, 0.10}, {Member, -1, 0}} {
+		if got := PullChance(c.tier, c.found); math.Abs(got-c.want) > 1e-9 {
+			t.Errorf("a %s member brings another with the chance %.4f at %.2f, want %.4f", c.tier, got, c.found, c.want)
+		}
+	}
+	members, brought, atHalf, standing := 0, 0, 0, 0
+	for i := uint64(1); members < 100000; i++ {
+		of := i*0x9e3779b97f4a7c15 + 7
+		if !IsMember(of, false) {
+			continue
+		}
+		members++
+		if _, ok := Pulled("UA", of, 0); ok {
+			t.Fatalf("member %d brings a member when no award wish was met", of)
+		}
+		more, ok := Pulled("UA", of, 0.75)
+		half, okHalf := Pulled("UA", of, 0.5)
+		if okHalf {
+			atHalf++
+			if !ok || half != more {
+				t.Fatalf("member %d brings %d at 0.5 and %d (%v) at 0.75", of, half, more, ok)
+			}
+		}
+		if !ok {
+			continue
+		}
+		brought++
+		tier := TierOf(Number("UA", of))
+		if more == of || !IsMember(more, false) || !IsMember(more, true) || TierOf(Number("UA", more)) != tier {
+			t.Fatalf("member %d, %s, brings %d, who is a member: %v, and %s", of, tier, more, IsMember(more, false), TierOf(Number("UA", more)))
+		}
+		if tier != Member {
+			standing++
+		}
+	}
+	if brought < 7200 || brought > 8200 || atHalf < 4700 || atHalf > 5600 || standing < 600 || standing > 1100 {
+		t.Errorf("of 100,000 members %d bring a member at 0.75 and %d at 0.5, and %d of those brought at 0.75 have standing; want about 7,700, 5,150 and 830", brought, atHalf, standing)
 	}
 }

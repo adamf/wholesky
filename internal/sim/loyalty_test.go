@@ -4,10 +4,14 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
+	"math"
+	"math/rand"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"path/filepath"
 	"strings"
 	"testing"
@@ -17,9 +21,13 @@ import (
 	"github.com/adamf/jetway/pkg/pnr"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/distribution"
 	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/loyalty"
+	"github.com/adamf/wholesky/internal/market"
+	"github.com/adamf/wholesky/internal/partners"
 	"github.com/adamf/wholesky/internal/rm"
+	"github.com/adamf/wholesky/internal/world"
 )
 
 // The frequent flyer programme, from the lever to the books. Every
@@ -40,6 +48,19 @@ import (
 // A seat sets the award seats with the lever, closes them, and puts the
 // default back. A plan carries them, a trial tries them, and a world
 // that starts again has them.
+//
+// The desk has what the programme earns too. found is what the members
+// remember of the award seats: after the day it is the memory from before
+// the day, moved 1 part in 3 of the way to the day's share of award
+// wishes that were met. The partners' cash is 85 cents for each dollar of
+// the members' travel, times the memory that the day was sold with, and
+// its 2 parts add up to it. The programme brought some of the members.
+// The scorecard's revenue has the part of the cash that is revenue of the
+// day. A trial's net has the programme's day, each arm's first day is
+// sold with what the members remember now, and an arm with no award seat
+// loses that memory day by day. With the award seats closed for 3 days
+// the members remember 8 parts in 27 of what they did, and the programme
+// brings fewer members. A world that starts again has the memory.
 func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world and fills 3 days")
@@ -53,6 +74,11 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 	}
 	defer s.Stop()
 	s.burnIn(ctx)
+	// What each carrier's members remember before the day is sold.
+	before := map[string]float64{}
+	for c := range s.Tenants {
+		before[c] = s.foundOf(c)
+	}
 	s.fillDay(ctx)
 	s.rebuildInventories(ctx)
 	s.clock.Sync(time.Now(), 0, s.clock.Warp())
@@ -62,6 +88,9 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 			code = c
 		}
 	}
+	// A leg's figures are in whole cents, so a day's sum is within half a
+	// cent for each flight of what the day's totals give.
+	legs := int64(len(s.Flights[code]))
 	mux := http.NewServeMux()
 	s.airlineSrv.Routes(mux)
 	_, token, err := s.Airline.Take(code, "an analyst")
@@ -139,6 +168,20 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 	if d.Window == nil || d.Window.Loyalty == nil || d.Window.Loyalty.Earned != today.Earned || d.Window.Loyalty.Awards != today.Awards {
 		t.Errorf("the day's booking windows have the programme as %+v", d.Window.Loyalty)
 	}
+	// What the programme earns. The members remember the day.
+	if want := loyalty.Remember(before[code], today.Wanted, today.Refused); math.Abs(l.Found-want) > 1e-9 || today.Wanted <= today.Refused || today.Refused <= 0 || before[code] == loyalty.FoundAtStart {
+		t.Errorf("the members remember %.6f after a day with %d award wishes and %d refused, from %.6f; want %.6f", l.Found, today.Wanted, today.Refused, before[code], want)
+	}
+	cash, _, _ := loyalty.Partners(today.Travel, before[code])
+	if d := today.PartnerCash - cash; d < -legs || d > legs || cash <= 0 || today.PartnerCash != today.PartnerRevenue+today.PartnerDeferred || today.PartnerRevenue < today.PartnerDeferred || today.PartnerRevenue-today.PartnerDeferred > legs {
+		t.Errorf("the partners paid %d cents, %d at once and %d deferred, for travel of %d at a memory of %.4f; want about %d and its 2 halves", today.PartnerCash, today.PartnerRevenue, today.PartnerDeferred, today.Travel, before[code], cash)
+	}
+	if today.Pulled <= 0 || today.Pulled*4 >= members {
+		t.Errorf("the programme brought %d of the %d members booked", today.Pulled, members)
+	}
+	if w := d.Window.Loyalty; w.PartnerCash != today.PartnerCash || w.PartnerRevenue != today.PartnerRevenue || w.PartnerDeferred != today.PartnerDeferred || w.Wanted != today.Wanted || w.Pulled != today.Pulled || w.Travel != today.Travel {
+		t.Errorf("the day's booking windows have what the programme earns as %+v; the desk has %+v", w, today)
+	}
 	// The members are 25 in 100 of the travellers on leisure and 65 in
 	// 100 of those on business, and 30 in 100 of them want an award.
 	if share := float64(members) / float64(d.Window.Booked); share < 0.15 || share > 0.55 {
@@ -202,6 +245,9 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 	if got := sc.Costs[costMiles]; got != today.Deferred {
 		t.Errorf("the scorecard charges %d cents for the miles earned at the end of the day; want %d", got, today.Deferred)
 	}
+	if got := sc.Sales.Loyalty; got.PartnerCash != today.PartnerCash || got.PartnerRevenue != today.PartnerRevenue || got.PartnerDeferred != today.PartnerDeferred || got.Pulled != today.Pulled || got.Wanted != today.Wanted {
+		t.Errorf("the scorecard has what the programme earns as %+v; the desk has %+v", got, today)
+	}
 	if early := (seatWorld{s}).scoreAt(code, 1); early.Costs[costMiles] >= today.Deferred {
 		t.Errorf("at 00:01 the scorecard charges %d cents for the miles earned, as much as at the end of the day", early.Costs[costMiles])
 	}
@@ -247,6 +293,20 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 	if got := again.awardsFor()(code); got != 20 {
 		t.Errorf("after a restart the carrier opens %d in 100 seats to awards, want 20", got)
 	}
+	// It has what the members remember, and the day that they remember:
+	// the day sold again moves nothing, and the next day does.
+	none := fill.Plan{By: map[string]fill.Plan{code: {Loyalty: loyalty.Sales{Wanted: 10, Refused: 10}}}}
+	if got := again.foundOf(code); got != l.Found {
+		t.Errorf("after a restart the members remember %.6f, want %.6f", got, l.Found)
+	}
+	// The second world writes no state: the file is the first world's.
+	again.state = nil
+	if again.remember(s.today(), none); again.foundOf(code) != l.Found {
+		t.Errorf("after a restart the day sold again moved the members' memory to %.6f", again.foundOf(code))
+	}
+	if again.remember(s.today()+1, none); math.Abs(again.foundOf(code)-l.Found*2/3) > 1e-9 {
+		t.Errorf("after a restart the next day moved the members' memory to %.6f, want %.6f", again.foundOf(code), l.Found*2/3)
+	}
 	if c, text := act(map[string]any{"kind": "awards", "status": "closed"}); c != 200 || !strings.Contains(text, "0 in 100 seats") {
 		t.Fatalf("closing the award seats: %d %q", c, text)
 	}
@@ -275,6 +335,66 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 	if got := desk().Loyalty.AwardSeats; got != loyalty.AwardSeats {
 		t.Errorf("a trial changed the award seats to %d", got)
 	}
+	// The trial's net has the programme's day: the fares, less each denied
+	// boarding at its cost, with the revenue of the award seats and of the
+	// partners' miles, less what the miles earned are in the accounts.
+	net := func(w RevWindow) float64 {
+		n := float64(w.Fares)
+		if w.Booked > 0 {
+			n -= rm.DeniedCost * float64(w.Fares) / float64(w.Booked) * float64(w.Denied)
+		}
+		return n + float64(w.Loyalty.AwardRevenue+w.Loyalty.PartnerRevenue-w.Loyalty.Deferred)
+	}
+	if got, want := trial.Net.Mean, net(trial.Trial)-net(trial.InForce); math.Abs(got-want) > 1 || trial.Net.Mean == trial.Fares.Mean {
+		t.Errorf("the trial's net is %.0f cents a day and its fares %.0f; want a net of %.0f", got, trial.Fares.Mean, want)
+	}
+	// Each arm's first day is sold with what the members remember now.
+	now := desk().Loyalty.Found
+	for name, w := range map[string]RevWindow{"in force": trial.InForce, "tried": trial.Trial} {
+		cash, _, _ := loyalty.Partners(w.Loyalty.Travel, now)
+		if d := w.Loyalty.PartnerCash - cash; d < -legs || d > legs || cash <= 0 {
+			t.Errorf("the arm %s: the partners paid %d cents for travel of %d at a memory of %.4f; want about %d", name, w.Loyalty.PartnerCash, w.Loyalty.Travel, now, cash)
+		}
+	}
+	if !strings.Contains(trial.Note, "Each arm's members remember the award seats that they found on the arm's own days") {
+		t.Errorf("the trial's note does not say what the members remember: %s", trial.Note)
+	}
+	// The arms' windows have the award wishes and the 2 parts of the
+	// partners' cash: each wish of the arm with no award seat is refused.
+	if w := trial.Trial.Loyalty; w.Wanted <= 0 || w.Wanted != w.Refused || w.PartnerDeferred <= 0 || w.PartnerCash != w.PartnerRevenue+w.PartnerDeferred {
+		t.Errorf("the arm with no award seat has %d wishes and %d refused, and the partners' cash of %d as %d and %d", w.Wanted, w.Refused, w.PartnerCash, w.PartnerRevenue, w.PartnerDeferred)
+	}
+	if w := trial.InForce.Loyalty; w.Wanted <= w.Refused || w.PartnerCash != w.PartnerRevenue+w.PartnerDeferred {
+		t.Errorf("the arm in force has %d wishes and %d refused, and the partners' cash of %d as %d and %d", w.Wanted, w.Refused, w.PartnerCash, w.PartnerRevenue, w.PartnerDeferred)
+	}
+	// Over 3 days the arm with no award seat is sold with a memory that
+	// falls by 1 part in 3 a day: 1, 2/3 and 4/9 of what it was, which is
+	// 0.70 on average. Its partners pay under 0.8 of what they pay at the
+	// memory of now, and the programme brings it fewer members than it
+	// brings the arm in force.
+	var long RevTrial
+	if c, body := call("POST", "/carrier/"+code+"/rm/whatif", map[string]any{"plan": map[string]any{"awards": 0}, "days": 3}, &long); c != 200 {
+		t.Fatalf("the trial of 3 days with no award seat: %d %s", c, body)
+	}
+	if cash, _, _ := loyalty.Partners(long.Trial.Loyalty.Travel, now); long.Trial.Loyalty.PartnerCash*10 >= cash*8 || long.Trial.Loyalty.PartnerCash*10 <= cash*6 ||
+		long.Trial.Loyalty.Pulled >= long.InForce.Loyalty.Pulled || long.InForce.Loyalty.Pulled <= 0 {
+		t.Errorf("over 3 days with no award seat the partners paid %d cents a day, against %d at the memory of now, and the programme brought %d members a day against %d in force",
+			long.Trial.Loyalty.PartnerCash, cash, long.Trial.Loyalty.Pulled, long.InForce.Loyalty.Pulled)
+	}
+	// An arm that learns from 1 day first has its members remember that
+	// day: the day that is measured is sold with 2 parts in 3 of the
+	// memory of now, where the arm has no award seat.
+	var learned RevTrial
+	if c, body := call("POST", "/carrier/"+code+"/rm/whatif", map[string]any{"plan": map[string]any{"awards": 0}, "days": 1, "learn": 1}, &learned); c != 200 {
+		t.Fatalf("the trial that learns for 1 day with no award seat: %d %s", c, body)
+	}
+	if cash, _, _ := loyalty.Partners(learned.Trial.Loyalty.Travel, now*2/3); cash <= 0 || learned.Trial.Loyalty.PartnerCash-cash < -legs || learned.Trial.Loyalty.PartnerCash-cash > legs {
+		t.Errorf("after 1 day learned with no award seat the partners paid %d cents for travel of %d; want about %d, at 2 parts in 3 of the memory of %.4f",
+			learned.Trial.Loyalty.PartnerCash, learned.Trial.Loyalty.Travel, cash, now)
+	}
+	if got := desk().Loyalty.Found; got != now {
+		t.Errorf("a trial moved the members' memory from %.6f to %.6f", now, got)
+	}
 	// A plan carries the award seats, and refuses a share that is none.
 	if c, text := act(map[string]any{"kind": "plan", "plan": map[string]any{"awards": 12}}); c != 200 || !strings.Contains(text, "12 in 100 seats of each main cabin open to awards") {
 		t.Fatalf("the plan lever with award seats: %d %q", c, text)
@@ -291,6 +411,55 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 	if got := desk().Loyalty.AwardSeats; got != loyalty.AwardSeats {
 		t.Errorf("after the plan is cleared the desk has %d award seats", got)
 	}
+	// The scorecard's revenue has the partners' revenue of the day, and
+	// not the part of their cash that is a liability: with that revenue
+	// taken out of the day's windows, the revenue is less by it and the
+	// cost is the same.
+	with := (seatWorld{s}).scoreAt(code, dayEnd)
+	s.rev.mu.Lock()
+	for k, r := range s.rev.window {
+		r.Loyalty.PartnerRevenue = 0
+		s.rev.window[k] = r
+	}
+	s.rev.mu.Unlock()
+	without := (seatWorld{s}).scoreAt(code, dayEnd)
+	if with.Revenue-without.Revenue != today.PartnerRevenue || with.Cost != without.Cost || today.PartnerRevenue <= 0 {
+		t.Errorf("the scorecard's revenue is %d with the partners' revenue of %d and %d without; the costs are %d and %d", with.Revenue, today.PartnerRevenue, without.Revenue, with.Cost, without.Cost)
+	}
+
+	// The award seats closed, over the 3 days that follow. Each day's
+	// windows are sold as the days before the first were. No award is
+	// booked, each member who wanted one is refused, and after the 3 days
+	// the members remember 8 parts in 27 of what they did. The third day
+	// is sold with 4 parts in 9 of the first day's memory: the programme
+	// brings under 7 in 10 of the members that it brought on the first.
+	if c, text := act(map[string]any{"kind": "awards", "status": "closed"}); c != 200 || !strings.Contains(text, fmt.Sprintf("found on rm, now %.2f)", s.foundOf(code))) || s.foundOf(code) < 0.3 {
+		t.Fatalf("closing the award seats: %d %q, and the members remember %.2f", c, text, s.foundOf(code))
+	}
+	sub := &world.Manifest{Flights: s.Flights[code]}
+	from := s.foundOf(code)
+	var brought []int
+	for k := int64(1); k <= 3; k++ {
+		plan, err := s.dryDay(ctx, sub, s.today()+k)
+		if err != nil {
+			t.Fatal(err)
+		}
+		did := plan.By[code].Loyalty
+		if did.Awards != 0 || did.Wanted == 0 || did.Wanted != did.Refused {
+			t.Errorf("day %d of closed award seats: %d award seats, %d of %d wishes refused", k, did.Awards, did.Refused, did.Wanted)
+		}
+		brought = append(brought, did.Pulled)
+	}
+	if got, want := s.foundOf(code), from*8/27; math.Abs(got-want) > 1e-9 {
+		t.Errorf("after 3 days of closed award seats the members remember %.6f, want %.6f", got, want)
+	}
+	if brought[0] <= 0 || brought[2]*10 >= brought[0]*7 {
+		t.Errorf("the programme brought %v members on the 3 days of closed award seats; want fewer than 7 in 10 of the first on the third", brought)
+	}
+	if got := desk().Loyalty.Found; math.Abs(got-from*8/27) > 1e-9 {
+		t.Errorf("the desk has the members' memory as %.6f, want %.6f", got, from*8/27)
+	}
+
 	// The upgrades of the day are on the desk and on the scorecard, and
 	// are forgotten when a new day is sold.
 	s.rev.mu.Lock()
@@ -298,6 +467,250 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 	s.rev.mu.Unlock()
 	if l := s.revLoyalty(code); !l.Today.Empty() {
 		t.Errorf("with no window the programme did %+v", l.Today)
+	}
+}
+
+// What the members of a world's programmes remember, worked by hand. A
+// world starts with 0.75 for each carrier. Day 5, with 6 award wishes in
+// 10 met, takes United's members to 0.70. The same day sold again moves
+// nothing, and nor does an earlier day. Day 6, with no wish met, takes
+// them to 0.70 x 2 / 3 = 0.4667. Day 7, on which no member wanted an
+// award, leaves that, and is a day that the members remember. Another
+// carrier's members are as they were. The memory is written to the state
+// file when it moves, and comes back with its day: day 7 sold again
+// moves nothing in the world that starts from the file, and day 8 does. A
+// world with no programme remembers nothing.
+func TestTheMembersOfAWorldRemember(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := &Sim{log: slog.New(slog.NewTextHandler(io.Discard, nil)), state: &stateKeeper{path: path}, Airline: airline.New(0), external: map[string]bool{}, nodeURL: map[string]string{}, loyal: true}
+	s.initRevDesk()
+	day := func(wanted, refused int) fill.Plan {
+		return fill.Plan{By: map[string]fill.Plan{"UA": {Loyalty: loyalty.Sales{Wanted: wanted, Refused: refused}}}}
+	}
+	is := func(s *Sim, code string, want float64, when string) {
+		t.Helper()
+		if got := s.foundOf(code); math.Abs(got-want) > 1e-9 {
+			t.Errorf("%s the members of %s remember %.6f, want %.6f", when, code, got, want)
+		}
+	}
+	is(s, "UA", 0.75, "at the start")
+	if s.membersNow() != nil {
+		t.Errorf("a world that has sold no day has the memories %v for its state", s.membersNow())
+	}
+	s.remember(5, day(10, 4))
+	is(s, "UA", 0.70, "after a day with 6 wishes in 10 met")
+	s.remember(5, day(10, 10))
+	is(s, "UA", 0.70, "after the same day sold again")
+	s.remember(4, day(10, 10))
+	is(s, "UA", 0.70, "after an earlier day")
+	s.remember(6, day(10, 10))
+	is(s, "UA", 0.70*2/3, "after the next day with no wish met")
+	s.remember(7, day(0, 0))
+	is(s, "UA", 0.70*2/3, "after a day with no wish")
+	s.remember(7, day(10, 0))
+	is(s, "UA", 0.70*2/3, "after the day with no wish sold again")
+	is(s, "DL", 0.75, "with United's days sold")
+	if got := s.foundFor()("UA"); math.Abs(got-0.70*2/3) > 1e-9 {
+		t.Errorf("the fill is given %.6f for United's members", got)
+	}
+	saved := s.membersNow()
+	if len(saved) != 1 || saved["UA"].Day != 7 || math.Abs(saved["UA"].Found-0.70*2/3) > 1e-9 {
+		t.Fatalf("the state has the memories %+v", saved)
+	}
+	// The world wrote its state when the memory moved: the stop writes
+	// what waits, and nothing else was asked to be written.
+	s.stopState()
+	var file worldState
+	if b, err := os.ReadFile(path); err != nil {
+		t.Fatalf("the memory moved and the state file was not written: %v", err)
+	} else if err := json.Unmarshal(b, &file); err != nil {
+		t.Fatal(err)
+	}
+	if got := file.Members["UA"]; got.Day != 7 || math.Abs(got.Found-0.70*2/3) > 1e-9 {
+		t.Errorf("the state file has United's members as %+v", got)
+	}
+	again := &Sim{log: s.log, state: &stateKeeper{path: path}, Airline: airline.New(0), external: map[string]bool{}, nodeURL: map[string]string{}, loyal: true}
+	again.initRevDesk()
+	is(again, "UA", 0.75, "before the state is read")
+	again.restoreState(context.Background())
+	// The second world writes no state: the file is the first world's.
+	again.state = nil
+	is(again, "UA", 0.70*2/3, "from the state")
+	again.loadMembers(nil)
+	is(again, "UA", 0.70*2/3, "from the state, after a state with no memory is read")
+	again.remember(7, day(10, 10))
+	is(again, "UA", 0.70*2/3, "from the state, after the day sold again")
+	again.remember(8, day(10, 10))
+	is(again, "UA", 0.70*4/9, "from the state, after the next day")
+	plain := &Sim{}
+	plain.remember(0, day(10, 10))
+	if plain.foundFor() != nil || plain.membersNow() != nil {
+		t.Errorf("a world with no programme has a memory for the fill or for its state: %v", plain.membersNow())
+	}
+}
+
+// A member of the live day counts the miles of the member's own carrier.
+//
+// In a world with no programme a traveller who belongs to a carrier's
+// programme has the traveller model's 1 estimate of what flying the
+// carrier is worth, no number, and no offer with a reward.
+//
+// In a world with programmes the member has a number in the carrier's
+// programme and no such estimate. The members of each programme remember
+// that 6 award wishes in 10 were met. An offer that the member's own
+// carrier sells has a reward: what the miles of the fare for 1 passenger
+// and 1 direction are worth to a member of that tier, on the offer's
+// brand, at 0.6. So an offer in a brand that earns no miles has none. An
+// offer of another carrier has none, and a traveller who is no member has
+// no reward on any offer.
+//
+// The test then makes 2 carriers partners: the member's carrier and the
+// other carrier that sells its members the most offers. An offer of the
+// partner has a half of the reward. When the members remember no award
+// seat, no offer has a reward.
+func TestALiveMemberCountsTheMilesOfTheMembersOwnCarrier(t *testing.T) {
+	s, carriers, _ := bootQuiet(t)
+	shopFor := func(i int) (market.Traveller, []shopped) {
+		rng := rand.New(rand.NewSource(91<<20 ^ int64(i)))
+		o, d, km := s.pickMarket(rng, carriers)
+		if o == "" {
+			return market.Traveller{}, nil
+		}
+		tr, _ := s.travellerFor(rng, o, d, km)
+		g := s.GDSes[0]
+		var ag distribution.Agency
+		if tr.Channel != market.Direct {
+			ag, _ = distribution.Pick(rng, s.commerce.agencies, tr.Channel, s.econ.region[o])
+			g = s.nodeOf(ag, g)
+		}
+		return tr, s.shop(rng, g, tr, ag, s.pathsFor(rng, o, d))
+	}
+	members := 0
+	for i := 0; i < 150; i++ {
+		tr, found := shopFor(i)
+		if tr.Number != "" {
+			t.Fatalf("with no programme a traveller has the number %s", tr.Number)
+		}
+		if tr.Loyal != "" {
+			members++
+			if tr.LoyaltyValue <= 0 {
+				t.Fatalf("with no programme a member of %s has no estimate of what the carrier is worth", tr.Loyal)
+			}
+		}
+		for _, sh := range found {
+			if sh.offer.Reward != 0 {
+				t.Fatalf("with no programme an offer has a reward of %d", sh.offer.Reward)
+			}
+		}
+	}
+	if members == 0 {
+		t.Fatal("none of 150 travellers belongs to a programme")
+	}
+
+	s.loyal = true
+	remember := func(found float64) {
+		s.members.mu.Lock()
+		s.members.found, s.members.day = map[string]float64{}, map[string]int64{}
+		for _, c := range carriers {
+			s.members.found[c] = found
+		}
+		s.members.mu.Unlock()
+	}
+	remember(0.6)
+	// look shops for n travellers and holds each offer to the rule. It
+	// counts the offers by kind, and the offers of each other carrier to
+	// the members of each carrier.
+	type counts struct {
+		own, basic, partner, other, strangers int
+		tiers                                 map[loyalty.Tier]int
+		pairs                                 map[[2]string]int
+	}
+	look := func(n int) counts {
+		c := counts{tiers: map[loyalty.Tier]int{}, pairs: map[[2]string]int{}}
+		for i := 0; i < n; i++ {
+			tr, found := shopFor(i)
+			if tr.Loyal == "" {
+				if tr.Number != "" {
+					t.Fatalf("a traveller who is no member has the number %s", tr.Number)
+				}
+				for _, sh := range found {
+					if sh.offer.Reward != 0 {
+						t.Fatalf("a traveller who is no member has a reward of %d on an offer", sh.offer.Reward)
+					}
+				}
+				c.strangers++
+				continue
+			}
+			if !strings.HasPrefix(tr.Number, tr.Loyal) || len(tr.Number) != len(tr.Loyal)+9 || tr.LoyaltyValue != 0 {
+				t.Fatalf("a member of %s has the number %q and the estimate %d", tr.Loyal, tr.Number, tr.LoyaltyValue)
+			}
+			tier := loyalty.TierOf(tr.Number)
+			c.tiers[tier]++
+			for _, sh := range found {
+				seller := sh.codes[0][0]
+				dirs := int64(1)
+				if sh.back != nil {
+					dirs = 2
+				}
+				earns := 1.0
+				if b, ok := s.ladderFor(seller).Find(sh.quote.Passengers[0].Segments[0].Brand); ok {
+					earns = b.Earns()
+				}
+				worth := loyalty.Worth(sh.quote.Base.Amount/int64(tr.Party)/dirs, tier, earns, 0.6)
+				switch {
+				case seller == tr.Loyal:
+					if sh.offer.Reward != worth || sh.offer.Partner {
+						t.Fatalf("an offer of the member's own carrier %s at %d cents on a brand that earns %.1f has a reward of %d for a %s member, want %d", seller, sh.quote.Base.Amount, earns, sh.offer.Reward, tier, worth)
+					}
+					if earns == 0 {
+						c.basic++
+					} else if worth > 0 {
+						c.own++
+					}
+				case sh.offer.Partner:
+					if sh.offer.Reward != worth/2 {
+						t.Fatalf("an offer of %s, a partner of %s, at %d cents has a reward of %d for a %s member, want %d", seller, tr.Loyal, sh.quote.Base.Amount, sh.offer.Reward, tier, worth/2)
+					}
+					if worth > 1 && earns > 0 {
+						c.partner++
+					}
+				default:
+					if sh.offer.Reward != 0 {
+						t.Fatalf("an offer of %s has a reward of %d for a member of %s", seller, sh.offer.Reward, tr.Loyal)
+					}
+					c.other++
+					c.pairs[[2]string{tr.Loyal, seller}]++
+				}
+			}
+		}
+		return c
+	}
+	c := look(500)
+	if c.own == 0 || c.basic == 0 || c.other == 0 || c.strangers == 0 || c.tiers[loyalty.Member] == 0 || len(c.tiers) < 2 {
+		t.Fatalf("the offers: %d of the member's own carrier with a reward, %d in a brand that earns none, %d of another carrier; %d travellers are no members; the members' tiers are %v", c.own, c.basic, c.other, c.strangers, c.tiers)
+	}
+	// The carrier that sells the most offers to another carrier's members
+	// becomes that carrier's partner.
+	var pair [2]string
+	for p, n := range c.pairs {
+		if n > c.pairs[pair] || (n == c.pairs[pair] && (p[0] < pair[0] || (p[0] == pair[0] && p[1] < pair[1]))) {
+			pair = p
+		}
+	}
+	s.commerce.partners = partners.New(carriers, [][2]string{pair})
+	if with := look(500); with.partner == 0 || with.other >= c.other || with.own == 0 {
+		t.Errorf("with %s and %s partners, %d offers of a partner have a half of the reward, %d of another carrier have none where %d had, and %d of the member's own carrier have it all",
+			pair[0], pair[1], with.partner, with.other, c.other, with.own)
+	}
+	// The same travellers when the members remember no award seat.
+	remember(0)
+	for i := 0; i < 150; i++ {
+		_, found := shopFor(i)
+		for _, sh := range found {
+			if sh.offer.Reward != 0 {
+				t.Fatalf("when the members remember no award seat an offer has a reward of %d", sh.offer.Reward)
+			}
+		}
 	}
 }
 

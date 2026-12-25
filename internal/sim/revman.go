@@ -118,8 +118,9 @@ func (s *Sim) fillOptions(day int64) fill.Options {
 		// The groups that the carrier accepted hold their seats first.
 		Groups: s.groupsFor(day),
 		// Each carrier's frequent flyer programme, with the award seats
-		// of its plan.
+		// of its plan and what its members remember.
 		Awards: s.awardsFor(),
+		Found:  s.foundFor(),
 		// Each carrier's network programme prices its legs from its
 		// record of whole trips, unless its analyst has it not do so.
 		Network: s.networked,
@@ -162,11 +163,7 @@ func (s *Sim) burnIn(ctx context.Context) {
 		if ctx.Err() != nil {
 			return
 		}
-		opts := s.fillOptions(day - int64(back))
-		opts.Dry = true
-		// What each flight did, for the groups that ask for it next.
-		opts.Each = s.groupSeen
-		if _, err := fill.Day(ctx, sub, opts, nil); err != nil {
+		if _, err := s.dryDay(ctx, sub, day-int64(back)); err != nil {
 			s.log.Warn("burn-in stopped", "err", err)
 			return
 		}
@@ -175,6 +172,22 @@ func (s *Sim) burnIn(ctx context.Context) {
 	s.saveRevenueMemory()
 	s.log.Info("revenue management burned in", "days", s.burn, "flights", len(sub.Flights), "cabins", s.rm.Len(),
 		"took", time.Since(started).Round(time.Millisecond).String())
+}
+
+// dryDay sells the booking windows of a day and writes no booking: the
+// travellers shop, the carriers' records fill, and the members of each
+// programme remember the day.
+func (s *Sim) dryDay(ctx context.Context, sub *world.Manifest, day int64) (fill.Plan, error) {
+	opts := s.fillOptions(day)
+	opts.Dry = true
+	// What each flight did, for the groups that ask for it next.
+	opts.Each = s.groupSeen
+	plan, err := fill.Day(ctx, sub, opts, nil)
+	if err != nil {
+		return plan, err
+	}
+	s.remember(day, plan)
+	return plan, nil
 }
 
 // authorized is the bookings a flight's cabin may hold today: the limit

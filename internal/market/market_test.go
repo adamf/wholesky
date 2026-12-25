@@ -167,6 +167,26 @@ func TestChoice(t *testing.T) {
 	if none := (Traveller{Most: 100}).Choose(offers); none != -1 {
 		t.Error("a traveller who can afford nothing bought something")
 	}
+	// The miles that a fare earns are worth a part of the fare to a
+	// member: the traveller holds the price less the reward against the
+	// most that the traveller will pay, and against the other offers. A
+	// traveller who pays 400.00 at the most takes a fare of 405.00 whose
+	// miles are worth 6.00, and no fare of 405.00 whose miles are worth
+	// 4.00. With 2 fares on offer the traveller takes the one of 405.00
+	// with 6.00 back over the one of 400.00 with nothing back.
+	m := Traveller{Kind: Leisure, Most: 40000, Channel: Direct, Preferred: 8 * 60}
+	plain := Offer{Price: 40000, Depart: 8 * 60, Refundable: true, Channel: Direct}
+	back6 := Offer{Price: 40500, Depart: 8 * 60, Refundable: true, Channel: Direct, Reward: 600}
+	back4 := Offer{Price: 40500, Depart: 8 * 60, Refundable: true, Channel: Direct, Reward: 400}
+	if c, ok := m.Cost(back6); !ok || c != 39900 {
+		t.Errorf("405.00 with 6.00 back costs a traveller who pays 400.00 at the most %d (%v), want 39900", c, ok)
+	}
+	if _, ok := m.Cost(back4); ok {
+		t.Error("405.00 with 4.00 back is 401.00, and a traveller who pays 400.00 at the most took it")
+	}
+	if pick := m.Choose([]Offer{plain, back4, back6}); pick != 2 {
+		t.Errorf("of 400.00, 405.00 with 4.00 back and 405.00 with 6.00 back the traveller took %d, want the last", pick)
+	}
 	// A partner of the traveller's airline is worth half as much as the
 	// airline itself.
 	own, _ := b.Cost(Offer{Carriers: []string{"AA"}, Price: 40000, Depart: 8 * 60, Refundable: true, Channel: TMC})

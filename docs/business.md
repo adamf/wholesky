@@ -608,9 +608,12 @@ the group keeps off passengers who would pay more than it does.
 ## Loyalty
 
 Each carrier has a frequent flyer programme. A member earns miles on a
-fare, spends them on an award seat, and has a tier. `internal/loyalty`
-holds the rules. jetway reads, keeps and passes on a member's number.
-Its `docs/protocols.md` describes that under "Frequent flyer numbers".
+fare, spends them on an award seat, and has a tier. The programme costs
+the carrier the miles that it gives. It earns in 3 ways: it brings
+members to the carrier's flights, the carrier's partners buy miles, and
+an award seat is revenue when it flies. `internal/loyalty` holds the
+rules. jetway reads, keeps and passes on a member's number. Its
+`docs/protocols.md` describes that under "Frequent flyer numbers".
 
 ### What the public pages say
 
@@ -639,6 +642,20 @@ Its `docs/protocols.md` describes that under "Frequent flyer numbers".
   factors that a carrier's boarding priority rules may use.
 - A magazine page of 2007 gave members with standing as 5 in 100 at
   American and 15 in 100 at United (insideflyer.com).
+- Delta's report for 2025 has "total cash sales from marketing
+  agreements related to our loyalty program" of $8.0 billion, beside
+  $51.8 billion of passenger revenue. Of that cash, $3.4 billion was
+  revenue of the year, as "loyalty program" in other revenue, "as miles
+  are delivered".
+- American's report for 2025 has "Cash payments from co-branded credit
+  card and other partners" of $6.2 billion, beside $49.6 billion of
+  passenger revenue, and $3.5 billion of "Loyalty revenue - marketing
+  services". It says "We recognize the marketing component in other
+  revenue in the period of the mileage credit sale", and that the part
+  for transportation "is initially deferred".
+- United's report for 2024 has $2.9 billion of such revenue in other
+  operating revenue, beside $51.8 billion of passenger revenue. The cash
+  that its bank paid was not on the pages that were read.
 
 ### Members and tiers
 
@@ -675,6 +692,91 @@ carrier's accounts.
 - The miles that members spend are revenue of the legs that the awards
   fly, at 0.83 cents each. The ledger has it as `awards`.
 
+### What the miles are worth to a member
+
+A mile is worth 1 cent to a member who can spend it, which is the value
+on Delta's page. A mile that buys no seat is worth nothing. So the miles
+of a fare are worth 1 cent each, times `found`. `found` is the share of
+the members' award wishes that were met in the days before, from 0 to 1.
+
+The member has that part of the fare back. A member holds the fare less
+that amount against the most that the member pays, and against the
+other fares on offer.
+
+- A member with no standing earns 5 miles for a dollar. With `found` at
+  0.75 the miles are worth 3.75 % of the fare. Platinum earns 9 miles,
+  and they are worth 6.75 %.
+- A brand that earns no miles gives a member nothing back. So a member
+  takes Main where another traveller takes Basic, when Main costs the
+  member less than Basic after the miles.
+- When the members found no award seat, the miles are worth nothing.
+
+The rates and the cent are from Delta's pages. That a mile's value
+falls with the award seats that the members found is the world's own.
+
+### What the members remember
+
+The world flies 1 day again and again. A member's answer to closed
+award seats needs the days before. So each carrier has 1 number,
+`found`, for what its members remember.
+
+- A world starts with 0.75.
+- After each day that is sold, the number moves 1 part in 3 of the way
+  to the share of that day's award wishes that were met.
+- A day on which no member wanted an award leaves the number.
+- The state file keeps the number with its day. A day that is sold
+  again after a restart moves nothing.
+
+A carrier that closes its award seats has 2 parts in 3 of its members'
+memory after 1 day, and 1 part in 5 after 4 days. The 0.75 and the 3
+are the world's own.
+
+### The members that a programme brings
+
+A carrier's booking windows are sold to the carrier's own travellers,
+and no rival is in the choice. So the members who fly a carrier for its
+programme are more travellers. Beside each member who shops a flight, 1
+more member of the same tier shops it, with a chance. The chance is 2
+times the part of a fare that the miles are worth.
+
+- With `found` at 0.75 the chance is 7.5 in 100 for a member with no
+  standing, and 13.5 in 100 for Platinum.
+- With `found` at 0 the programme brings nobody.
+- A member whom the programme brought buys no fare of a brand that
+  earns no miles.
+
+The scorecard counts those members who booked as `members_pulled`. The
+2 is the world's own.
+
+The live demand has the carriers side by side. A member has a number
+there, and each offer of the member's own carrier has what its miles
+are worth as a reward. An offer of a partner has a half of it. The
+booking of such a member does not carry the number. In a world with no
+programme the traveller model's estimate stands, which is 15 % of the
+lowest fare for each member.
+
+### Miles sold to partners
+
+An airline sells miles to a bank, and the customers of the bank's card
+earn them. The bank pays cash. A part of the cash is revenue at once.
+The other part is deferred until the miles are spent on a seat.
+
+The world has no bank and no card. A carrier's partners pay 85 cents
+for each dollar of the members' own travel, times `found`. The members'
+own travel is the fare of each member's own seat, with the market's
+lowest regular fare for an award seat.
+
+- A half of the cash is revenue of the day, and the scorecard's revenue
+  has it. Delta's report has 42 % and American's 57 %.
+- The other half is a liability. It is not revenue and not a cost of
+  the day. The world keeps no balance of it.
+- `sales.loyalty` has the 3 figures as `partner_cash`,
+  `partner_revenue` and `partner_deferred`.
+
+The 85 cents are the world's own. With the default award seats the cash
+is about 12 % of the revenue of a carrier's flights. Delta's report has
+15.5 % of its passenger revenue, and American's has 12.5 %.
+
 ### Award seats
 
 Of 100 members 30 want to pay for a trip with miles. That share is the
@@ -710,50 +812,89 @@ flight.
 
 ### What the programme does to a day
 
-A test sells and flies 1 day of 4 carriers of the compiled world 2 times
-from the same seed: Alaska, Aegean, British Airways and Jetstar, with
-1,532 flights. The day is 25 December 2026. Each carrier has the default
-ladder of brands and its groups both times. The first time no carrier
-has a programme. The second time each has one, with 8 in 100 seats open
-to awards. The test is `TestWhatTheProgrammesDoToADayOnAWorld`.
+A test sells 4 carriers of the compiled world 3 times from the same
+seed: Alaska, Aegean, British Airways and Jetstar, with 1,532 flights.
+Each carrier has the default ladder of brands and its groups each time.
+The test is `TestWhatTheProgrammesDoToADayOnAWorld`, and it ran on 25
+December 2026.
 
-| Measure | No programme | Programmes |
-| --- | --- | --- |
-| Seats booked in the booking windows | 263,130 | 266,009 |
-| Passengers on board | 242,567 | 245,580 |
-| Revenue | $88.84 million | $86.91 million |
-| Profit of the day | $24.32 million | $21.81 million |
+- The first world has no programme.
+- In the second each carrier has a programme, with 8 in 100 seats open
+  to awards.
+- The third is the second until its first 9 days are sold. Then each
+  carrier closes its award seats.
 
-| The programmes | Number |
-| --- | --- |
-| Members booked | 54,460, which is 0.205 of the bookings |
-| With no standing | 50,280 |
-| Silver | 3,242 |
-| Gold | 630 |
-| Platinum | 308 |
-| Miles earned | 73.1 million, which are $606,862 in the accounts |
-| Seats booked with awards | 18,913, which is 0.071 of the bookings |
-| Miles spent | 359.5 million, which are $2,983,996 in the accounts |
-| Members who found no award seat | 4,742 |
-| Upgrades | 2,287 |
+Each world sells the booking windows of 9 days that nobody flies, and
+then of 9 more. Then it sells and flies 1 day. Each of those days has
+the same travellers in each world, but for the members that a programme
+brings.
 
-The profit of the day is $2.50 million less with the programmes. A
-member who books an award pays no fare, and the miles are $158 of
-revenue for each award seat. The carriers also pay $0.61 million for
-the miles that were earned. An airline also sells miles to banks, and
-the world's carriers do not. In the booking windows a member does not
-choose the carrier for its programme, so the programme brings no
-traveller. A seat that closes the award seats has the fares back.
+| The day that is flown | No programme | Programmes | Award seats closed for 9 days |
+| --- | --- | --- | --- |
+| Seats booked in the booking windows | 263,615 | 269,797 | 262,903 |
+| Passengers on board | 243,333 | 248,828 | 242,689 |
+| Revenue | $90.28 million | $95.61 million | $89.98 million |
+| Profit of the day | $25.68 million | $30.23 million | $24.67 million |
+| Members booked |  | 57,393 | 52,603 |
+| Of them, brought by the programme |  | 3,533 | 83 |
+| What the members remember |  | 0.665 to 0.737 | 0.012 to 0.013 |
+| Miles earned, in the accounts |  | $689,210 | $707,297 |
+| Seats booked with awards |  | 19,097 | 0 |
+| Award seats, in the accounts |  | $3,025,132 | $0 |
+| Members who wanted an award |  | 17,535 | 16,427 |
+| Of them, found no award seat |  | 5,413 | 16,427 |
+| The members' own travel |  | $18.66 million | $17.46 million |
+| The partners' cash |  | $10.84 million | $0.26 million |
+| Of it, revenue of the day |  | $5.42 million | $0.13 million |
+| Upgrades |  | 2,591 | 2,161 |
+
+With the programmes the profit of the day is $4.56 million more than
+with none. Each of the 4 carriers has more. The partners' cash is 0.120
+of the revenue of the flights. Of the 57,393 members, 52,807 have no
+standing, 3,578 are Silver, 678 Gold and 330 Platinum.
+
+With the award seats closed for 9 days the profit is $1.01 million less
+than with no programme. The carriers still pay for the miles that the
+members earn, and the members remember no award seat.
+
+The 9 days before the day that is flown show the members' answer. The
+table has each day's fares, with the revenue of the award seats and of
+the partners' miles, less the miles earned in the accounts. It gives
+that sum over the same day's sum in the world with no programme.
+
+| Day after the award seats close | Programmes: members booked | Programmes: over no programme | Closed: what the members remember | Closed: members booked | Closed: brought by the programme | Closed: over no programme |
+| --- | --- | --- | --- | --- | --- | --- |
+| 1 | 57,485 | $5.06 million | 0.689 | 55,262 | 3,429 | $5.55 million |
+| 2 | 56,998 | $5.49 million | 0.459 | 53,798 | 2,280 | $3.56 million |
+| 3 | 57,078 | $5.58 million | 0.306 | 53,532 | 1,489 | $2.24 million |
+| 4 | 57,075 | $5.22 million | 0.204 | 53,170 | 1,049 | $0.96 million |
+| 5 | 56,812 | $5.19 million | 0.136 | 52,639 | 643 | $0.14 million |
+| 6 | 57,494 | $5.62 million | 0.091 | 52,923 | 412 | $0.10 million |
+| 7 | 57,513 | $5.78 million | 0.060 | 52,656 | 293 | -$0.16 million |
+| 8 | 57,677 | $5.38 million | 0.040 | 52,565 | 227 | -$0.44 million |
+| 9 | 57,594 | $5.76 million | 0.027 | 52,351 | 136 | -$0.26 million |
+
+On the first day the closed award seats bring $0.50 million more than
+the open ones. Each member who wanted an award buys a fare or does not
+travel, and the members still remember the award seats. On the ninth day
+they bring $6.02 million less. The members booked fall from 55,262 to
+52,351.
 
 ### What the programme leaves out
 
 - **A balance.** A member has no account. A member who wants an award
   has the miles for it, and the miles of a day are not carried to the
   next.
-- **Miles sold to a bank.** The carriers sell no miles, which is a large
-  part of a real programme's revenue.
+- **A bank and a card.** The partners' cash is 1 rule for each carrier,
+  from the figures of 2 US carriers. A carrier with no such agreement,
+  and the terms of an agreement, are not built.
+- **The liability.** The world keeps no balance of the deferred revenue.
+  A day defers more than its award seats bring back.
 - **Partners.** A member earns and spends on the carrier's own flights.
-  The live demand gives a traveller a programme, and no number.
+  In the live demand a member counts the miles in the choice, and the
+  booking has no number and earns no miles.
+- **The value of an upgrade.** A member counts the miles of a fare, and
+  not the chance of a seat in front.
 - **An award over 2 flights, and an award in front.** An award is of 1
   flight in the main cabin.
 - **The tier on the wire.** The tier is worked out from the number by

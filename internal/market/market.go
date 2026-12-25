@@ -87,6 +87,11 @@ type Traveller struct {
 	// carrier is worth half.
 	Loyal        string
 	LoyaltyValue int64
+	// Number is their number in that programme, in a world whose carriers
+	// run programmes (internal/loyalty). Flying the carrier is then worth
+	// to them what the miles of each fare are worth (Offer.Reward), and
+	// LoyaltyValue is nothing.
+	Number string
 }
 
 // The published PODS constants.
@@ -364,13 +369,19 @@ type Offer struct {
 	// Bonus is what the place a channel gives the offer on its display is
 	// worth, in cents: the seller is paid to show it first.
 	Bonus int64
+	// Reward is what the miles that the offer earns are worth to this
+	// traveller, in cents, when the traveller is a member of the seller's
+	// programme (internal/loyalty, Worth). The traveller has that part of
+	// the price back: the price less the reward is what the traveller
+	// holds against the most that the traveller will pay.
+	Reward int64
 }
 
 // Cost is what an offer costs a traveller in all: the price and the
 // price they put on everything about it they would rather not have. ok
 // is false when the fare is more than they will pay.
 func (t Traveller) Cost(o Offer) (cost int64, ok bool) {
-	if o.Price > t.Most {
+	if o.Price-o.Reward > t.Most {
 		return 0, false
 	}
 	cost = o.Price + int64(o.Connections)*t.ConnectionCost
@@ -397,7 +408,7 @@ func (t Traveller) Cost(o Offer) (cost int64, ok bool) {
 	if o.Channel != t.Channel {
 		cost += t.SwitchCost
 	}
-	cost -= o.Bonus
+	cost -= o.Bonus + o.Reward
 	if t.Loyal != "" && len(o.Carriers) > 0 {
 		switch {
 		case o.Carriers[0] == t.Loyal:

@@ -344,9 +344,13 @@ the record, in a reservation message and on the name list. A member
 earns miles by fare, tier and brand, and books an award when the carrier
 has an award seat open. The airport upgrades the members with standing,
 and ranks members first on an oversold flight and after a cancellation.
-A member has no balance of miles from one day to the next. The carriers
-sell no miles to a bank. The tier does not travel on the wire, because
-its form was not read.
+A member counts the miles of a fare in the choice, the programme brings
+members to the carrier, and the carrier's partners buy miles. The
+members remember the award seats that they found, and each of the 3
+falls when they found fewer. A member has no balance of miles from one
+day to the next. The world has no bank and no card: the partners' cash
+is 1 rule for each carrier. The tier does not travel on the wire,
+because its form was not read.
 
 **Direct channels.** These are the carrier's own website and app, and
 the customer identity that ties bookings across records.

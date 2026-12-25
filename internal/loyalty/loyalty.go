@@ -1,6 +1,9 @@
 // Package loyalty is a carrier's frequent flyer programme: its members,
 // their tiers, the miles that a fare earns, the miles that an award
-// costs, and what a mile is in the carrier's accounts.
+// costs, and what a mile is in the carrier's accounts. It is also what
+// the programme earns: what the miles are worth to a member who chooses
+// a fare, and what the carrier's partners pay for the miles that they
+// buy.
 //
 // What the carriers' own pages and reports say is in docs/business.md
 // with the page that each rule was read on. Each number that is not from
@@ -152,6 +155,133 @@ func Deferred(miles int64) int64 {
 	return int64(math.Round(float64(miles) * DeferredPerMile))
 }
 
+// MileWorth is what a mile is worth to a member who can spend it, in
+// cents. Delta's page gives a mile "a value of up to $50 per 5,000
+// miles" on a ticket, which is 1 cent.
+const MileWorth = 1.0
+
+// Worth is what the miles that a fare earns are worth to the member who
+// earns them, in cents: the miles (Earned), at MileWorth, times found.
+// found is the share of the members' award wishes that the programme met
+// in the days before, from 0 to 1 (Remember): a mile that buys no seat is
+// worth nothing. The member has that part of the fare back, so the member
+// counts the fare less the worth. It is more for a higher tier, which
+// earns more miles for each dollar. It is nothing on a brand that earns
+// no miles, and nothing when the members found no award seat.
+//
+// Delta's page has the miles for each dollar and the value of a mile.
+// That the 2 multiply, and that the value falls with the award seats
+// that the members found, are the world's own.
+func Worth(fareCents int64, t Tier, brand, found float64) int64 {
+	found = math.Min(math.Max(found, 0), 1)
+	return int64(math.Round(float64(Earned(fareCents, t, brand)) * MileWorth * found))
+}
+
+// A programme brings members to the carrier. A carrier's booking windows
+// are sold to its own travellers, with no rival in the choice, so the
+// members who fly the carrier for its programme are more travellers:
+// beside each member who shops the carrier, 1 more member of the same
+// tier shops it with a chance. The chance is Pull times the part of a
+// fare that the miles are worth to a member of that tier (Worth): for
+// each per cent of the fare that the member has back, 2 more members in
+// 100 shop the carrier. Pull is the world's own. With the award seats
+// that the members found at 0.75, the miles of a member with no standing
+// are worth 3.75 per cent of a fare, and 7.5 more members in 100 shop the
+// carrier. For Platinum it is 6.75 per cent and 13.5 in 100. When the
+// members found no award seat, the programme brings nobody.
+const Pull = 2.0
+
+// PullChance is the chance that the programme brings 1 more member of a
+// tier beside a member who shops the carrier.
+func PullChance(t Tier, found float64) float64 {
+	found = math.Min(math.Max(found, 0), 1)
+	return Pull * PerDollar(t) * MileWorth / 100 * found
+}
+
+// Pulled reports whether a carrier's programme brings 1 more member
+// beside a member who shops the carrier, from the member's own number,
+// and gives that member a number of its own: a member of the same tier,
+// on leisure and so on business too. A member who is brought at some
+// memory is brought at each higher one.
+func Pulled(carrier string, of uint64, found float64) (uint64, bool) {
+	tier := TierOf(Number(carrier, of))
+	if unit(of, 0x27d4eb2f165667c5) >= PullChance(tier, found) {
+		return 0, false
+	}
+	for n := of*0x9e3779b97f4a7c15 + 1; ; n++ {
+		if IsMember(n, false) && TierOf(Number(carrier, n)) == tier {
+			return n, true
+		}
+	}
+}
+
+// The members of a programme remember the award seats that they found.
+// The memory is 1 number for each carrier: the share of the members'
+// award wishes that were met, from 0 to 1. A world starts with
+// FoundAtStart. After each day the number moves 1 part in MemoryDays of
+// the way to the share of that day. Both numbers are the world's own.
+// With 3 days, a carrier that closes its award seats has 2 parts in 3 of
+// its members' memory after 1 day and 1 part in 5 after 4.
+const (
+	FoundAtStart = 0.75
+	MemoryDays   = 3
+)
+
+// Remember is the members' memory after a day on which wanted members
+// wanted an award and refused of them found no award seat. A day on which
+// no member wanted an award leaves the memory as it was.
+func Remember(found float64, wanted, refused int) float64 {
+	if wanted <= 0 {
+		return found
+	}
+	met := float64(wanted-min(max(refused, 0), wanted)) / float64(wanted)
+	return found + (met-found)/MemoryDays
+}
+
+// A carrier sells miles to its partners: a bank buys them for the
+// customers of the card that has the carrier's name, and the customers
+// earn them on what they spend. The partners pay cash. A part of the
+// cash is revenue at once, for the use of the carrier's name and its
+// list of members. The other part is deferred, as the miles that members
+// earn on fares are: it is revenue when the miles are spent on a seat.
+//
+// The annual reports for 2025 have the figures. Delta had 8.0 billion
+// dollars of "total cash sales from marketing agreements related to our
+// loyalty program" beside 51.8 billion of passenger revenue, and 3.4
+// billion of it was revenue of the year "as miles are delivered".
+// American had "cash payments from co-branded credit card and other
+// partners" of 6.2 billion beside 49.6 billion, and 3.5 billion of
+// "loyalty revenue - marketing services". The cash is 15.5 and 12.5 per
+// cent of the passenger revenue, and the part that is revenue at once is
+// 42 and 57 per cent of the cash. United's report for 2024 has 2.9
+// billion of such revenue beside 51.8 billion.
+//
+// The world has no bank and no card. PartnerShare is the cash that the
+// partners pay for each dollar of the members' own travel, when the
+// members found each award seat that they wanted: the members are the
+// bank's customers, and a mile that buys no seat sells no card. It is the
+// world's own, and it is set so that the cash of a carrier with its
+// default award seats is about 12 per cent of the revenue of its
+// flights. PartnerNow is
+// the part of the cash that is revenue at once: a half, between Delta's
+// part and American's.
+const (
+	PartnerShare = 0.85
+	PartnerNow   = 0.5
+)
+
+// Partners is what a carrier's partners pay for miles on a day, in cents:
+// the cash, the part of it that is revenue at once, and the part that is
+// deferred. travelCents is the fare value of the members' own travel on
+// the day (Sales.Travel), and found is the members' memory of the award
+// seats that they found.
+func Partners(travelCents int64, found float64) (cash, now, deferred int64) {
+	found = math.Min(math.Max(found, 0), 1)
+	cash = int64(math.Round(float64(max(travelCents, 0)) * PartnerShare * found))
+	now = int64(math.Round(float64(cash) * PartnerNow))
+	return cash, now, cash - now
+}
+
 // The share of the travellers who are members of the carrier's programme:
 // 25 in 100 of those on leisure and 65 in 100 of those on business. They
 // are the shares of the traveller model (internal/market, Join), which
@@ -220,11 +350,33 @@ type Sales struct {
 	Awards       int   `json:"awards"`
 	Spent        int64 `json:"miles_spent"`
 	AwardRevenue int64 `json:"award_revenue"`
-	// Refused is the members who wanted an award and found no award seat
-	// on sale. Upgrades is the members moved into a higher cabin at the
-	// airport.
+	// Wanted is the members who wanted an award in the main cabin, and
+	// Refused those of them who found no award seat on sale. Upgrades is
+	// the members moved into a higher cabin at the airport.
+	Wanted   int `json:"awards_wanted"`
 	Refused  int `json:"awards_refused"`
 	Upgrades int `json:"upgrades"`
+	// Pulled is the members booked whom the programme brought to the
+	// carrier (Pulled). They are in Members.
+	Pulled int `json:"members_pulled"`
+	// Travel is the fare value of the members' own travel, in cents: the
+	// fare of each member's own seat, and for an award the market's
+	// lowest regular fare.
+	Travel int64 `json:"members_travel"`
+	// PartnerCash is what the carrier's partners paid for the miles that
+	// they bought, in cents. PartnerRevenue is the part of it that is
+	// revenue at once. PartnerDeferred is the other part: it is a
+	// liability, and it is revenue when the miles are spent on a seat.
+	PartnerCash     int64 `json:"partner_cash"`
+	PartnerRevenue  int64 `json:"partner_revenue"`
+	PartnerDeferred int64 `json:"partner_deferred"`
+}
+
+// Sell has the partners buy the miles of a flight or a day: it sets the
+// cash, the revenue and the deferred part from the members' travel and
+// the members' memory (Partners).
+func (s *Sales) Sell(found float64) {
+	s.PartnerCash, s.PartnerRevenue, s.PartnerDeferred = Partners(s.Travel, found)
 }
 
 // Add adds another count to this one.
@@ -237,7 +389,9 @@ func (s *Sales) Add(o Sales) {
 	}
 	s.Earned, s.Deferred = s.Earned+o.Earned, s.Deferred+o.Deferred
 	s.Awards, s.Spent, s.AwardRevenue = s.Awards+o.Awards, s.Spent+o.Spent, s.AwardRevenue+o.AwardRevenue
-	s.Refused, s.Upgrades = s.Refused+o.Refused, s.Upgrades+o.Upgrades
+	s.Wanted, s.Refused, s.Upgrades, s.Pulled = s.Wanted+o.Wanted, s.Refused+o.Refused, s.Upgrades+o.Upgrades, s.Pulled+o.Pulled
+	s.Travel += o.Travel
+	s.PartnerCash, s.PartnerRevenue, s.PartnerDeferred = s.PartnerCash+o.PartnerCash, s.PartnerRevenue+o.PartnerRevenue, s.PartnerDeferred+o.PartnerDeferred
 }
 
 // Empty reports whether nothing was counted.

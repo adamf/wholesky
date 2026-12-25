@@ -433,8 +433,10 @@ type Sim struct {
 	refill bool
 	// grp is the groups that ask the carriers for space (groups.go).
 	grp groupDesk
-	// loyal says the carriers run frequent flyer programmes (loyalty.go).
-	loyal bool
+	// loyal says the carriers run frequent flyer programmes (loyalty.go),
+	// and members is what each programme's members remember.
+	loyal   bool
+	members memberMemory
 	// The carriers' revenue management memory (revman.go).
 	rm     *rm.Memory
 	rmPath string
@@ -1725,6 +1727,7 @@ func (s *Sim) fillDay(ctx context.Context) {
 		s.rm.SetDay(day)
 		s.saveRevenueMemory()
 	}
+	s.remember(day, plan)
 	// Each carrier's network prices for the day's windows, for the desk.
 	for code, p := range plan.By {
 		s.priced(code, p.Network)

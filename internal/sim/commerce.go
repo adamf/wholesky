@@ -18,6 +18,7 @@ import (
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/loyalty"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/partners"
 	"github.com/adamf/wholesky/internal/pricing"
@@ -593,6 +594,21 @@ func (s *Sim) shop(rng *rand.Rand, g *GDSNode, t market.Traveller, ag distributi
 					}
 					if t.Loyal != "" && seller != t.Loyal {
 						o.Partner = s.commerce.partners.Between(t.Loyal, seller) != partners.None
+					}
+					if t.Number != "" && (seller == t.Loyal || o.Partner) {
+						// What the miles of the fare are worth to a member of
+						// the seller's programme: more for a higher tier,
+						// nothing on a brand that earns none, and less when
+						// the programme's members found few award seats. A
+						// partner's flight is worth a half.
+						earns := 1.0
+						if br != nil {
+							earns = br.Earns()
+						}
+						o.Reward = loyalty.Worth(q.Base.Amount/int64(t.Party)/dirs, loyalty.TierOf(t.Number), earns, s.foundOf(t.Loyal))
+						if o.Partner {
+							o.Reward /= 2
+						}
 					}
 					if br != nil {
 						// What the brand costs the traveller beside its price: no

@@ -1163,12 +1163,29 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   bought is counted when another seat of the flight left empty.
 - **A member's party is split by an upgrade.** The member is moved in
   front, and the others of the booking keep their seats.
-- **A frequent flyer programme loses money.** An award seat takes the
-  place of a fare, and earns what its miles are in the accounts. The
-  carriers sell no miles to a bank, and in the booking windows a
-  programme brings a carrier no traveller. On a day of 4 carriers of
-  the compiled world the profit was $2.5 million less with the
-  programmes. Measured on 25 December 2026.
+- **Each carrier's partners pay as 2 US carriers' partners do.** The
+  partners' cash is 85 cents for each dollar of the members' own
+  travel, set from the reports of Delta and American. A low-cost
+  carrier, and a carrier with no card agreement, have the same rule. On
+  a day of 4 carriers of the compiled world the cash was $10.8 million,
+  and $5.4 million of it was revenue of the day. Measured on 25
+  December 2026.
+- **A member whom the programme brings is a copy of another member.**
+  The member books on the same day before departure and pays the same
+  at the most. The chance of 2 times the value of the miles is the
+  world's own, and no report was read for it.
+- **A member's reward does little in the booking windows.** A member
+  holds the fare less the value of its miles against the most that the
+  member pays. The limits of the flights bound the bookings. A measure
+  had the reward alone, and the award seats closed. On its first 2
+  days the members still remembered award seats, and the fares were
+  0.03 % and 0.12 % over the fares with no programme. The members
+  booked did not fall as the memory fell. The members that the
+  programme brings move the fares. Measured on 25 December 2026.
+- **The deferred revenue of a programme has no balance.** A day defers
+  $6.1 million for the miles earned and the partners' miles, and its
+  award seats bring $3.0 million back. The world keeps no liability
+  from one day to the next. Measured on 25 December 2026.
 
 ## Open: money
 

@@ -535,6 +535,10 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		today := l.Today
 		sc.Sales.Loyalty = &today
 		sc.Costs[costMiles] += part(today.Deferred)
+		// Of what the partners paid for miles, the part that is revenue
+		// at once. The other part is a liability and no revenue of the
+		// day.
+		sc.Revenue += part(today.PartnerRevenue)
 	}
 	if g := w.s.revGroups(code); g != nil {
 		t := g.Today

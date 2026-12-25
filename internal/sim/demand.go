@@ -14,6 +14,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/distribution"
+	"github.com/adamf/wholesky/internal/loyalty"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -170,6 +171,13 @@ func (s *Sim) travellerFor(rng *rand.Rand, o, d string, km int) (market.Travelle
 	base := s.baseFare(o, d, km)
 	t := market.Draw(rng, base, s.mixFor(o, d, km))
 	t.Join(rng, s.commerce.home[o], base)
+	if s.loyal && t.Loyal != "" {
+		// In a world with programmes the member has a number, and the
+		// tier with it. Flying the carrier is worth to the member what
+		// the miles of each fare are worth (shop), and not the traveller
+		// model's 1 estimate for each member.
+		t.Number, t.LoyaltyValue = loyalty.Number(t.Loyal, rng.Uint64()), 0
+	}
 	return t, base
 }
 

@@ -304,7 +304,7 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 		s.rev.plans[code].Awards = set
 		s.rev.mu.Unlock()
 		s.strategyChanged(code)
-		return fmt.Sprintf("%d in 100 seats of each main cabin are now open to awards. A member who wants an award and finds no award seat shops for a fare. Each booking window follows it from the next midnight", s.awardsOf(s.planOf(code), code)), true, nil
+		return fmt.Sprintf("%d in 100 seats of each main cabin are now open to awards. A member who wants an award and finds no award seat shops for a fare. Your members remember the award seats that they find (found on rm, now %.2f): when they find fewer, the programme brings fewer members and your partners buy fewer miles on the days after. Each booking window follows it from the next midnight", s.awardsOf(s.planOf(code), code), s.foundOf(code)), true, nil
 	case "forecaster":
 		if s.rm == nil {
 			return "", true, fmt.Errorf("this world's carriers keep no record of their flights (start it with -fill)")
@@ -522,7 +522,8 @@ func (w RevWindow) perDay(n int) RevWindow {
 	}
 	if l := w.Loyalty; l != nil {
 		day := loyalty.Sales{Earned: l.Earned / int64(n), Deferred: l.Deferred / int64(n), Awards: l.Awards / n, Spent: l.Spent / int64(n),
-			AwardRevenue: l.AwardRevenue / int64(n), Refused: l.Refused / n, Members: map[string]int{}}
+			AwardRevenue: l.AwardRevenue / int64(n), Wanted: l.Wanted / n, Refused: l.Refused / n, Pulled: l.Pulled / n, Travel: l.Travel / int64(n),
+			PartnerCash: l.PartnerCash / int64(n), PartnerRevenue: l.PartnerRevenue / int64(n), PartnerDeferred: l.PartnerDeferred / int64(n), Members: map[string]int{}}
 		for tier, k := range l.Members {
 			day.Members[tier] = k / n
 		}
@@ -1033,7 +1034,10 @@ type RevTrial struct {
 	// Fares is the change in a day's fares, the trial less the strategy
 	// in force, with the standard error of the mean over the days. Net
 	// is the same after each denied boarding is counted at DeniedCost
-	// average fares, which is how the carrier sets its own limits.
+	// average fares, which is how the carrier sets its own limits. In a
+	// world with frequent flyer programmes Net has the programme's day
+	// too: the revenue of the award seats and of the partners' miles,
+	// less what the miles earned are in the accounts.
 	Fares      RevDelta `json:"fares"`
 	Net        RevDelta `json:"net"`
 	DeniedCost float64  `json:"denied_cost"`
@@ -1114,6 +1118,10 @@ func (s *Sim) sellArm(ctx context.Context, code string, sub *world.Manifest, pla
 			return out, err
 		}
 	}
+	// The arm's members remember the award seats that they found on the
+	// arm's own days. The arm's first day is sold with what the carrier's
+	// members remember now.
+	found := s.foundOf(code)
 	// selling is how the arm sells a day: as a trial's day, to each
 	// flight's own travellers, under the arm's plan.
 	selling := func(day int64) fill.Options {
@@ -1131,9 +1139,10 @@ func (s *Sim) sellArm(ctx context.Context, code string, sub *world.Manifest, pla
 		// group, so that the days that it sells ask no seat and keep no
 		// answer.
 		opts.Groups = nil
-		// The arm's own award seats.
+		// The arm's own award seats, and the arm's own members' memory.
 		if s.loyal {
 			opts.Awards = func(c string) int { return s.awardsOf(plan, c) }
+			opts.Found = func(string) float64 { return found }
 		}
 		return opts
 	}
@@ -1145,9 +1154,11 @@ func (s *Sim) sellArm(ctx context.Context, code string, sub *world.Manifest, pla
 		}
 		opts := selling(after + int64(d))
 		opts.Learn = true
-		if _, err := fill.Day(ctx, sub, opts, nil); err != nil {
+		sold, err := fill.Day(ctx, sub, opts, nil)
+		if err != nil {
 			return out, err
 		}
+		found = loyalty.Remember(found, sold.By[code].Loyalty.Wanted, sold.By[code].Loyalty.Refused)
 	}
 	// The records do not change through the days that are measured, so
 	// the network's prices are worked out for the first of them and
@@ -1181,10 +1192,17 @@ func (s *Sim) sellArm(ctx context.Context, code string, sub *world.Manifest, pla
 		if prices == nil {
 			prices = sold.By[code].Network
 		}
+		found = loyalty.Remember(found, sold.By[code].Loyalty.Wanted, sold.By[code].Loyalty.Refused)
 		fares := float64(dayAll.Fares)
 		net := fares
 		if dayAll.Booked > 0 {
 			net -= rm.DeniedCost * fares / float64(dayAll.Booked) * float64(dayAll.Denied)
+		}
+		if l := dayAll.Loyalty; l != nil {
+			// The day of the programme: what the miles that were spent and
+			// the partners' miles are as revenue, less what the miles that
+			// were earned are in the accounts.
+			net += float64(l.AwardRevenue + l.PartnerRevenue - l.Deferred)
 		}
 		out.fares, out.net = append(out.fares, fares), append(out.net, net)
 		for i := range scopes {
@@ -1359,6 +1377,9 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 	}
 	res.Fares, res.Net = diff(a1.fares, a2.fares), diff(a1.net, a2.net)
 	res.Note = "In a trial each flight's travellers are drawn from the flight's own seed, and how many are drawn does not depend on what the carrier sells, so both arms meet the same travellers. The carrier's flights are sold alone: a traveller this carrier turns away does not go to a rival, and a rival's closed class sends no one here."
+	if s.loyal {
+		res.Note += " Net has the day of the frequent flyer programme: the revenue of the award seats and of the partners' miles, less what the miles earned are in the accounts. Each arm's members remember the award seats that they found on the arm's own days, from what your members remember now, and the programme brings each arm its own members. So an arm with fewer award seats sells more fares on its first day and loses members and partners' cash on its later days: measure 5 days or more."
+	}
 	if learn > 0 {
 		res.Note += fmt.Sprintf(" Each arm first sold %d days under its own plan and learned from them in its own copy of the carrier's records. The days that were measured came after. The carrier's own records are as they were.", learn)
 	} else {

@@ -49,8 +49,10 @@ func (d commercialDay) sum(of func(airline.Scorecard) int64) int64 {
 }
 
 // flyCommercialDay sells and flies the day. change, when set, is called
-// on the world after its start and before anything is sold.
-func flyCommercialDay(t *testing.T, raw []byte, codes []string, opts Options, change func(s *Sim)) commercialDay {
+// on the world after its start and before anything is sold. between, when
+// set, is called after the 9 days that nobody flies and before the day
+// is sold.
+func flyCommercialDay(t *testing.T, raw []byte, codes []string, opts Options, change func(s *Sim), between ...func(ctx context.Context, s *Sim)) commercialDay {
 	t.Helper()
 	var all world.Manifest
 	if err := json.Unmarshal(raw, &all); err != nil {
@@ -87,6 +89,9 @@ func flyCommercialDay(t *testing.T, raw []byte, codes []string, opts Options, ch
 	}
 	started := time.Now()
 	s.burnIn(ctx)
+	for _, do := range between {
+		do(ctx, s)
+	}
 	s.fillDay(ctx)
 	s.rebuildInventories(ctx)
 	day := s.BookingDate
@@ -313,19 +318,82 @@ func TestWhatTheGroupsDoToADayOnAWorld(t *testing.T) {
 	t.Logf("the profit of the day with the groups is $%.0f more than with none", usd(after.sum(func(sc airline.Scorecard) int64 { return sc.Profit })-before.sum(func(sc airline.Scorecard) int64 { return sc.Profit })))
 }
 
+// programmeDay is a day of the carriers' booking windows for the
+// measurement of the programmes: what was sold, and what the programmes
+// did. found is the members' memory that the day was sold with, the
+// carriers' mean.
+type programmeDay struct {
+	sold    int
+	fares   int64
+	found   float64
+	loyalty loyalty.Sales
+}
+
+// members is the member passengers of the day.
+func (d programmeDay) members() int {
+	n := 0
+	for _, k := range d.loyalty.Members {
+		n += k
+	}
+	return n
+}
+
+// net is the day's fares with the programme's day: the revenue of the
+// award seats and of the partners' miles, less what the miles earned are
+// in the accounts.
+func (d programmeDay) net() int64 {
+	return d.fares + d.loyalty.AwardRevenue + d.loyalty.PartnerRevenue - d.loyalty.Deferred
+}
+
+// sellProgrammeDays sells the booking windows of n days that nobody
+// flies, one after another, as the 9 days before them were sold. It
+// leaves the world at the day after them.
+func sellProgrammeDays(ctx context.Context, t *testing.T, s *Sim, codes []string, n int) []programmeDay {
+	t.Helper()
+	sub := &world.Manifest{}
+	for _, code := range codes {
+		sub.Flights = append(sub.Flights, s.Flights[code]...)
+	}
+	first := s.today()
+	var out []programmeDay
+	for k := 0; k < n; k++ {
+		d := programmeDay{}
+		for _, code := range codes {
+			d.found += s.foundOf(code) / float64(len(codes))
+		}
+		plan, err := s.dryDay(ctx, sub, first+int64(k))
+		if err != nil {
+			t.Fatal(err)
+		}
+		d.sold, d.fares, d.loyalty = plan.Sold, plan.Fares, plan.Loyalty
+		out = append(out, d)
+	}
+	s.rm.SetDay(first + int64(n) - 1)
+	s.econ.day.Store(first + int64(n))
+	return out
+}
+
 // What the frequent flyer programmes do to a day, on a world file. Run it
 // with WHOLESKY_WORLD=world.json and -v. WHOLESKY_CARRIERS names the
 // carriers of the world file to fly, and is AS, A3, BA and JQ when it is
 // not set. The figures are in docs/business.md.
 //
-// The day is sold and flown 2 times from the same seed: with no
-// programme, and with each carrier's programme at its default award
-// seats. Each carrier has its default ladder of brands and its groups
-// both times. It is a measurement, and it holds the day to its laws. A
-// day with no programme has none on its scorecards. On a day with
-// programmes the cost line of the miles earned is what the scorecard
-// says they are in the accounts, each award seat cost miles, and no
-// member with no standing was moved in front.
+// The world is sold 3 times from the same seed: with no programme, with
+// each carrier's programme at its default award seats, and with each
+// carrier's award seats closed after the 9 days that each world sells
+// first. Each carrier has its default ladder of brands and its groups
+// each time. After the 9 days each world sells the booking windows of 9
+// more days that nobody flies, so that the members' answer to the closed
+// award seats shows, and then the day that is flown. Each of those days
+// is sold to the same travellers in each world.
+//
+// It is a measurement, and it holds the days to their laws. A day with
+// no programme has none on its scorecards. On a day with programmes the
+// cost line of the miles earned is what the scorecard says they are in
+// the accounts, each award seat cost miles, the partners' cash is its 2
+// parts, and the members remember what they found. With the award seats
+// closed no award is booked, the members' memory falls each day, and
+// fewer members book than on the same day with the award seats open.
 func TestWhatTheProgrammesDoToADayOnAWorld(t *testing.T) {
 	path := os.Getenv("WHOLESKY_WORLD")
 	if path == "" {
@@ -340,51 +408,108 @@ func TestWhatTheProgrammesDoToADayOnAWorld(t *testing.T) {
 		codes = strings.Split(v, ",")
 	}
 	usd := func(cents int64) float64 { return float64(cents) / 100 }
-	before := flyCommercialDay(t, raw, codes, Options{Groups: true}, nil)
-	after := flyCommercialDay(t, raw, codes, Options{Groups: true, Loyalty: true}, nil)
-	for _, run := range []struct {
-		name string
-		d    commercialDay
-	}{{"no programme", before}, {"programmes", after}} {
-		d := run.d
+	const later = 9
+	type arm struct {
+		name   string
+		opts   Options
+		closed bool
+		days   []programmeDay
+		d      commercialDay
+	}
+	arms := []*arm{
+		{name: "no programme", opts: Options{Groups: true}},
+		{name: "programmes", opts: Options{Groups: true, Loyalty: true}},
+		{name: "award seats closed", opts: Options{Groups: true, Loyalty: true}, closed: true},
+	}
+	for _, a := range arms {
+		a.d = flyCommercialDay(t, raw, codes, a.opts, nil, func(ctx context.Context, s *Sim) {
+			if a.closed {
+				for _, code := range codes {
+					if _, err := (seatWorld{s}).Act(ctx, code, airline.Action{Kind: "awards", Status: "closed"}); err != nil {
+						t.Fatalf("%s closes its award seats: %v", code, err)
+					}
+				}
+			}
+			a.days = sellProgrammeDays(ctx, t, s, codes, later)
+		})
+	}
+	none, open, closed := arms[0], arms[1], arms[2]
+	for _, a := range arms {
+		d := a.d
 		var booked int64
 		for _, desk := range d.desk {
 			if desk.Window != nil {
 				booked += int64(desk.Window.Booked)
 			}
 		}
-		t.Logf("%s: %d flights, %d booked in the windows, %d on board, revenue $%.0f, profit of the day $%.0f, in %s", run.name, d.flights, booked, d.boarded,
+		t.Logf("%s, the day that is flown: %d flights, %d booked in the windows, %d on board, revenue $%.0f, profit of the day $%.0f, in %s", a.name, d.flights, booked, d.boarded,
 			usd(d.sum(func(sc airline.Scorecard) int64 { return sc.Revenue })), usd(d.sum(func(sc airline.Scorecard) int64 { return sc.Profit })), d.took.Round(time.Second))
 		var all loyalty.Sales
 		for _, code := range codes {
 			sc := d.score[code]
 			l := sc.Sales.Loyalty
-			if run.name == "no programme" {
+			if a == none {
 				if _, has := sc.Costs[costMiles]; l != nil || has || d.desk[code].Loyalty != nil {
 					t.Errorf("%s has a programme on a day with none: %+v", code, l)
 				}
 				t.Logf("    %s: %d passengers on %d seats (%.3f), revenue $%.0f, profit $%.0f", code, sc.Passengers, sc.Seats, sc.LoadFactor, usd(sc.Revenue), usd(sc.Profit))
 				continue
 			}
-			if l == nil {
-				t.Errorf("%s has no programme on its scorecard", code)
+			if l == nil || d.desk[code].Loyalty == nil {
+				t.Errorf("%s has no programme on its scorecard or on its desk", code)
 				continue
 			}
-			t.Logf("    %s: %d passengers on %d seats (%.3f), revenue $%.0f, profit $%.0f; members %v; %d miles earned ($%.0f deferred); %d award seats for %d miles ($%.0f of revenue); %d found no award seat; %d upgrades",
-				code, sc.Passengers, sc.Seats, sc.LoadFactor, usd(sc.Revenue), usd(sc.Profit), l.Members, l.Earned, usd(l.Deferred), l.Awards, l.Spent, usd(l.AwardRevenue), l.Refused, l.Upgrades)
+			t.Logf("    %s: %d passengers on %d seats (%.3f), revenue $%.0f, profit $%.0f; members %v; %d miles earned ($%.0f deferred); %d award seats for %d miles ($%.0f of revenue); %d wanted an award and %d found none; the members remember %.3f; their travel $%.0f; the partners paid $%.0f, $%.0f of it revenue at once; %d upgrades",
+				code, sc.Passengers, sc.Seats, sc.LoadFactor, usd(sc.Revenue), usd(sc.Profit), l.Members, l.Earned, usd(l.Deferred), l.Awards, l.Spent, usd(l.AwardRevenue), l.Wanted, l.Refused,
+				d.desk[code].Loyalty.Found, usd(l.Travel), usd(l.PartnerCash), usd(l.PartnerRevenue), l.Upgrades)
 			if sc.Costs[costMiles] != l.Deferred || (l.Awards > 0) != (l.Spent > 0) || l.Deferred <= 0 || l.AwardRevenue > l.Spent {
 				t.Errorf("%s: the programme does not add up: %+v, and the cost line is %d", code, l, sc.Costs[costMiles])
 			}
+			if l.PartnerCash != l.PartnerRevenue+l.PartnerDeferred || l.PartnerCash < 0 || l.PartnerCash > l.Travel || l.Wanted < l.Refused {
+				t.Errorf("%s: the partners' cash or the award wishes do not add up: %+v", code, l)
+			}
+			if a == closed && (l.Awards != 0 || l.Wanted != l.Refused || d.desk[code].Loyalty.Found >= 0.05) {
+				t.Errorf("%s has its award seats closed, and %d award seats, %d of %d wishes refused, and a memory of %.3f", code, l.Awards, l.Refused, l.Wanted, d.desk[code].Loyalty.Found)
+			}
 			all.Add(*l)
 		}
-		if run.name == "programmes" {
+		if a != none {
 			members := 0
 			for _, n := range all.Members {
 				members += n
 			}
-			t.Logf("    all: members %v (%d, %.3f of the bookings); %d miles earned, $%.0f deferred; %d award seats (%.3f of the bookings) for %d miles, $%.0f of revenue; %d found no award seat; %d upgrades",
-				all.Members, members, float64(members)/float64(max(booked, 1)), all.Earned, usd(all.Deferred), all.Awards, float64(all.Awards)/float64(max(booked, 1)), all.Spent, usd(all.AwardRevenue), all.Refused, all.Upgrades)
+			revenue := d.sum(func(sc airline.Scorecard) int64 { return sc.Revenue })
+			t.Logf("    all: members %v (%d, %.3f of the bookings, %d of them brought by the programme); %d miles earned, $%.0f deferred; %d award seats (%.3f of the bookings) for %d miles, $%.0f of revenue; %d wanted an award and %d found none; the members' travel $%.0f; the partners paid $%.0f (%.3f of the revenue of the flights), $%.0f of it revenue at once and $%.0f deferred; %d upgrades",
+				all.Members, members, float64(members)/float64(max(booked, 1)), all.Pulled, all.Earned, usd(all.Deferred), all.Awards, float64(all.Awards)/float64(max(booked, 1)), all.Spent, usd(all.AwardRevenue), all.Wanted, all.Refused,
+				usd(all.Travel), usd(all.PartnerCash), float64(all.PartnerCash)/float64(max(revenue-all.PartnerRevenue, 1)), usd(all.PartnerRevenue), usd(all.PartnerDeferred), all.Upgrades)
 		}
 	}
-	t.Logf("the profit of the day with the programmes is $%.0f more than with none", usd(after.sum(func(sc airline.Scorecard) int64 { return sc.Profit })-before.sum(func(sc airline.Scorecard) int64 { return sc.Profit })))
+	// The days that nobody flies, day by day: the same travellers in each
+	// world.
+	for k := 0; k < later; k++ {
+		n, o, c := none.days[k], open.days[k], closed.days[k]
+		t.Logf("day %d after the 9: no programme %d seats, fares $%.0f | programmes: memory %.3f, %d seats, %d members (%d brought), fares $%.0f, %d award seats, partners $%.0f at once, net $%.0f (%+.0f) | closed: memory %.3f, %d seats, %d members (%d brought), fares $%.0f, partners $%.0f at once, net $%.0f (%+.0f)",
+			k+1, n.sold, usd(n.fares), o.found, o.sold, o.members(), o.loyalty.Pulled, usd(o.fares), o.loyalty.Awards, usd(o.loyalty.PartnerRevenue), usd(o.net()), usd(o.net()-n.net()),
+			c.found, c.sold, c.members(), c.loyalty.Pulled, usd(c.fares), usd(c.loyalty.PartnerRevenue), usd(c.net()), usd(c.net()-n.net()))
+		if c.loyalty.Awards != 0 || c.loyalty.Wanted != c.loyalty.Refused {
+			t.Errorf("day %d: the closed award seats sold %d, and %d of %d wishes were refused", k+1, c.loyalty.Awards, c.loyalty.Refused, c.loyalty.Wanted)
+		}
+		if k > 0 && c.found >= closed.days[k-1].found {
+			t.Errorf("day %d: the members' memory of closed award seats is %.3f after %.3f", k+1, c.found, closed.days[k-1].found)
+		}
+	}
+	// On the first day of closed award seats the members still remember
+	// the award seats that they found, and the programme brings members
+	// to the carriers as it did. On the last day the members remember
+	// nearly no award seat: the programme brings under a quarter of those
+	// members, and fewer members book.
+	last := later - 1
+	if first, end := closed.days[0], closed.days[last]; end.loyalty.Pulled*4 >= first.loyalty.Pulled || end.members() >= first.members() || first.loyalty.Pulled == 0 {
+		t.Errorf("with the award seats closed %d members book on the first day, %d of them brought by the programme, and %d on the last, %d of them brought: the members did not answer",
+			first.members(), first.loyalty.Pulled, end.members(), end.loyalty.Pulled)
+	}
+	profit := func(a *arm) int64 { return a.d.sum(func(sc airline.Scorecard) int64 { return sc.Profit }) }
+	t.Logf("the profit of the day that is flown: $%.0f with no programme, $%.0f with the programmes (%+.0f), $%.0f with the award seats closed for %d days (%+.0f)",
+		usd(profit(none)), usd(profit(open)), usd(profit(open)-profit(none)), usd(profit(closed)), later, usd(profit(closed)-profit(none)))
+	t.Logf("the first day of closed award seats has $%+.0f against the programmes' day, and the last has $%+.0f", usd(closed.days[0].net()-open.days[0].net()), usd(closed.days[last].net()-open.days[last].net()))
 }

@@ -243,6 +243,14 @@ type Options struct {
 	// cabin of each flight that the carrier opens to awards, in per cent.
 	// It needs Tariff.
 	Awards func(carrier string) int
+	// Found, when set with Awards, gives what the members of each
+	// carrier's programme remember of the award seats that they found in
+	// the days before: the share of their award wishes that were met,
+	// from 0 to 1 (loyalty.Remember). The miles that a fare earns are
+	// then worth a part of the fare to a member (loyalty.Worth), and the
+	// carrier's partners buy miles (loyalty.Partners). Nil has the miles
+	// worth nothing to a member, and the partners buy none.
+	Found func(carrier string) float64
 	// pool, when set, gives a flight's travellers in place of a draw, each
 	// with the draws that are the traveller's own. A test sets it.
 	pool func(f world.Flight) []drawn
@@ -265,8 +273,12 @@ type drawn struct {
 	cancel float64
 	// need decides what the traveller needs of a brand beside its terms:
 	// a seat chosen in advance (extras.Menu.WantsSeat). It is drawn only
-	// where the carrier has a ladder.
+	// where the carrier has a ladder or a programme. It is also the
+	// traveller's number for the carrier's programme.
 	need uint64
+	// pulled says that the carrier's programme brought the traveller: a
+	// member who shops the carrier for its miles (loyalty.Pulled).
+	pulled bool
 }
 
 // BrandSales is what 1 brand sold: the seats booked in it at departure,
@@ -639,8 +651,26 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// cabin that it opens to awards.
 	loyal := opts.Awards != nil && opts.Tariff != nil
 	awardsOpen := 0
+	// found is what the programme's members remember of the award seats
+	// that they found in the days before.
+	found := 0.0
 	if loyal {
 		awardsOpen = opts.Awards(code)
+		if opts.Found != nil {
+			found = opts.Found(code)
+		}
+	}
+	// rewardOf gives what the miles of a fare are worth to a traveller, by
+	// the fare and by what the fare's brand multiplies the miles by. It is
+	// nothing to a traveller who is no member, and nothing when the
+	// members remember no award seat: with no programme they remember
+	// none.
+	rewardOf := func(t market.Traveller, need uint64) func(amount int64, earns float64) int64 {
+		if !loyalty.IsMember(need, t.Kind == market.Business) {
+			return func(int64, float64) int64 { return 0 }
+		}
+		tier := loyalty.TierOf(loyalty.Number(code, need))
+		return func(amount int64, earns float64) int64 { return loyalty.Worth(amount, tier, earns, found) }
 	}
 	sort.Slice(flights, func(i, j int) bool {
 		if flights[i].DepMin != flights[j].DepMin {
@@ -972,6 +1002,28 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// class: the brand, or nil, and whether the party asked for seats.
 	var soldBrand *brand.Brand
 	var soldSeat bool
+	// forMiles says that the traveller who shops now is a member whom the
+	// programme brought. Such a member buys no fare that earns no miles.
+	forMiles := false
+	// withPulled adds the members whom the programme brings to a flight's
+	// travellers: beside a member, 1 more member like that one, with the
+	// chance of loyalty.Pulled. With no programme the members remember no
+	// award seat, and the chance is nothing.
+	withPulled := func(out []drawn) []drawn {
+		all := make([]drawn, 0, len(out)+len(out)/8)
+		for _, d := range out {
+			all = append(all, d)
+			business := d.t.Kind == market.Business
+			if !loyalty.IsMember(d.need, business) {
+				continue
+			}
+			if more, ok := loyalty.Pulled(code, d.need, found); ok {
+				d.need, d.pulled = more, true
+				all = append(all, d)
+			}
+		}
+		return all
+	}
 	// soldMember is the number of the member who made the last sale, or
 	// empty when a traveller who is no member made it.
 	var soldMember string
@@ -1429,11 +1481,13 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			(len(r.accts) == 0 || (want.Account != "" && has(r.accts, want.Account)))
 	}
 	// pays reports whether some fare for the legs that the rules sell a
-	// traveller costs no more than the traveller will pay.
-	pays := func(idx []int, t market.Traveller) bool {
+	// traveller costs no more than the traveller will pay. A member holds
+	// the fare less what its miles are worth against that.
+	pays := func(idx []int, t market.Traveller, need uint64) bool {
 		want := seated(idx, t)
+		reward := rewardOf(t, need)
 		for _, r := range faresFor(idx) {
-			if ruled(r, want) && r.amount <= t.Most {
+			if ruled(r, want) && r.amount-reward(r.amount, 1) <= t.Most {
 				return true
 			}
 		}
@@ -1453,6 +1507,8 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		frame := rm.FrameOf(t.Lead)
 		// What the traveller needs of a brand: a seat chosen in advance.
 		wantsSeat := branded && menu.WantsSeat(need)
+		// What the miles of each fare are worth to the traveller.
+		reward := rewardOf(t, need)
 		var state [2]string
 		main := true // the traveller sits in the main cabin on every leg
 		if opts.RM != nil {
@@ -1509,7 +1565,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			// the brands of a class share its seats.
 			nest, nested, ok := sells(idx, trip, r.class, float64(r.amount), frame, t.Party)
 			if !ok {
-				spill = spill || r.amount <= t.Most
+				spill = spill || r.amount-reward(r.amount, 1) <= t.Most
 				continue
 			}
 			if !nested {
@@ -1517,19 +1573,22 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 			list := ladder.For(r.class)
 			if len(list) == 0 {
-				offers = append(offers, market.Offer{Price: r.amount, Refundable: r.refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred})
+				offers = append(offers, market.Offer{Price: r.amount, Refundable: r.refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred, Reward: reward(r.amount, 1)})
 				classes, amounts, nests = append(classes, r.class), append(amounts, r.amount), append(nests, nest)
 				brands, terms = append(brands, nil), append(terms, tariff.TermsOf(r.class))
 				continue
 			}
 			for k := range list {
 				b := &list[k]
+				if forMiles && b.Earns() <= 0 {
+					continue
+				}
 				amount := r.amount
 				for _, low := range lows(idx) {
 					amount += b.StepCents(low)
 				}
 				as := tariff.Terms{Refundable: r.refundable, NoChanges: tariff.TermsOf(r.class).NoChanges}.Under(*b)
-				o := market.Offer{Price: amount, Refundable: as.Refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred}
+				o := market.Offer{Price: amount, Refundable: as.Refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred, Reward: reward(amount, b.Earns())}
 				switch b.Changes {
 				case brand.ChangesFree:
 					o.ChangeFee = false
@@ -1624,7 +1683,10 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				by = b.Earns()
 			}
 			miles := loyalty.Earned(amounts[pick], tier, by)
-			did := loyalty.Sales{Members: map[string]int{tier.String(): 1}, Earned: miles, Deferred: loyalty.Deferred(miles)}
+			did := loyalty.Sales{Members: map[string]int{tier.String(): 1}, Earned: miles, Deferred: loyalty.Deferred(miles), Travel: amounts[pick]}
+			if forMiles {
+				did.Pulled = 1
+			}
 			plan.Loyalty.Add(did)
 			legLoyal[idx[0]].Add(did)
 			soldMember = number
@@ -1712,7 +1774,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// draws are drawn with the traveller.
 	travellers := func(f world.Flight, need int) []drawn {
 		if opts.pool != nil {
-			out := append([]drawn(nil), opts.pool(f)...)
+			out := withPulled(append([]drawn(nil), opts.pool(f)...))
 			sort.SliceStable(out, func(a, b int) bool { return out[a].t.Lead > out[b].t.Lead })
 			return out
 		}
@@ -1752,6 +1814,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			n += d.t.Party
 			out = append(out, d)
 		}
+		out = withPulled(out)
 		sort.SliceStable(out, func(a, b int) bool { return out[a].t.Lead > out[b].t.Lead })
 		return out
 	}
@@ -2015,6 +2078,8 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			return false, nil
 		}
 		frame := rm.FrameOf(t.Lead)
+		legLoyal[i].Wanted++
+		plan.Loyalty.Wanted++
 		if awardLeft[i] < t.Party || assigned[i]+t.Party > flights[i].Seats+over(i) || !roomy(i, "Y", frame, t.Party) {
 			legLoyal[i].Refused++
 			plan.Loyalty.Refused++
@@ -2029,9 +2094,15 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		assigned[i] += t.Party
 		awardLeft[i] -= t.Party
 		number := loyalty.Number(code, need)
-		each := loyalty.AwardMiles(lows([]int{i})[0])
+		// The fare value of the member's own seat is the market's lowest
+		// regular fare.
+		low := lows([]int{i})[0]
+		each := loyalty.AwardMiles(low)
 		miles := each * int64(t.Party)
-		did := loyalty.Sales{Members: map[string]int{loyalty.TierOf(number).String(): 1}, Awards: t.Party, Spent: miles, AwardRevenue: loyalty.Deferred(miles)}
+		did := loyalty.Sales{Members: map[string]int{loyalty.TierOf(number).String(): 1}, Awards: t.Party, Spent: miles, AwardRevenue: loyalty.Deferred(miles), Travel: low}
+		if forMiles {
+			did.Pulled = 1
+		}
 		legLoyal[i].Add(did)
 		plan.Loyalty.Add(did)
 		plan.Sold += t.Party
@@ -2092,6 +2163,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				// A member who wants an award books the flight alone with
 				// miles when it has an award seat on sale.
 				soldMember = ""
+				forMiles = who.pulled
 				if loyal && len(fits) == 0 {
 					booked, err := award(i, t, who.need)
 					if err != nil {
@@ -2110,7 +2182,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 					if len(fits) > 0 {
 						first = []int{i, fits[0]}
 					}
-					spill = pays(first, t)
+					spill = pays(first, t, who.need)
 				case len(fits) > 0:
 					// The trip goes on over a second leg. The traveller
 					// takes the first onward flight that sells the trip:
@@ -2233,6 +2305,14 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				if comp == "Y" {
 					r.MainSeats, r.MainBooked = seats, d.Booked
 				}
+			}
+			if legLoyal != nil {
+				// The partners buy miles by the members' own travel on the
+				// flight.
+				legLoyal[i].Sell(found)
+				plan.Loyalty.PartnerCash += legLoyal[i].PartnerCash
+				plan.Loyalty.PartnerRevenue += legLoyal[i].PartnerRevenue
+				plan.Loyalty.PartnerDeferred += legLoyal[i].PartnerDeferred
 			}
 			if groupBy != nil && lateBy[i] > 0 {
 				// The seats that a group gave back late and that left
