@@ -244,6 +244,16 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 			st.DeIce, st.DeIced = fate.DeIce, fate.DeIced
 		}
 		st.NightHold, st.NightAt, st.Divert = fate.Curfew, fate.CurfewAt, fate.Divert
+		if !fate.Cancelled {
+			st.SlotMin, st.Program, st.Regulation = fate.ATFM, fate.Program, fate.Regulation
+			if fate.CTOT > 0 && fate.Program != "" {
+				st.EDCT = hhmm(fate.CTOT)
+			}
+			if fate.CTA > 0 {
+				st.CTA = hhmm(fate.CTA)
+			}
+			st.RouteMin, st.RouteFor = fate.Route, fate.RouteName
+		}
 		if fate.Divert != "" {
 			// The passengers on board are read only for a flight that
 			// lands at another airport: the board has thousands of flights.
@@ -772,6 +782,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 	if result, done, err := w.actPassengers(code, a); done {
 		return result, err
 	}
+	if result, done, err := w.actFlow(ctx, code, a); done {
+		return result, err
+	}
 	if a.Kind == "channel" {
 		return s.setChannel(code, a.Choice, a.Unit, a.Count)
 	}
@@ -871,6 +884,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 	case "ready":
 		if fate.CTOT <= 0 {
 			return "", fmt.Errorf("%s holds no slot", a.Flight)
+		}
+		if fate.Program != "" {
+			return "", fmt.Errorf("%s is in the %s %s of the command centre of the United States, which takes no REA: its time improves by compression, by subs or by moveup", a.Flight, kindName(fate.Program), fate.Regulation)
 		}
 		return s.readyForImprovement(ctx, t, f, day)
 	case "reserves":
@@ -1340,6 +1356,14 @@ func (c *lobbyCache) Project(ctx context.Context, code string, req json.RawMessa
 }
 
 // Aircraft passes the list of a carrier's aircraft through.
+// Flow passes the flow desk through.
+func (c *lobbyCache) Flow(code string) (any, bool) {
+	if f, ok := c.inner.(airline.FlowDesk); ok {
+		return f.Flow(code)
+	}
+	return nil, false
+}
+
 func (c *lobbyCache) Aircraft(code string) (any, bool) {
 	if f, ok := c.inner.(airline.Fleet); ok {
 		return f.Aircraft(code)

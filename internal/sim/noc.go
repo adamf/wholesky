@@ -58,6 +58,83 @@ type nocEvent struct {
 	Board  string `json:"board,omitempty"`
 	Source string `json:"source,omitempty"`
 	Result string `json:"result,omitempty"`
+	// The fields of an initiative of the command centre of the United
+	// States: the kinds gdp, afp, reroute and mit, and the scope of a
+	// groundstop. Called is the called rate in flights an hour, and Factor
+	// the fraction of the normal rate when no rate is called. Lat and Lon
+	// are the centre of the airspace of an afp or a reroute, which Airport
+	// gives when they are 0, and RadiusKM its radius. Miles is the miles
+	// of a miles-in-trail restriction. DistanceNM, Centres, Airports and
+	// Exempt are the scope: the departures within a distance or of some
+	// centres, the airports of Canada that are taken too, and the airports
+	// that are not taken. From is the airports and centres whose
+	// departures a reroute or a miles-in-trail restriction takes. Name is
+	// the name of an afp or a reroute.
+	Called     int      `json:"called,omitempty"`
+	Lat        float64  `json:"lat,omitempty"`
+	Lon        float64  `json:"lon,omitempty"`
+	Miles      int      `json:"miles,omitempty"`
+	DistanceNM int      `json:"distance_nm,omitempty"`
+	Centres    []string `json:"centres,omitempty"`
+	Airports   []string `json:"airports,omitempty"`
+	Exempt     []string `json:"exempt,omitempty"`
+	From       []string `json:"from,omitempty"`
+	Name       string   `json:"name,omitempty"`
+}
+
+// scope is the scope that an event gives.
+func (ev nocEvent) scope() dayplan.Scope {
+	up := func(list []string) []string {
+		var out []string
+		for _, x := range list {
+			if x = strings.ToUpper(strings.TrimSpace(x)); x != "" {
+				out = append(out, x)
+			}
+		}
+		return out
+	}
+	return dayplan.Scope{DistanceNM: max(ev.DistanceNM, 0), Centres: up(ev.Centres), Airports: up(ev.Airports), Exempt: up(ev.Exempt)}
+}
+
+// flowOf is the initiative of the command centre that an event asks for.
+func (s *Sim) flowOf(ev nocEvent) (dayplan.Flow, error) {
+	fl := dayplan.Flow{Kind: ev.Kind, Name: strings.ToUpper(strings.TrimSpace(ev.Name)), Airport: ev.Airport, Start: ev.Start, End: ev.Start + ev.Duration,
+		Rate: max(ev.Called, 0), Factor: ev.Factor, Scope: ev.scope(), Miles: ev.Miles, Wx: strings.ToLower(strings.TrimSpace(ev.Wx))}
+	for _, x := range ev.From {
+		if x = strings.ToUpper(strings.TrimSpace(x)); x != "" {
+			fl.From = append(fl.From, x)
+		}
+	}
+	if fl.Rate == 0 && (fl.Factor <= 0 || fl.Factor >= 1) {
+		fl.Factor = 0.5
+	}
+	a, known := s.airports[ev.Airport]
+	switch ev.Kind {
+	case dayplan.KindGDP, dayplan.KindMIT:
+		if !known {
+			return fl, fmt.Errorf("no airport %q in this world", ev.Airport)
+		}
+		if a.Country != "United States" {
+			return fl, fmt.Errorf("%s is not in the United States: the command centre issues no %s for it", ev.Airport, ev.Kind)
+		}
+		if ev.Kind == dayplan.KindMIT && fl.Miles <= 0 {
+			fl.Miles = 20
+		}
+	case dayplan.KindAFP, dayplan.KindReroute:
+		fl.Airport = ""
+		fl.Area = dayplan.Area{Lat: ev.Lat, Lon: ev.Lon, RadiusKM: ev.RadiusKM}
+		if ev.Lat == 0 && ev.Lon == 0 {
+			if !known {
+				return fl, fmt.Errorf("an %s needs the centre of its airspace: lat and lon, or an airport", ev.Kind)
+			}
+			fl.Area.Lat, fl.Area.Lon = a.Lat, a.Lon
+		}
+		if fl.Area.RadiusKM <= 0 {
+			fl.Area.RadiusKM = 150
+		}
+		fl.Area.RadiusKM = math.Min(fl.Area.RadiusKM, 1000)
+	}
+	return fl, nil
 }
 
 // projection is a desk's last look ahead.
@@ -459,8 +536,32 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 			}
 			changed = s.fate.Inject(s.Manifest, []dayplan.Cell{c}, nil, int(pos))
 		} else {
-			stop := dayplan.GroundStop{Airport: ev.Airport, Start: ev.Start, End: ev.Start + ev.Duration, Departures: ev.Kind == "closure"}
+			stop := dayplan.GroundStop{Airport: ev.Airport, Start: ev.Start, End: ev.Start + ev.Duration, Departures: ev.Kind == "closure", Wx: strings.ToLower(strings.TrimSpace(ev.Wx))}
+			if sc := ev.scope(); sc.DistanceNM > 0 || len(sc.Centres)+len(sc.Airports)+len(sc.Exempt) > 0 {
+				stop.Scope = &sc
+			}
 			changed = s.fate.Inject(s.Manifest, nil, []dayplan.GroundStop{stop}, int(pos))
+		}
+	case dayplan.KindGDP, dayplan.KindAFP, dayplan.KindReroute, dayplan.KindMIT:
+		fl, err := s.flowOf(ev)
+		if err != nil {
+			return "", err
+		}
+		before := s.programNames()
+		changed = s.fate.Flows(s.Manifest, []dayplan.Flow{fl}, int(pos))
+		after := s.programNames()
+		if len(after) > len(before) {
+			// The name that the plan gave the initiative.
+			ev.Name = after[len(after)-1]
+		}
+		if len(after) == len(before) {
+			// The command centre issued nothing: the demand is not over the
+			// rate, or no flight is taken.
+			ev.Result = fmt.Sprintf("%s %s from %s for %dm: the command centre issues nothing, because the demand is not over the rate or no flight is taken", ev.Kind, ev.Airport+ev.Name, hhmm(ev.Start), ev.Duration)
+			s.noc.mu.Lock()
+			s.noc.events = append(s.noc.events, ev)
+			s.noc.mu.Unlock()
+			return ev.Result, nil
 		}
 	case "sickout":
 		if s.Workforce == nil || s.Workforce.Roster(ev.Carrier) == nil {
@@ -532,8 +633,11 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		}
 		return res, nil
 	default:
-		return "", fmt.Errorf("an event is weather, groundstop, closure, sickout, aog or fuel")
+		return "", fmt.Errorf("an event is weather, groundstop, closure, gdp, afp, reroute, mit, sickout, aog or fuel")
 	}
+	// The command centre sends the advisory of each new initiative at
+	// once.
+	s.advise(ctx, int(pos))
 	// The day's plan has every flight of the schedule, and the world may
 	// fly some of its carriers: the answer counts the flights of the
 	// carriers that this world flies.
@@ -559,7 +663,11 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		}
 		byCarrier[f.Carrier] = n
 	}
-	what := fmt.Sprintf("%s %s from %s for %dm", ev.Kind, ev.Airport+ev.Carrier+ev.Flight, hhmm(ev.Start), ev.Duration)
+	label := ev.Airport + ev.Carrier + ev.Flight
+	if ev.Kind == dayplan.KindAFP || ev.Kind == dayplan.KindReroute {
+		label = ev.Name
+	}
+	what := fmt.Sprintf("%s %s from %s for %dm", ev.Kind, label, hhmm(ev.Start), ev.Duration)
 	if s.Airline != nil {
 		for code, n := range byCarrier {
 			if _, ok := s.Tenants[code]; ok {
@@ -575,6 +683,19 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 	}
 	s.noc.mu.Unlock()
 	return ev.Result, nil
+}
+
+// programNames is the names of the day's initiatives of the command
+// centre.
+func (s *Sim) programNames() []string {
+	_, regs, _ := s.fate.Picture()
+	var out []string
+	for _, r := range regs {
+		if r.Kind != "" {
+			out = append(out, r.Name)
+		}
+	}
+	return out
 }
 
 // serveInject is POST /noc/inject: anyone may add an event to the day, as
@@ -811,6 +932,12 @@ type regSignal struct {
 	Cause    string `json:"cause"`
 	Flights  int    `json:"flights"`
 	DelayMin int    `json:"delay_min"`
+	// Kind is the kind of an initiative of the command centre of the
+	// United States: gdp, gs, afp, mit or reroute. It is empty for a
+	// regulation of the Network Manager. Scope is the departures that it
+	// takes.
+	Kind  string `json:"kind,omitempty"`
+	Scope string `json:"scope,omitempty"`
 }
 
 type daySignal struct {
@@ -911,6 +1038,12 @@ func rateText(r dayplan.Regulation) string {
 	switch {
 	case r.Recorded:
 		return "from the record"
+	case r.Kind == dayplan.KindMIT:
+		return fmt.Sprintf("%d miles in trail", r.Miles)
+	case r.Kind == dayplan.KindReroute:
+		return "a route around the airspace"
+	case len(r.Rates) > 0:
+		return fmt.Sprintf("%s of %d an hour", rates(r.Rates), r.NormalRate)
 	case r.Rate == 0:
 		return fmt.Sprintf("none, then %d an hour", r.NormalRate)
 	}
@@ -943,7 +1076,7 @@ func regulationRows(regs []dayplan.Regulation, mine map[string][2]int) []regSign
 			continue
 		}
 		rows = append(rows, regSignal{Name: r.Name, Airport: r.Airport, Window: hhmm(r.Start) + "-" + hhmm(r.End),
-			Rate: rateText(r), Cause: r.CauseText, Flights: n[0], DelayMin: n[1]})
+			Rate: rateText(r), Cause: r.CauseText, Flights: n[0], DelayMin: n[1], Kind: r.Kind, Scope: scopeText(r.Scope)})
 	}
 	sort.SliceStable(rows, func(i, j int) bool { return rows[i].DelayMin > rows[j].DelayMin })
 	if few[0] > 0 {
@@ -1287,6 +1420,7 @@ func (s *Sim) newDay() {
 	for _, t := range s.Tenants {
 		t.NewDay()
 	}
+	s.flowNewDay()
 	s.announced.Clear()
 	s.askedAircraft.Clear()
 	s.askedTomorrow.Clear()

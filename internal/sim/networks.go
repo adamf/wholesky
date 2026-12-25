@@ -227,6 +227,8 @@ type ANSP struct {
 	*netNode
 	plans atomic.Int64
 	slots atomic.Int64
+	// advisories counts the advisories that the command centre sent.
+	advisories atomic.Int64
 	// operators are the carriers that fly flights for the carriers of the
 	// world, by designator.
 	operators map[string]world.Carrier

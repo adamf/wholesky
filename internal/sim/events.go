@@ -200,9 +200,15 @@ func (s *Sim) slotsImproved(ctx context.Context, changes []dayplan.Change, why s
 		}
 		now := s.fate.Of(f)
 		s.SlotsImproved.Add(1)
+		// A flight in a program of the command centre of the United States
+		// has its new time filed, with no slot message.
+		us := now.Program != "" || c.Was.Program != ""
+		if us {
+			s.flowTold(f, now, pos)
+		}
 		// The slot message goes out two hours before off-block; a flight
 		// improved before that hears the better time in its first one.
-		if s.ANSP != nil && f.DepMin-slotBefore <= pos {
+		if s.ANSP != nil && !us && f.DepMin-slotBefore <= pos {
 			var err error
 			if now.CTOT > 0 {
 				err = s.ANSP.Revise(ctx, s.carriers[f.Carrier], f, s.BookingDate, now)
@@ -218,6 +224,9 @@ func (s *Sim) slotsImproved(ctx context.Context, changes []dayplan.Change, why s
 		}
 		name := f.Carrier + strings.TrimLeft(f.Number, "0") + " " + f.From + "-" + f.To
 		text := fmt.Sprintf("%s: slot improved, CTOT %s (+%d, was +%d): %s", name, hhmm(now.CTOT), now.ATFM, c.Was.ATFM, why)
+		if us {
+			text = fmt.Sprintf("%s: slot improved, EDCT %s (+%d, was +%d): %s", name, hhmm(now.CTOT), now.ATFM, c.Was.ATFM, why)
+		}
 		if now.CTOT <= 0 {
 			text = fmt.Sprintf("%s: slot lifted, was +%d: %s", name, c.Was.ATFM, why)
 		}

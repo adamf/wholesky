@@ -1,0 +1,564 @@
+package sim
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"reflect"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/adamf/jetway/pkg/tfm"
+	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// bootFlowWorld is a world of 2 carriers at Chicago O'Hare, held at 1100.
+// No airport has 20 arrivals, so the day draws no weather, and each
+// flight is on time. The flights to O'Hare from Indianapolis are those of
+// the plan's tests of a substitution:
+//
+//	due    1400 1410 1420 1430 1440 1450 1500 1510 1520 1530
+//	       AA   AA   AA   A    B    C    AA   AA   AA   D
+//
+// A is UA601 with 60 seats, B UA602 with 180, C UA603 with 120 and D
+// UA604 with 250. 6 flights of AA in the morning give O'Hare its normal
+// rate of 6 an hour. NTH and STH are 4 degrees of latitude apart on 1
+// meridian. 6 flights of AA fly from NTH to STH in the morning, 1 each 10
+// minutes, and 4 of UA enter the airspace between the 2 airports at 1400,
+// 1405, 1410 and 1415. 4 more of UA leave NTH from 1700.
+func bootFlowWorld(t *testing.T) (*Sim, map[string]world.Flight) {
+	t.Helper()
+	airport := func(iata string, lat, lon float64) world.Airport {
+		return world.Airport{IATA: iata, ICAO: "K" + iata, Name: iata, City: iata, Country: "United States", Lat: lat, Lon: lon, TZ: "UTC"}
+	}
+	carrier := func(code, icao string) world.Carrier {
+		return world.Carrier{Designator: code, Name: code + " Airways", Country: "United States", ICAO: icao, Hub: "ORD", TTYAddress: "ORDRM" + code, Format: "typeb", Transport: "tcp"}
+	}
+	m := &world.Manifest{
+		Airports: []world.Airport{airport("ORD", 41.98, -87.90), airport("IND", 39.72, -86.29), airport("DEN", 39.86, -104.67),
+			airport("NTH", 37, -90), airport("STH", 33, -90),
+			{IATA: "YYZ", ICAO: "CYYZ", Name: "YYZ", City: "YYZ", Country: "Canada", Lat: 43.68, Lon: -79.63, TZ: "UTC"}},
+		Carriers: []world.Carrier{carrier("UA", "UAL"), carrier("AA", "AAL")},
+	}
+	land := func(c string, n int, from, to string, arr, block, seats int) {
+		m.Flights = append(m.Flights, world.Flight{Carrier: c, Number: fmt.Sprintf("%04d", n), From: from, To: to, DepMin: arr - block, ArrMin: arr, BlockMin: block, Seats: seats, KM: 400})
+	}
+	for i := 0; i < 6; i++ {
+		land("AA", 100+i, "IND", "ORD", 8*60+i*10, 75, 100)
+		land("AA", 200+i, "NTH", "STH", 9*60+45+i*10, 60, 100)
+	}
+	for i := 0; i < 3; i++ {
+		land("AA", 500+i, "IND", "ORD", 14*60+i*10, 75, 100)
+		land("AA", 510+i, "IND", "ORD", 15*60+i*10, 75, 100)
+	}
+	land("UA", 601, "IND", "ORD", 14*60+30, 75, 60)
+	land("UA", 602, "IND", "ORD", 14*60+40, 75, 180)
+	land("UA", 603, "IND", "ORD", 14*60+50, 75, 120)
+	land("UA", 604, "IND", "ORD", 15*60+30, 75, 250)
+	for i := 0; i < 4; i++ {
+		land("UA", 700+i, "NTH", "STH", 14*60+45+i*5, 60, 150)
+		land("UA", 800+i, "NTH", "STH", 18*60+i*5, 60, 150)
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	t.Cleanup(cancel)
+	s, err := Boot(ctx, m, Options{GDSCount: 1, IROPSInterval: time.Hour, NoCrew: true, DecisionWindow: 20 * time.Second, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Stop)
+	s.DSP = nil
+	s.clock.Sync(time.Now(), 11*60, 0)
+	by := map[string]world.Flight{}
+	for _, fs := range s.Flights {
+		for _, f := range fs {
+			by[f.Carrier+f.Number] = f
+			flies(s, f)
+		}
+	}
+	if cells, regs, _ := s.fate.Picture(); len(cells) != 0 || len(regs) != 0 {
+		t.Fatalf("the world of the test has weather of its own: %+v %+v", cells, regs)
+	}
+	return s, by
+}
+
+// flowAPI is the world's own server over a world: the seats' routes
+// behind the lobby's cache, and the route that adds an event.
+func flowAPI(s *Sim) func(method, path, token string, body any) (int, map[string]any) {
+	mux := http.NewServeMux()
+	srv := &airline.Server{Reg: s.Airline, World: s.lobby}
+	srv.Routes(mux)
+	mux.HandleFunc("POST /noc/inject", s.serveInject)
+	return func(method, path, token string, body any) (int, map[string]any) {
+		var buf bytes.Buffer
+		if body != nil {
+			json.NewEncoder(&buf).Encode(body) //nolint:errcheck
+		}
+		req := httptest.NewRequest(method, path, &buf)
+		if token != "" {
+			req.Header.Set("X-Seat-Token", token)
+		}
+		req.Header.Set(secretHeader, s.linkSecret)
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		var out map[string]any
+		json.Unmarshal(rec.Body.Bytes(), &out) //nolint:errcheck
+		return rec.Code, out
+	}
+}
+
+// rowsOf is the rows of a carrier's flow desk, by flight, with the
+// program that each is of.
+func rowsOf(t *testing.T, flow map[string]any, kind string) (map[string]any, map[string]map[string]any) {
+	t.Helper()
+	progs, _ := flow["programs"].([]any)
+	for _, p := range progs {
+		pm := p.(map[string]any)
+		if pm["kind"] != kind {
+			continue
+		}
+		rows := map[string]map[string]any{}
+		for _, r := range pm["rows"].([]any) {
+			rm := r.(map[string]any)
+			rows[rm["flight"].(string)] = rm
+		}
+		return pm, rows
+	}
+	t.Fatalf("the flow desk has no program of the kind %s: %v", kind, flow)
+	return nil, nil
+}
+
+func num(v any) int {
+	f, _ := v.(float64)
+	return int(f)
+}
+
+// A carrier's flow desk through the world's own server. Weather is added
+// at O'Hare at 1100 for 1400 to 1600, at half the rate. The command
+// centre has 180 minutes of warning, calls 3 an hour and issues a ground
+// delay program:
+//
+//	due    1400 1410 1420 1430 1440 1450 1500 1510 1520 1530
+//	       AA   AA   AA   A    B    C    AA   AA   AA   D
+//	slot   1400 1420 1440 1500 1520 1540 1600 1610 1620 1630
+//	wait      0   10   20   30   40   50   60   60   60   60
+//
+// The desk sees its 4 flights with their times, the advisory in the form
+// of the FAA's, and the exchange that the desk's rule finds for each. The
+// seat exchanges the slots of A and B: B then waits 20 and A 50, and 180
+// seats save 20 minutes where 60 lose 20: 2,400 seat-minutes. It then
+// cancels B and gives its slot at 1500 to C, which waits 10. D takes the
+// slot at 1540 that C leaves, by compression, and waits 10.
+func TestTheFlowDeskThroughTheServer(t *testing.T) {
+	s, by := bootFlowWorld(t)
+	call := flowAPI(s)
+	code, out := call("POST", "/noc/inject", "", map[string]any{"kind": "weather", "airport": "ORD", "start": 14 * 60, "duration": 120, "factor": 0.5, "wx": "snow"})
+	if code != 200 || !strings.Contains(fmt.Sprint(out["ok"]), "flights changed") {
+		t.Fatalf("the weather: %d %v", code, out)
+	}
+	name := fmt.Sprintf("KORDA%02dA", s.BookingDate.Day())
+	code, flow := call("GET", "/carrier/UA/flow", "", nil)
+	if code != 200 || num(flow["pos"]) != 660 {
+		t.Fatalf("the flow desk: %d %v", code, flow)
+	}
+	prog, rows := rowsOf(t, flow, "gdp")
+	if prog["name"] != name || prog["airport"] != "ORD" || prog["from"] != "1400" || prog["to"] != "1630" || !reflect.DeepEqual(prog["rates"], []any{3.0, 3.0, 6.0}) || num(prog["normal_rate"]) != 6 {
+		t.Errorf("the program is %v", prog)
+	}
+	if num(prog["flights"]) != 9 || num(prog["delay_min"]) != 390 || num(prog["max_delay_min"]) != 60 || num(prog["mine"]) != 4 || num(prog["mine_min"]) != 180 ||
+		prog["scope"] != "all departures of the contiguous United States" || prog["wx"] != "snow" || prog["cause"] != "WA 84" {
+		t.Errorf("the program counts %v", prog)
+	}
+	out601, _ := s.fate.TaxiTimes("IND")
+	for fl, want := range map[string][3]int{"UA0601": {30, 15 * 60, 60}, "UA0602": {40, 15*60 + 20, 180}, "UA0603": {50, 15*60 + 40, 120}, "UA0604": {60, 16*60 + 30, 250}} {
+		r := rows[fl]
+		f := by[fl]
+		if r == nil || num(r["wait_min"]) != want[0] || r["cta"] != hhmm(want[1]) || num(r["seats"]) != want[2] || r["edct"] != hhmm(f.DepMin+want[0]+out601) || r["std"] != hhmm(f.DepMin) || r["binding"] != true || r["from"] != "IND" {
+			t.Errorf("%s in the program is %v, want a wait of %d and the slot at %s", fl, r, want[0], hhmm(want[1]))
+		}
+	}
+	// The desk's rule for D: the exchange with C saves 6,500 seat-minutes.
+	if sub, _ := rows["UA0604"]["subs"].(map[string]any); sub == nil || sub["with"] != "UA0603" || sub["with_board"] != "IND" || num(sub["saves_seat_min"]) != 6500 || num(sub["wait_min"]) != 10 || num(sub["with_wait_min"]) != 100 {
+		t.Errorf("the exchange that the rule finds for D is %v", rows["UA0604"]["subs"])
+	}
+	// The advisory is in the form of the FAA's: jetway reads it back.
+	adv, err := tfm.Parse(fmt.Sprint(prog["text"]))
+	if err != nil || num(prog["advisory"]) != 1 {
+		t.Fatalf("the advisory %v: %v", prog["text"], err)
+	}
+	if adv.Kind != tfm.KindGDP || adv.Number != 1 || adv.Facility != "ORD/ZAU" || adv.Date != s.BookingDate.Format("01/02/2006") || adv.Program == nil {
+		t.Fatalf("the advisory is %+v", adv)
+	}
+	day := s.BookingDate.Day()
+	if p := adv.Program; !reflect.DeepEqual(p.Rates, []int{3, 3, 6}) || p.Scope.Name != "ALL" || len(p.Scope.Facilities) != 20 || !p.CanadianNone || p.MaxDelay != 60 || p.AvgDelay != 43 ||
+		p.EstimatedFor != (tfm.Period{From: tfm.Time{Day: day, Hour: 14}, To: tfm.Time{Day: day, Hour: 16, Min: 29}}) || p.Condition != (tfm.Condition{Category: "WEATHER", Detail: "SNOW-ICE"}) || p.ADLTime != "1100" || p.DelayTable != "ZAU" {
+		t.Errorf("the advisory says %+v", p)
+	}
+	// The carrier's own node hears the advisory over the network.
+	var heard []any
+	for wait := time.Now().Add(15 * time.Second); len(heard) == 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("UA's node did not hear the advisory: %v", s.Tenants["UA"].Advisories())
+		}
+		_, flow = call("GET", "/carrier/UA/flow", "", nil)
+		heard, _ = flow["heard"].([]any)
+	}
+	if want := fmt.Sprintf("ATCSCC ADVZY 001 ORD/ZAU %s CDM GROUND DELAY PROGRAM", s.BookingDate.Format("01/02/2006")); heard[0] != want || len(heard) != 1 {
+		t.Errorf("UA's node heard %v, want %q", heard, want)
+	}
+	if n := s.Tenants["UA"].Advisories(); len(n) != 1 || n[0].Kind != "GDP" || n[0].Element != "ORD" || n[0].Number != 1 || !strings.Contains(n[0].Text, "PROGRAM RATE: 3/3/6") {
+		t.Errorf("UA's operations kept %+v", n)
+	}
+	if s.ANSP.AdvisoriesIssued() != 2 {
+		t.Errorf("the command centre sent %d advisories, want 1 to each of the 2 carriers", s.ANSP.AdvisoriesIssued())
+	}
+	// The board and the operations centre have the program too.
+	_, state := call("GET", "/carrier/UA/state", "", nil)
+	found := false
+	for _, f := range state["flights"].([]any) {
+		fm := f.(map[string]any)
+		if fm["flight"] == "UA0602" {
+			found = true
+			if fm["program"] != "gdp" || fm["regulation"] != name || num(fm["slot_min"]) != 40 || fm["cta"] != "1520" || fm["edct"] != hhmm(by["UA0602"].DepMin+40+out601) {
+				t.Errorf("the board has UA602 as %v", fm)
+			}
+		}
+	}
+	if !found {
+		t.Error("the board has no UA602")
+	}
+	_, desk := call("GET", "/carrier/UA/noc", "", nil)
+	if regs, _ := desk["regulations"].([]any); len(regs) != 1 || regs[0].(map[string]any)["kind"] != "gdp" || regs[0].(map[string]any)["rate"] != "3/3/6 of 6 an hour" || regs[0].(map[string]any)["scope"] != "all departures of the contiguous United States" {
+		t.Errorf("the operations centre has the regulations %v", desk["regulations"])
+	}
+
+	// The seat exchanges the slots of A and B.
+	code, taken := call("POST", "/carrier/UA/take", "", map[string]string{"holder": "a test"})
+	token, _ := taken["token"].(string)
+	if code != 200 || token == "" {
+		t.Fatalf("take: %d %v", code, taken)
+	}
+	code, act := call("POST", "/carrier/UA/act", token, airline.Action{Kind: "subs", Flight: "UA0601", Board: "IND", With: "UA602", WithBoard: "IND"})
+	if code != 200 || !strings.Contains(fmt.Sprint(act["result"]), "UA601 waits 50 (was 30), 60 seats, UA602 waits 20 (was 40), 180 seats; 2400 seat-minutes of waiting saved") {
+		t.Fatalf("the exchange: %d %v", code, act)
+	}
+	_, flow = call("GET", "/carrier/UA/flow", "", nil)
+	_, rows = rowsOf(t, flow, "gdp")
+	if num(rows["UA0601"]["wait_min"]) != 50 || rows["UA0601"]["cta"] != "1520" || num(rows["UA0602"]["wait_min"]) != 20 || rows["UA0602"]["cta"] != "1500" || num(flow["subs"]) != 1 || num(flow["saved_seat_min"]) != 2400 {
+		t.Errorf("after the exchange the desk has %v and %v, with %v substitutions", rows["UA0601"], rows["UA0602"], flow["subs"])
+	}
+	// The exchange that cannot be made is refused, with the reason: D is
+	// due at 1530, and the slot at 1500 ends at 1520.
+	code, act = call("POST", "/carrier/UA/act", token, airline.Action{Kind: "subs", Flight: "UA0604", Board: "IND", With: "UA0602", WithBoard: "IND"})
+	if code == 200 || !strings.Contains(fmt.Sprint(act["error"]), "UA604 cannot use the slot of 1500: it is there at 1530 at the earliest") {
+		t.Errorf("the exchange of D and B: %d %v", code, act)
+	}
+	// A flight in a program sends no REA.
+	code, act = call("POST", "/carrier/UA/act", token, airline.Action{Kind: "ready", Flight: "UA0601", Board: "IND"})
+	if code == 200 || !strings.Contains(fmt.Sprint(act["error"]), "takes no REA") {
+		t.Errorf("the REA of a flight in a program: %d %v", code, act)
+	}
+
+	// The seat cancels B and gives its slot at 1500 to C.
+	code, act = call("POST", "/carrier/UA/act", token, airline.Action{Kind: "moveup", Flight: "UA0602", Board: "IND", With: "UA0603", WithBoard: "IND"})
+	if code != 200 || !strings.Contains(fmt.Sprint(act["result"]), "UA603 has its slot: it waits 10 minutes (was 50)") {
+		t.Fatalf("the cancellation with a flight named: %d %v", code, act)
+	}
+	if a := s.fate.Of(by["UA0602"]); !a.Cancelled || a.Reason != "cancelled by the flow desk: its slot goes to UA603" {
+		t.Errorf("B after the lever: %+v", a)
+	}
+	_, flow = call("GET", "/carrier/UA/flow", "", nil)
+	_, rows = rowsOf(t, flow, "gdp")
+	if num(rows["UA0603"]["wait_min"]) != 10 || rows["UA0603"]["cta"] != "1500" || num(rows["UA0604"]["wait_min"]) != 10 || rows["UA0604"]["cta"] != "1540" || num(rows["UA0601"]["wait_min"]) != 50 {
+		t.Errorf("after the cancellation the desk has C %v, D %v and A %v", rows["UA0603"], rows["UA0604"], rows["UA0601"])
+	}
+	if rows["UA0602"] != nil {
+		t.Errorf("the cancelled flight still has a row: %v", rows["UA0602"])
+	}
+	// 120 seats save 40 minutes: 4,800 more seat-minutes.
+	if num(flow["subs"]) != 2 || num(flow["saved_seat_min"]) != 2400+4800 {
+		t.Errorf("the desk counts %v substitutions and %v seat-minutes", flow["subs"], flow["saved_seat_min"])
+	}
+	// The lever needs the 2 flights, and a flight of another carrier is
+	// not found.
+	code, act = call("POST", "/carrier/UA/act", token, airline.Action{Kind: "subs", Flight: "UA0601", Board: "IND", With: "AA0500", WithBoard: "IND"})
+	if code == 200 || !strings.Contains(fmt.Sprint(act["error"]), "no departure AA0500 from IND") {
+		t.Errorf("an exchange with a flight of AA: %d %v", code, act)
+	}
+}
+
+// The command centre's other initiatives through the server, and a
+// carrier's answer to a route.
+//
+// An airspace flow program over the airspace between NTH and STH, with 3
+// an hour called from 1400 to 1500. The normal rate is 6. The 4 flights
+// of UA enter at 1400, 1405, 1410 and 1415:
+//
+//	slot  1400 1420 1440 1500
+//	wait     0   15   30   45
+//
+// The path around the airspace is 12.78 per cent longer: 8 minutes for a
+// flight of 60. The seat routes the third flight out: it flies 8 minutes
+// more, and the fourth takes its slot at 1440 and waits 25.
+func TestTheInitiativesAndTheAnswerToARouteThroughTheServer(t *testing.T) {
+	s, by := bootFlowWorld(t)
+	call := flowAPI(s)
+	code, out := call("POST", "/noc/inject", "", map[string]any{"kind": "afp", "name": "fcajx7", "lat": 35, "lon": -90, "radius_km": 111.19, "start": 14 * 60, "duration": 60, "called": 3, "wx": "thunderstorm"})
+	if code != 200 || !strings.Contains(fmt.Sprint(out["ok"]), "afp FCAJX7 from 1400 for 60m: 3 flights changed across 1 carriers") {
+		t.Fatalf("the airspace flow program: %d %v", code, out)
+	}
+	_, flow := call("GET", "/carrier/UA/flow", "", nil)
+	prog, rows := rowsOf(t, flow, "afp")
+	if prog["name"] != "FCAJX7" || !reflect.DeepEqual(prog["rates"], []any{3.0}) || num(prog["normal_rate"]) != 6 || num(prog["mine"]) != 3 || num(prog["mine_min"]) != 90 || prog["to"] != "1500" {
+		t.Errorf("the program is %v", prog)
+	}
+	for i, want := range []int{0, 15, 30, 45} {
+		fl := fmt.Sprintf("UA07%02d", i)
+		if r := rows[fl]; num(r["wait_min"]) != want || (want > 0 && r["cta"] != hhmm(14*60+i*5+want)) {
+			t.Errorf("%s waits %v and is at the airspace at %v, want %d", fl, r["wait_min"], r["cta"], want)
+		}
+	}
+	if route, _ := rows["UA0702"]["route"].(map[string]any); route == nil || num(route["around_min"]) != 8 || num(route["ground_min"]) != 30 || route["can_around"] != true || route["now"] != "ground" {
+		t.Errorf("the choice of the third flight is %v", rows["UA0702"]["route"])
+	}
+	adv, err := tfm.Parse(fmt.Sprint(prog["text"]))
+	if err != nil || adv.Kind != tfm.KindAFP || adv.Facility != "FCAJX7" || adv.Program.ElementType != "FCA" || adv.Program.FlightsIncluded != "ALL FLIGHTS IN FCAJX7 DYNAMIC FLIGHT LIST" ||
+		adv.Program.Condition.Detail != "THUNDERSTORMS" || adv.Program.Comments != "WITHIN 60 NM OF 3500N09000W" {
+		t.Errorf("the advisory is %+v %+v: %v", adv, adv.Program, err)
+	}
+	_, taken := call("POST", "/carrier/UA/take", "", map[string]string{"holder": "a test"})
+	token, _ := taken["token"].(string)
+	code, act := call("POST", "/carrier/UA/act", token, airline.Action{Kind: "reroute", Flight: "UA0702", Board: "NTH", Choice: "around"})
+	if code != 200 || !strings.Contains(fmt.Sprint(act["result"]), "UA702 flies the route around FCAJX7: 8 minutes more in the air, off the gate at 1355 and in at 1503") {
+		t.Fatalf("the route out: %d %v", code, act)
+	}
+	_, flow = call("GET", "/carrier/UA/flow", "", nil)
+	_, rows = rowsOf(t, flow, "afp")
+	if r := rows["UA0702"]; num(r["wait_min"]) != 0 || num(r["route_min"]) != 8 || r["route"].(map[string]any)["now"] != "around" {
+		t.Errorf("the flight that was routed out is %v", r)
+	}
+	if r := rows["UA0703"]; num(r["wait_min"]) != 25 || r["cta"] != "1440" {
+		t.Errorf("the flight behind it is %v, want the slot at 1440 and a wait of 25", r)
+	}
+	if num(flow["routed_out"]) != 1 {
+		t.Errorf("the desk counts %v flights routed out", flow["routed_out"])
+	}
+	_, state := call("GET", "/carrier/UA/state", "", nil)
+	for _, f := range state["flights"].([]any) {
+		if fm := f.(map[string]any); fm["flight"] == "UA0702" && (num(fm["route_min"]) != 8 || fm["route_for"] != "FCAJX7" || fm["program"] != nil) {
+			t.Errorf("the board has the flight that was routed out as %v", fm)
+		}
+	}
+	// An answer that is no answer is refused.
+	code, act = call("POST", "/carrier/UA/act", token, airline.Action{Kind: "reroute", Flight: "UA0702", Board: "NTH", Choice: "over"})
+	if code == 200 || !strings.Contains(fmt.Sprint(act["error"]), "around or ground") {
+		t.Errorf("an answer that is no answer: %d %v", code, act)
+	}
+
+	// A required reroute around the same airspace, for the flights that
+	// leave from 1655 and before 1715: the flights of UA at 1700, 1705 and
+	// 1710. Each flies 8 minutes more. The flight at 1715 leaves when the
+	// reroute ends, and is not taken. The seat has the second wait on the
+	// ground: it leaves at 1715, 10 minutes late.
+	code, out = call("POST", "/noc/inject", "", map[string]any{"kind": "reroute", "name": "no_j6", "airport": "NTH", "lat": 35, "lon": -90, "radius_km": 111.19, "start": 16*60 + 55, "duration": 20})
+	if code != 200 || !strings.Contains(fmt.Sprint(out["ok"]), "reroute NO_J6 from 1655 for 20m: 3 flights changed") {
+		t.Fatalf("the reroute: %d %v", code, out)
+	}
+	_, flow = call("GET", "/carrier/UA/flow", "", nil)
+	prog, rows = rowsOf(t, flow, "reroute")
+	if prog["name"] != "NO_J6" || num(prog["mine"]) != 3 || num(prog["mine_min"]) != 24 || num(rows["UA0801"]["route_min"]) != 8 || rows["UA0803"] != nil {
+		t.Errorf("the reroute is %v", prog)
+	}
+	adv, err = tfm.Parse(fmt.Sprint(prog["text"]))
+	if err != nil || adv.Kind != tfm.KindRoute || adv.Route.Action != "RQD" || adv.Route.Name != "NO_J6" || adv.Route.ValidBy != "ETD" || adv.Route.Valid.From.Compact() != fmt.Sprintf("%02d1655", s.BookingDate.Day()) ||
+		!reflect.DeepEqual(adv.Route.Destinations, []string{"KSTH"}) || len(adv.Route.Routes) != 1 || adv.Route.Routes[0].Route != "UPT" {
+		t.Errorf("the advisory of the reroute is %+v: %v", adv.Route, err)
+	}
+	code, act = call("POST", "/carrier/UA/act", token, airline.Action{Kind: "reroute", Flight: "UA0801", Board: "NTH", Choice: "ground"})
+	if code != 200 || !strings.Contains(fmt.Sprint(act["result"]), "UA801 waits on the ground for NO_J6: off the gate at 1715 (+10) and in at 1815") {
+		t.Fatalf("the wait on the ground: %d %v", code, act)
+	}
+	if a := s.fate.Of(by["UA0801"]); a.Route != 0 || a.ATFM != 10 || a.Program != dayplan.KindReroute || a.RouteChoice != dayplan.RouteGround {
+		t.Errorf("the flight that waits on the ground has %+v", a)
+	}
+
+	// Miles-in-trail to O'Hare from Indianapolis. The flights are 10
+	// minutes apart. 40 miles are 5.7 minutes, and nobody waits: the
+	// command centre issues nothing. 100 miles are 14.3 minutes: of the 6
+	// flights that are due from 1400 to 1450, the second has the slot at
+	// 1414 and waits 4 minutes.
+	code, out = call("POST", "/noc/inject", "", map[string]any{"kind": "mit", "airport": "ORD", "miles": 40, "from": []string{"ind"}, "start": 14 * 60, "duration": 60})
+	if code != 200 || !strings.Contains(fmt.Sprint(out["ok"]), "the command centre issues nothing") {
+		t.Errorf("40 miles in trail: %d %v", code, out)
+	}
+	code, out = call("POST", "/noc/inject", "", map[string]any{"kind": "mit", "airport": "ORD", "miles": 100, "from": []string{"ind"}, "start": 14 * 60, "duration": 60})
+	if code != 200 || !strings.Contains(fmt.Sprint(out["ok"]), "flights changed") {
+		t.Fatalf("100 miles in trail: %d %v", code, out)
+	}
+	_, flow = call("GET", "/carrier/AA/flow", "", nil)
+	prog, rows = rowsOf(t, flow, "mit")
+	if num(prog["miles"]) != 100 || prog["text"] != "ORD 100MIT 1400-1500 ZAU:ZID" || num(rows["AA0501"]["wait_min"]) != 4 || rows["AA0501"]["cta"] != "1414" {
+		t.Errorf("the restriction is %v, and the second flight %v", prog, rows["AA0501"])
+	}
+	// An airport outside the United States has no program of the command
+	// centre, and an airport that the world does not have is refused.
+	code, out = call("POST", "/noc/inject", "", map[string]any{"kind": "gdp", "airport": "YYZ", "called": 2, "in": 60})
+	if code == 200 || !strings.Contains(fmt.Sprint(out["error"]), "YYZ is not in the United States") {
+		t.Errorf("a program at Toronto: %d %v", code, out)
+	}
+	code, out = call("POST", "/noc/inject", "", map[string]any{"kind": "gdp", "airport": "ZZZ", "called": 2})
+	if code == 200 || !strings.Contains(fmt.Sprint(out["error"]), "no airport") {
+		t.Errorf("a program at an airport that the world does not have: %d %v", code, out)
+	}
+	// A program with a called rate and a scope: 2 an hour at O'Hare from
+	// 1400 for the departures within 300 miles.
+	code, out = call("POST", "/noc/inject", "", map[string]any{"kind": "gdp", "airport": "ORD", "called": 2, "distance_nm": 300, "start": 14 * 60, "duration": 60})
+	if code != 200 {
+		t.Fatalf("the program with a called rate: %d %v", code, out)
+	}
+	_, flow = call("GET", "/carrier/AA/flow", "", nil)
+	prog, _ = rowsOf(t, flow, "gdp")
+	if !reflect.DeepEqual(prog["rates"].([]any)[0], 2.0) || prog["scope"] != "departures within 300 NM" {
+		t.Errorf("the program with a called rate is %v", prog)
+	}
+	if adv, err := tfm.Parse(fmt.Sprint(prog["text"])); err != nil || adv.Program.Scope.DistanceNM != 300 || adv.Program.Rates[0] != 2 {
+		t.Errorf("its advisory: %+v %v", adv, err)
+	}
+}
+
+// The flow desk's decision. 2 hours before a flight in a program leaves
+// its gate, the carrier hears its time. A seat that runs flow management
+// is asked: take the time, or exchange the slot with the slot that the
+// desk's rule finds. The rule's exchange is the default, and a carrier on
+// autopilot makes it.
+func TestTheFlowDeskIsAskedAboutATimeInAProgram(t *testing.T) {
+	s, by := bootFlowWorld(t)
+	ctx := context.Background()
+	if _, err := s.inject(ctx, nocEvent{Kind: "weather", Airport: "ORD", Start: 14 * 60, Duration: 120, Factor: 0.5}); err != nil {
+		t.Fatal(err)
+	}
+	_, token, err := s.Airline.Take("UA", "a test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "slots", true); err != nil {
+		t.Fatal(err)
+	}
+	// D is UA604, with 250 seats and a wait of 60 minutes.
+	d := by["UA0604"]
+	go s.askEDCT(ctx, d, s.fate.Of(d))
+	asked := answer(t, s, "UA", token, "accept")
+	out, _ := s.fate.TaxiTimes("IND")
+	if asked.Department != "slots" || asked.Title != fmt.Sprintf("UA604 IND-ORD has an EDCT: %s (+60)", hhmm(d.DepMin+60+out)) || asked.Default != "subs" || asked.Size != 60 {
+		t.Errorf("the question: %+v", asked)
+	}
+	if got := optionKeys(asked); got != "accept, subs" {
+		t.Errorf("the choices are %q, want accept and subs", got)
+	}
+	if !strings.Contains(asked.Options[1].Label, "exchange slots with UA603 (120 seats): UA604 then waits 10 and UA603 100") || !strings.Contains(asked.Detail, "saves 6500 seat-minutes") {
+		t.Errorf("the exchange on offer: %q, %q", asked.Options[1].Label, asked.Detail)
+	}
+	time.Sleep(100 * time.Millisecond)
+	if a := s.fate.Of(d); a.ATFM != 60 {
+		t.Errorf("the seat took the time, and D waits %d", a.ATFM)
+	}
+	// The carrier's operations have the time on file.
+	slot, _, _, _ := s.Tenants["UA"].DayNotes(d, s.BookingDate)
+	if want := fmt.Sprintf("EDCT %s (+60) · GDP KORDA%02dA · CTA 1630", hhmm(d.DepMin+60+out), s.BookingDate.Day()); slot != want {
+		t.Errorf("operations have %q on file, want %q", slot, want)
+	}
+	// On autopilot the desk makes the exchange, and the tape says so.
+	if err := s.Airline.SetManual("UA", token, "slots", false); err != nil {
+		t.Fatal(err)
+	}
+	s.askEDCT(ctx, d, s.fate.Of(d))
+	if a, c := s.fate.Of(d), s.fate.Of(by["UA0603"]); a.ATFM != 10 || c.ATFM != 100 {
+		t.Errorf("on autopilot D waits %d and C %d, want 10 and 100", a.ATFM, c.ATFM)
+	}
+	said := false
+	for _, ev := range s.Airline.Tape("UA") {
+		said = said || (ev.Kind == "action" && strings.Contains(ev.Text, "flow desk: slots exchanged: UA604 waits 10 (was 60), 250 seats, UA603 waits 100 (was 50), 120 seats; 6500 seat-minutes of waiting saved"))
+	}
+	if !said {
+		t.Errorf("the tape does not say what the desk did: %+v", s.Airline.Tape("UA"))
+	}
+	if slot, _, _, _ := s.Tenants["UA"].DayNotes(d, s.BookingDate); !strings.Contains(slot, "(+10)") || !strings.Contains(slot, "CTA 1540") {
+		t.Errorf("after the exchange operations have %q on file", slot)
+	}
+	// A flight that no exchange helps has the time alone on offer. D now
+	// has the slot at 1540 and the most seats. It cannot use the slot of A
+	// at 1500, and in the slot of B at 1520 it would save 10 minutes for
+	// 250 seats where B would lose 20 for 180. The question is of 10
+	// minutes, and the seat asks to hear of each.
+	if err := s.Airline.SetManual("UA", token, "slots", true); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetAskFrom("UA", token, "slots", 0); err != nil {
+		t.Fatal(err)
+	}
+	go s.askEDCT(ctx, d, s.fate.Of(d))
+	if asked := answer(t, s, "UA", token, "accept"); optionKeys(asked) != "accept" || asked.Default != "accept" || asked.Size != 10 {
+		t.Errorf("the question about D after the exchange: %+v", asked)
+	}
+}
+
+// A flight of a required reroute is asked about 2 hours before it leaves.
+// The route adds 8 minutes. The reroute is for the departures to 1715. A
+// flight that leaves at 1700 would wait 15 minutes on the ground, and the
+// desk flies the route. A flight that leaves at 1710 would wait 5
+// minutes: the desk waits, because the flight then lands sooner.
+func TestTheFlowDeskAnswersARequiredReroute(t *testing.T) {
+	s, by := bootFlowWorld(t)
+	ctx := context.Background()
+	if _, err := s.inject(ctx, nocEvent{Kind: "reroute", Name: "NO_J6", Lat: 35, Lon: -90, RadiusKM: 111.19, Start: 16*60 + 55, Duration: 20}); err != nil {
+		t.Fatal(err)
+	}
+	first, third := by["UA0800"], by["UA0802"]
+	s.askRoute(ctx, first)
+	s.askRoute(ctx, third)
+	if a := s.fate.Of(first); a.Route != 8 || a.ATFM != 0 || a.ArrDelay != 8 {
+		t.Errorf("the flight that leaves at 1700 has %+v, want the route", a)
+	}
+	if a := s.fate.Of(third); a.Route != 0 || a.ATFM != 5 || a.DepDelay != 5 || a.ArrDelay != 5 || a.Program != dayplan.KindReroute {
+		t.Errorf("the flight that leaves at 1710 has %+v, want 5 minutes on the ground", a)
+	}
+	said := false
+	for _, ev := range s.Airline.Tape("UA") {
+		said = said || (ev.Kind == "action" && strings.Contains(ev.Text, "flow desk: UA802 waits on the ground for NO_J6: off the gate at 1715 (+5)"))
+	}
+	if !said {
+		t.Errorf("the tape does not say what the desk did: %+v", s.Airline.Tape("UA"))
+	}
+	// A seat is asked, with the 2 choices and their minutes.
+	_, token, err := s.Airline.Take("UA", "a test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "slots", true); err != nil {
+		t.Fatal(err)
+	}
+	// The question is of 8 minutes, and a seat is asked from 30: this one
+	// asks to hear of each.
+	if err := s.Airline.SetAskFrom("UA", token, "slots", 0); err != nil {
+		t.Fatal(err)
+	}
+	second := by["UA0801"]
+	go s.askRoute(ctx, second)
+	asked := answer(t, s, "UA", token, "ground")
+	if asked.Title != "UA801 NTH-STH has a required reroute: 8 minutes more in the air" || asked.Default != "around" || optionKeys(asked) != "around, ground" ||
+		!strings.Contains(asked.Options[1].Label, "+10 minutes at the gate") {
+		t.Errorf("the question: %+v", asked)
+	}
+	for wait := time.Now().Add(10 * time.Second); s.fate.Of(second).ATFM != 10; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("the flight after the seat answered ground: %+v", s.fate.Of(second))
+		}
+	}
+}

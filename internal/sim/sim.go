@@ -656,6 +656,9 @@ type Sim struct {
 	// cancellation after the plan is told and before the first message.
 	beforeMessages func()
 	eventHandlers  map[string]func(context.Context, worldEvent)
+	// flow is the command centre's advisories of the day and what the
+	// carriers' flow desks did: see flow.go.
+	flow flowDesk
 
 	// Eye is the world's observer and map, mounted on the switch console.
 	Eye *eye.Eye
@@ -2082,6 +2085,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 		}
 		s.loopAt("the day's weather, operations centres and labour")
 		s.weatherIncidents(prev, cur)
+		s.advise(ctx, cur)
 		s.nocTick(ctx, cur)
 		s.labourTick(ctx, prev, cur)
 		// Four times a day the fares are filed: the desks see what moved
@@ -2330,9 +2334,15 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					continue
 				}
 				// Flow management: two hours before off-block the Network
-				// Manager gives a regulated flight its slot.
-				if fate.CTOT > 0 && !cancelled && s.ANSP != nil {
-					if w := wrapMin(f.DepMin - slotBefore); w > prev && w <= cur {
+				// Manager gives a regulated flight its slot. A flight to the
+				// United States has the time of the command centre's
+				// program, and a flight of a required reroute has its
+				// route: see flow.go.
+				if w := wrapMin(f.DepMin - slotBefore); !cancelled && w > prev && w <= cur {
+					switch {
+					case fate.CTOT > 0 && fate.Program != "":
+						go s.askEDCT(ctx, f, fate)
+					case fate.CTOT > 0 && s.ANSP != nil:
 						go func(f world.Flight, fate dayplan.Flight) {
 							if err := s.ANSP.Slot(ctx, s.carriers[f.Carrier], f, day, fate); err != nil {
 								s.log.Debug("slot not sent", "flight", f.Carrier+f.Number, "err", err)
@@ -2340,6 +2350,8 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 							}
 							s.askSlot(ctx, t, f, fate)
 						}(f, fate)
+					case fate.Route > 0:
+						go s.askRoute(ctx, f)
 					}
 				}
 				if external && !cancelled {

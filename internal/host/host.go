@@ -191,6 +191,9 @@ type Tenant struct {
 	// is the current slot line per flight and date.
 	atfmSeen map[atfm.Title]int
 	slots    map[string]string
+	// advisories is the advisories of the command centre of the United
+	// States that operations heard today.
+	advisories []AdvisoryNote
 	// atsByFlight is what air traffic services said about each flight, and
 	// filed which flights had a plan lodged: the ops desk's own record.
 	atsByFlight map[string]map[ats.Type]int

@@ -683,6 +683,7 @@ func (t *Tenant) NewDay() {
 		t.Inventory.LiftAll()
 	}
 	t.groundMu.Lock()
+	t.advisories = nil
 	t.couponCount = CouponCounts{}
 	t.tracing = Tracing{}
 	t.carried = map[string]int{}

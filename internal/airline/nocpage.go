@@ -35,7 +35,10 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <h2 style="margin-top:12px">Runways that your departures wait for</h2><table><thead><tr><th>airport</th><th>departure rate</th><th>mean taxi</th><th>flights</th><th>beyond schedule</th><th>held at the gate</th></tr></thead><tbody id="airports"></tbody></table>
 <h2 style="margin-top:12px">Gates that your arrivals wait for</h2><table><thead><tr><th>airport</th><th>your gates</th><th>arrivals that wait</th><th>minutes</th><th>longest</th><th>sent to a remote stand</th></tr></thead><tbody id="gates"></tbody></table>
 <h2 style="margin-top:12px">De-icing of your departures</h2><table><thead><tr><th>airport</th><th>pads</th><th>departures</th><th>minutes at the gate</th><th>de-iced again</th></tr></thead><tbody id="deicing"></tbody></table>
-<h2 style="margin-top:12px">Regulations on your flights</h2><table><thead><tr><th>regulation</th><th>window</th><th>rate</th><th>cause</th><th>flights</th><th>delay</th></tr></thead><tbody id="regs"></tbody></table>
+<h2 style="margin-top:12px">Regulations on your flights</h2><table><thead><tr><th>regulation</th><th>kind</th><th>window</th><th>rate</th><th>cause</th><th>flights</th><th>delay</th></tr></thead><tbody id="regs"></tbody></table>
+<h2 style="margin-top:12px">Your flights in the programs of the command centre</h2>
+<p class="muted" style="margin:0 0 8px" id="flown"></p>
+<table><thead><tr><th>program</th><th>flight</th><th>route</th><th>STD</th><th>EDCT</th><th>controlled time</th><th>wait</th><th>route adds</th><th>seats</th><th>booked</th><th>the desk's rule</th></tr></thead><tbody id="flow"></tbody></table>
 <p class="muted" id="live"></p></section>
 
 <section class="wide"><h2>Aircraft out of place</h2>
@@ -57,7 +60,7 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <section><h2>Add an event to the day</h2>
 <p class="muted" style="margin:0 0 8px">Every operations centre it touches sees it as it would a forecast. One event per visitor per half-minute.</p>
 <div class="form">
-<label>kind<select id="ekind"><option>weather</option><option>groundstop</option><option>closure</option><option>sickout</option><option>aog</option><option>fuel</option></select></label>
+<label>kind<select id="ekind"><option>weather</option><option>groundstop</option><option>closure</option><option>gdp</option><option>afp</option><option>reroute</option><option>mit</option><option>sickout</option><option>aog</option><option>fuel</option></select></label>
 <label>airport<input id="eap" placeholder="LHR"></label>
 <label>starts in (min)<input id="ein" value="200"></label>
 <label>lasts (min; fuel: days to fade by half)<input id="edur" value="240"></label>
@@ -247,7 +250,7 @@ async function state() {
   if (!(v.gates || []).length) { const tr = document.createElement("tr"); cell(tr, "no arrival waits for a gate").colSpan = 6; $("gates").appendChild(tr); }
   rows($("deicing"), v.deicing || [], (tr, a) => { cell(tr, a.airport); cell(tr, Math.round(a.rate) + " an hour" + (a.in_force ? ", in force now" : ""), a.in_force ? "bad" : ""); cell(tr, a.flights); cell(tr, a.minutes + "m"); cell(tr, a.again); });
   if (!(v.deicing || []).length) { const tr = document.createElement("tr"); cell(tr, "no departure is de-iced").colSpan = 5; $("deicing").appendChild(tr); }
-  rows($("regs"), v.regulations || [], (tr, g) => { cell(tr, g.name); cell(tr, g.window); cell(tr, g.rate); cell(tr, g.cause); cell(tr, g.flights); cell(tr, g.delay_min + "m"); });
+  rows($("regs"), v.regulations || [], (tr, g) => { cell(tr, g.name); cell(tr, g.kind || "regulation"); cell(tr, g.window); cell(tr, g.rate + (g.scope ? ", " + g.scope : ""), "wrap"); cell(tr, g.cause); cell(tr, g.flights); cell(tr, g.delay_min + "m"); });
   rows($("events"), (v.events || []).slice().reverse(), (tr, e) => cell(tr, (e.source ? e.source + ": " : "") + (e.result || e.kind), "wrap"));
   $("live").textContent = v.live_weather ? "Live weather: " + v.live_weather + "." : "";
   if (v.projection && (!proj || v.projection.at !== proj.at)) showProjection(v.projection);
@@ -288,6 +291,19 @@ $("ego").onclick = async () => {
   finally { setTimeout(() => b.disabled = false, 800); }
 };
 $("fleetq").addEventListener("input", drawFleet); $("fleetfree").addEventListener("change", drawFleet);
+// flowDesk is the carrier's flights in the programs of the command centre
+// of the United States: each flight that waits or flies a route, with its
+// times and what the desk's rule would do.
+async function flowDesk() {
+  const r = await fetch("/carrier/" + CODE + "/flow"); if (!r.ok) { $("flown").textContent = "this world keeps no plan of the day for " + CODE; return; }
+  const v = await r.json(), list = [];
+  for (const p of v.programs || []) for (const f of p.rows || []) if (!f.exempt && !f.left && !f.cancelled && (f.wait_min || f.route_min)) list.push([p, f]);
+  $("flown").textContent = (v.programs || []).map(p => (p.advisory ? "ADVZY " + String(p.advisory).padStart(3, "0") + " " : "") + p.name + " (" + p.kind + ") " + p.from + "-" + p.to + ": " + p.mine + " of your flights, " + p.mine_min + " minutes").join(". ")
+    + ((v.programs || []).length ? ". " : "No program of the command centre has a flight of yours. ") + "Substitutions today: " + (v.subs || 0) + ", which saved " + (v.saved_seat_min || 0) + " seat-minutes. Flights routed around an airspace: " + (v.routed_out || 0) + ". The levers subs, moveup and reroute are on the Airline tab.";
+  rows($("flow"), list.slice(0, 200), (tr, pf) => { const p = pf[0], f = pf[1];
+    cell(tr, p.name); cell(tr, f.flight); cell(tr, f.from + "-" + f.to); cell(tr, f.std); cell(tr, f.edct || ""); cell(tr, f.cta || ""); cell(tr, f.wait_min ? f.wait_min + "m" : ""); cell(tr, f.route_min ? f.route_min + "m" : ""); cell(tr, f.seats); cell(tr, f.booked);
+    cell(tr, (f.subs ? "exchange with " + f.subs.with + ": saves " + f.subs.saves_seat_min + " seat-minutes" : "") + (f.route ? (f.subs ? ". " : "") + "around +" + f.route.around_min + "m in the air, ground +" + f.route.ground_min + "m at the gate, now " + f.route.now : ""), "wrap"); });
+}
 // told is the notices to the passengers of the day's cancelled flights,
 // from the list that the airline's page has in full.
 async function told() {
@@ -298,5 +314,6 @@ async function told() {
 }
 state(); setInterval(state, 10000);
 told(); setInterval(told, 10000);
+flowDesk(); setInterval(flowDesk, 10000);
 fetch("/carriers.json").then(r => r.json()).then(d => { const c = (d.carriers || []).find(c => c.code === CODE); const n = document.getElementById("wsname"); if (c && n) n.textContent = c.name || ""; }).catch(() => {});
 ` + ui.HeldJS + `</script>`

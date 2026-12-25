@@ -29,6 +29,33 @@ type Fleet interface {
 	Aircraft(carrier string) (any, bool)
 }
 
+// FlowDesk is what a world that keeps the day's plan tells about a
+// carrier's flights in the initiatives of the command centre of the
+// United States: the ground delay programs, the ground stops, the
+// airspace flow programs, the reroutes and the miles-in-trail
+// restrictions, each with the carrier's flights and their times.
+type FlowDesk interface {
+	Flow(carrier string) (any, bool)
+}
+
+func (s *Server) flow(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	code := strings.ToUpper(r.PathValue("carrier"))
+	f, ok := s.view().(FlowDesk)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("this world keeps no plan of the day"))
+		return
+	}
+	v, ok := f.Flow(code)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("no carrier %s on this machine", code))
+		return
+	}
+	writeJSON(w, v)
+}
+
 func (s *Server) aircraft(w http.ResponseWriter, r *http.Request) {
 	if s.forwarded(w, r) {
 		return
@@ -255,6 +282,7 @@ func (s *Server) operationsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /carrier/{carrier}/crew/{id}", s.crewMember)
 	mux.HandleFunc("GET /carrier/{carrier}/noc", s.nocState)
 	mux.HandleFunc("GET /carrier/{carrier}/aircraft", s.aircraft)
+	mux.HandleFunc("GET /carrier/{carrier}/flow", s.flow)
 	mux.HandleFunc("POST /carrier/{carrier}/noc/project", s.nocProject)
 	mux.HandleFunc("GET /noc/{carrier}", s.nocPage)
 	mux.HandleFunc("GET /carrier/{carrier}/rm", s.rm)

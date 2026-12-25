@@ -225,12 +225,18 @@ func (s *Sim) announceReinstatement(ctx context.Context, t *host.Tenant, f world
 	res := ": ASM RIN to distribution, the airport told, the flight for sale and its check-in open again"
 	// The slot message goes out 2 hours before the scheduled time. A
 	// flight that is put back after that hears of its slot now.
-	if s.ANSP != nil && f.DepMin-slotBefore <= pos {
+	switch {
+	case now.Program != "":
+		s.flowTold(f, now, pos)
+	case s.ANSP != nil && f.DepMin-slotBefore <= pos:
 		if err := s.ANSP.Slot(ctx, s.carriers[f.Carrier], f, day, now); err != nil {
 			s.log.Debug("slot not sent", "flight", f.Carrier+f.Number, "err", err)
 		}
 	}
-	if now.CTOT > 0 {
+	switch {
+	case now.CTOT > 0 && now.Program != "":
+		res += fmt.Sprintf(", a slot with EDCT %s in the %s %s", hhmm(now.CTOT), kindName(now.Program), now.Regulation)
+	case now.CTOT > 0:
 		res += fmt.Sprintf(", a slot with CTOT %s under %s", hhmm(now.CTOT), now.Regulation)
 	}
 	s.desksBusy.Add(1)

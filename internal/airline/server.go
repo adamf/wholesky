@@ -59,6 +59,22 @@ type FlightState struct {
 	// The day's account of the flight, as the panel has it.
 	Delay string `json:"delay,omitempty"`
 	Slot  string `json:"slot,omitempty"`
+	// SlotMin is the minutes that flow management holds the flight at its
+	// gate, and Regulation the regulation or the program that holds it.
+	// Program is the kind of a program of the command centre of the
+	// United States: gdp, gs, afp, mit or reroute. It is empty for a
+	// regulation of the Network Manager. EDCT is then the flight's expect
+	// departure clearance time, and CTA its controlled time at the airport
+	// or at the entry of the airspace. RouteMin is the minutes of flying
+	// that a route around an airspace adds, for the reroute or the program
+	// RouteFor.
+	SlotMin    int    `json:"slot_min,omitempty"`
+	Regulation string `json:"regulation,omitempty"`
+	Program    string `json:"program,omitempty"`
+	EDCT       string `json:"edct,omitempty"`
+	CTA        string `json:"cta,omitempty"`
+	RouteMin   int    `json:"route_min,omitempty"`
+	RouteFor   string `json:"route_for,omitempty"`
 	// Airport is what the airports of the day do to the flight: its taxi
 	// times, and its wait for the runway beyond its schedule's. TaxiOut
 	// and TaxiIn are the minutes from its gate to its take-off and from
@@ -406,8 +422,14 @@ var Actions = []ActionInfo{
 		[]Field{{Name: "policy", Label: "policy", Type: "select", Options: []string{"own", "partners", "any"}}, {Name: "flight", Label: "cancelled flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true}}, false},
 	{"tell", "ops", "Tell the passengers of a cancellation", "policy", "say whether and when the carrier tells its passengers of a cancelled flight, at the e-mail address or the mobile number of each booking: at once (when the airport hears, and again when each passenger has a flight), with the flight (when the reaccommodation has a flight for the passenger, or has found none) or nobody. A passenger who is told before leaving for the airport does not come to the counter, and the agents there have less to do. A passenger who is told of a new flight accepts it, asks for another, or asks for the money back, which is a refund on the scorecard. A passenger who hears of the cancellation with no flight yet asks for the money back more. The policy stands for the cancellations to come. Read /carrier/XX/reaccom for the notices and the answers",
 		[]Field{{Name: "policy", Label: "tell them", Type: "select", Options: []string{"at once", "with the flight", "nobody"}}}, false},
-	{"ready", "slots", "Ask for a better slot", "flight, board", "send REA (ready) to the Network Manager and request a slot improvement",
+	{"ready", "slots", "Ask for a better slot", "flight, board", "send REA (ready) to the Network Manager and request a slot improvement. A flight in a program of the command centre of the United States sends none: see subs and moveup",
 		[]Field{fFlight, fBoard}, false},
+	{"subs", "slots", "Exchange the slots of 2 flights", "flight, board, with, with_board", "exchange the slots of 2 of the carrier's flights in 1 ground delay program or airspace flow program of the command centre of the United States. Each flight then has the other's time. The flight that takes the earlier slot must be able to use it: it cannot be at the airport before its own time, and it needs 30 minutes of notice before its new time off the gate. Read flow first: each row has its wait, its seats, and the exchange that saves the most seat-minutes",
+		[]Field{fFlight, fBoard, {Name: "with", Label: "with flight", Hint: "UA0602"}, {Name: "with_board", Label: "that flight's from", Hint: "IND", Optional: true}}, false},
+	{"moveup", "slots", "Cancel a flight and give its slot to another", "flight, board, with, with_board, optionally reason", "cancel a flight that is in a ground delay program or an airspace flow program, and give its slot to another of the carrier's flights in that program, which with names. The flight with must have a later slot and be able to use the earlier one. The cancellation is as the cancel lever makes it. With no such lever the slot goes to the carrier's next flight that can use it, by compression",
+		[]Field{fFlight, fBoard, {Name: "with", Label: "the flight that takes its slot", Hint: "UA0602"}, {Name: "with_board", Label: "that flight's from", Hint: "IND", Optional: true}, {Name: "reason", Label: "reason", Optional: true}}, true},
+	{"reroute", "slots", "Answer a route around an airspace", "flight, board, choice", "answer for a flight that a required reroute or an airspace flow program takes. choice around flies the route around the airspace: the flight is longer in the air, and a flight in an airspace flow program gives its slot back and has no wait. choice ground waits at the gate: until a required reroute ends, or for a slot of the airspace flow program. Read flow first: each such row has the minutes of each choice",
+		[]Field{fFlight, fBoard, {Name: "choice", Label: "answer", Type: "select", Options: []string{"around", "ground"}}}, false},
 	{"reserves", "crew", "Call reserves for a flight", "flight, board", "call a reserve crew for a flight whose crew has timed out, instead of cancelling the flight. The flight must leave a crew base",
 		[]Field{fFlight, fBoard}, false},
 	{"swap", "ops", "Swap 2 aircraft", "flight and board (or tail), with, optionally with_board", "give 2 aircraft of one type each other's remaining legs: the aircraft that was to fly the flight (or the tail) and the other, which with names as a tail or as a flight (with_board is that flight's boarding point). The crews stay with their legs. An aircraft that is not where its new leg begins does not fly it: read aircraft first, and ferry what a swap leaves in the wrong place",

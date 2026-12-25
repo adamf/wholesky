@@ -23,6 +23,7 @@ import (
 	"github.com/adamf/jetway/pkg/atfm"
 	"github.com/adamf/jetway/pkg/ats"
 	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/jetway/pkg/tfm"
 	"github.com/adamf/jetway/pkg/typeb"
 
 	"github.com/adamf/wholesky/internal/world"
@@ -291,6 +292,66 @@ func (t *Tenant) ATFM(ctx context.Context, m *atfm.Message, env *aftn.Message) e
 		delete(t.slots, key)
 	}
 	return nil
+}
+
+// Control files the time that a program of the command centre of the
+// United States gives one of this carrier's flights: its expect departure
+// clearance time, as the line that the panel shows where it shows a slot
+// of the Network Manager. An empty line takes the time away. No public
+// page has the form of the message that gives a carrier this time, so the
+// world files it here with no message.
+func (t *Tenant) Control(f world.Flight, day time.Time, line string) {
+	key := flightKey(f, day)
+	k := normaliseFlight(key.Flight) + "/" + key.Date
+	t.groundMu.Lock()
+	defer t.groundMu.Unlock()
+	t.atfmSeen["EDCT"]++
+	if line == "" {
+		delete(t.slots, k)
+		return
+	}
+	t.slots[k] = line
+}
+
+// AdvisoryNote is an advisory of the command centre that this carrier's
+// operations heard.
+type AdvisoryNote struct {
+	Number int
+	// Kind is GDP, GS, AFP or ROUTE, and Element the airport or the
+	// airspace.
+	Kind, Element string
+	// Title is the header of the advisory, and Text all of it.
+	Title, Text string
+}
+
+// advisoriesKept is the most advisories that a carrier's operations keep.
+const advisoriesKept = 100
+
+// Advisory implements gateway.AdvisoryReceiver: an advisory of the
+// command centre, which came over the aeronautical fixed network.
+// Operations keep it for the flow desk.
+func (t *Tenant) Advisory(ctx context.Context, a *tfm.Advisory, env *aftn.Message) error {
+	text, err := tfm.Build(a)
+	if err != nil {
+		return err
+	}
+	element, _, _ := strings.Cut(a.Facility, "/")
+	title, _, _ := strings.Cut(text, "\n")
+	t.groundMu.Lock()
+	defer t.groundMu.Unlock()
+	t.advisories = append(t.advisories, AdvisoryNote{Number: a.Number, Kind: string(a.Kind), Element: element, Title: title, Text: text})
+	if len(t.advisories) > advisoriesKept {
+		t.advisories = t.advisories[len(t.advisories)-advisoriesKept:]
+	}
+	return nil
+}
+
+// Advisories is the advisories that operations heard today, the first
+// first.
+func (t *Tenant) Advisories() []AdvisoryNote {
+	t.groundMu.Lock()
+	defer t.groundMu.Unlock()
+	return append([]AdvisoryNote(nil), t.advisories...)
 }
 
 // slotFor is the slot line the panel shows for a flight, if one came.

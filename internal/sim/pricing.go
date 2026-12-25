@@ -79,6 +79,7 @@ func (s *Sim) initPricing(m *world.Manifest) {
 	if s.eventHandlers == nil {
 		s.eventHandlers = map[string]func(context.Context, worldEvent){}
 	}
+	s.flowEvents()
 	s.eventHandlers[evFare] = func(_ context.Context, ev worldEvent) {
 		var b fareBody
 		if json.Unmarshal(ev.Body, &b) == nil {
