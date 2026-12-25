@@ -154,7 +154,9 @@ type rotation struct {
 //     flight back are both open.
 //  2. A minute of the operating day at which the flight out is open. The
 //     aircraft then waits at the other airport, and the flight back
-//     leaves at the first minute that is open to it.
+//     leaves at the first minute that is open to it. When that minute is
+//     after the day ends, the flight back leaves at that minute of the
+//     day: it is the flight back of the day before.
 //  3. A minute of the whole day at which the flight out is open.
 //
 // It returns the counts of the rotations that it moved and of the flights
@@ -210,6 +212,8 @@ func planNights(flights []Flight, rots []rotation, n *Nights) (moved, shut int) 
 		if !ok {
 			shut++
 		}
+		// The flight back is a flight of each day, at its minute of the day.
+		at = wrapDay(at)
 		b.DepMin, b.ArrMin = at, at+b.BlockMin
 	}
 	return moved, shut

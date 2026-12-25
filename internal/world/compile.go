@@ -249,7 +249,12 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 				// Home again after the turnaround the type needs, and a
 				// few minutes the schedule rounds up by.
 				rot.ground = ScheduledTurn(eq, seats, model, int(km)) + int(h>>12%4)*5
-				back := dep + block + rot.ground
+				// A flight back that would leave after the day ends leaves
+				// at that minute of the day: it is the flight back of the
+				// aircraft that flew out the day before. Until 25 December
+				// 2026 it had a minute after 1,440, and the day's loop gave
+				// such a flight no name list, no check-in and no door.
+				back := wrapDay(dep + block + rot.ground)
 				flights = append(flights, Flight{
 					Carrier: c.Designator, Number: fmt.Sprintf("%04d", n),
 					From: r.dst, To: r.src,

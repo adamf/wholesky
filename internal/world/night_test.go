@@ -207,14 +207,15 @@ func TestTheCompilerDrawsARotationAgainForANightRule(t *testing.T) {
 		// place 160: 1060. The flight out is at its gate at 1365. The
 		// flight back would leave at 2265 and take off at 2276, which is
 		// 1356 UTC of the next day. Take-offs open at 2000 UTC, minute
-		// 2640, so the flight leaves its gate at 2629.
+		// 2640, so the flight would leave its gate at 2629. That is after
+		// the day ends, and the flight back of each day leaves at 1189.
 		fl := []Flight{leg("LHR", "SYD", 600, 305), leg("SYD", "LHR", 1805, 305)}
 		moved, shut := planNights(fl, []rotation{{out: 0, back: 1, ground: 900, draw: 1000}}, n)
 		if moved != 1 || shut != 0 {
 			t.Errorf("moved %d, shut %d, want 1 and 0", moved, shut)
 		}
-		if fl[0].DepMin != 1060 || fl[0].ArrMin != 1365 || fl[1].DepMin != 2629 || fl[1].ArrMin != 2934 {
-			t.Errorf("out %d to %d, back %d to %d; want 1060 to 1365 and 2629 to 2934", fl[0].DepMin, fl[0].ArrMin, fl[1].DepMin, fl[1].ArrMin)
+		if fl[0].DepMin != 1060 || fl[0].ArrMin != 1365 || fl[1].DepMin != 1189 || fl[1].ArrMin != 1494 {
+			t.Errorf("out %d to %d, back %d to %d; want 1060 to 1365 and 1189 to 1494", fl[0].DepMin, fl[0].ArrMin, fl[1].DepMin, fl[1].ArrMin)
 		}
 	})
 	t.Run("no minute of the operating day is open: a minute of the whole day", func(t *testing.T) {
@@ -267,7 +268,9 @@ func TestTheFlightBackLeavesAfterTheTurnaround(t *testing.T) {
 			continue
 		}
 		turn := ScheduledTurn(out.Equipment, out.Seats, equipment.ModelOf(out.Carrier), out.KM)
-		more[back.DepMin-out.ArrMin-turn]++
+		// A flight back that would leave after the day ends leaves at
+		// that minute of the day.
+		more[wrapDay(back.DepMin-out.ArrMin-turn)]++
 		pairs++
 		// The flight after a flight back is the next flight out.
 		i++
@@ -293,6 +296,12 @@ func TestTheCompiledSkyPlansNoFlightIntoANightRule(t *testing.T) {
 	}
 	if len(m.Flights) != 103688 {
 		t.Errorf("the sky has %d flights, and it had 103,688 before the night rules", len(m.Flights))
+	}
+	// Each flight leaves in the day. A flight can land after it.
+	for _, f := range m.Flights {
+		if f.DepMin < 0 || f.DepMin >= 24*60 || f.ArrMin != f.DepMin+f.BlockMin {
+			t.Fatalf("%s%s %s-%s leaves at minute %d and lands at %d, with %d minutes of block", f.Carrier, f.Number, f.From, f.To, f.DepMin, f.ArrMin, f.BlockMin)
+		}
 	}
 	perDay := map[string]int{}
 	for _, f := range m.Flights {
