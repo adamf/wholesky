@@ -52,7 +52,7 @@ system must handle.
 | --- | --- | --- |
 | **ops** (operations control) | When a flight runs 46 minutes late or more, the autopilot announces the delay 2 hours before departure. The announcement is an ad hoc schedule message (ASM) of type TIM. When an aircraft goes technical after check-in, the autopilot substitutes a smaller type. 75 minutes before a departure, the autopilot makes it wait up to 20 minutes for passengers off a late inbound flight, when the wait costs no more than their missed connections. When the day pushes a flight into the hours of an airport's night rule, the autopilot holds it until the airport opens, if that is no more than 3 hours away, and cancels it if it is more ([noc.md](noc.md), "Night rules"). | *Announce the delay, or hold it.* An announced delay moves the sold segments to TK. With a held delay, the passengers learn of it at the airport. *Substitute a smaller aircraft, or cancel.* *These legs have no aircraft: let the desk recover the line, cancel them, ferry the aircraft, or swap it.* A cancelled flight leaves its aircraft where it is. The autopilot takes the desk's recovery: the way that leaves the fewest passengers on cancelled flights, of a ferry, a swap, and a swap with a ferry, each with reserve crews positioned where a leg has none. *This aircraft ends the day where its line does not begin: ferry it there, or leave it.* The aircraft begins the next day where this day leaves it. The autopilot ferries it. *A night rule closes an airport to this flight: hold it until the airport opens, cancel it, or fly it to the nearest airport that is open.* The third choice is there when it is the landing that the rule stops. The passengers then go on to their own airport by road or on a flight, and the scorecard has the cost ([noc.md](noc.md), "The passengers of a flight that lands at another airport"). The default is what the autopilot does, and the question closes when the flight would be ready to leave. *Passengers off a late inbound flight miss this departure: leave at its time, or wait for them.* Each choice has its cost. The size of this question is the flight's delay and the longest wait on offer: 20 minutes at the most for a flight on time, and often less. Set `ask_from` to 1 to get each one. The seat is then also asked about each delay of 46 minutes or more. The question closes 48 minutes before the departure, and its `deadline` is that time. See [the wait for connecting passengers](#the-wait-for-connecting-passengers). |
 | **crew** | The roster staffs every duty by name (see [noc.md](noc.md)). A crew that times out under 14 CFR 117, a pilot pushed over a cumulative limit, or a pilot who calls in sick at report needs a reserve on call at a crew base. Without one, the flight is cancelled (code A). A crew can change aircraft 1 time in its duty, at a station where 2 aircraft of 1 type are on the ground together. The flight that the crew goes to waits for it when its flight in is late. When that crew is more than 90 minutes late, or its flight in is cancelled, the autopilot first has each of the 2 crews keep the aircraft that it came in on, where the crew at the station can fly the flight within its limits. Where it cannot, the autopilot takes a reserve where one answers, it cancels a flight whose crew is more than 180 minutes late, and a flight whose crew does not come has no crew ([noc.md](noc.md), "Crews that change aircraft"). | *Cancel, or bring in a standby crew.* A standby crew adds 90 minutes and is paid half again. The simulator sends this decision at T-150, before the cancellation would be announced. Away from a crew base, the choice is to cancel, or to position a reserve crew on a flight from a crew base when one gets there in time. The autopilot positions the reserve when the flight then leaves no more than 3 hours late. |
-| **slots** (flow management) | The autopilot accepts the slot allocation message (SAM) from the Network Manager. | *Take the slot, or send a ready message (REA)* to take an earlier one at short notice. The Network Manager answers with a slot revision message (SRM) only when a flight ahead in the regulation has been cancelled and its slot is free. |
+| **slots** (flow management) | The autopilot accepts the slot allocation message (SAM) from the Network Manager. A flight to the United States is in the programs of a command centre: see [noc.md](noc.md#flow-management-in-the-united-states). There the autopilot takes the time of each flight and makes no exchange. It routes a flight out of an airspace flow program when the route lands the flight sooner than the wait. It flies a required reroute unless the wait on the ground is shorter. | *Take the slot, or send a ready message (REA)* to take an earlier one at short notice. The Network Manager answers with a slot revision message (SRM) only when a flight ahead in the regulation has been cancelled and its slot is free. *This flight has an expect departure clearance time (EDCT) in a program: take it, exchange slots with another of your flights, or route the flight out.* *A required reroute takes this flight: fly the route, or wait on the ground.* |
 | **pricing** | Each carrier has a pricing desk. Fares are filed 4 times a day, at 10:00, 13:00, 16:00 and 20:00. At each filing the desk answers the fare changes that other carriers made. It matches a cut by a carrier of its own kind, follows or refuses an increase, and restores its fares when a cut is withdrawn. [business.md](business.md) gives the rules. | When another carrier moves a fare in one of your markets: *do what the desk would do, or hold your fares.* The decision names the carrier, its share of the seats, and the desk's move. The default is the desk's move. Travellers compare every carrier in a market. |
 | **ground** (baggage) | The autopilot rushes short-shipped bags on the next flight over the sector. | *Rush the bags, or hold them for tomorrow.* If the bags are held, the carrier pays the claims. |
 | **noc** (network operations centre) | The autopilot flies the schedule into forecast weather. With `skyd -noc-autopilot`, it projects the weather and takes the cheapest policy. | Three hours before a weather system reaches the carrier's stations: *absorb, thin 15%, thin 30%, or bring in standby crews*, each with its projected expected cost and 95th percentile. The default is the cheapest. |
@@ -81,6 +81,9 @@ system must handle.
 | `channel` (`choice`, `unit`, `count`) | The carrier changes how it sells. The choice is the lever: `leave` or `join` a channel, `surcharge` it by `count` cents, pay it an `override` of `count` hundredths of a percent, `webonly`, `directfirst`, `fullcontent` or `connect` with `count` 1 or 0. The unit is the channel: `ota`, `tmc` or `agency`. [business.md](business.md) describes each lever. |
 | `grow` (`from`, `to`, `policy`, `count`) | The carrier orders a new service: `count` daily round trips on the aircraft type that `policy` names. The lessors' deposits and the price of any slots leave the carrier's cash at once. A world on one machine starts again at the end of the day on which the service comes due, and flies it from then. A world on several machines flies it from its next start. |
 | `ready` | The carrier sends REA to the Network Manager. When a slot ahead of the flight is free, the Network Manager answers with an SRM that has an earlier calculated take-off time (CTOT), or with an SLC when no wait is left. |
+| `subs` (`flight`, `board`, `with`, `with_board`) | 2 of the carrier's flights exchange their slots in 1 ground delay program or airspace flow program of the command centre of the United States. `GET /carrier/<code>/flow` has the flights and their times. |
+| `moveup` (`flight`, `board`, `with`, `with_board`) | The carrier cancels a flight that is in a program, and the flight that `with` names takes its slot. |
+| `reroute` (`flight`, `board`, `choice`) | The carrier answers a route around an airspace: `around` flies it, and `ground` waits at the gate. |
 | `reserves` | If the cancellation has not been announced and the flight leaves a crew base, a standby crew comes in. The cancellation for crew becomes a 90-minute delay. |
 | `standby` at a base (`board`, `count`) | Standby crews come in at a crew base for the rest of the day. The roster staffs every pending crew cancellation again. |
 | `noc` (`policy`) | The operations centre acts on its forecast now: thins the schedule ahead of the weather, or brings in standby crews. |
@@ -784,7 +787,14 @@ that the tower holds it at its gate for that queue (`gate_hold`). A
 flight that waits after its landing for a gate has those minutes
 (`gate_wait`), and `remote_stand` when the desk sent it to a remote
 stand. A flight that is de-iced has the minutes that it keeps its gate
-for it (`deice`). A
+for it (`deice`). A flight that flow management holds has those
+minutes (`slot_min`) and the name of the regulation or the program
+(`regulation`). A flight in a program of the command centre of the
+United States has the kind of the program (`program`), its expect
+departure clearance time (`edct`) and its controlled time (`cta`). A
+flight that flies a route around an airspace has the minutes that the
+route adds (`route_min`) and the name of the reroute or the program
+(`route_for`). A
 flight that an airport's night rule stops has the minutes that the
 desk holds it (`night_hold`), the airport (`night_at`), and the airport
 where it lands in place of its own (`divert`), with what becomes of
@@ -842,6 +852,7 @@ GET  /dayplan.json                       the weather and the regulations
 GET  /carrier/{XX}/crew                  the roster, the agreements, the pilots nearest a limit
 GET  /carrier/{XX}/crew/{id}             one crew member's record
 GET  /carrier/{XX}/aircraft              each aircraft and where it is (fleet), the aircraft with legs that they cannot reach (out_of_place, stranded), the ferries, the aircraft that the day leaves where their lines do not begin (morning), each aircraft's check (days_since_check, days_left, checked, check_tonight, overdue), the checks that are due (checks), and the maintenance stations (stations)
+GET  /carrier/{XX}/flow                  the flow desk: the carrier's flights in each program of the command centre of the United States, with their times, the exchange that the desk's rule finds for each, and the choice of a route
 GET  /carrier/{XX}/economy               fuel prices, hedges, the fleet, the lessors' offers
 GET  /carrier/{XX}/turn?flight=&board=   the turnaround before a departure, task by task
 GET  /carrier/{XX}/finance               cash, each closed day, the trend, the orders
@@ -865,7 +876,7 @@ GET  /carrier/{XX}/recording.json        the run of the seat so far, as a record
 `world`, `lobby`, `take_seat`, `carrier_state`, `flights`, `inbox`, `wait`,
 `set_department`, `decide`, `act`, `note`, `tape`, `weather`, `fares`,
 `rm`, `rm_flight`, `rm_trips`, `rm_whatif`, `run`, `crew`, `crew_member`,
-`economy`, `turnaround`, `finance`, `growth`, `noc`, `aircraft`, `project`,
+`economy`, `turnaround`, `finance`, `growth`, `noc`, `aircraft`, `flow`, `project`,
 `inject`, `reaccommodation`, `reaccommodate`, `pack`,
 `claim`, `unclaim`, `register_node` and `release_seat`. `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures. The
@@ -949,6 +960,12 @@ machine that runs the carrier. On a single machine, everything is local.
 - The weather is the same for every carrier, and the Network Manager treats
   every carrier the same. A regulation over your hub gives slots to every
   arrival on a first-come, first-served basis.
+- A program of the command centre of the United States gives a carrier its
+  slots by its schedule, and the carrier chooses which of its flights uses
+  each. The autopilot makes no exchange. A seat can count the passengers
+  that are booked and their connections, and exchange 2 slots. The world
+  refuses an exchange for which the plan would cancel a flight or call a
+  reserve crew.
 - Every lever sends a message that another system consumes. An announced
   retime becomes a TK on every sold segment in 3 distribution systems. Each
   distribution system then queues a task that an agent must work.

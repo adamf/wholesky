@@ -262,7 +262,14 @@ plan. The link to air traffic control (ATC) exists, as `pkg/ats` over
 
 **Weather and air traffic flow.** Weather and air traffic flow are done
 in the European form (jetway v0.1.85 `pkg/atfm`, wholesky
-`internal/dayplan`). The synthetic day draws 2 to 4 weather systems from
+`internal/dayplan`) and in the form of the United States (jetway
+`pkg/tfm`). A flight to an airport of the United States is managed by a
+command centre: a called arrival rate, a ground delay program with a
+scope, a ground stop, an airspace flow program, a required reroute and
+miles-in-trail. Each is an advisory in the FAA's own form, and a
+carrier's flow desk substitutes its flights between its slots.
+[noc.md](noc.md#flow-management-in-the-united-states) describes it. The
+rest of this paragraph is the European form. The synthetic day draws 2 to 4 weather systems from
 the date. Each system is a few hundred kilometres across and sits over a
 busy airport for 3 to 6 hours. It cuts arrival rates to between a half
 and three quarters. The Network Manager regulates every airport under a
@@ -284,9 +291,10 @@ delay program in the United States and Canada the slot stays with its
 carrier, and compression moves another carrier's flight up only when
 the owner cannot use it. A flight that sends REA takes a free slot at 5
 minutes' notice instead of 30. These parts are not done: the FAA's CDM
-messages, slot swaps that a carrier asks for between two of its own
-flights, and en-route regulations. Weather that closes an area outright
-instead of slowing it is also not done. SMM and SIP are parsed and
+messages, whose forms are in files and on no public page, and en-route
+regulations of the Network Manager. A required reroute takes flights
+around an area in the United States. Elsewhere, weather that closes an
+area outright instead of slowing it is not done. SMM and SIP are parsed and
 built, but no component sends them yet.
 
 **Airport systems.** These are common-use check-in (CUPPS), gate
@@ -442,8 +450,8 @@ travellers who shop, the pricing desks, the cost of a sale, and the
 carrier's book across days. [business.md](business.md) lists what the
 business model still lacks. The next items, in order, are:
 
-1. Weather systems that close regions, not only airports, with the
-   Network Manager's regulations that follow.
+1. Weather systems that close regions outside the United States, with
+   the Network Manager's regulations that follow.
 2. Booking curves with seasonality, so a day in August differs from a day
    in February.
 3. Filling a recorded day to its measured passenger load, which needs the

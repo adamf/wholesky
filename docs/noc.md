@@ -889,7 +889,10 @@ Each carrier's operations centre is at `/noc/<code>`. Its JSON is at
 
 - the weather systems forecast or in force over the carrier's stations,
   with the carrier's arrivals in each,
-- the Network Manager's regulations on the carrier's flights,
+- the Network Manager's regulations on the carrier's flights, and the
+  initiatives of the command centre of the United States, each with its
+  kind, its rate and its scope (see [Flow management in the United
+  States](#flow-management-in-the-united-states)),
 - the day so far: late, cancelled, cancelled for crew, slotted, reserves
   called, crews on the extension, the crews that change aircraft, the
   legs that wait for such a crew and their minutes, the legs whose crew
@@ -1205,7 +1208,10 @@ curl -X POST localhost:8080/noc/inject -d '{"kind":"groundstop","airport":"JFK",
 
 The plan slots the arrivals that are still on the ground, holds the
 stopped departures, and works again every tail that it touches: late
-aircraft, crews and reserves.
+aircraft, crews and reserves. At an airport of the United States the
+command centre answers the weather: see [Flow management in the United
+States](#flow-management-in-the-united-states), which also has the
+events `gdp`, `afp`, `reroute` and `mit`.
 
 A recorded day takes an event too, and the record is the least that a
 flight is late. The plan uses 4 rules for it:
@@ -1880,24 +1886,599 @@ they take 0.19 to 0.23 s, and the day is built in 2.1 to 2.5 s. The pass
 changes nothing when the day has not changed: on each of the 3 days, the
 airports worked again at 1200 change no flight.
 
+## Flow management in the United States
+
+The Network Manager regulates an airport of Europe with slots. The
+United States manages its traffic in another way. Until 25 December 2026
+an airport of the United States had a regulation of the European kind,
+and only a slot that was given back went the American way.
+
+The plan now has a command centre, as the FAA has the Air Traffic Control
+System Command Center (ATCSCC). A flight to an airport of the United
+States is the command centre's. Each other flight is the Network
+Manager's, as before. One flight is therefore held by one system. A
+flight from Frankfurt to Chicago is outside the scope of a program at
+Chicago. A flight from Chicago to Frankfurt has the regulation of
+Frankfurt, and no initiative of the command centre takes it.
+
+Each initiative is a regulation of the plan with a kind
+(`internal/dayplan/flow.go`). A flight that an initiative holds has its
+wait, its cause and its time as a flight with a slot has them. Canada
+keeps the rule that it had: a regulation with the Network Manager's
+slots, where a slot that is given back stays with its carrier.
+
+### The called rate
+
+The airport arrival rate is the number of arrivals that an airport
+accepts in any 60 consecutive minutes under the conditions that it has
+([FAA Order JO 7210.3, paragraph 10-7-3](https://www.faa.gov/air_traffic/publications/atpubs/foa_html/chap10_section_7.html)).
+The order has a rate for each runway configuration in each of 4 weather
+conditions, from the speed at the runway threshold and the spacing on
+final approach. The world has no runway configurations.
+
+The command centre of the world calls the normal rate of the airport
+multiplied by the fraction that the weather system leaves. The normal
+rate is the busiest hour of the schedule, as before. The called rate is
+a whole number, rounded down, as the order rounds a capacity down. That
+formula is the world's rule. A person or a model that adds a program can
+call another rate (`called`).
+
+### The ground delay program
+
+The command centre looks at the arrivals that are due in the weather.
+When the arrivals of any 60 consecutive minutes are more than the called
+rate, it issues a ground delay program
+([paragraph 18-10](https://www.faa.gov/air_traffic/publications/atpubs/foa_html/chap18_section_10.html)).
+When they are not, it issues nothing, and no flight waits.
+
+- **The slots.** The program has a slot each 60/rate minutes from the
+  start of the weather. After the weather it has the normal rate. An
+  advisory of the FAA has a rate for each hour in the same way: one that
+  was read has `20/20/20/20/20/20/20/24/30/30/60/60`.
+- **Ration by schedule.** The flights take the slots in the order of
+  their scheduled arrivals. Each takes the first free slot at or after
+  its own time. A teaching page of the Hong Kong Polytechnic University
+  describes that rule and says that it is a teaching model
+  (<https://www.polyu.edu.hk/aae/AAEVirtualLab/modules/ground-delay-programmes/ration-by-schedule.html>).
+- **The end.** The program ends with the first flight after the weather
+  that does not wait. The flights before it wait behind the flights that
+  the weather held. That the program ends there is the world's rule.
+- **The time of a flight.** A flight's expect departure clearance time
+  (EDCT) is its slot less its time en route (paragraph 18-10-2). The plan
+  has the EDCT as the time off the runway (`edct`), and the slot as the
+  controlled time of arrival (`cta`). A flight is to leave no earlier
+  than 5 minutes before its EDCT and no later than 5 minutes after it
+  ([FAA Order JO 7110.65, paragraph 4-3-4](https://www.faa.gov/air_traffic/publications/atpubs/atc_html/chap4_section_3.html)).
+  A flight of the world leaves at its minute, so the plan has no flight
+  outside those 10 minutes.
+- **The longest wait.** A flight waits 180 minutes at the most, as under
+  a regulation. That limit is the world's number.
+
+A hub that the weather leaves half of 6 arrivals an hour from 1400 to
+1600 has 3 slots an hour to 1600 and 6 after it. 12 flights are due from
+1400 to 1550, 1 each 10 minutes, and then 1 each 20 minutes.
+
+| Due | 1400 | 1410 | 1420 | 1430 | 1440 | 1450 | 1500 | 1510 | 1550 | 1600 | 1620 | 1740 | 1800 |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Slot | 1400 | 1420 | 1440 | 1500 | 1520 | 1540 | 1600 | 1610 | 1650 | 1700 | 1710 | 1750 | 1800 |
+| Wait, minutes | 0 | 10 | 20 | 30 | 40 | 50 | 60 | 60 | 60 | 60 | 50 | 10 | 0 |
+
+17 flights wait 720 minutes, and the program runs from 1400 to 1750.
+Under the older rule the 12 flights of the weather waited 0 to 110
+minutes, 660 in all, and the flights after 1600 did not wait. The older
+rule gave the weather's rate to the flights of the weather for as long
+as they came, and gave the flights after them the airport at once.
+
+### The scope
+
+A program takes the departures of its scope. A flight from outside the
+scope is not held, and gets no EDCT
+(<https://nbaa.org/aircraft-operations/airspace/tfm/tools-used-for-traffic-flow-management/scope-of-traffic-management-initiatives-tmis/>).
+
+- **All.** With no other word, a program takes all departures of the
+  contiguous United States. 9 of the 12 ground delay programs that were
+  read on the FAA's advisories database had that scope.
+- **A distance.** A program takes the departures within a number of
+  nautical miles of the airport (`distance_nm`). The plan measures the
+  great circle.
+- **Centres.** A program takes the departures of some air route traffic
+  control centres (`centres`), such as `ZNY` and `ZDC`.
+- **Airports of Canada.** A program takes the departures of the airports
+  outside the contiguous United States that it names (`airports`).
+- **Exempt airports.** A program does not take the departures of the
+  airports that it leaves out (`exempt`).
+
+A flight from outside the scope has its slot at its own time, and so has
+a flight that has left. Those flights take their slots first, and the
+flights of the scope take the slots that are left. That order is the
+world's rule: no page that was read says it.
+
+**The contiguous United States.** The world's airports have a country
+and no state. The plan takes an airport of the United States to be in
+the contiguous United States when it is north of 24 degrees, and between
+125 and 66 degrees west. Alaska and the islands of the Pacific are west
+of that, and Puerto Rico is south of it. A program at an airport of
+Alaska or Hawaii therefore takes the departures of the contiguous United
+States and of the airports that it names, and no flight within Alaska or
+Hawaii.
+
+**The centre of an airport.** The world has no map of the 20 centres.
+The FAA publishes their boundaries as data files, and no file was
+opened. The plan has a table of 44 airports whose centre a page names
+(`internal/dayplan/centres.go`). The headers of advisories name 18 of
+them (`MSP/ZMP`). Route advisories name 12, as the airports that they
+leave out of a centre. The titles of advisories name 5. The other 9 are
+the airports of the cities that 9 centres are named for
+(<https://en.wikipedia.org/wiki/List_of_U.S._Air_Route_Traffic_Control_Centers>).
+An airport that is not in the table is in the centre of the nearest
+airport of the table. An airport near a boundary can therefore have the
+wrong centre. The tiers of an advisory (`1stTier`, `2ndTier`) are not
+built: the FAA's map of the tiers was not read.
+
+### The ground stop
+
+A ground stop holds the departures of its scope until it ends
+([paragraph 18-13](https://www.faa.gov/air_traffic/publications/atpubs/foa_html/chap18_section_13.html)).
+The order says that a stop comes with little or no warning, and that it
+overrides each other initiative.
+
+- **When.** The command centre issues a stop when the weather begins
+  less than 60 minutes after it is known. With more warning it issues the
+  ground delay program alone. 60 minutes is the world's number.
+- **How long.** The stop begins at once and lasts 75 minutes, or to the
+  end of the weather when that is sooner. The 6 ground stops that were
+  read ran for 69 to 90 minutes, 79 as a mean.
+- **The scope.** The stop takes the departures that would land before it
+  ends: those within 7 nautical miles for each of its minutes, 525 for a
+  stop of 75 minutes. 7 miles are 1 minute of flight en route in the
+  order (paragraph 18-8-7). That a stop has this scope is the world's
+  rule.
+- **After the stop.** The flights that the stop held leave from its end,
+  1 for each slot of the normal rate. When the weather lasts longer than
+  the stop, the command centre issues the ground delay program with it.
+  A flight in both has the longer wait.
+
+A stop that somebody adds at an airport of the United States (`kind
+groundstop`) holds all departures of the contiguous United States, or
+the scope that the event gives. A stop at another airport holds each
+departure to it, as before.
+
+### Substitution and compression
+
+A slot belongs to the carrier of the flight that was given it.
+
+- **Substitution.** A carrier exchanges the slots of 2 of its flights in
+  1 program. The order permits users to exchange and substitute
+  controlled times of arrival (paragraph 18-10-12). The flight that takes
+  the earlier slot must be able to use it. It cannot be at the airport
+  before its own time, and it needs 30 minutes of notice before its new
+  time off the gate. The 30 minutes are the world's number.
+- **A cancelled flight.** A carrier that cancels a flight keeps the slot.
+  It names the flight that takes it (`moveup`). With no name, compression
+  gives the slot to the carrier's next flight that can use it.
+- **Compression.** A slot that its owner cannot use goes to the next
+  flight of another carrier that can use it, and the owner gets the slot
+  that flight leaves. The plan had compression before this work
+  (`internal/dayplan/slots.go`).
+- **An exchange that harms a flight.** The plan works the lines of the 2
+  aircraft again with the new times. The flight that takes the later
+  slot leaves later, and its crew can go out of its duty time. When the
+  plan then cancels a flight that it did not cancel before, or has a
+  reserve crew fly a flight, the exchange is taken back. The answer
+  names the flight and the reason. A carrier that wants the slot at that
+  price cancels a flight itself and names the flight that takes its
+  slot. The airports are not worked for this trial: see "What flow
+  management costs a day" below.
+
+A slot is the 60/rate minutes from its time. A flight that is due in the
+middle of a slot uses it at its own time, and waits no minute.
+
+### The airspace flow program
+
+An airspace flow program gives each flight that enters a flow
+constrained area a slot at its entry, as a ground delay program does at
+an airport
+([paragraph 18-11](https://www.faa.gov/air_traffic/publications/atpubs/foa_html/chap18_section_11.html)).
+
+- **The airspace.** The airspace of the world is a circle: a centre and
+  a radius in kilometres. It has no floor and no ceiling, which a flow
+  constrained area of the FAA has.
+- **The path.** The path of a flight is a straight line on a flat map
+  about the centre of the circle. A flight enters the airspace where
+  that line enters the circle, after that fraction of its block time.
+  That geometry is the world's.
+- **The rate.** The normal rate is the busiest hour of the entries that
+  the schedule has. The called rate is that rate multiplied by the
+  fraction that the weather leaves, or the rate that the event calls.
+  The program has the normal rate after its last hour, and ends as a
+  ground delay program ends.
+- **Which flights.** The program takes the flights from the contiguous
+  United States to the contiguous United States that enter the airspace.
+  A flight that a ground delay program or a ground stop holds is not
+  held again. It has a slot at the time at which it then enters. A page
+  of the National Business Aviation Association says that a ground stop
+  is before both programs and that the EDCT of a ground delay program
+  overrides the EDCT of an airspace flow program
+  (<https://nbaa.org/aircraft-operations/airspace/tfm/tools-used-for-traffic-flow-management/airspace-flow-program-afp/>).
+  A ground delay program that is issued after the airspace flow program
+  does not take the flight out of it: the flight then has the longer
+  wait.
+- **The route out.** A carrier can route a flight out of the program
+  (paragraph 18-11). The flight flies around the circle, gives its slot
+  back and has no wait. Compression then moves the carrier's next flight
+  up.
+
+### The required reroute
+
+A required route takes flights around an airspace
+([paragraph 18-20](https://www.faa.gov/air_traffic/publications/atpubs/foa_html/chap18_section_20.html)).
+The plan takes each flight from the contiguous United States to the
+contiguous United States that is to leave in the time of the reroute and
+whose path enters the circle. A reroute can be for the departures of
+some airports or centres (`from`).
+
+- **The route.** The route of a flight is the shortest path around the
+  circle: the tangent from each end and the arc between the 2 tangent
+  points. The flight flies its block time multiplied by the fraction
+  that the path is longer, rounded up, and 1 minute at the least. It
+  lands that much later (`route_min`).
+- **A flight that begins or ends in the airspace** is not taken. No path
+  goes around.
+- **The refusal.** An operator has the right to refuse a route and can
+  take a ground delay in its place (paragraph 18-20-2). The flight then
+  waits at its gate until the reroute ends.
+
+A path of 4 degrees of latitude through a circle of 1 degree about its
+middle enters the circle after a quarter of its length. The path around
+is 2 tangents of 1.732 degrees and an arc of 60 degrees, 1.047 degrees
+long. That is 4.511 degrees, 12.78 per cent more than 4. A flight of 60
+minutes flies 8 minutes more.
+
+### Miles-in-trail
+
+Miles-in-trail are the miles between 2 aircraft of 1 flow
+([paragraph 18-7-4](https://www.faa.gov/air_traffic/publications/atpubs/foa_html/chap18_section_7.html)).
+The order takes 7 miles as 1 minute of flight en route (paragraph
+18-8-7). The flights of the flow to an airport therefore have slots
+miles/7 minutes apart, in the order of their scheduled arrivals, and a
+flight that waits for its slot waits at its gate. 20 miles are a slot
+each 2.86 minutes.
+
+The flow is the flights to the airport that are due in the time of the
+restriction, from the scope or from the airports and centres that the
+event names. A flight that a ground delay program holds can also wait
+for miles-in-trail: the order says so in its section on ground delay
+programs (18-10). The plan
+gives it the longer wait of the 2, and does not add them. A
+miles-in-trail slot that is given back goes to the next flight of the
+flow, of any carrier.
+
+### The advisories
+
+The FAA's command centre publishes each initiative as an advisory in
+text (<https://www.fly.faa.gov/adv/advAdvisoryForm>). jetway's `pkg/tfm`
+reads and writes those texts, from 14 advisories of 23 December 2026 and
+9 July 2026. The world's command centre writes each initiative with that
+package and sends it over the aeronautical fixed network to each carrier
+that has flights in it. A carrier's node hears it, and the flow desk
+lists what the node heard (`heard`).
+
+- **What the world writes as the FAA does.** The header, the element,
+  the times, the program rate for each hour, the scope, the airports of
+  Canada, the longest and the mean wait, and the impacting condition.
+- **What is the world's own.** The delay assignment mode is `UDP`, as in
+  each program that was read, and the world has no flights that file
+  late. A ground stop names the centres of the departures that it holds,
+  under the word `Manual`. The detail of the impacting condition is the
+  world's word for a system that says rain or no kind. A reroute has
+  `UPT` for its routes, with the airspace in its constrained area: the
+  world has no fixes. The address `KCFCZDZX` of the command centre is the
+  world's, and no page was read for it.
+- **Miles-in-trail** has no advisory. The world writes the restriction as
+  a row of the FAA's page of current restrictions has it: `SFO INYOE
+  20MIT 0010-0700 ZOA:ZLC` (<https://www.fly.faa.gov/restrictions/>).
+- **The EDCT of a flight** goes to its carrier with no message. The FAA
+  gives carriers their times in the data exchange of its collaborative
+  decision making programme. The documents of that exchange are files,
+  and no public page has the form of its messages. The world files the
+  time with the carrier's operations 2 hours before the flight leaves
+  its gate, when a flight of Europe hears of its slot. A flight that is
+  nearer to its gate than that when the program is issued hears at
+  once.
+
+### The flow desk
+
+The department `slots` is a carrier's flow desk. `GET /carrier/<code>/flow`
+has the carrier's flights in each initiative, and the page of the
+operations centre shows them. Each flight has its time off the gate as
+scheduled, its EDCT, its controlled time, its wait, the minutes that a
+route adds, its seats and its bookings.
+
+| Lever | What it does |
+| --- | --- |
+| `subs` (`flight`, `board`, `with`, `with_board`) | The 2 flights exchange their slots in the ground delay program or the airspace flow program that holds both. The lever says why it refuses an exchange: the flight that would take the earlier slot is there too late or has too little notice, or the plan would cancel a flight or call a reserve crew for the exchange. |
+| `moveup` (`flight`, `board`, `with`, `with_board`) | The carrier cancels `flight`, as the `cancel` lever does, and `with` takes its slot. `with` must have a later slot in the same program and be able to use the earlier one. |
+| `reroute` (`flight`, `board`, `choice`) | `around` flies the route around the airspace. `ground` waits at the gate: for a slot of an airspace flow program, or until a required reroute ends. |
+
+A seat that runs the department is asked 2 times.
+
+- **A time in a program.** 2 hours before a flight leaves its gate, the
+  seat hears its EDCT. It takes the time, exchanges the slot with the
+  slot of the flight that the desk's rule finds, or routes the flight
+  out of an airspace flow program.
+- **A required reroute.** 2 hours before a flight leaves its gate, the
+  seat chooses the route or the wait on the ground, with the minutes of
+  each.
+
+A flight that is less than 2 hours from its gate when the initiative is
+issued is asked about at once.
+
+A question has the size of its minutes, and a seat is asked from 30
+minutes unless it sets another size.
+
+**What the desk does on autopilot.** The default of each question is the
+desk's own rule, and the tape of the carrier has a line for each thing
+that the desk does.
+
+- It routes a flight out of an airspace flow program when the route adds
+  fewer minutes than the flight waits for its slot. The flight then
+  lands sooner.
+- Else it takes the time of the flight, and makes no exchange.
+- It flies a required reroute, unless the wait on the ground to the end
+  of the reroute is shorter than the minutes that the route adds.
+
+**The exchange that the rule finds.** For each flight the desk has a rule
+that finds an exchange: the slot of the flight for the slot of another
+flight of the carrier, where that saves the most seat-minutes of
+waiting. A seat-minute is 1 minute of wait for 1 seat of the aircraft.
+The exchange is in the question to a seat and in each row of the flow
+desk, and it is not the default.
+
+The rule reads the seats of the 2 flights. It does not read the
+passengers that are booked, their connections or the night rules. An
+exchange moves delay from one aircraft to another, and the legs that the
+second aircraft flies after it are later too. The 2 flights then leave
+at other times, and that moves the queues at the airports. On a
+measured day the exchanges of the rule saved minutes of waiting and
+cost cancelled flights: the figures are below. That is why the desk on
+autopilot makes none. A seat or a model that reads its crews and its
+connections can choose the exchanges that are worth it.
+
+In the example of the ground delay program above, a carrier has 4
+flights: A with 60 seats is due at 1430, B with 180 at 1440, C with 120
+at 1450 and D with 250 at 1530. Their slots are at 1500, 1520, 1540 and
+1630, and they wait 30, 40, 50 and 60 minutes: 30,000 seat-minutes. For
+D the rule finds the exchange with C. D then waits 10 minutes in the
+slot at 1540 and C waits 100 in the slot at 1630, which saves 6,500
+seat-minutes. D cannot use the slot of A at 1500, which ends at 1520.
+A seat that takes the exchange has it with the `subs` lever, or with
+its answer to the question about D.
+
+### Adding an initiative
+
+Anyone can add an initiative to the day, as anyone can add weather
+(`POST /noc/inject`, and the `inject` tool of `cmd/skyagent`).
+
+```sh
+curl -X POST localhost:8080/noc/inject -d '{"kind":"gdp","airport":"ORD","in":90,"duration":240,"called":40,"distance_nm":1200}'
+curl -X POST localhost:8080/noc/inject -d '{"kind":"afp","name":"FCAJX7","lat":33.5,"lon":-78,"radius_km":250,"in":120,"duration":300,"factor":0.5}'
+curl -X POST localhost:8080/noc/inject -d '{"kind":"reroute","lat":33.5,"lon":-78,"radius_km":250,"in":60,"duration":300,"from":["ZNY"]}'
+curl -X POST localhost:8080/noc/inject -d '{"kind":"mit","airport":"SFO","miles":20,"in":30,"duration":240,"from":["ZLC"]}'
+```
+
+`from` names airports and centres by their codes. The command centre
+issues nothing when the demand is not over the rate, or when no flight
+is taken, and the answer says so. A recorded day takes
+each of these events. The record is then the least that a flight is
+late, as it is for weather that somebody adds.
+
+### What flow management costs a day
+
+`TestWhatFlowManagementCostsADayOnAWorld` (`internal/sim/flow_measure_test.go`)
+measures 1 day of a world file, staffed from the rosters. It builds the
+day, adds the event, and counts. A flight is held when flow management
+makes it wait: a regulation of the Network Manager, an initiative of the
+command centre, or the airspace's own delay in the record of a recorded
+day. The figures "before" are of the commit before this work, on the
+same day and by the same counts.
+
+The desks in the figures are the flow desks of all carriers. On
+autopilot a desk routes flights and makes no exchange. A desk "with each
+exchange" also makes each exchange of slots that its rule finds, 2 hours
+before each flight, as a seat that takes each. The measure works the
+airports each 30 minutes of the day, as the world does.
+
+**The compiled sky on 15 January 2027.** The day has 103,688 flights.
+The world draws 4 weather systems on it, and 1 of them is over 9
+airports of Florida from 1237.
+
+| Day | Fly | Cancelled | Leave within 15 minutes | Land within 15 minutes | Flights held | Minutes held |
+| --- | --- | --- | --- | --- | --- | --- |
+| No weather, before and after | 102,935 | 753 | 76.51% | 77.82% | 0 | 0 |
+| The day as drawn, before | 102,881 | 807 | 74.82% | 75.58% | 2,059 | 85,225 |
+| The day as drawn, after | 102,884 | 804 | 74.64% | 75.42% | 2,289 | 102,223 |
+| With each exchange (421) | 102,881 | 807 | 74.86% | 75.61% | 2,247 | 88,160 |
+| A winter system over O'Hare, before | 102,852 | 836 | 74.54% | 75.30% | 2,250 | 109,568 |
+| A winter system over O'Hare, after | 102,845 | 843 | 74.32% | 75.10% | 2,538 | 136,287 |
+| With each exchange (594) | 102,844 | 844 | 74.58% | 75.32% | 2,489 | 107,708 |
+| The same system with 30 minutes of warning, before | 102,854 | 834 | 74.60% | 75.34% | 2,178 | 103,457 |
+| The same system with 30 minutes of warning, after | 102,846 | 842 | 74.35% | 75.12% | 2,499 | 133,313 |
+| With each exchange (464) | 102,846 | 842 | 74.55% | 75.27% | 2,463 | 109,074 |
+| A line of storms, as an airspace flow program | 102,880 | 808 | 74.45% | 75.22% | 2,683 | 141,428 |
+| With the desks on autopilot (170 flights routed out) | 102,884 | 804 | 74.62% | 75.38% | 2,426 | 104,309 |
+| With each exchange (455) | 102,880 | 808 | 74.83% | 75.57% | 2,391 | 90,251 |
+| The same line, as a required reroute | 102,884 | 804 | 74.64% | 75.40% | 2,289 | 102,223 |
+
+The winter system is over Chicago O'Hare from 1400 to 2000 and leaves
+0.4 of its 47 arrivals an hour: the command centre calls 18. The line of
+storms is a circle of 250 km off the coast of the Carolinas, on the
+paths from New York to Florida, from 1600 to 2100, with half of the 98
+entries an hour. The older code had no initiative for an airspace: its
+day with the line of storms is the day as drawn.
+
+- **The day as drawn.** The command centre issues 9 ground delay
+  programs in Florida, for 856 flights and 67,167 minutes. The day has
+  230 flights and 16,998 minutes more held than with the older code. A
+  program has the flights after the weather wait behind the flights that
+  the weather held, and the older regulation gave them the airport at
+  once.
+- **A program at O'Hare costs 34,064 minutes and 39 cancelled flights.**
+  The program holds 268 flights for 36,830 minutes, 180 at the most, and
+  runs to 0140: for 5 hours and 40 minutes after the weather the
+  arrivals wait behind the flights that the weather held. The day has
+  843 cancelled flights where the day as drawn has 804. The older
+  regulation held 201 flights for 25,909 minutes, and cancelled 29
+  flights.
+- **With 30 minutes of warning** the command centre stops the 9
+  departures of the next 75 minutes that are within 525 nautical miles,
+  and the program then holds 226 flights for 33,456 minutes.
+- **An airspace flow program costs 39,205 minutes and 4 cancelled
+  flights** as it is issued: 408 flights wait 40,838 minutes for a slot
+  at the airspace. The desks on autopilot route 170 of them around the
+  airspace, where the route is shorter than the wait. Those flights fly
+  702 minutes more, the flights behind them move up, and the day then
+  has 2,086 minutes more of waiting than the day as drawn, and no
+  cancelled flight more.
+- **A required reroute costs 1,684 minutes of flying** for 350 flights,
+  4.8 minutes each, and no cancelled flight. The desks hold 2 flights on
+  the ground in place of the route.
+- **The exchanges of the rule get back 14,063 to 28,579 minutes of
+  waiting on a day.** The plan made 421 to 594 exchanges and refused 10
+  to 19. The seat-minutes of waiting fell by 3.3 to 6.2 million, and the
+  minutes of delay at the gate of arrival by 15,925 to 27,390. The days
+  then had 0 to 3 cancelled flights more.
+
+**The recorded day, 26 November 2025.** The day has 22,889 flights, and
+its record has 64 cancelled flights.
+
+| Day | Fly | Cancelled | Leave within 15 minutes | Land within 15 minutes | Flights held | Minutes held |
+| --- | --- | --- | --- | --- | --- | --- |
+| No event, before and after | 22,825 | 64 | 81.01% | 78.57% | 2,260 | 107,070 |
+| A winter system over O'Hare, before | 22,798 | 91 | 78.54% | 76.97% | 2,447 | 135,427 |
+| A winter system over O'Hare, after | 22,798 | 91 | 78.46% | 76.91% | 2,477 | 130,336 |
+| With each exchange (196) | 22,795 | 94 | 78.67% | 77.03% | 2,449 | 126,905 |
+| The same system with 30 minutes of warning, before | 22,797 | 92 | 78.89% | 77.27% | 2,357 | 131,108 |
+| The same system with 30 minutes of warning, after | 22,796 | 93 | 78.78% | 77.18% | 2,390 | 128,676 |
+| With each exchange (195) | 22,780 | 109 | 79.08% | 77.30% | 2,362 | 123,372 |
+| A line of storms, as an airspace flow program | 22,825 | 64 | 77.29% | 75.03% | 3,049 | 178,604 |
+| With the desks on autopilot (214 flights routed out) | 22,824 | 65 | 80.92% | 78.42% | 2,539 | 107,892 |
+| The same line, as a required reroute | 22,824 | 65 | 81.02% | 78.50% | 2,259 | 107,015 |
+
+- **With no event the recorded day is as it was**: 22,825 flights fly,
+  and 81.01 per cent leave and 78.57 per cent land within 15 minutes.
+  The command centre issues nothing on a recorded day until somebody
+  adds an event.
+- **A program at O'Hare** has 40 of the 101 arrivals an hour. It holds
+  641 flights for 43,971 minutes, 129 at the most, to 2359. The older
+  regulation held 390 flights for 40,827 minutes. Both days cancel 27
+  flights more than the record.
+- **An airspace flow program** holds 912 flights for 77,304 minutes. The
+  desks on autopilot route 214 flights out, which fly 950 minutes more,
+  and the day is then 822 minutes of waiting from the record, with 1
+  cancelled flight more.
+- **A required reroute** has 384 flights fly 1,891 minutes more, and
+  costs 1 cancelled flight.
+- **The exchanges of the rule cost flights on this day.** With the
+  weather known when the day begins, 196 exchanges got back 3,431
+  minutes of waiting and cost 3 cancelled flights. With 30 minutes of
+  warning, 195 exchanges got back 5,304 minutes and cost 16 cancelled
+  flights. The plan refused 29 and 23 exchanges for the crews of the 2
+  flights. The flights that were cancelled were of other lines: the 2
+  flights of an exchange leave at other times, the queues for the pads,
+  the runways and the gates move, and a crew at its limit at another
+  airport is then too late. A recorded day holds a crew to its limits
+  when a change makes its duty later than the record has it, and the
+  record of this day has many crews near their limits.
+
+The rule cannot tell the 2 kinds of day apart: it counts seats. The
+desk on autopilot therefore makes no exchange, and the exchange is a
+seat's to make.
+
+**The 14 days.** The probe of the earlier work flies 14 days of the
+compiled sky on 1 date, with the crew desks and the aircraft desks of
+all carriers. It was flown on 25 December 2026 (UTC) for 24 January
+2027, with the code before this work and with the new code, each alone.
+On that date the world draws its weather over Chongqing and over the
+airports from Amsterdam to Frankfurt, and none over the United States.
+The 22 regulations of each day are the Network Manager's, and the
+command centre issues nothing.
+
+| The 14 days | Before | After |
+| --- | --- | --- |
+| Cancelled flights at the end of a day | 421 to 549, mean 478.1 | 421 to 549, mean 478.1 |
+| Flights held | 1,138 to 1,146 | 1,138 to 1,146 |
+| Minutes held | 40,881 to 41,218, mean 41,044 | 40,881 to 41,218, mean 41,044 |
+| Land within 15 minutes | 76.63% to 76.72% | 76.63% to 76.72% |
+| The plan gave up on a line | 0 times | 0 times |
+| A second pass of the airports at the end of a day | changed 0 flights | changed 0 flights |
+
+Each of the 14 days has the same counts with the new code as before.
+The days are stationary: the first 7 have 476.7 cancelled flights as a
+mean and the last 7 have 479.6. The flow desks have no flight to be
+asked about on these days. A day with programs is the day of 15 January
+above.
+
+A second pair of probes asked the flow desks each 30 minutes and worked
+the airports after them, as the world does. Those 14 days have 421 to
+554 cancelled flights, 474.5 as a mean: the airports are worked at
+other minutes, and nothing else is different. They are the same with
+the desks on autopilot and with desks that make each exchange.
+
+### What is not built
+
+- The messages by which a carrier substitutes its flights, and the data
+  exchange that gives a carrier its EDCT. Their forms are in files of
+  the FAA's collaborative decision making programme.
+- The tiers of a scope, and a map of the centres.
+- Rates by runway configuration, and the 4 weather conditions of the
+  order. A weather system has 1 fraction.
+- A flow constrained area of another form than a circle, or with a
+  floor and a ceiling, and the routes of a reroute as fixes and airways.
+- Flights that file late (pop-ups), the reserve slots that the unified
+  delay program keeps for them, and the delay assignment table.
+- Slot credit substitution and adaptive compression, which
+  [research/slots-airports.md](research/slots-airports.md) describes
+  from earlier reading. A slot that is given back is filled at once, by
+  the compression of that file.
+- A proposed program, a revision of a program, and a cancellation of a
+  program before its end. The package `pkg/tfm` reads and writes those
+  advisories, and the world issues none.
+- A collaborative trajectory options program.
+- A ground stop that is extended, and a release of 1 flight from a stop.
+- An initiative for a flight that leaves the United States. Such a
+  flight has the regulation of its destination, and crosses each
+  airspace of the United States with no wait.
+- A projection of the operations centre with an airspace flow program, a
+  reroute or miles-in-trail. `cmd/skynoc` has no flag for them.
+- A program that takes a flight within Alaska or within Hawaii.
+- A rule for the desk on autopilot that makes exchanges and costs no
+  flight. The rule that there is counts seats, and looks at 1 flight
+  when that flight hears its time.
+- A trial of an exchange with the airports worked. The plan cannot take
+  such a trial back: the airports do not come back to the state that
+  they had.
+- More fuel for a route. The scorecard counts the minutes of a route as
+  minutes of delay.
+
 ## The API and the tools
 
 | Path | What it answers |
 | --- | --- |
 | `GET /carrier/<code>/crew` | the roster: headcount by base, fleet and position, the agreements, the costs so far, the pilots nearest a limit |
 | `GET /carrier/<code>/crew/<id>` | one member: the last 28 days, the time left under each limit, and the legs of today's duty, each with its aircraft (`legs`) |
-| `GET /carrier/<code>/flights` | each departure. `crew` has the duty and, for the first flight after a change of aircraft, the flight that the crew comes off. `crew_wait` is the minutes that the flight waits for that crew. `crew_kept` says the crew that came in on the flight's aircraft kept it, and why: `absent`, `late` or `other`. `gate_wait` is the minutes that the flight waits for a gate where it lands, and `remote_stand` says the desk sent it to a remote stand. `deice` is the minutes that it keeps its gate for de-icing, and `deiced` the times that it is de-iced |
+| `GET /carrier/<code>/flights` | each departure. `crew` has the duty and, for the first flight after a change of aircraft, the flight that the crew comes off. `crew_wait` is the minutes that the flight waits for that crew. `crew_kept` says the crew that came in on the flight's aircraft kept it, and why: `absent`, `late` or `other`. `gate_wait` is the minutes that the flight waits for a gate where it lands, and `remote_stand` says the desk sent it to a remote stand. `deice` is the minutes that it keeps its gate for de-icing, and `deiced` the times that it is de-iced. `slot_min` is the minutes that flow management holds the flight, `regulation` the name of the regulation or the program, and `program` the kind of a program of the command centre (`gdp`, `gs`, `afp`, `mit` or `reroute`), with `edct` and `cta`. `route_min` is the minutes that a route around an airspace adds, for the reroute or the program `route_for` |
 | `GET /carrier/<code>/noc` | the operations centre's signals (in `day`: `crew_changes`, the legs whose crew comes off another aircraft, `late_crew` and `late_crew_min`, the legs that wait for such a crew and their minutes, `crew_kept`, the legs whose crew kept its aircraft, `gate_waits`, `gate_wait_min` and `remote_stands`, the arrivals that wait for a gate, and `deiced` and `deice_min`, the departures that are de-iced) and its last projection, with the aircraft that are out of place, the day's ferries, the checks that are due and the maintenance stations, the airports where the carrier's departures wait longer for a runway than their schedule has, the airports where its arrivals wait for a gate (`gates`), and the airports where its departures are de-iced (`deicing`). Each weather system has its `kind` and the airports where it puts de-icing in force |
+| `GET /carrier/<code>/flow` | the flow desk: each initiative of the command centre that has flights of the carrier, with `kind`, `rates` (the called rate of each hour, in flights an hour), `normal_rate`, `scope`, `miles`, the counts of all carriers (`flights`, `delay_min`, `max_delay_min`) and of the carrier (`mine`, `mine_min`), and the `advisory` with its `text`. Each row is 1 flight: `std`, `edct`, `cta`, `wait_min`, `route_min`, `seats`, `booked`, `exempt`, `left`, `cancelled`, `binding`, the exchange that the desk's rule finds (`subs`: `with`, `with_board`, `wait_min`, `with_wait_min`, `saves_seat_min`) and the choice of a route (`route`: `around_min`, `ground_min`, `can_around`, `now`). `subs`, `saved_seat_min` and `routed_out` count what the desk did, and `heard` is the advisories that the carrier's node heard |
 | `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach, the days since its check and where it has the next one; the checks that are due, the maintenance stations, the limit in days and the hours of a check |
 | `POST /carrier/<code>/noc/project` | a projection: `trials`, `method`, `policies`, `sensitivity`, and a `scenario`, real forecasts (`taf`) or `events` added to the forecast |
-| `POST /noc/inject` | an event added to the day. A weather event can say its kind (`wx`): `snow` or `freezing rain` puts de-icing in force |
+| `POST /noc/inject` | an event added to the day. A weather event can say its kind (`wx`): `snow` or `freezing rain` puts de-icing in force. The kinds `gdp`, `afp`, `reroute` and `mit` are initiatives of the command centre, with `called`, `lat`, `lon`, `radius_km`, `miles`, `distance_nm`, `centres`, `airports`, `exempt`, `from` and `name`. A `groundstop` at an airport of the United States takes the fields of a scope |
 | `GET /noc/<code>` | the operations centre's page |
 
 The levers gain `standby` (`board`, `count`), `noc` (`policy`),
-`respond` (`unit`, `choice`), `swap`, `ferry`, `position` and
-`reinstate`. The
+`respond` (`unit`, `choice`), `swap`, `ferry`, `position`,
+`reinstate`, `subs`, `moveup` and `reroute`. The
 departments gain `noc` and `labour`. `cmd/skyagent` has the tools `crew`,
-`crew_member`, `noc`, `aircraft`, `project` and `inject`.
+`crew_member`, `noc`, `aircraft`, `flow`, `project` and `inject`.
 
 `cmd/skynoc` runs a projection offline against a compiled world, without
 a running sky:

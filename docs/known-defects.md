@@ -846,6 +846,52 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **A night rule that is a count or a quota is not in the plan.** London
   Heathrow, Amsterdam and Paris Charles de Gaulle are open all night in
   the world.
+- **A program of the command centre is issued 1 time.** The command
+  centre does not extend a ground delay program, revise its rate or
+  cancel it before its end. Weather that is added 2 times at 1 airport
+  gives 2 programs, and a flight in both has the longer wait. The
+  advisory has the waits of the time of issue: the exchanges of the
+  carriers and compression change them, and no advisory follows.
+- **An airspace flow program takes second place.** A flight that a
+  ground delay program or a ground stop holds takes its slot at the
+  airspace first, at the time that its wait gives. A flight that only
+  the airspace flow program holds takes a slot that is left, and can
+  wait long: in 1 test of the plan a flight waits 50 minutes where it
+  waited 10 with no program at its airport. A ground delay program that
+  is issued after the airspace flow program does not take a flight out
+  of it.
+- **A reroute and an airspace flow program about 1 airspace both take a
+  flight.** The flight waits for its slot at the airspace, and flies
+  around the airspace too. Its row at the flow desk has 1 choice of a
+  route, that of the first of the 2.
+- **The centre of an airport is that of the nearest airport of a table
+  of 44.** The world has no map of the centres. An airport near a
+  boundary can be in the wrong centre, and a scope of centres then takes
+  or leaves its departures in error. See "Flow management in the United
+  States" in [noc.md](noc.md).
+- **A program takes no flight within Alaska or within Hawaii.** The
+  scope of a program is the contiguous United States and the airports
+  that the program names.
+- **The flow desk's row can name an exchange that the plan refuses.**
+  The row has the exchange that saves the most seat-minutes. The plan
+  works the 2 lines again only when the exchange is asked for, and
+  refuses it when it cancels a flight or calls a reserve crew.
+- **An exchange of slots can cancel a flight at another airport.** The
+  plan tries an exchange with the lines of the 2 flights, and not with
+  the airports. The 2 flights then leave at other times, the queues for
+  the pads, the runways and the gates move, and a crew at its limit can
+  be too late. The plan cannot take a trial with the airports back: they
+  do not come back to the state that they had. The figures are under
+  "What flow management costs a day" in [noc.md](noc.md). The desk on
+  autopilot makes no exchange for that reason.
+- **A wait on the ground in place of a reroute is not checked.** A seat
+  that answers `ground` holds the flight to the end of the reroute. The
+  plan does not refuse the answer when the wait takes a crew out of its
+  duty time, as it refuses an exchange.
+- **A carrier hears the time of a flight in a program with no message.**
+  The world files the expect departure clearance time with the carrier's
+  operations. The FAA's data exchange with the carriers is in documents
+  that are files, and was not read.
 
 - **A restart does not give back all of the day.** The carriers'
   departure control is in memory: the passengers who were accepted and
@@ -853,7 +899,10 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   database are in memory too, and the fill writes the day's books again.
   A world that stops with no warning has the day of its last write, which
   is at most 6 seconds old on `world.json`. The list of the events that
-  were added to the day is not kept.
+  were added to the day is not kept. The programs of the command centre
+  and their slots are kept with the plan. The advisories are not: a
+  world that starts again sends the advisory of each program again, with
+  a new number, and counts the exchanges of the flow desks from 0.
 - **A coupon message can come after midnight for a booking of the day
   before.** The carrier that flies a coupon of another carrier's document
   tells that carrier what became of it. A message that is sent in the last
