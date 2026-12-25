@@ -1143,6 +1143,32 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   record the going back as the lead of an increase. The carrier's next
   cut in that market is read as that increase withdrawn, and no rival
   answers it. Traced in a test that failed 1 run in 10.
+- **The brands do not move each carrier alike.** A carrier of a kind
+  that sells by brand meets fewer travellers, and that number was set
+  on the US world as a whole. On a day of 4 carriers of the compiled
+  world British Airways earned $5.4 million more with the brands and
+  Jetstar $1.0 million less. [business.md](business.md) has the day.
+  Measured on 25 December 2026.
+- **A world that is started with no brands and is given a ladder later
+  meets too many travellers.** The number of travellers is that of a
+  carrier with no brands. In the code, and not measured.
+- **The default answer to a group can lose money.** The desk counts the
+  passengers that a group displaces from the last day that was sold. On
+  the day that is flown a flight can sell more, and the group then
+  keeps off passengers who pay more. On the measured day 2 carriers of
+  4 had less revenue with the groups. Measured on 25 December 2026.
+- **The seats that came back too late are counted at the most.** The
+  scorecard has the fewer of the seats that a group gave back late and
+  the seats that the flight had empty. A late seat that a traveller
+  bought is counted when another seat of the flight left empty.
+- **A member's party is split by an upgrade.** The member is moved in
+  front, and the others of the booking keep their seats.
+- **A frequent flyer programme loses money.** An award seat takes the
+  place of a fare, and earns what its miles are in the accounts. The
+  carriers sell no miles to a bank, and in the booking windows a
+  programme brings a carrier no traveller. On a day of 4 carriers of
+  the compiled world the profit was $2.5 million less with the
+  programmes. Measured on 25 December 2026.
 
 ## Open: money
 

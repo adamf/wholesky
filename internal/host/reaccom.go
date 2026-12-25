@@ -415,6 +415,28 @@ func classRank(class string) int {
 	return len(tariff.Ladder())
 }
 
+// callOrder is the order in which the bookings of a cancelled flight are
+// moved. class is the class that each booking holds on the flight, by
+// its locator.
+func (t *Tenant) callOrder(class map[string]string) func(a, b *pnr.PNR) bool {
+	return func(a, b *pnr.PNR) bool {
+		ca, cb := classRank(class[a.RecordLocator]), classRank(class[b.RecordLocator])
+		if cabinOf(class[a.RecordLocator]) != cabinOf(class[b.RecordLocator]) {
+			return ca < cb
+		}
+		if ra, rb := t.recordRank(a), t.recordRank(b); ra != rb {
+			return ra > rb
+		}
+		if ca != cb {
+			return ca < cb
+		}
+		if !a.CreatedAt.Equal(b.CreatedAt) {
+			return a.CreatedAt.Before(b.CreatedAt)
+		}
+		return a.RecordLocator < b.RecordLocator
+	}
+}
+
 // reaccommodate is one pass over one flight.
 func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	f, key := job.f, reaccomKey(job.f)
@@ -498,17 +520,10 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	// passengers that the pass has not come to.
 	e.Moves = func(rec *pnr.PNR) bool { return reaccomMoves(rec) && !r.stopped(key) }
 	// The call on the seats: the cabins from the front, the higher fare
-	// first in a cabin, and then the first booked.
-	e.Before = func(a, b *pnr.PNR) bool {
-		ca, cb := classRank(class[a.RecordLocator]), classRank(class[b.RecordLocator])
-		if ca != cb {
-			return ca < cb
-		}
-		if !a.CreatedAt.Equal(b.CreatedAt) {
-			return a.CreatedAt.Before(b.CreatedAt)
-		}
-		return a.RecordLocator < b.RecordLocator
-	}
+	// first in a cabin, and then the first booked. Where the carrier runs
+	// its frequent flyer programme, a member's booking is before another
+	// in a cabin, and a higher tier before a lower (loyalty.go).
+	e.Before = t.callOrder(class)
 	outs, err := e.Reaccommodate(ctx, irops.FlightRef{Carrier: f.Carrier, FlightNum: f.Number, Date: job.day, Board: f.From}, job.reason)
 	if err != nil {
 		t.log.Warn("reaccommodation did not finish", "flight", f.Carrier+f.Number, "err", err)

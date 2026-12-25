@@ -117,6 +117,9 @@ func (s *Sim) fillOptions(day int64) fill.Options {
 		Pool:   s.pool(),
 		// The groups that the carrier accepted hold their seats first.
 		Groups: s.groupsFor(day),
+		// Each carrier's frequent flyer programme, with the award seats
+		// of its plan.
+		Awards: s.awardsFor(),
 		// Each carrier's network programme prices its legs from its
 		// record of whole trips, unless its analyst has it not do so.
 		Network: s.networked,

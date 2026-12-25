@@ -76,6 +76,13 @@ var rmHTML = `<!doctype html><meta charset="utf-8"><title>{{CODE}}: revenue mana
 <label>trial of<select id="b-days"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option></select></label>
 <label>&nbsp;<button id="b-try" class="primary">try the step</button></label><label>&nbsp;<button id="b-set">set the step</button></label><label>&nbsp;<button id="b-clear">the default ladder</button></label>
 </div><p class="muted" id="bmsg" style="margin:6px 0 0"></p></section>
+<section class="wide" id="loyalty-sec" hidden><h2>Frequent flyers <span class="n muted" id="lline"></span></h2>
+<p class="how" id="lwords"></p>
+<div class="scroll"><table><thead><tr><th>members booked today, by tier</th><th class="num">miles earned</th><th class="num" title="what the miles earned are in the accounts: the cost line miles earned">deferred</th><th class="num">seats booked with awards</th><th class="num">miles spent</th><th class="num" title="what the miles spent are in the accounts: revenue when the flights leave">award revenue</th><th class="num" title="members who wanted an award and found no award seat">found no award seat</th><th class="num" title="members moved into a higher cabin when check-in closed">upgrades</th></tr></thead><tbody id="loyalty"></tbody></table></div>
+<div class="form" style="margin-top:10px">
+<label title="the per cent of each main cabin that is open to awards, from 1 to 30">award seats, per cent<input id="l-count" type="number" step="1" min="1" max="30" placeholder="8"></label>
+<label>&nbsp;<button id="l-set" class="primary">open them</button></label><label>&nbsp;<button id="l-closed">no award seat</button></label><label>&nbsp;<button id="l-clear">the default</button></label>
+</div><p class="muted" id="lmsg" style="margin:6px 0 0"></p></section>
 <section class="wide" id="groups-sec" hidden><h2>Groups <span class="n muted" id="gline"></span></h2>
 <p class="how" id="gwords"></p>
 <div class="scroll" style="max-height:26vh"><table><thead><tr><th>flies</th><th>group</th><th>flight</th><th class="num">seats</th><th class="num" title="what the group offers for each seat">quote</th><th class="num" title="the main cabin's bookings at departure on the last day that was sold, and its seats">cabin</th><th class="num" title="the passengers that the group keeps off the flight">displaced</th><th class="num" title="the least that the group must pay for each seat to earn what the seats earn without it">must pay</th><th class="num" title="what a counter-offer asks for each seat">counter-offer</th><th>default</th><th>answer</th><th class="num" title="the price for each seat of a group that holds seats">holds at</th></tr></thead><tbody id="groups"></tbody></table></div></section>
@@ -138,6 +145,12 @@ async function load(){
   $("#bline").textContent=br.length?(d.brands_default?"the default ladder of this kind of carrier":"a ladder that the seat set"):"no brands: each class sells at its fare as filed";
   $("#brands").innerHTML=br.map(b=>"<tr><td>"+esc(b.cabin)+"</td><td><b style='color:var(--plane)'>"+esc(b.code)+"</b> <span class='muted'>"+esc(b.name||"")+"</span></td><td class='num'>"+(b.step>0?"+":"")+b.step.toFixed(2)+"</td><td>"+esc(b.classes||"each class")+"</td><td>"+esc(b.gives)+"</td><td class='num'>"+n0(b.booked)+"</td><td class='num'>"+pct(b.share)+"</td><td class='num'>"+big(b.fares)+"</td><td class='num'>"+(b.booked?money(b.fares/b.booked):"")+"</td></tr>").join("")||"<tr><td colspan='9' class='muted'>This carrier has no ladder. Write one under brands in a plan.</td></tr>";
   const bc=$("#b-code"), had=bc.value; bc.replaceChildren(); for(const b of br){ const o=document.createElement("option"); o.value=b.cabin+"/"+b.code; o.textContent=b.code+(b.cabin==="Y"?"":" ("+b.cabin+")"); bc.appendChild(o); } if(had) bc.value=had;
+  const lo=d.loyalty; $("#loyalty-sec").hidden=!lo;
+  if(lo){ const t=lo.today||{}, m=t.members||{};
+    $("#lline").textContent=n0(lo.award_seats)+" in 100 seats of each main cabin are open to awards"+(lo.award_seats_default?", the default":"");
+    $("#lwords").textContent=lo.words||"";
+    $("#loyalty").innerHTML="<tr><td>"+(["member","silver","gold","platinum"].filter(k=>m[k]).map(k=>n0(m[k])+" "+k).join(", ")||"none")+"</td><td class='num'>"+n0(t.miles_earned||0)+"</td><td class='num'>"+big(t.deferred||0)+"</td><td class='num'>"+n0(t.awards||0)+"</td><td class='num'>"+n0(t.miles_spent||0)+"</td><td class='num'>"+big(t.award_revenue||0)+"</td><td class='num'>"+n0(t.awards_refused||0)+"</td><td class='num'>"+n0(t.upgrades||0)+"</td></tr>";
+  }
   const gr=d.groups; $("#groups-sec").hidden=!gr;
   if(gr){ const t=gr.today||{};
     $("#gline").textContent=n0(t.asked||0)+" asked for today: "+n0(t.groups||0)+" hold "+n0(t.seats||0)+" seats, and "+n0(t.passengers||0)+" passengers fly for "+big(t.fares||0)+". "+n0((t.given_back_early||0)+(t.given_back_late||0))+" seats came back, "+n0(t.too_late||0)+" of them too late to sell";
@@ -163,6 +176,9 @@ $("#fcset").onclick=()=>act({kind:"forecaster",policy:$("#fc").value},$("#smsg")
 function brandBody(){ const v=$("#b-code").value.split("/"), s=$("#b-step").value; if(v.length<2||s==="") return null; return {cabin:v[0],code:v[1],step:+s}; }
 $("#b-set").onclick=()=>{ const b=brandBody(); if(!b){ $("#bmsg").textContent="✕ choose a brand and give a step"; return; } act({kind:"brand",unit:b.code,class:b.cabin,step:b.step},$("#bmsg")); };
 $("#b-clear").onclick=()=>act({kind:"brand",status:"clear"},$("#bmsg"));
+$("#l-set").onclick=()=>{ const n=parseInt($("#l-count").value,10); if(!(n>=1&&n<=30)){ $("#lmsg").textContent="✕ give a per cent from 1 to 30"; return; } act({kind:"awards",count:n},$("#lmsg")); };
+$("#l-closed").onclick=()=>act({kind:"awards",status:"closed"},$("#lmsg"));
+$("#l-clear").onclick=()=>act({kind:"awards",status:"clear"},$("#lmsg"));
 $("#b-try").onclick=async()=>{ const b=brandBody(); if(!b){ $("#bmsg").textContent="✕ choose a brand and give a step"; return; } const body={brand:b.code,cabin:b.cabin,step:b.step,days:+$("#b-days").value}; $("#trial").innerHTML="<p class='muted'>"+selling(body)+"</p>"; $("#trial").scrollIntoView({behavior:"smooth",block:"center"}); const {ok,d}=await send("/carrier/"+CODE+"/rm/whatif", body); if(!ok){ $("#trial").innerHTML="<p class='bad'>"+esc(d.error||"the trial failed")+"</p>"; return; } trial(d); };
 $("#try").onclick=async()=>{ const b=strategyBody(); b.days=+$("#s-days").value; b.learn=+$("#s-learn").value; $("#trial").innerHTML="<p class='muted'>"+selling(b)+"</p>"; const {ok,d}=await send("/carrier/"+CODE+"/rm/whatif", b); if(!ok){ $("#trial").innerHTML="<p class='bad'>"+esc(d.error||"the trial failed")+"</p>"; return; } trial(d); };
 let planShown=false;

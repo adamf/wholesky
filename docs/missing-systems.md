@@ -338,11 +338,18 @@ group holds its seats, gives its names 30 days before departure, and
 gives some seats back. A group on another carrier's flight is not
 built: the AIRIMP element for a group's name was not read.
 
-**Direct channels and loyalty.** These are the carrier's own website and
-app, and its loyalty programme with accrual, redemption and tiers. They
-also include the customer identity that ties bookings across records.
-Frequent flyer
-numbers are on the filled records. Nothing reads them.
+**Loyalty.** Partly done (jetway `pkg/pnr`, `pkg/airimp`, `pkg/pnl`,
+`pkg/dcs`, wholesky `internal/loyalty`). A member's number travels in
+the record, in a reservation message and on the name list. A member
+earns miles by fare, tier and brand, and books an award when the carrier
+has an award seat open. The airport upgrades the members with standing,
+and ranks members first on an oversold flight and after a cancellation.
+A member has no balance of miles from one day to the next. The carriers
+sell no miles to a bank. The tier does not travel on the wire, because
+its form was not read.
+
+**Direct channels.** These are the carrier's own website and app, and
+the customer identity that ties bookings across records.
 
 **Payments and fraud.** Nothing is paid for. Card authorisation at
 booking, fraud screening, refunds and chargebacks are the systems that

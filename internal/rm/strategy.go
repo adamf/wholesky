@@ -183,6 +183,10 @@ type Plan struct {
 	// as (internal/brand). Nil is the default ladder of the carrier's
 	// kind. A ladder with no brands sells each class at its fare as filed.
 	Brands *brand.Ladder `json:"brands,omitempty"`
+	// Awards is the share of the main cabin of each flight that the
+	// carrier opens to the awards of its frequent flyer programme, in per
+	// cent. Nil is the default of the world.
+	Awards *int `json:"awards,omitempty"`
 
 	idx *ruleIndex
 }
@@ -267,6 +271,10 @@ func (p *Plan) Clone() *Plan {
 	if p.Brands != nil {
 		l := p.Brands.Clone()
 		out.Brands = &l
+	}
+	if p.Awards != nil {
+		n := *p.Awards
+		out.Awards = &n
 	}
 	if len(p.Rules) > 0 {
 		// Prepare makes each rule's maps anew, so the copy shares none.

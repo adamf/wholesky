@@ -69,6 +69,12 @@ type Tenant struct {
 	brands   func(carrier string) brand.Ladder
 	brandMu  sync.Mutex
 	legBrand map[string]map[string]string
+	// loyal says that the carrier runs its frequent flyer programme at
+	// the airport, and upgrades is the members that it moved into a
+	// higher cabin today, by tier (loyalty.go).
+	loyal    bool
+	loyMu    sync.Mutex
+	upgrades map[string]int
 	apisSent map[dcs.Key]int
 	// pnrgovSent is how many records the last PNR push to the state named,
 	// per flight; retimed is the day's time change on a flight, when the
@@ -244,6 +250,11 @@ type Options struct {
 	// passenger's brand includes is then what the passenger does not pay
 	// for at the airport. Nil is no brands.
 	Brands func(carrier string) brand.Ladder
+	// Loyalty has the carrier run its frequent flyer programme at the
+	// airport and after a cancellation: the order of those who wait for a
+	// seat, the upgrades when check-in closes, and the order in which the
+	// passengers of a cancelled flight are moved (loyalty.go).
+	Loyalty bool
 	// CountryOf the country an airport is in: a flight whose ends are in
 	// different countries sends the agency its passenger list at the door.
 	Border    string
@@ -606,6 +617,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	t.pendingThrough = map[string]throughPending{}
 	t.border, t.countryOf = opts.Border, opts.CountryOf
 	t.brands, t.legBrand = opts.Brands, map[string]map[string]string{}
+	t.loyal = opts.Loyalty
 	t.overrides = overrides
 	t.substituted = map[dcs.Key]string{}
 	t.apisSent = map[dcs.Key]int{}
@@ -1259,6 +1271,17 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 			// not for the airport: the ticket is on the list below, with
 			// its number.
 			if ssr.Code == "TKNE" {
+				continue
+			}
+			// A member's number goes in the form of the name list: the
+			// programme's airline and the number, and the passenger after
+			// a hyphen when the item has more than 1.
+			if ff, ok := pnr.ParseFrequentFlyer(ssr.Text); ok && pnr.IsFrequentFlyerSSR(ssr.Code) {
+				name := ""
+				if who, ok := nameOf[ssr.PaxRef]; ok && len(r.Passengers) > 1 {
+					name = who
+				}
+				n.Elements = append(n.Elements, pnl.FrequentFlyerElement(ssr.Code, ff.Carrier, ff.Number, name))
 				continue
 			}
 			el := fmt.Sprintf(".R/%s HK%d", ssr.Code, max(1, ssr.Count))

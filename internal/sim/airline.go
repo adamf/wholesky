@@ -527,6 +527,15 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		}
 		sc.Sales.Brands[b] = airline.BrandSales{Passengers: v.Passengers, Fares: v.Fares}
 	}
+	if l := w.s.revLoyalty(code); l != nil {
+		// The miles that the members earned are deferred revenue: the
+		// world has no balance for a programme, so the day pays for them.
+		// The miles that were spent are revenue of the legs that the
+		// awards fly, in the ledger.
+		today := l.Today
+		sc.Sales.Loyalty = &today
+		sc.Costs[costMiles] += part(today.Deferred)
+	}
 	if g := w.s.revGroups(code); g != nil {
 		t := g.Today
 		sc.Sales.Groups = &airline.GroupSales{Asked: t.Asked, Accepted: t.Accepted, Countered: t.Countered, Refused: t.Refused, Declined: t.Declined,

@@ -71,7 +71,7 @@ func (s *Sim) priced(carrier string, p *rm.Prices) {
 
 // planEmpty reports whether a plan sets nothing.
 func planEmpty(p *rm.Plan) bool {
-	return p == nil || (len(p.Scopes()) == 0 && p.Forecaster == "" && len(p.Rules) == 0 && p.Network == nil && p.Name == "" && p.Brands == nil)
+	return p == nil || (len(p.Scopes()) == 0 && p.Forecaster == "" && len(p.Rules) == 0 && p.Network == nil && p.Name == "" && p.Brands == nil && p.Awards == nil)
 }
 
 // evBrands is a carrier's ladder of brands, changed: every machine files
@@ -137,7 +137,7 @@ func readLadder(in brand.Ladder) (brand.Ladder, error) {
 // carrier's, and it comes back with them named as the world names them.
 func (w seatWorld) readPlan(code string, raw json.RawMessage) (*rm.Plan, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
-		return nil, fmt.Errorf("a plan is a JSON object: name, all, markets, flights, forecaster, network, rules, brands")
+		return nil, fmt.Errorf("a plan is a JSON object: name, all, markets, flights, forecaster, network, rules, brands, awards")
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -156,6 +156,13 @@ func (w seatWorld) readPlan(code string, raw json.RawMessage) (*rm.Plan, error) 
 			return nil, fmt.Errorf("brands: %w", err)
 		}
 		out.Brands = &l
+	}
+	if in.Awards != nil {
+		if err := readAwards(*in.Awards); err != nil {
+			return nil, err
+		}
+		n := *in.Awards
+		out.Awards = &n
 	}
 	clean := func(st rm.Strategy) (rm.Strategy, error) {
 		if st.Floor != nil {
@@ -251,6 +258,9 @@ func planWords(p *rm.Plan) string {
 	}
 	if p.Brands != nil {
 		parts = append(parts, "brands: "+p.Brands.String())
+	}
+	if p.Awards != nil {
+		parts = append(parts, fmt.Sprintf("%d in 100 seats of each main cabin open to awards", *p.Awards))
 	}
 	if len(parts) == 0 {
 		parts = append(parts, "as each flight's record sets")

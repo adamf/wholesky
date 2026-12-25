@@ -315,6 +315,10 @@ type Options struct {
 	// next day, and hold seats in the day's booking windows when they are
 	// accepted (groups.go). It needs Fill.
 	Groups bool
+	// Loyalty has each carrier run its frequent flyer programme: members
+	// earn miles on their fares and book awards in the booking windows,
+	// and the airport ranks and upgrades them (loyalty.go). It needs Fill.
+	Loyalty bool
 	// Refill purges and refills the day at boot even when the books already
 	// hold it: the way to change the load factor on a running world.
 	Refill bool
@@ -429,6 +433,8 @@ type Sim struct {
 	refill bool
 	// grp is the groups that ask the carriers for space (groups.go).
 	grp groupDesk
+	// loyal says the carriers run frequent flyer programmes (loyalty.go).
+	loyal bool
 	// The carriers' revenue management memory (revman.go).
 	rm     *rm.Memory
 	rmPath string
@@ -759,6 +765,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		fill:            opts.Fill,
 		brands:          !opts.NoBrands,
 		grp:             groupDesk{on: opts.Groups},
+		loyal:           opts.Loyalty,
 		fillWorkers:     opts.FillWorkers,
 		fillSeed:        opts.FillSeed,
 		refill:          opts.Refill,
@@ -1098,6 +1105,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			Border:                govPeer(0),
 			CountryOf:             s.countryOf,
 			Brands:                s.ladderFor,
+			Loyalty:               s.loyal,
 			Capacity:              capacity,
 			BookingDate:           s.BookingDate,
 			Strategy:              s.strategyOfLeg,
@@ -1679,6 +1687,10 @@ func (s *Sim) fillDay(ctx context.Context) {
 		return nil
 	}
 	s.Ledger.Reset()
+	for _, t := range s.Tenants {
+		// The upgrades of the day before are not today's.
+		t.ResetUpgrades()
+	}
 	day := s.today()
 	opts := s.fillOptions(day)
 	opts.Remembered = s.remembered(day)
@@ -1692,8 +1704,10 @@ func (s *Sim) fillDay(ctx context.Context) {
 		s.windowed(f, r)
 		s.groupSeen(f, r)
 		// A booking that was cancelled in the window has no record. The
-		// fare that the carrier kept of it is revenue of the leg.
+		// fare that the carrier kept of it is revenue of the leg, and so
+		// is what the miles of the leg's awards are in the accounts.
 		s.Ledger.Keep(f.Carrier, f.Number, f.From, r.Kept)
+		s.Ledger.Award(f.Carrier, f.Number, f.From, r.Loyalty.AwardRevenue)
 	}
 	// The carriers' books are written side by side. The sink writes one
 	// carrier's records to that carrier's store, and the ledger and the

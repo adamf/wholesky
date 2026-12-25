@@ -152,6 +152,32 @@ func TestLedgerCreditsLegsWithTheirShare(t *testing.T) {
 	}
 }
 
+// What the miles of an award are in a carrier's accounts is revenue of
+// the leg that the award flies, under its own name. A member flies
+// DL0100 from Seattle on an award of 18,300 miles, which are 151.89. The
+// leg has 151.89, the ledger's total has it, and Delta's account has it
+// as awards and not as a fare that it kept. An award of nothing changes
+// nothing. 2 machines' accounts add up.
+func TestWhatAnAwardsMilesAreIsRevenueOfTheLeg(t *testing.T) {
+	l := New()
+	l.Keep("DL", "0100", "SEA", 4000)
+	l.Award("dl", "0100", "SEA", 15189)
+	l.Award("DL", "200", "ATL", 0)
+	leg := Key("DL", "0100", "SEA")
+	if got := l.Total(); got != 19189 || l.Sum([]string{leg}) != 19189 {
+		t.Errorf("the ledger has %d cents and the leg %d; want 19189 for each", got, l.Sum([]string{leg}))
+	}
+	if dl := l.AccountOf("DL"); dl.Awards != 15189 || dl.Forfeited != 4000 {
+		t.Errorf("Delta's account has %d cents of awards and %d of kept fares; want 15189 and 4000", dl.Awards, dl.Forfeited)
+	}
+	var both Account
+	both.Merge(l.AccountOf("DL"))
+	both.Merge(l.AccountOf("DL"))
+	if both.Awards != 30378 {
+		t.Errorf("2 accounts with 15189 cents of awards each add up to %d", both.Awards)
+	}
+}
+
 // The fare that a carrier kept of a booking that was cancelled before
 // the day is revenue of the leg, and no passenger flies for it.
 //

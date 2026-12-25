@@ -16,6 +16,7 @@ import (
 	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/loyalty"
 	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
@@ -275,6 +276,35 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 		s.fileLadder(code)
 		s.strategyChanged(code)
 		return fmt.Sprintf("the ladder is now %s. A brand's fare is the fare of the class as filed plus its step. The day's own sales follow it now, and each booking window from the next midnight", ladder), true, nil
+	case "awards":
+		if !s.loyal {
+			return "", true, fmt.Errorf("this world's carriers run no frequent flyer programme (start it with -loyalty)")
+		}
+		var set *int
+		switch status := strings.ToLower(strings.TrimSpace(a.Status)); {
+		case status == "clear":
+		case status == "closed":
+			none := 0
+			set = &none
+		case status != "":
+			return "", true, fmt.Errorf("the awards lever takes count, the per cent of each main cabin that is open to awards, from 1 to %d; or status closed for no award seat; or status clear for the default of %d", loyalty.AwardSeatsMost, loyalty.AwardSeats)
+		case a.Count < 1:
+			return "", true, fmt.Errorf("the awards lever needs count, the per cent of each main cabin that is open to awards, from 1 to %d; or status closed for no award seat; or status clear for the default of %d", loyalty.AwardSeatsMost, loyalty.AwardSeats)
+		default:
+			if err := readAwards(a.Count); err != nil {
+				return "", true, err
+			}
+			n := a.Count
+			set = &n
+		}
+		s.rev.mu.Lock()
+		if s.rev.plans[code] == nil {
+			s.rev.plans[code] = &rm.Plan{}
+		}
+		s.rev.plans[code].Awards = set
+		s.rev.mu.Unlock()
+		s.strategyChanged(code)
+		return fmt.Sprintf("%d in 100 seats of each main cabin are now open to awards. A member who wants an award and finds no award seat shops for a fare. Each booking window follows it from the next midnight", s.awardsOf(s.planOf(code), code)), true, nil
 	case "forecaster":
 		if s.rm == nil {
 			return "", true, fmt.Errorf("this world's carriers keep no record of their flights (start it with -fill)")
@@ -442,9 +472,20 @@ type RevWindow struct {
 	// passengers paid, in cents. The bookings of a class with no brands
 	// are in none.
 	Brands map[string]fill.BrandSales `json:"brands,omitempty"`
+	// Loyalty is what the carrier's frequent flyer programme did, where
+	// the world has programmes: the members booked by tier, the miles
+	// earned and what they are in the accounts, the seats booked with
+	// awards and what their miles are in the accounts.
+	Loyalty *loyalty.Sales `json:"loyalty,omitempty"`
 }
 
 func (w *RevWindow) add(r fill.Result) {
+	if !r.Loyalty.Empty() {
+		if w.Loyalty == nil {
+			w.Loyalty = &loyalty.Sales{}
+		}
+		w.Loyalty.Add(r.Loyalty)
+	}
 	w.Flights++
 	w.Seats, w.Limit, w.Booked, w.Fares = w.Seats+r.Seats, w.Limit+r.Limit, w.Booked+r.Booked, w.Fares+r.Fares
 	w.NoShows, w.Boarded, w.Denied, w.Spoiled = w.NoShows+r.NoShows, w.Boarded+r.Boarded, w.Denied+r.Denied, w.Spoiled+r.Spoiled
@@ -478,6 +519,14 @@ func (w RevWindow) perDay(n int) RevWindow {
 			out.Brands = map[string]fill.BrandSales{}
 		}
 		out.Brands[code] = fill.BrandSales{Seats: b.Seats / n, Fares: b.Fares / int64(n)}
+	}
+	if l := w.Loyalty; l != nil {
+		day := loyalty.Sales{Earned: l.Earned / int64(n), Deferred: l.Deferred / int64(n), Awards: l.Awards / n, Spent: l.Spent / int64(n),
+			AwardRevenue: l.AwardRevenue / int64(n), Refused: l.Refused / n, Members: map[string]int{}}
+		for tier, k := range l.Members {
+			day.Members[tier] = k / n
+		}
+		out.Loyalty = &day
 	}
 	if w.Seats > 0 {
 		out.LoadFactor = float64(w.Boarded) / float64(w.Seats)
@@ -531,6 +580,10 @@ type RevDesk struct {
 	// day's fill did with them, and tomorrow's requests. Nil in a world
 	// with no groups.
 	Groups *RevGroups `json:"groups,omitempty"`
+	// Loyalty is the carrier's frequent flyer programme: the award seats
+	// that are open, and what the programme did today. Nil in a world
+	// with no programmes.
+	Loyalty *RevLoyalty `json:"loyalty,omitempty"`
 	// Window is what the booking windows of today's flights did when the
 	// day was filled. Nil when this world fills no day.
 	Window  *RevWindow  `json:"window,omitempty"`
@@ -655,6 +708,7 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 	ladder := s.ladderFor(code)
 	d.Brands, d.BrandsDefault, d.BrandsWords = revBrands(ladder, d.Window), plan.Brands == nil, ladder.String()
 	d.Groups = s.revGroups(code)
+	d.Loyalty = s.revLoyalty(code)
 	d.Of = len(flights)
 	for _, f := range flights {
 		booked, seats := w.booked(f)
@@ -1077,6 +1131,10 @@ func (s *Sim) sellArm(ctx context.Context, code string, sub *world.Manifest, pla
 		// group, so that the days that it sells ask no seat and keep no
 		// answer.
 		opts.Groups = nil
+		// The arm's own award seats.
+		if s.loyal {
+			opts.Awards = func(c string) int { return s.awardsOf(plan, c) }
+		}
 		return opts
 	}
 	// The days that the arm learns from. Each goes into the arm's

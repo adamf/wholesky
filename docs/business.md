@@ -605,6 +605,163 @@ the group keeps off passengers who would pay more than it does.
 - **A restart.** A world that starts again asks the open requests
   again, and a seat's answers before the restart are not kept.
 
+## Loyalty
+
+Each carrier has a frequent flyer programme. A member earns miles on a
+fare, spends them on an award seat, and has a tier. `internal/loyalty`
+holds the rules. jetway reads, keeps and passes on a member's number.
+Its `docs/protocols.md` describes that under "Frequent flyer numbers".
+
+### What the public pages say
+
+- A member's number travels in a record as the service request `FQTV`.
+  `FQTR` is the request for a redemption, and a name list carries the
+  number as `.R/FQTV AI 43211` (Travelport's list of codes, and a public
+  reproduction of the data element directory for passenger messages).
+- Delta's page gives a member 5 miles for each dollar, a Silver member
+  7, Gold 8 and Platinum 9. It says "Delta Main Basic tickets do not
+  earn miles."
+- Delta's page for 2027 gives Silver at $5,000 a year, Gold at $10,000,
+  Platinum at $15,000 and Diamond at $28,000.
+- Delta's page says "Awards are subject to capacity controls", and
+  gives a mile "a value of up to $50 per 5,000 miles".
+- Delta's annual report for 2007 has "deferred revenue equal to $0.0083
+  for each mile". Its report for 2025 says "We defer revenue for the
+  miles when earned", and that an award is revenue "as the miles are
+  redeemed and transportation is provided".
+- Delta's report for 2025 has 12 % of its revenue miles from award
+  travel. United's and American's reports have 9 %.
+- Delta's page says that its upgrades clear from 120 hours before
+  departure for its 2 highest tiers, from 72 hours for Gold and from 24
+  hours for Silver, that the "Medallion Tier is the most important
+  factor", and that its basic fare is not eligible.
+- 14 CFR 250.3(b) lists "A passenger's frequent-flyer status" among the
+  factors that a carrier's boarding priority rules may use.
+- A magazine page of 2007 gave members with standing as 5 in 100 at
+  American and 15 in 100 at United (insideflyer.com).
+
+### Members and tiers
+
+Of 100 travellers on leisure 25 are members of the carrier's programme,
+and of 100 on business 65. Those are the shares of the traveller model,
+which are estimates. A member's number is the carrier's code and 9
+digits.
+
+The world flies 1 day again, so a member has no year of flights. Each
+member has a year's spend with the carrier, which the member's number
+gives: $1,200 times e to the power of a standard normal draw. The tier
+is from that spend, at Delta's 3 lower amounts: Silver at $5,000, Gold
+at $10,000 and Platinum at $15,000. About 8 members in 100 have
+standing. The median, the spread and the lack of a fourth tier are the
+world's own.
+
+### The miles
+
+A member earns the dollars of the member's own fare, times the miles of
+the tier, times the multiplier of the fare's brand. Basic has the
+multiplier 0, Main 1 and Flex 1.4. A Silver member on a fare of $228
+earns 228 times 7, which is 1,596 miles. Delta's page gives the rate of
+a tier and the rate of a brand apart. The product of the 2 is the
+world's own. The others of a member's party earn nothing.
+
+An award seat costs 100 miles for each dollar of the market's lowest
+regular fare, which is 1 cent a mile. A mile is 0.83 cents in the
+carrier's accounts.
+
+- The miles that members earn on a day are the cost line `miles
+  earned`, at 0.83 cents each, for the legs that have flown. An airline
+  defers that revenue until the miles are spent. The world has no
+  balance for a programme from one day to the next, so the day pays.
+- The miles that members spend are revenue of the legs that the awards
+  fly, at 0.83 cents each. The ledger has it as `awards`.
+
+### Award seats
+
+Of 100 members 30 want to pay for a trip with miles. That share is the
+world's own, and with the members above it is about 1 traveller in 10.
+A carrier opens a share of the main cabin of each flight to awards: 8
+in 100 seats by default. The `awards` lever sets it, from 0 to 30. The
+default and the limit are the world's own.
+
+A member who wants an award has one when the flight has an award seat
+for each passenger of the party. The seats are in the cabin's limits,
+and they are not in the flight's record of demand. A member who finds
+no award seat shops for a fare as any traveller does. An award is of 1
+flight.
+
+### At the airport and after a cancellation
+
+- **The name list.** A member's record has the number on the member and
+  a request `FQTV`, or `FQTR` for an award. The name list carries it,
+  and the airport reads the tier from the number.
+- **Upgrades.** When check-in closes, 45 minutes before departure, the
+  members with standing in the main cabin are moved into the free seats
+  of business, and then of first. The highest tier goes first, and then
+  the member who checked in first. A member in a brand that earns no
+  miles is not moved. Delta's windows of 120, 72 and 24 hours are not
+  built: each tier is moved at the 1 time.
+- **An oversold flight.** A member who waits for a seat with a claim to
+  one is seated before a passenger who is no member, and a higher tier
+  before a lower. Before, the passenger who had waited longest was
+  first.
+- **A cancelled flight.** The bookings are moved cabin by cabin from
+  the front. In a cabin a member's booking is now before another, and a
+  higher tier before a lower. Then the higher fare is first, as before.
+
+### What the programme does to a day
+
+A test sells and flies 1 day of 4 carriers of the compiled world 2 times
+from the same seed: Alaska, Aegean, British Airways and Jetstar, with
+1,532 flights. The day is 25 December 2026. Each carrier has the default
+ladder of brands and its groups both times. The first time no carrier
+has a programme. The second time each has one, with 8 in 100 seats open
+to awards. The test is `TestWhatTheProgrammesDoToADayOnAWorld`.
+
+| Measure | No programme | Programmes |
+| --- | --- | --- |
+| Seats booked in the booking windows | 263,130 | 266,009 |
+| Passengers on board | 242,567 | 245,580 |
+| Revenue | $88.84 million | $86.91 million |
+| Profit of the day | $24.32 million | $21.81 million |
+
+| The programmes | Number |
+| --- | --- |
+| Members booked | 54,460, which is 0.205 of the bookings |
+| With no standing | 50,280 |
+| Silver | 3,242 |
+| Gold | 630 |
+| Platinum | 308 |
+| Miles earned | 73.1 million, which are $606,862 in the accounts |
+| Seats booked with awards | 18,913, which is 0.071 of the bookings |
+| Miles spent | 359.5 million, which are $2,983,996 in the accounts |
+| Members who found no award seat | 4,742 |
+| Upgrades | 2,287 |
+
+The profit of the day is $2.50 million less with the programmes. A
+member who books an award pays no fare, and the miles are $158 of
+revenue for each award seat. The carriers also pay $0.61 million for
+the miles that were earned. An airline also sells miles to banks, and
+the world's carriers do not. In the booking windows a member does not
+choose the carrier for its programme, so the programme brings no
+traveller. A seat that closes the award seats has the fares back.
+
+### What the programme leaves out
+
+- **A balance.** A member has no account. A member who wants an award
+  has the miles for it, and the miles of a day are not carried to the
+  next.
+- **Miles sold to a bank.** The carriers sell no miles, which is a large
+  part of a real programme's revenue.
+- **Partners.** A member earns and spends on the carrier's own flights.
+  The live demand gives a traveller a programme, and no number.
+- **An award over 2 flights, and an award in front.** An award is of 1
+  flight in the main cabin.
+- **The tier on the wire.** The tier is worked out from the number by
+  the carrier that owns the programme. Its form in a message was not
+  read.
+- **A companion.** A member who is moved in front leaves the party in
+  the main cabin.
+
 ## Revenue management
 
 Each carrier's inventory nests its booking classes. An EMSR-b controller

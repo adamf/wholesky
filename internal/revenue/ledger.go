@@ -124,6 +124,10 @@ type Account struct {
 	// cancelled before the day and could not be refunded. The money is
 	// also in the totals of the legs.
 	Forfeited int64 `json:"forfeited,omitempty"`
+	// Awards is what the miles of the awards on its flights are in its
+	// accounts: the revenue of seats that members booked with miles. The
+	// money is also in the totals of the legs.
+	Awards int64 `json:"awards,omitempty"`
 	// System, Commission, Payment and Own are the cost of its sales.
 	System     int64 `json:"system"`
 	Commission int64 `json:"commission"`
@@ -156,6 +160,7 @@ func (a *Account) add(d Account, sign int64) {
 	a.Paid += sign * d.Paid
 	a.Taxes += sign * d.Taxes
 	a.Forfeited += sign * d.Forfeited
+	a.Awards += sign * d.Awards
 	a.System += sign * d.System
 	a.Commission += sign * d.Commission
 	a.Payment += sign * d.Payment
@@ -248,6 +253,21 @@ func (l *Ledger) Keep(carrier, number, board string, cents int64) {
 	l.legs[Key(carrier, number, board)] += cents
 	l.total += cents
 	l.account(strings.ToUpper(carrier)).Forfeited += cents
+}
+
+// Award credits a leg with what the miles of its awards are in the
+// carrier's accounts. A member who books with miles pays no fare, so the
+// record of the booking has none, and the ledger is told the amount. The
+// leg's count of passengers has the member from the record.
+func (l *Ledger) Award(carrier, number, board string, cents int64) {
+	if cents == 0 {
+		return
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.legs[Key(carrier, number, board)] += cents
+	l.total += cents
+	l.account(strings.ToUpper(carrier)).Awards += cents
 }
 
 // Record credits a priced record: each air segment flown today with its

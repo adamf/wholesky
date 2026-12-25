@@ -178,6 +178,9 @@ func (t *Tenant) startGround(accountingCode string) {
 		accountingCode = fmt.Sprintf("%03d", hashOf(t.Carrier.Designator)%900+100)
 	}
 	st := dcs.NewStation(t.Carrier.Designator)
+	// A member of the carrier's programme who waits for a seat is seated
+	// before a passenger who is no member (loyalty.go).
+	st.Priority = t.priority
 	st.AccountingCode = accountingCode
 	st.Store = nopStore{}
 	st.Fleet = fleetOf(t.Carrier.Designator)
@@ -1101,6 +1104,9 @@ func (t *Tenant) CloseCheckIn(ctx context.Context, f world.Flight, day time.Time
 	if serr := t.solicit(ctx, f, key, fl); serr != nil && err == nil {
 		err = serr
 	}
+	// The seats in front that are still free go to the members with
+	// standing (loyalty.go).
+	t.upgradeMembers(ctx, f, key)
 	return err
 }
 

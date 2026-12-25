@@ -17,6 +17,7 @@ import (
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/loyalty"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -310,4 +311,80 @@ func TestWhatTheGroupsDoToADayOnAWorld(t *testing.T) {
 		}
 	}
 	t.Logf("the profit of the day with the groups is $%.0f more than with none", usd(after.sum(func(sc airline.Scorecard) int64 { return sc.Profit })-before.sum(func(sc airline.Scorecard) int64 { return sc.Profit })))
+}
+
+// What the frequent flyer programmes do to a day, on a world file. Run it
+// with WHOLESKY_WORLD=world.json and -v. WHOLESKY_CARRIERS names the
+// carriers of the world file to fly, and is AS, A3, BA and JQ when it is
+// not set. The figures are in docs/business.md.
+//
+// The day is sold and flown 2 times from the same seed: with no
+// programme, and with each carrier's programme at its default award
+// seats. Each carrier has its default ladder of brands and its groups
+// both times. It is a measurement, and it holds the day to its laws. A
+// day with no programme has none on its scorecards. On a day with
+// programmes the cost line of the miles earned is what the scorecard
+// says they are in the accounts, each award seat cost miles, and no
+// member with no standing was moved in front.
+func TestWhatTheProgrammesDoToADayOnAWorld(t *testing.T) {
+	path := os.Getenv("WHOLESKY_WORLD")
+	if path == "" {
+		t.Skip("WHOLESKY_WORLD names the world file to measure")
+	}
+	raw, err := os.ReadFile(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+	codes := []string{"AS", "A3", "BA", "JQ"}
+	if v := os.Getenv("WHOLESKY_CARRIERS"); v != "" {
+		codes = strings.Split(v, ",")
+	}
+	usd := func(cents int64) float64 { return float64(cents) / 100 }
+	before := flyCommercialDay(t, raw, codes, Options{Groups: true}, nil)
+	after := flyCommercialDay(t, raw, codes, Options{Groups: true, Loyalty: true}, nil)
+	for _, run := range []struct {
+		name string
+		d    commercialDay
+	}{{"no programme", before}, {"programmes", after}} {
+		d := run.d
+		var booked int64
+		for _, desk := range d.desk {
+			if desk.Window != nil {
+				booked += int64(desk.Window.Booked)
+			}
+		}
+		t.Logf("%s: %d flights, %d booked in the windows, %d on board, revenue $%.0f, profit of the day $%.0f, in %s", run.name, d.flights, booked, d.boarded,
+			usd(d.sum(func(sc airline.Scorecard) int64 { return sc.Revenue })), usd(d.sum(func(sc airline.Scorecard) int64 { return sc.Profit })), d.took.Round(time.Second))
+		var all loyalty.Sales
+		for _, code := range codes {
+			sc := d.score[code]
+			l := sc.Sales.Loyalty
+			if run.name == "no programme" {
+				if _, has := sc.Costs[costMiles]; l != nil || has || d.desk[code].Loyalty != nil {
+					t.Errorf("%s has a programme on a day with none: %+v", code, l)
+				}
+				t.Logf("    %s: %d passengers on %d seats (%.3f), revenue $%.0f, profit $%.0f", code, sc.Passengers, sc.Seats, sc.LoadFactor, usd(sc.Revenue), usd(sc.Profit))
+				continue
+			}
+			if l == nil {
+				t.Errorf("%s has no programme on its scorecard", code)
+				continue
+			}
+			t.Logf("    %s: %d passengers on %d seats (%.3f), revenue $%.0f, profit $%.0f; members %v; %d miles earned ($%.0f deferred); %d award seats for %d miles ($%.0f of revenue); %d found no award seat; %d upgrades",
+				code, sc.Passengers, sc.Seats, sc.LoadFactor, usd(sc.Revenue), usd(sc.Profit), l.Members, l.Earned, usd(l.Deferred), l.Awards, l.Spent, usd(l.AwardRevenue), l.Refused, l.Upgrades)
+			if sc.Costs[costMiles] != l.Deferred || (l.Awards > 0) != (l.Spent > 0) || l.Deferred <= 0 || l.AwardRevenue > l.Spent {
+				t.Errorf("%s: the programme does not add up: %+v, and the cost line is %d", code, l, sc.Costs[costMiles])
+			}
+			all.Add(*l)
+		}
+		if run.name == "programmes" {
+			members := 0
+			for _, n := range all.Members {
+				members += n
+			}
+			t.Logf("    all: members %v (%d, %.3f of the bookings); %d miles earned, $%.0f deferred; %d award seats (%.3f of the bookings) for %d miles, $%.0f of revenue; %d found no award seat; %d upgrades",
+				all.Members, members, float64(members)/float64(max(booked, 1)), all.Earned, usd(all.Deferred), all.Awards, float64(all.Awards)/float64(max(booked, 1)), all.Spent, usd(all.AwardRevenue), all.Refused, all.Upgrades)
+		}
+	}
+	t.Logf("the profit of the day with the programmes is $%.0f more than with none", usd(after.sum(func(sc airline.Scorecard) int64 { return sc.Profit })-before.sum(func(sc airline.Scorecard) int64 { return sc.Profit })))
 }
