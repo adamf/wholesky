@@ -1005,10 +1005,9 @@ func (p *Plan) Substitute(m *world.Manifest, a, b world.Flight, now int) ([]Chan
 	p.exchange(book, a, b, now)
 	p.resettle([]world.Flight{a, b})
 	p.mu.Unlock()
+	// The lines of the 2 flights are worked again. The airports are
+	// worked when the day next works them (Surface): the plan is marked.
 	p.replanTails(m, was, now)
-	p.mu.Lock()
-	p.surface(m, now)
-	p.mu.Unlock()
 	return was, nil
 }
 
@@ -1263,9 +1262,6 @@ func (p *Plan) DeskSubs(m *world.Manifest, carrier string, weight func(world.Fli
 		return nil
 	}
 	p.replanTails(m, was, now)
-	p.mu.Lock()
-	p.surface(m, now)
-	p.mu.Unlock()
 	return was
 }
 
@@ -1285,70 +1281,97 @@ func (p *Plan) Answer(m *world.Manifest, f world.Flight, choice string, now int)
 		return nil, fmt.Errorf("the answer to a route is %s or %s", RouteAround, RouteGround)
 	}
 	key := Key(f)
-	var err error
-	changed := p.change(m, now, func() {
-		pf := p.Flights[key]
-		if pf == nil || pf.Cancelled || gone(f, pf, now) {
-			err = fmt.Errorf("%s%s has left or is cancelled", f.Carrier, shortNumber(f.Number))
-			return
-		}
-		g := p.geo(m)
-		geo := g.airports
-		for i := range p.Regulations {
-			r := &p.Regulations[i]
-			b := r.book
-			if b == nil || (r.Kind != KindAFP && r.Kind != KindReroute) {
-				continue
-			}
-			if _, held := b.flights[key]; !held {
-				continue
-			}
-			_, slotted := b.slot[key]
-			routed := b.route[key] > 0
-			switch {
-			case choice == RouteAround && routed, choice == RouteGround && slotted && !routed:
-				// It has that answer already.
-			case choice == RouteAround:
-				more, ok := r.Area.Around(geo[f.From], geo[f.To])
-				if !ok {
-					err = fmt.Errorf("no route goes around %s for %s%s: it begins or ends in the airspace", r.Name, f.Carrier, shortNumber(f.Number))
-					return
-				}
-				if slotted {
-					k := b.slot[key]
-					delete(b.slot, key)
-					delete(b.taken, k)
-					delete(b.delay, key)
-					if r.Kind == KindAFP {
-						b.open = append(b.open, k)
-						p.fill(r, now)
-						for _, g := range b.held() {
-							p.settle(g)
-						}
-					}
-				}
-				b.route[key] = max(1, aroundMin(f, more))
-				pf.Route, pf.RouteName = b.route[key], r.Name
-			default:
-				delete(b.route, key)
-				pf.Route, pf.RouteName = 0, ""
-				own := p.earliest(b, f, now)
-				at := b.take(f, own)
-				if d := int(math.Round(at - b.eto(f))); d > 0 {
-					b.delay[key] = d
-				}
-			}
-			pf.RouteChoice = choice
-			p.settle(f)
-			p.hold(f)
-			p.recount()
-			return
-		}
-		err = fmt.Errorf("%s%s is in no airspace flow program and no reroute", f.Carrier, shortNumber(f.Number))
-	})
-	if err != nil {
-		return nil, err
+	p.mu.Lock()
+	pf := p.Flights[key]
+	if pf == nil || pf.Cancelled || gone(f, pf, now) {
+		p.mu.Unlock()
+		return nil, fmt.Errorf("%s%s has left or is cancelled", f.Carrier, shortNumber(f.Number))
 	}
+	geo := p.geo(m).airports
+	var r *Regulation
+	for i := range p.Regulations {
+		x := &p.Regulations[i]
+		if x.book == nil || (x.Kind != KindAFP && x.Kind != KindReroute) {
+			continue
+		}
+		if _, held := x.book.flights[key]; held {
+			r = x
+			break
+		}
+	}
+	if r == nil {
+		p.mu.Unlock()
+		return nil, fmt.Errorf("%s%s is in no airspace flow program and no reroute", f.Carrier, shortNumber(f.Number))
+	}
+	b := r.book
+	// The fate of each flight of the program before the answer: the
+	// flights behind this one can move up.
+	before := map[string]Flight{}
+	for k := range b.flights {
+		if x := p.Flights[k]; x != nil {
+			before[k] = *x
+		}
+	}
+	_, slotted := b.slot[key]
+	routed := b.route[key] > 0
+	switch {
+	case choice == RouteAround && routed, choice == RouteGround && slotted && !routed:
+		// It has that answer already.
+		p.mu.Unlock()
+		return nil, nil
+	case choice == RouteAround:
+		more, ok := r.Area.Around(geo[f.From], geo[f.To])
+		if !ok {
+			p.mu.Unlock()
+			return nil, fmt.Errorf("no route goes around %s for %s%s: it begins or ends in the airspace", r.Name, f.Carrier, shortNumber(f.Number))
+		}
+		if slotted {
+			k := b.slot[key]
+			delete(b.slot, key)
+			delete(b.taken, k)
+			delete(b.delay, key)
+			if r.Kind == KindAFP {
+				b.open = append(b.open, k)
+				p.fill(r, now)
+			}
+		}
+		b.route[key] = max(1, aroundMin(f, more))
+		pf.Route, pf.RouteName = b.route[key], r.Name
+	default:
+		delete(b.route, key)
+		pf.Route, pf.RouteName = 0, ""
+		own := p.earliest(b, f, now)
+		at := b.take(f, own)
+		if d := int(math.Round(at - b.eto(f))); d > 0 {
+			b.delay[key] = d
+		}
+	}
+	pf.RouteChoice = choice
+	// Each flight of the program whose slot or route is another has its
+	// fate worked out again, and its line is worked again.
+	var changed []world.Flight
+	var was []Change
+	keys := make([]string, 0, len(before))
+	for k := range before {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	for _, k := range keys {
+		g, x, cur := b.flights[k], before[k], p.Flights[k]
+		p.settle(g)
+		if cur.ATFM == x.ATFM && cur.Route == x.Route && cur.Regulation == x.Regulation {
+			continue
+		}
+		if g.Tail == "" {
+			cur.DepDelay, cur.ArrDelay = p.standing(g, cur)
+		}
+		changed = append(changed, g)
+		was = append(was, Change{Flight: g, Was: x})
+	}
+	p.recount()
+	p.dirty = true
+	p.mu.Unlock()
+	p.replanTails(m, was, now)
 	return changed, nil
 }
 
