@@ -60,17 +60,33 @@ func (x flowFigures) String() string {
 		x.fly, x.cancelled, 100*float64(x.dep15)/n, 100*float64(x.arr15)/n, float64(x.depMin)/n, float64(x.arrMin)/n, x.held, x.heldMin, x.longest, x.seatMin, x.routeMin, x.routed)
 }
 
-// deskDay is what the flow desks do in a day on autopilot, at the plan:
-// for each flight, 2 hours before it leaves, the rule of askEDCT and of
-// askRoute. It returns the counts of the exchanges, of the exchanges that
-// the plan did not make because they cancel a flight, of the flights
-// routed out of an airspace flow program, and of the flights that wait on
-// the ground in place of a required reroute.
-func deskDay(p *dayplan.Plan, m *world.Manifest) (subs, refused, routedOut, grounded int) {
+// deskDay is what the flow desks do in a day, at the plan: for each
+// flight, 2 hours before it leaves, the rule of askEDCT and of askRoute.
+// On autopilot a desk routes a flight out of an airspace flow program,
+// or holds a flight of a reroute on the ground, when that lands the
+// flight sooner. With exchange, each desk also makes the exchange of
+// slots that its rule finds for the flight, as a seat that takes each.
+//
+// The airports are worked each 30 minutes, as the day goes on: a flight
+// that leaves at another time moves the queues for the pads, the runways
+// and the gates. from is the minute at which the event of the day was
+// added, or -1: a desk hears of a flight that is then less than 2 hours
+// from its gate at that minute.
+//
+// It returns the counts of the exchanges, of the exchanges that the plan
+// did not make because they harm a flight, of the flights routed out of
+// an airspace flow program, and of the flights that wait on the ground
+// in place of a required reroute.
+func deskDay(p *dayplan.Plan, m *world.Manifest, from int, exchange bool) (subs, refused, routedOut, grounded int) {
 	order := append([]world.Flight(nil), m.Flights...)
 	sort.SliceStable(order, func(i, j int) bool { return order[i].DepMin < order[j].DepMin })
+	stepped := -1
 	for _, f := range order {
-		now := f.DepMin - slotBefore
+		now := max(f.DepMin-slotBefore, from)
+		if now/30 > stepped {
+			stepped = now / 30
+			p.Surface(m, now)
+		}
 		a := p.Of(f)
 		switch {
 		case a.Cancelled:
@@ -81,13 +97,13 @@ func deskDay(p *dayplan.Plan, m *world.Manifest) (subs, refused, routedOut, grou
 				}
 				continue
 			}
-			if best, ok := p.BestSub(m, f, seatsOf, now); ok {
+			if best, ok := p.BestSub(m, f, seatsOf, now); ok && exchange {
 				_, err := p.Substitute(m, best.Up, best.Down, now)
-				var cancels *dayplan.CancelsError
+				var no *dayplan.RefusedError
 				switch {
 				case err == nil:
 					subs++
-				case errors.As(err, &cancels):
+				case errors.As(err, &no):
 					refused++
 				}
 			}
@@ -99,7 +115,7 @@ func deskDay(p *dayplan.Plan, m *world.Manifest) (subs, refused, routedOut, grou
 			}
 		}
 	}
-	p.Surface(m, -1)
+	p.Surface(m, max(order[len(order)-1].DepMin-slotBefore, from))
 	return subs, refused, routedOut, grounded
 }
 
@@ -113,8 +129,9 @@ func deskDay(p *dayplan.Plan, m *world.Manifest) (subs, refused, routedOut, grou
 // begins, the same system with 30 minutes of warning, and a day with a
 // line of storms across the routes from New York to Florida, as an
 // airspace flow program and as a required reroute. Each day with a
-// program is measured 2 times: as the command centre issues it, and after
-// the flow desks of all carriers did what they do on autopilot. On a
+// program is measured 3 times: as the command centre issues it, after the
+// flow desks of all carriers did what they do on autopilot, and after
+// desks that also make each exchange of slots that their rule finds. On a
 // recorded day each event is added to the record. The figures are in
 // docs/noc.md.
 func TestWhatFlowManagementCostsADayOnAWorld(t *testing.T) {
@@ -175,13 +192,17 @@ func TestWhatFlowManagementCostsADayOnAWorld(t *testing.T) {
 			opts.Staff = workforce.New(&m, day, nil)
 		}
 		started := time.Now()
-		p := dayplan.BuildWith(&m, day, delayFor, opts)
-		if len(d.cells) > 0 {
-			p.Inject(&m, d.cells, nil, d.at)
+		build := func() *dayplan.Plan {
+			p := dayplan.BuildWith(&m, day, delayFor, opts)
+			if len(d.cells) > 0 {
+				p.Inject(&m, d.cells, nil, d.at)
+			}
+			if len(d.flows) > 0 {
+				p.Flows(&m, d.flows, d.at)
+			}
+			return p
 		}
-		if len(d.flows) > 0 {
-			p.Flows(&m, d.flows, d.at)
-		}
+		p := build()
 		cells, regs, _ := p.Picture()
 		t.Logf("%s (%v, %d weather systems): %v", d.name, time.Since(started).Round(time.Millisecond), len(cells), measureFlow(p, &m))
 		kinds := map[string][3]int{}
@@ -207,9 +228,19 @@ func TestWhatFlowManagementCostsADayOnAWorld(t *testing.T) {
 		if before.held+before.routed == 0 || m.Replay != nil && len(d.cells)+len(d.flows) == 0 {
 			continue
 		}
-		subs, refused, out, ground := deskDay(p, &m)
-		after := measureFlow(p, &m)
-		t.Logf("    after the desks: %d exchanges of slots and %d that the plan did not make, %d flights routed out, %d flights on the ground in place of a route: %v", subs, refused, out, ground, after)
-		t.Logf("    the desks change: %+d cancelled, %+d minutes held, %+d seat-minutes held, %+d minutes of delay in", after.cancelled-before.cancelled, after.heldMin-before.heldMin, after.seatMin-before.seatMin, after.arrMin-before.arrMin)
+		for _, exchange := range []bool{false, true} {
+			who := "after the desks on autopilot"
+			if exchange {
+				// The exchanges are made on a plan of their own.
+				p, who = build(), "after desks that make each exchange"
+			}
+			subs, refused, out, ground := deskDay(p, &m, d.at, exchange)
+			if subs+refused+out+ground == 0 {
+				continue
+			}
+			after := measureFlow(p, &m)
+			t.Logf("    %s: %d exchanges of slots and %d that the plan did not make, %d flights routed out, %d flights on the ground in place of a route: %v", who, subs, refused, out, ground, after)
+			t.Logf("    the desks change: %+d cancelled, %+d minutes held, %+d seat-minutes held, %+d minutes of delay in", after.cancelled-before.cancelled, after.heldMin-before.heldMin, after.seatMin-before.seatMin, after.arrMin-before.arrMin)
+		}
 	}
 }

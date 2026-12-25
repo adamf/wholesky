@@ -826,13 +826,17 @@ func TestAnExchangeBringsTheTalliesIntoLine(t *testing.T) {
 }
 
 func TestTheWordsOfAnExchangeThatIsNotMade(t *testing.T) {
-	e := &CancelsError{Flight: "UA601", Reason: "crew duty limit: over a limit", Count: 1}
+	e := &RefusedError{Flight: "UA601", Reason: "crew duty limit: over a limit", Count: 1}
 	if got := e.Error(); got != "the exchange is not made: with it the plan cancels UA601 (crew duty limit: over a limit)" {
 		t.Errorf("1 flight: %q", got)
 	}
 	e.Count = 3
-	if got := e.Error(); got != "the exchange is not made: with it the plan cancels UA601 (crew duty limit: over a limit), and 2 more" {
+	if got := e.Error(); got != "the exchange is not made: with it the plan cancels UA601 (crew duty limit: over a limit), and harms 2 more flights" {
 		t.Errorf("3 flights: %q", got)
+	}
+	e = &RefusedError{Flight: "UA601", Reserve: true, Count: 1}
+	if got := e.Error(); got != "the exchange is not made: with it UA601 needs a reserve crew" {
+		t.Errorf("a reserve: %q", got)
 	}
 }
 

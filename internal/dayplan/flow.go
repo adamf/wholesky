@@ -904,23 +904,31 @@ func (e *CannotUseError) Error() string {
 	return fmt.Sprintf("%s cannot use the slot of %s: it is there at %s at the earliest", e.Flight, clock(e.Slot), clock(e.Earliest))
 }
 
-// CancelsError says the plan cancels a flight when 2 flights exchange
-// their slots: the longer wait takes a crew out of its duty time, and no
-// reserve answers. The exchange is not made.
-type CancelsError struct {
-	// Flight is the first flight that the plan cancels, Reason why, and
-	// Count the flights that it cancels.
-	Flight string
-	Reason string
-	Count  int
+// RefusedError says the plan does not make an exchange of 2 slots. The
+// flight that takes the later slot leaves later, and the legs of its
+// aircraft and of its crew after it. With the lines of the 2 flights
+// worked again, the plan cancels a flight that it did not cancel before,
+// or a reserve crew flies a flight that its own crew flew before.
+type RefusedError struct {
+	// Flight is the first flight that the exchange harms. Reserve says a
+	// reserve crew flies it, and Reason is the plan's reason when the plan
+	// cancels it. Count is the flights that are harmed.
+	Flight  string
+	Reserve bool
+	Reason  string
+	Count   int
 }
 
-func (e *CancelsError) Error() string {
+func (e *RefusedError) Error() string {
+	what := fmt.Sprintf("the plan cancels %s (%s)", e.Flight, e.Reason)
+	if e.Reserve {
+		what = e.Flight + " needs a reserve crew"
+	}
 	more := ""
 	if e.Count > 1 {
-		more = fmt.Sprintf(", and %d more", e.Count-1)
+		more = fmt.Sprintf(", and harms %d more flights", e.Count-1)
 	}
-	return fmt.Sprintf("the exchange is not made: with it the plan cancels %s (%s)%s", e.Flight, e.Reason, more)
+	return "the exchange is not made: with it " + what + more
 }
 
 func clock(min int) string {
@@ -984,9 +992,14 @@ func (p *Plan) usable(b *slotBook, f world.Flight, k, now int) bool {
 // use it: it cannot be at the airport before its own time, and it needs
 // ImproveNotice minutes before its new time off the gate. The lines of
 // the 2 flights are worked again. When the plan then cancels a flight
-// that it did not cancel before, the exchange is taken back, and the
-// error is a CancelsError: a carrier that wants a slot for a flight
-// cancels a flight itself and names the flight that takes its slot (Heir).
+// that it did not cancel before, or has a reserve crew fly a flight, the
+// exchange is taken back and the error is a RefusedError. A carrier that
+// wants a slot for a flight at that price cancels a flight itself and
+// names the flight that takes its slot (Heir).
+//
+// The airports are not worked for the trial. They are worked when the day
+// next works them, and the queues for the pads, the runways and the gates
+// then move: see "What flow management costs a day" in docs/noc.md.
 // Substitute returns the 2 flights with the fate that each had.
 func (p *Plan) Substitute(m *world.Manifest, a, b world.Flight, now int) ([]Change, error) {
 	if p == nil {
@@ -1028,11 +1041,12 @@ func (p *Plan) Substitute(m *world.Manifest, a, b world.Flight, now int) ([]Chan
 	p.resettle([]world.Flight{a, b})
 	// The lines of the 2 flights are worked again. The airports are
 	// worked when the day next works them (Surface): the plan is marked.
-	lost := p.reworkTails(m, was, now)
-	if len(lost) == 0 {
+	harmed := p.reworkTails(m, was, now)
+	if len(harmed) == 0 {
 		return was, nil
 	}
-	e := &CancelsError{Flight: lost[0].Carrier + shortNumber(lost[0].Number), Reason: p.Flights[Key(lost[0])].Reason, Count: len(lost)}
+	e := harmed[0]
+	e.Count = len(harmed)
 	for _, f := range []world.Flight{a, b} {
 		key := Key(f)
 		h := had[key]
@@ -1043,26 +1057,37 @@ func (p *Plan) Substitute(m *world.Manifest, a, b world.Flight, now int) ([]Chan
 	}
 	p.resettle([]world.Flight{a, b})
 	p.reworkTails(m, was, now)
-	return nil, e
+	return nil, &e
 }
 
 // reworkTails works the lines of some flights again, and returns the
-// flights that the plan then cancels and did not cancel before. The
-// caller holds the lock.
-func (p *Plan) reworkTails(m *world.Manifest, changes []Change, now int) []world.Flight {
-	var lost []world.Flight
+// flights that the plan then cancels and did not cancel before, and
+// those that a reserve crew then flies. The caller holds the lock.
+func (p *Plan) reworkTails(m *world.Manifest, changes []Change, now int) []RefusedError {
+	var harmed []RefusedError
 	for _, c := range changes {
 		// A flight with no aircraft is of no line, and the work of no line
 		// changes nothing.
 		lk := lineKey(c.Flight.Carrier, c.Flight.Tail)
 		changed, before := p.reworkWas(m, p.group(lk), now)
 		for _, f := range changed {
-			if p.Flights[Key(f)].Cancelled && !before[Key(f)].Cancelled {
-				lost = append(lost, f)
+			pf, b := p.Flights[Key(f)], before[Key(f)]
+			e := RefusedError{Flight: f.Carrier + shortNumber(f.Number)}
+			switch {
+			case b.Cancelled:
+				// The plan cancelled it before the exchange.
+				continue
+			case pf.Cancelled:
+				e.Reason = pf.Reason
+			case pf.Reserve && !b.Reserve:
+				e.Reserve = true
+			default:
+				continue
 			}
+			harmed = append(harmed, e)
 		}
 	}
-	return lost
+	return harmed
 }
 
 // resettle works out the fate of flights whose slots changed, later or

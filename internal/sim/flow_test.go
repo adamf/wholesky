@@ -456,7 +456,7 @@ func TestTheFlowDeskIsAskedAboutATimeInAProgram(t *testing.T) {
 	go s.askEDCT(ctx, d, s.fate.Of(d))
 	asked := answer(t, s, "UA", token, "accept")
 	out, _ := s.fate.TaxiTimes("IND")
-	if asked.Department != "slots" || asked.Title != fmt.Sprintf("UA604 IND-ORD has an EDCT: %s (+60)", hhmm(d.DepMin+60+out)) || asked.Default != "subs" || asked.Size != 60 {
+	if asked.Department != "slots" || asked.Title != fmt.Sprintf("UA604 IND-ORD has an EDCT: %s (+60)", hhmm(d.DepMin+60+out)) || asked.Default != "accept" || asked.Size != 60 {
 		t.Errorf("the question: %+v", asked)
 	}
 	if got := optionKeys(asked); got != "accept, subs" {
@@ -474,20 +474,42 @@ func TestTheFlowDeskIsAskedAboutATimeInAProgram(t *testing.T) {
 	if want := fmt.Sprintf("EDCT %s (+60) · GDP KORDA%02dA · CTA 1630", hhmm(d.DepMin+60+out), s.BookingDate.Day()); slot != want {
 		t.Errorf("operations have %q on file, want %q", slot, want)
 	}
-	// On autopilot the desk makes the exchange, and the tape says so.
+	// On autopilot the desk takes the time, and makes no exchange.
 	if err := s.Airline.SetManual("UA", token, "slots", false); err != nil {
 		t.Fatal(err)
 	}
 	s.askEDCT(ctx, d, s.fate.Of(d))
-	if a, c := s.fate.Of(d), s.fate.Of(by["UA0603"]); a.ATFM != 10 || c.ATFM != 100 {
-		t.Errorf("on autopilot D waits %d and C %d, want 10 and 100", a.ATFM, c.ATFM)
+	if a, c := s.fate.Of(d), s.fate.Of(by["UA0603"]); a.ATFM != 60 || c.ATFM != 50 {
+		t.Errorf("on autopilot D waits %d and C %d, want 60 and 50", a.ATFM, c.ATFM)
 	}
-	said := false
-	for _, ev := range s.Airline.Tape("UA") {
-		said = said || (ev.Kind == "action" && strings.Contains(ev.Text, "flow desk: slots exchanged: UA604 waits 10 (was 60), 250 seats, UA603 waits 100 (was 50), 120 seats; 6500 seat-minutes of waiting saved"))
+	// The seat is asked again, and takes the exchange: the tape says so.
+	if err := s.Airline.SetManual("UA", token, "slots", true); err != nil {
+		t.Fatal(err)
 	}
-	if !said {
-		t.Errorf("the tape does not say what the desk did: %+v", s.Airline.Tape("UA"))
+	quiet(t, s, "UA")
+	go s.askEDCT(ctx, d, s.fate.Of(d))
+	answer(t, s, "UA", token, "subs")
+	for wait := time.Now().Add(10 * time.Second); s.fate.Of(d).ATFM != 10; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("after the seat took the exchange D waits %d and C %d, want 10 and 100", s.fate.Of(d).ATFM, s.fate.Of(by["UA0603"]).ATFM)
+		}
+	}
+	if c := s.fate.Of(by["UA0603"]); c.ATFM != 100 {
+		t.Errorf("after the exchange C waits %d, want 100", c.ATFM)
+	}
+	quiet(t, s, "UA")
+	exchanged := func() bool {
+		for _, ev := range s.Airline.Tape("UA") {
+			if ev.Kind == "action" && strings.Contains(ev.Text, "flow desk: slots exchanged: UA604 waits 10 (was 60), 250 seats, UA603 waits 100 (was 50), 120 seats; 6500 seat-minutes of waiting saved") {
+				return true
+			}
+		}
+		return false
+	}
+	for wait := time.Now().Add(10 * time.Second); !exchanged(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("the tape does not say what the desk did: %+v", s.Airline.Tape("UA"))
+		}
 	}
 	if slot, _, _, _ := s.Tenants["UA"].DayNotes(d, s.BookingDate); !strings.Contains(slot, "(+10)") || !strings.Contains(slot, "CTA 1540") {
 		t.Errorf("after the exchange operations have %q on file", slot)
@@ -497,9 +519,6 @@ func TestTheFlowDeskIsAskedAboutATimeInAProgram(t *testing.T) {
 	// at 1500, and in the slot of B at 1520 it would save 10 minutes for
 	// 250 seats where B would lose 20 for 180. The question is of 10
 	// minutes, and the seat asks to hear of each.
-	if err := s.Airline.SetManual("UA", token, "slots", true); err != nil {
-		t.Fatal(err)
-	}
 	if err := s.Airline.SetAskFrom("UA", token, "slots", 0); err != nil {
 		t.Fatal(err)
 	}
@@ -664,15 +683,27 @@ func TestAnExchangeThatCancelsAFlightIsRefusedThroughTheServer(t *testing.T) {
 	if a, b, flow := waits(); a != 100 || b != 140 || num(flow["subs"]) != 0 || s.fate.Of(by["UA0601"]).Cancelled {
 		t.Errorf("after the lever A waits %d and B %d, with %v substitutions", a, b, flow["subs"])
 	}
-	// On autopilot the desk tries the exchange for B 2 hours before B
-	// leaves, and the tape says that it was not made.
-	s.askEDCT(context.Background(), by["UA0602"], s.fate.Of(by["UA0602"]))
-	said := false
-	for _, ev := range s.Airline.Tape("UA") {
-		said = said || (ev.Kind == "action" && strings.Contains(ev.Text, "flow desk: not done: "+why))
+	// The seat runs the desk, and takes the exchange when it is asked
+	// about B: the tape says that the exchange was not made.
+	if err := s.Airline.SetManual("UA", token, "slots", true); err != nil {
+		t.Fatal(err)
 	}
-	if !said {
-		t.Errorf("the tape does not say that the exchange was not made: %+v", s.Airline.Tape("UA"))
+	go s.askEDCT(context.Background(), by["UA0602"], s.fate.Of(by["UA0602"]))
+	if asked := answer(t, s, "UA", token, "subs"); asked.Default != "accept" || optionKeys(asked) != "accept, subs" {
+		t.Errorf("the question about B: %+v", asked)
+	}
+	said := func() bool {
+		for _, ev := range s.Airline.Tape("UA") {
+			if ev.Kind == "action" && strings.Contains(ev.Text, "flow desk: not done: "+why) {
+				return true
+			}
+		}
+		return false
+	}
+	for wait := time.Now().Add(10 * time.Second); !said(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("the tape does not say that the exchange was not made: %+v", s.Airline.Tape("UA"))
+		}
 	}
 	if a, b, flow := waits(); a != 100 || b != 140 || num(flow["subs"]) != 0 || s.fate.Of(by["UA0601"]).Cancelled {
 		t.Errorf("after the desk's try A waits %d and B %d, with %v substitutions", a, b, flow["subs"])
@@ -1459,10 +1490,27 @@ func TestACarrierHearsTheBetterTimeOfAFlightInAProgram(t *testing.T) {
 	}
 
 	// At 1200 C has heard its time, and hears the better one. D has not.
+	// The weather is known at 1200: the world tells each carrier at once
+	// of its flights that are less than 2 hours from their gates, 3 of UA
+	// and 4 of AA.
 	s, by = bootFlowWorld(t)
 	s.clock.Sync(time.Now(), 12*60, 0)
 	if _, err := s.inject(ctx, nocEvent{Kind: "weather", Airport: "ORD", Start: 14 * 60, Duration: 120, Factor: 0.5}); err != nil {
 		t.Fatal(err)
+	}
+	heard := func(code string) int {
+		n := 0
+		for _, ev := range s.Airline.Tape(code) {
+			if ev.Kind == "incident" && strings.Contains(ev.Text, " has an EDCT: ") {
+				n++
+			}
+		}
+		return n
+	}
+	for wait := time.Now().Add(15 * time.Second); heard("UA") != 3 || heard("AA") != 4; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("UA heard %d times and AA %d, want 3 and 4", heard("UA"), heard("AA"))
+		}
 	}
 	c, d = by["UA0603"], by["UA0604"]
 	s.control(c, s.fate.Of(c))
@@ -1534,5 +1582,73 @@ func TestAFlightThatIsPutBackHearsItsTimeInAProgram(t *testing.T) {
 	}
 	if got := s.ANSP.SlotsIssued(); got != sams {
 		t.Errorf("the Network Manager sent %d slots to a flight of a program", got-sams)
+	}
+}
+
+// A carrier hears the time of a flight 2 hours before the flight leaves
+// its gate. When a program is issued, a flight that is nearer to its gate
+// than that hears at once. The weather is known at 1200: A, B and C are
+// due off their gates at 1315, 1325 and 1335, and D at 1415. C is
+// cancelled, and hears nothing. Miles-in-trail that are added then hold
+// A for less than the program does, and A is not told again.
+func TestACarrierHearsAtOnceOfAFlightThatIsNearItsGate(t *testing.T) {
+	s, by := bootFlowWorld(t)
+	ctx := context.Background()
+	s.clock.Sync(time.Now(), 12*60, 0)
+	c := by["UA0603"]
+	s.fate.Update(c, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "cancelled by operations", "A" })
+	if _, err := s.inject(ctx, nocEvent{Kind: "weather", Airport: "ORD", Start: 14 * 60, Duration: 120, Factor: 0.5}); err != nil {
+		t.Fatal(err)
+	}
+	onFile := func(f world.Flight) string {
+		slot, _, _, _ := s.Tenants[f.Carrier].DayNotes(f, s.BookingDate)
+		return slot
+	}
+	told := func(text string) int {
+		n := 0
+		for _, ev := range s.Airline.Tape("UA") {
+			if ev.Kind == "incident" && strings.Contains(ev.Text, text) {
+				n++
+			}
+		}
+		return n
+	}
+	a, b, d := by["UA0601"], by["UA0602"], by["UA0604"]
+	for wait := time.Now().Add(15 * time.Second); told("UA601 IND-ORD has an EDCT") == 0 || told("UA602 IND-ORD has an EDCT") == 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("UA did not hear the times of A and B: %+v", s.Airline.Tape("UA"))
+		}
+	}
+	if got := onFile(a); !strings.Contains(got, "(+30)") || !strings.Contains(got, "CTA 1500") {
+		t.Errorf("operations have %q on file for A", got)
+	}
+	if got := onFile(b); !strings.Contains(got, "(+40)") {
+		t.Errorf("operations have %q on file for B", got)
+	}
+	if got := onFile(c) + onFile(d); got != "" || told("UA603 IND-ORD has an EDCT")+told("UA604 IND-ORD has an EDCT") != 0 {
+		t.Errorf("operations have %q on file for C and D, and UA heard of them %d times", got, told("UA603")+told("UA604"))
+	}
+	// 100 miles in trail hold A for 13 minutes, and the program for 30.
+	if _, err := s.inject(ctx, nocEvent{Kind: "mit", Airport: "ORD", Miles: 100, Start: 14 * 60, Duration: 60}); err != nil {
+		t.Fatal(err)
+	}
+	// A required reroute for the departures from 1655 to 1715 is added at
+	// 1500. UA800 is due off its gate at 1700 and is asked at once, and
+	// UA801, which is due at 1705, is not.
+	s.clock.Sync(time.Now(), 15*60, 0)
+	if _, err := s.inject(ctx, nocEvent{Kind: "reroute", Name: "NO_J6", Lat: 35, Lon: -90, RadiusKM: 111.19, Start: 16*60 + 55, Duration: 20}); err != nil {
+		t.Fatal(err)
+	}
+	for wait := time.Now().Add(15 * time.Second); told("UA800 NTH-STH is in the required reroute NO_J6") == 0; time.Sleep(20 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("UA was not asked about the route of UA800: %+v", s.Airline.Tape("UA"))
+		}
+	}
+	time.Sleep(200 * time.Millisecond)
+	if n := told("UA801 NTH-STH is in the required reroute"); n != 0 {
+		t.Errorf("UA was asked about UA801 %d times", n)
+	}
+	if n := told("UA601 IND-ORD has an EDCT"); n != 1 {
+		t.Errorf("UA heard the time of A %d times, want 1", n)
 	}
 }

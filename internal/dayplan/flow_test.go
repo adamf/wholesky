@@ -668,8 +668,8 @@ func TestAnExchangeThatCancelsAFlightIsNotMade(t *testing.T) {
 		t.Errorf("the rule finds for B %+v, want the exchange with A that saves 7,200", best)
 	}
 	_, err := p.Substitute(m, a, b, -1)
-	var cancels *CancelsError
-	if !errors.As(err, &cancels) || cancels.Flight != "UA601" || cancels.Count != 1 || cancels.Reason != "crew duty limit: duty 14h35m0s over the 12h0m0s limit even extended" {
+	var cancels *RefusedError
+	if !errors.As(err, &cancels) || cancels.Flight != "UA601" || cancels.Count != 1 || cancels.Reserve || cancels.Reason != "crew duty limit: duty 14h35m0s over the 12h0m0s limit even extended" {
 		t.Fatalf("the exchange says %v (%+v), want that it cancels UA601 for the limit of its crew", err, cancels)
 	}
 	if nowA, nowB := p.Of(a), p.Of(b); !reflect.DeepEqual(nowA, wasA) || !reflect.DeepEqual(nowB, wasB) {
@@ -694,6 +694,46 @@ func TestAnExchangeThatCancelsAFlightIsNotMade(t *testing.T) {
 	}
 	if x, y := p.Of(a), p.Of(b); x.ATFM != 160 || y.ATFM != 80 || x.Cancelled || !x.Extended || x.CTA != 19*60+30 || y.CTA != 18*60+30 {
 		t.Errorf("after the exchange A waits %d and B %d: %+v", x.ATFM, y.ATFM, x)
+	}
+}
+
+// An exchange for which a reserve crew flies a flight is not made. The
+// aircraft of A flies on from O'Hare to Denver at 1700, 150 minutes, with
+// the crew of A: a duty of 3 legs that reports at 0700 has 13 hours, and
+// 15 with the extension, to 2200. With A in the slot at 1830 the flight to
+// Denver leaves at 1840, and its duty ends at 2125. With A in the slot at
+// 1930 it leaves at 1940, and the duty would end at 2225: a reserve crew
+// at O'Hare, the hub of UA, takes the flight.
+func TestAnExchangeThatCallsAReserveCrewIsNotMade(t *testing.T) {
+	m, a, b := crewSubWorld(8 * 60)
+	on := world.Flight{Carrier: "UA", Number: "0605", From: "ORD", To: "DEN", DepMin: 17 * 60, ArrMin: 19*60 + 30, BlockMin: 150, Seats: 60, Tail: "N1"}
+	m.Flights = append(m.Flights, on)
+	p := BuildWith(m, slotDay, calm, Options{Weather: lateWeather(), NoAirports: true})
+	wasA, wasOn := p.Of(a), p.Of(on)
+	if wasA.ATFM != 100 || wasA.Extended || wasOn.DepDelay != 100 || !wasOn.Extended || wasOn.Reserve || wasOn.Cancelled {
+		t.Fatalf("before the exchange A is %+v and the flight to Denver %+v", wasA, wasOn)
+	}
+	_, err := p.Substitute(m, a, b, -1)
+	var no *RefusedError
+	if !errors.As(err, &no) || no.Flight != "UA605" || !no.Reserve || no.Count != 1 || err.Error() != "the exchange is not made: with it UA605 needs a reserve crew" {
+		t.Fatalf("the exchange says %v, want that UA605 needs a reserve crew", err)
+	}
+	if nowA, nowOn := p.Of(a), p.Of(on); !reflect.DeepEqual(nowA, wasA) || !reflect.DeepEqual(nowOn, wasOn) {
+		t.Errorf("after the exchange that was taken back:\nA %+v\nwas %+v\nto Denver %+v\nwas %+v", nowA, wasA, nowOn, wasOn)
+	}
+	// A seat calls a reserve crew for the flight to Denver by hand. The
+	// flight has a reserve crew before the exchange and after it, so the
+	// exchange harms no flight, and is made.
+	p.Update(on, func(pf *Flight) { pf.ByHand = true })
+	p.Replan(m, "UA", "N1", -1)
+	if x := p.Of(on); !x.Reserve || x.Cancelled {
+		t.Fatalf("with a reserve crew called by hand the flight to Denver is %+v", x)
+	}
+	if _, err := p.Substitute(m, a, b, -1); err != nil {
+		t.Fatalf("with a reserve crew called before, the exchange says %v", err)
+	}
+	if x, y, z := p.Of(a), p.Of(b), p.Of(on); x.ATFM != 160 || y.ATFM != 80 || !z.Reserve || z.Cancelled {
+		t.Errorf("after the exchange A waits %d and B %d, and the flight to Denver is %+v", x.ATFM, y.ATFM, z)
 	}
 }
 

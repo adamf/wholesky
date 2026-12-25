@@ -353,6 +353,23 @@ func (s *Sim) advise(ctx context.Context, pos int) {
 					map[string]any{"program": pr.Name, "kind": pr.Kind, "advisory": number})
 			}
 		}
+		// A carrier hears the time of a flight 2 hours before the flight
+		// leaves its gate. A flight that is nearer to its gate than that
+		// when the initiative is issued hears at once.
+		for _, row := range pr.Mine {
+			f := row.Flight
+			if _, ours := s.Tenants[f.Carrier]; !ours || f.DepMin-slotBefore > pos {
+				continue
+			}
+			// The question outlives the request that added the event.
+			switch fate := s.fate.Of(f); {
+			case fate.Cancelled:
+			case fate.Program != "" && fate.Regulation == pr.Name:
+				go s.askEDCT(context.WithoutCancel(ctx), f, fate)
+			case pr.Kind == dayplan.KindReroute && row.Route > 0:
+				go s.askRoute(context.WithoutCancel(ctx), f)
+			}
+		}
 	}
 }
 
@@ -420,9 +437,15 @@ func seatsOf(f world.Flight) int { return max(f.Seats, 1) }
 // before the flight leaves its gate, and asks its flow desk what to do.
 // The desk's own rule is the default. It routes the flight out of an
 // airspace flow program when the route lands the flight sooner than the
-// wait. Else it exchanges the flight's slot with the slot of another
-// flight of the carrier, when that saves seat-minutes of waiting. Else it
-// takes the time.
+// wait. Else it takes the time.
+//
+// The exchange of the flight's slot with the slot of another flight of
+// the carrier is on offer, and is not the default. The rule that finds it
+// counts seats. On a measured day the exchanges of that rule saved
+// minutes of waiting and cost cancelled flights: each exchange moves the
+// queues of the airports, and a crew at its limit is then too late. The
+// figures are in docs/noc.md. A seat that reads its crews and its
+// connections can choose better than the rule.
 func (s *Sim) askEDCT(ctx context.Context, f world.Flight, fate dayplan.Flight) {
 	s.control(f, fate)
 	if s.Airline == nil {
@@ -434,16 +457,10 @@ func (s *Sim) askEDCT(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 	opts := []airline.Option{{Key: "accept", Label: "take the time"}}
 	byDefault := "accept"
 	detail := fmt.Sprintf("%s %s, cause %s. The flight leaves its gate %d minutes late.", kindName(fate.Program), fate.Regulation, fate.Cause, fate.ATFM)
-	// The exchange that the desk's rule finds is the default. The route
-	// out of an airspace flow program is before it, when the route lands
-	// the flight sooner.
 	best, found := s.fate.BestSub(s.Manifest, f, seatsOf, pos)
 	other := best.Up
 	if dayplan.Key(other) == dayplan.Key(f) {
 		other = best.Down
-	}
-	if found {
-		byDefault = "subs"
 	}
 	if offer, ok := s.fate.Offer(s.Manifest, f, pos); ok && offer.Kind == dayplan.KindAFP && offer.CanAround && offer.Now == dayplan.RouteGround {
 		opts = append(opts, airline.Option{Key: "around", Label: fmt.Sprintf("route out of %s: %d minutes more in the air, and no wait", offer.Program, offer.Around)})
