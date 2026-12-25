@@ -306,10 +306,6 @@ func (t *Tenant) Control(f world.Flight, day time.Time, line string) {
 	t.groundMu.Lock()
 	defer t.groundMu.Unlock()
 	t.atfmSeen["EDCT"]++
-	if line == "" {
-		delete(t.slots, k)
-		return
-	}
 	t.slots[k] = line
 }
 

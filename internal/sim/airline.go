@@ -246,7 +246,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 		st.NightHold, st.NightAt, st.Divert = fate.Curfew, fate.CurfewAt, fate.Divert
 		if !fate.Cancelled {
 			st.SlotMin, st.Program, st.Regulation = fate.ATFM, fate.Program, fate.Regulation
-			if fate.CTOT > 0 && fate.Program != "" {
+			if fate.Program != "" {
 				st.EDCT = hhmm(fate.CTOT)
 			}
 			if fate.CTA > 0 {

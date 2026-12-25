@@ -801,24 +801,26 @@ func (w seatWorld) Flow(code string) (any, bool) {
 					r.CTA = hhmm(row.Slot)
 				}
 			}
-			if !row.Exempt && !row.Left && !fate.Cancelled {
-				if row.Wait+row.Route > 0 {
-					p.Mine++
-					p.MineMin += row.Wait + row.Route
-				}
-				if pr.Kind == dayplan.KindGDP || pr.Kind == dayplan.KindAFP {
-					if best, ok := s.fate.BestSub(s.Manifest, f, seatsOf, now); ok && best.Program == pr.Name {
-						other, mine, theirs := best.Up, best.DownNow, best.UpNow
-						if dayplan.Key(other) == dayplan.Key(f) {
-							other, mine, theirs = best.Down, best.UpNow, best.DownNow
-						}
-						r.Subs = &flowSub{With: other.Carrier + other.Number, WithBoard: other.From, WaitMin: mine, WithWaitMin: theirs, SavesSeatMin: best.Gain}
+			// The carrier's flights that wait or fly a route, with those that
+			// have left. A flight that is cancelled does neither.
+			if row.Wait+row.Route > 0 && !fate.Cancelled {
+				p.Mine++
+				p.MineMin += row.Wait + row.Route
+			}
+			// What the carrier can still do about the flight. The rule finds
+			// no exchange for a flight that has left or is cancelled.
+			if pr.Kind == dayplan.KindGDP || pr.Kind == dayplan.KindAFP {
+				if best, ok := s.fate.BestSub(s.Manifest, f, seatsOf, now); ok {
+					other, mine, theirs := best.Up, best.DownNow, best.UpNow
+					if dayplan.Key(other) == dayplan.Key(f) {
+						other, mine, theirs = best.Down, best.UpNow, best.DownNow
 					}
+					r.Subs = &flowSub{With: other.Carrier + other.Number, WithBoard: other.From, WaitMin: mine, WithWaitMin: theirs, SavesSeatMin: best.Gain}
 				}
-				if pr.Kind == dayplan.KindAFP || pr.Kind == dayplan.KindReroute {
-					if o, ok := s.fate.Offer(s.Manifest, f, now); ok && o.Program == pr.Name {
-						r.Route = &flowRoute{AroundMin: o.Around, GroundMin: o.Ground, CanAround: o.CanAround, Now: o.Now}
-					}
+			}
+			if (pr.Kind == dayplan.KindAFP || pr.Kind == dayplan.KindReroute) && !row.Left && !fate.Cancelled {
+				if o, ok := s.fate.Offer(s.Manifest, f, now); ok {
+					r.Route = &flowRoute{AroundMin: o.Around, GroundMin: o.Ground, CanAround: o.CanAround, Now: o.Now}
 				}
 			}
 			p.Rows = append(p.Rows, r)

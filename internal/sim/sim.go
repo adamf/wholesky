@@ -2340,7 +2340,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 				// route: see flow.go.
 				if w := wrapMin(f.DepMin - slotBefore); !cancelled && w > prev && w <= cur {
 					switch {
-					case fate.CTOT > 0 && fate.Program != "":
+					case fate.Program != "":
 						go s.askEDCT(ctx, f, fate)
 					case fate.CTOT > 0 && s.ANSP != nil:
 						go func(f world.Flight, fate dayplan.Flight) {

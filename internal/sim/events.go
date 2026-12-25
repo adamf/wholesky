@@ -202,7 +202,7 @@ func (s *Sim) slotsImproved(ctx context.Context, changes []dayplan.Change, why s
 		s.SlotsImproved.Add(1)
 		// A flight in a program of the command centre of the United States
 		// has its new time filed, with no slot message.
-		us := now.Program != "" || c.Was.Program != ""
+		us := c.Was.Program != ""
 		if us {
 			s.flowTold(f, now, pos)
 		}

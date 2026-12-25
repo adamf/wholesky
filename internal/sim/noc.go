@@ -556,9 +556,9 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		before := s.programNames()
+		before := s.regulationNames()
 		changed = s.fate.Flows(s.Manifest, []dayplan.Flow{fl}, int(pos))
-		after := s.programNames()
+		after := s.regulationNames()
 		if len(after) > len(before) {
 			// The name that the plan gave the initiative.
 			ev.Name = after[len(after)-1]
@@ -694,15 +694,13 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 	return ev.Result, nil
 }
 
-// programNames is the names of the day's initiatives of the command
-// centre.
-func (s *Sim) programNames() []string {
+// regulationNames is the names of the day's regulations and initiatives,
+// in the order in which they were issued.
+func (s *Sim) regulationNames() []string {
 	_, regs, _ := s.fate.Picture()
 	var out []string
 	for _, r := range regs {
-		if r.Kind != "" {
-			out = append(out, r.Name)
-		}
+		out = append(out, r.Name)
 	}
 	return out
 }

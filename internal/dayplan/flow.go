@@ -59,8 +59,9 @@ import (
 // Substitution and compression. A slot belongs to the carrier of the
 // flight that was given it. A carrier exchanges the slots of 2 of its
 // flights (paragraph 18-10-12), and names the flight that takes the slot
-// of a flight that it cancels. Compression fills a slot that its owner
-// does not use: see compress, in slots.go.
+// of a flight that it cancels. An exchange for which the plan would cancel
+// a flight is not made: see Substitute. Compression fills a slot that its
+// owner does not use: see compress, in slots.go.
 //
 // The airspace flow program. A program over a flow constrained area gives
 // each flight that enters the area a slot at its entry, as a ground delay
@@ -865,7 +866,8 @@ func (p *Plan) change(m *world.Manifest, now int, do func()) []world.Flight {
 		f := touched[k]
 		p.Replan(m, f.Carrier, f.Tail, now)
 	}
-	// The weather changes the rate of the runways under it.
+	// The airports are worked again. Weather changes the rate of the
+	// runways under it, and a flight that waits is at its gate longer.
 	p.mu.Lock()
 	p.surface(m, now)
 	p.mu.Unlock()
