@@ -189,9 +189,9 @@ func (p *Plan) slotsAgain(f world.Flight, pf *Flight, now int) (giveBack func())
 		}
 		// The flight's own time at the point, with its own delay, and no
 		// earlier than it can be told and be off the blocks.
-		e := float64(f.ArrMin + arr)
-		if b.depart {
-			e = float64(f.DepMin + dep)
+		e := b.eto(f) + float64(arr)
+		if b.depart || b.entry != nil {
+			e = b.eto(f) + float64(dep)
 		}
 		e = max(e, p.earliest(b, f, now))
 		open := append([]int(nil), b.open...)

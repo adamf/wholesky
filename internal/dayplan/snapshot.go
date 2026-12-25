@@ -96,6 +96,16 @@ type RegulationState struct {
 	Flights    int
 	DelayMin   int
 	Recorded   bool
+	// The fields of an initiative of the command centre: see Regulation.
+	Kind     string
+	Rates    []int
+	Scope    *Scope
+	MaxDelay int
+	Wx       string
+	Area     *Area
+	Miles    int
+	From     []string
+	Issued   int
 	// Book is the list of slots. A recorded regulation has none.
 	Book *BookState
 }
@@ -113,6 +123,18 @@ type BookState struct {
 	// Frozen is the flights that had left when the regulation began.
 	Frozen []string
 	Open   []int
+	// The slots of a program of the command centre: the end of each step
+	// of its rates with the minutes between 2 slots, the minutes from each
+	// flight's gate to its entry of an airspace, the flights that the
+	// program does not hold, the heirs of slots, and the minutes of the
+	// routes around an airspace.
+	StepUntil, StepInterval []float64
+	Entry                   map[string]int
+	HasEntry                bool
+	Exempt                  []string
+	Heir                    map[string]string
+	Route                   map[string]int
+	HasRoute                bool
 }
 
 // ScheduleMark is a number that 2 schedules share only when they have the
@@ -194,6 +216,22 @@ func copyMap[V any](m map[string]V) map[string]V {
 	return out
 }
 
+func copyScope(s *Scope) *Scope {
+	if s == nil {
+		return nil
+	}
+	c := Scope{DistanceNM: s.DistanceNM, Centres: append([]string(nil), s.Centres...), Airports: append([]string(nil), s.Airports...), Exempt: append([]string(nil), s.Exempt...)}
+	return &c
+}
+
+func copyArea(a *Area) *Area {
+	if a == nil {
+		return nil
+	}
+	c := *a
+	return &c
+}
+
 func copyCause(c *atfm.Cause) *atfm.Cause {
 	if c == nil {
 		return nil
@@ -234,6 +272,13 @@ func (b *slotBook) state() *BookState {
 	for k, v := range b.delay {
 		st.Delay[k] = v
 	}
+	for _, s := range b.steps {
+		st.StepUntil, st.StepInterval = append(st.StepUntil, s.until), append(st.StepInterval, s.iv)
+	}
+	st.Entry, st.HasEntry = copyMap(b.entry), b.entry != nil
+	st.Exempt = keysOf(b.exempt)
+	st.Heir = copyStrings(b.heir)
+	st.Route, st.HasRoute = copyMap(b.route), b.route != nil
 	return st
 }
 
@@ -261,6 +306,19 @@ func (st *BookState) book(byKey map[string]world.Flight) *slotBook {
 	}
 	b.frozen = setOf(st.Frozen)
 	b.open = append([]int(nil), st.Open...)
+	for i := range st.StepUntil {
+		b.steps = append(b.steps, rateStep{until: st.StepUntil[i], iv: st.StepInterval[i]})
+	}
+	if b.entry = copyMap(st.Entry); b.entry == nil && st.HasEntry {
+		b.entry = map[string]int{}
+	}
+	if b.exempt = setOf(st.Exempt); b.exempt == nil {
+		b.exempt = map[string]bool{}
+	}
+	b.heir = copyStrings(st.Heir)
+	if b.route = copyMap(st.Route); b.route == nil && st.HasRoute {
+		b.route = map[string]int{}
+	}
 	return b
 }
 
@@ -299,7 +357,9 @@ func (p *Plan) Snapshot(m *world.Manifest, with ...func()) PlanState {
 		r := &p.Regulations[i]
 		st.Regulations = append(st.Regulations, RegulationState{Name: r.Name, Airport: r.Airport, Start: r.Start, End: r.End,
 			Rate: r.Rate, NormalRate: r.NormalRate, Cause: copyCause(r.Cause), Mode: r.Mode, CauseText: r.CauseText,
-			Flights: r.Flights, DelayMin: r.DelayMin, Recorded: r.Recorded, Book: r.book.state()})
+			Flights: r.Flights, DelayMin: r.DelayMin, Recorded: r.Recorded, Book: r.book.state(),
+			Kind: r.Kind, Rates: append([]int(nil), r.Rates...), Scope: copyScope(r.Scope), MaxDelay: r.MaxDelay, Wx: r.Wx,
+			Area: copyArea(r.Area), Miles: r.Miles, From: append([]string(nil), r.From...), Issued: r.Issued})
 	}
 	st.Summary = p.Summary
 	st.Aircraft = copyStrings(p.ac)
@@ -395,7 +455,9 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 	for _, r := range st.Regulations {
 		regs = append(regs, Regulation{Name: r.Name, Airport: r.Airport, Start: r.Start, End: r.End,
 			Rate: r.Rate, NormalRate: r.NormalRate, Cause: copyCause(r.Cause), Mode: r.Mode, CauseText: r.CauseText,
-			Flights: r.Flights, DelayMin: r.DelayMin, Recorded: r.Recorded, book: r.Book.book(byKey)})
+			Flights: r.Flights, DelayMin: r.DelayMin, Recorded: r.Recorded, book: r.Book.book(byKey),
+			Kind: r.Kind, Rates: append([]int(nil), r.Rates...), Scope: copyScope(r.Scope), MaxDelay: r.MaxDelay, Wx: r.Wx,
+			Area: copyArea(r.Area), Miles: r.Miles, From: append([]string(nil), r.From...), Issued: r.Issued})
 	}
 	var ferries map[string][]*Ferry
 	for _, fs := range st.Ferries {

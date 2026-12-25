@@ -103,7 +103,12 @@ func (p *Plan) unqueued(f world.Flight, pf *Flight) (dep, arr int) {
 				// Off the blocks at the slot, and the record's time in the air.
 				arr += w - dep
 				dep = w
-			case !b.depart && w > arr:
+			case !b.depart && b.entry != nil && w > dep:
+				// At the airspace at the slot: held on the ground for it,
+				// and the record's time in the air.
+				arr += w - dep
+				dep = w
+			case !b.depart && b.entry == nil && w > arr:
 				// Over the airport at the slot, and held on the ground for it.
 				dep += w - arr
 				arr = w
@@ -114,7 +119,8 @@ func (p *Plan) unqueued(f world.Flight, pf *Flight) (dep, arr int) {
 		dep += ReserveCall
 		arr += ReserveCall
 	}
-	return dep, arr
+	// A route around an airspace is more minutes in the air.
+	return dep, arr + pf.Route
 }
 
 // hold makes a flight as late as its slot does, after a regulation took
@@ -123,8 +129,10 @@ func (p *Plan) unqueued(f world.Flight, pf *Flight) (dep, arr int) {
 func (p *Plan) hold(f world.Flight) {
 	pf := p.Flights[Key(f)]
 	if _, ok := p.rec[Key(f)]; !ok {
-		pf.DepDelay = max(pf.DepDelay, pf.ATFM)
-		pf.ArrDelay = max(pf.ArrDelay, pf.ATFM)
+		// The slot, and the minutes of a route around an airspace.
+		dep, arr := p.unqueued(f, pf)
+		pf.DepDelay = max(pf.DepDelay, dep)
+		pf.ArrDelay = max(pf.ArrDelay, arr)
 		return
 	}
 	dep, arr := p.standing(f, pf)
@@ -152,15 +160,17 @@ func (p *Plan) settleRecorded(f world.Flight, pf *Flight, r Flight) bool {
 		if w <= best {
 			continue
 		}
-		if (reg.book.depart && w > dep) || (!reg.book.depart && w > arr) {
+		if at := reg.book.depart || reg.book.entry != nil; (at && w > dep) || (!at && w > arr) {
 			best, by = w, reg
 		}
 	}
 	was, wasReg := pf.ATFM, pf.Regulation
 	if by == nil {
 		pf.ATFM, pf.Regulation, pf.Cause, pf.CTOT = r.ATFM, r.Regulation, r.Cause, r.CTOT
+		pf.Program, pf.CTA = "", 0
 	} else {
 		pf.ATFM, pf.Regulation, pf.Cause = best, by.Name, by.Cause
+		pf.Program, pf.CTA = by.Kind, by.controlled(f, best)
 		byHand := pf.ByHand
 		pf.ByHand = false
 		off, _ := p.unqueued(f, pf)

@@ -138,9 +138,12 @@ func TestARecordedTailWorkedAgainKeepsTheRecord(t *testing.T) {
 
 // recordedQueue is queueManifest as a record: an arrival at the hub every
 // 10 minutes, each leg 75 minutes long, and each on time but for the 2
-// that the test names.
+// that the test names. The hub is in Canada: its regulation has the slots
+// of the Network Manager's way, and a slot that is given back stays with
+// its carrier. An airport of the United States has a program of the
+// command centre, with tests of its own in flow_test.go.
 func recordedQueue() *world.Manifest {
-	m := queueManifest("United States", "AA")
+	m := queueManifest("Canada", "AA")
 	m.Replay = &world.Replay{Source: "a record"}
 	for i := range m.Flights {
 		m.Flights[i].Actual = &world.Actual{}

@@ -26,6 +26,10 @@ type Options struct {
 	// storm. A flight cancelled before the day takes no slot, so the
 	// flights that still fly wait less.
 	Cancel map[string]string
+	// Flows is initiatives of the command centre of the United States:
+	// ground delay programs with a called rate, airspace flow programs,
+	// reroutes and miles-in-trail restrictions. See flow.go.
+	Flows []Flow
 	// Staff is the crew roster.
 	Staff Staff
 	// MinTurn is the least ground time before a leg; see Plan.MinTurn.
@@ -55,6 +59,13 @@ type GroundStop struct {
 	Departures bool   `json:"departures,omitempty"`
 	Cause      string `json:"cause,omitempty"`
 	Regulation string `json:"regulation,omitempty"`
+	// Scope is the departures that a stop at an airport of the United
+	// States holds. When it is nil the stop holds all the departures of
+	// the contiguous United States. A stop at another airport holds each
+	// departure to it, as before. Wx is the kind of the weather that the
+	// stop is for.
+	Scope *Scope `json:"scope,omitempty"`
+	Wx    string `json:"wx,omitempty"`
 }
 
 // Staff is a carrier's crew roster as the plan sees it: who flies each
@@ -191,14 +202,26 @@ func (p *Plan) groundStops(m *world.Manifest, stops []GroundStop, now int) {
 	if p.released == nil {
 		p.released = map[string]bool{}
 	}
+	g := p.geo(m)
+	geo := g.airports
 	for _, gs := range stops {
 		var held []world.Flight
 		perHour := map[int]int{}
+		// A stop at an airport of the United States is the command
+		// centre's, and holds the departures of its scope.
+		us := country[gs.Airport] == unitedStates
+		scope := Scope{}
+		if gs.Scope != nil {
+			scope = *gs.Scope
+		}
 		for _, f := range m.Flights {
 			if f.To != gs.Airport && !(gs.Departures && f.From == gs.Airport) {
 				continue
 			}
 			perHour[(f.ArrMin/60)%24]++
+			if us && f.To == gs.Airport && !scope.takes(g, geo[f.From], geo[f.To]) {
+				continue
+			}
 			pf := p.Flights[Key(f)]
 			if pf == nil || pf.Cancelled {
 				continue
@@ -233,7 +256,10 @@ func (p *Plan) groundStops(m *world.Manifest, stops []GroundStop, now int) {
 		if name == "" {
 			name = p.regName(fmt.Sprintf("%sGS%02d", loc, p.Day.Day()))
 		}
-		reg := Regulation{Name: name, Airport: gs.Airport, Start: gs.Start, End: gs.End, Rate: 0, NormalRate: normal, Cause: cause, CauseText: cause.String(), Mode: modeFor(country[gs.Airport])}
+		reg := Regulation{Name: name, Airport: gs.Airport, Start: gs.Start, End: gs.End, Rate: 0, NormalRate: normal, Cause: cause, CauseText: cause.String(), Mode: modeFor(country[gs.Airport]), Issued: now}
+		if us {
+			reg.Kind, reg.Scope, reg.Wx = KindGS, &scope, gs.Wx
+		}
 		// The stop lifts at its end and the held departures leave in turn,
 		// one slot each at the airport's normal rate. The list is kept so
 		// that a held flight cancelled lets the ones behind it leave
@@ -254,6 +280,7 @@ func (p *Plan) groundStops(m *world.Manifest, stops []GroundStop, now int) {
 		}
 		reg.book = book
 		reg.Flights, reg.DelayMin = book.counts()
+		reg.MaxDelay = book.longest()
 		if reg.Flights == 0 {
 			continue
 		}

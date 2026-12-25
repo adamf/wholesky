@@ -21,6 +21,12 @@ func queueManifest(country string, carriers ...string) *world.Manifest {
 			{IATA: "OUT", ICAO: "XOUT", Country: country, Lat: 48, Lon: 11},
 		},
 	}
+	if country == "United States" {
+		// A program of the command centre takes the departures of the
+		// contiguous United States, and reads the place of an airport.
+		m.Airports[0].Lat, m.Airports[0].Lon = 41, -88
+		m.Airports[1].Lat, m.Airports[1].Lon = 39, -85
+	}
 	for _, c := range carriers {
 		m.Carriers = append(m.Carriers, world.Carrier{Designator: c, Hub: "HUB"})
 	}

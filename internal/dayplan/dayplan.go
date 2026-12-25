@@ -48,6 +48,22 @@ type Flight struct {
 	CTOT       int
 	Regulation string
 	Cause      *atfm.Cause
+	// Program is the kind of the initiative of the command centre of the
+	// United States that holds the flight: KindGDP, KindGS, KindAFP,
+	// KindMIT or KindReroute. It is empty for a regulation of the Network
+	// Manager. CTOT is then the flight's expect departure clearance time
+	// (EDCT). CTA is its controlled time at the airport or at the entry of
+	// the airspace, in minutes into the day. See flow.go.
+	Program string
+	CTA     int
+	// Route is the minutes of flying that a route around an airspace adds
+	// to the flight: it lands that much later. RouteName is the reroute or
+	// the airspace flow program that the route is for. RouteChoice is what
+	// a seat chose for the flight, RouteAround or RouteGround, and empty
+	// for the desk's own rule.
+	Route       int
+	RouteName   string
+	RouteChoice string
 	// Cancelled says the plan cancels the flight; Reason says why and Code
 	// is the record's letter (A carrier, B weather, C airspace).
 	Cancelled bool
@@ -174,6 +190,28 @@ type Regulation struct {
 	// Recorded says the regulation is read from a record's causes: the
 	// record gives its flights and their minutes, and no rate.
 	Recorded bool `json:"recorded,omitempty"`
+	// Kind is the kind of an initiative of the command centre of the
+	// United States: KindGDP, KindGS, KindAFP, KindMIT or KindReroute. It
+	// is empty for a regulation of the Network Manager. See flow.go.
+	Kind string `json:"kind,omitempty"`
+	// Rates is the rate that the command centre calls for each hour of a
+	// program, from Start. Scope is the departures that the program
+	// takes. MaxDelay is the longest wait of a flight, in minutes.
+	Rates    []int  `json:"rates,omitempty"`
+	Scope    *Scope `json:"scope,omitempty"`
+	MaxDelay int    `json:"max_delay,omitempty"`
+	// Wx is the kind of the weather that the initiative is for, when it
+	// says one. Area is the airspace of an airspace flow program or of a
+	// reroute. Miles is the miles of a miles-in-trail restriction. From
+	// is the airports and centres whose departures a reroute or a
+	// miles-in-trail restriction takes, when it does not take all.
+	Wx    string   `json:"wx,omitempty"`
+	Area  *Area    `json:"area,omitempty"`
+	Miles int      `json:"miles,omitempty"`
+	From  []string `json:"from,omitempty"`
+	// Issued is the minute of the day at which the initiative was issued,
+	// and -1 for one that the day began with.
+	Issued int `json:"issued"`
 	// book is the regulation's slot list; nil for a recorded regulation,
 	// whose slots are read from the record and do not move.
 	book *slotBook
@@ -301,6 +339,9 @@ type Plan struct {
 	// ripple is the legs of the lines that follow works again, each as it
 	// was, while a change keeps a record of them: see ripples.
 	ripple map[string]rippled
+	// geoAll is the airports of the schedule geoOf by code: see flow.go.
+	geoOf  *world.Manifest
+	geoAll *geography
 }
 
 // leftAt is an aircraft and the airport where the day leaves it.
@@ -421,6 +462,7 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 		}
 		p.regulate(m, p.Weather, -1)
 		p.groundStops(m, opts.GroundStops, -1)
+		p.flows(m, opts.Flows, -1)
 	}
 	for _, pf := range p.Flights {
 		p.tally(pf, +1)
@@ -590,7 +632,13 @@ func (p *Plan) regulate(m *world.Manifest, cells []Cell, now int) {
 			if loc == "" {
 				loc = ap
 			}
-			reg := Regulation{Name: p.regName(fmt.Sprintf("%sA%02d%s", loc, p.Day.Day(), period)), Airport: ap, Start: c.Start, End: c.End,
+			if country[ap] == unitedStates {
+				// The command centre of the United States calls a rate and
+				// issues a program: see flow.go.
+				p.terminal(m, Flow{Kind: KindGDP, Airport: ap, Start: c.Start, End: c.End, Factor: c.Factor, Wx: c.Kind}, now)
+				continue
+			}
+			reg := Regulation{Name: p.regName(fmt.Sprintf("%sA%02d%s", loc, p.Day.Day(), period)), Airport: ap, Start: c.Start, End: c.End, Issued: now,
 				Rate: rate, NormalRate: normal, Cause: atfm.NewCause(atfm.CauseWeather, 'A'), Mode: modeFor(country[ap])}
 			reg.CauseText = reg.Cause.String()
 			book := newSlotBook(float64(c.Start), 60.0/float64(rate), false)

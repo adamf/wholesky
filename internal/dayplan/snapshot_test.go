@@ -21,9 +21,11 @@ import (
 // and lands at 0600.
 func restartWorld() *world.Manifest {
 	m := twoLines()
-	// Denver is in the United States: a slot that is given back there
-	// stays with its carrier (ModeGDP).
-	m.Airports = []world.Airport{{IATA: "DEN", Country: "United States"}}
+	// The test has Denver in Canada: a slot that is given back there stays
+	// with its carrier (ModeGDP), and the stop holds each departure to it.
+	// A stop of the command centre of the United States holds the
+	// departures of its scope, and has its own tests in flow_test.go.
+	m.Airports = []world.Airport{{IATA: "DEN", Country: "Canada"}}
 	m.Carriers = append(m.Carriers, world.Carrier{Designator: "DL", Hub: "LAX"})
 	leg := func(carrier, n, from, to string, dep, arr int, tail string) world.Flight {
 		return world.Flight{Carrier: carrier, Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, Tail: tail, Equipment: "738"}

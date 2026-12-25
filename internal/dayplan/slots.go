@@ -77,6 +77,34 @@ type slotBook struct {
 	frozen map[string]bool
 	// open are slots given back and not yet retaken, in order.
 	open []int
+	// steps is the rates of a program of the command centre, hour by hour:
+	// the slots are 60/rate minutes apart to the end of each step, and iv
+	// apart after the last. at is the times of the slots that were worked
+	// out so far. A book with 1 rate has neither. See flow.go.
+	steps []rateStep
+	at    []float64
+	// entry is, for a program over an airspace, the minutes from each
+	// flight's scheduled time off the gate to its entry of the airspace.
+	entry map[string]int
+	// exempt is the flights that the program does not hold: a flight from
+	// outside its scope, and a flight that a ground delay program holds
+	// when an airspace flow program takes it. Each has a slot at its own
+	// time and is never moved.
+	exempt map[string]bool
+	// heir is the flight that the owner of a slot names for it, by the
+	// flight that holds the slot: when that flight does not fly, the heir
+	// takes the slot before compression looks for a flight.
+	heir map[string]string
+	// route is the minutes of flying that a route around an airspace adds
+	// to each flight that flies it: the flights of a required reroute, and
+	// the flights that a carrier routes out of an airspace flow program.
+	route map[string]int
+}
+
+// rateStep is the slots of a program to a minute of the day.
+type rateStep struct {
+	until float64
+	iv    float64
 }
 
 func newSlotBook(start, iv float64, depart bool) *slotBook {
@@ -85,22 +113,53 @@ func newSlotBook(start, iv float64, depart bool) *slotBook {
 }
 
 // eto is the flight's own time at the regulated point: its scheduled
-// arrival, or its scheduled off-block under a ground stop.
+// arrival, its scheduled off-block under a ground stop, or its entry of
+// an airspace.
 func (b *slotBook) eto(f world.Flight) float64 {
+	if e, ok := b.entry[Key(f)]; ok {
+		return float64(f.DepMin + e)
+	}
 	if b.depart {
 		return float64(f.DepMin)
 	}
 	return float64(f.ArrMin)
 }
 
-func (b *slotBook) timeOf(k int) float64 { return b.start + float64(k)*b.iv }
+// timeOf is the time of slot k.
+func (b *slotBook) timeOf(k int) float64 {
+	if len(b.steps) == 0 {
+		return b.start + float64(k)*b.iv
+	}
+	if len(b.at) == 0 {
+		b.at = append(b.at, b.start)
+	}
+	for len(b.at) <= k {
+		last := b.at[len(b.at)-1]
+		iv := b.iv
+		for _, s := range b.steps {
+			if last < s.until {
+				iv = s.iv
+				break
+			}
+		}
+		b.at = append(b.at, last+iv)
+	}
+	return b.at[k]
+}
 
 // bucket is the first slot a flight ready at `at` could use.
 func (b *slotBook) bucket(at float64) int {
 	if at <= b.start {
 		return 0
 	}
-	return int(math.Floor((at - b.start) / b.iv))
+	if len(b.steps) == 0 {
+		return int(math.Floor((at - b.start) / b.iv))
+	}
+	k := 0
+	for b.timeOf(k+1) <= at {
+		k++
+	}
+	return k
 }
 
 // take gives a flight the first free slot at or after its earliest time
@@ -134,6 +193,8 @@ func (b *slotBook) wait(f world.Flight, k int, earliest float64) int {
 }
 
 // counts is the regulation's tally: the flights it holds and their wait.
+// A flight that flies a route around an airspace is counted with the
+// minutes that the route adds.
 func (b *slotBook) counts() (flights, minutes int) {
 	for _, d := range b.delay {
 		if d > 0 {
@@ -141,7 +202,22 @@ func (b *slotBook) counts() (flights, minutes int) {
 			minutes += d
 		}
 	}
+	for _, d := range b.route {
+		if d > 0 {
+			flights++
+			minutes += d
+		}
+	}
 	return flights, minutes
+}
+
+// longest is the longest wait of a flight in the book, in minutes.
+func (b *slotBook) longest() int {
+	most := 0
+	for _, d := range b.delay {
+		most = max(most, d)
+	}
+	return most
 }
 
 // held is the book's flights in the order they were planned.
@@ -182,7 +258,7 @@ func (p *Plan) earliest(b *slotBook, f world.Flight, now int) float64 {
 func (p *Plan) movable(b *slotBook, f world.Flight, now int) bool {
 	key := Key(f)
 	pf := p.Flights[key]
-	if pf == nil || b.frozen[key] || p.released[key] || b.delay[key] <= 0 {
+	if pf == nil || b.frozen[key] || b.exempt[key] || p.released[key] || b.delay[key] <= 0 {
 		return false
 	}
 	return now < 0 || f.DepMin+pf.DepDelay > now
@@ -316,8 +392,10 @@ func (p *Plan) settle(f world.Flight) bool {
 	if by != nil {
 		pf.Regulation, pf.Cause = by.Name, by.Cause
 		pf.CTOT = f.DepMin + best + p.taxiOut(f.From)
+		pf.Program, pf.CTA = by.Kind, by.controlled(f, best)
 	} else {
 		pf.Regulation, pf.Cause, pf.CTOT = "", nil, 0
+		pf.Program, pf.CTA = "", 0
 	}
 	return was != best
 }
@@ -330,6 +408,7 @@ func (p *Plan) recount() {
 		r := &p.Regulations[i]
 		if r.book != nil {
 			r.Flights, r.DelayMin = r.book.counts()
+			r.MaxDelay = r.book.longest()
 		}
 		p.Summary.Slotted += r.Flights
 		p.Summary.SlotDelayMin += r.DelayMin
@@ -402,6 +481,8 @@ func (p *Plan) release(m *world.Manifest, f world.Flight, now int, held bool) ([
 		delete(b.slot, key)
 		delete(b.taken, k)
 		delete(b.delay, key)
+		delete(b.exempt, key)
+		delete(b.route, key)
 		if !b.frozen[key] {
 			b.open = append(b.open, k)
 		}
@@ -410,6 +491,8 @@ func (p *Plan) release(m *world.Manifest, f world.Flight, now int, held bool) ([
 				before[Key(g)] = *p.Flights[Key(g)]
 			}
 		}
+		// The flight that the carrier named for the slot takes it first.
+		moved = append(moved, p.inherit(b, key, k, now)...)
 		moved = append(moved, p.fill(r, now)...)
 	}
 	p.settle(f)
@@ -540,7 +623,10 @@ func (p *Plan) replanTails(m *world.Manifest, changes []Change, now int) {
 // Slot is a flight's place in a regulation, for the instruments.
 type Slot struct {
 	Regulation string `json:"regulation"`
-	Mode       string `json:"mode"`
+	// Kind is the kind of a program of the command centre, and empty for
+	// a regulation of the Network Manager.
+	Kind string `json:"kind,omitempty"`
+	Mode string `json:"mode"`
 	// At is the slot's time, minutes into the day: over the airport, or
 	// off the blocks under a ground stop.
 	At    int    `json:"at"`
@@ -566,7 +652,7 @@ func (p *Plan) Slots(f world.Flight) []Slot {
 		if !ok {
 			continue
 		}
-		out = append(out, Slot{Regulation: r.Name, Mode: r.Mode, At: int(r.book.timeOf(k)), Owner: r.book.owner[k], Wait: r.book.delay[key]})
+		out = append(out, Slot{Regulation: r.Name, Kind: r.Kind, Mode: r.Mode, At: int(r.book.timeOf(k)), Owner: r.book.owner[k], Wait: r.book.delay[key]})
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Wait > out[j].Wait })
 	return out

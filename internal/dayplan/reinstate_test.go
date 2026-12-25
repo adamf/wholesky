@@ -313,14 +313,16 @@ func TestAFlightThatIsPutBackAsksForItsSlotAgain(t *testing.T) {
 	}
 }
 
-// Under a ground delay program a slot that nobody could use stays open,
-// and a flight that is put back can take it. 1 carrier flies the 12
+// Where a slot stays with its carrier a slot that nobody could use stays
+// open, and a flight that is put back can take it. The hub is in Canada:
+// a program of the United States has other slots after the weather, and
+// tests of its own in flow_test.go. 1 carrier flies the 12
 // arrivals. It cancels arrival 5 at 1100. Its arrivals 6 to 11 move up 1
 // slot each, and slot 11 at 1740 is open. Arrival 5 is put back: slots 2
 // to 10 are taken, and it has slot 11. It was due at 1450, and it waits
 // 170 minutes. The list of open slots no longer has slot 11.
 func TestAFlightThatIsPutBackTakesAnOpenSlot(t *testing.T) {
-	m := queueManifest("United States", "UA")
+	m := queueManifest("Canada", "UA")
 	p := BuildWith(m, slotDay, calm, Options{Weather: hubWeather()})
 	held := inWindow(m)
 	f := held[5]
