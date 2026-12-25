@@ -91,6 +91,7 @@ func Top(classes []string, fare func(class string) float64) float64 {
 // classes are the main cabin's booking classes, highest fare first.
 func (m *Memory) Trip(key string, classes []string) *Cabin {
 	m.mu.RLock()
+	key = m.keyed(key)
 	c := m.trips[key]
 	m.mu.RUnlock()
 	if c != nil && same(c.h.Classes, classes) {
@@ -114,7 +115,7 @@ func (m *Memory) Trip(key string, classes []string) *Cabin {
 func (m *Memory) PeekTrip(key string) *Cabin {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return m.trips[key]
+	return m.trips[m.keyed(key)]
 }
 
 // TripKeys is the keys of a carrier's trip records, in order.
@@ -125,8 +126,9 @@ func (m *Memory) TripKeys(carrier string) []string { return m.tripKeys(strings.T
 func (m *Memory) tripKeys(carrier string) []string {
 	m.mu.RLock()
 	keys := make([]string, 0, len(m.trips))
-	for k := range m.trips {
-		if carrier == "" || strings.HasPrefix(k, carrier+"|") {
+	for place := range m.trips {
+		// The records of the kind of day in force, each by its key.
+		if k, ok := m.ofKind(place); ok && (carrier == "" || strings.HasPrefix(k, carrier+"|")) {
 			keys = append(keys, k)
 		}
 	}

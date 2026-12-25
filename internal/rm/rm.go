@@ -155,6 +155,8 @@ type Memory struct {
 	methods map[string]inventory.Method
 	day     int64
 	dated   bool
+	// kind is the kind of day in force: see kind.go.
+	kind string
 }
 
 // Day is the last day of the world whose booking windows the records
@@ -186,6 +188,7 @@ func Key(carrier, number, board, compartment string) string {
 // kept for other classes is started again.
 func (m *Memory) Cabin(key string, classes []string) *Cabin {
 	m.mu.RLock()
+	key = m.keyed(key)
 	c := m.cabins[key]
 	m.mu.RUnlock()
 	if c != nil && same(c.h.Classes, classes) {
@@ -215,7 +218,7 @@ func (m *Memory) Cabin(key string, classes []string) *Cabin {
 func (m *Memory) Peek(key string) *Cabin {
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	return m.cabins[key]
+	return m.cabins[m.keyed(key)]
 }
 
 // Len is how many cabins have a record.
@@ -716,7 +719,7 @@ func (m *Memory) CopyOf(carrier string) (*Memory, error) {
 	out.Method, out.Departures = m.Method, m.Departures
 	m.mu.RLock()
 	defer m.mu.RUnlock()
-	out.day, out.dated = m.day, m.dated
+	out.day, out.dated, out.kind = m.day, m.dated, m.kind
 	if method, set := m.methods[carrier]; set {
 		out.methods = map[string]inventory.Method{carrier: method}
 	}
