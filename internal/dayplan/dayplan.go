@@ -123,6 +123,12 @@ type Flight struct {
 	// part of the departure delay, and the flight lands that much later.
 	// DeIced is the count of the times that it is de-iced. See deice.go.
 	DeIce, DeIced int
+	// Off says the schedule does not have the flight on this day of the
+	// week (world.Flight.Days, Plan.Calendar). The flight is not flown and
+	// is not counted: it is in no line, it has no crew, and the summary
+	// does not have it. Cancelled is true with it, so that each part of
+	// the plan that passes over a cancelled flight passes over it.
+	Off bool
 }
 
 // Depart is the world's word that a flight leaves, in the turn of its
@@ -254,7 +260,13 @@ type Summary struct {
 
 // Plan is the day.
 type Plan struct {
-	Day         time.Time
+	Day time.Time
+	// Calendar is the date whose day of the week says which flights of
+	// the schedule fly: a flight flies on its days (world.Flight.Days).
+	// With no Calendar each flight flies. The plan draws its weather and
+	// its delays from Day, and a new day keeps Day and moves Calendar on
+	// by 1 day (Rebuild).
+	Calendar    time.Time
 	Replay      bool
 	Flights     map[string]*Flight
 	Weather     []Cell
@@ -282,8 +294,13 @@ type Plan struct {
 	// rot caches the schedule's rotations for the manifest the plan was
 	// built from: a day with thousands of cancellations works thousands of
 	// tails again, and each must not cost a pass over every flight.
-	rotMu  sync.Mutex
-	rotOf  *world.Manifest
+	rotMu sync.Mutex
+	rotOf *world.Manifest
+	// rotDay is Calendar as the lines were last worked out with it, under
+	// rotMu. rested is the lines of the day that had no leg on the day
+	// before, cached with the rotations.
+	rotDay time.Time
+	rested map[string]bool
 	rotAll map[string][]world.Flight
 	hubs   map[string]string
 	// ac is the aircraft that flies a leg when it is not the schedule's,
@@ -426,11 +443,18 @@ func Build(m *world.Manifest, day time.Time, own Own) *Plan {
 // BuildWith computes the day with a scenario's weather, ground stops and
 // cancellations in place of the drawn ones, and a crew roster.
 func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
-	p := &Plan{Day: day, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
+	p := &Plan{Day: day, Calendar: opts.Calendar, rotDay: opts.Calendar, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
 		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports, taxi: opts.Taxi}
 	p.grounds(m)
 	for _, f := range m.Flights {
 		pf := &Flight{}
+		if !fliesOn(f, opts.Calendar) {
+			// The schedule does not have the flight on this day. It takes
+			// no slot, and no line has it.
+			p.Flights[Key(f)] = &Flight{Off: true, Cancelled: true, Reason: ReasonOff + opts.Calendar.Weekday().String()}
+			p.released[Key(f)] = true
+			continue
+		}
 		if f.Actual != nil {
 			pf.DepDelay, pf.ArrDelay = f.Actual.DepDelay, f.Actual.ArrDelay
 			pf.Own = pf.DepDelay
@@ -451,7 +475,7 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 		}
 		p.Flights[Key(f)] = pf
 	}
-	p.Summary.Flights = len(m.Flights)
+	p.Summary.Flights, _ = p.Flying()
 	if p.Replay {
 		p.recordedSlots(m)
 		p.keepRecord(m)
@@ -498,6 +522,34 @@ func (p *Plan) workAll(m *world.Manifest) {
 	// worked again with that crew as the day has it.
 	p.follow(m, -1, nil)
 	p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
+}
+
+// ReasonOff begins the reason of a flight that the schedule does not have
+// on the day of the week, before the name of the day.
+const ReasonOff = "not flown on a "
+
+// fliesOn says the schedule has a flight on the day of the week of a
+// date. With no date each flight flies.
+func fliesOn(f world.Flight, day time.Time) bool {
+	return day.IsZero() || f.Flies(day.Weekday())
+}
+
+// Flying is the count of the flights that the schedule has on the plan's
+// day of the week, and the count that it does not have.
+func (p *Plan) Flying() (flying, off int) {
+	if p == nil {
+		return 0, 0
+	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	for _, pf := range p.Flights {
+		if pf.Off {
+			off++
+		} else {
+			flying++
+		}
+	}
+	return flying, off
 }
 
 // hash is the plan's deterministic draw.
@@ -809,11 +861,12 @@ func (p *Plan) Replan(m *world.Manifest, carrier, tail string, now int) []world.
 	return p.rework(m, lineKey(carrier, tail), now)
 }
 
-// rotations groups a carrier's flights by tail in departure order.
-func rotations(m *world.Manifest) map[string][]world.Flight {
+// rotations groups a carrier's flights by tail in departure order. flies
+// says a flight is in the schedule of the day, and nil has each flight.
+func rotations(m *world.Manifest, flies func(world.Flight) bool) map[string][]world.Flight {
 	tails := map[string][]world.Flight{}
 	for _, f := range m.Flights {
-		if f.Tail == "" {
+		if f.Tail == "" || (flies != nil && !flies(f)) {
 			continue
 		}
 		tails[f.Carrier+"/"+f.Tail] = append(tails[f.Carrier+"/"+f.Tail], f)

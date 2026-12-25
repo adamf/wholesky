@@ -3,6 +3,7 @@ package dayplan
 import (
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/adamf/jetway/pkg/atfm"
 	"github.com/adamf/jetway/pkg/crew"
@@ -48,6 +49,9 @@ type Options struct {
 	// Taxi, when not nil, is each airport's taxi times in place of
 	// airport.Taxi, by the airport's code and its departures a day.
 	Taxi func(iata string, departuresPerDay int) (out, in int)
+	// Calendar is the date whose day of the week says which flights fly:
+	// see Plan.Calendar. The zero value has each flight fly.
+	Calendar time.Time
 }
 
 // GroundStop holds every departure to an airport from Start to End:
@@ -338,15 +342,37 @@ func (p *Plan) Rebuild(m *world.Manifest, own Own) {
 		return
 	}
 	// An aircraft that the day left out of place begins the new day
-	// there, and not where the schedule has it.
-	p.rebuild(m, own, p.Left(), p.nextChecks(m))
+	// there, and not where the schedule has it. Both are of the lines of
+	// the day that ends, and the new day is the next day of the week.
+	left, checks := p.Left(), p.nextChecks(m)
+	day := p.calendar()
+	if !day.IsZero() {
+		day = day.AddDate(0, 0, 1)
+	}
+	p.rebuild(m, own, left, checks, day)
 }
 
-// rebuild is Rebuild with each aircraft where starts has it, and with the
-// days since its check that checks has.
-func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState) {
-	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi})
+// calendar is the date of the plan's day of the week.
+func (p *Plan) calendar() time.Time {
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.Calendar
+}
+
+// rebuild is Rebuild with each aircraft where starts has it, with the
+// days since its check that checks has, and with the date calendar for
+// its day of the week.
+func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState, calendar time.Time) {
+	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi, Calendar: calendar})
 	p.mu.Lock()
+	// The lines, the stations and the duties are of the legs that fly on
+	// the day of the week, and are worked out again for another day.
+	p.rotMu.Lock()
+	if !calendar.Equal(p.rotDay) {
+		p.rotAll = nil
+	}
+	p.Calendar, p.rotDay = calendar, calendar
+	p.rotMu.Unlock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
 	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec
 	p.ac, p.acLine, p.ferries, p.posn, p.dutiesCut = nil, nil, nil, nil, fresh.dutiesCut

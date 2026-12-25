@@ -260,7 +260,20 @@ func (p *Plan) lines(m *world.Manifest) (map[string][]world.Flight, map[string]s
 	p.rotMu.Lock()
 	defer p.rotMu.Unlock()
 	if p.rotOf != m || p.rotAll == nil {
-		p.rotOf, p.rotAll = m, rotations(m)
+		// A line is the legs that fly on the plan's day of the week. An
+		// aircraft with no leg on the day has no line, and stands.
+		day := p.rotDay
+		p.rotOf, p.rotAll = m, rotations(m, func(f world.Flight) bool { return fliesOn(f, day) })
+		// The lines that had no leg on the day before: see checkOf.
+		p.rested = map[string]bool{}
+		if !day.IsZero() {
+			before := rotations(m, func(f world.Flight) bool { return fliesOn(f, day.AddDate(0, 0, -1)) })
+			for lk := range p.rotAll {
+				if len(before[lk]) == 0 {
+					p.rested[lk] = true
+				}
+			}
+		}
 		p.hubs = map[string]string{}
 		for _, c := range m.Carriers {
 			p.hubs[c.Designator] = c.Hub
@@ -423,6 +436,10 @@ type event struct {
 
 // tally is what one flight adds to the day's summary.
 func (p *Plan) tally(pf *Flight, sign int) {
+	if pf.Off {
+		// The schedule does not have the flight on this day.
+		return
+	}
 	if pf.LateAircraft > 0 {
 		p.Summary.LateAircraft += sign
 	}

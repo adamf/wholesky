@@ -285,6 +285,11 @@ func (p *Plan) checkOf(lk string, legs []world.Flight) CheckState {
 		return c
 	}
 	c := CheckState{Days: int(hash(lk, "check") % CheckDays), Since: -24 * 60}
+	if p.rested[lk] {
+		// The schedule had no leg for the aircraft on the day before. It
+		// stood that day, and the plan takes it that it had its check.
+		c.Days = 0
+	}
 	if len(legs) == 0 {
 		return c
 	}

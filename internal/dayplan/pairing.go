@@ -342,7 +342,7 @@ func (p *Plan) scheduled(legs []world.Flight) bool {
 // roster is sized from them.
 func Duties(flights []world.Flight, day time.Time) [][]world.Flight {
 	p := &Plan{Day: day}
-	cr := pair(rotations(&world.Manifest{Flights: flights}), p.cut, p.scheduled)
+	cr := pair(rotations(&world.Manifest{Flights: flights}, nil), p.cut, p.scheduled)
 	lines := make([]string, 0, len(cr.byLine))
 	for lk := range cr.byLine {
 		lines = append(lines, lk)

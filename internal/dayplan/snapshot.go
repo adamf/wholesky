@@ -540,5 +540,5 @@ func (p *Plan) RebuildFrom(m *world.Manifest, own Own, starts map[string]string,
 			state[lk] = c
 		}
 	}
-	p.rebuild(m, own, kept, state)
+	p.rebuild(m, own, kept, state, p.calendar())
 }
