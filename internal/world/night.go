@@ -138,11 +138,13 @@ func (n *Nights) Next(from, to string, dep, block int) (int, bool) {
 // list of flights. back is -1 for a route that is flown one way. ground
 // is the minutes from the arrival of the flight out to the departure of
 // the flight back, and draw is the rotation's own number, for a second
-// draw of its time.
+// draw of its time. quiet says the draw of the days took the rotation off
+// the quiet days (days.go).
 type rotation struct {
 	out, back int
 	ground    int
 	draw      uint32
+	quiet     bool
 }
 
 // planNights moves each rotation that a night rule is in the way of. A

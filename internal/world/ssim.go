@@ -162,7 +162,7 @@ func LoadSSIM(r io.Reader, m *Manifest) ([]Flight, error) {
 			flights[i].Marketing, flights[i].MarketingNumber = mk[0], mk[1]
 		}
 	}
-	assignTails(flights)
+	assignTails(flights, nil)
 	return flights, nil
 }
 

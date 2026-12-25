@@ -85,6 +85,11 @@ type Flight struct {
 	// KM is the great-circle distance, kept because demand and delay models
 	// both want it.
 	KM int `json:"km"`
+	// Days is the days of the week on which the flight flies, as the
+	// digits 1 for Monday to 7 for Sunday, in order: "13457" is a flight
+	// that does not fly on a Tuesday or a Saturday. An empty Days is each
+	// day. The day is the UTC day on which the flight leaves. See days.go.
+	Days string `json:"days,omitempty"`
 	// Tail is the registration of the aircraft rotation this leg belongs to.
 	// The compiler chains each carrier's flights into rotations -- a tail
 	// departs where it last arrived, after a turnaround -- so the movement

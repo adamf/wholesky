@@ -236,7 +236,10 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 					Equipment: eq, Seats: seats, KM: int(km),
 				})
 				usedAirport[r.src], usedAirport[r.dst] = true, true
-				rot := rotation{out: len(flights) - 1, back: -1, draw: hash32(name + "/night")}
+				// A route's second or later rotation of the day can be one
+				// that does not fly on the quiet days (days.go).
+				rot := rotation{out: len(flights) - 1, back: -1, draw: hash32(name + "/night"),
+					quiet: i > 0 && hash32(name+"/days")%QuietOneIn == 0}
 				if !returns {
 					rots = append(rots, rot)
 					continue
@@ -277,7 +280,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 	// the room before one (night.go). The aircraft are given their legs
 	// after that, from the times that the flights then have.
 	planNights(flights, rots, NewNights(apts, flights))
-	assignTails(flights)
+	assignTails(flights, planDays(flights, rots))
 
 	m := &Manifest{
 		Seed: opts.Seed, Scale: opts.Scale,
@@ -480,7 +483,20 @@ func sortAirports(as []Airport) {
 // a wide-body going long haul an hour and a half. The result is what a
 // real day of tails looks like from the movement stream: registrations
 // that work their way around the network.
-func assignTails(flights []Flight) {
+//
+// held is the flights back that must have the aircraft of their flight
+// out, by place in the list, each with the place of that flight out: the
+// rotations that do not fly each day (planDays). The aircraft takes no
+// other flight between the 2, so that it is where its next leg begins on
+// a day on which the rotation does not fly.
+func assignTails(flights []Flight, held map[int]int) {
+	// waits is the flights out of those rotations, each with its flight
+	// back.
+	waits := make(map[int]int, len(held))
+	for back, out := range held {
+		waits[out] = back
+	}
+	flew := map[int]int{} // the aircraft of each such flight out
 	byCarrier := map[string][]int{}
 	for i, f := range flights {
 		byCarrier[f.Carrier] = append(byCarrier[f.Carrier], i)
@@ -505,13 +521,19 @@ func assignTails(flights []Flight) {
 			at, eq  string
 			freeMin int
 			lastKM  int
+			// held says the aircraft waits for the flight back of a
+			// rotation that does not fly each day.
+			held bool
 		}
 		var tails []tail
 		for _, i := range idx {
 			f := &flights[i]
 			best := -1
+			if out, ok := held[i]; ok {
+				best = flew[out]
+			}
 			for j, tl := range tails {
-				if tl.at != f.From || tl.eq != f.Equipment {
+				if best != -1 || tl.held || tl.at != f.From || tl.eq != f.Equipment {
 					continue
 				}
 				if tl.freeMin+ScheduledTurn(f.Equipment, f.Seats, model, max(tl.lastKM, f.KM)) > f.DepMin {
@@ -528,7 +550,11 @@ func assignTails(flights []Flight) {
 				best = len(tails) - 1
 			}
 			f.Tail = fmt.Sprintf("W%s%03d", code, best+1)
-			tails[best] = tail{at: f.To, eq: f.Equipment, freeMin: f.ArrMin, lastKM: f.KM}
+			_, wait := waits[i]
+			tails[best] = tail{at: f.To, eq: f.Equipment, freeMin: f.ArrMin, lastKM: f.KM, held: wait}
+			if wait {
+				flew[i] = best
+			}
 		}
 	}
 }
