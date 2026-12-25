@@ -20,6 +20,7 @@ import (
 	"hash/fnv"
 	"math"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -82,6 +83,10 @@ type nocEvent struct {
 	Name       string   `json:"name,omitempty"`
 }
 
+// placeCode is the code of an airport or a centre: 2 to 5 letters and
+// digits.
+var placeCode = regexp.MustCompile(`^[A-Z0-9]{2,5}$`)
+
 // scope is the scope that an event gives.
 func (ev nocEvent) scope() dayplan.Scope {
 	up := func(list []string) []string {
@@ -102,6 +107,10 @@ func (s *Sim) flowOf(ev nocEvent) (dayplan.Flow, error) {
 		Rate: max(ev.Called, 0), Factor: ev.Factor, Scope: ev.scope(), Miles: ev.Miles, Wx: strings.ToLower(strings.TrimSpace(ev.Wx))}
 	for _, x := range ev.From {
 		if x = strings.ToUpper(strings.TrimSpace(x)); x != "" {
+			// An advisory writes each as an airport or a centre.
+			if !placeCode.MatchString(x) {
+				return fl, fmt.Errorf("from names airports and centres, such as ORD and ZNY: %q is neither", x)
+			}
 			fl.From = append(fl.From, x)
 		}
 	}

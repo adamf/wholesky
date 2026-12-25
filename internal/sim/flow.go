@@ -97,7 +97,7 @@ func (s *Sim) flowEvents() {
 	s.eventHandlers[evSubs] = func(ctx context.Context, ev worldEvent) {
 		if f, g, ok := other(ev); ok {
 			if was, err := s.fate.Substitute(s.Manifest, f, g, ev.Pos); err == nil {
-				s.afterSubs(ctx, was, ev.Pos, "")
+				s.afterSubs(ctx, was, ev.Pos, f.Carrier)
 			}
 		}
 	}
@@ -266,9 +266,7 @@ func (s *Sim) advisoryOf(pr dayplan.Program, number int) (string, error) {
 		// trajectory.
 		r.Remarks = "EACH FLIGHT FLIES ITS OWN PATH AROUND THE CONSTRAINED AREA."
 		for _, c := range r.Origins {
-			if len(c) >= 2 && len(c) <= 5 {
-				r.Routes = append(r.Routes, tfm.RouteLine{Origins: []string{c}, Destinations: r.Destinations, Route: "UPT"})
-			}
+			r.Routes = append(r.Routes, tfm.RouteLine{Origins: []string{c}, Destinations: r.Destinations, Route: "UPT"})
 		}
 		a.Route = r
 	case dayplan.KindMIT:
@@ -327,9 +325,11 @@ func (s *Sim) advise(ctx context.Context, pos int) {
 		}
 		s.flow.advised[pr.Name] = &issued{Number: number, Text: text, At: pos}
 		s.flow.mu.Unlock()
+		// The flights that the initiative holds or routes. A flight that it
+		// does not hold, and a flight that had left, have no wait.
 		mine := map[string][2]int{}
 		for _, row := range pr.Mine {
-			if row.Exempt || row.Left || row.Wait+row.Route == 0 {
+			if row.Wait+row.Route == 0 {
 				continue
 			}
 			n := mine[row.Flight.Carrier]
@@ -432,6 +432,17 @@ func (s *Sim) askEDCT(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 	opts := []airline.Option{{Key: "accept", Label: "take the time"}}
 	byDefault := "accept"
 	detail := fmt.Sprintf("%s %s, cause %s. The flight leaves its gate %d minutes late.", kindName(fate.Program), fate.Regulation, fate.Cause, fate.ATFM)
+	// The exchange that the desk's rule finds is the default. The route
+	// out of an airspace flow program is before it, when the route lands
+	// the flight sooner.
+	best, found := s.fate.BestSub(s.Manifest, f, seatsOf, pos)
+	other := best.Up
+	if dayplan.Key(other) == dayplan.Key(f) {
+		other = best.Down
+	}
+	if found {
+		byDefault = "subs"
+	}
 	if offer, ok := s.fate.Offer(s.Manifest, f, pos); ok && offer.Kind == dayplan.KindAFP && offer.CanAround && offer.Now == dayplan.RouteGround {
 		opts = append(opts, airline.Option{Key: "around", Label: fmt.Sprintf("route out of %s: %d minutes more in the air, and no wait", offer.Program, offer.Around)})
 		detail += fmt.Sprintf(" A route around the airspace adds %d minutes of flying, and the flight then has no wait.", offer.Around)
@@ -439,19 +450,11 @@ func (s *Sim) askEDCT(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 			byDefault = "around"
 		}
 	}
-	best, found := s.fate.BestSub(s.Manifest, f, seatsOf, pos)
-	other := best.Up
-	if dayplan.Key(other) == dayplan.Key(f) {
-		other = best.Down
-	}
 	if found {
 		opts = append(opts, airline.Option{Key: "subs", Label: fmt.Sprintf("exchange slots with %s (%d seats): %s then waits %d and %s %d", flightNo(other), other.Seats,
 			flightNo(best.Up), best.UpNow, flightNo(best.Down), best.DownNow)})
 		detail += fmt.Sprintf(" An exchange of slots with %s saves %d seat-minutes of waiting: %s has %d seats and waits %d in place of %d, and %s has %d seats and waits %d in place of %d.",
 			flightNo(other), best.Gain, flightNo(best.Up), best.Up.Seats, best.UpNow, best.UpWas, flightNo(best.Down), best.Down.Seats, best.DownNow, best.DownWas)
-		if byDefault == "accept" {
-			byDefault = "subs"
-		}
 	}
 	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "slots", Flight: f.Carrier + f.Number, Board: f.From,
 		Title:   fmt.Sprintf("%s has an EDCT: %s (+%d)", name, hhmm(fate.CTOT), fate.ATFM),
@@ -543,7 +546,7 @@ func (s *Sim) substitute(ctx context.Context, f, g world.Flight) (string, error)
 
 // afterSubs files the new times of the flights of a substitution, counts
 // it for the carrier, and says it in 1 line.
-func (s *Sim) afterSubs(ctx context.Context, was []dayplan.Change, pos int, count string) string {
+func (s *Sim) afterSubs(ctx context.Context, was []dayplan.Change, pos int, carrier string) string {
 	var parts []string
 	saved := 0
 	for _, c := range was {
@@ -552,13 +555,11 @@ func (s *Sim) afterSubs(ctx context.Context, was []dayplan.Change, pos int, coun
 		s.control(c.Flight, now)
 		parts = append(parts, fmt.Sprintf("%s waits %d (was %d), %d seats", flightNo(c.Flight), now.ATFM, c.Was.ATFM, c.Flight.Seats))
 	}
-	if count != "" {
-		s.flow.mu.Lock()
-		s.flow.init()
-		s.flow.subs[count]++
-		s.flow.saved[count] += saved
-		s.flow.mu.Unlock()
-	}
+	s.flow.mu.Lock()
+	s.flow.init()
+	s.flow.subs[carrier]++
+	s.flow.saved[carrier] += saved
+	s.flow.mu.Unlock()
 	return fmt.Sprintf("slots exchanged: %s; %d seat-minutes of waiting saved", strings.Join(parts, ", "), saved)
 }
 

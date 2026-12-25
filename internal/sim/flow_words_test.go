@@ -168,6 +168,11 @@ func TestAnEventForTheCommandCentre(t *testing.T) {
 	if fl, _ := s.flowOf(nocEvent{Kind: "mit", Airport: "ORD", From: []string{" zid", " "}}); fl.Miles != 20 || !reflect.DeepEqual(fl.From, []string{"ZID"}) {
 		t.Errorf("miles-in-trail with no miles: %+v", fl)
 	}
+	for _, from := range []string{"z", "abcdef", "k-ord"} {
+		if _, err := s.flowOf(nocEvent{Kind: "reroute", Airport: "ORD", From: []string{"zid", from}}); err == nil || !strings.Contains(err.Error(), "is neither") {
+			t.Errorf("a reroute for the departures of %q: %v", from, err)
+		}
+	}
 	if fl, _ := s.flowOf(nocEvent{Kind: "mit", Airport: "ORD", Miles: 35}); fl.Miles != 35 {
 		t.Errorf("miles-in-trail of 35 miles: %+v", fl)
 	}
