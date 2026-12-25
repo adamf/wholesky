@@ -9,6 +9,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -86,16 +87,34 @@ func (s *Sim) today() int64 {
 // each day are their own draw, so a flight's record is of days that
 // differ, as a real flight's is.
 func (s *Sim) fillOptions(day int64) fill.Options {
+	return s.fillOptionsOn(day, s.calendarDay())
+}
+
+// fillOptionsOn is fillOptions for a day that has the date of the
+// calendar date: the zero time for a world whose calendar does not count.
+func (s *Sim) fillOptionsOn(day int64, date time.Time) fill.Options {
+	// The carriers' records of the day are of its kind: busy or quiet.
+	if s.rm != nil {
+		s.rm.SetKind(market.KindOfDay(date))
+	}
 	return fill.Options{LoadFactor: s.fill, Seed: s.fillSeed + day*7919, Day: s.BookingDate, Tariff: s.tariff,
 		Cabins: func(f world.Flight) map[string]int { return host.Cabins(f, s.capacity) },
 		// The seats sold before the day are sold to the same travellers
 		// the day's own are: the market's, at the carrier's fares, in the
-		// channels it sells in.
-		Base:    s.baseFare,
-		Mix:     s.mixFor,
+		// channels it sells in. The travellers of a date follow its day of
+		// the week and its month: their count, and the share of them on
+		// business (market.DayDemand).
+		Base: s.baseFare,
+		Mix: func(o, d string, km int) market.Mix {
+			mix, _ := s.mixFor(o, d, km).OnDay(date)
+			return mix
+		},
 		Offered: func(carrier, channel string) bool { return s.policyOf(carrier).Offered(channel) },
-		Share:   s.shareOf,
-		Seller:  s.seller,
+		Share: func(f world.Flight) float64 {
+			_, volume := s.mixFor(f.From, f.To, f.KM).OnDay(date)
+			return s.shareOf(f) * volume
+		},
+		Seller: s.seller,
 		Channels: func() []string {
 			var out []string
 			for _, g := range gdsSlots {
@@ -151,34 +170,38 @@ func (s *Sim) burnIn(ctx context.Context) {
 	if s.rm == nil || s.burn <= 0 || s.rm.Len() > 0 || len(s.Tenants) == 0 {
 		return
 	}
-	sub := &world.Manifest{}
-	for code, fs := range s.Flights {
-		if _, ok := s.Tenants[code]; ok {
-			sub.Flights = append(sub.Flights, fs...)
-		}
-	}
 	started := time.Now()
 	day := s.today()
+	flights := 0
 	for back := s.burn; back >= 1; back-- {
 		if ctx.Err() != nil {
 			return
 		}
-		if _, err := s.dryDay(ctx, sub, day-int64(back)); err != nil {
+		// Each day before the first is sold as the day of the calendar
+		// that it is: with the flights of its day of the week.
+		date := s.calendarDay()
+		if !date.IsZero() {
+			date = date.AddDate(0, 0, -back)
+		}
+		sub := &world.Manifest{Flights: s.flightsOn(date)}
+		flights = max(flights, len(sub.Flights))
+		if _, err := s.dryDay(ctx, sub, day-int64(back), date); err != nil {
 			s.log.Warn("burn-in stopped", "err", err)
 			return
 		}
 	}
 	s.rm.SetDay(day - 1)
 	s.saveRevenueMemory()
-	s.log.Info("revenue management burned in", "days", s.burn, "flights", len(sub.Flights), "cabins", s.rm.Len(),
+	s.log.Info("revenue management burned in", "days", s.burn, "flights", flights, "cabins", s.rm.Len(),
 		"took", time.Since(started).Round(time.Millisecond).String())
 }
 
 // dryDay sells the booking windows of a day and writes no booking: the
 // travellers shop, the carriers' records fill, and the members of each
-// programme remember the day.
-func (s *Sim) dryDay(ctx context.Context, sub *world.Manifest, day int64) (fill.Plan, error) {
-	opts := s.fillOptions(day)
+// programme remember the day. date is the day's date of the calendar: the
+// zero time for a world whose calendar does not count.
+func (s *Sim) dryDay(ctx context.Context, sub *world.Manifest, day int64, date time.Time) (fill.Plan, error) {
+	opts := s.fillOptionsOn(day, date)
 	opts.Dry = true
 	// What each flight did, for the groups that ask for it next.
 	opts.Each = s.groupSeen

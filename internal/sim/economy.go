@@ -130,6 +130,14 @@ func (s *Sim) initEconomy(m *world.Manifest, opts Options) {
 		}
 		e.burn[f.Carrier] += fuel.Gallons(fuel.Burn(f.Equipment, f.Seats, f.KM))
 	}
+	// The aircraft out of the lines are of the carrier's fleet: it pays
+	// the rent of its spares and of its aircraft in a heavy check. A
+	// carrier with no flight in this world has none.
+	for _, sp := range m.Spares {
+		if tails := e.fleets[sp.Carrier]; tails != nil {
+			tails[sp.Tail] = equipment.New(sp.Carrier, sp.Tail, sp.Equipment, sp.Seats)
+		}
+	}
 	s.econ = e
 	// The carriers that hedge had their hedges in place before the world
 	// began, bought at the price the market expected then.

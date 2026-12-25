@@ -191,7 +191,7 @@ func newNOCDesk(opts Options) *nocDesk {
 // record, because a record's delays would not move for any weather.
 func (s *Sim) nocModel(code string) (*noc.Model, error) {
 	m := s.Manifest
-	md := &noc.Model{World: m, Carrier: code, Day: s.BookingDate, Own: delayFor, Base: map[string]string{}, Now: max(s.minute(), 0)}
+	md := &noc.Model{World: m, Carrier: code, Day: s.BookingDate, Calendar: s.calendarDay(), Own: delayFor, Base: map[string]string{}, Now: max(s.minute(), 0)}
 	if s.Workforce != nil && s.Workforce.Roster(code) != nil {
 		md.Roster = s.Workforce
 	}
@@ -217,7 +217,8 @@ func (s *Sim) nocModel(code string) (*noc.Model, error) {
 		revenue[dayplan.Key(f)] = s.legRevenue(f)
 		// The plays work out again the cancellations that the plan makes:
 		// for crew, and for an aircraft that is at another airport.
-		if fate := s.fate.Of(f); fate.Cancelled && !fate.ForCrew() && !fate.NoAircraft() && !strings.HasPrefix(fate.Reason, "cancelled as recorded") {
+		// A flight that is off is off in each play by the model's calendar.
+		if fate := s.fate.Of(f); fate.Cancelled && !fate.Off && !fate.ForCrew() && !fate.NoAircraft() && !strings.HasPrefix(fate.Reason, "cancelled as recorded") {
 			md.Base[dayplan.Key(f)] = fate.Reason
 		}
 	}
@@ -1440,6 +1441,7 @@ func (s *Sim) newDay() {
 	s.askedTomorrow.Clear()
 	s.saidStays.Clear()
 	s.askedCheck.Clear()
+	s.spareUsed.Clear()
 	s.saidCheck.Clear()
 	s.routedAt.Clear()
 	s.checkPlans.Clear()

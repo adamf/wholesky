@@ -55,6 +55,7 @@ import (
 	"github.com/adamf/wholesky/internal/fleet"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/interline"
+	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/partners"
 	"github.com/adamf/wholesky/internal/revenue"
 	"github.com/adamf/wholesky/internal/rm"
@@ -364,6 +365,12 @@ type Options struct {
 	// before rosters: no named crews, no agreements, no labour. Rosters
 	// for the whole sky take some hundreds of megabytes.
 	NoCrew bool
+	// Calendar has the days of the week and the months count. A flight
+	// then flies on its days (world.Flight.Days), and the travellers of a
+	// day follow its day of the week and its month (internal/market). The
+	// date is the calendar date of the world's day: see Sim.Day. Without
+	// it each flight flies each day, and each day has the same travellers.
+	Calendar bool
 	// NOCAutopilot lets every carrier's operations centre on autopilot
 	// project a forecast disruption and act on the cheapest policy; off,
 	// only seats that run the operations centre by hand are asked.
@@ -608,6 +615,16 @@ type Sim struct {
 	capacity    int // the cabin override every carrier was built with
 	Flights     map[string][]world.Flight
 	BookingDate time.Time
+	// nights is the night rules of the schedule's airports, read when a
+	// seat first asks about a new service: see nightRules.
+	nights     *world.Nights
+	nightsOnce sync.Once
+	// calendar says the days of the week and the months count:
+	// Options.Calendar.
+	calendar bool
+	// spareUsed is the spares that have a flight today, each with the
+	// flight (spares.go).
+	spareUsed sync.Map
 	// Movements counts EvMovement events seen at the GDS: flights whose
 	// departures and arrivals crossed the switch and were recognised.
 	Movements atomic.Int64
@@ -830,7 +847,12 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	}
 	s.initEconomy(m, opts)
 	s.initCommerce(m)
-	s.fate = dayplan.BuildWith(m, opts.day(m), delayFor, dayplan.Options{Staff: staff, MinTurn: minTurn})
+	planOpts := dayplan.Options{Staff: staff, MinTurn: minTurn}
+	if opts.Calendar {
+		s.calendar = true
+		_, planOpts.Calendar = s.Day()
+	}
+	s.fate = dayplan.BuildWith(m, opts.day(m), delayFor, planOpts)
 	s.noc = newNOCDesk(opts)
 	s.Airline = airline.New(opts.DecisionWindow)
 	s.initAudit(opts)
@@ -1669,12 +1691,7 @@ func (s *Sim) fillDay(ctx context.Context) {
 	if s.fill <= 0 || len(s.Tenants) == 0 {
 		return
 	}
-	sub := &world.Manifest{}
-	for code, fs := range s.Flights {
-		if _, ok := s.Tenants[code]; ok {
-			sub.Flights = append(sub.Flights, fs...)
-		}
-	}
+	sub := &world.Manifest{Flights: s.flightsOn(s.calendarDay())}
 	started := time.Now()
 	sink := func(ctx context.Context, carrier string, recs []*pnr.PNR) error {
 		t, ok := s.Tenants[carrier]
@@ -2056,6 +2073,10 @@ func (s *Sim) FlyDay(ctx context.Context) {
 	// and the date on every message. Flying the calendar day instead sent
 	// the airport empty lists.
 	day := s.BookingDate
+	// The carriers' records are read by the kind of the day that is flown.
+	if s.rm != nil {
+		s.rm.SetKind(market.KindOfDay(s.calendarDay()))
+	}
 	// A filled world starts its day with the books loaded: whatever an
 	// earlier run left is purged and the day's bookings written before the
 	// first tick, so the first name lists out are the full ones.
@@ -2209,6 +2230,9 @@ func (s *Sim) aloftAt(day time.Time, pos int) *skyState {
 	for code, t := range s.Tenants {
 		for _, f := range s.Flights[code] {
 			fate := s.fate.Of(f)
+			if fate.Off {
+				continue
+			}
 			depDelay, arrDelay := s.flightDelays(f, day)
 			d, a := f.DepMin+depDelay, f.ArrMin+arrDelay
 			if fate.Cancelled && !s.External(code) {
@@ -2295,9 +2319,15 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 				s.flyFerries(ctx, t, code, day, prev, cur)
 			}
 			for _, f := range s.Flights[code] {
+				fate := s.fate.Of(f)
+				if fate.Off {
+					// The schedule does not have the flight on this day of
+					// the week. It has no ground story, and nothing is
+					// announced.
+					continue
+				}
 				reg := s.reg(f)
 				depDelay, arrDelay := s.flightDelays(f, day)
-				fate := s.fate.Of(f)
 				closed := s.isClosed(f.From, f.To)
 				if d := f.DepMin + depDelay; closed && !external && !fate.Cancelled && d > prev && d <= cur {
 					// A flight that comes due at a closed airport does
@@ -3293,16 +3323,7 @@ var groundEvents = []groundEvent{
 		if aogHash(f.Carrier+f.Number+day.Format("0102"))%150 != 0 {
 			return nil
 		}
-		if !s.askSubstitute(ctx, f) {
-			s.fate.Update(f, func(pf *dayplan.Flight) {
-				pf.Cancelled, pf.Reason, pf.Code = true, "cancelled: aircraft unserviceable", "A"
-			})
-			s.announceCancellation(ctx, t, f, day, "cancelled: aircraft unserviceable")
-			s.askStranded(ctx, s.replan(f))
-			return nil
-		}
-		_, err := t.Substitute(ctx, f, day)
-		return err
+		return s.goneTechnical(ctx, t, f, day)
 	}},
 	{120, "check-in", func(ctx context.Context, s *Sim, t *host.Tenant, f world.Flight, day time.Time) error {
 		return t.CheckIn(ctx, f, day, 120)

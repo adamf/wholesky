@@ -653,6 +653,10 @@ func daysToSunday(d time.Time) int {
 // notFlying reports whether the day has cancelled a flight and said so. A
 // traveller is not offered it, alone or in a connection.
 func (s *Sim) notFlying(f world.Flight) bool {
-	_, announced := s.announced.Load(dayplan.Key(f))
-	return announced
+	if _, announced := s.announced.Load(dayplan.Key(f)); announced {
+		return true
+	}
+	// A flight that the schedule does not have on this day of the week is
+	// not offered.
+	return s.calendar && s.fate.Of(f).Off
 }

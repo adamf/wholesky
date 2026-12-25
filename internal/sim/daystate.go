@@ -572,6 +572,9 @@ func withRecords(day workforce.State, rec *workforce.State) workforce.State {
 // restoreDay reads the files of the day when the world starts, puts the
 // day back, and starts the keeper. It runs after the state file is read.
 func (s *Sim) restoreDay(ctx context.Context) {
+	// The state file has the world's day number. The plan was built before
+	// it was read, and has the calendar date of that day from here.
+	s.syncCalendar()
 	if s.state == nil || s.state.path == "" || s.fate == nil {
 		return
 	}

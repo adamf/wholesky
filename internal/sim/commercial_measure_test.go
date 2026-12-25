@@ -361,7 +361,7 @@ func sellProgrammeDays(ctx context.Context, t *testing.T, s *Sim, codes []string
 		for _, code := range codes {
 			d.found += s.foundOf(code) / float64(len(codes))
 		}
-		plan, err := s.dryDay(ctx, sub, first+int64(k))
+		plan, err := s.dryDay(ctx, sub, first+int64(k), s.calendarDay())
 		if err != nil {
 			t.Fatal(err)
 		}

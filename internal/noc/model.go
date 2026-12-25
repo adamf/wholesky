@@ -37,6 +37,10 @@ type Model struct {
 	World   *world.Manifest
 	Carrier string
 	Day     time.Time
+	// Calendar is the date whose day of the week says which flights of
+	// the schedule fly, as in dayplan.Plan. The zero value has each
+	// flight fly.
+	Calendar time.Time
 	// Now is the minute of the day at which a policy is decided. A flight
 	// that has left by then is not one that a policy cancels.
 	Now int
@@ -312,7 +316,7 @@ func (m *Model) Play(r Realisation, d Decided) Impact {
 	}
 	cells := append(append([]dayplan.Cell(nil), m.Fixed...), r.Cells...)
 	stops := append(append([]dayplan.GroundStop(nil), m.FixedStops...), r.Stops...)
-	opts := dayplan.Options{Weather: cells, GroundStops: stops, Cancel: all}
+	opts := dayplan.Options{Weather: cells, GroundStops: stops, Cancel: all, Calendar: m.Calendar}
 	if len(cells) == 0 {
 		opts.Calm = true
 	}
@@ -360,6 +364,10 @@ func (m *Model) price(plan *dayplan.Plan, roster *workforce.Workforce) Impact {
 	var cancelled []leg
 	for _, f := range m.flights {
 		fate := plan.Of(f)
+		if fate.Off {
+			// The schedule does not have the flight on this day.
+			continue
+		}
 		im.Flights++
 		if fate.Cancelled {
 			im.Cancelled++

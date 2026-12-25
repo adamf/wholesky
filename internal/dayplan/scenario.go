@@ -359,6 +359,26 @@ func (p *Plan) calendar() time.Time {
 	return p.Calendar
 }
 
+// CalendarDay is the date whose day of the week the plan flies, and the
+// zero time for a plan with no calendar.
+func (p *Plan) CalendarDay() time.Time {
+	if p == nil {
+		return time.Time{}
+	}
+	return p.calendar()
+}
+
+// SetCalendar builds the day again from the schedule for another date of
+// the calendar, when the plan is not of that date. It is for a world that
+// learns its day after its plan was built, from its state file. Each
+// aircraft begins where the schedule has it.
+func (p *Plan) SetCalendar(m *world.Manifest, own Own, day time.Time) {
+	if p == nil || day.Equal(p.calendar()) {
+		return
+	}
+	p.rebuild(m, own, nil, nil, day)
+}
+
 // rebuild is Rebuild with each aircraft where starts has it, with the
 // days since its check that checks has, and with the date calendar for
 // its day of the week.

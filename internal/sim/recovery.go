@@ -867,6 +867,15 @@ type aircraftView struct {
 	CheckDays  int           `json:"check_days"`
 	CheckHours int           `json:"check_hours"`
 	Fleet      []tailSignal  `json:"fleet,omitempty"`
+	// Spares is the aircraft that the schedule keeps out of the lines: the
+	// spares at the hub and the aircraft in a heavy check (spares.go).
+	// SparesFree counts those that the desk can give to a flight today,
+	// and HeavyChecks those in a heavy check. HeavyDays is the days that a
+	// heavy check takes.
+	Spares      []spareSignal `json:"spares"`
+	SparesFree  int           `json:"spares_free"`
+	HeavyChecks int           `json:"heavy_checks"`
+	HeavyDays   int           `json:"heavy_days"`
 }
 
 func (s *Sim) tailSignals(code string, pos int) (all, out []tailSignal, stranded int, due []checkSignal) {
@@ -906,7 +915,8 @@ func (w seatWorld) Aircraft(code string) (any, bool) {
 		return nil, false
 	}
 	pos := s.minute()
-	v := aircraftView{Carrier: code, Clock: hhmm(pos), Ferries: s.fate.Ferries(code), CheckDays: dayplan.CheckDays, CheckHours: dayplan.CheckHours}
+	v := aircraftView{Carrier: code, Clock: hhmm(pos), Ferries: s.fate.Ferries(code), CheckDays: dayplan.CheckDays, CheckHours: dayplan.CheckHours, HeavyDays: world.HeavyDays}
+	v.Spares, v.SparesFree, v.HeavyChecks = s.spareSignals(code)
 	v.Fleet, v.OutOfPlace, v.Stranded, v.Checks = s.tailSignals(code, pos)
 	v.Stations = s.fate.Stations(s.Manifest, code)
 	if v.Morning = s.fate.Strays(s.Manifest, code); v.Morning == nil {

@@ -47,8 +47,14 @@ type FlightState struct {
 	// landed, cancelled.
 	DelayMin int    `json:"delay_min"`
 	Status   string `json:"status"`
-	Tail     string `json:"tail,omitempty"`
-	Type     string `json:"type,omitempty"`
+	// Days is the days of the week on which the flight flies, as the
+	// digits 1 for Monday to 7 for Sunday; empty is each day. Off says the
+	// schedule does not have the flight on this day of the week, and
+	// Status is then "off": the flight is not flown, sold or counted.
+	Days string `json:"days,omitempty"`
+	Off  string `json:"off,omitempty"`
+	Tail string `json:"tail,omitempty"`
+	Type string `json:"type,omitempty"`
 	// Operator is the carrier that flies the flight for this one, with
 	// its own aircraft and crews. Empty when the carrier flies it itself.
 	Operator string `json:"operator,omitempty"`
@@ -368,6 +374,10 @@ type Action struct {
 	Tail      string `json:"tail,omitempty"`
 	With      string `json:"with,omitempty"`
 	WithBoard string `json:"with_board,omitempty"`
+	// Days is the days of the week on which a service that is ordered
+	// flies, as the digits 1 for Monday to 7 for Sunday: 13457 is each day
+	// but Tuesday and Saturday. Empty is each day.
+	Days string `json:"days,omitempty"`
 	// Protect, Overbook and Floor are a revenue management strategy: the
 	// lean on the seats held back for higher fares, the lean on the
 	// bookings taken over the seats, and the lowest class sold. A field
@@ -500,7 +510,7 @@ var Actions = []ActionInfo{
 		[]Field{{Name: "policy", Label: "kind", Type: "select", Options: []string{"swap", "cap", "collar"}}, {Name: "count", Label: "per cent of the fuel", Hint: "30", Type: "number"}, {Name: "minutes", Label: "days", Hint: "180", Type: "number", Optional: true}}, false},
 	{"channel", "sales", "Change a channel", "choice, unit, count", "change how the carrier sells. choice is the lever and unit the channel (ota, tmc or agency) where the lever needs one: leave or join a channel, surcharge it by count cents, pay it an override of count hundredths of a percent, webonly (count 1 keeps the lowest fares to the carrier's own site), directfirst (count 1 holds the last seats of each class for its own channels and gives up the full-content deal), fullcontent (count 1 takes the deal back), connect (count 1 offers agencies a direct connection)",
 		[]Field{{Name: "choice", Label: "lever", Type: "select", Options: []string{"leave", "join", "surcharge", "override", "webonly", "directfirst", "fullcontent", "connect"}}, {Name: "unit", Label: "channel", Type: "select", Options: []string{"", "ota", "tmc", "agency"}, Optional: true}, {Name: "count", Label: "amount, or 1 and 0 for on and off", Hint: "1", Type: "number", Optional: true}}, false},
-	{"grow", "network", "Order a new service", "from, to, policy, count", "order a new service: count daily round trips between from and to on the aircraft type that policy names (320, 738, 77W). The lessors' deposits and the price of any slots leave the cash now. The service comes due in 6 weeks, or 3 months at a new station, and a world on one machine starts again at the end of that day and flies it. Ask /carrier/XX/growth first for what it would do",
+	{"grow", "network", "Order a new service", "from, to, policy, count, days", "order a new service: count daily round trips between from and to on the aircraft type that policy names (320, 738, 77W). days is the days of the week on which it flies, as the digits 1 for Monday to 7 for Sunday (13457 is each day but Tuesday and Saturday), and empty is each day. No flight of it is planned in the hours of an airport's night rule: the order is refused when the rules leave no room for it, and the answer says how many round trips fit. The lessors' deposits and the price of any slots leave the cash now. The service comes due in 6 weeks, or 3 months at a new station, and a world on one machine starts again at the end of that day and flies it. Ask /carrier/XX/growth first for what it would do, and /carrier/XX/schedule for the flights of each day of the week",
 		[]Field{{Name: "from", Label: "from", Hint: "ORD"}, {Name: "to", Label: "to", Hint: "AUS"}, {Name: "policy", Label: "aircraft type", Hint: "738"}, {Name: "count", Label: "round trips a day", Hint: "2", Type: "number"}}, true},
 	{"standby", "crew", "Bring in standby crews", "board, count", "bring standby crews in at a crew base for the rest of the day: volunteers on a day off, paid half again to sit reserve",
 		[]Field{{Name: "board", Label: "crew base", Hint: "ORD"}, {Name: "count", Label: "crews", Hint: "2", Type: "number"}}, false},

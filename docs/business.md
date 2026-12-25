@@ -300,6 +300,69 @@ The advance sales use the same model. For each flight the simulator
 draws a pool of travellers and sells to them in the order of their
 booking dates.
 
+### The calendar
+
+A world sells and flies 1 date of the wire, again and again. Its days
+still have a calendar. The world's day number counts from 0, and day 0
+has the date on which the world's economy starts. With `skyd -calendar`,
+which is the default, that date has a day of the week and a month that
+count. Until 25 December 2026 each day had the same travellers.
+
+The Transportation Security Administration of the United States
+publishes the count of passengers at its checkpoints for each day
+(<https://www.tsa.gov/travel/passenger-volumes/2025>). The table of 2025
+has 365 days and 906,735,976 passengers. These are the means of each day
+of the week and of each month, over the mean of all days.
+
+| Day | All travellers | On business | On leisure |
+| --- | --- | --- | --- |
+| Monday | 1.056 | 1.30 | 0.96 |
+| Tuesday | 0.871 | 1.15 | 0.77 |
+| Wednesday | 0.914 | 1.15 | 0.82 |
+| Thursday | 1.065 | 1.30 | 0.98 |
+| Friday | 1.079 | 1.10 | 1.07 |
+| Saturday | 0.916 | 0.40 | 1.11 |
+| Sunday | 1.102 | 0.60 | 1.29 |
+
+| Month | All travellers | On business | On leisure |
+| --- | --- | --- | --- |
+| January | 0.854 | 0.95 | 0.82 |
+| February | 0.900 | 1.00 | 0.86 |
+| March | 1.003 | 1.05 | 0.99 |
+| April | 0.996 | 1.05 | 0.98 |
+| May | 1.031 | 1.08 | 1.01 |
+| June | 1.097 | 1.02 | 1.13 |
+| July | 1.105 | 0.85 | 1.20 |
+| August | 1.043 | 0.85 | 1.12 |
+| September | 0.967 | 1.08 | 0.92 |
+| October | 1.027 | 1.12 | 0.99 |
+| November | 0.963 | 1.05 | 0.93 |
+| December | 1.005 | 0.90 | 1.04 |
+
+- **All travellers** is the count. The rows of the table were read
+  through a tool that reads a page for a model. Their count for each
+  month was checked, and 33 dates were read a second time. Each of the
+  365 rows was not checked by hand.
+- **On business** is the world's number. No public figure for the share
+  of business travel by the day of the week or by the month was read.
+  The quarters of the column follow the trips on business of the
+  residents of Canada in 2023, by all means of transport
+  (<https://www150.statcan.gc.ca/n1/daily-quotidien/230825/t001c-eng.htm>).
+- **On leisure** is what the count leaves, with 27.5 % of travellers on
+  business. Airlines for America has 25 to 30 %
+  (<https://www.airlines.org/dataset/air-travelers-in-america-annual-survey>).
+
+The factor of a date is the factor of its day of the week multiplied by
+the factor of its month (`internal/market/day.go`). A market with 30 %
+of its travellers on business has 0.77 of its travellers on a Tuesday in
+January, and 43 % of them are on business. On a Sunday in July it has
+1.24 of its travellers, and 12 % are on business. The seats sold before
+the day are sold to the travellers of the date. The day's own travellers
+have the mix of the date and the count of each day.
+
+November 2025 has the flight cuts of a government shutdown, so its count
+is probably low. The count is of 1 country and 1 year.
+
 ## Brands
 
 A carrier sells a cabin as a ladder of brands. A brand is the fare of a
@@ -938,6 +1001,16 @@ once in each day of the world. For each departure the carrier keeps a
 record of the flight's booking window. `internal/rm` holds the records,
 and jetway's `inventory.History` reads them.
 
+In a world with a calendar a carrier keeps 2 records of a flight: one of
+the busy days (Monday, Thursday, Friday and Sunday) and one of the quiet
+days (Tuesday, Wednesday and Saturday). A quiet day is a day of the week
+on which the count of travellers is under the mean day. A forecast reads
+the record of the kind of the day that is sold, so the last departure
+that a record has is the last day of that kind. Until 25 December 2026
+it was the day before, whatever its travellers. The memory of a record
+is in departures of its kind: 13.5 busy days are about 24 days of the
+calendar.
+
 - **Time frames.** The booking window has 16 time frames. They are the
   frames of PODS, with 2 boundaries moved so that each advance purchase
   day of the tariff begins a frame.
@@ -1468,6 +1541,16 @@ The projection returns the load factor at maturity, the break-even load
 factor, the first 180 days, the days to pay back the start, and notes on
 each assumption.
 
+**The days and the night rules.** An order can name the days of the week
+on which the service flies (`days`, as the digits 1 for Monday to 7 for
+Sunday). No flight of a new service is planned in the hours of an
+airport's night rule, or in the 60 minutes before a ban begins. The
+aircraft waits for the first minute that is open. A round trip is in the
+schedule only when its flight back leaves before the day ends. The
+projection says how many round trips the day has room for (`fits`), and
+an order for more than the rules leave room for is refused before the
+cash leaves.
+
 **The order.** The action `grow` places the order. The cash to start
 leaves the book at once. The service comes due in 42 days, or in 90
 days at a station that the carrier does not serve. A schedule change in
@@ -1530,8 +1613,16 @@ that takes the `network` department decides for itself.
 - **Empty seats in front.** The limit of a main cabin does not count on
   the seats that the front cabin will have empty, though the airport
   uses them.
-- **Seasons and days of the week.** Each day has the same schedule and
-  the same demand, so a flight's record holds 1 kind of day.
+- **Seasons and days of the week on a recorded day.** A recorded day is
+  1 date, and its schedule and its travellers are of that date. A
+  compiled world has a calendar: see
+  [the calendar](#the-calendar).
+- **A season in the schedule.** A flight has its days of the week, and
+  the same schedule in each month. No carrier adds flights for the
+  summer.
+- **A count of travellers for each country.** The factors of a day are
+  from the checkpoints of the United States in 2025, for each market of
+  the world. The south of the world has its summer in the same months.
 - **Direct sales on several machines.** A sale on the carrier's own
   site is made on the carrier's node only when the machine that takes
   the traveller also runs the carrier. On other machines it goes through

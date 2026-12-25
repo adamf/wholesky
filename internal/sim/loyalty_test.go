@@ -441,7 +441,7 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 	from := s.foundOf(code)
 	var brought []int
 	for k := int64(1); k <= 3; k++ {
-		plan, err := s.dryDay(ctx, sub, s.today()+k)
+		plan, err := s.dryDay(ctx, sub, s.today()+k, s.calendarDay())
 		if err != nil {
 			t.Fatal(err)
 		}

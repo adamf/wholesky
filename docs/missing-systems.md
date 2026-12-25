@@ -248,10 +248,12 @@ Schedules). Each aircraft has a routine check: it flies 4 days between 2
 checks, has its check when it stands 6 hours at a maintenance station of
 its carrier, and does not fly over its limit. The operations desk swaps
 an aircraft that is due with one whose day ends at a station (see
-[noc.md](noc.md#the-checks)). What is missing is the rest of a
-maintenance programme: the heavy checks that remove a tail from the
-rotation for days, defects that are found in service and deferred, and
-unserviceability that depends on the aircraft's history.
+[noc.md](noc.md#the-checks)). A compiled schedule keeps spares and the
+aircraft of a heavy check out of its lines, and the desk gives a spare to
+a flight whose aircraft goes technical. What is missing is the rest of a
+maintenance programme: the work and the cost of a heavy check, defects
+that are found in service and deferred, and unserviceability that depends
+on the aircraft's history.
 
 **Flight planning and dispatch.** The ops desk files a synthetic route.
 In the industry, dispatch computes the route, fuel and alternates from
@@ -423,7 +425,9 @@ order they should be done:
    answers a weak entrant with more flights. A world on one machine
    takes the change overnight: it stops when the day closes and
    starts again with the new flights. A world on several machines takes
-   it at its next start. There are no seasons.
+   it at its next start. A flight has its days of the week, and the
+   travellers of a day follow its day of the week and its month. The
+   schedule is the same in each month.
 5. **Identity.** Anyone can take any free carrier. The token is the only
    protection. There are no accounts and no season. Each carrier has a
    book that keeps its cash and its days, and the book belongs to the
@@ -482,8 +486,8 @@ business model still lacks. The next items, in order, are:
 
 1. Weather systems that close regions outside the United States, with
    the Network Manager's regulations that follow.
-2. Booking curves with seasonality, so a day in August differs from a day
-   in February.
+2. A schedule with seasons. The travellers of a day in August differ
+   from those of a day in February, and the flights do not.
 3. Filling a recorded day to its measured passenger load, which needs the
    books on a database (`-tenant-dsn`) and a faster fill.
 4. Crew regimes other than 14 CFR Parts 117 and 121, starting with EASA

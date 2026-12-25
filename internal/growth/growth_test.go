@@ -206,7 +206,7 @@ func TestScheduleOfAnOrder(t *testing.T) {
 		{Carrier: "F9", Number: "0412", From: "DEN", To: "MCO", DepMin: 6*60 + 30, Tail: "WF9002"},
 	}
 	taken := map[string]bool{"WF9001": true, "WF9002": true, "GF9001": true}
-	got := Schedule("F9", Order{From: "DEN", To: "PHX", Type: "320", Daily: 5, Aircraft: 2}, existing, taken, 970, 115, 40, 180)
+	got := Schedule("F9", Order{From: "DEN", To: "PHX", Type: "320", Daily: 5, Aircraft: 2}, existing, taken, 970, 115, 40, 180, nil)
 	if len(got) != 10 {
 		t.Fatalf("%d flights", len(got))
 	}
@@ -240,8 +240,77 @@ func TestScheduleOfAnOrder(t *testing.T) {
 	// A day has room for so many. One aircraft that leaves at 6.30 on a
 	// seven-hour flight is back at 21.30, and its next departure would be
 	// after ten at night: one round trip, however many were ordered.
-	if long := Schedule("F9", Order{From: "DEN", To: "HNL", Type: "320", Daily: 12, Aircraft: 1}, existing, map[string]bool{}, 5400, 420, 60, 180); len(long) != 2 {
+	if long := Schedule("F9", Order{From: "DEN", To: "HNL", Type: "320", Daily: 12, Aircraft: 1}, existing, map[string]bool{}, 5400, 420, 60, 180, nil); len(long) != 2 {
 		t.Errorf("an aircraft flew %d legs of seven hours in a day", len(long))
+	}
+}
+
+// A new service is planned by the night rules. Frankfurt is closed to a
+// landing from 2000 to 0400 UTC with the room of 60 minutes, and its taxi
+// time in is 9 minutes: a flight of 100 minutes lands in the closed
+// minutes when it leaves from 1109. Santa Ana is closed to a take-off
+// from 0400 to 1600 UTC, and its taxi time out is 11 minutes: a flight
+// can leave its gate at 949. internal/world has the closed minutes.
+func TestANewServiceIsPlannedByTheNightRules(t *testing.T) {
+	nights := world.NewNights([]world.Airport{
+		{IATA: "FRA", TZ: "Europe/Berlin"}, {IATA: "SNA", TZ: "America/Los_Angeles"}, {IATA: "LHR", TZ: "Europe/London"},
+	}, nil)
+	deps := func(fs []world.Flight) []int {
+		var out []int
+		for _, f := range fs {
+			out = append(out, f.DepMin)
+		}
+		return out
+	}
+	same := func(a, b []int) bool {
+		if len(a) != len(b) {
+			return false
+		}
+		for i := range a {
+			if a[i] != b[i] {
+				return false
+			}
+		}
+		return true
+	}
+	for _, c := range []struct {
+		what     string
+		from, to string
+		first    int
+		with     []int
+		without  []int
+	}{
+		// The third flight out would leave at 1160 and land at 1251, in
+		// the closed minutes. The next open minute is 1589, after ten at
+		// night: the day has 2 round trips. With no rule it has 3.
+		{"the evening at Frankfurt", "LHR", "FRA", 600, []int{600, 740, 880, 1020}, []int{600, 740, 880, 1020, 1160, 1300}},
+		// The flight out lands at 1199, the last open minute. The flight
+		// back would take off at 1262, and the next open minute is 1666,
+		// after the day ends: the day has no round trip.
+		{"a flight back that would leave the next day", "LHR", "FRA", 1108, nil, []int{1108, 1248}},
+		// The first flight out waits 49 minutes for the airport to open.
+		{"the morning at Santa Ana", "SNA", "LHR", 900, []int{949, 1089, 1229, 1369}, []int{900, 1040, 1180, 1320}},
+		// Santa Ana is closed to a landing from 0500 to 1600 UTC, and its
+		// taxi time in is 5 minutes. The first flight back would be at its
+		// gate at 340. It waits at the other airport for minute 865, and is
+		// at its gate at 965.
+		{"a flight back that waits for Santa Ana to open", "SNA", "LHR", 100, []int{100, 865, 1005, 1145, 1285, 1425}, []int{100, 240, 380, 520, 660, 800, 940, 1080, 1220, 1360}},
+		// A flight back at minute 1439 leaves in the day. One at 1440 does
+		// not, and its round trip is not flown.
+		{"the last flight back of the day", "LHR", "XXX", 1299, []int{1299, 1439}, []int{1299, 1439}},
+		{"a flight back at the minute that the day ends", "LHR", "XXX", 1300, nil, nil},
+	} {
+		existing := []world.Flight{{Carrier: "ZZ", Number: "0001", From: c.from, To: "XXX", DepMin: c.first}}
+		o := Order{From: c.from, To: c.to, Type: "320", Daily: 6, Aircraft: 1}
+		if got := deps(Schedule("ZZ", o, existing, map[string]bool{}, 800, 100, 40, 180, nights)); !same(got, c.with) {
+			t.Errorf("%s: the flights leave at %v, want %v", c.what, got, c.with)
+		}
+		if got := deps(Schedule("ZZ", o, existing, map[string]bool{}, 800, 100, 40, 180, nil)); !same(got, c.without) {
+			t.Errorf("%s, with no rules: the flights leave at %v, want %v", c.what, got, c.without)
+		}
+		if got := Fits("ZZ", o, existing, 800, 100, 40, 180, nights); got != len(c.with)/2 {
+			t.Errorf("%s: the day has room for %d round trips, want %d", c.what, got, len(c.with)/2)
+		}
 	}
 }
 

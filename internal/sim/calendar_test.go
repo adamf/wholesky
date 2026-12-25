@@ -1,0 +1,369 @@
+package sim
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"math"
+	"net/http"
+	"net/http/httptest"
+	"path/filepath"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/growth"
+	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/market"
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// A carrier's schedule by the day of the week. UA has 4 flights of 160
+// seats that fly each day and 2 that do not fly on Tuesday and Saturday.
+// 26 January 2027 is a Tuesday: 4 flights fly and 2 are off. The week has
+// 6 flights and 960 seats on each day but Tuesday and Saturday, which
+// have 4 and 640. The travellers of the Tuesday are 1.0925 of an ordinary
+// day on business and 0.6256 on leisure, and the day is quiet.
+func TestACarriersScheduleByTheDayOfTheWeek(t *testing.T) {
+	leg := func(n, from, to string, dep int, tail, days string) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: dep + 120, BlockMin: 120, Tail: tail, Equipment: "738", Seats: 160, Days: days}
+	}
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg("0001", "ORD", "BOS", 6*60, "N1", ""), leg("0002", "BOS", "ORD", 9*60, "N1", ""),
+		leg("0003", "ORD", "DEN", 12*60, "N1", "13457"), leg("0004", "DEN", "ORD", 15*60, "N1", "13457"),
+		leg("0005", "ORD", "BOS", 18*60, "N1", ""), leg("0006", "BOS", "ORD", 21*60, "N1", ""),
+	}}
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]}, calendar: true,
+		fate:    dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true, Calendar: tuesday}),
+		Flights: map[string][]world.Flight{"UA": m.Flights}, Airline: airline.New(time.Second)}
+	w := seatWorld{s}
+	v, ok := w.Schedule("ua")
+	if !ok {
+		t.Fatal("UA has no schedule")
+	}
+	got := v.(scheduleView)
+	if !got.Calendar || got.Date != "2027-01-26" || got.Weekday != "Tuesday" || got.Flying != 4 || got.Off != 2 {
+		t.Errorf("the day of the schedule: %+v", got)
+	}
+	for i, d := range got.Week {
+		flights, seats := 6, 960
+		if i == 1 || i == 5 {
+			flights, seats = 4, 640
+		}
+		if d.Flights != flights || d.Seats != seats || d.Day != weekdayNames[i] || d.Digit != string(rune('1'+i)) {
+			t.Errorf("%s: %+v, want %d flights and %d seats", weekdayNames[i], d, flights, seats)
+		}
+	}
+	if len(got.Services) != 2 || got.Services[0].From != "DEN" || got.Services[0].Days != "13457" || strings.Join(got.Services[1].Flights, ",") != "UA0003" || got.ServicesMore != 0 {
+		t.Errorf("the services that do not fly each day: %+v", got.Services)
+	}
+	if got.Demand == nil || math.Abs(got.Demand.Business-1.0925) > 0.001 || math.Abs(got.Demand.Leisure-0.6256) > 0.001 || got.Demand.Kind != market.Quiet {
+		t.Errorf("the travellers of the Tuesday: %+v", got.Demand)
+	}
+	// A flight that is off has the status off at each minute of the day, is
+	// not offered, and is not in the day's fill.
+	off, on := m.Flights[2], m.Flights[0]
+	for _, pos := range []float64{0, 12 * 60, 23 * 60} {
+		if st := w.flightStatus(off, s.fate.Of(off), pos); st != "off" {
+			t.Errorf("UA3 at minute %.0f has the status %q", pos, st)
+		}
+	}
+	if st := w.flightStatus(on, s.fate.Of(on), 0); st != "scheduled" {
+		t.Errorf("UA1 at midnight has the status %q", st)
+	}
+	if !s.notFlying(off) || s.notFlying(on) {
+		t.Errorf("UA3 is offered: %v; UA1 is not offered: %v", !s.notFlying(off), s.notFlying(on))
+	}
+	s.Tenants = map[string]*host.Tenant{"UA": nil}
+	if n := len(s.flightsOn(s.calendarDay())); n != 4 {
+		t.Errorf("the fill of the Tuesday has %d flights, want 4", n)
+	}
+	if n := len(s.flightsOn(tuesday.AddDate(0, 0, 1))); n != 6 {
+		t.Errorf("the fill of a Wednesday has %d flights, want 6", n)
+	}
+	if n := len(s.flightsOn(time.Time{})); n != 6 {
+		t.Errorf("the fill of a day with no calendar has %d flights, want 6", n)
+	}
+	// The route of the world's server has the view.
+	srv := &airline.Server{Reg: s.Airline, World: &lobbyCache{inner: w}}
+	mux := http.NewServeMux()
+	srv.Routes(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/carrier/UA/schedule", nil))
+	var body struct {
+		Weekday string `json:"weekday"`
+		Off     int    `json:"off_today"`
+		Week    []struct {
+			Flights int `json:"flights"`
+		} `json:"week"`
+		Demand struct {
+			Kind string `json:"kind_of_day"`
+		} `json:"demand"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != 200 || body.Weekday != "Tuesday" || body.Off != 2 || len(body.Week) != 7 || body.Week[1].Flights != 4 || body.Demand.Kind != "quiet" {
+		t.Errorf("GET /carrier/UA/schedule: %d %s (%v)", rec.Code, rec.Body.String(), err)
+	}
+
+	// In a world whose calendar does not count, the plan has no date and
+	// each flight flies.
+	plain := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: s.carriers,
+		fate: dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true}), Flights: s.Flights, Airline: airline.New(time.Second)}
+	pv, _ := seatWorld{plain}.Schedule("UA")
+	if p := pv.(scheduleView); p.Calendar || p.Date != "" || p.Flying != 6 || p.Off != 0 || p.Demand != nil || !strings.HasPrefix(p.Note, "This world flies each flight on each day") {
+		t.Errorf("the schedule of a world with no calendar: %+v", p)
+	}
+	if plain.notFlying(off) || !plain.calendarDay().IsZero() {
+		t.Error("a world with no calendar has a flight that is off")
+	}
+}
+
+// A world with a calendar flies a flight on its days. The world starts on
+// Tuesday 26 January 2027. A flight that does not fly on a Tuesday is on
+// the board with the status off, the scorecard does not count it, a lever
+// on it is refused, and the day's loop announces no cancellation of it.
+// The next day is a Wednesday, and the flight flies. A carrier orders a
+// service for Monday, Wednesday and Friday, and each flight of the service
+// has those days.
+func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	m := smallWorld(t)
+	s, err := Boot(ctx, m, Options{Log: log, AllowPrivatePeers: true, StateFile: path, LinkSecret: "keep", Calendar: true, EconomyStart: tuesday})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	w := seatWorld{s}
+	if got := s.calendarDay(); !got.Equal(tuesday) {
+		t.Fatalf("the world flies %s, want Tuesday 26 January 2027", got.Format("Monday 2 January 2006"))
+	}
+	// The first flight of the schedule that does not fly on a Tuesday, and
+	// the count of its carrier's flights that do.
+	var off world.Flight
+	for _, f := range m.Flights {
+		if _, runs := s.Tenants[f.Carrier]; runs && f.Days == "13457" {
+			off = f
+			break
+		}
+	}
+	if off.Carrier == "" {
+		t.Fatal("the small world has no flight of the days 13457")
+	}
+	code, flying, quiet := off.Carrier, 0, 0
+	for _, f := range s.Flights[code] {
+		if f.Days == "" {
+			flying++
+		} else {
+			quiet++
+		}
+	}
+	board := map[string]airline.FlightState{}
+	for _, st := range w.Flights(code) {
+		board[st.Flight+"/"+st.From] = st
+	}
+	st := board[off.Carrier+off.Number+"/"+off.From]
+	if st.Status != "off" || st.Off != "not flown on a Tuesday" || st.Days != "13457" || st.Cancelled != "" || st.Booked != 0 {
+		t.Errorf("the board has the flight as %+v", st)
+	}
+	offs := 0
+	for _, b := range board {
+		if b.Status == "off" {
+			offs++
+		}
+	}
+	if offs != quiet || len(board) != flying+quiet {
+		t.Errorf("the board has %d flights off of %d, want %d of %d", offs, len(board), quiet, flying+quiet)
+	}
+	if sc := w.scoreAt(code, 12*60); sc.Flights != flying || sc.Cancelled != 0 {
+		t.Errorf("the scorecard counts %d flights and %d cancelled, want %d and 0", sc.Flights, sc.Cancelled, flying)
+	}
+	if _, err := w.Act(ctx, code, airline.Action{Kind: "cancel", Flight: off.Carrier + off.Number, Board: off.From}); err == nil || !strings.Contains(err.Error(), "not flown on a Tuesday") || !strings.Contains(err.Error(), "13457") {
+		t.Errorf("a cancellation of a flight that is off: %v", err)
+	}
+	// The day's loop passes over it at the minute at which the
+	// cancellation of a cancelled flight is announced.
+	at := off.DepMin - cancelledBefore
+	s.clock.Sync(time.Now(), float64(at), 0)
+	s.flyFlights(ctx, s.BookingDate, at-1, at, s.aloftAt(s.BookingDate, at-1))
+	time.Sleep(300 * time.Millisecond)
+	if _, said := s.announced.Load(dayplan.Key(off)); said {
+		t.Error("the world announced the cancellation of a flight that is off")
+	}
+	for _, e := range s.Airline.Tape(code) {
+		if e.Kind == "incident" && strings.Contains(e.Text, strings.TrimLeft(off.Number, "0")+" "+off.From+"-"+off.To+" cancelled") {
+			t.Errorf("the tape has %q", e.Text)
+		}
+	}
+
+	// An order for some days.
+	var from, to string
+	for _, f := range s.Flights[code] {
+		if f.From == s.carriers[code].Hub && f.KM > 300 {
+			from, to = f.From, f.To
+			break
+		}
+	}
+	if _, err := w.Act(ctx, code, airline.Action{Kind: "grow", From: from, To: to, Policy: "320", Count: 1, Days: "1-5"}); err == nil || !strings.Contains(err.Error(), "digits 1 for Monday to 7 for Sunday") {
+		t.Errorf("an order with the days 1-5: %v", err)
+	}
+	said, err := w.Act(ctx, code, airline.Action{Kind: "grow", From: from, To: to, Policy: "320", Count: 1, Days: "5 3 1"})
+	if err != nil {
+		t.Fatalf("the order %s-%s: %v", from, to, err)
+	}
+	var o growth.Order
+	s.withBook(code, func(b *growth.Book) { o = b.Orders[0] })
+	if o.Days != "135" || !strings.Contains(said, "on Monday, Wednesday, Friday") {
+		t.Errorf("the order has the days %q and the answer is %q", o.Days, said)
+	}
+	state := s.snapshot()
+	state.Economy.Day = int64(o.Due)
+	raw, _ := json.Marshal(state)
+	m2 := smallWorld(t)
+	before := len(m2.Flights)
+	if n := GrowManifest(m2, raw); n != 2 {
+		t.Fatalf("%d flights added for 1 round trip", n)
+	}
+	for _, f := range m2.Flights[before:] {
+		if f.Days != "135" {
+			t.Errorf("%s%s of the service has the days %q, want 135", f.Carrier, f.Number, f.Days)
+		}
+	}
+
+	// The next day is a Wednesday.
+	s.newDay()
+	if got := s.calendarDay(); got.Weekday() != time.Wednesday {
+		t.Fatalf("after midnight the world flies a %s", got.Weekday())
+	}
+	if fate := s.fate.Of(off); fate.Off || fate.Cancelled {
+		t.Errorf("on the Wednesday the flight has the fate %+v", fate)
+	}
+	if sc := w.scoreAt(code, 0); sc.Flights != flying+quiet {
+		t.Errorf("on the Wednesday the scorecard counts %d flights, want %d", sc.Flights, flying+quiet)
+	}
+}
+
+// A world with no calendar flies each flight on each day, and refuses an
+// order with days: nothing would fly them.
+func TestAWorldWithNoCalendarFliesEachFlight(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	m := smallWorld(t)
+	s, err := Boot(ctx, m, Options{Log: log, AllowPrivatePeers: true, LinkSecret: "keep", EconomyStart: time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	w := seatWorld{s}
+	quiet := 0
+	for code := range s.Tenants {
+		for _, f := range s.Flights[code] {
+			if f.Days != "" {
+				quiet++
+			}
+			if fate := s.fate.Of(f); fate.Off {
+				t.Fatalf("%s%s is off in a world with no calendar", f.Carrier, f.Number)
+			}
+		}
+		if _, err := w.Act(ctx, code, airline.Action{Kind: "grow", From: s.carriers[code].Hub, To: "LHR", Policy: "320", Count: 1, Days: "135"}); err == nil || !strings.Contains(err.Error(), "its calendar does not count") {
+			t.Errorf("%s ordered a service with days: %v", code, err)
+		}
+	}
+	if quiet == 0 {
+		t.Fatal("the small world has no flight with days")
+	}
+	if !s.calendarDay().IsZero() || !s.fate.CalendarDay().IsZero() {
+		t.Error("a world with no calendar has a date")
+	}
+}
+
+// The seats that are sold before a day are sold to the travellers of its
+// date, and a carrier's records are of the kind of that day. The world
+// starts on Tuesday 26 January 2027. On that date a market with 3
+// travellers in 10 on business has 0.7657 of its travellers, and 0.4281
+// of them are on business. A long market has 2 in 10 on business: 0.2 x
+// 1.0925 + 0.8 x 0.6256 = 0.7190 of its travellers, and 0.3039 of them on
+// business. The Tuesday is a quiet day. A day with no date has the
+// travellers of an ordinary day and no kind. The carrier's fleet has its
+// aircraft out of the lines, and pays their rent.
+func TestTheFillSellsToTheTravellersOfTheDate(t *testing.T) {
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	m := smallWorld(t)
+	s, err := Boot(ctx, m, Options{Log: log, AllowPrivatePeers: true, LinkSecret: "keep", Calendar: true, EconomyStart: tuesday, Fill: 0.8, FillSeed: 3})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	if s.rm == nil {
+		t.Fatal("a world with a fill has no revenue management records")
+	}
+	checked := map[float64]bool{}
+	for code := range s.Tenants {
+		for _, f := range s.Flights[code] {
+			business := s.mixFor(f.From, f.To, f.KM).Business
+			if checked[business] {
+				continue
+			}
+			checked[business] = true
+			volume := business*1.0925 + (1-business)*0.6256
+			share := business * 1.0925 / volume
+			on := s.fillOptionsOn(0, tuesday)
+			if got := on.Share(f) / s.shareOf(f); math.Abs(got-volume) > 0.0005 {
+				t.Errorf("%s-%s, %.2f on business: the Tuesday has %.4f of its travellers, want %.4f", f.From, f.To, business, got, volume)
+			}
+			if got := on.Mix(f.From, f.To, f.KM).Business; math.Abs(got-share) > 0.0005 {
+				t.Errorf("%s-%s: %.4f of the travellers of the Tuesday are on business, want %.4f", f.From, f.To, got, share)
+			}
+			if s.rm.Kind() != market.Quiet {
+				t.Errorf("the records of the Tuesday are of the kind %q", s.rm.Kind())
+			}
+			plain := s.fillOptionsOn(0, time.Time{})
+			if got := plain.Share(f); got != s.shareOf(f) || plain.Mix(f.From, f.To, f.KM).Business != business || s.rm.Kind() != "" {
+				t.Errorf("%s-%s on a day with no date: share %.4f of %.4f, kind %q", f.From, f.To, got, s.shareOf(f), s.rm.Kind())
+			}
+			if s.fillOptionsOn(0, tuesday.AddDate(0, 0, 2)); s.rm.Kind() != market.Busy {
+				t.Errorf("the records of a Thursday are of the kind %q", s.rm.Kind())
+			}
+		}
+	}
+	if !checked[0.30] || len(checked) < 1 {
+		t.Errorf("the markets of the test have these shares on business: %v", checked)
+	}
+	// The options of the day that the world flies are of its date.
+	if s.fillOptions(0); s.rm.Kind() != market.Quiet {
+		t.Errorf("the day that the world flies is of the kind %q, want quiet", s.rm.Kind())
+	}
+	// The fleet: the aircraft of the lines and those out of them.
+	for code := range s.Tenants {
+		lines := map[string]bool{}
+		for _, f := range s.Flights[code] {
+			lines[f.Tail] = true
+		}
+		out := 0
+		for _, sp := range m.Spares {
+			if sp.Carrier == code {
+				out++
+				if _, has := s.econ.fleets[code][sp.Tail]; !has {
+					t.Errorf("%s is not in the fleet of %s", sp.Tail, code)
+				}
+			}
+		}
+		if got := len(s.econ.fleets[code]); got != len(lines)+out {
+			t.Errorf("%s has %d aircraft in its fleet, want %d of the lines and %d out of them", code, got, len(lines), out)
+		}
+	}
+	if len(m.Spares) == 0 {
+		t.Fatal("the small world has no aircraft out of the lines")
+	}
+}

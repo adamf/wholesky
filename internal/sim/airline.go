@@ -140,6 +140,9 @@ func (s *Sim) scores() map[string]airline.Scorecard {
 
 // flightStatus is where a flight is in its day.
 func (w seatWorld) flightStatus(f world.Flight, fate dayplan.Flight, pos float64) string {
+	if fate.Off {
+		return statusOff
+	}
 	t := w.s.Tenants[f.Carrier]
 	if t != nil && !w.s.External(f.Carrier) && t.Cancelled(f, w.s.BookingDate) {
 		return "cancelled"
@@ -212,6 +215,10 @@ func (w seatWorld) inInventory(f world.Flight) (sold, seats int, ok bool) {
 	return sold, seats, true
 }
 
+// statusOff is the status of a flight that the schedule does not have on
+// the day of the week.
+const statusOff = "off"
+
 // Flights implements airline.World.
 func (w seatWorld) Flights(carrier string) []airline.FlightState {
 	code := strings.ToUpper(carrier)
@@ -269,7 +276,10 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 				}
 			}
 		}
-		if fate.Cancelled {
+		st.Days = f.Days
+		if fate.Off {
+			st.Off = fate.Reason
+		} else if fate.Cancelled {
 			st.Cancelled = fate.Reason
 		} else if re := w.s.reinstatedOf(f); re != nil {
 			st.Reinstated = fmt.Sprintf("cancelled and put back at %s: %d passengers stayed on it, %d were moved and stay on their new flights", hhmm(re.at), re.staying, re.moved)
@@ -336,6 +346,11 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 	var sold int64
 	for _, f := range w.s.Flights[code] {
 		fate := w.s.fate.Of(f)
+		if fate.Off {
+			// The schedule does not have the flight on this day: it has
+			// no seats, no fares and no costs.
+			continue
+		}
 		sc.Flights++
 		booked, seats := w.booked(f)
 		// regional says another carrier flies the flight for this one.
@@ -813,7 +828,7 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		return s.setChannel(code, a.Choice, a.Unit, a.Count)
 	}
 	if a.Kind == "grow" {
-		return s.order(code, a.From, a.To, a.Policy, a.Count)
+		return s.order(code, a.From, a.To, a.Policy, a.Count, a.Days)
 	}
 	if a.Kind == "hedge" {
 		return s.hedge(code, fuel.Kind(strings.ToLower(a.Policy)), a.Count, a.Minutes)
@@ -833,6 +848,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		return "", fmt.Errorf("no departure %s from %s today", a.Flight, a.Board)
 	}
 	fate := s.fate.Of(f)
+	if fate.Off {
+		return "", fmt.Errorf("%s from %s is %s: its days are %s (1 is Monday, 7 is Sunday)", a.Flight, a.Board, fate.Reason, f.Days)
+	}
 	pos, _ := w.Clock()
 	switch a.Kind {
 	case "cancel":
@@ -1105,16 +1123,57 @@ func (s *Sim) askRetime(ctx context.Context, f world.Flight, dep, arr int) bool 
 	return choice == "announce"
 }
 
-func (s *Sim) askSubstitute(ctx context.Context, f world.Flight) bool {
+// The choices for a flight whose aircraft has gone technical.
+const (
+	technicalSpare      = "spare"
+	technicalSubstitute = "substitute"
+	technicalCancel     = "cancel"
+)
+
+// askTechnical asks what becomes of a flight whose aircraft has gone
+// technical. spare is a spare of the flight's type that stands at its
+// airport, or "". With a spare the desk's own choice is the spare, and
+// the flight keeps its cabin. With none it is a smaller aircraft, as
+// before the world had spares.
+func (s *Sim) askTechnical(ctx context.Context, f world.Flight, spare string) string {
+	byDefault := technicalSubstitute
+	if spare != "" {
+		byDefault = technicalSpare
+	}
 	if s.Airline == nil {
-		return true
+		return byDefault
 	}
 	s.Airline.Emit(f.Carrier, "incident", fmt.Sprintf("%s%s %s-%s: aircraft unserviceable after check-in opened", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To), nil)
-	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
-		Title:   fmt.Sprintf("%s%s %s-%s has gone technical", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To),
-		Detail:  "The aircraft became unserviceable after check-in opened. Substitute: a smaller type takes the flight, the cabin is re-seated, some passengers may be denied boarding, and distribution receives an ASM EQT. Cancel: every passenger is reprotected.",
-		Options: []airline.Option{{Key: "substitute", Label: "substitute a smaller aircraft"}, {Key: "cancel", Label: "cancel the flight", Cost: costPerCancelledPax * int64(f.Seats) / 2}}, Default: "substitute"})
-	return choice == "substitute"
+	detail := "The aircraft became unserviceable after check-in opened. Substitute: a smaller type takes the flight, the cabin is re-seated, some passengers may be denied boarding, and distribution receives an ASM EQT. Cancel: every passenger is reprotected."
+	opts := []airline.Option{{Key: technicalSubstitute, Label: "substitute a smaller aircraft"}, {Key: technicalCancel, Label: "cancel the flight", Cost: costPerCancelledPax * int64(f.Seats) / 2}}
+	if spare != "" {
+		detail = fmt.Sprintf("The aircraft became unserviceable after check-in opened. Spare: %s, a spare %s, stands at %s and takes the flight. The cabin stays, and the spare has no other flight today. ", spare, f.Equipment, f.From) + strings.TrimPrefix(detail, "The aircraft became unserviceable after check-in opened. ")
+		opts = append([]airline.Option{{Key: technicalSpare, Label: "take the spare " + spare}}, opts...)
+	}
+	return s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
+		Title:  fmt.Sprintf("%s%s %s-%s has gone technical", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To),
+		Detail: detail, Options: opts, Default: byDefault})
+}
+
+// goneTechnical is what the world does with a flight whose aircraft has
+// gone technical after check-in opened: a spare takes it, a smaller
+// aircraft takes it, or it is cancelled.
+func (s *Sim) goneTechnical(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time) error {
+	spare := s.spareAt(f)
+	choice := s.askTechnical(ctx, f, spare)
+	if choice == technicalSpare && spare != "" && s.takeSpare(spare, f) {
+		return nil
+	}
+	if choice == technicalCancel {
+		s.fate.Update(f, func(pf *dayplan.Flight) {
+			pf.Cancelled, pf.Reason, pf.Code = true, "cancelled: aircraft unserviceable", "A"
+		})
+		s.announceCancellation(ctx, t, f, day, "cancelled: aircraft unserviceable")
+		s.askStranded(ctx, s.replan(f))
+		return nil
+	}
+	_, err := t.Substitute(ctx, f, day)
+	return err
 }
 
 func (s *Sim) askCrew(ctx context.Context, f world.Flight, fate dayplan.Flight) {
@@ -1452,6 +1511,13 @@ func (c *lobbyCache) Turn(code, flight, board string) (any, bool) {
 func (c *lobbyCache) Finance(code string) (any, bool) {
 	if g, ok := c.inner.(airline.Growth); ok {
 		return g.Finance(code)
+	}
+	return nil, false
+}
+
+func (c *lobbyCache) Schedule(code string) (any, bool) {
+	if g, ok := c.inner.(airline.Growth); ok {
+		return g.Schedule(code)
 	}
 	return nil, false
 }

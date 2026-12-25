@@ -87,6 +87,8 @@ type Economics interface {
 type Growth interface {
 	Finance(carrier string) (any, bool)
 	Growth(carrier, from, to, aircraft string, daily int) (any, error)
+	// Schedule is the carrier's schedule by the day of the week.
+	Schedule(carrier string) (any, bool)
 }
 
 // RevenueDesk is what a world with revenue management shows a carrier's
@@ -213,6 +215,24 @@ func (s *Server) finance(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, v)
 }
 
+func (s *Server) schedule(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	code := strings.ToUpper(r.PathValue("carrier"))
+	g, ok := s.view().(Growth)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("this world keeps no economy"))
+		return
+	}
+	v, ok := g.Schedule(code)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("no schedule for %s here", code))
+		return
+	}
+	writeJSON(w, v)
+}
+
 func (s *Server) growth(w http.ResponseWriter, r *http.Request) {
 	if s.forwarded(w, r) {
 		return
@@ -294,6 +314,7 @@ func (s *Server) operationsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /carrier/{carrier}/turn", s.turn)
 	mux.HandleFunc("GET /carrier/{carrier}/finance", s.finance)
 	mux.HandleFunc("GET /carrier/{carrier}/growth", s.growth)
+	mux.HandleFunc("GET /carrier/{carrier}/schedule", s.schedule)
 	mux.HandleFunc("GET /carrier/{carrier}/reaccom", s.reaccommodation)
 }
 

@@ -30,7 +30,7 @@ func TestAnOrderForACarrierWithNoFlightNumberLeft(t *testing.T) {
 		t.Helper()
 		done := make(chan []world.Flight, 1)
 		go func() {
-			done <- Schedule("ZZ", Order{From: "AAA", To: "CCC", Type: "320", Daily: 3, Aircraft: 1}, ex, map[string]bool{}, 800, 90, 40, 180)
+			done <- Schedule("ZZ", Order{From: "AAA", To: "CCC", Type: "320", Daily: 3, Aircraft: 1}, ex, map[string]bool{}, 800, 90, 40, 180, nil)
 		}()
 		select {
 		case fs := <-done:

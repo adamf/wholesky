@@ -169,7 +169,9 @@ func (s *Sim) mixFor(o, d string, km int) market.Mix {
 // travellerFor draws the traveller for a market.
 func (s *Sim) travellerFor(rng *rand.Rand, o, d string, km int) (market.Traveller, int64) {
 	base := s.baseFare(o, d, km)
-	t := market.Draw(rng, base, s.mixFor(o, d, km))
+	// The travellers of the day have the share on business of its date.
+	mix, _ := s.mixFor(o, d, km).OnDay(s.calendarDay())
+	t := market.Draw(rng, base, mix)
 	t.Join(rng, s.commerce.home[o], base)
 	if s.loyal.Load() && t.Loyal != "" {
 		// In a world with programmes the member has a number, and the

@@ -282,10 +282,15 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 	planNights(flights, rots, NewNights(apts, flights))
 	assignTails(flights, planDays(flights, rots))
 
+	hubs := make(map[string]string, len(carriers))
+	for _, c := range carriers {
+		hubs[c.Designator] = c.Hub
+	}
 	m := &Manifest{
 		Seed: opts.Seed, Scale: opts.Scale,
 		Region:   strings.Join(opts.Countries, ","),
 		Airports: apts, Carriers: carriers, Flights: flights,
+		Spares: planSpares(flights, hubs),
 	}
 	return m, nil
 }

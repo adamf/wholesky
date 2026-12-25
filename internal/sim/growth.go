@@ -346,8 +346,66 @@ func (w seatWorld) Growth(carrier, from, to, typ string, daily int) (any, error)
 	out := growth.Project(p, m, c)
 	lead := w.s.leadFor(p.Carrier, p.From, p.To)
 	out.Notes = append(out.Notes, fmt.Sprintf("Ordered today it comes due in %d days and is flown from the next start of the world after that.", lead))
+	// The round trips that the day has room for, with the night rules of
+	// the 2 airports and with none.
+	fits, free := w.s.fits(p, out.Aircraft)
+	rules := []string{}
+	for _, ap := range []string{p.From, p.To} {
+		if text := nightRuleText(ap); text != "" {
+			rules = append(rules, text)
+		}
+	}
+	if fits < free {
+		out.Notes = append(out.Notes, fmt.Sprintf("The night rules leave room for %d round trips a day, and the day has room for %d with no rule. An order for more than %d is refused.", fits, free, fits))
+	}
 	return map[string]any{"service": map[string]any{"carrier": p.Carrier, "from": p.From, "to": p.To, "km": p.KM, "type": p.Aircraft.IATA, "aircraft_name": p.Aircraft.Name,
-		"seats": p.Aircraft.Seats, "daily": p.Daily, "block_min": p.BlockMin, "turn_min": p.TurnMin}, "market": m, "projection": out}, nil
+		"seats": p.Aircraft.Seats, "daily": p.Daily, "block_min": p.BlockMin, "turn_min": p.TurnMin,
+		"fits": fits, "night_rules": rules, "night_room_min": world.NightRoom}, "market": m, "projection": out}, nil
+}
+
+// daysText is the days of a service in words.
+func daysText(days string) string {
+	if days == "" {
+		return "on each day of the week"
+	}
+	names := []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"}
+	var on []string
+	for _, d := range days {
+		on = append(on, names[d-'1'])
+	}
+	return "on " + strings.Join(on, ", ")
+}
+
+// nightRules is the night rules of the schedule's airports, as the
+// compiler plans by them.
+func (s *Sim) nightRules() *world.Nights {
+	s.nightsOnce.Do(func() { s.nights = world.NewNights(s.Manifest.Airports, s.Manifest.Flights) })
+	return s.nights
+}
+
+// fits is the round trips a day that the day has room for, of those that
+// a proposal asks for, on a count of aircraft: with the night rules of
+// its 2 airports, and with no rule.
+func (s *Sim) fits(p growth.Proposal, aircraft int) (withRules, withNone int) {
+	o := growth.Order{From: p.From, To: p.To, Type: p.Aircraft.IATA, Daily: p.Daily, Aircraft: aircraft}
+	fl := s.Flights[p.Carrier]
+	return growth.Fits(p.Carrier, o, fl, p.KM, p.BlockMin, p.TurnMin, p.Aircraft.Seats, s.nightRules()),
+		growth.Fits(p.Carrier, o, fl, p.KM, p.BlockMin, p.TurnMin, p.Aircraft.Seats, nil)
+}
+
+// nightRuleText is an airport's night rule in words, or "" for an airport
+// with none. The hours are of the airport's own clock.
+func nightRuleText(iata string) string {
+	r, ok := airport.CurfewOf(iata)
+	if !ok {
+		return ""
+	}
+	hhmm := func(min int) string { return fmt.Sprintf("%02d%02d", min/60, min%60) }
+	text := fmt.Sprintf("%s has no take-off from %s to %s", iata, hhmm(r.DepFrom), hhmm(r.DepTo))
+	if r.ArrFrom != r.ArrTo {
+		text += fmt.Sprintf(" and no landing from %s to %s", hhmm(r.ArrFrom), hhmm(r.ArrTo))
+	}
+	return text + fmt.Sprintf(", by its own clock. The schedule leaves %d minutes before a ban begins.", world.NightRoom)
 }
 
 // leadFor is the days from an order to its flying.
@@ -427,12 +485,28 @@ func (s *Sim) proposal(carrier, from, to, typ string, daily int) (growth.Proposa
 
 // order places a service on a carrier's book: the cash to start it goes
 // out now and the service comes due after its lead time.
-func (s *Sim) order(carrier, from, to, typ string, daily int) (string, error) {
-	return s.orderFor(carrier, from, to, typ, daily, "")
+//
+// days is the days of the week on which the service flies, as a seat
+// wrote them: see world.CleanDays. Empty is each day.
+func (s *Sim) order(carrier, from, to, typ string, daily int, days string) (string, error) {
+	days, err := world.CleanDays(days)
+	if err != nil {
+		return "", err
+	}
+	if days != "" && !s.calendar {
+		return "", fmt.Errorf("this world flies each flight on each day: its calendar does not count. Order the service with no days")
+	}
+	return s.orderOn(carrier, from, to, typ, daily, "", days)
 }
 
-// orderFor is order, for a service that answers a rival's order.
+// orderFor is order, for a service that answers a rival's order. It flies
+// each day.
 func (s *Sim) orderFor(carrier, from, to, typ string, daily int, answers string) (string, error) {
+	return s.orderOn(carrier, from, to, typ, daily, answers, "")
+}
+
+// orderOn places an order with its days, which are clean.
+func (s *Sim) orderOn(carrier, from, to, typ string, daily int, answers, days string) (string, error) {
 	p, m, c, err := s.proposal(carrier, from, to, typ, daily)
 	if err != nil {
 		return "", err
@@ -441,9 +515,16 @@ func (s *Sim) orderFor(carrier, from, to, typ string, daily int, answers string)
 	if answers != "" && !proj.Covers() {
 		return "", fmt.Errorf("%d more a day %s-%s would earn %d dollars a day and cost %d to fly", daily, p.From, p.To, proj.Revenue/100, (proj.Cost-proj.Lines["aircraft rent"])/100)
 	}
+	// No flight of a new service is planned in the hours of a night rule.
+	// An order that the rules leave no room for is refused before the cash
+	// leaves, and the answer says how many round trips the day has.
+	if fits, free := s.fits(p, proj.Aircraft); fits < free {
+		return "", fmt.Errorf("the night rules leave room for %d round trips a day %s-%s on %d aircraft, and the order is for %d: %s Order %d or fewer",
+			fits, p.From, p.To, proj.Aircraft, daily, strings.TrimSpace(nightRuleText(p.From)+" "+nightRuleText(p.To)), fits)
+	}
 	day := int(s.econ.day.Load())
 	o := growth.Order{From: p.From, To: p.To, Type: p.Aircraft.IATA, Age: 8, Daily: daily, Aircraft: proj.Aircraft,
-		Placed: day, Due: day + s.leadFor(p.Carrier, p.From, p.To), Paid: proj.Start, Answers: answers}
+		Placed: day, Due: day + s.leadFor(p.Carrier, p.From, p.To), Paid: proj.Start, Answers: answers, Days: days}
 	var cash int64
 	s.withBook(p.Carrier, func(b *growth.Book) {
 		o.ID = fmt.Sprintf("%s-%d-%d", p.Carrier, day, len(b.Orders)+1)
@@ -454,8 +535,8 @@ func (s *Sim) orderFor(carrier, from, to, typ string, daily int, answers string)
 		return "", err
 	}
 	s.saveState()
-	return fmt.Sprintf("ordered %s: %d daily %s-%s on %d %s, %d dollars paid to start, due on day %d; cash now %d dollars. A world on one machine starts again at the end of that day and flies it; a world on several flies it from its next start.",
-		o.ID, daily, o.From, o.To, o.Aircraft, p.Aircraft.Name, o.Paid/100, o.Due, cash/100), nil
+	return fmt.Sprintf("ordered %s: %d daily %s-%s on %d %s, %s, %d dollars paid to start, due on day %d; cash now %d dollars. A world on one machine starts again at the end of that day and flies it; a world on several flies it from its next start.",
+		o.ID, daily, o.From, o.To, o.Aircraft, p.Aircraft.Name, daysText(o.Days), o.Paid/100, o.Due, cash/100), nil
 }
 
 // GrowManifest adds to a world's schedule the services its carriers
@@ -507,6 +588,9 @@ func GrowManifest(m *world.Manifest, state []byte) int {
 		codes = append(codes, code)
 	}
 	sort.Strings(codes)
+	// A new service is planned by the night rules of its airports, as the
+	// compiler plans the schedule.
+	nights := world.NewNights(m.Airports, m.Flights)
 	added := 0
 	for _, code := range codes {
 		for _, o := range books[code].Orders {
@@ -518,7 +602,7 @@ func GrowManifest(m *world.Manifest, state []byte) int {
 			}
 			km := int(world.Haversine(from.Lat, from.Lon, to.Lat, to.Lon))
 			model := equipment.ModelOf(code)
-			fs := growth.Schedule(code, o, by[code], taken, km, world.BlockMinutes(float64(km)), world.ScheduledTurn(ac.IATA, ac.Seats, model, km), ac.Seats)
+			fs := growth.Schedule(code, o, by[code], taken, km, world.BlockMinutes(float64(km)), world.ScheduledTurn(ac.IATA, ac.Seats, model, km), ac.Seats, nights)
 			m.Flights = append(m.Flights, fs...)
 			by[code] = append(by[code], fs...)
 			added += len(fs)

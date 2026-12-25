@@ -381,6 +381,11 @@ type Order struct {
 	// Answers is the rival's order that this one answers, when the
 	// carrier added the flights because the rival entered the route.
 	Answers string `json:"answers,omitempty"`
+	// Days is the days of the week on which the service flies, as the
+	// digits 1 for Monday to 7 for Sunday; empty is each day
+	// (world.Flight.Days). Each flight of the service has these days, and
+	// its aircraft stand on the other days.
+	Days string `json:"days,omitempty"`
 }
 
 // Entrant is a rival that has begun a service on a route that a carrier
@@ -538,7 +543,15 @@ func (b *Book) Trend(n int) Trend {
 // every tail in the world. Each aircraft leaves when the last is clear,
 // comes back, takes its turn on the ground and goes again, and the day
 // stops at ten at night.
-func Schedule(carrier string, o Order, existing []world.Flight, taken map[string]bool, km, block, turn, seats int) []world.Flight {
+//
+// nights is the night rules of the schedule's airports, or nil for none.
+// No flight of the service is planned in the hours of a rule or in the
+// room before one: the aircraft waits for the first minute that is open
+// to the flight, and a flight that no minute is open to keeps its time. A
+// round trip is in the schedule only when its flight back leaves before
+// the day ends. The order can therefore get fewer round trips than it
+// asks for: Fits says how many.
+func Schedule(carrier string, o Order, existing []world.Flight, taken map[string]bool, km, block, turn, seats int, nights *world.Nights) []world.Flight {
 	if o.Daily <= 0 || o.Aircraft <= 0 || block <= 0 {
 		return nil
 	}
@@ -584,11 +597,14 @@ func Schedule(carrier string, o Order, existing []world.Flight, taken map[string
 	var out []world.Flight
 	for i := 0; i < o.Daily; i++ {
 		a := i % o.Aircraft
-		dep := free[a]
+		dep, _ := nights.Next(o.From, o.To, free[a], block)
 		if dep > 22*60 {
 			break
 		}
-		back := dep + block + turn
+		back, _ := nights.Next(o.To, o.From, dep+block+turn, block)
+		if back >= 24*60 {
+			break
+		}
 		// A flight out needs a number for the flight back.
 		there, ok1 := next()
 		home, ok2 := next()
@@ -596,11 +612,17 @@ func Schedule(carrier string, o Order, existing []world.Flight, taken map[string
 			break
 		}
 		out = append(out,
-			world.Flight{Carrier: carrier, Number: there, From: o.From, To: o.To, DepMin: dep, ArrMin: dep + block, BlockMin: block, Equipment: o.Type, Seats: seats, KM: km, Tail: tails[a]},
-			world.Flight{Carrier: carrier, Number: home, From: o.To, To: o.From, DepMin: back, ArrMin: back + block, BlockMin: block, Equipment: o.Type, Seats: seats, KM: km, Tail: tails[a]})
+			world.Flight{Carrier: carrier, Number: there, From: o.From, To: o.To, DepMin: dep, ArrMin: dep + block, BlockMin: block, Equipment: o.Type, Seats: seats, KM: km, Tail: tails[a], Days: o.Days},
+			world.Flight{Carrier: carrier, Number: home, From: o.To, To: o.From, DepMin: back, ArrMin: back + block, BlockMin: block, Equipment: o.Type, Seats: seats, KM: km, Tail: tails[a], Days: o.Days})
 		free[a] = back + block + turn
 	}
 	return out
+}
+
+// Fits is the round trips a day that the day has room for, of those that
+// an order asks for: see Schedule. existing and taken are not changed.
+func Fits(carrier string, o Order, existing []world.Flight, km, block, turn, seats int, nights *world.Nights) int {
+	return len(Schedule(carrier, o, existing, map[string]bool{}, km, block, turn, seats, nights)) / 2
 }
 
 func number(s string) int {

@@ -52,6 +52,7 @@ func run() error {
 		carriers   = flag.Int("carriers", 12, "how many carriers to run, largest first; 0 for all")
 		coupons    = flag.String("coupons", "", "when each carrier's departure control changes the coupons of its passengers' tickets: \"each step\" (check-in, the gate and the door), \"the door\" (1 write for each booking of a flight, from open to flown), or \"never\"; empty is each step for books in memory and the door with -tenant-dsn")
 		regionals  = flag.String("regionals", "", "which carrier has the flights a regional carrier flies for another: mainline puts each under the carrier that sells it, with the regional's aircraft, crews and callsign, and counts the largest carriers after that; empty leaves the regional an airline of its own")
+		calendar   = flag.Bool("calendar", true, "the days of the week and the months count: a flight flies on its days, and the travellers of a day follow its day of the week and its month; false flies each flight each day with the same travellers")
 		warp       = flag.Int("warp", 60, "sim minutes per real minute for the flight day")
 		demand     = flag.Int("demand", 30, "bookings per minute; 0 disables demand")
 		seed       = flag.Int64("seed", 1, "demand seed")
@@ -180,7 +181,7 @@ func run() error {
 		}
 	}
 	opts := sim.Options{
-		Carriers: *carriers, Console: *console, Warp: *warp, Log: log, Switches: *switches, DecisionWindow: *decision, NoCrew: *noCrew, NOCAutopilot: *nocAuto, NOCTrials: *nocTrials, LiveWeather: *liveWx, EconomyStart: parseDay(*econStart), Day: parseMonthDay(*dayFlag), External: splitList(*external), PublicSwitch: *pubSwitch, LinkPort: *linkPort, WorldName: *worldName, WorldCode: *worldCode, WorldCity: *worldCity, PublicURL: *publicURL, PeerWorlds: splitList(*peerWorld), WantPeerMovements: *wantMoves, AllowPrivatePeers: *privPeers, StateFile: *stateFile, KeepDays: *keepDays, LinkSecret: *linkSecret,
+		Carriers: *carriers, Console: *console, Warp: *warp, Log: log, Switches: *switches, DecisionWindow: *decision, NoCrew: *noCrew, Calendar: *calendar, NOCAutopilot: *nocAuto, NOCTrials: *nocTrials, LiveWeather: *liveWx, EconomyStart: parseDay(*econStart), Day: parseMonthDay(*dayFlag), External: splitList(*external), PublicSwitch: *pubSwitch, LinkPort: *linkPort, WorldName: *worldName, WorldCode: *worldCode, WorldCity: *worldCity, PublicURL: *publicURL, PeerWorlds: splitList(*peerWorld), WantPeerMovements: *wantMoves, AllowPrivatePeers: *privPeers, StateFile: *stateFile, KeepDays: *keepDays, LinkSecret: *linkSecret,
 		MaxMessages: *maxMsgs, MaxRecords: *maxRecs, AVSInterval: *avsEvery,
 		TenantMaxMessages: *tMaxMsgs, TenantMaxRecords: *tMaxRecs,
 		GDSCount:        *gdsCount,

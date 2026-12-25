@@ -52,6 +52,12 @@ Each page was read against the routes of the world, and then used in a
 browser on a world of 5 carriers. Its items are at the end of the fixed
 list, with the count of a day's revenue by the flight.
 
+An eighth pass on 25 December 2026 was the compiled schedule. The owner
+asked that the compiler know the night rules of the airports, the
+aircraft that an airline keeps out of its lines, and the days of the
+week and the months. Its items are at the end of the fixed list, with a
+fault of the compiler that the work found.
+
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
 
@@ -814,18 +820,83 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   240 seconds under the race detector. They now shop 620 and 338, with
   the same checks.
 
+- **The schedule did not know the night rules.** The compiler planned
+  flights into the hours in which an airport is closed, and up to the
+  first minute of a ban. It now plans no take-off and no landing in the
+  hours of a rule, or in the 60 minutes before a ban begins. A new
+  service that a carrier orders is planned by the same rules.
+  [noc.md](noc.md#the-schedule-and-the-night-rules) has the rules and
+  the counts. The recorded day is not changed.
+- **A flight back could leave after the day ended.** Since 18 November
+  2026 the compiler plans a route out and back. The flight back left a
+  turnaround after the flight out landed, also when that minute was
+  after the day: 4,450 flights of a sky compiled on 25 December 2026
+  had a departure at minute 1,440 or later. The day's loop works the
+  minutes 0 to 1,440. It gave such a flight no name list, no check-in
+  and no door, and flew it the next morning. The flight back now leaves
+  at that minute of the day. Read in the code, and not shown on a
+  running world.
+- **Each flight flew each day, and each day had the same travellers.**
+  A flight now has its days of the week. A world with a calendar flies a
+  flight on its days, and the travellers of a date follow its day of the
+  week and its month. A carrier keeps a record of a flight for the busy
+  days and one for the quiet days. [business.md](business.md#the-calendar)
+  has the factors and their sources.
+- **Each aircraft of a fleet was in a line each day.** A compiled
+  schedule now keeps spares and the aircraft of a heavy check out of the
+  lines. The operations desk gives a spare to a flight whose aircraft
+  goes technical. See [noc.md](noc.md#the-aircraft-out-of-the-lines).
+
 ## Open: the day and its clock
 
-- **The schedule does not know the night rules.** The compiler plans
-  flights into the hours in which an airport is closed: 380 departures a
-  day of the compiled sky. Such a flight has the airport's leave on the
-  day. The compiler also plans 141 departures a day in the hour before a
-  ban, with no room for a delay. The night rules cancel 40 to 47 flights
-  on a day of the compiled sky with no weather, and the legs that those
-  flights leave with no aircraft or no crew are as many again. An
-  airline's schedule leaves room before a ban, and has fewer. The fix is
-  in the compiler, and it changes the compiled sky. The recorded day
-  is not changed: its flights are planned as they flew.
+- **`world.json` is of an older compiler.** The file was compiled on 1
+  September 2026 with the default arguments. The compiler changed on 18
+  November 2026: it plans a route out and back, with a turnaround by the
+  type of aircraft. The same arguments then gave the same 103,688
+  flights at other times, on 30,807 aircraft where the file has 39,940.
+  Each table of 14 days in [noc.md](noc.md) that was made before 25
+  December 2026 is of the file. A world compiled now has 31,563 aircraft
+  in its lines and 1,210 out of them.
+- **The compiler's day is 0600 to 2200 UTC at each airport.** A
+  departure at Los Angeles is drawn from 2200 to 1400 of its own clock.
+  With the night rules, Santa Ana is open to a take-off for 6 of those
+  16 hours and Sydney for 7.
+- **The desk gives a spare only to a flight whose aircraft goes
+  technical.** It takes no spare for an aircraft that is out of place,
+  or for one that is over the limit of its routine check. A swap in the
+  plan is between 2 aircraft that each have a line, and a spare has
+  none. The `swap` lever does not take a spare.
+- **A heavy check is a count of days.** The plan knows which aircraft of
+  a fleet are in a heavy check, for how many days, and when each comes
+  back. The check has no tasks, no hangar and no cost of its own. The
+  names stay with the lines, so the aircraft of the lines are never in a
+  heavy check under their own names. 21 days each 2 years, and 1 spare
+  for each 40 lines, are the world's numbers inside public figures.
+- **The days of a service that flies do not change.** A seat names the
+  days of a service when it orders the service. No lever changes the
+  days of a flight that is in the schedule.
+- **A flight that is off can be booked by hand.** The world's travellers
+  are not offered a flight on a day on which it does not fly, and the
+  fill sells none of its seats. The carrier's own system still has its
+  classes open on the date of the wire, which is the same date on each
+  day.
+- **The travellers of a day are those of the United States in 2025.**
+  The factors of the days of the week and of the months are from 1
+  count of 1 country, for each market of the world. The factors of
+  business travel are the world's numbers. The day's own travellers have
+  the mix of the date and the count of each day.
+- **A trial of the revenue desk sells each of its days as a day of the
+  kind of today.** The days that an arm learns from are not of the days
+  of the week that follow.
+- **A carrier's gates are counted from the lines of the day.** On a
+  Tuesday and a Saturday a carrier has fewer lines, and can have a gate
+  fewer than on the other days.
+- **On a world of several machines each machine has the calendar of its
+  own start.** The date of a machine's first day is the date of its
+  start, and each of its midnights moves the date on by 1 day. A region
+  does not take the date from the core. A region whose economy is given
+  another start than the core's flies another day of the week. Not
+  tried on 2 machines.
 - **A night rule can put a flight out of the airports' order.** The
   airports work the flights in the order of time. Where the desk cancels
   a flight for a night rule, another flight can then have an earlier
@@ -1077,7 +1148,7 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **86 lines are not held to the hours of a check.** The schedule gives
   their aircraft no stand of 6 hours, and no swap takes them to a
   station.
-- **Heavy checks and deferred defects are not modelled.** See
+- **Deferred defects are not modelled.** See
   [the checks](noc.md#the-checks).
 
 ## Open: passengers and bags

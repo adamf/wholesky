@@ -123,6 +123,11 @@ type Manifest struct {
 	Airports []Airport `json:"airports"`
 	Carriers []Carrier `json:"carriers"`
 	Flights  []Flight  `json:"flights"`
+	// Spares is the aircraft that the schedule keeps out of the lines: the
+	// spares of each fleet, and the aircraft that are in a heavy check
+	// (spares.go). A recorded day and a world that was compiled before 25
+	// December 2026 have none.
+	Spares []Spare `json:"spares,omitempty"`
 	// Operators are the carriers that fly flights for the carriers of the
 	// world (Flight.Operator). An operator is in the list whether or not
 	// it is also a carrier of the world.
@@ -157,8 +162,12 @@ func (m *Manifest) Stats() string {
 	for _, f := range m.Flights {
 		seats += f.Seats
 	}
-	return fmt.Sprintf("%d airports, %d carriers, %d flights/day, %d seats/day",
+	out := fmt.Sprintf("%d airports, %d carriers, %d flights/day, %d seats/day",
 		len(m.Airports), len(m.Carriers), len(m.Flights), seats)
+	if len(m.Spares) > 0 {
+		out += fmt.Sprintf(", %d aircraft out of the lines", len(m.Spares))
+	}
+	return out
 }
 
 // haversineKM is the great-circle distance between two points.
@@ -306,6 +315,11 @@ func Mirror(m *Manifest, prefix string, taken map[string]bool) {
 		}
 		if code, ok := codes[f.Marketing]; ok {
 			f.Marketing = code
+		}
+	}
+	for i := range m.Spares {
+		if code, ok := codes[m.Spares[i].Carrier]; ok {
+			m.Spares[i].Carrier = code
 		}
 	}
 }

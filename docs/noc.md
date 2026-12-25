@@ -505,6 +505,101 @@ next section. Without the checks the 14 days end with between 270 and
 The day is the same day at every airport: 0000 to 2400 UTC. The night of
 this section is the turn of that day, and it is not the local night.
 
+### The days of the week
+
+A flight has the days of the week on which it flies, as the digits 1 for
+Monday to 7 for Sunday (`world.Flight.Days`). A flight with no days
+flies each day. Until 25 December 2026 each flight flew each day.
+
+- **The calendar.** A world sells and flies 1 date of the wire. Its day
+  number still has a calendar date, from the date on which the world's
+  economy starts. With `skyd -calendar`, which is the default, the plan
+  has that date, and each new day moves it on by 1 day
+  (`dayplan.Plan.Calendar`). The weather and each flight's own delay
+  stay of the date of the wire.
+- **A flight that is off.** On a day that its days do not have, a flight
+  is off. It is in no line. It has no crew, no slot and no ground
+  timetable. The world's travellers are not offered it, and the day's
+  fill sells none of its seats. The board has it with the status `off`.
+  The scorecard and the plan's counts do not have it, and no
+  cancellation of it is announced.
+- **The lines of a day.** The lines, the duties, the crews that change
+  aircraft and the maintenance stations of a day are of the legs that
+  fly on that day.
+- **Which flights.** The compiler takes 1 in 5 of the rotations that are
+  a route's second or later of the day off Tuesday and Saturday
+  (`internal/world/days.go`). In the compiled sky that is 9,838 of
+  103,688 flights. A Tuesday has 0.905 of the flights of a Friday. The
+  airlines of the world planned 0.900 on the Tuesday and 0.904 on the
+  Saturday of the week of 30 January 2023, by Cirium's counts as Simple
+  Flying gives them
+  (<https://simpleflying.com/friday-busiest-day-of-the-week-to-fly/>).
+  The same week had 0.930 on the Wednesday, and the schedule has each
+  flight on a Wednesday. Which rotations are taken off is the world's
+  draw.
+- **The aircraft of such a rotation.** The flight back has the aircraft
+  of the flight out, and the aircraft has no flight between the 2. On a
+  day on which the rotation does not fly, the aircraft stays where it
+  is, and its next leg begins there. The sky has 1 aircraft more for
+  this. 1,050 aircraft fly only such rotations, and stand on Tuesday and
+  Saturday.
+- **An aircraft that stood a day** begins the next day with 0 days since
+  its routine check. The plan takes it that the airline did the check on
+  the day on which the aircraft had no leg.
+- **A rotation whose flight back leaves on the next day flies each
+  day.** So does a route that is flown one way. Its 2 flights would have
+  other days.
+
+A carrier's schedule by the day of the week is at
+`GET /carrier/<code>/schedule`. A seat names the days of a service that
+it orders (`grow`, `days`).
+
+### The aircraft out of the lines
+
+An airline does not fly each of its aircraft each day. Until 25 December
+2026 each aircraft of the compiled sky was in a line each day. The
+compiler now gives each fleet aircraft that have no line
+(`internal/world/spares.go`). A fleet is the aircraft of 1 type of 1
+carrier.
+
+| Number | Value | Source |
+| --- | --- | --- |
+| Spares | 1 for each 40 lines of a fleet | The world's number, between 2 public figures. US Airways had 13 spares against 340 lines of flying on its mainline in 2012 ([Cranky Flier](https://crankyflier.com/2012/02/28/how-many-extra-airplanes-does-an-airline-need-ask-cranky/)). Republic Airways had 5 spares beside 306 aircraft at the end of 2025 ([its annual report](https://www.sec.gov/Archives/edgar/data/810332/000162828026014403/republicairwaysholdingsinc.htm)). |
+| Where a spare stands | The carrier's hub | An agreement of ExpressJet with Continental of 2008 has 1 spare aircraft at each hub airport at the least ([the agreement](https://www.sec.gov/Archives/edgar/data/1144331/000114433108000092/xjt10q063008e101.htm)). The hub is a maintenance station in the plan. |
+| A heavy check | 21 days, each 730 days | The world's numbers, inside 3 public figures. JetBlue: 1 to 4 weeks, once each 15 months ([annual report of 2012](https://www.sec.gov/Archives/edgar/data/1158463/000115846313000010/a201210-k.htm)). Spirit: 1 to 4 weeks, about each 36 months ([2023](https://www.sec.gov/Archives/edgar/data/1498710/000149871024000117/save-20231231.htm)). Mesa: 1 to 4 weeks, about each 28 months ([2023](https://www.sec.gov/Archives/edgar/data/810332/000095017024007799/mesa-20230930.htm)). |
+| Aircraft of a fleet in a heavy check on a day | Its lines x 21 / 730, to the nearest aircraft | From the 2 numbers above. No public figure for this share was read. |
+
+The compiled sky has 31,563 aircraft in its lines and 1,210 out of them,
+in 386 fleets of 194 carriers. 429 are spares and 781 are in a heavy
+check on a day. A fleet of fewer than 18 lines has no aircraft out of
+its lines.
+
+- **The heavy check of a day.** The aircraft out of the lines of a fleet
+  take the checks in turn. When a check ends, the next aircraft of the
+  list goes in. `dayplan.Standings` says which aircraft are in a check
+  on a day of the world, for how many days more, and on which day each
+  comes back.
+- **The names stay with the lines.** An aircraft that comes out of its
+  check takes the line of the aircraft that goes in, and the plan has
+  the aircraft of the lines under the names of the lines, as after a
+  swap. The aircraft out of the lines are therefore the same names on
+  each day.
+- **A spare for an aircraft that goes technical.** 1 flight in 150 has
+  its aircraft go technical after check-in opens. When a spare of the
+  flight's type stands at the airport that the flight leaves, the desk
+  gives the flight the spare. The flight keeps its cabin, and nobody is
+  denied boarding. A seat that runs operations is asked: the spare, a
+  smaller aircraft, or cancel. A spare has 1 flight in a day.
+- **The rent.** The carrier pays the rent of each aircraft out of its
+  lines, as of each other aircraft of its fleet.
+
+`GET /carrier/<code>/aircraft` lists them (`spares`), each with its
+state: `spare`, `heavy check` or `in use`.
+
+The desk takes no spare for an aircraft that is out of place, or for one
+that is over the limit of its routine check. The `swap` lever and the
+desk's recovery of a line work with 2 aircraft that each have a line.
+
 ### The checks
 
 Each aircraft has a routine check. The plan counts the days that the
@@ -657,9 +752,15 @@ swaps an aircraft a day before its last day.
 
 These parts of maintenance are not in the plan.
 
-- Checks that take an aircraft out for days or weeks. The A, C and D
-  checks of a type remove an aircraft from the schedule, and the world
-  has no spare aircraft to fly its line.
+- The work of a heavy check. A compiled schedule keeps some aircraft of
+  each fleet out of its lines, and on each day some of those are in a
+  heavy check: see
+  [the aircraft out of the lines](#the-aircraft-out-of-the-lines). The
+  plan knows which aircraft are out, for how many days, and when each
+  comes back. It has no tasks, no hangar and no cost for the check.
+- A spare for an aircraft that is out of place or over its limit. The
+  desk gives a spare to a flight whose aircraft goes technical. A swap
+  is between 2 aircraft that each have a line, and a spare has none.
 - Defects. An aircraft goes technical only as an event that somebody
   adds, or as 1 flight in 150 after check-in opens. No defect is found
   in service and deferred to a station under the minimum equipment
@@ -1596,9 +1697,11 @@ The surface pass has the rule, at the minute that a flight would take
 off or land.
 
 - **A flight that the schedule has in the hours has the airport's
-  leave.** The compiled schedule does not know the rules, and the record
-  of a recorded day has the flights that flew. The rule stops only a
-  flight that the day pushes into the hours.
+  leave.** The record of a recorded day has the flights that flew, and a
+  schedule from a file can have a flight in the hours. The rule stops
+  only a flight that the day pushes into the hours. A schedule from the
+  compiler has no flight in the hours: see
+  [the schedule and the night rules](#the-schedule-and-the-night-rules).
 - **The desk holds or cancels.** The operations desk holds the flight at
   its gate until the airport opens, when that is no more than 180
   minutes away. It cancels the flight when it is more. A night is longer
@@ -1627,6 +1730,61 @@ default is the desk's own choice. The question closes when the flight
 would be ready to leave, and the cancellation is not announced while
 the question is open. Each carrier's tape has a line for each flight
 that a rule stops.
+
+### The schedule and the night rules
+
+Until 25 December 2026 the compiler drew each departure with no
+knowledge of the rules. It now plans no flight into the hours of a rule
+(`internal/world/night.go`).
+
+- **The 2 minutes of a flight.** The plan has a take-off at the minute
+  at which the flight leaves its gate and the airport's taxi time out.
+  It has a landing at the minute at which the flight is at its gate less
+  the taxi time in. The compiler has the same 2 minutes.
+- **The room.** The compiler plans no take-off and no landing in the 60
+  minutes before a ban begins. A flight that is 60 minutes late still
+  takes off, or lands, before the ban. 60 minutes is the world's number.
+  It is the longest leave that a rule of the table gives a late flight,
+  at Frankfurt, Hamburg and Long Beach. No airline's own figure was read.
+  The operator of Zurich said in 2010 that no flight was planned after
+  2245, 15 minutes before its hours
+  (<https://newsroom.flughafen-zuerich.ch/en/zurich-airport-news-flash-no-12--extension-of-night-time-curfew-at-zurich-airport/>).
+- **The clock.** The schedule has each flight at a minute of the UTC
+  day, and the world flies it on any date. An airport's clock has 2
+  offsets from UTC in a year. A minute of the schedule is closed when it
+  is in the hours or the room under either offset. The rule of Santa Ana
+  ends 1 hour later on a Sunday, and the schedule takes that hour on
+  each day.
+- **A rotation that a rule is in the way of.** The compiler draws
+  another time for it: a minute from 0600 to 2200 UTC at which its
+  flight out and its flight back are both open. Where no minute has
+  both, the aircraft waits at the other airport, and the flight back
+  leaves at the first minute that is open to it.
+- **A new service.** The flights of a service that a carrier orders are
+  planned by the same rules. The aircraft waits for the first minute
+  that is open, and a round trip is in the schedule only when its flight
+  back leaves before the day ends. An order that the rules leave no room
+  for is refused, and the answer has the count of round trips that fit.
+
+The compiled sky has the same 103,688 flights, and 2,991 of them have
+another time. These are the take-offs and the landings at the 13
+airports of the table that the sky serves, on 24 January 2027.
+
+| | In the hours | In the 60 minutes before |
+| --- | --- | --- |
+| Take-offs of 3,457, before | 491 | 171 |
+| Landings of 3,449, before | 859 | 166 |
+| Take-offs and landings, now | None | None |
+
+`TestTheCompiledSkyPlansNoFlightIntoANightRule` asks each airport's own
+rule on 4 dates: 24 January, 28 March, 15 July and 7 November 2027. The
+second and the fourth are the Sundays on which Europe and the United
+States change their clocks.
+
+The compiler draws each departure from 0600 to 2200 UTC at each airport,
+whatever the airport's clock. Santa Ana is then open to a take-off for 6
+of those 16 hours, and Sydney for 7. A carrier's day at such an airport
+is shorter than an airline's.
 
 ### The passengers of a flight that lands at another airport
 
@@ -2478,7 +2636,8 @@ the desks on autopilot and with desks that make each exchange.
 | `GET /carrier/<code>/flights` | each departure. `crew` has the duty and, for the first flight after a change of aircraft, the flight that the crew comes off. `crew_wait` is the minutes that the flight waits for that crew. `crew_kept` says the crew that came in on the flight's aircraft kept it, and why: `absent`, `late` or `other`. `gate_wait` is the minutes that the flight waits for a gate where it lands, and `remote_stand` says the desk sent it to a remote stand. `deice` is the minutes that it keeps its gate for de-icing, and `deiced` the times that it is de-iced. `slot_min` is the minutes that flow management holds the flight, `regulation` the name of the regulation or the program, and `program` the kind of a program of the command centre (`gdp`, `gs`, `afp`, `mit` or `reroute`), with `edct` and `cta`. `route_min` is the minutes that a route around an airspace adds, for the reroute or the program `route_for` |
 | `GET /carrier/<code>/noc` | the operations centre's signals (in `day`: `crew_changes`, the legs whose crew comes off another aircraft, `late_crew` and `late_crew_min`, the legs that wait for such a crew and their minutes, `crew_kept`, the legs whose crew kept its aircraft, `gate_waits`, `gate_wait_min` and `remote_stands`, the arrivals that wait for a gate, and `deiced` and `deice_min`, the departures that are de-iced) and its last projection, with the aircraft that are out of place, the day's ferries, the checks that are due and the maintenance stations, the airports where the carrier's departures wait longer for a runway than their schedule has, the airports where its arrivals wait for a gate (`gates`), and the airports where its departures are de-iced (`deicing`). Each weather system has its `kind` and the airports where it puts de-icing in force |
 | `GET /carrier/<code>/flow` | the flow desk: each initiative of the command centre that has flights of the carrier, with `kind`, `rates` (the called rate of each hour, in flights an hour), `normal_rate`, `scope`, `miles`, the counts of all carriers (`flights`, `delay_min`, `max_delay_min`) and of the carrier (`mine`, `mine_min`), and the `advisory` with its `text`. Each row is 1 flight: `std`, `edct`, `cta`, `wait_min`, `route_min`, `seats`, `booked`, `exempt`, `left`, `cancelled`, `binding`, the exchange that the desk's rule finds (`subs`: `with`, `with_board`, `wait_min`, `with_wait_min`, `saves_seat_min`) and the choice of a route (`route`: `around_min`, `ground_min`, `can_around`, `now`). `subs`, `saved_seat_min` and `routed_out` count what the desk did, and `heard` is the advisories that the carrier's node heard |
-| `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach, the days since its check and where it has the next one; the checks that are due, the maintenance stations, the limit in days and the hours of a check |
+| `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach, the days since its check and where it has the next one; the checks that are due, the maintenance stations, the limit in days and the hours of a check. `spares` has the aircraft out of the lines, each with its `state` (`spare`, `heavy check` or `in use`), the `days_left` of a heavy check and the day of the world on which it comes back (`back_on_day`). `spares_free` and `heavy_checks` count them |
+| `GET /carrier/<code>/schedule` | the carrier's schedule by the day of the week: the flights and the seats of each day (`week`), the flights that do not fly each day with their days (`services`), the calendar date of the day and the flights that are off on it, and the travellers of the day against an ordinary day (`demand`) |
 | `POST /carrier/<code>/noc/project` | a projection: `trials`, `method`, `policies`, `sensitivity`, and a `scenario`, real forecasts (`taf`) or `events` added to the forecast |
 | `POST /noc/inject` | an event added to the day. A weather event can say its kind (`wx`): `snow` or `freezing rain` puts de-icing in force. The kinds `gdp`, `afp`, `reroute` and `mit` are initiatives of the command centre, with `called`, `lat`, `lon`, `radius_km`, `miles`, `distance_nm`, `centres`, `airports`, `exempt`, `from` and `name`. A `groundstop` at an airport of the United States takes the fields of a scope |
 | `GET /noc/<code>` | the operations centre's page |

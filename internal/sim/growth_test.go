@@ -13,6 +13,7 @@ import (
 	"time"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/airport"
 	"github.com/adamf/wholesky/internal/growth"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -529,5 +530,108 @@ func TestAnIncumbentAnswersAWeakEntrant(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	if open := s.Airline.Inbox(inc); len(open) != 0 {
 		t.Errorf("the seat was asked again about a service that it has answered: %+v", open)
+	}
+}
+
+// A new service is planned by the night rules. A carrier asks for 20
+// round trips a day from an airport with a rule. The view says the rule,
+// and how many round trips the day has room for. An order for more is
+// refused before the cash leaves, and its answer names the count. An
+// order for that count is flown, and each of its flights is outside the
+// hours of the rule when it is 60 minutes late.
+func TestANewServiceIsPlannedAroundANightRule(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "state.json")
+	log := slog.New(slog.NewTextHandler(io.Discard, nil))
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	m := smallWorld(t)
+	s, err := Boot(ctx, m, Options{Log: log, AllowPrivatePeers: true, StateFile: path, LinkSecret: "keep"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	w := seatWorld{s}
+	// The first flight of the schedule that leaves an airport with a rule
+	// for one with none. The order of the schedule does not change.
+	var code, from, to string
+	for _, f := range m.Flights {
+		_, ruled := airport.CurfewOf(f.From)
+		if _, other := airport.CurfewOf(f.To); ruled && !other && f.KM > 300 && f.KM < 1500 {
+			code, from, to = f.Carrier, f.From, f.To
+			break
+		}
+	}
+	if code == "" {
+		t.Fatal("the small world has no flight from an airport with a night rule")
+	}
+	v, err := w.Growth(code, from, to, "320", 20)
+	if err != nil {
+		t.Fatal(err)
+	}
+	service := v.(map[string]any)["service"].(map[string]any)
+	fits, rules := service["fits"].(int), service["night_rules"].([]string)
+	if len(rules) != 1 || !strings.HasPrefix(rules[0], from+" has no take-off from ") || service["night_room_min"] != 60 {
+		t.Fatalf("the view's night rules: %v, room %v", rules, service["night_room_min"])
+	}
+	p, _, _, _ := s.proposal(code, from, to, "320", 20)
+	proj := v.(map[string]any)["projection"].(growth.Projection)
+	_, free := s.fits(p, proj.Aircraft)
+	if fits <= 0 || fits >= free || free > 20 {
+		t.Fatalf("the day has room for %d round trips with the rule and %d with none", fits, free)
+	}
+	var cash int64
+	s.withBook(code, func(b *growth.Book) { cash = b.Cash })
+	_, err = w.Act(ctx, code, airline.Action{Kind: "grow", From: from, To: to, Policy: "320", Count: 20})
+	if err == nil || !strings.Contains(err.Error(), fmt.Sprintf("the night rules leave room for %d round trips a day", fits)) || !strings.Contains(err.Error(), fmt.Sprintf("Order %d or fewer", fits)) {
+		t.Fatalf("the order for 20 round trips: %v", err)
+	}
+	s.withBook(code, func(b *growth.Book) {
+		if b.Cash != cash || len(b.Orders) != 0 {
+			t.Errorf("a refused order changed the book: cash %d, was %d; orders %d", b.Cash, cash, len(b.Orders))
+		}
+	})
+	// The same aircraft fly the count that fits: the projection of that
+	// count can need fewer aircraft, and then has room for no more.
+	said, err := w.Act(ctx, code, airline.Action{Kind: "grow", From: from, To: to, Policy: "320", Count: fits})
+	for n := fits - 1; err != nil && n > 0; n-- {
+		said, err = w.Act(ctx, code, airline.Action{Kind: "grow", From: from, To: to, Policy: "320", Count: n})
+	}
+	if err != nil {
+		t.Fatalf("no order was placed: %v", err)
+	}
+	var o growth.Order
+	s.withBook(code, func(b *growth.Book) { o = b.Orders[0] })
+	s.econ.day.Store(int64(o.Due))
+	state, _ := json.Marshal(s.snapshot())
+	m2 := smallWorld(t)
+	before := len(m2.Flights)
+	if n := GrowManifest(m2, state); n != 2*o.Daily {
+		t.Fatalf("%d flights added for an order of %d round trips (%s)", n, o.Daily, said)
+	}
+	rule, _ := airport.CurfewOf(from)
+	loc, err := time.LoadLocation(s.airports[from].TZ)
+	if err != nil {
+		t.Fatal(err)
+	}
+	perDay := 0
+	for _, f := range m2.Flights[:before] {
+		if f.From == from {
+			perDay++
+		}
+	}
+	out, in := airport.Taxi(from, perDay)
+	for _, f := range m2.Flights[before:] {
+		for _, date := range []time.Time{time.Date(2027, 1, 24, 0, 0, 0, 0, time.UTC), time.Date(2027, 7, 15, 0, 0, 0, 0, time.UTC)} {
+			minute, departure := f.ArrMin-in, false
+			if f.From == from {
+				minute, departure = f.DepMin+out, true
+			}
+			for _, late := range []int{0, world.NightRoom} {
+				local := date.Add(time.Duration(minute+late) * time.Minute).In(loc)
+				if closed, _ := rule.Closed(local, departure, false); closed {
+					t.Errorf("%s%s %s-%s, %d minutes late on %s, is at %s at %s: in the hours of the rule", f.Carrier, f.Number, f.From, f.To, late, date.Format("2 January"), from, local.Format("1504"))
+				}
+			}
+		}
 	}
 }
