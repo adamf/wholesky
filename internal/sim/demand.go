@@ -12,6 +12,7 @@ import (
 	"github.com/adamf/jetway/pkg/gateway"
 	"github.com/adamf/jetway/pkg/store"
 
+	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/distribution"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/world"
@@ -279,8 +280,11 @@ func (s *Sim) bookOffer(ctx context.Context, g *GDSNode, rng *rand.Rand, t marke
 				node = g.Designator
 			}
 		}
-		if node != "" && rule.AdvancePurchaseDays <= daysOut {
-			if err := s.orderAt(node, name, id, seller, sh.codes[0][1], f.From, f.To, f.DepMin, classes[0].Class, surname); err == nil {
+		// An order names its brand as a price class, and has no element for
+		// a seat request: a traveller who asks for a seat books the
+		// ordinary way.
+		if node != "" && rule.AdvancePurchaseDays <= daysOut && !sh.seat {
+			if err := s.orderAt(node, name, id, seller, sh.codes[0][1], f.From, f.To, f.DepMin, classes[0].Class, classes[0].Brand, surname); err == nil {
 				s.DemNDC.Add(1)
 				switch {
 				case connected:
@@ -301,7 +305,7 @@ func (s *Sim) bookOffer(ctx context.Context, g *GDSNode, rng *rand.Rand, t marke
 			day = day.AddDate(0, 0, sh.stay)
 		}
 		segs = append(segs, gateway.BookingSegment{
-			Carrier: sh.codes[i][0], FlightNum: sh.codes[i][1], Class: classes[i].Class,
+			Carrier: sh.codes[i][0], FlightNum: sh.codes[i][1], Class: classes[i].Class, Brand: classes[i].Brand,
 			Date: strings.ToUpper(day.Format("02Jan")), Board: f.From, Off: f.To, Seats: t.Party,
 		})
 	}
@@ -319,6 +323,11 @@ func (s *Sim) bookOffer(ctx context.Context, g *GDSNode, rng *rand.Rand, t marke
 	if r := rng.Intn(100); r < 3 {
 		codes := []string{"WCHR", "WCHR", "UMNR", "MEDA", "BLND", "DEAF", "MAAS"}
 		ssrs = append(ssrs, gateway.BookingSSR{Code: codes[rng.Intn(len(codes))], Carrier: seller})
+	}
+	if sh.seat {
+		// The party asks for seats chosen in advance. A passenger whose
+		// brand has no seat in its price pays for it at the airport.
+		ssrs = append(ssrs, gateway.BookingSSR{Code: brand.SeatRequest, Carrier: seller})
 	}
 	req := &gateway.BookingRequest{
 		Passengers: pax, Segments: segs, SSRs: ssrs, Channel: sh.channel,

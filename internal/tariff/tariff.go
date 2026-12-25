@@ -38,6 +38,7 @@ import (
 	"github.com/adamf/jetway/pkg/fare"
 	"github.com/adamf/jetway/pkg/inventory"
 
+	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/refdata"
 	"github.com/adamf/wholesky/internal/world"
@@ -143,14 +144,38 @@ const (
 
 // NoShow is the share of the travellers booked in a class who do not
 // come for the flight.
-func NoShow(class string) float64 {
+func NoShow(class string) float64 { return NoShowOn(TermsOf(class)) }
+
+// Terms is what a fare lets its passenger do with the booking: have the
+// fare back, or change nothing. A fare that is neither can be changed for
+// a fee. The terms are the class's as the tariff files it, or a brand's
+// where the brand says (internal/brand).
+type Terms struct {
+	Refundable, NoChanges bool
+}
+
+// TermsOf is the terms of a class's fare as the tariff files it. A class
+// that the tariff does not have can be changed for a fee.
+func TermsOf(class string) Terms {
 	for _, s := range ladder {
 		if s.class == class {
-			if s.rule.Refundable {
-				return noShowFlexible
-			}
-			return noShowRestricted
+			return Terms{Refundable: s.rule.Refundable, NoChanges: s.rule.NoChanges}
 		}
+	}
+	return Terms{}
+}
+
+// Under is the terms of a brand's fare, from the terms of the class.
+func (t Terms) Under(b brand.Brand) Terms {
+	r := b.Rule(fare.Rule{Refundable: t.Refundable, NoChanges: t.NoChanges})
+	return Terms{Refundable: r.Refundable, NoChanges: r.NoChanges}
+}
+
+// NoShowOn is the share of the travellers booked on a fare of the terms
+// who do not come for the flight.
+func NoShowOn(t Terms) float64 {
+	if t.Refundable {
+		return noShowFlexible
 	}
 	return noShowRestricted
 }
@@ -193,17 +218,17 @@ const (
 // departure on which it was booked, and days the days before departure
 // of the day in question.
 func CancelHazard(class string, lead, days int) float64 {
+	return CancelHazardOn(TermsOf(class), lead, days)
+}
+
+// CancelHazardOn is CancelHazard for a fare of the terms given.
+func CancelHazardOn(t Terms, lead, days int) float64 {
 	h := cancelFee
-	for _, s := range ladder {
-		if s.class == class {
-			switch {
-			case s.rule.Refundable:
-				h = cancelFlexible
-			case s.rule.NoChanges:
-				h = cancelFixed
-			}
-			break
-		}
+	switch {
+	case t.Refundable:
+		h = cancelFlexible
+	case t.NoChanges:
+		h = cancelFixed
 	}
 	if lead-days <= cancelSoon {
 		h *= 2
@@ -220,9 +245,14 @@ func CancelHazard(class string, lead, days int) float64 {
 // a booking that is held to the day. A booking is cancelled on the first
 // day by which the probability of a cancellation is more than u.
 func Cancelled(class string, lead int, u float64) (days int, ok bool) {
+	return CancelledOn(TermsOf(class), lead, u)
+}
+
+// CancelledOn is Cancelled for a fare of the terms given.
+func CancelledOn(t Terms, lead int, u float64) (days int, ok bool) {
 	held := 1.0
 	for d := max(lead, 0); d >= 0; d-- {
-		held *= 1 - CancelHazard(class, lead, d)
+		held *= 1 - CancelHazardOn(t, lead, d)
 		if 1-held > u {
 			return d, true
 		}
@@ -273,7 +303,10 @@ type Synthetic struct {
 	// that buys them is CorporateAccount.
 	Corporate float64
 
-	mu         sync.RWMutex
+	mu sync.RWMutex
+	// ladders is each carrier's ladder of brands, where it has one. A
+	// carrier with none files each class's fare with no brand.
+	ladders    map[string]brand.Ladder
 	km         map[string]int                 // carrier/from/to -> great-circle km of a flown leg
 	legs       map[string]map[string][]string // carrier -> from -> the points it flies to
 	airports   []string
@@ -570,8 +603,73 @@ func (t *Synthetic) connects(carrier, origin, destination string) *via {
 	return v
 }
 
-// Fares implements fare.Tariff.
+// SetLadder gives a carrier its ladder of brands, from now on. The
+// carrier's fares are then filed by brand: for each class, a fare of each
+// brand that is filed on the class. An empty ladder files each class's
+// fare with no brand.
+func (t *Synthetic) SetLadder(carrier string, l brand.Ladder) {
+	t.mu.Lock()
+	defer t.mu.Unlock()
+	if t.ladders == nil {
+		t.ladders = map[string]brand.Ladder{}
+	}
+	t.ladders[strings.ToUpper(carrier)] = l.Clone()
+}
+
+// Ladder is a carrier's ladder of brands, or nil when it has none.
+func (t *Synthetic) Ladder(carrier string) brand.Ladder {
+	t.mu.RLock()
+	defer t.mu.RUnlock()
+	return t.ladders[strings.ToUpper(carrier)].Clone()
+}
+
+// Brands implements fare.Brander: a carrier's brands as the fare engine
+// has them.
+func (t *Synthetic) Brands(carrier string) []fare.Brand {
+	return t.Ladder(carrier).Brands(strings.ToUpper(carrier))
+}
+
+// Fares implements fare.Tariff: the fares of a market, by brand where the
+// carrier has a ladder.
 func (t *Synthetic) Fares(carrier, origin, destination string) []fare.Fare {
+	return t.fares(carrier, origin, destination, true)
+}
+
+// Filed is the fares of a market as filed, 1 for each class and each
+// contract, with no brand. A brand's fare is 1 of these plus the brand's
+// step, so this is the list that a ladder of classes is read from.
+func (t *Synthetic) Filed(carrier, origin, destination string) []fare.Fare {
+	return t.fares(carrier, origin, destination, false)
+}
+
+// Filed is the fares of a market as filed, with no brand, from any
+// tariff. A tariff that has no such list has its fares as they are.
+func Filed(t fare.Tariff, carrier, origin, destination string) []fare.Fare {
+	if f, ok := t.(interface {
+		Filed(carrier, origin, destination string) []fare.Fare
+	}); ok {
+		return f.Filed(carrier, origin, destination)
+	}
+	return t.Fares(carrier, origin, destination)
+}
+
+// LowestFare is a market's lowest regular fare as a carrier files it, in
+// cents: the fare of class V, also where that fare is sold only as a
+// round trip. A brand's step is a share of it. 0 when the carrier files
+// no fare for the market.
+func LowestFare(t fare.Tariff, carrier, origin, destination string) int64 {
+	if t == nil {
+		return 0
+	}
+	for _, f := range Filed(t, carrier, origin, destination) {
+		if f.Class == brand.Lowest {
+			return f.OneWay.Amount
+		}
+	}
+	return 0
+}
+
+func (t *Synthetic) fares(carrier, origin, destination string, branded bool) []fare.Fare {
 	carrier, origin, destination = strings.ToUpper(carrier), strings.ToUpper(origin), strings.ToUpper(destination)
 	t.mu.RLock()
 	km, nonstop := t.km[carrier+"/"+origin+"/"+destination]
@@ -600,12 +698,34 @@ func (t *Synthetic) Fares(carrier, origin, destination string) []fare.Fare {
 	}
 	t.mu.RLock()
 	region, international, longHaul := t.regionOf(origin, destination)
+	var brands brand.Ladder
+	if branded {
+		brands = t.ladders[carrier]
+	}
 	t.mu.RUnlock()
 	lowest := MarketFare(km) * region * carrierFare(carrier) / mixRatio * level * t.EffectiveMultiplier(carrier, origin, destination)
 	full := lowest * fullOverLowest
 	network := equipment.ModelOf(carrier) == equipment.Network
 	web := t.WebOnly != nil && t.WebOnly(carrier)
 	out := make([]fare.Fare, 0, len(ladder)+2)
+	// The fare of class V as it is filed below: a brand's step is a share
+	// of it.
+	low := int64(full*Share(brand.Lowest)) * 100
+	// add files a fare: as it is, or as a fare of each brand that is
+	// filed on its class.
+	add := func(f fare.Fare) {
+		list := brands.For(f.Class)
+		if len(list) == 0 {
+			out = append(out, f)
+			return
+		}
+		for _, b := range list {
+			g := f
+			g.Brand, g.Basis, g.Rule = b.Code, b.Basis(f.Basis), b.Rule(f.Rule)
+			g.OneWay = usd(b.Amount(f.OneWay.Amount, low))
+			out = append(out, g)
+		}
+	}
 	for _, s := range ladder {
 		f := fare.Fare{Carrier: carrier, Origin: origin, Destination: destination, Class: s.class, Basis: s.basis,
 			OneWay: usd(int64(full*s.share) * 100), Rule: s.rule, Routing: routing, Directional: true}
@@ -623,7 +743,7 @@ func (t *Synthetic) Fares(carrier, origin, destination string) []fare.Fare {
 		if s.web || (web && s.restricted) {
 			f.Rule.Sale.Channels = []string{"direct", "ndc"}
 		}
-		out = append(out, f)
+		add(f)
 		if t.Corporate > 0 && network && (s.class == "B" || s.class == "M") {
 			// The contract's fare: the same class and rules at a discount,
 			// sold to the account alone.
@@ -631,7 +751,7 @@ func (t *Synthetic) Fares(carrier, origin, destination string) []fare.Fare {
 			c.Basis = s.class + "CORP"
 			c.OneWay = usd(int64(full*s.share*(1-t.Corporate)) * 100)
 			c.Rule.Sale.Accounts = []string{CorporateAccount}
-			out = append(out, c)
+			add(c)
 		}
 	}
 	return out
@@ -827,7 +947,7 @@ func FullFare(t fare.Tariff, carrier, origin, destination string) int64 {
 	if t == nil {
 		return 0
 	}
-	for _, f := range t.Fares(carrier, origin, destination) {
+	for _, f := range Filed(t, carrier, origin, destination) {
 		if f.Class == "Y" {
 			return f.OneWay.Amount
 		}

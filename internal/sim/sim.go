@@ -48,6 +48,7 @@ import (
 	"github.com/adamf/jetway/pkg/mvt"
 
 	"github.com/adamf/wholesky/internal/airline"
+
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/eye"
 	"github.com/adamf/wholesky/internal/fill"
@@ -307,6 +308,9 @@ type Options struct {
 	// records. FillSeed makes the fill reproducible.
 	Fill     float64
 	FillSeed int64
+	// NoBrands has each carrier sell each class at its fare as filed, with
+	// no ladder of brands, until a seat sets one (internal/brand).
+	NoBrands bool
 	// Refill purges and refills the day at boot even when the books already
 	// hold it: the way to change the load factor on a running world.
 	Refill bool
@@ -416,7 +420,9 @@ type Sim struct {
 	sellDays   int
 	fill       float64
 	fillSeed   int64
-	refill     bool
+	// brands says the carriers file their fares by ladders of brands.
+	brands bool
+	refill bool
 	// The carriers' revenue management memory (revman.go).
 	rm     *rm.Memory
 	rmPath string
@@ -745,6 +751,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		Ledger:          revenue.New(),
 		marketedBy:      marketedIndex(m),
 		fill:            opts.Fill,
+		brands:          !opts.NoBrands,
 		fillWorkers:     opts.FillWorkers,
 		fillSeed:        opts.FillSeed,
 		refill:          opts.Refill,
@@ -809,6 +816,11 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	}
 	s.initRevenueMemory(opts)
 	s.initRevDesk()
+	// Each carrier files its fares by the default ladder of brands of its
+	// kind, until its plan has another (revplan.go).
+	for _, c := range m.Carriers {
+		s.tariff.SetLadder(c.Designator, s.ladderOf(nil, c.Designator))
+	}
 	s.Airline.OnChange = s.saveState
 	// The flight recorder: every tape line carries the sim clock, every
 	// finished run goes to the disk or the core, and the scorecard is
@@ -1078,6 +1090,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			OperatorAddresses:     operators[c.Designator],
 			Border:                govPeer(0),
 			CountryOf:             s.countryOf,
+			Brands:                s.ladderFor,
 			Capacity:              capacity,
 			BookingDate:           s.BookingDate,
 			Strategy:              s.strategyOfLeg,

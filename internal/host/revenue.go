@@ -9,6 +9,7 @@ import (
 	"github.com/adamf/jetway/pkg/fare"
 	"github.com/adamf/jetway/pkg/inventory"
 
+	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -80,7 +81,7 @@ func classFaresOf(tr fare.Tariff, carrier, from, to string) map[string]int64 {
 	if tr == nil {
 		return out
 	}
-	for _, x := range tr.Fares(carrier, from, to) {
+	for _, x := range tariff.Filed(tr, carrier, from, to) {
 		if x.RoundTrip || x.Rule.SaturdayNight || len(x.Rule.Sale.Accounts) > 0 {
 			continue
 		}

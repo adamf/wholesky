@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/distribution"
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/pricing"
@@ -84,6 +85,12 @@ func (s *Sim) initPricing(m *world.Manifest) {
 		var b fareBody
 		if json.Unmarshal(ev.Body, &b) == nil {
 			s.setFare(ev.Carrier, ev.From, b.To, b.Mult)
+		}
+	}
+	s.eventHandlers[evBrands] = func(_ context.Context, ev worldEvent) {
+		var l brand.Ladder
+		if json.Unmarshal(ev.Body, &l) == nil && ev.Carrier != "" && s.tariff != nil {
+			s.tariff.SetLadder(ev.Carrier, l)
 		}
 	}
 	s.eventHandlers[evPolicy] = func(_ context.Context, ev worldEvent) {

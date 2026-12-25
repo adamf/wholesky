@@ -208,16 +208,28 @@ carriers in the test do the same.
 
 | Measure | Target | Result |
 | --- | --- | --- |
-| Load factor, of passengers carried | 0.82 | 0.837 |
-| Fare paid, as a share of the report's line | 1.00 | 1.015 |
+| Load factor, of passengers carried | 0.82 | 0.836 |
+| Fare paid, as a share of the report's line | 1.00 | 1.008 |
 | Ultra-low-cost carriers, as a share of their markets | 0.749 in the report | 0.73 |
-| Bookings that do not come | about 0.10 | 0.092 |
+| Bookings that do not come | about 0.10 | 0.091 |
 | Passengers denied boarding in each 10,000 carried | 4.4 in 2018, 10 in 2012 | 6.2 |
-| Travellers turned away by a limit who take another departure | 0.15 to 0.55 | 0.22 |
-| Seats booked that are cancelled before the day | 0.046 to 0.144 at 1 airline | 0.064 |
+| Travellers turned away by a limit who take another departure | 0.15 to 0.55 | 0.25 |
+| Seats booked that are cancelled before the day | 0.046 to 0.144 at 1 airline | 0.065 |
 | Travellers who chose a fare that the engine refused | 0 | 0 |
 
-The results are of 23 December 2026, with each carrier's network
+The results are of 24 December 2026, with each network carrier and each
+low-cost carrier selling its main cabin as 3 brands. The section
+"Brands" describes them. The brands moved the world, and it was
+calibrated again. A basic brand on the classes K and L sells to
+travellers who found the cheap classes closed and did not buy. With
+the brands and the old pool of travellers the world flew 0.851 full at
+1.038 of the report's line, and the test failed on its 2 limits. The 2
+limits were not moved. On a carrier of a kind that sells by brand, 100
+travellers who consider a flight now put 71 passengers in seats. On an
+ultra-low-cost carrier they put 66, as before. Without brands the world
+flew 0.837 full at 1.015 of the line.
+
+The results before were of 23 December 2026, with each carrier's network
 programme pricing its legs in the booking window, with travellers
 recaptured and with bookings cancelled. Those 2 mechanics moved the
 world, and it was calibrated again. 100 travellers who consider a
@@ -232,7 +244,7 @@ Government Accountability Office's report on denied boarding
 (GAO-20-191, 2019). The denied boardings, the recaptured travellers and
 the cancelled seats are checks and not fits. No constant was moved to
 meet them. The carriers keep the fares of cancelled bookings that
-cannot be refunded, which is 2.7 % of their fares.
+cannot be refunded, which is 2.5 % of their fares.
 
 The test fails when a change to the ladder, the class limits or the
 traveller model moves these results. The test output says which constant
@@ -278,6 +290,170 @@ goes from 186 sales to 218. A carrier that raises them 25 % goes to 139.
 The advance sales use the same model. For each flight the simulator
 draws a pool of travellers and sells to them in the order of their
 booking dates.
+
+## Brands
+
+A carrier sells a cabin as a ladder of brands. A brand is the fare of a
+booking class with a step in the price and a list of what the price
+includes. A traveller chooses 1 brand. `internal/brand` holds the
+ladders. jetway carries the brand of a fare, of a booked segment and of
+an NDC order. Its `docs/protocols.md` describes that under "Branded
+fares".
+
+### What the public pages say
+
+- ATPCO says that an airline makes a branded fare when it bundles its
+  fares "with options and features". The attributes are "such as
+  refundability and miles accrual" and "a pre-reserved seat, baggage,
+  and meal" (info.atpco.net/what-is-branded-fare).
+- An airline files what a brand includes as optional services of the
+  type "Z - BRANDED FARES" (the help pages of ATPCO's FareManager, "Create
+  and Update Services"). ATPCO's record layouts are not on a page that
+  was read, and nothing here follows them.
+- Travelport says that "each brand exists as a tier in relation to other
+  brands within an airline program" (its uAPI help, "Branded Fares").
+  Its pricing interface gives each attribute of a brand as included,
+  chargeable or not offered.
+- An NDC message names the brand of a fare component with a price class
+  (IATA's page "Price Classes", and Iberia's NDC pages for the 17.2
+  messages).
+- Delta's agency page "New Fare Basis Code Structure" says that the
+  second from the last character of a fare basis code identifies the
+  branded product.
+- Delta, JetBlue and Southwest list what each of their brands includes
+  on their own fare pages. The default ladder follows those lists.
+
+### The ladder
+
+A brand's fare is the fare of the class as filed plus the brand's step.
+The step is a share of the market's lowest regular fare, which is the
+fare of class V. The amount is rounded to a dollar. A brand of step 0
+is the fare as filed, and each ladder has 1 such brand. A trip over 2
+legs with a through fare has the step 1 time, from the through market.
+The brands of a cabin share the seats of each class. Revenue management
+opens and closes classes, and a brand is on sale when its class is.
+
+A network carrier and a low-cost carrier have a default ladder of 3
+brands in the main cabin. An ultra-low-cost carrier has no ladder: its
+price list already charges for each service.
+
+| Brand | Step | Classes | Refund | Changes | Seat | Bags in the price | Boarding first | Miles |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| `BASIC` | -0.15 | K L V S N | No | None | Not in the price | None | No | 0 |
+| `MAIN` | 0 | Each class | As the class | As the class | Yes | As the price list | No | 1 |
+| `FLEX` | +2.00 | B M H Q K L V S N | Yes | Free | Yes | 1 | Yes | 1.4 |
+
+The contents follow Delta's page for its main cabin. Main Basic has no
+change, no seat selection and no miles. Main Classic earns 5 miles for
+each dollar and Main Extra earns 7, which is 1.4 times as many. Main
+Extra is refunded to the original form of payment.
+
+The 2 steps, the classes of each brand and the 1 bag of Flex are the
+world's own numbers. The steps were set with the calibration: Basic at
+-0.15 sells 15 % of the seats that are sold in a brand. A page of
+liveandletsfly.com gives basic economy as 12 % of United's domestic
+passengers in 2023, and a page of thriftytraveler.com gives 16 % later.
+A page of ajc.com from 2015 says that about 65 % of the shoppers who see
+Delta's basic fare buy a dearer one. In the calibration world the mean
+seat sells for $155 in Basic, $181 in Main and $385 in Flex. Pages of
+aerocorner.com put a basic fare $35 under the main cabin for each
+direction at American, and $42 at United. Flex sells 1.1 % of the
+seats. No report of that share was found.
+
+The fare basis code of a brand that is not the fare as filed is the
+filed code and the first 2 letters of the brand's code: `KA14` is
+`KA14BA` in Basic. That form is the world's own. A ladder has 5 brands
+at most in a cabin, and a step is from -0.5 to 4.0.
+
+### Who chooses which brand
+
+A traveller is shown each class on sale as each brand that is filed on
+it, and takes the offer with the lowest total cost. The costs are those
+of the traveller model, with 3 additions.
+
+- A fare with no refund and a fare with a change fee cost what the
+  model says. A brand changes the terms of the class: Flex has a refund
+  and no change fee on each class.
+- A brand with no change at all costs the traveller the cost of a
+  change fee a second time. That is the world's own rule.
+- A traveller who wants to choose a seat adds the carrier's price of a
+  seat to a brand that has none. 45 % of the travellers want one, which
+  is the share of passengers who pay for a seat on the carrier's price
+  list.
+
+The bags and the miles are not in the choice. A traveller with a bag
+does not count the bag fee against Basic. The live demand shows a
+traveller the seller's lowest fare in each brand in the same way.
+
+### What a brand gives
+
+- **Before the day.** A booking is cancelled, and its passenger stays
+  away, by the terms of the brand. A Flex fare is given back when it is
+  cancelled. The carrier keeps a Basic fare.
+- **At the airport.** `internal/extras` sells by the brand. A passenger
+  in Flex pays for no first bag and is not sold boarding first. A
+  passenger in Basic pays for a seat only when the booking asked for
+  one. The request is the special service request `RQST` on the record
+  and on the name list. Travelport's list of codes gives `RQST` as
+  "seat in request". The coupon of the ticket has the brand's allowance,
+  `0PC` or `1PC`.
+- **After a cancellation.** A passenger whom the carrier moves keeps
+  the brand on a flight that the carrier sells, and has no brand on
+  another carrier's flight. A flight that is put back with the
+  `reinstate` lever opens from a new name list, and the airport reads
+  each booking's brand from it again. The brand takes nothing from a
+  passenger of a cancelled flight: the law gives the money back on each
+  fare, and another flight has no fee.
+- **On the scorecard.** `sales.brands` has the passengers and the fares
+  of each brand on the carrier's flights of the day.
+
+### What the brands do to a day
+
+A test sells and flies 1 day of 4 carriers of the compiled world 2 times
+from the same seed: Alaska, Aegean, British Airways and Jetstar, with
+1,532 flights. The day is 25 December 2026. The first time no carrier
+has brands. The second time each carrier has the default ladder. The
+test is `TestWhatTheBrandsDoToADayOnAWorld`.
+
+| Measure | No brands | Default ladders |
+| --- | --- | --- |
+| Seats booked in the booking windows | 253,403 | 262,555 |
+| Passengers on board | 234,113 | 242,475 |
+| Revenue | $83.28 million | $88.62 million |
+| Extras | $4.39 million | $4.44 million |
+| Seats chosen in advance, a part of the extras | $363,044 | $296,002 |
+| Profit of the day | $19.19 million | $24.09 million |
+
+| Brand | Seats | Share of the seats in a brand | Fares | A seat |
+| --- | --- | --- | --- | --- |
+| `BASIC` | 43,368 | 0.173 | $9.43 million | $217.54 |
+| `MAIN` | 204,588 | 0.816 | $39.74 million | $194.24 |
+| `FLEX` | 2,611 | 0.010 | $0.93 million | $355.60 |
+
+The 4 carriers do not gain alike. British Airways flies 0.666 full with
+no brands and 0.746 with them, and its revenue goes from $37.05 million
+to $42.47 million. Basic sells its long flights where the cheap classes
+were closed, so a seat in Basic pays more than a seat in Main across
+the 4 carriers. Jetstar flies 0.905 full with no brands and 0.867 with
+them, and its revenue goes from $14.79 million to $13.76 million. It
+meets fewer travellers, as each carrier of a kind that sells by brand
+does, and it sells 2.4 % of its seats in Basic. The pool of travellers
+was calibrated on the US world as a whole. It is not neutral for each
+carrier.
+
+### What the brands leave out
+
+- **The front cabins.** The default ladder has no brands in business or
+  first. A plan can file some.
+- **A change for a fee.** No traveller changes a booking, so free
+  changes have a value in the choice and no cost to the carrier.
+- **Bags in the choice.** A traveller does not compare the bag fees of
+  the brands.
+- **A sale by teletype.** A booking that a distribution system sends to
+  a carrier in a teletype message has no brand on the carrier's record.
+  An NDC order has it, and so has a booking on the carrier's own node.
+- **ATPCO's records.** The brands are not filed in ATPCO's record
+  layouts, which were not read.
 
 ## Revenue management
 
@@ -572,7 +748,9 @@ account.
   in 10 of an ultra-low-cost carrier's. For 52 % of a network carrier's
   passengers the bags are free by standing or by the carrier's card.
 - **Seats.** 45 % of the passengers on a fare sold with no seat pay for
-  one. 8.5 % of the main cabin pays for more legroom.
+  one. On a carrier that sells by brand, that fare is the brand with no
+  seat, and the passengers who pay are those whose booking asked for a
+  seat. 8.5 % of the main cabin pays for more legroom.
 - **On board.** 8 % buy food and 10 % a drink. A quarter of the
   passengers who are charged for the internet buy it.
 - **Ultra-low-cost.** Half pay for a bag in the cabin and 55 % for a
@@ -582,12 +760,17 @@ Each share is an estimate. A test holds the result against the reports.
 
 | Measure | Report | Simulator |
 | --- | --- | --- |
-| Network carriers, bag fees as a share of fares | 3.9 % (BTS, all US carriers) | 3.9 % |
-| Network carriers, checked bags that pay | 45 % (American, 2018) | 45 % |
-| Network carriers, seat fees over bag fees | 0.65 to 1.1 | 0.88 |
-| Network carriers, extras as a share of fares | no report | 8.2 % |
-| US ultra-low-cost, extras for each passenger | $68.57 (Spirit), about $70 (Frontier) | $67.60 |
+| Network carriers, bag fees as a share of fares | 3.9 % (BTS, all US carriers) | 3.7 % |
+| Network carriers, checked bags that pay | 45 % (American, 2018) | 46 % |
+| Network carriers, seat fees over bag fees | 0.65 to 1.1 | 0.80 |
+| Network carriers, extras as a share of fares | no report | 7.6 % |
+| US ultra-low-cost, extras for each passenger | $68.57 (Spirit), about $70 (Frontier) | $66.86 |
 | JetBlue, internet revenue | none | none |
+
+The results are of 24 December 2026, with the brands. Without them the
+seat fees of the network carriers were 0.93 of their bag fees. A
+passenger in 1 of the 2 lowest classes paid for a seat then. With the
+brands a passenger in Basic whose booking asked for a seat pays.
 
 ### When the money is counted
 

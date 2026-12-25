@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	"github.com/adamf/jetway/pkg/inventory"
+
+	"github.com/adamf/wholesky/internal/brand"
 )
 
 // An analyst's strategy.
@@ -177,6 +179,10 @@ type Plan struct {
 	// what it is worth less what it displaces. It does when Network is
 	// not given. False sells each leg by its own classes alone.
 	Network *bool `json:"network,omitempty"`
+	// Brands is the ladder of brands that the carrier sells each cabin
+	// as (internal/brand). Nil is the default ladder of the carrier's
+	// kind. A ladder with no brands sells each class at its fare as filed.
+	Brands *brand.Ladder `json:"brands,omitempty"`
 
 	idx *ruleIndex
 }
@@ -257,6 +263,10 @@ func (p *Plan) Clone() *Plan {
 	if p.Network != nil {
 		on := *p.Network
 		out.Network = &on
+	}
+	if p.Brands != nil {
+		l := p.Brands.Clone()
+		out.Brands = &l
 	}
 	if len(p.Rules) > 0 {
 		// Prepare makes each rule's maps anew, so the copy shares none.

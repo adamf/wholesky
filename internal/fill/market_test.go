@@ -2,7 +2,9 @@ package fill
 
 import (
 	"context"
+	"fmt"
 	"math"
+	"os"
 	"sort"
 	"strings"
 	"testing"
@@ -10,6 +12,7 @@ import (
 
 	"github.com/adamf/jetway/pkg/pnr"
 
+	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/host"
@@ -24,6 +27,7 @@ type measured struct {
 	seats, sold  int
 	records      int
 	class        map[string]int // passengers by class
+	brand        map[string]int // and by brand
 	channel      map[string]int
 	repriced     int
 	fare, market float64                        // per passenger-leg: fare paid, the report's average for the leg's length
@@ -33,7 +37,7 @@ type measured struct {
 
 func measure(t *testing.T, m *world.Manifest, tf *tariff.Synthetic, opts Options) measured {
 	t.Helper()
-	out := measured{class: map[string]int{}, channel: map[string]int{}, byModel: map[equipment.Model][3]float64{}, byCarrier: map[string][2]float64{}}
+	out := measured{class: map[string]int{}, brand: map[string]int{}, channel: map[string]int{}, byModel: map[equipment.Model][3]float64{}, byCarrier: map[string][2]float64{}}
 	sink := func(ctx context.Context, carrier string, recs []*pnr.PNR) error {
 		for _, r := range recs {
 			if r.Origin.Channel == "codeshare" || r.Pricing == nil {
@@ -50,6 +54,9 @@ func measure(t *testing.T, m *world.Manifest, tf *tariff.Synthetic, opts Options
 			for _, sg := range r.Segments {
 				out.sold += sg.Seats
 				out.class[sg.Class] += sg.Seats
+				if sg.Brand != "" {
+					out.brand[sg.Brand] += sg.Seats
+				}
 			}
 			// The report's average is for the trip from origin to
 			// destination, one way, whatever the route.
@@ -73,6 +80,15 @@ func measure(t *testing.T, m *world.Manifest, tf *tariff.Synthetic, opts Options
 	}
 	out.seats, out.plan = plan.Seats, plan
 	return out
+}
+
+// brandFares is what the seats sold in a brand paid, in cents.
+func brandFares(p Plan) int64 {
+	var cents int64
+	for _, b := range p.Brands {
+		cents += b.Fares
+	}
+	return cents
 }
 
 func usWorld(t *testing.T) *world.Manifest {
@@ -110,11 +126,46 @@ func TestFillSellsTheReportsFares(t *testing.T) {
 	tf := tariff.FromManifest(m)
 	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
 	mem := rm.New()
+	// The world's carriers sell their cabins as their ladders of brands,
+	// so the day that is held against the report is sold with them. The
+	// report's fare is the fare that a passenger paid, whatever its brand.
+	// WHOLESKY_BRAND_STEPS gives other steps for the basic and the
+	// flexible brand, as "-0.2,1.75", to measure another ladder. "none"
+	// sells with no brands.
+	for _, c := range m.Carriers {
+		l := brand.Default(c.Designator)
+		if v := os.Getenv("WHOLESKY_BRAND_STEPS"); v == "none" {
+			l = nil
+		} else if v != "" && !l.Empty() {
+			var basic, flex float64
+			if _, err := fmt.Sscanf(v, "%f,%f", &basic, &flex); err != nil {
+				t.Fatalf("WHOLESKY_BRAND_STEPS %q: %v", v, err)
+			}
+			l.SetStep("Y", "BASIC", basic)
+			l.SetStep("Y", "FLEX", flex)
+			if err := l.Check(tariff.Ladder()); err != nil {
+				t.Fatal(err)
+			}
+		}
+		tf.SetLadder(c.Designator, l)
+	}
 	// The world's carriers sell with the network programme, so the day
 	// that is held against the report is sold with it.
 	opts := Options{LoadFactor: 0.82, Day: day, Tariff: tf, Base: tf.BaseFare, RM: mem,
 		Cabins:  func(f world.Flight) map[string]int { return host.Cabins(f, 0) },
-		Network: func(string) bool { return true }}
+		Network: func(string) bool { return true }, Brands: tf.Ladder, Pool: BrandedPool}
+	// WHOLESKY_POOL gives another pool, as the passengers that 100
+	// travellers put in seats: "0.68".
+	if v := os.Getenv("WHOLESKY_POOL"); v != "" {
+		var share float64
+		if _, err := fmt.Sscanf(v, "%f", &share); err != nil || share <= 0 {
+			t.Fatalf("WHOLESKY_POOL %q: %v", v, err)
+		}
+		opts.Pool = 1 / share
+	}
+	if os.Getenv("WHOLESKY_BRAND_STEPS") == "none" {
+		opts.Pool = 0
+	}
 	const learning = 30
 	for d := 0; d < learning; d++ {
 		dry := opts
@@ -188,6 +239,25 @@ func TestFillSellsTheReportsFares(t *testing.T) {
 	}
 	level := got.fare / got.market
 	t.Logf("fare paid over the report's line: %.3f", level)
+	// The seats by brand, of the carriers that have a ladder, and the
+	// records' own count of them.
+	inBrand := 0
+	for _, b := range plan.Brands {
+		inBrand += b.Seats
+	}
+	var codes []string
+	for code := range plan.Brands {
+		codes = append(codes, code)
+	}
+	sort.Strings(codes)
+	for _, code := range codes {
+		b := plan.Brands[code]
+		t.Logf("  brand %-6s %.3f of the seats sold in a brand, %.3f of their fares, $%.2f a seat; the records have %d of %d",
+			code, float64(b.Seats)/float64(max(inBrand, 1)), float64(b.Fares)/float64(max(brandFares(plan), 1)), float64(b.Fares)/100/float64(max(b.Seats, 1)), got.brand[code], b.Seats)
+		if got.brand[code] != b.Seats {
+			t.Errorf("the plan counts %d seats in %s and the records hold %d", b.Seats, code, got.brand[code])
+		}
+	}
 	if level < 0.97 || level > 1.03 {
 		t.Errorf("travellers paid %.3f of the report's fare: move tariff's mixRatio by that much", level)
 	}

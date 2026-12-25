@@ -539,6 +539,19 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 		}
 	}
 	wire := strings.ToUpper(day.Format("02Jan"))
+	// A pass can move a party onto a flight that is cancelled next. That
+	// flight's list then has what the party did, and its money back when
+	// the party asked for it there.
+	backLater := map[string]bool{}
+	for _, f := range dead {
+		if r, ok := tn.ReaccommodationOf(f); ok {
+			for _, m := range r.List {
+				if m.Refunded {
+					backLater[m.Locator] = true
+				}
+			}
+		}
+	}
 	seats, moved, left, refunded, told, atAirport := 0, 0, 0, 0, 0, 0
 	reissues := int64(0)
 	kinds := map[string]int{}
@@ -596,6 +609,14 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 				// that holds no flight has no open coupon.
 				if m.Left != "" || m.Answer != host.AnswerRefund || stale != 0 || (holding == 0 && open != 0) {
 					t.Errorf("%s of %s has the money back: left %q, answer %q, and it holds %d flights with %d open coupons, %d of them for a flight that it does not hold", m.Locator, r.Flight, m.Left, m.Answer, holding, open, stale)
+				}
+			case m.Left == "" && holding == 0 && backLater[m.Locator]:
+				// The party was moved onto a flight that was cancelled
+				// next, and asked for the money back there. That flight's
+				// list has the money back. The booking holds no flight, so
+				// it has no open coupon.
+				if !m.Reissued || open != 0 {
+					t.Errorf("%s of %s was moved, and has the money back on a later list: the list says reissued %v, and its tickets have %d open coupons", m.Locator, r.Flight, m.Reissued, open)
 				}
 			case m.Left == "" && (!m.Reissued || open == 0 || stale != 0):
 				t.Errorf("%s of %s was moved: the list says reissued %v, and its tickets have %d open coupons, %d of them for a flight that it does not hold", m.Locator, r.Flight, m.Reissued, open, stale)

@@ -232,6 +232,17 @@ type Sales struct {
 	// or below nothing what it paid into them.
 	Pooled int64 `json:"joint_venture"`
 	Taxes  int64 `json:"taxes_collected"`
+	// Brands is the day's bookings on the carrier's flights by the brand
+	// of their fare, where the carrier sells by brand: the passengers of
+	// each brand on each leg, and what the legs earn of their fares, in
+	// cents. It is of every flight of the day, flown or not.
+	Brands map[string]BrandSales `json:"brands,omitempty"`
+}
+
+// BrandSales is the bookings of 1 brand.
+type BrandSales struct {
+	Passengers int   `json:"passengers"`
+	Fares      int64 `json:"fares"`
 }
 
 // Rank fills the derived figures. The composite is set by
@@ -327,9 +338,14 @@ type Action struct {
 	Protect  *float64 `json:"protect,omitempty"`
 	Overbook *float64 `json:"overbook,omitempty"`
 	Floor    *string  `json:"floor,omitempty"`
+	// Step is the price of a brand over the fare as filed, for the brand
+	// lever: a share of the market's lowest regular fare. Unit names the
+	// brand and Class its cabin.
+	Step *float64 `json:"step,omitempty"`
 	// Plan is a whole revenue management plan, for the plan lever: the
 	// strategies, the rules of the analyst's own, the forecaster and
-	// whether the network programme prices the legs.
+	// whether the network programme prices the legs, and the ladder of
+	// brands.
 	Plan PlanJSON `json:"plan,omitempty"`
 }
 
@@ -414,8 +430,11 @@ var Actions = []ActionInfo{
 		[]Field{{Name: "protect", Label: "protect ×", Hint: "1.2", Type: "number", Optional: true}, {Name: "overbook", Label: "overbook ×", Hint: "1", Type: "number", Optional: true}, {Name: "floor", Label: "lowest class sold", Hint: "Q", Optional: true},
 			{Name: "from", Label: "market from", Hint: "ORD", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}, {Name: "flight", Label: "or flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true},
 			{Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
-	{"plan", "pricing", "Set a revenue management plan", "plan, or status clear", "put a whole plan of your own in force, in place of the plan before it: for the day's selling at once and for each later day's booking window. plan is an object. name is your name for it. rules is a list, and each rule has a scope, a part of the booking window and what it sets. The scope is flight and board, or from and to for a market in both directions, or neither for every flight: of 2 rules that set the same thing the narrower scope stands, and then the later rule. days_from and days_to are the days before departure that the rule is in force, both counted, and without them it is the whole window. A rule sets any of: limits, the bookings that a class and every class below it may hold, by class, as {\"Q\": 40, \"V\": 12}; cabin_limit, the bookings the main cabin may take, over its seats or under them; floor, the lowest class sold; bid_price, the least a seat on the leg is sold for in cents, with a trip over 2 legs needing the 2 prices together; demand, which multiplies the forecast by class or for every class under *, as {\"*\": 1.3}. all, markets (by DEN-ORD) and flights (by 117/ORD) are strategies as the strategy lever sets them. forecaster is as the forecaster lever. network false has each leg sold by its own classes, with no network programme. What a plan does not name is as each flight's record sets. status clear takes the plan away. Try a plan first with rm_whatif",
+	{"plan", "pricing", "Set a revenue management plan", "plan, or status clear", "put a whole plan of your own in force, in place of the plan before it: for the day's selling at once and for each later day's booking window. plan is an object. name is your name for it. rules is a list, and each rule has a scope, a part of the booking window and what it sets. The scope is flight and board, or from and to for a market in both directions, or neither for every flight: of 2 rules that set the same thing the narrower scope stands, and then the later rule. days_from and days_to are the days before departure that the rule is in force, both counted, and without them it is the whole window. A rule sets any of: limits, the bookings that a class and every class below it may hold, by class, as {\"Q\": 40, \"V\": 12}; cabin_limit, the bookings the main cabin may take, over its seats or under them; floor, the lowest class sold; bid_price, the least a seat on the leg is sold for in cents, with a trip over 2 legs needing the 2 prices together; demand, which multiplies the forecast by class or for every class under *, as {\"*\": 1.3}. all, markets (by DEN-ORD) and flights (by 117/ORD) are strategies as the strategy lever sets them. forecaster is as the forecaster lever. network false has each leg sold by its own classes, with no network programme. brands is the ladder of brands by cabin (Y, C or F), the lowest first, as {\"Y\": [{\"code\": \"BASIC\", \"step\": -0.2, \"classes\": \"KLVSN\", \"refund\": \"no\", \"changes\": \"none\", \"no_seat\": true, \"bags\": 0, \"miles\": 0}, {\"code\": \"MAIN\", \"step\": 0}, {\"code\": \"FLEX\", \"step\": 1.75, \"classes\": \"BMHQKLVSN\", \"refund\": \"yes\", \"changes\": \"free\", \"bags\": 1, \"priority\": true}]}: step is the brand's price over the class's fare as filed, as a share of the market's lowest regular fare, 1 brand of a cabin has step 0 and is the fare as filed, classes is the classes that the brand is filed on (each class when not given), refund is yes or no, changes is free or none, and each of the 2 is the rule of the class when not given; {} sells with no brands, and a plan with no brands keeps the default ladder of the carrier's kind. What a plan does not name is as each flight's record sets. status clear takes the plan away. Try a plan first with rm_whatif",
 		[]Field{{Name: "plan", Label: "the plan, as JSON", Hint: `{"name":"mine","rules":[{"from":"ORD","to":"DEN","days_to":8,"floor":"Q"}]}`, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
+	{"brand", "pricing", "Set a step of the brand ladder", "unit and step, optionally class; or status clear", "set the price of 1 brand of the ladder that the carrier sells a cabin as. unit is the brand's code: BASIC, MAIN or FLEX on the default ladder of a network or a low-cost carrier. step is the brand's price over the fare of the class as filed, as a share of the market's lowest regular fare, which is the fare of class V: -0.2 is a fifth of that fare under the class's fare, and 1.75 is that fare and three quarters over. The brand of step 0 is the fare as filed, and a cabin's ladder has 1. class names the cabin (Y, C or F), Y when not given. status clear goes back to the default ladder of the carrier's kind. A traveller is shown each class that is on sale as each brand that is filed on it, and chooses 1. A brand with no refund or no change costs a traveller what that traveller puts on them, and a brand with no seat costs the price of a seat to a traveller who wants one. The answer says what the ladder is now. The day's own sales follow it at once, and each booking window from the next midnight. To add or remove a brand, or to change what a brand includes, set a whole ladder under brands with the plan lever. Try a step first with rm_whatif (brand and step)",
+		[]Field{{Name: "unit", Label: "brand", Hint: "BASIC"}, {Name: "step", Label: "step, as a share of the lowest regular fare", Hint: "-0.2", Type: "number", Optional: true},
+			{Name: "class", Label: "cabin", Type: "select", Options: []string{"Y", "C", "F"}, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
 	{"forecaster", "pricing", "Choose the forecaster", "policy", "choose how the carrier reads its flights' booking records: fare adjusted (by which class was the lowest on sale, with the marginal revenue transformation), unconstrained (each class's bookings over the time it was on sale), or sales as demand (each class's bookings as they are, which spirals down)",
 		[]Field{{Name: "policy", Label: "method", Type: "select", Options: []string{"fare adjusted", "unconstrained", "sales as demand"}}}, false},
 	{"reaccommodate", "ops", "Move a cancelled flight's passengers", "policy, optionally flight and board", "say how far the carrier goes to carry the passengers of a cancelled flight: own (its own flights, direct or over a connection, today or tomorrow), partners (and its joint venture, codeshare and alliance partners) or any (and every other carrier). With a flight, the passengers still on that cancelled flight are tried again under the policy. With no flight, the policy stands for the cancellations to come. Read /carrier/XX/reaccom for where each passenger went",

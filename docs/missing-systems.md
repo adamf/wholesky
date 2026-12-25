@@ -322,6 +322,14 @@ also moving to an order management system that replaces the passenger
 name record (PNR) and the ticket. The 2 models must be reconciled during
 the long transition.
 
+**Branded fares.** Done (jetway `pkg/fare`, `pkg/pnr`, `pkg/gateway`,
+`pkg/ndc`, wholesky `internal/brand`). A network carrier and a low-cost
+carrier sell the main cabin as 3 brands. A traveller chooses 1, the
+record and the NDC order carry it, and the airport sells extras by it.
+The `brand` lever sets a step of the ladder. ATPCO's record layouts for
+branded fares were not read and are not built. A teletype sell carries
+no brand.
+
 **Direct channels and loyalty.** These are the carrier's own website and
 app, and its loyalty programme with accrual, redemption and tiers. They
 also include the customer identity that ties bookings across records.

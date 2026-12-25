@@ -10,6 +10,7 @@ import (
 
 	"github.com/adamf/jetway/pkg/inventory"
 
+	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
@@ -70,7 +71,65 @@ func (s *Sim) priced(carrier string, p *rm.Prices) {
 
 // planEmpty reports whether a plan sets nothing.
 func planEmpty(p *rm.Plan) bool {
-	return p == nil || (len(p.Scopes()) == 0 && p.Forecaster == "" && len(p.Rules) == 0 && p.Network == nil && p.Name == "")
+	return p == nil || (len(p.Scopes()) == 0 && p.Forecaster == "" && len(p.Rules) == 0 && p.Network == nil && p.Name == "" && p.Brands == nil)
+}
+
+// evBrands is a carrier's ladder of brands, changed: every machine files
+// the carrier's fares by it.
+const evBrands = "brands"
+
+// ladderFor is the ladder of brands that a carrier's fares are filed by
+// now, on this machine: what the travellers of the day are shown.
+func (s *Sim) ladderFor(code string) brand.Ladder {
+	if s.tariff == nil {
+		return nil
+	}
+	return s.tariff.Ladder(code)
+}
+
+// ladderOf is the ladder of brands that a carrier sells under a plan: the
+// plan's own, or the default of the carrier's kind. A world that was
+// started with no brands has no default.
+func (s *Sim) ladderOf(p *rm.Plan, code string) brand.Ladder {
+	if p != nil && p.Brands != nil {
+		return *p.Brands
+	}
+	if !s.brands {
+		return nil
+	}
+	return brand.Default(code)
+}
+
+// fileLadder files a carrier's fares by the ladder of its plan in force,
+// or by the default of its kind, and tells the other machines.
+func (s *Sim) fileLadder(code string) {
+	if s.tariff == nil {
+		return
+	}
+	l := s.ladderOf(s.planOf(code), code)
+	s.tariff.SetLadder(code, l)
+	body, _ := json.Marshal(l)
+	s.publish(worldEvent{Kind: evBrands, Carrier: code, Body: body})
+}
+
+// readLadder reads a ladder of brands as a plan gives it: the cabins and
+// the codes in capital letters, and checked.
+func readLadder(in brand.Ladder) (brand.Ladder, error) {
+	out := brand.Ladder{}
+	for cabin, brands := range in {
+		list := make([]brand.Brand, len(brands))
+		for i, b := range brands {
+			b.Code, b.Classes = strings.ToUpper(strings.TrimSpace(b.Code)), strings.ToUpper(strings.TrimSpace(b.Classes))
+			b.Refund, b.Changes = strings.ToLower(strings.TrimSpace(b.Refund)), strings.ToLower(strings.TrimSpace(b.Changes))
+			list[i] = b
+		}
+		out[strings.ToUpper(strings.TrimSpace(cabin))] = list
+	}
+	out = out.Clone()
+	if err := out.Check(tariff.Ladder()); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // readPlan reads a plan as a seat or a trial gives it, and reports what
@@ -78,7 +137,7 @@ func planEmpty(p *rm.Plan) bool {
 // carrier's, and it comes back with them named as the world names them.
 func (w seatWorld) readPlan(code string, raw json.RawMessage) (*rm.Plan, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
-		return nil, fmt.Errorf("a plan is a JSON object: name, all, markets, flights, forecaster, network, rules")
+		return nil, fmt.Errorf("a plan is a JSON object: name, all, markets, flights, forecaster, network, rules, brands")
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -90,6 +149,13 @@ func (w seatWorld) readPlan(code string, raw json.RawMessage) (*rm.Plan, error) 
 	out := &rm.Plan{Name: strings.TrimSpace(in.Name), Network: in.Network}
 	if len(out.Name) > 80 {
 		return nil, fmt.Errorf("a plan's name is 80 characters at most")
+	}
+	if in.Brands != nil {
+		l, err := readLadder(*in.Brands)
+		if err != nil {
+			return nil, fmt.Errorf("brands: %w", err)
+		}
+		out.Brands = &l
 	}
 	clean := func(st rm.Strategy) (rm.Strategy, error) {
 		if st.Floor != nil {
@@ -183,6 +249,9 @@ func planWords(p *rm.Plan) string {
 	if !p.Networked() {
 		parts = append(parts, "each leg by its own classes")
 	}
+	if p.Brands != nil {
+		parts = append(parts, "brands: "+p.Brands.String())
+	}
 	if len(parts) == 0 {
 		parts = append(parts, "as each flight's record sets")
 	}
@@ -210,6 +279,7 @@ func (s *Sim) setPlan(code string, p *rm.Plan) {
 		s.rev.plans[code] = p
 	}
 	s.rev.mu.Unlock()
+	s.fileLadder(code)
 	s.strategyChanged(code)
 }
 

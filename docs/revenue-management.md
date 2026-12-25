@@ -101,6 +101,7 @@ departure, `rm_trips` is the whole trips of a flight or of a market,
 | forecast of a trip | The demand of the whole booking window with every class on sale that is worth having on sale. It is more than the record where a class was closed. |
 | worth of a trip | What a passenger of the forecast pays for the whole trip. *To this leg* is that amount less the price of a seat on the trip's other leg. |
 | price of a seat by frame | What the network programme priced the leg at in each time frame when the day was filled. |
+| brands | The ladder of brands that the carrier sells each cabin as. Each brand has its step, its classes, what its price includes, the seats that today's booking windows sold in it, their fares, and its share of the seats sold in a brand. [business.md](business.md) describes the brands. |
 
 ## The levers
 
@@ -115,12 +116,16 @@ the Airline tab.
 | `lift` (`flight`, `board`) | Takes every hold off a departure. |
 | `strategy` (`protect`, `overbook`, `floor`, and a scope) | Leans on what each flight's record sets, until it is changed. `protect` multiplies the seats held back from each class for the higher fares still to come: 1 is the record's, 0 sells to whoever comes first, 1.5 holds back half as many again. `overbook` multiplies the bookings taken over the seats: 0 is none, 1 is what the record of who came sets. It also makes a carrier that does not overbook do so. `floor` is the lowest class sold. The scope is a flight (`flight`, `board`), a market in both directions (`from`, `to`), or every flight. The narrowest scope stands, field by field. `status: clear` takes a scope's strategy away. |
 | `plan` (`plan`, or `status: clear`) | Puts a whole plan in force, in place of the plan before it. See the next section. |
+| `brand` (`unit`, `step`, `class` for the cabin, or `status: clear`) | Sets the step of 1 brand of the ladder. `unit` is the brand's code. `step` is the brand's price over the fare of the class as filed, as a share of the market's lowest regular fare: -0.2 is a fifth of that fare under. The cabin is the main cabin when `class` is not given. `status: clear` puts the default ladder of the carrier's kind back. The answer has the whole ladder as it is now. |
 | `forecaster` (`policy`) | How the carrier reads its records: `fare adjusted`, `unconstrained` or `sales as demand`. |
 | `fares` (`multiplier`, and a market) | Multiplies the fares that the carrier files. This is pricing, and the other carriers' desks answer it. |
 
 `POST /carrier/{XX}/rm/whatif` is the trial. It takes a strategy and a
 scope as the `strategy` lever does, or a `plan`, and `days`, from 1 to
 30. `learn` is the days that each arm learns from first, from 0 to 30.
+With `brand` and `step` it tries the ladder in force with that brand at
+another step, on every flight. `cabin` is the brand's cabin. Each arm
+of a trial has the seats and the fares that it sold in each brand.
 `GET /carrier/{XX}/rm/trips` gives the whole trips of a flight
 (`flight`, `board`) or of a market (`from`, `to`).
 
@@ -155,6 +160,7 @@ them. A plan is 1 JSON object:
 | `forecaster` | As the `forecaster` lever. |
 | `network` | `false` has each leg sold by its own classes, with no network programme. |
 | `rules` | The rules, 50,000 at most. |
+| `brands` | The ladder of brands, by cabin (`Y`, `C`, `F`). Each brand has a `code`, a `step`, and optionally `name`, `classes`, `refund` (`yes` or `no`), `changes` (`free` or `none`), `no_seat`, `bags` (0 to 3 in the price), `priority` and `miles`. A cabin has 5 brands at most, in the order of their steps, and 1 of them has step 0 on each class. `{}` sells each class at its fare as filed. Without `brands` the ladder is the default of the carrier's kind. |
 
 Each rule has a scope, a part of the booking window, and what it sets.
 

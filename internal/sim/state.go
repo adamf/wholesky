@@ -449,6 +449,9 @@ func (s *Sim) restoreState(ctx context.Context) {
 		s.rev.mu.Lock()
 		s.rev.plans[code] = p.Clone()
 		s.rev.mu.Unlock()
+		if p.Brands != nil && s.tariff != nil {
+			s.tariff.SetLadder(code, *p.Brands)
+		}
 		if method, ok := rm.MethodByName(p.Forecaster); ok && s.rm != nil && p.Forecaster != "" {
 			s.rm.SetMethod(code, method)
 		}

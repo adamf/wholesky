@@ -131,6 +131,17 @@ type Account struct {
 	Own        int64 `json:"own"`
 	// Channels is its tickets by the channel that sold them.
 	Channels map[string]int `json:"channels,omitempty"`
+	// Brands is the coupons that the carrier flies by the brand of their
+	// fare, where the fare has one: the passengers, and the value of the
+	// coupons net of the charges, which is in Flown.
+	Brands map[string]Brand `json:"brands,omitempty"`
+}
+
+// Brand is what the coupons of 1 brand are worth to the carrier that
+// flies them.
+type Brand struct {
+	Passengers int   `json:"passengers"`
+	Fares      int64 `json:"fares"`
 }
 
 // Distribution is the whole cost of the carrier's sales.
@@ -154,6 +165,13 @@ func (a *Account) add(d Account, sign int64) {
 			a.Channels = map[string]int{}
 		}
 		a.Channels[ch] += int(sign) * n
+	}
+	for code, b := range d.Brands {
+		if a.Brands == nil {
+			a.Brands = map[string]Brand{}
+		}
+		was := a.Brands[code]
+		a.Brands[code] = Brand{Passengers: was.Passengers + int(sign)*b.Passengers, Fares: was.Fares + sign*b.Fares}
 	}
 }
 
@@ -300,6 +318,14 @@ func (l *Ledger) record(r *pnr.PNR, keep bool) {
 		a := acct(flown)
 		a.Flown += value - charge
 		a.Paid += charge
+		if s.Brand != "" {
+			// The account of an entry is a new one, so the map is its own.
+			if a.Brands == nil {
+				a.Brands = map[string]Brand{}
+			}
+			was := a.Brands[s.Brand]
+			a.Brands[s.Brand] = Brand{Passengers: was.Passengers + pax, Fares: was.Fares + value - charge}
+		}
 		e.accounts[flown] = a
 		t := acct(ticketing)
 		t.Kept += charge
@@ -520,6 +546,7 @@ func (l *Ledger) AccountOf(carrier string) Account {
 		for k, v := range a.Channels {
 			out.Channels[k] = v
 		}
+		out.Brands = copyBrands(a.Brands)
 		return out
 	}
 	return Account{}
@@ -536,7 +563,19 @@ func (l *Ledger) Accounts() map[string]Account {
 		for k, v := range a.Channels {
 			cp.Channels[k] = v
 		}
+		cp.Brands = copyBrands(a.Brands)
 		out[c] = cp
+	}
+	return out
+}
+
+func copyBrands(in map[string]Brand) map[string]Brand {
+	if len(in) == 0 {
+		return nil
+	}
+	out := make(map[string]Brand, len(in))
+	for k, v := range in {
+		out[k] = v
 	}
 	return out
 }

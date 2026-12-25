@@ -95,6 +95,7 @@ func run() error {
 		linkBind  = flag.String("link-bind", "", "core: host the switch listeners bind; empty binds loopback")
 		gdsList   = flag.String("gds-list", "", "region: comma-separated designators of the GDSes this deployment runs; empty means all five")
 		memLimit  = flag.String("memlimit", "", "soft memory limit for the Go runtime, e.g. 3200MiB; empty leaves GOMEMLIMIT alone")
+		brands    = flag.Bool("brands", true, "each carrier sells its main cabin as its default ladder of brands (basic, main, flex); false sells each class at its fare as filed, until a seat sets a ladder")
 		fillLF    = flag.Float64("fill", 0, "load factor the day's flights already carry at 00:00, written into the carriers' books before the day runs and after each purge; 0 fills nothing (use with -tenant-dsn on a big world)")
 		fillWork  = flag.Int("fill-workers", 0, "with -fill: how many carriers' books are written at one time; 0 is one for each processor, 1 writes them one after another and needs the least memory")
 		refill    = flag.Bool("refill", false, "purge and refill the day at boot even if the books already hold it (to change -fill on a running world)")
@@ -186,6 +187,7 @@ func run() error {
 		GDSDSN:          *gdsDSN,
 		SellDays:        *sellDays,
 		Fill:            *fillLF,
+		NoBrands:        !*brands,
 		FillWorkers:     *fillWork,
 		FillSeed:        *seed,
 		Refill:          *refill,

@@ -119,6 +119,54 @@ type Passenger struct {
 	// is paid once for a journey, the bags and the boarding, was paid at
 	// its start.
 	Continuing bool
+	// Branded says the passenger's fare has a brand (internal/brand), and
+	// the 4 fields after it are what the brand gives. NoSeat is a fare
+	// sold with no seat chosen in advance, and SeatAsked says the
+	// passenger asked for a seat when the booking was made: that
+	// passenger pays the carrier's price for it. FreeBags is the checked
+	// bags in the brand's price, or nil where the brand leaves the price
+	// list to say. Priority is boarding first in the brand's price.
+	Branded, NoSeat, SeatAsked bool
+	FreeBags                   *int
+	Priority                   bool
+}
+
+// Bare is the fare product that a price list sells with nothing in it: no
+// seat chosen in advance, and no bag in the fare where another fare has
+// one. A fare with a brand is bare for a service when its brand does not
+// include the service. A fare with no brand is bare in the classes N and
+// S, which the tariff files as its fares with nothing.
+const Bare = "BARE"
+
+// bare reports whether the passenger's fare is bare for a service.
+func (p Passenger) bare(service string) bool {
+	if !p.Branded {
+		return p.Class == "N" || p.Class == "S"
+	}
+	switch service {
+	case Seat:
+		return p.NoSeat
+	case Bag:
+		return p.FreeBags != nil && *p.FreeBags == 0
+	}
+	return false
+}
+
+// WantsSeat reports whether a party asks for seats chosen in advance when
+// it books. u is the party's own number. The share is the carrier's share
+// of the passengers on a fare with no seat who pay for one.
+func (m *Menu) WantsSeat(u uint64) bool { return draw(u, 17) < m.seat }
+
+// SeatPrice is what a seat chosen in advance costs a passenger on a fare
+// that does not include one, in cents, or 0 where the carrier does not
+// sell one.
+func (m *Menu) SeatPrice(p Passenger) int64 {
+	q := ancillary.Passenger{Cabin: p.Cabin, Class: p.Class, Brand: Bare, International: p.International, KM: p.KM, Minutes: p.Minutes, Point: ancillary.AtBooking}
+	quote, ok := m.Catalogue.Price(Seat, q, 1)
+	if !ok {
+		return 0
+	}
+	return quote.Amount
 }
 
 // Sale is what a passenger bought of one service.
@@ -162,8 +210,15 @@ func (m *Menu) Buy(p Passenger, u uint64) []Sale {
 	// the passenger's standing covers is not one.
 	buy := func(code string, units int, at ancillary.Point) {
 		q.Point = at
+		q.Brand = ""
+		if p.bare(code) {
+			q.Brand = Bare
+		}
 		var s Sale
 		for unit := 1; unit <= units; unit++ {
+			if code == Bag && p.Branded && p.FreeBags != nil && unit <= *p.FreeBags {
+				continue // the brand's price includes this bag
+			}
 			quote, ok := m.Catalogue.Price(code, q, unit)
 			if !ok {
 				break
@@ -192,13 +247,20 @@ func (m *Menu) Buy(p Passenger, u uint64) []Sale {
 	}
 	if !p.Continuing {
 		take(CarryOn, m.carryOn, 3, ancillary.AtBooking)
-		take(Priority, m.priority, 6, ancillary.AtBooking)
+		if !p.Priority {
+			take(Priority, m.priority, 6, ancillary.AtBooking)
+		}
 	}
-	// A passenger pays for more legroom or for a plain seat, not both.
-	if m.legroom > 0 && draw(u, 4) < m.legroom {
+	// A passenger pays for more legroom or for a plain seat, not both. A
+	// passenger on a fare with a brand pays for a plain seat when the brand
+	// has none and the passenger asked for one with the booking.
+	switch {
+	case m.legroom > 0 && draw(u, 4) < m.legroom:
 		buy(Legroom, 1, ancillary.AtBooking)
-	} else {
+	case !p.Branded:
 		take(Seat, m.seat, 5, ancillary.AtBooking)
+	case p.NoSeat && p.SeatAsked:
+		buy(Seat, 1, ancillary.AtBooking)
 	}
 	take(Internet, m.internet, 7, ancillary.OnBoard)
 	take(Snack, m.snack, 8, ancillary.OnBoard)
@@ -224,7 +286,7 @@ var (
 	menus    sync.Map // carrier -> *Menu
 	usULCC   = map[string]bool{"NK": true, "F9": true, "G4": true, "SY": true, "MX": true, "XP": true}
 	flat45   = map[string]bool{"DL": true, "AS": true, "HA": true}
-	basic    = []string{"N", "S"} // the classes sold with no seat assignment
+	basic    = []string{Bare} // the fare product sold with no seat assignment
 	front    = []string{"F", "C"}
 	before   = []ancillary.Point{ancillary.AtBooking, ancillary.AtAirport, ancillary.AtGate}
 	inFlight = []ancillary.Point{ancillary.OnBoard}
@@ -306,8 +368,8 @@ func bags(firstAhead, first, secondAhead, second, more float64, longHaulFree boo
 		// A long international flight carries the first bag in the fare,
 		// except on the fares sold with nothing.
 		rules = append(rules,
-			priced(Bag, firstAhead, ancillary.Rule{Classes: basic, International: ancillary.Yes, MinKM: 3500, ToUnit: 1, Points: []ancillary.Point{ancillary.AtBooking}}),
-			priced(Bag, first, ancillary.Rule{Classes: basic, International: ancillary.Yes, MinKM: 3500, ToUnit: 1}),
+			priced(Bag, firstAhead, ancillary.Rule{Brands: basic, International: ancillary.Yes, MinKM: 3500, ToUnit: 1, Points: []ancillary.Point{ancillary.AtBooking}}),
+			priced(Bag, first, ancillary.Rule{Brands: basic, International: ancillary.Yes, MinKM: 3500, ToUnit: 1}),
 			ancillary.Rule{Service: Bag, International: ancillary.Yes, MinKM: 3500, ToUnit: 1, Included: true})
 	}
 	return append(rules,
@@ -347,7 +409,7 @@ func network(carrier string) *Menu {
 	return &Menu{
 		Catalogue: catalogue([]string{Bag, Seat, Legroom, Priority, Internet, Snack, Drink}, bag,
 			[]ancillary.Rule{
-				priced(Seat, 22, ancillary.Rule{Classes: basic, Points: before}),
+				priced(Seat, 22, ancillary.Rule{Brands: basic, Points: before}),
 				{Service: Seat, Points: before, Included: true},
 			},
 			legroom(39, 79, 149),
@@ -376,7 +438,7 @@ func jetBlue() *Menu {
 	return &Menu{
 		Catalogue: catalogue([]string{Bag, Seat, Legroom, Internet, Snack, Drink, Comfort}, bags(39, 49, 59, 69, 150, true),
 			[]ancillary.Rule{
-				priced(Seat, 18, ancillary.Rule{Classes: basic, Points: before}),
+				priced(Seat, 18, ancillary.Rule{Brands: basic, Points: before}),
 				{Service: Seat, Points: before, Included: true},
 			},
 			legroom(35, 70, 130),
@@ -401,7 +463,7 @@ func southwest() *Menu {
 	return &Menu{
 		Catalogue: catalogue([]string{Bag, Seat, Legroom, Internet, Drink}, bags(45, 45, 55, 55, 150, false),
 			[]ancillary.Rule{
-				priced(Seat, 20, ancillary.Rule{Classes: basic, Points: before}),
+				priced(Seat, 20, ancillary.Rule{Brands: basic, Points: before}),
 				{Service: Seat, Points: before, Included: true},
 			},
 			legroom(30, 60, 110),
@@ -476,7 +538,7 @@ func lowCost() *Menu {
 	return &Menu{
 		Catalogue: catalogue([]string{Bag, Seat, Legroom, Internet, Snack, Drink}, bags(38, 48, 50, 60, 120, false),
 			[]ancillary.Rule{
-				priced(Seat, 12, ancillary.Rule{Classes: basic, Points: before}),
+				priced(Seat, 12, ancillary.Rule{Brands: basic, Points: before}),
 				{Service: Seat, Points: before, Included: true},
 			},
 			legroom(25, 45, 90),

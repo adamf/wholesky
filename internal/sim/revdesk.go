@@ -13,6 +13,7 @@ import (
 	"github.com/adamf/jetway/pkg/inventory"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/rm"
@@ -239,6 +240,41 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 		}
 		s.setPlan(code, p)
 		return fmt.Sprintf("the plan is %s. It stands in place of the plan before it. The day's selling follows it now, and each booking window from the next midnight", planWords(p)), true, nil
+	case "brand":
+		if s.tariff == nil {
+			return "", true, fmt.Errorf("this world files no fares")
+		}
+		if strings.EqualFold(a.Status, "clear") {
+			s.rev.mu.Lock()
+			had := s.rev.plans[code] != nil && s.rev.plans[code].Brands != nil
+			if had {
+				s.rev.plans[code].Brands = nil
+			}
+			s.rev.mu.Unlock()
+			if !had {
+				return "", true, fmt.Errorf("%s sells by the default ladder of its kind already", code)
+			}
+			s.fileLadder(code)
+			s.strategyChanged(code)
+			return "the ladder is the default of the carrier's kind again: " + s.ladderFor(code).String(), true, nil
+		}
+		cabin := strings.ToUpper(strings.TrimSpace(a.Class))
+		if cabin == "" {
+			cabin = "Y"
+		}
+		ladder, err := stepped(s.ladderOf(s.planOf(code), code), cabin, a.Unit, a.Step)
+		if err != nil {
+			return "", true, err
+		}
+		s.rev.mu.Lock()
+		if s.rev.plans[code] == nil {
+			s.rev.plans[code] = &rm.Plan{}
+		}
+		s.rev.plans[code].Brands = &ladder
+		s.rev.mu.Unlock()
+		s.fileLadder(code)
+		s.strategyChanged(code)
+		return fmt.Sprintf("the ladder is now %s. A brand's fare is the fare of the class as filed plus its step. The day's own sales follow it now, and each booking window from the next midnight", ladder), true, nil
 	case "forecaster":
 		if s.rm == nil {
 			return "", true, fmt.Errorf("this world's carriers keep no record of their flights (start it with -fill)")
@@ -296,6 +332,33 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 	}
 	t.LiftHolds(f, day)
 	return name + " is the optimiser's again", true, nil
+}
+
+// stepped is a ladder with 1 brand of a cabin at another step, checked.
+// It leaves the ladder that it was given as it is.
+func stepped(l brand.Ladder, cabin, code string, step *float64) (brand.Ladder, error) {
+	code = strings.ToUpper(strings.TrimSpace(code))
+	if code == "" || step == nil {
+		return nil, fmt.Errorf("the brand lever needs unit, the brand's code, and step, its price over the fare as filed as a share of the lowest regular fare; or status clear")
+	}
+	out := l.Clone()
+	if out == nil {
+		out = brand.Ladder{}
+	}
+	if !out.SetStep(cabin, code, *step) {
+		var codes []string
+		for _, b := range out[cabin] {
+			codes = append(codes, b.Code)
+		}
+		if len(codes) == 0 {
+			return nil, fmt.Errorf("cabin %s has no brands: set a ladder under brands with the plan lever", cabin)
+		}
+		return nil, fmt.Errorf("cabin %s has no brand %s: it has %s", cabin, code, strings.Join(codes, ", "))
+	}
+	if err := out.Check(tariff.Ladder()); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 // strategyChanged tells the carrier's systems and the state file that a
@@ -374,6 +437,11 @@ type RevWindow struct {
 	// carrier had turned away: they are in Booked.
 	Spilled    int `json:"spilled"`
 	Recaptured int `json:"recaptured"`
+	// Brands is the bookings by brand, where the carrier sells by brand:
+	// the seats booked in each brand and the legs' part of what their
+	// passengers paid, in cents. The bookings of a class with no brands
+	// are in none.
+	Brands map[string]fill.BrandSales `json:"brands,omitempty"`
 }
 
 func (w *RevWindow) add(r fill.Result) {
@@ -387,6 +455,13 @@ func (w *RevWindow) add(r fill.Result) {
 	for c, n := range r.Classes {
 		w.Classes[c] += n
 	}
+	for code, b := range r.Brands {
+		if w.Brands == nil {
+			w.Brands = map[string]fill.BrandSales{}
+		}
+		was := w.Brands[code]
+		w.Brands[code] = fill.BrandSales{Seats: was.Seats + b.Seats, Fares: was.Fares + b.Fares}
+	}
 }
 
 // perDay is a window of n days as a day's average. The rates are of all
@@ -397,6 +472,12 @@ func (w RevWindow) perDay(n int) RevWindow {
 		Cancelled: w.Cancelled / n, Kept: w.Kept / int64(n), Spilled: w.Spilled / n, Recaptured: w.Recaptured / n}
 	for c, k := range w.Classes {
 		out.Classes[c] = k / n
+	}
+	for code, b := range w.Brands {
+		if out.Brands == nil {
+			out.Brands = map[string]fill.BrandSales{}
+		}
+		out.Brands[code] = fill.BrandSales{Seats: b.Seats / n, Fares: b.Fares / int64(n)}
 	}
 	if w.Seats > 0 {
 		out.LoadFactor = float64(w.Boarded) / float64(w.Seats)
@@ -439,6 +520,13 @@ type RevDesk struct {
 	Scopes  []RevScope `json:"scopes"`
 	Rules   []RevRule  `json:"rules"`
 	Network RevNetwork `json:"network"`
+	// Brands is the ladder of brands that the carrier's fares are filed
+	// by now, each cabin's lowest brand first, with what today's booking
+	// windows sold of each. BrandsDefault says the ladder is the default
+	// of the carrier's kind, and BrandsWords is the ladder in words.
+	Brands        []RevBrand `json:"brands"`
+	BrandsDefault bool       `json:"brands_default"`
+	BrandsWords   string     `json:"brands_words"`
 	// Window is what the booking windows of today's flights did when the
 	// day was filled. Nil when this world fills no day.
 	Window  *RevWindow  `json:"window,omitempty"`
@@ -447,6 +535,46 @@ type RevDesk struct {
 	// Matched is how many departures matched the search, of Of.
 	Matched int `json:"matched"`
 	Of      int `json:"of"`
+}
+
+// RevBrand is one brand of a carrier's ladder on the desk.
+type RevBrand struct {
+	// Cabin is the cabin that the brand is sold in: F, C or Y.
+	Cabin string `json:"cabin"`
+	brand.Brand
+	// Gives is what the brand includes, in words.
+	Gives string `json:"gives"`
+	// Booked is the seats that today's booking windows sold in the brand,
+	// Fares what their passengers paid in cents, and Share the brand's
+	// share of the seats sold in a brand.
+	Booked int     `json:"booked"`
+	Fares  int64   `json:"fares"`
+	Share  float64 `json:"share"`
+}
+
+// revBrands is a ladder on the desk, with what a window sold of each
+// brand.
+func revBrands(l brand.Ladder, w *RevWindow) []RevBrand {
+	out := []RevBrand{}
+	all := 0
+	if w != nil {
+		for _, b := range w.Brands {
+			all += b.Seats
+		}
+	}
+	for _, cabin := range l.Cabins() {
+		for _, b := range l[cabin] {
+			row := RevBrand{Cabin: cabin, Brand: b, Gives: b.Gives()}
+			if w != nil {
+				row.Booked, row.Fares = w.Brands[b.Code].Seats, w.Brands[b.Code].Fares
+				if all > 0 {
+					row.Share = float64(row.Booked) / float64(all)
+				}
+			}
+			out = append(out, row)
+		}
+	}
+	return out
 }
 
 // RevScope is one strategy of a plan.
@@ -520,6 +648,8 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 		window.rates()
 		d.Window = &window
 	}
+	ladder := s.ladderFor(code)
+	d.Brands, d.BrandsDefault, d.BrandsWords = revBrands(ladder, d.Window), plan.Brands == nil, ladder.String()
 	d.Of = len(flights)
 	for _, f := range flights {
 		booked, seats := w.booked(f)
@@ -772,6 +902,14 @@ type RevTrialRequest struct {
 	Overbook *float64 `json:"overbook,omitempty"`
 	Floor    *string  `json:"floor,omitempty"`
 	Clear    bool     `json:"clear,omitempty"`
+	// Brand and Step try the ladder of brands with 1 brand at another
+	// step, as the brand lever sets one: the brand's code, and its price
+	// over the fare as filed as a share of the lowest regular fare. Cabin
+	// is the brand's cabin, Y when not given. A trial of a step is of every
+	// flight, and takes no scope and no strategy.
+	Brand string   `json:"brand,omitempty"`
+	Step  *float64 `json:"step,omitempty"`
+	Cabin string   `json:"cabin,omitempty"`
 	// The scope: a flight, a market, or neither for every flight.
 	Flight string `json:"flight,omitempty"`
 	Board  string `json:"board,omitempty"`
@@ -927,6 +1065,9 @@ func (s *Sim) sellArm(ctx context.Context, code string, sub *world.Manifest, pla
 		opts.Rules = func(f world.Flight) *rm.Selling { return plan.Selling(f.Number, f.From, f.To) }
 		opts.Network = func(string) bool { return plan.Networked() }
 		opts.Forecaster = func(string) (inventory.Method, bool) { return method, true }
+		// The arm's own ladder of brands, and not the one that the
+		// carrier's fares are filed by.
+		opts.Brands = func(c string) brand.Ladder { return s.ladderOf(plan, c) }
 		return opts
 	}
 	// The days that the arm learns from. Each goes into the arm's
@@ -1050,6 +1191,22 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 		if len(scopes) > 24 {
 			scopes = scopes[:24]
 		}
+	} else if req.Brand != "" || req.Step != nil {
+		// 1 step of the ladder, laid over the ladder in force.
+		if req.Flight != "" || req.From != "" || req.To != "" || req.Protect != nil || req.Overbook != nil || req.Floor != nil || req.Clear {
+			return nil, fmt.Errorf("a trial of a brand's step is of every flight: give brand and step, and no scope and no strategy")
+		}
+		cabin := strings.ToUpper(strings.TrimSpace(req.Cabin))
+		if cabin == "" {
+			cabin = "Y"
+		}
+		ladder, err := stepped(s.ladderOf(inForce, code), cabin, req.Brand, req.Step)
+		if err != nil {
+			return nil, err
+		}
+		tried = inForce.Clone()
+		tried.Brands = &ladder
+		res.What, res.Now, res.Tried = "the ladder of brands", s.ladderOf(inForce, code).String(), ladder.String()
 	} else {
 		a := airline.Action{Flight: req.Flight, Board: req.Board, From: req.From, To: req.To}
 		scope, words, err := w.revScope(code, a)
@@ -1062,7 +1219,7 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 			st.Floor = &up
 		}
 		if st.Empty() && !req.Clear {
-			return nil, fmt.Errorf("a trial tries protect, overbook or floor, or clear, or a whole plan")
+			return nil, fmt.Errorf("a trial tries protect, overbook or floor, or clear, or a brand and its step, or a whole plan")
 		}
 		if err := st.Check(tariff.Ladder()); err != nil {
 			return nil, err

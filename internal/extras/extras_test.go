@@ -33,7 +33,7 @@ func TestTheCarriersLists(t *testing.T) {
 		{"United, a card holder's first bag", "UA", Bag, with(main, "elite", ancillary.AtAirport), 1, 0, true, true},
 		{"United, first bag in business", "UA", Bag, with(ancillary.Passenger{Cabin: "C", Class: "J", KM: 1500}, "", ancillary.AtAirport), 1, 0, true, true},
 		{"United, first bag to Europe", "UA", Bag, with(ancillary.Passenger{Cabin: "Y", Class: "Q", KM: 6000, International: true}, "", ancillary.AtAirport), 1, 0, true, true},
-		{"United, first bag to Europe on a fare with nothing", "UA", Bag, with(ancillary.Passenger{Cabin: "Y", Class: "N", KM: 6000, International: true}, "", ancillary.AtAirport), 1, 50, true, false},
+		{"United, first bag to Europe on a fare with nothing", "UA", Bag, with(ancillary.Passenger{Cabin: "Y", Class: "N", Brand: Bare, KM: 6000, International: true}, "", ancillary.AtAirport), 1, 50, true, false},
 		// Southwest since May 2025, JetBlue outside its peak days.
 		{"Southwest, first bag", "WN", Bag, with(main, "", ancillary.AtAirport), 1, 45, true, false},
 		{"JetBlue, first bag in advance", "B6", Bag, with(main, "", ancillary.AtBooking), 1, 39, true, false},
@@ -65,7 +65,7 @@ func TestTheCarriersLists(t *testing.T) {
 		{"Frontier, first checked bag in advance", "F9", Bag, with(main, "", ancillary.AtBooking), 1, 64, true, false},
 		{"Frontier, a seat", "F9", Seat, with(main, "", ancillary.AtBooking), 1, 22, true, false},
 		{"United, a seat on an ordinary fare", "UA", Seat, with(main, "", ancillary.AtBooking), 1, 0, true, true},
-		{"United, a seat on a fare with nothing", "UA", Seat, with(ancillary.Passenger{Cabin: "Y", Class: "N", KM: 1500}, "", ancillary.AtBooking), 1, 22, true, false},
+		{"United, a seat on a fare with nothing", "UA", Seat, with(ancillary.Passenger{Cabin: "Y", Class: "N", Brand: Bare, KM: 1500}, "", ancillary.AtBooking), 1, 22, true, false},
 		{"United, more legroom on 1,500 km", "UA", Legroom, with(main, "", ancillary.AtBooking), 1, 79, true, false},
 	} {
 		m := For(c.carrier)

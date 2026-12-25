@@ -5,15 +5,19 @@ import (
 
 	"github.com/adamf/jetway/pkg/fare"
 
+	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
 
 // faresShown is the fares of a market as the fill's travellers are shown
 // them, cheapest first. The fill's bookings are one way: a fare that
-// wants a return or a Saturday night away is not for them.
+// wants a return or a Saturday night away is not for them. The fares are
+// those of the classes as filed. Where the carrier has a ladder of
+// brands, the fill makes a brand's fare from a class's fare and the
+// brand's step, as the tariff does.
 func faresShown(t fare.Tariff, carrier, origin, destination string) []rung {
 	var out []rung
-	for _, f := range t.Fares(carrier, origin, destination) {
+	for _, f := range tariff.Filed(t, carrier, origin, destination) {
 		if f.RoundTrip || f.Rule.SaturdayNight || f.OneWay.Amount <= 0 {
 			continue
 		}

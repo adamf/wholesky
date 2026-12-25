@@ -6,6 +6,65 @@ import (
 	"github.com/adamf/jetway/pkg/pnr"
 )
 
+// The coupons that a carrier flies are counted by the brand of their
+// fare. A record of 2 passengers has 2 segments: Delta flies the first in
+// Flex, and SkyWest flies the second for Delta in Basic. The fares of the
+// first segment are 400.00 and 300.00. Those of the second are 100.00
+// and 80.00, and Delta keeps 7 per cent of them. A record with no brand
+// is in no brand. A cancellation takes the record's coupons out again.
+func TestLedgerCountsCouponsByBrand(t *testing.T) {
+	l := New()
+	l.Charge = func(ticketed, flown string) int { return 700 }
+	r := &pnr.PNR{
+		RecordLocator: "BRAND1",
+		Segments: []pnr.Segment{
+			{Type: pnr.SegmentAir, Carrier: "DL", FlightNum: "0100", Board: "SEA", Off: "ATL", Brand: "FLEX"},
+			{Type: pnr.SegmentAir, Carrier: "DL", OperatingCarrier: "OO", FlightNum: "3991", Board: "ATL", Off: "CHA", Brand: "BASIC"},
+		},
+		Pricing: &pnr.Pricing{Currency: "USD", Base: 88000, Total: 88000, Passengers: []pnr.PassengerPricing{
+			{Ref: 1, Segments: []int64{40000, 10000}, Total: 50000},
+			{Ref: 2, Segments: []int64{30000, 8000}, Total: 38000},
+		}},
+	}
+	l.Record(r)
+	l.Record(&pnr.PNR{RecordLocator: "PLAIN1",
+		Segments: []pnr.Segment{{Type: pnr.SegmentAir, Carrier: "DL", FlightNum: "0100", Board: "SEA", Off: "ATL"}},
+		Pricing:  &pnr.Pricing{Currency: "USD", Base: 20000, Total: 20000, Passengers: []pnr.PassengerPricing{{Ref: 1, Segments: []int64{20000}, Total: 20000}}}})
+	dl, oo := l.AccountOf("DL"), l.AccountOf("OO")
+	if got := dl.Brands; len(got) != 1 || got["FLEX"] != (Brand{Passengers: 2, Fares: 70000}) {
+		t.Errorf("Delta's coupons by brand: %+v, want 2 passengers and 70000 cents in FLEX", got)
+	}
+	if got := oo.Brands; len(got) != 1 || got["BASIC"] != (Brand{Passengers: 2, Fares: 18000 - 1260}) {
+		t.Errorf("SkyWest's coupons by brand: %+v, want 2 passengers and 16740 cents in BASIC", got)
+	}
+	// The account that is read is a copy, and the gathered accounts have
+	// the brands too.
+	dl.Brands["FLEX"] = Brand{}
+	if got := l.AccountOf("DL").Brands["FLEX"].Passengers; got != 2 {
+		t.Errorf("a change to an account that was read changed the ledger: %d passengers", got)
+	}
+	all := l.Accounts()
+	if got := all["OO"].Brands["BASIC"].Passengers; got != 2 {
+		t.Errorf("the gathered accounts have %d passengers of SkyWest in BASIC", got)
+	}
+	all["OO"].Brands["BASIC"] = Brand{}
+	if got := l.AccountOf("OO").Brands["BASIC"].Passengers; got != 2 {
+		t.Errorf("a change to the gathered accounts changed the ledger: %d passengers", got)
+	}
+	var sum Account
+	sum.Merge(l.AccountOf("DL"))
+	sum.Merge(l.AccountOf("DL"))
+	if got := sum.Brands["FLEX"]; got != (Brand{Passengers: 4, Fares: 140000}) {
+		t.Errorf("2 machines' accounts add up to %+v in FLEX", got)
+	}
+	if !l.Reverse("BRAND1") {
+		t.Fatal("the record was not in the ledger")
+	}
+	if dl, oo = l.AccountOf("DL"), l.AccountOf("OO"); dl.Brands["FLEX"] != (Brand{}) || oo.Brands["BASIC"] != (Brand{}) {
+		t.Errorf("after the cancellation the brands hold %+v and %+v", dl.Brands, oo.Brands)
+	}
+}
+
 // A record's fare goes to the legs that fly it and its taxes to nobody:
 // they are the government's. A coupon one carrier flies on another's
 // ticket is worth its share less the charge the two agreed, which the

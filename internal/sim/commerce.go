@@ -12,9 +12,11 @@ import (
 	"github.com/adamf/jetway/pkg/pnr"
 
 	"github.com/adamf/wholesky/internal/airport"
+	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/distribution"
 	"github.com/adamf/wholesky/internal/equipment"
+	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/partners"
@@ -401,6 +403,15 @@ type shopped struct {
 	// agency is who sells it, when the carrier does not: the traveller's
 	// agency, in the traveller's own channel.
 	agency distribution.Agency
+	// seat says the traveller asks for a seat chosen in advance with the
+	// booking, where the carrier sells by brand.
+	seat bool
+}
+
+// needOf is a traveller's own number for what the traveller needs of a
+// brand. It is made from what the traveller is, and takes no draw.
+func needOf(t market.Traveller) uint64 {
+	return uint64(t.Most)*0x9e3779b97f4a7c15 ^ uint64(t.Preferred)<<32 ^ uint64(t.NonRefundableCost)<<8 ^ uint64(t.Lead)
 }
 
 // ownCode reports whether every segment of the offer is sold under one
@@ -486,92 +497,131 @@ func (s *Sim) shop(rng *rand.Rand, g *GDSNode, t market.Traveller, ag distributi
 				}
 			}
 		}
+		// The seller's brands for the traveller's cabin: the traveller is
+		// shown the lowest fare of each, and chooses 1. A seller with no
+		// ladder shows its lowest fare.
+		brands := []*brand.Brand{nil}
+		if list := s.ladderFor(seller)[brand.Cabin(cabinClassOf(want.Cabin))]; len(list) > 0 {
+			brands = brands[:0]
+			for k := range list {
+				brands = append(brands, &list[k])
+			}
+		}
+		menu := extras.For(seller)
+		wantsSeat := menu.WantsSeat(needOf(t))
 		for si, stay := range stays {
 			for _, ch := range channels {
-				req := fare.Request{Purchased: at(day, p[0].DepMin).AddDate(0, 0, -t.Lead), Sale: fare.Sale{Channel: ch, Account: t.Account},
-					Distance: s.tariff.Miles}
-				for i := 0; i < t.Party; i++ {
-					req.Passengers = append(req.Passengers, fare.Adult)
-				}
-				for i, f := range p {
-					req.Segments = append(req.Segments, fare.Segment{Carrier: codes[i][0], FlightNum: codes[i][1], Origin: f.From, Destination: f.To,
-						Depart: at(day, f.DepMin), Arrive: at(day, f.ArrMin), Miles: int(float64(f.KM) / 1.609)})
-				}
-				all := codes
-				if back != nil {
-					home := day.AddDate(0, 0, stay)
-					all = append([][2]string{}, codes...)
-					for _, f := range back {
-						c, n := f.Carrier, f.Number
-						// Home under the code they went out on.
-						for i, o := range p {
-							if o.Carrier == f.Carrier && codes[i][0] != o.Carrier && f.Marketing == codes[i][0] && f.MarketingNumber != "" {
-								c, n = f.Marketing, f.MarketingNumber
+				for _, br := range brands {
+					req := fare.Request{Purchased: at(day, p[0].DepMin).AddDate(0, 0, -t.Lead), Sale: fare.Sale{Channel: ch, Account: t.Account},
+						Distance: s.tariff.Miles}
+					for i := 0; i < t.Party; i++ {
+						req.Passengers = append(req.Passengers, fare.Adult)
+					}
+					code := ""
+					if br != nil {
+						code = br.Code
+					}
+					for i, f := range p {
+						req.Segments = append(req.Segments, fare.Segment{Carrier: codes[i][0], FlightNum: codes[i][1], Origin: f.From, Destination: f.To,
+							Depart: at(day, f.DepMin), Arrive: at(day, f.ArrMin), Miles: int(float64(f.KM) / 1.609), Brand: code})
+					}
+					all := codes
+					if back != nil {
+						home := day.AddDate(0, 0, stay)
+						all = append([][2]string{}, codes...)
+						for _, f := range back {
+							c, n := f.Carrier, f.Number
+							// Home under the code they went out on.
+							for i, o := range p {
+								if o.Carrier == f.Carrier && codes[i][0] != o.Carrier && f.Marketing == codes[i][0] && f.MarketingNumber != "" {
+									c, n = f.Marketing, f.MarketingNumber
+								}
+							}
+							all = append(all, [2]string{c, n})
+							req.Segments = append(req.Segments, fare.Segment{Carrier: c, FlightNum: n, Origin: f.From, Destination: f.To,
+								Depart: at(home, f.DepMin), Arrive: at(home, f.ArrMin), Miles: int(float64(f.KM) / 1.609), Brand: code})
+						}
+					}
+					nOut := len(p)
+					direct := ch == market.Direct
+					req.Open = func(seg int, class string) bool {
+						if !want.Sells(class) {
+							return false
+						}
+						if seg >= nOut {
+							return true // the way home is weeks off
+						}
+						if direct && seg < len(own) && own[seg] != nil {
+							if open, known := own[seg][class]; known {
+								return open
 							}
 						}
-						all = append(all, [2]string{c, n})
-						req.Segments = append(req.Segments, fare.Segment{Carrier: c, FlightNum: n, Origin: f.From, Destination: f.To,
-							Depart: at(home, f.DepMin), Arrive: at(home, f.ArrMin), Miles: int(float64(f.KM) / 1.609)})
+						f := p[seg]
+						k := avail.NewKey(codes[seg][0], codes[seg][1], day, f.From, f.To, class)
+						return g == nil || g.GW.Avail == nil || g.GW.Avail.Status(k) != avail.Closed
 					}
-				}
-				nOut := len(p)
-				direct := ch == market.Direct
-				req.Open = func(seg int, class string) bool {
-					if !want.Sells(class) {
-						return false
+					q, err := fare.Price(s.tariff, req)
+					if err != nil {
+						continue
 					}
-					if seg >= nOut {
-						return true // the way home is weeks off
+					dirs := int64(1)
+					if back != nil {
+						dirs = 2
 					}
-					if direct && seg < len(own) && own[seg] != nil {
-						if open, known := own[seg][class]; known {
-							return open
+					// What the traveller is charged for one direction: the fare
+					// and the carrier's own fees, and in an agency's channel
+					// the agency's. The taxes are the same whoever flies, and
+					// what a traveller will pay is measured in fares.
+					price := (q.Base.Amount+q.CarrierFees.Amount)/int64(t.Party)/dirs + pol.Surcharge[ch]
+					sh := shopped{quote: q, out: p, back: back, stay: stay, codes: all, channel: ch}
+					if !direct {
+						price += agencyFee / dirs
+						sh.agency = ag
+					}
+					o := market.Offer{Carriers: []string{seller}, Connections: len(p) - 1, Depart: p[0].DepMin, Price: price, Channel: ch,
+						Refundable: true, SaturdayNight: si == 1, Bonus: pol.Favour(ch, price)}
+					for _, c := range q.Components {
+						if !c.Fare.Rule.Refundable {
+							o.Refundable = false
+						}
+						if c.Fare.Rule.ChangeFee.Amount > 0 || c.Fare.Rule.NoChanges {
+							o.ChangeFee = true
 						}
 					}
-					f := p[seg]
-					k := avail.NewKey(codes[seg][0], codes[seg][1], day, f.From, f.To, class)
-					return g == nil || g.GW.Avail == nil || g.GW.Avail.Status(k) != avail.Closed
-				}
-				q, err := fare.Price(s.tariff, req)
-				if err != nil {
-					continue
-				}
-				dirs := int64(1)
-				if back != nil {
-					dirs = 2
-				}
-				// What the traveller is charged for one direction: the fare
-				// and the carrier's own fees, and in an agency's channel
-				// the agency's. The taxes are the same whoever flies, and
-				// what a traveller will pay is measured in fares.
-				price := (q.Base.Amount+q.CarrierFees.Amount)/int64(t.Party)/dirs + pol.Surcharge[ch]
-				sh := shopped{quote: q, out: p, back: back, stay: stay, codes: all, channel: ch}
-				if !direct {
-					price += agencyFee / dirs
-					sh.agency = ag
-				}
-				o := market.Offer{Carriers: []string{seller}, Connections: len(p) - 1, Depart: p[0].DepMin, Price: price, Channel: ch,
-					Refundable: true, SaturdayNight: si == 1, Bonus: pol.Favour(ch, price)}
-				for _, c := range q.Components {
-					if !c.Fare.Rule.Refundable {
-						o.Refundable = false
+					for _, f := range p[1:] {
+						o.Carriers = append(o.Carriers, f.Carrier)
 					}
-					if c.Fare.Rule.ChangeFee.Amount > 0 || c.Fare.Rule.NoChanges {
-						o.ChangeFee = true
+					if t.Loyal != "" && seller != t.Loyal {
+						o.Partner = s.commerce.partners.Between(t.Loyal, seller) != partners.None
 					}
+					if br != nil {
+						// What the brand costs the traveller beside its price: no
+						// change at all, and a seat for the traveller who wants
+						// one, on each flight out.
+						o.NoChanges = br.Changes == brand.ChangesNone
+						if br.NoSeat && wantsSeat {
+							for _, f := range p {
+								o.Fees += menu.SeatPrice(extras.Passenger{Class: "Y", Cabin: "Y", KM: f.KM, Minutes: f.ArrMin - f.DepMin, International: s.airports[f.From].Country != s.airports[f.To].Country})
+							}
+						}
+						sh.seat = wantsSeat
+					}
+					sh.offer = o
+					out = append(out, sh)
 				}
-				for _, f := range p[1:] {
-					o.Carriers = append(o.Carriers, f.Carrier)
-				}
-				if t.Loyal != "" && seller != t.Loyal {
-					o.Partner = s.commerce.partners.Between(t.Loyal, seller) != partners.None
-				}
-				sh.offer = o
-				out = append(out, sh)
 			}
 		}
 	}
 	return out
+}
+
+// cabinClassOf is a booking class of a traveller's cabin: "" is the main
+// cabin.
+func cabinClassOf(cabin string) string {
+	if cabin == "" {
+		return "Y"
+	}
+	return cabin
 }
 
 // daysToSunday is the days from a date to the Sunday after it: the

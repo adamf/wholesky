@@ -346,6 +346,15 @@ type Offer struct {
 	Refundable    bool
 	ChangeFee     bool
 	SaturdayNight bool // the fare wants one
+	// NoChanges says the offer is of a brand that allows no change at all.
+	// It costs the traveller the price of a change fee a second time: the
+	// traveller who must change loses the whole fare. The factor is the
+	// world's own.
+	NoChanges bool
+	// Fees is what the traveller will pay the carrier beside the fare for
+	// what the traveller needs and the offer's brand does not include, in
+	// cents: the carrier's price of a seat chosen in advance.
+	Fees int64
 	// Channel is where the offer is bought; it differs from the
 	// traveller's own when the carrier is not sold there.
 	Channel string
@@ -371,6 +380,10 @@ func (t Traveller) Cost(o Offer) (cost int64, ok bool) {
 	if o.ChangeFee {
 		cost += t.ChangeCost
 	}
+	if o.NoChanges {
+		cost += t.ChangeCost
+	}
+	cost += o.Fees
 	if o.SaturdayNight && !t.SaturdayNight {
 		// They can have the fare by staying over a weekend they did not
 		// plan to.

@@ -38,6 +38,7 @@ import (
 	"github.com/adamf/jetway/pkg/transport"
 	"github.com/adamf/jetway/pkg/typeb"
 
+	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
@@ -62,7 +63,13 @@ type Tenant struct {
 	overrides   *equipmentOverrides
 	substituted map[dcs.Key]string
 	countryOf   func(iata string) string
-	apisSent    map[dcs.Key]int
+	// brands gives a carrier's ladder of brands, and legBrand is the brand
+	// of each booking on a leg, by the leg and the booking's locator, as
+	// the name lists read it from the records.
+	brands   func(carrier string) brand.Ladder
+	brandMu  sync.Mutex
+	legBrand map[string]map[string]string
+	apisSent map[dcs.Key]int
 	// pnrgovSent is how many records the last PNR push to the state named,
 	// per flight; retimed is the day's time change on a flight, when the
 	// carrier announced one.
@@ -233,6 +240,10 @@ type Options struct {
 	// metal.
 	Interline func(f world.Flight) []world.Flight
 	// Border is the switch peer standing for the border control agency, and
+	// Brands gives a carrier's ladder of brands (internal/brand). What a
+	// passenger's brand includes is then what the passenger does not pay
+	// for at the airport. Nil is no brands.
+	Brands func(carrier string) brand.Ladder
 	// CountryOf the country an airport is in: a flight whose ends are in
 	// different countries sends the agency its passenger list at the door.
 	Border    string
@@ -594,6 +605,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	t.interline = opts.Interline
 	t.pendingThrough = map[string]throughPending{}
 	t.border, t.countryOf = opts.Border, opts.CountryOf
+	t.brands, t.legBrand = opts.Brands, map[string]map[string]string{}
 	t.overrides = overrides
 	t.substituted = map[dcs.Key]string{}
 	t.apisSent = map[dcs.Key]int{}
@@ -1171,6 +1183,17 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 		return nil, wireDate, err
 	}
 	items := map[string]nameItem{}
+	// The brand of each booking on the leg, for what its passengers pay
+	// for at the airport (ground.go, sellExtras).
+	brandOf := map[string]string{}
+	defer func() {
+		t.brandMu.Lock()
+		if t.legBrand == nil {
+			t.legBrand = map[string]map[string]string{}
+		}
+		t.legBrand[brandKey(f)] = brandOf
+		t.brandMu.Unlock()
+	}()
 	for _, r := range recs {
 		if len(r.Passengers) == 0 {
 			continue
@@ -1193,6 +1216,9 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 			onLeg, leg = true, sg.Ref
 			if sg.Class != "" {
 				class = sg.Class
+			}
+			if sg.Brand != "" && r.RecordLocator != "" {
+				brandOf[r.RecordLocator] = sg.Brand
 			}
 		}
 		if !onLeg {
@@ -1248,6 +1274,24 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 		items[r.RecordLocator+"/"+n.Surname] = nameItem{name: n, class: class}
 	}
 	return items, wireDate, nil
+}
+
+// brandKey names a leg of the day for the table of the bookings' brands.
+func brandKey(f world.Flight) string { return f.Carrier + f.Number + "/" + f.From }
+
+// brandFor is the brand of a passenger's fare on a leg, where the booking
+// has one and the carrier's ladder has the brand.
+func (t *Tenant) brandFor(f world.Flight, p *dcs.Passenger) (brand.Brand, bool) {
+	if t.brands == nil || p.Locator == "" {
+		return brand.Brand{}, false
+	}
+	t.brandMu.Lock()
+	code := t.legBrand[brandKey(f)][p.Locator]
+	t.brandMu.Unlock()
+	if code == "" {
+		return brand.Brand{}, false
+	}
+	return t.brands(f.Carrier).Find(code)
 }
 
 // legTicket is the document that a passenger flies a leg on, as the name

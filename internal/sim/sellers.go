@@ -147,9 +147,16 @@ func (s *Sim) atCarrier(ctx context.Context, tn *host.Tenant, req *gateway.Booki
 // orderAt places an NDC order on a node's HTTP surface: a carrier's own,
 // for its site and for an agency connected to it directly, or a
 // distribution system's.
-func (s *Sim) orderAt(node, agencyName, agencyID, carrier, number, from, to string, depMin int, class, surname string) error {
+func (s *Sim) orderAt(node, agencyName, agencyID, carrier, number, from, to string, depMin int, class, brandCode, surname string) error {
 	date := s.BookingDate.Format("2006-01-02")
 	dep := fmt.Sprintf("%02d:%02d", (depMin/60)%24, depMin%60)
+	// The brand that the traveller chose is the order's price class: the
+	// item refers to it, and the order's data lists have it.
+	fareDetail, dataLists := "", ""
+	if brandCode != "" {
+		fareDetail = "\n      <FareDetail><FareComponent><PriceClassRef>PC1</PriceClassRef></FareComponent></FareDetail>"
+		dataLists = fmt.Sprintf("\n    <DataLists><PriceClassList><PriceClass PriceClassID=\"PC1\"><Name>%s</Name><Code>%s</Code></PriceClass></PriceClassList></DataLists>", brandCode, brandCode)
+	}
 	body := fmt.Sprintf(`<OrderCreateRQ xmlns="http://www.iata.org/IATA/EDIST">
   <Document><MessageVersion>1.1</MessageVersion></Document>
   <Party><Sender><TravelAgencySender>
@@ -170,10 +177,10 @@ func (s *Sim) orderAt(node, agencyName, agencyID, carrier, number, from, to stri
           <MarketingCarrier><AirlineID>%s</AirlineID><FlightNumber>%s</FlightNumber></MarketingCarrier>
           <ClassOfService><Code>%s</Code></ClassOfService>
         </Flight></OriginDestination>
-      </DetailedFlightItem></OfferItemType>
-    </OfferItem></OrderItems>
+      </DetailedFlightItem></OfferItemType>%s
+    </OfferItem></OrderItems>%s
   </Query>
-</OrderCreateRQ>`, strings.ToUpper(agencyName), agencyID, surname, carrier, carrier, number, from, date, dep, to, carrier, number, class)
+</OrderCreateRQ>`, strings.ToUpper(agencyName), agencyID, surname, carrier, carrier, number, from, date, dep, to, carrier, number, class, fareDetail, dataLists)
 
 	s.consolesMu.Lock()
 	h := s.consoles[strings.ToUpper(node)]

@@ -111,6 +111,10 @@ func (s *Sim) fillOptions(day int64) fill.Options {
 		// records set, and the rules of the analyst's own stand over it.
 		Strategy: s.strategyFor,
 		Rules:    s.rulesFor,
+		// Each carrier sells its cabins as its ladder of brands, and the
+		// pool of travellers is that of a world with brands.
+		Brands: s.ladderFor,
+		Pool:   s.pool(),
 		// Each carrier's network programme prices its legs from its
 		// record of whole trips, unless its analyst has it not do so.
 		Network: s.networked,
@@ -119,6 +123,17 @@ func (s *Sim) fillOptions(day int64) fill.Options {
 		// carrier.
 		Accounting: s.accountingCode,
 	}
+}
+
+// pool is the travellers who consider a flight for each seat that it is
+// meant to fly full: the figure of a world whose carriers sell by brand,
+// or the fill's own where the world was started with no brands. A world
+// that a test builds by hand has no brands.
+func (s *Sim) pool() float64 {
+	if !s.brands {
+		return 0
+	}
+	return fill.BrandedPool
 }
 
 // burnIn sells the booking windows of the days before the world's first,
@@ -203,7 +218,7 @@ func (s *Sim) learned(carrier, flightNum, board, off, compartment string) []inve
 		// in shares of the cabin's highest fare, and the forecast is in
 		// today's money.
 		fares := map[string]float64{}
-		for _, f := range s.tariff.Fares(carrier, board, off) {
+		for _, f := range s.tariff.Filed(carrier, board, off) {
 			if f.RoundTrip || f.Rule.SaturdayNight || len(f.Rule.Sale.Accounts) > 0 {
 				continue
 			}

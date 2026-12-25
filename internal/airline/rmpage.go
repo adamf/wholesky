@@ -3,10 +3,11 @@ package airline
 import "github.com/adamf/wholesky/internal/ui"
 
 // rmHTML is a carrier's revenue management desk: what its booking windows
-// did, the strategies in force, a trial of another, a whole plan of the
-// analyst's own as JSON, its markets, its departures, and one departure
-// class by class and frame by frame, with the whole trips of its
-// passengers.
+// did, the strategies in force, a trial of another, the ladder of brands
+// with what each brand sold and a form for a brand's step, a whole plan
+// of the analyst's own as JSON, its markets, its departures, and one
+// departure class by class and frame by frame, with the whole trips of
+// its passengers.
 //
 // The chart is a flight's bookings as they built up, against its record.
 // Its 2 series are the 2 first slots of the palette that the operations
@@ -66,6 +67,16 @@ var rmHTML = `<!doctype html><meta charset="utf-8"><title>{{CODE}}: revenue mana
 <section><h2>Trial <span class="n muted" id="twhat">the same days' booking windows, sold both ways</span></h2>
 <div id="trial"><p class="muted">Fill in a strategy and press try it. A trial changes nothing, and needs no seat.</p></div></section>
 
+<section class="wide"><h2>Brands <span class="n muted" id="bline"></span></h2>
+<p class="how">The carrier sells a cabin as a ladder of <b>brands</b>. A traveller is shown each class that is on sale as each brand that is filed on it, and chooses 1. A brand's fare is the fare of the class as filed plus the brand's <b>step</b>, which is a share of the market's lowest regular fare, the fare of class V. The brand of step 0 is the fare as filed. A brand with no refund or no change costs a traveller what that traveller puts on them, and a brand with no seat costs the price of a seat to a traveller who asks for one. What a brand includes is not sold to its passenger at the airport. To add a brand, or to change what one includes, write a whole ladder under <code>brands</code> in a plan.</p>
+<div class="scroll" style="max-height:26vh"><table><thead><tr><th>cabin</th><th>brand</th><th class="num" title="the brand's price over the fare of the class as filed, as a share of the market's lowest regular fare">step</th><th>filed on</th><th>what it includes</th><th class="num" title="seats that today's booking windows sold in the brand">booked</th><th class="num" title="the brand's part of the seats sold in a brand">share</th><th class="num">fares</th><th class="num">fare a seat</th></tr></thead><tbody id="brands"></tbody></table></div>
+<div class="form" style="margin-top:10px">
+<label>brand<select id="b-code"></select></label>
+<label title="the brand's price over the fare of the class as filed, as a share of the market's lowest regular fare: -0.2 is a fifth of that fare under, 0 is the fare as filed">step<input id="b-step" type="number" step="0.05" min="-0.5" max="4" placeholder="-0.2"></label>
+<label>trial of<select id="b-days"><option value="3">3 days</option><option value="7" selected>7 days</option><option value="14">14 days</option></select></label>
+<label>&nbsp;<button id="b-try" class="primary">try the step</button></label><label>&nbsp;<button id="b-set">set the step</button></label><label>&nbsp;<button id="b-clear">the default ladder</button></label>
+</div><p class="muted" id="bmsg" style="margin:6px 0 0"></p></section>
+
 <section class="wide"><h2>A plan of your own <span class="n muted" id="pline"></span></h2>
 <p class="how">A strategy leans on what each flight's record sets. A <b>plan</b> can also hold <b>rules</b> with numbers of your own, as an optimiser of your own would give them. Each rule is for a flight (<code>flight</code>, <code>board</code>), a market (<code>from</code>, <code>to</code>) or every flight, and for a part of the booking window (<code>days_from</code> down to <code>days_to</code> days before departure). It sets any of: <code>limits</code>, the bookings that a class and the classes below it may hold; <code>cabin_limit</code>, the bookings the main cabin may take; <code>floor</code>, the lowest class sold; <code>bid_price</code>, the least a seat on the leg is sold for, in cents; <code>demand</code>, which multiplies the forecast by class, or every class under <code>*</code>. <code>network: false</code> has each leg sold by its own classes, with no network programme. A plan that is set stands in place of the plan before it. A trial sells the same travellers under the plan in force and under this one, or under 2 plans of yours.</p>
 <div class="rules" id="rules"></div>
@@ -120,6 +131,10 @@ async function load(){
   const nw=d.network||{};
   $("#pline").textContent=(d.plan&&d.plan.name?"in force: "+d.plan.name+" · ":"")+(d.rules.length?d.rules.length+" rules · ":"no rules · ")+(nw.on?"the network programme prices the legs"+(nw.ran?": "+nw.legs+" legs, "+nw.trips+" trips with a forecast, a price on the "+nw.priced+" legs that it found short of seats, in "+nw.took:""):"each leg is sold by its own classes")+" · "+n0(nw.records||0)+" trips on record";
   $("#rules").innerHTML=d.rules.slice(0,12).map(r=>"<div><b>"+esc(r.what)+"</b> "+esc(r.words)+"</div>").join("")+(d.rules.length>12?"<div class='muted'>and "+(d.rules.length-12)+" more, in the plan in force</div>":"");
+  const br=d.brands||[];
+  $("#bline").textContent=br.length?(d.brands_default?"the default ladder of this kind of carrier":"a ladder that the seat set"):"no brands: each class sells at its fare as filed";
+  $("#brands").innerHTML=br.map(b=>"<tr><td>"+esc(b.cabin)+"</td><td><b style='color:var(--plane)'>"+esc(b.code)+"</b> <span class='muted'>"+esc(b.name||"")+"</span></td><td class='num'>"+(b.step>0?"+":"")+b.step.toFixed(2)+"</td><td>"+esc(b.classes||"each class")+"</td><td>"+esc(b.gives)+"</td><td class='num'>"+n0(b.booked)+"</td><td class='num'>"+pct(b.share)+"</td><td class='num'>"+big(b.fares)+"</td><td class='num'>"+(b.booked?money(b.fares/b.booked):"")+"</td></tr>").join("")||"<tr><td colspan='9' class='muted'>This carrier has no ladder. Write one under brands in a plan.</td></tr>";
+  const bc=$("#b-code"), had=bc.value; bc.replaceChildren(); for(const b of br){ const o=document.createElement("option"); o.value=b.cabin+"/"+b.code; o.textContent=b.code+(b.cabin==="Y"?"":" ("+b.cabin+")"); bc.appendChild(o); } if(had) bc.value=had;
   if(!planShown){ planShown=true; showPlan(); }
   const scopeOf=(s,body)=>{ if(s.includes("/")){ const p=s.split("/"); body.flight=CODE+p[0]; body.board=p[1]; } else if(s){ const p=s.split("-"); body.from=p[0]; body.to=p[1]; } return body; };
   document.querySelectorAll("button.clr").forEach(b=>b.onclick=()=>act(scopeOf(b.dataset.scope,{kind:"strategy",status:"clear"}),$("#smsg")));
@@ -132,9 +147,13 @@ async function load(){
 }
 async function seat(){ try{ const w=await fetch("/world.json").then(r=>r.json()); const s=(w.seats||[]).find(s=>s.carrier===CODE); mine=!!(s&&token);
   $("#seatline").innerHTML=s?(mine?"You hold "+CODE+": the holds and the strategy are yours to set.":esc(s.holder)+" holds "+CODE+". You can read the desk and run a trial."):"Nobody holds "+CODE+". <a href='/ops/"+CODE+"'>Take the seat</a> to set a hold or a strategy. You can read the desk and run a trial without it.";
-  $("#set").disabled=!mine; $("#fcset").disabled=!mine; $("#p-set").disabled=!mine; $("#p-clear").disabled=!mine; const n=document.getElementById("wsname"); if(n&&!n.textContent){ const c=await fetch("/carriers.json").then(r=>r.json()); const me=(c.carriers||[]).find(c=>c.code===CODE); if(me) n.textContent=me.name||""; } }catch(e){} }
+  $("#set").disabled=!mine; $("#fcset").disabled=!mine; $("#p-set").disabled=!mine; $("#p-clear").disabled=!mine; $("#b-set").disabled=!mine; $("#b-clear").disabled=!mine; const n=document.getElementById("wsname"); if(n&&!n.textContent){ const c=await fetch("/carriers.json").then(r=>r.json()); const me=(c.carriers||[]).find(c=>c.code===CODE); if(me) n.textContent=me.name||""; } }catch(e){} }
 $("#set").onclick=()=>{ const b=strategyBody(); b.kind="strategy"; act(b,$("#smsg")); };
 $("#fcset").onclick=()=>act({kind:"forecaster",policy:$("#fc").value},$("#smsg"));
+function brandBody(){ const v=$("#b-code").value.split("/"), s=$("#b-step").value; if(v.length<2||s==="") return null; return {cabin:v[0],code:v[1],step:+s}; }
+$("#b-set").onclick=()=>{ const b=brandBody(); if(!b){ $("#bmsg").textContent="✕ choose a brand and give a step"; return; } act({kind:"brand",unit:b.code,class:b.cabin,step:b.step},$("#bmsg")); };
+$("#b-clear").onclick=()=>act({kind:"brand",status:"clear"},$("#bmsg"));
+$("#b-try").onclick=async()=>{ const b=brandBody(); if(!b){ $("#bmsg").textContent="✕ choose a brand and give a step"; return; } const body={brand:b.code,cabin:b.cabin,step:b.step,days:+$("#b-days").value}; $("#trial").innerHTML="<p class='muted'>"+selling(body)+"</p>"; $("#trial").scrollIntoView({behavior:"smooth",block:"center"}); const {ok,d}=await send("/carrier/"+CODE+"/rm/whatif", body); if(!ok){ $("#trial").innerHTML="<p class='bad'>"+esc(d.error||"the trial failed")+"</p>"; return; } trial(d); };
 $("#try").onclick=async()=>{ const b=strategyBody(); b.days=+$("#s-days").value; b.learn=+$("#s-learn").value; $("#trial").innerHTML="<p class='muted'>"+selling(b)+"</p>"; const {ok,d}=await send("/carrier/"+CODE+"/rm/whatif", b); if(!ok){ $("#trial").innerHTML="<p class='bad'>"+esc(d.error||"the trial failed")+"</p>"; return; } trial(d); };
 let planShown=false;
 function showPlan(){ const p=Object.assign({},desk&&desk.plan||{}); if(p.all&&!Object.keys(p.all).length) delete p.all; $("#p-json").value=Object.keys(p).length?JSON.stringify(p,null,1):""; }
@@ -156,7 +175,8 @@ function trial(t){
   const tbl=(a,b,title)=>"<table class='cmp'><thead><tr><th>"+title+"</th><th class='num'>"+first+"</th><th class='num'>tried</th><th class='num'>change</th></tr></thead><tbody>"+
     row("fares sold a day",a.fares,b.fares,big,1)+row("booked a day",a.booked,b.booked,n0,0)+row("fly a day",a.boarded,b.boarded,n0,1)+
     "<tr><td>of seats fly full</td><td class='num'>"+pct(a.load_factor)+"</td><td class='num'><b>"+pct(b.load_factor)+"</b></td><td class='num'>"+((b.load_factor-a.load_factor)*100).toFixed(1)+" points</td></tr>"+
-    row("fare a booking",a.yield,b.yield,money,1)+row("bookings over the seats",a.limit-a.seats,b.limit-b.seats,n0,0)+row("denied boarding a day",a.denied,b.denied,n0,-1)+row("seats spoiled a day",a.spoiled,b.spoiled,n0,-1)+row("seats cancelled before the day",a.cancelled||0,b.cancelled||0,n0,0)+row("kept of the cancelled fares",a.kept||0,b.kept||0,big,0)+row("turned away a day",a.spilled||0,b.spilled||0,n0,-1)+row("of them on another flight of ours",a.recaptured||0,b.recaptured||0,n0,1)+"</tbody></table>";
+    row("fare a booking",a.yield,b.yield,money,1)+row("bookings over the seats",a.limit-a.seats,b.limit-b.seats,n0,0)+row("denied boarding a day",a.denied,b.denied,n0,-1)+row("seats spoiled a day",a.spoiled,b.spoiled,n0,-1)+row("seats cancelled before the day",a.cancelled||0,b.cancelled||0,n0,0)+row("kept of the cancelled fares",a.kept||0,b.kept||0,big,0)+row("turned away a day",a.spilled||0,b.spilled||0,n0,-1)+row("of them on another flight of ours",a.recaptured||0,b.recaptured||0,n0,1)+
+    [...new Set(Object.keys(a.brands||{}).concat(Object.keys(b.brands||{})))].sort().map(k=>{ const x=(a.brands||{})[k]||{seats:0,fares:0}, y=(b.brands||{})[k]||{seats:0,fares:0}; return row("booked in "+esc(k)+" a day",x.seats,y.seats,n0,0)+row("fares of "+esc(k)+" a day",x.fares,y.fares,big,0); }).join("")+"</tbody></table>";
   const d=t.fares, n=t.net, sure=Math.abs(d.mean)>2*d.se;
   $("#trial").innerHTML="<p style='margin:0 0 8px'><b style='color:var(--plane)'>"+esc(t.what)+"</b>: "+esc(t.now)+" → <b style='color:var(--plane)'>"+esc(t.tried)+"</b></p>"+
     "<div class='kpis' style='margin-bottom:8px'>"+tile((d.mean>0?"+":"")+big(d.mean),"fares a day, ± "+big(d.se),d.mean>0?"good":d.mean<0?"bad":"","the change in a day's fares with its standard error over "+t.days+" days")+tile((d.share*100).toFixed(2)+"%","of the fares in force")+tile((n.mean>0?"+":"")+big(n.mean),"after denied boardings","","each denied boarding counted at "+t.denied_cost+" average fares, as the carrier counts it when it sets a limit")+tile(sure?"clear":"within the noise","over "+t.days+" days",sure?"good":"","clear when the change is more than 2 standard errors from nothing")+"</div>"+

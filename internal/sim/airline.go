@@ -521,6 +521,12 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 	sc.Costs["card fees"] += part(acct.Payment)
 	sc.Revenue += part(acct.Kept)
 	sc.Sales = airline.Sales{Tickets: acct.Tickets, Channels: acct.Channels, Kept: acct.Kept, Paid: acct.Paid, Taxes: acct.Taxes}
+	for b, v := range acct.Brands {
+		if sc.Sales.Brands == nil {
+			sc.Sales.Brands = map[string]airline.BrandSales{}
+		}
+		sc.Sales.Brands[b] = airline.BrandSales{Passengers: v.Passengers, Fares: v.Fares}
+	}
 	// A joint venture shares what its routes earn: what the carrier
 	// received from the pool, or paid into it, is revenue too.
 	if pool, _ := w.s.pooled(); pool[code] != 0 {
@@ -622,7 +628,7 @@ func (s *Sim) owedDenied(d host.Denied) int64 {
 	f := d.Flight
 	var fare int64
 	if s.tariff != nil {
-		for _, x := range s.tariff.Fares(f.Carrier, f.From, f.To) {
+		for _, x := range s.tariff.Filed(f.Carrier, f.From, f.To) {
 			if x.Class == d.Class && len(x.Rule.Sale.Accounts) == 0 && x.OneWay.Amount > fare {
 				fare = x.OneWay.Amount
 			}

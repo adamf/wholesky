@@ -48,6 +48,7 @@ import (
 	"github.com/adamf/jetway/pkg/inventory"
 	"github.com/adamf/jetway/pkg/pnr"
 
+	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/rm"
@@ -216,6 +217,23 @@ type Options struct {
 	Workers int
 	// Done, when set, is told when a carrier's fill has ended.
 	Done func(carrier string)
+	// Pool is how many travellers consider a flight for each seat that it
+	// is meant to fly full, for a carrier of a kind that sells by brand: a
+	// carrier whose default ladder has brands (brand.Default). Zero is the
+	// package's own figure, which is also the figure of each other
+	// carrier. BrandedPool is the figure for a world whose carriers sell by
+	// brand. It goes by the carrier's kind and not by the ladder that the
+	// carrier has on the day, so that the 2 arms of a trial meet the same
+	// travellers, whatever ladder each arm has.
+	Pool float64
+	// Brands, when set, gives a carrier's ladder of brands
+	// (internal/brand). A traveller is then shown each class that is on
+	// sale as each brand that is filed on it, at the class's fare plus the
+	// brand's step, and chooses 1. Nil, or an empty ladder, sells each
+	// class at its fare as filed. It needs Tariff. A day that writes
+	// records needs the tariff to file the same ladder, because the tariff
+	// prices the records.
+	Brands func(carrier string) brand.Ladder
 	// pool, when set, gives a flight's travellers in place of a draw, each
 	// with the draws that are the traveller's own. A test sets it.
 	pool func(f world.Flight) []drawn
@@ -236,6 +254,23 @@ type drawn struct {
 	// cancel decides whether the traveller cancels the booking before
 	// the day, and when (tariff.Cancelled).
 	cancel float64
+	// need decides what the traveller needs of a brand beside its terms:
+	// a seat chosen in advance (extras.Menu.WantsSeat). It is drawn only
+	// where the carrier has a ladder.
+	need uint64
+}
+
+// BrandSales is what 1 brand sold: the seats booked in it at departure,
+// and what their passengers paid, in cents.
+type BrandSales struct {
+	Seats int   `json:"seats"`
+	Fares int64 `json:"fares"`
+}
+
+func addBrand(into map[string]BrandSales, code string, seats int, cents int64) {
+	b := into[code]
+	b.Seats, b.Fares = b.Seats+seats, b.Fares+cents
+	into[code] = b
 }
 
 // pool is how many travellers consider a flight for each seat it is meant
@@ -250,6 +285,14 @@ type drawn struct {
 // either, 100 travellers put 67 in seats. Before any traveller stayed
 // away from a flight, the pool was 100 for each 80.
 const pool = 1.0 / 0.662
+
+// BrandedPool is the pool of a carrier that sells its main cabin as a
+// ladder of brands. A basic brand costs less than the class's fare as
+// filed, so more of the travellers who consider a flight will pay a fare
+// of it, and fewer are needed for the same load. It is measured as pool
+// is, by the same test, with the default ladders in force: 100 travellers
+// in the pool put 71 passengers in seats.
+const BrandedPool = 1.0 / 0.71
 
 // Result is what one flight's booking window did.
 type Result struct {
@@ -278,6 +321,9 @@ type Result struct {
 	// passengers booked here whom another departure of the carrier had
 	// turned away. They are in Booked.
 	Spilled, Recaptured int
+	// Brands is the passengers booked by brand, with the leg's part of
+	// what they paid, where the carrier has a ladder of brands.
+	Brands map[string]BrandSales
 }
 
 // Plan is what a fill produced.
@@ -325,6 +371,10 @@ type Plan struct {
 	// is those of them who took another departure of the carrier over the
 	// same 2 airports. The others do not travel.
 	Spilled, Recaptured int
+	// Brands is the seats sold by brand, leg by leg, with what their
+	// passengers paid, where a carrier has a ladder of brands. The seats
+	// add up to the seats of Sold that were sold in a class with brands.
+	Brands map[string]BrandSales
 	// By is the plan carrier by carrier.
 	By map[string]Plan
 	// Network is a carrier's network prices for the day's booking
@@ -503,6 +553,12 @@ func Day(ctx context.Context, m *world.Manifest, opts Options, sink Sink) (Plan,
 		plan.Cancelled += p.Cancelled
 		plan.Kept += p.Kept
 		plan.Refunded += p.Refunded
+		for code, b := range p.Brands {
+			if plan.Brands == nil {
+				plan.Brands = map[string]BrandSales{}
+			}
+			addBrand(plan.Brands, code, b.Seats, b.Fares)
+		}
 		if plan.ExtrasBy == nil {
 			plan.ExtrasBy, plan.By = map[string]int64{}, map[string]Plan{}
 		}
@@ -535,6 +591,22 @@ func (a *allocator) take() string {
 func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts Options, channels map[string]*allocator, sink Sink) (Plan, error) {
 	plan := Plan{Classes: map[string]int{}, ExtrasBy: map[string]int64{}}
 	menu := extras.For(code)
+	// The pool of travellers for each seat: the fill's own, or the day's
+	// for a carrier of a kind that sells by brand.
+	pool := pool
+	if opts.Pool > 0 && !brand.Default(code).Empty() {
+		pool = opts.Pool
+	}
+	// The carrier's ladder of brands. With none, each class is sold at
+	// its fare as filed, and nothing below draws or counts for a brand.
+	var ladder brand.Ladder
+	if opts.Brands != nil && opts.Tariff != nil {
+		ladder = opts.Brands(code)
+	}
+	branded := !ladder.Empty()
+	if branded {
+		plan.Brands = map[string]BrandSales{}
+	}
 	sort.Slice(flights, func(i, j int) bool {
 		if flights[i].DepMin != flights[j].DepMin {
 			return flights[i].DepMin < flights[j].DepMin
@@ -555,6 +627,8 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	moveRng := rand.New(rand.NewSource(opts.Seed ^ int64(h.Sum64()) ^ 0x2545f4914f6cdd1d))
 	// So is whether a booking is cancelled before the day.
 	cancelRng := rand.New(rand.NewSource(opts.Seed ^ int64(h.Sum64()) ^ 0x4cf5ad432745937f))
+	// So is what a traveller needs of a brand.
+	needRng := rand.New(rand.NewSource(opts.Seed ^ int64(h.Sum64()) ^ 0x1f83d9abfb41bd6b))
 	overbooks := opts.RM != nil && ((opts.Overbooks == nil && rm.Overbooks(code)) || (opts.Overbooks != nil && opts.Overbooks(code)))
 	own := &allocator{a: pnr.NewLocatorAllocator(opts.Secret(code)), next: counterBase}
 	acct := opts.Accounting(code)
@@ -711,8 +785,12 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// What each leg was paid, and its passengers by class, for Each.
 	var legFares []float64
 	var legClasses []map[string]int
+	var legBrands []map[string]BrandSales
 	if opts.Each != nil {
 		legFares, legClasses = make([]float64, len(flights)), make([]map[string]int, len(flights))
+		if branded {
+			legBrands = make([]map[string]BrandSales, len(flights))
+		}
 	}
 	strategyOf := func(i int) rm.Strategy {
 		if opts.Strategy == nil {
@@ -816,6 +894,45 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		rungsOf[key] = out
 		return out
 	}
+	// lows is the lowest regular fare of each market that the fares shown
+	// for the legs are fares of: 1 market, or 2 where the carrier files no
+	// through fare and the trip is paid with a fare for each leg. A
+	// brand's step is a share of each.
+	lowsOf := map[string][]int64{}
+	lows := func(idx []int) []int64 {
+		a := flights[idx[0]]
+		z := flights[idx[len(idx)-1]]
+		key := a.From + "/" + a.To + "/" + z.To
+		if out, ok := lowsOf[key]; ok {
+			return out
+		}
+		out := []int64{tariff.LowestFare(opts.Tariff, code, a.From, z.To)}
+		if len(idx) == 2 && len(rungs(a.From, z.To)) == 0 {
+			out = []int64{tariff.LowestFare(opts.Tariff, code, a.From, a.To), tariff.LowestFare(opts.Tariff, code, z.From, z.To)}
+		}
+		lowsOf[key] = out
+		return out
+	}
+	// seatFee is what a seat chosen in advance costs a passenger on a
+	// flight, on a fare that has none in its price, in cents.
+	seatFees := map[int]int64{}
+	seatFee := func(i int) int64 {
+		if v, ok := seatFees[i]; ok {
+			return v
+		}
+		f := flights[i]
+		minutes := f.BlockMin
+		if minutes <= 0 {
+			minutes = f.ArrMin - f.DepMin
+		}
+		v := menu.SeatPrice(extras.Passenger{Class: "Y", Cabin: "Y", KM: f.KM, Minutes: minutes, International: opts.International != nil && opts.International(f)})
+		seatFees[i] = v
+		return v
+	}
+	// sold is what the last traveller who bought was sold beside the
+	// class: the brand, or nil, and whether the party asked for seats.
+	var soldBrand *brand.Brand
+	var soldSeat bool
 	limits := make([]map[string]int, len(flights)) // by class, the seats it and the classes under it may take
 	limitOf := func(i int, class string) (int, bool) {
 		if limits[i] == nil {
@@ -1278,10 +1395,12 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// the rules sell the traveller, at no more than the traveller will
 	// pay, was not on sale. gone says that the traveller buys the class
 	// and cancels the booking before the day.
-	choose := func(idx []int, t market.Traveller, looked []bool) (class string, spill, gone bool) {
+	choose := func(idx []int, t market.Traveller, need uint64, looked []bool) (class string, spill, gone bool) {
 		shown := faresFor(idx)
 		want := seated(idx, t)
 		frame := rm.FrameOf(t.Lead)
+		// What the traveller needs of a brand: a seat chosen in advance.
+		wantsSeat := branded && menu.WantsSeat(need)
 		var state [2]string
 		main := true // the traveller sits in the main cabin on every leg
 		if opts.RM != nil {
@@ -1326,10 +1445,16 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		// nests is, for each offer, the class the party is counted as on
 		// each leg, or -1 for the fare's own.
 		var nests [][2]int
+		// brands is, for each offer, its brand, or nil for a class with no
+		// brands. terms is what each offer's fare lets the traveller do.
+		var brands []*brand.Brand
+		var terms []tariff.Terms
 		for _, r := range shown {
 			if !ruled(r, want) {
 				continue
 			}
+			// A class is on sale or not for each of its brands together:
+			// the brands of a class share its seats.
 			nest, nested, ok := sells(idx, trip, r.class, float64(r.amount), frame, t.Party)
 			if !ok {
 				spill = spill || r.amount <= t.Most
@@ -1338,20 +1463,49 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			if !nested {
 				nest = [2]int{-1, -1}
 			}
-			offers = append(offers, market.Offer{Price: r.amount, Refundable: r.refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred})
-			classes = append(classes, r.class)
-			amounts = append(amounts, r.amount)
-			nests = append(nests, nest)
+			list := ladder.For(r.class)
+			if len(list) == 0 {
+				offers = append(offers, market.Offer{Price: r.amount, Refundable: r.refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred})
+				classes, amounts, nests = append(classes, r.class), append(amounts, r.amount), append(nests, nest)
+				brands, terms = append(brands, nil), append(terms, tariff.TermsOf(r.class))
+				continue
+			}
+			for k := range list {
+				b := &list[k]
+				amount := r.amount
+				for _, low := range lows(idx) {
+					amount += b.StepCents(low)
+				}
+				as := tariff.Terms{Refundable: r.refundable, NoChanges: tariff.TermsOf(r.class).NoChanges}.Under(*b)
+				o := market.Offer{Price: amount, Refundable: as.Refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred}
+				switch b.Changes {
+				case brand.ChangesFree:
+					o.ChangeFee = false
+				case brand.ChangesNone:
+					o.ChangeFee, o.NoChanges = true, true
+				}
+				// A party that wants seats pays for them on a brand that
+				// has none in its price, on each leg.
+				if b.NoSeat && wantsSeat {
+					for _, i := range idx {
+						o.Fees += seatFee(i)
+					}
+				}
+				offers = append(offers, o)
+				classes, amounts, nests = append(classes, r.class), append(amounts, amount), append(nests, nest)
+				brands, terms = append(brands, b), append(terms, as)
+			}
 		}
 		pick := t.Choose(offers)
 		if pick < 0 {
 			return "", spill, false
 		}
+		soldBrand, soldSeat = brands[pick], wantsSeat
 		km := 0
 		for _, i := range idx {
 			km += max(flights[i].KM, 1)
 		}
-		if at, cancelled := tariff.Cancelled(classes[pick], t.Lead, quits()); cancelled {
+		if at, cancelled := tariff.CancelledOn(terms[pick], t.Lead, quits()); cancelled {
 			// The traveller cancels the booking at days before departure.
 			// It holds its seats on each leg until then. The records of
 			// bookings are of the bookings held at departure, so they have
@@ -1405,9 +1559,12 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		plan.Sold += t.Party * len(idx)
 		plan.Fares += amounts[pick] * int64(t.Party)
 		plan.Classes[classes[pick]] += t.Party * len(idx)
+		if b := brands[pick]; b != nil {
+			addBrand(plan.Brands, b.Code, t.Party*len(idx), amounts[pick]*int64(t.Party))
+		}
 		// Whether the party comes for the trip is theirs alone, and the
 		// fare they bought says how likely they are to.
-		stays := stays() < tariff.NoShow(classes[pick])
+		stays := stays() < tariff.NoShowOn(terms[pick])
 		for li, i := range idx {
 			comp := inventory.CompartmentFor(classes[pick], cabinsOf(i))
 			sold[i][comp] += t.Party
@@ -1428,6 +1585,11 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 					u := showRng.Uint64()
 					who := extras.Passenger{Class: classes[pick], Cabin: comp, KM: f.KM, Minutes: minutes,
 						International: opts.International != nil && opts.International(f), Continuing: li > 0}
+					if b := brands[pick]; b != nil {
+						// What the brand gives is what the passenger does
+						// not pay for at the airport.
+						who.Branded, who.NoSeat, who.SeatAsked, who.FreeBags, who.Priority = true, b.NoSeat, wantsSeat, b.Bags, b.Priority
+					}
 					if n == 0 && li == 0 {
 						who.Bags = len(menu.Bags(u))
 						plan.Bags += who.Bags
@@ -1449,6 +1611,12 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 					legClasses[i] = map[string]int{}
 				}
 				legClasses[i][classes[pick]] += t.Party
+				if b := brands[pick]; b != nil {
+					if legBrands[i] == nil {
+						legBrands[i] = map[string]BrandSales{}
+					}
+					addBrand(legBrands[i], b.Code, t.Party, int64(math.Round(paid)))
+				}
 			}
 			if c := rmOf(i, comp); c != nil {
 				// The leg's record has the sale at the leg's share of the
@@ -1498,6 +1666,13 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				d.connect, d.come, d.pick = draws.Float64(), draws.Float64(), draws.Intn(1<<30)
 				d.move, d.cancel = draws.Float64(), draws.Float64()
 			}
+			if branded {
+				// The need has its own stream, so that it takes no draw
+				// from the draws of who books. A flight draws as many
+				// travellers under each arm of a trial, so each arm
+				// gives a traveller the same need.
+				d.need = needRng.Uint64()
+			}
 			if opts.Offered != nil && !opts.Offered(code, d.t.Channel) {
 				// Not sold where this traveller shops: two in three find
 				// the carrier's own site.
@@ -1528,7 +1703,11 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// emit writes one party's record and the marketing carrier's copy of
 	// it.
 	emit := func(legs []world.Flight, size int, class string, t *market.Traveller) error {
-		rec := record(rng, code, acct, legs, size, class, t, opts, own, channels, &ticketSeq)
+		var sold *brand.Brand
+		if t != nil {
+			sold = soldBrand
+		}
+		rec := record(rng, code, acct, legs, size, class, sold, sold != nil && soldSeat, t, opts, own, channels, &ticketSeq)
 		plan.Records++
 		plan.Passengers += len(rec.Passengers)
 		// A codeshare leg sold under the marketing carrier's code: the
@@ -1632,7 +1811,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// to the same airport. The answer is the legs and the class, or no
 	// class for a traveller who does not travel. gone says that the
 	// traveller cancels the booking before the day.
-	recapture := func(i int, t market.Traveller, move float64, to string) (legs []int, class string, gone bool) {
+	recapture := func(i int, t market.Traveller, need uint64, move float64, to string) (legs []int, class string, gone bool) {
 		reach, ok := t.Moves(move)
 		if !ok {
 			return nil, "", false
@@ -1643,7 +1822,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 			if to == "" {
 				var looked [1]bool
-				if class, _, gone := choose([]int{k}, t, looked[:]); class != "" {
+				if class, _, gone := choose([]int{k}, t, need, looked[:]); class != "" {
 					return []int{k}, class, gone
 				}
 				continue
@@ -1651,7 +1830,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			var looked [2]bool
 			for _, j := range via(k, to) {
 				looked[1] = false
-				if class, _, gone := choose([]int{k, j}, t, looked[:]); class != "" {
+				if class, _, gone := choose([]int{k, j}, t, need, looked[:]); class != "" {
 					return []int{k, j}, class, gone
 				}
 			}
@@ -1707,7 +1886,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 					var looked [2]bool
 					for _, j := range fits {
 						looked[1] = false
-						c, s, g := choose([]int{i, j}, t, looked[:])
+						c, s, g := choose([]int{i, j}, t, who.need, looked[:])
 						if c != "" {
 							idx, class, gone = []int{i, j}, c, g
 							break
@@ -1716,7 +1895,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 					}
 				default:
 					var looked [1]bool
-					class, spill, gone = choose(idx, t, looked[:])
+					class, spill, gone = choose(idx, t, who.need, looked[:])
 				}
 				if class == "" && spill {
 					// The carrier's limits turned the traveller away. The
@@ -1731,7 +1910,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 					if len(fits) > 0 {
 						to = flights[fits[0]].To
 					}
-					if idx, class, gone = recapture(i, t, move, to); class != "" && !gone {
+					if idx, class, gone = recapture(i, t, who.need, move, to); class != "" && !gone {
 						recaptured[idx[0]] += t.Party
 						plan.Recaptured += t.Party
 					}
@@ -1829,6 +2008,9 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				r.Fares, r.Classes = int64(math.Round(legFares[i])), legClasses[i]
 				r.Spilled, r.Recaptured = spilled[i], recaptured[i]
 				r.Cancelled, r.Kept = dropped[i], int64(math.Round(keptBy[i]))
+				if legBrands != nil {
+					r.Brands = legBrands[i]
+				}
 				opts.Each(flights[i], r)
 			}
 		}
@@ -2211,7 +2393,7 @@ func partySize(rng *rand.Rand) int {
 
 // record is one booking: a party on one or two legs, with everything a
 // record at the carrier carries.
-func record(rng *rand.Rand, carrier, acct string, legs []world.Flight, seats int, class string, who *market.Traveller, opts Options, own *allocator, channels map[string]*allocator, ticketSeq *uint64) *pnr.PNR {
+func record(rng *rand.Rand, carrier, acct string, legs []world.Flight, seats int, class string, sold *brand.Brand, seat bool, who *market.Traveller, opts Options, own *allocator, channels map[string]*allocator, ticketSeq *uint64) *pnr.PNR {
 	day := opts.Day
 	surname := surnames[rng.Intn(len(surnames))]
 	// Booked between a week and five months out, most of it six to ten
@@ -2289,6 +2471,9 @@ func record(rng *rand.Rand, carrier, acct string, legs []world.Flight, seats int
 			DepartTime: dep.Format("1504"), ArriveTime: arr.Format("1504"),
 			Board: f.From, Off: f.To, Status: "HK", Seats: seats,
 		}
+		if sold != nil {
+			sg.Brand = sold.Code
+		}
 		rec.Segments = append(rec.Segments, sg)
 		if f.Marketing != "" && rng.Float64() < 0.7 {
 			rec.Remarks = append(rec.Remarks, pnr.Remark{Text: fmt.Sprintf("CODESHARE SOLD AS %s%s OPERATED BY %s%s",
@@ -2309,6 +2494,7 @@ func record(rng *rand.Rand, carrier, acct string, legs []world.Flight, seats int
 				rec.SSRs = append(rec.SSRs, ssr("UMNR", carrier, p.Ref, len(legs), "UM12"))
 			}
 		default:
+
 			r := rng.Float64()
 			switch {
 			case r < 0.025:
@@ -2323,6 +2509,13 @@ func record(rng *rand.Rand, carrier, acct string, legs []world.Flight, seats int
 		}
 	}
 
+	// The party asked for seats chosen in advance. The request is the
+	// party's: it names no passenger. A passenger whose brand has no seat
+	// in its price pays for the seat.
+	if seat {
+		rec.SSRs = append(rec.SSRs, pnr.SSR{Code: brand.SeatRequest, Carrier: carrier, Status: "HK", Count: seats})
+	}
+
 	// Tickets: one per name, a coupon per leg, issued when the record was
 	// made or within the day.
 	issued := booked.Add(time.Duration(rng.Intn(24)) * time.Hour)
@@ -2331,7 +2524,13 @@ func record(rng *rand.Rand, carrier, acct string, legs []world.Flight, seats int
 		t := pnr.Ticket{Number: pnr.TicketNumber{AirlineCode: acct, Serial: fmt.Sprintf("%010d", *ticketSeq)},
 			PaxRef: p.Ref, IssuedAt: issued, IssuedBy: "FILL"}
 		for k := range legs {
-			t.Coupons = append(t.Coupons, pnr.Coupon{Number: k + 1, SegmentRef: k + 1, Status: pnr.CouponOpen})
+			c := pnr.Coupon{Number: k + 1, SegmentRef: k + 1, Status: pnr.CouponOpen}
+			if sold != nil {
+				// The coupon prints the brand's free baggage allowance,
+				// where the brand states one.
+				c.Baggage = sold.Allowance()
+			}
+			t.Coupons = append(t.Coupons, c)
 		}
 		rec.Tickets = append(rec.Tickets, t)
 	}
@@ -2437,7 +2636,7 @@ func price(rec *pnr.PNR, t fare.Tariff, booked time.Time, legs []world.Flight) (
 			arr = s.Depart.Add(time.Duration(legs[k].ArrMin) * time.Minute)
 		}
 		req.Segments = append(req.Segments, fare.Segment{Carrier: s.Carrier, FlightNum: s.FlightNum, Origin: s.Board, Destination: s.Off, Class: s.Class,
-			Depart: dep, Arrive: arr, Miles: int(float64(legKM(legs, k)) / 1.609)})
+			Depart: dep, Arrive: arr, Miles: int(float64(legKM(legs, k)) / 1.609), Brand: s.Brand})
 	}
 	for _, p := range rec.Passengers {
 		switch {
@@ -2452,14 +2651,14 @@ func price(rec *pnr.PNR, t fare.Tariff, booked time.Time, legs []world.Flight) (
 	q, err := fare.Price(t, req)
 	if err != nil {
 		for i := range req.Segments {
-			req.Segments[i].Class = "Y"
+			req.Segments[i].Class, req.Segments[i].Brand = "Y", ""
 		}
 		q, err = fare.Price(t, req)
 		if err != nil {
 			return false
 		}
 		for i := range rec.Segments {
-			rec.Segments[i].Class = "Y"
+			rec.Segments[i].Class, rec.Segments[i].Brand = "Y", ""
 		}
 		asChosen = false
 	}
@@ -2479,7 +2678,11 @@ func price(rec *pnr.PNR, t fare.Tariff, booked time.Time, legs []world.Flight) (
 	for i := range rec.Segments {
 		if i < len(q.Passengers[0].Segments) {
 			rec.Segments[i].FareBasis = q.Passengers[0].Segments[i].Basis
+			rec.Segments[i].Brand = q.Passengers[0].Segments[i].Brand
 		}
+	}
+	for _, c := range q.Components {
+		pr.Components = append(pr.Components, pnr.FareComponent{Carrier: c.Fare.Carrier, Basis: c.Fare.Basis, Brand: c.Fare.Brand, From: c.From, To: c.To, Amount: c.Amount.Amount, Unit: c.Unit})
 	}
 	rec.Pricing = pr
 	// The coupons carry the value: the segment's base plus the passenger's

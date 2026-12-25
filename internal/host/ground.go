@@ -32,6 +32,7 @@ import (
 	"github.com/adamf/jetway/pkg/typeb"
 
 	"github.com/adamf/wholesky/internal/airport"
+	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/tariff"
@@ -873,7 +874,7 @@ func (t *Tenant) international(f world.Flight) bool {
 // passenger who does not come or is turned away buys nothing: the law
 // has the fee for a service not provided refunded (14 CFR 260.4).
 func (t *Tenant) sellExtras(leg world.Flight, fl *dcs.Flight) {
-	sold, units := extrasOf(leg, fl, t.international(leg))
+	sold, units := extrasWith(leg, fl, t.international(leg), func(p *dcs.Passenger) (brand.Brand, bool) { return t.brandFor(leg, p) })
 	t.groundMu.Lock()
 	if t.extras == nil {
 		t.extras, t.extraUnits = map[string]int64{}, map[string]int{}
@@ -889,6 +890,15 @@ func (t *Tenant) sellExtras(leg world.Flight, fl *dcs.Flight) {
 // seat, in cents and in units by service. A passenger who came off a
 // connecting flight paid for the bags where the journey began.
 func extrasOf(leg world.Flight, fl *dcs.Flight, intl bool) (sold map[string]int64, units map[string]int) {
+	return extrasWith(leg, fl, intl, nil)
+}
+
+// extrasWith is extrasOf where a passenger's fare can have a brand.
+// brandOf gives the brand. What the brand includes is not sold to the
+// passenger: its bags, and boarding first. A passenger whose brand has no
+// seat in its price pays for a seat when the booking asked for one, with
+// the request that the name list carries (brand.SeatRequest).
+func extrasWith(leg world.Flight, fl *dcs.Flight, intl bool, brandOf func(p *dcs.Passenger) (brand.Brand, bool)) (sold map[string]int64, units map[string]int) {
 	menu := extras.For(leg.Carrier)
 	minutes := leg.BlockMin
 	if minutes <= 0 {
@@ -914,6 +924,14 @@ func extrasOf(leg world.Flight, fl *dcs.Flight, intl bool) (sold map[string]int6
 		}
 		who := extras.Passenger{Class: p.Class, Cabin: cabin, KM: leg.KM, Minutes: minutes, International: intl,
 			Bags: bags, Continuing: p.Inbound != nil}
+		if brandOf != nil {
+			if b, ok := brandOf(p); ok {
+				who.Branded, who.NoSeat, who.FreeBags, who.Priority = true, b.NoSeat, b.Bags, b.Priority
+				for _, s := range p.SSRs {
+					who.SeatAsked = who.SeatAsked || s.Code == brand.SeatRequest
+				}
+			}
+		}
 		for _, s := range menu.Buy(who, uint64(hashOf(p.Party+"/"+p.Surname+"/"+p.Given+"/"+fl.Flight+"/"+fmt.Sprint(p.ID)))) {
 			sold[s.Code] += s.Cents
 			units[s.Code] += s.Units
