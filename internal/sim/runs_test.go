@@ -41,10 +41,18 @@ func TestARunFromItsStartToItsStandings(t *testing.T) {
 		debug.FreeOSMemory()
 	}
 	book()
+	// The world's own server, for the export of each day that closes
+	// (export_test.go).
+	seats := http.NewServeMux()
+	s.airlineSrv.Routes(seats)
+	firstDay := s.today()
 	turn := func() {
 		s.clock.Sync(time.Now(), 23*60+59, s.clock.Warp())
+		closing := s.today()
 		s.closeDay()
 		s.newDay()
+		// The day that closed stays exportable after its midnight.
+		closedDayIsExported(t, s, seats, "key", closing)
 		book()
 		s.clock.Sync(time.Now(), 1, s.clock.Warp())
 		s.lobby.refresh()
@@ -168,6 +176,8 @@ func TestARunFromItsStartToItsStandings(t *testing.T) {
 	if s.RunNow() != nil {
 		t.Fatal("a run of 2 days is in progress on its third")
 	}
+	// The world has closed 3 days, and keeps the tables of the last 2.
+	twoClosedDaysAreKept(t, s, seats, "key", code, firstDay)
 	past := s.PastRuns()
 	if len(past) != 1 || !past[0].Over || past[0].Why != "its 2 days were flown" || past[0].EndDay-past[0].StartDay != 2 || len(past[0].Standings) == 0 {
 		t.Fatalf("the run as it is kept: %+v", past)

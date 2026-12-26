@@ -322,62 +322,41 @@ func TestADayIsExportedAndReadBack(t *testing.T) {
 	}
 }
 
-// A closed day stays exportable after midnight, for the closed days that
-// the world keeps. A world that keeps 2 closes 3 days. After each
-// midnight the day that closed is exported as it was when it closed: its
-// scorecard is the day that the carrier's book has, each flight that was
-// not cancelled has left and is at its gate, and the delay minutes and
-// the fares of its flights are the scorecard's. After the third midnight
-// the world has let go of the first day.
-func TestAClosedDayIsExportedAfterMidnight(t *testing.T) {
-	s := bootWorld(t, Options{GDSCount: 1, KeepDays: 2})
-	// The day is held near its end, so the test reads the same at any hour.
-	s.clock.Sync(time.Now(), 23*60+50, 0)
-	w := seatWorld{s}
-	cc := ""
-	for code := range s.Tenants {
-		if cc == "" || len(s.Flights[code]) > len(s.Flights[cc]) || (len(s.Flights[code]) == len(s.Flights[cc]) && code < cc) {
-			cc = code
-		}
-	}
-	mux := http.NewServeMux()
-	s.airlineSrv.Routes(mux)
-	_, token, err := s.Airline.Take(cc, "Avery")
-	if err != nil {
-		t.Fatal(err)
-	}
+// closedDayIsExported checks, after a midnight, that the day that closed
+// is exported as it was when it closed, through the world's own server
+// and with the operator's key. For each carrier the scorecard of the
+// export is the day that the carrier's book has. Each flight that was not
+// cancelled has left and is at its gate. The delay minutes of the
+// flights, the fares of the bookings' rows of the flights and the cost
+// lines are the scorecard's. The test of a run calls it at each of its
+// midnights: that world closes 3 days, and this test boots none.
+func closedDayIsExported(t *testing.T, s *Sim, mux *http.ServeMux, key string, day int64) {
+	t.Helper()
 	get := func(path string) (int, []byte) {
 		req := httptest.NewRequest("GET", path, nil)
-		req.Header.Set("X-Seat-Token", token)
+		req.Header.Set(secretHeader, key)
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, req)
 		return rec.Code, rec.Body.Bytes()
 	}
-	first := s.today()
-	if days, ok := w.ExportDays(cc); !ok || days.Day != first || len(days.Closed) != 0 || days.KeepDays != 2 || days.Bytes != 0 {
-		t.Fatalf("before a day has closed the world has the days %+v", days)
+	if s.today() != day+1 {
+		t.Fatalf("after the midnight of day %d the world flies day %d", day, s.today())
 	}
-	for n := int64(0); n < 3; n++ {
-		day := first + n
-		s.closeDay()
-		s.newDay()
-		if s.today() != day+1 {
-			t.Fatalf("after the midnight of day %d the world flies day %d", day, s.today())
-		}
+	for cc := range s.Tenants {
 		var book growth.Day
 		s.withBook(cc, func(b *growth.Book) { book = b.Days[len(b.Days)-1] })
 		if book.Day != int(day) {
-			t.Fatalf("the book's last day is %d, want %d", book.Day, day)
+			t.Fatalf("the last day of the book of %s is %d, want %d", cc, book.Day, day)
 		}
 		code, body := get(fmt.Sprintf("/carrier/%s/export/scorecard.csv?day=%d", cc, day))
 		if code != 200 {
-			t.Fatalf("the scorecard of day %d after its midnight: %d %s", day, code, body)
+			t.Fatalf("the scorecard of %s of day %d after its midnight: %d %s", cc, day, code, body)
 		}
 		_, card := readCSV(t, body)
 		for col, want := range map[string]int64{"day": day, "closed": 1, "minute": 1440, "revenue_cents": book.Revenue, "cost_cents": book.Cost, "flown": int64(book.Flown),
 			"passengers": int64(book.Passengers), "seats": int64(book.Seats), "cancelled": int64(book.Cancelled), "flights": int64(len(s.Flights[cc])), "remaining": 0} {
 			if got, _ := strconv.ParseInt(card[0][col], 10, 64); got != want {
-				t.Errorf("the scorecard of day %d that the world kept has %s %s, and the book has %d", day, col, card[0][col], want)
+				t.Errorf("the scorecard of %s of day %d that the world kept has %s %s, and the book has %d", cc, day, col, card[0][col], want)
 			}
 		}
 		_, body = get(fmt.Sprintf("/carrier/%s/export/flights.csv?day=%d", cc, day))
@@ -388,10 +367,10 @@ func TestAClosedDayIsExportedAfterMidnight(t *testing.T) {
 			case r["Cancelled"] == "1":
 				cancelled++
 				if r["CancellationCode"] == "" || r["DepTime"] != "" {
-					t.Errorf("a cancelled flight of day %d: %v", day, r)
+					t.Errorf("a cancelled flight of %s of day %d: %v", cc, day, r)
 				}
 			case r["DepTime"] == "" || (r["ArrTime"] == "" && r["Diverted"] != "1"):
-				t.Errorf("flight %s of the closed day %d has not left or is not at its gate", r["Flight_Number_Reporting_Airline"], day)
+				t.Errorf("flight %s%s of the closed day %d has not left or is not at its gate", cc, r["Flight_Number_Reporting_Airline"], day)
 			default:
 				flown++
 				if d, _ := strconv.Atoi(r["DepDelayMinutes"]); d > 15 {
@@ -401,24 +380,28 @@ func TestAClosedDayIsExportedAfterMidnight(t *testing.T) {
 		}
 		wantDelay, _ := strconv.Atoi(card[0]["delay_min"])
 		if len(rows) != len(s.Flights[cc]) || flown != book.Flown || cancelled != book.Cancelled || delay != wantDelay {
-			t.Errorf("the flights of day %d: %d rows, %d flown, %d cancelled, %d delay minutes; the scorecard has %d, %d, %d and %d", day, len(rows), flown, cancelled, delay, len(s.Flights[cc]), book.Flown, book.Cancelled, wantDelay)
+			t.Errorf("the flights of %s of day %d: %d rows, %d flown, %d cancelled, %d delay minutes; the scorecard has %d, %d, %d and %d", cc, day, len(rows), flown, cancelled, delay, len(s.Flights[cc]), book.Flown, book.Cancelled, wantDelay)
 		}
 		_, body = get(fmt.Sprintf("/carrier/%s/export/bookings.jsonl?day=%d", cc, day))
 		var fares int64
+		by := map[string]int{}
 		for _, line := range bytes.Split(bytes.TrimSpace(body), []byte("\n")) {
 			var r struct {
 				By    string `json:"by"`
 				Fares int64  `json:"fares_cents"`
 			}
 			if err := json.Unmarshal(line, &r); err != nil {
-				t.Fatalf("a line of the bookings of day %d: %v", day, err)
+				t.Fatalf("a line of the bookings of %s of day %d: %v", cc, day, err)
 			}
+			by[r.By]++
 			if r.By == "flight" {
 				fares += r.Fares
 			}
 		}
-		if want, _ := strconv.ParseInt(card[0]["fares_cents"], 10, 64); fares != want {
-			t.Errorf("the bookings of day %d have fares of %d by flight, and the scorecard has %d", day, fares, want)
+		// The world's books are filled: the flights' bookings have their
+		// classes, and the brands that their booking windows sold.
+		if want, _ := strconv.ParseInt(card[0]["fares_cents"], 10, 64); fares != want || by["flight"] != len(s.Flights[cc]) || by["class"] == 0 || by["brand"] == 0 {
+			t.Errorf("the bookings of %s of day %d have fares of %d by flight, and the scorecard has %d; rows by %v", cc, day, fares, want, by)
 		}
 		_, body = get(fmt.Sprintf("/carrier/%s/export/costs.csv?day=%d", cc, day))
 		_, costs := readCSV(t, body)
@@ -428,20 +411,34 @@ func TestAClosedDayIsExportedAfterMidnight(t *testing.T) {
 			cost += c
 		}
 		if cost != book.Cost {
-			t.Errorf("the cost lines of day %d sum to %d, and the book has %d", day, cost, book.Cost)
+			t.Errorf("the cost lines of %s of day %d sum to %d, and the book has %d", cc, day, cost, book.Cost)
 		}
 	}
-	// The world keeps 2 closed days: the first of the 3 is gone.
-	days, _ := w.ExportDays(cc)
-	if days.Day != first+3 || len(days.Closed) != 2 || days.Closed[0] != first+2 || days.Closed[1] != first+1 || days.Bytes == 0 {
-		t.Errorf("after 3 midnights the world has the days %+v, want day %d and the closed days %d and %d", days, first+3, first+2, first+1)
+}
+
+// twoClosedDaysAreKept checks, after a world has closed 3 days from first,
+// that it keeps the tables of the last 2 and has let go of the first: a
+// world keeps 2 closed days when its options say no other number.
+func twoClosedDaysAreKept(t *testing.T, s *Sim, mux *http.ServeMux, key, cc string, first int64) {
+	t.Helper()
+	days, _ := seatWorld{s}.ExportDays(cc)
+	if days.Day != first+3 || len(days.Closed) != 2 || days.Closed[0] != first+2 || days.Closed[1] != first+1 || days.KeepDays != 2 || days.Bytes == 0 {
+		t.Errorf("after 3 midnights the world has the days %+v of %s, want day %d and the closed days %d and %d", days, cc, first+3, first+2, first+1)
 	}
-	if code, body := get(fmt.Sprintf("/carrier/%s/export/flights.csv?day=%d", cc, first)); code != http.StatusNotFound || !strings.Contains(string(body), "keeps 2 closed days") {
-		t.Errorf("the first day after 3 midnights: %d %s", code, body)
+	req := httptest.NewRequest("GET", fmt.Sprintf("/carrier/%s/export/flights.csv?day=%d", cc, first), nil)
+	req.Header.Set(secretHeader, key)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if rec.Code != http.StatusNotFound || !strings.Contains(rec.Body.String(), "keeps 2 closed days") {
+		t.Errorf("the first day after 3 midnights: %d %s", rec.Code, rec.Body.String())
 	}
 	// The day that the world flies is exported as it stands.
-	if code, body := get("/carrier/" + cc + "/export/scorecard.csv"); code != 200 || !strings.Contains(string(body), fmt.Sprintf("\n%d,", first+3)) {
-		t.Errorf("the scorecard of the day that the world flies: %d %s", code, body)
+	req = httptest.NewRequest("GET", "/carrier/"+cc+"/export/scorecard.csv", nil)
+	req.Header.Set(secretHeader, key)
+	rec = httptest.NewRecorder()
+	mux.ServeHTTP(rec, req)
+	if _, card := readCSV(t, rec.Body.Bytes()); rec.Code != 200 || card[0]["day"] != strconv.FormatInt(first+3, 10) || card[0]["closed"] != "0" {
+		t.Errorf("the scorecard of the day that the world flies: %d %v", rec.Code, card)
 	}
 }
 

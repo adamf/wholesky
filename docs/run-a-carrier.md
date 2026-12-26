@@ -1102,7 +1102,7 @@ later that the records up to it are the same.
 A world with a state file (`-state`) keeps each record in a file beside
 it, with `.audit` after its name, 1 JSON object on a line. A world that
 starts again goes on with the chain. The file is never made shorter. A
-world with no state file keeps the audit in memory. The routes answer
+world that was given no state file keeps the audit until it stops. The routes answer
 from memory: the records of the day that the world flies and of the
 closed days before it that `-keep-days` names, 2 when not given, and
 200,000 records at the most.
@@ -1164,7 +1164,9 @@ plan of the next day, and keeps them as compressed JSON lines. It keeps
 the closed days that `-keep-days` names, 2 when not given, and none
 with a number below 0. The decisions and the audit of a closed day come
 from the audit's records, which the world keeps for the same days. A
-day that the world has let go of answers 404.
+day that the world has let go of answers 404. The tables of the closed
+days are in memory only: a world that stops and starts again has none,
+also a world that starts again overnight to fly a new service.
 
 Measured on the recorded US day of 26 November, with United alone and
 its 2,330 flights filled to 85 per cent

@@ -439,6 +439,24 @@ func TestTheAuditGoesOnAfterARestart(t *testing.T) {
 	if !c.OK || c.Records != 4 || c.Head != fourth.Hash {
 		t.Errorf("the file after a restart: %+v", c)
 	}
+	// A file with nothing in it stays so until the first record: the
+	// world that opens it writes no line of its own.
+	empty := filepath.Join(t.TempDir(), "empty.audit")
+	if err := os.WriteFile(empty, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	none := NewAudit()
+	if err := none.Open(empty); err != nil {
+		t.Fatal(err)
+	}
+	if info, _ := os.Stat(empty); info.Size() != 0 {
+		t.Errorf("a world that opened an empty file wrote %d bytes to it", info.Size())
+	}
+	one := none.Add(AuditRecord{Carrier: "UA", Holder: "Avery", Kind: Person, Act: ActSeat, What: "take"})
+	none.Close()
+	if text, _ := os.ReadFile(empty); one.Seq != 1 || one.Prev != "" || bytes.Count(text, []byte("\n")) != 1 || text[0] != '{' {
+		t.Errorf("the first record in a file that was empty: number %d, and the file is %q", one.Seq, text)
+	}
 	// The world stops in the middle of a write: the file ends with a part
 	// of a line. The next world's first record is on a line of its own.
 	b, _ := os.ReadFile(path)
@@ -537,6 +555,27 @@ func TestTheAuditKeepsABoundOfRecordsInMemory(t *testing.T) {
 	if c := a.Check(); !c.OK || c.Records != 8 {
 		t.Errorf("the check of the records in memory: %+v", c)
 	}
+	// A world that starts from a file of 20 records reads it with the
+	// same bound: it never has more than 9 in memory.
+	path := filepath.Join(t.TempDir(), "state.json.audit")
+	lines := writeAudit(t, path, 20)
+	file := append(bytes.Join(lines, []byte("\n")), '\n')
+	check, read := verifyAudit(bytes.NewReader(file), true, 8)
+	if !check.OK || check.Records != 20 || len(read) != 8 || read[0].Seq != 13 || read[7].Seq != 20 {
+		t.Errorf("a file of 20 records read with a bound of 8: %d records in memory from the number %d, check %+v", len(read), read[0].Seq, check)
+	}
+	if _, whole := verifyAudit(bytes.NewReader(file), true, 0); len(whole) != 20 {
+		t.Errorf("a file of 20 records read with no bound: %d records", len(whole))
+	}
+	started := NewAudit()
+	started.most = 8
+	if err := started.Open(path); err != nil {
+		t.Fatal(err)
+	}
+	if seq, _, kept := started.Head(); seq != 20 || kept != 8 {
+		t.Errorf("a world that starts from a file of 20 records has %d in memory and the chain at %d; want 8 and 20", kept, seq)
+	}
+	started.Close()
 	// A world with no file checks the records that it has in memory.
 	a.recs[2].After = "×0.50 over the filing"
 	if c := a.Check(); c.OK || c.Line != 3 || c.Seq != 15 || c.Records != 2 {

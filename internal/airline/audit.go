@@ -163,14 +163,18 @@ func (a *Audit) Open(path string) error {
 	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
 		return err
 	}
-	if b, err := os.ReadFile(path); err == nil {
-		_, recs := verifyAudit(bytes.NewReader(b), true)
+	if old, err := os.Open(path); err == nil {
+		// The file is read as a stream, and the records in memory stay
+		// under the bound while it is read: the file has no bound.
+		in := &lastByte{r: old}
+		_, recs := verifyAudit(in, true, a.most)
+		old.Close()
 		a.recs = recs
 		if n := len(recs); n > 0 {
 			a.seq, a.head = recs[n-1].Seq, recs[n-1].Hash
 		}
 		a.trimLocked()
-		if len(b) > 0 && b[len(b)-1] != '\n' {
+		if in.read && in.last != '\n' {
 			// A write that was cut left a part of a line. The next record
 			// begins a line of its own.
 			f, err := os.OpenFile(path, os.O_WRONLY|os.O_APPEND, 0o600)
@@ -190,6 +194,21 @@ func (a *Audit) Open(path string) error {
 	}
 	a.path, a.file = path, f
 	return nil
+}
+
+// lastByte reads through to a reader and remembers the last byte.
+type lastByte struct {
+	r    io.Reader
+	last byte
+	read bool
+}
+
+func (l *lastByte) Read(p []byte) (int, error) {
+	n, err := l.r.Read(p)
+	if n > 0 {
+		l.last, l.read = p[n-1], true
+	}
+	return n, err
 }
 
 // Close ends the writes to the file.
@@ -411,14 +430,15 @@ type AuditCheck struct {
 // VerifyAudit reads an audit's records, 1 JSON object on each line, and
 // checks the chain. It stops at the first break and says where it is.
 func VerifyAudit(r io.Reader) AuditCheck {
-	check, _ := verifyAudit(r, false)
+	check, _ := verifyAudit(r, false, 0)
 	return check
 }
 
 // verifyAudit checks a chain. With all it reads on after a break, for a
 // world that starts from a file that was changed: the check is of the
-// first break.
-func verifyAudit(r io.Reader, all bool) (AuditCheck, []AuditRecord) {
+// first break. It gives the records back, and with keep over 0 only the
+// last of them, about that many.
+func verifyAudit(r io.Reader, all bool, keep int) (AuditCheck, []AuditRecord) {
 	check := AuditCheck{OK: true}
 	var recs []AuditRecord
 	sc := bufio.NewScanner(r)
@@ -458,6 +478,9 @@ func verifyAudit(r io.Reader, all bool) (AuditCheck, []AuditRecord) {
 		check.Records++
 		check.Head = rec.Hash
 		recs = append(recs, rec)
+		if keep > 0 && len(recs) > keep+max(keep/8, 1) {
+			recs = append([]AuditRecord(nil), recs[len(recs)-keep:]...)
+		}
 	}
 	if err := sc.Err(); err != nil && check.OK {
 		line++
