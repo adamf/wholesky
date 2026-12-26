@@ -175,6 +175,9 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 		{airline.Action{Kind: "tell", Policy: "nobody"}, "at once", "nobody"},
 		{airline.Action{Kind: "reaccommodate", Policy: "own"}, "partners", "own"},
 		{airline.Action{Kind: "noshow", Policy: "keep the rest"}, "cancel the rest", "keep the rest"},
+		// What the carrier does with a defect: fix each at the gate, and the
+		// least work first.
+		{airline.Action{Kind: "defects", Policy: "fix", Choice: "short"}, "fix limits, order due", "fix fix, order short"},
 		{airline.Action{Kind: "cancel", Flight: fl.Carrier + fl.Number, Board: fl.From}, name + " scheduled, leaves " + leaves, name + " cancelled"},
 	} {
 		if code, out := call("POST", "/carrier/"+cc+"/act", token, c.lever); code != 200 {
