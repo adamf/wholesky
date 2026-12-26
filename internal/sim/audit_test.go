@@ -331,8 +331,8 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 	// The route of the carrier gives its holder's levers: the 12 that the
 	// world took and the 1 that it refused.
 	code, out := call("GET", "/carrier/"+cc+"/audit?act=lever&kind=person", "", nil)
-	if recs, _ := out["records"].([]any); code != 200 || len(recs) != 13 || out["matched"] != 13.0 || out["saved"] != true {
-		t.Errorf("GET /carrier/%s/audit?act=lever&kind=person: %d, %v records, saved %v; want 13", cc, code, out["matched"], out["saved"])
+	if recs, _ := out["records"].([]any); code != 200 || len(recs) != 14 || out["matched"] != 14.0 || out["saved"] != true {
+		t.Errorf("GET /carrier/%s/audit?act=lever&kind=person: %d, %v records, saved %v; want 14", cc, code, out["matched"], out["saved"])
 	}
 }
 

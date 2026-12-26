@@ -158,12 +158,10 @@ func (s *Sim) defectsOf(code string, pos int) defectView {
 			for _, k := range ad.Stops[d.ID] {
 				if byKey == nil {
 					byKey = map[string]world.Flight{}
-					for _, f := range s.Flights[code] {
-						if s.fate.Of(f).Off {
-							// The schedule does not have the flight on this
-							// day: it has no aircraft, and no limit stops it.
-							continue
-						}
+					// The flights of today: a flight that the schedule
+					// does not have on this day has no aircraft, and no
+					// limit stops it.
+					for _, f := range s.flying(code) {
 						byKey[dayplan.Key(f)] = f
 					}
 				}
@@ -207,7 +205,9 @@ func (s *Sim) defectCost(code string, pos float64) (own, flown int64) {
 		}
 		if regional == nil {
 			regional = map[string]bool{}
-			for _, f := range s.Flights[code] {
+			// The timetable: an aircraft that another carrier flies for
+			// this one is that on each day of its week.
+			for _, f := range s.timetable(code) {
 				if f.Operator != "" {
 					regional[f.Tail] = true
 				}
