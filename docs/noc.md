@@ -3580,6 +3580,12 @@ fuel cost of all the day's flights under the policy in force and under
 the policy that is tried, and the difference. A trial sets nothing. A
 release that the desk has given does not change when the policy does.
 
+The desk lists 200 releases at most. The flights that held in the air
+are first. The flights that leave payload or are over a limit are
+second. The other flights follow: those with an alternate that the rules
+require, or with fuel for the next leg. Each group is in the order of
+the flights' times.
+
 ### The scorecard's fuel line
 
 The fuel line of a flight is the fuel that the flight takes at its gate,

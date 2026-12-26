@@ -519,7 +519,9 @@ func (w seatWorld) Dispatch(carrier string, q airline.DispatchQuery) (airline.Di
 	v := airline.DispatchView{Carrier: code, Policy: pol.view(), PolicyText: pol.text(), Releases: []airline.Release{}}
 	v.Day.Policy = pol.view()
 	pos, _ := w.Clock()
-	// The releases are in the order of the flights' times.
+	// The list has 3 groups, and the releases of each group are in the
+	// order of the flights' times.
+	var listed [3][]airline.Release
 	flights := append([]world.Flight(nil), w.s.Flights[code]...)
 	sort.SliceStable(flights, func(i, j int) bool { return flights[i].DepMin < flights[j].DepMin })
 	for _, f := range flights {
@@ -541,9 +543,25 @@ func (w seatWorld) Dispatch(carrier string, q airline.DispatchQuery) (airline.Di
 			rv := w.s.releaseView(f, fate, r)
 			v.Flight = &rv
 		}
-		if notable(r, fate) && len(v.Releases) < releasesListed && (r.at >= 0 || r.required || len(r.over) > 0 || r.cargoLeft > 0) {
-			v.Releases = append(v.Releases, w.s.releaseView(f, fate, r))
+		if notable(r, fate) && (r.at >= 0 || r.required || len(r.over) > 0 || r.cargoLeft > 0) {
+			// The flights that hold in the air are first on the list, then
+			// the flights that leave payload or are over a limit, then the
+			// others: each of a carrier's flights can have an alternate
+			// that the rules require.
+			rank := 2
+			switch {
+			case fate.AirHold > 0:
+				rank = 0
+			case r.cargoLeft+r.bagsLeft > 0 || len(r.over) > 0:
+				rank = 1
+			}
+			if len(listed[rank]) < releasesListed {
+				listed[rank] = append(listed[rank], w.s.releaseView(f, fate, r))
+			}
 		}
+	}
+	for _, part := range listed {
+		v.Releases = append(v.Releases, part[:min(len(part), releasesListed-len(v.Releases))]...)
 	}
 	if q.Flight != "" && v.Flight == nil {
 		return v, fmt.Errorf("no flight %s that flies today", q.Flight)

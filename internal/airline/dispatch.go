@@ -198,7 +198,10 @@ type DispatchView struct {
 	Day DispatchDay `json:"day"`
 	// Releases is the releases that have something to say: an alternate
 	// that the rules require, payload left behind, a limit that the flight
-	// is over, fuel for the next leg, or a hold in the air.
+	// is over, fuel for the next leg, or a hold in the air. It has 200 at
+	// most: the flights that held in the air, then the flights that leave
+	// payload or are over a limit, then the others, each group in the
+	// order of the flights' times.
 	Releases []Release `json:"releases"`
 	// Flight is the release of the flight that the request names.
 	Flight *Release `json:"flight,omitempty"`

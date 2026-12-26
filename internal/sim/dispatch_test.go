@@ -607,6 +607,57 @@ func TestTheDispatchDeskAndTheTrialOfAPolicy(t *testing.T) {
 	}
 }
 
+// The desk's list has the flights that hold in the air first, then the
+// flights that leave payload or are over a limit, then the others, each
+// group in the order of its times. It has 200 flights at most.
+func TestTheDesksListHasTheFlightsThatHoldFirst(t *testing.T) {
+	long := dispatchLeg("0021", "HUB", "OUT", 900, "N21")
+	long.KM = 7000
+	full := dispatchLeg("0022", "HUB", "OUT", 950, "N22")
+	full.KM = 6000
+	s, fl := dispatchWorld(t, long, full)
+	s.seatsFeed[revenue.Key("UA", "0022", "HUB")] = 180
+	// At 2140 each flight has left. UA1 carried fuel for UA2, UA21 is over
+	// its limits, UA22 leaves payload and is then in its limits, and UA3
+	// held 20 minutes.
+	s.clock.Sync(time.Now(), 1300, 0)
+	s.fate.Update(fl("0003"), func(pf *dayplan.Flight) { pf.AirHold = 20 })
+	v, err := seatWorld{s}.Dispatch("UA", airline.DispatchQuery{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var got []string
+	for _, r := range v.Releases {
+		got = append(got, r.Flight)
+		if r.Flight == "UA0022" && (r.CargoLeftKg+r.BagsLeftKg == 0 || len(r.Over) != 0) {
+			t.Errorf("UA22 leaves %d kg of cargo and %d kg of bags and is over %v; the test wants a flight that leaves payload and is in its limits", r.CargoLeftKg, r.BagsLeftKg, r.Over)
+		}
+	}
+	if want := "[UA0003 UA0021 UA0022 UA0001]"; fmt.Sprint(got) != want {
+		t.Errorf("the desk's list is %v, want %s", got, want)
+	}
+	// 205 flights over their limits. The last of them holds, and UA3
+	// holds and leaves after it.
+	var many []world.Flight
+	for i := 0; i < 205; i++ {
+		f := dispatchLeg(fmt.Sprintf("2%03d", i), "HUB", "OUT", 700+i, fmt.Sprintf("L%d", i))
+		f.KM = 7000
+		many = append(many, f)
+	}
+	s, fl = dispatchWorld(t, many...)
+	s.clock.Sync(time.Now(), 1300, 0)
+	s.fate.Update(fl("0003"), func(pf *dayplan.Flight) { pf.AirHold = 20 })
+	s.fate.Update(fl("2204"), func(pf *dayplan.Flight) { pf.AirHold = 5 })
+	v, _ = seatWorld{s}.Dispatch("UA", airline.DispatchQuery{})
+	got = nil
+	for _, r := range v.Releases {
+		got = append(got, r.Flight)
+	}
+	if len(got) != 200 || fmt.Sprintf("%v %s", got[:3], got[199]) != "[UA2204 UA0003 UA2000] UA2197" {
+		t.Errorf("the desk's list has %d flights, %v to %s; want 200, [UA2204 UA0003 UA2000] to UA2197", len(got), got[:min(3, len(got))], got[len(got)-1])
+	}
+}
+
 // The scorecard's fuel line is the fuel of the releases. At 1140 the 2
 // flights of 0500 have landed and UA1 has left: $3,813.92 for the flight
 // from ALT, $2,542.61 for the flight from ALH, and $5,196.56 for UA1 with
