@@ -904,6 +904,15 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   to the time of the ground timetable, and a write at the door 23 %. See
   [the coupons with the books in a database](run-a-carrier.md#the-coupons-with-the-books-in-a-database).
 
+- **A carrier that speaks EDIFACT moved a booking that a distribution
+  system holds.** The carrier's own system leaves a booking that came
+  over a link to the distribution system, and read the record's channel
+  for that. A record of an EDIFACT link has the system as its party and
+  no channel. The carrier and the system both moved the passenger. On 26
+  December 2026 the measure of the notices found it on Alaska Airlines
+  and on Aegean Airlines: 1 cancelled flight of 209 seats had 208
+  accounted for. The carrier now reads the party too.
+
 ## Open: the day and its clock
 
 - **The calendar is off unless it is set, because a flight that is off

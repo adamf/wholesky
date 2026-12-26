@@ -674,8 +674,10 @@ have 5,599 passengers in the carriers' own books. Run it with
 | Seat-hours held before the carrier knew of a refund | 260 | 38 | 38 |
 | The day's profit of the 4 carriers | $7,768,757 | more by $22,344 | more by $22,344 |
 
-The passengers who were not reached are counted by name, and an infant
-on a lap is one of them. The other counts of passengers are seats.
+The table is of 24 December 2026, when the measure had the
+cancellations alone and no booking of an agency. The passengers who were
+not reached are counted by name, and an infant on a lap is one of them.
+The other counts of passengers are seats.
 
 The same passengers ask for the money back under each policy. The 1
 booking of difference is a party that had another flight when the seats
@@ -686,6 +688,84 @@ profit here. The clock of the measurement stands while a pass runs, so
 the 2 policies reach the same passengers at the same minute. On a
 running world a pass takes time, and `with the flight` reaches fewer
 passengers at home.
+
+Since 26 December 2026 the measure also has long delays and agencies'
+bookings. Each carrier announces a delay of 6 hours of the next 6 of its
+fullest flights, each 125 minutes before it leaves. An online agency, a
+travel management company and a travel agent each book 1 passenger on
+each of the 48 flights through the distribution system. The day of the
+measure is 25 January 2027. `WHOLESKY_MEASURE=cancellations` or `delays`
+flies 1 part alone.
+
+The delays alone, on the 24 flights:
+
+| | `nobody` | `at once` |
+| --- | --- | --- |
+| Passengers in the carriers' own books | 5,107 | 5,107 |
+| Passengers who miss a flight onward, and are not asked | 379 | 379 |
+| Passengers told of the new times | 0 | 4,436 |
+| Bookings that accepted | 2,249 | 2,249 |
+| Bookings that asked for the money back | 252 | 252 |
+| Bookings that asked for another flight, and have one | 41 | 43 |
+| Bookings that asked for another flight, and none lands sooner | 297 | 295 |
+| Passengers with the money back | 404 | 404 |
+| Fares that they asked back | $259,387 | $259,360 |
+| Passengers with another flight | 63 | 66 |
+| Seats that came back on the delayed flights | 467 | 470 |
+| The day's profit of the 4 carriers | $8,798,743 | less by $44 |
+
+The same bookings ask for the money back under each policy, and the
+profit differs by $44 on 1 carrier. `with the flight` is as `at once`
+for a delay.
+
+The bookings that the distribution system holds, on the 48 flights of
+the whole day:
+
+| | `nobody` | `at once` |
+| --- | --- | --- |
+| Bookings, each of 1 passenger | 147 | 146 |
+| Told first by the carrier | 0 | 74 |
+| Told first by the agency | 41 | 5 |
+| Not told before the airport | 106 | 67 |
+| Mean minutes from the task to the first word | 14.3 | 3.6 |
+| For an online agency | 6.0 | 0.8 |
+| For a travel management company | 13.3 | 0.6 |
+| For a travel agent | 23.5 | 9.6 |
+| Accepted | 109 | 108 |
+| Asked for another flight | 11 | 10 |
+| Asked for the money back | 17 | 17 |
+
+A flight of the measure is cancelled 2 hours before it leaves, so most
+passengers are at the airport before a travel agent works its queue. The
+number of bookings differs by 1 because a booking that is moved to a
+flight that is cancelled later is counted 2 times.
+
+The compensation and the care for the 24 cancelled flights, with the
+cancellations alone and `nobody` told:
+
+| Rule | Owed |
+| --- | --- |
+| Each passenger lands 3 hours late, as before 25 December 2026 | $836,975 |
+| By the flights that each party was offered | $1,536,532 |
+
+2,966 of the 5,615 passengers of the carriers' own books have no flight,
+because each flight is 85 % full. A passenger with no flight has all of
+the compensation, where the rule of 3 hours gave half on a flight over
+1,500 km.
+
+The profit of the day, against `nobody`:
+
+| Part of the day | `nobody` | `at once` | `with the flight` |
+| --- | --- | --- | --- |
+| The cancellations alone | $9,706,616 | more by $19,024 | more by $19,024 |
+| The delays alone | $8,798,743 | less by $44 | less by $44 |
+| Both | $7,270,986 | more by $12,465 | more by $12,163 |
+
+With both, Aegean Airlines has $3,612 less under `at once`. A party of a
+long delay that asks for another flight can go to a flight that the
+measure cancels later. A party that is told asks sooner, before that
+flight is cancelled, and is then a passenger of a cancelled flight. Each
+part alone costs no carrier more than the $44.
 
 `GET /carrier/{XX}/reaccom` has the day's notices under `notices`: the
 policy, `sent` by channel, `by_kind`, the `passengers` whom the notices
