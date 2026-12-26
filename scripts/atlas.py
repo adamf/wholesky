@@ -1613,8 +1613,20 @@ def check(D, page, sheet):
             bad.append("coverage %s has the status %s" % (row["id"], row["status"]))
 
     refs = set(REFS)
-    for m in M["messages"] + M["steps"] + M["money"]:
-        refs.update(m.get("src", []))
+
+    def sources(o):
+        """Each 'src' of the data, at any depth."""
+        if isinstance(o, dict):
+            for k, v in o.items():
+                if k == "src":
+                    refs.update([v] if isinstance(v, str) else v)
+                else:
+                    sources(v)
+        elif isinstance(o, list):
+            for v in o:
+                sources(v)
+
+    sources(D)
     cache = {}
     for ref in sorted(refs):
         base = JETWAY if ref.startswith("jetway:") else ROOT
