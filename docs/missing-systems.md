@@ -38,7 +38,7 @@ passenger and payment, and office and file totals. Amounts are over-punch
 signed. Teletype carriers receive their ticket numbers as SSR TKNE
 (v0.1.73), and the books then agree. The files are served at
 `/settlement/<carrier>.hot`. The globe's money bar shows the day's gross.
-On the multi-machine demo each region and distribution system settles the
+On a world of several machines each region and distribution system settles the
 books it holds, and the core merges the views. Where the agent's book is
 on another machine, the carrier's copy is the report, and the plan counts
 it as unverified. The numbers carry a caveat. The carriers' in-memory
@@ -130,14 +130,20 @@ flight's booking record by time frame and by the lowest class on sale.
 It divides the bookings by the time on sale, and it applies the marginal
 revenue transformation of Fiig and others (2010) before EMSR-b. A test
 shows that a forecast which reads its own sales as demand spirals down,
-and that this one does not. The record is by flight leg and not by
-origin and destination. Each carrier now overbooks its main cabins
+and that this one does not. That record is by flight leg. Each carrier
+also keeps a record of each whole trip over 1 or 2 legs, and a network
+programme prices each leg in the booking window from those records
+([revenue-management.md](revenue-management.md#what-the-optimiser-does)).
+Each carrier now overbooks its main cabins
 (jetway v0.1.106). It keeps a record of who came for each flight, and it
 sets each cabin's limit by the cost-based model of Belobaba's lecture.
 Departure control makes a booked passenger at a full cabin wait for a
 seat, asks for volunteers, and denies boarding to the rest. It does not
-report those passengers as no-shows. Cancellations before departure and
-a no-show forecast by passenger are still missing. Each carrier sells
+report those passengers as no-shows. A booking is cancelled before the
+day by its fare's rules, and each main cabin keeps a record of its
+cancellations
+([revenue-management.md](revenue-management.md#bookings-that-are-cancelled)).
+A no-show forecast by passenger is still missing. Each carrier sells
 extras from its own price list (jetway v0.1.107, `pkg/ancillary`): bags,
 seats, the internet, food and drinks, counted at the door for the
 passengers who flew. No document is issued for a sale, and the fee is
@@ -245,8 +251,11 @@ in standby crews. Projections also run a tornado of sensitivities, stress
 cases, and a bootstrap of own delays from a recorded day. A projection can
 read the real terminal forecasts from aviationweather.gov. Anyone can add
 weather, ground stops, closures, sick-outs and aircraft gone technical to
-the running day. The recovery that swaps aircraft between tails is not
-done.
+the running day. A seat or the desk recovers a line with a swap of 2
+aircraft of 1 type, a ferry, or a positioned crew
+([noc.md](noc.md#recovery-by-hand)). The desk recovers 1 line at a time.
+A recovery that solves the aircraft, the crews and the passengers of the
+whole day together is not done.
 
 **Maintenance and aircraft rotation.** Tails are rotated through the
 schedule. One flight in 150 goes technical after check-in opens. A smaller
@@ -308,16 +317,22 @@ area outright instead of slowing it is not done. SMM and SIP are parsed and
 built, but no component sends them yet.
 
 **Airport systems.** These are common-use check-in (CUPPS), gate
-management, FIDS, stand allocation and de-icing. Today the airport is a
-set of addresses, with taxi times and a queue for its runway in the
-day's plan ([noc.md](noc.md), "The airports"). Gate and stand allocation matter for connections,
+management, FIDS, stand allocation and de-icing. The day's plan has a
+part of them ([noc.md](noc.md#the-airports)). An airport has taxi times,
+a queue for its runway, the gates of each carrier, and a night rule
+where it publishes one. It has de-icing under snow or freezing rain that
+somebody adds to the day. CUPPS, FIDS and stand allocation are not done.
+Stand allocation matters for connections,
 because a bag makes or misses its connection depending on the stand
 distance. CUPPS is how a departure control system (DCS) is driven at a
 shared airport.
 
 **Ground handling and catering.** Ground handlers receive the load
-messages the DCS already sends. The handlers, the turnaround times and
-the catering that follows the passenger counts are not modelled.
+messages the DCS already sends. A turnaround is built from its tasks,
+and takes the time of its slowest task
+([business.md](business.md#the-turnaround)). The scorecard charges each
+flight for ground handling. The handlers themselves and the catering
+that follows the passenger counts are not modelled.
 
 **Cargo.** A passenger aircraft's belly earns cargo revenue. Air waybills,
 Cargo-IMP and Cargo-XML messages, ULD control and the customs manifest
@@ -426,8 +441,9 @@ order they should be done:
 2. ~~Consequences that cascade.~~ Done. A seat's cancellation, retime or
    reserve callout recomputes the tail's day, including late aircraft and
    crews. Every other change lands on the tape.
-3. ~~Joined worlds in operation.~~ Done. wholesky-mirror.fly.dev is
-   trunked to the demo, and the gate joins a mirror to the small world.
+3. ~~Joined worlds in operation.~~ Done. In September 2026 a mirror
+   world was trunked to the hosted demo. The hosted demo is not running
+   at present. The gate joins a mirror to the small world.
 4. **More decisions.** Partly done. Every carrier has a pricing desk
    that answers the other carriers' fare changes 4 times a day. A seat
    that prices by hand receives the desk's move as a decision. The tape
@@ -439,9 +455,11 @@ order they should be done:
    answers a weak entrant with more flights. A world on one machine
    takes the change overnight: it stops when the day closes and
    starts again with the new flights. A world on several machines takes
-   it at its next start. A flight has its days of the week, and the
-   travellers of a day follow its day of the week and its month. The
-   schedule is the same in each month.
+   it at its next start. In a world started with `skyd -calendar` a
+   flight has its days of the week, and the travellers of a day follow
+   its day of the week and its month. The calendar is off unless it is
+   set ([known-defects.md](known-defects.md#open-the-day-and-its-clock)).
+   The schedule is the same in each month.
 5. **Identity.** Anyone can take any free carrier. The token is the only
    protection. There are no accounts and no season. Each carrier has a
    book that keeps its cash and its days, and the book belongs to the
@@ -470,11 +488,13 @@ order they should be done:
     pass left 7 decisions, which are in docs/security.md. The decisions
     are TLS on the trunks, invite-only joins, a public console that can
     book, and anonymous weather. They also include signed Type B origin,
-    a relay hop count, and where seats live.
+    a relay hop count, and where seats live. The audit of December 2026
+    added an eighth, the size of the audit's file, so 8 are open.
 11. **A world that stays up.** `deploy/k8s` is the demo's shape on
     Kubernetes, with an Envoy edge that gives the switch ports raw TCP. It
-    has not yet run on a cluster. Fly's shared IPv4 carries HTTP only, and
-    for that reason the mirror world's trunk to the demo flaps there.
+    has not yet run on a cluster. Fly's shared IPv4 carried HTTP only, and
+    for that reason the mirror world's trunk to the hosted demo did not
+    stay up there.
 
 The recorded run found these bugs, which are not yet fixed:
 

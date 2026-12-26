@@ -563,7 +563,10 @@ it orders (`grow`, `days`).
 The same 14 days as in
 [the schedule and the night rules](#the-schedule-and-the-night-rules),
 flown with the calendar (26 December 2026). The first day is 24 January
-2027, a Sunday. Each figure is of the end of a day.
+2027, a Sunday. Each figure is of the end of a day. The table is of the
+sky as it was compiled before the taxi times of the on-time record were
+in the compiler's night rules. That sky had 31,563 aircraft in its
+lines, and the sky as it is compiled now has 31,561.
 
 | Day | Flights that fly | Aircraft with a line | Cancelled | Of them for crew | With no aircraft | For a night rule | Aircraft out of place |
 | --- | --- | --- | --- | --- | --- | --- | --- |
@@ -611,7 +614,7 @@ carrier.
 | A heavy check | 21 days, each 730 days | The world's numbers, inside 3 public figures. JetBlue: 1 to 4 weeks, once each 15 months ([annual report of 2012](https://www.sec.gov/Archives/edgar/data/1158463/000115846313000010/a201210-k.htm)). Spirit: 1 to 4 weeks, about each 36 months ([2023](https://www.sec.gov/Archives/edgar/data/1498710/000149871024000117/save-20231231.htm)). Mesa: 1 to 4 weeks, about each 28 months ([2023](https://www.sec.gov/Archives/edgar/data/810332/000095017024007799/mesa-20230930.htm)). |
 | Aircraft of a fleet in a heavy check on a day | Its lines x 21 / 730, to the nearest aircraft | From the 2 numbers above. No public figure for this share was read. |
 
-The compiled sky has 31,563 aircraft in its lines and 1,210 out of them,
+The compiled sky has 31,561 aircraft in its lines and 1,210 out of them,
 in 386 fleets of 194 carriers. 429 are spares and 781 are in a heavy
 check on a day. A fleet of fewer than 18 lines has no aircraft out of
 its lines.

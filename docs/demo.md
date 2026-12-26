@@ -13,8 +13,10 @@ go run ./cmd/skyd -world thanksgiving.json -carriers 5 -gds 3 \
 
 This is the US domestic day of 26 November 2025, as the Bureau of
 Transportation Statistics recorded it, for its 5 largest carriers:
-14,733 flights and 1.9 million passengers. It needs about 12 GB of
-memory.
+14,733 flights and 1.9 million passengers. It took about 19 GB of
+memory on 25 December 2026, with the brands, the groups and the frequent
+flyer programmes
+([known-defects.md](known-defects.md#open-the-day-and-its-clock)).
 
 In that world SkyWest is an airline of its own, and United has only the
 2,330 flights that it flies itself. Add `-regionals mainline` to the
@@ -129,10 +131,13 @@ Say these before they do. Each is in
 
 - In the booking window an airline's travellers are its own. One that
   it turns away does not go to a rival.
-- Nobody cancels a booking. Some passengers do not come, and that is
-  all.
-- Each day flies the same schedule. There is no day of the week and no
-  season.
+- A booking is cancelled before the day by its fare's rules and its days
+  alone. Nobody changes a booking to another flight, and a traveller who
+  cancels does not book again.
+- Each day flies the same schedule. The days of the week count only in
+  a world started with `-calendar`, which is off unless it is set
+  ([known-defects.md](known-defects.md#open-the-day-and-its-clock)). The
+  schedule has no season.
 - A day's revenue is on the scorecard from 00:00, and its costs come as
   the flights fly. Read the profit when the day closes.
 - A day's margin is higher than an airline's year: 33 to 36 % for the 3

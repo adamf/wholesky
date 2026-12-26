@@ -563,8 +563,13 @@ These are the parts that an analyst from an airline would find wrong.
   ledger is told the fares that the carrier kept. A ledger that is
   built again from the books, as after a restart in the middle of a
   day, does not have them.
-- **No day of the week.** Each day flies the same schedule, and its
-  travellers are a new draw of the same market.
+- **No day of the week, unless the calendar is set.** Without
+  `skyd -calendar` each day flies the same schedule, and its travellers
+  are a new draw of the same market. With it a flight has its days, and
+  a carrier keeps a record of the busy days and a record of the quiet
+  days ([business.md](business.md#the-calendar)). The calendar is off
+  unless it is set. A trial sells each of its days as a day of the kind
+  of today.
 - **A trial teaches the forecaster for 30 days at most.** With `learn`
   each arm sells up to 30 days under its own plan and learns from
   them, and a large carrier fewer: 9 days for 4,222 flights when 7

@@ -95,7 +95,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between}
     <a href="#records" class="hide-sm">records</a>
     <a href="#airport" class="hide-sm">airport</a>
     <a href="#operate" class="hide-sm">operating it</a>
-    <a class="live" href="https://jetway-demo.fly.dev">jetway demo</a>
+    <a class="live" href="https://github.com/adamf/jetway">jetway on GitHub</a>
   </div>
 </nav>
 
@@ -106,10 +106,10 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between}
     <p class="lede">jetway is a messaging gateway for airline and global distribution system (GDS) reservation traffic. It terminates carrier links and decodes the messages that arrive on them. It keeps passenger name records (PNRs) and sends the replies. It is also a distribution system, a seat inventory and a departure control system (DCS). It is a datalink endpoint, an Aeronautical Fixed Telecommunication Network (AFTN) endpoint, a fare engine and a switch. wholesky needs each of those systems. Each system is usable on its own.</p>
     <div class="cta">
       <a class="btn primary" href="https://github.com/adamf/jetway">github.com/adamf/jetway →</a>
-      <a class="btn" href="https://jetway-demo.fly.dev">the hosted gateway demo</a>
-      <a class="btn" href="https://github.com/adamf/jetway/blob/main/CHANGELOG.md">changelog · v0.1.99</a>
+      <a class="btn" href="https://github.com/adamf/jetway/blob/main/CHANGELOG.md">changelog · v0.1.130</a>
       <a class="btn" href="index.html">← wholesky</a>
     </div>
+    <p class="muted">The hosted gateway demo is not running at present. To run a gateway, clone the repository and run <code>go run ./cmd/jetwayd</code>. The console is then on <code>http://127.0.0.1:8080</code>.</p>
     <div class="toc">
       <a href="#inventory">The inventory<span>every message, function and endpoint on one screen</span></a>
       <a href="#wire">The wire<span>Type B, EDIFACT, AIRIMP, PADIS, MATIP, NDC, AVS, SSIM</span></a>
@@ -483,7 +483,7 @@ footer .wrap{display:flex;flex-wrap:wrap;gap:18px;justify-content:space-between}
 <footer>
   <div class="wrap">
     <div>jetway is MIT-licensed, by <a href="https://github.com/adamf">Adam Fletcher</a>. It is not affiliated with IATA, SITA, ARINC or any carrier. Nothing in it is a conformance claim.</div>
-    <div class="mono"><a href="https://github.com/adamf/jetway">jetway</a> · <a href="https://jetway-demo.fly.dev">demo</a> · <a href="index.html">wholesky</a></div>
+    <div class="mono"><a href="https://github.com/adamf/jetway">jetway</a> · <a href="index.html">wholesky</a></div>
   </div>
 </footer>
 </body>

@@ -1654,8 +1654,10 @@ that takes the `network` department decides for itself.
 - **Agencies as players.** An agency has an account and no decisions. It
   does not set its fee, choose a distribution system or bargain with a
   carrier.
-- **Premium economy and upgrades.** An aircraft has at most 2 cabins.
-  Nobody is upgraded into the front cabin, and its fares are estimates.
+- **Premium economy.** An aircraft has at most 2 cabins, and the fares
+  of the front cabin are estimates. The airport moves the members with
+  standing into its free seats: see
+  [at the airport and after a cancellation](#at-the-airport-and-after-a-cancellation).
 - **Joint ventures as one seller.** The parties of a joint venture pool
   revenue. Their pricing desks still compete with each other, and no
   venture shares profit.
@@ -1679,10 +1681,12 @@ that takes the `network` department decides for itself.
   reports and not to the fare report.
 - **The documents.** jetway issues an electronic miscellaneous document
   for a service. The simulator counts each sale and issues no document.
-- **Extras that are not counted.** Change fees, miles sold to banks,
-  holidays, hotels, cars and insurance. Miles are the largest part of a
-  US carrier's other revenue: Delta took $6.8 billion from its card in
-  2023.
+- **Extras that are not counted.** Change fees, holidays, hotels, cars
+  and insurance. The miles that a carrier's partners buy are counted, by
+  1 rule for each carrier and with no bank and no card: see
+  [miles sold to partners](#miles-sold-to-partners). Miles are the
+  largest part of a US carrier's other revenue: Delta took $6.8 billion
+  from its card in 2023.
 - **Refunds of extras.** A bag fee is not refunded when the bag arrives
   more than 12 hours late, as 14 CFR 260.5 requires.
 - **Exits.** A carrier does not drop a service, leave a market or fail.

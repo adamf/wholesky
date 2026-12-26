@@ -5,10 +5,11 @@ an agent takes a carrier. It also describes where that leads: many people
 running many carriers, players running their own jetway nodes, and worlds
 joined to other worlds.
 
-The demo lobby is at **https://wholesky-demo.fly.dev/ops/**. The operations
-centre of a carrier is at `/ops/<code>`. The same functions are available as
-Model Context Protocol (MCP) tools:
-`go run ./cmd/skyagent -world https://wholesky-demo.fly.dev`.
+The hosted demo is not running at present. Start a world of your own, as
+[a local world](#a-local-world) shows. Its lobby is at `/ops/`, and the
+operations centre of a carrier is at `/ops/<code>`. The same functions
+are available as Model Context Protocol (MCP) tools:
+`go run ./cmd/skyagent -world http://localhost:8080`.
 
 ## The idea
 
@@ -1429,6 +1430,7 @@ GET  /carrier/{XX}/economy               fuel prices, hedges, the fleet, the les
 GET  /carrier/{XX}/turn?flight=&board=   the turnaround before a departure, task by task
 GET  /carrier/{XX}/finance               cash, each closed day, the trend, the orders
 GET  /carrier/{XX}/growth?from=&to=&type=&daily=   what a new service would do
+GET  /carrier/{XX}/schedule              the carrier's schedule by the day of the week
 GET  /carrier/{XX}/rm?find=&limit=       the revenue management desk: the booking windows, the strategies, the departures
 GET  /carrier/{XX}/rm/flight?flight=&board=   one departure, class by class and time frame by time frame
 POST /carrier/{XX}/rm/whatif             {"protect", "overbook", "floor", a scope, "days"}: a strategy tried, no seat needed. Or {"clear": true, a scope, "days"}: the scope tried with no strategy of its own. Or {"plan", "against", "days"}: a whole plan tried. "learn": the days that each arm learns from first
@@ -1448,10 +1450,12 @@ GET  /carrier/{XX}/recording.json        the run of the seat so far, as a record
 `world`, `lobby`, `take_seat`, `carrier_state`, `flights`, `inbox`, `wait`,
 `set_department`, `decide`, `act`, `note`, `tape`, `weather`, `fares`,
 `rm`, `rm_flight`, `rm_trips`, `rm_whatif`, `run`, `crew`, `crew_member`,
-`economy`, `turnaround`, `finance`, `growth`, `noc`, `aircraft`, `flow`, `project`,
-`inject`, `reaccommodation`, `reaccommodate`, `pack`,
+`economy`, `turnaround`, `finance`, `schedule`, `growth`, `noc`, `aircraft`,
+`flow`, `project`, `inject`, `reaccommodation`, `reaccommodate`, `pack`,
 `claim`, `unclaim`, `register_node`, `give_role`, `take_back_role`,
-`take_role`, `audit`, `export` and `release_seat`. `wait` returns when a decision is open, so a model
+`take_role`, `audit`, `export` and `release_seat`. These are 43 tools.
+`schedule` is the carrier's schedule by the day of the week.
+`wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures. The
 descriptions of `act` and `set_department` are made from the world's
 own lists of levers and departments. A test fails when a route of the
@@ -1459,7 +1463,7 @@ world has no tool and no reason to have none. Claude Code or Claude
 Desktop can then run a carrier with no code:
 
 ```json
-{ "mcpServers": { "wholesky": { "command": "skyagent", "args": ["-world", "https://wholesky-demo.fly.dev"] } } }
+{ "mcpServers": { "wholesky": { "command": "skyagent", "args": ["-world", "http://localhost:8080"] } } }
 ```
 
 To seat a model with 1 command, from a copy of the repository:
@@ -1513,7 +1517,8 @@ A person and an agent have the same capabilities. The seat can move between
 a person and an agent during the day. Whoever holds the seat token holds the
 seat.
 
-On the 6-machine demo, the core runs no carriers. The core lobby merges the
+On a world of several machines, as the 6-machine demo was, the core runs
+no carriers. The core lobby merges the
 lobbies of every region. The core forwards a seat's requests to the
 machine that runs the carrier. On a single machine, everything is local.
 
@@ -1895,7 +1900,10 @@ flown once for each day of the run. The calendar moves. The price of
 fuel follows the record, the crews carry their hours from day to day,
 orders come due, and each airline's revenue management learns from each
 day. Each day's travellers are a new draw of the same market. There is
-no day of the week and no season. `-day MM-DD` names the day, so that a
+no season. The days of the week count only in a world started with
+`skyd -calendar`, which is off unless it is set
+([known-defects.md](known-defects.md#open-the-day-and-its-clock)).
+`-day MM-DD` names the day, so that a
 world has the same draws each time it starts.
 
 **A year** is a run of 365 days. At 600 times real time a day is 2.4
@@ -1994,18 +2002,20 @@ test with 2 compiled worlds in 1 process covers this path. The trunk comes up
 in both directions. A seat that the distribution system of each world sells
 on a carrier of the other world lands in the book of that carrier.
 
-The mirror world at **https://wholesky-mirror.fly.dev** is a second world
-that trunks to the demo at boot. It has the same data as the demo, with
+The hosted demo and its mirror world are not running at present. In
+September 2026 the mirror world was a second world that trunked to the
+demo at boot. It had the same data as the demo, with
 every carrier renamed by `worldc -mirror Q`. The renamed designators collide
-with no other carrier. Its carriers appear in the demo lobby under *mirror*.
-The distribution systems of the demo sell its flights over the trunk, and
-its aircraft fly on the demo globe. The release gate boots a small mirror
+with no other carrier. Its carriers appeared in the demo lobby under *mirror*.
+The distribution systems of the demo sold its flights over the trunk, and
+its aircraft flew on the demo globe. The release gate boots a small mirror
 beside the small world and waits for the join.
 
 In that design, each region is a continent, and different people operate
 the regions. Anyone who connects a node takes part.
 
-Steps 1 to 3 work, including on the demo. There are 2 ways to start:
+Steps 1 to 3 work, and they worked on the hosted demo in September 2026.
+There are 2 ways to start:
 
 - **Claim a running carrier.** Take the seat, then send
   `POST /carrier/BA/claim` with the seat token. The world severs the tenant
@@ -2018,9 +2028,11 @@ Steps 1 to 3 work, including on the demo. There are 2 ways to start:
 - **Boot without the carrier.** `skyd -external BA` never boots the tenant
   of BA.
 
-The demo switches listen on the internet. The first switch is at
-`wholesky-demo.fly.dev:7000` and the second at `:7001`. The pack names the
-switch that homes your carrier. The link secret is a Fly secret, and a token
+A world whose switches listen on the internet takes a node from any
+place. The switches of the hosted demo did, on ports 7000 and 7001, until
+the demo was stopped. The pack names the
+switch that homes your carrier. A world that is given its link secret
+(`-link-secret`) keeps it across a restart, and a token
 therefore survives a restart. The token check in jetway v0.1.86 refuses a
 node that names a carrier without its token, before any message.
 
@@ -2077,10 +2089,11 @@ the internet.
 
 ## Bring your own jetway
 
-Run this against the demo, with the seat token from `/ops/`:
+The hosted demo is not running at present. Run this against a world that
+the internet reaches, with the seat token from `/ops/`:
 
 ```sh
-curl -s -X POST -H "X-Seat-Token: $TOKEN" https://wholesky-demo.fly.dev/carrier/BA/claim | jq -r .config_yaml > ba.yaml
+curl -s -X POST -H "X-Seat-Token: $TOKEN" http://your-world:8080/carrier/BA/claim | jq -r .config_yaml > ba.yaml
 go run github.com/adamf/jetway/cmd/jetwayd@latest -config ba.yaml     # or `skyagent`'s claim tool
 ```
 
