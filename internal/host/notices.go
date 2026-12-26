@@ -379,10 +379,18 @@ func answerFor(u float64, tomorrow bool) string {
 // the flight has none, and neither has one whose coupon another carrier's
 // airport has: it keeps the flight.
 func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, job reaccomJob) bool {
-	locator := job.again
-	if !t.takeOff(ctx, locator, job.refs) {
+	if !t.takeOff(ctx, job.again, job.refs) {
 		return false
 	}
+	t.refund(ctx, r, job)
+	return true
+}
+
+// refund is the refund of a party that no airport has on the flights that
+// it gives back: a party that the pass moved a moment before, or a party
+// that takeOff has taken off.
+func (t *Tenant) refund(ctx context.Context, r *reaccom, job reaccomJob) {
+	locator := job.again
 	if r.world.Refunded != nil {
 		r.world.Refunded(locator)
 	}
@@ -393,7 +401,6 @@ func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, job reaccomJob) bo
 	if _, err := t.Gateway.Cancel(ctx, locator, gateway.CancelOptions{Segments: job.refs, By: "passenger", Reason: why}); err != nil {
 		t.log.Warn("a passenger who asked for the money back still holds the new flight", "locator", locator, "err", err)
 	}
-	return true
 }
 
 // takeOff takes the passengers of a booking off the flights of the

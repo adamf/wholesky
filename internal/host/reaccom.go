@@ -564,9 +564,10 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 			} else {
 				switch m.Answer = answerOf(o.Locator, ask.tomorrow); m.Answer {
 				case AnswerRefund:
-					// The party was moved in this pass: it is on no flight
-					// yet, and has the refund.
-					m.Refunded = t.refundAsked(ctx, r, ask)
+					// The party was moved in this pass. No airport has it on
+					// the new flight yet, and it has the refund.
+					t.refund(ctx, r, ask)
+					m.Refunded = true
 				case AnswerAnother:
 					again = append(again, ask)
 				}
