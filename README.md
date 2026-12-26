@@ -7,7 +7,7 @@ bookings need, crossing TCP sockets.
 
 I built it to find out what breaks when the systems are separate and talk
 only by message. Every time the world got bigger, it found bugs in Jetway.
-Each fix is in Jetway, and wholesky now pins Jetway v0.1.131.
+Each fix is in Jetway, and wholesky now pins Jetway v0.1.132.
 
 **The hosted demos are not running at present.** The machines were
 stopped in September 2026.
@@ -493,7 +493,11 @@ it and names the source of each number.
 - **Fuel.** The price of jet fuel is the Energy Information
   Administration's recorded Gulf Coast price for each day from April
   1990. A fitted process continues it after the record ends. A carrier
-  can hedge with a swap, a cap or a collar.
+  can hedge with a swap, a cap or a collar. A flight burns the fuel of
+  its dispatch release. The fuel line of the scorecard is the fuel that
+  each flight takes at its gate, at the price of that airport. A flight
+  can carry the fuel of its aircraft's next leg from an airport where
+  fuel is cheaper, and the `tanker` lever sets that.
 - **Aircraft and airports.** Each tail has an age, an owner, a rent and
   a maintenance rate. Each flight pays airport charges, navigation
   charges and ground handling. A turnaround takes the time of its
@@ -619,12 +623,12 @@ deadline, the simulator applies the default.
 
 A carrier has 11 departments. 9 of them send decisions to a seat that
 sets them to manual. Sales and treasury have levers only. A lever is an
-action that a seat takes at any moment, and the 34 levers are all kinds
+action that a seat takes at any moment, and the 36 levers are all kinds
 of `POST /carrier/<code>/act`.
 
 | Department | The simulator asks the seat | Levers |
 | --- | --- | --- |
-| `ops`, operations control | Announce a delay, or hold it. Take the spare, substitute a smaller aircraft, or cancel. Recover legs that have no aircraft: by the desk's rule, a cancellation, a ferry or a swap. Ferry an aircraft that ends the day out of place, or leave it. Under a night rule, hold the flight, cancel it, or land at the nearest open airport. Leave on time, or wait for passengers off a late inbound flight. For an arrival that no gate is free for: wait, take a remote stand, or tow an aircraft off a gate. | `cancel`, `reinstate`, `retime`, `substitute`, `swap`, `ferry`, `reaccommodate`, `tell`, `noshow`, `deice` |
+| `ops`, operations control | Announce a delay, or hold it. Take the spare, substitute a smaller aircraft, or cancel. Recover legs that have no aircraft: by the desk's rule, a cancellation, a ferry or a swap. Ferry an aircraft that ends the day out of place, or leave it. Under a night rule, hold the flight, cancel it, or land at the nearest open airport. Leave on time, or wait for passengers off a late inbound flight. For an arrival that no gate is free for: wait, take a remote stand, or tow an aircraft off a gate. | `cancel`, `reinstate`, `retime`, `substitute`, `swap`, `ferry`, `reaccommodate`, `tell`, `noshow`, `deice`, `extrafuel`, `tanker` |
 | `crew`, crew control | Cancel, or bring in a standby crew. Away from a crew base, cancel or position a reserve crew. | `reserves`, `standby`, `position` |
 | `slots`, flow management | Take a slot, or send a ready message (REA). Take a time in a program of the United States, exchange slots, or route the flight out. Fly a required reroute, or wait on the ground. | `ready`, `subs`, `moveup`, `reroute` |
 | `pricing`, pricing and revenue management | Answer a rival's fare move as the desk would, or hold the fares. Accept a group's quote, make a counter-offer, or refuse. | `fares`, `class`, `authorize`, `capacity`, `lift`, `strategy`, `plan`, `forecaster`, `brand`, `awards` |
@@ -688,7 +692,7 @@ against a compiled world. [docs/noc.md](docs/noc.md) describes both.
 ### Tools for a model
 
 Agents have the same controls. The JSON API is under `/carrier/<code>/…`.
-`cmd/skyagent` serves that API as 43 tools, in 2 ways.
+`cmd/skyagent` serves that API as 44 tools, in 2 ways.
 
 - **MCP over stdio.** Claude Code or Claude Desktop starts
   `skyagent -world URL` as its MCP server.
@@ -705,7 +709,7 @@ Agents have the same controls. The JSON API is under `/carrier/<code>/…`.
 | A seat that is shared | `give_role`, `take_back_role`, `take_role` |
 | Decisions and levers | `inbox`, `wait`, `set_department`, `decide`, `act` |
 | Revenue management and fares | `rm`, `rm_flight`, `rm_trips`, `rm_whatif`, `fares` |
-| Operations | `weather`, `noc`, `project`, `inject`, `flow`, `aircraft`, `crew`, `crew_member`, `turnaround`, `reaccommodation`, `reaccommodate` |
+| Operations | `weather`, `noc`, `project`, `inject`, `flow`, `dispatch`, `aircraft`, `crew`, `crew_member`, `turnaround`, `reaccommodation`, `reaccommodate` |
 | Money and the network | `economy`, `finance`, `growth`, `schedule` |
 | Runs and records | `run`, `audit`, `export` |
 | A node of your own | `pack`, `claim`, `unclaim`, `register_node` |
@@ -1036,23 +1040,30 @@ links the list of it.
   between 2 routine checks, and a check needs 6 hours on the ground at a
   maintenance station. The compiled sky keeps 1,210 aircraft out of its
   lines: 429 spares, and 781 in a heavy check on a day. A heavy check is
-  a count of days, with no work and no cost. An aircraft finds defects
-  in service: 1 aircraft in 8 on a day. A defect is deferred under a
-  minimum equipment list (jetway `pkg/mel`) and closed at a station
-  inside its repair interval of 3, 10 or 120 days. A limit of a deferred
-  defect can stop a leg, and the maintenance desk then swaps the
-  aircraft, waits, fixes the defect at the gate or cancels. The world
-  has 1 list of 13 items, the same for each carrier and each type
-  ([docs/noc.md](docs/noc.md#defects-and-the-minimum-equipment-list)).
+  a count of days, with no work and no cost.
   [docs/noc.md](docs/noc.md#the-checks) lists the parts of maintenance
   that are not in the plan.
+- **Deferred defects.** An aircraft finds defects in service: 1 aircraft
+  in 8 on a day, which is the world's own number. A defect is deferred
+  under a minimum equipment list (jetway `pkg/mel`). A maintenance
+  station closes it inside its repair interval of 3, 10 or 120 days. The
+  aircraft flies with the limit of the item, and a limit can stop a leg.
+  The maintenance desk then swaps the aircraft, holds the flight, has the
+  defect fixed at the gate, or cancels. The lever `defects` sets the
+  policy, and the lever `fix` chooses for 1 defect. In 14 days of the
+  compiled sky the defects add 21 cancelled flights on a day as a mean,
+  of 103,688. The work costs $21.7 million to $24.3 million a day.
+  The world has 1 list of 13 items, the same for each carrier and each
+  aircraft type. A station has no mechanics and no store, and no carrier
+  extends an interval
+  ([docs/noc.md](docs/noc.md#defects-and-the-minimum-equipment-list)).
 - **Aircraft out of place and the recovery desk.** An aircraft that is
   out of place begins the next day where it stopped, and the desk sends
-  it home. In 14 days of the sky as it is compiled now, a day ends with
-  303 to 454 flights cancelled, of 103,688, and with 52 to 92 aircraft
-  out of place
-  ([docs/noc.md](docs/noc.md#the-schedule-and-the-night-rules)). The desk
-  recovers 1 line at a time. It does not solve the aircraft, the crews
+  it home. In 14 days of the compiled sky with the deferred defects, a
+  day ends with 325 to 449 flights cancelled, of 103,688. It ends with
+  61 to 96 aircraft out of place
+  ([docs/noc.md](docs/noc.md#defects-and-the-minimum-equipment-list)).
+  The desk recovers 1 line at a time. It does not solve the aircraft, the crews
   and the passengers of the whole day together.
   [docs/noc.md](docs/noc.md#a-new-day) has the rules of a new day, and
   [the same document](docs/noc.md#recovery-by-hand) has the levers
@@ -1068,17 +1079,38 @@ links the list of it.
   [its last section](docs/noc.md#what-is-not-done) has the list.
 - **The airports.** 331 airports have published mean taxi times of their
   own, and 321 of those are from the BTS on-time record of November
-  2025. A departure waits in a queue for the runway, and an arrival waits
-  for a free gate of its carrier. A gate has 1 of 2 sizes, and a
-  wide-body aircraft takes a wide-body gate only. 15 airports have a
-  night rule. Snow or freezing rain puts de-icing in force. A weather
-  system that the world draws brings snow to an airport by its climate:
-  2,475 airports have the mean temperature of each month from NOAA's
-  station record. A de-icing costs $2,500, $5,000 or $10,000 by the
-  size of the aircraft, on the line `de-icing` of the scorecard. An
-  airport has no terminal, and no gate of 1 carrier goes to another.
+  2025. A departure waits in a queue for the runway, and 15 airports have
+  a night rule. A flight that a night rule stops is held or cancelled,
+  or it lands at the nearest open airport. An airport has no terminal,
+  and a night rule that is a count or a quota is not in the plan.
   [docs/noc.md](docs/noc.md#the-airports) describes the airports, and
-  [its last section](docs/noc.md#what-is-not-done) lists what they lack.
+  [the list](docs/noc.md#what-is-not-built-at-the-airports) says what
+  they lack.
+- **Gates of 2 sizes.** An arrival waits for a free gate of its carrier.
+  A gate has 1 of 2 sizes, and a wide-body aircraft takes a wide-body
+  gate only. The compiled schedule gives 39,078 gates to 13,361 pairs of
+  a carrier and an airport, and 2,315 of them are wide-body gates. A
+  seat that runs operations is asked about an arrival that would wait
+  more than 15 minutes. The arrival waits, goes to a remote stand with a
+  bus of 15 minutes, or a tug takes an aircraft off a gate. In 14 days,
+  72 to 84 arrivals of narrow-body aircraft wait for a gate on a day,
+  and no wide-body aircraft waits
+  ([docs/noc.md](docs/noc.md#what-the-airports-cost-a-day)). No gate of
+  1 carrier goes to another, and the autopilot tows no aircraft for an
+  arrival ([docs/noc.md](docs/noc.md#the-gates)).
+- **De-icing by the climate.** Snow or freezing rain puts de-icing in
+  force, and a departure is de-iced at a pad before it asks for the
+  runway. A weather system that the world draws brings snow to an
+  airport by its climate. 2,475 airports have the mean temperature of
+  each month from NOAA's station record. The compiled sky has snow
+  under a drawn system on 105 of the 365 days of 2027. A de-icing costs
+  $2,500, $5,000 or $10,000 by the size of the aircraft, on the line
+  `de-icing` of the scorecard. On 5 days flown for 22 January 2027,
+  1,338 to 1,346 departures a day are de-iced, for $6,797,500 to
+  $6,842,500 a day. With the `deice` lever a carrier holds a departure
+  at its gate before a de-icing. The world has no frost on a clear
+  morning and 1 kind of fluid, and the rate of the pads is held against
+  no measurement ([docs/noc.md](docs/noc.md#de-icing)).
 - **Flow management.** In Europe the Network Manager gives a slot to each
   flight that a regulation holds. A cancelled flight frees its slot, and the
   flights behind it move up
@@ -1094,6 +1126,24 @@ links the list of it.
   describes it. The messages of the FAA's collaborative decision making
   programme are not built, and
   [the list](docs/noc.md#what-is-not-built) has the rest.
+- **Flight planning and dispatch.** The dispatch desk gives each flight
+  a release 60 minutes before its time (jetway `pkg/dispatch`). The
+  release has the alternate and whether the rules require it, each part
+  of the fuel, and the weights against the limits of the aircraft. A
+  carrier of the United States plans its fuel under 14 CFR 121.639,
+  121.645 or 121.641, and each other carrier under the European scheme,
+  CAT.OP.MPA.181. The flight plan names the alternate and the endurance,
+  and the loadsheet has the fuel of the release. The lever `extrafuel`
+  sets the minutes of holding fuel that a carrier adds, and `tanker`
+  sets whether a flight carries fuel for the next leg. A flight in the
+  air to an airport that takes no landing holds on its fuel, and then
+  flies to its alternate. In 14 days of the compiled sky, 54,422 to
+  54,535 flights a day have an alternate that the rules require. The
+  fuel for the next legs saves $1.164 million to $1.168 million a day.
+  The desk plans no route and has no wind, and it lands no flight for
+  fuel. [docs/noc.md](docs/noc.md#dispatch) describes the desk, and
+  [the list](docs/noc.md#what-the-dispatch-desk-does-not-do) says what
+  it does not do.
 - **Revenue management with a plan and its trials.** Each flight keeps a
   record of its booking window over 16 time frames. Each carrier also
   keeps a record of each whole trip over 1 or 2 legs. A network programme
@@ -1211,7 +1261,7 @@ links the list of it.
   [docs/noc.md](docs/noc.md).
 
 Each of those came from the world growing and Jetway breaking somewhere
-new. Jetway is now at v0.1.131, and every fix carries a regression test
+new. Jetway is now at v0.1.132, and every fix carries a regression test
 that failed before it.
 
 The following are not yet done:
@@ -1227,6 +1277,12 @@ The following are not yet done:
   schedule file (SSIM).
 - Crew regimes other than 14 CFR Parts 117 and 121, starting with EASA
   ORO.FTL.
+- A route over airways and the wind in the fuel of a flight. The fuel
+  rules of the states that are neither the United States nor of the
+  European scheme.
+- Terminals at an airport, and a gate of 1 carrier for another.
+- The work and the cost of a heavy check, the mechanics and the store
+  of a station, and an equipment list for each aircraft type.
 - Identity for seats: accounts, history across days, a season.
 - A run of the Kubernetes layout on a cluster.
 
@@ -1270,6 +1326,7 @@ names its sources where it uses them.
 | The airports' own documents | The night rules of 15 airports | [docs/noc.md](docs/noc.md#night-rules) |
 | US National Oceanic and Atmospheric Administration, GHCN-M version 4 | The mean temperature of each month from 1991 to 2020 at the station nearest to each of 2,475 airports, for the snow of a drawn weather system | [docs/noc.md](docs/noc.md#de-icing) |
 | The airport planning documents of Airbus, Boeing and Embraer | The task rates of a turnaround | [docs/business.md](docs/business.md#the-turnaround) |
+| Wikipedia's pages for the aircraft types | The cruise speed of the Airbus A320, the A321 and the ATR 72, and the fuel that the tanks of 5 types hold, for a dispatch release | [docs/noc.md](docs/noc.md#the-figures-of-an-aircraft) |
 | aviationweather.gov | The terminal forecasts that a projection and `skyd -live-weather` read | [docs/noc.md](docs/noc.md#real-forecasts) |
 | [Natural Earth](https://www.naturalearthdata.com) | The coastlines of the globe at 1:110m, in the public domain | [internal/eye](internal/eye) |
 
