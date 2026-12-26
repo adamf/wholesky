@@ -583,9 +583,16 @@ func TestAnAircraftWithNoAutomaticLandingDoesNotLandInFog(t *testing.T) {
 // An aircraft with 1 thrust reverser does not land in snow, and one with
 // 1 air conditioning pack flies no leg of more than 180 minutes. One with
 // 1 fuel pump of the centre tank flies no more than 300 minutes.
+//
+// The snow is that of a system which says its kind, or that of a system
+// which the world drew. A drawn system says no kind, and brings snow to
+// the airports under it that are cold enough: Boston in drawnSnow, and
+// New York alone in drawnWarm, where the landing at Boston is in rain.
 func TestTheLimitsOfTheListAgainstALeg(t *testing.T) {
 	snow := []Cell{{Name: "BOSA", Airports: []string{"BOS"}, Start: 8 * 60, End: 10 * 60, Factor: 0.70, Kind: KindSnow}}
 	rain := []Cell{{Name: "BOSA", Airports: []string{"BOS"}, Start: 8 * 60, End: 10 * 60, Factor: 0.70}}
+	drawnSnow := []Cell{{Name: "BOSA", Airports: []string{"BOS", "JFK"}, Start: 8 * 60, End: 10 * 60, Factor: 0.70, Drawn: true, Air: -6, Snow: []string{"BOS"}}}
+	drawnWarm := []Cell{{Name: "BOSA", Airports: []string{"BOS", "JFK"}, Start: 8 * 60, End: 10 * 60, Factor: 0.70, Drawn: true, Air: -1, Snow: []string{"JFK"}}}
 	for _, c := range []struct {
 		name    string
 		number  string
@@ -595,6 +602,8 @@ func TestTheLimitsOfTheListAgainstALeg(t *testing.T) {
 	}{
 		{"a thrust reverser into snow", "78-31", defectLeg("BOS", 7*60, 9*60), snow, "78-31 thrust reverser: the aircraft has no landing on a contaminated runway, which the leg needs"},
 		{"a thrust reverser into rain", "78-31", defectLeg("BOS", 7*60, 9*60), rain, ""},
+		{"a thrust reverser into the snow of a drawn system", "78-31", defectLeg("BOS", 7*60, 9*60), drawnSnow, "78-31 thrust reverser: the aircraft has no landing on a contaminated runway, which the leg needs"},
+		{"a thrust reverser under a drawn system that has no snow at the airport", "78-31", defectLeg("BOS", 7*60, 9*60), drawnWarm, ""},
 		{"a pack and 181 minutes", "21-52", defectLeg("SFO", 6*60, 9*60+1), nil, "21-52 air conditioning pack: the leg needs flight level 330, and the aircraft may fly no higher than 250"},
 		{"a pack and 180 minutes", "21-52", defectLeg("SFO", 6*60, 9*60), nil, ""},
 		{"a fuel pump and 301 minutes", "28-22", defectLeg("SFO", 6*60, 11*60+1), nil, "28-22 fuel pump of the centre tank: the flight is 301 minutes, and the aircraft may fly no more than 300"},

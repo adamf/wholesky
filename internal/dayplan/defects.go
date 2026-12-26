@@ -1002,7 +1002,10 @@ func (p *Plan) weatherAt(airport string, minute int) (fog, ice bool, until int) 
 		if c.Factor <= LowVisibility {
 			fog, until = true, max(until, c.End)
 		}
-		if Freezing(c.Kind) {
+		// The kind at this airport: a system that the world drew says no
+		// kind, and brings snow to the airports under it that are cold
+		// enough.
+		if Freezing(c.KindAt(airport)) {
 			ice, until = true, max(until, c.End)
 		}
 	}
