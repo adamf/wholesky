@@ -1203,6 +1203,10 @@ transtats.bts.gov/Fields.asp?gnoyr_VQ=FGJ, which also says what each
 column is, and in the first line of the record's file for November
 2025. The world's file has no comma after the last column.
 
+A flight that the schedule does not have on the day of the week has no
+row in `flights` and no row in `bookings`: it is not a flight of the day,
+and the scorecard does not count it. A cancelled flight has a row.
+
 | Columns | What the world gives |
 | --- | --- |
 | `Year`, `Quarter`, `Month`, `DayofMonth`, `DayOfWeek`, `FlightDate` | The date of the scheduled departure at the origin, in the origin's time. The world's day is a day of UTC, so a flight that leaves Los Angeles at 02:00 UTC has the date before. Monday is 1. |

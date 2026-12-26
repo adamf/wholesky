@@ -97,6 +97,52 @@ func readCSV(t *testing.T, body []byte) ([]string, []map[string]string) {
 	return recs[0], rows
 }
 
+// A flight that the schedule does not have on the day of the week is not
+// a flight of the day: the scorecard does not count it, and the export
+// has no row for it in the flights or in the bookings.
+//
+// UA6 of the 7 flights is off. The scorecard has 6 flights: 5 flown, 1
+// cancelled and none still to leave. The flights have 6 rows, and 1 of
+// them is cancelled: UA4, for weather. The bookings have 6 rows by
+// flight.
+func TestAFlightThatIsOffTodayIsNotInTheExport(t *testing.T) {
+	s, f := exportWorld(t)
+	s.fate.Update(f[5], func(pf *dayplan.Flight) { pf.Off, pf.Cancelled, pf.Reason = true, true, "does not fly on a Thursday" })
+	w := seatWorld{s}
+	sc := w.Score("UA")
+	if sc.Flights != 6 || sc.Flown != 5 || sc.Cancelled != 1 || sc.Remaining != 0 {
+		t.Fatalf("the scorecard: %d flights, %d flown, %d cancelled and %d to leave; want 6, 5, 1 and 0", sc.Flights, sc.Flown, sc.Cancelled, sc.Remaining)
+	}
+	pos := s.clock.Pos(time.Now())
+	flights := w.flightsTable("UA", pos, s.exportDate())
+	number, cancelledCol := btsIndex["Flight_Number_Reporting_Airline"], btsIndex["Cancelled"]
+	cancelled := 0
+	for _, r := range flights.Rows {
+		if r[number] == "6" {
+			t.Errorf("the flights have a row for UA6, which is off today: %v", r)
+		}
+		if r[cancelledCol] == 1 {
+			cancelled++
+		}
+	}
+	if len(flights.Rows) != 6 || cancelled != 1 {
+		t.Errorf("the flights have %d rows and %d cancelled; want the scorecard's 6 and 1", len(flights.Rows), cancelled)
+	}
+	bookings := w.bookingsTable("UA", 0, s.exportDate(), pos)
+	byFlight := 0
+	for _, r := range bookings.Rows {
+		if r[3] == "UA0006" {
+			t.Errorf("the bookings have a row for UA6, which is off today: %v", r)
+		}
+		if r[8] == "flight" {
+			byFlight++
+		}
+	}
+	if byFlight != 6 {
+		t.Errorf("the bookings have %d rows by flight, want 6", byFlight)
+	}
+}
+
 // A small world's day is exported and read back, through the world's own
 // server. The count of the flights, the sum of the delay minutes and the
 // revenue are the scorecard's own.

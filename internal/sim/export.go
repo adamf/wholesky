@@ -213,6 +213,11 @@ func (w seatWorld) flightsTable(code string, pos float64, date time.Time) *airli
 	})
 	for _, f := range flights {
 		fate := s.fate.Of(f)
+		if fate.Off {
+			// The schedule does not have the flight on this day of the
+			// week: the record has no row for it.
+			continue
+		}
 		status := w.flightStatus(f, fate, pos)
 		row := make([]any, len(btsColumns))
 		set := func(col string, v any) { row[btsIndex[col]] = v }
@@ -387,7 +392,13 @@ func (w seatWorld) bookingsTable(code string, day int64, date time.Time, pos flo
 		return flights[i].Number+flights[i].From < flights[j].Number+flights[j].From
 	})
 	for _, f := range flights {
-		status := w.flightStatus(f, s.fate.Of(f), pos)
+		fate := s.fate.Of(f)
+		if fate.Off {
+			// A flight that the schedule does not have today has no
+			// bookings of the day.
+			continue
+		}
+		status := w.flightStatus(f, fate, pos)
 		booked, seats := w.booked(f)
 		head := []any{day, date.Format("2006-01-02"), code, f.Carrier + f.Number, f.From, f.To, hhmm(f.DepMin), status}
 		row := func(by, cabin, code string, passengers int, seats, fares any) {
