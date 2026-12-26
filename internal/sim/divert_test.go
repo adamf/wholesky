@@ -16,6 +16,7 @@ import (
 	"github.com/adamf/jetway/pkg/store"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/airport"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/revenue"
 	"github.com/adamf/wholesky/internal/world"
@@ -36,6 +37,9 @@ import (
 // chose to fly it and to land at the nearest airport that is open. Long
 // Beach has a night rule of its own. With ont that airport is Ontario, 49
 // km from Santa Ana. With no Ontario it is Denver, 1,360 km away.
+//
+// The world has taxi times of its own (nightTaxi), so that the figures of
+// the tests do not move with the record's table.
 func nightSim(t *testing.T, ont bool, late int, hub ...string) (*Sim, map[string]world.Flight) {
 	t.Helper()
 	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
@@ -73,7 +77,7 @@ func nightSim(t *testing.T, ont bool, late int, hub ...string) (*Sim, map[string
 		Flights: map[string][]world.Flight{"UA": m.Flights}, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
 		airports: map[string]world.Airport{}, Airline: airline.New(time.Second),
 		revenueFeed: map[string]int64{}, seatsFeed: map[string]int{}, accountFeed: map[string]revenue.Account{"UA": {}},
-		fate: dayplan.BuildWith(m, day, own, dayplan.Options{Calm: true})}
+		fate: dayplan.BuildWith(m, day, own, dayplan.Options{Calm: true, Taxi: nightTaxi})}
 	by := map[string]world.Flight{}
 	for _, a := range m.Airports {
 		s.airports[a.IATA] = a
@@ -481,4 +485,18 @@ func TestTheDeskFliesNoFerryIntoTheNight(t *testing.T) {
 	if a := s.fate.Of(ua4); a.Cancelled || a.DepDelay != 48 {
 		t.Errorf("UA4 after the ferry: %+v, want it to leave 48 minutes late", a)
 	}
+}
+
+// nightTaxi is the taxi times of the tests of the night, as the plan's own
+// tests of the night have them: 21 minutes out and 9 in at Denver, and 11
+// out and 5 in at Santa Ana, Long Beach and Ontario. Another airport has
+// its published times.
+func nightTaxi(iata string, perDay int) (out, in int) {
+	switch iata {
+	case "DEN":
+		return 21, 9
+	case "SNA", "LGB", "ONT":
+		return 11, 5
+	}
+	return airport.Taxi(iata, perDay)
 }

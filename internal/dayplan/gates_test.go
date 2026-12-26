@@ -599,7 +599,7 @@ func TestTheWaitForAGateIsNotInTheMinuteOfTheLanding(t *testing.T) {
 	m.Flights = append(m.Flights, leg("0021", "DEN", "SNA", 220, 380, "N21"), leg("0022", "SNA", "DEN", 390, 510, "N21"),
 		leg("0023", "DEN", "SNA", 232, 392, "N23"), leg("0024", "SNA", "DEN", 398, 518, "N23"))
 	p := BuildWith(m, testDay, delays(map[string][2]int{"0003": {54, 54}, "0024": {66, 66}}),
-		Options{Calm: true, Staff: &stubStaff{}, Cancel: map[string]string{Key(m.Flights[8]): "cancelled by operations"}})
+		Options{Calm: true, Staff: &stubStaff{}, Taxi: nightTaxi, Cancel: map[string]string{Key(m.Flights[8]): "cancelled by operations"}})
 	if a := fates(p, m)["3"]; a.Cancelled || a.Divert != "" || a.GateWait != 10 || a.ArrDelay != 64 {
 		t.Fatalf("UA3 lands at 2329 and waits 10 minutes for a gate: %+v", a)
 	}
@@ -639,7 +639,7 @@ func TestAFlightThatLandsAtAnotherAirportTakesNoGate(t *testing.T) {
 	m.Flights = append(m.Flights, leg("0021", "DEN", "SNA", 220, 380, "N21"), leg("0022", "SNA", "DEN", 390, 510, "N21"),
 		leg("0023", "DEN", "SNA", 232, 392, "N23"), leg("0024", "SNA", "DEN", 398, 518, "N23"))
 	cancel := map[string]string{Key(m.Flights[8]): "cancelled by operations", Key(m.Flights[10]): "cancelled by operations"}
-	p := BuildWith(m, testDay, delays(map[string][2]int{"0003": {55, 55}}), Options{Calm: true, Staff: &stubStaff{}, Cancel: cancel})
+	p := BuildWith(m, testDay, delays(map[string][2]int{"0003": {55, 55}}), Options{Calm: true, Staff: &stubStaff{}, Taxi: nightTaxi, Cancel: cancel})
 	if n := p.Gates("UA", "SNA"); n != 2 {
 		t.Fatalf("United has 1 aircraft at a gate of Santa Ana at a time: %d gates, want 2", n)
 	}

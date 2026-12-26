@@ -3,6 +3,7 @@ package dayplan
 import (
 	"testing"
 
+	"github.com/adamf/wholesky/internal/airport"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -11,8 +12,10 @@ import (
 // 0600 of the plan's day and its 0700 is 1500. Its night rule lets no
 // flight take off from 2200 to 0700 or land from 2300 to 0700, and a late
 // flight has 30 minutes more. Long Beach has a rule of its own, and
-// Ontario has none. A flight is 11 minutes from the gate to the take-off
-// at Santa Ana and 5 minutes from the landing to the gate.
+// Ontario has none. The tests have taxi times of their own (nightTaxi),
+// so that their figures do not move with the record's table: a flight is
+// 11 minutes from the gate to the take-off at Santa Ana and 5 minutes
+// from the landing to the gate.
 //
 //	UA1  SNA-DEN  leaves 2100 local, N1
 //	UA3  DEN-SNA  at its gate at 2240 local, lands 2235, N3
@@ -48,7 +51,20 @@ func nightWorld() *world.Manifest {
 }
 
 func nightPlan(m *world.Manifest, by map[string][2]int) *Plan {
-	return BuildWith(m, testDay, delays(by), Options{Calm: true, Staff: &stubStaff{}})
+	return BuildWith(m, testDay, delays(by), Options{Calm: true, Staff: &stubStaff{}, Taxi: nightTaxi})
+}
+
+// nightTaxi is the taxi times of the tests of the night: 21 minutes out
+// and 9 in at Denver, and 11 out and 5 in at Santa Ana, Long Beach and
+// Ontario. An airport that a test adds has its published times.
+func nightTaxi(iata string, perDay int) (out, in int) {
+	switch iata {
+	case "DEN":
+		return 21, 9
+	case "SNA", "LGB", "ONT":
+		return 11, 5
+	}
+	return airport.Taxi(iata, perDay)
 }
 
 // A flight that the day pushes into the night cannot take off. UA1 leaves
@@ -285,7 +301,7 @@ func TestAFlightThatTheScheduleHasInTheNightHasLeave(t *testing.T) {
 	m.Flights[0].Actual = &world.Actual{DepDelay: 90, ArrDelay: 90}
 	// UA3 landed at 2335 in the record.
 	m.Flights[1].Actual = &world.Actual{DepDelay: 60, ArrDelay: 60}
-	p = BuildWith(m, testDay, nil, Options{Staff: &stubStaff{}})
+	p = BuildWith(m, testDay, nil, Options{Staff: &stubStaff{}, Taxi: nightTaxi})
 	if a := fates(p, m)["1"]; a.Cancelled || a.Curfew != 0 || a.DepDelay != 90 || a.ArrDelay != 90 {
 		t.Errorf("UA1 is as recorded: %+v", a)
 	}
@@ -336,5 +352,64 @@ func TestAFlightInTheAirGoesToTheNearestOpenAirport(t *testing.T) {
 	}
 	if a := fates(fresh, m)["4"]; !a.NoAircraft() {
 		t.Errorf("the plan put back has UA4 with no aircraft: %+v", a)
+	}
+}
+
+// With no taxi times of its own a plan has the published ones. The
+// on-time record of November 2025 has Santa Ana at 17 minutes from the
+// gate to the take-off (16.61 as a mean) and 7 from the landing to the
+// gate (6.74). UA1 leaves at 2100: 72 minutes late it takes off at 2229
+// and flies, and 73 minutes late it would take off at 2230, when the
+// airport is closed to it for the 510 minutes to 0700. A plan that is
+// built again keeps the taxi times that it was given.
+func TestAPlanHasThePublishedTaxiTimes(t *testing.T) {
+	m := nightWorld()
+	build := func(late int) *Plan {
+		return BuildWith(m, testDay, delays(map[string][2]int{"0001": {late, late}}), Options{Calm: true, Staff: &stubStaff{}})
+	}
+	p := build(72)
+	if out, in := p.TaxiTimes("SNA"); out != 17 || in != 7 {
+		t.Errorf("Santa Ana has %d minutes out and %d in, want 17 and 7", out, in)
+	}
+	if a := fates(p, m)["1"]; a.Cancelled || a.Curfew != 0 || a.DepDelay != 72 {
+		t.Errorf("UA1 takes off at 2229 and flies: %+v", a)
+	}
+	if got := p.TaxiOut(m.Flights[0]); got != 17 {
+		t.Errorf("UA1 is %d minutes from its gate to its take-off, want 17", got)
+	}
+	if a := fates(build(73), m)["1"]; !a.ForCurfew() || a.Reason != "curfew at SNA: the flight cannot take off there for 510 minutes" {
+		t.Errorf("UA1 would take off at 2230 and is cancelled: %+v", a)
+	}
+	// An airport that is not in the schedule has its published times too.
+	if out, in := p.TaxiTimes("STL"); out != 13 || in != 6 {
+		t.Errorf("St. Louis has %d minutes out and %d in, want 13 and 6", out, in)
+	}
+	// The plan of the tests of the night, built again.
+	q := nightPlan(m, map[string][2]int{"0001": {78, 78}})
+	q.Rebuild(m, delays(map[string][2]int{"0001": {78, 78}}))
+	if out, in := q.TaxiTimes("SNA"); out != 11 || in != 5 {
+		t.Errorf("the plan built again has %d minutes out and %d in at Santa Ana, want the 11 and 5 that it was given", out, in)
+	}
+	if out, in := q.TaxiTimes("STL"); out != 13 || in != 6 {
+		t.Errorf("the plan's own table gives St. Louis %d and %d, want the published 13 and 6", out, in)
+	}
+	// Long Beach has arrivals and no departure in the schedule. The record
+	// has it at 13 and 4.
+	if out, in := q.TaxiTimes("LGB"); out != 11 || in != 5 {
+		t.Errorf("the plan has %d minutes out and %d in at Long Beach, want the 11 and 5 that it was given", out, in)
+	}
+	if out, in := p.TaxiTimes("LGB"); out != 13 || in != 4 {
+		t.Errorf("Long Beach has %d minutes out and %d in, want the published 13 and 4", out, in)
+	}
+	if a := fates(q, m)["1"]; a.Cancelled || a.DepDelay != 78 {
+		t.Errorf("UA1 of the plan built again takes off at 2229 and flies: %+v", a)
+	}
+	// A plan with no airports worked yet asks its own table too.
+	bare := &Plan{taxi: nightTaxi}
+	if out, in := bare.TaxiTimes("SNA"); out != 11 || in != 5 {
+		t.Errorf("a plan with no airports worked has %d and %d at Santa Ana, want its own 11 and 5", out, in)
+	}
+	if got := bare.TaxiOut(world.Flight{From: "SNA"}); got != 11 {
+		t.Errorf("a plan with no airports worked has a flight %d minutes from the gate at Santa Ana, want its own 11", got)
 	}
 }

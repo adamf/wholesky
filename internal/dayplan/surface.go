@@ -193,7 +193,7 @@ func (g *ground) open(ap string, minute int) string {
 // newGround builds the tables of a schedule's airports. ref is the minute
 // at which each flight leaves its gate on the reference day, and false for
 // a flight that does not fly on that day.
-func newGround(m *world.Manifest, day time.Time, all map[string][]world.Flight, ref func(i int) (int, bool)) *ground {
+func newGround(m *world.Manifest, day time.Time, all map[string][]world.Flight, taxi func(string, int) (int, int), ref func(i int) (int, bool)) *ground {
 	g := &ground{of: m, index: make(map[string]int, len(m.Flights)), keys: make([]string, len(m.Flights)),
 		out: map[string]int{}, in: map[string]int{}, rate: map[string]float64{}, base: make([]int, len(m.Flights)),
 		night: map[string]nightRule{}, day: day, where: map[string][2]float64{},
@@ -218,7 +218,7 @@ func newGround(m *world.Manifest, day time.Time, all map[string][]world.Flight, 
 		perHour[f.From][(f.DepMin/60)%24]++
 	}
 	for ap, n := range perDay {
-		g.out[ap], g.in[ap] = airport.Taxi(ap, n)
+		g.out[ap], g.in[ap] = taxi(ap, n)
 		peak := 0
 		for _, k := range perHour[ap] {
 			peak = max(peak, k)
@@ -227,7 +227,7 @@ func newGround(m *world.Manifest, day time.Time, all map[string][]world.Flight, 
 	}
 	for _, f := range m.Flights {
 		if _, ok := g.in[f.To]; !ok {
-			g.out[f.To], g.in[f.To] = airport.Taxi(f.To, 0)
+			g.out[f.To], g.in[f.To] = taxi(f.To, 0)
 			g.rate[f.To] = RunwayFloor
 		}
 	}
@@ -358,7 +358,7 @@ func (h *surfHeap) Pop() any {
 func (p *Plan) grounds(m *world.Manifest) *ground {
 	if p.gr == nil || p.gr.of != m {
 		all, _ := p.lines(m)
-		p.gr = newGround(m, p.Day, all, func(i int) (int, bool) {
+		p.gr = newGround(m, p.Day, all, p.taxiOf, func(i int) (int, bool) {
 			f := m.Flights[i]
 			if f.Actual == nil {
 				return f.DepMin, true
@@ -379,13 +379,25 @@ func (p *Plan) taxiOut(ap string) int {
 // gate to the runway with no queue beyond the usual one, and from the
 // runway to the gate.
 func (p *Plan) TaxiTimes(iata string) (out, in int) {
-	if p == nil || p.gr == nil {
+	if p == nil {
 		return airport.Taxi(iata, 0)
 	}
-	if o, ok := p.gr.out[iata]; ok {
-		return o, p.gr.in[iata]
+	if p.gr != nil {
+		if o, ok := p.gr.out[iata]; ok {
+			return o, p.gr.in[iata]
+		}
 	}
-	return airport.Taxi(iata, 0)
+	return p.taxiOf(iata, 0)
+}
+
+// taxiOf is an airport's taxi times by its code and its departures a day:
+// those of the plan's own table when it has one (Options.Taxi), and the
+// published means when it has none.
+func (p *Plan) taxiOf(iata string, departuresPerDay int) (out, in int) {
+	if p.taxi != nil {
+		return p.taxi(iata, departuresPerDay)
+	}
+	return airport.Taxi(iata, departuresPerDay)
 }
 
 // TaxiOut is the minutes from a flight's gate to its take-off on the day:
@@ -393,8 +405,12 @@ func (p *Plan) TaxiTimes(iata string) (out, in int) {
 // flight's schedule or record has, and the wait that the day adds to it
 // or takes from it.
 func (p *Plan) TaxiOut(f world.Flight) int {
-	if p == nil || p.gr == nil {
+	if p == nil {
 		out, _ := airport.Taxi(f.From, 0)
+		return out
+	}
+	if p.gr == nil {
+		out, _ := p.taxiOf(f.From, 0)
 		return out
 	}
 	p.mu.RLock()

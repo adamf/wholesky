@@ -102,7 +102,11 @@ func TestANightRuleClosesTheAirportInItsHours(t *testing.T) {
 	}
 }
 
-// The taxi times of the table and of an airport's size.
+// The taxi times of the record, of the table and of an airport's size.
+// The record's rows are means of November 2025, a half up: New York JFK
+// 26.66 out of 8,382 flights and 9.83 in of 8,374, St. Louis 12.68 and
+// 5.52, Chicago O'Hare 27.78 and 20.28, Chicago Midway 16.33 and 5.00,
+// and Abilene, a small airport, 14.31 and 4.36 of 136 flights each way.
 func TestAnAirportsTaxiTimes(t *testing.T) {
 	for _, c := range []struct {
 		airport  string
@@ -110,11 +114,32 @@ func TestAnAirportsTaxiTimes(t *testing.T) {
 		out, in  int
 		ownTimes bool
 	}{
-		{"JFK", 500, 28, 11, true}, {"STL", 100, 13, 9, true}, {"MUC", 400, 13, 5, true},
+		{"JFK", 500, 27, 10, true}, {"STL", 100, 13, 6, true}, {"ORD", 1200, 28, 20, true},
+		{"MDW", 250, 16, 5, true}, {"ABI", 5, 14, 4, true}, {"MUC", 400, 13, 5, true},
 		{"XXX", 206, 14, 7, false}, {"XXX", 205, 11, 5, false}, {"XXX", 0, 11, 5, false},
 	} {
 		if out, in := Taxi(c.airport, c.perDay); out != c.out || in != c.in || TaxiPublished(c.airport) != c.ownTimes {
 			t.Errorf("%s with %d departures a day: %d out and %d in, want %d and %d", c.airport, c.perDay, out, in, c.out, c.in)
 		}
+	}
+}
+
+// The record's table is of 1 month and of the airports that the script
+// keeps, each time is one that an aircraft can taxi in, and no airport is
+// in 2 tables.
+func TestTheTaxiTimesOfTheRecord(t *testing.T) {
+	if taxiRecordMonth != "2025-11" || len(taxiRecord) != 321 {
+		t.Errorf("the record is of %s with %d airports, want 2025-11 with 321", taxiRecordMonth, len(taxiRecord))
+	}
+	for ap, m := range taxiRecord {
+		if m[0] < 8 || m[0] > 32 || m[1] < 3 || m[1] > 20 {
+			t.Errorf("%s: %d out and %d in are outside the record's own range, 8 to 32 and 3 to 20", ap, m[0], m[1])
+		}
+		if _, ok := taxi[ap]; ok {
+			t.Errorf("%s is in the record and in the table of Europe", ap)
+		}
+	}
+	if len(taxi) != 10 {
+		t.Errorf("%d airports of Europe, want 10", len(taxi))
 	}
 }

@@ -320,6 +320,9 @@ type Plan struct {
 	nights []world.Flight
 	// noAirports says the airports are not worked: Options.NoAirports.
 	noAirports bool
+	// taxi, when not nil, is each airport's taxi times in place of
+	// airport.Taxi: Options.Taxi.
+	taxi func(iata string, departuresPerDay int) (out, in int)
 	// The crews that change aircraft (pairing.go). cr is the duties of the
 	// schedule, cached with the rotations. hand is each crew as it comes
 	// off its last leg on one aircraft, by the key of the leg that it goes
@@ -424,7 +427,7 @@ func Build(m *world.Manifest, day time.Time, own Own) *Plan {
 // cancellations in place of the drawn ones, and a crew roster.
 func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 	p := &Plan{Day: day, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
-		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports}
+		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports, taxi: opts.Taxi}
 	p.grounds(m)
 	for _, f := range m.Flights {
 		pf := &Flight{}

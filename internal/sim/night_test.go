@@ -55,7 +55,7 @@ func TestTheDeskAsksASeatAboutAFlightThatANightRuleStops(t *testing.T) {
 		return 0, 0
 	}
 	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
-		fate: dayplan.BuildWith(m, day, late, dayplan.Options{Calm: true}), Flights: map[string][]world.Flight{"UA": m.Flights},
+		fate: dayplan.BuildWith(m, day, late, dayplan.Options{Calm: true, Taxi: nightTaxi}), Flights: map[string][]world.Flight{"UA": m.Flights},
 		Airline: airline.New(20 * time.Second), Tenants: map[string]*host.Tenant{"UA": {}}}
 	s.clock.Sync(time.Now(), 60, 0)
 	one, three := m.Flights[0], m.Flights[1]

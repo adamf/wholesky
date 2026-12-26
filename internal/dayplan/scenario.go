@@ -45,6 +45,9 @@ type Options struct {
 	// de-icing and no night rule: each flight has its usual taxi time. It
 	// is for the measure of what the airports cost a day.
 	NoAirports bool
+	// Taxi, when not nil, is each airport's taxi times in place of
+	// airport.Taxi, by the airport's code and its departures a day.
+	Taxi func(iata string, departuresPerDay int) (out, in int)
 }
 
 // GroundStop holds every departure to an airport from Start to End:
@@ -342,7 +345,7 @@ func (p *Plan) Rebuild(m *world.Manifest, own Own) {
 // rebuild is Rebuild with each aircraft where starts has it, and with the
 // days since its check that checks has.
 func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState) {
-	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports})
+	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi})
 	p.mu.Lock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
 	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec

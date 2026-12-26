@@ -1272,13 +1272,21 @@ time, and its movement messages had it off the ground 12 minutes after
 it left the gate and on the ground 8 minutes before it came to the
 gate.
 
-- 43 airports have published means of their own
-  (`internal/airport/taxi.go`). 33 are in the United States, from the
-  on-time record of the Bureau of Transportation Statistics and from FAA
-  data, as 4 publications tabulate them. New York JFK and Chicago O'Hare
-  have 28 minutes out, and St. Louis has 13. 10 are in Europe, from
-  EUROCONTROL's taxi times of the summer of 2013, the last season that
-  it published as a document. The file names the source of each row.
+- 331 airports have published means of their own
+  (`internal/airport/taxi.go` and `taxi_bts.go`).
+- 321 are in the United States, from the on-time record of the Bureau
+  of Transportation Statistics for November 2025, the month of the
+  recorded day. The record has each flight's own taxi times. An
+  airport's time out is the mean over the flights that left it, and its
+  time in is the mean over the flights that came to it. An airport is
+  in the table when it had 30 flights or more each way in the month.
+  `scripts/taxi_bts.py` makes the table from the record, which is not
+  in this repository. New York LaGuardia has 29 minutes out and 9 in,
+  Chicago O'Hare has 28 and 20, and St. Louis has 13 and 6. Before 25
+  December 2026 33 airports of the United States had means that 4
+  publications tabulate, and each other one had the means of its size.
+- 10 are in Europe, from EUROCONTROL's taxi times of the summer of
+  2013, the last season that it published as a document.
 - Each other airport has EUROCONTROL's means of 2022 for the airports of
   its size: 14 minutes out and 7 in for an airport of more than 150,000
   movements a year, and 11 out and 5 in for a smaller one ([Standard
@@ -1362,7 +1370,8 @@ the minute.
 The on-time record of the Bureau of Transportation Statistics has each
 flight's own taxi times (the columns `TaxiOut`, `TaxiIn`, `WheelsOff`
 and `WheelsOn`). The file of 26 November 2025 in this repository does
-not have those columns, and `cmd/worldc` does not read them.
+not have those columns, and `cmd/worldc` does not read them. The
+airports' mean taxi times are from that record.
 
 ### The gates
 
