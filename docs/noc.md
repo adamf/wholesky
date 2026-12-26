@@ -3670,7 +3670,7 @@ those of the first day.
 | Flights still over a limit | none | 39 to 42 |
 | Flights that hold in the air, or go to an alternate | 0 | 0 |
 | Flights cancelled at the end of the day | 303 to 454 | 303 to 454 |
-| The time of a day | 269 to 1,285 s | 128 to 653 s |
+| The time of a day | 269 to 1,285 s | 102 to 485 s |
 
 On each day the flights burn 0.25 % more than their distances gave
 them. The fuel to carry fuel is 1.2 % of the burn, and the taxi times
@@ -3678,8 +3678,8 @@ of the day are shorter than the 26 minutes of the table's cycle. The
 fuel line is 0.03 % lower: the fuel for the next legs saves 0.12 % of
 it. 53 % of the flights have an alternate that the rules require, and
 most of them are flights under the European rule to an airport with 1
-runway. The releases of a day of 103,000 flights take 0.7 to 1.5 s, and
-6.2 s on the first day, which also finds the alternates of each
+runway. The releases of a day of 103,000 flights take 0.6 to 0.9 s, and
+3.4 s on the first day, which also finds the alternates of each
 airport. The 2 runs were on a machine with other work, so the time of a
 day is no measure of the desk.
 
