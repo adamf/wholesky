@@ -89,6 +89,13 @@ func TestThePlanFliesAFlightOnItsDays(t *testing.T) {
 	if fleet := p.Fleet(m, "UA", -1); len(fleet) != 2 || len(fleet[0].Next) != 6 || len(fleet[1].Next) != 2 {
 		t.Errorf("the aircraft of the Wednesday: %+v", fleet)
 	}
+	// A copy of the schedule has the lines of the Wednesday too: the plan
+	// works them out with the date that it now has.
+	again := *m
+	if fleet := p.Fleet(&again, "UA", -1); len(fleet) != 2 {
+		t.Errorf("the aircraft of the Wednesday on a copy of the schedule: %+v", fleet)
+	}
+	p.Fleet(m, "UA", -1)
 	// The week from the Wednesday: 8 flights on each day but the Saturday.
 	want := []int{8, 8, 4, 8, 8, 4}
 	for _, n := range want {

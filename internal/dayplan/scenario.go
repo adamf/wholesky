@@ -386,11 +386,13 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi, Calendar: calendar})
 	p.mu.Lock()
 	// The lines, the stations and the duties are of the legs that fly on
-	// the day of the week, and are worked out again for another day.
+	// the day of the week. The new day worked them out, and the plan
+	// takes them with the day: a reader that holds either lock has the
+	// lines of the day whose flights it reads.
 	p.rotMu.Lock()
-	if !calendar.Equal(p.rotDay) {
-		p.rotAll = nil
-	}
+	fresh.rotMu.Lock()
+	p.rotOf, p.rotAll, p.hubs, p.mm, p.cr, p.rested = fresh.rotOf, fresh.rotAll, fresh.hubs, fresh.mm, fresh.cr, fresh.rested
+	fresh.rotMu.Unlock()
 	p.Calendar, p.rotDay = calendar, calendar
 	p.rotMu.Unlock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
