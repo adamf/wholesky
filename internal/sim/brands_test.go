@@ -204,7 +204,21 @@ func TestTheBrandLadderFromTheLeverToTheBooks(t *testing.T) {
 
 	// The scorecard has the day's bookings by brand, from the ledger. A
 	// ledger counts each priced passenger, so an infant on a lap is in it
-	// and is in no seat.
+	// and is in no seat: the book has each such infant with its party.
+	priced := map[string]int{}
+	for _, r := range recs {
+		infants := 0
+		for _, p := range r.Passengers {
+			if p.Type == pnr.PaxInfant {
+				infants++
+			}
+		}
+		for _, sg := range r.Segments {
+			if sg.Brand != "" && sg.Type == pnr.SegmentAir {
+				priced[sg.Brand] += sg.Seats + infants
+			}
+		}
+	}
 	var st struct {
 		Score airline.Scorecard `json:"score"`
 	}
@@ -213,8 +227,8 @@ func TestTheBrandLadderFromTheLeverToTheBooks(t *testing.T) {
 	}
 	for _, b := range d.Brands {
 		got := st.Score.Sales.Brands[b.Code]
-		if got.Passengers < b.Booked || got.Passengers > b.Booked*106/100 || got.Fares <= 0 {
-			t.Errorf("the scorecard has %d passengers and %d cents in %s; the desk has %d seats", got.Passengers, got.Fares, b.Code, b.Booked)
+		if got.Passengers != priced[b.Code] || got.Passengers < b.Booked || got.Fares <= 0 {
+			t.Errorf("the scorecard has %d passengers and %d cents in %s; the desk has %d seats, and the book has %d passengers with the infants on laps", got.Passengers, got.Fares, b.Code, b.Booked, priced[b.Code])
 		}
 	}
 
