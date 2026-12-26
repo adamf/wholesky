@@ -1304,8 +1304,9 @@ the world answered, or `refused` with the reason.
 A lever that sets a policy has the value before and after: the fares'
 multiplier, the strategy of the scope, the plan in a line, the ladder of
 brands, the award seats, the forecaster, the 2 policies for the
-passengers of a cancelled flight, the channels and the share of the
-fuel that is hedged. A lever on a flight has the flight's state, as in
+passengers of a cancelled flight, the policy for the later flights of a
+passenger who does not come, the channels and the share of the fuel that
+is hedged. A lever on a flight has the flight's state, as in
 `UA117 ORD-DEN scheduled, leaves 1043` and `UA117 ORD-DEN cancelled`. A
 lever that the world refuses is a record with the refusal. So is a
 lever, a mode or an answer that a holder tried in another holder's

@@ -134,6 +134,11 @@ func (w seatWorld) Policy(carrier string, a airline.Action) (string, bool) {
 			return "", false
 		}
 		return t.TellPolicy(), true
+	case "noshow":
+		if t == nil {
+			return "", false
+		}
+		return t.NoShowPolicy(), true
 	case "reaccommodate":
 		if a.Flight == "" {
 			if t == nil {
