@@ -124,6 +124,10 @@ type Flight struct {
 	// part of the departure delay, and the flight lands that much later.
 	// DeIced is the count of the times that it is de-iced. See deice.go.
 	DeIce, DeIced int
+	// Fix is the minutes that the flight waits at its gate for the work on
+	// a defect of its aircraft that the carrier fixes before it leaves.
+	// The minutes are part of the departure delay. See defects.go.
+	Fix int
 	// Off says the schedule does not have the flight on this day of the
 	// week (world.Flight.Days, Plan.Calendar). The flight is not flown and
 	// is not counted: it is in no line, it has no crew, and the summary
@@ -367,6 +371,19 @@ type Plan struct {
 	// geoAll is the airports of the schedule geoOf by code: see flow.go.
 	geoOf  *world.Manifest
 	geoAll *geography
+	// The defects (defects.go). dayN is the day of the world that the plan
+	// is of, from 0. mxPolicy is each carrier's policy for its defects,
+	// with the minute of the day from which it stands. fix is what a seat
+	// chose for a defect, and gate the defects that a carrier's policy
+	// fixes at the gate, both by the ID of the defect. noDefects says the
+	// plan finds none: Options.NoDefects. div is the time of each route
+	// from an airport.
+	dayN      int
+	mxPolicy  map[string][]PolicyFrom
+	fix       map[string]FixChoice
+	gate      map[string]bool
+	noDefects bool
+	div       *diversions
 }
 
 // leftAt is an aircraft and the airport where the day leaves it.
@@ -451,6 +468,7 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 	p := &Plan{Day: day, Calendar: opts.Calendar, rotDay: opts.Calendar, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
 		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports, taxi: opts.Taxi}
 	p.calNow.Store(&opts.Calendar)
+	p.startDefects(opts)
 	p.grounds(m)
 	for _, f := range m.Flights {
 		pf := &Flight{}

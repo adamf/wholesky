@@ -69,6 +69,15 @@ type PlanState struct {
 	// the same as the line of that leg was last worked with it. See
 	// pairing.go.
 	Crews, CrewsSeen map[string]Handoff
+	// DayN is the day of the world that the plan was of. MxPolicies is
+	// each carrier's policy for its defects, Fixes what a seat chose for a
+	// defect, and Gate the defects that a carrier's policy fixes at the
+	// gate. See defects.go. A state that was saved before 27 December
+	// 2026 has none of them.
+	DayN       int
+	MxPolicies map[string][]PolicyFrom
+	Fixes      map[string]FixChoice
+	Gate       []string
 }
 
 // Stand is an aircraft and the airport where the day leaves it.
@@ -395,6 +404,13 @@ func (p *Plan) Snapshot(m *world.Manifest, with ...func()) PlanState {
 	}
 	st.Checks, st.Night, st.Maint = copyMap(p.checks), copyMap(p.night), copyMap(p.maint)
 	st.Crews, st.CrewsSeen = copyHands(p.hand), copyHands(p.seen)
+	st.DayN, st.Fixes, st.Gate = p.dayN, copyMap(p.fix), keysOf(p.gate)
+	if len(p.mxPolicy) > 0 {
+		st.MxPolicies = make(map[string][]PolicyFrom, len(p.mxPolicy))
+		for c, list := range p.mxPolicy {
+			st.MxPolicies[c] = append([]PolicyFrom(nil), list...)
+		}
+	}
 	return st
 }
 
@@ -511,6 +527,19 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 	p.starts = copyStrings(st.Starts)
 	p.left = left
 	p.checks, p.night, p.maint = copyMap(st.Checks), copyMap(st.Night), copyMap(st.Maint)
+	p.dayN, p.fix, p.gate, p.mxPolicy = st.DayN, copyMap(st.Fixes), nil, nil
+	for _, id := range st.Gate {
+		if p.gate == nil {
+			p.gate = map[string]bool{}
+		}
+		p.gate[id] = true
+	}
+	for c, list := range st.MxPolicies {
+		if p.mxPolicy == nil {
+			p.mxPolicy = map[string][]PolicyFrom{}
+		}
+		p.mxPolicy[c] = append([]PolicyFrom(nil), list...)
+	}
 	// The crews that change aircraft, and the lines that must be worked
 	// again for them: each leg whose line was last worked with another
 	// handoff than the present one.
@@ -558,5 +587,10 @@ func (p *Plan) RebuildFrom(m *world.Manifest, own Own, starts map[string]string,
 			state[lk] = c
 		}
 	}
-	p.rebuild(m, own, kept, state, p.calendar())
+	// The day of the world is in the state of the aircraft.
+	dayN := p.DayN()
+	for _, c := range state {
+		dayN = max(dayN, c.Day)
+	}
+	p.rebuild(m, own, kept, state, p.calendar(), dayN)
 }

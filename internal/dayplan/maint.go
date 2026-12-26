@@ -66,6 +66,15 @@ type CheckState struct {
 	// stand of CheckHours, and that no swap takes to a station: the check
 	// is done in the time that the line has.
 	Waive bool
+	// Day is the day of the world of which this is the state: the plan
+	// counts its days from 0, and an open defect has the day on which it
+	// was found (defects.go).
+	Day int
+	// Defects is the open defects with which it begins the day, and Closed
+	// those that the night before closed. Used is the minutes of that
+	// night that the work on defects took: the routine check has the rest.
+	Defects, Closed []Defect
+	Used            int
 }
 
 // NightState is the aircraft that a line has for the morning, as the day
@@ -81,6 +90,14 @@ type NightState struct {
 	// Check is the station where the night gives it its check; "" when
 	// the night gives none.
 	Check string
+	// Place is the maintenance station where it has its night; "" for a
+	// night at no station. Open is the defects that are still open when
+	// the night ends, and Closed those that the night closes, each with
+	// the minute of the next day. Used is the minutes of the night that
+	// the work on defects takes.
+	Place        string
+	Open, Closed []Defect
+	Used         int
 }
 
 // MaintState is what the day as planned does for the check of 1 aircraft.
@@ -90,6 +107,13 @@ type MaintState struct {
 	Days int
 	// Done is the station where the day gives it its check.
 	Done string
+	// Defects is each defect that the aircraft has on the day: those with
+	// which it began, those that the night before closed, and the one
+	// that the day finds. A defect that the day closes has the station and
+	// the minute. Stops is the legs of the day that a limit of each defect
+	// stops, by the ID of the defect.
+	Defects []Defect
+	Stops   map[string][]string
 }
 
 // maintMap is the maintenance stations of each carrier, and the lines
@@ -284,7 +308,10 @@ func (p *Plan) checkOf(lk string, legs []world.Flight) CheckState {
 	if c, ok := p.checks[lk]; ok {
 		return c
 	}
-	c := CheckState{Days: int(hash(lk, "check") % CheckDays), Since: -24 * 60}
+	c := CheckState{Days: int(hash(lk, "check") % CheckDays), Since: -24 * 60, Day: p.dayN}
+	if p.dayN == 0 && p.defects() {
+		c.Defects = seedDefects(lk, 0)
+	}
 	if p.rested[lk] {
 		// The schedule had no leg for the aircraft on the day before. It
 		// stood that day, and the plan takes it that it had its check.
@@ -305,8 +332,14 @@ func (p *Plan) checkOf(lk string, legs []world.Flight) CheckState {
 }
 
 // stood gives an aircraft its check when it has stood long enough at a
-// maintenance station by the minute at which it leaves.
+// maintenance station by the minute at which it leaves. The stand of an
+// aircraft with an open defect does the work on its defects too, and the
+// check has the hours that this work leaves (workStand, in defects.go).
 func (p *Plan) stood(a *acRun, dep int) {
+	if p.find(a, dep); len(a.mx.open) > 0 {
+		p.workDefects(a, dep)
+		return
+	}
 	place := ""
 	switch {
 	case p.station(a.carrier, a.at):
@@ -319,23 +352,83 @@ func (p *Plan) stood(a *acRun, dep int) {
 		if place == "" {
 			place = a.at
 		}
-	case place == "" || dep-a.since < CheckHours*60:
+	case place == "" || dep-a.since-a.mx.used < CheckHours*60:
 		return
 	}
 	a.days, a.done = 0, place
 }
 
 // came says an aircraft is at another airport from a minute.
-func (a *acRun) came(in int) { a.since, a.was, a.waive = in, "", false }
+func (a *acRun) came(in int) {
+	a.since, a.was, a.waive = in, "", false
+	a.mx.used, a.mx.fresh = 0, ""
+}
 
-// due says an aircraft is over its limit and does not fly. The record of
-// a recorded day is trusted: the plan holds no aircraft of such a day.
-func (p *Plan) due(a *acRun) bool { return a.days >= CheckDays && !p.Replay }
+// due says an aircraft does not fly: it is over the limit of its check, or
+// a defect of it is over its repair interval. The record of a recorded day
+// is trusted: the plan holds no aircraft of such a day.
+func (p *Plan) due(a *acRun) bool { return p.dueWhy(a) != "" }
 
 // nightOf is the night of an aircraft that a line has for the morning. a
 // is the aircraft as the pass left it, or nil for one that the pass did
 // not work, and at is where the day leaves it.
 func (p *Plan) nightOf(all map[string][]world.Flight, lk, found string, a *acRun, at string) NightState {
+	n := p.nightCheck(all, lk, found, a, at)
+	legs := all[lk]
+	first, last := legs[0], legs[len(legs)-1]
+	carrier := first.Carrier
+	// The station of the night, the minute of the next day at which the
+	// aircraft leaves, and whether the line is held to the hours.
+	dep, exempt := 0, false
+	switch {
+	case at != last.To:
+		for _, f := range legs {
+			if f.From == at {
+				dep = f.DepMin
+				break
+			}
+		}
+		if p.station(carrier, at) {
+			n.Place = at
+		}
+	case p.station(carrier, at):
+		n.Place, dep = at, first.DepMin
+	case p.station(carrier, first.From):
+		n.Place, dep = first.From, first.DepMin
+	case p.mm != nil && p.mm.exempt[lk]:
+		n.Place, dep, exempt = at, first.DepMin, true
+	}
+	// The open defects of the aircraft, and the minutes of its stand that
+	// the work on defects has taken (defects.go).
+	var open []Defect
+	used := 0
+	if a != nil {
+		open, used = a.mx.open, a.mx.used
+	} else {
+		c := p.checkOf(found, all[found])
+		open, used = c.Defects, c.Used
+	}
+	if len(open) == 0 {
+		return n
+	}
+	// The night of an aircraft with an open defect is planned as 1 stand.
+	// An aircraft that is over the limit of its check on the next day does
+	// not leave a station before the check, whatever the hours.
+	held := n.Check != "" && at != last.To && 24*60-n.Since+dep < CheckHours*60
+	check, rest, closed, took := p.nightWork(carrier, n.Place, n.Since, 24*60+dep, n.Days-1, used, exempt, open)
+	n.Open, n.Closed, n.Used = rest, closed, took
+	switch {
+	case held:
+	case check:
+		n.Check = n.Place
+	default:
+		n.Check = ""
+	}
+	return n
+}
+
+// nightCheck is the night of an aircraft for its routine check alone.
+func (p *Plan) nightCheck(all map[string][]world.Flight, lk, found string, a *acRun, at string) NightState {
 	legs := all[lk]
 	first, last := legs[0], legs[len(legs)-1]
 	n := NightState{Tail: found[strings.Index(found, "/")+1:], At: at}
@@ -379,9 +472,9 @@ func (p *Plan) nightOf(all map[string][]world.Flight, lk, found string, a *acRun
 // the morning.
 func (p *Plan) nextChecks(m *world.Manifest) map[string]CheckState {
 	p.mu.RLock()
-	night := copyMap(p.night)
+	night, day := copyMap(p.night), p.dayN
 	p.mu.RUnlock()
-	return p.checksAfter(m, night)
+	return p.checksAfter(m, night, day)
 }
 
 // ChecksAfter is the maintenance state with which each line's aircraft
@@ -391,11 +484,17 @@ func (p *Plan) ChecksAfter(m *world.Manifest, st PlanState) map[string]CheckStat
 	if p == nil {
 		return nil
 	}
-	return p.checksAfter(m, st.Night)
+	// The day of the world of the saved day is in its own state.
+	day := 0
+	for _, c := range st.Checks {
+		day = max(day, c.Day)
+	}
+	return p.checksAfter(m, st.Night, day)
 }
 
-// checksAfter is the state of the next day from the nights of a day.
-func (p *Plan) checksAfter(m *world.Manifest, night map[string]NightState) map[string]CheckState {
+// checksAfter is the state of the next day from the nights of a day of
+// the world.
+func (p *Plan) checksAfter(m *world.Manifest, night map[string]NightState, day int) map[string]CheckState {
 	all, _ := p.lines(m)
 	out := make(map[string]CheckState, len(night))
 	for lk, n := range night {
@@ -403,7 +502,8 @@ func (p *Plan) checksAfter(m *world.Manifest, night map[string]NightState) map[s
 		if len(legs) == 0 {
 			continue
 		}
-		c := CheckState{Days: n.Days, Since: n.Since - 24*60}
+		c := CheckState{Days: n.Days, Since: n.Since - 24*60, Day: day + 1, Used: n.Used,
+			Defects: append([]Defect(nil), n.Open...), Closed: append([]Defect(nil), n.Closed...)}
 		if last := legs[len(legs)-1]; n.At == last.To {
 			if last.To != legs[0].From {
 				c.Was = last.To
@@ -434,6 +534,82 @@ type Check struct {
 	// Overdue says it is over its limit: it does not fly until it has
 	// stood for its check at a station.
 	Overdue bool `json:"overdue,omitempty"`
+}
+
+// DefectNeed is what the open defects of 1 aircraft ask of the day.
+type DefectNeed struct {
+	Tail string `json:"tail"`
+	// Open is the count of its open defects when the day ends, before the
+	// work of the night.
+	Open int `json:"open"`
+	// Left is the days after this one on which it can fly with the defects
+	// that the night as planned leaves open: with 0 they must be closed in
+	// the night to come, and below 0 a defect is over its repair interval
+	// and the aircraft does not fly. It is NoDefect when the night leaves
+	// none open.
+	Left int `json:"days_left"`
+	// NightAt is the maintenance station where it has the night to come;
+	// "" for a night at no station.
+	NightAt string `json:"night_at,omitempty"`
+}
+
+// NoDefect is DefectNeed.Left for an aircraft that the night leaves with
+// no open defect.
+const NoDefect = 999
+
+// Station says the day as planned does not take the aircraft to the
+// station that it must come to in the next RouteAhead nights for a defect
+// whose repair interval ends.
+func (n DefectNeed) Station() bool { return n.NightAt == "" && n.Left < RouteAhead }
+
+// Grounded says a defect of the aircraft is over its repair interval, and
+// the day as planned does not close it: the aircraft does not fly.
+func (n DefectNeed) Grounded() bool { return n.Left < 0 }
+
+// defectLeft is the days after the plan's day on which an aircraft can fly
+// with some open defects.
+func (p *Plan) defectLeft(open []Defect) int {
+	left := NoDefect
+	for _, d := range open {
+		left = min(left, d.Last-p.dayN)
+	}
+	return left
+}
+
+// DefectNeeds is what the open defects of each aircraft of a carrier ask
+// of the day, by the tail. Each aircraft of the carrier is in it.
+func (p *Plan) DefectNeeds(m *world.Manifest, carrier string) map[string]DefectNeed {
+	if p == nil {
+		return nil
+	}
+	all, _ := p.lines(m)
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.defectNeeds(all, carrier)
+}
+
+// defectNeeds is DefectNeeds with the lock held.
+func (p *Plan) defectNeeds(all map[string][]world.Flight, carrier string) map[string]DefectNeed {
+	out := map[string]DefectNeed{}
+	for lk := range all {
+		if !strings.HasPrefix(lk, carrier+"/") {
+			continue
+		}
+		n := DefectNeed{Tail: lk[len(carrier)+1:], Left: NoDefect}
+		for _, d := range p.maint[lk].Defects {
+			if d.At == "" {
+				n.Open++
+			}
+		}
+		out[n.Tail] = n
+	}
+	for lk, night := range p.night {
+		if n, ok := out[night.Tail]; ok && strings.HasPrefix(lk, carrier+"/") {
+			n.NightAt, n.Left = night.Place, p.defectLeft(night.Open)
+			out[night.Tail] = n
+		}
+	}
+	return out
 }
 
 // Checks is the routine check of each aircraft of a carrier, in the order
@@ -527,7 +703,11 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 	for _, c := range p.checksOf(all, carrier) {
 		state[c.Tail] = c
 	}
-	if c := state[tail]; c.Overdue || c.Tonight != "" {
+	// The aircraft comes for its check, or for a defect whose repair
+	// interval ends and that the night as planned does not close.
+	needs := p.defectNeeds(all, carrier)
+	need, fix := state[tail], needs[tail]
+	if need.Overdue || fix.Grounded() || (need.Tonight != "" && !fix.Station()) {
 		return Routing{}, nil, false
 	}
 	// The stands of an aircraft from the present, on the day as planned.
@@ -560,7 +740,7 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 		// The other aircraft gives its night away. It must be able to fly
 		// on the next day, when the desk finds it a check.
 		c := state[o.Tail]
-		if o.Tail == tail || o.Type != mine.Type || c.Left < 1 {
+		if o.Tail == tail || o.Type != mine.Type || c.Left < 1 || needs[o.Tail].Left < 1 {
 			continue
 		}
 		theirs := stands(o)
@@ -627,13 +807,20 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 			rippled(nil)
 			continue
 		}
-		night, spare, again := "", false, false
+		night, spare, again, fixed := "", false, false, true
 		for lk := range group {
 			switch n := p.night[lk]; n.Tail {
 			case tail:
 				night = n.Check
+				// The night must also close the defect that the aircraft
+				// came for, when it came for one.
+				fixed = !fix.Station() || (n.Place != "" && p.defectLeft(n.Open) >= RouteAhead)
+				if need.Tonight != "" {
+					// It did not come for its check.
+					night = n.Place
+				}
 			case t.with:
-				spare = n.Check != "" || n.Days < CheckDays
+				spare = (n.Check != "" || n.Days < CheckDays) && p.defectLeft(n.Open) >= 1
 				// again says the other aircraft then ends the day 1 day
 				// from its limit or at it. Its days before the swap do
 				// not say so when the day had a check for it that the
@@ -649,7 +836,7 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 		// United take 1 night from each other each hour. The aircraft
 		// waits a day, and on its last day it takes the night of any
 		// aircraft that can fly the day after.
-		good := night != "" && spare && (!again || state[tail].Left < 1) && cancelled <= wasCancelled && delay <= wasDelay
+		good := night != "" && fixed && spare && (!again || min(need.Left, fix.Left) < 1) && cancelled <= wasCancelled && delay <= wasDelay
 		if !good || !keep {
 			p.swap(m, carrier, tail, t.with, now, t.from) //nolint:errcheck
 		}

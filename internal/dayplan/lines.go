@@ -414,6 +414,8 @@ type acRun struct {
 	was     string
 	waive   bool
 	hold    int
+	// mx is its defects (defects.go).
+	mx mxRun
 }
 
 // event is one leg or one ferry in the order that the pass works them.
@@ -513,6 +515,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			}
 			c := p.checkOf(k, all[k])
 			a.days, a.since, a.was, a.waive = c.Days, c.Since, c.Was, c.Waive
+			p.beginDefects(a, c)
 			acs[k] = a
 		}
 		return a
@@ -808,8 +811,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 		p.maint = map[string]MaintState{}
 	}
 	for k, a := range acs {
-		p.stood(a, 24*60)
-		p.maint[k] = MaintState{Days: a.days, Done: a.done}
+		p.maint[k] = p.dayEnds(a)
 	}
 	p.leave(all, lineKeys, acs)
 }
@@ -1142,13 +1144,13 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	switch {
 	case elsewhere:
 		why = fmt.Sprintf("%s: %s is at %s", reasonNoAircraft, a.name, a.at)
-		if p.due(a) {
-			why += " and is due its check"
+		if due := p.dueWhy(a); due != "" {
+			why += " and " + due
 		}
 	default:
-		if p.stood(a, f.DepMin+pf.DepDelay); p.due(a) {
-			why = fmt.Sprintf("%s: %s is due its check", reasonNoAircraft, a.name)
-		}
+		// The stand ends, and the aircraft is checked against the leg: its
+		// routine check, and its open defects (defects.go).
+		why = p.dispatch(a, f, pf)
 	}
 	if why != "" {
 		// The leg does not fly, and is free for the other leg of its pair.
@@ -1452,7 +1454,7 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 	case a.days >= CheckDays-1 && (p.station(a.carrier, a.at) || (a.was != "" && p.station(a.carrier, a.was))):
 		a.hold = a.since + CheckHours*60
 	case p.due(a) && !p.station(a.carrier, fe.To):
-		fe.Failed = a.name + " is due its check: it flies only to a maintenance station"
+		fe.Failed = a.name + " " + p.dueWhy(a) + ": it flies only to a maintenance station"
 		return
 	}
 	dr := a.crew

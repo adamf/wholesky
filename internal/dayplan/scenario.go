@@ -52,6 +52,13 @@ type Options struct {
 	// Calendar is the date whose day of the week says which flights fly:
 	// see Plan.Calendar. The zero value has each flight fly.
 	Calendar time.Time
+	// DayN is the day of the world that the plan is of, from 0. The plan
+	// takes the day of Checks when that is later. NoDefects builds a day
+	// on which no aircraft finds a defect and none begins with one. Defects
+	// is each carrier's policy for its defects. See defects.go.
+	DayN      int
+	NoDefects bool
+	Defects   map[string]MxPolicy
 }
 
 // GroundStop holds every departure to an airport from Start to End:
@@ -368,7 +375,7 @@ func (p *Plan) RebuildOn(m *world.Manifest, own Own, day time.Time) {
 	for lk, at := range p.restedAt(m) {
 		left[lk] = at
 	}
-	p.rebuild(m, own, left, checks, day)
+	p.rebuild(m, own, left, checks, day, p.DayN()+1)
 }
 
 // restedAt is where the day began with each aircraft that was out of place
@@ -411,14 +418,15 @@ func (p *Plan) SetCalendar(m *world.Manifest, own Own, day time.Time) {
 	if p == nil || day.Equal(p.calendar()) {
 		return
 	}
-	p.rebuild(m, own, nil, nil, day)
+	p.rebuild(m, own, nil, nil, day, p.DayN())
 }
 
 // rebuild is Rebuild with each aircraft where starts has it, with the
-// days since its check that checks has, and with the date calendar for
-// its day of the week.
-func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState, calendar time.Time) {
-	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi, Calendar: calendar})
+// days since its check that checks has, with the date calendar for its
+// day of the week, and as the day dayN of the world.
+func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState, calendar time.Time, dayN int) {
+	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi, Calendar: calendar,
+		DayN: dayN, NoDefects: p.noDefects, Defects: p.mxPolicies()})
 	p.mu.Lock()
 	// The lines, the stations and the duties are of the legs that fly on
 	// the day of the week. The new day worked them out, and the plan
@@ -436,6 +444,9 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	p.ac, p.acLine, p.ferries, p.posn, p.dutiesCut = nil, nil, nil, nil, fresh.dutiesCut
 	p.starts, p.left = fresh.starts, fresh.left
 	p.checks, p.night, p.maint = fresh.checks, fresh.night, fresh.maint
+	// A choice for a defect is of its day: a defect that is still open has
+	// the choice in its own state. The policies stand.
+	p.dayN, p.mxPolicy, p.fix, p.gate = fresh.dayN, fresh.mxPolicy, nil, fresh.gate
 	p.gr, p.dirty, p.noAirports, p.nights = fresh.gr, false, fresh.noAirports, fresh.nights
 	p.hand, p.seen, p.stale = fresh.hand, fresh.seen, fresh.stale
 	// The counts of the times that the plan gave up are of the plan from
