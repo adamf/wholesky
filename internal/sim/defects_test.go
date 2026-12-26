@@ -102,6 +102,9 @@ func TestTheDeskHasAFlightWaitForTheFog(t *testing.T) {
 	if len(open) != 1 || !reflect.DeepEqual(open[0], want) {
 		t.Fatalf("the open defects: %+v, want %+v", open, want)
 	}
+	if v := s.defectsOf("UA", 3*60+30); v.Found != 0 || v.Day != 0 || len(v.Closed) != 0 {
+		t.Errorf("the day has found %d defects: %+v", v.Found, v)
+	}
 	s.askAircraft(context.Background(), eleven)
 	if a := s.fate.Of(eleven); a.Cancelled || a.DepDelay != 31 || a.ArrDelay != 31 || a.Own != 31 {
 		t.Fatalf("UA11 after the desk: %+v", a)
@@ -439,6 +442,9 @@ func TestTheSeatIsAskedAboutADefectThatIsFound(t *testing.T) {
 	if len(incidents) != 1 || incidents[0] != told || len(s.Airline.Inbox("UA")) != 0 {
 		t.Fatalf("the tape: %q, want %q; %d questions", incidents, told, len(s.Airline.Inbox("UA")))
 	}
+	if _, asked := s.askedCheck.Load("defect " + tail + "#0"); asked {
+		t.Fatal("the world keeps the defect as asked about, and the seat was on autopilot")
+	}
 	// A minute in which nothing is found.
 	s.defectTick(ctx, at, at+1)
 	if n := len(s.Airline.Tape("UA")); n != 2 {
@@ -515,6 +521,12 @@ func TestTheDeskTakesAnAircraftToAStationForItsDefect(t *testing.T) {
 	if _, _, _, due := s.tailSignals("UA", 60); len(due) != 0 {
 		t.Errorf("after the swap: %+v", due)
 	}
+	// Found on day -10: the last day is today. The aircraft flies, and the
+	// defect is not over its interval. A passenger seat needs no part.
+	s = build(-10)
+	if open := s.defectsOf("UA", 60).Open; len(open) != 1 || open[0].Over || open[0].DaysLeft != 0 || open[0].DueDay != 0 || open[0].Part != "" {
+		t.Errorf("the defect on its last day: %+v", open)
+	}
 	// Found on day -11: the last day was day -1.
 	s = build(-11)
 	_, _, _, due = s.tailSignals("UA", 60)
@@ -550,5 +562,129 @@ func TestTheWorkOnARegionalAircraftIsInTheFee(t *testing.T) {
 	}
 	if own, flown := s.defectCost("UA", 9*60); own != 18000 || flown != 18000 {
 		t.Errorf("at 0900: %d on the maintenance line and %d in the fee, want 18000 and 18000", own, flown)
+	}
+}
+
+// The list says what the night to come closes.
+//
+// N1 lands at Chicago at 2200 and leaves at 0500: 420 minutes. It must
+// have its check, which has the hours first, and its defect of the
+// automatic landing system needs 120 minutes: the night at Chicago does
+// not close it. The same aircraft with 1 day flown gives the defect the
+// hours first, and the night closes it.
+func TestTheListSaysWhatTheNightCloses(t *testing.T) {
+	for days, tonight := range map[int]string{2: "", 1: "ORD"} {
+		s, _ := defectSim([]world.Flight{
+			defectLeg("0001", "ORD", "BOS", 5*60, 7*60, "N1"),
+			defectLeg("0002", "BOS", "ORD", 20*60, 22*60, "N1"),
+		}, dayplan.Options{Calm: true, NoDefects: true, Checks: map[string]dayplan.CheckState{
+			"UA/N1": {Days: days, Since: 22*60 - 24*60, Used: 7 * 24 * 60, Defects: []dayplan.Defect{defectOn(t, "N1", "22-11", -1, "BOS")}}}}, 12*60)
+		open := s.defectsOf("UA", 12*60).Open
+		if len(open) != 1 || open[0].NightAt != "ORD" || open[0].Tonight != tonight {
+			t.Errorf("with %d days flown: %+v, want the night at ORD and closed at %q", days, open, tonight)
+		}
+	}
+}
+
+// A seat is not asked about a defect that the station cannot fix, and an
+// answer that is the default changes nothing.
+//
+// An aircraft finds a defect of a passenger seat at Denver, which is no
+// station of the carrier: the seat has it on its tape, and no question.
+// Another finds a defect of its pack at the hub. The carrier defers each
+// defect, the seat answers defer, and the tape has no action.
+func TestTheSeatIsNotAskedWhenTheStationCannotFix(t *testing.T) {
+	tail, at := defectFinder(t, "25-21", 60, 350)
+	s, _ := defectSim([]world.Flight{
+		defectLeg("0001", "ORD", "BOS", 7*60, 9*60, "N1"),
+		defectLeg("0002", "BOS", "ORD", 10*60, 12*60, "N1"),
+		defectLeg("0011", "DEN", "BOS", 6*60, 9*60+30, tail),
+		defectLeg("0012", "BOS", "DEN", 11*60, 15*60, tail),
+	}, dayplan.Options{Calm: true, Checks: map[string]dayplan.CheckState{
+		"UA/N1": {Days: 1, Since: 12*60 - 24*60}, "UA/" + tail: {Days: 0, Since: 15*60 - 24*60}}}, at)
+	_, token, err := s.Airline.Take("UA", "a test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "maintenance", true); err != nil {
+		t.Fatal(err)
+	}
+	s.defectTick(context.Background(), at-1, at)
+	time.Sleep(100 * time.Millisecond)
+	said := 0
+	for _, e := range s.Airline.Tape("UA") {
+		if e.Kind == "incident" && strings.Contains(e.Text, tail+": 25-21 passenger seat is inoperative, found at DEN") {
+			said++
+		}
+	}
+	if said != 1 || len(s.Airline.Inbox("UA")) != 0 {
+		t.Errorf("a defect at an airport that is no station: %d lines on the tape and %d questions", said, len(s.Airline.Inbox("UA")))
+	}
+	// The default.
+	s, m, _, at := packWorld(t, 0)
+	if _, token, err = s.Airline.Take("UA", "a test"); err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "maintenance", true); err != nil {
+		t.Fatal(err)
+	}
+	s.defectTick(context.Background(), at-1, at)
+	answer(t, s, "UA", token, "defer")
+	for wait := time.Now().Add(5 * time.Second); s.desksBusy.Load() > 0 && time.Now().Before(wait); {
+		time.Sleep(5 * time.Millisecond)
+	}
+	if got := actions(s, "UA", ""); len(got) != 0 || s.fate.Of(m.Flights[0]).Fix != 0 {
+		t.Errorf("after the answer that is the default: %q", got)
+	}
+}
+
+// The seat is asked about a leg that a limit stops at a station that can
+// fix the defect, and the desk takes the shorter of the wait and the
+// work.
+//
+// The pack: the desk looks at T - 50. The work is 180 minutes from T, and
+// UA1 was to leave at T + 100: the question says about 80 minutes late.
+// The seat answers fix.
+//
+// The automatic landing system: an aircraft finds the defect at the hub
+// at T, and is to fly UA1 ORD-BOS from T + 100 to T + 220. Fog is at
+// Boston from T + 200 to T + 300. The flight can wait for the fog, 81
+// minutes, or for the work of 120 minutes from T, which is 20 minutes.
+// The desk has the defect fixed, and UA1 leaves 20 minutes late.
+func TestTheDeskTakesTheShorterOfTheWaitAndTheWork(t *testing.T) {
+	s, m, tail, _ := packWorld(t, -50)
+	_, token, err := s.Airline.Take("UA", "a test")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "maintenance", true); err != nil {
+		t.Fatal(err)
+	}
+	done := make(chan bool)
+	go func() { s.askAircraft(context.Background(), m.Flights[0]); close(done) }()
+	d := answer(t, s, "UA", token, "fix")
+	<-done
+	if optionKeys(d) != "desk, fix, cancel" || !strings.Contains(d.Detail, "The work takes 180 minutes, and the flight leaves about 80 minutes late") || d.Title != "UA1 ORD-SFO: "+tail+" cannot fly it with a defect" {
+		t.Errorf("the question: %+v", d)
+	}
+	if a := s.fate.Of(m.Flights[0]); a.Cancelled || a.Fix != 80 {
+		t.Errorf("UA1 after the answer fix: %+v", a)
+	}
+
+	tail, at := defectFinder(t, "22-11", 300, 700)
+	s, m = defectSim([]world.Flight{defectLeg("0001", "ORD", "BOS", at+100, at+220, tail)},
+		dayplan.Options{Defects: map[string]dayplan.MxPolicy{"UA": {Fix: dayplan.FixNone, Order: dayplan.OrderDue}},
+			Weather: []dayplan.Cell{{Name: "BOSA", Airports: []string{"BOS"}, Start: at + 200, End: at + 300, Factor: 0.55}},
+			Checks:  map[string]dayplan.CheckState{"UA/" + tail: {Days: 0, Since: -10 * 60}}}, at-50)
+	one := m.Flights[0]
+	if !s.fate.Of(one).ForLimit() {
+		t.Fatalf("UA1 before the desk: %+v", s.fate.Of(one))
+	}
+	s.askAircraft(context.Background(), one)
+	if a := s.fate.Of(one); a.Cancelled || a.Fix != 20 || a.DepDelay != 20 {
+		t.Errorf("UA1 after the desk: %+v", a)
+	}
+	if got := actions(s, "UA", "is fixed at ORD"); len(got) != 1 {
+		t.Errorf("the tape: %q", actions(s, "UA", ""))
 	}
 }
