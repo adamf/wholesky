@@ -93,6 +93,10 @@ const (
 	// AnswerNoOther is a party that asked for another flight when no other
 	// had room: it keeps the flight that it was given.
 	AnswerNoOther = "another flight: none, keeps the flight"
+	// AnswerNoRefund is a party that asked for the money back when it had
+	// flown the flight that it was given, or was at the airport of another
+	// carrier for it: it has no refund.
+	AnswerNoRefund = "refund: none, the passenger is on the flight"
 )
 
 // The world's numbers for what a passenger does.
@@ -362,8 +366,23 @@ func answerFor(u float64, tomorrow bool) string {
 // A booking with no ticket has no coupon to refund, and neither has one
 // whose tickets the pass could not reissue: the scorecard counts the
 // refund, and no document has it.
-func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, job reaccomJob) {
+//
+// The order is: the party is taken off the flight, the coupon is open
+// again, and then the refund takes it. A party answers at the minute of
+// the counter's draw for the cancelled flight, and the counter of its new
+// flight can accept it before that minute. Until 25 December 2026 the
+// refund came first. It found a coupon that was checked in and left it,
+// the passenger stayed on the airport's list, and the scorecard counted a
+// refund that no ticket had.
+//
+// It reports whether the party has the money back. A party that has flown
+// the flight has none, and neither has one whose coupon another carrier's
+// airport has: it keeps the flight.
+func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, job reaccomJob) bool {
 	locator := job.again
+	if !t.takeOff(ctx, locator, job.refs) {
+		return false
+	}
 	if r.world.Refunded != nil {
 		r.world.Refunded(locator)
 	}
@@ -374,6 +393,60 @@ func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, job reaccomJob) {
 	if _, err := t.Gateway.Cancel(ctx, locator, gateway.CancelOptions{Segments: job.refs, By: "passenger", Reason: why}); err != nil {
 		t.log.Warn("a passenger who asked for the money back still holds the new flight", "locator", locator, "err", err)
 	}
+	return true
+}
+
+// takeOff takes the passengers of a booking off the flights of the
+// segments that are named, where the carrier's own airport has accepted
+// them or has them on board. Departure control frees their seats, their
+// coupons are open again and their bags come off, as when an agent takes a
+// passenger off (OnOffload).
+//
+// It reports false when the party cannot give a flight back. The book
+// does not have the booking. A coupon of a named segment is flown, or
+// another carrier's airport has it: nobody is taken off then. Or the door
+// of a flight has closed with a passenger of the booking on board.
+func (t *Tenant) takeOff(ctx context.Context, locator string, refs []int) bool {
+	rec, err := t.Store.GetPNR(ctx, locator)
+	if err != nil {
+		// The book does not have the booking: it has nothing to give back.
+		return false
+	}
+	named := map[int]bool{}
+	for _, ref := range refs {
+		named[ref] = true
+	}
+	for _, tk := range rec.FlightTickets() {
+		for _, c := range tk.Coupons {
+			if named[c.SegmentRef] && (c.Status == pnr.CouponFlown || c.Status == pnr.CouponAirport) {
+				return false
+			}
+		}
+	}
+	for _, ref := range refs {
+		sg := rec.SegmentByRef(ref)
+		if sg == nil || sg.Carrier != t.Carrier.Designator {
+			continue
+		}
+		key := dcs.Key{Flight: sg.Carrier + sg.FlightNum, Date: sg.WireDate, Board: sg.Board}
+		fl, err := t.DCS.Flight(key)
+		if err != nil {
+			// The airport does not have the flight yet: nobody is accepted.
+			continue
+		}
+		for _, p := range fl.Passengers {
+			if p.Locator != locator || !p.Flying() {
+				continue
+			}
+			off, err := t.DCS.Offload(ctx, key, p.ID, "the passenger asked for the money back")
+			if err != nil {
+				// The door has closed: the passenger flew.
+				return false
+			}
+			t.OnOffload(ctx, fl, off)
+		}
+	}
+	return true
 }
 
 // AtTheAirport is the world's minute of the day. Each party that was not
@@ -466,7 +539,10 @@ func (t *Tenant) answerAtAirport(r *reaccom, job reaccomJob) {
 		for _, ref := range job.refs {
 			t.ownLegs(r, strings.ToUpper(job.day.Format("02Jan")), touched, *rec.SegmentByRef(ref))
 		}
-		t.refundAsked(ctx, r, job)
+		if !t.refundAsked(ctx, r, job) {
+			r.endAnswer(key, job.again, func(m *Moved) { m.Answer = AnswerNoRefund })
+			return
+		}
 		t.amendLists(ctx, touched, job.day)
 		r.endAnswer(key, job.again, func(m *Moved) { m.Answer, m.Refunded = answer, true })
 	case AnswerAnother:
