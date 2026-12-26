@@ -227,6 +227,22 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	if d := nv.(nocView).Day; !ok || d.Flights != flying || d.Cancelled > planned {
 		t.Errorf("the operations centre counts %d flights and %d cancelled, want %d and at most the %d that the plan cancels", d.Flights, d.Cancelled, flying, planned)
 	}
+	// The lobby and the front door count the flights of the Tuesday too,
+	// as the scorecard does.
+	for _, c := range w.OwnCarriers() {
+		if c.Code == code && c.Flights != flying {
+			t.Errorf("the lobby has %d flights for %s, want the %d of a Tuesday", c.Flights, code, flying)
+		}
+	}
+	ofTheDay := 0
+	for _, f := range m.Flights {
+		if f.Flies(time.Tuesday) {
+			ofTheDay++
+		}
+	}
+	if got := s.World().Flights; got != ofTheDay || ofTheDay == len(m.Flights) {
+		t.Errorf("the front door has %d flights, want the %d of a Tuesday of the schedule's %d", got, ofTheDay, len(m.Flights))
+	}
 	all := dayplan.Cell{Airports: []string{off.To}, Start: 0, End: 2 * 24 * 60}
 	arrivals := 0
 	for _, f := range s.Flights[code] {

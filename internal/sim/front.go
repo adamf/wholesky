@@ -133,9 +133,12 @@ func (s *Sim) World() WorldView {
 		n    int
 	}
 	var by []sized
-	for code, fs := range s.timetables() {
-		v.Flights += len(fs)
-		by = append(by, sized{code, len(fs)})
+	// The flights of the world are the flights of today, as each
+	// scorecard counts them.
+	for code := range s.timetables() {
+		n := len(s.flying(code))
+		v.Flights += n
+		by = append(by, sized{code, n})
 	}
 	s.flightsMu.RUnlock()
 	sort.Slice(by, func(i, j int) bool {

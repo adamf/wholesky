@@ -541,9 +541,11 @@ func (w seatWorld) Turn(code, flight, board string) (any, bool) {
 	off := f.Seats * 8 / 10
 	var prev *world.Flight
 	if f.Tail != "" {
-		for i, g := range s.timetable(code) {
+		// The inbound leg is a flight of today.
+		today := s.flying(code)
+		for i, g := range today {
 			if g.Tail == f.Tail && g.To == f.From && g.ArrMin <= f.DepMin && (prev == nil || g.ArrMin > prev.ArrMin) {
-				prev = &s.timetable(code)[i]
+				prev = &today[i]
 			}
 		}
 	}

@@ -96,7 +96,7 @@ func (w seatWorld) OwnCarriers() []airline.CarrierInfo {
 		if !ok {
 			sc = w.score(code)
 		}
-		info := airline.CarrierInfo{Code: code, Name: c.Name, Hub: c.Hub, Flights: len(w.s.timetable(code)), Score: sc}
+		info := airline.CarrierInfo{Code: code, Name: c.Name, Hub: c.Hub, Flights: len(w.s.flying(code)), Score: sc}
 		if w.s.External(code) {
 			info.External = true
 		}
@@ -721,27 +721,34 @@ func (s *Sim) owedDenied(d host.Denied) int64 {
 
 // nextFlight is the wait for the carrier's next flight over the same
 // pair after f, in minutes, and whether it is the next morning's.
+//
+// The flight is a flight of its day: a later flight of today, or the
+// first flight of the first day after today that has one. A flight that
+// the schedule does not have on a day is not the next flight.
 func (s *Sim) nextFlight(f world.Flight) (wait int, overnight bool) {
-	first := -1
-	for _, g := range s.timetable(f.Carrier) {
-		if g.From != f.From || g.To != f.To {
-			continue
-		}
-		if first < 0 || g.DepMin < first {
-			first = g.DepMin
-		}
-		if g.DepMin > f.DepMin && (wait == 0 || g.DepMin-f.DepMin < wait) {
+	for _, g := range s.flying(f.Carrier) {
+		if g.From == f.From && g.To == f.To && g.DepMin > f.DepMin && (wait == 0 || g.DepMin-f.DepMin < wait) {
 			wait = g.DepMin - f.DepMin
 		}
 	}
 	if wait > 0 {
 		return wait, false
 	}
-	// No later flight today: the first one tomorrow.
-	if first < 0 {
-		first = f.DepMin
+	// No later flight today: the first one of the next day that has a
+	// flight over the pair. The flight itself flies again in a week at
+	// most.
+	for days := 1; days <= 7; days++ {
+		first := -1
+		for _, g := range s.flyingOn(f.Carrier, s.BookingDate.AddDate(0, 0, days)) {
+			if g.From == f.From && g.To == f.To && (first < 0 || g.DepMin < first) {
+				first = g.DepMin
+			}
+		}
+		if first >= 0 {
+			return days*24*60 - f.DepMin + first, true
+		}
 	}
-	return 24*60 - f.DepMin + first, true
+	return 24 * 60, true
 }
 
 // owedMisconnect is what the law owes a passenger who missed a
@@ -1416,7 +1423,7 @@ func (s *Sim) weatherIncidents(prev, cur int) {
 		}
 		touched := map[string]int{}
 		for code := range s.Tenants {
-			for _, f := range s.timetable(code) {
+			for _, f := range s.flying(code) {
 				for _, ap := range c.Airports {
 					if f.To == ap && f.ArrMin >= c.Start && f.ArrMin < c.End {
 						touched[code]++
