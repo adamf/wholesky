@@ -1827,36 +1827,37 @@ States change their clocks.
 checks and the desks on autopilot, flown for 24 January 2027 (26
 December 2026). The first column is the sky that the compiler made
 before it knew the rules, with the plan as it was then. The second is
-the sky that it makes now. Each flight flies each day in both columns:
-the days of the week are in the table of
+the sky that it makes now, with the taxi times that each airport of the
+United States has from the on-time record. Each flight flies each day in
+both columns: the days of the week are in the table of
 [the week](#the-14-days-of-the-calendar). Each figure is of 1 day, and
 the figure in parentheses is the mean of the 14 days.
 
 | | Before | With the night rules |
 | --- | --- | --- |
-| Aircraft in the lines | 30,807 | 31,563 |
-| Flights cancelled when the day ends | 483 to 666 (552) | 293 to 453 (357) |
-| Of them for crew | 177 to 276 (216) | 167 to 260 (205) |
-| Of them with no aircraft | 152 to 241 (193) | 115 to 190 (148) |
+| Aircraft in the lines | 30,807 | 31,561 |
+| Flights cancelled when the day ends | 483 to 666 (552) | 303 to 454 (356) |
+| Of them for crew | 177 to 276 (216) | 172 to 263 (205) |
+| Of them with no aircraft | 152 to 241 (193) | 126 to 191 (147) |
 | Of them for a night rule | 136 to 158 (144) | 2 to 6 (4) |
 | Flights that land at another airport for a night rule | None | 0 to 2 |
-| Cancelled for crew when the day begins | 249 to 365 (305) | 261 to 368 (316) |
-| Aircraft out of place when the day ends | 101 to 144 (125) | 58 to 88 (73) |
+| Cancelled for crew when the day begins | 249 to 365 (305) | 266 to 371 (314) |
+| Aircraft out of place when the day ends | 101 to 144 (125) | 52 to 92 (71) |
 | Departures held at the gate for a runway | 183 to 212 | 106 to 130 |
 | Mean delay out, in minutes | 17.5 | 17.1 |
-| Connections where the crew changes aircraft | 7,074 of 56,625 | 5,260 of 53,567 |
+| Connections where the crew changes aircraft | 7,074 of 56,625 | 5,256 of 53,556 |
 
 The 2 to 6 flights a day that a night rule still cancels are flights
 that the day makes more than 60 minutes late. The figures do not grow:
-the mean of the first 7 days is 353 flights cancelled and that of the
-last 7 is 360. On each of the 14 days the airports worked again when the
+the mean of the first 7 days is 347 flights cancelled and that of the
+last 7 is 366. On each of the 14 days the airports worked again when the
 day ends change no flight. The plan gave up on no line, and the airports
 did not give up.
 
 The second column has more than the night rules. Its sky also has each
 flight back in the day, which gives a rotation of more than 24 hours 2
 aircraft, and the flights of some rotations keep 1 aircraft
-([the days of the week](#the-days-of-the-week)). Those are 756 aircraft
+([the days of the week](#the-days-of-the-week)). Those are 754 aircraft
 more, and other lines for the crews.
 
 Each table of 14 days before this one is of `world.json` as it was
