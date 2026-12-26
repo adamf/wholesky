@@ -876,14 +876,16 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
   A world with no calendar flies each flight each day, and has none of
   this.
-- **`world.json` is of an older compiler.** The file was compiled on 1
+- **The tables of 14 days that were made before 25 December 2026 are of
+  an older compile.** The owner's `world.json` was compiled on 1
   September 2026 with the default arguments. The compiler changed on 18
   November 2026: it plans a route out and back, with a turnaround by the
   type of aircraft. The same arguments then gave the same 103,688
-  flights at other times, on 30,807 aircraft where the file has 39,940.
+  flights at other times, on 30,807 aircraft where the file had 39,940.
   Each table of 14 days in [noc.md](noc.md) that was made before 25
-  December 2026 is of the file. A world compiled now has 31,563 aircraft
-  in its lines and 1,210 out of them.
+  December 2026 is of that file. The file was compiled again on 26
+  December 2026: it has 31,561 aircraft in its lines and 1,210 out of
+  them, and the tables since then are of it.
 - **The compiler's day is 0600 to 2200 UTC at each airport.** A
   departure at Los Angeles is drawn from 2200 to 1400 of its own clock.
   With the night rules, Santa Ana is open to a take-off for 6 of those
