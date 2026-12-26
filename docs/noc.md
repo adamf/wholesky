@@ -556,6 +556,44 @@ A carrier's schedule by the day of the week is at
 `GET /carrier/<code>/schedule`. A seat names the days of a service that
 it orders (`grow`, `days`).
 
+### The 14 days of the calendar
+
+The same 14 days as in
+[the schedule and the night rules](#the-schedule-and-the-night-rules),
+flown with the calendar (26 December 2026). The first day is 24 January
+2027, a Sunday. Each figure is of the end of a day.
+
+| Day | Flights that fly | Aircraft with a line | Cancelled | Of them for crew | With no aircraft | For a night rule | Aircraft out of place |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Sunday | 103,688 | 31,563 | 324 | 188 | 133 | 3 | 66 |
+| Monday | 103,688 | 31,563 | 318 | 177 | 137 | 4 | 58 |
+| Tuesday | 93,850 | 30,513 | 283 | 161 | 119 | 3 | 64 |
+| Wednesday | 103,688 | 31,563 | 342 | 197 | 141 | 4 | 60 |
+| Thursday | 103,688 | 31,563 | 391 | 243 | 146 | 2 | 64 |
+| Friday | 103,688 | 31,563 | 394 | 225 | 165 | 4 | 72 |
+| Saturday | 93,850 | 30,513 | 344 | 207 | 134 | 3 | 77 |
+| Sunday | 103,688 | 31,563 | 289 | 179 | 108 | 2 | 81 |
+| Monday | 103,688 | 31,563 | 369 | 199 | 166 | 4 | 76 |
+| Tuesday | 93,850 | 30,513 | 284 | 159 | 123 | 2 | 59 |
+| Wednesday | 103,688 | 31,563 | 311 | 180 | 129 | 2 | 62 |
+| Thursday | 103,688 | 31,563 | 400 | 248 | 149 | 3 | 68 |
+| Friday | 103,688 | 31,563 | 426 | 238 | 184 | 4 | 71 |
+| Saturday | 93,850 | 30,513 | 290 | 179 | 108 | 3 | 79 |
+
+The first 2 days are the first 2 days of the table with no calendar: a
+Sunday and a Monday have each flight. On a Tuesday and a Saturday 9,838
+flights are off and 1,050 aircraft have no line. The first week has 342
+flights cancelled a day as a mean, and the second 338. A day has 0.28 to
+0.41 per cent of its flights cancelled, on a quiet day as on a busy one.
+30 to 44 departures are held at the gate for a runway on a Tuesday and
+a Saturday, and 108 to 130 on the other days.
+
+On each of the 14 days the airports worked again when the day ends
+change no flight. The plan gave up on no line, and the airports began
+again 26 times and did not give up. The weather and each flight's own
+delay are those of 24 January on each day: the calendar moves the
+flights of the schedule, and not the date of the plan's draws.
+
 ### The aircraft out of the lines
 
 An airline does not fly each of its aircraft each day. Until 25 December
@@ -1782,6 +1820,48 @@ airports of the table that the sky serves, on 24 January 2027.
 rule on 4 dates: 24 January, 28 March, 15 July and 7 November 2027. The
 second and the fourth are the Sundays on which Europe and the United
 States change their clocks.
+
+**The 14 days.** 14 days of the compiled sky with the rosters, the
+checks and the desks on autopilot, flown for 24 January 2027 (26
+December 2026). The first column is the sky that the compiler made
+before it knew the rules, with the plan as it was then. The second is
+the sky that it makes now. Each flight flies each day in both columns:
+the days of the week are in the table of
+[the week](#the-14-days-of-the-calendar). Each figure is of 1 day, and
+the figure in parentheses is the mean of the 14 days.
+
+| | Before | With the night rules |
+| --- | --- | --- |
+| Aircraft in the lines | 30,807 | 31,563 |
+| Flights cancelled when the day ends | 483 to 666 (552) | 293 to 453 (357) |
+| Of them for crew | 177 to 276 (216) | 167 to 260 (205) |
+| Of them with no aircraft | 152 to 241 (193) | 115 to 190 (148) |
+| Of them for a night rule | 136 to 158 (144) | 2 to 6 (4) |
+| Flights that land at another airport for a night rule | None | 0 to 2 |
+| Cancelled for crew when the day begins | 249 to 365 (305) | 261 to 368 (316) |
+| Aircraft out of place when the day ends | 101 to 144 (125) | 58 to 88 (73) |
+| Departures held at the gate for a runway | 183 to 212 | 106 to 130 |
+| Mean delay out, in minutes | 17.5 | 17.1 |
+| Connections where the crew changes aircraft | 7,074 of 56,625 | 5,260 of 53,567 |
+
+The 2 to 6 flights a day that a night rule still cancels are flights
+that the day makes more than 60 minutes late. The figures do not grow:
+the mean of the first 7 days is 353 flights cancelled and that of the
+last 7 is 360. On each of the 14 days the airports worked again when the
+day ends change no flight. The plan gave up on no line, and the airports
+did not give up.
+
+The second column has more than the night rules. Its sky also has each
+flight back in the day, which gives a rotation of more than 24 hours 2
+aircraft, and the flights of some rotations keep 1 aircraft
+([the days of the week](#the-days-of-the-week)). Those are 756 aircraft
+more, and other lines for the crews.
+
+Each table of 14 days before this one is of `world.json` as it was
+compiled on 1 September 2026, with 39,940 aircraft. The compiler changed
+on 18 November 2026, and the first column here is of a sky that was
+compiled on 25 December 2026 with the same arguments. On the file of 1
+September, 24 January has 104 flights a day cancelled for a night rule.
 
 The compiler draws each departure from 0600 to 2200 UTC at each airport,
 whatever the airport's clock. Santa Ana is then open to a take-off for 6
