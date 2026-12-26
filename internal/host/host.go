@@ -52,6 +52,14 @@ type link interface {
 	Send(ctx context.Context, peer string, raw []byte) error
 }
 
+// LinkUp reports whether the tenant's own side of its link to the switch
+// has come up. The switch counts a link when it has the tenant's hello,
+// and the tenant has the link a moment later: a tenant that sends in that
+// moment is refused by its own link. A world's boot waits for both sides.
+func (t *Tenant) LinkUp() bool {
+	return t != nil && t.linkUp != nil && t.linkUp.Load()
+}
+
 type Tenant struct {
 	// controller is the carrier's revenue management: the forecast and
 	// the ladder each cabin sells under.
@@ -139,7 +147,8 @@ type Tenant struct {
 
 	flights      []world.Flight
 	client       link
-	watch        string // teletype address operational messages are copied to
+	linkUp       *atomic.Bool // the tenant's own side of the link has come up
+	watch        string       // teletype address operational messages are copied to
 	distribution []string
 	distMu       sync.Mutex
 	partners     []string
@@ -557,10 +566,15 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 		_, err := gw.Ingest(ctx, "net", raw)
 		return err
 	}
+	// linkUp is set when the tenant's own side of the link is up. The
+	// switch has the link when it has the tenant's hello, which is a
+	// moment before: see Tenant.LinkUp.
+	linkUp := &atomic.Bool{}
 	if c.Transport == "matip" {
 		client = &matip.Client{
 			Addr: opts.SwitchAddr,
 			Log:  log.With("carrier", c.Designator),
+			OnUp: func() { linkUp.Store(true) },
 			OnMessage: func(ctx context.Context, raw []byte) error {
 				return onMessage(ctx, raw)
 			},
@@ -571,6 +585,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 			Framer: transport.DefaultFramer(),
 			Hello:  transport.Hello{Peer: c.Designator, Role: "carrier", Format: c.Format, Token: opts.LinkToken},
 			Log:    log.With("carrier", c.Designator),
+			OnUp:   func() { linkUp.Store(true) },
 			OnMessage: func(ctx context.Context, peer string, raw []byte) error {
 				return onMessage(ctx, raw)
 			},
@@ -591,7 +606,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	})
 	t := &Tenant{
 		Carrier: c, Gateway: gw, Store: st, Inventory: inv, controller: rm,
-		flights: flights, marketed: map[string]world.Flight{}, client: client, watch: opts.WatchAddress,
+		flights: flights, marketed: map[string]world.Flight{}, client: client, linkUp: linkUp, watch: opts.WatchAddress,
 		distribution: opts.DistributionAddresses,
 		partners:     opts.PartnerAddresses, log: log, bootCtx: ctx,
 		pnlSent:          map[string]map[string]nameItem{},

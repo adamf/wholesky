@@ -4653,7 +4653,15 @@ func (s *Sim) waitForLinks(ctx context.Context, want int, within time.Duration) 
 		netsUp := (s.DSP == nil || s.DSP.netNode == nil || s.DSP.up.Load()) &&
 			(s.ANSP == nil || s.ANSP.netNode == nil || s.ANSP.up.Load()) &&
 			(s.Border == nil || s.Border.netNode == nil || s.Border.up.Load())
-		if s.linksUp() >= want && allGDSUp && netsUp {
+		// A carrier's tenant dials the switch too. A carrier that a seat's
+		// holder runs on a node of its own has no tenant's link here.
+		var carriersDown []string
+		for code, t := range s.Tenants {
+			if t != nil && !s.External(code) && !t.LinkUp() {
+				carriersDown = append(carriersDown, code)
+			}
+		}
+		if s.linksUp() >= want && allGDSUp && netsUp && len(carriersDown) == 0 {
 			return nil
 		}
 		if time.Now().After(deadline) {
@@ -4661,7 +4669,8 @@ func (s *Sim) waitForLinks(ctx context.Context, want int, within time.Duration) 
 			for _, sw := range s.Switches {
 				live = append(live, sw.LivePeers()...)
 			}
-			return fmt.Errorf("only %d of %d links came up: %v (each distribution system has its link: %v; the datalink provider, the air navigation services and the border agency have theirs: %v)", s.linksUp(), want, live, allGDSUp, netsUp)
+			sort.Strings(carriersDown)
+			return fmt.Errorf("only %d of %d links came up: %v (each distribution system has its link: %v; the datalink provider, the air navigation services and the border agency have theirs: %v; the carriers whose own side is not up: %v)", s.linksUp(), want, live, allGDSUp, netsUp, carriersDown)
 		}
 		select {
 		case <-ctx.Done():

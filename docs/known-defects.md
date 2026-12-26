@@ -809,6 +809,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   it a moment later. On 25 December 2026, on a machine with a load of
   150, the command centre sent an advisory in that moment and its own
   link refused it. The boot now waits for each node's own side too.
+- **A carrier could send before its own link to the switch was up.**
+  The same moment is there for a carrier's tenant, and the boot did not
+  wait for the tenant's side. On 26 December 2026, on a machine with a
+  load of 50, a carrier moved the passengers of a cancelled flight in
+  that moment, and its link refused the message. Each tenant now says
+  when its own side is up, on the plain link and on the airline
+  transport, and the boot waits for each tenant that dials. A carrier
+  that runs on its holder's own node is not waited for.
 - **The simulator's tests under the race detector needed more memory
   than the test machine has.** 1 process ran them all. On 25 December
   2026 the machine stopped after 16 minutes with no failed test. On a

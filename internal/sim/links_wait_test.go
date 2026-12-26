@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/adamf/wholesky/internal/host"
 )
 
 // The boot waits for the links of the datalink provider, the air
@@ -40,6 +42,22 @@ func TestTheBootWaitsForTheNetworkNodesOwnLinks(t *testing.T) {
 	// has, waits for none.
 	if err := (&Sim{}).waitForLinks(ctx, 0, 120*time.Millisecond); err != nil {
 		t.Errorf("a world with no network node waited for one: %v", err)
+	}
+	// A carrier's tenant dials the switch as the nodes do, and the boot
+	// waits for the tenant's own side. On 26 December 2026, on a machine
+	// with a load of 50, a test had a carrier send in the moment after the
+	// switch had its hello, and the carrier's link refused the message. A
+	// tenant that has not dialled is not up: the wait ends with an error
+	// that names the carrier. A carrier that its seat's holder runs on a
+	// node of its own has no link of the tenant, and the boot does not
+	// wait for it.
+	down := &Sim{Tenants: map[string]*host.Tenant{"LH": {}, "BA": {}, "AF": nil}, external: map[string]bool{"BA": true}}
+	if err := down.waitForLinks(ctx, 0, 120*time.Millisecond); err == nil || !strings.Contains(err.Error(), "own side is not up: [LH]") {
+		t.Errorf("with the tenant of LH not up the wait ended with %v, want an error that names LH and not BA", err)
+	}
+	own := &Sim{Tenants: map[string]*host.Tenant{"BA": {}}, external: map[string]bool{"BA": true}}
+	if err := own.waitForLinks(ctx, 0, 120*time.Millisecond); err != nil {
+		t.Errorf("the boot waited for a carrier that runs on its holder's own node: %v", err)
 	}
 	// A node comes up while the boot waits.
 	late := &Sim{ANSP: &ANSP{netNode: &netNode{}}}
