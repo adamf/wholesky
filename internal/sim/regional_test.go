@@ -91,7 +91,9 @@ func regionalScaffold(t *testing.T, opts Options) *Sim {
 		staff = s.Workforce
 	}
 	onTime := func(world.Flight, time.Time) (int, int) { return 0, 0 }
-	s.fate = dayplan.BuildWith(s.Manifest, s.BookingDate, onTime, dayplan.Options{Calm: true, Staff: staff})
+	// The scorecards of these tests are worked by hand for the flights
+	// alone: the day finds no defect, whose work is on the maintenance line.
+	s.fate = dayplan.BuildWith(s.Manifest, s.BookingDate, onTime, dayplan.Options{Calm: true, Staff: staff, NoDefects: true})
 	return s
 }
 

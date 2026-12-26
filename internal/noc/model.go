@@ -320,7 +320,10 @@ func (m *Model) Play(r Realisation, d Decided) Impact {
 	}
 	cells := append(append([]dayplan.Cell(nil), m.Fixed...), r.Cells...)
 	stops := append(append([]dayplan.GroundStop(nil), m.FixedStops...), r.Stops...)
-	opts := dayplan.Options{Weather: cells, GroundStops: stops, Cancel: all, Calendar: m.Calendar}
+	// A projection is of the weather, the crews and the policy. It finds no
+	// defect: the model does not have the open defects of the day, and the
+	// defects of a first day are not those.
+	opts := dayplan.Options{Weather: cells, GroundStops: stops, Cancel: all, Calendar: m.Calendar, NoDefects: true}
 	if len(cells) == 0 {
 		opts.Calm = true
 	}
