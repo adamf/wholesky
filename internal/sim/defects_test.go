@@ -816,3 +816,24 @@ func TestTheDeskSendsAnAircraftToTheStationThatHasThePart(t *testing.T) {
 		t.Errorf("with Miami closed the station is %q, want ORD", got)
 	}
 }
+
+// The maintenance desk decides only about a leg that a limit stops.
+//
+// UA1 ORD-BOS has its aircraft, and lands at Boston when the fog has
+// ended: the desk says nothing about it, asks nothing, and changes
+// nothing.
+func TestTheDeskDecidesOnlyAboutALegThatALimitStops(t *testing.T) {
+	s, m := fogWorld(t, 3*60+30, -1)
+	one := m.Flights[0]
+	before := s.fate.Of(one)
+	if before.Cancelled {
+		t.Fatalf("UA1 before the desk: %+v", before)
+	}
+	s.askLimit(context.Background(), one)
+	if got := actions(s, "UA", ""); len(got) != 0 || len(s.Airline.Inbox("UA")) != 0 {
+		t.Errorf("the desk decided about UA1: %q, and %d questions", got, len(s.Airline.Inbox("UA")))
+	}
+	if after := s.fate.Of(one); !reflect.DeepEqual(after, before) || s.fate.Aircraft(one) != "N1" {
+		t.Errorf("UA1 after the desk: %+v, want %+v", after, before)
+	}
+}
