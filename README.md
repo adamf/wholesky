@@ -7,15 +7,20 @@ bookings need, crossing TCP sockets.
 
 I built it to find out what breaks when the systems are separate and talk
 only by message. Every time the world got bigger, it found bugs in Jetway.
-Ninety-nine Jetway releases came out of that.
+Each fix is in Jetway, and wholesky now pins Jetway v0.1.130.
 
-**Live demo:** https://wholesky-demo.fly.dev/eye shows the Eye, the view
-of the whole sky. The demo world has 518 carriers, 2,883 airports and
-103,688 flights a day. This is about the number of flights flown worldwide
-each day. The demo takes bookings at the volume of the airline industry's
-reservation systems, across 6 machines.
+**The hosted demos are not running at present.** The machines were
+stopped in September 2026.
+[A day in the seat](https://wholesky.io/replay/day.html) plays a recorded
+run in the browser. [Running it](#running-it) starts a world of your own
+with 3 commands.
 
-The bar at the top shows the live messages per second, the number of
+With no filter, `worldc` compiles the whole sky: 518 carriers, 2,883
+airports and 103,688 flights a day. This is about the number of flights
+flown worldwide each day. In a world that you run, `/eye` shows the Eye,
+the view of the whole sky.
+
+The bar at the top shows the messages per second, the number of
 aircraft airborne, and the simulation clock. The clock has speed controls.
 You can pause the day or run it at 10 hours a minute. The "what is this?"
 legend names every mark. Click an aircraft to see everything that the
@@ -72,8 +77,9 @@ console.
 
 ![The web layout of the world's interline conversations](docs/the-web.gif)
 
-**Every node has a console.** The world has 522 Jetway systems: the switch,
-three distribution systems and 518 carriers. Each system serves the full Jetway
+**Every node has a console.** The whole sky with three distribution
+systems has 522 Jetway systems: the switch, the distribution systems and
+518 carriers. Each system serves the full Jetway
 console at `/node/{code}/` under its own identity. Open `/node/FR/` to see
 Ryanair's reservation system, with its own message tape, records and
 queues. The core proxies each console from the machine that runs the
@@ -181,9 +187,12 @@ the airline industry's:
   and a peer entry per carrier. A sell crosses two links and comes back
   confirmed. Capacity holds across channels, because the carrier's
   inventory is the single authority for every channel.
-- **Online travel agencies (OTAs) are not nodes.** They are demand, in the
-  form of load generators that speak New Distribution Capability (NDC) and
-  booking APIs. This is phase 2.
+- **Agencies are not nodes.** A world has 16 named agencies: 6 online
+  travel agencies (OTAs), 3 travel management companies (TMCs) and the
+  travel agents of 7 regions. An agency books through its distribution
+  system. 3 of the agencies also book over a direct connection to a
+  carrier, as New Distribution Capability (NDC) orders.
+  [docs/business.md](docs/business.md#sellers) describes the sellers.
 
 ## Architecture
 
@@ -191,13 +200,13 @@ A single codebase runs in 2 shapes. **Single-box**, with `-role all`, is the
 default and the test bed. It runs 1 OS process. Every Jetway instance is a
 library assembly. The assemblies communicate over TCP on loopback.
 
-**Multi-machine** is the shape of the deployed demo. It spreads the same
-assemblies across 6 machines, which dial each other over a private
-network. The design goal is that the switch cannot tell the 2 shapes
-apart.
+**Multi-machine** spreads the same assemblies across machines, which dial
+each other over a private network. The hosted demo ran this shape on 6
+machines until September 2026, and `fly.toml` has its configuration. The
+design goal is that the switch cannot tell the 2 shapes apart.
 
-The deployed shape splits the world into the same parts as the airline
-industry:
+The multi-machine shape splits the world into the same parts as the
+airline industry:
 
 - **core** runs the switch and the instruments. The switch is a full
   `jetwayd` in relay mode. The instruments are the Eye, the fleet and the
@@ -205,15 +214,18 @@ industry:
   globe from the switch bus alone, because every movement message crosses
   the switch, whatever its address.
 - **gds1g / gds1s / gds1a** each run 1 distribution system and its share
-  of the demand. Together they make about 3,500 bookings a minute. This is
-  the booking rate of the airline industry worldwide. The load is
-  therefore at the distribution systems, where the bookings happen.
+  of the demand. On 1 September 2026 the 3 machines of the demo made
+  3,510 bookings a minute. That is about the booking rate of the airline
+  industry worldwide
+  ([docs/full-throttle.md](docs/full-throttle.md#the-deployed-world-today)).
+  The load is therefore at the distribution systems, where the bookings
+  happen.
 - **region0 / region1** run the 518 carriers, sharded by stable hash. Each
   region flies its slice of the flight day and runs the airports of its
-  carriers. The carriers keep their books of record in one shared Managed
-  Postgres, one node per carrier. The books are in Postgres because the
-  4 GB machines ran out of RAM when they held the records of 259
-  reservation systems. The simulator purges the books when the simulated
+  carriers. A carrier keeps its book of record in bounded memory, as the
+  regions of the demo did with `-max-records 4000`. With `-tenant-dsn`
+  the books are in Postgres, one node per carrier. The simulator purges
+  the books when the simulated
   day ends. Every tenant is a reservation system *and* a departure control
   system. The two communicate over the network, as separate systems do in
   the airline industry. The messages in are PNL, ADL, BSM and BPM, and the
@@ -243,7 +255,9 @@ flowchart LR
 In single-box mode, the switch is the only full `jetwayd`. It is the same
 assembly that the standalone binary runs, with its console. The
 distribution systems and every carrier are embedded gateways. Each has
-its own identity, its own store, its own console and one socket.
+its own identity, its own store, its own console and one socket. `-gds`
+sets the number of distribution systems. With 0 the world runs all five,
+and the demo ran three.
 
 ```mermaid
 flowchart TB
@@ -277,10 +291,11 @@ flowchart TB
   V --> UI
 ```
 
-The wire carries 521 sessions with Type B and EDIFACT framing and bytes.
+The wire carries 1 session for each carrier and each distribution system,
+with Type B and EDIFACT framing and bytes.
 The switch relays by address line and UNB recipient. Each node keeps its
-own state, and nodes communicate only by messages. In the deployed shape,
-the processes are also isolated. A region can die and restart while the
+own state, and nodes communicate only by messages. In the multi-machine
+shape, the processes are also isolated. A region can die and restart while the
 rest of the sky continues to fly. To rejoin, the region registers and
 dials in again.
 
@@ -348,9 +363,8 @@ it landed.
 
 The manifest labels what stays synthetic: the aircraft type, which is
 inferred from carrier and stage length, the seat counts, and the
-passengers, whom BTS does not count. The recorded day runs at
-https://wholesky-thanksgiving.fly.dev from `fly.thanksgiving.toml`, at
-warp 1.
+passengers, whom BTS does not count. `fly.thanksgiving.toml` has the
+configuration that the hosted recorded day ran with, at warp 1.
 
 ![The recorded day: the Wednesday before Thanksgiving 2025, every US flight on its recorded tail number](docs/the-recorded-day.jpg)
 
@@ -388,13 +402,18 @@ selling channel's locator. The booking dates are spread over the months
 before the day. The demand generator then adds the small number of late
 bookings made on the day of travel.
 
-Southwest's day alone is 260,000 records and 530,000 passengers, written
-in 24 seconds. A filled 737 sends a name list of 3 parts. The first family
-party folded a Type B line, and jetway v0.1.33 and v0.1.35 exist because
-of this. The recorded day runs at `-fill 0.85`, which is a holiday load.
-Before the first flight, the books hold 1,400,987 records and 3.1 million
-seats, or 3.5 GB in Postgres. The distribution systems' own books are
-beside them.
+A filled 737 sends a name list of 3 parts. The first family party folded
+a Type B line, and jetway v0.1.33 and v0.1.35 exist because of this.
+`-fill 0.85` is a holiday load. With its 5 largest carriers the recorded
+day is 14,733 flights and 1.9 million passengers
+([docs/demo.md](docs/demo.md#before-they-arrive)).
+
+One measure is from 1 September 2026. Southwest's day alone at 0.85 was
+260,037 records and 528,956 passengers, written to Postgres in 24
+seconds on a laptop. The whole day scales from that to about 1.4 million
+records and 3.5 GB
+([docs/full-throttle.md](docs/full-throttle.md#filling-the-recorded-day-with-bookings)).
+The docs have no later measure of it.
 
 A world that restarts on filled books keeps them. The ledger first reads
 each leg's revenue from one query, and the scorecards have totals
@@ -422,14 +441,19 @@ The bar at the top of the globe shows what the aircraft in the air were
 sold for and what has been bought since boot. The ledger behind the bar
 is rebuilt from the books at every start.
 
-Filled to a load factor of 0.85, the recorded day comes to $624M across
-30,017 legs. The average fare is $197 a passenger-leg, the median is
-$156, and taxes are 13% of the total. Full-fare Y averages $385, and the
-4 cheapest classes average $101 to $139. One passenger in 10 pays full
-fare. The front cabin of a network carrier's narrow-body holds 4% of the
-passengers at $630 to $942. Every cent is synthetic. The level is calibrated: a test fills a
-US world and holds what travellers paid within 3% of the report's
-average fare for each market.
+Every cent is synthetic, and the level is calibrated. A test fills a US
+world of 12 carriers and 12,237 flights. It holds the fares that the
+travellers paid, summed over the world, within 3 % of the report's line.
+The result is 1.008. On that calibration day 1 traveller in 16 pays full
+fare, and more than half fly in the 4 cheapest classes. About 1 in 45
+flies in the front cabin.
+[docs/business.md](docs/business.md#calibration) has the table of the
+test.
+
+On 18 November 2026 the recorded day, filled to a load factor of 0.85,
+came to $624M across 30,017 legs. The average fare was $197 a
+passenger-leg. That measure is older than the brands, the groups and the
+frequent flyer programmes.
 
 ![The priced sky: the recorded day's evening banks, with what the aircraft in the air were sold for and what has been bought since boot](docs/the-priced-sky.jpg)
 
@@ -439,10 +463,11 @@ The world also checks its invariants while it flies. Every shard reports
 its inventories at `/shard/invariants.json`. The core federates the
 reports at `/invariants.json`. `go run ./cmd/skycheck <url>` exits
 non-zero when a cabin holds more passengers than it has seats, or when a
-shard did not answer:
+shard did not answer. This run is from September 2026, against the 6
+machines of the demo:
 
 ```
-$ go run ./cmd/skycheck https://wholesky-demo.fly.dev
+$ go run ./cmd/skycheck <the demo's address>
 6 shards, 8074 cabins, 126321 seats sold, 0 oversold
 ```
 
@@ -469,8 +494,8 @@ it and names the source of each number.
 - **Travellers.** A traveller compares every carrier's nonstop flights
   and connections in a market and takes the offer that costs least. The
   model and its constants are those of the MIT Passenger Origin
-  Destination Simulator. A carrier that cuts its fares 20% goes from 308
-  sales to 377 in the test world.
+  Destination Simulator. A carrier that cuts its fares 20 % goes from 186
+  sales to 218 in the test world.
 - **Pricing desks.** Fares are filed 4 times a day. A carrier matches a
   cut by a carrier of its own kind, follows or refuses an increase, and
   answers an attack on its hub in the attacker's markets.
@@ -489,6 +514,10 @@ it and names the source of each number.
 - **Growth.** Each carrier has a book that keeps its cash across days.
   A carrier can ask what a new service would carry, earn and cost, and
   order it.
+- **Brands, groups and loyalty.** A network carrier and a low-cost
+  carrier sell the main cabin as 3 brands. Groups of 10 or more ask for
+  seats at a price. Each carrier has a frequent flyer programme.
+  [Status](#status) has the figures of each and what each leaves out.
 
 ## Building it
 
@@ -497,8 +526,16 @@ as any Go module does:
 
 ```sh
 git clone https://github.com/adamf/wholesky
-cd wholesky && go test ./...
+cd wholesky && go build ./...
 ```
+
+`go test ./...` runs every test. The simulator's tests boot worlds, and
+they need time and memory. CI runs the tests on each push
+(`.github/workflows/ci.yml`). It runs `gofmt` and `go vet`. It runs the
+tests of every package but the simulator under the race detector, and 5
+tests of the market without it. It runs the simulator's tests under the
+race detector in 3 parts (`scripts/sim-shard.sh`). A second workflow,
+`gate.yml`, flies a world of 20 carriers and checks its invariants.
 
 To develop against an unreleased Jetway, add a `replace` directive that
 points at a side-by-side checkout. Remove the directive before you push.
@@ -507,8 +544,11 @@ points at a side-by-side checkout. Remove the directive before you push.
 
 ```sh
 go run ./cmd/worldc -countries "United Kingdom,France,Germany" -carriers 30 -o europe.json
-go run ./cmd/skyd -world europe.json -carriers 12 -book 8 -warp 240
+go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240
 ```
+
+With the clone above, these are the 3 commands. The world's pages are
+then at `http://127.0.0.1:8090/`, which is the default of `-console`.
 
 `worldc` compiles a deterministic manifest of airports, carriers and daily
 flights from the vendored OpenFlights snapshot. The same seed gives the
@@ -530,16 +570,33 @@ A world started with `-fill` writes each flight's bookings before the
 day runs, and again at each midnight. The clock stops while they are
 written, and the pages say so. The carriers are filled side by side
 (`-fill-workers`). The recorded US day with 5 carriers is 14,733
-flights and 1.9 million passengers, and its books are written in 11
-seconds on a laptop. `-day MM-DD` names the day that the world flies.
+flights and 1.9 million passengers, and the fill of its books takes 11
+seconds on a laptop. A world with no record of earlier departures first
+sells 21 days of booking windows. The start of that world then takes
+about 2 minutes and a quarter ([docs/demo.md](docs/demo.md#before-they-arrive)),
+and about 19 GB of memory on 25 December 2026
+([docs/known-defects.md](docs/known-defects.md#open-the-day-and-its-clock)).
+`-day MM-DD` names the day that the world flies.
 Who comes for a flight and what breaks are drawn from the date, so a
 world that names its day has the same draws each time.
+
+**The weekday calendar is off unless `skyd -calendar` is given.** With
+the flag, a flight flies only on its days of the week. The travellers of
+a day then follow its day of the week and its month. Without the flag,
+each flight flies each day with the same travellers. The reason is that parts
+of the world still take a flight that is off as a flight of the day. At
+midnight the world announces each such flight as a cancellation. The
+airport's model of a connection, the pool of a joint venture, the
+operations centre's projection and the revenue desk's trials count it.
+[docs/known-defects.md](docs/known-defects.md#open-the-day-and-its-clock)
+has the whole list, under "Open: the day and its clock".
 
 To run a world for other people, use `deploy/k8s`, which lays out the
 demo's shape on Kubernetes. The core, three distribution systems and two regions
 run as StatefulSets. An Envoy edge terminates TLS and passes the switch
 ports through as raw TCP. cert-manager provides the certificate. There is
-a Google Kubernetes Engine (GKE) overlay and a laptop overlay.
+a Google Kubernetes Engine (GKE) overlay and a laptop overlay. The layout
+has not yet run on a cluster.
 
 After you set your address and host name,
 `kubectl apply -k deploy/k8s/overlays/gke` is the whole deployment. The
@@ -551,22 +608,39 @@ Every carrier runs on autopilot. To take a carrier, open the lobby at
 `/ops/` and then the carrier at `/ops/<code>`. You switch the autopilot
 off department by department. Where the autopilot is off, the simulator
 sends you a decision for each event. If you do not answer before the
-deadline, the simulator applies the default. Examples of decisions are:
+deadline, the simulator applies the default.
 
-- Announce this delay, or hold it.
-- Cancel this flight whose crew cannot fly it, or bring in a standby crew.
-- Cancel these legs that have no aircraft, ferry the aircraft, or swap it.
-- Take this slot, or ask for a better one.
-- Rush these bags, or hold them.
-- Absorb the weather forecast for your hub, thin the schedule ahead of it,
-  or bring in standby crews. Each choice shows its projected cost.
-- Accept the union's proposal, counter it, or refuse it.
+### Departments, decisions and levers
 
-The levers are cancel, reinstate, retime, substitute, close a class, move the fares,
-hedge fuel, change the channels, order a new service, REA, reserves,
-standby crews, a tail swap, a ferry flight, a positioned crew, the
-operations centre's policy, and the answer to a union. Each lever goes out on the wire as the message that the
-airline industry uses. The scorecard uses the same formula for every
+A carrier has 11 departments. 9 of them send decisions to a seat that
+sets them to manual. Sales and treasury have levers only. A lever is an
+action that a seat takes at any moment, and the 31 levers are all kinds
+of `POST /carrier/<code>/act`.
+
+| Department | The simulator asks the seat | Levers |
+| --- | --- | --- |
+| `ops`, operations control | Announce a delay, or hold it. Take the spare, substitute a smaller aircraft, or cancel. Recover legs that have no aircraft: by the desk's rule, a cancellation, a ferry or a swap. Ferry an aircraft that ends the day out of place, or leave it. Under a night rule, hold the flight, cancel it, or land at the nearest open airport. Leave on time, or wait for passengers off a late inbound flight. | `cancel`, `reinstate`, `retime`, `substitute`, `swap`, `ferry`, `reaccommodate`, `tell`, `noshow` |
+| `crew`, crew control | Cancel, or bring in a standby crew. Away from a crew base, cancel or position a reserve crew. | `reserves`, `standby`, `position` |
+| `slots`, flow management | Take a slot, or send a ready message (REA). Take a time in a program of the United States, exchange slots, or route the flight out. Fly a required reroute, or wait on the ground. | `ready`, `subs`, `moveup`, `reroute` |
+| `pricing`, pricing and revenue management | Answer a rival's fare move as the desk would, or hold the fares. Accept a group's quote, make a counter-offer, or refuse. | `fares`, `class`, `authorize`, `capacity`, `lift`, `strategy`, `plan`, `forecaster`, `brand`, `awards` |
+| `ground`, ground and baggage | Rush the bags that were left behind, or hold them for tomorrow. | none |
+| `noc`, network operations centre | 3 hours before weather reaches the stations: absorb it, thin the schedule by 15 % or 30 %, or bring in standby crews. Each choice has its projected cost. | `noc` |
+| `labour`, labour relations | Accept a union's proposal, counter it, or refuse it. | `respond` |
+| `maintenance`, maintenance control | Swap an aircraft that is due its check, or leave it. Ferry an aircraft that is over its limit to a station, or leave it. | none of its own: `swap` and `ferry` |
+| `network`, network planning | Order flights in answer to a rival that entered a route from the hub, or do nothing. | `grow` |
+| `sales`, sales and distribution | none | `channel` |
+| `treasury`, fuel and treasury | none | `hedge` |
+
+A lever that changes a flight goes out on the wire as the message that
+the airline industry uses. `cancel` is an ASM CNL, `retime` an ASM TIM,
+`substitute` an ASM EQT and `ready` an REA. A department with many small
+events sends a seat only the events from a size. The sizes are 90
+minutes of delay for operations control, 30 minutes for flow management
+and 10 bags for ground. `ask_from` sets another size.
+[docs/run-a-carrier.md](docs/run-a-carrier.md#departments-and-decisions)
+has each autopilot rule, each decision and each lever with its fields.
+
+The scorecard uses the same formula for every
 carrier. It counts revenue, costs from public data on fuel, aircraft,
 airports and selling, on-time performance and cancellations. The autopilot's score is therefore the
 baseline.
@@ -589,7 +663,7 @@ strategy in force and under another, from the same travellers, and
 shows the difference before the strategy is set.
 [docs/revenue-management.md](docs/revenue-management.md) is an hour as
 United's analyst, and says where the model differs from an airline's.
-[docs/demo.md](docs/demo.md) is a 15-minute walk through a world for
+[docs/demo.md](docs/demo.md) is an 18-minute walk through a world for
 people who work at an airline.
 
 ![United's revenue management desk: what the booking windows of the day's 2,330 flights did, and a trial of 7 days with no overbooking, which loses 1.5 % of the fares](docs/the-rm-desk.jpg)
@@ -606,12 +680,87 @@ against a compiled world. [docs/noc.md](docs/noc.md) describes both.
 
 ![United's operations centre at 10:59 with weather over four of its stations: the regulations on its flights, a projection of 300 plays under four policies with the cost histogram and the uncertainties that move it, and the crews nearest their limits](docs/the-noc.jpg)
 
+### Tools for a model
+
 Agents have the same controls. The JSON API is under `/carrier/<code>/…`.
-`cmd/skyagent` is an MCP server over stdio, which Claude Code or Claude
-Desktop can start pointed at a world. Its `note` tool lets the agent narrate
-its run for the replay. [docs/run-a-carrier.md](docs/run-a-carrier.md)
-gives the design, the API and the plan for a federated multiplayer sky. In
-that plan, you bring your own jetway, and worlds are trunked to worlds.
+`cmd/skyagent` serves that API as 43 tools, in 2 ways.
+
+- **MCP over stdio.** Claude Code or Claude Desktop starts
+  `skyagent -world URL` as its MCP server.
+- **Plain HTTP.** `skyagent -http 127.0.0.1:8791 -world URL` serves the
+  same tools to a model that has a shell and no MCP. `GET /tools` lists
+  each tool with its arguments, and `POST /call/<tool>` takes the
+  arguments as JSON. The seat token stays in the `skyagent` process. Any
+  program that can reach the address controls the carrier, so use a
+  loopback address.
+
+| The tools are for | Tools |
+| --- | --- |
+| The world and the seat | `world`, `lobby`, `take_seat`, `release_seat`, `carrier_state`, `flights`, `tape`, `note` |
+| A seat that is shared | `give_role`, `take_back_role`, `take_role` |
+| Decisions and levers | `inbox`, `wait`, `set_department`, `decide`, `act` |
+| Revenue management and fares | `rm`, `rm_flight`, `rm_trips`, `rm_whatif`, `fares` |
+| Operations | `weather`, `noc`, `project`, `inject`, `flow`, `aircraft`, `crew`, `crew_member`, `turnaround`, `reaccommodation`, `reaccommodate` |
+| Money and the network | `economy`, `finance`, `growth`, `schedule` |
+| Runs and records | `run`, `audit`, `export` |
+| A node of your own | `pack`, `claim`, `unclaim`, `register_node` |
+
+`wait` returns when a decision is open, so a model does not poll. `act`
+has each lever. `note` puts the model's reasons on the tape and in the
+replay. `scripts/seat-model.sh -world URL -focus rm UA` seats a model in
+a carrier with 1 command, and `-focus` is `all`, `rm` or `ops`.
+`skyagent brief` prints the seat's brief, `skyagent config` the
+configuration that starts the tools, and `skyagent tools` their names.
+[docs/run-a-carrier.md](docs/run-a-carrier.md#interfaces) has the API,
+the tools and the script.
+
+### Seats by role, the audit and the export
+
+- **A seat shared by role.** The holder of a seat gives 1 department or
+  more to another person or model as a role. A role has a token of its
+  own, and the world refuses a holder in another holder's department
+  with status 403. A department has 1 holder, so a seat has at most 11
+  roles. A role cannot give a part of itself to a third holder, and the
+  world does not check who a holder is.
+  [docs/run-a-carrier.md](docs/run-a-carrier.md#a-seat-shared-by-role)
+  describes the roles.
+- **The audit of the seats.** Each change that a holder or the autopilot
+  makes to a carrier is 1 record: who made it, when, and the value
+  before and after. The records are 1 SHA-256 chain for the world.
+  `GET /audit/check.json` with the operator's key checks the chain, and
+  so does `skycheck -audit` on a copy of the file. A record takes 650
+  bytes in memory and 587 bytes in the file. The chain has no key, and
+  the file has no bound of its own.
+  [docs/run-a-carrier.md](docs/run-a-carrier.md#the-audit) describes the
+  records, and [docs/security.md](docs/security.md#the-audit-december-2026)
+  says what the chain does not show.
+- **The day as data.** The export has 6 sets for 1 carrier and 1 day,
+  each as CSV and as JSON lines: `flights`, `scorecard`, `costs`,
+  `bookings`, `decisions` and `audit`. `flights` has the 109 columns of
+  the BTS on-time record, and the world leaves 60 of them empty. For
+  United's 2,330 flights of the recorded day, 4 sets as CSV are 2.5 MB
+  and take 0.1 s. The tables of the closed days are in memory only, and
+  a world that starts again has none.
+  [docs/run-a-carrier.md](docs/run-a-carrier.md#the-day-as-data) has the
+  columns.
+
+### Runs
+
+A run marks a stretch of a world's days. It has a name, a length, a pace
+and the time that a seat has to answer. It also has a way to score it,
+and events that are planned for a day and an hour. The Runs page (`/runs`) starts
+and stops a run with the operator's key. The scoring is `score`,
+`profit`, `margin` or `against autopilot`. The last is the run's margin
+less the margin of the airline's own days on autopilot before the run,
+at most 7 of them. A year is a run of 365 days, and at 600 times real
+time the days of a year are 15 hours.
+[docs/run-a-carrier.md](docs/run-a-carrier.md#a-run) describes a run.
+
+### A node of your own, and joined worlds
+
+[docs/run-a-carrier.md](docs/run-a-carrier.md) gives the design and the
+plan for a federated multiplayer sky. In that plan, you bring your own
+jetway, and worlds are trunked to worlds.
 
 The first step of that plan works. Claim a carrier that you hold with
 `POST /carrier/BA/claim`. The world then severs its own tenant and gives
@@ -625,26 +774,30 @@ Worlds also join worlds. `skyd -peer-world URL` trunks the switches of 2
 worlds. Each world sells the flights of the other. A seat sold in 1
 world lands in the carrier's book in the other world, over the trunk.
 
-The demo has one limitation. Fly's shared IPv4 carries HTTP only. The switch
-ports at `wholesky-demo.fly.dev:7000` and `:7001` therefore answer over
-IPv6 or not at all. The trunk from the mirror world to the demo does not
-stay up there. A dedicated address, or the Kubernetes layout in
-`deploy/k8s`, gives the switch ports the raw TCP that they need.
+In September 2026 a second world, with each carrier renamed, was trunked
+to the hosted demo. That demo had one limitation. Fly's shared IPv4
+carried HTTP only, so the switch ports on 7000 and 7001 answered over
+IPv6 or not at all. The trunk from the mirror world did not stay up.
+A dedicated address, or the Kubernetes layout in `deploy/k8s`, gives the
+switch ports the raw TCP that they need.
 
-![Lufthansa's operations centre on the demo: the scorecard, one decision open, every department on manual, the levers](docs/the-ops-centre.jpg)
+![Lufthansa's operations centre: the scorecard, one decision open, every department on manual, the levers](docs/the-ops-centre.jpg)
 
 ![The lobby: a leaderboard of 518 carriers and who holds each seat](docs/the-lobby.jpg)
 
 ### Multiplayer, in four shapes
 
-1. **A group on the demo.** Each person opens `/ops/` on the demo, takes a
-   carrier, and plays. Each carrier has one seat. The leaderboard is shared.
+1. **A group on one world.** Each person opens the world's `/ops/` page,
+   takes a carrier, and plays. A carrier has one seat, and its holder can
+   give departments to other people or models as roles. The leaderboard
+   is shared.
 2. **Your own world for a group.** Compile a world with `worldc`. Run
    `skyd -console :8080 -decision-window 90s`. Share the URL. `-warp` sets
    the speed of the day.
 3. **Models in the seats.** `scripts/seat-model.sh -world URL UA` seats a
    model in a carrier with 1 command: it gives the Claude Code command
-   the seat's brief and `cmd/skyagent` as its tools. People and models
+   the seat's brief and `cmd/skyagent` as its tools. A model that has a
+   shell and no MCP uses `skyagent -http`. People and models
    share one table and can hand a seat between them. A run on the Runs
    page (`/runs`) sets the pace and the time to answer, plans weather
    and other events ahead, and ranks each seat, if you choose, against
@@ -656,8 +809,10 @@ stay up there. A dedicated address, or the Kubernetes layout in
    `-peer-world`, its own `-world-code` and its own `-world-city`.
 
 Every shape is recorded. A seat's run plays back at `/replay/<id>` while
-the seat is held and after. For a world that stays up for other people,
-`deploy/k8s` gives the demo's shape on Kubernetes with an Envoy edge.
+the seat is held and after. The world keeps 200 runs, and 20,000 lines
+of each. For a world that stays up for other people,
+`deploy/k8s` gives the demo's shape on Kubernetes with an Envoy edge. It
+has not yet run on a cluster.
 [docs/security.md](docs/security.md) lists what a stranger on the internet
 can and cannot do to a world. The page at <https://wholesky.io#play> gives
 the commands for each shape. [docs/run-a-carrier.md](docs/run-a-carrier.md)
@@ -665,7 +820,8 @@ gives the design.
 
 ## Status
 
-Here is what works. `go test ./...` proves it on every run.
+Here is what works. A test holds each item, and CI runs the tests on each
+push ([Building it](#building-it)).
 
 - World compilation works at any scale from a continent to the planet,
   and it is deterministic by seed.
@@ -804,10 +960,13 @@ Here is what works. `go test ./...` proves it on every run.
   guide). It also pushes the records with seats and bags (PNRGOV, to the
   public PADIS guide). A reservations-only push goes out when the name
   list goes out.
-- A flight goes technical after check-in opens at a rate of 1 in 150. A
+- A flight goes technical after check-in opens at a rate of 1 in 150.
+  When a spare of the flight's type stands at the airport, the desk gives
+  the flight the spare, and the flight keeps its cabin. With no spare, a
   smaller aircraft takes the flight. The cabin is re-seated, and the
   overflow passengers are denied boarding by name. The inventory shrinks,
-  and distribution is told by ASM EQT.
+  and distribution is told by ASM EQT. A seat that runs operations
+  chooses between the spare, a smaller aircraft and a cancellation.
 - A flight that runs 46 minutes or more late is announced 2 hours before
   departure as an ASM TIM. The sold segments move to the new times at TK
   on every distribution system.
@@ -847,54 +1006,212 @@ Here is what works. `go test ./...` proves it on every run.
 - An invariant suite checks message conservation, interline convergence,
   cancelled-flight-queues-everyone, and no oversell, including across
   selling channels. `go run ./cmd/skycheck <url>` also checks the
-  no-oversell invariant on the live sky. It federates the inventory of
+  no-oversell invariant on a running world. It federates the inventory of
   every shard and exits non-zero on a cabin over capacity or a shard that
   did not answer.
 - A multi-machine test boots the core, a distribution system and a region
   in one process. It verifies that a booking crosses three machines and settles.
 
-At warp 60, a day takes 24 minutes and about 17,000 aircraft are
-airborne. At that warp, the departure banks peaked above 16,000 messages a
-second through the 6-machine fabric. The demo now runs at warp 6, which is
-a 4-hour day. A departure's ground process therefore runs at a pace that
-a person can watch, and each flight carries 10 times the bookings.
-[docs/full-throttle.md](docs/full-throttle.md) works out what it would
-take to fly the passenger loads of the airline industry.
+At warp 60, a day takes 24 minutes. The measures of the 6-machine demo
+are of 1 September 2026. At warp 60 the departure banks peaked at 16,315
+messages a second through the switch, with about 17,500 aircraft
+airborne. The demo then ran at warp 6, which is a 4-hour day. At that
+pace a person can watch a departure's ground process, and each flight
+carries 10 times the bookings.
+[docs/full-throttle.md](docs/full-throttle.md#the-deployed-world-today)
+has the measures, and works out what it would take to fly the passenger
+loads of the airline industry.
 
-Since then, the following changed:
+The following came after that list. Each item says what is not built, or
+links the list of it.
 
-- A security pass covered everything that the internet can reach, with 6
-  auditors over both codebases. The control plane between the world's
-  machines is behind the world's secret. Tokens are required on the switch
-  ports. The consoles are read-only for strangers. The pass closed a
-  reflected cross-site scripting (XSS) vulnerability and several
-  server-side request forgeries. Everything that a stranger can grow has a
-  bound. [docs/security.md](docs/security.md) has the findings and the
-  decisions left open.
-- A flight recorder plays back every seat's run with the simulation clock
-  on every line.
-- Claude ran Jet2 for a recorded day, as described above.
-- Regions no longer run out of memory, because flown records leave the
-  books 3 hours after departure and settlement files are built on request.
-- The lobby answers in under 1 second from a cache.
-- The demo's shape runs on Kubernetes with an Envoy edge, for a world that
-  stays up.
-- Every carrier has named crews, labour agreements and a network
-  operations centre. The roster staffs each duty under Part 117's
-  cumulative limits (jetway v0.1.96 `pkg/crew`). The scorecard prices
-  crews by their agreements and passengers by the law that covers their
-  flight. The operations centre projects the cost of forecast weather by
-  Monte Carlo. See [docs/noc.md](docs/noc.md).
+- **Aircraft, checks and spares.** A cancelled flight leaves its aircraft
+  where it is. The later legs of the line then have no aircraft until a
+  seat or the desk ferries or swaps one. Each aircraft flies 4 days
+  between 2 routine checks, and a check needs 6 hours on the ground at a
+  maintenance station. The compiled sky keeps 1,210 aircraft out of its
+  lines: 429 spares, and 781 in a heavy check on a day. A heavy check is
+  a count of days, with no work and no cost.
+  [docs/noc.md](docs/noc.md#the-checks) lists the parts of maintenance
+  that are not in the plan.
+- **Aircraft out of place and the recovery desk.** An aircraft that is
+  out of place begins the next day where it stopped. With the rules that
+  carry the aircraft over, 14 days of the compiled sky end with between
+  286 and 399 flights cancelled, of 103,688. They end with between 61 and
+  84 aircraft out of place. The desk recovers 1 line at a time. It does not
+  solve the aircraft, the crews and the passengers of the whole day
+  together. [docs/noc.md](docs/noc.md#a-new-day) has the rules, and
+  [the same document](docs/noc.md#recovery-by-hand) has the levers
+  `swap`, `ferry` and `position`.
+- **Crews that change aircraft.** The plan cuts each duty for 1 aircraft.
+  Two crews then change aircraft with each other at a station. Each must
+  have 40 minutes or more, and the 2 aircraft must be of 1 type. In the sky as
+  it is compiled now, the crew changes aircraft in 5,256 of 53,556
+  connections. A flight waits for a late crew, and each crew keeps its
+  aircraft when the other crew is more than 90 minutes late. Pairings
+  across days and pairings that an optimiser builds are not done.
+  [docs/noc.md](docs/noc.md#crews-that-change-aircraft) has the rule, and
+  [its last section](docs/noc.md#what-is-not-done) has the list.
+- **The airports.** 331 airports have published mean taxi times of their
+  own, and 321 of those are from the BTS on-time record of November
+  2025. A departure waits in a queue for the runway, and an arrival waits
+  for a free gate of its carrier. 15 airports have a night rule. Snow or
+  freezing rain puts de-icing in force. The world draws no snow, so a day
+  has de-icing only when a seat, a model or the operator adds that
+  weather. A carrier's gates at an airport are 1 group with no size and
+  no terminal, and de-icing has no cost on the scorecard.
+  [docs/noc.md](docs/noc.md#the-airports) describes the airports, and
+  [its last section](docs/noc.md#what-is-not-done) lists what they lack.
+- **Flow management.** In Europe the Network Manager gives a slot to each
+  flight that a regulation holds. A cancelled flight frees its slot, and the
+  flights behind it move up
+  ([docs/business.md](docs/business.md#slots-on-the-day)). A flight to an
+  airport of the United States is managed by a command centre. It calls
+  an arrival rate and issues ground delay programs, ground stops,
+  airspace flow programs, required reroutes and miles-in-trail. Each is
+  an advisory in the FAA's form (jetway `pkg/tfm`). On the compiled sky
+  of 15 January 2027 it issues 9 ground delay programs in Florida, for
+  856 flights and 67,167 minutes. A seat exchanges the slots of 2 of its
+  flights, and the autopilot makes no exchange.
+  [docs/noc.md](docs/noc.md#flow-management-in-the-united-states)
+  describes it. The messages of the FAA's collaborative decision making
+  programme are not built, and
+  [the list](docs/noc.md#what-is-not-built) has the rest.
+- **Revenue management with a plan and its trials.** Each flight keeps a
+  record of its booking window over 16 time frames. Each carrier also
+  keeps a record of each whole trip over 1 or 2 legs. A network programme
+  prices each leg in the booking window from those records. It earns
+  0.56 % more of a day's fares on an ordinary day. A seat puts a plan of
+  its own rules in force with the `plan` lever, and tries it first. A
+  trial of United's 2,330 flights over 7 days takes about 13 seconds. In
+  the booking window a carrier's travellers are its own, a trip has 2
+  legs at most, and only the main cabin is overbooked.
+  [docs/revenue-management.md](docs/revenue-management.md#where-it-differs-from-an-airlines)
+  lists each difference from an airline's system.
+- **Brands.** A network carrier and a low-cost carrier sell the main
+  cabin as the brands `BASIC`, `MAIN` and `FLEX`. An ultra-low-cost
+  carrier has no ladder. In a test of 4 carriers and 1,532 flights, the
+  day's revenue is $83.28 million with no brands and $88.62 million with
+  the default ladders. The front cabins have no brands, and a sale by
+  teletype carries none
+  ([docs/business.md](docs/business.md#what-the-brands-leave-out)).
+- **Groups.** A group of 10 or more asks a carrier for seats on a flight
+  of the next day, at a price for each seat. The seat that holds pricing
+  accepts, makes a counter-offer or refuses. In the same test 37 groups
+  ask, and the profit of the day is $224,993 more with them. A group asks
+  for 1 flight and pays no deposit
+  ([docs/business.md](docs/business.md#what-the-groups-leave-out)).
+- **Loyalty.** Each carrier has a frequent flyer programme. A member
+  earns miles and books an award seat when the carrier has one open. The
+  airport upgrades the members with standing, and the carrier's partners
+  buy miles. In the test of the 4 carriers the profit of the day is
+  $25.68 million with no programme and $30.23 million with programmes. A
+  member has no balance of miles from one day to the next, and the world
+  has no bank and no card
+  ([docs/business.md](docs/business.md#what-the-programme-leaves-out)).
+- **Coupons, and the passenger who does not come.** Departure control
+  changes each coupon at check-in, at the gate and at the door, and
+  `-coupons` sets how often it writes. Since jetway v0.1.129 a passenger
+  who does not come loses the later flights of the booking, and the
+  `noshow` lever sets that policy. On a measured day of 1,532 flights,
+  20,077 passengers did not come, and the carriers cancelled 1,308 later
+  flights for them. A booking that a distribution system holds is left
+  as it is, and a party that came in part is not divided
+  ([docs/run-a-carrier.md](docs/run-a-carrier.md#a-passenger-who-does-not-come)).
+- **Notices to the passengers of a cancelled or delayed flight.** A
+  carrier tells its passengers at the contact that each booking carries,
+  as the `tell` lever sets. The world sends no e-mail and no text
+  message, and a sink counts each notice. A party with a new flight
+  accepts it, asks for another flight, or asks for the money back. A
+  passenger of a long delay has the same choice. Under Regulation (EC)
+  261/2004 that is a departure at least 5 hours late. On a measured day
+  the carriers told 4,940 of the passengers of 24 cancelled flights.
+  [docs/run-a-carrier.md](docs/run-a-carrier.md#the-passengers-are-told-and-they-answer)
+  describes it, and the end of
+  [its measured day](docs/run-a-carrier.md#a-measured-day) lists what is
+  not done.
+- **Agencies and Regulation 261.** A booking that an agency makes on the
+  day through a distribution system is in that system's book. The system
+  marks the segment `UN` or `TK` and puts the booking on the agency's
+  queue. An online agency takes 10 minutes to tell its customer, a travel
+  management company 30 and a travel agent 120. The compensation of
+  Regulation 261 on the scorecard follows the flights that each party
+  was offered. On the measured day the compensation and the care are
+  $1,536,532, against $836,975 under the older rule of 3 hours late for
+  each passenger. A notice 2
+  weeks or 7 days before the departure is not built
+  ([docs/run-a-carrier.md](docs/run-a-carrier.md#the-compensation-of-regulation-261)).
+- **The schedule compiler.** The compiler plans no flight into the hours
+  of an airport's night rule. For that, 2,991 of the 103,688 flights of
+  the compiled sky have another time. It keeps the spares and the
+  aircraft of a heavy check out of the lines. It gives each flight its
+  days of the week, and 9,838 flights are off on Tuesday and Saturday.
+  The days count only with `skyd -calendar`
+  ([Running it](#running-it)). The schedule has no seasons, and the
+  compiler's day is 0600 to 2200 UTC at each airport.
+  [docs/noc.md](docs/noc.md#the-schedule-and-the-night-rules) has the
+  night rules, and
+  [the same document](docs/noc.md#the-days-of-the-week) the days.
+- **Seats by role, the audit, the export and runs.** A seat's holder
+  gives departments to other holders as roles. Each change to a carrier
+  is 1 record of a hash chain, and a carrier's day leaves the world as
+  CSV or JSON lines. A run scores a stretch of days.
+  [Running a carrier](#seats-by-role-the-audit-and-the-export) describes
+  each, with what is not done.
+- **Money over days.** At each midnight the simulator closes each
+  carrier's scorecard into its book, and profit goes to cash. Opening
+  cash is 18 % of a year's revenue. One cost line, staff and overheads,
+  carries what the world does not model, at a rate from Form 41 for
+  2019. On 25 December 2026 the recorded day ended with margins of 33.4 %
+  for United, 34.9 % for American, 35.9 % for Delta and 42.2 % for
+  Southwest. That is higher than an airline's year, and
+  [docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model)
+  says why. A carrier does not drop a service or fail
+  ([docs/business.md](docs/business.md#what-is-missing)).
+- **Security.** In September 2026 a pass with 6 auditors over both
+  codebases covered everything that the internet can reach. The control
+  plane between the world's machines is behind the world's secret, the
+  switch ports need tokens, and the consoles are read-only for
+  strangers. In December 2026 the threat model gained the seats by role,
+  the audit's chain and the export's token. That work found 1 fault of
+  high severity, which is fixed. It was a cross-site scripting (XSS)
+  fault through an apostrophe in the name of a model.
+  [docs/security.md](docs/security.md#decisions-still-open) lists the 8
+  decisions that are still open.
+- **Recordings.** A flight recorder plays back every seat's run with the
+  simulation clock on every line. Claude ran Jet2 for a recorded day, as
+  described above.
+- **Memory and the lobby.** Regions no longer run out of memory, because
+  flown records leave the books 3 hours after departure and settlement
+  files are built on request. The lobby answers in under 1 second from a
+  cache.
+- **Crews, agreements and the operations centre.** Every carrier has
+  named crews, labour agreements and a network operations centre. The
+  roster staffs each duty under Part 117's cumulative limits (jetway
+  v0.1.96 `pkg/crew`). The scorecard prices crews by their agreements
+  and passengers by the law that covers their flight. The operations
+  centre projects the cost of forecast weather by Monte Carlo. See
+  [docs/noc.md](docs/noc.md).
 
 Each of those came from the world growing and Jetway breaking somewhere
-new. There have been 96 Jetway releases so far, and every fix carries a
-regression test that failed before it.
+new. Jetway is now at v0.1.130, and every fix carries a regression test
+that failed before it.
 
 The following are not yet done:
 
 - Filling a recorded day to the passenger load that the day had.
-- Weather systems that close a geographic area instead of one airport.
-- Booking curves with the seasonality of the airline industry.
+- Weather systems that close an area outside the United States, with the
+  regulations of the Network Manager that follow. In the United States
+  an airspace flow program and a required reroute take flights around
+  an area.
+- A schedule with seasons. A flight has its days of the week, and the
+  same schedule in each month.
+- The weekday calendar by default. It is off unless `skyd -calendar` is
+  given.
+- Crew regimes other than 14 CFR Parts 117 and 121, starting with EASA
+  ORO.FTL.
+- Identity for seats: accounts, history across days, a season.
+- A run of the Kubernetes layout on a cluster.
 
 [docs/missing-systems.md](docs/missing-systems.md) lists the systems that
 a full airline runs and this world does not.
@@ -918,3 +1235,28 @@ airports, airlines and routes, under the Open Database License. The
 snapshot is allowed to be stale by design. The simulation needs a
 plausible planet. It does not need this year's planet. A current OAG or
 Cirium snapshot compiled with the same compiler produces today's world.
+
+The other numbers of a world come from the sources below. Each document
+names its sources where it uses them.
+
+| Source | What the world takes from it | Described in |
+| --- | --- | --- |
+| US Bureau of Transportation Statistics (BTS), the on-time performance record | The recorded day of 26 November 2025, in `data/bts/`. The mean taxi times of 321 airports of the United States, from November 2025. The 109 columns of the `flights` export. | [The recorded day](#the-recorded-day), [docs/noc.md](docs/noc.md#taxi-times), [docs/run-a-carrier.md](docs/run-a-carrier.md#the-flights-as-the-on-time-record-has-them) |
+| US Department of Transportation, the Consumer Airfare Report | The level of the fares by distance, from the 1,000 largest city pairs of the United States, and the passengers a day of a market | [docs/business.md](docs/business.md#fares) |
+| US Energy Information Administration | The Gulf Coast spot price of jet fuel for each trading day from April 1990 | [docs/business.md](docs/business.md#fuel) |
+| US Transportation Security Administration | The count of passengers at its checkpoints for each day of 2025, for the travellers of each day of the week and each month | [docs/business.md](docs/business.md#the-calendar) |
+| EUROCONTROL | The taxi times of 10 airports of Europe, and the means for the airports that have none of their own. The fuel that a flight burns, from the emissions calculator. The formula of the en-route charge. The slot messages of the ATFCM Users Manual. | [docs/noc.md](docs/noc.md#taxi-times), [docs/business.md](docs/business.md#fuel), [docs/business.md](docs/business.md#airports), [docs/missing-systems.md](docs/missing-systems.md#operations-systems-mostly-off-the-wire) |
+| Jacobs, Review of Airport Charges 2024 | The charges for a landing and a take-off at 50 airports | [docs/business.md](docs/business.md#airports) |
+| US Form 41 for 2019, from the MIT Airline Data Project | The rate for staff and overheads, and the block hours of an aircraft in a day | [docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model), [docs/business.md](docs/business.md#growth) |
+| US Government Accountability Office, report GAO-20-191 | The targets for the bookings that do not come and for the passengers who are denied boarding | [docs/business.md](docs/business.md#calibration) |
+| The Passenger Origin Destination Simulator, from Peter Belobaba's lectures for MIT course 16.75J | The constants of a traveller's choice, and the 16 time frames of a booking window | [docs/business.md](docs/business.md#travellers), [docs/revenue-management.md](docs/revenue-management.md#what-the-model-is-taken-from) |
+| The airports' own documents | The night rules of 15 airports | [docs/noc.md](docs/noc.md#night-rules) |
+| The airport planning documents of Airbus, Boeing and Embraer | The task rates of a turnaround | [docs/business.md](docs/business.md#the-turnaround) |
+| aviationweather.gov | The terminal forecasts that a projection and `skyd -live-weather` read | [docs/noc.md](docs/noc.md#real-forecasts) |
+| [Natural Earth](https://www.naturalearthdata.com) | The coastlines of the globe at 1:110m, in the public domain | [internal/eye](internal/eye) |
+
+[internal/refdata/SOURCES.md](internal/refdata/SOURCES.md) lists each
+data file with its publisher and the date on which it was read.
+[docs/business.md](docs/business.md) and [docs/noc.md](docs/noc.md) name
+the papers, the court records and the company reports behind the other
+constants, and say which numbers are estimates.
