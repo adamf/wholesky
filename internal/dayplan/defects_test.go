@@ -494,6 +494,14 @@ func TestAnAircraftWithNoAutomaticLandingDoesNotLandInFog(t *testing.T) {
 	if _, ok := late(60).LimitEnds(m.Flights[0]); ok {
 		t.Error("a leg that flies has a wait for the weather")
 	}
+	// The fog is there from 0800: a flight that lands at 0800 lands in it,
+	// and one that lands at 0759 does not.
+	for arr, stopped := range map[int]bool{8 * 60: true, 8*60 - 1: false} {
+		early := defectLeg("BOS", 6*60, arr)
+		if got := withDefect(early, land, Options{Weather: fog(0.60)}).Of(early.Flights[0]).ForLimit(); got != stopped {
+			t.Errorf("a flight that lands at %d: stopped %v, want %v", arr, got, stopped)
+		}
+	}
 	// An aircraft with no defect lands in the fog.
 	clean := BuildWith(m, testDay, onTime, Options{Weather: fog(0.60), NoDefects: true})
 	if clean.Of(m.Flights[0]).Cancelled {
@@ -1221,5 +1229,89 @@ func TestAnAircraftWith2DefectsHasTheLimitsOfTheTwo(t *testing.T) {
 	}
 	if got := mel.Stops([]mel.Deferral{pack.Deferral, pump.Deferral}, leg); len(got) != 2 {
 		t.Errorf("the reasons of jetway: %+v", got)
+	}
+}
+
+// A defect that is drawn for a minute at which the aircraft flies is found
+// when it lands.
+//
+// The draw has a defect of a passenger seat for the minute T. The aircraft
+// flies UA0 BOS-ORD from T - 30 to T + 60, and UA1 ORD-BOS from T + 200.
+// The defect is found at T + 60 at Chicago. The stand there is 140
+// minutes, and the work is 60: the station closes the defect at T + 120.
+func TestADefectIsFoundWhenTheAircraftLands(t *testing.T) {
+	tail, at := defectFinder(t, "25-21", 400, 900)
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg738("0000", "BOS", "ORD", at-30, at+60, tail),
+		leg738("0001", "ORD", "BOS", at+200, at+320, tail),
+	}}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Checks: map[string]CheckState{"UA/" + tail: {Days: 0, Since: -10 * 60}}})
+	if found := p.Found(-1, at+59); len(found) != 0 {
+		t.Errorf("the defect is found in the air: %+v", found)
+	}
+	found := p.Found(at+59, at+60)
+	if len(found) != 1 || found[0].Minute != at+60 || found[0].Station != "ORD" || !found[0].CanFix || found[0].Gate {
+		t.Fatalf("the defect when the aircraft lands: %+v", found)
+	}
+	got := defectsOf(t, p, m, tail, 24*60)
+	if len(got.Open) != 0 || len(got.Closed) != 1 || got.Closed[0].Done != at+120 || got.Closed[0].At != "ORD" {
+		t.Errorf("the defect when the day ends: %+v", got)
+	}
+	if p.Summary.Cancelled != 0 || p.Of(m.Flights[1]).DepDelay != 0 {
+		t.Errorf("UA1: %+v", p.Of(m.Flights[1]))
+	}
+}
+
+// The work on a defect that holds an aircraft comes before its check.
+//
+// N1 has a night of 420 minutes at Chicago, and must have its check in
+// the next 2 nights. Its defect of the windshield heat is over its
+// interval: the aircraft does not leave before the 150 minutes of work
+// are done, from 2200 to 0030. 270 minutes are left, and the check needs
+// 360: the aircraft flies the day, and has its check in the night to
+// come.
+func TestTheWorkThatHoldsAnAircraftComesBeforeItsCheck(t *testing.T) {
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg738("0001", "ORD", "BOS", 5*60, 7*60, "N1"),
+		leg738("0002", "BOS", "ORD", 20*60, 22*60, "N1"),
+	}}
+	heat := newDefect("UA/N1", mxItem(t, "30-41"), -4, 600, "BOS")
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, NoDefects: true, Checks: map[string]CheckState{
+		"UA/N1": {Days: 3, Since: 22*60 - 24*60, Defects: []Defect{heat}}}})
+	if p.Summary.Cancelled != 0 {
+		t.Fatalf("%d flights cancelled: %s", p.Summary.Cancelled, p.Of(m.Flights[0]).Reason)
+	}
+	got := defectsOf(t, p, m, "N1", 24*60)
+	if len(got.Open) != 0 || len(got.Closed) != 1 || got.Closed[0].Done != 30 {
+		t.Errorf("the defect: %+v", got)
+	}
+	if c, want := checkOfTail(t, p, m, "N1"), (Check{Tail: "N1", Days: 3, Left: 0, Tonight: "ORD"}); c != want {
+		t.Errorf("the check of N1 is %+v, want %+v", c, want)
+	}
+}
+
+// A leg that leaves after the midnight of the last day of a defect does
+// not fly.
+//
+// N1 has a defect whose last day is day 0, and flies UA1 ORD-BOS at 2300.
+// With a delay of 59 minutes UA1 leaves at 2359, on the last day. With 60
+// minutes it leaves at midnight, when the interval has ended.
+func TestALegAfterTheMidnightOfTheLastDayDoesNotFly(t *testing.T) {
+	m := defectLeg("BOS", 23*60, 25*60)
+	seat := newDefect("UA/N1", mxItem(t, "25-21"), -10, 600, "DEN")
+	if seat.Last != 0 {
+		t.Fatalf("the last day is %d, want 0", seat.Last)
+	}
+	for minutes, flies := range map[int]bool{59: true, 60: false} {
+		own := func(world.Flight, time.Time) (int, int) { return minutes, minutes }
+		p := BuildWith(m, testDay, own, Options{Calm: true, NoDefects: true,
+			Checks: map[string]CheckState{"UA/N1": {Since: -10 * 60, Used: mxBusy, Defects: []Defect{seat}}}})
+		got := p.Of(m.Flights[0])
+		if got.Cancelled == flies {
+			t.Errorf("with a delay of %d minutes: %+v", minutes, got)
+		}
+		if want := "no aircraft: N1 is over the repair interval of a defect: 25-21 passenger seat"; !flies && got.Reason != want {
+			t.Errorf("the reason is %q, want %q", got.Reason, want)
+		}
 	}
 }
