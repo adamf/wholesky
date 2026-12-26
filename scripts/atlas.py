@@ -478,7 +478,7 @@ def fig_matrix(D):
             cells.setdefault((m["from"], t), []).append(m)
     rows = [s for s in order if any(k[0] == s["id"] for k in cells)]
     cols = [s for s in order if any(k[1] == s["id"] for k in cells)]
-    W, LABX, X0, LH = 1500, 118, 282, 13.5
+    W, LABX, X0, LH = 1500, 128, 292, 13.5
     cw = (W - 4 - X0) / float(len(cols))
     cx = {s["id"]: X0 + i * cw for i, s in enumerate(cols)}
     heads = {s["id"]: wrap(s["name"], 12) for s in cols}
@@ -1005,10 +1005,10 @@ def share_bars(b):
 
 def amount_bars(b):
     top = max(r[1] for r in b["rows"])
-    h = 22 * len(b["rows"]) + 2
+    h = 28 * len(b["rows"]) + 2
     out = ['<svg class="mk" viewBox="0 0 330 %d" style="width:330px;height:%dpx" role="img" aria-label="2 amounts of dollars">' % (h, h)]
     for i, (name, v) in enumerate(b["rows"]):
-        y = 12 + i * 22
+        y = 13 + i * 28
         w = v * 120.0 / top
         out.append('<rect x="0" y="%d" width="%s" height="7" class="%s"/>' % (y, num(w), "da" if v == top else "band2"))
         out.append('<text x="%s" y="%d" class="ts num">$%s</text>' % (num(w + 5), y + 7, commas(v)))
@@ -1492,7 +1492,7 @@ def blocks(body, D):
             out.extend("<li>%s</li>" % prose(i) for i in b[tag])
             out.append("</%s>" % tag)
         elif "fig" in b:
-            out.append('<figure class="%s">' % b.get("cls", "wide"))
+            out.append('<figure class="%s" id="fig-%s">' % (b.get("cls", "wide"), b["fig"].replace("_", "-")))
             out.append('<div class="scroll">')
             out.append(FIGS[b["fig"]](D))
             out.append("</div>")

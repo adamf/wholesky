@@ -371,7 +371,7 @@
       {
         "ol": [
           "A fact is in 1 file of `docs/atlas/`. `scripts/atlas.py` reads those files and writes `docs/atlas.html` and `docs/atlas/whole-system.svg`. Do not edit those 2 files by hand.",
-          "To add a system, add it to a party in `parties.json` with the packages that hold it. Plate 1 gives it a stave.",
+          "To add a system, add it to a party in `parties.json` with the packages that hold it. Plate 1 gives it a stave. Give it a row in `coverage.json` with the status `full`, `part` or `none`, and plate 10 has it.",
           "To add a message, add an entry to `messages.json` with `from`, `to`, `at`, `format`, `standard`, `basis`, `package` and `src`. Plate 1 draws the entry when it has `sheet`.",
           "Run `python3 scripts/atlas.py --lint`. It prints each label of plate 1 that another mark covers. Move a label with `dx`, `dy`, `side` or `at` in `sheet`.",
           "An entry that is not on the main branch has `\"pending\": true`, and the page draws it dashed. Remove the key when the work is merged, and give the entry its `src`.",
