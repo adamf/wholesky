@@ -1035,12 +1035,14 @@ links the list of it.
   [docs/noc.md](docs/noc.md#the-checks) lists the parts of maintenance
   that are not in the plan.
 - **Aircraft out of place and the recovery desk.** An aircraft that is
-  out of place begins the next day where it stopped. With the rules that
-  carry the aircraft over, 14 days of the compiled sky end with between
-  286 and 399 flights cancelled, of 103,688. They end with between 61 and
-  84 aircraft out of place. The desk recovers 1 line at a time. It does not
-  solve the aircraft, the crews and the passengers of the whole day
-  together. [docs/noc.md](docs/noc.md#a-new-day) has the rules, and
+  out of place begins the next day where it stopped, and the desk sends
+  it home. In 14 days of the sky as it is compiled now, a day ends with
+  303 to 454 flights cancelled, of 103,688, and with 52 to 92 aircraft
+  out of place
+  ([docs/noc.md](docs/noc.md#the-schedule-and-the-night-rules)). The desk
+  recovers 1 line at a time. It does not solve the aircraft, the crews
+  and the passengers of the whole day together.
+  [docs/noc.md](docs/noc.md#a-new-day) has the rules of a new day, and
   [the same document](docs/noc.md#recovery-by-hand) has the levers
   `swap`, `ferry` and `position`.
 - **Crews that change aircraft.** The plan cuts each duty for 1 aircraft.
