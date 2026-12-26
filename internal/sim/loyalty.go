@@ -43,7 +43,7 @@ func (s *Sim) foundOf(code string) float64 {
 // world whose carriers run frequent flyer programmes. It is nil in a
 // world with none.
 func (s *Sim) foundFor() func(carrier string) float64 {
-	if !s.loyal {
+	if !s.loyal.Load() {
 		return nil
 	}
 	return s.foundOf
@@ -54,7 +54,7 @@ func (s *Sim) foundFor() func(carrier string) float64 {
 // wishes that were met. A carrier's members remember a day 1 time: a day
 // that is sold again, after a restart, moves nothing.
 func (s *Sim) remember(day int64, plan fill.Plan) {
-	if !s.loyal {
+	if !s.loyal.Load() {
 		return
 	}
 	s.members.mu.Lock()
@@ -121,7 +121,7 @@ func (s *Sim) awardsOf(p *rm.Plan, _ string) int {
 // force, in a world whose carriers run frequent flyer programmes. It is
 // nil in a world with none.
 func (s *Sim) awardsFor() func(carrier string) int {
-	if !s.loyal {
+	if !s.loyal.Load() {
 		return nil
 	}
 	return func(carrier string) int { return s.awardsOf(s.planOf(carrier), carrier) }
@@ -161,7 +161,7 @@ const loyaltyWords = "Of 100 travellers on leisure 25 are members, and of 100 on
 
 // revLoyalty is a carrier's programme for the desk and the scorecard.
 func (s *Sim) revLoyalty(code string) *RevLoyalty {
-	if !s.loyal {
+	if !s.loyal.Load() {
 		return nil
 	}
 	plan := s.planOf(code)

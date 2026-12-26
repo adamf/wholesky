@@ -119,7 +119,7 @@ func (w seatWorld) Policy(carrier string, a airline.Action) (string, bool) {
 		}
 		return s.ladderFor(code).String(), true
 	case "awards":
-		if !s.loyal {
+		if !s.loyal.Load() {
 			return "", false
 		}
 		return fmt.Sprintf("%d in 100 seats of each main cabin", s.awardsOf(s.planOf(code), code)), true

@@ -439,7 +439,7 @@ type Sim struct {
 	grp groupDesk
 	// loyal says the carriers run frequent flyer programmes (loyalty.go),
 	// and members is what each programme's members remember.
-	loyal   bool
+	loyal   atomic.Bool
 	members memberMemory
 	// The carriers' revenue management memory (revman.go).
 	rm     *rm.Memory
@@ -775,7 +775,6 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		fill:            opts.Fill,
 		brands:          !opts.NoBrands,
 		grp:             groupDesk{on: opts.Groups},
-		loyal:           opts.Loyalty,
 		fillWorkers:     opts.FillWorkers,
 		fillSeed:        opts.FillSeed,
 		refill:          opts.Refill,
@@ -790,6 +789,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		consoles: map[string]http.Handler{},
 		log:      log, ctx: ctx, cancel: cancel,
 	}
+	s.loyal.Store(opts.Loyalty)
 	if opts.clockAt != nil {
 		s.clock.Sync(time.Now(), *opts.clockAt, 0)
 	}
@@ -1116,7 +1116,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			Border:                govPeer(0),
 			CountryOf:             s.countryOf,
 			Brands:                s.ladderFor,
-			Loyalty:               s.loyal,
+			Loyalty:               s.loyal.Load(),
 			Capacity:              capacity,
 			BookingDate:           s.BookingDate,
 			Strategy:              s.strategyOfLeg,

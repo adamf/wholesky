@@ -277,7 +277,7 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 		s.strategyChanged(code)
 		return fmt.Sprintf("the ladder is now %s. A brand's fare is the fare of the class as filed plus its step. The day's own sales follow it now, and each booking window from the next midnight", ladder), true, nil
 	case "awards":
-		if !s.loyal {
+		if !s.loyal.Load() {
 			return "", true, fmt.Errorf("this world's carriers run no frequent flyer programme (start it with -loyalty)")
 		}
 		var set *int
@@ -1140,7 +1140,7 @@ func (s *Sim) sellArm(ctx context.Context, code string, sub *world.Manifest, pla
 		// answer.
 		opts.Groups = nil
 		// The arm's own award seats, and the arm's own members' memory.
-		if s.loyal {
+		if s.loyal.Load() {
 			opts.Awards = func(c string) int { return s.awardsOf(plan, c) }
 			opts.Found = func(string) float64 { return found }
 		}
@@ -1377,7 +1377,7 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 	}
 	res.Fares, res.Net = diff(a1.fares, a2.fares), diff(a1.net, a2.net)
 	res.Note = "In a trial each flight's travellers are drawn from the flight's own seed, and how many are drawn does not depend on what the carrier sells, so both arms meet the same travellers. The carrier's flights are sold alone: a traveller this carrier turns away does not go to a rival, and a rival's closed class sends no one here."
-	if s.loyal {
+	if s.loyal.Load() {
 		res.Note += " Net has the day of the frequent flyer programme: the revenue of the award seats and of the partners' miles, less what the miles earned are in the accounts. Each arm's members remember the award seats that they found on the arm's own days, from what your members remember now, and the programme brings each arm its own members. So an arm with fewer award seats sells more fares on its first day and loses members and partners' cash on its later days: measure 5 days or more."
 	}
 	if learn > 0 {

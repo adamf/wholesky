@@ -287,7 +287,8 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 	if err := s.writeState(); err != nil {
 		t.Fatal(err)
 	}
-	again := &Sim{log: s.log, Flights: s.Flights, rm: rm.New(), state: &stateKeeper{path: state}, Airline: airline.New(0), external: map[string]bool{}, nodeURL: map[string]string{}, loyal: true}
+	again := &Sim{log: s.log, Flights: s.Flights, rm: rm.New(), state: &stateKeeper{path: state}, Airline: airline.New(0), external: map[string]bool{}, nodeURL: map[string]string{}}
+	again.loyal.Store(true)
 	again.initRevDesk()
 	again.restoreState(ctx)
 	if got := again.awardsFor()(code); got != 20 {
@@ -482,7 +483,8 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 // world with no programme remembers nothing.
 func TestTheMembersOfAWorldRemember(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
-	s := &Sim{log: slog.New(slog.NewTextHandler(io.Discard, nil)), state: &stateKeeper{path: path}, Airline: airline.New(0), external: map[string]bool{}, nodeURL: map[string]string{}, loyal: true}
+	s := &Sim{log: slog.New(slog.NewTextHandler(io.Discard, nil)), state: &stateKeeper{path: path}, Airline: airline.New(0), external: map[string]bool{}, nodeURL: map[string]string{}}
+	s.loyal.Store(true)
 	s.initRevDesk()
 	day := func(wanted, refused int) fill.Plan {
 		return fill.Plan{By: map[string]fill.Plan{"UA": {Loyalty: loyalty.Sales{Wanted: wanted, Refused: refused}}}}
@@ -529,7 +531,8 @@ func TestTheMembersOfAWorldRemember(t *testing.T) {
 	if got := file.Members["UA"]; got.Day != 7 || math.Abs(got.Found-0.70*2/3) > 1e-9 {
 		t.Errorf("the state file has United's members as %+v", got)
 	}
-	again := &Sim{log: s.log, state: &stateKeeper{path: path}, Airline: airline.New(0), external: map[string]bool{}, nodeURL: map[string]string{}, loyal: true}
+	again := &Sim{log: s.log, state: &stateKeeper{path: path}, Airline: airline.New(0), external: map[string]bool{}, nodeURL: map[string]string{}}
+	again.loyal.Store(true)
 	again.initRevDesk()
 	is(again, "UA", 0.75, "before the state is read")
 	again.restoreState(context.Background())
@@ -607,7 +610,7 @@ func TestALiveMemberCountsTheMilesOfTheMembersOwnCarrier(t *testing.T) {
 		t.Fatal("none of 60 travellers belongs to a programme")
 	}
 
-	s.loyal = true
+	s.loyal.Store(true)
 	remember := func(found float64) {
 		s.members.mu.Lock()
 		s.members.found, s.members.day = map[string]float64{}, map[string]int64{}

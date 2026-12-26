@@ -171,7 +171,7 @@ func (s *Sim) travellerFor(rng *rand.Rand, o, d string, km int) (market.Travelle
 	base := s.baseFare(o, d, km)
 	t := market.Draw(rng, base, s.mixFor(o, d, km))
 	t.Join(rng, s.commerce.home[o], base)
-	if s.loyal && t.Loyal != "" {
+	if s.loyal.Load() && t.Loyal != "" {
 		// In a world with programmes the member has a number, and the
 		// tier with it. Flying the carrier is worth to the member what
 		// the miles of each fare are worth (shop), and not the traveller
