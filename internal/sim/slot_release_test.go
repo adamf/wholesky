@@ -2,6 +2,7 @@ package sim
 
 import (
 	"context"
+	"sort"
 	"strings"
 	"testing"
 	"time"
@@ -49,16 +50,19 @@ func TestACancellationGivesItsSlotToTheFlightsBehind(t *testing.T) {
 		t.Skipf("only %d flights held at %s", len(held), hub)
 	}
 	// The first flight in the queue that waits, of a carrier this machine
-	// runs: the flights behind it have its slot to gain.
+	// runs, with a flight that waits in the slot behind it: the flights
+	// behind it have its slot to gain. Since 25 December 2026 the compiled
+	// schedule has flights in the first hour of the day. The first flight
+	// that waits was then alone in the queue, and its slot helped nobody.
+	sort.SliceStable(held, func(i, j int) bool { return s.fate.Slots(held[i])[0].At < s.fate.Slots(held[j])[0].At })
 	var gone world.Flight
 	found := false
-	for _, f := range s.Manifest.Flights {
-		if f.To != hub || s.Tenants[f.Carrier] == nil {
+	for i, f := range held[:len(held)-1] {
+		if s.Tenants[f.Carrier] == nil || s.fate.Slots(f)[0].Wait == 0 || s.fate.Slots(held[i+1])[0].Wait == 0 {
 			continue
 		}
-		if sl := s.fate.Slots(f); len(sl) > 0 && sl[0].Wait > 0 && (!found || sl[0].At < s.fate.Slots(gone)[0].At) {
-			gone, found = f, true
-		}
+		gone, found = f, true
+		break
 	}
 	if !found {
 		t.Skip("no held flight of a carrier this machine runs")

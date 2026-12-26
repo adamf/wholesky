@@ -512,7 +512,10 @@ go run ./cmd/skyd -world europe.json -carriers 12 -book 8 -warp 240
 
 `worldc` compiles a deterministic manifest of airports, carriers and daily
 flights from the vendored OpenFlights snapshot. The same seed gives the
-same world. `skyd` boots the world: the switch, the tenants and the
+same world. The compiler plans no flight into the hours of an airport's
+night rule. It gives each flight its days of the week, and it keeps
+spares and the aircraft of a heavy check out of the lines. `skyd` boots
+the world: the switch, the tenants and the
 distribution systems, over TCP on loopback. It then pushes bookings
 through the fabric and runs the flight day at `-warp`, with an MVT for
 every departure and arrival. The address given to `-console` serves the

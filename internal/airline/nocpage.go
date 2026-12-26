@@ -57,6 +57,11 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <div class="form" style="margin-bottom:8px"><label>find: tail, type, airport<input id="fleetq" placeholder="738 ORD"></label><label style="flex:0 0 auto"><input type="checkbox" id="fleetfree" style="width:auto;vertical-align:middle"> free: no more legs today</label></div>
 <div style="max-height:360px;overflow:auto"><table><thead><tr><th>aircraft</th><th>type</th><th>where it is</th><th>free</th><th>days since its check</th><th>its next check</th><th>its next legs</th><th>legs with no aircraft</th></tr></thead><tbody id="fleet"></tbody></table></div></section>
 
+<section class="wide"><h2>The aircraft out of the lines <span class="n muted" id="sparesn"></span></h2>
+<p class="muted" style="margin:0 0 8px" id="sparerule"></p>
+<table><thead><tr><th>aircraft</th><th>type</th><th>where it stands</th><th>state</th><th>days left of its check</th><th>a spare again on day</th></tr></thead><tbody id="spares"></tbody></table>
+<p class="muted" style="margin:8px 0 0" id="weekline"></p></section>
+
 <section><h2>Add an event to the day</h2>
 <p class="muted" style="margin:0 0 8px">Every operations centre it touches sees it as it would a forecast. One event per visitor per half-minute.</p>
 <div class="form">
@@ -215,12 +220,32 @@ function drawChecks(v) {
   rows($("checks"), due, (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, a.at); cell(tr, a.days_since_check); cell(tr, a.due, a.overdue || a.days_left === 0 ? "bad" : ""); cell(tr, a.swap || "", "wrap"); });
   if (!due.length) { const tr = document.createElement("tr"); cell(tr, "the day gives a check to each aircraft that is due").colSpan = 6; $("checks").appendChild(tr); }
 }
+// The aircraft out of the lines are the spares at the hub and the
+// aircraft in a heavy check.
+function drawSpares(v) {
+  const list = v.spares || [];
+  $("sparesn").textContent = "· " + (v.spares_free || 0) + " spares free, " + (v.heavy_checks || 0) + " in a heavy check";
+  $("sparerule").textContent = "The schedule keeps these aircraft out of its lines. A spare stands at the hub, and the desk gives it to a flight of its type whose aircraft goes technical there: the flight keeps its cabin. A heavy check takes " + (v.heavy_days || 0) + " days, and the aircraft does not fly. A spare has no line, and the levers swap and ferry do not take it.";
+  rows($("spares"), list, (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, a.at); cell(tr, a.state + (a.flight ? ": " + a.flight : "")); cell(tr, a.days_left || ""); cell(tr, a.back_on_day || ""); });
+  if (!list.length) { const tr = document.createElement("tr"); cell(tr, "the schedule keeps no aircraft of this carrier out of its lines").colSpan = 6; $("spares").appendChild(tr); }
+}
+// The day of the week, and the flights of each day of the week.
+async function week() {
+  const r = await fetch("/carrier/" + CODE + "/schedule"); if (!r.ok) return;
+  const v = await r.json();
+  const days = (v.week || []).map(d => d.day + " " + d.flights).join(", ");
+  $("weekline").textContent = v.calendar
+    ? "The day is a " + v.weekday + ", " + v.date + ": " + v.flying_today + " flights fly and " + v.off_today + " are off. Travellers against an ordinary day: " + (v.demand ? v.demand.business + " on business and " + v.demand.leisure + " on leisure, a " + v.demand.kind_of_day + " day. " : "") + "Flights by the day of the week: " + days + "."
+    : "This world flies each flight on each day. Flights by the day of the week: " + days + ".";
+}
 async function fleet() {
   const r = await fetch("/carrier/" + CODE + "/aircraft"); if (!r.ok) return;
   const v = await r.json();
   aircraft = v.fleet || [];
   drawFleet();
   drawChecks(v);
+  drawSpares(v);
+  week();
 }
 
 async function state() {
