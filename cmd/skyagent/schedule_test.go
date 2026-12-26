@@ -38,6 +38,9 @@ func TestTheToolsOfTheSchedule(t *testing.T) {
 			w.Write([]byte(`{"carrier":"UA","clock":"1200","out_of_place":[],"stranded":0,"ferries":[],"morning":[],"checks":[],"stations":["ORD"],"check_days":4,"check_hours":6,
 				"spares":[{"tail":"SUA001","type":"738","seats":160,"at":"ORD","state":"spare"},{"tail":"SUA002","type":"738","seats":160,"at":"ORD","state":"heavy check","days_left":9,"back_on_day":40}],
 				"spares_free":1,"heavy_checks":1,"heavy_days":21}`)) //nolint:errcheck
+		case strings.HasSuffix(r.URL.Path, "/growth"):
+			w.Write([]byte(`{"service":{"carrier":"UA","from":"ORD","to":"SNA","type":"738","daily":12,"fits":9,"night_room_min":60,
+				"night_rules":["SNA has no take-off from 2200 to 0700, by its own clock."]},"market":{},"projection":{"notes":[]}}`)) //nolint:errcheck
 		case strings.HasSuffix(r.URL.Path, "/state"):
 			w.Write([]byte(`{"carrier":"UA","pos":600,"flights":[
 				{"flight":"UA0001","from":"ORD","to":"BOS","std":"1030","status":"scheduled"},
@@ -86,12 +89,23 @@ func TestTheToolsOfTheSchedule(t *testing.T) {
 	if !strings.Contains(answer, `"off":1`) || strings.Contains(answer, "UA0003") || !strings.Contains(answer, "UA0001") {
 		t.Errorf("the state counts 1 flight off and lists the other: %s", answer)
 	}
+	// What the night rules leave room for, before an order.
+	call("growth", map[string]any{"from": "ORD", "to": "SNA", "type": "738", "daily": 12})
+	if got := asked[len(asked)-1]; got != "GET /carrier/UA/growth?from=ORD&to=SNA&type=738&daily=12" {
+		t.Errorf("the world was asked %s", got)
+	}
+	for _, want := range []string{`"fits":9`, `"night_room_min":60`, `SNAhasnotake-offfrom2200to0700`} {
+		if !strings.Contains(answer, want) {
+			t.Errorf("the answer of growth does not have %s: %s", want, answer)
+		}
+	}
 	// Each tool's text says what the new fields are and what a model can do.
 	texts := tools
 	for tool, words := range map[string][]string{
 		"schedule": {"off_today", "kind_of_day", "kind grow", "13457", "do not change"},
 		"aircraft": {"heavy check", "days_left", "back_on_day", "spares_free", "answer spare"},
 		"flights":  {"status off", "1 for Monday to 7 for Sunday"},
+		"growth":   {"fits", "night_rules", "night_room_min", "is refused", "days (the digits 1 for Monday to 7 for Sunday)"},
 	} {
 		for _, w := range words {
 			if !strings.Contains(texts[tool], w) {
