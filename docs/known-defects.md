@@ -916,6 +916,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   an event. The recorded day with 5 carriers took about 16 to 17 GB with
   them, and about 14 to 15 GB without. `-coupons "the door"` writes 1
   time, and is the default for a world with its books in a database.
+- **Memory with the brands, the groups and the programmes.** The same
+  world took about 19 GB on 25 December 2026, with the coupons at each
+  step. Where the 2 GB more go is not measured.
+- **The groups of a day ask at 1 minute.** At midnight each group that
+  wants space on the flights of the next day asks, and each request has
+  the same deadline. United had 58 requests at 1 midnight of the
+  recorded day. A seat that holds pricing answers as many as it can
+  before the deadline, and the others take the desk's own answer.
 - **Departures before 03:00.** Their ground timetable starts the evening
   before. Midnight then purges the book and writes the new day's, in the
   middle of their check-in. 3,623 flights in `thanksgiving.json` leave

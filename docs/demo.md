@@ -135,8 +135,8 @@ Say these before they do. Each is in
   season.
 - A day's revenue is on the scorecard from 00:00, and its costs come as
   the flights fly. Read the profit when the day closes.
-- A day's margin is higher than an airline's year: 22 to 24 % for the 3
-  network carriers and 36 % for Southwest. This day is the busiest of
+- A day's margin is higher than an airline's year: 33 to 36 % for the 3
+  network carriers and 42 % for Southwest. This day is the busiest of
   the year, and each carrier pays for its staff and its overheads at a
   rate from Form 41 for 2019.
 - An airline on autopilot recovers a line by a simple rule: the fewest

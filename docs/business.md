@@ -94,6 +94,15 @@ network carriers and 1.9 cents for Southwest. Before this line a day of
 those carriers ended with margins of 43 to 48 %. With it the same day
 ends at 22 to 24 % for the 3 network carriers and 36 % for Southwest.
 
+Those figures are of a world with no brands, no groups and no frequent
+flyer programmes. With the 3 the same day ended at 33 to 36 % for the 3
+network carriers and 42 % for Southwest, on 25 December 2026: United
+33.4 %, American 34.9 %, Delta 35.9 %, Southwest 42.2 %. The costs are
+the same. The revenue is more: the brands sell seats to travellers who
+did not buy, and the partners' revenue of a programme is 7 to 8 % of a
+carrier's revenue. The rate for staff and overheads was set before
+these revenues were in the world, and it is not set again.
+
 The year of the figures is 2019, as for the world's other Form 41
 figures, and the fares are of a later year. A recorded day's margin is
 therefore higher than the airline's own.
@@ -774,7 +783,10 @@ lowest regular fare for an award seat.
   `partner_revenue` and `partner_deferred`.
 
 The 85 cents are the world's own. With the default award seats the cash
-is about 12 % of the revenue of a carrier's flights. Delta's report has
+is about 12 % of the revenue of a carrier's flights on the 4 carriers of
+the compiled world that the measure flies. On the recorded day it is
+about 15 % of the day's revenue for each of United, American, Delta and
+Southwest (14.7 to 15.3 %, on 25 December 2026). Delta's report has
 15.5 % of its passenger revenue, and American's has 12.5 %.
 
 ### Award seats
