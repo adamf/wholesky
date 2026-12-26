@@ -513,18 +513,39 @@ flies each day. Until 25 December 2026 each flight flew each day.
 
 - **The calendar.** A world sells and flies 1 date of the wire. Its day
   number still has a calendar date, from the date on which the world's
-  economy starts. With `skyd -calendar` the plan has that date, and each
-  new day moves it on by 1 day (`dayplan.Plan.Calendar`). The weather
-  and each flight's own delay stay of the date of the wire. The calendar
-  is off unless it is set, and each flight then flies each day:
-  [known-defects.md](known-defects.md#open-the-day-and-its-clock) lists
-  the parts of the world that do not pass over a flight that is off.
+  economy starts. With `skyd -calendar`, which is the default, the plan
+  has that date. The world gives the plan the date of its day number at
+  each midnight and at each start (`dayplan.Plan.RebuildOn`), so the 2
+  do not part. The weather and each flight's own delay stay of the date
+  of the wire.
 - **A flight that is off.** On a day that its days do not have, a flight
-  is off. It is in no line. It has no crew, no slot and no ground
-  timetable. The world's travellers are not offered it, and the day's
-  fill sells none of its seats. The board has it with the status `off`.
-  The scorecard and the plan's counts do not have it, and no
-  cancellation of it is announced.
+  is off. It is not a flight of the day, and it is not a cancellation.
+  It is in no line. It has no crew, no slot and no ground timetable. The
+  world's travellers are not offered it, and the day's fill sells none
+  of its seats. The carrier's own system has no cabins for it on that
+  date: a request for a seat gets `UN`, and the availability that the
+  carrier broadcasts says that each of its classes is closed. The board
+  has it with the status `off`. The scorecard, the plan's counts, the
+  operations centre, the revenue desk and the lobby do not have it. No
+  cancellation of it is announced, and a lever that names it is refused
+  with its days.
+- **The flights of today, and the timetable.** The schedule has the
+  flights of each day of the week. The world's code does not read it:
+  it asks for the flights of today (`Sim.flying`) or for the timetable
+  of the week (`Sim.timetable`) by name, and a test holds that. A
+  carrier's own systems get the calendar from the world
+  (`host.Options.DayOfWeek`) and ask in the same 2 ways. Until 26
+  December 2026 each of 59 places read the schedule, and 23 of them
+  took a flight that was off as a flight of the day.
+- **The evening before.** A flight that leaves in the first hours of a
+  day has its name list and its counter on the evening before. Those
+  steps are of the flight of the next day: they run when the schedule
+  has the flight on the next day. A passenger connects off an arrival of
+  its day, and an arrival after midnight left the day before.
+- **A figure of no 1 day.** The plan of a carrier's costs, the revenue
+  of a year that its book opens with, and the flights a day of a
+  carrier in a market are of the average day of the week. A flight on 5
+  days of 7 is 5 sevenths of a flight a day.
 - **A passenger who is moved to the next day** is moved only to a flight
   that the schedule has on the next day.
 - **The lines of a day.** The lines, the duties, the crews that change

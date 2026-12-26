@@ -58,6 +58,14 @@ aircraft that an airline keeps out of its lines, and the days of the
 week and the months. Its items are at the end of the fixed list, with a
 fault of the compiler that the work found.
 
+A ninth pass on 26 December 2026 was the flight that is off. A world
+with the calendar was flown through a midnight, and each loop over the
+schedule was read: 23 places took a flight that is off as a flight of
+the day. The owner asked for each to be fixed, and for 1 way that makes
+the next loop right. The parts that the first reading left out were
+then read whole. The items are at the end of the fixed list, and what
+is still open is under "Open: the day and its clock".
+
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
 
@@ -921,35 +929,87 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   and on Aegean Airlines: 1 cancelled flight of 209 seats had 208
   accounted for. The carrier now reads the party too.
 
+- **A flight that was off was announced as a cancellation at midnight.**
+  A flight that the schedule does not have on a day has the fate of a
+  cancelled flight in the plan, so that nothing flies it. At the end of
+  each day the loop announces each flight that the plan holds cancelled
+  and that nobody was told of, and it announced each such flight. On 26
+  December 2026, on a world of 4 countries, Lufthansa's tape had 24
+  incidents "cancelled: not flown on a Tuesday" at 00:12, each with an
+  ASM CNL to the distribution systems, a cancellation at departure
+  control and a cancelled flight plan. The last call now has the
+  flights of today, and the plan says that it holds no cancellation of
+  a flight that is off, whoever asks. A test flies a world of 1,501
+  flights, 220 of them off, through a midnight by the day's own loop.
+- **A flight that was off was a flight of the day in 22 more places.**
+  The schedule has the flights of each day of the week, and 59 places
+  of the world read it. Each had to pass over a flight that was off,
+  and these did not.
+  - The airport took such a flight as the flight that a connecting
+    party came in on, and counted the party as a missed connection with
+    its compensation. It checked a passenger through to such a flight,
+    and rushed the bags that a flight left behind on one.
+  - The next flight over a pair, which sets what a denied boarding or a
+    missed connection costs, could be such a flight.
+  - A joint venture shared its pool by seats that had such flights in
+    them. The operations centre's model thinned them first, costed each
+    as a cancelled flight in each play, and gave them the technical
+    faults.
+  - The revenue desk's lists, markets, trials and trips, the groups
+    that ask for tomorrow, the distribution systems' list of other
+    flights for tomorrow, the weather's count of arrivals, the
+    turnaround view, the lobby and the front door had such flights.
+  - The plan of a carrier's costs, the cash that its book opens with and
+    the flights a day in a market had each flight of the week as a
+    flight of each day.
+  - The carrier's own system had the classes of such a flight open, and
+    said so to the distribution systems. A request for a seat now gets
+    `UN`, and the broadcast says that each class is closed.
+  - The levers of revenue management, of the aircraft and the crews, of
+    the passengers and of the slots were tried before the refusal. Each
+    lever now refuses such a flight with its days.
+  - A traveller could want a trip that only such flights make, and the
+    way home of a round trip could be such a flight.
+
+  The world's code now asks for the flights of today or for the
+  timetable by name, and a carrier's systems get the calendar from the
+  world and ask in the same way. A test in each of the 2 packages holds
+  that only 1 file reads the schedule. See
+  [noc.md](noc.md#the-days-of-the-week).
+- **The steps of the evening before were of today's flight.** A flight
+  that leaves before 0300 has its name list, its counter and its slot
+  on the evening before. The loop decided by today's day of the week. A
+  flight that flies today and is off tomorrow had a name list and an
+  open check-in for a flight that does not fly, and nothing closed the
+  airport's record. A flight that is off today and flies tomorrow had
+  no name list and no counter. The steps before midnight are now of
+  tomorrow's flight. A world that starts in the first hours of a day
+  has in the air the flights that the schedule had the day before.
+- **The plan counted the days by itself.** The plan took the date of
+  the world's day at the start and moved it on at each midnight. A
+  world that started again after a midnight that was not in its books
+  flew 1 day of the week ahead of the date of its exports and its fares
+  from then on, and the next start of that kind made it 2. A day that
+  was saved with the calendar went back on a world with none, which
+  then flew by the calendar with the option not set. The world now
+  gives the plan the date of its day number at each midnight and at
+  each start. A saved day continues in a world whose day has the same
+  date, and the day is built from the schedule when it does not.
+- **An aircraft that rested out of place was at home the next
+  morning.** A day works the lines that have a leg on it. An aircraft
+  whose line had no leg was not in the day's list of where each
+  aircraft is left, and began the next day where its line begins. It
+  now begins there where the day before began with it. The plan also
+  worked a ferry for a leg that is off: it left after the aircraft's
+  last leg, and the day left the aircraft at the other airport.
+- **A world kept the books of another day of the week.** The books are
+  of the date of the wire, which each day has. A world that found full
+  books at its start kept them. With the calendar they are of 1 day of
+  the week. The world now keeps them when it continues a saved day, and
+  writes them again when it does not.
+
 ## Open: the day and its clock
 
-- **The calendar is off unless it is set, because a flight that is off
-  is still a flight of the day in parts of the world.** With `skyd
-  -calendar` a flight does not fly on a day that its days do not have.
-  On 26 December 2026 each loop over the schedule was read, and a world
-  was flown through a midnight. These parts do not pass over such a
-  flight:
-  - At midnight the world announces each as a cancellation. The tape has
-    an incident, and the distribution systems, the airport and air
-    traffic control get the messages of a cancellation. Lufthansa's 24
-    flights that were off on a Tuesday were each announced.
-  - The airport's model of a connection can take such a flight as the
-    flight that a party came in on, or goes on with. The party is then
-    counted as a missed connection, and the carrier is charged for it.
-    Bags that were left behind can be sent on such a flight.
-  - The next flight over a pair of airports, which sets what a denied
-    boarding or a missed connection costs, can be such a flight.
-  - The pool of a joint venture, the operations centre's projection and
-    its thinning of a schedule, the revenue management desk's lists and
-    trials, the groups that ask for tomorrow, the overheads of a seat
-    kilometre and the lobby's count of flights count such a flight.
-  - A world that has joined this one, and a booking that is made by
-    hand, can sell a seat on such a flight.
-  - A lever of revenue management, a ferry and an injected technical
-    fault are not refused for such a flight.
-
-  A world with no calendar flies each flight each day, and has none of
-  this.
 - **The tables of 14 days that were made before 25 December 2026 are of
   an older compile.** The owner's `world.json` was compiled on 1
   September 2026 with the default arguments. The compiler changed on 18
@@ -982,28 +1042,58 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   -ssim` and the start pack of a carrier write each flight as a flight
   of the 1 date of the file, and a schedule that is read from a file has
   each flight on each day.
-- **A flight that is off can be booked by hand.** The world's travellers
-  are not offered a flight on a day on which it does not fly, and the
-  fill sells none of its seats. The carrier's own system still has its
-  classes open on the date of the wire, which is the same date on each
-  day.
 - **The travellers of a day are those of the United States in 2025.**
   The factors of the days of the week and of the months are from 1
   count of 1 country, for each market of the world. The factors of
   business travel are the world's numbers. The day's own travellers have
   the mix of the date and the count of each day.
-- **A trial of the revenue desk sells each of its days as a day of the
-  kind of today.** The days that an arm learns from are not of the days
-  of the week that follow.
+- **A trial of the revenue desk sells each of its days as a day like
+  today.** Each day of a trial has the flights of today and the
+  travellers of today. The days that an arm learns from are not of the
+  days of the week that follow.
+- **The crews' duties of a day are cut from the legs of that day.** The
+  roster has the crews of the lines of the week. Where a line has a
+  rotation that is off in its middle, the day's duties are cut at other
+  places than the roster's, and a duty can begin at an airport where the
+  roster has no crew: the flight is cancelled for crew. In a test world
+  of 16 aircraft, each with a rotation that is off on a Tuesday between
+  2 that fly, 8 flights of the Tuesday were cancelled so. The compiler
+  keeps the rotations of some days on aircraft of their own, so a
+  compiled world has no such line, and the 14 days show no more
+  cancellations for crew on a Tuesday or a Saturday. A schedule that is
+  made by hand can have one.
+- **An aircraft that rests out of place is not ferried on its day of
+  rest.** The plan works a ferry with the legs of an aircraft's line,
+  and an aircraft with no leg on a day has no line: the `ferry` lever
+  refuses it, and the desk's list of the aircraft that the day leaves
+  out of place does not have it. It stays where it is, and the desk of
+  the next day ferries it or its first leg has no aircraft.
+- **The fare rules of a stay are of the date of the wire.** A fare that
+  wants a Saturday night reads the dates of the booking, and the world
+  sells 1 date of the wire on each day. The way home of a round trip is
+  a flight of the day of the return by the calendar.
+- **A joined world has its own calendar.** This world does not know the
+  day of a world that has joined it. Its travellers are offered each
+  flight of the other world's week, and a traveller of the other world
+  who asks for a seat on a flight of this world that is off today is
+  refused by the carrier's system.
+- **A run and a recording do not say their days of the week.** The
+  standings of a run are the mean of its days, which are different days
+  of the week, and a comparison with the days before a run can be of
+  other days. A recording has the minute of the day and no date.
+- **A carrier's rate for staff and overheads is set 1 time.** A world
+  whose state file has a rate from before 26 December 2026 keeps it. It
+  was worked out with each flight of the week as a flight of each day.
 - **A carrier's gates are counted from the lines of the day.** On a
   Tuesday and a Saturday a carrier has fewer lines, and can have a gate
   fewer than on the other days.
-- **On a world of several machines each machine has the calendar of its
-  own start.** The date of a machine's first day is the date of its
-  start, and each of its midnights moves the date on by 1 day. A region
-  does not take the date from the core. A region whose economy is given
-  another start than the core's flies another day of the week. Not
-  tried on 2 machines.
+- **The calendar is for a world on 1 machine.** A machine's plan has
+  the date of the machine's own day number, and takes it at each of its
+  own midnights. A region whose economy is given another start than the
+  core's flies another day of the week. A machine that only sells has
+  no midnight: its plan stays on the day of the week of its start, and
+  its travellers are offered the flights of that day. `skyd` says so in
+  its log when `-calendar` is set with a role. Not tried on 2 machines.
 - **A night rule can put a flight out of the airports' order.** The
   airports work the flights in the order of time. Where the desk cancels
   a flight for a night rule, another flight can then have an earlier
