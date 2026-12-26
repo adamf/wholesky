@@ -11,9 +11,12 @@ import (
 	"time"
 
 	"github.com/adamf/jetway/pkg/gateway"
+	"github.com/adamf/jetway/pkg/irops"
+	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/jetway/pkg/store"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/distribution"
 	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/host"
@@ -261,6 +264,9 @@ func TestAnAgencyTellsItsCustomerOfACancelledFlight(t *testing.T) {
 		agencyBooks(ctx, t, s, agent, "SIX", dead, "", "", false),
 	}
 	kinds := []string{market.OTA, market.TMC, market.Agency, market.OTA, market.TMC, market.Agency}
+	// A seventh booking is of no agency of the world: nobody tells its
+	// customer, and it is not among the 6.
+	agencyBooks(ctx, t, s, distribution.Agency{Code: "wholesky", Name: "nobody"}, "SEVEN", by["BA0100"], "", "", false)
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
 		t.Fatal(err)
 	}
@@ -279,6 +285,10 @@ func TestAnAgencyTellsItsCustomerOfACancelledFlight(t *testing.T) {
 		}
 		if want := 240 + agencyMinutes(kinds[i], hb.Locator); hb.TellsAt != want || hb.AirportAt < 430 || hb.AirportAt > 554 {
 			t.Errorf("the agency of booking %d tells at minute %d, and the party is at the airport at %d: want %d, and from 430 to 554", i+1, hb.TellsAt, hb.AirportAt, want)
+		}
+		surname := []string{"ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX"}[i]
+		if want := ba.CounterMinute(hb.own, surname, "Y", dead, s.BookingDate); hb.AirportAt != want {
+			t.Errorf("the party of booking %d is at the airport at minute %d, want the %d of the counter's draw", i+1, hb.AirportAt, want)
 		}
 	}
 	// What the carrier told by itself.
@@ -451,8 +461,43 @@ func TestTheMoneyBackAndAnotherFlightThroughAnAgency(t *testing.T) {
 	if got := s.Ledger.Total(); got != ledger {
 		t.Errorf("the ledger has %d cents after the money came back, want the %d that it had", got, ledger)
 	}
-	if sc := w.scoreAt("BA", 240); sc.Costs["refunds"] != fares/2 {
-		t.Errorf("the refunds are %d cents, want the fare of the first passenger, %d", sc.Costs["refunds"], fares/2)
+	// A third customer asks for another flight, and the ways are narrowed to
+	// none: the booking keeps what it holds, and the task is worked.
+	third := agencyBooks(ctx, t, s, ota, "THIRD", by["BA0098"], "", "", false)
+	rec3, _ := s.GDSStore.GetPNR(ctx, third)
+	c := &HeldBooking{Locator: third, Agency: ota.Code, g: s.GDSes[0], f: by["BA0098"]}
+	none := func(irops.Router) irops.Router {
+		return irops.RouterFunc(func(context.Context, irops.Trip) ([]irops.Routing, error) { return nil, nil })
+	}
+	if out := s.another(ctx, c, rec3.Segments[0].Ref, none); out != nil {
+		t.Errorf("with no way to go the third customer has %+v", out)
+	}
+	if got, tasks := gdsHolds(ctx, t, s, third); got != "BA0098 HK" || tasks != 0 {
+		t.Errorf("the third booking holds %q with %d tasks, want BA0098 as HK and no task", got, tasks)
+	}
+	// A fourth booking is on BA0602 at 21:40, the last flight from XBB to XCC.
+	// BA cancels it, and the engine finds no flight. The agency tells its
+	// customer so: the passenger is left, and has the fare back in full.
+	fourth := agencyBooks(ctx, t, s, ota, "FOURTH", by["BA0602"], "", "", false)
+	last := by["BA0602"]
+	fare := s.legRevenue(last)
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0602", Board: "XBB", Reason: "aircraft unserviceable"}); err != nil {
+		t.Fatal(err)
+	}
+	d := heldBy(t, s, fourth, heldCancelled)
+	passEnds(t, ba, last, 1)
+	time.Sleep(600 * time.Millisecond)
+	s.agenciesAt(ctx, d.TellsAt)
+	s.agencies.wg.Wait()
+	if got, _ := gdsHolds(ctx, t, s, fourth); !d.Told || !d.Left || d.Answer != "" || d.Refunded || got != "BA0602 UN" {
+		t.Errorf("the fourth booking is %+v and holds %q\nwant it told, left with no flight, and BA0602 as UN", *d, got)
+	}
+	if refunds, _ := s.cancelledRefunds(last); fare == 0 || refunds != fare {
+		t.Errorf("the refunds of BA0602 are %d cents, want the fare of its 1 passenger, %d", refunds, fare)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if sc := w.scoreAt("BA", 240); sc.Costs["refunds"] != fares/2+fare {
+		t.Errorf("the refunds are %d cents, want the fare of the first passenger and that of the passenger of BA0602, %d", sc.Costs["refunds"], fares/2+fare)
 	}
 }
 
@@ -523,13 +568,38 @@ func TestAnAgencyTellsItsCustomerOfNewTimes(t *testing.T) {
 	fullTomorrow(s)
 	w := seatWorld{s}
 	ota := agencyOfKind(t, s, market.OTA)
-	short := agencyBooks(ctx, t, s, ota, "SHORT", by["BA0200"], "", "", false)
+	short := agencyBooks(ctx, t, s, ota, "SHORT", by["BA0200"], "short@example.com", "", false)
 	long := agencyBooks(ctx, t, s, ota, "LONG", by["BA0102"], "", "", false)
-	for flight, minutes := range map[string]int{"BA0200": 60, "BA0102": 200} {
-		if _, err := w.Act(ctx, "BA", airline.Action{Kind: "retime", Flight: flight, Board: "XAA", Minutes: minutes}); err != nil {
+	gone := agencyBooks(ctx, t, s, ota, "GONE", by["BA0304"], "", "", false)
+	back := agencyBooks(ctx, t, s, ota, "BACK", by["BA0202"], "", "", false)
+	for _, c := range []struct {
+		flight, board string
+		minutes       int
+	}{{"BA0200", "XAA", 60}, {"BA0102", "XAA", 200}, {"BA0304", "XHB", 60}, {"BA0202", "XAA", 200}} {
+		if _, err := w.Act(ctx, "BA", airline.Action{Kind: "retime", Flight: c.flight, Board: c.board, Minutes: c.minutes}); err != nil {
 			t.Fatal(err)
 		}
 	}
+	// The customer on BA0202 asks for the money back for the delay, made
+	// here by hand: the fare of the flight's 1 passenger is on the line
+	// of refunds.
+	y := heldBy(t, s, back, heldRetimed)
+	fareBack := s.legRevenue(by["BA0202"])
+	s.refund(ctx, y, []int{y.ref}, "the flight is delayed, and the passenger asked for the money back")
+	s.agencies.mu.Lock()
+	y.done, y.Told, y.ToldBy, y.Refunded, y.Answer = true, true, toldByAgency, true, host.AnswerRefund
+	s.agencies.mu.Unlock()
+	time.Sleep(300 * time.Millisecond)
+	if sc := w.scoreAt("BA", 240); fareBack == 0 || sc.Costs["refunds"] != fareBack {
+		t.Errorf("the refunds are %d cents, want the fare of the passenger of BA0202, %d", sc.Costs["refunds"], fareBack)
+	}
+	// BA0304 is cancelled after its new times: the agency has no answer to
+	// take for the new times, and the segment is the cancellation's.
+	x := heldBy(t, s, gone, heldRetimed)
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0304", Board: "XHB", Reason: "aircraft unserviceable"}); err != nil {
+		t.Fatal(err)
+	}
+	heldBy(t, s, gone, heldCancelled)
 	a, b := heldBy(t, s, short, heldRetimed), heldBy(t, s, long, heldRetimed)
 	for wait := time.Now().Add(20 * time.Second); ; time.Sleep(25 * time.Millisecond) {
 		x, _ := gdsHolds(ctx, t, s, short)
@@ -543,8 +613,11 @@ func TestAnAgencyTellsItsCustomerOfNewTimes(t *testing.T) {
 	}
 	s.agenciesAt(ctx, 255)
 	s.agencies.wg.Wait()
-	if got, tasks := gdsHolds(ctx, t, s, short); got != "BA0200 HK" || tasks != 0 || !a.Told || a.ToldBy != toldByAgency || a.Answer != "" || a.Refunded {
-		t.Errorf("the booking of the short delay holds %q with %d tasks, and is %+v\nwant BA0200 as HK, no task, told by the agency, and no answer", got, tasks, *a)
+	if got, tasks := gdsHolds(ctx, t, s, short); got != "BA0200 HK" || tasks != 0 || !a.Told || a.ToldBy != toldByCarrier || a.AfterMin != 0 || a.Answer != "" || a.Refunded {
+		t.Errorf("the booking of the short delay holds %q with %d tasks, and is %+v\nwant BA0200 as HK, no task, told by the carrier's own notice of the new times, and no answer", got, tasks, *a)
+	}
+	if got, _ := gdsHolds(ctx, t, s, gone); !x.Told || x.Answer != "" || x.Refunded || got != "BA0304 UN" {
+		t.Errorf("the booking of the flight that was then cancelled holds %q, and its new times are %+v\nwant BA0304 as UN, and no answer to the new times", got, *x)
 	}
 	got, tasks := gdsHolds(ctx, t, s, long)
 	switch want := host.DelayAnswerOf(long, false); want {
@@ -561,7 +634,200 @@ func TestAnAgencyTellsItsCustomerOfNewTimes(t *testing.T) {
 			t.Errorf("the customer of the long delay accepted: %+v, and the booking holds %q with %d tasks", *b, got, tasks)
 		}
 	}
-	if v := s.heldOf("BA", nil, false); v.Bookings != 2 || v.Told != 2 || counts(v.By) != "agency=2" {
-		t.Errorf("the view: %+v\nwant 2 bookings, each told by its agency", v)
+	if v := s.heldOf("BA", nil, false); v.Bookings != 5 || v.Told != 5 || counts(v.By) != "agency=4 carrier=1" {
+		t.Errorf("the view: %+v\nwant 5 tasks of 4 bookings, each told: 4 by the agency and 1 by the carrier", v)
+	}
+}
+
+// Who told a party first, with each boundary. The agency tells at minute
+// 300 and the party is at the airport at 400: the agency is first. With
+// the airport at 299 the party finds out there, and at 300 the agency is
+// not later. The carrier's own notice is first when it is no later than
+// both: at 300 it is, and at 301 the agency was first.
+func TestWhoToldAPartyFirst(t *testing.T) {
+	for _, c := range []struct {
+		tells, airport, word int
+		heard                bool
+		at                   int
+		by                   string
+	}{
+		{300, 400, 0, false, 300, toldByAgency},
+		{300, 299, 0, false, 299, toldAtAirport},
+		{300, 300, 0, false, 300, toldByAgency},
+		{300, 400, 240, true, 240, toldByCarrier},
+		{300, 400, 300, true, 300, toldByCarrier},
+		{300, 400, 301, true, 300, toldByAgency},
+		{300, 250, 250, true, 250, toldByCarrier},
+		{300, 250, 251, true, 250, toldAtAirport},
+		{300, 400, 0, true, 0, toldByCarrier},
+	} {
+		if at, by := firstWord(c.tells, c.airport, c.word, c.heard); at != c.at || by != c.by {
+			t.Errorf("the agency at %d, the airport at %d, the carrier at %d (%v): told by %q at %d, want %q at %d", c.tells, c.airport, c.word, c.heard, by, at, c.by, c.at)
+		}
+	}
+}
+
+// The minute at which an agency's turn comes, and what the engine's other
+// flights do to the world's record, with no distribution system: the
+// booking's event is none that an agency answers.
+//
+//   - A is told by its agency at 300, and is at the airport at 400. At 299
+//     nobody has told it. At 300 the agency has, 60 minutes after the task.
+//   - B is at the airport at 450, before its agency's 500. At 449 it does
+//     not know, and at 450 it finds out there.
+//
+// The engine then has flights for C, which the agency had told that there
+// was none: 1 of them leaves on the next day. The record has the 2
+// segments, says tomorrow, and is the agency's to tell again.
+func TestTheMinuteOfAnAgencysTurn(t *testing.T) {
+	ctx := context.Background()
+	f := world.Flight{Carrier: "BA", Number: "0100", From: "XAA", To: "XBB"}
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	s := &Sim{BookingDate: day}
+	a := &HeldBooking{Locator: "A", Kind: market.OTA, Seats: 1, Event: "other", f: f, QueuedAt: 240, TellsAt: 300, AirportAt: 400}
+	b := &HeldBooking{Locator: "B", Kind: market.Agency, Seats: 2, Event: "other", f: f, QueuedAt: 240, TellsAt: 500, AirportAt: 450}
+	c := &HeldBooking{Locator: "C", Kind: market.TMC, Seats: 1, Event: heldCancelled, f: f, pnrID: "P3", ref: 1, QueuedAt: 240, TellsAt: 260, AirportAt: 450, done: true, Told: true, Left: true}
+	s.agencies.held = map[string]*HeldBooking{"a": a, "b": b, heldKey("1G", "P3", 1, heldCancelled): c}
+	s.agencies.order = []string{"a", "b", heldKey("1G", "P3", 1, heldCancelled)}
+	turn := func(minute int) {
+		s.agenciesAt(ctx, minute)
+		s.agencies.wg.Wait()
+	}
+	turn(299)
+	if a.Told || b.Told {
+		t.Fatalf("at minute 299 A is told %v and B %v, want neither", a.Told, b.Told)
+	}
+	turn(300)
+	if !a.Told || a.ToldBy != toldByAgency || a.ToldAt != 300 || a.AfterMin != 60 || b.Told {
+		t.Errorf("at minute 300 A is %+v and B is told %v\nwant A told by its agency after 60 minutes, and B not told", *a, b.Told)
+	}
+	turn(449)
+	if b.Told {
+		t.Error("at minute 449 B is told, and it is at the airport at 450")
+	}
+	turn(450)
+	if !b.Told || b.ToldBy != toldAtAirport || b.ToldAt != 450 || b.AfterMin != 210 {
+		t.Errorf("at minute 450 B is %+v\nwant it told at the airport after 210 minutes", *b)
+	}
+	s.agencyMoved(ctx, &GDSNode{Designator: "1G"}, &store.QueueItem{PNRID: "P3", SegmentRef: 1}, irops.Outcome{Kind: kindOwn + tomorrow, Legs: []string{"BA0102 27NOV XAA-XBB"},
+		Held: []pnr.Segment{{Ref: 4, WireDate: "26NOV"}, {Ref: 5, WireDate: "27NOV"}}})
+	if !c.moved || !c.tomorrow || len(c.refs) != 2 || c.refs[1] != 5 || c.Way != kindOwn+tomorrow || c.Left || c.done {
+		t.Errorf("after the engine found flights C is %+v, moved %v, tomorrow %v, with the segments %v\nwant it moved to 2 segments, 1 of tomorrow, not left, and to tell again", *c, c.moved, c.tomorrow, c.refs)
+	}
+	today := &HeldBooking{Locator: "D", Event: heldCancelled, f: f, pnrID: "P4", ref: 1}
+	s.agencies.held[heldKey("1G", "P4", 1, heldCancelled)] = today
+	s.agencyMoved(ctx, &GDSNode{Designator: "1G"}, &store.QueueItem{PNRID: "P4", SegmentRef: 1}, irops.Outcome{Kind: kindOwn, Held: []pnr.Segment{{Ref: 2, WireDate: "26NOV"}}})
+	if !today.moved || today.tomorrow {
+		t.Errorf("a booking with a flight of today is moved %v, tomorrow %v: want moved, and not tomorrow", today.moved, today.tomorrow)
+	}
+}
+
+// An agency's customer who misses the flight onward is not asked about a
+// delay, and another flight for a delay lands sooner, by the day's times.
+// The world is that of the routings. BA0200 lands at the hub at 11:30,
+// minute 690, and BA0302 leaves it at 11:55, minute 715.
+//
+//   - With BA0200 late by the minutes that are left after the station's
+//     connecting time, the customer makes BA0302. With 1 minute more it
+//     does not.
+//   - BA0302 itself 30 minutes late takes 30 minutes more.
+//   - A flight from another airport, and a cancelled seat, are no flight
+//     onward.
+//
+// BA0102 lands at 13:40, minute 820: it lands before minute 821 and not
+// before 820. 10 minutes late, it lands before 831 and not before 830. A
+// flight of tomorrow, a flight that the world does not have, and no flight
+// do not land sooner.
+func TestAnAgencysCustomerAndTheDaysTimes(t *testing.T) {
+	s, _, by := rerouteWorld(t)
+	first, onward := by["BA0200"], by["BA0302"]
+	room := onward.DepMin - first.ArrMin - s.connectTime(first, onward)
+	if room < 0 {
+		t.Fatalf("the world's connection has %d minutes over the station's time", room)
+	}
+	wire := strings.ToUpper(s.BookingDate.Format("02Jan"))
+	seg := func(ref int, f world.Flight, status string) pnr.Segment {
+		return pnr.Segment{Ref: ref, Type: pnr.SegmentAir, Carrier: f.Carrier, FlightNum: f.Number, Board: f.From, Off: f.To, WireDate: wire, Status: status}
+	}
+	late := func(f world.Flight, dep, arr int) {
+		s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.DepDelay, pf.ArrDelay = false, dep, arr })
+	}
+	rec := &pnr.PNR{Segments: []pnr.Segment{seg(1, first, "HK"), seg(2, onward, "HK")}}
+	for _, c := range []struct {
+		name            string
+		delay, onwardBy int
+		want            bool
+	}{{"made by 0 minutes", room, 0, false}, {"missed by 1 minute", room + 1, 0, true}, {"the flight onward is late too", room + 30, 30, false}, {"and that is not enough", room + 31, 30, true}} {
+		late(first, c.delay, c.delay)
+		late(onward, c.onwardBy, c.onwardBy)
+		if got := s.missesOnward(rec, 1, first); got != c.want {
+			t.Errorf("%s: misses %v, want %v", c.name, got, c.want)
+		}
+	}
+	late(first, 600, 600)
+	late(onward, 0, 0)
+	for name, other := range map[string]pnr.Segment{"a flight from another airport": seg(2, by["BA0102"], "HK"), "a cancelled seat": seg(2, onward, "XX")} {
+		if s.missesOnward(&pnr.PNR{Segments: []pnr.Segment{seg(1, first, "HK"), other}}, 1, first) {
+			t.Errorf("%s is taken for a flight onward", name)
+		}
+	}
+	way := func(f world.Flight, on time.Time) irops.Routing {
+		return irops.Routing{Legs: []irops.Candidate{{Carrier: f.Carrier, FlightNum: f.Number, Board: f.From, Off: f.To, Depart: on}}}
+	}
+	next := by["BA0102"]
+	late(next, 0, 0)
+	if !s.landsBefore(way(next, s.BookingDate), 821) || s.landsBefore(way(next, s.BookingDate), 820) {
+		t.Error("BA0102 lands at minute 820: want it before 821, and not before 820")
+	}
+	late(next, 10, 10)
+	if !s.landsBefore(way(next, s.BookingDate), 831) || s.landsBefore(way(next, s.BookingDate), 830) {
+		t.Error("BA0102 10 minutes late lands at minute 830: want it before 831, and not before 830")
+	}
+	if s.landsBefore(way(next, s.BookingDate.AddDate(0, 0, 1)), 2000) || s.landsBefore(irops.Routing{}, 2000) ||
+		s.landsBefore(way(world.Flight{Carrier: "ZZ", Number: "0001", From: "XAA"}, s.BookingDate), 2000) {
+		t.Error("a flight of tomorrow, no flight, or a flight that the world does not have lands sooner")
+	}
+}
+
+// A flight that is put back before the distribution system has moved an
+// agency's booking keeps the booking. The world is at 04:00, and the
+// system's engine does not run in the time of the test. An online agency's
+// booking of 1 passenger is on BA0100. BA cancels the flight: the segment
+// is UN. BA puts the flight back: the segment is TK. The agency tells its
+// customer that the flight flies again and accepts: the segment is HK, no
+// task is left, and the passenger is not left with no flight.
+func TestAnAgencysBookingOfAFlightThatIsPutBack(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	defer cancel()
+	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
+	s.clock.Sync(time.Now(), 240, 0)
+	w := seatWorld{s}
+	loc := agencyBooks(ctx, t, s, agencyOfKind(t, s, market.OTA), "BACK", by["BA0100"], "", "", false)
+	holds := func(want string) {
+		t.Helper()
+		for wait := time.Now().Add(20 * time.Second); ; time.Sleep(25 * time.Millisecond) {
+			got, _ := gdsHolds(ctx, t, s, loc)
+			if got == want {
+				return
+			}
+			if time.Now().After(wait) {
+				t.Fatalf("the distribution system's booking holds %q, want %q", got, want)
+			}
+		}
+	}
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
+		t.Fatal(err)
+	}
+	hb := heldBy(t, s, loc, heldCancelled)
+	holds("BA0100 UN")
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "reinstate", Flight: "BA0100", Board: "XAA"}); err != nil {
+		t.Fatal(err)
+	}
+	holds("BA0100 TK")
+	s.agenciesAt(ctx, 420)
+	s.agencies.wg.Wait()
+	holds("BA0100 HK")
+	if _, tasks := gdsHolds(ctx, t, s, loc); tasks != 0 || !hb.Told || hb.Left || hb.Answer != "" || hb.Refunded {
+		t.Errorf("after the agency's turn the booking has %d tasks and is %+v\nwant no task, and the passenger told, with the flight", tasks, *hb)
 	}
 }

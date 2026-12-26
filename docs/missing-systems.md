@@ -384,10 +384,14 @@ passenger of a long delay answers too: the length is that of Regulation
 [run-a-carrier.md](run-a-carrier.md#the-passengers-are-told-and-they-answer)
 describes it. The world sends no e-mail and no text message. jetway hands
 each notice to a sink, and the world's sink counts it. These parts are not
-done: vouchers, and a refund of more than the leg. A distribution system sends no notice to the customers
-of its own bookings. The compensation of Regulation (EC) 261/2004 is on
-the scorecard, and it does not yet depend on when a passenger was told
-or on when the new flight arrives.
+done: vouchers, and a refund of more than the leg. A booking that an
+agency makes on the day is the distribution system's to hold. The system
+marks the segment, puts the booking on the agency's queue, and the agency
+tells its customer and accepts or asks for another flight (jetway
+`Gateway.AcceptSchedule`). The compensation of Regulation (EC) 261/2004
+on the scorecard follows the flights that each passenger is offered. A
+notice 2 weeks or 7 days before the departure is not built: each
+cancellation of the world is of the day itself.
 
 ## The network
 

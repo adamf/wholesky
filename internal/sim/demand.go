@@ -14,6 +14,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/distribution"
+	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/loyalty"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/world"
@@ -324,6 +325,15 @@ func (s *Sim) bookOffer(ctx context.Context, g *GDSNode, rng *rand.Rand, t marke
 		pax = append(pax, gateway.BookingPassenger{
 			Surname: surname, Given: fmt.Sprintf("PAX%d", p+1), Title: "MR",
 		})
+	}
+	// The contact for operations, by the channel that sells the booking,
+	// at the shares of the day's fill (fill/contacts.go). It is the
+	// booking's, so each passenger has it. The carrier has it with the
+	// sell, and can tell the passenger of a change itself. An order has no
+	// element for it.
+	email, mobile, refused := fill.ContactFor(sh.channel, "PAX", surname, fill.ContactNumber(surname+sh.codes[0][0]+sh.codes[0][1]))
+	for i := range pax {
+		pax[i].Email, pax[i].Mobile, pax[i].ContactRefused = email, mobile, refused
 	}
 	// A few travellers in every hundred need something at the airport --
 	// a wheelchair, an unaccompanied child, a medical case -- and the

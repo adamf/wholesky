@@ -1261,7 +1261,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **The agency that sold a booking is not told when the carrier moves
   it.** The carrier's own system moves the passenger and reissues the
   ticket. It sends no message to the agency that sold the booking
-  before the day. Traced.
+  before the day. Traced. A booking that an agency makes on the day is
+  the distribution system's to hold, and its agency is told: see
+  [run-a-carrier.md](run-a-carrier.md#the-bookings-that-a-distribution-system-holds).
+- **The agencies' record of a day is on 1 machine.** The bookings that
+  the agencies tell their customers of are on the machine that runs the
+  distribution system, in memory. A carrier on another machine reads
+  none, and a world that stops and starts again has none. In the code,
+  and not in a test on 2 machines.
+- **A seat that a distribution system finds on another carrier is not
+  charged.** The scorecard has the line `seats on other carriers` for the
+  passengers of the carrier's own book. A booking held elsewhere that
+  goes to another carrier costs the carrier nothing. Traced in the
+  code.
 - **A party is moved whole or stays.** A party of 4 does not take the 3
   seats of the next flight. No system divides a booking. Traced.
 - **The marketing carrier's copy of a codeshare booking is not moved.**

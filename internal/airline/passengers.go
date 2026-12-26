@@ -51,6 +51,8 @@ const passengersHTML = `<section class="wide" id="nssec"><h2>Passengers who did 
 <section class="wide" id="latesec" hidden><h2>Long delays: what the passengers answered <span id="laten" class="n muted"></span></h2>
 <div class="scroll"><table><thead><tr><th>flight</th><th>sector</th><th>STD</th><th title="the minutes by which the flight leaves late, as the carrier announced them">late by</th><th>in our own book</th><th title="passengers whose connection the delay breaks: they are not asked">connecting</th><th title="passengers whom a notice of the new times reached">told</th><th title="what the bookings answered: at once when they were told, and at the airport when they were not">answers</th><th title="passengers who were not told, and have not been to the airport yet">to answer</th><th title="passengers who asked for the money back: their fares are on the line refunds, and their seats are on sale again">money back</th><th title="passengers who asked for another flight and have one that lands sooner">another flight</th><th title="seats of the bookings that a distribution system holds">elsewhere</th></tr></thead><tbody id="late"></tbody></table></div>
 <div id="latelist" class="muted" style="margin-top:8px;font-size:11px"></div></section>
+<section class="wide" id="heldsec" hidden><h2>Bookings that a distribution system holds: who told the passengers <span id="heldn" class="n muted"></span></h2>
+<div class="scroll"><table><thead><tr><th>system</th><th>booking</th><th>flight</th><th>the change</th><th title="the kind of agency that made the booking: ota an online agency, tmc a travel management company, agency a travel agent">agency</th><th>seats</th><th title="the minute at which the task came on the agency's queue">on the queue</th><th title="who told the passengers first: the carrier, the agency, or nobody before the airport">told by</th><th title="minutes from the task on the queue to the first word">after</th><th title="what the passengers said through the agency">answer</th></tr></thead><tbody id="held"></tbody></table></div></section>
 `
 
 // passengersJS fills the list every 5 seconds. A click on a flight lists
@@ -64,7 +66,7 @@ async function pax(){
   const ns=d.no_shows||{};
   $("#nsn").textContent="· "+(ns.passengers||0)+" passengers in "+(ns.bookings||0)+" bookings · policy: "+(ns.policy||"");
   $("#nsline").innerHTML="A passenger who does not check in or does not come to the gate is a no-show when the flight leaves. Later flights cancelled for them: "+(ns.cancelled||0)+" · seats on our own flights back to sale: "+(ns.seats||0)+" · other carriers told: "+(ns.told||0)+" · fares kept: "+money(ns.kept||0)+" · fares paid back, on the line refunds: "+money(ns.refunded||0)+" · passengers whose booking another system holds: "+(ns.elsewhere||0)+" · their later flights: "+(ns.policies||[]).map(p=>"<button "+(p===ns.policy?"class='on' ":"")+(mine?"":"disabled title='take the seat to use the levers' ")+"onclick='paxNoShow(\""+p+"\")'>"+p+"</button>").join(" ");
-  late(d.delays||{});
+  late(d.delays||{}); heldElsewhere(d.distribution||{});
   const fl=d.flights||[]; $("#paxsec").hidden=!fl.length; if(!fl.length) return;
   $("#paxn").textContent="· "+d.moved+" of the "+d.seats+" passengers in our own book have another flight, "+d.left+" have none · tickets reissued for "+(d.reissued||0)+" bookings · policy: "+d.policy+(d.reinstated?" · "+d.reinstated+" flights put back":"");
   const how=b=>Object.entries(b||{}).sort((a,c)=>c[1]-a[1]).map(([k,v])=>v+" "+k).join(", ")||"—";
@@ -82,6 +84,13 @@ function late(v){
   const how=b=>Object.entries(b||{}).sort((a,c)=>c[1]-a[1]).map(([k,x])=>x+" "+k).join(", ")||"—";
   $("#laten").textContent="· "+(v.passengers||0)+" passengers in our own book on "+(v.flights||0)+" flights · "+(v.told||0)+" told · answers: "+how(v.answers)+" · "+(v.to_answer||0)+" answer at the airport · "+(v.refunded||0)+" asked for the money back: "+money(v.refund_asked||0)+" · "+(v.moved||0)+" have another flight";
   $("#late").innerHTML=dl.map(f=>"<tr><td><a href='#' onclick='lateShow(\""+f.flight+"\",\""+f.board+"\");return false'>"+f.flight+"</a></td><td>"+f.board+"–"+f.off+"</td><td>"+mmz(f.dep_min)+"</td><td>"+f.dep_delay+" min</td><td>"+f.seats+" in "+f.bookings+" bookings</td><td>"+(f.connecting||0)+"</td><td>"+(f.told||0)+"</td><td class='wrap'>"+(f.working?"working…":esc(how(f.answers)))+"</td><td>"+(f.to_answer||0)+"</td><td>"+(f.refunded||0)+"</td><td class='wrap'>"+(f.moved||0)+(f.moved?": "+esc(how(f.by_kind)):"")+"</td><td>"+(f.elsewhere||0)+"</td></tr>").join("");
+}
+function heldElsewhere(v){
+  const l=v.list||[]; $("#heldsec").hidden=!(v.bookings>0); if(!(v.bookings>0)) return;
+  const how=b=>Object.entries(b||{}).sort((a,c)=>c[1]-a[1]).map(([k,x])=>x+" "+k).join(", ")||"—";
+  const kinds=Object.entries(v.kinds||{}).map(([k,x])=>k+": "+x.told+" of "+x.passengers+" told after "+Math.round(x.after_min||0)+" min").join(" · ");
+  $("#heldn").textContent="· "+(v.passengers||0)+" passengers in "+(v.bookings||0)+" bookings · "+(v.told||0)+" told, by: "+how(v.by)+" · mean "+Math.round(v.after_min||0)+" min after the change · "+(v.to_tell||0)+" not told yet · answers: "+how(v.answers)+" · "+(v.refunded||0)+" with the money back · "+(v.left||0)+" with no flight · "+kinds;
+  $("#held").innerHTML=l.slice(0,200).map(b=>"<tr><td>"+esc(b.system)+"</td><td>"+esc(b.locator)+"</td><td>"+esc(b.flight)+" "+esc(b.board)+"–"+esc(b.off)+"</td><td>"+esc(b.event)+"</td><td>"+esc(b.kind)+"</td><td>"+b.seats+"</td><td>"+mmz(b.queued_at||0)+"</td><td>"+(b.told?esc(b.told_by)+" at "+mmz(b.told_at||0):"not yet: the agency at "+mmz(b.tells_at||0))+"</td><td>"+(b.told?(b.after_min||0)+" min":"")+"</td><td class='wrap'>"+esc(b.answer||(b.left?"no flight was found":""))+(b.refunded?" · has the money back":"")+"</td></tr>").join("");
 }
 async function lateShow(flight, board){
   let f; try{ const r=await fetch("/carrier/"+CODE+"/reaccom?flight="+encodeURIComponent(flight)+"&board="+encodeURIComponent(board)); if(!r.ok){ $("#latelist").textContent=""; return; } f=await r.json(); }catch(e){ return; }

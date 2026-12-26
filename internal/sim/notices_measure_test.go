@@ -3,6 +3,7 @@ package sim
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"os"
@@ -11,8 +12,12 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adamf/jetway/pkg/gateway"
+
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -30,6 +35,15 @@ import (
 // Before each cancellation the parties that were not told, and are at the
 // airport by that minute, answer. At the end of the day each party has
 // been to the airport, and the scorecard is read.
+//
+// Each carrier also announces a delay of 6 hours of the next 6 of those
+// flights, each 125 minutes before it leaves: that is when the plan
+// announces a delay. 6 hours is a long delay under each law. Before the day
+// an online agency, a travel management company and a travel agent each
+// book 1 passenger on each of the 12 flights through the distribution
+// system, with the contact that the day's fill gives the channel. The
+// distribution system's engine works its queue after each cancellation.
+// The agencies tell their customers at their minutes.
 //
 // It is a measurement, and it holds the day to its laws. Each passenger
 // of a carrier's own book is moved, is left or has the money back, and
@@ -55,9 +69,16 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 		// the minutes for which the seats of the passengers who asked for
 		// the money back were held before the carrier knew: a seat for a
 		// minute is 1.
-		passengers, toAnswer, held                              int
+		passengers, toAnswer, heldMin                           int
 		notReached, answers, sent                               map[string]int
 		asked, refunds, others, ground, rights, profit, revenue int64
+		// The long delays, the bookings that a distribution system holds,
+		// and what the law owes for the cancelled flights by the rule
+		// before 25 December 2026 and by the flights that each party was
+		// offered.
+		delays              delaysView
+		held                heldView
+		owedFlat, owedByWay int64
 	}
 	fly := func(policy string) map[string]figures {
 		var all world.Manifest
@@ -93,7 +114,7 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 		s.rebuildInventories(ctx)
 		day := s.BookingDate
 		w := seatWorld{s}
-		var dead []world.Flight
+		var dead, late []world.Flight
 		for _, code := range codes {
 			tn := s.Tenants[code]
 			if tn == nil {
@@ -116,6 +137,61 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 				return later[i].Number+later[i].From < later[j].Number+later[j].From
 			})
 			dead = append(dead, later[:min(6, len(later))]...)
+			if len(later) > 6 {
+				late = append(late, later[6:min(12, len(later))]...)
+			}
+		}
+		// The agencies' bookings, through the distribution system.
+		wire := strings.ToUpper(day.Format("02Jan"))
+		booked := map[string]int{}
+		var kinds []struct{ code, name, kind string }
+		for _, kind := range []string{market.OTA, market.TMC, market.Agency} {
+			for _, a := range s.commerce.agencies {
+				if a.Kind == kind {
+					kinds = append(kinds, struct{ code, name, kind string }{a.Code, a.Name, a.Kind})
+					break
+				}
+			}
+		}
+		n := 0
+		for _, f := range append(append([]world.Flight(nil), dead...), late...) {
+			for _, a := range kinds {
+				n++
+				surname := fmt.Sprintf("AGENCY%c%c%c", 'A'+n/676%26, 'A'+n/26%26, 'A'+n%26)
+				email, mobile, refused := fill.ContactFor(a.kind, "ANN", surname, fill.ContactNumber(surname))
+				res, err := s.GDS.Book(ctx, &gateway.BookingRequest{
+					Passengers: []gateway.BookingPassenger{{Surname: surname, Given: "ANN", Title: "MS", Email: email, Mobile: mobile, ContactRefused: refused}},
+					Segments: []gateway.BookingSegment{{Carrier: f.Carrier, FlightNum: f.Number, Class: "Y", Date: wire, Board: f.From, Off: f.To, Seats: 1,
+						DepartTime: hhmm(f.DepMin), ArriveTime: hhmm(f.ArrMin)}},
+					Agent: a.code, ReceivedFrom: a.name, Channel: "sim",
+				})
+				if err != nil {
+					continue
+				}
+				for wait := time.Now().Add(10 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+					if ok, _ := s.Settled(ctx, res.PNR.RecordLocator); ok {
+						booked[f.Carrier+f.Number+f.From]++
+						break
+					}
+				}
+			}
+		}
+		// heldOn is the agencies' bookings of a flight that the distribution
+		// system has put on its queue.
+		heldOn := func(f world.Flight) int {
+			s.agencies.mu.Lock()
+			defer s.agencies.mu.Unlock()
+			k := 0
+			for _, hb := range s.agencies.held {
+				if hb.f.Carrier == f.Carrier && hb.f.Number == f.Number && hb.f.From == f.From {
+					k++
+				}
+			}
+			return k
+		}
+		queued := func(f world.Flight) {
+			for wait := time.Now().Add(15 * time.Second); time.Now().Before(wait) && heldOn(f) < booked[f.Carrier+f.Number+f.From]; time.Sleep(20 * time.Millisecond) {
+			}
 		}
 		// Each flight is cancelled 2 hours before it leaves, in the order
 		// of the clock, and its pass ends before the next is cancelled.
@@ -136,6 +212,9 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 					for _, r := range tn.Reaccommodation(false) {
 						busy = busy || r.Working
 					}
+					for _, d := range tn.Delays(false) {
+						busy = busy || d.Working
+					}
 					if !busy {
 						break
 					}
@@ -144,14 +223,54 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 					}
 				}
 			}
+			// The agencies whose minute has come tell their customers.
+			s.agenciesAt(ctx, minute)
+			s.agencies.wg.Wait()
 		}
+		// The cancellations and the delays of the day, in the order of the
+		// clock: a cancellation 2 hours before its flight, and a delay 125
+		// minutes before.
+		type event struct {
+			f      world.Flight
+			at     int
+			cancel bool
+		}
+		var events []event
 		for _, f := range dead {
-			s.clock.Sync(time.Now(), float64(f.DepMin-cancelledBefore), 0)
-			airport(f.DepMin - cancelledBefore)
+			events = append(events, event{f, f.DepMin - cancelledBefore, true})
+		}
+		for _, f := range late {
+			events = append(events, event{f, f.DepMin - 125, false})
+		}
+		sort.SliceStable(events, func(i, j int) bool {
+			if events[i].at != events[j].at {
+				return events[i].at < events[j].at
+			}
+			return events[i].f.Carrier+events[i].f.Number < events[j].f.Carrier+events[j].f.Number
+		})
+		for _, ev := range events {
+			f := ev.f
+			s.clock.Sync(time.Now(), float64(ev.at), 0)
+			airport(ev.at)
+			tn := s.Tenants[f.Carrier]
+			if !ev.cancel {
+				if _, err := w.Act(ctx, f.Carrier, airline.Action{Kind: "retime", Flight: f.Carrier + f.Number, Board: f.From, Minutes: 360}); err != nil {
+					t.Fatal(err)
+				}
+				for wait := time.Now().Add(10 * time.Minute); ; time.Sleep(50 * time.Millisecond) {
+					if d, ok := tn.DelayOf(f); ok && !d.Working {
+						break
+					}
+					if time.Now().After(wait) {
+						t.Fatalf("the answers to the delay of %s%s did not end", f.Carrier, f.Number)
+					}
+				}
+				queued(f)
+				continue
+			}
 			if _, err := w.Act(ctx, f.Carrier, airline.Action{Kind: "cancel", Flight: f.Carrier + f.Number, Board: f.From}); err != nil {
 				t.Fatal(err)
 			}
-			tn := s.Tenants[f.Carrier]
 			for wait := time.Now().Add(10 * time.Minute); ; time.Sleep(50 * time.Millisecond) {
 				if r, ok := tn.ReaccommodationOf(f); ok && r.Passes > 0 && !r.Working {
 					break
@@ -159,6 +278,12 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 				if time.Now().After(wait) {
 					t.Fatalf("the pass over %s%s did not end", f.Carrier, f.Number)
 				}
+			}
+			// The distribution system's engine works its queue, after the
+			// carrier's own passengers have had the first call on the seats.
+			queued(f)
+			if _, err := s.irops[0].Work(ctx); err != nil {
+				t.Logf("the distribution system's engine: %v", err)
 			}
 		}
 		airport(24 * 60)
@@ -186,7 +311,7 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 			for _, r := range tn.Reaccommodation(true) {
 				for _, m := range r.List {
 					if m.Refunded && m.AnswersAt > r.DepMin-cancelledBefore {
-						fg.held += m.Seats * (m.AnswersAt - (r.DepMin - cancelledBefore))
+						fg.heldMin += m.Seats * (m.AnswersAt - (r.DepMin - cancelledBefore))
 					}
 				}
 			}
@@ -196,6 +321,19 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 			sc := w.scoreAt(code, dayEnd)
 			fg.refunds, fg.others, fg.ground, fg.rights = sc.Costs["refunds"], sc.Costs[costOtherCarriers], sc.Costs["ground staff"], sc.Costs["passenger rights"]
 			fg.profit, fg.revenue = sc.Profit, sc.Revenue
+			fg.delays, fg.held = view.Delays, view.Distribution
+			if fg.delays.ToAnswer != 0 || fg.held.ToTell != 0 {
+				t.Errorf("%s under %q: %d passengers of a delay and %d of a distribution system have not answered at the end of the day", code, policy, fg.delays.ToAnswer, fg.held.ToTell)
+			}
+			for _, f := range dead {
+				if f.Carrier != code {
+					continue
+				}
+				sold, _ := w.booked(f)
+				had, home, _, _, list := s.cancelledFlight(f, sold)
+				fg.owedFlat += s.owedCancelled(f, s.fate.Of(f), had, home, nil)
+				fg.owedByWay += s.owedCancelled(f, s.fate.Of(f), had, home, list)
+			}
 			out[code] = fg
 		}
 		return out
@@ -222,7 +360,20 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 			t.Logf("%s, tell %q: %d cancelled flights, %d passengers in its own book and %d held elsewhere; told %d (at home %d), not reached %v; notices %v for %d passengers; answers %v; moved %d, left %d, money back %d",
 				code, p, f.flights, f.seats, f.elsewhere, f.told, f.home, f.notReached, f.sent, f.passengers, f.answers, f.moved, f.left, f.refunded)
 			t.Logf("    fares asked back $%.2f; refunds $%.2f; seats on other carriers $%.2f; agents at the airport $%.2f; passenger rights $%.2f; seats held before the carrier knew %.1f seat-hours; profit of the day $%.2f (%+.2f against nobody told)",
-				usd(f.asked), usd(f.refunds), usd(f.others), usd(f.ground), usd(f.rights), float64(f.held)/60, usd(f.profit), usd(f.profit-base.profit))
+				usd(f.asked), usd(f.refunds), usd(f.others), usd(f.ground), usd(f.rights), float64(f.heldMin)/60, usd(f.profit), usd(f.profit-base.profit))
+			d, h := f.delays, f.held
+			t.Logf("    long delays: %d flights, %d passengers in its own book, %d that connect, %d told; answers %v; %d with the money back ($%.2f), %d with another flight %v",
+				d.Flights, d.Passengers, d.Connecting, d.Told, d.Answers, d.Refunded, usd(d.RefundAsked), d.Moved, d.ByKind)
+			line := ""
+			for _, kind := range []string{market.OTA, market.TMC, market.Agency} {
+				if k := h.Kinds[kind]; k != nil {
+					line += fmt.Sprintf(" %s %d of %d told after %.1f min;", kind, k.Told, k.Passengers, k.AfterMin)
+				}
+			}
+			t.Logf("    held by a distribution system: %d bookings of %d passengers; told %d by %v, after %.1f min;%s answers %v; %d with the money back, %d with no flight",
+				h.Bookings, h.Passengers, h.Told, h.By, h.AfterMin, line, h.Answers, h.Refunded, h.Left)
+			t.Logf("    owed for the cancelled flights: $%.2f with each passenger 3 hours late, $%.2f by the flights that each party was offered",
+				usd(f.owedFlat), usd(f.owedByWay))
 		}
 	}
 }

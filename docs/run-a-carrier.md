@@ -242,8 +242,12 @@ seats that the flight had: the carrier's own and those held elsewhere.
   service charge between the 2 carriers. The charge is 0 in a joint
   venture, 7 % for a codeshare partner, 6 % in an alliance and 9 % for
   any other carrier.
-- A quarter of the share of the bookings held elsewhere is refunded. The
-  list does not say where a distribution system moved them.
+- A quarter of the share of the bookings held elsewhere is refunded
+  while their passengers have not answered. A passenger who has the
+  money back through the agency, or for whom the distribution system
+  found no flight, has the fare back in full. A passenger who keeps a
+  flight has none back. See
+  [the bookings that a distribution system holds](#the-bookings-that-a-distribution-system-holds).
 
 The amount for a seat on another carrier is the world's simplification.
 It is the world's rule for any coupon that another carrier flies.
@@ -254,7 +258,9 @@ node, and a flight whose first pass has not read the book.
 
 What the law owes the passengers of a cancelled flight is counted for
 every passenger that the flight had when it was cancelled. A passenger
-whom the carrier has moved since is still owed.
+whom the carrier has moved since is still owed. The compensation of
+Regulation 261 follows the flights that each party was offered: see
+[the compensation of Regulation 261](#the-compensation-of-regulation-261).
 
 The carrier's own system reissues the tickets of a booking that it
 moves, as a distribution system does for the bookings that it moves.
@@ -320,7 +326,8 @@ world's numbers, per 100 bookings.
 The addresses are in the domains that RFC 2606 reserves for examples.
 The numbers are in the ranges that are reserved for fiction: 555-0100
 to 555-0199 in North America, and 07700 900000 to 900999 in the United
-Kingdom. A booking that the demand makes during the day has no contact.
+Kingdom. A booking that the demand makes during the day has a contact
+at the same shares, by the channel that sells it. An order has none.
 
 ### What a passenger does
 
@@ -487,6 +494,114 @@ has the delays under the cancelled flights, and the operations centre
 has the day's line. The scorecard has the fares on the line `refunds`,
 and what the carrier pays another carrier on `seats on other carriers`.
 
+### The bookings that a distribution system holds
+
+A booking that an agency makes on the day through a distribution system
+is in that system's book, and the carrier has a copy. The agency is the
+passenger's contact, and the practice is on public pages of Travelport's
+help and of Delta's site for agencies.
+
+| Step | Page |
+| --- | --- |
+| The flight that does not operate shows `UN` in the booking, and the flight on which the customer is re-accommodated shows `TK`. The system puts the booking on a queue of the agency. The agent must accept, modify or cancel. | support.travelport.com, "Flight disruption - NDC schedule changes" |
+| `TK` is "Schedule Change. Advise passenger of new scheduled times", and `UN` is "Unable - no flight". | support.travelport.com, "PNR Status Codes" |
+| The agent advises the customer and then changes the code: `TK` to `HK`. One entry also removes the segments with `UN`. | support.travelport.com, "Work booking files in queue" |
+| The acceptance changes the status code of a segment or cancels a segment that is not needed. | support.travelport.com, "Accepting Schedule Changes" |
+| An airline sends its agencies a message for each booking that a schedule change affects. | pro.delta.com, "Schedule Change and Ticket Revalidation General Overview" |
+| The contact in the booking gives the customer "timely and relevant information from the airline", and SSR CTCR is for a customer who refuses to give one. | pro.delta.com, "Compliance With IATA Standard of SSRCTCE/M/R Fields for Customer Contact Data" |
+
+jetway has the status codes, the queue and the acceptance
+(`Gateway.ScheduleStatus`, `irops.Engine.Advise` and
+`Gateway.AcceptSchedule`). The distribution system marks the segment of a
+cancelled flight `UN`. Its engine finds other flights under the carrier's
+`reaccommodate` policy, and those are `TK` until the agency accepts them.
+New times make the segment `TK`.
+
+The agency is the world's, and each number is the world's own. An agency
+works its queue some minutes after the task comes, and tells its
+customer. A booking has its own number, which puts it from half of its
+kind's minutes to half as many again.
+
+| Kind of agency | Minutes to tell its customer | Range |
+| --- | --- | --- |
+| an online agency (`ota`) | 10 | 5 to 15 |
+| a travel management company (`tmc`) | 30 | 15 to 45 |
+| a travel agent (`agency`) | 120 | 60 to 180 |
+
+The customer answers through the agency, at the shares of a passenger of
+the carrier's own book: for a new flight after a cancellation, and for a
+long delay. The agency accepts the new flights, asks the system's engine
+for another flight, or refunds the ticket and gives the seats back. New
+times that give no right to the money are accepted. A passenger who is at
+the airport before the agency's minute finds out there, and answers
+there. The change is made in the distribution system's booking in each
+case.
+
+The carrier tells such a passenger itself where its copy of the booking
+has an SSR CTCE or an SSR CTCM, under the `tell` policy. It counts a
+passenger with an SSR CTCR as not reached. A booking with none of the 3
+is the agency's alone. Under `at once` the carrier's word of a
+cancellation goes out when the airport hears. Under `with the flight` it
+goes out when the distribution system has a flight for the booking. The
+carrier's word can come first, and the answer still goes through the
+agency, which holds the booking.
+
+`GET /carrier/{XX}/reaccom` has these passengers under `distribution`:
+`bookings`, `passengers`, `told`, `by` (the passengers by who told them
+first: `carrier`, `agency`, or `airport`), `to_tell`, `after_min` (the
+mean minutes from the task on the agency's queue to the first word),
+`answers`, `refunded`, `left`, `kinds` with the same for each kind of
+agency, `minutes` with the world's minutes, and `list` with each booking.
+The airline's page lists the bookings under the long delays, and the
+operations centre has the day's line.
+
+### The compensation of Regulation 261
+
+Regulation (EC) 261/2004 owes the passenger of a cancelled flight a
+compensation by the distance: EUR 250 to 1,500 km, EUR 400 to 3,500 km
+and within the Community, and EUR 600 beyond (Article 7(1)). The text was
+read at eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32004R0261.
+A cancellation of the world is of the day itself, so each passenger is
+told less than 7 days before the departure, and point (iii) of Article
+5(1)(c) is the rule. The scorecard reads the flights that each party of
+the carrier's own book was offered.
+
+| The party | Compensation |
+| --- | --- |
+| is left with no flight | all |
+| has new flights that leave no more than 1 hour before the old departure and land less than 2 hours after the old arrival | none (Article 5(1)(c)(iii)) |
+| lands no more than 2 hours late to 1,500 km, 3 hours to 3,500 km and within the Community, or 4 hours beyond | half (Article 7(2)) |
+| lands later, or leaves more than 1 hour early and lands later than that | all |
+
+The times are those of the schedules. The end of the trip is the arrival
+of the cancelled flight, or of the last flight onward that the party gave
+up for the new way. A party that reaches the end of its trip on a flight
+that it held before is not late. A party that then asks for another
+flight, or for the money back, keeps the times of the flights that it was
+offered. Each booking of the list has `late` and `early` in minutes.
+
+`internal/rights` had the 2 tests of the arrival before 25 December 2026,
+and the scorecard gave it 3 hours for each passenger. The test of the
+early departure is new. The world's reaccommodation gives no flight today
+that leaves before the cancelled one, so the arrival decides.
+
+In this example a flight of 500 km in Germany at 10:00 has 14
+passengers, and the carrier cancels it for a cause of its own. EUR 250 is
+$270.
+
+| Party | New flights | Minutes late | Compensation |
+| --- | --- | --- | --- |
+| 2 passengers | the next flight | 120 | half: $270 |
+| 2 passengers, who then ask for the money back | over the hub | 100 | none |
+| 1 passenger, who then asks for another flight | the next flight | 120 | half: $135 |
+| 3 passengers | over the hub, later | 500 | all: $810 |
+| 4 passengers | none | | all: $1,080 |
+| 1 passenger | over the hub | 100 | none |
+| 1 passenger held by a distribution system | not known: 180 | 180 | all: $270 |
+
+The compensation is $2,565. With each passenger 3 hours late it was
+$3,780.
+
 ### The money
 
 The scorecard counts each fare once. The ledger has a fare on the leg
@@ -594,24 +709,40 @@ These are not done.
   [known-defects.md](known-defects.md), "Open: passengers and bags".
 - A party that waits at home for a delayed flight is not counted, and
   the care that is owed for a delay does not change.
-- The compensation of Regulation 261 does not depend on when a
-  passenger was told, or on when the new flight arrives. Article
-  5(1)(c)(iii) takes the compensation away when the new flight leaves
-  no more than 1 hour before the old one and arrives less than 2 hours
-  after it. The scorecard takes each passenger of a cancelled flight to
-  arrive 3 hours late. The desk's record does not have the arrival of
-  each party's new flights at the end of its trip.
+- Points (i) and (ii) of Article 5(1)(c) are for a passenger who is told
+  2 weeks or 7 days before the departure. No cancellation of the world
+  is that early, and they are not built.
+- The compensation reads the schedule of the new flights, and not the
+  delay that the day gives them. It reads the distance of the cancelled
+  flight, where Article 7(1) reads the last destination.
+- A passenger of a booking that a distribution system holds is taken to
+  land 3 hours late.
+- The care does not follow the new flight. Article 5(1)(b) gives a hotel
+  to a passenger whose new flight leaves on the next day, and the
+  scorecard has none for it.
 - A refund that a party asks for is of the cancelled leg. The party
   keeps the other legs of its booking, and their coupons.
 - A party that is not coming to the airport answers as the others do,
   at the minute of the counter's draw.
-- A distribution system tells nobody of the bookings that it holds, and
-  the carrier does not tell their passengers. Those passengers do not
-  answer.
+- A booking of the day's fill that an agency sold is in the carrier's
+  book alone. The carrier moves it and tells its passenger, and no agency
+  is told.
+- A booking through a distribution system that no agency of the world
+  made has nobody to tell its customer. Its new flights are confirmed at
+  once.
+- A passenger whom the carrier told first still answers when the agency
+  works its queue. Under `with the flight` the carrier tells a passenger
+  of a booking held elsewhere nothing when the system finds no flight.
+- The agency sends the carrier no message when it accepts. An airline
+  can ask for one of its own, and none was built.
+- On a world of several machines the agencies' bookings are on the
+  machine that runs the distribution system. A carrier on another machine
+  reads none under `distribution`.
 - A party that connects is not told on its way.
-- A booking that the demand makes during the day has no contact.
+- An order that the demand makes during the day has no contact.
 - A world that stops and starts again does not have the day's notices,
-  or the parties that are still to answer.
+  the parties that are still to answer, or the bookings that the
+  agencies are still to tell.
 
 ## A cancelled flight that is put back
 

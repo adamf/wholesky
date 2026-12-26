@@ -107,14 +107,8 @@ func contactsOf(rec *pnr.PNR) []pnr.SSR {
 	if len(rec.Passengers) == 0 {
 		return nil
 	}
-	h := contactHash(rec.RecordLocator)
-	kind := contactKind(rec.Origin.Channel, int(h%100))
 	lead := rec.Passengers[0]
-	email := fmt.Sprintf("%s.%s%d@example.%s", letters(lead.Given), letters(lead.Surname), (h/100)%1000, []string{"com", "net", "org"}[(h/100000)%3])
-	mobile := fmt.Sprintf("1%03d55501%02d", 201+(h/300000)%700, (h/210000000)%100)
-	if (h/21000000000)%2 == 1 {
-		mobile = fmt.Sprintf("447700900%03d", (h/42000000000)%1000)
-	}
+	email, mobile, refused := ContactFor(rec.Origin.Channel, lead.Given, lead.Surname, contactHash(rec.RecordLocator))
 	var out []pnr.SSR
 	add := func(code, value string) {
 		// A value that the element cannot carry leaves the booking with no
@@ -123,19 +117,45 @@ func contactsOf(rec *pnr.PNR) []pnr.SSR {
 			out = append(out, s)
 		}
 	}
-	switch kind {
-	case ContactBoth:
+	if email != "" {
 		add(pnr.SSRContactEmail, email)
+	}
+	if mobile != "" {
 		add(pnr.SSRContactMobile, mobile)
-	case ContactEmail:
-		add(pnr.SSRContactEmail, email)
-	case ContactMobile:
-		add(pnr.SSRContactMobile, mobile)
-	case ContactRefused:
+	}
+	if refused {
 		add(pnr.SSRContactRefused, "")
 	}
 	return out
 }
+
+// ContactFor is the contact of a booking that a channel sells, by the
+// booking's own number h: the address, the number, and whether the
+// passenger refused to give one. Each is empty when the booking has none.
+// given and surname are the first passenger's. The day's own sales have
+// their contacts from it too (internal/sim).
+func ContactFor(channel, given, surname string, h uint64) (email, mobile string, refused bool) {
+	email = fmt.Sprintf("%s.%s%d@example.%s", letters(given), letters(surname), (h/100)%1000, []string{"com", "net", "org"}[(h/100000)%3])
+	mobile = fmt.Sprintf("1%03d55501%02d", 201+(h/300000)%700, (h/210000000)%100)
+	if (h/21000000000)%2 == 1 {
+		mobile = fmt.Sprintf("447700900%03d", (h/42000000000)%1000)
+	}
+	switch contactKind(channel, int(h%100)) {
+	case ContactBoth:
+		return email, mobile, false
+	case ContactEmail:
+		return email, "", false
+	case ContactMobile:
+		return "", mobile, false
+	case ContactRefused:
+		return "", "", true
+	}
+	return "", "", false
+}
+
+// ContactNumber is a booking's own number for its contact, made from a
+// text that names the booking.
+func ContactNumber(text string) uint64 { return contactHash(text) }
 
 // ContactOf is the kind of contact that a record carries, as contactKind
 // names them.

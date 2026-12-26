@@ -189,7 +189,7 @@ func (s *Sim) agencyQueued(g *GDSNode, item *store.QueueItem) {
 	}
 	a, ok := s.commerce.agency[rec.Origin.Agent]
 	sg := rec.SegmentByRef(item.SegmentRef)
-	if !ok || sg == nil || sg.Status == "XX" || sg.WireDate != strings.ToUpper(s.BookingDate.Format("02Jan")) {
+	if !ok || sg == nil || sg.Status == "XX" {
 		return
 	}
 	f, ok := s.legOf(sg.Carrier, sg.FlightNum, sg.Board)
@@ -298,15 +298,11 @@ func (s *Sim) agenciesAt(ctx context.Context, minute int) {
 // agencyAnswer is 1 booking's turn: who told the party first and when, and
 // what the party says.
 func (s *Sim) agencyAnswer(ctx context.Context, hb *HeldBooking) {
-	at, by := hb.TellsAt, toldByAgency
-	if hb.AirportAt < hb.TellsAt {
-		at, by = hb.AirportAt, toldAtAirport
-	}
+	word, heard := 0, false
 	if t := s.Tenants[hb.f.Carrier]; t != nil && !s.External(hb.f.Carrier) && hb.own != "" {
-		if w, ok := t.WordOf(hb.f, hb.own, hb.Event == heldRetimed); ok && w <= at {
-			at, by = w, toldByCarrier
-		}
+		word, heard = t.WordOf(hb.f, hb.own, hb.Event == heldRetimed)
 	}
+	at, by := firstWord(hb.TellsAt, hb.AirportAt, word, heard)
 	var answer string
 	var refunded, left bool
 	switch hb.Event {
@@ -321,6 +317,21 @@ func (s *Sim) agencyAnswer(ctx context.Context, hb *HeldBooking) {
 	hb.Answer, hb.Refunded, hb.Left = answer, refunded, left
 	hb.busy, hb.done = false, true
 	d.mu.Unlock()
+}
+
+// firstWord is who told a party first, and at which minute of the day. The
+// agency tells at its minute. A party that is at the airport before that
+// minute finds out there. The carrier's own notice, when one reached the
+// party, is first when it is no later than both.
+func firstWord(tells, airport, word int, heard bool) (at int, by string) {
+	at, by = tells, toldByAgency
+	if airport < tells {
+		at, by = airport, toldAtAirport
+	}
+	if heard && word <= at {
+		at, by = word, toldByCarrier
+	}
+	return at, by
 }
 
 // accept is the agent's acceptance of what a booking now holds.
@@ -393,15 +404,15 @@ func (s *Sim) another(ctx context.Context, hb *HeldBooking, declined int, routes
 // answerCancelled is what the party of a cancelled flight says through its
 // agency. A party with no flight is told so, and has nothing to accept.
 func (s *Sim) answerCancelled(ctx context.Context, hb *HeldBooking) (answer string, refunded, left bool) {
-	if re := s.reinstatedOf(hb.f); re != nil && !s.fate.Of(hb.f).Cancelled {
-		// The flight flies again, and the passenger with it.
-		s.accept(ctx, hb, "the flight flies again")
-		return "", false, false
-	}
 	s.agencies.mu.Lock()
 	moved, refs, tomorrow := hb.moved, append([]int(nil), hb.refs...), hb.tomorrow
 	s.agencies.mu.Unlock()
 	if !moved {
+		if re := s.reinstatedOf(hb.f); re != nil && !s.fate.Of(hb.f).Cancelled {
+			// The flight was put back, and the passenger flies on it.
+			s.accept(ctx, hb, "the flight flies again")
+			return "", false, false
+		}
 		return "", false, true
 	}
 	switch answer = host.AnswerOf(hb.Locator, tomorrow); answer {
@@ -641,4 +652,12 @@ func elsewhereRefunds(fares int64, total, back, left, kept int) int64 {
 	}
 	share := func(seats int) int64 { return fares * int64(seats) / int64(total) }
 	return share(back+left) - int64(float64(share(back+left+kept))*refundShare)
+}
+
+// cancelledRefunds is the refunds and the seats on other carriers of 1
+// cancelled flight, as the scorecard counts them.
+func (s *Sim) cancelledRefunds(f world.Flight) (refunds, others int64) {
+	sold, _ := seatWorld{s}.booked(f)
+	_, _, refunds, others, _ = s.cancelledFlight(f, sold)
+	return refunds, others
 }

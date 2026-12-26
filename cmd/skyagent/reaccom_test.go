@@ -71,7 +71,7 @@ func TestTheToolsForACancelledFlightsPassengers(t *testing.T) {
 	if d := tools["act"]; !strings.Contains(d, "tell") || !strings.Contains(d, "with the flight") {
 		t.Error("the act tool does not describe the tell lever")
 	}
-	for _, want := range []string{"notices", "not_reached", "refund_asked", "kind tell", "to_answer", "answers_at", "1 notice for each contact", "delays", "connecting", "dep_delay", "lands sooner", "late and early", "no more than 60 minutes early",
+	for _, want := range []string{"notices", "not_reached", "refund_asked", "kind tell", "to_answer", "answers_at", "1 notice for each contact", "delays", "connecting", "dep_delay", "lands sooner", "late and early", "no more than 60 minutes early", "distribution", "after_min", "told_by", "by the kind of agency",
 		"is taken off that flight first, and then has the refund", "refund: none, the passenger is on the flight"} {
 		if !strings.Contains(tools["reaccommodation"], want) {
 			t.Errorf("the reaccommodation tool does not say %q", want)
