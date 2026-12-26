@@ -697,6 +697,13 @@ each of the 48 flights through the distribution system. The day of the
 measure is 25 January 2027. `WHOLESKY_MEASURE=cancellations` or `delays`
 flies 1 part alone.
 
+Each figure below is from the compiled world of 1 September 2026, which
+was `world.json` until 26 December 2026 and is `world-2026-09-01.json`
+now. The 2 rules of the compensation are read in 1 run, and so are the 3
+policies. The `world.json` of 26 December 2026 has 10,239 of the 103,688
+flights at other times or on other aircraft, and a run on it gives other
+figures.
+
 The delays alone, on the 24 flights:
 
 | | `nobody` | `at once` |
