@@ -613,7 +613,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
         <h3>The schedule compiler</h3>
         <p><code>worldc</code> compiles a day of flights from the routes of the vendored data. It plans a route out and back, with a turnaround by the type of aircraft. Since 25 December 2026 it plans no flight into the hours of an airport's night rule, or into the 60 minutes before a ban begins. It keeps the spares and the aircraft of a heavy check out of the lines.</p>
         <p>The compiler gives each flight its days of the week. It takes 1 in 5 of the rotations that are a route's second or later of the day off Tuesday and Saturday. A Tuesday then has 0.905 of the flights of a Friday.</p>
-        <p><b>The weekday calendar is off unless <code>skyd -calendar</code> is given.</b> With the flag, a flight flies only on its days, and the travellers of a day follow its day of the week and its month. The factors are the counts of the Transportation Security Administration for 2025. Without the flag, each flight flies each day with the same travellers. The reason is that parts of the world still take a flight that is off as a flight of the day. At midnight the world announces each such flight as a cancellation. The airport's model of a connection, the pool of a joint venture, the operations centre's projection and the trials of the revenue desk count it. <a href="https://github.com/adamf/wholesky/blob/main/docs/known-defects.md#open-the-day-and-its-clock">docs/known-defects.md</a> has the whole list.</p>
+        <p><b>A flight flies only on its days.</b> The travellers of a day follow its day of the week and its month. The factors are the counts of the Transportation Security Administration for 2025. A flight that is off on a day is not sold, not flown and not counted, and it is not a cancellation. <code>skyd -calendar=false</code> starts a world in which each flight flies each day with the same travellers. The calendar is for a world on 1 machine. <a href="https://github.com/adamf/wholesky/blob/main/docs/known-defects.md#open-the-day-and-its-clock">docs/known-defects.md</a> has the list of what is open.</p>
         <p class="small">These parts are not built. The schedule has no seasons, and no carrier adds flights for the summer. A schedule file (SSIM) does not have the days of a flight. No lever changes the days of a service that flies. The compiler's day is 0600 to 2200 UTC at each airport. The factors of a day are from 1 count of 1 country, for each market of the world. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-schedule-and-the-night-rules">docs/noc.md</a> has the night rules, <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-days-of-the-week">the days of the week</a> and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-aircraft-out-of-the-lines">the aircraft out of the lines</a>. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#the-calendar">docs/business.md</a> has the travellers of each day.</p>
         <div class="tags"><span class="tag spec">routes · OpenFlights</span><span class="tag spec">travellers by day and month · TSA checkpoint counts, 2025</span><span class="tag inf">which rotations are off, 60 minutes of room · the world's own</span></div>
       </div>
@@ -623,9 +623,9 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
           <tr><td>flights that have another time for a night rule</td><td class="mono">2,991 of 103,688</td></tr>
           <tr><td>take-offs · landings in the hours of a rule, before</td><td class="mono">491 · 859</td></tr>
           <tr><td>take-offs and landings in the hours of a rule, now</td><td class="mono">none</td></tr>
-          <tr><td>flights that are off on Tuesday and Saturday</td><td class="mono">9,838</td></tr>
+          <tr><td>flights that are off on Tuesday and Saturday</td><td class="mono">9,836</td></tr>
           <tr><td>aircraft that stand on those days</td><td class="mono">1,050</td></tr>
-          <tr><td>flights cancelled on a day, in 14 days with the calendar</td><td class="mono">0.28 to 0.41%</td></tr>
+          <tr><td>flights cancelled on a day, in 14 days with the calendar</td><td class="mono">0.27 to 0.39%</td></tr>
         </table></div>
         <div class="table-wrap"><table>
           <tr><th>a week of the 12 largest carriers, with the calendar</th><th>flights</th><th>fares sold before the day</th></tr>
@@ -1018,7 +1018,7 @@ go run ./cmd/skycheck -audit state.json.audit</pre>
         <p>A world flies its day again and again. A run marks a stretch of those days. It has a name, a length, a pace and the time that a seat has to answer. It also has a way to score it, and events that are planned for a day and an hour. The Runs page (<code>/runs</code>) starts a run, holds the clock, stops the run, and lists the runs before it with their standings. Starting and stopping a run need the operator's key.</p>
         <p>An event is weather at an airport, a ground stop, a closure, a sick-out at a carrier or an aircraft gone technical. Each day's events are added to the day at its start, so each operations centre sees them as a forecast. The price of fuel follows the record, the crews carry their hours from day to day, and each airline's revenue management learns from each day.</p>
         <p>People and models share one table of standings. Every seat's run is recorded from take to release, with the simulation clock on every line, and <code>/replay/&lt;id&gt;</code> plays it back.</p>
-        <p class="small">A run that is scored against autopilot needs a whole day on autopilot before it. A run has no season, and the days of the week count only with <code>skyd -calendar</code>. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-run">docs/run-a-carrier.md</a> describes a run.</p>
+        <p class="small">A run that is scored against autopilot needs a whole day on autopilot before it. A run has no season, and it does not say which days of the week it had. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-run">docs/run-a-carrier.md</a> describes a run.</p>
       </div>
       <div>
         <div class="table-wrap"><table>
@@ -1134,7 +1134,7 @@ skyd -world americas.json -world-name americas -world-code 1Z -world-city MIA \
           <li>There are no accounts. A seat is a token, and whoever holds the token holds the seat.</li>
           <li>No world is hosted for you: see <a href="#ways/watch">Watch</a>. The Kubernetes layout under <a href="#deploy/k8s">deploy</a> is for a world that stays up, and it has not yet run on a cluster.</li>
           <li>A large world needs memory and time to start. The recorded day with its 5 largest carriers took about 19 GB on 25 December 2026, and its start takes about 2 minutes and a quarter.</li>
-          <li>The weekday calendar is off unless <code>skyd -calendar</code> is given. <a href="#operations/compiler">The schedule compiler</a> says why.</li>
+          <li>The weekday calendar is for a world on 1 machine, and a schedule file (SSIM) does not have the days of a flight. <a href="#operations/compiler">The schedule compiler</a> has the rest.</li>
           <li>Most costs on the scorecard come from public data. Crew cost in a world with no roster and the delay cost for each minute are chosen constants, and the composite score is arbitrary. The lobby ranks the score against the world, and the ops centre shows the raw score.</li>
           <li>9 of the 11 departments send decisions. Sales and treasury have levers only.</li>
           <li>The fares are synthetic and labelled as synthetic.</li>

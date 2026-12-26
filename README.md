@@ -580,16 +580,14 @@ and about 19 GB of memory on 25 December 2026
 Who comes for a flight and what breaks are drawn from the date, so a
 world that names its day has the same draws each time.
 
-**The weekday calendar is off unless `skyd -calendar` is given.** With
-the flag, a flight flies only on its days of the week. The travellers of
-a day then follow its day of the week and its month. Without the flag,
-each flight flies each day with the same travellers. The reason is that parts
-of the world still take a flight that is off as a flight of the day. At
-midnight the world announces each such flight as a cancellation. The
-airport's model of a connection, the pool of a joint venture, the
-operations centre's projection and the revenue desk's trials count it.
+**A flight flies only on its days of the week.** The travellers of a
+day follow its day of the week and its month. A flight that is off on a
+day is not sold, not flown and not counted, and it is not a
+cancellation. `skyd -calendar=false` starts a world in which each flight
+flies each day with the same travellers. The calendar is for a world on
+1 machine, and a joined world has a calendar of its own.
 [docs/known-defects.md](docs/known-defects.md#open-the-day-and-its-clock)
-has the whole list, under "Open: the day and its clock".
+has the list of what is open, under "Open: the day and its clock".
 
 To run a world for other people, use `deploy/k8s`, which lays out the
 demo's shape on Kubernetes. The core, three distribution systems and two regions
@@ -1147,9 +1145,9 @@ links the list of it.
   of an airport's night rule. For that, 2,991 of the 103,688 flights of
   the compiled sky have another time. It keeps the spares and the
   aircraft of a heavy check out of the lines. It gives each flight its
-  days of the week, and 9,838 flights are off on Tuesday and Saturday.
-  The days count only with `skyd -calendar`
-  ([Running it](#running-it)). The schedule has no seasons, and the
+  days of the week, and 9,836 flights are off on Tuesday and Saturday.
+  In 14 days with the calendar, a day ends with 0.27 to 0.39 % of its
+  flights cancelled. The schedule has no seasons, and the
   compiler's day is 0600 to 2200 UTC at each airport.
   [docs/noc.md](docs/noc.md#the-schedule-and-the-night-rules) has the
   night rules, and
@@ -1208,8 +1206,8 @@ The following are not yet done:
   an area.
 - A schedule with seasons. A flight has its days of the week, and the
   same schedule in each month.
-- The weekday calendar by default. It is off unless `skyd -calendar` is
-  given.
+- The weekday calendar on a world of several machines, and in a
+  schedule file (SSIM).
 - Crew regimes other than 14 CFR Parts 117 and 121, starting with EASA
   ORO.FTL.
 - Identity for seats: accounts, history across days, a season.

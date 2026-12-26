@@ -134,10 +134,9 @@ Say these before they do. Each is in
 - A booking is cancelled before the day by its fare's rules and its days
   alone. Nobody changes a booking to another flight, and a traveller who
   cancels does not book again.
-- Each day flies the same schedule. The days of the week count only in
-  a world started with `-calendar`, which is off unless it is set
-  ([known-defects.md](known-defects.md#open-the-day-and-its-clock)). The
-  schedule has no season.
+- A flight flies on its days of the week, and the travellers of a day
+  follow its day of the week and its month
+  ([business.md](business.md#the-calendar)). The schedule has no season.
 - A day's revenue is on the scorecard from 00:00, and its costs come as
   the flights fly. Read the profit when the day closes.
 - A day's margin is higher than an airline's year: 33 to 36 % for the 3

@@ -1900,8 +1900,8 @@ flown once for each day of the run. The calendar moves. The price of
 fuel follows the record, the crews carry their hours from day to day,
 orders come due, and each airline's revenue management learns from each
 day. Each day's travellers are a new draw of the same market. There is
-no season. The days of the week count only in a world started with
-`skyd -calendar`, which is off unless it is set
+no season. A flight flies on its days of the week, and a run does not
+say which days of the week it had
 ([known-defects.md](known-defects.md#open-the-day-and-its-clock)).
 `-day MM-DD` names the day, so that a
 world has the same draws each time it starts.

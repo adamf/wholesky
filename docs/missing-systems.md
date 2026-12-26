@@ -455,11 +455,10 @@ order they should be done:
    answers a weak entrant with more flights. A world on one machine
    takes the change overnight: it stops when the day closes and
    starts again with the new flights. A world on several machines takes
-   it at its next start. In a world started with `skyd -calendar` a
-   flight has its days of the week, and the travellers of a day follow
-   its day of the week and its month. The calendar is off unless it is
-   set ([known-defects.md](known-defects.md#open-the-day-and-its-clock)).
-   The schedule is the same in each month.
+   it at its next start. A flight has its days of the week, and the
+   travellers of a day follow its day of the week and its month
+   ([business.md](business.md#the-calendar)). `skyd -calendar=false`
+   sets that off. The schedule is the same in each month.
 5. **Identity.** Anyone can take any free carrier. The token is the only
    protection. There are no accounts and no season. Each carrier has a
    book that keeps its cash and its days, and the book belongs to the
