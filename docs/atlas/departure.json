@@ -1,0 +1,73 @@
+{
+  "about": "The steps of 1 departure for plate 3, by where they are. A time is minutes from the scheduled departure, and a time that begins with L is minutes from the landing. 'row' puts a label on 1 of the text rows under its lane. The messages of the plate are those of messages.json.",
+  "example": {
+    "from": "New York LaGuardia", "taxi_out": 29, "to": "Chicago O'Hare", "taxi_in": 20,
+    "note": "The taxi times are the published means of the 2 airports for November 2025. The plate draws them, and it measures no flight.",
+    "src": ["docs/noc.md#taxi-times"]
+  },
+  "lanes": [
+    {"id": "counter", "name": "the counter and the gate",
+     "bars": [
+       {"a": -180, "b": -45, "label": "check-in is open", "ticks": [-150, -120, -90, -60, -46], "src": ["README.md#status"]},
+       {"a": -30, "b": -10, "label": "boarding", "ticks": [-20, -14], "src": ["README.md#status"]}
+     ],
+     "ticks": [
+       {"t": -150, "row": 0, "label": "5 waves of passengers, each with a seat"},
+       {"t": -45, "row": 0, "label": "closed: a passenger who waits gets a free seat"},
+       {"t": -10, "row": 1, "label": "the door closes"}
+     ]},
+    {"id": "coupon", "name": "the coupon of a passenger",
+     "strip": [
+       {"a": -180, "b": -150, "code": "O", "label": "open"},
+       {"a": -150, "b": -30, "code": "C", "label": "checked in"},
+       {"a": -30, "b": -10, "code": "L", "label": "lifted"},
+       {"a": -10, "b": "L+20", "code": "F", "label": "flown, and final"}
+     ],
+     "src": ["docs/run-a-carrier.md#the-coupons-at-the-airport"]},
+    {"id": "bags", "name": "the bags",
+     "ticks": [
+       {"t": -150, "row": 0, "label": "a tag for each bag, wave by wave", "more": [-120, -90, -60, -46]},
+       {"t": -12, "row": 0, "side": "l", "label": "the hold reports"},
+       {"t": -10, "row": 1, "side": "l", "label": "matched with the cabin: a bag alone holds the door"}
+     ],
+     "src": ["README.md#status"]},
+    {"id": "occ", "name": "operations control",
+     "ticks": [
+       {"t": -150, "row": 0, "label": "a leg with no crew or no aircraft goes to the desks"},
+       {"t": -125, "row": 1, "label": "a delay of 46 min or more is announced"},
+       {"t": -120, "row": 2, "label": "a slot, when a regulation holds the flight"},
+       {"t": -110, "row": 3, "label": "1 flight in 150 goes technical: a spare, a smaller aircraft, or a cancellation"},
+       {"t": -75, "row": 0, "label": "wait for late connecting passengers, or leave"}
+     ],
+     "src": ["docs/noc.md#recovery-by-hand", "docs/run-a-carrier.md#the-wait-for-connecting-passengers", "README.md#status"]},
+    {"id": "crew", "name": "the crew and dispatch",
+     "ticks": [
+       {"t": -60, "row": 0, "label": "the crew reports, and the flight plan is filed"},
+       {"t": -60, "row": 1, "label": "the dispatch release: route, alternate, fuel and weights", "pending": true}
+     ],
+     "src": ["docs/noc.md#the-roster", "README.md#status"]},
+    {"id": "aircraft", "name": "the aircraft",
+     "bars": [
+       {"a": -180, "b": 0, "label": "at the gate", "cls": "thin"},
+       {"a": 0, "b": 29, "label": "taxi and queue, 29 min at LaGuardia", "cls": "acc"},
+       {"a": "L+0", "b": "L+20", "label": "taxi in, 20 min", "cls": "acc"}
+     ],
+     "ticks": [
+       {"t": 0, "row": 1, "label": "The runway gives 1 take-off each 60/rate min."},
+       {"t": 0, "row": 2, "label": "A wait of more than 60 min is at the gate."},
+       {"t": "L+20", "row": 3, "side": "l", "label": "20 min at O'Hare, then a free gate of the carrier, or a wait on the taxiway"}
+     ],
+     "src": ["docs/noc.md#taxi-times", "docs/noc.md#the-queue-for-the-runway", "docs/noc.md#the-gates"]},
+    {"id": "snow", "name": "the same, under snow",
+     "bars": [
+       {"a": -180, "b": 0, "label": "", "cls": "thin"},
+       {"a": 0, "b": 15, "label": "de-icing", "cls": "grey"},
+       {"a": 15, "b": 44, "label": "taxi and queue", "cls": "accthin"}
+     ],
+     "ticks": [
+       {"t": 0, "row": 1, "label": "A wait for a pad, then 10, 15 or 25 min by the seats of the aircraft: 15 for 100 to 249."},
+       {"t": 0, "row": 2, "label": "The aircraft keeps its gate until the de-icing is done. The pads take half the rate of the runway."}
+     ],
+     "src": ["docs/noc.md#de-icing"]}
+  ]
+}

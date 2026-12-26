@@ -66,6 +66,41 @@
         },
         {"fig": "standards", "cap": "Each message with the document that it follows, the public documents first. The code of a public document is checked against it. A profile is built from public examples of a document that is sold, or is inferred. A package under `pkg` is jetway's, and the others are of this repository."}
       ]
+    },
+    {
+      "id": "departure",
+      "no": 3,
+      "title": "A departure, from 180 minutes before to the gate at the other airport",
+      "body": [
+        {
+          "p": "Plate 1 cut the time into 4 scales. This plate has 1 scale, of 1 minute, from the name list to the gate where the flight arrives. Each lane is a place, and the last strip has each message at its minute.",
+          "n": [
+            "The steps before departure are the ground timetable of each flight of the world: `groundEvents` in `internal/sim/sim.go`, and [README, Status](README.md#status)."
+          ]
+        },
+        {
+          "fig": "departure",
+          "cap": "1 departure on 1 line of time. The red bars are the aircraft on the ground with its engines on. The type of a message is its wire format, as on plate 2.",
+          "n": [
+            "ASM, SAM, REA, BUM and DIV go only when their cause is there: a delay, a regulation, a bag that the hold did not report, a closed airport. PAXLST and PNRGOV are for an international flight.",
+            "The steps after the door are drawn and are not measured. They are a departure from New York LaGuardia to Chicago O'Hare with the mean taxi times that the 2 airports had in November 2025: 29 minutes out and 20 in. [noc.md, Taxi times](docs/noc.md#taxi-times)"
+          ]
+        },
+        {
+          "p": "The airport does its work in 2 hours and 50 minutes, and 8 of the messages leave in the minute when the door closes. Operations control decides early: a leg with no crew at T−150, a long delay at T−125, a wait for late passengers at T−75. After T−45 the counter has given the seats of absent passengers away, and a late decision finds no seat to give back.",
+          "n": [
+            "A wait for connecting passengers must be in the plan before the last wave of the counter, 46 minutes before the departure. [run-a-carrier.md](docs/run-a-carrier.md#the-wait-for-connecting-passengers)",
+            "The coupon has the statuses of jetway's `gateway.ChangeCoupons`. A flown coupon is final: a late message does not open it. [run-a-carrier.md](docs/run-a-carrier.md#the-coupons-at-the-airport)"
+          ]
+        },
+        {
+          "p": "The minutes after the door are the airport's. The block time of a flight has the usual taxi time and the usual queue in it, and only a wait beyond them is a delay. Under snow or freezing rain the aircraft is de-iced at its gate before it asks for the runway. The times of the de-icing are the world's own numbers, and the world draws no snow: a day has de-icing when a seat, a model or the operator adds that weather.",
+          "n": [
+            "[noc.md, The queue for the runway](docs/noc.md#the-queue-for-the-runway) has the rate and the hold at the gate. [De-icing](docs/noc.md#de-icing) has the 6 numbers and says that each is the world's own.",
+            "Pending, not on the main branch: de-icing by the climate of an airport, with a cost line, and gates by the size of the aircraft. The dispatch release is pending too."
+          ]
+        }
+      ]
     }
   ],
   "keeping": {

@@ -599,6 +599,139 @@ def fig_standards(D):
 FIGS["standards"] = fig_standards
 
 
+# ---------------------------------------------------------------- plate 3
+
+def fig_departure(D):
+    dep = D["departure"]
+    ex = dep["example"]
+    W, X0, PX, CUT = 1500, 176, 4.6, 76
+    xoff = X0 + (180 + ex["taxi_out"]) * PX
+    xon = xoff + CUT
+
+    def x(t):
+        if isinstance(t, str):
+            return xon + float(t[2:]) * PX
+        return X0 + (t + 180) * PX
+
+    # the height of each lane: its bar, then its rows of words
+    ys, yy = {}, 58
+    for ln in dep["lanes"]:
+        rows = 1 + max([t.get("row", 0) for t in ln.get("ticks", [])] + [0])
+        ys[ln["id"]] = yy
+        yy += 16 + rows * 14 + 12
+    my = yy + 8
+    M = D["messages"]["messages"]
+    groups = {}
+    for m in M:
+        ph, t = m["at"]
+        if ph == "day":
+            key = -t
+        elif ph == "flight":
+            key = {"out": 0, "off": ex["taxi_out"], "on": "L+0", "in": "L+%d" % ex["taxi_in"]}[t]
+        else:
+            continue
+        if not m["wire"] and not m.get("pending"):
+            continue
+        groups.setdefault(key, []).append(m)
+    deepest = max(sum(len(m["name"].split(", ")) if m["name"].isupper() else 1 for m in ms) for ms in groups.values())
+    H = my + 20 + deepest * 13.5 + 10
+    g = Fig(W, int(H), "The steps and the messages of 1 departure on 1 line of time, from 180 minutes before departure to the gate at the other airport.", minw=1240)
+
+    # the scale
+    ay = 34
+    g.line(x(-180), ay, x(ex["taxi_out"]), ay, "lg")
+    g.line(xon, ay, x("L+%d" % ex["taxi_in"]), ay, "lg")
+    for t in range(-180, 1, 10):
+        g.line(x(t), ay, x(t), ay + (5 if t % 30 == 0 else 3), "lg")
+        if t % 30 == 0 or t == -10:
+            g.text(x(t), ay - 6, "T−%d" % -t, "ts tg num" if t else "ts ta num", "middle", raw=True)
+    for t, lab in ((ex["taxi_out"], "off, T+%d" % ex["taxi_out"]), ("L+0", "on"), ("L+%d" % ex["taxi_in"], "in, +%d" % ex["taxi_in"])):
+        g.line(x(t), ay, x(t), ay + 5, "lg")
+        g.text(x(t), ay - 6, lab, "ts tg num", "middle")
+    g.text(xoff + CUT / 2.0, ay + 3.5, "in the air", "ts tg ti", "middle")
+    g.text(0, ay + 4, "THE MINUTE", "tg")
+    g.line(x(0), ay + 8, x(0), my - 14, "lh")
+
+    for ln in dep["lanes"]:
+        y0 = ys[ln["id"]]
+        g.text(0, y0 + 4, ln["name"])
+        for b in ln.get("bars", []):
+            cls = b.get("cls", "")
+            xa, xb = x(b["a"]), x(b["b"])
+            if cls == "thin":
+                g.line(xa, y0, xb, y0, "lg")
+            elif cls == "acc":
+                g.line(xa, y0, xb, y0, "lA")
+            elif cls == "accthin":
+                g.line(xa, y0, xb, y0, "la")
+            elif cls == "grey":
+                g.rect(xa, y0 - 3, xb - xa, 6, "band2")
+            else:
+                g.rect(xa, y0 - 3, xb - xa, 6, "band")
+                g.line(xa, y0 - 5, xa, y0 + 5, "lb")
+                g.line(xb, y0 - 5, xb, y0 + 5, "lb")
+            for t in b.get("ticks", []):
+                g.line(x(t), y0 - 5, x(t), y0 + 5, "lb")
+            if b.get("label"):
+                g.text(xa + 5, y0 - 8, b["label"], "tg halo" if cls != "acc" else "ta halo")
+        for s in ln.get("strip", []):
+            xa, xb = x(s["a"]), x(s["b"])
+            if s["code"] == "F":
+                xb = x("L+%d" % ex["taxi_in"])
+                g.line(xa, y0, xoff, y0, "lb")
+                g.line(xon, y0, xb, y0, "lb")
+            else:
+                g.line(xa, y0, xb, y0, "l" if s["code"] != "O" else "lg")
+            g.line(xa, y0 - 5, xa, y0 + 5, "lb")
+            g.text(xa + 5, y0 - 6, s["code"], "fb halo")
+            g.text(xa + 5 + 12, y0 - 6, s["label"], "ts tg halo")
+        for t in ln.get("ticks", []):
+            xx = x(t["t"])
+            row = t.get("row", 0)
+            ly = y0 + 16 + row * 14
+            dash = " dash" if t.get("pending") else ""
+            if not ln.get("bars") and not ln.get("strip"):
+                g.line(xx, y0 - 5, xx, y0 + 5, "lb" + dash)
+                for u in t.get("more", []):
+                    g.line(x(u), y0 - 5, x(u), y0 + 5, "lb")
+            g.line(xx, y0 + 5, xx, ly, "lh" if not dash else "lg dash")
+            if t.get("side") == "l":
+                g.text(xx - 5, ly + 1, t["label"], "ts tg halo", "end")
+            else:
+                g.text(xx + 5, ly + 1, t["label"], "ts tg halo")
+        if not ln.get("bars") and not ln.get("strip"):
+            g.line(x(-180), y0, x(0), y0, "lh")
+
+    # the messages, each at its minute
+    g.text(0, my + 4, "THE MESSAGES", "tg")
+    g.line(x(-180), my - 10, x(ex["taxi_out"]), my - 10, "lg")
+    g.line(xon, my - 10, x("L+%d" % ex["taxi_in"]), my - 10, "lg")
+    keys = sorted(groups, key=lambda k: x(k))
+    for i, k in enumerate(keys):
+        xx = x(k)
+        left = i + 1 < len(keys) and x(keys[i + 1]) - xx < 30
+        g.line(xx, my - 10, xx, my - 5, "lb")
+        j = 0
+        for m in groups[k]:
+            words = m["name"].split(", ") if m["name"].isupper() else [m["name"]]
+            g.open(tip(m, D))
+            for w in words:
+                yy = my + 6 + j * 13.5
+                cls = STYLE[m["format"]]
+                if left:
+                    g.text(xx - 4, yy, w, cls, "end")
+                else:
+                    g.text(xx + 1, yy, w, cls)
+                if m.get("pending"):
+                    g.line(xx + 1, yy + 3, xx + 1 + tw(w, 12), yy + 3, "l dash")
+                j += 1
+            g.close()
+    return g.svg()
+
+
+FIGS["departure"] = fig_departure
+
+
 # ---------------------------------------------------------------- the page
 
 CSS = """
