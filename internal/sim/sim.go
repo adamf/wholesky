@@ -1731,10 +1731,13 @@ func (s *Sim) rebuildInventories(ctx context.Context) {
 // world keeps them when it continues a saved day, and writes them again
 // when it does not know which day they are of.
 func (s *Sim) keepsBooks(ctx context.Context) bool {
-	if s.refill || (s.calendar && !s.dayContinues) {
-		return false
-	}
-	return s.dayFilled(ctx)
+	return booksKept(s.refill, s.calendar, s.dayContinues) && s.dayFilled(ctx)
+}
+
+// booksKept says a world that finds the books of its date keeps them: the
+// day is not new, and with the calendar the world continues a saved day.
+func booksKept(refill, calendar, continues bool) bool {
+	return !refill && (!calendar || continues)
 }
 
 // dayFilled reports whether the books already hold the flown day: the

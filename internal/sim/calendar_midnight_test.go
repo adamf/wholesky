@@ -320,22 +320,15 @@ func TestAFlightThatIsOffIsNoCancellationAtMidnight(t *testing.T) {
 		}
 	}
 	// The books of the Wednesday are in. A world that starts and finds
-	// them keeps them when it continues a saved day. When it does not,
-	// it writes them again: the books are of the wire's date, which each
-	// day of the week has, and the world does not know which day's they
-	// are. A world with no calendar keeps the books that it finds.
+	// them writes them again when it continues no saved day: the books
+	// are of the wire's date, which each day of the week has, and the
+	// world does not know which day's they are.
 	if !s.dayFilled(ctx) {
 		t.Error("the books of the Wednesday are not in")
 	}
-	kept := func(calendar, continues, refill bool) bool {
-		s.calendar, s.dayContinues, s.refill = calendar, continues, refill
-		return s.keepsBooks(ctx)
+	if s.keepsBooks(ctx) {
+		t.Error("a world with the calendar that continues no saved day keeps the books that it finds")
 	}
-	if kept(true, false, false) || !kept(true, true, false) || !kept(false, false, false) || kept(true, true, true) || kept(false, false, true) {
-		t.Errorf("a world keeps the books that it finds: with the calendar and no saved day %v, with a saved day that continues %v, with no calendar %v, when the day is new %v and %v; want false, true, true, false, false",
-			kept(true, false, false), kept(true, true, false), kept(false, false, false), kept(true, true, true), kept(false, false, true))
-	}
-	s.calendar, s.dayContinues, s.refill = true, false, false
 
 	told := 0
 	for _, n := range cancellations {

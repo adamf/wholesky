@@ -128,3 +128,21 @@ func TestASavedDayOfAnotherDateDoesNotContinue(t *testing.T) {
 		t.Errorf("the worlds say that they continue a saved day: %v, %v and %v; want true for the last only", b.dayContinues, c.dayContinues, d.dayContinues)
 	}
 }
+
+// A world that starts and finds the books of its date keeps them when the
+// day is not new. With the calendar it keeps them when it continues a
+// saved day: the books of the wire's date are of 1 day of the week. A
+// world with no calendar keeps them whether it continues a day or not.
+func TestAWorldKeepsTheBooksOfADayThatItContinues(t *testing.T) {
+	for _, c := range []struct {
+		refill, calendar, continues, want bool
+	}{
+		{false, true, false, false}, {false, true, true, true},
+		{false, false, false, true}, {false, false, true, true},
+		{true, true, true, false}, {true, false, false, false},
+	} {
+		if got := booksKept(c.refill, c.calendar, c.continues); got != c.want {
+			t.Errorf("a new day %v, the calendar %v, a saved day that continues %v: the books are kept %v, want %v", c.refill, c.calendar, c.continues, got, c.want)
+		}
+	}
+}
