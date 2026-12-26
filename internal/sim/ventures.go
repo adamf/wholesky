@@ -44,7 +44,7 @@ func (s *Sim) pooled() (map[string]int64, []ventureView) {
 		revenue := map[string]int64{}
 		capacity := map[string]float64{}
 		for _, code := range v.Parties {
-			for _, f := range s.Flights[code] {
+			for _, f := range s.timetable(code) {
 				from, to := s.airports[f.From], s.airports[f.To]
 				var fromRegion, toRegion string
 				if s.econ != nil {

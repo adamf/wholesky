@@ -541,9 +541,9 @@ func (w seatWorld) Turn(code, flight, board string) (any, bool) {
 	off := f.Seats * 8 / 10
 	var prev *world.Flight
 	if f.Tail != "" {
-		for i, g := range s.Flights[code] {
+		for i, g := range s.timetable(code) {
 			if g.Tail == f.Tail && g.To == f.From && g.ArrMin <= f.DepMin && (prev == nil || g.ArrMin > prev.ArrMin) {
-				prev = &s.Flights[code][i]
+				prev = &s.timetable(code)[i]
 			}
 		}
 	}

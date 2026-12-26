@@ -133,7 +133,7 @@ func (s *Sim) World() WorldView {
 		n    int
 	}
 	var by []sized
-	for code, fs := range s.Flights {
+	for code, fs := range s.timetables() {
 		v.Flights += len(fs)
 		by = append(by, sized{code, len(fs)})
 	}

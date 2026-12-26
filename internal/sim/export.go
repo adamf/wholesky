@@ -204,7 +204,7 @@ func (s *Sim) exportDate() time.Time {
 func (w seatWorld) flightsTable(code string, pos float64, date time.Time) *airline.Table {
 	s := w.s
 	t := &airline.Table{Name: "flights", Columns: btsColumns}
-	flights := append([]world.Flight(nil), s.Flights[code]...)
+	flights := append([]world.Flight(nil), s.flying(code)...)
 	sort.SliceStable(flights, func(i, j int) bool {
 		if flights[i].DepMin != flights[j].DepMin {
 			return flights[i].DepMin < flights[j].DepMin
@@ -213,11 +213,6 @@ func (w seatWorld) flightsTable(code string, pos float64, date time.Time) *airli
 	})
 	for _, f := range flights {
 		fate := s.fate.Of(f)
-		if fate.Off {
-			// The schedule does not have the flight on this day of the
-			// week: the record has no row for it.
-			continue
-		}
 		status := w.flightStatus(f, fate, pos)
 		row := make([]any, len(btsColumns))
 		set := func(col string, v any) { row[btsIndex[col]] = v }
@@ -330,7 +325,7 @@ func b2i(b bool) int {
 // revenue that the legs' own fares are.
 func (w seatWorld) faresOf(code string, pos float64) int64 {
 	var cents int64
-	for _, f := range w.s.Flights[code] {
+	for _, f := range w.s.flying(code) {
 		switch w.flightStatus(f, w.s.fate.Of(f), pos) {
 		case "cancelled", "departed", "landed":
 			cents += w.s.legRevenue(f)
@@ -384,7 +379,7 @@ func (w seatWorld) bookingsTable(code string, day int64, date time.Time, pos flo
 	tenant := s.Tenants[code]
 	own := tenant != nil && tenant.Inventory != nil && !s.External(code)
 	wire := strings.ToUpper(s.BookingDate.Format("02Jan"))
-	flights := append([]world.Flight(nil), s.Flights[code]...)
+	flights := append([]world.Flight(nil), s.flying(code)...)
 	sort.SliceStable(flights, func(i, j int) bool {
 		if flights[i].DepMin != flights[j].DepMin {
 			return flights[i].DepMin < flights[j].DepMin
@@ -393,11 +388,6 @@ func (w seatWorld) bookingsTable(code string, day int64, date time.Time, pos flo
 	})
 	for _, f := range flights {
 		fate := s.fate.Of(f)
-		if fate.Off {
-			// A flight that the schedule does not have today has no
-			// bookings of the day.
-			continue
-		}
 		status := w.flightStatus(f, fate, pos)
 		booked, seats := w.booked(f)
 		head := []any{day, date.Format("2006-01-02"), code, f.Carrier + f.Number, f.From, f.To, hhmm(f.DepMin), status}
@@ -482,7 +472,7 @@ var worldSets = []string{"flights", "scorecard", "costs", "bookings"}
 func (w seatWorld) Export(carrier, set string, day int64) (*airline.Table, error) {
 	s := w.s
 	code := strings.ToUpper(carrier)
-	if len(s.Flights[code]) == 0 || s.fate == nil {
+	if len(s.timetable(code)) == 0 || s.fate == nil {
 		return nil, fmt.Errorf("no carrier %s on this machine", code)
 	}
 	if today := s.today(); day < 0 || day == today {
@@ -507,7 +497,7 @@ func (w seatWorld) Export(carrier, set string, day int64) (*airline.Table, error
 func (w seatWorld) ExportDays(carrier string) (airline.ExportDays, bool) {
 	s := w.s
 	code := strings.ToUpper(carrier)
-	if len(s.Flights[code]) == 0 || s.fate == nil {
+	if len(s.timetable(code)) == 0 || s.fate == nil {
 		return airline.ExportDays{}, false
 	}
 	out := airline.ExportDays{Day: s.today(), Date: s.exportDate().Format("2006-01-02"), Closed: []int64{}, KeepDays: s.keepDays()}

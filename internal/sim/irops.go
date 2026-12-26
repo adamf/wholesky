@@ -35,7 +35,7 @@ func (s *Sim) alternatives(ctx context.Context, dead pnr.Segment) ([]irops.Candi
 	// The dead flight's own departure, whether the passenger held it under
 	// the operator's code or a marketing carrier's.
 	deadDep := -1
-	for _, f := range s.Flights[dead.Carrier] {
+	for _, f := range s.timetable(dead.Carrier) {
 		// A number that flies several legs: the leg the passenger held.
 		if sameNum(f.Number, dead.FlightNum) && (dead.Board == "" || f.From == dead.Board) {
 			deadDep = f.DepMin
@@ -43,7 +43,7 @@ func (s *Sim) alternatives(ctx context.Context, dead pnr.Segment) ([]irops.Candi
 		}
 	}
 	if deadDep < 0 {
-		for _, fs := range s.Flights {
+		for _, fs := range s.timetables() {
 			for _, f := range fs {
 				if f.Marketing == dead.Carrier && sameNum(f.MarketingNumber, dead.FlightNum) {
 					deadDep = f.DepMin
@@ -63,7 +63,7 @@ func (s *Sim) alternatives(ctx context.Context, dead pnr.Segment) ([]irops.Candi
 		sortBy  int
 	}
 	var out []cand
-	for code, fs := range s.Flights {
+	for code, fs := range s.timetables() {
 		for _, f := range fs {
 			if f.From != dead.Board || f.To != dead.Off {
 				continue

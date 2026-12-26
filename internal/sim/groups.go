@@ -86,7 +86,7 @@ func (s *Sim) groupRequests(carrier string, day int64) []groups.Request {
 	if s.tariff == nil {
 		return nil
 	}
-	return groups.Requests(carrier, s.Flights[carrier], day, s.fillSeed,
+	return groups.Requests(carrier, s.timetable(carrier), day, s.fillSeed,
 		func(f world.Flight) int { return host.Cabins(f, s.capacity)["Y"] },
 		func(f world.Flight) int64 { return tariff.LowestFare(s.tariff, f.Carrier, f.From, f.To) })
 }
@@ -319,7 +319,7 @@ func (s *Sim) revGroups(code string) *RevGroups {
 	}
 	s.grp.mu.Unlock()
 	s.rev.mu.RLock()
-	for _, f := range s.Flights[code] {
+	for _, f := range s.flying(code) {
 		if r, ok := s.rev.window[legName(code, f.Number, f.From)]; ok {
 			g := r.Groups
 			out.Today.Groups, out.Today.Seats = out.Today.Groups+g.Groups, out.Today.Seats+g.Seats

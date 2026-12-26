@@ -628,6 +628,8 @@ type Sim struct {
 	// calendar says the days of the week and the months count:
 	// Options.Calendar.
 	calendar bool
+	// ofDay keeps the flights of each day of the week (calendar.go).
+	ofDay dayLists
 	// spareUsed is the spares that have a flight today, each with the
 	// flight (spares.go).
 	spareUsed sync.Map
@@ -1067,7 +1069,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 	ctx = s.ctx
 	sw := s.Switch
 	gdses := s.GDSes
-	flights := s.Flights
+	flights := s.timetables()
 
 	capacity := opts.Capacity
 	s.capacity = capacity
@@ -1155,6 +1157,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			AVSInterval:           opts.AVSInterval,
 			InboundDelay:          s.inboundDelay,
 			InboundCancelled:      s.inboundCancelled,
+			DayOfWeek:             s.weekdayOn,
 			Connect:               s.connectTime,
 			DepartureDelay:        s.departureDelay,
 			Learned:               s.learned,
@@ -1726,7 +1729,7 @@ func (s *Sim) dayFilled(ctx context.Context) bool {
 	var biggest *host.Tenant
 	most := 0
 	for code, t := range s.Tenants {
-		if n := len(s.Flights[code]); n > most {
+		if n := len(s.timetable(code)); n > most {
 			biggest, most = t, n
 		}
 	}
@@ -2291,11 +2294,8 @@ type skyState struct {
 func (s *Sim) aloftAt(day time.Time, pos int) *skyState {
 	sky := &skyState{air: map[string]*aloft{}, late: map[string]*aloft{}, gone: map[string]*aloft{}}
 	for code, t := range s.Tenants {
-		for _, f := range s.Flights[code] {
+		for _, f := range s.flying(code) {
 			fate := s.fate.Of(f)
-			if fate.Off {
-				continue
-			}
 			depDelay, arrDelay := s.flightDelays(f, day)
 			d, a := f.DepMin+depDelay, f.ArrMin+arrDelay
 			if fate.Cancelled && !s.External(code) {
@@ -2330,7 +2330,7 @@ func (sky *skyState) overnight(s *Sim, day time.Time) {
 	// landed, if it is after midnight, belongs to no flight.
 	sky.gone = map[string]*aloft{}
 	for code, t := range s.Tenants {
-		for _, f := range s.Flights[code] {
+		for _, f := range s.flying(code) {
 			if s.fate.Of(f).Cancelled && !s.External(code) {
 				continue
 			}
@@ -2383,14 +2383,8 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 				t.AtTheAirport(cur)
 				s.flyFerries(ctx, t, code, day, prev, cur)
 			}
-			for _, f := range s.Flights[code] {
+			for _, f := range s.flying(code) {
 				fate := s.fate.Of(f)
-				if fate.Off {
-					// The schedule does not have the flight on this day of
-					// the week. It has no ground story, and nothing is
-					// announced.
-					continue
-				}
 				reg := s.reg(f)
 				depDelay, arrDelay := s.flightDelays(f, day)
 				closed := s.isClosed(f.From, f.To)
@@ -3010,12 +3004,12 @@ func (s *Sim) Pack(designator string) (*StartPack, error) {
 	if err != nil {
 		return nil, err
 	}
-	sub := &world.Manifest{Airports: s.Manifest.Airports, Carriers: []world.Carrier{c}, Flights: s.Flights[code]}
+	sub := &world.Manifest{Airports: s.Manifest.Airports, Carriers: []world.Carrier{c}, Flights: s.timetable(code)}
 	var ssim bytes.Buffer
 	if err := world.WriteSSIM(&ssim, sub, s.BookingDate); err != nil {
 		return nil, err
 	}
-	return &StartPack{Carrier: code, Name: c.Name, Hub: c.Hub, Switch: switchAddr, Token: linkToken(s.linkSecret, code), Flights: len(s.Flights[code]),
+	return &StartPack{Carrier: code, Name: c.Name, Hub: c.Hub, Switch: switchAddr, Token: linkToken(s.linkSecret, code), Flights: len(s.timetable(code)),
 		ConfigYAML: string(y), SSIM: ssim.String(), Notes: []string{
 			"Save the YAML as carrier.yaml and the SSIM as " + strings.ToLower(code) + ".ssim beside it, then: jetwayd -config carrier.yaml. The node dials the world's switch with link_dial and the token; the world's distribution systems sell into your inventory over the same link.",
 			"The ops block makes your node a carrier: departure control opens your flights from your own name lists, the aircraft's OOOI reports from the world's datalink become the MVTs the globe draws, the towers' and the Network Manager's messages are filed. The ground story -- sending the PNL, checking in, closing the door -- is yours to drive from the console or the API.",
@@ -4195,7 +4189,7 @@ func (s *Sim) cancelFlightsTouching(iata string) {
 	ctx := context.Background()
 	reason := "airport " + iata + " closed"
 	n := 0
-	for code, fs := range s.Flights {
+	for code, fs := range s.timetables() {
 		t := s.Tenants[code]
 		if t == nil {
 			continue
@@ -4375,7 +4369,7 @@ func (s *Sim) flightDCS(flight, board string) any {
 	if !ok {
 		return nil
 	}
-	for _, f := range s.Flights[flight[:2]] {
+	for _, f := range s.timetable(flight[:2]) {
 		if f.Carrier+f.Number == flight && f.From == board {
 			sum.Delay, sum.CrewDuty = fateLines(s.fate.Of(f), s.crewFrom(f))
 			break

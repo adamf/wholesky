@@ -54,7 +54,7 @@ func (s *Sim) tailNow(code, tail string, pos int) (dayplan.Tail, bool) {
 // hour with 25 minutes on the ground at the 2 ends.
 func (s *Sim) ferryBlock(from, to string) int {
 	best := 0
-	for _, f := range s.Manifest.Flights {
+	for _, f := range s.everyFlight() {
 		if f.From != from || f.To != to {
 			continue
 		}
@@ -185,7 +185,7 @@ type ride struct {
 // flies is the carrier that flies an aircraft of a carrier: the carrier
 // itself, or the regional carrier that flies the aircraft for it.
 func (s *Sim) flies(code, tail string) string {
-	for _, g := range s.Flights[code] {
+	for _, g := range s.timetable(code) {
 		if g.Tail == tail {
 			return g.FlownBy()
 		}
@@ -223,7 +223,7 @@ func (s *Sim) rides(code, flown, station, only string, pos int) []ride {
 		}
 	}
 	var out []ride
-	for _, g := range s.Flights[code] {
+	for _, g := range s.flying(code) {
 		if !isBase[g.From] || g.To != station {
 			continue
 		}
@@ -531,7 +531,7 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 		// and the world stopped.
 		Rides: func(station string) []dayplan.Ride {
 			var out []dayplan.Ride
-			for _, g := range s.Flights[f.Carrier] {
+			for _, g := range s.flying(f.Carrier) {
 				if isBase[g.From] && g.From != station && g.To == station && g.DepMin >= pos+int(dayplan.ReportLead/time.Minute) {
 					out = append(out, dayplan.Ride{Base: g.From, On: g})
 				}
@@ -670,7 +670,7 @@ func (s *Sim) recoverOvernight() {
 		return
 	}
 	var first []world.Flight
-	for code := range s.Flights {
+	for code := range s.timetables() {
 		if s.External(code) || s.Airline.Manual(code, "ops") {
 			continue
 		}
@@ -732,7 +732,7 @@ func (s *Sim) lastCall(ctx context.Context, day time.Time) {
 		if t == nil || s.External(code) {
 			continue
 		}
-		for _, f := range s.Flights[code] {
+		for _, f := range s.timetable(code) {
 			key := dayplan.Key(f)
 			fate := s.fate.Of(f)
 			if !fate.Cancelled || fate.Left {
@@ -751,7 +751,7 @@ func (s *Sim) lastCall(ctx context.Context, day time.Time) {
 // ferryFlight is a ferry as a flight, for what it costs and what it says.
 func (s *Sim) ferryFlight(fe dayplan.Ferry) world.Flight {
 	f := world.Flight{Carrier: fe.Carrier, Number: fe.Number, From: fe.From, To: fe.To, DepMin: fe.Out, ArrMin: fe.In, BlockMin: fe.In - fe.Out, Tail: fe.Aircraft}
-	for _, g := range s.Flights[fe.Carrier] {
+	for _, g := range s.timetable(fe.Carrier) {
 		if g.Tail == fe.Aircraft {
 			f.Equipment, f.Seats = g.Equipment, g.Seats
 			break

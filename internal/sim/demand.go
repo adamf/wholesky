@@ -41,8 +41,8 @@ func (s *Sim) Demand(ctx context.Context, perMinute int, seed int64) {
 		return
 	}
 	var carriers []string
-	for code := range s.Flights {
-		if len(s.Flights[code]) > 0 {
+	for code := range s.timetables() {
+		if len(s.timetable(code)) > 0 {
 			carriers = append(carriers, code)
 		}
 	}

@@ -88,7 +88,7 @@ func (s *Sim) costPlanOf(code string) costPlan {
 	w := seatWorld{s}
 	roster := s.Workforce != nil && s.Workforce.Roster(code) != nil
 	s.flightsMu.RLock()
-	flights := s.Flights[code]
+	flights := s.timetable(code)
 	s.flightsMu.RUnlock()
 	for _, f := range flights {
 		// The table's figure leaves out what a carrier pays its regional

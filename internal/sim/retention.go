@@ -69,7 +69,7 @@ func departureOf(sg pnr.Segment, schedule func(pnr.Segment) (minute int, ok bool
 func (s *Sim) scheduled(sg pnr.Segment) (int, bool) {
 	s.depOnce.Do(func() {
 		s.depOf = map[string]world.Flight{}
-		for _, fs := range s.Flights {
+		for _, fs := range s.timetables() {
 			for _, f := range fs {
 				s.depOf[dayplan.Key(f)] = f
 				if f.Marketing != "" && f.MarketingNumber != "" {

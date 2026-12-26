@@ -167,7 +167,7 @@ func (s *Sim) revLoyalty(code string) *RevLoyalty {
 	plan := s.planOf(code)
 	out := &RevLoyalty{AwardSeats: s.awardsOf(plan, code), AwardSeatsDefault: plan == nil || plan.Awards == nil, Found: s.foundOf(code), Words: loyaltyWords}
 	s.rev.mu.RLock()
-	for _, f := range s.Flights[code] {
+	for _, f := range s.flying(code) {
 		if r, ok := s.rev.window[legName(code, f.Number, f.From)]; ok {
 			out.Today.Add(r.Loyalty)
 		}

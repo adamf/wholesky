@@ -72,7 +72,7 @@ var weekdayNames = []string{"Monday", "Tuesday", "Wednesday", "Thursday", "Frida
 func (w seatWorld) Schedule(carrier string) (any, bool) {
 	s := w.s
 	code := strings.ToUpper(carrier)
-	flights := s.Flights[code]
+	flights := s.timetable(code)
 	if len(flights) == 0 {
 		return nil, false
 	}

@@ -96,7 +96,7 @@ func (w seatWorld) OwnCarriers() []airline.CarrierInfo {
 		if !ok {
 			sc = w.score(code)
 		}
-		info := airline.CarrierInfo{Code: code, Name: c.Name, Hub: c.Hub, Flights: len(w.s.Flights[code]), Score: sc}
+		info := airline.CarrierInfo{Code: code, Name: c.Name, Hub: c.Hub, Flights: len(w.s.timetable(code)), Score: sc}
 		if w.s.External(code) {
 			info.External = true
 		}
@@ -225,7 +225,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 	pos, _ := w.Clock()
 	t := w.s.Tenants[code]
 	var out []airline.FlightState
-	for _, f := range w.s.Flights[code] {
+	for _, f := range w.s.timetable(code) {
 		fate := w.s.fate.Of(f)
 		booked, seats := w.booked(f)
 		status := w.flightStatus(f, fate, pos)
@@ -344,13 +344,8 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 	// every fare of the day from 00:00, and early in the day nearly all of
 	// it read as profit.
 	var sold int64
-	for _, f := range w.s.Flights[code] {
+	for _, f := range w.s.flying(code) {
 		fate := w.s.fate.Of(f)
-		if fate.Off {
-			// The schedule does not have the flight on this day: it has
-			// no seats, no fares and no costs.
-			continue
-		}
 		sc.Flights++
 		booked, seats := w.booked(f)
 		// regional says another carrier flies the flight for this one.
@@ -728,7 +723,7 @@ func (s *Sim) owedDenied(d host.Denied) int64 {
 // pair after f, in minutes, and whether it is the next morning's.
 func (s *Sim) nextFlight(f world.Flight) (wait int, overnight bool) {
 	first := -1
-	for _, g := range s.Flights[f.Carrier] {
+	for _, g := range s.timetable(f.Carrier) {
 		if g.From != f.From || g.To != f.To {
 			continue
 		}
@@ -798,7 +793,7 @@ func causeOf(fate dayplan.Flight) rights.Cause {
 // findFlight is the carrier's departure by number and boarding point.
 func (w seatWorld) findFlight(code, flight, board string) (world.Flight, bool) {
 	flight = normaliseFlightNumber(flight)
-	for _, f := range w.s.Flights[code] {
+	for _, f := range w.s.timetable(code) {
 		if normaliseFlightNumber(f.Carrier+f.Number) == flight && (board == "" || f.From == strings.ToUpper(board)) {
 			return f, true
 		}
@@ -1366,7 +1361,7 @@ type LegFeed struct {
 // RevenueByLeg is this machine's ledger as a feed.
 func (s *Sim) RevenueByLeg() LegFeed {
 	out := LegFeed{Revenue: map[string]int64{}, Seats: s.Ledger.SeatsByLeg(), Accounts: s.Ledger.Accounts(), Agents: s.Ledger.Agents()}
-	for _, fs := range s.Flights {
+	for _, fs := range s.timetables() {
 		for _, f := range fs {
 			key := revenue.Key(f.Carrier, f.Number, f.From)
 			if v := s.Ledger.Sum([]string{key}); v != 0 {
@@ -1421,7 +1416,7 @@ func (s *Sim) weatherIncidents(prev, cur int) {
 		}
 		touched := map[string]int{}
 		for code := range s.Tenants {
-			for _, f := range s.Flights[code] {
+			for _, f := range s.timetable(code) {
 				for _, ap := range c.Airports {
 					if f.To == ap && f.ArrMin >= c.Start && f.ArrMin < c.End {
 						touched[code]++

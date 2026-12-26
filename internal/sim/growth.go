@@ -62,7 +62,7 @@ func (s *Sim) withBook(code string, f func(b *growth.Book)) {
 	var open int64
 	if b == nil {
 		var day float64
-		for _, fl := range s.Flights[code] {
+		for _, fl := range s.timetable(code) {
 			day += float64(fl.Seats) * 0.82 * float64(tariff.AverageFare(s.tariff, fl.Carrier, fl.From, fl.To))
 		}
 		open = int64(day * 365 * openingShare)
@@ -113,7 +113,7 @@ func (s *Sim) closeDay() {
 		if seat, held := s.Airline.Seat(code); held {
 			d.Holder, d.Kind = seat.Holder, seat.Kind
 		}
-		for _, f := range s.Flights[code] {
+		for _, f := range s.flying(code) {
 			if st := w.flightStatus(f, s.fate.Of(f), pos); st != "departed" && st != "landed" {
 				continue
 			}
@@ -191,7 +191,7 @@ func (s *Sim) answerEntrants() {
 			}
 			own := 0
 			types := map[string]int{}
-			for _, f := range s.Flights[code] {
+			for _, f := range s.timetable(code) {
 				if f.From == hub && f.To == far {
 					own++
 					types[f.Equipment]++
@@ -274,7 +274,7 @@ type financeView struct {
 func (w seatWorld) Finance(carrier string) (any, bool) {
 	s := w.s
 	code := strings.ToUpper(carrier)
-	if s.econ == nil || len(s.Flights[code]) == 0 {
+	if s.econ == nil || len(s.timetable(code)) == 0 {
 		return nil, false
 	}
 	var v financeView
@@ -379,7 +379,7 @@ func daysText(days string) string {
 // nightRules is the night rules of the schedule's airports, as the
 // compiler plans by them.
 func (s *Sim) nightRules() *world.Nights {
-	s.nightsOnce.Do(func() { s.nights = world.NewNights(s.Manifest.Airports, s.Manifest.Flights) })
+	s.nightsOnce.Do(func() { s.nights = world.NewNights(s.Manifest.Airports, s.everyFlight()) })
 	return s.nights
 }
 
@@ -388,7 +388,7 @@ func (s *Sim) nightRules() *world.Nights {
 // its 2 airports, and with no rule.
 func (s *Sim) fits(p growth.Proposal, aircraft int) (withRules, withNone int) {
 	o := growth.Order{From: p.From, To: p.To, Type: p.Aircraft.IATA, Daily: p.Daily, Aircraft: aircraft}
-	fl := s.Flights[p.Carrier]
+	fl := s.timetable(p.Carrier)
 	return growth.Fits(p.Carrier, o, fl, p.KM, p.BlockMin, p.TurnMin, p.Aircraft.Seats, s.nightRules()),
 		growth.Fits(p.Carrier, o, fl, p.KM, p.BlockMin, p.TurnMin, p.Aircraft.Seats, nil)
 }
@@ -411,7 +411,7 @@ func nightRuleText(iata string) string {
 // leadFor is the days from an order to its flying.
 func (s *Sim) leadFor(code, from, to string) int {
 	has := map[string]bool{}
-	for _, f := range s.Flights[code] {
+	for _, f := range s.timetable(code) {
 		has[f.From] = true
 	}
 	if has[from] && has[to] {

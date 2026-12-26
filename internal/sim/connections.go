@@ -251,7 +251,7 @@ func (s *Sim) legsAfter(f world.Flight) []world.Flight {
 		return nil
 	}
 	var out []world.Flight
-	for _, g := range s.Flights[f.Carrier] {
+	for _, g := range s.flying(f.Carrier) {
 		if g.DepMin > f.DepMin && s.fate.Aircraft(g) == tail {
 			out = append(out, g)
 		}

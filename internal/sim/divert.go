@@ -181,7 +181,7 @@ func (w seatWorld) onBoard(f world.Flight) int {
 // airport, in the order of the schedule.
 func (w seatWorld) diversions(code string, pos float64) []airline.Diversion {
 	out := []airline.Diversion{}
-	for _, f := range w.s.Flights[code] {
+	for _, f := range w.s.flying(code) {
 		fate := w.s.fate.Of(f)
 		if fate.Divert == "" {
 			continue

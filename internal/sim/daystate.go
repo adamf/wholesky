@@ -607,6 +607,15 @@ func (s *Sim) restoreDay(ctx context.Context) {
 	s.log.Info("the day after the restart: "+k.did, "path", k.dayPath(), "saved_at", stamp.SavedAt, "saved_minute", int(stamp.Pos), "minute", int(s.clock.Pos(now)))
 }
 
+// dateName is a date of the calendar in words, and "no date" for a day
+// with no calendar.
+func dateName(day time.Time) string {
+	if day.IsZero() {
+		return "no date"
+	}
+	return day.Format("Monday 2 January 2006")
+}
+
 // applyDay puts a saved day on the world. pos is the minute of the day
 // that the clock has now, and passed is the minutes of the world's time
 // since the day was saved. It says what it did.
@@ -633,6 +642,16 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 		rec = nil
 	}
 	fits := s.fate.Fits(m, st.Plan)
+	otherDate := false
+	if want := s.planDate(); fits == nil && same && !st.Plan.Calendar.Equal(want) {
+		otherDate = true
+		// The fates of the saved day are of its day of the week: which
+		// flights fly, and the lines of the aircraft. A saved day of
+		// another date does not continue, and a day that was saved with
+		// no calendar does not continue in a world that has one, nor the
+		// reverse. The day is built from the schedule.
+		fits = fmt.Errorf("the saved day is of %s in the calendar, and the world's day is of %s", dateName(st.Plan.Calendar), dateName(want))
+	}
 	if fits == nil && wf != nil && st.Crew != nil {
 		fits = wf.Fits(*st.Crew)
 	}
@@ -662,6 +681,9 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 		}
 		s.fate.RebuildFrom(m, delayFor, starts, checks)
 		s.newDayAfterRestart()
+		if otherDate {
+			return fmt.Sprintf("%v: the day is built from the schedule, with the crews' records and each aircraft where the saved day has it", fits)
+		}
 		if fits != nil {
 			return fmt.Sprintf("the schedule has changed (%v): the day is built from it, with the crews' records and each aircraft where the saved day has it", fits)
 		}
@@ -681,7 +703,10 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 		if wf != nil {
 			wf.NextDay()
 		}
-		s.fate.Rebuild(m, delayFor)
+		// The new day has the date of the world's day number. A plan
+		// that counted the days by itself here was 1 day ahead of the
+		// world from then on, when the midnight was not in the books.
+		s.planNewDay()
 		s.newDayAfterRestart()
 		return "the clock passed midnight while the world was down: the saved day is taken as flown, and the new day begins where it left each aircraft"
 	}
@@ -767,7 +792,7 @@ func (s *Sim) retellCancellations(ctx context.Context, day time.Time) {
 		if t == nil || s.External(code) {
 			continue
 		}
-		for _, f := range s.Flights[code] {
+		for _, f := range s.flying(code) {
 			if !keys[dayplan.Key(f)] {
 				continue
 			}

@@ -33,6 +33,14 @@ import (
 //	UA7 LAX-DEN 0200-0415  on time: it leaves on the evening of the 25th at Los Angeles   $4,000   40
 func exportWorld(t *testing.T) (*Sim, []world.Flight) {
 	t.Helper()
+	return exportWorldOn(t, "", time.Time{})
+}
+
+// exportWorldOn is exportWorld with days for UA6, and with the date
+// whose day of the week the plan flies: the zero time is a world with no
+// calendar.
+func exportWorldOn(t *testing.T, days string, calendar time.Time) (*Sim, []world.Flight) {
+	t.Helper()
 	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
 	leg := func(n, from, to string, dep, arr, km int) world.Flight {
 		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, KM: km, Tail: "N" + n[3:], Equipment: "738", Seats: 150}
@@ -55,8 +63,9 @@ func exportWorld(t *testing.T) (*Sim, []world.Flight) {
 			leg("0007", "LAX", "DEN", 2*60, 4*60+15, 1385),
 		},
 	}
+	m.Flights[5].Days = days
 	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]}, airports: map[string]world.Airport{},
-		fate: dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true}), Flights: map[string][]world.Flight{"UA": m.Flights},
+		fate: dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true, Calendar: calendar}), Flights: map[string][]world.Flight{"UA": m.Flights},
 		Airline: airline.New(time.Minute), Ledger: revenue.New(), BookingDate: day, Tenants: map[string]*host.Tenant{}}
 	for _, a := range m.Airports {
 		s.airports[a.IATA] = a
@@ -101,13 +110,16 @@ func readCSV(t *testing.T, body []byte) ([]string, []map[string]string) {
 // a flight of the day: the scorecard does not count it, and the export
 // has no row for it in the flights or in the bookings.
 //
-// UA6 of the 7 flights is off. The scorecard has 6 flights: 5 flown, 1
-// cancelled and none still to leave. The flights have 6 rows, and 1 of
-// them is cancelled: UA4, for weather. The bookings have 6 rows by
-// flight.
+// UA6 of the 7 flights flies on each day but the Thursday, and 26
+// November 2026 is a Thursday: the flight is off. The scorecard has 6
+// flights: 5 flown, 1 cancelled and none still to leave. The flights have
+// 6 rows, and 1 of them is cancelled: UA4, for weather. The bookings have
+// 6 rows by flight.
 func TestAFlightThatIsOffTodayIsNotInTheExport(t *testing.T) {
-	s, f := exportWorld(t)
-	s.fate.Update(f[5], func(pf *dayplan.Flight) { pf.Off, pf.Cancelled, pf.Reason = true, true, "does not fly on a Thursday" })
+	s, f := exportWorldOn(t, "123567", time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC))
+	if fate := s.fate.Of(f[5]); !fate.Off || fate.Reason != "not flown on a Thursday" {
+		t.Fatalf("UA6 on the Thursday has the fate %+v", fate)
+	}
 	w := seatWorld{s}
 	sc := w.Score("UA")
 	if sc.Flights != 6 || sc.Flown != 5 || sc.Cancelled != 1 || sc.Remaining != 0 {

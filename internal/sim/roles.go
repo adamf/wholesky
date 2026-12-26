@@ -1106,8 +1106,8 @@ func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 	if capacity <= 0 {
 		capacity = 100000
 	}
-	partners := partnerAddresses(m.Carriers, s.Flights)
-	flightsByFrom := indexByFrom(s.Flights)
+	partners := partnerAddresses(m.Carriers, s.timetables())
+	flightsByFrom := indexByFrom(s.timetables())
 	distribution := distributionAddresses(gdsCityOf(opts), opts.GDSList)
 	tenantMsgs := opts.TenantMaxMessages
 	if tenantMsgs == 0 {
@@ -1155,7 +1155,7 @@ func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 		if tenantMaxRecs == 0 {
 			tenantMaxRecs = opts.MaxRecords
 		}
-		t, err := host.Start(ctx, c, s.Flights[c.Designator], host.Options{
+		t, err := host.Start(ctx, c, s.timetable(c.Designator), host.Options{
 			Coupons:               couponsFor(opts),
 			SwitchAddr:            switchAddr,
 			LinkToken:             linkToken(linkSecretOf(opts), c.Designator),
@@ -1178,6 +1178,7 @@ func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 			AVSInterval:           opts.AVSInterval,
 			InboundDelay:          s.inboundDelay,
 			InboundCancelled:      s.inboundCancelled,
+			DayOfWeek:             s.weekdayOn,
 			Connect:               s.connectTime,
 			DepartureDelay:        s.departureDelay,
 			Learned:               s.learned,
@@ -1198,7 +1199,7 @@ func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 		s.wireReaccommodation(t)
 		s.Tenants[c.Designator] = t
 		s.Fleet.Add(ctx, c.Designator, c.Name, fleet.KindCarrier,
-			c.Format, c.Transport, c.Hub, len(s.Flights[c.Designator]), t.Store, tenantBus)
+			c.Format, c.Transport, c.Hub, len(s.timetable(c.Designator)), t.Store, tenantBus)
 		s.mountConsole(c.Designator, tenantConsole(t, tenantBus, s.log.With("console", c.Designator)))
 	}
 	// The board's link dots and sever buttons for this shard's rows come

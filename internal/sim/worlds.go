@@ -501,7 +501,7 @@ func (s *Sim) foreignCarrier(code string) (string, bool) {
 
 // scheduleOf is a carrier's flights, this world's or a joined one's.
 func (s *Sim) scheduleOf(code string) []world.Flight {
-	if fs := s.Flights[code]; len(fs) > 0 {
+	if fs := s.timetable(code); len(fs) > 0 {
 		return fs
 	}
 	return s.foreignFlights(code)

@@ -176,7 +176,7 @@ func (w seatWorld) readPlan(code string, raw json.RawMessage) (*rm.Plan, error) 
 		return nil, err
 	}
 	markets := map[string]bool{}
-	for _, f := range w.s.Flights[code] {
+	for _, f := range w.s.timetable(code) {
 		markets[rm.MarketKey(f.From, f.To)] = true
 	}
 	for key, st := range in.Markets {
@@ -419,7 +419,7 @@ func (w seatWorld) RMTrips(carrier, flight, board, from, to string) (any, error)
 		return nil, fmt.Errorf("this world's carriers keep no record of their trips (start it with -fill)")
 	}
 	byLeg := map[string]world.Flight{}
-	for _, f := range s.Flights[code] {
+	for _, f := range s.timetable(code) {
 		byLeg[rm.FlightKey(f.Number, f.From)] = f
 	}
 	pos, _ := w.Clock()

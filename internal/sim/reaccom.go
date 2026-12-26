@@ -131,7 +131,7 @@ func (s *Sim) routings(ctx context.Context, t irops.Trip) ([]irops.Routing, erro
 func (s *Sim) legOf(carrier, number, board string) (world.Flight, bool) {
 	s.legsOnce.Do(func() {
 		s.legs = map[string]world.Flight{}
-		for _, fs := range s.Flights {
+		for _, fs := range s.timetables() {
 			for _, f := range fs {
 				s.legs[f.Carrier+strings.TrimLeft(f.Number, "0")+"/"+f.From] = f
 				if f.Marketing != "" && f.Marketing != f.Carrier && f.MarketingNumber != "" {

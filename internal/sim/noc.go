@@ -211,7 +211,7 @@ func (s *Sim) nocModel(code string) (*noc.Model, error) {
 	w := seatWorld{s}
 	booked := map[string]int{}
 	revenue := map[string]int64{}
-	for _, f := range s.Flights[code] {
+	for _, f := range s.timetable(code) {
 		b, _ := w.booked(f)
 		booked[dayplan.Key(f)] = b
 		revenue[dayplan.Key(f)] = s.legRevenue(f)
@@ -263,9 +263,8 @@ func (s *Sim) arrivalsUnder(code string, c dayplan.Cell) int {
 		under[a] = true
 	}
 	n := 0
-	for _, f := range s.Flights[code] {
-		// A flight that the schedule does not have today does not arrive.
-		if under[f.To] && f.ArrMin >= c.Start && f.ArrMin < c.End && !s.fate.Of(f).Off {
+	for _, f := range s.flying(code) {
+		if under[f.To] && f.ArrMin >= c.Start && f.ArrMin < c.End {
 			n++
 		}
 	}
@@ -463,7 +462,7 @@ func (s *Sim) applyPolicy(ctx context.Context, code string, md *noc.Model, sc no
 	pos, _ := seatWorld{s}.Clock()
 	t := s.Tenants[code]
 	cancelled := 0
-	for _, f := range s.Flights[code] {
+	for _, f := range s.flying(code) {
 		reason, ok := d.Cancel[dayplan.Key(f)]
 		if !ok || t == nil {
 			continue
@@ -499,7 +498,7 @@ func (s *Sim) applyPolicy(ctx context.Context, code string, md *noc.Model, sc no
 // cancellation not yet announced: a reserve that has come in may save it.
 func (s *Sim) restaffPending(code string, pos float64) {
 	seen := map[string]bool{}
-	for _, f := range s.Flights[code] {
+	for _, f := range s.flying(code) {
 		fate := s.fate.Of(f)
 		if !fate.Cancelled || !strings.HasPrefix(fate.Reason, "crew") || pos >= float64(f.DepMin-cancelledBefore) || seen[f.Tail] {
 			continue
@@ -595,7 +594,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		day, _ := s.Workforce.Day()
 		s.Workforce.SickCalls(ev.Carrier, ev.Rate, fmt.Sprint("inject", len(s.noc.events)), day.Add(time.Duration(pos)*time.Minute))
 		seen := map[string]bool{}
-		for _, f := range s.Flights[ev.Carrier] {
+		for _, f := range s.timetable(ev.Carrier) {
 			fate := s.fate.Of(f)
 			if seen[f.Tail] || pos >= float64(f.DepMin+fate.DepDelay) {
 				continue
@@ -659,8 +658,8 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 	// fly some of its carriers: the answer counts the flights of the
 	// carriers that this world flies.
 	s.flightsMu.RLock()
-	flown := make(map[string]bool, len(s.Flights))
-	for code := range s.Flights {
+	flown := make(map[string]bool, len(s.timetables()))
+	for code := range s.timetables() {
 		flown[code] = true
 	}
 	s.flightsMu.RUnlock()
@@ -760,7 +759,7 @@ func (s *Sim) serveShardInject(w http.ResponseWriter, r *http.Request) {
 // to the day as it is issued.
 func (s *Sim) liveWeather(ctx context.Context) {
 	arrivals := map[string]int{}
-	for _, f := range s.Manifest.Flights {
+	for _, f := range s.everyFlight() {
 		arrivals[f.To]++
 	}
 	type ap struct {
@@ -1142,12 +1141,8 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	mine := map[string][2]int{}
 	waits := map[string]*airportSignal{}
 	gates, pads := map[string]*gateSignal{}, map[string]*deiceSignal{}
-	for _, f := range s.Flights[code] {
+	for _, f := range s.flying(code) {
 		fate := s.fate.Of(f)
-		if fate.Off {
-			// Not a flight of today: the day's counts do not have it.
-			continue
-		}
 		v.Day.Flights++
 		status := w.flightStatus(f, fate, pos)
 		switch status {
@@ -1428,7 +1423,7 @@ func (s *Sim) newDay() {
 		if s.Workforce != nil {
 			s.Workforce.NextDay()
 		}
-		s.fate.Rebuild(s.Manifest, delayFor)
+		s.planNewDay()
 		if s.Workforce != nil {
 			_, _, sum := s.fate.Picture()
 			s.log.Info("new day staffed", "duties", sum.Duties, "reserves", sum.Reserves, "crew cancellations", sum.TimedOut)
@@ -1461,8 +1456,8 @@ func (s *Sim) newDay() {
 	if ctx == nil {
 		ctx = context.Background()
 	}
-	codes := make([]string, 0, len(s.Flights))
-	for code := range s.Flights {
+	codes := make([]string, 0, len(s.timetables()))
+	for code := range s.timetables() {
 		codes = append(codes, code)
 	}
 	sort.Strings(codes)
