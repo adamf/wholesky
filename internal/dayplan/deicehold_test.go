@@ -160,6 +160,14 @@ func TestACarrierHoldsItsDeparturesAtTheGateBeforeADeIcing(t *testing.T) {
 	if off := BuildWith(m, testDay, calm, Options{Weather: snow(600, 900, 0.1), DeIceHold: map[string]bool{"UA": false}}); off.DeIceHold("UA") {
 		t.Errorf("a carrier that the options say does not hold has the policy")
 	}
+	// With no airports the policy holds no departure, and none is de-iced.
+	bare := BuildWith(m, testDay, calm, Options{Weather: snow(600, 900, 0.1), DeIceHold: map[string]bool{"UA": true}, NoAirports: true})
+	bare.Surface(m, -1)
+	for n, a := range fates(bare, m) {
+		if a.DeIce != 0 || a.DeIced != 0 || a.DeIceHold != 0 || a.DepDelay != 0 {
+			t.Errorf("with no airports UA%s is held or de-iced: %+v", n, a)
+		}
+	}
 	// A new day of the plan has the policy.
 	p.Rebuild(m, calm)
 	if !p.DeIceHold("UA") {

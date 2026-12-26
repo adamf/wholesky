@@ -306,6 +306,15 @@ func TestASeatSendsAnArrivalToARemoteStandAtOnce(t *testing.T) {
 		t.Errorf("UA31 keeps its wait of 60 minutes: %+v", a)
 	}
 
+	// With no airports no aircraft takes a gate. The seat's choice sends no
+	// flight to a remote stand, and the plan lists none.
+	off := BuildWith(m, testDay, late, Options{Calm: true, NoAirports: true})
+	off.Update(m.Flights[4], func(pf *Flight) { pf.GateChoice = GateRemote })
+	off.Surface(m, -1)
+	if a := fates(off, m)["31"]; a.Remote || a.Bus != 0 || a.GateSize != 0 || a.ArrDelay != 0 || len(off.GateWaiters()) != 0 {
+		t.Errorf("with no airports UA31 goes to no remote stand: %+v, and the plan lists %v", a, off.GateWaiters())
+	}
+
 	// An arrival that finds a gate free takes it, whatever the choice.
 	q := BuildWith(m, testDay, onTime, Options{Calm: true})
 	q.Update(m.Flights[4], func(pf *Flight) { pf.GateChoice = GateRemote })
