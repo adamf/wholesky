@@ -654,6 +654,38 @@ billing of `/billing.json` bills a coupon when the ticket has it as `F`,
 and not before. It billed each ticketed coupon that another carrier was
 to fly, flown or not.
 
+A codeshare booking that a distribution system sells on the day has 2
+records. The marketing carrier holds the booking that the passenger
+made, under its own flight number. It asks the operating carrier for the
+seat, and that carrier has a record of its own. The system issues the
+ticket and advises the marketing carrier. Since jetway v0.1.NEXT the
+marketing carrier passes the ticket on to the operating carrier. The
+operating carrier's airport then has the ticket number, and changes the
+coupon. Its word goes to the marketing carrier, and from there to the
+system. Until 25 December 2026 the ticket stopped at the marketing
+carrier: the operating carrier changed no coupon, and the billing had
+none that was flown.
+
+The measure of the coupons can sell such bookings. On 25 December 2026
+it flew Alaska Airlines (AS) and Horizon Air (QX) of the recorded day,
+1,010 flights, and sold 40 codeshare bookings on the day through the
+distribution system. QX flies each of the 40 under an AS number.
+
+| | Before | After |
+| --- | --- | --- |
+| Bookings whose ticket the operating carrier had | 0 of 40 | 40 of 40 |
+| Coupons of the 40 in the interline billing | 0 | 30 |
+
+A coupon is billed when it is flown, and the other 10 were not flown. The
+billing of that day had 4,770 coupons in all, with the codeshare
+bookings of the day's fill.
+
+That a marketing carrier tells the operating carrier the ticket number
+is common practice as this project knows it. No public page with the
+rule could be opened: jetway's
+[protocols.md](https://github.com/adamf/jetway/blob/main/docs/protocols.md)
+says what was read.
+
 A seat reads the statuses in 2 places. The manifest of a flight on the
 globe has `cpn` and the letter for each passenger. The list of a
 cancelled flight's bookings has the tickets of each booking: each ticket
@@ -720,10 +752,6 @@ These are not done.
   not marked `C`. The coupon goes from `O` to `L` at the gate.
 - A passenger who gives up the seat, or whom a smaller aircraft has no
   seat for, has a coupon that reads `C` until the door closes.
-- A codeshare booking that a distribution system sells on the day has
-  its ticket at the marketing carrier. The operating carrier is not
-  advised of it, changes no coupon, and bills nothing for it. The
-  codeshare bookings of the day's fill are advised and billed.
 - A flight that the world did not have under departure control changes
   no coupon: a world that starts after the flight's check-in, and a
   carrier on its own node.

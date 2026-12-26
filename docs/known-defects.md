@@ -878,6 +878,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   passenger stayed accepted too. The carrier now takes the party off the
   flight first, and the refund takes the open coupon. A party that has
   flown the new flight was counted as refunded, and now has no refund.
+- **A codeshare sale of the day was not billed.** A distribution system
+  tickets the booking at the marketing carrier, and the operating
+  carrier was not advised of the ticket. It changed no coupon, and the
+  billing had none that was flown. The marketing carrier now passes the
+  ticket on to the operating carrier, and the word of the coupon goes
+  back to the marketing carrier and on to the system. Of 40 such
+  bookings on 2 carriers of the recorded day the billing had 0, and has
+  the 30 that were flown. Fixed in jetway v0.1.NEXT.
 
 ## Open: the day and its clock
 
@@ -1358,10 +1366,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   machine never resets its ledger, and a region reads the running total.
   A round trip sold yesterday is counted again today. Reported by 2
   reviewers.
-- **A codeshare sale of the day is not billed.** A distribution system
-  tickets the booking at the marketing carrier, and the operating
-  carrier is not advised of the ticket. It changes no coupon, and the
-  billing has none that is flown. Traced in the code.
 - **An agency's own fee is counted as the carrier's revenue.** Reported.
 - **A reissue adds the fare to the settlement's gross again.** Reported.
 - **Settlement is worked out again from books that retention is

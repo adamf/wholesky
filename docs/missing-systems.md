@@ -52,7 +52,10 @@ coupon that one carrier has flown on another carrier's document,
 codeshare or not. A coupon is flown when the flight leaves with the
 passenger on board: see
 [the coupons at the airport](run-a-carrier.md#the-coupons-at-the-airport).
-The recorded day has 7,000 codeshare coupons before it flies. A coupon
+The recorded day has 7,000 codeshare coupons before it flies. A
+codeshare booking that is sold on the day is billed too (jetway
+v0.1.NEXT): the marketing carrier passes the ticket on to the operating
+carrier. A coupon
 is worth its part of its own fare component, which the pricing divides
 by miles. A record without that detail is prorated whole by miles. The
 operating carrier invoices the ticketing carrier the coupon's share less
