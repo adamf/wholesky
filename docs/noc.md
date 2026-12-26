@@ -3412,6 +3412,336 @@ the desks on autopilot and with desks that make each exchange.
 - More fuel for a route. The scorecard counts the minutes of a route as
   minutes of delay.
 
+## Dispatch
+
+Each flight has a dispatch release before it leaves. The dispatch desk
+gives the release 60 minutes before the flight's time, when operations
+file the flight plan. The release has 4 parts.
+
+- The minutes of the route in the air. A route around an airspace adds
+  its minutes (see "The required reroute").
+- The alternate, and whether the rules require one with the day's weather
+  at the destination.
+- Each part of the fuel: taxi, trip, contingency, alternate, final
+  reserve, the carrier's extra fuel, and fuel for the next leg.
+- The weights of the flight against the limits of the aircraft.
+
+`internal/sim/dispatch.go` is the desk. `internal/dispatch` has the
+world's figures of each aircraft type. jetway's `pkg/dispatch` has the
+arithmetic, and it has no aircraft data. The flight plan that operations
+file names the alternate in field 16 and the endurance in item 19. The
+loadsheet has the fuel of the release.
+
+### The rules for the fuel
+
+| Rules | The flights | What a flight carries |
+| --- | --- | --- |
+| 14 CFR 121.639 | A carrier of the United States, between 2 airports of the 48 contiguous states | The fuel to the destination, then to the most distant alternate where one is required, then for 45 minutes at normal cruising fuel consumption |
+| 14 CFR 121.645(b) | The other flights of a carrier of the United States, with a jet | The fuel to the destination, then for 10 % of the time of that flight, then to the alternate if one is required, then for 30 minutes at holding speed at 1,500 ft |
+| 14 CFR 121.641 | The same flights with a turboprop | The fuel to the destination, then to the alternate, then for 30 minutes and 15 % of the time to those 2 airports, or for 90 minutes when that is less |
+| CAT.OP.MPA.181 | Each other carrier | Taxi fuel, trip fuel, contingency fuel, alternate fuel, and a final reserve of 30 minutes at holding speed at 1,500 ft. The contingency is 5 % of the trip fuel, or 5 minutes at holding speed when that is more. A flight with no alternate carries 15 minutes at holding speed in its place |
+
+The text of 14 CFR was read at `law.cornell.edu/cfr/text/14/` on 26
+December 2026, with section 110.2 for which flights are domestic and
+which are flag operations. The European scheme is points
+CAT.OP.MPA.181(c) and AMC1 CAT.OP.MPA.181 of Regulation (EU) No 965/2012.
+They were read on the copy of that regulation in the regulatory library
+of the Civil Aviation Authority of the United Kingdom
+(`regulatorylibrary.caa.co.uk/965-2012/`). The page of the regulation at
+eur-lex.europa.eu came back empty, and EASA's page of its rules gave a
+list of contents and no text.
+
+The world's own choices are these. A carrier of the United States is a
+carrier that the world file has with that country, or whose hub is an
+airport of that country: the compiled world has Alaska Airlines with
+the country ALASKA. A carrier that is not of the United States plans
+under the European scheme: the rules of the other states were not
+read. Section 121.645 gives no burn for the 10 % of the time,
+and the world uses the cruise burn. The variations of the European
+scheme, such as a contingency of 3 % with an en-route alternate, are not
+built.
+
+### When the rules require an alternate
+
+| Rules | No alternate is required when |
+| --- | --- |
+| 14 CFR 121.619, for 121.639 | For 1 hour before and 1 hour after the time of arrival, the ceiling is at least 2,000 ft and the visibility at least 3 miles |
+| 14 CFR 121.621, for 121.645 and 121.641 | The flight is not more than 6 hours. For the same 2 hours, the ceiling is at least 1,500 ft above the lowest approach minimum, or 2,000 ft when that is more. The visibility is at least 3 miles, or 2 miles more than the lowest minimum when that is more |
+| CAT.OP.MPA.180(b), for CAT.OP.MPA.181 | The flight is not more than 6 hours, the destination has 2 separate runways, and for the same 2 hours the ceiling is at least 2,000 ft and the visibility at least 5 km |
+
+The European rule was read as point CAT.OP.MPA.180(b) on the library's
+page of the regulation as it stood before 30 October 2025. Section
+121.619 also asks for a second alternate in marginal weather. It does
+not say what marginal is, and the world has 1 alternate for each flight.
+
+A flight carries the fuel to its alternate when the rules require one.
+A release names an alternate in both cases. Under the European rule
+most flights require one, because few airports of the world have 250
+departures a day (see the next part).
+
+### The weather that the rules read
+
+The world has no ceiling and no visibility. A weather system has a
+factor, which is the share of an airport's arrival rate that it leaves.
+The world reads a ceiling and a visibility from that factor, and each
+number of this reading is the world's own
+(`internal/dayplan/alternate.go`).
+
+| The weather | Ceiling | Visibility |
+| --- | --- | --- |
+| No weather system | none | 9,999 m |
+| A system with the factor f | 2,000 ft x f | 8,000 m x f |
+| An airport that is closed | 0 ft | 0 m |
+
+A system of the world's own day has a factor of 0.50 to 0.75. Its
+ceiling is 1,000 to 1,500 ft, which is under the 2,000 ft of each rule:
+a flight that lands under a system has a required alternate. A system
+with a factor under 0.10 has a ceiling under 200 ft or a visibility
+under 800 m. The world takes 200 ft as the limit of a landing, and the
+airports under such a system take no landing while it lasts.
+
+The world has no runway data. An airport with 250 departures a day or
+more has 2 separate runways for the European rule. Each airport has an
+approach with a minimum of 200 ft and 800 m for section 121.621.
+
+### The alternate
+
+The alternate of a flight is the nearest airport to its destination, by
+the great circle, that passes each of these at the minute of the
+landing.
+
+- The schedule has departures from it.
+- It is suitable for the type. The schedule has a flight there of an
+  aircraft of the same body or of a larger one: a turboprop, a regional
+  jet, a narrow-body or a wide-body.
+- No night rule closes it to a landing.
+- It is not closed, and its weather is not under the limits.
+- No weather system is over it. 14 CFR 121.625 asks for weather at an
+  alternate at or above minima that are in a carrier's operations
+  specifications. The world has no such minima.
+
+### The figures of an aircraft
+
+The burn is from the table that the scorecard has used since the world
+had an economy ([business.md](business.md#fuel)). The world reads the
+table in this way.
+
+| Figure | Where it is from |
+| --- | --- |
+| The cruise burn for 1 hour | The table's burn for 1 km, times the speed of the type |
+| The speed: 829 km/h for the Airbus A320 and A321, 510 km/h for the ATR 72 | The specification tables of Wikipedia's pages for the types |
+| The speed: 903 km/h for the Boeing 787-9, 892 km/h for the 777-300ER | The world's own. Those pages give no cruise speed |
+| The taxi burn for 1 minute | 40 % of the fuel of the table's landing and take-off cycle, over its 26 minutes of taxi. The 40 % is the world's own |
+| The burn of a hold | 85 % of the cruise burn. The world's own |
+| The fuel that the tanks hold: 5,000 kg, 21,846 kg, 24,119 kg, 101,522 kg and 145,538 kg | The same pages, for the ATR 72, the A320 (27,200 litres), the A321 (30,030 litres), the 787-9 and the 777-300ER |
+| The weights of the aircraft and their limits | The fleet data of load control, which is jetway's representative data for 5 types |
+| A passenger: 84 kg, and 16 kg of checked bags | The 84 kg is load control's standard weight. The 16 kg is the world's own |
+| The wind | None. The time of a route is its distance at the speed of the type |
+
+A flight with 26 minutes of taxi and no fuel to carry burns what the
+scorecard gave it before 26 December 2026.
+
+### The fuel to carry fuel
+
+A heavier aircraft burns more. The world's rule is that the cruise burn
+is in proportion to the weight. 1 kg more at the landing costs, for
+each hour of the flight, the cruise burn of 1 hour divided by the
+maximum landing weight. That is 3.3 % for the ATR 72, 3.5 % for the
+A320, 3.8 % for the A321, 2.7 % for the 787-9 and 3.3 % for the
+777-300ER. The rule and its numbers are the world's own: no page that
+was opened gives a number for it.
+
+The world takes the table's burn as the burn of a flight that lands
+with its contingency and its final reserve. The fuel to an alternate,
+the carrier's extra fuel and the fuel for the next leg are more weight,
+and each kilogram costs fuel at that rate.
+
+### What a carrier sets
+
+A carrier sets 2 things, each with a lever of operations control.
+
+| Lever | What it sets | Default |
+| --- | --- | --- |
+| `extrafuel` (`minutes`) | The minutes of holding fuel that each flight carries over its rules, from 0 to 120 | 0 |
+| `tanker` (`policy` `on` or `off`) | Whether a flight carries the fuel of the next leg of its aircraft | `on` |
+
+With `tanker` on, a flight carries the fuel that the next leg of its
+aircraft burns when that saves money. The fuel must be cheaper where the
+flight leaves by more than the fuel that carries it. The desk loads it
+in the room that the weight limits and the tanks leave, less 3 kg for
+the rounding of the parts. A flight can hold on that fuel too. The fuel prices
+differ by region and by the size of the station
+([business.md](business.md#fuel)).
+
+`GET /carrier/<code>/dispatch?extra=20` and
+`GET /carrier/<code>/dispatch?tanker=off` give the money of a policy
+before the seat sets it. The answer has the fuel at the gates and the
+fuel cost of all the day's flights under the policy in force and under
+the policy that is tried, and the difference. A trial sets nothing. A
+release that the desk has given does not change when the policy does.
+
+### The scorecard's fuel line
+
+The fuel line of a flight is the fuel that the flight takes at its gate,
+at the price of that airport. That is the fuel that it burns, less the
+fuel that the leg before carried for it, and the fuel that it carries
+for the next leg. A flight burns its taxi out and in, its trip with the
+minutes of its route and the fuel to carry fuel, a hold in the air, and
+the flight to its alternate.
+
+### A flight over a limit
+
+A flight whose weight is over a limit with the fuel of its rules gives
+up weight in this order.
+
+1. The carrier's extra fuel.
+2. Its cargo and its mail.
+3. Checked bags. The hold does not load them, and they follow on the
+   carrier's next flight as any bag that was not loaded does.
+
+The desk leaves no passenger behind, and it lands no flight for fuel. A
+flight that is still over a limit, or that needs more fuel than its
+tanks hold, flies with the fuel of its plan. Its release says which
+limit it is over, and the carrier's tape has the release.
+
+On the 14 days of the compiled sky, with passengers in 85 of 100 seats,
+22 or 23 flights a day leave payload behind: 51 to 58 tonnes of cargo
+and 10 to 14 tonnes of bags. 39 to 42 flights a day are still over a
+limit. 37 to 39 of them need more fuel than their tanks hold, and the
+others are over their take-off weight with no cargo and no bag on
+board. Each is a Boeing 777-300ER on a route of more than 12,900 km. The
+world's burn for the type, with the 5 % or the 10 % of the rules and
+the fuel to an alternate, is more than the 145,538 kg of its tanks on
+those routes. The compiled schedule has 38 such flights. With no fuel to
+an alternate it has 7, on routes of more than 13,400 km.
+
+### A destination that takes no landing
+
+An airport takes no landing while it is closed, and while its weather
+is under the limits. A closure is the event `closure` of
+`POST /noc/inject`, and such weather is a `weather` event with a factor
+under 0.10.
+
+A flight in the air to such an airport holds there on the fuel of its
+release: the fuel that it has over its final reserve and the fuel to
+its alternate. When the airport takes landings again within that time,
+the flight lands then. When it does not, the flight holds for all of
+that time and flies to its alternate. A flight whose alternate takes no
+landing either goes to the nearest airport that passes the rules of an
+alternate. The flight lands later by the minutes of the hold and of the
+flight to the alternate, and it burns the fuel of both.
+
+From there the flight is as a flight that a night rule sends to another
+airport (see "The passengers of a flight that lands at another
+airport"). Its aircraft and its crew are where it landed. Its passengers
+go on by road or are flown on when their own airport takes landings
+again, and the scorecard has the 2 costs. The operations centre counts
+the flight with the flights that a night rule stops (`night`).
+
+No seat is asked. The crew holds for as long as its fuel lets it. A
+carrier changes that time with the `extrafuel` lever.
+
+### The 14 days with the dispatch desk
+
+The probe of the earlier work flew 14 days of the compiled sky before
+and after the dispatch desk, on 24 January 2027 with no calendar
+(`world.json` of 26 December 2026). The probe has no bookings: each
+flight has passengers in 85 of 100 of its seats. The fuel prices are
+those of the first day.
+
+| A day of the 14 | Before | After |
+| --- | --- | --- |
+| Flights that fly | 103,234 to 103,385 | 103,234 to 103,385 |
+| Fuel by the distance of each flight | 775,489 to 777,648 t | 775,489 to 777,648 t |
+| Fuel that the flights burn by their releases | none | 777,441 to 779,650 t |
+| Of it, the fuel to carry fuel | none | 9,477 to 9,500 t |
+| Fuel at the gates | none | 1,030,796 to 1,033,470 t |
+| The fuel line of all the scorecards | $932.5 M to $935.1 M | $932.1 M to $934.8 M |
+| Flights with an alternate that the rules require | none | 54,422 to 54,535 |
+| Flights with fuel for the next leg | none | 10,818 to 10,861 |
+| That fuel, and what it saves | none | 26,325 to 26,415 t, $1.164 M to $1.168 M |
+| Flights that leave payload behind | none | 22 to 23 |
+| Flights still over a limit | none | 39 to 42 |
+| Flights that hold in the air, or go to an alternate | 0 | 0 |
+| Flights cancelled at the end of the day | 303 to 454 | 303 to 454 |
+| The time of a day | 269 to 1,285 s | 128 to 653 s |
+
+On each day the flights burn 0.25 % more than their distances gave
+them. The fuel to carry fuel is 1.2 % of the burn, and the taxi times
+of the day are shorter than the 26 minutes of the table's cycle. The
+fuel line is 0.03 % lower: the fuel for the next legs saves 0.12 % of
+it. 53 % of the flights have an alternate that the rules require, and
+most of them are flights under the European rule to an airport with 1
+runway. The releases of a day of 103,000 flights take 0.7 to 1.5 s, and
+6.2 s on the first day, which also finds the alternates of each
+airport. The 2 runs were on a machine with other work, so the time of a
+day is no measure of the desk.
+
+The days are stationary before and after. The plan gave up on no line,
+and a second pass of the airports at the end of each day changed no
+flight. Each of the 14 days has the same count of flights and the same
+fuel by distance in the 2 runs, to the tonne: the dispatch desk changes
+no fate on a day with no closure.
+
+The world's own days have no closure and no weather under the limits,
+so no flight of the 14 days holds or goes to an alternate. A closure
+was added to a plan of the same sky at 1330: Palma de Mallorca, from
+1400 to 1600, with 83 flights in the air and due there in that time.
+
+| The carriers' extra fuel | Hold and land at Palma | Go to an alternate | The fuel of the holds and the ways |
+| --- | --- | --- | --- |
+| 0 minutes | 0 | 83, which land 836 minutes later in all | 100 t |
+| 20 minutes | 4, which hold 17 minutes in all | 79, 1,417 minutes | 119 t |
+| 45 minutes | 17, 320 minutes | 66, 2,830 minutes | 168 t |
+
+Each of the flights that goes to an alternate goes to Menorca, which
+is the nearest airport. The world gives an alternate no count of the
+aircraft that it can take.
+
+A measured day of 4 carriers of the compiled world was sold and flown
+1 time under the default policy
+(`TestWhatTheDispatchDeskDoesToADayOnAWorld`, with `WHOLESKY_WORLD`).
+The 2 other policies are the desk's own trials over the flights of that
+day.
+
+| A day of AS, A3, BA and JQ, 1,532 flights | Figure |
+| --- | --- |
+| The fuel line by the distance of each flight, as before | $26,864,623 |
+| The fuel line of the releases | $27,177,798 |
+| Fuel at the gates, and burned | 24,378 t, 18,727 t |
+| Of the burn, the fuel to carry fuel | 380 t |
+| Flights with an alternate that the rules require | 1,135. Alaska Airlines has 14 of 411, and each flight of the 3 others has one |
+| Flights with fuel for the next leg | 274, with 639 t, which save $30,612 |
+| The fuel line with `tanker` off | $27,208,315 |
+| The fuel line with `extrafuel` at 20 minutes | $27,400,404, with 1,184 t more at the gates |
+| Flights that leave payload behind | 17, with 7 t of cargo and 14 t of bags |
+| Flights still over a limit | 4 |
+
+The fuel line is 1.2 % over the line by distance on this day. The 3
+carriers that plan under the European scheme carry fuel to an alternate
+on each flight, and 2 of them fly long routes. The day was sold and
+flown in 1 minute 56 seconds.
+
+### What the dispatch desk does not do
+
+- It plans no route. The route of the flight plan is a speed, a level
+  and DCT, as before.
+- It has no wind and no weight of each passenger: the burn of a flight
+  does not change with its payload.
+- It lands no flight for fuel, and it leaves no passenger behind.
+- A flight that leaves before a closure begins, and lands in it, lands
+  as planned. Only a flight that is in the air when the closure is added
+  to the day holds or goes to its alternate.
+- A flight in the air does not go to its alternate for weather that is
+  above the limits of a landing.
+- An alternate takes each flight that goes to it. It has no count of
+  the aircraft that it can take, and no wait for a gate.
+- The policy and the releases are not in the state file. A world that
+  stops and starts again has the default policy.
+- The release reads the weather that the plan has at the time of the
+  release. The plan has each weather system of the day from the start
+  of the day, so the forecast is never wrong.
+
 ## The API and the tools
 
 | Path | What it answers |
