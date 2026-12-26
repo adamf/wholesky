@@ -54,7 +54,7 @@ passenger on board: see
 [the coupons at the airport](run-a-carrier.md#the-coupons-at-the-airport).
 The recorded day has 7,000 codeshare coupons before it flies. A
 codeshare booking that is sold on the day is billed too (jetway
-v0.1.NEXT): the marketing carrier passes the ticket on to the operating
+v0.1.129): the marketing carrier passes the ticket on to the operating
 carrier. A coupon
 is worth its part of its own fare component, which the pricing divides
 by miles. A record without that detail is prorated whole by miles. The
@@ -87,7 +87,7 @@ corrects in BKS45, as the handbook lays it out. The statement counts the
 memos and their net. The memos carry a caveat. The world's agents and carriers
 price from the same tariff, so memos are rare by construction. A machine
 that holds only one side raises no memos. A passenger who does not come
-for a flight loses the later flights of the booking (jetway v0.1.NEXT).
+for a flight loses the later flights of the booking (jetway v0.1.129).
 The carrier's system cancels them, gives the seats back to sale, and
 suspends or refunds the unused coupons by the fare's own rule: see
 [a passenger who does not come](run-a-carrier.md#a-passenger-who-does-not-come).

@@ -658,7 +658,7 @@ A codeshare booking that a distribution system sells on the day has 2
 records. The marketing carrier holds the booking that the passenger
 made, under its own flight number. It asks the operating carrier for the
 seat, and that carrier has a record of its own. The system issues the
-ticket and advises the marketing carrier. Since jetway v0.1.NEXT the
+ticket and advises the marketing carrier. Since jetway v0.1.129 the
 marketing carrier passes the ticket on to the operating carrier. The
 operating carrier's airport then has the ticket number, and changes the
 coupon. Its word goes to the marketing carrier, and from there to the
@@ -725,7 +725,7 @@ The figures are of 25 December 2026.
 | Coupons changed | 0 | 191,774 | 576,728 |
 | Events in the books at the end | 146,829 | 263,040 | 542,689 |
 | Memory that the timetable adds | 769 MB | 790 MB | 843 MB |
-| The same before jetway v0.1.NEXT | 776 MB | 810 MB | 902 MB |
+| The same before jetway v0.1.129 | 776 MB | 810 MB | 902 MB |
 
 `never` is the world before 24 December 2026. The day's books are 421 MB
 before the timetable.
@@ -743,7 +743,7 @@ The profiles of `never` and of `each step` differ in the events and in
 nothing else: a write puts the booking in the place of the booking that
 was there.
 
-Until jetway v0.1.NEXT the profile had 342 bytes for an event of a
+Until jetway v0.1.129 the profile had 342 bytes for an event of a
 coupon. 210 bytes were its place in the list of the booking's events.
 The list had room for more events than it held, because `append` grows a
 list to 2 times its length. 97 bytes were the text of the event's
@@ -761,7 +761,7 @@ MB, where it added 33 MB. For each passenger on board that is 116 bytes
 at the door, and 405 bytes at each step. A day of 2 million passengers
 has 0.23 GB or 0.8 GB of those events, if no booking leaves the books
 before the day ends. It had 0.37 GB or 1.4 GB. The figure moves by some
-MB from run to run. Before jetway v0.1.NEXT the timetable of `never`
+MB from run to run. Before jetway v0.1.129 the timetable of `never`
 added 776 MB in 1 run and 773 MB in the next. The recorded day with 5
 carriers was not run again.
 
@@ -811,9 +811,9 @@ and the machine had other work.
 | | `never` | `the door` | `each step` |
 | --- | --- | --- | --- |
 | Bookings that the coupons write | 0 | 29,395 | 99,425 |
-| Statements of the run, before jetway v0.1.NEXT | 72,817 | 249,103 | 669,283 |
+| Statements of the run, before jetway v0.1.129 | 72,817 | 249,103 | 669,283 |
 | Statements of the run | 46,030 | 104,820 | 244,881 |
-| Time of the timetable, before jetway v0.1.NEXT | 39.8 s | 49.9 s | 79.8 s |
+| Time of the timetable, before jetway v0.1.129 | 39.8 s | 49.9 s | 79.8 s |
 | Time of the timetable | 38.9 s | 47.9 s | 69.8 s |
 | Time of the timetable with the books in memory | 36.0 s | 35.4 s | 39.3 s |
 
@@ -821,7 +821,7 @@ The statements are those of the whole run, as `pg_stat_statements`
 counts them: the fill, the timetable, and the reads of the test at the
 end. A write of a coupon was 6 statements. 1 read the booking. The other
 5 were a transaction: its start, the booking, the last sequence number,
-the event, and its end. jetway v0.1.NEXT writes a booking and its events
+the event, and its end. jetway v0.1.129 writes a booking and its events
 in 1 statement, and a write of a coupon is 2 statements. The 99,425
 writes at each step were 596,466 statements, and are 198,851.
 

@@ -851,7 +851,7 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   sells the seats again, as a carrier's tariff says, and the unused
   coupons are suspended or refunded by the fare's own rule. The `noshow`
   lever keeps the later flights where a carrier wants that. Fixed in
-  jetway v0.1.NEXT. See
+  jetway v0.1.129. See
   [a passenger who does not come](run-a-carrier.md#a-passenger-who-does-not-come).
 - **A no-show on the first flight boarded the second.** The counter of
   each flight had its own draw of who comes. A party that stayed away
@@ -869,7 +869,7 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   when the passenger flew. On 4 carriers of the compiled world that was
   447 of 190,583 passengers on board. The first line of a name is now
   the first passenger's and the second line the second's. Fixed in
-  jetway v0.1.NEXT.
+  jetway v0.1.129.
 - **A party that was checked in for its new flight and asked for the
   money back had no refund on its ticket.** The refund found a coupon
   that was checked in and left it. The scorecard counted the refund, and
@@ -885,7 +885,7 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   ticket on to the operating carrier, and the word of the coupon goes
   back to the marketing carrier and on to the system. Of 40 such
   bookings on 2 carriers of the recorded day the billing had 0, and has
-  the 30 that were flown. Fixed in jetway v0.1.NEXT.
+  the 30 that were flown. Fixed in jetway v0.1.129.
 - **A coupon message came when the day's books were going.** The
   carrier that flies a coupon of another carrier's document tells that
   carrier at the door. A carrier that was recording such a message when
@@ -900,7 +900,7 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   measured the other choice. A day of 1 carrier was flown with each
   choice on 25 December 2026. A write of a booking was a transaction of 4
   statements and 1 more for each event, and is 1 statement (jetway
-  v0.1.NEXT). The door stays the default: a write at each step added 79 %
+  v0.1.129). The door stays the default: a write at each step added 79 %
   to the time of the ground timetable, and a write at the door 23 %. See
   [the coupons with the books in a database](run-a-carrier.md#the-coupons-with-the-books-in-a-database).
 
@@ -1085,7 +1085,7 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   coupon at check-in, at the gate and at the door, and keeps each write as
   an event. The recorded day with 5 carriers took about 16 to 17 GB with
   them, and about 14 to 15 GB without. An event of a coupon then took 333
-  bytes. jetway v0.1.NEXT keeps it in 196 bytes, measured on a day of 4
+  bytes. jetway v0.1.129 keeps it in 196 bytes, measured on a day of 4
   carriers: see
   [what the coupons cost](run-a-carrier.md#what-the-coupons-cost). The
   recorded day was not run again. `-coupons "the door"` writes 1 time,
