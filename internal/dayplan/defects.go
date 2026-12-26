@@ -471,8 +471,9 @@ func newDefect(lk string, it ListItem, day, minute int, at string) Defect {
 // it on the SeedDays days before, each as old as it is. A defect of the
 // day before is open in 1 aircraft of 4, and one of each day before that
 // in a quarter as many: an airline closes most defects in the first
-// night. The 14 days of docs/noc.md have about these parts open on a
-// morning.
+// night. The 14 days of docs/noc.md have fewer open on a morning: the
+// defect of the day before in 1 aircraft of 6, and that of 2 days before
+// in 1 of 88. The first day closes those that are too many.
 func seedDefects(lk string, day int) []Defect {
 	var out []Defect
 	for back := SeedDays; back >= 1; back-- {

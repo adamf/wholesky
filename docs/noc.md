@@ -918,7 +918,7 @@ close a deferred defect.
 | Fog | A weather system that cuts the arrival rate of an airport to 0.60 or less. The runway visual range is 300 m. | The world's own. The weather of the world has no visibility. |
 | The speed with 1 engine inoperative | 741 km in an hour, which is 400 knots | The world's own |
 | A leg that needs a flight level above 250 | A leg of more than 180 minutes | The world's own |
-| Defects that an aircraft has before the first day | The draw of the 3 days before, in 1 aircraft of 4, of 16 and of 64 | The world's own |
+| Defects that an aircraft has before the first day | The draw of the 3 days before, in 1 aircraft of 4, of 16 and of 64 | The world's own. The 14 days have fewer on a morning: the defect of the day before in 1 aircraft of 6 that found one, and that of 2 days before in 1 of 88. |
 
 The world has 1 equipment list, for each carrier and each aircraft type.
 An item number is a chapter of the ATA numbering and a section of the
@@ -1045,7 +1045,66 @@ its limit stops (`stops`). It has the defects that the day closed with
 their cost, the policy, and the equipment list. The page of the operations
 centre has the same table.
 
-FIGURES
+**The 14 days.** 14 days of the compiled sky with the rosters, the
+checks, the airports and the desks on autopilot, flown for 24 January 2027
+with no calendar, before the defects and with them (26 December 2026).
+Each figure is of 1 day. A leg that a limit stops is counted when the desk
+decides about it.
+
+| Day | Cancelled, before | Cancelled, with the defects | Out of place, before | Out of place, with the defects | Defects found | Defects closed | Open when the day ends | Open after the night | Aircraft over an interval | Legs that a limit stops | Of them with another aircraft | Of them fixed at the gate | Of them cancelled |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| 1 | 321 | 343 | 64 | 70 | 3,997 | 3,096 | 2,195 | 714 | 0 | 39 | 21 | 3 | 14 |
+| 2 | 303 | 327 | 52 | 61 | 3,905 | 3,873 | 2,227 | 696 | 0 | 45 | 27 | 4 | 14 |
+| 3 | 309 | 332 | 65 | 69 | 3,921 | 3,915 | 2,233 | 710 | 0 | 32 | 11 | 4 | 17 |
+| 4 | 344 | 367 | 64 | 71 | 3,932 | 3,964 | 2,201 | 708 | 0 | 50 | 31 | 2 | 17 |
+| 5 | 416 | 448 | 71 | 73 | 3,935 | 3,830 | 2,306 | 738 | 1 | 40 | 19 | 2 | 19 |
+| 6 | 353 | 387 | 71 | 82 | 3,972 | 4,055 | 2,222 | 708 | 0 | 45 | 25 | 1 | 19 |
+| 7 | 382 | 405 | 77 | 87 | 3,996 | 3,952 | 2,266 | 705 | 0 | 36 | 19 | 2 | 15 |
+| 8 | 318 | 355 | 71 | 88 | 3,938 | 3,965 | 2,239 | 715 | 0 | 52 | 28 | 4 | 20 |
+| 9 | 347 | 369 | 67 | 83 | 3,990 | 3,921 | 2,308 | 726 | 1 | 44 | 21 | 3 | 20 |
+| 10 | 316 | 325 | 75 | 74 | 3,906 | 3,961 | 2,253 | 683 | 2 | 38 | 17 | 7 | 14 |
+| 11 | 366 | 383 | 72 | 74 | 4,031 | 4,009 | 2,275 | 693 | 0 | 48 | 32 | 2 | 14 |
+| 12 | 437 | 449 | 83 | 90 | 3,962 | 4,001 | 2,235 | 688 | 0 | 35 | 14 | 1 | 19 |
+| 13 | 454 | 439 | 92 | 96 | 3,984 | 3,971 | 2,248 | 668 | 0 | 38 | 19 | 1 | 18 |
+| 14 | 324 | 356 | 67 | 68 | 3,929 | 3,951 | 2,226 | 699 | 2 | 36 | 21 | 4 | 11 |
+
+The figures do not grow from day to day. The mean of the first 7 days is
+2,236 open defects when the day ends, and that of the last 7 is 2,255.
+The night closes 1,481 to 1,582 of them. Of the 668 to 738 that are open
+on the next morning, 639 as a mean are of the day before, 45 of 2 days
+before, and 20 are older. Each defect that is found is deferred, but for
+those that are fixed at the gate: 7 to 17 legs a day wait at their gate
+for that work, 621 to 1,574 minutes in all.
+
+The defects add 21 cancelled flights on a day as a mean, of 103,688, and
+7 aircraft out of place. In the 14 days the desk decided about 578 legs
+that a limit stops: 413 for 1 pack, 100 for the auxiliary power unit, 61
+for the fuel pump and 4 for the automatic landing system. It gave 305
+another aircraft, held 2 for the weather, had the defect of 40 fixed at
+the gate, and cancelled 231. It sent about 130 aircraft empty to a station
+for the work. 7 defects were over their interval at the end of a day, 6 of
+category B and 1 of category C, and 9 flights in the 14 days were
+cancelled for an interval.
+
+The work costs 21.7 million to 24.3 million dollars a day on the whole
+sky. The first day has no work of a night before, and costs 11.7 million.
+
+On each of the 14 days the airports worked again when the day ends change
+no flight, and the plan gave up on no line. A day of the probe takes 171
+to 762 s to compute with the defects, 404 s as a mean, and 322 to 1,178 s
+before them, 709 s as a mean. The machine had other work in the 2 runs,
+and more in the run before: the 2 times are not held against each other.
+The 14 days with the defects took 145 minutes of processor time.
+
+2 flights of these days before the last one were stopped, because their
+figures grew. In the first, a station that did not have a part ordered it
+again at each stand, and the order of the station before was lost: 15
+aircraft were over an interval on the second day and 22 on the third. The
+carrier now sends the part to where the aircraft is. In the second, an
+aircraft whose line begins at an airport that is no station had its first
+leg cancelled on each day for the limit of its defect: the desk decided
+about 40 legs that a limit stops on the first day and 73 on the ninth. The
+desk now sends such an aircraft to a station.
 
 These parts are not built.
 

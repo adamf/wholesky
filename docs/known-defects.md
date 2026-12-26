@@ -1283,6 +1283,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   each type. A leg of more than 180 minutes then has no aircraft, and
   22,788 of the 103,688 flights of the compiled sky are that long. An
   airline flies some of them at a low flight level with more fuel.
+- **An aircraft whose stands at a station are short keeps its defect to
+  the end of the interval.** The desk takes an aircraft to a station for
+  a defect only when its night is at no station. An aircraft whose nights
+  are at a station, and too short for the work, has no swap to a longer
+  night. Its defect goes over the interval, and it then stands until the
+  work is done. In 14 days of the compiled sky 7 defects were over their
+  interval. An airline holds the aircraft for the work on the last day.
+  The check also has the hours of a stand before a defect on its last
+  day, when the aircraft must have the check in the next 2 nights.
+- **A ferry does not have the limits of a defect.** An aircraft with 1
+  pack inoperative flies empty to a station at any distance. An aircraft
+  that waits at a station for a part that was ordered has that part in
+  the second night, and not on the day after the order.
 - **The low bits of the plan's hash change only with the low bits of its
   words.** Reported. The draw of the defects took the hash of the name of
   the aircraft and the day in 8: no aircraft that found a defect on 1 day
