@@ -92,6 +92,7 @@ system must handle.
 | `respond` (`unit`, `choice`) | The carrier answers a union's open proposal: accept, counter or refuse. |
 | `reaccommodate` (`policy`, optionally `flight` and `board`) | The carrier says how far it goes to carry the passengers of a cancelled flight: `own`, `partners` or `any`. With a flight, the passengers still on that cancelled flight are tried again under the policy. With no flight, the policy stands for the cancellations to come. See the section below. |
 | `tell` (`policy`) | The carrier says whether and when it tells its passengers of a cancellation: `at once`, `with the flight` or `nobody`. The policy stands for the cancellations to come. See [the passengers are told, and they answer](#the-passengers-are-told-and-they-answer). |
+| `noshow` (`policy`) | The carrier says what it does with the later flights of a booking whose passengers do not come for a flight: `cancel the rest` or `keep the rest`. The answer says what the policy is now. The policy stands for the flights that are still to leave. See [a passenger who does not come](#a-passenger-who-does-not-come). |
 
 ## The wait for connecting passengers
 
@@ -610,7 +611,7 @@ The statuses and the rule for their order are jetway's
 | Check-in accepts the passenger, from 150 to 46 minutes before | `C` checked in | `A` airport control |
 | The passenger is through the gate, from 30 to 14 minutes before | `L` lifted | `A` |
 | The door closes, 10 minutes before, and the flight leaves | `F` flown | `F` |
-| The passenger does not come | `O` | `O` |
+| The passenger does not come | `O` until the flight leaves. Then `S` suspended, or `R` refunded for a fare that has a refund | `O` |
 | An agent takes the passenger off | `O` | `O` |
 | The passenger does not come to the gate, gives up the seat, or has no seat on a smaller aircraft | `O` at the door | `O` at the door |
 | The flight is cancelled after check-in | `O` | `O` |
@@ -645,7 +646,9 @@ cancelled flight's bookings has the tickets of each booking: each ticket
 as the flights of its coupons with the status of each, as in
 `5 x BA0100 E, 4 x new LH0902 F, new LH0902 O`. A ticket that was
 issued in exchange for another begins with `new`. `E` is a coupon that
-was exchanged for a new ticket, and `R` one that was refunded.
+was exchanged for a new ticket, and `R` one that was refunded. `S` is a
+coupon that is suspended: the passenger did not come, and the carrier
+keeps the fare.
 
 ### What the coupons cost
 
@@ -703,8 +706,6 @@ These are not done.
   not marked `C`. The coupon goes from `O` to `L` at the gate.
 - A passenger who gives up the seat, or whom a smaller aircraft has no
   seat for, has a coupon that reads `C` until the door closes.
-- A no-show keeps an open coupon. Delta's page says that the carrier's
-  own process suspends such a coupon later, and no process here does.
 - A codeshare booking that a distribution system sells on the day has
   its ticket at the marketing carrier. The operating carrier is not
   advised of it, changes no coupon, and bills nothing for it. The
@@ -714,6 +715,114 @@ These are not done.
   carrier on its own node.
 - The carrier that issued a ticket and is not in the world is told, and
   no carrier answers.
+
+## A passenger who does not come
+
+A passenger who does not check in, or who does not come to the gate, is
+a no-show when the flight leaves. Until 25 December 2026 the booking
+stayed as it was. Each coupon was open, and the passenger kept the seats
+of the later flights of the booking. The airport of each flight also
+made its own draw of who comes. A party that stayed away from its first
+flight could board the second.
+
+The carrier's reservation system now does what a carrier's tariff says,
+with jetway's `Gateway.NoShow`. It works when the door of the flight has
+closed.
+
+| What | The rule | Source |
+| --- | --- | --- |
+| The later flights of the booking | The carrier cancels them when no passenger of the booking came. The seats on its own flights go back to sale. A carrier that flies a later flight is sent the cancellation, and gives its seat back | The tariff rule that the Canadian Transportation Agency quotes in its Decision No. 136-C-A-2021: "If a passenger fails to occupy space which has been reserved for him/her, the carrier will cancel all other reservations held by such passenger for continuing or return space." |
+| The coupons that the passenger did not use | `S` suspended: the coupon of the flight that left, and the coupon of each cancelled flight. The carrier keeps the fare | Delta's page for agents on its no-show policy: the unused coupons get the status SUSP, and such a coupon has no further value |
+| A fare that has a refund | The passenger has the fare back. The coupons are `R` refunded, and the fares are on the scorecard's line `refunds` | The same decision: the Agency found that the carrier owed the refund of the unused part under the refund rule of its own tariff. Delta's page says that Delta keeps the value of a refundable ticket too, for tickets issued from 8 October 2025. The rule is the carrier's, and this world takes the first |
+
+Both pages were read on 25 December 2026, through a tool that gives a
+summary of a page. jetway's
+[protocols.md](https://github.com/adamf/jetway/blob/main/docs/protocols.md)
+has their addresses.
+
+These are the world's own:
+
+- Who does not come is the draw of the counter and the draw of the
+  gate, as before. No new draw is made. The counter has 17 in 100 stay
+  away on a fare that has a refund and 8.5 in 100 on another fare, and
+  the gate has 1 in 300.
+- A party that does not come for a flight of its booking is not at the
+  airport of a later flight of the day. The counter of the later flight
+  reads the draw of the earlier one.
+- A fare has a refund when its brand says so, and else when its class
+  is filed so. Each passenger whose fare has a refund asks for it.
+- A passenger who misses a connection off the carrier's own late flight
+  is no no-show. The scorecard counts that passenger under
+  `misconnected`.
+- The process works for a flight whose airport had the whole list and
+  whose counter opened. A world that starts after the check-in of a
+  flight closes it with nobody on board, and those passengers are not
+  no-shows.
+
+The `noshow` lever sets the carrier's policy. `cancel the rest` is the
+default. With `keep the rest` the carrier changes the coupon of the
+flight that left and nothing more: the later flights and their coupons
+stand. In this world a party that stays away from a flight does not
+come for the later flights of the day, so the seats that the carrier
+keeps leave empty.
+
+A seat reads the day's figures in 2 places. The scorecard has them
+under `no_shows`, and `GET /carrier/{XX}/reaccom` has them under
+`no_shows` with the policy and the 2 choices. The carrier's page has a
+line for them with a button for each policy.
+
+| Figure | What it counts |
+| --- | --- |
+| `passengers`, `bookings` | The passengers who did not come, in the bookings of the carrier's own book, and those bookings |
+| `cancelled` | The later flights of those bookings that the carrier cancelled |
+| `seats` | The seats on the carrier's own later flights that went back to sale |
+| `told` | The messages to other carriers that fly a later flight |
+| `kept` | The fares of the unused coupons that the carrier keeps, in cents |
+| `refunded` | The fares that the carrier paid back, in cents. They are in the cost line `refunds` |
+| `elsewhere` | The passengers who did not come and whose booking another system holds |
+
+A fare that the carrier keeps stays in the revenue of the flight that
+it was sold for. The revenue does not change when the carrier cancels a
+later flight for a no-show.
+
+`TestWhatTheCouponsCostADayOnAWorld` counts the no-shows of a day. It
+fills the flights of 4 carriers of the compiled world to 85 % and runs
+their ground timetable, as
+[what the coupons cost](#what-the-coupons-cost) describes. The 2 columns
+are 2 runs on 25 December 2026, with the same bookings.
+
+| | Before | After |
+| --- | --- | --- |
+| Flights | 1,532 | 1,532 |
+| Passengers on the airports' lists | 214,337 | 212,197 |
+| Passengers on board | 193,745 | 191,790 |
+| Passengers who did not come, in the carriers' own books | not counted | 20,077, in 12,796 bookings |
+| Later flights cancelled for them | 0 | 1,308 |
+| Seats back to sale | 0 | 2,099 |
+| Fares kept | all | 4,165,721 dollars |
+| Fares paid back | 0 | 2,132,889 dollars |
+
+The day has 1,955 fewer passengers on board: those who stayed away from
+an earlier flight of their booking and boarded a later one. The measure
+has no travellers who buy on the day, so it does not sell the 2,099 seats
+again. The fares paid back are new: before, a carrier kept the fare of
+each no-show.
+
+These are not done.
+
+- A booking whose party came in part is not divided. The coupon of the
+  passenger who did not come is suspended or refunded, and the later
+  flights stand for the whole party.
+- A booking that a distribution system holds is left as it is, and so is
+  the operating carrier's copy of a codeshare booking. The gateway has no
+  message that tells the holder of a booking that a carrier cancelled a
+  segment. Those passengers are counted in `elsewhere`.
+- A passenger who checks in for a later flight, and then does not come
+  to the gate of the first, stays on the later flight: the airport keeps
+  a passenger whom it has accepted. The gate keeps 1 passenger in 300
+  away, and the case needs 2 flights that leave less than 160 minutes
+  apart.
+- No function opens a suspended coupon again.
 
 ## The scorecard
 
@@ -736,7 +845,9 @@ demand:
   hotels, reserves, grievances), ground staff overtime, what passengers are
   owed under the law that covers their flight, refunds, seats on other
   carriers, mishandled bags, ferry flights, and the way on of the
-  passengers of a flight that landed at another airport. A carrier that buys
+  passengers of a flight that landed at another airport. The refunds
+  also have the fares of the passengers who did not come and whose fare
+  has a refund. A carrier that buys
   regional capacity has a line for what it pays the regional operators.
   The refunds are the fares that the
   passengers of a cancelled flight have back. The seats on other carriers
@@ -747,6 +858,10 @@ demand:
   partners flew, what it paid partners, and the taxes it collected. The
   costs of selling, what was kept, and a joint venture's pool are counted
   in the share of the day's fares that is revenue so far.
+- **No-shows**: the passengers who did not come for a flight that left,
+  the later flights that the carrier cancelled for them, the seats that
+  went back to sale, and the fares kept and paid back. See
+  [a passenger who does not come](#a-passenger-who-does-not-come).
 - **Punctuality**: departures within 15 minutes (D15) as a fraction of flights
   flown, completion, and delay minutes.
 - **Score** = 50 × on-time fraction + 50 × completion + 50 × revenue
@@ -830,7 +945,9 @@ the list has its tickets with the status of each coupon. It lists the
 notices by channel, the passengers who were not reached and why, the
 answers, the passengers who are still to answer at the airport, and the
 fares that passengers asked back, with a button for each policy of the
-`tell` lever. The tab for the reservations and
+`tell` lever. A line above that list has the passengers who did not come
+for a flight, the seats that went back to sale and the fares kept, with
+a button for each policy of the `noshow` lever. The tab for the reservations and
 airport systems opens the console of the carrier's jetway node, with
 its messages, records and queues.
 
@@ -877,7 +994,7 @@ GET  /agencies.json                      the agencies, what each sold and what i
 GET  /carrier/{XX}/noc                   the operations centre's signals and last projection
 POST /carrier/{XX}/noc/project           {"trials", "method", "policies", "sensitivity", "scenario" | "taf" | "events"}
 POST /noc/inject                         {"kind", "airport", "in", "duration", "factor", "carrier", "rate", "flight"}
-GET  /carrier/{XX}/reaccom?flight=&board=   the cancelled flights and where their passengers went, or 1 flight with each booking. reissued counts the bookings whose tickets were reissued. notices is what the carrier told its passengers, whom it did not reach, and what they answered
+GET  /carrier/{XX}/reaccom?flight=&board=   the cancelled flights and where their passengers went, or 1 flight with each booking. reissued counts the bookings whose tickets were reissued. notices is what the carrier told its passengers, whom it did not reach, and what they answered. no_shows is the passengers who did not come for a flight, the later flights cancelled for them, the seats that went back to sale, and the fares kept and paid back
 GET  /carrier/{XX}/recording.json        the run of the seat so far, as a recording
 ```
 

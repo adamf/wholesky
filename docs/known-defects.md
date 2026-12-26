@@ -819,7 +819,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   that shopped 1,300 and 1,780 travellers on a live world took 155 and
   240 seconds under the race detector. They now shop 620 and 338, with
   the same checks.
-
 - **The schedule did not know the night rules.** The compiler planned
   flights into the hours in which an airport is closed, and up to the
   first minute of a ban. It now plans no take-off and no landing in the
@@ -846,6 +845,23 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   schedule now keeps spares and the aircraft of a heavy check out of the
   lines. The operations desk gives a spare to a flight whose aircraft
   goes technical. See [noc.md](noc.md#the-aircraft-out-of-the-lines).
+- **A passenger who did not come kept the rest of the trip.** A no-show
+  left each coupon open, and the passenger held the seats of the later
+  flights of the booking. The carrier now cancels those flights and
+  sells the seats again, as a carrier's tariff says, and the unused
+  coupons are suspended or refunded by the fare's own rule. The `noshow`
+  lever keeps the later flights where a carrier wants that. Fixed in
+  jetway v0.1.NEXT. See
+  [a passenger who does not come](run-a-carrier.md#a-passenger-who-does-not-come).
+- **A no-show on the first flight boarded the second.** The counter of
+  each flight had its own draw of who comes. A party that stayed away
+  from the first flight of its booking was at the counter of the second
+  in 9 cases of 10. The counter of a later flight now reads the draw of
+  the earlier flights of the booking.
+- **A fare that can be refunded was kept from a no-show.** The carrier
+  kept the fare of each passenger who did not come. A fare whose brand
+  or class has a refund is now paid back, on the scorecard's line
+  `refunds`.
 
 ## Open: the day and its clock
 
@@ -1197,8 +1213,11 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: passengers and bags
 
-- **Connections are drawn for each leg and not read from the record.** A
-  no-show on the first leg boards the second. Reported.
+- **Connections are drawn for each leg and not read from the record.**
+  The airport draws 14 in 100 of a flight's passengers as connecting,
+  off a flight that it picks. Reported. A party that stays away from the
+  first flight of its booking no longer boards the second: see the fixed
+  list.
 - **Volunteers and denials go by passenger and not by party.** Reported.
 - **Rush bags can go on a cancelled flight.** The bag office's files
   outlive the day's counts. Reported.

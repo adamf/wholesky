@@ -1631,8 +1631,6 @@ that takes the `network` department decides for itself.
 - **A no-show forecast by passenger.** A carrier has 1 show-up rate for
   each cabin of each flight. It does not forecast by fare, by connection
   or by passenger.
-- **A no-show's fare.** The carrier keeps the fare of a passenger who
-  did not come, also on a fare that can be refunded.
 - **The passenger after a denied boarding.** The carrier pays the
   passenger. The simulator does not put the passenger on the later
   flight.

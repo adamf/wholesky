@@ -83,7 +83,12 @@ ADM or credits the excess with an ACM. Each memo names the document it
 corrects in BKS45, as the handbook lays it out. The statement counts the
 memos and their net. The memos carry a caveat. The world's agents and carriers
 price from the same tariff, so memos are rare by construction. A machine
-that holds only one side raises no memos. These parts are not done: net
+that holds only one side raises no memos. A passenger who does not come
+for a flight loses the later flights of the booking (jetway v0.1.NEXT).
+The carrier's system cancels them, gives the seats back to sale, and
+suspends or refunds the unused coupons by the fare's own rule: see
+[a passenger who does not come](run-a-carrier.md#a-passenger-who-does-not-come).
+These parts are not done: net
 reporting and card data, the Prorate Manual's provisos, and rejections
 and billing memos between the carriers. The provisos are minima, factors
 and special agreements.
