@@ -101,6 +101,51 @@
           ]
         }
       ]
+    },
+    {
+      "id": "aircraft-day",
+      "no": 4,
+      "title": "The day of 7 aircraft",
+      "body": [
+        {
+          "p": "A compiled world gives each aircraft 1 line of flights for the day. The graph has 7 of the 17 lines of Binter Canarias in the compiled sky, between 7 airports of the Canary Islands. Time runs across. An aircraft in the air is a diagonal, and an aircraft on the ground is a level line on its airport.",
+          "n": [
+            "The lines are read from `world.json` of 26 December 2026: 518 carriers, 2,883 airports and 103,688 flights. The 7 lines are in [marey.json](docs/atlas/marey.json).",
+            "The carrier and its airports are from OpenFlights. The aircraft type, the tail numbers and the times are the compiler's, and no airline flew this day."
+          ]
+        },
+        {
+          "fig": "marey",
+          "cap": "7 aircraft of 1 type, with 41 legs. The 4 grey legs fly on 5 days of the week and are off on Tuesday and Saturday. The airports are in the order of their longitude, from west to east. The 3 airports in bold are maintenance stations. The column at the right has the time from the last leg of each line to its first leg.",
+          "n": ["The form of the graph is that of the train schedule of E. J. Marey, which Edward Tufte reprints."]
+        },
+        {
+          "p": "Each aircraft flies 4 days between 2 routine checks, and a check needs 6 hours on the ground at a maintenance station. The world has no list of stations. The plan takes the hub of a carrier as a station, and each airport where 2 or more of its aircraft end the day. Here those are Gran Canaria, Tenerife North and El Hierro. Each of the 7 lines ends its day at Gran Canaria or at Tenerife North, with 9 hours or more to its first leg.",
+          "n": [
+            "[noc.md, The checks](docs/noc.md#the-checks) has the 2 numbers with their sources, and the 3 rules for the stations.",
+            "3 of the lines end at one airport and begin at another. The plan takes it that the airline flies the aircraft between the 2 in the night, and it does not count the time of that flight."
+          ]
+        },
+        {
+          "p": "A day that does not go to plan changes the lines. The 5 small graphs draw the rules of the plan on 2 of the lines. A cancelled leg leaves its aircraft where it is, and the later legs of the line have no aircraft. A ferry flies the aircraft empty to where its next leg begins. A swap gives 2 aircraft of 1 type the legs of each other, and the crews stay with their legs.",
+          "n": [
+            "These 5 graphs are drawn and are not measured. The cancelled leg, the minute of the decision and the 2 crews are examples.",
+            "[noc.md, Recovery by hand](docs/noc.md#recovery-by-hand) has the levers `swap`, `ferry` and `position`. A ferry leaves 45 minutes after the decision, and takes the shortest block time that the schedule has over the pair."
+          ]
+        },
+        {
+          "fig": "recovery",
+          "cap": "The rules of a cancelled leg, a ferry and a swap, drawn on the lines 005 and 006. Red is what differs from the schedule. In the last graph the 2 thick lines are 2 crews, and the thin lines are their aircraft.",
+          "n": [
+            "In this schedule the ferry recovers each of the 4 legs, because the aircraft stands 5 hours at the hub. The swap flies the same legs with the other aircraft.",
+            "2 crews change aircraft at a station when each has 40 minutes or more, and the 2 aircraft are of 1 type. [noc.md](docs/noc.md#crews-that-change-aircraft). The duties of the plan are not in `world.json`, and the plate did not compute them."
+          ]
+        },
+        {
+          "p": "The desk recovers 1 line at a time. A recovery that solves the aircraft, the crews and the passengers of the whole day together is not built. A heavy check is a count of days, with no work and no cost. Defects that are deferred under a minimum equipment list are pending on another branch.",
+          "n": ["[noc.md, What is not done](docs/noc.md#what-is-not-done)"]
+        }
+      ]
     }
   ],
   "keeping": {

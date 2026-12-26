@@ -1,0 +1,25 @@
+{
+  "about": "7 of the 17 lines of 1 carrier of the compiled sky, for the Marey graph of plate 4. scratch script marey_make.py read them from world.json. The times are minutes of the day in UTC. A leg is its number, its 2 airports with their times, and its days of the week when it does not fly each day: 13457 is off on Tuesday and Saturday. 'drawn' holds the examples that the plate draws by the rules of docs/noc.md: they are not measured.",
+  "source": {"file": "world.json", "generated_at": "2026-12-26T08:50:00.092485Z", "flights": 103688, "carriers": 518, "airports": 2883, "note": "The carrier's name and its airports are from OpenFlights. The aircraft types, the tail numbers and the times are the compiler's."},
+  "carrier": {"designator": "NT", "name": "Binter Canarias", "hub": "LPA", "lines": 17, "flights": 64, "type": "ATR 72"},
+  "stations": [
+    {"iata": "VDE", "city": "Hierro", "lon": -17.89, "station": true, "why": "2 aircraft of the carrier end the day here"},
+    {"iata": "SPC", "city": "Santa Cruz De La Palma", "lon": -17.76, "station": false, "why": ""},
+    {"iata": "TFS", "city": "Tenerife", "lon": -16.57, "station": false, "why": ""},
+    {"iata": "TFN", "city": "Tenerife", "lon": -16.34, "station": true, "why": "6 aircraft of the carrier end the day here"},
+    {"iata": "LPA", "city": "Gran Canaria", "lon": -15.39, "station": true, "why": "the hub of the carrier"},
+    {"iata": "FUE", "city": "Fuerteventura", "lon": -13.86, "station": false, "why": ""},
+    {"iata": "ACE", "city": "Arrecife", "lon": -13.61, "station": false, "why": ""}
+  ],
+  "lines": [
+    {"tail": "WNT001", "equipment": "AT7", "legs": [["0053", "TFN", 365, "SPC", 405, "13457"], ["0054", "SPC", 445, "TFN", 485, "13457"], ["0024", "TFN", 640, "LPA", 678, ""], ["0027", "LPA", 859, "TFN", 897, ""], ["0028", "TFN", 937, "LPA", 975, ""], ["0015", "LPA", 1121, "FUE", 1163, ""], ["0016", "FUE", 1193, "LPA", 1235, ""]]},
+    {"tail": "WNT002", "equipment": "AT7", "legs": [["0025", "LPA", 400, "TFN", 438, "13457"], ["0026", "TFN", 468, "LPA", 506, "13457"], ["0023", "LPA", 557, "TFN", 595, ""], ["0057", "TFN", 768, "VDE", 810, ""], ["0058", "VDE", 845, "TFN", 887, ""], ["0049", "TFN", 921, "FUE", 969, ""], ["0050", "FUE", 1004, "TFN", 1052, ""], ["0059", "TFN", 1099, "VDE", 1141, ""], ["0060", "VDE", 1186, "TFN", 1228, ""]]},
+    {"tail": "WNT005", "equipment": "AT7", "legs": [["0003", "LPA", 458, "ACE", 503, ""], ["0004", "ACE", 533, "LPA", 578, ""], ["0021", "LPA", 880, "SPC", 928, ""], ["0022", "SPC", 963, "LPA", 1011, ""], ["0033", "LPA", 1152, "VDE", 1200, ""], ["0034", "VDE", 1230, "LPA", 1278, ""]]},
+    {"tail": "WNT006", "equipment": "AT7", "legs": [["0005", "LPA", 487, "ACE", 532, ""], ["0006", "ACE", 562, "LPA", 607, ""], ["0019", "LPA", 909, "SPC", 957, ""], ["0020", "SPC", 992, "LPA", 1040, ""], ["0035", "LPA", 1181, "VDE", 1229, ""], ["0036", "VDE", 1274, "LPA", 1322, ""]]},
+    {"tail": "WNT007", "equipment": "AT7", "legs": [["0029", "LPA", 494, "TFS", 533, ""], ["0030", "TFS", 578, "LPA", 617, ""], ["0017", "LPA", 964, "FUE", 1006, ""], ["0018", "FUE", 1041, "LPA", 1083, ""]]},
+    {"tail": "WNT010", "equipment": "AT7", "legs": [["0061", "VDE", 684, "TFS", 724, ""], ["0062", "TFS", 754, "VDE", 794, ""], ["0056", "VDE", 869, "TFN", 911, ""], ["0041", "TFN", 1202, "ACE", 1252, ""], ["0042", "ACE", 1297, "TFN", 1347, ""]]},
+    {"tail": "WNT015", "equipment": "AT7", "legs": [["0047", "TFN", 892, "FUE", 940, ""], ["0048", "FUE", 975, "TFN", 1023, ""], ["0039", "TFN", 1231, "ACE", 1281, ""], ["0040", "ACE", 1326, "TFN", 1376, ""]]}
+  ],
+  "shortest_block": {"ACE-LPA": 45},
+  "drawn": {"stations": ["VDE", "SPC", "LPA", "ACE"], "tails": ["WNT005", "WNT006"], "cancelled": {"tail": "WNT005", "dep_min": 533, "asked_min": 730, "note": "The desks are asked 150 minutes before the first leg that has no aircraft."}, "ferry": {"tail": "WNT005", "from": "ACE", "to": "LPA", "dep_min": 775, "arr_min": 820, "note": "A ferry leaves 45 minutes after the decision and takes the shortest block time that the schedule has over the pair."}, "crew": {"stations": ["VDE", "TFN", "FUE", "ACE"], "a": "WNT015", "b": "WNT002", "at": "TFN", "x": {"in": ["WNT015", 975], "out": ["WNT002", 1099, 1186], "minutes": 76}, "y": {"in": ["WNT002", 1004], "out": ["WNT015", 1231, 1326], "minutes": 179}, "note": "The duties of the plan are not in world.json. The plate draws 2 crews by the rule of the change."}, "src": ["docs/noc.md#recovery-by-hand", "docs/noc.md#the-checks", "docs/noc.md#crews-that-change-aircraft"]}
+}

@@ -732,6 +732,175 @@ def fig_departure(D):
 FIGS["departure"] = fig_departure
 
 
+# ---------------------------------------------------------------- plate 4
+
+def hhmm(m):
+    return "%02d:%02d" % ((m // 60) % 24, m % 60)
+
+
+def marey_path(legs, sx, sy):
+    """The path of a line: a leg is a diagonal and a stand is level."""
+    pts = []
+    for leg in legs:
+        pts += [(sx(leg[2]), sy[leg[1]]), (sx(leg[4]), sy[leg[3]])]
+    return "M" + " L".join("%s %s" % (num(px), num(py)) for px, py in pts)
+
+
+def fig_marey(D):
+    Y = D["marey"]
+    st = Y["stations"]
+    W, X0, X1, T0, T1, GAP = 1500, 204, 1262, 360, 1440, 46
+    top = 44
+    sy = {s["iata"]: top + i * GAP for i, s in enumerate(st)}
+    H = top + (len(st) - 1) * GAP + 46
+
+    def sx(t):
+        return X0 + (t - T0) * (X1 - X0) / float(T1 - T0)
+
+    g = Fig(W, H, "A Marey graph of 7 aircraft of 1 carrier. Time runs across and the 7 airports are down. Each line is 1 aircraft: a leg is a diagonal, and a stand is level.", minw=1240)
+    for h in range(T0 // 60, T1 // 60 + 1):
+        xx = sx(h * 60)
+        g.line(xx, top - 14, xx, top + (len(st) - 1) * GAP + 8, "lh")
+        g.text(xx, top - 20, "%02d:00" % (h % 24), "ts tg num", "middle")
+    g.text(0, top - 20, "UTC", "tg")
+    for s in st:
+        yy = sy[s["iata"]]
+        g.open(s["city"] + (". A maintenance station: " + s["why"] + "." if s["station"] else ""))
+        g.line(X0 - 6, yy, X1 + 4, yy, "lg" if s["station"] else "lh")
+        g.text(0, yy + 4, s["iata"], "fb" if s["station"] else "")
+        g.text(34, yy + 4, s["city"] if s["city"] != "Tenerife" else ("Tenerife North" if s["iata"] == "TFN" else "Tenerife South"), "ts tg")
+        g.close()
+    last = {}
+    for ln in Y["lines"]:
+        legs = ln["legs"]
+        g.open("%s, an %s: %s" % (ln["tail"], Y["carrier"]["type"], ", ".join("%s %s to %s %s" % (l[1], hhmm(l[2]), l[3], hhmm(l[4])) for l in legs)))
+        some = [l for l in legs if l[5]]
+        if some:
+            g.path(marey_path(some + legs[len(some):len(some) + 1], sx, sy)[:-0 or None], "lg")
+            g.path(marey_path(some, sx, sy), "lg")
+        g.path(marey_path([l for l in legs if not l[5]], sx, sy), "l")
+        a0, d0 = legs[0][1], legs[0][2]
+        b1, r1 = legs[-1][3], legs[-1][4]
+        g.dot(sx(d0), sy[a0], 1.8, "dg" if some else "d")
+        g.line(sx(r1), sy[b1], X1 + 4, sy[b1], "lb")
+        g.close()
+        last.setdefault(b1, []).append((r1, ln, a0, d0))
+    # the night, at the right of each station where a line ends
+    for s in st:
+        ends = sorted(last.get(s["iata"], []), key=lambda e: e[0])
+        for i, (r1, ln, a0, d0) in enumerate(ends):
+            night = d0 + 1440 - r1
+            words = "%s  %d h %02d" % (ln["tail"][1:], night // 60, night % 60)
+            if a0 != s["iata"]:
+                words += ", begins at %s" % a0
+            yy = sy[s["iata"]] + 4 + (i - (len(ends) - 1) / 2.0) * 11
+            g.text(X1 + 12, yy, words, "ts num")
+    g.text(X1 + 12, top - 20, "THE NIGHT", "tg")
+    # the first leg of each line has its tail
+    for ln in Y["lines"]:
+        a0, d0 = ln["legs"][0][1], ln["legs"][0][2]
+        dy = {"WNT006": 13, "WNT007": -17}.get(ln["tail"], -5)
+        g.text(sx(d0) - 5, sy[a0] + dy, ln["tail"][1:], "ts tg halo num", "end")
+    return g.svg()
+
+
+FIGS["marey"] = fig_marey
+
+
+def fig_recovery(D):
+    """5 small graphs: the day of 2 lines as scheduled, with a cancelled
+    leg, with a ferry, with a swap, and 2 crews that change aircraft."""
+    Y = D["marey"]
+    dr = Y["drawn"]
+    lines = {ln["tail"]: ln["legs"] for ln in Y["lines"]}
+    W, PW, GAPX, top, GAP = 1500, 238, 68, 52, 40
+    H = top + 3 * GAP + 40
+    g = Fig(W, H, "5 small graphs of 2 aircraft: as scheduled, with a cancelled leg, with a ferry, with a swap and a ferry, and 2 crews that change aircraft.", minw=1240)
+    a, b = dr["tails"]
+    A, B = lines[a], lines[b]
+    k = [l[2] for l in A].index(dr["cancelled"]["dep_min"])
+    fe = dr["ferry"]
+    ferry = [["", fe["from"], fe["dep_min"], fe["to"], fe["arr_min"], ""]]
+
+    def panel(i, title, sub, stations, t0, t1):
+        x0 = 36 + i * (PW + GAPX)
+        sy = {s: top + j * GAP for j, s in enumerate(stations)}
+
+        def sx(t):
+            return x0 + (t - t0) * PW / float(t1 - t0)
+
+        g.text(x0, 14, title, "fb")
+        g.text(x0, 28, sub, "ts tg")
+        for s in stations:
+            g.line(x0, sy[s], x0 + PW, sy[s], "lh")
+            g.text(x0 - 6, sy[s] + 4, s, "ts tg", "end")
+        for h in range((t0 + 59) // 60, t1 // 60 + 1, 3):
+            g.line(sx(h * 60), top + 3 * GAP + 4, sx(h * 60), top + 3 * GAP + 8, "lg")
+            g.text(sx(h * 60), top + 3 * GAP + 20, "%02d" % (h % 24), "ts tg num", "middle")
+        return sx, sy, x0
+
+    def stand(sx, sy, s, t, t1, cls):
+        g.line(sx(t), sy[s], sx(t1), sy[s], cls)
+
+    st = dr["stations"]
+    T0, T1 = 420, 1350
+    # 1, as scheduled
+    sx, sy, x0 = panel(0, "As scheduled", "2 aircraft of 1 type", st, T0, T1)
+    for tail, legs in ((a, A), (b, B)):
+        g.path(marey_path(legs, sx, sy), "l")
+        g.text(sx(legs[-1][4]) + 4, sy[legs[-1][3]] + (-5 if tail == a else 11), tail[1:], "ts tg num")
+    # 2, a leg is cancelled
+    sx, sy, x0 = panel(1, "A leg is cancelled", "The aircraft stays. 4 legs have no aircraft.", st, T0, T1)
+    g.path(marey_path(B, sx, sy), "l")
+    g.path(marey_path(A[:k], sx, sy), "l")
+    g.path(marey_path(A[k:k + 1], sx, sy), "la dash")
+    stand(sx, sy, A[k][1], A[k][2], T1, "la")
+    g.path(marey_path(A[k + 1:], sx, sy), "la dash")
+    g.text(sx(690), sy[A[k][1]] - 5, "%s stays at %s" % (a[1:], A[k][1]), "ts ta")
+    # 3, a ferry
+    sx, sy, x0 = panel(2, "A ferry", "The aircraft flies empty to its next leg.", st, T0, T1)
+    g.path(marey_path(B, sx, sy), "l")
+    g.path(marey_path(A[:k], sx, sy), "l")
+    g.path(marey_path(A[k:k + 1], sx, sy), "la dash")
+    stand(sx, sy, A[k][1], A[k][2], fe["dep_min"], "la")
+    g.path(marey_path(ferry, sx, sy), "lA")
+    stand(sx, sy, fe["to"], fe["arr_min"], A[k + 1][2], "la")
+    g.path(marey_path(A[k + 1:], sx, sy), "l")
+    g.text(sx(fe["dep_min"]) - 4, sy[fe["from"]] - 5, "ferry %s" % hhmm(fe["dep_min"]), "ts ta", "end")
+    # 4, a swap and a ferry
+    sx, sy, x0 = panel(3, "A swap and a ferry", "Each takes the legs of the other.", st, T0, T1)
+    g.path(marey_path(B[:2] + A[k + 1:], sx, sy), "l")
+    g.path(marey_path(A[:k], sx, sy), "l")
+    g.path(marey_path(A[k:k + 1], sx, sy), "la dash")
+    stand(sx, sy, A[k][1], A[k][2], fe["dep_min"], "la")
+    g.path(marey_path(ferry, sx, sy), "lA")
+    stand(sx, sy, fe["to"], fe["arr_min"], B[2][2], "la")
+    g.path(marey_path(B[2:], sx, sy), "la")
+    g.text(sx(A[-1][4]) + 4, sy[A[-1][3]] - 5, b[1:], "ts tg num")
+    g.text(sx(B[-1][4]) + 4, sy[B[-1][3]] + 11, a[1:], "ts ta num")
+    # 5, the crews
+    cr = dr["crew"]
+    sx, sy, x0 = panel(4, "2 crews change aircraft", "Each has 40 minutes or more.", cr["stations"], 840, 1400)
+    LA, LB = lines[cr["a"]], lines[cr["b"]]
+    g.path(marey_path([l for l in LA if l[2] >= 840], sx, sy), "lg")
+    g.path(marey_path([l for l in LB if l[2] >= 900], sx, sy), "lg")
+    xi, xo = cr["x"]["in"], cr["x"]["out"]
+    yi, yo = cr["y"]["in"], cr["y"]["out"]
+    leg = lambda tail, dep: next(l for l in lines[tail] if l[2] == dep)
+    xin, xout = leg(xi[0], xi[1]), [leg(xo[0], j) for j in xo[1:]]
+    yin, yout = leg(yi[0], yi[1]), [leg(yo[0], j) for j in yo[1:]]
+    g.path(marey_path([xin] + xout, sx, sy), "lb")
+    g.path(marey_path([yin] + yout, sx, sy), "lA")
+    g.text(sx(xin[2]) - 4, sy[xin[1]] + 13, "crew X", "ts", "end")
+    g.text(sx(yin[2]) + 6, sy[yin[1]] + 13, "crew Y", "ts ta")
+    g.text(sx(xin[4]) + 3, sy[cr["at"]] - 5, "%d min" % cr["x"]["minutes"], "ts num")
+    g.text(sx(yout[0][2]) - 4, sy[cr["at"]] + 13, "%d min" % cr["y"]["minutes"], "ts ta num", "end")
+    return g.svg()
+
+
+FIGS["recovery"] = fig_recovery
+
+
 # ---------------------------------------------------------------- the page
 
 CSS = """

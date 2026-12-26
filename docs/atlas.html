@@ -95,6 +95,7 @@ svg .band2{fill:var(--g2)}
 <li><span class="n">1</span><a href="#whole-system">The whole system on 1 sheet</a></li>
 <li><span class="n">2</span><a href="#who-talks">Who talks to whom</a></li>
 <li><span class="n">3</span><a href="#departure">A departure, from 180 minutes before to the gate at the other airport</a></li>
+<li><span class="n">4</span><a href="#aircraft-day">The day of 7 aircraft</a></li>
 </ol>
 </nav>
 <section id="whole-system">
@@ -1927,6 +1928,344 @@ svg .band2{fill:var(--g2)}
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-queue-for-the-runway">noc.md, The queue for the runway</a> has the rate and the hold at the gate. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#de-icing">De-icing</a> has the 6 numbers and says that each is the world&#x27;s own.</p>
 <p>Pending, not on the main branch: de-icing by the climate of an airport, with a cost line, and gates by the size of the aircraft. The dispatch release is pending too.</p>
+</aside>
+</div>
+</section>
+<section id="aircraft-day">
+<h2><span class="no">Plate 4</span>The day of 7 aircraft</h2>
+<div class="row">
+<p>A compiled world gives each aircraft 1 line of flights for the day. The graph has 7 of the 17 lines of Binter Canarias in the compiled sky, between 7 airports of the Canary Islands. Time runs across. An aircraft in the air is a diagonal, and an aircraft on the ground is a level line on its airport.</p>
+<aside class="mn">
+<p>The lines are read from <code>world.json</code> of 26 December 2026: 518 carriers, 2,883 airports and 103,688 flights. The 7 lines are in <a href="https://github.com/adamf/wholesky/blob/main/docs/atlas/marey.json">marey.json</a>.</p>
+<p>The carrier and its airports are from OpenFlights. The aircraft type, the tail numbers and the times are the compiler&#x27;s, and no airline flew this day.</p>
+</aside>
+</div>
+<figure class="wide">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 366" role="img" aria-label="A Marey graph of 7 aircraft of 1 carrier. Time runs across and the 7 airports are down. Each line is 1 aircraft: a leg is a diagonal, and a stand is level." style="min-width:1240px">
+<line x1="204" y1="30" x2="204" y2="328" class="lh"/>
+<text x="204" y="24" class="ts tg num" text-anchor="middle">06:00</text>
+<line x1="262.8" y1="30" x2="262.8" y2="328" class="lh"/>
+<text x="262.8" y="24" class="ts tg num" text-anchor="middle">07:00</text>
+<line x1="321.6" y1="30" x2="321.6" y2="328" class="lh"/>
+<text x="321.6" y="24" class="ts tg num" text-anchor="middle">08:00</text>
+<line x1="380.3" y1="30" x2="380.3" y2="328" class="lh"/>
+<text x="380.3" y="24" class="ts tg num" text-anchor="middle">09:00</text>
+<line x1="439.1" y1="30" x2="439.1" y2="328" class="lh"/>
+<text x="439.1" y="24" class="ts tg num" text-anchor="middle">10:00</text>
+<line x1="497.9" y1="30" x2="497.9" y2="328" class="lh"/>
+<text x="497.9" y="24" class="ts tg num" text-anchor="middle">11:00</text>
+<line x1="556.7" y1="30" x2="556.7" y2="328" class="lh"/>
+<text x="556.7" y="24" class="ts tg num" text-anchor="middle">12:00</text>
+<line x1="615.4" y1="30" x2="615.4" y2="328" class="lh"/>
+<text x="615.4" y="24" class="ts tg num" text-anchor="middle">13:00</text>
+<line x1="674.2" y1="30" x2="674.2" y2="328" class="lh"/>
+<text x="674.2" y="24" class="ts tg num" text-anchor="middle">14:00</text>
+<line x1="733" y1="30" x2="733" y2="328" class="lh"/>
+<text x="733" y="24" class="ts tg num" text-anchor="middle">15:00</text>
+<line x1="791.8" y1="30" x2="791.8" y2="328" class="lh"/>
+<text x="791.8" y="24" class="ts tg num" text-anchor="middle">16:00</text>
+<line x1="850.6" y1="30" x2="850.6" y2="328" class="lh"/>
+<text x="850.6" y="24" class="ts tg num" text-anchor="middle">17:00</text>
+<line x1="909.3" y1="30" x2="909.3" y2="328" class="lh"/>
+<text x="909.3" y="24" class="ts tg num" text-anchor="middle">18:00</text>
+<line x1="968.1" y1="30" x2="968.1" y2="328" class="lh"/>
+<text x="968.1" y="24" class="ts tg num" text-anchor="middle">19:00</text>
+<line x1="1026.9" y1="30" x2="1026.9" y2="328" class="lh"/>
+<text x="1026.9" y="24" class="ts tg num" text-anchor="middle">20:00</text>
+<line x1="1085.7" y1="30" x2="1085.7" y2="328" class="lh"/>
+<text x="1085.7" y="24" class="ts tg num" text-anchor="middle">21:00</text>
+<line x1="1144.4" y1="30" x2="1144.4" y2="328" class="lh"/>
+<text x="1144.4" y="24" class="ts tg num" text-anchor="middle">22:00</text>
+<line x1="1203.2" y1="30" x2="1203.2" y2="328" class="lh"/>
+<text x="1203.2" y="24" class="ts tg num" text-anchor="middle">23:00</text>
+<line x1="1262" y1="30" x2="1262" y2="328" class="lh"/>
+<text x="1262" y="24" class="ts tg num" text-anchor="middle">00:00</text>
+<text x="0" y="24" class="tg"><tspan class="sc">UTC</tspan></text>
+<g>
+<title>Hierro. A maintenance station: 2 aircraft of the carrier end the day here.</title>
+<line x1="198" y1="44" x2="1266" y2="44" class="lg"/>
+<text x="0" y="48" class="fb"><tspan class="sc">VDE</tspan></text>
+<text x="34" y="48" class="ts tg">Hierro</text>
+</g>
+<g>
+<title>Santa Cruz De La Palma</title>
+<line x1="198" y1="90" x2="1266" y2="90" class="lh"/>
+<text x="0" y="94"><tspan class="sc">SPC</tspan></text>
+<text x="34" y="94" class="ts tg">Santa Cruz De La Palma</text>
+</g>
+<g>
+<title>Tenerife</title>
+<line x1="198" y1="136" x2="1266" y2="136" class="lh"/>
+<text x="0" y="140"><tspan class="sc">TFS</tspan></text>
+<text x="34" y="140" class="ts tg">Tenerife South</text>
+</g>
+<g>
+<title>Tenerife. A maintenance station: 6 aircraft of the carrier end the day here.</title>
+<line x1="198" y1="182" x2="1266" y2="182" class="lg"/>
+<text x="0" y="186" class="fb"><tspan class="sc">TFN</tspan></text>
+<text x="34" y="186" class="ts tg">Tenerife North</text>
+</g>
+<g>
+<title>Gran Canaria. A maintenance station: the hub of the carrier.</title>
+<line x1="198" y1="228" x2="1266" y2="228" class="lg"/>
+<text x="0" y="232" class="fb"><tspan class="sc">LPA</tspan></text>
+<text x="34" y="232" class="ts tg">Gran Canaria</text>
+</g>
+<g>
+<title>Fuerteventura</title>
+<line x1="198" y1="274" x2="1266" y2="274" class="lh"/>
+<text x="0" y="278"><tspan class="sc">FUE</tspan></text>
+<text x="34" y="278" class="ts tg">Fuerteventura</text>
+</g>
+<g>
+<title>Arrecife</title>
+<line x1="198" y1="320" x2="1266" y2="320" class="lh"/>
+<text x="0" y="324"><tspan class="sc">ACE</tspan></text>
+<text x="34" y="324" class="ts tg">Arrecife</text>
+</g>
+<g>
+<title>WNT001, an ATR 72: TFN 06:05 to SPC 06:45, SPC 07:25 to TFN 08:05, TFN 10:40 to LPA 11:18, LPA 14:19 to TFN 14:57, TFN 15:37 to LPA 16:15, LPA 18:41 to FUE 19:23, FUE 19:53 to LPA 20:35</title>
+<path d="M208.9 182 L248.1 90 L287.3 90 L326.5 182 L478.3 182 L515.5 228" class="lg"/>
+<path d="M208.9 182 L248.1 90 L287.3 90 L326.5 182" class="lg"/>
+<path d="M478.3 182 L515.5 228 L692.8 228 L730.1 182 L769.2 182 L806.5 228 L949.5 228 L990.6 274 L1020 274 L1061.2 228" class="l"/>
+<circle cx="208.9" cy="182" r="1.8" class="dg"/>
+<line x1="1061.2" y1="228" x2="1266" y2="228" class="lb"/>
+</g>
+<g>
+<title>WNT002, an ATR 72: LPA 06:40 to TFN 07:18, TFN 07:48 to LPA 08:26, LPA 09:17 to TFN 09:55, TFN 12:48 to VDE 13:30, VDE 14:05 to TFN 14:47, TFN 15:21 to FUE 16:09, FUE 16:44 to TFN 17:32, TFN 18:19 to VDE 19:01, VDE 19:46 to TFN 20:28</title>
+<path d="M243.2 228 L280.4 182 L309.8 182 L347 228 L397 228 L434.2 182" class="lg"/>
+<path d="M243.2 228 L280.4 182 L309.8 182 L347 228" class="lg"/>
+<path d="M397 228 L434.2 182 L603.7 182 L644.8 44 L679.1 44 L720.3 182 L753.6 182 L800.6 274 L834.9 274 L881.9 182 L927.9 182 L969.1 44 L1013.2 44 L1054.3 182" class="l"/>
+<circle cx="243.2" cy="228" r="1.8" class="dg"/>
+<line x1="1054.3" y1="182" x2="1266" y2="182" class="lb"/>
+</g>
+<g>
+<title>WNT005, an ATR 72: LPA 07:38 to ACE 08:23, ACE 08:53 to LPA 09:38, LPA 14:40 to SPC 15:28, SPC 16:03 to LPA 16:51, LPA 19:12 to VDE 20:00, VDE 20:30 to LPA 21:18</title>
+<path d="M300 228 L344.1 320 L373.5 320 L417.6 228 L713.4 228 L760.4 90 L794.7 90 L841.7 228 L979.9 228 L1026.9 44 L1056.3 44 L1103.3 228" class="l"/>
+<circle cx="300" cy="228" r="1.8" class="d"/>
+<line x1="1103.3" y1="228" x2="1266" y2="228" class="lb"/>
+</g>
+<g>
+<title>WNT006, an ATR 72: LPA 08:07 to ACE 08:52, ACE 09:22 to LPA 10:07, LPA 15:09 to SPC 15:57, SPC 16:32 to LPA 17:20, LPA 19:41 to VDE 20:29, VDE 21:14 to LPA 22:02</title>
+<path d="M328.4 228 L372.5 320 L401.9 320 L446 228 L741.8 228 L788.8 90 L823.1 90 L870.1 228 L1008.3 228 L1055.3 44 L1099.4 44 L1146.4 228" class="l"/>
+<circle cx="328.4" cy="228" r="1.8" class="d"/>
+<line x1="1146.4" y1="228" x2="1266" y2="228" class="lb"/>
+</g>
+<g>
+<title>WNT007, an ATR 72: LPA 08:14 to TFS 08:53, TFS 09:38 to LPA 10:17, LPA 16:04 to FUE 16:46, FUE 17:21 to LPA 18:03</title>
+<path d="M335.3 228 L373.5 136 L417.6 136 L455.8 228 L795.7 228 L836.8 274 L871.1 274 L912.3 228" class="l"/>
+<circle cx="335.3" cy="228" r="1.8" class="d"/>
+<line x1="912.3" y1="228" x2="1266" y2="228" class="lb"/>
+</g>
+<g>
+<title>WNT010, an ATR 72: VDE 11:24 to TFS 12:04, TFS 12:34 to VDE 13:14, VDE 14:29 to TFN 15:11, TFN 20:02 to ACE 20:52, ACE 21:37 to TFN 22:27</title>
+<path d="M521.4 44 L560.6 136 L590 136 L629.2 44 L702.6 44 L743.8 182 L1028.8 182 L1077.8 320 L1121.9 320 L1170.9 182" class="l"/>
+<circle cx="521.4" cy="44" r="1.8" class="d"/>
+<line x1="1170.9" y1="182" x2="1266" y2="182" class="lb"/>
+</g>
+<g>
+<title>WNT015, an ATR 72: TFN 14:52 to FUE 15:40, FUE 16:15 to TFN 17:03, TFN 20:31 to ACE 21:21, ACE 22:06 to TFN 22:56</title>
+<path d="M725.2 182 L772.2 274 L806.5 274 L853.5 182 L1057.3 182 L1106.2 320 L1150.3 320 L1199.3 182" class="l"/>
+<circle cx="725.2" cy="182" r="1.8" class="d"/>
+<line x1="1199.3" y1="182" x2="1266" y2="182" class="lb"/>
+</g>
+<text x="1274" y="175" class="ts num"><tspan class="sc">NT002</tspan>  10 h 12, begins at <tspan class="sc">LPA</tspan></text>
+<text x="1274" y="186" class="ts num"><tspan class="sc">NT010</tspan>  12 h 57, begins at <tspan class="sc">VDE</tspan></text>
+<text x="1274" y="197" class="ts num"><tspan class="sc">NT015</tspan>  15 h 56</text>
+<text x="1274" y="215.5" class="ts num"><tspan class="sc">NT007</tspan>  14 h 11</text>
+<text x="1274" y="226.5" class="ts num"><tspan class="sc">NT001</tspan>  9 h 30, begins at <tspan class="sc">TFN</tspan></text>
+<text x="1274" y="237.5" class="ts num"><tspan class="sc">NT005</tspan>  10 h 20</text>
+<text x="1274" y="248.5" class="ts num"><tspan class="sc">NT006</tspan>  10 h 05</text>
+<text x="1274" y="24" class="tg"><tspan class="sc">THE</tspan> <tspan class="sc">NIGHT</tspan></text>
+<text x="203.9" y="177" class="ts tg halo num" text-anchor="end"><tspan class="sc">NT001</tspan></text>
+<text x="238.2" y="223" class="ts tg halo num" text-anchor="end"><tspan class="sc">NT002</tspan></text>
+<text x="295" y="223" class="ts tg halo num" text-anchor="end"><tspan class="sc">NT005</tspan></text>
+<text x="323.4" y="241" class="ts tg halo num" text-anchor="end"><tspan class="sc">NT006</tspan></text>
+<text x="330.3" y="211" class="ts tg halo num" text-anchor="end"><tspan class="sc">NT007</tspan></text>
+<text x="516.4" y="39" class="ts tg halo num" text-anchor="end"><tspan class="sc">NT010</tspan></text>
+<text x="720.2" y="177" class="ts tg halo num" text-anchor="end"><tspan class="sc">NT015</tspan></text>
+</svg>
+</div>
+<div class="row">
+<figcaption>7 aircraft of 1 type, with 41 legs. The 4 grey legs fly on 5 days of the week and are off on Tuesday and Saturday. The airports are in the order of their longitude, from west to east. The 3 airports in bold are maintenance stations. The column at the right has the time from the last leg of each line to its first leg.</figcaption>
+<aside class="mn">
+<p>The form of the graph is that of the train schedule of E. J. Marey, which Edward Tufte reprints.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>Each aircraft flies 4 days between 2 routine checks, and a check needs 6 hours on the ground at a maintenance station. The world has no list of stations. The plan takes the hub of a carrier as a station, and each airport where 2 or more of its aircraft end the day. Here those are Gran Canaria, Tenerife North and El Hierro. Each of the 7 lines ends its day at Gran Canaria or at Tenerife North, with 9 hours or more to its first leg.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-checks">noc.md, The checks</a> has the 2 numbers with their sources, and the 3 rules for the stations.</p>
+<p>3 of the lines end at one airport and begin at another. The plan takes it that the airline flies the aircraft between the 2 in the night, and it does not count the time of that flight.</p>
+</aside>
+</div>
+<div class="row">
+<p>A day that does not go to plan changes the lines. The 5 small graphs draw the rules of the plan on 2 of the lines. A cancelled leg leaves its aircraft where it is, and the later legs of the line have no aircraft. A ferry flies the aircraft empty to where its next leg begins. A swap gives 2 aircraft of 1 type the legs of each other, and the crews stay with their legs.</p>
+<aside class="mn">
+<p>These 5 graphs are drawn and are not measured. The cancelled leg, the minute of the decision and the 2 crews are examples.</p>
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#recovery-by-hand">noc.md, Recovery by hand</a> has the levers <code>swap</code>, <code>ferry</code> and <code>position</code>. A ferry leaves 45 minutes after the decision, and takes the shortest block time that the schedule has over the pair.</p>
+</aside>
+</div>
+<figure class="wide">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 212" role="img" aria-label="5 small graphs of 2 aircraft: as scheduled, with a cancelled leg, with a ferry, with a swap and a ferry, and 2 crews that change aircraft." style="min-width:1240px">
+<text x="36" y="14" class="fb">As scheduled</text>
+<text x="36" y="28" class="ts tg">2 aircraft of 1 type</text>
+<line x1="36" y1="52" x2="274" y2="52" class="lh"/>
+<text x="30" y="56" class="ts tg" text-anchor="end"><tspan class="sc">VDE</tspan></text>
+<line x1="36" y1="92" x2="274" y2="92" class="lh"/>
+<text x="30" y="96" class="ts tg" text-anchor="end"><tspan class="sc">SPC</tspan></text>
+<line x1="36" y1="132" x2="274" y2="132" class="lh"/>
+<text x="30" y="136" class="ts tg" text-anchor="end"><tspan class="sc">LPA</tspan></text>
+<line x1="36" y1="172" x2="274" y2="172" class="lh"/>
+<text x="30" y="176" class="ts tg" text-anchor="end"><tspan class="sc">ACE</tspan></text>
+<line x1="36" y1="176" x2="36" y2="180" class="lg"/>
+<text x="36" y="192" class="ts tg num" text-anchor="middle">07</text>
+<line x1="82.1" y1="176" x2="82.1" y2="180" class="lg"/>
+<text x="82.1" y="192" class="ts tg num" text-anchor="middle">10</text>
+<line x1="128.1" y1="176" x2="128.1" y2="180" class="lg"/>
+<text x="128.1" y="192" class="ts tg num" text-anchor="middle">13</text>
+<line x1="174.2" y1="176" x2="174.2" y2="180" class="lg"/>
+<text x="174.2" y="192" class="ts tg num" text-anchor="middle">16</text>
+<line x1="220.3" y1="176" x2="220.3" y2="180" class="lg"/>
+<text x="220.3" y="192" class="ts tg num" text-anchor="middle">19</text>
+<line x1="266.3" y1="176" x2="266.3" y2="180" class="lg"/>
+<text x="266.3" y="192" class="ts tg num" text-anchor="middle">22</text>
+<path d="M45.7 132 L57.2 172 L64.9 172 L76.4 132 L153.7 132 L166 92 L175 92 L187.2 132 L223.3 132 L235.6 52 L243.3 52 L255.6 132" class="l"/>
+<text x="259.6" y="127" class="ts tg num"><tspan class="sc">NT005</tspan></text>
+<path d="M53.1 132 L64.7 172 L72.3 172 L83.9 132 L161.1 132 L173.4 92 L182.4 92 L194.7 132 L230.8 132 L243 52 L254.6 52 L266.8 132" class="l"/>
+<text x="270.8" y="143" class="ts tg num"><tspan class="sc">NT006</tspan></text>
+<text x="342" y="14" class="fb">A leg is cancelled</text>
+<text x="342" y="28" class="ts tg">The aircraft stays. 4 legs have no aircraft.</text>
+<line x1="342" y1="52" x2="580" y2="52" class="lh"/>
+<text x="336" y="56" class="ts tg" text-anchor="end"><tspan class="sc">VDE</tspan></text>
+<line x1="342" y1="92" x2="580" y2="92" class="lh"/>
+<text x="336" y="96" class="ts tg" text-anchor="end"><tspan class="sc">SPC</tspan></text>
+<line x1="342" y1="132" x2="580" y2="132" class="lh"/>
+<text x="336" y="136" class="ts tg" text-anchor="end"><tspan class="sc">LPA</tspan></text>
+<line x1="342" y1="172" x2="580" y2="172" class="lh"/>
+<text x="336" y="176" class="ts tg" text-anchor="end"><tspan class="sc">ACE</tspan></text>
+<line x1="342" y1="176" x2="342" y2="180" class="lg"/>
+<text x="342" y="192" class="ts tg num" text-anchor="middle">07</text>
+<line x1="388.1" y1="176" x2="388.1" y2="180" class="lg"/>
+<text x="388.1" y="192" class="ts tg num" text-anchor="middle">10</text>
+<line x1="434.1" y1="176" x2="434.1" y2="180" class="lg"/>
+<text x="434.1" y="192" class="ts tg num" text-anchor="middle">13</text>
+<line x1="480.2" y1="176" x2="480.2" y2="180" class="lg"/>
+<text x="480.2" y="192" class="ts tg num" text-anchor="middle">16</text>
+<line x1="526.3" y1="176" x2="526.3" y2="180" class="lg"/>
+<text x="526.3" y="192" class="ts tg num" text-anchor="middle">19</text>
+<line x1="572.3" y1="176" x2="572.3" y2="180" class="lg"/>
+<text x="572.3" y="192" class="ts tg num" text-anchor="middle">22</text>
+<path d="M359.1 132 L370.7 172 L378.3 172 L389.9 132 L467.1 132 L479.4 92 L488.4 92 L500.7 132 L536.8 132 L549 52 L560.6 52 L572.8 132" class="l"/>
+<path d="M351.7 132 L363.2 172" class="l"/>
+<path d="M370.9 172 L382.4 132" class="la dash"/>
+<line x1="370.9" y1="172" x2="580" y2="172" class="la"/>
+<path d="M459.7 132 L472 92 L481 92 L493.2 132 L529.3 132 L541.6 52 L549.3 52 L561.6 132" class="la dash"/>
+<text x="411.1" y="167" class="ts ta"><tspan class="sc">NT005</tspan> stays at <tspan class="sc">ACE</tspan></text>
+<text x="648" y="14" class="fb">A ferry</text>
+<text x="648" y="28" class="ts tg">The aircraft flies empty to its next leg.</text>
+<line x1="648" y1="52" x2="886" y2="52" class="lh"/>
+<text x="642" y="56" class="ts tg" text-anchor="end"><tspan class="sc">VDE</tspan></text>
+<line x1="648" y1="92" x2="886" y2="92" class="lh"/>
+<text x="642" y="96" class="ts tg" text-anchor="end"><tspan class="sc">SPC</tspan></text>
+<line x1="648" y1="132" x2="886" y2="132" class="lh"/>
+<text x="642" y="136" class="ts tg" text-anchor="end"><tspan class="sc">LPA</tspan></text>
+<line x1="648" y1="172" x2="886" y2="172" class="lh"/>
+<text x="642" y="176" class="ts tg" text-anchor="end"><tspan class="sc">ACE</tspan></text>
+<line x1="648" y1="176" x2="648" y2="180" class="lg"/>
+<text x="648" y="192" class="ts tg num" text-anchor="middle">07</text>
+<line x1="694.1" y1="176" x2="694.1" y2="180" class="lg"/>
+<text x="694.1" y="192" class="ts tg num" text-anchor="middle">10</text>
+<line x1="740.1" y1="176" x2="740.1" y2="180" class="lg"/>
+<text x="740.1" y="192" class="ts tg num" text-anchor="middle">13</text>
+<line x1="786.2" y1="176" x2="786.2" y2="180" class="lg"/>
+<text x="786.2" y="192" class="ts tg num" text-anchor="middle">16</text>
+<line x1="832.3" y1="176" x2="832.3" y2="180" class="lg"/>
+<text x="832.3" y="192" class="ts tg num" text-anchor="middle">19</text>
+<line x1="878.3" y1="176" x2="878.3" y2="180" class="lg"/>
+<text x="878.3" y="192" class="ts tg num" text-anchor="middle">22</text>
+<path d="M665.1 132 L676.7 172 L684.3 172 L695.9 132 L773.1 132 L785.4 92 L794.4 92 L806.7 132 L842.8 132 L855 52 L866.6 52 L878.8 132" class="l"/>
+<path d="M657.7 132 L669.2 172" class="l"/>
+<path d="M676.9 172 L688.4 132" class="la dash"/>
+<line x1="676.9" y1="172" x2="738.8" y2="172" class="la"/>
+<path d="M738.8 172 L750.4 132" class="lA"/>
+<line x1="750.4" y1="132" x2="765.7" y2="132" class="la"/>
+<path d="M765.7 132 L778 92 L787 92 L799.2 132 L835.3 132 L847.6 52 L855.3 52 L867.6 132" class="l"/>
+<text x="734.8" y="167" class="ts ta" text-anchor="end">ferry 12:55</text>
+<text x="954" y="14" class="fb">A swap and a ferry</text>
+<text x="954" y="28" class="ts tg">Each takes the legs of the other.</text>
+<line x1="954" y1="52" x2="1192" y2="52" class="lh"/>
+<text x="948" y="56" class="ts tg" text-anchor="end"><tspan class="sc">VDE</tspan></text>
+<line x1="954" y1="92" x2="1192" y2="92" class="lh"/>
+<text x="948" y="96" class="ts tg" text-anchor="end"><tspan class="sc">SPC</tspan></text>
+<line x1="954" y1="132" x2="1192" y2="132" class="lh"/>
+<text x="948" y="136" class="ts tg" text-anchor="end"><tspan class="sc">LPA</tspan></text>
+<line x1="954" y1="172" x2="1192" y2="172" class="lh"/>
+<text x="948" y="176" class="ts tg" text-anchor="end"><tspan class="sc">ACE</tspan></text>
+<line x1="954" y1="176" x2="954" y2="180" class="lg"/>
+<text x="954" y="192" class="ts tg num" text-anchor="middle">07</text>
+<line x1="1000.1" y1="176" x2="1000.1" y2="180" class="lg"/>
+<text x="1000.1" y="192" class="ts tg num" text-anchor="middle">10</text>
+<line x1="1046.1" y1="176" x2="1046.1" y2="180" class="lg"/>
+<text x="1046.1" y="192" class="ts tg num" text-anchor="middle">13</text>
+<line x1="1092.2" y1="176" x2="1092.2" y2="180" class="lg"/>
+<text x="1092.2" y="192" class="ts tg num" text-anchor="middle">16</text>
+<line x1="1138.3" y1="176" x2="1138.3" y2="180" class="lg"/>
+<text x="1138.3" y="192" class="ts tg num" text-anchor="middle">19</text>
+<line x1="1184.3" y1="176" x2="1184.3" y2="180" class="lg"/>
+<text x="1184.3" y="192" class="ts tg num" text-anchor="middle">22</text>
+<path d="M971.1 132 L982.7 172 L990.3 172 L1001.9 132 L1071.7 132 L1084 92 L1093 92 L1105.2 132 L1141.3 132 L1153.6 52 L1161.3 52 L1173.6 132" class="l"/>
+<path d="M963.7 132 L975.2 172" class="l"/>
+<path d="M982.9 172 L994.4 132" class="la dash"/>
+<line x1="982.9" y1="172" x2="1044.8" y2="172" class="la"/>
+<path d="M1044.8 172 L1056.4 132" class="lA"/>
+<line x1="1056.4" y1="132" x2="1079.1" y2="132" class="la"/>
+<path d="M1079.1 132 L1091.4 92 L1100.4 92 L1112.7 132 L1148.8 132 L1161 52 L1172.6 52 L1184.8 132" class="la"/>
+<text x="1177.6" y="127" class="ts tg num"><tspan class="sc">NT006</tspan></text>
+<text x="1188.8" y="143" class="ts ta num"><tspan class="sc">NT005</tspan></text>
+<text x="1260" y="14" class="fb">2 crews change aircraft</text>
+<text x="1260" y="28" class="ts tg">Each has 40 minutes or more.</text>
+<line x1="1260" y1="52" x2="1498" y2="52" class="lh"/>
+<text x="1254" y="56" class="ts tg" text-anchor="end"><tspan class="sc">VDE</tspan></text>
+<line x1="1260" y1="92" x2="1498" y2="92" class="lh"/>
+<text x="1254" y="96" class="ts tg" text-anchor="end"><tspan class="sc">TFN</tspan></text>
+<line x1="1260" y1="132" x2="1498" y2="132" class="lh"/>
+<text x="1254" y="136" class="ts tg" text-anchor="end"><tspan class="sc">FUE</tspan></text>
+<line x1="1260" y1="172" x2="1498" y2="172" class="lh"/>
+<text x="1254" y="176" class="ts tg" text-anchor="end"><tspan class="sc">ACE</tspan></text>
+<line x1="1260" y1="176" x2="1260" y2="180" class="lg"/>
+<text x="1260" y="192" class="ts tg num" text-anchor="middle">14</text>
+<line x1="1336.5" y1="176" x2="1336.5" y2="180" class="lg"/>
+<text x="1336.5" y="192" class="ts tg num" text-anchor="middle">17</text>
+<line x1="1413" y1="176" x2="1413" y2="180" class="lg"/>
+<text x="1413" y="192" class="ts tg num" text-anchor="middle">20</text>
+<line x1="1489.5" y1="176" x2="1489.5" y2="180" class="lg"/>
+<text x="1489.5" y="192" class="ts tg num" text-anchor="middle">23</text>
+<path d="M1282.1 92 L1302.5 132 L1317.4 132 L1337.8 92 L1426.2 92 L1447.4 172 L1466.5 172 L1487.8 92" class="lg"/>
+<path d="M1294.4 92 L1314.8 132 L1329.7 132 L1350.1 92 L1370.1 92 L1387.9 52 L1407 52 L1424.9 92" class="lg"/>
+<path d="M1317.4 132 L1337.8 92 L1370.1 92 L1387.9 52 L1407 52 L1424.9 92" class="lb"/>
+<path d="M1329.7 132 L1350.1 92 L1426.2 92 L1447.4 172 L1466.5 172 L1487.8 92" class="lA"/>
+<text x="1313.4" y="145" class="ts" text-anchor="end">crew X</text>
+<text x="1335.7" y="145" class="ts ta">crew Y</text>
+<text x="1340.8" y="87" class="ts num">76 min</text>
+<text x="1422.2" y="105" class="ts ta num" text-anchor="end">179 min</text>
+</svg>
+</div>
+<div class="row">
+<figcaption>The rules of a cancelled leg, a ferry and a swap, drawn on the lines 005 and 006. Red is what differs from the schedule. In the last graph the 2 thick lines are 2 crews, and the thin lines are their aircraft.</figcaption>
+<aside class="mn">
+<p>In this schedule the ferry recovers each of the 4 legs, because the aircraft stands 5 hours at the hub. The swap flies the same legs with the other aircraft.</p>
+<p>2 crews change aircraft at a station when each has 40 minutes or more, and the 2 aircraft are of 1 type. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#crews-that-change-aircraft">noc.md</a>. The duties of the plan are not in <code>world.json</code>, and the plate did not compute them.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>The desk recovers 1 line at a time. A recovery that solves the aircraft, the crews and the passengers of the whole day together is not built. A heavy check is a count of days, with no work and no cost. Defects that are deferred under a minimum equipment list are pending on another branch.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-is-not-done">noc.md, What is not done</a></p>
 </aside>
 </div>
 </section>
