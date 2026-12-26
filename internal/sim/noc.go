@@ -442,7 +442,13 @@ func (s *Sim) nocDecide(ctx context.Context, code string, c dayplan.Cell) {
 		return
 	}
 	pol.Target = c.Name
+	byHand := s.Airline.Manual(code, "noc")
 	res := s.applyPolicy(ctx, code, md, sc, pol)
+	if !byHand {
+		// No seat was asked: the operations centre of a world that was
+		// started with -noc-autopilot took the policy.
+		s.auditAutopilot(code, "noc", "noc", map[string]any{"policy": choice, "weather": c.Name}, "", "", res)
+	}
 	s.Airline.Emit(code, "action", "operations centre: "+res, nil)
 }
 
@@ -840,6 +846,7 @@ func (s *Sim) labourTick(ctx context.Context, prev, cur int) {
 			}
 			if s.Airline == nil || !s.Airline.Manual(code, "labour") {
 				if res, err := s.Workforce.Respond(code, u, "counter"); err == nil && s.Airline != nil {
+					s.auditAutopilot(code, "labour", "respond", map[string]any{"unit": string(u), "choice": "counter"}, "", "", res)
 					s.Airline.Emit(code, "action", "labour relations: "+res, nil)
 				}
 				continue

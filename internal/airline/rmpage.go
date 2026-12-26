@@ -113,7 +113,7 @@ var rmHTML = `<!doctype html><meta charset="utf-8"><title>{{CODE}}: revenue mana
 <div id="tip"></div>
 <script>` + ui.HeldJS + `
 const CODE="{{CODE}}"; const $=s=>document.querySelector(s);
-function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const money=c=>(c<0?"-$":"$")+Math.abs(c/100).toLocaleString(undefined,{maximumFractionDigits:0});
 const big=c=>{ const d=Math.abs(c/100), s=c<0?"-":""; return d>=1e6?s+"$"+(d/1e6).toFixed(2)+"M":d>=1e4?s+"$"+Math.round(d/1e3)+"k":s+"$"+Math.round(d); };
 const pct=x=>(100*x).toFixed(1)+"%"; const n0=x=>Math.round(x).toLocaleString();

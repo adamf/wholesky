@@ -198,7 +198,9 @@ func (s *Sim) pricingTick(ctx context.Context, tick int) []pricing.Move {
 			}
 			continue
 		}
+		was := s.fareWords(mv.Carrier, mv.A, mv.B)
 		s.fileFare(mv.Carrier, mv.A, mv.B, mv.Mult)
+		s.auditAutopilot(mv.Carrier, "pricing", "fares", mv, was, s.fareWords(mv.Carrier, mv.A, mv.B), mv.Why)
 		s.FareMoves.Add(1)
 		s.tapeFare(mv)
 	}

@@ -442,6 +442,12 @@ func TestAnIncumbentAnswersAWeakEntrant(t *testing.T) {
 	if add != min((own+1)/2, 4) {
 		t.Errorf("%d a day answered with %d", own, add)
 	}
+	// The order is the autopilot's, and the audit says so.
+	recs, matched, _ := s.Airline.Audit.Find(airline.AuditFilter{Carrier: inc, Department: "network"})
+	if matched != 1 || recs[0].Kind != airline.Autopilot || recs[0].Act != airline.ActLever || recs[0].What != "grow" || !strings.HasPrefix(recs[0].Result, "ordered "+o.ID) ||
+		string(recs[0].Detail) != fmt.Sprintf(`{"answers":"R-1","count":%d,"from":%q,"policy":%q,"rival":%q,"to":%q}`, add, hub, typ, rival, far) {
+		t.Errorf("the audit's record of the answer: %+v", recs)
+	}
 	// The next day it has answered already.
 	s.closeDay()
 	if got := answers(inc); len(got) != 1 {

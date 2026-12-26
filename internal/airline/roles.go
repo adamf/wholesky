@@ -241,6 +241,7 @@ func (r *Registry) Give(carrier, token, holder, kind, model string, depts []stri
 	nr := Role{ID: fmt.Sprintf("r%d", s.roleSeq), Holder: holder, Kind: kind, Model: model, Departments: keys, Since: r.Now(), token: newToken()}
 	s.Roles = append(s.Roles, nr)
 	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "seat", Text: fmt.Sprintf("%s gave %s to %s%s, as role %s", by.Holder, strings.Join(keys, ", "), holder, kindWords(kind, model), nr.ID)})
+	r.auditRole(carrier, by, "give", nr.ID, holder, kind, keys, "", strings.Join(keys, ", "))
 	r.changed()
 	out := nr
 	out.token = ""
@@ -307,7 +308,7 @@ func (r *Registry) TakeBack(carrier, token, id string, depts []string) error {
 			keep = append(keep, d)
 		}
 	}
-	holder, rid := target.Holder, target.ID
+	holder, kind, rid := target.Holder, target.Kind, target.ID
 	text := fmt.Sprintf("%s took %s back from %s", by.Holder, strings.Join(gone, ", "), holder)
 	if len(keep) == 0 {
 		s.Roles = append(s.Roles[:at], s.Roles[at+1:]...)
@@ -316,6 +317,7 @@ func (r *Registry) TakeBack(carrier, token, id string, depts []string) error {
 		target.Departments = keep
 	}
 	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "seat", Text: text})
+	r.auditRole(carrier, by, "take back", rid, holder, kind, gone, had, strings.Join(keep, ", "))
 	r.changed()
 	return nil
 }
@@ -344,6 +346,7 @@ func (r *Registry) LeaveRole(carrier, token string) (left bool, err error) {
 		}
 	}
 	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "seat", Text: fmt.Sprintf("%s gave %s back to %s: role %s has ended", who.Holder, strings.Join(gone, ", "), s.Holder, rid)})
+	r.auditRole(carrier, who, "give back", rid, who.Holder, who.Kind, gone, strings.Join(gone, ", "), "")
 	r.changed()
 	return true, nil
 }
@@ -399,6 +402,21 @@ func (r *Registry) InboxOf(carrier, token string) []Decision {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
+}
+
+// auditRole records a role that was given, taken back or given back:
+// before and after are the departments that the role held and holds.
+func (r *Registry) auditRole(carrier string, by Who, what, id, holder, kind string, depts []string, before, after string) {
+	r.audit(carrier, by, "", ActRole, what, map[string]any{"role": id, "holder": holder, "kind": kind, "departments": depts}, before, after, "", "")
+}
+
+// auditRefusal records that the world refused a holder in a department
+// that another holder has. A token of no holder leaves no record: the
+// world does not know whose it is.
+func (r *Registry) auditRefusal(carrier string, who Who, dept, act, what string, err error) {
+	if errors.Is(err, ErrOtherRole) {
+		r.audit(carrier, who, dept, act, what, nil, "", "", "", err.Error())
+	}
 }
 
 // DepartmentOfAction is the department that a lever belongs to.

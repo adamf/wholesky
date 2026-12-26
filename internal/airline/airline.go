@@ -180,6 +180,10 @@ type Decision struct {
 	Chosen string `json:"chosen,omitempty"`
 	By     string `json:"by,omitempty"`
 	chosen chan string
+	// who is the holder that answered, when one did, and asked the
+	// holder of the department when the decision was opened.
+	who   Who
+	asked string
 }
 
 // Event is one line of a carrier's tape: a decision opened or closed, an
@@ -213,6 +217,9 @@ type Registry struct {
 	// OnRecording, when set, is handed every finished run, so the world
 	// can keep it somewhere a restart does not reach.
 	OnRecording func(*Recording)
+	// Audit, when set, gets a record of each change to a seat and each
+	// answer to a decision (audit.go).
+	Audit *Audit
 
 	mu    sync.Mutex
 	seats map[string]*Seat
@@ -395,6 +402,7 @@ func (r *Registry) TakeAs(carrier, holder, kind, model string) (Seat, string, er
 	r.seats[carrier] = s
 	r.startRecordingLocked(s)
 	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "seat", Text: holder + kindWords(kind, s.Model) + " took the seat"})
+	r.audit(carrier, s.whoHolds(""), "", ActSeat, "take", nil, Autopilot, holder, "", "")
 	r.changed()
 	return s.public(), s.token, nil
 }
@@ -420,6 +428,7 @@ func (r *Registry) Release(carrier, token string) error {
 		delete(r.inbox[carrier], id)
 	}
 	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "seat", Text: s.Holder + " released the seat; autopilot resumes"})
+	r.audit(carrier, Who{Holder: s.Holder, Kind: s.Kind, Model: s.Model, Role: SeatRole}, "", ActSeat, "release", nil, s.Holder, Autopilot, "", "")
 	var kept *Recording
 	if rec := r.finishRecordingLocked(s); rec != nil {
 		kept = rec.clone()
@@ -475,7 +484,10 @@ func (r *Registry) SetManual(carrier, token, dept string, manual bool) error {
 	if !ok {
 		return ErrNotHeld
 	}
-	if _, err := s.may(token, dept); err != nil {
+	modes := map[bool]string{false: "autopilot", true: "manual"}
+	who, err := s.may(token, dept)
+	if err != nil {
+		r.auditRefusal(carrier, who, dept, ActDepartment, modes[manual], err)
 		return err
 	}
 	was := s.Manual[dept]
@@ -484,6 +496,7 @@ func (r *Registry) SetManual(carrier, token, dept string, manual bool) error {
 		delete(s.Manual, dept)
 		delete(s.AskFrom, dept)
 	}
+	r.audit(carrier, who, dept, ActDepartment, modes[manual], nil, modes[was], modes[manual], "", "")
 	mode := "autopilot"
 	if manual {
 		mode = "manual"
@@ -522,7 +535,9 @@ func (r *Registry) SetAskFrom(carrier, token, dept string, from int) error {
 	if !ok {
 		return ErrNotHeld
 	}
-	if _, err := s.may(token, dept); err != nil {
+	who, err := s.may(token, dept)
+	if err != nil {
+		r.auditRefusal(carrier, who, dept, ActDepartment, "ask from", err)
 		return err
 	}
 	if !s.Manual[dept] {
@@ -531,6 +546,7 @@ func (r *Registry) SetAskFrom(carrier, token, dept string, from int) error {
 	if s.AskFrom == nil {
 		s.AskFrom = map[string]int{}
 	}
+	r.audit(carrier, who, dept, ActDepartment, "ask from", nil, fmt.Sprintf("%d %s", s.AskFrom[dept], d.Measure), fmt.Sprintf("%d %s", from, d.Measure), "", "")
 	s.AskFrom[dept] = from
 	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "department", Text: fmt.Sprintf("%s now asks from %d %s", dept, from, d.Measure)})
 	r.changed()
@@ -574,6 +590,9 @@ func (r *Registry) Ask(ctx context.Context, d Decision) string {
 		window = max(at.Sub(d.Opened), 0)
 	}
 	d.Deadline = d.Opened.Add(window)
+	if s, ok := r.seats[d.Carrier]; ok {
+		d.asked = s.whoHolds(d.Department).Holder
+	}
 	d.chosen = make(chan string, 1)
 	if r.inbox[d.Carrier] == nil {
 		r.inbox[d.Carrier] = map[string]*Decision{}
@@ -594,11 +613,30 @@ func (r *Registry) Ask(ctx context.Context, d Decision) string {
 		chosen, by = d.Default, "cancelled"
 	}
 	r.mu.Lock()
-	if cur, ok := r.inbox[d.Carrier][d.ID]; ok {
-		if cur.Chosen != "" {
-			chosen, by = cur.Chosen, cur.By
-		}
-		delete(r.inbox[d.Carrier], d.ID)
+	// Whoever closed the decision said so on it: a holder's answer, or the
+	// release of the seat, which takes the decision out of the inbox.
+	if d.Chosen != "" {
+		chosen, by = d.Chosen, d.By
+	}
+	delete(r.inbox[d.Carrier], d.ID)
+	keys := make([]string, 0, len(d.Options))
+	for _, o := range d.Options {
+		keys = append(keys, o.Key)
+	}
+	detail := map[string]any{"id": d.ID, "options": keys, "default": d.Default, "chosen": chosen, "by": by}
+	if d.Flight != "" {
+		detail["flight"], detail["board"] = d.Flight, d.Board
+	}
+	if d.Size > 0 {
+		detail["size"] = d.Size
+	}
+	if by == "seat" {
+		r.audit(d.Carrier, d.who, d.Department, ActDecision, d.Title, detail, "", "", label(d.Options, chosen), "")
+	} else {
+		// A decision that took its default is the autopilot's: the record
+		// says whom the world had asked.
+		detail["asked"] = d.asked
+		r.audit(d.Carrier, autopilot, d.Department, ActDefault, d.Title, detail, "", "", label(d.Options, chosen), "")
 	}
 	said := by
 	data := map[string]string{"id": d.ID, "chosen": chosen, "by": by}
@@ -652,7 +690,9 @@ func (r *Registry) Answer(carrier, token, id, key string) error {
 		return fmt.Errorf("airline: no open decision %s", id)
 	}
 	// A decision is answered by the holder of its department.
-	if _, err := s.may(token, d.Department); err != nil {
+	who, err := s.may(token, d.Department)
+	if err != nil {
+		r.auditRefusal(carrier, who, d.Department, ActDecision, d.Title, err)
 		return err
 	}
 	valid := false
@@ -664,7 +704,7 @@ func (r *Registry) Answer(carrier, token, id, key string) error {
 	if !valid {
 		return fmt.Errorf("airline: %q is not one of the options", key)
 	}
-	d.Chosen, d.By = key, "seat"
+	d.Chosen, d.By, d.who = key, "seat", who
 	select {
 	case d.chosen <- key:
 	default:

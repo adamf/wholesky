@@ -100,7 +100,7 @@ async function load(){
   catch(e){ if(!last) $("#rows").innerHTML="<tr><td colspan='14' class='muted'>the world is not answering yet ("+esc(e.message)+"); trying again…</td></tr>"; return; }
   last=d; $("#clock").textContent=mmz(d.pos); $("#warp").textContent=d.warp; $("#n").textContent=d.carriers.length; render();
 }
-function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 $("#q").addEventListener("input", render); $("#favonly").addEventListener("change", render); $("#heldonly").addEventListener("change", render);
 async function take(code){
   const holder=$("#holder").value.trim(); if(!holder){ $("#holder").focus(); $("#holder").style.borderColor="var(--amber)"; return; }
@@ -133,7 +133,7 @@ const opsHTML = `<!doctype html><meta charset="utf-8"><title>{{CARRIER}}: the ai
 const CODE="{{CARRIER}}"; const $=s=>document.querySelector(s);
 const money=c=>(c<0?"-$":"$")+Math.abs(c/100).toLocaleString(undefined,{maximumFractionDigits:0}); const pct=x=>(100*x).toFixed(0)+"%";
 const mmz=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(Math.floor(m)%60).padStart(2,"0")+"z";
-function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 let token=""; try{ token=localStorage.getItem("seat:"+CODE)||""; }catch(e){}
 const hdr=()=>({"content-type":"application/json","X-Seat-Token":token});
 /* A click is answered at once and answered once: the button dims until the

@@ -3,6 +3,11 @@
 // fly, run skycheck against it.
 //
 //	go run ./cmd/skycheck https://wholesky-demo.fly.dev
+//
+// With -audit it checks the chain of a world's saved audit, and says
+// where the chain breaks when a record was changed, taken out or put in.
+//
+//	go run ./cmd/skycheck -audit state.json.audit
 package main
 
 import (
@@ -14,12 +19,35 @@ import (
 	"strings"
 	"time"
 
+	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/sim"
 )
 
+// checkAudit checks the chain of an audit's file and says what it found.
+// It returns the status to exit with: 0 when the chain holds, 1 when it
+// breaks, and 2 when the file was not read.
+func checkAudit(path string, out io.Writer) int {
+	f, err := os.Open(path)
+	if err != nil {
+		fmt.Fprintln(out, "skycheck:", err)
+		return 2
+	}
+	defer f.Close()
+	c := airline.VerifyAudit(f)
+	if c.OK {
+		fmt.Fprintf(out, "the chain holds: %d records, and the hash of the last is %s\n", c.Records, c.Head)
+		return 0
+	}
+	fmt.Fprintf(out, "THE CHAIN BREAKS at line %d, record %d: %s. The %d records before it hold.\n", c.Line, c.Seq, c.Why, c.Records)
+	return 1
+}
+
 func main() {
+	if len(os.Args) == 3 && os.Args[1] == "-audit" {
+		os.Exit(checkAudit(os.Args[2], os.Stdout))
+	}
 	if len(os.Args) != 2 {
-		fmt.Fprintln(os.Stderr, "usage: skycheck <base-url>")
+		fmt.Fprintln(os.Stderr, "usage: skycheck <base-url>\n       skycheck -audit <the audit's file, beside a world's state file>")
 		os.Exit(2)
 	}
 	base := strings.TrimRight(os.Args[1], "/")

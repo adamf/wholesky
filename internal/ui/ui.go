@@ -19,6 +19,7 @@ var Sections = []Section{
 	{"sky", "/eye", "Sky", "The globe: each aircraft, airport and message as it happens"},
 	{"airlines", "/ops/", "Airlines", "Every carrier with its scorecard. Take one and run it"},
 	{"runs", "/runs", "Runs", "Start a run and stop it, set its pace and its scoring, plan its events, and read the runs before it"},
+	{"audit", "/audit", "Audit", "Each change that a holder or the autopilot made to an airline: who, when, from what to what"},
 	{"systems", "/fleet", "Systems", "Each system in the world, its links and its messages"},
 	{"traffic", "/stats", "Traffic", "Message rates by format and by kind"},
 	{"switch", "/switch/", "Switch", "The console of the message switch that every system dials"},
@@ -101,6 +102,7 @@ var Desks = []Desk{
 	{"noc", "/noc/%s", "Operations centre", "Weather, slots and crews, and what a disruption will cost under each recovery policy"},
 	{"console", "/node/%s/", "Reservations and airport", "The carrier's own systems: its bookings, its departures, and each message it sends and receives"},
 	{"run", "/replay/%s", "The run", "What the seat's holder decided and did, played back against the clock"},
+	{"audit", "/audit/%s", "Audit", "Each change that a holder or the autopilot made: who, when, the value before and after, and the result"},
 }
 
 // CarrierTabs is the row of a carrier's pages under the bar. code must be

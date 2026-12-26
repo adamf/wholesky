@@ -217,6 +217,7 @@ func (s *Sim) answerEntrants() {
 				continue
 			}
 			answered[code+"/"+en.o.ID] = true
+			s.auditAutopilot(code, "network", "grow", map[string]any{"from": hub, "to": far, "policy": typ, "count": add, "answers": en.o.ID, "rival": en.rival}, "", "", said)
 			s.log.Info("answered an entrant with flights", "carrier", code, "rival", en.rival, "route", hub+"-"+far, "order", said)
 		}
 	}

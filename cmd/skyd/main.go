@@ -70,7 +70,8 @@ func run() error {
 		peerWorld  = flag.String("peer-world", "", "worlds to join at boot, by URL, comma-separated")
 		wantMoves  = flag.Bool("want-peer-movements", false, "ask joined worlds to copy their carriers' movements to this world's globe; a big world's stream is heavy")
 		privPeers  = flag.Bool("allow-private-peers", false, "let peer worlds and players' nodes live on private or loopback addresses (a test or a gate on one machine); off, a URL a stranger gives is fetched only if the internet could reach it")
-		stateFile  = flag.String("state", os.Getenv("SKYD_STATE"), "file where seats, claims, nodes and joined worlds survive a restart, with the day that the world is flying in 2 files beside it; empty keeps them in memory")
+		stateFile  = flag.String("state", os.Getenv("SKYD_STATE"), "file where seats, claims, nodes and joined worlds survive a restart, with the day that the world is flying in 2 files beside it and the audit in a third; empty keeps them in memory")
+		keepDays   = flag.Int("keep-days", 0, "how many closed days the world keeps in memory for the export and for the reader of the audit, with the day that it flies; 0 is 2, and a number below 0 keeps no closed day")
 		linkPort   = flag.Int("link-port", 0, "port the first switch's subscriber listener binds (the second's is one higher); 0 picks a free port")
 		linkSecret = flag.String("link-secret", os.Getenv("SKYD_LINK_SECRET"), "keys external carriers' link tokens; random per boot when empty")
 		decision   = flag.Duration("decision-window", 0, "how long a seat running a carrier has to answer a decision before the autopilot's default; 0 is 45s")
@@ -179,7 +180,7 @@ func run() error {
 		}
 	}
 	opts := sim.Options{
-		Carriers: *carriers, Console: *console, Warp: *warp, Log: log, Switches: *switches, DecisionWindow: *decision, NoCrew: *noCrew, NOCAutopilot: *nocAuto, NOCTrials: *nocTrials, LiveWeather: *liveWx, EconomyStart: parseDay(*econStart), Day: parseMonthDay(*dayFlag), External: splitList(*external), PublicSwitch: *pubSwitch, LinkPort: *linkPort, WorldName: *worldName, WorldCode: *worldCode, WorldCity: *worldCity, PublicURL: *publicURL, PeerWorlds: splitList(*peerWorld), WantPeerMovements: *wantMoves, AllowPrivatePeers: *privPeers, StateFile: *stateFile, LinkSecret: *linkSecret,
+		Carriers: *carriers, Console: *console, Warp: *warp, Log: log, Switches: *switches, DecisionWindow: *decision, NoCrew: *noCrew, NOCAutopilot: *nocAuto, NOCTrials: *nocTrials, LiveWeather: *liveWx, EconomyStart: parseDay(*econStart), Day: parseMonthDay(*dayFlag), External: splitList(*external), PublicSwitch: *pubSwitch, LinkPort: *linkPort, WorldName: *worldName, WorldCode: *worldCode, WorldCity: *worldCity, PublicURL: *publicURL, PeerWorlds: splitList(*peerWorld), WantPeerMovements: *wantMoves, AllowPrivatePeers: *privPeers, StateFile: *stateFile, KeepDays: *keepDays, LinkSecret: *linkSecret,
 		MaxMessages: *maxMsgs, MaxRecords: *maxRecs, AVSInterval: *avsEvery,
 		TenantMaxMessages: *tMaxMsgs, TenantMaxRecords: *tMaxRecs,
 		GDSCount:        *gdsCount,

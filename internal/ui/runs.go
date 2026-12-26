@@ -66,7 +66,7 @@ const RunsHTML = `<!doctype html><meta charset="utf-8"><title>wholesky: runs</ti
 </main>
 <script>` + HeldJS + `
 const $=s=>document.querySelector(s);
-function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const hm=m=>{ m=Math.floor(m); return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+"z"; };
 const big=d=>{ const a=Math.abs(d), s=d<0?"-":""; return a>=1e6?s+"$"+(a/1e6).toFixed(2)+"M":a>=1e4?s+"$"+Math.round(a/1e3)+"k":s+"$"+Math.round(a); };
 const pts=x=>(x>0?"+":"")+(100*x).toFixed(1); const pct=x=>(100*x).toFixed(1)+"%";

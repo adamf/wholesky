@@ -774,7 +774,7 @@ message traffic and the switch's console (`/switch/`). `/ops/` is the
 lobby. It shows the standings and lets you take a carrier. `/ops/<code>`
 is the airline's own page, with tabs for its revenue management desk
 (`/rm/<code>`), its operations centre, its reservations and airport
-systems and its run. The page shows who holds
+systems, its run and its audit. The page shows who holds
 the seat, the scorecard and the inbox with its option buttons. It shows
 each department with what the autopilot does there, what the day asks
 when you run it, and a form for each of its levers with the call that
@@ -851,6 +851,9 @@ GET  /carrier/{XX}/open                  how many decisions are open, whether th
 POST /carrier/{XX}/act                   {"kind", ...}             X-Seat-Token
 GET  /carrier/{XX}/events                server-sent events: decisions, actions, incidents
 GET  /carrier/{XX}/tape                  the recent events
+GET  /carrier/{XX}/audit?department=&holder=&kind=&act=&from=&to=&limit=   each change that a holder or the autopilot made: who, when, the value before and after, the result or the refusal
+GET  /audit.json?carrier=&...            the same for each carrier that the machine runs
+GET  /audit/check.json                   the check of the audit's chain       X-Skyd-Secret
 POST /carrier/{XX}/note                  {"text"}: a note for the run's record            X-Seat-Token
 GET  /dayplan.json                       the weather and the regulations
 GET  /carrier/{XX}/crew                  the roster, the agreements, the pilots nearest a limit
@@ -883,7 +886,7 @@ GET  /carrier/{XX}/recording.json        the run of the seat so far, as a record
 `economy`, `turnaround`, `finance`, `growth`, `noc`, `aircraft`, `flow`, `project`,
 `inject`, `reaccommodation`, `reaccommodate`, `pack`,
 `claim`, `unclaim`, `register_node`, `give_role`, `take_back_role`,
-`take_role` and `release_seat`. `wait` returns when a decision is open, so a model
+`take_role`, `audit` and `release_seat`. `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures. The
 descriptions of `act` and `set_department` are made from the world's
 own lists of levers and departments. A test fails when a route of the
@@ -1016,6 +1019,107 @@ These are not done. A role cannot give a part of itself to a third
 holder. A department has 1 holder, and 2 holders cannot share one. The
 world does not check who a holder is: a role's name and kind are what
 the seat's holder said.
+
+## The audit
+
+The tape keeps the last 200 events of a carrier. The audit answers
+another question: who changed this, when, and from what to what. Each
+change that a holder or the autopilot makes to a carrier is 1 record.
+
+| `act` | The change | `what` | `before` and `after` |
+| --- | --- | --- | --- |
+| `lever` | A holder or the autopilot used a lever. | the lever's kind | the value of the policy that the lever sets |
+| `decision` | A holder answered a decision. | the decision's title | none. `result` is the option in words |
+| `default` | A decision took its default: at its deadline, at the release of the seat, or when the world stopped. | the decision's title | none. `detail.asked` is the holder whom the world had asked |
+| `department` | A department was set to manual or to autopilot, or the size that it asks from was set. | `manual`, `autopilot` or `ask from` | the mode, or the size |
+| `role` | A role was given, taken back or given back. | `give`, `take back` or `give back` | the departments of the role |
+| `seat` | The seat was taken or released, the carrier was claimed for a node, or a node was named. | `take`, `release`, `claim`, `unclaim` or `node` | who runs the carrier, or the node's address |
+
+Each record has its number in the world's chain (`seq`), the world's day
+(`day`, from 0 as `/world.json` counts), the minute of that day
+(`minute`) and the wall clock in UTC (`at`). It says who made the
+change: `holder`, `kind` (`person`, `model` or `autopilot`), `model`,
+and `role`, which is `seat` for the seat's holder and the id of a role
+for another holder. It has the `department`, and `detail`: the lever as
+it was sent, or the decision with its options. It has the `result` that
+the world answered, or `refused` with the reason.
+
+A lever that sets a policy has the value before and after: the fares'
+multiplier, the strategy of the scope, the plan in a line, the ladder of
+brands, the award seats, the forecaster, the 2 policies for the
+passengers of a cancelled flight, the channels and the share of the
+fuel that is hedged. A lever on a flight has the flight's state, as in
+`UA117 ORD-DEN scheduled, leaves 1043` and `UA117 ORD-DEN cancelled`. A
+lever that the world refuses is a record with the refusal. So is a
+lever, a mode or an answer that a holder tried in another holder's
+department. A request with a token that holds nothing leaves no record.
+
+The autopilot's records are of 2 kinds. The first is each decision of a
+held seat that took its default. The second is each lever of the
+autopilot that sets a carrier's policy for the days to come: a fare
+that a pricing desk files, a service that a carrier orders in answer to
+a rival, the policy that an operations centre takes for forecast
+weather in a world started with `-noc-autopilot`, and the counter-offer
+to a union at 06:00. The autopilot's choices for each flight are not in
+the audit: the announcement of a delay, a slot, a wait for passengers,
+the recovery of a line. The tape has those. The operator's acts are not
+in it either: the pace, a run, and an event added to the day.
+
+```
+GET /carrier/{XX}/audit?department=&holder=&kind=&act=&from=&to=&limit=   the records of 1 carrier
+GET /audit.json?carrier=&...                                              the records of each carrier that the machine runs
+GET /audit/check.json                                                     the check of the chain   X-Skyd-Secret
+```
+
+`from` and `to` are a day of the world, as `3`, a day and a time of it,
+as `3:0615`, or a wall clock time, as `2026-12-25T10:00:00Z`. Both are
+counted, and a day with no time in `to` is the whole day. The answer has
+the last `limit` records that match, oldest first, 200 when not given
+and 1,000 at the most, and `matched` counts them all. The pages are
+`/audit/<code>`, among the airline's tabs, and `/audit` for each
+carrier. The tool is `audit`. It counts the world's days from 1, as the
+`world` tool does.
+
+The records are 1 chain for the world. Each has the hash of the record
+before it (`prev`) and its own (`hash`), which is the SHA-256 of the
+record's JSON. A record that is changed, taken out, put in or moved
+breaks the chain at that place. The check says the line of the file at
+which the chain breaks, the number of the record there, and how many
+records before it hold:
+
+```sh
+curl -s -H "X-Skyd-Secret: $KEY" localhost:8080/audit/check.json
+go run ./cmd/skycheck -audit state.json.audit
+```
+
+The chain has no key. A person who can write the file can make a whole
+new chain. Each answer of the audit's route has the number and the hash
+of the last record under `head`: a reader who keeps that hash can see
+later that the records up to it are the same.
+
+A world with a state file (`-state`) keeps each record in a file beside
+it, with `.audit` after its name, 1 JSON object on a line. A world that
+starts again goes on with the chain. The file is never made shorter. A
+world with no state file keeps the audit in memory. The routes answer
+from memory: the records of the day that the world flies and of the
+closed days before it that `-keep-days` names, 2 when not given, and
+200,000 records at the most.
+
+Measured on 30,000 records of the 3 common kinds, a record takes 650
+bytes in memory and 587 bytes in the file, and 8 microseconds to write.
+The bound of 200,000 records is 130 MB. How many records a day has
+depends on the holders and on the desks. A seat that uses 100 levers and
+answers 200 decisions in a day writes 300 records, which is 195 kB. In
+a world of 4 carriers and 1,501 flights, 1 filing in which the pricing
+desks raised their fares wrote 170 records, and a day on which no fare
+moved wrote 2 or 3: the counter-offers to the unions. Nobody has counted
+the records of a day of the whole sky.
+
+These are not done. A world on several machines has an audit on each
+machine, of the carriers that the machine runs, and the audit of a
+region is in memory only. `/carrier/{XX}/audit` is forwarded to the
+machine that runs the carrier, and `/audit.json` answers for the machine
+that is asked. The file has no bound of its own.
 
 ## Sources of difficulty
 

@@ -542,6 +542,10 @@ type Server struct {
 	// Recordings, when set, holds finished runs beyond this process: the
 	// world's disk, or the core's. The registry's own memory is asked first.
 	Recordings RecordingStore
+	// Operator, when set, says whether a request carries the operator's
+	// secret. The check of the audit's chain needs it, and the export of
+	// a carrier that the request has no token for.
+	Operator func(r *http.Request) bool
 }
 
 // RecordingStore keeps finished runs where a restart does not reach.
@@ -604,6 +608,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /recording/{id}", s.recording)
 	mux.HandleFunc("GET /replay/{id}", s.replayPage)
 	s.operationsRoutes(mux)
+	s.auditRoutes(mux)
 }
 
 // RecordScores samples every held seat's scorecard into its recording,
@@ -744,6 +749,15 @@ func (s *Server) token(r *http.Request) string {
 		return t
 	}
 	return r.URL.Query().Get("token")
+}
+
+// Policies is the optional half of World that says what a lever's policy
+// is now: the fares' multiplier for the fares lever, the plan in a line
+// for the plan lever, a flight's state for a lever on a flight. The
+// server asks it before and after a lever, for the audit. ok is false for
+// a lever that sets no value that the world can say.
+type Policies interface {
+	Policy(carrier string, a Action) (value string, ok bool)
 }
 
 // HasCarrier is the optional half of World that answers whether a carrier
@@ -1034,15 +1048,31 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 	}
 	// A lever is used by the holder of its department. A kind that is no
 	// lever goes on to the world, which says so.
-	if dept, ok := DepartmentOfAction(a.Kind); ok {
+	who, _, _ := s.Reg.Holder(code, s.token(r))
+	dept, isLever := DepartmentOfAction(a.Kind)
+	if isLever {
 		if _, err := s.Reg.May(code, s.token(r), dept); err != nil {
+			s.Reg.AuditLever(code, who, dept, a, "", "", "", err)
 			fail(w, http.StatusForbidden, err)
 			return
 		}
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()
+	// What the lever's policy is before and after it, where the world
+	// says so: the audit has both.
+	before, after := "", ""
+	policies, _ := s.view().(Policies)
+	if policies != nil && isLever {
+		before, _ = policies.Policy(code, a)
+	}
 	result, err := s.view().Act(ctx, code, a)
+	if policies != nil && isLever && err == nil {
+		after, _ = policies.Policy(code, a)
+	}
+	if isLever {
+		s.Reg.AuditLever(code, who, dept, a, before, after, result, err)
+	}
 	if err != nil {
 		fail(w, http.StatusBadRequest, err)
 		return

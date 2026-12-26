@@ -83,7 +83,7 @@ const HomeHTML = `<!doctype html><meta charset="utf-8"><title>wholesky</title>
 <table><thead><tr><th style="width:17%">department</th><th style="width:33%">what the autopilot does</th><th style="width:25%">what the day asks you</th><th>the levers</th></tr></thead><tbody id="depts"><tr><td colspan="4" class="muted">reading the departments…</td></tr></tbody></table>
 
 <h2 id="players">Add players</h2>
-<p>A player is whoever holds a seat's token: a person, a model, or a program. A seat can pass between them during the day. The standings count each airline against all the others and against its own days on autopilot.</p>
+<p>A player is whoever holds a seat's token: a person, a model, or a program. A seat can pass between them during the day. The holder of a seat can give departments to another player, as a role with a token of its own: each then acts in its own departments. The standings count each airline against all the others and against its own days on autopilot.</p>
 <div class="cols">
   <div class="box"><h3>A person</h3><p>Send this link. They type a name and take an airline.</p><pre id="c-person"></pre></div>
     <div class="box"><h3>A model, with 1 command</h3><p>From a copy of the repository. The model takes the seat, sets the departments of its focus to manual, answers each decision before its deadline, and writes down why. <code>-focus</code> is <code>all</code>, <code>rm</code> or <code>ops</code>. It runs on the Claude Code command and spends tokens on its account.</p><pre id="c-model"></pre></div>
@@ -112,6 +112,7 @@ const HomeHTML = `<!doctype html><meta charset="utf-8"><title>wholesky</title>
     <li><a href="/ventures.json">/ventures.json</a><span>the joint ventures and their pools</span></li>
     <li><a href="/invariants.json">/invariants.json</a><span>checks that the books agree with each other</span></li>
     <li><a href="/recordings.json">/recordings.json</a><span>each seat's run, kept for replay</span></li>
+    <li><a href="/audit.json">/audit.json</a><span>each change that a holder or the autopilot made, in a chain of hashes</span></li>
     <li><a href="/worlds.json">/worlds.json</a><span>the worlds joined to this one</span></li>
   </ul></div>
 </div>
@@ -125,7 +126,7 @@ const HomeHTML = `<!doctype html><meta charset="utf-8"><title>wholesky</title>
 </main>
 <script>` + HeldJS + `
 var $=function(s){ return document.querySelector(s); };
-function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c]; }); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
 function hm(m){ m=Math.floor(m); return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+"z"; }
 var O=location.origin;
 $("#c-person").textContent=O+"/ops/";

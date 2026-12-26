@@ -194,6 +194,10 @@ type Options struct {
 	// day that the world is flying is in 2 files beside it, with ".day"
 	// and ".crew" after its name. See daystate.go.
 	StateFile string
+	// KeepDays is how many closed days the world keeps for the reader of
+	// the audit and for the export, with the day that it flies. 0 is
+	// DefaultKeepDays, and a number below 0 keeps no closed day.
+	KeepDays int
 	// A world among worlds. WorldName names it to its peers; WorldCode is
 	// its first switch's designator (1X unless set; a joined world needs its
 	// own); WorldCity is the city its distribution systems' addresses
@@ -478,9 +482,11 @@ type Sim struct {
 	noc *nocDesk
 	// Airline is the seats: who runs which carrier, their decisions and
 	// their tape; announced remembers which cancellations went out.
-	Airline     *airline.Registry
-	airlineSrv  *airline.Server
-	lobby       *lobbyCache
+	Airline    *airline.Registry
+	airlineSrv *airline.Server
+	lobby      *lobbyCache
+	// keep is Options.KeepDays: see keepDays, in audit.go.
+	keep        int
 	scoreMu     sync.Mutex
 	scoreCache  map[string]airline.Scorecard
 	scoreAt     time.Time
@@ -825,8 +831,9 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	s.fate = dayplan.BuildWith(m, opts.day(m), delayFor, dayplan.Options{Staff: staff, MinTurn: minTurn})
 	s.noc = newNOCDesk(opts)
 	s.Airline = airline.New(opts.DecisionWindow)
+	s.initAudit(opts)
 	s.lobby = &lobbyCache{inner: seatWorld{s}}
-	s.airlineSrv = &airline.Server{Reg: s.Airline, World: s.lobby, Local: s.runsCarrier, Proxy: s.proxyCarrier}
+	s.airlineSrv = &airline.Server{Reg: s.Airline, World: s.lobby, Local: s.runsCarrier, Proxy: s.proxyCarrier, Operator: s.secretOK}
 	if opts.StateFile != "" {
 		s.state = &stateKeeper{path: opts.StateFile}
 	}
@@ -1212,6 +1219,9 @@ func (s *Sim) Stop() {
 	s.stopDay()
 	s.stopState()
 	s.cancel()
+	if s.Airline != nil && s.Airline.Audit != nil {
+		s.Airline.Audit.Close()
+	}
 	for _, sw := range s.Switches {
 		sw.Close()
 	}
@@ -2665,8 +2675,10 @@ func (s *Sim) serveNode(w http.ResponseWriter, r *http.Request) {
 		}
 		req.URL = u
 	}
+	was := s.nodeURLOf(code)
 	s.SetNodeURL(code, req.URL)
 	if s.Airline != nil {
+		s.Airline.AuditSeat(code, token, "node", was, req.URL, "", nil)
 		s.Airline.Emit(code, "seat", code+"'s node is at "+req.URL+"; the world keeps its ground story's hours", nil)
 	}
 	json.NewEncoder(w).Encode(map[string]string{"ok": "node registered", "url": req.URL}) //nolint:errcheck
@@ -2941,7 +2953,9 @@ func (s *Sim) serveClaim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	if strings.HasSuffix(r.URL.Path, "/unclaim") {
-		if err := s.Unclaim(code); err != nil {
+		err := s.Unclaim(code)
+		s.Airline.AuditSeat(code, token, "unclaim", "the holder's own node", "the world", "", err)
+		if err != nil {
 			w.WriteHeader(http.StatusConflict)
 			json.NewEncoder(w).Encode(map[string]string{"error": err.Error()}) //nolint:errcheck
 			return
@@ -2950,6 +2964,7 @@ func (s *Sim) serveClaim(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	pack, err := s.Claim(code)
+	s.Airline.AuditSeat(code, token, "claim", "the world", "the holder's own node", "", err)
 	if err != nil {
 		w.WriteHeader(http.StatusConflict)
 		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()}) //nolint:errcheck

@@ -1463,6 +1463,14 @@ func (c *lobbyCache) Growth(code, from, to, aircraft string, daily int) (any, er
 	return nil, fmt.Errorf("this world keeps no economy")
 }
 
+// Policy passes on what a lever's policy is now, for the audit.
+func (c *lobbyCache) Policy(code string, a airline.Action) (string, bool) {
+	if p, ok := c.inner.(airline.Policies); ok {
+		return p.Policy(code, a)
+	}
+	return "", false
+}
+
 // Has answers cheaply from the inner world.
 func (c *lobbyCache) Has(code string) bool {
 	if h, ok := c.inner.(airline.HasCarrier); ok {

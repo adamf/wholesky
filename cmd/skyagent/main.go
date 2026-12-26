@@ -685,7 +685,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "tape", Description: "The carrier's recent events: decisions opened and answered, actions, and incidents."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "tape", Description: "The carrier's recent events: decisions opened and answered, actions, and incidents. The tape keeps the last 200 lines. The audit tool has each change that a holder or the autopilot made, with who made it and the value before and after."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -922,6 +922,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
+	addAuditTool(srv, s)
 	return srv
 }
 

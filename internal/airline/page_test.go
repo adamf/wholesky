@@ -200,8 +200,9 @@ func TestTheRevenueDesksTrialsMayLearn(t *testing.T) {
 
 // The pages' scripts parse. A page is a Go string with its script in it,
 // and a slip in the script leaves a page that loads and does nothing. Each
-// script of the Airline tab, the operations centre and the revenue desk is
-// given to node to parse. The test is skipped where node is not installed.
+// script of the Airline tab, the operations centre, the revenue desk and
+// the audit is given to node to parse. The test is skipped where node is
+// not installed.
 func TestThePagesScriptsParse(t *testing.T) {
 	node, err := exec.LookPath("node")
 	if err != nil {
@@ -211,7 +212,7 @@ func TestThePagesScriptsParse(t *testing.T) {
 	mux := http.NewServeMux()
 	s.Routes(mux)
 	script := regexp.MustCompile(`(?s)<script>(.*?)</script>`)
-	for _, p := range []string{"/ops/", "/ops/UA", "/noc/UA", "/rm/UA", "/replay/UA"} {
+	for _, p := range []string{"/ops/", "/ops/UA", "/noc/UA", "/rm/UA", "/replay/UA", "/audit", "/audit/UA"} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
 		if rec.Code != http.StatusOK {
@@ -230,6 +231,29 @@ func TestThePagesScriptsParse(t *testing.T) {
 			if out, err := exec.Command(node, "--check", file).CombinedOutput(); err != nil {
 				t.Errorf("script %d of %s does not parse: %s", i, p, out)
 			}
+		}
+	}
+}
+
+// A page puts text that a stranger gave between single quotes, as in
+// title='...' for the name of a model: the page's escape function escapes
+// the apostrophe. Until 25 December 2026 it did not. A person who took a
+// seat as a model named x' onmouseover='... had a script in the lobby of
+// each visitor, and a visitor's seat tokens are in the browser's storage.
+func TestThePagesEscapeAnApostrophe(t *testing.T) {
+	s := &Server{}
+	mux := http.NewServeMux()
+	s.Routes(mux)
+	for _, p := range []string{"/ops/", "/ops/UA", "/rm/UA", "/replay/UA", "/audit", "/audit/UA"} {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))
+		body := rec.Body.String()
+		if !strings.Contains(body, "function esc(s)") {
+			t.Errorf("GET %s has no escape function: the test does not read the page", p)
+			continue
+		}
+		if !strings.Contains(body, `.replace(/[&<>"']/g,`) || !strings.Contains(body, `"'":"&#39;"`) {
+			t.Errorf("the escape function of %s does not escape an apostrophe", p)
 		}
 	}
 }

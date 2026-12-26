@@ -34,7 +34,7 @@ const replayHTML = `<!doctype html><meta charset="utf-8"><title>{{TITLE}} — re
 <script>
 const $=s=>document.querySelector(s); const money=c=>"$"+(c/100).toLocaleString(undefined,{maximumFractionDigits:0}); const pct=x=>(100*x).toFixed(0)+"%";
 const mmz=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(Math.floor(m)%60).padStart(2,"0")+"z";
-function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
 const ID="{{ID}}"; const params=new URLSearchParams(location.search);
 const src=params.get("src")||(/^[A-Z0-9]{2,3}$/.test(ID)?"/carrier/"+ID+"/recording.json":"/recording/"+ID+".json");
 let rec=null, cursor=0, playing=false, shown=0, lastEnd=0, scrubbed=false;

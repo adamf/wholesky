@@ -18,6 +18,8 @@ lists the decisions still open.
 | `act`, `decide`, `departments` | the holder of the department: the seat holder, or the holder of a role | `X-Seat-Token` with the seat's token or a role's token. The world finds the department of the lever or of the decision, and refuses a holder of another department with 403. See "Seats by role". |
 | `note`, and `release` of a role | the seat holder and the holder of each role | `X-Seat-Token` with the seat's token or a role's token |
 | `/replay/...`, `/recording/...`, `/recordings.json`, the `recording.json` of a held seat | anyone | none. A run is a public record. The bounds are 20,000 lines per run and 200 runs kept. |
+| `/carrier/XX/audit`, `/audit.json`, the pages `/audit` and `/audit/XX` | anyone | none. The audit names holders and what they changed, as the tape does, and has no token in it. A request gets 1,000 records at the most, from memory. |
+| `GET /audit/check.json` | the operator | `X-Skyd-Secret`. The check reads the audit's whole file. |
 | `POST /federation/world` (another world joining) | anyone | The world vets the hello. It accepts only a public URL and switch address, and applies size caps. It allows 1 attempt per address per 10 s. It limits joins to 16 worlds and 4000 foreign carriers, and refuses address collisions. See the decisions below. |
 | `/federation/register`, `/federation/token`, `/federation/state/{peer}`, `/federation/recording/{id}`, `POST /shard/*` | the machines of this world | `X-Skyd-Secret` = `SKYD_LINK_SECRET`, compared in constant time. Any other request gets 403. |
 | `POST /eye/time`, `POST /fleet/node/XX/link` | the operator | the same secret. The operator enters it once on the page, and the browser keeps it. |
@@ -148,6 +150,52 @@ the world: in a message, or in a command line. The world has no channel
 for it. A token in a command line can be read in the process list of
 that machine.
 
+## The audit (December 2026)
+
+The world keeps a record of each change to a carrier
+([run-a-carrier.md](run-a-carrier.md#the-audit)). This section says
+what the audit holds against, and what it does not.
+
+- **Who can write a record.** A record is written for a holder, for the
+  autopilot, and for nobody else. A request with a token that holds
+  nothing is refused and leaves no record, so a stranger with no seat
+  cannot fill the audit. A holder that the world refuses in another
+  holder's department does leave a record, with the refusal.
+- **What a reader learns.** The audit is public, as the tape is. It has
+  the names that holders gave, the levers with their fields, and the
+  values before and after. It has no token. The detail of a lever is cut
+  at 4,096 bytes: a larger one, such as a plan of revenue management, is
+  kept as its size and its SHA-256.
+- **What the chain shows.** Each record has the SHA-256 of the record
+  before it. A record that is changed, taken out, put in or moved in the
+  file breaks the chain, and the check gives the line. A test makes each
+  of those changes to a saved file.
+- **What the chain does not show.** The chain has no key. A person who
+  can write the file can make a new chain from the first record, and the
+  check passes. The last records of the file can also be cut off: the
+  chain that is left holds. The guard against both is outside the file.
+  Each answer of the audit's route has the number and the hash of the
+  last record, and a reader who keeps them can compare later.
+- **The file.** It is beside the state file, with mode `0600`, and the
+  world only adds to it. A world that starts from a file whose chain is
+  broken logs the line, reads the records as they are, and goes on.
+- **The cost of a check.** The check reads the whole file, so it needs
+  the operator's key. `skycheck -audit` checks a copy of the file with no
+  world.
+
+## A finding of December 2026
+
+The work on roles found 1 fault in the pages, which is fixed.
+
+- **High.** The pages put text that a stranger gives between single
+  quotes, as in `title='...'` for the name of a model. The escape
+  function of the pages did not escape the apostrophe. A person who took
+  a seat as a model named `x' onmouseover='...` had a script in the lobby
+  of each visitor, and seat tokens are in the browser storage. The
+  function now escapes the apostrophe on the pages of the airlines, the
+  front door and the runs. The page of the sky and the operations centre
+  put no such text in an attribute.
+
 ## Decisions still open
 
 The author must make these decisions. They are not patches.
@@ -182,6 +230,13 @@ The author must make these decisions. They are not patches.
 7. **Storage of seat tokens.** Regions keep seat tokens at the core, because
    the free tier allows 1 volume. An alternative keeps them on the machine
    that owns them and never round-trips them.
+8. **The size of the audit's file.** Anyone can take a free seat, and each
+   lever of a holder adds a record of about 590 bytes to the file. A
+   million levers are 590 MB. The file has no bound, because a bound is
+   a way to hide a change: fill the audit, then act. The choices are a
+   limit on the levers of a seat in a day, a file for each day with the
+   old ones moved away, or a key on the chain with the old records kept
+   elsewhere.
 
 ## Reporting
 

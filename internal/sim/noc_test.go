@@ -164,6 +164,14 @@ func TestCrewsAndOperationsCentreThroughTheAPI(t *testing.T) {
 	if thinned == 0 {
 		t.Error("thinning cancelled nothing")
 	}
+	// The seat chose the policy: the audit has its answer, and no lever
+	// of the autopilot for the operations centre.
+	if recs, n, _ := s.Airline.Audit.Find(airline.AuditFilter{Carrier: cc, Department: "noc", Act: airline.ActDecision}); n != 1 || recs[0].Holder != "Adam" || recs[0].Result == "" {
+		t.Errorf("the audit's record of the seat's answer to the operations centre: %+v", recs)
+	}
+	if _, n, _ := s.Airline.Audit.Find(airline.AuditFilter{Carrier: cc, Department: "noc", Kind: airline.Autopilot}); n != 0 {
+		t.Errorf("the audit has %d levers of the autopilot for an operations centre that a seat runs", n)
+	}
 	sc := seatWorld{s}.score(cc)
 	if wc, ok := s.Workforce.Costs(cc, 1440); !ok || wc.Total <= 0 || wc.Reserves <= 0 {
 		t.Errorf("crew costs %+v", wc)
