@@ -315,6 +315,39 @@ func TestAnAgencyTellsItsCustomerOfACancelledFlight(t *testing.T) {
 	if v.Told != 6 || v.ToTell != 0 || counts(v.By) != "agency=4 carrier=2" {
 		t.Fatalf("at 07:00: %+v\nwant the 6 told, 4 by their agencies and 2 by the carrier", v)
 	}
+	// An agency acts 1 time for a booking. A turn at a later minute
+	// writes nothing to a record of the distribution system, and the
+	// day's counts stay.
+	type state struct {
+		version int64
+		events  int
+	}
+	recordOf := func(locator string) state {
+		rec, err := s.GDSStore.GetPNR(ctx, locator)
+		if err != nil {
+			t.Fatal(err)
+		}
+		evs, _ := s.GDSStore.Events(ctx, rec.ID)
+		return state{rec.Version, len(evs)}
+	}
+	was := map[string]state{}
+	for _, hb := range held {
+		was[hb.Locator] = recordOf(hb.Locator)
+	}
+	refundsWas := seatWorld{s}.scoreAt("BA", 420).Costs["refunds"]
+	s.agenciesAt(ctx, 480)
+	s.agencies.wg.Wait()
+	for _, hb := range held {
+		if got := recordOf(hb.Locator); got != was[hb.Locator] {
+			t.Errorf("a second turn wrote to the record of %s: version and events %+v, and they were %+v", hb.Locator, got, was[hb.Locator])
+		}
+	}
+	if again := s.heldOf("BA", nil, true); again.Told != 6 || again.ToTell != 0 || counts(again.By) != counts(v.By) || again.Refunded != v.Refunded {
+		t.Errorf("after a second turn: %+v\nwant what the first turn left: %+v", again, v)
+	}
+	if got := (seatWorld{s}).scoreAt("BA", 420).Costs["refunds"]; got != refundsWas {
+		t.Errorf("a second turn changed the refunds from %d to %d", refundsWas, got)
+	}
 	after, answers, refunded := 0, map[string]int{}, 0
 	for i, hb := range held {
 		wantBy, wantAfter := toldByAgency, agencyMinutes(kinds[i], hb.Locator)
@@ -675,6 +708,7 @@ func TestWhoToldAPartyFirst(t *testing.T) {
 //     nobody has told it. At 300 the agency has, 60 minutes after the task.
 //   - B is at the airport at 450, before its agency's 500. At 449 it does
 //     not know, and at 450 it finds out there.
+//   - E had its turn at 250. A turn at a later minute is not E's again.
 //
 // The engine then has flights for C, which the agency had told that there
 // was none: 1 of them leaves on the next day. The record has the 2
@@ -687,8 +721,11 @@ func TestTheMinuteOfAnAgencysTurn(t *testing.T) {
 	a := &HeldBooking{Locator: "A", Kind: market.OTA, Seats: 1, Event: "other", f: f, QueuedAt: 240, TellsAt: 300, AirportAt: 400}
 	b := &HeldBooking{Locator: "B", Kind: market.Agency, Seats: 2, Event: "other", f: f, QueuedAt: 240, TellsAt: 500, AirportAt: 450}
 	c := &HeldBooking{Locator: "C", Kind: market.TMC, Seats: 1, Event: heldCancelled, f: f, pnrID: "P3", ref: 1, QueuedAt: 240, TellsAt: 260, AirportAt: 450, done: true, Told: true, Left: true}
-	s.agencies.held = map[string]*HeldBooking{"a": a, "b": b, heldKey("1G", "P3", 1, heldCancelled): c}
-	s.agencies.order = []string{"a", "b", heldKey("1G", "P3", 1, heldCancelled)}
+	// E had its turn at 250, when the carrier's own notice was first. Its
+	// agency's minute is 280: no later turn is E's, and it keeps who told it.
+	e := &HeldBooking{Locator: "E", Kind: market.OTA, Seats: 1, Event: "other", f: f, QueuedAt: 240, TellsAt: 280, AirportAt: 400, done: true, Told: true, ToldBy: toldByCarrier, ToldAt: 250, AfterMin: 10}
+	s.agencies.held = map[string]*HeldBooking{"a": a, "b": b, heldKey("1G", "P3", 1, heldCancelled): c, "e": e}
+	s.agencies.order = []string{"a", "b", heldKey("1G", "P3", 1, heldCancelled), "e"}
 	turn := func(minute int) {
 		s.agenciesAt(ctx, minute)
 		s.agencies.wg.Wait()
@@ -704,6 +741,9 @@ func TestTheMinuteOfAnAgencysTurn(t *testing.T) {
 	turn(449)
 	if b.Told {
 		t.Error("at minute 449 B is told, and it is at the airport at 450")
+	}
+	if e.ToldBy != toldByCarrier || e.ToldAt != 250 || e.AfterMin != 10 {
+		t.Errorf("E had its turn before, and is now %+v: want it told by the carrier at minute 250, after 10 minutes", *e)
 	}
 	turn(450)
 	if !b.Told || b.ToldBy != toldAtAirport || b.ToldAt != 450 || b.AfterMin != 210 {
