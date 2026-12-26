@@ -72,7 +72,7 @@ type PlanState struct {
 	// DayN is the day of the world that the plan was of. MxPolicies is
 	// each carrier's policy for its defects, Fixes what a seat chose for a
 	// defect, and Gate the defects that a carrier's policy fixes at the
-	// gate. See defects.go. A state that was saved before 27 December
+	// gate. See defects.go. A state that was saved before 26 December
 	// 2026 has none of them.
 	DayN       int
 	MxPolicies map[string][]PolicyFrom

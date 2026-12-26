@@ -853,7 +853,7 @@ them. Its minimum equipment list (MEL) names the items that can be
 inoperative, for how long, and with which limits. A defect of such an item
 is deferred. The aircraft flies with the limit of the item, and a
 maintenance station closes the defect before the repair interval of the
-item ends. Until 27 December 2026 the world deferred no defect.
+item ends. Until 26 December 2026 the world deferred no defect.
 
 The deferral is jetway's (`pkg/mel`): the item, its repair category, the
 time at which its interval ends, and the check of a limit against a leg.
@@ -1051,6 +1051,8 @@ These parts are not built.
 - A defect of an aircraft out of the lines, and a spare for a leg that a
   limit stops.
 - A defect that somebody adds to the day.
+- The defects in a projection of the operations centre. A projection
+  plays the day from the schedule, and finds no defect.
 - An aircraft that stands a day of the week keeps no open defect: the plan
   takes it that the airline closed them, as it takes the check.
 
