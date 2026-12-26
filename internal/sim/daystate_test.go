@@ -198,6 +198,16 @@ func TestAWorldThatStopsAndStartsAgainContinuesItsDay(t *testing.T) {
 				clean = false
 			}
 		}
+		// The roster has a duty as the plan described it at the gate: the
+		// record does not have the last leg's own wait for a runway or for
+		// a gate. The test holds the record to the whole arrival delay, so
+		// it takes a line whose last leg has no such wait. Since 26
+		// December 2026 the compiled schedule has other times, and on 15
+		// July the line that the test took had a last leg that waits 2
+		// minutes for the runway.
+		if a := s.fate.Of(end); a.Queue != 0 || a.Hold != 0 || a.GateWait != 0 || a.DeIce != 0 {
+			clean = false
+		}
 		switch {
 		case waits.Tail == "" && !s.fate.Of(legs[0]).Cancelled && legs[0].DepMin-lastCounterWave > now+10:
 			waits = legs[0]

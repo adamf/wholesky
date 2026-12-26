@@ -1080,6 +1080,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   that kept its aircraft did not fly the legs that the list has on the
   other aircraft. The limits on the page and the member's record are
   from the legs that the crew flew.
+- **The record of a duty does not have the last leg's own wait for a
+  runway or a gate.** The plan describes a duty to the roster at the
+  gate, without the leg's own wait, and the wait of a leg is in the duty
+  when the crew's next leg is checked. The last leg of a duty has no next
+  leg. A captain's record then has a release and a block time that are
+  short by that wait: 2 minutes in a test of a world that stops and
+  starts again, on 15 July. Seen on 26 December 2026, when the compiled
+  schedule had other times.
 - **The roster keeps 1 record of a duty for all its members.** A reserve
   and the member that it relieved both have the duty as the plan last
   described it to the roster, and neither has only the legs that it
