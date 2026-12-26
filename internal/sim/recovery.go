@@ -732,7 +732,7 @@ func (s *Sim) lastCall(ctx context.Context, day time.Time) {
 		if t == nil || s.External(code) {
 			continue
 		}
-		for _, f := range s.timetable(code) {
+		for _, f := range s.flying(code) {
 			key := dayplan.Key(f)
 			fate := s.fate.Of(f)
 			if !fate.Cancelled || fate.Left {
