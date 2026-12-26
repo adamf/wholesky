@@ -585,6 +585,9 @@ type Sim struct {
 	// gateTold is the arrivals that wait for a gate and whose carrier the
 	// desk has told, by the plan's key (airports.go).
 	gateTold sync.Map
+	// desk is the dispatch desks of the carriers: the policy of each, and
+	// the releases of the day's flights (dispatch.go).
+	desk dispatchDesk
 	// reinstated is the flights that were cancelled today and put back,
 	// and announcing the lock of each flight whose cancellation is
 	// announced or undone (reinstate.go). Both are by the plan's key.
@@ -3480,7 +3483,9 @@ var groundEvents = []groundEvent{
 		return s.waitForConnections(ctx, t, f, day)
 	}},
 	{60, "flight plan", func(ctx context.Context, s *Sim, t *host.Tenant, f world.Flight, day time.Time) error {
-		return t.FileFlightPlan(ctx, f, day)
+		// The dispatch desk releases the flight, and operations file the
+		// flight plan with its alternate (dispatch.go).
+		return s.fileFlightPlan(ctx, t, f, day)
 	}},
 	{60, "adl", func(ctx context.Context, s *Sim, t *host.Tenant, f world.Flight, day time.Time) error {
 		return t.SendADL(ctx, f, day)

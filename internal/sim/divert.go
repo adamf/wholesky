@@ -101,7 +101,9 @@ func (s *Sim) carriedOn(f world.Flight, fate dayplan.Flight) (how string, landed
 	if km <= roadWithin {
 		return byRoad, landed, landed + roadReady + (km*60+roadKMH-1)/roadKMH, km, true
 	}
-	opens := landed + s.opensIn(f.To, landed)
+	// The airport opens when its night rule ends, or when it takes
+	// landings again after a closure or weather under the limits.
+	opens := landed + max(s.opensIn(f.To, landed), s.fate.ShutFor(f.To, landed))
 	return flownOn, landed, max(opens, landed+dayplan.FerryTurn+s.ferryBlock(fate.Divert, f.To)), km, true
 }
 

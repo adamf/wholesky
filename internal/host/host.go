@@ -239,6 +239,9 @@ type Tenant struct {
 	// filed which flights had a plan lodged: the ops desk's own record.
 	atsByFlight map[string]map[ats.Type]int
 	filed       map[string]bool
+	// releases is what the dispatch desk gave the station for each flight
+	// (dispatch.go).
+	releases map[dcs.Key]Release
 
 	// The link runs under its own sub-context so chaos can cut it without
 	// touching the tenant. bootCtx is what a restored link derives from.

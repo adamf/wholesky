@@ -276,6 +276,16 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 			// lands at another airport: the board has thousands of flights.
 			st.Diversion = w.s.diversionOf(f, fate, w.onBoard(f), pos)
 		}
+		if !fate.Cancelled {
+			// The dispatch release: the desk's own for a flight that has
+			// left, and what the desk would give now for another.
+			if r := w.s.releaseOf(f, status == "departed" || status == "landed"); r != nil {
+				rv := w.s.releaseView(f, fate, r)
+				st.Release, st.Alternate, st.AlternateRequired = rv.Text, rv.Alternate, rv.AlternateRequired
+				st.FuelKg, st.TakeOffKg, st.MaxTakeOffKg = rv.BlockKg, rv.TakeOffKg, rv.MaxTakeOffKg
+				st.LeftKg, st.AirHold = rv.CargoLeftKg+rv.BagsLeftKg, fate.AirHold
+			}
+		}
 		if w.s.Workforce != nil && fate.Duty > 0 {
 			// The duty has the name of the aircraft of its first leg, which
 			// is another aircraft when the crew has changed.
@@ -417,6 +427,9 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			}
 			if w.s.econ != nil {
 				fc := w.s.econ.flightCost(f, booked)
+				// The fuel of the flight's dispatch release, in place of the
+				// fuel of its distance (dispatch.go).
+				fc.Fuel = w.s.fuelCost(f, fate, fc.Fuel)
 				sc.Costs["fuel"] += fc.Fuel
 				sc.Costs["airports"] += fc.Airports
 				sc.Costs["navigation"] += fc.Navigation
@@ -913,6 +926,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 	}
 	if a.Kind == "channel" {
 		return s.setChannel(code, a.Choice, a.Unit, a.Count)
+	}
+	if a.Kind == "extrafuel" || a.Kind == "tanker" {
+		return s.actDispatch(code, a)
 	}
 	if a.Kind == "grow" {
 		return s.order(code, a.From, a.To, a.Policy, a.Count, a.Days)
@@ -1629,6 +1645,14 @@ func (c *lobbyCache) ExportDays(code string) (airline.ExportDays, bool) {
 }
 
 // Policy passes on what a lever's policy is now, for the audit.
+// Dispatch passes the dispatch desk through.
+func (c *lobbyCache) Dispatch(code string, q airline.DispatchQuery) (airline.DispatchView, error) {
+	if d, ok := c.inner.(airline.Dispatcher); ok {
+		return d.Dispatch(code, q)
+	}
+	return airline.DispatchView{}, fmt.Errorf("this world has no dispatch desks")
+}
+
 func (c *lobbyCache) Policy(code string, a airline.Action) (string, bool) {
 	if p, ok := c.inner.(airline.Policies); ok {
 		return p.Policy(code, a)

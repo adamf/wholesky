@@ -190,6 +190,7 @@ var toolFor = map[string]string{
 	"GET /carrier/{carrier}/growth":         "growth",
 	"GET /carrier/{carrier}/schedule":       "schedule",
 	"GET /carrier/{carrier}/reaccom":        "reaccommodation",
+	"GET /carrier/{carrier}/dispatch":       "dispatch",
 	"GET /carrier/{carrier}/pack":           "pack",
 	"POST /carrier/{carrier}/claim":         "claim",
 	"POST /carrier/{carrier}/unclaim":       "unclaim",

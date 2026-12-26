@@ -160,6 +160,8 @@ func (w seatWorld) Policy(carrier string, a airline.Action) (string, bool) {
 	case "channel":
 		b, err := json.Marshal(s.policyOf(code))
 		return string(b), err == nil
+	case "extrafuel", "tanker":
+		return s.dispatchPolicyText(code, a.Kind), true
 	case "hedge":
 		if s.econ == nil {
 			return "", false

@@ -179,6 +179,8 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 		// What the carrier does with a defect: fix each at the gate, and the
 		// least work first.
 		{airline.Action{Kind: "defects", Policy: "fix", Choice: "short"}, "fix limits, order due", "fix fix, order short"},
+		{airline.Action{Kind: "extrafuel", Minutes: 20}, "0 minutes over the rules", "20 minutes over the rules"},
+		{airline.Action{Kind: "tanker", Policy: "off"}, "on", "off"},
 		{airline.Action{Kind: "cancel", Flight: fl.Carrier + fl.Number, Board: fl.From}, name + " scheduled, leaves " + leaves, name + " cancelled"},
 	} {
 		if code, out := call("POST", "/carrier/"+cc+"/act", token, c.lever); code != 200 {
@@ -329,12 +331,16 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 			t.Errorf("the record of the %s: %+v", c.what, r)
 		}
 	}
-	// The route of the carrier gives its holder's levers: the 12 that the
+	// The route of the carrier gives its holder's levers: the 16 that the
 	// world took and the 1 that it refused.
 	code, out := call("GET", "/carrier/"+cc+"/audit?act=lever&kind=person", "", nil)
-	if recs, _ := out["records"].([]any); code != 200 || len(recs) != 15 || out["matched"] != 15.0 || out["saved"] != true {
-		t.Errorf("GET /carrier/%s/audit?act=lever&kind=person: %d, %v records, saved %v; want 15", cc, code, out["matched"], out["saved"])
+	if recs, _ := out["records"].([]any); code != 200 || len(recs) != 17 || out["matched"] != 17.0 || out["saved"] != true {
+		t.Errorf("GET /carrier/%s/audit?act=lever&kind=person: %d, %v records, saved %v; want 17", cc, code, out["matched"], out["saved"])
 	}
+	// The 2 levers of the dispatch desk, through the same server: the
+	// policy that they set, the release of a flight on the board, and the
+	// desk in the operations centre's view.
+	dispatchThroughTheServer(t, s, cc, call)
 }
 
 func ptr[T any](v T) *T { return &v }

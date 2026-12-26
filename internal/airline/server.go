@@ -135,7 +135,24 @@ type FlightState struct {
 	// Diversion is what becomes of the passengers of a flight that lands
 	// at the airport Divert, and what it costs.
 	Diversion *Diversion `json:"diversion,omitempty"`
-	Crew      string     `json:"crew,omitempty"`
+	// Release is the dispatch release of the flight in 1 line: its
+	// alternate, its route, its fuel and its take-off weight. Alternate is
+	// the alternate, and AlternateRequired says the rules require one with
+	// the day's weather. FuelKg is the fuel at the gate, TakeOffKg the
+	// take-off weight and MaxTakeOffKg its limit, in kilograms. LeftKg is
+	// the cargo and the bags that the flight leaves behind. AirHold is the
+	// minutes that the flight holds in the air, and flies to its alternate,
+	// when its destination takes no landing. The dispatch desk has the
+	// release in full (dispatch.go).
+	Release           string `json:"release,omitempty"`
+	Alternate         string `json:"alternate,omitempty"`
+	AlternateRequired bool   `json:"alternate_required,omitempty"`
+	FuelKg            int    `json:"fuel_kg,omitempty"`
+	TakeOffKg         int    `json:"takeoff_kg,omitempty"`
+	MaxTakeOffKg      int    `json:"max_takeoff_kg,omitempty"`
+	LeftKg            int    `json:"left_kg,omitempty"`
+	AirHold           int    `json:"air_hold,omitempty"`
+	Crew              string `json:"crew,omitempty"`
 	// CrewWait is the minutes that the flight waits at its gate for its
 	// crew, which comes off a late flight of another aircraft. The crew
 	// line names that flight.
@@ -543,6 +560,10 @@ var Actions = []ActionInfo{
 		[]Field{{Name: "policy", Label: "their later flights", Type: "select", Options: []string{"cancel the rest", "keep the rest"}}}, false},
 	{"deice", "ops", "Set the policy for de-icing", "policy", "say what a departure of yours does in snow or freezing rain when the queue for the runway is long. again is the tower's rule: the departure is de-iced when it is ready, and when it would take off more than 45 minutes after its de-icing it waits those 45 minutes and is de-iced again, 3 times at the most. hold keeps the departure at its gate before the de-icing: the tower plans its take-off behind the departures that asked for a pad before it, and it goes to the pads at the minute at which its de-icing ends 45 minutes before that time. A de-icing costs $2,500 for an aircraft of fewer than 100 seats, $5,000 for one of fewer than 250 and $10,000 for a larger one, each time (the line de-icing of the scorecard). With hold a departure is de-iced fewer times. Its planned time is not a place in the queue: a departure of a carrier that does not hold can take the runway before it, and it is then de-iced again. The policy stands for each day until it is set again, and the answer says what it is now",
 		[]Field{{Name: "policy", Label: "when the queue for the runway is long", Type: "select", Options: []string{"hold", "again"}}}, false},
+	{"extrafuel", "ops", "Carry extra fuel", "minutes", "set the minutes of holding fuel that each of your flights carries over what its rules require: 0, or no minutes, is the rules alone, and 120 is the most. A flight with extra fuel can hold longer at a destination that takes no landing before it goes to its alternate. The fuel is weight: each kilogram costs fuel to carry, and a flight that is over a weight limit carries none of it. The flights that the desk has released keep their fuel. The dispatch tool gives the fuel cost of the day under a value before you set it (GET /carrier/{carrier}/dispatch?extra=20)",
+		[]Field{{Name: "minutes", Label: "minutes over the rules", Hint: "0", Type: "number", Optional: true}}, false},
+	{"tanker", "ops", "Carry fuel for the next leg", "policy", "say whether a flight carries the fuel of the next leg of its aircraft: on (the default: a flight carries it when the fuel is cheaper where the flight leaves by more than the fuel that carries it, in the room that its weight limits and its tanks leave) or off (no flight carries it). The dispatch tool gives the fuel cost of the day under each before you set it (GET /carrier/{carrier}/dispatch?tanker=off)",
+		[]Field{{Name: "policy", Label: "fuel for the next leg", Type: "select", Options: []string{"on", "off"}}}, false},
 	{"ready", "slots", "Ask for a better slot", "flight, board", "send REA (ready) to the Network Manager and request a slot improvement. A flight in a program of the command centre of the United States sends none: see subs and moveup",
 		[]Field{fFlight, fBoard}, false},
 	{"subs", "slots", "Exchange the slots of 2 flights", "flight, board, with, with_board", "exchange the slots of 2 of the carrier's flights in 1 ground delay program or airspace flow program of the command centre of the United States. Each flight then has the other's time. The flight that takes the earlier slot must be able to use it: it cannot be at the airport before its own time, and it needs 30 minutes of notice before its new time off the gate. The exchange is not made when the plan would cancel a flight for it: the longer wait takes a crew out of its duty time. The answer then names that flight. Read flow first: each row has its wait, its seats, and the exchange that saves the most seat-minutes",

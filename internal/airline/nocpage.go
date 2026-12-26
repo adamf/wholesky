@@ -31,6 +31,12 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <section class="wide"><h2>What the passengers of cancelled flights were told</h2>
 <p class="muted" style="margin:0" id="told"></p></section>
 
+<section class="wide"><h2>Dispatch: the releases of the day <span class="n muted" id="relsn"></span></h2>
+<p class="muted" style="margin:0 0 8px" id="dispatchsum"></p>
+<div class="form" style="margin-bottom:8px"><label>try: extra minutes<input id="tryextra" type="number" min="0" max="120" placeholder="20"></label><label>try: fuel for the next leg<select id="trytanker"><option value="">as it is</option><option>on</option><option>off</option></select></label><label>&nbsp;<button id="trygo">Work out the money</button></label></div>
+<p class="muted" style="margin:0 0 8px" id="trial"></p>
+<div style="max-height:320px;overflow:auto"><table><thead><tr><th>flight</th><th>route</th><th>alternate</th><th>required</th><th>fuel at the gate</th><th>trip</th><th>reserves</th><th>extra</th><th>for the next leg</th><th>take-off weight</th><th>can hold</th><th>left behind, over</th></tr></thead><tbody id="rels"></tbody></table></div></section>
+
 <section><h2>Weather over your stations</h2><table><thead><tr><th>system</th><th>airports</th><th>window</th><th>rate</th><th>kind</th><th>state</th><th>your arrivals</th></tr></thead><tbody id="wx"></tbody></table>
 <h2 style="margin-top:12px">Runways that your departures wait for</h2><table><thead><tr><th>airport</th><th>departure rate</th><th>mean taxi</th><th>flights</th><th>beyond schedule</th><th>held at the gate</th></tr></thead><tbody id="airports"></tbody></table>
 <h2 style="margin-top:12px">Gates that your arrivals wait for</h2><table><thead><tr><th>airport</th><th>your gates</th><th>arrivals that wait</th><th>of them wide-body</th><th>minutes</th><th>longest</th><th>sent to a remote stand</th></tr></thead><tbody id="gates"></tbody></table>
@@ -353,8 +359,27 @@ async function told() {
   const kv = o => Object.entries(o || {}).sort((a, b) => b[1] - a[1]).map(([k, x]) => x + " " + k).join(", ") || "none";
   $("told").textContent = "The carrier tells them: " + (n.policy || "nobody") + ". Notices sent, 1 for each contact: " + kv(n.sent) + ". Of: " + kv(n.by_kind) + ". For " + (n.passengers || 0) + " passengers. Not reached: " + kv(n.not_reached) + ". " + (v.told || 0) + " passengers of cancelled flights were told, " + (v.home || 0) + " before they left home. Answers: " + kv(n.answers) + ". " + (v.to_answer || 0) + " were not told and answer at the airport. " + (v.refunded || 0) + " asked for the money back: " + money(v.refund_asked || 0) + ". Long delays: " + ((v.delays || {}).flights || 0) + " flights with " + ((v.delays || {}).passengers || 0) + " passengers, answers: " + kv((v.delays || {}).answers) + ", " + ((v.delays || {}).to_answer || 0) + " answer at the airport, " + ((v.delays || {}).refunded || 0) + " asked for the money back: " + money((v.delays || {}).refund_asked || 0) + ". Bookings that a distribution system holds: " + ((v.distribution || {}).passengers || 0) + " passengers, " + ((v.distribution || {}).told || 0) + " told (" + kv((v.distribution || {}).by) + "), a mean of " + Math.round((v.distribution || {}).after_min || 0) + " minutes after the change, answers: " + kv((v.distribution || {}).answers) + ". The tell lever of operations control sets the policy.";
 }
+// dispatched is the dispatch desk: the policy, the day in numbers, and the
+// releases that have something to say.
+const kgs = n => Math.round(n || 0).toLocaleString("en-US") + " kg";
+async function dispatched() {
+  const r = await fetch("/carrier/" + CODE + "/dispatch"); if (!r.ok) { $("dispatchsum").textContent = "this world has no dispatch desk for " + CODE; return; }
+  const v = await r.json(), d = v.day || {};
+  $("dispatchsum").textContent = "The policy: " + v.policy_text + " " + (d.flights || 0) + " flights released: " + (d.alternate_required || 0) + " with an alternate that the rules require, " + (d.alternate_carried || 0) + " with fuel to it. Fuel at the gates " + kgs(d.block_kg) + ", burned " + kgs(d.burn_kg) + " (" + kgs(d.carry_kg) + " of it to carry fuel), for " + money(d.fuel_cost || 0) + ". " + (d.tankered || 0) + " flights carry " + kgs(d.tanker_kg) + " for their next legs and save " + money(d.tanker_saving || 0) + ". " + (d.left_behind || 0) + " flights leave " + kgs(d.cargo_left_kg) + " of cargo and " + kgs(d.bags_left_kg) + " of bags behind, and " + (d.over || 0) + " are over a limit. " + (d.held || 0) + " held in the air and " + (d.diverted || 0) + " went to their alternates. The extrafuel and tanker levers of operations control set the policy.";
+  const list = v.releases || []; $("relsn").textContent = "· " + list.length + " with something to say";
+  rows($("rels"), list.slice(0, 200), (tr, x) => { cell(tr, x.flight + " " + x.board + "-" + x.to + (x.released ? "" : " (not yet released)")); cell(tr, x.route_min + "m"); cell(tr, x.alternate ? x.alternate + ", " + x.alternate_km + " km" : "none"); cell(tr, x.alternate_required ? "yes: " + x.alternate_why : "no", "wrap"); cell(tr, kgs(x.block_kg)); cell(tr, kgs(x.trip_kg)); cell(tr, kgs(x.contingency_kg + x.alternate_kg + x.final_reserve_kg)); cell(tr, x.extra_kg ? kgs(x.extra_kg) + " (" + x.extra_min + "m)" : ""); cell(tr, x.tanker_kg ? kgs(x.tanker_kg) + ", saves " + money(x.tanker_saving || 0) : ""); cell(tr, (x.takeoff_kg / 1000).toFixed(1) + " of " + (x.max_takeoff_kg / 1000).toFixed(1) + " t"); cell(tr, x.hold_min + "m" + (x.air_hold_min ? ", held " + x.air_hold_min + "m" + (x.landed ? " and landed at " + x.landed : "") : "")); cell(tr, [x.cargo_left_kg ? kgs(x.cargo_left_kg) + " of cargo" : "", x.bags_left_kg ? kgs(x.bags_left_kg) + " of bags" : "", (x.over || []).join(", ")].filter(Boolean).join("; "), "wrap"); });
+  if (!list.length) { const tr = document.createElement("tr"); cell(tr, "no release has an alternate that the rules require, payload left behind, fuel for the next leg or a hold in the air").colSpan = 12; $("rels").appendChild(tr); }
+}
+$("trygo").onclick = async () => {
+  const q = []; if ($("tryextra").value !== "") q.push("extra=" + encodeURIComponent($("tryextra").value)); if ($("trytanker").value) q.push("tanker=" + $("trytanker").value);
+  if (!q.length) { $("trial").textContent = "Give the minutes, or on or off."; return; }
+  $("trial").textContent = "working…";
+  const r = await fetch("/carrier/" + CODE + "/dispatch?" + q.join("&")), v = await r.json();
+  $("trial").textContent = r.ok && v.trial ? v.trial.text : (v.error || "the world did not answer");
+};
 state(); setInterval(state, 10000);
 told(); setInterval(told, 10000);
+dispatched(); setInterval(dispatched, 10000);
 flowDesk(); setInterval(flowDesk, 10000);
 fetch("/carriers.json").then(r => r.json()).then(d => { const c = (d.carriers || []).find(c => c.code === CODE); const n = document.getElementById("wsname"); if (c && n) n.textContent = c.name || ""; }).catch(() => {});
 ` + ui.HeldJS + `</script>`

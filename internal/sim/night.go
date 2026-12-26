@@ -41,6 +41,10 @@ func (s *Sim) nightDesk(ctx context.Context) {
 // choice that it is: "" for a flight that no rule stops.
 func nightText(f world.Flight, fate dayplan.Flight) (text, choice string) {
 	switch {
+	case fate.Divert != "" && fate.DivertWhy != "":
+		// A destination that takes no landing, and no night rule
+		// (dispatch.go).
+		return alternateText(f, fate), dayplan.CurfewDivert
 	case fate.Divert != "":
 		return fmt.Sprintf("lands at %s: %s is closed for the night when it comes", fate.Divert, fate.CurfewAt), dayplan.CurfewDivert
 	case fate.Curfew > 0 && !fate.Cancelled:
@@ -115,11 +119,18 @@ func (s *Sim) askNight(ctx context.Context, f world.Flight) {
 // divert is the landing of a flight at another airport than its own: a
 // diversion message to the network, and the flight's passengers let go.
 func (s *Sim) divert(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, reg, to string) {
+	why := "NIGHT RULE"
+	switch s.fate.Of(f).DivertWhy {
+	case dayplan.ShutClosed:
+		why = "AIRPORT CLOSED"
+	case dayplan.ShutWeather:
+		why = "WEATHER"
+	}
 	m := &mvt.Message{
 		Kind: mvt.KindDIV, Flight: f.Carrier + strings.TrimLeft(f.Number, "0"),
 		Day: fmt.Sprintf("%02d", day.Day()), Registration: reg, Station: f.To,
 		EA: &mvt.ETA{Time: time.Now().UTC().Add(15 * time.Minute).Format("1504"), Airport: to},
-		SI: "DIVERSION NIGHT RULE " + f.To,
+		SI: "DIVERSION " + why + " " + f.To,
 	}
 	if err := t.SendOps(ctx, m); err != nil {
 		s.log.Debug("diversion not sent", "flight", f.Carrier+f.Number, "err", err)

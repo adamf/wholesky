@@ -919,6 +919,10 @@ type nocView struct {
 	// Diversions are the flights that land at another airport than their
 	// own, with where their passengers are and what it costs.
 	Diversions []airline.Diversion `json:"diversions"`
+	// Dispatch is the dispatch desk: the carrier's policy for the fuel of
+	// its flights, and the releases that the desk has given in numbers
+	// (dispatch.go).
+	Dispatch *dispatchSignal `json:"dispatch,omitempty"`
 	// Checks are the aircraft that must have a check in the next 2 nights
 	// and that the day as planned gives none, and Stations the carrier's
 	// maintenance stations.
@@ -1332,6 +1336,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		v.OutOfPlace = []tailSignal{}
 	}
 	v.Diversions = w.diversions(code, pos)
+	v.Dispatch = w.dispatchSignalOf(code)
 	if v.Ferries = s.fate.Ferries(code); v.Ferries == nil {
 		v.Ferries = []dayplan.Ferry{}
 	}
@@ -1458,6 +1463,7 @@ var _ airline.Operations = seatWorld{}
 // schedule with crews staffed afresh, the cancellations are the new day's
 // to announce, and the desks decide again.
 func (s *Sim) newDay() {
+	s.desk.reset()
 	if s.econ != nil {
 		s.econ.day.Add(1)
 		s.saveState()

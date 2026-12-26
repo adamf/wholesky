@@ -1155,13 +1155,28 @@ func TestAircraftReportsAndATSDriveTheDay(t *testing.T) {
 	}
 
 	// Operations files the plan; the ANSP receives it.
-	if err := tn.FileFlightPlan(ctx, f, day); err != nil {
-		t.Fatalf("FileFlightPlan: %v", err)
+	if err := s.fileFlightPlan(ctx, tn, f, day); err != nil {
+		t.Fatalf("fileFlightPlan: %v", err)
 	}
 	waitFor("the flight plan at the ANSP", func() bool { return s.ANSP.FlightPlansFiled() >= 1 })
 	fpl := inbound(s.ANSP.Store, "ATS/FPL/", host.Callsign(c, f))
 	if fpl == nil || !strings.Contains(string(fpl.Raw), "(FPL-"+host.Callsign(c, f)) || !strings.Contains(string(fpl.Raw), "ZPZX") {
 		t.Errorf("the ANSP holds no readable flight plan: %v", fpl)
+	}
+	// The plan has the alternate of the flight's dispatch release in field
+	// 16, after the destination and the elapsed time, and the endurance
+	// of the release in item 19.
+	rel := s.releaseOf(f, true)
+	if rel == nil || rel.alt == "" || rel.at < 0 {
+		t.Fatalf("the desk gave %s no release with an alternate: %+v", flightName(f), rel)
+	}
+	field16 := fmt.Sprintf("-%s%02d%02d %s\n", s.icaoOf(f.To), f.BlockMin/60, f.BlockMin%60, s.icaoOf(rel.alt))
+	item19 := fmt.Sprintf("\n-E/%02d%02d)", rel.endurance/60, rel.endurance%60)
+	if text := strings.ReplaceAll(string(fpl.Raw), "\r", ""); !strings.Contains(text, field16) || !strings.Contains(text, item19) {
+		t.Errorf("the flight plan does not have the alternate %q and the endurance %q of the release:\n%s", field16, item19, fpl.Raw)
+	}
+	if rel.endurance <= rel.routeMin || rel.block <= rel.trip {
+		t.Errorf("the release has an endurance of %d minutes for a route of %d, and %d kg for a trip of %d", rel.endurance, rel.routeMin, rel.block, rel.trip)
 	}
 
 	// The aircraft departs: the provider reports, the airline derives the

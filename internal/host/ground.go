@@ -1242,6 +1242,10 @@ func (t *Tenant) ReportBags(ctx context.Context, f world.Flight, day time.Time) 
 	}
 	delete(t.sortation, key.Flight+"/"+key.Date)
 	t.groundMu.Unlock()
+	// A flight that is over a weight limit leaves bags behind
+	// (dispatch.go): the last tags are not loaded.
+	sortStrings(list)
+	list = list[:len(list)-t.bagsToLeave(f, day, len(list))]
 	t.onWire(wireKey(key.Flight, key.Date, key.Board), true, func(w *wire) { w.reported, w.made = len(list), true })
 	if len(list) == 0 {
 		return nil
@@ -1315,6 +1319,10 @@ func (t *Tenant) Close(ctx context.Context, f world.Flight, day time.Time) error
 	// (BSM DEL), and the door closes on the second try with the hold
 	// matching the cabin.
 	opts := dcs.CloseOptions{Fuel: fuelFor(f), Cargo: cargo, Mail: mail, Force: true, RequireReconciled: true}
+	if r, ok := t.releaseOf(f, day); ok {
+		// The fuel of the dispatch release, and the cargo that it leaves.
+		opts.Fuel, opts.Cargo = r.Fuel, max(0, cargo-r.CargoLeft)
+	}
 	cl, err := t.DCS.CloseFlight(ctx, key, opts)
 	var ue *dcs.UnreconciledError
 	if errors.As(err, &ue) {
