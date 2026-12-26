@@ -626,6 +626,8 @@ func TestTheCausesOfADelay(t *testing.T) {
 		"an early arrival":            {dayplan.Flight{ArrDelay: -5, Own: 30}, 0, 0, 0},
 		// The wait for a crew is the carrier's.
 		"a crew": {dayplan.Flight{ArrDelay: 60, Own: 10, LateCrew: 20, LateAircraft: 30}, 30, 0, 30},
+		// The wait for the work on a defect is the carrier's: 80 and 20 parts of 100.
+		"the work on a defect": {dayplan.Flight{ArrDelay: 100, Fix: 80, LateAircraft: 20}, 80, 0, 20},
 		// Each part of the National Aviation System's: 7 parts of 5 minutes, and 5 of the carrier's.
 		"the airports and the airspace": {dayplan.Flight{ArrDelay: 40, Own: 5, ATFM: 5, Queue: 5, Hold: 5, DeIce: 5, Curfew: 5, GateWait: 5, Route: 5}, 5, 35, 0},
 		// A part below 0 is no part.

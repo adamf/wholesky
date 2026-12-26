@@ -137,7 +137,8 @@ func timeBlock(hhmm string) string {
 // record has, by the parts of the delay that the day's plan names. The
 // parts are weights: the 3 causes sum to the arrival delay.
 //
-// The carrier's cause is the flight's own delay and its wait for a crew.
+// The carrier's cause is the flight's own delay, its wait for a crew and
+// its wait at the gate for the work on a defect of its aircraft.
 // The National Aviation System's is the slot or the program of flow
 // management, the queue for the runway and the hold at the gate for it,
 // de-icing, a night rule, the wait for a gate and a route around an
@@ -151,7 +152,7 @@ func delayCauses(fate dayplan.Flight) (carrier, nas, late int) {
 		return 0, 0, 0
 	}
 	w := [3]int{
-		max(fate.Own, 0) + max(fate.LateCrew, 0),
+		max(fate.Own, 0) + max(fate.LateCrew, 0) + max(fate.Fix, 0),
 		max(fate.ATFM, 0) + max(fate.Queue, 0) + max(fate.Hold, 0) + max(fate.DeIce, 0) + max(fate.Curfew, 0) + max(fate.GateWait, 0) + max(fate.Route, 0),
 		max(fate.LateAircraft, 0),
 	}
