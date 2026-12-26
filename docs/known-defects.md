@@ -895,6 +895,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   message of a node of the machine has its answer, for 30 seconds at the
   most, and then takes the books. See
   [the coupons at the airport](run-a-carrier.md#the-coupons-at-the-airport).
+- **The coupons with a database were not measured.** A world with its
+  books in Postgres writes its coupons at the door, and nobody had
+  measured the other choice. A day of 1 carrier was flown with each
+  choice on 25 December 2026. A write of a booking was a transaction of 4
+  statements and 1 more for each event, and is 1 statement (jetway
+  v0.1.NEXT). The door stays the default: a write at each step added 79 %
+  to the time of the ground timetable, and a write at the door 23 %. See
+  [the coupons with the books in a database](run-a-carrier.md#the-coupons-with-the-books-in-a-database).
 
 ## Open: the day and its clock
 
@@ -1076,8 +1084,12 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **Memory with the coupons.** A world with its books in memory writes each
   coupon at check-in, at the gate and at the door, and keeps each write as
   an event. The recorded day with 5 carriers took about 16 to 17 GB with
-  them, and about 14 to 15 GB without. `-coupons "the door"` writes 1
-  time, and is the default for a world with its books in a database.
+  them, and about 14 to 15 GB without. An event of a coupon then took 333
+  bytes. jetway v0.1.NEXT keeps it in 196 bytes, measured on a day of 4
+  carriers: see
+  [what the coupons cost](run-a-carrier.md#what-the-coupons-cost). The
+  recorded day was not run again. `-coupons "the door"` writes 1 time,
+  and is the default for a world with its books in a database.
 - **Memory with the brands, the groups and the programmes.** The same
   world took about 19 GB on 25 December 2026, with the coupons at each
   step. Where the 2 GB more go is not measured.

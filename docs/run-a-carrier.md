@@ -713,37 +713,64 @@ keeps the fare.
 `TestWhatTheCouponsCostADayOnAWorld` runs the ground timetable of 4
 carriers of the compiled world 3 times: Alaska Airlines (AS), Aegean
 Airlines (A3), British Airways (BA) and Jetstar Airways (JQ). Each
-flight is 85 % full. The 1,532 flights have 210,849 passengers on the
-airports' lists, and 190,583 on board. The books are in memory, and the
+flight is 85 % full. The 1,532 flights have 212,197 passengers on the
+airports' lists, and 191,790 on board. The books are in memory, and the
 clock stands still. Run it with
 `WHOLESKY_WORLD=world.json go test ./internal/sim -run TestWhatTheCouponsCostADayOnAWorld -v`.
+The figures are of 25 December 2026.
 
 | | `never` | `the door` | `each step` |
 | --- | --- | --- | --- |
-| Bookings read and written | 0 | 117,422 | 397,853 |
-| Coupons changed | 0 | 190,120 | 571,560 |
-| Events in the books at the end | 129,115 | 246,537 | 526,968 |
-| Memory that the timetable adds | 727 MB | 762 MB | 852 MB |
-| Time of the timetable, in 4 runs | 23.1 s to 26.7 s | 22.5 s to 27.5 s | 23.6 s to 25.2 s |
+| Bookings read and written | 0 | 116,211 | 395,860 |
+| Coupons changed | 0 | 191,774 | 576,728 |
+| Events in the books at the end | 146,829 | 263,040 | 542,689 |
+| Memory that the timetable adds | 769 MB | 790 MB | 843 MB |
+| The same before jetway v0.1.NEXT | 776 MB | 810 MB | 902 MB |
 
-`never` is the world before 24 December 2026. The day's books are 393 MB
+`never` is the world before 24 December 2026. The day's books are 421 MB
 before the timetable.
 
 A write is a read of the booking and a write of it with 1 event: 4.4 µs
-in jetway's benchmark, with the books in memory. The time of the
-timetable changes by less than 2 runs of 1 choice differ. The cost is
-memory. Each write leaves 1 event of about 320 bytes, which stays until
-the booking leaves the book. That is 160 bytes for each passenger at the
-door, and 600 bytes at each step. A day of 2 million passengers has 320
-MB or 1.2 GB of those events, if no booking leaves the books before the
-day ends.
+in jetway's benchmark, with the books in memory. On 24 December 2026
+the timetable took 23 s to 27 s with each choice, in 4 runs. The time
+changed by less than 2 runs of 1 choice differ. On 25 December the
+machine had other work, and 1 run took 77 s, 76 s and 92 s.
+
+The cost is memory. Each write leaves 1 event, which stays until the
+booking leaves the book. `WHOLESKY_HEAP` names a file, and the test
+then writes a profile of the heap before each timetable and after it.
+The profiles of `never` and of `each step` differ in the events and in
+nothing else: a write puts the booking in the place of the booking that
+was there.
+
+Until jetway v0.1.NEXT the profile had 342 bytes for an event of a
+coupon. 210 bytes were its place in the list of the booking's events.
+The list had room for more events than it held, because `append` grows a
+list to 2 times its length. 97 bytes were the text of the event's
+detail, and 36 bytes the 26 characters of its id. The memory store of
+jetway now keeps an event in 96 bytes and the text of its detail. The id
+is 16 bytes. The store does not keep the key of the booking and the
+sequence number with each event, because the list gives both. A payload
+and the id of a message are kept for an event that has one. The list of
+a booking has room for its events and for no more. A reader of the
+events has each field as before.
+
+The timetable adds 74 MB with a write at each step, where it added 126
+MB. That is 196 bytes for each write, where it was 333. The door adds 21
+MB, where it added 33 MB. For each passenger on board that is 116 bytes
+at the door, and 405 bytes at each step. A day of 2 million passengers
+has 0.23 GB or 0.8 GB of those events, if no booking leaves the books
+before the day ends. It had 0.37 GB or 1.4 GB. The figure moves from run
+to run. The timetable of `never` added 769 MB, 773 MB and 776 MB in 3
+runs. The recorded day with 5 carriers was not run again.
 
 The `-coupons` flag of `skyd` sets the choice for a world: `each step`,
 `the door` or `never`. With no flag, a world whose books are in memory
 writes at each step. A world whose books are in a database
-(`-tenant-dsn`) writes at the door. A write is then a round trip to the
-database, each step has 3.4 times the writes of the door, and that cost
-was not measured.
+(`-tenant-dsn`) writes at the door. Each step has 3.4 times the writes
+of the door.
+[The coupons with the books in a database](#the-coupons-with-the-books-in-a-database)
+has the measure.
 
 A world that writes at the door has 1 write for each booking of a
 flight, from `O` to `F`. Its records do not show that a passenger is
@@ -769,6 +796,62 @@ These are not done.
   carrier on its own node.
 - The carrier that issued a ticket and is not in the world is told, and
   no carrier answers.
+
+### The coupons with the books in a database
+
+The same test flies a day with the carriers' books in Postgres.
+`WHOLESKY_TENANT_DSN` names the database, as `-tenant-dsn` does for
+`skyd`. `WHOLESKY_CARRIERS` names the carriers, and `WHOLESKY_MODES` the
+choices to fly. On 25 December 2026 the test flew the day of Alaska
+Airlines: 411 flights, 29,150 bookings, 52,409 passengers on the lists
+and 47,338 on board. The database was Postgres 14 on the same machine,
+and the machine had other work.
+
+| | `never` | `the door` | `each step` |
+| --- | --- | --- | --- |
+| Bookings that the coupons write | 0 | 29,395 | 99,425 |
+| Statements of the run, before jetway v0.1.NEXT | 72,817 | 249,103 | 669,283 |
+| Statements of the run | 46,030 | 104,820 | 244,881 |
+| Time of the timetable, before jetway v0.1.NEXT | 39.8 s | 49.9 s | 79.8 s |
+| Time of the timetable | 38.9 s | 47.9 s | 69.8 s |
+| Time of the timetable with the books in memory | 36.0 s | 35.4 s | 39.3 s |
+
+The statements are those of the whole run, as `pg_stat_statements`
+counts them: the fill, the timetable, and the reads of the test at the
+end. A write of a coupon was 6 statements. 1 read the booking. The other
+5 were a transaction: its start, the booking, the last sequence number,
+the event, and its end. jetway v0.1.NEXT writes a booking and its events
+in 1 statement, and a write of a coupon is 2 statements. The 99,425
+writes at each step were 596,466 statements, and are 198,851.
+
+A statement is a round trip to the database. On 1 machine the read of a
+booking takes 0.1 ms with its round trip, and the gain in time is small.
+The writes at each step added 40 s to the timetable, and add 31 s. The
+time that stays is the work of the database. It writes the whole booking
+again for each change, with its index. That takes 0.5 ms for each
+write. A database
+on a network adds its round trip to each statement. That was not
+measured.
+
+`the door` stays the default for a world with its books in a database.
+A write at each step added 79 % to the time of this timetable, and a
+write at the door 23 %. The recorded day with 5 carriers has 1.9 million
+passengers, 36 times those of this day, and 1 database for all its
+carriers. A world of some carriers
+with its database on the same machine can take `-coupons "each step"`.
+Its records then show that a passenger is checked in or on board.
+
+`skyd -tenant-dsn` with no `-coupons` flag was run on the same day for
+150 seconds. The database had 11,514 events of coupons, each from `O` to
+`F`, and the log had no error.
+
+These are not done.
+
+- The door reads and writes the bookings of a flight 1 at a time. 1 read
+  of the flight's bookings and 1 write of them all would be 2 statements
+  for a flight.
+- A database on a network was not measured, and no Postgres but version
+  14 was.
 
 ## A passenger who does not come
 
