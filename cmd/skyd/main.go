@@ -52,7 +52,7 @@ func run() error {
 		carriers   = flag.Int("carriers", 12, "how many carriers to run, largest first; 0 for all")
 		coupons    = flag.String("coupons", "", "when each carrier's departure control changes the coupons of its passengers' tickets: \"each step\" (check-in, the gate and the door), \"the door\" (1 write for each booking of a flight, from open to flown), or \"never\"; empty is each step for books in memory and the door with -tenant-dsn")
 		regionals  = flag.String("regionals", "", "which carrier has the flights a regional carrier flies for another: mainline puts each under the carrier that sells it, with the regional's aircraft, crews and callsign, and counts the largest carriers after that; empty leaves the regional an airline of its own")
-		calendar   = flag.Bool("calendar", false, "the days of the week and the months count: a flight flies on its days, and the travellers of a day follow its day of the week and its month; without it each flight flies each day with the same travellers. It is off unless it is set: docs/known-defects.md lists the parts of the world that still take a flight that is off as a flight of the day")
+		calendar   = flag.Bool("calendar", true, "the days of the week and the months count: a flight flies on its days, and the travellers of a day follow its day of the week and its month; false flies each flight each day with the same travellers. A world on several machines has no 1 calendar: see docs/known-defects.md")
 		warp       = flag.Int("warp", 60, "sim minutes per real minute for the flight day")
 		demand     = flag.Int("demand", 30, "bookings per minute; 0 disables demand")
 		seed       = flag.Int64("seed", 1, "demand seed")
@@ -216,6 +216,11 @@ func run() error {
 		}
 	}
 
+	if *calendar && *role != "all" {
+		// Each machine counts its own days, and a machine that flies no
+		// day does not count at all (docs/known-defects.md).
+		log.Warn("the calendar is for a world on 1 machine: this machine has the days of the week of its own start", "role", *role)
+	}
 	switch *role {
 	case "all":
 		// One machine runs the whole world, and the world takes its own
