@@ -214,6 +214,17 @@ func TestTheFuelForTheNextLegThatFlies(t *testing.T) {
 	if r := s.releaseOf(fl("0001"), false); r.tanker != 3864 || r.trip != 5063 || r.saving != 60621 {
 		t.Errorf("UA1 on a longer route: tanker %d, trip %d, saving %d; want 3864, 5063, 60621", r.tanker, r.trip, r.saving)
 	}
+	// A flight of a carrier of the United States to or from an airport
+	// outside the 48 contiguous states is a flag operation: 14 CFR 121.645,
+	// with 10 per cent of its 76 minutes at the cruise burn, 291.19 kg, and
+	// 30 minutes of a hold, 977 kg.
+	s.airports["HNL"] = world.Airport{IATA: "HNL", Country: "United States", Lat: 21.3, Lon: -157.9, TZ: "UTC"}
+	for _, f := range []world.Flight{dispatchLeg("0031", "HUB", "HNL", 900, ""), dispatchLeg("0032", "HNL", "HUB", 900, "")} {
+		r, err := s.planRelease(f, dayplan.Flight{}, dispatchPolicy{}, 0)
+		if err != nil || r.rules != "14 CFR 121.645" || r.contingency != 292 || r.reserve != 977 {
+			t.Errorf("UA%s %s-%s: %v, rules %s, contingency %d, reserve %d; want 121.645, 292, 977", f.Number, f.From, f.To, err, r.rules, r.contingency, r.reserve)
+		}
+	}
 	// A flight with no aircraft of its own in the schedule is a line of 1.
 	if legs, i := s.lineOf(world.Flight{Carrier: "UA", Number: "0099"}); len(legs) != 1 || i != 0 {
 		t.Errorf("a flight with no tail is in a line of %d legs at %d", len(legs), i)
@@ -549,6 +560,23 @@ func TestTheDispatchDeskAndTheTrialOfAPolicy(t *testing.T) {
 	if len(v.Releases) != 2 || v.Releases[1].Flight != "UA0003" || !v.Releases[1].AlternateRequired || v.Releases[1].Released != "" || v.Day.Required != 0 {
 		t.Errorf("the list with a flight that needs an alternate: %+v", v.Releases)
 	}
+	// A system over each airport that could be the alternate: the rules
+	// require one for UA3, and the schedule has none. It carries no fuel
+	// to one. UA2 has left by now: 4 flights are in the day's count that
+	// the desk gave, and the desk's own count of the day has UA3.
+	s.fate.Inject(s.Manifest, []dayplan.Cell{{Name: "W2", Start: 1000, End: 1300, Factor: 0.6, Airports: []string{"HUB", "ALT", "ALH"}}}, nil, 700)
+	if v, _ = w.Dispatch("UA", airline.DispatchQuery{Tanker: &on}); v.Trial.InForce.Required != 1 || v.Trial.InForce.Carried != 0 || v.Releases[1].Alternate != "" || v.Releases[1].AlternateKg != 0 {
+		t.Errorf("a flight with no airport for its alternate: required %d, carried %d, %+v", v.Trial.InForce.Required, v.Trial.InForce.Carried, v.Releases[1])
+	}
+	// The desk gives UA3 its release, and with it the release of UA2, the
+	// leg before it: 5 releases. UA3 is then cancelled, and the operations
+	// centre does not count it.
+	if s.releaseOf(fl("0003"), true) == nil {
+		t.Fatal("UA3 has no release")
+	}
+	if sig := w.dispatchSignalOf("UA"); sig.Day.Flights != 5 || sig.Day.Required != 1 {
+		t.Errorf("the operations centre has %d releases and %d with a required alternate, want 5 and 1", sig.Day.Flights, sig.Day.Required)
+	}
 	// A flight that does not fly has no release, and is in no day.
 	s.fate.Update(fl("0003"), func(pf *dayplan.Flight) { pf.Cancelled, pf.Off = true, true })
 	if v, _ = w.Dispatch("UA", airline.DispatchQuery{Tanker: &on}); v.Trial.InForce.Flights != 4 || len(v.Releases) != 1 {
@@ -560,8 +588,9 @@ func TestTheDispatchDeskAndTheTrialOfAPolicy(t *testing.T) {
 	if got := s.fuelCost(fl("0003"), s.fate.Of(fl("0003")), 55); got != 55 {
 		t.Errorf("the fuel line of a flight with no release is %d cents, want the 55 that it had", got)
 	}
-	// The operations centre has the releases that the desk gave.
-	if sig := w.dispatchSignalOf("UA"); sig.Day.Flights != 3 || !sig.Policy.Tanker || sig.PolicyText == "" || sig.Day.Diverted != 1 {
+	// The operations centre has the releases that the desk gave to the
+	// flights that fly.
+	if sig := w.dispatchSignalOf("UA"); sig.Day.Flights != 4 || sig.Day.Required != 0 || !sig.Policy.Tanker || sig.PolicyText == "" || sig.Day.Diverted != 1 {
 		t.Errorf("the operations centre has %+v", sig)
 	}
 }
@@ -576,6 +605,42 @@ func TestTheScorecardsFuelLineIsTheFuelOfTheReleases(t *testing.T) {
 	sc := seatWorld{s}.scoreAt("UA", 700)
 	if got := sc.Costs["fuel"]; got != 381392+254261+519656 || sc.Flown != 3 {
 		t.Errorf("the fuel line is %d cents for %d flights, want %d for 3", got, sc.Flown, 381392+254261+519656)
+	}
+}
+
+// What the rules ask about a destination. An airport with 250 departures
+// a day has 2 separate runways for the European rule, and an airport with
+// 249 has 1. Each airport has an approach with a minimum of 200 feet and
+// 800 metres. The forecast has no ceiling and 9,999 metres, and under it
+// the weather of each system over the airport.
+func TestWhatTheRulesAskAboutADestination(t *testing.T) {
+	var more []world.Flight
+	for i := 0; i < 248; i++ {
+		more = append(more, dispatchLeg(fmt.Sprintf("1%03d", i), "HUB", "ALH", 400, fmt.Sprintf("X%d", i)))
+	}
+	// HUB has UA1, UA3 and the 248: 250 departures. UA2 lands there at 1500.
+	s, fl := dispatchWorld(t, more...)
+	d := s.destinationOf(fl("0002"), dayplan.Flight{ArrDelay: 30})
+	if d.Runways != 2 || d.Minimum != 200 || d.MinimumVisibility != 800 || !d.ETA.Equal(s.BookingDate.Add(930*time.Minute)) {
+		t.Errorf("HUB with 250 departures: %d runways, minima %d ft and %d m, arrival at %s", d.Runways, d.Minimum, d.MinimumVisibility, d.ETA)
+	}
+	if len(d.Forecast) != 1 || d.Forecast[0].Ceiling != jd.NoCeiling || d.Forecast[0].Visibility != 9999 {
+		t.Errorf("the forecast of a calm day: %+v", d.Forecast)
+	}
+	// OUT has 1 departure.
+	if d = s.destinationOf(fl("0001"), dayplan.Flight{}); d.Runways != 1 {
+		t.Errorf("OUT with 1 departure has %d runways", d.Runways)
+	}
+	s, fl = dispatchWorld(t, more[:247]...)
+	if d = s.destinationOf(fl("0002"), dayplan.Flight{}); d.Runways != 1 {
+		t.Errorf("HUB with 249 departures has %d runways", d.Runways)
+	}
+	// A system over HUB from 1400 to 1600 with a factor of 0.5: 1,000 feet
+	// and 4,000 metres.
+	s.fate.Inject(s.Manifest, []dayplan.Cell{{Name: "W1", Start: 840, End: 960, Factor: 0.5, Airports: []string{"HUB"}}}, nil, 500)
+	d = s.destinationOf(fl("0002"), dayplan.Flight{})
+	if len(d.Forecast) != 2 || d.Forecast[1].Ceiling != 1000 || d.Forecast[1].Visibility != 4000 || !d.Forecast[1].From.Equal(s.BookingDate.Add(840*time.Minute)) || !d.Forecast[1].To.Equal(s.BookingDate.Add(960*time.Minute)) {
+		t.Errorf("the forecast under a system: %+v", d.Forecast)
 	}
 }
 

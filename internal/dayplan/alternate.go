@@ -404,12 +404,9 @@ func (p *Plan) airborne(m *world.Manifest, cells []Cell, stops []GroundStop, now
 		// The minutes until the airport takes landings again, and none
 		// when it takes them at the minute of the landing.
 		wait := p.shutFor(f.To, land)
-		if wait == 0 {
-			continue
-		}
 		p.tally(pf, -1)
 		alt, fly := pf.Alternate, pf.AltMin
-		if leaves := land + pf.CanHold; wait > pf.CanHold && (alt == "" || !p.takes(a, alt, leaves)) {
+		if leaves := land + pf.CanHold; alt == "" || !p.takes(a, alt, leaves) {
 			var km int
 			alt, km = p.alternate(m, f.To, f.Equipment, leaves)
 			fly = flyMinutes(km)
