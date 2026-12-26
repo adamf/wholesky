@@ -254,7 +254,7 @@ td.mono{font-family:var(--mono);font-size:.82rem}
     <div class="tabs" role="tablist">
       <button class="cat" id="watch" aria-expanded="false" aria-controls="p-watch"><span class="n">01 · Watch</span><span class="t">A recorded day</span><span class="s">The globe, and an agent's day in a seat, on one clock.</span></button>
       <button class="cat" id="take" aria-expanded="false" aria-controls="p-take"><span class="n">02 · Take a carrier</span><span class="t">In your own world</span><span class="s">The decisions an airline gives to people become yours.</span></button>
-      <button class="cat" id="agent" aria-expanded="false" aria-controls="p-agent"><span class="n">03 · Point an agent at it</span><span class="t">The same API as 43 tools</span><span class="s">Over MCP for Claude Code or Claude Desktop, or over HTTP.</span></button>
+      <button class="cat" id="agent" aria-expanded="false" aria-controls="p-agent"><span class="n">03 · Point an agent at it</span><span class="t">The same API as 44 tools</span><span class="s">Over MCP for Claude Code or Claude Desktop, or over HTTP.</span></button>
       <button class="cat" id="own" aria-expanded="false" aria-controls="p-own"><span class="n">04 · Run your own world</span><span class="t">Three commands</span><span class="s">Clone, compile a world, fly it.</span></button>
     </div>
 
@@ -273,7 +273,7 @@ td.mono{font-family:var(--mono);font-size:.82rem}
       <div>
         <h3>Take a carrier in the browser</h3>
         <p>Every carrier runs on autopilot. Rules make the decisions that an airline gives to people. When you take a seat, you choose which of the 11 departments to run yourself. 9 of them send you decisions: operations control, crew, flow management, pricing, ground, the operations centre, labour relations, maintenance control and network planning. Each decision states the situation, the options, the cost of each, a default and a deadline. If you do not answer before the deadline, the simulator applies the default.</p>
-        <p class="small">A seat also has 34 levers, which it uses at any moment. Examples are cancel, retime, swap 2 aircraft, ferry an aircraft, set a revenue management plan, move the fares, exchange 2 slots and hedge fuel. The leaderboard has revenue, cost, profit, on-time rate, cancellations, load factor and score for every carrier. Every run is recorded and replays at <code>/replay/&lt;id&gt;</code>.</p>
+        <p class="small">A seat also has 36 levers, which it uses at any moment. Examples are cancel, retime, swap 2 aircraft, ferry an aircraft, set a revenue management plan, move the fares, exchange 2 slots, carry extra fuel and hedge fuel. The leaderboard has revenue, cost, profit, on-time rate, cancellations, load factor and score for every carrier. Every run is recorded and replays at <code>/replay/&lt;id&gt;</code>.</p>
         <p class="small">Start a world, open <code>/ops/</code>, type a name, take a carrier, switch departments to manual, and answer the decisions. The holder of a seat can give departments to other people or models as roles.</p>
         <a class="go" href="#ways/own">Run your own world</a>
         <a class="go quiet" href="#run/people">The departments and the levers</a>
@@ -284,8 +284,8 @@ td.mono{font-family:var(--mono);font-size:.82rem}
     <div class="panel" id="p-agent" role="region" aria-labelledby="agent">
       <div>
         <h3>Point an agent at it</h3>
-        <p>Every action on a world's pages is JSON over HTTP. <code>cmd/skyagent</code> serves that API as 43 tools. Claude Code or Claude Desktop starts it as a Model Context Protocol (MCP) server over stdio. A model that has a shell and no MCP uses <code>skyagent -http</code>, which serves the same tools as plain HTTP. An agent has no action that a person lacks. A seat can pass between a person and an agent during the day.</p>
-        <p class="small"><code>wait</code> returns when a decision is open, <code>decide</code> answers it, <code>act</code> has each lever, and <code>note</code> puts the agent's reasons on the tape. <a href="#run/agents">Run a carrier</a> lists the 43 tools by what they are for. The configuration for Claude Code or Claude Desktop is:</p>
+        <p>Every action on a world's pages is JSON over HTTP. <code>cmd/skyagent</code> serves that API as 44 tools. Claude Code or Claude Desktop starts it as a Model Context Protocol (MCP) server over stdio. A model that has a shell and no MCP uses <code>skyagent -http</code>, which serves the same tools as plain HTTP. An agent has no action that a person lacks. A seat can pass between a person and an agent during the day.</p>
+        <p class="small"><code>wait</code> returns when a decision is open, <code>decide</code> answers it, <code>act</code> has each lever, and <code>note</code> puts the agent's reasons on the tape. <a href="#run/agents">Run a carrier</a> lists the 44 tools by what they are for. The configuration for Claude Code or Claude Desktop is:</p>
 <pre>{ "mcpServers": { "wholesky": {
     "command": "go",
     "args": ["run", "github.com/adamf/wholesky/cmd/skyagent@latest",
@@ -305,7 +305,7 @@ go run ./cmd/worldc -countries "United Kingdom,France,Germany" -carriers 30 -o e
 go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 127.0.0.1:8080
 <span class="c"># the pages on http://127.0.0.1:8080 · the eye at /eye</span></pre>
         <p><code>worldc</code> compiles a deterministic manifest of airports, carriers and daily flights from the vendored OpenFlights snapshot. The same seed produces the same world. Pass <code>-bts</code> and <code>-date</code> for a recorded day. <code>skyd</code> boots the switch, the tenants and the distribution systems on loopback and runs the flight day at <code>-warp</code>.</p>
-        <p class="small">With no <code>-gds</code> flag a world runs all five distribution systems, and <code>-gds 3</code> runs the three of the diagram. <code>-fill 0.85</code> writes each flight's bookings before the day runs. The days of the week count only with <code>skyd -calendar</code>, which is off unless you give it. <a href="#operations/compiler">The schedule compiler</a> says why.</p>
+        <p class="small">With no <code>-gds</code> flag a world runs all five distribution systems, and <code>-gds 3</code> runs the three of the diagram. <code>-fill 0.85</code> writes each flight's bookings before the day runs. A flight flies only on its days of the week, and <code>skyd -calendar=false</code> starts a world in which each flight flies each day. <a href="#operations/compiler">The schedule compiler</a> has the days.</p>
         <p class="small">Single box is the default. The hosted demo spread the same assemblies across six machines. <a href="#deploy">Deploy</a> covers both shapes, Kubernetes and the production plan.</p>
         <a class="go" href="https://github.com/adamf/wholesky">wholesky on GitHub</a>
         <a class="go quiet" href="#deploy">Deploy</a>
@@ -413,7 +413,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
     <div class="panel" id="p-ops" role="region" aria-labelledby="ops">
       <div>
         <h3>Datalink, the AFTN and the movement messages</h3>
-        <p>Aircraft report OUT/OFF/ON/IN over a datalink provider, in ARINC 620 shapes from OAG's published tables. Operations derives the MVT from the report rather than asserting it. Flight plans go to the towers over the AFTN (ICAO Annex 10). The towers send DEP and ARR back. A diverted flight sends its DIV to the field where it landed.</p>
+        <p>Aircraft report OUT/OFF/ON/IN over a datalink provider, in ARINC 620 shapes from OAG's published tables. Operations derives the MVT from the report rather than asserting it. Flight plans go to the towers over the AFTN (ICAO Annex 10), 60 minutes before the flight's time. A plan names the alternate in field 16 and the endurance in item 19, from the flight's <a href="#operations/dispatch">dispatch release</a>. The towers send DEP and ARR back. A diverted flight sends its DIV to the field where it landed.</p>
         <p>When a flight is cancelled, the carrier's own reservation system moves the passengers in its own book, and each distribution system moves the bookings that it holds. A seat on the carrier's own flight is decided by its own inventory. A seat on another carrier is requested over the link, and the engine waits for the answer. Each leg of the new way is held before the old legs are cancelled, with a sell and a cancel message on the wire. Passengers that no flight can carry stay on the list for a person, while the airport offloads checked-in passengers and pulls their bags. <a href="#operations">Operations</a> has the aircraft, the crews, the airports, flow management and these passengers.</p>
         <div class="tags">
           <span class="tag spec">AFTN · Annex 10</span><span class="tag spec">ATS messages · FAA reproductions of Doc 4444</span><span class="tag inf">ACARS OOOI · ARINC 620, OAG tables</span><span class="tag inf">MVT/DIV · AHM 780/781, OAG examples</span>
@@ -456,12 +456,14 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
 
   <!-- operations -->
   <section class="row" id="operations" aria-labelledby="operations-h">
-    <h2 id="operations-h">Operations <span>the aircraft, the crews, the airports, flow management, and the passengers of a day that does not go to plan</span></h2>
-    <div class="tabs n6" role="tablist">
+    <h2 id="operations-h">Operations <span>the aircraft, the crews, the airports, flow management, dispatch, and the passengers of a day that does not go to plan</span></h2>
+    <div class="tabs n8" role="tablist">
       <button class="cat" id="aircraft" aria-expanded="false" aria-controls="p-aircraft"><span class="n">Per tail</span><span class="t">Aircraft and checks</span><span class="s">Where each aircraft is, its check, the spares, the recovery desk.</span></button>
+      <button class="cat" id="defects" aria-expanded="false" aria-controls="p-defects"><span class="n">Per defect</span><span class="t">Deferred defects</span><span class="s">A minimum equipment list, repair intervals, limits that stop a leg.</span></button>
       <button class="cat" id="crews" aria-expanded="false" aria-controls="p-crews"><span class="n">Per duty</span><span class="t">Crews</span><span class="s">Named crews, a change of aircraft, reserves, agreements.</span></button>
-      <button class="cat" id="airports" aria-expanded="false" aria-controls="p-airports"><span class="n">Per station</span><span class="t">The airports</span><span class="s">Taxi times, the runway, gates, de-icing, night rules.</span></button>
+      <button class="cat" id="airports" aria-expanded="false" aria-controls="p-airports"><span class="n">Per station</span><span class="t">The airports</span><span class="s">Taxi times, the runway, gates of 2 sizes, de-icing by the climate, night rules.</span></button>
       <button class="cat" id="flow" aria-expanded="false" aria-controls="p-flow"><span class="n">Europe and the United States</span><span class="t">Flow management</span><span class="s">Slots, programs, reroutes, a carrier's exchanges.</span></button>
+      <button class="cat" id="dispatch" aria-expanded="false" aria-controls="p-dispatch"><span class="n">Per flight</span><span class="t">Dispatch</span><span class="s">A release: the alternate, the fuel by the rules, the weights.</span></button>
       <button class="cat" id="care" aria-expanded="false" aria-controls="p-care"><span class="n">After a cancellation or a delay</span><span class="t">The passengers</span><span class="s">New flights, notices, answers, agencies, Regulation 261.</span></button>
       <button class="cat" id="compiler" aria-expanded="false" aria-controls="p-compiler"><span class="n">Before the first day</span><span class="t">The schedule compiler</span><span class="s">Night rules, spares, the days of the week.</span></button>
     </div>
@@ -471,9 +473,9 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
         <h3>Aircraft and checks: where each aircraft is</h3>
         <p>Each aircraft flies a line of legs. A cancelled flight leaves its aircraft where it is. The later legs of the line then have no aircraft, and the plan cancels each with a reason such as <code>no aircraft: N123 is at ORD</code>. An aircraft that is out of place when the day ends begins the next day where it stopped.</p>
         <p>A seat that runs operations control is asked about those legs. It lets the desk recover the line, cancels the legs, ferries the aircraft, or swaps it with an aircraft of its type. The levers are <code>swap</code>, <code>ferry</code>, <code>position</code>, <code>reinstate</code> and <code>cancel</code>. On autopilot the desk takes the way that leaves the fewest passengers on cancelled flights.</p>
-        <p>Each aircraft flies 4 days between 2 routine checks. A check needs 6 hours on the ground at a maintenance station of the carrier. An aircraft over its limit does not fly, and flies empty only to a station. The desk swaps an aircraft that is due with an aircraft of its type whose day ends at a station. A seat that takes maintenance control is asked once for each aircraft.</p>
+        <p>Each aircraft flies 4 days between 2 routine checks. A check needs 6 hours on the ground at a maintenance station of the carrier. An aircraft over its limit does not fly, and flies empty only to a station. The desk swaps an aircraft that is due with an aircraft of its type whose day ends at a station. A seat that takes maintenance control is asked once for each aircraft. An aircraft also finds defects in service, and <a href="#operations/defects">Deferred defects</a> has them.</p>
         <p>A compiled schedule keeps spares and the aircraft of a heavy check out of its lines. A fleet has 1 spare for each 40 lines, and a heavy check of 21 days each 730 days. When an aircraft goes technical after check-in opens, the desk gives the flight a spare of its type that stands at the airport.</p>
-        <p class="small">These parts are not built. A heavy check is a count of days, with no work, no hangar and no cost. A defect that an aircraft finds in service is deferred under a minimum equipment list of 13 items and closed at a station. The world has 1 list, the same for each carrier and each type, and the work has no mechanics and no hangar. The desk takes no spare for an aircraft that is out of place or over its limit. A swap is between 2 aircraft of 1 type. The desk recovers 1 line at a time, and does not solve the aircraft, the crews and the passengers of the whole day together. A ferry files no flight plan, takes no slot and is not on the globe. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-checks">docs/noc.md</a> has the checks, and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-is-not-done">its last section</a> has the list.</p>
+        <p class="small">These parts are not built. A heavy check is a count of days, with no work, no hangar and no cost. A routine check has no cost of its own. The desk takes no spare for an aircraft that is out of place or over its limit. A swap is between 2 aircraft of 1 type. The desk recovers 1 line at a time, and does not solve the aircraft, the crews and the passengers of the whole day together. A ferry files no flight plan, takes no slot and is not on the globe. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-checks">docs/noc.md</a> has the checks, and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-is-not-done">its last section</a> has the list.</p>
         <div class="tags"><span class="tag spec">4 days between 2 checks · Gopalan and Talluri, 1998</span><span class="tag spec">an empty flight to a station · 14 CFR 21.197</span><span class="tag inf">spares and heavy checks · the world's numbers, inside public figures</span></div>
       </div>
       <div>
@@ -486,7 +488,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
           <tr><td>of them, with no aircraft</td><td class="mono">126 to 191</td></tr>
           <tr><td>aircraft out of place when a day ends</td><td class="mono">52 to 92</td></tr>
         </table></div>
-        <p class="small">The 14 days are of 26 December 2026, with the rosters, the checks and the desks on autopilot (<a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-schedule-and-the-night-rules">docs/noc.md</a>).</p>
+        <p class="small">The 14 days are of 26 December 2026, with the rosters, the checks and the desks on autopilot, and with no deferred defects (<a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-schedule-and-the-night-rules">docs/noc.md</a>). With the defects the same days end with 325 to 449 flights cancelled.</p>
         <div class="table-wrap"><table>
           <tr><th>the desk on the first day of the compiled sky</th><th>figure</th></tr>
           <tr><td>times that the desk is asked about a leg with no aircraft</td><td class="mono">185</td></tr>
@@ -494,6 +496,40 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
           <tr><td>the day's cancellations, with the aircraft desk and the crew desk</td><td class="mono">675 → 305</td></tr>
         </table></div>
         <p class="small"><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#recovery-by-hand">docs/noc.md</a> has the levers and this measure.</p>
+      </div>
+    </div>
+
+    <div class="panel" id="p-defects" role="region" aria-labelledby="defects">
+      <div>
+        <h3>Deferred defects: the minimum equipment list</h3>
+        <p>An aircraft in service finds defects, and an airline does not stop an aircraft for each of them. Its minimum equipment list (MEL) names the items that can be inoperative, for how long, and with which limits. In the world 1 aircraft in 8 finds such a defect on a day. The defect is deferred with its repair category: 3 days for category B, 10 for C and 120 for D. jetway's <code>pkg/mel</code> has the deferral and the check of a limit against a leg.</p>
+        <p>The aircraft flies with the limit of the item. The plan checks each leg against the limits of the open defects of its aircraft, and a leg that a limit is against has no aircraft. A maintenance station closes a defect in a stand that has the hours and the part. The hub has each part, and 1 other station in 2 has it. An aircraft that is over the interval of a defect does not fly, and flies empty only to a station.</p>
+        <p>A seat that takes maintenance control is asked 2 questions. For a defect that is found at a station which has the part, the seat fixes it at the gate or defers it. For a leg that a limit stops, the seat takes the desk's rule, holds the flight, has the defect fixed, or cancels. The lever <code>defects</code> sets the policy and the order of the work, and the lever <code>fix</code> chooses for 1 open defect.</p>
+        <p>On autopilot the desk swaps an aircraft that a limit stops with one of its type at the station. With no swap it holds the flight until the weather has ended, or has the defect fixed at the gate. The work is on the maintenance line of the scorecard: the labour, the part, and the sending of a part.</p>
+        <p class="small">These parts are not built. The world has 1 list of 13 items, the same for each carrier and each aircraft type, and the category of each item is the world's own. The list has no item of category A, and no carrier extends an interval. A station has no mechanics, no hangar and no store. Nobody adds a defect to a day, and a projection of the operations centre finds none. The rate of 1 aircraft in 8 is held against no measurement. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#defects-and-the-minimum-equipment-list">docs/noc.md</a> has the rules, the pages that were read, and the list of what is not built.</p>
+        <div class="tags"><span class="tag spec">repair categories · FAA Policy Letter 25</span><span class="tag spec">after the interval · ORO.MLR.105 of Regulation (EU) No 965/2012</span><span class="tag inf">the 13 items, their categories and limits, the rate of defects · the world's own</span></div>
+      </div>
+      <div>
+        <div class="table-wrap"><table>
+          <tr><th>14 days of the compiled sky, with the defects</th><th>figure</th></tr>
+          <tr><td>defects found on a day</td><td class="mono">3,905 to 4,031</td></tr>
+          <tr><td>open when the day ends · open after the night</td><td class="mono">2,195 to 2,308 · 668 to 738</td></tr>
+          <tr><td>legs that a limit stops on a day</td><td class="mono">32 to 52</td></tr>
+          <tr><td>in the 14 days, legs that a limit stops</td><td class="mono">578</td></tr>
+          <tr><td>of them, given another aircraft · fixed at the gate · cancelled</td><td class="mono">305 · 40 · 231</td></tr>
+          <tr><td>cancelled flights that the defects add on a day, as a mean</td><td class="mono">21 of 103,688</td></tr>
+          <tr><td>the work on the whole sky, a day</td><td class="mono">$21.7 million to $24.3 million</td></tr>
+        </table></div>
+        <div class="table-wrap"><table>
+          <tr><th>item of the list</th><th>limit</th></tr>
+          <tr><td>21-52 air conditioning pack</td><td>no flight above flight level 250</td></tr>
+          <tr><td>22-11 automatic landing system</td><td>no landing with a runway visual range under 550 m</td></tr>
+          <tr><td>28-22 fuel pump of the centre tank</td><td>no flight of more than 300 minutes</td></tr>
+          <tr><td>49-11 auxiliary power unit</td><td>no route more than 60 minutes from an airport</td></tr>
+          <tr><td>78-31 thrust reverser</td><td>no landing in snow or freezing rain</td></tr>
+          <tr><td>8 other items, such as a passenger seat and a reading light</td><td>none</td></tr>
+        </table></div>
+        <p class="small">The 14 days were flown for 24 January 2027 with no calendar, on 26 December 2026. <code>GET /carrier/XX/aircraft</code> has the open defects of a carrier, and the page of the operations centre has the same table.</p>
       </div>
     </div>
 
@@ -523,10 +559,11 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
       <div>
         <h3>The airports: taxi times, the runway, gates, de-icing and night rules</h3>
         <p>The plan works each aircraft's line alone, and then works the airports in the order of time across the whole day. Each airport has a mean taxi time out and a mean taxi time in. A departure asks for the runway and waits in a queue. The runway's rate is the busiest scheduled hour of departures, and no less than 20 an hour.</p>
-        <p>An arrival takes a free gate of its carrier, and waits on the taxiway when none is free. A gate has 1 of 2 sizes, and a wide-body aircraft takes a wide-body gate only. A seat that runs operations is asked about an arrival that would wait: it waits, takes a remote stand with a bus of 15 minutes, or has a tug take an aircraft off a gate. In snow or freezing rain a departure is de-iced at a pad before it asks for the runway. That takes 10, 15 or 25 minutes by the size of the aircraft, and costs $2,500, $5,000 or $10,000 on the scorecard. A weather system that the world draws brings snow to an airport when the mean temperature of its month, with the air of the system, is 1.0 degree Celsius or less. A carrier holds a departure at its gate before a de-icing, or takes the tower's rule, with the lever <code>deice</code>.</p>
+        <p><b>Gates of 2 sizes.</b> An arrival takes a free gate of its carrier, and waits on the taxiway when none is free. A gate has 1 of 2 sizes. A wide-body gate takes any aircraft, and a narrow-body gate takes an aircraft with 1 aisle. A seat that runs operations is asked about an arrival that would wait more than 15 minutes. The arrival waits, goes to a remote stand at once, or a tug takes an aircraft of the carrier off a gate. A remote stand has a bus of 15 minutes to the terminal. On autopilot the desk sends an arrival to a remote stand when it has waited 60 minutes.</p>
+        <p><b>De-icing by the climate.</b> In snow or freezing rain a departure is de-iced at a pad before it asks for the runway. That takes 10, 15 or 25 minutes by the size of the aircraft, and costs $2,500, $5,000 or $10,000 on the line <code>de-icing</code> of the scorecard. The world has the mean temperature of each month at 2,475 airports, from the station record of the National Oceanic and Atmospheric Administration (NOAA). A weather system that the world draws brings snow to an airport when that mean, with the air of the system, is 1.0 degree Celsius or less. With the lever <code>deice</code> a carrier holds a departure at its gate before a de-icing, or takes the tower's rule.</p>
         <p>15 airports have a published night rule, such as Frankfurt, Zurich, Sydney and Santa Ana. The day can push a flight into the hours of a rule. A seat that runs operations then holds the flight, cancels it, or lands it at the nearest open airport. The passengers of a flight that lands at another airport go on by road within 150 km, and on a flight when the airports are further apart.</p>
-        <p class="small">These parts are not built. An airport has no terminal, and no gate of 1 carrier goes to another. The autopilot tows no aircraft off a gate. De-icing has no frost and no type of fluid, and 474 airports have no temperature and so no snow from a drawn system. A night rule that is a count or a quota is not in the plan. London Heathrow, Amsterdam and Paris Charles de Gaulle are therefore open all night. The bag office does not work a diverted flight. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-airports">docs/noc.md</a> has each part, and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-is-not-done">its last section</a> has the list.</p>
-        <div class="tags"><span class="tag spec">taxi times · BTS on-time record, EUROCONTROL</span><span class="tag spec">night rules · each airport's own document</span><span class="tag inf">gate margin, de-icing times, 150 km · the world's numbers</span></div>
+        <p class="small">These parts are not built. An airport has no terminal, and no gate of 1 carrier goes to another. The autopilot tows no aircraft off a gate for an arrival, and no lever makes the choice before the seat is asked. De-icing is in force under a weather system only: a clear cold morning has no frost. The world has 1 holdover time and 1 price for the fluid. 474 airports have no temperature, and a drawn system brings no snow to them. The rate of the pads is the world's number, and no measurement of an airport holds it. A night rule that is a count or a quota is not in the plan. London Heathrow, Amsterdam and Paris Charles de Gaulle are therefore open all night. The bag office does not work a diverted flight. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-gates">docs/noc.md</a> has the gates and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#de-icing">the de-icing</a>, and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-is-not-built-at-the-airports">this list</a> has what is not built.</p>
+        <div class="tags"><span class="tag spec">taxi times · BTS on-time record, EUROCONTROL</span><span class="tag spec">night rules · each airport's own document</span><span class="tag spec">gate sizes · ICAO code letters C and E</span><span class="tag spec">climate · NOAA GHCN-M version 4, 1991 to 2020</span><span class="tag inf">gate margin, de-icing times and cost, rate of the pads, 150 km · the world's numbers</span></div>
       </div>
       <div>
         <div class="table-wrap"><table>
@@ -534,10 +571,18 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
           <tr><td>airports with published mean taxi times of their own</td><td class="mono">331</td></tr>
           <tr><td>of them, from the BTS on-time record of November 2025</td><td class="mono">321</td></tr>
           <tr><td>New York LaGuardia, minutes out · in</td><td class="mono">29 · 9</td></tr>
-          <tr><td>gates of the compiled sky, for pairs of a carrier and an airport</td><td class="mono">21,357 for 6,211</td></tr>
-          <tr><td>arrivals that wait for a gate on a day, over 14 days</td><td class="mono">160 to 180</td></tr>
-          <tr><td>departures de-iced, with snow over Beijing from 1400 to 1800</td><td class="mono">207, in 18,825 minutes</td></tr>
           <tr><td>flights a day that a night rule cancels, before the compiler knew the rules · now</td><td class="mono">136 to 158 · 2 to 6</td></tr>
+        </table></div>
+        <div class="table-wrap"><table>
+          <tr><th>gates and de-icing, the compiled sky</th><th>figure</th></tr>
+          <tr><td>gates, for pairs of a carrier and an airport</td><td class="mono">39,078 for 13,361</td></tr>
+          <tr><td>of them, wide-body gates</td><td class="mono">2,315</td></tr>
+          <tr><td>arrivals of narrow-body aircraft that wait for a gate on a day, over 14 days</td><td class="mono">72 to 84</td></tr>
+          <tr><td>arrivals of wide-body aircraft that wait, on the same days</td><td class="mono">none</td></tr>
+          <tr><td>days of 2027 with snow under a drawn system</td><td class="mono">105 of 365</td></tr>
+          <tr><td>departures de-iced on a day, in 5 days flown for 22 January 2027</td><td class="mono">1,338 to 1,346</td></tr>
+          <tr><td>cost of the de-icing on such a day</td><td class="mono">$6,797,500 to $6,842,500</td></tr>
+          <tr><td>cancelled flights that the snow adds on such a day</td><td class="mono">14 to 19</td></tr>
         </table></div>
         <div class="table-wrap"><table>
           <tr><th>a flight of 142 passengers that cannot land at Santa Ana</th><th>the way on costs</th></tr>
@@ -574,6 +619,38 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
           <tr><td>cancelled flights that they cost</td><td class="mono">3</td></tr>
         </table></div>
         <p class="small"><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-flow-management-costs-a-day">docs/noc.md</a> has both days. <a href="#business/assets">The business</a> has the charges and the value of a slot at a coordinated airport.</p>
+      </div>
+    </div>
+
+    <div class="panel" id="p-dispatch" role="region" aria-labelledby="dispatch">
+      <div>
+        <h3>Dispatch: a release for each flight</h3>
+        <p>The dispatch desk gives each flight a release 60 minutes before its time, when operations file the flight plan. The release has the minutes of the route, the alternate, each part of the fuel, and the weights against the limits of the aircraft. It says whether the rules require the alternate. The flight plan names the alternate and the endurance, and the loadsheet has the fuel of the release. jetway's <code>pkg/dispatch</code> has the arithmetic.</p>
+        <p>The fuel follows the rules of the carrier. A carrier of the United States plans under 14 CFR 121.639 between 2 airports of the 48 contiguous states. On its other flights it plans under 121.645, or under 121.641 with a turboprop. Each other carrier plans under the European scheme, CAT.OP.MPA.181. That is taxi fuel, trip fuel, a contingency of 5% of the trip fuel, alternate fuel, and a final reserve of 30 minutes. The rules require an alternate by the weather at the destination. The world has no ceiling and no visibility, and reads both from the factor of a weather system.</p>
+        <p>A carrier sets 2 things, each with a lever of operations control. <code>extrafuel</code> is the minutes of holding fuel that each flight carries over its rules, from 0 to 120. <code>tanker</code> says whether a flight carries the fuel of its aircraft's next leg when that saves money, and it is on by default. <code>GET /carrier/XX/dispatch?extra=20</code> gives the fuel cost of the day under a policy before the seat sets it. The tool <code>dispatch</code> gives a model the same.</p>
+        <p>A flight whose weight is over a limit gives up the carrier's extra fuel, then its cargo and its mail, and then checked bags. The bags follow on the carrier's next flight. A flight in the air to an airport that takes no landing holds there on the fuel of its release. When the airport does not open in that time, the flight goes to its alternate. No seat is asked.</p>
+        <p class="small">These parts are not built. The desk plans no route: the route of the flight plan is a speed, a level and DCT. It has no wind, and the burn of a flight does not change with its payload. It lands no flight for fuel, and it leaves no passenger behind. An alternate takes each flight that goes to it. The policy and the releases are not in the state file. The fuel rules of the other states were not read, and the variations of the European scheme are not built. The plan has each weather system from the start of the day, so the forecast of a release is never wrong. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#dispatch">docs/noc.md</a> has the rules and each page that was read, and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-the-dispatch-desk-does-not-do">this list</a> has what the desk does not do.</p>
+        <div class="tags"><span class="tag spec">fuel · 14 CFR 121.639, 121.645 and 121.641, CAT.OP.MPA.181</span><span class="tag spec">when an alternate is required · 14 CFR 121.619 and 121.621, CAT.OP.MPA.180</span><span class="tag inf">ceiling and visibility, the burn of a hold, the fuel to carry fuel · the world's own</span></div>
+      </div>
+      <div>
+        <div class="table-wrap"><table>
+          <tr><th>a day of 14 days of the compiled sky</th><th>figure</th></tr>
+          <tr><td>fuel that the flights burn by their releases</td><td class="mono">777,441 to 779,650 t</td></tr>
+          <tr><td>of it, the fuel to carry fuel</td><td class="mono">9,477 to 9,500 t</td></tr>
+          <tr><td>the fuel line of all the scorecards, before the desk · after</td><td class="mono">$932.5 M to $935.1 M · $932.1 M to $934.8 M</td></tr>
+          <tr><td>flights with an alternate that the rules require</td><td class="mono">54,422 to 54,535</td></tr>
+          <tr><td>flights with fuel for the next leg, and what that fuel saves</td><td class="mono">10,818 to 10,861 · $1.164 M to $1.168 M</td></tr>
+          <tr><td>flights that leave cargo or bags behind</td><td class="mono">22 to 23</td></tr>
+          <tr><td>flights that are still over a limit</td><td class="mono">39 to 42</td></tr>
+        </table></div>
+        <p class="small">The 14 days were flown for 24 January 2027 with no calendar, and each flight has passengers in 85 of 100 seats. Each flight that is still over a limit is a Boeing 777-300ER on a route of more than 12,900 km.</p>
+        <div class="table-wrap"><table>
+          <tr><th>Palma de Mallorca closed from 1400 to 1600, 83 flights in the air</th><th>hold and land at Palma</th><th>go to an alternate</th></tr>
+          <tr><td>the carriers' extra fuel is 0 minutes</td><td class="mono">0</td><td class="mono">83</td></tr>
+          <tr><td>20 minutes</td><td class="mono">4</td><td class="mono">79</td></tr>
+          <tr><td>45 minutes</td><td class="mono">17</td><td class="mono">66</td></tr>
+        </table></div>
+        <p class="small"><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-14-days-with-the-dispatch-desk">docs/noc.md</a> has both measures. <a href="#business/fuel">The business</a> has the fuel line of a measured day of 4 carriers.</p>
       </div>
     </div>
 
@@ -643,7 +720,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
   <section class="row" id="business" aria-labelledby="business-h">
     <h2 id="business-h">The business <span>what a flight costs, what a ticket sells for, who buys it and who is paid, each number with its source</span></h2>
     <div class="tabs n5" role="tablist">
-      <button class="cat" id="fuel" aria-expanded="false" aria-controls="p-fuel"><span class="n">Recorded since 1990</span><span class="t">Fuel</span><span class="s">The recorded price, hedges, surcharges.</span></button>
+      <button class="cat" id="fuel" aria-expanded="false" aria-controls="p-fuel"><span class="n">Recorded since 1990</span><span class="t">Fuel</span><span class="s">The recorded price, the fuel at each gate, hedges.</span></button>
       <button class="cat" id="assets" aria-expanded="false" aria-controls="p-assets"><span class="n">Per tail, per station</span><span class="t">Aircraft and airports</span><span class="s">Leases, maintenance, charges, slots.</span></button>
       <button class="cat" id="ground" aria-expanded="false" aria-controls="p-ground"><span class="n">On the ground</span><span class="t">Turnarounds and connections</span><span class="s">Task by task, and the minimum connecting time.</span></button>
       <button class="cat" id="fares-level" aria-expanded="false" aria-controls="p-fares-level"><span class="n">Calibrated</span><span class="t">Fares and travellers</span><span class="s">Who buys which fare, held to public data.</span></button>
@@ -659,12 +736,22 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
       <div>
         <h3>Fuel: the recorded price for each day since 1990</h3>
         <p>The price of jet fuel is the US Gulf Coast spot price that the Energy Information Administration publishes for each trading day from April 1990. A world that starts inside the record uses the recorded prices. Start a world on 2 January 2008, and fuel goes from $2.75 a gallon to $4.04 by July and to $1.26 by late December.</p>
-        <p>After the record ends, a process fitted to the record continues the price. A test fits its parameters again from the data. A station pays the 60-day average, a regional differential and an into-plane charge. A flight burns what EUROCONTROL's emissions calculator gives for its aircraft type and distance.</p>
+        <p>After the record ends, a process fitted to the record continues the price. A test fits its parameters again from the data. A station pays the 60-day average, a regional differential and an into-plane charge.</p>
+        <p>A flight burns the fuel of its <a href="#operations/dispatch">dispatch release</a>. The burn of an aircraft type is from EUROCONTROL's emissions calculator. The release adds the taxi of the day and the minutes of a route around an airspace. It also adds a hold in the air, and the fuel that the flight burns to carry fuel. The fuel line of the scorecard is the fuel that each flight takes at its gate, at the price of that airport.</p>
+        <p>A flight can carry the fuel of its aircraft's next leg from an airport where fuel is cheaper. The fuel must be cheaper there by more than the fuel that carries it. The <code>tanker</code> lever sets that, and it is on by default. The <code>extrafuel</code> lever sets the minutes of holding fuel that each flight carries over its rules.</p>
         <p>A carrier can hedge with a swap, a cap or a collar. A network carrier adds a fuel surcharge to long international tickets when the average price is above $2.00 a gallon.</p>
-        <div class="tags"><span class="tag spec">price · EIA daily series</span><span class="tag spec">burn · EMEP/EEA guidebook 2023</span><span class="tag inf">differentials outside the US · estimates</span></div>
-        <p class="small"><a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#fuel">docs/business.md</a> gives the fitted values and the sources.</p>
+        <p class="small">These parts are not built. The burn of a flight does not change with its payload, and the world has no wind. The rule for the fuel to carry fuel and its numbers are the world's own. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#fuel">docs/business.md</a> gives the fitted values and the sources, and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-scorecards-fuel-line">docs/noc.md</a> has the fuel line.</p>
+        <div class="tags"><span class="tag spec">price · EIA daily series</span><span class="tag spec">burn · EMEP/EEA guidebook 2023</span><span class="tag inf">differentials outside the US · estimates</span><span class="tag inf">the fuel to carry fuel · the world's own rule</span></div>
       </div>
       <div>
+        <div class="table-wrap"><table>
+          <tr><th>1 day of 4 carriers, 1,532 flights</th><th>the fuel line</th></tr>
+          <tr><td>by the distance of each flight, as before the dispatch desk</td><td class="mono">$26,864,623</td></tr>
+          <tr><td>by the releases</td><td class="mono">$27,177,798</td></tr>
+          <tr><td>with <code>tanker</code> off</td><td class="mono">$27,208,315</td></tr>
+          <tr><td>with <code>extrafuel</code> at 20 minutes</td><td class="mono">$27,400,404</td></tr>
+          <tr><td>flights with fuel for the next leg, and what it saves</td><td class="mono">274 · $30,612</td></tr>
+        </table></div>
         <div class="table-wrap"><table>
           <tr><th>a world started on 2 January 2008</th><th>a gallon</th></tr>
           <tr><td>2 January 2008</td><td class="mono">$2.75</td></tr>
@@ -883,7 +970,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
     <div class="panel" id="p-growth" role="region" aria-labelledby="growth">
       <div>
         <h3>Money and growth: the cost lines, cash across days, a projection, an order</h3>
-        <p>The scorecard prices what the world flies: fuel, crews, maintenance, airports, airspace, the handler at the gate, the aircraft and the cost of each sale. It also has lines for delays, passenger rights, refunds, seats on other carriers, denied boarding, bags, ferry flights and diversions. One line, staff and overheads, carries what the world does not model, at a rate from Form 41 for 2019.</p>
+        <p>The scorecard prices what the world flies: fuel, crews, maintenance, airports, airspace, the handler at the gate, the aircraft and the cost of each sale. The fuel line follows the fuel that each flight takes at its gate, and the maintenance line has the work on each defect that a station closes. The scorecard also has lines for delays, passenger rights, refunds, seats on other carriers, denied boarding, bags, ferry flights, diversions and de-icing. One line, staff and overheads, carries what the world does not model, at a rate from Form 41 for 2019.</p>
         <p>When a day ends, the simulator closes each carrier's scorecard into its book. Profit goes to cash, and opening cash is 18% of a year's revenue. The book reports margin, load factor, revenue and cost for each seat-kilometre, and the days of cash left. <code>/carrier/XX/finance</code> shows the book.</p>
         <p><code>/carrier/XX/growth</code> projects a new service of daily round trips on one aircraft type. The projection returns the load factor at maturity, the break-even load factor, the cash to start and the days to pay it back. An order can name the days of the week on which the service flies. No flight of the service is planned in the hours of an airport's night rule. The projection says how many round trips the day has room for (<code>fits</code>), and the world refuses an order for more.</p>
         <p>The order takes the lessors' deposits and the price of any slots from the carrier's cash. The service comes due in 42 days, or in 90 days at a station that the carrier does not serve. A world on one machine ends the day on which the service comes due, and starts again with the service flying.</p>
@@ -914,8 +1001,8 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
   <section class="row" id="run" aria-labelledby="run-h">
     <h2 id="run-h">Run a carrier <span>one of 518, against the autopilot</span></h2>
     <div class="tabs n6" role="tablist">
-      <button class="cat" id="people" aria-expanded="false" aria-controls="p-people"><span class="n">For people</span><span class="t">The operations centre</span><span class="s">The inbox, 11 departments, 31 levers, the board.</span></button>
-      <button class="cat" id="agents" aria-expanded="false" aria-controls="p-agents"><span class="n">For agents</span><span class="t">The same API as 43 tools</span><span class="s">Over MCP or plain HTTP. The note tool writes to the tape.</span></button>
+      <button class="cat" id="people" aria-expanded="false" aria-controls="p-people"><span class="n">For people</span><span class="t">The operations centre</span><span class="s">The inbox, 11 departments, 36 levers, the board.</span></button>
+      <button class="cat" id="agents" aria-expanded="false" aria-controls="p-agents"><span class="n">For agents</span><span class="t">The same API as 44 tools</span><span class="s">Over MCP or plain HTTP. The note tool writes to the tape.</span></button>
       <button class="cat" id="roles" aria-expanded="false" aria-controls="p-roles"><span class="n">A seat for several holders</span><span class="t">Roles, the audit of the seats, the export</span><span class="s">Who holds which department, who changed what, the day as data.</span></button>
       <button class="cat" id="runs" aria-expanded="false" aria-controls="p-runs"><span class="n">A stretch of days</span><span class="t">Runs</span><span class="s">A pace, a way to score it, events planned ahead.</span></button>
       <button class="cat" id="claude" aria-expanded="false" aria-controls="p-claude"><span class="n">A recorded run</span><span class="t">Claude's day at Jet2</span><span class="s">159 decisions, none defaulted, no flights cancelled.</span></button>
@@ -926,17 +1013,17 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
       <div>
         <h3>For people: the operations centre</h3>
         <p>Every carrier runs on autopilot. Rules make the decisions that an airline gives to people. When you take a carrier, you choose which departments to run yourself. In each of those, the simulator sends you a decision for each event. Each decision states the situation, the options, the cost of each, a default and a deadline. If you do not answer before the deadline, the simulator applies the default. The scorecard uses the same formula for every carrier.</p>
-        <p>The lobby is a leaderboard of revenue, cost, profit, on-time rate, cancellations, load factor, score and seat holder. It has a search box and favourites, answers in under a second, and links each seat's last run. A carrier has 11 departments. 9 of them send decisions, and sales and treasury have levers only. A seat has 31 levers, which it uses at any moment. The departures board shows the state of each flight, with the slot and its cause, the crew's legality, the late aircraft and the bags.</p>
+        <p>The lobby is a leaderboard of revenue, cost, profit, on-time rate, cancellations, load factor, score and seat holder. It has a search box and favourites, answers in under a second, and links each seat's last run. A carrier has 11 departments. 9 of them send decisions, and sales and treasury have levers only. A seat has 36 levers, which it uses at any moment. The departures board shows the state of each flight, with the slot and its cause, the crew's legality, the late aircraft and the bags. It also has the dispatch release of each flight: its alternate, its fuel at the gate and its take-off weight against the limit.</p>
         <div class="table-wrap"><table>
           <tr><th>department</th><th>the simulator asks the seat</th><th>levers</th></tr>
-          <tr><td>operations control</td><td>a delay to announce, a spare or a smaller aircraft, legs with no aircraft, an aircraft out of place, a night rule, a wait for connecting passengers</td><td class="mono">cancel reinstate retime substitute swap ferry reaccommodate tell noshow</td></tr>
+          <tr><td>operations control</td><td>a delay to announce, a spare or a smaller aircraft, legs with no aircraft, an aircraft out of place, a night rule, an arrival that no gate is free for, a wait for connecting passengers</td><td class="mono">cancel reinstate retime substitute swap ferry reaccommodate tell noshow deice extrafuel tanker</td></tr>
           <tr><td>crew control</td><td>a crew that timed out: cancel, a standby crew, or a positioned reserve</td><td class="mono">reserves standby position</td></tr>
           <tr><td>flow management</td><td>a slot, a time in a program of the United States, a required reroute</td><td class="mono">ready subs moveup reroute</td></tr>
           <tr><td>pricing and revenue management</td><td>a rival's fare move, a group that asks for seats</td><td class="mono">fares class authorize capacity lift strategy plan forecaster brand awards</td></tr>
           <tr><td>ground and baggage</td><td>bags that were left behind</td><td class="mono"></td></tr>
           <tr><td>network operations centre</td><td>forecast weather: absorb, thin the schedule, or standby crews</td><td class="mono">noc</td></tr>
           <tr><td>labour relations</td><td>a union's proposal</td><td class="mono">respond</td></tr>
-          <tr><td>maintenance control</td><td>an aircraft that is due its check, an aircraft over its limit</td><td class="mono"></td></tr>
+          <tr><td>maintenance control</td><td>an aircraft that is due its check, an aircraft over its limit, a defect to fix now or to defer, a leg that the limit of a defect stops</td><td class="mono">defects fix</td></tr>
           <tr><td>network planning</td><td>a rival that entered a route from the hub</td><td class="mono">grow</td></tr>
           <tr><td>sales and distribution</td><td></td><td class="mono">channel</td></tr>
           <tr><td>fuel and treasury</td><td></td><td class="mono">hedge</td></tr>
@@ -956,8 +1043,8 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
 
     <div class="panel" id="p-agents" role="region" aria-labelledby="agents">
       <div>
-        <h3>For agents: the same API as 43 tools</h3>
-        <p>Every action on a world's pages is JSON over HTTP. <code>cmd/skyagent</code> serves that API as 43 tools, in 2 ways. An agent has no action that a person lacks. A seat can pass between a person and an agent during the day, because whoever holds the seat token holds the seat.</p>
+        <h3>For agents: the same API as 44 tools</h3>
+        <p>Every action on a world's pages is JSON over HTTP. <code>cmd/skyagent</code> serves that API as 44 tools, in 2 ways. An agent has no action that a person lacks. A seat can pass between a person and an agent during the day, because whoever holds the seat token holds the seat.</p>
         <ul>
           <li><b>MCP over stdio.</b> Claude Code or Claude Desktop starts <code>skyagent</code> as its MCP server, with the configuration below, and runs an airline with no code.</li>
           <li><b>Plain HTTP.</b> <code>skyagent -http 127.0.0.1:8791</code> serves the same tools to a model that has a shell and no MCP. <code>GET /tools</code> lists each tool with its arguments, and <code>POST /call/&lt;tool&gt;</code> takes the arguments as JSON. The seat token stays in the <code>skyagent</code> process. Any program that can reach the address controls the carrier, so use a loopback address.</li>
@@ -968,12 +1055,12 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
           <tr><td>a seat that is shared</td><td class="mono">give_role take_back_role take_role</td></tr>
           <tr><td>decisions and levers</td><td class="mono">inbox wait set_department decide act</td></tr>
           <tr><td>revenue management and fares</td><td class="mono">rm rm_flight rm_trips rm_whatif fares</td></tr>
-          <tr><td>operations</td><td class="mono">weather noc project inject flow aircraft crew crew_member turnaround reaccommodation reaccommodate</td></tr>
+          <tr><td>operations</td><td class="mono">weather noc project inject flow dispatch aircraft crew crew_member turnaround reaccommodation reaccommodate</td></tr>
           <tr><td>money and the network</td><td class="mono">economy finance growth schedule</td></tr>
           <tr><td>runs and records</td><td class="mono">run audit export</td></tr>
           <tr><td>a node of your own</td><td class="mono">pack claim unclaim register_node</td></tr>
         </table></div>
-        <p><code>wait</code> returns when a decision is open, so a model does not poll. <code>act</code> has each of the 34 levers. <code>note</code> puts the agent's reasons on the carrier's tape. The core records the run from take to release, and <code>/replay/&lt;id&gt;</code> plays it back against the scorecard while the agent holds the seat and after.</p>
+        <p><code>wait</code> returns when a decision is open, so a model does not poll. <code>act</code> has each of the 36 levers. <code>dispatch</code> is the dispatch desk: the releases of the day, 1 release in full, and the fuel cost of a policy before the seat sets it. <code>note</code> puts the agent's reasons on the carrier's tape. The core records the run from take to release, and <code>/replay/&lt;id&gt;</code> plays it back against the scorecard while the agent holds the seat and after.</p>
 <pre>{ "mcpServers": { "wholesky": {
     "command": "go", "args": ["run", "github.com/adamf/wholesky/cmd/skyagent@latest", "-world", "http://127.0.0.1:8080"] } } }</pre>
         <p class="small">Then give the agent this instruction: <em>take the seat for BA, switch ops and crew to manual, and answer the inbox as the day goes; beat the autopilot's score.</em></p>
@@ -1076,7 +1163,7 @@ go run github.com/adamf/jetway/cmd/jetwayd@latest -config ba.yaml</pre>
     <div class="tabs n6" role="tablist">
       <button class="cat" id="mp1" aria-expanded="false" aria-controls="p-mp1"><span class="n">1</span><span class="t">A group on one world</span><span class="s">One seat per carrier, shared by role. One leaderboard.</span></button>
       <button class="cat" id="mp2" aria-expanded="false" aria-controls="p-mp2"><span class="n">2</span><span class="t">Your own world for a group</span><span class="s">One machine runs the day.</span></button>
-      <button class="cat" id="mp3" aria-expanded="false" aria-controls="p-mp3"><span class="n">3</span><span class="t">Agents in the seats</span><span class="s">The same API, as 43 tools.</span></button>
+      <button class="cat" id="mp3" aria-expanded="false" aria-controls="p-mp3"><span class="n">3</span><span class="t">Agents in the seats</span><span class="s">The same API, as 44 tools.</span></button>
       <button class="cat" id="mp4" aria-expanded="false" aria-controls="p-mp4"><span class="n">4</span><span class="t">Bring your own jetway</span><span class="s">Your node on the world's wire.</span></button>
       <button class="cat" id="mp5" aria-expanded="false" aria-controls="p-mp5"><span class="n">5</span><span class="t">Worlds joined to worlds</span><span class="s">Two switches, one trunk.</span></button>
       <button class="cat" id="limits" aria-expanded="false" aria-controls="p-limits"><span class="n">Read first</span><span class="t">Known limits</span><span class="s">No accounts. Synthetic fares. Memory for a large world.</span></button>
@@ -1103,7 +1190,7 @@ go run ./cmd/skyd -world world.json -warp 6 -console :8080 -decision-window 90s
     <div class="panel one" id="p-mp3" role="region" aria-labelledby="mp3">
       <div>
         <h3>3 · Agents in the seats</h3>
-        <p>An agent runs a carrier through the same API a person uses. <code>cmd/skyagent</code> serves it as 43 tools, as an MCP server over stdio or as plain HTTP with <code>skyagent -http</code>. Claude Code or Claude Desktop needs only the configuration under <a href="#ways/agent">Point an agent at it</a>. <code>scripts/seat-model.sh</code> seats a model in a carrier with 1 command, and <a href="#run/agents">Run a carrier</a> has the tools by what they are for.</p>
+        <p>An agent runs a carrier through the same API a person uses. <code>cmd/skyagent</code> serves it as 44 tools, as an MCP server over stdio or as plain HTTP with <code>skyagent -http</code>. Claude Code or Claude Desktop needs only the configuration under <a href="#ways/agent">Point an agent at it</a>. <code>scripts/seat-model.sh</code> seats a model in a carrier with 1 command, and <a href="#run/agents">Run a carrier</a> has the tools by what they are for.</p>
         <p>The core records every run, the agent narrates with the <code>note</code> tool, and <code>/replay/&lt;id&gt;</code> plays its reasoning back against the tape and the scorecard. People and agents share one leaderboard, and a seat can pass between them during the day. A <a href="#run/runs">run</a> sets the pace and the time to answer, and can rank each seat against its own airline's days on autopilot. <a href="#run/claude">Claude's day at Jet2</a> is one recorded day of an agent.</p>
       </div>
     </div>
@@ -1268,7 +1355,7 @@ go run ./cmd/skyd -world thanksgiving.json -carriers 5 -gds 3 -fill 0.85 -warp 3
     <h2 id="project-h">The project <span>why it is different, the engine, how the work is done, what is missing</span></h2>
     <div class="tabs" role="tablist">
       <button class="cat" id="different" aria-expanded="false" aria-controls="p-different"><span class="n">Why</span><span class="t">Working airline systems under the globe</span><span class="s">The map is a side effect of the messages.</span></button>
-      <button class="cat" id="engine" aria-expanded="false" aria-controls="p-engine"><span class="n">The engine</span><span class="t">jetway</span><span class="s">47 packages at v0.1.131, each with its sources labelled.</span></button>
+      <button class="cat" id="engine" aria-expanded="false" aria-controls="p-engine"><span class="n">The engine</span><span class="t">jetway</span><span class="s">48 packages at v0.1.132, each with its sources labelled.</span></button>
       <button class="cat" id="contributing" aria-expanded="false" aria-controls="p-contributing"><span class="n">Contributing</span><span class="t">Working practices</span><span class="s">Conformance labels, free sources, tests that failed first.</span></button>
       <button class="cat" id="missing" aria-expanded="false" aria-controls="p-missing"><span class="n">Not yet</span><span class="t">Missing systems</span><span class="s">What is absent, in the planned order.</span></button>
     </div>
@@ -1280,7 +1367,7 @@ go run ./cmd/skyd -world thanksgiving.json -carriers 5 -gds 3 -fill 0.85 -warp 3
         <div class="cards">
           <div class="card"><h4>A message behind every mark</h4><p>An aircraft appears when a Type B departure message crosses the switch, and lands when the arrival message crosses. A passenger is on a name list because reservations sent that list to the airport. When an airport closes, a red halo grows over it, sized by the bookings a person must now rework. The globe draws nothing without a message.</p></div>
           <div class="card"><h4>Separate state for every node</h4><p>Every carrier has its own book of record, locator space, seat inventory and console. The distribution systems hold their own copies under their own locators. Nodes share nothing except the messages between them. A region can fail and rejoin. The switch cannot tell whether a peer is on loopback or on another continent.</p></div>
-          <div class="card"><h4>An engine built for production</h4><p><a href="jetway.html">jetway</a> is a gateway, GDS, DCS and switch with a spool, a lease, retention, rate limits, metrics and a production plan. Simulation-only behaviour stays in wholesky. When wholesky exposes a bug in jetway, the fix goes into jetway with a regression test. jetway is now at v0.1.130.</p></div>
+          <div class="card"><h4>An engine built for production</h4><p><a href="jetway.html">jetway</a> is a gateway, GDS, DCS and switch with a spool, a lease, retention, rate limits, metrics and a production plan. Simulation-only behaviour stays in wholesky. When wholesky exposes a bug in jetway, the fix goes into jetway with a regression test. jetway is now at v0.1.132.</p></div>
           <div class="card"><h4>Labelled sources for every format</h4><p>Most airline formats are defined in paid documents that this project did not buy. Every package states whether its layer is specified by a public standard, inferred closely from published examples, or inferred. The passengers, aircraft types and fares are synthetic and labelled as synthetic. The schedule, tails, delays, cancellations and diversions on the recorded day come from the BTS record.</p></div>
           <div class="card"><h4>A recorded day at real time</h4><p>The simulator flies the Wednesday before Thanksgiving 2025 from the BTS record. The 22,889 flights fly on their recorded tails, with their recorded delays, cancellations and diversions. With its 5 largest carriers, 1.9 million passengers at a holiday load each have a booking with a price. At warp 1 the run takes 24 hours, the same as the recorded day.</p></div>
           <div class="card"><h4>A check of the invariants on a running world</h4><p>The invariant suite is the release gate. It checks for no oversell across selling channels, message conservation at the switch and interline convergence. Any shard answers a live check on request. Its first run against the recorded day found 88 oversold cabins. The cause was a filler that did not read the aircraft type. Every failure is in the changelog.</p></div>
@@ -1291,11 +1378,11 @@ go run ./cmd/skyd -world thanksgiving.json -carriers 5 -gds 3 -fill 0.85 -warp 3
     <div class="panel one" id="p-engine" role="region" aria-labelledby="engine">
       <div>
         <h3>The engine: jetway</h3>
-        <p>Every importable package lives in <a href="https://github.com/adamf/jetway">jetway</a>, which has 47 packages at v0.1.131. jetway is built for production use as a gateway, DCS or message router. Simulation-only behaviour stays in wholesky. Each package's doc states whether its format is <b>specified</b> by a public document or <b>inferred</b> from free reproductions. The roadmap names the paid documents that are missing and what each would add.</p>
+        <p>Every importable package lives in <a href="https://github.com/adamf/jetway">jetway</a>, which has 48 packages at v0.1.132. jetway is built for production use as a gateway, DCS or message router. Simulation-only behaviour stays in wholesky. Each package's doc states whether its format is <b>specified</b> by a public document or <b>inferred</b> from free reproductions. The roadmap names the paid documents that are missing and what each would add.</p>
         <div class="table-wrap"><table>
           <tr><th>the packages are for</th><th>packages</th></tr>
           <tr><td>formats and messages</td><td class="mono">typeb edifact airimp padis avs ssim ndc matip pnl baggage mvt aftn ats acars atfm tfm paxlst iatci bsp</td></tr>
-          <tr><td>an airline's systems</td><td class="mono">pnr rescode fare inventory avail dcs irops mct prorate ancillary crew notify ops queue</td></tr>
+          <tr><td>an airline's systems</td><td class="mono">pnr rescode fare inventory avail dcs irops mct prorate ancillary crew notify ops queue mel dispatch</td></tr>
           <tr><td>a node that runs</td><td class="mono">gateway node config ingress egress transport spool store api metrics telemetry ulid demo</td></tr>
         </table></div>
         <a class="go" href="jetway.html">Everything jetway does</a>
@@ -1344,10 +1431,10 @@ go run ./cmd/skyd -world thanksgiving.json -carriers 5 -gds 3 -fill 0.85 -warp 3
           </ul></div>
           <div class="card"><h4>Operations</h4><ul>
             <li><b>Crew.</b> Legality, rosters, pay and labour are done. Pairings that an optimiser builds, pairings across days, deadheads, monthly guarantees and regimes other than Parts 117 and 121 are not.</li>
-            <li><b>Maintenance.</b> Routine checks, spares and the days of a heavy check are done. The work and the cost of a heavy check, and defects that are found in service and deferred, are not.</li>
-            <li><b>Flight planning and dispatch.</b> The operations desk files a synthetic route. The planning of the route, the fuel and the alternates does not exist.</li>
+            <li><b>Maintenance.</b> Routine checks, spares, the days of a heavy check, and defects that are deferred under a minimum equipment list are done. The work and the cost of a heavy check, the mechanics and the store of a station, and a list for each aircraft type are not.</li>
+            <li><b>Flight planning and dispatch.</b> Partly done. Each flight has a release with its alternate, each part of its fuel and its weights against the limits. A route over airways, the wind and a landing for fuel are not done. Neither are the fuel rules of the states outside the United States and the European scheme.</li>
             <li><b>Weather and flow.</b> Done in the European form and in the form of the United States. The FAA's CDM messages, the Network Manager's en-route regulations, and weather that closes an area outside the United States are not.</li>
-            <li><b>Airport systems.</b> Taxi times, the queue for the runway, gates, night rules, and de-icing under weather that somebody adds are done. Common-use check-in, FIDS and stand allocation are not.</li>
+            <li><b>Airport systems.</b> Taxi times, the queue for the runway, gates of 2 sizes with a remote stand, and night rules are done. So is de-icing by the climate, with its cost. Terminals, common-use check-in, FIDS and stand allocation are not.</li>
             <li><b>Ground handling, catering and cargo.</b> A turnaround is built from its tasks. The handlers and the catering are not modelled, and nothing of cargo has been started.</li>
           </ul></div>
           <div class="card"><h4>Distribution and the network</h4><ul>
