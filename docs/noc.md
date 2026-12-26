@@ -910,7 +910,7 @@ close a deferred defect.
 | --- | --- | --- |
 | Aircraft that find a defect which can be deferred | 1 in 8 on a day | The world's own. The only count that was read is of 1 Airbus A310 in 2006: 50 defects in 2 months, of which 29 were fixed before the next flight, and the others were deferred under the list ([S7 Airlines Flight 778](https://en.wikipedia.org/wiki/S7_Airlines_Flight_778)). |
 | The part of a defect | The hub has each part. 1 other station in 2 has it. | The world's own |
-| A part that a station orders | It is there for a stand that begins 1 day later | Pratt & Whitney Canada took orders until midnight for delivery the next day in 2010 ([AIN](https://www.ainonline.com/aviation-news/business-aviation/2010-10-20/pwc-cuts-aog-parts-shipments-24-hours)). The rule is the world's own. |
+| A part that a station orders | The carrier sends it to where the aircraft is: it is at each station for a stand that begins 1 day later | Pratt & Whitney Canada took orders until midnight for delivery the next day in 2010 ([AIN](https://www.ainonline.com/aviation-news/business-aviation/2010-10-20/pwc-cuts-aog-parts-shipments-24-hours)). The rule is the world's own. |
 | The work on a defect | 30 to 240 minutes by item, 2 mechanics, 90 dollars for 1 hour of 1 mechanic | The world's own |
 | Sending a part | 1,500 dollars | The world's own |
 | The longest wait at the gate for work that the desk chooses | 120 minutes | The world's own |
@@ -918,7 +918,7 @@ close a deferred defect.
 | Fog | A weather system that cuts the arrival rate of an airport to 0.60 or less. The runway visual range is 300 m. | The world's own. The weather of the world has no visibility. |
 | The speed with 1 engine inoperative | 741 km in an hour, which is 400 knots | The world's own |
 | A leg that needs a flight level above 250 | A leg of more than 180 minutes | The world's own |
-| Defects that an aircraft has before the first day | The draw of the 3 days before, in 1 aircraft of 2, of 4 and of 8 | The world's own |
+| Defects that an aircraft has before the first day | The draw of the 3 days before, in 1 aircraft of 4, of 16 and of 64 | The world's own |
 
 The world has 1 equipment list, for each carrier and each aircraft type.
 An item number is a chapter of the ATA numbering and a section of the
@@ -974,9 +974,11 @@ The plan works a defect by these rules.
 - **The night is 1 stand.** When the day ends, the plan works the night
   of an aircraft with an open defect to the first leg of its line on the
   next day.
-- **A part costs a day.** A station that does not have the part orders
-  it. The aircraft flies the next day with the defect open, and the next
-  stand there that begins 1 day later or more closes the defect.
+- **A part costs a day.** The first station that does not have the part
+  orders it, 1 time for a defect, and the carrier sends the part to where
+  the aircraft is. The aircraft flies with the defect open. A stand at a
+  station that begins 1 day later or more has the part, and a station that
+  has the part in its store has it before.
 - **An aircraft over the interval of a defect does not fly.** Each leg
   that it was to fly has no aircraft, with the reason `no aircraft: N123
   is over the repair interval of a defect`. It flies empty only to a

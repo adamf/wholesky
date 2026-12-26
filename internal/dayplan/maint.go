@@ -591,11 +591,11 @@ func (p *Plan) DefectNeeds(m *world.Manifest, carrier string) map[string]DefectN
 
 // defectNeeds is DefectNeeds with the lock held.
 func (p *Plan) defectNeeds(all map[string][]world.Flight, carrier string) map[string]DefectNeed {
-	out := map[string]DefectNeed{}
-	for lk := range all {
-		if !strings.HasPrefix(lk, carrier+"/") {
-			continue
-		}
+	// The desk asks for each carrier each hour: the lines of the carrier
+	// are from the index, and not from a pass over each line of the sky.
+	mine := p.byCarrier.of(all, carrier)
+	out := make(map[string]DefectNeed, len(mine))
+	for _, lk := range mine {
 		n := DefectNeed{Tail: lk[len(carrier)+1:], Left: NoDefect}
 		for _, d := range p.maint[lk].Defects {
 			if d.At == "" {
@@ -604,8 +604,9 @@ func (p *Plan) defectNeeds(all map[string][]world.Flight, carrier string) map[st
 		}
 		out[n.Tail] = n
 	}
-	for lk, night := range p.night {
-		if n, ok := out[night.Tail]; ok && strings.HasPrefix(lk, carrier+"/") {
+	for _, lk := range mine {
+		night := p.night[lk]
+		if n, ok := out[night.Tail]; ok {
 			n.NightAt, n.Left = night.Place, p.defectLeft(night.Open)
 			out[night.Tail] = n
 		}

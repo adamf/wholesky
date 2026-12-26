@@ -123,7 +123,7 @@ func (s *Sim) defectSignalOf(tail string, d dayplan.Defect, day int) defectSigna
 	switch {
 	case !d.Part:
 	case d.PartAt != "":
-		sig.Part = fmt.Sprintf("ordered at %s: there for a stand that begins on day %d or later", d.PartAt, d.PartDay)
+		sig.Part = fmt.Sprintf("ordered at %s: at each station for a stand that begins on day %d or later", d.PartAt, d.PartDay)
 	default:
 		sig.Part = "needed: the hub has it, and a station that does not orders it"
 	}

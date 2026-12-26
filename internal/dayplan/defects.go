@@ -38,7 +38,7 @@ const (
 	// deferred on a day.
 	DefectIn = 8
 	// PartDays is the days from the order of a part to the day on which it
-	// is at the station.
+	// is at the station where the aircraft stands.
 	PartDays = 1
 	// PartStock is the stations among which 1 has the part of a defect in
 	// its store. The hub of the carrier has each part.
@@ -152,8 +152,8 @@ type Defect struct {
 	// Work is the minutes of work that close it.
 	Work int `json:"work_min"`
 	// Part says the work needs a part. PartAt is the station that ordered
-	// the part, and PartDay the day of the world from which the part is
-	// there.
+	// the part, and PartDay the day of the world from which the part is at
+	// each station where the aircraft stands.
 	Part    bool   `json:"part,omitempty"`
 	PartAt  string `json:"part_at,omitempty"`
 	PartDay int    `json:"part_day,omitempty"`
@@ -469,13 +469,15 @@ func newDefect(lk string, it ListItem, day, minute int, at string) Defect {
 // seedDefects is the open defects with which an aircraft begins the first
 // day of a plan that has no state for it: the defects that the draw gives
 // it on the SeedDays days before, each as old as it is. A defect of the
-// day before is open in 1 aircraft of 2, and one of each day before that
-// in half as many: an airline closes most defects in the first night.
+// day before is open in 1 aircraft of 4, and one of each day before that
+// in a quarter as many: an airline closes most defects in the first
+// night. The 14 days of docs/noc.md have about these parts open on a
+// morning.
 func seedDefects(lk string, day int) []Defect {
 	var out []Defect
 	for back := SeedDays; back >= 1; back-- {
 		it, minute, ok := drawDefect(lk, day-back)
-		if !ok || draw(lk, "defect open", strconv.Itoa(day-back))%(1<<back) != 0 {
+		if !ok || draw(lk, "defect open", strconv.Itoa(day-back))%(1<<(2*back)) != 0 {
 			continue
 		}
 		out = append(out, newDefect(lk, it, day-back, minute, ""))
@@ -526,19 +528,21 @@ type standState struct {
 
 // partThere says the part of a defect is at the station of a stand. The
 // hub of the carrier has each part, and 1 other station in PartStock has
-// the part of a defect in its store. A station that does not have it
-// orders it, when order says so. The part is then there for a stand that
-// begins PartDays days after the stand that ordered it, or later.
+// the part of a defect in its store. The first station that does not have
+// it orders it, when order says so, and the carrier sends the part to
+// where the aircraft is: the part is at each station for a stand that
+// begins PartDays days after the stand that ordered it, or later. A part
+// is ordered 1 time.
 func partThere(d *Defect, st *standState, order bool) bool {
 	switch {
 	case !d.Part, st.hub:
 		return true
-	case d.PartAt == st.place:
-		return st.began >= d.PartDay
-	case d.PartAt == "" && draw(d.ID, "part", st.place)%PartStock == 0:
+	case d.PartAt != "" && st.began >= d.PartDay:
+		return true
+	case draw(d.ID, "part", st.place)%PartStock == 0:
 		return true
 	}
-	if order {
+	if order && d.PartAt == "" {
 		d.PartAt, d.PartDay, d.Shipped = st.place, st.began+PartDays, true
 	}
 	return false

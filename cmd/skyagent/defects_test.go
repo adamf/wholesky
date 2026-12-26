@@ -36,7 +36,7 @@ func TestTheToolsOfTheDefects(t *testing.T) {
 				"spares":[],"spares_free":0,"heavy_checks":0,"heavy_days":21,
 				"defects":{"world_day":7,"policy":{"fix":"limits","order":"due"},"policy_words":"a defect whose limit stops a later leg is fixed at the gate",
 					"open":[{"id":"N2#5","tail":"N2","item":"22-11","ata_chapter":22,"title":"automatic landing system","category":"C","limit":"no landing with a runway visual range under 550 m",
-						"found_day":5,"found_at":"DEN","due_day":15,"days_left":8,"work_min":120,"part":"ordered at DEN: there for a stand that begins on day 8 or later","night_at":"DEN","stops":["UA11 DEN-BOS 0600"]}],
+						"found_day":5,"found_at":"DEN","due_day":15,"days_left":8,"work_min":120,"part":"ordered at DEN: at each station for a stand that begins on day 8 or later","night_at":"DEN","stops":["UA11 DEN-BOS 0600"]}],
 					"closed":[{"id":"N1#7","tail":"N1","item":"25-21","ata_chapter":25,"title":"passenger seat","category":"C","found_day":7,"found":"0910","found_at":"ORD","due_day":17,"days_left":10,"work_min":60,
 						"closed_at":"ORD","closed":"1010","cost":18000}],
 					"found_today":1,"cost":18000,

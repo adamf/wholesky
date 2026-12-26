@@ -123,7 +123,10 @@ func TestTheDrawOfTheDefects(t *testing.T) {
 			t.Errorf("item %s is found %d times of %d, want about %d", it.Number, seen[it.Number], found, want)
 		}
 	}
-	for day, want := range map[int][2]int{-1: {435, 565}, -2: {203, 297}, -3: {91, 159}} {
+	// 1,000 aircraft find a defect on a day. 1 in 4 has that of the day
+	// before open, 1 in 16 that of 2 days before and 1 in 64 that of 3 days
+	// before: 250, 62 and 16.
+	for day, want := range map[int][2]int{-1: {190, 310}, -2: {32, 93}, -3: {3, 31}} {
 		if seeds[day] < want[0] || seeds[day] > want[1] {
 			t.Errorf("%d aircraft begin with a defect of day %d, want %d to %d", seeds[day], day, want[0], want[1])
 		}
@@ -1000,6 +1003,39 @@ func TestAPartThatIsNotAtTheStationCostsADay(t *testing.T) {
 	}
 	if !p6.CanFixNow(m6, "UA", "N6", ordered[0], 16*60) {
 		t.Error("the part that was ordered in the night is not there for the stand of the next evening")
+	}
+	// The carrier sends the part to where the aircraft is. Miami orders
+	// the part in a stand that begins on day 5: the part is at each station
+	// for a stand that begins on day 6. A stand on day 5 at another station
+	// that does not have the part does not close the defect, and orders no
+	// second part. A stand there that begins on day 6 has the part. A
+	// station that has the part in its store has it on day 5.
+	var none, store string
+	for _, c := range []string{"ATL", "BOS", "DEN", "IAH", "LAX", "PHX", "SEA", "SFO"} {
+		if has := draw(away.ID, "part", c)%PartStock == 0; has && store == "" {
+			store = c
+		} else if !has && none == "" {
+			none = c
+		}
+	}
+	if none == "" || store == "" {
+		t.Fatalf("no station of the 8 has the part of %s, or each has it", away.ID)
+	}
+	sent := away
+	if partThere(&sent, &standState{place: "MIA", began: 5}, false) || sent.PartAt != "" || sent.Shipped {
+		t.Errorf("a stand that orders nothing: %+v", sent)
+	}
+	if partThere(&sent, &standState{place: "MIA", began: 5}, true) || sent.PartAt != "MIA" || sent.PartDay != 6 || !sent.Shipped {
+		t.Errorf("the order at Miami on day 5: %+v", sent)
+	}
+	if partThere(&sent, &standState{place: none, began: 5}, true) || sent.PartAt != "MIA" || sent.PartDay != 6 {
+		t.Errorf("a stand at %s on day 5: the part is there, or was ordered again: %+v", none, sent)
+	}
+	if !partThere(&sent, &standState{place: none, began: 6}, true) || sent.PartAt != "MIA" {
+		t.Errorf("a stand at %s that begins on day 6 does not have the part that Miami ordered: %+v", none, sent)
+	}
+	if !partThere(&sent, &standState{place: store, began: 5}, true) {
+		t.Errorf("%s has the part in its store, and a stand on day 5 does not have it", store)
 	}
 	if _, err := NewDefect("UA/N1", "99-99", 0, 0, "ORD"); err == nil {
 		t.Error("a defect of an item that the list has not was made")
