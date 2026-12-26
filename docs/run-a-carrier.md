@@ -395,6 +395,20 @@ refund takes it: see
 settlement reports a refund of the coupons that were refunded, at their
 part of the fare.
 
+A party can be checked in for its new flight when it asks. It answers at
+the minute at which it is at the counter of the cancelled flight, and
+the counter of the new flight can accept it before that minute. The
+carrier then takes the party off the new flight first. Departure control
+frees the seats, the bags come off, and the coupons are open again. Then
+the refund takes them. Until 25 December 2026 the refund came first: it
+found a coupon that was checked in and left it, and the passenger stayed
+on the airport's list.
+
+A party that has flown the new flight has no refund, and neither has a
+party whose coupon another carrier's airport has. Its answer on the list
+is `refund: none, the passenger is on the flight`, and the scorecard
+counts no refund for it.
+
 ### The money
 
 The scorecard counts each fare once. The ledger has a fare on the leg
@@ -694,11 +708,11 @@ between check-in and the door takes the coupon of a passenger who is at
 the airport. The carrier that issued another carrier's ticket hears `F`
 with no `A` before it.
 
-463 of the passengers on board have no ticket number on the airport's
-list, and their coupons stay open. 16 are go-shows, who have no booking.
-447 have the name of another passenger of their booking: the airport
-gives a ticket to a passenger by the name, and the second of 2 passengers
-with 1 name has none.
+16 of the passengers on board have no ticket number on the airport's
+list, and no coupon changes for them. They are go-shows, who have no
+booking. Until 25 December 2026 the second of 2 passengers with 1 name
+in a booking had no ticket number either: that was 447 passengers of
+this day.
 
 These are not done.
 

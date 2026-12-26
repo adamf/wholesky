@@ -862,6 +862,22 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   kept the fare of each passenger who did not come. A fare whose brand
   or class has a refund is now paid back, on the scorecard's line
   `refunds`.
+- **The second of 2 passengers with 1 name in a booking had no ticket
+  at the airport.** The name list gives each ticket with the name of its
+  passenger, and departure control gave each ticket of a name to the
+  first passenger of that name. The coupon of the second stayed open
+  when the passenger flew. On 4 carriers of the compiled world that was
+  447 of 190,583 passengers on board. The first line of a name is now
+  the first passenger's and the second line the second's. Fixed in
+  jetway v0.1.NEXT.
+- **A party that was checked in for its new flight and asked for the
+  money back had no refund on its ticket.** The refund found a coupon
+  that was checked in and left it. The scorecard counted the refund, and
+  the passenger stayed on the airport's list and could fly. A carrier
+  that writes its coupons at the door refunded the ticket, and the
+  passenger stayed accepted too. The carrier now takes the party off the
+  flight first, and the refund takes the open coupon. A party that has
+  flown the new flight was counted as refunded, and now has no refund.
 
 ## Open: the day and its clock
 
@@ -1231,20 +1247,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   The operator moves the passenger in its own book, and the copy under
   the marketing carrier's number stays on the cancelled flight. Traced
   in the code, and not in a test.
-- **The second of 2 passengers with 1 name in a booking has no ticket
-  at the airport.** The name list gives each ticket with the name of its
-  passenger, and departure control gives both tickets to the first of
-  the 2. The coupon of the second stays open when the passenger flies.
-  On 4 carriers of the compiled world that is 447 of 190,583 passengers
-  on board. Traced in the measurement of the coupons.
-- **A party that is checked in for its new flight and then asks for the
-  money back has no refund on its ticket.** The party answers at the
-  minute of the counter's draw for the cancelled flight, and the counter
-  of its new flight can accept it before that minute. The coupon is then
-  checked in, and a refund takes an open coupon and no other. The
-  scorecard counts the refund and the seats are given up. The passenger
-  stays on the airport's list, and can fly. Traced in the code, and not
-  in a test.
 - **The airport's own draw of who connects does not read the move.** A
   passenger who is moved off a flight onward is off its name list. The
   airport still draws 14 in 100 of a flight's passengers as connecting,
