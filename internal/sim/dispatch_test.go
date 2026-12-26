@@ -226,6 +226,17 @@ func TestTheFuelForTheNextLegThatFlies(t *testing.T) {
 			t.Errorf("UA%s %s-%s: %v, rules %s, contingency %d, reserve %d; want 121.645, 292, 977", f.Number, f.From, f.To, err, r.rules, r.contingency, r.reserve)
 		}
 	}
+	// A carrier of the United States is one with that country, or with a
+	// hub at an airport of that country. Each other carrier plans under
+	// the European scheme.
+	for _, c := range []struct {
+		country, hub, rules string
+	}{{"United States", "HUB", "14 CFR 121.639"}, {"ALASKA", "HUB", "14 CFR 121.639"}, {"United States", "LHR", "14 CFR 121.639"}, {"Germany", "LHR", "CAT.OP.MPA.181"}, {"", "", "CAT.OP.MPA.181"}} {
+		s.carriers["UA"] = world.Carrier{Designator: "UA", Country: c.country, Hub: c.hub}
+		if got := s.rulesOf(fl("0001"), "N").Name; got != c.rules {
+			t.Errorf("a carrier of %q with its hub at %q plans under %s, want %s", c.country, c.hub, got, c.rules)
+		}
+	}
 	// A flight with no aircraft of its own in the schedule is a line of 1.
 	if legs, i := s.lineOf(world.Flight{Carrier: "UA", Number: "0099"}); len(legs) != 1 || i != 0 {
 		t.Errorf("a flight with no tail is in a line of %d legs at %d", len(legs), i)

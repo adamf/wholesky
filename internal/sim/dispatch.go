@@ -227,9 +227,17 @@ func (s *Sim) figuresOf(f world.Flight) dispatch.Figures {
 	return dispatch.Of(f.Equipment, f.Seats, fleet)
 }
 
-// rulesOf is the rules that a flight is planned under.
+// rulesOf is the rules that a flight is planned under. A carrier of the
+// United States is a carrier that the world file has with that country,
+// or whose hub is an airport of that country: the compiled world has
+// Alaska Airlines with the country ALASKA.
 func (s *Sim) rulesOf(f world.Flight, body string) jd.Rules {
-	return dispatch.RulesFor(s.carriers[f.Carrier].Country, dayplan.Contiguous(s.airports[f.From]) && dayplan.Contiguous(s.airports[f.To]), body)
+	c := s.carriers[f.Carrier]
+	country := c.Country
+	if s.airports[c.Hub].Country == dispatch.UnitedStates {
+		country = dispatch.UnitedStates
+	}
+	return dispatch.RulesFor(country, dayplan.Contiguous(s.airports[f.From]) && dayplan.Contiguous(s.airports[f.To]), body)
 }
 
 // destinationOf is what the rules ask about the destination of a flight:

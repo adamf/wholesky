@@ -266,11 +266,12 @@ func TestTheSellerOfARegionalFlightPaysTheOperatorAFee(t *testing.T) {
 	if got := sc.Costs[regionalLine]; got != want {
 		t.Errorf("AA pays its regional carrier %d cents, want %d: crews %d, maintenance %d and aircraft %d, divided by 0.9", got, want, crews, boughtUpkeep, boughtAircraft)
 	}
-	// The 4 costs that AA pays itself are for all 10 flights.
+	// The 4 costs that AA pays itself are for all 10 flights. The fuel of
+	// a flight is the fuel of its dispatch release (dispatch.go).
 	var fuel, airports, airspace, handler int64
 	for _, f := range s.Flights["AA"] {
 		fc := s.econ.flightCost(f, 0)
-		fuel, airports, airspace, handler = fuel+fc.Fuel, airports+fc.Airports, airspace+fc.Navigation, handler+fc.Handling
+		fuel, airports, airspace, handler = fuel+s.fuelCost(f, s.fate.Of(f), -1), airports+fc.Airports, airspace+fc.Navigation, handler+fc.Handling
 	}
 	if sc.Costs["fuel"] != fuel || sc.Costs["airports"] != airports || sc.Costs["navigation"] != airspace || sc.Costs["ground handling"] != handler || fuel == 0 {
 		t.Errorf("AA's own lines are fuel %d, airports %d, airspace %d, handler %d, want %d, %d, %d, %d for its 10 flights",
