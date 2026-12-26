@@ -630,6 +630,9 @@ type Sim struct {
 	calendar bool
 	// ofDay keeps the flights of each day of the week (calendar.go).
 	ofDay dayLists
+	// dayContinues says the world continues a day that it saved before
+	// it stopped: the books that it finds are of that day.
+	dayContinues bool
 	// spareUsed is the spares that have a flight today, each with the
 	// flight (spares.go).
 	spareUsed sync.Map
@@ -1721,6 +1724,19 @@ func (s *Sim) rebuildInventories(ctx context.Context) {
 	s.log.Info("inventories rebuilt", "carriers", len(s.Tenants), "seats_held", seats, "failed", failed, "took", time.Since(started).Round(time.Millisecond).String())
 }
 
+// keepsBooks reports whether a world that starts keeps the books that it
+// finds: they hold the day that it flies. The books are of a date of the
+// wire, and the world flies the same date each day. With the calendar the
+// books of that date are of 1 day of the week, with its flights: the
+// world keeps them when it continues a saved day, and writes them again
+// when it does not know which day they are of.
+func (s *Sim) keepsBooks(ctx context.Context) bool {
+	if s.refill || (s.calendar && !s.dayContinues) {
+		return false
+	}
+	return s.dayFilled(ctx)
+}
+
 // dayFilled reports whether the books already hold the flown day: the
 // filler's records for it exist at the carrier with the most flights. A
 // day interrupted mid-fill counts as filled and is finished by hand with a
@@ -2151,7 +2167,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 		// A restart in the middle of a filled day keeps the day: the books
 		// already hold it, and refilling would cost the first departures
 		// their name lists while a million records were rewritten.
-		if !s.refill && s.dayFilled(ctx) {
+		if s.keepsBooks(ctx) {
 			s.log.Info("day already filled; keeping the books", "date", day.Format("2006-01-02"))
 		} else {
 			// The clock waits for the books (hold.go).

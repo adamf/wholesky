@@ -718,6 +718,7 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 	if err := s.fate.Restore(m, st.Plan); err != nil {
 		return "the plan did not take the saved day: " + err.Error()
 	}
+	s.dayContinues = true
 	for _, key := range st.Announced {
 		s.announced.Store(key, true)
 	}

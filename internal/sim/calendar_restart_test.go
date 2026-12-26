@@ -122,4 +122,9 @@ func TestASavedDayOfAnotherDateDoesNotContinue(t *testing.T) {
 	if !d.calendarDay().Equal(tuesday) || len(d.flying("UA")) != 3 {
 		t.Errorf("the world that continues the Tuesday is on %s", d.calendarDay())
 	}
+	// Only the world that continues a saved day has the books of that
+	// day.
+	if !d.dayContinues || b.dayContinues || c.dayContinues {
+		t.Errorf("the worlds say that they continue a saved day: %v, %v and %v; want true for the last only", b.dayContinues, c.dayContinues, d.dayContinues)
+	}
 }

@@ -28,7 +28,10 @@ import (
 // The schedule of a run is the world's: the day of its manifest, flown
 // once for each day of the run. The calendar moves (the price of fuel,
 // the crews' hours, the orders that come due, what revenue management
-// has learned), and the travellers of each day are a new draw. There is
+// has learned), and the travellers of each day are a new draw. With the
+// calendar (Options.Calendar) each day of a run is the next day of the
+// week, with its flights and its travellers, and the standings are the
+// mean of days of different days of the week. With no calendar there is
 // no day of the week and no season.
 
 // The ways a run is scored.

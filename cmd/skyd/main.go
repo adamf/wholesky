@@ -227,7 +227,7 @@ func run() error {
 				total += len(fs)
 			}
 			log.Info("fabric up", "links", len(s.Switch.LivePeers()),
-				"flights_per_day", total,
+				"flights_in_the_schedule", total,
 				"console", "http://"+*console, "eye", "http://"+*console+"/eye")
 			go s.FlyDay(ctx)
 			go s.Demand(ctx, *demand, *seed)

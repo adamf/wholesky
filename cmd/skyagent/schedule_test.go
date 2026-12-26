@@ -114,3 +114,18 @@ func TestTheToolsOfTheSchedule(t *testing.T) {
 		}
 	}
 }
+
+// A model is told what a flight that is off is, in each brief whose work
+// has flights: it is not a cancellation, and a lever that names it is
+// refused. The brief for the revenue desk says that the desk has the
+// flights of today.
+func TestTheBriefSaysWhatAFlightThatIsOffIs(t *testing.T) {
+	for _, focus := range []string{"all", "ops"} {
+		if work := focuses[focus].work; !strings.Contains(work, "not a cancellation") || !strings.Contains(work, "refused with its days") {
+			t.Errorf("the brief %q does not say that a flight that is off is not a cancellation and that a lever on it is refused", focus)
+		}
+	}
+	if work := focuses["rm"].work; !strings.Contains(work, "the desk has the flights of today") || !strings.Contains(work, "a day of a trial is a day like today") {
+		t.Error("the brief for the revenue desk does not say that the desk and a trial have the flights of today")
+	}
+}
