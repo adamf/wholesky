@@ -832,10 +832,10 @@ These parts of maintenance are not in the plan.
 - A spare for an aircraft that is out of place or over its limit. The
   desk gives a spare to a flight whose aircraft goes technical. A swap
   is between 2 aircraft that each have a line, and a spare has none.
-- Defects. An aircraft goes technical only as an event that somebody
-  adds, or as 1 flight in 150 after check-in opens. No defect is found
-  in service and deferred to a station under the minimum equipment
-  list.
+- A defect that cannot be deferred as a fact of the aircraft. An
+  aircraft goes technical only as an event that somebody adds, or as 1
+  flight in 150 after check-in opens. A defect that can be deferred is
+  in [defects and the minimum equipment list](#defects-and-the-minimum-equipment-list).
 - The daily check. The A320's planning document has routine tasks at 36
   hours. The plan takes it that the crew or a mechanic does them where
   the aircraft is.
@@ -844,6 +844,215 @@ These parts of maintenance are not in the plan.
   aircraft that stands there.
 - The cost of a check, and what a contractor charges. The scorecard has
   maintenance as a rate for each block hour, as before.
+
+### Defects and the minimum equipment list
+
+An aircraft in service finds defects: a pump that does not run, a light
+that does not come on. An airline does not stop an aircraft for each of
+them. Its minimum equipment list (MEL) names the items that can be
+inoperative, for how long, and with which limits. A defect of such an item
+is deferred. The aircraft flies with the limit of the item, and a
+maintenance station closes the defect before the repair interval of the
+item ends. Until 27 December 2026 the world deferred no defect.
+
+The deferral is jetway's (`pkg/mel`): the item, its repair category, the
+time at which its interval ends, and the check of a limit against a leg.
+The plan has what the world makes up (`internal/dayplan/defects.go`): which
+aircraft finds which defect, the list of items, the work, the parts, and
+what a leg needs of its aircraft.
+
+A defect that cannot be deferred is not in this section. 1 flight in 150
+has its aircraft go technical after check-in opens, as before, and a spare
+or a smaller aircraft takes the flight.
+
+These are the rules that were read, each on the page that is named.
+
+- **The repair categories.** Policy Letter 25 of the FAA's master minimum
+  equipment list has 4 categories. Category B is 3 consecutive calendar
+  days, category C is 10 and category D is 120. The day on which the
+  defect was recorded is not counted: a defect that is recorded at 10 a.m.
+  on 26 January has a 3-day interval that ends at midnight the 29th.
+  Category A has the interval that the remarks of the item give. The page
+  [code7700.com/mel.htm](https://code7700.com/mel.htm) has paragraph 24 of
+  revision 20 of the letter, of 17 December 2012.
+- **After the interval.** An operator flies an aircraft after the interval
+  only when the defect is rectified or the interval is extended:
+  ORO.MLR.105(e)(3) of Regulation (EU) No 965/2012, as the United Kingdom
+  keeps it
+  ([legislation.gov.uk](https://www.legislation.gov.uk/eur/2012/965/annex/III/division/subpart+mlr)).
+  Paragraph (f) has 1 extension of the same length for categories B, C and
+  D. jetway has the extension. No carrier of the world extends an
+  interval.
+- **The record.** The records that name the inoperable equipment must be
+  available to the pilot
+  ([14 CFR 121.628](https://www.law.cornell.edu/cfr/text/14/121.628)).
+- **A flight to a station.** A special flight permit is for a flight to a
+  base where repairs are done
+  ([14 CFR 21.197](https://www.law.cornell.edu/cfr/text/14/21.197)). An
+  aircraft whose defect is over its interval flies empty to a station and
+  to no other airport, as an aircraft that is over the limit of its check.
+- **60 minutes from an airport.** An aeroplane with 2 engines needs an
+  approval for a route with a point more than 60 minutes from an adequate
+  airport, at its speed with 1 engine inoperative
+  ([14 CFR 121.161](https://www.law.cornell.edu/cfr/text/14/121.161)).
+- **Category I.** A Category I approach has a decision height of 200 feet
+  or more and a runway visual range of 550 m or more: Annex I of
+  Regulation (EU) No 965/2012 as it stood on 31 January 2020
+  ([legislation.gov.uk](https://www.legislation.gov.uk/eur/2012/965/annex/I/2020-01-31)).
+
+These were not read. Each master list of an aircraft type is a file, and
+no file was opened: the category of each item below is the world's own.
+The pages of EASA for CS-MMEL refused the tools. No public page gave a
+rate of defects for a fleet, a rate of labour, or the hours of work that
+close a deferred defect.
+
+| Number | Value | Source |
+| --- | --- | --- |
+| Aircraft that find a defect which can be deferred | 1 in 8 on a day | The world's own. The only count that was read is of 1 Airbus A310 in 2006: 50 defects in 2 months, of which 29 were fixed before the next flight, and the others were deferred under the list ([S7 Airlines Flight 778](https://en.wikipedia.org/wiki/S7_Airlines_Flight_778)). |
+| The part of a defect | The hub has each part. 1 other station in 2 has it. | The world's own |
+| A part that a station orders | It is there for a stand that begins 1 day later | Pratt & Whitney Canada took orders until midnight for delivery the next day in 2010 ([AIN](https://www.ainonline.com/aviation-news/business-aviation/2010-10-20/pwc-cuts-aog-parts-shipments-24-hours)). The rule is the world's own. |
+| The work on a defect | 30 to 240 minutes by item, 2 mechanics, 90 dollars for 1 hour of 1 mechanic | The world's own |
+| Sending a part | 1,500 dollars | The world's own |
+| The longest wait at the gate for work that the desk chooses | 120 minutes | The world's own |
+| The longest delay with which the desk keeps a flight that a limit stops | 180 minutes | The world's own |
+| Fog | A weather system that cuts the arrival rate of an airport to 0.60 or less. The runway visual range is 300 m. | The world's own. The weather of the world has no visibility. |
+| The speed with 1 engine inoperative | 741 km in an hour, which is 400 knots | The world's own |
+| A leg that needs a flight level above 250 | A leg of more than 180 minutes | The world's own |
+| Defects that an aircraft has before the first day | The draw of the 3 days before, in 1 aircraft of 2, of 4 and of 8 | The world's own |
+
+The world has 1 equipment list, for each carrier and each aircraft type.
+An item number is a chapter of the ATA numbering and a section of the
+world's own.
+
+| Item | Category | In 1,000 defects | Work | Part | Limit |
+| --- | --- | --- | --- | --- | --- |
+| 21-52 air conditioning pack | C | 40 | 180 minutes | 25,000 dollars | No flight above flight level 250 |
+| 22-11 automatic landing system | C | 40 | 120 minutes | 15,000 dollars | No landing with a runway visual range under 550 m |
+| 28-22 fuel pump of the centre tank | C | 30 | 150 minutes | 8,000 dollars | No flight of more than 300 minutes |
+| 49-11 auxiliary power unit | C | 50 | 240 minutes | 30,000 dollars | No route more than 60 minutes from an airport |
+| 78-31 thrust reverser | C | 30 | 180 minutes | 20,000 dollars | No landing in snow or freezing rain |
+| 30-41 windshield heat | B | 60 | 150 minutes | 9,000 dollars | None |
+| 34-41 weather radar display | B | 60 | 90 minutes | 6,000 dollars | None |
+| 23-31 passenger address handset | C | 110 | 45 minutes | None | None |
+| 25-21 passenger seat | C | 180 | 60 minutes | None | None |
+| 33-41 exterior light | C | 130 | 45 minutes | 400 dollars | None |
+| 38-31 lavatory | C | 110 | 90 minutes | None | None |
+| 25-31 galley oven | D | 90 | 60 minutes | 3,000 dollars | None |
+| 33-21 reading light | D | 70 | 30 minutes | None | None |
+
+The 5 limits are the world's own. Each is from what a public page says of
+the item, and the world's day can meet each.
+
+| Limit | What was read | What the world's day has against it |
+| --- | --- | --- |
+| 1 air conditioning pack | A Boeing 737 leaves with 1 pack inoperative when its highest altitude is flight level 250 ([b737.org.uk](http://www.b737.org.uk/airconditioning.htm)) | A leg of more than 180 minutes needs a flight level above 250 for its fuel. Of the 103,688 flights of the compiled sky, 22,788 are that long. |
+| No automatic landing | A Category II or III operation needs the airborne equipment for it installed and operating ([14 CFR 91.189](https://www.law.cornell.edu/cfr/text/14/91.189)). The world takes it that the aircraft lands in Category I and no lower. | Fog at the destination when the flight lands. The world draws 2 to 4 weather systems a day. On 24 January 2027 it draws 2, 1 of them is fog, and 219 flights land in it. |
+| 1 fuel pump of the centre tank | A Boeing 757 leaves with 1 such pump inoperative when the fuel in the main tanks takes it to an airport after the other pump fails ([NASA Callback 501](https://asrs.arc.nasa.gov/publications/callback/cb_501.html)) | A flight of more than 300 minutes: 5,908 flights of the compiled sky |
+| No auxiliary power unit | An extended operation beyond 180 minutes needs the unit ([14 CFR 121, Appendix P](https://www.law.cornell.edu/cfr/text/14/appendix-P_to_part_121)). The world takes it for each extended operation. | A route with a point more than 60 minutes from each airport of the schedule: 2,579 flights of the compiled sky. The route is the great circle, and the plan looks at a point each 50 km. |
+| 1 thrust reverser | Aircraft leave with 1 reverser inoperative under the list, and Brazil closed 1 airport to them when its runways are wet ([The Aviation Herald](https://avherald.com/h?article=3f7431e7)) | Snow or freezing rain at the destination. The weather that the world draws has no kind: the limit stops a leg only in weather that somebody adds with a kind. |
+
+The plan works a defect by these rules.
+
+- **An aircraft finds a defect.** The draw is from the name of the
+  aircraft and the day of the world. It gives the item and a minute of
+  the day. An aircraft that flies at that minute finds the defect when it
+  lands.
+- **The plan has the defects of the day when the day begins,** as it has
+  the delays. The list for a seat has a defect from the minute at which it
+  is found. A desk decides about a leg 150 minutes before the leg leaves,
+  with the day as the plan has it: it can decide for a defect before the
+  defect is found.
+- **A stand at a maintenance station does the work.** The hours of a
+  stand do 1 thing at a time, and a piece of work that does not end in the
+  stand is not begun. The order is this. First the defects that hold the
+  aircraft: one that is over its interval, and one that a seat chose to
+  fix. Then the routine check, when the aircraft must have it in the next
+  2 nights. Then the other defects, in the carrier's order. The check of
+  an aircraft that can wait for it has the hours that are left, when they
+  are 6.
+- **The work on a defect that the day found begins when it is found.**
+- **The night is 1 stand.** When the day ends, the plan works the night
+  of an aircraft with an open defect to the first leg of its line on the
+  next day.
+- **A part costs a day.** A station that does not have the part orders
+  it. The aircraft flies the next day with the defect open, and the next
+  stand there that begins 1 day later or more closes the defect.
+- **An aircraft over the interval of a defect does not fly.** Each leg
+  that it was to fly has no aircraft, with the reason `no aircraft: N123
+  is over the repair interval of a defect`. It flies empty only to a
+  station. A leg that leaves after the midnight of the last day does not
+  fly either.
+- **A limit stops a leg.** The plan checks each leg against the limits of
+  the open defects of its aircraft, with the times that the leg has. A leg
+  that a limit is against has no aircraft, with the reason `no aircraft:
+  N123 cannot fly this leg with a defect`.
+- **A recorded day finds no defect.** The record is trusted, as it is for
+  the checks.
+
+A carrier chooses 3 things, and a seat that has taken maintenance control
+is asked.
+
+- **Fix now, or defer.** A defect that is found at a station which has
+  the part can be fixed at the gate: the aircraft does not leave before the
+  work is done, and its leg waits. The lever `defects` sets the policy.
+  With `limits`, the carrier fixes a defect whose limit stops a later leg
+  of the aircraft on the day, and defers each other. With `fix` it fixes
+  each, and with `defer` it defers each. The desk has a flight wait 120
+  minutes at the most. A carrier that sets none has `limits`. A seat is
+  asked about each such defect when it is found, with the policy's choice
+  as the default. The lever `fix` chooses for 1 open defect, and has no
+  longest wait.
+- **The order of the work.** The lever `defects` sets it too: `due` closes
+  first the defect whose interval ends first, `limits` a defect that has a
+  limit, and `short` the defect with the least work. A carrier that sets
+  none has `due`.
+- **A leg that a limit stops.** The desk swaps the aircraft with one of
+  its type at the station, when the swap leaves no more passengers on
+  cancelled flights. With no swap it holds the flight until the weather at
+  the destination has ended, or has the defect fixed at the gate, when the
+  flight then leaves 180 minutes late or less. It takes the shorter of the
+  2. A seat is asked: the desk's rule, the wait, the work at the gate, or
+  cancel. The levers `swap`, `retime` and `fix` do the same by hand.
+
+The desk takes an aircraft to a station for a defect, as it does for a
+check. Each hour it looks for the aircraft whose defect must be closed in
+the next 2 nights and whose night is at no station. It swaps such an
+aircraft with one whose day ends at a station, and on the last day it
+sends the aircraft empty to the nearest station. It sends an aircraft that
+is over an interval there at once.
+
+The work is on the maintenance line of the scorecard when it is done: the
+labour, the part, and the sending of a part to a station that did not have
+it. The work on an aircraft that another carrier flies is in what the
+carrier pays that carrier. A flight that waits at its gate has the cost of
+its delay.
+
+`GET /carrier/<code>/aircraft` has the defects (`defects`): each open
+defect with its item, its category, the day of the world by which it is
+closed (`due_day`), the days left, its limit, its work, where its part is,
+the station where the night to come closes it, and the legs of today that
+its limit stops (`stops`). It has the defects that the day closed with
+their cost, the policy, and the equipment list. The page of the operations
+centre has the same table.
+
+FIGURES
+
+These parts are not built.
+
+- An item of category A. jetway has its intervals in flights, flight
+  hours and flight days, and the world's list has no such item.
+- The extension of an interval.
+- A list for each aircraft type and each carrier.
+- The maintenance procedure and the operational procedure of an item as
+  work: the plan has no minutes for them.
+- The mechanics, the hangars and the store of a station. A station works
+  each aircraft that stands there, and the store is a draw.
+- More fuel for a flight at a low flight level.
+- A defect of an aircraft out of the lines, and a spare for a leg that a
+  limit stops.
+- A defect that somebody adds to the day.
+- An aircraft that stands a day of the week keeps no open defect: the plan
+  takes it that the airline closed them, as it takes the check.
 
 ### A world that stops and starts again
 
@@ -884,6 +1093,8 @@ The day file has 3 parts.
   changes aircraft, as the line of its first aircraft left it. It has
   where each aircraft began the day and where the day leaves it. It has the days since each
   aircraft's check, and the aircraft that each line has for the morning.
+  It has the open defects of each aircraft, the day of the world, each
+  carrier's policy for its defects and what a seat chose for a defect.
 - **The crews of the day.** It has each duty with its crew and its
   callouts, the sick calls and the standby members. It has the next
   member in turn of each pool, and the agreements.

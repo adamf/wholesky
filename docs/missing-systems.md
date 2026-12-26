@@ -267,10 +267,16 @@ its carrier, and does not fly over its limit. The operations desk swaps
 an aircraft that is due with one whose day ends at a station (see
 [noc.md](noc.md#the-checks)). A compiled schedule keeps spares and the
 aircraft of a heavy check out of its lines, and the desk gives a spare to
-a flight whose aircraft goes technical. What is missing is the rest of a
-maintenance programme: the work and the cost of a heavy check, defects
-that are found in service and deferred, and unserviceability that depends
-on the aircraft's history.
+a flight whose aircraft goes technical. An aircraft finds defects in
+service (jetway `pkg/mel`, wholesky `internal/dayplan`). A defect that
+the equipment list lets it fly with is deferred with its repair category.
+The aircraft flies with the limit of the item, a maintenance station
+closes the defect in a stand that has the hours and the part, and an
+aircraft whose defect is over its interval does not fly (see
+[noc.md](noc.md#defects-and-the-minimum-equipment-list)). What is missing
+is the rest of a maintenance programme: the work and the cost of a heavy
+check, the mechanics and the store of a station, a list for each aircraft
+type, and a defect that cannot be deferred as a fact of the aircraft.
 
 **Flight planning and dispatch.** The ops desk files a synthetic route.
 In the industry, dispatch computes the route, fuel and alternates from

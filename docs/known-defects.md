@@ -1264,6 +1264,32 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: cancellations and recovery
 
+- **The defects of the aircraft are held against no measurement.** 1
+  aircraft in 8 finds a defect that can be deferred on a day. That rate,
+  the share of each item, the category of each item, the minutes of work
+  and the costs are the world's own numbers. No public rate of defects
+  for a fleet was read, and each master list of an aircraft type is a
+  file that was not opened. See "Defects and the minimum equipment list"
+  in [noc.md](noc.md).
+- **A desk decides about a defect before the defect is found.** The plan
+  has the defects of the day when the day begins, as it has the delays. A
+  desk decides about a leg 150 minutes before the leg leaves. A leg that
+  a limit of a defect stops is therefore swapped, held or cancelled
+  before the minute at which its aircraft finds the defect, when that
+  minute is in the last 150 minutes before the leg. The list of defects
+  for a seat has the defect only from that minute.
+- **Each aircraft type has 1 equipment list.** The limit of 1 air
+  conditioning pack is that of a Boeing 737, and the world has it for
+  each type. A leg of more than 180 minutes then has no aircraft, and
+  22,788 of the 103,688 flights of the compiled sky are that long. An
+  airline flies some of them at a low flight level with more fuel.
+- **The low bits of the plan's hash change only with the low bits of its
+  words.** Reported. The draw of the defects took the hash of the name of
+  the aircraft and the day in 8: no aircraft that found a defect on 1 day
+  found one on the next. The draws of the defects now mix the bits
+  (`draw`, in `internal/dayplan/defects.go`). The other draws of the plan
+  that take the hash in a small number were not checked: the days since
+  the check with which an aircraft begins the first day is one.
 - **The crews that change aircraft are held against no measurement.**
   The plan lets 2 crews change aircraft by 1 rule, and the crew changes
   aircraft in 27.5 per cent of the connections of the compiled sky. No
