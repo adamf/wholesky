@@ -43,6 +43,11 @@ type checkSignal struct {
 	// when it last looked.
 	Due  string `json:"due"`
 	Swap string `json:"swap,omitempty"`
+	// Defect says it must come to a station for a defect whose repair
+	// interval ends, and DefectLeft is the days after this one on which it
+	// can fly with that defect.
+	Defect     bool `json:"for_defect,omitempty"`
+	DefectLeft int  `json:"defect_days_left,omitempty"`
 }
 
 // dueWords says by when an aircraft must have its check.
@@ -67,6 +72,27 @@ func needsCheck(c dayplan.Check) bool {
 	return c.Tonight == "" && (c.Overdue || c.Left < dayplan.RouteAhead)
 }
 
+// needsStation says the day as planned does not take an aircraft to the
+// station that it must come to in the next nights: for its check, or for
+// a defect whose repair interval ends (defects.go).
+func needsStation(c dayplan.Check, n dayplan.DefectNeed) bool {
+	return needsCheck(c) || n.Station()
+}
+
+// dueFor says by when an aircraft must be at a station, and for what.
+func dueFor(c dayplan.Check, n dayplan.DefectNeed) string {
+	if needsCheck(c) || !n.Station() {
+		return dueWords(c)
+	}
+	switch {
+	case n.Grounded():
+		return "a defect is over its repair interval: it does not fly"
+	case n.Left == 0:
+		return "a defect must be closed in the night to come"
+	}
+	return "a defect must be closed in the night to come or in the next night"
+}
+
 // checkSignals is the check of each aircraft of a carrier by its tail,
 // and the aircraft that need something done.
 func (s *Sim) checkSignals(code string, fleet []dayplan.Tail) (map[string]dayplan.Check, []checkSignal) {
@@ -76,12 +102,17 @@ func (s *Sim) checkSignals(code string, fleet []dayplan.Tail) (map[string]daypla
 		where[t.Tail] = t
 	}
 	var due []checkSignal
+	needs := s.fate.DefectNeeds(s.Manifest, code)
 	for _, c := range s.fate.Checks(s.Manifest, code) {
 		by[c.Tail] = c
-		if !needsCheck(c) {
+		n := needs[c.Tail]
+		if !needsStation(c, n) {
 			continue
 		}
-		sig := checkSignal{Tail: c.Tail, Type: where[c.Tail].Type, At: where[c.Tail].At, Days: c.Days, Left: c.Left, Overdue: c.Overdue, Due: dueWords(c)}
+		sig := checkSignal{Tail: c.Tail, Type: where[c.Tail].Type, At: where[c.Tail].At, Days: c.Days, Left: c.Left, Overdue: c.Overdue, Due: dueFor(c, n)}
+		if n.Station() {
+			sig.Defect, sig.DefectLeft = true, n.Left
+		}
 		if r, ok := s.checkPlans.Load(code + "/" + c.Tail); ok {
 			sig.Swap = r.(dayplan.Routing).String()
 		}
@@ -118,12 +149,15 @@ func (s *Sim) routeToChecks(ctx context.Context, code string) {
 	// The aircraft that are nearest their limit first: 2 aircraft can need
 	// the night of 1 other.
 	var due []dayplan.Check
+	needs := s.fate.DefectNeeds(s.Manifest, code)
 	for _, c := range s.fate.Checks(s.Manifest, code) {
-		if needsCheck(c) {
+		if needsStation(c, needs[c.Tail]) {
 			due = append(due, c)
 		}
 	}
-	sort.SliceStable(due, func(i, j int) bool { return due[i].Left < due[j].Left })
+	sort.SliceStable(due, func(i, j int) bool {
+		return min(due[i].Left, needs[due[i].Tail].Left) < min(due[j].Left, needs[due[j].Tail].Left)
+	})
 	for _, c := range due {
 		if fleet == nil {
 			fleet = map[string]dayplan.Tail{}
@@ -135,8 +169,9 @@ func (s *Sim) routeToChecks(ctx context.Context, code string) {
 		if !ok {
 			continue
 		}
+		n := needs[c.Tail]
 		if !manual {
-			s.deskRoutes(code, c, tl, pos)
+			s.deskRoutes(code, c, n, tl, pos)
 			continue
 		}
 		if _, asked := s.askedCheck.LoadOrStore(code+"/"+c.Tail, true); asked {
@@ -149,7 +184,7 @@ func (s *Sim) routeToChecks(ctx context.Context, code string) {
 			// stops meanwhile does not keep it as asked (daystate.go).
 			s.deciding.Store(checkKey(code+"/"+c.Tail), true)
 			defer s.deciding.Delete(checkKey(code + "/" + c.Tail))
-			s.askCheck(ctx, code, c, tl)
+			s.askCheck(ctx, code, c, n, tl)
 		}(c, tl)
 	}
 }
@@ -158,23 +193,28 @@ func (s *Sim) routeToChecks(ctx context.Context, code string) {
 // check of 1 aircraft. It plans the swap that the plan finds. On the last
 // day, when no swap is found and the aircraft has flown its last leg, it
 // sends the aircraft empty to a station for the night.
-func (s *Sim) deskRoutes(code string, c dayplan.Check, tl dayplan.Tail, pos int) {
-	if !c.Overdue {
+func (s *Sim) deskRoutes(code string, c dayplan.Check, n dayplan.DefectNeed, tl dayplan.Tail, pos int) {
+	if !c.Overdue && !n.Grounded() {
 		if r, changed, ok := s.fate.RouteToCheck(s.Manifest, code, c.Tail, pos, true); ok {
-			s.Airline.Emit(code, "action", s.routedWords(r, changed), nil)
+			s.Airline.Emit(code, "action", s.routedWords(r, changed, !needsCheck(c)), nil)
 			return
 		}
-		if c.Left > 0 || len(tl.Next) > 0 || len(tl.Stranded) > 0 {
+		if min(c.Left, n.Left) > 0 || len(tl.Next) > 0 || len(tl.Stranded) > 0 {
 			return
 		}
 	}
-	s.ferryToCheck(code, c.Tail, tl)
+	s.ferryToCheck(code, c.Tail, tl, !needsCheck(c))
 }
 
-// routedWords says a swap for a check in words, for the tape.
-func (s *Sim) routedWords(r dayplan.Routing, changed []world.Flight) string {
-	return fmt.Sprintf("%s has its check at %s in the night: it has the legs of %s from %s, when the 2 are at %s, and %s has its legs. %s",
-		r.Tail, r.Night, r.With, hhmm(r.From), r.At, r.With, s.tell(changed))
+// routedWords says a swap for a check in words, for the tape. defect says
+// the aircraft comes to the station for a defect, and not for its check.
+func (s *Sim) routedWords(r dayplan.Routing, changed []world.Flight, defect bool) string {
+	what := "has its check at"
+	if defect {
+		what = "has its defect closed at"
+	}
+	return fmt.Sprintf("%s %s %s in the night: it has the legs of %s from %s, when the 2 are at %s, and %s has its legs. %s",
+		r.Tail, what, r.Night, r.With, hhmm(r.From), r.At, r.With, s.tell(changed))
 }
 
 // nearestStation is the maintenance station of a carrier that an aircraft
@@ -202,9 +242,13 @@ func (s *Sim) nearestStation(code, at string) (string, int) {
 // comes on call, or a flight that pilots can ride comes into reach. An
 // aircraft that a ferry takes to a station has its check there in the
 // plan, and the desk does not come to it again.
-func (s *Sim) ferryToCheck(code, tail string, tl dayplan.Tail) {
+func (s *Sim) ferryToCheck(code, tail string, tl dayplan.Tail, defect bool) {
 	if tl.Airborne || tl.At == "" {
 		return
+	}
+	what := "its check"
+	if defect {
+		what = "the work on its defect"
 	}
 	station, _ := s.nearestStation(code, tl.At)
 	if station == "" {
@@ -213,19 +257,41 @@ func (s *Sim) ferryToCheck(code, tail string, tl dayplan.Tail) {
 	res, err := s.ferryTail(code, tail, station, nil, 0)
 	if err != nil {
 		if _, said := s.saidCheck.LoadOrStore(code+"/"+tail, true); !said {
-			s.Airline.Emit(code, "action", fmt.Sprintf("%s is due its check and stays at %s: %v", tail, tl.At, err), nil)
+			s.Airline.Emit(code, "action", fmt.Sprintf("%s is due %s and stays at %s: %v", tail, what, tl.At, err), nil)
 		}
 		return
 	}
-	s.Airline.Emit(code, "action", fmt.Sprintf("%s flies to its check at %s. %s", tail, station, res), nil)
+	s.Airline.Emit(code, "action", fmt.Sprintf("%s flies to %s at %s. %s", tail, what, station, res), nil)
 }
 
 // askCheck asks the seat that has taken maintenance control about the
 // check of 1
 // aircraft. The default is what the desk does by itself.
-func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, tl dayplan.Tail) {
+func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, n dayplan.DefectNeed, tl dayplan.Tail) {
 	key := code + "/" + c.Tail
 	stations := s.fate.Stations(s.Manifest, code)
+	// defect says the aircraft must come to a station for a defect, and not
+	// for its check.
+	defect := !needsCheck(c)
+	if defect && n.Grounded() {
+		station, block := s.nearestStation(code, tl.At)
+		if station == "" || tl.Airborne {
+			s.askedCheck.Delete(key)
+			return
+		}
+		choice := s.Airline.Ask(ctx, airline.Decision{Carrier: code, Department: checkDepartment,
+			Title: fmt.Sprintf("%s has a defect over its repair interval, and does not fly", c.Tail),
+			Detail: fmt.Sprintf("%s is at %s, which is no maintenance station. It carries nobody until a station has closed the defect: %v. Ferry: it flies empty to %s, %d minutes in the air, and the work is done there. Leave: it stays, and its legs have no aircraft.",
+				c.Tail, tl.At, stations, station, block),
+			Options: []airline.Option{
+				{Key: "ferry", Label: fmt.Sprintf("ferry %s %s-%s, %d minutes in the air", c.Tail, tl.At, station, block), Cost: s.ferryCost(code, c.Tail, tl.At, station, block)},
+				{Key: "leave", Label: "leave it at " + tl.At},
+			}, Default: "ferry"})
+		if choice == "ferry" {
+			s.ferryToCheck(code, c.Tail, tl, true)
+		}
+		return
+	}
 	if c.Overdue {
 		station, block := s.nearestStation(code, tl.At)
 		if station == "" || tl.Airborne {
@@ -241,7 +307,7 @@ func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, tl day
 				{Key: "leave", Label: "leave it at " + tl.At},
 			}, Default: "ferry"})
 		if choice == "ferry" {
-			s.ferryToCheck(code, c.Tail, tl)
+			s.ferryToCheck(code, c.Tail, tl, false)
 		}
 		return
 	}
@@ -251,14 +317,22 @@ func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, tl day
 		// once that the aircraft is on its last day.
 		s.askedCheck.Delete(key)
 		s.checkPlans.Delete(key)
-		if _, said := s.saidCheck.LoadOrStore(key, true); !said && c.Left == 0 {
-			s.Airline.Emit(code, "incident", fmt.Sprintf("%s must have its check in the night to come, and no swap takes it to a maintenance station now. The stations are %v. A ferry with tail and to takes it to one when it has flown its last leg.", c.Tail, stations), nil)
+		if _, said := s.saidCheck.LoadOrStore(key, true); !said && min(c.Left, n.Left) == 0 {
+			what := "must have its check in the night to come"
+			if defect {
+				what = "has a defect that must be closed in the night to come"
+			}
+			s.Airline.Emit(code, "incident", fmt.Sprintf("%s %s, and no swap takes it to a maintenance station now. The stations are %v. A ferry with tail and to takes it to one when it has flown its last leg.", c.Tail, what, stations), nil)
 		}
 		return
 	}
 	s.checkPlans.Store(key, r)
+	title := fmt.Sprintf("%s must have its check %s: swap it with %s at %s from %s", c.Tail, dueWords(c), r.With, r.At, hhmm(r.From))
+	if defect {
+		title = fmt.Sprintf("%s must be at a station: %s. Swap it with %s at %s from %s", c.Tail, dueFor(c, n), r.With, r.At, hhmm(r.From))
+	}
 	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: code, Department: checkDepartment,
-		Title: fmt.Sprintf("%s must have its check %s: swap it with %s at %s from %s", c.Tail, dueWords(c), r.With, r.At, hhmm(r.From)),
+		Title: title,
 		Detail: fmt.Sprintf("%s has flown %d days since its last check, and the limit is %d. A check needs %d hours on the ground at a maintenance station: %v. The day leaves %s at no station. Swap: from %s, when the 2 aircraft are at %s, %s has the legs of %s and ends the day at %s, where it has its check. %s has the legs of %s. The crews stay with their legs. Leave: nothing is done now. You can swap 2 aircraft of 1 type by hand, and an aircraft that is over its limit does not fly.",
 			c.Tail, c.Days, dayplan.CheckDays, dayplan.CheckHours, stations, c.Tail, hhmm(r.From), r.At, c.Tail, r.With, r.Night, r.With, c.Tail),
 		Options: []airline.Option{
@@ -275,5 +349,5 @@ func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, tl day
 		return
 	}
 	s.checkPlans.Delete(key)
-	s.Airline.Emit(code, "action", s.routedWords(r, changed), nil)
+	s.Airline.Emit(code, "action", s.routedWords(r, changed, defect), nil)
 }

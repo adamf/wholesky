@@ -139,6 +139,12 @@ func (w seatWorld) Policy(carrier string, a airline.Action) (string, bool) {
 			return "", false
 		}
 		return t.NoShowPolicy(), true
+	case "defects":
+		if s.fate == nil {
+			return "", false
+		}
+		pol := s.fate.MxPolicyOf(code)
+		return "fix " + pol.Fix + ", order " + pol.Order, true
 	case "reaccommodate":
 		if a.Flight == "" {
 			if t == nil {

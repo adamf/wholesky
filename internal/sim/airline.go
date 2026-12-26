@@ -250,6 +250,9 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 			st.GateWait, st.RemoteStand = fate.GateWait, fate.Remote
 			st.DeIce, st.DeIced = fate.DeIce, fate.DeIced
 		}
+		if !fate.Cancelled {
+			st.Fix = fate.Fix
+		}
 		st.NightHold, st.NightAt, st.Divert = fate.Curfew, fate.CurfewAt, fate.Divert
 		if !fate.Cancelled {
 			st.SlotMin, st.Program, st.Regulation = fate.ATFM, fate.Program, fate.Regulation
@@ -533,6 +536,12 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 				sc.Costs["ferry flights"] += w.s.ferryCost(code, fe.Aircraft, fe.From, fe.To, fe.In-fe.Out)
 			}
 		}
+	}
+	// The work on the defects that the stations have closed: the labour,
+	// the parts, and the sending of a part to a station (defects.go).
+	if own, flown := w.s.defectCost(code, pos); own+flown > 0 {
+		sc.Costs["maintenance"] += own
+		bought += flown
 	}
 	// What the selling cost: the distribution systems' booking fees, the
 	// commissions and overrides paid to sellers, and the carrier's own
@@ -878,6 +887,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		return result, err
 	}
 	if result, done, err := w.actRecovery(code, a); done {
+		return result, err
+	}
+	if result, done, err := w.actDefects(code, a); done {
 		return result, err
 	}
 	if result, done, err := w.actPassengers(code, a); done {

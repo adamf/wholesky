@@ -412,6 +412,12 @@ func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
 		return
 	}
 	key := dayplan.Key(f)
+	if s.fate.Of(f).ForLimit() {
+		// The aircraft is at the station, and a limit of a defect stops the
+		// leg: the maintenance desk decides (defects.go).
+		s.askLimit(ctx, f)
+		return
+	}
 	if _, asked := s.askedAircraft.LoadOrStore(key, true); asked {
 		return
 	}
@@ -880,6 +886,9 @@ type aircraftView struct {
 	SparesFree  int           `json:"spares_free"`
 	HeavyChecks int           `json:"heavy_checks"`
 	HeavyDays   int           `json:"heavy_days"`
+	// Defects is the defects that the aircraft found in service and that
+	// the carrier deferred under its equipment list (defects.go).
+	Defects defectView `json:"defects"`
 }
 
 func (s *Sim) tailSignals(code string, pos int) (all, out []tailSignal, stranded int, due []checkSignal) {
@@ -923,6 +932,7 @@ func (w seatWorld) Aircraft(code string) (any, bool) {
 	v.Spares, v.SparesFree, v.HeavyChecks = s.spareSignals(code)
 	v.Fleet, v.OutOfPlace, v.Stranded, v.Checks = s.tailSignals(code, pos)
 	v.Stations = s.fate.Stations(s.Manifest, code)
+	v.Defects = s.defectsOf(code, pos)
 	if v.Morning = s.fate.Strays(s.Manifest, code); v.Morning == nil {
 		v.Morning = []dayplan.Stray{}
 	}

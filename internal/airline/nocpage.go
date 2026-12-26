@@ -52,6 +52,10 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <p class="muted" style="margin:0 0 8px" id="checkrule"></p>
 <table><thead><tr><th>aircraft</th><th>type</th><th>where it is</th><th>days since its check</th><th>it must have its check</th><th>the swap that the desk found</th></tr></thead><tbody id="checks"></tbody></table></section>
 
+<section class="wide"><h2>Defects <span class="n muted" id="defectsn"></span></h2>
+<p class="muted" style="margin:0 0 8px" id="defectrule"></p>
+<div style="max-height:360px;overflow:auto"><table><thead><tr><th>aircraft</th><th>item</th><th>category</th><th>found</th><th>its last day</th><th>limit</th><th>work</th><th>the night to come</th><th>legs that it stops today</th></tr></thead><tbody id="defects"></tbody></table></div></section>
+
 <section class="wide"><h2>The aircraft <span class="n muted" id="fleetn"></span></h2>
 <p class="muted" style="margin:0 0 8px">Every aircraft: its type, where it is, what it is still to fly, and its check. A swap needs 2 aircraft of 1 type, and a free aircraft at the right airport is the cheapest one. The levers swap and ferry on the Airline tab take a tail from this list.</p>
 <div class="form" style="margin-bottom:8px"><label>find: tail, type, airport<input id="fleetq" placeholder="738 ORD"></label><label style="flex:0 0 auto"><input type="checkbox" id="fleetfree" style="width:auto;vertical-align:middle"> free: no more legs today</label></div>
@@ -229,6 +233,16 @@ function drawSpares(v) {
   rows($("spares"), list, (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, a.at); cell(tr, a.state + (a.flight ? ": " + a.flight : "")); cell(tr, a.days_left || ""); cell(tr, a.back_on_day || ""); });
   if (!list.length) { const tr = document.createElement("tr"); cell(tr, "the schedule keeps no aircraft of this carrier out of its lines").colSpan = 6; $("spares").appendChild(tr); }
 }
+// The open defects of the carrier's aircraft, the one that is due first
+// first: each with its item, its last day, its limit and the legs of
+// today that the limit stops.
+function drawDefects(v) {
+  const d = v.defects || {}, open = d.open || [];
+  $("defectsn").textContent = "· " + open.length + " open, " + (d.found_today || 0) + " found today, " + (d.closed || []).length + " closed for " + money(d.cost || 0);
+  $("defectrule").textContent = "Today is day " + (d.world_day || 0) + " of the world. An aircraft flies with a deferred defect and the limit of its item until a maintenance station closes it, and it does not fly after the last day of the defect. The policy: " + (d.policy_words || "") + ". The levers defects and fix on the Airline tab set the policy and fix 1 defect at the gate.";
+  rows($("defects"), open.slice(0, 400), (tr, a) => { cell(tr, a.tail); cell(tr, a.item + " " + a.title); cell(tr, a.category); cell(tr, "day " + a.found_day + (a.found_at ? " at " + a.found_at : "")); cell(tr, "day " + a.due_day + (a.over_interval ? ": over" : ""), a.over_interval || a.days_left === 0 ? "bad" : ""); cell(tr, a.limit || "", "wrap"); cell(tr, a.work_min + " min" + (a.part ? ", part " + a.part : "") + (a.fix_at_gate ? ", fix at the gate" : ""), "wrap"); cell(tr, a.closes_tonight_at ? "closes it at " + a.closes_tonight_at : (a.night_at ? "at " + a.night_at + ", not closed" : "at no station")); cell(tr, (a.stops || []).join(", "), "wrap"); });
+  if (!open.length) { const tr = document.createElement("tr"); cell(tr, "no aircraft has an open defect").colSpan = 9; $("defects").appendChild(tr); }
+}
 // The day of the week, and the flights of each day of the week.
 async function week() {
   const r = await fetch("/carrier/" + CODE + "/schedule"); if (!r.ok) return;
@@ -244,6 +258,7 @@ async function fleet() {
   aircraft = v.fleet || [];
   drawFleet();
   drawChecks(v);
+  drawDefects(v);
   drawSpares(v);
   week();
 }

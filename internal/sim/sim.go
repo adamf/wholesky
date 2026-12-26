@@ -2243,6 +2243,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 		}
 		s.loopAt("the day's weather, operations centres and labour")
 		s.weatherIncidents(prev, cur)
+		s.defectTick(ctx, prev, cur)
 		s.advise(ctx, cur)
 		s.nocTick(ctx, cur)
 		s.labourTick(ctx, prev, cur)
@@ -3292,6 +3293,9 @@ func fateLines(f dayplan.Flight, from string) (delay, crew string) {
 	}
 	if f.LateAircraft > 0 {
 		parts = append(parts, fmt.Sprintf("late aircraft %dm", f.LateAircraft))
+	}
+	if f.Fix > 0 {
+		parts = append(parts, fmt.Sprintf("work on a defect at the gate %dm", f.Fix))
 	}
 	if f.LateCrew > 0 {
 		parts = append(parts, fmt.Sprintf("late crew from another aircraft %dm", f.LateCrew))

@@ -384,6 +384,9 @@ type Plan struct {
 	gate      map[string]bool
 	noDefects bool
 	div       *diversions
+	// byCarrier is the lines of each carrier, for a reader that asks for 1
+	// carrier's defects many times.
+	byCarrier carrierLines
 }
 
 // leftAt is an aircraft and the airport where the day leaves it.
