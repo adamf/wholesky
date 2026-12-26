@@ -737,7 +737,8 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   that the desk sent to a remote stand after 60 minutes was 60 minutes
   late. A bus now takes 15 minutes from the stand to the terminal. A
   seat that runs operations is asked about each arrival that would wait
-  more than 15 minutes, and can have it go to a remote stand at once.
+  more than 15 minutes. It can have the arrival go to a remote stand at
+  once, or have a tug take an aircraft off a gate for it.
 - **A carrier had no choice in the snow.** The tower de-iced a departure
   again when its holdover time passed in the queue for the runway. A
   carrier can now hold its departures at the gate before a de-icing,
@@ -1157,9 +1158,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   terminal, and 2 carriers share none. The count of the gates of each
   size is from the schedule, with a margin that is the world's number.
   The aircraft of a first departure and of a last arrival take no gate.
-  A seat chooses a remote stand for an arrival before the arrival asks
-  for a gate only, and no aircraft is towed off a gate for an arrival.
-  See "The gates" in [noc.md](noc.md).
+  A seat chooses a remote stand or a tow for an arrival only when it is
+  asked, before the arrival asks for a gate. The autopilot tows no
+  aircraft for an arrival. See "The gates" in [noc.md](noc.md).
 - **The policy to hold a departure before its de-icing changes no day
   of drawn weather.** A departure is de-iced a second time only when the
   queue for the runway is longer than the holdover time. The pads are

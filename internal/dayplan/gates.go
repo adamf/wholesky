@@ -1,6 +1,8 @@
 package dayplan
 
 import (
+	"errors"
+	"fmt"
 	"sort"
 
 	"github.com/adamf/wholesky/internal/refdata"
@@ -64,6 +66,15 @@ import (
 // wait longer than GateAsk minutes or go to a remote stand (GateWaiters),
 // and the world asks the seat about each.
 //
+// The tow. A seat can also have a tug take an aircraft off a gate, so
+// that the gate is free for the arrival (Tow). The departure of that
+// aircraft then leaves from a remote stand, RemoteStandMin minutes later.
+// The seat names the aircraft, and the plan has the tow as a fact with
+// its minute: the pass does not choose an aircraft. A choice in the pass
+// by the times of the departures had no answer that stands, because the
+// time of a departure that the pass has not worked can change later in
+// the same pass.
+//
 // One answer that stands. The pass does not know how long an arrival
 // waits until a gate is free. A departure that waits for the aircraft or
 // for the crew of such an arrival is therefore not worked until the
@@ -86,6 +97,9 @@ const (
 	// asked about an arrival. It is the same as RemoteStandMin: a remote
 	// stand is the quicker way only for a longer wait.
 	GateAsk = 15
+	// TowMin is the minutes that a tug needs to have an aircraft off its
+	// gate, from the order. It is the world's number: no figure was read.
+	TowMin = 15
 )
 
 // The sizes of a gate, in Flight.GateSize.
@@ -277,6 +291,121 @@ func (p *Plan) GateAt(f world.Flight) int {
 // gateAt is the minute at which a flight asks for a gate.
 func gateAt(f world.Flight, pf *Flight) int {
 	return f.ArrMin + pf.ArrDelay - pf.GateWait - pf.Bus
+}
+
+// Holder is an aircraft that holds a gate of a carrier at an airport at a
+// minute, by the next leg of its line.
+type Holder struct {
+	// Next is the leg that the aircraft is to fly from the gate.
+	Next world.Flight
+	// Leaves is the minute of the day at which the aircraft leaves the
+	// gate as the plan stands: the time of Next, or the minute at which a
+	// tug takes it off when Next does not fly. NoLeg says Next does not
+	// fly.
+	Leaves int
+	NoLeg  bool
+	// Size is the size of the gate that it holds.
+	Size int
+}
+
+// GateHolders is the aircraft that hold a gate of a carrier at an airport
+// at a minute of the day, as the plan stands, in the order of the
+// schedule. An aircraft that a tug is to take off its gate is not one of
+// them. It is for the question to a seat about an arrival that waits: see
+// Tow.
+func (p *Plan) GateHolders(m *world.Manifest, carrier, iata string, at int) []Holder {
+	if p == nil {
+		return nil
+	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	g := p.gr
+	if g == nil || g.of != m || p.noAirports {
+		return nil
+	}
+	var out []Holder
+	for i, f := range m.Flights {
+		d := g.after[i]
+		pf := p.Flights[g.keys[i]]
+		if d < 0 || f.Carrier != carrier || f.To != iata || pf == nil || pf.Cancelled || pf.GateSize == 0 {
+			continue
+		}
+		in := f.ArrMin + pf.ArrDelay
+		next, pn := m.Flights[d], p.Flights[g.keys[d]]
+		if pn == nil || pn.TowAt > 0 || in > at {
+			continue
+		}
+		h := Holder{Next: next, Leaves: next.DepMin + pn.DepDelay, Size: pf.GateSize}
+		if pn.Cancelled {
+			h.Leaves, h.NoLeg = in+GateStand, true
+		}
+		if h.Leaves > at {
+			out = append(out, h)
+		}
+	}
+	return out
+}
+
+// Tow has a tug take the aircraft of a departure off its gate to a remote
+// stand, so that the gate is free for an arrival at the minute at. now is
+// the minute of the day, or -1 before the day.
+//
+// The gate is free from the minute at. The departure leaves from the
+// stand, and its passengers go to the aircraft by bus: it leaves
+// RemoteStandMin minutes later than it would (Flight.Stand). The tow is a
+// fact of the plan, as a retime is, and the surface pass does not decide
+// it: the pass frees the gate at that minute each time that it is worked.
+// The line of the departure is worked again, and then the airports.
+//
+// It refuses a departure that leaves its gate before the tug has the
+// aircraft off, one whose aircraft holds no gate at that minute, and one
+// that a tug takes already. It returns the flights whose fate changed.
+func (p *Plan) Tow(m *world.Manifest, f world.Flight, at, now int) ([]world.Flight, error) {
+	if p == nil {
+		return nil, errors.New("the day has no plan")
+	}
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.noAirports {
+		return nil, errors.New("the plan has no gates")
+	}
+	g := p.grounds(m)
+	i, ok := g.index[Key(f)]
+	pf := p.Flights[Key(f)]
+	switch {
+	case !ok || pf == nil:
+		return nil, errors.New("the plan does not have the flight")
+	case pf.TowAt > 0:
+		return nil, fmt.Errorf("a tug has the aircraft off its gate at minute %d already", pf.TowAt)
+	case now >= 0 && at < now:
+		return nil, errors.New("the minute of the tow is before the present")
+	case gone(f, pf, now) || (!pf.Cancelled && f.DepMin+pf.DepDelay <= at):
+		return nil, errors.New("the flight leaves its gate before the tug has the aircraft off")
+	}
+	b := g.before[i]
+	if b < 0 {
+		return nil, errors.New("the aircraft of the flight holds no gate")
+	}
+	in, pb := m.Flights[b], p.Flights[g.keys[b]]
+	if pb == nil || pb.Cancelled || pb.GateSize == 0 || in.ArrMin+pb.ArrDelay > at || in.ArrMin+pb.ArrDelay+GateStand <= at {
+		return nil, errors.New("the aircraft of the flight is not at a gate at that minute")
+	}
+	p.tally(pf, -1)
+	pf.TowAt, pf.Stand = at, RemoteStandMin
+	p.tally(pf, +1)
+	p.dirty = true
+	// The aircraft holds a gate, so the flight is a leg of a line.
+	changed := append([]world.Flight{f}, p.rework(m, lineKey(f.Carrier, f.Tail), now)...)
+	changed = append(changed, p.surface(m, now)...)
+	seen := map[string]bool{}
+	out := changed[:0]
+	for _, c := range changed {
+		if !seen[Key(c)] {
+			seen[Key(c)] = true
+			out = append(out, c)
+		}
+	}
+	return out, nil
 }
 
 // gateRun is the gates of the day's airports as the surface pass works

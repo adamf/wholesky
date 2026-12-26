@@ -106,6 +106,12 @@ type FlightState struct {
 	Bus        int    `json:"bus,omitempty"`
 	Gate       string `json:"gate,omitempty"`
 	GateChoice string `json:"gate_choice,omitempty"`
+	// Stand is the minutes later that the flight leaves because a tug took
+	// its aircraft off its gate to a remote stand for an arrival: they are
+	// in its departure delay. TowAt is the time at which the tug has the
+	// aircraft off the gate, as HHMM.
+	Stand int    `json:"stand,omitempty"`
+	TowAt string `json:"tow_at,omitempty"`
 	// DeIce is the minutes that the flight keeps its gate for de-icing:
 	// its wait for a pad and the de-icing. They are in its departure
 	// delay. DeIced is the times that it is de-iced.

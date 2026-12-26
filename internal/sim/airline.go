@@ -243,6 +243,9 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 		st.Delay, st.Crew = fateLines(fate, w.s.crewFrom(f))
 		if !fate.Cancelled {
 			st.CrewWait, st.CrewKept = fate.LateCrew, fate.Kept
+			if st.Stand = fate.Stand; fate.TowAt > 0 {
+				st.TowAt = hhmm(fate.TowAt)
+			}
 		}
 		if st.Airport = w.s.airportLine(f, fate); st.Airport != "" {
 			st.TaxiOut, st.TaxiIn = w.s.taxi(f)

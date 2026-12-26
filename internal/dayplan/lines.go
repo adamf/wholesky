@@ -1192,6 +1192,10 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	// take a crew past its limits.
 	pf.DepDelay += pf.Curfew
 	pf.ArrDelay += pf.Curfew
+	// A leg whose aircraft a tug took to a remote stand leaves that much
+	// later: its passengers go to the aircraft by bus (Plan.Tow).
+	pf.DepDelay += pf.Stand
+	pf.ArrDelay += pf.Stand
 	// The tower's hold at the gate, the de-icing and the wait for the
 	// runway come last, when the leg flies, and then the wait for a gate
 	// where the leg lands. The crew of the leg is checked without them: the

@@ -338,8 +338,9 @@ airport has a code, a name, a city, a country, a place and a clock, and
 the data that the compiler reads has no terminal for an airport or for a
 carrier. Nothing is built for terminals: a carrier's gates at an airport
 are 1 group, and a connection has no walk from one terminal to another.
-The plan does not tow an aircraft off a gate for an arrival, gives no
-gate of 1 carrier to another, and has no de-icing for frost ([noc.md](noc.md#what-is-not-built-at-the-airports)).
+The plan gives no gate of 1 carrier to another, the autopilot tows no
+aircraft off a gate for an arrival, and the world has no de-icing for
+frost ([noc.md](noc.md#what-is-not-built-at-the-airports)).
 
 **Ground handling and catering.** Ground handlers receive the load
 messages the DCS already sends. A turnaround is built from its tasks,

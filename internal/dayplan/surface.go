@@ -819,6 +819,13 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 			// A tug takes it off the gate when it has stood GateStand
 			// minutes.
 			heap.Push(h, surfEvent{at: cur.at + GateStand, kind: evFree, i: i})
+			if d := g.after[i]; d >= 0 {
+				if pd := p.Flights[g.keys[d]]; pd != nil && pd.TowAt > 0 {
+					// A tug takes it off the gate sooner, for an arrival:
+					// see Plan.Tow.
+					heap.Push(h, surfEvent{at: max(pd.TowAt, cur.at), kind: evFree, i: i})
+				}
+			}
 		}
 		if wait != pf.GateWait || remote != pf.Remote || bus != pf.Bus || size != pf.GateSize {
 			note(f)

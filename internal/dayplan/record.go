@@ -59,7 +59,8 @@ func own(pf *Flight, r Flight) (dep, arr int) {
 // up of its own delay in the air. On a recorded day it is the record's,
 // with what was added to the leg's own and what each regulation with a
 // slot list holds it for. A reserve callout is on top where no roster
-// works it.
+// works it. The minutes of a remote stand are not in it: only a leg of a
+// line has them, and the line's work adds them (workLeg).
 //
 // A line that is worked again with nothing changed must come out as it
 // was. Until 23 December 2026 a leg that was worked again landed as late

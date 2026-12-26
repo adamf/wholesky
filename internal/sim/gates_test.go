@@ -246,12 +246,21 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 	}
 	was := s.Flights[cc][at]
 	s.Flights[cc][at].Equipment, s.Flights[cc][at].Seats = "789", 290
-	s.fate.Update(held, func(pf *dayplan.Flight) { pf.DeIceHold = 5 })
+	// The board has the stand of a departure whose aircraft a tug took off
+	// its gate at 1140.
+	s.fate.Update(held, func(pf *dayplan.Flight) { pf.DeIceHold, pf.Stand, pf.TowAt = 5, 15, 700 })
 	for _, st := range w.Flights(cc) {
-		if st.Flight == held.Carrier+held.Number && st.From == held.From && (st.DeIceHold != 5 || !strings.Contains(st.Delay, ", of them 5m held at the gate by your policy")) {
+		if st.Flight != held.Carrier+held.Number || st.From != held.From {
+			continue
+		}
+		if st.DeIceHold != 5 || !strings.Contains(st.Delay, ", of them 5m held at the gate by your policy") {
 			t.Errorf("the board's row for a departure that its carrier held 5 minutes: %+v", st)
 		}
+		if st.Stand != 15 || st.TowAt != "1140" || !strings.Contains(st.Delay, "leaves from a remote stand 15m: a tug has its aircraft off the gate at 1140") {
+			t.Errorf("the board's row for a departure that leaves from a remote stand: %+v", st)
+		}
 	}
+	s.fate.Update(held, func(pf *dayplan.Flight) { pf.Stand, pf.TowAt = 0, 0 })
 	wideWaits, wideMin, wideAt, wideAtMin := 0, 0, 0, 0
 	for _, f := range s.Flights[cc] {
 		if a := s.fate.Of(f); !a.Cancelled && a.GateWait > 0 && dayplan.GateSizeOf(f.Equipment, f.Seats) == dayplan.GateWide {

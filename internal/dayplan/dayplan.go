@@ -145,6 +145,12 @@ type Flight struct {
 	// minutes are part of the arrival delay. It is 0 for a flight that
 	// has a gate.
 	Bus int
+	// Stand is the minutes later that the flight leaves because a tug took
+	// its aircraft off its gate to a remote stand, for an arrival: its
+	// passengers go to the aircraft by bus. The minutes are part of the
+	// departure delay. TowAt is the minute of the day at which the tug
+	// has the aircraft off the gate. See Plan.Tow, in gates.go.
+	Stand, TowAt int
 	// Off says the schedule does not have the flight on this day of the
 	// week (world.Flight.Days, Plan.Calendar). The flight is not flown and
 	// is not counted: it is in no line, it has no crew, and the summary

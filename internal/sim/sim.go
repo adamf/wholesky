@@ -3325,6 +3325,9 @@ func fateLines(f dayplan.Flight, from string) (delay, crew string) {
 	if f.Curfew > 0 {
 		parts = append(parts, fmt.Sprintf("held for the night rule of %s %dm", f.CurfewAt, f.Curfew))
 	}
+	if f.Stand > 0 {
+		parts = append(parts, fmt.Sprintf("leaves from a remote stand %dm: a tug has its aircraft off the gate at %s", f.Stand, hhmm(f.TowAt)))
+	}
 	if len(parts) > 0 {
 		delay = fmt.Sprintf("%dm: %s", f.DepDelay, strings.Join(parts, " · "))
 	}

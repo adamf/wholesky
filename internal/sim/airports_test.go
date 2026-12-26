@@ -119,7 +119,7 @@ func TestTheDeskAsksASeatAboutAnArrivalThatWaitsForAGate(t *testing.T) {
 	s.clock.Sync(time.Now(), 640, 0)
 	s.workAirports(ctx, 640)
 	d := answer(t, s, "UA", token, dayplan.GateRemote)
-	if d.Department != "ops" || d.Default != dayplan.GateWaits || optionKeys(d) != "wait, remote" || d.Size != 0 || d.Flight != "UA0031" || d.Board != "CCC" ||
+	if d.Department != "ops" || d.Default != dayplan.GateWaits || optionKeys(d) != "wait, remote, tow" || d.Size != 0 || d.Flight != "UA0031" || d.Board != "CCC" ||
 		d.Title != "UA31 CCC-HUB waits 60 minutes for a gate at HUB and goes to a remote stand: a bus has its passengers at the terminal 15 minutes after that, at 1255" {
 		t.Errorf("the question about UA31: %+v", d)
 	}
@@ -130,6 +130,13 @@ func TestTheDeskAsksASeatAboutAnArrivalThatWaitsForAGate(t *testing.T) {
 	}
 	if !strings.Contains(d.Options[1].Label, "15 minutes of bus") {
 		t.Errorf("the choice of the stand: %q", d.Options[1].Label)
+	}
+	// N1 leaves its gate at 1250 and N2 at 1255: the tug would take N2.
+	if want := "have a tug take N2 off its gate: the gate is free at 1140, and UA22 HUB-BBB leaves from a remote stand 15 minutes later, at 1310"; d.Options[2].Label != want {
+		t.Errorf("the choice of the tow: %q\nwant %q", d.Options[2].Label, want)
+	}
+	if want := "Tow: a tug takes N2 to a remote stand. Of the aircraft at a gate that the arrival can take, it leaves its gate the latest, at 1255. The tug has it off 15 minutes after the order, and no sooner than the arrival asks for the gate. Its next leg then leaves from the stand, 15 minutes later than it would."; !strings.HasSuffix(d.Detail, want) {
+		t.Errorf("the question does not say %q: %q", want, d.Detail)
 	}
 	for wait := time.Now().Add(10 * time.Second); s.fate.Of(in3).GateChoice != dayplan.GateRemote || s.fate.Of(in3).ArrDelay != 15; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
@@ -231,6 +238,155 @@ func TestTheDeskAsksASeatAboutAnArrivalThatWaitsForAGate(t *testing.T) {
 	wide.Equipment, wide.Seats = "789", 290
 	if line := s.airportLine(wide, dayplan.Flight{GateSize: dayplan.GateWide}); strings.Contains(line, "wide-body gate") {
 		t.Errorf("the board's line for a wide-body aircraft at its gate: %q", line)
+	}
+}
+
+// gateSim is the plan's world of the gates as a small world of the sim,
+// with a seat that runs operations by hand. UA12 leaves 130 minutes late,
+// at 1250, and UA22 leaves 85 minutes late, at 1255. more is flights that
+// the world has too, and late their delays by number.
+func gateSim(t *testing.T, more []world.Flight, late map[string]int) (*Sim, *world.Manifest, string) {
+	t.Helper()
+	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, BlockMin: arr - dep, Tail: tail, Equipment: "738", Seats: 180}
+	}
+	m := &world.Manifest{
+		Airports: []world.Airport{{IATA: "HUB", ICAO: "XHUB", Lat: 50, Lon: 8}},
+		Carriers: []world.Carrier{{Designator: "UA", Hub: "HUB"}},
+		Flights: append([]world.Flight{
+			leg("0011", "AAA", "HUB", 480, 600, "N1"), leg("0012", "HUB", "AAA", 640, 760, "N1"),
+			leg("0021", "BBB", "HUB", 530, 650, "N2"), leg("0022", "HUB", "BBB", 690, 810, "N2"),
+			leg("0031", "CCC", "HUB", 580, 700, "N3"), leg("0032", "HUB", "CCC", 720, 840, "N3"),
+			leg("0041", "DDD", "HUB", 630, 750, "N4"), leg("0042", "HUB", "DDD", 790, 910, "N4"),
+		}, more...),
+	}
+	if late == nil {
+		late = map[string]int{"0012": 130, "0022": 85}
+	}
+	own := func(f world.Flight, _ time.Time) (int, int) { return late[f.Number], late[f.Number] }
+	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
+		fate: dayplan.BuildWith(m, time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC), own, dayplan.Options{Calm: true}), Flights: map[string][]world.Flight{"UA": m.Flights},
+		Airline: airline.New(20 * time.Second), Tenants: map[string]*host.Tenant{"UA": {}}}
+	_, token, err := s.Airline.Take("UA", "ops")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "ops", true); err != nil {
+		t.Fatal(err)
+	}
+	return s, m, token
+}
+
+// A seat has a tug take an aircraft off its gate for an arrival that
+// waits.
+//
+// The world is that of the test of the question. At 1040 the seat is asked
+// about UA31, which comes at 1140, and answers tow. N2 leaves its gate the
+// latest, at 1255: a tug has it off at 1140. UA31 has that gate at once,
+// and UA22 leaves from a remote stand at 1310, 100 minutes late. UA41 then
+// finds a gate free at 1230, and the seat is asked nothing about it.
+//
+// When the seat is asked at 1129, the tug has N2 off at 1144, 15 minutes
+// after the order, and UA31 waits 4 minutes.
+func TestTheSeatHasATugTakeAnAircraftOffItsGate(t *testing.T) {
+	s, m, token := gateSim(t, nil, nil)
+	ctx := context.Background()
+	in3, out2, in4 := m.Flights[4], m.Flights[3], m.Flights[6]
+	s.clock.Sync(time.Now(), 640, 0)
+	if h, at := s.towFor(in3), s.towAt(in3); h == nil || h.Next.Number != "0022" || h.Leaves != 775 || at != 700 {
+		t.Fatalf("at 1040 the tug would have N2 off at 1140: %+v at %d", h, at)
+	}
+	s.gateDesk(ctx, 640)
+	d := answer(t, s, "UA", token, gateTow)
+	if optionKeys(d) != "wait, remote, tow" {
+		t.Errorf("the choices are %q", optionKeys(d))
+	}
+	for wait := time.Now().Add(10 * time.Second); s.fate.Of(out2).TowAt == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("UA22 after the seat answered tow: %+v", s.fate.Of(out2))
+		}
+	}
+	if a, b := s.fate.Of(out2), s.fate.Of(in3); a.TowAt != 700 || a.Stand != 15 || a.DepDelay != 100 || b.GateWait != 0 || b.Remote || b.ArrDelay != 0 {
+		t.Errorf("UA22 leaves from the stand 100 minutes late, and UA31 has its gate at once: %+v, %+v", a, b)
+	}
+	if a := s.fate.Of(in4); a.GateWait != 0 {
+		t.Errorf("UA41 finds a gate free: %+v", a)
+	}
+	var tape []string
+	for wait := time.Now().Add(5 * time.Second); len(tape) == 0; time.Sleep(10 * time.Millisecond) {
+		for _, e := range s.Airline.Tape("UA") {
+			if e.Kind == "action" {
+				tape = append(tape, e.Text)
+			}
+		}
+		if time.Now().After(wait) {
+			t.Fatal("the carrier's tape has no line for the tow")
+		}
+	}
+	if want := "a tug has N2 off its gate at HUB at 1140, as the seat chose: UA31 CCC-HUB has a gate at HUB with no wait"; tape[0] != want {
+		t.Errorf("the carrier's tape: %q\nwant %q", tape[0], want)
+	}
+	if delay, _ := fateLines(s.fate.Of(out2), ""); delay != "100m: carrier 85m · leaves from a remote stand 15m: a tug has its aircraft off the gate at 1140" {
+		t.Errorf("the board's line for the delay of UA22: %q", delay)
+	}
+	// The seat is asked nothing more: no arrival waits.
+	s.clock.Sync(time.Now(), 700, 0)
+	s.gateDesk(ctx, 700)
+	time.Sleep(150 * time.Millisecond)
+	if open := s.Airline.Inbox("UA"); len(open) != 0 || len(s.fate.GateWaiters()) != 0 {
+		t.Errorf("the seat is asked %+v, and the plan lists %v", open, s.fate.GateWaiters())
+	}
+	// N2 is at the stand, and no tug takes it again. N1 leaves at 1250,
+	// and N3 at 1200: a tug that is ordered at 1140 for an arrival of 1140
+	// would take N1.
+	if h := s.towFor(in3); h == nil || h.Next.Number != "0012" {
+		t.Errorf("with N2 at the stand the tug would take N1: %+v", h)
+	}
+
+	// Asked at 1129, the tug has N2 off at 1144. UA41 is 61 minutes from
+	// its gate then, and the seat is not asked about it yet.
+	s, m, token = gateSim(t, nil, nil)
+	in3, out2 = m.Flights[4], m.Flights[3]
+	s.clock.Sync(time.Now(), 689, 0)
+	s.gateDesk(ctx, 689)
+	d = answer(t, s, "UA", token, gateTow)
+	if !strings.Contains(d.Options[2].Label, "the gate is free at 1144, and UA22 HUB-BBB leaves from a remote stand 15 minutes later, at 1310") {
+		t.Errorf("the choice of the tow at 1129: %q", d.Options[2].Label)
+	}
+	for wait := time.Now().Add(10 * time.Second); s.fate.Of(out2).TowAt == 0; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("UA22 after the seat answered tow at 1129: %+v", s.fate.Of(out2))
+		}
+	}
+	if a, b := s.fate.Of(out2), s.fate.Of(in3); a.TowAt != 704 || a.DepDelay != 100 || b.GateWait != 4 || b.ArrDelay != 4 {
+		t.Errorf("the tug has N2 off at 1144, and UA31 waits 4 minutes: %+v, %+v", a, b)
+	}
+
+	// A wide-body arrival needs a wide-body gate, and the tug takes an
+	// aircraft that is at one. The world has 2 wide-body aircraft, as the
+	// plan's world of the sizes. UA12 leaves at 1240, UA22 at 1400, UA52 at
+	// 1250 and UA32 at 1350. N3 took a wide-body gate at 1140, when no
+	// narrow-body gate was free. UA61 comes at 1215 with a wide-body
+	// aircraft and waits for W5, to 1250. N2 leaves its gate the latest,
+	// and it is at a narrow-body gate: the tug would take N3, which is at
+	// a wide-body gate to 1350.
+	wide := func(n, from, to string, dep, arr int, tail string) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, BlockMin: arr - dep, Tail: tail, Equipment: "789", Seats: 290}
+	}
+	s, m, _ = gateSim(t, []world.Flight{wide("0051", "EEE", "HUB", 420, 610, "W5"), wide("0052", "HUB", "EEE", 670, 860, "W5"),
+		wide("0061", "FFF", "HUB", 545, 735, "W6"), wide("0062", "HUB", "FFF", 795, 985, "W6")},
+		map[string]int{"0012": 120, "0022": 150, "0052": 100, "0032": 110})
+	s.clock.Sync(time.Now(), 680, 0)
+	in6 := m.Flights[10]
+	if a, b := s.fate.Of(in6), s.fate.Of(m.Flights[4]); a.GateWait != 35 || b.GateSize != dayplan.GateWide {
+		t.Fatalf("UA61 waits 35 minutes for a wide-body gate, and N3 is at one: %+v, %+v", a, b)
+	}
+	if h := s.towFor(in6); h == nil || h.Next.Number != "0032" || h.Leaves != 830 || h.Size != dayplan.GateWide {
+		t.Errorf("for UA61 the tug would take N3 off its wide-body gate: %+v", h)
+	}
+	// For a narrow-body arrival at that minute it would take N2, to 1400.
+	if h := s.towFor(m.Flights[6]); h == nil || h.Next.Number != "0022" || h.Leaves != 840 {
+		t.Errorf("for UA41 the tug would take N2: %+v", h)
 	}
 }
 

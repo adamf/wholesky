@@ -38,7 +38,8 @@ func TestTheDeIcingAndTheGatesThroughTheTools(t *testing.T) {
 			w.Write([]byte(`{"pos":600,"flights":[
 				{"flight":"UA0031","from":"CCC","to":"ORD","std":"0940","status":"departed","delay_min":0,"remote_stand":true,"bus":15,"gate_choice":"remote","taxi_in":20,"airport":"taxi 11m out at CCC, 20m in at ORD"},
 				{"flight":"UA0061","from":"FFF","to":"ORD","std":"0905","status":"departed","delay_min":0,"gate_wait":35,"gate":"wide","taxi_in":40,"airport":"taxi 11m out at FFF, 40m in at ORD"},
-				{"flight":"UA0003","from":"ORD","to":"DEN","std":"1000","status":"scheduled","delay_min":36,"deice":36,"deiced":1,"deice_hold":21,"deice_cost":500000,"airport":"taxi 28m out at ORD, 9m in at DEN"}]}`)) //nolint:errcheck
+				{"flight":"UA0003","from":"ORD","to":"DEN","std":"1000","status":"scheduled","delay_min":36,"deice":36,"deiced":1,"deice_hold":21,"deice_cost":500000,"airport":"taxi 28m out at ORD, 9m in at DEN"},
+				{"flight":"UA0022","from":"ORD","to":"BBB","std":"1130","status":"scheduled","delay_min":100,"stand":15,"tow_at":"1140"}]}`)) //nolint:errcheck
 		default:
 			json.NewEncoder(w).Encode(map[string]string{"ok": "done"}) //nolint:errcheck
 		}
@@ -71,7 +72,7 @@ func TestTheDeIcingAndTheGatesThroughTheTools(t *testing.T) {
 		}
 	}
 	call("flights", map[string]any{"find": "ORD"})
-	for _, want := range []string{`"remote_stand":true`, `"bus":15`, `"gate_choice":"remote"`, `"gate":"wide"`, `"gate_wait":35`, `"deice_hold":21`, `"deice_cost":500000`, `"money_unit":"UScents.`} {
+	for _, want := range []string{`"remote_stand":true`, `"bus":15`, `"gate_choice":"remote"`, `"gate":"wide"`, `"gate_wait":35`, `"deice_hold":21`, `"deice_cost":500000`, `"stand":15`, `"tow_at":"1140"`, `"money_unit":"UScents.`} {
 		if !strings.Contains(answer, want) {
 			t.Errorf("the answer of flights does not have %s: %s", want, answer)
 		}
@@ -81,15 +82,15 @@ func TestTheDeIcingAndTheGatesThroughTheTools(t *testing.T) {
 	if want := map[string]any{"kind": "deice", "policy": "hold"}; !reflect.DeepEqual(sent, want) || asked[len(asked)-1] != "POST /carrier/UA/act" {
 		t.Errorf("the policy was sent as %v to %s, want %v", sent, asked[len(asked)-1], want)
 	}
-	call("decide", map[string]any{"id": "d7", "option": "remote"})
-	if want := map[string]any{"id": "d7", "option": "remote"}; !reflect.DeepEqual(sent, want) || asked[len(asked)-1] != "POST /carrier/UA/decide" {
+	call("decide", map[string]any{"id": "d7", "option": "tow"})
+	if want := map[string]any{"id": "d7", "option": "tow"}; !reflect.DeepEqual(sent, want) || asked[len(asked)-1] != "POST /carrier/UA/decide" {
 		t.Errorf("the answer was sent as %v to %s, want %v", sent, asked[len(asked)-1], want)
 	}
 	// The tools say what each new field is, with its unit, and what a model
 	// can do about it.
 	for tool, words := range map[string][]string{
 		"act":     {"- deice (", "hold", "again", "45 minutes", "$2,500", "$5,000", "$10,000", "not a place in the queue"},
-		"flights": {"gate is narrow or wide", "wide-body gate only", "remote_stand", "bus is then the minutes", "gate_choice remote", "more than 15 minutes", "decide", "deice_cost", "in cents", "deice_hold", "kind deice"},
+		"flights": {"gate is narrow or wide", "wide-body gate only", "remote_stand", "bus is then the minutes", "gate_choice remote", "more than 15 minutes", "decide", "wait, remote, and tow", "stand on that flight", "tow_at, the time HHMM", "deice_cost", "in cents", "deice_hold", "kind deice"},
 		"noc":     {"narrow_gates", "wide_gates", "wide_flights", "wide_minutes", "held", "cost", "deice_policy", "hold or again", "gate_waits_wide", "gate_wait_min_wide", "deicings", "deice_cost", "deice_held", "drawn true", "degrees Celsius", "1.0 degrees or less"},
 		"weather": {"drawn true", "air is the degrees Celsius", "snow is the airports", "1.0 degrees or less"},
 	} {
@@ -99,7 +100,7 @@ func TestTheDeIcingAndTheGatesThroughTheTools(t *testing.T) {
 			}
 		}
 	}
-	if b, _ := brief("UA", "", "ops", "", false, ""); !strings.Contains(b, "kind deice, policy hold") || !strings.Contains(b, "go to a remote stand at once") || !strings.Contains(b, "wide-body gate only") || !strings.Contains(b, "cold enough on the day") {
+	if b, _ := brief("UA", "", "ops", "", false, ""); !strings.Contains(b, "kind deice, policy hold") || !strings.Contains(b, "go to a remote stand at once") || !strings.Contains(b, "have a tug take an aircraft off a gate") || !strings.Contains(b, "wide-body gate only") || !strings.Contains(b, "cold enough on the day") {
 		t.Errorf("the brief of operations does not have the de-icing and the gates: %s", b)
 	}
 }

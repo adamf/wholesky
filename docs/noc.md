@@ -1915,20 +1915,40 @@ A regional carrier that flies for a carrier uses that carrier's gates.
 - **The seat's choice.** The desk tells a carrier of each arrival that
   would wait more than 15 minutes for a gate, or that would go to a
   remote stand. It does so 60 minutes or less before the arrival asks
-  for a gate. A seat that runs operations is asked, with 2 choices.
+  for a gate. A seat that runs operations is asked, with 3 choices.
   `wait` is the desk's rule, and the default. `remote` has the arrival
   go to a remote stand at the minute at which it asks, when no gate is
-  free then: it does not wait, and has the 15 minutes of the bus. The
-  question closes when the flight asks for a gate, at the end of its
-  taxi. An arrival that finds a gate free takes it, whatever the choice.
-  15 minutes, the least wait of a question, is the minutes of the bus: a
-  remote stand is the quicker way only for a longer wait. Both 15 and 60
-  are the world's numbers.
+  free then: it does not wait, and has the 15 minutes of the bus. `tow`
+  is the third. The question closes when the flight asks for a gate, at
+  the end of its taxi. An arrival that finds a gate free takes it,
+  whatever the choice. 15 minutes, the least wait of a question, is the
+  minutes of the bus: a remote stand is the quicker way only for a
+  longer wait. Both 15 and 60 are the world's numbers.
+- **The tow.** With `tow` a tug takes an aircraft of the carrier off a
+  gate that the arrival can take, to a remote stand. The question names
+  the aircraft: of those at such a gate when the arrival asks, the one
+  that leaves its gate the latest as the plan stands. The tug has it off
+  15 minutes after the order, and no sooner than the arrival asks for
+  the gate. A seat that answers 15 minutes or more before then has the
+  gate free at that minute. The next leg of the aircraft leaves from the
+  stand, and its passengers go to it by bus: it leaves 15 minutes later
+  than it would (`stand`, with the time of the tow as `tow_at`). An
+  aircraft whose next leg does not fly can be towed too, and no flight
+  is later for it. The 15 minutes of the tug are the world's number: no
+  figure was read.
+- **Why the seat names the aircraft.** The tow is a fact of the plan with
+  its minute, as a retime is, and the pass frees the gate at that minute
+  each time that it is worked (`Plan.Tow`). The pass does not choose an
+  aircraft. At the minute of an arrival it does not know when each
+  aircraft at a gate leaves: the time of a departure that it has not
+  worked can change later in the same pass. A choice in the pass by those
+  times had no answer that stands.
 - **What has landed has landed.** A flight that has asked for a gate
   keeps its wait, and takes its gate at the minute that it had.
 - **The taxi time in.** A flight is the airport's taxi time and its own
-  wait from its landing to its gate. The movement message has the
-  aircraft on the ground that long before it is at its gate. The plan
+  wait from its landing to its gate, and the 15 minutes of the bus when
+  it is at a remote stand. The movement message has the aircraft on the
+  ground that long before it is at its gate. The plan
   can give a flight its wait after the flight left, and the world lands
   the flight at the minute that the plan then has.
 
@@ -1938,9 +1958,10 @@ gate is free. A schedule that is flown on time has none.
 
 **The record.** On a recorded day the count of a carrier's gates of each
 size is from the larger of 2 figures: the most aircraft of that size that
-the schedule has at a gate at 1 time, and the most that the record has. The airline had a gate
-for each aircraft of the record. The record's times at the gate have the
-waits of that day in them, and the plan adds none. The recorded day with
+the schedule has at a gate at 1 time, and the most that the record has.
+The airline had a gate for each aircraft of the record. The record's
+times at the gate have the waits of that day in them, and the plan adds
+none. The recorded day with
 nothing added has no wait for a gate, and an arrival waits only when
 somebody changes the day. An aircraft that the record has leave before
 it comes in holds no gate: the airline flew that leg with another
@@ -1955,8 +1976,8 @@ departure when the arrival has its gate, at the time that the departure
 then has.
 
 The desk decides about a late crew from the minute at which the crew's
-flight lands, without that flight's wait for a gate. The leg waits for
-the crew with that wait. A decision with the wait had no answer that
+flight lands, without that flight's wait for a gate and without the bus
+of a remote stand. The leg waits for the crew with both. A decision with the wait had no answer that
 stands where the aircraft of the leg held the gate that the crew's
 flight waited for. The leg that waited held the gate longer, the crew
 was more than 90 minutes late, and the desk had the leg leave with the
@@ -1973,9 +1994,9 @@ whole sky a second time. No flight changes, on 4 days with other
 weather, and the airports do not give up.
 
 **What the desk does not do.** The desk holds no departure for a gate,
-and it gives no arrival the gate of another carrier. It does not tow an
-aircraft off a gate for an arrival before the aircraft has stood 180
-minutes: see [what is not built](#what-is-not-built-at-the-airports). After a swap the plan counts the gates by
+and it gives no arrival the gate of another carrier. On autopilot it
+tows no aircraft off a gate for an arrival before the aircraft has stood
+180 minutes: see [what is not built](#what-is-not-built-at-the-airports). After a swap the plan counts the gates by
 the legs of the schedule's lines: an aircraft that comes in after the
 leg that it was to fly has left holds a gate until the tug takes it off.
 
@@ -2021,9 +2042,10 @@ in this repository
   airports of `world.json` and `thanksgiving.json` are in the table, and
   1,721 of them have each station within 25 km.
 - The other 474 airports have no temperature, and a drawn system brings
-  no snow to them. Most are in the tropics. 40 of them have a coldest
-  month of 3.0 degrees Celsius or less at the nearest station beyond the
-  limit, and the compiled sky has 234 departures a day from those 40.
+  no snow to them. 434 of them have a coldest month above 3.0 degrees
+  Celsius at the nearest station beyond the limit. The other 40 have 3.0
+  degrees or less there, and the compiled sky has 234 departures a day
+  from those 40.
 - The temperature is that of the station. The world has no elevation for
   an airport, and does not correct for a difference in height.
 
@@ -2716,16 +2738,14 @@ has a cost, $992,500.
   and the data that the compiler reads has none. A carrier's gates at an
   airport are 1 group, and a connection has no walk from one terminal to
   another.
-- **A tow off a gate for an arrival.** The desk does not tow an aircraft
-  to a remote stand to free its gate for an arrival that waits. The pass
-  works each event in the order of time. At the minute of the arrival it
-  does not know when each aircraft at a gate leaves: the time of a
-  departure that the pass has not worked can change later in the same
-  pass. A choice of the aircraft by those times has no answer that
-  stands, as a decision about a crew with the wait for a gate had none.
-  A choice by the schedule alone stands, and was not built: it tows the
-  aircraft whose next leg is the last by the schedule, which is not
-  the aircraft that holds its gate longest on a day that is late.
+- **A tow that the autopilot chooses.** The autopilot's desk tows no
+  aircraft for an arrival. A seat does, and names the aircraft: see
+  [the gates](#the-gates). A tug that is ordered is not taken back, and
+  the aircraft does not come back to a gate before its leg.
+- **A lever for the tow and for the stand.** A seat chooses for an
+  arrival when it is asked, 60 minutes or less before the arrival asks
+  for a gate. No lever makes the choice sooner, or for an arrival that
+  would wait 15 minutes or less.
 - **A choice for an arrival that waits.** The seat answers before the
   arrival asks for a gate. An arrival that waits keeps its wait, and no
   seat sends it to a remote stand in the middle of its wait.
@@ -3318,7 +3338,7 @@ the desks on autopilot and with desks that make each exchange.
 | --- | --- |
 | `GET /carrier/<code>/crew` | the roster: headcount by base, fleet and position, the agreements, the costs so far, the pilots nearest a limit |
 | `GET /carrier/<code>/crew/<id>` | one member: the last 28 days, the time left under each limit, and the legs of today's duty, each with its aircraft (`legs`) |
-| `GET /carrier/<code>/flights` | each departure. `crew` has the duty and, for the first flight after a change of aircraft, the flight that the crew comes off. `crew_wait` is the minutes that the flight waits for that crew. `crew_kept` says the crew that came in on the flight's aircraft kept it, and why: `absent`, `late` or `other`. `gate_wait` is the minutes that the flight waits for a gate where it lands, and `gate` the size of the gate that its aircraft has there, `narrow` or `wide`. `remote_stand` says it goes to a remote stand, `bus` is the minutes of the bus from there to the terminal, and `gate_choice` what a seat chose for it, `wait` or `remote`. `deice` is the minutes that it keeps its gate for de-icing, and `deiced` the times that it is de-iced. `deice_hold` is the minutes of `deice` for which the carrier's policy held it at the gate, and `deice_cost` the cost of its de-icings in cents. `slot_min` is the minutes that flow management holds the flight, `regulation` the name of the regulation or the program, and `program` the kind of a program of the command centre (`gdp`, `gs`, `afp`, `mit` or `reroute`), with `edct` and `cta`. `route_min` is the minutes that a route around an airspace adds, for the reroute or the program `route_for` |
+| `GET /carrier/<code>/flights` | each departure. `crew` has the duty and, for the first flight after a change of aircraft, the flight that the crew comes off. `crew_wait` is the minutes that the flight waits for that crew. `crew_kept` says the crew that came in on the flight's aircraft kept it, and why: `absent`, `late` or `other`. `gate_wait` is the minutes that the flight waits for a gate where it lands, and `gate` the size of the gate that its aircraft has there, `narrow` or `wide`. `remote_stand` says it goes to a remote stand, `bus` is the minutes of the bus from there to the terminal, and `gate_choice` what a seat chose for it, `wait` or `remote`. `stand` is the minutes later that a departure leaves because a tug took its aircraft off its gate, and `tow_at` the time of that tow. `deice` is the minutes that it keeps its gate for de-icing, and `deiced` the times that it is de-iced. `deice_hold` is the minutes of `deice` for which the carrier's policy held it at the gate, and `deice_cost` the cost of its de-icings in cents. `slot_min` is the minutes that flow management holds the flight, `regulation` the name of the regulation or the program, and `program` the kind of a program of the command centre (`gdp`, `gs`, `afp`, `mit` or `reroute`), with `edct` and `cta`. `route_min` is the minutes that a route around an airspace adds, for the reroute or the program `route_for` |
 | `GET /carrier/<code>/noc` | the operations centre's signals (in `day`: `crew_changes`, the legs whose crew comes off another aircraft, `late_crew` and `late_crew_min`, the legs that wait for such a crew and their minutes, `crew_kept`, the legs whose crew kept its aircraft, `gate_waits`, `gate_wait_min` and `remote_stands`, the arrivals that wait for a gate, `gate_waits_wide` and `gate_wait_min_wide`, the wide-body aircraft among them, `deiced` and `deice_min`, the departures that are de-iced, `deicings`, the times that they are de-iced, `deice_cost`, the cost in cents, and `deice_held`, the departures that the carrier's policy held) and its last projection, with the aircraft that are out of place, the day's ferries, the checks that are due and the maintenance stations, the airports where the carrier's departures wait longer for a runway than their schedule has, the airports where its arrivals wait for a gate (`gates`, with `narrow_gates`, `wide_gates`, `wide_flights` and `wide_minutes`), and the airports where its departures are de-iced (`deicing`, with `held` and `cost` in cents). `deice_policy` is the carrier's policy for de-icing, `hold` or `again`. Each weather system has its `kind` and the airports where it puts de-icing in force. A system that the world drew has `drawn` and `air`, the degrees Celsius of its difference from the mean of the month |
 | `GET /carrier/<code>/flow` | the flow desk: each initiative of the command centre that has flights of the carrier, with `kind`, `rates` (the called rate of each hour, in flights an hour), `normal_rate`, `scope`, `miles`, the counts of all carriers (`flights`, `delay_min`, `max_delay_min`) and of the carrier (`mine`, `mine_min`), and the `advisory` with its `text`. Each row is 1 flight: `std`, `edct`, `cta`, `wait_min`, `route_min`, `seats`, `booked`, `exempt`, `left`, `cancelled`, `binding`, the exchange that the desk's rule finds (`subs`: `with`, `with_board`, `wait_min`, `with_wait_min`, `saves_seat_min`) and the choice of a route (`route`: `around_min`, `ground_min`, `can_around`, `now`). `subs`, `saved_seat_min` and `routed_out` count what the desk did, and `heard` is the advisories that the carrier's node heard |
 | `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach, the days since its check and where it has the next one; the checks that are due, the maintenance stations, the limit in days and the hours of a check. `spares` has the aircraft out of the lines, each with its `state` (`spare`, `heavy check` or `in use`), the `days_left` of a heavy check and the day of the world on which it comes back (`back_on_day`). `spares_free` and `heavy_checks` count them |

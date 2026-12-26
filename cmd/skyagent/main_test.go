@@ -152,18 +152,21 @@ func TestCompactStateShowsTheFlightsThatADayTouched(t *testing.T) {
 		// A flight that goes to a remote stand at once waits for no gate,
 		// and is shown with them: UA20.
 		row("UA20", "2220", "scheduled", 0, map[string]any{"remote_stand": true, "bus": 15.0}),
+		// A flight whose aircraft a tug took to a remote stand leaves 14
+		// minutes late here, and is shown with them: UA21.
+		row("UA21", "2230", "scheduled", 14, map[string]any{"stand": 15.0, "tow_at": "2200"}),
 	}
 	out := compactState(map[string]any{"pos": 600.0, "flights": flights})
-	if got, want := names(out), "UA5 UA3 UA11 UA12 UA13 UA14 UA15 UA18 UA19 UA20 UA4 UA6 UA10 UA2 UA8"; got != want {
+	if got, want := names(out), "UA5 UA3 UA11 UA12 UA13 UA14 UA15 UA18 UA19 UA20 UA21 UA4 UA6 UA10 UA2 UA8"; got != want {
 		t.Errorf("the compact state shows %s, want %s", got, want)
 	}
 	sum := out["flights_summary"].(map[string]any)
 	by := sum["by_status"].(map[string]int)
-	if sum["total"] != 20 || sum["touched"] != 13 || by["scheduled"] != 17 || by["landed"] != 1 || by["departed"] != 1 || by["cancelled"] != 1 {
-		t.Errorf("the summary counts %v flights, %v touched, %v by status; want 20 and 13: 17 scheduled, 1 landed, 1 departed, 1 cancelled", sum["total"], sum["touched"], by)
+	if sum["total"] != 21 || sum["touched"] != 14 || by["scheduled"] != 18 || by["landed"] != 1 || by["departed"] != 1 || by["cancelled"] != 1 {
+		t.Errorf("the summary counts %v flights, %v touched, %v by status; want 21 and 14: 18 scheduled, 1 landed, 1 departed, 1 cancelled", sum["total"], sum["touched"], by)
 	}
-	if shown, _ := sum["shown"].(string); !strings.HasPrefix(shown, "13 of the 13 that the day has touched") || !strings.Contains(shown, "Then 2 that leave in the next three hours") {
-		t.Errorf("the summary says %q, want 13 of 13 touched and 2 that leave", shown)
+	if shown, _ := sum["shown"].(string); !strings.HasPrefix(shown, "14 of the 14 that the day has touched") || !strings.Contains(shown, "Then 2 that leave in the next three hours") {
+		t.Errorf("the summary says %q, want 14 of 14 touched and 2 that leave", shown)
 	}
 }
 
