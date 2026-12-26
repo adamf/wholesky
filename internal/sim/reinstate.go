@@ -164,6 +164,7 @@ func (s *Sim) reinstate(ctx context.Context, t *host.Tenant, f world.Flight, day
 	}
 	// The desks decide about the flight afresh.
 	s.nightTold.Delete(key)
+	s.gateTold.Delete(key)
 	s.askedAircraft.Delete(key)
 	s.waits.Delete(key)
 	if _, heard := s.announced.LoadAndDelete(key); !heard {

@@ -191,7 +191,8 @@ func newNOCDesk(opts Options) *nocDesk {
 // record, because a record's delays would not move for any weather.
 func (s *Sim) nocModel(code string) (*noc.Model, error) {
 	m := s.Manifest
-	md := &noc.Model{World: m, Carrier: code, Day: s.BookingDate, Calendar: s.calendarDay(), Own: delayFor, Base: map[string]string{}, Now: max(s.minute(), 0)}
+	md := &noc.Model{World: m, Carrier: code, Day: s.BookingDate, Calendar: s.calendarDay(), Own: delayFor, Base: map[string]string{}, Now: max(s.minute(), 0),
+		DeIceHold: s.fate.DeIceHold(code)}
 	if s.Workforce != nil && s.Workforce.Roster(code) != nil {
 		md.Roster = s.Workforce
 	}
@@ -292,7 +293,7 @@ func (s *Sim) forecast(code string, pos float64, md *noc.Model) noc.Scenario {
 		d := float64(c.End - c.Start)
 		sc.Events = append(sc.Events, noc.Event{Kind: noc.KindWeather, Name: c.Name, Airport: s.centreOf(c), RadiusKM: c.RadiusKM,
 			Onset: noc.Normal(float64(c.Start), 15+lead/4), Duration: noc.Tri(0.7*d, d, 1.3*d),
-			Factor: noc.Tri(math.Max(0.05, c.Factor-0.1), c.Factor, math.Min(1, c.Factor+0.1)), Wx: c.Kind})
+			Factor: noc.Tri(math.Max(0.05, c.Factor-0.1), c.Factor, math.Min(1, c.Factor+0.1)), Wx: c.Kind, Snow: c.Snow})
 	}
 	s.noc.mu.Lock()
 	events := append([]nocEvent(nil), s.noc.events...)
@@ -434,7 +435,7 @@ func (s *Sim) nocDecide(ctx context.Context, code string, c dayplan.Cell) {
 	}
 	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: code, Department: "noc",
 		Title: fmt.Sprintf("Weather %s reaches %s at %s: %d of your arrivals", c.Name, s.centreOf(c), hhmm(c.Start), n),
-		Detail: fmt.Sprintf("%d plays of the day (Latin hypercube) under the forecast's uncertainty. Costs are the disruption over a calm day: revenue lost, compensation and care owed, crews, ground staff, delay.\n%s\nThe desk recommends %s.",
+		Detail: fmt.Sprintf("%d plays of the day (Latin hypercube) under the forecast's uncertainty. Costs are the disruption over a calm day: revenue lost, compensation and care owed, crews, ground staff, delay and de-icing.\n%s\nThe desk recommends %s.",
 			s.noc.trials, strings.Join(lines, "\n"), pr.Best),
 		Options: opts, Default: pr.Best})
 	pol, ok := noc.PolicyByName(choice)
@@ -901,9 +902,12 @@ type nocView struct {
 	// Gates is the airports where the carrier's arrivals wait for a gate,
 	// and DeIcing the airports where its departures are de-iced, each with
 	// the most minutes first.
-	Gates   []gateSignal        `json:"gates"`
-	DeIcing []deiceSignal       `json:"deicing"`
-	Day     daySignal           `json:"day"`
+	Gates   []gateSignal  `json:"gates"`
+	DeIcing []deiceSignal `json:"deicing"`
+	// DeIcePolicy is the carrier's policy for its de-icing, in the words of
+	// the deice lever: hold or again.
+	DeIcePolicy string    `json:"deice_policy"`
+	Day         daySignal `json:"day"`
 	Crew    *workforce.Overview `json:"crew,omitempty"`
 	// OutOfPlace are the aircraft with legs that they cannot reach, and
 	// Ferries the day's positioning flights.
@@ -934,9 +938,15 @@ type weatherSignal struct {
 	State    string   `json:"state"`
 	Arrivals int      `json:"arrivals"`
 	// Kind is the kind of weather that the system says, and DeIcing the
-	// airports under it where it puts de-icing in force.
+	// airports under it where it puts de-icing in force. Drawn says the
+	// world drew the system. Air is then the difference of the temperature
+	// of the day under it from the mean of the month, in degrees Celsius:
+	// the system brings snow to the airports where the day is 1.0 degrees
+	// or less.
 	Kind    string   `json:"kind,omitempty"`
 	DeIcing []string `json:"deicing,omitempty"`
+	Drawn   bool     `json:"drawn,omitempty"`
+	Air     float64  `json:"air,omitempty"`
 }
 
 type regSignal struct {
@@ -997,6 +1007,15 @@ type daySignal struct {
 	RemoteStands int `json:"remote_stands"`
 	DeIced       int `json:"deiced"`
 	DeIceMin     int `json:"deice_min"`
+	// WideWaits is the arrivals of wide-body aircraft among GateWaits, and
+	// WideWaitMin their minutes. DeIcings is the times that the departures
+	// are de-iced, DeIceCost what those cost in cents, and DeIceHeld the
+	// departures that the carrier's policy held at the gate.
+	WideWaits   int   `json:"gate_waits_wide"`
+	WideWaitMin int   `json:"gate_wait_min_wide"`
+	DeIcings    int   `json:"deicings"`
+	DeIceCost   int64 `json:"deice_cost"`
+	DeIceHeld   int   `json:"deice_held"`
 }
 
 // gateSignal is one airport where the carrier's arrivals wait for a gate.
@@ -1010,6 +1029,14 @@ type gateSignal struct {
 	Minutes int `json:"minutes"`
 	Longest int `json:"longest"`
 	Remote  int `json:"remote"`
+	// Narrow and Wide are the count of the carrier's gates of each size:
+	// a wide-body aircraft takes a wide-body gate only. WideFlights is the
+	// arrivals of wide-body aircraft among Flights, and WideMinutes their
+	// minutes.
+	Narrow      int `json:"narrow_gates"`
+	Wide        int `json:"wide_gates"`
+	WideFlights int `json:"wide_flights"`
+	WideMinutes int `json:"wide_minutes"`
 }
 
 // deiceSignal is one airport where the carrier's departures are de-iced.
@@ -1025,6 +1052,10 @@ type deiceSignal struct {
 	Flights int     `json:"flights"`
 	Minutes int     `json:"minutes"`
 	Again   int     `json:"again"`
+	// Cost is what the de-icings of those departures cost, in cents, and
+	// Held the departures that the carrier's policy held at the gate.
+	Cost int64 `json:"cost"`
+	Held int   `json:"held"`
 }
 
 // airportSignal is one airport where the carrier's departures wait for
@@ -1116,7 +1147,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		return nil, false
 	}
 	pos, _ := w.Clock()
-	v := nocView{Carrier: code, Hub: c.Hub, Pos: pos, Clock: hhmm(int(pos)), Manual: s.Airline != nil && s.Airline.Manual(code, "noc")}
+	v := nocView{Carrier: code, Hub: c.Hub, Pos: pos, Clock: hhmm(int(pos)), Manual: s.Airline != nil && s.Airline.Manual(code, "noc"), DeIcePolicy: s.deicePolicy(code)}
 	cells, regs, _ := s.fate.Picture()
 	for _, cell := range cells {
 		n := s.arrivalsUnder(code, cell)
@@ -1130,7 +1161,8 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		case pos >= float64(cell.Start):
 			state = "in force"
 		}
-		sig := weatherSignal{Name: cell.Name, Airports: cell.Airports, Start: hhmm(cell.Start), End: hhmm(cell.End), Factor: cell.Factor, State: state, Arrivals: n, Kind: cell.Kind}
+		sig := weatherSignal{Name: cell.Name, Airports: cell.Airports, Start: hhmm(cell.Start), End: hhmm(cell.End), Factor: cell.Factor, State: state, Arrivals: n, Kind: cell.Kind,
+			Drawn: cell.Drawn, Air: cell.Air}
 		for _, ap := range cell.Airports {
 			if on, _ := s.fate.DeIcing(ap, cell.Start); on {
 				sig.DeIcing = append(sig.DeIcing, ap)
@@ -1201,11 +1233,19 @@ func (w seatWorld) NOC(code string) (any, bool) {
 			v.Day.GateWaitMin += fate.GateWait
 			a := gates[f.To]
 			if a == nil {
-				a = &gateSignal{Airport: f.To, Gates: s.fate.Gates(code, f.To)}
+				a = &gateSignal{Airport: f.To}
+				a.Narrow, a.Wide = s.fate.GatesBySize(code, f.To)
+				a.Gates = a.Narrow + a.Wide
 				gates[f.To] = a
 			}
 			a.Flights++
 			a.Minutes += fate.GateWait
+			if dayplan.GateSizeOf(f.Equipment, f.Seats) == dayplan.GateWide {
+				v.Day.WideWaits++
+				v.Day.WideWaitMin += fate.GateWait
+				a.WideFlights++
+				a.WideMinutes += fate.GateWait
+			}
 			a.Longest = max(a.Longest, fate.GateWait)
 			if fate.Remote {
 				v.Day.RemoteStands++
@@ -1225,6 +1265,14 @@ func (w seatWorld) NOC(code string) (any, bool) {
 			a.Minutes += fate.DeIce
 			if fate.DeIced > 1 {
 				a.Again++
+			}
+			cost := deIceCost(f, fate)
+			v.Day.DeIcings += fate.DeIced
+			v.Day.DeIceCost += cost
+			a.Cost += cost
+			if fate.DeIceHold > 0 {
+				v.Day.DeIceHeld++
+				a.Held++
 			}
 		}
 		if fate.ATFM > 0 && !fate.Cancelled {
@@ -1447,6 +1495,7 @@ func (s *Sim) newDay() {
 	s.checkPlans.Clear()
 	s.waits.Clear()
 	s.nightTold.Clear()
+	s.gateTold.Clear()
 	s.reinstated.Clear()
 	s.turn.Unlock()
 	s.recoverOvernight()

@@ -105,12 +105,13 @@ func TestTheLoopLandsAFlightWithItsWaitForAGate(t *testing.T) {
 // the de-icing. Snow is added over the hub of the largest carrier for the
 // whole day, with the word that a seat types. Each departure of the hub
 // is de-iced, and each view has the plan's own figures. No flight is
-// de-iced at another airport, on any date: the systems that the world
-// draws say no kind, and bring no snow. A flight that the plan has wait 7
+// de-iced at another airport, on any date: each airport of this world has
+// 25 degrees, and the systems that the world draws bring no snow. A flight
+// that the plan has wait 7
 // minutes for a gate and go to a remote stand has that on the board and
 // in the operations centre.
 func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
-	s := bootWorld(t, Options{DecisionWindow: 3 * time.Second})
+	s := bootWorld(t, Options{DecisionWindow: 3 * time.Second, climateOf: func(string, time.Month) (float64, bool) { return 25, true }})
 	s.clock.Sync(time.Now(), 1, 0)
 	cc := ""
 	for code := range s.Tenants {
@@ -131,6 +132,7 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 	}
 	w := seatWorld{s: s}
 	var iced, minutes, hubIced, hubMinutes, hubAgain int
+	var hubCost int64
 	for _, st := range w.Flights(cc) {
 		f, ok := w.findFlight(cc, st.Flight, st.From)
 		if !ok {
@@ -163,6 +165,10 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 		}
 		hubIced++
 		hubMinutes += fate.DeIce
+		hubCost += int64(fate.DeIced) * dayplan.DeIceCost(f.Seats)
+		if st.DeIceCost != int64(fate.DeIced)*dayplan.DeIceCost(f.Seats) || st.DeIceCost < 250000 || !strings.Contains(st.Delay, "the de-icing costs $") {
+			t.Errorf("%s is de-iced %d times with %d seats, and the board has a cost of %d cents and says %q", st.Flight, fate.DeIced, f.Seats, st.DeIceCost, st.Delay)
+		}
 		if fate.DeIced > 1 {
 			hubAgain++
 		}
@@ -274,7 +280,7 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 		t.Errorf("the operations centre counts %d departures de-iced in %d minutes; the plan has %d in %d", noc.Day.DeIced, noc.Day.DeIceMin, iced, minutes)
 	}
 	normal, _ := s.fate.RunwayRate(hub, 1)
-	if want := (deiceSignal{Airport: hub, Rate: normal / 2, InForce: true, Flights: hubIced, Minutes: hubMinutes, Again: hubAgain}); len(noc.DeIcing) != 1 || noc.DeIcing[0] != want {
+	if want := (deiceSignal{Airport: hub, Rate: normal / 2, InForce: true, Flights: hubIced, Minutes: hubMinutes, Again: hubAgain, Cost: hubCost}); len(noc.DeIcing) != 1 || noc.DeIcing[0] != want {
 		t.Errorf("the hub is the 1 airport with de-icing, %+v: %+v", want, noc.DeIcing)
 	}
 	if noc.Day.GateWaits < 1 || noc.Day.GateWaitMin < 7 || noc.Day.RemoteStands < 1 {
@@ -305,7 +311,9 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 }
 
 // A world that stops and starts again has its gates and its de-icing.
-// Snow is added over the hub of the first carrier for the whole day. The
+// The first carrier has the policy to hold its departures at the gate
+// before a de-icing, and the second world has that policy. Snow is added
+// over the hub of the first carrier for the whole day. The
 // keeper writes the day with the de-icing, and the world is stopped. The
 // second world starts at the same minute from the files. Each flight has
 // the fate that it had, with its de-icing and its wait for a gate, the
@@ -326,7 +334,9 @@ func TestAWorldThatStopsAndStartsAgainHasItsGatesAndItsDeIcing(t *testing.T) {
 	const now = 60
 	s := boot(now)
 	s.clock.Sync(time.Now(), now, 0)
-	hub := s.carriers[s.Manifest.Carriers[0].Designator].Hub
+	first := s.Manifest.Carriers[0].Designator
+	hub := s.carriers[first].Hub
+	s.fate.SetDeIceHold(first, true)
 	if _, err := s.applyInject(ctx, nocEvent{Kind: "weather", Airport: hub, Start: now + 1, Duration: 24*60 - now - 1, Factor: 0.99, Wx: "snow"}); err != nil {
 		t.Fatal(err)
 	}
@@ -335,7 +345,7 @@ func TestAWorldThatStopsAndStartsAgainHasItsGatesAndItsDeIcing(t *testing.T) {
 		t.Fatalf("no departure is de-iced in the snow at %s: %+v", hub, sum)
 	}
 	for wait := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
-		if _, st, err := readDayFile(path + ".day"); err == nil && st.Plan.Summary.DeIced == sum.DeIced {
+		if _, st, err := readDayFile(path + ".day"); err == nil && st.Plan.Summary.DeIced == sum.DeIced && len(st.Plan.DeIceHold) == 1 {
 			break
 		}
 		if time.Now().After(wait) {
@@ -367,6 +377,9 @@ func TestAWorldThatStopsAndStartsAgainHasItsGatesAndItsDeIcing(t *testing.T) {
 	}
 	if on, _ := s2.fate.DeIcing(hub, 600); !on {
 		t.Errorf("de-icing is not in force at %s in the second world", hub)
+	}
+	if !s2.fate.DeIceHold(first) || s2.deicePolicy(first) != deiceHold {
+		t.Errorf("the second world does not have the policy of %s for its de-icing", first)
 	}
 	s2.fate.Update(s2.Manifest.Flights[0], func(*dayplan.Flight) {})
 	if changed := s2.fate.Surface(s2.Manifest, now); len(changed) != 0 {

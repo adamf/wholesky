@@ -197,14 +197,15 @@ type Cell struct {
 	// A system that the world draws has no kind, and brings neither: see
 	// deice.go.
 	Kind string `json:"kind,omitempty"`
-	// Air and Snow are of a system that the world draws, which says no
-	// kind. Air is the difference of the temperature of the day under the
-	// system from the mean of the month, in degrees Celsius. Snow is the
-	// airports under the system to which it brings snow, by their climate.
-	// De-icing is in force at those airports for the hours of the system.
-	// See climate.go.
-	Air  float64  `json:"air,omitempty"`
-	Snow []string `json:"snow,omitempty"`
+	// Drawn says the world drew the system, which then says no kind. Air
+	// is the difference of the temperature of the day under such a system
+	// from the mean of the month, in degrees Celsius. Snow is the airports
+	// under the system to which it brings snow, by their climate. De-icing
+	// is in force at those airports for the hours of the system. See
+	// climate.go.
+	Drawn bool     `json:"drawn,omitempty"`
+	Air   float64  `json:"air,omitempty"`
+	Snow  []string `json:"snow,omitempty"`
 }
 
 // Regulation is one ATFM regulation: an airport's arrivals in a window
@@ -678,6 +679,7 @@ func (p *Plan) weather(m *world.Manifest) {
 			}
 		}
 		sort.Strings(c.Airports)
+		c.Drawn = true
 		c.Air, c.Snow = p.snow(c.Name, c.Airports)
 		p.Weather = append(p.Weather, c)
 	}

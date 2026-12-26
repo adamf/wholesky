@@ -144,7 +144,7 @@ func TestADrawnSystemBringsSnowByTheClimate(t *testing.T) {
 	p := BuildWith(m, testDay, calm, Options{Climate: climate})
 	cells, _, _ := p.Picture()
 	c := cells[0]
-	if len(cells) != 1 || c.Name != "HUBA" || c.Kind != "" || c.Air != air || c.Start != start || c.End != end {
+	if len(cells) != 1 || c.Name != "HUBA" || c.Kind != "" || !c.Drawn || c.Air != air || c.Start != start || c.End != end {
 		t.Fatalf("the system is HUBA with air of %v from %d to %d: %+v", air, start, end, cells)
 	}
 	if want := []string{"COLD", "HUB", "NONE", "WARM"}; !reflect.DeepEqual(c.Airports, want) {
@@ -261,7 +261,7 @@ func TestASystemThatIsAddedBringsTheKindThatItSays(t *testing.T) {
 		if a, b := got["301"], got["302"]; a.DeIce != c.cold || b.DeIce != c.warm {
 			t.Errorf("a system that says %s: %d minutes at COLD and %d at WARM, want %d and %d", c.name, a.DeIce, b.DeIce, c.cold, c.warm)
 		}
-		if cells, _, _ := p.Picture(); len(cells) != 1 || cells[0].Air != 0 || !reflect.DeepEqual(cells[0].Snow, c.cell.Snow) {
+		if cells, _, _ := p.Picture(); len(cells) != 1 || cells[0].Drawn || cells[0].Air != 0 || !reflect.DeepEqual(cells[0].Snow, c.cell.Snow) {
 			t.Errorf("a system that says %s is as it was added: %+v", c.name, cells)
 		}
 	}

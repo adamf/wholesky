@@ -247,8 +247,12 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 		if st.Airport = w.s.airportLine(f, fate); st.Airport != "" {
 			st.TaxiOut, st.TaxiIn = w.s.taxi(f)
 			st.RunwayWait, st.GateHold = max(fate.Queue, 0), fate.Hold
-			st.GateWait, st.RemoteStand = fate.GateWait, fate.Remote
-			st.DeIce, st.DeIced = fate.DeIce, fate.DeIced
+			st.GateWait, st.RemoteStand, st.Bus, st.GateChoice = fate.GateWait, fate.Remote, fate.Bus, fate.GateChoice
+			st.Gate = gateSizeName(fate.GateSize)
+			st.DeIce, st.DeIced, st.DeIceHold, st.DeIceCost = fate.DeIce, fate.DeIced, fate.DeIceHold, deIceCost(f, fate)
+			if st.DeIceCost > 0 {
+				st.Delay += " · the de-icing costs " + money(float64(st.DeIceCost))
+			}
 		}
 		if !fate.Cancelled {
 			st.Fix = fate.Fix
@@ -448,6 +452,9 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 				sc.Costs[costDiversions] += div.Cost
 				sc.Costs["passenger rights"] += div.Owed
 			}
+			// Each de-icing of the flight is charged when the flight has left
+			// its gate: an aircraft keeps its gate until its de-icing is done.
+			sc.Costs[costDeIcing] += deIceCost(f, fate)
 			if fate.DepDelay <= 15 {
 				sc.OnTime++
 			} else {
@@ -896,6 +903,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		return result, err
 	}
 	if result, done, err := w.actFlow(ctx, code, a); done {
+		return result, err
+	}
+	if result, done, err := w.actAirports(code, a); done {
 		return result, err
 	}
 	if a.Kind == "channel" {

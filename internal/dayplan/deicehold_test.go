@@ -71,7 +71,7 @@ func TestTheSizeOfAnAircraftGivesTheCostOfItsDeIcing(t *testing.T) {
 // each 6 minutes. A departure takes off inside its holdover time when it
 // waits no more than 39 minutes for the runway.
 //
-// With the tower's rule the 6 are de-iced 9 times. United now holds:
+// With the tower's rule the 6 are de-iced 10 times. United now holds:
 //
 //	1000  UA1 would have a pad at once and ask for the runway for 1026.
 //	      Its planned time is 1026, and it goes to the pads.

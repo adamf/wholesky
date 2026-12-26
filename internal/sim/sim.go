@@ -395,6 +395,9 @@ type Options struct {
 	// world starts, with the clock stopped. A world reads its clock when
 	// it puts a saved day back, before a test can set it.
 	clockAt *float64
+	// climateOf is the tests' climate: each airport's mean temperature of
+	// a month in place of the record's (dayplan.Options.Climate).
+	climateOf func(iata string, month time.Month) (celsius float64, ok bool)
 }
 
 // RegionalsMainline is the value of Options.Regionals that puts a regional
@@ -579,6 +582,9 @@ type Sim struct {
 	// nightTold is the flights that a night rule stops and whose carrier
 	// the desk has told, by the plan's key.
 	nightTold sync.Map
+	// gateTold is the arrivals that wait for a gate and whose carrier the
+	// desk has told, by the plan's key (airports.go).
+	gateTold sync.Map
 	// reinstated is the flights that were cancelled today and put back,
 	// and announcing the lock of each flight whose cancellation is
 	// announced or undone (reinstate.go). Both are by the plan's key.
@@ -858,7 +864,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	}
 	s.initEconomy(m, opts)
 	s.initCommerce(m)
-	planOpts := dayplan.Options{Staff: staff, MinTurn: minTurn}
+	planOpts := dayplan.Options{Staff: staff, MinTurn: minTurn, Climate: opts.climateOf}
 	if opts.Calendar {
 		s.calendar = true
 		_, planOpts.Calendar = s.Day()
@@ -2383,6 +2389,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 	s.nightDesk(ctx)
 	// The agencies whose minute has come tell their customers (agencies.go).
 	s.agenciesAt(ctx, cur)
+	s.gateDesk(ctx, cur)
 	// Yesterday's flights that leave after midnight.
 	for key, x := range sky.late {
 		if x.due <= cur {
@@ -3309,8 +3316,13 @@ func fateLines(f dayplan.Flight, from string) (delay, crew string) {
 	switch {
 	case f.DeIced > 1:
 		parts = append(parts, fmt.Sprintf("de-icing %dm, %d times", f.DeIce, f.DeIced))
+	case f.DeIce > 0 && f.DeIced == 0:
+		parts = append(parts, fmt.Sprintf("held for de-icing %dm, and not de-iced: the snow ended", f.DeIce))
 	case f.DeIce > 0:
 		parts = append(parts, fmt.Sprintf("de-icing %dm", f.DeIce))
+	}
+	if f.DeIceHold > 0 && f.DeIced > 0 {
+		parts[len(parts)-1] += fmt.Sprintf(", of them %dm held at the gate by your policy", f.DeIceHold)
 	}
 	if f.Curfew > 0 {
 		parts = append(parts, fmt.Sprintf("held for the night rule of %s %dm", f.CurfewAt, f.Curfew))
@@ -3361,10 +3373,18 @@ func (s *Sim) airportLine(f world.Flight, fate dayplan.Flight) string {
 		line += fmt.Sprintf(" · waits %dm more than its schedule for the runway, and lands that much later", fate.Queue)
 	}
 	switch {
+	case fate.Remote && fate.GateWait == 0:
+		line += fmt.Sprintf(" · goes to a remote stand at %s with no wait", f.To)
 	case fate.Remote:
 		line += fmt.Sprintf(" · waits %dm for a gate at %s, and goes to a remote stand", fate.GateWait, f.To)
 	case fate.GateWait > 0:
 		line += fmt.Sprintf(" · waits %dm for a gate at %s", fate.GateWait, f.To)
+	}
+	if fate.Bus > 0 {
+		line += fmt.Sprintf(", %dm from the terminal by bus", fate.Bus)
+	}
+	if fate.GateSize == dayplan.GateWide && dayplan.GateSizeOf(f.Equipment, f.Seats) != dayplan.GateWide {
+		line += " · has a wide-body gate: no narrow-body gate was free"
 	}
 	if fate.Divert != "" {
 		line += fmt.Sprintf(" · lands at %s: %s is closed for the night", fate.Divert, fate.CurfewAt)

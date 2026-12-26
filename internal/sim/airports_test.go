@@ -1,112 +1,359 @@
 package sim
 
 import (
+	"bytes"
+	"context"
 	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/world"
 )
 
-// The board, the turnaround and the operations centre show what the
-// airports of the day do. Weather leaves the hub of the largest carrier a
-// tenth of its runway's rate for the whole day. Its departures there wait
-// for the runway longer than their schedule has, and the tower holds some
-// at the gate. Each view has the plan's own figures for the flight.
-func TestTheBoardAndTheOperationsCentreShowTheRunways(t *testing.T) {
-	s := bootWorld(t, Options{DecisionWindow: 3 * time.Second})
-	s.clock.Sync(time.Now(), 1, 0)
-	cc := ""
-	for code := range s.Tenants {
-		if cc == "" || len(s.Flights[cc]) < len(s.Flights[code]) {
-			cc = code
-		}
+// The desk tells a carrier of an arrival that waits for a gate, 60 minutes
+// or less before the arrival asks for one, and asks the seat that runs
+// operations: wait, or go to a remote stand at once.
+//
+// The world is the plan's world of the gates. United has 2 gates at HUB.
+// UA12 leaves 130 minutes late, at 1250, and UA22 leaves 85 minutes late,
+// at 1255. By the desk's rule UA31 waits from 1140 to 1240, goes to a
+// remote stand, and its passengers are at the terminal at 1255. UA41
+// waits from 1230 to 1250.
+//
+// At 1000 UA31 is 100 minutes from its gate, and nobody is told. At 1040
+// it is 60 minutes away: the carrier is told and the seat is asked. The
+// seat answers remote. UA31 then goes to a stand at 1140 and its
+// passengers are at the terminal at 1155, 15 minutes late. UA32 leaves 20
+// minutes after that, 15 minutes late. At 1140 the seat is asked about
+// UA41 and answers wait: UA41 waits its 20 minutes.
+func TestTheDeskAsksASeatAboutAnArrivalThatWaitsForAGate(t *testing.T) {
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, BlockMin: arr - dep, Tail: tail, Equipment: "738", Seats: 180}
 	}
-	hub := s.carriers[cc].Hub
-	s.fate.Inject(s.Manifest, []dayplan.Cell{{Name: "HUBX", Start: 0, End: 24 * 60, Factor: 0.1, Airports: []string{hub}}}, nil, 1)
-	w := seatWorld{s: s}
-	var waits, held int
-	for _, st := range w.Flights(cc) {
-		f, ok := w.findFlight(cc, st.Flight, st.From)
-		if !ok {
-			t.Fatalf("the board has %s from %s, and the schedule does not", st.Flight, st.From)
-		}
-		fate := s.fate.Of(f)
-		if fate.Cancelled {
-			if st.Airport != "" {
-				t.Errorf("%s is cancelled and has a taxi time: %q", st.Flight, st.Airport)
-			}
-			continue
-		}
-		out, in := s.fate.TaxiOut(f), s.fate.TaxiIn(f)
-		if st.TaxiOut != out || st.TaxiIn != in || st.RunwayWait != max(fate.Queue, 0) || st.GateHold != fate.Hold {
-			t.Errorf("%s: the board has taxi %d and %d, wait %d, hold %d; the plan has %d and %d, %d, %d", st.Flight, st.TaxiOut, st.TaxiIn, st.RunwayWait, st.GateHold, out, in, fate.Queue, fate.Hold)
-		}
-		if fate.Queue > 0 {
-			waits++
-			if !strings.Contains(st.Airport, "for the runway") {
-				t.Errorf("%s waits %d minutes for the runway, and the board says %q", st.Flight, fate.Queue, st.Airport)
-			}
-		}
-		if fate.Hold > 0 {
-			held++
-			if !strings.Contains(st.Delay, "held at the gate for the runway") {
-				t.Errorf("%s is held %d minutes, and the board says %q", st.Flight, fate.Hold, st.Delay)
-			}
-			v, ok := w.Turn(cc, st.Flight, st.From)
-			if !ok {
-				t.Fatalf("no turnaround for %s", st.Flight)
-			}
-			var turn struct {
-				TaxiOut    int `json:"taxi_out"`
-				RunwayWait int `json:"runway_wait"`
-				GateHold   int `json:"gate_hold"`
-			}
-			b, _ := json.Marshal(v)
-			json.Unmarshal(b, &turn) //nolint:errcheck
-			if turn.TaxiOut != out || turn.GateHold != fate.Hold || turn.RunwayWait != max(fate.Queue, 0) {
-				t.Errorf("%s: the turnaround has %+v; the plan has taxi %d, wait %d, hold %d", st.Flight, turn, out, fate.Queue, fate.Hold)
-			}
-		}
+	m := &world.Manifest{
+		Airports: []world.Airport{{IATA: "HUB", ICAO: "XHUB", Lat: 50, Lon: 8}},
+		Carriers: []world.Carrier{{Designator: "UA", Hub: "HUB"}},
+		Flights: []world.Flight{
+			leg("0011", "AAA", "HUB", 480, 600, "N1"), leg("0012", "HUB", "AAA", 640, 760, "N1"),
+			leg("0021", "BBB", "HUB", 530, 650, "N2"), leg("0022", "HUB", "BBB", 690, 810, "N2"),
+			leg("0031", "CCC", "HUB", 580, 700, "N3"), leg("0032", "HUB", "CCC", 720, 840, "N3"),
+			leg("0041", "DDD", "HUB", 630, 750, "N4"), leg("0042", "HUB", "DDD", 790, 910, "N4"),
+		},
 	}
-	// The board has what a night rule does to a flight.
-	first := s.Flights[cc][0]
-	s.fate.Update(first, func(pf *dayplan.Flight) { pf.Curfew, pf.CurfewAt, pf.Divert = 7, "XXX", "YYY" })
-	for _, st := range w.Flights(cc) {
-		if st.Flight == first.Carrier+first.Number && st.From == first.From && (st.NightHold != 7 || st.NightAt != "XXX" || st.Divert != "YYY") {
-			t.Errorf("the board's row for a flight that a night rule holds 7 minutes at XXX and sends to YYY: %+v", st)
+	late := func(f world.Flight, _ time.Time) (int, int) {
+		switch f.Number {
+		case "0012":
+			return 130, 130
+		case "0022":
+			return 85, 85
 		}
+		return 0, 0
 	}
-	s.fate.Update(first, func(pf *dayplan.Flight) { pf.Curfew, pf.CurfewAt, pf.Divert = 0, "", "" })
-	if waits == 0 || held == 0 {
-		t.Fatalf("at a tenth of the rate, %d departures of %s wait for the runway and %d are held: the test needs both", waits, cc, held)
+	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
+		fate: dayplan.BuildWith(m, day, late, dayplan.Options{Calm: true}), Flights: map[string][]world.Flight{"UA": m.Flights},
+		Airline: airline.New(20 * time.Second), Tenants: map[string]*host.Tenant{"UA": {}}}
+	s.clock.Sync(time.Now(), 600, 0)
+	ctx := context.Background()
+	in3, out3, in4 := m.Flights[4], m.Flights[5], m.Flights[6]
+	if a, b := s.fate.Of(in3), s.fate.Of(in4); a.GateWait != 60 || !a.Remote || a.Bus != 15 || a.ArrDelay != 75 || b.GateWait != 20 {
+		t.Fatalf("by the desk's rule UA31 waits 60 minutes and goes to a remote stand, and UA41 waits 20: %+v, %+v", a, b)
 	}
-	v, ok := w.NOC(cc)
-	if !ok {
-		t.Fatal("no operations centre")
+	if text := gateText(in3, s.fate.Of(in3)); text != "waits 60 minutes for a gate at HUB and goes to a remote stand: a bus has its passengers at the terminal 15 minutes after that, at 1255" {
+		t.Errorf("what the gates do to UA31: %q", text)
 	}
-	var noc struct {
-		Day struct {
-			Queued   int `json:"queued"`
-			QueueMin int `json:"queue_min"`
-		} `json:"day"`
-		Airports []airportSignal `json:"airports"`
+	if text := gateText(in4, s.fate.Of(in4)); text != "waits 20 minutes for a gate at HUB, to 1250" {
+		t.Errorf("what the gates do to UA41: %q", text)
 	}
-	b, _ := json.Marshal(v)
-	if err := json.Unmarshal(b, &noc); err != nil {
+	if text := gateText(m.Flights[0], s.fate.Of(m.Flights[0])); text != "" {
+		t.Errorf("UA11 has a gate with no wait: %q", text)
+	}
+	told := func() int {
+		n := 0
+		s.gateTold.Range(func(_, _ any) bool { n++; return true })
+		return n
+	}
+	incidents := func() []string {
+		var out []string
+		for _, e := range s.Airline.Tape("UA") {
+			if e.Kind == "incident" || e.Kind == "action" {
+				out = append(out, e.Kind+": "+e.Text)
+			}
+		}
+		return out
+	}
+	// A carrier on autopilot is told, and the desk's rule stands.
+	s.askGate(ctx, in3)
+	if a := s.fate.Of(in3); a.GateWait != 60 || a.GateChoice != "" {
+		t.Errorf("on autopilot UA31 waits: %+v", a)
+	}
+	if got := incidents(); len(got) != 1 || got[0] != "incident: UA31 CCC-HUB waits 60 minutes for a gate at HUB and goes to a remote stand: a bus has its passengers at the terminal 15 minutes after that, at 1255" {
+		t.Errorf("the carrier's tape: %q", got)
+	}
+	_, token, err := s.Airline.Take("UA", "ops")
+	if err != nil {
 		t.Fatal(err)
 	}
-	if noc.Day.Queued < waits || noc.Day.QueueMin <= 0 {
-		t.Errorf("the operations centre counts %d departures that wait %d minutes; %d wait in the queue", noc.Day.Queued, noc.Day.QueueMin, waits)
+	if err := s.Airline.SetManual("UA", token, "ops", true); err != nil {
+		t.Fatal(err)
 	}
-	if len(noc.Airports) == 0 || noc.Airports[0].Airport != hub {
-		t.Fatalf("the hub %s is the airport with the longest waits: %+v", hub, noc.Airports)
+	// At 1000 UA31 is 100 minutes from the minute at which it asks.
+	s.gateDesk(ctx, 600)
+	time.Sleep(100 * time.Millisecond)
+	if n, open := told(), s.Airline.Inbox("UA"); n != 0 || len(open) != 0 {
+		t.Fatalf("at 1000 the desk told the carrier of %d flights and asked %+v", n, open)
 	}
-	a := noc.Airports[0]
-	normal, _ := s.fate.RunwayRate(hub, 1)
-	out, in := s.fate.TaxiTimes(hub)
-	if a.Rate != normal || a.Now != normal*0.1 || a.TaxiOut != out || a.TaxiIn != in || a.Held != held || a.Flights < held || a.Minutes <= 0 {
-		t.Errorf("the hub's runway gives %v an hour and a tenth of it now, with taxi times %d and %d and %d held: %+v", normal, out, in, held, a)
+	// At 1041 it is 59 minutes away, and at 1040 it is 60.
+	s.clock.Sync(time.Now(), 640, 0)
+	s.gateDesk(ctx, 640)
+	d := answer(t, s, "UA", token, dayplan.GateRemote)
+	if d.Department != "ops" || d.Default != dayplan.GateWaits || optionKeys(d) != "wait, remote" || d.Size != 0 || d.Flight != "UA0031" || d.Board != "CCC" ||
+		d.Title != "UA31 CCC-HUB waits 60 minutes for a gate at HUB and goes to a remote stand: a bus has its passengers at the terminal 15 minutes after that, at 1255" {
+		t.Errorf("the question about UA31: %+v", d)
+	}
+	for _, want := range []string{"UA31 CCC-HUB needs a narrow-body gate or a wide-body gate at HUB", "you have 2 narrow-body gates and 0 wide-body gates", "when it comes at 1140", "when it has waited 60 minutes", "to the terminal in 15 minutes"} {
+		if !strings.Contains(d.Detail, want) {
+			t.Errorf("the question does not say %q: %q", want, d.Detail)
+		}
+	}
+	if !strings.Contains(d.Options[1].Label, "15 minutes of bus") {
+		t.Errorf("the choice of the stand: %q", d.Options[1].Label)
+	}
+	for wait := time.Now().Add(10 * time.Second); s.fate.Of(in3).GateChoice != dayplan.GateRemote || s.fate.Of(in3).ArrDelay != 15; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("UA31 after the seat answered remote: %+v", s.fate.Of(in3))
+		}
+	}
+	if a, b := s.fate.Of(in3), s.fate.Of(out3); a.GateWait != 0 || !a.Remote || a.Bus != 15 || a.GateSize != 0 || b.LateAircraft != 15 || b.DepDelay != 15 {
+		t.Errorf("UA31 is at a stand at 1140 and 15 minutes late, and UA32 leaves 15 minutes late: %+v, %+v", a, b)
+	}
+	if a := s.fate.Of(in4); a.GateWait != 20 || a.Remote {
+		t.Errorf("UA41 still waits 20 minutes: %+v", a)
+	}
+	for wait := time.Now().Add(5 * time.Second); len(incidents()) < 3; time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(wait) {
+			t.Fatalf("the carrier's tape: %q", incidents())
+		}
+	}
+	if got := incidents(); got[2] != "action: the seat chose a remote stand for UA31 CCC-HUB: it goes to a remote stand at HUB with no wait: a bus has its passengers at the terminal 15 minutes after that, at 1155" {
+		t.Errorf("the carrier's tape after the answer: %q", got)
+	}
+	// The board's line for UA31 has the stand and the bus, and its taxi
+	// time in is 5 minutes and the 15 of the bus.
+	if line := s.airportLine(in3, s.fate.Of(in3)); line != "taxi 11m out at CCC, 20m in at HUB · goes to a remote stand at HUB with no wait, 15m from the terminal by bus" {
+		t.Errorf("the board's line for UA31: %q", line)
+	}
+	if line := s.airportLine(in4, s.fate.Of(in4)); line != "taxi 11m out at DDD, 25m in at HUB · waits 20m for a gate at HUB" {
+		t.Errorf("the board's line for UA41: %q", line)
+	}
+	// The desk asks about a flight 1 time, however often it comes to it.
+	s.gateDesk(ctx, 640)
+	s.gateDesk(ctx, 641)
+	time.Sleep(150 * time.Millisecond)
+	if n, open := told(), s.Airline.Inbox("UA"); n != 1 || len(open) != 0 {
+		t.Errorf("the desk told the carrier of %d flights, and the seat is asked again: %+v", n, open)
+	}
+	// At 1140 UA31 has asked for its gate, and UA41 is 50 minutes from its
+	// own. The seat answers wait, which is the desk's rule.
+	s.clock.Sync(time.Now(), 700, 0)
+	s.gateDesk(ctx, 700)
+	d = answer(t, s, "UA", token, dayplan.GateWaits)
+	if d.Title != "UA41 DDD-HUB waits 20 minutes for a gate at HUB, to 1250" || d.Size != 0 || d.Default != dayplan.GateWaits {
+		t.Errorf("the question about UA41: %+v", d)
+	}
+	time.Sleep(150 * time.Millisecond)
+	if a := s.fate.Of(in4); a.GateWait != 20 || a.Remote || a.GateChoice != "" || a.GateSize != dayplan.GateNarrow {
+		t.Errorf("UA41 waits 20 minutes after the seat answered wait: %+v", a)
+	}
+	if n := told(); n != 2 {
+		t.Errorf("the desk told the carrier of %d flights, want 2", n)
+	}
+	// A new day asks again, and so does a flight that is put back.
+	s.gateTold.Delete(dayplan.Key(in3))
+	if n := told(); n != 1 {
+		t.Errorf("%d flights are told after 1 is taken away", n)
+	}
+}
+
+// The cost of a de-icing is on the scorecard, the board and the operations
+// centre, for a system that the world draws, and a carrier sets its policy
+// for de-icing with a lever through the world's server.
+//
+// Each airport of this world has -30 degrees, so each system that the
+// world draws brings snow to each airport under it. A system of the plan
+// says no kind, has the mark of the draw, and puts de-icing in force at
+// its airports. Each flight that is de-iced costs $2,500, $5,000 or
+// $10,000 for each time, by its seats: 99, 249 and more.
+func TestTheCostOfDeIcingAndTheLeverThroughTheWorldsServer(t *testing.T) {
+	cold := func(string, time.Month) (float64, bool) { return -30, true }
+	s := bootWorld(t, Options{DecisionWindow: 3 * time.Second, climateOf: cold})
+	s.clock.Sync(time.Now(), 1, 0)
+	mux := http.NewServeMux()
+	s.airlineSrv.Routes(mux)
+	call := func(method, path, token string, body any) (int, map[string]any) {
+		t.Helper()
+		var buf bytes.Buffer
+		if body != nil {
+			json.NewEncoder(&buf).Encode(body) //nolint:errcheck
+		}
+		req := httptest.NewRequest(method, path, &buf)
+		if token != "" {
+			req.Header.Set("X-Seat-Token", token)
+		}
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, req)
+		var out map[string]any
+		json.Unmarshal(rec.Body.Bytes(), &out) //nolint:errcheck
+		return rec.Code, out
+	}
+	cells, _, _ := s.fate.Picture()
+	if len(cells) == 0 {
+		t.Fatal("the world drew no weather system: the test needs one")
+	}
+	for _, c := range cells {
+		if !c.Drawn || c.Kind != "" || len(c.Snow) != len(c.Airports) || len(c.Snow) == 0 || c.Air < -8 || c.Air > 8 {
+			t.Errorf("a drawn system over airports of -30 degrees brings snow to each: %+v", c)
+		}
+		for _, ap := range c.Airports {
+			if on, _ := s.fate.DeIcing(ap, c.Start); !on {
+				t.Errorf("de-icing is not in force at %s under %s", ap, c.Name)
+			}
+		}
+	}
+	// The carrier with the most de-icings.
+	cost := func(seats, times int) int64 {
+		each := int64(1000000)
+		switch {
+		case seats < 100:
+			each = 250000
+		case seats < 250:
+			each = 500000
+		}
+		return each * int64(times)
+	}
+	cc, most := "", 0
+	total := map[string]int64{}
+	times := map[string]int{}
+	for code := range s.Tenants {
+		for _, f := range s.Flights[code] {
+			if a := s.fate.Of(f); !a.Cancelled && a.DeIced > 0 {
+				times[code] += a.DeIced
+				total[code] += cost(f.Seats, a.DeIced)
+			}
+		}
+		if times[code] > most || (times[code] == most && most > 0 && code < cc) {
+			cc, most = code, times[code]
+		}
+	}
+	if cc == "" {
+		t.Fatal("no departure is de-iced under the drawn systems: the test needs one")
+	}
+	// The board, through the server.
+	code, state := call("GET", "/carrier/"+cc+"/state", "", nil)
+	if code != 200 {
+		t.Fatalf("state: %d", code)
+	}
+	var board int64
+	rows := 0
+	for _, r := range state["flights"].([]any) {
+		row := r.(map[string]any)
+		if n, _ := row["deiced"].(float64); n > 0 {
+			rows++
+			c, _ := row["deice_cost"].(float64)
+			board += int64(c)
+			if delay, _ := row["delay"].(string); !strings.Contains(delay, "the de-icing costs $") {
+				t.Errorf("%v is de-iced, and the board says %q", row["flight"], delay)
+			}
+		}
+	}
+	if board != total[cc] || rows == 0 {
+		t.Errorf("the board has %d cents of de-icing on %d flights of %s, and the plan has %d", board, rows, cc, total[cc])
+	}
+	// The operations centre.
+	code, v := call("GET", "/carrier/"+cc+"/noc", "", nil)
+	if code != 200 {
+		t.Fatalf("noc: %d", code)
+	}
+	day := v["day"].(map[string]any)
+	if day["deice_cost"] != float64(total[cc]) || day["deicings"] != float64(times[cc]) || day["deice_held"] != 0.0 || v["deice_policy"] != "again" {
+		t.Errorf("the operations centre has %v cents for %v de-icings, %v held, with the policy %v; the plan has %d for %d", day["deice_cost"], day["deicings"], day["deice_held"], v["deice_policy"], total[cc], times[cc])
+	}
+	var atAirports float64
+	for _, a := range v["deicing"].([]any) {
+		atAirports += a.(map[string]any)["cost"].(float64)
+	}
+	if rows := v["deicing"].([]any); len(rows) < 8 && atAirports != float64(total[cc]) {
+		t.Errorf("the airports of the operations centre have %v cents of de-icing, and the day has %d", atAirports, total[cc])
+	}
+	drawn := 0
+	for _, w := range v["weather"].([]any) {
+		sig := w.(map[string]any)
+		if sig["drawn"] == true && len(sig["deicing"].([]any)) == len(sig["airports"].([]any)) {
+			drawn++
+		}
+	}
+	if drawn == 0 {
+		t.Errorf("the operations centre has no drawn system with de-icing at each of its airports: %+v", v["weather"])
+	}
+	// The scorecard. Before a flight has left, the day has no cost of
+	// de-icing. When each has left, it has the cost of each de-icing.
+	w := seatWorld{s: s}
+	if sc := w.scoreAt(cc, 0); sc.Costs[costDeIcing] != 0 {
+		t.Errorf("at 0000 the scorecard has %d cents of de-icing", sc.Costs[costDeIcing])
+	}
+	sc := w.scoreAt(cc, dayEnd)
+	if sc.Costs[costDeIcing] != total[cc] {
+		t.Errorf("when the day has ended the scorecard has %d cents of de-icing, and the plan has %d", sc.Costs[costDeIcing], total[cc])
+	}
+	var sum int64
+	for _, c := range sc.Costs {
+		sum += c
+	}
+	if sum != sc.Cost {
+		t.Errorf("the lines of the scorecard sum to %d, and its cost is %d", sum, sc.Cost)
+	}
+	// The lever, through the server.
+	code, taken := call("POST", "/carrier/"+cc+"/take", "", map[string]string{"holder": "Avery"})
+	token, _ := taken["token"].(string)
+	if code != 200 {
+		t.Fatalf("take: %d %v", code, taken)
+	}
+	code, out := call("POST", "/carrier/"+cc+"/act", token, airline.Action{Kind: "deice", Policy: "hold"})
+	if res, _ := out["result"].(string); code != 200 || !strings.HasPrefix(res, "the policy for de-icing is now hold: a departure that would take off more than 45 minutes after its de-icing keeps its gate") {
+		t.Fatalf("the lever: %d %v", code, out)
+	}
+	if !s.fate.DeIceHold(cc) {
+		t.Errorf("the plan does not have the policy of %s", cc)
+	}
+	if _, v := call("GET", "/carrier/"+cc+"/noc", "", nil); v["deice_policy"] != "hold" {
+		t.Errorf("the operations centre has the policy %v, want hold", v["deice_policy"])
+	}
+	// The desk's model of the day plays with the policy.
+	if md, err := s.nocModel(cc); err != nil || !md.DeIceHold {
+		t.Errorf("the model of the operations centre does not have the policy: %v", err)
+	}
+	if code, out := call("POST", "/carrier/"+cc+"/act", token, airline.Action{Kind: "deice", Policy: "sometimes"}); code != 400 || !strings.Contains(out["error"].(string), "hold or again") {
+		t.Errorf("a policy that the world does not have: %d %v", code, out)
+	}
+	code, out = call("POST", "/carrier/"+cc+"/act", token, airline.Action{Kind: "deice", Policy: " Again"})
+	if res, _ := out["result"].(string); code != 200 || !strings.HasPrefix(res, "the policy for de-icing is now again: a departure is de-iced when it is ready") || s.fate.DeIceHold(cc) {
+		t.Errorf("the lever back: %d %v", code, out)
+	}
+	// The forecast of a drawn system that has not begun has the airports
+	// of its snow, and a play of it has de-icing there.
+	md, err := s.nocModel(cc)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, e := range s.forecast(cc, 0, md).Events {
+		if e.Kind == "weather" && e.Wx == "" && len(e.Snow) == 0 {
+			t.Errorf("the forecast of the drawn system %s has no snow: %+v", e.Name, e)
+		}
 	}
 }

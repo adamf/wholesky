@@ -70,6 +70,9 @@ type Model struct {
 	// negative Connecting means none.
 	DelayCostPerMin int64
 	Connecting      float64
+	// DeIceHold says the carrier holds its departures at the gate before a
+	// de-icing (dayplan.Plan.SetDeIceHold): each play has that policy.
+	DeIceHold bool
 
 	flights  []world.Flight
 	hubs     map[string]bool
@@ -159,7 +162,8 @@ func (m *Model) Realise(sc Scenario, u []float64, trial uint64) Realisation {
 		case KindWeather:
 			a := m.airports[e.Airport]
 			f := math.Min(1, math.Max(0.05, e.Factor.Quantile(v[3])))
-			c := dayplan.Cell{Name: nameOr(e.Name, e.Airport+"WX"), Lat: a.Lat, Lon: a.Lon, RadiusKM: e.RadiusKM, Start: onset, End: onset + dur, Factor: f, Kind: e.Wx}
+			c := dayplan.Cell{Name: nameOr(e.Name, e.Airport+"WX"), Lat: a.Lat, Lon: a.Lon, RadiusKM: e.RadiusKM, Start: onset, End: onset + dur, Factor: f, Kind: e.Wx,
+				Snow: append([]string(nil), e.Snow...)}
 			if e.RadiusKM <= 0 {
 				c.Airports = []string{e.Airport}
 			}
@@ -229,6 +233,11 @@ type Impact struct {
 	Ground       int64 `json:"ground"`
 	// DelayCost is the minutes past fifteen at the world's rate.
 	DelayCost int64 `json:"delay_cost"`
+	// DeIced is the times that the carrier's departures are de-iced, and
+	// DeIceCost what those de-icings cost: the fluid and the service, by
+	// the size of each aircraft (dayplan.DeIceCost).
+	DeIced    int   `json:"deiced"`
+	DeIceCost int64 `json:"deice_cost"`
 	// Total is the day's cost of disruption and crews: revenue lost plus
 	// every cost.
 	Total int64 `json:"total"`
@@ -242,6 +251,7 @@ func (i Impact) Metrics() map[string]float64 {
 	return map[string]float64{
 		"cancelled": float64(i.Cancelled), "delayed": float64(i.Delayed), "delay_min": float64(i.DelayMin),
 		"pax_disrupted": float64(i.PaxDisrupted), "pax_lost": float64(i.PaxLost), "pax_misconnected": float64(i.PaxMisconnected), "delay_cost": float64(i.DelayCost),
+		"deiced": float64(i.DeIced), "deice_cost": float64(i.DeIceCost),
 		"revenue_lost": float64(i.RevenueLost), "compensation": float64(i.Compensation), "care": float64(i.Care),
 		"crew": float64(i.Crew), "crew_premium": float64(i.CrewPremium), "ground": float64(i.Ground), "total": float64(i.Total),
 		"reserves": float64(i.Reserves), "timeouts": float64(i.Timeouts),
@@ -324,6 +334,9 @@ func (m *Model) Play(r Realisation, d Decided) Impact {
 	// defect: the model does not have the open defects of the day, and the
 	// defects of a first day are not those.
 	opts := dayplan.Options{Weather: cells, GroundStops: stops, Cancel: all, Calendar: m.Calendar, NoDefects: true}
+	if m.DeIceHold {
+		opts.DeIceHold = map[string]bool{m.Carrier: true}
+	}
 	if len(cells) == 0 {
 		opts.Calm = true
 	}
@@ -383,6 +396,9 @@ func (m *Model) price(plan *dayplan.Plan, roster *workforce.Workforce) Impact {
 			im.DelayMin += fate.DepDelay
 			im.DelayCost += int64(fate.DepDelay-15) * m.DelayCostPerMin
 		}
+		// Each de-icing of the flight costs its fluid and its service.
+		im.DeIced += fate.DeIced
+		im.DeIceCost += int64(fate.DeIced) * dayplan.DeIceCost(f.Seats)
 	}
 	regime := func(f world.Flight) (rights.Regime, bool) {
 		from, to := m.airports[f.From], m.airports[f.To]
@@ -542,7 +558,7 @@ func (m *Model) price(plan *dayplan.Plan, roster *workforce.Workforce) Impact {
 	}
 	_, _, sum := plan.Picture()
 	im.Reserves, im.Timeouts = sum.Reserves, sum.TimedOut
-	im.Total = im.RevenueLost + im.Compensation + im.Care + im.Crew + im.CrewPremium + im.Ground + im.DelayCost
+	im.Total = im.RevenueLost + im.Compensation + im.Care + im.Crew + im.CrewPremium + im.Ground + im.DelayCost + im.DeIceCost
 	return im
 }
 

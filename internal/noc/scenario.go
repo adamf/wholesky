@@ -133,6 +133,10 @@ type Event struct {
 	// Wx is the kind of a weather event, as dayplan.Cell.Kind has it:
 	// snow and freezing rain put de-icing in force.
 	Wx string `json:"wx,omitempty"`
+	// Snow is the airports to which a weather event that says no kind
+	// brings snow, as dayplan.Cell.Snow has them: the forecast of a system
+	// that the world drew has the airports of the draw.
+	Snow []string `json:"snow,omitempty"`
 }
 
 // dims is how many uniform draws an event takes: occurrence, onset,

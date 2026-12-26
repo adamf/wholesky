@@ -98,6 +98,14 @@ type FlightState struct {
 	// when it had waited 60 minutes.
 	GateWait    int  `json:"gate_wait,omitempty"`
 	RemoteStand bool `json:"remote_stand,omitempty"`
+	// Bus is the minutes that a bus takes from the remote stand to the
+	// terminal with the flight's passengers: they are in its arrival delay
+	// and in TaxiIn. Gate is the size of the gate that its aircraft has
+	// where it lands, narrow or wide, when it has one. GateChoice is what a
+	// seat chose for it when no gate is free: wait or remote.
+	Bus        int    `json:"bus,omitempty"`
+	Gate       string `json:"gate,omitempty"`
+	GateChoice string `json:"gate_choice,omitempty"`
 	// DeIce is the minutes that the flight keeps its gate for de-icing:
 	// its wait for a pad and the de-icing. They are in its departure
 	// delay. DeIced is the times that it is de-iced.
@@ -106,6 +114,11 @@ type FlightState struct {
 	// Fix is the minutes that the flight waits at its gate for the work on
 	// a defect of its aircraft. They are in its departure delay.
 	Fix int `json:"fix,omitempty"`
+	// DeIceHold is the minutes of DeIce for which the carrier's policy held
+	// the flight at its gate before a de-icing. DeIceCost is what its
+	// de-icings cost, in cents: the fluid and the service of each.
+	DeIceHold int   `json:"deice_hold,omitempty"`
+	DeIceCost int64 `json:"deice_cost,omitempty"`
 	// NightHold is the minutes that the operations desk holds the flight
 	// at its gate for the night rule of the airport NightAt, and Divert
 	// the airport where the flight lands in place of its own, which that
@@ -522,6 +535,8 @@ var Actions = []ActionInfo{
 		[]Field{{Name: "policy", Label: "tell them", Type: "select", Options: []string{"at once", "with the flight", "nobody"}}}, false},
 	{"noshow", "ops", "Set the no-show policy", "policy", "say what the carrier does with the later flights of a booking when its passengers do not come for a flight: cancel the rest (the seats on your own later flights go back to sale, and a carrier that flies a later flight is told) or keep the rest (the passengers keep those seats, and the seats leave empty if they do not come). A passenger who does not come has the coupon of the flight suspended, and you keep the fare. A fare that has a refund is paid back, on the line refunds. The policy stands for the flights that are still to leave. Read /carrier/XX/reaccom, under no_shows, for the passengers who did not come, the seats that came back to sale and the fares that you kept",
 		[]Field{{Name: "policy", Label: "their later flights", Type: "select", Options: []string{"cancel the rest", "keep the rest"}}}, false},
+	{"deice", "ops", "Set the policy for de-icing", "policy", "say what a departure of yours does in snow or freezing rain when the queue for the runway is long. again is the tower's rule: the departure is de-iced when it is ready, and when it would take off more than 45 minutes after its de-icing it waits those 45 minutes and is de-iced again, 3 times at the most. hold keeps the departure at its gate before the de-icing: the tower plans its take-off behind the departures that asked for a pad before it, and it goes to the pads at the minute at which its de-icing ends 45 minutes before that time. A de-icing costs $2,500 for an aircraft of fewer than 100 seats, $5,000 for one of fewer than 250 and $10,000 for a larger one, each time (the line de-icing of the scorecard). With hold a departure is de-iced fewer times. Its planned time is not a place in the queue: a departure of a carrier that does not hold can take the runway before it, and it is then de-iced again. The policy stands for each day until it is set again, and the answer says what it is now",
+		[]Field{{Name: "policy", Label: "when the queue for the runway is long", Type: "select", Options: []string{"hold", "again"}}}, false},
 	{"ready", "slots", "Ask for a better slot", "flight, board", "send REA (ready) to the Network Manager and request a slot improvement. A flight in a program of the command centre of the United States sends none: see subs and moveup",
 		[]Field{fFlight, fBoard}, false},
 	{"subs", "slots", "Exchange the slots of 2 flights", "flight, board, with, with_board", "exchange the slots of 2 of the carrier's flights in 1 ground delay program or airspace flow program of the command centre of the United States. Each flight then has the other's time. The flight that takes the earlier slot must be able to use it: it cannot be at the airport before its own time, and it needs 30 minutes of notice before its new time off the gate. The exchange is not made when the plan would cancel a flight for it: the longer wait takes a crew out of its duty time. The answer then names that flight. Read flow first: each row has its wait, its seats, and the exchange that saves the most seat-minutes",
