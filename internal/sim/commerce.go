@@ -355,7 +355,12 @@ func (s *Sim) pathsFor(rng *rand.Rand, o, d string) []path {
 // returnOf finds the way home for a path: the same carriers the other
 // way round, connecting where the way out connected. nil when a carrier
 // does not fly back.
-func (s *Sim) returnOf(p path) path {
+func (s *Sim) returnOf(p path) path { return s.returnOn(p, time.Time{}) }
+
+// returnOn is returnOf on a date of the wire: the way home is over
+// flights that the schedule has on the day of the return. The zero time
+// is any day.
+func (s *Sim) returnOn(p path, home time.Time) path {
 	var back path
 	prevArr := -1
 	for i := len(p) - 1; i >= 0; i-- {
@@ -365,6 +370,9 @@ func (s *Sim) returnOf(p path) path {
 		for k := range cands {
 			f := &cands[k]
 			if f.Carrier != leg.Carrier {
+				continue
+			}
+			if !home.IsZero() && !s.fliesOn(*f, home) {
 				continue
 			}
 			if prevArr >= 0 && (f.DepMin < prevArr+45 || f.DepMin > prevArr+300) {
@@ -511,6 +519,14 @@ func (s *Sim) shop(rng *rand.Rand, g *GDSNode, t market.Traveller, ag distributi
 		menu := extras.For(seller)
 		wantsSeat := menu.WantsSeat(needOf(t))
 		for si, stay := range stays {
+			// The way home is over the flights of the day of the return.
+			// A stay that ends on a day with no way home is not priced.
+			back := back
+			if back != nil {
+				if back = s.returnOn(p, day.AddDate(0, 0, stay)); back == nil {
+					continue
+				}
+			}
 			for _, ch := range channels {
 				for _, br := range brands {
 					req := fare.Request{Purchased: at(day, p[0].DepMin).AddDate(0, 0, -t.Lead), Sale: fare.Sale{Channel: ch, Account: t.Account},

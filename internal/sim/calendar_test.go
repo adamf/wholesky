@@ -6,17 +6,20 @@ import (
 	"io"
 	"log/slog"
 	"math"
+	"math/rand"
 	"net/http"
 	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"reflect"
+	"sort"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/distribution"
 	"github.com/adamf/wholesky/internal/groups"
 	"github.com/adamf/wholesky/internal/growth"
 	"github.com/adamf/wholesky/internal/host"
@@ -656,5 +659,56 @@ func TestTheWaysOfTomorrowAreTheFlightsOfTomorrow(t *testing.T) {
 		if !strings.Contains(all, want) {
 			t.Errorf("with no calendar the ways do not have %q:\n%s", want, all)
 		}
+	}
+}
+
+// The way home of an offer is over flights of the day of the return. The
+// world is on a Monday, when each flight flies. 400 travellers shop. A
+// traveller who goes out today and comes home after a stay of some days
+// is offered a flight home that the schedule has on that day: a return on
+// a Tuesday or a Saturday is not on a flight of the days 13457. Before,
+// the way home was the carrier's first flight back on any day, and the
+// carrier's system refused the seat on a day that the flight is off.
+func TestTheWayHomeOfAnOfferFliesOnItsDay(t *testing.T) {
+	monday := time.Date(2027, 1, 25, 0, 0, 0, 0, time.UTC)
+	s := bootWorld(t, Options{GDSCount: 1, Calendar: true, EconomyStart: monday})
+	var carriers []string
+	for code := range s.Tenants {
+		carriers = append(carriers, code)
+	}
+	sort.Strings(carriers)
+	home, quietDay := 0, 0
+	for i := 0; i < 400; i++ {
+		rng := rand.New(rand.NewSource(int64(i) + 1))
+		o, d, km := s.pickMarket(rng, carriers)
+		if o == "" {
+			continue
+		}
+		tr, _ := s.travellerFor(rng, o, d, km)
+		g := s.GDSes[0]
+		var ag distribution.Agency
+		if tr.Channel != market.Direct {
+			ag, _ = distribution.Pick(rng, s.commerce.agencies, tr.Channel, s.econ.region[o])
+			g = s.nodeOf(ag, g)
+		}
+		for _, sh := range s.shop(rng, g, tr, ag, s.pathsFor(rng, o, d)) {
+			if sh.back == nil {
+				continue
+			}
+			home++
+			on := s.BookingDate.AddDate(0, 0, sh.stay)
+			if wd, _ := s.weekdayOn(on); wd == time.Tuesday || wd == time.Saturday {
+				quietDay++
+			}
+			for _, f := range sh.back {
+				if !s.fliesOn(f, on) {
+					wd, _ := s.weekdayOn(on)
+					t.Fatalf("a traveller from %s to %s is offered %s%s home after %d days, on a %s, and its days are %s", o, d, f.Carrier, f.Number, sh.stay, wd, f.Days)
+				}
+			}
+		}
+	}
+	if home < 100 || quietDay == 0 {
+		t.Errorf("%d offers have a way home, %d of them on a Tuesday or a Saturday: the test needs some", home, quietDay)
 	}
 }

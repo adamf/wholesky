@@ -101,6 +101,8 @@ func (s *Sim) sellOffset(rng *rand.Rand) int {
 // flight and one that leaves where it lands. Markets are drawn by their
 // flights, so demand stands in proportion to what the schedule offers.
 func (s *Sim) pickMarket(rng *rand.Rand, carriers []string) (o, d string, km int) {
+	// A traveller of today wants a trip that today's flights make: a
+	// market that only flights that are off serve has no offer.
 	total := 0
 	for _, c := range carriers {
 		total += len(s.scheduleOf(c))
@@ -130,6 +132,9 @@ func (s *Sim) pickMarket(rng *rand.Rand, carriers []string) (o, d string, km int
 		f2 := onward[(start+i)%len(onward)]
 		if f2.DepMin < f1.ArrMin+30 || f2.To == f1.From || s.isClosed(f2.From, f2.To) {
 			continue
+		}
+		if len(s.timetable(f2.Carrier)) > 0 && !s.fliesOn(f2, s.BookingDate) {
+			continue // a flight of this world that is off today
 		}
 		km := s.tariff.Distance(f1.From, f2.To)
 		if km == 0 {

@@ -499,10 +499,13 @@ func (s *Sim) foreignCarrier(code string) (string, bool) {
 	return "", false
 }
 
-// scheduleOf is a carrier's flights, this world's or a joined one's.
+// scheduleOf is the flights of a carrier that a traveller of today can
+// want: this world's flights of today, or a joined world's flights. A
+// joined world has its own calendar, and this world does not know its
+// day.
 func (s *Sim) scheduleOf(code string) []world.Flight {
-	if fs := s.timetable(code); len(fs) > 0 {
-		return fs
+	if len(s.timetable(code)) > 0 {
+		return s.flying(code)
 	}
 	return s.foreignFlights(code)
 }

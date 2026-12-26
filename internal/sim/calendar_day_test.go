@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"math/rand"
 	"strings"
 	"testing"
 	"time"
@@ -356,5 +357,82 @@ func TestTheCostPlanIsOfTheAverageDayOfTheWeek(t *testing.T) {
 	}
 	if a, b := plans[0], plans[1]; a.flights != b.flights || a.seats != b.seats || a.seatMiles != b.seatMiles {
 		t.Errorf("the plan of the Tuesday has %.3f flights and %.0f seat-miles, and the plan of the Wednesday %.3f and %.0f", a.flights, a.seatMiles, b.flights, b.seatMiles)
+	}
+}
+
+// A traveller of today wants a trip that today's flights make, and goes
+// home on a flight of the day of the return.
+//
+// Minneapolis has 4 flights, each on the days 13457. On a Tuesday no
+// traveller of 3,000 wants a trip to or from Minneapolis: not on its own
+// flights, and not over Chicago from Boston, where UA2 lands at 1100
+// before UA33 leaves at 1300. Before, the trips were drawn from the
+// flights of the week, and those travellers found no offer. On a
+// Wednesday some want one.
+//
+// A traveller who flies UA31 to Minneapolis goes home on UA32 at 1000
+// when the return is on a Wednesday. A return on a Tuesday has no way
+// home. A traveller who flies UA11 to Denver goes home on UA12 at 1130
+// on each day.
+func TestATravellerWantsATripOfTheDay(t *testing.T) {
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	on := func(day time.Time) *Sim {
+		m := dayLines()
+		s := dayWorld(m, day, dayplan.Options{Calm: true})
+		s.tariff = tariff.FromManifest(m)
+		s.commerce = &commerce{pair: map[string][]world.Flight{}}
+		s.flightsByOrigin = map[string][]world.Flight{}
+		for _, f := range m.Flights {
+			s.commerce.pair[f.From+"/"+f.To] = append(s.commerce.pair[f.From+"/"+f.To], f)
+			s.flightsByOrigin[f.From] = append(s.flightsByOrigin[f.From], f)
+		}
+		return s
+	}
+	toMinneapolis := func(s *Sim) (direct, over int) {
+		rng := rand.New(rand.NewSource(7))
+		for i := 0; i < 3000; i++ {
+			switch o, d, _ := s.pickMarket(rng, []string{"UA"}); {
+			case (o == "MSP" && d == "ORD") || (o == "ORD" && d == "MSP"):
+				direct++
+			case o == "MSP" || d == "MSP":
+				over++
+			}
+		}
+		return
+	}
+	if direct, over := toMinneapolis(on(tuesday)); direct != 0 || over != 0 {
+		t.Errorf("on the Tuesday %d travellers want Minneapolis and %d a trip over Chicago to it, and no flight to it flies", direct, over)
+	}
+	if direct, over := toMinneapolis(on(tuesday.AddDate(0, 0, 1))); direct == 0 || over == 0 {
+		t.Errorf("on the Wednesday %d travellers want Minneapolis and %d a trip over Chicago to it; want some of each", direct, over)
+	}
+	if direct, over := toMinneapolis(on(time.Time{})); direct == 0 || over == 0 {
+		t.Errorf("with no calendar %d travellers want Minneapolis and %d a trip over Chicago to it; want some of each", direct, over)
+	}
+
+	s := on(tuesday)
+	byNumber := map[string]world.Flight{}
+	for _, f := range s.everyFlight() {
+		byNumber[f.Number] = f
+	}
+	home := func(out string, on time.Time) string {
+		back := s.returnOn(path{byNumber[out]}, on)
+		if back == nil {
+			return "none"
+		}
+		return back[0].Number
+	}
+	wire := s.BookingDate // a Tuesday of the calendar
+	for _, c := range []struct {
+		out  string
+		days int
+		want string
+	}{{"0031", 1, "0032"}, {"0031", 7, "none"}, {"0031", 4, "none"}, {"0011", 7, "0012"}, {"0011", 1, "0012"}} {
+		if got := home(c.out, wire.AddDate(0, 0, c.days)); got != c.want {
+			t.Errorf("the way home from UA%s after %d days: %s, want %s", strings.TrimLeft(c.out, "0"), c.days, got, c.want)
+		}
+	}
+	if got := s.returnOf(path{byNumber["0031"]}); len(got) != 1 || got[0].Number != "0032" {
+		t.Errorf("the way home from UA31 on no day: %v", got)
 	}
 }
