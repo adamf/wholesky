@@ -46,7 +46,7 @@ import (
 
 // CouponMeaning says what the statuses of a coupon mean, for a seat and
 // for a model that reads one. The letters are the industry's.
-const CouponMeaning = "The status of a coupon: O open, from the sale and again when a passenger who was checked in does not fly. C checked in. L lifted: the passenger is through the gate. F flown: the flight left with the passenger, and no refund or exchange takes the coupon. A airport control: another carrier flies this coupon of our ticket and has the passenger at its airport. E exchanged: the ticket was reissued, and a ticket marked new has the coupon now. R refunded."
+const CouponMeaning = "The status of a coupon: O open, from the sale and again when a passenger who was checked in does not fly. C checked in. L lifted: the passenger is through the gate. F flown: the flight left with the passenger, and no refund or exchange takes the coupon. A airport control: another carrier flies this coupon of our ticket and has the passenger at its airport. E exchanged: the ticket was reissued, and a ticket marked new has the coupon now. R refunded. S suspended: the passenger did not come for the flight, the carrier keeps the fare, and no refund or exchange takes the coupon."
 
 // When the carrier's departure control changes the coupons.
 const (

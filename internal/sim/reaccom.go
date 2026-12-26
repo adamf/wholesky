@@ -753,9 +753,20 @@ type reaccomView struct {
 	Refunded    int                   `json:"refunded"`
 	RefundAsked int64                 `json:"refund_asked"`
 	Flights     []host.Reaccommodated `json:"flights"`
+	// NoShows is the passengers who did not come for a flight that left,
+	// with the carrier's policy for their later flights.
+	NoShows noShowView `json:"no_shows"`
 }
 
-const reaccomMeaning = "own: the carrier's own flights, direct or over a connection, today or tomorrow. partners: and its joint venture, codeshare and alliance partners. any: and every other carrier. A booking that a distribution system holds is moved by that system and is counted in elsewhere. left is the passengers still on the cancelled flight. notices is what the carrier told its passengers: sent by channel (1 notice for each contact of a booking), passengers whom the notices were for, not_reached by reason, and answers by kind. The policy of the notices is at once (the passengers hear of a cancellation when the airport does), with the flight (they hear when they have a new flight, or when none is found) or nobody. told is the passengers of cancelled flights whom a notice reached, and home those who were told before they left home: the agents at the airport do not rebook them, and they are owed no meal. A passenger with a new flight accepts it, asks for another flight, or asks for the money back, whether the passenger was told or not: refunded is those passengers and refund_asked their fares of the cancelled leg in cents, which are on the scorecard's line refunds. A passenger who was told answers at once. A passenger who was not told answers at the airport, and holds the new seats until then: to_answer is those passengers. With a flight, coupons is the tickets of each booking as they are now: each ticket as the flights of its coupons with the status of each, a ticket that was issued in exchange marked new, and equal tickets counted. " + host.CouponMeaning
+// noShowView is the day's passengers who did not come, as a seat reads
+// them: the policy, the choices, and the counts (host.NoShowMeaning).
+type noShowView struct {
+	Policy   string   `json:"policy"`
+	Policies []string `json:"policies"`
+	host.NoShowCounts
+}
+
+const reaccomMeaning = "own: the carrier's own flights, direct or over a connection, today or tomorrow. partners: and its joint venture, codeshare and alliance partners. any: and every other carrier. A booking that a distribution system holds is moved by that system and is counted in elsewhere. left is the passengers still on the cancelled flight. notices is what the carrier told its passengers: sent by channel (1 notice for each contact of a booking), passengers whom the notices were for, not_reached by reason, and answers by kind. The policy of the notices is at once (the passengers hear of a cancellation when the airport does), with the flight (they hear when they have a new flight, or when none is found) or nobody. told is the passengers of cancelled flights whom a notice reached, and home those who were told before they left home: the agents at the airport do not rebook them, and they are owed no meal. A passenger with a new flight accepts it, asks for another flight, or asks for the money back, whether the passenger was told or not: refunded is those passengers and refund_asked their fares of the cancelled leg in cents, which are on the scorecard's line refunds. A passenger who was told answers at once. A passenger who was not told answers at the airport, and holds the new seats until then: to_answer is those passengers. With a flight, coupons is the tickets of each booking as they are now: each ticket as the flights of its coupons with the status of each, a ticket that was issued in exchange marked new, and equal tickets counted. " + host.CouponMeaning + " no_shows: " + host.NoShowMeaning
 
 // Reaccommodation implements airline.Passengers: the carrier's cancelled
 // flights and their passengers, or one flight with each booking.
@@ -780,6 +791,7 @@ func (w seatWorld) Reaccommodation(carrier, flight, board string) (any, bool) {
 	v := reaccomView{Carrier: code, Policy: t.ReaccomPolicy(), Policies: host.ReaccomPolicies(), Meaning: reaccomMeaning, ByKind: map[string]int{}}
 	v.Flights = t.Reaccommodation(false)
 	v.Notices, _ = t.Notices()
+	v.NoShows = noShowView{Policy: t.NoShowPolicy(), Policies: host.NoShowPolicies(), NoShowCounts: t.NoShows()}
 	for _, r := range v.Flights {
 		v.Told += r.Told
 		v.Home += r.Home
@@ -819,6 +831,19 @@ func (w seatWorld) actPassengers(code string, a airline.Action) (result string, 
 			return "", true, err
 		}
 		return fmt.Sprintf("the passengers of a cancelled flight are now told %q", policy), true, nil
+	}
+	if a.Kind == "noshow" {
+		// What the carrier does with the later flights of a passenger who
+		// did not come: a policy of the carrier, for the flights that are
+		// still to leave.
+		policy := strings.ToLower(strings.TrimSpace(a.Policy))
+		if err := w.s.Tenants[code].SetNoShowPolicy(policy); err != nil {
+			return "", true, err
+		}
+		if policy == host.NoShowKeeps {
+			return "a passenger who does not come for a flight now keeps the later flights of the booking: the policy is \"keep the rest\"", true, nil
+		}
+		return "a passenger who does not come for a flight now loses the later flights of the booking, and the seats go back to sale: the policy is \"cancel the rest\"", true, nil
 	}
 	if a.Kind != "reaccommodate" {
 		return "", false, nil

@@ -69,6 +69,12 @@ type Tenant struct {
 	brands   func(carrier string) brand.Ladder
 	brandMu  sync.Mutex
 	legBrand map[string]map[string]string
+	// legEarlier is the earlier flights of the day of each party on a
+	// leg, by the leg and the party's key on the airport's list, as the
+	// name lists read them from the records: a party that does not come
+	// for an earlier flight of its booking is not at this airport
+	// (ground.go, drawn).
+	legEarlier map[string]map[string][]earlierLeg
 	// loyal says that the carrier runs its frequent flyer programme at
 	// the airport, and upgrades is the members that it moved into a
 	// higher cabin today, by tier (loyalty.go).
@@ -161,8 +167,13 @@ type Tenant struct {
 	reaccom *reaccom
 	// couponMode is when departure control changes the coupons, and
 	// couponCount what it did to them today (coupons.go).
-	couponMode   string
-	couponCount  CouponCounts
+	couponMode  string
+	couponCount CouponCounts
+	// noShowPolicy is what the carrier does with the later flights of a
+	// passenger who did not come, and noShowCount what it did today
+	// (noshow.go).
+	noShowPolicy string
+	noShowCount  NoShowCounts
 	flightsByNum map[string]world.Flight
 	// marketed are the legs this carrier sells but does not fly, by
 	// marketing number and boarding point.
@@ -1199,12 +1210,19 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 	// The brand of each booking on the leg, for what its passengers pay
 	// for at the airport (ground.go, sellExtras).
 	brandOf := map[string]string{}
+	// The earlier flights of the day of each party that has one, for who
+	// comes to the counter (ground.go, drawn).
+	earlier := map[string][]earlierLeg{}
 	defer func() {
 		t.brandMu.Lock()
 		if t.legBrand == nil {
 			t.legBrand = map[string]map[string]string{}
 		}
 		t.legBrand[brandKey(f)] = brandOf
+		if t.legEarlier == nil {
+			t.legEarlier = map[string]map[string][]earlierLeg{}
+		}
+		t.legEarlier[brandKey(f)] = earlier
 		t.brandMu.Unlock()
 	}()
 	for _, r := range recs {
@@ -1236,6 +1254,11 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 		}
 		if !onLeg {
 			continue
+		}
+		if before := t.earlierLegs(r, leg, wireDate); len(before) > 0 {
+			for _, p := range r.Passengers {
+				earlier[r.RecordLocator+"/"+p.Surname] = before
+			}
 		}
 		if r.Group != nil {
 			// A group's passengers have surnames of their own. Each
@@ -1394,6 +1417,42 @@ func groupItems(r *pnr.PNR, letters string, tickets []legTicket) map[string]pnl.
 
 // brandKey names a leg of the day for the table of the bookings' brands.
 func brandKey(f world.Flight) string { return f.Carrier + f.Number + "/" + f.From }
+
+// earlierLeg is a flight of the day that a booking has before another of
+// its flights, with the class that the booking holds on it.
+type earlierLeg struct {
+	f     world.Flight
+	class string
+}
+
+// earlierLegs is the carrier's own flights of a date that a record holds
+// a seat on before the segment of a reference. A flight that the carrier
+// does not have in its schedule is not among them.
+func (t *Tenant) earlierLegs(r *pnr.PNR, ref int, wireDate string) []earlierLeg {
+	var out []earlierLeg
+	for _, sg := range r.Segments {
+		if sg.Ref == ref {
+			break
+		}
+		if sg.Type != pnr.SegmentAir || sg.Carrier != t.Carrier.Designator || sg.WireDate != wireDate || !rescode.ActionCode(sg.Status).Confirmed() {
+			continue
+		}
+		for _, g := range t.flights {
+			if g.Carrier == sg.Carrier && g.Number == sg.FlightNum && g.From == sg.Board {
+				out = append(out, earlierLeg{f: g, class: sg.Class})
+			}
+		}
+	}
+	return out
+}
+
+// earlierOf is the earlier flights of the day of a party on a leg, as the
+// last name list of the leg read them.
+func (t *Tenant) earlierOf(f world.Flight, party string) []earlierLeg {
+	t.brandMu.Lock()
+	defer t.brandMu.Unlock()
+	return t.legEarlier[brandKey(f)][party]
+}
 
 // brandFor is the brand of a passenger's fare on a leg, where the booking
 // has one and the carrier's ladder has the brand.

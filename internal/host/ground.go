@@ -478,6 +478,16 @@ func (t *Tenant) drawn(pt party, f world.Flight, day time.Time) (h int, inb worl
 	if staysAway(h, class) {
 		return h, world.Flight{}, false, false
 	}
+	// A party that does not come for an earlier flight of its booking is
+	// not at this airport: that flight was to bring it here. The draw of
+	// the earlier flight is the one that its own counter reads. Until 25
+	// December 2026 each flight had its own draw and no other, and a
+	// party that stayed away from the first flight boarded the second.
+	for _, e := range t.earlierOf(f, pt.key) {
+		if staysAway(hashOf(pt.key+e.f.Carrier+e.f.Number+day.Format("0102")), e.class) {
+			return h, world.Flight{}, false, false
+		}
+	}
 	if h%100 < 14 {
 		// Connecting off one of this carrier's own arrivals into f.From.
 		inb, connects = t.inboundFor(f, h)
@@ -689,6 +699,7 @@ func (t *Tenant) NewDay() {
 	t.groundMu.Lock()
 	t.advisories = nil
 	t.couponCount = CouponCounts{}
+	t.noShowCount = NoShowCounts{}
 	t.tracing = Tracing{}
 	t.carried = map[string]int{}
 	t.extras, t.extraUnits = map[string]int64{}, map[string]int{}
@@ -1418,6 +1429,12 @@ func (t *Tenant) SendClosure(ctx context.Context, cl *dcs.Closure) error {
 	// passenger on board is flown, and the coupon of a passenger who was
 	// accepted and did not fly is open again.
 	t.doorCoupons(ctx, fl)
+	// The passengers who did not come lose the later flights of their
+	// bookings (noshow.go). A flight that closed on part of its list has
+	// no word of who came.
+	if whole {
+		t.noShows(ctx, leg, fl, cl.Offloaded)
+	}
 
 	var firstErr error
 	checkIn, loadControl := t.stationAddress(fl.Board, deptCheckIn), t.stationAddress(fl.Board, deptLoad)

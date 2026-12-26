@@ -81,7 +81,9 @@ func bootRerouteWorld(ctx context.Context, t *testing.T, interval time.Duration)
 // bootRerouteWorldIn is bootRerouteWorld with the 4 airports in a country
 // that is named. The world's own country has no law for a disrupted
 // passenger, and a test of what passengers are owed needs one that has.
-func bootRerouteWorldIn(ctx context.Context, t *testing.T, interval time.Duration, country string) (*Sim, map[string]world.Flight) {
+//
+// extra is flights that the world has beside those.
+func bootRerouteWorldIn(ctx context.Context, t *testing.T, interval time.Duration, country string, extra ...world.Flight) (*Sim, map[string]world.Flight) {
 	t.Helper()
 	_, m, _ := rerouteWorld(t)
 	for i := range m.Airports {
@@ -111,6 +113,7 @@ func bootRerouteWorldIn(ctx context.Context, t *testing.T, interval time.Duratio
 	m.Flights = append(flights,
 		world.Flight{Carrier: "BA", Number: "0600", From: "XBB", To: "XCC", DepMin: 760, ArrMin: 820, BlockMin: 60, Seats: 10, KM: 300},
 		world.Flight{Carrier: "BA", Number: "0602", From: "XBB", To: "XCC", DepMin: 1300, ArrMin: 1360, BlockMin: 60, Seats: 10, KM: 300})
+	m.Flights = append(m.Flights, extra...)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, IROPSInterval: interval, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)

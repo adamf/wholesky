@@ -505,6 +505,13 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			}
 			sc.Revenue = extras.For(code).Revenue(sc.Revenue, sc.Ancillary)
 		}
+		// The passengers who did not come, and what the carrier did with
+		// their bookings (host/noshow.go). A fare that has a refund is
+		// paid back when the flight leaves without its passenger.
+		ns := t.NoShows()
+		sc.NoShows = airline.NoShows{Policy: t.NoShowPolicy(), Passengers: ns.Passengers, Bookings: ns.Bookings, Cancelled: ns.Cancelled,
+			Seats: ns.Seats, Told: ns.Told, Kept: ns.Kept, Refunded: ns.Refunded, Elsewhere: ns.Elsewhere}
+		sc.Costs["refunds"] += ns.Refunded
 		denied := t.Denied()
 		for _, d := range denied {
 			sc.Denied++

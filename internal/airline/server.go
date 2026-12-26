@@ -218,11 +218,38 @@ type Scorecard struct {
 	// gave up the seat for the carrier's offer.
 	Denied     int `json:"denied"`
 	Volunteers int `json:"volunteers"`
-	Decisions  int `json:"decisions"`
-	Defaulted  int `json:"defaulted"`
+	// NoShows is the passengers who did not come for a flight that left,
+	// and what the carrier did with their bookings.
+	NoShows   NoShows `json:"no_shows"`
+	Decisions int     `json:"decisions"`
+	Defaulted int     `json:"defaulted"`
 	// Sales is where the carrier's tickets were sold and what the selling
 	// cost and collected.
 	Sales Sales `json:"sales"`
+}
+
+// NoShows is a carrier's passengers of the day who did not check in or did
+// not come to the gate, in the bookings of the carrier's own book. Policy
+// is what the carrier does with their later flights: cancel the rest, or
+// keep the rest. Passengers is those passengers and Bookings their
+// bookings. Cancelled is the later flights that the carrier cancelled for
+// them, Seats the seats on its own flights that went back to sale, and
+// Told the messages to other carriers that fly a later flight. Kept is
+// the fares of the coupons that the passengers did not use and that the
+// carrier keeps, in cents. Refunded is the fares that it paid back because
+// the fare has a refund, in cents: it is in the cost line refunds.
+// Elsewhere is the passengers who did not come and whose booking another
+// system holds.
+type NoShows struct {
+	Policy     string `json:"policy"`
+	Passengers int    `json:"passengers"`
+	Bookings   int    `json:"bookings"`
+	Cancelled  int    `json:"cancelled"`
+	Seats      int    `json:"seats"`
+	Told       int    `json:"told"`
+	Kept       int64  `json:"kept"`
+	Refunded   int64  `json:"refunded"`
+	Elsewhere  int    `json:"elsewhere"`
 }
 
 // Sales is a carrier's selling: its tickets by channel, what it kept on
@@ -490,6 +517,8 @@ var Actions = []ActionInfo{
 		[]Field{{Name: "policy", Label: "policy", Type: "select", Options: []string{"own", "partners", "any"}}, {Name: "flight", Label: "cancelled flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true}}, false},
 	{"tell", "ops", "Tell the passengers of a cancellation", "policy", "say whether and when the carrier tells its passengers of a cancelled flight, at the e-mail address or the mobile number of each booking: at once (when the airport hears, and again when each passenger has a flight), with the flight (when the reaccommodation has a flight for the passenger, or has found none) or nobody. A passenger who is told before leaving for the airport does not come to the counter, and the agents there have less to do. A passenger who is told of a new flight accepts it, asks for another, or asks for the money back, which is a refund on the scorecard. A passenger who hears of the cancellation with no flight yet asks for the money back more. The policy stands for the cancellations to come. Read /carrier/XX/reaccom for the notices and the answers",
 		[]Field{{Name: "policy", Label: "tell them", Type: "select", Options: []string{"at once", "with the flight", "nobody"}}}, false},
+	{"noshow", "ops", "Set the no-show policy", "policy", "say what the carrier does with the later flights of a booking when its passengers do not come for a flight: cancel the rest (the seats on your own later flights go back to sale, and a carrier that flies a later flight is told) or keep the rest (the passengers keep those seats, and the seats leave empty if they do not come). A passenger who does not come has the coupon of the flight suspended, and you keep the fare. A fare that has a refund is paid back, on the line refunds. The policy stands for the flights that are still to leave. Read /carrier/XX/reaccom, under no_shows, for the passengers who did not come, the seats that came back to sale and the fares that you kept",
+		[]Field{{Name: "policy", Label: "their later flights", Type: "select", Options: []string{"cancel the rest", "keep the rest"}}}, false},
 	{"ready", "slots", "Ask for a better slot", "flight, board", "send REA (ready) to the Network Manager and request a slot improvement. A flight in a program of the command centre of the United States sends none: see subs and moveup",
 		[]Field{fFlight, fBoard}, false},
 	{"subs", "slots", "Exchange the slots of 2 flights", "flight, board, with, with_board", "exchange the slots of 2 of the carrier's flights in 1 ground delay program or airspace flow program of the command centre of the United States. Each flight then has the other's time. The flight that takes the earlier slot must be able to use it: it cannot be at the airport before its own time, and it needs 30 minutes of notice before its new time off the gate. The exchange is not made when the plan would cancel a flight for it: the longer wait takes a crew out of its duty time. The answer then names that flight. Read flow first: each row has its wait, its seats, and the exchange that saves the most seat-minutes",

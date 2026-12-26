@@ -479,6 +479,12 @@ func TestACouponThatAnotherCarrierChangesIsNoSale(t *testing.T) {
 // carrier's book: the coupon for the flight has the status that the
 // passenger's place in the departure means. It gives the passengers by
 // their place.
+//
+// After the door a passenger who did not come, or did not come to the
+// gate, has had the carrier's process for a no-show (host/noshow.go). The
+// bookings of bookCancelledDay are in Y and in J, and both have a refund
+// as the tariff files them: the coupon is refunded (R). The booking that a
+// distribution system holds is left as it is, with an open coupon.
 func asPlaced(t *testing.T, tn *host.Tenant, key dcs.Key, departed bool) map[dcs.Status]int {
 	t.Helper()
 	fl, err := tn.DCS.Flight(key)
@@ -493,7 +499,11 @@ func asPlaced(t *testing.T, tn *host.Tenant, key dcs.Key, departed bool) map[dcs
 			t.Fatalf("%s: %v", p.Locator, err)
 		}
 		_, c, ok := gateway.CouponOf(rec, key, p.Ticket)
-		if want := gateway.CouponStatusFor(p.Status, departed); !ok || c.Status != want {
+		want := gateway.CouponStatusFor(p.Status, departed)
+		if departed && (p.Status == dcs.StatusNoShow || p.Status == dcs.StatusOffloaded) && rec.Origin.Channel != "typeb" {
+			want = pnr.CouponRefunded
+		}
+		if !ok || c.Status != want {
 			t.Errorf("%s/%s of %s is %s, and the coupon is %q (found %v), want %s", p.Surname, p.Given, p.Locator, p.Status, c.Status, ok, want)
 		}
 	}
@@ -504,7 +514,8 @@ func asPlaced(t *testing.T, tn *host.Tenant, key dcs.Key, departed bool) map[dcs
 // the door do the rest. Who comes for BA0100 is the world's draw for the
 // date, so the test reads the places from departure control and holds the
 // book to them: after each step each of the 13 passengers has the coupon
-// that the place means. At least 1 party comes.
+// that the place means. At least 1 party comes. After the door a passenger
+// who did not come has the fare back, and the coupon is refunded.
 func TestTheWavesOfTheAirportLeaveTheCouponsAsThePlacesAre(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
