@@ -159,6 +159,11 @@ func (s *Sim) defectsOf(code string, pos int) defectView {
 				if byKey == nil {
 					byKey = map[string]world.Flight{}
 					for _, f := range s.Flights[code] {
+						if s.fate.Of(f).Off {
+							// The schedule does not have the flight on this
+							// day: it has no aircraft, and no limit stops it.
+							continue
+						}
 						byKey[dayplan.Key(f)] = f
 					}
 				}
