@@ -363,6 +363,28 @@ have the mix of the date and the count of each day.
 November 2025 has the flight cuts of a government shutdown, so its count
 is probably low. The count is of 1 country and 1 year.
 
+**A week.** The 12 largest carriers of the compiled sky sell the booking
+windows of 21 days, and then of the week from Monday 1 March 2027
+(`TestWhatAWeekOfTheCalendarCarriesOnAWorld`, 26 December 2026). Each
+day has the flights of its day of the week and the travellers of its
+date. The figures are the seats that are sold before each day.
+
+| Day | Flights | Seats | Passengers | Share of the seats | Fares |
+| --- | --- | --- | --- | --- | --- |
+| Monday | 35,272 | 6,622,520 | 6,039,342 | 0.912 | $969 million |
+| Tuesday | 31,222 | 5,885,520 | 4,721,763 | 0.802 | $758 million |
+| Wednesday | 35,272 | 6,622,520 | 5,464,344 | 0.825 | $861 million |
+| Thursday | 35,272 | 6,622,520 | 6,063,431 | 0.916 | $977 million |
+| Friday | 35,272 | 6,622,520 | 6,035,850 | 0.911 | $947 million |
+| Saturday | 31,222 | 5,885,520 | 4,675,438 | 0.794 | $651 million |
+| Sunday | 35,272 | 6,622,520 | 5,895,558 | 0.890 | $861 million |
+
+A Tuesday has 0.78 of the passengers of a Monday, and a Saturday 0.77.
+At the checkpoints a Tuesday has 0.82 of a Monday, and a Saturday 0.87.
+A Saturday has the fares of leisure travellers: $139 a passenger, where
+a Monday has $160. On the 4 busy days the cabins are 0.89 to 0.92 full,
+so a Sunday does not carry more than a Monday.
+
 ## Brands
 
 A carrier sells a cabin as a ladder of brands. A brand is the fare of a
