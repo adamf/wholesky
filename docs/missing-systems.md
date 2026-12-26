@@ -378,11 +378,13 @@ put back, and of the new times of a delay that it announces. A seat sets
 whether and when with the `tell` lever. A passenger with a new flight
 accepts it, asks for another, or asks for the money back. A passenger who
 was told answers at once, and one who was not told answers at the
-airport. A passenger who was told before leaving home waits there.
+airport. A passenger who was told before leaving home waits there. A
+passenger of a long delay answers too: the length is that of Regulation
+(EC) 261/2004 or of 14 CFR 260 by the flight.
 [run-a-carrier.md](run-a-carrier.md#the-passengers-are-told-and-they-answer)
 describes it. The world sends no e-mail and no text message. jetway hands
 each notice to a sink, and the world's sink counts it. These parts are not
-done: an answer to new times, and vouchers. A distribution system sends no notice to the customers
+done: vouchers, and a refund of more than the leg. A distribution system sends no notice to the customers
 of its own bookings. The compensation of Regulation (EC) 261/2004 is on
 the scorecard, and it does not yet depend on when a passenger was told
 or on when the new flight arrives.

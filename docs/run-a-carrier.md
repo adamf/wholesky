@@ -91,7 +91,7 @@ system must handle.
 | `noc` (`policy`) | The operations centre acts on its forecast now: thins the schedule ahead of the weather, or brings in standby crews. |
 | `respond` (`unit`, `choice`) | The carrier answers a union's open proposal: accept, counter or refuse. |
 | `reaccommodate` (`policy`, optionally `flight` and `board`) | The carrier says how far it goes to carry the passengers of a cancelled flight: `own`, `partners` or `any`. With a flight, the passengers still on that cancelled flight are tried again under the policy. With no flight, the policy stands for the cancellations to come. See the section below. |
-| `tell` (`policy`) | The carrier says whether and when it tells its passengers of a cancellation: `at once`, `with the flight` or `nobody`. The policy stands for the cancellations to come. See [the passengers are told, and they answer](#the-passengers-are-told-and-they-answer). |
+| `tell` (`policy`) | The carrier says whether and when it tells its passengers of a cancellation: `at once`, `with the flight` or `nobody`. The policy stands for the cancellations to come. Under `nobody` no notice goes out for a delay. See [the passengers are told, and they answer](#the-passengers-are-told-and-they-answer). |
 | `noshow` (`policy`) | The carrier says what it does with the later flights of a booking whose passengers do not come for a flight: `cancel the rest` or `keep the rest`. The answer says what the policy is now. The policy stands for the flights that are still to leave. See [a passenger who does not come](#a-passenger-who-does-not-come). |
 
 ## The wait for connecting passengers
@@ -409,6 +409,84 @@ party whose coupon another carrier's airport has. Its answer on the list
 is `refund: none, the passenger is on the flight`, and the scorecard
 counts no refund for it.
 
+### A long delay
+
+A passenger of a long delay may have the fare back. The law that covers
+the flight gives the length.
+
+| Law | The delay that gives the money back |
+| --- | --- |
+| Regulation (EC) 261/2004, Article 6(1)(iii), and the United Kingdom's copy | A departure at least 5 hours late. The passenger is offered the reimbursement of Article 8(1)(a). |
+| 14 CFR 260.2 and 260.6, in the United States | An arrival 3 hours or more late on a domestic itinerary, or 6 hours or more on an international one. The fare is owed to a passenger who declines the flight. |
+| Neither | A departure at least 5 hours late. This is the world's own number, and no rule was read for it. |
+
+The regulation was read at
+eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32004R0261. The
+rule of the United States was read at law.cornell.edu/cfr/text/14/260.2
+and law.cornell.edu/cfr/text/14/260.6. The pages of ecfr.gov and of
+transportation.gov did not open for the reading tool.
+
+A party of such a flight answers when the carrier announces the delay
+with an ASM TIM. What it answers is made up, and each number is the
+world's. The shares are those of a party with a new flight after a
+cancellation, because a delay of that length is a new time.
+
+| Of 100 parties of a long delay | Money back | Another flight | Accept |
+| --- | --- | --- | --- |
+| the flight now leaves today | 8 | 12 | 80 |
+| the flight now leaves on the next day | 25 | 12 | 63 |
+
+A party has its own number for a delay. It is another number than the
+party has for a cancellation.
+
+- A party that asks for the money back has the coupon of the delayed
+  leg refunded, with jetway's refund of named segments. Its seat on the
+  flight goes back on sale.
+- A party that asks for another flight is moved by jetway's
+  reaccommodation, under the carrier's `reaccommodate` policy. The new
+  way is of today and lands before the delayed flight now lands. With
+  no such way the party keeps its flight. No regulation gives another
+  flight for a delay: the offer is the carrier's own, as the rule of the
+  United States takes it to be.
+- A party whose booking has a flight onward that the delay makes it miss
+  is not asked. The airport's draw of who misses a connection has such a
+  passenger on the carrier's next flight, so a passenger answers 1 time.
+- A party answers 1 delay in a day.
+
+The notice does not make the right. A party that is told answers when it
+is told. A party that was not reached answers at the airport, at the
+minute of the counter's draw, or at once when that minute has passed. The
+shares are the same, so a carrier that tells nobody has the same refunds
+and has them later.
+
+In this example a flight at 10:00 in the United States has 20 passengers
+who paid $150 each. 19 are in the carrier's own book, in 8 bookings, and
+a distribution system holds 1. At 06:00 the carrier announces a delay of
+200 minutes. 6 bookings of 15 passengers have a contact. A booking of 2
+has a flight onward that it now misses. A booking of 2 with a contact and
+a booking of 3 with none ask for the money back.
+
+| Policy | Notices of new times | Money back at 06:00 | Seats sold on the flight at 06:00 | Money back at the end | Refunds |
+| --- | --- | --- | --- | --- | --- |
+| `at once` | 6 | 2 | 13 | 5 | $750 |
+| `nobody` | 0 | 0 | 20 | 5 | $750 |
+
+Under `at once` 5 passengers also have another flight at 06:00. The
+refunds are the fares that the flight had when the delay was announced,
+by seats: $3,000 × 5 / 20. A seat that is sold again adds its fare to the
+revenue.
+
+`GET /carrier/{XX}/reaccom` has the day's long delays under `delays`:
+`flights`, `passengers`, `connecting`, `told`, `answers` by kind,
+`to_answer`, `refunded` with `refund_asked` in cents, `moved` with
+`by_kind`, and each flight under `list`. With `flight` and `board` of a
+flight that is delayed and not cancelled, the answer is that flight with
+each booking: `told`, `told_at`, `answer`, `answers_at`, `refunded`,
+`connects`, and the flights that a party now holds. The airline's page
+has the delays under the cancelled flights, and the operations centre
+has the day's line. The scorecard has the fares on the line `refunds`,
+and what the carrier pays another carrier on `seats on other carriers`.
+
 ### The money
 
 The scorecard counts each fare once. The ledger has a fare on the leg
@@ -505,7 +583,17 @@ centre has the day's line.
 
 These are not done.
 
-- A passenger who is told of new times does not answer.
+- A party answers a delay 1 time, when the carrier announces it. A delay
+  that the seat holds back, a delay under 46 minutes and a delay that
+  grows after the announcement have no answer.
+- A refund for a delay is of the delayed leg. The party keeps the other
+  legs of its booking.
+- A party that the counter accepted before the delay was announced has
+  a coupon that is checked in. A refund takes an open coupon, so that
+  party has no refund on its ticket: see
+  [known-defects.md](known-defects.md), "Open: passengers and bags".
+- A party that waits at home for a delayed flight is not counted, and
+  the care that is owed for a delay does not change.
 - The compensation of Regulation 261 does not depend on when a
   passenger was told, or on when the new flight arrives. Article
   5(1)(c)(iii) takes the compensation away when the new flight leaves
