@@ -1337,6 +1337,61 @@ func (s *Sim) tenantStores(ctx context.Context, opts Options, maxMsgs int) (func
 	}, nil
 }
 
+// couponGrace is the longest that the end of a day waits for the answers
+// to the coupon messages of its last doors, by the wall clock. The
+// world's number: a message crosses 2 sockets and a switch, and an answer
+// is back in less than a second on a machine that is not under load.
+const couponGrace = 30 * time.Second
+
+// awaitCoupons waits until each ticket control request that a node of
+// this machine sent to a node of this machine has its response, and for
+// limit at the most. It gives the requests that were still out, and has
+// each node forget them.
+//
+// The carrier that flies a coupon of another carrier's document tells
+// that carrier at the door, and the message can be on its way when the
+// day ends. The day's books go after it. A carrier that is recording the
+// word of a coupon when its record is taken away cannot record it: until
+// 25 December 2026 the books went at once, and the carrier's gateway
+// logged "could not record a coupon status change".
+//
+// The request is answered before the books go, and the books are not kept
+// for it. The end of a day cannot know which records a message that is on
+// its way will name, and the sender knows which of its requests have no
+// answer. A coupon that was flown on the day is then flown in the
+// document before a settlement or a billing reads the day.
+//
+// A party that is not on this machine is not waited for: nothing here
+// takes its books away.
+func (s *Sim) awaitCoupons(ctx context.Context, limit time.Duration) int {
+	nodes := map[string]*gateway.Gateway{}
+	for code, t := range s.Tenants {
+		nodes[code] = t.Gateway
+	}
+	for _, g := range s.GDSes {
+		nodes[g.Designator] = g.GW
+	}
+	out := func() int {
+		n := 0
+		for _, gw := range nodes {
+			for party, k := range gw.TicketControlAwaited() {
+				if _, here := nodes[party]; here {
+					n += k
+				}
+			}
+		}
+		return n
+	}
+	left := out()
+	for until := time.Now().Add(limit); left > 0 && time.Now().Before(until) && ctx.Err() == nil; left = out() {
+		time.Sleep(10 * time.Millisecond)
+	}
+	for _, gw := range nodes {
+		gw.ForgetTicketControl()
+	}
+	return left
+}
+
 // purgeTenants discards every tenant's records and messages older than a
 // moment: the end of a simulated day, after which what was booked for it
 // has flown or not, and the book of record starts the next day clean.
@@ -4743,6 +4798,11 @@ func (s *Sim) wrapDay(ctx context.Context) bool {
 		release()
 	}
 	go func() {
+		// The coupon messages of the day's last doors are answered before
+		// the day's books go.
+		if left := s.awaitCoupons(ctx, couponGrace); left > 0 {
+			s.log.Warn("the day's books go, and coupon messages of the day have no answer", "messages", left)
+		}
 		s.purgeTenants(ctx, before)
 		s.fillDay(ctx)
 		s.rebuildInventories(ctx)
