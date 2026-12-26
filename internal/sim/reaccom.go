@@ -563,6 +563,12 @@ func (s *Sim) cancelledFlight(f world.Flight, booked int) (had, home int, refund
 				}
 				return s.commerce.charge(f.Carrier, flown)
 			})
+			// The bookings held elsewhere whose passengers have answered
+			// through their agencies: a passenger with the money back, or
+			// with no flight, has the fare back in full, and one who keeps
+			// a flight has none back. faresByList took a quarter of each.
+			back, left, kept := s.heldSeats(f, heldCancelled)
+			refunds += elsewhereRefunds(fares, r.Seats+r.Elsewhere, back, left, kept)
 			return max(booked, r.Seats+r.Elsewhere), r.Home, refunds, others, r.List
 		}
 	}
@@ -762,6 +768,10 @@ type reaccomView struct {
 	// Delays is the flights whose announced delay let the passengers ask
 	// for the money back, and what the passengers answered (delays.go).
 	Delays delaysView `json:"delays"`
+	// Distribution is the passengers that distribution systems hold on the
+	// cancelled and the delayed flights: who told them, after how long,
+	// and what they answered through their agencies (agencies.go).
+	Distribution heldView `json:"distribution"`
 }
 
 // noShowView is the day's passengers who did not come, as a seat reads
@@ -772,7 +782,7 @@ type noShowView struct {
 	host.NoShowCounts
 }
 
-const reaccomMeaning = "own: the carrier's own flights, direct or over a connection, today or tomorrow. partners: and its joint venture, codeshare and alliance partners. any: and every other carrier. A booking that a distribution system holds is moved by that system and is counted in elsewhere. left is the passengers still on the cancelled flight. notices is what the carrier told its passengers: sent by channel (1 notice for each contact of a booking), passengers whom the notices were for, not_reached by reason, and answers by kind. The policy of the notices is at once (the passengers hear of a cancellation when the airport does), with the flight (they hear when they have a new flight, or when none is found) or nobody. told is the passengers of cancelled flights whom a notice reached, and home those who were told before they left home: the agents at the airport do not rebook them, and they are owed no meal. A passenger with a new flight accepts it, asks for another flight, or asks for the money back, whether the passenger was told or not: refunded is those passengers and refund_asked their fares of the cancelled leg in cents, which are on the scorecard's line refunds. A passenger who was told answers at once. A passenger who was not told answers at the airport, and holds the new seats until then: to_answer is those passengers. A passenger who asks for the money back when checked in for the new flight is taken off that flight first. A passenger who asks after flying the new flight has no refund, with the answer refund: none, the passenger is on the flight. With a flight, coupons is the tickets of each booking as they are now: each ticket as the flights of its coupons with the status of each, a ticket that was issued in exchange marked new, and equal tickets counted. delays is the flights whose announced delay is long enough for the money back: a departure 5 hours late under Regulation 261 and where no rule is in force, and an arrival 3 hours late on a domestic flight of the United States or 6 hours on an international one. A passenger of such a flight accepts the new time, asks for another flight that lands sooner, or asks for the money back, at the same shares whether the passenger was told or not. delays has flights, passengers (the seats of the own book on them), connecting (passengers whose connection the delay breaks: they do not answer), told, answers by kind, to_answer, refunded with refund_asked in cents (on the scorecard's line refunds), moved with by_kind, and list with each flight. With a flight that is delayed and not cancelled, the answer is that flight with each booking under list. " + host.CouponMeaning + " no_shows: " + host.NoShowMeaning
+const reaccomMeaning = "own: the carrier's own flights, direct or over a connection, today or tomorrow. partners: and its joint venture, codeshare and alliance partners. any: and every other carrier. A booking that a distribution system holds is moved by that system and is counted in elsewhere. left is the passengers still on the cancelled flight. notices is what the carrier told its passengers: sent by channel (1 notice for each contact of a booking), passengers whom the notices were for, not_reached by reason, and answers by kind. The policy of the notices is at once (the passengers hear of a cancellation when the airport does), with the flight (they hear when they have a new flight, or when none is found) or nobody. told is the passengers of cancelled flights whom a notice reached, and home those who were told before they left home: the agents at the airport do not rebook them, and they are owed no meal. A passenger with a new flight accepts it, asks for another flight, or asks for the money back, whether the passenger was told or not: refunded is those passengers and refund_asked their fares of the cancelled leg in cents, which are on the scorecard's line refunds. A passenger who was told answers at once. A passenger who was not told answers at the airport, and holds the new seats until then: to_answer is those passengers. A passenger who asks for the money back when checked in for the new flight is taken off that flight first. A passenger who asks after flying the new flight has no refund, with the answer refund: none, the passenger is on the flight. With a flight, coupons is the tickets of each booking as they are now: each ticket as the flights of its coupons with the status of each, a ticket that was issued in exchange marked new, and equal tickets counted. delays is the flights whose announced delay is long enough for the money back: a departure 5 hours late under Regulation 261 and where no rule is in force, and an arrival 3 hours late on a domestic flight of the United States or 6 hours on an international one. A passenger of such a flight accepts the new time, asks for another flight that lands sooner, or asks for the money back, at the same shares whether the passenger was told or not. delays has flights, passengers (the seats of the own book on them), connecting (passengers whose connection the delay breaks: they do not answer), told, answers by kind, to_answer, refunded with refund_asked in cents (on the scorecard's line refunds), moved with by_kind, and list with each flight. With a flight that is delayed and not cancelled, the answer is that flight with each booking under list. distribution is the bookings that agencies made through a distribution system on those flights. The system puts the change on the agency's queue, and the agency tells its customer after some minutes: minutes has them by the kind of agency (ota, tmc, agency). The carrier tells such a passenger itself, under its tell policy, when its copy of the booking has a contact. distribution has bookings, passengers, told, by (passengers by who told them first: carrier, agency, or airport for nobody before the airport), to_tell, after_min (the mean minutes from the task on the queue to the first word), answers by kind, refunded, left (passengers for whom the system found no flight), kinds with the same by the kind of agency, and list with each booking. " + host.CouponMeaning + " no_shows: " + host.NoShowMeaning
 
 // Reaccommodation implements airline.Passengers: the carrier's cancelled
 // flights and their passengers, or one flight with each booking.
@@ -803,6 +813,10 @@ func (w seatWorld) Reaccommodation(carrier, flight, board string) (any, bool) {
 	v.Notices, _ = t.Notices()
 	v.NoShows = noShowView{Policy: t.NoShowPolicy(), Policies: host.NoShowPolicies(), NoShowCounts: t.NoShows()}
 	v.Delays = w.delaysOf(code, t)
+	v.Distribution = s.heldOf(code, nil, true)
+	if len(v.Distribution.List) > 200 {
+		v.Distribution.List = v.Distribution.List[:200]
+	}
 	for _, r := range v.Flights {
 		v.Told += r.Told
 		v.Home += r.Home

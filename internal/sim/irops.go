@@ -135,7 +135,19 @@ func hhmm(min int) string {
 
 // startIROPS runs the engine on one distribution system.
 func (s *Sim) startIROPS(ctx context.Context, g *GDSNode, every time.Duration, log *slog.Logger) *irops.Engine {
-	eng := &irops.Engine{
+	eng := s.iropsEngine(g, log)
+	if every <= 0 {
+		every = 15 * time.Second
+	}
+	go eng.Run(ctx, every)
+	return eng
+}
+
+// iropsEngine is the engine of one distribution system. An agency asks a
+// new one for another flight than the one that a passenger declines
+// (agencies.go).
+func (s *Sim) iropsEngine(g *GDSNode, log *slog.Logger) *irops.Engine {
+	return &irops.Engine{
 		Gateway: g.GW, Store: g.Store, Queues: g.GW.Queues,
 		Schedule: irops.ScheduleFunc(s.alternatives),
 		// The rest of the trip, over a connection when no flight of the
@@ -146,6 +158,9 @@ func (s *Sim) startIROPS(ctx context.Context, g *GDSNode, every time.Duration, l
 		ClassOrder: host.ReaccomClasses,
 		By:         "irops-" + strings.ToLower(g.Designator),
 		Log:        log,
+		// The booking of an agency of the world has its new flights as TK
+		// until the agency accepts them (agencies.go).
+		Advise: s.agencyOf,
 		// Full flights are the normal case on a filled day: ask the carriers
 		// for what the cache does not offer on free sale, and give each
 		// answer the time a real link takes.
@@ -155,6 +170,7 @@ func (s *Sim) startIROPS(ctx context.Context, g *GDSNode, every time.Duration, l
 			s.Rebooked.Add(1)
 			s.Stats.OnRebooked()
 			s.Eye.OnRebooked(item.Reason)
+			s.agencyMoved(ctx, g, item, out)
 			// A reprotected passenger's ticket still covers the dead leg;
 			// the involuntary reissue puts a document on the new one, and
 			// settlement carries the exchange.
@@ -167,9 +183,4 @@ func (s *Sim) startIROPS(ctx context.Context, g *GDSNode, every time.Duration, l
 			}
 		},
 	}
-	if every <= 0 {
-		every = 15 * time.Second
-	}
-	go eng.Run(ctx, every)
-	return eng
 }

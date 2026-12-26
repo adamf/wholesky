@@ -543,6 +543,9 @@ type Sim struct {
 	// delayFares is the fares that a flight had when the carrier announced
 	// a long delay of it, by the flight's key (delays.go).
 	delayFares sync.Map
+	// agencies is the bookings that the world's agencies tell their
+	// customers of today (agencies.go).
+	agencies agencyDesk
 	// askedAircraft is the legs with no aircraft that a seat was asked
 	// about, and deciding the legs whose cancellation waits for an answer
 	// (recovery.go).
@@ -1509,6 +1512,7 @@ func (s *Sim) rebuildLedger(ctx context.Context) {
 	s.ledgerSeen.Range(func(k, _ any) bool { s.ledgerSeen.Delete(k); return true })
 	s.refundAsked.Range(func(k, _ any) bool { s.refundAsked.Delete(k); return true })
 	s.delayFares.Range(func(k, _ any) bool { s.delayFares.Delete(k); return true })
+	s.agencies.reset()
 	started := time.Now()
 	// A fill that has just run counted the carriers' books as it wrote
 	// them; only the distribution systems' are left to read.
@@ -2354,6 +2358,8 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 	// the queues for the runways follow the flights as they now leave.
 	s.fate.Surface(s.Manifest, cur)
 	s.nightDesk(ctx)
+	// The agencies whose minute has come tell their customers (agencies.go).
+	s.agenciesAt(ctx, cur)
 	// Yesterday's flights that leave after midnight.
 	for key, x := range sky.late {
 		if x.due <= cur {
@@ -3943,7 +3949,15 @@ func (s *Sim) buildGDSNode(ctx context.Context, m *world.Manifest, g *GDSNode,
 	// bookings it touches -- applySchedule quietly does nothing. The halos on
 	// the map are these placements.
 	gw.Queues = &queue.Manager{Store: st, Log: log,
-		Notify: func(item *store.QueueItem) { bus.Publish(gateway.EvQueue, item) }}
+		Notify: func(item *store.QueueItem) {
+			bus.Publish(gateway.EvQueue, item)
+			// A schedule change on the booking of an agency is the agency's
+			// to tell its customer of (agencies.go).
+			s.agencyQueued(g, item)
+		}}
+	// A cancelled flight's segment shows that it does not operate, and a
+	// flight that is put back shows that it flies again.
+	gw.ScheduleStatus = true
 
 	client := &transport.Client{
 		Addr: switchAddr, Framer: transport.DefaultFramer(),
@@ -4006,6 +4020,13 @@ func (s *Sim) buildGDSNode(ctx context.Context, m *world.Manifest, g *GDSNode,
 				}
 				switch {
 				case rec.Status == pnr.StatusCancelled:
+					// A passenger who asked an agency for the money back
+					// after a schedule change has the refund on the
+					// scorecard, and the fare stays where it was counted
+					// (agencies.go).
+					if _, asked := s.refundAsked.Load(rec.RecordLocator); asked {
+						return
+					}
 					// The traveller cancelled: the fare goes back.
 					s.Ledger.Reverse(rec.RecordLocator)
 				case rec.Version <= 1:

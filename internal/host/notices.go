@@ -207,10 +207,11 @@ func (t *Tenant) SetTellPolicy(policy string) error {
 	return fmt.Errorf("no such policy %q: %s", policy, strings.Join(TellPolicies(), ", "))
 }
 
-// ownOnFlight is the bookings of the carrier's own book on a flight, each
-// with its segment on the flight. A booking on the waitlist is among them:
-// its passenger is told too. A booking that a distribution system holds is
-// not: that system tells its own customers.
+// ownOnFlight is the bookings that the carrier tells of a change to a
+// flight, each with its segment on the flight: those of its own book, and
+// those that a distribution system holds when the carrier's copy has a
+// contact (elsewhere.go). A booking on the waitlist is among them: its
+// passenger is told too.
 func (t *Tenant) ownOnFlight(ctx context.Context, f world.Flight, day time.Time) map[*pnr.PNR]*pnr.Segment {
 	wire := strings.ToUpper(day.Format("02Jan"))
 	recs, err := t.Store.FindPNRsByFlight(ctx, f.Carrier+f.Number, wire, 5000)
@@ -219,7 +220,7 @@ func (t *Tenant) ownOnFlight(ctx context.Context, f world.Flight, day time.Time)
 	}
 	out := map[*pnr.PNR]*pnr.Segment{}
 	for _, rec := range recs {
-		if sg := segmentOn(rec, f, wire); sg != nil && reaccomMoves(rec) {
+		if sg := segmentOn(rec, f, wire); sg != nil && tells(rec) {
 			out[rec] = sg
 		}
 	}

@@ -41,12 +41,18 @@ func (s *Sim) delayedFlight(f world.Flight) (refunds, others int64) {
 	if v, ok := s.delayFares.Load(dayplan.Key(f)); ok {
 		fares = v.(int64)
 	}
-	return faresOfDelay(fares, d, func(flown string) int {
+	refunds, others = faresOfDelay(fares, d, func(flown string) int {
 		if s.commerce == nil {
 			return partners.InterlineCharge
 		}
 		return s.commerce.charge(f.Carrier, flown)
 	})
+	// A passenger of a booking that a distribution system holds, with the
+	// money back through the agency (agencies.go).
+	if back, _, _ := s.heldSeats(f, heldRetimed); back > 0 && d.Seats+d.Elsewhere > 0 {
+		refunds += fares * int64(back) / int64(d.Seats+d.Elsewhere)
+	}
+	return refunds, others
 }
 
 // faresOfDelay divides the fares that a delayed flight had when its delay
