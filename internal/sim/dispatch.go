@@ -179,7 +179,9 @@ func (s *Sim) lineOf(f world.Flight) ([]world.Flight, int) {
 	defer d.mu.Unlock()
 	if d.lines == nil {
 		d.lines, d.place = map[string][]world.Flight{}, map[string]int{}
-		for _, g := range s.Manifest.Flights {
+		// The lines of the week: an index, which is made 1 time. A reader
+		// of a line passes over a leg that does not fly today.
+		for _, g := range s.everyFlight() {
 			k := g.Carrier + "/" + g.Tail
 			d.lines[k] = append(d.lines[k], g)
 		}
@@ -486,7 +488,7 @@ func (s *Sim) dayUnder(code string, pol dispatchPolicy) airline.DispatchDay {
 	day := airline.DispatchDay{Policy: pol.view()}
 	// The fuel that a flight carries for the next leg, by that leg.
 	carried := map[string]int32{}
-	flights := append([]world.Flight(nil), s.Flights[code]...)
+	flights := append([]world.Flight(nil), s.flying(code)...)
 	sort.SliceStable(flights, func(i, j int) bool { return flights[i].DepMin < flights[j].DepMin })
 	for _, f := range flights {
 		fate := s.fate.Of(f)
@@ -512,7 +514,7 @@ func (s *Sim) dayUnder(code string, pol dispatchPolicy) airline.DispatchDay {
 // Dispatch implements airline.Dispatcher.
 func (w seatWorld) Dispatch(carrier string, q airline.DispatchQuery) (airline.DispatchView, error) {
 	code := strings.ToUpper(carrier)
-	if _, ok := w.s.Flights[code]; !ok {
+	if _, ok := w.s.timetables()[code]; !ok {
 		return airline.DispatchView{}, fmt.Errorf("no carrier %s", code)
 	}
 	pol := w.s.dispatchPolicy(code)
@@ -522,7 +524,7 @@ func (w seatWorld) Dispatch(carrier string, q airline.DispatchQuery) (airline.Di
 	// The list has 3 groups, and the releases of each group are in the
 	// order of the flights' times.
 	var listed [3][]airline.Release
-	flights := append([]world.Flight(nil), w.s.Flights[code]...)
+	flights := append([]world.Flight(nil), w.s.flying(code)...)
 	sort.SliceStable(flights, func(i, j int) bool { return flights[i].DepMin < flights[j].DepMin })
 	for _, f := range flights {
 		fate := w.s.fate.Of(f)
@@ -692,7 +694,7 @@ func (w seatWorld) dispatchSignalOf(code string) *dispatchSignal {
 	pol := w.s.dispatchPolicy(code)
 	sig := &dispatchSignal{Policy: pol.view(), PolicyText: pol.text()}
 	sig.Day.Policy = pol.view()
-	for _, f := range w.s.Flights[code] {
+	for _, f := range w.s.flying(code) {
 		// A flight that was released and then cancelled is not counted.
 		if fate := w.s.fate.Of(f); !fate.Cancelled {
 			if r := w.s.given(f); r != nil {
