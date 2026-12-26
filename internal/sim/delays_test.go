@@ -774,6 +774,27 @@ func TestTheCompensationOfACancelledFlightByTheNewFlights(t *testing.T) {
 	if sc := w.scoreAt("BA", 554); sc.Costs["passenger rights"] != 264000 {
 		t.Errorf("the scorecard owes the passengers %d cents when each party has been to the airport, want 264000", sc.Costs["passenger rights"])
 	}
+	// A flight of 2,000 km, worked by hand: Article 7(1)(b) is EUR 400,
+	// 43,200 cents, and Article 7(2) gives half to a passenger who lands
+	// no more than 3 hours late. The flight had 11 passengers, and 3 were
+	// told at home.
+	//
+	//	2  left                              2 * 43,200 = 86,400
+	//	1  180 minutes late                  half: 21,600
+	//	1  181 minutes late                  43,200
+	//	1  30 minutes sooner                 none
+	//	1  61 minutes early, on time         half: 21,600
+	//	3  500 minutes late, told at home    129,600, and no meal
+	//	2  not in the list: 180 late         half: 43,200
+	//
+	// That is 345,600 cents. 8 passengers have a meal of 1,500: 12,000.
+	long := dead
+	long.KM = 2000
+	parties := []host.Moved{{Seats: 2, Left: "no flight has room"}, {Seats: 1, Late: 180}, {Seats: 1, Late: 181}, {Seats: 1, Late: -30},
+		{Seats: 1, Early: 61}, {Seats: 3, Late: 500, Home: true}}
+	if got := s.owedCancelled(long, s.fate.Of(dead), 11, 3, parties); got != 357600 {
+		t.Errorf("the passengers of a flight of 2,000 km are owed %d cents, want 357600", got)
+	}
 	// A seat reads the 2 numbers of each booking through the world's server.
 	mux := http.NewServeMux()
 	s.airlineSrv.Routes(mux)
