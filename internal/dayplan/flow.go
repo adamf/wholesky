@@ -852,7 +852,7 @@ func (p *Plan) change(m *world.Manifest, now int, do func()) []world.Flight {
 	touched := map[string]world.Flight{}
 	for _, f := range m.Flights {
 		b, ok := before[Key(f)]
-		if pf := p.Flights[Key(f)]; ok && f.Tail != "" && (b.ATFM != pf.ATFM || b.DepDelay != pf.DepDelay || p.landsLater(f, b, pf)) {
+		if pf := p.Flights[Key(f)]; ok && f.Tail != "" && (b.ATFM != pf.ATFM || b.DepDelay != pf.DepDelay || b.AirHold != pf.AirHold || p.landsLater(f, b, pf)) {
 			touched[f.Carrier+"/"+f.Tail] = f
 		}
 	}

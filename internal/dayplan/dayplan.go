@@ -151,6 +151,20 @@ type Flight struct {
 	// departure delay. TowAt is the minute of the day at which the tug
 	// has the aircraft off the gate. See Plan.Tow, in gates.go.
 	Stand, TowAt int
+	// Alternate is the alternate of the flight's dispatch release, AltMin
+	// the minutes of the flight to it from the destination, and CanHold the
+	// minutes that the flight can hold at its destination on its fuel
+	// before it must leave for the alternate. The world sets the 3 when it
+	// releases the flight (Plan.Released). AirHold is the minutes that the
+	// flight holds in the air, and flies to its alternate, when its
+	// destination takes no landing: it lands that much later. DivertWhy is
+	// why the flight lands at its alternate, ShutClosed or ShutWeather, and
+	// "" for a flight that a night rule sends to another airport. See
+	// alternate.go.
+	Alternate       string
+	AltMin, CanHold int
+	AirHold         int
+	DivertWhy       string
 	// Off says the schedule does not have the flight on this day of the
 	// week (world.Flight.Days, Plan.Calendar). The flight is not flown and
 	// is not counted: it is in no line, it has no crew, and the summary
@@ -428,6 +442,11 @@ type Plan struct {
 	// byCarrier is the lines of each carrier, for a reader that asks for 1
 	// carrier's defects many times.
 	byCarrier carrierLines
+	// alts is the airports of the schedule for the choice of an alternate,
+	// and shut the times in which an airport takes no landing: see
+	// alternate.go.
+	alts *alternates
+	shut []Shut
 }
 
 // leftAt is an aircraft and the airport where the day leaves it.

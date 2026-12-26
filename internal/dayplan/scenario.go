@@ -342,6 +342,7 @@ func (p *Plan) Inject(m *world.Manifest, cells []Cell, stops []GroundStop, now i
 		p.Summary.Cells = len(p.Weather)
 		p.regulate(m, cells, now)
 		p.groundStops(m, stops, now)
+		p.airborne(m, cells, stops, now)
 	})
 }
 
@@ -457,6 +458,7 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	p.gr, p.dirty, p.noAirports, p.nights, p.gateWaits = fresh.gr, false, fresh.noAirports, fresh.nights, fresh.gateWaits
 	p.iceHold = fresh.iceHold
 	p.hand, p.seen, p.stale = fresh.hand, fresh.seen, fresh.stale
+	p.shut = nil
 	// The counts of the times that the plan gave up are of the plan from
 	// its first day.
 	p.forced, p.followDrops = fresh.forced, p.followDrops+fresh.followDrops

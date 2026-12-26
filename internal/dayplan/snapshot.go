@@ -44,6 +44,10 @@ type PlanState struct {
 	Weather         []Cell
 	Regulations     []RegulationState
 	Summary         Summary
+	// Shut is the times in which an airport takes no landing
+	// (alternate.go). A state that was saved before 26 December 2026 has
+	// none.
+	Shut []Shut
 	// Aircraft is the aircraft of each leg that a swap gave to another
 	// aircraft, and Lines the line of each such leg.
 	Aircraft, Lines map[string]string
@@ -367,6 +371,7 @@ func (p *Plan) Snapshot(m *world.Manifest, with ...func()) PlanState {
 	}
 	st.Released = keysOf(p.released)
 	st.Ready = keysOf(p.ready)
+	st.Shut = append([]Shut(nil), p.shut...)
 	for _, c := range p.Weather {
 		c.Airports, c.Snow = append([]string(nil), c.Airports...), append([]string(nil), c.Snow...)
 		st.Weather = append(st.Weather, c)
@@ -524,6 +529,7 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 	p.Weather = weather
 	p.iceHold = copySet(setOf(st.DeIceHold))
 	p.Regulations = regs
+	p.shut = append([]Shut(nil), st.Shut...)
 	p.Summary = st.Summary
 	p.ac = copyStrings(st.Aircraft)
 	p.acLine = copyStrings(st.Lines)
