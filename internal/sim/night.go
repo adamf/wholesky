@@ -75,8 +75,10 @@ func (s *Sim) askNight(ctx context.Context, f world.Flight) {
 		return
 	}
 	s.Airline.Emit(f.Carrier, "incident", flightName(f)+" "+text, map[string]any{"flight": f.Carrier + f.Number, "board": f.From, "delay": fate.DepDelay, "cancelled": fate.Cancelled})
-	if fate.Left || fate.CurfewChoice != "" {
-		// In the air, or the seat has chosen.
+	if fate.Left || fate.CurfewChoice != "" || fate.DivertWhy != "" {
+		// In the air, or the seat has chosen. A flight that goes to its
+		// alternate for a closure or for weather is in the air too, and its
+		// crew decided by its fuel (dispatch.go).
 		return
 	}
 	key := dayplan.Key(f)

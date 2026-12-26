@@ -1,6 +1,7 @@
 package sim
 
 import (
+	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -641,6 +642,47 @@ func TestWhatTheRulesAskAboutADestination(t *testing.T) {
 	d = s.destinationOf(fl("0002"), dayplan.Flight{})
 	if len(d.Forecast) != 2 || d.Forecast[1].Ceiling != 1000 || d.Forecast[1].Visibility != 4000 || !d.Forecast[1].From.Equal(s.BookingDate.Add(840*time.Minute)) || !d.Forecast[1].To.Equal(s.BookingDate.Add(960*time.Minute)) {
 		t.Errorf("the forecast under a system: %+v", d.Forecast)
+	}
+}
+
+// The desk tells a carrier of a flight that goes to its alternate, and
+// asks its seat nothing: the crew decided by its fuel. The seat runs
+// operations by hand, and a question would wait 30 seconds for it.
+func TestTheDeskAsksNoSeatAboutAFlightThatGoesToItsAlternate(t *testing.T) {
+	s, fl := dispatchWorld(t)
+	s.Airline = airline.New(30 * time.Second)
+	_, token, err := s.Airline.Take("UA", "ops")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.Airline.SetManual("UA", token, "ops", true); err != nil {
+		t.Fatal(err)
+	}
+	f1 := fl("0001")
+	s.fate.Update(f1, func(pf *dayplan.Flight) {
+		pf.AirHold, pf.Divert, pf.DivertWhy, pf.CurfewAt = 28, "ALT", dayplan.ShutClosed, "OUT"
+	})
+	done := make(chan struct{})
+	go func() {
+		s.askNight(context.Background(), f1)
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(10 * time.Second):
+		t.Fatalf("the desk asked the seat about UA1: %+v", s.Airline.Inbox("UA"))
+	}
+	if open := s.Airline.Inbox("UA"); len(open) != 0 {
+		t.Errorf("the seat has a question about UA1: %+v", open)
+	}
+	said := false
+	for _, e := range s.Airline.Tape("UA") {
+		if e.Kind == "incident" && strings.Contains(e.Text, "UA1 HUB-OUT lands at its alternate ALT, 28 minutes later than its time: OUT is closed when it comes") {
+			said = true
+		}
+	}
+	if !said {
+		t.Errorf("the tape of UA does not say that UA1 goes to its alternate: %+v", s.Airline.Tape("UA"))
 	}
 }
 
