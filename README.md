@@ -7,7 +7,7 @@ bookings need, crossing TCP sockets.
 
 I built it to find out what breaks when the systems are separate and talk
 only by message. Every time the world got bigger, it found bugs in Jetway.
-Each fix is in Jetway, and wholesky now pins Jetway v0.1.130.
+Each fix is in Jetway, and wholesky now pins Jetway v0.1.131.
 
 **The hosted demos are not running at present.** The machines were
 stopped in September 2026.
@@ -619,7 +619,7 @@ deadline, the simulator applies the default.
 
 A carrier has 11 departments. 9 of them send decisions to a seat that
 sets them to manual. Sales and treasury have levers only. A lever is an
-action that a seat takes at any moment, and the 31 levers are all kinds
+action that a seat takes at any moment, and the 33 levers are all kinds
 of `POST /carrier/<code>/act`.
 
 | Department | The simulator asks the seat | Levers |
@@ -631,7 +631,7 @@ of `POST /carrier/<code>/act`.
 | `ground`, ground and baggage | Rush the bags that were left behind, or hold them for tomorrow. | none |
 | `noc`, network operations centre | 3 hours before weather reaches the stations: absorb it, thin the schedule by 15 % or 30 %, or bring in standby crews. Each choice has its projected cost. | `noc` |
 | `labour`, labour relations | Accept a union's proposal, counter it, or refuse it. | `respond` |
-| `maintenance`, maintenance control | Swap an aircraft that is due its check, or leave it. Ferry an aircraft that is over its limit to a station, or leave it. | none of its own: `swap` and `ferry` |
+| `maintenance`, maintenance control | Swap an aircraft that is due its check, or leave it. Ferry an aircraft that is over its limit to a station, or leave it. Fix a defect now, or defer it. For a leg that the limit of a deferred defect stops: let the desk act, wait, fix the defect at the gate, or cancel. | `defects`, `fix`, and `swap` and `ferry` of operations control |
 | `network`, network planning | Order flights in answer to a rival that entered a route from the hub, or do nothing. | `grow` |
 | `sales`, sales and distribution | none | `channel` |
 | `treasury`, fuel and treasury | none | `hedge` |
@@ -1036,7 +1036,14 @@ links the list of it.
   between 2 routine checks, and a check needs 6 hours on the ground at a
   maintenance station. The compiled sky keeps 1,210 aircraft out of its
   lines: 429 spares, and 781 in a heavy check on a day. A heavy check is
-  a count of days, with no work and no cost.
+  a count of days, with no work and no cost. An aircraft finds defects
+  in service: 1 aircraft in 8 on a day. A defect is deferred under a
+  minimum equipment list (jetway `pkg/mel`) and closed at a station
+  inside its repair interval of 3, 10 or 120 days. A limit of a deferred
+  defect can stop a leg, and the maintenance desk then swaps the
+  aircraft, waits, fixes the defect at the gate or cancels. The world
+  has 1 list of 13 items, the same for each carrier and each type
+  ([docs/noc.md](docs/noc.md#defects-and-the-minimum-equipment-list)).
   [docs/noc.md](docs/noc.md#the-checks) lists the parts of maintenance
   that are not in the plan.
 - **Aircraft out of place and the recovery desk.** An aircraft that is
@@ -1201,7 +1208,7 @@ links the list of it.
   [docs/noc.md](docs/noc.md).
 
 Each of those came from the world growing and Jetway breaking somewhere
-new. Jetway is now at v0.1.130, and every fix carries a regression test
+new. Jetway is now at v0.1.131, and every fix carries a regression test
 that failed before it.
 
 The following are not yet done:
