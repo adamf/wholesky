@@ -272,10 +272,11 @@ def whole_system(D, standalone=False, lint=False):
     if standalone:
         g.text(0, 20, "The passenger airline system: 1 flight, from the booking window to the settlement", "tt")
     ky = 46
-    for i, (line, fill, words) in enumerate((
-            ("l", "d", "a message on the wire, from sender to receiver"),
-            ("lg", "dg", "a file, an act or an event that crosses no socket"),
-            ("l dash", "", "not on the main branch on 26 December 2026"))):
+    key = [("l", "d", "a message on the wire, from sender to receiver"),
+           ("lg", "dg", "a file, an act or an event that crosses no socket")]
+    if any(e.get("pending") and e.get("sheet") is not None for e in D["messages"]["messages"] + D["messages"]["steps"]):
+        key.append(("l dash", "", "not on the main branch"))
+    for i, (line, fill, words) in enumerate(key):
         yy = ky + i * 15
         g.line(2, yy, 22, yy, line)
         if fill:

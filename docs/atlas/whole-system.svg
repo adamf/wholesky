@@ -27,8 +27,6 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <circle cx="2" cy="61" r="2" class="dg"/>
 <path d="M22 61 l-5.5 -2.4 v4.8z" class="dg"/>
 <text x="29" y="64.2" class="ts tg">a file, an act or an event that crosses no socket</text>
-<line x1="2" y1="76" x2="22" y2="76" class="l dash"/>
-<text x="29" y="79.2" class="ts tg">not on the main branch on 26 December 2026</text>
 <text x="298" y="60" class="tg"><tspan class="sc">THE BOOKING WINDOW</tspan><tspan class="ts ti" dx="7">days before departure</tspan></text>
 <text x="680" y="60" class="tg"><tspan class="sc">THE DAY</tspan><tspan class="ts ti" dx="7">minutes before departure</tspan></text>
 <text x="1140" y="60" class="ta"><tspan class="sc">THE FLIGHT</tspan></text>
@@ -199,7 +197,7 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <text x="116" y="613">maintenance control</text>
 </g>
 <g>
-<title>flight planning and dispatch. The flight plan that operations file. The dispatch release is pending.</title>
+<title>flight planning and dispatch. The dispatch release of each flight, and the flight plan that operations file with its alternate and its endurance.</title>
 <line x1="292" y1="633" x2="1494" y2="633" class="lh"/>
 <text x="116" y="637">flight planning and dispatch</text>
 </g>
@@ -505,15 +503,15 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <text x="803.2" y="577" class=" halo"><tspan class="sc">REA</tspan></text>
 </g>
 <g>
-<title>dispatch release: flight planning and dispatch to departure control, 60 minutes before departure. The minutes of the route, the alternate, each part of the fuel, and the weights against the limits. The loadsheet has the fuel of the release. Standard: 14 CFR 121.639, 121.645 and 121.641, and CAT.OP.MPA.181. Code: jetway pkg/dispatch, internal/dispatch. This entry is not on the main branch.</title>
-<line x1="862" y1="633" x2="862" y2="377" class="lg dash"/>
+<title>dispatch release: flight planning and dispatch to departure control, 60 minutes before departure. The dispatch desk releases the flight 60 minutes before its time: the minutes of the route, the alternate, each part of the fuel under the rules of the flight, and the weights against the limits of the aircraft. The loadsheet has the fuel of the release. Standard: 14 CFR 121.639, 121.645(b) and 121.641, and CAT.OP.MPA.181 of Regulation (EU) No 965/2012. Code: jetway pkg/dispatch, internal/dispatch, internal/sim.</title>
+<line x1="862" y1="633" x2="862" y2="377" class="lg"/>
 <line x1="862" y1="633" x2="862" y2="372" class="hit"/>
 <circle cx="862" cy="633" r="2.1" class="dg"/>
 <path d="M862 372 l-2.4 5.5 h4.8z" class="dg"/>
 <text x="857.5" y="625" class="tg halo" text-anchor="end">release</text>
 </g>
 <g>
-<title>FPL: flight planning and dispatch to towers, 60 minutes before departure. The ICAO flight plan, filed with the towers at both ends 1 hour before departure. Wire format: AFTN. Standard: ICAO Doc 4444, Appendix 3, from the free reproductions of its forms. Code: jetway pkg/ats, jetway pkg/aftn.</title>
+<title>FPL: flight planning and dispatch to towers, 60 minutes before departure. The ICAO flight plan, filed with the towers at both ends 1 hour before departure. It names the alternate of the dispatch release in field 16 and the endurance in item 19. Wire format: AFTN. Standard: ICAO Doc 4444, Appendix 3, from the free reproductions of its forms. Code: jetway pkg/ats, jetway pkg/aftn.</title>
 <line x1="870" y1="633" x2="870" y2="714" class="l"/>
 <line x1="870" y1="633" x2="870" y2="719" class="hit"/>
 <circle cx="870" cy="633" r="2.1" class="d"/>

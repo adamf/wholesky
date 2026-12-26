@@ -42,10 +42,10 @@
      "src": ["docs/noc.md#recovery-by-hand", "docs/run-a-carrier.md#the-wait-for-connecting-passengers", "README.md#status"]},
     {"id": "crew", "name": "the crew and dispatch",
      "ticks": [
-       {"t": -60, "row": 0, "label": "the crew reports, and the flight plan is filed"},
-       {"t": -60, "row": 1, "label": "the dispatch release: route, alternate, fuel and weights", "pending": true}
+       {"t": -60, "row": 0, "label": "the crew reports, and the flight plan is filed with its alternate and its endurance"},
+       {"t": -60, "row": 1, "label": "the dispatch release: the minutes of the route, the alternate, each part of the fuel, the weights"}
      ],
-     "src": ["docs/noc.md#the-roster", "README.md#status"]},
+     "src": ["docs/noc.md#the-roster", "README.md#status", "docs/noc.md#dispatch"]},
     {"id": "aircraft", "name": "the aircraft",
      "bars": [
        {"a": -180, "b": 0, "label": "at the gate", "cls": "thin"},

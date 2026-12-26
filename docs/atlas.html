@@ -164,8 +164,6 @@ svg .band2{fill:var(--g2)}
 <circle cx="2" cy="61" r="2" class="dg"/>
 <path d="M22 61 l-5.5 -2.4 v4.8z" class="dg"/>
 <text x="29" y="64.2" class="ts tg">a file, an act or an event that crosses no socket</text>
-<line x1="2" y1="76" x2="22" y2="76" class="l dash"/>
-<text x="29" y="79.2" class="ts tg">not on the main branch on 26 December 2026</text>
 <text x="298" y="60" class="tg"><tspan class="sc">THE BOOKING WINDOW</tspan><tspan class="ts ti" dx="7">days before departure</tspan></text>
 <text x="680" y="60" class="tg"><tspan class="sc">THE DAY</tspan><tspan class="ts ti" dx="7">minutes before departure</tspan></text>
 <text x="1140" y="60" class="ta"><tspan class="sc">THE FLIGHT</tspan></text>
@@ -336,7 +334,7 @@ svg .band2{fill:var(--g2)}
 <text x="116" y="613">maintenance control</text>
 </g>
 <g>
-<title>flight planning and dispatch. The flight plan that operations file. The dispatch release is pending.</title>
+<title>flight planning and dispatch. The dispatch release of each flight, and the flight plan that operations file with its alternate and its endurance.</title>
 <line x1="292" y1="633" x2="1494" y2="633" class="lh"/>
 <text x="116" y="637">flight planning and dispatch</text>
 </g>
@@ -642,15 +640,15 @@ svg .band2{fill:var(--g2)}
 <text x="803.2" y="577" class=" halo"><tspan class="sc">REA</tspan></text>
 </g>
 <g>
-<title>dispatch release: flight planning and dispatch to departure control, 60 minutes before departure. The minutes of the route, the alternate, each part of the fuel, and the weights against the limits. The loadsheet has the fuel of the release. Standard: 14 CFR 121.639, 121.645 and 121.641, and CAT.OP.MPA.181. Code: jetway pkg/dispatch, internal/dispatch. This entry is not on the main branch.</title>
-<line x1="862" y1="633" x2="862" y2="377" class="lg dash"/>
+<title>dispatch release: flight planning and dispatch to departure control, 60 minutes before departure. The dispatch desk releases the flight 60 minutes before its time: the minutes of the route, the alternate, each part of the fuel under the rules of the flight, and the weights against the limits of the aircraft. The loadsheet has the fuel of the release. Standard: 14 CFR 121.639, 121.645(b) and 121.641, and CAT.OP.MPA.181 of Regulation (EU) No 965/2012. Code: jetway pkg/dispatch, internal/dispatch, internal/sim.</title>
+<line x1="862" y1="633" x2="862" y2="377" class="lg"/>
 <line x1="862" y1="633" x2="862" y2="372" class="hit"/>
 <circle cx="862" cy="633" r="2.1" class="dg"/>
 <path d="M862 372 l-2.4 5.5 h4.8z" class="dg"/>
 <text x="857.5" y="625" class="tg halo" text-anchor="end">release</text>
 </g>
 <g>
-<title>FPL: flight planning and dispatch to towers, 60 minutes before departure. The ICAO flight plan, filed with the towers at both ends 1 hour before departure. Wire format: AFTN. Standard: ICAO Doc 4444, Appendix 3, from the free reproductions of its forms. Code: jetway pkg/ats, jetway pkg/aftn.</title>
+<title>FPL: flight planning and dispatch to towers, 60 minutes before departure. The ICAO flight plan, filed with the towers at both ends 1 hour before departure. It names the alternate of the dispatch release in field 16 and the endurance in item 19. Wire format: AFTN. Standard: ICAO Doc 4444, Appendix 3, from the free reproductions of its forms. Code: jetway pkg/ats, jetway pkg/aftn.</title>
 <line x1="870" y1="633" x2="870" y2="714" class="l"/>
 <line x1="870" y1="633" x2="870" y2="719" class="hit"/>
 <circle cx="870" cy="633" r="2.1" class="d"/>
@@ -819,7 +817,7 @@ svg .band2{fill:var(--g2)}
 </svg>
 </div>
 <div class="row">
-<figcaption>1 flight, from the booking window to the settlement. A mark in full ink is a message on the wire. A grey mark is a file, an act or an event that crosses no socket. A dashed mark is not on the main branch on 26 December 2026.</figcaption>
+<figcaption>1 flight, from the booking window to the settlement. A mark in full ink is a message on the wire. A grey mark is a file, an act or an event that crosses no socket.</figcaption>
 </div>
 </figure>
 <div class="row">
@@ -837,7 +835,7 @@ svg .band2{fill:var(--g2)}
 </aside>
 </div>
 <div class="row">
-<p>3 marks are less than they look. The world sends no <span class="sc">SSM</span>: its schedule is a file, and a change on the day is an <span class="sc">ASM</span>. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release is dashed, because it is not on the main branch. <a href="#built">Plate 10</a> has what the world has of each system of an airline.</p>
+<p>4 marks are less than they look. The world sends no <span class="sc">SSM</span>: its schedule is a file, and a change on the day is an <span class="sc">ASM</span>. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release is a document of the dispatch desk and crosses no socket: the flight plan carries its alternate and its endurance, and the loadsheet has its fuel. <a href="#built">Plate 10</a> has what the world has of each system of an airline.</p>
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">missing-systems.md</a> lists what each system of the sheet lacks.</p>
 </aside>
@@ -1457,16 +1455,14 @@ svg .band2{fill:var(--g2)}
 <circle cx="748.7" cy="692.5" r="0.9" class="dh"/>
 <circle cx="811.2" cy="692.5" r="0.9" class="dh"/>
 <g>
-<title>dispatch release: flight planning and dispatch to departure control, 60 minutes before departure. The minutes of the route, the alternate, each part of the fuel, and the weights against the limits. The loadsheet has the fuel of the release. Standard: 14 CFR 121.639, 121.645 and 121.641, and CAT.OP.MPA.181. Code: jetway pkg/dispatch, internal/dispatch. This entry is not on the main branch.</title>
+<title>dispatch release: flight planning and dispatch to departure control, 60 minutes before departure. The dispatch desk releases the flight 60 minutes before its time: the minutes of the route, the alternate, each part of the fuel under the rules of the flight, and the weights against the limits of the aircraft. The loadsheet has the fuel of the release. Standard: 14 CFR 121.639, 121.645(b) and 121.641, and CAT.OP.MPA.181 of Regulation (EU) No 965/2012. Code: jetway pkg/dispatch, internal/dispatch, internal/sim.</title>
 <circle cx="865.7" cy="692.9" r="1.9" class="dg"/>
 <text x="870.7" y="696.5" class="tg2">dispatch</text>
-<line x1="870.7" y1="699.5" x2="911.5" y2="699.5" class="l dash"/>
 </g>
 <g>
-<title>dispatch release: flight planning and dispatch to departure control, 60 minutes before departure. The minutes of the route, the alternate, each part of the fuel, and the weights against the limits. The loadsheet has the fuel of the release. Standard: 14 CFR 121.639, 121.645 and 121.641, and CAT.OP.MPA.181. Code: jetway pkg/dispatch, internal/dispatch. This entry is not on the main branch.</title>
+<title>dispatch release: flight planning and dispatch to departure control, 60 minutes before departure. The dispatch desk releases the flight 60 minutes before its time: the minutes of the route, the alternate, each part of the fuel under the rules of the flight, and the weights against the limits of the aircraft. The loadsheet has the fuel of the release. Standard: 14 CFR 121.639, 121.645(b) and 121.641, and CAT.OP.MPA.181 of Regulation (EU) No 965/2012. Code: jetway pkg/dispatch, internal/dispatch, internal/sim.</title>
 <circle cx="865.7" cy="706.4" r="1.9" class="dg"/>
 <text x="870.7" y="710" class="tg2">release</text>
-<line x1="870.7" y1="713" x2="908.1" y2="713" class="l dash"/>
 </g>
 <circle cx="936.3" cy="692.5" r="0.9" class="dh"/>
 <circle cx="998.8" cy="692.5" r="0.9" class="dh"/>
@@ -1476,7 +1472,7 @@ svg .band2{fill:var(--g2)}
 <circle cx="1248.9" cy="692.5" r="0.9" class="dh"/>
 <circle cx="1311.4" cy="692.5" r="0.9" class="dh"/>
 <g>
-<title>FPL: flight planning and dispatch to towers, 60 minutes before departure. The ICAO flight plan, filed with the towers at both ends 1 hour before departure. Wire format: AFTN. Standard: ICAO Doc 4444, Appendix 3, from the free reproductions of its forms. Code: jetway pkg/ats, jetway pkg/aftn.</title>
+<title>FPL: flight planning and dispatch to towers, 60 minutes before departure. The ICAO flight plan, filed with the towers at both ends 1 hour before departure. It names the alternate of the dispatch release in field 16 and the endurance in item 19. Wire format: AFTN. Standard: ICAO Doc 4444, Appendix 3, from the free reproductions of its forms. Code: jetway pkg/ats, jetway pkg/aftn.</title>
 <circle cx="1365.9" cy="692.9" r="1.9" class="dg"/>
 <text x="1370.9" y="696.5" class="ti"><tspan class="sc">FPL</tspan></text>
 </g>
@@ -1617,7 +1613,7 @@ svg .band2{fill:var(--g2)}
 </svg>
 </div>
 <div class="row">
-<figcaption>The messages of 1 flight, by sender and by receiver. A grey name is a file, an act or an event that crosses no socket. A name with a dashed line under it is not on the main branch.</figcaption>
+<figcaption>The messages of 1 flight, by sender and by receiver. A grey name is a file, an act or an event that crosses no socket.</figcaption>
 </div>
 </figure>
 <div class="row">
@@ -1641,7 +1637,7 @@ svg .band2{fill:var(--g2)}
 <tr><td><span class="sc">PNRGOV</span></td><td>EDIFACT</td><td><span class="sc">IATA</span> <span class="sc">PNRGOV</span> <span class="sc">EDIFACT</span> implementation guide</td><td>″</td><td><code>pkg/padis</code></td></tr>
 <tr><td><span class="sc">SAM</span></td><td>ADEXP, FAA advisory</td><td><span class="sc">EUROCONTROL</span> <span class="sc">ATFCM</span> Users Manual, and the <span class="sc">FAA</span>&#x27;s advisories database</td><td>″</td><td><code>pkg/atfm</code>, <code>pkg/tfm</code></td></tr>
 <tr><td><span class="sc">REA</span></td><td>ADEXP</td><td><span class="sc">EUROCONTROL</span> <span class="sc">ATFCM</span> Users Manual</td><td>″</td><td><code>pkg/atfm</code></td></tr>
-<tr class="pend"><td>dispatch release</td><td>no wire</td><td>14 <span class="sc">CFR</span> 121.639, 121.645 and 121.641, and <span class="sc">CAT</span>.<span class="sc">OP</span>.<span class="sc">MPA</span>.181</td><td>″, pending</td><td><code>pkg/dispatch</code>, <code>internal/dispatch</code></td></tr>
+<tr><td>dispatch release</td><td>no wire</td><td>14 <span class="sc">CFR</span> 121.639, 121.645(b) and 121.641, and <span class="sc">CAT</span>.<span class="sc">OP</span>.<span class="sc">MPA</span>.181 of Regulation (<span class="sc">EU</span>) No 965/2012</td><td>″</td><td><code>pkg/dispatch</code>, <code>internal/dispatch</code>, <code>internal/sim</code></td></tr>
 <tr><td><span class="sc">FPL</span></td><td>AFTN</td><td><span class="sc">ICAO</span> Doc 4444, Appendix 3, from the free reproductions of its forms</td><td>″</td><td><code>pkg/ats</code>, <code>pkg/aftn</code></td></tr>
 <tr><td><span class="sc">PAXLST</span></td><td>EDIFACT</td><td><span class="sc">WCO</span>, <span class="sc">IATA</span> and <span class="sc">ICAO</span> guide to <span class="sc">PAXLST</span></td><td>″</td><td><code>pkg/paxlst</code></td></tr>
 <tr><td><span class="sc">DEP</span>, <span class="sc">ARR</span></td><td>AFTN</td><td><span class="sc">ICAO</span> Doc 4444, Appendix 3</td><td>″</td><td><code>pkg/ats</code>, <code>pkg/aftn</code></td></tr>
@@ -1800,10 +1796,10 @@ svg .band2{fill:var(--g2)}
 <text x="0" y="300">the crew and dispatch</text>
 <line x1="728" y1="291" x2="728" y2="301" class="lb"/>
 <line x1="728" y1="301" x2="728" y2="312" class="lh"/>
-<text x="733" y="313" class="ts tg halo">the crew reports, and the flight plan is filed</text>
-<line x1="728" y1="291" x2="728" y2="301" class="lb dash"/>
-<line x1="728" y1="301" x2="728" y2="326" class="lg dash"/>
-<text x="733" y="327" class="ts tg halo">the dispatch release: route, alternate, fuel and weights</text>
+<text x="733" y="313" class="ts tg halo">the crew reports, and the flight plan is filed with its alternate and its endurance</text>
+<line x1="728" y1="291" x2="728" y2="301" class="lb"/>
+<line x1="728" y1="301" x2="728" y2="326" class="lh"/>
+<text x="733" y="327" class="ts tg halo">the dispatch release: the minutes of the route, the alternate, each part of the fuel, the weights</text>
 <line x1="176" y1="296" x2="1004" y2="296" class="lh"/>
 <text x="0" y="356">the aircraft</text>
 <line x1="176" y1="352" x2="1004" y2="352" class="lg"/>
@@ -1872,17 +1868,12 @@ svg .band2{fill:var(--g2)}
 </g>
 <line x1="728" y1="504" x2="728" y2="509" class="lb"/>
 <g>
-<title>dispatch release: flight planning and dispatch to departure control, 60 minutes before departure. The minutes of the route, the alternate, each part of the fuel, and the weights against the limits. The loadsheet has the fuel of the release. Standard: 14 CFR 121.639, 121.645 and 121.641, and CAT.OP.MPA.181. Code: jetway pkg/dispatch, internal/dispatch. This entry is not on the main branch.</title>
-<text x="729" y="520" class="tg2">dispatch release</text>
-<line x1="729" y1="523" x2="810.6" y2="523" class="l dash"/>
-</g>
-<g>
-<title>FPL: flight planning and dispatch to towers, 60 minutes before departure. The ICAO flight plan, filed with the towers at both ends 1 hour before departure. Wire format: AFTN. Standard: ICAO Doc 4444, Appendix 3, from the free reproductions of its forms. Code: jetway pkg/ats, jetway pkg/aftn.</title>
-<text x="729" y="533.5" class="ti"><tspan class="sc">FPL</tspan></text>
+<title>FPL: flight planning and dispatch to towers, 60 minutes before departure. The ICAO flight plan, filed with the towers at both ends 1 hour before departure. It names the alternate of the dispatch release in field 16 and the endurance in item 19. Wire format: AFTN. Standard: ICAO Doc 4444, Appendix 3, from the free reproductions of its forms. Code: jetway pkg/ats, jetway pkg/aftn.</title>
+<text x="729" y="520" class="ti"><tspan class="sc">FPL</tspan></text>
 </g>
 <g>
 <title>ADL: reservations to departure control, 60 minutes before departure. The additions and deletions to the name list since the PNL. Wire format: Type B. Standard: IATA RP 1707 and 1708, from published examples. Code: jetway pkg/pnl.</title>
-<text x="729" y="547"><tspan class="sc">ADL</tspan></text>
+<text x="729" y="533.5"><tspan class="sc">ADL</tspan></text>
 </g>
 <line x1="948.8" y1="504" x2="948.8" y2="509" class="lb"/>
 <g>
@@ -1971,10 +1962,18 @@ svg .band2{fill:var(--g2)}
 </aside>
 </div>
 <div class="row">
+<p>60 minutes before the departure the dispatch desk releases the flight, and operations file the flight plan. The release has the minutes of the route, the alternate, each part of the fuel, and the weights of the flight against the limits of the aircraft. A carrier of the United States plans the fuel under 14 <span class="sc">CFR</span> Part 121, and each other carrier under the European fuel scheme. In 14 days of the compiled sky, 53 % of the flights have an alternate that the rules require, and the fuel that a flight burns to carry fuel is 1.2 % of the burn. 22 or 23 flights a day are over a weight limit and leave cargo or bags behind.</p>
+<aside class="mn">
+<p>The flight plan names the alternate in field 16 and the endurance in item 19, and the loadsheet has the fuel of the release. jetway&#x27;s <code>pkg/dispatch</code> has the arithmetic of the 4 sets of rules, and the world has the figures of each aircraft type. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#dispatch">noc.md, Dispatch</a></p>
+<p>The 14 days have passengers in 85 of 100 seats and no bookings. The fuel line of all the scorecards is $932.1 million to $934.8 million a day, which is 0.03 % lower than by the distance of each flight. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-14-days-with-the-dispatch-desk">noc.md, The 14 days with the dispatch desk</a></p>
+<p>The desk plans no route, and it has no wind. It lands no flight for fuel: 37 to 39 flights a day need more fuel than their tanks hold, each a Boeing 777-300ER on a route of more than 12,900 km. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-the-dispatch-desk-does-not-do">noc.md, What the dispatch desk does not do</a></p>
+</aside>
+</div>
+<div class="row">
 <p>The minutes after the door are the airport&#x27;s. The block time of a flight has the usual taxi time and the usual queue in it, and only a wait beyond them is a delay. Under snow or freezing rain the aircraft is de-iced at its gate before it asks for the runway. The world has the mean temperature of each month at 2,475 airports, and a weather system that it draws brings snow to the airports under it that are cold enough on the day. A de-icing takes 10, 15 or 25 minutes and costs $2,500, $5,000 or $10,000, by the seats of the aircraft.</p>
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-queue-for-the-runway">noc.md, The queue for the runway</a> has the rate and the hold at the gate. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#de-icing">De-icing</a> has each number with its source. The 3 times of a de-icing, the rate of the pads and the holdover time of 45 minutes are the world&#x27;s own.</p>
-<p>The dispatch release is not on the main branch on 26 December 2026, and its line in the figure is dashed.</p>
+<p>A weight limit is not the only limit of a release. A flight that needs more fuel than its tanks hold flies with the fuel of its plan, and its release says which limit it is over.</p>
 </aside>
 </div>
 <div class="row">
@@ -2512,6 +2511,7 @@ svg .band2{fill:var(--g2)}
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#the-day-as-data">run-a-carrier.md, The day as data</a> describes the export. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#costs-on-the-scorecard">noc.md, Costs on the scorecard</a> and <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#fuel">business.md</a> have the source of each cost line.</p>
 <p>The scorecard has had the cost line <code>de-icing</code> since 26 December 2026. This export is of the day before, and it has 19 lines.</p>
+<p>Since 26 December 2026 the fuel line is the fuel that each flight takes at its gate, by its dispatch release. This export is of the day before, when the line was by the distance of each flight. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#fuel">business.md, Fuel</a></p>
 </aside>
 </div>
 </figure>
@@ -2552,6 +2552,7 @@ svg .band2{fill:var(--g2)}
 <tr><td class="when">T−125</td><td>The flight is 46 minutes late or more.</td><td class="auto">Announces the delay as an <span class="sc">ASM</span> <span class="sc">TIM</span>. Each distribution system moves the sold segments to the new times.</td><td><span class="who">Operations control</span>Announce the delay, or hold it. With a held delay the passengers learn of it at the airport.</td><td><code>retime</code> <code>tell</code></td><td class="meas"> <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#departments-and-decisions">source</a></td></tr>
 <tr class="brk"><td class="when">T−110</td><td>1 flight in 150 goes technical after check-in opens.</td><td class="auto">Gives the flight a spare of its type that stands at the airport. With no spare a smaller aircraft takes the flight, and the passengers with no seat are denied boarding by name.</td><td><span class="who">Operations control</span>Take the spare, substitute a smaller aircraft, or cancel.</td><td><code>substitute</code> <code>cancel</code></td><td class="meas">The compiled sky keeps 429 spares out of its lines, 1 for each 40 lines. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-aircraft-out-of-the-lines">source</a></td></tr>
 <tr><td class="when">T−75</td><td>Passengers off a late inbound flight miss the departure.</td><td class="auto">Waits up to 20 minutes when the wait costs no more than the missed connections.</td><td><span class="who">Operations control</span>Leave on time, or wait for them.</td><td></td><td class="meas">88 passengers in 100 make a connection of the station&#x27;s minimum connecting time, and 50 in 100 make one that is 10 minutes shorter. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#the-wait-for-connecting-passengers">source</a></td></tr>
+<tr class="brk"><td class="when">In the air</td><td>The destination closes, or its weather falls under the limits of a landing, with flights in the air to it.</td><td class="auto">Each flight holds there on the fuel of its release. It lands when the airport takes landings again in that time. If not, it flies to its alternate, and its passengers go on by road or are flown on.</td><td><span class="who">Operations control</span>No question: the seat is told. A lever gives each flight more minutes of holding fuel.</td><td><code>extrafuel</code></td><td class="meas">A closure of Palma de Mallorca from 1400 to 1600 has 83 flights in the air. With no extra fuel each of the 83 goes to its alternate, and they land 836 minutes later in all. With 45 minutes of extra fuel 17 hold and land at Palma, and 66 go to the alternate. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-14-days-with-the-dispatch-desk">source</a></td></tr>
 <tr><td class="when">The landing</td><td>An arrival would wait more than 15 minutes for a gate of its carrier that takes its size.</td><td class="auto">The arrival waits on the taxiway. After 60 minutes the desk sends it to a remote stand, and a bus takes 15 minutes to the terminal.</td><td><span class="who">Operations control</span>Wait, go to a remote stand at once, or have a tug take an aircraft off a gate.</td><td></td><td class="meas">On 14 days with no snow, 72 to 84 arrivals of narrow-body aircraft a day wait for a gate, and none goes to a remote stand. On the 5 days with snow, 106 to 110 arrivals a day wait 1,216 to 1,262 minutes. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-the-airports-cost-a-day">source</a></td></tr>
 <tr class="brk"><td class="when">The delay reaches the night</td><td>The day pushes a flight into the hours of an airport&#x27;s night rule. 15 airports have one.</td><td class="auto">Holds the flight until the airport opens, when that is no more than 3 hours away, and cancels it when it is more.</td><td><span class="who">Operations control</span>Hold, cancel, or land at the nearest open airport.</td><td><code>cancel</code></td><td class="meas">In 14 days, 2 to 4 flights a day are cancelled for a night rule. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#night-rules">source</a></td></tr>
 <tr class="brk"><td class="when">The cancellation</td><td>An <span class="sc">ASM</span> <span class="sc">CNL</span> goes out. The carrier&#x27;s own reservation system moves the passengers in its book, and each distribution system moves the bookings that it holds.</td><td class="auto">Moves each passenger for the rest of the trip: the carrier&#x27;s own flight, then 2 of its flights that connect, then tomorrow, then a partner.</td><td><span class="who">Operations control</span>The policy: own flights, partners, or any carrier. A cancelled flight can be put back.</td><td><code>reaccommodate</code> <code>reinstate</code></td><td class="meas">Of 5,599 passengers of 24 cancelled flights that were 85 % full, 2,476 are moved and 2,455 are left with no flight. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-measured-day">source</a></td></tr>
@@ -2566,12 +2567,13 @@ svg .band2{fill:var(--g2)}
 </table>
 </div>
 <div class="row">
-<figcaption>20 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.</figcaption>
+<figcaption>21 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.</figcaption>
 <aside class="mn">
 <p>The figures of flow management are of the compiled sky of 15 January 2027, with the storms that the document draws. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-flow-management-costs-a-day">noc.md, What flow management costs a day</a></p>
 <p>The measured day of the notices flies 4 carriers of the compiled world. Each cancels its 6 fullest flights 2 hours before they leave. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-measured-day">run-a-carrier.md, A measured day</a></p>
 <p>The answers of the passengers are made up: 8, 12 and 80 of 100 for a new flight today. The document says so, and the plate draws them as the world&#x27;s rule.</p>
 <p>The figures of the snow and of the gates are of 5 days flown for 22 January 2027 and of 14 days flown for 24 January 2027. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-the-airports-cost-a-day">noc.md, What the airports cost a day</a></p>
+<p>The closure of Palma was added to a plan of the compiled sky at 1330. The days of the world have no closure, and no flight of its 14 days holds or goes to an alternate. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#a-destination-that-takes-no-landing">noc.md, A destination that takes no landing</a></p>
 </aside>
 </div>
 </figure>
@@ -3087,9 +3089,9 @@ svg .band2{fill:var(--g2)}
 <figure class="wide" id="fig-seat">
 <div class="scroll">
 <table class="list seat">
-<thead><tr><th>Department</th><th>The rule of the autopilot</th><th>The simulator asks the seat <span class="n">22 questions</span></th><th>From</th><th>Levers <span class="n">34</span></th></tr></thead>
+<thead><tr><th>Department</th><th>The rule of the autopilot</th><th>The simulator asks the seat <span class="n">22 questions</span></th><th>From</th><th>Levers <span class="n">36</span></th></tr></thead>
 <tbody>
-<tr><td><code>ops</code><br>Operations control</td><td>Announces a delay of 46 minutes or more 2 hours before departure. Gives a flight whose aircraft goes technical a spare or a smaller aircraft. Recovers a line that has no aircraft, and waits up to 20 minutes for connecting passengers when the wait costs less than their missed connections. Has an arrival that finds no gate free wait, and sends it to a remote stand after 60 minutes.</td><td><svg class="mk" viewBox="0 0 50 10" style="width:50px;height:10px" role="img" aria-label="7"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/><circle cx="18" cy="5" r="2.3" class="d"/><circle cx="25" cy="5" r="2.3" class="d"/><circle cx="32" cy="5" r="2.3" class="d"/><circle cx="39" cy="5" r="2.3" class="d"/><circle cx="46" cy="5" r="2.3" class="d"/></svg><ul><li>Announce a delay, or hold it</li><li>Take the spare, substitute a smaller aircraft, or cancel</li><li>Legs with no aircraft: the desk&#x27;s rule, a cancellation, a ferry or a swap</li><li>An aircraft that ends the day out of place: ferry it, or leave it</li><li>Under a night rule: hold, cancel, or land at the nearest open airport</li><li>An arrival that would wait more than 15 minutes for a gate: wait, a remote stand, or a tow</li><li>Leave on time, or wait for late connecting passengers</li></ul></td><td>90 minutes of delay</td><td><svg class="mk" viewBox="0 0 71 10" style="width:71px;height:10px" role="img" aria-label="10"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="58" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="65" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>cancel</code> <code>reinstate</code> <code>retime</code> <code>substitute</code> <code>reaccommodate</code> <code>tell</code> <code>noshow</code> <code>deice</code> <code>swap</code> <code>ferry</code></div></td></tr>
+<tr><td><code>ops</code><br>Operations control</td><td>Announces a delay of 46 minutes or more 2 hours before departure. Gives a flight whose aircraft goes technical a spare or a smaller aircraft. Recovers a line that has no aircraft, and waits up to 20 minutes for connecting passengers when the wait costs less than their missed connections. Has an arrival that finds no gate free wait, and sends it to a remote stand after 60 minutes.</td><td><svg class="mk" viewBox="0 0 50 10" style="width:50px;height:10px" role="img" aria-label="7"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/><circle cx="18" cy="5" r="2.3" class="d"/><circle cx="25" cy="5" r="2.3" class="d"/><circle cx="32" cy="5" r="2.3" class="d"/><circle cx="39" cy="5" r="2.3" class="d"/><circle cx="46" cy="5" r="2.3" class="d"/></svg><ul><li>Announce a delay, or hold it</li><li>Take the spare, substitute a smaller aircraft, or cancel</li><li>Legs with no aircraft: the desk&#x27;s rule, a cancellation, a ferry or a swap</li><li>An aircraft that ends the day out of place: ferry it, or leave it</li><li>Under a night rule: hold, cancel, or land at the nearest open airport</li><li>An arrival that would wait more than 15 minutes for a gate: wait, a remote stand, or a tow</li><li>Leave on time, or wait for late connecting passengers</li></ul></td><td>90 minutes of delay</td><td><svg class="mk" viewBox="0 0 85 10" style="width:85px;height:10px" role="img" aria-label="12"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="58" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="65" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="72" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="79" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>cancel</code> <code>reinstate</code> <code>retime</code> <code>substitute</code> <code>reaccommodate</code> <code>tell</code> <code>noshow</code> <code>deice</code> <code>extrafuel</code> <code>tanker</code> <code>swap</code> <code>ferry</code></div></td></tr>
 <tr><td><code>crew</code><br>Crew control</td><td>Staffs each duty by name under 14 <span class="sc">CFR</span> 117. Takes a reserve at a crew base for a crew that times out, or positions one from a base. With no reserve it cancels the flight.</td><td><svg class="mk" viewBox="0 0 15 10" style="width:15px;height:10px" role="img" aria-label="2"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/></svg><ul><li>Cancel, or bring in a standby crew</li><li>Away from a crew base: cancel, or position a reserve crew</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 22 10" style="width:22px;height:10px" role="img" aria-label="3"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>reserves</code> <code>position</code> <code>standby</code></div></td></tr>
 <tr><td><code>slots</code><br>Flow management</td><td>Takes each slot of the Network Manager and each time of a program of the United States. It makes no exchange of slots.</td><td><svg class="mk" viewBox="0 0 22 10" style="width:22px;height:10px" role="img" aria-label="3"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/><circle cx="18" cy="5" r="2.3" class="d"/></svg><ul><li>Take the slot, or send a ready message</li><li>A time in a program: take it, exchange slots, or route the flight out</li><li>A required reroute: fly it, or wait on the ground</li></ul></td><td>30 minutes that the slot holds the flight</td><td><svg class="mk" viewBox="0 0 29 10" style="width:29px;height:10px" role="img" aria-label="4"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>ready</code> <code>subs</code> <code>moveup</code> <code>reroute</code></div></td></tr>
 <tr><td><code>pricing</code><br>Pricing and revenue management</td><td>Files fares 4 times a day and answers each rival&#x27;s change. Sets the limits of the classes from each flight&#x27;s record, overbooks the main cabin, and answers each group.</td><td><svg class="mk" viewBox="0 0 15 10" style="width:15px;height:10px" role="img" aria-label="2"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/></svg><ul><li>A rival moved a fare: do what the desk would do, or hold the fares</li><li>A group asks for seats: accept, counter or refuse</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 71 10" style="width:71px;height:10px" role="img" aria-label="10"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="58" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="65" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>class</code> <code>fares</code> <code>authorize</code> <code>capacity</code> <code>lift</code> <code>strategy</code> <code>plan</code> <code>brand</code> <code>awards</code> <code>forecaster</code></div></td></tr>
@@ -3108,31 +3110,32 @@ svg .band2{fill:var(--g2)}
 <aside class="mn">
 <p>A department with many small events asks from a size, and <code>ask_from</code> sets another size. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#departments-and-decisions">run-a-carrier.md, Departments and decisions</a> has each rule and each decision in full, and <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#levers">Levers</a> has the fields of each lever.</p>
 <p>A lever that changes a flight goes out on the wire as the message of plate 1: <code>cancel</code> is an <span class="sc">ASM</span> <span class="sc">CNL</span>, <code>retime</code> an <span class="sc">ASM</span> <span class="sc">TIM</span>, <code>substitute</code> an <span class="sc">ASM</span> <span class="sc">EQT</span> and <code>ready</code> an <span class="sc">REA</span>.</p>
+<p>The levers <code>extrafuel</code> and <code>tanker</code> set the fuel of each release: the minutes of holding fuel over the rules, and fuel for the next leg where it is cheaper. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-a-carrier-sets">noc.md, What a carrier sets</a></p>
 </aside>
 </div>
 </figure>
 <div class="row">
-<p>Operations control and pricing have 20 of the 34 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.</p>
+<p>Operations control and pricing have 22 of the 36 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.</p>
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-seat-shared-by-role">run-a-carrier.md, A seat shared by role</a></p>
 </aside>
 </div>
 <div class="row">
-<p>A model has the same controls as a person. <code>cmd/skyagent</code> serves the <span class="sc">API</span> of a carrier as 43 tools, over the Model Context Protocol or over plain <span class="sc">HTTP</span>. <code>wait</code> returns when a decision is open, <code>decide</code> answers it, and <code>act</code> has each lever.</p>
+<p>A model has the same controls as a person. <code>cmd/skyagent</code> serves the <span class="sc">API</span> of a carrier as 44 tools, over the Model Context Protocol or over plain <span class="sc">HTTP</span>. <code>wait</code> returns when a decision is open, <code>decide</code> answers it, and <code>act</code> has each lever.</p>
 <aside class="mn">
-<p>The groups are those of <a href="https://github.com/adamf/wholesky/blob/main/README.md#tools-for-a-model"><span class="sc">README</span>, Tools for a model</a>. The names are those that <code>cmd/skyagent</code> registers.</p>
+<p>The groups are those of <a href="https://github.com/adamf/wholesky/blob/main/README.md#tools-for-a-model"><span class="sc">README</span>, Tools for a model</a>. The names are those that <code>cmd/skyagent</code> registers. The tool <code>dispatch</code> has the releases of a carrier and the cost of a fuel policy, and it is with the tools of operations.</p>
 </aside>
 </div>
 <figure class="col" id="fig-tools">
 <div class="scroll">
 <table class="list tools">
-<thead><tr><th>The tools are for</th><th>Tools <span class="n">43</span></th></tr></thead>
+<thead><tr><th>The tools are for</th><th>Tools <span class="n">44</span></th></tr></thead>
 <tbody>
 <tr><td>The world and the seat</td><td><svg class="mk" viewBox="0 0 57 10" style="width:57px;height:10px" role="img" aria-label="8"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>world</code> <code>lobby</code> <code>take_seat</code> <code>release_seat</code> <code>carrier_state</code> <code>flights</code> <code>tape</code> <code>note</code></td></tr>
 <tr><td>A seat that is shared</td><td><svg class="mk" viewBox="0 0 22 10" style="width:22px;height:10px" role="img" aria-label="3"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>give_role</code> <code>take_back_role</code> <code>take_role</code></td></tr>
 <tr><td>Decisions and levers</td><td><svg class="mk" viewBox="0 0 36 10" style="width:36px;height:10px" role="img" aria-label="5"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>inbox</code> <code>wait</code> <code>set_department</code> <code>decide</code> <code>act</code></td></tr>
 <tr><td>Revenue management and fares</td><td><svg class="mk" viewBox="0 0 36 10" style="width:36px;height:10px" role="img" aria-label="5"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>rm</code> <code>rm_flight</code> <code>rm_trips</code> <code>rm_whatif</code> <code>fares</code></td></tr>
-<tr><td>Operations</td><td><svg class="mk" viewBox="0 0 78 10" style="width:78px;height:10px" role="img" aria-label="11"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="58" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="65" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="72" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>weather</code> <code>noc</code> <code>project</code> <code>inject</code> <code>flow</code> <code>aircraft</code> <code>crew</code> <code>crew_member</code> <code>turnaround</code> <code>reaccommodation</code> <code>reaccommodate</code></td></tr>
+<tr><td>Operations</td><td><svg class="mk" viewBox="0 0 85 10" style="width:85px;height:10px" role="img" aria-label="12"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="58" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="65" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="72" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="79" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>weather</code> <code>noc</code> <code>project</code> <code>inject</code> <code>flow</code> <code>aircraft</code> <code>crew</code> <code>crew_member</code> <code>turnaround</code> <code>reaccommodation</code> <code>reaccommodate</code> <code>dispatch</code></td></tr>
 <tr><td>Money and the network</td><td><svg class="mk" viewBox="0 0 29 10" style="width:29px;height:10px" role="img" aria-label="4"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>economy</code> <code>finance</code> <code>growth</code> <code>schedule</code></td></tr>
 <tr><td>Runs and records</td><td><svg class="mk" viewBox="0 0 22 10" style="width:22px;height:10px" role="img" aria-label="3"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>run</code> <code>audit</code> <code>export</code></td></tr>
 <tr><td>A node of your own</td><td><svg class="mk" viewBox="0 0 29 10" style="width:29px;height:10px" role="img" aria-label="4"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>pack</code> <code>claim</code> <code>unclaim</code> <code>register_node</code></td></tr>
@@ -3140,14 +3143,14 @@ svg .band2{fill:var(--g2)}
 </table>
 </div>
 <div class="row">
-<figcaption>The 43 tools of a model in a seat, by what they are for.</figcaption>
+<figcaption>The 44 tools of a model in a seat, by what they are for.</figcaption>
 </div>
 </figure>
 </section>
 <section id="built">
 <h2><span class="no">Plate 10</span>What is built and what is not</h2>
 <div class="row">
-<p>A full airline runs more systems than the world has. The table has each system with 1 mark: full, part or none, as the documents of the repository say it. A dashed ring is the mark that a branch gives the system when it is merged.</p>
+<p>A full airline runs more systems than the world has. The table has each system with 1 mark: full, part or none, as the documents of the repository say it.</p>
 <aside class="mn">
 <p>The rows are <a href="https://github.com/adamf/wholesky/blob/main/docs/atlas/coverage.json">coverage.json</a>. To change the plate, change the <code>status</code> of a row. The name of a system is a link to the section that gives its status.</p>
 </aside>
@@ -3157,8 +3160,8 @@ svg .band2{fill:var(--g2)}
 <table class="list cov">
 <thead><tr><th>A system of an airline</th>
 <th class="c">full<br><span class="n">12</span></th>
-<th class="c">part<br><span class="n">16</span></th>
-<th class="c">none<br><span class="n">6</span></th>
+<th class="c">part<br><span class="n">17</span></th>
+<th class="c">none<br><span class="n">5</span></th>
 <th>What the world has</th><th>What it lacks</th><th>Code</th></tr></thead>
 <tbody>
 <tr class="grp"><td colspan="7"><span class="sc">THE</span> <span class="sc">CORE</span></td></tr>
@@ -3182,7 +3185,7 @@ svg .band2{fill:var(--g2)}
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">Crew</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Named rosters, legality under 14 <span class="sc">CFR</span> 117 and 121.467, pay by agreement, reserves, crews that change aircraft.</td><td>Pairings by an optimiser and across days, monthly guarantees, <span class="sc">EASA</span> <span class="sc">ORO</span>.<span class="sc">FTL</span>.</td><td><code>pkg/crew</code>, <code>internal/workforce</code>, <code>internal/dayplan</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">Network operations</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>A desk with forecast weather, projections by Monte Carlo, and recovery by swap, ferry and positioned crew.</td><td>A recovery of the aircraft, the crews and the passengers of the whole day together.</td><td><code>internal/noc</code>, <code>cmd/skynoc</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">Maintenance and aircraft rotation</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Lines of flights, a routine check each 4 days, spares, aircraft out of the lines for a heavy check, and defects that are deferred under an equipment list.</td><td>The work and the cost of a heavy check, the mechanics and the store of a station, and an equipment list for each aircraft type.</td><td><code>internal/dayplan</code>, <code>internal/fleet</code>, <code>pkg/mel</code></td></tr>
-<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">Flight planning and dispatch</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="pending: part"><circle cx="7" cy="7" r="5" class="l dash"/></svg></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="none"><circle cx="7" cy="7" r="5" class="lg"/></svg></td><td>The operations desk files a synthetic route as an <span class="sc">ICAO</span> flight plan.</td><td>The route, the fuel and the alternates from weather and performance. <span class="pend">Pending: A dispatch release with fuel by the rules, alternates and fuel for the next leg.</span></td><td><code>internal/host</code>, <code>pkg/ats</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">Flight planning and dispatch</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>A dispatch release for each flight: the minutes of its route, its alternate, its fuel under 14 <span class="sc">CFR</span> Part 121 or the European fuel scheme, and its weights against the limits. A hold, then the alternate, when the destination closes.</td><td>A route over airways, the wind, the weight of each passenger in the burn, a landing for fuel, and the rules of other states.</td><td><code>pkg/dispatch</code>, <code>pkg/ats</code>, <code>internal/dispatch</code>, <code>internal/sim</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-is-not-built">Weather and air traffic flow</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Slots of the Network Manager in Europe. In the United States: programs, stops, reroutes and miles-in-trail as advisories.</td><td>The <span class="sc">CDM</span> messages of the <span class="sc">FAA</span>, en-route regulations, and area closures outside the United States.</td><td><code>pkg/atfm</code>, <code>pkg/tfm</code>, <code>internal/dayplan</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-is-not-built-at-the-airports">Airport systems</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Taxi times, a queue for the runway, each carrier&#x27;s gates in 2 sizes, a remote stand with a bus, night rules, and de-icing by the climate with a cost.</td><td>Common-use check-in, flight information displays, stand allocation, a gate of another carrier, and de-icing for frost.</td><td><code>internal/airport</code>, <code>internal/dayplan</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">Terminals</a></td><td class="c"></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="none"><circle cx="7" cy="7" r="5" class="lg"/></svg></td><td></td><td>A terminal of an airport or of a carrier, and the walk of a connection from one terminal to another.</td><td></td></tr>
@@ -3207,12 +3210,12 @@ svg .band2{fill:var(--g2)}
 <figcaption>34 systems of an airline against the world of 26 December 2026. A full mark is a system that the documents call done. Each full system still has a limit, and the column of what it lacks gives it.</figcaption>
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">missing-systems.md</a> lists the systems in the order of their share of a day&#x27;s traffic. It gives the first 5 rows as the core that the world began with.</p>
-<p>1 branch is pending on 26 December 2026: the dispatch release, with fuel by the rules, alternates and fuel for the next leg. The dashed ring is the mark that it gives flight planning.</p>
+<p>No row is pending. A row that a branch changes has <code>pending</code> in <code>coverage.json</code>, and the table then has a dashed ring at the mark that the branch gives it.</p>
 </aside>
 </div>
 </figure>
 <div class="row">
-<p>The marks follow the documents and no test of this page. A system that is full in the world is a model: the fares are a synthetic tariff, the passengers are draws of a market, and most messages follow a profile and no bought standard. 6 systems have no part in the world: vetting at the border, flight planning, terminals, cargo, <span class="sc">ONE</span> Order and payments. The dispatch release is pending for the second of them. Cargo is a second network of the size of the passenger network.</p>
+<p>The marks follow the documents and no test of this page. A system that is full in the world is a model: the fares are a synthetic tariff, the passengers are draws of a market, and most messages follow a profile and no bought standard. 5 systems have no part in the world: vetting at the border, terminals, cargo, <span class="sc">ONE</span> Order and payments. Cargo is a second network of the size of the passenger network.</p>
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#order-of-work">missing-systems.md, Order of work</a> gives the next items in order.</p>
 </aside>

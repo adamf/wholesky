@@ -17,7 +17,7 @@
             "The booking window of the world has 63 days in 16 time frames. They are those of the Passenger Origin Destination Simulator. [revenue-management.md](docs/revenue-management.md#what-the-desk-shows)"
           ]
         },
-        {"fig": "whole_system", "cap": "1 flight, from the booking window to the settlement. A mark in full ink is a message on the wire. A grey mark is a file, an act or an event that crosses no socket. A dashed mark is not on the main branch on 26 December 2026."},
+        {"fig": "whole_system", "cap": "1 flight, from the booking window to the settlement. A mark in full ink is a message on the wire. A grey mark is a file, an act or an event that crosses no socket."},
         {
           "p": "A vertical mark is 1 message. Its dot is on the stave of the sender, and its point is on the stave of the receiver. A short tick on a stave is a step that a system takes alone. The red line is the aircraft, from the gate where it leaves to the gate where it arrives.",
           "n": [
@@ -33,7 +33,7 @@
           ]
         },
         {
-          "p": "3 marks are less than they look. The world sends no SSM: its schedule is a file, and a change on the day is an ASM. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release is dashed, because it is not on the main branch. [Plate 10](#built) has what the world has of each system of an airline.",
+          "p": "4 marks are less than they look. The world sends no SSM: its schedule is a file, and a change on the day is an ASM. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release is a document of the dispatch desk and crosses no socket: the flight plan carries its alternate and its endurance, and the loadsheet has its fuel. [Plate 10](#built) has what the world has of each system of an airline.",
           "n": [
             "[missing-systems.md](docs/missing-systems.md#large-systems-on-the-wire) lists what each system of the sheet lacks."
           ]
@@ -51,7 +51,7 @@
             "The messages are those of [messages.json](docs/atlas/messages.json). A system with no message in the list has no row and no column."
           ]
         },
-        {"fig": "matrix", "cap": "The messages of 1 flight, by sender and by receiver. A grey name is a file, an act or an event that crosses no socket. A name with a dashed line under it is not on the main branch."},
+        {"fig": "matrix", "cap": "The messages of 1 flight, by sender and by receiver. A grey name is a file, an act or an event that crosses no socket."},
         {
           "p": "Departure control sends to 7 systems, and reservations receive from 4. The 6 systems that pass the aircraft meet the other systems in 4 cells only: the ASM to the sellers and to the partners, the MVT and the DIV to the arrival station, and the dispatch release. The passenger and the aircraft are on 2 networks, and the airline joins them.",
           "n": [
@@ -94,10 +94,18 @@
           ]
         },
         {
+          "p": "60 minutes before the departure the dispatch desk releases the flight, and operations file the flight plan. The release has the minutes of the route, the alternate, each part of the fuel, and the weights of the flight against the limits of the aircraft. A carrier of the United States plans the fuel under 14 CFR Part 121, and each other carrier under the European fuel scheme. In 14 days of the compiled sky, 53 % of the flights have an alternate that the rules require, and the fuel that a flight burns to carry fuel is 1.2 % of the burn. 22 or 23 flights a day are over a weight limit and leave cargo or bags behind.",
+          "n": [
+            "The flight plan names the alternate in field 16 and the endurance in item 19, and the loadsheet has the fuel of the release. jetway's `pkg/dispatch` has the arithmetic of the 4 sets of rules, and the world has the figures of each aircraft type. [noc.md, Dispatch](docs/noc.md#dispatch)",
+            "The 14 days have passengers in 85 of 100 seats and no bookings. The fuel line of all the scorecards is $932.1 million to $934.8 million a day, which is 0.03 % lower than by the distance of each flight. [noc.md, The 14 days with the dispatch desk](docs/noc.md#the-14-days-with-the-dispatch-desk)",
+            "The desk plans no route, and it has no wind. It lands no flight for fuel: 37 to 39 flights a day need more fuel than their tanks hold, each a Boeing 777-300ER on a route of more than 12,900 km. [noc.md, What the dispatch desk does not do](docs/noc.md#what-the-dispatch-desk-does-not-do)"
+          ]
+        },
+        {
           "p": "The minutes after the door are the airport's. The block time of a flight has the usual taxi time and the usual queue in it, and only a wait beyond them is a delay. Under snow or freezing rain the aircraft is de-iced at its gate before it asks for the runway. The world has the mean temperature of each month at 2,475 airports, and a weather system that it draws brings snow to the airports under it that are cold enough on the day. A de-icing takes 10, 15 or 25 minutes and costs $2,500, $5,000 or $10,000, by the seats of the aircraft.",
           "n": [
             "[noc.md, The queue for the runway](docs/noc.md#the-queue-for-the-runway) has the rate and the hold at the gate. [De-icing](docs/noc.md#de-icing) has each number with its source. The 3 times of a de-icing, the rate of the pads and the holdover time of 45 minutes are the world's own.",
-            "The dispatch release is not on the main branch on 26 December 2026, and its line in the figure is dashed."
+            "A weight limit is not the only limit of a release. A flight that needs more fuel than its tanks hold flies with the fuel of its plan, and its release says which limit it is over."
           ]
         },
         {
@@ -179,7 +187,8 @@
           "cap": "The revenue, the costs and the profit of 1 day of 1 carrier. Each cost leaves the band with the width that it had in the band, and the 3 smallest lines are hairlines.",
           "n": [
             "[run-a-carrier.md, The day as data](docs/run-a-carrier.md#the-day-as-data) describes the export. [noc.md, Costs on the scorecard](docs/noc.md#costs-on-the-scorecard) and [business.md](docs/business.md#fuel) have the source of each cost line.",
-            "The scorecard has had the cost line `de-icing` since 26 December 2026. This export is of the day before, and it has 19 lines."
+            "The scorecard has had the cost line `de-icing` since 26 December 2026. This export is of the day before, and it has 19 lines.",
+            "Since 26 December 2026 the fuel line is the fuel that each flight takes at its gate, by its dispatch release. This export is of the day before, when the line was by the distance of each flight. [business.md, Fuel](docs/business.md#fuel)"
           ]
         },
         {
@@ -210,12 +219,13 @@
         },
         {
           "fig": "irregular",
-          "cap": "20 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.",
+          "cap": "21 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.",
           "n": [
             "The figures of flow management are of the compiled sky of 15 January 2027, with the storms that the document draws. [noc.md, What flow management costs a day](docs/noc.md#what-flow-management-costs-a-day)",
             "The measured day of the notices flies 4 carriers of the compiled world. Each cancels its 6 fullest flights 2 hours before they leave. [run-a-carrier.md, A measured day](docs/run-a-carrier.md#a-measured-day)",
             "The answers of the passengers are made up: 8, 12 and 80 of 100 for a new flight today. The document says so, and the plate draws them as the world's rule.",
-            "The figures of the snow and of the gates are of 5 days flown for 22 January 2027 and of 14 days flown for 24 January 2027. [noc.md, What the airports cost a day](docs/noc.md#what-the-airports-cost-a-day)"
+            "The figures of the snow and of the gates are of 5 days flown for 22 January 2027 and of 14 days flown for 24 January 2027. [noc.md, What the airports cost a day](docs/noc.md#what-the-airports-cost-a-day)",
+            "The closure of Palma was added to a plan of the compiled sky at 1330. The days of the world have no closure, and no flight of its 14 days holds or goes to an alternate. [noc.md, A destination that takes no landing](docs/noc.md#a-destination-that-takes-no-landing)"
           ]
         },
         {
@@ -352,20 +362,21 @@
           "cap": "The 11 departments of a carrier. A dot is 1 question that the simulator sends a seat, and a square is 1 lever. 9 departments ask, and sales and treasury have levers only.",
           "n": [
             "A department with many small events asks from a size, and `ask_from` sets another size. [run-a-carrier.md, Departments and decisions](docs/run-a-carrier.md#departments-and-decisions) has each rule and each decision in full, and [Levers](docs/run-a-carrier.md#levers) has the fields of each lever.",
-            "A lever that changes a flight goes out on the wire as the message of plate 1: `cancel` is an ASM CNL, `retime` an ASM TIM, `substitute` an ASM EQT and `ready` an REA."
+            "A lever that changes a flight goes out on the wire as the message of plate 1: `cancel` is an ASM CNL, `retime` an ASM TIM, `substitute` an ASM EQT and `ready` an REA.",
+            "The levers `extrafuel` and `tanker` set the fuel of each release: the minutes of holding fuel over the rules, and fuel for the next leg where it is cheaper. [noc.md, What a carrier sets](docs/noc.md#what-a-carrier-sets)"
           ]
         },
         {
-          "p": "Operations control and pricing have 20 of the 34 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.",
+          "p": "Operations control and pricing have 22 of the 36 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.",
           "n": ["[run-a-carrier.md, A seat shared by role](docs/run-a-carrier.md#a-seat-shared-by-role)"]
         },
         {
-          "p": "A model has the same controls as a person. `cmd/skyagent` serves the API of a carrier as 43 tools, over the Model Context Protocol or over plain HTTP. `wait` returns when a decision is open, `decide` answers it, and `act` has each lever.",
+          "p": "A model has the same controls as a person. `cmd/skyagent` serves the API of a carrier as 44 tools, over the Model Context Protocol or over plain HTTP. `wait` returns when a decision is open, `decide` answers it, and `act` has each lever.",
           "n": [
-            "The groups are those of [README, Tools for a model](README.md#tools-for-a-model). The names are those that `cmd/skyagent` registers."
+            "The groups are those of [README, Tools for a model](README.md#tools-for-a-model). The names are those that `cmd/skyagent` registers. The tool `dispatch` has the releases of a carrier and the cost of a fuel policy, and it is with the tools of operations."
           ]
         },
-        {"fig": "tools", "cls": "col", "cap": "The 43 tools of a model in a seat, by what they are for."}
+        {"fig": "tools", "cls": "col", "cap": "The 44 tools of a model in a seat, by what they are for."}
       ]
     },
     {
@@ -374,7 +385,7 @@
       "title": "What is built and what is not",
       "body": [
         {
-          "p": "A full airline runs more systems than the world has. The table has each system with 1 mark: full, part or none, as the documents of the repository say it. A dashed ring is the mark that a branch gives the system when it is merged.",
+          "p": "A full airline runs more systems than the world has. The table has each system with 1 mark: full, part or none, as the documents of the repository say it.",
           "n": [
             "The rows are [coverage.json](docs/atlas/coverage.json). To change the plate, change the `status` of a row. The name of a system is a link to the section that gives its status."
           ]
@@ -384,11 +395,11 @@
           "cap": "34 systems of an airline against the world of 26 December 2026. A full mark is a system that the documents call done. Each full system still has a limit, and the column of what it lacks gives it.",
           "n": [
             "[missing-systems.md](docs/missing-systems.md#large-systems-on-the-wire) lists the systems in the order of their share of a day's traffic. It gives the first 5 rows as the core that the world began with.",
-            "1 branch is pending on 26 December 2026: the dispatch release, with fuel by the rules, alternates and fuel for the next leg. The dashed ring is the mark that it gives flight planning."
+            "No row is pending. A row that a branch changes has `pending` in `coverage.json`, and the table then has a dashed ring at the mark that the branch gives it."
           ]
         },
         {
-          "p": "The marks follow the documents and no test of this page. A system that is full in the world is a model: the fares are a synthetic tariff, the passengers are draws of a market, and most messages follow a profile and no bought standard. 6 systems have no part in the world: vetting at the border, flight planning, terminals, cargo, ONE Order and payments. The dispatch release is pending for the second of them. Cargo is a second network of the size of the passenger network.",
+          "p": "The marks follow the documents and no test of this page. A system that is full in the world is a model: the fares are a synthetic tariff, the passengers are draws of a market, and most messages follow a profile and no bought standard. 5 systems have no part in the world: vetting at the border, terminals, cargo, ONE Order and payments. Cargo is a second network of the size of the passenger network.",
           "n": [
             "[missing-systems.md, Order of work](docs/missing-systems.md#order-of-work) gives the next items in order."
           ]
