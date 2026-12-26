@@ -797,7 +797,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(compactEconomy(out)), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "turnaround", Description: "What an aircraft does on the ground before one of your departures: the leg it arrives on, the time the schedule gives it, and each task of the turnaround with its start and end in minutes (passengers off, cabin, passengers on, bags off and on, fuel), the path that sets the minimum, and the slack a late arrival can use."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "turnaround", Description: "What an aircraft does on the ground before one of your departures: the leg it arrives on, the time the schedule gives it, and each task of the turnaround with its start and end in minutes (passengers off, cabin, passengers on, bags off and on, fuel), the path that sets the minimum, and the slack a late arrival can use. A flight that the schedule does not have today has off with the reason, and no inbound leg."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a turnArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {

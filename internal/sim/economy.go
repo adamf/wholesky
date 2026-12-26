@@ -519,6 +519,10 @@ func (w seatWorld) Turn(code, flight, board string) (any, bool) {
 		Arrives    string `json:"arrives,omitempty"`
 		Departs    string `json:"departs"`
 		GroundTime int    `json:"ground_time,omitempty"`
+		// Off says that the schedule does not have the flight today, and
+		// why. The rest is then the turnaround of the schedule, with no
+		// inbound leg.
+		Off string `json:"off,omitempty"`
 		equipment.Turn
 		// Slack is the scheduled ground time less the minimum: what a late
 		// arrival can use before the departure is late.
@@ -555,6 +559,11 @@ func (w seatWorld) Turn(code, flight, board string) (any, bool) {
 	}
 	km := f.KM
 	fate := s.fate.Of(f)
+	if fate.Off {
+		// The flight is not a flight of today: no leg of today comes in
+		// for it.
+		v.Off, prev = fate.Reason, nil
+	}
 	v.TaxiOut, _ = s.taxi(f)
 	v.RunwayWait, v.GateHold, v.DeIce = max(fate.Queue, 0), fate.Hold, fate.DeIce
 	if prev != nil {

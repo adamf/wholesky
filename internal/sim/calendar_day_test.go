@@ -166,6 +166,46 @@ func TestTheTurnaroundIsAfterAFlightOfToday(t *testing.T) {
 	}
 }
 
+// The turnaround of a flight that is off says so. UA5 leaves Chicago at
+// 1800 on each day. UA3 leaves Chicago at 1200 on the days 13457, after
+// UA2 lands at 1100. On a Tuesday the view of UA3 says that the flight is
+// not flown on a Tuesday, and has no inbound leg: UA2 does not come in for
+// a flight that does not leave. On a Wednesday it has UA2 and 60 minutes.
+// UA5 on the Tuesday has no such word.
+func TestTheTurnaroundOfAFlightThatIsOffSaysSo(t *testing.T) {
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		day     time.Time
+		flight  string
+		off     string
+		inbound string
+		ground  int
+	}{
+		{tuesday, "UA0003", "not flown on a Tuesday", "", 0},
+		{tuesday.AddDate(0, 0, 1), "UA0003", "", "UA0002 from BOS", 60},
+		{tuesday, "UA0005", "", "UA0002 from BOS", 420},
+	} {
+		s := dayWorld(dayLines(), c.day, dayplan.Options{Calm: true})
+		v, ok := seatWorld{s}.Turn("UA", c.flight, "ORD")
+		if !ok {
+			t.Fatalf("no turnaround for %s", c.flight)
+		}
+		var got struct {
+			Off     string `json:"off"`
+			Inbound string `json:"inbound"`
+			Ground  int    `json:"ground_time"`
+			Slack   int    `json:"slack"`
+		}
+		raw, _ := json.Marshal(v)
+		if err := json.Unmarshal(raw, &got); err != nil || got.Off != c.off || got.Inbound != c.inbound || got.Ground != c.ground {
+			t.Errorf("on the %s the turnaround of %s has off %q, inbound %q and %d minutes (%v); want %q, %q and %d", c.day.Weekday(), c.flight, got.Off, got.Inbound, got.Ground, err, c.off, c.inbound, c.ground)
+		}
+		if c.off != "" && got.Slack != 0 {
+			t.Errorf("the turnaround of %s, which is off, has a slack of %d minutes", c.flight, got.Slack)
+		}
+	}
+}
+
 // A joint venture's parties share what its routes earn by the seats that
 // each flies on the day. United has 3 flights between Chicago and
 // Frankfurt and Lufthansa 2, of the same aircraft. UA944 flies on the days
