@@ -171,7 +171,7 @@ func (nopStore) DeleteFlight(context.Context, dcs.Key) error    { return nil }
 // the gateway's Ground seam.
 func (t *Tenant) startGround(accountingCode string) {
 	t.flightsByNum = map[string]world.Flight{}
-	for _, f := range t.flights {
+	for _, f := range t.timetable() {
 		t.flightsByNum[f.Carrier+f.Number] = f
 	}
 	if accountingCode == "" {
@@ -490,7 +490,7 @@ func (t *Tenant) drawn(pt party, f world.Flight, day time.Time) (h int, inb worl
 	}
 	if h%100 < 14 {
 		// Connecting off one of this carrier's own arrivals into f.From.
-		inb, connects = t.inboundFor(f, h)
+		inb, connects = t.inboundFor(f, day, h)
 	}
 	return h, inb, true, connects
 }
@@ -724,11 +724,17 @@ func (t *Tenant) NewDay() {
 
 // inboundFor picks one of the carrier's arrivals into f.From that a
 // passenger could plausibly connect from: landing between five hours and
-// forty-five minutes before f departs.
-func (t *Tenant) inboundFor(f world.Flight, h int) (world.Flight, bool) {
+// forty-five minutes before f departs. The arrival is a flight of its
+// day: one that lands after midnight left the day before, and the
+// schedule has it on that day.
+func (t *Tenant) inboundFor(f world.Flight, day time.Time, h int) (world.Flight, bool) {
 	var cands []world.Flight
-	for _, g := range t.flights {
+	wd, counts := t.weekdayOf(day)
+	for _, g := range t.timetable() {
 		if g.To != f.From || g.Carrier != f.Carrier {
+			continue
+		}
+		if counts && !g.Flies(daysOn(wd, -(g.ArrMin/1440))) {
 			continue
 		}
 		gap := f.DepMin - g.ArrMin%1440
@@ -749,18 +755,27 @@ func (t *Tenant) onwardFor(f world.Flight, day time.Time, h int) *dcs.Connection
 		return nil
 	}
 	arr := f.ArrMin % 1440
+	wd, counts := t.weekdayOf(day)
 	fits := func(g world.Flight) bool {
 		if g.From != f.To {
 			return false
 		}
+		// The onward flight leaves on the day that f lands, or on the day
+		// after when it leaves at an earlier minute than f lands. The
+		// schedule has it on that day.
+		after := f.ArrMin / 1440
 		gap := g.DepMin - arr
 		if gap < 0 {
 			gap += 1440
+			after++
+		}
+		if counts && !g.Flies(daysOn(wd, after)) {
+			return false
 		}
 		return gap >= minimumConnection && gap <= 300
 	}
 	var own, other []world.Flight
-	for _, g := range t.flights {
+	for _, g := range t.timetable() {
 		if g.Carrier == f.Carrier && fits(g) {
 			own = append(own, g)
 		}
@@ -1339,7 +1354,7 @@ func (t *Tenant) rushBags(ctx context.Context, f world.Flight, day time.Time, fl
 	for _, b := range short {
 		bags = append(bags, shortBag{tag: b.Tag, surname: b.Surname, ex: key})
 	}
-	next, ok := rushFlightFor(t.flights, f)
+	next, ok := t.rushFlight(f, day)
 	if ok && t.rushDecision != nil && !t.rushDecision(ctx, f, day, len(short)) {
 		ok = false
 	}
@@ -1788,7 +1803,7 @@ func (t *Tenant) Summarise(flight, board string) (*Summary, bool) {
 	} else {
 		// No boarding point: the first leg of the number that the station
 		// holds, in the order the schedule flies them.
-		for _, leg := range t.flights {
+		for _, leg := range t.timetable() {
 			if normaliseFlight(leg.Carrier+leg.Number) != flight {
 				continue
 			}
@@ -1899,7 +1914,7 @@ func (t *Tenant) Summarise(flight, board string) (*Summary, bool) {
 
 // legOf finds the scheduled leg of a flight number that boards at a station.
 func (t *Tenant) legOf(flight, board string) (world.Flight, bool) {
-	for _, f := range t.flights {
+	for _, f := range t.timetable() {
 		if f.Carrier+f.Number == flight && f.From == board {
 			return f, true
 		}

@@ -68,7 +68,7 @@ func (t *Tenant) callsign(f world.Flight) string {
 // traffic services write about it.
 func (t *Tenant) setOperators(operators map[string]world.Carrier) {
 	t.operators, t.callsigns = operators, map[string]string{}
-	for _, f := range t.flights {
+	for _, f := range t.timetable() {
 		if _, ok := operators[f.Operator]; ok && f.Operator != "" {
 			t.callsigns[t.callsign(f)] = f.Carrier + f.Number
 		}

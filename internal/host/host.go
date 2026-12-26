@@ -138,6 +138,10 @@ type Tenant struct {
 	touched    map[string]bool
 	touchedAll bool
 	avsTurn    int
+	// avsDay is the day of the week of the date at the last look at the
+	// ladders, when the calendar counts.
+	avsDay      time.Weekday
+	avsDayKnown bool
 	// touchSignal wakes the broadcast of changes.
 	touchSignal chan struct{}
 	Carrier     world.Carrier
@@ -145,7 +149,11 @@ type Tenant struct {
 	Store       store.Store
 	Inventory   *inventory.Inventory
 
-	flights      []world.Flight
+	flights []world.Flight
+	// dayOfWeek is Options.DayOfWeek, and ofDay keeps the flights of each
+	// day of the week (calendar.go).
+	dayOfWeek    func(time.Time) (time.Weekday, bool)
+	ofDay        dayLists
 	client       link
 	linkUp       *atomic.Bool // the tenant's own side of the link has come up
 	watch        string       // teletype address operational messages are copied to
@@ -292,6 +300,11 @@ type Options struct {
 	OperatorAddresses map[string]string
 	// BookingDate is the date the world sells, for availability broadcasts.
 	BookingDate time.Time
+	// DayOfWeek is the world's calendar: the day of the week of a date of
+	// the wire. A flight is a flight of a date when its days have that
+	// day (calendar.go). It reports false, or is nil, when the calendar
+	// does not count: each flight then flies each day.
+	DayOfWeek func(day time.Time) (time.Weekday, bool)
 	// DayPos is the world's clock, in minutes into the selling day, for
 	// the revenue management forecaster to read the booking curve by; nil
 	// forecasts as if the day had not begun.
@@ -437,6 +450,9 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 		}
 		return base(cr, flightNum, wireDate, board)
 	}
+	// A flight has cabins on the dates that the schedule has it
+	// (calendar.go).
+	capacity = onItsDays(capacity, c.Designator, append(append([]world.Flight{}, flights...), opts.Marketed...), opts.DayOfWeek, opts.BookingDate)
 	inv := inventory.New(c.Designator, capacity)
 	inv.Publish(metrics.Default)
 	// Revenue management, leg-based: a controller sets each cabin's nested
@@ -606,7 +622,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	})
 	t := &Tenant{
 		Carrier: c, Gateway: gw, Store: st, Inventory: inv, controller: rm,
-		flights: flights, marketed: map[string]world.Flight{}, client: client, linkUp: linkUp, watch: opts.WatchAddress,
+		flights: flights, marketed: marketedBy(opts.Marketed), client: client, linkUp: linkUp, watch: opts.WatchAddress,
 		distribution: opts.DistributionAddresses,
 		partners:     opts.PartnerAddresses, log: log, bootCtx: ctx,
 		pnlSent:          map[string]map[string]nameItem{},
@@ -618,13 +634,11 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 		filed:            map[string]bool{},
 		inboundDelay:     opts.InboundDelay,
 		inboundCancelled: opts.InboundCancelled,
+		dayOfWeek:        opts.DayOfWeek,
 		connect:          opts.Connect,
 		departureDelay:   opts.DepartureDelay,
 		missed:           map[string]Missed{},
 		icao:             opts.ICAO,
-	}
-	for _, f := range opts.Marketed {
-		t.marketed[strings.TrimLeft(f.MarketingNumber, "0")+"/"+f.From] = f
 	}
 	t.setOperators(opts.Operators)
 	// The operating carriers of the legs this carrier markets are peers in
@@ -770,26 +784,7 @@ func (t *Tenant) broadcastAvailability(ctx context.Context, date time.Time, inte
 	const flightDatesPerMessage = 24
 
 	send := func() {
-		var groups [][]avail.Key
-		for d := -1; d <= 1; d++ {
-			day := date.AddDate(0, 0, d)
-			for _, f := range t.flights {
-				var g []avail.Key
-				for _, cls := range []string{"F", "J", "Y", "M"} {
-					g = append(g, avail.NewKey(f.Carrier, f.Number, day, f.From, f.To, cls))
-				}
-				groups = append(groups, g)
-			}
-			// The legs this carrier markets are its to advertise too, under
-			// its own code and number.
-			for _, f := range t.marketed {
-				var g []avail.Key
-				for _, cls := range []string{"F", "J", "Y", "M"} {
-					g = append(g, avail.NewKey(f.Marketing, f.MarketingNumber, day, f.From, f.To, cls))
-				}
-				groups = append(groups, g)
-			}
-		}
+		groups := t.flightDates(date)
 		if len(groups) == 0 {
 			return
 		}
@@ -799,15 +794,10 @@ func (t *Tenant) broadcastAvailability(ctx context.Context, date time.Time, inte
 			if end > len(groups) {
 				end = len(groups)
 			}
-			var keys []avail.Key
-			for _, g := range groups[i:end] {
-				keys = append(keys, g...)
-			}
-			entries := t.Inventory.Availability(keys, time.Now().UTC())
+			entries := t.availabilityOf(groups[i:end], date, time.Now().UTC())
 			if len(entries) == 0 {
 				continue
 			}
-			t.forDistribution(entries, date)
 			if err := t.sendTypeBTo(ctx, append(t.distributionList(), t.partners...), avs.Build(entries), "AVS"); err != nil {
 				failed++
 			} else {
@@ -902,6 +892,59 @@ func (t *Tenant) broadcastAvailability(ctx context.Context, date time.Time, inte
 	}
 }
 
+// flightDate is the 4 classes of a flight on a date, for the broadcast.
+// off says that the schedule does not have the flight on that date.
+type flightDate struct {
+	keys []avail.Key
+	off  bool
+}
+
+// flightDates is each flight of the carrier, and each leg that it
+// markets, on the date before a date, on the date and on the date after
+// it.
+func (t *Tenant) flightDates(date time.Time) []flightDate {
+	var groups []flightDate
+	for d := -1; d <= 1; d++ {
+		day := date.AddDate(0, 0, d)
+		wd, counts := t.weekdayOf(day)
+		for _, f := range t.timetable() {
+			g := flightDate{off: counts && !f.Flies(wd)}
+			for _, cls := range []string{"F", "J", "Y", "M"} {
+				g.keys = append(g.keys, avail.NewKey(f.Carrier, f.Number, day, f.From, f.To, cls))
+			}
+			groups = append(groups, g)
+		}
+		// The legs this carrier markets are its to advertise too, under
+		// its own code and number.
+		for _, f := range t.marketedLegs() {
+			g := flightDate{off: counts && !f.Flies(wd)}
+			for _, cls := range []string{"F", "J", "Y", "M"} {
+				g.keys = append(g.keys, avail.NewKey(f.Marketing, f.MarketingNumber, day, f.From, f.To, cls))
+			}
+			groups = append(groups, g)
+		}
+	}
+	return groups
+}
+
+// availabilityOf is what the broadcast says of some flight-dates. A
+// flight that the schedule does not have on a date is told as closed.
+// The world flies the same date of the wire each day, and a system that
+// heard "open" on a day that the flight flew would keep it.
+func (t *Tenant) availabilityOf(groups []flightDate, date time.Time, now time.Time) []avail.Entry {
+	var keys, off []avail.Key
+	for _, g := range groups {
+		if g.off {
+			off = append(off, g.keys...)
+		} else {
+			keys = append(keys, g.keys...)
+		}
+	}
+	entries := t.Inventory.Availability(keys, now)
+	t.forDistribution(entries, date)
+	return append(entries, notFlown(off, now)...)
+}
+
 // every broadcast names these four classes of each flight.
 var broadcastClasses = map[string]bool{"F": true, "J": true, "Y": true, "M": true}
 
@@ -928,27 +971,54 @@ func (t *Tenant) ladderOfTheDay(date time.Time) []avail.Entry {
 	if t.dayPos != nil {
 		pos = t.dayPos()
 	}
+	wd, counts := t.weekdayOf(date)
 	t.touchedMu.Lock()
 	touched, all := t.touched, t.touchedAll
 	t.touched, t.touchedAll = map[string]bool{}, false
 	turn := t.avsTurn
 	t.avsTurn++
+	// The day of the week of the date moves at each midnight of the
+	// world. On the first look after it, each flight that the new day
+	// does not have is told as closed, and each that the day before did
+	// not have is looked at again.
+	was, known := t.avsDay, t.avsDayKnown
+	turned := counts && (!known || was != wd)
+	if counts {
+		t.avsDay, t.avsDayKnown = wd, true
+	}
 	t.touchedMu.Unlock()
 	now := time.Now().UTC()
 	var out []avail.Entry
 	n := 0
 	view := func(carrier, number string, f world.Flight) {
 		n++
+		due := all || touched[strings.TrimLeft(number, "0")+"/"+f.From] || n%20 == turn%20
+		var keys []avail.Key
+		ladder := func() {
+			for _, cls := range tariff.Ladder() {
+				keys = append(keys, avail.NewKey(carrier, number, date, f.From, f.To, cls))
+			}
+		}
+		if counts && !f.Flies(wd) {
+			// Not a flight of the date: each class is closed, and no
+			// ladder is worked out.
+			if due || turned {
+				ladder()
+				for _, e := range notFlown(keys, now) {
+					if !broadcastClasses[e.Key.Class] {
+						out = append(out, e)
+					}
+				}
+			}
+			return
+		}
 		if pos >= 0 && float64(f.DepMin) < pos {
 			return // gone: nothing left to sell
 		}
-		if !all && !touched[strings.TrimLeft(number, "0")+"/"+f.From] && n%20 != turn%20 {
+		if !due && !(turned && known && !f.Flies(was)) {
 			return
 		}
-		var keys []avail.Key
-		for _, cls := range tariff.Ladder() {
-			keys = append(keys, avail.NewKey(carrier, number, date, f.From, f.To, cls))
-		}
+		ladder()
 		es := t.Inventory.Availability(keys, now)
 		t.forDistribution(es, date)
 		for _, e := range es {
@@ -957,11 +1027,21 @@ func (t *Tenant) ladderOfTheDay(date time.Time) []avail.Entry {
 			}
 		}
 	}
-	for _, f := range t.flights {
+	for _, f := range t.timetable() {
 		view(f.Carrier, f.Number, f)
 	}
-	for _, f := range t.marketed {
+	for _, f := range t.marketedLegs() {
 		view(f.Marketing, f.MarketingNumber, f)
+	}
+	return out
+}
+
+// notFlown is the availability of the classes of flights on dates that
+// the schedule does not have them: each is closed.
+func notFlown(keys []avail.Key, asOf time.Time) []avail.Entry {
+	out := make([]avail.Entry, 0, len(keys))
+	for _, k := range keys {
+		out = append(out, avail.Entry{Key: k, Source: avail.SourceAVS, AsOf: asOf, Status: avail.Closed})
 	}
 	return out
 }
@@ -1611,7 +1691,7 @@ func (r *codeshareResponder) Decide(ctx context.Context, p *pnr.PNR, peer *gatew
 		if out[s.Key()] != "KK" || s.Carrier != r.t.Carrier.Designator {
 			continue
 		}
-		op, ok := r.t.marketed[strings.TrimLeft(s.FlightNum, "0")+"/"+s.Board]
+		op, ok := r.t.marketedLeg(s.FlightNum, s.Board)
 		if !ok {
 			continue
 		}

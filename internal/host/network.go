@@ -117,7 +117,7 @@ func (t *Tenant) solveNetwork(ctx context.Context) error {
 		remaining float64
 	}
 	legs := map[string]legInfo{}
-	for _, f := range t.flights {
+	for _, f := range t.flightsOn(t.bookingDate) {
 		if float64(f.DepMin) <= pos || float64(f.DepMin) > pos+networkWindow {
 			continue
 		}

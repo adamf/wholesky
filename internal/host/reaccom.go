@@ -281,7 +281,7 @@ func (t *Tenant) SetReaccommodation(w ReaccomWorld) {
 	r := &reaccom{world: w, policy: ReaccomPartners, flights: map[string]*reaccomFlight{}, deaf: map[string]int{}, legs: map[string]world.Flight{},
 		queues: &queue.Manager{Store: t.Store, Log: t.log}, tell: TellAtOnce}
 	r.notifier = &notify.Notifier{Sink: noticeSink{carrier: t.Carrier.Designator, r: r}, Log: t.log, Keep: 200000, Now: w.Now}
-	for _, f := range t.flights {
+	for _, f := range t.timetable() {
 		r.legs[strings.TrimLeft(f.Number, "0")+"/"+f.From] = f
 	}
 	t.groundMu.Lock()
