@@ -94,10 +94,18 @@
           ]
         },
         {
-          "p": "The minutes after the door are the airport's. The block time of a flight has the usual taxi time and the usual queue in it, and only a wait beyond them is a delay. Under snow or freezing rain the aircraft is de-iced at its gate before it asks for the runway. The times of the de-icing are the world's own numbers, and the world draws no snow: a day has de-icing when a seat, a model or the operator adds that weather.",
+          "p": "The minutes after the door are the airport's. The block time of a flight has the usual taxi time and the usual queue in it, and only a wait beyond them is a delay. Under snow or freezing rain the aircraft is de-iced at its gate before it asks for the runway. The world has the mean temperature of each month at 2,475 airports, and a weather system that it draws brings snow to the airports under it that are cold enough on the day. A de-icing takes 10, 15 or 25 minutes and costs $2,500, $5,000 or $10,000, by the seats of the aircraft.",
           "n": [
-            "[noc.md, The queue for the runway](docs/noc.md#the-queue-for-the-runway) has the rate and the hold at the gate. [De-icing](docs/noc.md#de-icing) has the 6 numbers and says that each is the world's own.",
-            "Pending, not on the main branch: de-icing by the climate of an airport, with a cost line, and gates by the size of the aircraft. The dispatch release is pending too."
+            "[noc.md, The queue for the runway](docs/noc.md#the-queue-for-the-runway) has the rate and the hold at the gate. [De-icing](docs/noc.md#de-icing) has each number with its source. The 3 times of a de-icing, the rate of the pads and the holdover time of 45 minutes are the world's own.",
+            "The dispatch release is not on the main branch on 26 December 2026, and its line in the figure is dashed."
+          ]
+        },
+        {
+          "p": "On 5 days flown for 22 January 2027, with snow at 40 airports, 1,338 to 1,346 departures a day are de-iced in 78,082 to 79,766 minutes, for $6.80 million to $6.84 million. A departure that is de-iced keeps its gate 60 minutes for it as a mean, and the arrivals behind it wait: 106 to 110 arrivals a day wait for a gate, where 53 to 67 waited before the world had a climate. At the other airport a gate has 1 of 2 sizes. An arrival that would wait more than 60 minutes goes to a remote stand, and a bus takes its passengers to the terminal in 15 minutes.",
+          "n": [
+            "[noc.md, What the airports cost a day](docs/noc.md#what-the-airports-cost-a-day) has the 5 days of 22 January 2027. It also has 14 days of 24 January 2027, a date with no snow under a drawn system: on those days no departure is de-iced.",
+            "A wide-body gate takes any aircraft, and a narrow-body gate takes an aircraft with 1 aisle. A seat that runs operations chooses for an arrival that would wait more than 15 minutes: wait, a remote stand at once, or a tow. [noc.md, The gates](docs/noc.md#the-gates)",
+            "The world has snow under a weather system only. It has no frost on a clear night, and no de-icing for it. [noc.md, What is not built at the airports](docs/noc.md#what-is-not-built-at-the-airports)"
           ]
         }
       ]
@@ -170,7 +178,8 @@
           "fig": "money",
           "cap": "The revenue, the costs and the profit of 1 day of 1 carrier. Each cost leaves the band with the width that it had in the band, and the 3 smallest lines are hairlines.",
           "n": [
-            "[run-a-carrier.md, The day as data](docs/run-a-carrier.md#the-day-as-data) describes the export. [noc.md, Costs on the scorecard](docs/noc.md#costs-on-the-scorecard) and [business.md](docs/business.md#fuel) have the source of each cost line."
+            "[run-a-carrier.md, The day as data](docs/run-a-carrier.md#the-day-as-data) describes the export. [noc.md, Costs on the scorecard](docs/noc.md#costs-on-the-scorecard) and [business.md](docs/business.md#fuel) have the source of each cost line.",
+            "The scorecard has had the cost line `de-icing` since 26 December 2026. This export is of the day before, and it has 19 lines."
           ]
         },
         {
@@ -201,11 +210,12 @@
         },
         {
           "fig": "irregular",
-          "cap": "18 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.",
+          "cap": "20 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.",
           "n": [
             "The figures of flow management are of the compiled sky of 15 January 2027, with the storms that the document draws. [noc.md, What flow management costs a day](docs/noc.md#what-flow-management-costs-a-day)",
             "The measured day of the notices flies 4 carriers of the compiled world. Each cancels its 6 fullest flights 2 hours before they leave. [run-a-carrier.md, A measured day](docs/run-a-carrier.md#a-measured-day)",
-            "The answers of the passengers are made up: 8, 12 and 80 of 100 for a new flight today. The document says so, and the plate draws them as the world's rule."
+            "The answers of the passengers are made up: 8, 12 and 80 of 100 for a new flight today. The document says so, and the plate draws them as the world's rule.",
+            "The figures of the snow and of the gates are of 5 days flown for 22 January 2027 and of 14 days flown for 24 January 2027. [noc.md, What the airports cost a day](docs/noc.md#what-the-airports-cost-a-day)"
           ]
         },
         {
@@ -346,7 +356,7 @@
           ]
         },
         {
-          "p": "Operations control and pricing have 19 of the 31 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.",
+          "p": "Operations control and pricing have 20 of the 34 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.",
           "n": ["[run-a-carrier.md, A seat shared by role](docs/run-a-carrier.md#a-seat-shared-by-role)"]
         },
         {
@@ -371,14 +381,14 @@
         },
         {
           "fig": "coverage",
-          "cap": "33 systems of an airline against the world of 26 December 2026. A full mark is a system that the documents call done. Each full system still has a limit, and the column of what it lacks gives it.",
+          "cap": "34 systems of an airline against the world of 26 December 2026. A full mark is a system that the documents call done. Each full system still has a limit, and the column of what it lacks gives it.",
           "n": [
             "[missing-systems.md](docs/missing-systems.md#large-systems-on-the-wire) lists the systems in the order of their share of a day's traffic. It gives the first 5 rows as the core that the world began with.",
-            "2 branches are pending on 26 December 2026: the dispatch release, and de-icing by climate with gates by size. A dashed ring marks each."
+            "1 branch is pending on 26 December 2026: the dispatch release, with fuel by the rules, alternates and fuel for the next leg. The dashed ring is the mark that it gives flight planning."
           ]
         },
         {
-          "p": "The marks follow the documents and no test of this page. A system that is full in the world is a model: the fares are a synthetic tariff, the passengers are draws of a market, and most messages follow a profile and no bought standard. 5 systems have no part in the world: vetting at the border, flight planning, cargo, ONE Order and payments. The dispatch release is pending for the second of them. Cargo is a second network of the size of the passenger network.",
+          "p": "The marks follow the documents and no test of this page. A system that is full in the world is a model: the fares are a synthetic tariff, the passengers are draws of a market, and most messages follow a profile and no bought standard. 6 systems have no part in the world: vetting at the border, flight planning, terminals, cargo, ONE Order and payments. The dispatch release is pending for the second of them. Cargo is a second network of the size of the passenger network.",
           "n": [
             "[missing-systems.md, Order of work](docs/missing-systems.md#order-of-work) gives the next items in order."
           ]

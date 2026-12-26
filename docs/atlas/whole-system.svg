@@ -159,7 +159,7 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <text x="116" y="400">sortation of bags</text>
 </g>
 <g>
-<title>gate, pad and runway. The gates of each carrier, the de-icing pads, the taxi times and the queue for the runway.</title>
+<title>gate, pad and runway. The gates of each carrier in 2 sizes, the remote stands, the de-icing pads, the taxi times and the queue for the runway.</title>
 <line x1="292" y1="420" x2="1494" y2="420" class="lh"/>
 <text x="116" y="424">gate, pad and runway</text>
 </g>
@@ -303,7 +303,7 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <text x="1144.5" y="412" class="tg halo">pad, taxi, queue</text>
 </g>
 <g>
-<title>a gate, or a wait for one, when the aircraft is at the gate. An arrival takes a free gate of its carrier, and waits on the taxiway when none is free.</title>
+<title>a gate, or a wait for one, when the aircraft is at the gate. An arrival takes a free gate of its carrier that takes its size, and waits on the taxiway when none is free. After 60 minutes the desk sends it to a remote stand, and a bus takes 15 minutes to the terminal.</title>
 <line x1="1328" y1="416" x2="1328" y2="424" class="lb"/>
 <line x1="1328" y1="414" x2="1328" y2="426" class="hit"/>
 <text x="1332.5" y="412" class="tg halo">gate</text>

@@ -55,7 +55,7 @@
      "ticks": [
        {"t": 0, "row": 1, "label": "The runway gives 1 take-off each 60/rate min."},
        {"t": 0, "row": 2, "label": "A wait of more than 60 min is at the gate."},
-       {"t": "L+20", "row": 3, "side": "l", "label": "20 min at O'Hare, then a free gate of the carrier, or a wait on the taxiway"}
+       {"t": "L+20", "row": 3, "side": "l", "label": "20 min at O'Hare, then a free gate of the carrier for its size, or a wait: a remote stand and a bus after 60 min"}
      ],
      "src": ["docs/noc.md#taxi-times", "docs/noc.md#the-queue-for-the-runway", "docs/noc.md#the-gates"]},
     {"id": "snow", "name": "the same, under snow",
@@ -65,7 +65,7 @@
        {"a": 15, "b": 44, "label": "taxi and queue", "cls": "accthin"}
      ],
      "ticks": [
-       {"t": 0, "row": 1, "label": "A wait for a pad, then 10, 15 or 25 min by the seats of the aircraft: 15 for 100 to 249."},
+       {"t": 0, "row": 1, "label": "A wait for a pad, then 10, 15 or 25 min by the seats of the aircraft: 15 min and $5,000 for 100 to 249 seats."},
        {"t": 0, "row": 2, "label": "The aircraft keeps its gate until the de-icing is done. The pads take half the rate of the runway."}
      ],
      "src": ["docs/noc.md#de-icing"]}

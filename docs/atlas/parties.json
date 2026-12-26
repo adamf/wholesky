@@ -42,7 +42,7 @@
       "systems": [
         {"id": "dcs", "name": "departure control", "what": "Check-in, seats, boarding, the door and load control.", "package": ["internal/host", "jetway:pkg/dcs"]},
         {"id": "bags", "name": "sortation of bags", "what": "The bags from the counter to the hold.", "package": ["internal/host", "jetway:pkg/baggage"]},
-        {"id": "field", "name": "gate, pad and runway", "what": "The gates of each carrier, the de-icing pads, the taxi times and the queue for the runway.", "package": ["internal/airport", "internal/dayplan"]},
+        {"id": "field", "name": "gate, pad and runway", "what": "The gates of each carrier in 2 sizes, the remote stands, the de-icing pads, the taxi times and the queue for the runway.", "package": ["internal/airport", "internal/dayplan"]},
         {"id": "arr", "name": "arrival station", "what": "The carrier's station where the flight lands, with its bag office.", "package": ["internal/host", "jetway:pkg/baggage"]}
       ]
     },
