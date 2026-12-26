@@ -2,6 +2,7 @@ package sim
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
 	"io"
 	"log/slog"
@@ -52,7 +53,10 @@ func TestAFlightThatIsOffIsNoCancellationAtMidnight(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
 	defer cancel()
 	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
-	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Fill: 0.8, Calendar: true, EconomyStart: tuesday,
+	// The carriers' records are of the 6 days before: from the Wednesday,
+	// which is a quiet day as the Tuesday is, and on which each flight
+	// flew.
+	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Fill: 0.8, BurnIn: 6, Calendar: true, EconomyStart: tuesday,
 		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
@@ -153,6 +157,56 @@ func TestAFlightThatIsOffIsNoCancellationAtMidnight(t *testing.T) {
 	s.clock.Sync(time.Now(), 21*60+40, 0)
 	go s.FlyDay(ctx)
 	turns(2) // the books are in, and the loop turns
+	// A trial of the revenue desk sells days like today: the flights of
+	// the Tuesday. Before, each of its days sold each flight of the week
+	// to the travellers of the Tuesday. The desk's record of trips has
+	// no trip over a flight that is off.
+	for code, n := range flying {
+		if s.External(code) || n == 0 {
+			continue
+		}
+		raw, _ := json.Marshal(RevTrialRequest{Overbook: ptrTo(0.0), Days: 1})
+		tv, err := w.RMWhatIf(ctx, code, raw)
+		if err != nil {
+			t.Fatalf("a trial for %s: %v", code, err)
+		}
+		if trial := tv.(RevTrial); trial.InForce.Flights != n || trial.Trial.Flights != n {
+			t.Errorf("a day of a trial for %s sells %d flights in force and %d as tried, want the %d of a Tuesday", code, trial.InForce.Flights, trial.Trial.Flights, n)
+		}
+		break
+	}
+	asked, listed := 0, 0
+	for _, f := range off {
+		if f.Marketing != "" && f.Marketing != f.Carrier {
+			continue
+		}
+		if asked == 0 {
+			if _, err := w.RMTrips(f.Carrier, f.Carrier+f.Number, f.From, "", ""); err == nil || !strings.Contains(err.Error(), "not flown on a Tuesday") {
+				t.Errorf("the trips over %s%s, which is off: %v", f.Carrier, f.Number, err)
+			}
+		}
+		// The trips of the flight's market are over the flights of the
+		// Tuesday. The carrier's records have trips over the flight
+		// too, from the days on which it flies.
+		tv, err := w.RMTrips(f.Carrier, "", "", f.From, f.To)
+		if err != nil {
+			t.Fatalf("the trips of the market %s-%s: %v", f.From, f.To, err)
+		}
+		name := fmt.Sprintf("%s%s %s-%s", f.Carrier, f.Number, f.From, f.To)
+		for _, trip := range tv.(RevTrips).Trips {
+			listed++
+			if strings.Contains(trip.Trip, name) {
+				t.Errorf("the trips of the market %s-%s have %q, with %.1f passengers to come on a flight that is off", f.From, f.To, trip.Trip, trip.ToCome)
+			}
+		}
+		if asked++; asked == 40 {
+			break
+		}
+	}
+	if listed == 0 {
+		t.Error("the markets of 40 flights that are off have no trip on the Tuesday")
+	}
+
 	for _, minute := range []float64{23*60 + 30, 23*60 + 59} {
 		s.clock.Sync(time.Now(), minute, 0)
 		turns(2)

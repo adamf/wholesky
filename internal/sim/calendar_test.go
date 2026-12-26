@@ -22,6 +22,7 @@ import (
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/noc"
+	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 
@@ -295,6 +296,41 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	}
 	if fate := s.fate.Of(off); fate.Own != 0 || fate.DepDelay != 0 {
 		t.Errorf("the flight that is off has a delay: %+v", fate)
+	}
+	// The revenue desk has the flights of the Tuesday: its count, its
+	// markets and its list. A flight that is off has no classes on sale,
+	// and the desk has no view of it.
+	rv, ok := w.RM(code, "", 100000)
+	if !ok {
+		t.Fatal("no revenue desk")
+	}
+	desk := rv.(RevDesk)
+	// Each market that the desk lists has the flights of the Tuesday,
+	// and some of them have more flights in the week.
+	ofTuesday, ofWeek := map[string]int{}, map[string]int{}
+	for _, f := range s.Flights[code] {
+		ofWeek[rm.MarketKey(f.From, f.To)]++
+		if f.Flies(time.Tuesday) {
+			ofTuesday[rm.MarketKey(f.From, f.To)]++
+		}
+	}
+	fewer := 0
+	for _, mk := range desk.Markets {
+		if mk.Flights != ofTuesday[mk.Market] {
+			t.Errorf("the revenue desk has %d flights in the market %s, want the %d of a Tuesday of the week's %d", mk.Flights, mk.Market, ofTuesday[mk.Market], ofWeek[mk.Market])
+		}
+		fewer += ofWeek[mk.Market] - mk.Flights
+	}
+	if desk.Of != flying || fewer == 0 || desk.Matched > flying {
+		t.Errorf("the revenue desk has %d flights and %d on its list, and its markets have %d fewer flights than in the week; want the %d of a Tuesday", desk.Of, desk.Matched, fewer, flying)
+	}
+	for _, row := range desk.Flights {
+		if row.Status == "off" || (row.Flight == off.Carrier+off.Number && row.From == off.From) {
+			t.Errorf("the revenue desk lists %s from %s, which is %s", row.Flight, row.From, row.Status)
+		}
+	}
+	if _, ok := w.RMFlight(code, off.Carrier+off.Number, off.From); ok {
+		t.Error("the revenue desk has a view of the classes of a flight that is off")
 	}
 	// The groups that ask for the flights of a day ask for the flights
 	// that the schedule has on that day: for the Tuesday, the flights of

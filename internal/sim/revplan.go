@@ -418,8 +418,10 @@ func (w seatWorld) RMTrips(carrier, flight, board, from, to string) (any, error)
 	if s.rm == nil || s.tariff == nil {
 		return nil, fmt.Errorf("this world's carriers keep no record of their trips (start it with -fill)")
 	}
+	// A trip of today is over legs of today: it has passengers still to
+	// come on no leg that is off.
 	byLeg := map[string]world.Flight{}
-	for _, f := range s.timetable(code) {
+	for _, f := range s.flying(code) {
 		byLeg[rm.FlightKey(f.Number, f.From)] = f
 	}
 	pos, _ := w.Clock()
@@ -428,9 +430,9 @@ func (w seatWorld) RMTrips(carrier, flight, board, from, to string) (any, error)
 	market := ""
 	switch {
 	case flight != "":
-		f, ok := w.findFlight(code, flight, board)
-		if !ok {
-			return nil, fmt.Errorf("no departure %s from %s today", flight, board)
+		f, err := w.flightToday(code, flight, board)
+		if err != nil {
+			return nil, err
 		}
 		leg = &f
 		out.What = fmt.Sprintf("%s%s %s-%s", f.Carrier, f.Number, f.From, f.To)

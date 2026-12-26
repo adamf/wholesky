@@ -686,7 +686,7 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 	}
 	limit = min(limit, 600)
 	words := strings.Fields(strings.ToLower(find))
-	flights := append([]world.Flight(nil), s.timetable(code)...)
+	flights := append([]world.Flight(nil), s.flying(code)...)
 	sort.Slice(flights, func(i, j int) bool {
 		if flights[i].DepMin != flights[j].DepMin {
 			return flights[i].DepMin < flights[j].DepMin
@@ -865,6 +865,8 @@ func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
 	if !ok {
 		return nil, false
 	}
+	// A flight that is off today has no cabins in the carrier's
+	// inventory, and so no view here.
 	cabins, ok := t.Revenue(f, s.BookingDate)
 	if !ok {
 		return nil, false
@@ -1237,12 +1239,16 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 	// A trial that learns is bounded by its work: each day, learned from
 	// or measured, is every booking window of the carrier, sold again
 	// under each arm.
-	learn, most := req.Learn, learnFits(len(s.timetable(code)), days, s.rev.work)
+	// A day of a trial is a day like today: the flights of today, sold to
+	// the travellers of today. A trial sold each flight of the week on
+	// each of its days, with the flights that are off today.
+	today := s.flying(code)
+	learn, most := req.Learn, learnFits(len(today), days, s.rev.work)
 	if learn < 0 || learn > TrialLearnDays {
 		return nil, fmt.Errorf("learn is the days that each arm learns from before the days that are measured, from 0 to %d", TrialLearnDays)
 	}
 	if learn > most {
-		return nil, fmt.Errorf("learn is %d, and with days %d the most for %s is %d: each day of a trial that learns sells the booking windows of its %d flights again under each arm, and an arm sells %d flights' windows at most, which is about a minute. Measure fewer days to learn from more", learn, days, code, most, len(s.timetable(code)), s.rev.work)
+		return nil, fmt.Errorf("learn is %d, and with days %d the most for %s is %d: each day of a trial that learns sells the booking windows of its %d flights again under each arm, and an arm sells %d flights' windows at most, which is about a minute. Measure fewer days to learn from more", learn, days, code, most, len(today), s.rev.work)
 	}
 	res := RevTrial{Carrier: code, Days: days, Learn: learn, MostLearn: most, DeniedCost: rm.DeniedCost}
 	inForce := s.planOf(code)
@@ -1336,7 +1342,7 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 	}
 	defer s.rev.trials.Delete(code)
 
-	sub := &world.Manifest{Flights: append([]world.Flight(nil), s.timetable(code)...)}
+	sub := &world.Manifest{Flights: append([]world.Flight(nil), today...)}
 	if s.Manifest != nil {
 		sub.Airports, sub.Carriers = s.Manifest.Airports, s.Manifest.Carriers
 	}
