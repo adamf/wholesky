@@ -229,9 +229,9 @@ type Options struct {
 	// of its passengers' tickets: "each step" (check-in, the gate and the
 	// door), "the door" (1 write for each booking of a flight, from open to
 	// flown) or "never". Empty is each step for books in memory, and the
-	// door for books in a database (TenantDSN): a write is then a round
-	// trip to the database. docs/run-a-carrier.md has the measured cost of
-	// each for books in memory.
+	// door for books in a database (TenantDSN): a write is then 2 round
+	// trips to the database. docs/run-a-carrier.md has the measured cost of
+	// each, for books in memory and for books in Postgres.
 	Coupons string
 	// Regionals says which carrier has the flights that a regional
 	// carrier flies for another carrier under a capacity purchase
@@ -3133,8 +3133,11 @@ func (s *Sim) tapTenantRevenue(ctx context.Context, carrier string, bus *gateway
 // couponsFor is when the carriers of a world change the coupons: the
 // choice of the options, and with no choice each step for books in memory
 // and the door for books in a database. A write at each step is 3 to 4
-// writes for each booking of a flight where the door has 1, and each is a
-// round trip to the database. That cost was not measured.
+// writes for each booking of a flight where the door has 1, and each is 2
+// round trips to the database. On 25 December 2026 a day of 1 carrier with
+// its books in Postgres on the same machine was flown with each choice.
+// The writes at each step added 79 % to the time of the ground timetable,
+// and the writes at the door 23 %. docs/run-a-carrier.md has the measure.
 func couponsFor(opts Options) string {
 	if opts.Coupons == "" && opts.TenantDSN != "" {
 		return host.CouponsAtTheDoor

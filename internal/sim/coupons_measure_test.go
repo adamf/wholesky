@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"os"
 	"runtime"
+	"runtime/pprof"
 	"sort"
 	"strconv"
 	"strings"
@@ -41,6 +42,13 @@ import (
 // timetable, 1 passenger on each of the first legs that 1 of the carriers
 // flies under another's number, and counts how many of their coupons the
 // billing has.
+//
+// WHOLESKY_MODES names the days to fly, with a comma between them, and is
+// the 3 when it is not set. WHOLESKY_HEAP is the first part of the name of
+// a file: the measurement then writes the profile of the heap before the
+// timetable and after it, for each day. WHOLESKY_TENANT_DSN names a
+// Postgres database for the carriers' books, as skyd -tenant-dsn does. The
+// measurement empties the day of that database before it fills a day.
 //
 // It is a measurement, and it holds the day to its laws. A day with no
 // coupon changed writes none. A day that writes at the door changes each
@@ -82,6 +90,20 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 		net                         int64
 		daySold, advised, dayBilled int
 	}
+	heapTo := func(mode, when string) {
+		prefix := os.Getenv("WHOLESKY_HEAP")
+		if prefix == "" {
+			return
+		}
+		f, err := os.Create(prefix + "-" + strings.ReplaceAll(mode, " ", "-") + "-" + when + ".pb.gz")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer f.Close()
+		if err := pprof.Lookup("heap").WriteTo(f, 0); err != nil {
+			t.Fatal(err)
+		}
+	}
 	fly := func(mode string) figures {
 		var all world.Manifest
 		if err := json.Unmarshal(raw, &all); err != nil {
@@ -104,13 +126,23 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 		}
 		ctx, cancel := context.WithTimeout(context.Background(), 35*time.Minute)
 		defer cancel()
-		s, err := Boot(ctx, m, Options{GDSCount: 1, Fill: 0.85, FillSeed: 3, IROPSInterval: time.Hour, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+		s, err := Boot(ctx, m, Options{GDSCount: 1, Fill: 0.85, FillSeed: 3, IROPSInterval: time.Hour, TenantDSN: os.Getenv("WHOLESKY_TENANT_DSN"),
+			Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 		if err != nil {
 			t.Fatal(err)
 		}
 		defer s.Stop()
 		s.DSP = nil
 		s.clock.Sync(time.Now(), 5*60, 0)
+		if s.tenantDB != nil {
+			// The database can have the day of the measurement before.
+			s.purgeTenants(ctx, time.Now())
+			for _, code := range codes {
+				if recs, err := s.Tenants[code].Store.ListPNRs(ctx, 10); err != nil || len(recs) > 0 {
+					t.Fatalf("the database has records of %s before the day is filled (%d, %v)", code, len(recs), err)
+				}
+			}
+		}
 		s.fillDay(ctx)
 		s.rebuildInventories(ctx)
 		day := s.BookingDate
@@ -201,6 +233,7 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 		var before runtime.MemStats
 		runtime.ReadMemStats(&before)
 		fg.books = before.HeapAlloc
+		heapTo(mode, "before")
 		started := time.Now()
 		var mu sync.Mutex
 		work := make(chan leg)
@@ -286,6 +319,7 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 		if after.HeapAlloc > before.HeapAlloc {
 			fg.heap = after.HeapAlloc - before.HeapAlloc
 		}
+		heapTo(mode, "after")
 		// The billing of the day. A coupon message of the last doors can
 		// be on its way: the count of the day's codeshare sales is read
 		// until it stands for 2 seconds, and for 30 at the most.
@@ -349,8 +383,14 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 		return fg
 	}
 	modes := []string{host.CouponsNever, host.CouponsAtTheDoor, host.CouponsAtEachStep}
+	if v := os.Getenv("WHOLESKY_MODES"); v != "" {
+		modes = strings.Split(v, ",")
+	}
 	got := map[string]figures{}
 	for _, mode := range modes {
+		if mode != host.CouponsNever && mode != host.CouponsAtTheDoor && mode != host.CouponsAtEachStep {
+			t.Fatalf("WHOLESKY_MODES has %q, want a choice of %q", mode, host.CouponModes())
+		}
 		got[mode] = fly(mode)
 		f := got[mode]
 		t.Logf("coupons %q: %d flights, %d passengers on the lists, %d on board; the ground timetable took %s; %d steps read %d records and wrote %d, for %d coupons changed, %d refused and %d messages to issuers; the steps had %d passengers with no ticket at the airport and %d bookings that were gone",
@@ -363,6 +403,10 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 			f.noShows.Passengers, f.noShows.Bookings, f.noShows.Cancelled, f.noShows.Seats, f.noShows.Told, f.noShows.Kept, f.noShows.Refunded, f.noShows.Elsewhere)
 		t.Logf("    the carriers bill each other %d coupons, %d cents net; of %d codeshare bookings sold on the day the carrier that flies had the ticket of %d, and the billing has %d",
 			f.billed, f.net, f.daySold, f.advised, f.dayBilled)
+	}
+	if len(got) < 3 {
+		// The laws compare the 3 days.
+		return
 	}
 	never, door, each := got[host.CouponsNever], got[host.CouponsAtTheDoor], got[host.CouponsAtEachStep]
 	if never.counts != (host.CouponCounts{}) || never.coupons["F"] != 0 || never.coupons["C"] != 0 {
