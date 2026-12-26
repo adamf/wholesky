@@ -1293,7 +1293,9 @@ demand:
 - **Costs**: fuel, maintenance, airport charges, navigation, ground
   handling, aircraft rent and ownership, and the result of the fuel hedges.
   The maintenance line has the work on each defect that a station closed:
-  the labour, the part, and the sending of a part.
+  the labour, the part, and the sending of a part. The fuel line is the
+  fuel that each flight takes at its gate, by its dispatch release. The
+  line `de-icing` has each de-icing of a departure.
   Then distribution and card fees for each ticket sold. Then delay minutes
   past 15, the crews under their agreements (pay, premiums, per diem,
   hotels, reserves, grievances), ground staff overtime, what passengers are

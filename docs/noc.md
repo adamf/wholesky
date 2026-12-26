@@ -3826,17 +3826,17 @@ laptop.
   aircraft, the crews and the passengers of the whole day together.
 - A ferry files no flight plan, takes no slot and is not on the globe.
   It takes no gate and is not de-iced.
-- Gates by the size of the aircraft, by terminal, or of 1 flight. A
-  carrier's gates at an airport are 1 group. 2 carriers share no gate,
-  and the first departure and the last arrival of an aircraft take none.
-- A seat's choice for an arrival that waits for a gate, and a departure
-  that the desk holds so that a gate is free.
-- Winter weather of the world's own. The systems that the world draws
-  say no kind, so a day has no de-icing unless somebody adds snow or
-  freezing rain. A kind for a drawn system needs a source for the
-  climate of each airport, and the world has none.
-- A temperature, a type of fluid, and a cost of de-icing on the
-  scorecard. `cmd/skynoc` has no flag for the kind of weather.
+- Gates by terminal, or of 1 flight. A carrier's gates at an airport
+  are 1 group of each of 2 sizes ([the gates](#the-gates)). 2 carriers
+  share no gate, and the first departure and the last arrival of an
+  aircraft take none.
+- A departure that the desk holds so that a gate is free. A seat chooses
+  for an arrival that waits, and the desk holds no departure for it.
+- Frost, and snow at the 474 airports that have no temperature. A system
+  that the world draws brings snow to each other airport by its climate
+  ([de-icing](#de-icing)).
+- A type of fluid for a de-icing. `cmd/skynoc` has no flag for the kind
+  of weather.
 - A swap between 2 types, with the cabin sold on one and flown on the
   other.
 - Monthly guarantees, line value and overtime above it.

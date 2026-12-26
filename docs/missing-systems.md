@@ -258,10 +258,11 @@ A recovery that solves the aircraft, the crews and the passengers of the
 whole day together is not done.
 
 **Maintenance and aircraft rotation.** Tails are rotated through the
-schedule. One flight in 150 goes technical after check-in opens. A smaller
-aircraft takes the flight, the cabin is re-seated, the overflow is denied
-boarding by name, and distribution receives an equipment change ASM (see
-Schedules). Each aircraft has a routine check: it flies 4 days between 2
+schedule. One flight in 150 goes technical after check-in opens. A spare
+of its type takes the flight when one stands at the airport. With no
+spare a smaller aircraft takes it: the cabin is re-seated, the overflow
+is denied boarding by name, and distribution receives an equipment change
+ASM (see Schedules). Each aircraft has a routine check: it flies 4 days between 2
 checks, has its check when it stands 6 hours at a maintenance station of
 its carrier, and does not fly over its limit. The operations desk swaps
 an aircraft that is due with one whose day ends at a station (see
