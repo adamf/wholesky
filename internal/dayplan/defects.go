@@ -347,10 +347,13 @@ func (p *Plan) reworkCarrier(m *world.Manifest, all map[string][]world.Flight, c
 	return changed
 }
 
-// FixDefect is a seat's choice for 1 open defect of an aircraft: fix it at
-// the gate, or defer it. With fix, the aircraft does not leave its next
-// stand at a station that has the part before the work is done. It
-// returns the defect and the legs whose fate changed.
+// FixDefect is a choice for 1 defect of an aircraft that the day has and
+// has not closed by the minute now: fix it at the gate, or defer it. With
+// fix, the aircraft does not leave its next stand at a station that has
+// the part before the work is done. It returns the defect and the legs
+// whose fate changed. The plan has each defect of the day from its first
+// minute: a caller that speaks for a seat asks first whether the defect is
+// found (Defects).
 func (p *Plan) FixDefect(m *world.Manifest, carrier, tail, id string, fix bool, now int) (Defect, []world.Flight, error) {
 	if p == nil {
 		return Defect{}, nil, fmt.Errorf("the day has no plan")
@@ -366,16 +369,20 @@ func (p *Plan) FixDefect(m *world.Manifest, carrier, tail, id string, fix bool, 
 			break
 		}
 	}
-	switch {
-	case found == nil:
+	if found == nil {
 		return Defect{}, nil, fmt.Errorf("%s has no open defect %s", tail, id)
-	case found.Day == p.dayN && found.Minute > now:
-		return Defect{}, nil, fmt.Errorf("%s has no open defect %s", tail, id)
+	}
+	// A desk decides about a leg 150 minutes before it leaves, with what
+	// the plan has for the day. A choice for a defect that the day finds
+	// later is a choice of the minute at which it is found.
+	at := max(now, 0)
+	if found.Day == p.dayN {
+		at = max(at, found.Minute)
 	}
 	if p.fix == nil {
 		p.fix = map[string]FixChoice{}
 	}
-	p.fix[found.ID] = FixChoice{Fix: fix, At: max(now, 0)}
+	p.fix[found.ID] = FixChoice{Fix: fix, At: at}
 	d := *found
 	changed := p.rework(m, lk, now)
 	for _, after := range p.maint[lk].Defects {
@@ -441,6 +448,13 @@ func drawDefect(lk string, day int) (ListItem, int, bool) {
 	}
 	return ListItem{}, 0, false
 }
+
+// Drawn is the defect that the aircraft of a line finds on a day of the
+// world, when the draw has one for it: the item, and the minute of the
+// day from which it is found. The line is the carrier and the tail:
+// "UA/N123". An aircraft that flies at that minute finds the defect when
+// it lands.
+func Drawn(line string, day int) (ListItem, int, bool) { return drawDefect(line, day) }
 
 // newDefect is a defect of an item that an aircraft finds at a station.
 func newDefect(lk string, it ListItem, day, minute int, at string) Defect {
@@ -612,6 +626,10 @@ func (p *Plan) workStand(st *standState, dep, day int, fix func(Defect) bool) (c
 		st.used += d.Work
 		if d.Day == day {
 			at = max(at, d.Minute)
+		}
+		if c, chose := p.fix[d.ID]; chose && c.Fix {
+			// The work that a seat chose does not begin before the choice.
+			at = max(at, c.At)
 		}
 		at += d.Work
 		d.At, d.Done = st.place, min(at, dep)
@@ -835,6 +853,8 @@ func (p *Plan) gateFix(a *acRun, f world.Flight, pf *Flight, dep int) int {
 			if !c.Fix {
 				continue
 			}
+			// The work does not begin before the seat chose.
+			start = max(start, c.At)
 		case d.Fix:
 		case fresh && p.policyFix(a, *d, f, pf):
 			// The policy's own choice, which the longest wait limits.
@@ -1274,21 +1294,46 @@ func (p *Plan) Found(prev, cur int) []FoundDefect {
 	return out
 }
 
-// CanFixAt says an airport can fix a defect of a carrier's aircraft at the
-// gate on the plan's day: it is a maintenance station of the carrier, and
-// the part is there.
-func (p *Plan) CanFixAt(m *world.Manifest, carrier, airport string, d Defect) bool {
+// CanFixNow says the stand at which an aircraft of a carrier is at a
+// minute of the day can fix a defect at the gate: the aircraft is on the
+// ground at a maintenance station of the carrier, and the part is there.
+func (p *Plan) CanFixNow(m *world.Manifest, carrier, tail string, d Defect, now int) bool {
 	if p == nil {
 		return false
 	}
 	p.lines(m)
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	if !p.station(carrier, airport) {
-		return false
+	for _, t := range p.fleet(m, carrier, now) {
+		if t.Tail != tail {
+			continue
+		}
+		if t.Airborne || !p.station(carrier, t.At) {
+			return false
+		}
+		st := standState{place: t.At, hub: p.hubs[carrier] == t.At, began: p.dayN}
+		if t.Since < 0 {
+			// It has not moved today: the stand began on the day before.
+			st.began--
+		}
+		return partThere(&d, &st, false)
 	}
-	st := standState{place: airport, hub: p.hubs[carrier] == airport, began: p.dayN}
-	return partThere(&d, &st, false)
+	return false
+}
+
+// NewDefect is a defect of an item of the world's list, which the
+// aircraft of a line found on a day of the world, at a minute and at an
+// airport. It is for a caller that gives a plan its first state
+// (Options.Checks). The line is the carrier and the tail: "UA/N123".
+func NewDefect(line, number string, day, minute int, at string) (Defect, error) {
+	it, ok := listItem(number)
+	if !ok {
+		return Defect{}, fmt.Errorf("the equipment list has no item %s", number)
+	}
+	if !strings.Contains(line, "/") {
+		return Defect{}, fmt.Errorf("%q is no line: a carrier and a tail, as UA/N123", line)
+	}
+	return newDefect(line, it, day, minute, at), nil
 }
 
 // LimitOf is the aircraft and the defect whose limit stops a leg, when

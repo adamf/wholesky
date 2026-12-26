@@ -695,11 +695,10 @@ func TestACarrierFixesADefectAtTheGate(t *testing.T) {
 	if found := q.Found(-1, 24*60); len(found) != 1 || !found[0].CanFix || found[0].Gate {
 		t.Errorf("the defect with the policy defer: %+v", found)
 	}
-	// A seat fixes it: the same day as with the carrier's own policy.
-	if _, _, err := q.FixDefect(m, "UA", tail, id, true, at-1); err == nil {
-		t.Error("a seat chose for a defect that was not found yet")
-	}
-	d, changed, err := q.FixDefect(m, "UA", tail, "21-52", true, at)
+	// A seat fixes it: the same day as with the carrier's own policy. A
+	// choice that a desk makes before the defect is found is a choice of
+	// the minute at which it is found.
+	d, changed, err := q.FixDefect(m, "UA", tail, "21-52", true, at-60)
 	if err != nil || d.At != "ORD" || d.Done != at+180 || len(changed) != 2 {
 		t.Fatalf("the seat's choice: %+v, %d legs changed (%v)", d, len(changed), err)
 	}
@@ -844,8 +843,54 @@ func TestAPartThatIsNotAtTheStationCostsADay(t *testing.T) {
 	if got := defectsOf(t, q, m, "N1", 0); len(got.Closed) != 1 || got.Closed[0].Cost != 18000+300000 {
 		t.Errorf("the same defect at the hub: %+v", got)
 	}
-	if !q.CanFixAt(m, "UA", "ORD", away) || q.CanFixAt(m, "UA", "MIA", away) || !q.CanFixAt(m, "UA", "MIA", here) || q.CanFixAt(m, "UA", "DEN", here) {
-		t.Error("where the defect can be fixed at the gate is wrong")
+	// Where a stand can fix a defect at the gate. N1 is at the hub. N3
+	// lands at Miami at 1100: Miami has the part of the one defect and not
+	// of the other. N2 is at Denver, which is no station, and N3 is in the
+	// air at 1000.
+	for _, c := range []struct {
+		tail string
+		d    Defect
+		now  int
+		want bool
+	}{
+		{"N1", away, 0, true}, {"N3", here, 11 * 60, true}, {"N3", away, 11 * 60, false}, {"N2", here, 0, false}, {"N3", here, 10 * 60, false}, {"N9", here, 0, false},
+	} {
+		if got := q.CanFixNow(m, "UA", c.tail, c.d, c.now); got != c.want {
+			t.Errorf("the stand of %s at %d can fix %s: %v, want %v", c.tail, c.now, c.d.ID, got, c.want)
+		}
+	}
+	// The part that Miami ordered in the night is not there for that
+	// night's stand, and is there for a stand that begins on the day. N6
+	// flies UA61 MIA-ORD 0800-1100 and UA62 ORD-MIA 1300-1600, and has its
+	// nights at Miami.
+	m6 := defectPartWorld()
+	m6.Flights = append(m6.Flights, leg738("0061", "MIA", "ORD", 8*60, 11*60, "N6"), leg738("0062", "ORD", "MIA", 13*60, 16*60, "N6"))
+	var six Defect
+	for day := -1; day > -40 && six.ID == ""; day-- {
+		if d := newDefect("UA/N6", oven, day, 600, "MIA"); draw(d.ID, "part", "MIA")%PartStock != 0 {
+			six = d
+		}
+	}
+	p6 := BuildWith(m6, testDay, onTime, Options{Calm: true, NoDefects: true, Checks: map[string]CheckState{
+		"UA/N6": {Days: 1, Since: 16*60 - 24*60, Defects: []Defect{six}}}})
+	ordered := defectsOf(t, p6, m6, "N6", 0).Open
+	if len(ordered) != 1 || ordered[0].PartAt != "MIA" || ordered[0].PartDay != 0 {
+		t.Fatalf("N6 in the morning: %+v", ordered)
+	}
+	if p6.CanFixNow(m6, "UA", "N6", ordered[0], 0) {
+		t.Error("the part that was ordered in the night is there for the stand of that night")
+	}
+	if !p6.CanFixNow(m6, "UA", "N6", ordered[0], 16*60) {
+		t.Error("the part that was ordered in the night is not there for the stand of the next evening")
+	}
+	if _, err := NewDefect("UA/N1", "99-99", 0, 0, "ORD"); err == nil {
+		t.Error("a defect of an item that the list has not was made")
+	}
+	if _, err := NewDefect("N1", "25-31", 0, 0, "ORD"); err == nil {
+		t.Error("a defect of a line with no carrier was made")
+	}
+	if d, err := NewDefect("UA/N1", "25-31", 3, 600, "ORD"); err != nil || d.ID != "N1#3" || d.Last != 123 {
+		t.Errorf("a defect of the oven on day 3: %+v (%v)", d, err)
 	}
 }
 

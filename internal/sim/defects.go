@@ -255,6 +255,17 @@ func (w seatWorld) actDefects(code string, a airline.Action) (result string, don
 	default:
 		return "", true, fmt.Errorf("no such choice %q: fix or defer", a.Choice)
 	}
+	// A seat chooses for a defect that is found: the plan has the defects
+	// of the day from its first minute.
+	known := false
+	for _, ad := range s.fate.Defects(s.Manifest, code, pos) {
+		for _, d := range ad.Open {
+			known = known || (ad.Tail == tail && (d.ID == id || d.Item.Number == id))
+		}
+	}
+	if !known {
+		return "", true, fmt.Errorf("%s has no open defect %s", tail, id)
+	}
 	d, changed, err := s.fate.FixDefect(s.Manifest, code, tail, id, fix, pos)
 	if err != nil {
 		return "", true, err
@@ -328,8 +339,12 @@ func (s *Sim) askDefect(ctx context.Context, fd dayplan.FoundDefect) {
 	pos := s.minute()
 	tl, _ := s.tailNow(code, tail, pos)
 	next, wait := "it has no more legs today", 0
-	if len(tl.Next) > 0 {
-		g := tl.Next[0]
+	// Its next leg: one that it is to fly, or one that the plan has with
+	// no aircraft because of the defect.
+	legs := append(append([]world.Flight(nil), tl.Next...), tl.Stranded...)
+	sort.SliceStable(legs, func(i, j int) bool { return legs[i].DepMin < legs[j].DepMin })
+	if len(legs) > 0 {
+		g := legs[0]
 		leaves := g.DepMin + s.fate.Of(g).DepDelay
 		wait = max(max(pos, fd.Minute)+fd.Work-leaves, 0)
 		next = fmt.Sprintf("its next leg %s is to leave at %s, and waits about %d minutes for the work", flightName(g), hhmm(leaves), wait)
@@ -402,9 +417,14 @@ func (s *Sim) askLimit(ctx context.Context, f world.Flight) {
 		opts = append(opts, airline.Option{Key: limitWaits, Label: fmt.Sprintf("hold the flight until the weather at %s ends: it leaves %d minutes late", f.To, wait), Cost: int64(max(wait-15, 0)) * costPerDelayMin})
 		detail += fmt.Sprintf(" Wait: the weather at %s ends at %s. The flight leaves %d minutes late and lands after it.", f.To, hhmm(until), wait)
 	}
+	// The work begins now, or when the defect is found.
 	fixWait := -1
-	if d.ID != "" && s.fate.CanFixAt(s.Manifest, f.Carrier, f.From, d) {
-		fixWait = max(pos+d.Work-leaves, 0)
+	if d.ID != "" && s.fate.CanFixNow(s.Manifest, f.Carrier, tail, d, pos) {
+		begins := pos
+		if d.Day == s.fate.DayN() {
+			begins = max(begins, d.Minute)
+		}
+		fixWait = max(begins+d.Work-leaves, 0)
 	}
 	if fixWait >= 0 {
 		opts = append(opts, airline.Option{Key: limitFix, Label: fmt.Sprintf("fix the defect at the gate: %d minutes of work", d.Work), Cost: int64(max(fixWait-15, 0)) * costPerDelayMin})
