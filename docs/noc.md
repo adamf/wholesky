@@ -523,6 +523,8 @@ flies each day. Until 25 December 2026 each flight flew each day.
   fill sells none of its seats. The board has it with the status `off`.
   The scorecard and the plan's counts do not have it, and no
   cancellation of it is announced.
+- **A passenger who is moved to the next day** is moved only to a flight
+  that the schedule has on the next day.
 - **The lines of a day.** The lines, the duties, the crews that change
   aircraft and the maintenance stations of a day are of the legs that
   fly on that day.

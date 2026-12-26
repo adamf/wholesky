@@ -344,6 +344,16 @@ func (r *reroutes) ways(t irops.Trip) (ways []way, isHeld func(world.Flight) boo
 		}
 		return isHeld(f) || (f.DepMin >= start && now < f.DepMin-checkinCloses)
 	}
+	// tomorrow says the schedule has a flight on the next day: the record
+	// does not cancel it, and the next day of the calendar is 1 of its
+	// days.
+	tomorrow := func(f world.Flight) bool {
+		if f.Actual != nil && f.Actual.Cancelled {
+			return false
+		}
+		day := s.calendarDay()
+		return day.IsZero() || f.Flies(day.AddDate(0, 0, 1).Weekday())
+	}
 	connects := func(f1, f2 world.Flight, asFlown bool) bool {
 		wait := f2.DepMin - f1.ArrMin
 		if asFlown {
@@ -367,7 +377,7 @@ func (r *reroutes) ways(t irops.Trip) (ways []way, isHeld func(world.Flight) boo
 		if today(f) {
 			ways = append(ways, way{legs: []soldAs{x}, kind: kindOwn, rank: f.DepMin})
 		}
-		if !(f.Actual != nil && f.Actual.Cancelled) {
+		if tomorrow(f) {
 			ways = append(ways, way{legs: []soldAs{x}, kind: kindOwn, next: true, rank: f.DepMin})
 		}
 	}
@@ -382,7 +392,7 @@ func (r *reroutes) ways(t irops.Trip) (ways []way, isHeld func(world.Flight) boo
 			if asFlown && !today(f1) {
 				continue
 			}
-			if !asFlown && f1.Actual != nil && f1.Actual.Cancelled {
+			if !asFlown && !tomorrow(f1) {
 				continue
 			}
 			var best *soldAs
@@ -394,7 +404,7 @@ func (r *reroutes) ways(t irops.Trip) (ways []way, isHeld func(world.Flight) boo
 				if asFlown && !r.flies(f2) {
 					continue
 				}
-				if !asFlown && f2.Actual != nil && f2.Actual.Cancelled {
+				if !asFlown && !tomorrow(f2) {
 					continue
 				}
 				if best == nil || arrives(f2, asFlown) < arrives(best.f, asFlown) {
@@ -425,7 +435,7 @@ func (r *reroutes) ways(t irops.Trip) (ways []way, isHeld func(world.Flight) boo
 			if today(f) {
 				ways = append(ways, way{legs: []soldAs{x}, kind: kind, rank: tier*10000 + f.DepMin})
 			}
-			if !(f.Actual != nil && f.Actual.Cancelled) {
+			if tomorrow(f) {
 				ways = append(ways, way{legs: []soldAs{x}, kind: kind, next: true, rank: tier*10000 + f.DepMin})
 			}
 		}

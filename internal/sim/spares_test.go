@@ -2,6 +2,9 @@ package sim
 
 import (
 	"context"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -91,6 +94,35 @@ func TestTheSparesOfADay(t *testing.T) {
 	v, ok := seatWorld{s}.Aircraft("UA")
 	if view := v.(aircraftView); !ok || len(view.Spares) != 3 || view.SparesFree != 1 || view.HeavyChecks != 1 || view.HeavyDays != 21 {
 		t.Errorf("the aircraft view: %d out of the lines, %d free, %d in a heavy check, %d days", len(view.Spares), view.SparesFree, view.HeavyChecks, view.HeavyDays)
+	}
+	// The route of the world's server has them.
+	srv := &airline.Server{Reg: s.Airline, World: &lobbyCache{inner: seatWorld{s}}}
+	mux := http.NewServeMux()
+	srv.Routes(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/carrier/UA/aircraft", nil))
+	var body struct {
+		Spares []struct {
+			Tail   string `json:"tail"`
+			State  string `json:"state"`
+			Flight string `json:"flight"`
+			Left   int    `json:"days_left"`
+		} `json:"spares"`
+		Free  int `json:"spares_free"`
+		Heavy int `json:"heavy_checks"`
+	}
+	if err := json.Unmarshal(rec.Body.Bytes(), &body); err != nil || rec.Code != 200 || len(body.Spares) != 3 || body.Free != 1 || body.Heavy != 1 {
+		t.Fatalf("GET /carrier/UA/aircraft: %d %s (%v)", rec.Code, rec.Body.String(), err)
+	}
+	states := map[string]int{}
+	for _, sp := range body.Spares {
+		states[sp.State]++
+		if (sp.State == "in use") != (sp.Flight == "UA1") || (sp.State == "heavy check") != (sp.Left > 0) {
+			t.Errorf("the aircraft %+v", sp)
+		}
+	}
+	if states["spare"] != 1 || states["heavy check"] != 1 || states["in use"] != 1 {
+		t.Errorf("the states of the 3 aircraft: %v", states)
 	}
 	// A new day gives the spare back.
 	s.spareUsed.Clear()

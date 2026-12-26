@@ -18,7 +18,11 @@ import (
 	"github.com/adamf/wholesky/internal/growth"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/market"
+	"github.com/adamf/wholesky/internal/noc"
 	"github.com/adamf/wholesky/internal/world"
+
+	"github.com/adamf/jetway/pkg/irops"
+	"github.com/adamf/jetway/pkg/pnr"
 )
 
 // A carrier's schedule by the day of the week. UA has 4 flights of 160
@@ -187,6 +191,22 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	}
 	if _, err := w.Act(ctx, code, airline.Action{Kind: "cancel", Flight: off.Carrier + off.Number, Board: off.From}); err == nil || !strings.Contains(err.Error(), "not flown on a Tuesday") || !strings.Contains(err.Error(), "13457") {
 		t.Errorf("a cancellation of a flight that is off: %v", err)
+	}
+	// The operations centre's model plays the Tuesday: a flight that is
+	// off is not a cancellation that each play keeps, and a play has the
+	// flights of the Tuesday.
+	md, err := s.nocModel(code)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, kept := md.Base[dayplan.Key(off)]; kept || !md.Calendar.Equal(tuesday) {
+		t.Errorf("the model has the date %s, and keeps the flight that is off as a cancellation: %v", md.Calendar.Format("2006-01-02"), kept)
+	}
+	if err := md.Prepare(); err != nil {
+		t.Fatal(err)
+	}
+	if im := md.Play(noc.Realisation{Technical: map[string]int{}}, noc.Decided{}); im.Flights != flying {
+		t.Errorf("a play of the Tuesday has %d flights, want %d", im.Flights, flying)
 	}
 	// The day's loop passes over it at the minute at which the
 	// cancellation of a cancelled flight is announced.
@@ -365,5 +385,70 @@ func TestTheFillSellsToTheTravellersOfTheDate(t *testing.T) {
 	}
 	if len(m.Spares) == 0 {
 		t.Fatal("the small world has no aircraft out of the lines")
+	}
+}
+
+// A passenger of a cancelled flight is moved to a flight of the next day
+// only when the schedule has that flight on the next day. The day is
+// Monday 25 January 2027. BA0098, BA0200 and LH0902 do not fly on a
+// Tuesday, and CX0500 flies on a Tuesday only. The ways are those of
+// TestTheWaysToCarryACancelledFlightsPassengers, less the flights that
+// the schedule does not have: CX0500 today, and BA0098, the connection
+// over BA0200 and LH0902 tomorrow.
+func TestTheWaysOfTomorrowAreTheFlightsOfTomorrow(t *testing.T) {
+	s, m, by := rerouteWorld(t)
+	days := map[string]string{"BA0098": "13457", "BA0200": "13457", "LH0902": "13457", "CX0500": "2"}
+	set := func(fs []world.Flight) {
+		for i := range fs {
+			if d, ok := days[fs[i].Carrier+fs[i].Number]; ok {
+				fs[i].Days = d
+			}
+		}
+	}
+	set(m.Flights)
+	for _, fs := range s.Flights {
+		set(fs)
+	}
+	for _, fs := range s.flightsByOrigin {
+		set(fs)
+	}
+	for _, fs := range s.commerce.pair {
+		set(fs)
+	}
+	s.calendar = true
+	s.fate = dayplan.BuildWith(m, s.BookingDate, nil, dayplan.Options{Calendar: time.Date(2027, 1, 25, 0, 0, 0, 0, time.UTC)})
+	for _, n := range []string{"BA0100", "BA0104"} {
+		s.fate.Update(by[n], func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+	}
+	s.clock.Sync(time.Now(), 540, 0)
+	trip := irops.Trip{Board: "XAA", Off: "XBB", Seats: 2, Dead: heldSegment(by["BA0100"], s.BookingDate, 2)}
+	trip.Held = []pnr.Segment{trip.Dead}
+	sameWays(t, "on a Monday, with the days of each flight", waysOf(s, host.ReaccomAny, trip), []string{
+		"own flight: BA0102",
+		"own flight: BA5100",
+		"own connection: BA0200 BA0302",
+		"own connection: BA0202 BA0304",
+		"own flight tomorrow: BA0100",
+		"own flight tomorrow: BA0102",
+		"own flight tomorrow: BA5100",
+		"own flight tomorrow: BA0104",
+		"own connection tomorrow: BA0202 BA0304",
+		"partner tomorrow: CX0500",
+		"other airline: LH0902",
+		"other airline: LH0900",
+		"other airline tomorrow: LH0900",
+	})
+	// In a world whose calendar does not count, each flight flies today
+	// and tomorrow, whatever its days.
+	s.calendar = false
+	s.fate = dayplan.BuildWith(m, s.BookingDate, nil, dayplan.Options{})
+	for _, n := range []string{"BA0100", "BA0104"} {
+		s.fate.Update(by[n], func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+	}
+	all := strings.Join(waysOf(s, host.ReaccomAny, trip), "\n")
+	for _, want := range []string{"own flight tomorrow: BA0098", "own connection tomorrow: BA0200 BA0302", "partner: CX0500", "other airline tomorrow: LH0902"} {
+		if !strings.Contains(all, want) {
+			t.Errorf("with no calendar the ways do not have %q:\n%s", want, all)
+		}
 	}
 }
