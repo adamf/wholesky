@@ -553,7 +553,7 @@ flies each day. Until 25 December 2026 each flight flew each day.
   fly on that day.
 - **Which flights.** The compiler takes 1 in 5 of the rotations that are
   a route's second or later of the day off Tuesday and Saturday
-  (`internal/world/days.go`). In the compiled sky that is 9,838 of
+  (`internal/world/days.go`). In the compiled sky that is 9,836 of
   103,688 flights. A Tuesday has 0.905 of the flights of a Friday. The
   airlines of the world planned 0.900 on the Tuesday and 0.904 on the
   Saturday of the week of 30 January 2023, by Cirium's counts as Simple
@@ -581,42 +581,47 @@ it orders (`grow`, `days`).
 
 ### The 14 days of the calendar
 
-The same 14 days as in
-[the schedule and the night rules](#the-schedule-and-the-night-rules),
-flown with the calendar (26 December 2026). The first day is 24 January
-2027, a Sunday. Each figure is of the end of a day. The table is of the
-sky as it was compiled before the taxi times of the on-time record were
-in the compiler's night rules. That sky had 31,563 aircraft in its
-lines, and the sky as it is compiled now has 31,561.
+14 days flown with the calendar on 26 December 2026, when each place
+that took a flight that is off as a flight of the day was fixed. The sky
+is compiled with the taxi times of the on-time record, and has 31,561
+aircraft in its lines. The first day is 24 January 2027, a Sunday. Each
+figure is of the end of a day.
 
 | Day | Flights that fly | Aircraft with a line | Cancelled | Of them for crew | With no aircraft | For a night rule | Aircraft out of place |
 | --- | --- | --- | --- | --- | --- | --- | --- |
-| Sunday | 103,688 | 31,563 | 324 | 188 | 133 | 3 | 66 |
-| Monday | 103,688 | 31,563 | 318 | 177 | 137 | 4 | 58 |
-| Tuesday | 93,850 | 30,513 | 283 | 161 | 119 | 3 | 64 |
-| Wednesday | 103,688 | 31,563 | 342 | 197 | 141 | 4 | 60 |
-| Thursday | 103,688 | 31,563 | 391 | 243 | 146 | 2 | 64 |
-| Friday | 103,688 | 31,563 | 394 | 225 | 165 | 4 | 72 |
-| Saturday | 93,850 | 30,513 | 344 | 207 | 134 | 3 | 77 |
-| Sunday | 103,688 | 31,563 | 289 | 179 | 108 | 2 | 81 |
-| Monday | 103,688 | 31,563 | 369 | 199 | 166 | 4 | 76 |
-| Tuesday | 93,850 | 30,513 | 284 | 159 | 123 | 2 | 59 |
-| Wednesday | 103,688 | 31,563 | 311 | 180 | 129 | 2 | 62 |
-| Thursday | 103,688 | 31,563 | 400 | 248 | 149 | 3 | 68 |
-| Friday | 103,688 | 31,563 | 426 | 238 | 184 | 4 | 71 |
-| Saturday | 93,850 | 30,513 | 290 | 179 | 108 | 3 | 79 |
+| Sunday | 103,688 | 31,561 | 321 | 189 | 129 | 3 | 64 |
+| Monday | 103,688 | 31,561 | 303 | 173 | 126 | 4 | 52 |
+| Tuesday | 93,852 | 30,511 | 282 | 164 | 115 | 3 | 59 |
+| Wednesday | 103,688 | 31,561 | 349 | 205 | 140 | 4 | 64 |
+| Thursday | 103,688 | 31,561 | 395 | 247 | 146 | 2 | 61 |
+| Friday | 103,688 | 31,561 | 398 | 234 | 160 | 4 | 72 |
+| Saturday | 93,852 | 30,511 | 325 | 198 | 124 | 3 | 77 |
+| Sunday | 103,688 | 31,561 | 283 | 177 | 104 | 2 | 72 |
+| Monday | 103,688 | 31,561 | 365 | 197 | 164 | 4 | 77 |
+| Tuesday | 93,852 | 30,511 | 285 | 164 | 119 | 2 | 62 |
+| Wednesday | 103,688 | 31,561 | 298 | 170 | 126 | 2 | 54 |
+| Thursday | 103,688 | 31,561 | 408 | 253 | 152 | 3 | 74 |
+| Friday | 103,688 | 31,561 | 408 | 234 | 171 | 3 | 71 |
+| Saturday | 93,852 | 30,511 | 273 | 173 | 97 | 3 | 73 |
 
-The first 2 days are the first 2 days of the table with no calendar: a
-Sunday and a Monday have each flight. On a Tuesday and a Saturday 9,838
-flights are off and 1,050 aircraft have no line. The first week has 342
-flights cancelled a day as a mean, and the second 338. A day has 0.28 to
-0.41 per cent of its flights cancelled, on a quiet day as on a busy one.
-30 to 44 departures are held at the gate for a runway on a Tuesday and
-a Saturday, and 108 to 130 on the other days.
+On a Tuesday and a Saturday 9,836 flights are off and 1,050 aircraft
+have no line. The first week has 339 flights cancelled a day as a mean,
+and the second 331. A day has 0.27 to 0.39 per cent of its flights
+cancelled, on a quiet day as on a busy one. 30 to 44 departures are held
+at the gate for a runway on a Tuesday and a Saturday, and 108 to 130 on
+the other days.
+
+The same sky was flown for 7 days on 25 December, before the fixes. 6 of
+the 7 days have the same figures. The Wednesday has 349 flights cancelled
+where it had 350, and 64 aircraft out of place where it had 65: an
+aircraft that rested the Tuesday at another airport than its line's
+first is still there on the Wednesday. The fixes are in the world and in
+the carriers' systems, which these 14 days do not fly: the days are of
+the plan and the desks.
 
 On each of the 14 days the airports worked again when the day ends
 change no flight. The plan gave up on no line, and the airports began
-again 26 times and did not give up. The weather and each flight's own
+again 28 times and did not give up. The weather and each flight's own
 delay are those of 24 January on each day: the calendar moves the
 flights of the schedule, and not the date of the plan's draws.
 
