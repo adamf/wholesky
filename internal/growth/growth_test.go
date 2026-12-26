@@ -255,6 +255,10 @@ func TestANewServiceIsPlannedByTheNightRules(t *testing.T) {
 	nights := world.NewNights([]world.Airport{
 		{IATA: "FRA", TZ: "Europe/Berlin"}, {IATA: "SNA", TZ: "America/Los_Angeles"}, {IATA: "LHR", TZ: "Europe/London"},
 	}, nil)
+	// The taxi times that the minutes of this test are worked with. The
+	// table of taxi times can have other figures.
+	nights.SetTaxi("FRA", 14, 9)
+	nights.SetTaxi("SNA", 11, 5)
 	deps := func(fs []world.Flight) []int {
 		var out []int
 		for _, f := range fs {

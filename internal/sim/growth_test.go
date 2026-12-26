@@ -671,8 +671,11 @@ func TestAServiceThatComesDueWaitsForTheAirportToOpen(t *testing.T) {
 	if n := GrowManifest(m, state); n != 2 {
 		t.Fatalf("%d flights added for 1 round trip", n)
 	}
+	// The take-off is at 1600 UTC, minute 960, and the flight leaves its
+	// gate the airport's taxi time before that: at 949 with 11 minutes.
+	taxi, _ := airport.Taxi("SNA", 0)
 	out, back := m.Flights[1], m.Flights[2]
-	if out.From != "SNA" || out.DepMin != 949 || back.From != "PHX" || back.DepMin < out.ArrMin || out.Days != "135" || back.Days != "135" {
-		t.Errorf("the flight out leaves %s at minute %d and the flight back leaves %s at %d, with the days %q: want SNA at 949", out.From, out.DepMin, back.From, back.DepMin, out.Days)
+	if out.From != "SNA" || out.DepMin != 960-taxi || back.From != "PHX" || back.DepMin < out.ArrMin || out.Days != "135" || back.Days != "135" {
+		t.Errorf("the flight out leaves %s at minute %d and the flight back leaves %s at %d, with the days %q: want SNA at %d", out.From, out.DepMin, back.From, back.DepMin, out.Days, 960-taxi)
 	}
 }

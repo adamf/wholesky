@@ -8,6 +8,18 @@ import (
 	"github.com/adamf/wholesky/internal/equipment"
 )
 
+// testNights is the night rules of the airports of the tests, with the
+// taxi times that the hand-worked minutes of the tests have. The table of
+// taxi times can have other figures for these airports.
+func testNights(flights []Flight) *Nights {
+	n := NewNights(nightAirports, flights)
+	n.SetTaxi("FRA", 14, 9)
+	n.SetTaxi("SNA", 11, 5)
+	n.SetTaxi("SAN", 21, 9)
+	n.SetTaxi("SYD", 11, 5)
+	return n
+}
+
 // nightAirports is the airports of the tests. London Heathrow has no ban.
 var nightAirports = []Airport{
 	{IATA: "FRA", TZ: "Europe/Berlin"},
@@ -25,7 +37,7 @@ var nightAirports = []Airport{
 // from 2000 to 0400 UTC is closed on some date. Frankfurt's taxi times
 // are 14 minutes out and 9 in.
 func TestAMinuteIsClosedInTheHoursAndTheRoomUnderEachClock(t *testing.T) {
-	n := NewNights(nightAirports, nil)
+	n := testNights(nil)
 	for _, c := range []struct {
 		what     string
 		from, to string
@@ -60,7 +72,7 @@ func TestAMinuteIsClosedInTheHoursAndTheRoomUnderEachClock(t *testing.T) {
 // UTC. Santa Ana has the taxi times of a small airport: 11 minutes out
 // and 5 in. San Diego has a ban on take-offs and none on landings.
 func TestTheScheduleTakesTheSundayHourOfSantaAnaOnEachDay(t *testing.T) {
-	n := NewNights(nightAirports, nil)
+	n := testNights(nil)
 	for _, c := range []struct {
 		what     string
 		from, to string
@@ -102,6 +114,26 @@ func TestABanThatDoesNotCrossMidnight(t *testing.T) {
 	}
 }
 
+// A test can give an airport taxi times of its own. With 30 minutes out
+// and 20 in at Frankfurt, a flight that leaves its gate at 1929 UTC takes
+// off at 1959, and one that is at its gate at 2019 landed at 1959.
+func TestTheTaxiTimesOfATest(t *testing.T) {
+	n := NewNights(nightAirports, nil)
+	n.SetTaxi("FRA", 30, 20)
+	for _, c := range []struct {
+		from, to string
+		dep, arr int
+		closed   bool
+	}{
+		{"FRA", "LHR", 19*60 + 29, 21 * 60, false}, {"FRA", "LHR", 19*60 + 30, 21 * 60, true},
+		{"LHR", "FRA", 18 * 60, 20*60 + 19, false}, {"LHR", "FRA", 18 * 60, 20*60 + 20, true},
+	} {
+		if got := n.Closed(c.from, c.to, c.dep, c.arr); got != c.closed {
+			t.Errorf("%s to %s, from the gate at %d and at the gate at %d: closed %v, want %v", c.from, c.to, c.dep, c.arr, got, c.closed)
+		}
+	}
+}
+
 // Hamburg has no taxi times of its own. With 206 departures a day it has
 // the 14 minutes of a large airport, and with 205 the 11 minutes of a
 // small one. Its take-offs are closed from 2000 UTC, as Frankfurt's are.
@@ -132,7 +164,7 @@ func TestTheTaxiTimeOfANightRuleFollowsTheAirportsDepartures(t *testing.T) {
 // when it leaves from 1829 to 0228 UTC, and the next open minute is 0229
 // of the next day: minute 1,589.
 func TestTheNextOpenMinuteOfAFlight(t *testing.T) {
-	n := NewNights(nightAirports, nil)
+	n := testNights(nil)
 	for _, c := range []struct {
 		from, to         string
 		dep, block, want int
@@ -172,7 +204,7 @@ func TestTheNextOpenMinuteOfAFlight(t *testing.T) {
 // 0600 of its clock, which is UTC+10 or UTC+11: from 1100 to 2000 UTC.
 // Its taxi times are 11 minutes out and 5 in.
 func TestTheCompilerDrawsARotationAgainForANightRule(t *testing.T) {
-	n := NewNights(nightAirports, nil)
+	n := testNights(nil)
 	leg := func(from, to string, dep, block int) Flight {
 		return Flight{From: from, To: to, DepMin: dep, ArrMin: dep + block, BlockMin: block}
 	}

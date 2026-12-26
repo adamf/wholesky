@@ -78,6 +78,13 @@ func NewNights(airports []Airport, flights []Flight) *Nights {
 	return n
 }
 
+// SetTaxi gives an airport taxi times of its own, in place of the times
+// of the table (internal/airport). It is for a test whose hand-worked
+// minutes must not move when the table has other figures.
+func (n *Nights) SetTaxi(iata string, out, in int) {
+	n.out[iata], n.in[iata] = out, in
+}
+
 // closedMinutes is the minutes of the UTC day at which a ban from from to
 // to, in minutes of the airport's clock, is in force or begins within
 // NightRoom minutes, under any offset of that clock in nightYear. It is
