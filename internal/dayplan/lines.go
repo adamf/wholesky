@@ -1714,6 +1714,17 @@ func (p *Plan) addFerry(m *world.Manifest, fe Ferry, now int) (Ferry, []world.Fl
 	if fe.Number == "" {
 		fe.Number = fmt.Sprintf("%d", 9000+p.ferrySeq%1000)
 	}
+	// A ferry is for the day's flights. The plan flies none for a flight
+	// that is off, and none of an aircraft that has no leg on the day:
+	// it works a ferry with the legs of the aircraft's line.
+	if pf := p.Flights[fe.Before]; fe.Before != "" && pf != nil && pf.Off {
+		fe.Failed = "the flight that it is for is " + pf.Reason
+		return fe, nil
+	}
+	if all, _ := p.lines(m); len(all[lk]) == 0 {
+		fe.Failed = "the aircraft has no flight on the day"
+		return fe, nil
+	}
 	f := fe
 	p.ferries[lk] = append(p.ferries[lk], &f)
 	changed := p.rework(m, lk, now)

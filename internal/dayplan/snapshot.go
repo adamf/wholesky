@@ -542,7 +542,10 @@ func (p *Plan) RebuildFrom(m *world.Manifest, own Own, starts map[string]string,
 	if p == nil {
 		return
 	}
-	all, _ := p.lines(m)
+	// The schedule has an aircraft when it has a line on some day of the
+	// week: an aircraft that has no leg on this day still stands where
+	// the day before left it.
+	all := rotations(m, func(world.Flight) bool { return true })
 	kept := map[string]string{}
 	for lk, at := range starts {
 		if len(all[lk]) > 0 {

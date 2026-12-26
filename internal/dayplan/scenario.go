@@ -361,7 +361,29 @@ func (p *Plan) RebuildOn(m *world.Manifest, own Own, day time.Time) {
 	// there, and not where the schedule has it. Both are of the lines of
 	// the day that ends.
 	left, checks := p.Left(), p.nextChecks(m)
+	// An aircraft whose line had no leg on the day that ends stood that
+	// day: it is still where the day began with it. The day worked only
+	// the lines that had a leg, and an aircraft that rested out of place
+	// was at the start of its line on the next morning.
+	for lk, at := range p.restedAt(m) {
+		left[lk] = at
+	}
 	p.rebuild(m, own, left, checks, day)
+}
+
+// restedAt is where the day began with each aircraft that was out of place
+// and whose line has no leg on the day.
+func (p *Plan) restedAt(m *world.Manifest) map[string]string {
+	all, _ := p.lines(m)
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	out := map[string]string{}
+	for lk, at := range p.starts {
+		if len(all[lk]) == 0 {
+			out[lk] = at
+		}
+	}
+	return out
 }
 
 // calendar is the date of the plan's day of the week.

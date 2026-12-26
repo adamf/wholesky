@@ -1,6 +1,7 @@
 package dayplan
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -281,5 +282,69 @@ func TestTheNewDayIsOfTheDateThatTheWorldGives(t *testing.T) {
 		if flying, off := p.Flying(); flying != c.flying || off != c.off || !p.CalendarDay().Equal(c.day) || !p.Calendar.Equal(c.day) {
 			t.Errorf("the day built for %s: %d flights fly and %d are off on %s, want %d and %d", c.day.Format("Monday 2006-01-02"), flying, off, p.CalendarDay().Format("2006-01-02"), c.flying, c.off)
 		}
+	}
+}
+
+// An aircraft that rests out of place stays there. N2 has the days 13457.
+// The Monday left it at Denver, and the Tuesday begins with it there. On
+// the Tuesday it has no leg. The Wednesday begins with it at Denver still:
+// its first leg, UA11 from Chicago at 0900, has no aircraft. Before, the
+// Tuesday worked only the lines that had a leg, and the Wednesday had the
+// aircraft at Chicago: a ferry that nobody flew. A world that starts
+// again on the Tuesday keeps the aircraft at Denver too.
+func TestAnAircraftThatRestsOutOfPlaceStaysThere(t *testing.T) {
+	m := weekLines()
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	// N1 begins the Tuesday at Boston. Its first leg has no aircraft, and
+	// it flies its line from its second leg: the day ends with it in
+	// place, and it has no start to keep.
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Calendar: tuesday, Starts: map[string]string{"UA/N2": "DEN", "UA/N1": "BOS"}})
+	p.RebuildFrom(m, onTime, p.Starts(), nil)
+	if got := p.Starts(); got["UA/N2"] != "DEN" || got["UA/N1"] != "BOS" {
+		t.Fatalf("the Tuesday that is built again begins with %v, want N2 at DEN and N1 at BOS", got)
+	}
+	if first, second := p.Of(m.Flights[0]), p.Of(m.Flights[1]); !first.NoAircraft() || second.Cancelled {
+		t.Fatalf("N1 from Boston: UA1 %+v, UA2 %+v", first, second)
+	}
+	p.Rebuild(m, onTime)
+	if got := p.Starts(); len(got) != 1 || got["UA/N2"] != "DEN" {
+		t.Errorf("the Wednesday begins with %v, want N2 at DEN and no other aircraft out of place", got)
+	}
+	if fate := p.Of(m.Flights[6]); !fate.Cancelled || !fate.NoAircraft() {
+		t.Errorf("UA11 on the Wednesday, with its aircraft at Denver: %+v", fate)
+	}
+	// An aircraft that rests where its line begins has no start to keep.
+	q := BuildWith(m, testDay, onTime, Options{Calm: true, Calendar: tuesday})
+	q.Rebuild(m, onTime)
+	if got := q.Starts(); len(got) != 0 || q.Of(m.Flights[6]).Cancelled {
+		t.Errorf("the Wednesday after a Tuesday with each aircraft in place begins with %v", got)
+	}
+}
+
+// A ferry is for the flights of the day. On the Tuesday UA4 from Denver
+// is off: a ferry of N1 to Denver for UA4 does not fly, and the plan says
+// why. Before, it flew at 2330, after the last leg of N1, and the day left
+// the aircraft at Denver. N2 has no leg on the Tuesday: the plan works a
+// ferry with the legs of its aircraft, and has none for N2. Before, the
+// plan kept that ferry with no time to leave. With no calendar N2 flies
+// each day, and a ferry of it is worked.
+func TestAFerryIsForAFlightOfTheDay(t *testing.T) {
+	m := weekLines()
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Calendar: tuesday})
+	got, _ := p.AddFerry(m, Ferry{Carrier: "UA", Aircraft: "N1", From: "ORD", To: "DEN", Dep: 12 * 60, Block: 120, Before: Key(m.Flights[3])}, 11*60)
+	if got.Failed != "the flight that it is for is not flown on a Tuesday" || len(p.Ferries("UA")) != 0 {
+		t.Errorf("a ferry for UA4, which is off: %+v, with %d ferries in the plan", got, len(p.Ferries("UA")))
+	}
+	got, _ = p.AddFerry(m, Ferry{Carrier: "UA", Aircraft: "N2", From: "ORD", To: "DTW", Dep: 12 * 60, Block: 60}, 11*60)
+	if got.Failed != "the aircraft has no flight on the day" || len(p.Ferries("UA")) != 0 {
+		t.Errorf("a ferry of N2, which has no leg on the Tuesday: %+v, with %d ferries in the plan", got, len(p.Ferries("UA")))
+	}
+	if left := p.Left(); len(left) != 0 {
+		t.Errorf("the day leaves %v out of place", left)
+	}
+	plain := BuildWith(m, testDay, onTime, Options{Calm: true})
+	if got, _ = plain.AddFerry(m, Ferry{Carrier: "UA", Aircraft: "N2", From: "ORD", To: "DTW", Dep: 13 * 60, Block: 60, Before: Key(m.Flights[7])}, 12*60+30); strings.HasPrefix(got.Failed, "the aircraft has no flight") || strings.HasPrefix(got.Failed, "the flight that it is for") {
+		t.Errorf("a ferry of N2 in a world with no calendar: %+v", got)
 	}
 }
