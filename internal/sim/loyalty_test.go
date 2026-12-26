@@ -552,6 +552,24 @@ func TestTheMembersOfAWorldRemember(t *testing.T) {
 	}
 }
 
+// holdTheLobby stops the lobby's loop from building the lobby again. The
+// loop reads the world each 10 seconds, on a goroutine of its own. A test
+// that changes the world after its boot must not change it under such a
+// read. A build that is running ends first.
+func holdTheLobby(t *testing.T, s *Sim) {
+	t.Helper()
+	for wait := time.Now().Add(5 * time.Minute); time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
+		s.lobby.mu.Lock()
+		if !s.lobby.busy {
+			s.lobby.busy = true
+			s.lobby.mu.Unlock()
+			return
+		}
+		s.lobby.mu.Unlock()
+	}
+	t.Fatal("a build of the lobby did not end in 5 minutes")
+}
+
 // A member of the live day counts the miles of the member's own carrier.
 //
 // In a world with no programme a traveller who belongs to a carrier's
@@ -610,6 +628,9 @@ func TestALiveMemberCountsTheMilesOfTheMembersOwnCarrier(t *testing.T) {
 		t.Fatal("none of 60 travellers belongs to a programme")
 	}
 
+	// From here the test changes the world: the programmes are on, and
+	// later 2 carriers become partners. The lobby's loop reads both.
+	holdTheLobby(t, s)
 	s.loyal.Store(true)
 	remember := func(found float64) {
 		s.members.mu.Lock()
