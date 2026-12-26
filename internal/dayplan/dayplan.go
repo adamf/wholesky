@@ -128,6 +128,23 @@ type Flight struct {
 	// a defect of its aircraft that the carrier fixes before it leaves.
 	// The minutes are part of the departure delay. See defects.go.
 	Fix int
+	// DeIceHold is the minutes of DeIce for which the carrier's own policy
+	// held the flight at its gate before a de-icing, so that it takes off
+	// inside the holdover time (Plan.SetDeIceHold).
+	DeIceHold int
+	// GateSize is the size of the gate that the flight's aircraft has
+	// where it lands: GateNarrow or GateWide. It is 0 for a flight whose
+	// aircraft holds no gate there, and until the flight has its gate.
+	GateSize int
+	// GateChoice is what a seat chose for the flight when no gate is free
+	// where it lands: GateWaits or GateRemote, and "" for the desk's own
+	// rule. See gates.go.
+	GateChoice string
+	// Bus is the minutes that a bus takes from a remote stand to the
+	// terminal with the flight's passengers, its bags and its crew. The
+	// minutes are part of the arrival delay. It is 0 for a flight that
+	// has a gate.
+	Bus int
 	// Off says the schedule does not have the flight on this day of the
 	// week (world.Flight.Days, Plan.Calendar). The flight is not flown and
 	// is not counted: it is in no line, it has no crew, and the summary
@@ -180,6 +197,14 @@ type Cell struct {
 	// A system that the world draws has no kind, and brings neither: see
 	// deice.go.
 	Kind string `json:"kind,omitempty"`
+	// Air and Snow are of a system that the world draws, which says no
+	// kind. Air is the difference of the temperature of the day under the
+	// system from the mean of the month, in degrees Celsius. Snow is the
+	// airports under the system to which it brings snow, by their climate.
+	// De-icing is in force at those airports for the hours of the system.
+	// See climate.go.
+	Air  float64  `json:"air,omitempty"`
+	Snow []string `json:"snow,omitempty"`
 }
 
 // Regulation is one ATFM regulation: an airport's arrivals in a window
@@ -349,6 +374,15 @@ type Plan struct {
 	// taxi, when not nil, is each airport's taxi times in place of
 	// airport.Taxi: Options.Taxi.
 	taxi func(iata string, departuresPerDay int) (out, in int)
+	// climate, when not nil, is each airport's mean temperature of a month
+	// in place of airport.MeanTemp: Options.Climate.
+	climate func(iata string, month time.Month) (celsius float64, ok bool)
+	// iceHold is the carriers whose policy holds a departure at its gate
+	// before a de-icing: see SetDeIceHold, in deice.go.
+	iceHold map[string]bool
+	// gateWaits is the flights that wait longer than GateAsk minutes for a
+	// gate or go to a remote stand, as the airports were last worked.
+	gateWaits []world.Flight
 	// The crews that change aircraft (pairing.go). cr is the duties of the
 	// schedule, cached with the rotations. hand is each crew as it comes
 	// off its last leg on one aircraft, by the key of the leg that it goes
@@ -469,7 +503,8 @@ func Build(m *world.Manifest, day time.Time, own Own) *Plan {
 // cancellations in place of the drawn ones, and a crew roster.
 func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 	p := &Plan{Day: day, Calendar: opts.Calendar, rotDay: opts.Calendar, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
-		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports, taxi: opts.Taxi}
+		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports, taxi: opts.Taxi,
+		climate: opts.Climate, iceHold: copySet(opts.DeIceHold)}
 	p.calNow.Store(&opts.Calendar)
 	p.startDefects(opts)
 	p.grounds(m)
@@ -643,6 +678,7 @@ func (p *Plan) weather(m *world.Manifest) {
 			}
 		}
 		sort.Strings(c.Airports)
+		c.Air, c.Snow = p.snow(c.Name, c.Airports)
 		p.Weather = append(p.Weather, c)
 	}
 	p.Summary.Cells = len(p.Weather)
@@ -703,7 +739,7 @@ func (p *Plan) regulate(m *world.Manifest, cells []Cell, now int) {
 			if country[ap] == unitedStates {
 				// The command centre of the United States calls a rate and
 				// issues a program: see flow.go.
-				p.terminal(m, Flow{Kind: KindGDP, Airport: ap, Start: c.Start, End: c.End, Factor: c.Factor, Wx: c.Kind}, now)
+				p.terminal(m, Flow{Kind: KindGDP, Airport: ap, Start: c.Start, End: c.End, Factor: c.Factor, Wx: c.KindAt(ap)}, now)
 				continue
 			}
 			reg := Regulation{Name: p.arrivalName(m, ap, c.Start), Airport: ap, Start: c.Start, End: c.End, Issued: now,

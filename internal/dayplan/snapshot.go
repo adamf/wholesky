@@ -78,6 +78,10 @@ type PlanState struct {
 	MxPolicies map[string][]PolicyFrom
 	Fixes      map[string]FixChoice
 	Gate       []string
+	// DeIceHold is the carriers whose policy holds a departure at its gate
+	// before a de-icing (Plan.SetDeIceHold). A state that was saved before
+	// 26 December 2026 has none.
+	DeIceHold []string
 }
 
 // Stand is an aircraft and the airport where the day leaves it.
@@ -364,9 +368,10 @@ func (p *Plan) Snapshot(m *world.Manifest, with ...func()) PlanState {
 	st.Released = keysOf(p.released)
 	st.Ready = keysOf(p.ready)
 	for _, c := range p.Weather {
-		c.Airports = append([]string(nil), c.Airports...)
+		c.Airports, c.Snow = append([]string(nil), c.Airports...), append([]string(nil), c.Snow...)
 		st.Weather = append(st.Weather, c)
 	}
+	st.DeIceHold = keysOf(p.iceHold)
 	for i := range p.Regulations {
 		r := &p.Regulations[i]
 		st.Regulations = append(st.Regulations, RegulationState{Name: r.Name, Airport: r.Airport, Start: r.Start, End: r.End,
@@ -469,7 +474,7 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 	}
 	var weather []Cell
 	for _, c := range st.Weather {
-		c.Airports = append([]string(nil), c.Airports...)
+		c.Airports, c.Snow = append([]string(nil), c.Airports...), append([]string(nil), c.Snow...)
 		weather = append(weather, c)
 	}
 	var regs []Regulation
@@ -517,6 +522,7 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 	p.released = setOf(st.Released)
 	p.ready = setOf(st.Ready)
 	p.Weather = weather
+	p.iceHold = copySet(setOf(st.DeIceHold))
 	p.Regulations = regs
 	p.Summary = st.Summary
 	p.ac = copyStrings(st.Aircraft)

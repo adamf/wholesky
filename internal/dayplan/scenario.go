@@ -59,6 +59,13 @@ type Options struct {
 	DayN      int
 	NoDefects bool
 	Defects   map[string]MxPolicy
+	// Climate, when not nil, is each airport's mean temperature of a month
+	// in degrees Celsius in place of airport.MeanTemp. ok is false for an
+	// airport with no temperature.
+	Climate func(iata string, month time.Month) (celsius float64, ok bool)
+	// DeIceHold is the carriers whose policy holds a departure at its gate
+	// before a de-icing: see Plan.SetDeIceHold.
+	DeIceHold map[string]bool
 }
 
 // GroundStop holds every departure to an airport from Start to End:
@@ -426,7 +433,7 @@ func (p *Plan) SetCalendar(m *world.Manifest, own Own, day time.Time) {
 // day of the week, and as the day dayN of the world.
 func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState, calendar time.Time, dayN int) {
 	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi, Calendar: calendar,
-		DayN: dayN, NoDefects: p.noDefects, Defects: p.mxPolicies()})
+		DayN: dayN, NoDefects: p.noDefects, Defects: p.mxPolicies(), Climate: p.climate, DeIceHold: p.deIceHolds()})
 	p.mu.Lock()
 	// The lines, the stations and the duties are of the legs that fly on
 	// the day of the week. The new day worked them out, and the plan
@@ -447,7 +454,7 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	// A choice for a defect is of its day: a defect that is still open has
 	// the choice in its own state. The policies stand.
 	p.dayN, p.mxPolicy, p.fix, p.gate = fresh.dayN, fresh.mxPolicy, nil, fresh.gate
-	p.gr, p.dirty, p.noAirports, p.nights = fresh.gr, false, fresh.noAirports, fresh.nights
+	p.gr, p.dirty, p.noAirports, p.nights, p.gateWaits = fresh.gr, false, fresh.noAirports, fresh.nights, fresh.gateWaits
 	p.hand, p.seen, p.stale = fresh.hand, fresh.seen, fresh.stale
 	// The counts of the times that the plan gave up are of the plan from
 	// its first day.

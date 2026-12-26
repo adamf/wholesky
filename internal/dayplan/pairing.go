@@ -522,7 +522,7 @@ func (p *Plan) handOff(dr *dutyRun, f world.Flight, pf *Flight) {
 	case h.Stuck != "" || h.Unstaffed != "":
 		h.In = -1
 	case h.In >= 0:
-		h.In, h.Gate = p.crewIn(h.In, next), pf.GateWait
+		h.In, h.Gate = p.crewIn(h.In, next), pf.GateWait+pf.Bus
 	}
 	for k := dr.start; k < dr.hi; k++ {
 		g := dr.legs[k]

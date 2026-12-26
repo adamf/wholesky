@@ -145,14 +145,21 @@ type ground struct {
 	leaveOut, leaveIn []bool
 	// where is each airport's place, for the nearest airport that is open.
 	where map[string][2]float64
-	// gates is the count of the gates of each carrier at each airport, by
-	// gateKey. after is, for each flight whose aircraft holds a gate when
-	// it has landed, the place of the next leg of its line, and before the
-	// place of the flight for that leg; -1 for each other flight. See
-	// gates.go.
-	gates         map[string]int
+	// gates is the count of the gates of each carrier at each airport by
+	// their size, by gateKey. after is, for each flight whose aircraft
+	// holds a gate when it has landed, the place of the next leg of its
+	// line, and before the place of the flight for that leg; -1 for each
+	// other flight. size is the size of the gate that the aircraft of each
+	// flight needs. See gates.go.
+	gates         map[string]gateCount
 	after, before []int32
+	size          []int8
 }
+
+// roundMin and ceilMin are a time in whole minutes: the nearest, and the
+// next.
+func roundMin(x float64) int { return int(math.Round(x)) }
+func ceilMin(x float64) int  { return int(math.Ceil(x)) }
 
 // nightRule is an airport's night rule and its clock.
 type nightRule struct {
@@ -433,7 +440,7 @@ func (p *Plan) TaxiIn(f world.Flight) int {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	if pf := p.Flights[Key(f)]; pf != nil {
-		in += pf.GateWait
+		in += pf.GateWait + pf.Bus
 	}
 	return in
 }
@@ -535,10 +542,17 @@ func (p *Plan) surface(m *world.Manifest, now int) []world.Flight {
 	for n := 0; !pass(n < maxPasses); n++ {
 		p.surfaceAgain++
 	}
-	p.nights = p.nights[:0]
+	p.nights, p.gateWaits = p.nights[:0], p.gateWaits[:0]
 	for i, f := range m.Flights {
-		if pf := p.Flights[g.keys[i]]; pf != nil && pf.night() {
+		pf := p.Flights[g.keys[i]]
+		if pf == nil {
+			continue
+		}
+		if pf.night() {
 			p.nights = append(p.nights, f)
+		}
+		if !pf.Cancelled && (pf.GateWait > GateAsk || pf.Remote) {
+			p.gateWaits = append(p.gateWaits, f)
 		}
 	}
 	p.dirty = false
@@ -584,15 +598,15 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 	done := make([]bool, len(m.Flights))
 	doneAt := make([]int, len(m.Flights))
 	// ice is the de-icing of each departure, arr the state of each arrival,
-	// arrAt the minute at which it asked for a gate, and holds says its
-	// aircraft is at a gate.
+	// arrAt the minute at which it asked for a gate, and holds the size of
+	// the gate that its aircraft is at, or 0.
 	ice := make([]iceRun, len(m.Flights))
 	for i := range ice {
 		ice[i].from = -1
 	}
 	arr := make([]int8, len(m.Flights))
 	arrAt := make([]int, len(m.Flights))
-	holds := make([]bool, len(m.Flights))
+	holds := make([]int8, len(m.Flights))
 	h := &surfHeap{}
 	push := func(i int) {
 		pf := p.Flights[g.keys[i]]
@@ -657,10 +671,10 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 	// begin again: see the wait for the runway below.
 	var cur surfEvent
 	moved := false
-	// gateAt is the minute at which a flight asks for a gate: its time at
-	// the gate without its wait for one. asked says the flight has asked
-	// in the day as it is flown: it keeps the wait that it has.
-	gateAt := func(f world.Flight, pf *Flight) int { return f.ArrMin + pf.ArrDelay - pf.GateWait }
+	// A flight asks for a gate at its time at the gate without its wait
+	// for one and without the bus from a remote stand (gateAt). asked says
+	// the flight has asked in the day as it is flown: it keeps the wait
+	// that it has.
 	asked := func(f world.Flight, pf *Flight) bool { return now >= 0 && gateAt(f, pf) <= now }
 	// arrive puts the arrival of a flight in the order, when the pass has
 	// worked the departure of the flight. A flight whose aircraft holds no
@@ -671,6 +685,8 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 			return
 		}
 		if asked(f, pf) {
+			// It has its gate, or is at its remote stand, when its wait is
+			// over: the bus comes after that.
 			heap.Push(h, surfEvent{at: gateAt(f, pf) + pf.GateWait, kind: evTake, i: i})
 			return
 		}
@@ -736,6 +752,21 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 	q.init()
 	pads.init()
 	icy := p.icing()
+	// meter is, for each airport, the time from which the runway is free
+	// in the tower's plan for the departures that have asked for a pad:
+	// see deice.go. planned gives a departure that asks for a pad at a
+	// minute its planned take-off time, slot: the first time that the
+	// runway is free after its de-icing and its taxi, behind the
+	// departures that asked for a pad before it. want is the minute at
+	// which it would ask for the runway.
+	meter := map[string]float64{}
+	planned := func(f world.Flight, at int) (want int, slot float64) {
+		padWait := max(0, roundMin(pads.free[f.From]-float64(at)))
+		want = at + padWait + DeIceTime(f.Seats) + g.out[f.From]
+		slot = math.Max(float64(want), math.Max(q.free[f.From], meter[f.From]))
+		meter[f.From] = slot + 60/(g.rate[f.From]*p.rateFactor(f.From, slot))
+		return want, slot
+	}
 	var gates gateRun
 	gates.init()
 	// taxiing is the arrival that waits for a gate, by its aircraft, and
@@ -771,31 +802,35 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 		return 0, false
 	}
 	// settle gives an arrival its wait for a gate, and its gate when it
-	// takes one. The departures that waited for the arrival are put back
+	// takes one: size is the size of that gate, and 0 for none. remote says
+	// that it goes to a remote stand, and bus is the minutes of the bus
+	// from there. The departures that waited for the arrival are put back
 	// in the order.
-	settle := func(i int32, wait int, gate, remote bool) {
+	settle := func(i int32, wait, size int, remote bool, bus int) {
 		f, pf := m.Flights[i], p.Flights[g.keys[i]]
 		if key, ok := onTaxi[i]; ok {
 			delete(taxiing, key)
 			delete(onTaxi, i)
 		}
 		arr[i] = arrIn
-		if gate {
-			gates.used[gateKey(f.Carrier, f.To)]++
-			holds[i] = true
+		if size > 0 {
+			gates.take(gateKey(f.Carrier, f.To), size)
+			holds[i] = int8(size)
 			// A tug takes it off the gate when it has stood GateStand
 			// minutes.
 			heap.Push(h, surfEvent{at: cur.at + GateStand, kind: evFree, i: i})
 		}
-		if wait != pf.GateWait || remote != pf.Remote {
+		if wait != pf.GateWait || remote != pf.Remote || bus != pf.Bus || size != pf.GateSize {
 			note(f)
 			p.tally(pf, -1)
-			pf.ArrDelay += wait - pf.GateWait
-			pf.GateWait, pf.Remote = wait, remote
+			later := wait + bus - pf.GateWait - pf.Bus
+			pf.ArrDelay += later
+			pf.GateWait, pf.Remote, pf.Bus, pf.GateSize = wait, remote, bus, size
 			p.tally(pf, +1)
 			// The wait stays when the pass begins again, as a wait for the
-			// runway does.
-			if again(f, pf) {
+			// runway does. A flight that only has its gate has the time
+			// that it had, and its line is not worked again.
+			if later != 0 && again(f, pf) {
 				moved = true
 			}
 		}
@@ -808,7 +843,7 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 	// aircraft held is free then, and the flight comes to the gates of the
 	// airport where it lands.
 	leave := func(i int32, off int) {
-		if b := g.before[i]; b >= 0 && holds[b] {
+		if b := g.before[i]; b >= 0 && holds[b] != 0 {
 			heap.Push(h, surfEvent{at: off, kind: evFree, i: b})
 		}
 		arrive(i)
@@ -823,45 +858,65 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 		}
 		switch e.kind {
 		case evFree:
-			if !holds[e.i] {
+			if holds[e.i] == 0 {
 				// The aircraft left the gate before the tug came.
 				continue
 			}
 			cur = e
 			group := gateKey(f.Carrier, f.To)
-			holds[e.i] = false
-			gates.used[group]--
+			gates.leave(group, int(holds[e.i]))
+			holds[e.i] = 0
 			// The arrivals that wait take the gates that are free, in the
-			// order that they asked.
-			for gates.used[group] < g.gates[group] && len(gates.queue[group]) > 0 {
-				k := gates.queue[group][0]
-				gates.queue[group] = gates.queue[group][1:]
-				if arr[k] == arrWaits {
-					settle(k, e.at-arrAt[k], true, false)
+			// order that they asked: each takes a gate that it can take,
+			// and one that can take none waits on.
+			waits := gates.queue[group]
+			rest := waits[:0]
+			for _, k := range waits {
+				if arr[k] != arrWaits {
+					continue
 				}
+				size := gates.free(group, g.gates[group], int(g.size[k]))
+				if size == 0 {
+					rest = append(rest, k)
+					continue
+				}
+				settle(k, e.at-arrAt[k], size, false, 0)
 			}
+			gates.queue[group] = rest
 			continue
 		case evRemote:
 			if arr[e.i] == arrWaits {
 				cur = e
-				settle(e.i, MaxGateWait, false, true)
+				settle(e.i, MaxGateWait, 0, true, RemoteStandMin)
 			}
 			continue
 		case evTake:
 			// It has landed, and keeps the wait and the gate that it had.
 			cur = e
-			settle(e.i, pf.GateWait, pf.Divert == "" && !pf.Remote, pf.Remote)
+			size := pf.GateSize
+			switch {
+			case pf.Divert != "" || pf.Remote:
+				size = 0
+			case size == 0:
+				// A state that was saved before a gate had a size.
+				size = int(g.size[e.i])
+			}
+			settle(e.i, pf.GateWait, size, pf.Remote, pf.Bus)
 			continue
 		case evGate:
 			cur = e
 			arrAt[e.i] = e.at
 			group := gateKey(f.Carrier, f.To)
+			size := gates.free(group, g.gates[group], int(g.size[e.i]))
 			switch {
 			case pf.Divert != "":
 				// It lands at another airport, and takes no gate here.
-				settle(e.i, 0, false, false)
-			case gates.used[group] < g.gates[group]:
-				settle(e.i, 0, true, false)
+				settle(e.i, 0, 0, false, 0)
+			case size > 0:
+				settle(e.i, 0, size, false, 0)
+			case pf.GateChoice == GateRemote:
+				// The seat has it go to a remote stand at once.
+				settle(e.i, 0, 0, true, RemoteStandMin)
 			default:
 				arr[e.i] = arrWaits
 				gates.queue[group] = append(gates.queue[group], e.i)
@@ -902,17 +957,51 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 		cur, doneAt[e.i] = e, base
 		if e.kind == evPad {
 			iv := 60 / g.padRate(f.From)
+			if st.kept {
+				// It keeps its de-icing, and the pad is taken for it at the
+				// minute at which its carrier's hold ended.
+				pads.take(f.From, float64(e.at), iv)
+				st.kept, st.again, st.at = false, false, base+pf.DeIce
+				heap.Push(h, surfEvent{at: st.at, kind: evRunway, i: e.i})
+				continue
+			}
 			switch {
 			case st.from < 0 && now >= 0 && base <= now:
 				// It was ready before the present, and keeps the de-icing
-				// that it has. The pad is taken for it.
+				// that it has. The pad is taken for it when it was de-iced.
 				if pf.DeIce > 0 {
-					pads.take(f.From, float64(base), iv)
-					*st = iceRun{from: base, at: base + pf.DeIce, n: pf.DeIced}
+					planned(f, base)
+					if pf.DeIced > 0 && pf.DeIceHold > 0 {
+						// Its carrier held it, and it took its pad when the
+						// hold ended.
+						*st = iceRun{from: base, at: base + pf.DeIceHold, again: true, kept: true, n: pf.DeIced, held: pf.DeIceHold}
+						heap.Push(h, surfEvent{at: st.at, kind: evPad, i: e.i})
+						continue
+					}
+					if pf.DeIced > 0 {
+						pads.take(f.From, float64(base), iv)
+					}
+					*st = iceRun{from: base, at: base + pf.DeIce, n: pf.DeIced, held: pf.DeIceHold}
 					heap.Push(h, surfEvent{at: st.at, kind: evRunway, i: e.i})
 					continue
 				}
 			case iced(icy[f.From], e.at):
+				if st.metered {
+					// Its carrier held it for this de-icing, and it has its
+					// planned time.
+					st.metered = false
+				} else {
+					want, slot := planned(f, e.at)
+					if p.iceHold[f.Carrier] && g.free[f.From]+roundMin(slot-float64(want)) > Holdover {
+						// It would take off after its holdover time, and its
+						// carrier holds it at the gate: see deice.go.
+						until := max(ceilMin(slot)-g.out[f.From]-(Holdover-g.free[f.From])-DeIceTime(f.Seats), e.at+1)
+						st.from, st.at, st.again, st.metered = base, until, true, true
+						st.held += until - e.at
+						heap.Push(h, surfEvent{at: until, kind: evPad, i: e.i})
+						continue
+					}
+				}
 				_, wait := pads.take(f.From, float64(e.at), iv)
 				st.from, st.at, st.again, st.n = base, e.at+wait+DeIceTime(f.Seats), false, st.n+1
 				heap.Push(h, surfEvent{at: st.at, kind: evRunway, i: e.i})
@@ -921,9 +1010,9 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 		}
 		// The flight asks for the runway: at the minute that it is ready,
 		// or at the minute that it is off the pads.
-		deice, times := 0, 0
+		deice, times, held := 0, 0, 0
 		if st.from >= 0 {
-			deice, times = e.at-base, st.n
+			deice, times, held = e.at-base, st.n, st.held
 		}
 		done[e.i] = true
 		want := float64(e.at + g.out[f.From])
@@ -934,7 +1023,7 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 			// It has left its gate, and keeps the wait that it had. The
 			// runway is taken for it. When its landing falls in the hours
 			// of a night rule, it goes to the nearest airport that is open.
-			if land := f.ArrMin + pf.ArrDelay - pf.GateWait - g.in[f.To]; land > now && !g.leaveIn[e.i] {
+			if land := gateAt(f, pf) - g.in[f.To]; land > now && !g.leaveIn[e.i] {
 				if shut, _ := g.closed(f.To, land, false, true); shut {
 					if alt := g.open(f.To, land); alt != "" && alt != pf.Divert {
 						note(f)
@@ -994,10 +1083,10 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 				continue
 			}
 		}
-		if hold != pf.Hold || queue != pf.Queue || deice != pf.DeIce {
+		if hold != pf.Hold || queue != pf.Queue || deice != pf.DeIce || times != pf.DeIced || held != pf.DeIceHold {
 			note(f)
 			p.tally(pf, -1)
-			pf.Hold, pf.Queue, pf.DeIce, pf.DeIced = hold, queue, deice, times
+			pf.Hold, pf.Queue, pf.DeIce, pf.DeIced, pf.DeIceHold = hold, queue, deice, times, held
 			p.tally(pf, +1)
 			// The pass begins again when the new wait puts a flight out of
 			// its order. A wait stays when the pass begins again, so the
@@ -1013,7 +1102,7 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 			}
 		}
 		if !g.leaveIn[e.i] {
-			land := f.ArrMin + pf.ArrDelay - pf.GateWait - g.in[f.To]
+			land := gateAt(f, pf) - g.in[f.To]
 			shut, minutes := g.closed(f.To, land, false, true)
 			switch {
 			case !shut:

@@ -97,6 +97,7 @@ func (p *Plan) Reinstate(m *world.Manifest, f world.Flight, minutes, now, notice
 	pf.CurfewChoice, pf.Curfew, pf.CurfewAt, pf.Divert = "", 0, "", ""
 	pf.Hold, pf.Queue = 0, 0
 	pf.GateWait, pf.Remote, pf.DeIce, pf.DeIced = 0, false, 0, 0
+	pf.DeIceHold, pf.GateSize, pf.GateChoice, pf.Bus = 0, 0, "", 0
 	pf.Own = max(pf.Own, minutes)
 	p.tally(pf, +1)
 	delete(p.released, key)

@@ -211,24 +211,26 @@ func TestAnArrivalWaitsForAGate(t *testing.T) {
 // UA12 leaves 130 minutes late, at 1250, and UA22 leaves 85 minutes late,
 // at 1255. UA31 comes in at 1140 and UA41 at 1230, and both wait. At 1240
 // UA31 has waited 60 minutes: it goes to a remote stand, and its aircraft
-// holds no gate. UA32 leaves 20 minutes after that, at 1300, 60 minutes
-// late. UA41 takes the gate of N1 at 1250, after 20 minutes. Its aircraft
-// needs 30 minutes on the ground, and UA42 leaves at 1320, 10 minutes
-// late.
+// holds no gate. A bus takes 15 minutes from the stand, and its passengers
+// are at the terminal at 1255, 75 minutes late. UA32 leaves 20 minutes
+// after that, at 1315, 75 minutes late. UA41 takes the gate of N1 at 1250,
+// after 20 minutes. Its aircraft needs 30 minutes on the ground, and UA42
+// leaves at 1320, 10 minutes late.
 //
 // The pass does not work UA32 at 1200, when its aircraft waits for a gate:
-// it works it 1 time, at 1300, and does not begin again.
+// it works it 1 time, at 1315, and does not begin again. Until 26 December
+// 2026 a remote stand had no minutes of its own, and UA32 left at 1300.
 func TestTheDeskSendsAnArrivalToARemoteStand(t *testing.T) {
 	m := gateWorld()
 	p := BuildWith(m, testDay, delays(map[string][2]int{"0012": {130, 130}, "0022": {85, 85}}), Options{Calm: true})
 	got := fates(p, m)
-	if a := got["31"]; a.GateWait != 60 || !a.Remote || a.ArrDelay != 60 {
-		t.Errorf("UA31 waits 60 minutes and goes to a remote stand: %+v", a)
+	if a := got["31"]; a.GateWait != 60 || !a.Remote || a.Bus != 15 || a.ArrDelay != 75 || a.GateSize != 0 {
+		t.Errorf("UA31 waits 60 minutes, goes to a remote stand and is 15 minutes on the bus: %+v", a)
 	}
-	if a := got["32"]; a.LateAircraft != 60 || a.DepDelay != 60 || a.ArrDelay != 60 {
-		t.Errorf("UA32 leaves 60 minutes late for its aircraft: %+v", a)
+	if a := got["32"]; a.LateAircraft != 75 || a.DepDelay != 75 || a.ArrDelay != 75 {
+		t.Errorf("UA32 leaves 75 minutes late for its aircraft: %+v", a)
 	}
-	if a := got["41"]; a.GateWait != 20 || a.Remote || a.ArrDelay != 20 {
+	if a := got["41"]; a.GateWait != 20 || a.Remote || a.Bus != 0 || a.ArrDelay != 20 || a.GateSize != GateNarrow {
 		t.Errorf("UA41 waits 20 minutes for the gate of N1: %+v", a)
 	}
 	if a := got["42"]; a.LateAircraft != 10 || a.DepDelay != 10 {
@@ -425,8 +427,8 @@ func TestTheWaitsForAGateStayThroughARestart(t *testing.T) {
 	if err := fresh.Restore(m, st); err != nil {
 		t.Fatal(err)
 	}
-	if a := fates(fresh, m)["31"]; a.GateWait != 60 || !a.Remote || a.ArrDelay != 60 {
-		t.Errorf("the plan put back has UA31 at a remote stand after 60 minutes: %+v", a)
+	if a := fates(fresh, m)["31"]; a.GateWait != 60 || !a.Remote || a.Bus != 15 || a.ArrDelay != 75 {
+		t.Errorf("the plan put back has UA31 at a remote stand after 60 minutes, and 15 on the bus: %+v", a)
 	}
 	if changed := fresh.Surface(m, 0); len(changed) != 0 {
 		t.Errorf("the airports of the plan put back changed %v", changed)
@@ -694,9 +696,12 @@ func crewGateWorld() *world.Manifest {
 // free a gate, and UA11 would then not have waited.
 //
 // When UA82 and UA92 leave at 1335 and 1345, UA11 waits 60 minutes and
-// goes to a remote stand at 1330. Its crew is at N2 at 1410, and UA22
-// waits 145 minutes. The pass does not work UA22 or UA12 while UA11 waits
-// for a gate: it does not begin again.
+// goes to a remote stand at 1330. The bus has its crew at the terminal at
+// 1345. The crew is at N2 at 1425, and UA22 waits 160 minutes. N1 needs
+// 30 minutes on the ground, and UA12 leaves at 1415, 75 minutes late. The
+// desk decides from the landing at 1230, without the wait and the bus: the
+// crew is 85 minutes late. The pass does not work UA22 or UA12 while UA11
+// waits for a gate: it does not begin again.
 func TestTheDeskDecidesAboutALateCrewWithoutItsWaitForAGate(t *testing.T) {
 	m := crewGateWorld()
 	p := BuildWith(m, testDay, delays(map[string][2]int{"0011": {150, 150}, "0082": {110, 110}, "0092": {117, 117}}), Options{Calm: true})
@@ -721,14 +726,14 @@ func TestTheDeskDecidesAboutALateCrewWithoutItsWaitForAGate(t *testing.T) {
 
 	p = BuildWith(m, testDay, delays(map[string][2]int{"0011": {150, 150}, "0082": {165, 165}, "0092": {167, 167}}), Options{Calm: true})
 	got = fates(p, m)
-	if a := got["11"]; a.GateWait != 60 || !a.Remote || a.ArrDelay != 210 {
+	if a := got["11"]; a.GateWait != 60 || !a.Remote || a.Bus != 15 || a.ArrDelay != 225 {
 		t.Errorf("UA11 goes to a remote stand after 60 minutes: %+v", a)
 	}
-	if a := got["22"]; a.LateCrew != 145 || a.DepDelay != 145 || a.Kept != "" || a.Reserve || a.Cancelled {
-		t.Errorf("UA22 waits 145 minutes for its crew: %+v", a)
+	if a := got["22"]; a.LateCrew != 160 || a.DepDelay != 160 || a.Kept != "" || a.Reserve || a.Cancelled {
+		t.Errorf("UA22 waits 160 minutes for its crew: %+v", a)
 	}
-	if a := got["12"]; a.LateAircraft != 60 || a.DepDelay != 60 {
-		t.Errorf("UA12 leaves 60 minutes late for its aircraft: %+v", a)
+	if a := got["12"]; a.LateAircraft != 75 || a.DepDelay != 75 {
+		t.Errorf("UA12 leaves 75 minutes late for its aircraft: %+v", a)
 	}
 	noRestart(t, p)
 	unchanged(t, p, m, -1)
@@ -762,15 +767,17 @@ func TestTheDeskDecidesAboutALateCrewWithoutItsWaitForAGate(t *testing.T) {
 // not changed. UA11 now comes in at 1020, and UA31 at 1200, when UA32
 // leaves: N3 has no time on the ground. UA12 leaves 142 minutes late, at
 // 1302, and UA22 leaves 100 minutes late, at 1310. UA31 waits from 1200,
-// and the desk sends it to a remote stand at 1300. UA32 leaves at that
-// minute, 60 minutes late, and takes off at 1311. UA12 asks for the
-// runway for 1313 and waits 1 minute behind it.
+// and the desk sends it to a remote stand at 1300. The bus takes 15
+// minutes, and UA32 leaves at 1315, 75 minutes late. UA12 asks for the
+// runway for 1313, before UA32, and does not wait.
 //
 // The pass works the departures of a minute before the desk sends an
 // arrival away at that minute. It does not work UA32 at 1300 while UA31
-// waits, and works it when UA31 is at its stand. The first time, the
-// pass begins again: UA32 has a time before the event that it works.
-// Worked again, the day does not change.
+// waits, and works it when UA31 is at its stand, at the time that UA32
+// then has. Until 26 December 2026 a remote stand had no minutes of its
+// own: UA32 then left at 1300, a time before the event that the pass
+// worked, and the pass began again. Worked again, the day does not
+// change.
 func TestTheAirportsWorkALegThatWaitedForAnArrival(t *testing.T) {
 	m := gateWorld()
 	retime(m, "0011", 500, 620)
@@ -780,17 +787,15 @@ func TestTheAirportsWorkALegThatWaitedForAnArrival(t *testing.T) {
 	if a := got["31"]; a.GateWait != 60 || !a.Remote {
 		t.Errorf("UA31 goes to a remote stand after 60 minutes: %+v", a)
 	}
-	if a := got["32"]; a.LateAircraft != 60 || a.DepDelay != 60 || a.Queue != 0 {
-		t.Errorf("UA32 leaves 60 minutes late: %+v", a)
+	if a := got["32"]; a.LateAircraft != 75 || a.DepDelay != 75 || a.Queue != 0 {
+		t.Errorf("UA32 leaves 75 minutes late: %+v", a)
 	}
-	if a := got["12"]; a.DepDelay != 142 || a.Queue != 1 || a.ArrDelay != 143 {
-		t.Errorf("UA12 waits 1 minute for the runway behind UA32: %+v", a)
+	if a := got["12"]; a.DepDelay != 142 || a.Queue != 0 || a.ArrDelay != 142 {
+		t.Errorf("UA12 does not wait for the runway: %+v", a)
 	}
 	if a := got["41"]; a.GateWait != 32 {
 		t.Errorf("UA41 has the gate of N1 at 1302, after 32 minutes: %+v", a)
 	}
-	if again, gaveUp := p.SurfacePasses(); again != 1 || gaveUp != 0 {
-		t.Errorf("the airports began again %d times and gave up %d times, want 1 and 0", again, gaveUp)
-	}
+	noRestart(t, p)
 	unchanged(t, p, m, -1)
 }
