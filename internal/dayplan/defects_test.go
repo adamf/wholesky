@@ -193,11 +193,12 @@ func TestAStationClosesADeferredDefectInTheNight(t *testing.T) {
 		t.Errorf("the day found %+v", found)
 	}
 	// A defect that is closed has no choice, and a seat chooses for an
-	// open one at an airport that is no station: no flight waits.
+	// open one at an airport that is no station, 10 minutes before UA11
+	// leaves: no flight waits.
 	if _, _, err := p.FixDefect(m, "UA", "N1", "N1#-1", true, 0); err == nil {
 		t.Error("a seat chose for a defect that is closed")
 	}
-	if _, _, err := p.FixDefect(m, "UA", "N2", "N2#-1", true, 0); err != nil {
+	if _, _, err := p.FixDefect(m, "UA", "N2", "N2#-1", true, 5*60+50); err != nil {
 		t.Fatal(err)
 	}
 	if a := defectFate(p, m, "0011"); a.Fix != 0 || a.Cancelled {
@@ -932,9 +933,10 @@ func TestAPartThatIsNotAtTheStationCostsADay(t *testing.T) {
 	if p.Of(m.Flights[4]).Cancelled {
 		t.Errorf("UA21 with the oven open: %s", p.Of(m.Flights[4]).Reason)
 	}
-	// A seat chooses to fix it. Miami has no part, and UA21 does not wait.
+	// A seat chooses to fix it, 10 minutes before UA21 leaves. Miami has no
+	// part, and UA21 does not wait.
 	hold := build(away)
-	if _, _, err := hold.FixDefect(m, "UA", "N3", away.ID, true, 0); err != nil {
+	if _, _, err := hold.FixDefect(m, "UA", "N3", away.ID, true, 7*60+50); err != nil {
 		t.Fatal(err)
 	}
 	if a := hold.Of(m.Flights[4]); a.Fix != 0 || a.Cancelled {
