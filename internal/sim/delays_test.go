@@ -815,3 +815,55 @@ func TestTheCompensationOfACancelledFlightByTheNewFlights(t *testing.T) {
 		t.Errorf("the server has D %d and A %d minutes late, want 500 and 120", late[b.d], late[b.a])
 	}
 }
+
+// A party that reaches the end of its trip on the flight that it held is
+// not late. The world of the routings is in Germany at 06:00, and BA0104
+// at 15:00 flies. K is 1 passenger from XAA to XCC: BA0100 at 10:00, and
+// on from XBB on BA0602 at 21:40. BA0400 direct is full.
+//
+// BA cancels BA0100. K goes to XBB on BA0104, which lands at 16:40, and
+// keeps BA0602: its trip ends when it was to end. Regulation 261 owes it
+// no compensation, and the scorecard has its meal of 1,500 cents and no
+// more. Read against the cancelled flight alone, BA0602 lands 660 minutes
+// after BA0100, and K was owed 27,000 cents.
+func TestAPartyThatKeepsItsFlightOnwardIsNotLate(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "Germany")
+	s.clock.Sync(time.Now(), 360, 0)
+	flies(s, by["BA0104"])
+	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
+	w := seatWorld{s}
+	nk := paxWith(t, 1, 0.37, 1)
+	recs := []*pnr.PNR{preDay(nk, "KILO", 1, day, "ota", dead, by["BA0602"]), preDay(nk+1, "FULL", 10, day, "direct", by["BA0400"])}
+	for i, rec := range recs {
+		s.Ledger.Load(priced(ticketed(rec, s.accountingCode("BA"), i+1), 15000))
+	}
+	if err := ba.Store.LoadPNRs(ctx, recs, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ba.RebuildInventory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	s.rev.mu.Lock()
+	s.rev.window = map[string]fill.Result{}
+	for _, f := range s.Flights["BA"] {
+		s.rev.window[legName("BA", f.Number, f.From)] = fill.Result{Seats: f.Seats, Booked: f.Seats, Classes: map[string]int{"Y": f.Seats}}
+	}
+	s.rev.mu.Unlock()
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
+		t.Fatal(err)
+	}
+	r := passEnds(t, ba, dead, 1)
+	wire := strings.ToUpper(day.Format("02Jan"))
+	if got, want := holds(t, ba, recs[0].RecordLocator), "BA0602/"+wire+" HK1 BA0104/"+wire+" HK1"; got != want {
+		t.Fatalf("K holds %q, want %q", got, want)
+	}
+	if m := byLocator(r)[recs[0].RecordLocator]; m.Late != 0 || m.Early != 0 || m.Kind != kindConnection {
+		t.Errorf("K is %+v, want it over a connection of the carrier's own, 0 minutes late", m)
+	}
+	time.Sleep(300 * time.Millisecond)
+	if sc := w.scoreAt("BA", 360); sc.Costs["passenger rights"] != 1500 {
+		t.Errorf("the scorecard owes the passengers %d cents, want the 1500 of the meal of K", sc.Costs["passenger rights"])
+	}
+}

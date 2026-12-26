@@ -98,6 +98,7 @@ func TestADelayThatBreaksAConnection(t *testing.T) {
 		{"and that is not enough", seg("BA", "0600", "XBB", "XCC", "26NOV", "1400", "HK"), 126, 30, true},
 		{"another carrier's flight, made", seg("LH", "0700", "XBB", "XCC", "26NOV", "1400", "HK"), 95, 30, false},
 		{"another carrier's flight, missed", seg("LH", "0700", "XBB", "XCC", "26NOV", "1400", "HK"), 96, 30, true},
+		{"another carrier's flight with the number of the carrier's own", seg("LH", "0600", "XBB", "XCC", "26NOV", "1400", "HK"), 96, 30, true},
 		{"a flight of the next day", seg("BA", "0600", "XBB", "XCC", "27NOV", "1400", "HK"), 400, 0, false},
 		{"a flight from another airport", seg("BA", "0600", "XHB", "XCC", "26NOV", "1400", "HK"), 400, 0, false},
 		{"a flight before the delayed one", seg("BA", "0050", "XBB", "XAA", "26NOV", "0640", "HK"), 400, 0, false},
@@ -153,6 +154,7 @@ func TestAnotherFlightLandsBeforeTheDelayedOne(t *testing.T) {
 		{"no flight", nil, 0, false},
 		{"another carrier's flight at 14:59", []irops.Candidate{leg("LH", "0900", "XAA", day, "1050", "1459")}, 0, true},
 		{"another carrier's flight at 15:00", []irops.Candidate{leg("LH", "0900", "XAA", day, "1050", "1500")}, 0, false},
+		{"another carrier's flight with the number of the carrier's own", []irops.Candidate{leg("LH", "0102", "XAA", day, "1050", "1500")}, 0, false},
 		{"another carrier's flight that lands after midnight", []irops.Candidate{leg("LH", "0900", "XAA", day, "1450", "0010")}, 0, false},
 		{"another carrier's flight with no time", []irops.Candidate{leg("LH", "0900", "XAA", day, "", "")}, 0, false},
 	} {
@@ -211,6 +213,7 @@ func TestTheFlightsThatAPartyIsOffered(t *testing.T) {
 		{"the flight onward is kept", []pnr.Segment{seg("LH", "0902", "XAA", "26NOV", "1010", "1150"), seg("BA", "0600", "XBB", "26NOV", "", "")}, nil, []string{"BA600/XBB/26NOV"}, 0, 0},
 		{"another carrier's flight over midnight", []pnr.Segment{seg("LH", "0950", "XAA", "26NOV", "2300", "0100")}, nil, nil, 800, 0},
 		{"another carrier's flight at 09:00", []pnr.Segment{seg("LH", "0890", "XAA", "26NOV", "0900", "1040")}, nil, nil, -60, 60},
+		{"another carrier's flight with the number of the carrier's own", []pnr.Segment{seg("LH", "0102", "XAA", "26NOV", "0900", "1040")}, nil, nil, -60, 60},
 		{"the flight that came in is kept", []pnr.Segment{seg("BA", "0050", "XDD", "26NOV", "", ""), seg("BA", "0102", "XAA", "26NOV", "", "")}, nil, []string{"BA50/XDD/26NOV"}, 120, 0},
 		{"a segment with no time", []pnr.Segment{seg("LH", "0950", "XAA", "26NOV", "", "")}, nil, nil, 0, 0},
 		{"no flight", nil, nil, nil, 0, 0},
