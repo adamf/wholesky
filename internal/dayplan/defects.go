@@ -373,16 +373,12 @@ func (p *Plan) FixDefect(m *world.Manifest, carrier, tail, id string, fix bool, 
 		return Defect{}, nil, fmt.Errorf("%s has no open defect %s", tail, id)
 	}
 	// A desk decides about a leg 150 minutes before it leaves, with what
-	// the plan has for the day. A choice for a defect that the day finds
-	// later is a choice of the minute at which it is found.
-	at := max(now, 0)
-	if found.Day == p.dayN {
-		at = max(at, found.Minute)
-	}
+	// the plan has for the day: it can choose for a defect that the day
+	// finds later. The work on a defect begins when the defect is found.
 	if p.fix == nil {
 		p.fix = map[string]FixChoice{}
 	}
-	p.fix[found.ID] = FixChoice{Fix: fix, At: at}
+	p.fix[found.ID] = FixChoice{Fix: fix, At: max(now, 0)}
 	d := *found
 	changed := p.rework(m, lk, now)
 	for _, after := range p.maint[lk].Defects {
@@ -549,29 +545,16 @@ func partThere(d *Defect, st *standState, order bool) bool {
 // limited says a defect has a limit on the operation.
 func limited(d Defect) bool { return !d.Item.Limits.None() }
 
-// workOrder puts the open defects of an aircraft in the order in which a
-// station closes them. A defect that is over its repair interval is
-// first, and then one that a seat chose to fix: the aircraft does not
-// leave before these are done. The others are in the carrier's order.
-func workOrder(open []Defect, order string, day int, fix func(Defect) bool) []int {
+// workOrder puts the open defects of an aircraft in the carrier's order:
+// the order in which a station closes them when the stand does not have
+// the hours for all.
+func workOrder(open []Defect, order string) []int {
 	idx := make([]int, len(open))
 	for i := range idx {
 		idx[i] = i
 	}
-	rank := func(d Defect) int {
-		switch {
-		case day > d.Last:
-			return 0
-		case fix(d):
-			return 1
-		}
-		return 2
-	}
 	sort.SliceStable(idx, func(x, y int) bool {
 		a, b := open[idx[x]], open[idx[y]]
-		if ra, rb := rank(a), rank(b); ra != rb {
-			return ra < rb
-		}
 		switch order {
 		case OrderLimits:
 			if limited(a) != limited(b) {
@@ -644,7 +627,7 @@ func (p *Plan) workStand(st *standState, dep, day int, fix func(Defect) bool) (c
 		done[i] = true
 		closed = append(closed, *d)
 	}
-	order := workOrder(st.open, pol.Order, day, fix)
+	order := workOrder(st.open, pol.Order)
 	for _, i := range order {
 		if d := st.open[i]; day > d.Last || fix(d) {
 			work(i)
@@ -956,7 +939,7 @@ func (p *Plan) weatherAt(airport string, minute int) (fog, ice bool, until int) 
 		if i >= len(c.Airports) || c.Airports[i] != airport {
 			continue
 		}
-		if c.Factor <= LowVisibility && !Freezing(c.Kind) {
+		if c.Factor <= LowVisibility {
 			fog, until = true, max(until, c.End)
 		}
 		if Freezing(c.Kind) {
@@ -1005,9 +988,6 @@ func (p *Plan) diversion(from, to string) int {
 		p.div = dv
 	}
 	key := from + "/" + to
-	if to < from {
-		key = to + "/" + from
-	}
 	if v, ok := dv.min[key]; ok {
 		return v
 	}

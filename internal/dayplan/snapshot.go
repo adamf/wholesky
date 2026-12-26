@@ -587,10 +587,7 @@ func (p *Plan) RebuildFrom(m *world.Manifest, own Own, starts map[string]string,
 			state[lk] = c
 		}
 	}
-	// The day of the world is in the state of the aircraft.
-	dayN := p.DayN()
-	for _, c := range state {
-		dayN = max(dayN, c.Day)
-	}
-	p.rebuild(m, own, kept, state, p.calendar(), dayN)
+	// The day of the world is in the state of the aircraft: the plan that
+	// is built takes it from there.
+	p.rebuild(m, own, kept, state, p.calendar(), p.DayN())
 }

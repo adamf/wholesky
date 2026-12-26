@@ -379,9 +379,10 @@ func (p *Plan) nightOf(all map[string][]world.Flight, lk, found string, a *acRun
 	carrier := first.Carrier
 	// The station of the night, the minute of the next day at which the
 	// aircraft leaves, and whether the line is held to the hours.
-	dep, exempt := 0, false
+	dep, exempt := first.DepMin, at == last.To && p.mm != nil && p.mm.exempt[lk]
 	switch {
 	case at != last.To:
+		dep = 0
 		for _, f := range legs {
 			if f.From == at {
 				dep = f.DepMin
@@ -392,11 +393,11 @@ func (p *Plan) nightOf(all map[string][]world.Flight, lk, found string, a *acRun
 			n.Place = at
 		}
 	case p.station(carrier, at):
-		n.Place, dep = at, first.DepMin
+		n.Place = at
 	case p.station(carrier, first.From):
-		n.Place, dep = first.From, first.DepMin
-	case p.mm != nil && p.mm.exempt[lk]:
-		n.Place, dep, exempt = at, first.DepMin, true
+		n.Place = first.From
+	case exempt:
+		n.Place = at
 	}
 	// The open defects of the aircraft, and the minutes of its stand that
 	// the work on defects has taken (defects.go).
@@ -710,10 +711,6 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 	if need.Overdue || fix.Grounded() || need.Tonight != "" {
 		return Routing{}, nil, false
 	}
-	// forDefect says it comes for the defect, and its check can wait: the
-	// night that closes the defect is then good, also when it does not have
-	// the hours of the check.
-	forDefect := fix.Station() && need.Left >= RouteAhead
 	// The stands of an aircraft from the present, on the day as planned.
 	stands := func(t *Tail) []lineStand {
 		var out []lineStand
@@ -819,9 +816,6 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 				// The night must also close the defect that the aircraft
 				// came for, when it came for one.
 				fixed = !fix.Station() || (n.Place != "" && p.defectLeft(n.Open) >= RouteAhead)
-				if forDefect {
-					night = n.Place
-				}
 			case t.with:
 				spare = (n.Check != "" || n.Days < CheckDays) && p.defectLeft(n.Open) >= 1
 				// again says the other aircraft then ends the day 1 day
