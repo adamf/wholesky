@@ -1,0 +1,93 @@
+{
+  "about": "The parties of the passenger airline system and the systems of each, in the order of the staves of plate 1: the 17 systems that pass the passenger and the money, then the 8 that pass the aircraft. A message of messages.json names 2 systems of this file.",
+  "parties": [
+    {
+      "id": "traveller",
+      "name": "Traveller",
+      "systems": [
+        {"id": "pax", "name": "the traveller", "what": "A synthetic traveller of the market model, who compares the offers of each carrier.", "package": ["internal/market", "internal/fill"]}
+      ]
+    },
+    {
+      "id": "agency",
+      "name": "Agency",
+      "systems": [
+        {"id": "agy", "name": "agency", "what": "16 named agencies: 6 online agencies, 3 travel management companies and the agents of 7 regions. An agency is not a node.", "package": ["internal/distribution"]},
+        {"id": "gds", "name": "distribution system", "what": "A jetway gateway with 1 link to the switch. A world runs up to 5.", "package": ["internal/distribution", "jetway:pkg/gateway"]}
+      ]
+    },
+    {
+      "id": "settlement",
+      "name": "Settlement",
+      "systems": [
+        {"id": "bsp", "name": "settlement plan", "what": "The plan that settles what the agents sold.", "package": ["internal/settle", "jetway:pkg/bsp"]},
+        {"id": "clr", "name": "billing between carriers", "what": "The invoices for coupons that 1 carrier flew on the ticket of another.", "package": ["internal/interline", "jetway:pkg/prorate"]}
+      ]
+    },
+    {
+      "id": "commercial",
+      "name": "Carrier, commercial",
+      "systems": [
+        {"id": "sked", "name": "schedule", "what": "The flights of the day, from the compiler or from an SSIM file.", "package": ["cmd/worldc", "jetway:pkg/ssim"]},
+        {"id": "fares", "name": "fares and pricing", "what": "The filing of the carrier and its pricing desk.", "package": ["internal/tariff", "internal/pricing", "jetway:pkg/fare"]},
+        {"id": "inv", "name": "inventory, revenue management", "what": "The seats of each flight, the limits of the classes and the price of the next seat.", "package": ["internal/rm", "internal/revenue", "jetway:pkg/inventory"]},
+        {"id": "res", "name": "reservations", "what": "The carrier's book of record.", "package": ["internal/host", "jetway:pkg/pnr", "jetway:pkg/gateway"]},
+        {"id": "tkt", "name": "ticketing and the accounts", "what": "The tickets, their coupons, and the carrier's book of money.", "package": ["internal/airline", "jetway:pkg/pnr"]}
+      ],
+      "lines": ["Carrier,", "commercial"]
+    },
+    {
+      "id": "airport",
+      "name": "Airport",
+      "systems": [
+        {"id": "dcs", "name": "departure control", "what": "Check-in, seats, boarding, the door and load control.", "package": ["internal/host", "jetway:pkg/dcs"]},
+        {"id": "bags", "name": "sortation of bags", "what": "The bags from the counter to the hold.", "package": ["internal/host", "jetway:pkg/baggage"]},
+        {"id": "field", "name": "gate, pad and runway", "what": "The gates of each carrier, the de-icing pads, the taxi times and the queue for the runway.", "package": ["internal/airport", "internal/dayplan"]},
+        {"id": "arr", "name": "arrival station", "what": "The carrier's station where the flight lands, with its bag office.", "package": ["internal/host", "jetway:pkg/baggage"]}
+      ]
+    },
+    {
+      "id": "state",
+      "name": "The state",
+      "systems": [
+        {"id": "border", "name": "border agency", "what": "It receives the passenger list and the records of each international flight.", "package": ["internal/sim", "jetway:pkg/paxlst", "jetway:pkg/padis"]}
+      ]
+    },
+    {
+      "id": "others",
+      "name": "Other carriers",
+      "systems": [
+        {"id": "ores", "name": "partner's reservations", "what": "A carrier that sells the flight under its code, or that flies another leg of the trip.", "package": ["internal/partners", "internal/host"]},
+        {"id": "odcs", "name": "partner's departure control", "what": "The departure control of the carrier that flies the passenger's next leg.", "package": ["jetway:pkg/iatci"]}
+      ],
+      "lines": ["Other", "carriers"]
+    },
+    {
+      "id": "operations",
+      "name": "Carrier, operations",
+      "systems": [
+        {"id": "occ", "name": "operations control", "what": "The operations desk and the network operations centre.", "package": ["internal/noc", "internal/dayplan", "jetway:pkg/ops"]},
+        {"id": "crew", "name": "crew control", "what": "The roster of named crew members and the reserves.", "package": ["internal/workforce", "jetway:pkg/crew"]},
+        {"id": "mx", "name": "maintenance control", "what": "The routine checks, the spares and the aircraft of a heavy check.", "package": ["internal/dayplan"]},
+        {"id": "dsp", "name": "flight planning and dispatch", "what": "The flight plan that operations file. The dispatch release is pending.", "package": ["internal/host"]}
+      ],
+      "lines": ["Carrier,", "operations"]
+    },
+    {
+      "id": "aircraft",
+      "name": "Aircraft",
+      "systems": [
+        {"id": "dlk", "name": "datalink provider", "what": "A jetway node beside the airlines. It forwards the reports of an aircraft to the airline.", "package": ["internal/sim", "jetway:pkg/acars"]},
+        {"id": "acft", "name": "the aircraft", "what": "An airframe with a tail number, on its line of flights.", "package": ["internal/fleet", "internal/equipment"]}
+      ]
+    },
+    {
+      "id": "atc",
+      "name": "Air traffic",
+      "systems": [
+        {"id": "twr", "name": "towers", "what": "An air navigation service provider, a jetway node on the AFTN.", "package": ["internal/sim", "jetway:pkg/ats", "jetway:pkg/aftn"]},
+        {"id": "flow", "name": "flow management", "what": "The Network Manager in Europe and the command centre in the United States.", "package": ["internal/dayplan", "jetway:pkg/atfm", "jetway:pkg/tfm"]}
+      ]
+    }
+  ]
+}

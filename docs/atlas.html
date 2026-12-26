@@ -1,0 +1,811 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>An atlas of the passenger airline system</title>
+<meta name="description" content="The passenger airline system on 1 sheet, and plates of its messages, its day, its money and its limits, drawn from the data of wholesky and jetway.">
+<style>
+:root{--paper:#fffff8;--ink:#111111;--g1:#55554f;--g2:#8b8b82;--g3:#d2d2c6;--acc:#a00000;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--paper:#151515;--ink:#dddddd;--g1:#a5a59d;--g2:#77776f;--g3:#3b3b37;--acc:#f0705a}}
+html{background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.06rem/1.55 "ET Book","Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;-webkit-text-size-adjust:100%}
+article{max-width:1400px;margin:0 auto;padding:3.2rem 5% 6rem;box-sizing:border-box}
+h1{font-weight:400;font-size:2.7rem;line-height:1.08;margin:.4rem 0 1.4rem;width:55%}
+h2{font-weight:400;font-style:italic;font-size:1.75rem;line-height:1.15;margin:5rem 0 1rem;width:55%;clear:both}
+h2 .no{display:block;font-style:normal;font-size:.95rem;color:var(--g1);font-variant-caps:all-small-caps;letter-spacing:.1em;margin-bottom:.2rem}
+h3{font-weight:400;font-style:italic;font-size:1.2rem;margin:2rem 0 .6rem;width:55%}
+p,ul,ol{width:55%;margin:0 0 1rem;padding:0}
+ul,ol{padding-left:1.2rem;box-sizing:border-box}
+a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--g2);text-underline-offset:.16em}
+code{font:.84em/1 ui-monospace,Menlo,Consolas,monospace}
+.sc{font-variant-caps:all-small-caps;letter-spacing:.06em}
+.kicker{font-variant-caps:all-small-caps;letter-spacing:.1em;color:var(--g1);margin:0}
+.lead{font-size:1.2rem;line-height:1.5}
+nav ol{columns:2;column-gap:2rem;list-style:none;padding:0;font-size:.95rem}
+nav li{break-inside:avoid;margin:0 0 .15rem}
+nav .n{display:inline-block;width:1.6rem;color:var(--g1);font-variant-numeric:tabular-nums}
+.row{display:grid;grid-template-columns:55% 36%;column-gap:9%;align-items:start}
+.row>p,.row>ul,.row>ol,.row>h3,.row>figcaption,.row>table{width:auto}
+aside.mn{font-size:.82rem;line-height:1.42;color:var(--g1);padding-top:.25rem}
+aside.mn p{width:auto;margin:0 0 .7rem}
+figure{margin:2.2rem 0 1.6rem;clear:both;width:100%}
+figure.wide{width:106%;margin-left:-3%}
+figure.col{width:55%;clear:none}
+figure .scroll{overflow-x:auto;overflow-y:hidden;max-width:100%}
+figure svg{display:block;width:100%;height:auto}
+figcaption{font-size:.86rem;line-height:1.42;color:var(--g1)}
+figure .row{margin-top:.8rem}
+table{border-collapse:collapse;font-size:.86rem;line-height:1.35;font-variant-numeric:tabular-nums lining-nums}
+th{font-weight:400;font-style:italic;text-align:left;color:var(--g1);vertical-align:bottom;padding:.2rem .9rem .3rem 0;border-bottom:1px solid var(--g2)}
+td{vertical-align:top;padding:.28rem .9rem .28rem 0;border-bottom:1px solid var(--g3)}
+td.r,th.r{text-align:right}
+footer{margin-top:5rem;font-size:.86rem;color:var(--g1)}
+svg text{font-family:"ET Book","Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;fill:var(--ink);font-size:12px}
+@media (max-width:900px){
+h1,h2,h3,p,ul,ol,figcaption,figure.col{width:100%}
+h1{font-size:2rem}h2{font-size:1.45rem;margin-top:3.5rem}
+.row{display:block}
+figure.wide{width:100%;margin-left:0}
+aside.mn{margin:0 0 1rem 1.1rem;padding-top:0}
+figure aside.mn{margin-top:.7rem}
+nav ol{columns:1}
+}
+svg .ts{font-size:10.4px}
+svg .tb{font-size:13px}
+svg .tt{font-size:17px}
+svg .tg{fill:var(--g1)}
+svg .tg2{fill:var(--g2)}
+svg .ta{fill:var(--acc)}
+svg .ti{font-style:italic}
+svg .sc{font-variant-caps:all-small-caps;letter-spacing:.06em;font-size:1.06em}
+svg .num{font-variant-numeric:tabular-nums lining-nums}
+svg .halo{paint-order:stroke;stroke:var(--paper);stroke-width:3.4px;stroke-linejoin:round}
+svg .l{stroke:var(--ink);stroke-width:.8;fill:none}
+svg .lb{stroke:var(--ink);stroke-width:1.3;fill:none}
+svg .lg{stroke:var(--g2);stroke-width:.8;fill:none}
+svg .lh{stroke:var(--g3);stroke-width:.6;fill:none}
+svg .la{stroke:var(--acc);stroke-width:1;fill:none}
+svg .lA{stroke:var(--acc);stroke-width:2.6;fill:none}
+svg .dash{stroke-dasharray:3 2.4}
+svg .hit{stroke:transparent;stroke-width:9;fill:none}
+svg .d{fill:var(--ink)}
+svg .dg{fill:var(--g2)}
+svg .dh{fill:var(--g3)}
+svg .da{fill:var(--acc)}
+svg .dp{fill:var(--paper)}
+svg .band{fill:var(--g3)}
+svg .band2{fill:var(--g2)}
+</style>
+</head>
+<body>
+<article>
+<header>
+<p class="kicker"><a href="./">wholesky</a></p>
+<h1>An atlas of the passenger airline system</h1>
+<p class="lead">This atlas draws the passenger airline system as <a href="index.html">wholesky</a> and jetway model it: the parties, the messages between them, and what a day costs. A generator draws each plate from data files of the repository, and the margin gives the source of each number. The passengers, the fares and the aircraft types of the world are synthetic. The hosted demos are off, and no plate reads a running world.</p>
+</header>
+<nav>
+<ol>
+<li><span class="n">1</span><a href="#whole-system">The whole system on 1 sheet</a></li>
+</ol>
+</nav>
+<section id="whole-system">
+<h2><span class="no">Plate 1</span>The whole system on 1 sheet</h2>
+<div class="row">
+<p>A flight is sold for 63 days, made ready for 3 hours, flown, and settled after midnight. The sheet has those 4 parts from left to right, each on its own scale of time. The 25 staves are the systems of 10 parties. The upper 17 pass the passenger and the money, and the lower 8 pass the aircraft.</p>
+<aside class="mn">
+<p>The booking window of the world has 63 days in 16 time frames. They are those of the Passenger Origin Destination Simulator. <a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#what-the-desk-shows">revenue-management.md</a></p>
+</aside>
+</div>
+<figure class="wide">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 865" role="img" aria-label="The passenger airline system on 1 sheet. Time runs across, from the booking window to the settlement. Each stave is a system of a party. Each vertical mark is a message from its sender to its receiver." style="min-width:1240px">
+<line x1="2" y1="46" x2="22" y2="46" class="l"/>
+<circle cx="2" cy="46" r="2" class="d"/>
+<path d="M22 46 l-5.5 -2.4 v4.8z" class="d"/>
+<text x="29" y="49.2" class="ts tg">a message on the wire, from sender to receiver</text>
+<line x1="2" y1="61" x2="22" y2="61" class="lg"/>
+<circle cx="2" cy="61" r="2" class="dg"/>
+<path d="M22 61 l-5.5 -2.4 v4.8z" class="dg"/>
+<text x="29" y="64.2" class="ts tg">a file, an act or an event that crosses no socket</text>
+<line x1="2" y1="76" x2="22" y2="76" class="l dash"/>
+<text x="29" y="79.2" class="ts tg">not on the main branch on 26 December 2026</text>
+<text x="298" y="60" class="tg"><tspan class="sc">THE BOOKING WINDOW</tspan><tspan class="ts ti" dx="7">days before departure</tspan></text>
+<text x="680" y="60" class="tg"><tspan class="sc">THE DAY</tspan><tspan class="ts ti" dx="7">minutes before departure</tspan></text>
+<text x="1140" y="60" class="ta"><tspan class="sc">THE FLIGHT</tspan></text>
+<text x="1346" y="60" class="tg"><tspan class="sc">AFTER</tspan></text>
+<line x1="298" y1="82" x2="658" y2="82" class="lg"/>
+<line x1="298" y1="82" x2="298" y2="86" class="lg"/>
+<text x="298" y="77" class="ts tg num" text-anchor="middle">63</text>
+<line x1="322" y1="82" x2="322" y2="86" class="lg"/>
+<text x="322" y="77" class="ts tg num" text-anchor="middle">56</text>
+<line x1="346" y1="82" x2="346" y2="86" class="lg"/>
+<text x="346" y="77" class="ts tg num" text-anchor="middle">49</text>
+<line x1="370" y1="82" x2="370" y2="86" class="lg"/>
+<text x="370" y="77" class="ts tg num" text-anchor="middle">42</text>
+<line x1="394" y1="82" x2="394" y2="86" class="lg"/>
+<text x="394" y="77" class="ts tg num" text-anchor="middle">35</text>
+<line x1="418" y1="82" x2="418" y2="86" class="lg"/>
+<text x="418" y="77" class="ts tg num" text-anchor="middle">30</text>
+<line x1="442" y1="82" x2="442" y2="86" class="lg"/>
+<text x="442" y="77" class="ts tg num" text-anchor="middle">24</text>
+<line x1="466" y1="82" x2="466" y2="86" class="lg"/>
+<text x="466" y="77" class="ts tg num" text-anchor="middle">21</text>
+<line x1="490" y1="82" x2="490" y2="86" class="lg"/>
+<text x="490" y="77" class="ts tg num" text-anchor="middle">17</text>
+<line x1="514" y1="82" x2="514" y2="86" class="lg"/>
+<text x="514" y="77" class="ts tg num" text-anchor="middle">14</text>
+<line x1="538" y1="82" x2="538" y2="86" class="lg"/>
+<text x="538" y="77" class="ts tg num" text-anchor="middle">10</text>
+<line x1="562" y1="82" x2="562" y2="86" class="lg"/>
+<text x="562" y="77" class="ts tg num" text-anchor="middle">7</text>
+<line x1="586" y1="82" x2="586" y2="86" class="lg"/>
+<text x="586" y="77" class="ts tg num" text-anchor="middle">5</text>
+<line x1="610" y1="82" x2="610" y2="86" class="lg"/>
+<text x="610" y="77" class="ts tg num" text-anchor="middle">3</text>
+<line x1="634" y1="82" x2="634" y2="86" class="lg"/>
+<text x="634" y="77" class="ts tg num" text-anchor="middle">1</text>
+<line x1="658" y1="82" x2="658" y2="86" class="lg"/>
+<text x="658" y="77" class="ts tg num" text-anchor="middle">0</text>
+<line x1="680" y1="82" x2="1140" y2="82" class="lg"/>
+<line x1="680" y1="82" x2="680" y2="86" class="lg"/>
+<text x="680" y="77" class="ts tg num" text-anchor="start">T−180</text>
+<line x1="727.5" y1="82" x2="727.5" y2="86" class="lg"/>
+<text x="727.5" y="77" class="ts tg num" text-anchor="middle">150</text>
+<line x1="775" y1="82" x2="775" y2="86" class="lg"/>
+<text x="775" y="77" class="ts tg num" text-anchor="middle">120</text>
+<line x1="822.5" y1="82" x2="822.5" y2="86" class="lg"/>
+<text x="822.5" y="77" class="ts tg num" text-anchor="middle">90</text>
+<line x1="870" y1="82" x2="870" y2="86" class="lg"/>
+<text x="870" y="77" class="ts tg num" text-anchor="middle">60</text>
+<line x1="915" y1="82" x2="915" y2="86" class="lg"/>
+<text x="915" y="77" class="ts tg num" text-anchor="middle">50</text>
+<line x1="960" y1="82" x2="960" y2="86" class="lg"/>
+<text x="960" y="77" class="ts tg num" text-anchor="middle">40</text>
+<line x1="1005" y1="82" x2="1005" y2="86" class="lg"/>
+<text x="1005" y="77" class="ts tg num" text-anchor="middle">30</text>
+<line x1="1050" y1="82" x2="1050" y2="86" class="lg"/>
+<text x="1050" y="77" class="ts tg num" text-anchor="middle">20</text>
+<line x1="1095" y1="82" x2="1095" y2="86" class="lg"/>
+<text x="1095" y="77" class="ts tg num" text-anchor="middle">10</text>
+<line x1="1140" y1="79" x2="1140" y2="86" class="la"/>
+<text x="1140" y="77" class="ts ta num" text-anchor="middle">T−0</text>
+<line x1="1140" y1="82" x2="1328" y2="82" class="la"/>
+<line x1="1184" y1="82" x2="1184" y2="86" class="la"/>
+<line x1="1290" y1="82" x2="1290" y2="86" class="la"/>
+<line x1="1328" y1="82" x2="1328" y2="86" class="la"/>
+<line x1="1346" y1="82" x2="1494" y2="82" class="lg"/>
+<line x1="1384" y1="82" x2="1384" y2="86" class="lg"/>
+<text x="1384" y="77" class="ts tg" text-anchor="middle">midnight</text>
+<line x1="1436" y1="82" x2="1436" y2="86" class="lg"/>
+<text x="1436" y="77" class="ts tg" text-anchor="middle">days after</text>
+<g>
+<title>the traveller. A synthetic traveller of the market model, who compares the offers of each carrier.</title>
+<line x1="292" y1="104" x2="1494" y2="104" class="lh"/>
+<text x="116" y="108">the traveller</text>
+</g>
+<g>
+<title>agency. 16 named agencies: 6 online agencies, 3 travel management companies and the agents of 7 regions. An agency is not a node.</title>
+<line x1="292" y1="135" x2="1494" y2="135" class="lh"/>
+<text x="116" y="139">agency</text>
+</g>
+<g>
+<title>distribution system. A jetway gateway with 1 link to the switch. A world runs up to 5.</title>
+<line x1="292" y1="159" x2="1494" y2="159" class="lh"/>
+<text x="116" y="163">distribution system</text>
+</g>
+<g>
+<title>settlement plan. The plan that settles what the agents sold.</title>
+<line x1="292" y1="190" x2="1494" y2="190" class="lh"/>
+<text x="116" y="194">settlement plan</text>
+</g>
+<g>
+<title>billing between carriers. The invoices for coupons that 1 carrier flew on the ticket of another.</title>
+<line x1="292" y1="214" x2="1494" y2="214" class="lh"/>
+<text x="116" y="218">billing between carriers</text>
+</g>
+<g>
+<title>schedule. The flights of the day, from the compiler or from an SSIM file.</title>
+<line x1="292" y1="245" x2="1494" y2="245" class="lh"/>
+<text x="116" y="249">schedule</text>
+</g>
+<g>
+<title>fares and pricing. The filing of the carrier and its pricing desk.</title>
+<line x1="292" y1="269" x2="1494" y2="269" class="lh"/>
+<text x="116" y="273">fares and pricing</text>
+</g>
+<g>
+<title>inventory, revenue management. The seats of each flight, the limits of the classes and the price of the next seat.</title>
+<line x1="292" y1="293" x2="1494" y2="293" class="lh"/>
+<text x="116" y="297">inventory, revenue management</text>
+</g>
+<g>
+<title>reservations. The carrier&#x27;s book of record.</title>
+<line x1="292" y1="317" x2="1494" y2="317" class="lh"/>
+<text x="116" y="321">reservations</text>
+</g>
+<g>
+<title>ticketing and the accounts. The tickets, their coupons, and the carrier&#x27;s book of money.</title>
+<line x1="292" y1="341" x2="1494" y2="341" class="lh"/>
+<text x="116" y="345">ticketing and the accounts</text>
+</g>
+<g>
+<title>departure control. Check-in, seats, boarding, the door and load control.</title>
+<line x1="292" y1="372" x2="1494" y2="372" class="lh"/>
+<text x="116" y="376">departure control</text>
+</g>
+<g>
+<title>sortation of bags. The bags from the counter to the hold.</title>
+<line x1="292" y1="396" x2="1494" y2="396" class="lh"/>
+<text x="116" y="400">sortation of bags</text>
+</g>
+<g>
+<title>gate, pad and runway. The gates of each carrier, the de-icing pads, the taxi times and the queue for the runway.</title>
+<line x1="292" y1="420" x2="1494" y2="420" class="lh"/>
+<text x="116" y="424">gate, pad and runway</text>
+</g>
+<g>
+<title>arrival station. The carrier&#x27;s station where the flight lands, with its bag office.</title>
+<line x1="292" y1="444" x2="1494" y2="444" class="lh"/>
+<text x="116" y="448">arrival station</text>
+</g>
+<g>
+<title>border agency. It receives the passenger list and the records of each international flight.</title>
+<line x1="292" y1="475" x2="1494" y2="475" class="lh"/>
+<text x="116" y="479">border agency</text>
+</g>
+<g>
+<title>partner&#x27;s reservations. A carrier that sells the flight under its code, or that flies another leg of the trip.</title>
+<line x1="292" y1="506" x2="1494" y2="506" class="lh"/>
+<text x="116" y="510">partner&#x27;s reservations</text>
+</g>
+<g>
+<title>partner&#x27;s departure control. The departure control of the carrier that flies the passenger&#x27;s next leg.</title>
+<line x1="292" y1="530" x2="1494" y2="530" class="lh"/>
+<text x="116" y="534">partner&#x27;s departure control</text>
+</g>
+<g>
+<title>operations control. The operations desk and the network operations centre.</title>
+<line x1="292" y1="561" x2="1494" y2="561" class="lh"/>
+<text x="116" y="565">operations control</text>
+</g>
+<g>
+<title>crew control. The roster of named crew members and the reserves.</title>
+<line x1="292" y1="585" x2="1494" y2="585" class="lh"/>
+<text x="116" y="589">crew control</text>
+</g>
+<g>
+<title>maintenance control. The routine checks, the spares and the aircraft of a heavy check.</title>
+<line x1="292" y1="609" x2="1494" y2="609" class="lh"/>
+<text x="116" y="613">maintenance control</text>
+</g>
+<g>
+<title>flight planning and dispatch. The flight plan that operations file. The dispatch release is pending.</title>
+<line x1="292" y1="633" x2="1494" y2="633" class="lh"/>
+<text x="116" y="637">flight planning and dispatch</text>
+</g>
+<g>
+<title>datalink provider. A jetway node beside the airlines. It forwards the reports of an aircraft to the airline.</title>
+<line x1="292" y1="664" x2="1494" y2="664" class="lh"/>
+<text x="116" y="668">datalink provider</text>
+</g>
+<g>
+<title>the aircraft. An airframe with a tail number, on its line of flights.</title>
+<line x1="292" y1="688" x2="1494" y2="688" class="lh"/>
+<text x="116" y="692">the aircraft</text>
+</g>
+<g>
+<title>towers. An air navigation service provider, a jetway node on the AFTN.</title>
+<line x1="292" y1="719" x2="1494" y2="719" class="lh"/>
+<text x="116" y="723">towers</text>
+</g>
+<g>
+<title>flow management. The Network Manager in Europe and the command centre in the United States.</title>
+<line x1="292" y1="743" x2="1494" y2="743" class="lh"/>
+<text x="116" y="747">flow management</text>
+</g>
+<text x="0" y="108" class="tg"><tspan class="sc">TRAVELLER</tspan></text>
+<text x="0" y="139" class="tg"><tspan class="sc">AGENCY</tspan></text>
+<text x="0" y="194" class="tg"><tspan class="sc">SETTLEMENT</tspan></text>
+<text x="0" y="249" class="tg"><tspan class="sc">CARRIER</tspan>,</text>
+<text x="0" y="273" class="tg"><tspan class="sc">COMMERCIAL</tspan></text>
+<text x="0" y="376" class="tg"><tspan class="sc">AIRPORT</tspan></text>
+<text x="0" y="479" class="tg"><tspan class="sc">THE</tspan> <tspan class="sc">STATE</tspan></text>
+<text x="0" y="510" class="tg"><tspan class="sc">OTHER</tspan></text>
+<text x="0" y="534" class="tg"><tspan class="sc">CARRIERS</tspan></text>
+<text x="0" y="565" class="tg"><tspan class="sc">CARRIER</tspan>,</text>
+<text x="0" y="589" class="tg"><tspan class="sc">OPERATIONS</tspan></text>
+<text x="0" y="668" class="tg"><tspan class="sc">AIRCRAFT</tspan></text>
+<text x="0" y="723" class="tg"><tspan class="sc">AIR</tspan> <tspan class="sc">TRAFFIC</tspan></text>
+<line x1="1140" y1="688" x2="1328" y2="688" class="la"/>
+<line x1="1184" y1="688" x2="1290" y2="688" class="lA"/>
+<g>
+<title>the limits of the classes are set, 63 days before departure. EMSRb sets the limit of each class at the start of each of the 16 time frames: 63, 56, 49, 42, 35, 30, 24, 21, 17, 14, 10, 7, 5, 3, 1 and 0 days before departure.</title>
+<line x1="298" y1="289" x2="298" y2="297" class="lb"/>
+<line x1="322" y1="289" x2="322" y2="297" class="lb"/>
+<line x1="346" y1="289" x2="346" y2="297" class="lb"/>
+<line x1="370" y1="289" x2="370" y2="297" class="lb"/>
+<line x1="394" y1="289" x2="394" y2="297" class="lb"/>
+<line x1="418" y1="289" x2="418" y2="297" class="lb"/>
+<line x1="442" y1="289" x2="442" y2="297" class="lb"/>
+<line x1="466" y1="289" x2="466" y2="297" class="lb"/>
+<line x1="490" y1="289" x2="490" y2="297" class="lb"/>
+<line x1="514" y1="289" x2="514" y2="297" class="lb"/>
+<line x1="538" y1="289" x2="538" y2="297" class="lb"/>
+<line x1="562" y1="289" x2="562" y2="297" class="lb"/>
+<line x1="586" y1="289" x2="586" y2="297" class="lb"/>
+<line x1="610" y1="289" x2="610" y2="297" class="lb"/>
+<line x1="634" y1="289" x2="634" y2="297" class="lb"/>
+<line x1="658" y1="289" x2="658" y2="297" class="lb"/>
+<line x1="298" y1="287" x2="298" y2="299" class="hit"/>
+<text x="302.5" y="308" class="tg halo">limits set at each time frame</text>
+</g>
+<g>
+<title>check-in waves, 150 minutes before departure. Check-in accepts passengers 150, 120, 90, 60 and 46 minutes before departure, after the list at 180.</title>
+<line x1="727.5" y1="368" x2="727.5" y2="376" class="lb"/>
+<line x1="775" y1="368" x2="775" y2="376" class="lb"/>
+<line x1="822.5" y1="368" x2="822.5" y2="376" class="lb"/>
+<line x1="870" y1="368" x2="870" y2="376" class="lb"/>
+<line x1="933" y1="368" x2="933" y2="376" class="lb"/>
+<line x1="727.5" y1="366" x2="727.5" y2="378" class="hit"/>
+</g>
+<g>
+<title>the crew reports, 60 minutes before departure. A crew reports 60 minutes before its first leg. The roster checks each duty again with the delays of the day.</title>
+<line x1="870" y1="581" x2="870" y2="589" class="lb"/>
+<line x1="870" y1="579" x2="870" y2="591" class="hit"/>
+<text x="874.5" y="577" class="tg halo">the crew reports</text>
+</g>
+<g>
+<title>check-in closes, 45 minutes before departure. Check-in closes 45 minutes before departure, and the passengers who wait for a seat get the seats that are free.</title>
+<line x1="937.5" y1="368" x2="937.5" y2="376" class="lb"/>
+<line x1="937.5" y1="366" x2="937.5" y2="378" class="hit"/>
+<text x="942" y="387" class="tg halo">check-in closes</text>
+</g>
+<g>
+<title>boarding, 30 minutes before departure. Boarding runs from 30 minutes before departure, in 3 waves at 30, 20 and 14.</title>
+<line x1="1005" y1="368" x2="1005" y2="376" class="lb"/>
+<line x1="1050" y1="368" x2="1050" y2="376" class="lb"/>
+<line x1="1077" y1="368" x2="1077" y2="376" class="lb"/>
+<line x1="1005" y1="366" x2="1005" y2="378" class="hit"/>
+<text x="1009.5" y="364" class="tg halo">boarding</text>
+</g>
+<g>
+<title>the door closes, 10 minutes before departure. The door closes 10 minutes before departure. A bag with no passenger holds the door until sortation pulls it.</title>
+<line x1="1095" y1="368" x2="1095" y2="376" class="lb"/>
+<line x1="1095" y1="366" x2="1095" y2="378" class="hit"/>
+<text x="1095" y="97" class="ts tg ti" text-anchor="middle">the door closes</text>
+</g>
+<g>
+<title>taxi, and the queue for the runway, when the aircraft leaves the gate. The airport&#x27;s own mean taxi time, then a queue at the rate of the runway&#x27;s busiest scheduled hour.</title>
+<line x1="1140" y1="420" x2="1184" y2="420" class="lb"/>
+<line x1="1140" y1="416" x2="1140" y2="424" class="lb"/>
+<line x1="1184" y1="416" x2="1184" y2="424" class="lb"/>
+<line x1="1140" y1="414" x2="1140" y2="426" class="hit"/>
+<text x="1144.5" y="412" class="tg halo">pad, taxi, queue</text>
+</g>
+<g>
+<title>a gate, or a wait for one, when the aircraft is at the gate. An arrival takes a free gate of its carrier, and waits on the taxiway when none is free.</title>
+<line x1="1328" y1="416" x2="1328" y2="424" class="lb"/>
+<line x1="1328" y1="414" x2="1328" y2="426" class="hit"/>
+<text x="1332.5" y="412" class="tg halo">gate</text>
+</g>
+<g>
+<title>the routine check, at midnight. An aircraft flies 4 days between 2 checks. A check needs 6 hours on the ground at a maintenance station of its carrier.</title>
+<line x1="1384" y1="605" x2="1384" y2="613" class="lb"/>
+<line x1="1384" y1="603" x2="1384" y2="615" class="hit"/>
+<text x="1388.5" y="601" class="tg halo">routine check, 6 h</text>
+</g>
+<g>
+<title>a defect is deferred, after the arrival. A defect of an item of the minimum equipment list is deferred. The aircraft flies with the limit of the item until a station closes the defect. This entry is not on the main branch.</title>
+<line x1="1346" y1="605" x2="1346" y2="613" class="lb dash"/>
+<line x1="1346" y1="603" x2="1346" y2="615" class="hit"/>
+<text x="1350.5" y="624" class="tg halo">defect deferred</text>
+</g>
+<g>
+<title>schedule file: schedule to inventory, revenue management, 63 days before departure. The day&#x27;s schedule as an SSIM chapter 7 file. A carrier&#x27;s own schedule file is a source of the flights. Standard: IATA SSIM chapter 7, to the layout that 2 open-source parsers share. Code: jetway pkg/ssim, cmd/worldc.</title>
+<line x1="298" y1="245" x2="298" y2="288" class="lg"/>
+<line x1="298" y1="245" x2="298" y2="293" class="hit"/>
+<circle cx="298" cy="245" r="2.1" class="dg"/>
+<path d="M298 293 l-2.4 -5.5 h4.8z" class="dg"/>
+<text x="302.5" y="261" class="tg halo">schedule file</text>
+</g>
+<g>
+<title>fares filed: fares and pricing to distribution system, 30 days before departure. Each carrier files fares 4 times a day. Each filed fare goes to every machine of the world as an event. Standard: A synthetic tariff. An ATPCO filing is licensed and is not reproduced. Code: internal/pricing, internal/tariff, jetway pkg/fare.</title>
+<line x1="418" y1="269" x2="418" y2="164" class="lg"/>
+<line x1="418" y1="269" x2="418" y2="159" class="hit"/>
+<circle cx="418" cy="269" r="2.1" class="dg"/>
+<path d="M418 159 l-2.4 5.5 h4.8z" class="dg"/>
+<text x="413.5" y="175" class="tg halo" text-anchor="end">fares, 4 filings a day</text>
+</g>
+<g>
+<title>AVS: inventory, revenue management to distribution system and partner&#x27;s reservations, 24 days before departure. The availability of each flight, to the distribution systems and the interline partners. A carrier sends it again each 30 s, and at each change. Wire format: Type B. Standard: AVS, as a profile for each link. Code: jetway pkg/avs, jetway pkg/avail.</title>
+<line x1="442" y1="293" x2="442" y2="164" class="l"/>
+<line x1="442" y1="293" x2="442" y2="159" class="hit"/>
+<circle cx="442" cy="293" r="2.1" class="d"/>
+<path d="M442 159 l-2.4 5.5 h4.8z" class="d"/>
+<text x="437.5" y="285" class=" halo" text-anchor="end"><tspan class="sc">AVS</tspan> each 30 s</text>
+</g>
+<g>
+<title>the offers: the traveller to agency, 21 days before departure. A traveller compares each carrier&#x27;s nonstop flights and connections, and takes the offer that costs least. Code: internal/market.</title>
+<line x1="474" y1="104" x2="474" y2="130" class="lg"/>
+<line x1="474" y1="104" x2="474" y2="135" class="hit"/>
+<circle cx="474" cy="104" r="2.1" class="dg"/>
+<path d="M474 135 l-2.4 -5.5 h4.8z" class="dg"/>
+<text x="478.5" y="120" class="tg halo">shops</text>
+</g>
+<g>
+<title>the booking: agency to distribution system, 21 days before departure. An agency books through its distribution system. An agency is not a node. Code: internal/distribution.</title>
+<line x1="474" y1="135" x2="474" y2="154" class="lg"/>
+<line x1="474" y1="135" x2="474" y2="159" class="hit"/>
+<circle cx="474" cy="135" r="2.1" class="dg"/>
+<path d="M474 159 l-2.4 -5.5 h4.8z" class="dg"/>
+<text x="478.5" y="151" class="tg halo">books</text>
+</g>
+<g>
+<title>sell: distribution system to reservations, 21 days before departure. The sell and its answer. The carrier&#x27;s inventory decides it for every channel. Wire format: Type B or EDIFACT. Standard: AIRIMP over Type B, or PAOREQ and PAORES of PADIS over EDIFACT. Code: jetway pkg/airimp, jetway pkg/padis, jetway pkg/gateway.</title>
+<line x1="474" y1="159" x2="474" y2="312" class="l"/>
+<line x1="474" y1="159" x2="474" y2="317" class="hit"/>
+<circle cx="474" cy="159" r="2.1" class="d"/>
+<path d="M474 317 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="478.5" y="175" class=" halo">sell</text>
+</g>
+<g>
+<title>NDC order: agency to reservations, 14 days before departure. 3 of the 16 agencies also book over a direct connection to a carrier. Wire format: NDC XML. Standard: IATA NDC order messages. Code: jetway pkg/ndc.</title>
+<line x1="522" y1="135" x2="522" y2="312" class="l"/>
+<line x1="522" y1="135" x2="522" y2="317" class="hit"/>
+<circle cx="522" cy="135" r="2.1" class="d"/>
+<path d="M522 317 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="526.5" y="151" class=" halo"><tspan class="sc">NDC</tspan> order</text>
+</g>
+<g>
+<title>direct sale: the traveller to reservations, 5 days before departure. A sale on the carrier&#x27;s own site is made on the carrier&#x27;s own node. In the filled test world of the United States 53 % of tickets are direct. Code: internal/host.</title>
+<line x1="594" y1="104" x2="594" y2="312" class="lg"/>
+<line x1="594" y1="104" x2="594" y2="317" class="hit"/>
+<circle cx="594" cy="104" r="2.1" class="dg"/>
+<path d="M594 317 l-2.4 -5.5 h4.8z" class="dg"/>
+<text x="589.5" y="120" class="tg halo" text-anchor="end">direct sale</text>
+</g>
+<g>
+<title>TKNE: distribution system to ticketing and the accounts, 17 days before departure. The ticket number of a booking that an agent ticketed, to a carrier on teletype, as the element SSR TKNE. Wire format: Type B. Standard: AIRIMP over Type B. Code: jetway pkg/airimp, jetway pkg/pnr.</title>
+<line x1="504" y1="159" x2="504" y2="336" class="l"/>
+<line x1="504" y1="159" x2="504" y2="341" class="hit"/>
+<circle cx="504" cy="159" r="2.1" class="d"/>
+<path d="M504 341 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="499.5" y="333" class=" halo" text-anchor="end">ticket, <tspan class="sc">TKNE</tspan></text>
+</g>
+<g>
+<title>interline sell: reservations to partner&#x27;s reservations, 10 days before departure. The marketing carrier of a codeshare forwards each sale to the carrier that flies it. A trip over 2 carriers is sold the same way. Wire format: Type B or EDIFACT. Standard: AIRIMP over Type B, or PADIS over EDIFACT. Code: jetway pkg/airimp, jetway pkg/padis.</title>
+<line x1="546" y1="317" x2="546" y2="501" class="l"/>
+<line x1="546" y1="317" x2="546" y2="506" class="hit"/>
+<circle cx="546" cy="317" r="2.1" class="d"/>
+<path d="M546 506 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="550.5" y="333" class=" halo">interline sell</text>
+</g>
+<g>
+<title>cancellation: the traveller to reservations, 3 days before departure. A booking is cancelled before the day with a probability that the rules of the fare and the days set. The probability is twice as high from 7 days before departure. Code: internal/fill.</title>
+<line x1="618" y1="104" x2="618" y2="312" class="lg"/>
+<line x1="618" y1="104" x2="618" y2="317" class="hit"/>
+<circle cx="618" cy="104" r="2.1" class="dg"/>
+<path d="M618 317 l-2.4 -5.5 h4.8z" class="dg"/>
+<text x="622.5" y="309" class="tg halo">cancels</text>
+</g>
+<g>
+<title>group&#x27;s quote: the traveller to fares and pricing, 1 day before departure. A group of 10 or more asks for seats on a flight of the next day, at a price for each seat. The seat that holds pricing accepts, makes a counter-offer or refuses. Code: internal/groups.</title>
+<line x1="642" y1="104" x2="642" y2="264" class="lg"/>
+<line x1="642" y1="104" x2="642" y2="269" class="hit"/>
+<circle cx="642" cy="104" r="2.1" class="dg"/>
+<path d="M642 269 l-2.4 -5.5 h4.8z" class="dg"/>
+<text x="646.5" y="261" class="tg halo">a group asks</text>
+</g>
+<g>
+<title>PNL: reservations to departure control, 180 minutes before departure. The passenger name list, from reservations to departure control. Wire format: Type B. Standard: IATA RP 1707 and 1708, from published examples. Code: jetway pkg/pnl.</title>
+<line x1="680" y1="317" x2="680" y2="367" class="l"/>
+<line x1="680" y1="317" x2="680" y2="372" class="hit"/>
+<circle cx="680" cy="317" r="2.1" class="d"/>
+<path d="M680 372 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="675.5" y="333" class=" halo" text-anchor="end"><tspan class="sc">PNL</tspan></text>
+</g>
+<g>
+<title>PNRGOV: reservations to border agency, 170 minutes before departure. The records of an international flight, to the state, when the name list goes out. Wire format: EDIFACT. Standard: IATA PNRGOV EDIFACT implementation guide. Code: jetway pkg/padis.</title>
+<line x1="695.8" y1="317" x2="695.8" y2="470" class="l"/>
+<line x1="695.8" y1="317" x2="695.8" y2="475" class="hit"/>
+<circle cx="695.8" cy="317" r="2.1" class="d"/>
+<path d="M695.8 475 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="691.3" y="467" class=" halo" text-anchor="end"><tspan class="sc">PNRGOV</tspan></text>
+</g>
+<g>
+<title>check-in: the traveller to departure control, 150 minutes before departure. The counter accepts the passengers in 6 waves, from 150 to 46 minutes before departure, with a seat for each. Code: internal/host, jetway pkg/dcs.</title>
+<line x1="727.5" y1="104" x2="727.5" y2="367" class="lg"/>
+<line x1="727.5" y1="104" x2="727.5" y2="372" class="hit"/>
+<circle cx="727.5" cy="104" r="2.1" class="dg"/>
+<path d="M727.5 372 l-2.4 -5.5 h4.8z" class="dg"/>
+<text x="723" y="120" class="tg halo" text-anchor="end">checks in</text>
+</g>
+<g>
+<title>BSM: departure control to sortation of bags, 150 minutes before departure. The tags of the bags, from departure control to the sortation system, with each wave of check-in. Wire format: Type B. Standard: IATA RP 1745, from published examples. Code: jetway pkg/baggage.</title>
+<line x1="727.5" y1="372" x2="727.5" y2="391" class="l"/>
+<line x1="727.5" y1="372" x2="727.5" y2="396" class="hit"/>
+<circle cx="727.5" cy="372" r="2.1" class="d"/>
+<path d="M727.5 396 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="732" y="388" class=" halo"><tspan class="sc">BSM</tspan></text>
+</g>
+<g>
+<title>DCQCKI, DCRCKA: departure control to partner&#x27;s departure control, 150 minutes before departure. Through check-in. The first carrier&#x27;s departure control asks the second carrier&#x27;s for a seat on the next flight. 1 connection in 4 is between 2 carriers. Wire format: EDIFACT. Standard: PADIS release 01.1 layouts as they are publicly mirrored. Code: jetway pkg/iatci.</title>
+<line x1="719.5" y1="372" x2="719.5" y2="525" class="l"/>
+<line x1="719.5" y1="372" x2="719.5" y2="530" class="hit"/>
+<circle cx="719.5" cy="372" r="2.1" class="d"/>
+<path d="M719.5 530 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="715" y="522" class=" halo" text-anchor="end"><tspan class="sc">DCQCKI</tspan>, <tspan class="sc">DCRCKA</tspan></text>
+</g>
+<g>
+<title>ticket control: departure control to partner&#x27;s reservations, 150 minutes before departure. The carrier that flies the passenger tells the carrier that issued the ticket what became of the coupon: A at check-in, and F or O at the door. Wire format: EDIFACT. Standard: TKCREQ of PADIS. The status codes are checked against the free EMD guide. Code: jetway pkg/padis, jetway pkg/gateway.</title>
+<line x1="711.5" y1="372" x2="711.5" y2="501" class="l"/>
+<line x1="711.5" y1="372" x2="711.5" y2="506" class="hit"/>
+<circle cx="711.5" cy="372" r="2.1" class="d"/>
+<path d="M711.5 506 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="707" y="498" class=" halo" text-anchor="end">ticket control</text>
+</g>
+<g>
+<title>ASM: operations control to distribution system and partner&#x27;s reservations, 125 minutes before departure. A change to the flight of the day: TIM for a delay of 46 minutes or more, CNL for a cancellation, EQT for another aircraft. The distribution systems move the sold segments. Wire format: Type B. Standard: IATA SSIM. The action codes are public, and the layout of a line is inferred. Code: jetway pkg/ssim.</title>
+<line x1="767.1" y1="561" x2="767.1" y2="164" class="l"/>
+<line x1="767.1" y1="561" x2="767.1" y2="159" class="hit"/>
+<circle cx="767.1" cy="561" r="2.1" class="d"/>
+<path d="M767.1 159 l-2.4 5.5 h4.8z" class="d"/>
+<text x="771.6" y="553" class=" halo"><tspan class="sc">ASM</tspan></text>
+</g>
+<g>
+<title>notice: reservations to the traveller, 125 minutes before departure. The carrier tells the passengers of a cancelled or delayed flight, at the contact that each booking carries (CTCE, CTCM). The world sends no e-mail, and a sink counts each notice. Standard: IATA Resolution 830d contacts, from 1 public page. Code: jetway pkg/notify, internal/host.</title>
+<line x1="759.1" y1="317" x2="759.1" y2="109" class="lg"/>
+<line x1="759.1" y1="317" x2="759.1" y2="104" class="hit"/>
+<circle cx="759.1" cy="317" r="2.1" class="dg"/>
+<path d="M759.1 104 l-2.4 5.5 h4.8z" class="dg"/>
+<text x="763.6" y="120" class="tg halo">notice</text>
+</g>
+<g>
+<title>UN, TK: distribution system to agency, 125 minutes before departure. A distribution system marks the segment of a booking that it holds, and puts the booking on the agency&#x27;s queue. An agency takes 10, 30 or 120 minutes to tell its customer. Code: jetway pkg/queue, jetway pkg/irops.</title>
+<line x1="775.1" y1="159" x2="775.1" y2="140" class="lg"/>
+<line x1="775.1" y1="159" x2="775.1" y2="135" class="hit"/>
+<circle cx="775.1" cy="159" r="2.1" class="dg"/>
+<path d="M775.1 135 l-2.4 5.5 h4.8z" class="dg"/>
+<text x="779.6" y="151" class="tg halo">queue: <tspan class="sc">UN</tspan>, <tspan class="sc">TK</tspan></text>
+</g>
+<g>
+<title>SAM: flow management to operations control, 120 minutes before departure. The slot of a flight that a regulation holds, with its calculated take-off time, 2 hours before the flight leaves its gate. For an airport of the United States the command centre issues an advisory with the flight&#x27;s time. Wire format: ADEXP or FAA advisory. Standard: EUROCONTROL ATFCM Users Manual, and the FAA&#x27;s advisories database. Code: jetway pkg/atfm, jetway pkg/tfm.</title>
+<line x1="775" y1="743" x2="775" y2="566" class="l"/>
+<line x1="775" y1="743" x2="775" y2="561" class="hit"/>
+<circle cx="775" cy="743" r="2.1" class="d"/>
+<path d="M775 561 l-2.4 5.5 h4.8z" class="d"/>
+<text x="770.5" y="735" class=" halo" text-anchor="end"><tspan class="sc">SAM</tspan>, or an advisory</text>
+</g>
+<g>
+<title>REA: operations control to flow management, 105 minutes before departure. A flight that is ready takes a free slot at 5 minutes&#x27; notice in place of 30. Wire format: ADEXP. Standard: EUROCONTROL ATFCM Users Manual. Code: jetway pkg/atfm.</title>
+<line x1="798.8" y1="561" x2="798.8" y2="738" class="l"/>
+<line x1="798.8" y1="561" x2="798.8" y2="743" class="hit"/>
+<circle cx="798.8" cy="561" r="2.1" class="d"/>
+<path d="M798.8 743 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="803.2" y="577" class=" halo"><tspan class="sc">REA</tspan></text>
+</g>
+<g>
+<title>dispatch release: flight planning and dispatch to departure control, 60 minutes before departure. The minutes of the route, the alternate, each part of the fuel, and the weights against the limits. The loadsheet has the fuel of the release. Standard: 14 CFR 121.639, 121.645 and 121.641, and CAT.OP.MPA.181. Code: jetway pkg/dispatch, internal/dispatch. This entry is not on the main branch.</title>
+<line x1="862" y1="633" x2="862" y2="377" class="lg dash"/>
+<line x1="862" y1="633" x2="862" y2="372" class="hit"/>
+<circle cx="862" cy="633" r="2.1" class="dg"/>
+<path d="M862 372 l-2.4 5.5 h4.8z" class="dg"/>
+<text x="857.5" y="625" class="tg halo" text-anchor="end">release</text>
+</g>
+<g>
+<title>FPL: flight planning and dispatch to towers, 60 minutes before departure. The ICAO flight plan, filed with the towers at both ends 1 hour before departure. Wire format: AFTN. Standard: ICAO Doc 4444, Appendix 3, from the free reproductions of its forms. Code: jetway pkg/ats, jetway pkg/aftn.</title>
+<line x1="870" y1="633" x2="870" y2="714" class="l"/>
+<line x1="870" y1="633" x2="870" y2="719" class="hit"/>
+<circle cx="870" cy="633" r="2.1" class="d"/>
+<path d="M870 719 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="874.5" y="649" class=" halo"><tspan class="sc">FPL</tspan></text>
+</g>
+<g>
+<title>ADL: reservations to departure control, 60 minutes before departure. The additions and deletions to the name list since the PNL. Wire format: Type B. Standard: IATA RP 1707 and 1708, from published examples. Code: jetway pkg/pnl.</title>
+<line x1="870" y1="317" x2="870" y2="367" class="l"/>
+<line x1="870" y1="317" x2="870" y2="372" class="hit"/>
+<circle cx="870" cy="317" r="2.1" class="d"/>
+<path d="M870 372 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="874.5" y="333" class=" halo"><tspan class="sc">ADL</tspan></text>
+</g>
+<g>
+<title>BPM: sortation of bags to departure control, 12 minutes before departure. The sortation system reports the bags that are in the hold. Departure control reconciles them against the cabin before the door closes. Wire format: Type B. Standard: IATA RP 1745, from published examples. Code: jetway pkg/baggage.</title>
+<line x1="1086" y1="396" x2="1086" y2="377" class="l"/>
+<line x1="1086" y1="396" x2="1086" y2="372" class="hit"/>
+<circle cx="1086" cy="396" r="2.1" class="d"/>
+<path d="M1086 372 l-2.4 5.5 h4.8z" class="d"/>
+<text x="1081.5" y="388" class=" halo" text-anchor="end"><tspan class="sc">BPM</tspan></text>
+</g>
+<g>
+<title>PFS: departure control to reservations, 10 minutes before departure. The final sales, back to reservations, with the passengers who did not come written onto the bookings. Wire format: Type B. Standard: IATA RP 1719, an inferred layout. Code: jetway pkg/dcs.</title>
+<line x1="1104" y1="372" x2="1104" y2="322" class="l"/>
+<line x1="1104" y1="372" x2="1104" y2="317" class="hit"/>
+<circle cx="1104" cy="372" r="2.1" class="d"/>
+<path d="M1104 317 l-2.4 5.5 h4.8z" class="d"/>
+<text x="1099.5" y="333" class=" halo" text-anchor="end"><tspan class="sc">PFS</tspan></text>
+</g>
+<g>
+<title>ETL: departure control to ticketing and the accounts, 10 minutes before departure. The ticket list, to the accounts of the carrier. Wire format: Type B. Standard: IATA RP 1719c, an inferred layout. Code: jetway pkg/dcs.</title>
+<line x1="1095" y1="372" x2="1095" y2="346" class="l"/>
+<line x1="1095" y1="372" x2="1095" y2="341" class="hit"/>
+<circle cx="1095" cy="372" r="2.1" class="d"/>
+<path d="M1095 341 l-2.4 5.5 h4.8z" class="d"/>
+<text x="1090.5" y="364" class=" halo" text-anchor="end"><tspan class="sc">ETL</tspan></text>
+</g>
+<g>
+<title>PTM, PSM: departure control to arrival station, 10 minutes before departure. The transfer list and the service list, to the arrival station. Wire format: Type B. Standard: IATA RP 1718 and 1715, from their worked examples. Code: jetway pkg/dcs.</title>
+<line x1="1095" y1="372" x2="1095" y2="439" class="l"/>
+<line x1="1095" y1="372" x2="1095" y2="444" class="hit"/>
+<circle cx="1095" cy="372" r="2.1" class="d"/>
+<path d="M1095 444 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="1090.5" y="436" class=" halo" text-anchor="end"><tspan class="sc">PTM</tspan>, <tspan class="sc">PSM</tspan>, <tspan class="sc">LDM</tspan>, <tspan class="sc">CPM</tspan></text>
+</g>
+<g>
+<title>PAXLST: departure control to border agency, 10 minutes before departure. The list of the passengers on board an international flight, to the border agency of the arrival country. Wire format: EDIFACT. Standard: WCO, IATA and ICAO guide to PAXLST. Code: jetway pkg/paxlst.</title>
+<line x1="1104" y1="372" x2="1104" y2="470" class="l"/>
+<line x1="1104" y1="372" x2="1104" y2="475" class="hit"/>
+<circle cx="1104" cy="372" r="2.1" class="d"/>
+<path d="M1104 475 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="1099.5" y="467" class=" halo" text-anchor="end"><tspan class="sc">PAXLST</tspan></text>
+</g>
+<g>
+<title>PNRGOV: reservations to border agency, 10 minutes before departure. The second push of the records, at the door, with the seat and the bags of each traveller. Wire format: EDIFACT. Standard: IATA PNRGOV EDIFACT implementation guide. Code: jetway pkg/padis.</title>
+<line x1="1113" y1="317" x2="1113" y2="470" class="l"/>
+<line x1="1113" y1="317" x2="1113" y2="475" class="hit"/>
+<circle cx="1113" cy="317" r="2.1" class="d"/>
+<path d="M1113 475 l-2.4 -5.5 h4.8z" class="d"/>
+<text x="1117.5" y="467" class=" halo"><tspan class="sc">PNRGOV</tspan></text>
+</g>
+<g>
+<title>OUT, OFF: the aircraft to datalink provider and operations control, at the take-off. The aircraft reports that it is out of the gate and off the runway. The datalink provider forwards the report to the operations desk of the airline. Wire format: ACARS. Standard: ARINC 620 reports, from published examples, forwarded over Type B. Code: jetway pkg/acars.</title>
+<line x1="1184" y1="688" x2="1184" y2="566" class="l"/>
+<line x1="1184" y1="688" x2="1184" y2="561" class="hit"/>
+<circle cx="1184" cy="688" r="2.1" class="d"/>
+<circle cx="1184" cy="664" r="2.1" class="dp"/>
+<circle cx="1184" cy="664" r="2.1" class="l"/>
+<path d="M1184 561 l-2.4 5.5 h4.8z" class="d"/>
+<text x="1179.5" y="680" class=" halo" text-anchor="end"><tspan class="sc">OUT</tspan>, <tspan class="sc">OFF</tspan></text>
+</g>
+<g>
+<title>MVT: operations control to arrival station, at the take-off. The movement message of the departure, which operations derive from the aircraft&#x27;s report. The count of passengers in it is the count of those who boarded. Wire format: Type B. Standard: IATA AHM 780, from published examples. Code: jetway pkg/mvt, jetway pkg/ops.</title>
+<line x1="1184" y1="561" x2="1184" y2="449" class="l"/>
+<line x1="1184" y1="561" x2="1184" y2="444" class="hit"/>
+<circle cx="1184" cy="561" r="2.1" class="d"/>
+<path d="M1184 444 l-2.4 5.5 h4.8z" class="d"/>
+<text x="1188.5" y="553" class=" halo"><tspan class="sc">MVT</tspan></text>
+</g>
+<g>
+<title>DEP: towers to operations control, at the take-off. The tower at the departure airport tells the airline and the destination that the aircraft is off. Wire format: AFTN. Standard: ICAO Doc 4444, Appendix 3. Code: jetway pkg/ats, jetway pkg/aftn.</title>
+<line x1="1194" y1="719" x2="1194" y2="566" class="l"/>
+<line x1="1194" y1="719" x2="1194" y2="561" class="hit"/>
+<circle cx="1194" cy="719" r="2.1" class="d"/>
+<path d="M1194 561 l-2.4 5.5 h4.8z" class="d"/>
+<text x="1198.5" y="711" class=" halo"><tspan class="sc">DEP</tspan></text>
+</g>
+<g>
+<title>ARR: towers to operations control, at the landing. The tower at the arrival airport tells the airline that the aircraft has landed. Wire format: AFTN. Standard: ICAO Doc 4444, Appendix 3. Code: jetway pkg/ats, jetway pkg/aftn.</title>
+<line x1="1290" y1="719" x2="1290" y2="566" class="l"/>
+<line x1="1290" y1="719" x2="1290" y2="561" class="hit"/>
+<circle cx="1290" cy="719" r="2.1" class="d"/>
+<path d="M1290 561 l-2.4 5.5 h4.8z" class="d"/>
+<text x="1294.5" y="711" class=" halo"><tspan class="sc">ARR</tspan></text>
+</g>
+<g>
+<title>ON, IN: the aircraft to datalink provider and operations control, when the aircraft is at the gate. The aircraft reports that it is on the runway and in at the gate. Wire format: ACARS. Standard: ARINC 620 reports, from published examples, forwarded over Type B. Code: jetway pkg/acars.</title>
+<line x1="1328" y1="688" x2="1328" y2="566" class="l"/>
+<line x1="1328" y1="688" x2="1328" y2="561" class="hit"/>
+<circle cx="1328" cy="688" r="2.1" class="d"/>
+<circle cx="1328" cy="664" r="2.1" class="dp"/>
+<circle cx="1328" cy="664" r="2.1" class="l"/>
+<path d="M1328 561 l-2.4 5.5 h4.8z" class="d"/>
+<text x="1332.5" y="680" class=" halo"><tspan class="sc">ON</tspan>, <tspan class="sc">IN</tspan></text>
+</g>
+<g>
+<title>MVT: operations control to arrival station, when the aircraft is at the gate. The movement message of the arrival. Wire format: Type B. Standard: IATA AHM 780, from published examples. Code: jetway pkg/mvt, jetway pkg/ops.</title>
+<line x1="1328" y1="561" x2="1328" y2="449" class="l"/>
+<line x1="1328" y1="561" x2="1328" y2="444" class="hit"/>
+<circle cx="1328" cy="561" r="2.1" class="d"/>
+<path d="M1328 444 l-2.4 5.5 h4.8z" class="d"/>
+<text x="1332.5" y="553" class=" halo"><tspan class="sc">MVT</tspan></text>
+</g>
+<g>
+<title>RET: distribution system to settlement plan, at midnight. The file that the agents&#x27; reporting system sends the settlement plan. The plan writes it, and still reads the books directly. Standard: IATA DISH 23, chapter 5. Code: jetway pkg/bsp, internal/settle.</title>
+<line x1="1384" y1="159" x2="1384" y2="185" class="lg"/>
+<line x1="1384" y1="159" x2="1384" y2="190" class="hit"/>
+<circle cx="1384" cy="159" r="2.1" class="dg"/>
+<path d="M1384 190 l-2.4 -5.5 h4.8z" class="dg"/>
+<text x="1388.5" y="175" class="tg halo"><tspan class="sc">RET</tspan></text>
+</g>
+<g>
+<title>HOT: settlement plan to ticketing and the accounts, at midnight. The Hand-Off Tape: what the agents sold for the airline on the day, reconciled against the carrier&#x27;s own book. The plan runs when a world starts and at each end of a day. Standard: IATA DISH 23. Code: jetway pkg/bsp, internal/settle.</title>
+<line x1="1384" y1="190" x2="1384" y2="336" class="lg"/>
+<line x1="1384" y1="190" x2="1384" y2="341" class="hit"/>
+<circle cx="1384" cy="190" r="2.1" class="dg"/>
+<path d="M1384 341 l-2.4 -5.5 h4.8z" class="dg"/>
+<text x="1388.5" y="206" class="tg halo"><tspan class="sc">HOT</tspan> file</text>
+</g>
+<g>
+<title>flown coupons: partner&#x27;s reservations to billing between carriers, in the days after. Each coupon that a carrier flew on the ticket of another carrier, prorated by miles. Standard: Proration by mileage. The provisos of the IATA Prorate Manual are sold and are not reproduced. Code: jetway pkg/prorate, internal/interline.</title>
+<line x1="1436" y1="506" x2="1436" y2="219" class="lg"/>
+<line x1="1436" y1="506" x2="1436" y2="214" class="hit"/>
+<circle cx="1436" cy="506" r="2.1" class="dg"/>
+<path d="M1436 214 l-2.4 5.5 h4.8z" class="dg"/>
+<text x="1431.5" y="498" class="tg halo" text-anchor="end">flown coupons</text>
+</g>
+<g>
+<title>invoice: billing between carriers to ticketing and the accounts, in the days after. 1 invoice for each pair of carriers, for the coupons&#x27; shares less the interline service charge. It is JSON and is not IATA&#x27;s IS-XML. Standard: The world&#x27;s own form. Code: internal/interline, jetway pkg/prorate.</title>
+<line x1="1446" y1="214" x2="1446" y2="336" class="lg"/>
+<line x1="1446" y1="214" x2="1446" y2="341" class="hit"/>
+<circle cx="1446" cy="214" r="2.1" class="dg"/>
+<path d="M1446 341 l-2.4 -5.5 h4.8z" class="dg"/>
+<text x="1450.5" y="230" class="tg halo">invoice</text>
+</g>
+<text x="0" y="779" class="tg"><tspan class="sc">THE</tspan> <tspan class="sc">MONEY</tspan></text>
+<line x1="474" y1="751" x2="474" y2="777" class="lg"/>
+<circle cx="474" cy="751" r="1.6" class="dg"/>
+<text x="480" y="779" class="ts tg" text-anchor="start">The fare is paid at the sale.</text>
+<text x="480" y="791" class="ts tg" text-anchor="start">Distribution costs a network carrier 2.7 %</text>
+<text x="480" y="803" class="ts tg" text-anchor="start">of its fares, and card fees 2.0 %.</text>
+<line x1="1095" y1="751" x2="1095" y2="777" class="lg"/>
+<circle cx="1095" cy="751" r="1.6" class="dg"/>
+<text x="1089" y="779" class="ts tg" text-anchor="end">The coupon is flown at the door.</text>
+<text x="1089" y="791" class="ts tg" text-anchor="end">The airport counts the extras</text>
+<text x="1089" y="803" class="ts tg" text-anchor="end">of the passengers who flew.</text>
+<line x1="1384" y1="751" x2="1384" y2="803" class="lg"/>
+<circle cx="1384" cy="751" r="1.6" class="dg"/>
+<text x="1378" y="805" class="ts tg" text-anchor="end">Midnight: the plan settles the agents&#x27; sales,</text>
+<text x="1378" y="817" class="ts tg" text-anchor="end">and the scorecard closes into cash.</text>
+<line x1="1436" y1="751" x2="1436" y2="829" class="lg"/>
+<circle cx="1436" cy="751" r="1.6" class="dg"/>
+<text x="1430" y="831" class="ts tg" text-anchor="end">A carrier bills a flown coupon by miles,</text>
+<text x="1430" y="843" class="ts tg" text-anchor="end">less a charge of 9, 6, 7 or 0 %.</text>
+</svg>
+</div>
+<div class="row">
+<figcaption>1 flight, from the booking window to the settlement. A mark in full ink is a message on the wire. A grey mark is a file, an act or an event that crosses no socket. A dashed mark is not on the main branch on 26 December 2026.</figcaption>
+</div>
+</figure>
+<div class="row">
+<p>A vertical mark is 1 message. Its dot is on the stave of the sender, and its point is on the stave of the receiver. A short tick on a stave is a step that a system takes alone. The red line is the aircraft, from the gate where it leaves to the gate where it arrives.</p>
+<aside class="mn">
+<p>In the booking window a mark stands for traffic that continues until the day: a carrier sends <span class="sc">AVS</span> again each 30 s. The marks of the door are all at T−10. The sheet spreads them to the right to make them readable.</p>
+<p>Point at a mark to read its sender, its receiver, its standard and its package. The same list is <a href="https://github.com/adamf/wholesky/blob/main/docs/atlas/messages.json">messages.json</a>.</p>
+</aside>
+</div>
+<div class="row">
+<p>Before the day, the traffic is between the sellers and the commercial systems of the carrier. In the 3 hours before departure, reservations give the flight to the airport: the name list at T−180, and its changes at T−60. When the door closes, departure control reports to 5 systems: reservations, the accounts, the arrival station, the border agency, and the carrier that issued a passenger&#x27;s ticket. The aircraft then reports its own movements, and the towers confirm them on a second network.</p>
+<aside class="mn">
+<p>The times are those of the ground timetable. <a href="https://github.com/adamf/wholesky/blob/main/README.md#status"><span class="sc">README</span>, Status</a> lists its 8 steps, and <code>internal/sim/sim.go</code> has each step with its minute.</p>
+<p>Each package and the document that it follows are in <a href="https://github.com/adamf/jetway/blob/main/README.md#packages">jetway&#x27;s list of packages</a>. <a href="https://github.com/adamf/jetway/blob/main/docs/roadmap.md#items-blocked-on-missing-documents">Its roadmap</a> lists the documents that the project did not buy.</p>
+</aside>
+</div>
+<div class="row">
+<p>3 marks are less than they look. The world sends no <span class="sc">SSM</span>: its schedule is a file, and a change on the day is an <span class="sc">ASM</span>. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release and the deferred defect are dashed, because they are not on the main branch.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">missing-systems.md</a> lists what each system of the sheet lacks.</p>
+</aside>
+</div>
+</section>
+<section id="keeping">
+<h2>How to keep the atlas</h2>
+<ol>
+<li>A fact is in 1 file of <code>docs/atlas/</code>. <code>scripts/atlas.py</code> reads those files and writes <code>docs/atlas.html</code> and <code>docs/atlas/whole-system.svg</code>. Do not edit those 2 files by hand.</li>
+<li>To add a system, add it to a party in <code>parties.json</code> with the packages that hold it. Plate 1 gives it a stave.</li>
+<li>To add a message, add an entry to <code>messages.json</code> with <code>from</code>, <code>to</code>, <code>at</code>, <code>format</code>, <code>standard</code>, <code>basis</code>, <code>package</code> and <code>src</code>. Plate 1 draws the entry when it has <code>sheet</code>.</li>
+<li>Run <code>python3 scripts/atlas.py --lint</code>. It prints each label of plate 1 that another mark covers. Move a label with <code>dx</code>, <code>dy</code>, <code>side</code> or <code>at</code> in <code>sheet</code>.</li>
+<li>An entry that is not on the main branch has <code>&quot;pending&quot;: true</code>, and the page draws it dashed. Remove the key when the work is merged, and give the entry its <code>src</code>.</li>
+<li>To add a plate, add its function to <code>FIGS</code> in <code>scripts/atlas.py</code> and its words to <code>plates.json</code>.</li>
+<li>Run <code>python3 scripts/atlas.py</code>, then <code>python3 scripts/atlas.py --check</code> and <code>python3 scripts/prose.py .</code>.</li>
+<li>Open the page at a width of 1440 px and of 390 px, in the light theme and in the dark theme, and read each plate.</li>
+<li>Give each number its source: a link to the section of a document, or the file and where it is from. The check fails on a link that names no heading.</li>
+<li>Write each sentence to <code>docs/style.md</code>.</li>
+</ol>
+</section>
+<footer>
+<p><code>scripts/atlas.py</code> draws this page from the files of <code>docs/atlas/</code>. The method of the plates is Edward Tufte&#x27;s: the data is the picture, and the words, the numbers and the pictures are together. <a href="index.html">wholesky</a> is under the <span class="sc">MIT</span> licence.</p>
+</footer>
+</article>
+</body>
+</html>

@@ -1,0 +1,699 @@
+#!/usr/bin/env python3
+"""Write the atlas: docs/atlas.html and docs/atlas/whole-system.svg.
+
+Usage: scripts/atlas.py           write the page and the sheet
+       scripts/atlas.py --check   fail when the page is not what the data gives
+       scripts/atlas.py --lint    print the labels of plate 1 that collide
+       scripts/atlas.py --only ID FILE   write a page with 1 plate to FILE
+
+The data is docs/atlas/*.json. Each figure is inline SVG, and the page has
+no script and no external file. Python 3, standard library only.
+"""
+import html, json, math, os, re, sys
+
+ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+DATA = os.path.join(ROOT, "docs", "atlas")
+PAGE = os.path.join(ROOT, "docs", "atlas.html")
+SHEET = os.path.join(DATA, "whole-system.svg")
+def beside(name):
+    """A repository beside this one. A worktree is some levels under it."""
+    d = ROOT
+    while True:
+        up = os.path.dirname(d)
+        if up == d:
+            return os.path.join(os.path.dirname(ROOT), name)
+        if os.path.isdir(os.path.join(up, name, "pkg")):
+            return os.path.join(up, name)
+        d = up
+
+
+JETWAY = os.environ.get("JETWAY") or beside("jetway")
+BLOB = "https://github.com/adamf/wholesky/blob/main/"
+JBLOB = "https://github.com/adamf/jetway/blob/main/"
+
+LIGHT = {"paper": "#fffff8", "ink": "#111111", "g1": "#55554f", "g2": "#8b8b82", "g3": "#d2d2c6", "acc": "#a00000"}
+DARK = {"paper": "#151515", "ink": "#dddddd", "g1": "#a5a59d", "g2": "#77776f", "g3": "#3b3b37", "acc": "#f0705a"}
+SERIF = '"ET Book","Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif'
+
+REFS = []  # each link of the page to a document, as path#anchor
+
+
+def load(name):
+    with open(os.path.join(DATA, name + ".json"), encoding="utf-8") as fh:
+        return json.load(fh)
+
+
+def esc(s):
+    return html.escape(str(s), quote=True)
+
+
+def num(x):
+    s = "%.1f" % x
+    return s[:-2] if s.endswith(".0") else s
+
+
+CODE = re.compile(r"\b([A-Z][A-Z0-9]{1,}(?:-[A-Z0-9]+)?)\b")
+
+
+def caps(s, tag="span"):
+    """Escape s and set each code of 2 capitals or more in small capitals."""
+    return CODE.sub(lambda m: '<%s class="sc">%s</%s>' % (tag, m.group(1), tag), esc(s))
+
+
+def href(ref):
+    """The address of a document of this repository or of jetway."""
+    REFS.append(ref)
+    if ref.startswith("jetway:"):
+        return JBLOB + ref[len("jetway:"):]
+    return BLOB + ref
+
+
+def prose(s):
+    """A paragraph of the data: [words](path#anchor) is a link, `x` is code."""
+    out, pos = [], 0
+    for m in re.finditer(r"\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`", s):
+        out.append(caps(s[pos:m.start()]))
+        if m.group(3) is not None:
+            out.append("<code>%s</code>" % esc(m.group(3)))
+        else:
+            target = m.group(2)
+            url = target if target.startswith("http") or target.startswith("#") or target.endswith(".html") or target.endswith(".svg") else href(target)
+            out.append('<a href="%s">%s</a>' % (esc(url), caps(m.group(1))))
+        pos = m.end()
+    out.append(caps(s[pos:]))
+    return "".join(out)
+
+
+def tw(s, size, sc=False):
+    """An estimate of the width of s in the serif, in px."""
+    w = 0.0
+    for ch in s:
+        if ch in "iltfjI.,;:'|! ":
+            w += 0.29
+        elif ch in "mwMW":
+            w += 0.82
+        elif ch.isupper():
+            w += 0.60 if sc else 0.70
+        elif ch.isdigit():
+            w += 0.50
+        else:
+            w += 0.47
+    return w * size
+
+
+SVG_CSS = """
+text{font-family:%(font)s;fill:%(ink)s;font-size:12px}
+.ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
+.tg{fill:%(g1)s}.tg2{fill:%(g2)s}.ta{fill:%(acc)s}.ti{font-style:italic}
+.sc{font-variant-caps:all-small-caps;letter-spacing:.06em;font-size:1.06em}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.halo{paint-order:stroke;stroke:%(paper)s;stroke-width:3.4px;stroke-linejoin:round}
+.l{stroke:%(ink)s;stroke-width:.8;fill:none}
+.lb{stroke:%(ink)s;stroke-width:1.3;fill:none}
+.lg{stroke:%(g2)s;stroke-width:.8;fill:none}
+.lh{stroke:%(g3)s;stroke-width:.6;fill:none}
+.la{stroke:%(acc)s;stroke-width:1;fill:none}
+.lA{stroke:%(acc)s;stroke-width:2.6;fill:none}
+.dash{stroke-dasharray:3 2.4}
+.hit{stroke:transparent;stroke-width:9;fill:none}
+.d{fill:%(ink)s}.dg{fill:%(g2)s}.dh{fill:%(g3)s}.da{fill:%(acc)s}.dp{fill:%(paper)s}
+.band{fill:%(g3)s}.band2{fill:%(g2)s}
+"""
+
+
+class Fig:
+    """An SVG figure. The classes take their colours from the page."""
+
+    def __init__(self, w, h, label, minw=None):
+        self.w, self.h, self.label, self.minw = w, h, label, minw
+        self.out = []
+
+    def add(self, s):
+        self.out.append(s)
+
+    def line(self, x1, y1, x2, y2, cls="l"):
+        self.add('<line x1="%s" y1="%s" x2="%s" y2="%s" class="%s"/>' % (num(x1), num(y1), num(x2), num(y2), cls))
+
+    def path(self, d, cls="l"):
+        self.add('<path d="%s" class="%s"/>' % (d, cls))
+
+    def dot(self, x, y, r=2.1, cls="d"):
+        self.add('<circle cx="%s" cy="%s" r="%s" class="%s"/>' % (num(x), num(y), num(r), cls))
+
+    def rect(self, x, y, w, h, cls="band"):
+        self.add('<rect x="%s" y="%s" width="%s" height="%s" class="%s"/>' % (num(x), num(y), num(w), num(h), cls))
+
+    def text(self, x, y, s, cls="", anchor=None, raw=False):
+        a = ' text-anchor="%s"' % anchor if anchor else ""
+        c = ' class="%s"' % cls if cls else ""
+        self.add('<text x="%s" y="%s"%s%s>%s</text>' % (num(x), num(y), c, a, s if raw else caps(s, "tspan")))
+
+    def open(self, title=None):
+        self.add("<g>")
+        if title:
+            self.add("<title>%s</title>" % esc(title))
+
+    def close(self):
+        self.add("</g>")
+
+    def svg(self, standalone=False):
+        head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" role="img" aria-label="%s"' % (self.w, self.h, esc(self.label))
+        if standalone:
+            css = SVG_CSS % dict(LIGHT, font=SERIF.replace('"', "'"))
+            body = ['%s width="%d" height="%d">' % (head, self.w, self.h), "<style>%s</style>" % css,
+                    '<rect width="%d" height="%d" fill="%s"/>' % (self.w, self.h, LIGHT["paper"])]
+            return "\n".join(body + self.out + ["</svg>"]) + "\n"
+        style = ' style="min-width:%dpx"' % self.minw if self.minw else ""
+        return "\n".join([head + style + ">"] + self.out + ["</svg>"])
+
+
+# ---------------------------------------------------------------- plate 1
+
+FRAMES = [63, 56, 49, 42, 35, 30, 24, 21, 17, 14, 10, 7, 5, 3, 1, 0]
+WHEN = {"out": "when the aircraft leaves the gate", "off": "at the take-off", "on": "at the landing",
+        "in": "when the aircraft is at the gate", "arrival": "after the arrival",
+        "midnight": "at midnight", "days": "in the days after"}
+
+
+def when(at):
+    phase, t = at
+    if isinstance(t, list):
+        t = t[0]
+    if phase == "window":
+        return "%s days before departure" % t if t != 1 else "1 day before departure"
+    if phase == "day":
+        return "%s minutes before departure" % t
+    return WHEN[t]
+
+
+def systems(D):
+    return {s["id"]: s for p in D["parties"]["parties"] for s in p["systems"]}
+
+
+def tip(m, D):
+    """The words that a pointer shows for a message."""
+    sysn = systems(D)
+    fm = {f["id"]: f["name"] for f in D["messages"]["formats"]}
+    parts = ["%s: %s to %s, %s." % (m["name"], sysn[m["from"]]["name"], " and ".join(sysn[t]["name"] for t in m["to"]), when(m["at"]))]
+    parts.append(m["what"])
+    wire = fm[m["format"]] + (" or " + fm[m["also"]] if m.get("also") else "")
+    if m["wire"]:
+        parts.append("Wire format: %s." % wire)
+    if m.get("standard"):
+        parts.append("Standard: %s." % m["standard"].rstrip("."))
+    pk = [p.replace("jetway:", "jetway ") for p in m.get("package", [])]
+    if pk:
+        parts.append("Code: %s." % ", ".join(pk))
+    if m.get("pending"):
+        parts.append("This entry is not on the main branch.")
+    return " ".join(parts)
+
+
+class Sheet:
+    """The geometry of plate 1: the staves and the 4 scales of time."""
+
+    W, ROW, TOP, LABX, X0, FR = 1500, 24, 104, 116, 298, 24
+
+    def __init__(self, D):
+        self.rows, self.y, self.first = [], {}, {}
+        yy = self.TOP
+        prev = None
+        for p in D["parties"]["parties"]:
+            for s in p["systems"]:
+                if prev is not None and prev is not p:
+                    yy += 7
+                if prev is not p:
+                    self.first[p["id"]] = yy
+                self.y[s["id"]] = yy
+                self.rows.append((p, s))
+                yy += self.ROW
+                prev = p
+        self.bottom = yy - self.ROW
+        self.H = self.bottom + 122
+        self.WX0, self.WX1 = self.X0, self.X0 + 15 * self.FR
+        self.DX0 = self.WX1 + 22
+        self.DXM = self.DX0 + 190
+        self.DX1 = self.DXM + 270
+        self.FX = {"out": self.DX1, "off": self.DX1 + 44, "on": self.DX1 + 150, "in": self.DX1 + 188}
+        self.AX = {"arrival": self.DX1 + 206, "midnight": self.DX1 + 244, "days": self.DX1 + 296}
+        self.boxes, self.segs = [], []
+
+    def xw(self, d):
+        for i in range(len(FRAMES) - 1):
+            if FRAMES[i] >= d >= FRAMES[i + 1]:
+                return self.WX0 + self.FR * (i + (FRAMES[i] - d) / float(FRAMES[i] - FRAMES[i + 1]))
+        return self.WX0
+
+    def xd(self, m):
+        if m >= 60:
+            return self.DX0 + (180 - m) * 190 / 120.0
+        return self.DXM + (60 - m) * 270 / 60.0
+
+    def x(self, at):
+        phase, t = at
+        if phase == "window":
+            return self.xw(t)
+        if phase == "day":
+            return self.xd(t)
+        if phase == "flight":
+            return self.FX[t]
+        return self.AX[t]
+
+
+def whole_system(D, standalone=False, lint=False):
+    S = Sheet(D)
+    g = Fig(S.W, S.H, "The passenger airline system on 1 sheet. Time runs across, from the booking window to the settlement. Each stave is a system of a party. Each vertical mark is a message from its sender to its receiver.", minw=1240)
+    ROW, y = S.ROW, S.y
+    right = S.W - 6
+
+    # the head of the sheet
+    if standalone:
+        g.text(0, 20, "The passenger airline system: 1 flight, from the booking window to the settlement", "tt")
+    ky = 46
+    for i, (line, fill, words) in enumerate((
+            ("l", "d", "a message on the wire, from sender to receiver"),
+            ("lg", "dg", "a file, an act or an event that crosses no socket"),
+            ("l dash", "", "not on the main branch on 26 December 2026"))):
+        yy = ky + i * 15
+        g.line(2, yy, 22, yy, line)
+        if fill:
+            g.dot(2, yy, 2, fill)
+            g.add('<path d="M22 %s l-5.5 -2.4 v4.8z" class="%s"/>' % (num(yy), fill))
+        g.text(29, yy + 3.2, words, "ts tg")
+
+    # the scales of time
+    ay = S.TOP - 22
+
+    def head(x, title, sub="", cls="tg"):
+        s = '<tspan class="sc">%s</tspan>' % esc(title)
+        if sub:
+            s += '<tspan class="ts ti" dx="7">%s</tspan>' % esc(sub)
+        g.text(x, ay - 22, s, cls, raw=True)
+
+    head(S.WX0, "THE BOOKING WINDOW", "days before departure")
+    head(S.DX0, "THE DAY", "minutes before departure")
+    head(S.DX1, "THE FLIGHT", cls="ta")
+    head(S.AX["arrival"], "AFTER")
+    g.line(S.WX0, ay, S.WX1, ay, "lg")
+    for d in FRAMES:
+        xx = S.xw(d)
+        g.line(xx, ay, xx, ay + 4, "lg")
+        g.text(xx, ay - 5, str(d), "ts tg num", "middle")
+    g.line(S.DX0, ay, S.DX1, ay, "lg")
+    for m in (180, 150, 120, 90, 60, 50, 40, 30, 20, 10):
+        xx = S.xd(m)
+        g.line(xx, ay, xx, ay + 4, "lg")
+        g.text(xx, ay - 5, "T−180" if m == 180 else str(m), "ts tg num", "middle" if m != 180 else "start", raw=True)
+    g.line(S.DX1, ay - 3, S.DX1, ay + 4, "la")
+    g.text(S.DX1, ay - 5, "T−0", "ts ta num", "middle", raw=True)
+    g.line(S.DX1, ay, S.FX["in"], ay, "la")
+    for k in ("off", "on", "in"):
+        g.line(S.FX[k], ay, S.FX[k], ay + 4, "la")
+    g.line(S.AX["arrival"], ay, right, ay, "lg")
+    g.line(S.AX["midnight"], ay, S.AX["midnight"], ay + 4, "lg")
+    g.text(S.AX["midnight"], ay - 5, "midnight", "ts tg", "middle")
+    g.line(S.AX["days"], ay, S.AX["days"], ay + 4, "lg")
+    g.text(S.AX["days"], ay - 5, "days after", "ts tg", "middle")
+
+    # the staves, with the name of each party and each system
+    for p, s in S.rows:
+        yy = y[s["id"]]
+        g.open(s["name"] + ". " + s["what"])
+        g.line(S.X0 - 6, yy, right, yy, "lh")
+        g.text(S.LABX, yy + 4, s["name"])
+        g.close()
+    for p in D["parties"]["parties"]:
+        words = p.get("lines") or [p["name"]]
+        g.text(0, S.first[p["id"]] + 4, words[0].upper(), "tg")
+        if len(words) > 1:
+            g.text(0, S.first[p["id"]] + ROW + 4, words[1].upper(), "tg")
+
+    # the flight
+    ya = y["acft"]
+    g.line(S.FX["out"], ya, S.FX["in"], ya, "la")
+    g.line(S.FX["off"], ya, S.FX["on"], ya, "lA")
+
+    def label(x, ly, text, side, cls, key):
+        w = tw(text, 12) + 3
+        if side == "r":
+            g.text(x + 4.5, ly + 4, text, cls + " halo")
+            S.boxes.append((x + 4.5, ly - 5, x + 4.5 + w, ly + 5, key))
+        else:
+            g.text(x - 4.5, ly + 4, text, cls + " halo", "end")
+            S.boxes.append((x - 4.5 - w, ly - 5, x - 4.5, ly + 5, key))
+
+    # the steps on a stave
+    for st in D["messages"]["steps"]:
+        h = st.get("sheet")
+        if h is None:
+            continue
+        ts = st["at"][1] if isinstance(st["at"][1], list) else [st["at"][1]]
+        yy = y[st["system"]]
+        dash = " dash" if st.get("pending") else ""
+        g.open(st["name"] + ", " + when(st["at"]) + ". " + st["what"] + (" This entry is not on the main branch." if st.get("pending") else ""))
+        xs = [S.x([st["at"][0], t]) + h.get("dx", 0) for t in ts]
+        if h.get("seg"):
+            xe = S.x([st["at"][0], h["seg"]])
+            g.line(xs[0], yy, xe, yy, "lb" + dash)
+            xs.append(xe)
+        for xx in xs:
+            g.line(xx, yy - 4, xx, yy + 4, "lb" + dash)
+        g.line(xs[0], yy - 6, xs[0], yy + 6, "hit")
+        if h.get("axis"):
+            g.text(xs[0], ay + 15, h["axis"], "ts tg ti", "middle")
+        if h.get("label"):
+            side = h.get("side", "r")
+            lx = xs[0] if (h.get("first") or h.get("seg") or side == "l") else xs[-1]
+            label(lx + h.get("lx", 0), yy + h.get("dy", -ROW / 2.0), h["label"], side, "tg", st["id"])
+        g.close()
+
+    # the messages
+    for m in D["messages"]["messages"]:
+        h = m.get("sheet")
+        if h is None:
+            continue
+        xx = S.x(m["at"]) + h.get("dx", 0)
+        tos = m["to"] if h.get("chain") else m["to"][:1]
+        ys, ye = y[m["from"]], y[tos[-1]]
+        dirn = 1 if ye > ys else -1
+        line = ("l" if m["wire"] else "lg") + (" dash" if m.get("pending") else "")
+        fill = "d" if m["wire"] else "dg"
+        g.open(tip(m, D))
+        g.line(xx, ys, xx, ye - dirn * 5, line)
+        g.line(xx, ys, xx, ye, "hit")
+        g.dot(xx, ys, cls=fill)
+        for mid in tos[:-1]:
+            g.dot(xx, y[mid], 2.1, "dp")
+            g.add('<circle cx="%s" cy="%s" r="2.1" class="%s"/>' % (num(xx), num(y[mid]), line.split()[0]))
+        g.add('<path d="M%s %s l-2.4 %s h4.8z" class="%s"/>' % (num(xx), num(ye), num(-dirn * 5.5), fill))
+        end = h.get("at", "from")
+        ly = (ys + dirn * ROW / 2.0) if end == "from" else (ye - dirn * ROW / 2.0)
+        ly += h.get("dy", 0)
+        label(xx + h.get("lx", 0), ly, h.get("label", m["name"]), h.get("side", "r"), "" if m["wire"] else "tg", m["id"])
+        S.segs.append((xx, min(ys, ye), max(ys, ye), m["id"]))
+        g.close()
+
+    # the money
+    my = S.bottom + 32
+    g.text(0, my + 4, "THE MONEY", "tg")
+    tiers = [0, 0, 26, 52]
+    for i, n in enumerate(D["messages"]["money"]):
+        xx = S.x(n["at"]) + n.get("dx", 0)
+        ty = my + tiers[i]
+        g.line(xx, S.bottom + 8, xx, ty + 2, "lg")
+        g.dot(xx, S.bottom + 8, 1.6, "dg")
+        anchor = "start" if i == 0 else "end"
+        tx = xx + 6 if i == 0 else xx - 6
+        for j, t in enumerate(n["text"]):
+            g.text(tx, ty + 4 + j * 12, t, "ts tg", anchor)
+    if standalone:
+        g.text(0, S.H - 6, "Each mark is in docs/atlas/messages.json with its standard and its package. wholesky.io/atlas.html", "ts tg2")
+
+    if lint:
+        for i, a in enumerate(S.boxes):
+            for b in S.boxes[i + 1:]:
+                if a[0] < b[2] and b[0] < a[2] and a[1] < b[3] and b[1] < a[3]:
+                    print("labels collide: %s and %s" % (a[4], b[4]))
+            for sx, s1, s2, key in S.segs:
+                if key != a[4] and a[0] - 1 < sx < a[2] + 1 and s1 < a[3] and a[1] < s2:
+                    print("the line of %s crosses the label of %s" % (key, a[4]))
+    return g
+
+
+def fig_whole_system(D):
+    return whole_system(D).svg()
+
+
+FIGS = {"whole_system": fig_whole_system}
+
+
+# ---------------------------------------------------------------- the page
+
+CSS = """
+:root{--paper:%(lp)s;--ink:%(li)s;--g1:%(l1)s;--g2:%(l2)s;--g3:%(l3)s;--acc:%(la)s;color-scheme:light dark}
+@media (prefers-color-scheme:dark){:root{--paper:%(dp)s;--ink:%(di)s;--g1:%(d1)s;--g2:%(d2)s;--g3:%(d3)s;--acc:%(da)s}}
+html{background:var(--paper)}
+body{margin:0;background:var(--paper);color:var(--ink);font:1.06rem/1.55 %(font)s;-webkit-text-size-adjust:100%%}
+article{max-width:1400px;margin:0 auto;padding:3.2rem 5%% 6rem;box-sizing:border-box}
+h1{font-weight:400;font-size:2.7rem;line-height:1.08;margin:.4rem 0 1.4rem;width:55%%}
+h2{font-weight:400;font-style:italic;font-size:1.75rem;line-height:1.15;margin:5rem 0 1rem;width:55%%;clear:both}
+h2 .no{display:block;font-style:normal;font-size:.95rem;color:var(--g1);font-variant-caps:all-small-caps;letter-spacing:.1em;margin-bottom:.2rem}
+h3{font-weight:400;font-style:italic;font-size:1.2rem;margin:2rem 0 .6rem;width:55%%}
+p,ul,ol{width:55%%;margin:0 0 1rem;padding:0}
+ul,ol{padding-left:1.2rem;box-sizing:border-box}
+a{color:inherit;text-decoration:underline;text-decoration-thickness:1px;text-decoration-color:var(--g2);text-underline-offset:.16em}
+code{font:.84em/1 ui-monospace,Menlo,Consolas,monospace}
+.sc{font-variant-caps:all-small-caps;letter-spacing:.06em}
+.kicker{font-variant-caps:all-small-caps;letter-spacing:.1em;color:var(--g1);margin:0}
+.lead{font-size:1.2rem;line-height:1.5}
+nav ol{columns:2;column-gap:2rem;list-style:none;padding:0;font-size:.95rem}
+nav li{break-inside:avoid;margin:0 0 .15rem}
+nav .n{display:inline-block;width:1.6rem;color:var(--g1);font-variant-numeric:tabular-nums}
+.row{display:grid;grid-template-columns:55%% 36%%;column-gap:9%%;align-items:start}
+.row>p,.row>ul,.row>ol,.row>h3,.row>figcaption,.row>table{width:auto}
+aside.mn{font-size:.82rem;line-height:1.42;color:var(--g1);padding-top:.25rem}
+aside.mn p{width:auto;margin:0 0 .7rem}
+figure{margin:2.2rem 0 1.6rem;clear:both;width:100%%}
+figure.wide{width:106%%;margin-left:-3%%}
+figure.col{width:55%%;clear:none}
+figure .scroll{overflow-x:auto;overflow-y:hidden;max-width:100%%}
+figure svg{display:block;width:100%%;height:auto}
+figcaption{font-size:.86rem;line-height:1.42;color:var(--g1)}
+figure .row{margin-top:.8rem}
+table{border-collapse:collapse;font-size:.86rem;line-height:1.35;font-variant-numeric:tabular-nums lining-nums}
+th{font-weight:400;font-style:italic;text-align:left;color:var(--g1);vertical-align:bottom;padding:.2rem .9rem .3rem 0;border-bottom:1px solid var(--g2)}
+td{vertical-align:top;padding:.28rem .9rem .28rem 0;border-bottom:1px solid var(--g3)}
+td.r,th.r{text-align:right}
+footer{margin-top:5rem;font-size:.86rem;color:var(--g1)}
+svg text{font-family:%(font)s;fill:var(--ink);font-size:12px}
+@media (max-width:900px){
+h1,h2,h3,p,ul,ol,figcaption,figure.col{width:100%%}
+h1{font-size:2rem}h2{font-size:1.45rem;margin-top:3.5rem}
+.row{display:block}
+figure.wide{width:100%%;margin-left:0}
+aside.mn{margin:0 0 1rem 1.1rem;padding-top:0}
+figure aside.mn{margin-top:.7rem}
+nav ol{columns:1}
+}
+"""
+
+
+def page_css():
+    c = {"font": SERIF}
+    for k, v in (("p", "paper"), ("i", "ink"), ("1", "g1"), ("2", "g2"), ("3", "g3"), ("a", "acc")):
+        c["l" + k], c["d" + k] = LIGHT[v], DARK[v]
+    var = {k: "var(--%s)" % k for k in LIGHT}
+    svg = SVG_CSS % dict(var, font="inherit")
+    svg = "\n".join("svg " + ln.replace("}.", "}\nsvg .") for ln in svg.strip().split("\n")[1:])
+    return (CSS % c).strip() + "\n" + svg
+
+
+def notes(b):
+    if not b.get("n"):
+        return []
+    return ['<aside class="mn">'] + ["<p>%s</p>" % prose(n) for n in b["n"]] + ["</aside>"]
+
+
+def blocks(body, D):
+    """The blocks of a plate. A block with notes is a row: the notes stand
+    beside it on a wide page and under it on a narrow one."""
+    out = []
+    for b in body:
+        row = bool(b.get("n")) and "fig" not in b
+        if row:
+            out.append('<div class="row">')
+        if "p" in b:
+            out.append("<p%s>%s</p>" % (' class="lead"' if b.get("lead") else "", prose(b["p"])))
+        elif "h" in b:
+            out.append("<h3>%s</h3>" % prose(b["h"]))
+        elif "ul" in b or "ol" in b:
+            tag = "ul" if "ul" in b else "ol"
+            out.append("<%s>" % tag)
+            out.extend("<li>%s</li>" % prose(i) for i in b[tag])
+            out.append("</%s>" % tag)
+        elif "fig" in b:
+            out.append('<figure class="%s">' % b.get("cls", "wide"))
+            out.append('<div class="scroll">')
+            out.append(FIGS[b["fig"]](D))
+            out.append("</div>")
+            out.append('<div class="row">')
+            out.append("<figcaption>%s</figcaption>" % prose(b.get("cap", "")))
+            out.extend(notes(b))
+            out.append("</div>")
+            out.append("</figure>")
+        if row:
+            out.extend(notes(b))
+            out.append("</div>")
+    return out
+
+
+def build(D, only=None):
+    del REFS[:]
+    P = D["plates"]
+    out = ["<!doctype html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
+           '<meta name="viewport" content="width=device-width, initial-scale=1">',
+           "<title>%s</title>" % esc(P["title"]),
+           '<meta name="description" content="%s">' % esc(P["description"]),
+           "<style>", page_css(), "</style>", "</head>", "<body>", "<article>", "<header>",
+           '<p class="kicker"><a href="./">wholesky</a></p>', "<h1>%s</h1>" % prose(P["title"])]
+    out.extend(blocks(P["lead"], D))
+    out.append("</header>")
+    out.append("<nav>")
+    out.append("<ol>")
+    for pl in P["plates"]:
+        out.append('<li><span class="n">%d</span><a href="#%s">%s</a></li>' % (pl["no"], pl["id"], prose(pl["title"])))
+    out.append("</ol>")
+    out.append("</nav>")
+    for pl in P["plates"]:
+        if only and pl["id"] != only:
+            continue
+        out.append('<section id="%s">' % pl["id"])
+        out.append('<h2><span class="no">Plate %d</span>%s</h2>' % (pl["no"], prose(pl["title"])))
+        out.extend(blocks(pl["body"], D))
+        out.append("</section>")
+    out.append('<section id="keeping">')
+    out.append("<h2>%s</h2>" % prose(P["keeping"]["title"]))
+    out.extend(blocks(P["keeping"]["body"], D))
+    out.append("</section>")
+    out.append("<footer>")
+    out.extend(blocks(P["footer"], D))
+    out.append("</footer>")
+    out.extend(["</article>", "</body>", "</html>"])
+    return "\n".join(out) + "\n"
+
+
+def data():
+    return {n: load(n) for n in sorted(f[:-5] for f in os.listdir(DATA) if f.endswith(".json"))}
+
+
+# ---------------------------------------------------------------- the check
+
+def anchors(path):
+    """The anchors of the headings of a Markdown file, by GitHub's rule."""
+    seen, out, fence = {}, set(), False
+    with open(path, encoding="utf-8") as fh:
+        for ln in fh:
+            if ln.startswith("```"):
+                fence = not fence
+            m = re.match(r"#{1,6}\s+(.*)", ln)
+            if fence or not m:
+                continue
+            t = re.sub(r"\[([^\]]*)\]\([^)]*\)", r"\1", m.group(1).strip())
+            a = re.sub(r"[^\w\- ]", "", t.lower()).replace(" ", "-")
+            n = seen.get(a, 0)
+            seen[a] = n + 1
+            out.add(a if n == 0 else "%s-%d" % (a, n))
+    return out
+
+
+def check(D, page, sheet):
+    bad = []
+    have_jetway = os.path.isdir(JETWAY)
+    if not have_jetway:
+        print("jetway is not beside the repository: its packages and its headings are not checked")
+    sysn = systems(D)
+    M = D["messages"]
+    fmts = {f["id"] for f in M["formats"]}
+    for m in M["messages"]:
+        for s in [m["from"]] + m["to"]:
+            if s not in sysn:
+                bad.append("message %s names the system %s, which parties.json does not have" % (m["id"], s))
+        for k in [m["format"]] + ([m["also"]] if m.get("also") else []):
+            if k not in fmts:
+                bad.append("message %s names the format %s" % (m["id"], k))
+        if m["basis"] not in M["basis"]:
+            bad.append("message %s names the basis %s" % (m["id"], m["basis"]))
+    for st in M["steps"]:
+        if st["system"] not in sysn:
+            bad.append("step %s names the system %s, which parties.json does not have" % (st["id"], st["system"]))
+
+    def packages(owner, pks, pending):
+        for pk in pks:
+            if pk.startswith("jetway:"):
+                if not have_jetway:
+                    continue
+                path = os.path.join(JETWAY, pk[len("jetway:"):])
+            else:
+                path = os.path.join(ROOT, pk)
+            if not os.path.exists(path):
+                if pending:
+                    print("pending: %s names %s, which is not here yet" % (owner, pk))
+                else:
+                    bad.append("%s names the package %s, which does not exist" % (owner, pk))
+
+    for m in M["messages"]:
+        packages("message " + m["id"], m.get("package", []), m.get("pending"))
+    for f in M["formats"]:
+        packages("format " + f["id"], f.get("package", []), False)
+    for s in sysn.values():
+        packages("system " + s["id"], s.get("package", []), False)
+    for row in D.get("coverage", {}).get("systems", []):
+        packages("coverage " + row["id"], row.get("package", []), row.get("pending"))
+
+    refs = set(REFS)
+    for m in M["messages"] + M["steps"] + M["money"]:
+        refs.update(m.get("src", []))
+    cache = {}
+    for ref in sorted(refs):
+        base = JETWAY if ref.startswith("jetway:") else ROOT
+        if ref.startswith("jetway:") and not have_jetway:
+            continue
+        rel = ref.split(":", 1)[-1] if ref.startswith("jetway:") else ref
+        path, _, anchor = rel.partition("#")
+        full = os.path.join(base, path)
+        if not os.path.exists(full):
+            bad.append("the link %s names a file that does not exist" % ref)
+            continue
+        if anchor and path.endswith(".md"):
+            if full not in cache:
+                cache[full] = anchors(full)
+            if anchor not in cache[full]:
+                bad.append("the link %s names no heading" % ref)
+
+    ids = re.findall(r'\sid="([^"]+)"', page)
+    for i in sorted(set(ids)):
+        if ids.count(i) > 1:
+            bad.append("the id %s is %d times in the page" % (i, ids.count(i)))
+    for m in re.finditer(r'href="#([^"]+)"', page):
+        if m.group(1) not in ids:
+            bad.append("the link #%s names no id of the page" % m.group(1))
+    for path, want in ((PAGE, page), (SHEET, sheet)):
+        try:
+            with open(path, encoding="utf-8") as fh:
+                got = fh.read()
+        except IOError:
+            got = None
+        if got != want:
+            bad.append("%s is not what the data gives: run scripts/atlas.py" % os.path.relpath(path, ROOT))
+    for b in bad:
+        print("FAIL: " + b)
+    print("atlas: %d plates, %d messages, %d steps, %d links checked, %d faults" % (
+        len(D["plates"]["plates"]), len(M["messages"]), len(M["steps"]), len(refs), len(bad)))
+    return 1 if bad else 0
+
+
+def main():
+    D = data()
+    if "--lint" in sys.argv:
+        whole_system(D, lint=True)
+        return 0
+    if "--only" in sys.argv:
+        # a page with 1 plate, to look at it alone: --only ID FILE
+        i = sys.argv.index("--only")
+        with open(sys.argv[i + 2], "w", encoding="utf-8") as fh:
+            fh.write(build(D, sys.argv[i + 1]))
+        return 0
+    page = build(D)
+    sheet = whole_system(D, standalone=True).svg(standalone=True)
+    if "--check" in sys.argv:
+        return check(D, page, sheet)
+    with open(PAGE, "w", encoding="utf-8") as fh:
+        fh.write(page)
+    with open(SHEET, "w", encoding="utf-8") as fh:
+        fh.write(sheet)
+    print("wrote %s and %s" % (os.path.relpath(PAGE, ROOT), os.path.relpath(SHEET, ROOT)))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

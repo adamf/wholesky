@@ -1,0 +1,48 @@
+{
+  "about": "The words of the page. In a paragraph, [words](path#anchor) is a link to a document of the repository, and `x` is code. 'n' is the notes that stand in the margin beside a block. 'fig' names a function of scripts/atlas.py.",
+  "title": "An atlas of the passenger airline system",
+  "description": "The passenger airline system on 1 sheet, and plates of its messages, its day, its money and its limits, drawn from the data of wholesky and jetway.",
+  "lead": [
+    {"lead": true, "p": "This atlas draws the passenger airline system as [wholesky](index.html) and jetway model it: the parties, the messages between them, and what a day costs. A generator draws each plate from data files of the repository, and the margin gives the source of each number. The passengers, the fares and the aircraft types of the world are synthetic. The hosted demos are off, and no plate reads a running world."}
+  ],
+  "plates": [
+    {
+      "id": "whole-system",
+      "no": 1,
+      "title": "The whole system on 1 sheet",
+      "body": [
+        {"p": "A flight is sold for 63 days, made ready for 3 hours, flown, and settled after midnight. The sheet has those 4 parts from left to right, each on its own scale of time. The 25 staves are the systems of 10 parties. The upper 17 pass the passenger and the money, and the lower 8 pass the aircraft.",
+         "n": ["The booking window of the world has 63 days in 16 time frames. They are those of the Passenger Origin Destination Simulator. [revenue-management.md](docs/revenue-management.md#what-the-desk-shows)"]},
+        {"fig": "whole_system", "cap": "1 flight, from the booking window to the settlement. A mark in full ink is a message on the wire. A grey mark is a file, an act or an event that crosses no socket. A dashed mark is not on the main branch on 26 December 2026."},
+        {"p": "A vertical mark is 1 message. Its dot is on the stave of the sender, and its point is on the stave of the receiver. A short tick on a stave is a step that a system takes alone. The red line is the aircraft, from the gate where it leaves to the gate where it arrives.",
+         "n": ["In the booking window a mark stands for traffic that continues until the day: a carrier sends AVS again each 30 s. The marks of the door are all at T−10. The sheet spreads them to the right to make them readable.",
+               "Point at a mark to read its sender, its receiver, its standard and its package. The same list is [messages.json](docs/atlas/messages.json)."]},
+        {"p": "Before the day, the traffic is between the sellers and the commercial systems of the carrier. In the 3 hours before departure, reservations give the flight to the airport: the name list at T−180, and its changes at T−60. When the door closes, departure control reports to 5 systems: reservations, the accounts, the arrival station, the border agency, and the carrier that issued a passenger's ticket. The aircraft then reports its own movements, and the towers confirm them on a second network.",
+         "n": ["The times are those of the ground timetable. [README, Status](README.md#status) lists its 8 steps, and `internal/sim/sim.go` has each step with its minute.",
+               "Each package and the document that it follows are in [jetway's list of packages](jetway:README.md#packages). [Its roadmap](jetway:docs/roadmap.md#items-blocked-on-missing-documents) lists the documents that the project did not buy."]},
+        {"p": "3 marks are less than they look. The world sends no SSM: its schedule is a file, and a change on the day is an ASM. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release and the deferred defect are dashed, because they are not on the main branch.",
+         "n": ["[missing-systems.md](docs/missing-systems.md#large-systems-on-the-wire) lists what each system of the sheet lacks."]}
+      ]
+    }
+  ],
+  "keeping": {
+    "title": "How to keep the atlas",
+    "body": [
+      {"ol": [
+        "A fact is in 1 file of `docs/atlas/`. `scripts/atlas.py` reads those files and writes `docs/atlas.html` and `docs/atlas/whole-system.svg`. Do not edit those 2 files by hand.",
+        "To add a system, add it to a party in `parties.json` with the packages that hold it. Plate 1 gives it a stave.",
+        "To add a message, add an entry to `messages.json` with `from`, `to`, `at`, `format`, `standard`, `basis`, `package` and `src`. Plate 1 draws the entry when it has `sheet`.",
+        "Run `python3 scripts/atlas.py --lint`. It prints each label of plate 1 that another mark covers. Move a label with `dx`, `dy`, `side` or `at` in `sheet`.",
+        "An entry that is not on the main branch has `\"pending\": true`, and the page draws it dashed. Remove the key when the work is merged, and give the entry its `src`.",
+        "To add a plate, add its function to `FIGS` in `scripts/atlas.py` and its words to `plates.json`.",
+        "Run `python3 scripts/atlas.py`, then `python3 scripts/atlas.py --check` and `python3 scripts/prose.py .`.",
+        "Open the page at a width of 1440 px and of 390 px, in the light theme and in the dark theme, and read each plate.",
+        "Give each number its source: a link to the section of a document, or the file and where it is from. The check fails on a link that names no heading.",
+        "Write each sentence to `docs/style.md`."
+      ]}
+    ]
+  },
+  "footer": [
+    {"p": "`scripts/atlas.py` draws this page from the files of `docs/atlas/`. The method of the plates is Edward Tufte's: the data is the picture, and the words, the numbers and the pictures are together. [wholesky](index.html) is under the MIT licence."}
+  ]
+}
