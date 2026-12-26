@@ -719,6 +719,29 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   else. A departure in snow or freezing rain is now de-iced at a pad
   with a rate, and is de-iced again after its holdover time: see
   "De-icing" in [noc.md](noc.md).
+- **The world's own weather brought no snow.** The world had no
+  temperature, and a day had de-icing only when somebody added snow to
+  it. An airport now has the mean temperature of each month, from
+  GHCN-M of NOAA, and a weather system that the world draws brings snow
+  to the airports under it that are cold enough on the day. 474 of the
+  2,949 airports have no station within 150 km and no snow from a drawn
+  system. See "De-icing" in [noc.md](noc.md).
+- **A de-icing cost no money.** It cost minutes only. The scorecard now
+  has the line `de-icing`: $2,500, $5,000 or $10,000 for each de-icing,
+  by the seats of the aircraft. The operations centre's projection
+  counts it.
+- **A gate had no size.** A wide-body aircraft took any gate of its
+  carrier. A carrier's gates are now counted for 2 sizes, and a
+  wide-body aircraft takes a wide-body gate only.
+- **A remote stand cost no minutes, and nobody was asked.** An arrival
+  that the desk sent to a remote stand after 60 minutes was 60 minutes
+  late. A bus now takes 15 minutes from the stand to the terminal. A
+  seat that runs operations is asked about each arrival that would wait
+  more than 15 minutes, and can have it go to a remote stand at once.
+- **A carrier had no choice in the snow.** The tower de-iced a departure
+  again when its holdover time passed in the queue for the runway. A
+  carrier can now hold its departures at the gate before a de-icing,
+  with the lever `deice`.
 - **No airport was closed at night.** A flight that was hours late left
   Santa Ana or landed at Frankfurt at any time. 15 airports now have
   their published night rule, and the operations desk holds or cancels
@@ -1119,18 +1142,31 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   later, and its wait at the runway is of a later minute than its own.
   On a day of the compiled sky, 1 such pair of flights was seen. This
   was so before a crew could change aircraft.
-- **The world's own weather brings no snow.** The world has no
-  temperature and no record of a climate. Each weather system that the
-  world draws says no kind, and a day has de-icing only when a seat, a
-  model, a forecast or a scenario adds snow or freezing rain. The times
-  of a de-icing, the rate of the pads and the holdover time are the
-  world's numbers: no public figure for them was read. See "De-icing" in
-  [noc.md](noc.md).
-- **A carrier's gates are 1 group.** A gate has no size and no terminal,
-  and 2 carriers share none. The count of the gates is from the
-  schedule, with a margin that is the world's number. The aircraft of a
-  first departure and of a last arrival take no gate. See "The gates" in
-  [noc.md](noc.md).
+- **The pads of an airport in the snow of a drawn system.** Since 26
+  December 2026 a weather system that the world draws brings snow to the
+  airports under it that are cold enough on the day, on 105 days of
+  2027. The pads of an airport take half of the normal rate of its
+  runway, and at a hub the queue for them grows for the hours of the
+  snow. On 22 January 2027 a departure that is de-iced keeps its gate 60
+  minutes for it as a mean, and the longest keeps it 304. The times of a
+  de-icing, the rate of the pads, the holdover time and the spread of a
+  day's temperature are the world's numbers. No measurement of an
+  airport was read to hold the rate of the pads against. See "De-icing"
+  and "What the airports cost a day" in [noc.md](noc.md).
+- **A carrier's gates are 1 group.** A gate has 1 of 2 sizes and no
+  terminal, and 2 carriers share none. The count of the gates of each
+  size is from the schedule, with a margin that is the world's number.
+  The aircraft of a first departure and of a last arrival take no gate.
+  A seat chooses a remote stand for an arrival before the arrival asks
+  for a gate only, and no aircraft is towed off a gate for an arrival.
+  See "The gates" in [noc.md](noc.md).
+- **The policy to hold a departure before its de-icing changes no day
+  of drawn weather.** A departure is de-iced a second time only when the
+  queue for the runway is longer than the holdover time. The pads are
+  slower than the runway under each system that the world draws, so
+  that queue does not form. The lever `deice` changes a day only when
+  somebody adds weather that leaves the runway less than half of its
+  rate.
 - **The bags of a flight that lands at another airport are not
   worked.** The passengers are carried on to their own airport. The bag
   office there does not work the flight, so a bag that the flight left

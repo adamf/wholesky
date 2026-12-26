@@ -72,9 +72,9 @@ const (
 	// pads of an airport de-ice no fewer than 10 aircraft an hour.
 	PadShare = 0.5
 	// Holdover is the longest time from the end of a de-icing to the
-	// take-off, in minutes. It is the world's number. The tables of the
-	// Federal Aviation Administration have 9 to 160 minutes for a fluid of
-	// type IV (https://en.wikipedia.org/wiki/Aircraft_deicing_fluid).
+	// take-off, in minutes. It is the world's number. One encyclopaedia has
+	// 9 to 160 minutes for a fluid of type IV
+	// (https://en.wikipedia.org/wiki/Aircraft_deicing_fluid).
 	Holdover = 45
 	// MaxDeIce is the most times that 1 departure is de-iced.
 	MaxDeIce = 3

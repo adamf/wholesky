@@ -325,13 +325,21 @@ built, but no component sends them yet.
 **Airport systems.** These are common-use check-in (CUPPS), gate
 management, FIDS, stand allocation and de-icing. The day's plan has a
 part of them ([noc.md](noc.md#the-airports)). An airport has taxi times,
-a queue for its runway, the gates of each carrier, and a night rule
-where it publishes one. It has de-icing under snow or freezing rain that
-somebody adds to the day. CUPPS, FIDS and stand allocation are not done.
-Stand allocation matters for connections,
+a queue for its runway, a count of each carrier's gates in 2 sizes, a
+remote stand with a bus, and a night rule where it publishes one. It has
+de-icing by the climate, with a cost. CUPPS, FIDS and stand allocation
+are not done. Stand allocation matters for connections,
 because a bag makes or misses its connection depending on the stand
 distance. CUPPS is how a departure control system (DCS) is driven at a
 shared airport.
+
+**Terminals.** An airport of the world has no terminal. The record of an
+airport has a code, a name, a city, a country, a place and a clock, and
+the data that the compiler reads has no terminal for an airport or for a
+carrier. Nothing is built for terminals: a carrier's gates at an airport
+are 1 group, and a connection has no walk from one terminal to another.
+The plan does not tow an aircraft off a gate for an arrival, gives no
+gate of 1 carrier to another, and has no de-icing for frost ([noc.md](noc.md#what-is-not-built-at-the-airports)).
 
 **Ground handling and catering.** Ground handlers receive the load
 messages the DCS already sends. A turnaround is built from its tasks,
