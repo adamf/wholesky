@@ -849,6 +849,33 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: the day and its clock
 
+- **The calendar is off unless it is set, because a flight that is off
+  is still a flight of the day in parts of the world.** With `skyd
+  -calendar` a flight does not fly on a day that its days do not have.
+  On 26 December 2026 each loop over the schedule was read, and a world
+  was flown through a midnight. These parts do not pass over such a
+  flight:
+  - At midnight the world announces each as a cancellation. The tape has
+    an incident, and the distribution systems, the airport and air
+    traffic control get the messages of a cancellation. Lufthansa's 24
+    flights that were off on a Tuesday were each announced.
+  - The airport's model of a connection can take such a flight as the
+    flight that a party came in on, or goes on with. The party is then
+    counted as a missed connection, and the carrier is charged for it.
+    Bags that were left behind can be sent on such a flight.
+  - The next flight over a pair of airports, which sets what a denied
+    boarding or a missed connection costs, can be such a flight.
+  - The pool of a joint venture, the operations centre's projection and
+    its thinning of a schedule, the revenue management desk's lists and
+    trials, the groups that ask for tomorrow, the overheads of a seat
+    kilometre and the lobby's count of flights count such a flight.
+  - A world that has joined this one, and a booking that is made by
+    hand, can sell a seat on such a flight.
+  - A lever of revenue management, a ferry and an injected technical
+    fault are not refused for such a flight.
+
+  A world with no calendar flies each flight each day, and has none of
+  this.
 - **`world.json` is of an older compiler.** The file was compiled on 1
   September 2026 with the default arguments. The compiler changed on 18
   November 2026: it plans a route out and back, with a turnaround by the

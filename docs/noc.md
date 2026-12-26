@@ -513,10 +513,12 @@ flies each day. Until 25 December 2026 each flight flew each day.
 
 - **The calendar.** A world sells and flies 1 date of the wire. Its day
   number still has a calendar date, from the date on which the world's
-  economy starts. With `skyd -calendar`, which is the default, the plan
-  has that date, and each new day moves it on by 1 day
-  (`dayplan.Plan.Calendar`). The weather and each flight's own delay
-  stay of the date of the wire.
+  economy starts. With `skyd -calendar` the plan has that date, and each
+  new day moves it on by 1 day (`dayplan.Plan.Calendar`). The weather
+  and each flight's own delay stay of the date of the wire. The calendar
+  is off unless it is set, and each flight then flies each day:
+  [known-defects.md](known-defects.md#open-the-day-and-its-clock) lists
+  the parts of the world that do not pass over a flight that is off.
 - **A flight that is off.** On a day that its days do not have, a flight
   is off. It is in no line. It has no crew, no slot and no ground
   timetable. The world's travellers are not offered it, and the day's

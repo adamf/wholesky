@@ -304,9 +304,13 @@ booking dates.
 
 A world sells and flies 1 date of the wire, again and again. Its days
 still have a calendar. The world's day number counts from 0, and day 0
-has the date on which the world's economy starts. With `skyd -calendar`,
-which is the default, that date has a day of the week and a month that
-count. Until 25 December 2026 each day had the same travellers.
+has the date on which the world's economy starts. With `skyd -calendar`
+that date has a day of the week and a month that count. Without it each
+day has the same travellers, and each flight flies each day. The
+calendar is off unless it is set:
+[known-defects.md](known-defects.md#open-the-day-and-its-clock) lists
+the parts of the world that still take a flight that is off as a flight
+of the day.
 
 The Transportation Security Administration of the United States
 publishes the count of passengers at its checkpoints for each day
