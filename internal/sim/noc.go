@@ -264,7 +264,8 @@ func (s *Sim) arrivalsUnder(code string, c dayplan.Cell) int {
 	}
 	n := 0
 	for _, f := range s.Flights[code] {
-		if under[f.To] && f.ArrMin >= c.Start && f.ArrMin < c.End {
+		// A flight that the schedule does not have today does not arrive.
+		if under[f.To] && f.ArrMin >= c.Start && f.ArrMin < c.End && !s.fate.Of(f).Off {
 			n++
 		}
 	}
@@ -1143,6 +1144,10 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	gates, pads := map[string]*gateSignal{}, map[string]*deiceSignal{}
 	for _, f := range s.Flights[code] {
 		fate := s.fate.Of(f)
+		if fate.Off {
+			// Not a flight of today: the day's counts do not have it.
+			continue
+		}
 		v.Day.Flights++
 		status := w.flightStatus(f, fate, pos)
 		switch status {

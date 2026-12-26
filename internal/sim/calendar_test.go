@@ -207,6 +207,23 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	if sc := w.scoreAt(code, 12*60); sc.Flights != flying || sc.Cancelled != 0 {
 		t.Errorf("the scorecard counts %d flights and %d cancelled, want %d and 0", sc.Flights, sc.Cancelled, flying)
 	}
+	// The operations centre counts the flights of the Tuesday, and a
+	// weather system over the airport where the flight would land has the
+	// arrivals of the Tuesday.
+	nv, ok := w.NOC(code)
+	if d := nv.(nocView).Day; !ok || d.Flights != flying || d.Cancelled != 0 {
+		t.Errorf("the operations centre counts %d flights and %d cancelled, want %d and 0", d.Flights, d.Cancelled, flying)
+	}
+	all := dayplan.Cell{Airports: []string{off.To}, Start: 0, End: 2 * 24 * 60}
+	arrivals := 0
+	for _, f := range s.Flights[code] {
+		if f.To == off.To && f.Days == "" {
+			arrivals++
+		}
+	}
+	if got := s.arrivalsUnder(code, all); got != arrivals {
+		t.Errorf("%d flights of %s arrive at %s under a system of the whole day, want the %d of a Tuesday", got, code, off.To, arrivals)
+	}
 	if _, err := w.Act(ctx, code, airline.Action{Kind: "cancel", Flight: off.Carrier + off.Number, Board: off.From}); err == nil || !strings.Contains(err.Error(), "not flown on a Tuesday") || !strings.Contains(err.Error(), "13457") {
 		t.Errorf("a cancellation of a flight that is off: %v", err)
 	}
