@@ -875,6 +875,10 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **The days of a service that flies do not change.** A seat names the
   days of a service when it orders the service. No lever changes the
   days of a flight that is in the schedule.
+- **The schedule file does not have the days of a flight.** `worldc
+  -ssim` and the start pack of a carrier write each flight as a flight
+  of the 1 date of the file, and a schedule that is read from a file has
+  each flight on each day.
 - **A flight that is off can be booked by hand.** The world's travellers
   are not offered a flight on a day on which it does not fly, and the
   fill sells none of its seats. The carrier's own system still has its
