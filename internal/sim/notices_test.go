@@ -107,7 +107,13 @@ func bookTold(ctx context.Context, t *testing.T) toldBook { return bookToldWith(
 // to hi. E has no flight in most of the tests, and then has no answer.
 func bookToldWith(ctx context.Context, t *testing.T, lo, hi float64) toldBook {
 	t.Helper()
-	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
+	return bookToldIn(ctx, t, "United States", lo, hi)
+}
+
+// bookToldIn is told's book with the airports in a country.
+func bookToldIn(ctx context.Context, t *testing.T, country string, lo, hi float64) toldBook {
+	t.Helper()
+	s, by := bootRerouteWorldIn(ctx, t, time.Hour, country)
 	s.clock.Sync(time.Now(), 360, 0)
 	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
 	na := paxWith(t, 1, 0.37, 1)

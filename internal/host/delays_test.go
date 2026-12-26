@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"strings"
 	"testing"
 	"time"
 
@@ -160,5 +161,73 @@ func TestAnotherFlightLandsBeforeTheDelayedOne(t *testing.T) {
 		if got := tn.landsBefore(r, irops.Routing{Legs: c.legs}, job); got != c.want {
 			t.Errorf("%s: lands before %v, want %v", c.name, got, c.want)
 		}
+	}
+}
+
+// The flights that a party is offered, against the trip that it had,
+// worked by hand. BA0100 from XAA to XBB was to leave at 10:00, minute 600,
+// and to land at 11:40, minute 700. The carrier's own flights have the
+// times of the schedule, and another carrier's those of the segment.
+//
+//   - BA0102 lands at 13:40: 120 minutes late.
+//   - BA0200 and BA0302 over the hub land at 13:20: 100 minutes late.
+//   - BA0098 leaves at 08:00 and lands at 09:40: 120 minutes early, and
+//     120 minutes sooner.
+//   - BA0102 of the next day lands 24 hours and 120 minutes late.
+//   - The party flew on to XCC on BA0600, which lands at 13:40, minute 820.
+//     BA0400 direct lands at 11:40: 120 minutes sooner than the trip was
+//     to end.
+//   - The party reaches XBB on LH0902 and keeps BA0600: the end of its
+//     trip is as it was.
+//   - LH0950 leaves at 23:00 and lands at 01:00 on the next day, minute
+//     1500: 800 minutes late.
+//   - The party came in on BA0050 at 06:40 and keeps it: its first flight
+//     is no earlier than it was.
+func TestTheFlightsThatAPartyIsOffered(t *testing.T) {
+	leg := func(number, from, to string, dep, arr int) world.Flight {
+		return world.Flight{Carrier: "BA", Number: number, From: from, To: to, DepMin: dep, ArrMin: arr}
+	}
+	r := &reaccom{legs: map[string]world.Flight{}}
+	for _, f := range []world.Flight{leg("0098", "XAA", "XBB", 480, 580), leg("0102", "XAA", "XBB", 720, 820), leg("0200", "XAA", "XHB", 630, 690),
+		leg("0302", "XHB", "XBB", 715, 800), leg("0600", "XBB", "XCC", 760, 820), leg("0400", "XAA", "XCC", 640, 700), leg("0050", "XDD", "XAA", 400, 500)} {
+		r.legs[strings.TrimLeft(f.Number, "0")+"/"+f.From] = f
+	}
+	tn := &Tenant{Carrier: world.Carrier{Designator: "BA"}}
+	dead := leg("0100", "XAA", "XBB", 600, 700)
+	seg := func(carrier, number, board, wire, dep, arr string) pnr.Segment {
+		return pnr.Segment{Type: pnr.SegmentAir, Carrier: carrier, FlightNum: number, Board: board, WireDate: wire, DepartTime: dep, ArriveTime: arr, Status: "HK"}
+	}
+	for _, c := range []struct {
+		name          string
+		held, dropped []pnr.Segment
+		before        []string
+		late, early   int
+	}{
+		{"the next flight of the pair", []pnr.Segment{seg("BA", "0102", "XAA", "26NOV", "", "")}, nil, nil, 120, 0},
+		{"over the hub", []pnr.Segment{seg("BA", "0200", "XAA", "26NOV", "", ""), seg("BA", "0302", "XHB", "26NOV", "", "")}, nil, nil, 100, 0},
+		{"an earlier flight", []pnr.Segment{seg("BA", "0098", "XAA", "26NOV", "", "")}, nil, nil, -120, 120},
+		{"the next day", []pnr.Segment{seg("BA", "0102", "XAA", "27NOV", "", "")}, nil, nil, 1560, 0},
+		{"direct, where the trip went on", []pnr.Segment{seg("BA", "0400", "XAA", "26NOV", "", "")}, []pnr.Segment{seg("BA", "0600", "XBB", "26NOV", "", "")}, nil, -120, 0},
+		{"the flight onward is kept", []pnr.Segment{seg("LH", "0902", "XAA", "26NOV", "1010", "1150"), seg("BA", "0600", "XBB", "26NOV", "", "")}, nil, []string{"BA600/XBB/26NOV"}, 0, 0},
+		{"another carrier's flight over midnight", []pnr.Segment{seg("LH", "0950", "XAA", "26NOV", "2300", "0100")}, nil, nil, 800, 0},
+		{"another carrier's flight at 09:00", []pnr.Segment{seg("LH", "0890", "XAA", "26NOV", "0900", "1040")}, nil, nil, -60, 60},
+		{"the flight that came in is kept", []pnr.Segment{seg("BA", "0050", "XDD", "26NOV", "", ""), seg("BA", "0102", "XAA", "26NOV", "", "")}, nil, []string{"BA50/XDD/26NOV"}, 120, 0},
+		{"a segment with no time", []pnr.Segment{seg("LH", "0950", "XAA", "26NOV", "", "")}, nil, nil, 0, 0},
+		{"no flight", nil, nil, nil, 0, 0},
+	} {
+		before := map[string]bool{}
+		for _, k := range c.before {
+			before[k] = true
+		}
+		late, early := tn.offered(r, dead, "26NOV", irops.Outcome{Held: c.held, Dropped: c.dropped}, before)
+		if late != c.late || early != c.early {
+			t.Errorf("%s: %d minutes late and %d early, want %d and %d", c.name, late, early, c.late, c.early)
+		}
+	}
+	// What a booking held beside the cancelled flight: its live flights.
+	rec := &pnr.PNR{Segments: []pnr.Segment{seg("BA", "0100", "XAA", "26NOV", "", ""), seg("BA", "0600", "XBB", "26NOV", "", ""), seg("BA", "0050", "XDD", "26NOV", "", "")}}
+	rec.Segments[2].Status = "XX"
+	if got := heldBeside(rec, &rec.Segments[0]); len(got) != 1 || !got["BA600/XBB/26NOV"] {
+		t.Errorf("the booking held %v beside BA0100, want BA0600 alone", got)
 	}
 }

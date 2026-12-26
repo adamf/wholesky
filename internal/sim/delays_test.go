@@ -2,7 +2,10 @@ package sim
 
 import (
 	"context"
+	"encoding/json"
 	"fmt"
+	"net/http"
+	"net/http/httptest"
 	"strings"
 	"testing"
 	"time"
@@ -284,6 +287,58 @@ func TestThePassengersOfALongDelayAnswer(t *testing.T) {
 	if one, ok := w.Reaccommodation("BA", "BA0100", "XAA"); !ok || len(one.(host.Delayed).List) != 8 {
 		t.Errorf("the list of the delayed flight for a seat: %+v, %v: want its 8 bookings", one, ok)
 	}
+	// The same through the world's own server, as a page and a model's
+	// tool read it.
+	mux := http.NewServeMux()
+	s.airlineSrv.Routes(mux)
+	var served struct {
+		Delays struct {
+			Flights     int            `json:"flights"`
+			Passengers  int            `json:"passengers"`
+			Connecting  int            `json:"connecting"`
+			Told        int            `json:"told"`
+			Answers     map[string]int `json:"answers"`
+			ToAnswer    int            `json:"to_answer"`
+			Refunded    int            `json:"refunded"`
+			RefundAsked int64          `json:"refund_asked"`
+			Moved       int            `json:"moved"`
+			List        []struct {
+				Flight   string `json:"flight"`
+				DepDelay int    `json:"dep_delay"`
+			} `json:"list"`
+		} `json:"delays"`
+	}
+	page := httptest.NewRecorder()
+	mux.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/carrier/BA/reaccom", nil))
+	if err := json.Unmarshal(page.Body.Bytes(), &served); err != nil {
+		t.Fatal(err)
+	}
+	if sd := served.Delays; page.Code != http.StatusOK || sd.Flights != 1 || sd.Passengers != 19 || sd.Connecting != 2 || sd.Told != 15 || sd.ToAnswer != 4 || sd.Refunded != 2 || sd.RefundAsked != 30000 ||
+		sd.Moved != 5 || sd.Answers["refund"] != 1 || len(sd.List) != 1 || sd.List[0].Flight != "BA0100" || sd.List[0].DepDelay != 200 {
+		t.Errorf("the server has the delays as %d %+v\nwant what the seat's view has", page.Code, sd)
+	}
+	var one struct {
+		List []struct {
+			Locator  string `json:"locator"`
+			Answer   string `json:"answer"`
+			Connects bool   `json:"connects"`
+		} `json:"list"`
+	}
+	page = httptest.NewRecorder()
+	mux.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/carrier/BA/reaccom?flight=BA0100&board=XAA", nil))
+	json.Unmarshal(page.Body.Bytes(), &one) //nolint:errcheck
+	answered, connects := 0, 0
+	for _, m := range one.List {
+		if m.Answer != "" {
+			answered++
+		}
+		if m.Connects {
+			connects++
+		}
+	}
+	if page.Code != http.StatusOK || len(one.List) != 8 || answered != 5 || connects != 1 {
+		t.Errorf("the server has the delayed flight as %d with %d bookings, %d answers and %d that connect, want 200, 8, 5 and 1", page.Code, len(one.List), answered, connects)
+	}
 	time.Sleep(300 * time.Millisecond)
 	if got := s.Ledger.Total(); got != 330000 || !s.Ledger.Holds(b.b) {
 		t.Errorf("the ledger has %d cents after B had its money back, and holds B %v: want the 330000 that it had, and true", got, s.Ledger.Holds(b.b))
@@ -447,8 +502,8 @@ func TestTheAnswersToADelayAreTheSameWithNobodyTold(t *testing.T) {
 	b := bookDelayed(ctx, t)
 	s, ba, day, late := b.s, b.ba, b.day, b.by["BA0100"]
 	w := seatWorld{s}
-	if res, err := w.Act(ctx, "BA", airline.Action{Kind: "tell", Policy: host.TellNobody}); err != nil || !strings.Contains(res, `"nobody"`) || !strings.Contains(res, "delay") {
-		t.Fatalf("the tell lever answered %q, %v: want the policy nobody, for a cancellation and for a delay", res, err)
+	if res, err := w.Act(ctx, "BA", airline.Action{Kind: "tell", Policy: host.TellNobody}); err != nil || !strings.Contains(res, `"nobody"`) {
+		t.Fatalf("the tell lever answered %q, %v: want the policy nobody", res, err)
 	}
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "retime", Flight: "BA0100", Board: "XAA", Minutes: 200}); err != nil {
 		t.Fatal(err)
@@ -666,5 +721,76 @@ func TestAPartyOfADelayedFlightGoesToAnotherCarrier(t *testing.T) {
 	time.Sleep(300 * time.Millisecond)
 	if sc := w.scoreAt("BA", 360); sc.Costs["refunds"] != 30000 || sc.Costs[costOtherCarriers] != 54600 {
 		t.Errorf("the scorecard has refunds of %d and %d for seats on other carriers, want 30000 and 54600", sc.Costs["refunds"], sc.Costs[costOtherCarriers])
+	}
+}
+
+// The compensation of Regulation 261 for a cancelled flight follows the
+// flights that each party is offered. The book is told's, with the
+// airports in Germany, at 06:00. BA cancels BA0100, 500 km, for a cause of
+// its own, and tells its passengers at once. BA0100 was to land at 11:40.
+// Article 7(1)(a) is EUR 250: 27,000 cents, and half is 13,500.
+//
+//	A  2  BA0102, lands 13:40, 120 minutes late        half: 27,000
+//	B  2  BA0200 and BA0302, land 13:20, 100 late      none
+//	C  1  BA0102, 120 late                             half: 13,500
+//	D  3  BA0202 and BA0304, land 20:00, 500 late      full: 81,000
+//	E  4  no flight                                    full: 108,000
+//	H  1  BA0200 and BA0302, 100 late                  none
+//	   1  held by a distribution system: 180 late      full: 27,000
+//
+// That is 256,500 cents. B asks for the money back and C asks for another
+// flight: each keeps the times of the flights that it was offered. The
+// care is a meal of 1,500 cents for each passenger who was not told at
+// home: D, H and the 1 held elsewhere, 7,500 cents. The line is 264,000.
+// Before 25 December 2026 each of the 14 passengers was taken to land 3
+// hours late: 378,000 and the same care.
+//
+// The line is the same when D and H have been to the airport.
+func TestTheCompensationOfACancelledFlightByTheNewFlights(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	b := bookToldIn(ctx, t, "Germany", 0, 1)
+	s, ba, dead := b.s, b.ba, b.by["BA0100"]
+	w := seatWorld{s}
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA", Reason: "aircraft unserviceable"}); err != nil {
+		t.Fatal(err)
+	}
+	passEnds(t, ba, dead, 1)
+	r := atTheAirport(t, ba, dead, 0)
+	list := byLocator(r)
+	for loc, want := range map[string]int{b.a: 120, b.b: 100, b.c: 120, b.d: 500, b.e: 0, b.h: 100} {
+		if m := list[loc]; m.Late != want || m.Early != 0 {
+			t.Errorf("%s is %d minutes late and %d early, want %d and 0: %+v", loc, m.Late, m.Early, want, m)
+		}
+	}
+	if list[b.e].Left == "" || !list[b.b].Refunded || list[b.c].Answer != host.AnswerAnother {
+		t.Fatalf("E is %+v, B %+v and C %+v: want E left, B with the money back and C on another flight", list[b.e], list[b.b], list[b.c])
+	}
+	time.Sleep(300 * time.Millisecond)
+	if sc := w.scoreAt("BA", 360); sc.Costs["passenger rights"] != 264000 {
+		t.Errorf("the scorecard owes the passengers %d cents at 06:00, want 264000", sc.Costs["passenger rights"])
+	}
+	atTheAirport(t, ba, dead, 554)
+	if sc := w.scoreAt("BA", 554); sc.Costs["passenger rights"] != 264000 {
+		t.Errorf("the scorecard owes the passengers %d cents when each party has been to the airport, want 264000", sc.Costs["passenger rights"])
+	}
+	// A seat reads the 2 numbers of each booking through the world's server.
+	mux := http.NewServeMux()
+	s.airlineSrv.Routes(mux)
+	var one struct {
+		List []struct {
+			Locator string `json:"locator"`
+			Late    int    `json:"late"`
+		} `json:"list"`
+	}
+	page := httptest.NewRecorder()
+	mux.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/carrier/BA/reaccom?flight=BA0100&board=XAA", nil))
+	json.Unmarshal(page.Body.Bytes(), &one) //nolint:errcheck
+	late := map[string]int{}
+	for _, m := range one.List {
+		late[m.Locator] = m.Late
+	}
+	if page.Code != http.StatusOK || late[b.d] != 500 || late[b.a] != 120 {
+		t.Errorf("the server has D %d and A %d minutes late, want 500 and 120", late[b.d], late[b.a])
 	}
 }

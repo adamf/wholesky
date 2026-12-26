@@ -217,7 +217,13 @@ func (s *Sim) announceReinstatement(ctx context.Context, t *host.Tenant, f world
 	// passenger who was moved and then asked for the money back is owed
 	// for it too. Those of them who were told before they left home are
 	// owed no care.
-	re.owed = s.owedCancelled(f, was, re.moved+out.Record.Refunded, out.Record.Home)
+	var gone []host.Moved
+	for _, m := range out.Record.List {
+		if m.Left == "" {
+			gone = append(gone, m)
+		}
+	}
+	re.owed = s.owedCancelled(f, was, re.moved+out.Record.Refunded, out.Record.Home, gone)
 	s.reinstated.Store(key, re)
 	// The other machines of the world fly the flight again.
 	body, _ := json.Marshal(map[string]int{"minutes": minutes})

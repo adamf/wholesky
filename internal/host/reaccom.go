@@ -121,6 +121,15 @@ type Moved struct {
 	Answer    string `json:"answer,omitempty"`
 	AnswersAt int    `json:"answers_at,omitempty"`
 	Refunded  bool   `json:"refunded,omitempty"`
+	// Late is the minutes by which the flights that the pass gave the
+	// party reach the end of its trip later than the flights that it held,
+	// by the schedules. Early is the minutes by which the first of them
+	// leaves before the cancelled flight was to leave, and 0 when it
+	// leaves later. The law reads both for what the party is owed
+	// (offered.go). A party that then asked for another flight, or for the
+	// money back, keeps the times of the flights that it was offered.
+	Late  int `json:"late,omitempty"`
+	Early int `json:"early,omitempty"`
 	// Coupons is the booking's tickets as they are when the list is read:
 	// each ticket as the flights of its coupons with the status of each
 	// (CouponMeaning), and equal tickets counted. It is on the list of 1
@@ -506,6 +515,8 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	// begins on this flight.
 	lead := map[string]string{}
 	begins := map[string]bool{}
+	// held is the other flights that each booking holds before the pass.
+	held := map[string]map[string]bool{}
 	bookings, seats, elsewhere := 0, 0, 0
 	for _, rec := range recs {
 		sg := onFlight(rec)
@@ -523,6 +534,7 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 			lead[rec.RecordLocator] = rec.Passengers[0].Surname
 		}
 		begins[rec.RecordLocator] = beginsOn(rec, sg)
+		held[rec.RecordLocator] = heldBeside(rec, sg)
 		if r.world.Known != nil {
 			r.world.Known(rec.RecordLocator)
 		}
@@ -559,6 +571,7 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	var again, waits []reaccomJob
 	for _, o := range outs {
 		m := t.movedOf(o, class[o.Locator], reissued[o.Locator])
+		m.Late, m.Early = t.offered(r, f, wire, o, held[o.Locator])
 		touch(o.Held...)
 		touch(o.Dropped...)
 		// What the party was told, and what it answers (notices.go).

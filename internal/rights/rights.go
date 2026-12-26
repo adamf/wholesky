@@ -148,7 +148,10 @@ type Disruption struct {
 	// Overnight says the wait runs past the night.
 	Overnight bool
 	// Rerouted says a cancelled passenger was offered an alternative.
+	// EarlyBy is then the minutes by which the alternative leaves before
+	// the cancelled flight was to leave, and 0 when it leaves later.
 	Rerouted bool
+	EarlyBy  int
 	// Domestic marks a US domestic itinerary, for the refund rule's
 	// threshold.
 	Domestic bool
@@ -176,16 +179,21 @@ func For(d Disruption) Owed {
 		if !d.Cause.Extraordinary() {
 			owed := false
 			if d.Cancelled {
-				// Article 5(1)(c)(iii): announced on the day, compensation is
-				// owed unless the alternative arrives within two hours.
-				owed = !d.Rerouted || d.ArrDelay >= 120
+				// Article 5(1)(c)(iii): a passenger who is told less than 7
+				// days before the departure has no compensation when the
+				// re-routing leaves no more than 1 hour before the scheduled
+				// departure and arrives less than 2 hours after the scheduled
+				// arrival. The world's cancellations are of the day itself,
+				// so points (i) and (ii), for 2 weeks and for 7 days of
+				// notice, are not here.
+				owed = !d.Rerouted || d.EarlyBy > 60 || d.ArrDelay >= 120
 			} else {
 				owed = d.ArrDelay >= 180
 			}
 			if owed {
 				o.Compensation = compensation(d.Regime, b)
-				// Article 7(2): half when the alternative arrives within two,
-				// three or four hours, by band.
+				// Article 7(2): half when the alternative arrives no more than
+				// 2, 3 or 4 hours after the scheduled arrival, by band.
 				if d.Cancelled && d.Rerouted && d.ArrDelay <= []int{120, 180, 240}[b] {
 					o.Compensation /= 2
 				}

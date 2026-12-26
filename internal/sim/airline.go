@@ -380,8 +380,8 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			// The passengers that the flight had when it was cancelled, and
 			// the fares by what became of them, where the carrier has the
 			// list (reaccom.go).
-			had, home, refunds, others := w.s.cancelledFlight(f, booked)
-			sc.Costs["passenger rights"] += w.s.owedCancelled(f, fate, had, home)
+			had, home, refunds, others, list := w.s.cancelledFlight(f, booked)
+			sc.Costs["passenger rights"] += w.s.owedCancelled(f, fate, had, home, list)
 			if had > 0 {
 				sc.Costs["refunds"] += refunds
 				sc.Costs[costOtherCarriers] += others
@@ -630,12 +630,44 @@ func (s *Sim) disrupted(f world.Flight, fate dayplan.Flight, cancelled bool) rig
 // owedCancelled is what the passengers of a cancelled flight are owed: had
 // passengers, of whom home were told before they left home and wait
 // there. Those are owed the compensation and no care (rights.AtHome).
-func (s *Sim) owedCancelled(f world.Flight, fate dayplan.Flight, had, home int) int64 {
+//
+// list is the bookings of the carrier's own book with what became of each,
+// where the carrier has them. A party of the list is owed by its own
+// flights (rights.For): a party that is left was offered no re-routing,
+// and a party that was moved has the minutes by which its new flights land
+// late and leave early (host.Moved). Regulation 261 gives no compensation
+// to a passenger whose new flights leave no more than 1 hour early and
+// land less than 2 hours late, and half to one who lands no more than 2, 3
+// or 4 hours late.
+//
+// The passengers that the list does not have are taken to land 3 hours
+// late, which is the world's number: those of a booking that a distribution
+// system holds, those that no pass has reached, and each passenger of a
+// carrier with no list.
+func (s *Sim) owedCancelled(f world.Flight, fate dayplan.Flight, had, home int, list []host.Moved) int64 {
 	d := s.disrupted(f, fate, true)
+	var cents int64
+	for _, m := range list {
+		dm := d
+		dm.AtHome = m.Home
+		if m.Left != "" {
+			dm.Rerouted = false
+		} else {
+			dm.ArrDelay, dm.EarlyBy = max(m.Late, 0), m.Early
+		}
+		owed := rights.For(dm)
+		cents += int64(m.Seats) * (owed.Compensation + owed.Care)
+		had -= m.Seats
+		if m.Home {
+			home -= m.Seats
+		}
+	}
+	had, home = max(had, 0), max(home, 0)
+	home = min(home, had)
 	owed := rights.For(d)
 	d.AtHome = true
 	atHome := rights.For(d)
-	return int64(had-home)*(owed.Compensation+owed.Care) + int64(home)*(atHome.Compensation+atHome.Care)
+	return cents + int64(had-home)*(owed.Compensation+owed.Care) + int64(home)*(atHome.Compensation+atHome.Care)
 }
 
 // misconnectCost is what a carrier owes the passengers who missed a

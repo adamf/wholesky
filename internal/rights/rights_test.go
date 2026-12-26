@@ -226,3 +226,54 @@ func TestTheRefundRightForADelay(t *testing.T) {
 		t.Error("United States: a departure 10 hours late with an arrival 100 minutes late gives the money back")
 	}
 }
+
+// The compensation for a cancelled flight by the re-routing, with each
+// boundary worked by hand. The passenger is told on the day, so Article
+// 5(1)(c)(iii) is the rule: no compensation when the new flights leave no
+// more than 1 hour before the old departure and land less than 2 hours
+// after the old arrival. Article 7(2) gives half when they land no more
+// than 2, 3 or 4 hours late, by the distance.
+//
+// Article 7(1) is EUR 250, 400 and 600 by the distance. At 1.08 dollars
+// that is 27,000, 43,200 and 64,800 cents, and the halves are 13,500,
+// 21,600 and 32,400. The United Kingdom's 220 pounds at 1.27 are 27,940
+// cents, and half is 13,970.
+func TestTheCompensationByTheNewFlight(t *testing.T) {
+	re := func(r Regime, km, early, late int) Disruption {
+		return Disruption{Regime: r, KM: km, Cause: Technical, Cancelled: true, Rerouted: true, EarlyBy: early, ArrDelay: late}
+	}
+	for _, c := range []struct {
+		name string
+		d    Disruption
+		want int64
+	}{
+		{"no re-routing", Disruption{Regime: EU261, KM: 900, Cause: Technical, Cancelled: true, ArrDelay: 0}, 27000},
+		{"on time", re(EU261, 900, 0, 0), 0},
+		{"119 minutes late", re(EU261, 900, 0, 119), 0},
+		{"120 minutes late", re(EU261, 900, 0, 120), 13500},
+		{"121 minutes late", re(EU261, 900, 0, 121), 27000},
+		{"60 minutes early, on time", re(EU261, 900, 60, 0), 0},
+		{"61 minutes early, on time", re(EU261, 900, 61, 0), 13500},
+		{"61 minutes early, 120 late", re(EU261, 900, 61, 120), 13500},
+		{"61 minutes early, 121 late", re(EU261, 900, 61, 121), 27000},
+		{"2,000 km, 119 late", re(EU261, 2000, 0, 119), 0},
+		{"2,000 km, 120 late", re(EU261, 2000, 0, 120), 21600},
+		{"2,000 km, 180 late", re(EU261, 2000, 0, 180), 21600},
+		{"2,000 km, 181 late", re(EU261, 2000, 0, 181), 43200},
+		{"6,000 km, 240 late", re(EU261, 6000, 0, 240), 32400},
+		{"6,000 km, 241 late", re(EU261, 6000, 0, 241), 64800},
+		{"United Kingdom, 120 late", re(UK261, 900, 0, 120), 13970},
+		{"United Kingdom, 121 late", re(UK261, 900, 0, 121), 27940},
+		{"United States", re(US, 900, 90, 500), 0},
+	} {
+		if got := For(c.d).Compensation; got != c.want {
+			t.Errorf("%s: %d cents, want %d", c.name, got, c.want)
+		}
+	}
+	// Weather takes the compensation away whatever the new flight is.
+	w := re(EU261, 900, 90, 500)
+	w.Cause = Weather
+	if got := For(w).Compensation; got != 0 {
+		t.Errorf("a cancellation for weather: %d cents, want 0", got)
+	}
+}

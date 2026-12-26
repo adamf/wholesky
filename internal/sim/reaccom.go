@@ -553,7 +553,7 @@ func onAnotherCarrier(kind string) bool {
 // home is the passengers of the list who were told of the cancellation
 // before they left for the airport. They do not come to the counter, and
 // the agents there do not rebook them.
-func (s *Sim) cancelledFlight(f world.Flight, booked int) (had, home int, refunds, others int64) {
+func (s *Sim) cancelledFlight(f world.Flight, booked int) (had, home int, refunds, others int64, list []host.Moved) {
 	fares := s.legRevenue(f)
 	if t := s.Tenants[f.Carrier]; t != nil && !s.External(f.Carrier) {
 		if r, ok := t.ReaccommodationOf(f); ok && r.Seats+r.Elsewhere > 0 {
@@ -563,10 +563,10 @@ func (s *Sim) cancelledFlight(f world.Flight, booked int) (had, home int, refund
 				}
 				return s.commerce.charge(f.Carrier, flown)
 			})
-			return max(booked, r.Seats+r.Elsewhere), r.Home, refunds, others
+			return max(booked, r.Seats+r.Elsewhere), r.Home, refunds, others, r.List
 		}
 	}
-	return booked, 0, int64(float64(fares) * refundShare), 0
+	return booked, 0, int64(float64(fares) * refundShare), 0, nil
 }
 
 // faresByList divides a cancelled flight's fares by the list of what
@@ -841,7 +841,7 @@ func (w seatWorld) actPassengers(code string, a airline.Action) (result string, 
 		if err := w.s.Tenants[code].SetTellPolicy(policy); err != nil {
 			return "", true, err
 		}
-		return fmt.Sprintf("the passengers of a cancelled flight are now told %q, and so are the passengers of a delay that is announced", policy), true, nil
+		return fmt.Sprintf("the passengers of a cancelled flight are now told %q", policy), true, nil
 	}
 	if a.Kind == "noshow" {
 		// What the carrier does with the later flights of a passenger who
