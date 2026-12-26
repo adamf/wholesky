@@ -199,3 +199,36 @@ func TestAFlightThatIsOffTakesNoSlot(t *testing.T) {
 		}
 	}
 }
+
+// A saved day has the date of its day of the week. A plan of a Wednesday
+// that takes a saved Tuesday is of the Tuesday: 4 flights fly and N2 has
+// no line. The new day after it is the Wednesday. A day that was saved
+// with no date leaves the plan the date that it has.
+func TestASavedDayHasItsDateOfTheCalendar(t *testing.T) {
+	m := weekLines()
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	saved := BuildWith(m, testDay, onTime, Options{Calm: true, Calendar: tuesday}).Snapshot(m)
+	if !saved.Calendar.Equal(tuesday) {
+		t.Fatalf("the saved day has the date %s", saved.Calendar)
+	}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Calendar: tuesday.AddDate(0, 0, 1)})
+	if err := p.Restore(m, saved); err != nil {
+		t.Fatal(err)
+	}
+	if flying, off := p.Flying(); flying != 4 || off != 4 || !p.Calendar.Equal(tuesday) || len(p.Fleet(m, "UA", -1)) != 1 {
+		t.Errorf("the plan that took the saved Tuesday: %d flights fly, %d are off, on %s, with %d aircraft in a line", flying, off, p.Calendar.Format("Monday"), len(p.Fleet(m, "UA", -1)))
+	}
+	p.Rebuild(m, onTime)
+	if flying, _ := p.Flying(); flying != 8 || p.Calendar.Weekday() != time.Wednesday {
+		t.Errorf("the day after the saved Tuesday: %d flights fly on a %s", flying, p.Calendar.Weekday())
+	}
+	undated := saved
+	undated.Calendar = time.Time{}
+	q := BuildWith(m, testDay, onTime, Options{Calm: true, Calendar: tuesday})
+	if err := q.Restore(m, undated); err != nil {
+		t.Fatal(err)
+	}
+	if !q.Calendar.Equal(tuesday) {
+		t.Errorf("a day that was saved with no date gave the plan the date %s", q.Calendar)
+	}
+}

@@ -3,6 +3,7 @@ package dayplan
 import (
 	"fmt"
 	"sort"
+	"time"
 
 	"github.com/adamf/jetway/pkg/atfm"
 	"github.com/adamf/wholesky/internal/world"
@@ -31,6 +32,10 @@ type PlanState struct {
 	Schedule uint64
 	// Replay says the day was a recorded day.
 	Replay bool
+	// Calendar is the date whose day of the week the plan flew: see
+	// Plan.Calendar. It is the zero time for a plan with no calendar, and
+	// in a state that was saved before 26 December 2026.
+	Calendar time.Time
 	// Flights is each flight's fate as it stands, by the plan's key.
 	Flights map[string]Flight
 	// Released is the flights whose cancellation the world has heard, and
@@ -340,7 +345,7 @@ func (p *Plan) Snapshot(m *world.Manifest, with ...func()) PlanState {
 	for _, fn := range with {
 		fn()
 	}
-	st := PlanState{Day: p.Day.Format("2006-01-02"), Schedule: mark, Replay: p.Replay}
+	st := PlanState{Day: p.Day.Format("2006-01-02"), Schedule: mark, Replay: p.Replay, Calendar: p.Calendar}
 	st.Flights = make(map[string]Flight, len(p.Flights))
 	for k, pf := range p.Flights {
 		f := *pf
@@ -482,6 +487,15 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
+	if !st.Calendar.IsZero() && !st.Calendar.Equal(p.Calendar) {
+		// The saved day is of another date of the calendar than the plan:
+		// the world's day number moved on while the day was saved. The
+		// plan has the saved day, with the lines of its day of the week,
+		// and the new day that follows is the day after it.
+		p.rotMu.Lock()
+		p.Calendar, p.rotDay, p.rotAll = st.Calendar, st.Calendar, nil
+		p.rotMu.Unlock()
+	}
 	p.Flights = flights
 	p.released = setOf(st.Released)
 	p.ready = setOf(st.Ready)

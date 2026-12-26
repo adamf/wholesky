@@ -635,3 +635,44 @@ func TestANewServiceIsPlannedAroundANightRule(t *testing.T) {
 		}
 	}
 }
+
+// The words of a night rule for a seat. Frankfurt has a ban on take-offs
+// and one on landings. San Diego has one on take-offs only. London
+// Heathrow has none in the table.
+func TestTheWordsOfANightRule(t *testing.T) {
+	for iata, want := range map[string]string{
+		"FRA": "FRA has no take-off from 2300 to 0500 and no landing from 2300 to 0500, by its own clock. The schedule leaves 60 minutes before a ban begins.",
+		"SAN": "SAN has no take-off from 2330 to 0630, by its own clock. The schedule leaves 60 minutes before a ban begins.",
+		"LHR": "",
+	} {
+		if got := nightRuleText(iata); got != want {
+			t.Errorf("%s: %q, want %q", iata, got, want)
+		}
+	}
+}
+
+// A service that comes due is planned by the night rules when the world
+// takes it into its schedule. ZZ has no flight from Santa Ana, so the
+// first aircraft of a service from there would leave at 0600 UTC. Santa
+// Ana is closed to a take-off until 1600 UTC, and its taxi time out is 11
+// minutes: the flight leaves its gate at 1549, minute 949. The flight
+// back leaves a turnaround after the flight out is at its gate.
+func TestAServiceThatComesDueWaitsForTheAirportToOpen(t *testing.T) {
+	m := &world.Manifest{
+		Airports: []world.Airport{{IATA: "SNA", TZ: "America/Los_Angeles", Lat: 33.68, Lon: -117.87}, {IATA: "PHX", TZ: "America/Phoenix", Lat: 33.43, Lon: -112.01}, {IATA: "DEN", TZ: "America/Denver", Lat: 39.86, Lon: -104.67}},
+		Carriers: []world.Carrier{{Designator: "ZZ", Hub: "DEN"}},
+		Flights:  []world.Flight{{Carrier: "ZZ", Number: "0001", From: "DEN", To: "PHX", DepMin: 7 * 60, ArrMin: 9 * 60, BlockMin: 120, Equipment: "320", Seats: 180, Tail: "WZZ001"}},
+	}
+	state, err := json.Marshal(worldState{Economy: &savedEconomy{Day: 50, Books: map[string]*growth.Book{
+		"ZZ": {Orders: []growth.Order{{ID: "ZZ-1-1", From: "SNA", To: "PHX", Type: "320", Daily: 1, Aircraft: 1, Due: 42, Days: "135"}}}}}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if n := GrowManifest(m, state); n != 2 {
+		t.Fatalf("%d flights added for 1 round trip", n)
+	}
+	out, back := m.Flights[1], m.Flights[2]
+	if out.From != "SNA" || out.DepMin != 949 || back.From != "PHX" || back.DepMin < out.ArrMin || out.Days != "135" || back.Days != "135" {
+		t.Errorf("the flight out leaves %s at minute %d and the flight back leaves %s at %d, with the days %q: want SNA at 949", out.From, out.DepMin, back.From, back.DepMin, out.Days)
+	}
+}

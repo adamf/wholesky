@@ -658,5 +658,5 @@ func (s *Sim) notFlying(f world.Flight) bool {
 	}
 	// A flight that the schedule does not have on this day of the week is
 	// not offered.
-	return s.calendar && s.fate.Of(f).Off
+	return s.fate.Of(f).Off
 }

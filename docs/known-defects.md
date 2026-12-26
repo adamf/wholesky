@@ -1027,7 +1027,10 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   midnight.** The crews' records take the day, and the new day begins
   with the aircraft where they are. The day's books are not closed into
   the carriers' accounts, and the calendar of the economy does not move.
-  A world that was down for 2 midnights or more begins 1 new day. The
+  A world that was down for 2 midnights or more begins 1 new day. In a
+  world with a calendar the plan's day of the week moves on by 1 day,
+  and the day number of the economy does not: the 2 agree again at the
+  next start. The
   selling date of a synthetic world is the day of the start plus 30
   days: a world that starts again on another date has its saved day
   under the new date.

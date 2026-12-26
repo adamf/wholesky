@@ -58,6 +58,10 @@ func TestTheSparesOfADay(t *testing.T) {
 	if spare.State != spareFree || spare.DaysLeft != 0 || spare.At != "ORD" || list[2].State != spareFree || list[2].Type != "320" {
 		t.Errorf("the spares: %+v and %+v", spare, list[2])
 	}
+	s.Tenants = map[string]*host.Tenant{"UA": nil}
+	if v, ok := (seatWorld{s}).Aircraft("UA"); !ok || v.(aircraftView).SparesFree != 2 || v.(aircraftView).HeavyChecks != 1 {
+		t.Errorf("the aircraft view before a spare is taken: %+v", v)
+	}
 	one, back, two, small := s.Manifest.Flights[0], s.Manifest.Flights[1], s.Manifest.Flights[2], s.Manifest.Flights[3]
 	if got := s.spareAt(one); got != spare.Tail {
 		t.Errorf("the spare for UA1 is %q, want %s", got, spare.Tail)
@@ -90,7 +94,6 @@ func TestTheSparesOfADay(t *testing.T) {
 		t.Error("the tape does not say that the spare took UA1")
 	}
 	// The aircraft tool's view.
-	s.Tenants = map[string]*host.Tenant{"UA": nil}
 	v, ok := seatWorld{s}.Aircraft("UA")
 	if view := v.(aircraftView); !ok || len(view.Spares) != 3 || view.SparesFree != 1 || view.HeavyChecks != 1 || view.HeavyDays != 21 {
 		t.Errorf("the aircraft view: %d out of the lines, %d free, %d in a heavy check, %d days", len(view.Spares), view.SparesFree, view.HeavyChecks, view.HeavyDays)

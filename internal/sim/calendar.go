@@ -29,9 +29,6 @@ import (
 // calendarDay is the date of the day that the world flies, and the zero
 // time for a world whose calendar does not count.
 func (s *Sim) calendarDay() time.Time {
-	if !s.calendar || s.fate == nil {
-		return time.Time{}
-	}
 	return s.fate.CalendarDay()
 }
 
