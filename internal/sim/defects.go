@@ -292,7 +292,8 @@ func (s *Sim) fixWords(tail string, d dayplan.Defect, fix bool, changed []world.
 // about each defect that the station can fix at the gate: fix it, or
 // defer it. The default is what the carrier's policy does.
 func (s *Sim) defectTick(ctx context.Context, prev, cur int) {
-	if s.fate == nil || s.Airline == nil {
+	// The plan is not asked when nobody holds a seat: no tape has a reader.
+	if s.fate == nil || s.Airline == nil || len(s.Airline.Seats()) == 0 {
 		return
 	}
 	for _, fd := range s.fate.Found(prev, cur) {

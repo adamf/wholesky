@@ -1562,7 +1562,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   seats at the core, as 1 JSON document of at most 8 MB. The day does
   not go that way. Such a region builds its day from the schedule when
   it starts again. The cancellations that the rest of the world made
-  while it was down do not reach it.
+  while it was down do not reach it. Its plan begins again at day 0 of
+  the world: its aircraft have the defects of the first day, and not
+  those that they had.
 - **Nothing on the core runs a day.** Fares are never filed and the
   calendar never moves. Reported.
 - **A failed poll adds a peer's whole total again**, and the invariants

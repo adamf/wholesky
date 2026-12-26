@@ -410,10 +410,18 @@ func TestTheLeversOfTheDefectsThroughTheWorldsServer(t *testing.T) {
 func TestTheSeatIsAskedAboutADefectThatIsFound(t *testing.T) {
 	s, m, tail, at := packWorld(t, 0)
 	ctx := context.Background()
-	// A carrier that nobody holds has no line on its tape.
+	// A carrier that nobody holds has no line on its tape: in a world with
+	// no seat, and in a world where another carrier has one.
 	s.defectTick(ctx, at-1, at)
 	if got := s.Airline.Tape("UA"); len(got) != 0 {
 		t.Fatalf("the tape of a carrier with no seat: %+v", got)
+	}
+	if _, _, err := s.Airline.Take("DL", "another"); err != nil {
+		t.Fatal(err)
+	}
+	s.defectTick(ctx, at-1, at)
+	if got := s.Airline.Tape("UA"); len(got) != 0 {
+		t.Fatalf("the tape of a carrier with no seat, when another has one: %+v", got)
 	}
 	_, token, err := s.Airline.Take("UA", "a test")
 	if err != nil {
