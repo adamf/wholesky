@@ -1,0 +1,27 @@
+{
+  "about": "The sums of 1 closed day of 1 carrier that plates 5 and 7 draw. scratch script recorded_make.py made them from 3 files of the export of the day: closed-costs.csv, closed-scorecard.csv and closed-flights.csv. The files are not in the repository.",
+  "provenance": {"carrier": "UA", "name": "United Airlines", "day": "The recorded day of the United States of 26 November 2025, with its 5 largest carriers", "flown": "Flown on 25 December 2026 on wholesky v0.1.8, and exported with the export of the day", "export_date_column": "2027-11-26", "synthetic": "The schedule, the tail numbers and the delays by cause are of the record of the Bureau of Transportation Statistics. The passengers, the fares and the costs are the world's.", "src": ["docs/run-a-carrier.md#the-day-as-data", "README.md#the-recorded-day"]},
+  "scorecard": {"flights": 2330, "flown": 2330, "cancelled": 0, "on_time": 1893, "otp": 0.8124463519313305, "delay_min": 30887, "passengers": 379735, "seats": 434780, "load_factor": 0.8733957403744422, "revenue_cents": 10955758894, "fares_cents": 9771151699, "other_revenue_cents": 1184607195, "ancillary_cents": 320378500, "cost_cents": 7370621586, "profit_cents": 3585137308, "margin": 0.32723769687588017, "tickets": 401043, "denied": 181, "volunteers": 77, "misconnected": 733, "bags_rushed": 0},
+  "costs": [
+    {"line": "staff and overheads", "cents": 1750301339},
+    {"line": "fuel", "cents": 1474277467},
+    {"line": "maintenance", "cents": 832806655},
+    {"line": "crew", "cents": 772111761},
+    {"line": "airports", "cents": 647634985},
+    {"line": "ground handling", "cents": 441020000},
+    {"line": "aircraft ownership", "cents": 398942565},
+    {"line": "aircraft rent", "cents": 311206507},
+    {"line": "card fees", "cents": 224406898},
+    {"line": "delays", "cents": 121660000},
+    {"line": "distribution", "cents": 119101311},
+    {"line": "miles earned", "cents": 100729777},
+    {"line": "reserves", "cents": 66706131},
+    {"line": "passenger rights", "cents": 56085000},
+    {"line": "denied boarding", "cents": 17926300},
+    {"line": "bags", "cents": 17355000},
+    {"line": "ground staff", "cents": 10391133},
+    {"line": "crew premiums", "cents": 5400117},
+    {"line": "navigation", "cents": 2558640}
+  ],
+  "flights": {"rows": 2330, "columns": 109, "columns_filled": 48, "with_arrival_delay": 2327, "arrival_delay_bins": {"about": "Flights by arrival delay in minutes, in bins of 5. The bin -60 has each flight that is 60 minutes early or more, and the bin 180 each flight that is 180 minutes late or more.", "bins": [[-60, 0], [-55, 0], [-50, 0], [-45, 1], [-40, 10], [-35, 28], [-30, 83], [-25, 190], [-20, 229], [-15, 324], [-10, 308], [-5, 225], [0, 166], [5, 135], [10, 96], [15, 63], [20, 53], [25, 46], [30, 42], [35, 38], [40, 30], [45, 22], [50, 23], [55, 25], [60, 12], [65, 9], [70, 15], [75, 13], [80, 9], [85, 10], [90, 10], [95, 7], [100, 7], [105, 5], [110, 6], [115, 7], [120, 4], [125, 8], [130, 2], [135, 2], [140, 2], [145, 4], [150, 4], [155, 4], [160, 6], [165, 3], [170, 4], [175, 4], [180, 33]]}, "late_15": 532, "departures_by_hour": [6, 1, 1, 0, 0, 30, 135, 204, 190, 158, 128, 140, 132, 144, 137, 98, 169, 158, 150, 131, 92, 62, 32, 32], "late_15_by_hour": [0, 1, 0, 0, 0, 1, 11, 21, 30, 29, 37, 32, 38, 24, 50, 27, 49, 42, 54, 35, 26, 22, 3, 0], "cause_minutes_by_hour": {"CarrierDelay": [0, 4, 0, 0, 0, 29, 658, 298, 938, 478, 1594, 391, 606, 500, 556, 276, 611, 602, 679, 379, 403, 226, 31, 0], "WeatherDelay": [0, 0, 0, 0, 0, 0, 0, 0, 8, 166, 178, 0, 28, 0, 121, 45, 0, 0, 105, 24, 0, 0, 0, 0], "NASDelay": [0, 0, 0, 0, 0, 0, 183, 387, 795, 698, 801, 1254, 1577, 510, 1632, 930, 1984, 1034, 950, 169, 150, 254, 54, 0], "SecurityDelay": [0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], "LateAircraftDelay": [0, 14, 0, 0, 0, 0, 0, 352, 96, 33, 264, 236, 686, 1040, 1880, 826, 1520, 1032, 2387, 1417, 795, 311, 0, 0]}, "cause_minutes": {"CarrierDelay": 9259, "WeatherDelay": 675, "NASDelay": 13362, "SecurityDelay": 0, "LateAircraftDelay": 12889}}
+}

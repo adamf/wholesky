@@ -146,6 +146,67 @@
           "n": ["[noc.md, What is not done](docs/noc.md#what-is-not-done)"]
         }
       ]
+    },
+    {
+      "id": "money",
+      "no": 5,
+      "title": "The money of 1 day",
+      "body": [
+        {
+          "p": "At each midnight the simulator closes the scorecard of each carrier into its book: the revenue, 19 cost lines and the profit. The band is 1 closed day of United, and its width is dollars. The revenue enters at the left, each cost leaves it downwards with its own width, and the band that is left at the right is the profit.",
+          "n": [
+            "The day is the recorded day of the United States of 26 November 2025 with its 5 largest carriers: 2,330 flights of United. It was flown on 25 December 2026 on wholesky v0.1.8 and exported. The sums are in [recorded-day.json](docs/atlas/recorded-day.json), and the files of the export are not in the repository.",
+            "The schedule and the delays are of the record of the Bureau of Transportation Statistics. The passengers, the fares and the costs are the world's. The fares are synthetic."
+          ]
+        },
+        {
+          "fig": "money",
+          "cap": "The revenue, the costs and the profit of 1 day of 1 carrier. Each cost leaves the band with the width that it had in the band, and the 3 smallest lines are hairlines.",
+          "n": [
+            "[run-a-carrier.md, The day as data](docs/run-a-carrier.md#the-day-as-data) describes the export. [noc.md, Costs on the scorecard](docs/noc.md#costs-on-the-scorecard) and [business.md](docs/business.md#fuel) have the source of each cost line."
+          ]
+        },
+        {
+          "p": "5 lines are 74 % of the cost: staff and overheads, fuel, maintenance, the crews and the airports. A seat changes few of them in a day. The 4 lines that the day's faults move are small: delays, passenger rights, denied boarding and bags are together $2.13 million, which is 2.9 % of the cost.",
+          "n": [
+            "The cost of a sale is 2 lines. Card fees are $2.24 million and distribution is $1.19 million. [business.md, Costs](docs/business.md#costs)"
+          ]
+        },
+        {
+          "p": "The margin of this day is 32.7 %, and that is higher than the margin of an airline. One line, staff and overheads, carries what the world does not model: the people who are not crews or handlers, catering, insurance, computers and offices. Its rate is from Form 41 for 2019. The simulator set the rate before the brands, the groups and the frequent flyer programmes added revenue, and it does not set the rate again. The fares are of a later year than the costs.",
+          "n": [
+            "Before that line a day of the 3 network carriers ended with margins of 43 to 48 %. With it, and with no brands, groups or programmes, it ended at 22 to 24 %. [business.md, Staff and overheads that the world does not model](docs/business.md#staff-and-overheads-that-the-world-does-not-model)",
+            "The same document has 33.4 % for United on 25 December 2026. This export is of another run of that day."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "built",
+      "no": 10,
+      "title": "What is built and what is not",
+      "body": [
+        {
+          "p": "A full airline runs more systems than the world has. The table has each system with 1 mark: full, part or none, as the documents of the repository say it. A dashed ring is the mark that a branch gives the system when it is merged.",
+          "n": [
+            "The rows are [coverage.json](docs/atlas/coverage.json). To change the plate, change the `status` of a row. The name of a system is a link to the section that gives its status."
+          ]
+        },
+        {
+          "fig": "coverage",
+          "cap": "33 systems of an airline against the world of 26 December 2026. A full mark is a system that the documents call done. Each full system still has a limit, and the column of what it lacks gives it.",
+          "n": [
+            "[missing-systems.md](docs/missing-systems.md#large-systems-on-the-wire) lists the systems in the order of their share of a day's traffic. It gives the first 5 rows as the core that the world began with.",
+            "3 branches are pending on 26 December 2026: defects deferred under a minimum equipment list, the dispatch release, and de-icing by climate with gates by size. A dashed ring marks each."
+          ]
+        },
+        {
+          "p": "The marks follow the documents and no test of this page. A system that is full in the world is a model: the fares are a synthetic tariff, the passengers are draws of a market, and most messages follow a profile and no bought standard. 5 systems have no part in the world: vetting at the border, flight planning, cargo, ONE Order and payments. The dispatch release is pending for the second of them. Cargo is a second network of the size of the passenger network.",
+          "n": [
+            "[missing-systems.md, Order of work](docs/missing-systems.md#order-of-work) gives the next items in order."
+          ]
+        }
+      ]
     }
   ],
   "keeping": {

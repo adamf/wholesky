@@ -901,6 +901,131 @@ def fig_recovery(D):
 FIGS["recovery"] = fig_recovery
 
 
+# ---------------------------------------------------------------- plate 5
+
+def musd(cents):
+    return "$%.2f M" % (cents / 1e8)
+
+
+def commas(n):
+    return "{:,}".format(int(n))
+
+
+def fig_money(D):
+    R = D["recorded-day"]
+    sc, costs = R["scorecard"], R["costs"]
+    rev = sc["revenue_cents"]
+    W, X0, XR, YT, BH, STEP = 1500, 150, 1436, 56, 300, 64
+    k = BH / float(rev)
+    ybase = YT + BH + 30
+    H = ybase + 78
+    g = Fig(W, H, "A band whose width is the dollars of 1 day of 1 carrier. Each of the 19 cost lines leaves the band, and the profit is what is left.", minw=1240)
+    # the band, with each cost leaving it downwards
+    xs, pts = [], [(X0, YT), (XR, YT)]
+    b = YT + BH
+    x = X0 + 44
+    steps = []
+    for c in costs:
+        h = c["cents"] * k
+        w = max(h, 0.8)
+        steps.append((x, w, b, b - h, c))
+        b -= h
+        x += STEP
+    pts.append((XR, b))
+    for x, w, b0, b1, c in reversed(steps):
+        pts += [(x + w, b1), (x + w, ybase), (x, ybase), (x, b0)]
+    pts.append((X0, YT + BH))
+    g.add('<path d="M%s Z" class="band"/>' % " L".join("%s %s" % (num(px), num(py)) for px, py in pts))
+    xl, wl = steps[-1][0], steps[-1][1]
+    px0 = xl + wl + 22
+    g.rect(px0, YT, XR - px0, b - YT, "da")
+    # the revenue, at the left
+    fares, other = sc["fares_cents"] * k, sc["other_revenue_cents"] * k
+    g.line(X0 - 7, YT, X0 - 7, YT + fares - 1.5, "lb")
+    g.line(X0 - 7, YT + fares + 1.5, X0 - 7, YT + BH, "lb")
+    g.text(X0 - 14, YT + 12, "fares", "", "end")
+    g.text(X0 - 14, YT + 26, musd(sc["fares_cents"]), "num", "end")
+    g.text(X0 - 14, YT + 40, "%s tickets" % commas(sc["tickets"]), "ts tg num", "end")
+    g.text(X0 - 14, YT + BH - 26, "other revenue", "", "end")
+    g.text(X0 - 14, YT + BH - 12, musd(sc["other_revenue_cents"]), "num", "end")
+    g.text(X0 - 14, YT + BH + 1, "extras %s of it" % musd(sc["ancillary_cents"]), "ts tg num", "end")
+    g.text(X0, YT - 26, "REVENUE", "tg")
+    g.text(X0 + 72, YT - 26, musd(rev), "tb num")
+    g.text(X0, YT - 10, "%s passengers in %s seats on %s flights" % (commas(sc["passengers"]), commas(sc["seats"]), commas(sc["flights"])), "ts tg num")
+    # each cost, under its branch
+    for x, w, b0, b1, c in steps:
+        g.open("%s: %s, %.1f %% of the revenue." % (c["line"], musd(c["cents"]), 100.0 * c["cents"] / rev))
+        g.line(x, ybase + 3, x + max(w, 3), ybase + 3, "lb")
+        for i, ln in enumerate(wrap(c["line"], 10)):
+            g.text(x, ybase + 17 + i * 11.5, ln, "ts")
+        n = len(wrap(c["line"], 10))
+        g.text(x, ybase + 19 + n * 11.5, "$%.2f M" % (c["cents"] / 1e8), "ts tg num")
+        g.text(x, ybase + 31 + n * 11.5, "%.1f %%" % (100.0 * c["cents"] / rev), "ts tg2 num")
+        g.close()
+    g.text(X0 + 44, ybase + 72, "THE 19 COST LINES, FROM THE LARGEST: %s, %.1f %% OF THE REVENUE" % (musd(sc["cost_cents"]), 100.0 * sc["cost_cents"] / rev), "tg")
+    # the profit
+    g.text(XR + 8, YT + 12, "profit", "ta")
+    g.text(XR + 8, YT + 28, "$%.2f" % (sc["profit_cents"] / 1e8), "tb ta num")
+    g.text(XR + 8, YT + 41, "million", "ts ta")
+    g.text(XR + 8, YT + 60, "%.1f %%" % (100.0 * sc["margin"]), "ta num")
+    g.text(XR + 8, YT + 72, "of the", "ts tg")
+    g.text(XR + 8, YT + 83, "revenue", "ts tg")
+    return g.svg()
+
+
+FIGS["money"] = fig_money
+
+
+# ---------------------------------------------------------------- plate 10
+
+def mark(status, pending=False):
+    """A mark of 14 units: full, part or none. A dashed ring is pending."""
+    if pending:
+        body = '<circle cx="7" cy="7" r="5" class="l dash"/>'
+    elif status == "full":
+        body = '<circle cx="7" cy="7" r="5" class="d"/>'
+    elif status == "part":
+        body = '<circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/>'
+    else:
+        body = '<circle cx="7" cy="7" r="5" class="lg"/>'
+    return '<svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="%s">%s</svg>' % (("pending: " if pending else "") + status, body)
+
+
+def fig_coverage(D):
+    C = D["coverage"]
+    cols = ("full", "part", "none")
+    count = {c: sum(1 for s in C["systems"] if s["status"] == c) for c in cols}
+    out = ['<table class="list cov">', "<thead><tr><th>A system of an airline</th>"]
+    out += ['<th class="c">%s<br><span class="n">%d</span></th>' % (c, count[c]) for c in cols]
+    out += ["<th>What the world has</th><th>What it lacks</th><th>Code</th></tr></thead>", "<tbody>"]
+    for grp in C["groups"]:
+        out.append('<tr class="grp"><td colspan="7">%s</td></tr>' % caps(grp["name"].upper()))
+        for s in C["systems"]:
+            if s["group"] != grp["id"]:
+                continue
+            REFS.append(s["src"])
+            pend = s.get("pending")
+            cells = []
+            for c in cols:
+                m = mark(c) if s["status"] == c else ""
+                if pend and pend["status"] == c and s["status"] != c:
+                    m = mark(c, True)
+                elif pend and pend["status"] == c:
+                    m += mark(c, True)
+                cells.append('<td class="c">%s</td>' % m)
+            lacks = caps(s["lacks"])
+            if pend:
+                lacks += ' <span class="pend">Pending: %s</span>' % caps(pend["adds"])
+            out.append('<tr><td><a href="%s">%s</a></td>%s<td>%s</td><td>%s</td><td>%s</td></tr>' % (
+                esc(href(s["src"])), caps(s["name"]), "".join(cells), caps(s["has"]), lacks,
+                ", ".join("<code>%s</code>" % esc(p.replace("jetway:", "")) for p in s["package"])))
+    out += ["</tbody>", "</table>"]
+    return "\n".join(out)
+
+
+FIGS["coverage"] = fig_coverage
+
+
 # ---------------------------------------------------------------- the page
 
 CSS = """
@@ -940,6 +1065,12 @@ td{vertical-align:top;padding:.28rem .9rem .28rem 0;border-bottom:1px solid var(
 td.r,th.r{text-align:right}
 table.list{width:100%%;min-width:900px}
 tr.pend td{color:var(--g1);font-style:italic}
+table.cov td.c,table.cov th.c{text-align:center;padding-right:.5rem;width:2.6rem}
+table.cov th .n{font-style:normal;color:var(--ink)}
+table.cov tr.grp td{border-bottom:0;padding-top:1.1rem;color:var(--g1);font-size:.8rem}
+table.cov a{text-decoration-color:var(--g3)}
+svg.mk{display:inline-block;width:14px;height:14px;min-width:0;vertical-align:-2px}
+span.pend{display:block;font-style:italic;color:var(--g1)}
 td code{white-space:nowrap}
 footer{margin-top:5rem;font-size:.86rem;color:var(--g1)}
 svg text{font-family:%(font)s;fill:var(--ink);font-size:12px}
@@ -1105,7 +1236,9 @@ def check(D, page, sheet):
     for s in sysn.values():
         packages("system " + s["id"], s.get("package", []), False)
     for row in D.get("coverage", {}).get("systems", []):
-        packages("coverage " + row["id"], row.get("package", []), row.get("pending"))
+        packages("coverage " + row["id"], row.get("package", []), False)
+        if row["status"] not in ("full", "part", "none"):
+            bad.append("coverage %s has the status %s" % (row["id"], row["status"]))
 
     refs = set(REFS)
     for m in M["messages"] + M["steps"] + M["money"]:

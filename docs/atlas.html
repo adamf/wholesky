@@ -42,6 +42,12 @@ td{vertical-align:top;padding:.28rem .9rem .28rem 0;border-bottom:1px solid var(
 td.r,th.r{text-align:right}
 table.list{width:100%;min-width:900px}
 tr.pend td{color:var(--g1);font-style:italic}
+table.cov td.c,table.cov th.c{text-align:center;padding-right:.5rem;width:2.6rem}
+table.cov th .n{font-style:normal;color:var(--ink)}
+table.cov tr.grp td{border-bottom:0;padding-top:1.1rem;color:var(--g1);font-size:.8rem}
+table.cov a{text-decoration-color:var(--g3)}
+svg.mk{display:inline-block;width:14px;height:14px;min-width:0;vertical-align:-2px}
+span.pend{display:block;font-style:italic;color:var(--g1)}
 td code{white-space:nowrap}
 footer{margin-top:5rem;font-size:.86rem;color:var(--g1)}
 svg text{font-family:"ET Book","Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;fill:var(--ink);font-size:12px}
@@ -96,6 +102,8 @@ svg .band2{fill:var(--g2)}
 <li><span class="n">2</span><a href="#who-talks">Who talks to whom</a></li>
 <li><span class="n">3</span><a href="#departure">A departure, from 180 minutes before to the gate at the other airport</a></li>
 <li><span class="n">4</span><a href="#aircraft-day">The day of 7 aircraft</a></li>
+<li><span class="n">5</span><a href="#money">The money of 1 day</a></li>
+<li><span class="n">10</span><a href="#built">What is built and what is not</a></li>
 </ol>
 </nav>
 <section id="whole-system">
@@ -2266,6 +2274,276 @@ svg .band2{fill:var(--g2)}
 <p>The desk recovers 1 line at a time. A recovery that solves the aircraft, the crews and the passengers of the whole day together is not built. A heavy check is a count of days, with no work and no cost. Defects that are deferred under a minimum equipment list are pending on another branch.</p>
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-is-not-done">noc.md, What is not done</a></p>
+</aside>
+</div>
+</section>
+<section id="money">
+<h2><span class="no">Plate 5</span>The money of 1 day</h2>
+<div class="row">
+<p>At each midnight the simulator closes the scorecard of each carrier into its book: the revenue, 19 cost lines and the profit. The band is 1 closed day of United, and its width is dollars. The revenue enters at the left, each cost leaves it downwards with its own width, and the band that is left at the right is the profit.</p>
+<aside class="mn">
+<p>The day is the recorded day of the United States of 26 November 2025 with its 5 largest carriers: 2,330 flights of United. It was flown on 25 December 2026 on wholesky v0.1.8 and exported. The sums are in <a href="https://github.com/adamf/wholesky/blob/main/docs/atlas/recorded-day.json">recorded-day.json</a>, and the files of the export are not in the repository.</p>
+<p>The schedule and the delays are of the record of the Bureau of Transportation Statistics. The passengers, the fares and the costs are the world&#x27;s. The fares are synthetic.</p>
+</aside>
+</div>
+<figure class="wide">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 464" role="img" aria-label="A band whose width is the dollars of 1 day of 1 carrier. Each of the 19 cost lines leaves the band, and the profit is what is left." style="min-width:1240px">
+<path d="M150 56 L1436 56 L1436 154.2 L1346.8 154.2 L1346.8 386 L1346 386 L1346 154.2 L1282.8 154.2 L1282.8 386 L1282 386 L1282 154.4 L1218.8 154.4 L1218.8 386 L1218 386 L1218 154.7 L1154.8 154.7 L1154.8 386 L1154 386 L1154 155.1 L1090.8 155.1 L1090.8 386 L1090 386 L1090 155.6 L1027.5 155.6 L1027.5 386 L1026 386 L1026 157.2 L963.8 157.2 L963.8 386 L962 386 L962 159 L900.8 159 L900.8 386 L898 386 L898 161.8 L837.3 161.8 L837.3 386 L834 386 L834 165 L773.3 165 L773.3 386 L770 386 L770 168.4 L712.1 168.4 L712.1 386 L706 386 L706 174.5 L650.5 174.5 L650.5 386 L642 386 L642 183 L588.9 183 L588.9 386 L578 386 L578 193.9 L526.1 193.9 L526.1 386 L514 386 L514 206 L467.7 206 L467.7 386 L450 386 L450 223.8 L407.1 223.8 L407.1 386 L386 386 L386 244.9 L344.8 244.9 L344.8 386 L322 386 L322 267.7 L298.4 267.7 L298.4 386 L258 386 L258 308.1 L241.9 308.1 L241.9 386 L194 386 L194 356 L150 356 Z" class="band"/>
+<rect x="1368.8" y="56" width="67.2" height="98.2" class="da"/>
+<line x1="143" y1="56" x2="143" y2="322.1" class="lb"/>
+<line x1="143" y1="325.1" x2="143" y2="356" class="lb"/>
+<text x="136" y="68" text-anchor="end">fares</text>
+<text x="136" y="82" class="num" text-anchor="end">$97.71 M</text>
+<text x="136" y="96" class="ts tg num" text-anchor="end">401,043 tickets</text>
+<text x="136" y="330" text-anchor="end">other revenue</text>
+<text x="136" y="344" class="num" text-anchor="end">$11.85 M</text>
+<text x="136" y="357" class="ts tg num" text-anchor="end">extras $3.20 M of it</text>
+<text x="150" y="30" class="tg"><tspan class="sc">REVENUE</tspan></text>
+<text x="222" y="30" class="tb num">$109.56 M</text>
+<text x="150" y="46" class="ts tg num">379,735 passengers in 434,780 seats on 2,330 flights</text>
+<g>
+<title>staff and overheads: $17.50 M, 16.0 % of the revenue.</title>
+<line x1="194" y1="389" x2="241.9" y2="389" class="lb"/>
+<text x="194" y="403" class="ts">staff and</text>
+<text x="194" y="414.5" class="ts">overheads</text>
+<text x="194" y="428" class="ts tg num">$17.50 M</text>
+<text x="194" y="440" class="ts tg2 num">16.0 %</text>
+</g>
+<g>
+<title>fuel: $14.74 M, 13.5 % of the revenue.</title>
+<line x1="258" y1="389" x2="298.4" y2="389" class="lb"/>
+<text x="258" y="403" class="ts">fuel</text>
+<text x="258" y="416.5" class="ts tg num">$14.74 M</text>
+<text x="258" y="428.5" class="ts tg2 num">13.5 %</text>
+</g>
+<g>
+<title>maintenance: $8.33 M, 7.6 % of the revenue.</title>
+<line x1="322" y1="389" x2="344.8" y2="389" class="lb"/>
+<text x="322" y="403" class="ts">maintenance</text>
+<text x="322" y="416.5" class="ts tg num">$8.33 M</text>
+<text x="322" y="428.5" class="ts tg2 num">7.6 %</text>
+</g>
+<g>
+<title>crew: $7.72 M, 7.0 % of the revenue.</title>
+<line x1="386" y1="389" x2="407.1" y2="389" class="lb"/>
+<text x="386" y="403" class="ts">crew</text>
+<text x="386" y="416.5" class="ts tg num">$7.72 M</text>
+<text x="386" y="428.5" class="ts tg2 num">7.0 %</text>
+</g>
+<g>
+<title>airports: $6.48 M, 5.9 % of the revenue.</title>
+<line x1="450" y1="389" x2="467.7" y2="389" class="lb"/>
+<text x="450" y="403" class="ts">airports</text>
+<text x="450" y="416.5" class="ts tg num">$6.48 M</text>
+<text x="450" y="428.5" class="ts tg2 num">5.9 %</text>
+</g>
+<g>
+<title>ground handling: $4.41 M, 4.0 % of the revenue.</title>
+<line x1="514" y1="389" x2="526.1" y2="389" class="lb"/>
+<text x="514" y="403" class="ts">ground</text>
+<text x="514" y="414.5" class="ts">handling</text>
+<text x="514" y="428" class="ts tg num">$4.41 M</text>
+<text x="514" y="440" class="ts tg2 num">4.0 %</text>
+</g>
+<g>
+<title>aircraft ownership: $3.99 M, 3.6 % of the revenue.</title>
+<line x1="578" y1="389" x2="588.9" y2="389" class="lb"/>
+<text x="578" y="403" class="ts">aircraft</text>
+<text x="578" y="414.5" class="ts">ownership</text>
+<text x="578" y="428" class="ts tg num">$3.99 M</text>
+<text x="578" y="440" class="ts tg2 num">3.6 %</text>
+</g>
+<g>
+<title>aircraft rent: $3.11 M, 2.8 % of the revenue.</title>
+<line x1="642" y1="389" x2="650.5" y2="389" class="lb"/>
+<text x="642" y="403" class="ts">aircraft</text>
+<text x="642" y="414.5" class="ts">rent</text>
+<text x="642" y="428" class="ts tg num">$3.11 M</text>
+<text x="642" y="440" class="ts tg2 num">2.8 %</text>
+</g>
+<g>
+<title>card fees: $2.24 M, 2.0 % of the revenue.</title>
+<line x1="706" y1="389" x2="712.1" y2="389" class="lb"/>
+<text x="706" y="403" class="ts">card fees</text>
+<text x="706" y="416.5" class="ts tg num">$2.24 M</text>
+<text x="706" y="428.5" class="ts tg2 num">2.0 %</text>
+</g>
+<g>
+<title>delays: $1.22 M, 1.1 % of the revenue.</title>
+<line x1="770" y1="389" x2="773.3" y2="389" class="lb"/>
+<text x="770" y="403" class="ts">delays</text>
+<text x="770" y="416.5" class="ts tg num">$1.22 M</text>
+<text x="770" y="428.5" class="ts tg2 num">1.1 %</text>
+</g>
+<g>
+<title>distribution: $1.19 M, 1.1 % of the revenue.</title>
+<line x1="834" y1="389" x2="837.3" y2="389" class="lb"/>
+<text x="834" y="403" class="ts">distribution</text>
+<text x="834" y="416.5" class="ts tg num">$1.19 M</text>
+<text x="834" y="428.5" class="ts tg2 num">1.1 %</text>
+</g>
+<g>
+<title>miles earned: $1.01 M, 0.9 % of the revenue.</title>
+<line x1="898" y1="389" x2="901" y2="389" class="lb"/>
+<text x="898" y="403" class="ts">miles</text>
+<text x="898" y="414.5" class="ts">earned</text>
+<text x="898" y="428" class="ts tg num">$1.01 M</text>
+<text x="898" y="440" class="ts tg2 num">0.9 %</text>
+</g>
+<g>
+<title>reserves: $0.67 M, 0.6 % of the revenue.</title>
+<line x1="962" y1="389" x2="965" y2="389" class="lb"/>
+<text x="962" y="403" class="ts">reserves</text>
+<text x="962" y="416.5" class="ts tg num">$0.67 M</text>
+<text x="962" y="428.5" class="ts tg2 num">0.6 %</text>
+</g>
+<g>
+<title>passenger rights: $0.56 M, 0.5 % of the revenue.</title>
+<line x1="1026" y1="389" x2="1029" y2="389" class="lb"/>
+<text x="1026" y="403" class="ts">passenger</text>
+<text x="1026" y="414.5" class="ts">rights</text>
+<text x="1026" y="428" class="ts tg num">$0.56 M</text>
+<text x="1026" y="440" class="ts tg2 num">0.5 %</text>
+</g>
+<g>
+<title>denied boarding: $0.18 M, 0.2 % of the revenue.</title>
+<line x1="1090" y1="389" x2="1093" y2="389" class="lb"/>
+<text x="1090" y="403" class="ts">denied</text>
+<text x="1090" y="414.5" class="ts">boarding</text>
+<text x="1090" y="428" class="ts tg num">$0.18 M</text>
+<text x="1090" y="440" class="ts tg2 num">0.2 %</text>
+</g>
+<g>
+<title>bags: $0.17 M, 0.2 % of the revenue.</title>
+<line x1="1154" y1="389" x2="1157" y2="389" class="lb"/>
+<text x="1154" y="403" class="ts">bags</text>
+<text x="1154" y="416.5" class="ts tg num">$0.17 M</text>
+<text x="1154" y="428.5" class="ts tg2 num">0.2 %</text>
+</g>
+<g>
+<title>ground staff: $0.10 M, 0.1 % of the revenue.</title>
+<line x1="1218" y1="389" x2="1221" y2="389" class="lb"/>
+<text x="1218" y="403" class="ts">ground</text>
+<text x="1218" y="414.5" class="ts">staff</text>
+<text x="1218" y="428" class="ts tg num">$0.10 M</text>
+<text x="1218" y="440" class="ts tg2 num">0.1 %</text>
+</g>
+<g>
+<title>crew premiums: $0.05 M, 0.0 % of the revenue.</title>
+<line x1="1282" y1="389" x2="1285" y2="389" class="lb"/>
+<text x="1282" y="403" class="ts">crew</text>
+<text x="1282" y="414.5" class="ts">premiums</text>
+<text x="1282" y="428" class="ts tg num">$0.05 M</text>
+<text x="1282" y="440" class="ts tg2 num">0.0 %</text>
+</g>
+<g>
+<title>navigation: $0.03 M, 0.0 % of the revenue.</title>
+<line x1="1346" y1="389" x2="1349" y2="389" class="lb"/>
+<text x="1346" y="403" class="ts">navigation</text>
+<text x="1346" y="416.5" class="ts tg num">$0.03 M</text>
+<text x="1346" y="428.5" class="ts tg2 num">0.0 %</text>
+</g>
+<text x="194" y="458" class="tg"><tspan class="sc">THE</tspan> 19 <tspan class="sc">COST</tspan> <tspan class="sc">LINES</tspan>, <tspan class="sc">FROM</tspan> <tspan class="sc">THE</tspan> <tspan class="sc">LARGEST</tspan>: $73.71 M, 67.3 % <tspan class="sc">OF</tspan> <tspan class="sc">THE</tspan> <tspan class="sc">REVENUE</tspan></text>
+<text x="1444" y="68" class="ta">profit</text>
+<text x="1444" y="84" class="tb ta num">$35.85</text>
+<text x="1444" y="97" class="ts ta">million</text>
+<text x="1444" y="116" class="ta num">32.7 %</text>
+<text x="1444" y="128" class="ts tg">of the</text>
+<text x="1444" y="139" class="ts tg">revenue</text>
+</svg>
+</div>
+<div class="row">
+<figcaption>The revenue, the costs and the profit of 1 day of 1 carrier. Each cost leaves the band with the width that it had in the band, and the 3 smallest lines are hairlines.</figcaption>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#the-day-as-data">run-a-carrier.md, The day as data</a> describes the export. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#costs-on-the-scorecard">noc.md, Costs on the scorecard</a> and <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#fuel">business.md</a> have the source of each cost line.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>5 lines are 74 % of the cost: staff and overheads, fuel, maintenance, the crews and the airports. A seat changes few of them in a day. The 4 lines that the day&#x27;s faults move are small: delays, passenger rights, denied boarding and bags are together $2.13 million, which is 2.9 % of the cost.</p>
+<aside class="mn">
+<p>The cost of a sale is 2 lines. Card fees are $2.24 million and distribution is $1.19 million. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#costs">business.md, Costs</a></p>
+</aside>
+</div>
+<div class="row">
+<p>The margin of this day is 32.7 %, and that is higher than the margin of an airline. One line, staff and overheads, carries what the world does not model: the people who are not crews or handlers, catering, insurance, computers and offices. Its rate is from Form 41 for 2019. The simulator set the rate before the brands, the groups and the frequent flyer programmes added revenue, and it does not set the rate again. The fares are of a later year than the costs.</p>
+<aside class="mn">
+<p>Before that line a day of the 3 network carriers ended with margins of 43 to 48 %. With it, and with no brands, groups or programmes, it ended at 22 to 24 %. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#staff-and-overheads-that-the-world-does-not-model">business.md, Staff and overheads that the world does not model</a></p>
+<p>The same document has 33.4 % for United on 25 December 2026. This export is of another run of that day.</p>
+</aside>
+</div>
+</section>
+<section id="built">
+<h2><span class="no">Plate 10</span>What is built and what is not</h2>
+<div class="row">
+<p>A full airline runs more systems than the world has. The table has each system with 1 mark: full, part or none, as the documents of the repository say it. A dashed ring is the mark that a branch gives the system when it is merged.</p>
+<aside class="mn">
+<p>The rows are <a href="https://github.com/adamf/wholesky/blob/main/docs/atlas/coverage.json">coverage.json</a>. To change the plate, change the <code>status</code> of a row. The name of a system is a link to the section that gives its status.</p>
+</aside>
+</div>
+<figure class="wide">
+<div class="scroll">
+<table class="list cov">
+<thead><tr><th>A system of an airline</th>
+<th class="c">full<br><span class="n">12</span></th>
+<th class="c">part<br><span class="n">16</span></th>
+<th class="c">none<br><span class="n">5</span></th>
+<th>What the world has</th><th>What it lacks</th><th>Code</th></tr></thead>
+<tbody>
+<tr class="grp"><td colspan="7"><span class="sc">THE</span> <span class="sc">CORE</span></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/README.md#status">Reservations</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>A book of record for each carrier. Sells, tickets, cancellations and divides in 2 dialects.</td><td>The <span class="sc">AIRIMP</span> message for a divided booking.</td><td><code>internal/host</code>, <code>pkg/pnr</code>, <code>pkg/gateway</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/README.md#status">Seat inventory</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>Each sell is answered from the seats of the aircraft, with nested classes and no oversell across channels.</td><td></td><td><code>pkg/inventory</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/README.md#status">Departure control</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>Check-in, seats, boarding, the door, load control with a loadsheet, denied boarding.</td><td>Common-use check-in at a shared airport.</td><td><code>pkg/dcs</code>, <code>internal/host</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/README.md#status">Datalink and air traffic services networks</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>A datalink provider and an air navigation service provider beside the airlines: <span class="sc">OOOI</span> reports, <span class="sc">FPL</span>, <span class="sc">DEP</span> and <span class="sc">ARR</span>.</td><td>The air-ground leg of the datalink.</td><td><code>internal/sim</code>, <code>pkg/acars</code>, <code>pkg/ats</code>, <code>pkg/aftn</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#the-passengers-of-a-cancelled-flight">Re-accommodation</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>The passengers of a cancelled flight are moved for the rest of the trip, and the ticket is reissued.</td><td>Vouchers, and a hotel that follows the new flight.</td><td><code>pkg/irops</code>, <code>internal/host</code></td></tr>
+<tr class="grp"><td colspan="7"><span class="sc">LARGE</span> <span class="sc">SYSTEMS</span> <span class="sc">ON</span> <span class="sc">THE</span> <span class="sc">WIRE</span></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Fares and pricing</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>Each booking is priced against a filing with rules, through fares and taxes. Pricing desks answer each other 4 times a day.</td><td>An <span class="sc">ATPCO</span> filing: the amounts are synthetic, and the record layouts are licensed.</td><td><code>pkg/fare</code>, <code>internal/tariff</code>, <code>internal/pricing</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Ticketing and settlement</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>The <span class="sc">HOT</span> file of each airline and the <span class="sc">RET</span> file, refunds, exchanges, and agency memos, to <span class="sc">DISH</span> 23.</td><td>Net reporting, card data, and rejections between the carriers.</td><td><code>pkg/bsp</code>, <code>internal/settle</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Interline billing</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Each flown coupon is prorated by miles and invoiced, less a service charge.</td><td><span class="sc">IS-XML</span> and the provisos of the Prorate Manual.</td><td><code>pkg/prorate</code>, <code>internal/interline</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#where-it-differs-from-an-airlines">Revenue management</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>A learned forecast, EMSRb limits, overbooking, cancellations, and a network programme over trips of 1 or 2 legs.</td><td>A no-show forecast by passenger, rivals in the booking window, front cabins.</td><td><code>pkg/inventory</code>, <code>internal/rm</code>, <code>internal/fill</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Interline through check-in</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>The second carrier seats a connecting passenger on its own flight.</td><td>The members&#x27; implementation guide was not read.</td><td><code>pkg/iatci</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Schedules distribution</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td><span class="sc">ASM</span> for a cancellation, a new time and another aircraft. The <span class="sc">SSIM</span> file read and written.</td><td><span class="sc">SSM</span> traffic, and a schedule with seasons.</td><td><code>pkg/ssim</code>, <code>cmd/worldc</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Baggage reconciliation</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>Each bag in the hold is matched to a boarded passenger. A bag that is left is rushed on the next flight.</td><td></td><td><code>pkg/baggage</code>, <code>pkg/dcs</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Baggage tracing</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td><span class="sc">AHL</span>, <span class="sc">OHD</span> and <span class="sc">FWD</span> files as the world&#x27;s own profile.</td><td>The vendor&#x27;s format. No bag is lost beyond the next flight.</td><td><code>pkg/baggage</code>, <code>internal/host</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Border: passenger lists and records</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td><span class="sc">PAXLST</span> at the door, and <span class="sc">PNRGOV</span> with the name list and at the door.</td><td></td><td><code>pkg/paxlst</code>, <code>pkg/padis</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Border: vetting before a boarding pass, and document rules</a></td><td class="c"></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="none"><circle cx="7" cy="7" r="5" class="lg"/></svg></td><td></td><td>Vetting in the manner of Secure Flight, and the rules for travel documents.</td><td></td></tr>
+<tr class="grp"><td colspan="7"><span class="sc">OPERATIONS</span> <span class="sc">SYSTEMS</span></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">Crew</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Named rosters, legality under 14 <span class="sc">CFR</span> 117 and 121.467, pay by agreement, reserves, crews that change aircraft.</td><td>Pairings by an optimiser and across days, monthly guarantees, <span class="sc">EASA</span> <span class="sc">ORO</span>.<span class="sc">FTL</span>.</td><td><code>pkg/crew</code>, <code>internal/workforce</code>, <code>internal/dayplan</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">Network operations</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>A desk with forecast weather, projections by Monte Carlo, and recovery by swap, ferry and positioned crew.</td><td>A recovery of the aircraft, the crews and the passengers of the whole day together.</td><td><code>internal/noc</code>, <code>cmd/skynoc</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-checks">Maintenance and aircraft rotation</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="pending: part"><circle cx="7" cy="7" r="5" class="l dash"/></svg></td><td class="c"></td><td>Lines of flights, a routine check each 4 days, spares, and aircraft out of the lines for a heavy check.</td><td>The work and the cost of a heavy check, and limits in hours or cycles. <span class="pend">Pending: Defects that are deferred under a minimum equipment list.</span></td><td><code>internal/dayplan</code>, <code>internal/fleet</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">Flight planning and dispatch</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="pending: part"><circle cx="7" cy="7" r="5" class="l dash"/></svg></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="none"><circle cx="7" cy="7" r="5" class="lg"/></svg></td><td>The operations desk files a synthetic route as an <span class="sc">ICAO</span> flight plan.</td><td>The route, the fuel and the alternates from weather and performance. <span class="pend">Pending: A dispatch release with fuel by the rules, alternates and fuel for the next leg.</span></td><td><code>internal/host</code>, <code>pkg/ats</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-is-not-built">Weather and air traffic flow</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Slots of the Network Manager in Europe. In the United States: programs, stops, reroutes and miles-in-trail as advisories.</td><td>The <span class="sc">CDM</span> messages of the <span class="sc">FAA</span>, en-route regulations, and area closures outside the United States.</td><td><code>pkg/atfm</code>, <code>pkg/tfm</code>, <code>internal/dayplan</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-airports">Airport systems</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="pending: part"><circle cx="7" cy="7" r="5" class="l dash"/></svg></td><td class="c"></td><td>Taxi times, a queue for the runway, the gates of each carrier, night rules, de-icing under weather that somebody adds.</td><td>Common-use check-in, flight information displays, and stand allocation. <span class="pend">Pending: De-icing by the climate of an airport with a cost line, and gates by the size of the aircraft.</span></td><td><code>internal/airport</code>, <code>internal/dayplan</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">Ground handling and catering</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>A turnaround built from its tasks, and a charge for handling on each flight.</td><td>The handlers themselves, and catering by the passenger counts.</td><td><code>internal/equipment</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">Cargo</a></td><td class="c"></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="none"><circle cx="7" cy="7" r="5" class="lg"/></svg></td><td></td><td>Air waybills, Cargo-<span class="sc">IMP</span> and Cargo-<span class="sc">XML</span>, containers, the customs manifest.</td><td></td></tr>
+<tr class="grp"><td colspan="7"><span class="sc">OTHER</span> <span class="sc">DISTRIBUTION</span> <span class="sc">CHANNELS</span></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels"><span class="sc">NDC</span> orders</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>A share of the demand arrives as <span class="sc">NDC</span> orders, with a brand.</td><td>A full seller with offers.</td><td><code>pkg/ndc</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels"><span class="sc">ONE</span> Order</a></td><td class="c"></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="none"><circle cx="7" cy="7" r="5" class="lg"/></svg></td><td></td><td>An order system in place of the record and the ticket.</td><td></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels">Branded fares</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>3 brands of the main cabin for a network carrier and a low-cost carrier.</td><td>Brands of the front cabins, and a brand on a teletype sell.</td><td><code>internal/brand</code>, <code>pkg/fare</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels">Groups</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>A group of 10 or more asks for seats at a price, and the seat answers.</td><td>A group over 2 flights or on another carrier, and deposits.</td><td><code>internal/groups</code>, <code>pkg/pnr</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels">Loyalty</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Members, tiers, miles earned, award seats, upgrades, and miles that partners buy.</td><td>A balance of miles from day to day, a bank and a card, the tier on the wire.</td><td><code>internal/loyalty</code>, <code>pkg/pnr</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels">Direct channels</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>A sale on the carrier&#x27;s own site is made on the carrier&#x27;s own node, at its own cost.</td><td>A website, an app, and the identity of a customer across bookings.</td><td><code>internal/host</code>, <code>internal/distribution</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels">Payments and fraud</a></td><td class="c"></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="none"><circle cx="7" cy="7" r="5" class="lg"/></svg></td><td>A card fee is a cost line.</td><td>Card authorisation, fraud screening, chargebacks. Nothing is paid for.</td><td></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels">Disruption communication</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Notices by the contact of each booking, and the answers of the passengers.</td><td>E-mail and text messages, vouchers, a notice 2 weeks or 7 days before.</td><td><code>pkg/notify</code>, <code>internal/host</code></td></tr>
+<tr class="grp"><td colspan="7"><span class="sc">THE</span> <span class="sc">NETWORK</span></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#the-network">Type B in the forms that carriers receive</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Type B over <span class="sc">TCP</span> and over <span class="sc">MATIP</span>.</td><td>Delivery over <span class="sc">MQ</span> and over <span class="sc">HTTPS</span>.</td><td><code>pkg/matip</code>, <code>pkg/typeb</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#the-network">2 switches and a trunk</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>A booking on a carrier across the trunk sells and settles.</td><td>A carrier with a circuit to both switches.</td><td><code>pkg/egress</code></td></tr>
+</tbody>
+</table>
+</div>
+<div class="row">
+<figcaption>33 systems of an airline against the world of 26 December 2026. A full mark is a system that the documents call done. Each full system still has a limit, and the column of what it lacks gives it.</figcaption>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">missing-systems.md</a> lists the systems in the order of their share of a day&#x27;s traffic. It gives the first 5 rows as the core that the world began with.</p>
+<p>3 branches are pending on 26 December 2026: defects deferred under a minimum equipment list, the dispatch release, and de-icing by climate with gates by size. A dashed ring marks each.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>The marks follow the documents and no test of this page. A system that is full in the world is a model: the fares are a synthetic tariff, the passengers are draws of a market, and most messages follow a profile and no bought standard. 5 systems have no part in the world: vetting at the border, flight planning, cargo, <span class="sc">ONE</span> Order and payments. The dispatch release is pending for the second of them. Cargo is a second network of the size of the passenger network.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#order-of-work">missing-systems.md, Order of work</a> gives the next items in order.</p>
 </aside>
 </div>
 </section>
