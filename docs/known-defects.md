@@ -1304,6 +1304,18 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: cancellations and recovery
 
+- **A closure from the globe does not use the dispatch release.** The
+  globe's control for an airport (`/eye`, "close it") turns each flight
+  that is in the air to the nearest open airport at once. A closure that
+  is added to the day (`/noc/inject`, kind `closure`) has each such
+  flight hold on the fuel of its release, and then fly to the alternate
+  of its release ([noc.md](noc.md#dispatch)). The 2 ways give 2 airports
+  and 2 times for 1 closure. Found on 26 December 2026.
+- **No test goes from a release to the bags that a flight leaves.** A
+  flight over a weight limit leaves cargo and then bags. The station
+  leaves the last bag tags of the flight out of the report of the hold
+  (`ReportBags`, in `internal/host/ground.go`). The count of the bags
+  has tests, and the line that takes the tags out has none.
 - **The defects of the aircraft are held against no measurement.** 1
   aircraft in 8 finds a defect that can be deferred on a day. That rate,
   the share of each item, the category of each item, the minutes of work
