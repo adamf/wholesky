@@ -783,6 +783,12 @@ and each flight has its own. With `flight` and `board`, each booking has
 airline's page has the same under the departures, and the operations
 centre has the day's line.
 
+A party that the counter has accepted before it answers is taken off
+the flight first, as a party of a cancelled flight is: departure control
+frees the seats, the coupons are open again, and then the refund takes
+them. A party that cannot give the flight back has no refund, and its
+answer on the list is `refund: none, the passenger is on the flight`.
+
 These are not done.
 
 - A party answers a delay 1 time, when the carrier announces it. A delay
@@ -790,10 +796,6 @@ These are not done.
   grows after the announcement have no answer.
 - A refund for a delay is of the delayed leg. The party keeps the other
   legs of its booking.
-- A party that the counter accepted before the delay was announced has
-  a coupon that is checked in. A refund takes an open coupon, so that
-  party has no refund on its ticket: see
-  [known-defects.md](known-defects.md), "Open: passengers and bags".
 - A party that waits at home for a delayed flight is not counted, and
   the care that is owed for a delay does not change.
 - Points (i) and (ii) of Article 5(1)(c) are for a passenger who is told

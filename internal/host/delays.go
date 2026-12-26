@@ -382,7 +382,12 @@ func (t *Tenant) answerDelayed(r *reaccom, job reaccomJob) {
 	case AnswerRefund:
 		touched := map[string]world.Flight{}
 		t.ownLegs(r, strings.ToUpper(job.day.Format("02Jan")), touched, *sg)
-		t.refundAsked(ctx, r, job)
+		// A party that the counter has accepted is taken off the flight
+		// first. A party that cannot give the flight back has no refund.
+		if !t.refundAsked(ctx, r, job) {
+			r.endDelay(key, job.again, func(m *DelayedParty) { m.Answer = AnswerNoRefund })
+			return
+		}
 		t.amendLists(ctx, touched, job.day)
 		r.endDelay(key, job.again, func(m *DelayedParty) { m.Answer, m.Refunded = answer, true })
 	case AnswerAnother:

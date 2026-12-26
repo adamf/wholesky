@@ -10,6 +10,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adamf/jetway/pkg/dcs"
 	"github.com/adamf/jetway/pkg/gateway"
 	"github.com/adamf/jetway/pkg/pnr"
 
@@ -398,6 +399,124 @@ func TestThePassengersOfALongDelayAnswer(t *testing.T) {
 	sc := w.scoreAt("BA", 801)
 	if sc.Costs["refunds"] != 75000 || sc.Costs[costOtherCarriers] != 0 || sc.Revenue < 315000 {
 		t.Errorf("the scorecard at 13:21: refunds %d, seats on other carriers %d, revenue %d\nwant 75000, 0, and the 315000 of BA0100 in the revenue", sc.Costs["refunds"], sc.Costs[costOtherCarriers], sc.Revenue)
+	}
+}
+
+// A party of a long delay that the counter has accepted before it answers
+// is taken off the flight, and then has its refund. The book is
+// delayBook's, and BA0100 leaves 200 minutes late. At 06:00 the flight has
+// 13 seats sold, and B has 30,000 cents back. D, a party of 3 with no
+// contact, answers at the airport and asks for the money back.
+//
+//   - checked in: the counter accepts D before its minute. D is then
+//     offloaded, its 3 coupons are refunded, its 3 seats are on sale again,
+//     and the refunds are 5 seats of 15,000 cents: 75,000.
+//   - another airport: D's coupons are under the control of another
+//     carrier's airport. D cannot give the flight back. It has the answer
+//     "refund: none, the passenger is on the flight", it holds its 3 seats,
+//     and the refunds stay at 30,000 cents.
+//
+// H, a party of 1, asks for another flight at its own minute. When that
+// minute is not after D's, H has left BA0100 too.
+func TestAPartyOfALongDelayAtTheAirportAsksForTheMoneyBack(t *testing.T) {
+	for _, c := range []struct {
+		name     string
+		refunded bool
+	}{{"checked in", true}, {"another airport", false}} {
+		t.Run(c.name, func(t *testing.T) {
+			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+			defer cancel()
+			b := bookDelayed(ctx, t)
+			s, ba, day, late := b.s, b.ba, b.day, b.by["BA0100"]
+			w := seatWorld{s}
+			if _, err := w.Act(ctx, "BA", airline.Action{Kind: "retime", Flight: "BA0100", Board: "XAA", Minutes: 200}); err != nil {
+				t.Fatal(err)
+			}
+			list := partiesOf(delayEnds(t, ba, late))
+			atD, atH := list[b.d].AnswersAt, list[b.h].AnswersAt
+			if got := soldOn(ba, late, day); got != 13 {
+				t.Fatalf("BA0100 has %d seats sold at 06:00, want 13", got)
+			}
+			key := dcs.Key{Flight: "BA0100", Date: strings.ToUpper(day.Format("02Jan")), Board: late.From}
+			if c.refunded {
+				// The airport has the name list, and the counter accepts D.
+				if err := ba.SendPNL(ctx, late, day); err != nil {
+					t.Fatal(err)
+				}
+				within(t, "the airport does not have the name list of BA0100 with D", func() bool {
+					fl, err := ba.DCS.Flight(key)
+					if err != nil || !fl.Complete {
+						return false
+					}
+					n := 0
+					for _, p := range fl.Passengers {
+						if p.Locator == b.d {
+							n++
+						}
+					}
+					return n == 3
+				})
+				acc, err := ba.DCS.Accept(ctx, key, dcs.AcceptRequest{Locator: b.d, Surname: "DELTA"})
+				if err != nil {
+					t.Fatalf("check-in of D: %v", err)
+				}
+				ba.OnAccept(ctx, acc)
+				if got := placeOn(t, ba, late, day, b.d); got != dcs.StatusAccepted {
+					t.Fatalf("the airport has D as %s after check-in, want accepted", got)
+				}
+			} else {
+				rec, err := ba.Store.GetPNR(ctx, b.d)
+				if err != nil {
+					t.Fatal(err)
+				}
+				for i := range rec.Tickets {
+					for j := range rec.Tickets[i].Coupons {
+						rec.Tickets[i].Coupons[j].Status = pnr.CouponAirport
+					}
+				}
+				if err := ba.Store.UpdatePNR(ctx, rec, rec.Version, nil); err != nil {
+					t.Fatal(err)
+				}
+			}
+			ba.AtTheAirport(atD)
+			d := delayEnds(t, ba, late)
+			m := partiesOf(d)[b.d]
+			sold, hGone := 13, 0
+			if atH <= atD {
+				sold, hGone = 12, 1
+			}
+			wire := strings.ToUpper(day.Format("02Jan"))
+			if c.refunded {
+				if m.Answer != host.AnswerRefund || !m.Refunded || d.Refunded != 5 {
+					t.Errorf("D is %+v and the flight has %d with the money back: want the answer refund, and 5", m, d.Refunded)
+				}
+				if got := placeOn(t, ba, late, day, b.d); got != dcs.StatusOffloaded {
+					t.Errorf("the airport has D as %s after its refund, want offloaded", got)
+				}
+				if rec, by := couponsOf(t, ba, b.d); rec.Status != pnr.StatusCancelled || by[pnr.CouponRefunded] != 3 || by[pnr.CouponOpen] != 0 || by[pnr.CouponCheckedIn] != 0 {
+					t.Errorf("the booking of D is %s with the coupons %v: want it cancelled, with 3 refunded", rec.Status, by)
+				}
+				if got := soldOn(ba, late, day); got != sold-3 {
+					t.Errorf("BA0100 has %d seats sold, want %d", got, sold-3)
+				}
+				if got := w.scoreAt("BA", float64(atD)).Costs["refunds"]; got != 75000 {
+					t.Errorf("the refunds are %d cents, want 75000", got)
+				}
+				return
+			}
+			if m.Answer != host.AnswerNoRefund || m.Refunded || d.Refunded != 2 || d.Moved != 5+hGone {
+				t.Errorf("D is %+v and the flight has %d with the money back and %d moved: want the answer %q, 2 and %d", m, d.Refunded, d.Moved, host.AnswerNoRefund, 5+hGone)
+			}
+			if got, want := holds(t, ba, b.d), "BA0100/"+wire+" HK3"; got != want {
+				t.Errorf("D holds %q, want %q", got, want)
+			}
+			if got := soldOn(ba, late, day); got != sold {
+				t.Errorf("BA0100 has %d seats sold, want %d", got, sold)
+			}
+			if got := w.scoreAt("BA", float64(atD)).Costs["refunds"]; got != 30000 {
+				t.Errorf("the refunds are %d cents, want the 30000 of B", got)
+			}
+		})
 	}
 }
 
