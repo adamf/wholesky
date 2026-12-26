@@ -22,7 +22,11 @@ import (
 // the day, standby crews brought in, a union answered, and the desk's
 // decision on forecast weather turned into cancellations on the wire.
 func TestCrewsAndOperationsCentreThroughTheAPI(t *testing.T) {
-	s := bootWorld(t, Options{DecisionWindow: 3 * time.Second, NOCTrials: 16})
+	// The seat answers its decision at once. The window is long, so that
+	// a machine with a load does not let the decision go to its default
+	// before the test has read the inbox: with a window of 3 seconds and
+	// a wait of 60 for the projection, the test failed at a load of 60.
+	s := bootWorld(t, Options{DecisionWindow: 5 * time.Minute, NOCTrials: 16})
 	// The day held at 06:00, so the test reads the same at any hour.
 	s.clock.Sync(time.Now(), 360, 0)
 	ctx := context.Background()
@@ -137,7 +141,7 @@ func TestCrewsAndOperationsCentreThroughTheAPI(t *testing.T) {
 	done := make(chan struct{})
 	go func() { s.nocDecide(ctx, cc, storm); close(done) }()
 	var d airline.Decision
-	deadline := time.Now().Add(60 * time.Second)
+	deadline := time.Now().Add(10 * time.Minute)
 	for time.Now().Before(deadline) {
 		if in := s.Airline.Inbox(cc); len(in) > 0 {
 			d = in[0]
