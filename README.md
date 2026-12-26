@@ -619,12 +619,12 @@ deadline, the simulator applies the default.
 
 A carrier has 11 departments. 9 of them send decisions to a seat that
 sets them to manual. Sales and treasury have levers only. A lever is an
-action that a seat takes at any moment, and the 33 levers are all kinds
+action that a seat takes at any moment, and the 34 levers are all kinds
 of `POST /carrier/<code>/act`.
 
 | Department | The simulator asks the seat | Levers |
 | --- | --- | --- |
-| `ops`, operations control | Announce a delay, or hold it. Take the spare, substitute a smaller aircraft, or cancel. Recover legs that have no aircraft: by the desk's rule, a cancellation, a ferry or a swap. Ferry an aircraft that ends the day out of place, or leave it. Under a night rule, hold the flight, cancel it, or land at the nearest open airport. Leave on time, or wait for passengers off a late inbound flight. | `cancel`, `reinstate`, `retime`, `substitute`, `swap`, `ferry`, `reaccommodate`, `tell`, `noshow` |
+| `ops`, operations control | Announce a delay, or hold it. Take the spare, substitute a smaller aircraft, or cancel. Recover legs that have no aircraft: by the desk's rule, a cancellation, a ferry or a swap. Ferry an aircraft that ends the day out of place, or leave it. Under a night rule, hold the flight, cancel it, or land at the nearest open airport. Leave on time, or wait for passengers off a late inbound flight. For an arrival that no gate is free for: wait, take a remote stand, or tow an aircraft off a gate. | `cancel`, `reinstate`, `retime`, `substitute`, `swap`, `ferry`, `reaccommodate`, `tell`, `noshow`, `deice` |
 | `crew`, crew control | Cancel, or bring in a standby crew. Away from a crew base, cancel or position a reserve crew. | `reserves`, `standby`, `position` |
 | `slots`, flow management | Take a slot, or send a ready message (REA). Take a time in a program of the United States, exchange slots, or route the flight out. Fly a required reroute, or wait on the ground. | `ready`, `subs`, `moveup`, `reroute` |
 | `pricing`, pricing and revenue management | Answer a rival's fare move as the desk would, or hold the fares. Accept a group's quote, make a counter-offer, or refuse. | `fares`, `class`, `authorize`, `capacity`, `lift`, `strategy`, `plan`, `forecaster`, `brand`, `awards` |
@@ -1069,11 +1069,14 @@ links the list of it.
 - **The airports.** 331 airports have published mean taxi times of their
   own, and 321 of those are from the BTS on-time record of November
   2025. A departure waits in a queue for the runway, and an arrival waits
-  for a free gate of its carrier. 15 airports have a night rule. Snow or
-  freezing rain puts de-icing in force. The world draws no snow, so a day
-  has de-icing only when a seat, a model or the operator adds that
-  weather. A carrier's gates at an airport are 1 group with no size and
-  no terminal, and de-icing has no cost on the scorecard.
+  for a free gate of its carrier. A gate has 1 of 2 sizes, and a
+  wide-body aircraft takes a wide-body gate only. 15 airports have a
+  night rule. Snow or freezing rain puts de-icing in force. A weather
+  system that the world draws brings snow to an airport by its climate:
+  2,475 airports have the mean temperature of each month from NOAA's
+  station record. A de-icing costs $2,500, $5,000 or $10,000 by the
+  size of the aircraft, on the line `de-icing` of the scorecard. An
+  airport has no terminal, and no gate of 1 carrier goes to another.
   [docs/noc.md](docs/noc.md#the-airports) describes the airports, and
   [its last section](docs/noc.md#what-is-not-done) lists what they lack.
 - **Flow management.** In Europe the Network Manager gives a slot to each
@@ -1265,6 +1268,7 @@ names its sources where it uses them.
 | US Government Accountability Office, report GAO-20-191 | The targets for the bookings that do not come and for the passengers who are denied boarding | [docs/business.md](docs/business.md#calibration) |
 | The Passenger Origin Destination Simulator, from Peter Belobaba's lectures for MIT course 16.75J | The constants of a traveller's choice, and the 16 time frames of a booking window | [docs/business.md](docs/business.md#travellers), [docs/revenue-management.md](docs/revenue-management.md#what-the-model-is-taken-from) |
 | The airports' own documents | The night rules of 15 airports | [docs/noc.md](docs/noc.md#night-rules) |
+| US National Oceanic and Atmospheric Administration, GHCN-M version 4 | The mean temperature of each month from 1991 to 2020 at the station nearest to each of 2,475 airports, for the snow of a drawn weather system | [docs/noc.md](docs/noc.md#de-icing) |
 | The airport planning documents of Airbus, Boeing and Embraer | The task rates of a turnaround | [docs/business.md](docs/business.md#the-turnaround) |
 | aviationweather.gov | The terminal forecasts that a projection and `skyd -live-weather` read | [docs/noc.md](docs/noc.md#real-forecasts) |
 | [Natural Earth](https://www.naturalearthdata.com) | The coastlines of the globe at 1:110m, in the public domain | [internal/eye](internal/eye) |
