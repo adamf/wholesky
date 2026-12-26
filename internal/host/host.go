@@ -1588,7 +1588,9 @@ func (t *Tenant) earlierLegs(r *pnr.PNR, ref int, wireDate string) []earlierLeg 
 		if sg.Type != pnr.SegmentAir || sg.Carrier != t.Carrier.Designator || sg.WireDate != wireDate || !rescode.ActionCode(sg.Status).Confirmed() {
 			continue
 		}
-		for _, g := range t.flights {
+		// A lookup by the number and the airport of a seat that the record
+		// holds: the timetable has the flight, whatever its days.
+		for _, g := range t.timetable() {
 			if g.Carrier == sg.Carrier && g.Number == sg.FlightNum && g.From == sg.Board {
 				out = append(out, earlierLeg{f: g, class: sg.Class})
 			}
