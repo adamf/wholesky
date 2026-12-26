@@ -2699,6 +2699,86 @@ do not give up. No departure is de-iced a second time.
   with 6,313. The longest de-icing is 304 minutes. 2 of the 110 arrivals
   that wait for a gate are of wide-body aircraft, and wait 29 minutes.
 
+**The 14 days with the climate and the sizes.** 14 days of the compiled
+sky with the rosters, the checks and the desks on autopilot, each flown
+for 24 January 2027, before the world had a climate and a size for a
+gate, and with them (26 December 2026, on the `world.json` of that
+date). Each figure is of 1 day, and the figure in parentheses is the mean
+of the 14 days.
+
+| | Before | Now |
+| --- | --- | --- |
+| Flights cancelled when the day ends | 303 to 454 (356) | 303 to 454 (356) |
+| Aircraft out of place when the day ends | 52 to 92 (71) | 52 to 92 (71) |
+| Arrivals of narrow-body aircraft that wait for a gate | 74 to 86 (78) | 72 to 84 (75) |
+| Minutes that they wait | 526 to 665 (582) | 518 to 658 (571) |
+| Longest wait of the day, in minutes | 45 to 53 | 45 to 53 |
+| Arrivals of wide-body aircraft that wait for a gate | 2 to 3 (2) | None |
+| Minutes that they wait | 4 to 10 (7) | None |
+| Narrow-body aircraft at a wide-body gate | | 3 to 5 (4) |
+| Arrivals sent to a remote stand | None | None |
+| Departures de-iced | None | None |
+
+Neither system of 24 January brings snow to an airport. On each of the
+14 days no airport has snow, no departure is de-iced, and the de-icing
+costs nothing. Each day has the same count of cancelled flights and of
+aircraft out of place before and now. The sizes take the wait of 5
+arrivals a day away, as a mean: a carrier with aircraft of both sizes at
+an airport has a margin for each size.
+
+The figures do not grow from day to day. The mean of the first 7 days is
+347 flights cancelled and 66 aircraft out of place, and that of the last
+7 is 366 and 75, before and now. The last day has 324 flights cancelled
+and 67 aircraft out of place. 76 arrivals a day wait for a gate in the
+first 7 days now, and 75 in the last 7. On each day the airports worked
+again when the day ends change no flight. The plan gave up on no line.
+The airports began again 39 times in the 14 days and did not give up,
+before and now. A day took 225 to 1,323 s to compute before and 112 to
+687 s now. The machine had other heavy work at both times, and the 2
+times are not held against each other.
+
+**5 days of a date with snow.** The date of the 14 days has no snow. 5
+days were therefore flown for 22 January 2027 too, in the same way,
+before and now (26 December 2026). Each of the 5 days has the snow of
+that date at 40 airports. Each figure is of 1 day, and the figure in
+parentheses is the mean of the 5 days.
+
+| | Before | Now |
+| --- | --- | --- |
+| Flights cancelled when the day ends | 372 to 471 (417) | 391 to 489 (434) |
+| Aircraft out of place when the day ends | 84 to 103 (96) | 92 to 107 (100) |
+| Arrivals that wait for a gate | 53 to 67 (63) | 106 to 110 (107) |
+| Minutes that they wait | 336 to 432 (397) | 1,216 to 1,262 (1,236) |
+| Of them, arrivals of wide-body aircraft | 1 | 2 to 3 |
+| Arrivals sent to a remote stand | None | 1 |
+| Legs that wait for a crew from another aircraft | 471 to 477 | 507 to 512 |
+| Departures de-iced | None | 1,338 to 1,346 (1,343) |
+| Minutes of de-icing | None | 78,082 to 79,766 (79,028) |
+| Cost of the de-icing | None | $6,797,500 to $6,842,500 |
+
+The snow adds 14 to 19 cancelled flights on a day, and that count does
+not grow: the 5 days have 14, 19, 19, 15 and 18 more than before. The
+mean delay of a departure is 17.9 to 18.1 minutes, where it was 16.5 to
+16.7. Departures are de-iced at 31 of the 40 airports. In the 5 days the
+airports with the most minutes of de-icing are
+Frankfurt with 79,280 for 767 departures, Duesseldorf with 69,087 for
+877, Hamburg with 55,329 for 504, Paris Charles de Gaulle with 47,904
+for 635 and Amsterdam with 30,574 for 486. No departure is de-iced a
+second time, and no carrier holds one: the autopilot does not set the
+policy. The plan gave up on no line. The airports began again 15 times
+in the 5 days, where they began again 8 times before, and did not give
+up. On each day the airports worked again when the day ends change no
+flight. 14 days of a date with snow were not flown.
+
+**The time with the climate and the sizes.** 3 runs of each plan in turn
+on the whole sky, on the same machine with a heavy load (26 December
+2026). The day with no weather is built in 5.0 to 5.5 s before and in 4.4
+to 4.5 s now, and its airports worked again take 0.55 to 0.60 s before
+and 0.50 to 0.54 s now. The day as drawn on 26 November now has de-icing
+at 8 airports. It is built in 4.6 to 4.9 s before and in 5.9 to 6.1 s
+now, and its airports worked again take 0.48 to 0.53 s before and 0.56
+to 0.70 s now.
+
 **The pads on a day of snow.** The pads of an airport take half of the
 normal rate of its runway, and the snow of a drawn system lasts 3 to 6
 hours. At a hub, the departures of those hours are more than the pads

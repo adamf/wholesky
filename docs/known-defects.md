@@ -1149,7 +1149,10 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   2027. The pads of an airport take half of the normal rate of its
   runway, and at a hub the queue for them grows for the hours of the
   snow. On 22 January 2027 a departure that is de-iced keeps its gate 60
-  minutes for it as a mean, and the longest keeps it 304. The times of a
+  minutes for it as a mean, and the longest keeps it 304. With the
+  rosters and the desks, a day of that date has 14 to 19 more cancelled
+  flights and about 840 more minutes of waits for gates. 5 days of it
+  were flown, and 14 days of a date with snow were not. The times of a
   de-icing, the rate of the pads, the holdover time and the spread of a
   day's temperature are the world's numbers. No measurement of an
   airport was read to hold the rate of the pads against. See "De-icing"
