@@ -196,7 +196,7 @@ the airline industry's:
 
 [An atlas of the passenger airline system](https://wholesky.io/atlas.html)
 draws the parties, the messages between them and the day of a flight as
-plates. Its first plate has the whole system on 1 sheet.
+10 plates. Its first plate has the whole system on 1 sheet.
 `scripts/atlas.py` draws each plate from the data in `docs/atlas/`.
 
 ![The passenger airline system on 1 sheet: the systems of 10 parties as staves, and each message of 1 flight as a mark from its sender to its receiver](docs/atlas/whole-system.svg)

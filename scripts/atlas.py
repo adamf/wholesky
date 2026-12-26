@@ -976,6 +976,349 @@ def fig_money(D):
 FIGS["money"] = fig_money
 
 
+# ---------------------------------------------------------------- plate 6
+
+def share_bars(b):
+    """Bars of 100 parties: money back, another flight, accept."""
+    out = ['<svg class="mk" viewBox="0 0 330 %d" style="width:330px;height:%dpx" role="img" aria-label="shares of 100 parties">' % (34 + 20 * len(b["rows"]), 34 + 20 * len(b["rows"]))]
+    x = [0]
+    for j, name in enumerate(b["legend"]):
+        pass
+    for i, row in enumerate(b["rows"]):
+        y = 16 + i * 20
+        x0 = 0
+        for j, v in enumerate(row[1:]):
+            w = v * 2.0
+            out.append('<rect x="%s" y="%s" width="%s" height="8" class="%s"/>' % (num(x0), y, num(w - 1.5), ("da", "band2", "band")[j]))
+            out.append('<text x="%s" y="%s" class="ts num%s">%d</text>' % (num(x0 + 1), y - 3, " ta" if j == 0 else "", v))
+            x0 += w
+        out.append('<text x="208" y="%s" class="ts tg">%s</text>' % (y + 8, esc(row[0])))
+    y = 16 + len(b["rows"]) * 20 + 4
+    x0 = 0
+    for j, name in enumerate(b["legend"]):
+        out.append('<rect x="%s" y="%s" width="7" height="7" class="%s"/>' % (num(x0), y, ("da", "band2", "band")[j]))
+        out.append('<text x="%s" y="%s" class="ts tg">%s</text>' % (num(x0 + 11), y + 7, esc(name)))
+        x0 += 22 + tw(name, 10.4)
+    out.append("</svg>")
+    return "".join(out)
+
+
+def amount_bars(b):
+    top = max(r[1] for r in b["rows"])
+    h = 22 * len(b["rows"]) + 2
+    out = ['<svg class="mk" viewBox="0 0 330 %d" style="width:330px;height:%dpx" role="img" aria-label="2 amounts of dollars">' % (h, h)]
+    for i, (name, v) in enumerate(b["rows"]):
+        y = 12 + i * 22
+        w = v * 120.0 / top
+        out.append('<rect x="0" y="%d" width="%s" height="7" class="%s"/>' % (y, num(w), "da" if v == top else "band2"))
+        out.append('<text x="%s" y="%d" class="ts num">$%s</text>' % (num(w + 5), y + 7, commas(v)))
+        out.append('<text x="0" y="%d" class="ts tg">%s</text>' % (y - 3, esc(name)))
+    out.append("</svg>")
+    return "".join(out)
+
+
+def fig_irregular(D):
+    I = D["irregular"]
+    dep = {d["key"]: d["name"] for d in D["seat"]["departments"]}
+    out = ['<table class="list irr">', "<thead><tr><th>When</th><th>What happens</th><th>The rule of the autopilot</th><th>The seat decides</th><th>Levers</th><th>Measured</th></tr></thead>", "<tbody>"]
+    for s in I["steps"]:
+        REFS.append(s["src"])
+        bars = ""
+        if s.get("bars"):
+            bars = share_bars(s["bars"]) if s["bars"]["kind"] == "shares" else amount_bars(s["bars"])
+        who = '<span class="who">%s</span>' % caps(dep[s["dept"]]) if s.get("dept") else ""
+        measured = caps(s["measured"])
+        src = ' <a href="%s">source</a>' % esc(href(s["src"]))
+        out.append('<tr%s><td class="when">%s</td><td>%s</td><td class="auto">%s</td><td>%s%s</td><td>%s</td><td class="meas">%s%s%s</td></tr>' % (
+            ' class="brk"' if s.get("breaks") else "", caps(s["when"]), caps(s["what"]), caps(s["auto"]), who, caps(s["seat"]),
+            " ".join("<code>%s</code>" % esc(l) for l in s["levers"]), bars, measured, src))
+    out += ["</tbody>", "</table>"]
+    return "\n".join(out)
+
+
+FIGS["irregular"] = fig_irregular
+
+
+# ---------------------------------------------------------------- plate 7
+
+def spark(vals, w=96, h=24, zero=False, cls="l"):
+    """A sparkline of vals, with its lowest and its highest value marked."""
+    lo, hi = (0 if zero else min(vals)), max(vals)
+    span = float(hi - lo) or 1.0
+    pts = [(3 + i * (w - 6) / float(len(vals) - 1), h - 3 - (v - lo) * (h - 6) / span) for i, v in enumerate(vals)]
+    d = "M" + " L".join("%s %s" % (num(x), num(y)) for x, y in pts)
+    i_hi, i_lo = vals.index(max(vals)), vals.index(min(vals))
+    return ('<svg class="mk" viewBox="0 0 %d %d" style="width:%dpx;height:%dpx" role="img" aria-label="from %s to %s">'
+            '<path d="%s" class="%s"/><circle cx="%s" cy="%s" r="1.9" class="da"/><circle cx="%s" cy="%s" r="1.9" class="dg"/></svg>') % (
+        w, h, w, h, commas(min(vals)), commas(max(vals)), d, cls, num(pts[i_hi][0]), num(pts[i_hi][1]), num(pts[i_lo][0]), num(pts[i_lo][1]))
+
+
+def fig_calendar(D):
+    C = D["calendar"]
+    REFS.append(C["src"])
+    cols, days = C["columns"], C["days"]
+    out = ['<table class="list cal">', "<thead>", "<tr><th></th>" + "".join('<th class="r">%s</th>' % caps(c["name"]) for c in cols) + "</tr>",
+           '<tr class="sp"><th>14 days</th>' + "".join('<th class="r">%s</th>' % spark([d[c["key"]] for d in days]) for c in cols) + "</tr>",
+           "</thead>", "<tbody>"]
+    for i, d in enumerate(days):
+        off = d["fly"] < days[0]["fly"]
+        out.append('<tr%s><td>%s</td>%s</tr>' % (' class="off"' if off else "", d["day"],
+                   "".join('<td class="r">%s</td>' % commas(d[c["key"]]) for c in cols)))
+        if i == 6:
+            out[-1] = out[-1].replace("<tr", '<tr data-w="1"', 1)
+    lo = {c["key"]: min(d[c["key"]] for d in days) for c in cols}
+    hi = {c["key"]: max(d[c["key"]] for d in days) for c in cols}
+    out.append('<tr class="rng"><td>lowest to highest</td>%s</tr>' % "".join(
+        '<td class="r">%s to %s</td>' % (commas(lo[c["key"]]), commas(hi[c["key"]])) for c in cols))
+    out += ["</tbody>", "</table>"]
+    return "\n".join(out)
+
+
+FIGS["calendar"] = fig_calendar
+
+
+def fig_delays(D):
+    F = D["recorded-day"]["flights"]
+    bins = F["arrival_delay_bins"]["bins"]
+    W, H = 1500, 330
+    g = Fig(W, H, "The arrival delays of 2,327 flights of 1 carrier on 1 day, as a count by minutes of delay, and the minutes of delay by cause for each hour of the day.", minw=1240)
+    # the count of flights by arrival delay
+    x0, bw, y0, hh = 40, 12.4, 250, 200
+    top = max(n for b, n in bins)
+    k = hh / float(top)
+    g.text(x0, 16, "FLIGHTS BY ARRIVAL DELAY", "tg")
+    g.text(x0, 31, "%s flights with an arrival time, in bins of 5 minutes" % commas(F["with_arrival_delay"]), "ts tg")
+    for i, (b, n) in enumerate(bins):
+        if n:
+            g.rect(x0 + i * bw, y0 - n * k, bw - 1.6, n * k, "da" if b >= 15 else "d")
+    g.line(x0, y0 + 0.5, x0 + len(bins) * bw, y0 + 0.5, "lg")
+    for b, lab in ((-60, "60 early"), (-30, "30"), (0, "on time"), (15, "15"), (30, "30"), (60, "60"), (120, "120"), (180, "180 late or more")):
+        i = (b + 60) // 5
+        g.line(x0 + i * bw, y0, x0 + i * bw, y0 + 5, "lg")
+        g.text(x0 + i * bw, y0 + 17, lab, "ts tg num", "middle" if b not in (-60, 180) else ("start" if b == -60 else "end"))
+    g.text(x0 + [n for b, n in bins].index(top) * bw - 5, y0 - top * k + 8, "%d flights" % top, "ts num", "end")
+    late = F["late_15"]
+    i15 = (15 + 60) // 5
+    g.text(x0 + (i15 + 4) * bw, y0 - 96, "%d flights arrive 15 minutes late or more:" % late, "ta")
+    g.text(x0 + (i15 + 4) * bw, y0 - 81, "%.1f %% of %s" % (100.0 * late / F["with_arrival_delay"], commas(F["with_arrival_delay"])), "ta num")
+    # the minutes by cause, for each hour of scheduled departure
+    names = (("NASDelay", "the airspace system"), ("LateAircraftDelay", "a late aircraft"), ("CarrierDelay", "the carrier"), ("WeatherDelay", "weather"))
+    x1, cw, rh = 760, 26, 52
+    peak = max(max(F["cause_minutes_by_hour"][c]) for c, _ in names)
+    g.text(x1, 16, "MINUTES OF DELAY BY CAUSE", "tg")
+    g.text(x1, 31, "for each hour of the scheduled departure, on 1 scale. The hour is local.", "ts tg")
+    for r, (c, name) in enumerate(names):
+        yb = 92 + r * rh
+        vals = F["cause_minutes_by_hour"][c]
+        g.line(x1, yb + 0.5, x1 + 24 * cw, yb + 0.5, "lh")
+        for h, v in enumerate(vals):
+            if v:
+                g.rect(x1 + h * cw + 1, yb - v * 40.0 / peak, cw - 3, v * 40.0 / peak, "d")
+        g.text(x1 + 24 * cw + 10, yb - 12, name, "")
+        g.text(x1 + 24 * cw + 10, yb + 1, "%s min" % commas(F["cause_minutes"][c]), "ts tg num")
+        hm = vals.index(max(vals))
+        g.text(x1 + hm * cw + cw / 2.0 - 1, yb - max(vals) * 40.0 / peak - 4, commas(max(vals)), "ts tg num", "middle")
+    yb = 92 + 3 * rh
+    for h in range(0, 24, 3):
+        g.text(x1 + h * cw + cw / 2.0, yb + 16, "%02d" % h, "ts tg num", "middle")
+    dep = F["departures_by_hour"]
+    for h, v in enumerate(dep):
+        g.rect(x1 + h * cw + 1, yb + 50 - v * 20.0 / max(dep), cw - 3, v * 20.0 / max(dep), "band2")
+    g.text(x1 + 24 * cw + 10, yb + 38, "departures", "")
+    g.text(x1 + 24 * cw + 10, yb + 51, "%d at the most" % max(dep), "ts tg num")
+    return g.svg()
+
+
+FIGS["delays"] = fig_delays
+
+
+# ---------------------------------------------------------------- plate 8
+
+def fig_window(D):
+    R = D["rm"]
+    fr = R["frames"]["starts"]
+    for k in ("frames", "cancel", "limits", "readings", "trial", "network"):
+        REFS.append(R[k]["src"])
+    W, H, XL, XR, ay = 1500, 150, 150, 1410, 44
+    g = Fig(W, H, "The booking window of a flight: 63 days in 16 time frames, which are shorter near the departure. Under it, the probability that a booking with a refund is cancelled on a day.", minw=1240)
+
+    def x(d):
+        return XR - d * (XR - XL) / 63.0
+
+    g.text(0, 14, "THE BOOKING WINDOW", "tg")
+    g.text(XL + 100, 14, "days before departure, at the start of each of the 16 time frames", "ts tg ti")
+    g.line(x(63), ay, x(0), ay, "l")
+    for i, d in enumerate(fr):
+        g.line(x(d), ay - 5, x(d), ay + 5, "lb")
+        g.text(x(d), ay - 10, str(d), "ts num", "middle")
+        if i + 1 < len(fr):
+            g.text((x(d) + x(fr[i + 1])) / 2.0, ay + 17, str(i + 1), "ts tg2 num", "middle")
+    g.text(x(0) + 10, ay + 17, "16", "ts tg2 num")
+    g.text(0, ay + 17, "frame", "ts tg2")
+    g.text(x(0) + 10, ay - 10, "the day", "ts tg")
+    # the cancellations of a fare with a refund
+    c = R["cancel"]["fares"][0]["pct_day"]
+    yb, k = ay + 86, 10.0
+    g.text(0, yb - 22, "A BOOKING IS", "tg")
+    g.text(0, yb - 8, "CANCELLED", "tg")
+    g.line(x(63), yb, x(0), yb, "lh")
+    g.path("M%s %s L%s %s L%s %s L%s %s" % (num(x(63)), num(yb - c * k), num(x(7)), num(yb - c * k), num(x(7)), num(yb - 2 * c * k), num(x(0)), num(yb - 2 * c * k)), "lb")
+    g.text(x(63) + 4, yb - c * k - 6, "%s %% on each day that a booking with a refund is held (classes %s)" % (c, R["cancel"]["fares"][0]["classes"]), "ts")
+    g.text(x(7) - 6, yb - 2 * c * k + 4, "%s %% from 7 days before" % (2 * c), "ts", "end")
+    o = R["cancel"]["fares"]
+    g.text(x(63) + 4, yb + 14, "%s %% for a fare that %s, and %s %% for a fare that %s: under the width of this line" % (o[1]["pct_day"], o[1]["fare"], o[2]["pct_day"], o[2]["fare"]), "ts tg")
+    return g.svg()
+
+
+FIGS["window"] = fig_window
+
+
+def fig_rm(D):
+    R = D["rm"]
+    W, H, top, ph = 1500, 268, 62, 160
+    g = Fig(W, H, "4 small figures of revenue management: nested limits, 3 ways to read a record, a trial that learns, and what the network programme earns.", minw=1240)
+
+    def head(x, title, sub):
+        g.text(x, 14, title, "fb")
+        for i, s in enumerate(sub):
+            g.text(x, 28 + i * 12, s, "ts tg")
+
+    # 1, the limits nest
+    L = R["limits"]
+    x0 = 0
+    head(x0, "The limits nest", ["The example plan of the document,", "for 1 flight. A drawn example."])
+    k = 250.0 / L["cabin_limit"]
+    rows = [("the cabin", L["cabin_limit"])] + [("%s and each class below" % c["class"], c["limit"]) for c in L["classes"]]
+    for i, (name, n) in enumerate(rows):
+        yy = top + 22 + i * 36
+        g.rect(x0, yy, max(n * k, 0.8), 7, "d" if i else "band2")
+        g.text(x0, yy - 5, name, "ts")
+        g.text(x0 + max(n * k, 0.8) + 6, yy + 7, "%d bookings" % n if n else "0: closed", "ts tg num")
+    # 2, 3 ways to read a record
+    Q = R["readings"]
+    x0 = 345
+    head(x0, "3 ways to read a record", ["Fares of a day in millions of dollars,", "early and late in 38 days at a peak."])
+    xa, xb = x0 + 52, x0 + 170
+    lo, hi = 35.0, 41.5
+
+    def y(v):
+        return top + ph - (v - lo) * ph / (hi - lo)
+
+    g.line(xa, y(Q["fixed"]), xb, y(Q["fixed"]), "lg dash")
+    g.text(xb + 8, y(Q["fixed"]) + 4, "%.1f with the fixed limits, days 1 to 7" % Q["fixed"], "ts tg num")
+    for i, r in enumerate(Q["rows"]):
+        cls = "la" if r.get("breaks") else "l"
+        t = "ta" if r.get("breaks") else ""
+        g.line(xa, y(r["early"]), xb, y(r["late"]), cls)
+        dy = {0: -6, 1: 9}.get(i, 4) if i < 2 else 4
+        g.text(xa - 6, y(r["early"]) + (4 if i == 2 else (-3 if i == 1 else 10)), "%.1f" % r["early"], ("ts num " + t).strip(), "end")
+        g.text(xb + 8, y(r["late"]) + (4 if i != 1 else 12), "%.1f  %s, %s%.1f %%" % (r["late"], r["name"], "+" if r["change"] > 0 else "−", abs(r["change"])), ("ts num " + t).strip())
+    g.text(xa, top + ph + 18, "days 9 to 13", "ts tg", "middle")
+    g.text(xb, top + ph + 18, "the last 5", "ts tg", "middle")
+    # 3, a trial that learns
+    T = R["trial"]
+    x0 = 800
+    head(x0, "A trial that learns", ["The change in a day's fares under a plan that", "reads sales as demand, by the days that each arm learns."])
+    px = 11.0
+
+    def yt(v):
+        return top + 10 - v * (ph - 10) / 7.5
+
+    g.line(x0, yt(0), x0 + 18 * px + 30, yt(0), "lg")
+    g.text(x0 + 18 * px + 34, yt(0) + 4, "the plan in force", "ts tg")
+    pts = [(x0 + r["learn"] * px, yt(r["change"])) for r in T["rows"]]
+    g.path("M" + " L".join("%s %s" % (num(a), num(b)) for a, b in pts), "la")
+    for (px_, py_), r in zip(pts, T["rows"]):
+        g.dot(px_, py_, 2.6, "da")
+        g.text(px_ + 8, py_ + 4, "−%.2f %%" % abs(r["change"]), "ts ta num", raw=True)
+        g.text(px_ + 8, py_ + 16, "%d s for the trial" % r["seconds"] if r["learn"] == 0 else "%d s" % r["seconds"], "ts tg num")
+        g.text(px_, top + ph + 18, "%d days" % r["learn"] if r["learn"] else "0", "ts tg num", "middle")
+    # 4, the network programme
+    N = R["network"]
+    x0 = 1150
+    head(x0, "The network programme", ["The gain in a day's fares over legs sold alone,", "by the share of the seats that fly full."])
+
+    def xn(f):
+        return x0 + (f - 0.68) * 250 / 0.20
+
+    def yn(v):
+        return top + ph - v * ph / 2.0
+
+    g.line(x0, yn(0), x0 + 262, yn(0), "lg")
+    for f in (0.70, 0.75, 0.80, 0.85):
+        g.line(xn(f), yn(0), xn(f), yn(0) + 4, "lg")
+        g.text(xn(f), top + ph + 18, "%.2f" % f, "ts tg num", "middle")
+    ch = [(xn(f), yn(v)) for f, v in N["chart"]]
+    g.path("M" + " L".join("%s %s" % (num(a), num(b)) for a, b in ch), "lg")
+    for (a, b), (f, v) in zip(ch, N["chart"]):
+        g.dot(a, b, 2.4, "dp")
+        g.add('<circle cx="%s" cy="%s" r="2.4" class="lg"/>' % (num(a), num(b)))
+        g.text(a - 6, b - 4, "%.1f" % v, "ts tg num", "end")
+    g.text(ch[1][0] - 40, ch[1][1] - 22, "the chart of the simulator,", "ts tg", "end")
+    g.text(ch[1][0] - 40, ch[1][1] - 10, "read by eye", "ts tg", "end")
+    wd = [(xn(r["full"]), yn(r["gain"])) for r in N["world"]]
+    g.path("M" + " L".join("%s %s" % (num(a), num(b)) for a, b in wd), "l")
+    for (a, b), r in zip(wd, N["world"]):
+        g.dot(a, b, 2.6)
+        g.text(a + (7 if r["full"] > 0.8 else -4), b + (14 if r["full"] < 0.86 else 4), "+%.2f %%" % r["gain"], "ts num", None if r["full"] > 0.8 else "end")
+    g.text(wd[0][0] - 4, wd[0][1] + 27, "this world,", "ts", "end")
+    g.text(wd[0][0] - 4, wd[0][1] + 39, "an ordinary day", "ts", "end")
+    return g.svg()
+
+
+FIGS["rm"] = fig_rm
+
+
+# ---------------------------------------------------------------- plate 9
+
+def dots(n, cls="d", shape="dot"):
+    """A row of n marks, to count by eye."""
+    if not n:
+        return ""
+    w = n * 7 + 1
+    body = "".join('<circle cx="%d" cy="5" r="2.3" class="%s"/>' % (4 + i * 7, cls) if shape == "dot"
+                   else '<rect x="%d" y="2.7" width="4.6" height="4.6" class="%s"/>' % (2 + i * 7, cls) for i in range(n))
+    return '<svg class="mk" viewBox="0 0 %d 10" style="width:%dpx;height:10px" role="img" aria-label="%d">%s</svg>' % (w, w, n, body)
+
+
+def fig_seat(D):
+    S = D["seat"]
+    deps = S["departments"]
+    nq = sum(len(d["asks"]) for d in deps)
+    nl = sum(len(d["levers"]) for d in deps)
+    out = ['<table class="list seat">',
+           "<thead><tr><th>Department</th><th>The rule of the autopilot</th><th>The simulator asks the seat <span class=\"n\">%d questions</span></th><th>From</th><th>Levers <span class=\"n\">%d</span></th></tr></thead>" % (nq, nl),
+           "<tbody>"]
+    for d in deps:
+        asks = "".join("<li>%s</li>" % caps(a) for a in d["asks"])
+        levers = " ".join("<code>%s</code>" % esc(l) for l in d["levers"])
+        if d.get("uses"):
+            levers = '<span class="pend">none of its own: %s</span>' % " ".join("<code>%s</code>" % esc(l) for l in d["uses"])
+        out.append('<tr><td><code>%s</code><br>%s</td><td>%s</td><td>%s<ul>%s</ul></td><td>%s</td><td>%s<div>%s</div></td></tr>' % (
+            esc(d["key"]), caps(d["name"]), caps(d["rule"]),
+            dots(len(d["asks"])) or '<span class="pend">no question</span>', asks, caps(d["from"]),
+            dots(len(d["levers"]), "dg", "sq"), levers))
+    out += ["</tbody>", "</table>"]
+    return "\n".join(out)
+
+
+FIGS["seat"] = fig_seat
+
+
+def fig_tools(D):
+    S = D["seat"]
+    n = sum(len(t["tools"]) for t in S["tools"])
+    out = ['<table class="list tools">', "<thead><tr><th>The tools are for</th><th>Tools <span class=\"n\">%d</span></th></tr></thead>" % n, "<tbody>"]
+    for t in S["tools"]:
+        out.append("<tr><td>%s</td><td>%s %s</td></tr>" % (caps(t["for"]), dots(len(t["tools"]), "dg", "sq"),
+                                                         " ".join("<code>%s</code>" % esc(x) for x in t["tools"])))
+    out += ["</tbody>", "</table>"]
+    return "\n".join(out)
+
+
+FIGS["tools"] = fig_tools
+
+
 # ---------------------------------------------------------------- plate 10
 
 def mark(status, pending=False):
@@ -1071,6 +1414,35 @@ table.cov tr.grp td{border-bottom:0;padding-top:1.1rem;color:var(--g1);font-size
 table.cov a{text-decoration-color:var(--g3)}
 svg.mk{display:inline-block;width:14px;height:14px;min-width:0;vertical-align:-2px}
 span.pend{display:block;font-style:italic;color:var(--g1)}
+table.seat ul{list-style:none;width:auto;margin:.2rem 0 0;padding:0}
+table.seat li{margin:0 0 .15rem}
+table.seat th .n,table.cov th .n{font-style:normal;color:var(--ink);margin-left:.4rem}
+table.seat td:nth-child(1){white-space:nowrap}
+table.seat td:nth-child(2){width:27%%;color:var(--g1)}
+table.seat td:nth-child(3){width:30%%}
+table.seat td:nth-child(4){width:9%%;color:var(--g1)}
+figure.col table.list{min-width:0}
+table.tools td:first-child{width:36%%;white-space:nowrap}
+table.irr td.when{width:9%%;border-left:1px solid var(--ink);padding-left:.9rem;position:relative}
+table.irr th:first-child{padding-left:.9rem}
+table.irr{margin-left:5px;width:calc(100%% - 5px)}
+table.irr td.when::before{content:'';position:absolute;left:-4px;top:.55rem;width:7px;height:7px;border-radius:50%%;background:var(--ink)}
+table.irr tr.brk td.when::before{background:var(--acc)}
+table.irr td:nth-child(2){width:22%%}
+table.irr td.auto{width:20%%;color:var(--g1)}
+table.irr td:nth-child(4){width:17%%}
+table.irr td:nth-child(5){width:8%%}
+table.irr td.meas{color:var(--g1)}
+table.irr .who{display:block;font-variant-caps:all-small-caps;letter-spacing:.06em;color:var(--g1)}
+table.irr svg.mk{display:block;margin:.1rem 0 .3rem}
+table.cal{width:auto;min-width:760px}
+table.cal td,table.cal th{padding-right:1.6rem}
+table.cal tr.sp th{border-bottom:0;padding-bottom:0;font-style:normal}
+table.cal thead tr:first-child th{border-bottom:0}
+table.cal tr.off td{color:var(--g2)}
+table.cal tr[data-w] td{border-bottom:1px solid var(--g2)}
+table.cal tr.rng td{color:var(--g1);font-style:italic;border-bottom:0}
+figure.col .row{display:block}
 td code{white-space:nowrap}
 footer{margin-top:5rem;font-size:.86rem;color:var(--g1)}
 svg text{font-family:%(font)s;fill:var(--ink);font-size:12px}

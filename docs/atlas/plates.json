@@ -33,7 +33,7 @@
           ]
         },
         {
-          "p": "3 marks are less than they look. The world sends no SSM: its schedule is a file, and a change on the day is an ASM. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release and the deferred defect are dashed, because they are not on the main branch.",
+          "p": "3 marks are less than they look. The world sends no SSM: its schedule is a file, and a change on the day is an ASM. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release and the deferred defect are dashed, because they are not on the main branch. [Plate 10](#built) has what the world has of each system of an airline.",
           "n": [
             "[missing-systems.md](docs/missing-systems.md#large-systems-on-the-wire) lists what each system of the sheet lacks."
           ]
@@ -179,6 +179,162 @@
             "The same document has 33.4 % for United on 25 December 2026. This export is of another run of that day."
           ]
         }
+      ]
+    },
+    {
+      "id": "irregular-day",
+      "no": 6,
+      "title": "The day that does not go to plan",
+      "body": [
+        {
+          "p": "A day goes wrong in an order: the weather, the slot, the crew, the aircraft, the passengers, the money. The table has that order from top to bottom. For each step it has the rule of the autopilot, what a seat that holds the department decides in its place, and a figure that a test or a probe measured.",
+          "n": [
+            "The steps are in [irregular.json](docs/atlas/irregular.json). The times before departure are those of the ground timetable of plate 3."
+          ]
+        },
+        {
+          "fig": "irregular",
+          "cap": "16 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.",
+          "n": [
+            "The figures of flow management are of the compiled sky of 15 January 2027, with the storms that the document draws. [noc.md, What flow management costs a day](docs/noc.md#what-flow-management-costs-a-day)",
+            "The measured day of the notices flies 4 carriers of the compiled world. Each cancels its 6 fullest flights 2 hours before they leave. [run-a-carrier.md, A measured day](docs/run-a-carrier.md#a-measured-day)",
+            "The answers of the passengers are made up: 8, 12 and 80 of 100 for a new flight today. The document says so, and the plate draws them as the world's rule."
+          ]
+        },
+        {
+          "p": "The autopilot decides each step alone, and a seat takes a step by its department. The desks decide early: 150 minutes before a departure the crew desk and the operations desk have the legs that the plan cannot fly. A passenger is told late or not at all unless the seat sets it. The cost of a cancellation is in 3 lines of the scorecard: refunds, seats on other carriers, and compensation with care.",
+          "n": [
+            "On the measured day the refunds on the scorecards are $2,048,555, the seats on other carriers $52,417, and the compensation and care $813,045, with the passengers told. [run-a-carrier.md, A measured day](docs/run-a-carrier.md#a-measured-day)"
+          ]
+        },
+        {
+          "p": "The desk recovers 1 line at a time, and it does not solve the aircraft, the crews and the passengers of the whole day together. The messages of the collaborative decision making programme of the United States are not built, and outside the United States no weather closes an area. A notice 2 weeks or 7 days before a departure is not built: each cancellation of the world is of the day itself.",
+          "n": [
+            "[noc.md, What is not done](docs/noc.md#what-is-not-done) and [noc.md, What is not built](docs/noc.md#what-is-not-built)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "days",
+      "no": 7,
+      "title": "14 days, and 1 day of delays",
+      "body": [
+        {
+          "p": "A world carries each day into the next: an aircraft that a cancellation leaves at the wrong airport begins the next day there. The table is 14 days of the compiled sky. On a Tuesday and a Saturday 9,836 flights are off, and 1,050 aircraft have no line.",
+          "n": [
+            "The 14 days were flown on 26 December 2026 with the calendar, and the first is 24 January 2027. They are days of the plan and the desks, with no bookings. [noc.md, The 14 days of the calendar](docs/noc.md#the-14-days-of-the-calendar)"
+          ]
+        },
+        {
+          "fig": "calendar",
+          "cap": "14 days of 103,688 scheduled flights. Each column has its 14 values as a line, with the highest value in red and the lowest in grey. The rows in grey are the days on which fewer flights fly.",
+          "n": [
+            "The weather and each flight's own delay are those of 24 January on each of the 14 days. The calendar moves the flights of the schedule, and the date of the plan's draws stays.",
+            "The calendar is on a world of 1 machine. A schedule with seasons is not built. [noc.md, The days of the week](docs/noc.md#the-days-of-the-week)"
+          ]
+        },
+        {
+          "p": "The cancellations do not grow from day to day: the second week has a mean of 331 a day, and the first 339. A day ends with 0.27 to 0.39 % of its flights cancelled. Most are for a crew, and the Thursdays and the Fridays have the most. The aircraft out of place stay between 52 and 77, because the desks send aircraft home each day.",
+          "n": [
+            "Without the rules that carry an aircraft over, day 14 ended with 1,346 flights cancelled. [noc.md, A new day](docs/noc.md#a-new-day)"
+          ]
+        },
+        {
+          "p": "The second figure is 1 day of 1 carrier, and its delays are recorded. It is United's day of plate 5. The world flies the delays that the on-time record of the United States has for each flight, and exports the day in the 109 columns of that record.",
+          "n": [
+            "The day is the recorded day of 26 November 2025, flown on 25 December 2026 on wholesky v0.1.8. The counts are in [recorded-day.json](docs/atlas/recorded-day.json), from the `flights` set of the export. The world fills 48 of the 109 columns of this file.",
+            "[run-a-carrier.md, The flights as the on-time record has them](docs/run-a-carrier.md#the-flights-as-the-on-time-record-has-them)"
+          ]
+        },
+        {
+          "fig": "delays",
+          "cap": "The delays of United's 2,330 flights on the recorded day. At the left, the count of flights by minutes of arrival delay. At the right, the minutes of delay by cause for each hour of scheduled departure.",
+          "n": [
+            "The record gives a cause to a flight that arrives 15 minutes late or more. The record of this day has no minute for security.",
+            "3 of the 2,330 flights have no arrival delay in the file."
+          ]
+        },
+        {
+          "p": "Most flights arrive early: 1,398 of the 2,327 are before their time, and the highest bin is 15 to 10 minutes early. The late flights are a long tail, and 2 causes have most of their minutes. The airspace system has 13,362 minutes and a late aircraft has 12,889. The minutes of a late aircraft grow through the day, because each late arrival is a late departure of the same aircraft.",
+          "n": [
+            "On the recorded day the record's minutes for the airspace system and for weather become the slots that explain them. [missing-systems.md](docs/missing-systems.md#operations-systems-mostly-off-the-wire)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "revenue-management",
+      "no": 8,
+      "title": "Revenue management",
+      "body": [
+        {
+          "p": "Each carrier forecasts each flight from the flight's own booking record, and sets a limit for each booking class. The booking window of a flight has 63 days in 16 time frames. The frames are 7 days long at the start, and 1 or 2 days long in the last week.",
+          "n": [
+            "The 16 time frames are those of the Passenger Origin Destination Simulator, as Belobaba's course at MIT describes it. [revenue-management.md, What the model is taken from](docs/revenue-management.md#what-the-model-is-taken-from)"
+          ]
+        },
+        {
+          "fig": "window",
+          "cap": "The booking window on 1 scale of days. At the start of each time frame the optimiser sets the limit of each class, and the network programme has a price for each leg.",
+          "n": [
+            "A full fare that is booked 10 days before departure is cancelled 30 times in 100. The numbers are the project's estimates, set by the rules of the fare. [revenue-management.md, Bookings that are cancelled](docs/revenue-management.md#bookings-that-are-cancelled)",
+            "The plate has no curve of the bookings of a flight. No document gives one, and the plate draws no number that it does not have."
+          ]
+        },
+        {
+          "p": "A limit is an authorisation: the bookings that a class and each class below it may hold. The limits nest, and the price of the next seat is what a request must be worth to be sold. A seat holds a limit by hand, leans on the optimiser with a strategy, or puts a plan of its own rules in force. A trial sells the booking windows of the next days 2 times to the same travellers, under 2 plans, and gives the difference with its standard error.",
+          "n": [
+            "[revenue-management.md, What the desk shows](docs/revenue-management.md#what-the-desk-shows) has each term, and [What a trial is](docs/revenue-management.md#what-a-trial-is) has the method. A trial of United's 2,330 flights over 7 days takes about 13 seconds."
+          ]
+        },
+        {
+          "fig": "rm",
+          "cap": "4 figures of the documents. Red is the forecaster that reads its own sales as demand, which loses revenue from day to day.",
+          "n": [
+            "[business.md, Three ways to read a record](docs/business.md#three-ways-to-read-a-record). The fare-adjusted reading holds its revenue, 17 % above the fixed limits.",
+            "[revenue-management.md, The days that an arm learns from](docs/revenue-management.md#the-days-that-an-arm-learns-from). A record weighs each new departure at 2 parts in 27: after 9 learning days half of its weight is from those days.",
+            "[revenue-management.md, What the network programme earns](docs/revenue-management.md#what-the-network-programme-earns). The standard errors are 0.02 to 0.04 points, which is less than the width of a dot."
+          ]
+        },
+        {
+          "p": "A forecaster that reads its sales as demand closes the dear classes, sells fewer of them, and reads that as less demand. A trial with no learning days shows half of what that plan loses after 18 days. The network programme sells a trip over 2 legs by what it is worth to each leg, and its gain grows with the load. Its figures are under the chart of the simulator that the method is taken from.",
+          "n": [
+            "What an analyst of an airline would find wrong is in [revenue-management.md, Where it differs from an airline's](docs/revenue-management.md#where-it-differs-from-an-airlines): a carrier's travellers are its own in the booking window, a trip has 2 legs at the most, and only the main cabin is overbooked."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "seat",
+      "no": 9,
+      "title": "The seat: 11 departments",
+      "body": [
+        {
+          "p": "Each carrier runs on autopilot. A person or a model takes the seat of a carrier and sets departments to manual, one by one. In a manual department the simulator sends the seat a decision for each event, and applies the default when the seat does not answer before the deadline. A lever is an action that a seat takes at any moment.",
+          "n": [
+            "The departments are `Departments` in `internal/airline/airline.go`, and the levers are `Actions` in `internal/airline/server.go`. [README, Departments, decisions and levers](README.md#departments-decisions-and-levers) has the same table."
+          ]
+        },
+        {
+          "fig": "seat",
+          "cap": "The 11 departments of a carrier. A dot is 1 question that the simulator sends a seat, and a square is 1 lever. 9 departments ask, and sales and treasury have levers only.",
+          "n": [
+            "A department with many small events asks from a size, and `ask_from` sets another size. [run-a-carrier.md, Departments and decisions](docs/run-a-carrier.md#departments-and-decisions) has each rule and each decision in full, and [Levers](docs/run-a-carrier.md#levers) has the fields of each lever.",
+            "A lever that changes a flight goes out on the wire as the message of plate 1: `cancel` is an ASM CNL, `retime` an ASM TIM, `substitute` an ASM EQT and `ready` an REA."
+          ]
+        },
+        {
+          "p": "Operations control and pricing have 19 of the 31 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.",
+          "n": ["[run-a-carrier.md, A seat shared by role](docs/run-a-carrier.md#a-seat-shared-by-role)"]
+        },
+        {
+          "p": "A model has the same controls as a person. `cmd/skyagent` serves the API of a carrier as 43 tools, over the Model Context Protocol or over plain HTTP. `wait` returns when a decision is open, `decide` answers it, and `act` has each lever.",
+          "n": [
+            "The groups are those of [README, Tools for a model](README.md#tools-for-a-model). The names are those that `cmd/skyagent` registers."
+          ]
+        },
+        {"fig": "tools", "cls": "col", "cap": "The 43 tools of a model in a seat, by what they are for."}
       ]
     },
     {

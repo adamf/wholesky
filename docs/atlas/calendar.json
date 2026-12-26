@@ -1,0 +1,29 @@
+{
+  "about": "14 days of the compiled sky with the calendar, flown on 26 December 2026: the table of docs/noc.md, 'The 14 days of the calendar'. The first day is 24 January 2027. Each figure is of the end of a day. The days are of the plan and the desks: they fly no bookings.",
+  "src": "docs/noc.md#the-14-days-of-the-calendar",
+  "columns": [
+    {"key": "fly", "name": "Flights that fly"},
+    {"key": "lines", "name": "Aircraft with a line"},
+    {"key": "cancelled", "name": "Cancelled", "breaks": true},
+    {"key": "crew", "name": "for crew"},
+    {"key": "aircraft", "name": "with no aircraft"},
+    {"key": "night", "name": "for a night rule"},
+    {"key": "out", "name": "Aircraft out of place"}
+  ],
+  "days": [
+    {"day": "Sunday", "fly": 103688, "lines": 31561, "cancelled": 321, "crew": 189, "aircraft": 129, "night": 3, "out": 64},
+    {"day": "Monday", "fly": 103688, "lines": 31561, "cancelled": 303, "crew": 173, "aircraft": 126, "night": 4, "out": 52},
+    {"day": "Tuesday", "fly": 93852, "lines": 30511, "cancelled": 282, "crew": 164, "aircraft": 115, "night": 3, "out": 59},
+    {"day": "Wednesday", "fly": 103688, "lines": 31561, "cancelled": 349, "crew": 205, "aircraft": 140, "night": 4, "out": 64},
+    {"day": "Thursday", "fly": 103688, "lines": 31561, "cancelled": 395, "crew": 247, "aircraft": 146, "night": 2, "out": 61},
+    {"day": "Friday", "fly": 103688, "lines": 31561, "cancelled": 398, "crew": 234, "aircraft": 160, "night": 4, "out": 72},
+    {"day": "Saturday", "fly": 93852, "lines": 30511, "cancelled": 325, "crew": 198, "aircraft": 124, "night": 3, "out": 77},
+    {"day": "Sunday", "fly": 103688, "lines": 31561, "cancelled": 283, "crew": 177, "aircraft": 104, "night": 2, "out": 72},
+    {"day": "Monday", "fly": 103688, "lines": 31561, "cancelled": 365, "crew": 197, "aircraft": 164, "night": 4, "out": 77},
+    {"day": "Tuesday", "fly": 93852, "lines": 30511, "cancelled": 285, "crew": 164, "aircraft": 119, "night": 2, "out": 62},
+    {"day": "Wednesday", "fly": 103688, "lines": 31561, "cancelled": 298, "crew": 170, "aircraft": 126, "night": 2, "out": 54},
+    {"day": "Thursday", "fly": 103688, "lines": 31561, "cancelled": 408, "crew": 253, "aircraft": 152, "night": 3, "out": 74},
+    {"day": "Friday", "fly": 103688, "lines": 31561, "cancelled": 408, "crew": 234, "aircraft": 171, "night": 3, "out": 71},
+    {"day": "Saturday", "fly": 93852, "lines": 30511, "cancelled": 273, "crew": 173, "aircraft": 97, "night": 3, "out": 73}
+  ]
+}

@@ -48,6 +48,35 @@ table.cov tr.grp td{border-bottom:0;padding-top:1.1rem;color:var(--g1);font-size
 table.cov a{text-decoration-color:var(--g3)}
 svg.mk{display:inline-block;width:14px;height:14px;min-width:0;vertical-align:-2px}
 span.pend{display:block;font-style:italic;color:var(--g1)}
+table.seat ul{list-style:none;width:auto;margin:.2rem 0 0;padding:0}
+table.seat li{margin:0 0 .15rem}
+table.seat th .n,table.cov th .n{font-style:normal;color:var(--ink);margin-left:.4rem}
+table.seat td:nth-child(1){white-space:nowrap}
+table.seat td:nth-child(2){width:27%;color:var(--g1)}
+table.seat td:nth-child(3){width:30%}
+table.seat td:nth-child(4){width:9%;color:var(--g1)}
+figure.col table.list{min-width:0}
+table.tools td:first-child{width:36%;white-space:nowrap}
+table.irr td.when{width:9%;border-left:1px solid var(--ink);padding-left:.9rem;position:relative}
+table.irr th:first-child{padding-left:.9rem}
+table.irr{margin-left:5px;width:calc(100% - 5px)}
+table.irr td.when::before{content:'';position:absolute;left:-4px;top:.55rem;width:7px;height:7px;border-radius:50%;background:var(--ink)}
+table.irr tr.brk td.when::before{background:var(--acc)}
+table.irr td:nth-child(2){width:22%}
+table.irr td.auto{width:20%;color:var(--g1)}
+table.irr td:nth-child(4){width:17%}
+table.irr td:nth-child(5){width:8%}
+table.irr td.meas{color:var(--g1)}
+table.irr .who{display:block;font-variant-caps:all-small-caps;letter-spacing:.06em;color:var(--g1)}
+table.irr svg.mk{display:block;margin:.1rem 0 .3rem}
+table.cal{width:auto;min-width:760px}
+table.cal td,table.cal th{padding-right:1.6rem}
+table.cal tr.sp th{border-bottom:0;padding-bottom:0;font-style:normal}
+table.cal thead tr:first-child th{border-bottom:0}
+table.cal tr.off td{color:var(--g2)}
+table.cal tr[data-w] td{border-bottom:1px solid var(--g2)}
+table.cal tr.rng td{color:var(--g1);font-style:italic;border-bottom:0}
+figure.col .row{display:block}
 td code{white-space:nowrap}
 footer{margin-top:5rem;font-size:.86rem;color:var(--g1)}
 svg text{font-family:"ET Book","Iowan Old Style","Palatino Linotype",Palatino,"Book Antiqua",Georgia,serif;fill:var(--ink);font-size:12px}
@@ -103,6 +132,10 @@ svg .band2{fill:var(--g2)}
 <li><span class="n">3</span><a href="#departure">A departure, from 180 minutes before to the gate at the other airport</a></li>
 <li><span class="n">4</span><a href="#aircraft-day">The day of 7 aircraft</a></li>
 <li><span class="n">5</span><a href="#money">The money of 1 day</a></li>
+<li><span class="n">6</span><a href="#irregular-day">The day that does not go to plan</a></li>
+<li><span class="n">7</span><a href="#days">14 days, and 1 day of delays</a></li>
+<li><span class="n">8</span><a href="#revenue-management">Revenue management</a></li>
+<li><span class="n">9</span><a href="#seat">The seat: 11 departments</a></li>
 <li><span class="n">10</span><a href="#built">What is built and what is not</a></li>
 </ol>
 </nav>
@@ -798,7 +831,7 @@ svg .band2{fill:var(--g2)}
 </aside>
 </div>
 <div class="row">
-<p>3 marks are less than they look. The world sends no <span class="sc">SSM</span>: its schedule is a file, and a change on the day is an <span class="sc">ASM</span>. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release and the deferred defect are dashed, because they are not on the main branch.</p>
+<p>3 marks are less than they look. The world sends no <span class="sc">SSM</span>: its schedule is a file, and a change on the day is an <span class="sc">ASM</span>. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release and the deferred defect are dashed, because they are not on the main branch. <a href="#built">Plate 10</a> has what the world has of each system of an airline.</p>
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">missing-systems.md</a> lists what each system of the sheet lacks.</p>
 </aside>
@@ -2473,6 +2506,576 @@ svg .band2{fill:var(--g2)}
 <p>The same document has 33.4 % for United on 25 December 2026. This export is of another run of that day.</p>
 </aside>
 </div>
+</section>
+<section id="irregular-day">
+<h2><span class="no">Plate 6</span>The day that does not go to plan</h2>
+<div class="row">
+<p>A day goes wrong in an order: the weather, the slot, the crew, the aircraft, the passengers, the money. The table has that order from top to bottom. For each step it has the rule of the autopilot, what a seat that holds the department decides in its place, and a figure that a test or a probe measured.</p>
+<aside class="mn">
+<p>The steps are in <a href="https://github.com/adamf/wholesky/blob/main/docs/atlas/irregular.json">irregular.json</a>. The times before departure are those of the ground timetable of plate 3.</p>
+</aside>
+</div>
+<figure class="wide">
+<div class="scroll">
+<table class="list irr">
+<thead><tr><th>When</th><th>What happens</th><th>The rule of the autopilot</th><th>The seat decides</th><th>Levers</th><th>Measured</th></tr></thead>
+<tbody>
+<tr><td class="when">3 hours before the weather</td><td>The operations centre projects what forecast weather costs under each policy.</td><td class="auto">Flies the schedule into the weather.</td><td><span class="who">Network operations centre</span>Absorb it, thin the schedule by 15 % or 30 %, or bring in standby crews. Each choice has its projected cost.</td><td><code>noc</code></td><td class="meas">Each choice has its expected cost and its 95th percentile, from a projection by Monte Carlo or Latin hypercube sampling. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#projections">source</a></td></tr>
+<tr><td class="when">The weather is over an airport</td><td>The arrival rate falls, and flow management holds flights on the ground: a slot in Europe, a time in a ground delay program in the United States.</td><td class="auto">Takes each slot and each time. It makes no exchange of slots.</td><td><span class="who">Flow management</span>Take the slot, or send a ready message. Take the time, exchange slots between 2 flights, or route the flight out.</td><td><code>ready</code> <code>subs</code> <code>moveup</code> <code>reroute</code></td><td class="meas">9 ground delay programs in Florida hold 856 flights for 67,167 minutes. A program at O&#x27;Hare costs 34,064 minutes and 39 cancelled flights. Exchanges of slots get back 14,063 to 28,579 minutes of waiting on a day. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-flow-management-costs-a-day">source</a></td></tr>
+<tr class="brk"><td class="when">T−150</td><td>A crew times out, or a pilot calls in sick.</td><td class="auto">Takes a reserve at a crew base, 90 minutes late. Away from a base it positions a reserve when the flight then leaves no more than 3 hours late. With no reserve it cancels the flight.</td><td><span class="who">Crew control</span>Cancel, or bring in a standby crew. Away from a base: cancel, or position a reserve.</td><td><code>reserves</code> <code>standby</code> <code>position</code></td><td class="meas">On the first day of the compiled sky the crew desk is asked 305 times and positions 61 crews. In 14 days, 164 to 253 flights a day are cancelled for crew. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#recovery-by-hand">source</a></td></tr>
+<tr class="brk"><td class="when">T−150</td><td>A leg has no aircraft: an earlier cancellation left its aircraft at another airport.</td><td class="auto">The desk takes the recovery that leaves the fewest passengers on cancelled flights: a ferry, a swap, or a swap with a ferry.</td><td><span class="who">Operations control</span>The desk&#x27;s rule, a cancellation, a ferry or a swap.</td><td><code>swap</code> <code>ferry</code></td><td class="meas">The desk is asked 185 times and gives the leg an aircraft 123 times. With the 2 desks the cancellations of the day fall from 675 to 305. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#recovery-by-hand">source</a></td></tr>
+<tr><td class="when">T−125</td><td>The flight is 46 minutes late or more.</td><td class="auto">Announces the delay as an <span class="sc">ASM</span> <span class="sc">TIM</span>. Each distribution system moves the sold segments to the new times.</td><td><span class="who">Operations control</span>Announce the delay, or hold it. With a held delay the passengers learn of it at the airport.</td><td><code>retime</code> <code>tell</code></td><td class="meas"> <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#departments-and-decisions">source</a></td></tr>
+<tr class="brk"><td class="when">T−110</td><td>1 flight in 150 goes technical after check-in opens.</td><td class="auto">Gives the flight a spare of its type that stands at the airport. With no spare a smaller aircraft takes the flight, and the passengers with no seat are denied boarding by name.</td><td><span class="who">Operations control</span>Take the spare, substitute a smaller aircraft, or cancel.</td><td><code>substitute</code> <code>cancel</code></td><td class="meas">The compiled sky keeps 429 spares out of its lines, 1 for each 40 lines. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-aircraft-out-of-the-lines">source</a></td></tr>
+<tr><td class="when">T−75</td><td>Passengers off a late inbound flight miss the departure.</td><td class="auto">Waits up to 20 minutes when the wait costs no more than the missed connections.</td><td><span class="who">Operations control</span>Leave on time, or wait for them.</td><td></td><td class="meas">88 passengers in 100 make a connection of the station&#x27;s minimum connecting time, and 50 in 100 make one that is 10 minutes shorter. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#the-wait-for-connecting-passengers">source</a></td></tr>
+<tr class="brk"><td class="when">The delay reaches the night</td><td>The day pushes a flight into the hours of an airport&#x27;s night rule. 15 airports have one.</td><td class="auto">Holds the flight until the airport opens, when that is no more than 3 hours away, and cancels it when it is more.</td><td><span class="who">Operations control</span>Hold, cancel, or land at the nearest open airport.</td><td><code>cancel</code></td><td class="meas">In 14 days, 2 to 4 flights a day are cancelled for a night rule. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#night-rules">source</a></td></tr>
+<tr class="brk"><td class="when">The cancellation</td><td>An <span class="sc">ASM</span> <span class="sc">CNL</span> goes out. The carrier&#x27;s own reservation system moves the passengers in its book, and each distribution system moves the bookings that it holds.</td><td class="auto">Moves each passenger for the rest of the trip: the carrier&#x27;s own flight, then 2 of its flights that connect, then tomorrow, then a partner.</td><td><span class="who">Operations control</span>The policy: own flights, partners, or any carrier. A cancelled flight can be put back.</td><td><code>reaccommodate</code> <code>reinstate</code></td><td class="meas">Of 5,599 passengers of 24 cancelled flights that were 85 % full, 2,476 are moved and 2,455 are left with no flight. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-measured-day">source</a></td></tr>
+<tr><td class="when">At once, or with the new flight</td><td>The carrier tells the passengers at the contact that each booking carries. The world sends no e-mail, and a sink counts each notice.</td><td class="auto">Tells each passenger with the new flight.</td><td><span class="who">Operations control</span>Tell at once, with the flight, or nobody.</td><td><code>tell</code></td><td class="meas">4,940 passengers are told, and 1,524 of them before they leave home. The seats of a refund are held 38 seat-hours before the carrier knows, where they are held 260 with nobody told. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-measured-day">source</a></td></tr>
+<tr><td class="when">Then</td><td>Each party with a new flight answers. These shares are made up, and each number is the world&#x27;s.</td><td class="auto"></td><td></td><td></td><td class="meas"><svg class="mk" viewBox="0 0 330 74" style="width:330px;height:74px" role="img" aria-label="shares of 100 parties"><rect x="0" y="16" width="14.5" height="8" class="da"/><text x="1" y="13" class="ts num ta">8</text><rect x="16" y="16" width="22.5" height="8" class="band2"/><text x="17" y="13" class="ts num">12</text><rect x="40" y="16" width="158.5" height="8" class="band"/><text x="41" y="13" class="ts num">80</text><text x="208" y="24" class="ts tg">a new flight today</text><rect x="0" y="36" width="48.5" height="8" class="da"/><text x="1" y="33" class="ts num ta">25</text><rect x="50" y="36" width="22.5" height="8" class="band2"/><text x="51" y="33" class="ts num">12</text><rect x="74" y="36" width="124.5" height="8" class="band"/><text x="75" y="33" class="ts num">63</text><text x="208" y="44" class="ts tg">a new flight tomorrow</text><rect x="0" y="60" width="7" height="7" class="da"/><text x="11" y="67" class="ts tg">money back</text><rect x="72.6" y="60" width="7" height="7" class="band2"/><text x="83.6" y="67" class="ts tg">another flight</text><rect x="151.8" y="60" width="7" height="7" class="band"/><text x="162.8" y="67" class="ts tg">accept</text></svg> <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#what-a-passenger-does">source</a></td></tr>
+<tr><td class="when">10, 30 or 120 minutes later</td><td>A booking that an agency made on the day is on the agency&#x27;s queue, marked <span class="sc">UN</span> or <span class="sc">TK</span>. An online agency takes 10 minutes to tell its customer, a travel management company 30 and a travel agent 120.</td><td class="auto"></td><td></td><td></td><td class="meas"> <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#the-bookings-that-a-distribution-system-holds">source</a></td></tr>
+<tr><td class="when">A long delay</td><td>A passenger of a long delay may have the fare back: a departure 5 hours late under Regulation 261, an arrival 3 hours late on a domestic trip in the United States, and 6 hours on an international one.</td><td class="auto"></td><td></td><td></td><td class="meas"> <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-long-delay">source</a></td></tr>
+<tr><td class="when">The door</td><td>A bag that the hold did not report is left behind.</td><td class="auto">Rushes the bag on the next flight over the sector, with a <span class="sc">BUM</span> ahead of it.</td><td><span class="who">Ground and baggage</span>Rush the bags, or hold them for tomorrow and pay the claims.</td><td></td><td class="meas"> <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#departments-and-decisions">source</a></td></tr>
+<tr class="brk"><td class="when">Midnight</td><td>The scorecard has the compensation and the care of Regulation 261, by the flights that each party was offered.</td><td class="auto"></td><td></td><td></td><td class="meas"><svg class="mk" viewBox="0 0 330 46" style="width:330px;height:46px" role="img" aria-label="2 amounts of dollars"><rect x="0" y="12" width="65.4" height="7" class="band2"/><text x="70.4" y="19" class="ts num">$836,975</text><text x="0" y="9" class="ts tg">each passenger lands 3 hours late, the older rule</text><rect x="0" y="34" width="120" height="7" class="da"/><text x="125" y="41" class="ts num">$1,536,532</text><text x="0" y="31" class="ts tg">by the flights that each party was offered</text></svg>For the 24 cancelled flights of the measured day. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#the-compensation-of-regulation-261">source</a></td></tr>
+<tr><td class="when">The next day</td><td>An aircraft that is out of place begins the day where it stopped, and the desk sends it home.</td><td class="auto">Ferries an aircraft that has no more legs to where its line begins the next day.</td><td><span class="who">Operations control</span>Ferry it there, or leave it.</td><td><code>ferry</code></td><td class="meas">In 14 days a day ends with 52 to 77 aircraft out of place, of 31,561. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-14-days-of-the-calendar">source</a></td></tr>
+</tbody>
+</table>
+</div>
+<div class="row">
+<figcaption>16 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.</figcaption>
+<aside class="mn">
+<p>The figures of flow management are of the compiled sky of 15 January 2027, with the storms that the document draws. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-flow-management-costs-a-day">noc.md, What flow management costs a day</a></p>
+<p>The measured day of the notices flies 4 carriers of the compiled world. Each cancels its 6 fullest flights 2 hours before they leave. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-measured-day">run-a-carrier.md, A measured day</a></p>
+<p>The answers of the passengers are made up: 8, 12 and 80 of 100 for a new flight today. The document says so, and the plate draws them as the world&#x27;s rule.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>The autopilot decides each step alone, and a seat takes a step by its department. The desks decide early: 150 minutes before a departure the crew desk and the operations desk have the legs that the plan cannot fly. A passenger is told late or not at all unless the seat sets it. The cost of a cancellation is in 3 lines of the scorecard: refunds, seats on other carriers, and compensation with care.</p>
+<aside class="mn">
+<p>On the measured day the refunds on the scorecards are $2,048,555, the seats on other carriers $52,417, and the compensation and care $813,045, with the passengers told. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-measured-day">run-a-carrier.md, A measured day</a></p>
+</aside>
+</div>
+<div class="row">
+<p>The desk recovers 1 line at a time, and it does not solve the aircraft, the crews and the passengers of the whole day together. The messages of the collaborative decision making programme of the United States are not built, and outside the United States no weather closes an area. A notice 2 weeks or 7 days before a departure is not built: each cancellation of the world is of the day itself.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-is-not-done">noc.md, What is not done</a> and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-is-not-built">noc.md, What is not built</a></p>
+</aside>
+</div>
+</section>
+<section id="days">
+<h2><span class="no">Plate 7</span>14 days, and 1 day of delays</h2>
+<div class="row">
+<p>A world carries each day into the next: an aircraft that a cancellation leaves at the wrong airport begins the next day there. The table is 14 days of the compiled sky. On a Tuesday and a Saturday 9,836 flights are off, and 1,050 aircraft have no line.</p>
+<aside class="mn">
+<p>The 14 days were flown on 26 December 2026 with the calendar, and the first is 24 January 2027. They are days of the plan and the desks, with no bookings. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-14-days-of-the-calendar">noc.md, The 14 days of the calendar</a></p>
+</aside>
+</div>
+<figure class="wide">
+<div class="scroll">
+<table class="list cal">
+<thead>
+<tr><th></th><th class="r">Flights that fly</th><th class="r">Aircraft with a line</th><th class="r">Cancelled</th><th class="r">for crew</th><th class="r">with no aircraft</th><th class="r">for a night rule</th><th class="r">Aircraft out of place</th></tr>
+<tr class="sp"><th>14 days</th><th class="r"><svg class="mk" viewBox="0 0 96 24" style="width:96px;height:24px" role="img" aria-label="from 93,852 to 103,688"><path d="M3 3 L9.9 3 L16.8 21 L23.8 3 L30.7 3 L37.6 3 L44.5 21 L51.5 3 L58.4 3 L65.3 21 L72.2 3 L79.2 3 L86.1 3 L93 21" class="l"/><circle cx="3" cy="3" r="1.9" class="da"/><circle cx="16.8" cy="21" r="1.9" class="dg"/></svg></th><th class="r"><svg class="mk" viewBox="0 0 96 24" style="width:96px;height:24px" role="img" aria-label="from 30,511 to 31,561"><path d="M3 3 L9.9 3 L16.8 21 L23.8 3 L30.7 3 L37.6 3 L44.5 21 L51.5 3 L58.4 3 L65.3 21 L72.2 3 L79.2 3 L86.1 3 L93 21" class="l"/><circle cx="3" cy="3" r="1.9" class="da"/><circle cx="16.8" cy="21" r="1.9" class="dg"/></svg></th><th class="r"><svg class="mk" viewBox="0 0 96 24" style="width:96px;height:24px" role="img" aria-label="from 273 to 408"><path d="M3 14.6 L9.9 17 L16.8 19.8 L23.8 10.9 L30.7 4.7 L37.6 4.3 L44.5 14.1 L51.5 19.7 L58.4 8.7 L65.3 19.4 L72.2 17.7 L79.2 3 L86.1 3 L93 21" class="l"/><circle cx="79.2" cy="3" r="1.9" class="da"/><circle cx="93" cy="21" r="1.9" class="dg"/></svg></th><th class="r"><svg class="mk" viewBox="0 0 96 24" style="width:96px;height:24px" role="img" aria-label="from 164 to 253"><path d="M3 15.9 L9.9 19.2 L16.8 21 L23.8 12.7 L30.7 4.2 L37.6 6.8 L44.5 14.1 L51.5 18.4 L58.4 14.3 L65.3 21 L72.2 19.8 L79.2 3 L86.1 6.8 L93 19.2" class="l"/><circle cx="79.2" cy="3" r="1.9" class="da"/><circle cx="16.8" cy="21" r="1.9" class="dg"/></svg></th><th class="r"><svg class="mk" viewBox="0 0 96 24" style="width:96px;height:24px" role="img" aria-label="from 97 to 171"><path d="M3 13.2 L9.9 13.9 L16.8 16.6 L23.8 10.5 L30.7 9.1 L37.6 5.7 L44.5 14.4 L51.5 19.3 L58.4 4.7 L65.3 15.6 L72.2 13.9 L79.2 7.6 L86.1 3 L93 21" class="l"/><circle cx="86.1" cy="3" r="1.9" class="da"/><circle cx="93" cy="21" r="1.9" class="dg"/></svg></th><th class="r"><svg class="mk" viewBox="0 0 96 24" style="width:96px;height:24px" role="img" aria-label="from 2 to 4"><path d="M3 12 L9.9 3 L16.8 12 L23.8 3 L30.7 21 L37.6 3 L44.5 12 L51.5 21 L58.4 3 L65.3 21 L72.2 21 L79.2 12 L86.1 12 L93 12" class="l"/><circle cx="9.9" cy="3" r="1.9" class="da"/><circle cx="30.7" cy="21" r="1.9" class="dg"/></svg></th><th class="r"><svg class="mk" viewBox="0 0 96 24" style="width:96px;height:24px" role="img" aria-label="from 52 to 77"><path d="M3 12.4 L9.9 21 L16.8 16 L23.8 12.4 L30.7 14.5 L37.6 6.6 L44.5 3 L51.5 6.6 L58.4 3 L65.3 13.8 L72.2 19.6 L79.2 5.2 L86.1 7.3 L93 5.9" class="l"/><circle cx="44.5" cy="3" r="1.9" class="da"/><circle cx="9.9" cy="21" r="1.9" class="dg"/></svg></th></tr>
+</thead>
+<tbody>
+<tr><td>Sunday</td><td class="r">103,688</td><td class="r">31,561</td><td class="r">321</td><td class="r">189</td><td class="r">129</td><td class="r">3</td><td class="r">64</td></tr>
+<tr><td>Monday</td><td class="r">103,688</td><td class="r">31,561</td><td class="r">303</td><td class="r">173</td><td class="r">126</td><td class="r">4</td><td class="r">52</td></tr>
+<tr class="off"><td>Tuesday</td><td class="r">93,852</td><td class="r">30,511</td><td class="r">282</td><td class="r">164</td><td class="r">115</td><td class="r">3</td><td class="r">59</td></tr>
+<tr><td>Wednesday</td><td class="r">103,688</td><td class="r">31,561</td><td class="r">349</td><td class="r">205</td><td class="r">140</td><td class="r">4</td><td class="r">64</td></tr>
+<tr><td>Thursday</td><td class="r">103,688</td><td class="r">31,561</td><td class="r">395</td><td class="r">247</td><td class="r">146</td><td class="r">2</td><td class="r">61</td></tr>
+<tr><td>Friday</td><td class="r">103,688</td><td class="r">31,561</td><td class="r">398</td><td class="r">234</td><td class="r">160</td><td class="r">4</td><td class="r">72</td></tr>
+<tr data-w="1" class="off"><td>Saturday</td><td class="r">93,852</td><td class="r">30,511</td><td class="r">325</td><td class="r">198</td><td class="r">124</td><td class="r">3</td><td class="r">77</td></tr>
+<tr><td>Sunday</td><td class="r">103,688</td><td class="r">31,561</td><td class="r">283</td><td class="r">177</td><td class="r">104</td><td class="r">2</td><td class="r">72</td></tr>
+<tr><td>Monday</td><td class="r">103,688</td><td class="r">31,561</td><td class="r">365</td><td class="r">197</td><td class="r">164</td><td class="r">4</td><td class="r">77</td></tr>
+<tr class="off"><td>Tuesday</td><td class="r">93,852</td><td class="r">30,511</td><td class="r">285</td><td class="r">164</td><td class="r">119</td><td class="r">2</td><td class="r">62</td></tr>
+<tr><td>Wednesday</td><td class="r">103,688</td><td class="r">31,561</td><td class="r">298</td><td class="r">170</td><td class="r">126</td><td class="r">2</td><td class="r">54</td></tr>
+<tr><td>Thursday</td><td class="r">103,688</td><td class="r">31,561</td><td class="r">408</td><td class="r">253</td><td class="r">152</td><td class="r">3</td><td class="r">74</td></tr>
+<tr><td>Friday</td><td class="r">103,688</td><td class="r">31,561</td><td class="r">408</td><td class="r">234</td><td class="r">171</td><td class="r">3</td><td class="r">71</td></tr>
+<tr class="off"><td>Saturday</td><td class="r">93,852</td><td class="r">30,511</td><td class="r">273</td><td class="r">173</td><td class="r">97</td><td class="r">3</td><td class="r">73</td></tr>
+<tr class="rng"><td>lowest to highest</td><td class="r">93,852 to 103,688</td><td class="r">30,511 to 31,561</td><td class="r">273 to 408</td><td class="r">164 to 253</td><td class="r">97 to 171</td><td class="r">2 to 4</td><td class="r">52 to 77</td></tr>
+</tbody>
+</table>
+</div>
+<div class="row">
+<figcaption>14 days of 103,688 scheduled flights. Each column has its 14 values as a line, with the highest value in red and the lowest in grey. The rows in grey are the days on which fewer flights fly.</figcaption>
+<aside class="mn">
+<p>The weather and each flight&#x27;s own delay are those of 24 January on each of the 14 days. The calendar moves the flights of the schedule, and the date of the plan&#x27;s draws stays.</p>
+<p>The calendar is on a world of 1 machine. A schedule with seasons is not built. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-days-of-the-week">noc.md, The days of the week</a></p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>The cancellations do not grow from day to day: the second week has a mean of 331 a day, and the first 339. A day ends with 0.27 to 0.39 % of its flights cancelled. Most are for a crew, and the Thursdays and the Fridays have the most. The aircraft out of place stay between 52 and 77, because the desks send aircraft home each day.</p>
+<aside class="mn">
+<p>Without the rules that carry an aircraft over, day 14 ended with 1,346 flights cancelled. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#a-new-day">noc.md, A new day</a></p>
+</aside>
+</div>
+<div class="row">
+<p>The second figure is 1 day of 1 carrier, and its delays are recorded. It is United&#x27;s day of plate 5. The world flies the delays that the on-time record of the United States has for each flight, and exports the day in the 109 columns of that record.</p>
+<aside class="mn">
+<p>The day is the recorded day of 26 November 2025, flown on 25 December 2026 on wholesky v0.1.8. The counts are in <a href="https://github.com/adamf/wholesky/blob/main/docs/atlas/recorded-day.json">recorded-day.json</a>, from the <code>flights</code> set of the export. The world fills 48 of the 109 columns of this file.</p>
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#the-flights-as-the-on-time-record-has-them">run-a-carrier.md, The flights as the on-time record has them</a></p>
+</aside>
+</div>
+<figure class="wide">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 330" role="img" aria-label="The arrival delays of 2,327 flights of 1 carrier on 1 day, as a count by minutes of delay, and the minutes of delay by cause for each hour of the day." style="min-width:1240px">
+<text x="40" y="16" class="tg"><tspan class="sc">FLIGHTS</tspan> <tspan class="sc">BY</tspan> <tspan class="sc">ARRIVAL</tspan> <tspan class="sc">DELAY</tspan></text>
+<text x="40" y="31" class="ts tg">2,327 flights with an arrival time, in bins of 5 minutes</text>
+<rect x="77.2" y="249.4" width="10.8" height="0.6" class="d"/>
+<rect x="89.6" y="243.8" width="10.8" height="6.2" class="d"/>
+<rect x="102" y="232.7" width="10.8" height="17.3" class="d"/>
+<rect x="114.4" y="198.8" width="10.8" height="51.2" class="d"/>
+<rect x="126.8" y="132.7" width="10.8" height="117.3" class="d"/>
+<rect x="139.2" y="108.6" width="10.8" height="141.4" class="d"/>
+<rect x="151.6" y="50" width="10.8" height="200" class="d"/>
+<rect x="164" y="59.9" width="10.8" height="190.1" class="d"/>
+<rect x="176.4" y="111.1" width="10.8" height="138.9" class="d"/>
+<rect x="188.8" y="147.5" width="10.8" height="102.5" class="d"/>
+<rect x="201.2" y="166.7" width="10.8" height="83.3" class="d"/>
+<rect x="213.6" y="190.7" width="10.8" height="59.3" class="d"/>
+<rect x="226" y="211.1" width="10.8" height="38.9" class="da"/>
+<rect x="238.4" y="217.3" width="10.8" height="32.7" class="da"/>
+<rect x="250.8" y="221.6" width="10.8" height="28.4" class="da"/>
+<rect x="263.2" y="224.1" width="10.8" height="25.9" class="da"/>
+<rect x="275.6" y="226.5" width="10.8" height="23.5" class="da"/>
+<rect x="288" y="231.5" width="10.8" height="18.5" class="da"/>
+<rect x="300.4" y="236.4" width="10.8" height="13.6" class="da"/>
+<rect x="312.8" y="235.8" width="10.8" height="14.2" class="da"/>
+<rect x="325.2" y="234.6" width="10.8" height="15.4" class="da"/>
+<rect x="337.6" y="242.6" width="10.8" height="7.4" class="da"/>
+<rect x="350" y="244.4" width="10.8" height="5.6" class="da"/>
+<rect x="362.4" y="240.7" width="10.8" height="9.3" class="da"/>
+<rect x="374.8" y="242" width="10.8" height="8" class="da"/>
+<rect x="387.2" y="244.4" width="10.8" height="5.6" class="da"/>
+<rect x="399.6" y="243.8" width="10.8" height="6.2" class="da"/>
+<rect x="412" y="243.8" width="10.8" height="6.2" class="da"/>
+<rect x="424.4" y="245.7" width="10.8" height="4.3" class="da"/>
+<rect x="436.8" y="245.7" width="10.8" height="4.3" class="da"/>
+<rect x="449.2" y="246.9" width="10.8" height="3.1" class="da"/>
+<rect x="461.6" y="246.3" width="10.8" height="3.7" class="da"/>
+<rect x="474" y="245.7" width="10.8" height="4.3" class="da"/>
+<rect x="486.4" y="247.5" width="10.8" height="2.5" class="da"/>
+<rect x="498.8" y="245.1" width="10.8" height="4.9" class="da"/>
+<rect x="511.2" y="248.8" width="10.8" height="1.2" class="da"/>
+<rect x="523.6" y="248.8" width="10.8" height="1.2" class="da"/>
+<rect x="536" y="248.8" width="10.8" height="1.2" class="da"/>
+<rect x="548.4" y="247.5" width="10.8" height="2.5" class="da"/>
+<rect x="560.8" y="247.5" width="10.8" height="2.5" class="da"/>
+<rect x="573.2" y="247.5" width="10.8" height="2.5" class="da"/>
+<rect x="585.6" y="246.3" width="10.8" height="3.7" class="da"/>
+<rect x="598" y="248.1" width="10.8" height="1.9" class="da"/>
+<rect x="610.4" y="247.5" width="10.8" height="2.5" class="da"/>
+<rect x="622.8" y="247.5" width="10.8" height="2.5" class="da"/>
+<rect x="635.2" y="229.6" width="10.8" height="20.4" class="da"/>
+<line x1="40" y1="250.5" x2="647.6" y2="250.5" class="lg"/>
+<line x1="40" y1="250" x2="40" y2="255" class="lg"/>
+<text x="40" y="267" class="ts tg num" text-anchor="start">60 early</text>
+<line x1="114.4" y1="250" x2="114.4" y2="255" class="lg"/>
+<text x="114.4" y="267" class="ts tg num" text-anchor="middle">30</text>
+<line x1="188.8" y1="250" x2="188.8" y2="255" class="lg"/>
+<text x="188.8" y="267" class="ts tg num" text-anchor="middle">on time</text>
+<line x1="226" y1="250" x2="226" y2="255" class="lg"/>
+<text x="226" y="267" class="ts tg num" text-anchor="middle">15</text>
+<line x1="263.2" y1="250" x2="263.2" y2="255" class="lg"/>
+<text x="263.2" y="267" class="ts tg num" text-anchor="middle">30</text>
+<line x1="337.6" y1="250" x2="337.6" y2="255" class="lg"/>
+<text x="337.6" y="267" class="ts tg num" text-anchor="middle">60</text>
+<line x1="486.4" y1="250" x2="486.4" y2="255" class="lg"/>
+<text x="486.4" y="267" class="ts tg num" text-anchor="middle">120</text>
+<line x1="635.2" y1="250" x2="635.2" y2="255" class="lg"/>
+<text x="635.2" y="267" class="ts tg num" text-anchor="end">180 late or more</text>
+<text x="146.6" y="58" class="ts num" text-anchor="end">324 flights</text>
+<text x="275.6" y="154" class="ta">532 flights arrive 15 minutes late or more:</text>
+<text x="275.6" y="169" class="ta num">22.9 % of 2,327</text>
+<text x="760" y="16" class="tg"><tspan class="sc">MINUTES</tspan> <tspan class="sc">OF</tspan> <tspan class="sc">DELAY</tspan> <tspan class="sc">BY</tspan> <tspan class="sc">CAUSE</tspan></text>
+<text x="760" y="31" class="ts tg">for each hour of the scheduled departure, on 1 scale. The hour is local.</text>
+<line x1="760" y1="92.5" x2="1384" y2="92.5" class="lh"/>
+<rect x="917" y="88.9" width="23" height="3.1" class="d"/>
+<rect x="943" y="85.5" width="23" height="6.5" class="d"/>
+<rect x="969" y="78.7" width="23" height="13.3" class="d"/>
+<rect x="995" y="80.3" width="23" height="11.7" class="d"/>
+<rect x="1021" y="78.6" width="23" height="13.4" class="d"/>
+<rect x="1047" y="71" width="23" height="21" class="d"/>
+<rect x="1073" y="65.6" width="23" height="26.4" class="d"/>
+<rect x="1099" y="83.5" width="23" height="8.5" class="d"/>
+<rect x="1125" y="64.7" width="23" height="27.3" class="d"/>
+<rect x="1151" y="76.4" width="23" height="15.6" class="d"/>
+<rect x="1177" y="58.8" width="23" height="33.2" class="d"/>
+<rect x="1203" y="74.7" width="23" height="17.3" class="d"/>
+<rect x="1229" y="76.1" width="23" height="15.9" class="d"/>
+<rect x="1255" y="89.2" width="23" height="2.8" class="d"/>
+<rect x="1281" y="89.5" width="23" height="2.5" class="d"/>
+<rect x="1307" y="87.7" width="23" height="4.3" class="d"/>
+<rect x="1333" y="91.1" width="23" height="0.9" class="d"/>
+<text x="1394" y="80">the airspace system</text>
+<text x="1394" y="93" class="ts tg num">13,362 min</text>
+<text x="1188" y="54.8" class="ts tg num" text-anchor="middle">1,984</text>
+<line x1="760" y1="144.5" x2="1384" y2="144.5" class="lh"/>
+<rect x="787" y="143.8" width="23" height="0.2" class="d"/>
+<rect x="943" y="138.1" width="23" height="5.9" class="d"/>
+<rect x="969" y="142.4" width="23" height="1.6" class="d"/>
+<rect x="995" y="143.4" width="23" height="0.6" class="d"/>
+<rect x="1021" y="139.6" width="23" height="4.4" class="d"/>
+<rect x="1047" y="140" width="23" height="4" class="d"/>
+<rect x="1073" y="132.5" width="23" height="11.5" class="d"/>
+<rect x="1099" y="126.6" width="23" height="17.4" class="d"/>
+<rect x="1125" y="112.5" width="23" height="31.5" class="d"/>
+<rect x="1151" y="130.2" width="23" height="13.8" class="d"/>
+<rect x="1177" y="118.5" width="23" height="25.5" class="d"/>
+<rect x="1203" y="126.7" width="23" height="17.3" class="d"/>
+<rect x="1229" y="104" width="23" height="40" class="d"/>
+<rect x="1255" y="120.3" width="23" height="23.7" class="d"/>
+<rect x="1281" y="130.7" width="23" height="13.3" class="d"/>
+<rect x="1307" y="138.8" width="23" height="5.2" class="d"/>
+<text x="1394" y="132">a late aircraft</text>
+<text x="1394" y="145" class="ts tg num">12,889 min</text>
+<text x="1240" y="100" class="ts tg num" text-anchor="middle">2,387</text>
+<line x1="760" y1="196.5" x2="1384" y2="196.5" class="lh"/>
+<rect x="787" y="195.9" width="23" height="0.1" class="d"/>
+<rect x="891" y="195.5" width="23" height="0.5" class="d"/>
+<rect x="917" y="185" width="23" height="11" class="d"/>
+<rect x="943" y="191" width="23" height="5" class="d"/>
+<rect x="969" y="180.3" width="23" height="15.7" class="d"/>
+<rect x="995" y="188" width="23" height="8" class="d"/>
+<rect x="1021" y="169.3" width="23" height="26.7" class="d"/>
+<rect x="1047" y="189.4" width="23" height="6.6" class="d"/>
+<rect x="1073" y="185.8" width="23" height="10.2" class="d"/>
+<rect x="1099" y="187.6" width="23" height="8.4" class="d"/>
+<rect x="1125" y="186.7" width="23" height="9.3" class="d"/>
+<rect x="1151" y="191.4" width="23" height="4.6" class="d"/>
+<rect x="1177" y="185.8" width="23" height="10.2" class="d"/>
+<rect x="1203" y="185.9" width="23" height="10.1" class="d"/>
+<rect x="1229" y="184.6" width="23" height="11.4" class="d"/>
+<rect x="1255" y="189.6" width="23" height="6.4" class="d"/>
+<rect x="1281" y="189.2" width="23" height="6.8" class="d"/>
+<rect x="1307" y="192.2" width="23" height="3.8" class="d"/>
+<rect x="1333" y="195.5" width="23" height="0.5" class="d"/>
+<text x="1394" y="184">the carrier</text>
+<text x="1394" y="197" class="ts tg num">9,259 min</text>
+<text x="1032" y="165.3" class="ts tg num" text-anchor="middle">1,594</text>
+<line x1="760" y1="248.5" x2="1384" y2="248.5" class="lh"/>
+<rect x="969" y="247.9" width="23" height="0.1" class="d"/>
+<rect x="995" y="245.2" width="23" height="2.8" class="d"/>
+<rect x="1021" y="245" width="23" height="3" class="d"/>
+<rect x="1073" y="247.5" width="23" height="0.5" class="d"/>
+<rect x="1125" y="246" width="23" height="2" class="d"/>
+<rect x="1151" y="247.2" width="23" height="0.8" class="d"/>
+<rect x="1229" y="246.2" width="23" height="1.8" class="d"/>
+<rect x="1255" y="247.6" width="23" height="0.4" class="d"/>
+<text x="1394" y="236">weather</text>
+<text x="1394" y="249" class="ts tg num">675 min</text>
+<text x="1032" y="241" class="ts tg num" text-anchor="middle">178</text>
+<text x="773" y="264" class="ts tg num" text-anchor="middle">00</text>
+<text x="851" y="264" class="ts tg num" text-anchor="middle">03</text>
+<text x="929" y="264" class="ts tg num" text-anchor="middle">06</text>
+<text x="1007" y="264" class="ts tg num" text-anchor="middle">09</text>
+<text x="1085" y="264" class="ts tg num" text-anchor="middle">12</text>
+<text x="1163" y="264" class="ts tg num" text-anchor="middle">15</text>
+<text x="1241" y="264" class="ts tg num" text-anchor="middle">18</text>
+<text x="1319" y="264" class="ts tg num" text-anchor="middle">21</text>
+<rect x="761" y="297.4" width="23" height="0.6" class="band2"/>
+<rect x="787" y="297.9" width="23" height="0.1" class="band2"/>
+<rect x="813" y="297.9" width="23" height="0.1" class="band2"/>
+<rect x="839" y="298" width="23" height="0" class="band2"/>
+<rect x="865" y="298" width="23" height="0" class="band2"/>
+<rect x="891" y="295.1" width="23" height="2.9" class="band2"/>
+<rect x="917" y="284.8" width="23" height="13.2" class="band2"/>
+<rect x="943" y="278" width="23" height="20" class="band2"/>
+<rect x="969" y="279.4" width="23" height="18.6" class="band2"/>
+<rect x="995" y="282.5" width="23" height="15.5" class="band2"/>
+<rect x="1021" y="285.5" width="23" height="12.5" class="band2"/>
+<rect x="1047" y="284.3" width="23" height="13.7" class="band2"/>
+<rect x="1073" y="285.1" width="23" height="12.9" class="band2"/>
+<rect x="1099" y="283.9" width="23" height="14.1" class="band2"/>
+<rect x="1125" y="284.6" width="23" height="13.4" class="band2"/>
+<rect x="1151" y="288.4" width="23" height="9.6" class="band2"/>
+<rect x="1177" y="281.4" width="23" height="16.6" class="band2"/>
+<rect x="1203" y="282.5" width="23" height="15.5" class="band2"/>
+<rect x="1229" y="283.3" width="23" height="14.7" class="band2"/>
+<rect x="1255" y="285.2" width="23" height="12.8" class="band2"/>
+<rect x="1281" y="289" width="23" height="9" class="band2"/>
+<rect x="1307" y="291.9" width="23" height="6.1" class="band2"/>
+<rect x="1333" y="294.9" width="23" height="3.1" class="band2"/>
+<rect x="1359" y="294.9" width="23" height="3.1" class="band2"/>
+<text x="1394" y="286">departures</text>
+<text x="1394" y="299" class="ts tg num">204 at the most</text>
+</svg>
+</div>
+<div class="row">
+<figcaption>The delays of United&#x27;s 2,330 flights on the recorded day. At the left, the count of flights by minutes of arrival delay. At the right, the minutes of delay by cause for each hour of scheduled departure.</figcaption>
+<aside class="mn">
+<p>The record gives a cause to a flight that arrives 15 minutes late or more. The record of this day has no minute for security.</p>
+<p>3 of the 2,330 flights have no arrival delay in the file.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>Most flights arrive early: 1,398 of the 2,327 are before their time, and the highest bin is 15 to 10 minutes early. The late flights are a long tail, and 2 causes have most of their minutes. The airspace system has 13,362 minutes and a late aircraft has 12,889. The minutes of a late aircraft grow through the day, because each late arrival is a late departure of the same aircraft.</p>
+<aside class="mn">
+<p>On the recorded day the record&#x27;s minutes for the airspace system and for weather become the slots that explain them. <a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#operations-systems-mostly-off-the-wire">missing-systems.md</a></p>
+</aside>
+</div>
+</section>
+<section id="revenue-management">
+<h2><span class="no">Plate 8</span>Revenue management</h2>
+<div class="row">
+<p>Each carrier forecasts each flight from the flight&#x27;s own booking record, and sets a limit for each booking class. The booking window of a flight has 63 days in 16 time frames. The frames are 7 days long at the start, and 1 or 2 days long in the last week.</p>
+<aside class="mn">
+<p>The 16 time frames are those of the Passenger Origin Destination Simulator, as Belobaba&#x27;s course at <span class="sc">MIT</span> describes it. <a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#what-the-model-is-taken-from">revenue-management.md, What the model is taken from</a></p>
+</aside>
+</div>
+<figure class="wide">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 150" role="img" aria-label="The booking window of a flight: 63 days in 16 time frames, which are shorter near the departure. Under it, the probability that a booking with a refund is cancelled on a day." style="min-width:1240px">
+<text x="0" y="14" class="tg"><tspan class="sc">THE</tspan> <tspan class="sc">BOOKING</tspan> <tspan class="sc">WINDOW</tspan></text>
+<text x="250" y="14" class="ts tg ti">days before departure, at the start of each of the 16 time frames</text>
+<line x1="150" y1="44" x2="1410" y2="44" class="l"/>
+<line x1="150" y1="39" x2="150" y2="49" class="lb"/>
+<text x="150" y="34" class="ts num" text-anchor="middle">63</text>
+<text x="220" y="61" class="ts tg2 num" text-anchor="middle">1</text>
+<line x1="290" y1="39" x2="290" y2="49" class="lb"/>
+<text x="290" y="34" class="ts num" text-anchor="middle">56</text>
+<text x="360" y="61" class="ts tg2 num" text-anchor="middle">2</text>
+<line x1="430" y1="39" x2="430" y2="49" class="lb"/>
+<text x="430" y="34" class="ts num" text-anchor="middle">49</text>
+<text x="500" y="61" class="ts tg2 num" text-anchor="middle">3</text>
+<line x1="570" y1="39" x2="570" y2="49" class="lb"/>
+<text x="570" y="34" class="ts num" text-anchor="middle">42</text>
+<text x="640" y="61" class="ts tg2 num" text-anchor="middle">4</text>
+<line x1="710" y1="39" x2="710" y2="49" class="lb"/>
+<text x="710" y="34" class="ts num" text-anchor="middle">35</text>
+<text x="760" y="61" class="ts tg2 num" text-anchor="middle">5</text>
+<line x1="810" y1="39" x2="810" y2="49" class="lb"/>
+<text x="810" y="34" class="ts num" text-anchor="middle">30</text>
+<text x="870" y="61" class="ts tg2 num" text-anchor="middle">6</text>
+<line x1="930" y1="39" x2="930" y2="49" class="lb"/>
+<text x="930" y="34" class="ts num" text-anchor="middle">24</text>
+<text x="960" y="61" class="ts tg2 num" text-anchor="middle">7</text>
+<line x1="990" y1="39" x2="990" y2="49" class="lb"/>
+<text x="990" y="34" class="ts num" text-anchor="middle">21</text>
+<text x="1030" y="61" class="ts tg2 num" text-anchor="middle">8</text>
+<line x1="1070" y1="39" x2="1070" y2="49" class="lb"/>
+<text x="1070" y="34" class="ts num" text-anchor="middle">17</text>
+<text x="1100" y="61" class="ts tg2 num" text-anchor="middle">9</text>
+<line x1="1130" y1="39" x2="1130" y2="49" class="lb"/>
+<text x="1130" y="34" class="ts num" text-anchor="middle">14</text>
+<text x="1170" y="61" class="ts tg2 num" text-anchor="middle">10</text>
+<line x1="1210" y1="39" x2="1210" y2="49" class="lb"/>
+<text x="1210" y="34" class="ts num" text-anchor="middle">10</text>
+<text x="1240" y="61" class="ts tg2 num" text-anchor="middle">11</text>
+<line x1="1270" y1="39" x2="1270" y2="49" class="lb"/>
+<text x="1270" y="34" class="ts num" text-anchor="middle">7</text>
+<text x="1290" y="61" class="ts tg2 num" text-anchor="middle">12</text>
+<line x1="1310" y1="39" x2="1310" y2="49" class="lb"/>
+<text x="1310" y="34" class="ts num" text-anchor="middle">5</text>
+<text x="1330" y="61" class="ts tg2 num" text-anchor="middle">13</text>
+<line x1="1350" y1="39" x2="1350" y2="49" class="lb"/>
+<text x="1350" y="34" class="ts num" text-anchor="middle">3</text>
+<text x="1370" y="61" class="ts tg2 num" text-anchor="middle">14</text>
+<line x1="1390" y1="39" x2="1390" y2="49" class="lb"/>
+<text x="1390" y="34" class="ts num" text-anchor="middle">1</text>
+<text x="1400" y="61" class="ts tg2 num" text-anchor="middle">15</text>
+<line x1="1410" y1="39" x2="1410" y2="49" class="lb"/>
+<text x="1410" y="34" class="ts num" text-anchor="middle">0</text>
+<text x="1420" y="61" class="ts tg2 num">16</text>
+<text x="0" y="61" class="ts tg2">frame</text>
+<text x="1420" y="34" class="ts tg">the day</text>
+<text x="0" y="108" class="tg">A <tspan class="sc">BOOKING</tspan> <tspan class="sc">IS</tspan></text>
+<text x="0" y="122" class="tg"><tspan class="sc">CANCELLED</tspan></text>
+<line x1="150" y1="130" x2="1410" y2="130" class="lh"/>
+<path d="M150 113 L1270 113 L1270 96 L1410 96" class="lb"/>
+<text x="154" y="107" class="ts">1.7 % on each day that a booking with a refund is held (classes F, J, C, Y)</text>
+<text x="1264" y="100" class="ts" text-anchor="end">3.4 % from 7 days before</text>
+<text x="154" y="144" class="ts tg">0.075 % for a fare that has a change fee, and 0.0375 % for a fare that cannot be changed: under the width of this line</text>
+</svg>
+</div>
+<div class="row">
+<figcaption>The booking window on 1 scale of days. At the start of each time frame the optimiser sets the limit of each class, and the network programme has a price for each leg.</figcaption>
+<aside class="mn">
+<p>A full fare that is booked 10 days before departure is cancelled 30 times in 100. The numbers are the project&#x27;s estimates, set by the rules of the fare. <a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#bookings-that-are-cancelled">revenue-management.md, Bookings that are cancelled</a></p>
+<p>The plate has no curve of the bookings of a flight. No document gives one, and the plate draws no number that it does not have.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>A limit is an authorisation: the bookings that a class and each class below it may hold. The limits nest, and the price of the next seat is what a request must be worth to be sold. A seat holds a limit by hand, leans on the optimiser with a strategy, or puts a plan of its own rules in force. A trial sells the booking windows of the next days 2 times to the same travellers, under 2 plans, and gives the difference with its standard error.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#what-the-desk-shows">revenue-management.md, What the desk shows</a> has each term, and <a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#what-a-trial-is">What a trial is</a> has the method. A trial of United&#x27;s 2,330 flights over 7 days takes about 13 seconds.</p>
+</aside>
+</div>
+<figure class="wide">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 268" role="img" aria-label="4 small figures of revenue management: nested limits, 3 ways to read a record, a trial that learns, and what the network programme earns." style="min-width:1240px">
+<text x="0" y="14" class="fb">The limits nest</text>
+<text x="0" y="28" class="ts tg">The example plan of the document,</text>
+<text x="0" y="40" class="ts tg">for 1 flight. A drawn example.</text>
+<rect x="0" y="84" width="250" height="7" class="band2"/>
+<text x="0" y="79" class="ts">the cabin</text>
+<text x="256" y="91" class="ts tg num">172 bookings</text>
+<rect x="0" y="120" width="87.2" height="7" class="d"/>
+<text x="0" y="115" class="ts">M and each class below</text>
+<text x="93.2" y="127" class="ts tg num">60 bookings</text>
+<rect x="0" y="156" width="36.3" height="7" class="d"/>
+<text x="0" y="151" class="ts">Q and each class below</text>
+<text x="42.3" y="163" class="ts tg num">25 bookings</text>
+<rect x="0" y="192" width="0.8" height="7" class="d"/>
+<text x="0" y="187" class="ts">V and each class below</text>
+<text x="6.8" y="199" class="ts tg num">0: closed</text>
+<text x="345" y="14" class="fb">3 ways to read a record</text>
+<text x="345" y="28" class="ts tg">Fares of a day in millions of dollars,</text>
+<text x="345" y="40" class="ts tg">early and late in 38 days at a peak.</text>
+<line x1="397" y1="212.2" x2="515" y2="212.2" class="lg dash"/>
+<text x="523" y="216.2" class="ts tg num">35.4 with the fixed limits, days 1 to 7</text>
+<line x1="397" y1="106.3" x2="515" y2="76.8" class="l"/>
+<text x="391" y="116.3" class="ts num" text-anchor="end">39.7</text>
+<text x="523" y="80.8" class="ts num">40.9  Fare adjusted, +3.0 %</text>
+<line x1="397" y1="98.9" x2="515" y2="86.6" class="l"/>
+<text x="391" y="95.9" class="ts num" text-anchor="end">40.0</text>
+<text x="523" y="98.6" class="ts num">40.5  Unconstrained, class by class, +1.3 %</text>
+<line x1="397" y1="158" x2="515" y2="190" class="la"/>
+<text x="391" y="162" class="ts num ta" text-anchor="end">37.6</text>
+<text x="523" y="194" class="ts num ta">36.3  Sales read as demand, −3.3 %</text>
+<text x="397" y="240" class="ts tg" text-anchor="middle">days 9 to 13</text>
+<text x="515" y="240" class="ts tg" text-anchor="middle">the last 5</text>
+<text x="800" y="14" class="fb">A trial that learns</text>
+<text x="800" y="28" class="ts tg">The change in a day&#x27;s fares under a plan that</text>
+<text x="800" y="40" class="ts tg">reads sales as demand, by the days that each arm learns.</text>
+<line x1="800" y1="72" x2="1028" y2="72" class="lg"/>
+<text x="1032" y="76" class="ts tg">the plan in force</text>
+<path d="M800 141.8 L877 173.2 L998 211.8" class="la"/>
+<circle cx="800" cy="141.8" r="2.6" class="da"/>
+<text x="808" y="145.8" class="ts ta num">−3.49 %</text>
+<text x="808" y="157.8" class="ts tg num">14 s for the trial</text>
+<text x="800" y="240" class="ts tg num" text-anchor="middle">0</text>
+<circle cx="877" cy="173.2" r="2.6" class="da"/>
+<text x="885" y="177.2" class="ts ta num">−5.06 %</text>
+<text x="885" y="189.2" class="ts tg num">27 s</text>
+<text x="877" y="240" class="ts tg num" text-anchor="middle">7 days</text>
+<circle cx="998" cy="211.8" r="2.6" class="da"/>
+<text x="1006" y="215.8" class="ts ta num">−6.99 %</text>
+<text x="1006" y="227.8" class="ts tg num">47 s</text>
+<text x="998" y="240" class="ts tg num" text-anchor="middle">18 days</text>
+<text x="1150" y="14" class="fb">The network programme</text>
+<text x="1150" y="28" class="ts tg">The gain in a day&#x27;s fares over legs sold alone,</text>
+<text x="1150" y="40" class="ts tg">by the share of the seats that fly full.</text>
+<line x1="1150" y1="222" x2="1412" y2="222" class="lg"/>
+<line x1="1175" y1="222" x2="1175" y2="226" class="lg"/>
+<text x="1175" y="240" class="ts tg num" text-anchor="middle">0.70</text>
+<line x1="1237.5" y1="222" x2="1237.5" y2="226" class="lg"/>
+<text x="1237.5" y="240" class="ts tg num" text-anchor="middle">0.75</text>
+<line x1="1300" y1="222" x2="1300" y2="226" class="lg"/>
+<text x="1300" y="240" class="ts tg num" text-anchor="middle">0.80</text>
+<line x1="1362.5" y1="222" x2="1362.5" y2="226" class="lg"/>
+<text x="1362.5" y="240" class="ts tg num" text-anchor="middle">0.85</text>
+<path d="M1175 198 L1275 158 L1337.5 110 L1387.5 70" class="lg"/>
+<circle cx="1175" cy="198" r="2.4" class="dp"/>
+<circle cx="1175" cy="198" r="2.4" class="lg"/>
+<text x="1169" y="194" class="ts tg num" text-anchor="end">0.3</text>
+<circle cx="1275" cy="158" r="2.4" class="dp"/>
+<circle cx="1275" cy="158" r="2.4" class="lg"/>
+<text x="1269" y="154" class="ts tg num" text-anchor="end">0.8</text>
+<circle cx="1337.5" cy="110" r="2.4" class="dp"/>
+<circle cx="1337.5" cy="110" r="2.4" class="lg"/>
+<text x="1331.5" y="106" class="ts tg num" text-anchor="end">1.4</text>
+<circle cx="1387.5" cy="70" r="2.4" class="dp"/>
+<circle cx="1387.5" cy="70" r="2.4" class="lg"/>
+<text x="1381.5" y="66" class="ts tg num" text-anchor="end">1.9</text>
+<text x="1235" y="136" class="ts tg" text-anchor="end">the chart of the simulator,</text>
+<text x="1235" y="148" class="ts tg" text-anchor="end">read by eye</text>
+<path d="M1287.5 177.2 L1362.5 159.6 L1387.5 122" class="l"/>
+<circle cx="1287.5" cy="177.2" r="2.6" class="d"/>
+<text x="1283.5" y="191.2" class="ts num" text-anchor="end">+0.56 %</text>
+<circle cx="1362.5" cy="159.6" r="2.6" class="d"/>
+<text x="1369.5" y="173.6" class="ts num">+0.78 %</text>
+<circle cx="1387.5" cy="122" r="2.6" class="d"/>
+<text x="1394.5" y="126" class="ts num">+1.25 %</text>
+<text x="1283.5" y="204.2" class="ts" text-anchor="end">this world,</text>
+<text x="1283.5" y="216.2" class="ts" text-anchor="end">an ordinary day</text>
+</svg>
+</div>
+<div class="row">
+<figcaption>4 figures of the documents. Red is the forecaster that reads its own sales as demand, which loses revenue from day to day.</figcaption>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#three-ways-to-read-a-record">business.md, Three ways to read a record</a>. The fare-adjusted reading holds its revenue, 17 % above the fixed limits.</p>
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#the-days-that-an-arm-learns-from">revenue-management.md, The days that an arm learns from</a>. A record weighs each new departure at 2 parts in 27: after 9 learning days half of its weight is from those days.</p>
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#what-the-network-programme-earns">revenue-management.md, What the network programme earns</a>. The standard errors are 0.02 to 0.04 points, which is less than the width of a dot.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>A forecaster that reads its sales as demand closes the dear classes, sells fewer of them, and reads that as less demand. A trial with no learning days shows half of what that plan loses after 18 days. The network programme sells a trip over 2 legs by what it is worth to each leg, and its gain grows with the load. Its figures are under the chart of the simulator that the method is taken from.</p>
+<aside class="mn">
+<p>What an analyst of an airline would find wrong is in <a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#where-it-differs-from-an-airlines">revenue-management.md, Where it differs from an airline&#x27;s</a>: a carrier&#x27;s travellers are its own in the booking window, a trip has 2 legs at the most, and only the main cabin is overbooked.</p>
+</aside>
+</div>
+</section>
+<section id="seat">
+<h2><span class="no">Plate 9</span>The seat: 11 departments</h2>
+<div class="row">
+<p>Each carrier runs on autopilot. A person or a model takes the seat of a carrier and sets departments to manual, one by one. In a manual department the simulator sends the seat a decision for each event, and applies the default when the seat does not answer before the deadline. A lever is an action that a seat takes at any moment.</p>
+<aside class="mn">
+<p>The departments are <code>Departments</code> in <code>internal/airline/airline.go</code>, and the levers are <code>Actions</code> in <code>internal/airline/server.go</code>. <a href="https://github.com/adamf/wholesky/blob/main/README.md#departments-decisions-and-levers"><span class="sc">README</span>, Departments, decisions and levers</a> has the same table.</p>
+</aside>
+</div>
+<figure class="wide">
+<div class="scroll">
+<table class="list seat">
+<thead><tr><th>Department</th><th>The rule of the autopilot</th><th>The simulator asks the seat <span class="n">19 questions</span></th><th>From</th><th>Levers <span class="n">31</span></th></tr></thead>
+<tbody>
+<tr><td><code>ops</code><br>Operations control</td><td>Announces a delay of 46 minutes or more 2 hours before departure. Gives a flight whose aircraft goes technical a spare or a smaller aircraft. Recovers a line that has no aircraft, and waits up to 20 minutes for connecting passengers when the wait costs less than their missed connections.</td><td><svg class="mk" viewBox="0 0 43 10" style="width:43px;height:10px" role="img" aria-label="6"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/><circle cx="18" cy="5" r="2.3" class="d"/><circle cx="25" cy="5" r="2.3" class="d"/><circle cx="32" cy="5" r="2.3" class="d"/><circle cx="39" cy="5" r="2.3" class="d"/></svg><ul><li>Announce a delay, or hold it</li><li>Take the spare, substitute a smaller aircraft, or cancel</li><li>Legs with no aircraft: the desk&#x27;s rule, a cancellation, a ferry or a swap</li><li>An aircraft that ends the day out of place: ferry it, or leave it</li><li>Under a night rule: hold, cancel, or land at the nearest open airport</li><li>Leave on time, or wait for late connecting passengers</li></ul></td><td>90 minutes of delay</td><td><svg class="mk" viewBox="0 0 64 10" style="width:64px;height:10px" role="img" aria-label="9"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="58" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>cancel</code> <code>reinstate</code> <code>retime</code> <code>substitute</code> <code>reaccommodate</code> <code>tell</code> <code>noshow</code> <code>swap</code> <code>ferry</code></div></td></tr>
+<tr><td><code>crew</code><br>Crew control</td><td>Staffs each duty by name under 14 <span class="sc">CFR</span> 117. Takes a reserve at a crew base for a crew that times out, or positions one from a base. With no reserve it cancels the flight.</td><td><svg class="mk" viewBox="0 0 15 10" style="width:15px;height:10px" role="img" aria-label="2"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/></svg><ul><li>Cancel, or bring in a standby crew</li><li>Away from a crew base: cancel, or position a reserve crew</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 22 10" style="width:22px;height:10px" role="img" aria-label="3"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>reserves</code> <code>position</code> <code>standby</code></div></td></tr>
+<tr><td><code>slots</code><br>Flow management</td><td>Takes each slot of the Network Manager and each time of a program of the United States. It makes no exchange of slots.</td><td><svg class="mk" viewBox="0 0 22 10" style="width:22px;height:10px" role="img" aria-label="3"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/><circle cx="18" cy="5" r="2.3" class="d"/></svg><ul><li>Take the slot, or send a ready message</li><li>A time in a program: take it, exchange slots, or route the flight out</li><li>A required reroute: fly it, or wait on the ground</li></ul></td><td>30 minutes that the slot holds the flight</td><td><svg class="mk" viewBox="0 0 29 10" style="width:29px;height:10px" role="img" aria-label="4"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>ready</code> <code>subs</code> <code>moveup</code> <code>reroute</code></div></td></tr>
+<tr><td><code>pricing</code><br>Pricing and revenue management</td><td>Files fares 4 times a day and answers each rival&#x27;s change. Sets the limits of the classes from each flight&#x27;s record, overbooks the main cabin, and answers each group.</td><td><svg class="mk" viewBox="0 0 15 10" style="width:15px;height:10px" role="img" aria-label="2"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/></svg><ul><li>A rival moved a fare: do what the desk would do, or hold the fares</li><li>A group asks for seats: accept, counter or refuse</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 71 10" style="width:71px;height:10px" role="img" aria-label="10"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="58" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="65" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>class</code> <code>fares</code> <code>authorize</code> <code>capacity</code> <code>lift</code> <code>strategy</code> <code>plan</code> <code>brand</code> <code>awards</code> <code>forecaster</code></div></td></tr>
+<tr><td><code>ground</code><br>Ground and baggage</td><td>Sends each bag that was left behind on the next flight over the sector.</td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><circle cx="4" cy="5" r="2.3" class="d"/></svg><ul><li>Rush the bags, or hold them for tomorrow and pay the claims</li></ul></td><td>10 bags left behind</td><td><div></div></td></tr>
+<tr><td><code>noc</code><br>Network operations centre</td><td>Flies the schedule into the forecast weather.</td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><circle cx="4" cy="5" r="2.3" class="d"/></svg><ul><li>3 hours before weather: absorb it, thin the schedule by 15 % or 30 %, or bring in standby crews</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>noc</code></div></td></tr>
+<tr><td><code>labour</code><br>Labour relations</td><td>At 06:00 it counters a union&#x27;s open proposal at half of what the union asks.</td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><circle cx="4" cy="5" r="2.3" class="d"/></svg><ul><li>Accept the union&#x27;s proposal, counter it, or refuse it</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>respond</code></div></td></tr>
+<tr><td><code>maintenance</code><br>Maintenance control</td><td>Swaps an aircraft that is due its check with one whose day ends at a station. Ferries an aircraft that is over its limit to the nearest station.</td><td><svg class="mk" viewBox="0 0 15 10" style="width:15px;height:10px" role="img" aria-label="2"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/></svg><ul><li>An aircraft due its check: swap it, or leave it</li><li>An aircraft over its limit: ferry it to a station, or leave it</li></ul></td><td></td><td><div><span class="pend">none of its own: <code>swap</code> <code>ferry</code></span></div></td></tr>
+<tr><td><code>network</code><br>Network planning</td><td>When a weak rival begins a service from the hub, it orders half as many flights again on that route, if they earn their cost.</td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><circle cx="4" cy="5" r="2.3" class="d"/></svg><ul><li>A rival entered a route from the hub: order flights in answer, or do nothing</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>grow</code></div></td></tr>
+<tr><td><code>sales</code><br>Sales and distribution</td><td>Keeps the carrier in the channels that it sells in, on the terms that it has.</td><td><span class="pend">no question</span><ul></ul></td><td></td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>channel</code></div></td></tr>
+<tr><td><code>treasury</code><br>Fuel and treasury</td><td>Keeps the fuel hedges that the carrier has, and buys the rest at the day&#x27;s price.</td><td><span class="pend">no question</span><ul></ul></td><td></td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>hedge</code></div></td></tr>
+</tbody>
+</table>
+</div>
+<div class="row">
+<figcaption>The 11 departments of a carrier. A dot is 1 question that the simulator sends a seat, and a square is 1 lever. 9 departments ask, and sales and treasury have levers only.</figcaption>
+<aside class="mn">
+<p>A department with many small events asks from a size, and <code>ask_from</code> sets another size. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#departments-and-decisions">run-a-carrier.md, Departments and decisions</a> has each rule and each decision in full, and <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#levers">Levers</a> has the fields of each lever.</p>
+<p>A lever that changes a flight goes out on the wire as the message of plate 1: <code>cancel</code> is an <span class="sc">ASM</span> <span class="sc">CNL</span>, <code>retime</code> an <span class="sc">ASM</span> <span class="sc">TIM</span>, <code>substitute</code> an <span class="sc">ASM</span> <span class="sc">EQT</span> and <code>ready</code> an <span class="sc">REA</span>.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>Operations control and pricing have 19 of the 31 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-seat-shared-by-role">run-a-carrier.md, A seat shared by role</a></p>
+</aside>
+</div>
+<div class="row">
+<p>A model has the same controls as a person. <code>cmd/skyagent</code> serves the <span class="sc">API</span> of a carrier as 43 tools, over the Model Context Protocol or over plain <span class="sc">HTTP</span>. <code>wait</code> returns when a decision is open, <code>decide</code> answers it, and <code>act</code> has each lever.</p>
+<aside class="mn">
+<p>The groups are those of <a href="https://github.com/adamf/wholesky/blob/main/README.md#tools-for-a-model"><span class="sc">README</span>, Tools for a model</a>. The names are those that <code>cmd/skyagent</code> registers.</p>
+</aside>
+</div>
+<figure class="col">
+<div class="scroll">
+<table class="list tools">
+<thead><tr><th>The tools are for</th><th>Tools <span class="n">43</span></th></tr></thead>
+<tbody>
+<tr><td>The world and the seat</td><td><svg class="mk" viewBox="0 0 57 10" style="width:57px;height:10px" role="img" aria-label="8"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>world</code> <code>lobby</code> <code>take_seat</code> <code>release_seat</code> <code>carrier_state</code> <code>flights</code> <code>tape</code> <code>note</code></td></tr>
+<tr><td>A seat that is shared</td><td><svg class="mk" viewBox="0 0 22 10" style="width:22px;height:10px" role="img" aria-label="3"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>give_role</code> <code>take_back_role</code> <code>take_role</code></td></tr>
+<tr><td>Decisions and levers</td><td><svg class="mk" viewBox="0 0 36 10" style="width:36px;height:10px" role="img" aria-label="5"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>inbox</code> <code>wait</code> <code>set_department</code> <code>decide</code> <code>act</code></td></tr>
+<tr><td>Revenue management and fares</td><td><svg class="mk" viewBox="0 0 36 10" style="width:36px;height:10px" role="img" aria-label="5"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>rm</code> <code>rm_flight</code> <code>rm_trips</code> <code>rm_whatif</code> <code>fares</code></td></tr>
+<tr><td>Operations</td><td><svg class="mk" viewBox="0 0 78 10" style="width:78px;height:10px" role="img" aria-label="11"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="58" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="65" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="72" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>weather</code> <code>noc</code> <code>project</code> <code>inject</code> <code>flow</code> <code>aircraft</code> <code>crew</code> <code>crew_member</code> <code>turnaround</code> <code>reaccommodation</code> <code>reaccommodate</code></td></tr>
+<tr><td>Money and the network</td><td><svg class="mk" viewBox="0 0 29 10" style="width:29px;height:10px" role="img" aria-label="4"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>economy</code> <code>finance</code> <code>growth</code> <code>schedule</code></td></tr>
+<tr><td>Runs and records</td><td><svg class="mk" viewBox="0 0 22 10" style="width:22px;height:10px" role="img" aria-label="3"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>run</code> <code>audit</code> <code>export</code></td></tr>
+<tr><td>A node of your own</td><td><svg class="mk" viewBox="0 0 29 10" style="width:29px;height:10px" role="img" aria-label="4"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/></svg> <code>pack</code> <code>claim</code> <code>unclaim</code> <code>register_node</code></td></tr>
+</tbody>
+</table>
+</div>
+<div class="row">
+<figcaption>The 43 tools of a model in a seat, by what they are for.</figcaption>
+</div>
+</figure>
 </section>
 <section id="built">
 <h2><span class="no">Plate 10</span>What is built and what is not</h2>
