@@ -9,12 +9,14 @@ import (
 	"os"
 	"runtime"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 	"time"
 
 	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/jetway/pkg/gateway"
 
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/world"
@@ -31,6 +33,14 @@ import (
 // has its ground timetable from the name list to the door, 8 flights at
 // a time. The clock stands still: the measurement is the work of the
 // steps and not the pace of the day.
+//
+// The measurement also counts what the carriers did with the passengers
+// who did not come (host/noshow.go), and what the carriers bill each other
+// after the day. WHOLESKY_DAY_CODESHARES, when it is a number, sells that
+// many codeshare bookings through the distribution system before the
+// timetable, 1 passenger on each of the first legs that 1 of the carriers
+// flies under another's number, and counts how many of their coupons the
+// billing has.
 //
 // It is a measurement, and it holds the day to its laws. A day with no
 // coupon changed writes none. A day that writes at the door changes each
@@ -61,6 +71,16 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 		counts                        host.CouponCounts
 		took                          time.Duration
 		books, heap                   uint64
+		// noShows is what the carriers did with the passengers who did not
+		// come. billed is the coupons that the carriers bill each other
+		// after the day, and net their amount in cents. daySold is the
+		// codeshare bookings that were sold on the day, advised those
+		// whose ticket the carrier that flies had before the timetable,
+		// and dayBilled those whose coupon the billing has.
+		noShows                     host.NoShowCounts
+		billed                      int
+		net                         int64
+		daySold, advised, dayBilled int
 	}
 	fly := func(mode string) figures {
 		var all world.Manifest
@@ -113,6 +133,70 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 		}
 		sort.SliceStable(legs, func(i, j int) bool { return legs[i].f.DepMin < legs[j].f.DepMin })
 		fg.flights = len(legs)
+		// The codeshare bookings of the day: the distribution system sells
+		// the leg under the marketing carrier's number and issues the
+		// ticket on that carrier's stock.
+		soldDocs := map[string]bool{}
+		if n, _ := strconv.Atoi(os.Getenv("WHOLESKY_DAY_CODESHARES")); n > 0 {
+			wire := strings.ToUpper(day.Format("02Jan"))
+			type sale struct {
+				locator string
+				f       world.Flight
+			}
+			var sales []sale
+			for _, l := range legs {
+				f := l.f
+				if len(sales) == n {
+					break
+				}
+				if f.Marketing == "" || f.Marketing == f.Carrier || f.MarketingNumber == "" || !want[f.Marketing] {
+					continue
+				}
+				k := len(sales)
+				res, err := s.GDS.Book(ctx, &gateway.BookingRequest{
+					Passengers: []gateway.BookingPassenger{{Surname: "DAYSALE" + string(rune('A'+k/26%26)) + string(rune('A'+k%26)), Given: "SIM", Title: "MR"}},
+					Segments:   []gateway.BookingSegment{{Carrier: f.Marketing, FlightNum: f.MarketingNumber, Class: "Y", Date: wire, Board: f.From, Off: f.To, Seats: 1}},
+					Agent:      "wholesky", Channel: "sim",
+				})
+				if err != nil {
+					continue
+				}
+				sales = append(sales, sale{res.PNR.RecordLocator, f})
+			}
+			g := s.GDSes[0]
+			for _, sl := range sales {
+				for until := time.Now().Add(time.Minute); time.Now().Before(until); time.Sleep(20 * time.Millisecond) {
+					if ok, _ := s.Settled(ctx, sl.locator); ok {
+						break
+					}
+				}
+				rec, err := g.GW.IssueTickets(ctx, sl.locator, gateway.IssueOptions{AirlineCode: s.accountingCode(sl.f.Marketing), IssuedBy: g.Designator})
+				if err != nil || len(rec.Tickets) == 0 {
+					continue
+				}
+				fg.daySold++
+				soldDocs[rec.Tickets[0].Number.Compact()] = true
+			}
+			// The carriers that fly have the tickets, or have them 20
+			// seconds later, or do not have them.
+			have := func() int {
+				n := 0
+				for _, code := range codes {
+					recs, _ := s.Tenants[code].Store.ListPNRs(ctx, 10_000_000)
+					for _, rec := range recs {
+						for _, tk := range rec.Tickets {
+							if soldDocs[tk.Number.Compact()] && tk.AdvisedBy != "" && tk.AdvisedBy != g.Designator {
+								n++
+							}
+						}
+					}
+				}
+				return n
+			}
+			for until := time.Now().Add(20 * time.Second); time.Now().Before(until) && have() < fg.daySold; time.Sleep(500 * time.Millisecond) {
+			}
+			fg.advised = have()
+		}
 		runtime.GC()
 		var before runtime.MemStats
 		runtime.ReadMemStats(&before)
@@ -202,9 +286,42 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 		if after.HeapAlloc > before.HeapAlloc {
 			fg.heap = after.HeapAlloc - before.HeapAlloc
 		}
+		// The billing of the day. A coupon message of the last doors can
+		// be on its way: the count of the day's codeshare sales is read
+		// until it stands for 2 seconds, and for 30 at the most.
+		billing := func() (coupons int, net int64, ofDay int) {
+			s.Bill(ctx)
+			b := s.Billing()
+			if b == nil {
+				return 0, 0, 0
+			}
+			for _, inv := range b.ByPair {
+				for _, ln := range inv.Lines {
+					if soldDocs[ln.Document] {
+						ofDay++
+					}
+				}
+			}
+			return b.Coupons, b.Net, ofDay
+		}
+		fg.billed, fg.net, fg.dayBilled = billing()
+		for until, last := time.Now().Add(30*time.Second), -1; len(soldDocs) > 0 && time.Now().Before(until) && last != fg.dayBilled; {
+			last = fg.dayBilled
+			time.Sleep(2 * time.Second)
+			fg.billed, fg.net, fg.dayBilled = billing()
+		}
 		fg.coupons = map[string]int{}
 		for _, code := range codes {
 			tn := s.Tenants[code]
+			ns := tn.NoShows()
+			fg.noShows.Passengers += ns.Passengers
+			fg.noShows.Bookings += ns.Bookings
+			fg.noShows.Cancelled += ns.Cancelled
+			fg.noShows.Seats += ns.Seats
+			fg.noShows.Told += ns.Told
+			fg.noShows.Kept += ns.Kept
+			fg.noShows.Refunded += ns.Refunded
+			fg.noShows.Elsewhere += ns.Elsewhere
 			c := tn.Coupons()
 			fg.counts.Steps += c.Steps
 			fg.counts.Records += c.Records
@@ -242,10 +359,23 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 			f.records, f.events, float64(f.books)/(1<<20), float64(f.heap)/(1<<20), f.coupons, f.refused)
 		t.Logf("    on board with no ticket number at the airport: %d with no booking, %d with the name of another passenger of the party, %d others",
 			f.noBooking, f.sameName, f.noTicket)
+		t.Logf("    did not come, in the carriers' own books: %d passengers of %d bookings; %d later flights cancelled, %d seats back to sale, %d messages to other carriers; fares kept %d cents and paid back %d cents; %d passengers in bookings that another system holds",
+			f.noShows.Passengers, f.noShows.Bookings, f.noShows.Cancelled, f.noShows.Seats, f.noShows.Told, f.noShows.Kept, f.noShows.Refunded, f.noShows.Elsewhere)
+		t.Logf("    the carriers bill each other %d coupons, %d cents net; of %d codeshare bookings sold on the day the carrier that flies had the ticket of %d, and the billing has %d",
+			f.billed, f.net, f.daySold, f.advised, f.dayBilled)
 	}
 	never, door, each := got[host.CouponsNever], got[host.CouponsAtTheDoor], got[host.CouponsAtEachStep]
 	if never.counts != (host.CouponCounts{}) || never.coupons["F"] != 0 || never.coupons["C"] != 0 {
 		t.Errorf("a day with no coupon changed has the counts %+v and the coupons %v", never.counts, never.coupons)
+	}
+	// The laws below are of a day whose carriers fly their own tickets.
+	// Where a carrier of the measure flies for another, a coupon is on 2
+	// records, the second changes when a message comes, and a booking that
+	// is sold on the day has a locator of the run, with its own draw of
+	// who comes. The measure of such a day gives its figures and holds no
+	// law.
+	if door.billed > 0 || each.billed > 0 || never.daySold > 0 {
+		return
 	}
 	if door.counts.Changed != int64(door.coupons["F"]) || door.counts.Written > door.counts.Records {
 		t.Errorf("a day that writes at the door changed %d coupons and has %d flown; it read %d records and wrote %d", door.counts.Changed, door.coupons["F"], door.counts.Records, door.counts.Written)

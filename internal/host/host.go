@@ -1642,6 +1642,12 @@ func (t *Tenant) forwardCodeshare(locator string, sold pnr.Segment, op world.Fli
 		Carrier: op.Carrier, FlightNum: op.Number, Class: sold.Class, Date: sold.WireDate,
 		Board: sold.Board, Off: sold.Off, Seats: sold.Seats,
 		DepartTime: sold.DepartTime, ArriveTime: sold.ArriveTime,
+		// The leg is the same flight under the operator's number. A ticket
+		// for the flight as it was sold is then passed on to the operator
+		// (jetway, pnr.Segment.LegOf). Until 25 December 2026 the operator
+		// had no ticket for a codeshare booking of the day: its airport
+		// changed no coupon, and the interline billing had none to bill.
+		LegOf: sold.Ref,
 	}
 	if _, err := t.Gateway.AddSegment(ctx, locator, seg, "codeshare",
 		fmt.Sprintf("operating leg of %s%s", sold.Carrier, strings.TrimLeft(sold.FlightNum, "0"))); err != nil {
