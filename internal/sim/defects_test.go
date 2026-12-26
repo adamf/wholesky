@@ -257,16 +257,34 @@ func TestTheDeskHasADefectFixedAtTheGate(t *testing.T) {
 // A leg that a limit stops at an airport that is no station, with no
 // other aircraft and no weather to wait for, stays cancelled. N2 has a
 // defect of its air conditioning pack, and UA11 is 210 minutes.
+//
+// N2 then has no leg to fly: UA12 leaves from Boston. The desk chooses
+// the work on the pack, and sends N2 empty to Chicago, the nearest station
+// that has the part, with the crew of UA11: off 0600, in 0800. Chicago is
+// the hub. N2 flies no more on the day, and its stand at Chicago is its
+// night: the list says that the night closes the defect, and on the next
+// day the defect is closed. The work is 180 minutes: 540 dollars of work
+// and 25,000 dollars for the part.
+//
+// At 0830 the operations desk sends N2 back to Denver. N2 does not leave
+// before the work is done: off 1100, in 1300, and the defect is closed at
+// 1100.
+//
+// With a leg from Denver to Chicago at 1200, N2 has a leg to fly. The desk
+// sends no ferry, and N2 flies UA13.
 func TestALegThatNothingHelpsStaysCancelled(t *testing.T) {
-	s, m := defectSim([]world.Flight{
-		defectLeg("0001", "ORD", "BOS", 7*60, 9*60, "N1"),
-		defectLeg("0002", "BOS", "ORD", 10*60, 12*60, "N1"),
-		defectLeg("0011", "DEN", "BOS", 6*60, 9*60+30, "N2"),
-		defectLeg("0012", "BOS", "DEN", 11*60, 15*60, "N2"),
-	}, dayplan.Options{Calm: true, NoDefects: true, Checks: map[string]dayplan.CheckState{
-		"UA/N1": {Days: 1, Since: 12*60 - 24*60},
-		"UA/N2": {Days: 0, Since: 15*60 - 24*60, Defects: []dayplan.Defect{defectOn(t, "N2", "21-52", -1, "DEN")}},
-	}}, 3*60+30)
+	build := func(more ...world.Flight) (*Sim, *world.Manifest) {
+		return defectSim(append([]world.Flight{
+			defectLeg("0001", "ORD", "BOS", 7*60, 9*60, "N1"),
+			defectLeg("0002", "BOS", "ORD", 10*60, 12*60, "N1"),
+			defectLeg("0011", "DEN", "BOS", 6*60, 9*60+30, "N2"),
+			defectLeg("0012", "BOS", "DEN", 11*60, 15*60, "N2"),
+		}, more...), dayplan.Options{Calm: true, NoDefects: true, Checks: map[string]dayplan.CheckState{
+			"UA/N1": {Days: 1, Since: 12*60 - 24*60},
+			"UA/N2": {Days: 0, Since: 15*60 - 24*60, Defects: []dayplan.Defect{defectOn(t, "N2", "21-52", -1, "DEN")}},
+		}}, 3*60+30)
+	}
+	s, m := build()
 	eleven := m.Flights[2]
 	s.askAircraft(context.Background(), eleven)
 	if a := s.fate.Of(eleven); !a.ForLimit() {
@@ -274,6 +292,43 @@ func TestALegThatNothingHelpsStaysCancelled(t *testing.T) {
 	}
 	if got := actions(s, "UA", "the desk found no way to give UA11 DEN-BOS an aircraft"); len(got) != 1 {
 		t.Errorf("the tape: %q", actions(s, "UA", ""))
+	}
+	got := actions(s, "UA", "N2 flies to the work on its defect at ORD")
+	if len(got) != 1 || !strings.Contains(got[0], "N2 flies DEN-ORD empty") || !strings.Contains(got[0], "off 0600, in 0800") {
+		t.Fatalf("the ferry of N2: %q", actions(s, "UA", ""))
+	}
+	if all := actions(s, "UA", ""); len(all) != 2 || all[1] != got[0] {
+		t.Errorf("the tape has the ferry after the words of the desk: %q", all)
+	}
+	if v := s.defectsOf("UA", 11*60); len(v.Open) != 1 || v.Open[0].NightAt != "ORD" || v.Open[0].Tonight != "ORD" || len(v.Closed) != 0 {
+		t.Errorf("the defect after the ferry: open %+v, closed %+v", v.Open, v.Closed)
+	}
+	s.fate.Rebuild(m, nil)
+	if v := s.defectsOf("UA", 0); len(v.Open) != 0 || len(v.Closed) != 1 || v.Closed[0].ClosedAt != "ORD" || v.Closed[0].Closed != "in the night" || v.Cost != 2554000 {
+		t.Errorf("the defect on the next day: open %+v, closed %+v, cost %d", v.Open, v.Closed, v.Cost)
+	}
+	// The ferry back.
+	s, m = build()
+	s.askAircraft(context.Background(), m.Flights[2])
+	s.clock.Sync(time.Now(), float64(8*60+30), 0)
+	res, err := s.ferryTail("UA", "N2", "DEN", nil, 0)
+	if err != nil || !strings.Contains(res, "N2 flies ORD-DEN empty") || !strings.Contains(res, "off 1100, in 1300") {
+		t.Fatalf("the ferry back to Denver: %q (%v), want off 1100", res, err)
+	}
+	if v := s.defectsOf("UA", 11*60); len(v.Open) != 0 || len(v.Closed) != 1 || v.Closed[0].ClosedAt != "ORD" || v.Closed[0].Closed != "1100" || v.Cost != 2554000 {
+		t.Errorf("the defect at 1100: open %+v, closed %+v, cost %d", v.Open, v.Closed, v.Cost)
+	}
+	if v := s.defectsOf("UA", 11*60-1); len(v.Open) != 1 || len(v.Closed) != 0 {
+		t.Errorf("the defect at 1059: open %+v, closed %+v", v.Open, v.Closed)
+	}
+	// A leg to fly.
+	s, m = build(defectLeg("0013", "DEN", "ORD", 12*60, 14*60, "N2"))
+	s.askAircraft(context.Background(), m.Flights[2])
+	if a, b := s.fate.Of(m.Flights[2]), s.fate.Of(m.Flights[4]); !a.ForLimit() || b.Cancelled {
+		t.Fatalf("UA11 and UA13 after the desk: %+v, %+v", a, b)
+	}
+	if got := actions(s, "UA", "flies to the work on its defect"); len(got) != 0 {
+		t.Errorf("N2 has UA13 to fly, and the desk sent it away: %q", got)
 	}
 }
 
@@ -686,5 +741,78 @@ func TestTheDeskTakesTheShorterOfTheWaitAndTheWork(t *testing.T) {
 	}
 	if got := actions(s, "UA", "is fixed at ORD"); len(got) != 1 {
 		t.Errorf("the tape: %q", actions(s, "UA", ""))
+	}
+}
+
+// The desk sends an aircraft to the nearest station that has the part.
+//
+// Miami is a station of UA, and not the hub: N3 and N4 end the day
+// there. N2 stands at Tampa, which is no station, with a defect of its
+// pack. UA11 TPA-SEA is 330 minutes, and the pack stops it. Miami is 330
+// km from Tampa and Chicago is 1,620 km. With the part at Miami, N2 flies
+// to Miami. With no part at Miami it flies to Chicago, which is the hub
+// and has each part. An aircraft that stands at a station which has the
+// part goes nowhere. With Miami closed, the aircraft goes to Chicago.
+func TestTheDeskSendsAnAircraftToTheStationThatHasThePart(t *testing.T) {
+	flights := []world.Flight{
+		defectLeg("0001", "ORD", "BOS", 7*60, 9*60, "N1"),
+		defectLeg("0002", "BOS", "ORD", 10*60, 12*60, "N1"),
+		defectLeg("0021", "ORD", "MIA", 8*60, 11*60, "N3"),
+		defectLeg("0022", "ORD", "MIA", 9*60, 12*60, "N4"),
+		defectLeg("0011", "TPA", "SEA", 6*60, 11*60+30, "N2"),
+	}
+	build := func(d dayplan.Defect) *Sim {
+		s, _ := defectSim(flights, dayplan.Options{Calm: true, NoDefects: true, Checks: map[string]dayplan.CheckState{
+			"UA/N1": {Days: 1, Since: 12*60 - 24*60}, "UA/N3": {Days: 1, Since: 11*60 - 24*60}, "UA/N4": {Days: 1, Since: 12*60 - 24*60},
+			"UA/N2": {Days: 0, Since: -10 * 60, Defects: []dayplan.Defect{d}},
+		}}, 3*60+30)
+		return s
+	}
+	var here, away dayplan.Defect
+	look := build(defectOn(t, "N2", "21-52", -1, "TPA"))
+	if got := strings.Join(look.fate.Stations(look.Manifest, "UA"), " "); !strings.Contains(got, "MIA") || !strings.Contains(got, "ORD") || strings.Contains(got, "TPA") {
+		t.Fatalf("the stations of UA: %s", got)
+	}
+	for day := -1; day >= -9; day-- {
+		d := defectOn(t, "N2", "21-52", day, "TPA")
+		if look.fate.HasPart("UA", "MIA", d) {
+			if here.ID == "" {
+				here = d
+			}
+		} else if away.ID == "" {
+			away = d
+		}
+	}
+	if here.ID == "" || away.ID == "" {
+		t.Fatal("no defect of 9 days has its part at Miami, or each has it")
+	}
+	for _, c := range []struct {
+		d  dayplan.Defect
+		to string
+	}{{here, "MIA"}, {away, "ORD"}} {
+		s := build(c.d)
+		eleven := s.Manifest.Flights[4]
+		s.askAircraft(context.Background(), eleven)
+		if a := s.fate.Of(eleven); !a.ForLimit() {
+			t.Fatalf("UA11 after the desk: %+v", a)
+		}
+		got := actions(s, "UA", "N2 flies to the work on its defect at "+c.to)
+		if len(got) != 1 || !strings.Contains(got[0], "N2 flies TPA-"+c.to+" empty") {
+			t.Errorf("with the defect %s the desk sends N2 to %s: %q", c.d.ID, c.to, actions(s, "UA", ""))
+		}
+	}
+	s := build(away)
+	for _, c := range []struct {
+		at   string
+		d    dayplan.Defect
+		want string
+	}{{"TPA", here, "MIA"}, {"TPA", away, "ORD"}, {"MIA", here, ""}, {"MIA", away, "ORD"}, {"ORD", away, ""}, {"ORD", here, ""}} {
+		if got := s.stationWithPart("UA", c.at, c.d); got != c.want {
+			t.Errorf("from %s with the defect %s the station is %q, want %q", c.at, c.d.ID, got, c.want)
+		}
+	}
+	s.closed["MIA"] = true
+	if got := s.stationWithPart("UA", "TPA", here); got != "ORD" {
+		t.Errorf("with Miami closed the station is %q, want ORD", got)
 	}
 }

@@ -1449,13 +1449,24 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 	// holds an aircraft that must have it in the night to come, or that
 	// is over its limit: the ferry leaves when the check is done.
 	a.hold = 0
+	check := false
 	switch {
 	case p.Replay:
 	case a.days >= CheckDays-1 && (p.station(a.carrier, a.at) || (a.was != "" && p.station(a.carrier, a.was))):
-		a.hold = a.since + CheckHours*60
+		// The check has the hours that the work on defects did not take.
+		a.hold, check = a.since+a.mx.used+CheckHours*60, true
 	case p.due(a) && !p.station(a.carrier, fe.To):
 		fe.Failed = a.name + " " + p.dueWhy(a) + ": it flies only to a maintenance station"
 		return
+	}
+	// The work that the carrier chose for a defect holds the aircraft too:
+	// the ferry leaves when that work is done. A stand that has the check
+	// as well has the hours of the 2.
+	if done, work := p.fixHold(a, max(fe.Dep, now+1)); work > 0 {
+		if check {
+			done = max(done, a.hold+work)
+		}
+		a.hold = done
 	}
 	dr := a.crew
 	if dr == nil || !dr.staffed {

@@ -879,6 +879,48 @@ func (p *Plan) gateFix(a *acRun, f world.Flight, pf *Flight, dep int) int {
 	return max(start+work-dep, 0)
 }
 
+// fixHold is the minute at which the work that the carrier chose for the
+// open defects of an aircraft is done at the station where it stands,
+// and the minutes of that work: 0 and 0 when the stand has no such work.
+// The aircraft does not leave before the work is done, and a ferry that
+// was to leave at dep waits for it, as a leg does (gateFix).
+func (p *Plan) fixHold(a *acRun, dep int) (done, work int) {
+	st := p.standOf(a)
+	if st.place == "" {
+		return 0, 0
+	}
+	start := a.since + a.mx.used
+	for i := range a.mx.open {
+		d := &a.mx.open[i]
+		if !p.fixes(*d, dep) || !partThere(d, &st, false) {
+			continue
+		}
+		if c, chose := p.fix[d.ID]; chose && c.At < dep {
+			// The work does not begin before the choice.
+			start = max(start, c.At)
+		}
+		work += d.Work
+	}
+	if work == 0 {
+		return 0, 0
+	}
+	return start + work, work
+}
+
+// HasPart says a maintenance station of a carrier has the part of a
+// defect for a stand that begins on the day: the hub has each part, 1
+// other station in PartStock has it in its store, and a part that was
+// ordered is at each station from its day.
+func (p *Plan) HasPart(carrier, station string, d Defect) bool {
+	if p == nil {
+		return false
+	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	st := standState{place: station, hub: p.hubs[carrier] == station, began: p.dayN}
+	return partThere(&d, &st, false)
+}
+
 // policyFix says the carrier's policy fixes a defect at the gate when it
 // is found before a leg.
 func (p *Plan) policyFix(a *acRun, d Defect, f world.Flight, pf *Flight) bool {

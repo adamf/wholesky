@@ -413,7 +413,7 @@ func (s *Sim) askLimit(ctx context.Context, f world.Flight) {
 	pos := s.minute()
 	leaves := f.DepMin + fate.DepDelay
 	opts := []airline.Option{{Key: limitDesk, Label: "let the desk decide"}}
-	detail := fmt.Sprintf("%s has the defect %s %s open, and flies with this limit: %s. %s. Desk: the desk swaps %s with an aircraft of its type that is at %s, when the swap leaves no more passengers on cancelled flights. With no swap it has the flight wait, or has the defect fixed at the gate, when the flight then leaves %d minutes late or less. It cancels the flight when none of these helps.",
+	detail := fmt.Sprintf("%s has the defect %s %s open, and flies with this limit: %s. %s. Desk: the desk swaps %s with an aircraft of its type that is at %s, when the swap leaves no more passengers on cancelled flights. With no swap it has the flight wait, or has the defect fixed at the gate, when the flight then leaves %d minutes late or less. It cancels the flight when none of these helps, and sends the aircraft empty to the nearest maintenance station that has the part when it then has no leg to fly today.",
 		tail, d.Item.Number, d.Item.Title, s.listLimit(d.Item.Number), fate.Reason, tail, f.From, limitWait)
 	// wait is the delay with which the flight lands when the weather has
 	// ended.
@@ -460,6 +460,47 @@ func (s *Sim) askLimit(ctx context.Context, f world.Flight) {
 		return
 	}
 	s.Airline.Emit(f.Carrier, "action", res, nil)
+	// When nothing helps, the flight stays cancelled.
+	s.ferryForLimit(f.Carrier, tail, d)
+}
+
+// ferryForLimit is for an aircraft that a limit of a defect leaves with no
+// leg to fly today. The carrier chooses the work on the defect: at a
+// station that has the part, the aircraft does not leave before the work
+// is done. The aircraft flies empty to the nearest such station of its
+// carrier. With no ferry it stands where no station is, its defect stays
+// open, and the limit stops the same leg on each day until the repair
+// interval ends. An aircraft that has a leg to fly flies it.
+func (s *Sim) ferryForLimit(code, tail string, d dayplan.Defect) {
+	pos := s.minute()
+	tl, ok := s.tailNow(code, tail, pos)
+	if !ok || len(tl.Next) > 0 {
+		return
+	}
+	s.fate.FixDefect(s.Manifest, code, tail, d.ID, true, pos)
+	s.ferryToStation(code, tail, tl.At, s.stationWithPart(code, tl.At, d), "the work on its defect")
+}
+
+// stationWithPart is the maintenance station of a carrier that has the
+// part of a defect and that an aircraft reaches in the shortest time: ""
+// when the aircraft is at such a station, or no such station is open.
+func (s *Sim) stationWithPart(code, at string, d dayplan.Defect) string {
+	best, block := "", 0
+	for _, st := range s.fate.Stations(s.Manifest, code) {
+		if !s.fate.HasPart(code, st, d) {
+			continue
+		}
+		if st == at {
+			return ""
+		}
+		if s.isClosed(at, st) {
+			continue
+		}
+		if b := s.ferryBlock(at, st); best == "" || b < block {
+			best, block = st, b
+		}
+	}
+	return best
 }
 
 // holdForLimit holds a flight at its gate until the weather that a limit

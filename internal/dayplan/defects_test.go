@@ -1838,3 +1838,261 @@ func TestTheHoursOfACheckAreNotGivenToADefectAsWell(t *testing.T) {
 		}
 	}
 }
+
+// A ferry waits for the work that the carrier chose.
+//
+// N2 has a defect of its air conditioning pack, and stands at Denver,
+// which is no station. UA11 is 210 minutes: the pack stops it. N2 flies
+// empty to Chicago with the crew of UA11, from 0600 to 0800. A ferry back
+// to Denver was to leave at 0830.
+//
+// With no choice the ferry leaves at 0830, and the defect stays open.
+// When the carrier chose the work, the stand at Chicago has it: 180
+// minutes from 0800. The ferry leaves at 1100, and the defect is closed
+// at 1100 for 540 dollars of work and 25,000 dollars for the part.
+//
+// N2 on its last day before its check has the check at Chicago too: the
+// stand has the 180 minutes of the work and the 360 minutes of the check,
+// to 1700. With a choice that comes at 1500, the work is from 1500 to
+// 1800, and the check is done before. The crew of UA11 reported at 0500
+// and does not fly a ferry so late: a reserve at Chicago takes it, 90
+// minutes after the call. The ferry leaves at 1830, and at 1930.
+func TestAFerryWaitsForTheWorkThatTheCarrierChose(t *testing.T) {
+	m := checkWorld()
+	pack := newDefect("UA/N2", mxItem(t, "21-52"), -1, 10*60, "DEN")
+	build := func(days int) *Plan {
+		p := BuildWith(m, testDay, onTime, Options{Calm: true, NoDefects: true, Checks: map[string]CheckState{
+			"UA/N1": {Days: 1, Since: 12*60 - 24*60},
+			"UA/N2": {Days: days, Since: 15*60 - 24*60, Defects: []Defect{pack}},
+		}})
+		if a := defectFate(p, m, "0011"); !a.ForLimit() {
+			t.Fatalf("UA11 with 1 pack: %+v", a)
+		}
+		if fe, _ := p.AddFerry(m, Ferry{Carrier: "UA", Aircraft: "N2", From: "DEN", To: "ORD", Dep: FerryNotice, Block: 120}, 0); fe.Failed != "" || fe.Out != 6*60 || fe.In != 8*60 {
+			t.Fatalf("the ferry to Chicago: %+v", fe)
+		}
+		return p
+	}
+	back := Ferry{Carrier: "UA", Aircraft: "N2", From: "ORD", To: "DEN", Dep: 8*60 + 30, Block: 120}
+	p := build(0)
+	if fe, _ := p.AddFerry(m, back, 0); fe.Failed != "" || fe.Out != 8*60+30 {
+		t.Fatalf("the ferry back with no choice: %+v", fe)
+	}
+	if got := defectsOf(t, p, m, "N2", 24*60); len(got.Open) != 1 || len(got.Closed) != 0 {
+		t.Errorf("with no choice: %+v", got)
+	}
+	p = build(0)
+	if _, _, err := p.FixDefect(m, "UA", "N2", pack.ID, true, 0); err != nil {
+		t.Fatal(err)
+	}
+	if fe, _ := p.AddFerry(m, back, 0); fe.Failed != "" || fe.Out != 11*60 || fe.In != 13*60 {
+		t.Fatalf("the ferry back after the choice: %+v, want 1100 to 1300", fe)
+	}
+	if got := defectsOf(t, p, m, "N2", 11*60); len(got.Open) != 0 || len(got.Closed) != 1 || got.Closed[0].At != "ORD" || got.Closed[0].Done != 11*60 || got.Closed[0].Cost != 54000+2500000 {
+		t.Errorf("after the choice: %+v", got)
+	}
+	if c := checkOfTail(t, p, m, "N2"); c.Done != "" {
+		t.Errorf("N2 had a check at %s, and the stand had 180 minutes", c.Done)
+	}
+	// The check and the work.
+	p = build(3)
+	if _, _, err := p.FixDefect(m, "UA", "N2", pack.ID, true, 0); err != nil {
+		t.Fatal(err)
+	}
+	if fe, _ := p.AddFerry(m, back, 0); fe.Failed != "" || !fe.Reserve || fe.Out != 17*60+ReserveCall {
+		t.Fatalf("the ferry back after the work and the check: %+v, want 1830 with a reserve", fe)
+	}
+	if got := defectsOf(t, p, m, "N2", 11*60); len(got.Closed) != 1 || got.Closed[0].Done != 11*60 {
+		t.Errorf("the work before the check: %+v", got)
+	}
+	if c := checkOfTail(t, p, m, "N2"); c.Done != "ORD" {
+		t.Errorf("N2 after the stand of 540 minutes at Chicago: %+v", c)
+	}
+	// The choice comes at 1500.
+	p = build(3)
+	if _, _, err := p.FixDefect(m, "UA", "N2", pack.ID, true, 15*60); err != nil {
+		t.Fatal(err)
+	}
+	late := back
+	late.Dep = 15*60 + 45
+	if fe, _ := p.AddFerry(m, late, 15*60); fe.Failed != "" || !fe.Reserve || fe.Out != 18*60+ReserveCall {
+		t.Fatalf("the ferry back after a choice at 1500: %+v, want 1930 with a reserve", fe)
+	}
+	if got := defectsOf(t, p, m, "N2", 18*60); len(got.Closed) != 1 || got.Closed[0].Done != 18*60 {
+		t.Errorf("the work from 1500: %+v", got)
+	}
+	if c := checkOfTail(t, p, m, "N2"); c.Done != "ORD" {
+		t.Errorf("N2 after the choice at 1500: %+v", c)
+	}
+	// The ferry back waits for the check, to 1400, and the choice comes
+	// at 1000: the work is from 1000 to 1300, and the stand has the 540
+	// minutes of the 2 at 1700.
+	p = build(3)
+	if fe, _ := p.AddFerry(m, back, 0); fe.Failed != "" || fe.Out != 14*60 {
+		t.Fatalf("the ferry back after the check: %+v, want 1400", fe)
+	}
+	if _, _, err := p.FixDefect(m, "UA", "N2", pack.ID, true, 10*60); err != nil {
+		t.Fatal(err)
+	}
+	if got := defectsOf(t, p, m, "N2", 13*60); len(got.Closed) != 1 || got.Closed[0].Done != 13*60 {
+		t.Errorf("the work from 1000: %+v", got)
+	}
+	if c := checkOfTail(t, p, m, "N2"); c.Done != "ORD" {
+		t.Errorf("N2 after the choice at 1000: %+v", c)
+	}
+	for _, fe := range p.Ferries("UA") {
+		if fe.From == "ORD" && (!fe.Reserve || fe.Out != 17*60+ReserveCall) {
+			t.Errorf("the ferry back after the choice at 1000: %+v, want 1830 with a reserve", fe)
+		}
+	}
+	// The check has the hours that the work on defects did not take. N1
+	// flies UA1 ORD-SFO 0700-1100 and UA2 SFO-ORD 1200-1600, and is on its
+	// last day before its check. It came to Chicago at 2300, and work on
+	// other defects took 400 minutes of its night. It has a defect of its
+	// pack and one of a passenger seat, and no work is chosen. At 0700 the
+	// stand has 80 minutes: the seat is closed, 60 minutes, at 0640. The
+	// pack and the check are not done, and the pack stops UA1. A ferry was
+	// to leave at 0730. The check has its 360 minutes after the 460 of
+	// the work on defects: 820 minutes from 2300 is 1240.
+	m4 := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		leg738("0001", "ORD", "SFO", 7*60, 11*60, "N1"),
+		leg738("0002", "SFO", "ORD", 12*60, 16*60, "N1"),
+	}}
+	one := newDefect("UA/N1", mxItem(t, "21-52"), -1, 10*60, "SFO")
+	chair := newDefect("UA/N1", mxItem(t, "25-21"), -2, 10*60, "SFO")
+	p = BuildWith(m4, testDay, onTime, Options{Calm: true, NoDefects: true, Checks: map[string]CheckState{
+		"UA/N1": {Days: 3, Since: -60, Used: 400, Defects: []Defect{one, chair}},
+	}})
+	if a := defectFate(p, m4, "0001"); !a.ForLimit() {
+		t.Fatalf("UA1 with 1 pack: %+v", a)
+	}
+	fe, _ := p.AddFerry(m4, Ferry{Carrier: "UA", Aircraft: "N1", From: "ORD", To: "SFO", Dep: 7*60 + 30, Block: 240}, 0)
+	if fe.Failed != "" || fe.Out != 12*60+40 {
+		t.Fatalf("the ferry after the seat and the check: %+v, want 1240", fe)
+	}
+	if got := defectsOf(t, p, m4, "N1", 24*60); len(got.Open) != 1 || got.Open[0].ID != one.ID || len(got.Closed) != 1 || got.Closed[0].ID != chair.ID || got.Closed[0].Done != 6*60+40 {
+		t.Errorf("the defects of N1: %+v", got)
+	}
+	if c := checkOfTail(t, p, m4, "N1"); c.Done != "ORD" {
+		t.Errorf("N1 after 460 minutes of work on defects and 360 for the check: %+v", c)
+	}
+}
+
+// The work that holds an aircraft at a station, and the station that has
+// a part.
+//
+// Miami is a station of UA and not the hub. An aircraft came to Miami at
+// 1000 with a defect of a galley oven, which is 60 minutes of work. The
+// carrier chose the work at 1140: it is done at 1240. A choice of the day
+// before has the work from 1000, and after 30 minutes of other work from
+// 1030. A choice that comes when the aircraft was to leave is too late.
+func TestTheWorkThatHoldsAnAircraftAtAStation(t *testing.T) {
+	m := defectPartWorld()
+	oven, seat := mxItem(t, "25-31"), mxItem(t, "25-21")
+	var here, away Defect
+	for day := -1; day > -40 && (here.ID == "" || away.ID == ""); day-- {
+		d := newDefect("UA/N3", oven, day, 600, "MIA")
+		if draw(d.ID, "part", "MIA")%PartStock == 0 {
+			if here.ID == "" {
+				here = d
+			}
+		} else if away.ID == "" {
+			away = d
+		}
+	}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, NoDefects: true})
+	run := func(at string, open ...Defect) *acRun {
+		return &acRun{carrier: "UA", name: "N3", at: at, since: 10 * 60, mx: mxRun{open: open}}
+	}
+	hold := func(a *acRun, dep int) [2]int {
+		done, work := p.fixHold(a, dep)
+		return [2]int{done, work}
+	}
+	p.fix = map[string]FixChoice{here.ID: {Fix: true, At: 11*60 + 40}, away.ID: {Fix: true, At: 11*60 + 40}}
+	if got := hold(run("MIA", here), 12*60); got != [2]int{12*60 + 40, 60} {
+		t.Errorf("the work that was chosen at 1140: done at %d, %d minutes", got[0], got[1])
+	}
+	if got := hold(run("MIA", here), 11*60+40); got != [2]int{} {
+		t.Errorf("a choice at the minute at which the aircraft was to leave holds it: %v", got)
+	}
+	if got := hold(run("MIA", away), 12*60); got != [2]int{} {
+		t.Errorf("Miami does not have the part, and the work holds the aircraft: %v", got)
+	}
+	chair := newDefect("UA/N3", seat, -2, 600, "MIA")
+	chair.Fix = true
+	if got := hold(run("DEN", chair), 12*60); got != [2]int{} {
+		t.Errorf("Denver is no station, and the work holds the aircraft: %v", got)
+	}
+	if got := hold(run("MIA", chair), 12*60); got != [2]int{11 * 60, 60} {
+		t.Errorf("the seat at Miami: %v, want 1100", got)
+	}
+	if got := hold(run("MIA"), 12*60); got != [2]int{} {
+		t.Errorf("an aircraft with no defect is held: %v", got)
+	}
+	// The choice of the day before is in the defect.
+	p.fix = nil
+	kept := here
+	kept.Fix = true
+	if got := hold(run("MIA", kept), 12*60); got != [2]int{11 * 60, 60} {
+		t.Errorf("the work that was chosen on the day before: %v, want 1100", got)
+	}
+	busy := run("MIA", kept)
+	busy.mx.used = 30
+	if got := hold(busy, 12*60); got != [2]int{11*60 + 30, 60} {
+		t.Errorf("after 30 minutes of other work: %v, want 1130", got)
+	}
+	// A choice that comes at 1320, after the aircraft was to leave, does
+	// not move the work of the choice of the day before.
+	p.fix = map[string]FixChoice{here.ID: {Fix: true, At: 13*60 + 20}}
+	if got := hold(run("MIA", kept), 12*60); got != [2]int{11 * 60, 60} {
+		t.Errorf("a choice at 1320 for an aircraft that was to leave at 1200: %v, want 1100", got)
+	}
+	// The choice to defer it today is over the choice of the day before.
+	p.fix = map[string]FixChoice{here.ID: {Fix: false, At: 0}}
+	if got := hold(run("MIA", kept), 12*60); got != [2]int{} {
+		t.Errorf("a defect that the carrier defers holds the aircraft: %v", got)
+	}
+	// 2 defects: the oven, and a passenger seat that needs no part.
+	chair.Fix = false
+	p.fix = map[string]FixChoice{here.ID: {Fix: true, At: 0}, chair.ID: {Fix: true, At: 0}}
+	if got := hold(run("MIA", here, chair, away), 12*60); got != [2]int{12 * 60, 120} {
+		t.Errorf("the work on 2 defects: %v, want 1200 and 120", got)
+	}
+
+	// The station that has a part: the hub, a station with the part in its
+	// store, and each station from the day of a part that was ordered. The
+	// hub has the part of a defect that the draw of a store does not give
+	// it.
+	p.fix = nil
+	var hub Defect
+	for day := -1; day > -40 && hub.ID == ""; day-- {
+		if d := newDefect("UA/N3", oven, day, 600, "MIA"); draw(d.ID, "part", "ORD")%PartStock != 0 {
+			hub = d
+		}
+	}
+	if hub.ID == "" {
+		t.Fatal("the draw gives Chicago the part of each defect of 39 days")
+	}
+	for _, c := range []struct {
+		station string
+		d       Defect
+		want    bool
+	}{{"ORD", away, true}, {"ORD", hub, true}, {"MIA", here, true}, {"MIA", away, false}, {"MIA", chair, true}} {
+		if got := p.HasPart("UA", c.station, c.d); got != c.want {
+			t.Errorf("%s has the part of %s: %v, want %v", c.station, c.d.ID, got, c.want)
+		}
+	}
+	sent := away
+	sent.PartAt, sent.PartDay = "ORD", 1
+	if p.HasPart("UA", "MIA", sent) {
+		t.Error("a part that comes on day 1 is at Miami on day 0")
+	}
+	sent.PartDay = 0
+	if !p.HasPart("UA", "MIA", sent) {
+		t.Error("a part that comes on day 0 is not at Miami on day 0")
+	}
+	var none *Plan
+	if none.HasPart("UA", "ORD", away) {
+		t.Error("a day with no plan has a part")
+	}
+}

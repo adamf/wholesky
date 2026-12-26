@@ -1003,7 +1003,7 @@ is asked.
   minutes at the most. A carrier that sets none has `limits`. A seat is
   asked about each such defect when it is found, with the policy's choice
   as the default. The lever `fix` chooses for 1 open defect, and has no
-  longest wait.
+  longest wait: a leg or a ferry of the aircraft waits for the work.
 - **The order of the work.** The lever `defects` sets it too: `due` closes
   first the defect whose interval ends first, `limits` a defect that has a
   limit, and `short` the defect with the least work. A carrier that sets
@@ -1013,8 +1013,16 @@ is asked.
   cancelled flights. With no swap it holds the flight until the weather at
   the destination has ended, or has the defect fixed at the gate, when the
   flight then leaves 180 minutes late or less. It takes the shorter of the
-  2. A seat is asked: the desk's rule, the wait, the work at the gate, or
-  cancel. The levers `swap`, `retime` and `fix` do the same by hand.
+  2. When none of these helps, the flight stays cancelled. For an
+  aircraft that then has no leg to fly today, the desk chooses the work on
+  the defect, and sends the aircraft empty to the nearest station of the
+  carrier that has the part. The aircraft does not leave that station
+  before the work is done: a ferry that takes it back to its line waits
+  for the work. An aircraft that stays at an airport which is no station
+  keeps its defect, and the limit stops the same leg on the next day. A
+  seat is asked: the desk's rule, the wait,
+  the work at the gate, or cancel. The levers `swap`, `retime`, `fix` and
+  `ferry` do the same by hand.
 
 The desk takes an aircraft to a station for a defect, as it does for a
 check. Each hour it looks for the aircraft whose defect must be closed in

@@ -251,13 +251,19 @@ func (s *Sim) ferryToCheck(code, tail string, tl dayplan.Tail, defect bool) {
 		what = "the work on its defect"
 	}
 	station, _ := s.nearestStation(code, tl.At)
+	s.ferryToStation(code, tail, tl.At, station, what)
+}
+
+// ferryToStation sends an aircraft empty to a station for its check or
+// for the work on a defect, and says so. With no station it does nothing.
+func (s *Sim) ferryToStation(code, tail, at, station, what string) {
 	if station == "" {
 		return
 	}
 	res, err := s.ferryTail(code, tail, station, nil, 0)
 	if err != nil {
 		if _, said := s.saidCheck.LoadOrStore(code+"/"+tail, true); !said {
-			s.Airline.Emit(code, "action", fmt.Sprintf("%s is due %s and stays at %s: %v", tail, what, tl.At, err), nil)
+			s.Airline.Emit(code, "action", fmt.Sprintf("%s is due %s and stays at %s: %v", tail, what, at, err), nil)
 		}
 		return
 	}
