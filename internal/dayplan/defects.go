@@ -3,9 +3,11 @@ package dayplan
 import (
 	"fmt"
 	"math"
+	"reflect"
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/adamf/jetway/pkg/mel"
@@ -73,7 +75,7 @@ const (
 
 // Contaminated is the name of what a leg needs when snow or freezing rain
 // is at its destination: a landing on a runway that is not dry.
-const Contaminated = "a contaminated runway"
+const Contaminated = "landing on a contaminated runway"
 
 // ListItem is 1 item of the world's equipment list: an item as jetway has
 // it, and what the world makes up for it.
@@ -408,14 +410,28 @@ func (p *Plan) beginDefects(a *acRun, c CheckState) {
 // holds no aircraft for a check.
 func (p *Plan) defects() bool { return !p.Replay && !p.noDefects }
 
+// draw is a draw of this file from some words. The plan's hash changes
+// its low bits only with the low bits of its words: 2 days whose numbers
+// differ in 1 digit never have the same hash in 8. The draw mixes each bit
+// of the hash into each bit of the number.
+func draw(parts ...string) uint64 {
+	h := hash(parts...)
+	h ^= h >> 33
+	h *= 0xff51afd7ed558ccd
+	h ^= h >> 33
+	h *= 0xc4ceb9fe1a85ec53
+	h ^= h >> 33
+	return h
+}
+
 // drawDefect is the defect that the aircraft of a name finds on a day of
 // the world, when it finds one: the item and the minute of the day.
 func drawDefect(lk string, day int) (ListItem, int, bool) {
 	d := strconv.Itoa(day)
-	if hash(lk, "defect", d)%DefectIn != 0 {
+	if draw(lk, "defect", d)%DefectIn != 0 {
 		return ListItem{}, 0, false
 	}
-	h := hash(lk, "defect item", d)
+	h := draw(lk, "defect item", d)
 	n := int(h >> 16 % 1000)
 	for _, it := range equipmentList {
 		if n < it.Share {
@@ -447,7 +463,7 @@ func seedDefects(lk string, day int) []Defect {
 	var out []Defect
 	for back := SeedDays; back >= 1; back-- {
 		it, minute, ok := drawDefect(lk, day-back)
-		if !ok || hash(lk, "defect open", strconv.Itoa(day-back))%(1<<back) != 0 {
+		if !ok || draw(lk, "defect open", strconv.Itoa(day-back))%(1<<back) != 0 {
 			continue
 		}
 		out = append(out, newDefect(lk, it, day-back, minute, ""))
@@ -507,7 +523,7 @@ func partThere(d *Defect, st *standState, order bool) bool {
 		return true
 	case d.PartAt == st.place:
 		return st.began >= d.PartDay
-	case d.PartAt == "" && hash(d.ID, "part", st.place)%PartStock == 0:
+	case d.PartAt == "" && draw(d.ID, "part", st.place)%PartStock == 0:
 		return true
 	}
 	if order {
@@ -594,6 +610,9 @@ func (p *Plan) workStand(st *standState, dep, day int, fix func(Defect) bool) (c
 		}
 		free -= d.Work
 		st.used += d.Work
+		if d.Day == day {
+			at = max(at, d.Minute)
+		}
 		at += d.Work
 		d.At, d.Done = st.place, min(at, dep)
 		d.Closed = worldTime(day, d.Done)
@@ -752,14 +771,12 @@ func (f Flight) ForInterval() bool {
 func (p *Plan) dispatch(a *acRun, f world.Flight, pf *Flight) string {
 	pf.Fix = 0
 	dep := f.DepMin + pf.DepDelay
-	if p.defects() {
-		p.find(a, dep)
-		if wait := p.gateFix(a, f, pf, dep); wait > 0 {
-			pf.Fix = wait
-			pf.DepDelay += wait
-			pf.ArrDelay += wait
-			dep += wait
-		}
+	p.find(a, dep)
+	if wait := p.gateFix(a, f, pf, dep); wait > 0 {
+		pf.Fix = wait
+		pf.DepDelay += wait
+		pf.ArrDelay += wait
+		dep += wait
 	}
 	p.stood(a, dep)
 	if why := p.dueWhy(a); why != "" {
@@ -1076,7 +1093,12 @@ func (p *Plan) nightWork(carrier, place string, since, dep, days, used int, all 
 		// The minute of the next day.
 		closed[i].Done -= 24 * 60
 	}
-	return check, st.open, closed, st.used
+	if rest = st.open; len(rest) == 0 {
+		// A list with nothing in it is no list: a state that was saved and
+		// read is the state that was saved.
+		rest = nil
+	}
+	return check, rest, closed, st.used
 }
 
 // AircraftDefects is the defects of 1 aircraft of a carrier on the day.
@@ -1106,16 +1128,17 @@ func (p *Plan) Defects(m *world.Manifest, carrier string, now int) []AircraftDef
 	all, _ := p.lines(m)
 	p.mu.RLock()
 	defer p.mu.RUnlock()
+	mine := p.byCarrier.of(all, carrier)
 	night := map[string]NightState{}
-	for lk, n := range p.night {
-		if strings.HasPrefix(lk, carrier+"/") {
+	for _, lk := range mine {
+		if n, ok := p.night[lk]; ok {
 			night[n.Tail] = n
 		}
 	}
 	var out []AircraftDefects
-	for lk := range all {
+	for _, lk := range mine {
 		ms, ok := p.maint[lk]
-		if !ok || len(ms.Defects) == 0 || !strings.HasPrefix(lk, carrier+"/") {
+		if !ok || len(ms.Defects) == 0 {
 			continue
 		}
 		ad := AircraftDefects{Tail: lk[len(carrier)+1:], Open: []Defect{}}
@@ -1150,6 +1173,34 @@ func (p *Plan) Defects(m *world.Manifest, carrier string, now int) []AircraftDef
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Tail < out[j].Tail })
 	return out
+}
+
+// carrierLines is the lines of a schedule by carrier, in order. The world
+// asks for the defects of each carrier each time it works out the
+// scorecards, and a pass over each line of the schedule for each carrier
+// is 8 million steps on the whole sky.
+type carrierLines struct {
+	mu sync.Mutex
+	id uintptr
+	n  int
+	by map[string][]string
+}
+
+// of is the lines of a carrier among the lines all.
+func (c *carrierLines) of(all map[string][]world.Flight, carrier string) []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if id := reflect.ValueOf(all).Pointer(); c.by == nil || c.id != id || c.n != len(all) {
+		c.id, c.n, c.by = id, len(all), map[string][]string{}
+		for lk := range all {
+			code := lk[:strings.Index(lk, "/")]
+			c.by[code] = append(c.by[code], lk)
+		}
+		for code := range c.by {
+			sort.Strings(c.by[code])
+		}
+	}
+	return c.by[carrier]
 }
 
 // DayN is the day of the world that the plan is of: 0 for the first day
@@ -1221,6 +1272,23 @@ func (p *Plan) Found(prev, cur int) []FoundDefect {
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].ID < out[j].ID })
 	return out
+}
+
+// CanFixAt says an airport can fix a defect of a carrier's aircraft at the
+// gate on the plan's day: it is a maintenance station of the carrier, and
+// the part is there.
+func (p *Plan) CanFixAt(m *world.Manifest, carrier, airport string, d Defect) bool {
+	if p == nil {
+		return false
+	}
+	p.lines(m)
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	if !p.station(carrier, airport) {
+		return false
+	}
+	st := standState{place: airport, hub: p.hubs[carrier] == airport, began: p.dayN}
+	return partThere(&d, &st, false)
 }
 
 // LimitOf is the aircraft and the defect whose limit stops a leg, when

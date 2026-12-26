@@ -707,9 +707,13 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 	// interval ends and that the night as planned does not close.
 	needs := p.defectNeeds(all, carrier)
 	need, fix := state[tail], needs[tail]
-	if need.Overdue || fix.Grounded() || (need.Tonight != "" && !fix.Station()) {
+	if need.Overdue || fix.Grounded() || need.Tonight != "" {
 		return Routing{}, nil, false
 	}
+	// forDefect says it comes for the defect, and its check can wait: the
+	// night that closes the defect is then good, also when it does not have
+	// the hours of the check.
+	forDefect := fix.Station() && need.Left >= RouteAhead
 	// The stands of an aircraft from the present, on the day as planned.
 	stands := func(t *Tail) []lineStand {
 		var out []lineStand
@@ -740,7 +744,7 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 		// The other aircraft gives its night away. It must be able to fly
 		// on the next day, when the desk finds it a check.
 		c := state[o.Tail]
-		if o.Tail == tail || o.Type != mine.Type || c.Left < 1 || needs[o.Tail].Left < 1 {
+		if o.Tail == tail || o.Type != mine.Type || c.Left < 1 {
 			continue
 		}
 		theirs := stands(o)
@@ -815,8 +819,7 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 				// The night must also close the defect that the aircraft
 				// came for, when it came for one.
 				fixed = !fix.Station() || (n.Place != "" && p.defectLeft(n.Open) >= RouteAhead)
-				if need.Tonight != "" {
-					// It did not come for its check.
+				if forDefect {
 					night = n.Place
 				}
 			case t.with:
