@@ -56,6 +56,9 @@ type seat struct {
 	model string
 	// seen is the time of the last tape line the wait tool gave out.
 	seen time.Time
+	// exportDir is where the export tool writes a file that a model asks
+	// it to save: skyagent-exports in the working directory when empty.
+	exportDir string
 }
 
 // logCall appends one line to the local record.
@@ -923,6 +926,7 @@ func newServer(s *seat) *mcp.Server {
 			return text(out), nil, nil
 		})
 	addAuditTool(srv, s)
+	addExportTool(srv, s)
 	return srv
 }
 
@@ -987,8 +991,9 @@ func main() {
 	record := flag.String("record", os.Getenv("SKYAGENT_RECORD"), "append every call and its answer to this JSONL file, for the record")
 	modelName := flag.String("model-name", os.Getenv("SKYAGENT_MODEL"), "the name of the model in the seat, for the world's standings")
 	httpAddr := flag.String("http", "", "serve the tools as plain HTTP on this address, in place of MCP over stdio: for a model that has a shell and no MCP. Whoever can reach the address runs the airline")
+	exportDir := flag.String("export-dir", os.Getenv("SKYAGENT_EXPORT_DIR"), "the directory where the export tool writes a file that the model asks it to save; skyagent-exports in the working directory when empty")
 	flag.Parse()
-	s := &seat{world: *world, client: &http.Client{Timeout: 100 * time.Second}, code: strings.ToUpper(os.Getenv("SKYAGENT_CARRIER")), token: os.Getenv("SKYAGENT_TOKEN"), model: *modelName}
+	s := &seat{world: *world, client: &http.Client{Timeout: 100 * time.Second}, code: strings.ToUpper(os.Getenv("SKYAGENT_CARRIER")), token: os.Getenv("SKYAGENT_TOKEN"), model: *modelName, exportDir: *exportDir}
 	if *record != "" {
 		f, err := os.OpenFile(*record, os.O_CREATE|os.O_WRONLY|os.O_APPEND, 0o600)
 		if err != nil {

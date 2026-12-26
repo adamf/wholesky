@@ -20,6 +20,7 @@ lists the decisions still open.
 | `/replay/...`, `/recording/...`, `/recordings.json`, the `recording.json` of a held seat | anyone | none. A run is a public record. The bounds are 20,000 lines per run and 200 runs kept. |
 | `/carrier/XX/audit`, `/audit.json`, the pages `/audit` and `/audit/XX` | anyone | none. The audit names holders and what they changed, as the tape does, and has no token in it. A request gets 1,000 records at the most, from memory. |
 | `GET /audit/check.json` | the operator | `X-Skyd-Secret`. The check reads the audit's whole file. |
+| `GET /carrier/XX/export`, `GET /carrier/XX/export/{set}.{csv,jsonl}` | the seat holder and the holder of each role, for their carrier. The operator, for each carrier. | `X-Seat-Token` with the seat's token or a role's token, or `X-Skyd-Secret`. An export reads each flight of the carrier, so it is not for a stranger. The airline's page sends the token in a header and never in an address. |
 | `POST /federation/world` (another world joining) | anyone | The world vets the hello. It accepts only a public URL and switch address, and applies size caps. It allows 1 attempt per address per 10 s. It limits joins to 16 worlds and 4000 foreign carriers, and refuses address collisions. See the decisions below. |
 | `/federation/register`, `/federation/token`, `/federation/state/{peer}`, `/federation/recording/{id}`, `POST /shard/*` | the machines of this world | `X-Skyd-Secret` = `SKYD_LINK_SECRET`, compared in constant time. Any other request gets 403. |
 | `POST /eye/time`, `POST /fleet/node/XX/link` | the operator | the same secret. The operator enters it once on the page, and the browser keeps it. |
@@ -182,6 +183,35 @@ what the audit holds against, and what it does not.
 - **The cost of a check.** The check reads the whole file, so it needs
   the operator's key. `skycheck -audit` checks a copy of the file with no
   world.
+
+## The export (December 2026)
+
+A carrier's day leaves the world as files
+([run-a-carrier.md](run-a-carrier.md#the-day-as-data)). This section
+says what that adds to the threat model.
+
+- **Who reads it.** The holder of a carrier's seat, the holder of a role
+  of it, and the operator. A role of 1 department reads the whole
+  export: a role limits what a holder changes, and not what it reads.
+- **Why it needs a token.** Each fact of the export can be read on a
+  public route. The export gives them all in 1 request, and that request
+  reads each flight of the carrier. A carrier of 2,330 flights takes
+  0.1 s. The token keeps that work for the carrier's holders.
+- **The token is in a header.** The airline's page fetches a file with
+  `X-Seat-Token` and saves it. The world also takes a token as `?token=`
+  on each route, as it did before. A token in an address can stay in a
+  log or in a history, so the pages and the tools do not use that form.
+- **Memory.** The world keeps each carrier's tables of the closed days
+  that `-keep-days` names: 0.7 MB for a carrier of 2,330 flights and a
+  day. A number below 0 keeps none.
+- **A file that a model names.** The `export` tool writes a file on the
+  machine of the tools when a model asks. The model gives a name with no
+  directory. The tool refuses a path, and writes in the directory of
+  `-export-dir` with mode `0600`. A model that reads hostile text cannot
+  use the tool to write over another file of that machine.
+- **The tools over HTTP.** `skyagent -http` serves the exports of its
+  seat to each program that reaches its address, as it serves the
+  tools. Keep the address on loopback.
 
 ## A finding of December 2026
 

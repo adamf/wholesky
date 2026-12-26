@@ -99,6 +99,13 @@ func (s *Sim) closeDay() {
 		rows = append(rows, airline.CarrierInfo{Code: code, Score: w.scoreAt(code, pos)})
 	}
 	airline.RankAgainstTheWorld(rows)
+	// The day's tables are kept for the export while the plan still has
+	// the day (export.go).
+	closed := make(map[string]airline.Scorecard, len(rows))
+	for _, row := range rows {
+		closed[row.Code] = row.Score
+	}
+	s.keepExports(int64(day), closed)
 	for _, row := range rows {
 		code, sc := row.Code, row.Score
 		d := growth.Day{Day: day, Revenue: sc.Revenue, Cost: sc.Cost, Flown: sc.Flown, Passengers: sc.Passengers, Seats: sc.Seats,

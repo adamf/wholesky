@@ -485,8 +485,10 @@ type Sim struct {
 	Airline    *airline.Registry
 	airlineSrv *airline.Server
 	lobby      *lobbyCache
-	// keep is Options.KeepDays: see keepDays, in audit.go.
+	// keep is Options.KeepDays: see keepDays, in audit.go. exports is the
+	// tables of the closed days that the world keeps (export.go).
 	keep        int
+	exports     exportStore
 	scoreMu     sync.Mutex
 	scoreCache  map[string]airline.Scorecard
 	scoreAt     time.Time

@@ -1463,6 +1463,21 @@ func (c *lobbyCache) Growth(code, from, to, aircraft string, daily int) (any, er
 	return nil, fmt.Errorf("this world keeps no economy")
 }
 
+// Export and ExportDays pass the export of a carrier's day through.
+func (c *lobbyCache) Export(code, set string, day int64) (*airline.Table, error) {
+	if e, ok := c.inner.(airline.Exporter); ok {
+		return e.Export(code, set, day)
+	}
+	return nil, fmt.Errorf("this world has no export")
+}
+
+func (c *lobbyCache) ExportDays(code string) (airline.ExportDays, bool) {
+	if e, ok := c.inner.(airline.Exporter); ok {
+		return e.ExportDays(code)
+	}
+	return airline.ExportDays{}, false
+}
+
 // Policy passes on what a lever's policy is now, for the audit.
 func (c *lobbyCache) Policy(code string, a airline.Action) (string, bool) {
 	if p, ok := c.inner.(airline.Policies); ok {

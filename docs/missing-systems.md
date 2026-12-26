@@ -427,7 +427,10 @@ order they should be done:
 5. **Identity.** Anyone can take any free carrier. The token is the only
    protection. There are no accounts and no season. Each carrier has a
    book that keeps its cash and its days, and the book belongs to the
-   carrier and not to the person in the seat.
+   carrier and not to the person in the seat. A seat's holder can give
+   departments to another holder as a role, and the audit keeps who
+   changed what ([run-a-carrier.md](run-a-carrier.md#the-audit)). The
+   world does not check who a holder is.
 6. **The scorecard's shape.** Fuel, aircraft, maintenance, airports,
    navigation, handling and selling now come from public data. See
    [business.md](business.md). Crew cost without a roster and the delay

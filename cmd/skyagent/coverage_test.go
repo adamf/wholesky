@@ -167,6 +167,8 @@ var toolFor = map[string]string{
 	"POST /carrier/{carrier}/note":          "note",
 	"GET /carrier/{carrier}/tape":           "tape",
 	"GET /carrier/{carrier}/audit":          "audit",
+	"GET /carrier/{carrier}/export":         "export",
+	"GET /carrier/{carrier}/export/{file}":  "export",
 	"GET /audit.json":                       "audit",
 	"GET /audit/check.json":                 "- the operator's: the check of the audit's chain reads its whole file, and needs the world's key",
 	"GET /audit":                            "- a page",

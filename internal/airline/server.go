@@ -609,6 +609,7 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /replay/{id}", s.replayPage)
 	s.operationsRoutes(mux)
 	s.auditRoutes(mux)
+	s.exportRoutes(mux)
 }
 
 // RecordScores samples every held seat's scorecard into its recording,

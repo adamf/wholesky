@@ -854,6 +854,8 @@ GET  /carrier/{XX}/tape                  the recent events
 GET  /carrier/{XX}/audit?department=&holder=&kind=&act=&from=&to=&limit=   each change that a holder or the autopilot made: who, when, the value before and after, the result or the refusal
 GET  /audit.json?carrier=&...            the same for each carrier that the machine runs
 GET  /audit/check.json                   the check of the audit's chain       X-Skyd-Secret
+GET  /carrier/{XX}/export                the sets of the day as data, and the days that the world has          X-Seat-Token
+GET  /carrier/{XX}/export/{set}.{csv|jsonl}?day=   the flights as the on-time record has them, the scorecard, its cost lines, the bookings, the decisions or the audit   X-Seat-Token
 POST /carrier/{XX}/note                  {"text"}: a note for the run's record            X-Seat-Token
 GET  /dayplan.json                       the weather and the regulations
 GET  /carrier/{XX}/crew                  the roster, the agreements, the pilots nearest a limit
@@ -886,7 +888,7 @@ GET  /carrier/{XX}/recording.json        the run of the seat so far, as a record
 `economy`, `turnaround`, `finance`, `growth`, `noc`, `aircraft`, `flow`, `project`,
 `inject`, `reaccommodation`, `reaccommodate`, `pack`,
 `claim`, `unclaim`, `register_node`, `give_role`, `take_back_role`,
-`take_role`, `audit` and `release_seat`. `wait` returns when a decision is open, so a model
+`take_role`, `audit`, `export` and `release_seat`. `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures. The
 descriptions of `act` and `set_department` are made from the world's
 own lists of levers and departments. A test fails when a route of the
@@ -1120,6 +1122,159 @@ machine, of the carriers that the machine runs, and the audit of a
 region is in memory only. `/carrier/{XX}/audit` is forwarded to the
 machine that runs the carrier, and `/audit.json` answers for the machine
 that is asked. The file has no bound of its own.
+
+## The day as data
+
+A carrier's day leaves the world in forms that other tools read. The
+export has 6 sets, each as CSV and as JSON lines, for 1 carrier and 1
+day:
+
+```
+GET /carrier/{XX}/export                          the sets, the forms and the days that the world has
+GET /carrier/{XX}/export/{set}.{csv|jsonl}?day=   1 set of 1 day
+```
+
+| Set | Rows |
+| --- | --- |
+| `flights` | Each flight of the day, in the 109 columns of the on-time record of the US Bureau of Transportation Statistics. |
+| `scorecard` | 1 row: the scorecard's counts, and its money in cents. `fares_cents` is the fares of the flights that left or were cancelled, and `other_revenue_cents` the rest of the revenue. |
+| `costs` | 1 row for each cost line of the scorecard, in cents. They sum to `cost_cents`. |
+| `bookings` | For each flight 1 row `by` `flight`, with its passengers, its seats and its fares in cents. Then 1 row for each class with its passengers, and 1 row for each brand with its passengers and the leg's part of their fares. |
+| `decisions` | Each decision that a holder answered or that took its default: department, title, options, default, the option chosen, by whom and when. |
+| `audit` | Each record of [the audit](#the-audit) of the carrier and the day, with the 2 hashes. |
+
+Both requests need the token of the carrier's seat or of a role of it,
+in `X-Seat-Token`. The operator's key, in `X-Skyd-Secret`, has the
+export of each carrier. The airline's page has a button for each set
+and form under *The day as data*: it sends the token in a header and
+saves the file. The tool is `export`. It gives a model the address, the
+columns, the count of rows and the first rows, and writes the whole
+file under a name that the model gives, in the directory that
+`skyagent -export-dir` names. A model with a shell reads the file from
+the tools' own address: `skyagent -http` serves
+`/export/<carrier>/<set>.<csv|jsonl>`. In a file the column `day`
+counts from 0, and the tools count the world's days from 1.
+
+`day` is a day of the world, from 0 as `/world.json` counts. With no
+`day` the export is of the day that the world flies, as it stands at
+that minute: a flight that has not left has no time of the day. A day that
+has closed stays exportable. When a day closes, the world makes each
+carrier's tables with the day's last scorecard, before it builds the
+plan of the next day, and keeps them as compressed JSON lines. It keeps
+the closed days that `-keep-days` names, 2 when not given, and none
+with a number below 0. The decisions and the audit of a closed day come
+from the audit's records, which the world keeps for the same days. A
+day that the world has let go of answers 404.
+
+Measured on the recorded US day of 26 November, with United alone and
+its 2,330 flights filled to 85 per cent
+(`TestWhatAnExportTakesOnAWorld`):
+
+| Set | Rows | CSV | JSON lines | Kept for a closed day |
+| --- | --- | --- | --- | --- |
+| `flights` | 2,330 | 564 kB | 5.2 MB | 358 kB |
+| `bookings` | 32,380 | 1.9 MB | 6.7 MB | 338 kB |
+| `scorecard` | 1 | 653 bytes | 738 bytes | 456 bytes |
+| `costs` | 15 | 585 bytes | 1.2 kB | 332 bytes |
+
+The 4 sets as CSV are 2.5 MB, and the world makes and writes them in
+0.1 s: 2 runs took 0.08 s and 0.13 s. As JSON lines they are 11.9 MB. The closed day of United takes
+0.7 MB of memory, which is 300 bytes for a flight, and the world makes
+it in 0.3 s at midnight, while the clock is held. The world makes the
+carriers' tables side by side. By those figures the 2 closed days of
+that world's 5 carriers, 14,733 flights, take 9 MB. Nobody has measured
+a larger world. The audit's records are counted apart: see
+[the audit](#the-audit).
+
+For a day in progress `score` is the carrier's own score, as its page
+has it. For a closed day it is the score against the world, as the
+carrier's book keeps it. The class rows of `bookings` are the
+passengers who hold a seat in the carrier's own inventory, and the
+brand rows are what the flight's booking window sold. The world keeps
+the fares of a leg and not of a class, so a class row has no fares.
+
+### The flights as the on-time record has them
+
+The names and the order of the 109 columns are those of "Reporting
+Carrier On-Time Performance (1987-present)". They were read on
+transtats.bts.gov/Fields.asp?gnoyr_VQ=FGJ, which also says what each
+column is, and in the first line of the record's file for November
+2025. The world's file has no comma after the last column.
+
+| Columns | What the world gives |
+| --- | --- |
+| `Year`, `Quarter`, `Month`, `DayofMonth`, `DayOfWeek`, `FlightDate` | The date of the scheduled departure at the origin, in the origin's time. The world's day is a day of UTC, so a flight that leaves Los Angeles at 02:00 UTC has the date before. Monday is 1. |
+| `Reporting_Airline`, `IATA_CODE_Reporting_Airline` | The carrier's code. A flight that a regional carrier flies for the carrier has the carrier's own code and number. |
+| `Tail_Number` | The aircraft that flies the flight, after any swap. |
+| `Flight_Number_Reporting_Airline` | The number with no zeros before it. |
+| `Origin`, `Dest`, `OriginCityName`, `DestCityName` | The airports' codes, and each city's name with no state. |
+| `CRSDepTime`, `CRSArrTime`, `DepTime`, `ArrTime` | The scheduled time at the gate and the time on the day, in the local time of the airport, as HHMM. |
+| `DepDelay`, `DepDelayMinutes`, `DepDel15`, `DepartureDelayGroups` and the 4 of the arrival | The delay in minutes. No flight of the world leaves before its time, so a delay is 0 or more. |
+| `DepTimeBlk`, `ArrTimeBlk` | The hour of the scheduled time, as `2000-2059`. |
+| `TaxiOut`, `WheelsOff`, `WheelsOn`, `TaxiIn` | The world's taxi times of the day. The wheels are off that long after the gate, and on that long before it. |
+| `Cancelled`, `CancellationCode` | 1 and the code for a cancelled flight: A the carrier, B weather, C the National Aviation System. |
+| `Diverted`, `DivAirportLandings`, `Div1Airport`, `DivDistance` | For a flight that lands at another airport: 1, 1, that airport, and the miles from it to the flight's own. Such a flight has no arrival columns, as in the record. |
+| `CRSElapsedTime`, `ActualElapsedTime`, `AirTime` | Minutes from gate to gate by the schedule and on the day, and the minutes between the 2 taxi times. |
+| `Flights`, `Distance`, `DistanceGroup` | 1, the great circle in miles, and its interval of 250 miles, from 1. |
+| `CarrierDelay`, `WeatherDelay`, `NASDelay`, `SecurityDelay`, `LateAircraftDelay` | The causes of a flight that is at its gate 15 minutes late or more. They sum to `ArrDelay`. |
+
+A flight that has not left has only the scheduled columns. A flight in
+the air has no arrival columns. The world leaves 60 columns empty in
+each row, because it does not have the fact:
+
+- the 15 identifiers and names that the US Department of Transportation
+  gives a carrier, an airport, a city market and a state:
+  `DOT_ID_Reporting_Airline`, and for the origin and the destination
+  `AirportID`, `AirportSeqID`, `CityMarketID`, `State`, `StateFips`,
+  `StateName` and `Wac`
+- the 3 columns of a return to the gate: `FirstDepTime`,
+  `TotalAddGTime` and `LongestAddGTime`
+- what a diverted flight did after it landed: `DivReachedDest`,
+  `DivActualElapsedTime`, `DivArrDelay`, the 7 other columns of
+  `Div1`, and the 32 columns of `Div2` to `Div5`
+
+These rules are the record's. 14 CFR 234.4 was read at
+law.cornell.edu/cfr/text/14/234.4.
+
+- Paragraph (h) has the codes of a cancellation: A for the air carrier,
+  B for extreme weather, C for the National Aviation System and D for
+  security. The world has no cancellation for security.
+- Paragraph (i) has the 5 causes of a delay. The air carrier's are
+  circumstances within its control. The National Aviation System's are
+  weather that is not extreme, airport operations, heavy traffic volume
+  and air traffic control. A late arriving aircraft is the late
+  aircraft of the flight before.
+- Paragraph (j) has a carrier code a delay only when the arrival delay
+  is 15 minutes or more.
+
+These rules are the world's own. No page was read for them.
+
+- The causes of a flight are the parts of its delay in the day's plan,
+  made to sum to the arrival delay in proportion. The carrier's cause
+  is the flight's own delay and its wait for a crew. The National
+  Aviation System's is a slot or a program of flow management, the
+  queue for the runway, de-icing, a night rule, the wait for a gate and
+  a route around an airspace. The late aircraft's is the part that the
+  inbound aircraft brought. A delay with no part named is the
+  carrier's.
+- The world's weather delays a flight through a regulation, a runway's
+  rate or de-icing. So `WeatherDelay` is 0 for each flight that the
+  world delays itself, and `SecurityDelay` is 0.
+- A flight of a recorded day that the world flew with the record's own
+  delays has the record's own 5 causes.
+- Paragraph (j) also has a carrier report a cause only from 5 minutes.
+  The world gives each cause, also one of 1 minute.
+- `DepartureDelayGroups` and `ArrivalDelayGroups` are the delay divided
+  by 15 and rounded down, from -2 to 12. The page says that the
+  intervals are of 15 minutes, from under -15 to over 180.
+- A time block is the hour of the scheduled time. The page says that
+  the blocks are hourly. The record can have another block for the
+  hours before 06:00.
+- `DistanceGroup` has no last interval. The page says that the
+  intervals are of 250 miles.
+- `DayOfWeek` counts from Monday. The page does not say which day is 1.
+  The date and the day of the week in the first row of the record's
+  file agree with Monday as 1.
 
 ## Sources of difficulty
 

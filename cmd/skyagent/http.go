@@ -27,6 +27,7 @@ import (
 //
 //	GET  /tools         each tool, what it does and what it takes
 //	POST /call/<tool>   the arguments as JSON; the answer is the tool's text
+//	GET  /export/<carrier>/<set>.<csv|jsonl>   a set of the carrier's day, as the export tool describes it
 //
 // The seat's token stays in this process, as it does over MCP. Whoever
 // can reach the address runs the airline, so it is a loopback address
@@ -80,7 +81,7 @@ func toolsOverHTTP(ctx context.Context, s *seat) (http.Handler, func(), error) {
 	}
 	mux := http.NewServeMux()
 	mux.HandleFunc("GET /{$}", func(w http.ResponseWriter, r *http.Request) {
-		say(w, 200, "The tools of a seat in a wholesky world.\n\n  GET  /tools         each tool, what it does and what it takes\n  POST /call/<tool>   the arguments as JSON; the answer is the tool's text\n\n  curl -s "+"http://"+r.Host+"/tools\n  curl -s -X POST http://"+r.Host+"/call/world -d '{}'\n\nThe tools: "+strings.Join(names, ", "))
+		say(w, 200, "The tools of a seat in a wholesky world.\n\n  GET  /tools         each tool, what it does and what it takes\n  POST /call/<tool>   the arguments as JSON; the answer is the tool's text\n  GET  /export/<carrier>/<set>.<csv|jsonl>?world_day=N   a set of the carrier's day as a file: see the export tool\n\n  curl -s "+"http://"+r.Host+"/tools\n  curl -s -X POST http://"+r.Host+"/call/world -d '{}'\n\nThe tools: "+strings.Join(names, ", "))
 	})
 	mux.HandleFunc("GET /tools", func(w http.ResponseWriter, r *http.Request) {
 		var b strings.Builder
@@ -124,6 +125,8 @@ func toolsOverHTTP(ctx context.Context, s *seat) (http.Handler, func(), error) {
 		}
 		say(w, 200, strings.Join(parts, "\n"))
 	})
+	// A seat's exports, for a model that reads a file with its shell.
+	mux.HandleFunc("GET /export/{carrier}/{file}", exportOverHTTP(s))
 	return mux, func() { sess.Close(); cancel() }, nil
 }
 

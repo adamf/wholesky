@@ -127,6 +127,9 @@ const opsHTML = `<!doctype html><meta charset="utf-8"><title>{{CARRIER}}: the ai
 <div class="row" style="margin-bottom:8px"><button class="biz" data-v="economy">fuel and fleet</button> <button class="biz" data-v="finance">cash and orders</button> <span class="muted">the turnaround before:</span> <input id="tflight" placeholder="flight" style="width:84px"> <input id="tboard" placeholder="from" style="width:64px"> <button class="biz" data-v="turn">read it</button> <span class="muted">a new service:</span> <input id="gfrom" placeholder="from" style="width:64px"> <input id="gto" placeholder="to" style="width:64px"> <input id="gtype" placeholder="type: 320" style="width:84px" title="the aircraft type, as the lessors' offers in fuel and fleet name it: 320, 321, 738, 77W, AT7"> <input id="gdaily" type="number" min="1" value="1" style="width:56px" title="round trips a day"> <button class="biz" data-v="growth">project it</button> <span class="muted">crew member:</span> <input id="crewid" placeholder="employee number" style="width:130px"> <button class="biz" data-v="crew">read the record</button></div>
 <div id="bizout" class="muted" style="font-size:11px">Each view is shown as the world gives it. Fuel and fleet is in US dollars. Cash and orders and a new service are in US cents: 755171 is $7,551.71.</div>
 <div class="row" style="margin-top:10px"><input id="notetext" placeholder="a note for the run's record: why you did what you did" style="flex:1;min-width:240px"> <button id="notego">add the note</button> <span id="noteres" class="muted"></span></div></section>
+<section class="wide"><h2>The day as data <span class="n muted">for a spreadsheet or a program of your own</span></h2>
+<div class="row"><select id="expday"></select> <span id="expsets" class="row"></span></div>
+<div id="expout" class="muted" style="font-size:11px;margin-top:6px">The flights as the on-time record of the US Bureau of Transportation Statistics has them, the scorecard and its cost lines, the bookings by class and brand, the decisions and the audit, each as CSV and as JSON lines.</div></section>
 ` + passengersHTML + `<section class="wide"><h2>Tape <span class="n muted">what happened, newest first</span></h2><div id="tape"></div></section>
 </main>
 <script>` + ui.HeldJS + `
@@ -231,7 +234,28 @@ async function load(){
   document.querySelectorAll("p.heldby").forEach(p=>{ const h=((seat&&seat.holds)||{})[p.dataset.key]; p.hidden=!h; p.innerHTML=h?"<b>held by</b>"+esc(h)+(has(p.dataset.key)?", which is you":""):""; });
   const from=(seat&&seat.ask_from)||{};
   document.querySelectorAll("p.askfrom").forEach(p=>{ const k=p.dataset.key, i=p.querySelector("input"); p.hidden=!manual[k]; i.disabled=!has(k); if(document.activeElement!==i) i.value=from[k]==null?0:from[k]; });
-  flights();
+  flights(); exportsLoad();
+}
+/* The day as data. The export needs the token of the seat or of a role, so
+   the page asks for a file with the token in a header and saves what comes.
+   The token is in no address. */
+let expDays="";
+async function exportsLoad(){
+  if(!me.mine){ expDays=""; $("#expday").innerHTML=""; $("#expsets").innerHTML="<span class='muted'>Take the seat, or a role of it, to export the day: the export needs its token.</span>"; return; }
+  let d; try{ const r=await fetch("/carrier/"+CODE+"/export",{headers:{"X-Seat-Token":token}}); if(!r.ok) return; d=await r.json(); }catch(e){ return; }
+  const days=[d.days.day].concat(d.days.closed||[]); if(JSON.stringify(days)===expDays) return; expDays=JSON.stringify(days);
+  const was=$("#expday").value;
+  $("#expday").innerHTML=days.map((x,i)=>"<option value='"+x+"'>day "+x+(i?", closed":", as it stands now")+"</option>").join("");
+  if(days.map(String).includes(was)) $("#expday").value=was;
+  $("#expsets").innerHTML=d.sets.map(s=>"<span title='"+esc(s.about)+"'>"+esc(s.name)+" <button class='exp' data-f='"+esc(s.name)+".csv'>csv</button> <button class='exp' data-f='"+esc(s.name)+".jsonl'>jsonl</button></span>").join("")+"<span class='muted'>The world keeps "+d.days.kept_days+" closed days, and those of "+CODE+" take "+Math.round((d.days.kept_bytes||0)/1024)+" kB. Days count from 0.</span>";
+  document.querySelectorAll("button.exp").forEach(b=>b.onclick=()=>exportGet(b.dataset.f));
+}
+async function exportGet(file){
+  const day=$("#expday").value, path="/carrier/"+CODE+"/export/"+file+"?day="+encodeURIComponent(day), out=$("#expout");
+  let r; try{ r=await fetch(path,{headers:{"X-Seat-Token":token}}); }catch(e){ out.textContent="the world did not answer"; return; }
+  if(!r.ok){ let d={}; try{ d=await r.json(); }catch(e){} out.textContent=d.error||("the world answered "+r.status); return; }
+  const blob=await r.blob(), a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=CODE+"-day"+day+"-"+file; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 10000);
+  out.textContent=r.headers.get("X-Export-Rows")+" rows of "+file+" of day "+day+", "+blob.size.toLocaleString()+" bytes. For a program, with the seat's token in a header: curl -H \"X-Seat-Token: $TOKEN\" "+location.origin+path;
 }
 // tree draws any answer of the world: an object as names and values, a
 // list of objects as a table. The business views have many shapes, and
