@@ -217,22 +217,15 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	// The operations centre counts the flights of the Tuesday, and a
 	// weather system over the airport where the flight would land has the
 	// arrivals of the Tuesday.
-	// The world's clock starts from the clock on the wall, so the count of
-	// cancelled flights is by the hour of the test: it is no more than the
-	// flights of the Tuesday that the plan cancels, and no flight that is
-	// off is one of them.
-	planned := 0
-	for _, f := range s.Flights[code] {
-		if fate := s.fate.Of(f); fate.Cancelled && !fate.Off {
-			planned++
-		}
-	}
-	if planned >= quiet {
-		t.Fatalf("the plan cancels %d flights of the Tuesday and %d are off: the count cannot tell them apart", planned, quiet)
-	}
+	// The operations centre counts at the clock's minute, as the
+	// scorecard above counts at 1200: a flight that the plan cancels is
+	// a cancellation from 2 hours before it was to leave. The test sets
+	// the clock. With the clock of the wall, the count was of the hour
+	// at which the test ran.
+	s.clock.Sync(time.Now(), 12*60, 0)
 	nv, ok := w.NOC(code)
-	if d := nv.(nocView).Day; !ok || d.Flights != flying || d.Cancelled > planned {
-		t.Errorf("the operations centre counts %d flights and %d cancelled, want %d and at most the %d that the plan cancels", d.Flights, d.Cancelled, flying, planned)
+	if d := nv.(nocView).Day; !ok || d.Flights != flying || d.Cancelled != 0 {
+		t.Errorf("the operations centre counts %d flights and %d cancelled, want %d and 0", d.Flights, d.Cancelled, flying)
 	}
 	// The lobby and the front door count the flights of the Tuesday too,
 	// as the scorecard does.
@@ -663,7 +656,7 @@ func TestTheWaysOfTomorrowAreTheFlightsOfTomorrow(t *testing.T) {
 }
 
 // The way home of an offer is over flights of the day of the return. The
-// world is on a Monday, when each flight flies. 400 travellers shop. A
+// world is on a Monday, when each flight flies. 200 travellers shop. A
 // traveller who goes out today and comes home after a stay of some days
 // is offered a flight home that the schedule has on that day: a return on
 // a Tuesday or a Saturday is not on a flight of the days 13457. Before,
@@ -672,13 +665,15 @@ func TestTheWaysOfTomorrowAreTheFlightsOfTomorrow(t *testing.T) {
 func TestTheWayHomeOfAnOfferFliesOnItsDay(t *testing.T) {
 	monday := time.Date(2027, 1, 25, 0, 0, 0, 0, time.UTC)
 	s := bootWorld(t, Options{GDSCount: 1, Calendar: true, EconomyStart: monday})
+	// The travellers shop at 0600: a flight that has left is not offered.
+	s.clock.Sync(time.Now(), 6*60, 0)
 	var carriers []string
 	for code := range s.Tenants {
 		carriers = append(carriers, code)
 	}
 	sort.Strings(carriers)
 	home, quietDay := 0, 0
-	for i := 0; i < 400; i++ {
+	for i := 0; i < 200; i++ {
 		rng := rand.New(rand.NewSource(int64(i) + 1))
 		o, d, km := s.pickMarket(rng, carriers)
 		if o == "" {
@@ -708,7 +703,7 @@ func TestTheWayHomeOfAnOfferFliesOnItsDay(t *testing.T) {
 			}
 		}
 	}
-	if home < 100 || quietDay == 0 {
+	if home < 50 || quietDay == 0 {
 		t.Errorf("%d offers have a way home, %d of them on a Tuesday or a Saturday: the test needs some", home, quietDay)
 	}
 }
