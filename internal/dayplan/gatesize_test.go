@@ -236,7 +236,17 @@ func TestASeatSendsAnArrivalToARemoteStandAtOnce(t *testing.T) {
 	if _, _, sum := p.Picture(); sum.GateWaits != 1 || sum.GateWaitMin != 20 {
 		t.Errorf("1 flight waits 20 minutes for a gate: %+v", sum)
 	}
+	// The plan still lists both: UA31 is at a remote stand.
+	if w := p.GateWaiters(); len(w) != 2 || w[0].Number != "0031" || w[1].Number != "0041" {
+		t.Errorf("the plan lists UA31 and UA41 after the choice: %v", w)
+	}
 	unchanged(t, p, m, -1)
+	// The line of N3 worked again has the bus in the delay of UA31.
+	p.Replan(m, "UA", "N3", -1)
+	p.Surface(m, -1)
+	if a, b := fates(p, m)["31"], fates(p, m)["32"]; a.ArrDelay != 15 || a.Bus != 15 || b.DepDelay != 15 {
+		t.Errorf("after the line is worked again UA31 is 15 minutes late and UA32 leaves 15 minutes late: %+v, %+v", a, b)
+	}
 	// At 1145 UA31 is at its stand, and keeps it.
 	unchanged(t, p, m, 705)
 	// A plan that is saved and put back has the choice and the stand.

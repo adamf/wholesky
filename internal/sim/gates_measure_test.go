@@ -2,6 +2,7 @@ package sim
 
 import (
 	"encoding/json"
+	"fmt"
 	"os"
 	"sort"
 	"testing"
@@ -18,12 +19,14 @@ import (
 // the rosters.
 //
 // Each day is built 2 times: with the airports and with none. The days
-// are a day with no weather, the day as the world draws it, and a day
-// with snow over the busiest airport from 1400 for 4 hours that leaves 60
-// per cent of its rate. The systems that the world draws say no kind, and
-// only the snow that is added puts de-icing in force. The
-// plan of a recorded day has no weather of its own: the snow is added to
-// it, as a seat adds weather to a day. The figures are in docs/noc.md.
+// are a day with no weather, the day as the world draws it in the autumn
+// and in the winter, and a day with snow over the busiest airport from
+// 1400 for 4 hours that leaves 60 per cent of its rate. A system that the
+// world draws says no kind, and brings snow to the airports under it that
+// are cold enough on the day. The plan of a recorded day has no weather of
+// its own, and no drawn system: the record's delays have the de-icing of
+// that day. The snow is added to it, as a seat adds weather to a day. The
+// figures are in docs/noc.md.
 func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 	path := os.Getenv("WHOLESKY_WORLD")
 	if path == "" {
@@ -61,6 +64,17 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 		{"the day as drawn", autumn, dayplan.Options{}},
 		{"snow over " + busiest.IATA, autumn, dayplan.Options{Weather: snow}},
 	}
+	if m.Replay == nil {
+		// 2 days of winter. On 24 January 2027 the world draws 2 warm
+		// systems, and on 22 January a cold one over Amsterdam.
+		for _, d := range []int{24, 22} {
+			days = append(days, struct {
+				name string
+				day  time.Time
+				opts dayplan.Options
+			}{fmt.Sprintf("the day as drawn on %d January", d), time.Date(2027, 1, d, 0, 0, 0, 0, time.UTC), dayplan.Options{}})
+		}
+	}
 	for _, d := range days {
 		for _, off := range []bool{true, false} {
 			opts := d.opts
@@ -75,6 +89,8 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 			}
 			took := time.Since(started)
 			var n, dep15, arr15, cancelled, depMin, arrMin, waits, waitMin, longest, remote, iced, iceMin, twice, longestIce int
+			var wideWaits, wideWaitMin, icings int
+			var iceCost int64
 			gateAt, iceAt := map[string]int{}, map[string]int{}
 			for _, f := range m.Flights {
 				pf := p.Of(f)
@@ -96,7 +112,13 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 					waitMin += pf.GateWait
 					longest = max(longest, pf.GateWait)
 					gateAt[f.Carrier+" at "+f.To] += pf.GateWait
+					if dayplan.GateSizeOf(f.Equipment, f.Seats) == dayplan.GateWide {
+						wideWaits++
+						wideWaitMin += pf.GateWait
+					}
 				}
+				icings += pf.DeIced
+				iceCost += deIceCost(f, pf)
 				if pf.Remote {
 					remote++
 				}
@@ -125,6 +147,7 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 			}
 			t.Logf("    %d arrivals wait %d minutes for a gate, the longest %d, and %d go to a remote stand; %d departures are de-iced in %d minutes, the longest %d, and %d of them more than 1 time; the day's count: %+v",
 				waits, waitMin, longest, remote, iced, iceMin, longestIce, twice, sum)
+			t.Logf("    of the arrivals that wait, %d are of wide-body aircraft, and wait %d minutes; the departures are de-iced %d times for $%d", wideWaits, wideWaitMin, icings, iceCost/100)
 			if sum.GateWaits != waits || sum.GateWaitMin != waitMin || sum.DeIced != iced || sum.DeIceMin != iceMin {
 				t.Errorf("the day's count is not the count of the flights: %+v", sum)
 			}
@@ -135,7 +158,7 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 						snows++
 					}
 				}
-				t.Logf("    %s from %d to %d, %.2f of the rate, over %d airports: de-icing at %d of them", c.Name, c.Start, c.End, c.Factor, len(c.Airports), snows)
+				t.Logf("    %s from %d to %d, %.2f of the rate, over %d airports: de-icing at %d of them; drawn %v, with air of %+.1f degrees from the mean of the month", c.Name, c.Start, c.End, c.Factor, len(c.Airports), snows, c.Drawn, c.Air)
 			}
 			top := func(by map[string]int, what string) {
 				var keys []string
@@ -181,7 +204,7 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 		gates int
 	}
 	var rows []row
-	total, groups, ones := 0, 0, 0
+	total, groups, ones, wideGates, wideGroups := 0, 0, 0, 0, 0
 	seen := map[string]bool{}
 	for _, f := range m.Flights {
 		who := f.Carrier + " at " + f.To
@@ -193,6 +216,10 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 			rows = append(rows, row{who, n})
 			total += n
 			groups++
+			if _, wide := p.GatesBySize(f.Carrier, f.To); wide > 0 {
+				wideGates += wide
+				wideGroups++
+			}
 			if n == 2 {
 				ones++
 			}
@@ -204,7 +231,7 @@ func TestWhatTheGatesAndTheDeIcingCostADayOnAWorld(t *testing.T) {
 		}
 		return rows[i].who < rows[j].who
 	})
-	t.Logf("the schedule gives %d gates to %d carriers at airports; %d of those have 2 gates, for 1 aircraft at a time", total, groups, ones)
+	t.Logf("the schedule gives %d gates to %d carriers at airports; %d of those have 2 gates, for 1 aircraft at a time; %d of the gates are wide-body gates, of %d carriers at airports", total, groups, ones, wideGates, wideGroups)
 	for _, r := range rows[:min(8, len(rows))] {
 		t.Logf("    %s: %d gates", r.who, r.gates)
 	}

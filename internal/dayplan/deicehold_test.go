@@ -152,11 +152,13 @@ func TestACarrierHoldsItsDeparturesAtTheGateBeforeADeIcing(t *testing.T) {
 	p.SetDeIceHold("UA", true)
 	p.Surface(m, -1)
 	check(p, held, "with the hold again")
-	// A policy that is set to what it is does not have the airports worked
-	// again.
+	// A policy that is set to what it is changes no flight.
 	p.SetDeIceHold("UA", true)
-	if changed := p.Surface(m, -1); changed != nil {
+	if changed := p.Surface(m, -1); len(changed) != 0 {
 		t.Errorf("the same policy changed %v", changed)
+	}
+	if off := BuildWith(m, testDay, calm, Options{Weather: snow(600, 900, 0.1), DeIceHold: map[string]bool{"UA": false}}); off.DeIceHold("UA") {
+		t.Errorf("a carrier that the options say does not hold has the policy")
 	}
 	// A new day of the plan has the policy.
 	p.Rebuild(m, calm)

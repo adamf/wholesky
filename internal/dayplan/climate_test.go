@@ -133,7 +133,8 @@ func TestADrawnSystemBringsSnowByTheClimate(t *testing.T) {
 		case "WARM":
 			return 1.1 - air, true
 		}
-		return 0, false
+		// An airport with no temperature has none, whatever the number.
+		return -50, false
 	}
 	first := BuildWith(snowWorld(), testDay, calm, Options{Climate: climate})
 	if len(first.Weather) != 1 {
@@ -261,8 +262,18 @@ func TestASystemThatIsAddedBringsTheKindThatItSays(t *testing.T) {
 		if a, b := got["301"], got["302"]; a.DeIce != c.cold || b.DeIce != c.warm {
 			t.Errorf("a system that says %s: %d minutes at COLD and %d at WARM, want %d and %d", c.name, a.DeIce, b.DeIce, c.cold, c.warm)
 		}
-		if cells, _, _ := p.Picture(); len(cells) != 1 || cells[0].Drawn || cells[0].Air != 0 || !reflect.DeepEqual(cells[0].Snow, c.cell.Snow) {
-			t.Errorf("a system that says %s is as it was added: %+v", c.name, cells)
+		cells, _, _ := p.Picture()
+		if len(cells) != 1 || cells[0].Drawn || cells[0].Air != 0 || !reflect.DeepEqual(cells[0].Snow, c.cell.Snow) {
+			t.Fatalf("a system that says %s is as it was added: %+v", c.name, cells)
+		}
+		// The kind at an airport is the kind that the system says, and snow
+		// where a system that says none has the snow of a draw.
+		want := c.cell.Kind
+		if want == "" && len(c.cell.Snow) > 0 {
+			want = KindSnow
+		}
+		if got, warm := cells[0].KindAt("COLD"), cells[0].KindAt("WARM"); got != want || warm != c.cell.Kind {
+			t.Errorf("a system that says %s brings %q to COLD and %q to WARM, want %q and %q", c.name, got, warm, want, c.cell.Kind)
 		}
 	}
 }

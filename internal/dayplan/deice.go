@@ -196,9 +196,6 @@ func (p *Plan) SetDeIceHold(carrier string, hold bool) {
 	}
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	if p.iceHold[carrier] == hold {
-		return
-	}
 	if !hold {
 		delete(p.iceHold, carrier)
 	} else {

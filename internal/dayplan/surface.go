@@ -994,8 +994,10 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 					want, slot := planned(f, e.at)
 					if p.iceHold[f.Carrier] && g.free[f.From]+roundMin(slot-float64(want)) > Holdover {
 						// It would take off after its holdover time, and its
-						// carrier holds it at the gate: see deice.go.
-						until := max(ceilMin(slot)-g.out[f.From]-(Holdover-g.free[f.From])-DeIceTime(f.Seats), e.at+1)
+						// carrier holds it at the gate: see deice.go. The minute
+						// is after the present by its wait for a pad and 1
+						// minute, or more.
+						until := ceilMin(slot) - g.out[f.From] - (Holdover - g.free[f.From]) - DeIceTime(f.Seats)
 						st.from, st.at, st.again, st.metered = base, until, true, true
 						st.held += until - e.at
 						heap.Push(h, surfEvent{at: until, kind: evPad, i: e.i})

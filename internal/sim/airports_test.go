@@ -174,10 +174,57 @@ func TestTheDeskAsksASeatAboutAnArrivalThatWaitsForAGate(t *testing.T) {
 	if n := told(); n != 2 {
 		t.Errorf("the desk told the carrier of %d flights, want 2", n)
 	}
-	// A new day asks again, and so does a flight that is put back.
+	// The seat has chosen for UA31. When the desk comes to it again, as
+	// after a new day's list, it tells the carrier and asks nothing.
 	s.gateTold.Delete(dayplan.Key(in3))
-	if n := told(); n != 1 {
-		t.Errorf("%d flights are told after 1 is taken away", n)
+	s.clock.Sync(time.Now(), 650, 0)
+	s.gateDesk(ctx, 650)
+	time.Sleep(150 * time.Millisecond)
+	if n, open := told(), s.Airline.Inbox("UA"); n != 2 || len(open) != 0 {
+		t.Errorf("the desk told the carrier of %d flights, want 2, and asked %+v", n, open)
+	}
+	// A flight that has asked for its gate is not told of: at 1240 both
+	// have asked.
+	s.gateTold.Clear()
+	s.gateDesk(ctx, 760)
+	if n := told(); n != 0 {
+		t.Errorf("at 1240 the desk told the carrier of %d flights that had asked for a gate", n)
+	}
+	// A carrier that this world does not run is not told.
+	s.Tenants = map[string]*host.Tenant{}
+	s.gateDesk(ctx, 700)
+	if n := told(); n != 0 {
+		t.Errorf("the desk told a carrier that this world does not run of %d flights", n)
+	}
+	// An aircraft that is de-iced 2 times costs 2 de-icings: $5,000 each
+	// for 180 seats, $2,500 for 70 and $10,000 for 290.
+	for _, c := range []struct {
+		seats, times int
+		want         int64
+	}{{180, 2, 1000000}, {180, 1, 500000}, {70, 3, 750000}, {290, 1, 1000000}, {180, 0, 0}} {
+		if got := deIceCost(world.Flight{Seats: c.seats}, dayplan.Flight{DeIced: c.times}); got != c.want {
+			t.Errorf("%d de-icings of an aircraft of %d seats cost %d cents, want %d", c.times, c.seats, got, c.want)
+		}
+	}
+	for size, want := range map[int]string{0: "", dayplan.GateNarrow: "narrow", dayplan.GateWide: "wide"} {
+		if got := gateSizeName(size); got != want {
+			t.Errorf("a gate of size %d is %q on the board, want %q", size, got, want)
+		}
+	}
+	// The board's lines for a de-icing with a hold, and for one with none.
+	if delay, _ := fateLines(dayplan.Flight{DepDelay: 36, DeIce: 36, DeIced: 1, DeIceHold: 21}, ""); delay != "36m: de-icing 36m, of them 21m held at the gate by your policy" {
+		t.Errorf("a flight that is held and de-iced: %q", delay)
+	}
+	if delay, _ := fateLines(dayplan.Flight{DepDelay: 51, DeIce: 51, DeIceHold: 51}, ""); delay != "51m: held for de-icing 51m, and not de-iced: the snow ended" {
+		t.Errorf("a flight that is held and leaves with no de-icing: %q", delay)
+	}
+	wide := world.Flight{Carrier: "UA", Number: "0099", From: "CCC", To: "HUB", Equipment: "738", Seats: 180}
+	if line := s.airportLine(wide, dayplan.Flight{GateSize: dayplan.GateWide}); !strings.HasSuffix(line, " · has a wide-body gate: no narrow-body gate was free") {
+		t.Errorf("the board's line for a narrow-body aircraft at a wide-body gate: %q", line)
+	}
+	wide.Equipment, wide.Seats = "789", 290
+	if line := s.airportLine(wide, dayplan.Flight{GateSize: dayplan.GateWide}); strings.Contains(line, "wide-body gate") {
+		t.Errorf("the board's line for a wide-body aircraft at its gate: %q", line)
 	}
 }
 

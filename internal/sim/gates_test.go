@@ -131,8 +131,9 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 		t.Fatalf("de-icing is not in force at %s", hub)
 	}
 	w := seatWorld{s: s}
-	var iced, minutes, hubIced, hubMinutes, hubAgain int
+	var iced, minutes, hubIced, hubMinutes, hubAgain, icings int
 	var hubCost int64
+	var held world.Flight
 	for _, st := range w.Flights(cc) {
 		f, ok := w.findFlight(cc, st.Flight, st.From)
 		if !ok {
@@ -163,7 +164,11 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 		if f.From != hub {
 			t.Errorf("%s leaves %s, where nobody added snow, and is de-iced: %+v", st.Flight, f.From, fate)
 		}
+		if hubIced == 0 {
+			held = f
+		}
 		hubIced++
+		icings += fate.DeIced
 		hubMinutes += fate.DeIce
 		hubCost += int64(fate.DeIced) * dayplan.DeIceCost(f.Seats)
 		if st.DeIceCost != int64(fate.DeIced)*dayplan.DeIceCost(f.Seats) || st.DeIceCost < 250000 || !strings.Contains(st.Delay, "the de-icing costs $") {
@@ -217,17 +222,61 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 	if st := row(); st.GateWait != 7 || !st.RemoteStand || st.TaxiIn != in+7 || !strings.Contains(st.Airport, "waits 7m for a gate at "+first.To+", and goes to a remote stand") {
 		t.Errorf("the board's row for a flight that waits 7 minutes for a gate and goes to a remote stand: %+v", st)
 	}
+	// The board has the bus of a remote stand and the seat's choice, and
+	// the size of a gate.
+	size := s.fate.Of(first).GateSize
+	s.fate.Update(first, func(pf *dayplan.Flight) { pf.Bus, pf.GateChoice, pf.GateSize = 15, dayplan.GateRemote, 0 })
+	if st := row(); st.Bus != 15 || st.GateChoice != "remote" || st.Gate != "" || st.TaxiIn != in+7+15 || !strings.Contains(st.Airport, "and goes to a remote stand, 15m from the terminal by bus") {
+		t.Errorf("the board's row for a flight at a remote stand with a bus: %+v", st)
+	}
+	s.fate.Update(first, func(pf *dayplan.Flight) { pf.Bus, pf.GateChoice, pf.GateSize = 0, "", dayplan.GateWide })
+	if st := row(); st.Bus != 0 || st.GateChoice != "" || st.Gate != "wide" {
+		t.Errorf("the board's row for a flight at a wide-body gate: %+v", st)
+	}
+	s.fate.Update(first, func(pf *dayplan.Flight) { pf.GateSize = size })
+	// The operations centre counts the arrivals of wide-body aircraft that
+	// wait, and the departures that the carrier's policy held. For its
+	// picture the first flight is of a Boeing 787-9, and 1 departure of the
+	// hub was held 5 minutes.
+	at := -1
+	for i, f := range s.Flights[cc] {
+		if dayplan.Key(f) == dayplan.Key(first) {
+			at = i
+		}
+	}
+	was := s.Flights[cc][at]
+	s.Flights[cc][at].Equipment, s.Flights[cc][at].Seats = "789", 290
+	s.fate.Update(held, func(pf *dayplan.Flight) { pf.DeIceHold = 5 })
+	wideWaits, wideMin, wideAt, wideAtMin := 0, 0, 0, 0
+	for _, f := range s.Flights[cc] {
+		if a := s.fate.Of(f); !a.Cancelled && a.GateWait > 0 && dayplan.GateSizeOf(f.Equipment, f.Seats) == dayplan.GateWide {
+			wideWaits++
+			wideMin += a.GateWait
+			if f.To == first.To {
+				wideAt++
+				wideAtMin += a.GateWait
+			}
+		}
+	}
 	v, ok := w.NOC(cc)
+	s.Flights[cc][at] = was
+	s.fate.Update(held, func(pf *dayplan.Flight) { pf.DeIceHold = 0 })
 	if !ok {
 		t.Fatal("no operations centre")
 	}
 	var noc struct {
-		Day struct {
-			GateWaits    int `json:"gate_waits"`
-			GateWaitMin  int `json:"gate_wait_min"`
-			RemoteStands int `json:"remote_stands"`
-			DeIced       int `json:"deiced"`
-			DeIceMin     int `json:"deice_min"`
+		Policy string `json:"deice_policy"`
+		Day    struct {
+			GateWaits    int   `json:"gate_waits"`
+			GateWaitMin  int   `json:"gate_wait_min"`
+			RemoteStands int   `json:"remote_stands"`
+			DeIced       int   `json:"deiced"`
+			DeIceMin     int   `json:"deice_min"`
+			WideWaits    int   `json:"gate_waits_wide"`
+			WideWaitMin  int   `json:"gate_wait_min_wide"`
+			DeIcings     int   `json:"deicings"`
+			DeIceCost    int64 `json:"deice_cost"`
+			DeIceHeld    int   `json:"deice_held"`
 		} `json:"day"`
 		Gates   []gateSignal    `json:"gates"`
 		DeIcing []deiceSignal   `json:"deicing"`
@@ -280,7 +329,13 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 		t.Errorf("the operations centre counts %d departures de-iced in %d minutes; the plan has %d in %d", noc.Day.DeIced, noc.Day.DeIceMin, iced, minutes)
 	}
 	normal, _ := s.fate.RunwayRate(hub, 1)
-	if want := (deiceSignal{Airport: hub, Rate: normal / 2, InForce: true, Flights: hubIced, Minutes: hubMinutes, Again: hubAgain, Cost: hubCost}); len(noc.DeIcing) != 1 || noc.DeIcing[0] != want {
+	if noc.Policy != deiceAgain || noc.Day.DeIcings != icings || noc.Day.DeIceCost != hubCost || noc.Day.DeIceHeld != 1 {
+		t.Errorf("the operations centre has the policy %q, %d de-icings for %d cents and %d departures held; want again, %d for %d and 1", noc.Policy, noc.Day.DeIcings, noc.Day.DeIceCost, noc.Day.DeIceHeld, icings, hubCost)
+	}
+	if wideWaits < 1 || noc.Day.WideWaits != wideWaits || noc.Day.WideWaitMin != wideMin {
+		t.Errorf("the operations centre counts %d arrivals of wide-body aircraft that wait %d minutes; the plan has %d and %d", noc.Day.WideWaits, noc.Day.WideWaitMin, wideWaits, wideMin)
+	}
+	if want := (deiceSignal{Airport: hub, Rate: normal / 2, InForce: true, Flights: hubIced, Minutes: hubMinutes, Again: hubAgain, Cost: hubCost, Held: 1}); len(noc.DeIcing) != 1 || noc.DeIcing[0] != want {
 		t.Errorf("the hub is the 1 airport with de-icing, %+v: %+v", want, noc.DeIcing)
 	}
 	if noc.Day.GateWaits < 1 || noc.Day.GateWaitMin < 7 || noc.Day.RemoteStands < 1 {
@@ -292,6 +347,9 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 			continue
 		}
 		found = true
+		if narrow, wide := s.fate.GatesBySize(cc, first.To); g.Narrow != narrow || g.Wide != wide || g.Narrow+g.Wide != g.Gates || g.WideFlights != wideAt || g.WideMinutes != wideAtMin || wideAt < 1 {
+			t.Errorf("the gates of %s at %s by size: %+v; the plan has %d and %d, and %d arrivals of wide-body aircraft wait %d minutes there", cc, first.To, g, narrow, wide, wideAt, wideAtMin)
+		}
 		if g.Gates != s.fate.Gates(cc, first.To) || g.Gates < 2 || g.Flights < 1 || g.Minutes < 7 || g.Longest < 7 || g.Remote < 1 {
 			t.Errorf("the gates of %s at %s: %+v, and the plan has %d gates", cc, first.To, g, s.fate.Gates(cc, first.To))
 		}
