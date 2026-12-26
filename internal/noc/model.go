@@ -93,7 +93,11 @@ func (m *Model) Prepare() error {
 	}
 	m.byPair = map[string][]world.Flight{}
 	for _, f := range m.World.Flights {
-		if f.Carrier == m.Carrier {
+		// The model's flights are the carrier's flights of the model's
+		// day. A flight that the schedule does not have on that day of
+		// the week is no flight of the day: no play counts it, costs it,
+		// thins it or gives it a technical fault.
+		if f.Carrier == m.Carrier && (m.Calendar.IsZero() || f.Flies(m.Calendar.Weekday())) {
 			m.flights = append(m.flights, f)
 			m.byPair[f.From+f.To] = append(m.byPair[f.From+f.To], f)
 		}
@@ -364,10 +368,6 @@ func (m *Model) price(plan *dayplan.Plan, roster *workforce.Workforce) Impact {
 	var cancelled []leg
 	for _, f := range m.flights {
 		fate := plan.Of(f)
-		if fate.Off {
-			// The schedule does not have the flight on this day.
-			continue
-		}
 		im.Flights++
 		if fate.Cancelled {
 			im.Cancelled++

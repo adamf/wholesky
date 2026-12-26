@@ -211,14 +211,13 @@ func (s *Sim) nocModel(code string) (*noc.Model, error) {
 	w := seatWorld{s}
 	booked := map[string]int{}
 	revenue := map[string]int64{}
-	for _, f := range s.timetable(code) {
+	for _, f := range s.flying(code) {
 		b, _ := w.booked(f)
 		booked[dayplan.Key(f)] = b
 		revenue[dayplan.Key(f)] = s.legRevenue(f)
 		// The plays work out again the cancellations that the plan makes:
 		// for crew, and for an aircraft that is at another airport.
-		// A flight that is off is off in each play by the model's calendar.
-		if fate := s.fate.Of(f); fate.Cancelled && !fate.Off && !fate.ForCrew() && !fate.NoAircraft() && !strings.HasPrefix(fate.Reason, "cancelled as recorded") {
+		if fate := s.fate.Of(f); fate.Cancelled && !fate.ForCrew() && !fate.NoAircraft() && !strings.HasPrefix(fate.Reason, "cancelled as recorded") {
 			md.Base[dayplan.Key(f)] = fate.Reason
 		}
 	}
