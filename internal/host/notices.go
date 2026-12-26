@@ -128,7 +128,7 @@ type noticeSink struct {
 
 // Deliver implements notify.Sink.
 func (s noticeSink) Deliver(_ context.Context, n notify.Notice) error {
-	if n.Kind != notify.Cancelled && n.Kind != notify.Moved {
+	if n.Kind != notify.Cancelled && n.Kind != notify.Moved && n.Kind != notify.Retimed {
 		return nil
 	}
 	at := 0
@@ -137,6 +137,14 @@ func (s noticeSink) Deliver(_ context.Context, n notify.Notice) error {
 	}
 	s.r.mu.Lock()
 	defer s.r.mu.Unlock()
+	if n.Kind == notify.Retimed {
+		// The new times of a delay: the party answers when the delay is
+		// long (delays.go).
+		if n.Flight.Carrier == s.carrier {
+			s.r.heardTimes(strings.TrimLeft(n.Flight.Number, "0")+"/"+n.Flight.Board, n.Locator, at)
+		}
+		return nil
+	}
 	fl := s.r.flights[strings.TrimLeft(n.Flight.Number, "0")+"/"+n.Flight.Board]
 	if fl == nil || n.Flight.Carrier != s.carrier {
 		return nil
@@ -394,7 +402,10 @@ func (t *Tenant) refund(ctx context.Context, r *reaccom, job reaccomJob) {
 	if r.world.Refunded != nil {
 		r.world.Refunded(locator)
 	}
-	const why = "the flight was cancelled, and the passenger asked for the money back"
+	why := "the flight was cancelled, and the passenger asked for the money back"
+	if job.delay {
+		why = job.reason
+	}
 	if _, err := t.Gateway.Refund(ctx, locator, gateway.RefundOptions{By: "passenger", Reason: why, Segments: job.refs}); err != nil {
 		t.log.Debug("a passenger's refund was not recorded on a ticket", "locator", locator, "err", err)
 	}
@@ -477,6 +488,7 @@ func (t *Tenant) AtTheAirport(minute int) {
 			}
 		}
 	}
+	due = append(due, r.delaysDue(minute)...)
 	sort.Slice(due, func(i, j int) bool {
 		if due[i].at != due[j].at {
 			return due[i].at < due[j].at

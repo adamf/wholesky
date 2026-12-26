@@ -540,6 +540,9 @@ type Sim struct {
 	// back after a cancellation, by locator. Their fares stay in the
 	// ledger, and the scorecard has the refund (reaccom.go).
 	refundAsked sync.Map
+	// delayFares is the fares that a flight had when the carrier announced
+	// a long delay of it, by the flight's key (delays.go).
+	delayFares sync.Map
 	// askedAircraft is the legs with no aircraft that a seat was asked
 	// about, and deciding the legs whose cancellation waits for an answer
 	// (recovery.go).
@@ -1505,6 +1508,7 @@ func (s *Sim) rebuildLedger(ctx context.Context) {
 	// A rebuilt ledger starts the tenant-side count over.
 	s.ledgerSeen.Range(func(k, _ any) bool { s.ledgerSeen.Delete(k); return true })
 	s.refundAsked.Range(func(k, _ any) bool { s.refundAsked.Delete(k); return true })
+	s.delayFares.Range(func(k, _ any) bool { s.delayFares.Delete(k); return true })
 	started := time.Now()
 	// A fill that has just run counted the carriers' books as it wrote
 	// them; only the distribution systems' are left to read.

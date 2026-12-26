@@ -214,7 +214,11 @@ func For(d Disruption) Owed {
 			}
 		}
 	default:
-		o.RefundRight = d.Cancelled
+		// No rule was read for a flight that neither law covers. The world
+		// takes the carrier's own conditions to give the money back for a
+		// cancellation, and for a departure that is 5 hours late, as
+		// Regulation 261 does.
+		o.RefundRight = d.Cancelled || d.DepDelay >= 300
 	}
 	// A passenger who waits at home is owed no care. This is the world's
 	// own rule, and no regulation's. Article 9 of Regulation 261 gives the

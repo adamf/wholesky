@@ -2060,6 +2060,8 @@ func (t *Tenant) Retime(ctx context.Context, f world.Flight, day time.Time, depD
 	t.groundMu.Unlock()
 	// The passengers in the carrier's own book are told the new times.
 	t.tellRetimed(ctx, f, day, depDelay, arrDelay)
+	// A passenger of a long delay may ask for the money back (delays.go).
+	t.answerDelay(ctx, f, day, depDelay, arrDelay)
 	t.log.Info("flight retimed", "flight", key.Flight, "board", key.Board, "delay", depDelay)
 	return nil
 }

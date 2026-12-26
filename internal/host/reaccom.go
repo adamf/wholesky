@@ -79,6 +79,10 @@ type ReaccomWorld struct {
 	// the fare, and counts the refund: it must not take the cancelled
 	// record for a traveller who cancelled before the day.
 	Refunded func(locator string)
+	// MayRefund, when set, says a passenger of a flight that is this late
+	// may have the money back, by the law that covers the flight
+	// (delays.go). Unset, no passenger answers a delay.
+	MayRefund func(f world.Flight, depDelay, arrDelay int) bool
 }
 
 // Moved is one booking of a cancelled flight and what became of it.
@@ -188,6 +192,12 @@ type reaccomJob struct {
 	asks     bool
 	at       int
 	tomorrow bool
+	// delay says the party answers a long delay of the flight, and not a
+	// cancellation. sooner is then the minute of the day at which the
+	// delayed flight now lands: another flight for the party lands before
+	// it (delays.go).
+	delay  bool
+	sooner int
 }
 
 // reaccom is a tenant's reaccommodation desk.
@@ -209,6 +219,13 @@ type reaccom struct {
 	// cancellation, and notifier makes the notices (notices.go).
 	tell     string
 	notifier *notify.Notifier
+	// delays are the flights whose announced delay lets their passengers
+	// ask for the money back. newTimes is the minute at which a notice of
+	// new times reached each booking of a flight, and answered the
+	// bookings that have answered a delay today (delays.go).
+	delays   map[string]*delayedFlight
+	newTimes map[string]map[string]int
+	answered map[string]bool
 }
 
 type reaccomFlight struct {
@@ -375,6 +392,8 @@ func (t *Tenant) workReaccom(r *reaccom) {
 		r.jobs = r.jobs[1:]
 		r.mu.Unlock()
 		switch {
+		case job.delay:
+			t.answerDelayed(r, job)
 		case job.asks:
 			t.answerAtAirport(r, job)
 		case job.again != "":
@@ -836,6 +855,7 @@ func (t *Tenant) resetReaccom() {
 	r.mu.Lock()
 	r.jobs = nil
 	r.flights = map[string]*reaccomFlight{}
+	r.delays, r.newTimes, r.answered = nil, nil, nil
 	r.deaf = map[string]int{}
 	if r.stop != nil {
 		r.stop()

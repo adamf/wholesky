@@ -203,3 +203,26 @@ func TestAPassengerWhoWaitsAtHomeIsOwedNoCare(t *testing.T) {
 		t.Errorf("the United States, at home: %+v, want no care and the right to the money", o)
 	}
 }
+
+// The length of a delay from which a passenger may have the money back.
+// Regulation 261, Article 6(1)(iii): a departure at least 5 hours late,
+// whatever the distance and the cause. The United Kingdom's copy says the
+// same. Where no rule is in force the world takes the same 5 hours. The
+// arrival does not count under these 3, and it is what counts in the
+// United States (TestUSRefundThresholds).
+func TestTheRefundRightForADelay(t *testing.T) {
+	for _, r := range []Regime{EU261, UK261, None} {
+		if For(Disruption{Regime: r, KM: 900, Cause: Weather, DepDelay: 299, ArrDelay: 600}).RefundRight {
+			t.Errorf("%s: a departure 299 minutes late gives the money back", r)
+		}
+		if !For(Disruption{Regime: r, KM: 6000, Cause: Weather, DepDelay: 300}).RefundRight {
+			t.Errorf("%s: a departure 300 minutes late does not give the money back", r)
+		}
+		if !For(Disruption{Regime: r, Cancelled: true}).RefundRight {
+			t.Errorf("%s: a cancellation does not give the money back", r)
+		}
+	}
+	if For(Disruption{Regime: US, Domestic: true, DepDelay: 600, ArrDelay: 100}).RefundRight {
+		t.Error("United States: a departure 10 hours late with an arrival 100 minutes late gives the money back")
+	}
+}

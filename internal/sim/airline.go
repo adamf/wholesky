@@ -478,6 +478,12 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 			// it, whether the flight flies again or not.
 			sc.Costs["refunds"] += re.refunded
 		}
+		// A passenger of a long delay who asked for the money back has it,
+		// and a seat that another carrier then gives is paid for
+		// (delays.go).
+		late, flown := w.s.delayedFlight(f)
+		sc.Costs["refunds"] += late
+		sc.Costs[costOtherCarriers] += flown
 	}
 	// earned is the share of the day's fares that is revenue now. What the
 	// selling cost, and what the partners' coupons and the joint ventures
