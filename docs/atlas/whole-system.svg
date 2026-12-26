@@ -2,7 +2,7 @@
 <style>
 text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;fill:#111111;font-size:12px}
 .ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
-.tg{fill:#55554f}.tg2{fill:#8b8b82}.ta{fill:#a00000}.ti{font-style:italic}
+.tg{fill:#55554f}.tg2{fill:#8b8b82}.ta{fill:#a00000}.ti{font-style:italic}.fb{font-weight:700}.tx{font-size:9.4px}
 .sc{font-variant-caps:all-small-caps;letter-spacing:.06em;font-size:1.06em}
 .num{font-variant-numeric:tabular-nums lining-nums}
 .halo{paint-order:stroke;stroke:#fffff8;stroke-width:3.4px;stroke-linejoin:round}

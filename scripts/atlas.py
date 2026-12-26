@@ -104,7 +104,7 @@ def tw(s, size, sc=False):
 SVG_CSS = """
 text{font-family:%(font)s;fill:%(ink)s;font-size:12px}
 .ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
-.tg{fill:%(g1)s}.tg2{fill:%(g2)s}.ta{fill:%(acc)s}.ti{font-style:italic}
+.tg{fill:%(g1)s}.tg2{fill:%(g2)s}.ta{fill:%(acc)s}.ti{font-style:italic}.fb{font-weight:700}.tx{font-size:9.4px}
 .sc{font-variant-caps:all-small-caps;letter-spacing:.06em;font-size:1.06em}
 .num{font-variant-numeric:tabular-nums lining-nums}
 .halo{paint-order:stroke;stroke:%(paper)s;stroke-width:3.4px;stroke-linejoin:round}
@@ -427,6 +427,178 @@ def fig_whole_system(D):
 FIGS = {"whole_system": fig_whole_system}
 
 
+# ---------------------------------------------------------------- plate 2
+
+STYLE = {"typeb": "", "edifact": "fb", "ndc": "fb ti", "aftn": "ti", "adexp": "ti", "advisory": "ti", "acars": "ti",
+         "file": "tg2", "none": "tg2"}
+FAMILY = [("typeb", "Type B", "PNL"), ("edifact", "EDIFACT", "PAXLST"), ("ndc", "NDC XML", "NDC order"),
+          ("aftn", "AFTN, ADEXP, an advisory, or ACARS", "FPL"), ("none", "a file, or no wire", "HOT")]
+
+
+def wrap(s, n):
+    """Break s into lines of n letters at most, at its spaces."""
+    out, cur = [], ""
+    for w in s.split(" "):
+        if cur and len(cur) + 1 + len(w) > n:
+            out.append(cur)
+            cur = w
+        else:
+            cur = (cur + " " + w).strip()
+    return out + [cur] if cur else out
+
+
+def cell_lines(m):
+    """The lines of a message in a cell of the matrix: (words, class)."""
+    words = m["name"].split(", ") if m["name"].isupper() or "," in m["name"] else wrap(m["name"], 11)
+    mark = {"public": "●", "profile": "○", "own": ""}[m["basis"]]
+    out = [(w, STYLE[m["format"]], mark) for w in words]
+    if m.get("also") and STYLE[m["also"]] != STYLE[m["format"]]:
+        out += [(w, STYLE[m["also"]], mark) for w in words]
+    return out
+
+
+def cell_of(ms):
+    """The lines of a cell, each name 1 time: (message, words, class, mark)."""
+    out, seen = [], set()
+    for m in ms:
+        for words, cls, mark in cell_lines(m):
+            if (words, cls) not in seen:
+                seen.add((words, cls))
+                out.append((m, words, cls, mark))
+    return out
+
+
+def fig_matrix(D):
+    M = D["messages"]["messages"]
+    order = [s for p in D["parties"]["parties"] for s in p["systems"]]
+    party = {s["id"]: p for p in D["parties"]["parties"] for s in p["systems"]}
+    cells = {}
+    for m in M:
+        for t in m["to"]:
+            cells.setdefault((m["from"], t), []).append(m)
+    rows = [s for s in order if any(k[0] == s["id"] for k in cells)]
+    cols = [s for s in order if any(k[1] == s["id"] for k in cells)]
+    W, LABX, X0, LH = 1500, 118, 282, 13.5
+    cw = (W - 4 - X0) / float(len(cols))
+    cx = {s["id"]: X0 + i * cw for i, s in enumerate(cols)}
+    heads = {s["id"]: wrap(s["name"], 12) for s in cols}
+    hh = max(len(v) for v in heads.values())
+    top = 64 + hh * 12
+    # the height of each row
+    ys, yy = {}, top
+    prev = None
+    for s in rows:
+        if prev is not None and party[s["id"]] is not prev:
+            yy += 6
+        prev = party[s["id"]]
+        n = max(len(cell_of(ms)) for (f, t), ms in cells.items() if f == s["id"])
+        ys[s["id"]] = (yy, n)
+        yy += n * LH + 11
+    H = yy + 50
+    g = Fig(W, int(H), "A matrix of the messages. The sender of a message is its row and the receiver is its column. Each cell has the names of the messages.", minw=1240)
+    g.text(0, 14, "THE SENDER, DOWN", "tg")
+    g.text(X0, 14, "THE RECEIVER, ACROSS", "tg")
+    for s in cols:
+        for i, ln in enumerate(heads[s["id"]]):
+            g.text(cx[s["id"]], 36 + (hh - len(heads[s["id"]]) + i) * 12, ln, "tx")
+    g.line(X0 - 6, top - 12, W - 2, top - 12, "lg")
+    seen = {}
+    for s in rows:
+        y0, n = ys[s["id"]]
+        p = party[s["id"]]
+        lines = p.get("lines") or [p["name"]]
+        k = seen.get(p["id"], 0)
+        seen[p["id"]] = k + 1
+        if k == 0 and len(lines) > 1 and sum(1 for r in rows if party[r["id"]] is p) < len(lines):
+            g.text(0, y0 + 4, " ".join(lines).upper(), "tg")
+        elif k < len(lines):
+            g.text(0, y0 + 4, lines[k].upper(), "tg")
+        g.text(LABX, y0 + 4, s["name"])
+        g.line(X0 - 8, y0 + n * LH + 3, W - 2, y0 + n * LH + 3, "lh")
+        for c in cols:
+            ms = cells.get((s["id"], c["id"]))
+            if not ms:
+                g.dot(cx[c["id"]] + 3, y0, 0.9, "dh")
+                continue
+            for k, (m, words, cls, mark) in enumerate(cell_of(ms)):
+                yy = y0 + 4 + k * LH
+                g.open(tip(m, D))
+                if mark == "●":
+                    g.dot(cx[c["id"]] - 5, yy - 3.6, 1.9, "dg")
+                elif mark:
+                    g.add('<circle cx="%s" cy="%s" r="1.7" class="lg"/>' % (num(cx[c["id"]] - 5), num(yy - 3.6)))
+                g.text(cx[c["id"]], yy, words, cls)
+                if m.get("pending"):
+                    g.line(cx[c["id"]], yy + 3, cx[c["id"]] + tw(words, 12), yy + 3, "l dash")
+                g.close()
+    # the key
+    ky = H - 8
+    kx = 318
+    g.text(0, ky, "THE TYPE IS THE WIRE FORMAT", "tg")
+    for fid, words, ex in FAMILY:
+        g.text(kx, ky, ex, STYLE[fid])
+        kx += tw(ex, 12, True) * 1.12 + 9
+        g.text(kx, ky, esc(words), "ts tg", raw=True)
+        kx += tw(words, 10.4) + 30
+    g.text(0, ky - 16, "THE MARK IS WHAT THE CODE FOLLOWS", "tg")
+    kx = 318
+    g.dot(kx + 2, ky - 19.6, 1.9, "dg")
+    g.text(kx + 9, ky - 16, "a public specification", "ts tg")
+    kx += 9 + tw("a public specification", 10.4) + 30
+    g.add('<circle cx="%s" cy="%s" r="1.7" class="lg"/>' % (num(kx + 2), num(ky - 19.6)))
+    g.text(kx + 9, ky - 16, "a stated profile", "ts tg")
+    kx += 9 + tw("a stated profile", 10.4) + 30
+    g.text(kx, ky - 16, "no mark: the world's own form, or an act", "ts tg")
+    return g.svg()
+
+
+FIGS["matrix"] = fig_matrix
+
+
+def fig_standards(D):
+    """The list of the messages by the document that each follows."""
+    M = D["messages"]
+    fm = {f["id"]: f["name"] for f in M["formats"]}
+    sysn = systems(D)
+    groups, order = {}, []
+    for m in M["messages"]:
+        if not m.get("standard"):
+            continue
+        key = (m["standard"], m["basis"])
+        if key not in groups:
+            groups[key] = []
+            order.append(key)
+        groups[key].append(m)
+    rank = {"public": 0, "profile": 1, "own": 2}
+    order.sort(key=lambda k: rank[k[1]])
+    word = {"public": "public", "profile": "profile", "own": "the world's own"}
+    out = ['<table class="list">', "<thead><tr><th>Messages</th><th>Wire format</th><th>The document</th><th>It follows</th><th>Package</th></tr></thead>", "<tbody>"]
+    last = None
+    for key in order:
+        ms = groups[key]
+        names, fmts, pks = [], [], []
+        for m in ms:
+            if m["name"] not in names:
+                names.append(m["name"])
+            for f in [m["format"]] + ([m["also"]] if m.get("also") else []):
+                if fm[f] not in fmts:
+                    fmts.append(fm[f])
+            for p in m.get("package", []):
+                if p not in pks:
+                    pks.append(p)
+        pend = any(m.get("pending") for m in ms)
+        out.append("<tr%s><td>%s</td><td>%s</td><td>%s</td><td>%s</td><td>%s</td></tr>" % (
+            ' class="pend"' if pend else "", caps(", ".join(names)), esc(", ".join(fmts)), caps(key[0]),
+            (word[key[1]] if key[1] != last else "″") + (", pending" if pend else ""),
+            ", ".join("<code>%s</code>" % esc(p.replace("jetway:", "")) + ("" if p.startswith("jetway:") else "") for p in pks)))
+        last = key[1]
+    out += ["</tbody>", "</table>"]
+    return "\n".join(out)
+
+
+FIGS["standards"] = fig_standards
+
+
 # ---------------------------------------------------------------- the page
 
 CSS = """
@@ -464,6 +636,9 @@ table{border-collapse:collapse;font-size:.86rem;line-height:1.35;font-variant-nu
 th{font-weight:400;font-style:italic;text-align:left;color:var(--g1);vertical-align:bottom;padding:.2rem .9rem .3rem 0;border-bottom:1px solid var(--g2)}
 td{vertical-align:top;padding:.28rem .9rem .28rem 0;border-bottom:1px solid var(--g3)}
 td.r,th.r{text-align:right}
+table.list{width:100%%;min-width:900px}
+tr.pend td{color:var(--g1);font-style:italic}
+td code{white-space:nowrap}
 footer{margin-top:5rem;font-size:.86rem;color:var(--g1)}
 svg text{font-family:%(font)s;fill:var(--ink);font-size:12px}
 @media (max-width:900px){
