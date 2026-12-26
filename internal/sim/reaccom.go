@@ -889,9 +889,9 @@ func (w seatWorld) actPassengers(code string, a airline.Action) (result string, 
 		}
 		return fmt.Sprintf("the passengers of a cancelled flight now go under the policy %q", policy), true, nil
 	}
-	f, ok := w.findFlight(code, a.Flight, a.Board)
-	if !ok {
-		return "", true, fmt.Errorf("no departure %s from %s today", a.Flight, a.Board)
+	f, err := w.flightToday(code, a.Flight, a.Board)
+	if err != nil {
+		return "", true, err
 	}
 	if err := t.Reaccommodate(f, s.BookingDate, policy); err != nil {
 		return "", true, err

@@ -256,6 +256,43 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	if _, err := w.Act(ctx, code, airline.Action{Kind: "cancel", Flight: off.Carrier + off.Number, Board: off.From}); err == nil || !strings.Contains(err.Error(), "not flown on a Tuesday") || !strings.Contains(err.Error(), "13457") {
 		t.Errorf("a cancellation of a flight that is off: %v", err)
 	}
+	// Each lever that names a flight refuses one that is off: the levers
+	// of operations, of the aircraft and the crews, of the seats for
+	// sale, of the passengers and of the slots. Before, only the first
+	// group was refused. A lever that names a second flight refuses it
+	// too, and so does an aircraft that the world makes technical.
+	var flies world.Flight
+	for _, f := range s.Flights[code] {
+		if f.Days == "" && f.DepMin > 14*60 {
+			flies = f
+			break
+		}
+	}
+	name, other := off.Carrier+off.Number, flies.Carrier+flies.Number
+	for _, a := range []airline.Action{
+		{Kind: "delay", Flight: name, Board: off.From, Minutes: 30},
+		{Kind: "authorize", Flight: name, Board: off.From, Class: "Y", Count: 10},
+		{Kind: "capacity", Flight: name, Board: off.From, Class: "Y", Count: 10},
+		{Kind: "lift", Flight: name, Board: off.From},
+		{Kind: "swap", Flight: name, Board: off.From, With: other, WithBoard: flies.From},
+		{Kind: "swap", Flight: other, Board: flies.From, With: name, WithBoard: off.From},
+		{Kind: "ferry", Flight: name, Board: off.From},
+		{Kind: "position", Flight: name, Board: off.From, From: s.carriers[code].Hub},
+		{Kind: "reaccommodate", Flight: name, Board: off.From, Policy: "own"},
+		{Kind: "reroute", Flight: name, Board: off.From, Choice: "file"},
+		{Kind: "subs", Flight: name, Board: off.From, With: other, WithBoard: flies.From},
+		{Kind: "moveup", Flight: other, Board: flies.From, With: name, WithBoard: off.From},
+	} {
+		if _, err := w.Act(ctx, code, a); err == nil || !strings.Contains(err.Error(), "not flown on a Tuesday") || !strings.Contains(err.Error(), "13457") {
+			t.Errorf("the lever %s on %s with %s: %v", a.Kind, a.Flight, a.With, err)
+		}
+	}
+	if _, err := s.inject(ctx, nocEvent{Kind: "aog", Carrier: code, Flight: name, Board: off.From}); err == nil || !strings.Contains(err.Error(), "not flown on a Tuesday") {
+		t.Errorf("an aircraft that goes technical before a flight that is off: %v", err)
+	}
+	if fate := s.fate.Of(off); fate.Own != 0 || fate.DepDelay != 0 {
+		t.Errorf("the flight that is off has a delay: %+v", fate)
+	}
 	// The operations centre's model plays the Tuesday: a flight that is
 	// off is not a cancellation that each play keeps, and a play has the
 	// flights of the Tuesday.

@@ -808,6 +808,21 @@ func (w seatWorld) findFlight(code, flight, board string) (world.Flight, bool) {
 	return world.Flight{}, false
 }
 
+// flightToday finds the flight of today that a lever names. A lever acts
+// on the day. A flight that the schedule has and that is off today is
+// refused, with its days: it is not flown, and nothing holds its seats,
+// swaps or ferries its aircraft, moves its passengers or delays it.
+func (w seatWorld) flightToday(code, flight, board string) (world.Flight, error) {
+	f, ok := w.findFlight(code, flight, board)
+	if !ok {
+		return f, fmt.Errorf("no departure %s from %s today", flight, board)
+	}
+	if !w.s.fliesOn(f, w.s.BookingDate) {
+		return f, fmt.Errorf("%s from %s is %s%s: its days are %s (1 is Monday, 7 is Sunday)", flight, board, dayplan.ReasonOff, w.s.calendarDay().Weekday(), f.Days)
+	}
+	return f, nil
+}
+
 func normaliseFlightNumber(s string) string {
 	s = strings.ToUpper(strings.TrimSpace(s))
 	if len(s) < 3 {
@@ -890,14 +905,11 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		s.fileFare(code, "", "", a.Multiplier)
 		return fmt.Sprintf("fares now ×%.2f over the filing", s.tariff.Multiplier(code)), nil
 	}
-	f, ok := w.findFlight(code, a.Flight, a.Board)
-	if !ok {
-		return "", fmt.Errorf("no departure %s from %s today", a.Flight, a.Board)
+	f, err := w.flightToday(code, a.Flight, a.Board)
+	if err != nil {
+		return "", err
 	}
 	fate := s.fate.Of(f)
-	if fate.Off {
-		return "", fmt.Errorf("%s from %s is %s: its days are %s (1 is Monday, 7 is Sunday)", a.Flight, a.Board, fate.Reason, f.Days)
-	}
 	pos, _ := w.Clock()
 	switch a.Kind {
 	case "cancel":

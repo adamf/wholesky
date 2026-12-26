@@ -593,7 +593,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		day, _ := s.Workforce.Day()
 		s.Workforce.SickCalls(ev.Carrier, ev.Rate, fmt.Sprint("inject", len(s.noc.events)), day.Add(time.Duration(pos)*time.Minute))
 		seen := map[string]bool{}
-		for _, f := range s.timetable(ev.Carrier) {
+		for _, f := range s.flying(ev.Carrier) {
 			fate := s.fate.Of(f)
 			if seen[f.Tail] || pos >= float64(f.DepMin+fate.DepDelay) {
 				continue
@@ -606,9 +606,10 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		if code == "" && len(ev.Flight) >= 2 {
 			code = strings.ToUpper(ev.Flight[:2])
 		}
-		f, ok := seatWorld{s}.findFlight(code, ev.Flight, ev.Board)
-		if !ok {
-			return "", fmt.Errorf("no departure %s from %s", ev.Flight, ev.Board)
+		// An aircraft goes technical before a flight of today.
+		f, err := seatWorld{s}.flightToday(code, ev.Flight, ev.Board)
+		if err != nil {
+			return "", err
 		}
 		s.fate.Update(f, func(pf *dayplan.Flight) {
 			pf.Own += 150

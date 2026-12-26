@@ -298,9 +298,9 @@ func (w seatWorld) actRecovery(code string, a airline.Action) (result string, do
 		if tail = strings.ToUpper(strings.TrimSpace(tail)); tail != "" {
 			return tail, nil, nil
 		}
-		f, ok := w.findFlight(code, flight, board)
-		if !ok {
-			return "", nil, fmt.Errorf("no departure %s from %s today", flight, board)
+		f, err := w.flightToday(code, flight, board)
+		if err != nil {
+			return "", nil, err
 		}
 		return s.fate.Aircraft(f), &f, nil
 	}
@@ -313,7 +313,11 @@ func (w seatWorld) actRecovery(code string, a airline.Action) (result string, do
 		// The other aircraft: a tail, or a flight when the carrier has one
 		// of that number.
 		two := strings.ToUpper(strings.TrimSpace(a.With))
-		if g, ok := w.findFlight(code, a.With, a.WithBoard); ok {
+		if _, ok := w.findFlight(code, a.With, a.WithBoard); ok {
+			g, err := w.flightToday(code, a.With, a.WithBoard)
+			if err != nil {
+				return "", true, err
+			}
 			two = s.fate.Aircraft(g)
 		}
 		if two == "" {
@@ -336,9 +340,9 @@ func (w seatWorld) actRecovery(code string, a airline.Action) (result string, do
 		res, err := s.ferryTail(code, tail, to, f, a.Minutes)
 		return res, true, err
 	}
-	f, ok := w.findFlight(code, a.Flight, a.Board)
-	if !ok {
-		return "", true, fmt.Errorf("no departure %s from %s today", a.Flight, a.Board)
+	f, err := w.flightToday(code, a.Flight, a.Board)
+	if err != nil {
+		return "", true, err
 	}
 	res, err := s.positionCrew(f, a.From)
 	return res, true, err

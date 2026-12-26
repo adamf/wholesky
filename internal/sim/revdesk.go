@@ -326,9 +326,9 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 	default:
 		return "", false, nil
 	}
-	f, ok := w.findFlight(code, a.Flight, a.Board)
-	if !ok {
-		return "", true, fmt.Errorf("no departure %s from %s today", a.Flight, a.Board)
+	f, err := w.flightToday(code, a.Flight, a.Board)
+	if err != nil {
+		return "", true, err
 	}
 	if pos, _ := w.Clock(); pos >= float64(f.DepMin+s.fate.Of(f).DepDelay) {
 		return "", true, fmt.Errorf("%s has departed", a.Flight)

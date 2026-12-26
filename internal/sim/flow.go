@@ -619,18 +619,18 @@ func (w seatWorld) actFlow(ctx context.Context, code string, a airline.Action) (
 	if s.fate == nil {
 		return "", true, fmt.Errorf("this world has no plan of the day")
 	}
-	f, ok := w.findFlight(code, a.Flight, a.Board)
-	if !ok {
-		return "", true, fmt.Errorf("no departure %s from %s today", a.Flight, a.Board)
+	f, err := w.flightToday(code, a.Flight, a.Board)
+	if err != nil {
+		return "", true, err
 	}
 	if a.Kind == "reroute" {
 		choice := strings.ToLower(strings.TrimSpace(a.Choice))
 		res, err := s.answerRoute(ctx, f, choice)
 		return res, true, err
 	}
-	g, ok := w.findFlight(code, a.With, a.WithBoard)
-	if !ok {
-		return "", true, fmt.Errorf("no departure %s from %s today: with names the other flight, and with_board its airport", a.With, a.WithBoard)
+	g, err := w.flightToday(code, a.With, a.WithBoard)
+	if err != nil {
+		return "", true, fmt.Errorf("%w: with names the other flight, and with_board its airport", err)
 	}
 	if a.Kind == "subs" {
 		res, err := s.substitute(ctx, f, g)
