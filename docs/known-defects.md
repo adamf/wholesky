@@ -886,6 +886,15 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   back to the marketing carrier and on to the system. Of 40 such
   bookings on 2 carriers of the recorded day the billing had 0, and has
   the 30 that were flown. Fixed in jetway v0.1.NEXT.
+- **A coupon message came when the day's books were going.** The
+  carrier that flies a coupon of another carrier's document tells that
+  carrier at the door. A carrier that was recording such a message when
+  the end of the day took its records could not record it. Its gateway
+  logged "could not record a coupon status change", and the document
+  kept the status before. The end of a day now waits until each such
+  message of a node of the machine has its answer, for 30 seconds at the
+  most, and then takes the books. See
+  [the coupons at the airport](run-a-carrier.md#the-coupons-at-the-airport).
 
 ## Open: the day and its clock
 
@@ -1064,14 +1073,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   and their slots are kept with the plan. The advisories are not: a
   world that starts again sends the advisory of each program again, with
   a new number, and counts the exchanges of the flow desks from 0.
-- **A coupon message can come after midnight for a booking of the day
-  before.** The carrier that flies a coupon of another carrier's document
-  tells that carrier what became of it. A message that is sent in the last
-  minutes of a day can come when the day's books are gone. The gateway
-  then logs 1 error, "could not record a coupon status change", and
-  refuses the change. On the recorded day of 26 November 2025 with 5
-  carriers it was seen 1 time at 1 midnight. Nothing else follows from it:
-  the booking is of a day that has ended.
 - **Memory with the coupons.** A world with its books in memory writes each
   coupon at check-in, at the gate and at the door, and keeps each write as
   an event. The recorded day with 5 carriers took about 16 to 17 GB with

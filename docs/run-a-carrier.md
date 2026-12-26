@@ -686,6 +686,18 @@ rule could be opened: jetway's
 [protocols.md](https://github.com/adamf/jetway/blob/main/docs/protocols.md)
 says what was read.
 
+The message of a day's last door can be on its way when the day ends.
+A world that writes its books again each night takes the day's records
+at midnight. A carrier that was recording the word of a coupon at that
+moment could not record it. The end of a day now waits first: each node
+counts its ticket control requests that have no response, and the books
+go when each request to a node of the machine is answered. The wait is
+30 seconds at the most, by the wall clock, and a log line says how many
+requests had no answer then. The other way was to keep the records that
+a message needs. The end of a day cannot know which records those are,
+and the sender does know which requests are out. A request to a carrier
+on another machine is not waited for.
+
 A seat reads the statuses in 2 places. The manifest of a flight on the
 globe has `cpn` and the letter for each passenger. The list of a
 cancelled flight's bookings has the tickets of each booking: each ticket
