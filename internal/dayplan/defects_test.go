@@ -1761,3 +1761,44 @@ func TestTheDayOfTheWorldAndAWorldWithNoDefects(t *testing.T) {
 		t.Errorf("on day 1 the world finds %d defects, and the world with no defects %d", len(with.Found(-1, 24*60)), len(without.Found(-1, 24*60)))
 	}
 }
+
+// The hours of a check are not given to a defect as well.
+//
+// N1 stands at Chicago from 2200, and must have its check. It has a defect
+// of its air conditioning pack, which is 180 minutes of work. UA1 to San
+// Francisco is to leave at 0500, when the stand is 420 minutes: the check
+// has 360 of them, and the pack stays open. UA1 is 300 minutes, and with 1
+// pack the aircraft does not fly it. The aircraft stays, and UA3 to
+// Boston leaves later.
+//
+// With UA3 at 0530 the stand is 450 minutes: 90 are left after the check,
+// and the pack stays open. With UA3 at 0800 the stand is 600 minutes: the
+// work on the pack is from 0400 to 0700.
+func TestTheHoursOfACheckAreNotGivenToADefectAsWell(t *testing.T) {
+	pack := newDefect("UA/N1", mxItem(t, "21-52"), -1, 600, "BOS")
+	for dep, done := range map[int]int{5*60 + 30: 0, 8 * 60: 7 * 60} {
+		m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+			leg738("0001", "ORD", "SFO", 5*60, 10*60, "N1"),
+			leg738("0003", "ORD", "BOS", dep, dep+120, "N1"),
+			leg738("0004", "BOS", "ORD", 20*60, 22*60, "N1"),
+		}}
+		p := BuildWith(m, testDay, onTime, Options{Calm: true, NoDefects: true, Checks: map[string]CheckState{
+			"UA/N1": {Days: 3, Since: 22*60 - 24*60, Defects: []Defect{pack}}}})
+		if a := p.Of(m.Flights[0]); !a.ForLimit() {
+			t.Fatalf("UA1 with the pack open: %+v", a)
+		}
+		if a := p.Of(m.Flights[1]); a.Cancelled {
+			t.Fatalf("UA3 at %d: %s", dep, a.Reason)
+		}
+		got := defectsOf(t, p, m, "N1", 12*60)
+		switch {
+		case done == 0 && (len(got.Open) != 1 || len(got.Closed) != 0):
+			t.Errorf("with UA3 at %d the pack is closed in a stand of 450 minutes that had the check: %+v", dep, got)
+		case done != 0 && (len(got.Closed) != 1 || got.Closed[0].Done != done):
+			t.Errorf("with UA3 at %d: %+v, want the pack closed at %d", dep, got, done)
+		}
+		if c := checkOfTail(t, p, m, "N1"); c.Done != "ORD" || c.Days != 0 {
+			t.Errorf("the check of N1 is %+v", c)
+		}
+	}
+}

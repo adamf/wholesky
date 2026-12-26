@@ -393,9 +393,11 @@ func (p *Plan) FixDefect(m *world.Manifest, carrier, tail, id string, fix bool, 
 type mxRun struct {
 	// open is its open defects, and closed those that the day closed.
 	open, closed []Defect
-	// used is the minutes of the stand at which it is that work on defects
-	// took.
-	used int
+	// used is the minutes of the stand at which it is that work took: the
+	// work on defects, and the routine check when the stand has done it,
+	// as checked says.
+	used    int
+	checked bool
 	// drawn says the day's draw is done, and fresh is the ID of the defect
 	// that was found in the stand at which it is.
 	drawn bool
@@ -695,6 +697,17 @@ func (p *Plan) workDefects(a *acRun, dep int) {
 	a.mx.closed = append(a.mx.closed, closed...)
 	if check {
 		a.days, a.done = 0, st.place
+		a.checkTook()
+	}
+}
+
+// checkTook counts the hours of the routine check in the stand at which
+// an aircraft is, 1 time: a stand that goes on has them no more for a
+// defect.
+func (a *acRun) checkTook() {
+	if !a.mx.checked {
+		a.mx.checked = true
+		a.mx.used += CheckHours * 60
 	}
 }
 

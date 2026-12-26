@@ -361,7 +361,7 @@ func (p *Plan) stood(a *acRun, dep int) {
 // came says an aircraft is at another airport from a minute.
 func (a *acRun) came(in int) {
 	a.since, a.was, a.waive = in, "", false
-	a.mx.used, a.mx.fresh = 0, ""
+	a.mx.used, a.mx.checked, a.mx.fresh = 0, false, ""
 }
 
 // due says an aircraft does not fly: it is over the limit of its check, or
