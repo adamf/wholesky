@@ -26,7 +26,7 @@
           ]
         },
         {
-          "p": "Before the day, the traffic is between the sellers and the commercial systems of the carrier. In the 3 hours before departure, reservations give the flight to the airport: the name list at T−180, and its changes at T−60. When the door closes, departure control reports to 5 systems: reservations, the accounts, the arrival station, the border agency, and the carrier that issued a passenger's ticket. The aircraft then reports its own movements, and the towers confirm them on a second network.",
+          "p": "Before the day, the traffic is between the sellers and the commercial systems of the carrier. In the 3 hours before departure, reservations give the flight to the airport: the name list at T−180, and its changes at T−60. When the door closes, departure control reports to 4 systems: reservations, the accounts, the arrival station and the border agency. It tells the carrier that issued a passenger's ticket at check-in, and again at the door. The aircraft then reports its own movements, and the towers confirm them on a second network.",
           "n": [
             "The times are those of the ground timetable. [README, Status](README.md#status) lists its 8 steps, and `internal/sim/sim.go` has each step with its minute.",
             "Each package and the document that it follows are in [jetway's list of packages](jetway:README.md#packages). [Its roadmap](jetway:docs/roadmap.md#items-blocked-on-missing-documents) lists the documents that the project did not buy."
