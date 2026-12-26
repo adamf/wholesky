@@ -4524,7 +4524,15 @@ func (s *Sim) waitForLinks(ctx context.Context, want int, within time.Duration) 
 				allGDSUp = false
 			}
 		}
-		if s.linksUp() >= want && allGDSUp {
+		// The datalink provider, the air navigation services and the
+		// border agency dial the switch as a distribution system does. The
+		// switch has such a link when it has the node's hello, and the node
+		// has it a moment later: a node that sends in that moment is
+		// refused by its own link.
+		netsUp := (s.DSP == nil || s.DSP.netNode == nil || s.DSP.up.Load()) &&
+			(s.ANSP == nil || s.ANSP.netNode == nil || s.ANSP.up.Load()) &&
+			(s.Border == nil || s.Border.netNode == nil || s.Border.up.Load())
+		if s.linksUp() >= want && allGDSUp && netsUp {
 			return nil
 		}
 		if time.Now().After(deadline) {
@@ -4532,7 +4540,7 @@ func (s *Sim) waitForLinks(ctx context.Context, want int, within time.Duration) 
 			for _, sw := range s.Switches {
 				live = append(live, sw.LivePeers()...)
 			}
-			return fmt.Errorf("only %d of %d links came up: %v", s.linksUp(), want, live)
+			return fmt.Errorf("only %d of %d links came up: %v (each distribution system has its link: %v; the datalink provider, the air navigation services and the border agency have theirs: %v)", s.linksUp(), want, live, allGDSUp, netsUp)
 		}
 		select {
 		case <-ctx.Done():

@@ -586,7 +586,7 @@ func TestALiveMemberCountsTheMilesOfTheMembersOwnCarrier(t *testing.T) {
 		return tr, s.shop(rng, g, tr, ag, s.pathsFor(rng, o, d))
 	}
 	members := 0
-	for i := 0; i < 150; i++ {
+	for i := 0; i < 60; i++ {
 		tr, found := shopFor(i)
 		if tr.Number != "" {
 			t.Fatalf("with no programme a traveller has the number %s", tr.Number)
@@ -604,7 +604,7 @@ func TestALiveMemberCountsTheMilesOfTheMembersOwnCarrier(t *testing.T) {
 		}
 	}
 	if members == 0 {
-		t.Fatal("none of 150 travellers belongs to a programme")
+		t.Fatal("none of 60 travellers belongs to a programme")
 	}
 
 	s.loyal = true
@@ -685,7 +685,7 @@ func TestALiveMemberCountsTheMilesOfTheMembersOwnCarrier(t *testing.T) {
 		}
 		return c
 	}
-	c := look(500)
+	c := look(250)
 	if c.own == 0 || c.basic == 0 || c.other == 0 || c.strangers == 0 || c.tiers[loyalty.Member] == 0 || len(c.tiers) < 2 {
 		t.Fatalf("the offers: %d of the member's own carrier with a reward, %d in a brand that earns none, %d of another carrier; %d travellers are no members; the members' tiers are %v", c.own, c.basic, c.other, c.strangers, c.tiers)
 	}
@@ -698,13 +698,13 @@ func TestALiveMemberCountsTheMilesOfTheMembersOwnCarrier(t *testing.T) {
 		}
 	}
 	s.commerce.partners = partners.New(carriers, [][2]string{pair})
-	if with := look(500); with.partner == 0 || with.other >= c.other || with.own == 0 {
+	if with := look(250); with.partner == 0 || with.other >= c.other || with.own == 0 {
 		t.Errorf("with %s and %s partners, %d offers of a partner have a half of the reward, %d of another carrier have none where %d had, and %d of the member's own carrier have it all",
 			pair[0], pair[1], with.partner, with.other, c.other, with.own)
 	}
 	// The same travellers when the members remember no award seat.
 	remember(0)
-	for i := 0; i < 150; i++ {
+	for i := 0; i < 60; i++ {
 		_, found := shopFor(i)
 		for _, sh := range found {
 			if sh.offer.Reward != 0 {

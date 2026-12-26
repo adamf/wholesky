@@ -796,6 +796,23 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   first report of such a booking was then a message of another carrier
   about a coupon, and the world counted the fare a second time. No such
   message was sent before 24 December 2026.
+- **A world could send from a network node before the node had its
+  link.** The boot waited until the switch had a link from the datalink
+  provider, the air navigation services and the border agency. The
+  switch has such a link when it has the node's hello, and the node has
+  it a moment later. On 25 December 2026, on a machine with a load of
+  150, the command centre sent an advisory in that moment and its own
+  link refused it. The boot now waits for each node's own side too.
+- **The simulator's tests under the race detector needed more memory
+  than the test machine has.** 1 process ran them all. On 25 December
+  2026 the machine stopped after 16 minutes with no failed test. On a
+  laptop the process held 22.1 GB at the most, and 19.7 GB on the
+  commit before the brands, the groups and the programmes. The tests
+  now run in 3 parts, each in a process of its own on a machine of its
+  own (`scripts/sim-shard.sh`), and a part held 9 to 10 GB. 2 tests
+  that shopped 1,300 and 1,780 travellers on a live world took 155 and
+  240 seconds under the race detector. They now shop 620 and 338, with
+  the same checks.
 
 ## Open: the day and its clock
 

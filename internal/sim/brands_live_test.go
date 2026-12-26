@@ -17,7 +17,7 @@ import (
 // A traveller of the live day is shown each brand of the seller's ladder,
 // and the booking is a record of the brand that was chosen.
 //
-// 400 travellers shop. A seller with a ladder shows a traveller its lowest
+// 200 travellers shop. A seller with a ladder shows a traveller its lowest
 // fare in each brand. For 1 itinerary in 1 channel, Basic costs less than
 // Main and Main less than Flex. An offer in a brand with no change at all
 // says so, and an offer in a brand with no seat has the price of a seat as
@@ -50,15 +50,21 @@ func TestALiveTravellerIsShownEachBrand(t *testing.T) {
 	front := 0
 	var withSeat, without, order, orderSeat *shopped
 	var seatT, plainT, orderT, orderSeatT market.Traveller
-	// 400 travellers at the least, and more until the test has its 4
-	// offers to book.
-	for i := 0; i < 8000 && (i < 400 || withSeat == nil || without == nil || order == nil || orderSeat == nil); i++ {
+	// 200 travellers at the least, and more until the test has its 4
+	// offers to book. Each of the 4 is an offer of the carrier's own site
+	// to 1 traveller for 1 direction, so after the 200 only such a
+	// traveller shops: under the race detector a shop takes a tenth of a
+	// second, and the fourth offer is rare.
+	for i := 0; i < 8000 && (i < 200 || withSeat == nil || without == nil || order == nil || orderSeat == nil); i++ {
 		rng := rand.New(rand.NewSource(77<<20 ^ int64(i)))
 		o, d, km := s.pickMarket(rng, carriers)
 		if o == "" {
 			continue
 		}
 		tr, _ := s.travellerFor(rng, o, d, km)
+		if i >= 200 && (tr.Channel != market.Direct || tr.Party != 1 || tr.RoundTrip) {
+			continue
+		}
 		g := s.GDSes[0]
 		var ag distribution.Agency
 		if tr.Channel != market.Direct {

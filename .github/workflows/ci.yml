@@ -23,14 +23,12 @@ jobs:
       - name: compile a world
         run: go run ./cmd/worldc -countries "United Kingdom,France" -carriers 6 -o /tmp/ci-world.json
       # The simulator's tests boot real worlds and wait on real sockets.
-      # They have the machine to themselves: beside the tests of the
-      # booking windows, which use every processor for 4 minutes, 2 worlds
-      # did not learn each other's schedules in the time a test gives them.
+      # They have a machine to themselves, in the job below: beside the
+      # tests of the booking windows, which use every processor for 4
+      # minutes, 2 worlds did not learn each other's schedules in the time
+      # a test gives them.
       - name: test (race), all but the simulator
         run: go test -race -count=1 -timeout 20m $(go list ./... | grep -v '/internal/sim$')
-      - name: test (race), the simulator
-        # internal/sim takes 8 to 12 minutes here under the race detector.
-        run: go test -race -count=1 -timeout 25m ./internal/sim
       # The fare calibration fills a world of a million bookings after 30
       # days of booking windows, the revenue management test sells a
       # carrier's flights for 38 days three times, the network programme
@@ -40,3 +38,23 @@ jobs:
       # they run here.
       - name: the market (no race detector)
         run: go test -count=1 -timeout 30m -run 'TestFillSellsTheReportsFares|TestAForecastThatReadsItsOwnSalesSpiralsDown|TestOverbookingFillsTheSeatsNoShowsLeave|TestTheMarketAnswersToFares|TestTheNetworkProgrammeEarnsMoreInTheBookingWindow' ./internal/fill/ ./internal/sim/
+
+  # The simulator's tests under the race detector, in 3 parts, each in a
+  # process of its own on a machine of its own. 1 process that ran them all
+  # held more memory than a runner has (16 GB): on 25 December 2026 the
+  # runner stopped after 16 minutes with no test failed. scripts/sim-shard.sh
+  # gives each test to 1 part by its place in the list of names.
+  simulator:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [0, 1, 2]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - name: test (race), the simulator, part ${{ matrix.part }} of 3
+        run: scripts/sim-shard.sh 3 ${{ matrix.part }} -race
