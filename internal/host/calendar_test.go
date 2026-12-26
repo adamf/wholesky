@@ -2,6 +2,7 @@ package host
 
 import (
 	"context"
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,8 +12,10 @@ import (
 	"time"
 
 	"github.com/adamf/jetway/pkg/avail"
+	"github.com/adamf/jetway/pkg/avs"
 	"github.com/adamf/jetway/pkg/inventory"
 	"github.com/adamf/jetway/pkg/pnr"
+	"github.com/adamf/jetway/pkg/typeb"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -459,5 +462,92 @@ func TestTheBroadcastClosesAFlightThatIsOff(t *testing.T) {
 		Inventory: inventory.New("UA", onItsDays(capacityFor("UA", []world.Flight{own, weekdays}, 0), "UA", []world.Flight{own, weekdays}, sunday, wireDay))}
 	if c, n, _ := ladder(); c != rest || n != rest {
 		t.Errorf("a carrier that starts on a Sunday tells %d of %d classes of UA2 as closed, want each of the %d", c, n, rest)
+	}
+}
+
+// The changed classes go out in messages that the network takes: 60
+// lines of 63 characters.
+//
+// The 10 classes of a flight that the broadcast of the 4 leaves out are
+// open again with 220 seats each, as on the day after the flight was off.
+// On 1 line they are 69 characters. They go out in 2 messages, of 8 and 2
+// classes. 2 such flights go out as 16 and 4.
+//
+// 96 flights have 1 changed class each, as at a midnight: 2 lines for
+// each flight are 192 lines. They go out in 4 messages of 24 flights.
+//
+// 30 flights whose whole ladders move are 300 classes. Each message has
+// 24 flights at the most and 8 classes of a flight, and each class is
+// told 1 time. Before, each of these was 1 message or was cut at 96
+// classes: the message was refused when it was made, was tried again at
+// each turn, and the distribution systems never heard the changes.
+func TestTheChangedClassesGoOutInMessagesThatFit(t *testing.T) {
+	origin, _ := typeb.ParseAddress("LONRMU2")
+	dest, _ := typeb.ParseAddress("HDQRM1G")
+	ladder := func(number int, classes int) []avail.Entry {
+		var es []avail.Entry
+		for _, cls := range tariff.Ladder() {
+			if !broadcastClasses[cls] && len(es) < classes {
+				es = append(es, avail.Entry{Key: avail.NewKey("U2", fmt.Sprintf("%04d", number), wireDay, "LGW", "AMS", cls), Source: avail.SourceAVS, Status: avail.Open, Seats: 220, SeatsKnown: true})
+			}
+		}
+		return es
+	}
+	if n := len(ladder(1, 99)); n != 10 {
+		t.Fatalf("the ladder has %d classes that the broadcast leaves out, and the test knows 10", n)
+	}
+	many := func(flights, classes int) []avail.Entry {
+		var es []avail.Entry
+		for f := 0; f < flights; f++ {
+			es = append(es, ladder(700+f, classes)...)
+		}
+		return es
+	}
+	for _, c := range []struct {
+		what    string
+		entries []avail.Entry
+		sizes   []int // nil: the test checks the limits only
+	}{
+		{"1 flight of 10 classes", many(1, 10), []int{8, 2}},
+		{"2 flights of 10 classes", many(2, 10), []int{16, 4}},
+		{"1 flight of 8 classes", many(1, 8), []int{8}},
+		{"96 flights of 1 class", many(96, 1), []int{24, 24, 24, 24}},
+		{"30 flights of 10 classes", many(30, 10), nil},
+		{"nothing", nil, []int{}},
+	} {
+		msgs := avsMessages(c.entries)
+		told := map[avail.Key]int{}
+		var sizes []int
+		for _, msg := range msgs {
+			sizes = append(sizes, len(msg))
+			classes := map[string]int{}
+			for _, e := range msg {
+				told[e.Key]++
+				classes[e.Key.FlightNum]++
+			}
+			if len(classes) > 24 {
+				t.Errorf("%s: a message has %d flights", c.what, len(classes))
+			}
+			for number, n := range classes {
+				if n > 8 {
+					t.Errorf("%s: a message has %d classes of U2%s", c.what, n, number)
+				}
+			}
+			out := &typeb.Message{Priority: "QU", Destinations: []typeb.Address{dest}, Origin: origin, Text: avs.Build(msg)}
+			if _, err := out.Encode(typeb.EncodeOptions{Charset: typeb.CharsetITA2, CRLF: true}); err != nil {
+				t.Errorf("%s: a message of %d classes is refused: %v", c.what, len(msg), err)
+			}
+		}
+		if len(told) != len(c.entries) {
+			t.Errorf("%s: %d of %d classes are told", c.what, len(told), len(c.entries))
+		}
+		for k, n := range told {
+			if n != 1 {
+				t.Errorf("%s: %v is told %d times", c.what, k, n)
+			}
+		}
+		if c.sizes != nil && fmt.Sprint(sizes) != fmt.Sprint(c.sizes) {
+			t.Errorf("%s goes out in messages of %v classes, want %v", c.what, sizes, c.sizes)
+		}
 	}
 }

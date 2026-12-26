@@ -832,12 +832,13 @@ func (t *Tenant) broadcastAvailability(ctx context.Context, date time.Time, inte
 			changed = append(changed, e)
 		}
 		failed := 0
-		for i := 0; i < len(changed); i += flightDatesPerMessage * 4 {
-			end := min(i+flightDatesPerMessage*4, len(changed))
-			if err := t.sendTypeBTo(ctx, append(t.distributionList(), t.partners...), avs.Build(changed[i:end]), "AVS"); err != nil {
+		var why error
+		for _, msg := range avsMessages(changed) {
+			if err := t.sendTypeBTo(ctx, append(t.distributionList(), t.partners...), avs.Build(msg), "AVS"); err != nil {
 				failed++
+				why = err
 				// Not heard: say it again next time.
-				for _, e := range changed[i:end] {
+				for _, e := range msg {
 					delete(t.avsSent, e.Key)
 				}
 			}
@@ -846,7 +847,7 @@ func (t *Tenant) broadcastAvailability(ctx context.Context, date time.Time, inte
 			}
 		}
 		if failed > 0 {
-			log.Warn("availability changes partly undelivered", "carrier", t.Carrier.Designator, "failed", failed)
+			log.Warn("availability changes partly undelivered", "carrier", t.Carrier.Designator, "failed", failed, "err", why)
 		}
 	}
 	go func() {
@@ -1034,6 +1035,61 @@ func (t *Tenant) ladderOfTheDay(date time.Time) []avail.Entry {
 		view(f.Marketing, f.MarketingNumber, f)
 	}
 	return out
+}
+
+// The limits of a message of changed availability. A Type B message
+// holds 60 lines of 63 characters. The message has 2 lines for a flight
+// on a date: its name, and its classes, each with its seats, as C/O220.
+// 9 such classes are 62 characters, and the ladder has 10 classes that
+// the broadcast of the 4 leaves out.
+//
+// The changes went out 96 classes to a message. When 96 flights had a
+// change each, as at a midnight, the message had 192 lines. When the
+// whole ladder of a flight moved at once, as when a flight that was off
+// flies again, its line had 69 characters. Each such message was refused
+// when it was made, and was tried again at each turn: the distribution
+// systems never heard the changes.
+const (
+	// avsFlights is the most flights on a date that 1 message has.
+	avsFlights = 24
+	// avsClasses is the most classes of 1 flight on a date that 1
+	// message has.
+	avsClasses = 8
+)
+
+// avsMessages divides the changed classes into messages that the network
+// takes: each has avsFlights flights at the most, and avsClasses classes
+// of each. The classes of a flight keep their order.
+func avsMessages(entries []avail.Entry) [][]avail.Entry {
+	type flight struct{ carrier, number, date, board, off string }
+	type place struct{ msg, classes int }
+	at := map[flight]*place{}
+	var msgs [][]avail.Entry
+	var flights []int // the flights in each message
+	for _, e := range entries {
+		k := flight{e.Key.Carrier, e.Key.FlightNum, e.Key.Date, e.Key.Board, e.Key.Off}
+		pl := at[k]
+		if pl == nil || pl.classes == avsClasses {
+			// The flight begins a line: in the first message with room,
+			// after the message that has its line before this one.
+			i := 0
+			if pl != nil {
+				i = pl.msg + 1
+			}
+			for i < len(msgs) && flights[i] >= avsFlights {
+				i++
+			}
+			if i == len(msgs) {
+				msgs, flights = append(msgs, nil), append(flights, 0)
+			}
+			flights[i]++
+			pl = &place{msg: i}
+			at[k] = pl
+		}
+		msgs[pl.msg] = append(msgs[pl.msg], e)
+		pl.classes++
+	}
+	return msgs
 }
 
 // notFlown is the availability of the classes of flights on dates that

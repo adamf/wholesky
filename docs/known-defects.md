@@ -948,7 +948,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   - The airport took such a flight as the flight that a connecting
     party came in on, and counted the party as a missed connection with
     its compensation. It checked a passenger through to such a flight,
-    and rushed the bags that a flight left behind on one.
+    and rushed the bags that a flight left behind on one. A flight that
+    landed after midnight and is off on the day of its landing was a
+    cancelled arrival: the plan of that day has it as off.
   - The next flight over a pair, which sets what a denied boarding or a
     missed connection costs, could be such a flight.
   - A joint venture shared its pool by seats that had such flights in
@@ -1007,6 +1009,21 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   books at its start kept them. With the calendar they are of 1 day of
   the week. The world now keeps them when it continues a saved day, and
   writes them again when it does not.
+- **The changes of many classes did not reach the distribution
+  systems.** A carrier tells the classes whose availability changed in
+  messages of 96 classes. A Type B message holds 60 lines of 63
+  characters. When 96 flights had a change each, the message had 192
+  lines. When the whole ladder of a flight moved at once, the line of
+  its 10 classes had 69 characters. Each such message was refused when
+  it was made, and the carrier tried the same message again at each
+  turn: the log said "availability changes partly undelivered" and no
+  more. The work on the flight that is off found it, on a live world of
+  20 carriers on 26 December 2026: at the midnight after a Tuesday, each
+  class of each flight that had been off was open again, and easyJet's
+  changes were refused at each turn for the rest of the run. A message
+  now has 24 flights at the most and 8 classes of a flight, and the log
+  says why a message was not sent. jetway's `avs.Build` puts the classes
+  of a flight on 1 line of any length: that is not changed.
 
 ## Open: the day and its clock
 
