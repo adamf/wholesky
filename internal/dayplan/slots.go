@@ -454,7 +454,9 @@ func (p *Plan) release(m *world.Manifest, f world.Flight, now int, held bool) ([
 	}
 	key := Key(f)
 	p.mu.Lock()
-	if pf := p.Flights[key]; held && (pf == nil || !pf.Cancelled) {
+	if pf := p.Flights[key]; held && (pf == nil || !pf.Cancelled || pf.Off) {
+		// A flight that is off is not a cancellation: the plan does not
+		// hold it as one, and nothing is announced.
 		p.mu.Unlock()
 		return nil, false
 	}

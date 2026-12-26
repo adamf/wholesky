@@ -232,3 +232,54 @@ func TestASavedDayHasItsDateOfTheCalendar(t *testing.T) {
 		t.Errorf("a day that was saved with no date gave the plan the date %s", q.Calendar)
 	}
 }
+
+// A flight that is off is not a cancellation, and the plan does not hold
+// it as one. The world asks the plan before it announces a cancellation:
+// the plan says that it holds the cancellation of UA1, which a seat
+// cancelled, and that it holds none of UA3, which is off on the Tuesday.
+// A flight that flies is not held either. A world can ask from the work
+// that the plan gives it to do, while the plan holds its lock: the date
+// is read with no lock.
+func TestThePlanAnnouncesNoCancellationOfAFlightThatIsOff(t *testing.T) {
+	m := weekLines()
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Calendar: tuesday})
+	if fate := p.Of(m.Flights[2]); !fate.Off || !fate.Cancelled {
+		t.Fatalf("UA3 on a Tuesday has the fate %+v", fate)
+	}
+	if _, held := p.Announce(m, m.Flights[2], 0); held {
+		t.Error("the plan holds the flight that is off as a cancellation to announce")
+	}
+	if _, held := p.Announce(m, m.Flights[4], 0); held {
+		t.Error("the plan holds a flight that flies as a cancellation to announce")
+	}
+	p.Update(m.Flights[0], func(pf *Flight) { pf.Cancelled, pf.Reason = true, "cancelled by the seat" })
+	if _, held := p.Announce(m, m.Flights[0], 0); !held {
+		t.Error("the plan does not hold the cancellation of UA1")
+	}
+	var inside time.Time
+	p.Update(m.Flights[4], func(*Flight) { inside = p.CalendarDay() })
+	if !inside.Equal(tuesday) {
+		t.Errorf("the date that is read while the plan holds its lock is %s", inside)
+	}
+}
+
+// A world gives the plan the date of each new day. The new day after the
+// Tuesday is built for the Friday 29 January, as a world does that
+// starts again 3 days later: 8 flights fly. Built for the Saturday 30
+// January, 4 fly. The plan that is given no date has no calendar from
+// then, and each flight flies.
+func TestTheNewDayIsOfTheDateThatTheWorldGives(t *testing.T) {
+	m := weekLines()
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Calendar: tuesday})
+	for _, c := range []struct {
+		day         time.Time
+		flying, off int
+	}{{tuesday.AddDate(0, 0, 3), 8, 0}, {tuesday.AddDate(0, 0, 4), 4, 4}, {time.Time{}, 8, 0}} {
+		p.RebuildOn(m, onTime, c.day)
+		if flying, off := p.Flying(); flying != c.flying || off != c.off || !p.CalendarDay().Equal(c.day) || !p.Calendar.Equal(c.day) {
+			t.Errorf("the day built for %s: %d flights fly and %d are off on %s, want %d and %d", c.day.Format("Monday 2006-01-02"), flying, off, p.CalendarDay().Format("2006-01-02"), c.flying, c.off)
+		}
+	}
+}

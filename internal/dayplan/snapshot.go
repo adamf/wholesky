@@ -494,6 +494,7 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 		// and the new day that follows is the day after it.
 		p.rotMu.Lock()
 		p.Calendar, p.rotDay, p.rotAll = st.Calendar, st.Calendar, nil
+		p.calNow.Store(&st.Calendar)
 		p.rotMu.Unlock()
 	}
 	p.Flights = flights

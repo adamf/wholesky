@@ -341,22 +341,35 @@ func (p *Plan) Rebuild(m *world.Manifest, own Own) {
 	if p == nil {
 		return
 	}
-	// An aircraft that the day left out of place begins the new day
-	// there, and not where the schedule has it. Both are of the lines of
-	// the day that ends, and the new day is the next day of the week.
-	left, checks := p.Left(), p.nextChecks(m)
 	day := p.calendar()
 	if !day.IsZero() {
 		day = day.AddDate(0, 0, 1)
 	}
+	p.RebuildOn(m, own, day)
+}
+
+// RebuildOn is Rebuild for a date of the calendar that the caller gives.
+// A world keeps the number of its day, and gives the plan the date of
+// that day at each midnight: the plan then does not count the days by
+// itself, and the 2 do not part. The zero time is a day with no
+// calendar.
+func (p *Plan) RebuildOn(m *world.Manifest, own Own, day time.Time) {
+	if p == nil {
+		return
+	}
+	// An aircraft that the day left out of place begins the new day
+	// there, and not where the schedule has it. Both are of the lines of
+	// the day that ends.
+	left, checks := p.Left(), p.nextChecks(m)
 	p.rebuild(m, own, left, checks, day)
 }
 
 // calendar is the date of the plan's day of the week.
 func (p *Plan) calendar() time.Time {
-	p.mu.RLock()
-	defer p.mu.RUnlock()
-	return p.Calendar
+	if day := p.calNow.Load(); day != nil {
+		return *day
+	}
+	return time.Time{}
 }
 
 // CalendarDay is the date whose day of the week the plan flies, and the
@@ -394,6 +407,7 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	p.rotOf, p.rotAll, p.hubs, p.mm, p.cr, p.rested = fresh.rotOf, fresh.rotAll, fresh.hubs, fresh.mm, fresh.cr, fresh.rested
 	fresh.rotMu.Unlock()
 	p.Calendar, p.rotDay = calendar, calendar
+	p.calNow.Store(&calendar)
 	p.rotMu.Unlock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
 	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec

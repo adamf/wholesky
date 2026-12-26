@@ -22,6 +22,7 @@ import (
 	"sort"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/adamf/jetway/pkg/atfm"
@@ -300,6 +301,10 @@ type Plan struct {
 	// rotMu. rested is the lines of the day that had no leg on the day
 	// before, cached with the rotations.
 	rotDay time.Time
+	// calNow is Calendar for a reader that holds no lock. The world asks
+	// for the date in the work that the plan gives it to do, and the plan
+	// holds its lock then.
+	calNow atomic.Pointer[time.Time]
 	rested map[string]bool
 	rotAll map[string][]world.Flight
 	hubs   map[string]string
@@ -445,6 +450,7 @@ func Build(m *world.Manifest, day time.Time, own Own) *Plan {
 func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 	p := &Plan{Day: day, Calendar: opts.Calendar, rotDay: opts.Calendar, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
 		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports, taxi: opts.Taxi}
+	p.calNow.Store(&opts.Calendar)
 	p.grounds(m)
 	for _, f := range m.Flights {
 		pf := &Flight{}
