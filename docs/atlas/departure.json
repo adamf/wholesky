@@ -65,7 +65,7 @@
        {"a": 15, "b": 44, "label": "taxi and queue", "cls": "accthin"}
      ],
      "ticks": [
-       {"t": 0, "row": 1, "label": "A wait for a pad, then 10, 15 or 25 min by the seats of the aircraft: 15 min and $5,000 for 100 to 249 seats."},
+       {"t": 0, "row": 1, "label": "A wait for a pad, then the de-icing: 15 min and $5,000 for an aircraft of 100 to 249 seats."},
        {"t": 0, "row": 2, "label": "The aircraft keeps its gate until the de-icing is done. The pads take half the rate of the runway."}
      ],
      "src": ["docs/noc.md#de-icing"]}

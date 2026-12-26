@@ -124,8 +124,9 @@ text{font-family:%(font)s;fill:%(ink)s;font-size:12px}
 class Fig:
     """An SVG figure. The classes take their colours from the page."""
 
-    def __init__(self, w, h, label, minw=None):
-        self.w, self.h, self.label, self.minw = w, h, label, minw
+    def __init__(self, w, h, label, minw=None, y0=0):
+        # y0 cuts an empty band off the top of a figure that is in the page
+        self.w, self.h, self.label, self.minw, self.y0 = w, h, label, minw, y0
         self.out = []
 
     def add(self, s):
@@ -157,7 +158,8 @@ class Fig:
         self.add("</g>")
 
     def svg(self, standalone=False):
-        head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" role="img" aria-label="%s"' % (self.w, self.h, esc(self.label))
+        y0 = 0 if standalone else self.y0
+        head = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 %d %d %d" role="img" aria-label="%s"' % (y0, self.w, self.h - y0, esc(self.label))
         if standalone:
             css = SVG_CSS % dict(LIGHT, font=SERIF.replace('"', "'"))
             body = ['%s width="%d" height="%d">' % (head, self.w, self.h), "<style>%s</style>" % css,
@@ -262,7 +264,7 @@ class Sheet:
 
 def whole_system(D, standalone=False, lint=False):
     S = Sheet(D)
-    g = Fig(S.W, S.H, "The passenger airline system on 1 sheet. Time runs across, from the booking window to the settlement. Each stave is a system of a party. Each vertical mark is a message from its sender to its receiver.", minw=1240)
+    g = Fig(S.W, S.H, "The passenger airline system on 1 sheet. Time runs across, from the booking window to the settlement. Each stave is a system of a party. Each vertical mark is a message from its sender to its receiver.", minw=1240, y0=34)
     ROW, y = S.ROW, S.y
     right = S.W - 6
 
@@ -478,7 +480,7 @@ def fig_matrix(D):
             cells.setdefault((m["from"], t), []).append(m)
     rows = [s for s in order if any(k[0] == s["id"] for k in cells)]
     cols = [s for s in order if any(k[1] == s["id"] for k in cells)]
-    W, LABX, X0, LH = 1500, 128, 292, 13.5
+    W, LABX, X0, LH = 1500, 128, 308, 13.5
     cw = (W - 4 - X0) / float(len(cols))
     cx = {s["id"]: X0 + i * cw for i, s in enumerate(cols)}
     heads = {s["id"]: wrap(s["name"], 12) for s in cols}
@@ -1057,8 +1059,9 @@ def days_table(C):
     """A table of days with a sparkline at the head of each column."""
     REFS.append(C["src"])
     cols, days = C["columns"], C["days"]
-    out = ['<table class="list cal">', "<thead>", "<tr><th></th>" + "".join('<th class="r">%s</th>' % caps(c["name"]) for c in cols) + "</tr>",
-           '<tr class="sp"><th>14 days</th>' + "".join('<th class="r">%s</th>' % spark([d[c["key"]] for d in days]) for c in cols) + "</tr>",
+    dense = len(cols) > 9
+    out = ['<table class="list cal%s">' % (" dense" if dense else ""), "<thead>", "<tr><th></th>" + "".join('<th class="r">%s</th>' % caps(c["name"]) for c in cols) + "</tr>",
+           '<tr class="sp"><th>14 days</th>' + "".join('<th class="r">%s</th>' % spark([d[c["key"]] for d in days], 62 if dense else 96) for c in cols) + "</tr>",
            "</thead>", "<tbody>"]
     for i, d in enumerate(days):
         off = "fly" in d and d["fly"] < days[0]["fly"]
@@ -1232,7 +1235,10 @@ def fig_rm(D):
     for (px_, py_), r in zip(pts, T["rows"]):
         g.dot(px_, py_, 2.6, "da")
         g.text(px_ + 8, py_ + 4, "−%.2f %%" % abs(r["change"]), "ts ta num", raw=True)
-        g.text(px_ + 8, py_ + 16, "%d s for the trial" % r["seconds"] if r["learn"] == 0 else "%d s" % r["seconds"], "ts tg num")
+        if r["learn"] == 0:
+            g.text(px_ + 8, py_ - 9, "%d s for the trial" % r["seconds"], "ts tg num")
+        else:
+            g.text(px_ + 8, py_ + 16, "%d s" % r["seconds"], "ts tg num")
         g.text(px_, top + ph + 18, "%d days" % r["learn"] if r["learn"] else "0", "ts tg num", "middle")
     # 4, the network programme
     N = R["network"]
@@ -1397,7 +1403,7 @@ nav .n{display:inline-block;width:1.6rem;color:var(--g1);font-variant-numeric:ta
 .row>p,.row>ul,.row>ol,.row>h3,.row>figcaption,.row>table{width:auto}
 aside.mn{font-size:.82rem;line-height:1.42;color:var(--g1);padding-top:.25rem}
 aside.mn p{width:auto;margin:0 0 .7rem}
-figure{margin:2.2rem 0 1.6rem;clear:both;width:100%%}
+figure{margin:1.5rem 0 1.6rem;clear:both;width:100%%}
 figure.wide{width:106%%;margin-left:-3%%}
 figure.col{width:55%%;clear:none}
 figure .scroll{overflow-x:auto;overflow-y:hidden;max-width:100%%}
@@ -1427,7 +1433,9 @@ figure.col table.list{min-width:0}
 table.tools td:first-child{width:36%%;white-space:nowrap}
 table.irr td.when{width:9%%;border-left:1px solid var(--ink);padding-left:.9rem;position:relative}
 table.irr th:first-child{padding-left:.9rem}
-table.irr{margin-left:5px;width:calc(100%% - 5px)}
+table.irr{margin-left:5px;width:calc(100%% - 5px);min-width:1100px}
+table.seat,table.cov{min-width:1040px}
+table.tools{min-width:0}
 table.irr td.when::before{content:'';position:absolute;left:-4px;top:.55rem;width:7px;height:7px;border-radius:50%%;background:var(--ink)}
 table.irr tr.brk td.when::before{background:var(--acc)}
 table.irr td:nth-child(2){width:22%%}
@@ -1444,6 +1452,10 @@ table.cal thead tr:first-child th{border-bottom:0}
 table.cal tr.off td{color:var(--g2)}
 table.cal tr[data-w] td{border-bottom:1px solid var(--g2)}
 table.cal tr.rng td{color:var(--g1);font-style:italic;border-bottom:0}
+table.cal td:first-child,table.cal th:first-child{white-space:nowrap}
+table.cal.dense{width:100%%}
+table.cal.dense td,table.cal.dense th{padding-right:.7rem}
+table.cal.dense tr.rng td{font-size:.74rem}
 figure.col .row{display:block}
 td code{white-space:nowrap}
 footer{margin-top:5rem;font-size:.86rem;color:var(--g1)}

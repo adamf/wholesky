@@ -1,5 +1,5 @@
 {
-  "about": "14 days of the compiled sky before the deferred defects and with them: the table of docs/noc.md, 'Defects and the minimum equipment list'. The days were flown for 24 January 2027 with no calendar, on 26 December 2026. Each figure is of 1 day.",
+  "about": "14 days of the compiled sky before the deferred defects and with them: the table of docs/noc.md, 'Defects and the minimum equipment list'. The days were flown for 24 January 2027 with no calendar, on 26 December 2026. Each figure is of 1 day. The plate has no column for the aircraft that are over an interval: 'over' has them.",
   "src": "docs/noc.md#defects-and-the-minimum-equipment-list",
   "columns": [
     {"key": "before", "name": "Cancelled, before"},
@@ -10,7 +10,6 @@
     {"key": "closed", "name": "closed"},
     {"key": "open", "name": "open when the day ends"},
     {"key": "night", "name": "open after the night"},
-    {"key": "over", "name": "Aircraft over an interval"},
     {"key": "stops", "name": "Legs that a limit stops"},
     {"key": "swapped", "name": "with another aircraft"},
     {"key": "fixed", "name": "fixed at the gate"},
