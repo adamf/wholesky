@@ -959,7 +959,8 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 			iv := 60 / g.padRate(f.From)
 			if st.kept {
 				// It keeps its de-icing, and the pad is taken for it at the
-				// minute at which its carrier's hold ended.
+				// minute at which it was ready, or at which its carrier's hold
+				// ended.
 				pads.take(f.From, float64(e.at), iv)
 				st.kept, st.again, st.at = false, false, base+pf.DeIce
 				heap.Push(h, surfEvent{at: st.at, kind: evRunway, i: e.i})
@@ -969,18 +970,17 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 			case st.from < 0 && now >= 0 && base <= now:
 				// It was ready before the present, and keeps the de-icing
 				// that it has. The pad is taken for it when it was de-iced.
+				// The tower has its planned time, as when it asked.
 				if pf.DeIce > 0 {
 					planned(f, base)
-					if pf.DeIced > 0 && pf.DeIceHold > 0 {
-						// Its carrier held it, and it took its pad when the
-						// hold ended.
+					if pf.DeIced > 0 {
+						// It took its pad when it was ready, or when its
+						// carrier's hold ended.
 						*st = iceRun{from: base, at: base + pf.DeIceHold, again: true, kept: true, n: pf.DeIced, held: pf.DeIceHold}
 						heap.Push(h, surfEvent{at: st.at, kind: evPad, i: e.i})
 						continue
 					}
-					if pf.DeIced > 0 {
-						pads.take(f.From, float64(base), iv)
-					}
+					// It was held, and left with no de-icing: it takes no pad.
 					*st = iceRun{from: base, at: base + pf.DeIce, n: pf.DeIced, held: pf.DeIceHold}
 					heap.Push(h, surfEvent{at: st.at, kind: evRunway, i: e.i})
 					continue
@@ -1085,7 +1085,7 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 				continue
 			}
 		}
-		if hold != pf.Hold || queue != pf.Queue || deice != pf.DeIce || times != pf.DeIced || held != pf.DeIceHold {
+		if hold != pf.Hold || queue != pf.Queue || deice != pf.DeIce {
 			note(f)
 			p.tally(pf, -1)
 			pf.Hold, pf.Queue, pf.DeIce, pf.DeIced, pf.DeIceHold = hold, queue, deice, times, held

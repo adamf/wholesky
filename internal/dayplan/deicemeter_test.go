@@ -71,6 +71,27 @@ func TestTheTowerPlansADepartureBehindTheOnesThatAreHeld(t *testing.T) {
 	unchanged(t, p, m, 601)
 }
 
+// A departure that was ready keeps its hold and its de-icing when its wait
+// for the runway changes.
+//
+// The day is that of the hold. At 1030 a seat cancels UA4, which was held
+// to 1051. UA5 and UA6 were ready at 1000, and keep their holds to 1121
+// and 1151 and their pads. UA3 has 1126, and the time of UA4 is free: UA5
+// asks for 1147 and takes off at 1156, after 9 minutes, and UA6 takes off
+// at 1226, after 9 minutes. The schedule has them wait 12 and 15 minutes.
+func TestAHeldDepartureKeepsItsHoldWhenItsWaitForTheRunwayChanges(t *testing.T) {
+	m := iceWorld(600, 600, 600, 600, 600, 600)
+	p := BuildWith(m, testDay, calm, Options{Weather: snow(600, 900, 0.1), DeIceHold: map[string]bool{"UA": true}})
+	p.Update(m.Flights[3], cancelByOperations)
+	p.Replan(m, "UA", "N4", 630)
+	p.Surface(m, 630)
+	iceFates(t, p, m, map[string][6]int{
+		"1": {15, 1, 0, 0, 15, 15}, "2": {21, 1, 0, 21, 21, 42}, "3": {36, 1, 21, 33, 36, 69},
+		"5": {96, 1, 81, -3, 96, 93}, "6": {126, 1, 111, -6, 126, 120},
+	})
+	unchanged(t, p, m, 630)
+}
+
 // A departure of a carrier with the tower's rule can take the runway
 // before a departure that was held, and the held departure is then
 // de-iced again. It is held before its second de-icing too.
@@ -145,4 +166,83 @@ func TestADepartureThatLeftWithNoDeIcingTakesNoPad(t *testing.T) {
 	})
 	unchanged(t, p, m, -1)
 	unchanged(t, p, m, 610)
+}
+
+// A departure that was held and left with no de-icing takes no pad at the
+// end of its hold either.
+//
+// The day is that of the test before with 5 flights of United, and snow
+// falls again from 1052. UA4 leaves at 1051 with no de-icing. The hold of
+// UA5 ends at 1121, in the second snow: it is de-iced then, and takes off
+// at its planned time, 1226. ZZ6 is ready at 1053, in the second snow, and
+// has a pad at once. Its carrier has the tower's rule.
+//
+//	1053  ZZ6 is off the pad at 1108 and asks for 1119. UA4 has 1156, and
+//	      the runway is free at 1226: 67 minutes. Back at 1153.
+//	1153  It is off the pad at 1208 and asks for 1219. UA5 has 1226, and
+//	      the runway is free at 1256: 37 minutes. It takes off then.
+//
+// ZZ6 is de-iced 2 times in 75 minutes. At 1010 the 5 of United were
+// ready. UA4 takes no pad at 1051, and ZZ6 still has its pad at once at
+// 1053: with a wait of 4 minutes for a pad it would be de-iced in 79.
+func TestADepartureThatLeftWithNoDeIcingTakesNoPadWhenItsHoldEnds(t *testing.T) {
+	m := iceWorld(600, 600, 600, 600, 600, 653)
+	m.Carriers = append(m.Carriers, world.Carrier{Designator: "ZZ", Hub: "RWY"})
+	m.Flights[5].Carrier = "ZZ"
+	cells := append(snow(600, 640, 1), Cell{Name: "RWYB", Start: 600, End: 900, Factor: 0.1, Airports: []string{"RWY"}},
+		Cell{Name: "RWYC", Start: 652, End: 900, Factor: 1, Airports: []string{"RWY"}, Kind: KindSnow})
+	p := BuildWith(m, testDay, calm, Options{Weather: cells, DeIceHold: map[string]bool{"UA": true}})
+	iceFates(t, p, m, map[string][6]int{
+		"3": {36, 1, 21, 33, 36, 69},
+		"4": {51, 0, 51, 45, 51, 96}, "5": {96, 1, 81, 27, 96, 123},
+		"6": {75, 2, 0, 37, 75, 112},
+	})
+	unchanged(t, p, m, -1)
+	unchanged(t, p, m, 610)
+}
+
+// The tower plans a departure behind the runway as it is, also when the
+// departures before it were not de-iced.
+//
+// UA1, UA2 and UA3 are ready at 1000, when no snow falls, and a system
+// that says no kind leaves the runway 1 take-off each 30 minutes: they
+// take off at 1011, 1041 and 1111. Snow falls from 1001, and UA4 is ready
+// then. The schedule has the 4 wait 0, 3, 6 and 8 minutes, a mean of 4:
+// RWY is 7 minutes from the gate to the runway with no wait, and a
+// departure takes off inside its holdover time when it waits no more than
+// 38 minutes.
+//
+// UA4 would be off the pad at 1016 and ask for 1027. The runway is free at
+// 1141: 74 minutes. It is held to 1141 less 11, less 38, less 15, which is
+// 1037, for 36 minutes. It is off the pad at 1052, asks for 1103 and waits
+// 38 minutes.
+func TestTheTowerPlansADepartureBehindTheRunwayAsItIs(t *testing.T) {
+	m := iceWorld(600, 600, 600, 601)
+	cells := append(snow(601, 900, 1), Cell{Name: "RWYB", Start: 600, End: 900, Factor: 0.1, Airports: []string{"RWY"}})
+	p := BuildWith(m, testDay, calm, Options{Weather: cells, DeIceHold: map[string]bool{"UA": true}})
+	iceFates(t, p, m, map[string][6]int{
+		"1": {0, 0, 0, 0, 0, 0}, "2": {0, 0, 0, 27, 0, 27}, "3": {0, 0, 0, 54, 0, 54},
+		"4": {51, 1, 36, 30, 51, 81},
+	})
+	noRestart(t, p)
+	unchanged(t, p, m, -1)
+}
+
+// The tower's planned time for a departure has the departure's wait for a
+// pad.
+//
+// 3 flights are ready at 1000, and the snow leaves the runway 1 take-off
+// each 20 minutes. The schedule has them wait 0, 3 and 6 minutes, a mean
+// of 3: RWY is 8 minutes from the gate to the runway with no wait, and a
+// departure takes off inside its holdover time when it waits no more than
+// 37 minutes. The planned times are 1026, 1046 and 1106. UA3 waits 12
+// minutes for a pad, is off it at 1027 and asks for 1038: a wait of 28
+// minutes, and it is not held. With no wait for a pad in the plan it
+// would ask for 1026, wait 40, and be held.
+func TestTheTowersPlannedTimeHasTheWaitForAPad(t *testing.T) {
+	m := iceWorld(600, 600, 600)
+	p := BuildWith(m, testDay, calm, Options{Weather: snow(600, 900, 0.15), DeIceHold: map[string]bool{"UA": true}})
+	iceFates(t, p, m, map[string][6]int{"1": {15, 1, 0, 0, 15, 15}, "2": {21, 1, 0, 11, 21, 32}, "3": {27, 1, 0, 22, 27, 49}})
+	noRestart(t, p)
+	unchanged(t, p, m, -1)
 }

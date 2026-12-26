@@ -198,4 +198,13 @@ func TestADepartureThatIsHeldLeavesWithNoDeIcingWhenTheSnowEnds(t *testing.T) {
 	// At 1100 UA4 was ready and held, with no de-icing: it keeps its
 	// minutes, and takes no pad.
 	unchanged(t, p, m, 660)
+	// At 1100 a seat cancels UA5. UA6 was ready and is held to 1151: it
+	// keeps its hold of 111 minutes. UA4 has 1156, and UA6 takes off at
+	// 1226 in place of 1256, after 24 minutes.
+	p.Update(m.Flights[4], cancelByOperations)
+	p.Replan(m, "UA", "N5", 660)
+	p.Surface(m, 660)
+	if a := fates(p, m)["6"]; a.DeIce != 111 || a.DeIced != 0 || a.DeIceHold != 111 || a.Queue != 9 || a.DepDelay != 111 || a.ArrDelay != 120 {
+		t.Errorf("UA6 keeps its hold and waits 24 minutes for the runway: %+v", a)
+	}
 }

@@ -455,6 +455,7 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	// the choice in its own state. The policies stand.
 	p.dayN, p.mxPolicy, p.fix, p.gate = fresh.dayN, fresh.mxPolicy, nil, fresh.gate
 	p.gr, p.dirty, p.noAirports, p.nights, p.gateWaits = fresh.gr, false, fresh.noAirports, fresh.nights, fresh.gateWaits
+	p.iceHold = fresh.iceHold
 	p.hand, p.seen, p.stale = fresh.hand, fresh.seen, fresh.stale
 	// The counts of the times that the plan gave up are of the plan from
 	// its first day.

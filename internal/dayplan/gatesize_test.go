@@ -85,6 +85,33 @@ func TestTheScheduleGivesACarrierItsGatesOfEachSize(t *testing.T) {
 	}
 }
 
+// On a recorded day the count of the gates of a size is no less than the
+// most aircraft of that size that the record has at a gate at 1 time.
+//
+// In the record UA52 left 70 minutes late, at 1220: W5 was at its gate to
+// 1220, and W6 came to its gate at 1215. The record has 2 wide-body
+// aircraft at a gate at 1 time, where the schedule has 1: United has 3
+// wide-body gates, and the 2 narrow-body gates of its schedule. The day as
+// built is the record, and no flight waits.
+func TestARecordedDayHasItsGatesOfEachSize(t *testing.T) {
+	m := sizeWorld()
+	m.Replay = &world.Replay{Date: testDay}
+	for i := range m.Flights {
+		m.Flights[i].Actual = &world.Actual{}
+	}
+	m.Flights[9].Actual = &world.Actual{DepDelay: 70, ArrDelay: 70}
+	p := BuildWith(m, testDay, nil, Options{})
+	if narrow, wide := p.GatesBySize("UA", "HUB"); narrow != 2 || wide != 3 {
+		t.Errorf("the record gives United %d narrow-body gates and %d wide-body gates, want 2 and 3", narrow, wide)
+	}
+	for n, a := range fates(p, m) {
+		if a.GateWait != 0 || a.Remote {
+			t.Errorf("UA%s is as recorded: %+v", n, a)
+		}
+	}
+	unchanged(t, p, m, -1)
+}
+
 // A wide-body aircraft takes a wide-body gate only. A smaller aircraft
 // takes a narrow-body gate when one is free, and a wide-body gate when
 // none is. A gate that an aircraft leaves goes to the first arrival that
@@ -289,15 +316,31 @@ func TestASeatSendsAnArrivalToARemoteStandAtOnce(t *testing.T) {
 	if w := q.GateWaiters(); len(w) != 0 {
 		t.Errorf("a day with no wait lists no flight: %v", w)
 	}
+	// The gates are then held: UA12 and UA22 get the delays of the test,
+	// and UA31 has no wait that it keeps. It goes to a remote stand at
+	// 1140, as the seat chose, and is 15 minutes late for the bus.
+	for _, d := range []struct {
+		leg, minutes int
+		tail         string
+	}{{1, 130, "N1"}, {3, 85, "N2"}} {
+		q.Update(m.Flights[d.leg], func(pf *Flight) { pf.Own = d.minutes })
+		q.Replan(m, "UA", d.tail, -1)
+	}
+	q.Surface(m, -1)
+	if a, b := fates(q, m)["31"], fates(q, m)["32"]; a.GateWait != 0 || !a.Remote || a.Bus != 15 || a.ArrDelay != 15 || b.LateAircraft != 15 || b.DepDelay != 15 {
+		t.Errorf("UA31 goes to a remote stand at once and is 15 minutes late, and UA32 leaves 15 minutes late: %+v, %+v", a, b)
+	}
 	// A wait of 15 minutes is not listed, and one of 16 is. UA12 leaves at
 	// 1155 and then at 1156, and UA31 waits for its gate from 1140.
-	for own, want := range map[int]int{75: 0, 76: 1} {
+	for _, c := range [][2]int{{75, 0}, {76, 1}} {
+		own, want := c[0], c[1]
 		q = BuildWith(m, testDay, delays(map[string][2]int{"0012": {own, own}, "0022": {85, 85}}), Options{Calm: true})
 		if a, w := fates(q, m)["31"], q.GateWaiters(); a.GateWait != own-60 || len(w) != want {
 			t.Errorf("UA31 waits %d minutes: %+v, and the plan lists %d flights, want %d", own-60, a, len(w), want)
 		}
 	}
-	// A flight that is cancelled is not listed.
+	// A flight that is cancelled is not listed: UA31, with its wait of 16
+	// minutes.
 	q.Update(m.Flights[4], cancelByOperations)
 	q.Surface(m, -1)
 	if w := q.GateWaiters(); len(w) != 0 {
