@@ -2293,22 +2293,25 @@ type skyState struct {
 // world that starts in the middle of one: they land.
 func (s *Sim) aloftAt(day time.Time, pos int) *skyState {
 	sky := &skyState{air: map[string]*aloft{}, late: map[string]*aloft{}, gone: map[string]*aloft{}}
+	yesterday := day.AddDate(0, 0, -1)
 	for code, t := range s.Tenants {
-		for _, f := range s.flying(code) {
+		for _, f := range s.timetable(code) {
+			today := s.fliesOn(f, day)
 			fate := s.fate.Of(f)
 			depDelay, arrDelay := s.flightDelays(f, day)
 			d, a := f.DepMin+depDelay, f.ArrMin+arrDelay
-			if fate.Cancelled && !s.External(code) {
+			if today && fate.Cancelled && !s.External(code) {
 				if d <= pos && a > pos {
 					sky.gone[dayplan.Key(f)] = &aloft{t: t, f: f, due: a}
 				}
 				continue
 			}
 			switch {
-			case d <= pos && a > pos:
+			case today && d <= pos && a > pos:
 				sky.air[dayplan.Key(f)] = &aloft{t: t, f: f, reg: regOf(f), due: a, depDelay: depDelay, arrDelay: arrDelay, today: true}
-			case d-24*60 <= pos && a-24*60 > pos:
-				// It left yesterday evening and lands this morning.
+			case d-24*60 <= pos && a-24*60 > pos && s.fliesOn(f, yesterday):
+				// It left yesterday evening and lands this morning: it is
+				// a flight of yesterday, and the schedule had it then.
 				sky.air[dayplan.Key(f)] = &aloft{t: t, f: f, reg: regOf(f), due: a - 24*60, depDelay: depDelay, arrDelay: arrDelay}
 			}
 		}
@@ -2383,12 +2386,37 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 				t.AtTheAirport(cur)
 				s.flyFerries(ctx, t, code, day, prev, cur)
 			}
-			for _, f := range s.flying(code) {
+			for _, f := range s.timetable(code) {
+				// A flight of the schedule is 2 flights in a turn of the
+				// loop: the flight of today, and the flight of tomorrow.
+				// A flight that leaves in the first hours of a day has
+				// its first steps on the evening before, and those are
+				// of tomorrow's flight: they run when the schedule has
+				// the flight tomorrow.
+				today, next := s.fliesOn(f, day), s.fliesOn(f, day.AddDate(0, 0, 1))
+				if !today && !next {
+					continue
+				}
+				// mine says a step at a minute from the flight's own
+				// midnight is of a flight that flies: a minute before
+				// the midnight is on this evening, for tomorrow.
+				mine := func(at int) bool {
+					if at < 0 {
+						return next
+					}
+					return today
+				}
 				fate := s.fate.Of(f)
+				if !today {
+					// The plan of today has the flight as off, with the
+					// fate of a cancelled flight. Tomorrow's flight is
+					// not cancelled: the plan of tomorrow has its fate.
+					fate = dayplan.Flight{}
+				}
 				reg := s.reg(f)
 				depDelay, arrDelay := s.flightDelays(f, day)
 				closed := s.isClosed(f.From, f.To)
-				if d := f.DepMin + depDelay; closed && !external && !fate.Cancelled && d > prev && d <= cur {
+				if d := f.DepMin + depDelay; today && closed && !external && !fate.Cancelled && d > prev && d <= cur {
 					// A flight that comes due at a closed airport does
 					// not leave, so it is cancelled now. The closure's
 					// own cancellations go out one flight at a time and
@@ -2479,7 +2507,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 				// United States has the time of the command centre's
 				// program, and a flight of a required reroute has its
 				// route: see flow.go.
-				if w := wrapMin(f.DepMin - slotBefore); !cancelled && w > prev && w <= cur {
+				if w := wrapMin(f.DepMin - slotBefore); !cancelled && mine(f.DepMin-slotBefore) && w > prev && w <= cur {
 					switch {
 					case fate.Program != "":
 						go s.askEDCT(ctx, f, fate)
@@ -2503,6 +2531,9 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 						name   string
 					}{{180, "pnl"}, {45, "run"}} {
 						w := f.DepMin - step.before
+						if !mine(w) {
+							continue
+						}
 						if w < 0 {
 							w += 24 * 60
 						}
@@ -2531,6 +2562,9 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 						}
 					}
 					w += s.groundLater(f, w, prev)
+					if !mine(w) {
+						continue
+					}
 					if w < 0 {
 						// A departure in the first hours after midnight
 						// opens its counter the evening before. Left
@@ -2573,6 +2607,8 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 				if cancelled && !external {
 					continue
 				}
+				// A flight that is off today does not leave: the plan
+				// holds it, and does not let it depart.
 				if d := f.DepMin + depDelay; d > prev && d <= cur {
 					if !s.fate.Depart(f, cur) {
 						// The plan changed while this turn ran: the flight
