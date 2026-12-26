@@ -33,7 +33,7 @@
           ]
         },
         {
-          "p": "3 marks are less than they look. The world sends no SSM: its schedule is a file, and a change on the day is an ASM. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release and the deferred defect are dashed, because they are not on the main branch. [Plate 10](#built) has what the world has of each system of an airline.",
+          "p": "3 marks are less than they look. The world sends no SSM: its schedule is a file, and a change on the day is an ASM. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release is dashed, because it is not on the main branch. [Plate 10](#built) has what the world has of each system of an airline.",
           "n": [
             "[missing-systems.md](docs/missing-systems.md#large-systems-on-the-wire) lists what each system of the sheet lacks."
           ]
@@ -142,8 +142,15 @@
           ]
         },
         {
-          "p": "The desk recovers 1 line at a time. A recovery that solves the aircraft, the crews and the passengers of the whole day together is not built. A heavy check is a count of days, with no work and no cost. Defects that are deferred under a minimum equipment list are pending on another branch.",
+          "p": "The desk recovers 1 line at a time. A recovery that solves the aircraft, the crews and the passengers of the whole day together is not built. A heavy check is a count of days, with no work and no cost.",
           "n": ["[noc.md, What is not done](docs/noc.md#what-is-not-done)"]
+        },
+        {
+          "p": "An aircraft also finds defects in service. 1 aircraft in 8 finds on a day a defect that the minimum equipment list lets it fly with. The defect is deferred, and the aircraft flies with the limit of the item: no long leg with 1 air conditioning pack, no route far from an airport with no auxiliary power unit. A stand at a maintenance station closes the defect when it has the hours and the part. An aircraft whose defect is over its repair interval does not fly.",
+          "n": [
+            "The repair intervals are those of the FAA's master list: 3 days for category B, 10 for C and 120 for D. The rate of 1 in 8, the list of 13 items and their limits are the world's own. [noc.md, Defects and the minimum equipment list](docs/noc.md#defects-and-the-minimum-equipment-list)",
+            "In 14 days of the compiled sky, 3,905 to 4,031 defects are found on a day. The limit of a deferred defect stops 32 to 52 legs a day, and the work costs 21.7 million to 24.3 million dollars a day. Plate 7 has the 14 days."
+          ]
         }
       ]
     },
@@ -194,7 +201,7 @@
         },
         {
           "fig": "irregular",
-          "cap": "16 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.",
+          "cap": "18 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.",
           "n": [
             "The figures of flow management are of the compiled sky of 15 January 2027, with the storms that the document draws. [noc.md, What flow management costs a day](docs/noc.md#what-flow-management-costs-a-day)",
             "The measured day of the notices flies 4 carriers of the compiled world. Each cancels its 6 fullest flights 2 hours before they leave. [run-a-carrier.md, A measured day](docs/run-a-carrier.md#a-measured-day)",
@@ -238,6 +245,20 @@
           "p": "The cancellations do not grow from day to day: the second week has a mean of 331 a day, and the first 339. A day ends with 0.27 to 0.39 % of its flights cancelled. Most are for a crew, and the Thursdays and the Fridays have the most. The aircraft out of place stay between 52 and 77, because the desks send aircraft home each day.",
           "n": [
             "Without the rules that carry an aircraft over, day 14 ended with 1,346 flights cancelled. [noc.md, A new day](docs/noc.md#a-new-day)"
+          ]
+        },
+        {
+          "p": "The world has deferred defects since 26 December 2026, and the 14 days of the first table were flown before them. The second table is 14 days of the same sky with no calendar, before the defects and with them. The defects add 21 cancelled flights on a day as a mean, and 7 aircraft out of place. The open defects do not grow from day to day: a day ends with 2,195 to 2,308 of them, and the night closes 1,481 to 1,582.",
+          "n": [
+            "[noc.md, Defects and the minimum equipment list](docs/noc.md#defects-and-the-minimum-equipment-list) has the 14 days. They were flown for 24 January 2027 with no calendar, on 26 December 2026. A leg that a limit stops is counted when the desk decides about it."
+          ]
+        },
+        {
+          "fig": "defects14",
+          "cap": "14 days of the compiled sky before the deferred defects and with them. Each column has its 14 values as a line. Of the legs that a limit stops, the last 3 columns have what the desk did.",
+          "n": [
+            "In the 14 days the desk decided about 578 legs that a limit stops: 413 for 1 air conditioning pack, 100 for the auxiliary power unit, 61 for the fuel pump and 4 for the automatic landing system.",
+            "7 defects were over their repair interval at the end of a day, and 9 flights of the 14 days were cancelled for an interval."
           ]
         },
         {
@@ -353,7 +374,7 @@
           "cap": "33 systems of an airline against the world of 26 December 2026. A full mark is a system that the documents call done. Each full system still has a limit, and the column of what it lacks gives it.",
           "n": [
             "[missing-systems.md](docs/missing-systems.md#large-systems-on-the-wire) lists the systems in the order of their share of a day's traffic. It gives the first 5 rows as the core that the world began with.",
-            "3 branches are pending on 26 December 2026: defects deferred under a minimum equipment list, the dispatch release, and de-icing by climate with gates by size. A dashed ring marks each."
+            "2 branches are pending on 26 December 2026: the dispatch release, and de-icing by climate with gates by size. A dashed ring marks each."
           ]
         },
         {

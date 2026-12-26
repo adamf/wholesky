@@ -68,7 +68,7 @@
       "systems": [
         {"id": "occ", "name": "operations control", "what": "The operations desk and the network operations centre.", "package": ["internal/noc", "internal/dayplan", "jetway:pkg/ops"]},
         {"id": "crew", "name": "crew control", "what": "The roster of named crew members and the reserves.", "package": ["internal/workforce", "jetway:pkg/crew"]},
-        {"id": "mx", "name": "maintenance control", "what": "The routine checks, the spares and the aircraft of a heavy check.", "package": ["internal/dayplan"]},
+        {"id": "mx", "name": "maintenance control", "what": "The routine checks, the spares, the aircraft of a heavy check, and the defects that are deferred under an equipment list.", "package": ["internal/dayplan", "jetway:pkg/mel"]},
         {"id": "dsp", "name": "flight planning and dispatch", "what": "The flight plan that operations file. The dispatch release is pending.", "package": ["internal/host"]}
       ],
       "lines": ["Carrier,", "operations"]

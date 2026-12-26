@@ -194,7 +194,7 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <text x="116" y="589">crew control</text>
 </g>
 <g>
-<title>maintenance control. The routine checks, the spares and the aircraft of a heavy check.</title>
+<title>maintenance control. The routine checks, the spares, the aircraft of a heavy check, and the defects that are deferred under an equipment list.</title>
 <line x1="292" y1="609" x2="1494" y2="609" class="lh"/>
 <text x="116" y="613">maintenance control</text>
 </g>
@@ -315,8 +315,8 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <text x="1388.5" y="601" class="tg halo">routine check, 6 h</text>
 </g>
 <g>
-<title>a defect is deferred, after the arrival. A defect of an item of the minimum equipment list is deferred. The aircraft flies with the limit of the item until a station closes the defect. This entry is not on the main branch.</title>
-<line x1="1346" y1="605" x2="1346" y2="613" class="lb dash"/>
+<title>a defect is deferred, after the arrival. 1 aircraft in 8 finds on a day a defect that the minimum equipment list lets it fly with. The defect is deferred. The aircraft flies with the limit of the item, and a maintenance station closes the defect inside its repair interval.</title>
+<line x1="1346" y1="605" x2="1346" y2="613" class="lb"/>
 <line x1="1346" y1="603" x2="1346" y2="615" class="hit"/>
 <text x="1350.5" y="624" class="tg halo">defect deferred</text>
 </g>

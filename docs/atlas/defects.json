@@ -1,0 +1,35 @@
+{
+  "about": "14 days of the compiled sky before the deferred defects and with them: the table of docs/noc.md, 'Defects and the minimum equipment list'. The days were flown for 24 January 2027 with no calendar, on 26 December 2026. Each figure is of 1 day.",
+  "src": "docs/noc.md#defects-and-the-minimum-equipment-list",
+  "columns": [
+    {"key": "before", "name": "Cancelled, before"},
+    {"key": "cancelled", "name": "with the defects"},
+    {"key": "out_before", "name": "Out of place, before"},
+    {"key": "out", "name": "with the defects"},
+    {"key": "found", "name": "Defects found"},
+    {"key": "closed", "name": "closed"},
+    {"key": "open", "name": "open when the day ends"},
+    {"key": "night", "name": "open after the night"},
+    {"key": "over", "name": "Aircraft over an interval"},
+    {"key": "stops", "name": "Legs that a limit stops"},
+    {"key": "swapped", "name": "with another aircraft"},
+    {"key": "fixed", "name": "fixed at the gate"},
+    {"key": "lost", "name": "cancelled"}
+  ],
+  "days": [
+    {"day": "Day 1", "before": 321, "cancelled": 343, "out_before": 64, "out": 70, "found": 3997, "closed": 3096, "open": 2195, "night": 714, "over": 0, "stops": 39, "swapped": 21, "fixed": 3, "lost": 14},
+    {"day": "Day 2", "before": 303, "cancelled": 327, "out_before": 52, "out": 61, "found": 3905, "closed": 3873, "open": 2227, "night": 696, "over": 0, "stops": 45, "swapped": 27, "fixed": 4, "lost": 14},
+    {"day": "Day 3", "before": 309, "cancelled": 332, "out_before": 65, "out": 69, "found": 3921, "closed": 3915, "open": 2233, "night": 710, "over": 0, "stops": 32, "swapped": 11, "fixed": 4, "lost": 17},
+    {"day": "Day 4", "before": 344, "cancelled": 367, "out_before": 64, "out": 71, "found": 3932, "closed": 3964, "open": 2201, "night": 708, "over": 0, "stops": 50, "swapped": 31, "fixed": 2, "lost": 17},
+    {"day": "Day 5", "before": 416, "cancelled": 448, "out_before": 71, "out": 73, "found": 3935, "closed": 3830, "open": 2306, "night": 738, "over": 1, "stops": 40, "swapped": 19, "fixed": 2, "lost": 19},
+    {"day": "Day 6", "before": 353, "cancelled": 387, "out_before": 71, "out": 82, "found": 3972, "closed": 4055, "open": 2222, "night": 708, "over": 0, "stops": 45, "swapped": 25, "fixed": 1, "lost": 19},
+    {"day": "Day 7", "before": 382, "cancelled": 405, "out_before": 77, "out": 87, "found": 3996, "closed": 3952, "open": 2266, "night": 705, "over": 0, "stops": 36, "swapped": 19, "fixed": 2, "lost": 15},
+    {"day": "Day 8", "before": 318, "cancelled": 355, "out_before": 71, "out": 88, "found": 3938, "closed": 3965, "open": 2239, "night": 715, "over": 0, "stops": 52, "swapped": 28, "fixed": 4, "lost": 20},
+    {"day": "Day 9", "before": 347, "cancelled": 369, "out_before": 67, "out": 83, "found": 3990, "closed": 3921, "open": 2308, "night": 726, "over": 1, "stops": 44, "swapped": 21, "fixed": 3, "lost": 20},
+    {"day": "Day 10", "before": 316, "cancelled": 325, "out_before": 75, "out": 74, "found": 3906, "closed": 3961, "open": 2253, "night": 683, "over": 2, "stops": 38, "swapped": 17, "fixed": 7, "lost": 14},
+    {"day": "Day 11", "before": 366, "cancelled": 383, "out_before": 72, "out": 74, "found": 4031, "closed": 4009, "open": 2275, "night": 693, "over": 0, "stops": 48, "swapped": 32, "fixed": 2, "lost": 14},
+    {"day": "Day 12", "before": 437, "cancelled": 449, "out_before": 83, "out": 90, "found": 3962, "closed": 4001, "open": 2235, "night": 688, "over": 0, "stops": 35, "swapped": 14, "fixed": 1, "lost": 19},
+    {"day": "Day 13", "before": 454, "cancelled": 439, "out_before": 92, "out": 96, "found": 3984, "closed": 3971, "open": 2248, "night": 668, "over": 0, "stops": 38, "swapped": 19, "fixed": 1, "lost": 18},
+    {"day": "Day 14", "before": 324, "cancelled": 356, "out_before": 67, "out": 68, "found": 3929, "closed": 3951, "open": 2226, "night": 699, "over": 2, "stops": 36, "swapped": 21, "fixed": 4, "lost": 11}
+  ]
+}

@@ -1053,15 +1053,15 @@ def spark(vals, w=96, h=24, zero=False, cls="l"):
         w, h, w, h, commas(min(vals)), commas(max(vals)), d, cls, num(pts[i_hi][0]), num(pts[i_hi][1]), num(pts[i_lo][0]), num(pts[i_lo][1]))
 
 
-def fig_calendar(D):
-    C = D["calendar"]
+def days_table(C):
+    """A table of days with a sparkline at the head of each column."""
     REFS.append(C["src"])
     cols, days = C["columns"], C["days"]
     out = ['<table class="list cal">', "<thead>", "<tr><th></th>" + "".join('<th class="r">%s</th>' % caps(c["name"]) for c in cols) + "</tr>",
            '<tr class="sp"><th>14 days</th>' + "".join('<th class="r">%s</th>' % spark([d[c["key"]] for d in days]) for c in cols) + "</tr>",
            "</thead>", "<tbody>"]
     for i, d in enumerate(days):
-        off = d["fly"] < days[0]["fly"]
+        off = "fly" in d and d["fly"] < days[0]["fly"]
         out.append('<tr%s><td>%s</td>%s</tr>' % (' class="off"' if off else "", d["day"],
                    "".join('<td class="r">%s</td>' % commas(d[c["key"]]) for c in cols)))
         if i == 6:
@@ -1074,7 +1074,8 @@ def fig_calendar(D):
     return "\n".join(out)
 
 
-FIGS["calendar"] = fig_calendar
+FIGS["calendar"] = lambda D: days_table(D["calendar"])
+FIGS["defects14"] = lambda D: days_table(D["defects"])
 
 
 def fig_delays(D):
@@ -1293,7 +1294,8 @@ def fig_seat(D):
         asks = "".join("<li>%s</li>" % caps(a) for a in d["asks"])
         levers = " ".join("<code>%s</code>" % esc(l) for l in d["levers"])
         if d.get("uses"):
-            levers = '<span class="pend">none of its own: %s</span>' % " ".join("<code>%s</code>" % esc(l) for l in d["uses"])
+            levers += '<span class="pend">%s %s of operations control</span>' % (
+                "and" if d["levers"] else "none of its own:", " and ".join("<code>%s</code>" % esc(l) for l in d["uses"]))
         out.append('<tr><td><code>%s</code><br>%s</td><td>%s</td><td>%s<ul>%s</ul></td><td>%s</td><td>%s<div>%s</div></td></tr>' % (
             esc(d["key"]), caps(d["name"]), caps(d["rule"]),
             dots(len(d["asks"])) or '<span class="pend">no question</span>', asks, caps(d["from"]),
