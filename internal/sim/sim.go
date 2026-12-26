@@ -4386,8 +4386,13 @@ func tenantConsole(t *host.Tenant, bus *gateway.Bus, log *slog.Logger) *api.Serv
 }
 
 // inboundCancelled reports whether the day's plan has cancelled a flight.
+// A flight that is off on the day is not cancelled. The airport asks
+// about the arrivals of a day, and one that lands after midnight left the
+// day before: the plan of today has it as off, with the fate of a
+// cancelled flight, when the schedule had it then and does not have it
+// today.
 func (s *Sim) inboundCancelled(f world.Flight, day time.Time) bool {
-	return s.fate != nil && s.fate.Of(f).Cancelled
+	return s.fate != nil && s.fliesOn(f, day) && s.fate.Of(f).Cancelled
 }
 
 // departureDelay is how late the flight day will send a flight off.

@@ -436,3 +436,37 @@ func TestATravellerWantsATripOfTheDay(t *testing.T) {
 		t.Errorf("the way home from UA31 on no day: %v", got)
 	}
 }
+
+// The airport asks the world whether an arrival of the day is cancelled.
+// A flight that lands after midnight left the day before. UA41 flies
+// Denver to Chicago at 2200 on the days 13457 and lands at 0100. On a
+// Tuesday the Monday's flight lands, and the plan of the Tuesday has UA41
+// as off: it is not cancelled, and a party that connects off it has not
+// missed its connection. Before, the plan's fate of a flight that is off
+// answered, and each such party was a missed connection with its
+// compensation. A flight of today that the plan cancels is cancelled.
+func TestAFlightThatIsOffIsNotACancelledArrival(t *testing.T) {
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	m := dayLines()
+	late := world.Flight{Carrier: "UA", Number: "0041", From: "DEN", To: "ORD", DepMin: 1320, ArrMin: 1500, BlockMin: 180, Tail: "N5", Equipment: "738", Seats: 160, KM: 1400, Days: "13457"}
+	m.Flights = append(m.Flights, late)
+	s := dayWorld(m, tuesday, dayplan.Options{Calm: true})
+	day := s.BookingDate
+	if fate := s.fate.Of(late); !fate.Off || !fate.Cancelled {
+		t.Fatalf("UA41 on the Tuesday has the fate %+v", fate)
+	}
+	if s.inboundCancelled(late, day) {
+		t.Error("the arrival of the Monday's UA41 is cancelled on the Tuesday, when UA41 is off")
+	}
+	if dep, arr := s.departureDelay(late, day), s.inboundDelay(late, day); dep != 0 || arr != 0 {
+		t.Errorf("the Monday's UA41 is %d minutes late out and %d in", dep, arr)
+	}
+	daily := m.Flights[0]
+	if s.inboundCancelled(daily, day) {
+		t.Error("UA1 is cancelled on a calm day")
+	}
+	s.fate.Update(daily, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason = true, "cancelled by operations" })
+	if !s.inboundCancelled(daily, day) {
+		t.Error("UA1, which the plan cancels, is not a cancelled arrival")
+	}
+}
