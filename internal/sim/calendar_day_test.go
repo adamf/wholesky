@@ -3,6 +3,7 @@ package sim
 import (
 	"context"
 	"encoding/json"
+	"math"
 	"strings"
 	"testing"
 	"time"
@@ -10,10 +11,12 @@ import (
 	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/growth"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/partners"
 	"github.com/adamf/wholesky/internal/refdata"
 	"github.com/adamf/wholesky/internal/revenue"
+	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -253,5 +256,105 @@ func TestTheOtherFlightsOfACancelledFlightFlyOnTheirDay(t *testing.T) {
 		if strings.Join(list, ", ") != c.want {
 			t.Errorf("on %s at %s, with UA%s cancelled: %q, want %q", dateName(c.day), hhmm(int(c.now)), strings.TrimLeft(c.dead, "0"), strings.Join(list, ", "), c.want)
 		}
+	}
+}
+
+// A figure for a day of the schedule that is of no 1 day is of the
+// average day of the week: a flight on the days 13457 is 5 sevenths of a
+// flight a day.
+//
+// The flights a day that a carrier has over a pair are a whole number.
+// United has 3 from Chicago to Denver: 2 each day and 1 on 5 days, which
+// is 2.71 a day and 3 to the nearest. It has 2 to Minneapolis on 5 days
+// each: 1.43 a day, and 1. Before, the world counted 2, and a carrier
+// that answered a rival added flights for 2.
+//
+// A rival's flights a day in a market are not rounded. American flies
+// Chicago to Denver 1 time each day and 1 time on 5 days: 1.71 round
+// trips a day. Before, 2.
+//
+// Where no report counts the travellers of a market, the seats a day
+// stand in, at 82 in 100 full and 3 in 4 of them local. American has 2
+// flights of 160 seats between 2 airports that no report has, 1 each day
+// and 1 on 5 days: 274.3 seats a day, and 168.7 travellers. Before, 320
+// seats and 196.8.
+//
+// In a world with no calendar each flight flies each day: 3 and 2 for
+// United, 2 for American, and 196.8 travellers.
+func TestTheFlightsADayOfAScheduleWithDays(t *testing.T) {
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	lines := func() *world.Manifest {
+		m := dayLines()
+		m.Carriers = append(m.Carriers, world.Carrier{Designator: "AA", Hub: "ORD", Country: "United States"})
+		m.Flights = append(m.Flights,
+			world.Flight{Carrier: "AA", Number: "0001", From: "ORD", To: "DEN", DepMin: 600, ArrMin: 720, BlockMin: 120, Tail: "A1", Equipment: "738", Seats: 160, KM: 1400},
+			world.Flight{Carrier: "AA", Number: "0003", From: "ORD", To: "DEN", DepMin: 900, ArrMin: 1020, BlockMin: 120, Tail: "A2", Equipment: "738", Seats: 160, KM: 1400, Days: "13457"},
+			world.Flight{Carrier: "AA", Number: "0005", From: "XAA", To: "XBB", DepMin: 600, ArrMin: 720, BlockMin: 120, Tail: "A3", Equipment: "738", Seats: 160, KM: 900},
+			world.Flight{Carrier: "AA", Number: "0007", From: "XAA", To: "XBB", DepMin: 900, ArrMin: 1020, BlockMin: 120, Tail: "A4", Equipment: "738", Seats: 160, KM: 900, Days: "13457"})
+		return m
+	}
+	for _, c := range []struct {
+		day        time.Time
+		den, msp   int
+		rival      float64
+		travellers float64
+	}{{tuesday, 3, 1, 12.0 / 7, 160 * 12.0 / 7 * 0.82 * 0.75}, {tuesday.AddDate(0, 0, 1), 3, 1, 12.0 / 7, 160 * 12.0 / 7 * 0.82 * 0.75}, {time.Time{}, 3, 2, 2, 196.8}} {
+		m := lines()
+		s := dayWorld(m, c.day, dayplan.Options{Calm: true})
+		s.tariff = tariff.FromManifest(m)
+		s.commerce = &commerce{pair: map[string][]world.Flight{}}
+		for _, f := range m.Flights {
+			s.commerce.pair[f.From+"/"+f.To] = append(s.commerce.pair[f.From+"/"+f.To], f)
+		}
+		if n, types := s.dailyOver("UA", "ORD", "DEN"); n != c.den || types["738"] != 3 {
+			t.Errorf("on %s United has %d flights a day from Chicago to Denver, of %v; want %d of 3 in the schedule", dateName(c.day), n, types, c.den)
+		}
+		if n, _ := s.dailyOver("UA", "ORD", "MSP"); n != c.msp {
+			t.Errorf("on %s United has %d flights a day from Chicago to Minneapolis, want %d", dateName(c.day), n, c.msp)
+		}
+		mk := s.marketFor("UA", "ORD", "DEN", 1400)
+		if len(mk.Rivals) != 1 || mk.Rivals[0].Carrier != "AA" || math.Abs(mk.Rivals[0].Daily-c.rival) > 1e-9 {
+			t.Errorf("on %s the rivals from Chicago to Denver are %+v, want American with %.2f flights a day", dateName(c.day), mk.Rivals, c.rival)
+		}
+		if mk := s.marketFor("UA", "XAA", "XBB", 900); mk.Measured || math.Abs(mk.Passengers-c.travellers) > 1e-6 {
+			t.Errorf("on %s the market that no report counts has %.1f travellers (measured %v), want %.1f", dateName(c.day), mk.Passengers, mk.Measured, c.travellers)
+		}
+	}
+}
+
+// A carrier's plan of its costs, and the revenue of a year that its book
+// opens with, are of the average day of its week. The test works both out
+// from the schedule: each flight counts for the days of 7 on which it
+// flies. The plan is the same on a Tuesday, when the flights of some days
+// are off, as on a Wednesday. Before, each flight was in the plan and in
+// the year as a flight of each day.
+func TestTheCostPlanIsOfTheAverageDayOfTheWeek(t *testing.T) {
+	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
+	var plans []costPlan
+	for _, start := range []time.Time{tuesday, tuesday.AddDate(0, 0, 1)} {
+		s := bootWorld(t, Options{Calendar: true, EconomyStart: start})
+		code := s.Manifest.Carriers[0].Designator
+		flights, each, year := 0.0, 0, 0.0
+		for _, f := range s.Flights[code] {
+			share := float64(f.DaysAWeek()) / 7
+			year += share * float64(f.Seats) * 0.82 * float64(tariff.AverageFare(s.tariff, f.Carrier, f.From, f.To))
+			if f.Operator == "" {
+				flights += share
+				each++
+			}
+		}
+		p := s.costPlanOf(code)
+		if math.Abs(p.flights-flights) > 1e-6 || flights >= float64(each) || p.seats <= 0 || p.seatMiles <= 0 {
+			t.Fatalf("the plan of %s on a %s has %.3f flights; the schedule has %d, which are %.3f a day", code, start.Weekday(), p.flights, each, flights)
+		}
+		var opening int64
+		s.withBook(code, func(b *growth.Book) { opening = b.Opening })
+		if want := int64(year * 365 * 0.18); opening != want {
+			t.Errorf("the book of %s opens with %d cents, want %d: 18 in 100 of a year of the average day", code, opening, want)
+		}
+		plans = append(plans, p)
+	}
+	if a, b := plans[0], plans[1]; a.flights != b.flights || a.seats != b.seats || a.seatMiles != b.seatMiles {
+		t.Errorf("the plan of the Tuesday has %.3f flights and %.0f seat-miles, and the plan of the Wednesday %.3f and %.0f", a.flights, a.seatMiles, b.flights, b.seatMiles)
 	}
 }

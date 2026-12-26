@@ -62,8 +62,9 @@ func (s *Sim) withBook(code string, f func(b *growth.Book)) {
 	var open int64
 	if b == nil {
 		var day float64
+		// A day of the filed schedule is the average day of its week.
 		for _, fl := range s.timetable(code) {
-			day += float64(fl.Seats) * 0.82 * float64(tariff.AverageFare(s.tariff, fl.Carrier, fl.From, fl.To))
+			day += s.perDay(fl) * float64(fl.Seats) * 0.82 * float64(tariff.AverageFare(s.tariff, fl.Carrier, fl.From, fl.To))
 		}
 		open = int64(day * 365 * openingShare)
 	}
@@ -189,14 +190,7 @@ func (s *Sim) answerEntrants() {
 			if hub == en.o.To {
 				far = en.o.From
 			}
-			own := 0
-			types := map[string]int{}
-			for _, f := range s.timetable(code) {
-				if f.From == hub && f.To == far {
-					own++
-					types[f.Equipment]++
-				}
-			}
+			own, types := s.dailyOver(code, hub, far)
 			add := growth.Answer(own, en.e)
 			typ := ""
 			for t, n := range types {
@@ -290,6 +284,21 @@ func (w seatWorld) Finance(carrier string) (any, bool) {
 	return v, true
 }
 
+// dailyOver is the flights a day that a carrier has from 1 airport to
+// another, to the nearest whole flight, and the count of them by type of
+// aircraft. A flight on some days of the week is a part of a flight a
+// day.
+func (s *Sim) dailyOver(code, from, to string) (int, map[string]int) {
+	daily, types := 0.0, map[string]int{}
+	for _, f := range s.timetable(code) {
+		if f.From == from && f.To == to {
+			daily += s.perDay(f)
+			types[f.Equipment]++
+		}
+	}
+	return int(math.Round(daily)), types
+}
+
 // marketFor is what is known of a market a service would be sold into.
 func (s *Sim) marketFor(code, from, to string, km int) growth.Market {
 	m := growth.Market{}
@@ -297,17 +306,19 @@ func (s *Sim) marketFor(code, from, to string, km int) growth.Market {
 	if a > b {
 		a, b = b, a
 	}
-	flights := map[string]int{}
+	// The flights a day of each carrier, and the seats a day of them all:
+	// a flight on some days of the week is a part of a flight a day.
+	flights := map[string]float64{}
 	var seats float64
 	for _, f := range s.commerce.pair[from+"/"+to] {
-		flights[f.Carrier]++
-		seats += float64(f.Seats)
+		flights[f.Carrier] += s.perDay(f)
+		seats += s.perDay(f) * float64(f.Seats)
 	}
 	for c, n := range flights {
 		if c == code {
 			continue
 		}
-		m.Rivals = append(m.Rivals, growth.Rival{Carrier: c, Model: equipment.ModelOf(c), Daily: float64(n),
+		m.Rivals = append(m.Rivals, growth.Rival{Carrier: c, Model: equipment.ModelOf(c), Daily: n,
 			Level: tariff.Level(c) * s.tariff.EffectiveMultiplier(c, a, b)})
 	}
 	sort.Slice(m.Rivals, func(i, j int) bool { return m.Rivals[i].Carrier < m.Rivals[j].Carrier })

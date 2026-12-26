@@ -113,6 +113,19 @@ func (s *Sim) flyingOn(code string, date time.Time) []world.Flight {
 	return out
 }
 
+// perDay is the share of the days of a week on which a flight flies: 1
+// for a flight that flies each day, and 1 in a world whose calendar does
+// not count. A figure for a day of the schedule that is of no 1 day uses
+// it: the plan of a carrier's costs, a year's revenue, the flights a day
+// in a market. The flights of the week, counted as the flights of a day,
+// have each flight on each day.
+func (s *Sim) perDay(f world.Flight) float64 {
+	if s.calendarDay().IsZero() {
+		return 1
+	}
+	return float64(f.DaysAWeek()) / 7
+}
+
 // timetable is each flight of the carrier's week.
 func (s *Sim) timetable(code string) []world.Flight { return s.Flights[code] }
 

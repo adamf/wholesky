@@ -97,6 +97,18 @@ func CleanDays(days string) (string, error) {
 	return out, nil
 }
 
+// DaysAWeek is the number of the days of a week on which the flight
+// flies: 7 for a flight that flies each day.
+func (f Flight) DaysAWeek() int {
+	n := 0
+	for day := time.Sunday; day <= time.Saturday; day++ {
+		if f.Flies(day) {
+			n++
+		}
+	}
+	return n
+}
+
 // Weekdays is the count of the flights of a schedule that fly on each day
 // of the week, from Monday to Sunday.
 func Weekdays(flights []Flight) [7]int {

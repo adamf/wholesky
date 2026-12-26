@@ -175,3 +175,13 @@ func TestALineIsWholeOnEachDayOfTheWeek(t *testing.T) {
 		i++
 	}
 }
+
+// A flight flies on 7 days of a week when it has no days, and on its days
+// when it has some.
+func TestTheDaysOfAWeekOnWhichAFlightFlies(t *testing.T) {
+	for days, want := range map[string]int{"": 7, "1234567": 7, "13457": 5, "2": 1, "67": 2} {
+		if got := (Flight{Days: days}).DaysAWeek(); got != want {
+			t.Errorf("a flight with the days %q flies on %d days of a week, want %d", days, got, want)
+		}
+	}
+}

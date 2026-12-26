@@ -73,10 +73,14 @@ func overheadRate(model equipment.Model, haulMiles, modelled float64) float64 {
 // costPlan is a carrier's day as scheduled: its seat-miles, its seats,
 // its flights, and what the world's models cost for it other than fuel,
 // in cents.
+//
+// With the calendar the day is the average day of the week: each flight
+// counts for the share of the days on which it flies. A flight on 5 days
+// of 7 was in the plan as a flight of each day.
 type costPlan struct {
 	seatMiles float64
-	seats     int
-	flights   int
+	seats     float64
+	flights   float64
 	nonFuel   int64
 }
 
@@ -105,18 +109,20 @@ func (s *Sim) costPlanOf(code string) costPlan {
 			// A world with no fill: a flight as full as the average.
 			booked = seats * 82 / 100
 		}
+		share := s.perDay(f)
 		fc := e.flightCost(f, min(booked, seats))
-		p.nonFuel += fc.Maintenance + fc.Reserves + fc.Airports + fc.Navigation + fc.Handling
+		cost := fc.Maintenance + fc.Reserves + fc.Airports + fc.Navigation + fc.Handling
 		if !roster {
 			block := f.BlockMin
 			if block <= 0 {
 				block = f.ArrMin - f.DepMin
 			}
-			p.nonFuel += int64(block) * costPerBlockMinCrew
+			cost += int64(block) * costPerBlockMinCrew
 		}
-		p.seatMiles += float64(seats) * float64(f.KM) * milesPerKM
-		p.seats += seats
-		p.flights++
+		p.nonFuel += int64(math.Round(share * float64(cost)))
+		p.seatMiles += share * float64(seats) * float64(f.KM) * milesPerKM
+		p.seats += share * float64(seats)
+		p.flights += share
 	}
 	if roster {
 		if wc, ok := s.Workforce.Costs(code, dayEnd); ok {
@@ -148,7 +154,7 @@ func (s *Sim) setOverheads() {
 		if p.flights == 0 || p.seatMiles <= 0 {
 			continue
 		}
-		rate, haul := 0.0, p.seatMiles/float64(p.seats)
+		rate, haul := 0.0, p.seatMiles/p.seats
 		modelled := float64(p.nonFuel) / p.seatMiles
 		if p.seats/p.flights >= regionalSeats {
 			rate = overheadRate(equipment.ModelOf(code), haul, modelled)

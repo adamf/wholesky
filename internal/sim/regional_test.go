@@ -278,7 +278,7 @@ func TestTheSellerOfARegionalFlightPaysTheOperatorAFee(t *testing.T) {
 	// the flights that AA flies itself: 4 flights of 180 seats over 500
 	// km, 360,000 seat-kilometres, which is 223,694 seat-miles.
 	if p := s.costPlanOf("AA"); p.flights != 4 || math.Abs(p.seatMiles-223693.6) > 1 {
-		t.Errorf("AA's plan for its overheads has %d flights and %.1f seat-miles, want 4 and 223,693.6", p.flights, p.seatMiles)
+		t.Errorf("AA's plan for its overheads has %.2f flights and %.1f seat-miles, want 4 and 223,693.6", p.flights, p.seatMiles)
 	}
 	// At a rate of 1 cent a seat-mile the day's line is 223,694 cents.
 	s.econ.mu.Lock()
