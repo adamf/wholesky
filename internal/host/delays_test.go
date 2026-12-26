@@ -234,3 +234,29 @@ func TestTheFlightsThatAPartyIsOffered(t *testing.T) {
 		t.Errorf("the booking held %v beside BA0100, want BA0600 alone", got)
 	}
 }
+
+// Whose booking it is to move. A record that came over a link from a
+// distribution system is that system's: a teletype link gives it the
+// channel typeb, and an EDIFACT link gives it the system as its party and
+// no channel. A record that the carrier sold, or that the day's fill wrote
+// for an agency's sale, has a channel, and the carrier moves it.
+func TestWhoseBookingItIsToMove(t *testing.T) {
+	for _, c := range []struct {
+		origin pnr.Origin
+		want   bool
+	}{
+		{pnr.Origin{Party: "1G", Channel: "typeb"}, false},
+		{pnr.Origin{Party: "1G", Channel: "edifact"}, false},
+		{pnr.Origin{Party: "1G", Agent: "12345678"}, false},
+		{pnr.Origin{}, true},
+		{pnr.Origin{Party: "BA", Agent: "web", Channel: "direct"}, true},
+		{pnr.Origin{Party: "BA", Channel: "api"}, true},
+		{pnr.Origin{Party: "BA", Agent: "12345678", Channel: "ndc"}, true},
+		{pnr.Origin{Party: "1G", Agent: "12345678", Channel: "ota"}, true},
+		{pnr.Origin{Party: "1G", Agent: "1G0001", Channel: "gds"}, true},
+	} {
+		if got := reaccomMoves(&pnr.PNR{Origin: c.origin}); got != c.want {
+			t.Errorf("a record with the origin %+v: the carrier moves it %v, want %v", c.origin, got, c.want)
+		}
+	}
+}

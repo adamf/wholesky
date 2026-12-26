@@ -416,8 +416,22 @@ func (t *Tenant) workReaccom(r *reaccom) {
 // reaccomMoves says the carrier moves a record itself. A record that came
 // over the link from a distribution system is that system's to move: it
 // holds a copy, hears the schedule message and works its own queue.
+//
+// Jetway gives a record that a teletype link made the channel typeb. A
+// record that an EDIFACT link made has the system that sent it as its
+// party, from the message's own segment for the originator, and no
+// channel. Until 26 December 2026 only the channel was read: a carrier that
+// speaks EDIFACT took such a record for its own, and the carrier and the
+// distribution system both moved the passenger. Each record that the
+// carrier or the day's fill makes has a channel.
 func reaccomMoves(rec *pnr.PNR) bool {
-	return rec.Origin.Channel != "typeb" && rec.Origin.Channel != "edifact"
+	switch rec.Origin.Channel {
+	case "typeb", "edifact":
+		return false
+	case "":
+		return rec.Origin.Party == ""
+	}
+	return true
 }
 
 // ReaccomClasses is the classes to ask for, for a passenger who held one:

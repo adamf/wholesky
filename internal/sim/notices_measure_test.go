@@ -45,6 +45,11 @@ import (
 // distribution system's engine works its queue after each cancellation.
 // The agencies tell their customers at their minutes.
 //
+// WHOLESKY_MEASURE names a part of the day to fly alone: cancellations or
+// delays. A party of a long delay that asks for another flight can go to a
+// flight that is cancelled later, and it asks sooner when it is told, so
+// the 2 parts together do not show what the notice does by itself.
+//
 // It is a measurement, and it holds the day to its laws. Each passenger
 // of a carrier's own book is moved, is left or has the money back, and
 // no party is still to answer. A carrier that tells nobody has nobody
@@ -140,6 +145,12 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 			if len(later) > 6 {
 				late = append(late, later[6:min(12, len(later))]...)
 			}
+		}
+		switch os.Getenv("WHOLESKY_MEASURE") {
+		case "cancellations":
+			late = nil
+		case "delays":
+			dead = nil
 		}
 		// The agencies' bookings, through the distribution system.
 		wire := strings.ToUpper(day.Format("02Jan"))
@@ -346,12 +357,16 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 	}
 	for _, code := range codes {
 		base := got[host.TellNobody][code]
-		if base.told != 0 || base.home != 0 || len(base.sent) != 0 || base.passengers != 0 || len(base.answers) == 0 {
+		if base.told != 0 || base.home != 0 || len(base.sent) != 0 || base.passengers != 0 || (len(base.answers) == 0 && os.Getenv("WHOLESKY_MEASURE") != "delays") {
 			t.Errorf("%s told nobody, and has %d told, %d at home, the notices %v for %d passengers, and the answers %v at the airport", code, base.told, base.home, base.sent, base.passengers, base.answers)
 		}
 		for _, p := range policies {
 			f := got[p][code]
-			if f.flights != base.flights || f.seats != base.seats || f.elsewhere != base.elsewhere {
+			// The 3 days cancel the same flights. A party of a long delay
+			// that asks for another flight can go to a flight that is
+			// cancelled later, and it asks sooner when it is told: the
+			// passengers of the cancelled flights can differ by those.
+			if f.flights != base.flights {
 				t.Errorf("%s under %q: %d flights with %d and %d seats, and with nobody told %d flights with %d and %d", code, p, f.flights, f.seats, f.elsewhere, base.flights, base.seats, base.elsewhere)
 			}
 			if f.toAnswer != 0 {
