@@ -24,7 +24,10 @@ import (
 // seat. The run ends by itself at the midnight after its second day, and
 // is kept with its standings.
 func TestARunFromItsStartToItsStandings(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	// The test sells and closes 3 days. Under the race detector on a
+	// machine with a load it took 222 seconds: with a limit of 2 minutes
+	// the last day was sold after the limit, and had no fares.
+	ctx, cancel := context.WithTimeout(context.Background(), 15*time.Minute)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Warp: 30, Fill: 0.8, LinkSecret: "key", Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -39,6 +42,9 @@ func TestARunFromItsStartToItsStandings(t *testing.T) {
 		// The last day's books are garbage now, and they are as large as
 		// these: this test alone took 9 GB under the race detector.
 		debug.FreeOSMemory()
+		if err := ctx.Err(); err != nil {
+			t.Fatalf("the test's limit of time passed while a day was sold: %v", err)
+		}
 	}
 	book()
 	// The world's own server, for the export of each day that closes
