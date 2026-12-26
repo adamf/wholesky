@@ -524,8 +524,21 @@ func TestTheCarrierReissuesTheTicketOfAPassengerItMoves(t *testing.T) {
 	if inv := s.Billing().ByPair[interline.PairKey("LH", "BA")]; inv != nil {
 		t.Errorf("before LH has flown the 5 it bills BA %+v, want nothing", inv)
 	}
-	// LH flies the 5.
+	// LH flies the 5. BA's advice of each new ticket is a message, and the
+	// name list goes to the airport 1 time: LH has the 5 tickets first.
 	lh, lh0902 := s.Tenants["LH"], by["LH0902"]
+	within(t, "LH does not have the 5 tickets that BA advised", func() bool {
+		advised := 0
+		recs, _ := lh.Store.ListPNRs(ctx, 1000)
+		for _, rec := range recs {
+			for _, tk := range rec.Tickets {
+				if tk.AdvisedBy == "BA" {
+					advised++
+				}
+			}
+		}
+		return advised == 5
+	})
 	if _, fl := atTheCounter(ctx, t, lh, lh0902, s.BookingDate, 5); fl.Counts().Accepted != 5 {
 		t.Fatalf("LH's check-in accepted %d of 5", fl.Counts().Accepted)
 	}
