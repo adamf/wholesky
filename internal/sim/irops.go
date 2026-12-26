@@ -71,12 +71,16 @@ func (s *Sim) alternatives(ctx context.Context, dead pnr.Segment) ([]irops.Candi
 			if f.Actual != nil && f.Actual.Cancelled {
 				continue // the record says this one did not fly either
 			}
+			// A flight is an alternative on a day that the schedule has
+			// it: today, or tomorrow. One that is off today can be
+			// tomorrow's, and one that flies today can be off tomorrow.
+			today, next := s.fliesOn(f, s.BookingDate), s.fliesOn(f, s.tomorrow())
 			// Nor one the day has cancelled, nor one at an airport that
 			// is closed: a passenger moved onto it is stranded again, and
 			// its own cancellation has already gone out, so nobody would
 			// move the passenger a second time.
 			fate := s.fate.Of(f)
-			if fate.Cancelled || s.isClosed(f.From, f.To) {
+			if (today && fate.Cancelled) || s.isClosed(f.From, f.To) {
 				continue
 			}
 			isDead := (code == dead.Carrier && sameNum(f.Number, dead.FlightNum)) ||
@@ -105,9 +109,10 @@ func (s *Sim) alternatives(ctx context.Context, dead pnr.Segment) ([]irops.Candi
 			}
 			// Today's flight is an alternative while a passenger can
 			// still check in for it. One that has left is tomorrow's.
-			if f.DepMin > deadDep && now < f.DepMin+fate.DepDelay-checkinCloses {
+			switch {
+			case today && f.DepMin > deadDep && now < f.DepMin+fate.DepDelay-checkinCloses:
 				out = append(out, cand{f: f, carrier: carrier, number: number, day: 0, sortBy: tier*10000 + f.DepMin})
-			} else {
+			case next:
 				out = append(out, cand{f: f, carrier: carrier, number: number, day: 1, sortBy: tier*10000 + 1440 + f.DepMin})
 			}
 		}

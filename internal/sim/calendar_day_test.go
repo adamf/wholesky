@@ -1,11 +1,13 @@
 package sim
 
 import (
+	"context"
 	"encoding/json"
 	"strings"
 	"testing"
 	"time"
 
+	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
@@ -202,6 +204,54 @@ func TestAJointVentureSharesBySeatsOfTheDay(t *testing.T) {
 		pool, views := s.pooled()
 		if pool["UA"] != c.ua || pool["LH"] != c.lh || len(views) != 1 || views[0].Pool != c.pool {
 			t.Errorf("on the %s United receives %d and Lufthansa %d of a pool of %+v; want %d, %d and %d", c.day.Weekday(), pool["UA"], pool["LH"], views, c.ua, c.lh, c.pool)
+		}
+	}
+}
+
+// The distribution systems' list of other flights for a cancelled flight
+// has each flight on a day that the schedule has it.
+//
+// United flies Chicago to Denver at 0900 (UA11), at 1200 on the days 13457
+// (UA3) and at 1600 (UA21).
+//
+// On a Tuesday at 0800 UA11 is cancelled. UA21 leaves today. UA3 is off
+// today and flies on the Wednesday: it is tomorrow's. Before, a flight
+// that was off today was not in the list for tomorrow.
+//
+// On a Monday at 1700 UA21 is cancelled. No flight is left today. UA11
+// flies on the Tuesday. UA3 flies on the Monday and has left, and is off
+// on the Tuesday: it is not in the list. Before, it was tomorrow's, and a
+// booking could be moved onto a flight that does not fly.
+func TestTheOtherFlightsOfACancelledFlightFlyOnTheirDay(t *testing.T) {
+	monday := time.Date(2027, 1, 25, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		day  time.Time
+		now  float64
+		dead string
+		want string
+	}{
+		{monday.AddDate(0, 0, 1), 8 * 60, "0011", "UA0021 today, UA0003 tomorrow"},
+		{monday, 17 * 60, "0021", "UA0011 tomorrow"},
+		{monday.AddDate(0, 0, 2), 8 * 60, "0011", "UA0003 today, UA0021 today"},
+		{time.Time{}, 17 * 60, "0021", "UA0011 tomorrow, UA0003 tomorrow"},
+	} {
+		s := dayWorld(dayLines(), c.day, dayplan.Options{Calm: true})
+		s.clock.Sync(time.Now(), c.now, 0)
+		dead := pnr.Segment{Carrier: "UA", FlightNum: c.dead, Board: "ORD", Off: "DEN", Depart: s.BookingDate}
+		got, err := s.alternatives(context.Background(), dead)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var list []string
+		for _, a := range got {
+			when := "today"
+			if a.Depart.After(dead.Depart) {
+				when = "tomorrow"
+			}
+			list = append(list, a.Carrier+a.FlightNum+" "+when)
+		}
+		if strings.Join(list, ", ") != c.want {
+			t.Errorf("on %s at %s, with UA%s cancelled: %q, want %q", dateName(c.day), hhmm(int(c.now)), strings.TrimLeft(c.dead, "0"), strings.Join(list, ", "), c.want)
 		}
 	}
 }

@@ -10,16 +10,19 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/groups"
 	"github.com/adamf/wholesky/internal/growth"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/noc"
+	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 
 	"github.com/adamf/jetway/pkg/irops"
@@ -292,6 +295,25 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	}
 	if fate := s.fate.Of(off); fate.Own != 0 || fate.DepDelay != 0 {
 		t.Errorf("the flight that is off has a delay: %+v", fate)
+	}
+	// The groups that ask for the flights of a day ask for the flights
+	// that the schedule has on that day: for the Tuesday, the flights of
+	// the Tuesday, and for the Wednesday, each flight. Before, a group
+	// could ask for a flight that is off: the desk answered and counted
+	// it, and it held no seat.
+	seats := func(f world.Flight) int { return host.Cabins(f, s.capacity)["Y"] }
+	low := func(f world.Flight) int64 { return tariff.LowestFare(s.tariff, f.Carrier, f.From, f.To) }
+	var tuesdays []world.Flight
+	for _, f := range s.Flights[code] {
+		if f.Flies(time.Tuesday) {
+			tuesdays = append(tuesdays, f)
+		}
+	}
+	if got, want := s.groupRequests(code, s.today()), groups.Requests(code, tuesdays, s.today(), s.fillSeed, seats, low); len(want) == 0 || !reflect.DeepEqual(got, want) {
+		t.Errorf("%d groups ask %s for the Tuesday, and the flights of the Tuesday draw %d", len(got), code, len(want))
+	}
+	if got, want := s.groupRequests(code, s.today()+1), groups.Requests(code, s.Flights[code], s.today()+1, s.fillSeed, seats, low); len(want) == 0 || !reflect.DeepEqual(got, want) {
+		t.Errorf("%d groups ask %s for the Wednesday, and the flights of the Wednesday draw %d", len(got), code, len(want))
 	}
 	// The operations centre's model plays the Tuesday: a flight that is
 	// off is not a cancellation that each play keeps, and a play has the

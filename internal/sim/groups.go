@@ -86,7 +86,11 @@ func (s *Sim) groupRequests(carrier string, day int64) []groups.Request {
 	if s.tariff == nil {
 		return nil
 	}
-	return groups.Requests(carrier, s.timetable(carrier), day, s.fillSeed,
+	// The flights of the day that the groups ask for: tomorrow's, when
+	// they ask today. A group that asked for a flight that is off that
+	// day was answered and counted, and then held no seat.
+	flights := s.flyingOn(carrier, s.BookingDate.AddDate(0, 0, int(day-s.today())))
+	return groups.Requests(carrier, flights, day, s.fillSeed,
 		func(f world.Flight) int { return host.Cabins(f, s.capacity)["Y"] },
 		func(f world.Flight) int64 { return tariff.LowestFare(s.tariff, f.Carrier, f.From, f.To) })
 }
