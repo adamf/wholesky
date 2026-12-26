@@ -77,6 +77,17 @@ func (w seatWorld) actAirports(code string, a airline.Action) (result string, do
 	return fmt.Sprintf("the policy for de-icing is now again: a departure is de-iced when it is ready, and again when it would take off more than %d minutes after its de-icing. %d of your flights have another time today", dayplan.Holdover, mine), true, nil
 }
 
+// workAirports works the airports of the day again when the day has
+// changed, and has the desks tell the carriers what the airports do to
+// their flights: a flight that a night rule stops, and an arrival that
+// waits for a gate. The world's loop calls it in each of its turns. cur is
+// the minute of the day.
+func (s *Sim) workAirports(ctx context.Context, cur int) {
+	s.fate.Surface(s.Manifest, cur)
+	s.nightDesk(ctx)
+	s.gateDesk(ctx, cur)
+}
+
 // gateAskAhead is the minutes before an arrival asks for a gate at which
 // its carrier is told that it will wait, and a seat is asked. The plan can
 // know of the wait hours before. A seat that was asked then would answer

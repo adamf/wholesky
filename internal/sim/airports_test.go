@@ -96,6 +96,11 @@ func TestTheDeskAsksASeatAboutAnArrivalThatWaitsForAGate(t *testing.T) {
 	if got := incidents(); len(got) != 1 || got[0] != "incident: UA31 CCC-HUB waits 60 minutes for a gate at HUB and goes to a remote stand: a bus has its passengers at the terminal 15 minutes after that, at 1255" {
 		t.Errorf("the carrier's tape: %q", got)
 	}
+	// The carrier is told nothing of a flight that has a gate with no wait.
+	s.askGate(ctx, m.Flights[0])
+	if got := incidents(); len(got) != 1 {
+		t.Errorf("the carrier is told of UA11, which does not wait: %q", got)
+	}
 	_, token, err := s.Airline.Take("UA", "ops")
 	if err != nil {
 		t.Fatal(err)
@@ -109,9 +114,10 @@ func TestTheDeskAsksASeatAboutAnArrivalThatWaitsForAGate(t *testing.T) {
 	if n, open := told(), s.Airline.Inbox("UA"); n != 0 || len(open) != 0 {
 		t.Fatalf("at 1000 the desk told the carrier of %d flights and asked %+v", n, open)
 	}
-	// At 1041 it is 59 minutes away, and at 1040 it is 60.
+	// At 1040 it is 60 minutes away. The world's loop works the airports in
+	// each of its turns, and comes to the desk then.
 	s.clock.Sync(time.Now(), 640, 0)
-	s.gateDesk(ctx, 640)
+	s.workAirports(ctx, 640)
 	d := answer(t, s, "UA", token, dayplan.GateRemote)
 	if d.Department != "ops" || d.Default != dayplan.GateWaits || optionKeys(d) != "wait, remote" || d.Size != 0 || d.Flight != "UA0031" || d.Board != "CCC" ||
 		d.Title != "UA31 CCC-HUB waits 60 minutes for a gate at HUB and goes to a remote stand: a bus has its passengers at the terminal 15 minutes after that, at 1255" {
@@ -225,6 +231,92 @@ func TestTheDeskAsksASeatAboutAnArrivalThatWaitsForAGate(t *testing.T) {
 	wide.Equipment, wide.Seats = "789", 290
 	if line := s.airportLine(wide, dayplan.Flight{GateSize: dayplan.GateWide}); strings.Contains(line, "wide-body gate") {
 		t.Errorf("the board's line for a wide-body aircraft at its gate: %q", line)
+	}
+}
+
+// The lever for de-icing works the airports again at once, and its answer
+// has the count of the carrier's flights that have another time.
+//
+// The day is the plan's day of the hold: 6 flights of United of 180 seats
+// are ready at RWY at 1000, and snow leaves the runway 1 take-off each 30
+// minutes. With the tower's rule the 6 are de-iced 10 times, and UA3 keeps
+// its gate 87 minutes for it. With the hold UA3, UA4, UA5 and UA6 have
+// another time: UA3 keeps its gate 36 minutes, 21 of them by the policy,
+// and each of the 6 is de-iced 1 time.
+func TestTheLeverForDeIcingWorksTheAirportsAtOnce(t *testing.T) {
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	m := &world.Manifest{
+		Airports: []world.Airport{{IATA: "RWY", ICAO: "XRWY", Lat: 50, Lon: 8}, {IATA: "OUT", ICAO: "XOUT", Lat: 48, Lon: 11}},
+		Carriers: []world.Carrier{{Designator: "UA", Hub: "RWY"}},
+	}
+	for i := 1; i <= 6; i++ {
+		m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "000" + string(rune('0'+i)), From: "RWY", To: "OUT", DepMin: 600, ArrMin: 720, BlockMin: 120,
+			Tail: "N" + string(rune('0'+i)), Equipment: "738", Seats: 180})
+	}
+	snow := []dayplan.Cell{{Name: "RWYS", Start: 600, End: 900, Factor: 0.1, Airports: []string{"RWY"}, Kind: dayplan.KindSnow}}
+	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
+		fate: dayplan.BuildWith(m, day, nil, dayplan.Options{Weather: snow}), Flights: map[string][]world.Flight{"UA": m.Flights}}
+	s.clock.Sync(time.Now(), 60, 0)
+	w := seatWorld{s}
+	icings := func() (n int, cents int64) {
+		for _, f := range m.Flights {
+			a := s.fate.Of(f)
+			n += a.DeIced
+			cents += deIceCost(f, a)
+		}
+		return n, cents
+	}
+	if n, cents := icings(); n != 10 || cents != 5000000 || s.fate.Of(m.Flights[2]).DeIce != 87 || s.deicePolicy("UA") != deiceAgain {
+		t.Fatalf("with the tower's rule the 6 are de-iced %d times for %d cents, and UA3 is %+v", n, cents, s.fate.Of(m.Flights[2]))
+	}
+	res, done, err := w.actAirports("UA", airline.Action{Kind: "deice", Policy: "hold"})
+	if want := "the policy for de-icing is now hold: a departure that would take off more than 45 minutes after its de-icing keeps its gate until it can take off inside that time. 4 of your flights have another time today"; !done || err != nil || res != want {
+		t.Errorf("the lever answers %q, %v, %v\nwant %q", res, done, err, want)
+	}
+	if n, cents := icings(); n != 6 || cents != 3000000 || s.deicePolicy("UA") != deiceHold {
+		t.Errorf("with the hold the 6 are de-iced %d times for %d cents", n, cents)
+	}
+	if a := s.fate.Of(m.Flights[2]); a.DeIce != 36 || a.DeIceHold != 21 || a.DeIced != 1 {
+		t.Errorf("UA3 keeps its gate 36 minutes, 21 of them by the policy: %+v", a)
+	}
+	res, done, err = w.actAirports("UA", airline.Action{Kind: "deice", Policy: "again"})
+	if want := "the policy for de-icing is now again: a departure is de-iced when it is ready, and again when it would take off more than 45 minutes after its de-icing. 4 of your flights have another time today"; !done || err != nil || res != want {
+		t.Errorf("the lever answers %q, %v, %v\nwant %q", res, done, err, want)
+	}
+	if n, _ := icings(); n != 10 {
+		t.Errorf("with the tower's rule again the 6 are de-iced %d times", n)
+	}
+	// Another carrier's policy changes no flight of United, and the answer
+	// counts the carrier's own flights.
+	if res, _, _ := w.actAirports("ZZ", airline.Action{Kind: "deice", Policy: "hold"}); !strings.HasSuffix(res, " 0 of your flights have another time today") {
+		t.Errorf("the lever of another carrier answers %q", res)
+	}
+	// The answer counts the carrier's own flights. ZZ7 is ready at 1002,
+	// and its carrier has the tower's rule. When United holds, 4 flights of
+	// United have another time, and so has ZZ7: it has its pad behind UA1
+	// and UA2, and is de-iced 3 times in 145 minutes, as in the plan's test
+	// of the held departure's pad.
+	two := &world.Manifest{Airports: m.Airports, Carriers: append([]world.Carrier{{Designator: "ZZ", Hub: "RWY"}}, m.Carriers...), Flights: append([]world.Flight(nil), m.Flights...)}
+	seven := world.Flight{Carrier: "ZZ", Number: "0007", From: "RWY", To: "OUT", DepMin: 602, ArrMin: 722, BlockMin: 120, Tail: "N7", Equipment: "738", Seats: 180}
+	two.Flights = append(two.Flights, seven)
+	s2 := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: two, carriers: map[string]world.Carrier{"UA": m.Carriers[0], "ZZ": two.Carriers[0]},
+		fate: dayplan.BuildWith(two, day, nil, dayplan.Options{Weather: snow}), Flights: map[string][]world.Flight{"UA": m.Flights, "ZZ": {seven}}}
+	s2.clock.Sync(time.Now(), 60, 0)
+	was := s2.fate.Of(seven)
+	if res, _, _ := (seatWorld{s2}).actAirports("UA", airline.Action{Kind: "deice", Policy: "hold"}); !strings.HasSuffix(res, " 4 of your flights have another time today") {
+		t.Errorf("with a flight of another carrier the lever answers %q", res)
+	}
+	if a := s2.fate.Of(seven); a == was || a.DeIce != 145 || a.DeIced != 3 {
+		t.Errorf("ZZ7 has another time when United holds, and is de-iced 3 times in 145 minutes: it was %+v and is %+v", was, a)
+	}
+	// A lever of another kind is not this file's, and a world with no plan
+	// has no policy to set.
+	if _, done, _ := w.actAirports("UA", airline.Action{Kind: "cancel"}); done {
+		t.Errorf("the cancel lever is taken as a lever of the airports")
+	}
+	s.fate = nil
+	if _, done, err := w.actAirports("UA", airline.Action{Kind: "deice", Policy: "hold"}); !done || err == nil {
+		t.Errorf("a world with no plan sets a policy: %v, %v", done, err)
 	}
 }
 
@@ -398,9 +490,23 @@ func TestTheCostOfDeIcingAndTheLeverThroughTheWorldsServer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
+	forecast := 0
 	for _, e := range s.forecast(cc, 0, md).Events {
-		if e.Kind == "weather" && e.Wx == "" && len(e.Snow) == 0 {
+		if e.Kind != "weather" {
+			continue
+		}
+		forecast++
+		if e.Wx != "" || len(e.Snow) == 0 {
 			t.Errorf("the forecast of the drawn system %s has no snow: %+v", e.Name, e)
 		}
+	}
+	if forecast == 0 {
+		t.Errorf("the forecast of %s at 0000 has no weather system: the test shows nothing", cc)
+	}
+	// A new day tells the carriers again of the arrivals that wait.
+	s.gateTold.Store("UA1/ORD", true)
+	s.newDay()
+	if _, told := s.gateTold.Load("UA1/ORD"); told {
+		t.Errorf("the new day has the arrivals that the desk told of the day before")
 	}
 }

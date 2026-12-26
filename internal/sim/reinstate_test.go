@@ -637,6 +637,7 @@ func TestAFlightThatNobodyHeardOfIsPutBackWithNoMessage(t *testing.T) {
 	s, fl := planSim(t, 360, nil)
 	s.fate.Update(fl[2], func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "cancelled by operations", "A" })
 	s.nightTold.Store(dayplan.Key(fl[2]), true)
+	s.gateTold.Store(dayplan.Key(fl[2]), true)
 	s.askedAircraft.Store(dayplan.Key(fl[2]), true)
 	s.waits.Store(dayplan.Key(fl[2]), &flightWait{carrier: "UA", minutes: 10})
 	res, err := s.reinstate(context.Background(), nil, fl[2], s.BookingDate, 20)
@@ -659,6 +660,9 @@ func TestAFlightThatNobodyHeardOfIsPutBackWithNoMessage(t *testing.T) {
 	_, waits := s.waits.Load(dayplan.Key(fl[2]))
 	if told || asked || waits {
 		t.Errorf("the desks still have the flight as told of the night %v, asked about its aircraft %v, and waiting %v", told, asked, waits)
+	}
+	if _, gate := s.gateTold.Load(dayplan.Key(fl[2])); gate {
+		t.Errorf("the desk still has the flight as told of its wait for a gate")
 	}
 }
 

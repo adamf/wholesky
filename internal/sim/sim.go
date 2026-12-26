@@ -2385,11 +2385,9 @@ func regOf(f world.Flight) string {
 func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky *skyState) {
 	// The airports of the day are worked again when the day has changed:
 	// the queues for the runways follow the flights as they now leave.
-	s.fate.Surface(s.Manifest, cur)
-	s.nightDesk(ctx)
+	s.workAirports(ctx, cur)
 	// The agencies whose minute has come tell their customers (agencies.go).
 	s.agenciesAt(ctx, cur)
-	s.gateDesk(ctx, cur)
 	// Yesterday's flights that leave after midnight.
 	for key, x := range sky.late {
 		if x.due <= cur {

@@ -247,6 +247,11 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 	was := s.Flights[cc][at]
 	s.Flights[cc][at].Equipment, s.Flights[cc][at].Seats = "789", 290
 	s.fate.Update(held, func(pf *dayplan.Flight) { pf.DeIceHold = 5 })
+	for _, st := range w.Flights(cc) {
+		if st.Flight == held.Carrier+held.Number && st.From == held.From && (st.DeIceHold != 5 || !strings.Contains(st.Delay, ", of them 5m held at the gate by your policy")) {
+			t.Errorf("the board's row for a departure that its carrier held 5 minutes: %+v", st)
+		}
+	}
 	wideWaits, wideMin, wideAt, wideAtMin := 0, 0, 0, 0
 	for _, f := range s.Flights[cc] {
 		if a := s.fate.Of(f); !a.Cancelled && a.GateWait > 0 && dayplan.GateSizeOf(f.Equipment, f.Seats) == dayplan.GateWide {
