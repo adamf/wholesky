@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	jd "github.com/adamf/jetway/pkg/dispatch"
+
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
@@ -16,26 +18,30 @@ import (
 	"github.com/adamf/wholesky/internal/world"
 )
 
+// dispatchLeg is a flight of the dispatch tests: 1,000 km and 2 hours on
+// an Airbus A320 of 180 seats.
+func dispatchLeg(n, from, to string, dep int, tail string) world.Flight {
+	return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: dep + 120, BlockMin: 120, Equipment: "320", Seats: 180, KM: 1000, Tail: tail}
+}
+
 // dispatchWorld is a carrier of the United States with 1 aircraft that
-// flies HUB-OUT-HUB-OUT, each leg 1,000 km on an Airbus A320. The 4
-// airports are on 1 meridian inside the contiguous states: ALT is 111 km
-// from OUT and ALH is 111 km from HUB, and each has a departure, so each
-// is the alternate of the other 2. A gallon is $2.00 at each airport and
-// $2.60 at OUT. Each airport has 10 minutes of taxi out and 5 in. The
-// clock is at 0820.
-func dispatchWorld(t *testing.T) (*Sim, *world.Manifest) {
+// flies HUB-OUT-HUB-OUT as UA1, UA2 and UA3. The 4 airports are on 1
+// meridian inside the contiguous states: ALT is 111 km from OUT and ALH is
+// 111 km from HUB, and each has a departure, so each is the alternate of
+// the other. A gallon is $2.00 at each airport, and $2.60 at OUT. Each
+// airport has 10 minutes of taxi out and 5 in. UA1 has 150 passengers.
+// The clock is at 0820. more is flights that a test adds.
+func dispatchWorld(t *testing.T, more ...world.Flight) (*Sim, func(number string) world.Flight) {
 	t.Helper()
 	at := func(iata string, lat float64) world.Airport {
 		return world.Airport{IATA: iata, ICAO: "K" + iata, Country: "United States", Lat: lat, Lon: -100, TZ: "UTC"}
 	}
-	leg := func(n, from, to string, dep int, tail string) world.Flight {
-		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: dep + 120, BlockMin: 120, Equipment: "320", Seats: 180, KM: 1000, Tail: tail}
-	}
 	m := &world.Manifest{
 		Airports: []world.Airport{at("HUB", 40), at("OUT", 43), at("ALT", 44), at("ALH", 39)},
 		Carriers: []world.Carrier{{Designator: "UA", ICAO: "UAL", Country: "United States", Hub: "HUB"}},
-		Flights: []world.Flight{leg("0001", "HUB", "OUT", 600, "N1"), leg("0002", "OUT", "HUB", 780, "N1"), leg("0003", "HUB", "OUT", 1000, "N1"),
-			leg("0011", "ALT", "HUB", 300, "N11"), leg("0013", "ALH", "HUB", 300, "N13")},
+		// The legs of the aircraft are not in the order of their times.
+		Flights: append([]world.Flight{dispatchLeg("0002", "OUT", "HUB", 780, "N1"), dispatchLeg("0003", "HUB", "OUT", 1000, "N1"), dispatchLeg("0001", "HUB", "OUT", 600, "N1"),
+			dispatchLeg("0011", "ALT", "HUB", 300, "N11"), dispatchLeg("0013", "ALH", "HUB", 300, "N13")}, more...),
 	}
 	day := time.Date(2027, 1, 24, 0, 0, 0, 0, time.UTC)
 	airports := map[string]world.Airport{}
@@ -49,12 +55,23 @@ func dispatchWorld(t *testing.T) (*Sim, *world.Manifest) {
 		fate:      dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true, Taxi: func(string, int) (int, int) { return 10, 5 }})}
 	s.clock.Sync(time.Now(), 500, 0)
 	s.desk.price = func(iata string) float64 {
-		if iata == "OUT" {
+		switch iata {
+		case "OUT":
 			return 2.60
+		case "ALT":
+			return 3.00
 		}
 		return 2.00
 	}
-	return s, m
+	return s, func(number string) world.Flight {
+		for _, f := range m.Flights {
+			if f.Number == number {
+				return f
+			}
+		}
+		t.Fatalf("the world has no UA%s", number)
+		return world.Flight{}
+	}
 }
 
 // The figures of the Airbus A320 from the table: 2.773 kg for 1 km at 829
@@ -71,8 +88,8 @@ func dispatchWorld(t *testing.T) (*Sim, *world.Manifest) {
 // trip, 3,863.56 kg, so UA1 carries 3,864 kg, which cost 0.03483 x
 // 75.995/60 x 3,864 = 170.46 kg to carry.
 func TestTheReleaseOfAFlightAndItsFuelLine(t *testing.T) {
-	s, m := dispatchWorld(t)
-	f1, f2, f3 := m.Flights[0], m.Flights[1], m.Flights[2]
+	s, fl := dispatchWorld(t)
+	f1, f2, f3 := fl("0001"), fl("0002"), fl("0003")
 	cargo, mail := host.DeadLoad(f1, s.BookingDate)
 	r := s.releaseOf(f1, true)
 	if r == nil {
@@ -87,20 +104,25 @@ func TestTheReleaseOfAFlightAndItsFuelLine(t *testing.T) {
 	if r.alt != "ALT" || r.altKM != 111 || r.altMin != 8 || r.required || r.carried || r.routeMin != 76 || r.at != 500 {
 		t.Errorf("UA1: alternate %s at %d km and %d minutes, required %v, carried %v, route %d minutes, released at %d", r.alt, r.altKM, r.altMin, r.required, r.carried, r.routeMin, r.at)
 	}
-	// 150 passengers at 100 kg, and the cargo: the aircraft weighs 42,600 kg.
-	if want := int32(42600 + 15000 + cargo + mail); r.zeroFuel != want || r.passengers != 150 || len(r.over) != 0 {
-		t.Errorf("UA1: %d kg with no fuel and %d passengers, over %v; want %d and 150", r.zeroFuel, r.passengers, r.over, want)
+	// 150 passengers at 100 kg, and the cargo and the mail: the aircraft
+	// weighs 42,600 kg.
+	if cargo == 0 || mail == 0 {
+		t.Fatalf("UA1 has %d kg of cargo and %d kg of mail: the test reads neither", cargo, mail)
+	}
+	if want := int32(42600 + 15000 + cargo + mail); r.zeroFuel != want || r.passengers != 150 || r.cargo != int32(cargo+mail) || len(r.over) != 0 {
+		t.Errorf("UA1: %d kg with no fuel, %d passengers and %d kg of cargo, over %v; want %d, 150 and %d", r.zeroFuel, r.passengers, r.cargo, r.over, want, cargo+mail)
 	}
 	// The saving: 3,864 kg at $2.60 a gallon less 4,034.46 kg at $2.00, at
 	// 3.04 kg a gallon, is $650.48.
 	if r.saving != 65048 {
 		t.Errorf("UA1: the fuel for the next leg saves %d cents, want 65048", r.saving)
 	}
-	// The plan of the day has the alternate, and no minutes to hold: the
-	// flight has no fuel over its reserve but the fuel for UA2, and the way
-	// to ALT takes more than that leaves.
-	if a := s.fate.Of(f1); a.Alternate != "ALT" || a.AltMin != 8 {
-		t.Errorf("the plan has the alternate %q in %d minutes for UA1, want ALT in 8", a.Alternate, a.AltMin)
+	// The plan of the day has the alternate and the minutes that the
+	// flight can hold. It has the 3,864 kg of UA2 over its reserve, and the
+	// way to ALT takes 1,086.79 kg of them: 2,777.21 kg at 1,954.0 kg an
+	// hour are 85 minutes.
+	if a := s.fate.Of(f1); a.Alternate != "ALT" || a.AltMin != 8 || a.CanHold != 85 || r.hold != 85 {
+		t.Errorf("the plan has the alternate %q in %d minutes and a hold of %d for UA1, want ALT, 8 and 85", a.Alternate, a.AltMin, a.CanHold)
 	}
 	// The fuel line of UA1: it burns 126 + 3,846 kg and 5 minutes of taxi
 	// in (62.77 kg), and takes that and the 3,864 kg at HUB: 7,898.77 kg,
@@ -111,15 +133,41 @@ func TestTheReleaseOfAFlightAndItsFuelLine(t *testing.T) {
 	// UA2 has the 3,864 kg in its tanks. It burns 126 + 3,676 + 62.77 kg,
 	// and takes the 0.77 kg that are missing at OUT: 66 cents.
 	r2 := s.releaseOf(f2, true)
-	if r2.tankerIn != 3864 || r2.tanker != 0 || r2.trip != 3676 || r2.block != 5527 || r2.alt != "ALH" {
+	if r2.tankerIn != 3864 || r2.tanker != 0 || r2.trip != 3676 || r2.block != 5527 || r2.alt != "ALH" || r2.passengers != 0 {
 		t.Errorf("UA2: %d kg from the leg before, tanker %d, trip %d, block %d, alternate %s; want 3864, 0, 3676, 5527, ALH", r2.tankerIn, r2.tanker, r2.trip, r2.block, r2.alt)
 	}
 	if got := s.fuelCost(f2, s.fate.Of(f2), 1); got != 66 {
 		t.Errorf("the fuel line of UA2 is %d cents, want 66", got)
 	}
-	// UA3 is the last leg of its aircraft, and carries fuel for none.
-	if r3 := s.releaseOf(f3, false); r3.tanker != 0 || r3.at != -1 || r3.tankerIn != 0 {
-		t.Errorf("UA3: tanker %d, released at %d, %d kg from the leg before; want 0, not released, 0", r3.tanker, r3.at, r3.tankerIn)
+	// A flight with more fuel in its tanks than it burns takes none.
+	full := *r2
+	full.tankerIn = 5000
+	if got := full.uplift(dayplan.Flight{}, 5); got != 0 {
+		t.Errorf("a flight with 5,000 kg from the leg before takes %.2f kg at its gate", got)
+	}
+	// UA3 is the last leg of its aircraft, and carries fuel for none. The
+	// desk has not given its release. A route around an airspace adds 30
+	// minutes to it: 106 minutes, and 3,675.25 + 1,149.41 = 4,824.66 kg. It
+	// has 200 bookings for its 180 seats.
+	s.seatsFeed[revenue.Key("UA", "0003", "HUB")] = 200
+	s.fate.Update(f3, func(pf *dayplan.Flight) { pf.Route = 30 })
+	if r3 := s.releaseOf(f3, false); r3.tanker != 0 || r3.at != -1 || r3.tankerIn != 0 || r3.routeMin != 106 || r3.trip != 4825 || r3.passengers != 180 {
+		t.Errorf("UA3: tanker %d, released at %d, %d kg from the leg before, route %d minutes, trip %d, %d passengers; want 0, not released, 0, 106, 4825, 180",
+			r3.tanker, r3.at, r3.tankerIn, r3.routeMin, r3.trip, r3.passengers)
+	}
+	if _, kept := s.desk.released[dayplan.Key(f3)]; kept {
+		t.Error("the desk kept a release that it did not give")
+	}
+	// The desk gave UA1 its fuel for UA2. UA2 is then cancelled, and UA3
+	// leaves from HUB: the fuel is not in its tanks there.
+	s.fate.Update(f2, func(pf *dayplan.Flight) { pf.Cancelled = true })
+	if r3 := s.releaseOf(f3, true); r3.tankerIn != 0 || r3.at != 500 {
+		t.Errorf("UA3 has %d kg from UA1, which landed at another airport", r3.tankerIn)
+	}
+	// A new day has no release of the day before.
+	s.newDay()
+	if len(s.desk.released) != 0 {
+		t.Errorf("the new day has %d releases of the day before", len(s.desk.released))
 	}
 	// A world with no price for fuel keeps the cost that it had.
 	s.desk.price = nil
@@ -128,13 +176,57 @@ func TestTheReleaseOfAFlightAndItsFuelLine(t *testing.T) {
 	}
 }
 
+// The next leg of an aircraft is the next that flies, from the airport
+// where the flight lands. UA4 leaves OUT for ALT after UA2 and UA3.
+func TestTheFuelForTheNextLegThatFlies(t *testing.T) {
+	s, fl := dispatchWorld(t, dispatchLeg("0004", "OUT", "ALT", 1200, "N1"))
+	f1, f2, f3, f4 := fl("0001"), fl("0002"), fl("0003"), fl("0004")
+	// With UA2 cancelled the next leg of UA1 is UA3, which leaves from HUB:
+	// UA1 carries no fuel for it.
+	s.fate.Update(f2, func(pf *dayplan.Flight) { pf.Cancelled = true })
+	if r := s.releaseOf(f1, false); r.tanker != 0 {
+		t.Errorf("UA1 carries %d kg for a leg that leaves from another airport", r.tanker)
+	}
+	// With UA3 cancelled too the next leg is UA4, from OUT, and UA1 carries
+	// its fuel: the same 3,864 kg. UA4 has it in its tanks.
+	s.fate.Update(f3, func(pf *dayplan.Flight) { pf.Cancelled = true })
+	if r := s.releaseOf(f1, true); r.tanker != 3864 {
+		t.Errorf("UA1 carries %d kg for UA4, want 3864", r.tanker)
+	}
+	if r := s.releaseOf(f4, true); r.tankerIn != 3864 {
+		t.Errorf("UA4 has %d kg from UA1, want 3864", r.tankerIn)
+	}
+	// A leg that leaves from a third airport where fuel costs more: the
+	// aircraft is not there, and UA1 carries nothing for it.
+	s, fl = dispatchWorld(t, dispatchLeg("0006", "ALT", "HUB", 800, "N1"))
+	s.fate.Update(fl("0002"), func(pf *dayplan.Flight) { pf.Cancelled = true })
+	s.fate.Update(fl("0006"), func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason = false, "" })
+	if next, ok := s.nextLeg(fl("0001")); !ok || next.Number != "0006" {
+		t.Fatalf("the next leg of UA1 that flies is %v, want UA6", next)
+	}
+	if r := s.releaseOf(fl("0001"), false); r.tanker != 0 {
+		t.Errorf("UA1 carries %d kg for a leg that leaves from ALT", r.tanker)
+	}
+	// A route of 30 minutes more is 30 minutes more of carrying: 3,864 kg
+	// for 105.995 minutes cost 237.76 kg, and save $606.21.
+	s, fl = dispatchWorld(t)
+	s.fate.Update(fl("0001"), func(pf *dayplan.Flight) { pf.Route = 30 })
+	if r := s.releaseOf(fl("0001"), false); r.tanker != 3864 || r.trip != 5063 || r.saving != 60621 {
+		t.Errorf("UA1 on a longer route: tanker %d, trip %d, saving %d; want 3864, 5063, 60621", r.tanker, r.trip, r.saving)
+	}
+	// A flight with no aircraft of its own in the schedule is a line of 1.
+	if legs, i := s.lineOf(world.Flight{Carrier: "UA", Number: "0099"}); len(legs) != 1 || i != 0 {
+		t.Errorf("a flight with no tail is in a line of %d legs at %d", len(legs), i)
+	}
+}
+
 // The 2 levers. A release that the desk has given does not change. On a
 // new day, with no fuel for the next leg, UA1 burns 3,864.77 kg at $2.00
 // and UA2 the same at $2.60. With 20 extra minutes UA1 carries 651.33 kg
 // more, which cost 28.73 kg to carry.
 func TestTheLeversOfTheDispatchDesk(t *testing.T) {
-	s, m := dispatchWorld(t)
-	f1, f2 := m.Flights[0], m.Flights[1]
+	s, fl := dispatchWorld(t)
+	f1, f2 := fl("0001"), fl("0002")
 	if s.releaseOf(f1, true).tanker != 3864 {
 		t.Fatal("UA1 does not carry fuel for UA2 under the default policy")
 	}
@@ -167,6 +259,12 @@ func TestTheLeversOfTheDispatchDesk(t *testing.T) {
 	if got := s.dispatchPolicyText("UA", "extrafuel") + ", " + s.dispatchPolicyText("UA", "tanker"); got != "0 minutes over the rules, off" {
 		t.Errorf("a lever that the desk refused left the policy %q", got)
 	}
+	if res, err = s.actDispatch("UA", airline.Action{Kind: "tanker", Policy: "on"}); err != nil || !strings.Contains(res, "when that saves money") {
+		t.Fatalf("the tanker lever back on: %q, %v", res, err)
+	}
+	if _, err = s.actDispatch("UA", airline.Action{Kind: "tanker", Policy: "off"}); err != nil {
+		t.Fatal(err)
+	}
 	res, err = s.actDispatch("UA", airline.Action{Kind: "extrafuel", Minutes: 120})
 	if err != nil || !strings.Contains(res, "120 minutes of holding fuel over its rules") {
 		t.Fatalf("the extrafuel lever at its most: %q, %v", res, err)
@@ -176,6 +274,10 @@ func TestTheLeversOfTheDispatchDesk(t *testing.T) {
 	}
 	if got := s.dispatchPolicyText("UA", "extrafuel"); got != "20 minutes over the rules" {
 		t.Errorf("the policy is %q after the lever", got)
+	}
+	// Another carrier has the default policy.
+	if got := s.dispatchPolicyText("LH", "extrafuel"); got != "0 minutes over the rules" {
+		t.Errorf("a carrier that set nothing has the policy %q", got)
 	}
 	s.desk.reset()
 	// 20 minutes at 1,954.0 kg an hour are 651.33 kg: 652. The trip is
@@ -191,13 +293,19 @@ func TestTheLeversOfTheDispatchDesk(t *testing.T) {
 	// fuel costs 0.03483 x 75.995/60 x 1,738.12 = 76.68 kg. It can hold on
 	// its 652 kg for 20 minutes.
 	s.desk.reset()
-	s.fate.Inject(m, []dayplan.Cell{{Name: "W1", Start: 600, End: 900, Factor: 0.6, Airports: []string{"OUT"}}}, nil, 500)
+	s.fate.Inject(s.Manifest, []dayplan.Cell{{Name: "W1", Start: 600, End: 900, Factor: 0.6, Airports: []string{"OUT"}}}, nil, 500)
 	r = s.releaseOf(f1, true)
 	if !r.required || !r.carried || r.why != "ceiling 1200 ft is under 2,000 ft" || r.alternate != 1087 || r.trip != 3752 || r.carry != 77 || r.hold != 20 {
 		t.Errorf("UA1 in weather: required %v, carried %v (%s), alternate %d, trip %d, carry %d, hold %d; want true, true, 1087, 3752, 77, 20", r.required, r.carried, r.why, r.alternate, r.trip, r.carry, r.hold)
 	}
 	if a := s.fate.Of(f1); a.Alternate != "ALT" || a.AltMin != 8 || a.CanHold != 20 {
 		t.Errorf("the plan has the alternate %q in %d minutes and a hold of %d for UA1, want ALT, 8 and 20", a.Alternate, a.AltMin, a.CanHold)
+	}
+	// 28 minutes later at its alternate, it has burned the 1,087 kg that it
+	// carried for the way and 20 minutes of a hold: 126 + 3,752 + 62.77 +
+	// 1,087 + 651.33 kg.
+	if got := r.burn(dayplan.Flight{AirHold: 28, Divert: "ALT", DivertWhy: dayplan.ShutWeather}, 5); math.Abs(got-5679.10) > 0.01 {
+		t.Errorf("UA1 to its alternate burns %.2f kg, want 5679.10", got)
 	}
 	// UA2 flies to HUB, where the weather is good.
 	if r2 := s.releaseOf(f2, true); r2.required || r2.alternate != 0 {
@@ -210,11 +318,11 @@ func TestTheLeversOfTheDispatchDesk(t *testing.T) {
 // kg of taxi in: 3,864.77 kg. 20 minutes of a hold are 651.33 kg more.
 // The way to ALT is 763.6 + 323.19 = 1,086.79 kg.
 func TestTheFuelOfAHoldAndOfTheWayToTheAlternate(t *testing.T) {
-	s, m := dispatchWorld(t)
+	s, fl := dispatchWorld(t)
 	if _, err := s.actDispatch("UA", airline.Action{Kind: "tanker", Policy: "off"}); err != nil {
 		t.Fatal(err)
 	}
-	f1 := m.Flights[0]
+	f1 := fl("0001")
 	r := s.releaseOf(f1, true)
 	near := func(got, want float64) bool { return math.Abs(got-want) < 0.01 }
 	if got := r.burn(dayplan.Flight{}, 5); !near(got, 3864.77) {
@@ -227,6 +335,11 @@ func TestTheFuelOfAHoldAndOfTheWayToTheAlternate(t *testing.T) {
 	away := dayplan.Flight{AirHold: 28, Divert: "ALT", DivertWhy: dayplan.ShutClosed}
 	if got := r.burn(away, 5); !near(got, 5602.89) {
 		t.Errorf("UA1 to its alternate after 20 minutes burns %.2f kg, want 5602.89", got)
+	}
+	// A flight that went to a nearer airport than its alternate, 5 minutes
+	// away, has no hold in those minutes.
+	if got := r.burn(dayplan.Flight{AirHold: 5, Divert: "ALT", DivertWhy: dayplan.ShutClosed}, 5); !near(got, 4951.56) {
+		t.Errorf("UA1 to an airport 5 minutes away burns %.2f kg, want 4951.56", got)
 	}
 	// A flight that a night rule sends to another airport has no hold and
 	// no way to an alternate in its time.
@@ -247,16 +360,75 @@ func TestTheFuelOfAHoldAndOfTheWayToTheAlternate(t *testing.T) {
 	if text, _ := nightText(f1, dayplan.Flight{Divert: "ALT", CurfewAt: "OUT"}); text != "lands at ALT: OUT is closed for the night when it comes" {
 		t.Errorf("of a night rule the desk says %q", text)
 	}
+	for why, want := range map[string]string{dayplan.ShutClosed: "AIRPORT CLOSED", dayplan.ShutWeather: "WEATHER", "": "NIGHT RULE"} {
+		if got := diversionReason(why); got != want {
+			t.Errorf("the diversion message says %q for %q, want %q", got, why, want)
+		}
+	}
+	// The passengers of a flight that landed 444 km from its airport are
+	// flown on when that airport takes landings again. OUT is closed from
+	// 1140 to 1500. The flight is at its gate at ALH at 1200, and the way
+	// on by air takes 30 and 58 minutes: the passengers are at OUT at 1500.
+	s.fate.Inject(s.Manifest, nil, []dayplan.GroundStop{{Airport: "OUT", Start: 700, End: 900, Departures: true}}, 500)
+	if how, landed, there, km, ok := s.carriedOn(f1, dayplan.Flight{Divert: "ALH", DivertWhy: dayplan.ShutClosed}); !ok || how != flownOn || landed != 720 || there != 900 || km != 445 {
+		t.Errorf("the passengers are %s from %d and at OUT at %d, %d km; want flown on, 720, 900, 445", how, landed, there, km)
+	}
+}
+
+// A flight of 7,000 km on the same aircraft: 532 minutes, and a trip of
+// 763.6 + 20,381.55 = 21,145.15 kg at the weight of the figures. The
+// figures are for a reserve of 1,725 kg, which is the 1,724.11 kg of 45
+// minutes as the plan rounds it: the flight lands 0.89 kg lighter, and
+// in 8.87 hours that saves 0.27 kg. The trip is 21,145 kg. With its taxi
+// and its 45 minutes the flight needs 22,996 kg, which is 1,150 kg more
+// than the tanks hold. With 180 passengers it leaves its cargo and all
+// 2,880 kg of its bags, and is still 2,590 kg over its take-off limit of
+// 78,000 kg.
+func TestAFlightThatIsOverItsLimitsOnTheDesk(t *testing.T) {
+	long := dispatchLeg("0021", "HUB", "OUT", 900, "N21")
+	long.KM = 7000
+	s, fl := dispatchWorld(t, long)
+	f := fl("0021")
+	s.seatsFeed[revenue.Key("UA", "0021", "HUB")] = 180
+	cargo, mail := host.DeadLoad(f, s.BookingDate)
+	r := s.releaseOf(f, true)
+	if r.trip != 21145 || r.block != 22996 || r.cargo != 0 || r.cargoLeft != int32(cargo+mail) || r.bagsLeft != 2880 || r.passengers != 180 || r.tanker != 0 {
+		t.Errorf("UA21: trip %d, block %d, cargo %d and %d left, bags left %d, passengers %d; want 21145, 22996, 0 and %d, 2880, 180", r.trip, r.block, r.cargo, r.cargoLeft, r.bagsLeft, r.passengers, cargo+mail)
+	}
+	if want := []jd.Excess{{Limit: jd.LimitTakeOff, Kg: 2590}, {Limit: jd.LimitFuel, Kg: 1150}}; fmt.Sprint(r.over) != fmt.Sprint(want) {
+		t.Errorf("UA21 is over %v, want %v", r.over, want)
+	}
+	v := s.releaseView(f, s.fate.Of(f), r)
+	if want := []string{"take-off weight by 2590 kg", "fuel capacity by 1150 kg"}; fmt.Sprint(v.Over) != fmt.Sprint(want) || v.CargoLeftKg != cargo+mail || v.BagsLeftKg != 2880 || v.TakeOffKg != 80590 || v.Released != "0820" {
+		t.Errorf("the release of UA21: over %v, cargo left %d, bags left %d, take-off %d, released %q", v.Over, v.CargoLeftKg, v.BagsLeftKg, v.TakeOffKg, v.Released)
+	}
+	if !strings.HasSuffix(v.Text, fmt.Sprintf("leaves %d kg of cargo and 2880 kg of bags · over: take-off weight by 2590 kg, fuel capacity by 1150 kg", cargo+mail)) {
+		t.Errorf("the release of UA21 in 1 line: %q", v.Text)
+	}
+	// The desk's day has it as a flight that leaves payload and as a
+	// flight over a limit, and its list has it before the desk gives it.
+	s.desk.reset()
+	d, err := seatWorld{s}.Dispatch("UA", airline.DispatchQuery{})
+	if err != nil || len(d.Releases) != 1 || d.Releases[0].Flight != "UA0021" || d.Releases[0].Released != "" {
+		t.Fatalf("the desk's list: %v, %+v", err, d.Releases)
+	}
+	on := true
+	d, _ = seatWorld{s}.Dispatch("UA", airline.DispatchQuery{Tanker: &on})
+	if day := d.Trial.InForce; day.LeftBehind != 1 || day.CargoLeftKg != int64(cargo+mail) || day.BagsLeftKg != 2880 || day.Over != 1 || day.Flights != 6 {
+		t.Errorf("the day with UA21: %+v", day)
+	}
 }
 
 // The dispatch desk as the server gives it: the day of the releases that
 // the desk has given, the release of 1 flight, and the money of a policy
-// before the seat sets it. Under the default policy the 5 flights cost
-// $5,196.56 (UA1), $0.66 (UA2) and 3 times $2,542.61. With no fuel for the
-// next leg they cost $2,542.61 (UA1), $3,305.39 (UA2) and the same 3:
-// $650.78 more.
+// before the seat sets it. A flight with no fuel to carry burns 3,864.77
+// kg: $2,542.61 at $2.00 a gallon, $3,305.39 at OUT and $3,813.92 at ALT.
+// Under the default policy the 5 flights cost $5,196.56 (UA1), $0.66
+// (UA2), $2,542.61 (UA3 and the flight from ALH) and $3,813.92 (the flight
+// from ALT). With no fuel for the next leg UA1 costs $2,542.61 and UA2
+// $3,305.39: $650.78 more.
 func TestTheDispatchDeskAndTheTrialOfAPolicy(t *testing.T) {
-	s, m := dispatchWorld(t)
+	s, fl := dispatchWorld(t)
 	w := seatWorld{s}
 	v, err := w.Dispatch("ua", airline.DispatchQuery{})
 	if err != nil {
@@ -264,7 +436,7 @@ func TestTheDispatchDeskAndTheTrialOfAPolicy(t *testing.T) {
 	}
 	// At 0820 the 2 flights of 0500 have left. No release has anything to
 	// say.
-	if v.Carrier != "UA" || v.Policy != (airline.DispatchPolicy{Tanker: true}) || v.Day.Flights != 2 || v.Day.BlockKg != 2*5527 || v.Day.FuelCost != 2*254261 || len(v.Releases) != 0 || v.Flight != nil || v.Trial != nil {
+	if v.Carrier != "UA" || v.Policy != (airline.DispatchPolicy{Tanker: true}) || v.Day.Flights != 2 || v.Day.BlockKg != 2*5527 || v.Day.BurnKg != 2*3865 || v.Day.FuelCost != 254261+381392 || len(v.Releases) != 0 || v.Flight != nil || v.Trial != nil {
 		t.Errorf("the desk at 0820: %+v", v)
 	}
 	if !strings.Contains(v.PolicyText, "the fuel of its rules and no more") || !strings.Contains(v.PolicyText, "when that saves money") {
@@ -276,7 +448,7 @@ func TestTheDispatchDeskAndTheTrialOfAPolicy(t *testing.T) {
 		t.Fatalf("the release of UA1: %v, %+v", err, v.Flight)
 	}
 	rel := *v.Flight
-	if rel.Released != "" || rel.Rules != "14 CFR 121.639" || rel.Alternate != "ALT" || rel.AlternateKM != 111 || rel.AlternateRequired || rel.RouteMin != 76 ||
+	if rel.Released != "" || rel.Rules != "14 CFR 121.639" || rel.Alternate != "ALT" || rel.AlternateKM != 111 || rel.AlternateRequired || rel.RouteMin != 76 || rel.To != "OUT" || rel.Type != "320" ||
 		rel.TaxiKg != 126 || rel.TripKg != 3846 || rel.CarryKg != 170 || rel.ReserveKg != 1725 || rel.TankerKg != 3864 || rel.BlockKg != 9561 || rel.TankerSaving != 65048 || rel.FuelCost != 519656 {
 		t.Errorf("the release of UA1: %+v", rel)
 	}
@@ -290,8 +462,15 @@ func TestTheDispatchDeskAndTheTrialOfAPolicy(t *testing.T) {
 	if want := "alternate ALT 111 km (not required) · route 76 min · fuel 9561 kg, 3864 for the next leg · take-off " + tonnes(rel.TakeOffKg) + " t of 78.0 t"; rel.Text != want {
 		t.Errorf("the release in 1 line is %q, want %q", rel.Text, want)
 	}
-	if _, err = w.Dispatch("UA", airline.DispatchQuery{Flight: "UA0009"}); err == nil {
-		t.Error("the desk gave the release of a flight that the carrier does not have")
+	// A flight is named by its number, and by its airport when the request
+	// gives one.
+	if _, err = w.Dispatch("UA", airline.DispatchQuery{Flight: "UA0001"}); err != nil {
+		t.Errorf("the release of UA1 with no airport: %v", err)
+	}
+	for _, q := range []airline.DispatchQuery{{Flight: "UA0009"}, {Flight: "UA0001", Board: "OUT"}} {
+		if _, err = w.Dispatch("UA", q); err == nil {
+			t.Errorf("the desk gave the release of %+v, a flight that the carrier does not have", q)
+		}
 	}
 	if _, err = w.Dispatch("ZZ", airline.DispatchQuery{}); err == nil {
 		t.Error("the desk answered for a carrier that the world does not have")
@@ -303,11 +482,11 @@ func TestTheDispatchDeskAndTheTrialOfAPolicy(t *testing.T) {
 		t.Fatalf("the trial: %v", err)
 	}
 	tr := *v.Trial
-	if tr.InForce.Flights != 5 || tr.InForce.FuelCost != 519656+66+3*254261 || tr.InForce.Tankered != 1 || tr.InForce.TankerKg != 3864 || tr.InForce.TankerSaving != 65048 || tr.InForce.CarryKg != 170 {
+	if tr.InForce.Flights != 5 || tr.InForce.FuelCost != 519656+66+2*254261+381392 || tr.InForce.Tankered != 1 || tr.InForce.TankerKg != 3864 || tr.InForce.TankerSaving != 65048 || tr.InForce.CarryKg != 170 || tr.InForce.BlockKg != 9561+4*5527 {
 		t.Errorf("the day under the policy in force: %+v", tr.InForce)
 	}
-	if tr.Trial.Flights != 5 || tr.Trial.FuelCost != 254261+330539+3*254261 || tr.Trial.Tankered != 0 || tr.Trial.Policy.Tanker || tr.Saving != -65078 {
-		t.Errorf("the day under the trial: %+v, saving %d; want a fuel cost of 1347583 and a saving of -65078", tr.Trial, tr.Saving)
+	if tr.Trial.Flights != 5 || tr.Trial.FuelCost != 254261+330539+2*254261+381392 || tr.Trial.Tankered != 0 || tr.Trial.Policy.Tanker || tr.Saving != -65078 {
+		t.Errorf("the day under the trial: %+v, saving %d; want a fuel cost of 1474714 and a saving of -65078", tr.Trial, tr.Saving)
 	}
 	if !strings.Contains(tr.Text, "The policy costs $650.78 a day") || !strings.Contains(tr.Text, "fuel for the next leg off") {
 		t.Errorf("the trial in words: %q", tr.Text)
@@ -328,18 +507,75 @@ func TestTheDispatchDeskAndTheTrialOfAPolicy(t *testing.T) {
 			t.Errorf("the desk tried %d extra minutes", bad)
 		}
 	}
-	// A flight that does not fly has no release, and is in no day.
-	s.fate.Update(m.Flights[2], func(pf *dayplan.Flight) { pf.Cancelled, pf.Off = true, true })
+	for _, most := range []int{0, 120} {
+		if _, err = w.Dispatch("UA", airline.DispatchQuery{Extra: &most}); err != nil {
+			t.Errorf("the desk did not try %d extra minutes: %v", most, err)
+		}
+	}
+	// A carrier that carries no fuel for the next leg tries it: the trial
+	// saves the $650.78.
+	if _, err = s.actDispatch("UA", airline.Action{Kind: "tanker", Policy: "off"}); err != nil {
+		t.Fatal(err)
+	}
 	on := true
-	if v, _ = w.Dispatch("UA", airline.DispatchQuery{Tanker: &on}); v.Trial.InForce.Flights != 4 {
+	if v, _ = w.Dispatch("UA", airline.DispatchQuery{Tanker: &on}); v.Trial.Saving != 65078 || !strings.Contains(v.Trial.Text, "The policy saves $650.78 a day") || !strings.Contains(v.Trial.Text, "fuel for the next leg on") {
+		t.Errorf("the trial of fuel for the next leg: saving %d, %q", v.Trial.Saving, v.Trial.Text)
+	}
+	if _, err = s.actDispatch("UA", airline.Action{Kind: "tanker", Policy: "on"}); err != nil {
+		t.Fatal(err)
+	}
+	// At 1140 UA1 has left. The desk gave its release, which is on the
+	// list for its fuel for the next leg. UA2 has not left: its release is
+	// not the desk's yet, and it has nothing to say.
+	s.clock.Sync(time.Now(), 700, 0)
+	v, _ = w.Dispatch("UA", airline.DispatchQuery{})
+	if v.Day.Flights != 3 || v.Day.Tankered != 1 || len(v.Releases) != 1 || v.Releases[0].Flight != "UA0001" || v.Releases[0].Released != "1140" {
+		t.Errorf("the desk at 1140: %+v, %+v", v.Day, v.Releases)
+	}
+	// It holds 20 minutes in the air, and then goes to its alternate: the
+	// day has each.
+	s.fate.Update(fl("0001"), func(pf *dayplan.Flight) { pf.AirHold = 20 })
+	if v, _ = w.Dispatch("UA", airline.DispatchQuery{}); v.Day.Held != 1 || v.Day.Diverted != 0 || v.Releases[0].AirHoldMin != 20 || v.Releases[0].Landed != "" {
+		t.Errorf("a flight that holds: %+v, %+v", v.Day, v.Releases)
+	}
+	s.fate.Update(fl("0001"), func(pf *dayplan.Flight) { pf.AirHold, pf.Divert, pf.DivertWhy = 28, "ALT", dayplan.ShutClosed })
+	if v, _ = w.Dispatch("UA", airline.DispatchQuery{}); v.Day.Held != 0 || v.Day.Diverted != 1 || v.Releases[0].Landed != "ALT" {
+		t.Errorf("a flight that went to its alternate: %+v, %+v", v.Day, v.Releases)
+	}
+	// A flight whose rules require an alternate is on the list before the
+	// desk gives its release. UA3 lands at OUT at 1840, under a system.
+	s.fate.Inject(s.Manifest, []dayplan.Cell{{Name: "W1", Start: 1000, End: 1300, Factor: 0.6, Airports: []string{"OUT"}}}, nil, 700)
+	v, _ = w.Dispatch("UA", airline.DispatchQuery{})
+	if len(v.Releases) != 2 || v.Releases[1].Flight != "UA0003" || !v.Releases[1].AlternateRequired || v.Releases[1].Released != "" || v.Day.Required != 0 {
+		t.Errorf("the list with a flight that needs an alternate: %+v", v.Releases)
+	}
+	// A flight that does not fly has no release, and is in no day.
+	s.fate.Update(fl("0003"), func(pf *dayplan.Flight) { pf.Cancelled, pf.Off = true, true })
+	if v, _ = w.Dispatch("UA", airline.DispatchQuery{Tanker: &on}); v.Trial.InForce.Flights != 4 || len(v.Releases) != 1 {
 		t.Errorf("the day has %d flights with UA3 off, want 4", v.Trial.InForce.Flights)
 	}
-	if s.releaseOf(m.Flights[2], true) != nil {
+	if s.releaseOf(fl("0003"), true) != nil {
 		t.Error("a flight that is off has a release")
 	}
+	if got := s.fuelCost(fl("0003"), s.fate.Of(fl("0003")), 55); got != 55 {
+		t.Errorf("the fuel line of a flight with no release is %d cents, want the 55 that it had", got)
+	}
 	// The operations centre has the releases that the desk gave.
-	if sig := w.dispatchSignalOf("UA"); sig.Day.Flights != 2 || !sig.Policy.Tanker || sig.PolicyText == "" {
+	if sig := w.dispatchSignalOf("UA"); sig.Day.Flights != 3 || !sig.Policy.Tanker || sig.PolicyText == "" || sig.Day.Diverted != 1 {
 		t.Errorf("the operations centre has %+v", sig)
+	}
+}
+
+// The scorecard's fuel line is the fuel of the releases. At 1140 the 2
+// flights of 0500 have landed and UA1 has left: $3,813.92 for the flight
+// from ALT, $2,542.61 for the flight from ALH, and $5,196.56 for UA1 with
+// the fuel that it carries for UA2.
+func TestTheScorecardsFuelLineIsTheFuelOfTheReleases(t *testing.T) {
+	s, _ := dispatchWorld(t)
+	s.initEconomy(s.Manifest, Options{Day: s.BookingDate})
+	sc := seatWorld{s}.scoreAt("UA", 700)
+	if got := sc.Costs["fuel"]; got != 381392+254261+519656 || sc.Flown != 3 {
+		t.Errorf("the fuel line is %d cents for %d flights, want %d for 3", got, sc.Flown, 381392+254261+519656)
 	}
 }
 
@@ -402,7 +638,8 @@ func dispatchThroughTheServer(t *testing.T, s *Sim, cc string, call func(method,
 	for _, part := range []string{"taxi_kg", "trip_kg", "contingency_kg", "alternate_kg", "final_reserve_kg", "extra_kg", "tanker_kg"} {
 		sum += rel[part].(float64)
 	}
-	if rel["block_kg"] != sum || rel["extra_min"] != 20.0 || rel["extra_kg"].(float64) <= 0 || rel["tanker_kg"] != 0.0 || rel["rules"] == "" || rel["text"] != seen["release"] || rel["takeoff_kg"] != seen["takeoff_kg"] {
+	if rel["block_kg"] != sum || rel["extra_min"] != 20.0 || rel["extra_kg"].(float64) <= 0 || rel["tanker_kg"] != 0.0 || rel["rules"] == "" || rel["text"] != seen["release"] || rel["takeoff_kg"] != seen["takeoff_kg"] ||
+		rel["alternate"] != seen["alternate"] || rel["block_kg"] != seen["fuel_kg"] || rel["max_takeoff_kg"] != seen["max_takeoff_kg"] {
 		t.Errorf("the release of %v: %v; its parts add up to %v", seen["flight"], rel, sum)
 	}
 	// The operations centre has the desk.
@@ -410,5 +647,13 @@ func dispatchThroughTheServer(t *testing.T, s *Sim, cc string, call func(method,
 	desk, _ := noc["dispatch"].(map[string]any)
 	if p, _ := desk["policy"].(map[string]any); p["extra_min"] != 20.0 || p["tanker"] != false {
 		t.Errorf("the operations centre of %s has the dispatch desk %v", cc, desk)
+	}
+	// The scorecard's fuel line is the fuel cost of the releases that the
+	// desk gave.
+	score, _ := state["score"].(map[string]any)
+	costs, _ := score["costs"].(map[string]any)
+	day, _ := desk["day"].(map[string]any)
+	if fuel, _ := costs["fuel"].(float64); fuel != day["fuel_cost"] {
+		t.Errorf("the scorecard of %s has a fuel line of %v cents, and the releases of the desk cost %v", cc, costs["fuel"], day["fuel_cost"])
 	}
 }

@@ -66,6 +66,19 @@ func TestTheFiguresOfAType(t *testing.T) {
 	if g = Of("320", 0, nil); g.Weights.MaxFuel != 21846 || g.Weights.DryOperating != 42900 {
 		t.Errorf("with no fleet data the A320 has tanks of %d kg and weighs %d kg, want 21846 and 42900", g.Weights.MaxFuel, g.Weights.DryOperating)
 	}
+	// A row of the fleet data for a type whose tanks the world does not
+	// have: the weights of the row, and tanks of 26 per cent of its
+	// take-off limit.
+	fleet := dcs.DefaultFleet()
+	fleet.Types["7M8"] = &dcs.AircraftType{Code: "7M8", DOW: 45000, MZFW: 62000, MTOW: 82000, MLW: 69000}
+	g = Of("7M8", 0, fleet)
+	if want := (jd.Weights{DryOperating: 45000, MaxZeroFuel: 62000, MaxTakeOff: 82000, MaxLanding: 69000, MaxFuel: 21320}); g.Weights != want {
+		t.Errorf("a type with a row and no tanks: weights %+v, want %+v", g.Weights, want)
+	}
+	// The cost of weight is over the landing limit of the row.
+	if !near(g.Performance.Carry, g.Performance.Cruise/69000, 0.000001) {
+		t.Errorf("carry %.6f, want %.6f", g.Performance.Carry, g.Performance.Cruise/69000)
+	}
 	// A code that the table does not have is the type that is nearest by
 	// its seats: 70 seats are the ATR 72.
 	if g = Of("XXX", 70, nil); g.Body != "T" || g.SpeedKMH != 510 {
@@ -218,6 +231,37 @@ func TestTheTimeOfTheFlightIsTheTimeOfItsRoute(t *testing.T) {
 	}
 }
 
+// A flight under the European scheme in good weather, to an airport with
+// 2 runways: 2 hours, 4,800 kg at the weight of the figures. It lands with
+// 5 per cent of the trip and 30 minutes of a hold (1,000 kg), which the
+// figures have, and with 15 minutes of a hold in place of an alternate
+// (500 kg), which they do not: the 500 kg cost fuel to carry, and the
+// contingency of that fuel costs some too. The sums settle at a trip of
+// 4,830.09 kg and a contingency of 241.50 kg.
+func TestTheFiguresHoldForAFlightWithItsContingencyAndItsReserve(t *testing.T) {
+	eu := in()
+	eu.Rules = jd.EASA
+	eu.Destination.Runways = 2
+	r := plan(t, eu)
+	if p := r.Plan; r.Required || p.Trip != 4831 || p.Contingency != 242 || p.Alternate != 500 || p.Reserve != 1000 || p.Carry != 30 || p.Block != 6693 {
+		t.Errorf("required %v, trip %d, contingency %d, in place of the alternate %d, reserve %d, carry %d, block %d; want false, 4831, 242, 500, 1000, 30, 6693",
+			r.Required, p.Trip, p.Contingency, p.Alternate, p.Reserve, p.Carry, p.Block)
+	}
+	// A take-off limit 1,000 kg over that weight. Each kilogram for the
+	// next leg is 1.06 kg at the take-off, and 5 per cent of the 0.06 kg
+	// more as contingency: 1.063 kg. 1,000 / 1.063 is 940 kg, and the desk
+	// loads 3 kg less for the rounding of the parts: 937 kg. The trip is
+	// then 4,887 kg and the contingency 245 kg, and the flight is 996 kg
+	// heavier at the take-off.
+	was := r.Plan.TakeOffWeight
+	eu.Tanker = 3000
+	eu.Figures.Weights.MaxTakeOff = was + 1000
+	if r = plan(t, eu); r.Tanker != 937 || len(r.Over) != 0 || r.Plan.Trip != 4887 || r.Plan.Contingency != 245 || r.Plan.TakeOffWeight != was+996 {
+		t.Errorf("tanker %d, over %v, trip %d, contingency %d, %d kg more at the take-off; want 937, none, 4887, 245, 996",
+			r.Tanker, r.Over, r.Plan.Trip, r.Plan.Contingency, r.Plan.TakeOffWeight-was)
+	}
+}
+
 // Fuel for the next leg is loaded in the room that the limits leave.
 func TestTheFuelForTheNextLeg(t *testing.T) {
 	// The room is 9,200 kg under the landing limit. 3,000 kg fit, and cost
@@ -229,10 +273,16 @@ func TestTheFuelForTheNextLeg(t *testing.T) {
 		t.Errorf("tanker %d, carry %d, trip %d, block %d; want 3000, 180, 4980, 9900", r.Tanker, r.Plan.Carry, r.Plan.Trip, r.Plan.Block)
 	}
 	// A landing limit of 54,000 kg leaves 1,200 kg. Each kilogram is 1.06
-	// kg at the take-off, and the desk loads 1,200 / 1.06 = 1,132 kg.
+	// kg at the take-off, and the desk loads 1,200 / 1.06 = 1,132 kg less 3
+	// kg for the rounding of the parts.
 	tank.Figures.Weights.MaxLanding = 54000
-	if r = plan(t, tank); r.Tanker != 1132 || len(r.Over) != 0 || r.Plan.LandingWeight != 53932 {
-		t.Errorf("tanker %d, over %v, landing weight %d; want 1132, none, 53932", r.Tanker, r.Over, r.Plan.LandingWeight)
+	if r = plan(t, tank); r.Tanker != 1129 || len(r.Over) != 0 || r.Plan.LandingWeight != 53929 {
+		t.Errorf("tanker %d, over %v, landing weight %d; want 1129, none, 53929", r.Tanker, r.Over, r.Plan.LandingWeight)
+	}
+	// Room for 3 kg or less is room for none.
+	tank.Figures.Weights.MaxLanding = 52804
+	if r = plan(t, tank); r.Tanker != 0 || r.Plan.Tanker != 0 {
+		t.Errorf("tanker %d with room for 4 kg", r.Tanker)
 	}
 	// A flight at its landing limit takes none.
 	tank.Figures.Weights.MaxLanding = 52800

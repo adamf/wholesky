@@ -126,9 +126,8 @@ func (t *Tenant) FileFlightPlan(ctx context.Context, f world.Flight, day time.Ti
 		Other: []ats.Item{{Key: "DOF", Value: day.Format("060102")}, {Key: "REG", Value: reg}},
 	}
 	if r, ok := t.releaseOf(f, day); ok {
-		// The alternates and the endurance of the dispatch release. The
-		// IFPS Users Manual takes at most 2 alternates in field 16.
-		m.Alternates = r.Alternates[:min(len(r.Alternates), 2)]
+		// The alternate and the endurance of the dispatch release.
+		m.Alternates = r.Alternates
 		m.Supplementary = []ats.Item{ats.Endurance(r.Endurance)}
 	}
 	text, err := ats.Build(m)

@@ -30,9 +30,9 @@ package dayplan
 // system of the world's own day has a factor of 0.50 to 0.75, which is a
 // ceiling of 1,000 to 1,500 feet: under the 2,000 feet with which each of
 // the rules requires an alternate. A system with a factor under 0.10 is
-// under the limits of a landing (MinCeiling, MinVisibility), and the
-// airports under it take no landing while it lasts. A closure takes none
-// either.
+// under the limits of a landing: its ceiling is under MinCeiling, and its
+// visibility is under MinVisibility at the same factor. The airports
+// under it take no landing while it lasts. A closure takes none either.
 //
 // A flight in the air to an airport that takes no landing at its time
 // holds there on the fuel that its release gave it (Flight.CanHold). When
@@ -63,8 +63,9 @@ const (
 	// smaller factor has that share of each.
 	CeilingFt   = 2000
 	VisibilityM = 8000
-	// MinCeiling and MinVisibility are the limits of a landing: an airport
-	// with less of either takes none.
+	// MinCeiling is the limit of a landing: an airport with a lower ceiling
+	// takes none. MinVisibility is the visibility at the factor that has
+	// that ceiling.
 	MinCeiling    = 200
 	MinVisibility = 800
 	// ClearVisibility is the visibility with no weather system.
@@ -83,9 +84,7 @@ func Visibility(factor float64) int { return int(math.Round(VisibilityM * factor
 
 // UnderLimits says the weather of a system with a factor is under the
 // limits of a landing.
-func UnderLimits(factor float64) bool {
-	return Ceiling(factor) < MinCeiling || Visibility(factor) < MinVisibility
-}
+func UnderLimits(factor float64) bool { return Ceiling(factor) < MinCeiling }
 
 // The reasons for which an airport takes no landing.
 const (
@@ -388,7 +387,7 @@ func (p *Plan) airborne(m *world.Manifest, cells []Cell, stops []GroundStop, now
 			add(Shut{Airport: ap, Start: c.Start, End: c.End, Why: ShutWeather})
 		}
 	}
-	if len(fresh) == 0 || now < 0 {
+	if len(fresh) == 0 {
 		return
 	}
 	a := p.alternatesOf(m)
@@ -402,35 +401,29 @@ func (p *Plan) airborne(m *world.Manifest, cells []Cell, stops []GroundStop, now
 		if land <= now {
 			continue
 		}
-		for _, s := range shuts {
-			if land < s.Start || land >= s.End {
-				continue
-			}
-			p.tally(pf, -1)
-			wait := p.shutFor(f.To, land)
-			if wait <= pf.CanHold {
-				// The airport opens while the flight can hold.
-				pf.AirHold += wait
-				pf.ArrDelay += wait
-			} else {
-				alt, fly := pf.Alternate, pf.AltMin
-				if leaves := land + pf.CanHold; alt == "" || !p.takes(a, alt, leaves) {
-					var km int
-					alt, km = p.alternate(m, f.To, f.Equipment, leaves)
-					fly = flyMinutes(km)
-				}
-				if alt == "" {
-					// The schedule has no airport for it: it waits.
-					pf.AirHold += wait
-					pf.ArrDelay += wait
-				} else {
-					pf.Divert, pf.CurfewAt, pf.DivertWhy = alt, f.To, s.Why
-					pf.AirHold += pf.CanHold + fly
-					pf.ArrDelay += pf.CanHold + fly
-				}
-			}
-			p.tally(pf, +1)
-			break
+		// The minutes until the airport takes landings again, and none
+		// when it takes them at the minute of the landing.
+		wait := p.shutFor(f.To, land)
+		if wait == 0 {
+			continue
 		}
+		p.tally(pf, -1)
+		alt, fly := pf.Alternate, pf.AltMin
+		if leaves := land + pf.CanHold; wait > pf.CanHold && (alt == "" || !p.takes(a, alt, leaves)) {
+			var km int
+			alt, km = p.alternate(m, f.To, f.Equipment, leaves)
+			fly = flyMinutes(km)
+		}
+		if wait <= pf.CanHold || alt == "" {
+			// The airport opens while the flight can hold, or the schedule
+			// has no airport for the flight: it waits.
+			pf.AirHold += wait
+			pf.ArrDelay += wait
+		} else {
+			pf.Divert, pf.CurfewAt, pf.DivertWhy = alt, f.To, shuts[0].Why
+			pf.AirHold += pf.CanHold + fly
+			pf.ArrDelay += pf.CanHold + fly
+		}
+		p.tally(pf, +1)
 	}
 }

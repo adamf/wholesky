@@ -3423,15 +3423,18 @@ the desks on autopilot and with desks that make each exchange.
 | `GET /carrier/<code>/flow` | the flow desk: each initiative of the command centre that has flights of the carrier, with `kind`, `rates` (the called rate of each hour, in flights an hour), `normal_rate`, `scope`, `miles`, the counts of all carriers (`flights`, `delay_min`, `max_delay_min`) and of the carrier (`mine`, `mine_min`), and the `advisory` with its `text`. Each row is 1 flight: `std`, `edct`, `cta`, `wait_min`, `route_min`, `seats`, `booked`, `exempt`, `left`, `cancelled`, `binding`, the exchange that the desk's rule finds (`subs`: `with`, `with_board`, `wait_min`, `with_wait_min`, `saves_seat_min`) and the choice of a route (`route`: `around_min`, `ground_min`, `can_around`, `now`). `subs`, `saved_seat_min` and `routed_out` count what the desk did, and `heard` is the advisories that the carrier's node heard |
 | `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach, the days since its check and where it has the next one; the checks that are due, the maintenance stations, the limit in days and the hours of a check. `spares` has the aircraft out of the lines, each with its `state` (`spare`, `heavy check` or `in use`), the `days_left` of a heavy check and the day of the world on which it comes back (`back_on_day`). `spares_free` and `heavy_checks` count them |
 | `GET /carrier/<code>/schedule` | the carrier's schedule by the day of the week: the flights and the seats of each day (`week`), the flights that do not fly each day with their days (`services`), the calendar date of the day and the flights that are off on it, and the travellers of the day against an ordinary day (`demand`) |
+| `GET /carrier/<code>/dispatch` | the dispatch desk: `policy` (`extra_min`, `tanker`), `day` (the releases that the desk has given, in numbers: the flights, those with a required alternate, the fuel at the gates in kg, the fuel cost in cents, the fuel for the next legs and its saving, the payload left behind, and the flights that held or went to an alternate) and `releases`. With `flight` and `board` it has that flight's release in full. With `extra` (minutes) or `tanker` (`on` or `off`) it has `trial`: the day under the policy in force and under that policy |
 | `POST /carrier/<code>/noc/project` | a projection: `trials`, `method`, `policies`, `sensitivity`, and a `scenario`, real forecasts (`taf`) or `events` added to the forecast |
 | `POST /noc/inject` | an event added to the day. A weather event can say its kind (`wx`): `snow` or `freezing rain` puts de-icing in force. The kinds `gdp`, `afp`, `reroute` and `mit` are initiatives of the command centre, with `called`, `lat`, `lon`, `radius_km`, `miles`, `distance_nm`, `centres`, `airports`, `exempt`, `from` and `name`. A `groundstop` at an airport of the United States takes the fields of a scope |
 | `GET /noc/<code>` | the operations centre's page |
 
 The levers gain `standby` (`board`, `count`), `noc` (`policy`),
 `respond` (`unit`, `choice`), `swap`, `ferry`, `position`,
-`reinstate`, `subs`, `moveup`, `reroute` and `deice` (`policy`). The
+`reinstate`, `subs`, `moveup`, `reroute`, `deice` (`policy`),
+`extrafuel` (`minutes`) and `tanker` (`policy`). The
 departments gain `noc` and `labour`. `cmd/skyagent` has the tools `crew`,
-`crew_member`, `noc`, `aircraft`, `flow`, `project` and `inject`.
+`crew_member`, `noc`, `aircraft`, `flow`, `dispatch`, `project` and
+`inject`.
 
 `cmd/skynoc` runs a projection offline against a compiled world, without
 a running sky:

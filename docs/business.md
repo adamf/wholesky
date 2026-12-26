@@ -37,9 +37,17 @@ synthetic fares, travellers and carrier behaviour are in wholesky.
   rose 63 % and the price that US carriers paid rose 33 %. The
   differentials outside the United States are estimates from 3 weeks of
   IATA's price monitor.
-- A flight burns the fuel that EUROCONTROL's emissions calculator gives
-  for its aircraft type and distance, over a route 5 % longer than the
-  great circle.
+- A flight burns the fuel of its dispatch release
+  ([noc.md](noc.md#dispatch)). The burn of an aircraft type is from
+  EUROCONTROL's emissions calculator, over a route 5 % longer than the
+  great circle. The release adds the taxi of the day, the minutes of a
+  route around an airspace, a hold in the air, and the fuel that the
+  flight burns to carry fuel.
+- The scorecard's fuel line is the fuel that each flight takes at its
+  gate, at the price of that airport. A flight can carry the fuel of its
+  aircraft's next leg from an airport where fuel is cheaper. The
+  `tanker` lever sets that, and the `extrafuel` lever sets the minutes
+  of holding fuel that each flight carries over its rules.
 
 A carrier can hedge with a swap, a cap or a collar. The simulator prices
 a cap with the Black-76 formula. Carriers that hedge in the airline

@@ -278,12 +278,21 @@ is the rest of a maintenance programme: the work and the cost of a heavy
 check, the mechanics and the store of a station, a list for each aircraft
 type, and a defect that cannot be deferred as a fact of the aircraft.
 
-**Flight planning and dispatch.** The ops desk files a synthetic route.
-In the industry, dispatch computes the route, fuel and alternates from
-weather and performance. Dispatch produces the operational flight plan
-that the crew signs, and the loadsheet's fuel figure comes from that
-plan. The link to air traffic control (ATC) exists, as `pkg/ats` over
-`pkg/aftn`. The planning does not exist.
+**Flight planning and dispatch.** Partly done (jetway `pkg/dispatch` and
+`pkg/ats`, wholesky `internal/dispatch`, `internal/dayplan` and
+`internal/sim`). Each flight has a dispatch release 60 minutes before
+its time: the minutes of its route, its alternate, each part of its
+fuel under 14 CFR Part 121 or the European fuel scheme, and its weights
+against the limits of the aircraft. The flight plan names the alternate
+and the endurance, the loadsheet has the fuel of the release, and the
+scorecard's fuel line follows it. A carrier sets its extra fuel and
+whether it carries fuel for the next leg. A flight whose destination
+closes while it is in the air holds on its fuel and then flies to its
+alternate. [noc.md](noc.md#dispatch) describes it, with each page that
+was read and each number that is the world's own. These parts are not
+done: a route over airways, the wind, the weight of each passenger in
+the burn, a landing for fuel, and the rules of the states that are
+neither the United States nor of the European scheme.
 
 **Weather and air traffic flow.** Weather and air traffic flow are done
 in the European form (jetway v0.1.85 `pkg/atfm`, wholesky

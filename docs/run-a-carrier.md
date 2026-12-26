@@ -92,6 +92,8 @@ system must handle.
 | `noc` (`policy`) | The operations centre acts on its forecast now: thins the schedule ahead of the weather, or brings in standby crews. |
 | `respond` (`unit`, `choice`) | The carrier answers a union's open proposal: accept, counter or refuse. |
 | `reaccommodate` (`policy`, optionally `flight` and `board`) | The carrier says how far it goes to carry the passengers of a cancelled flight: `own`, `partners` or `any`. With a flight, the passengers still on that cancelled flight are tried again under the policy. With no flight, the policy stands for the cancellations to come. See the section below. |
+| `extrafuel` (`minutes`) | The carrier sets the minutes of holding fuel that each of its flights carries over what its rules require, from 0 to 120. A flight with more fuel holds longer at a destination that takes no landing before it goes to its alternate, and burns more fuel to carry it. `GET /carrier/<code>/dispatch?extra=20` gives the fuel cost of the day under a value before the seat sets it. See [dispatch](noc.md#dispatch). |
+| `tanker` (`policy`) | The carrier says whether a flight carries the fuel of its aircraft's next leg from an airport where fuel is cheaper: `on`, which is the default, or `off`. `GET /carrier/<code>/dispatch?tanker=off` gives the fuel cost of the day under each. |
 | `deice` (`policy`) | The carrier sets its policy for a departure that would take off more than 45 minutes after its de-icing. `again` is the tower's rule: the departure is de-iced when it is ready, and again when its holdover time passes in the queue for the runway. `hold` keeps the departure at its gate until its de-icing can end 45 minutes before the take-off time that the tower plans for it. Each de-icing costs $2,500, $5,000 or $10,000 by the seats of the aircraft. The policy stands for each day until it is set again. See [noc.md](noc.md#de-icing). |
 | `defects` (`policy`, `choice`) | The carrier says what it does with a defect that an aircraft finds in service. `policy` is for a defect that is found at a maintenance station which has the part: `limits` fixes it at the gate when its limit stops a later leg of the aircraft on the day, `fix` fixes each, and `defer` defers each. `choice` is the order in which a station closes the open defects: `due`, `limits` or `short`. The policy stands from now, and for the days to come. [noc.md](noc.md#defects-and-the-minimum-equipment-list) describes the defects. |
 | `fix` (`tail`, `unit`; `choice`) | The carrier chooses for 1 open defect of an aircraft. `unit` is the id of the defect or the number of its item. With `fix` the aircraft does not leave its next stand at a station that has the part before the work is done, and with `defer` the defect is closed in a stand that has the hours. |
@@ -1370,7 +1372,14 @@ United States has the kind of the program (`program`), its expect
 departure clearance time (`edct`) and its controlled time (`cta`). A
 flight that flies a route around an airspace has the minutes that the
 route adds (`route_min`) and the name of the reroute or the program
-(`route_for`). A
+(`route_for`). Each flight that flies has its dispatch release in 1
+line (`release`): its alternate and whether the rules require it, the
+minutes of its route, its fuel at the gate and its take-off weight
+against the limit. The same are fields: `alternate`,
+`alternate_required`, `fuel_kg`, `takeoff_kg` and `max_takeoff_kg`. A
+flight that leaves cargo or bags behind has their weight (`left_kg`),
+and a flight that holds in the air for a destination that takes no
+landing has the minutes (`air_hold`). A
 flight that an airport's night rule stops has the minutes that the
 desk holds it (`night_hold`), the airport (`night_at`), and the airport
 where it lands in place of its own (`divert`), with what becomes of
@@ -1455,6 +1464,7 @@ GET  /carrier/{XX}/noc                   the operations centre's signals and las
 POST /carrier/{XX}/noc/project           {"trials", "method", "policies", "sensitivity", "scenario" | "taf" | "events"}
 POST /noc/inject                         {"kind", "airport", "in", "duration", "factor", "carrier", "rate", "flight"}
 GET  /carrier/{XX}/reaccom?flight=&board=   the cancelled flights and where their passengers went, or 1 flight with each booking. reissued counts the bookings whose tickets were reissued. notices is what the carrier told its passengers, whom it did not reach, and what they answered. no_shows is the passengers who did not come for a flight, the later flights cancelled for them, the seats that went back to sale, and the fares kept and paid back
+GET  /carrier/{XX}/dispatch?flight=&board=&extra=&tanker=   the dispatch desk: the policy for fuel, the releases of the day in numbers, the release of 1 flight in full, and with extra (minutes) or tanker (on or off) the fuel cost of the day under that policy
 GET  /carrier/{XX}/recording.json        the run of the seat so far, as a recording
 ```
 
@@ -1463,9 +1473,9 @@ GET  /carrier/{XX}/recording.json        the run of the seat so far, as a record
 `set_department`, `decide`, `act`, `note`, `tape`, `weather`, `fares`,
 `rm`, `rm_flight`, `rm_trips`, `rm_whatif`, `run`, `crew`, `crew_member`,
 `economy`, `turnaround`, `finance`, `schedule`, `growth`, `noc`, `aircraft`,
-`flow`, `project`, `inject`, `reaccommodation`, `reaccommodate`, `pack`,
+`flow`, `project`, `inject`, `reaccommodation`, `reaccommodate`, `dispatch`, `pack`,
 `claim`, `unclaim`, `register_node`, `give_role`, `take_back_role`,
-`take_role`, `audit`, `export` and `release_seat`. These are 43 tools.
+`take_role`, `audit`, `export` and `release_seat`. These are 44 tools.
 `schedule` is the carrier's schedule by the day of the week.
 `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures. The

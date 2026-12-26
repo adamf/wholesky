@@ -270,11 +270,10 @@ func (s *Sim) tankerFor(f world.Flight, fig dispatch.Figures, pol dispatchPolicy
 	if !ok || next.From != f.To {
 		return 0, next
 	}
-	here, ok1 := s.fuelPriceAt(f.From)
-	there, ok2 := s.fuelPriceAt(next.From)
-	if !ok1 || !ok2 {
-		return 0, next
-	}
+	// A world with no fuel prices has a price of 0 at each airport, and
+	// no saving.
+	here, _ := s.fuelPriceAt(f.From)
+	there, _ := s.fuelPriceAt(next.From)
 	if t := jd.Tanker(1, fig.AirMinutes(f.KM), fig.Performance.Carry, here, there); t.Saving <= 0 {
 		return 0, next
 	}
@@ -516,7 +515,10 @@ func (w seatWorld) Dispatch(carrier string, q airline.DispatchQuery) (airline.Di
 	v := airline.DispatchView{Carrier: code, Policy: pol.view(), PolicyText: pol.text(), Releases: []airline.Release{}}
 	v.Day.Policy = pol.view()
 	pos, _ := w.Clock()
-	for _, f := range w.s.Flights[code] {
+	// The releases are in the order of the flights' times.
+	flights := append([]world.Flight(nil), w.s.Flights[code]...)
+	sort.SliceStable(flights, func(i, j int) bool { return flights[i].DepMin < flights[j].DepMin })
+	for _, f := range flights {
 		fate := w.s.fate.Of(f)
 		if fate.Cancelled {
 			// Cancelled, or not of this day of the week (Off).
@@ -631,6 +633,18 @@ func (s *Sim) fileFlightPlan(ctx context.Context, t *host.Tenant, f world.Flight
 		}
 	}
 	return t.FileFlightPlan(ctx, f, day)
+}
+
+// diversionReason is the reason that the diversion message of a flight
+// gives, from why it lands at another airport.
+func diversionReason(why string) string {
+	switch why {
+	case dayplan.ShutClosed:
+		return "AIRPORT CLOSED"
+	case dayplan.ShutWeather:
+		return "WEATHER"
+	}
+	return "NIGHT RULE"
 }
 
 // alternateText is what the desk says of a flight that goes to its

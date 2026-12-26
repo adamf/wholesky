@@ -120,10 +120,8 @@ func (p *Plan) unqueued(f world.Flight, pf *Flight) (dep, arr int) {
 		dep += ReserveCall
 		arr += ReserveCall
 	}
-	// A route around an airspace is more minutes in the air, and so are a
-	// hold at a destination that takes no landing and the flight to the
-	// alternate (alternate.go).
-	return dep, arr + pf.Route + pf.AirHold
+	// A route around an airspace is more minutes in the air.
+	return dep, arr + pf.Route
 }
 
 // hold makes a flight as late as its slot does, after a regulation took

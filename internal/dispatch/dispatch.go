@@ -77,6 +77,10 @@ const (
 	// estimate of the checked bags of 1 passenger before they are weighed.
 	PassengerKg = 84
 	BagKg       = 16
+	// TankerMargin is the kilograms of the room for fuel that the desk
+	// leaves free when it loads fuel for the next leg: each part of the
+	// fuel is rounded up to a kilogram.
+	TankerMargin = 3
 	// KMPerNM is the kilometres of a nautical mile.
 	KMPerNM = 1.852
 	// TwoRunways is the departures of a day from which the world takes an
@@ -309,16 +313,18 @@ func Plan(in Input) (*Release, error) {
 			return nil, err
 		}
 	}
-	// Each kilogram for the next leg is a kilogram at the landing, and at
-	// the take-off it is that kilogram and the fuel to carry it.
-	if len(p.Over) == 0 && in.Tanker > 0 && p.FuelRoom > 0 {
-		without := p
-		r.Tanker = min(in.Tanker, int(float64(p.FuelRoom)/(1+fig.Performance.Carry*air/60)))
-		if p, err = build(); err != nil {
-			return nil, err
-		}
-		if len(p.Over) > 0 {
-			r.Tanker, p = 0, without
+	// Each kilogram for the next leg is a kilogram at the landing. At the
+	// take-off it is that kilogram, the fuel to carry it, and the
+	// contingency that the rules add for that fuel. TankerMargin kilograms
+	// of the room stay free for the rounding of the parts.
+	if in.Tanker > 0 {
+		carry := fig.Performance.Carry * air / 60 * (1 + in.Rules.ContingencyFuel)
+		if r.Tanker = min(in.Tanker, int(float64(p.FuelRoom)/(1+carry))-TankerMargin); r.Tanker > 0 {
+			if p, err = build(); err != nil {
+				return nil, err
+			}
+		} else {
+			r.Tanker = 0
 		}
 	}
 	r.Plan, r.Over = p, p.Over

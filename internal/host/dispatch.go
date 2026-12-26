@@ -69,9 +69,6 @@ func DeadLoad(f world.Flight, day time.Time) (cargo, mail int) {
 // bagsToLeave is the count of the bags that a flight leaves behind, of
 // the n that the hold has.
 func (t *Tenant) bagsToLeave(f world.Flight, day time.Time, n int) int {
-	r, ok := t.releaseOf(f, day)
-	if !ok || r.BagsLeft <= 0 {
-		return 0
-	}
+	r, _ := t.releaseOf(f, day)
 	return min(n, (r.BagsLeft+BagKg-1)/BagKg)
 }

@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -73,8 +74,14 @@ func TestBorderAgencyReceivesTheFlightCloseList(t *testing.T) {
 			}
 		}
 	}
+	// The dispatch desk gave the station a release: the loadsheet has its
+	// fuel, and none of the cargo that it leaves behind.
+	tn.SetRelease(f, day, host.Release{Fuel: dcs.FuelPlan{TakeOff: 7777, Trip: 5555}, CargoLeft: 1 << 20})
 	if err := tn.Close(ctx, f, day); err != nil {
 		t.Fatal(err)
+	}
+	if sum, ok := tn.Summarise(f.Carrier+f.Number, f.From); !ok || sum.Load == nil || sum.Load.TakeOffFuel != 7777 || sum.Load.TripFuel != 5555 || sum.Load.Cargo != 0 {
+		t.Fatalf("the loadsheet does not have the fuel of the release and no cargo: %+v", sum.Load)
 	}
 	deadline = time.Now().Add(20 * time.Second)
 	for s.Border.Lists() == 0 {

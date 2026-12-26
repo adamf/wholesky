@@ -119,18 +119,11 @@ func (s *Sim) askNight(ctx context.Context, f world.Flight) {
 // divert is the landing of a flight at another airport than its own: a
 // diversion message to the network, and the flight's passengers let go.
 func (s *Sim) divert(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, reg, to string) {
-	why := "NIGHT RULE"
-	switch s.fate.Of(f).DivertWhy {
-	case dayplan.ShutClosed:
-		why = "AIRPORT CLOSED"
-	case dayplan.ShutWeather:
-		why = "WEATHER"
-	}
 	m := &mvt.Message{
 		Kind: mvt.KindDIV, Flight: f.Carrier + strings.TrimLeft(f.Number, "0"),
 		Day: fmt.Sprintf("%02d", day.Day()), Registration: reg, Station: f.To,
 		EA: &mvt.ETA{Time: time.Now().UTC().Add(15 * time.Minute).Format("1504"), Airport: to},
-		SI: "DIVERSION " + why + " " + f.To,
+		SI: "DIVERSION " + diversionReason(s.fate.Of(f).DivertWhy) + " " + f.To,
 	}
 	if err := t.SendOps(ctx, m); err != nil {
 		s.log.Debug("diversion not sent", "flight", f.Carrier+f.Number, "err", err)
