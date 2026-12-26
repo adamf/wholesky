@@ -760,9 +760,10 @@ MB. That is 196 bytes for each write, where it was 333. The door adds 21
 MB, where it added 33 MB. For each passenger on board that is 116 bytes
 at the door, and 405 bytes at each step. A day of 2 million passengers
 has 0.23 GB or 0.8 GB of those events, if no booking leaves the books
-before the day ends. It had 0.37 GB or 1.4 GB. The figure moves from run
-to run. The timetable of `never` added 769 MB, 773 MB and 776 MB in 3
-runs. The recorded day with 5 carriers was not run again.
+before the day ends. It had 0.37 GB or 1.4 GB. The figure moves by some
+MB from run to run. Before jetway v0.1.NEXT the timetable of `never`
+added 776 MB in 1 run and 773 MB in the next. The recorded day with 5
+carriers was not run again.
 
 The `-coupons` flag of `skyd` sets the choice for a world: `each step`,
 `the door` or `never`. With no flag, a world whose books are in memory
