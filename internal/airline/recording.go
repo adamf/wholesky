@@ -151,8 +151,8 @@ func (r *Registry) Sample(carrier string, score Scorecard) {
 	rec.Scores = append(rec.Scores, ScoreSample{At: r.Now(), Pos: r.pos(), Score: score})
 }
 
-// Note puts the seat's own words on the tape: what it is thinking, for
-// the record. It needs the seat's token.
+// Note puts a holder's own words on the tape: what it is thinking, for
+// the record. It needs the token of the seat or of one of its roles.
 func (r *Registry) Note(carrier, token, text string) error {
 	carrier = strings.ToUpper(carrier)
 	text = strings.TrimSpace(text)
@@ -165,10 +165,19 @@ func (r *Registry) Note(carrier, token, text string) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s, ok := r.seats[carrier]
-	if !ok || !tokenMatch(s.token, token) {
+	if !ok {
 		return ErrNotHeld
 	}
-	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "agent", Text: text})
+	who, role, ok := s.identify(token)
+	if !ok {
+		return ErrNotHeld
+	}
+	e := Event{At: r.Now(), Carrier: carrier, Kind: "agent", Text: text}
+	if role != nil {
+		// A note of a role's holder says whose it is.
+		e.Data = map[string]string{"holder": who.Holder, "role": who.Role}
+	}
+	r.emit(e)
 	return nil
 }
 

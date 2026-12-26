@@ -244,6 +244,25 @@ type takeArgs struct {
 	Holder  string `json:"holder" jsonschema:"who is taking the seat, e.g. the agent's name"`
 }
 
+type giveArgs struct {
+	Carrier     string   `json:"carrier,omitempty"`
+	Holder      string   `json:"holder" jsonschema:"the name of the person or the model that gets the role"`
+	Kind        string   `json:"kind,omitempty" jsonschema:"person or model; person when not given"`
+	Model       string   `json:"model,omitempty" jsonschema:"for a model: which model"`
+	Departments []string `json:"departments" jsonschema:"the keys of the departments to give, as set_department lists them, with sales and treasury"`
+}
+
+type takeBackArgs struct {
+	Carrier     string   `json:"carrier,omitempty"`
+	Role        string   `json:"role" jsonschema:"the id of the role, as carrier_state lists it under seat.roles"`
+	Departments []string `json:"departments,omitempty" jsonschema:"the departments to take back; each department of the role when not given, and the role then ends"`
+}
+
+type takeRoleArgs struct {
+	Carrier string `json:"carrier" jsonschema:"two-letter carrier code"`
+	Token   string `json:"token" jsonschema:"the token of the role, as the seat's holder gave it to you"`
+}
+
 type deptArgs struct {
 	Carrier    string `json:"carrier,omitempty"`
 	Department string `json:"department" jsonschema:"the department's key, as the tool's description lists them"`
@@ -392,7 +411,7 @@ type injectArgs struct {
 // newServer builds the MCP server over one world.
 func newServer(s *seat) *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "skyagent", Version: "0.1"}, nil)
-	mcp.AddTool(srv, &mcp.Tool{Name: "lobby", Description: "The carriers in the world with their scorecards, ranked, and the holder of each seat. pos is the sim clock in minutes of the day; warp is its speed."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "lobby", Description: "The carriers in the world with their scorecards, ranked, and the holder of each seat. A seat that is shared has roles: each role's holder and its departments. pos is the sim clock in minutes of the day; warp is its speed."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
 			out, err := s.call(ctx, "GET", "/carriers.json", nil)
 			if err != nil {
@@ -420,7 +439,56 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "release_seat", Description: "Return the carrier to the autopilot. Open decisions take their defaults."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "give_role", Description: "Share the seat that you hold: give 1 department or more to another holder, a person or a model, as a role with a token of its own. The other holder then sets those departments to manual, answers their decisions and uses their levers, and you do not, until you take them back. Each holder reads everything of the carrier. The answer has the role (id, holder, kind, departments) and its token, which the world says 1 time: hand the token to the other holder, who calls take_role with it, or enters it on the airline's page. Whoever has the token acts in those departments. Only the holder of the seat gives a role. carrier_state lists the roles under seat.roles, and under seat.holds the holder of each department that was given."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a giveArgs) (*mcp.CallToolResult, any, error) {
+			code, err := s.carrier(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			out, err := s.call(ctx, "POST", "/carrier/"+code+"/roles", map[string]any{"holder": a.Holder, "kind": a.Kind, "model": a.Model, "departments": a.Departments})
+			if err != nil {
+				return nil, nil, err
+			}
+			out["note"] = "the token is the role: whoever has it acts in those departments. The world does not say it again"
+			return text(out), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "take_back_role", Description: "Take departments back from a role that you gave, by the role's id. With no departments you take each one, and the role ends: its token then holds nothing. Only the holder of the seat takes a role back. The decisions of those departments that are open are then yours to answer."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a takeBackArgs) (*mcp.CallToolResult, any, error) {
+			code, err := s.carrier(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			out, err := s.call(ctx, "POST", "/carrier/"+code+"/roles/back", map[string]any{"role": a.Role, "departments": a.Departments})
+			if err != nil {
+				return nil, nil, err
+			}
+			return text(out), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "take_role", Description: "Take a role of a carrier that its seat's holder gave you, with the role's token. The token is kept for this session. The answer says the role's id and its departments: you set those to manual, answer their decisions and use their levers, and the world refuses you in the others. You read everything of the carrier. inbox and wait give you the decisions of your departments only. release_seat gives the role back."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, a takeRoleArgs) (*mcp.CallToolResult, any, error) {
+			code := strings.ToUpper(strings.TrimSpace(a.Carrier))
+			if code == "" || strings.TrimSpace(a.Token) == "" {
+				return nil, nil, fmt.Errorf("a role needs its carrier and its token")
+			}
+			s.mu.Lock()
+			wasCode, wasToken := s.code, s.token
+			s.code, s.token = code, strings.TrimSpace(a.Token)
+			s.mu.Unlock()
+			out, err := s.call(ctx, "GET", "/carrier/"+code+"/open", nil)
+			if mine, _ := out["mine"].(bool); err != nil || !mine {
+				s.mu.Lock()
+				s.code, s.token = wasCode, wasToken
+				s.mu.Unlock()
+				if err != nil {
+					return nil, nil, err
+				}
+				return nil, nil, fmt.Errorf("that token holds nothing of %s", code)
+			}
+			delete(out, "open")
+			out["note"] = "the role's token is kept for this session; you act in its departments only"
+			return text(out), nil, nil
+		})
+	mcp.AddTool(srv, &mcp.Tool{Name: "release_seat", Description: "Return the carrier to the autopilot. Open decisions take their defaults. Each role of the seat ends with it. With the token of a role it gives the role back to the seat's holder, and the seat stays held."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -435,7 +503,7 @@ func newServer(s *seat) *mcp.Server {
 			s.mu.Unlock()
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "carrier_state", Description: "The carrier now: the scorecard (revenue, costs by line, profit, on-time, cancellations, load factor; a fare is revenue when its flight leaves, and unflown is the fares sold for the flights still to leave), the departures that the day has touched and that have not landed (40 at the most: the cancellations first, then the crews that timed out, then slots, retimes and the flights that wait for a crew from another aircraft, then delays, and flights_summary.touched counts them all) and the next ones due, the open decisions, and the departments. The costs have a line for each thing that the day does: ferry flights for each aircraft flown empty, seats on other carriers and refunds for the passengers of cancelled flights, regional capacity purchase where a regional carrier flies for you. The booked count of a cancelled flight is the passengers who are still on it. Under sales, brands is the day's bookings on your flights by the brand of their fare: the passengers of each brand, leg by leg, and what the legs earn of their fares in cents. Read rm for the ladder and move a step of it with act (kind brand). Under sales, groups is the day's groups, in a world where groups ask for space: asked, accepted, countered, refused, declined (the groups that did not take a counter-offer), groups (those that held seats), seats, given_back_early and given_back_late (the seats given back before the names were due, and after), too_late (the late seats that left empty), passengers (the group passengers booked at departure) and fares in cents (what the groups paid: the fares of those passengers and of the seats given back late). Read rm for each request. Under sales, loyalty is the day of your frequent flyer programme, in a world with programmes. What it costs: deferred (what the miles that your members earned are in your accounts, in cents: it is the cost line miles earned), and an award seat has no fare. What it earns: award_revenue (what the miles that were spent are in your accounts, in cents: it is revenue when the flights leave), partner_revenue (the half of partner_cash that is revenue of the day, and is in revenue: partner_cash is what your partners paid for the miles that they bought, in cents, and partner_deferred is the half that is a liability and no revenue), and the fares of the members whom the programme brought to your flights (members_pulled, who are in members). So the cost line miles earned is not the programme's result: the programme earns more than it when your members find award seats. The counts: members (the member passengers booked, by tier: member, silver, gold, platinum), miles_earned, awards (the seats booked with miles), miles_spent, awards_wanted and awards_refused (the members who wanted an award, and those of them who found no award seat), members_travel (the fare value of the members' own seats, in cents) and upgrades (the members moved into a higher cabin when check-in closed). Read rm for found, which is what your members remember of the award seats, and open more or fewer award seats with act (kind awards)."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "carrier_state", Description: "The carrier now: who holds it (seat: the holder of the seat, the departments that are manual, and for a seat that is shared roles, each with its id, holder, kind, departments and the decisions that it answered and left to the default, and holds, the holder of each department that was given: the seat's holder has each department that is not in holds. A holder acts only in its departments: give_role and take_back_role change them), the scorecard (revenue, costs by line, profit, on-time, cancellations, load factor; a fare is revenue when its flight leaves, and unflown is the fares sold for the flights still to leave), the departures that the day has touched and that have not landed (40 at the most: the cancellations first, then the crews that timed out, then slots, retimes and the flights that wait for a crew from another aircraft, then delays, and flights_summary.touched counts them all) and the next ones due, the open decisions, and the departments. The costs have a line for each thing that the day does: ferry flights for each aircraft flown empty, seats on other carriers and refunds for the passengers of cancelled flights, regional capacity purchase where a regional carrier flies for you. The booked count of a cancelled flight is the passengers who are still on it. Under sales, brands is the day's bookings on your flights by the brand of their fare: the passengers of each brand, leg by leg, and what the legs earn of their fares in cents. Read rm for the ladder and move a step of it with act (kind brand). Under sales, groups is the day's groups, in a world where groups ask for space: asked, accepted, countered, refused, declined (the groups that did not take a counter-offer), groups (those that held seats), seats, given_back_early and given_back_late (the seats given back before the names were due, and after), too_late (the late seats that left empty), passengers (the group passengers booked at departure) and fares in cents (what the groups paid: the fares of those passengers and of the seats given back late). Read rm for each request. Under sales, loyalty is the day of your frequent flyer programme, in a world with programmes. What it costs: deferred (what the miles that your members earned are in your accounts, in cents: it is the cost line miles earned), and an award seat has no fare. What it earns: award_revenue (what the miles that were spent are in your accounts, in cents: it is revenue when the flights leave), partner_revenue (the half of partner_cash that is revenue of the day, and is in revenue: partner_cash is what your partners paid for the miles that they bought, in cents, and partner_deferred is the half that is a liability and no revenue), and the fares of the members whom the programme brought to your flights (members_pulled, who are in members). So the cost line miles earned is not the programme's result: the programme earns more than it when your members find award seats. The counts: members (the member passengers booked, by tier: member, silver, gold, platinum), miles_earned, awards (the seats booked with miles), miles_spent, awards_wanted and awards_refused (the members who wanted an award, and those of them who found no award seat), members_travel (the fare value of the members' own seats, in cents) and upgrades (the members moved into a higher cabin when check-in closed). Read rm for found, which is what your members remember of the award seats, and open more or fewer award seats with act (kind awards)."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -447,13 +515,13 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return money(compactState(out)), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "inbox", Description: "The open decisions, under decisions as wait gives them, each with its options, default and deadline. A decision that is not answered by its deadline takes the default."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "inbox", Description: "The open decisions, under decisions as wait gives them, each with its department, options, default and deadline. A decision that is not answered by its deadline takes the default. In a seat that is shared you get the decisions of the departments that you hold, and only their holder answers them: carrier_state has every open decision of the carrier."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
-			out, err := s.call(ctx, "GET", "/carrier/"+code+"/inbox", nil)
+			out, err := s.call(ctx, "GET", "/carrier/"+code+"/inbox?mine=1", nil)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -475,7 +543,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "decide", Description: "Answer an open decision with one of its option keys."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "decide", Description: "Answer an open decision with one of its option keys. In a seat that is shared the holder of the decision's department answers it, and the world refuses another holder."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a decideArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
@@ -581,7 +649,7 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return money(s.wait(ctx, code, a.Seconds)), nil, nil
 		})
-	mcp.AddTool(srv, &mcp.Tool{Name: "world", Description: "The world now: the minute of the day (pos), the pace against real time, whether the clock is held, the date, which day of this world it is (world_day, from 1), how many carriers, flights and airports it has, which seats are held and by whom, how long a seat has to answer a decision, and the run in progress with the day of the run (run_day, from 1) and how many days it has (run_days)."},
+	mcp.AddTool(srv, &mcp.Tool{Name: "world", Description: "The world now: the minute of the day (pos), the pace against real time, whether the clock is held, the date, which day of this world it is (world_day, from 1), how many carriers, flights and airports it has, which seats are held and by whom, with the roles of a seat that is shared, how long a seat has to answer a decision, and the run in progress with the day of the run (run_day, from 1) and how many days it has (run_days)."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
 			out, err := s.call(ctx, "GET", "/world.json", nil)
 			if err != nil {
@@ -1095,9 +1163,9 @@ func actBody(a actArgs) map[string]any {
 // so a lever added there is described here.
 func actionsText() string {
 	var b strings.Builder
-	b.WriteString("Apply a lever now. Each lever sends the messages an airline sends. The levers, by kind, with the fields each needs:")
+	b.WriteString("Apply a lever now. Each lever sends the messages an airline sends. A lever belongs to a department, and in a seat that is shared the holder of that department uses it: the world refuses another holder and names who holds it. The levers, by kind, with the department and the fields each needs:")
 	for _, a := range airline.Actions {
-		fmt.Fprintf(&b, "\n- %s (%s): %s.", a.Kind, a.Needs, a.About)
+		fmt.Fprintf(&b, "\n- %s (%s): %s. Department %s.", a.Kind, a.Needs, a.About, a.Department)
 	}
 	return b.String()
 }
@@ -1106,7 +1174,7 @@ func actionsText() string {
 // list of departments.
 func departmentsText() string {
 	var b strings.Builder
-	b.WriteString("Set a department to manual or back to autopilot. A manual department sends its decisions to your inbox, and each decision has a deadline. The departments, by key:")
+	b.WriteString("Set a department to manual or back to autopilot. A manual department sends its decisions to your inbox, and each decision has a deadline. In a seat that is shared you set the departments that you hold. The departments, by key:")
 	for _, d := range airline.Departments {
 		if d.Decision == "" {
 			continue
@@ -1223,7 +1291,7 @@ func (s *seat) wait(ctx context.Context, code string, seconds int) map[string]an
 	deadline := time.Now().Add(time.Duration(seconds) * time.Second)
 	var inbox map[string]any
 	for {
-		out, err := s.call(ctx, "GET", "/carrier/"+code+"/inbox", nil)
+		out, err := s.call(ctx, "GET", "/carrier/"+code+"/inbox?mine=1", nil)
 		if err == nil {
 			inbox = out
 			if items, _ := out["items"].([]any); len(items) > 0 {

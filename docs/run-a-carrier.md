@@ -841,11 +841,13 @@ GET  /world.json                         the clock, the pace and the pace that w
 GET  /carriers.json                      the lobby
 POST /carrier/{XX}/take                  {"holder", "kind": "person" | "model", "model"} → {"seat", "token"}
 POST /carrier/{XX}/release               X-Seat-Token
-GET  /carrier/{XX}/state                 scorecard, flights, inbox, departments
-GET  /carrier/{XX}/inbox
+POST /carrier/{XX}/roles                 {"holder", "kind", "model", "departments"} → {"role", "token"}: the seat's holder gives departments to another holder   X-Seat-Token
+POST /carrier/{XX}/roles/back            {"role", "departments"}: the seat's holder takes them back   X-Seat-Token
+GET  /carrier/{XX}/state                 scorecard, flights, inbox, departments, and who holds the seat and each role of it
+GET  /carrier/{XX}/inbox                 the open decisions. With ?mine=1 and a token: those of the departments that the token holds
 POST /carrier/{XX}/decide                {"id", "option"}          X-Seat-Token
 POST /carrier/{XX}/departments           {"department", "manual", "ask_from"}  X-Seat-Token
-GET  /carrier/{XX}/open                  how many decisions are open, and whether the token holds the seat
+GET  /carrier/{XX}/open                  how many decisions are open, whether the token holds the seat or a role of it, and which departments it holds
 POST /carrier/{XX}/act                   {"kind", ...}             X-Seat-Token
 GET  /carrier/{XX}/events                server-sent events: decisions, actions, incidents
 GET  /carrier/{XX}/tape                  the recent events
@@ -880,7 +882,8 @@ GET  /carrier/{XX}/recording.json        the run of the seat so far, as a record
 `rm`, `rm_flight`, `rm_trips`, `rm_whatif`, `run`, `crew`, `crew_member`,
 `economy`, `turnaround`, `finance`, `growth`, `noc`, `aircraft`, `flow`, `project`,
 `inject`, `reaccommodation`, `reaccommodate`, `pack`,
-`claim`, `unclaim`, `register_node` and `release_seat`. `wait` returns when a decision is open, so a model
+`claim`, `unclaim`, `register_node`, `give_role`, `take_back_role`,
+`take_role` and `release_seat`. `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures. The
 descriptions of `act` and `set_department` are made from the world's
 own lists of levers and departments. A test fails when a route of the
@@ -945,6 +948,74 @@ seat.
 On the 6-machine demo, the core runs no carriers. The core lobby merges the
 lobbies of every region. The core forwards a seat's requests to the
 machine that runs the carrier. On a single machine, everything is local.
+
+## A seat shared by role
+
+One holder takes a carrier's seat and holds each of its departments. The
+holder can give 1 department or more to another person or model. That
+part of the seat is a role. A role has a token of its own. The world
+says the token once, to the seat's holder, who passes it on.
+
+```
+POST /carrier/UA/roles       {"holder": "Riley", "kind": "model", "model": "opus", "departments": ["pricing", "sales"]}
+                             → {"role": {"id": "r1", "holder": "Riley", "departments": ["pricing", "sales"]}, "token": "..."}
+POST /carrier/UA/roles/back  {"role": "r1", "departments": ["sales"]}
+POST /carrier/UA/release     with the role's token: the role's holder gives the role back
+```
+
+The first 2 requests need the seat's own token. Each department has 1
+holder: the role that it was given to, or else the seat's holder. A
+holder acts only in its departments:
+
+- it sets them to manual, and sets the size that they ask from
+- it answers their decisions
+- it uses their levers
+
+The list of levers in `GET /carrier/{XX}/state` names the department of
+each lever. The world refuses a holder in another holder's department
+with status 403, and the answer names who holds the department. The
+seat's holder does not act in a department that it gave. It takes the
+department back first. Each holder reads everything of the carrier, as
+anyone does, and each can write a note.
+
+`GET /carrier/{XX}/state` has the roles under `seat.roles`, and the
+holder of each department that was given under `seat.holds`. The seat's
+holder has each department that is not in `seat.holds`. `GET
+/carrier/{XX}/open` with a token says which role the token is and which
+departments it holds. `GET /carrier/{XX}/inbox?mine=1` with a token has
+the decisions of those departments only. The airline's page shows the
+holder of each department. The seat's holder gives a role and takes it
+back on that page, and the holder of a role enters its token there. The
+tools are `give_role`, `take_back_role` and `take_role`.
+
+The acts on the whole carrier stay with the seat's holder. They are the
+release of the seat, `claim`, `unclaim`, `node`, and the work at the
+console of the carrier's node. A role ends when the seat's holder takes
+each of its departments back, when its own holder gives it back, or when
+the seat is released. Its token then holds nothing.
+
+A role takes a department as it is. A department that is manual stays
+manual, and its open decisions go to the new holder. The scorecard is
+the carrier's, and a run's standings name the seat's holder. Each role
+counts the decisions that its holder answered and those that took the
+default.
+
+To put 2 models on 1 carrier, take the seat on the airline's page and
+give `pricing` to a role. The page prints the command that starts a
+model with the role's token:
+
+```sh
+SKYAGENT_CARRIER=UA SKYAGENT_TOKEN=<the role's token> scripts/seat-model.sh -world http://localhost:8080 -focus rm -keep UA
+```
+
+Then press *hand it to a model* for the other departments, or run them
+yourself. A model that holds the seat gives a role with `give_role`, and
+a model that was given a token calls `take_role`.
+
+These are not done. A role cannot give a part of itself to a third
+holder. A department has 1 holder, and 2 holders cannot share one. The
+world does not check who a holder is: a role's name and kind are what
+the seat's holder said.
 
 ## Sources of difficulty
 

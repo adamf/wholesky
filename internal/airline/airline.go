@@ -21,9 +21,7 @@ package airline
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/subtle"
-	"encoding/hex"
 	"fmt"
 	"sort"
 	"strings"
@@ -139,7 +137,14 @@ type Seat struct {
 	// took the seat, and the world does not check them.
 	Kind  string `json:"kind"`
 	Model string `json:"model,omitempty"`
-	token string // returned once, on Take
+	// Roles is the parts of the seat that its holder gave to other
+	// holders, and Holds says who holds each department that was given:
+	// the seat's holder has every department that is not in it. A seat
+	// with 1 holder has neither. See roles.go.
+	Roles   []Role            `json:"roles,omitempty"`
+	Holds   map[string]string `json:"holds,omitempty"`
+	token   string            // returned once, on Take
+	roleSeq int               // the roles given so far, for the id of the next
 }
 
 // Option is one way a decision can go; Cost is what the world thinks it
@@ -234,6 +239,10 @@ type SeatState struct {
 	AskFrom   map[string]int  `json:"ask_from,omitempty"`
 	Kind      string          `json:"kind,omitempty"`
 	Model     string          `json:"model,omitempty"`
+	// Roles is the seat's roles, each with its token, and RoleSeq the
+	// roles given so far.
+	Roles   []RoleState `json:"roles,omitempty"`
+	RoleSeq int         `json:"role_seq,omitempty"`
 }
 
 // Snapshot is every seat, for persisting.
@@ -246,8 +255,13 @@ func (r *Registry) Snapshot() []SeatState {
 		for k, v := range s.Manual {
 			m[k] = v
 		}
-		out = append(out, SeatState{Carrier: s.Carrier, Holder: s.Holder, Token: s.token, Since: s.Since, Manual: m, Answered: s.Answered, Defaulted: s.Defaulted,
-			Passed: s.Passed, AskFrom: copyInts(s.AskFrom), Kind: s.Kind, Model: s.Model})
+		st := SeatState{Carrier: s.Carrier, Holder: s.Holder, Token: s.token, Since: s.Since, Manual: m, Answered: s.Answered, Defaulted: s.Defaulted,
+			Passed: s.Passed, AskFrom: copyInts(s.AskFrom), Kind: s.Kind, Model: s.Model, RoleSeq: s.roleSeq}
+		for _, role := range s.Roles {
+			st.Roles = append(st.Roles, RoleState{ID: role.ID, Holder: role.Holder, Kind: role.Kind, Model: role.Model, Departments: append([]string(nil), role.Departments...),
+				Token: role.token, Since: role.Since, Answered: role.Answered, Defaulted: role.Defaulted})
+		}
+		out = append(out, st)
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Carrier < out[j].Carrier })
 	return out
@@ -268,7 +282,15 @@ func (r *Registry) Restore(states []SeatState) {
 			m = map[string]bool{}
 		}
 		s := &Seat{Carrier: code, Holder: st.Holder, Since: st.Since, Manual: m, Answered: st.Answered, Defaulted: st.Defaulted,
-			Passed: st.Passed, AskFrom: copyInts(st.AskFrom), Kind: seatKind(st.Kind), Model: st.Model, token: st.Token}
+			Passed: st.Passed, AskFrom: copyInts(st.AskFrom), Kind: seatKind(st.Kind), Model: st.Model, token: st.Token, roleSeq: st.RoleSeq}
+		for _, rs := range st.Roles {
+			// A role with no token or no department holds nothing.
+			if rs.Token == "" || len(rs.Departments) == 0 {
+				continue
+			}
+			s.Roles = append(s.Roles, Role{ID: rs.ID, Holder: rs.Holder, Kind: seatKind(rs.Kind), Model: rs.Model, Departments: append([]string(nil), rs.Departments...),
+				Since: rs.Since, Answered: rs.Answered, Defaulted: rs.Defaulted, token: rs.Token})
+		}
 		r.seats[code] = s
 		// The run before the restart is wherever the world kept it; a new
 		// one starts here.
@@ -362,8 +384,6 @@ func (r *Registry) TakeAs(carrier, holder, kind, model string) (Seat, string, er
 	if _, held := r.seats[carrier]; held {
 		return Seat{}, "", ErrHeld
 	}
-	b := make([]byte, 12)
-	rand.Read(b) //nolint:errcheck
 	kind = seatKind(kind)
 	if kind != Model {
 		model = ""
@@ -371,23 +391,17 @@ func (r *Registry) TakeAs(carrier, holder, kind, model string) (Seat, string, er
 	if len(model) > 80 {
 		model = model[:80]
 	}
-	s := &Seat{Carrier: carrier, Holder: holder, Since: r.Now(), Manual: map[string]bool{}, Kind: kind, Model: strings.TrimSpace(model), token: hex.EncodeToString(b)}
+	s := &Seat{Carrier: carrier, Holder: holder, Since: r.Now(), Manual: map[string]bool{}, Kind: kind, Model: strings.TrimSpace(model), token: newToken()}
 	r.seats[carrier] = s
 	r.startRecordingLocked(s)
-	what := ""
-	if kind == Model {
-		what = ", a model"
-		if s.Model != "" {
-			what += " (" + s.Model + ")"
-		}
-	}
-	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "seat", Text: holder + what + " took the seat"})
+	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "seat", Text: holder + kindWords(kind, s.Model) + " took the seat"})
 	r.changed()
-	return *s, s.token, nil
+	return s.public(), s.token, nil
 }
 
 // Release hands the carrier back to the autopilot; open decisions fall to
-// their defaults.
+// their defaults. Only the seat's own holder releases it, and each role
+// of the seat ends with it.
 func (r *Registry) Release(carrier, token string) error {
 	carrier = strings.ToUpper(carrier)
 	r.mu.Lock()
@@ -410,8 +424,8 @@ func (r *Registry) Release(carrier, token string) error {
 	if rec := r.finishRecordingLocked(s); rec != nil {
 		kept = rec.clone()
 	}
-	was := *s
-	was.Manual, was.AskFrom, was.token = nil, nil, ""
+	was := s.public()
+	was.Manual, was.AskFrom = nil, nil
 	r.mu.Unlock()
 	// The hook runs with no lock of the registry's held, and before the
 	// release is answered: whoever reads the run next finds the seat in it.
@@ -433,12 +447,12 @@ func (r *Registry) Seat(carrier string) (Seat, bool) {
 	if !ok {
 		return Seat{}, false
 	}
-	out := *s
-	out.AskFrom = copyInts(s.AskFrom)
-	return out, true
+	return s.public(), true
 }
 
-// Authorised says the token holds the seat.
+// Authorised says the token is the seat's own: its holder's, and not a
+// role's. The acts on the whole carrier need it: its release, its claim
+// for a node, and the work at its console.
 func (r *Registry) Authorised(carrier, token string) bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -458,8 +472,11 @@ func (r *Registry) SetManual(carrier, token, dept string, manual bool) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s, ok := r.seats[carrier]
-	if !ok || !tokenMatch(s.token, token) {
+	if !ok {
 		return ErrNotHeld
+	}
+	if _, err := s.may(token, dept); err != nil {
+		return err
 	}
 	was := s.Manual[dept]
 	s.Manual[dept] = manual
@@ -502,8 +519,11 @@ func (r *Registry) SetAskFrom(carrier, token, dept string, from int) error {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s, ok := r.seats[carrier]
-	if !ok || !tokenMatch(s.token, token) {
+	if !ok {
 		return ErrNotHeld
+	}
+	if _, err := s.may(token, dept); err != nil {
+		return err
 	}
 	if !s.Manual[dept] {
 		return fmt.Errorf("airline: %s is on autopilot: set it to manual first", dept)
@@ -580,15 +600,26 @@ func (r *Registry) Ask(ctx context.Context, d Decision) string {
 		}
 		delete(r.inbox[d.Carrier], d.ID)
 	}
+	said := by
+	data := map[string]string{"id": d.ID, "chosen": chosen, "by": by}
 	if s, ok := r.seats[d.Carrier]; ok {
+		// The decision counts for the seat, and for the role that holds
+		// its department when one does.
+		role := s.roleOf(d.Department)
 		if by == "seat" {
 			s.Answered++
+			if role != nil {
+				role.Answered++
+				said, data["holder"], data["role"] = role.Holder, role.Holder, role.ID
+			}
 		} else {
 			s.Defaulted++
+			if role != nil {
+				role.Defaulted++
+			}
 		}
 	}
-	r.emit(Event{At: r.Now(), Carrier: d.Carrier, Kind: "decided", Text: d.Title + " → " + label(d.Options, chosen) + " (" + by + ")",
-		Data: map[string]string{"id": d.ID, "chosen": chosen, "by": by}})
+	r.emit(Event{At: r.Now(), Carrier: d.Carrier, Kind: "decided", Text: d.Title + " → " + label(d.Options, chosen) + " (" + said + ")", Data: data})
 	r.mu.Unlock()
 	r.changed()
 	return chosen
@@ -603,18 +634,26 @@ func label(opts []Option, key string) string {
 	return key
 }
 
-// Answer closes a decision with one of its options.
+// Answer closes a decision with one of its options. The token is that of
+// the holder of the decision's department.
 func (r *Registry) Answer(carrier, token, id, key string) error {
 	carrier = strings.ToUpper(carrier)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s, ok := r.seats[carrier]
-	if !ok || !tokenMatch(s.token, token) {
+	if !ok {
+		return ErrNotHeld
+	}
+	if _, _, known := s.identify(token); !known {
 		return ErrNotHeld
 	}
 	d, ok := r.inbox[carrier][id]
 	if !ok {
 		return fmt.Errorf("airline: no open decision %s", id)
+	}
+	// A decision is answered by the holder of its department.
+	if _, err := s.may(token, d.Department); err != nil {
+		return err
 	}
 	valid := false
 	for _, o := range d.Options {
@@ -715,7 +754,7 @@ func (r *Registry) Seats() []Seat {
 	defer r.mu.Unlock()
 	var out []Seat
 	for _, s := range r.seats {
-		out = append(out, *s)
+		out = append(out, s.public())
 	}
 	sort.Slice(out, func(i, j int) bool { return out[i].Carrier < out[j].Carrier })
 	return out

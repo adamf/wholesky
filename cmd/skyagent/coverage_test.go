@@ -157,6 +157,8 @@ var toolFor = map[string]string{
 	"GET /world.json":                       "world",
 	"POST /carrier/{carrier}/take":          "take_seat",
 	"POST /carrier/{carrier}/release":       "release_seat",
+	"POST /carrier/{carrier}/roles":         "give_role",
+	"POST /carrier/{carrier}/roles/back":    "take_back_role",
 	"GET /carrier/{carrier}/state":          "carrier_state",
 	"GET /carrier/{carrier}/inbox":          "inbox",
 	"POST /carrier/{carrier}/departments":   "set_department",

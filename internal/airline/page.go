@@ -43,6 +43,7 @@ const styleCSS = ui.PageCSS + ui.CSS + `
   .who.model { color:#b48fd9; border-color:#3a2d52; } .who.person { color:var(--hot); border-color:#1f3a2a; }
   .seatbar { display:flex; gap:12px; align-items:center; flex-wrap:wrap; border-left:3px solid var(--line); }
   .seatbar.mine { border-left-color:var(--hot); } .seatbar.theirs { border-left-color:var(--amber); }
+  .seatbar .roles { flex-basis:100%; color:#8ea2b6; font-size:12px; } .seatbar .role { margin:4px 0; } .seatbar .give { margin-top:6px; }
   .seatbar b { color:var(--plane); } .seatbar pre { margin:6px 0 0; flex-basis:100%; padding:8px 10px; background:#080d13; border:1px solid var(--line); border-radius:4px; white-space:pre-wrap; word-break:break-all; color:#c9d8e6; font:12px/1.45 "SF Mono", ui-monospace, Menlo, monospace; }
   .deptgrid { display:grid; grid-template-columns:repeat(auto-fit,minmax(340px,1fr)); gap:12px; }
   .dept { border:1px solid var(--line); border-radius:5px; padding:10px 12px; background:#080d13; }
@@ -83,8 +84,8 @@ let clicked=null; document.addEventListener("click",e=>{ const b=e.target.closes
 async function post(path, body, headers){ const b=clicked; if(b){ b.classList.add("busy"); b.disabled=true; } try{ const r=await fetch(path,{method:"POST",headers:headers||{"content-type":"application/json"},body:JSON.stringify(body)}); let d={}; try{ d=await r.json(); }catch(e){} return {ok:r.ok, status:r.status, d}; } catch(e){ return {ok:false, status:0, d:{error:String(e)}}; } finally{ if(b){ b.disabled=false; b.classList.remove("busy"); } } }
 try{ favs=new Set(JSON.parse(localStorage.getItem("favs")||"[]")); }catch(e){}
 function fav(code){ if(favs.has(code)) favs.delete(code); else favs.add(code); try{ localStorage.setItem("favs", JSON.stringify([...favs])); }catch(e){} render(); }
-function matches(c,q){ if(!q) return true; const hay=[c.code,c.name,c.hub,c.world,c.seat&&c.seat.holder,c.seat&&c.seat.model].filter(Boolean).join(" ").toLowerCase(); return q.split(/\s+/).every(w=>hay.includes(w)); }
-function who(seat){ if(!seat) return "<span class='muted'>autopilot</span>"; const k=seat.kind==="model"?"model":"person"; return "<span class='who "+k+"' title='"+esc(seat.model||"")+"'>"+k+"</span> "+esc(seat.holder); }
+function matches(c,q){ if(!q) return true; const hay=[c.code,c.name,c.hub,c.world,c.seat&&c.seat.holder,c.seat&&c.seat.model].concat(((c.seat&&c.seat.roles)||[]).map(r=>r.holder)).filter(Boolean).join(" ").toLowerCase(); return q.split(/\s+/).every(w=>hay.includes(w)); }
+function who(seat){ if(!seat) return "<span class='muted'>autopilot</span>"; const k=seat.kind==="model"?"model":"person"; const roles=seat.roles||[]; return "<span class='who "+k+"' title='"+esc(seat.model||"")+"'>"+k+"</span> "+esc(seat.holder)+(roles.length?" <span class='muted' title='"+esc(roles.map(r=>r.holder+" holds "+r.departments.join(", ")).join(". "))+"'>and "+roles.length+(roles.length===1?" role":" roles")+"</span>":""); }
 function render(){
   if(!last) return; const d=last; const q=$("#q").value.trim().toLowerCase(); const only=$("#favonly").checked, held=$("#heldonly").checked;
   const ranked=d.carriers.map((c,i)=>({c,rank:i+1})).filter(x=>matches(x.c,q)&&(!only||favs.has(x.c.code))&&(!held||x.c.seat));
@@ -139,23 +140,52 @@ const hdr=()=>({"content-type":"application/json","X-Seat-Token":token});
    world has replied, and a second click on it in that time is dropped. */
 let clicked=null; document.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; if(b.disabled||b.classList.contains("busy")){ e.stopImmediatePropagation(); e.preventDefault(); return; } clicked=b; }, true);
 async function post(path, body, headers){ const b=clicked; if(b){ b.classList.add("busy"); b.disabled=true; } try{ const r=await fetch(path,{method:"POST",headers:headers||hdr(),body:JSON.stringify(body)}); let d={}; try{ d=await r.json(); }catch(e){} return {ok:r.ok, status:r.status, d}; } catch(e){ return {ok:false, status:0, d:{error:String(e)}}; } finally{ if(b){ b.disabled=false; b.classList.remove("busy"); } } }
-let state=null, picked=null, built=false, seatKey="";
-function seatbar(seat, mine){
-  const key=(seat?seat.holder+"|"+seat.since:"none")+"|"+mine; if(key===seatKey) return; seatKey=key;
+let state=null, picked=null, built=false, seatKey="", byKind={};
+/* me is what the browser's token holds: the seat, a role of it, or nothing.
+   has says whether it holds a department. gave is the token of the role
+   that was given last, which the world says once. */
+let me={}, gave="";
+function has(k){ return !!(me.mine&&(me.departments||[]).includes(k)); }
+function holderOf(seat,k){ return ((seat&&seat.holds)||{})[k]||(seat?seat.holder:""); }
+function seatbar(seat){
+  const mine=!!me.mine, whole=me.role==="seat";
+  const key=(seat?seat.holder+"|"+seat.since+"|"+JSON.stringify(seat.roles||[]):"none")+"|"+mine+"|"+(me.role||"")+"|"+gave; if(key===seatKey) return; seatKey=key;
   const el=$("#seatbar"); el.className="wide seatbar"+(mine?" mine":seat?" theirs":"");
   const O=location.origin;
   if(!seat){ let h=""; try{ h=localStorage.getItem("holder")||""; }catch(e){}
     el.innerHTML="<span><b>Nobody holds "+CODE+".</b> The autopilot runs every department.</span> <input id='holder' placeholder='your name' value='"+esc(h)+"' style='width:160px'> <button class='primary' id='takebtn'>take the seat</button> <span class='muted'>or seat a model, from a copy of the repository:</span><pre>scripts/seat-model.sh -world "+O+" "+CODE+"</pre>";
     $("#takebtn").onclick=take; return; }
   const kind=seat.kind==="model"?"a model"+(seat.model?" ("+esc(seat.model)+")":""):"a person";
-  if(mine){ el.innerHTML="<span><b>You hold "+CODE+"</b> as "+esc(seat.holder)+". Set a department to manual to take its decisions. The levers work now.</span> <button class='danger' id='relbtn'>release the seat</button> <button id='handbtn'>hand it to a model</button><pre id='hand' hidden></pre>";
+  const roles=seat.roles||[];
+  if(mine&&whole){
+    const free=(state.departments||[]).filter(d=>!(seat.holds||{})[d.key]);
+    el.innerHTML="<span><b>You hold "+CODE+"</b> as "+esc(seat.holder)+". Set a department to manual to take its decisions. The levers work now.</span> <button class='danger' id='relbtn'>release the seat</button> <button id='handbtn'>hand it to a model</button><pre id='hand' hidden></pre>"
+      +"<div class='roles'><b>Roles.</b> Give 1 department or more to another person or model, with a token of its own. That holder then acts in them and answers their decisions, and you do not, until you take them back."
+      +roles.map(r=>"<div class='role'><span class='who "+(r.kind==="model"?"model":"person")+"' title='"+esc(r.model||"")+"'>"+(r.kind==="model"?"model":"person")+"</span> "+esc(r.holder)+" holds "+esc(r.departments.join(", "))+" <span class='muted'>role "+esc(r.id)+" · "+r.answered+" answered, "+r.defaulted+" left to the default</span> <button class='back' data-role='"+esc(r.id)+"'>take it back</button></div>").join("")
+      +"<div class='row give'><input id='rholder' placeholder='name of the other holder' style='width:180px'> <select id='rkind'><option value='person'>a person</option><option value='model'>a model</option></select> <input id='rmodel' placeholder='which model' style='width:110px'> "
+      +free.map(d=>"<label class='muted'><input type='checkbox' class='rdept' value='"+d.key+"' style='width:auto;vertical-align:middle'> "+esc(d.key)+"</label>").join(" ")+" <button id='givebtn'>give</button></div><pre id='gave'"+(gave?"":" hidden")+"></pre></div>";
     $("#relbtn").onclick=release;
     $("#handbtn").onclick=()=>{ const p=$("#hand"); p.hidden=!p.hidden; p.textContent="SKYAGENT_CARRIER="+CODE+" SKYAGENT_TOKEN="+token+" scripts/seat-model.sh -world "+O+" "+CODE+"\n\nThe token is the seat. Whoever has it runs "+CODE+". The model goes on from where you are."; };
+    $("#gave").textContent=gave;
+    $("#givebtn").onclick=give;
+    el.querySelectorAll("button.back").forEach(b=>b.onclick=async()=>{ if(!confirm("Take role "+b.dataset.role+" back?")) return; const {ok,d}=await post("/carrier/"+CODE+"/roles/back",{role:b.dataset.role}); if(!ok) alert(d.error||"the world did not answer"); gave=""; load(); });
     return; }
-  el.innerHTML="<span><b>"+esc(seat.holder)+" holds "+CODE+"</b>, "+kind+". You are watching. The seat has answered "+seat.answered+" decisions and left "+seat.defaulted+" to the default."+(seat.passed?" "+seat.passed+" smaller events went to the autopilot.":"")+"</span> <a href='/replay/"+CODE+"'>watch the run →</a>";
+  const rl=roles.map(r=>esc(r.holder)+" holds "+esc(r.departments.join(", "))).join(". ");
+  if(mine){ el.innerHTML="<span><b>You hold a role of "+CODE+"</b> as "+esc(me.holder)+": "+esc((me.departments||[]).join(", "))+". "+esc(seat.holder)+" holds the seat. You act in your departments, and you read everything of the airline.</span> <button class='danger' id='relbtn'>give the role back</button>";
+    $("#relbtn").onclick=release; return; }
+  el.innerHTML="<span><b>"+esc(seat.holder)+" holds "+CODE+"</b>, "+kind+". You are watching. The seat has answered "+seat.answered+" decisions and left "+seat.defaulted+" to the default."+(seat.passed?" "+seat.passed+" smaller events went to the autopilot.":"")+(rl?" "+rl+".":"")+"</span> <a href='/replay/"+CODE+"'>watch the run →</a> <input id='roletok' placeholder='the token of a role, if you were given one' style='width:290px'> <button id='rolebtn'>take the role</button>";
+  $("#rolebtn").onclick=async()=>{ const t=$("#roletok").value.trim(); if(!t) return; let r={}; try{ r=await fetch("/carrier/"+CODE+"/open",{headers:{"X-Seat-Token":t}}).then(r=>r.json()); }catch(e){} if(!r.mine){ alert("That token holds nothing of "+CODE+"."); return; } token=t; try{ localStorage.setItem("seat:"+CODE, t); }catch(e){} load(); };
+}
+async function give(){
+  const holder=$("#rholder").value.trim(); const departments=[...document.querySelectorAll("input.rdept:checked")].map(i=>i.value);
+  if(!holder){ $("#rholder").focus(); return; } if(!departments.length){ alert("Choose 1 department or more to give."); return; }
+  const kind=$("#rkind").value; const {ok,d}=await post("/carrier/"+CODE+"/roles",{holder,kind,model:$("#rmodel").value.trim(),departments});
+  if(!ok){ alert(d.error||"the world did not answer"); return; }
+  gave="Role "+d.role.id+": "+holder+" holds "+departments.join(", ")+". Its token, which the world says 1 time:\n\n"+d.token+"\n\nA person enters it on this page, in the box beside the holder's name. A model takes it so:\n\nSKYAGENT_CARRIER="+CODE+" SKYAGENT_TOKEN="+d.token+" scripts/seat-model.sh -world "+location.origin+" -keep "+CODE+"\n\nWhoever has the token acts in those departments of "+CODE+".";
+  load();
 }
 async function take(){ const h=($("#holder").value||"").trim(); if(!h){ $("#holder").focus(); return; } const {ok,d}=await post("/carrier/"+CODE+"/take",{holder:h},{"content-type":"application/json"}); if(!ok){ alert(d.error||"the world did not answer"); return; } token=d.token; try{ localStorage.setItem("seat:"+CODE, token); localStorage.setItem("holder", h);}catch(e){} load(); }
-async function release(){ if(!confirm("Hand "+CODE+" back to the autopilot?")) return; await post("/carrier/"+CODE+"/release",{}); token=""; try{ localStorage.removeItem("seat:"+CODE);}catch(e){} load(); }
+async function release(){ if(!confirm(me.role&&me.role!=="seat"?"Give your role of "+CODE+" back?":"Hand "+CODE+" back to the autopilot?")) return; await post("/carrier/"+CODE+"/release",{}); token=""; gave=""; try{ localStorage.removeItem("seat:"+CODE);}catch(e){} load(); }
 function field(a,f){ const id="f-"+a.Kind+"-"+f.name; const lab=esc(f.label)+(f.optional?" (optional)":"");
   if(f.type==="select") return "<label>"+lab+"<select id='"+id+"' data-n='"+f.name+"'>"+(f.options||[]).map(o=>"<option value='"+esc(o)+"'>"+esc(o===""?(a.Kind==="class"?"back to the ladder":"none"):(a.Kind==="class"&&o==="C"?"closed":o))+"</option>").join("")+"</select></label>";
   return "<label>"+lab+"<input id='"+id+"' data-n='"+f.name+"' "+(f.type==="number"?"type='number' step='any' ":"")+"placeholder='"+esc(f.hint||"")+"'></label>"; }
@@ -166,8 +196,8 @@ function build(){
   $("#depts").innerHTML=(state.departments||[]).map(d=>{
     const levers=(acts[d.key]||[]).map(a=>"<details class='lever' data-kind='"+a.Kind+"'><summary>"+esc(a.label)+"<span>"+esc(a.Needs)+"</span></summary><div class='about'>"+esc(a.About)+"</div><div class='fields'>"+a.fields.map(f=>field(a,f)).join("")+"<label>&nbsp;<button class='"+(a.danger?"danger":"primary")+" pull' data-kind='"+a.Kind+"'>"+esc(a.label)+"</button></label></div><code class='call'></code><div class='res muted'></div></details>").join("");
     const more=d.key==="pricing"?"<div class='more'><a href='/rm/"+CODE+"'>Open the revenue management desk →</a></div>":d.key==="noc"||d.key==="crew"||d.key==="labour"?"<div class='more'><a href='/noc/"+CODE+"'>Open the operations centre →</a></div>":d.key==="ops"?"<div class='more'><a href='/noc/"+CODE+"'>Open the operations centre: every aircraft, the ones out of place, and the ferries →</a></div>":d.key==="maintenance"?"<div class='more'><a href='/noc/"+CODE+"'>Open the operations centre: the checks that are due, and each aircraft's days since its check →</a></div>":"";
-    return "<div class='dept' data-key='"+d.key+"'><div class='head'><em>"+esc(d.name)+"</em>"+(d.decision?"<button class='mode' data-key='"+d.key+"'>autopilot</button>":"<span class='muted'>levers only</span>")+"</div><p><b>autopilot</b>"+esc(d.autopilot)+"</p>"+(d.decision?"<p><b>asks you</b>"+esc(d.decision)+"</p>":"")+(d.measure?"<p class='askfrom' data-key='"+d.key+"' hidden><b>asks from</b><input type='number' min='0' class='af' style='width:72px' data-key='"+d.key+"' aria-label='the least size that "+esc(d.name)+" asks you about'> "+esc(d.measure)+". A smaller event goes to the autopilot. 0 asks about each one.</p>":"")+levers+more+"</div>"; }).join("");
-  const byKind={}; (state.actions||[]).forEach(a=>byKind[a.Kind]=a);
+    return "<div class='dept' data-key='"+d.key+"'><div class='head'><em>"+esc(d.name)+"</em>"+(d.decision?"<button class='mode' data-key='"+d.key+"'>autopilot</button>":"<span class='muted'>levers only</span>")+"</div><p class='heldby' data-key='"+d.key+"' hidden></p><p><b>autopilot</b>"+esc(d.autopilot)+"</p>"+(d.decision?"<p><b>asks you</b>"+esc(d.decision)+"</p>":"")+(d.measure?"<p class='askfrom' data-key='"+d.key+"' hidden><b>asks from</b><input type='number' min='0' class='af' style='width:72px' data-key='"+d.key+"' aria-label='the least size that "+esc(d.name)+" asks you about'> "+esc(d.measure)+". A smaller event goes to the autopilot. 0 asks about each one.</p>":"")+levers+more+"</div>"; }).join("");
+  byKind={}; (state.actions||[]).forEach(a=>byKind[a.Kind]=a);
   document.querySelectorAll("details.lever").forEach(det=>{ const a=byKind[det.dataset.kind]; const show=()=>{ det.querySelector(".call").textContent="POST /carrier/"+CODE+"/act  "+JSON.stringify(body(a)); }; det.addEventListener("input",show); det.addEventListener("toggle",show); });
   document.querySelectorAll("button.pull").forEach(b=>b.onclick=async()=>{ const a=byKind[b.dataset.kind]; const det=b.closest("details"); const res=det.querySelector(".res"); if(a.danger&&!confirm(a.label+"?")) return; res.textContent="sending…"; const {ok,d}=await post("/carrier/"+CODE+"/act",body(a)); res.textContent=(ok?"✓ ":"✕ ")+(d.result||d.error||(ok?"done":"the world did not answer")); res.style.color=ok?"var(--hot)":"var(--warn)"; load(); });
   document.querySelectorAll("button.mode").forEach(b=>b.onclick=async()=>{ const on=!b.classList.contains("on"); const {ok,d}=await post("/carrier/"+CODE+"/departments",{department:b.dataset.key,manual:on}); if(!ok) alert(d.error||"the world did not answer"); load(); });
@@ -183,21 +213,24 @@ function flights(){
 function pick(f,b){ picked={flight:f,from:b}; fill(); flights(); }
 async function load(){
   state=await fetch("/carrier/"+CODE+"/state").then(r=>r.json());
-  const s=state.score, seat=state.seat, mine=!!(seat&&token);
-  seatbar(seat, mine); build();
+  me={}; if(token&&state.seat){ try{ me=await fetch("/carrier/"+CODE+"/open",{headers:{"X-Seat-Token":token}}).then(r=>r.json()); }catch(e){} }
+  const s=state.score, seat=state.seat, mine=!!me.mine;
+  seatbar(seat); build();
   $("#when").textContent="at "+mmz(state.pos)+", pace ×"+state.warp;
   const k=(v,l,cls,t)=>"<div class='kpi "+(cls||"")+"' title='"+esc(t||"")+"'><b>"+v+"</b><span>"+l+"</span></div>";
   $("#kpis").innerHTML=k(s.score.toFixed(1),"score","","punctuality, completion and revenue for each seat against the world's")+k(money(s.profit),"profit so far",s.profit<0?"bad":"good","the revenue of the flights that have left, less the costs so far")+k(money(s.revenue),"revenue so far","","the fares and fees of the flights that have left: a fare is revenue when its flight leaves, and what the sale cost is counted with it")+k(money(s.unflown||0),"sold, still to fly","","the fares sold for today's flights that have not left yet: they are not revenue until the flight leaves")+k(money(s.cost),"cost so far")+k(s.flown?pct(s.otp):"—","on time (D15)",s.flown&&s.otp<0.8?"bad":"good","departures within 15 minutes, of flights flown")+k(s.flown+"/"+s.flights,"flown")+k(s.cancelled,"cancelled",s.cancelled?"bad":"")+k(s.seats?pct(s.load_factor):"—","load factor","","passengers carried over seats flown")+k(s.delay_min+"m","delay minutes")+k(s.denied,"denied boarding",s.denied?"bad":"",s.volunteers+" of them volunteers")+k(s.misconnected,"missed connections")+k(s.bags.Mishandled,"bags mishandled")+k(s.slots,"slots")+k(s.reserves,"reserve callouts");
   const sales=s.sales||{}, ch=Object.entries(sales.channels||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>v+" "+k).join(", ");
   $("#costs").innerHTML=esc("costs: "+Object.entries(s.costs||{}).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+" "+money(v)).join(" · "))+"<br>"+esc("sales: "+(sales.tickets||0)+" tickets"+(ch?" ("+ch+")":"")+" · taxes collected "+money(sales.taxes_collected||0)+(sales.kept_from_partners?" · kept from partners "+money(sales.kept_from_partners):"")+(sales.paid_to_partners?" · paid to partners "+money(sales.paid_to_partners):"")+(sales.joint_venture?" · joint ventures "+money(sales.joint_venture):"")+(Object.keys(sales.brands||{}).length?" · by brand "+Object.entries(sales.brands).sort((a,b)=>b[1].passengers-a[1].passengers).map(([k,v])=>k+" "+v.passengers+" passengers, "+money(v.fares)).join("; "):"")+" · extras "+money(s.ancillary||0)+(Object.keys(s.extras||{}).length?" ("+Object.entries(s.extras).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+" "+money(v)).join(", ")+")":""))+"<br>"+esc("the day: margin "+(100*(s.margin||0)).toFixed(1)+"% · "+(s.passengers||0)+" passengers carried · "+(s.on_time||0)+" on time · "+(s.remaining||0)+" flights still to leave · decisions: "+(s.decisions||0)+" asked, "+(s.defaulted||0)+" left to the default");
   const inbox=state.inbox||[]; $("#inboxn").textContent=(inbox.length?"· "+inbox.length+" open":"")+(seat&&seat.passed?" · "+seat.passed+" smaller events went to the autopilot":"");
-  if(inbox.length) $("#inbox").innerHTML=inbox.map(d=>"<div class='decision'><span class='due'>"+d.department+" · due "+new Date(d.deadline).toLocaleTimeString()+"</span><b>"+esc(d.title)+"</b><div class='detail'>"+esc(d.detail)+"</div><div class='opts'>"+d.options.map(o=>"<button "+(mine?"":"disabled ")+"onclick='decide(\""+d.id+"\",\""+o.key+"\")' class='"+(o.key===d.default?"primary":"")+"'>"+esc(o.label)+(o.cost?" <span class=muted>"+money(o.cost)+"</span>":"")+(o.key===d.default?" (default)":"")+"</button>").join("")+"</div></div>").join("");
+  if(inbox.length) $("#inbox").innerHTML=inbox.map(d=>"<div class='decision'><span class='due'>"+d.department+" · due "+new Date(d.deadline).toLocaleTimeString()+"</span><b>"+esc(d.title)+"</b><div class='detail'>"+esc(d.detail)+"</div><div class='opts'>"+d.options.map(o=>"<button "+(has(d.department)?"":"disabled title='the holder of "+esc(d.department)+" answers this' ")+"onclick='decide(\""+d.id+"\",\""+o.key+"\")' class='"+(o.key===d.default?"primary":"")+"'>"+esc(o.label)+(o.cost?" <span class=muted>"+money(o.cost)+"</span>":"")+(o.key===d.default?" (default)":"")+"</button>").join("")+"</div></div>").join("");
   else $("#inbox").innerHTML="<div class='muted'>No open decisions. "+(mine?"The day sends one when something happens in a department that you set to manual.":"A seat's holder gets them from the departments set to manual.")+"</div>";
   const manual=(seat&&seat.manual)||{};
-  document.querySelectorAll("button.mode").forEach(b=>{ const on=!!manual[b.dataset.key]; b.classList.toggle("on",on); b.textContent=on?"manual: you run it":"autopilot"; b.disabled=!mine; b.title=mine?(on?"give it back to the autopilot":"take its decisions yourself"):"take the seat to change this"; });
-  document.querySelectorAll("button.pull").forEach(b=>{ b.disabled=!mine; b.title=mine?"":"take the seat to use the levers"; });
+  const other=k=>mine?holderOf(seat,k)+" holds this department":"take the seat to change this";
+  document.querySelectorAll("button.mode").forEach(b=>{ const k=b.dataset.key, on=!!manual[k], can=has(k); b.classList.toggle("on",on); b.textContent=on?(can||!seat?"manual: you run it":"manual: "+holderOf(seat,k)+" runs it"):"autopilot"; b.disabled=!can; b.title=can?(on?"give it back to the autopilot":"take its decisions yourself"):other(k); });
+  document.querySelectorAll("button.pull").forEach(b=>{ const k=(byKind[b.dataset.kind]||{}).department, can=has(k); b.disabled=!can; b.title=can?"":(mine?other(k):"take the seat to use the levers"); });
+  document.querySelectorAll("p.heldby").forEach(p=>{ const h=((seat&&seat.holds)||{})[p.dataset.key]; p.hidden=!h; p.innerHTML=h?"<b>held by</b>"+esc(h)+(has(p.dataset.key)?", which is you":""):""; });
   const from=(seat&&seat.ask_from)||{};
-  document.querySelectorAll("p.askfrom").forEach(p=>{ const k=p.dataset.key, i=p.querySelector("input"); p.hidden=!manual[k]; i.disabled=!mine; if(document.activeElement!==i) i.value=from[k]==null?0:from[k]; });
+  document.querySelectorAll("p.askfrom").forEach(p=>{ const k=p.dataset.key, i=p.querySelector("input"); p.hidden=!manual[k]; i.disabled=!has(k); if(document.activeElement!==i) i.value=from[k]==null?0:from[k]; });
   flights();
 }
 // tree draws any answer of the world: an object as names and values, a

@@ -76,8 +76,8 @@ func brief(carrier, name, focus, until string, keep bool, overHTTP string) (stri
 	}
 	b.WriteString("Start:\n")
 	fmt.Fprintf(&b, "1. Call world for the clock, the pace and how long a seat has to answer a decision. Call run for how the run is scored.\n")
-	fmt.Fprintf(&b, "2. Call carrier_state for %s. If nobody holds its seat, call take_seat with carrier %s and holder %q. If the seat is held and your tools already work on it, it was handed to you: go on.\n", carrier, carrier, name)
-	b.WriteString("3. Set these departments to manual with set_department. Leave the others on autopilot.\n")
+	fmt.Fprintf(&b, "2. Call carrier_state for %s. If nobody holds its seat, call take_seat with carrier %s and holder %q. If the seat is held and your tools already work on it, it was handed to you: go on. If you were given the token of a role, call take_role with carrier %s and the token: you then hold the role's departments, which carrier_state lists under seat.roles, and another holder has the others.\n", carrier, carrier, name, carrier)
+	b.WriteString("3. Set these departments to manual with set_department. Leave the others on autopilot. With a role, set only the departments that the role holds.\n")
 	b.WriteString(strings.Join(manual, "\n"))
 	b.WriteString("\nA department whose events come by the hundred asks you from a size, and its smaller events go to the autopilot: set_department says the size of each, and takes another as ask_from. Keep the number of decisions to what you can answer well before their deadlines.")
 	b.WriteString("\n\nThen repeat until the end:\n")
@@ -85,7 +85,7 @@ func brief(carrier, name, focus, until string, keep bool, overHTTP string) (stri
 	b.WriteString("2. Answer each open decision with decide before its deadline. A decision that is not answered takes its default, which is what the autopilot would do. Each option has its cost: compare them, and read what you need first (flights, crew, noc, rm_flight), but do not let the deadline pass.\n")
 	b.WriteString("3. After each decision and each lever, call note with 1 or 2 sentences: what you saw and why you chose. Your notes are the record of your run.\n")
 	fmt.Fprintf(&b, "4. %s\n\n", f.work)
-	b.WriteString("Rules:\n- Never guess a flight number, an airport or a class. Find it with flights, rm or rm_flight first.\n- Money in the tools is in US cents: 755171 is $7,551.71. Say an amount in dollars in your notes.\n- A lever sends real messages to the other systems. Use one when you have a reason, and say the reason in a note.\n- The autopilot is competent. A seat that only answers with the defaults does as well as the autopilot and no better.\n\n")
+	b.WriteString("Rules:\n- Never guess a flight number, an airport or a class. Find it with flights, rm or rm_flight first.\n- Money in the tools is in US cents: 755171 is $7,551.71. Say an amount in dollars in your notes.\n- A lever sends real messages to the other systems. Use one when you have a reason, and say the reason in a note.\n- The autopilot is competent. A seat that only answers with the defaults does as well as the autopilot and no better.\n- A seat can be shared by role. When the world refuses a lever or an answer because another holder has the department, do not try again: write a note of what you would have done.\n\n")
 	if until != "" {
 		fmt.Fprintf(&b, "The end: stop when the world's clock passes %s, or when the run is over. ", until)
 	} else {

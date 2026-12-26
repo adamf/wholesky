@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"fmt"
 	"html"
 	"math"
@@ -590,6 +589,10 @@ func (s *Server) Routes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /carrier/{carrier}/tape", s.tape)
 	mux.HandleFunc("POST /carrier/{carrier}/take", s.take)
 	mux.HandleFunc("POST /carrier/{carrier}/release", s.release)
+	// A seat by role: its holder gives departments to another holder, and
+	// takes them back.
+	mux.HandleFunc("POST /carrier/{carrier}/roles", s.giveRole)
+	mux.HandleFunc("POST /carrier/{carrier}/roles/back", s.takeRoleBack)
 	mux.HandleFunc("POST /carrier/{carrier}/departments", s.departments)
 	mux.HandleFunc("POST /carrier/{carrier}/decide", s.decide)
 	mux.HandleFunc("POST /carrier/{carrier}/act", s.act)
@@ -636,7 +639,7 @@ func (s *Server) note(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.Reg.Note(r.PathValue("carrier"), s.token(r), req.Text); err != nil {
 		code := http.StatusForbidden
-		if !errors.Is(err, ErrNotHeld) {
+		if !Refused(err) {
 			code = http.StatusBadRequest
 		}
 		fail(w, code, err)
@@ -795,15 +798,24 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 	})
 }
 
+// inbox is GET /carrier/{carrier}/inbox: the open decisions. With mine=1
+// and the token of a holder, it is the decisions of the departments that
+// the holder has.
 func (s *Server) inbox(w http.ResponseWriter, r *http.Request) {
 	if s.forwarded(w, r) {
+		return
+	}
+	if r.URL.Query().Get("mine") == "1" {
+		writeJSON(w, s.Reg.InboxOf(r.PathValue("carrier"), s.token(r)))
 		return
 	}
 	writeJSON(w, s.Reg.Inbox(r.PathValue("carrier")))
 }
 
-// open is GET /carrier/{carrier}/open: how many decisions wait for the
-// seat, and whether the token that came with the request holds it. The
+// open is GET /carrier/{carrier}/open: how many decisions wait, and
+// whether the token that came with the request holds the seat or a role
+// of it. For a holder the count is of the decisions of its departments,
+// role is "seat" or the role's id, and departments is what it holds. The
 // bar across each page asks it for each seat that the browser has taken,
 // and marks the page when a decision is open.
 func (s *Server) open(w http.ResponseWriter, r *http.Request) {
@@ -811,7 +823,12 @@ func (s *Server) open(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := strings.ToUpper(r.PathValue("carrier"))
-	writeJSON(w, map[string]any{"carrier": code, "open": len(s.Reg.Inbox(code)), "mine": s.Reg.Authorised(code, s.token(r))})
+	who, depts, mine := s.Reg.Holder(code, s.token(r))
+	out := map[string]any{"carrier": code, "open": len(s.Reg.InboxOf(code, s.token(r))), "mine": mine}
+	if mine {
+		out["role"], out["holder"], out["departments"] = who.Role, who.Holder, depts
+	}
+	writeJSON(w, out)
 }
 
 func (s *Server) tape(w http.ResponseWriter, r *http.Request) {
@@ -862,6 +879,11 @@ func (s *Server) release(w http.ResponseWriter, r *http.Request) {
 	if s.forwarded(w, r) {
 		return
 	}
+	// The holder of a role gives the role back, and the seat stays held.
+	if left, _ := s.Reg.LeaveRole(r.PathValue("carrier"), s.token(r)); left {
+		writeJSON(w, map[string]string{"ok": "the role is given back"})
+		return
+	}
 	if err := s.Reg.Release(r.PathValue("carrier"), s.token(r)); err != nil {
 		fail(w, http.StatusForbidden, err)
 		return
@@ -870,6 +892,63 @@ func (s *Server) release(w http.ResponseWriter, r *http.Request) {
 		s.OnRelease(strings.ToUpper(r.PathValue("carrier")))
 	}
 	writeJSON(w, map[string]string{"ok": "released"})
+}
+
+// giveRole is POST /carrier/{carrier}/roles: the seat's holder gives
+// departments to another holder. The answer has the role and its token,
+// once.
+func (s *Server) giveRole(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	var req struct {
+		Holder      string   `json:"holder"`
+		Kind        string   `json:"kind"`
+		Model       string   `json:"model"`
+		Departments []string `json:"departments"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
+		return
+	}
+	role, token, err := s.Reg.Give(r.PathValue("carrier"), s.token(r), req.Holder, req.Kind, req.Model, req.Departments)
+	if err != nil {
+		code := http.StatusBadRequest
+		if Refused(err) {
+			code = http.StatusForbidden
+		}
+		fail(w, code, err)
+		return
+	}
+	seat, _ := s.Reg.Seat(r.PathValue("carrier"))
+	writeJSON(w, map[string]any{"role": role, "token": token, "seat": seat})
+}
+
+// takeRoleBack is POST /carrier/{carrier}/roles/back: the seat's holder
+// takes departments back from a role, or the whole role when the request
+// names no department.
+func (s *Server) takeRoleBack(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	var req struct {
+		Role        string   `json:"role"`
+		Departments []string `json:"departments"`
+	}
+	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
+		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
+		return
+	}
+	if err := s.Reg.TakeBack(r.PathValue("carrier"), s.token(r), req.Role, req.Departments); err != nil {
+		code := http.StatusBadRequest
+		if Refused(err) {
+			code = http.StatusForbidden
+		}
+		fail(w, code, err)
+		return
+	}
+	seat, _ := s.Reg.Seat(r.PathValue("carrier"))
+	writeJSON(w, map[string]any{"ok": "taken back", "seat": seat})
 }
 
 func (s *Server) departments(w http.ResponseWriter, r *http.Request) {
@@ -890,7 +969,7 @@ func (s *Server) departments(w http.ResponseWriter, r *http.Request) {
 	}
 	refuse := func(err error) {
 		code := http.StatusBadRequest
-		if err == ErrNotHeld {
+		if Refused(err) {
 			code = http.StatusForbidden
 		}
 		fail(w, code, err)
@@ -929,7 +1008,7 @@ func (s *Server) decide(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := s.Reg.Answer(r.PathValue("carrier"), s.token(r), req.ID, req.Option); err != nil {
 		code := http.StatusBadRequest
-		if err == ErrNotHeld {
+		if Refused(err) {
 			code = http.StatusForbidden
 		}
 		fail(w, code, err)
@@ -943,7 +1022,7 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := strings.ToUpper(r.PathValue("carrier"))
-	if !s.Reg.Authorised(code, s.token(r)) {
+	if _, _, known := s.Reg.Holder(code, s.token(r)); !known {
 		fail(w, http.StatusForbidden, ErrNotHeld)
 		return
 	}
@@ -952,6 +1031,14 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&a); err != nil {
 		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
 		return
+	}
+	// A lever is used by the holder of its department. A kind that is no
+	// lever goes on to the world, which says so.
+	if dept, ok := DepartmentOfAction(a.Kind); ok {
+		if _, err := s.Reg.May(code, s.token(r), dept); err != nil {
+			fail(w, http.StatusForbidden, err)
+			return
+		}
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()

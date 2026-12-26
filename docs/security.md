@@ -14,14 +14,16 @@ lists the decisions still open.
 | --- | --- | --- |
 | Lobby, operations centre, the sky, instruments, `/carriers.json`, `/worlds.json`, manifest | anyone | none. These surfaces are public by design. |
 | `POST /carrier/XX/take` | anyone | Anyone can take an unheld seat, by design. |
-| `release`, `act`, `decide`, `departments`, `claim`, `unclaim`, `node`, `note` | the seat holder | `X-Seat-Token` (96 bits, `crypto/rand`, constant-time compare) |
+| `release`, `roles`, `roles/back`, `claim`, `unclaim`, `node` | the seat holder | `X-Seat-Token` with the seat's own token (96 bits, `crypto/rand`, constant-time compare) |
+| `act`, `decide`, `departments` | the holder of the department: the seat holder, or the holder of a role | `X-Seat-Token` with the seat's token or a role's token. The world finds the department of the lever or of the decision, and refuses a holder of another department with 403. See "Seats by role". |
+| `note`, and `release` of a role | the seat holder and the holder of each role | `X-Seat-Token` with the seat's token or a role's token |
 | `/replay/...`, `/recording/...`, `/recordings.json`, the `recording.json` of a held seat | anyone | none. A run is a public record. The bounds are 20,000 lines per run and 200 runs kept. |
 | `POST /federation/world` (another world joining) | anyone | The world vets the hello. It accepts only a public URL and switch address, and applies size caps. It allows 1 attempt per address per 10 s. It limits joins to 16 worlds and 4000 foreign carriers, and refuses address collisions. See the decisions below. |
 | `/federation/register`, `/federation/token`, `/federation/state/{peer}`, `/federation/recording/{id}`, `POST /shard/*` | the machines of this world | `X-Skyd-Secret` = `SKYD_LINK_SECRET`, compared in constant time. Any other request gets 403. |
 | `POST /eye/time`, `POST /fleet/node/XX/link` | the operator | the same secret. The operator enters it once on the page, and the browser keeps it. |
 | `POST /eye/chaos`, `POST /noc/inject` | anyone | 1 act per address per 30 s, shared between the two. The operator, with the secret, has no limit. See the decisions below. |
 | `POST /carrier/XX/noc/project` | anyone | none beyond the work bound: 2 projections run at once per machine, each at most 2,000 plays and 40 events. A projection from real forecasts names at most 20 stations. |
-| `/node/XX/...` (the jetway console of a carrier) | anyone reads. The seat holder books, cancels and boards. | `X-Seat-Token` for every method except GET. The console page reads the token from the browser storage of the operations centre. `/api/admin/` is never reachable. |
+| `/node/XX/...` (the jetway console of a carrier) | anyone reads. The seat holder books, cancels and boards. | `X-Seat-Token` with the seat's own token for every method except GET. A role's token does not open the console. The console page reads the token from the browser storage of the operations centre. `/api/admin/` is never reachable. |
 | TCP 7000/7001 (switch links) | anyone | A hello must carry a token that is configured on the switch. The switch refuses a name without a token (jetway `require_token`). |
 | pprof | nobody | bound to loopback only. It refuses any other address. |
 
@@ -104,6 +106,47 @@ that added this page.
 - `govulncheck` is clean on both repositories, and `go mod verify` is clean.
   The containers run as non-root, with no secrets in the image. Only the
   core has public services on Fly.
+
+## Seats by role (December 2026)
+
+Until December 2026 a carrier had 1 secret, the seat token, and 1
+principal, the seat holder. A seat can now be shared
+([run-a-carrier.md](run-a-carrier.md#a-seat-shared-by-role)). This
+section says what that changes in the threat model.
+
+- **A second kind of secret.** Each role has a token. It is made as the
+  seat token is: 96 bits from `crypto/rand`. The world says it once, in
+  the answer to `POST /carrier/XX/roles`, and never in a page, in
+  `/carrier/XX/state` or on the tape. For each request the world compares
+  the token with the seat's token and with each role's token, each in
+  constant time.
+- **A principal with less authority.** The holder of a role acts only in
+  the departments of the role. It cannot give a role, take one back,
+  release the seat, claim the carrier for a node, name a node, or work
+  the carrier's console. Those need the seat's own token.
+- **The seat holder gives up a department, and can take it back.** The
+  world refuses the seat holder in a department that a role holds. With
+  that rule each act in a department is the act of 1 known holder. The
+  rule does not protect the holder of a role from the seat holder, who
+  takes the department back with 1 request.
+- **Revocation is immediate.** A role's token holds nothing from the
+  moment that the seat holder takes the role back, the role's holder
+  gives it back, or the seat is released. A test covers each of the 3.
+- **Reading does not change.** Anyone reads a carrier, with or without a
+  token. The state names each role's holder and its departments.
+- **Names are not checked.** The seat holder says the name and the kind
+  of a role's holder, and the world does not check them. This is the rule
+  for a seat too.
+- **Storage.** The state file keeps each role's token beside the seat
+  token, with mode `0600`. A region keeps both at the core. Decision 7
+  below applies to both.
+- **Bounds.** A department has 1 holder, so a seat has at most 11 roles.
+  A name is cut at 80 characters.
+
+A person who gets a role's token from the seat holder gets it outside
+the world: in a message, or in a command line. The world has no channel
+for it. A token in a command line can be read in the process list of
+that machine.
 
 ## Decisions still open
 
