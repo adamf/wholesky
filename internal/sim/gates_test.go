@@ -88,17 +88,37 @@ func TestTheLoopLandsAFlightWithItsWaitForAGate(t *testing.T) {
 		t.Fatalf("%s left at minute %d and is to land at %d: %+v", flightName(f), dep, arr, x)
 	}
 	// It has waited 20 minutes for a gate when its first minute comes.
+	if waitsForAGate(s, f) {
+		t.Fatalf("%s has no wait, and the plan lists it with the arrivals that wait for a gate", flightName(f))
+	}
 	s.fate.Update(f, func(pf *dayplan.Flight) { pf.GateWait, pf.ArrDelay = 20, pf.ArrDelay+20 })
 	s.clock.Sync(time.Now(), float64(arr), 0)
 	s.flyFlights(ctx, s.BookingDate, arr-1, arr, sky)
 	if x := sky.air[dayplan.Key(f)]; x == nil || x.due != arr+20 || x.arrDelay != fate.ArrDelay+20 {
 		t.Fatalf("%s waits 20 minutes for a gate and is in the air at minute %d: %+v, and the plan has %+v", flightName(f), arr, x, s.fate.Of(f))
 	}
+	// The loop worked the airports again in that turn: the plan lists the
+	// flight with the arrivals that wait longer than 15 minutes for a gate.
+	if !waitsForAGate(s, f) {
+		t.Errorf("%s waits 20 minutes for a gate, and the plan does not list it: the loop did not work the airports again", flightName(f))
+	}
 	s.clock.Sync(time.Now(), float64(arr+20), 0)
 	s.flyFlights(ctx, s.BookingDate, arr+19, arr+20, sky)
 	if x := sky.air[dayplan.Key(f)]; x != nil {
 		t.Errorf("%s is at its gate at minute %d, and the loop has it in the air: %+v", flightName(f), arr+20, x)
 	}
+}
+
+// waitsForAGate says the plan lists a flight with the arrivals that wait
+// longer than dayplan.GateAsk minutes for a gate or go to a remote stand,
+// as the airports were last worked.
+func waitsForAGate(s *Sim, f world.Flight) bool {
+	for _, g := range s.fate.GateWaiters() {
+		if dayplan.Key(g) == dayplan.Key(f) {
+			return true
+		}
+	}
+	return false
 }
 
 // The board, the turnaround and the operations centre show the gates and
