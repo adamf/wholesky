@@ -210,9 +210,22 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	// The operations centre counts the flights of the Tuesday, and a
 	// weather system over the airport where the flight would land has the
 	// arrivals of the Tuesday.
+	// The world's clock starts from the clock on the wall, so the count of
+	// cancelled flights is by the hour of the test: it is no more than the
+	// flights of the Tuesday that the plan cancels, and no flight that is
+	// off is one of them.
+	planned := 0
+	for _, f := range s.Flights[code] {
+		if fate := s.fate.Of(f); fate.Cancelled && !fate.Off {
+			planned++
+		}
+	}
+	if planned >= quiet {
+		t.Fatalf("the plan cancels %d flights of the Tuesday and %d are off: the count cannot tell them apart", planned, quiet)
+	}
 	nv, ok := w.NOC(code)
-	if d := nv.(nocView).Day; !ok || d.Flights != flying || d.Cancelled != 0 {
-		t.Errorf("the operations centre counts %d flights and %d cancelled, want %d and 0", d.Flights, d.Cancelled, flying)
+	if d := nv.(nocView).Day; !ok || d.Flights != flying || d.Cancelled > planned {
+		t.Errorf("the operations centre counts %d flights and %d cancelled, want %d and at most the %d that the plan cancels", d.Flights, d.Cancelled, flying, planned)
 	}
 	all := dayplan.Cell{Airports: []string{off.To}, Start: 0, End: 2 * 24 * 60}
 	arrivals := 0
