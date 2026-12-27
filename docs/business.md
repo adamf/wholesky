@@ -163,7 +163,7 @@ page with a newer figure was read on 27 December 2026.
 
 | Line | What sets it | Year | A newer figure |
 | --- | --- | --- | --- |
-| Fuel | The Gulf Coast spot price of each trading day to 18 November 2026, then the fitted process. A station pays the average of 60 days, a differential and a charge into the aircraft | The day of the world | None is needed. United paid $2.44 a gallon in 2025, Delta $2.30, American $2.39 and Southwest $2.41 |
+| Fuel | The Gulf Coast spot price of each trading day to 17 November 2026, then the fitted process. A station pays the average of 60 days, a differential and a charge into the aircraft | The day of the world | None is needed. United paid $2.44 a gallon in 2025, Delta $2.30, American $2.39 and Southwest $2.41 |
 | Crews | The rates of pay, the per diem and the hotels in `internal/workforce` | The world's own rates, with no year | None was read. The Airline Data Project has the cost of a cockpit for a block hour in 2019: $1,367 at a network carrier |
 | Maintenance | A rate for each block hour by type, scaled from IATA's commentary for 2024 ($1,522 a flight hour across the fleet). The work on a defect is charged beside it | 2024 | None was read |
 | Aircraft rent and value | Appraisers' figures in the trade press, by row | 2015 to 2026 | None was read |
@@ -342,7 +342,7 @@ Airports and airspace are on the reports for the network carriers, and
 17 % under for Southwest: a low-cost carrier pays 65 % of the published
 charge in the world, which is an estimate. Selling is 12 to 20 % under,
 with a booking fee of 2019. The cost of each carrier is within 4 % of
-its reports, and its cost without fuel within 1 % of the table.
+its reports, and its cost without fuel within 2 % of the table.
 
 ### A week of money
 

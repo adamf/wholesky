@@ -1468,9 +1468,10 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   The plan works the queue for the runway, the de-icing and the gates
   for the flights that fly. A flight that is cancelled after that keeps
   its minutes of a wait for the runway, of a de-icing and of work at the
-  gate. On a day of the compiled sky 8 to 28 cancelled flights have the
-  minutes of a wait for the runway, and 4 at the most have those of a
-  de-icing. No count of the operations centre and no cost has them.
+  gate. On a day of the baseline of 14 days 8 to 22 cancelled flights
+  have the minutes of a wait for the runway, and 28 at the most on a
+  day with snow. 4 at the most have those of a de-icing. No count of
+  the operations centre and no cost has them.
   The line of the delay that a seat reads for the flight names them.
   Found on 27 December 2026, when the 14 days were flown with each
   mechanism.
@@ -1767,7 +1768,7 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the table by region, Lufthansa has -16 %, Air France -15 %, easyJet
   -6 % and Transavia France -27 % on a day of January 2027
   ([business.md](business.md#carriers-outside-the-united-states)). The
-  fuel of that day is about 10 points. A network carrier flies its
+  fuel of that day is 7 to 15 points. A network carrier flies its
   flights of Europe alone, with no long flights to pay for them.
   Transavia France earns a quarter less than Transavia reports. What the
   law owes a passenger is 4 times what Lufthansa reports for flight
@@ -1776,8 +1777,8 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the Middle East, Africa or Oceania has the share of its region's
   fares: 0.55, 0.75, 0.90 and 0.80. So has an ultra-low-cost carrier of
   Latin America. No report with a cost without fuel was read for them.
-  The events of a day are from carriers of the United States, and a day
-  of Europe costs 2 to 4 times as much in events.
+  The events of a day are from carriers of the United States, and the
+  measured day of Europe costs 2 to 5 times as much in events.
 - **The aircraft line is a third to a half over the reports.** It is so
   for carriers of the United States and of Europe. The world rents each
   leased aircraft at the rate of a new lease.
