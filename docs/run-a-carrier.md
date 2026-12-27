@@ -90,6 +90,8 @@ system must handle.
 | `reserves` | If the cancellation has not been announced and the flight leaves a crew base, a standby crew comes in. The cancellation for crew becomes a 90-minute delay. |
 | `standby` at a base (`board`, `count`) | Standby crews come in at a crew base for the rest of the day. The roster staffs every pending crew cancellation again. |
 | `noc` (`policy`) | The operations centre acts on its forecast now: thins the schedule ahead of the weather, or brings in standby crews. |
+| `recovery` (`policy`) | The carrier says what it wants of a recovery plan, as name=value parts. `passengers=`, `cost=` and `morning=` are the weights, from 0 to 10, of what the passengers have, of what the day's flying costs and of what the day leaves for the next one. `cancels=` is the most flights that a plan may cancel over those that the day has cancelled with no question to the seat. `auto=on` has the desk solve the day by itself from 3 lines in trouble. A carrier that sets nothing has `auto=off`. [noc.md](noc.md#a-desk-that-solves-the-day) has the desk. |
+| `solve` | The desk gives the rest of the carrier's day to the solver now and carries the plan out: the aircraft of each leg, the flights that are cancelled, the flights that wait and the ferries. A plan that cancels more flights than the policy takes comes to the operations seat as a decision: take the plan, mend line by line, or leave the day. The tool `recovery` shows a plan and carries nothing out. |
 | `respond` (`unit`, `choice`) | The carrier answers a union's open proposal: accept, counter or refuse. |
 | `reaccommodate` (`policy`, optionally `flight` and `board`) | The carrier says how far it goes to carry the passengers of a cancelled flight: `own`, `partners` or `any`. With a flight, the passengers still on that cancelled flight are tried again under the policy. With no flight, the policy stands for the cancellations to come. See the section below. |
 | `extrafuel` (`minutes`) | The carrier sets the minutes of holding fuel that each of its flights carries over what its rules require, from 0 to 120. A flight with more fuel holds longer at a destination that takes no landing before it goes to its alternate, and burns more fuel to carry it. `GET /carrier/<code>/dispatch?extra=20` gives the fuel cost of the day under a value before the seat sets it. See [dispatch](noc.md#dispatch). |
@@ -1502,7 +1504,8 @@ GET  /carrier/{XX}/recording.json        the run of the seat so far, as a record
 `economy`, `turnaround`, `finance`, `schedule`, `growth`, `noc`, `aircraft`,
 `flow`, `project`, `inject`, `reaccommodation`, `reaccommodate`, `dispatch`, `pack`,
 `claim`, `unclaim`, `register_node`, `give_role`, `take_back_role`,
-`take_role`, `audit`, `export` and `release_seat`. These are 44 tools.
+`take_role`, `audit`, `export`, `recovery` and `release_seat`. These are
+45 tools.
 `schedule` is the carrier's schedule by the day of the week.
 `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures. The
