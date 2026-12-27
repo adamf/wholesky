@@ -121,7 +121,7 @@ func TestTheOfferOfAnUpgrade(t *testing.T) {
 		t.Error("an offer with no share, or with no dearer fare in front, has a price")
 	}
 	def := (*Plan)(nil).UpgradesOf()
-	if def.Price != 0.5 || def.Days != 2 || def.CheckIn != 0.3 || def.Keep != 0 || def.First != PaidFirst {
+	if def.Price != 0.5 || def.Days != 2 || def.CheckIn != 0.5 || def.Keep != 0 || def.First != PaidFirst {
 		t.Errorf("the default offer is %+v", def)
 	}
 	own := &Plan{Upgrades: &Upgrades{Price: 0.8, Days: 7}}

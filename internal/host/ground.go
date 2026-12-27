@@ -1175,7 +1175,7 @@ func (t *Tenant) CloseCheckIn(ctx context.Context, f world.Flight, day time.Time
 	}
 	// The seats in front that are still free are sold at check-in and
 	// given to the members with standing (cabins.go, loyalty.go).
-	t.frontSeats(ctx, f, key)
+	t.frontSeats(ctx, f, day, key)
 	return err
 }
 

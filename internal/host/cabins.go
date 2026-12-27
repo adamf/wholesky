@@ -2,7 +2,9 @@ package host
 
 import (
 	"context"
+	"math"
 	"sort"
+	"time"
 
 	"github.com/adamf/jetway/pkg/cabin"
 	"github.com/adamf/jetway/pkg/dcs"
@@ -159,29 +161,69 @@ func lowestOf(fares map[string]int64, cab string) int64 {
 // check-in, and to the members with standing. The carrier's policy says
 // who is first. The passengers who wait for a seat with a claim to one
 // were seated before this.
-func (t *Tenant) frontSeats(ctx context.Context, f world.Flight, key dcs.Key) {
+func (t *Tenant) frontSeats(ctx context.Context, f world.Flight, day time.Time, key dcs.Key) {
 	pol := t.cabinPolicyNow().Upgrades
 	if pol.First == rm.StandingFirst {
 		t.upgradeMembers(ctx, f, key)
-		t.sellUpgrades(ctx, f, key, pol)
+		t.sellUpgrades(ctx, f, day, key, pol)
 		return
 	}
-	t.sellUpgrades(ctx, f, key, pol)
+	t.sellUpgrades(ctx, f, day, key, pol)
 	t.upgradeMembers(ctx, f, key)
+}
+
+// stillToCome is the bookings that a cabin's own forecast still expects
+// on the day of departure: for each class, the forecast less what the
+// class has sold. A carrier with no forecast of the day expects none.
+func (t *Tenant) stillToCome(f world.Flight, day time.Time, cab string) float64 {
+	if t.toCome != nil {
+		return t.toCome(f, day, cab)
+	}
+	rev, ok := t.Revenue(f, day)
+	if !ok {
+		return 0
+	}
+	sum := 0.0
+	for _, c := range rev {
+		if c.Cabin != cab {
+			continue
+		}
+		for _, cl := range c.Classes {
+			sum += cl.ToCome
+		}
+	}
+	return sum
+}
+
+// hadTheOffer reports whether a passenger's booking was made on or
+// before the day of the carrier's offer before the day. A booking whose
+// day is not known counts as one that had the offer.
+func (t *Tenant) hadTheOffer(f world.Flight, p *dcs.Passenger, pol rm.Upgrades) bool {
+	if pol.Price <= 0 {
+		return false
+	}
+	t.brandMu.Lock()
+	days, known := t.legBooked[brandKey(f)][p.Locator]
+	t.brandMu.Unlock()
+	return !known || days >= pol.Days
 }
 
 // sellUpgrades sells the free seats of each cabin in front to the
 // accepted passengers of the next cabin behind, for the carrier's price
 // at check-in: a share of the difference between the lowest fares of the
-// 2 cabins. The cabins are served from the front, and the passengers in
-// the order in which they checked in. A passenger takes the seat when it
-// is worth its price: the hours of the flight, multiplied by the room
-// that the seat adds, multiplied by what an hour of room is worth to the
-// passenger. That worth is drawn from the passenger's record, among the
-// travellers who did not take the carrier's offer before the day. A
+// 2 cabins. A cabin sells the seats that it has free, less the bookings
+// that its own forecast still expects today and the seats that the
+// carrier keeps. The cabins are served from the front, and the
+// passengers in the order in which they checked in. A passenger takes
+// the seat when it is worth its price: the hours of the flight,
+// multiplied by the room that the seat adds, multiplied by what an hour
+// of room is worth to the passenger. That worth is drawn from the
+// passenger's record. A passenger who had the carrier's offer before
+// the day did not take it at its price, so the draw is among the
+// travellers to whom the seat was worth less than that price. A
 // passenger whose brand earns no miles has no offer: Delta's page says
 // that its basic fares have "no complimentary or paid upgrades".
-func (t *Tenant) sellUpgrades(ctx context.Context, f world.Flight, key dcs.Key, pol rm.Upgrades) {
+func (t *Tenant) sellUpgrades(ctx context.Context, f world.Flight, day time.Time, key dcs.Key, pol rm.Upgrades) {
 	if pol.CheckIn <= 0 {
 		return
 	}
@@ -216,10 +258,13 @@ func (t *Tenant) sellUpgrades(ctx context.Context, f world.Flight, key dcs.Key, 
 		}
 		// A passenger to whom the seat was worth the price before the
 		// day took it then.
-		below := 0.0
-		if before := rm.UpgradeCents(pol.Price, lowestOf(fares, from), lowestOf(fares, to)); before > 0 {
-			below = float64(before) / (hours * room)
+		before := 0.0
+		if cents := rm.UpgradeCents(pol.Price, lowestOf(fares, from), lowestOf(fares, to)); cents > 0 {
+			before = float64(cents) / (hours * room)
 		}
+		// The seats that the cabin sells: its free seats, less what its
+		// forecast still expects today and what the carrier keeps.
+		seats := fl.Cabin.Free(to) - int(math.Ceil(t.stillToCome(f, day, to)-1e-6)) - pol.Keep
 		var who []*dcs.Passenger
 		for _, p := range fl.Passengers {
 			if p.Status != dcs.StatusAccepted || p.Compartment != from || p.Type == dcs.PaxInfant || p.Booked() != from {
@@ -230,9 +275,24 @@ func (t *Tenant) sellUpgrades(ctx context.Context, f world.Flight, key dcs.Key, 
 			}
 			who = append(who, p)
 		}
-		sort.SliceStable(who, func(i, j int) bool { return who[i].ID < who[j].ID })
+		sort.SliceStable(who, func(i, j int) bool {
+			if who[i].Sequence != who[j].Sequence {
+				return who[i].Sequence < who[j].Sequence
+			}
+			return who[i].ID < who[j].ID
+		})
 		for _, p := range who {
+			if seats <= 0 {
+				break
+			}
 			u := float64(hashOf(p.Locator+"/"+p.Surname+"/"+p.Given+"/"+key.Flight+"/upgrade")%100000) / 100000
+			if t.upgradeDraw != nil {
+				u = t.upgradeDraw(p)
+			}
+			below := 0.0
+			if t.hadTheOffer(f, p, pol) {
+				below = before
+			}
 			worth := float64(market.ComfortAt(u, below)) * hours * room
 			if worth < float64(price) {
 				continue
@@ -240,6 +300,7 @@ func (t *Tenant) sellUpgrades(ctx context.Context, f world.Flight, key dcs.Key, 
 			if _, err := t.DCS.UpgradeFor(ctx, key, p.ID, to, dcs.MovePaid); err != nil {
 				break // the cabin has no free seat
 			}
+			seats--
 			t.groundMu.Lock()
 			if t.extras == nil {
 				t.extras, t.extraUnits = map[string]int64{}, map[string]int{}

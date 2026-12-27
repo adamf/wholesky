@@ -43,6 +43,8 @@ import (
 	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
+
+	"math"
 )
 
 // Tenant is one carrier's running system.
@@ -78,6 +80,10 @@ type Tenant struct {
 	brands   func(carrier string) brand.Ladder
 	brandMu  sync.Mutex
 	legBrand map[string]map[string]string
+	// legBooked is, for each leg and each record on it, the days before
+	// the day of departure on which the record was made. The airport
+	// reads it for the offer of a seat in front (cabins.go).
+	legBooked map[string]map[string]int
 	// legEarlier is the earlier flights of the day of each party on a
 	// leg, by the leg and the party's key on the airport's list, as the
 	// name lists read them from the records: a party that does not come
@@ -220,6 +226,13 @@ type Tenant struct {
 	// flights who flew in another cabin for want of a seat, and upSold
 	// the seats in front that were sold at check-in today.
 	cabinPolicy func() CabinPolicy
+	// upgradeDraw, when set, is the place of a passenger among the
+	// travellers in the order of what room is worth to them, from 0 to
+	// 1, in place of the draw from the passenger's record. toCome, when
+	// set, is the bookings that a cabin's forecast still expects on the
+	// day, in place of the carrier's own forecast.
+	upgradeDraw func(p *dcs.Passenger) float64
+	toCome      func(f world.Flight, day time.Time, cabin string) float64
 	cabinMoves  []CabinMove
 	upSold      int
 	// carried is the passengers each of the day's departures left with,
@@ -1371,6 +1384,7 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 	// The brand of each booking on the leg, for what its passengers pay
 	// for at the airport (ground.go, sellExtras).
 	brandOf := map[string]string{}
+	bookedOf := map[string]int{}
 	// The earlier flights of the day of each party that has one, for who
 	// comes to the counter (ground.go, drawn).
 	earlier := map[string][]earlierLeg{}
@@ -1380,6 +1394,10 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 			t.legBrand = map[string]map[string]string{}
 		}
 		t.legBrand[brandKey(f)] = brandOf
+		if t.legBooked == nil {
+			t.legBooked = map[string]map[string]int{}
+		}
+		t.legBooked[brandKey(f)] = bookedOf
 		if t.legEarlier == nil {
 			t.legEarlier = map[string]map[string][]earlierLeg{}
 		}
@@ -1408,6 +1426,9 @@ func (t *Tenant) nameItems(ctx context.Context, f world.Flight, day time.Time) (
 			onLeg, leg = true, sg.Ref
 			if sg.Class != "" {
 				class = sg.Class
+			}
+			if r.RecordLocator != "" && !r.CreatedAt.IsZero() {
+				bookedOf[r.RecordLocator] = max(int(math.Ceil(day.Sub(r.CreatedAt).Hours()/24)), 0)
 			}
 			if sg.Brand != "" && r.RecordLocator != "" {
 				brandOf[r.RecordLocator] = sg.Brand

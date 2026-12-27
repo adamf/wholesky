@@ -131,6 +131,31 @@ func TestLadderPricesFromDistanceAndCloses(t *testing.T) {
 			t.Errorf("the ladder should descend: %s %d after %s %d", fares[i].Class, fares[i].OneWay.Amount, fares[i-1].Class, fares[i-1].OneWay.Amount)
 		}
 	}
+	// The market is inside 1 region. The discount class of the front
+	// cabin is 0.65 of its level: 1.11 x 0.65 = 0.72 of full fare, which
+	// is 2.6 times the lowest regular fare. The 2 classes of the front
+	// cabin with a refund are over full fare Y.
+	at := map[string]int64{}
+	for _, f := range fares {
+		at[f.Class] = f.OneWay.Amount
+	}
+	if d := float64(at["D"]) / float64(at["V"]); d < 2.55 || d > 2.65 {
+		t.Errorf("class D is %.2f times the lowest regular fare inside a region, want 2.6", d)
+	}
+	if at["C"] <= at["Y"] || at["J"] <= at["C"] || at["F"] <= at["J"] || at["D"] >= at["Y"] {
+		t.Errorf("the front cabin inside a region: F %d, J %d, C %d, D %d against full fare %d", at["F"], at["J"], at["C"], at["D"], at["Y"])
+	}
+	for _, c := range []struct {
+		class string
+		long  bool
+		want  float64
+	}{{"D", true, 1.11}, {"D", false, 1.11 * 0.65}, {"C", false, 1.39}, {"J", false, 1.67}, {"F", false, 2.50}, {"Y", false, 1}} {
+		for _, s := range ladder {
+			if s.class == c.class && math.Abs(s.level(c.long)-c.want) > 1e-9 {
+				t.Errorf("class %s, between 2 regions %v: level %.4f, want %.4f", c.class, c.long, s.level(c.long), c.want)
+			}
+		}
+	}
 	if got := strings.Join(Ladder(), ""); got != "FJCDYBMHQKLVSNWET" {
 		t.Errorf("the ladder is %s", got)
 	}

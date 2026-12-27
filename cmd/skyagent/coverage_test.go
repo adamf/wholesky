@@ -178,7 +178,7 @@ func TestTheToolsSayWhatTheCabinsAre(t *testing.T) {
 		"rm":            {"window.cabins", "W premium economy", "upgrades_sold", "upgrade_cents", "moved_down", "act (kind upgrades)", "act (kind oversold)", "up then down, up or stay", "overflow"},
 		"rm_flight":     {"window.cabins", "upgrade_cents", "kind capacity, class the cabin"},
 		"rm_whatif":     {"plan and against", "@C, DEN-ORD@W or 117/ORD@Y", "Each arm has cabins", "upgrade_cents"},
-		"rm_trips":      {"of the main cabin"},
+		"rm_trips":      {"Each trip is of 1 cabin", "each cabin has its own record of the trip", "bid_price is of the main cabin"},
 		"flights":       {"cabins is the configuration", "F8C52W28Y216"},
 		"aircraft":      {"C12Y138", "nearest cabin behind"},
 		"carrier_state": {"moved_up and moved_down", "The cost line downgrades", "under UPG"},

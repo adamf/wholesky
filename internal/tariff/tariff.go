@@ -149,21 +149,28 @@ const fullOverLowest = 3.6
 // docs/business.md has what was read ("Fares by cabin").
 const premiumOverMain = 1.75
 
-// shortFront is the fares of the front cabin of a market inside 1 region
-// over the same fares of a market between 2 regions. The front cabin of
-// a short flight is a wider seat, and of a long flight a bed.
-// docs/business.md has what was read ("Fares by cabin").
-const shortFront = 0.57
+// shortFront is the fare of the discount class of the front cabin on a
+// market inside 1 region, over the same fare on a market between 2
+// regions. The front cabin of a short flight is a wider seat, and of a
+// long flight a bed. At 0.65 the class is 2.6 times the lowest regular
+// fare, which is 2.1 times what a traveller in the main cabin pays on
+// average. docs/business.md has what was read ("Fares by cabin").
+const shortFront = 0.65
+
+// discountFront is the class of the front cabin that shortFront moves:
+// the class of business with an advance purchase and no refund.
+const discountFront = "D"
 
 // level is where a class's fare is on a market, as a share of full fare
-// Y. The classes of first and business are filed lower on a market
-// inside 1 region.
+// Y. The discount class of the front cabin is filed lower on a market
+// inside 1 region. The classes of the front cabin that have a refund
+// keep their level: a fare with a refund in front is over full fare in
+// the main cabin on each market. Until 26 December 2026 each class of
+// the front cabin was lower inside a region, and a traveller who wanted
+// a refund bought class C under full fare Y.
 func (s step) level(longHaul bool) float64 {
-	if !longHaul {
-		switch cabins.Of(s.class) {
-		case cabins.First, cabins.Business:
-			return s.share * shortFront
-		}
+	if !longHaul && s.class == discountFront {
+		return s.share * shortFront
 	}
 	return s.share
 }

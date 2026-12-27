@@ -12,6 +12,7 @@ import (
 
 	"github.com/adamf/jetway/pkg/pnr"
 
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
@@ -22,17 +23,20 @@ import (
 // programme prices the legs from it.
 //
 // One carrier's first 400 flights are sold for 12 busy days. Each
-// passenger of a main cabin is then on 1 whole trip: the leg alone, or
-// 2 legs. Day 13 is sold with the network programme, and each trip over
-// 2 legs was shown a fare that is worth the 2 legs' prices together.
+// passenger of each cabin is then on 1 whole trip of that cabin: the leg
+// alone, or 2 legs. Day 13 is sold with the network programme, which
+// each cabin has for its own trips. Each trip over 2 legs was shown a
+// fare that is worth the prices of the 2 legs in the trip's cabin
+// together.
 func TestTheNetworkProgrammePricesTheLegsFromTheTripsRecords(t *testing.T) {
 	l := learn(t)
-	// The last day of the 12: what each leg's main cabin booked, and
-	// what the trips over the leg booked.
+	// The last day of the 12: what each cabin of each leg booked, and
+	// what the trips of that cabin over the leg booked.
 	onLeg := map[string]int{}
-	local, connecting := 0, 0
+	local, connecting, inFront := 0, 0, 0
 	for _, key := range l.mem.TripKeys("UA") {
 		_, hops, _ := rm.TripHops(key)
+		comp := rm.TripCabin(key)
 		n := 0
 		for _, row := range l.mem.PeekTrip(key).Last() {
 			for _, seats := range row {
@@ -40,30 +44,40 @@ func TestTheNetworkProgrammePricesTheLegsFromTheTripsRecords(t *testing.T) {
 			}
 		}
 		for _, h := range hops {
-			onLeg[rm.FlightKey(h.Number, h.Board)] += n
+			onLeg[comp+" "+rm.FlightKey(h.Number, h.Board)] += n
 		}
 		if len(hops) == 1 {
 			local += n
 		} else {
 			connecting += n
 		}
+		if comp != cabins.Main {
+			inFront += n
+		}
 	}
-	if local == 0 || connecting == 0 || connecting*4 > local {
-		t.Fatalf("the trips' records hold %d passengers on 1 leg and %d on 2", local, connecting)
+	if local == 0 || connecting == 0 || connecting*4 > local || inFront == 0 {
+		t.Fatalf("the trips' records hold %d passengers on 1 leg and %d on 2, and %d in a cabin in front", local, connecting, inFront)
 	}
+	withFront := 0
 	for _, f := range l.m.Flights {
-		cab := l.mem.Peek(rm.Key("UA", f.Number, f.From, "Y"))
-		if cab == nil {
-			continue
+		on := host.Cabins(f, 0)
+		if _, ok := on[cabins.Business]; ok {
+			withFront++
 		}
-		n := 0
-		for _, row := range cab.Last() {
-			for _, seats := range row {
-				n += seats
+		for comp := range on {
+			cab := l.mem.Peek(rm.Key("UA", f.Number, f.From, comp))
+			if cab == nil {
+				continue
 			}
-		}
-		if got := onLeg[rm.FlightKey(f.Number, f.From)]; got != n {
-			t.Errorf("UA%s from %s booked %d in its main cabin, and the whole trips over it hold %d", f.Number, f.From, n, got)
+			n := 0
+			for _, row := range cab.Last() {
+				for _, seats := range row {
+					n += seats
+				}
+			}
+			if got := onLeg[comp+" "+rm.FlightKey(f.Number, f.From)]; got != n {
+				t.Errorf("UA%s from %s booked %d in cabin %s, and the whole trips of that cabin over it hold %d", f.Number, f.From, n, comp, got)
+			}
 		}
 	}
 
@@ -91,9 +105,6 @@ func TestTheNetworkProgrammePricesTheLegsFromTheTripsRecords(t *testing.T) {
 				continue
 			}
 			a, b := r.Segments[0], r.Segments[1]
-			if c := a.Class; c == "F" || c == "J" || c == "C" || c == "D" {
-				continue
-			}
 			// The record was made at some minute of the day that is
 			// lead days before the day of departure.
 			lead := int(math.Ceil(o.Day.Sub(r.CreatedAt).Hours() / 24))
@@ -109,13 +120,25 @@ func TestTheNetworkProgrammePricesTheLegsFromTheTripsRecords(t *testing.T) {
 	if prices == nil || prices.Legs != len(l.m.Flights) || prices.Trips < 400 || prices.Priced < 20 || prices.Bound[0] <= prices.Bound[rm.Frames-1] {
 		t.Fatalf("the programme: %+v", prices)
 	}
+	// Business has its own programme: over the legs that have the
+	// cabin, with the trips of business that have a record.
+	if front := prices.In(cabins.Business); front == nil || front.Legs != withFront || front.Trips < 20 || front == prices {
+		t.Fatalf("the programme of business: %+v, and %d flights have the cabin", front, withFront)
+	}
 	if len(trips) < 500 {
 		t.Fatalf("%d trips over 2 legs were sold", len(trips))
 	}
 	dear := 0
 	for _, tr := range trips {
 		frame := rm.FrameOf(tr.lead)
-		x, y := prices.Bid(tr.a.Number, tr.a.From, frame), prices.Bid(tr.b.Number, tr.b.From, frame)
+		// The prices of the legs are those of the cabin that sells the
+		// trip's class on both legs. A trip that sits in 2 cabins is
+		// sold by each leg's classes, and has no such price.
+		in := prices.In(cabins.For(tr.class, host.Cabins(tr.a, 0)))
+		if cabins.For(tr.class, host.Cabins(tr.a, 0)) != cabins.For(tr.class, host.Cabins(tr.b, 0)) {
+			continue
+		}
+		x, y := in.Bid(tr.a.Number, tr.a.From, frame), in.Bid(tr.b.Number, tr.b.From, frame)
 		shown := float64(TripFares(l.tf, "UA", tr.a, tr.b)[tr.class])
 		if shown < x+y {
 			t.Errorf("UA%s and UA%s in %s, %d days out: shown %.0f cents, and the 2 legs' prices are %.0f and %.0f", tr.a.Number, tr.b.Number, tr.class, tr.lead, shown, x, y)

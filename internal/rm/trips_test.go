@@ -28,6 +28,97 @@ func TestATripIsNamedByItsLegs(t *testing.T) {
 	if carrierOf(two) != "UA" || carrierOf(Key("B6", "0117", "JFK", "Y")) != "B6" {
 		t.Error("the carrier of a key is what leads it")
 	}
+	// A trip of the main cabin has the key that it had. A trip of
+	// another cabin has the cabin after its legs.
+	if got := TripKeyIn("UA", "Y", Hop{"0117", "ORD"}, Hop{"455", "DEN"}); got != two || TripKeyIn("UA", "", Hop{"0117", "ORD"}) != one {
+		t.Errorf("the key of a trip of the main cabin is %q, want %q", got, two)
+	}
+	front := TripKeyIn("UA", "C", Hop{"0117", "ORD"}, Hop{"455", "DEN"})
+	if front != "UA|117/ORD>455/DEN@C" || TripCabin(front) != "C" || TripCabin(two) != "Y" || TripCabin(one) != "Y" {
+		t.Errorf("the key of a trip in business is %q, of cabin %q; the main cabin's trips are of %q and %q", front, TripCabin(front), TripCabin(two), TripCabin(one))
+	}
+	carrier, hops, ok = TripHops(front)
+	if !ok || carrier != "UA" || !reflect.DeepEqual(hops, []Hop{{"117", "ORD"}, {"455", "DEN"}}) || carrierOf(front) != "UA" {
+		t.Errorf("%q reads back as %s %v, %v", front, carrier, hops, ok)
+	}
+}
+
+// The network programme of a cabin in front. The 2 legs of the test
+// below have a business cabin that may take 10 bookings on each. In
+// business the trip over leg A alone draws 6 a departure at 2,000
+// dollars, the trip over leg B alone 8 at 1,500, and the trip over both 5
+// at 3,000. The best is 6 locals on A, 6 on B and 4 through, which earns
+// 33,000 dollars, and a seat of business on either leg is worth 1,500
+// dollars. The main cabin has the trips of the test below: its legs are
+// priced at 150 dollars, with the business trips and with none. The
+// programme of premium economy has no trip, and no price.
+func TestTheNetworkProgrammeOfACabinInFront(t *testing.T) {
+	m := New()
+	m.Departures = 1e7
+	a, b := Hop{"0001", "AAA"}, Hop{"0002", "HUB"}
+	sold := func(c *Cabin, class string, n, seats int) {
+		for i := 0; i < n; i++ {
+			l := c.Begin()
+			l.Expose(0, class, 1)
+			l.Sale(0, class, class, seats, float64(seats))
+			c.Record(l)
+		}
+	}
+	sold(m.Trip(TripKey("XX", a), []string{"Y"}), "Y", Warm, 60)
+	sold(m.Trip(TripKey("XX", b), []string{"Y"}), "Y", Warm, 80)
+	sold(m.Trip(TripKey("XX", a, b), []string{"Y"}), "Y", Warm, 50)
+	sold(m.Trip(TripKeyIn("XX", "C", a), []string{"J"}), "J", Warm, 6)
+	sold(m.Trip(TripKeyIn("XX", "C", b), []string{"J"}), "J", Warm, 8)
+	sold(m.Trip(TripKeyIn("XX", "C", a, b), []string{"J"}), "J", Warm, 5)
+	legs := func(limit int) []NetLeg {
+		return []NetLeg{{Number: "0001", Board: "AAA", Off: "HUB", Limit: limit}, {Number: "0002", Board: "HUB", Off: "BBB", Limit: limit}}
+	}
+	fares := func(class string, both, first, second float64) Programme {
+		return Programme{Fares: func(over []NetLeg) map[string]float64 {
+			switch {
+			case len(over) == 2:
+				return map[string]float64{class: both}
+			case over[0].Number == "0001":
+				return map[string]float64{class: first}
+			}
+			return map[string]float64{class: second}
+		}}
+	}
+	near := func(got, want float64) bool { return math.Abs(got-want) <= 0.01+want*1e-6 }
+	main := m.Prices("XX", legs(100), fares("Y", 30000, 20000, 15000))
+	if main == nil || main.Trips != 3 || !near(main.Bid("0001", "AAA", 0), 15000) || !near(main.Bid("0002", "HUB", 0), 15000) || !near(main.Bound[0], 3300000) {
+		t.Fatalf("the main cabin's programme: %+v", main)
+	}
+	front := m.PricesIn("XX", "C", legs(10), fares("J", 300000, 200000, 150000))
+	if front == nil || front.Legs != 2 || front.Trips != 3 || front.Priced != 2 {
+		t.Fatalf("the programme of business: %+v; want 2 legs, 3 trips and 2 legs with a price", front)
+	}
+	if x, y := front.Bid("0001", "AAA", 0), front.Bid("0002", "HUB", 0); !near(x, 150000) || !near(y, 150000) || !near(front.Bound[0], 3300000) {
+		t.Errorf("a seat of business is priced at %.2f and %.2f cents, and the programme earns %.2f; want 150000, 150000 and 3300000", x, y, front.Bound[0])
+	}
+	if m.PricesIn("XX", "W", legs(10), fares("W", 1, 1, 1)) != nil {
+		t.Error("the programme of premium economy has prices, and no trip of that cabin has a record")
+	}
+	// The prices of a carrier's legs with those of its cabins in front.
+	all := main.With("C", front).With("W", nil).With("Y", front)
+	if all != main || all.In("Y") != main || all.In("") != main || all.In("C") != front || all.In("W") != nil || !reflect.DeepEqual(all.Cabins(), []string{"C"}) {
+		t.Errorf("the prices by cabin: main %v, business %v, premium economy %v, cabins %v", all.In("Y") == main, all.In("C") == front, all.In("W"), all.Cabins())
+	}
+	if got := all.In("C").Bid("0001", "AAA", 0); !near(got, 150000) {
+		t.Errorf("the price of a seat of business on leg 1 is %.2f, want 150000", got)
+	}
+	if got := all.In("W").Bid("0001", "AAA", 0); got != 0 {
+		t.Errorf("a cabin with no programme has a price of %.2f", got)
+	}
+	// With no programme of the main cabin, the prices of business stand
+	// alone, and the main cabin's legs have no price.
+	alone := (*Prices)(nil).With("C", front)
+	if alone == nil || alone.Legs != 0 || alone.In("C") != front || alone.Bid("0001", "AAA", 0) != 0 {
+		t.Errorf("the prices of business alone: %+v", alone)
+	}
+	if (*Prices)(nil).With("C", nil) != nil || len((*Prices)(nil).Cabins()) != 0 {
+		t.Error("no prices with no prices are some prices")
+	}
 }
 
 // departures adds n departures to a record of 1 class, each with seats

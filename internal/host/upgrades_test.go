@@ -1,0 +1,225 @@
+package host
+
+import (
+	"context"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/jetway/pkg/fare"
+	"github.com/adamf/jetway/pkg/pnl"
+
+	"github.com/adamf/wholesky/internal/brand"
+	"github.com/adamf/wholesky/internal/extras"
+	"github.com/adamf/wholesky/internal/loyalty"
+	"github.com/adamf/wholesky/internal/rm"
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// The seats in front that a carrier sells when check-in closes. The
+// aircraft has 4 seats in business and 8 in the main cabin, and the
+// flight is 150 minutes. FRNT is booked in business. The lowest fare of
+// the main cabin is 200.00 and of business 520.00, so a seat in front is
+// 0.5 x 320.00 = 160.00, before the day and at check-in. A seat in front
+// adds the room of half a main cabin seat for 2.5 hours: it is worth
+// 1.25 hours of room.
+//
+// 6 passengers of the main cabin have checked in, in this order. Each
+// has a place among the travellers in the order of what an hour of room
+// is worth, and the mean worth is 35.00.
+//
+//   - EARL booked 30 days out and had the offer before the day at
+//     160.00. EARL did not take it, so an hour is worth less than 128.00
+//     to EARL: at the place 0.99 among those travellers it is worth
+//     116.79, and the seat 145.99. No.
+//   - LATE booked 1 day out, after the day of the offer, at the place
+//     0.98: an hour is worth 136.92 and the seat 171.15. Yes.
+//   - LATF booked 1 day out at the place 0.97: 122.72 and 153.40. No.
+//   - LATG booked on the day at the place 0.99: 161.18 and 201.47. Yes.
+//   - BASC booked 1 day out at the place 0.99, in the basic brand, which
+//     has no offer. No.
+//   - GOLD is a Gold member who booked 30 days out at the place 0.5.
+//     The seat is not worth its price to GOLD.
+//
+// The carrier sells 2 seats for 320.00, and GOLD then has the last free
+// seat of business for standing.
+func TestTheSeatsSoldAtCheckIn(t *testing.T) {
+	ctx := context.Background()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	f := world.Flight{Carrier: "UA", Number: "0100", From: "XAA", To: "XBB", DepMin: 600, ArrMin: 750, BlockMin: 150}
+	key := flightKey(f, day)
+	usd := func(c int64) fare.Money { return fare.Money{Amount: c, Currency: "USD"} }
+	mk := func(class string, cents int64) fare.Fare {
+		return fare.Fare{Carrier: "UA", Origin: "XAA", Destination: "XBB", Class: class, Basis: class + "OW", OneWay: usd(cents), Directional: true}
+	}
+	filed := &fare.Filing{Filed: []fare.Fare{mk("J", 120000), mk("D", 52000), mk("Y", 72000), mk("V", 20000)}}
+	places := map[string]float64{"EARL": 0.99, "LATE": 0.98, "LATF": 0.97, "LATG": 0.99, "BASC": 0.99, "GOLD": 0.5, "FRNT": 0.5}
+	run := func(offer rm.Upgrades, expected float64) (*Tenant, map[string]string) {
+		st := dcs.NewStation("UA")
+		st.Fleet = &dcs.FleetData{DefaultType: "SMALL", Types: map[string]*dcs.AircraftType{"SMALL": {
+			Code: "SMALL", DOW: 1000, MZFW: 5000, MTOW: 6000, MLW: 5500, RefArm: 5, C: 100, K: 50, LEMAC: 4, MAC: 2, FwdMAC: 10, AftMAC: 90, FuelArm: 5,
+			Cabin: dcs.CabinLayout{Sections: []dcs.Section{
+				{Compartment: "C", FromRow: 1, ToRow: 2, Letters: "AC"},
+				{Compartment: "Y", FromRow: 3, ToRow: 6, Letters: "AC"},
+			}},
+			Compartments: []dcs.Compartment{{Name: "1", Max: 500, Arm: 4}},
+			Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 6, Arm: 5}},
+		}}}
+		st.Equipment = func(dcs.Key) (dcs.Equipment, bool) { return dcs.Equipment{Type: "SMALL", Dest: "XBB"}, true }
+		tn := &Tenant{Carrier: world.Carrier{Designator: "UA"}, DCS: st, loyal: true, brands: brand.Default, tariff: filed,
+			legBrand:    map[string]map[string]string{brandKey(f): {"BBB005": "BASIC", "GGG006": "MAIN", "EEE001": "MAIN", "LLL002": "MAIN", "LLL003": "MAIN", "LLL004": "MAIN"}},
+			legBooked:   map[string]map[string]int{brandKey(f): {"EEE001": 30, "LLL002": 1, "LLL003": 1, "LLL004": 0, "BBB005": 1, "GGG006": 30}},
+			upgradeDraw: func(p *dcs.Passenger) float64 { return places[p.Surname] },
+			toCome:      func(world.Flight, time.Time, string) float64 { return expected },
+		}
+		tn.SetCabinPolicy(func() CabinPolicy { return CabinPolicy{Up: true, Down: true, Upgrades: offer} })
+		m, err := pnl.Parse(strings.Join([]string{
+			"PNL", "UA0100/26NOV XAA PART1", "-XBB001C",
+			"1FRNT/FAYMS .L/FFF000",
+			"-XBB006Y",
+			"1EARL/EDMR .L/EEE001",
+			"1LATE/LEOMR .L/LLL002",
+			"1LATF/LIVMS .L/LLL003",
+			"1LATG/LENMR .L/LLL004",
+			"1BASC/BEAMS .L/BBB005",
+			"1GOLD/GUSMR .L/GGG006 .R/FQTV UA " + numberOf(t, loyalty.Gold),
+			"ENDPNL",
+		}, "\n"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := st.ApplyNameList(ctx, m); err != nil {
+			t.Fatal(err)
+		}
+		for _, loc := range []string{"FFF000", "EEE001", "LLL002", "LLL003", "LLL004", "BBB005", "GGG006"} {
+			if _, err := st.Accept(ctx, key, dcs.AcceptRequest{Locator: loc}); err != nil {
+				t.Fatalf("%s: %v", loc, err)
+			}
+		}
+		if _, _, err := st.CloseCheckIn(ctx, key); err != nil {
+			t.Fatal(err)
+		}
+		tn.frontSeats(ctx, f, day, key)
+		fl, err := st.Flight(key)
+		if err != nil {
+			t.Fatal(err)
+		}
+		how := map[string]string{}
+		for _, p := range fl.Passengers {
+			how[p.Surname] = p.Compartment + "/" + string(p.Moved)
+		}
+		return tn, how
+	}
+	check := func(name string, tn *Tenant, how map[string]string, sold int, cents int64, given int, want map[string]string) {
+		t.Helper()
+		money, units := tn.Extras()
+		if tn.UpgradesSold() != sold || units[extras.Upgrade] != sold || money[extras.Upgrade] != cents {
+			t.Errorf("%s: %d seats sold, %d in the extras for %d cents; want %d for %d", name, tn.UpgradesSold(), units[extras.Upgrade], money[extras.Upgrade], sold, cents)
+		}
+		got := 0
+		for _, n := range tn.Upgrades() {
+			got += n
+		}
+		if got != given {
+			t.Errorf("%s: %d seats given to members, want %d", name, got, given)
+		}
+		for who, where := range want {
+			if how[who] != where {
+				t.Errorf("%s: %s is in %q (the cabin and the cause of the move), want %q", name, who, how[who], where)
+			}
+		}
+	}
+	// The default offer: the seat at 1 price before the day and at
+	// check-in, and the passenger who pays before the member.
+	tn, how := run(rm.DefaultUpgrades(), 0)
+	check("the default offer", tn, how, 2, 32000, 1, map[string]string{"FRNT": "C/", "EARL": "Y/", "LATE": "C/paid", "LATF": "Y/", "LATG": "C/paid", "BASC": "Y/", "GOLD": "C/standing"})
+	// The forecast of business still expects 2 bookings today: 3 free
+	// seats less 2 is 1 seat to sell. LATE has it. The member then has a
+	// seat that the forecast kept, because no booking comes after
+	// check-in closes.
+	tn, how = run(rm.DefaultUpgrades(), 2)
+	check("2 bookings still expected", tn, how, 1, 16000, 1, map[string]string{"LATE": "C/paid", "LATG": "Y/", "GOLD": "C/standing"})
+	// The forecast expects 1.2 bookings: 2 seats are kept, as for 2.
+	tn, how = run(rm.DefaultUpgrades(), 1.2)
+	check("1.2 bookings still expected", tn, how, 1, 16000, 1, map[string]string{"LATE": "C/paid", "LATG": "Y/"})
+	// The carrier keeps 3 seats out of the offer: none is sold.
+	tn, how = run(rm.Upgrades{Price: 0.5, Days: 2, CheckIn: 0.5, Keep: 3, First: rm.PaidFirst}, 0)
+	check("3 seats kept", tn, how, 0, 0, 1, map[string]string{"LATE": "Y/", "LATG": "Y/", "GOLD": "C/standing"})
+	// At 0.3 of the difference the seat is 96.00 at check-in. It is worth
+	// that to EARL (145.99), to LATE and to LATF (153.40). They have the
+	// 3 free seats in the order of check-in, and the member has none.
+	tn, how = run(rm.Upgrades{Price: 0.5, Days: 2, CheckIn: 0.3, First: rm.PaidFirst}, 0)
+	check("0.3 at check-in", tn, how, 3, 28800, 0, map[string]string{"EARL": "C/paid", "LATE": "C/paid", "LATF": "C/paid", "LATG": "Y/", "GOLD": "Y/"})
+	// The member first: GOLD has a seat, and LATE and LATG buy the 2
+	// that are left.
+	tn, how = run(rm.Upgrades{Price: 0.5, Days: 2, CheckIn: 0.5, First: rm.StandingFirst}, 0)
+	check("the member first", tn, how, 2, 32000, 1, map[string]string{"GOLD": "C/standing", "LATE": "C/paid", "LATG": "C/paid"})
+	// The member first at 0.3: GOLD, then EARL and LATE. LATF has no
+	// seat.
+	tn, how = run(rm.Upgrades{Price: 0.5, Days: 2, CheckIn: 0.3, First: rm.StandingFirst}, 0)
+	check("the member first at 0.3", tn, how, 2, 19200, 1, map[string]string{"GOLD": "C/standing", "EARL": "C/paid", "LATE": "C/paid", "LATF": "Y/"})
+	// No price at check-in: nothing is sold, and the member has a seat.
+	tn, how = run(rm.Upgrades{Price: 0.5, Days: 2, First: rm.PaidFirst}, 0)
+	check("no offer at check-in", tn, how, 0, 0, 1, map[string]string{"LATE": "Y/", "GOLD": "C/standing"})
+	// No offer before the day, and 160.00 at check-in: EARL had no offer,
+	// so EARL's place is among each of the travellers: 161.18 an hour and
+	// 201.47 for the seat. EARL, LATE and LATG have the 3 seats.
+	tn, how = run(rm.Upgrades{CheckIn: 0.5, First: rm.PaidFirst}, 0)
+	check("no offer before the day", tn, how, 3, 48000, 0, map[string]string{"EARL": "C/paid", "LATE": "C/paid", "LATF": "Y/", "LATG": "C/paid", "GOLD": "Y/"})
+}
+
+// A passenger who flew in another cabin than the booked one for want of
+// a seat is in the carrier's list of the day, and a passenger who bought
+// the seat or has it for standing is not.
+func TestThePassengersMovedForWantOfASeat(t *testing.T) {
+	leg := world.Flight{Carrier: "UA", Number: "0100", From: "XAA", To: "XBB"}
+	fl := &dcs.Flight{Passengers: []*dcs.Passenger{
+		{ID: 1, Class: "K", Compartment: "W", UpgradedFrom: "Y", Moved: dcs.MoveOversold, Status: dcs.StatusBoarded},
+		{ID: 2, Class: "J", Compartment: "Y", DowngradedFrom: "C", Moved: dcs.MoveEquipment, Status: dcs.StatusBoarded},
+		{ID: 3, Class: "K", Compartment: "C", UpgradedFrom: "Y", Moved: dcs.MovePaid, Status: dcs.StatusBoarded},
+		{ID: 4, Class: "K", Compartment: "C", UpgradedFrom: "Y", Moved: dcs.MoveStanding, Status: dcs.StatusBoarded},
+		{ID: 5, Class: "J", Compartment: "Y", DowngradedFrom: "C", Moved: dcs.MoveOversold, Status: dcs.StatusNoShow},
+		{ID: 6, Class: "K", Compartment: "Y", Status: dcs.StatusBoarded},
+	}}
+	tn := &Tenant{Carrier: world.Carrier{Designator: "UA"}}
+	tn.noteMoved(leg, fl)
+	got := tn.CabinMoves()
+	if len(got) != 2 || got[0].Down() || got[0].From != "Y" || got[0].To != "W" || got[0].Cause != dcs.MoveOversold || got[0].Class != "K" ||
+		!got[1].Down() || got[1].From != "C" || got[1].To != "Y" || got[1].Cause != dcs.MoveEquipment {
+		t.Errorf("the moves of the day are %+v; want 1 up from Y to W and 1 down from C to Y", got)
+	}
+	// The order of the cabins for a passenger with no seat, by the
+	// carrier's policy.
+	p := &dcs.Passenger{Compartment: "W"}
+	for _, c := range []struct {
+		up, down bool
+		want     string
+	}{{true, true, "C F Y"}, {true, false, "C F"}, {false, false, ""}, {false, true, "Y"}} {
+		tn.SetCabinPolicy(func() CabinPolicy { return CabinPolicy{Up: c.up, Down: c.down} })
+		if got := strings.Join(tn.otherCabins(nil, p), " "); got != c.want {
+			t.Errorf("up %v, down %v: a passenger of premium economy is tried in %q, want %q", c.up, c.down, got, c.want)
+		}
+	}
+	tn.SetCabinPolicy(nil)
+	if got := strings.Join(tn.otherCabins(nil, p), " "); got != "C F Y" {
+		t.Errorf("with no policy a passenger of premium economy is tried in %q, want C F Y", got)
+	}
+	// A wide-body gives no seat for standing, and an aircraft with 2
+	// cabins gives the cabin in front.
+	if got := standingCabin("789", []string{"C", "W", "Y"}); got != "" {
+		t.Errorf("a member moves into %q on a 787-9, want no cabin", got)
+	}
+	if got := standingCabin("320", []string{"C", "Y"}); got != "C" {
+		t.Errorf("a member moves into %q on an A320, want C", got)
+	}
+	if got := standingCabin("AT7", []string{"Y"}); got != "" {
+		t.Errorf("a member moves into %q on an aircraft with 1 cabin", got)
+	}
+	if low := lowestOf(map[string]int64{"J": 120000, "D": 52000, "Y": 72000, "V": 20000, "N": 0}, "C"); low != 52000 {
+		t.Errorf("the lowest fare of business is %d, want 52000", low)
+	}
+	if low := lowestOf(map[string]int64{"Y": 72000, "V": 20000, "N": 0}, "Y"); low != 20000 {
+		t.Errorf("the lowest fare of the main cabin is %d, want 20000: a class with no fare is no fare", low)
+	}
+}

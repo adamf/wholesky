@@ -230,7 +230,9 @@ func TestAServiceIsProjectedOrderedAndFlown(t *testing.T) {
 	}
 	out, back := 0, 0
 	for _, f := range added {
-		if f.Equipment != "320" || f.Seats != 180 || f.KM != s.tariff.Distance(from, to) {
+		// The flights of the order have the seats of the projection: those
+		// of the cabins that the carrier fits to an A320.
+		if f.Equipment != "320" || f.Seats != cabins.Total(code, "320", 180) || f.Seats*6 != proj.Seats || f.KM != s.tariff.Distance(from, to) {
 			t.Errorf("flight %+v", f)
 		}
 		if f.From == from && f.To == to {

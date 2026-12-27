@@ -94,11 +94,15 @@ const (
 
 // DefaultUpgrades is the offer of a carrier that sets none: the seat for
 // half of the difference of the 2 lowest fares, 2 days before departure,
-// and for 0.3 of it at check-in, with the passenger who pays before the
-// member. The 2 prices are the world's own. docs/business.md has the
-// pages for the day and for the order ("Upgrades").
+// and for the same price at check-in, with the passenger who pays before
+// the member. The price is the world's own. At 1 price a passenger who
+// had the offer before the day does not take it at check-in, so the
+// seats sold at check-in are those of the passengers who booked after
+// the day of the offer. That is few seats, as at an airline: of American
+// Airlines' upgrades in 2019, 5.6 in 100 were paid for on the day of
+// departure. docs/business.md has the pages ("Upgrades").
 func DefaultUpgrades() Upgrades {
-	return Upgrades{Price: 0.5, Days: 2, CheckIn: 0.3, First: PaidFirst}
+	return Upgrades{Price: 0.5, Days: 2, CheckIn: 0.5, First: PaidFirst}
 }
 
 // NoUpgrades is the policy of a carrier that sells no seat in front to a

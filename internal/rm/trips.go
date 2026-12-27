@@ -6,6 +6,8 @@ import (
 	"time"
 
 	"github.com/adamf/jetway/pkg/inventory"
+
+	"github.com/adamf/wholesky/internal/cabins"
 )
 
 // The record of whole trips, and the network programme that reads it.
@@ -49,8 +51,33 @@ func TripKey(carrier string, hops ...Hop) string {
 	return carrier + "|" + strings.Join(parts, ">")
 }
 
+// cabinMark is between a trip's legs and its cabin in the key of a trip
+// that is not of the main cabin.
+const cabinMark = "@"
+
+// TripKeyIn names the record of a whole trip in 1 cabin: the carrier,
+// the trip's legs in order and the cabin. A trip of the main cabin has
+// the key that TripKey gives, so the records that a carrier had keep
+// their names.
+func TripKeyIn(carrier, cabin string, hops ...Hop) string {
+	key := TripKey(carrier, hops...)
+	if cabin == "" || cabin == cabins.Main {
+		return key
+	}
+	return key + cabinMark + cabin
+}
+
+// TripCabin is the cabin of the trip that a key names.
+func TripCabin(key string) string {
+	if _, cabin, ok := strings.Cut(key, cabinMark); ok && cabin != "" {
+		return cabin
+	}
+	return cabins.Main
+}
+
 // TripHops is the carrier and the legs that a trip's key names.
 func TripHops(key string) (carrier string, hops []Hop, ok bool) {
+	key, _, _ = strings.Cut(key, cabinMark)
 	carrier, rest, ok := strings.Cut(key, "|")
 	if !ok || rest == "" {
 		return "", nil, false
@@ -147,7 +174,8 @@ func (m *Memory) Trips() int {
 // NetLeg is a leg as the network programme has it.
 type NetLeg struct {
 	Number, Board, Off string
-	// Limit is the bookings the leg's main cabin may take.
+	// Limit is the bookings that the leg's cabin may take: the main
+	// cabin's, or those of the cabin that the programme is run for.
 	Limit int
 }
 
@@ -171,6 +199,49 @@ type Prices struct {
 	// cents: the value of its dual at the prices.
 	Bound [Frames]float64
 	Took  time.Duration
+	// front is the prices of the legs' cabins in front, by cabin: each
+	// cabin has its own programme, over the trips of that cabin (In).
+	front map[string]*Prices
+}
+
+// In is the prices of 1 cabin of the legs: the prices themselves for
+// the main cabin, and nil for a cabin whose trips have no forecast.
+func (p *Prices) In(cabin string) *Prices {
+	if p == nil || cabin == "" || cabin == cabins.Main {
+		return p
+	}
+	return p.front[cabin]
+}
+
+// With is the prices with the prices of 1 cabin in front beside them.
+// The prices of the main cabin can be nil: the answer then has the
+// prices of the cabins in front alone, and its own legs have no price.
+func (p *Prices) With(cabin string, of *Prices) *Prices {
+	if of == nil || cabin == "" || cabin == cabins.Main {
+		return p
+	}
+	if p == nil {
+		p = &Prices{bid: map[string]*[Frames]float64{}}
+	}
+	if p.front == nil {
+		p.front = map[string]*Prices{}
+	}
+	p.front[cabin] = of
+	return p
+}
+
+// Cabins is the cabins in front that have prices, from the front.
+func (p *Prices) Cabins() []string {
+	var out []string
+	if p == nil {
+		return out
+	}
+	for _, c := range cabins.Order() {
+		if p.front[c] != nil {
+			out = append(out, c)
+		}
+	}
+	return out
 }
 
 // Bid is the price of a seat on a leg in a time frame, in cents: 0 for
@@ -266,15 +337,26 @@ type Programme struct {
 	Influence func(leg NetLeg) inventory.Influence
 }
 
-// Prices runs the network programme for a carrier's legs: the price of
-// each leg's next seat at each time frame of the booking window. It
-// reads the record of each whole trip over the legs that has flown long
-// enough to forecast (Warm departures), and each leg's own record for
-// the bookings expected before a frame. It answers nil when no trip has
-// a forecast.
+// Prices runs the network programme for the main cabin of a carrier's
+// legs: the price of each leg's next seat at each time frame of the
+// booking window. It reads the record of each whole trip over the legs
+// that has flown long enough to forecast (Warm departures), and each
+// leg's own record for the bookings expected before a frame. It answers
+// nil when no trip has a forecast.
 func (m *Memory) Prices(carrier string, legs []NetLeg, pr Programme) *Prices {
+	return m.PricesIn(carrier, cabins.Main, legs, pr)
+}
+
+// PricesIn is Prices for 1 cabin of the legs: the programme over the
+// records of the whole trips in that cabin, with each leg's room in that
+// cabin. The cabins of an aircraft share no seat, so each cabin has a
+// programme of its own.
+func (m *Memory) PricesIn(carrier, cabin string, legs []NetLeg, pr Programme) *Prices {
 	if m == nil || pr.Fares == nil || len(legs) == 0 {
 		return nil
+	}
+	if cabin == "" {
+		cabin = cabins.Main
 	}
 	started := time.Now()
 	carrier = strings.ToUpper(carrier)
@@ -288,7 +370,7 @@ func (m *Memory) Prices(carrier string, legs []NetLeg, pr Programme) *Prices {
 	for i, l := range legs {
 		booked := 0.0
 		var curve [][]float64
-		if cab := m.Peek(Key(carrier, l.Number, l.Board, "Y")); cab != nil && cab.Learned() {
+		if cab := m.Peek(Key(carrier, l.Number, l.Board, cabin)); cab != nil && cab.Learned() {
 			curve = cab.Curve()
 		}
 		for g := 0; g < Frames; g++ {
@@ -307,6 +389,9 @@ func (m *Memory) Prices(carrier string, legs []NetLeg, pr Programme) *Prices {
 	var products []product
 	trips := 0
 	for _, key := range m.tripKeys(carrier) {
+		if TripCabin(key) != cabin {
+			continue
+		}
 		_, hops, ok := TripHops(key)
 		rec := m.PeekTrip(key)
 		if !ok || rec == nil || !rec.Learned() {

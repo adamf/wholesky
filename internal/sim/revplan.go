@@ -406,11 +406,14 @@ func revRules(plan *rm.Plan) []RevRule {
 // RevTrip is one whole trip on the desk: a trip over 1 leg or over 2.
 type RevTrip struct {
 	// Trip names the legs, and From, Via and To the airports. Via is
-	// empty for a trip over 1 leg.
-	Trip string `json:"trip"`
-	From string `json:"from"`
-	Via  string `json:"via,omitempty"`
-	To   string `json:"to"`
+	// empty for a trip over 1 leg. Cabin is the cabin of the trip: F, C,
+	// W or Y. Each cabin has its own record of the trip and its own
+	// network programme.
+	Trip  string `json:"trip"`
+	Cabin string `json:"cabin"`
+	From  string `json:"from"`
+	Via   string `json:"via,omitempty"`
+	To    string `json:"to"`
 	// Kind is local for a trip over the leg asked about alone, onward
 	// for a trip that goes on from it, and inbound for a trip that came
 	// in on another flight. A market's trips are nonstop or connecting.
@@ -534,7 +537,7 @@ func (w seatWorld) RMTrips(carrier, flight, board, from, to string) (any, error)
 			continue
 		}
 		first, last := legs[0], legs[len(legs)-1]
-		t := RevTrip{From: first.From, To: last.To, Booked: -1}
+		t := RevTrip{From: first.From, To: last.To, Booked: -1, Cabin: rm.TripCabin(key)}
 		other := -1 // the leg of the trip that is not the one asked about
 		switch {
 		case leg != nil:
@@ -603,7 +606,9 @@ func (w seatWorld) RMTrips(carrier, flight, board, from, to string) (any, error)
 		day, _ := fc.ToCome(rm.Frames - 1)
 		t.ToCome = day * left(first)
 		if other >= 0 && t.Worth > 0 {
-			t.Net = t.Worth - int64(math.Round(prices.Bid(legs[other].Number, legs[other].From, rm.Frames-1)))
+			// The price of the seat on the other leg is that of the
+			// trip's own cabin.
+			t.Net = t.Worth - int64(math.Round(prices.In(t.Cabin).Bid(legs[other].Number, legs[other].From, rm.Frames-1)))
 		}
 		if len(legs) == 1 {
 			out.Local += t.Record
@@ -622,7 +627,10 @@ func (w seatWorld) RMTrips(carrier, flight, board, from, to string) (any, error)
 		if a.Record != b.Record {
 			return a.Record > b.Record
 		}
-		return a.Trip < b.Trip
+		if a.Trip != b.Trip {
+			return a.Trip < b.Trip
+		}
+		return cabins.Higher(a.Cabin, b.Cabin)
 	})
 	out.Of = len(out.Trips)
 	if len(out.Trips) > 80 {
