@@ -82,6 +82,7 @@ system must handle.
 | `oversold` (`status`) | The carrier says what its airports do with a passenger whose cabin has no seat: `up then down`, `up` or `stay`. A passenger who is moved down is owed a part of the fare, which is the cost line `downgrades`. See [business.md](business.md#an-oversold-cabin). |
 | `brand` (`unit`, `step`, `class` for the cabin, or `status` `clear`) | The carrier sets the step of 1 brand of the ladder that it sells a cabin as. The fares of each class in that brand change in the pricing of every distribution system on every machine. [business.md](business.md) describes the brands. |
 | `fares` multiplier, optionally a market (`from`, `to`) | From now on, the multiplier scales every fare that the carrier files, in the pricing of every distribution system on every machine. With a market, it scales only the fares of that market, in both directions. The other carriers' desks see the change at the next filing. |
+| `fuelfares` (`count`, or `status` `off`, or `status` `clear`) | The carrier sets the share of the change in the cost of fuel that its prices carry. The count is the per cent, from 1 to 200, and 100 is the autopilot's rule. `off` carries none of it, and `clear` goes back to the rule. The world compares what the carrier pays for a gallon over 60 days, with its hedges, with the $2.12 of the months that the fares are of, in whole steps of 15 cents. Each fare of a flight has the amount, the same for each class. A ticket that is sold keeps its price. The answer says the policy as it is now. [business.md](business.md#the-fuel-part-of-a-fare) has the rule and its sources. |
 | `hedge` (`policy`, `count`, `minutes`) | The carrier fixes the price of a share of its fuel. The policy is `swap`, `cap` or `collar`. The count is the per cent of the fuel, and the minutes are the days that the hedge runs. |
 | `channel` (`choice`, `unit`, `count`) | The carrier changes how it sells. The choice is the lever: `leave` or `join` a channel, `surcharge` it by `count` cents, pay it an `override` of `count` hundredths of a percent, `webonly`, `directfirst`, `fullcontent` or `connect` with `count` 1 or 0. The unit is the channel: `ota`, `tmc` or `agency`. [business.md](business.md) describes each lever. |
 | `grow` (`from`, `to`, `policy`, `count`; `days`) | The carrier orders a new service: `count` daily round trips on the aircraft type that `policy` names. With `days` the service flies on those days of the week only, as the digits 1 for Monday to 7 for Sunday: `13457` is each day but Tuesday and Saturday. No flight of the service is planned in the hours of an airport's night rule, and an order that the rules leave no room for is refused with the count of round trips that fit. `GET /carrier/<code>/schedule` has the carrier's flights by the day of the week. The lessors' deposits and the price of any slots leave the carrier's cash at once. A world on one machine starts again at the end of the day on which the service comes due, and flies it from then. A world on several machines flies it from its next start. |
@@ -1478,7 +1479,7 @@ GET  /carrier/{XX}/crew                  the roster, the agreements, the pilots 
 GET  /carrier/{XX}/crew/{id}             one crew member's record
 GET  /carrier/{XX}/aircraft              each aircraft and where it is (fleet), the aircraft with legs that they cannot reach (out_of_place, stranded), the ferries, the aircraft that the day leaves where their lines do not begin (morning), each aircraft's check (days_since_check, days_left, checked, check_tonight, overdue), the checks that are due (checks), the maintenance stations (stations), and the defects that the aircraft found in service (defects: each open defect with the day by which it is closed and the legs of today that its limit stops, the defects that the day closed with their cost, the policy and the equipment list)
 GET  /carrier/{XX}/flow                  the flow desk: the carrier's flights in each program of the command centre of the United States, with their times, the exchange that the desk's rule finds for each, and the choice of a route
-GET  /carrier/{XX}/economy               fuel prices, hedges, the fleet, the lessors' offers
+GET  /carrier/{XX}/economy               fuel prices, hedges, the fuel part of the carrier's prices, the fleet, the lessors' offers
 GET  /carrier/{XX}/turn?flight=&board=   the turnaround before a departure, task by task
 GET  /carrier/{XX}/finance               cash, each closed day, the trend, the orders
 GET  /carrier/{XX}/growth?from=&to=&type=&daily=   what a new service would do
@@ -1488,7 +1489,7 @@ GET  /carrier/{XX}/rm/flight?flight=&board=   one departure, class by class and 
 POST /carrier/{XX}/rm/whatif             {"protect", "overbook", "floor", a scope, "days"}: a strategy tried, no seat needed. Or {"clear": true, a scope, "days"}: the scope tried with no strategy of its own. Or {"plan", "against", "days"}: a whole plan tried. "learn": the days that each arm learns from first
 GET  /carrier/{XX}/rm/trips?flight=&board=    the whole trips of a flight's passengers: the leg alone, and each trip over 2 legs. Or ?from=&to= for a market
 GET  /economy.json                       the world's date and the price of fuel
-GET  /fares.json                         the fare multipliers in force and the desks' open moves
+GET  /fares.json                         the fare multipliers in force, the desks' open moves, and the fuel part of each carrier's prices
 GET  /billing.json                       what the carriers bill each other
 GET  /agencies.json                      the agencies, what each sold and what it earned
 GET  /carrier/{XX}/noc                   the operations centre's signals and last projection
@@ -1509,6 +1510,17 @@ GET  /carrier/{XX}/recording.json        the run of the seat so far, as a record
 `take_role`, `audit`, `export`, `recovery` and `release_seat`. These are
 45 tools.
 `schedule` is the carrier's schedule by the day of the week.
+`economy` has the fuel part of the carrier's prices as `fuel.fares`.
+`share` is the share of the change in the cost of fuel that the prices
+carry, `default` says that no lever set it, and `policy` says it in
+words. `index` is the mean price of jet fuel over 60 days, `paid` is
+that mean less what the carrier's hedges pay for each gallon, and
+`fare_months` is the level of the months of the fares: each is in US
+dollars a gallon. `step` is 15 cents, and `steps` is the whole steps
+from `fare_months` to `paid`. `parts` gives, for a flight of 250 to
+5,000 miles, the `gallons` for a passenger and the `cents` in each fare
+of the flight. `fares` has the same under `fuel` for each carrier, with
+`cents_at_1000_miles`.
 `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures, and
 `cabin_moves` on a flight that has left says the passengers who flew

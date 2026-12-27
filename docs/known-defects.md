@@ -71,6 +71,24 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Fixed
 
+- **No fare followed the price of fuel.** The fares are of April 2025
+  to March 2026, and the price of fuel is that of the world's day. A
+  world of seed 1 that starts on 26 January 2027 pays $3.47 a gallon
+  over 60 days, and carriers paid $2.12 in the months of the fares. No
+  price of a carrier moved with that, but for a surcharge on long
+  international flights. Found on 27 December 2026. Each price of a
+  carrier now has a fuel part, and the lever `fuelfares` sets the share
+  that it carries
+  ([business.md](business.md#the-fuel-part-of-a-fare)). The fares
+  follow the fuel now. The margins do not: see "Open: money".
+- **A traveller of the advance sales did not see a carrier's
+  surcharge.** A network carrier had a surcharge on its international
+  flights of 1,500 km or more. The record of a booking had it, and the
+  traveller had chosen by the fare alone. At $3.47 a gallon it was $247
+  on a flight of 8,000 km: revenue that no traveller had held against
+  what the traveller will pay. Found on 27 December 2026. The surcharge
+  is gone. The fuel part of the flight is in its fares, where the
+  traveller sees it: $121 on that flight with a Boeing 777-300ER.
 - **The day's books closed on the next day.** The simulator sees
   midnight on the first tick after it. The close then scored each
   carrier at 00:01, when no flight of the day had flown. Each day went
@@ -1883,7 +1901,11 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the table by region, Lufthansa has -16 %, Air France -15 %, easyJet
   -6 % and Transavia France -27 % on a day of January 2027
   ([business.md](business.md#carriers-outside-the-united-states)). The
-  fuel of that day is 7 to 15 points. A network carrier flies its
+  fuel of that day is 7 to 15 points. With the fuel part of a fare
+  they have -24 %, -13 %, 0 % and -17 %
+  ([business.md](business.md#a-week-of-money-with-the-fuel-part)).
+  Lufthansa's -16 % had a surcharge that no traveller saw, which was
+  7.8 % of its revenue and is gone. A network carrier flies its
   flights of Europe alone, with no long flights to pay for them.
   Transavia France earns a quarter less than Transavia reports. What the
   law owes a passenger is 4 times what Lufthansa reports for flight
@@ -1907,13 +1929,40 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   Saturday has 9 flights in 10 of a busy day, for 0.76 of the
   travellers at the fares of leisure travellers. No carrier of the world
   takes flights out of a quiet day.
-- **The fuel is of the world's day, and the fares are of April 2025 to
-  March 2026.** The spot price had a mean of $2.23 a gallon in those 12
-  months. After the end of the record the price is drawn from the seed
-  of the world: on 26 January 2027 a world of seed 0 has $4.02 and a
-  world of seed 1 has $3.33. The same week of January has 10 to 16
-  points less margin at $3.40 than at $2.20, and 13 to 21 points less
-  at $4.00. The fares do not follow the fuel.
+- **The fares follow the fuel, and the margin of a network carrier does
+  not.** Each fare has a fuel part since 27 December 2026
+  ([business.md](business.md#a-week-of-money-with-the-fuel-part)). In a
+  week of January 2027 at $3.33 a gallon, Southwest, Spirit and Frontier
+  have 57 to 74 % of what the fuel cost more back in revenue. United has
+  6 %: it loses 4.4 % of its passengers, and those who fly buy lower
+  classes. A leisure traveller of the world pays up to a multiple of
+  the lowest fare of the fare line, whatever fuel costs, and a network
+  carrier files over that fare. No carrier takes seats out when fuel
+  costs more.
+- **The step, the load and the floor of the fuel part are the world's
+  own.** The step of 15 cents is Japan Airlines' ¥1,000 a barrel at 1
+  rate of exchange. A difference of less than 1 step moves no fare. On
+  Monday 26 January 2026 a carrier pays 14.8 cents less than in the
+  months of the fares, so that week has no fuel part by 0.2 cents. The
+  fuel of a passenger is the fuel of a seat over 0.82. A part under 0
+  takes no more than half of the lowest fare of a market.
+- **A carrier has the new fare on each seat at once.** A world sells
+  the booking windows of a day in 1 pass, at the fares of the day.
+  United had sold 23 % of a quarter before the rise of 2026, and its
+  revenue followed the fuel over 3 quarters.
+- **The hedges of a world begin at the price of its first day.** A
+  carrier that hedges begins with a swap at the price that the market
+  expects on day 0. In a world that starts when fuel is dear, that is
+  not the price of the year before. A carrier of Europe pays $3.17 to
+  $3.28 a gallon on 26 January 2027, where the market has $3.47. Ryanair
+  had 80 % of its fuel at $67 a barrel in 2026, and its fares fell.
+- **A fare over a connection has the fuel of the market's length.** It
+  has the amount of a flight between its 2 ends and the amount of a
+  second take-off. The 2 flights are longer than that.
+- **A projection has a third of the fuel part.** The value of a
+  passenger in the projection of a new service, and in the cost of a
+  cancellation, is the full fare over 3.6 times the travellers' mix. The
+  fuel part is in the full fare 1 time.
 - **An ultra-low-cost carrier pays for the events of its day 2 times.**
   The rate for staff and overheads takes the events out for a network
   carrier and a hybrid carrier, from 1 measured day of 4 carriers. No
@@ -1987,6 +2036,16 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   those that they had.
 - **Nothing on the core runs a day.** Fares are never filed and the
   calendar never moves. Reported.
+- **A hedge and a shock to the price of fuel are known to 1 machine.**
+  The fuel part of a carrier's prices is worked out from the world's
+  date, the shocks to the market and the carrier's hedges
+  ([business.md](business.md#the-fuel-part-of-a-fare)). The date and
+  the share that a lever sets go to each machine. A hedge that a seat
+  takes stays on the machine of its carrier, and a shock on the machine
+  that had the event. Another machine then quotes that carrier with
+  other steps. A record keeps the price of the machine that priced it.
+  The shock was so before 27 December 2026, for the surcharge of long
+  flights. Read in the code, and not in a test on 2 machines.
 - **A failed poll adds a peer's whole total again**, and the invariants
   check passes when a machine is down. Reported.
 - **With `-regionals mainline`, each machine keeps a part of a regional

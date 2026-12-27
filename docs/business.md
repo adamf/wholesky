@@ -54,11 +54,14 @@ a cap with the Black-76 formula. Carriers that hedge in the airline
 industry start with a hedge in place. The scorecard shows the result of
 the hedges as a cost line.
 
-A network carrier adds a fuel surcharge to long international tickets
-when the 60-day average is above $2.00 a gallon. The step is $40 a
-sector on long haul and $17 on medium haul for each $10 a barrel. The
-formula follows the surcharge tables that the Japanese carriers publish.
-The baseline and the step sizes are estimates.
+A carrier's prices follow what it pays for fuel: see
+[the fuel part of a fare](#the-fuel-part-of-a-fare). Until 27 December
+2026 the only such price was a surcharge of a network carrier on its
+international flights of 1,500 km or more: $17 or $40 a flight for each
+$10 a barrel over $2.00 a gallon. On a flight of 8,000 km at $3.47 a
+gallon that was $247. The fuel part of that flight is $121 on a Boeing
+777-300ER of 360 seats, which is the fuel of 1 passenger. It is in each
+fare of the flight, and a traveller of the advance sales sees it.
 
 ## Aircraft
 
@@ -205,14 +208,21 @@ more by measuring, and this section has each with its size.
    the best day has 8 to 10 points more margin than the week, and a
    Saturday has 26 to 30 points less. A week of July has 8 to 18 points
    more than a week of January.
-5. **The fuel is of the world's day, and the fares are not.** The fares
-   are of April 2025 to March 2026, when the Gulf Coast spot price had a
-   mean of $2.23 a gallon. After the end of the record, on 17 November
-   2026, the world draws the price from its seed. A world of seed 0 has
-   $4.02 on 26 January 2027, and a world of seed 1 has $3.33. The same
-   week of January has 10 to 16 points less margin at $3.40 than at
-   $2.20, and 13 to 21 points less at $4.00. This cause is measured and
-   not fixed: the fares do not follow the fuel.
+5. **The fuel is of the world's day, and the fares were not.** The
+   fares are of April 2025 to March 2026, when the Gulf Coast spot price
+   had a mean of $2.23 a gallon. After the end of the record, on 17
+   November 2026, the world draws the price from its seed. A world of
+   seed 0 has $4.02 on 26 January 2027, and a world of seed 1 has $3.33.
+   The same week of January has 10 to 16 points less margin at $3.40
+   than at $2.20, and 13 to 21 points less at $4.00. This cause is part
+   fixed. Since 27 December 2026 each fare has a
+   [fuel part](#the-fuel-part-of-a-fare). In
+   [the week with the fuel part](#a-week-of-money-with-the-fuel-part),
+   at $3.33, Southwest has 5 of its 10 points again, Spirit 12 of 16 and
+   Frontier 10 of 15. United has less than 1 of 10: its travellers buy
+   lower classes or do not fly. What is left is the travellers of a
+   network carrier, and the seats that an airline takes out when fuel
+   costs more.
 
 ### The measure
 
@@ -588,6 +598,162 @@ What the lines say:
 No fault of a model was fixed in this step. The table by region was
 the fault, and it is fixed. Each other line is true by a published
 figure, or is an estimate that no page gave a better figure for.
+
+### A week of money with the fuel part
+
+On 27 December 2026 each fare got a
+[fuel part](#the-fuel-part-of-a-fare). The measure of
+[a week of money](#a-week-of-money) flew the week of 25 to 31 January
+2027 2 times with the world's own seed, which is seed 1. In the first
+week each carrier has the lever `fuelfares` at off. In the second each
+has the autopilot's rule. The 4 carriers pay $3.47 to $3.49 a gallon
+over 60 days in that week, against $2.12 in the months of the fares:
+9 steps, which is $1.35. A cell is the operating margin of the day, the
+share of the seats that are full at the door, and the fares of the day
+for each passenger who flew.
+
+A run of this measure has no noise. The Tuesday with the lever at off
+was flown on the code with the fuel part, and each figure of its 4 rows
+is the figure of the run on the code before: the flights, the
+passengers, the revenue, the taxes and each line of cost, to the cent.
+So the first table is of the runs on the code before, which the work on
+the money of the same day made.
+
+With no fuel part:
+
+| Day | Travellers | Fuel, a gallon | United | Southwest | Spirit | Frontier |
+| --- | --- | --- | --- | --- | --- | --- |
+| Monday 25 January 2027 | 0.911 | $3.32 | 4.0 % at 0.765, $264 | 15.3 % at 0.776, $183 | -4.0 % at 0.797, $136 | -1.4 % at 0.799, $133 |
+| Tuesday | 0.754 | $3.33 | -14.4 % at 0.655, $264 | -1.9 % at 0.681, $176 | -31.5 % at 0.677, $128 | -28.8 % at 0.677, $124 |
+| Wednesday | 0.789 | $3.35 | -9.7 % at 0.667, $264 | 4.3 % at 0.701, $177 | -22.3 % at 0.711, $128 | -19.5 % at 0.716, $125 |
+| Thursday | 0.918 | $3.38 | 4.1 % at 0.770, $264 | 15.4 % at 0.779, $182 | -4.2 % at 0.804, $134 | -0.2 % at 0.809, $134 |
+| Friday | 0.922 | $3.56 | -0.6 % at 0.763, $254 | 11.7 % at 0.776, $175 | -6.4 % at 0.817, $130 | -3.0 % at 0.822, $128 |
+| Saturday | 0.763 | $3.56 | -40.5 % at 0.628, $226 | -22.9 % at 0.671, $149 | -50.7 % at 0.712, $107 | -45.3 % at 0.715, $106 |
+| Sunday 31 January 2027 | 0.923 | $3.56 | -12.5 % at 0.736, $235 | 2.1 % at 0.760, $160 | -13.6 % at 0.833, $119 | -9.5 % at 0.841, $117 |
+
+With the fuel part, at the autopilot's rule:
+
+| Day | Travellers | Fuel, a gallon | United | Southwest | Spirit | Frontier |
+| --- | --- | --- | --- | --- | --- | --- |
+| Monday 25 January 2027 | 0.911 | $3.32 | 4.7 % at 0.736, $277 | 19.3 % at 0.783, $190 | 5.0 % at 0.783, $152 | 6.3 % at 0.788, $147 |
+| Tuesday | 0.754 | $3.33 | -13.4 % at 0.625, $278 | 3.4 % at 0.686, $185 | -16.7 % at 0.671, $147 | -15.0 % at 0.678, $140 |
+| Wednesday | 0.789 | $3.35 | -7.7 % at 0.644, $279 | 9.0 % at 0.701, $186 | -10.1 % at 0.700, $145 | -8.0 % at 0.703, $141 |
+| Thursday | 0.918 | $3.38 | 4.9 % at 0.741, $276 | 19.5 % at 0.786, $190 | 5.4 % at 0.795, $150 | 7.0 % at 0.802, $146 |
+| Friday | 0.922 | $3.56 | -0.1 % at 0.728, $267 | 16.5 % at 0.782, $184 | 3.0 % at 0.799, $146 | 5.7 % at 0.811, $142 |
+| Saturday | 0.763 | $3.56 | -41.8 % at 0.587, $240 | -15.9 % at 0.666, $160 | -31.2 % at 0.711, $124 | -30.5 % at 0.704, $119 |
+| Sunday 31 January 2027 | 0.923 | $3.56 | -13.0 % at 0.702, $246 | 7.4 % at 0.761, $170 | -2.0 % at 0.823, $134 | -1.0 % at 0.822, $130 |
+
+The week:
+
+| | United | Southwest | Spirit | Frontier |
+| --- | --- | --- | --- | --- |
+| Margin with no fuel part | -7.9 % | 5.4 % | -16.5 % | -12.8 % |
+| Margin with the fuel part | -7.3 % | 10.2 % | -4.9 % | -3.1 % |
+| Margin of the week of January 2026 | 2.3 % | 15.2 % | -0.5 % | 2.2 % |
+| Seats full, without and with | 0.714 and 0.683 | 0.737 and 0.740 | 0.766 and 0.756 | 0.771 and 0.760 |
+| Passengers | -4.4 % | +0.4 % | -1.3 % | -1.3 % |
+| Fares for a passenger, without and with | $254 and $267 | $173 and $181 | $126 and $143 | $124 and $138 |
+| The fuel part for a passenger, an estimate | $25.04 | $17.87 | $20.19 | $18.86 |
+| The fuel part as a share of the revenue, an estimate | 8.0 % | 8.2 % | 12.9 % | 12.5 % |
+| Revenue | +0.6 % | +5.3 % | +11.3 % | +9.7 % |
+| Fuel of the week, in millions | $63.9 | $143.3 | $25.5 | $11.9 |
+| Fuel of the week of January 2026, in millions | $38.3 | $85.2 | $15.2 | $7.1 |
+| Revenue more, as a share of the fuel cost more | 5.7 % | 56.8 % | 73.9 % | 66.7 % |
+
+The fuel part for a passenger is an estimate: the passengers booked on
+each flight that flew, times the fuel part of a nonstop fare of the
+flight's length. A passenger on a connection has a little less, and a
+passenger with an award has none.
+
+What the tables show:
+
+- **A hybrid carrier and an ultra-low-cost carrier get most of the fuel
+  back.** Southwest's revenue rises by 57 % of what its fuel cost more
+  than in January 2026, Frontier's by 67 % and Spirit's by 74 %. Delta
+  "recovered about 60 per cent of the fuel cost increase in the second
+  quarter" of 2026, and United "recaptured 72% of additional fuel costs
+  through revenue gains in the third quarter" (Reuters, 10 July 2026 on
+  globalnews.ca, and 22 October 2026 on virginiabusiness.com). The
+  lowest fares of these carriers are under what each leisure traveller
+  will pay, so nearly each of their travellers pays the part.
+- **A network carrier gets 6 % back.** United's fares for a passenger
+  rise by $13, where the part is about $25. It loses 4.4 % of its
+  passengers, and its revenue rises by 0.6 %. Its fares were at what its
+  travellers pay: a leisure traveller of the world pays the lowest fare
+  of the market and no more than 1.2 times it for half of them
+  ([travellers](#travellers)), and a network carrier files at 1.06 of
+  the market. A traveller who cannot pay a class with the part buys a
+  lower class, or does not fly. The calibration says the same of a
+  carrier that raises its fares alone: at 1.25 times its fares a network
+  carrier has 23.5 % fewer passengers and 6 % less revenue.
+- **The margins of January 2026 do not come back.** Southwest has 5 of
+  its 10 points again, Spirit 12 of 16, Frontier 10 of 15 and United
+  less than 1 of 10. An airline also flies fewer seats when fuel costs
+  more, and its fares rise with the seats that it takes out. No carrier
+  of the world takes a flight out for the price of fuel.
+- **The quiet days gain most.** On the Tuesday Spirit goes from -31.5 %
+  to -16.7 %. On a quiet day the low classes are open, and each
+  traveller of a low-cost carrier pays the part.
+
+**A day of 4 carriers of Europe.** The measure flew the day of
+[carriers outside the United States](#carriers-outside-the-united-states)
+again, 26 January 2027 with seed 1, with the lever at off and with the
+autopilot's rule. A carrier of Europe begins with a hedge, so it pays
+less than the market's $3.47 a gallon, and has 7 steps.
+
+| Carrier | Pays for a gallon | Steps | Margin with no fuel part | Margin with it | Seats full, without and with | Fares for a passenger, without and with | The fuel part for a passenger, an estimate | Revenue |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Lufthansa | $3.28 | 7 | -25.9 % | -23.6 % | 0.821 and 0.806 | $117 and $122 | $10.22 | +1.6 % |
+| Air France | $3.28 | 7 | -14.6 % | -12.9 % | 0.830 and 0.812 | $101 and $105 | $8.13 | +1.3 % |
+| easyJet | $3.17 | 7 | -6.3 % | -0.2 % | 0.865 and 0.865 | $94 and $101 | $12.47 | +6.3 % |
+| Transavia France | $3.17 | 7 | -27.1 % | -16.8 % | 0.868 and 0.874 | $109 and $118 | $19.76 | +8.5 % |
+
+- **The 2 low-cost carriers gain 6 and 10 points, and the 2 network
+  carriers 2.** It is the week of the United States again: the
+  travellers of a low-cost carrier pay the part, and the travellers of
+  a network carrier buy lower classes.
+- **Lufthansa had -16.1 % in the table of that section, and has -25.9 %
+  here with no fuel part.** The day of that table had the surcharge of
+  before 27 December 2026: $105 on each international flight of 1,500
+  km or more, which no traveller of the advance sales saw. It was 7.8 %
+  of Lufthansa's revenue. Air France, easyJet and Transavia France had
+  no such flight, and each of their figures with the lever at off is
+  the figure of that table, to the cent.
+
+**The week of 26 January to 1 February 2026.** In that week the 4
+carriers pay $1.97 to $1.99 a gallon over 60 days. That is 13 to 15
+cents under the $2.12 of the months of the fares, which is less than 1
+step, and no fare has a fuel part. The Monday, the Tuesday and the
+Saturday were flown again with the autopilot's rule. Each figure of
+their rows is the figure of the first table of
+[a week of money](#a-week-of-money), to the cent. On the Monday the
+difference is 14.8 cents. With a step under that, the Monday has 1 step
+down, and a fare of 1,000 miles is $2 lower.
+
+**What a share does, on the calibration day.** The test of
+[calibration](#calibration) was run 4 times in a copy of the code, with
+a fuel part on each fare of each of its 12 carriers. The part was the
+same for each carrier: 2.35 gallons for a passenger for a flight and
+0.0068 for a kilometre, which is the world's mean. 9 steps is the
+autopilot's rule in January 2027 at seed 1, so the 4 columns are a share
+of 0, 50, 100 and 200 %. The copy is not in the repository.
+
+| Steps of 15 cents | 0 | 4.5 | 9 | 18 |
+| --- | --- | --- | --- | --- |
+| Seats full at the door | 0.837 | 0.830 | 0.825 | 0.801 |
+| Network carriers, passengers | 956,904 | -1.6 % | -2.8 % | -8.1 % |
+| Network carriers, paid for a passenger with the taxes | $253 | $257 | $260 | $270 |
+| Network carriers, paid in all | $242.3 million | -0.3 % | -0.2 % | -2.0 % |
+| Low-cost carriers, passengers | 558,787 | +0.7 % | +1.2 % | +0.3 % |
+| Low-cost carriers, paid in all | $119.9 million | +2.3 % | +4.5 % | +6.6 % |
+| Ultra-low-cost carriers, passengers | 286,157 | -1.1 % | -1.6 % | -2.5 % |
+| Ultra-low-cost carriers, paid in all | $49.0 million | +2.4 % | +4.5 % | +9.4 % |
+| Each carrier, paid in all | $411.2 million | +0.8 % | +1.7 % | +1.9 % |
+
+A network carrier earns no more at any share, and less at 200 %. A
+low-cost carrier and an ultra-low-cost carrier earn more at each step.
+The day is a busy day with 0.82 of the seats sold, where a carrier's
+limits close its low classes: a quiet day of the week above gains more.
 
 ### What the bridge leaves out
 
@@ -976,6 +1142,211 @@ moved into it or out of it. The 3 brands divide the fares of the main
 cabin by what the price includes. A traveller chooses a cabin and, in
 the main cabin, a brand.
 
+### The fuel part of a fare
+
+The fares are of April 2025 to March 2026, and the price of fuel is that
+of the world's day. Until 27 December 2026 no fare followed the fuel. A
+network carrier had a surcharge on long international flights, and the
+advance sales did not show it to a traveller. Each fare of a carrier now
+has a fuel part: what the fare carries of the change in the cost of fuel
+from the months of the fares. `internal/sim/fuelfare.go` works it out,
+and the tariff asks for it. The surcharge is gone.
+
+**What the pages say.** Each page was read on 27 December 2026.
+
+- **How much, and after how long.** United said on its call of 22 April
+  2026: "we expect to recapture 40% to 50% of the increased fuel cost in
+  the second quarter, 70% to 80% in the third quarter" and "85% to 100%
+  by the fourth quarter." The delay is the seats that were sold before
+  the rise: "we sold 23% of our Q2 and 8% of our Q3 capacity at lower
+  price points". The prices of new sales moved faster: "within a matter
+  of 7 or 8 weeks, we went from yields being up 2% to 3% to yields being
+  up 18% to 20%", and "to recover 100% of fuel costs, yields need to
+  increase by about 15% to 20%" (fool.com, the transcript of the call).
+  Delta said on 8 April 2026: "While historically, fuel recapture has
+  lagged 60 to 90 days, we are seeing a quicker response" (fool.com).
+  Delta then "recovered about 60 per cent of the fuel cost increase in
+  the second quarter", and United "recaptured 72% of additional fuel
+  costs through revenue gains in the third quarter" (Reuters, 10 July
+  2026 on globalnews.ca, and 22 October 2026 on virginiabusiness.com).
+- **A cost of each carrier, and a cost of 1 carrier.** Koopmans and
+  Lieshout say of markets with few carriers: "firmspecific cost changes
+  will be passed through by a rate of less than half" and "sector-wide
+  cost changes are passed through by a rate of more than half" (Journal
+  of Air Transport Management 53, 2016, the abstract on
+  ideas.repec.org). Ryanair had 80 % of its fuel hedged at $67 a barrel
+  in the quarter to June 2026, and "fares fell 6%" while the price of
+  fuel rose (corporate.ryanair.com, 20 July 2026).
+- **In the fare, within the United States.** "Major U.S. carriers,
+  however, don't charge a separate fuel surcharge" (the Associated
+  Press, 14 March 2026, on fortune.com). They raise their fares, and
+  the rise follows the distance. In March 2012 "Southwest added $2 each
+  way for flights up to 500 miles", "$3 each way for flights between 501
+  and 1,000 miles" and "$5 each way to fly more than 1,000 miles", and 6
+  carriers matched it (heraldnet.com, 26 March 2012).
+- **Apart from the fare, on international tickets.** Japan Airlines
+  files a surcharge "per passenger per one-way flight segment", by the
+  date on which the ticket is issued. The level for January and February
+  2027 is from the mean price of Singapore kerosene in October and
+  November 2026: $161.68 a barrel, ¥25,616 at ¥158.44 for a dollar. The
+  level moved "from the current Zone S, based on a price of ¥24,000, to
+  Zone T, based on ¥25,000": 1 step is ¥1,000 a barrel. The amount is by
+  the region of the flight, from ¥7,400 to Korea to ¥65,000 to North
+  America and Europe (travelvoice.jp, 21 December 2026). IndiGo's fuel
+  charge of October 2023 was by the distance of the sector: 300 rupees
+  up to 500 km, 400, 550, 650 and 800 for the bands to 3,500 km, and
+  1,000 over that (businesstoday.in, 5 October 2023).
+- **What a surcharge may be.** The Department of Transportation said in
+  2012 that a charge with the name of a fuel surcharge must "reflect a
+  reasonable estimate of the per-passenger fuel costs incurred by the
+  carrier above some baseline", "calculated based on such factors as the
+  length of the trip, varying costs of fuel," "and number of flight
+  segments involved" (the notice as crankyflier.com quotes it, 19 March
+  2012). The notice is a PDF and was not opened.
+- **Who files the fee, and who has it on an award.** The fee has the
+  code YQ or YR. "The S1 record is filed and owned by the marketing
+  carrier", and "The S2 record is filed and owned by the validating or
+  plating carrier" (support.travelport.com, "YQ-YR"). No page that was
+  read says how carriers divide the fee on an interline ticket. On an
+  award, United's programme lets a member "book awards without
+  wallet-damaging carrier-imposed surcharges", and British Airways
+  "passes along substantial carrier-imposed surcharges on British
+  Airways flights" (awardwallet.com, 18 July 2026).
+
+A paper of 2025 with a rate for each kind of carrier, the rules of
+Brazil, Hong Kong, the Philippines, Korea and China, and the amounts of
+the carriers of Europe were seen in search results or on pages that were
+not read a second time. The world uses none of them.
+
+**The rule.** The pages give the form of the rule. The step, the load
+and the floor are the world's own where the text says so.
+
+1. **The price.** A carrier compares what it pays for a gallon today
+   with $2.12, the level of the months of the fares. What it pays is the
+   mean price over the 60 days to today, less what its hedges pay it for
+   each gallon that it burns. $2.12 is the mean of that 60-day mean over
+   April 2025 to March 2026. The mean of the spot price in those months
+   is $2.23, with the rise of March 2026 in it, and a carrier paid that
+   rise in April and May.
+2. **The steps.** The difference counts in whole steps of 15 cents a
+   gallon, toward 0. 15 cents is Japan Airlines' step of ¥1,000 a barrel
+   at ¥158.44 for a dollar. A difference of less than 1 step moves no
+   fare, up or down.
+3. **The amount.** The fuel part of 1 flight is the steps, times 15
+   cents, times the gallons that the carrier burns for a passenger over
+   the flight's distance, times the carrier's share, in whole dollars.
+   The gallons are those of the carrier's own fleet: a fixed part for
+   each take-off and a part for each kilometre, for a seat, over 0.82,
+   which is the load of the months of the fares. This is the
+   Department's definition: the fuel cost of a passenger above a
+   baseline, by the length of the trip and the number of flights.
+4. **The form.** Each fare of a flight has the amount, the same for
+   each class, within a country and between 2 countries. A fare over a
+   connection has the amount of a flight of the market's length and the
+   amount of a second take-off. When fuel costs less than in the months
+   of the fares the amount is under 0, and it takes no more than half of
+   the lowest fare of the market. The world files no fee YQ. A traveller
+   pays the same sum in the 2 forms, and each system that reads a fare
+   has the part: see below.
+5. **The share.** A carrier on autopilot carries all of the change.
+   United's new sales did: their prices rose in 7 or 8 weeks by the 15
+   to 20 % that recover the whole rise. The delay is that of the 60-day
+   mean. Half of a rise of the spot price is in the
+   mean after 30 days and all of it after 60, which is Delta's 60 to 90
+   days and United's 7 or 8 weeks.
+
+| A flight of | 250 miles | 500 | 1,000 | 1,500 | 2,500 |
+| --- | --- | --- | --- | --- | --- |
+| Gallons for a passenger of the world's United | 5.2 | 8.0 | 13.6 | 19.2 | 30.4 |
+| The fuel part at 9 steps, which is $1.35 a gallon | $7 | $11 | $18 | $26 | $41 |
+
+9 steps is a world of seed 1 on 26 January 2027: the carriers of the
+United States pay $3.47 a gallon over 60 days. Southwest's 3 bands of
+2012 were in the ratio 1 to 1.5 to 2.5, and IndiGo's 6 bands 1 to 3.3.
+The world's amounts follow the fuel that is burned, which rises faster
+with the distance than those 2 tables.
+
+**Each system that prices a ticket.** A fare is worked out in 1 place,
+the tariff of `internal/tariff`, when it files the fares of a market
+(`fares`). The fuel part comes into each fare there, from 1 function of
+the world, `fuelPart`.
+
+| System | How its price has the fuel part |
+| --- | --- |
+| The shop of the day | The fare engine prices each offer from the tariff. A traveller compares the fare with what the traveller will pay. |
+| The advance sales | A traveller is shown the filed fares, which have the part. |
+| The distribution systems and a carrier's own system | jetway's gateway prices a new record from the same tariff, or keeps the quote that the shop made from it. |
+| The brands | A brand's step is a share of the lowest regular fare as filed, with its fuel part. A basic fare at a step of -0.20 has 0.8 of the part. |
+| The groups | A group offers a share of the lowest regular fare without the fuel part, and its record has the offer with no tax and no fee. The carrier holds the offer against fares that have the part, so it takes fewer groups when fuel costs more. |
+| An award | An award has no fare, no tax and no fee. The carrier collects no fuel part on it, as United collects no surcharge. |
+| An interline ticket | The fare is divided by the miles of each flight, and the carrier that flies a flight has its part of the fare, with the fuel part in it. |
+| Revenue management | The value of a class is its filed fare, with the part. |
+| A denied boarding | The compensation is counted from the filed fare of the class, with the part. |
+
+**A ticket that is sold.** A record is priced 1 time, when it is booked.
+The coupons, a reissue and a refund read the price of the record. A
+ticket that was sold before a change of the steps keeps its price. A
+test books 2 tickets at 12 steps, moves the world to 13 steps, reissues
+them, and reads the same amounts.
+
+**When the steps change.** The steps are worked out from the world's
+date, the shocks to the market and the carrier's hedges, and no message
+tells a machine of them. Each machine of a world has the date. A hedge
+that a seat takes and a shock stay on 1 machine:
+[known-defects.md](known-defects.md) has that. The date moves at
+midnight. A price that is worked out after midnight has the new part,
+and the tape of a carrier with a seat says that its steps changed. A carrier's records of its booking windows keep bookings by
+class and by time, and each sale as a share of the full fare of its own
+day. A record with days of 2 levels has no dollars of the old level in
+it. The limits of a flight are worked out from the record at the fares
+in force.
+
+**Outside the United States.** The fares of another region are a share
+of the fare line, and the fuel part is not: a gallon costs what it costs
+in each region. At the same steps and the same distance the part is a
+larger share of a fare of Europe than of a fare of the United States.
+The rule uses the price of the Gulf Coast.
+It leaves out the differential of a region, which is 10 to 24 cents in
+Europe, and the charge of a station.
+
+**The carrier's choice.** The lever `fuelfares` of the pricing
+department sets the share: `count` is the per cent from 1 to 200,
+`status off` carries nothing, and `status clear` is the autopilot's rule
+again. The answer says the policy as it is. The `economy` tool has the
+share, what the carrier pays, the level of the months of the fares, the
+steps and the amount at 6 lengths of flight. The `fares` tool has the
+part of each carrier. The pricing part of a carrier's page says it in 1
+line. The audit keeps the lever. A hedge changes what a carrier pays, so
+the `hedge` lever moves its prices too. In a market that 2 carriers fly,
+a carrier whose part is under the mean part of the market's seats has a
+larger pool of travellers in the advance sales, and the shop of the day
+sends travellers to the lower price. A test holds both on the small
+world.
+
+**What is not built.**
+
+- **The seats that were sold before a rise.** A world sells the booking
+  windows of a flown day in 1 pass, at the fares of the day on which it
+  sells them. So a carrier of the world has the new price on each seat
+  at once, where United had sold 23 % of a quarter at the old price.
+- **A rival that does not follow.** A desk of the autopilot does not
+  take its fuel part back when a rival carries less. The pricing desks
+  are also no longer told that fuel rose. Until 27 December 2026 a desk
+  tried an increase 3 times as often after a rise of 5 % in a month,
+  and the rise would now go into the fares 2 times.
+- **The fee YQ.** An airline files the amount apart from the fare on an
+  international ticket, and some programmes collect that fee on an
+  award. The world has the amount in the fare, and an award has none.
+  A first build had the fee on the international flights of a network
+  carrier. The advance sales then valued a trip at its fare with no
+  fee, beside local trips whose fares had the part. On the day of
+  Europe Lufthansa's revenue was 1.1 % lower with that fee than with no
+  fuel part, and it is 1.6 % higher with the part in the fare.
+- **A larger amount in a front cabin.** The amount is the same for each
+  class. A seat in a front cabin takes more of the aircraft.
+- **The projections.** The value of a passenger in a projection of a
+  new service or of a cancellation has about a third of the fuel part.
+
 ### Calibration
 
 A test fills a US world of 12 carriers and 12,237 flights and compares
@@ -1064,6 +1435,13 @@ with the shortest trips 9 % over the line. No constant of the
 calibration moved for the taxes: the travellers choose among base
 fares, and each base fare is the same share of the market's reference
 fare as before.
+
+The [fuel part of a fare](#the-fuel-part-of-a-fare) does not move these
+results. The test files its fares with no world, and a fare has no fuel
+part there, as it has none at the price of the months of the fares. The
+test was run on the code before the fuel part and on the code with it,
+on 27 December 2026. The 2 outputs are the same in each of their 47
+lines.
 
 On the day of the change and before it, the test flew 0.836 full with
 the base fares at 0.996 of the line. The results before that were of 24
@@ -2765,6 +3143,18 @@ gets fewer travellers in its pool, with an elasticity of 0.8. The
 studies that InterVISTAS collected for IATA in 2007 put the elasticity
 of a route near 1.4 and that of a national market near 0.8. The value
 used is an estimate inside that range.
+
+A carrier's level in that count is its multiplier, and what its
+[fuel part](#the-fuel-part-of-a-fare) is over or under the mean fuel
+part of the market's seats, as a share of its lowest regular fare. A
+rise that each carrier of a market makes moves no traveller to another
+carrier. A level is a twentieth at the least.
+
+The desks are not told how the price of fuel moved. Until 27 December
+2026 a desk tried an increase of 3 % in place of 2 %, 3 times as often,
+when the mean price had risen 5 % in 30 days, and the other desks
+followed more. The fuel part carries the fuel now. `internal/pricing`
+still takes the figure, and the world gives it none.
 
 ## Growth
 

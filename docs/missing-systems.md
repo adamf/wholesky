@@ -24,8 +24,10 @@ ladder of 14 classes per market, through fares over a carrier's own and
 its partners' connections, and fares limited to a channel or a corporate
 account. The Airline Tariff Publishing Company (ATPCO) filing itself is
 licensed. The amounts are therefore synthetic. They are calibrated to
-the US Department of Transportation's Consumer Airfare Report. See
-[business.md](business.md).
+the US Department of Transportation's Consumer Airfare Report. A
+carrier's fares follow what it pays for fuel: each fare has a fuel
+part, the same in each cabin. The world files no fee of the carrier
+(YQ) for it. See [business.md](business.md).
 
 **Ticketing and settlement (BSP/ARC, interline billing).** The Billing
 and Settlement Plan (BSP) side is done, in jetway v0.1.72 `pkg/bsp` and
