@@ -1641,12 +1641,23 @@ longest delay for which the crew desk positions a reserve.
 
 The desk of [Recovery by hand](#recovery-by-hand) mends 1 line with the
 aircraft of its station. When a day breaks many lines of a carrier, the
-lines want the same aircraft and the same seats. The operations desk then
-gives the whole day of the carrier to a solver and carries its plan out
+lines want the same aircraft and the same seats. The operations desk can
+then give the whole day of the carrier to a solver and carry its plan out
 (`internal/sim/solve.go`, `internal/dayplan/solve.go`). The solver is
 jetway's `pkg/recovery`, which needs no world: jetway's
 `docs/protocols.md` has its method, its tests and the pages that were
 read.
+
+**The desk does not do this by itself unless the carrier says so.** A
+carrier that sets nothing has the policy `auto=off`: its desk mends line
+by line as before, and it solves the day when a seat pulls the lever
+`solve`. A seat or a model can ask for a plan at any time, and nothing
+is carried out. On the 5 days that were measured, a plan that the desk
+carried out cancelled more flights than the desks that mend line by
+line, and fewer passengers missed a connection
+([the days that break](#the-days-that-break)). The solver's day has no
+reserve and no crew desk, and until it has, the choice is the
+carrier's.
 
 A line is in trouble when a leg of it that is still to come has no
 aircraft or no crew, or leaves more than 60 minutes late. Each half hour
@@ -1655,12 +1666,16 @@ the desk counts the lines in trouble of each carrier.
 - With 1 or 2 lines in trouble the desk mends each line as before. No 2
   lines then want 1 aircraft, and the line desk tries each way on the day
   itself and reads the result.
-- With 3 lines or more the desk solves the day. It makes 1 plan in an
-  hour, and another when more lines are in trouble than the last plan
-  left. A carrier whose policy has `auto=off` has no plan until a seat
-  pulls the lever `solve`.
+- With 3 lines or more the desk of a carrier whose policy has `auto=on`
+  solves the day. It makes 1 plan in an hour, and another when more
+  lines are in trouble than the last plan left. A carrier whose policy
+  has `auto=off`, which is each carrier that sets nothing, has no plan
+  until a seat pulls the lever `solve`.
 
-The numbers 3, 60 minutes and 1 hour are the world's.
+The numbers 3, 60 minutes and 1 hour are the world's. An ordinary winter
+day of a world of 12 carriers of Europe had 9 to 69 lines in trouble for
+each carrier with no event, so a desk with `auto=on` solves each day of
+that world: [known-defects.md](known-defects.md) has the entry.
 
 ### What the solver has
 
@@ -1762,7 +1777,7 @@ with the cost of the day under it, mend line by line (`lines`), or
 
 | What | How |
 | --- | --- |
-| What the carrier wants of a plan | the lever `recovery` (`policy`): `passengers=`, `cost=` and `morning=` are the weights of the 3 groups, from 0 to 10, and `cancels=` is the most flights that a plan may cancel over those that the day has cancelled with no question to the seat. `auto=off` stops the desk from solving by itself: it then solves on the lever `solve` alone. The carrier that sets nothing has `passengers=1 cost=1 morning=1 cancels=5 auto=on`. The answer says the policy as it is |
+| What the carrier wants of a plan | the lever `recovery` (`policy`): `passengers=`, `cost=` and `morning=` are the weights of the 3 groups, from 0 to 10, and `cancels=` is the most flights that a plan may cancel over those that the day has cancelled with no question to the seat. `auto=on` has the desk solve by itself from 3 lines in trouble, and with `auto=off` it solves on the lever `solve` alone. The carrier that sets nothing has `passengers=1 cost=1 morning=1 cancels=5 auto=off`. The answer says the policy as it is |
 | Solve now | the lever `solve`: the desk solves the day at once and carries the plan out, or asks |
 | A plan with nothing carried out | `GET /carrier/<code>/recovery?plan=1`, and with an event added: `event=closure` or `event=rate`, with `airport`, `in`, `duration` and `rate`. `seconds` is the solver's limit, 60 at the most |
 | The desk | `GET /carrier/<code>/recovery`: `policy`, `trouble`, `solve_at`, `late_min`, and `last`, the last plan that the desk made, with `choice` and `done` |
@@ -1865,8 +1880,8 @@ who land hours late or miss a connection where the scorecard has
 $1,275,639 for `passenger rights`: the solver has the mean of the
 carrier's flights, and the law is of each flight.
 
-**The world as it is.** The desk now carries a plan out when the solver
-has the day as the plan of the day has it: the flights that do not fly in
+**The desk with the guard.** The measure has `auto=on`. The desk carries
+a plan out when the solver has the day as the plan of the day has it: the flights that do not fly in
 the solver's day with no move are within 5 flights, or a fifth, of the
 flights that the plan of the day has cancelled for an aircraft or a
 crew. On the same 5 days the desk then carried out the plan of 1 day,
@@ -1926,8 +1941,10 @@ for 1 event that is certain.
   has the parties whose booking has 2 flights.
 - The solver in the projection, and a plan under the forecast's
   uncertainty.
-- A flag of `skyd` for the desk. The lever `recovery` with `auto=off` is
+- A flag of `skyd` for the desk. The lever `recovery` with `auto=on` is
   the switch, for 1 carrier.
+- The policy in the state file. A world that stops and starts again has
+  `auto=off` for each carrier.
 - The reserves and the crew desk in the solver's day. They are why the
   solver's day and the plan of the day do not agree, and why the desk
   does not trust most plans of a large carrier.

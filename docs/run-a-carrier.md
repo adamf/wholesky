@@ -287,7 +287,9 @@ the seat on its own scorecard.
 
 The desk that solves the day cancels a flight with the reason
 `cancelled by the recovery plan`
-([noc.md](noc.md#a-desk-that-solves-the-day)). The cancellation is
+([noc.md](noc.md#a-desk-that-solves-the-day)). It does so when a seat
+pulls the lever `solve`, or by itself for a carrier whose policy for
+recovery has `auto=on`. The cancellation is
 announced at once, and the reservation system moves the passengers as
 after any cancellation.
 

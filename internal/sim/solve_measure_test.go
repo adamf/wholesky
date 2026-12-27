@@ -226,6 +226,9 @@ func TestWhatTheDeskThatSolvesTheDayDoesOnAWorld(t *testing.T) {
 			started := time.Now()
 			s := measureSim(&m, day, d.opts)
 			s.rec.off, s.rec.limit = !solver, limit
+			// The measure has the desk solve by itself, which a carrier
+			// sets with auto=on.
+			s.rec.policy = map[string]airline.RecoveryPolicy{code: {Passengers: 1, Cost: 1, Morning: 1, Cancels: recoveryCancels, Auto: true}}
 			parties := fillParties(s.flying(code))
 			s.rec.parties = func(string) []recovery.Party { return parties }
 			if d.start != nil {

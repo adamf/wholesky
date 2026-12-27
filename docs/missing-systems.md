@@ -253,13 +253,16 @@ read the real terminal forecasts from aviationweather.gov. Anyone can add
 weather, ground stops, closures, sick-outs and aircraft gone technical to
 the running day. A seat or the desk recovers a line with a swap of 2
 aircraft of 1 type, a ferry, or a positioned crew
-([noc.md](noc.md#recovery-by-hand)). With 3 lines or more in trouble the
-desk gives the carrier's whole day to a solver, jetway's `pkg/recovery`,
-and carries the plan out: the aircraft of each leg, the cancelled
-flights, the flights that wait and the ferries, with the passengers of
-each flight and their trips in the cost
-([noc.md](noc.md#a-desk-that-solves-the-day)). The line desk recovers 1
-line at a time.
+([noc.md](noc.md#recovery-by-hand)). The line desk recovers 1 line at a
+time. A solver, jetway's `pkg/recovery`, plans the carrier's whole day:
+the aircraft of each leg, the cancelled flights, the flights that wait
+and the ferries, with the passengers of each flight and their trips in
+the cost ([noc.md](noc.md#a-desk-that-solves-the-day)). A seat or a
+model asks it for a plan, or has the desk carry one out. The desk of a
+carrier solves the day by itself, from 3 lines in trouble, when the
+carrier's policy says so, and no carrier's policy says so until it is
+set: on the measured days a plan that the desk carried out cancelled
+more flights than the line desk.
 The plan of that desk moves no crew. The solver gives a leg to another
 crew, calls a reserve and positions a crew, and the world's desk has no
 lever for the first.

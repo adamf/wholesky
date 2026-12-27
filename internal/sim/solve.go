@@ -113,7 +113,13 @@ func (s *Sim) recoveryPolicyOf(code string) airline.RecoveryPolicy {
 	if p, ok := s.rec.policy[code]; ok {
 		return p
 	}
-	return airline.RecoveryPolicy{Passengers: 1, Cost: 1, Morning: 1, Cancels: recoveryCancels, Auto: true}
+	// A carrier that sets nothing has a desk that does not solve the day
+	// by itself. On the 5 days that were measured on 27 December 2026, a
+	// plan that the desk carried out cancelled more flights than the desk
+	// that mends line by line (docs/noc.md, "The days that break"): the
+	// solver's day has no reserve and no crew desk. A carrier asks for a
+	// plan, pulls the lever solve, or sets auto=on.
+	return airline.RecoveryPolicy{Passengers: 1, Cost: 1, Morning: 1, Cancels: recoveryCancels}
 }
 
 // recoveryCosts is what each thing costs a carrier, for the solver. Each

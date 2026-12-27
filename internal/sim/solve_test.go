@@ -104,7 +104,7 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 	code, v := call("GET", "/carrier/UA/recovery", "", nil)
 	pol, _ := v["policy"].(map[string]any)
 	if code != 200 || num(v["trouble"]) != 1 || num(v["solve_at"]) != 3 || num(v["late_min"]) != 60 || v["clock"] != "0500" || v["plan"] != nil || v["last"] != nil ||
-		num(pol["passengers"]) != 1 || num(pol["cost"]) != 1 || num(pol["morning"]) != 1 || num(pol["cancels"]) != 5 || pol["auto"] != true {
+		num(pol["passengers"]) != 1 || num(pol["cost"]) != 1 || num(pol["morning"]) != 1 || num(pol["cancels"]) != 5 || pol["auto"] != false {
 		t.Fatalf("the desk: %d %v", code, v)
 	}
 	if s.recoveryDue("UA", 300) {
@@ -168,10 +168,10 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 		}
 	}
 	code, out := call("POST", "/carrier/UA/act", token, airline.Action{Kind: "recovery", Policy: "passengers=2, cancels=0"})
-	if code != 200 || !strings.Contains(fmt.Sprint(out["result"]), "the policy for recovery is now passengers=2 cost=1 morning=1 cancels=0 auto=on:") {
+	if code != 200 || !strings.Contains(fmt.Sprint(out["result"]), "the policy for recovery is now passengers=2 cost=1 morning=1 cancels=0 auto=off:") {
 		t.Fatalf("the lever: %d %v", code, out)
 	}
-	if got, ok := (seatWorld{s}).Policy("UA", airline.Action{Kind: "recovery"}); !ok || got != "passengers=2 cost=1 morning=1 cancels=0 auto=on" {
+	if got, ok := (seatWorld{s}).Policy("UA", airline.Action{Kind: "recovery"}); !ok || got != "passengers=2 cost=1 morning=1 cancels=0 auto=off" {
 		t.Errorf("the audit has the policy %q", got)
 	}
 	// With the passengers at 2: 1,200,000 + 2 x 4,200,000 + 300,000 with
@@ -305,12 +305,17 @@ func TestThePlanThatCancelsIsADecisionOfTheSeat(t *testing.T) {
 	if res := s5.solveDay(context.Background(), "UA", ""); strings.Contains(res, "not carried out") || s5.rec.last["UA"].Choice == "lines" {
 		t.Errorf("with 5 flights of difference allowed: %q, choice %s", res, s5.rec.last["UA"].Choice)
 	}
-	// 3 lines in trouble: the desk solves the day by itself, 1 time in the
-	// hour, and again when more lines are in trouble.
+	// 3 lines in trouble. The desk of a carrier that sets nothing does not
+	// solve the day by itself. With auto on it solves, 1 time in the hour,
+	// and again when more lines are in trouble.
 	s2, _ := solveWorld(t, nil)
 	late(s2, "0001", "0021", "0031")
-	if n := s2.fate.Trouble(s2.Manifest, "UA", 300, recoveryLate); n != 3 || !s2.recoveryDue("UA", 300) {
-		t.Fatalf("%d lines are in trouble and the desk does not solve: want 3", n)
+	if n := s2.fate.Trouble(s2.Manifest, "UA", 300, recoveryLate); n != 3 || s2.recoveryDue("UA", 300) {
+		t.Fatalf("%d lines are in trouble, want 3, and the desk of a carrier that sets nothing solves by itself: %v", n, s2.recoveryDue("UA", 300))
+	}
+	s2.rec.policy = map[string]airline.RecoveryPolicy{"UA": {Passengers: 1, Cost: 1, Morning: 1, Cancels: recoveryCancels, Auto: true}}
+	if !s2.recoveryDue("UA", 300) {
+		t.Fatal("3 lines are in trouble, the policy has auto on, and the desk does not solve")
 	}
 	s2.rec.off = true
 	if s2.recoveryDue("UA", 300) {

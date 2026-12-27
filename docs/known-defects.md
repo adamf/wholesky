@@ -1810,4 +1810,18 @@ desks as they were ([noc.md](noc.md#the-days-that-break)).
 The desk now carries a plan out when the 2 days agree within 5 flights or
 a fifth, and mends line by line when they do not. That keeps the fault
 out of the day, and it keeps most plans of a large carrier out too. The
-repair is the reserves and the crew desk in the solver's problem.
+desk of a carrier also does not solve the day by itself until the
+carrier sets `auto=on` in its policy for recovery: a seat or a model
+asks for a plan, or pulls the lever `solve`. The repair is the reserves
+and the crew desk in the solver's problem. With them, and with the 14
+days of the compiled sky flown with the desk, the default can be
+`auto=on`.
+
+An ordinary day has lines in trouble too. On 27 December 2026 a live
+world of 12 carriers of Europe was read on its day of 27 January 2027 at
+04:00, with no event: each carrier had 9 to 69 lines in trouble, which
+are lines with a leg that the plan of the day had more than 60 minutes
+late. The desk of a carrier with `auto=on` solves the day from 3 lines,
+so it solves each day of that world and not only a day that broke. The
+count of an ordinary day must come out of that number before the default
+changes.

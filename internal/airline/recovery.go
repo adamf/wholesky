@@ -27,7 +27,8 @@ type RecoveryPolicy struct {
 	Cancels int `json:"cancels"`
 	// Auto says the desk solves the day by itself when 3 lines or more
 	// are in trouble. With it off, the desk solves the day when a seat
-	// pulls the lever solve, and mends line by line at other times.
+	// pulls the lever solve, and mends line by line at other times. It is
+	// off for a carrier that sets nothing.
 	Auto bool `json:"auto"`
 }
 
