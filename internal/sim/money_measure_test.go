@@ -196,7 +196,8 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 // begins on the Monday that WHOLESKY_MONDAY names, as "2026-01-26", and
 // on 1 March 2027 when it is not set. The date is the date of the world's
 // economy: the travellers and the price of fuel are of it. Each day is
-// sold to 0.82 with the travellers of its date, and flown. WHOLESKY_DAYS
+// sold to 0.82 with the travellers of its date, after the booking windows
+// of the 21 days before it, and flown. WHOLESKY_DAYS
 // names the days to fly, as "0 1 6", and is each day when it is not set.
 //
 // Fly each day in a process of its own, 1 at a time, and with a limit on
@@ -261,7 +262,12 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 				continue
 			}
 			started := time.Now()
-			rows := flyMoneyDay(t, m, Options{Calendar: true, EconomyStart: monday.AddDate(0, 0, d), Fill: 0.82, FillSeed: 3, BurnIn: 9, Groups: true, Loyalty: true})
+			// The booking windows of 21 days are sold first, as skyd sells
+			// them. With the calendar a carrier keeps 2 records of a flight,
+			// and a flight overbooks after 7 departures of a record: 9 days
+			// give a record 4 or 5. With 9 days United flew 0.616 full on
+			// Monday 26 January 2026.
+			rows := flyMoneyDay(t, m, Options{Calendar: true, EconomyStart: monday.AddDate(0, 0, d), Fill: 0.82, FillSeed: 3, BurnIn: 21, Groups: true, Loyalty: true})
 			t.Logf("%s flown in %s", monday.AddDate(0, 0, d).Weekday(), time.Since(started).Round(time.Second))
 			write(rows)
 		}
