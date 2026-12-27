@@ -196,7 +196,13 @@ paper's own examples.
 - **Level.** The Department of Transportation's Consumer Airfare Report
   gives the average fare in each of the 1,000 largest US city pairs. A
   straight line fits 4 quarters of it: $153.00 plus 7.74 cents a mile.
-  Other regions scale that line by an estimate.
+  The report's fare is the price of the ticket with its taxes: see
+  [the taxes in the report's fare](#the-taxes-in-the-reports-fare). A
+  carrier files base fares, and the taxes are collected on top. The base
+  fares are filed from the line less the taxes of a nonstop trip: the
+  line less $15.40, over 1.075. At 1,000 miles the line is $230.40 and
+  the base fare $200.00. Other regions scale the line without the taxes
+  by an estimate.
 - **Ladder.** Each market has 14 booking classes. Full fare is 3.6 times
   the lowest regular fare, inside the range of 3.3 to 4.1 in Peter
   Belobaba's lectures. The cheaper classes need 3 to 30 days of advance
@@ -211,8 +217,62 @@ paper's own examples.
   network carrier need a round trip with a Saturday night. One class
   sells only in the carrier's own channels. Corporate accounts get 15 %
   off 2 classes.
-- **Taxes.** US taxes follow the 2026 rates. The UK Air Passenger Duty
-  applies to departures from the United Kingdom.
+- **Taxes.** US taxes follow the 2026 rates: 7.5 % of the base fare,
+  $5.30 for each flight segment, $5.60 of security fee for a trip in 1
+  direction and $4.50 of facility charge at each airport of departure.
+  A nonstop trip pays 7.5 % and $15.40, and a trip over 2 flights 7.5 %
+  and $25.20. The UK Air Passenger Duty applies to departures from the
+  United Kingdom. The world collects no tax in other countries.
+
+### The taxes in the report's fare
+
+The base fares were on the report's line until 27 December 2026, and the
+taxes were collected on top. A traveller then paid 1.143 of the line,
+and 1.254 of it on a trip under 500 miles. The carriers kept 0.871 of
+what the travellers paid. On United's recorded day of 25 December 2026
+the taxes were 13.7 % of the fares.
+
+These pages were read on 27 December 2026.
+
+- The page of the report says "US Carrier submitted Origin and
+  Destination traffic data (DB1C) is extrapolated to create this
+  report" (transportation.gov, "Domestic Airfare Consumer Report").
+- The page of the report's Table 1 says "Average fares are average
+  prices paid by all fare paying passengers. They therefore cover first
+  class fares paid to carriers offering such service but do not cover
+  free tickets" (data.transportation.gov, dataset 4f3n-jbg2). It does
+  not name the taxes.
+- The Bureau of Transportation Statistics says of its fares from the
+  same survey: "Fares are based on the total ticket value which consists
+  of the price charged by the airlines plus any additional taxes and
+  fees levied by an outside entity at the time of purchase", and they
+  "do not include other fees, such as baggage fees"
+  (transtats.bts.gov/AverageFare).
+
+The report's own sentence on taxes is in its quarterly file, which is a
+PDF and was not opened. A search result gives it as "These averages
+include first-class tickets, taxes, and airport fees". That the report's
+fare has the taxes in it therefore rests on the 2 pages above: the
+report is made from the survey, and the survey's fare is the price of
+the ticket with the taxes.
+
+The fix holds the price with the taxes against the line. The base fare
+is what is left, so 1 function gives the base line, and each fare of the
+ladder, each traveller's limit, each brand's step and each group's quote
+are shares of it as before. The other way was a lower level for the
+same line (a smaller `mixRatio`). That way takes the same share from
+each trip, and the taxes are a larger share of a short trip: 13.2 % of
+the price at 1,000 miles and 11.1 % at 2,500.
+
+- **A trip over 2 flights** pays $9.80 more tax than a nonstop trip, and
+  its through fare is filed from the same base line at 0.92. The report
+  has 1 fare for a market whatever the route.
+- **The other regions** scale the base line by their estimates, so their
+  fares fell with those of the United States: 14 % at 500 miles and 11 %
+  at 2,500. The estimates were made for fares of no stated kind. The
+  world collects no tax in most of those countries.
+- **The passengers a day of a market** are the report's count. A count
+  has no tax in it, and it did not move.
 
 ### Calibration
 
@@ -225,17 +285,39 @@ carriers in the test do the same.
 
 | Measure | Target | Result |
 | --- | --- | --- |
-| Load factor, of passengers carried | 0.82 | 0.836 |
-| Fare paid, as a share of the report's line | 1.00 | 1.008 |
-| Ultra-low-cost carriers, as a share of their markets | 0.749 in the report | 0.73 |
+| Load factor, of passengers carried | 0.82 | 0.837 |
+| Price paid with the taxes, as a share of the report's line | 1.00 | 1.002 |
+| Ultra-low-cost carriers, as a share of their markets | 0.749 in the report | 0.75 |
 | Bookings that do not come | about 0.10 | 0.091 |
-| Passengers denied boarding in each 10,000 carried | 4.4 in 2018, 10 in 2012 | 6.2 |
+| Passengers denied boarding in each 10,000 carried | 4.4 in 2018, 10 in 2012 | 7.2 |
 | Travellers turned away by a limit who take another departure | 0.15 to 0.55 | 0.25 |
-| Seats booked that are cancelled before the day | 0.046 to 0.144 at 1 airline | 0.065 |
+| Seats booked that are cancelled before the day | 0.046 to 0.144 at 1 airline | 0.064 |
 | Travellers who chose a fare that the engine refused | 0 | 0 |
 
-The results are of 24 December 2026, with each network carrier and each
-low-cost carrier selling its main cabin as 3 brands. The section
+| Trips | Price paid with the taxes, as a share of the line | Share of what the travellers paid |
+| --- | --- | --- |
+| Under 500 miles | 1.089 | 0.175 |
+| 500 to 999 miles | 1.006 | 0.380 |
+| 1,000 to 1,499 miles | 0.952 | 0.234 |
+| 1,500 to 2,499 miles | 0.979 | 0.176 |
+| 2,500 miles or more | 1.043 | 0.034 |
+
+The results are of 27 December 2026, with the base fares filed from the
+line less the taxes. The carriers keep 0.863 of what the travellers
+pay. No constant of the calibration moved: the travellers choose among
+base fares, and each base fare is the same share of the market's
+reference fare as before. The test holds each band of distance within a
+tenth of the line. The world's own mix puts the shortest trips 9 % over
+the line and the trips of 1,000 to 1,499 miles 5 % under it. That
+spread was in the world before the change. A network carrier is paid
+1.100 of the line, a low-cost carrier 0.960 and an ultra-low-cost
+carrier 0.754.
+
+On the day of the change and before it, the test flew 0.836 full with
+the base fares at 0.996 of the line. The results before that were of 24
+December 2026, with each network carrier and each low-cost carrier
+selling its main cabin as 3 brands: 0.836 full with the base fares at
+1.008 of the line. The section
 "Brands" describes them. The brands moved the world, and it was
 calibrated again. A basic brand on the classes K and L sells to
 travellers who found the cheap classes closed and did not buy. With
