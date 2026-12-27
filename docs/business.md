@@ -242,8 +242,10 @@ that starts now, and $2.46.
 
 In the second run 1 flight of the 12,365 had no name list: the list of
 American 2337 from Columbus had 62 lines, and a message has 60 at the
-most. The first run was on a loaded machine, and fewer passengers
-reached its doors: its cabins were 0.74 to 0.79 full.
+most. That fault is fixed since then
+([known-defects.md](known-defects.md#fixed)). The first run was on a
+loaded machine, and fewer passengers reached its doors: its cabins
+were 0.74 to 0.79 full.
 
 ### The recorded day, step by step
 
@@ -667,6 +669,115 @@ delay is longer than the slack in the turnaround.
 `GET /carrier/XX/turn?flight=&board=` shows each task with its start and
 end.
 
+## Cabins
+
+An aircraft has up to 4 cabins: first (`F`), business (`C`), premium
+economy (`W`) and the main cabin (`Y`). `internal/cabins` holds the
+layouts, by aircraft type and by kind of carrier. The seat map of
+departure control, the inventory, the loadsheet, the seats of a flight in
+the schedule, the fleet and the growth tool read the seats from that 1
+place. jetway's `pkg/cabin` has the codes, their order and the table of
+booking classes by cabin. Its `docs/protocols.md` describes them under
+"Cabins". Until 26 December 2026 an aircraft had 2 cabins at most.
+
+### The layouts
+
+| Type | Network carrier | Low-cost carrier | Ultra-low-cost carrier |
+| --- | --- | --- | --- |
+| ATR 72 | Y70 | Y70 | Y70 |
+| Embraer 175 | C12 Y64 (American Eagle) | Y76 | Y76 |
+| Airbus A320 | C12 Y138 (American) | Y180 (easyJet) | Y180 (Frontier) |
+| Boeing 737-800 | C16 Y156 (American) | Y175 (Southwest) | Y189 (Ryanair) |
+| Airbus A321 | C20 Y170 (American) | Y220 | Y230 (Frontier) |
+| Boeing 787-9 | C30 W21 Y234 (American) | C35 Y340 (Scoot) | Y290 |
+| Boeing 777-300ER | F8 C52 W28 Y216 (American) | C40 Y380 | Y360 |
+
+- A layout with a carrier's name was read on 26 December 2026 in the
+  fleet table of that carrier's article in Wikipedia. The fleet pages of
+  American, United and British Airways refused the reader. Delta's own
+  pages were read: its A320 has 157 seats, its 737-800 has 160 and its
+  A321 has 191.
+- A layout with no name is the world's own. Air New Zealand's ATR 72-600
+  has 68 seats in 1 cabin.
+- A network carrier has American's layouts, because 1 carrier's table
+  gives each type of the world with 2, 3 and 4 cabins. American's seats
+  with more room for the legs are seats of its main cabin: 18 of the 138
+  on an A320.
+- The front cabin of a narrow-body has the code `C`. The carriers of the
+  United States call it first class.
+- An ultra-low-cost carrier has 1 cabin on each type. A regional aircraft
+  has 1 cabin or 2.
+- A type that the table does not have has 1 cabin of its seats. The
+  growth tool leases 30 types, and 23 of them have no layout.
+
+A cabin is premium economy when its seat is its own. ch-aviation counts a
+cabin as premium economy when it has at least 2 seats fewer in a row than
+the main cabin (support.ch-aviation.com, "What is the difference between
+Economy Plus/Comfort and Premium Economy cabins"). Delta's agency page
+calls Delta Premium Select "a superior economy cabin" with "up to 38
+inches of pitch, up to 19 inches of width". The layouts follow that: 7
+seats in a row of premium economy on a 787-9 where the main cabin has 9.
+
+IdeaWorksCompany counted the seats of the wide-bodies of 50 airlines in
+the middle of 2023, as the New Zealand Herald quotes it (25 January 2024):
+82.6 % in economy, 12.2 % in business, 4.6 % in premium economy and
+0.6 % in first. The network carrier's 787-9 here has 82.1 %, 10.5 % and
+7.4 %. Its 777-300ER has 71.1 %, 17.1 %, 9.2 % and 2.6 %.
+
+The short flights of a network carrier in Europe have another product:
+economy seats with the middle seat free, and a curtain that the carrier
+moves by the demand (Wikipedia, "Business class", and its article on
+British Airways). That cabin is not built. A network carrier in Europe
+has American's narrow-body.
+
+### A world that was compiled before the layouts
+
+The schedule compiler gives each flight the seats of its carrier's
+layout. A world file that was compiled before 26 December 2026 has the
+seats of a type with 1 cabin: 180 on each A320. When a world starts,
+each flight and each spare aircraft takes the seats of its layout, so
+an old file and a new one sell the same cabins. Compile a world again
+to have the seats in the file: its turnaround times were worked out for
+the seats that it had.
+
+In the compiled sky of 26 December 2026, 62,974 of the 103,688 flights
+of the week change, and the seats of the week go from 18,674,510 to
+17,035,981, which is 8.8 % fewer.
+
+| Kind of carrier | Type | Flights of the week | Seats before | Seats now |
+| --- | --- | --- | --- | --- |
+| Network | A320 | 33,531 | 180 | 150 |
+| Network | A321 | 19,930 | 220 | 190 |
+| Network | 787-9 | 3,279 | 290 | 285 |
+| Network | 777-300ER | 1,434 | 360 | 304 |
+| Low-cost | 787-9 | 166 | 290 | 375 |
+| Low-cost | 777-300ER | 31 | 360 | 420 |
+| Ultra-low-cost | A321 | 4,603 | 220 | 230 |
+
+The seats that were sold before were those of the seat map, and not the
+180 of the schedule: a network carrier's A320 had 12 seats in front and
+162 behind, and its A321 had 20 and 190. So a network carrier's A320
+sells 150 seats where it sold 174, and its A321 sells 190 where it sold
+210. The crews, the gates and the de-icing of a flight read the seats of
+the schedule, so they now read 150 where they read 180.
+
+### A smaller aircraft and a spare
+
+A spare is of the type of the flight that it takes, and has the cabins
+that were sold. A smaller aircraft that takes a flight has from three
+fifths to 19 in 20 of the seats, by the carrier's own layouts. A network
+carrier's 777-300ER gives way to its 787-9, which has no first. Its
+787-9 gives way to its A321, which has no premium economy. Its A321 gives
+way to its 737-800, its 737-800 to its A320, and its Embraer 175 to its
+ATR 72. Its A320 has no smaller aircraft.
+
+A passenger of a cabin that the smaller aircraft has not sits in the
+nearest cabin behind it. A passenger whose cabin is full on the smaller
+aircraft is tried in each cabin in front, the nearest first, and then in
+each cabin behind. Each record keeps the booked cabin and the cause. A
+passenger who sits behind the booked cabin is owed a part of the fare:
+see [an oversold cabin](#an-oversold-cabin).
+
 ## Fares
 
 jetway's `pkg/fare` prices an itinerary as Carl de Marcken describes in
@@ -689,10 +800,12 @@ paper's own examples.
   line less $15.40, over 1.075. At 1,000 miles the line is $230.40 and
   the base fare $200.00. Other regions scale the line without the taxes
   by an estimate.
-- **Ladder.** Each market has 14 booking classes. Full fare is 3.6 times
-  the lowest regular fare, inside the range of 3.3 to 4.1 in Peter
-  Belobaba's lectures. The cheaper classes need 3 to 30 days of advance
-  purchase and carry change fees.
+- **Ladder.** Each market has 17 booking classes: 14, and the 3 of
+  premium economy. Full fare is 3.6 times the lowest regular fare,
+  inside the range of 3.3 to 4.1 in Peter Belobaba's lectures. The
+  cheaper classes need 3 to 30 days of advance purchase and carry change
+  fees. [Fares by cabin](#fares-by-cabin) has the classes of each
+  cabin.
 - **Carriers.** A network carrier files at 1.06 of the market level and
   a low-cost carrier at 0.80. An ultra-low-cost carrier files at 0.50.
   Its travellers then pay 0.77 of the market's average fare, because it
@@ -762,6 +875,107 @@ the price at 1,000 miles and 11.1 % at 2,500.
 - **The passengers a day of a market** are the report's count. A count
   has no tax in it, and it did not move.
 
+### Fares by cabin
+
+Each cabin has its own classes on the ladder and its own level. The
+ladder has 17 classes.
+
+| Cabin | Classes | Lowest fare over the market's lowest regular fare | Rules |
+| --- | --- | --- | --- |
+| First | F | 9.0 | Refund |
+| Business | J C D | 4.0 to 6.0. Inside 1 region D is 2.6 | J and C: refund. D: 7 days inside 1 region and 21 days between 2 regions, a change fee |
+| Premium economy | W E T | 1.75 to 6.3 | W: refund. E: 7 days, a change fee. T: 21 days, a change fee |
+| Main cabin | Y B M H Q K L V S N | 0.8 to 3.6 | As before |
+
+- **Premium economy** is filed at 1.75 times the fare of the main cabin
+  with the same terms: W over Y, E over H and T over V. A consultant
+  whom the New Zealand Herald quotes (25 January 2024) says that premium
+  economy fares are "1.5 to twice the price of regular Economy" and
+  "typically half the price or less" of business. 1.75 is the middle of
+  that range. The letters are those of British Airways, which sells its
+  premium economy cabin in W, E and T (thepointsguy.com, "BA fare classes
+  explained"). Delta uses P, A and G, and United O, A and R. jetway's
+  table of classes can be a carrier's own. The world has 1 table.
+- **The rules of premium economy.** Delta's page for Delta Premium
+  Select has a fare that can be changed and gives no refund, and a fare
+  with a refund. The days of the lowest class, 21, are on Air Canada's
+  own page for a sale of business and premium economy fares in 2026: "A
+  minimum 21-day advance purchase is required"
+  (aircanada.com/en-us/premium-cabins-offer). The terms of a sale of
+  British Airways give its premium economy 14, 21 or 28 days by route
+  (a forum post of 22 January 2019 that quotes them, vielfliegertreff.de).
+  The 7 days of class E are those of the main cabin's class with the
+  same terms, and are the world's own.
+- **The advance purchase of the lowest fare in front.** Class D, the
+  lowest class of business, needs 7 days on a market inside 1 region and
+  21 days on a market between 2 regions. The pages that were read give
+  these days. Inside the United States, America West filed "two
+  nonrefundable first-class fares", "one with a seven-day advance
+  purchase requirement and the other with no advance purchase
+  requirement" (insideflyer.com, 29 March 2004), and a page on United's
+  fare basis codes says of the days in a code that "the most frequent
+  ones are 7, 14, and 21 days" (frequentlyflying.boardingarea.com, 4 May
+  2011). No page with the rule text of a first class fare of today's
+  carriers inside the United States was opened. For long flights, Air
+  Canada's page has 21 days, the sale terms of British Airways have 14,
+  21, 28 or 90 days for business by route, a fare of American and
+  British Airways from Amsterdam had "Reservations 28 days in advance"
+  (turningleftforless.com, 21 March 2019), and fares from Prague had "2
+  week advance" (the same site, 20 September 2017). The 2 numbers are
+  inside what the pages give, and the choice of 7 and of 21 among them
+  is the world's own. Until 27 December 2026 class D had 3 days on each
+  market. A traveller who booked in the last week then found the seat in
+  front under full fare in the main cabin, and full fare fell under its
+  share of the travellers. First has 1 class, with a refund: a discount
+  class of first is not built.
+- **The front cabin inside 1 region.** Class D, the discount class of
+  the front cabin, is filed at 0.65 of its level on a market inside 1
+  region. The seat there is a wider seat, and on a long flight it is a
+  bed. A sample of fares of November 2026 has first class at "about 2.1
+  times the main cabin fare on the same flight": 2.2 times under 700
+  miles, 2.0 from 700 to 1,500 miles and 3.0 over 1,500 miles
+  (withautopilot.com/blog/how-much-is-a-first-class-ticket). At 0.65
+  class D is 2.6 times the lowest regular fare, which is 2.1 times what
+  a traveller in the main cabin pays on average. Class D has no refund
+  and a change fee. Delta's pages give its usual first class fare as one
+  with no refund. 2 more pages have the price of first class inside the
+  United States against the main cabin. A page of kayak.com of 15
+  September 2025 has $846 for first and $316 for economy, from its
+  searches of March 2024 to August 2025: 2.7 times. A page of
+  upgradedpoints.com (7 August 2023; the cheapest one-way fares of 12
+  routes in June 2023) has $419.62 against $135.07 on Delta and $370.43
+  against $134.58 on American, which are 3.1 and 2.8 times, and 2.0
+  times from Los Angeles to San Francisco and 4.5 from New York to Los
+  Angeles. In the world of the calibration a passenger in front pays
+  3.0 times what a passenger in the main cabin pays for the same leg.
+  The level of the classes in front was not changed.
+- **A fare with a refund in front is over full fare in the main cabin.**
+  Classes J and C keep their level inside a region: 6.0 and 5.0 times
+  the lowest regular fare, where full fare Y is 3.6. For 1 day of the
+  build each class of the front cabin was at 0.57 of its level there,
+  and class C, with a refund, was under full fare Y. A traveller who
+  wanted a refund then bought class C: on a test carrier class Y fell
+  from 32 to 12 in 1,000 seats sold, and class C rose from 33 to 98.
+  The spiral-down test failed on that, and not on the calibration.
+- **The front cabin between 2 regions** has the levels that it had. They
+  are estimates. A search result of an IATA chart of 26 July 2024 says
+  that premium fares are about 5 times economy fares on average. The
+  chart was not opened.
+- **Brands in the front cabins.** The default ladder has no brands in
+  first, business or premium economy. The classes of each of those
+  cabins carry the terms. Delta has filed brands in each cabin since 8
+  July 2026 (pro.delta.com, "New Fare Basis Code Structure"). A plan can
+  file a ladder for cabin `F`, `C` or `W`.
+
+Premium economy is a cabin and not a brand of the main cabin. A brand
+shares the seats of its class with the other brands of the class. Premium
+economy has its own seats, and the seat has more room. It has its own
+classes, its own limit, its own record of bookings and its own forecast.
+It can be oversold when the main cabin is not, and a passenger can be
+moved into it or out of it. The 3 brands divide the fares of the main
+cabin by what the price includes. A traveller chooses a cabin and, in
+the main cabin, a brand.
+
 ### Calibration
 
 A test fills a US world of 12 carriers and 12,237 flights and compares
@@ -773,33 +987,83 @@ carriers in the test do the same.
 
 | Measure | Target | Result |
 | --- | --- | --- |
-| Load factor, of passengers carried | 0.82 | 0.837 |
-| Price paid with the taxes, as a share of the report's line | 1.00 | 1.002 |
-| Ultra-low-cost carriers, as a share of their markets | 0.749 in the report | 0.75 |
+| Load factor, of passengers carried | 0.82, held from 0.80 to 0.84 | 0.837 |
+| Price paid with the taxes, as a share of the report's line | 1.00, held from 0.97 to 1.03 | 0.995 |
+| Ultra-low-cost carriers, as a share of their markets | 0.749 in the report | 0.76 |
 | Bookings that do not come | about 0.10 | 0.091 |
-| Passengers denied boarding in each 10,000 carried | 4.4 in 2018, 10 in 2012 | 7.2 |
-| Travellers turned away by a limit who take another departure | 0.15 to 0.55 | 0.25 |
-| Seats booked that are cancelled before the day | 0.046 to 0.144 at 1 airline | 0.064 |
+| Passengers denied boarding in each 10,000 carried | 4.4 in 2018, 10 in 2012 | 5.8 |
+| Travellers turned away by a limit who take another departure | 0.15 to 0.55 | 0.27 |
+| Seats booked that are cancelled before the day | 0.046 to 0.144 at 1 airline | 0.059 |
+| Travellers at full fare in the main cabin | 0.05 to 0.12, the world's own | 0.050 |
+| Travellers on the deep discounts | 0.45 to 0.65, the world's own | 0.537 |
 | Travellers who chose a fare that the engine refused | 0 | 0 |
 
 | Trips | Price paid with the taxes, as a share of the line | Share of what the travellers paid |
 | --- | --- | --- |
-| Under 500 miles | 1.089 | 0.175 |
-| 500 to 999 miles | 1.006 | 0.380 |
-| 1,000 to 1,499 miles | 0.952 | 0.234 |
-| 1,500 to 2,499 miles | 0.979 | 0.176 |
-| 2,500 miles or more | 1.043 | 0.034 |
+| Under 500 miles | 1.081 | 0.176 |
+| 500 to 999 miles | 0.997 | 0.373 |
+| 1,000 to 1,499 miles | 0.946 | 0.239 |
+| 1,500 to 2,499 miles | 0.978 | 0.175 |
+| 2,500 miles or more | 1.009 | 0.037 |
 
-The results are of 27 December 2026, with the base fares filed from the
-line less the taxes. The carriers keep 0.863 of what the travellers
-pay. No constant of the calibration moved: the travellers choose among
-base fares, and each base fare is the same share of the market's
-reference fare as before. The test holds each band of distance within a
-tenth of the line. The world's own mix puts the shortest trips 9 % over
-the line and the trips of 1,000 to 1,499 miles 5 % under it. That
-spread was in the world before the change. A network carrier is paid
-1.100 of the line, a low-cost carrier 0.960 and an ultra-low-cost
-carrier 0.754.
+| Cabin | Seats | Booked at departure, of its seats | Share of the fares | Fare for a passenger and leg | The same, over the main cabin |
+| --- | --- | --- | --- | --- | --- |
+| Business, which is first class inside the United States | 89,016 | 0.671 | 0.089 | $471.92 | 3.02 |
+| Premium economy | 2,520 | 0.488 | 0.002 | $608.95 | 3.90 |
+| Main cabin | 1,966,554 | 0.933 | 0.908 | $156.29 | 1.00 |
+
+The results are of 27 December 2026, with the cabins. The carriers keep
+0.862 of what the travellers pay. A network carrier is paid 1.088 of
+the line, a low-cost carrier 0.972 and an ultra-low-cost carrier 0.764.
+The test holds each band of distance within a tenth of the line. The
+world's own mix puts the shortest trips 8 % over the line and the trips
+of 1,000 to 1,499 miles 5 % under it.
+
+The cabins moved the world, and it was calibrated again. A traveller
+chooses a cabin, where a fixed share of the travellers flew in front
+before, and a network carrier's aircraft has the seats of its layout,
+which are 8.8 % fewer seats in the compiled sky. 4 constants moved and 1
+rule.
+
+| Constant | Before | Now |
+| --- | --- | --- |
+| The mean worth of 1 hour of room, `comfortMean` | $35 | $180 |
+| The mean fare over the lowest regular fare, `mixRatio` | 1.258 | 1.21 |
+| Travellers who consider a flight for each passenger in a seat, `pool` | 100 for 66.2 | 100 for 68.4 |
+| The same on a carrier that sells by brand, `BrandedPool` | 100 for 71 | 100 for 73.3 |
+| The advance purchase of class D | 3 days | 7 days inside 1 region, 21 between 2 |
+
+- **The seats in front do not bring the level back alone.** With the
+  constants of 26 December the world paid 0.949 of the line. A front
+  cabin 2 times as full raised that by less than 1 point: 3 parts in 4
+  of what the front gained, the main cabin lost. The fares are filed 4 %
+  higher (`mixRatio`), and the pools are 3 % smaller for the smaller
+  aircraft.
+- **The front cabin is 0.67 full of passengers who bought its fares.**
+  Delta's president gave 75 points paid in 100 seats for its domestic
+  first class in 2024 (see [what the cabins carry](#what-the-cabins-carry)).
+  The world is not at that figure. With a higher worth of room the
+  front fills more, and fewer travellers pay full fare in the main
+  cabin: the share at full fare is at its lower bound of 0.05. The load
+  is near its upper bound of 0.84, and a larger pool of travellers
+  raises both. The 2 bounds were not moved.
+- **The 2 bounds on the classes are the world's own.** The share of the
+  travellers at full fare counts class Y of the main cabin. It was
+  measured on the world of 18 November 2026, at about 1 traveller in 9,
+  and the bound was put around that figure. No published figure is
+  behind it. A traveller in a class of the front cabin with a refund is
+  not in it.
+- With 14 days for class D on each market the front cabin was 0.41 full
+  and its passengers paid 3.25 times the main cabin's fare. With 3 days,
+  as before, it was 0.64 full at the same worth of room, and the share
+  at full fare was 0.049, under its bound.
+
+The results before the cabins were of the same day, with the base fares
+filed from the line less the taxes: 0.837 full at 1.002 of the line,
+with the shortest trips 9 % over the line. No constant of the
+calibration moved for the taxes: the travellers choose among base
+fares, and each base fare is the same share of the market's reference
+fare as before.
 
 On the day of the change and before it, the test flew 0.836 full with
 the base fares at 0.996 of the line. The results before that were of 24
@@ -877,6 +1141,53 @@ goes from 186 sales to 218. A carrier that raises them 25 % goes to 139.
 The advance sales use the same model. For each flight the simulator
 draws a pool of travellers and sells to them in the order of their
 booking dates.
+
+### Who chooses which cabin
+
+A traveller chooses a cabin. Until 26 December 2026 a fixed share of the
+travellers flew in front, and they bought no fare of the main cabin.
+
+- **The worth of room.** Each traveller puts a worth on 1 hour in a seat
+  with the room of 1 more main cabin seat. The worth is drawn around a
+  mean of $180. That mean is the world's own, and the calibration sets
+  it: it is the mean at which the front cabin of the test world is
+  fullest with each measure of the calibration inside its bound. It was
+  $35 before the calibration with the cabins.
+- **The room of a seat** is in main cabin seats: 1.5 for the front seat
+  of a narrow-body, and 1.5 for premium economy, 4 for business and 5
+  for first on a wide-body. These are the cabin class factors by which
+  IATA's Recommended Practice 1726 divides the carbon dioxide of a
+  flight between its passengers. They were read in a search result, and
+  the document was not opened. Pages that were opened agree with 2 of
+  them. Delta's page gives a first class seat of its 737-800 as 20.9
+  inches wide at 38 to 39 inches of pitch, and a main cabin seat as 17.3
+  inches at 31: that is 1.5 times the room. A page of
+  australianfrequentflyer.com.au says that premium economy has "roughly
+  40-50% more space than an Economy seat".
+- **The worth of a cabin** on a flight is the hours of the flight,
+  multiplied by the room that its seat adds, multiplied by the
+  traveller's worth of an hour. For the mean traveller a front seat on a
+  flight of 150 minutes is worth $225. On a flight of 8 hours premium
+  economy is worth $720, business $4,320 and first $5,760. Half of the
+  travellers put less than $125 on the hour, and 1 in 10 more than
+  $414.
+- **The choice.** A traveller is shown each fare on sale in each cabin
+  that the aircraft of each flight of the trip has. An offer costs the
+  traveller its price and the costs of its rules, less the worth of its
+  cabin. The traveller takes the offer with the lowest cost.
+- **Who pays.** The most that a traveller pays is held against the price
+  alone. A traveller on leisure with the lowest regular fare as the most
+  buys no seat in business, whatever the worth of the room. Premium
+  economy therefore sells to the traveller who puts a worth on room and
+  cannot pay for business. Of 100 travellers on business, 35 have an
+  employer that pays for business on a flight of 6 hours or more, and 25
+  an employer that pays for premium economy. A cabin that the employer
+  pays for is worth 10 times as much to the traveller, and the most that
+  the employer pays still holds. The 3 numbers are the world's own. No
+  survey of travel policies was read.
+- **The day's own travellers** are shown 1 cabin at a time by a seller.
+  Such a traveller picks the cabin first, by the lowest fare that the
+  seller files in each cabin, and shops in that cabin.
 
 ### The calendar
 
@@ -1494,10 +1805,11 @@ flight.
   and the airport reads the tier from the number.
 - **Upgrades.** When check-in closes, 45 minutes before departure, the
   members with standing in the main cabin are moved into the free seats
-  of business, and then of first. The highest tier goes first, and then
-  the member who checked in first. A member in a brand that earns no
-  miles is not moved. Delta's windows of 120, 72 and 24 hours are not
-  built: each tier is moved at the 1 time.
+  of the cabin in front, on an aircraft with 2 cabins. The highest tier
+  goes first, and then the member who checked in first. A member in a
+  brand that earns no miles is not moved. Delta's windows of 120, 72 and
+  24 hours are not built: each tier is moved at the 1 time. The carrier
+  sells the free seats first: see [upgrades](#upgrades).
 - **An oversold flight.** A member who waits for a seat with a claim to
   one is seated before a passenger who is no member, and a higher tier
   before a lower. Before, the passenger who had waited longest was
@@ -1613,11 +1925,12 @@ connecting request the controller compares the fare with the bid prices
 of the legs. A leg's room is the bookings its cabin may still take,
 which is more than the seats left where the carrier overbooks.
 
-Each carrier also keeps a record of each whole trip of its main cabin:
+Each carrier also keeps a record of each whole trip of each cabin:
 over 1 leg, or over 2. In the booking window a network programme prices
 each leg from those records at each of the 16 time frames, and a trip
 over 2 legs is sold by what it is worth to each leg: its fare less the
-other leg's price. [revenue-management.md](revenue-management.md) has
+other leg's price. Each cabin has its own programme, over the trips of
+that cabin, because the cabins of an aircraft share no seat. [revenue-management.md](revenue-management.md) has
 the method, its sources and what it earns: 0.6 % of a day's fares at
 the load of an ordinary day, and 1.2 % on a busy one.
 
@@ -1698,6 +2011,91 @@ December 2026, when the base fares were about 15 % higher.
   sold to 1.9 %, because K sells only while L is closed.
 - **Fare adjusted.** Revenue holds and is 17 % above the fixed limits.
 
+**With a cabin in front.** Since 26 December 2026 a traveller chooses a
+cabin, and the same test measures the main cabin and the cabins in front
+apart. The carrier's aircraft have fewer seats than they had, so the
+amounts are lower than in the table above. The figures are of 26 December
+2026, from the seed of the test.
+
+| Reading | Main cabin, days 9 to 13 | Main cabin, last 5 days | Change | Cabins in front, days 9 to 13 | Cabins in front, last 5 days |
+| --- | --- | --- | --- | --- | --- |
+| Sales read as demand | $27.2 million | $25.8 million | −5.1 % | $4.15 million | $5.73 million |
+| Unconstrained, class by class | $29.5 million | $29.9 million | +1.4 % | $2.16 million | $2.59 million |
+| Fare adjusted | $29.0 million | $29.7 million | +2.4 % | $2.15 million | $2.39 million |
+
+On the fixed limits the main cabin earns $25.7 million a day and the
+cabins in front $1.73 million.
+
+- **The main cabin still spirals down.** Read as demand, its fares fall
+  5.1 % and end 0.7 % over the fixed limits. Full fare goes from 22 to
+  15 in 1,000 seats sold.
+- **The cabin in front takes the travellers.** The main cabin fills with
+  its cheapest class, and a traveller whom it turns away buys class D
+  of the front cabin, which is 2.6 times the lowest regular fare. The
+  fares of the cabins in front rise 38 %, and the carrier's fares in all
+  go from $31.4 million to $31.6 million. A carrier that looks at its
+  total does not see the spiral.
+- **Fare adjustment does not end over the unconstrained reading.** It
+  ends 0.6 % under it in the main cabin, and 1.2 % under it in all. On
+  the tree of 24 December it ended 0.9 % over it, from the same seed.
+  Fare adjustment closes a class to move its travellers up the ladder.
+  A part of them now buys class D in front, which is filed under class
+  B and under full fare. Class Y is 35 in 1,000 seats sold where it was
+  41, and class B is 2 where it was 8. The record of the main cabin has
+  those travellers as looks with no sale: no forecast knows that a
+  traveller who left 1 cabin bought in another. Fare adjustment is still
+  rising when the test ends: 0.6 % in its last 15 days, where the
+  unconstrained reading gains 0.05 %.
+- **With 1 cabin on each aircraft** the same travellers give the result
+  of the papers: sales read as demand lose 3.2 %, the unconstrained
+  reading gains 1.4 %, and fare adjustment gains 3.2 % and ends 0.25 %
+  over the unconstrained reading.
+
+**After the calibration with the cabins.** On 27 December 2026 the
+world was calibrated with the cabins ([calibration](#calibration)): the
+mean worth of an hour of room went from $35 to $180, and the front
+cabin is 2 times as full from the first day. The 3 readings were
+measured again on 3 seeds. The figures are millions a day in the last 5
+days of the 38, and the change from the days 9 to 13.
+
+| Seed | Main cabin, fixed limits | Main cabin, sales read as demand | Main cabin, unconstrained | Main cabin, fare adjusted | Cabins in front: sales, unconstrained, fare adjusted | All cabins: sales, unconstrained, fare adjusted |
+| --- | --- | --- | --- | --- | --- | --- |
+| 3 | 20.89 | 22.80 (−2.7 %) | 25.71 (+1.5 %) | 25.49 (+2.8 %) | 7.16, 6.74, 6.69 | 29.96, 32.45, 32.18 |
+| 11 | 20.88 | 22.79 (−2.8 %) | 25.75 (+1.6 %) | 25.55 (+3.2 %) | 7.18, 6.77, 6.71 | 29.97, 32.51, 32.26 |
+| 29 | 20.90 | 22.83 (−2.8 %) | 25.78 (+1.4 %) | 25.53 (+2.7 %) | 7.20, 6.79, 6.75 | 30.03, 32.57, 32.29 |
+
+- **The main cabin spirals down more slowly.** Read as demand, its fares
+  fall 2.7 to 2.8 % in 30 days, and full fare goes from 14 to 11 in
+  1,000 seats sold. They end 11 % under the unconstrained reading. They
+  end 9 % over the fixed limits, which earn the least of the 4 in this
+  world.
+- **The cabins in front do not gain a quarter now.** They are near their
+  seats from the first day. Under sales read as demand they earn 4 to 7
+  % more than under the 2 other readings on each day, because the main
+  cabin turns more travellers away. In all cabins the carrier earns 7 to
+  8 % less than under each of the 2 other readings.
+- **Fare adjustment earns less than the unconstrained reading.** On each
+  of the 3 seeds it ends 0.8 to 0.9 % under it, in the main cabin and in
+  all cabins. It is still rising faster: 2.7 to 3.2 % against 1.4 to 1.6
+  %. Fare adjustment is the default forecaster. The cause is not found
+  ([known defects](known-defects.md)). 1 cause was tried and is not it.
+  A traveller who looks at the main cabin and buys in front on the same
+  flight is a look with no sale in the main cabin's record. With that
+  look taken out of the record, fare adjustment ended 1.23 % under the
+  unconstrained reading in all cabins where it ended 1.28 % under it
+  (seed 3, the constants of 26 December): such travellers are 1 to 3 in
+  100.
+- The test holds these statements now. It held others until the
+  calibration: a fall of 3 % or more, an end within 4 % of the fixed
+  limits, a loss of a quarter of full fare, and a gain of a quarter in
+  the cabins in front.
+
+The test first failed for another cause. For 1 day of the build the
+fares of the front cabin with a refund were under full fare in the main
+cabin: see [fares by cabin](#fares-by-cabin). The travellers of full
+fare then bought in front, the classes that spiral held half of their
+passengers, and sales read as demand lost 1.5 %.
+
 jetway has the same comparison on example 5 of the spiral-down paper.
 The manager's model protects 70 seats of 100, and the best level is 95,
 as in the paper. From 70, sales read as demand end at 7 seats protected.
@@ -1762,13 +2160,15 @@ is a denied boarding.
   that may hold 107 bookings at departure, and that keeps 0.9 of the
   bookings it holds 3 weeks out, may hold 118 then.
 - **Who overbooks.** JetBlue and Southwest say that they do not
-  overbook, and their cabins sell to the seat count. No carrier
-  overbooks a front cabin. A flight overbooks only after 7 departures
-  are on its record.
+  overbook, and their cabins sell to the seat count. A carrier overbooks
+  its main cabin, and a cabin in front only when its strategy for that
+  cabin says so: see [an oversold cabin](#an-oversold-cabin). A flight
+  overbooks only after 7 departures are on its record.
 - **At the airport.** jetway's departure control resolves an oversold
   cabin in 4 steps. A booked passenger who comes to a full cabin waits
   for a seat. When check-in closes, the passengers who wait take the
-  seats of the no-shows, in the front cabin when the main cabin is full.
+  seats of the no-shows, in the nearest cabin in front when their own
+  is full.
   The agent then asks for volunteers, and 1 seated passenger in 25
   agrees, which is an estimate. That gives about 11 volunteers for each
   passenger turned away. US airlines reported 9 to 1 in 2012 and 33 to 1
@@ -1811,6 +2211,227 @@ front.
 jetway's tests hold the 3 overbooking models against the worked figures
 of the lecture.
 
+### An oversold cabin
+
+Each cabin has its own record of bookings, its own forecast, its own
+limits and its own price of the next seat. Each cabin also has its own
+record of who came, and its own limit over its seats.
+
+- **Which cabin is overbooked.** A carrier that overbooks does so in the
+  main cabin. A page of viewfromthewing.com of 24 September 2024 says:
+  "Airlines overbook coach, but rarely overbook business and first
+  class." A cabin in front is overbooked when the carrier's strategy for
+  that cabin says so: `strategy` with `overbook` and `class` C, W or F.
+  The limit is then from that cabin's own record of who came.
+- **Main cabin seats sold on the empty seats in front.** An airline
+  accepts "additional bookings in economy fare classes when some premium
+  cabin seats are expected to remain empty", and the paper that says so
+  finds gains of up to 1.1 % of revenue and says that this "should only
+  be implemented in the final stages of the booking process"
+  (Escovar-Alvarez and Belobaba, Journal of Revenue and Pricing
+  Management 21, 2022, read in its abstract). It is a choice of the
+  carrier here: `strategy` with `overflow`, from 0 to 1. The main cabin
+  may then hold that share of the seats that the records expect empty in
+  the cabins in front, over its own limit, in the last 7 days before
+  departure. The 7 days are the world's own. No carrier does it by
+  default.
+- **At the airport.** A passenger with a booking whose cabin has no seat
+  waits for one. When check-in closes, the passenger sits in the nearest
+  cabin in front that has a free seat. A passenger sits in a cabin
+  behind only when no cabin in front has a seat. A passenger with no
+  seat in any cabin is asked to volunteer or is denied boarding, as
+  before. A carrier can change this with the `oversold` lever: `up`
+  moves no passenger down, and `stay` moves no passenger.
+- **Who is first.** The passengers who wait are served in the order that
+  the airport had: a member of the carrier's programme before another
+  passenger, a higher tier before a lower, and then the passenger who
+  has waited longest. 14 CFR 250.3(b) lists the factors that a carrier
+  may use: the time of check-in, a seat assignment, the fare paid, the
+  frequent flyer status, and a disability or an unaccompanied minor.
+  Delta's contract of carriage, Rule 20(C), accommodates the passengers
+  of first and business, its members with standing and its corporate
+  travellers before the others. A page of onemileatatime.com of 29
+  November 2025 says that "operational upgrades are prioritized by elite
+  status and/or the fare type booked". The fare paid is not in the order
+  here.
+- **A passenger who is moved up** pays nothing more. Article 10(1) of
+  Regulation 261 says that the carrier "may not request any
+  supplementary payment".
+- **A passenger who is moved down** is owed a part of the fare, and the
+  scorecard has it as the cost "downgrades". Under Article 10(2) of
+  Regulation 261 the carrier gives back 30 % of the price of the ticket
+  for a flight of 1,500 kilometres or less, 50 % for a flight inside the
+  Community of more than 1,500 kilometres and for each other flight from
+  1,500 to 3,500 kilometres, and 75 % for each other flight. The price
+  is that of the flight on which the passenger was moved (Court of
+  Justice, case C-255/15). Under 14 CFR 250.6(c) a passenger who is
+  seated in another section of the aircraft is owed no denied boarding
+  compensation, "except that a passenger seated in a section for which a
+  lower fare is charged shall be entitled to an appropriate refund".
+  Delta's Rule 20 gives "a refund of the difference in fare", and the
+  refund here is the fare paid less the lowest fare of the cabin that
+  seated the passenger. The same holds where neither rule does, which is
+  the world's own rule.
+
+The Regulation was read on legislation.gov.uk, which has the text that
+the Union adopted. The rule of the United States was read on
+law.cornell.edu.
+
+### Upgrades
+
+A carrier sells a passenger a seat in the next cabin in front, and gives
+the seats that are left to its members with standing.
+
+- **The offer before the day.** On a day that the carrier chooses, 2
+  days before departure by default, each cabin offers the seats that it
+  has over its bookings, the bookings that its own record still expects,
+  and the seats that the carrier keeps. A cabin with fewer than 7
+  departures on record offers none. The cabins are served from the
+  front, and the passengers in the order of their bookings. Lufthansa
+  answers a bid "about 48 hours before departure", and Qantas invites
+  its passengers 7 days before departure. Both were read in search
+  results.
+- **The price** is a share of the difference between the lowest fares of
+  the 2 cabins on the flight: 0.5 by default, before the day and at
+  check-in. The share is the world's own. No page with the price of an
+  upgrade as a share of the fares, or with the share of passengers who
+  take an offer, was found. 2 pages report single prices: American
+  sells an upgrade "for as little as $40" (viewfromthewing.com, 22
+  November 2024), and a reader of that site saw offers for 1 flight
+  fall from $1,420 to $40 before boarding.
+- **Who takes it.** A passenger takes the seat when the room that it
+  adds is worth its price, and the fare and the price together are no
+  more than the passenger will pay. A passenger in a brand that earns no
+  miles has no offer. Delta's agency page says of its basic fares: "No
+  complimentary or paid upgrades."
+- **What it does.** The passenger's booking moves to the cabin in front,
+  in that cabin's lowest class, and the seat in the cabin behind is on
+  sale again. The fare of the booking is the fare that was bought.
+- **At check-in.** When check-in closes, and after the passengers who
+  wait for a seat are seated, each cabin sells seats to the accepted
+  passengers of the cabin behind for the price at check-in. It sells
+  the seats that it has free, less the bookings that its own forecast
+  still expects in the time that is left and the seats that the carrier
+  keeps. The forecast expects the share of the day's bookings that is
+  still to come at the clock's time, so at the close of check-in it
+  expects few: 45 bookings on 60 flights of a test world, where it
+  expected 306 at 05:00. TAP's
+  page sells a fixed-price upgrade "from the opening of Check-in until
+  two hours before the flight's departure".
+- **How many seats are sold at check-in.** A passenger who had the offer
+  before the day did not take it at its price. At 1 price that passenger
+  does not take it at check-in. The seats sold at check-in are then
+  those of the passengers who booked after the day of the offer, which
+  is few seats. On a day of 4 carriers and 1,532 flights the carriers
+  sold 347 seats at check-in and gave 1,219 to members; on a world of 1
+  carrier and 60 flights they sold 13 and gave 52. That is 1 seat sold
+  for 4 given, where the pages of American have 1 for 13. The offer does
+  not
+  have 2 things that a carrier's offer has. A passenger sees the offer 1
+  time before the day, at 1 price: no carrier here lowers its price as
+  the day comes near. A passenger with no e-mail address and no mobile
+  number in the record has the offer before the day all the same: such
+  a passenger of a real carrier sees it first at check-in. That is the
+  size that the pages give. Of American's
+  upgrades in 2019, 75 in 100 were complimentary or with its 500-mile
+  certificates, 13 were with miles, 6.1 with systemwide certificates,
+  and 5.6 were paid for on the day of departure (onemileatatime.com, 15
+  November 2019, from a post of a named observer and not from the
+  carrier). Delta's president said in November 2024 that its domestic
+  first class flies 92 % full, with "right around 75" paid and "12
+  points going to upgrades" (viewfromthewing.com, 22 November 2024).
+  With a lower price at check-in the seats in front fill with
+  passengers who pay, before a member has one: at 0.3 a test world sold
+  148 seats at check-in on a day on which 4 members were moved.
+- **Members with standing** are moved from the main cabin into the next
+  cabin in front on an aircraft with 2 cabins. A wide-body gives no seat
+  for standing. Delta's page says: "Complimentary Upgrades are not
+  permitted to Delta Premium Select or Delta One" for flights outside
+  the 50 states. Until 26 December 2026 the members moved into business
+  and first on each aircraft.
+- **Who is first.** The passenger who pays is before the member, by
+  default. Delta's page puts "Cabin Purchased (Original and Paid
+  Upgrades)" second in its order, over each other way to break a tie,
+  and says that upgrade certificates "have a higher priority than
+  Medallion Complimentary Upgrades". A page of onemileatatime.com says
+  of American that "confirmed upgrades with cash or miles would also
+  clear first". The `upgrades` lever puts the member first with `first`
+  `standing`.
+- **Where the money is.** The price of an upgrade is revenue of the
+  extras, under the code `UPG`, and is not in the fares. The fares are
+  held against the Consumer Airfare Report, whose fare is the value of
+  the ticket when it was bought. IdeaWorksCompany defines ancillary
+  revenue as "revenue beyond the sale of tickets that is generated by
+  direct sales to passengers". United's annual report for 2024 records
+  "bag fees and seat upgrades" to passenger revenue at the time of the
+  travel, beside its fares.
+
+### What the cabins carry
+
+The world was calibrated with the cabins on 27 December 2026
+([calibration](#calibration)). The US world of 12 carriers flies 0.837
+full at 0.995 of the report's line. Its front cabin is 0.671 full of
+passengers who bought its fares, and they pay 3.0 times what a passenger
+of the main cabin pays for the same leg. That cabin has 4.3 % of the
+seats and 8.9 % of the fares. Of the travellers, 2.5 % bought class D,
+0.6 % class C and under 0.1 % class J. That world has few wide-bodies:
+premium economy has 2,520 seats and is 0.488 full.
+
+A day of 4 carriers of the compiled sky (Alaska, Aegean, British Airways
+and Jetstar; 1,532 flights; 27 December 2026) was sold and flown 2 times
+from 1 seed: with no offer of a seat in front, and with the default
+offer. Each carrier has its programme.
+
+| Cabin | Seats | Booked, no offer | Booked, default offer | Of the passengers | Of the fares | Fare for a passenger, no offer |
+| --- | --- | --- | --- | --- | --- | --- |
+| First | 400 | 0.177 | 0.282 | under 0.1 % | 0.5 % | $3,716 |
+| Business | 20,232 | 0.581 | 0.704 | 4.9 % | 16.8 % | $686 |
+| Premium economy | 4,067 | 0.669 | 0.960 | 1.1 % | 4.9 % | $872 |
+| Main cabin | 249,016 | 0.902 | 0.890 | 93.9 % | 77.7 % | $167 |
+
+| Measure | No offer | Default offer |
+| --- | --- | --- |
+| Revenue of the day | $74.75 million | $75.57 million |
+| Profit of the day | $12.74 million | $13.57 million |
+| Seats in front sold before the day | 0 | 3,817 |
+| Seats in front sold at check-in | 0 | 347 |
+| Money of the upgrades | $0 | $715,518 |
+| Seats given to members with standing | 1,436 | 1,219 |
+| Passengers moved up for want of a seat | 90 | 22 |
+| Passengers denied boarding | 81 | 57 |
+
+- **First and business have 4.9 % of the passengers** with no offer and
+  5.9 % with it. IATA has 5.5 % for first and business on international
+  routes in 2025. 3 of the 4 carriers fly short routes.
+- **The offer.** The price share of the offer stays at 0.5 of the fare
+  difference. With it, 72 in 100 seats of business hold a passenger who
+  paid for the seat, as a fare or as an upgrade, 6 hold a member with
+  standing and 22 are empty. Delta's president gave 75, 12 and 8 for its
+  domestic first class. Of 5,383 upgrades, 71 % were bought before the
+  day, 6 % at check-in and 23 % given. Premium economy fills: 1,275 of
+  its 4,067 seats are bought as upgrades before the day. No page with
+  that share was found.
+- **Seats sold at check-in: 347 on 1,532 flights**, where 1,219 seats
+  were given. A world of 1 carrier and 60 flights sold 13 and gave 52.
+  Before the calibration, with the worth of room at a fifth, that world
+  sold none and gave 78.
+
+The figures to hold the cabins against, each from a page that was read:
+
+| Measure | Published | Page |
+| --- | --- | --- |
+| First class seats sold for money, US domestic | 88 % in 2024, 74 % a year before, 14 % in 2011 | onemileatatime.com/delta-upgrade-statistics, from Delta's investor day |
+| The same, as Delta's president gave it | 75 points paid and 12 points of upgrades in a load of 92 | viewfromthewing.com, 22 November 2024 |
+| Upgrades paid for on the day of departure, of all upgrades | 5.6 in 100 at American in 2019 | onemileatatime.com, 15 November 2019 |
+| First class fare over the main cabin fare, same flight | 2.1, and 2.0 to 3.0 by distance | withautopilot.com, a sample of November 2026 |
+| First and business, of international passengers | 5.5 % in 2025, 6 % in 2024 | IATA's press releases of 16 July 2026 and 4 August 2025 |
+| First and business, of international revenue | about 30 % before 2020, 27.2 % in the first quarter of 2017 | centreforaviation.com citing IATA, and travelweek.ca |
+| Premium seats, of the seats flown | 12 % at United in 2025 | United's release of 20 January 2026 |
+
+Delta's "premium products" were 42.7 % of its passenger revenue in 2025
+(its annual report). They have its seats with more room for the legs,
+which are seats of the main cabin here, so the figure is not held.
+
 ### The start
 
 A flight has no record at first. It sells its first 7 departures under
@@ -1833,16 +2454,12 @@ A flight with no record uses a fixed mix that every flight shares. The
 day's selling holds each main cabin to the limit that the carrier set
 when the day was filled.
 
-On the calibration day, 1 traveller in 16 pays full fare. More than half
-fly in the 4 cheapest classes. About 1 in 45 flies in the front cabin.
-
-A network carrier's narrow-body has a front cabin with 2 seats on each
-side of the aisle: 12 seats on an A320, 16 on a 737-800 and 20 on an
-A321. The large US carriers fit about that. A low-cost carrier's
-narrow-body has one cabin. In a short market 7 % of travellers want the
-front cabin, which is an estimate set to the size of the cabin. The
-fares of the front cabin are 1.11 to 1.67 times full fare, and those
-ratios are also estimates.
+On the calibration day of 24 December 2026, 1 traveller in 16 paid full
+fare. More than half flew in the 4 cheapest classes. About 1 in 45 flew
+in the front cabin. [Cabins](#cabins) has the layouts,
+[fares by cabin](#fares-by-cabin) the fares of each cabin, and
+[who chooses which cabin](#who-chooses-which-cabin) the travellers'
+choice, as they are since 26 December 2026.
 
 jetway's `inventory.Controller.Value` lets a carrier value a request net
 of the cost of the channel that asked. A carrier that holds its last
@@ -2247,9 +2864,10 @@ that takes the `network` department decides for itself.
 - **The passenger after a denied boarding.** The carrier pays the
   passenger. The simulator does not put the passenger on the later
   flight.
-- **Empty seats in front.** The limit of a main cabin does not count on
-  the seats that the front cabin will have empty, though the airport
-  uses them.
+- **A carrier that sells on the empty seats in front by default.** The
+  `overflow` of a strategy lets a main cabin sell on the seats that the
+  records expect empty in front. No carrier has one until its seat sets
+  it.
 - **Seasons and days of the week on a recorded day.** A recorded day is
   1 date, and its schedule and its travellers are of that date. A
   compiled world has a calendar: see
@@ -2267,10 +2885,19 @@ that takes the `network` department decides for itself.
 - **Agencies as players.** An agency has an account and no decisions. It
   does not set its fee, choose a distribution system or bargain with a
   carrier.
-- **Premium economy.** An aircraft has at most 2 cabins, and the fares
-  of the front cabin are estimates. The airport moves the members with
-  standing into its free seats: see
-  [at the airport and after a cancellation](#at-the-airport-and-after-a-cancellation).
+- **The cabins.** See [cabins](#cabins) for what is built. These parts
+  are not built. A discount class of first: first has 1 class, with a
+  refund. An offer of a seat in front with a price that falls as the
+  day comes near, and an offer that a passenger with no e-mail address
+  and no mobile number sees first at check-in. A forecaster that reads
+  2 cabins together. A network carrier's short-haul cabin in Europe,
+  with a curtain that moves. A layout for each of the 23 types that have none. An upgrade
+  by a bid, with miles or with a certificate, and an upgrade of a trip
+  over 2 flights. The fare paid in the order of the passengers who wait
+  for a seat. The 40 % of the fare that American's contract gives back
+  for a downgrade. A document for an upgrade or for a downgrade. The
+  cabins' worth to a traveller in other money: the mean of $180 an hour
+  is the same in each part of the world.
 - **Joint ventures as one seller.** The parties of a joint venture pool
   revenue. Their pricing desks still compete with each other, and no
   venture shares profit.

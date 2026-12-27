@@ -104,6 +104,9 @@ departure, `rm_trips` is the whole trips of a flight or of a market,
 | loyalty | The carrier's frequent flyer programme, in a world with programmes. `award_seats` is the per cent of each main cabin that is open to awards. `found` is the share of their award wishes that the members remember as met, from 0 to 1. `today` has the members booked by tier, the miles earned and what they are in the accounts, the seats booked with awards and what their miles are in the accounts, the members who wanted an award and those who found no award seat, the members whom the programme brought, the fare value of the members' own travel, the partners' cash with its part that is revenue of the day and its part that is a liability, and the upgrades. `words` says what the programme earns and costs. [business.md](business.md) describes the programme. |
 | groups | The groups of 10 or more that asked for seats, in a world where groups ask. `today` has the day's totals. `requests` has today's groups and `tomorrow` the groups that ask for tomorrow's flights. Each has its size, its quote for each seat, what the desk knows of the flight, the passengers that the group displaces, the least that it must pay (`min_fare`), what a counter-offer asks (`counter_price`), the default answer and the answer. A request of tomorrow with no answer is an open decision. [business.md](business.md) describes the groups. |
 | brands | The ladder of brands that the carrier sells each cabin as. Each brand has its step, its classes, what its price includes, the seats that today's booking windows sold in it, their fares, and its share of the seats sold in a brand. [business.md](business.md) describes the brands. |
+| cabins | The cabins of an aircraft, from the front: `F` first, `C` business, `W` premium economy and `Y` the main cabin. Each has its own seats, limit, classes, record and price of the next seat. `window.cabins` has what today's booking windows did in each: the seats, the limit, the passengers booked, their fares, the passengers whom the airport seats in front (`up`) or behind (`down`) or denies because the cabin has no seat, and the seats sold in the cabin before the day to passengers of the cabin behind (`upgrades`, `upgrade_cents`). [business.md](business.md#cabins) describes the cabins. |
+| upgrades | The carrier's offer of a seat in the next cabin in front. `offer` has `price` and `check_in`, which are shares of the difference between the lowest fares of the 2 cabins, `days` before departure, `keep` and `first`. `default` says that the seat set none. `today` has the seats sold and what they paid, the seats given to members, and the passengers moved up and down for want of a seat, on the flights that have left. [business.md](business.md#upgrades) describes the offer. |
+| oversold | What the airports do with a passenger whose cabin has no seat: `up then down`, `up` or `stay`. [business.md](business.md#an-oversold-cabin) describes it. |
 
 ## The levers
 
@@ -116,10 +119,12 @@ the Airline tab.
 | `capacity` (`flight`, `board`, `count`, `class` for the cabin) | Holds the bookings a cabin may take on a departure. No more than a fifth over its seats. |
 | `class` (`flight`, `board`, `class`, `status`) | Closes a class on a departure, or gives it back. |
 | `lift` (`flight`, `board`) | Takes every hold off a departure. |
-| `strategy` (`protect`, `overbook`, `floor`, and a scope) | Leans on what each flight's record sets, until it is changed. `protect` multiplies the seats held back from each class for the higher fares still to come: 1 is the record's, 0 sells to whoever comes first, 1.5 holds back half as many again. `overbook` multiplies the bookings taken over the seats: 0 is none, 1 is what the record of who came sets. It also makes a carrier that does not overbook do so. `floor` is the lowest class sold. The scope is a flight (`flight`, `board`), a market in both directions (`from`, `to`), or every flight. The narrowest scope stands, field by field. `status: clear` takes a scope's strategy away. |
+| `strategy` (`protect`, `overbook`, `floor`, `overflow`, a scope, and `class` for 1 cabin) | Leans on what each flight's record sets, until it is changed. `protect` multiplies the seats held back from each class for the higher fares still to come: 1 is the record's, 0 sells to whoever comes first, 1.5 holds back half as many again. `overbook` multiplies the bookings taken over the seats: 0 is none, 1 is what the record of who came sets. It also makes a carrier that does not overbook do so. `floor` is the lowest class sold. The scope is a flight (`flight`, `board`), a market in both directions (`from`, `to`), or every flight. The narrowest scope stands, field by field. `class` names 1 cabin (F, C, W or Y), and a strategy for a cabin stands over each strategy with no cabin. `overbook` with no cabin is of the main cabin. With `class` C, W or F it overbooks that cabin by its own record of who came. `overflow` is the share, from 0 to 1, of the seats that the records expect empty in the cabins in front that the main cabin may sell over its own limit in the last 7 days. `status: clear` takes a scope's strategy away. |
 | `plan` (`plan`, or `status: clear`) | Puts a whole plan in force, in place of the plan before it. See the next section. |
 | `awards` (`count`, or `status: closed`, or `status: clear`) | Sets the share of each main cabin that a member can book with miles. `count` is the per cent, from 1 to 30. `status: closed` opens no award seat. `status: clear` puts the default of 8 back. The answer says how many seats in 100 are open now, and what the members remember. Fewer award seats sell more fares on the first day. On the days after, the members remember fewer award seats: the programme brings fewer members, and the partners buy fewer miles. |
 | `brand` (`unit`, `step`, `class` for the cabin, or `status: clear`) | Sets the step of 1 brand of the ladder. `unit` is the brand's code. `step` is the brand's price over the fare of the class as filed, as a share of the market's lowest regular fare: -0.2 is a fifth of that fare under. The cabin is the main cabin when `class` is not given. `status: clear` puts the default ladder of the carrier's kind back. The answer has the whole ladder as it is now. |
+| `upgrades` (`price`, `before`, `check_in`, `keep`, `first`, or `status: clear`) | Sets the offer of a seat in the next cabin in front. `price` is the price before the day and `check_in` the price when check-in closes, each as a share of the difference between the lowest fares of the 2 cabins, from 0 to 1.5. 0 makes no offer. `before` is the days before departure of the offer, from 0 to 30. `keep` is the seats of each cabin that the offer leaves. `first` is who has a free seat first at the airport: `paid` or `standing`. A field that is not given stays as it is. `status: clear` puts the default back: 0.5 at 2 days, 0.3 at check-in, paid first. The answer has the offer as it is now. |
+| `oversold` (`status`) | Sets what the airports do with a passenger whose cabin has no seat: `up then down` (the default), `up` (no passenger is moved down) or `stay` (no passenger is moved). `clear` puts the default back. The answer has the policy as it is now. |
 | `forecaster` (`policy`) | How the carrier reads its records: `fare adjusted`, `unconstrained` or `sales as demand`. |
 | `fares` (`multiplier`, and a market) | Multiplies the fares that the carrier files. This is pricing, and the other carriers' desks answer it. |
 
@@ -127,7 +132,7 @@ the Airline tab.
 scope as the `strategy` lever does, or a `plan`, and `days`, from 1 to
 30. `learn` is the days that each arm learns from first, from 0 to 30.
 With `brand` and `step` it tries the ladder in force with that brand at
-another step, on every flight. `cabin` is the brand's cabin. Each arm
+another step, on every flight. `cabin` is the brand's cabin. With `protect`, `overbook` or `floor` and no brand, `cabin` is the 1 cabin that the strategy is for, and `overflow` tries a main cabin that sells on the empty seats in front. A `plan` has `cabins` (the strategies for 1 cabin, by a scope, an at sign and the cabin, as `@C`, `DEN-ORD@W` or `117/ORD@Y`), `upgrades` (an offer) and `oversold` (a policy), so a trial with `plan` and `against` compares 2 policies for the cabins in front. Each arm has `cabins`, with the figures of a day for each cabin. Each arm
 of a trial has the seats and the fares that it sold in each brand.
 `GET /carrier/{XX}/rm/trips` gives the whole trips of a flight
 (`flight`, `board`) or of a market (`from`, `to`).
@@ -582,5 +587,21 @@ These are the parts that an analyst from an airline would find wrong.
   frame closes a class when its passengers would have paid more. The
   day's own selling does not. The rules of the fares stop most of those
   sales, because a low fare cannot be bought on the day.
-- **Only the main cabin is overbooked**, and a denied boarding has 1
-  cost for every flight.
+- **A denied boarding has 1 cost for every flight** when the carrier
+  sets a limit.
+- **A cabin in front is not in the network programme.** Each cabin has
+  its own record, forecast, limits and price of the next seat on each
+  leg. The records of whole trips and the programme are of the main
+  cabin. A trip over 2 legs in a cabin in front is sold by the classes
+  of each leg.
+- **A traveller who is turned away in 1 cabin buys in another.** The
+  record of the cabin that turned the traveller away has the look and
+  no sale, and the record of the other cabin has the sale. No forecast
+  knows that the 2 are 1 traveller.
+- **A trial sells the offer of an upgrade before the day and does not
+  fly the day.** It has no seat sold at check-in and no seat given to a
+  member. The money of the upgrades is not in an arm's fares or in
+  `net`.
+- **The offer of an upgrade reads the record of the cabin in front
+  alone.** It does not count what the seat that the passenger leaves
+  will sell for in the cabin behind.

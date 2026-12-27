@@ -390,6 +390,20 @@ The `brand` lever sets a step of the ladder. ATPCO's record layouts for
 branded fares were not read and are not built. A teletype sell carries
 no brand.
 
+**Cabins.** Partly done (jetway `pkg/cabin`, `pkg/dcs`,
+`pkg/inventory`, wholesky `internal/cabins`). An aircraft has up to 4
+cabins, with premium economy as a cabin. A traveller chooses a cabin by
+the room of its seat, the hours of the flight and the price. Each cabin
+has its own classes, record, forecast and limits. A carrier overbooks a
+cabin by its own record, sells main cabin seats on the empty seats in
+front, sells a seat in the next cabin before the day and at check-in,
+and gives seats to its members. A passenger whose cabin has no seat
+moves up before down, and a passenger who is moved down is owed a part
+of the fare. The levers `strategy`, `upgrades` and `oversold` set each
+choice. A calibration with the cabins, a trip in a cabin in front in the
+network programme, an upgrade by a bid or with miles, and a document for
+an upgrade are not built ([business.md](business.md#cabins)).
+
 **Groups.** Done (jetway `pkg/pnr`, `pkg/gateway`, `pkg/pnl`, `pkg/dcs`,
 `pkg/padis`, wholesky `internal/groups`). A group of 10 or more asks a
 carrier for seats on a flight at a price for each seat. The seat that
@@ -402,7 +416,8 @@ built: the AIRIMP element for a group's name was not read.
 `pkg/dcs`, wholesky `internal/loyalty`). A member's number travels in
 the record, in a reservation message and on the name list. A member
 earns miles by fare, tier and brand, and books an award when the carrier
-has an award seat open. The airport upgrades the members with standing,
+has an award seat open. The airport upgrades the members with standing
+on an aircraft with 2 cabins,
 and ranks members first on an oversold flight and after a cancellation.
 A member counts the miles of a fare in the choice, the programme brings
 members to the carrier, and the carrier's partners buy miles. The

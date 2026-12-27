@@ -1737,7 +1737,33 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the seats that the flight had empty. A late seat that a traveller
   bought is counted when another seat of the flight left empty.
 - **A member's party is split by an upgrade.** The member is moved in
-  front, and the others of the booking keep their seats.
+  front, and the others of the booking keep their seats. A passenger
+  who buys a seat in front at check-in moves alone in the same way.
+- **The world has no calibration with the cabins.** The travellers'
+  choice of a cabin and the layouts moved the world of 24 December
+  2026: the US world of 12 carriers flew 0.844 full at 0.942 of the
+  report's line on 26 December 2026. `TestFillSellsTheReportsFares`
+  fails on its 2 limits until the pool of travellers, the level and the
+  mean worth of room are set again. The level was being set again at
+  that time.
+- **A forecast that reads its own sales falls less than it did.** With
+  the cabins, a traveller whom the main cabin's classes turn away buys
+  a fare of another cabin. In the test of the 3 readings of a record,
+  sales read as demand lost 1.5 % in 30 days where they lost 3.3 %, and
+  the test fails on its limit of 3 %. Measured on 26 December 2026,
+  before a calibration with the cabins.
+- **The pick of a cabin on the day reads the filed fares.** A traveller
+  of the day picks a cabin by the lowest fare that the seller files in
+  each cabin, and then shops in it. A traveller of the booking window
+  compares each fare on sale in each cabin. A cabin whose low classes
+  are closed can be picked, and the traveller then finds a dearer fare.
+- **An upgrade before the day is of 1 flight.** A passenger with a trip
+  over 2 flights, and a passenger who books after the day of the offer,
+  have no offer before the day. The second has the offer at check-in.
+- **A seat sold at check-in is priced by a new draw.** The airport does
+  not have the traveller of a booking. It draws what room is worth to a
+  passenger from the passenger's record, among the travellers who did
+  not take the offer before the day.
 - **Each carrier's partners pay as 2 US carriers' partners do.** The
   partners' cash is 85 cents for each dollar of the members' own
   travel, set from the reports of Delta and American. A low-cost
