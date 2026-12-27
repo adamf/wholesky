@@ -86,6 +86,39 @@ func TestTheRateForWhatTheWorldDoesNotModel(t *testing.T) {
 // Without the line a day of 4 large carriers ended with margins of 43 to
 // 48 %: they paid for no staff but crews and handlers, and for no
 // overheads.
+// Each kind of carrier has the events of a day taken out of its rate,
+// at the figures of the measured week: 0.36 cents for an equivalent
+// seat-mile of a network carrier, 0.42 of a hybrid carrier and 0.52 of
+// an ultra-low-cost carrier. Until 27 December 2026 an ultra-low-cost
+// carrier had none taken out, and paid for its events 2 times.
+func TestTheEventsOfADayComeOutOfTheRateOfEachKind(t *testing.T) {
+	for _, c := range []struct {
+		what           string
+		model          equipment.Model
+		haul, modelled float64
+		want           float64
+	}{
+		// 14.185 less 0.36 less 8.48.
+		{"a network carrier at 1,152 miles", equipment.Network, 1152, 8.48, 5.345},
+		// 10.383 less 0.42 less 6.03.
+		{"a hybrid carrier at 1,152 miles", equipment.LowCost, 1152, 6.03, 3.933},
+		// 6.782 less 0.52 less 3.00.
+		{"an ultra-low-cost carrier at 1,152 miles", equipment.UltraLowCost, 1152, 3.00, 3.262},
+		// At a quarter of the haul the table and the events are 2 times
+		// as much: 6.262 times 2 is 12.524, less 5.70.
+		{"an ultra-low-cost carrier at 288 miles", equipment.UltraLowCost, 288, 5.70, 6.824},
+	} {
+		if got := overheadRate(c.model, refdata.NorthAmerica, c.haul, c.modelled); math.Abs(got-c.want) > 0.005 {
+			t.Errorf("%s, with %.2f cents modelled: %.3f cents a seat-mile, want %.3f", c.what, c.modelled, got, c.want)
+		}
+	}
+	// The basis of a rate has the events at the carrier's haul.
+	p := costPlan{seatMiles: 288 * 180 * 10, seats: 180 * 10, flights: 10, nonFuel: int64(5.70 * 288 * 180 * 10)}
+	if b := basisOf(equipment.UltraLowCost, refdata.NorthAmerica, p, 0); math.Abs(b.Events-1.04) > 0.0005 || math.Abs(b.Rate-6.824) > 0.005 || b.Models != 4 {
+		t.Errorf("the basis of an ultra-low-cost carrier at 288 miles: events %.3f, rate %.3f, models %d; want 1.040, 6.824 and 4", b.Events, b.Rate, b.Models)
+	}
+}
+
 func TestTheShareOfTheTableByRegion(t *testing.T) {
 	// Each share of the fares of a region is the share of its costs where
 	// no report was read. A test of package tariff holds the fares.

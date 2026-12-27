@@ -98,7 +98,11 @@ var sinceTable = map[equipment.Model]float64{
 //	3  27 December 2026: the table by the region of the carrier
 //	   (regionCost). Until then each carrier of the world had the table
 //	   of the carriers of the United States.
-const overheadModels = 3
+//	4  27 December 2026: the events of a day for each kind of carrier,
+//	   from a week with the cabins. Until then an ultra-low-cost carrier
+//	   had none taken out, and the 2 other kinds had the figures of 1 day
+//	   of before the cabins.
+const overheadModels = 4
 
 // regionCost is what a carrier of a region and a kind spends without fuel
 // for an equivalent seat-mile, as a share of the table's figure for the
@@ -107,7 +111,9 @@ const overheadModels = 3
 // the whole of it too.
 //
 // The shares of Europe and of Latin America are from the carriers'
-// reports for 2025, read on 27 December 2026. Each cost is brought to US
+// reports, read on 27 December 2026: for 2025, but for easyJet, whose
+// year ends on 30 September 2025, and Ryanair, whose year ends on 31
+// March 2026. Each cost is brought to US
 // cents for a seat-mile (1.13 dollars for a euro and 1.3188 for a pound,
 // the means of 2025 of the European Central Bank; 1.609344 kilometres
 // for a mile), and to the table's haul as the table does it: times the
@@ -185,18 +191,34 @@ func regionShare(region string, model equipment.Model) (share float64, source st
 // price for them: a defect, a de-icing, a delay and what the law owes a
 // passenger come with the day. Form 41 has them in its total, and the
 // world charges them as lines of their own, so they come out of the
-// rate. The figures are the world's own, and they are of 1 day: the
-// recorded day of American, Delta, United and Southwest in the measure
-// (TestWhatAWeekOfMoneyIsOnAWorld with WHOLESKY_MONEY=day, 27 December
-// 2026). The delays, what the law owes, the agents of a late flight, the
-// denied boardings and the work on defects cost 0.42 cents for an
-// equivalent seat-mile of the 3 network carriers, and 0.33 of Southwest.
-// No ultra-low-cost carrier was in that day, so that kind has no figure
-// and nothing is taken out for it. A week was not measured.
+// rate.
+//
+// The figures are the world's own. They are of the week of 26 January to
+// 1 February 2026 in the measure (TestWhatAWeekOfMoneyIsOnAWorld with
+// WHOLESKY_MONEY=week, 27 December 2026, with the cabins): United for
+// the network carriers, Southwest for the hybrid carriers, and Spirit
+// and Frontier for the ultra-low-cost carriers. That week is in the
+// months of the fares and has each day of the week. It is a week of
+// winter, so it has more de-icing than a week of the year.
+//
+// The working, for each kind: each cost line of a carrier's day that is
+// no line of the plan (the delays, the de-icing, what the law owes, the
+// agents of a late flight and the denied boardings), and the work on
+// defects, in cents. Each day's sum is brought to the table's haul:
+// times the square root of the carrier's haul over 1,152 miles. The 7
+// days of the carriers of the kind are added, and divided by the
+// seat-miles of their own flights as scheduled. United has 0.358 cents,
+// of it 0.19 of delays, 0.07 of work on defects and 0.05 of what the law
+// owes. Southwest has 0.421, of it 0.32 of delays. Spirit and Frontier
+// have 0.523, of it 0.35 of delays and 0.10 of what the law owes.
+//
+// Until this version the figures were 0.42 and 0.33 from 1 day of before
+// the cabins, and an ultra-low-cost carrier had none: it paid for its
+// events 2 times.
 var eventsPerESM = map[equipment.Model]float64{
-	equipment.Network:      0.42,
-	equipment.LowCost:      0.33,
-	equipment.UltraLowCost: 0,
+	equipment.Network:      0.36,
+	equipment.LowCost:      0.42,
+	equipment.UltraLowCost: 0.52,
 }
 
 // tableAt is the table's figure for a carrier of a kind in costYear, in

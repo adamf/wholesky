@@ -54,7 +54,9 @@ func aRateOfOtherModelsIsWorkedOutAgain(t *testing.T, s *Sim, path, code string,
 	// Version 2 is by its number: it had the table of the United States
 	// for each carrier of the world, so a rate of version 2 is worked out
 	// again.
-	for _, models := range []int{2, overheadModels - 1, overheadModels + 1, 0} {
+	// Version 3 is by its number too: it had no events of a day for an
+	// ultra-low-cost carrier.
+	for _, models := range []int{2, 3, overheadModels - 1, overheadModels + 1, 0} {
 		if err := s.writeState(); err != nil {
 			t.Fatal(err)
 		}
