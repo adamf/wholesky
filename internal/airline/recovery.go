@@ -25,11 +25,19 @@ type RecoveryPolicy struct {
 	// the day has cancelled, for the desk to carry it out with no
 	// question to the operations seat.
 	Cancels int `json:"cancels"`
+	// Auto says the desk solves the day by itself when 3 lines or more
+	// are in trouble. With it off, the desk solves the day when a seat
+	// pulls the lever solve, and mends line by line at other times.
+	Auto bool `json:"auto"`
 }
 
 // String is the policy in the words of the lever.
 func (p RecoveryPolicy) String() string {
-	return fmt.Sprintf("passengers=%g cost=%g morning=%g cancels=%d", p.Passengers, p.Cost, p.Morning, p.Cancels)
+	auto := "off"
+	if p.Auto {
+		auto = "on"
+	}
+	return fmt.Sprintf("passengers=%g cost=%g morning=%g cancels=%d auto=%s", p.Passengers, p.Cost, p.Morning, p.Cancels, auto)
 }
 
 // RecoveryCounts is a day in numbers, as the solver counts it.

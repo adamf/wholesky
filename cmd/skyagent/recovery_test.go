@@ -66,7 +66,7 @@ func TestTheToolsOfTheDeskThatSolvesTheDay(t *testing.T) {
 		t.Errorf("the world was sent %v, want %v", sent, want)
 	}
 	// The act tool says what each lever does and what its policy takes.
-	for _, want := range []string{"- recovery (policy)", "- solve", "passengers=, cost= and morning=", "weights from 0 to 10", "cancels= is the most flights", "with no question to you", "The recovery tool shows a plan and carries nothing out", "Department ops"} {
+	for _, want := range []string{"- recovery (policy)", "- solve", "passengers=, cost= and morning=", "weights from 0 to 10", "cancels= is the most flights", "with no question to you", "auto=off has it solve only when you pull the lever solve", "The recovery tool shows a plan and carries nothing out", "Department ops"} {
 		if !strings.Contains(tools["act"], want) {
 			t.Errorf("the act tool does not say %q", want)
 		}

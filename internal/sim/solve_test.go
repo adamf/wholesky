@@ -104,7 +104,7 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 	code, v := call("GET", "/carrier/UA/recovery", "", nil)
 	pol, _ := v["policy"].(map[string]any)
 	if code != 200 || num(v["trouble"]) != 1 || num(v["solve_at"]) != 3 || num(v["late_min"]) != 60 || v["clock"] != "0500" || v["plan"] != nil || v["last"] != nil ||
-		num(pol["passengers"]) != 1 || num(pol["cost"]) != 1 || num(pol["morning"]) != 1 || num(pol["cancels"]) != 5 {
+		num(pol["passengers"]) != 1 || num(pol["cost"]) != 1 || num(pol["morning"]) != 1 || num(pol["cancels"]) != 5 || pol["auto"] != true {
 		t.Fatalf("the desk: %d %v", code, v)
 	}
 	if s.recoveryDue("UA", 300) {
@@ -162,16 +162,16 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 		t.Errorf("the plan with a rate: %d %v", code, v["plan"])
 	}
 	// The policy.
-	for _, bad := range []string{"", "passengers", "passengers=11", "cancels=-1", "cancels=x", "speed=2"} {
+	for _, bad := range []string{"", "passengers", "passengers=11", "cancels=-1", "cancels=x", "speed=2", "auto=maybe"} {
 		if code, out := call("POST", "/carrier/UA/act", token, airline.Action{Kind: "recovery", Policy: bad}); code != 400 {
 			t.Errorf("the lever took the policy %q: %d %v", bad, code, out)
 		}
 	}
 	code, out := call("POST", "/carrier/UA/act", token, airline.Action{Kind: "recovery", Policy: "passengers=2, cancels=0"})
-	if code != 200 || !strings.Contains(fmt.Sprint(out["result"]), "the policy for recovery is now passengers=2 cost=1 morning=1 cancels=0") {
+	if code != 200 || !strings.Contains(fmt.Sprint(out["result"]), "the policy for recovery is now passengers=2 cost=1 morning=1 cancels=0 auto=on:") {
 		t.Fatalf("the lever: %d %v", code, out)
 	}
-	if got, ok := (seatWorld{s}).Policy("UA", airline.Action{Kind: "recovery"}); !ok || got != "passengers=2 cost=1 morning=1 cancels=0" {
+	if got, ok := (seatWorld{s}).Policy("UA", airline.Action{Kind: "recovery"}); !ok || got != "passengers=2 cost=1 morning=1 cancels=0 auto=on" {
 		t.Errorf("the audit has the policy %q", got)
 	}
 	// With the passengers at 2: 1,200,000 + 2 x 4,200,000 + 300,000 with
@@ -302,6 +302,12 @@ func TestThePlanThatCancelsIsADecisionOfTheSeat(t *testing.T) {
 	// question: the desk mends line by line, and the 3 lines stay in
 	// trouble.
 	s2.rec.policy = map[string]airline.RecoveryPolicy{"UA": {Passengers: 1, Cost: 1, Morning: 1, Cancels: 0}}
+	if s2.recoveryDue("UA", 300) {
+		t.Error("a carrier whose policy has auto off has a desk that solves by itself")
+	}
+	if res, done, err := (seatWorld{s2}).actSolve(context.Background(), "UA", airline.Action{Kind: "recovery", Policy: "auto=on"}); !done || err != nil || !strings.Contains(res, "auto=on: ") || !strings.Contains(res, "The desk solves the day by itself from 3 lines in trouble") || !s2.recoveryDue("UA", 300) {
+		t.Errorf("the lever auto=on: %q, %v", res, err)
+	}
 	s2.solveDay(context.Background(), "UA", "")
 	if s2.rec.plans != 1 || s2.recoveryDue("UA", 300) || s2.recoveryDue("UA", 400) {
 		t.Errorf("after %d plans the desk solves again in the hour, or with no more lines in trouble", s2.rec.plans)

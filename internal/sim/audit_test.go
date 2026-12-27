@@ -177,7 +177,7 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 		{airline.Action{Kind: "tell", Policy: "nobody"}, "at once", "nobody"},
 		{airline.Action{Kind: "deice", Policy: "hold"}, "again", "hold"},
 		// What the carrier wants of a recovery plan.
-		{airline.Action{Kind: "recovery", Policy: "passengers=2 cancels=0"}, "passengers=1 cost=1 morning=1 cancels=5", "passengers=2 cost=1 morning=1 cancels=0"},
+		{airline.Action{Kind: "recovery", Policy: "passengers=2 cancels=0"}, "passengers=1 cost=1 morning=1 cancels=5 auto=on", "passengers=2 cost=1 morning=1 cancels=0 auto=on"},
 		{airline.Action{Kind: "reaccommodate", Policy: "own"}, "partners", "own"},
 		{airline.Action{Kind: "noshow", Policy: "keep the rest"}, "cancel the rest", "keep the rest"},
 		// What the carrier does with a defect: fix each at the gate, and the

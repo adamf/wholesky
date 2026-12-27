@@ -102,7 +102,7 @@ func (s *Sim) recoveryPolicyOf(code string) airline.RecoveryPolicy {
 	if p, ok := s.rec.policy[code]; ok {
 		return p
 	}
-	return airline.RecoveryPolicy{Passengers: 1, Cost: 1, Morning: 1, Cancels: recoveryCancels}
+	return airline.RecoveryPolicy{Passengers: 1, Cost: 1, Morning: 1, Cancels: recoveryCancels, Auto: true}
 }
 
 // recoveryCosts is what each thing costs a carrier, for the solver. Each
@@ -324,7 +324,7 @@ func (s *Sim) dayAsFlown(code string, opt dayplan.SolveOptions) *recovery.Plan {
 // more are in trouble, and the desk made no plan in the last hour, or more
 // lines are in trouble than its last plan left.
 func (s *Sim) recoveryDue(code string, cur int) bool {
-	if s.fate == nil || s.rec.off || s.External(code) {
+	if s.fate == nil || s.rec.off || s.External(code) || !s.recoveryPolicyOf(code).Auto {
 		return false
 	}
 	n := s.fate.Trouble(s.Manifest, code, cur, recoveryLate)
@@ -554,7 +554,7 @@ func (w seatWorld) actSolve(ctx context.Context, code string, a airline.Action) 
 	pol := s.recoveryPolicyOf(code)
 	fields := strings.FieldsFunc(a.Policy, func(r rune) bool { return r == ' ' || r == ',' })
 	if len(fields) == 0 {
-		return "", true, fmt.Errorf("a policy for recovery names what it sets: passengers=, cost= and morning= (weights from 0 to 10), cancels= (flights from 0 to 500). The policy is now %s", pol)
+		return "", true, fmt.Errorf("a policy for recovery names what it sets: passengers=, cost= and morning= (weights from 0 to 10), cancels= (flights from 0 to 500), auto= (on or off). The policy is now %s", pol)
 	}
 	for _, fd := range fields {
 		name, raw, ok := strings.Cut(fd, "=")
@@ -562,6 +562,15 @@ func (w seatWorld) actSolve(ctx context.Context, code string, a airline.Action) 
 			return "", true, fmt.Errorf("%q is not name=value", fd)
 		}
 		switch strings.ToLower(name) {
+		case "auto":
+			switch strings.ToLower(raw) {
+			case "on":
+				pol.Auto = true
+			case "off":
+				pol.Auto = false
+			default:
+				return "", true, fmt.Errorf("auto is on or off")
+			}
 		case "cancels":
 			n, err := strconv.Atoi(raw)
 			if err != nil || n < 0 || n > 500 {
@@ -582,7 +591,7 @@ func (w seatWorld) actSolve(ctx context.Context, code string, a airline.Action) 
 				pol.Morning = x
 			}
 		default:
-			return "", true, fmt.Errorf("no such part of the policy %q: passengers, cost, morning or cancels", name)
+			return "", true, fmt.Errorf("no such part of the policy %q: passengers, cost, morning, cancels or auto", name)
 		}
 	}
 	s.rec.mu.Lock()
@@ -591,6 +600,6 @@ func (w seatWorld) actSolve(ctx context.Context, code string, a airline.Action) 
 	}
 	s.rec.policy[code] = pol
 	s.rec.mu.Unlock()
-	return fmt.Sprintf("the policy for recovery is now %s: a plan weighs what the passengers have by %g, what the day's flying costs by %g and what the day leaves for the next one by %g, and the desk carries out a plan that cancels up to %d flights more than the day has with no question",
-		pol, pol.Passengers, pol.Cost, pol.Morning, pol.Cancels), true, nil
+	return fmt.Sprintf("the policy for recovery is now %s: a plan weighs what the passengers have by %g, what the day's flying costs by %g and what the day leaves for the next one by %g, and the desk carries out a plan that cancels up to %d flights more than the day has with no question. %s",
+		pol, pol.Passengers, pol.Cost, pol.Morning, pol.Cancels, map[bool]string{true: "The desk solves the day by itself from 3 lines in trouble", false: "The desk solves the day when you pull the lever solve, and at no other time"}[pol.Auto]), true, nil
 }
