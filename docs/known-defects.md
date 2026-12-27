@@ -1948,7 +1948,8 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   United States.** It has American's narrow-body: 150 seats on an A320,
   with 12 in front. An airline of Europe has economy seats with the
   middle seat free in front. With the cabins Lufthansa has 13 % fewer
-  seats on the same flights, and its cost for a seat-mile is 5 % higher.
+  seats on the same flights, and its cost for a seat-mile is 4.5 %
+  higher: 25.91 cents where it was 24.80.
 - **The cost table of 4 regions is an estimate.** A carrier of Asia,
   the Middle East, Africa or Oceania has the share of its region's
   fares: 0.55, 0.75, 0.90 and 0.80. So has an ultra-low-cost carrier of
