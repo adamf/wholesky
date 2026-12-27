@@ -315,10 +315,18 @@ func Plan(in Input) (*Release, error) {
 	}
 	// Each kilogram for the next leg is a kilogram at the landing. At the
 	// take-off it is that kilogram, the fuel to carry it, and the
-	// contingency that the rules add for that fuel. TankerMargin kilograms
-	// of the room stay free for the rounding of the parts.
+	// contingency that the rules add for that fuel. The contingency is
+	// weight at the landing too: it costs fuel to carry, and that fuel has
+	// its contingency. With k for the fuel that carries 1 kg and c for the
+	// share of the contingency, the sums settle at k(1+c)/(1-kc) kg for
+	// each kilogram. Until 27 December 2026 the desk took k(1+c): on a leg
+	// of 4 hours or more under the European scheme it loaded 1 to 4 kg too
+	// many, and the release had the flight over its tanks or its take-off
+	// weight by that much. TankerMargin kilograms of the room stay free
+	// for the rounding of the parts.
 	if in.Tanker > 0 {
-		carry := fig.Performance.Carry * air / 60 * (1 + in.Rules.ContingencyFuel)
+		k, c := fig.Performance.Carry*air/60, in.Rules.ContingencyFuel
+		carry := k * (1 + c) / (1 - k*c)
 		if r.Tanker = min(in.Tanker, int(float64(p.FuelRoom)/(1+carry))-TankerMargin); r.Tanker > 0 {
 			if p, err = build(); err != nil {
 				return nil, err

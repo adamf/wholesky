@@ -296,6 +296,66 @@ func TestTheFuelForTheNextLeg(t *testing.T) {
 	}
 }
 
+// The fuel for the next leg on a long leg under the European scheme. The
+// flight is 4,200 km, which is 4,410 km of route and 5.25 hours: 120 kg of
+// taxi, 12,680 kg of trip, 634 kg of contingency, 500 kg in place of an
+// alternate and 1,000 kg of reserve, 14,934 kg in all.
+//
+// Each kilogram at the landing costs 0.03 x 5.25 = 0.1575 kg of trip fuel.
+// The rules add 5 per cent of that as contingency. The contingency is
+// weight at the landing too: it costs trip fuel, which has its own
+// contingency. The sums settle at 0.1575 x 1.05 / (1 - 0.1575 x 0.05) =
+// 0.166688 kg for each kilogram, which is 1.166688 kg at the take-off.
+//
+// The tanks have room for 2,945 kg more than the fuel of the flight.
+// 2,945 / 1.166688 is 2,524 kg, and the desk loads 3 kg less for the
+// rounding of the parts: 2,521 kg. They cost 2,521 x 0.166688 = 420 kg.
+// 14,934 + 2,521 + 420 is 17,875 kg of the 17,879 that the tanks hold.
+//
+// Before, the desk took each kilogram as 1 + 0.1575 x 1.05 = 1.165375 kg
+// at the take-off. It loaded 2,524 kg, and the release had the flight 1 kg
+// over its tanks. The same room under the take-off weight had the flight
+// 1 kg over that weight.
+func TestTheFuelForTheNextLegOnALongLeg(t *testing.T) {
+	long := in()
+	long.Flight.KM = 4200
+	long.Rules = jd.EASA
+	long.Destination.Runways = 2
+	long.Figures.Weights.MaxTakeOff, long.Figures.Weights.MaxLanding, long.Figures.Weights.MaxFuel = 90000, 80000, 40000
+	base := plan(t, long)
+	if p := base.Plan; base.RouteMin != 315 || p.Trip != 12680 || p.Contingency != 634 || p.Alternate != 500 || p.Reserve != 1000 || p.Block != 14934 {
+		t.Fatalf("route %d minutes, trip %d, contingency %d, in place of the alternate %d, reserve %d, block %d; want 315, 12680, 634, 500, 1000, 14934",
+			base.RouteMin, p.Trip, p.Contingency, p.Alternate, p.Reserve, p.Block)
+	}
+	long.Tanker = 9000
+	tanks := long
+	tanks.Figures.Weights.MaxFuel = base.Plan.Block + 2945
+	if r := plan(t, tanks); r.Tanker != 2521 || len(r.Over) != 0 || r.Plan.Block != 17875 {
+		t.Errorf("2,945 kg of room in the tanks: tanker %d, over %v, block %d of %d; want 2521, none, 17875", r.Tanker, r.Over, r.Plan.Block, tanks.Figures.Weights.MaxFuel)
+	}
+	heavy := long
+	heavy.Figures.Weights.MaxTakeOff = base.Plan.TakeOffWeight + 2945
+	if r := plan(t, heavy); r.Tanker != 2521 || len(r.Over) != 0 || r.Plan.TakeOffWeight != base.Plan.TakeOffWeight+2941 {
+		t.Errorf("2,945 kg of room under the take-off weight: tanker %d, over %v, %d kg more at the take-off; want 2521, none, 2941", r.Tanker, r.Over, r.Plan.TakeOffWeight-base.Plan.TakeOffWeight)
+	}
+	// No room puts a flight over a limit, and the desk leaves 11 kg free
+	// at the most: the margin, and the rounding of the fuel for the next
+	// leg, of the trip and of the contingency.
+	for _, km := range []int{1600, 3360, 4200} {
+		for room := 100; room <= 6000; room += 13 {
+			x := long
+			x.Flight.KM = km
+			x.Tanker = 0
+			was := plan(t, x)
+			x.Tanker = 9000
+			x.Figures.Weights.MaxFuel = was.Plan.Block + room
+			if r := plan(t, x); len(r.Over) != 0 || r.Plan.FuelRoom > 11 || r.Tanker <= 0 {
+				t.Fatalf("%d km and %d kg of room in the tanks: tanker %d, over %v, %d kg free", km, room, r.Tanker, r.Over, r.Plan.FuelRoom)
+			}
+		}
+	}
+}
+
 // A flight that is over a limit: the desk takes off the carrier's extra
 // minutes, then the cargo, then checked bags.
 func TestAFlightOverALimitLeavesCargoAndThenBags(t *testing.T) {
