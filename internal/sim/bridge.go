@@ -300,9 +300,9 @@ func (w seatWorld) bridgeAt(code string, sc airline.Scorecard, pos float64, of s
 		restPublished = math.Round(100*(pub.Cost-pub.Fuel-pub.Maintenance-pub.Aircraft-pub.Airports-pub.Selling-pub.Regional)) / 100
 	}
 	b.Cost = []bridgeLine{
-		line("fuel", fuel, pub.Fuel, "", fuelParts),
+		line("fuel", fuel, pub.Fuel, "The world's fuel has the price of the world's own day. The reports are of 2025, when the 4 carriers paid 2.30 to 2.44 dollars a gallon.", fuelParts),
 		line("maintenance", maintenance, pub.Maintenance, "The world's rate has the wages of the mechanics, and the work on defects. The reports' line is materials and outside repairs: the wages of an airline's own mechanics are in its salaries.", nil),
-		line("aircraft", aircraft, pub.Aircraft, "The reports' line is depreciation, amortization and aircraft rent. It has the depreciation of buildings and equipment.", aircraftParts),
+		line("aircraft", aircraft, pub.Aircraft, "The reports' line is depreciation, amortization and aircraft rent. It has the depreciation of buildings and equipment. The world's line has the interest on the aircraft that the carrier owns, which an airline's operating expenses leave out.", aircraftParts),
 		line("airports and airspace", airports, pub.Airports, "The reports' line is landing fees and other rent.", airportParts),
 		line("selling", selling, pub.Selling, "", sellingParts),
 		line("crews", crews, 0, "No report has the crews as 1 line: they are in salaries.", crewParts),
