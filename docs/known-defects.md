@@ -1759,18 +1759,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   passengers booked after that day. A passenger with no e-mail address
   and no mobile number in the record has no offer before the day in a
   real carrier, and sees it first at check-in: that is not built.
-- **A main cabin ends 1 booking over its limit after its flights have a
-  record.** A world of 1 carrier that sells 8 days before its day and
-  then the day has main cabins that hold 1 booking more than the
-  carrier authorised. The invariant that `skycheck` reads counts each as
-  oversold. On the tree of 24 December 2026, before the cabins, 8 of 412
-  cabins were 1 over, and 74 were overbooked as the carrier meant. With
-  the cabins 1 of 412 is 1 over. A world with no days before its day has
-  none. The cause is not proved. A probable cause: in a time frame a
-  cabin may hold the limit at departure and the bookings that its record
-  expects to be cancelled, and a cabin with 1 cancellation fewer ends 1
-  over. No cabin in front is over its limit, and a test of a flown day
-  holds that.
 - **Fare adjustment does not end over the unconstrained reading with a
   cabin in front.** In the test of the 3 readings of a record, fare
   adjustment ends 0.6 % under the unconstrained reading in the main

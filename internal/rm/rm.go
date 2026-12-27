@@ -120,6 +120,11 @@ type Cabin struct {
 	shows      inventory.Shows
 	limit      int
 	limitSeats int
+	// most is the most bookings that a time frame of the booking window
+	// last sold was authorised: the limit at departure, or more in a
+	// frame from which bookings are still cancelled (Profile). Zero is
+	// the limit.
+	most int
 	// last is the last departure's bookings by time frame and class.
 	last [][]int
 	// gone is the cabin's record of the bookings that were cancelled
@@ -205,7 +210,7 @@ func (m *Memory) Cabin(key string, classes []string) *Cabin {
 		// The classes changed and the booking record starts again. Who
 		// came does not depend on the classes, and is kept.
 		old.mu.Lock()
-		c.shows, c.limit, c.limitSeats, c.gone = old.shows, old.limit, old.limitSeats, old.gone
+		c.shows, c.limit, c.limitSeats, c.most, c.gone = old.shows, old.limit, old.limitSeats, old.most, old.gone
 		old.mu.Unlock()
 	}
 	c.shows.Memory = m.Departures
@@ -425,8 +430,33 @@ func (c *Cabin) Optimal(seats, slack int, deniedCost, spoiledCost float64) int {
 // strategy applied.
 func (c *Cabin) SetLimit(seats, limit int) {
 	c.mu.Lock()
-	c.limit, c.limitSeats = max(limit, seats), seats
+	c.limit, c.limitSeats, c.most = max(limit, seats), seats, 0
 	c.mu.Unlock()
+}
+
+// SetMost sets the most bookings that a time frame of the booking window
+// now to be sold may hold. It is for the limit that SetLimit set: a
+// carrier that counts the bookings that will be cancelled lets an
+// earlier frame hold more than the limit at departure.
+func (c *Cabin) SetMost(most int) {
+	c.mu.Lock()
+	c.most = most
+	c.mu.Unlock()
+}
+
+// Most is the most bookings that a cabin of seats was authorised in a
+// time frame when its booking window was last sold. It is the limit
+// where no frame had more. A cabin may hold as many at departure and be
+// as its carrier meant: the bookings of an earlier frame that the record
+// expected to be cancelled were not.
+func (c *Cabin) Most(seats int) int {
+	limit := c.Limit(seats)
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if c.limitSeats != seats {
+		return limit
+	}
+	return max(limit, c.most)
 }
 
 // Curve is the cabin's record of bookings: for each time frame, the
@@ -578,7 +608,7 @@ func (m *Memory) Save(path string) error {
 		c.mu.Lock()
 		b, err := c.h.MarshalBinary()
 		sh, _ := c.shows.MarshalBinary()
-		limit, limitSeats := c.limit, c.limitSeats
+		limit, limitSeats, most := c.limit, c.limitSeats, c.most
 		var gone *savedCancels
 		if g := c.gone; g.n > 0 {
 			gone = &savedCancels{N: g.n, Weight: g.weight, Held: g.held, Lost: g.lost, Taken: g.taken}
@@ -587,7 +617,7 @@ func (m *Memory) Save(path string) error {
 		if err != nil {
 			return err
 		}
-		if err := enc.Encode(saved{Key: k, Record: b, Shows: sh, Limit: limit, LimitSeats: limitSeats, Cancels: gone}); err != nil {
+		if err := enc.Encode(saved{Key: k, Record: b, Shows: sh, Limit: limit, LimitSeats: limitSeats, Most: most, Cancels: gone}); err != nil {
 			return err
 		}
 	}
@@ -636,6 +666,9 @@ type saved struct {
 	Shows      []byte
 	Limit      int
 	LimitSeats int
+	// Most is the most that a time frame was authorised, where that is
+	// over Limit. A file written before it was kept has none.
+	Most int `json:",omitempty"`
 	// Cancels is the record of cancellations. A file written before it
 	// was kept has none.
 	Cancels *savedCancels
@@ -684,7 +717,7 @@ func (m *Memory) Load(path string) error {
 			continue // a record cut into other frames is not this world's
 		}
 		m.dress(h, s.Key)
-		c := &Cabin{h: h, limit: s.Limit, limitSeats: s.LimitSeats}
+		c := &Cabin{h: h, limit: s.Limit, limitSeats: s.LimitSeats, most: s.Most}
 		c.shows.Memory = m.Departures
 		if len(s.Shows) > 0 {
 			if err := c.shows.UnmarshalBinary(s.Shows); err != nil {
@@ -775,7 +808,7 @@ func (c *Cabin) twin() (*Cabin, error) {
 	if err := h.UnmarshalBinary(b); err != nil {
 		return nil, err
 	}
-	out := &Cabin{h: h, shows: c.shows, limit: c.limit, limitSeats: c.limitSeats, gone: c.gone}
+	out := &Cabin{h: h, shows: c.shows, limit: c.limit, limitSeats: c.limitSeats, most: c.most, gone: c.gone}
 	if c.last != nil {
 		out.last = make([][]int, len(c.last))
 		for f := range c.last {

@@ -236,6 +236,20 @@ func (s *Sim) authorized(carrier, flightNum, board, compartment string, seats in
 	return limit
 }
 
+// mostAuthorized is the most bookings that a time frame of a cabin's
+// booking window was authorised when the window was last sold: the limit
+// at departure, or more where the carrier counted the bookings that will
+// be cancelled (rm.Cabin.Profile). A cabin with no record has its seats.
+func (s *Sim) mostAuthorized(carrier, flightNum, board, compartment string, seats int) int {
+	if s.rm == nil {
+		return seats
+	}
+	if cab := s.rm.Peek(rm.Key(carrier, flightNum, board, compartment)); cab != nil {
+		return cab.Most(seats)
+	}
+	return seats
+}
+
 // shown adds a closed flight's cabin to the carrier's record of who
 // came: the bookings it held, and the passengers who stayed away.
 func (s *Sim) shown(carrier, flightNum, board, compartment string, booked, away int) {

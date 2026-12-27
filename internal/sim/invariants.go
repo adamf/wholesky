@@ -38,6 +38,11 @@ type Invariants struct {
 	// more than their carrier authorised: overbooking, which the carrier
 	// meant, and the airport resolves.
 	Overbooked int `json:"overbooked,omitempty"`
+	// NotCancelled counts the cabins of Overbooked that hold more than
+	// their limit at departure, and no more than a time frame of their
+	// booking window was authorised. The carrier let that frame hold the
+	// bookings that it expected to be cancelled, and they were not.
+	NotCancelled int `json:"not_cancelled,omitempty"`
 }
 
 // OK is whether every law held.
@@ -50,6 +55,7 @@ func (v *Invariants) Merge(o Invariants) {
 	v.Sold += o.Sold
 	v.Downgauged += o.Downgauged
 	v.Overbooked += o.Overbooked
+	v.NotCancelled += o.NotCancelled
 	v.Oversold = append(v.Oversold, o.Oversold...)
 }
 
@@ -78,6 +84,15 @@ func checkInventories(tenants map[string]*host.Tenant) Invariants {
 				}
 				if p.Sold <= p.Authorized {
 					v.Overbooked++
+					continue
+				}
+				// A cabin over its limit at departure, and not over the
+				// most that a time frame of its booking window was
+				// authorised: the bookings that the carrier expected to
+				// be cancelled were not.
+				if most := t.MostAuthorized(strings.TrimPrefix(p.Flight, code), p.Board, p.Compartment, p.Seats); p.Sold <= most {
+					v.Overbooked++
+					v.NotCancelled++
 					continue
 				}
 				v.Oversold = append(v.Oversold, Oversold{Carrier: code, Flight: p.Flight, Date: p.Date, Board: p.Board,

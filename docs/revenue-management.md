@@ -591,6 +591,16 @@ These are the parts that an analyst from an airline would find wrong.
   sales, because a low fare cannot be bought on the day.
 - **A denied boarding has 1 cost for every flight** when the carrier
   sets a limit.
+- **A cabin can end over its limit at departure.** A carrier that
+  overbooks counts the bookings that will be cancelled, so a time frame
+  before the last may hold more bookings than the limit at departure.
+  When those bookings are not cancelled, the cabin ends over that limit:
+  by 1 booking on 9 of 374 cabins of a test world of 26 December 2026.
+  The carrier meant it, and the limit at departure stops each new sale.
+  The invariant that `skycheck` reads counts such a cabin as overbooked,
+  and has the count as `not_cancelled`. Until 26 December 2026 it
+  counted the cabin as oversold: the records kept the limit at departure
+  alone, and now keep the most that a time frame was authorised.
 - **Each cabin has its own network programme.** The cabins of an
   aircraft share no seat, so the programme of a cabin reads the trips of
   that cabin and each leg's room in that cabin. A seat sold in front

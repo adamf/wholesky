@@ -217,6 +217,9 @@ type Tenant struct {
 	// revenue management hears who came for a closed flight.
 	denied []Denied
 	shown  func(carrier, flightNum, board, compartment string, booked, away int)
+	// mostAuthorized is the most bookings that a time frame of a cabin's
+	// booking window was authorised (Options.MostAuthorized).
+	mostAuthorized func(carrier, flightNum, board, compartment string, seats int) int
 	// extras is what the day's passengers bought beside the seat, in
 	// cents by service, and extraUnits how many of each.
 	extras     map[string]int64
@@ -366,6 +369,11 @@ type Options struct {
 	// comes (internal/rm): the cabin's seats, or more where the carrier
 	// overbooks. Nil, or an answer under the seats, sells the seats.
 	Authorized func(carrier, flightNum, board, compartment string, seats int) int
+	// MostAuthorized, when set, is the most bookings that a time frame
+	// of the cabin's booking window was authorised: Authorized's answer,
+	// or more where the carrier let an earlier frame hold the bookings
+	// that it expected to be cancelled. The live invariant reads it.
+	MostAuthorized func(carrier, flightNum, board, compartment string, seats int) int
 	// Shown, when set, is told who came for each cabin of a flight when
 	// its door closes: the bookings the cabin held, and how many of them
 	// did not fly because the passenger stayed away. A passenger denied
@@ -704,6 +712,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	t.couponMode = opts.Coupons
 	t.taxi = opts.Taxi
 	t.learned, t.shown = opts.Learned, opts.Shown
+	t.mostAuthorized = opts.MostAuthorized
 	t.channelCost, t.avsSent, t.touched = opts.ChannelCost, map[avail.Key]avail.Status{}, map[string]bool{}
 	t.touchSignal = make(chan struct{}, 1)
 	t.rushDecision = opts.RushDecision

@@ -2227,6 +2227,20 @@ func (t *Tenant) Downgauged(flightNum, board string) bool {
 	return t.overrides != nil && t.overrides.get(t.Carrier.Designator, flightNum, board) != ""
 }
 
+// MostAuthorized is the most bookings that the carrier authorised for a
+// cabin in a time frame of its booking window, or 0 where the carrier
+// keeps none. A carrier that counts the bookings that will be cancelled
+// lets an earlier frame hold more than the limit at departure. A cabin
+// that holds as many at departure is as the carrier meant: the bookings
+// that it expected to be cancelled were not. The live invariant check
+// does not call it an oversell.
+func (t *Tenant) MostAuthorized(flightNum, board, compartment string, seats int) int {
+	if t.mostAuthorized == nil {
+		return 0
+	}
+	return t.mostAuthorized(t.Carrier.Designator, flightNum, board, compartment, seats)
+}
+
 func (t *Tenant) substitutedFor(fl *dcs.Flight) string {
 	t.groundMu.Lock()
 	defer t.groundMu.Unlock()

@@ -1308,6 +1308,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 			if !opts.Remembered && !still && c.learned {
 				c.cab.SetLimit(c.seats, c.limits[rm.Frames-1])
+				c.cab.SetMost(c.most)
 			}
 			plan.Over += max(c.limits[rm.Frames-1]-c.seats, 0)
 		} else {

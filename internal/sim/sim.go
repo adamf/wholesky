@@ -1183,6 +1183,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			DepartureDelay:        s.departureDelay,
 			Learned:               s.learned,
 			Authorized:            s.authorized,
+			MostAuthorized:        s.mostAuthorized,
 			Shown:                 s.shown,
 			RushDecision:          s.askRush,
 			ICAO:                  s.icaoOf,
