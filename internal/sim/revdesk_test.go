@@ -39,6 +39,15 @@ func TestTheRevenueDeskFromTheLeversToTheNextWindow(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Stop()
+	// The clock is at 00:00 before the world sells anything. A world
+	// starts its clock from the wall clock, and a carrier's network
+	// programme solves 5 seconds after the start for the flights of the
+	// next 4 hours. With the clock set only after the days were sold,
+	// the programme had priced the flight that this test reads when
+	// the test ran in the 4 hours before 16:33 UTC on a slow machine:
+	// the cabin's price of the next seat was the programme's, and it
+	// was 0. Seen at 16:28 UTC on 27 December 2026.
+	s.clock.Sync(time.Now(), 0, s.clock.Warp())
 	s.burnIn(ctx)
 	s.fillDay(ctx)
 	s.rebuildInventories(ctx)

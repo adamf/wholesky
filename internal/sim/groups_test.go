@@ -47,6 +47,9 @@ func TestTheGroupsFromTheRequestToTheBooks(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Stop()
+	// The clock is at 00:00 before the world sells anything: see
+	// TestTheRevenueDeskFromTheLeversToTheNextWindow.
+	s.clock.Sync(time.Now(), 0, s.clock.Warp())
 	s.burnIn(ctx)
 	s.fillDay(ctx)
 	s.rebuildInventories(ctx)

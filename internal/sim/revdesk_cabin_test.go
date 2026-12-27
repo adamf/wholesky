@@ -223,6 +223,9 @@ func TestAStrategyForOneCabinMovesThatCabinsFrames(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	s := bootManifest(t, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, BurnIn: 9, Day: oversoldDay})
+	// The clock is at 00:00 before the world sells anything: see
+	// TestTheRevenueDeskFromTheLeversToTheNextWindow.
+	s.clock.Sync(time.Now(), 0, s.clock.Warp())
 	s.burnIn(ctx)
 	s.fillDay(ctx)
 	s.rebuildInventories(ctx)
