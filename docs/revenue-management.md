@@ -484,11 +484,12 @@ load.
 | A departure in which nobody looked at a trip | This project's reading. A record that counts time in the shoppers who looked has no time for a frame in which none looked |
 
 Measured over a US world of 12 carriers, with the network programme,
-0.837 of seats fly full, and 6.2 passengers in 10,000 are denied
+0.837 of seats fly full, and 7.2 passengers in 10,000 are denied
 boarding. Airlines reported 4.4 for 2018 and 10 for 2012. No constant
 was fitted to that figure. It was 4.7 before a traveller whom a flight
-turned away could take another departure. The limits turn 278,000
-travellers away on that day, and 22 % of them take another departure.
+turned away could take another departure. The limits turn 180,000
+travellers away on that day, and 25 % of them take another departure.
+These are the figures of the calibration of 27 December 2026.
 Of the seats booked, 6.4 % are cancelled before the day.
 [research/rm-fares.md](research/rm-fares.md) has what was read and what
 was not found.
