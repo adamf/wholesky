@@ -913,8 +913,8 @@ to have the seats in the file: its turnaround times were worked out for
 the seats that it had.
 
 In the compiled sky of 26 December 2026, 62,974 of the 103,688 flights
-of the week change, and the seats of the week go from 18,674,510 to
-17,035,981, which is 8.8 % fewer.
+of the week change, and the seats of a day of a full schedule go from
+18,674,510 to 17,035,981, which is 8.8 % fewer.
 
 | Kind of carrier | Type | Flights of the week | Seats before | Seats now |
 | --- | --- | --- | --- | --- |

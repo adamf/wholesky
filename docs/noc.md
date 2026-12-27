@@ -658,10 +658,11 @@ carrier.
 | A heavy check | 21 days, each 730 days | The world's numbers, inside 3 public figures. JetBlue: 1 to 4 weeks, once each 15 months ([annual report of 2012](https://www.sec.gov/Archives/edgar/data/1158463/000115846313000010/a201210-k.htm)). Spirit: 1 to 4 weeks, about each 36 months ([2023](https://www.sec.gov/Archives/edgar/data/1498710/000149871024000117/save-20231231.htm)). Mesa: 1 to 4 weeks, about each 28 months ([2023](https://www.sec.gov/Archives/edgar/data/810332/000095017024007799/mesa-20230930.htm)). |
 | Aircraft of a fleet in a heavy check on a day | Its lines x 21 / 730, to the nearest aircraft | From the 2 numbers above. No public figure for this share was read. |
 
-The compiled sky has 31,561 aircraft in its lines and 1,210 out of them,
-in 386 fleets of 194 carriers. 429 are spares and 781 are in a heavy
-check on a day. A fleet of fewer than 18 lines has no aircraft out of
-its lines.
+The sky that is compiled with the cabins has 31,552 aircraft in its
+lines and 1,209 out of them, in 385 fleets of 194 carriers. 429 are
+spares and 780 are in a heavy check on a day. The sky of 26 December
+2026 had 31,561 in its lines and 1,210 out of them, with 781 in a heavy
+check. A fleet of fewer than 18 lines has no aircraft out of its lines.
 
 - **The heavy check of a day.** The aircraft out of the lines of a fleet
   take the checks in turn. When a check ends, the next aircraft of the
@@ -4149,7 +4150,9 @@ flown in 1 minute 56 seconds.
 - It plans no route. The route of the flight plan is a speed, a level
   and DCT, as before.
 - It has no wind and no weight of each passenger: the burn of a flight
-  does not change with its payload.
+  does not change with its payload. The burn follows the seats that the
+  aircraft has, full or empty: a type with fewer seats than the
+  reference table has burns less, by a tenth of the difference.
 - It lands no flight for fuel, and it leaves no passenger behind.
 - A flight that leaves after a closure is added to the day and before
   the closure begins, and lands in it, lands as planned. Only a flight
@@ -4185,8 +4188,8 @@ section has 14 days with all of them. It is the table to quote.
 The tables of this section are of the world with the cabins, flown on 27
 December 2026. An aircraft has the cabins of its type and of its
 carrier's kind ([business.md](business.md#cabins)), and the sky is
-compiled with them: 103,688 flights, 17,035,981 seats a day and 31,552
-aircraft in the lines. The first day is 24 January 2027, a Sunday. The
+compiled with them: 103,688 flights, 17,035,981 seats on a day of a
+full schedule and 31,552 aircraft in the lines. The first day is 24 January 2027, a Sunday. The
 desks are on autopilot. The probe has no bookings: each flight has
 passengers in 85 of 100 of its seats, and the fuel prices are those of
 the first day. Each dollar figure is of the costs as they were on 27
@@ -4210,10 +4213,10 @@ with no flag (`Boot`, in `internal/sim/sim.go`).
 ### What the seats of the cabins move
 
 The seats of 62,974 of the 103,688 flights changed with the cabins, and
-the sky has 17,035,981 seats a day where it had 18,674,510. The tables
-of this section were flown first on the world before the cabins, on the
-same day. The seats reach more than the weights, and each count of those
-tables moved.
+the sky has 17,035,981 seats on a day of a full schedule where it had
+18,674,510. The tables of this section were flown first on the world
+before the cabins, on the same day. The seats reach more than the
+weights, and each count of those tables moved.
 
 - **The schedule.** The compiler gives a rotation its time on the
   ground, and an aircraft its next leg, from the turn of the seats that
@@ -4221,7 +4224,8 @@ tables moved.
   The sky that is compiled with the cabins has the same flights on the
   same routes with the same types. 842 of them leave at another minute,
   and 10,134 have another aircraft. The lines have 31,552 aircraft where
-  they had 31,561, and the sky has 1,209 spares where it had 1,210.
+  they had 31,561, and 1,209 aircraft are out of the lines where 1,210
+  were: 429 spares in each, and 780 in a heavy check where 781 were.
 - **The least turn.** The plan turns an aircraft in the least time of
   its type with its seats (`equipment.MinimumTurn`). The least turn of
   59,695 flights changed. An Airbus A320 with 150 seats turns in 36
@@ -4430,7 +4434,7 @@ with the snow of that date at 40 airports.
 
 1,343 to 1,348 departures are de-iced on a day of a full schedule, and
 1,214 and 1,219 on the Tuesday and the Saturday, at 31 airports. The
-de-icing costs $6.21 M to $6.84 M a day. No departure is de-iced a
+de-icing costs $6.21 M to $6.85 M a day. No departure is de-iced a
 second time, and no carrier holds one: the autopilot does not set the
 policy. 80 to 109 arrivals wait for a gate, 855 to 1,093 minutes in all,
 and the longest waits 58 to 60 minutes. 4 arrivals in the 5 days go to a
@@ -4488,7 +4492,7 @@ mechanism.
 - **The snow of the climate.** On 24 January no drawn system brings
   snow, and the 14 days have no de-icing. On 22 January the climate
   brings snow to 40 airports. 1,219 to 1,348 departures are de-iced, for
-  $6.24 M to $6.84 M a day. 28 to 42 more arrivals wait for a gate, and
+  $6.24 M to $6.85 M a day. 28 to 42 more arrivals wait for a gate, and
   they wait 590 to 711 minutes more: a departure that is de-iced keeps
   its gate. The mean delay of a departure is 1.1 to 1.4 minutes longer.
   18, 4 and 31 more flights are cancelled on the Friday, the Saturday
