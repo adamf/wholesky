@@ -1352,7 +1352,9 @@ links the list of it.
   day's revenue is $83.28 million with no brands and $88.62 million with
   the default ladders. The dollar figures of that test are of the fare
   level before 27 December 2026. So are those of the tests of the groups
-  and of the programmes. The default ladder has no brands in first,
+  and of the programmes. Each of those days also had the fuel of a world
+  of seed 0, where the world file has seed 1. The default ladder has no
+  brands in first,
   business or premium economy, and a sale by teletype carries none
   ([docs/business.md](docs/business.md#what-the-brands-leave-out)).
 - **Groups.** A group of 10 or more asks a carrier for seats on a flight
@@ -1425,7 +1427,10 @@ links the list of it.
   cash is 18 % of a year's revenue. One cost line, staff and overheads,
   carries what the world does not model. Its table is of Form 41 for
   2019, brought to 2025 by the carriers' own reports. A carrier outside
-  North America has a share of that table for its region and its kind
+  North America has a share of that table for its region and its kind.
+  The rate takes out what the events of a day cost in a measured week.
+  That is 0.36 cents for an equivalent seat-mile of a network carrier,
+  0.42 of a hybrid carrier and 0.52 of an ultra-low-cost carrier
   ([docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model)).
   A carrier does not drop a service or fail
   ([docs/business.md](docs/business.md#what-is-missing)).
@@ -1436,23 +1441,24 @@ links the list of it.
   3 of them. The base fares had the taxes of the report's fare in them,
   which is about 10 points of margin. The cost table was of 2019, which
   is 14 to 15 points. The rate for staff and overheads paid 2 times for
-  the events of a day, which is 2 points. The fuel is the fifth cause,
+  the events of a day, which is about 2 points. For an ultra-low-cost
+  carrier it is 5 points. The fuel is the fifth cause,
   and it is part fixed by the fuel part of a fare. The recorded day was then
   measured at its own date, 26 November 2025, with the recorded price
-  of fuel of $2.05 a gallon. United has 10.2 %, American 12.4 %, Delta
-  13.2 % and Southwest 21.4 %, with the cabins 0.78 to 0.81 full. The
+  of fuel of $2.05 a gallon. With the cabins, United has 9.3 %,
+  American 10.8 %, Delta 11.9 % and Southwest 22.9 %, with 0.78 to 0.81
+  of the seats full. The
   reports have 8.0 %, 2.7 %, 9.2 % and 1.5 % for the year, and the day
-  is the busiest of a year. The same day at the default date of a
-  world, 26 January 2027, with fuel at $4.02, has 0.7 %, 3.3 %, 4.0 %
-  and 10.9 %. That run had the cabins 0.74 to 0.79 full
+  is the busiest of a year. Before the cabins, the day of 26 January
+  2027 with fuel at $4.02 had 0.7 %, 3.3 %, 4.0 % and 10.9 %
   ([docs/business.md](docs/business.md#the-recorded-day-step-by-step)).
   `GET /carrier/<code>/finance` and the `finance` tool have the bridge
   of a carrier. Each line is in cents for a seat-mile, beside the
   published figure for the airlines of its region and its kind. On the
   day of 26 November 2025 the cost of each of the 4 carriers is within
-  4 % of its reports. 3 findings are open. The maintenance line of a
-  network carrier is 70 % over the reports' line. The aircraft line is
-  33 to 54 % over. Southwest's revenue for a seat-mile is 28 % over its
+  6 % of its reports. 3 findings are open. The maintenance line of a
+  network carrier is 2 times the reports' line. The aircraft line is
+  53 to 71 % over. Southwest's revenue for a seat-mile is 29 % over its
   report
   ([docs/business.md](docs/business.md#the-lines-of-the-recorded-day)).
 - **A week of money.** A recorded day is the busiest day of a year. A
@@ -1460,21 +1466,22 @@ links the list of it.
   each day of the week and the travellers of each date. It has United,
   Southwest, Spirit and Frontier of the test world of the United
   States. 2 weeks are in the months of the fares, with the recorded
-  price of fuel. The week of 14 July 2025 has fuel at $2.21 to $2.29 a
-  gallon. United has a margin of 9.9 %, Southwest 23.1 %, Spirit
-  17.4 % and Frontier 18.1 %. In the week of 26 January 2026, with fuel
-  at $2.06 to $2.28, they have 2.3 %, 15.2 %, -0.5 % and 2.2 %. A world
+  price of fuel. Each figure is of 27 December 2026, with the cabins.
+  The week of 14 July 2025 has fuel at $2.21 to $2.29 a
+  gallon. United has a margin of 9.3 %, Southwest 24.5 %, Spirit
+  22.9 % and Frontier 23.4 %. In the week of 26 January 2026, with fuel
+  at $2.06 to $2.28, they have 1.1 %, 16.0 %, 5.2 % and 7.7 %. A world
   that starts now has the fuel of its own date. In the week of 25
-  January 2027, with fuel at $3.32 to $3.56, they have -7.9 %, 5.4 %,
-  -16.5 % and -12.8 %. With the fuel of another seed, $3.93 to $4.08,
-  they have -11.2 %, 2.2 %, -21.7 % and -17.8 %. So a week of January
-  loses money at the fuel of 2027. The fares are of April 2025 to March
-  2026, and these weeks were flown with no fuel part in a fare. The
-  next item has the week with it. A Saturday of January has 26
-  to 30 points less margin than its week, and no carrier takes flights
+  January 2027, with fuel at $3.32 to $3.56 and no fuel part in a fare,
+  they have -10.4 %, 6.2 %, -10.4 % and -7.4 %. Before the cabins that
+  week was also flown with the fuel of another seed, $3.93 to $4.08. It
+  then had -11.2 %, 2.2 %, -21.7 % and -17.8 %. The fares are of April
+  2025 to March 2026, and the next item has the week with the fuel part
+  of a fare. A Saturday of January has 26
+  to 35 points less margin than its week, and no carrier takes flights
   out of a quiet day. Southwest earns too much. Its report for 2025 has
   1.5 % for the year. The year is an estimate from the first 2 weeks. It
-  is 6.9 % for United, where the report has 8.0 %, and 20.0 % for
+  is 6.1 % for United, where the report has 8.0 %, and 21.2 % for
   Southwest. The other 8 carriers of that world and the other months
   are not flown
   ([docs/business.md](docs/business.md#a-week-of-money)).
@@ -1489,18 +1496,19 @@ links the list of it.
   passenger over the distance. The carrier's share multiplies that
   amount. Each class of the flight has the same
   amount. At 9 steps a flight of 1,000 miles of the world's United has
-  $18. A carrier on autopilot carries all of the change. The lever
+  $21. A carrier on autopilot carries all of the change. The lever
   `fuelfares` sets the share from 1 to 200 per cent, or carries none. A
   ticket that is sold keeps its price, and an award has no fuel part
   ([docs/business.md](docs/business.md#the-fuel-part-of-a-fare)).
   The week of 25 to 31 January 2027 was flown 2 times, with the lever
   at off and with the autopilot's rule. The
   carriers pay $3.47 to $3.49 a gallon over 60 days in that week. With
-  the fuel part United has -7.3 % where it had -7.9 %, and Southwest
-  has 10.2 % where it had 5.4 %. Spirit has -4.9 % where it had -16.5 %,
-  and Frontier -3.1 % where it had -12.8 %. A network carrier earns
-  almost nothing more from the fuel part. Its travellers buy lower
-  classes or do not fly, and United's revenue rises 0.6 %. The margins
+  the fuel part United has -10.3 % where it had -10.4 %, and Southwest
+  has 10.9 % where it had 6.2 %. Spirit has 0.9 % where it had -10.4 %,
+  and Frontier 2.2 % where it had -7.4 %. A network carrier earns
+  nothing more from the fuel part. Its travellers buy lower
+  classes or do not fly. United loses 5.6 % of its passengers, and its
+  revenue is 0.1 % lower. The margins
   of January 2026 do not come back, and no carrier takes seats out when
   fuel costs more. A carrier has the new fare on each seat at once,
   where an airline has sold a part of its seats before a rise. The
@@ -1513,25 +1521,29 @@ links the list of it.
   now has a share of the table for its region and its kind. The shares
   of Europe are 0.97 for a network carrier, 0.76 for a hybrid carrier
   and 0.61 for an ultra-low-cost carrier. They are from the reports of
-  Lufthansa Group, Air France-KLM, easyJet and Ryanair for 2025. The
+  Lufthansa Group, Air France-KLM, easyJet and Ryanair, each for its
+  year of 2025 or of 2025 to 2026. The
   shares of Latin America are 0.47 and 0.57, from Copa, LATAM and Azul.
   The other shares are estimates, each the share of its region's fares.
   They are 0.55 for Asia, 0.75 for the Middle East, 0.90 for Africa and
   0.80 for Oceania. So is the 0.70 of an ultra-low-cost carrier of
   Latin America.
   A measure flew 4 carriers of a European world on 26 January 2027,
-  with a reference price of fuel of $3.33 a gallon. Each still loses
-  money. Lufthansa has -16.1 %, Air France -14.6 %, easyJet -6.3 % and
-  Transavia France -27.1 %. That day was flown again with the fuel part
-  of a fare. They then have -23.6 %, -12.9 %, -0.2 % and -16.8 %. Lufthansa's
-  -16.1 % had the surcharge of before, which no traveller saw and which
-  is gone. In US cents for a seat-mile, the world's
-  easyJet earns 13.46 and costs 14.34, where easyJet's report has 13.69
-  and 13.03. The world's Lufthansa earns 21.28 and costs 24.80, on
-  flights of 588 miles with no long flights. The 2 groups report 17.13
-  and 16.62 on all their flights. 4 findings are open: the airports of
-  a network carrier, the aircraft line, what the law owes a passenger,
-  and the revenue of Transavia France. At the price that easyJet paid
+  with a reference price of fuel of $3.33 a gallon. Each figure is of
+  27 December 2026, with the cabins. With no fuel part in a fare,
+  Lufthansa has -27.9 %, Air France -15.7 %, easyJet -4.9 % and
+  Transavia France -25.6 %. With the fuel part, which is the world as
+  it starts, they have -26.0 %, -15.6 %, 1.3 % and -16.0 %. easyJet
+  earns money with the fuel part, and each other carrier loses money.
+  The next figures are of the day with the fuel part, in US cents for a
+  seat-mile. The world's
+  easyJet earns 14.42 and costs 14.23, where easyJet's report has 13.69
+  and 13.03. The world's Lufthansa earns 20.45 and costs 25.91, on
+  flights of 577 miles with no long flights. The 2 groups report 17.13
+  and 16.62 on all their flights. 5 findings are open. 3 are the cabin
+  of a network carrier of Europe, the aircraft line and what the law
+  owes a passenger. 2 are the events of a day and the revenue of
+  Transavia France. At the price that easyJet paid
   for fuel in its year, the fuel line is about a third less, which is an
   estimate
   ([docs/business.md](docs/business.md#carriers-outside-the-united-states)).
@@ -1627,7 +1639,7 @@ names its sources where it uses them.
 | Jacobs, Review of Airport Charges 2024 | The charges for a landing and a take-off at 50 airports | [docs/business.md](docs/business.md#airports) |
 | US Form 41 for 2019, from the MIT Airline Data Project | The table behind the rate for staff and overheads, and the block hours of an aircraft in a day | [docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model), [docs/business.md](docs/business.md#growth) |
 | The reports of United, Delta, American and Southwest for the fourth quarter of 2019 and of 2025 | The cost for a seat-mile without fuel that brings the table of 2019 to 2025, and the published figure beside each line of a carrier's bridge | [docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model), [docs/business.md](docs/business.md#the-lines-of-the-recorded-day) |
-| The reports for 2025 of Lufthansa Group, Air France-KLM, easyJet, Ryanair, Copa, LATAM and Azul | The share of the cost table for a carrier of Europe and of Latin America, and the published figure beside each line of the bridge of a carrier of Europe | [docs/business.md](docs/business.md#carriers-outside-the-united-states) |
+| The reports of Lufthansa Group, Air France-KLM, easyJet, Ryanair, Copa, LATAM and Azul, each for its year of 2025 or of 2025 to 2026 | The share of the cost table for a carrier of Europe and of Latin America, and the published figure beside each line of the bridge of a carrier of Europe | [docs/business.md](docs/business.md#carriers-outside-the-united-states) |
 | US Government Accountability Office, report GAO-20-191 | The targets for the bookings that do not come and for the passengers who are denied boarding | [docs/business.md](docs/business.md#calibration) |
 | The Passenger Origin Destination Simulator, from Peter Belobaba's lectures for MIT course 16.75J | The constants of a traveller's choice, and the 16 time frames of a booking window | [docs/business.md](docs/business.md#travellers), [docs/revenue-management.md](docs/revenue-management.md#what-the-model-is-taken-from) |
 | The airports' own documents | The night rules of 15 airports | [docs/noc.md](docs/noc.md#night-rules) |
