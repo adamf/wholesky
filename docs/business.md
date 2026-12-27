@@ -88,32 +88,57 @@ carries them.
 
 | Item | Source | Kind |
 | --- | --- | --- |
-| A carrier's cost other than fuel for an equivalent seat-mile: 11.24 cents for a network carrier, 8.03 for a hybrid carrier, 5.34 for an ultra-low-cost carrier | Form 41 for 2019, from the table of the MIT Airline Data Project | Published |
+| A carrier's cost other than fuel for an equivalent seat-mile in 2019: 11.24 cents for a network carrier, 8.03 for a hybrid carrier, 5.34 for an ultra-low-cost carrier | Form 41 for 2019, from the table "System Total Expense per Equivalent Seat Mile (CESM ex fuel and Transport Related)" of the MIT Airline Data Project | Published |
 | The haul of an equivalent seat-mile: 1,152 miles. A cost for a seat-mile at another haul is the figure times the square root of 1,152 over the haul | The same table | Published |
+| The same cost in 2025 over 2019: 1.262 for a network carrier, 1.293 for a hybrid carrier | The carriers' reports of the fourth quarter of 2019 and of 2025 | Published |
+| The same for an ultra-low-cost carrier: 1.270, the mean of the 4 carriers | No report of such a carrier was read | Estimate |
+| What the events of a day cost for an equivalent seat-mile | A week of the test world: see [the bridge to an airline](#the-bridge-to-an-airline) | The world's own |
 | A carrier whose aircraft have fewer than 100 seats on average is regional and has no such line | The table has no regional carriers | Estimate |
 
-The simulator sets the rate once for each carrier, from the plan of its
-first day. The rate is the table's figure at the carrier's haul, less
+**The year.** The Airline Data Project says "The last update of the ADP
+was in December 2021 for calendar year 2020 data"
+(web.mit.edu/airlinedata/www/default.html). Its tables stop at 2020, and
+2020 is the year of the pandemic. The fares are of 2025 and 2026. The
+figures of 2019 are brought to 2025 by each carrier's own cost for a
+seat-mile without fuel, from its reports of the fourth quarter on
+sec.gov and on Southwest's investor pages.
+
+| Carrier | 2019 | 2025 | 2025 over 2019 | Measure in the report |
+| --- | --- | --- | --- | --- |
+| United | 10.21 cents | 12.64 cents | 1.238 | CASM without fuel, profit sharing, special charges and third-party business expenses |
+| Delta | 10.52 cents | 13.86 cents | 1.317 | CASM-Ex: without fuel, the refinery's third-party sales and profit sharing |
+| American | 11.46 cents | 14.12 cents | 1.232 | CASM without net special items and fuel |
+| Southwest | 9.62 cents | 12.44 cents | 1.293 | CASM without fuel and oil expense |
+
+The factor of a network carrier is the mean of the first 3, weighted by
+their seat-miles of 2025. The factor of a hybrid carrier is Southwest's.
+The table for 2025 is then 14.18 cents for a network carrier, 10.38 for
+a hybrid carrier and 6.78 for an ultra-low-cost carrier. The carriers'
+measures have the flights of their regional carriers in them and the
+table of 2019 has not. The factor takes only the change of each measure
+between the 2 years.
+
+**The rate.** The simulator sets the rate once for each carrier, from
+the plan of its first day. The rate is the table's figure at the
+carrier's haul, less what the events of a day cost at that haul, less
 the cost of the world's own models for a seat-mile of that plan. The
 day pays the rate for each seat-mile scheduled, by the hour, flown or
-not. The rate does not change when a seat lowers another cost. On the
-recorded day the rates are 3.6 to 4.4 cents a seat-mile for the 3
-network carriers and 1.9 cents for Southwest. Before this line a day of
-those carriers ended with margins of 43 to 48 %. With it the same day
-ends at 22 to 24 % for the 3 network carriers and 36 % for Southwest.
+not. The rate does not change when a seat lowers another cost.
 
-Those figures are of a world with no brands, no groups and no frequent
-flyer programmes. With the 3 the same day ended at 33 to 36 % for the 3
-network carriers and 42 % for Southwest, on 25 December 2026: United
-33.4 %, American 34.9 %, Delta 35.9 %, Southwest 42.2 %. The costs are
-the same. The revenue is more: the brands sell seats to travellers who
-did not buy, and the partners' revenue of a programme is 7 to 8 % of a
-carrier's revenue. The rate for staff and overheads was set before
-these revenues were in the world, and it is not set again.
+**The events of a day.** A defect, a de-icing, a delay and what the law
+owes a passenger come with the day, and the plan has no price for them.
+Form 41 has their cost in its total, and the scorecard charges each as
+a line of its own. Until 27 December 2026 the rate did not have them
+taken out, so a day paid for them 2 times. The rate now takes out what
+they cost on the days of a measured week.
 
-The year of the figures is 2019, as for the world's other Form 41
-figures, and the fares are of a later year. A recorded day's margin is
-therefore higher than the airline's own.
+**The version.** A rate is of the models that it was worked out
+against. The models have a version number in `internal/sim/overheads.go`,
+and the state file keeps it with the rates. A world that starts from a
+state file whose rates are of another version, or of no version, works
+each rate out again from the plan of that start. Inside a run a rate
+does not move. The `finance` tool shows what a carrier's rate was worked
+out from, as `staff_and_overheads` in the bridge.
 
 ## Airports
 
