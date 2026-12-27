@@ -182,7 +182,7 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <text x="116" y="534">partner&#x27;s departure control</text>
 </g>
 <g>
-<title>operations control. The operations desk and the network operations centre.</title>
+<title>operations control. The operations desk, the desk that solves the day of a carrier, and the network operations centre.</title>
 <line x1="292" y1="561" x2="1494" y2="561" class="lh"/>
 <text x="116" y="565">operations control</text>
 </g>
@@ -627,6 +627,14 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <text x="1332.5" y="553" class=" halo"><tspan class="sc">MVT</tspan></text>
 </g>
 <g>
+<title>DIV: operations control to arrival station, at the minute at which the flight leaves its hold. A flight to an airport that takes no landing holds on the fuel of its release. The carrier sends the DIV at the minute at which the flight leaves its hold. The message names the alternate of the release and the time of the landing there. Wire format: Type B. Standard: IATA AHM 780, from published examples. Code: jetway pkg/mvt.</title>
+<line x1="1244" y1="561" x2="1244" y2="449" class="l"/>
+<line x1="1244" y1="561" x2="1244" y2="444" class="hit"/>
+<circle cx="1244" cy="561" r="2.1" class="d"/>
+<path d="M1244 444 l-2.4 5.5 h4.8z" class="d"/>
+<text x="1248.5" y="553" class=" halo"><tspan class="sc">DIV</tspan></text>
+</g>
+<g>
 <title>RET: distribution system to settlement plan, at midnight. The file that the agents&#x27; reporting system sends the settlement plan. The plan writes it, and still reads the books directly. Standard: IATA DISH 23, chapter 5. Code: jetway pkg/bsp, internal/settle.</title>
 <line x1="1384" y1="159" x2="1384" y2="185" class="lg"/>
 <line x1="1384" y1="159" x2="1384" y2="190" class="hit"/>
@@ -662,8 +670,8 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <line x1="474" y1="751" x2="474" y2="777" class="lg"/>
 <circle cx="474" cy="751" r="1.6" class="dg"/>
 <text x="480" y="779" class="ts tg" text-anchor="start">The fare is paid at the sale.</text>
-<text x="480" y="791" class="ts tg" text-anchor="start">Distribution costs a network carrier 2.7 %</text>
-<text x="480" y="803" class="ts tg" text-anchor="start">of its fares, and card fees 2.0 %.</text>
+<text x="480" y="791" class="ts tg" text-anchor="start">A distribution system has a fee for each segment,</text>
+<text x="480" y="803" class="ts tg" text-anchor="start">and a card costs 2 % of the amount paid.</text>
 <line x1="1095" y1="751" x2="1095" y2="777" class="lg"/>
 <circle cx="1095" cy="751" r="1.6" class="dg"/>
 <text x="1089" y="779" class="ts tg" text-anchor="end">The coupon is flown at the door.</text>

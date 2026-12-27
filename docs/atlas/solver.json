@@ -1,0 +1,17 @@
+{
+  "about": "5 measured days of the desk that solves the day, for plate 6: the table 'The plan carried out' of docs/noc.md, 'The days that break'. Each pair is the day with the desks as they were, and the day with the plan of the solver carried out. The days are of the code before the desk held the solver's day against the plan of the day. 'guard' is what the desk of today does with auto=on: 'lines' mends line by line, and 'take' carries the plan out. The passengers are a fill of the measure, and the world file has no bookings.",
+  "src": "docs/noc.md#the-days-that-break",
+  "measures": [
+    {"key": "cancelled", "name": "Flights cancelled"},
+    {"key": "noseat", "name": "Passengers with no seat today"},
+    {"key": "missed", "name": "Passengers who miss a connection"},
+    {"key": "out", "name": "Aircraft out of place tonight"}
+  ],
+  "days": [
+    {"name": "Dallas/Fort Worth closed from 1400 to 1700, known at 1300", "world": "US, 3,019 flights, 24 January 2027", "cancelled": [71, 73], "noseat": [21332, 19812], "missed": [4896, 3184], "out": [31, 31], "guard": "lines"},
+    {"name": "10 aircraft begin the day where their first leg lands", "world": "US, 24 January 2027", "cancelled": [22, 31], "noseat": [12292, 12996], "missed": [4092, 2892], "out": [6, 9], "guard": "lines"},
+    {"name": "A winter system over Chicago O'Hare from 1400 to 2000", "world": "US, 15 January 2027", "cancelled": [42, 49], "noseat": [18280, 17180], "missed": [6060, 4656], "out": [15, 18], "guard": "lines"},
+    {"name": "The day as drawn, with the ground delay programs in Florida", "world": "WN, 3,330 flights, 15 January 2027", "cancelled": [19, 22], "noseat": [6020, 5012], "missed": [7580, 6640], "out": [7, 7], "guard": "take"},
+    {"name": "The same winter system on the recorded day", "world": "UA, 2,330 flights, 26 November 2025", "cancelled": [4, 23], "noseat": [4004, 6548], "missed": [2576, 2500], "out": [4, 11], "guard": "lines"}
+  ]
+}

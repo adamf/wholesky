@@ -1,0 +1,48 @@
+{
+  "about": "The bridge to an airline, for plate 5: the lines of the recorded day in cents for a seat-mile beside the published figure of the airlines of each kind, and the margin of that day step by step. The 2 tables are those of docs/business.md. They are of 1 recorded day and of the fuel of the world's date. The atlas has no margin of a week or of a region.",
+  "measure": {
+    "day": "The recorded day, thanksgiving.json, with American, Delta, United and Southwest: 12,365 flights, sold to 0.85",
+    "world_date": "26 January 2027, which is the default. The fuel is of that date: $3.33 a gallon, where the fare year had a mean of $2.23",
+    "published": "The carriers' reports of the fourth quarter of 2025, each line over the carrier's seat-miles: United, Delta and American as 1 sum for a network carrier, and Southwest for a hybrid carrier",
+    "finding": "A line that is more than a fifth off the published figure is a finding",
+    "src": ["docs/business.md#the-measure", "docs/business.md#the-lines-of-the-recorded-day"]
+  },
+  "carriers": [
+    {"key": "ua", "name": "United", "kind": "net"},
+    {"key": "aa", "name": "American", "kind": "net"},
+    {"key": "dl", "name": "Delta", "kind": "net"},
+    {"key": "wn", "name": "Southwest", "kind": "hyb"}
+  ],
+  "lines": [
+    {"name": "Fares and extras, less refunds and miles earned", "ua": 17.61, "aa": 18.72, "dl": 19.06, "net": 16.69, "wn": 18.22, "hyb": 14.18},
+    {"name": "Partners and other", "ua": 1.42, "aa": 1.57, "dl": 1.57, "net": 1.47, "wn": 1.52, "hyb": 1.31},
+    {"name": "Cargo", "ua": 0, "aa": 0, "dl": 0, "net": 0.38, "wn": 0, "hyb": 0.09},
+    {"name": "Revenue", "sum": true, "ua": 19.04, "aa": 20.30, "dl": 20.63, "net": 18.54, "wn": 19.75, "hyb": 15.59},
+    {"name": "Fuel", "ua": 4.50, "aa": 4.54, "dl": 4.56, "net": 3.44, "wn": 4.96, "hyb": 2.91},
+    {"name": "Maintenance", "ua": 1.75, "aa": 1.77, "dl": 1.75, "net": 1.03, "wn": 1.93, "hyb": 0.68},
+    {"name": "Aircraft", "ua": 1.46, "aa": 1.39, "dl": 1.33, "net": 1.00, "wn": 1.34, "hyb": 0.87},
+    {"name": "Airports and airspace", "ua": 1.19, "aa": 1.19, "dl": 1.29, "net": 1.17, "wn": 0.94, "hyb": 1.21},
+    {"name": "Selling", "ua": 0.57, "aa": 0.61, "dl": 0.63, "net": 0.71, "wn": 0.56, "hyb": null},
+    {"name": "Crews", "part": true, "ua": 1.72, "aa": 1.64, "dl": 1.59, "net": null, "wn": 2.06, "hyb": null},
+    {"name": "Ground handling", "part": true, "ua": 0.89, "aa": 0.98, "dl": 1.02, "net": null, "wn": 0.79, "hyb": null},
+    {"name": "Events of the day", "part": true, "ua": 0.49, "aa": 0.43, "dl": 0.28, "net": null, "wn": 0.36, "hyb": null},
+    {"name": "Staff and overheads", "part": true, "ua": 6.76, "aa": 7.52, "dl": 7.80, "net": null, "wn": 4.99, "hyb": null},
+    {"name": "The 4 lines above", "ua": 9.87, "aa": 10.57, "dl": 10.68, "net": 8.74, "wn": 8.19, "hyb": 9.68},
+    {"name": "Cost", "sum": true, "ua": 19.33, "aa": 20.05, "dl": 20.24, "net": 17.24, "wn": 17.92, "hyb": 15.35}
+  ],
+  "at_haul": {"name": "Cost without fuel, beside the table at each carrier's haul", "ua": [14.84, 14.26], "aa": [15.51, 15.07], "dl": [15.67, 15.36], "wn": [12.96, 12.57]},
+  "seats_full": {"name": "Seats full at the door, as a share", "ua": 0.780, "aa": 0.754, "dl": 0.790, "net": 0.832, "wn": 0.744, "hyb": 0.774},
+  "src": "docs/business.md#the-lines-of-the-recorded-day",
+  "steps": {
+    "about": "The operating margin of the recorded day in per cent, step by step. The first row is of another measure and a higher load. The rows 2 to 4 are of 1 flown day and differ in the rate for staff and overheads alone. The fifth row is an estimate: the day was not flown at that price. The last row is each carrier's report for 2025.",
+    "src": "docs/business.md#the-recorded-day-step-by-step",
+    "rows": [
+      {"name": "The hosted day of 25 December 2026, at a load of 0.87", "kind": "other", "ua": 33.4, "aa": 34.9, "dl": 35.9, "wn": 42.2},
+      {"name": "The measure with the base fares less the taxes", "kind": "flown", "ua": 13.8, "aa": 16.3, "dl": 16.9, "wn": 23.0},
+      {"name": "And with the costs of 2025", "kind": "flown", "ua": -1.5, "aa": 1.2, "dl": 1.8, "wn": 8.9},
+      {"name": "And with the events of a day out of the rate", "kind": "flown", "ua": 0.7, "aa": 3.3, "dl": 4.0, "wn": 10.9},
+      {"name": "An estimate of that row with the fuel of the fare year", "kind": "estimate", "ua": 9.0, "aa": 11.1, "dl": 11.7, "wn": 19.7},
+      {"name": "The carrier's report for 2025", "kind": "report", "ua": 8.0, "aa": 2.7, "dl": 9.2, "wn": 1.5}
+    ]
+  }
+}

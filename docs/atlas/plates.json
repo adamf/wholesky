@@ -82,7 +82,7 @@
           "fig": "departure",
           "cap": "1 departure on 1 line of time. The red bars are the aircraft on the ground with its engines on. The type of a message is its wire format, as on plate 2.",
           "n": [
-            "ASM, SAM, REA, BUM and DIV go only when their cause is there: a delay, a regulation, a bag that the hold did not report, a closed airport. PAXLST and PNRGOV are for an international flight.",
+            "ASM, SAM, REA, BUM and DIV go only when their cause is there: a delay, a regulation, a bag that the hold did not report, a closed airport. PAXLST and PNRGOV are for an international flight. The DIV goes at the minute at which a flight leaves its hold for its alternate.",
             "The steps after the door are drawn and are not measured. They are a departure from New York LaGuardia to Chicago O'Hare with the mean taxi times that the 2 airports had in November 2025: 29 minutes out and 20 in. [noc.md, Taxi times](docs/noc.md#taxi-times)"
           ]
         },
@@ -98,7 +98,8 @@
           "n": [
             "The flight plan names the alternate in field 16 and the endurance in item 19, and the loadsheet has the fuel of the release. jetway's `pkg/dispatch` has the arithmetic of the 4 sets of rules, and the world has the figures of each aircraft type. [noc.md, Dispatch](docs/noc.md#dispatch)",
             "The 14 days have passengers in 85 of 100 seats and no bookings. The fuel line of all the scorecards is $932.1 million to $934.8 million a day, which is 0.03 % lower than by the distance of each flight. [noc.md, The 14 days with the dispatch desk](docs/noc.md#the-14-days-with-the-dispatch-desk)",
-            "The desk plans no route, and it has no wind. It lands no flight for fuel: 37 to 39 flights a day need more fuel than their tanks hold, each a Boeing 777-300ER on a route of more than 12,900 km. Such a flight flies with the fuel of its plan, and its release says which limit it is over. [noc.md, What the dispatch desk does not do](docs/noc.md#what-the-dispatch-desk-does-not-do)"
+            "The desk plans no route, and it has no wind. It lands no flight for fuel: 37 to 39 flights a day need more fuel than their tanks hold, each a Boeing 777-300ER on a route of more than 12,900 km. Such a flight flies with the fuel of its plan, and its release says which limit it is over. [noc.md, What the dispatch desk does not do](docs/noc.md#what-the-dispatch-desk-does-not-do)",
+            "The bags that such a flight leaves are the last tags of the flight. The carrier sends a BUM for each, with its next flight to the same airport. The loadsheet weighs the bags that the hold reported, and no bag that was left. [noc.md, A flight over a limit](docs/noc.md#a-flight-over-a-limit)"
           ]
         },
         {
@@ -157,8 +158,11 @@
           ]
         },
         {
-          "p": "The desk recovers 1 line at a time. A recovery that solves the aircraft, the crews and the passengers of the whole day together is not built. A heavy check is a count of days, with no work and no cost.",
-          "n": ["[noc.md, What is not done](docs/noc.md#what-is-not-done)"]
+          "p": "The line desk recovers 1 line at a time. A second desk gives the whole day of a carrier to a solver and carries its plan out: the aircraft of each leg, the cancelled flights, the flights that wait and the ferries. It moves no crew, and plate 6 has its measured days. A heavy check is a count of days, with no work and no cost.",
+          "n": [
+            "[noc.md, What is not done](docs/noc.md#what-is-not-done)",
+            "[noc.md, A desk that solves the day](docs/noc.md#a-desk-that-solves-the-day)"
+          ]
         },
         {
           "p": "An aircraft also finds defects in service. 1 aircraft in 8 finds on a day a defect that the minimum equipment list lets it fly with. The defect is deferred, and the aircraft flies with the limit of the item: no long leg with 1 air conditioning pack, no route far from an airport with no auxiliary power unit. A stand at a maintenance station closes the defect when it has the hours and the part. An aircraft whose defect is over its repair interval does not fly.",
@@ -197,10 +201,40 @@
           ]
         },
         {
-          "p": "The margin of this day is 32.7 %, and that is higher than the margin of an airline. One line, staff and overheads, carries what the world does not model: the people who are not crews or handlers, catering, insurance, computers and offices. Its rate is from Form 41 for 2019. The simulator set the rate before the brands, the groups and the frequent flyer programmes added revenue, and it does not set the rate again. The fares are of a later year than the costs.",
+          "p": "The margin of this day is 32.7 %, and United's report for 2025 has 8.0 %. The work of 27 December 2026 found 5 causes. 3 are fixed: the fare level had the taxes in it, the costs were of 2019, and the rate for staff and overheads paid for the events of a day 2 times. 2 are not fixed: the recorded day is a peak day, and the fuel is of the world's own date. This export is of 25 December 2026, before the 3 fixes.",
           "n": [
-            "Before that line a day of the 3 network carriers ended with margins of 43 to 48 %. With it, and with no brands, groups or programmes, it ended at 22 to 24 %. [business.md, Staff and overheads that the world does not model](docs/business.md#staff-and-overheads-that-the-world-does-not-model)",
+            "[business.md, The bridge to an airline](docs/business.md#the-bridge-to-an-airline) has the 5 causes with the size of each. The cause of the fuel is measured. The week that has the quiet days was not measured, and the atlas has no margin of a week.",
             "The same document has 33.4 % for United on 25 December 2026. This export is of another run of that day."
+          ]
+        },
+        {
+          "fig": "margin_steps",
+          "cap": "The margin of the recorded day of 4 carriers, step by step. The grey dots are of another measure, at a higher load. The black dots are of 1 flown day with the fuel of the world's date, and differ in the rate for staff and overheads alone. The hollow dots are an estimate with the fuel of the fare year: the day was not flown at that price. The red marks are each carrier's report for 2025.",
+          "n": [
+            "The measure is the recorded day with American, Delta, United and Southwest: 12,365 flights, sold to 0.85, on the world's date of 26 January 2027. No seat acts, and nobody recovers a cancelled flight. [business.md, The measure](docs/business.md#the-measure)",
+            "[business.md, The recorded day, step by step](docs/business.md#the-recorded-day-step-by-step)"
+          ]
+        },
+        {
+          "p": "The base fare of a market is now the line of the Consumer Airfare Report less the taxes of a nonstop trip: at 1,000 miles the line is $230.40 and the base fare is $200.00. One line of the scorecard, staff and overheads, carries what the world does not model. Its rate is the published cost for a seat-mile at the carrier's haul, brought from 2019 to 2025, less what the events of a day cost, less the cost of the world's own models. The rate has a version, and a world works it out again when the models change.",
+          "n": [
+            "Until 27 December 2026 the base fares were on the report's line, and a traveller paid 1.143 of it with the taxes. [business.md, The taxes in the report's fare](docs/business.md#the-taxes-in-the-reports-fare)",
+            "The table for 2025 has 14.18 cents for a network carrier, 10.38 for a hybrid carrier and 6.78 for an ultra-low-cost carrier. The events of a day are 0.42 and 0.33 cents of it, from 1 day of 4 carriers. [business.md, Staff and overheads that the world does not model](docs/business.md#staff-and-overheads-that-the-world-does-not-model)"
+          ]
+        },
+        {
+          "fig": "bridge",
+          "cap": "The bridge to an airline: each line of the recorded day in cents for a seat-mile, beside the published figure of the airlines of its kind. A strip has the world's figure over the published one. The day is the recorded day, and the fuel is of the world's date, 26 January 2027.",
+          "n": [
+            "Each carrier has this table in `GET /carrier/<code>/finance` and in the `finance` tool, as `bridge`. The bridge has no lever. [business.md, The lines of the recorded day](docs/business.md#the-lines-of-the-recorded-day)",
+            "The published figures are the carriers' reports of the fourth quarter of 2025: United, Delta and American as 1 sum for a network carrier, and Southwest for a hybrid carrier. No report of an ultra-low-cost carrier was read."
+          ]
+        },
+        {
+          "p": "A line that is more than a fifth off the published figure is a finding. Fuel is 31 to 33 % over for the network carriers and 70 % over for Southwest: that is the price of the world's day. Maintenance is 70 % over, and 183 % over for Southwest. The reports' line leaves out the wages of an airline's own mechanics, and the part that is a fault is not known. Aircraft are 33 to 54 % over, because the world's line has the interest on the aircraft that a carrier owns. The world carries no cargo. The fares and extras of the network carriers are 6 to 14 % over the reports, on a peak day of domestic flights.",
+          "n": [
+            "The document says of each finding whether it is explained, fixed or open. [business.md, The lines of the recorded day](docs/business.md#the-lines-of-the-recorded-day)",
+            "The bridge leaves out interest and tax, cargo, long international flights and the regional carriers. [business.md, What the bridge leaves out](docs/business.md#what-the-bridge-leaves-out)"
           ]
         }
       ]
@@ -218,25 +252,49 @@
         },
         {
           "fig": "irregular",
-          "cap": "21 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.",
+          "cap": "22 steps of a day that does not go to plan, in the order of time. A red dot is a step at which a flight or a trip is lost. Each figure is of the test or the probe that its source names, and no 2 figures are of 1 day.",
           "n": [
             "The figures of flow management are of the compiled sky of 15 January 2027, with the storms that the document draws. [noc.md, What flow management costs a day](docs/noc.md#what-flow-management-costs-a-day)",
-            "The measured day of the notices flies 4 carriers of the compiled world. Each cancels its 6 fullest flights 2 hours before they leave. [run-a-carrier.md, A measured day](docs/run-a-carrier.md#a-measured-day)",
+            "The measured day of the notices flies 4 carriers of the compiled world. Each cancels its 6 fullest flights 2 hours before they leave. Its dollar figures are of the fare level before 27 December 2026. [run-a-carrier.md, A measured day](docs/run-a-carrier.md#a-measured-day)",
             "The answers of the passengers are made up: 8, 12 and 80 of 100 for a new flight today. The document says so, and the plate draws them as the world's rule.",
             "The figures of the snow and of the gates are of 5 days flown for 22 January 2027 and of 14 days flown for 24 January 2027. [noc.md, What the airports cost a day](docs/noc.md#what-the-airports-cost-a-day)",
-            "The closure of Palma was added to a plan of the compiled sky at 1330. The days of the world have no closure, and no flight of its 14 days holds or goes to an alternate. [noc.md, A destination that takes no landing](docs/noc.md#a-destination-that-takes-no-landing)"
+            "The closure of Palma was added to a plan of the compiled sky at 1330. The days of the world have no closure, and no flight of its 14 days holds or goes to an alternate. [noc.md, The 14 days with the dispatch desk](docs/noc.md#the-14-days-with-the-dispatch-desk)",
+            "An airport that a person closes from the globe has no end. A flight that still holds when a person opens the airport lands there, and the carrier's tape says so. An airport that stays closed is closed in the plan of the next day. Until 27 December 2026 the globe turned each aircraft to the nearest airport at once, with no hold. [noc.md, A destination that takes no landing](docs/noc.md#a-destination-that-takes-no-landing)"
           ]
         },
         {
           "p": "The autopilot decides each step alone, and a seat takes a step by its department. The desks decide early: 150 minutes before a departure the crew desk and the operations desk have the legs that the plan cannot fly. A passenger is told late or not at all unless the seat sets it. The cost of a cancellation is in 3 lines of the scorecard: refunds, seats on other carriers, and compensation with care.",
           "n": [
-            "On the measured day the refunds on the scorecards are $2,048,555, the seats on other carriers $52,417, and the compensation and care $813,045, with the passengers told. [run-a-carrier.md, A measured day](docs/run-a-carrier.md#a-measured-day)"
+            "On the measured day the refunds on the scorecards are $2,048,555, the seats on other carriers $52,417, and the compensation and care $813,045, with the passengers told. These figures are of the fare level before 27 December 2026. [run-a-carrier.md, A measured day](docs/run-a-carrier.md#a-measured-day)"
           ]
         },
         {
-          "p": "The desk recovers 1 line at a time, and it does not solve the aircraft, the crews and the passengers of the whole day together. The messages of the collaborative decision making programme of the United States are not built, and outside the United States no weather closes an area. A notice 2 weeks or 7 days before a departure is not built: each cancellation of the world is of the day itself.",
+          "p": "A day that breaks many lines of a carrier is more than the line desk can mend, because the lines want the same aircraft and the same seats. The operations desk can give the whole day of the carrier to a solver, jetway's `pkg/recovery`, and carry its plan out. A carrier that sets nothing has `auto=off`: its desk mends line by line, and it solves the day when a seat pulls the lever `solve`. A plan that cancels more flights than the carrier's policy takes is a decision of the operations seat: take the plan, mend line by line, or leave the day.",
           "n": [
-            "[noc.md, What is not done](docs/noc.md#what-is-not-done) and [noc.md, What is not built](docs/noc.md#what-is-not-built)"
+            "A line is in trouble when a leg that is still to come has no aircraft or no crew, or leaves more than 60 minutes late. With `auto=on` the desk solves from 3 lines in trouble. The numbers 3 and 60 are the world's. [noc.md, A desk that solves the day](docs/noc.md#a-desk-that-solves-the-day)",
+            "A plan has the moves of a desk: a flight that waits up to 20 minutes for passengers who connect, a cancelled flight, a leg that another aircraft of the type flies, and a ferry. [noc.md, What the solver has](docs/noc.md#what-the-solver-has)"
+          ]
+        },
+        {
+          "fig": "solver",
+          "cap": "5 measured days, each with the desks as they were and with the plan of the solver carried out. The scale of a row is the same for the 5 days. The counts are the solver's count of the day as it was flown. The passengers are a fill of the measure, because the world file has no bookings.",
+          "n": [
+            "The solver had 20 seconds for a plan, and each plan stopped at that limit. The figures are of 26 December 2026. [noc.md, The days that break](docs/noc.md#the-days-that-break)",
+            "These days are of the code before the desk held the solver's day against the plan of the day. With that guard and `auto=on`, the desk carried out the plan of 1 of the 5 days, the day as drawn, and mended line by line on the other 4.",
+            "The 14 days of the compiled sky were not flown with this desk."
+          ]
+        },
+        {
+          "p": "On each of the 5 days fewer passengers miss a connection with the plan, by 3 % to 35 %, and more flights are cancelled: 2, 9, 7, 3 and 19 more. The solver's day has no reserve and no crew desk. It takes a leg that the roster cancelled for its crew as lost, where the crew desk gives many such legs a reserve. For that reason the desk of no carrier solves the day by itself until the carrier's policy says so.",
+          "n": [
+            "On the recorded day the aircraft follow the record and not their lines. The solver had 1,119 of the 2,330 flights as cancelled with no move, and its plan was of a day that did not exist."
+          ]
+        },
+        {
+          "p": "The line desk recovers 1 line at a time. The desk that solves the day plans the aircraft and the passengers of 1 carrier, and it moves no crew. The messages of the collaborative decision making programme of the United States are not built, and outside the United States no weather closes an area. A notice 2 weeks or 7 days before a departure is not built: each cancellation of the world is of the day itself.",
+          "n": [
+            "[noc.md, What is not done](docs/noc.md#what-is-not-done) and [noc.md, What is not built](docs/noc.md#what-is-not-built)",
+            "[noc.md, What the desk that solves the day does not do](docs/noc.md#what-the-desk-that-solves-the-day-does-not-do)"
           ]
         }
       ]
@@ -332,7 +390,7 @@
           "fig": "rm",
           "cap": "4 figures of the documents. Red is the forecaster that reads its own sales as demand, which loses revenue from day to day.",
           "n": [
-            "[business.md, Three ways to read a record](docs/business.md#three-ways-to-read-a-record). The fare-adjusted reading holds its revenue, 17 % above the fixed limits.",
+            "[business.md, Three ways to read a record](docs/business.md#three-ways-to-read-a-record). The fare-adjusted reading holds its revenue, 17 % above the fixed limits. The dollars of the table are of the fare level before 27 December 2026.",
             "[revenue-management.md, The days that an arm learns from](docs/revenue-management.md#the-days-that-an-arm-learns-from). A record weighs each new departure at 2 parts in 27: after 9 learning days half of its weight is from those days.",
             "[revenue-management.md, What the network programme earns](docs/revenue-management.md#what-the-network-programme-earns). The standard errors are 0.02 to 0.04 points, which is less than the width of a dot."
           ]
@@ -362,20 +420,21 @@
           "n": [
             "A department with many small events asks from a size, and `ask_from` sets another size. [run-a-carrier.md, Departments and decisions](docs/run-a-carrier.md#departments-and-decisions) has each rule and each decision in full, and [Levers](docs/run-a-carrier.md#levers) has the fields of each lever.",
             "A lever that changes a flight goes out on the wire as the message of plate 1: `cancel` is an ASM CNL, `retime` an ASM TIM, `substitute` an ASM EQT and `ready` an REA.",
-            "The levers `extrafuel` and `tanker` set the fuel of each release: the minutes of holding fuel over the rules, and fuel for the next leg where it is cheaper. [noc.md, What a carrier sets](docs/noc.md#what-a-carrier-sets)"
+            "The levers `extrafuel` and `tanker` set the fuel of each release: the minutes of holding fuel over the rules, and fuel for the next leg where it is cheaper. [noc.md, What a carrier sets](docs/noc.md#what-a-carrier-sets)",
+            "The lever `recovery` sets what a carrier wants of a plan for the whole day: 3 weights, the most flights that a plan may cancel with no question, and `auto`. The lever `solve` has the desk solve the day at once. [noc.md, The levers, the route and the tool](docs/noc.md#the-levers-the-route-and-the-tool)"
           ]
         },
         {
-          "p": "Operations control and pricing have 22 of the 36 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.",
+          "p": "Operations control and pricing have 24 of the 38 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.",
           "n": ["[run-a-carrier.md, A seat shared by role](docs/run-a-carrier.md#a-seat-shared-by-role)"]
         },
         {
-          "p": "A model has the same controls as a person. `cmd/skyagent` serves the API of a carrier as 44 tools, over the Model Context Protocol or over plain HTTP. `wait` returns when a decision is open, `decide` answers it, and `act` has each lever.",
+          "p": "A model has the same controls as a person. `cmd/skyagent` serves the API of a carrier as 45 tools, over the Model Context Protocol or over plain HTTP. `wait` returns when a decision is open, `decide` answers it, and `act` has each lever.",
           "n": [
-            "The groups are those of [README, Tools for a model](README.md#tools-for-a-model). The names are those that `cmd/skyagent` registers. The tool `dispatch` has the releases of a carrier and the cost of a fuel policy, and it is with the tools of operations."
+            "The groups are those of [README, Tools for a model](README.md#tools-for-a-model). The names are those that `cmd/skyagent` registers. The tools `dispatch` and `recovery` are with the tools of operations. `recovery` has the policy of the desk that solves the day, and a plan with nothing carried out. The tool `finance` has the bridge of a carrier, which has no lever."
           ]
         },
-        {"fig": "tools", "cls": "col", "cap": "The 44 tools of a model in a seat, by what they are for."}
+        {"fig": "tools", "cls": "col", "cap": "The 45 tools of a model in a seat, by what they are for."}
       ]
     },
     {
