@@ -235,9 +235,16 @@ func theBridgeOfAHandWorkedDay(t *testing.T, s *Sim) {
 	if math.Abs(last.Cents-10.29) > 0.0011 || math.Abs(last.Published-atHaul) > 0.0006 || last.Year != costYear || last.Off == nil || math.Abs(*last.Off-(10.29/atHaul-1)) > 0.0011 {
 		t.Errorf("the cost without fuel: %+v; want 10.29 cents beside %.3f of %d", last, atHaul, costYear)
 	}
-	// A carrier of a kind that no report was read for has the lines and
-	// no published figure. A day with no flight that has left has no
-	// lines.
+	// The scorecard counts the partners' revenue in the share of the
+	// day's fares that is revenue now, and the bridge takes the same
+	// share. A day with fares still to fly and none earned has none of the
+	// partners' revenue in its lines.
+	unflown := sc
+	unflown.Unflown = c(2.00)
+	if ub := w.bridgeAt(code, unflown, dayEnd, "fares still to fly"); len(ub.Revenue) < 2 || math.Abs(ub.Revenue[1].Cents) > 0.0011 || math.Abs(ub.Revenue[0].Cents-17.50) > 0.0011 {
+		t.Errorf("with no fare earned the bridge has the revenue %+v; want nothing from the partners and 17.50 cents of fares and extras", ub.Revenue)
+	}
+	// A day with no flight that has left has no lines.
 	if early := w.bridgeAt(code, sc, -1, "before the day"); len(early.Cost) != 0 || early.SeatMiles != 0 || early.Note == "" {
 		t.Errorf("the bridge before any flight has left: %+v", early)
 	}
