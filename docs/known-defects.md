@@ -1191,6 +1191,16 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   another aircraft. Found on 27 December 2026. The desk now takes the
   next leg that the aircraft of the flight flies. See "The baseline of
   14 days" in [noc.md](noc.md).
+- **A name list with a long family at the end of a part was not
+  sent.** A part of a name list took the first item that it looked at,
+  however long. A family with ticket and frequent flyer numbers at the
+  end of a part made a part of more than 60 lines, and the network
+  refused the message: "the message must be split". The flight had no
+  check-in and no door count. It was 1 flight of 12,365 on the
+  recorded day of the money measure, American 2337 from Columbus with
+  62 lines, and 1 flight of 1,532 on a day of 4 carriers. An item that
+  does not fit a part now begins the next part (jetway v0.1.135). The
+  recorded day was not flown again after the change.
 
 ## Open: the day and its clock
 
@@ -1844,11 +1854,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   ([business.md](business.md#a-week-of-money)). The year is the 12
   months between the 2 weeks, by each month's count of travellers: 6.9 %
   for United. The other 8 carriers and the other months are not flown.
-- **A name list of more than 60 lines is not sent.** On the recorded
-  day of the measure, the list of American 2337 from Columbus had 62
-  lines, and the message was refused: "the message must be split". The
-  flight had no check-in and no door count. It was 1 flight of 12,365,
-  in 1 of 2 runs.
 - **A Saturday loses a quarter of its revenue.** The schedule of a
   Saturday has 9 flights in 10 of a busy day, for 0.76 of the
   travellers at the fares of leisure travellers. No carrier of the world
