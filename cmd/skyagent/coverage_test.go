@@ -147,6 +147,49 @@ func TestAMarketsFaresThroughTheActTool(t *testing.T) {
 	if _, ok := got["protect"]; ok {
 		t.Errorf("a protection that was not given was sent: %v", got)
 	}
+	// The offer of a seat in front: a price of 0 and 0 days are sent, and
+	// a field that was not given is not. A strategy for a cabin has the
+	// cabin as class and an overflow of 0.
+	got = nil
+	res, err = sess.CallTool(ctx, &mcp.CallToolParams{Name: "act", Arguments: map[string]any{"kind": "upgrades", "price": 0, "before": 0, "first": "standing"}})
+	if err != nil || res.IsError {
+		t.Fatalf("act: %v %+v", err, res)
+	}
+	want = map[string]any{"kind": "upgrades", "price": float64(0), "before": float64(0), "first": "standing"}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the world was sent %v, want %v", got, want)
+	}
+	got = nil
+	res, err = sess.CallTool(ctx, &mcp.CallToolParams{Name: "act", Arguments: map[string]any{"kind": "strategy", "class": "C", "overbook": 1, "overflow": 0}})
+	if err != nil || res.IsError {
+		t.Fatalf("act: %v %+v", err, res)
+	}
+	want = map[string]any{"kind": "strategy", "class": "C", "overbook": float64(1), "overflow": float64(0)}
+	if !reflect.DeepEqual(got, want) {
+		t.Errorf("the world was sent %v, want %v", got, want)
+	}
+}
+
+// The tools say what the fields of the cabins mean, and what a model can
+// do about each.
+func TestTheToolsSayWhatTheCabinsAre(t *testing.T) {
+	tools, _, _ := listTools(t, &seat{world: "http://unused", client: http.DefaultClient})
+	for tool, words := range map[string][]string{
+		"rm":            {"window.cabins", "W premium economy", "upgrades_sold", "upgrade_cents", "moved_down", "act (kind upgrades)", "act (kind oversold)", "up then down, up or stay", "overflow"},
+		"rm_flight":     {"window.cabins", "upgrade_cents", "kind capacity, class the cabin"},
+		"rm_whatif":     {"plan and against", "@C, DEN-ORD@W or 117/ORD@Y", "Each arm has cabins", "upgrade_cents"},
+		"rm_trips":      {"of the main cabin"},
+		"flights":       {"cabins is the configuration", "F8C52W28Y216"},
+		"aircraft":      {"C12Y138", "nearest cabin behind"},
+		"carrier_state": {"moved_up and moved_down", "The cost line downgrades", "under UPG"},
+		"act":           {"upgrades", "oversold", "check_in", "of the seats that the records expect empty"},
+	} {
+		for _, want := range words {
+			if !strings.Contains(tools[tool], want) {
+				t.Errorf("the %s tool does not say %q", tool, want)
+			}
+		}
+	}
 }
 
 // toolFor says which tool gives a model each route of the world, or why

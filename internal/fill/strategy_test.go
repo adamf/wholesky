@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
@@ -159,8 +160,11 @@ func TestAnAnalystsStrategySellsTheWindowAnotherWay(t *testing.T) {
 		t.Errorf("with twice as much held back: %d sold against %d, %.0f a seat against %.0f", tight.Sold, base.Sold, yield(tight), yield(base))
 	}
 
-	// A floor of M: no class under M sells a seat.
-	ladder := tariff.Ladder()
+	// A floor of M: no class under M sells a seat. M is a class of the
+	// main cabin, and the floor closes the classes of that cabin. The 3
+	// classes of premium economy are of another cabin, and are at the end
+	// of the tariff's list: the check is of the main cabin's classes.
+	ladder := tariff.ClassesOf(cabins.Main)
 	under := func(class string) bool { return (rm.Strategy{Floor: ptr("M")}).Below(class, ladder) }
 	floor := trial(all(rm.Strategy{Floor: ptr("M")}))
 	lowBase := 0

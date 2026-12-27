@@ -10,6 +10,8 @@ import (
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/world"
+
+	"strings"
 )
 
 // The cabins a carrier's aircraft have. A network carrier's narrow-bodies
@@ -38,7 +40,9 @@ func TestCabinsByKindOfCarrier(t *testing.T) {
 		code       string
 		seats      int
 		front, all int // a network carrier's front cabin and whole aircraft
-	}{{"320", 180, 12, 174}, {"73H", 174, 16, 166}, {"321", 220, 20, 210}} {
+	}{{"320", 180, 12, 150}, {"73H", 175, 16, 172}, {"321", 220, 20, 190}} {
+		// The seats are those of the layouts (internal/cabins): American's
+		// for a network carrier, and 1 cabin for a low-cost carrier.
 		n := Cabins(world.Flight{Carrier: network, Equipment: c.code, Seats: c.seats}, 0)
 		if n["C"] != c.front || n["C"]+n["Y"] != c.all || len(n) != 2 {
 			t.Errorf("%s's %s: %v, want %d at the front of %d", network, c.code, n, c.front, c.all)
@@ -48,16 +52,42 @@ func TestCabinsByKindOfCarrier(t *testing.T) {
 			t.Errorf("%s's %s: %v, want one cabin of %d", lowCost, c.code, l, c.seats)
 		}
 	}
-	wide := Cabins(world.Flight{Carrier: lowCost, Equipment: "77W", Seats: 360}, 0)
-	if wide["C"] == 0 || wide["C"] != Cabins(world.Flight{Carrier: network, Equipment: "77W", Seats: 360}, 0)["C"] {
-		t.Errorf("a 777 has a business cabin whoever flies it: %v", wide)
+	// A network carrier's Boeing 777-300ER has 4 cabins and its 787-9
+	// has 3. A low-cost carrier's wide-body has 2.
+	if four := Cabins(world.Flight{Carrier: network, Equipment: "77W", Seats: 360}, 0); len(four) != 4 || four["F"] != 8 || four["C"] != 52 || four["W"] != 28 || four["Y"] != 216 {
+		t.Errorf("%s's 777-300ER: %v, want F8 C52 W28 Y216", network, four)
+	}
+	if three := Cabins(world.Flight{Carrier: network, Equipment: "789", Seats: 290}, 0); len(three) != 3 || three["C"] != 30 || three["W"] != 21 || three["Y"] != 234 {
+		t.Errorf("%s's 787-9: %v, want C30 W21 Y234", network, three)
+	}
+	if wide := Cabins(world.Flight{Carrier: lowCost, Equipment: "77W", Seats: 360}, 0); len(wide) != 2 || wide["C"] != 40 || wide["Y"] != 380 {
+		t.Errorf("%s's 777-300ER: %v, want C40 Y380", lowCost, wide)
+	}
+	// The seat map has each seat of each cabin 1 time, in rows from the
+	// front: 8 seats of first in 2 rows of 4, and the last row of the
+	// main cabin with the 6 seats that are left of 216 at 10 abreast.
+	rows := sectionsOf("77W", map[string]int{"F": 8, "C": 52, "W": 28, "Y": 216})
+	seats := map[string]int{}
+	next := 1
+	for _, sec := range rows {
+		if sec.FromRow != next || sec.ToRow < sec.FromRow {
+			t.Errorf("the rows of the 777-300ER are not in order: %+v", rows)
+		}
+		next = sec.ToRow + 1
+		seats[sec.Compartment] += len(strings.ReplaceAll(sec.Letters, " ", "")) * (sec.ToRow - sec.FromRow + 1)
+	}
+	if seats["F"] != 8 || seats["C"] != 52 || seats["W"] != 28 || seats["Y"] != 216 || rows[0].Letters != "A DG K" || rows[0].ToRow != 2 || rows[len(rows)-1].Letters != "ABC DEF" {
+		t.Errorf("the seat map of the 777-300ER has %v seats, first in %+v and the last row %+v", seats, rows[0], rows[len(rows)-1])
+	}
+	if got := firstSeats("ABC DEFG HJK", 5); got != "ABC DE" {
+		t.Errorf("the first 5 seats of a row are %q, want ABC DE", got)
 	}
 	// The inventory a tenant sells from, and a leg it markets and another
 	// carrier flies: the operating carrier's cabins.
 	own := world.Flight{Carrier: network, Number: "0100", From: "ORD", To: "DCA", Equipment: "320", Seats: 180}
 	sold := world.Flight{Carrier: lowCost, Number: "0200", From: "DCA", To: "BOS", Equipment: "320", Seats: 180, Marketing: network, MarketingNumber: "5200"}
 	capacity := capacityFor(network, []world.Flight{own, sold}, 0)
-	if c, ok := capacity(network, "100", "26NOV", "ORD"); !ok || c["C"] != 12 || c["Y"] != 162 {
+	if c, ok := capacity(network, "100", "26NOV", "ORD"); !ok || c["C"] != 12 || c["Y"] != 138 {
 		t.Errorf("the tenant's own A320: %v", c)
 	}
 	if c, ok := capacity(network, "5200", "26NOV", "DCA"); !ok || c["C"] != 0 || c["Y"] != 180 {

@@ -15,6 +15,8 @@ func f64(v float64) *float64 { return &v }
 //
 //   - Business of flight 9 from SFO: overbook 0.5 from its cabin, protect
 //     1.2 from the carrier.
+//   - First of flight 9 from SFO: protect 1.2, and no overbook. The
+//     carrier's 1.5 has no cabin, so it is of the main cabin alone.
 //   - The main cabin of flight 9 from SFO: 1.5 and 1.2.
 //   - Business of flight 117 from ORD to DEN: protect 2 from the market,
 //     overbook 0.5 from the cabin, which stands over the carrier's 1.5.
@@ -41,6 +43,14 @@ func TestAStrategyForACabin(t *testing.T) {
 			t.Errorf("cabin %q of %s from %s: %s; want overbook %.1f and protect %.1f", c.cabin, c.number, c.from, s, c.overbook, c.protect)
 		}
 	}
+	if s := p.ForCabin("9", "SFO", "LAX", "F"); s.Overbook != nil || s.Protect == nil || *s.Protect != 1.2 {
+		t.Errorf("first of 9 from SFO: %s; want protect 1.2 and no overbook", s)
+	}
+	one := 1.0
+	if s := (Strategy{Overbook: &one, Overflow: &one, Protect: &one}); s.In("W").Overbook != nil || s.In("W").Overflow != nil || s.In("W").Protect == nil ||
+		s.In("Y").Overbook == nil || s.In("Y").Overflow == nil || s.In("").Overbook == nil {
+		t.Errorf("a strategy with no cabin: in W %s, in Y %s", s.In("W"), s.In("Y"))
+	}
 	if got := p.Scopes(); strings.Join(got, " ") != " DEN-ORD 117/ORD@W @C" {
 		t.Errorf("the scopes are %q", got)
 	}
@@ -58,8 +68,12 @@ func TestAStrategyForACabin(t *testing.T) {
 	if !q.Clear("@C") || q.Clear("@C") {
 		t.Error("the copy's strategy for business was not cleared 1 time")
 	}
-	if s := q.ForCabin("9", "SFO", "LAX", "C"); *s.Overbook != 1.5 {
-		t.Errorf("after the clear business is overbooked at %.1f, want the carrier's 1.5", *s.Overbook)
+	// The carrier's 1.5 has no cabin, so it is of the main cabin alone.
+	if s := q.ForCabin("9", "SFO", "LAX", "C"); s.Overbook != nil {
+		t.Errorf("after the clear business is overbooked at %.1f, want no overbooking", *s.Overbook)
+	}
+	if s := q.ForCabin("9", "SFO", "LAX", "Y"); s.Overbook == nil || *s.Overbook != 1.5 {
+		t.Errorf("after the clear the main cabin is %s, want the carrier's 1.5", s)
 	}
 	if s := p.ForCabin("9", "SFO", "LAX", "C"); *s.Overbook != 0.5 {
 		t.Errorf("the clear of the copy changed the plan: %.1f", *s.Overbook)

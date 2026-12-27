@@ -9,6 +9,7 @@ import (
 	"github.com/adamf/jetway/pkg/inventory"
 
 	"github.com/adamf/wholesky/internal/brand"
+	"github.com/adamf/wholesky/internal/cabins"
 )
 
 // An analyst's strategy.
@@ -261,12 +262,12 @@ func (p *Plan) For(number, from, to string) Strategy {
 }
 
 // ForCabin is the strategy that a cabin of a flight is sold under: the
-// strategy of the flight (For), with the strategies for the cabin over
-// it. Of those the carrier's is first, then the market's, then the
-// flight's. A strategy for a cabin therefore stands over each strategy
-// with no cabin, field by field.
+// strategy of the flight (For) as it stands for the cabin (In), with
+// the strategies for the cabin over it. Of those the carrier's is first,
+// then the market's, then the flight's. A strategy for a cabin therefore
+// stands over each strategy with no cabin, field by field.
 func (p *Plan) ForCabin(number, from, to, cabin string) Strategy {
-	s := p.For(number, from, to)
+	s := p.For(number, from, to).In(cabin)
 	if p == nil || cabin == "" || len(p.Cabins) == 0 {
 		return s
 	}
@@ -274,6 +275,18 @@ func (p *Plan) ForCabin(number, from, to, cabin string) Strategy {
 		if c, ok := p.Cabins[CabinScope(scope, cabin)]; ok {
 			s = s.over(c)
 		}
+	}
+	return s
+}
+
+// In is a strategy with no cabin as it stands for 1 cabin. Its overbook
+// and its overflow are of the main cabin: a carrier overbooks a cabin in
+// front only by a strategy for that cabin. Its protect and its floor are
+// of each cabin. A floor names a class, so it closes classes in the
+// cabin of that class alone.
+func (s Strategy) In(cabin string) Strategy {
+	if cabin != "" && cabin != cabins.Main {
+		s.Overbook, s.Overflow = nil, nil
 	}
 	return s
 }

@@ -19,6 +19,7 @@ import (
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/pricing"
+	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/workforce"
 )
 
@@ -172,6 +173,13 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 		// A plan takes the place of the 2 strategies that the seat has set.
 		{airline.Action{Kind: "plan", Plan: airline.PlanJSON{"name": "mine", "all": map[string]any{"floor": "Q"}}}, "2 strategies", `"mine": 1 strategies`},
 		{airline.Action{Kind: "brand", Unit: "BASIC", Step: ptr(-0.3)}, ladder, strings.Replace(ladder, basic, "BASIC at -0.30 of", 1)},
+		// The offer of a seat in front: the price and the day change, and
+		// the price at check-in and the order stay as they are.
+		{airline.Action{Kind: "upgrades", Price: ptr(0.8), Before: ptr(7)}, rm.DefaultUpgrades().String(),
+			"a seat in the next cabin for 0.80 of the fare difference from 7 days before departure, for 0.50 of it at check-in, paid first at the airport"},
+		{airline.Action{Kind: "oversold", Status: "up"}, "up then down", "up"},
+		// A strategy for 1 cabin: business on each flight is overbooked.
+		{airline.Action{Kind: "strategy", Class: "c", Overbook: ptr(1.0)}, "every flight, business: as the record sets", "every flight, business: overbooking ×1.00"},
 		{airline.Action{Kind: "channel", Choice: "webonly", Count: 1}, string(sells), string(webOnly)},
 		{airline.Action{Kind: "hedge", Policy: "swap", Count: 5}, fmt.Sprintf("%.0f %% of the fuel hedged", 100*hedged), fmt.Sprintf("%.0f %% of the fuel hedged", 100*hedged+5)},
 		{airline.Action{Kind: "tell", Policy: "nobody"}, "at once", "nobody"},
@@ -204,6 +212,28 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 	}
 	if r := last(airline.AuditFilter{Carrier: cc, Act: "lever"}); !strings.Contains(r.Refused, "already cancelled") || r.Before != "" || r.After != "" || r.Result != "" {
 		t.Errorf("the record of the lever that the world refused: %+v", r)
+	}
+	// The levers of the cabins that the world refuses, each with what is
+	// wrong, and the desk with the 2 policies as they are now.
+	for want, lever := range map[string]airline.Action{
+		"price of an upgrade is from 0":   {Kind: "upgrades", Price: ptr(2.0)},
+		"sets price, before, check_in":    {Kind: "upgrades"},
+		"the first at the airport":        {Kind: "upgrades", First: "nobody"},
+		"the oversold lever takes status": {Kind: "oversold", Status: "sideways"},
+		"A passenger is now moved up":     {Kind: "oversold"},
+		"overflow is of the main cabin":   {Kind: "strategy", Class: "C", Overflow: ptr(0.5)},
+		"a cabin is F, C, W or Y":         {Kind: "strategy", Class: "X", Overbook: ptr(1.0)},
+	} {
+		if code, out := call("POST", "/carrier/"+cc+"/act", token, lever); code != 400 || !strings.Contains(fmt.Sprint(out), want) {
+			t.Errorf("the lever %+v answered %d %v; want a refusal with %q", lever, code, out, want)
+		}
+	}
+	if code, out := call("GET", "/carrier/"+cc+"/rm", "", nil); code != 200 || out["oversold"] != "up" {
+		t.Errorf("the desk has the policy for an oversold cabin %v (%d), want up", out["oversold"], code)
+	} else if up, _ := out["upgrades"].(map[string]any); up == nil || up["default"] != false || !strings.Contains(fmt.Sprint(up["words"]), "0.80 of the fare difference from 7 days") {
+		t.Errorf("the desk has the offer %v", out["upgrades"])
+	} else if offer, _ := up["offer"].(map[string]any); offer["price"] != 0.8 || offer["days"] != 7.0 || offer["check_in"] != 0.5 || offer["first"] != "paid" {
+		t.Errorf("the desk has the offer %v", offer)
 	}
 	// The seat says where its own node is, and that it has none.
 	if code, out := call("POST", "/carrier/"+cc+"/node", token, map[string]string{"url": ""}); code != 200 {
@@ -335,11 +365,11 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 			t.Errorf("the record of the %s: %+v", c.what, r)
 		}
 	}
-	// The route of the carrier gives its holder's levers: the 17 that the
-	// world took and the 1 that it refused.
+	// The route of the carrier gives its holder's levers: the 20 that the
+	// world took and the 8 that it refused.
 	code, out := call("GET", "/carrier/"+cc+"/audit?act=lever&kind=person", "", nil)
-	if recs, _ := out["records"].([]any); code != 200 || len(recs) != 18 || out["matched"] != 18.0 || out["saved"] != true {
-		t.Errorf("GET /carrier/%s/audit?act=lever&kind=person: %d, %v records, saved %v; want 18", cc, code, out["matched"], out["saved"])
+	if recs, _ := out["records"].([]any); code != 200 || len(recs) != 28 || out["matched"] != 28.0 || out["saved"] != true {
+		t.Errorf("GET /carrier/%s/audit?act=lever&kind=person: %d, %v records, saved %v; want 28", cc, code, out["matched"], out["saved"])
 	}
 	// The 2 levers of the dispatch desk, through the same server: the
 	// policy that they set, the release of a flight on the board, and the

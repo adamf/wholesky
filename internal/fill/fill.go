@@ -331,25 +331,28 @@ const BrandedPool = 1.0 / 0.71
 // of a day.
 type CabinSales struct {
 	// Seats is the cabin's seats and Limit the bookings it may hold.
-	Seats, Limit int
+	Seats int `json:"seats"`
+	Limit int `json:"limit"`
 	// Booked is the passengers booked in the cabin at departure. Those
 	// who bought a seat in it as an upgrade are in it. Fares is what the
 	// passengers who sit in the cabin paid for the leg in fares, in
 	// cents. The fare of a passenger with an upgrade is in the fares of
 	// the cabin that the passenger booked first.
-	Booked int
-	Fares  int64
+	Booked int   `json:"booked"`
+	Fares  int64 `json:"fares"`
 	// NoShows is the booked passengers who do not come.
-	NoShows int
+	NoShows int `json:"no_shows"`
 	// Up is the passengers of the cabin whom the airport seats in a
 	// cabin in front because this cabin has no seat. Down is those whom
 	// it seats in a cabin behind, and Denied those with no seat.
-	Up, Down, Denied int
+	Up     int `json:"up"`
+	Down   int `json:"down"`
+	Denied int `json:"denied"`
 	// Upgrades is the passengers who bought a seat in this cabin before
 	// the day, with a booking in the cabin behind. UpgradeCents is what
 	// they paid for the seats. It is revenue of the extras.
-	Upgrades     int
-	UpgradeCents int64
+	Upgrades     int   `json:"upgrades"`
+	UpgradeCents int64 `json:"upgrade_cents"`
 }
 
 // Plus is the sum of 2 counts of a cabin.
@@ -974,7 +977,8 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		if opts.CabinStrategy != nil {
 			return opts.CabinStrategy(flights[i], comp)
 		}
-		return strategyOf(i)
+		// A strategy with no cabin overbooks the main cabin alone.
+		return strategyOf(i).In(comp)
 	}
 	rulesOf := func(i int) *rm.Selling {
 		if opts.Rules == nil {
