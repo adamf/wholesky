@@ -33,7 +33,11 @@ func TestAPlanOfTheAnalystsOwnFromTheLeverToTheNextWindow(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	state := filepath.Join(t.TempDir(), "state.json")
-	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, BurnIn: 9, StateFile: state, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	// The economy of the world is of 26 November 2025, in the months that
+	// the fares are of: the fares have no fuel part, and the flight of the
+	// test has the bookings that the limits below are worked from.
+	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, BurnIn: 9, StateFile: state, Day: oversoldDay, EconomyStart: time.Date(2025, 11, 26, 0, 0, 0, 0, time.UTC),
+		Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

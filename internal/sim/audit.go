@@ -94,6 +94,8 @@ func (w seatWorld) Policy(carrier string, a airline.Action) (string, bool) {
 			return "", false
 		}
 		return s.fareWords(code, a.From, a.To), true
+	case "fuelfares":
+		return s.fuelPolicyText(code), true
 	case "strategy":
 		scope, words, err := w.cabinScope(code, a)
 		if err != nil {

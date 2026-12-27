@@ -55,6 +55,13 @@ type economy struct {
 	// bridges is each carrier's bridge of the day that closed last
 	// (bridge.go).
 	bridges map[string]bridge
+	// seatFuel is the fuel that each carrier's fleet burns for a seat, and
+	// under the empty code that of the world's whole schedule
+	// (fuelfare.go). It is set once and not changed.
+	seatFuel map[string]seatFuel
+	// paid is what each carrier pays for a gallon, as last worked out
+	// (fuelfare.go).
+	paid map[string]paidFuel
 	// regional is the aircraft that other carriers fly for each carrier
 	// under a capacity purchase agreement, by tail (regional.go). They
 	// are the operators' aircraft, and they are not in fleets.
@@ -108,7 +115,8 @@ func (s *Sim) initEconomy(m *world.Manifest, opts Options) {
 	}
 	e := &economy{fuel: fuel.New(start, m.Seed), deps: map[string]int{}, region: map[string]string{},
 		fleets: map[string]map[string]equipment.Aircraft{}, regional: map[string]map[string]equipment.Aircraft{},
-		index: map[int]float64{}, hedges: map[string][]fuel.Hedge{}, burn: map[string]float64{}, books: map[string]*growth.Book{}}
+		index: map[int]float64{}, hedges: map[string][]fuel.Hedge{}, burn: map[string]float64{}, books: map[string]*growth.Book{},
+		seatFuel: seatFuels(m.Flights), paid: map[string]paidFuel{}}
 	for _, a := range m.Airports {
 		e.region[a.IATA] = refdata.Region(a.Country, a.TZ)
 	}
@@ -396,6 +404,9 @@ type economyView struct {
 		Hedged        float64      `json:"hedged"`
 		Hedges        []hedgeView  `json:"hedges"`
 		Shocks        []fuel.Shock `json:"shocks,omitempty"`
+		// Fares is the fuel part of the carrier's prices (fuelfare.go).
+		// Its parts are in cents, as fares are.
+		Fares fuelFareView `json:"fares"`
 	} `json:"fuel"`
 	Fleet struct {
 		Aircraft   int                  `json:"aircraft"`
@@ -447,6 +458,7 @@ func (w seatWorld) Economy(code string) (any, bool) {
 		v.Fuel.History = append(v.Fuel.History, round2(e.fuel.Reference(d)))
 	}
 	v.Fuel.GallonsPerDay = math.Round(e.burn[code])
+	v.Fuel.Fares = s.fuelFareOf(code)
 	v.Fuel.Shocks = e.fuel.Shocks()
 	e.mu.Lock()
 	for _, h := range e.hedges[code] {

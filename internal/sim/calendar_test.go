@@ -26,7 +26,6 @@ import (
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/noc"
 	"github.com/adamf/wholesky/internal/rm"
-	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 
 	"github.com/adamf/jetway/pkg/irops"
@@ -334,7 +333,9 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	// could ask for a flight that is off: the desk answered and counted
 	// it, and it held no seat.
 	seats := func(f world.Flight) int { return host.Cabins(f, s.capacity)["Y"] }
-	low := func(f world.Flight) int64 { return tariff.LowestFare(s.tariff, f.Carrier, f.From, f.To) }
+	// A group offers a share of the lowest regular fare without the fuel
+	// part of the day (groupLow).
+	low := s.groupLow
 	var tuesdays []world.Flight
 	for _, f := range s.Flights[code] {
 		if f.Flies(time.Tuesday) {

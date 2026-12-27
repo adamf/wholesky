@@ -1467,6 +1467,7 @@ func (s *Sim) newDay() {
 	if s.econ != nil {
 		s.econ.day.Add(1)
 		s.saveState()
+		s.tapeFuelFares()
 	}
 	s.turn.Lock()
 	if s.fate != nil {

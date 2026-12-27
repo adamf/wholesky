@@ -63,6 +63,9 @@ type worldState struct {
 type savedFares struct {
 	Carriers map[string]float64 `json:"carriers,omitempty"`
 	Markets  map[string]float64 `json:"markets,omitempty"`
+	// Fuel is the share of the change in the cost of fuel that each
+	// carrier passes on in its prices, where a lever set it.
+	Fuel map[string]float64 `json:"fuel,omitempty"`
 }
 
 // faresNow is the fares filed, for the state file and for a machine that
@@ -72,10 +75,11 @@ func (s *Sim) faresNow() *savedFares {
 		return nil
 	}
 	c, m := s.tariff.Multipliers()
-	if len(c) == 0 && len(m) == 0 {
+	fuel := s.fuelSharesNow()
+	if len(c) == 0 && len(m) == 0 && len(fuel) == 0 {
 		return nil
 	}
-	return &savedFares{Carriers: c, Markets: m}
+	return &savedFares{Carriers: c, Markets: m, Fuel: fuel}
 }
 
 // loadFares puts saved or received fares on this machine's tariff.
@@ -89,6 +93,11 @@ func (s *Sim) loadFares(f *savedFares) {
 	for k, m := range f.Markets {
 		if p := strings.Split(k, "/"); len(p) == 3 {
 			s.tariff.SetMarketMultiplier(p[0], p[1], p[2], m)
+		}
+	}
+	if s.commerce != nil {
+		for code, share := range f.Fuel {
+			s.setFuelShare(code, share, false)
 		}
 	}
 }

@@ -1013,6 +1013,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 	if a.Kind == "hedge" {
 		return s.hedge(code, fuel.Kind(strings.ToLower(a.Policy)), a.Count, a.Minutes)
 	}
+	if a.Kind == "fuelfares" {
+		return s.actFuelFares(code, a)
+	}
 	if a.Kind == "fares" {
 		// A fare filed here is the fare every machine quotes, and the
 		// other carriers' desks see it at the next filing.

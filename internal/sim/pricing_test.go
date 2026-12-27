@@ -187,7 +187,11 @@ func TestRivalsAnswerAFareChange(t *testing.T) {
 // consider it when the day's advance sales are made: more for the
 // cheaper carrier, fewer for the dearer, nothing where it flies alone.
 func TestTheDearerCarrierIsConsideredLess(t *testing.T) {
-	s := bootWorld(t, Options{GDSCount: 1})
+	// The economy of the world is of 26 November 2025, in the months that
+	// the fares are of: no carrier has a fuel part, and the level of each
+	// is its multiplier alone. The test of the fuel part has the rest
+	// (fuelfare_test.go).
+	s := bootWorld(t, Options{GDSCount: 1, EconomyStart: time.Date(2025, 11, 26, 0, 0, 0, 0, time.UTC)})
 	var contested, alone *worldFlight
 	for code := range s.Flights {
 		for i := range s.Flights[code] {

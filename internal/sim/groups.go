@@ -91,8 +91,16 @@ func (s *Sim) groupRequests(carrier string, day int64) []groups.Request {
 	// day was answered and counted, and then held no seat.
 	flights := s.flyingOn(carrier, s.BookingDate.AddDate(0, 0, int(day-s.today())))
 	return groups.Requests(carrier, flights, day, s.fillSeed,
-		func(f world.Flight) int { return host.Cabins(f, s.capacity)["Y"] },
-		func(f world.Flight) int64 { return tariff.LowestFare(s.tariff, f.Carrier, f.From, f.To) })
+		func(f world.Flight) int { return host.Cabins(f, s.capacity)["Y"] }, s.groupLow)
+}
+
+// groupLow is the fare that a group's offer is a share of: the lowest
+// regular fare of the flight's market without the fuel part. What a group
+// will pay does not follow the carrier's fuel. The carrier holds the
+// offer against fares that have the fuel part, so it takes fewer groups
+// when fuel costs more.
+func (s *Sim) groupLow(f world.Flight) int64 {
+	return tariff.LowestFare(s.tariff, f.Carrier, f.From, f.To) - s.fuelPart(f.Carrier, f.KM)
 }
 
 // groupLines is the requests of a carrier's day with their answers. The

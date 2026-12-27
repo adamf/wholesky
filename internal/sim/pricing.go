@@ -101,6 +101,12 @@ func (s *Sim) initPricing(m *world.Manifest) {
 			s.commerce.mu.Unlock()
 		}
 	}
+	s.eventHandlers[evFuelFare] = func(_ context.Context, ev worldEvent) {
+		var b fuelFareBody
+		if json.Unmarshal(ev.Body, &b) == nil && ev.Carrier != "" {
+			s.setFuelShare(ev.Carrier, b.Share, b.Clear)
+		}
+	}
 	s.eventHandlers[evFareAsk] = func(ctx context.Context, ev worldEvent) {
 		var mv pricing.Move
 		if json.Unmarshal(ev.Body, &mv) == nil && s.Tenants[mv.Carrier] != nil {
@@ -178,13 +184,12 @@ func (s *Sim) pricingTicks(ctx context.Context, prev, cur int) {
 // pricingTick is one filing.
 func (s *Sim) pricingTick(ctx context.Context, tick int) []pricing.Move {
 	cond := pricing.Conditions{Tick: tick}
-	day, date := s.Day()
+	_, date := s.Day()
 	cond.LeadDay = date.Weekday() == time.Thursday || date.Weekday() == time.Friday
-	if s.econ != nil && day >= 30 {
-		if was := s.econ.fuelIndex(day - 30); was > 0 {
-			cond.FuelChange = s.econ.fuelIndex(day)/was - 1
-		}
-	}
+	// The desks are not told how the price of fuel moved. Until 27
+	// December 2026 they were, and a desk tried an increase 3 times as
+	// often after a rise. Each carrier's prices now have a fuel part
+	// (fuelfare.go), and a rise would go into the fares 2 times.
 	s.commerce.deskMu.Lock()
 	moves := s.commerce.desk.Tick(cond, s.tariff.EffectiveMultiplier, s.handPriced)
 	s.commerce.deskMu.Unlock()
@@ -299,18 +304,24 @@ func (s *Sim) shareOf(f world.Flight) float64 {
 	if len(by) < 2 {
 		return 1
 	}
+	// A carrier's level is its multiplier, and what its fuel part is over
+	// or under the fuel part of the market (fuelLevel). A fuel part far
+	// under the market's leaves a level of a twentieth at the least.
+	level := func(code string) float64 {
+		return math.Max(0.05, s.tariff.EffectiveMultiplier(code, a, b)+s.fuelLevel(code, a, b, by))
+	}
 	var sum, n float64
 	for code, seats := range by {
 		if code == f.Carrier {
 			continue
 		}
-		sum += s.tariff.EffectiveMultiplier(code, a, b) * float64(seats)
+		sum += level(code) * float64(seats)
 		n += float64(seats)
 	}
 	if n == 0 || sum == 0 {
 		return 1
 	}
-	rel := s.tariff.EffectiveMultiplier(f.Carrier, a, b) / (sum / n)
+	rel := level(f.Carrier) / (sum / n)
 	return math.Max(0.6, math.Min(1.5, math.Pow(rel, -0.8)))
 }
 
@@ -327,6 +338,9 @@ func (s *Sim) faresView() map[string]any {
 	}
 	carriers, markets := s.tariff.Multipliers()
 	out["carriers"], out["by_market"] = carriers, markets
+	if fuel := s.fuelFaresView(); fuel != nil {
+		out["fuel"] = fuel
+	}
 	return out
 }
 

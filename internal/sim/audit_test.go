@@ -168,6 +168,8 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 		{airline.Action{Kind: "fares", Multiplier: 0.9}, "×1.00 over the filing", "×0.90 over the filing"},
 		// A market's multiplier is over the carrier's own: 1.1 times 0.9 is 0.99.
 		{airline.Action{Kind: "fares", Multiplier: 1.1, From: fl.From, To: fl.To}, fl.From + "-" + fl.To + " ×0.90 over the filing", fl.From + "-" + fl.To + " ×0.99 over the filing"},
+		// The share of the change in the cost of fuel that the prices carry.
+		{airline.Action{Kind: "fuelfares", Count: 50}, "100 % of the fuel, the rule of the autopilot", "50 % of the fuel"},
 		{airline.Action{Kind: "strategy", Protect: ptr(1.2)}, "every flight: as the record sets", "every flight: protection ×1.20"},
 		{airline.Action{Kind: "strategy", Overbook: ptr(0.0), Flight: fl.Carrier + fl.Number, Board: fl.From}, number + " from " + fl.From + ": as the record sets", number + " from " + fl.From + ": no overbooking"},
 		// A plan takes the place of the 2 strategies that the seat has set.
@@ -365,11 +367,11 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 			t.Errorf("the record of the %s: %+v", c.what, r)
 		}
 	}
-	// The route of the carrier gives its holder's levers: the 20 that the
+	// The route of the carrier gives its holder's levers: the 21 that the
 	// world took and the 8 that it refused.
 	code, out := call("GET", "/carrier/"+cc+"/audit?act=lever&kind=person", "", nil)
-	if recs, _ := out["records"].([]any); code != 200 || len(recs) != 28 || out["matched"] != 28.0 || out["saved"] != true {
-		t.Errorf("GET /carrier/%s/audit?act=lever&kind=person: %d, %v records, saved %v; want 28", cc, code, out["matched"], out["saved"])
+	if recs, _ := out["records"].([]any); code != 200 || len(recs) != 29 || out["matched"] != 29.0 || out["saved"] != true {
+		t.Errorf("GET /carrier/%s/audit?act=lever&kind=person: %d, %v records, saved %v; want 29", cc, code, out["matched"], out["saved"])
 	}
 	// The 2 levers of the dispatch desk, through the same server: the
 	// policy that they set, the release of a flight on the board, and the
@@ -377,6 +379,8 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 	dispatchThroughTheServer(t, s, cc, call)
 	// The bridge of the carrier's money, through the same server.
 	financeThroughTheServer(t, s, cc, call)
+	// The fuel part of the carrier's prices, through the same server.
+	fuelFaresThroughTheServer(t, s, cc, token, call)
 }
 
 // financeThroughTheServer reads a carrier's money through the world's own

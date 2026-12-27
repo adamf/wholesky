@@ -69,13 +69,13 @@ type commerce struct {
 
 	mu     sync.RWMutex
 	policy map[string]distribution.Policy
-	// noSurcharge are the carriers that have taken their fuel surcharge
-	// off.
-	noSurcharge map[string]bool
+	// fuelShare is the share of the change in the cost of fuel that a
+	// carrier passes on in its prices, where a lever set it (fuelfare.go).
+	fuelShare map[string]float64
 }
 
 func (s *Sim) initCommerce(m *world.Manifest) {
-	c := &commerce{pair: map[string][]world.Flight{}, home: map[string]string{}, policy: map[string]distribution.Policy{}, noSurcharge: map[string]bool{}}
+	c := &commerce{pair: map[string][]world.Flight{}, home: map[string]string{}, policy: map[string]distribution.Policy{}, fuelShare: map[string]float64{}}
 	var codes []string
 	for _, cr := range m.Carriers {
 		codes = append(codes, cr.Designator)
@@ -110,7 +110,7 @@ func (s *Sim) initCommerce(m *world.Manifest) {
 	if s.tariff != nil {
 		s.tariff.Partners = c.partners.Of
 		s.tariff.WebOnly = func(carrier string) bool { return s.policyOf(carrier).WebOnly }
-		s.tariff.Surcharge = s.fuelSurcharge
+		s.tariff.Fuel = s.fuelPart
 	}
 	s.initPricing(m)
 	if s.Ledger != nil {
@@ -176,36 +176,6 @@ func (s *Sim) setPolicy(carrier string, change func(*distribution.Policy)) distr
 		t.TouchAll()
 	}
 	return cp
-}
-
-// fuelSurcharge is a network carrier's own fee on a long international
-// flight, in cents, by the formula the Japanese carriers publish and
-// most others follow in effect: nothing while fuel is under a baseline,
-// and a step for each ten dollars a barrel over it, on the two-month
-// average price. The baseline here is two dollars a gallon (84 dollars a
-// barrel); a step is 40 dollars on a long-haul sector and 17 on a
-// medium-haul one. Carriers within the United States and low-cost
-// carriers raise fares instead.
-func (s *Sim) fuelSurcharge(carrier string, km int, international bool) int64 {
-	if s.econ == nil || !international || km < 1500 || equipment.ModelOf(carrier) != equipment.Network {
-		return 0
-	}
-	s.commerce.mu.RLock()
-	off := s.commerce.noSurcharge[carrier]
-	s.commerce.mu.RUnlock()
-	if off {
-		return 0
-	}
-	over := s.econ.fuelIndex(int(s.econ.day.Load())) - 2.00
-	if over <= 0 {
-		return 0
-	}
-	steps := over / 0.238
-	per := 1700.0
-	if km >= 3500 {
-		per = 4000
-	}
-	return int64(steps*per/100) * 100
 }
 
 // regionOfChannel names the channel a record was sold through, as the
