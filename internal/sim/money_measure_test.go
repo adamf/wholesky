@@ -210,6 +210,8 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 // WHOLESKY_MONEY=day sells and flies the day of the world file that
 // WHOLESKY_WORLD names, for the carriers that WHOLESKY_CARRIERS names
 // ("UA AA DL WN"), sold to 0.85 as the hosted recorded day is.
+// WHOLESKY_DATE gives the world's economy another date than its default
+// day.
 //
 // Each carrier's day is 1 line of the output that begins with MONEY, as
 // JSON. The measurement holds each day to 1 law: a carrier's bridge has
@@ -282,7 +284,16 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 		}
 		m := onlyCarriers(&all, strings.Fields(os.Getenv("WHOLESKY_CARRIERS")))
 		started := time.Now()
-		rows := flyMoneyDay(t, m, Options{Fill: 0.85, FillSeed: 3, BurnIn: 9, Groups: true, Loyalty: true})
+		// WHOLESKY_DATE is the date of the world's economy, as
+		// "2025-11-26", and is the world's default day when it is not set.
+		// The price of fuel is of that date.
+		opts := Options{Fill: 0.85, FillSeed: 3, BurnIn: 9, Groups: true, Loyalty: true}
+		if v := os.Getenv("WHOLESKY_DATE"); v != "" {
+			if opts.EconomyStart, err = time.Parse("2006-01-02", v); err != nil {
+				t.Fatalf("WHOLESKY_DATE is %q: want a date as 2025-11-26 (%v)", v, err)
+			}
+		}
+		rows := flyMoneyDay(t, m, opts)
 		t.Logf("the day flown in %s", time.Since(started).Round(time.Second))
 		write(rows)
 	default:
@@ -297,7 +308,13 @@ func onlyCarriers(all *world.Manifest, codes []string) *world.Manifest {
 	for _, c := range codes {
 		want[c] = true
 	}
-	m := &world.Manifest{Airports: all.Airports}
+	// The seed of the world is kept: the price of fuel after the end of
+	// the record is drawn from it. Until 27 December 2026 the seed was not
+	// kept, and a world of seed 1 was flown with the fuel of seed 0: 4.00
+	// dollars a gallon on 25 January 2027, where seed 1 has 3.32. The
+	// record of a recorded day's movements is not kept, as in the measures
+	// of the brands: the day is then the world's default day.
+	m := &world.Manifest{Airports: all.Airports, Seed: all.Seed}
 	for _, c := range all.Carriers {
 		if want[c.Designator] {
 			m.Carriers = append(m.Carriers, c)
