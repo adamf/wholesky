@@ -12,25 +12,44 @@ import (
 
 // The staff and the overheads that the world does not model are the
 // table's figure for a carrier of the kind at its haul, less what the
-// world's models cost. The table is Form 41 for 2019: 11.24 cents for an
-// equivalent seat-mile of a network carrier, 8.03 of a hybrid carrier and
-// 5.34 of an ultra-low-cost carrier, at a haul of 1,152 miles. The
-// figures here are worked by hand from it.
+// events of a day cost, less what the world's models cost. The table is
+// Form 41 for 2019: 11.24 cents for an equivalent seat-mile of a network
+// carrier, 8.03 of a hybrid carrier and 5.34 of an ultra-low-cost
+// carrier, at a haul of 1,152 miles. The carriers' reports bring it to
+// 2025: 1.262, 1.293 and 1.270 times. The figures here are worked by
+// hand from it.
 func TestTheRateForWhatTheWorldDoesNotModel(t *testing.T) {
+	// 11.24 times 1.262 is 14.185, 8.03 times 1.293 is 10.383, and 5.34
+	// times 1.270 is 6.782.
+	for model, want := range map[equipment.Model]float64{equipment.Network: 14.185, equipment.LowCost: 10.383, equipment.UltraLowCost: 6.782} {
+		if got := tableAt(model); math.Abs(got-want) > 0.0005 {
+			t.Errorf("the table's figure for a %s carrier in %d is %.4f cents, want %.3f", model, costYear, got, want)
+		}
+	}
+	// The events of a day are the world's own measured figures. The test
+	// gives them figures of its own: 0.30, 0.20 and 0.10 cents.
+	measured := eventsPerESM
+	eventsPerESM = map[equipment.Model]float64{equipment.Network: 0.30, equipment.LowCost: 0.20, equipment.UltraLowCost: 0.10}
+	defer func() { eventsPerESM = measured }()
 	for _, c := range []struct {
 		what           string
 		model          equipment.Model
 		haul, modelled float64
 		want           float64
 	}{
-		// At the table's own haul the figure is the table's.
-		{"a network carrier at 1,152 miles", equipment.Network, 1152, 8.48, 2.76},
-		// A quarter of the haul is twice the cost for a seat-mile.
-		{"a network carrier at 288 miles", equipment.Network, 288, 8.48, 14.00},
-		// 4 times the haul is half: 4.015, and the models cost more.
-		{"a hybrid carrier at 4,608 miles", equipment.LowCost, 4608, 5.00, 0},
-		{"a hybrid carrier at 1,152 miles", equipment.LowCost, 1152, 6.03, 2.00},
-		{"an ultra-low-cost carrier at 1,152 miles", equipment.UltraLowCost, 1152, 3.00, 2.34},
+		// At the table's own haul the figure is the table's: 14.185 less
+		// 0.30 less 8.48.
+		{"a network carrier at 1,152 miles", equipment.Network, 1152, 8.48, 5.405},
+		// A quarter of the haul is twice the cost for a seat-mile: 13.885
+		// times 2 is 27.770, less 8.48.
+		{"a network carrier at 288 miles", equipment.Network, 288, 8.48, 19.290},
+		// 4 times the haul is half: 10.183 over 2 is 5.091, and the models
+		// cost more.
+		{"a hybrid carrier at 4,608 miles", equipment.LowCost, 4608, 6.00, 0},
+		// 10.383 less 0.20 less 6.03.
+		{"a hybrid carrier at 1,152 miles", equipment.LowCost, 1152, 6.03, 4.153},
+		// 6.782 less 0.10 less 3.00.
+		{"an ultra-low-cost carrier at 1,152 miles", equipment.UltraLowCost, 1152, 3.00, 3.682},
 		{"a carrier with no flights", equipment.Network, 0, 0, 0},
 	} {
 		if got := overheadRate(c.model, c.haul, c.modelled); math.Abs(got-c.want) > 0.005 {
@@ -47,7 +66,8 @@ func TestTheRateForWhatTheWorldDoesNotModel(t *testing.T) {
 // 48 %: they paid for no staff but crews and handlers, and for no
 // overheads.
 func TestADayIsChargedForWhatTheWorldDoesNotModel(t *testing.T) {
-	s := bootWorld(t, Options{EconomyStart: time.Date(2019, 6, 3, 0, 0, 0, 0, time.UTC), StateFile: filepath.Join(t.TempDir(), "state.json")})
+	path := filepath.Join(t.TempDir(), "state.json")
+	s := bootWorld(t, Options{EconomyStart: time.Date(2019, 6, 3, 0, 0, 0, 0, time.UTC), StateFile: path})
 	code := s.Manifest.Carriers[0].Designator
 	w := seatWorld{s}
 	before := w.scoreAt(code, dayEnd)
@@ -120,4 +140,8 @@ func TestADayIsChargedForWhatTheWorldDoesNotModel(t *testing.T) {
 	if back != rate+1 {
 		t.Errorf("after a restore %s's rate is %.4f, want %.4f", code, back, rate+1)
 	}
+	// The same world, so that the package boots it 1 time: the rate
+	// follows the version of the models, and the bridge.
+	aRateOfOtherModelsIsWorkedOutAgain(t, s, path, code, rate)
+	theBridgeOfAHandWorkedDay(t, s)
 }

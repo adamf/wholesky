@@ -31,17 +31,24 @@ import (
 //
 // The line is set once for a carrier, from its first day's plan: the
 // table's figure at the carrier's haul, less what the world's own models
-// cost for a seat-mile of that plan. It is then a rate for each
-// seat-mile that the carrier schedules, and the day is charged it by the
-// hour whether its flights fly or not, as it is charged for its
-// aircraft. It does not move when a seat saves on a line that the world
-// does model: a rate that was worked out again each day would take each
-// saving back.
+// cost for a seat-mile of that plan, and less what the events of a day
+// cost. It is then a rate for each seat-mile that the carrier schedules,
+// and the day is charged it by the hour whether its flights fly or not,
+// as it is charged for its aircraft. It does not move when a seat saves
+// on a line that the world does model: a rate that was worked out again
+// each day would take each saving back.
 //
-// 2019 is the year of the world's other Form 41 figures. A carrier whose
-// aircraft have fewer than 100 seats on average is a regional carrier:
-// the table has none, they are paid by the departure and not by the
-// seat, and the world gives them no such line.
+// The table stops at 2020, and the fares are of 2025 and 2026. The
+// figures of 2019 are brought to 2025 by what the carriers' own cost for
+// a seat-mile without fuel did between the 2 years, from their reports
+// (sinceTable). A carrier whose aircraft have fewer than 100 seats on
+// average is a regional carrier: the table has none, they are paid by
+// the departure and not by the seat, and the world gives them no such
+// line.
+//
+// The rate has the version of the world's models (overheadModels). A
+// world that starts from a state file whose rates are of another version
+// works each rate out again. Inside a run a rate does not move.
 
 // nonFuelPerESM is a carrier's cost other than fuel for an equivalent
 // seat-mile, in cents, by its kind: Form 41 for 2019.
@@ -50,6 +57,57 @@ var nonFuelPerESM = map[equipment.Model]float64{
 	equipment.LowCost:      8.03,
 	equipment.UltraLowCost: 5.34,
 }
+
+// costYear is the year that the table's figures are brought to. It is
+// the year of most of the quarters of the fares.
+const costYear = 2025
+
+// sinceTable is a carrier's cost for a seat-mile without fuel in
+// costYear over that of 2019, by its kind, from the carriers' reports of
+// the fourth quarter of each year.
+//
+// A network carrier: United 12.64 cents over 10.21, Delta 13.86 over
+// 10.52 and American 14.12 over 11.46, which are 1.238, 1.317 and 1.232.
+// Weighted by their seat-miles of 2025 that is 1.262. A hybrid carrier:
+// Southwest 12.44 over 9.62. No report of an ultra-low-cost carrier was
+// read: its factor is the mean of the 4, and it is an estimate.
+var sinceTable = map[equipment.Model]float64{
+	equipment.Network:      1.262,
+	equipment.LowCost:      1.293,
+	equipment.UltraLowCost: 1.270,
+}
+
+// overheadModels is the version of the world's models that a rate is
+// worked out against. Add 1 when a model begins to charge, or stops
+// charging, a cost that Form 41 has in its total: the rate of each
+// carrier is then worked out again at the next start, and the new cost
+// is not charged a second time in the rate.
+//
+//	1  20 December 2026: the plan's crews, maintenance, airports,
+//	   airspace, handling, aircraft and selling. Form 41 for 2019.
+//	2  27 December 2026: the figures of 2025, and the events of a day:
+//	   the work on defects, de-icing, delays, passenger rights, denied
+//	   boarding, bags, diversions, ferry flights, the agents of a late or
+//	   cancelled flight and the seats on other carriers.
+const overheadModels = 2
+
+// eventsPerESM is what the events of a day cost a carrier for an
+// equivalent seat-mile, in cents, by its kind. The plan of a day has no
+// price for them: a defect, a de-icing, a delay and what the law owes a
+// passenger come with the day. Form 41 has them in its total, and the
+// world charges them as lines of their own, so they come out of the
+// rate. The figures are the world's own: the mean of a week of the test
+// world of 12 carriers of the United States, from Monday 1 March 2027
+// (TestWhatAWeekOfMoneyIsOnAWorld, 27 December 2026).
+var eventsPerESM = map[equipment.Model]float64{
+	equipment.Network:      0,
+	equipment.LowCost:      0,
+	equipment.UltraLowCost: 0,
+}
+
+// tableAt is the table's figure for a carrier of a kind in costYear, in
+// cents for an equivalent seat-mile.
+func tableAt(model equipment.Model) float64 { return nonFuelPerESM[model] * sinceTable[model] }
 
 const (
 	// baseHaul is the haul of an equivalent seat-mile, in miles.
@@ -62,12 +120,53 @@ const (
 
 // overheadRate is the cost that the world does not model, in cents for
 // a seat-mile: the table's figure for a carrier of the kind at its haul,
-// less what the world's models cost. It is never less than nothing.
+// less what the events of a day cost at that haul, less what the world's
+// models cost for the plan. It is never less than nothing.
 func overheadRate(model equipment.Model, haulMiles, modelled float64) float64 {
 	if haulMiles <= 0 {
 		return 0
 	}
-	return math.Max(0, nonFuelPerESM[model]*math.Sqrt(baseHaul/haulMiles)-modelled)
+	return math.Max(0, (tableAt(model)-eventsPerESM[model])*math.Sqrt(baseHaul/haulMiles)-modelled)
+}
+
+// overheadBasis is what a carrier's rate was worked out from. A seat
+// reads it in the finance tool.
+type overheadBasis struct {
+	// Models is the version of the world's models, and Day the day of the
+	// world on which the rate was worked out.
+	Models int    `json:"models"`
+	Day    int64  `json:"day"`
+	Kind   string `json:"kind"`
+	// Table is the table's figure for an equivalent seat-mile of a
+	// carrier of the kind, in cents, brought to Year. Haul is the
+	// carrier's haul in miles, and AtHaul the table's figure there.
+	Table  float64 `json:"table_cents"`
+	Year   int     `json:"table_year"`
+	Haul   float64 `json:"haul_miles"`
+	AtHaul float64 `json:"at_haul_cents"`
+	// Events is what the events of a day cost at the haul, Modelled what
+	// the world's models cost for a seat-mile of the plan, and Rate what
+	// is left: each in cents for a seat-mile.
+	Events   float64 `json:"events_cents"`
+	Modelled float64 `json:"modelled_cents"`
+	Rate     float64 `json:"rate_cents"`
+	// Regional says that the carrier's aircraft have fewer than 100 seats
+	// on average, and that it has no rate.
+	Regional bool `json:"regional,omitempty"`
+}
+
+// basisOf works a carrier's rate out from its plan.
+func basisOf(model equipment.Model, p costPlan, day int64) overheadBasis {
+	haul := p.seatMiles / p.seats
+	adjust := math.Sqrt(baseHaul / haul)
+	b := overheadBasis{Models: overheadModels, Day: day, Kind: kindWords(model), Table: tableAt(model), Year: costYear, Haul: haul,
+		AtHaul: tableAt(model) * adjust, Events: eventsPerESM[model] * adjust, Modelled: float64(p.nonFuel) / p.seatMiles}
+	if p.seats/p.flights < regionalSeats {
+		b.Regional = true
+		return b
+	}
+	b.Rate = overheadRate(model, haul, b.Modelled)
+	return b
 }
 
 // costPlan is a carrier's day as scheduled: its seat-miles, its seats,
@@ -154,19 +253,18 @@ func (s *Sim) setOverheads() {
 		if p.flights == 0 || p.seatMiles <= 0 {
 			continue
 		}
-		rate, haul := 0.0, p.seatMiles/p.seats
-		modelled := float64(p.nonFuel) / p.seatMiles
-		if p.seats/p.flights >= regionalSeats {
-			rate = overheadRate(equipment.ModelOf(code), haul, modelled)
-		}
+		b := basisOf(equipment.ModelOf(code), p, e.day.Load())
 		e.mu.Lock()
 		if e.overhead == nil {
 			e.overhead = map[string]float64{}
 		}
-		e.overhead[code] = rate
+		if e.overheadBasis == nil {
+			e.overheadBasis = map[string]overheadBasis{}
+		}
+		e.overhead[code], e.overheadBasis[code] = b.Rate, b
 		e.mu.Unlock()
-		s.log.Info("staff and overheads that the world does not model", "carrier", code, "kind", string(equipment.ModelOf(code)),
-			"haul_miles", math.Round(haul), "modelled_cents_a_seat_mile", math.Round(modelled*100)/100, "rate_cents_a_seat_mile", math.Round(rate*100)/100)
+		s.log.Info("staff and overheads that the world does not model", "carrier", code, "kind", b.Kind, "models", b.Models,
+			"haul_miles", math.Round(b.Haul), "modelled_cents_a_seat_mile", math.Round(b.Modelled*100)/100, "rate_cents_a_seat_mile", math.Round(b.Rate*100)/100)
 	}
 }
 

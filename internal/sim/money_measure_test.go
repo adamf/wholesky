@@ -1,0 +1,300 @@
+package sim
+
+import (
+	"context"
+	"encoding/json"
+	"io"
+	"log/slog"
+	"os"
+	"sort"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	"github.com/adamf/jetway/pkg/dcs"
+
+	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// flownLeg is a flight of a measured day and the carrier that has its
+// passengers.
+type flownLeg struct {
+	tn *host.Tenant
+	f  world.Flight
+}
+
+// flyLegs gives each flight its ground timetable from the name list to
+// the door, 8 flights at a time, and says how many passengers boarded.
+// The clock stands still.
+func flyLegs(ctx context.Context, t *testing.T, day time.Time, legs []flownLeg) int {
+	t.Helper()
+	var mu sync.Mutex
+	boarded := 0
+	work := make(chan flownLeg)
+	var wg sync.WaitGroup
+	for i := 0; i < 8; i++ {
+		wg.Add(1)
+		go func() {
+			defer wg.Done()
+			for l := range work {
+				key := dcs.Key{Flight: l.f.Carrier + l.f.Number, Date: strings.ToUpper(day.Format("02Jan")), Board: l.f.From}
+				if err := l.tn.SendPNL(ctx, l.f, day); err != nil {
+					t.Errorf("%s: the name list: %v", key, err)
+					continue
+				}
+				for until := time.Now().Add(10 * time.Minute); ; time.Sleep(2 * time.Millisecond) {
+					if fl, err := l.tn.DCS.Flight(key); err == nil && fl.Complete {
+						break
+					}
+					if time.Now().After(until) {
+						t.Errorf("%s: the airport did not have the name list after 10 minutes", key)
+						break
+					}
+				}
+				for _, step := range []func() error{
+					func() error { return l.tn.CheckIn(ctx, l.f, day, 150) },
+					func() error { return l.tn.CheckIn(ctx, l.f, day, 120) },
+					func() error { return l.tn.CheckIn(ctx, l.f, day, 90) },
+					func() error { return l.tn.CheckIn(ctx, l.f, day, 60) },
+					func() error { return l.tn.CheckIn(ctx, l.f, day, 46) },
+					func() error { return l.tn.CloseCheckIn(ctx, l.f, day) },
+					func() error { return l.tn.Board(ctx, l.f, day, 30) },
+					func() error { return l.tn.Board(ctx, l.f, day, 20) },
+					func() error { return l.tn.Board(ctx, l.f, day, 14) },
+					func() error { return l.tn.ReportBags(ctx, l.f, day) },
+					func() error { return l.tn.Close(ctx, l.f, day) },
+				} {
+					// A step can end with the error of a message that it
+					// could not send, or of a passenger with no seat. The
+					// step is done.
+					step() //nolint:errcheck
+				}
+				if fl, err := l.tn.DCS.Flight(key); err == nil {
+					mu.Lock()
+					boarded += fl.Counts().Boarded
+					mu.Unlock()
+				}
+			}
+		}()
+	}
+	for _, l := range legs {
+		work <- l
+	}
+	close(work)
+	wg.Wait()
+	return boarded
+}
+
+// moneyRow is a carrier's day of a measured world: its scorecard at the
+// end of the day, and its bridge.
+type moneyRow struct {
+	Day                       string `json:"day"`
+	Date                      string `json:"date"`
+	Carrier                   string `json:"carrier"`
+	Kind                      string `json:"kind"`
+	Flights, Flown, Cancelled int
+	Passengers, Seats         int
+	Revenue, Cost, Taxes      int64
+	Costs                     map[string]int64
+	// Defects is the work on defects, which is a part of the maintenance
+	// line.
+	Defects int64
+	// Scheduled is the seat-miles of the carrier's own flights of the day
+	// as scheduled: the rate for staff and overheads is charged on them.
+	Scheduled float64
+	Bridge    bridge
+}
+
+// flyMoneyDay boots a world, sells its booking windows for the days of
+// opts.BurnIn that nobody flies, sells and writes the day, and gives each
+// flight that the day's plan flies its ground timetable. The plan of the
+// day stays as the world drew it: a flight that it cancels is not flown,
+// and a delay stays. No seat acts and nobody recovers a cancellation.
+func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
+	t.Helper()
+	ctx, cancel := context.WithTimeout(context.Background(), 100*time.Minute)
+	defer cancel()
+	opts.GDSCount, opts.IROPSInterval, opts.AllowPrivatePeers = 1, time.Hour, true
+	opts.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
+	s, err := Boot(ctx, m, opts)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	s.DSP = nil
+	s.clock.Sync(time.Now(), 5*60, 0)
+	// The start of a day of a filled world, as FlyDay has it.
+	s.burnIn(ctx)
+	s.fillDay(ctx)
+	s.rebuildInventories(ctx)
+	s.rebuildLedger(ctx)
+	s.Settle(ctx)
+	s.Bill(ctx)
+	s.setOverheads()
+	day := s.BookingDate
+	w := seatWorld{s}
+	var codes []string
+	for code := range s.Tenants {
+		codes = append(codes, code)
+	}
+	sort.Strings(codes)
+	var legs []flownLeg
+	for _, code := range codes {
+		for _, f := range s.flying(code) {
+			if fate := s.fate.Of(f); fate.Cancelled || fate.Off {
+				continue
+			}
+			legs = append(legs, flownLeg{s.Tenants[code], f})
+		}
+	}
+	sort.SliceStable(legs, func(i, j int) bool { return legs[i].f.DepMin < legs[j].f.DepMin })
+	flyLegs(ctx, t, day, legs)
+	date := s.calendarDay()
+	var rows []moneyRow
+	for _, code := range codes {
+		sc := w.scoreAt(code, dayEnd)
+		own, _ := s.defectCost(code, dayEnd)
+		var scheduled float64
+		for _, f := range s.flying(code) {
+			if f.Operator == "" {
+				_, seats := w.booked(f)
+				scheduled += float64(seats) * float64(f.KM) * milesPerKM
+			}
+		}
+		rows = append(rows, moneyRow{Day: date.Weekday().String(), Date: date.Format("2006-01-02"), Carrier: code, Kind: w.bridgeAt(code, sc, dayEnd, "").Kind,
+			Flights: sc.Flights, Flown: sc.Flown, Cancelled: sc.Cancelled, Passengers: sc.Passengers, Seats: sc.Seats,
+			Revenue: sc.Revenue, Cost: sc.Cost, Taxes: sc.Sales.Taxes, Costs: sc.Costs, Defects: own, Scheduled: scheduled,
+			Bridge: w.bridgeAt(code, sc, dayEnd, date.Weekday().String())})
+	}
+	return rows
+}
+
+// What a week of money is, and what a day of a world file is. It is a
+// measurement, and it is skipped when WHOLESKY_MONEY is not set. The
+// figures are in docs/business.md.
+//
+// WHOLESKY_MONEY=week boots the test world of 12 carriers of the United
+// States 7 times, 1 time for each day of the week from Monday 1 March
+// 2027, with the calendar. Each day is sold to 0.82 with the travellers
+// of its date, and flown. WHOLESKY_DAYS names the days to fly, as
+// "0 1 6", and is each day when it is not set.
+//
+// WHOLESKY_MONEY=day sells and flies the day of the world file that
+// WHOLESKY_WORLD names, for the carriers that WHOLESKY_CARRIERS names
+// ("UA AA DL WN"), sold to 0.85 as the hosted recorded day is.
+//
+// Each carrier's day is 1 line of the output that begins with MONEY, as
+// JSON. The measurement holds each day to 1 law: a carrier's bridge has
+// the revenue and the cost of its scorecard, and its lines add up.
+func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
+	what := os.Getenv("WHOLESKY_MONEY")
+	if what == "" {
+		t.Skip("WHOLESKY_MONEY=week measures a week of the test world of the United States, and WHOLESKY_MONEY=day a day of the world file of WHOLESKY_WORLD")
+	}
+	var days [][]moneyRow
+	switch what {
+	case "week":
+		m, err := world.Compile(world.CompileOptions{DataDir: "../../data", Seed: 1, Countries: []string{"United States"}, MaxCarriers: 12})
+		if err != nil {
+			t.Fatal(err)
+		}
+		monday := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+		want := os.Getenv("WHOLESKY_DAYS")
+		for d := 0; d < 7; d++ {
+			if want != "" && !strings.Contains(" "+want+" ", " "+string(rune('0'+d))+" ") {
+				continue
+			}
+			started := time.Now()
+			rows := flyMoneyDay(t, m, Options{Calendar: true, EconomyStart: monday.AddDate(0, 0, d), Fill: 0.82, FillSeed: 3, BurnIn: 9, Groups: true, Loyalty: true})
+			t.Logf("%s flown in %s", monday.AddDate(0, 0, d).Weekday(), time.Since(started).Round(time.Second))
+			days = append(days, rows)
+		}
+	case "day":
+		raw, err := os.ReadFile(os.Getenv("WHOLESKY_WORLD"))
+		if err != nil {
+			t.Fatal(err)
+		}
+		var all world.Manifest
+		if err := json.Unmarshal(raw, &all); err != nil {
+			t.Fatal(err)
+		}
+		want := map[string]bool{}
+		for _, c := range strings.Fields(os.Getenv("WHOLESKY_CARRIERS")) {
+			want[c] = true
+		}
+		m := &world.Manifest{Airports: all.Airports}
+		for _, c := range all.Carriers {
+			if want[c.Designator] {
+				m.Carriers = append(m.Carriers, c)
+			}
+		}
+		for _, f := range all.Flights {
+			if want[f.Carrier] {
+				m.Flights = append(m.Flights, f)
+			}
+		}
+		started := time.Now()
+		days = append(days, flyMoneyDay(t, m, Options{Fill: 0.85, FillSeed: 3, BurnIn: 9, Groups: true, Loyalty: true}))
+		t.Logf("the day flown in %s", time.Since(started).Round(time.Second))
+	default:
+		t.Fatalf("WHOLESKY_MONEY is %q: want week or day", what)
+	}
+	for _, rows := range days {
+		for _, r := range rows {
+			line, err := json.Marshal(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("MONEY %s", line)
+			margin := 0.0
+			if r.Revenue > 0 {
+				margin = float64(r.Revenue-r.Cost) / float64(r.Revenue)
+			}
+			t.Logf("%-9s %s (%s): %d flights, %d cancelled, load %.3f, revenue $%d, cost $%d, margin %.3f, in the bridge %.3f",
+				r.Day, r.Carrier, r.Kind, r.Flights, r.Cancelled, r.Bridge.Load, r.Revenue/100, r.Cost/100, margin, r.Bridge.Margin)
+			checkBridge(t, r.Carrier, airline.Scorecard{Revenue: r.Revenue, Cost: r.Cost, Costs: r.Costs}, r.Bridge)
+		}
+	}
+}
+
+// checkBridge holds a bridge to the scorecard that it was made from: its
+// lines of revenue and of cost add up to the scorecard's, with the
+// refunds and the miles earned taken from both.
+func checkBridge(t *testing.T, code string, sc airline.Scorecard, b bridge) {
+	t.Helper()
+	if b.SeatMiles <= 0 {
+		return
+	}
+	contra := sc.Costs["refunds"] + sc.Costs[costMiles]
+	cents := func(lines []bridgeLine, name string) float64 {
+		for _, l := range lines {
+			if l.Line == name {
+				return l.Cents
+			}
+		}
+		t.Errorf("%s: the bridge has no line %q", code, name)
+		return 0
+	}
+	// Each line is rounded to a thousandth of a cent, so a sum of 10 lines
+	// is within a hundredth.
+	if got, want := cents(b.Revenue, "revenue"), float64(sc.Revenue-contra)/b.SeatMiles; got < want-0.001 || got > want+0.001 {
+		t.Errorf("%s: the bridge has %.3f cents of revenue for a seat-mile, and the scorecard %.3f", code, got, want)
+	}
+	if got, want := cents(b.Cost, "cost"), float64(sc.Cost-contra)/b.SeatMiles; got < want-0.001 || got > want+0.001 {
+		t.Errorf("%s: the bridge has %.3f cents of cost for a seat-mile, and the scorecard %.3f", code, got, want)
+	}
+	var sum float64
+	for _, name := range []string{"fuel", "maintenance", "aircraft", "airports and airspace", "selling", "crews", "ground handling", "events of the day", "staff and overheads", "regional carriers"} {
+		sum += cents(b.Cost, name)
+	}
+	if total := cents(b.Cost, "cost"); sum < total-0.01 || sum > total+0.01 {
+		t.Errorf("%s: the lines of cost add up to %.3f cents, and the cost is %.3f", code, sum, total)
+	}
+	sum = cents(b.Revenue, "fares and extras") + cents(b.Revenue, "partners and other") + cents(b.Revenue, "cargo")
+	if total := cents(b.Revenue, "revenue"); sum < total-0.01 || sum > total+0.01 {
+		t.Errorf("%s: the lines of revenue add up to %.3f cents, and the revenue is %.3f", code, sum, total)
+	}
+}

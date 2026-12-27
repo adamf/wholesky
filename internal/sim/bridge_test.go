@@ -1,0 +1,253 @@
+package sim
+
+import (
+	"context"
+	"encoding/json"
+	"math"
+	"os"
+	"testing"
+
+	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/equipment"
+	"github.com/adamf/wholesky/internal/loyalty"
+)
+
+// A rate for staff and overheads is of the models that it was worked out
+// against. A state file whose rates are of other models, or that has no
+// version, gives no rate back, and the rate is worked out again from the
+// plan. The test runs on the world of
+// TestADayIsChargedForWhatTheWorldDoesNotModel, whose state file has the
+// rate of code as rate+1.
+func aRateOfOtherModelsIsWorkedOutAgain(t *testing.T, s *Sim, path, code string, rate float64) {
+	t.Helper()
+	// older writes the state file again with another version of the
+	// models: 0 takes the version out, as a file from before 27 December
+	// 2026 has none.
+	older := func(models int) {
+		raw, err := os.ReadFile(path)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var st map[string]any
+		if err := json.Unmarshal(raw, &st); err != nil {
+			t.Fatal(err)
+		}
+		econ, _ := st["economy"].(map[string]any)
+		if econ == nil || econ["overheads_models"] != float64(overheadModels) {
+			t.Fatalf("the state file has the rates as of models %v, want %d", econ["overheads_models"], overheadModels)
+		}
+		if models == 0 {
+			delete(econ, "overheads_models")
+		} else {
+			econ["overheads_models"] = models
+		}
+		raw, err = json.Marshal(st)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.WriteFile(path, raw, 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, models := range []int{overheadModels - 1, overheadModels + 1, 0} {
+		if err := s.writeState(); err != nil {
+			t.Fatal(err)
+		}
+		older(models)
+		s.econ.mu.Lock()
+		s.econ.overhead, s.econ.overheadBasis = nil, nil
+		s.econ.mu.Unlock()
+		s.restoreState(context.Background())
+		s.econ.mu.Lock()
+		back, has := s.econ.overhead[code]
+		s.econ.mu.Unlock()
+		if has {
+			t.Fatalf("a state file of models %d gave %s the rate %.4f back", models, code, back)
+		}
+		s.setOverheads()
+		s.econ.mu.Lock()
+		again, basis := s.econ.overhead[code], s.econ.overheadBasis[code]
+		s.econ.mu.Unlock()
+		if math.Abs(again-rate) > 1e-9 {
+			t.Errorf("after a state file of models %d the rate of %s is %.4f, want %.4f from the plan", models, code, again, rate)
+		}
+		// What the rate was worked out from is kept with it.
+		model := equipment.ModelOf(code)
+		atHaul := tableAt(model) * math.Sqrt(baseHaul/basis.Haul)
+		if basis.Models != overheadModels || basis.Year != costYear || basis.Table != tableAt(model) || math.Abs(basis.AtHaul-atHaul) > 1e-9 ||
+			math.Abs(basis.Rate-rate) > 1e-9 || math.Abs(basis.AtHaul-basis.Events-basis.Modelled-basis.Rate) > 1e-9 {
+			t.Errorf("the basis of %s's rate: %+v; want models %d, the table's %.4f in %d, %.4f at the haul and the rate %.4f", code, basis, overheadModels, tableAt(model), costYear, atHaul, rate)
+		}
+		// Put the state of the test back: the rate that it changed by hand.
+		s.econ.mu.Lock()
+		s.econ.overhead[code] = rate + 1
+		s.econ.mu.Unlock()
+	}
+	// The state file of this version has the basis, and gives it back.
+	if err := s.writeState(); err != nil {
+		t.Fatal(err)
+	}
+	s.econ.mu.Lock()
+	s.econ.overhead, s.econ.overheadBasis = nil, nil
+	s.econ.mu.Unlock()
+	s.restoreState(context.Background())
+	s.econ.mu.Lock()
+	back, basis := s.econ.overhead[code], s.econ.overheadBasis[code]
+	s.econ.mu.Unlock()
+	if back != rate+1 || basis.Models != overheadModels || math.Abs(basis.Rate-rate) > 1e-9 {
+		t.Errorf("a state file of this version gave %s the rate %.4f and the basis %+v back", code, back, basis)
+	}
+}
+
+// The bridge of a carrier's day, with figures worked by hand. The world
+// of TestADayIsChargedForWhatTheWorldDoesNotModel has no bookings, so the
+// day has no fares, and each flight has landed at the end of the day. The
+// scorecard is made up: each line is a number of cents for a seat-mile
+// of the carrier's flights.
+func theBridgeOfAHandWorkedDay(t *testing.T, s *Sim) {
+	t.Helper()
+	w := seatWorld{s}
+	var code string
+	for _, c := range s.Manifest.Carriers {
+		if equipment.ModelOf(c.Designator) == equipment.Network && len(s.flying(c.Designator)) > 0 {
+			code = c.Designator
+			break
+		}
+	}
+	if code == "" {
+		t.Fatal("the world has no network carrier")
+	}
+	// The seat-miles: each flight of the carrier that the plan of the day
+	// does not cancel, its seats times its miles.
+	var miles, seats float64
+	for _, f := range s.flying(code) {
+		if s.fate.Of(f).Cancelled {
+			continue
+		}
+		_, n := w.booked(f)
+		if f.Operator != "" || s.legRevenue(f) != 0 {
+			t.Fatalf("%s%s is flown by %q and has %d cents of fares: the test wants a carrier's own flights with no fares", f.Carrier, f.Number, f.Operator, s.legRevenue(f))
+		}
+		miles += float64(n) * float64(f.KM) * milesPerKM
+		seats += float64(n)
+	}
+	if miles <= 0 {
+		t.Fatalf("%s has no seat-miles", code)
+	}
+	c := func(cents float64) int64 { return int64(math.Round(cents * miles)) }
+	sc := airline.Scorecard{Carrier: code, Passengers: 80, Seats: 100, Costs: map[string]int64{
+		"fuel": c(4.30), "maintenance": c(1.03), "aircraft rent": c(0.40), "aircraft ownership": c(0.80),
+		"airports": c(0.50), "navigation": c(0.20), "distribution": c(0.50), "card fees": c(0.21),
+		"crew": c(1.00), "ground handling": c(0.50), "delays": c(0.10), "passenger rights": c(0.05),
+		"staff and overheads": c(5.00), "refunds": c(0.30), costMiles: c(0.20),
+	}}
+	for _, v := range sc.Costs {
+		sc.Cost += v
+	}
+	sc.Revenue = c(18.00)
+	sc.Sales.Loyalty = &loyalty.Sales{PartnerRevenue: c(1.50)}
+	sc.Sales.Kept, sc.Sales.Pooled = c(0.10), -c(0.05)
+	b := w.bridgeAt(code, sc, dayEnd, "a day worked by hand")
+	if b.Of != "a day worked by hand" || b.Kind != "network" || b.Peers != "United, Delta and American, 2025" || math.Abs(b.SeatMiles-miles) > 1 || math.Abs(b.OwnSeatMiles-miles) > 1 ||
+		b.Haul != math.Round(miles/seats) || b.Load != 0.8 || b.PublishedLoad != 0.832 || b.PublishedMargin != 0.068 {
+		t.Errorf("the head of the bridge: %+v; want %.0f seat-miles at a haul of %.0f", b, miles, miles/seats)
+	}
+	type want struct {
+		line             string
+		cents, published float64
+		off              float64
+		far              bool
+	}
+	// Revenue: 18.00 cents, of it 1.50 from the partners' miles, 0.10 from
+	// the partners' coupons and 0.05 paid into a pool, which is 1.55 of
+	// partners and other. The refunds and the miles earned, 0.50, come
+	// off: the fares and extras are 18.00 - 1.55 - 0.50 = 15.95, and the
+	// revenue 17.50. The published figures are 16.69, 1.47, 0.38 and
+	// 18.54.
+	revenue := []want{
+		{"fares and extras", 15.95, 16.69, -0.044, false},
+		{"partners and other", 1.55, 1.47, 0.054, false},
+		{"cargo", 0, 0.38, -1, true},
+		{"revenue", 17.50, 18.54, -0.056, false},
+	}
+	// Cost: fuel 4.30 over 3.44 is a quarter over. Maintenance is on the
+	// published 1.03. The aircraft are 1.20 over 1.00, a fifth over and
+	// no more. Airports and airspace are 0.70 over 1.17. Selling is on
+	// 0.71. Crews 1.00, handling 0.50, the events 0.15 and the overheads
+	// 5.00 are 6.65, and the reports leave 17.24 - 3.44 - 1.03 - 1.00 -
+	// 1.17 - 0.71 - 1.15 = 8.74 for them. The cost is 15.09 less the 0.50
+	// that came off the revenue: 14.59 over 17.24.
+	cost := []want{
+		{"fuel", 4.30, 3.44, 0.25, true},
+		{"maintenance", 1.03, 1.03, 0, false},
+		{"aircraft", 1.20, 1.00, 0.2, false},
+		{"airports and airspace", 0.70, 1.17, -0.402, true},
+		{"selling", 0.71, 0.71, 0, false},
+		{"crews", 1.00, 0, 0, false},
+		{"ground handling", 0.50, 0, 0, false},
+		{"events of the day", 0.15, 0, 0, false},
+		{"staff and overheads", 5.00, 0, 0, false},
+		{"crews, handling, events, staff and overheads", 6.65, 8.74, -0.239, true},
+		{"regional carriers", 0, 1.15, -1, true},
+		{"cost", 14.59, 17.24, -0.154, false},
+	}
+	check := func(side string, got []bridgeLine, wants []want) {
+		for i, x := range wants {
+			if i >= len(got) {
+				t.Errorf("the %s of the bridge has no line %q", side, x.line)
+				continue
+			}
+			l := got[i]
+			off := 0.0
+			if l.Off != nil {
+				off = *l.Off
+			}
+			if l.Line != x.line || math.Abs(l.Cents-x.cents) > 0.0011 || l.Published != x.published || (l.Off != nil) != (x.published > 0) || math.Abs(off-x.off) > 0.0011 || l.Far != x.far {
+				t.Errorf("the %s line %d: %q, %.3f cents beside %.2f, off %.3f, far %v; want %q, %.2f beside %.2f, off %.3f, far %v",
+					side, i, l.Line, l.Cents, l.Published, off, l.Far, x.line, x.cents, x.published, x.off, x.far)
+			}
+			if x.published > 0 && l.Year != 2025 {
+				t.Errorf("the %s line %q has the year %d, want 2025", side, l.Line, l.Year)
+			}
+		}
+	}
+	check("revenue", b.Revenue, revenue)
+	check("cost", b.Cost, cost)
+	// The parts of a line are the lines of the scorecard, and the refunds
+	// and the miles earned are taken from the fares.
+	if p := b.Revenue[0].Parts; math.Abs(p["refunds"]+0.30) > 0.0011 || math.Abs(p[costMiles]+0.20) > 0.0011 || math.Abs(p["extras"]-16.45) > 0.0011 {
+		t.Errorf("the parts of fares and extras: %v; want refunds -0.30, miles earned -0.20 and extras 16.45", p)
+	}
+	if p := b.Cost[7].Parts; len(p) != 2 || math.Abs(p["delays"]-0.10) > 0.0011 || math.Abs(p["passenger rights"]-0.05) > 0.0011 {
+		t.Errorf("the events of the day are %v; want delays 0.10 and passenger rights 0.05", p)
+	}
+	// The margin is 17.50 less 14.59 over 17.50: 0.166.
+	if b.Margin != 0.166 {
+		t.Errorf("the margin of the bridge is %.3f, want 0.166", b.Margin)
+	}
+	// The last line of cost is the carrier's own cost without fuel beside
+	// the table of the rate: 14.59 - 4.30 = 10.29 cents, and the table's
+	// figure at the carrier's haul.
+	if b.Overheads == nil || len(b.Cost) != len(cost)+1 {
+		t.Fatalf("the bridge has %d lines of cost and the basis %v; want %d lines and the basis of the rate", len(b.Cost), b.Overheads, len(cost)+1)
+	}
+	last, atHaul := b.Cost[len(cost)], tableAt(equipment.Network)*math.Sqrt(baseHaul/b.Overheads.Haul)
+	if math.Abs(last.Cents-10.29) > 0.0011 || math.Abs(last.Published-atHaul) > 0.0006 || last.Year != costYear || last.Off == nil || math.Abs(*last.Off-(10.29/atHaul-1)) > 0.0011 {
+		t.Errorf("the cost without fuel: %+v; want 10.29 cents beside %.3f of %d", last, atHaul, costYear)
+	}
+	// A carrier of a kind that no report was read for has the lines and
+	// no published figure. A day with no flight that has left has no
+	// lines.
+	if early := w.bridgeAt(code, sc, -1, "before the day"); len(early.Cost) != 0 || early.SeatMiles != 0 || early.Note == "" {
+		t.Errorf("the bridge before any flight has left: %+v", early)
+	}
+	// The finance view has the bridge of the day so far until a day
+	// closes, and then the bridge of the closed day.
+	v, ok := w.Finance(code)
+	if !ok {
+		t.Fatal("no finance view")
+	}
+	if fv := v.(financeView); fv.Bridge == nil || fv.Bridge.Of != "the day so far" || fv.Bridge.Kind != "network" {
+		t.Errorf("the finance view before a day closes has the bridge %+v", fv.Bridge)
+	}
+}

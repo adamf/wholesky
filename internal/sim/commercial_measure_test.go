@@ -8,15 +8,11 @@ import (
 	"os"
 	"sort"
 	"strings"
-	"sync"
 	"testing"
 	"time"
 
-	"github.com/adamf/jetway/pkg/dcs"
-
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/extras"
-	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/loyalty"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -97,11 +93,7 @@ func flyCommercialDay(t *testing.T, raw []byte, codes []string, opts Options, ch
 	day := s.BookingDate
 	out := commercialDay{desk: map[string]RevDesk{}, score: map[string]airline.Scorecard{}}
 	w := seatWorld{s}
-	type leg struct {
-		tn *host.Tenant
-		f  world.Flight
-	}
-	var legs []leg
+	var legs []flownLeg
 	for _, code := range codes {
 		tn := s.Tenants[code]
 		if tn == nil {
@@ -114,64 +106,12 @@ func flyCommercialDay(t *testing.T, raw []byte, codes []string, opts Options, ch
 		out.desk[code] = v.(RevDesk)
 		for _, f := range s.Flights[code] {
 			flies(s, f)
-			legs = append(legs, leg{tn, f})
+			legs = append(legs, flownLeg{tn, f})
 		}
 	}
 	sort.SliceStable(legs, func(i, j int) bool { return legs[i].f.DepMin < legs[j].f.DepMin })
 	out.flights = len(legs)
-	var mu sync.Mutex
-	work := make(chan leg)
-	var wg sync.WaitGroup
-	for i := 0; i < 8; i++ {
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
-			for l := range work {
-				key := dcs.Key{Flight: l.f.Carrier + l.f.Number, Date: strings.ToUpper(day.Format("02Jan")), Board: l.f.From}
-				if err := l.tn.SendPNL(ctx, l.f, day); err != nil {
-					t.Errorf("%s: the name list: %v", key, err)
-					continue
-				}
-				for until := time.Now().Add(10 * time.Minute); ; time.Sleep(2 * time.Millisecond) {
-					if fl, err := l.tn.DCS.Flight(key); err == nil && fl.Complete {
-						break
-					}
-					if time.Now().After(until) {
-						t.Errorf("%s: the airport did not have the name list after 10 minutes", key)
-						break
-					}
-				}
-				for _, step := range []func() error{
-					func() error { return l.tn.CheckIn(ctx, l.f, day, 150) },
-					func() error { return l.tn.CheckIn(ctx, l.f, day, 120) },
-					func() error { return l.tn.CheckIn(ctx, l.f, day, 90) },
-					func() error { return l.tn.CheckIn(ctx, l.f, day, 60) },
-					func() error { return l.tn.CheckIn(ctx, l.f, day, 46) },
-					func() error { return l.tn.CloseCheckIn(ctx, l.f, day) },
-					func() error { return l.tn.Board(ctx, l.f, day, 30) },
-					func() error { return l.tn.Board(ctx, l.f, day, 20) },
-					func() error { return l.tn.Board(ctx, l.f, day, 14) },
-					func() error { return l.tn.ReportBags(ctx, l.f, day) },
-					func() error { return l.tn.Close(ctx, l.f, day) },
-				} {
-					// A step can end with the error of a message that it
-					// could not send, or of a passenger with no seat. The
-					// step is done.
-					step() //nolint:errcheck
-				}
-				if fl, err := l.tn.DCS.Flight(key); err == nil {
-					mu.Lock()
-					out.boarded += fl.Counts().Boarded
-					mu.Unlock()
-				}
-			}
-		}()
-	}
-	for _, l := range legs {
-		work <- l
-	}
-	close(work)
-	wg.Wait()
+	out.boarded = flyLegs(ctx, t, day, legs)
 	for _, code := range codes {
 		out.score[code] = w.scoreAt(code, dayEnd)
 	}

@@ -103,6 +103,14 @@ type savedEconomy struct {
 	// that the world does not model, in cents a seat-mile. It is set
 	// once, so a restart must not work it out again.
 	Overheads map[string]float64 `json:"overheads,omitempty"`
+	// OverheadsModels is the version of the world's models that the rates
+	// were worked out against, and OverheadsBasis what each was worked out
+	// from. A state file from before 27 December 2026 has neither: its
+	// rates are of version 1.
+	OverheadsModels int                      `json:"overheads_models,omitempty"`
+	OverheadsBasis  map[string]overheadBasis `json:"overheads_basis,omitempty"`
+	// Bridges is each carrier's bridge of the day that closed last.
+	Bridges map[string]bridge `json:"bridges,omitempty"`
 }
 
 type savedWorld struct {
@@ -277,6 +285,17 @@ func (s *Sim) snapshot() worldState {
 			se.Overheads = map[string]float64{}
 			for code, rate := range e.overhead {
 				se.Overheads[code] = rate
+			}
+			if len(e.bridges) > 0 {
+				se.Bridges = map[string]bridge{}
+				for code, b := range e.bridges {
+					se.Bridges[code] = b
+				}
+			}
+			se.OverheadsModels = overheadModels
+			se.OverheadsBasis = map[string]overheadBasis{}
+			for code, b := range e.overheadBasis {
+				se.OverheadsBasis[code] = b
 			}
 		}
 		e.mu.Unlock()
@@ -492,13 +511,40 @@ func (s *Sim) restoreState(ctx context.Context) {
 				e.books[code] = b
 			}
 		}
+		// A rate is of the models that it was worked out against. A rate
+		// of another version is left out, and setOverheads works it out
+		// again from the plan of this start.
+		stale := 0
 		for code, rate := range st.Economy.Overheads {
-			if _, ok := e.fleets[code]; ok {
-				if e.overhead == nil {
-					e.overhead = map[string]float64{}
-				}
-				e.overhead[code] = rate
+			if _, ok := e.fleets[code]; !ok {
+				continue
 			}
+			if st.Economy.OverheadsModels != overheadModels {
+				stale++
+				continue
+			}
+			if e.overhead == nil {
+				e.overhead = map[string]float64{}
+			}
+			if e.overheadBasis == nil {
+				e.overheadBasis = map[string]overheadBasis{}
+			}
+			e.overhead[code] = rate
+			if b, ok := st.Economy.OverheadsBasis[code]; ok {
+				e.overheadBasis[code] = b
+			}
+		}
+		for code, b := range st.Economy.Bridges {
+			if _, ok := e.fleets[code]; ok {
+				if e.bridges == nil {
+					e.bridges = map[string]bridge{}
+				}
+				e.bridges[code] = b
+			}
+		}
+		if stale > 0 {
+			s.log.Info("the saved rates for staff and overheads are of other models, and each is worked out again",
+				"carriers", stale, "saved_models", max(st.Economy.OverheadsModels, 1), "models", overheadModels)
 		}
 		e.mu.Unlock()
 	}

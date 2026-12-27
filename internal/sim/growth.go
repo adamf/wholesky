@@ -123,6 +123,14 @@ func (s *Sim) closeDay() {
 			d.RPK += float64(booked) * float64(f.KM)
 		}
 		s.withBook(code, func(b *growth.Book) { b.Close(d) })
+		// The bridge of the day is made while the plan still has the day.
+		br := w.bridgeAt(code, sc, pos, fmt.Sprintf("day %d, closed", day))
+		s.econ.mu.Lock()
+		if s.econ.bridges == nil {
+			s.econ.bridges = map[string]bridge{}
+		}
+		s.econ.bridges[code] = br
+		s.econ.mu.Unlock()
 	}
 	s.answerEntrants()
 	s.saveState()
@@ -261,7 +269,11 @@ type financeView struct {
 	Week    growth.Trend   `json:"last_7_days"`
 	Days    []growth.Day   `json:"days"`
 	Orders  []growth.Order `json:"orders"`
-	Note    string         `json:"note"`
+	// Bridge is the carrier's revenue and cost for a seat-mile, by line,
+	// beside the published figures of the airlines of its kind: of the
+	// day that closed last, or of the day so far when none has closed.
+	Bridge *bridge `json:"bridge,omitempty"`
+	Note   string  `json:"note"`
 }
 
 // Finance implements airline.Growth.
@@ -279,8 +291,16 @@ func (w seatWorld) Finance(carrier string) (any, bool) {
 		}
 		v = financeView{Day: int(s.econ.day.Load()), Opening: b.Opening, Cash: b.Cash, All: b.Trend(0), Week: b.Trend(7),
 			Days: append([]growth.Day{}, days...), Orders: append([]growth.Order{}, b.Orders...),
-			Note: "Money is in cents. A day is closed into the book when it ends. Opening cash is 18% of a year's revenue at the filed schedule. A world on one machine starts again at the end of the day an order comes due and flies it. A world on several machines flies it from its next start."}
+			Note: "Money is in cents. A day is closed into the book when it ends. Opening cash is 18% of a year's revenue at the filed schedule. A world on one machine starts again at the end of the day an order comes due and flies it. A world on several machines flies it from its next start. The bridge is in cents for a seat-mile."}
 	})
+	s.econ.mu.Lock()
+	closed, ok := s.econ.bridges[code]
+	s.econ.mu.Unlock()
+	if !ok {
+		pos, _ := w.Clock()
+		closed = w.bridgeAt(code, w.scoreAt(code, pos), pos, "the day so far")
+	}
+	v.Bridge = &closed
 	return v, true
 }
 

@@ -49,6 +49,11 @@ type economy struct {
 	// overhead is each carrier's rate for the staff and the overheads
 	// that the world does not model, in cents a seat-mile (overheads.go).
 	overhead map[string]float64
+	// overheadBasis is what each rate was worked out from.
+	overheadBasis map[string]overheadBasis
+	// bridges is each carrier's bridge of the day that closed last
+	// (bridge.go).
+	bridges map[string]bridge
 	// regional is the aircraft that other carriers fly for each carrier
 	// under a capacity purchase agreement, by tail (regional.go). They
 	// are the operators' aircraft, and they are not in fleets.

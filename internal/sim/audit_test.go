@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"net/http"
 	"net/http/httptest"
 	"os"
@@ -16,6 +17,7 @@ import (
 	"time"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/pricing"
 	"github.com/adamf/wholesky/internal/workforce"
 )
@@ -341,6 +343,54 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 	// policy that they set, the release of a flight on the board, and the
 	// desk in the operations centre's view.
 	dispatchThroughTheServer(t, s, cc, call)
+	// The bridge of the carrier's money, through the same server.
+	financeThroughTheServer(t, s, cc, call)
+}
+
+// financeThroughTheServer reads a carrier's money through the world's own
+// server: the finance view has the bridge, and the bridge has the revenue
+// and the cost of the carrier's state.
+func financeThroughTheServer(t *testing.T, s *Sim, cc string, call func(method, path, token string, body any) (int, map[string]any)) {
+	t.Helper()
+	code, out := call("GET", "/carrier/"+cc+"/finance", "", nil)
+	b, _ := out["bridge"].(map[string]any)
+	if code != 200 || b == nil {
+		t.Fatalf("GET /carrier/%s/finance: %d, and the bridge is %v", cc, code, out["bridge"])
+	}
+	if b["of"] != "the day so far" || b["kind"] != kindWords(equipment.ModelOf(cc)) || b["note"] == "" || len(b["left_out"].([]any)) != len(bridgeLeftOut) {
+		t.Errorf("the bridge of %s through the server: of %v, kind %v, %v things left out", cc, b["of"], b["kind"], b["left_out"])
+	}
+	miles, _ := b["seat_miles"].(float64)
+	if miles <= 0 {
+		// No flight of the carrier has left at this minute of the test's
+		// day: the bridge says so and has no line.
+		if lines, _ := b["cost"].([]any); len(lines) != 0 {
+			t.Errorf("the bridge of %s has no seat-mile and %d lines of cost", cc, len(lines))
+		}
+		return
+	}
+	_, state := call("GET", "/carrier/"+cc+"/state", "", nil)
+	score, _ := state["score"].(map[string]any)
+	costs, _ := score["costs"].(map[string]any)
+	num := func(v any) float64 { f, _ := v.(float64); return f }
+	contra := num(costs["refunds"]) + num(costs[costMiles])
+	for side, total := range map[string]float64{"revenue": num(score["revenue"]) - contra, "cost": num(score["cost"]) - contra} {
+		lines, _ := b[side].([]any)
+		found := false
+		for _, l := range lines {
+			if m, _ := l.(map[string]any); m["line"] == side {
+				found = true
+				// The day goes on between the 2 reads, so the figures are
+				// held within a tenth of a cent.
+				if got, want := num(m["cents_a_seat_mile"]), total/miles; math.Abs(got-want) > 0.1 {
+					t.Errorf("the bridge of %s has %.3f cents of %s for a seat-mile, and its state %.3f", cc, got, side, want)
+				}
+			}
+		}
+		if !found {
+			t.Errorf("the bridge of %s through the server has no line %q: %v", cc, side, lines)
+		}
+	}
 }
 
 func ptr[T any](v T) *T { return &v }
