@@ -487,22 +487,23 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
       </div>
       <div>
         <div class="table-wrap"><table>
-          <tr><th>the compiled sky, 103,688 flights</th><th>figure</th></tr>
-          <tr><td>aircraft in the lines</td><td class="mono">31,561</td></tr>
-          <tr><td>aircraft out of the lines</td><td class="mono">1,210</td></tr>
-          <tr><td>of them, spares · in a heavy check on a day</td><td class="mono">429 · 781</td></tr>
+          <tr><th>the sky that is compiled with the cabins, 103,688 flights</th><th>figure</th></tr>
+          <tr><td>seats of a day</td><td class="mono">17,035,981</td></tr>
+          <tr><td>aircraft in the lines</td><td class="mono">31,552</td></tr>
+          <tr><td>aircraft out of the lines</td><td class="mono">1,209</td></tr>
+          <tr><td>before the cabins: out of the lines · of them, spares · in a heavy check on a day</td><td class="mono">1,210 · 429 · 781</td></tr>
         </table></div>
         <div class="table-wrap"><table>
           <tr><th>the baseline of 14 days, a day</th><th>figure</th></tr>
-          <tr><td>flights that fly, on a day of a full schedule</td><td class="mono">103,213 to 103,352</td></tr>
-          <tr><td>flights that fly, on a Tuesday or a Saturday</td><td class="mono">93,458 to 93,561</td></tr>
-          <tr><td>flights cancelled when the day ends · as a mean</td><td class="mono">291 to 475 · 388</td></tr>
-          <tr><td>of them, as a mean: for crew · with no aircraft</td><td class="mono">210 · 175</td></tr>
-          <tr><td>of those with no aircraft, legs that a limit of a defect stops</td><td class="mono">12 to 22</td></tr>
+          <tr><td>flights that fly, on a day of a full schedule</td><td class="mono">103,219 to 103,351</td></tr>
+          <tr><td>flights that fly, on a Tuesday or a Saturday</td><td class="mono">93,488 to 93,529</td></tr>
+          <tr><td>flights cancelled when the day ends · as a mean</td><td class="mono">323 to 469 · 384</td></tr>
+          <tr><td>of them, as a mean: for crew · with no aircraft</td><td class="mono">207 · 175</td></tr>
+          <tr><td>of those with no aircraft, legs that a limit of a defect stops</td><td class="mono">14 to 27</td></tr>
           <tr><td>flights that a night rule cancels</td><td class="mono">1 to 4</td></tr>
           <tr><td>aircraft out of place when the day ends</td><td class="mono">64 to 93</td></tr>
         </table></div>
-        <p class="small">Each mechanism of the plan had a table of 14 days that was flown without the mechanisms that came after it. The baseline was flown on 27 December 2026 with all of them, for 14 days from Sunday 24 January 2027. They are the rosters, the least turn of each aircraft type, the days of the week and the checks. They are also the defects, the snow of the climate, the gates and the dispatch desk. The desks are on autopilot, and each flight has passengers in 85 of 100 seats. The figures do not grow from the first week to the second. The run found 3 faults that each need 2 mechanisms, and each is fixed. <a href="#operations/defects">Deferred defects</a> has 2 of them, and <a href="#operations/dispatch">Dispatch</a> has 1. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-baseline-of-14-days">docs/noc.md</a> has each table, and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-the-mechanisms-did-wrong-together">the same document</a> has what is not mended.</p>
+        <p class="small">Each mechanism of the plan had a table of 14 days that was flown without the mechanisms that came after it. The baseline was flown on 27 December 2026 with all of them, for 14 days from Sunday 24 January 2027. They are the rosters, the least turn of each aircraft type, the days of the week and the checks. They are also the defects, the snow of the climate, the gates, the dispatch desk and the cabins. The desks are on autopilot, and each flight has passengers in 85 of 100 seats. The figures do not grow from the first week to the second. The run found 5 faults that each need 2 mechanisms, and each is fixed. <a href="#operations/defects">Deferred defects</a> has 2 of them, <a href="#operations/dispatch">Dispatch</a> has 2 and <a href="#operations/crews">Crews</a> has 1. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-baseline-of-14-days">docs/noc.md</a> has each table, and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-the-mechanisms-did-wrong-together">the same document</a> has what is not mended.</p>
         <div class="table-wrap"><table>
           <tr><th>the desk on the first day of the compiled sky</th><th>figure</th></tr>
           <tr><td>times that the desk is asked about a leg with no aircraft</td><td class="mono">185</td></tr>
@@ -535,13 +536,13 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
       <div>
         <div class="table-wrap"><table>
           <tr><th>the baseline of 14 days</th><th>figure</th></tr>
-          <tr><td>defects found on a day</td><td class="mono">3,753 to 4,031</td></tr>
-          <tr><td>open when the day ends · open after the night</td><td class="mono">2,171 to 2,311 · 644 to 748</td></tr>
-          <tr><td>aircraft with no leg on a Tuesday or a Saturday · of them, with a defect</td><td class="mono">1,050 · 67 to 93</td></tr>
-          <tr><td>legs that a limit stops on a day</td><td class="mono">32 to 52</td></tr>
-          <tr><td>in the 14 days, legs that a limit stops</td><td class="mono">571</td></tr>
-          <tr><td>of them, given another aircraft · held for the weather · fixed at the gate · cancelled</td><td class="mono">298 · 2 · 42 · 229</td></tr>
-          <tr><td>cancelled flights that the defects add on a day, on 4 days · as a mean</td><td class="mono">22 to 30 · 25</td></tr>
+          <tr><td>defects found on a day</td><td class="mono">3,762 to 4,030</td></tr>
+          <tr><td>open when the day ends · open after the night</td><td class="mono">2,165 to 2,297 · 641 to 747</td></tr>
+          <tr><td>aircraft with no leg on a Tuesday or a Saturday · of them, with a defect</td><td class="mono">1,050 · 66 to 95</td></tr>
+          <tr><td>legs that a limit stops on a day</td><td class="mono">34 to 53</td></tr>
+          <tr><td>in the 14 days, legs that a limit stops</td><td class="mono">605</td></tr>
+          <tr><td>of them, given another aircraft · held for the weather · fixed at the gate · cancelled</td><td class="mono">321 · 2 · 35 · 247</td></tr>
+          <tr><td>cancelled flights that the defects add on a day, on 4 days · as a mean</td><td class="mono">22 to 34 · 27</td></tr>
           <tr><td>the work on the whole sky, a day after the first</td><td class="mono">$21.2 M to $24.5 M</td></tr>
         </table></div>
         <div class="table-wrap"><table>
@@ -553,7 +554,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
           <tr><td>78-31 thrust reverser</td><td>no landing in snow or freezing rain</td></tr>
           <tr><td>8 other items, such as a passenger seat and a reading light</td><td>none</td></tr>
         </table></div>
-        <p class="small">The baseline was flown on 27 December 2026, for 14 days from Sunday 24 January 2027. It has the calendar and each other mechanism of the plan (<a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-baseline-of-14-days">docs/noc.md</a>). It found 2 faults of the defects, and each is fixed. An aircraft with no leg on a day lost its defects. An aircraft that a swap left with no leg lost the defects of its day. <code>GET /carrier/XX/aircraft</code> has the open defects of a carrier, and the page of the operations centre has the same table.</p>
+        <p class="small">The baseline was flown on 27 December 2026, for 14 days from Sunday 24 January 2027. It has the calendar, the cabins and each other mechanism of the plan (<a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-baseline-of-14-days">docs/noc.md</a>). It found 2 faults of the defects, and each is fixed. An aircraft with no leg on a day lost its defects. An aircraft that a swap left with no leg lost the defects of its day. <code>GET /carrier/XX/aircraft</code> has the open defects of a carrier, and the page of the operations centre has the same table.</p>
       </div>
     </div>
 
@@ -569,13 +570,13 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
       <div>
         <div class="table-wrap"><table>
           <tr><th>crews</th><th>figure</th></tr>
-          <tr><td>crew members of the whole sky</td><td class="mono">about 913,000</td></tr>
-          <tr><td>memory and time to staff their rosters</td><td class="mono">about 500 MB · 5 s</td></tr>
+          <tr><td>crew members of the whole sky</td><td class="mono">about 746,000</td></tr>
+          <tr><td>memory and time to staff the rosters of an older file, with about 913,000 members, on 23 December 2026</td><td class="mono">about 500 MB · 5 s</td></tr>
           <tr><td>connections where the crew changes aircraft, in the sky as it is compiled now</td><td class="mono">5,256 of 53,556</td></tr>
           <tr><td>reserve crews that the crew desk positions on the first day</td><td class="mono">61, in 305 questions</td></tr>
           <tr><td>a captain on a narrow-body at the top of the scale, at a US carrier</td><td class="mono">about $330 an hour</td></tr>
         </table></div>
-        <p class="small"><code>skyd -no-crew</code> turns the rosters off. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-roster">docs/noc.md</a> has the roster and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-agreements">the agreements</a>.</p>
+        <p class="small">The count of the crew members is of the sky with the cabins. The cabin crew of a flight follows its seats. The world file of 26 December 2026 had about 812,000 members with the seats of before. The baseline of 14 days found 1 fault of the rosters, which is fixed. An Airbus A321 with 230 seats had wide-body crews, on 4,603 flights a day. The aircraft type now says the fleet of a crew. <code>skyd -no-crew</code> turns the rosters off. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-roster">docs/noc.md</a> has the roster and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-agreements">the agreements</a>.</p>
       </div>
     </div>
 
@@ -601,14 +602,14 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
           <tr><th>gates and de-icing, the compiled sky</th><th>figure</th></tr>
           <tr><td>gates, for pairs of a carrier and an airport</td><td class="mono">39,078 for 13,361</td></tr>
           <tr><td>of them, wide-body gates</td><td class="mono">2,315</td></tr>
-          <tr><td>arrivals that wait for a gate on a day of a full schedule, in the baseline of 14 days</td><td class="mono">57 to 69</td></tr>
-          <tr><td>on a Tuesday or a Saturday</td><td class="mono">40 to 42</td></tr>
+          <tr><td>arrivals that wait for a gate on a day of a full schedule, in the baseline of 14 days</td><td class="mono">60 to 68</td></tr>
+          <tr><td>on a Tuesday or a Saturday</td><td class="mono">35 to 40</td></tr>
           <tr><td>of them, arrivals of wide-body aircraft</td><td class="mono">none</td></tr>
           <tr><td>days of 2027 with snow under a drawn system</td><td class="mono">105 of 365</td></tr>
-          <tr><td>departures de-iced on a day, in 5 days flown for 22 January 2027</td><td class="mono">1,211 to 1,349</td></tr>
-          <tr><td>cost of the de-icing on such a day</td><td class="mono">$6.19 M to $6.86 M</td></tr>
-          <tr><td>arrivals that wait for a gate on such a day</td><td class="mono">78 to 106</td></tr>
-          <tr><td>flights cancelled with the snow, beside the same 3 days with no climate</td><td class="mono">17 more · 3 fewer · 31 more</td></tr>
+          <tr><td>departures de-iced on a day, in 5 days flown for 22 January 2027</td><td class="mono">1,214 to 1,348</td></tr>
+          <tr><td>cost of the de-icing on such a day</td><td class="mono">$6.21 M to $6.84 M</td></tr>
+          <tr><td>arrivals that wait for a gate on such a day</td><td class="mono">80 to 109</td></tr>
+          <tr><td>flights cancelled with the snow, beside the same 3 days with no climate</td><td class="mono">18 more · 4 more · 31 more</td></tr>
         </table></div>
         <div class="table-wrap"><table>
           <tr><th>a flight of 142 passengers that cannot land at Santa Ana</th><th>the way on costs</th></tr>
@@ -663,17 +664,18 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
       <div>
         <div class="table-wrap"><table>
           <tr><th>a day of the baseline of 14 days</th><th>figure</th></tr>
-          <tr><td>fuel that the flights of a full day burn by their releases</td><td class="mono">776,121 to 779,124 t</td></tr>
-          <tr><td>the same on a Tuesday or a Saturday</td><td class="mono">731,541 to 732,061 t</td></tr>
-          <tr><td>of the burn of a full day, the fuel to carry fuel</td><td class="mono">9,456 to 9,492 t</td></tr>
-          <tr><td>the fuel line of all the scorecards, a full day</td><td class="mono">$930.5 M to $934.2 M</td></tr>
-          <tr><td>the same on a Tuesday or a Saturday</td><td class="mono">$876.9 M to $877.6 M</td></tr>
-          <tr><td>flights of a full day with an alternate that the rules require</td><td class="mono">54,405 to 54,508</td></tr>
-          <tr><td>flights with fuel for the next leg, and what that fuel saves</td><td class="mono">10,814 to 10,856 · $1.165 M to $1.168 M</td></tr>
-          <tr><td>flights that leave cargo or bags behind</td><td class="mono">22 or 23</td></tr>
-          <tr><td>flights that are still over a limit · of them, for the tanks</td><td class="mono">39 to 42 · 36 to 39</td></tr>
+          <tr><td>fuel that the flights of a full day burn by their releases</td><td class="mono">769,639 to 771,908 t</td></tr>
+          <tr><td>the same on a Tuesday or a Saturday</td><td class="mono">724,532 to 725,736 t</td></tr>
+          <tr><td>of the burn of a full day, the fuel to carry fuel</td><td class="mono">9,323 to 9,365 t</td></tr>
+          <tr><td>the fuel line of all the scorecards, a full day</td><td class="mono">$922.8 M to $925.5 M</td></tr>
+          <tr><td>the same on a Tuesday or a Saturday</td><td class="mono">$868.5 M to $869.9 M</td></tr>
+          <tr><td>flights of a full day with an alternate that the rules require</td><td class="mono">54,402 to 54,524</td></tr>
+          <tr><td>flights of a full day with fuel for the next leg, and what that fuel saves</td><td class="mono">10,878 to 10,923 · $1.179 M to $1.183 M</td></tr>
+          <tr><td>flights that leave cargo or bags behind</td><td class="mono">12 or 13</td></tr>
+          <tr><td>flights that are still over a limit · for the tanks · for a weight</td><td class="mono">25 to 27 · 21 to 23 · 4</td></tr>
         </table></div>
-        <p class="small">The baseline was flown on 27 December 2026, for 14 days from Sunday 24 January 2027. It has the calendar and each other mechanism of the plan. Each flight has passengers in 85 of 100 seats. The days have no closure, and no flight holds in the air or goes to an alternate. The run found 1 fault of the desk, which is fixed. The fuel for the next leg followed the line of the schedule, and not the aircraft. On a day of the baseline 653 to 1,752 flights are before a leg of their line that another aircraft flies. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-baseline-of-14-days">docs/noc.md</a> has the baseline.</p>
+        <p class="small">The baseline was flown on 27 December 2026, for 14 days from Sunday 24 January 2027. It has the calendar, the cabins and each other mechanism of the plan. Each flight has passengers in 85 of 100 seats. The days have no closure, and no flight holds in the air or goes to an alternate. Of the flights that are still over a limit, 2 are flights of an Airbus A321 to an island whose alternate is far. Each other is a flight of a Boeing 777-300ER on a route of more than 12,500 km.</p>
+        <p class="small">The run found 2 faults of the desk, and each is fixed. The fuel for the next leg followed the line of the schedule, and not the aircraft. On a day of the baseline 650 to 1,737 flights are before a leg of their line that another aircraft flies. The fuel for the next leg also put a flight over its tanks, by 1 to 4 kg. On the first day 14 flights of an A321 were over their tanks only by that fault. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-baseline-of-14-days">docs/noc.md</a> has the baseline, and <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#a-flight-over-a-limit">the same document</a> has the flights over a limit.</p>
         <div class="table-wrap"><table>
           <tr><th>Palma de Mallorca closed from 1400 to 1600, 83 flights in the air</th><th>hold and land at Palma</th><th>go to an alternate</th></tr>
           <tr><td>the carriers' extra fuel is 0 minutes</td><td class="mono">0</td><td class="mono">83</td></tr>
@@ -734,7 +736,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
           <tr><td>flights that are off on Tuesday and Saturday</td><td class="mono">9,836</td></tr>
           <tr><td>aircraft that stand on those days</td><td class="mono">1,050</td></tr>
           <tr><td>flights of a Tuesday or a Saturday · of a day of a full schedule</td><td class="mono">93,852 · 103,688</td></tr>
-          <tr><td>flights cancelled on a day, in the baseline of 14 days</td><td class="mono">291 to 475</td></tr>
+          <tr><td>flights cancelled on a day, in the baseline of 14 days</td><td class="mono">323 to 469</td></tr>
         </table></div>
         <div class="table-wrap"><table>
           <tr><th>a week of the 12 largest carriers, with the calendar</th><th>flights</th><th>fares sold before the day</th></tr>
@@ -960,7 +962,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
           <tr><td>Boeing 787-9</td><td class="mono">C30 W21 Y234</td><td class="mono">C35 Y340</td><td class="mono">Y290</td></tr>
           <tr><td>Boeing 777-300ER</td><td class="mono">F8 C52 W28 Y216</td><td class="mono">C40 Y380</td><td class="mono">Y360</td></tr>
         </table></div>
-        <p class="small">The Embraer 175 and the ATR 72 have layouts too. In the compiled sky of 26 December 2026 the seats of the week are 8.8% fewer with the layouts (<a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#the-layouts">docs/business.md</a>).</p>
+        <p class="small">The Embraer 175 and the ATR 72 have layouts too. The sky has 17,035,981 seats with the layouts where it had 18,674,510, which is 8.8% fewer (<a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#the-layouts">docs/business.md</a>).</p>
         <div class="table-wrap"><table>
           <tr><th>cabin</th><th>classes</th><th>lowest fare, over the market's lowest regular fare</th></tr>
           <tr><td>first</td><td class="mono">F</td><td class="mono">9.0</td></tr>

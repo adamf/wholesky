@@ -1081,9 +1081,10 @@ links the list of it.
   where it is. The later legs of the line then have no aircraft until a
   seat or the desk ferries or swaps one. Each aircraft flies 4 days
   between 2 routine checks, and a check needs 6 hours on the ground at a
-  maintenance station. The compiled sky keeps 1,210 aircraft out of its
-  lines: 429 spares, and 781 in a heavy check on a day. A heavy check is
-  a count of days, with no work and no cost.
+  maintenance station. The sky that is compiled with the cabins has
+  31,552 aircraft in its lines and 1,209 out of them. Before the cabins
+  it kept 1,210 out: 429 spares, and 781 in a heavy check on a day. A
+  heavy check is a count of days, with no work and no cost.
   [docs/noc.md](docs/noc.md#the-checks) lists the parts of maintenance
   that are not in the plan.
 - **Deferred defects.** An aircraft finds defects in service: 1 aircraft
@@ -1095,10 +1096,10 @@ links the list of it.
   defect fixed at the gate, or cancels. The lever `defects` sets the
   policy, and the lever `fix` chooses for 1 defect. An aircraft with no
   leg on a day stands, and a station does the work in that stand. In
-  the baseline of 14 days the aircraft find 3,753 to 4,031 defects a
+  the baseline of 14 days the aircraft find 3,762 to 4,030 defects a
   day. After the first day the work costs $21.2 million to $24.5 million
   a day. On 4 days that were flown with the defects and without them,
-  the defects add 22 to 30 cancelled flights a day
+  the defects add 22 to 34 cancelled flights a day
   ([docs/noc.md](docs/noc.md#the-baseline-of-14-days)).
   The world has 1 list of 13 items, the same for each carrier and each
   aircraft type. A station has no mechanics and no store, and no carrier
@@ -1106,8 +1107,8 @@ links the list of it.
   ([docs/noc.md](docs/noc.md#defects-and-the-minimum-equipment-list)).
 - **Aircraft out of place and the recovery desk.** An aircraft that is
   out of place begins the next day where it stopped, and the desk sends
-  it home. In the baseline of 14 days a day ends with 291 to 475 flights
-  cancelled, 388 as a mean. It ends with 64 to 93 aircraft out of place
+  it home. In the baseline of 14 days a day ends with 323 to 469 flights
+  cancelled, 384 as a mean. It ends with 64 to 93 aircraft out of place
   ([docs/noc.md](docs/noc.md#the-baseline-of-14-days)).
   This desk mends 1 line at a time, with the aircraft of its station.
   [docs/noc.md](docs/noc.md#a-new-day) has the rules of a new day, and
@@ -1171,8 +1172,8 @@ links the list of it.
   seat that runs operations is asked about an arrival that would wait
   more than 15 minutes. The arrival waits, goes to a remote stand with a
   bus of 15 minutes, or a tug takes an aircraft off a gate. In the
-  baseline of 14 days, 57 to 69 arrivals wait for a gate on a day of a
-  full schedule. 40 to 42 wait on a Tuesday or a Saturday. Each is an
+  baseline of 14 days, 60 to 68 arrivals wait for a gate on a day of a
+  full schedule. 35 to 40 wait on a Tuesday or a Saturday. Each is an
   arrival of a narrow-body aircraft
   ([docs/noc.md](docs/noc.md#the-baseline-of-14-days)). No gate of
   1 carrier goes to another, and the autopilot tows no aircraft for an
@@ -1185,8 +1186,8 @@ links the list of it.
   under a drawn system on 105 of the 365 days of 2027. A de-icing costs
   $2,500, $5,000 or $10,000 by the size of the aircraft, on the line
   `de-icing` of the scorecard. 5 days were flown for 22 January 2027
-  with each mechanism of the plan. 1,211 to 1,349 departures a day are
-  de-iced at 31 airports, for $6.19 million to $6.86 million a day
+  with each mechanism of the plan. 1,214 to 1,348 departures a day are
+  de-iced at 31 airports, for $6.21 million to $6.84 million a day
   ([docs/noc.md](docs/noc.md#5-days-with-snow)). With the `deice` lever
   a carrier holds a departure
   at its gate before a de-icing. The world has no frost on a clear
@@ -1224,10 +1225,15 @@ links the list of it.
   ([docs/noc.md](docs/noc.md#a-destination-that-takes-no-landing)). A
   flight that is over a weight limit leaves cargo and then bags. Its
   loadsheet does not weigh the bags that it leaves (jetway v0.1.133). In
-  the baseline of 14 days, 54,405 to 54,508 flights of a full day have
-  an alternate that the rules require. The fuel for the next legs saves
-  $1.165 million to $1.168 million a day
-  ([docs/noc.md](docs/noc.md#the-baseline-of-14-days)).
+  the baseline of 14 days, 54,402 to 54,524 flights of a full day have
+  an alternate that the rules require. 10,878 to 10,923 flights carry
+  fuel for the next leg, which saves $1.179 million to $1.183 million a
+  day. 12 or 13 flights a day leave payload behind, and 25 to 27 are
+  still over a limit. 21 to 23 of them need more fuel than their tanks
+  hold, and 4 are over their take-off weight. All but 2 are flights of
+  a Boeing 777-300ER on a route of more than 12,500 km
+  ([docs/noc.md](docs/noc.md#the-baseline-of-14-days),
+  [docs/noc.md](docs/noc.md#a-flight-over-a-limit)).
   The desk plans no route and has no wind, and it lands no flight for
   fuel. A flight that leaves before a known closure begins, and lands in
   it, lands as planned. [docs/noc.md](docs/noc.md#dispatch) describes
@@ -1239,24 +1245,28 @@ links the list of it.
   there, and 2 landed at Munich after all.
 - **The baseline of 14 days.** Each mechanism of the plan had a table
   of 14 days that was flown without the mechanisms that came after it.
-  On 27 December 2026 the compiled sky was flown for 14 days with all
-  of them. They are the rosters, the least turn of each aircraft type,
-  the days of the week and the checks. They are also the defects, the
-  snow of the climate, the gates of 2 sizes and the dispatch desk. The
-  first day is
+  On 27 December 2026 the sky that is compiled with the cabins was
+  flown for 14 days with all of them. They are the rosters, the least
+  turn of each aircraft type, the days of the week and the checks. They
+  are also the defects, the snow of the climate, the gates of 2 sizes,
+  the dispatch desk and the cabins. That sky has 103,688 flights and
+  17,035,981 seats a day. The first day is
   Sunday 24 January 2027, and the desks are on autopilot. On a day of a
-  full schedule 103,213 to 103,352 flights fly, and on a Tuesday or a
-  Saturday 93,458 to 93,561. A day has 291 to 475 flights cancelled,
-  388 as a mean. The crews cancel 210 a day as a mean, 175 have no
+  full schedule 103,219 to 103,351 flights fly, and on a Tuesday or a
+  Saturday 93,488 to 93,529. A day has 323 to 469 flights cancelled,
+  384 as a mean. The crews cancel 207 a day as a mean, 175 have no
   aircraft, and a night rule cancels 1 to 4. The figures do not grow
-  from the first week to the second. The run found 3 faults that each
+  from the first week to the second. The run found 5 faults that each
   need 2 mechanisms, and each is fixed. An aircraft with no leg on a
   day lost its defects. An aircraft that a swap left with no leg lost
   the defects of its day. The fuel for the next leg followed the line,
-  and not the aircraft. 4 things are not mended. A cancelled flight
+  and not the aircraft. An Airbus A321 with 230 seats had wide-body
+  crews. The fuel for the next leg put a flight over its tanks by 1 to
+  4 kg. 5 things are not mended. A cancelled flight
   keeps the minutes that the airports gave it. A spare has no defect.
   An aircraft that goes technical after check-in opens has no defect in
-  the list. The release does not have the defects of the aircraft.
+  the list. The release does not have the defects of the aircraft. The
+  ground staff of a delay have no aircraft type.
   [docs/noc.md](docs/noc.md#the-baseline-of-14-days) has each table, and
   [the same document](docs/noc.md#what-the-mechanisms-did-wrong-together)
   has the faults.
