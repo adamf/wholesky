@@ -342,6 +342,31 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 	}
 }
 
+// The world of a measure is some carriers of a world file, with each
+// airport and with the seed of the file. The price of fuel after the end
+// of the record is drawn from the seed: a measure that does not keep it
+// flies a world of seed 1 with the fuel of seed 0.
+func TestTheWorldOfAMeasureKeepsTheSeed(t *testing.T) {
+	all := &world.Manifest{Seed: 7,
+		Airports: []world.Airport{{IATA: "AAA"}, {IATA: "BBB"}, {IATA: "CCC"}},
+		Carriers: []world.Carrier{{Designator: "XA"}, {Designator: "XB"}, {Designator: "XC"}},
+		Flights: []world.Flight{{Carrier: "XA", Number: "1", From: "AAA", To: "BBB"}, {Carrier: "XB", Number: "2", From: "BBB", To: "CCC"},
+			{Carrier: "XC", Number: "3", From: "CCC", To: "AAA"}, {Carrier: "XA", Number: "4", From: "BBB", To: "AAA"}}}
+	m := onlyCarriers(all, []string{"XA", "XC"})
+	if m.Seed != 7 {
+		t.Errorf("the world of the measure has the seed %d, and the world file has 7", m.Seed)
+	}
+	if len(m.Airports) != 3 || len(m.Carriers) != 2 || m.Carriers[0].Designator != "XA" || m.Carriers[1].Designator != "XC" {
+		t.Errorf("the world of the measure has %d airports and the carriers %+v; want 3 airports, XA and XC", len(m.Airports), m.Carriers)
+	}
+	if len(m.Flights) != 3 || m.Flights[0].Number != "1" || m.Flights[1].Number != "3" || m.Flights[2].Number != "4" {
+		t.Errorf("the world of the measure has the flights %+v; want 1, 3 and 4", m.Flights)
+	}
+	if len(all.Flights) != 4 || len(all.Carriers) != 3 {
+		t.Errorf("the world file was changed: %d flights and %d carriers", len(all.Flights), len(all.Carriers))
+	}
+}
+
 // onlyCarriers is a world with some of the carriers of another, and their
 // flights.
 func onlyCarriers(all *world.Manifest, codes []string) *world.Manifest {

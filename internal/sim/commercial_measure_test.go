@@ -54,21 +54,13 @@ func flyCommercialDay(t *testing.T, raw []byte, codes []string, opts Options, ch
 	if err := json.Unmarshal(raw, &all); err != nil {
 		t.Fatal(err)
 	}
-	want := map[string]bool{}
-	for _, c := range codes {
-		want[c] = true
-	}
-	m := &world.Manifest{Airports: all.Airports}
-	for _, c := range all.Carriers {
-		if want[c.Designator] {
-			m.Carriers = append(m.Carriers, c)
-		}
-	}
-	for _, f := range all.Flights {
-		if want[f.Carrier] {
-			m.Flights = append(m.Flights, f)
-		}
-	}
+	// The world of the measure has the seed of the world file: the price
+	// of fuel after the end of the record is drawn from it, and each fare
+	// has a fuel part. Until 27 December 2026 the seed was not kept, and a
+	// world of seed 1 was flown with the fuel of seed 0. The figures in
+	// the docs that this measure made before that day are of the fuel of
+	// seed 0.
+	m := onlyCarriers(&all, codes)
 	ctx, cancel := context.WithTimeout(context.Background(), 35*time.Minute)
 	defer cancel()
 	opts.GDSCount, opts.Fill, opts.FillSeed, opts.BurnIn, opts.IROPSInterval = 1, 0.85, 3, 9, time.Hour
