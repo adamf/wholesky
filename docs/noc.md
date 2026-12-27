@@ -581,6 +581,10 @@ it orders (`grow`, `days`).
 
 ### The 14 days of the calendar
 
+Quote [the baseline of 14 days](#the-baseline-of-14-days) and not this
+table, which was flown without the defects, the snow of the climate, the
+gates of 2 sizes and the dispatch desk.
+
 14 days flown with the calendar on 26 December 2026, when each place
 that took a flight that is off as a flight of the day was fixed. The sky
 is compiled with the taxi times of the on-time record, and has 31,561
@@ -1057,6 +1061,10 @@ the station where the night to come closes it, and the legs of today that
 its limit stops (`stops`). It has the defects that the day closed with
 their cost, the policy, and the equipment list. The page of the operations
 centre has the same table.
+
+Quote [the baseline of 14 days](#the-baseline-of-14-days) and not the
+table below, which was flown without the calendar, the snow of the
+climate, the gates of 2 sizes and the dispatch desk.
 
 **The 14 days.** 14 days of the compiled sky with the rosters, the
 checks, the airports and the desks on autopilot, flown for 24 January 2027
@@ -3026,6 +3034,10 @@ do not give up. No departure is de-iced a second time.
   with 6,313. The longest de-icing is 304 minutes. 2 of the 110 arrivals
   that wait for a gate are of wide-body aircraft, and wait 29 minutes.
 
+Quote [the baseline of 14 days](#the-baseline-of-14-days) and not the 2
+tables below, which were flown without the calendar, the defects and the
+dispatch desk.
+
 **The 14 days with the climate and the sizes.** 14 days of the compiled
 sky with the rosters, the checks and the desks on autopilot, each flown
 for 24 January 2027, before the world had a climate and a size for a
@@ -4019,6 +4031,9 @@ way on.
 
 ### The 14 days with the dispatch desk
 
+Quote [the baseline of 14 days](#the-baseline-of-14-days) and not this
+table, which was flown without the calendar and without the defects.
+
 The probe of the earlier work flew 14 days of the compiled sky before
 and after the dispatch desk, on 24 January 2027 with no calendar
 (`world.json` of 26 December 2026). The probe has no bookings: each
@@ -4129,6 +4144,307 @@ flown in 1 minute 56 seconds.
 - The release reads the weather that the plan has at the time of the
   release. The plan has each weather system of the day from the start
   of the day, so the forecast is never wrong.
+
+## The baseline of 14 days
+
+Each mechanism of this document has a table of 14 days, and each of
+those tables was flown without the mechanisms that came after it. This
+section has 14 days with all of them, flown on 27 December 2026. It is
+the table to quote.
+
+The sky is the `world.json` of 26 December 2026: 103,688 flights and
+31,561 aircraft in the lines. The first day is 24 January 2027, a
+Sunday. The desks are on autopilot. The probe has no bookings: each
+flight has passengers in 85 of 100 of its seats, and the fuel prices are
+those of the first day. Each dollar figure is of the costs as they were
+on 27 December 2026.
+
+The plan of these days has what `skyd` gives its plan when it starts
+with no flag (`Boot`, in `internal/sim/sim.go`).
+
+| Mechanism | What turns it on | In the 4 older tables |
+| --- | --- | --- |
+| The rosters and the crews that change aircraft | `Options.Staff`. `skyd -no-crew` flies with no roster. | On in each |
+| The least turn of each aircraft type | `Options.MinTurn`. `skyd` gives the turn of the type. A plan with none turns each aircraft in 30 minutes. | Off in each: 30 minutes |
+| The days of the week | `Options.Calendar`, the date of the first day. `skyd -calendar=false` flies each flight on each day. | On in the table of the calendar |
+| The checks, the spares and the heavy checks | No option | On in each |
+| The deferred defects | On when `Options.NoDefects` is not set | On in the table of the defects |
+| The snow of the climate | On when `Options.Climate` is not set: the mean temperatures of the airports | On in the table of the airports |
+| The gates of 2 sizes | No option | On in the tables of the airports and of the dispatch desk |
+| The dispatch desk | No option. The world gives each flight a release, and the release gives the plan the alternate and the fuel to hold. | On in the table of the dispatch desk |
+
+### The 14 days
+
+Each figure is of 1 day, when the day ends.
+
+| Day | Flights of the day | Flights that fly | Cancelled | For crew | With no aircraft | Of them for a limit of a defect | For a night rule | Aircraft out of place |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sunday | 103,688 | 103,340 | 348 | 194 | 151 | 16 | 3 | 73 |
+| Monday | 103,688 | 103,352 | 336 | 172 | 160 | 19 | 4 | 64 |
+| Tuesday | 93,852 | 93,515 | 337 | 180 | 155 | 15 | 2 | 72 |
+| Wednesday | 103,688 | 103,288 | 400 | 222 | 174 | 18 | 4 | 69 |
+| Thursday | 103,688 | 103,249 | 439 | 253 | 185 | 19 | 1 | 72 |
+| Friday | 103,688 | 103,256 | 432 | 245 | 184 | 22 | 3 | 89 |
+| Saturday | 93,852 | 93,458 | 394 | 222 | 170 | 15 | 2 | 87 |
+| Sunday | 103,688 | 103,335 | 353 | 187 | 164 | 21 | 2 | 93 |
+| Monday | 103,688 | 103,274 | 414 | 202 | 209 | 18 | 3 | 89 |
+| Tuesday | 93,852 | 93,561 | 291 | 153 | 136 | 16 | 2 | 65 |
+| Wednesday | 103,688 | 103,298 | 390 | 200 | 188 | 18 | 2 | 87 |
+| Thursday | 103,688 | 103,228 | 460 | 260 | 198 | 20 | 2 | 82 |
+| Friday | 103,688 | 103,213 | 475 | 254 | 219 | 20 | 2 | 87 |
+| Saturday | 93,852 | 93,496 | 356 | 196 | 158 | 12 | 2 | 75 |
+
+The 10 days of a full schedule have 103,213 to 103,352 flights that fly,
+and the Tuesdays and the Saturdays have 93,458 to 93,561. A day has 291
+to 475 flights cancelled, 388 as a mean: 405 on a day of a full schedule
+and 345 on a Tuesday or a Saturday. The crews cancel 210 a day as a
+mean, and 175 have no aircraft. Of those, 12 to 22 a day are legs that a
+limit of a defect stops. 9 in the 14 days are legs of an aircraft that
+is over the interval of a defect. A night rule cancels 1 to 4 a day.
+
+| Day | Defects found | Closed | Open when the day ends | Open after the night | Aircraft that stand with a defect | Legs that a limit stops | With another aircraft | Held, or fixed at the gate | Cancelled | Cost of the work |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sunday | 3,997 | 3,092 | 2,199 | 716 | 0 | 39 | 21 | 4 | 14 | $11.7 M |
+| Monday | 3,905 | 3,870 | 2,234 | 699 | 0 | 44 | 26 | 3 | 15 | $21.9 M |
+| Tuesday | 3,753 | 3,811 | 2,176 | 655 | 80 | 32 | 12 | 4 | 16 | $22.7 M |
+| Wednesday | 3,932 | 3,934 | 2,174 | 698 | 0 | 48 | 27 | 3 | 18 | $22.4 M |
+| Thursday | 3,935 | 3,798 | 2,311 | 748 | 0 | 40 | 19 | 2 | 19 | $22.3 M |
+| Friday | 3,972 | 4,048 | 2,235 | 706 | 0 | 45 | 23 | 1 | 21 | $23.1 M |
+| Saturday | 3,859 | 3,890 | 2,204 | 679 | 67 | 38 | 20 | 3 | 15 | $24.5 M |
+| Sunday | 3,938 | 3,928 | 2,214 | 715 | 0 | 52 | 32 | 3 | 17 | $21.9 M |
+| Monday | 3,990 | 3,903 | 2,301 | 725 | 0 | 46 | 24 | 4 | 18 | $22.5 M |
+| Tuesday | 3,774 | 3,901 | 2,174 | 644 | 93 | 35 | 13 | 8 | 14 | $22.6 M |
+| Wednesday | 4,031 | 3,974 | 2,231 | 668 | 0 | 47 | 31 | 1 | 15 | $22.4 M |
+| Thursday | 3,962 | 3,957 | 2,236 | 696 | 0 | 36 | 14 | 3 | 19 | $21.2 M |
+| Friday | 3,984 | 3,993 | 2,227 | 656 | 0 | 37 | 19 | 1 | 17 | $22.6 M |
+| Saturday | 3,796 | 3,852 | 2,171 | 656 | 83 | 32 | 17 | 4 | 11 | $22.6 M |
+
+The aircraft find 3,753 to 4,031 defects a day. 2,171 to 2,311 are open
+when a day ends. The night closes 1,476 to 1,576 of them, and 644 to 748
+are open on the next morning. In the 14 days the desk decided about 571
+legs that a limit stops: 408 for 1 pack, 98 for the auxiliary power
+unit, 61 for the fuel pump and 4 for the automatic landing system. It
+gave 298 another aircraft, held 2 for the weather, had the defect of 42
+fixed at the gate, and cancelled 229. An aircraft was over an interval at
+the end of a day 6 times. After the first day the work costs $21.2 M to
+$24.5 M a day, $22.5 M as a mean. The first day has no work of a night
+before, and costs $11.7 M.
+
+On a Tuesday and a Saturday 1,050 aircraft have no leg. 67 to 93 of them
+have a defect. 14 to 16 of those defects are open, and the stands of the
+day close each of them but 1. The others were closed in the night
+before, for $236,600 to $599,795.
+
+| Day | Arrivals that wait for a gate | Minutes that they wait | Departures de-iced | Releases | Fuel burned | Flights with a required alternate | Flights with fuel for the next leg | Flights over a limit | The fuel line |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Sunday | 65 | 511 | 0 | 103,340 | 779,124 t | 54,499 | 10,843 | 42 | $934.2 M |
+| Monday | 60 | 494 | 0 | 103,352 | 777,703 t | 54,508 | 10,856 | 41 | $932.5 M |
+| Tuesday | 40 | 278 | 0 | 93,515 | 731,541 t | 49,719 | 9,781 | 42 | $876.9 M |
+| Wednesday | 69 | 555 | 0 | 103,288 | 777,311 t | 54,464 | 10,841 | 41 | $932.0 M |
+| Thursday | 63 | 490 | 0 | 103,249 | 777,206 t | 54,405 | 10,814 | 39 | $931.8 M |
+| Friday | 68 | 559 | 0 | 103,256 | 777,182 t | 54,419 | 10,836 | 42 | $931.8 M |
+| Saturday | 42 | 287 | 0 | 93,458 | 731,567 t | 49,657 | 9,784 | 40 | $876.9 M |
+| Sunday | 68 | 533 | 0 | 103,335 | 777,253 t | 54,507 | 10,847 | 42 | $931.9 M |
+| Monday | 57 | 464 | 0 | 103,274 | 777,332 t | 54,485 | 10,837 | 40 | $932.0 M |
+| Tuesday | 40 | 276 | 0 | 93,561 | 731,774 t | 49,731 | 9,795 | 42 | $877.2 M |
+| Wednesday | 63 | 474 | 0 | 103,298 | 777,361 t | 54,481 | 10,832 | 41 | $932.0 M |
+| Thursday | 61 | 490 | 0 | 103,228 | 777,144 t | 54,417 | 10,834 | 42 | $931.8 M |
+| Friday | 65 | 510 | 0 | 103,213 | 776,121 t | 54,411 | 10,826 | 41 | $930.5 M |
+| Saturday | 40 | 264 | 0 | 93,496 | 732,061 t | 49,694 | 9,790 | 42 | $877.6 M |
+
+On a day of a full schedule 57 to 69 arrivals wait for a gate, 464 to
+559 minutes in all, and the longest waits 45 minutes. On a Tuesday or a
+Saturday 40 to 42 wait, 264 to 287 minutes, and the longest waits 20.
+Each is an arrival of a narrow-body aircraft. 2 to 4 narrow-body
+aircraft a day have a wide-body gate, and no arrival goes to a remote
+stand. No system of 24 January brings snow to an airport, and no
+departure is de-iced.
+
+Each flight that flies has a release. The flights of a full day burn
+776,121 to 779,124 t, which is 0.25 % more than their distances give.
+Those of a Tuesday or a Saturday burn 731,541 to 732,061 t. On a full
+day 9,456 to 9,492 t of the burn carry fuel, and 54,405 to 54,508
+flights have an alternate that the rules require. 10,814 to 10,856
+flights carry fuel for the next leg, 26,324 to 26,399 t, which saves
+$1.165 M to $1.168 M. 22 or 23 flights a day leave payload behind. 39 to
+42 are still over a limit: 36 to 39 for the tanks and 2 or 3 for a
+weight. The days have no closure and no weather under the limits, and no
+flight holds in the air or goes to an alternate. The fuel line of all
+the scorecards is $930.5 M to $934.2 M on a full day, and $876.9 M to
+$877.6 M on a Tuesday or a Saturday.
+
+The figures do not grow from the first week to the second. The first 7
+days have 384 flights cancelled a day as a mean, and the last 7 have
+391. The 2 weeks have 2,219 and 2,222 open defects when a day ends, and
+58 and 56 arrivals that wait for a gate. The burn of the 2 weeks differs
+by 0.05 %. The first week has 75 aircraft out of place a day and the
+second has 83. The first day begins with none and the sixth has 89. The
+9 days from the sixth have 65 to 93, and the last has 75.
+
+On each of the 14 days the airports worked again when the day ends
+change no flight. The plan gave up on no line. The airports began again
+27 times in the 14 days and did not give up. No defect that is open when
+a day ends is missing on the next day, and no defect is closed 2 times.
+A day took 233 to 756 s to compute, 522 s as a mean. The machine had
+other heavy work, and the time is no measure of the plan.
+
+### 5 days with snow
+
+The date of the 14 days has no snow. 5 days were flown for 22 January
+2027 in the same way, with each mechanism: a Friday to a Tuesday, each
+with the snow of that date at 40 airports.
+
+| Day | Flights that fly | Cancelled | Aircraft out of place | Departures de-iced | Minutes of de-icing | Cost of the de-icing | Arrivals that wait for a gate | Minutes that they wait | Legs that a limit stops | Fuel burned |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Friday | 103,259 | 429 | 110 | 1,349 | 79,973 | $6,855,000 | 100 | 982 | 40 | 778,708 t |
+| Saturday | 93,489 | 363 | 85 | 1,220 | 59,500 | $6,240,000 | 82 | 922 | 44 | 731,217 t |
+| Sunday | 103,252 | 436 | 111 | 1,343 | 78,449 | $6,820,000 | 106 | 1,074 | 32 | 777,584 t |
+| Monday | 103,213 | 475 | 123 | 1,344 | 78,906 | $6,835,000 | 103 | 1,029 | 47 | 777,048 t |
+| Tuesday | 93,418 | 434 | 79 | 1,211 | 57,831 | $6,192,500 | 78 | 834 | 44 | 730,653 t |
+
+1,343 to 1,349 departures are de-iced on a day of a full schedule, and
+1,211 and 1,220 on the Tuesday and the Saturday, at 31 airports. The
+de-icing costs $6.19 M to $6.86 M a day. No departure is de-iced a
+second time, and no carrier holds one: the autopilot does not set the
+policy. 78 to 106 arrivals wait for a gate, 834 to 1,074 minutes in all,
+and the longest waits 58 to 60 minutes. 5 arrivals in the 5 days go to a
+remote stand. The mean delay of a departure is 17.8 to 18.2 minutes on a
+full day, where the 14 days have 16.9 to 17.3.
+
+In the 5 days the airports with the most minutes of de-icing are
+Frankfurt with 73,212 for 747 departures, Duesseldorf with 59,855 for
+834, Hamburg with 51,218 for 498, Paris Charles de Gaulle with 40,985
+for 603 and Amsterdam with 29,768 for 484. The desk decided about 207
+legs that a limit stops, and 8 of them for 1 thrust reverser: the snow
+of a drawn system stops a leg of an aircraft with that defect.
+
+The plan gave up on no line. The airports began again 20 times in the 5
+days and did not give up. On each day the airports worked again when
+the day ends change no flight, no defect is missing on the next day, and
+none is closed 2 times. A day took 192 to 991 s to compute. 14 days of a
+date with snow were not flown.
+
+### What each mechanism adds
+
+The same days were flown again with 1 mechanism off at a time. 14 days of
+each were too long for 1 night on a machine with other work. The runs
+have 4 days for the calendar and for the defects, 3 days for the climate
+and for the turn, and 2 for the dispatch desk. A day with the same
+options has the same counts each time that it is flown, and each
+difference is of the mechanism.
+
+| | Days | Flights that fly | Cancelled | Aircraft out of place | Arrivals that wait for a gate | Fuel burned |
+| --- | --- | --- | --- | --- | --- | --- |
+| The baseline | Sunday to Wednesday | 103,340, 103,352, 93,515, 103,288 | 348, 336, 337, 400 | 73, 64, 72, 69 | 65, 60, 40, 69 | 779,124 t, 777,703 t, 731,541 t, 777,311 t |
+| With no calendar | The same 4 | 103,340, 103,352, 103,345, 103,296 | 348, 336, 343, 392 | 73, 64, 79, 74 | 65, 60, 64, 61 | 779,124 t, 777,703 t, 777,683 t, 777,243 t |
+| With no defects | The same 4 | 103,362, 103,376, 93,545, 103,310 | 326, 312, 307, 378 | 67, 57, 65, 58 | 65, 60, 40, 67 | 779,617 t, 778,570 t, 732,287 t, 778,072 t |
+| With a turn of 30 minutes for each aircraft | Sunday to Tuesday | 103,345, 103,361, 93,539 | 343, 327, 313 | 70, 61, 66 | 76, 73, 54 | 779,157 t, 778,004 t, 732,085 t |
+| The days with snow | Friday to Sunday | 103,259, 93,489, 103,252 | 429, 363, 436 | 110, 85, 111 | 100, 82, 106 | 778,708 t, 731,217 t, 777,584 t |
+| With no climate | The same 3 | 103,276, 93,486, 103,283 | 412, 366, 405 | 107, 85, 101 | 65, 53, 67 | 778,909 t, 731,255 t, 777,846 t |
+
+- **The calendar.** The Sunday and the Monday are the same days with it
+  and without it: no flight is off before the first Tuesday. On the
+  Tuesday 9,836 flights are off and 1,050 aircraft have no leg. 9,830
+  fewer flights fly, and they burn 46,142 t less, which is 5.9 %. The
+  fuel line is $55.5 M lower. 6 fewer flights are cancelled, 24 fewer
+  arrivals wait for a gate, and 33 departures are held at the gate for a
+  runway where 104 were. The aircraft find 168 fewer defects, because an
+  aircraft that stands finds none. The day after has 8 more flights
+  cancelled and 5 fewer aircraft out of place than it has with no
+  calendar.
+- **The defects.** 22 to 30 more flights are cancelled on a day, 25 as a
+  mean. They are flights with no aircraft, and 15 to 19 of them are legs
+  that a limit stops. 6 to 11 more aircraft are out of place, and the
+  desk sends 19 to 29 more aircraft empty. The work costs $21.9 M to
+  $22.7 M a day after the first day. The arrivals that wait for a gate
+  differ by 2 at the most, and the mean delay of a departure by 0.12
+  minutes.
+- **The snow of the climate.** On 24 January no drawn system brings
+  snow, and the 14 days have no de-icing. On 22 January the climate
+  brings snow to 40 airports. 1,220 to 1,349 departures are de-iced, for
+  $6.24 M to $6.86 M a day. 29 to 39 more arrivals wait for a gate, and
+  they wait 584 to 680 minutes more: a departure that is de-iced keeps
+  its gate. The mean delay of a departure is 1.1 to 1.4 minutes longer.
+  17 and 31 more flights are cancelled on the Friday and the Sunday, and
+  3 fewer on the Saturday. In the 3 days the desk decides about 5 legs
+  that the limit of 1 thrust reverser stops, and about none with no
+  climate.
+- **The gates of 2 sizes.** The plan has no option that turns them off,
+  and no run was flown without them. The table of the airports has their
+  difference: about 5 fewer arrivals a day wait for a gate.
+- **The dispatch desk.** The Sunday and the Monday with no releases have
+  each count of the baseline, but for the counts of the releases: the
+  desk changes no fate on a day with no closure. It adds the fuel of
+  each flight. The flights of a day burn 0.22 to 0.26 % more than their
+  distances give, and 1.2 % of the burn carries fuel. 53 % of the flights
+  have an alternate that the rules require. The fuel line is 0.03 to
+  0.06 % lower than the line by distance, and the fuel for the next legs
+  saves 0.12 % of it. The releases of a day take 1 to 3 s, and 10 s on
+  the first day.
+- **The least turn of each type.** This is no mechanism of its own, and
+  the 4 older tables do not have it: each of them turns each aircraft in
+  30 minutes. With the turn of the type 5, 9 and 24 more flights are
+  cancelled on the 3 days, and 3 to 6 more aircraft are out of place. 11
+  to 14 fewer arrivals wait for a gate. The Sunday and the Monday with a
+  turn of 30 minutes have 343 and 327 flights cancelled, and 70 and 61
+  aircraft out of place. Those are days 1 and 2 of the table of the
+  defects.
+
+### What the mechanisms did wrong together
+
+Each mechanism had its tests and its 14 days. 3 faults were in no test and
+in no table, because each needs 2 mechanisms. Each is mended, and each has
+a test that failed before.
+
+- **An aircraft with no leg on a day lost its defects.** The calendar
+  and the defects. On a Tuesday and a Saturday 1,050 aircraft have no
+  leg. The plan kept no state for them, and the next day began with each
+  of them clean. On the first Tuesday of the baseline 80 such aircraft
+  have a defect. The stands close the 14 defects that are open, and the
+  list has the 66 that the night before closed, for $527,705. See "An
+  aircraft with no leg on a day stands" under
+  [the defects](#defects-and-the-minimum-equipment-list).
+- **An aircraft that a swap left with no leg lost the defects of its
+  day.** The swaps and the defects. A swap can give each leg of an
+  aircraft to another aircraft that has no leg for it. The plan had no
+  state for an aircraft that no leg named. A defect that it found on the
+  day was gone on the next day, and a defect that the day closed was
+  closed again in the night. 4 days that were flown before the fix lost
+  1 defect of 15,587. The 14 days lose none, and close none 2 times.
+- **The fuel for the next leg followed the line.** The swaps and the
+  dispatch desk. A flight carries fuel for the next leg of its aircraft
+  when that saves money. The desk took the next leg of the line. On a
+  day of the baseline 653 to 1,752 flights are before a leg of their
+  line that another aircraft flies. The desk now follows the aircraft.
+
+These were looked for and are as they must be.
+
+- A flight that is off has no delay, no slot, no wait for a runway or a
+  gate, no de-icing, no work at the gate, no release and no alternate,
+  on each of the 14 days and of the 5 days with snow.
+- A defect with a limit sees the snow of a drawn system. In the 5 days
+  with snow the desk decided about 8 legs that the limit of 1 thrust
+  reverser stops.
+- A release is given when a flight leaves, and the plan changes no leg
+  that has left. A swap after that changes the aircraft of a later leg,
+  and the fuel is with the aircraft.
+
+These are not mended.
+
+- A cancelled flight keeps the minutes that the airports gave it before
+  it was cancelled. On a day of the 14, 8 to 22 cancelled flights have
+  the minutes of a wait for the runway, and 3 at the most have the
+  minutes of work at the gate. On a day with snow 4 at the most have the
+  minutes of a de-icing. No count of the operations centre and no cost
+  has them. The line of the delay that a seat reads for such a flight
+  names them.
+- A spare has no defect, and the desk takes no spare for a leg that a
+  limit of a defect stops.
+- The 1 flight in 150 whose aircraft goes technical after check-in opens
+  has no defect in the list, and its aircraft flies its next leg.
+- The release does not have the defects of the aircraft. A leg of 180
+  minutes or less with 1 air conditioning pack inoperative has the fuel
+  of its normal flight level.
 
 ## The API and the tools
 
