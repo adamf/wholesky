@@ -45,6 +45,58 @@ func TestTheFareLineIsFittedToTheReport(t *testing.T) {
 	}
 }
 
+// The report's fare is the price of a ticket with its taxes. A carrier
+// at the level of the market files base fares that the taxes of a
+// nonstop trip bring to the report's line.
+func TestTheBaseFareAndItsTaxesAreTheReportsLine(t *testing.T) {
+	// 1,000 miles: the line is 153.00 + 77.40 = 230.40 dollars. Less the
+	// 15.40 dollars of 1 segment, 1 security fee and 1 facility charge it
+	// is 215.00, and over 1.075 it is 200.00. 2,500 miles: 346.50 less
+	// 15.40 is 331.10, and over 1.075 it is 308.00.
+	for _, c := range []struct {
+		km   int
+		want float64
+	}{{1609, 200}, {4023, 308}} {
+		if got := NetFare(c.km); math.Abs(got-c.want) > 0.05 {
+			t.Errorf("the line without the taxes at %d km is %.2f, want %.2f", c.km, got, c.want)
+		}
+		if back := NetFare(c.km)*1.075 + 15.40; math.Abs(back-MarketFare(c.km)) > 0.005 {
+			t.Errorf("at %d km the base fare and its taxes are %.2f, and the line is %.2f", c.km, back, MarketFare(c.km))
+		}
+	}
+	m := &world.Manifest{
+		Airports: []world.Airport{usAirport("BNA", 36.1, -86.7), usAirport("DCA", 38.9, -77.0)},
+		Flights:  []world.Flight{{Carrier: "DL", Number: "1202", From: "BNA", To: "DCA", KM: 904}},
+	}
+	tf := FromManifest(m)
+	// Delta at the level of the market: the multiplier takes its own level
+	// out.
+	tf.SetMultiplier("DL", 1/Level("DL"))
+	// 904 km is 561.7 miles. The line is 153.00 + 43.48 = 196.48 dollars,
+	// and without the taxes (196.48 - 15.40) / 1.075 = 168.44. The lowest
+	// regular fare is 168.44 / 1.258 = 133.89, filed as 133 dollars. Full
+	// fare is 3.6 times 133.89 = 482.02, filed as 482 dollars.
+	if v := LowestFare(tf, "DL", "BNA", "DCA"); v != 13300 {
+		t.Errorf("the lowest regular fare is %d cents, want 13300", v)
+	}
+	// The mean fare of the travellers is 1.258 times the lowest: 133 times
+	// 1.258 is 167.31, with the excise 179.86, and with 15.40 it is
+	// 195.26. The line is 196.48, and the dollar that the filing drops is
+	// up to 1.36 of it.
+	if all := 133*MixRatio()*1.075 + 15.40; all > MarketFare(904) || all < MarketFare(904)-1.36 {
+		t.Errorf("the mean fare with its taxes is %.2f, and the line is %.2f", all, MarketFare(904))
+	}
+	dep := time.Date(2025, 11, 26, 8, 0, 0, 0, time.UTC)
+	q, err := fare.Price(tf, fare.Request{Segments: []fare.Segment{{Carrier: "DL", Origin: "BNA", Destination: "DCA", Class: "Y", Depart: dep}}, Passengers: []fare.PaxType{fare.Adult}, Purchased: dep.Add(-time.Hour)})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// 482.00 dollars, 36.15 of excise, and 5.30, 5.60 and 4.50: 533.55.
+	if q.Base.Amount != 48200 || q.Taxes.Amount != 3615+1540 || q.Total.Amount != 53355 {
+		t.Errorf("full fare %d, taxes %d, total %d; want 48200, 5155 and 53355", q.Base.Amount, q.Taxes.Amount, q.Total.Amount)
+	}
+}
+
 func TestLadderPricesFromDistanceAndCloses(t *testing.T) {
 	m := &world.Manifest{
 		Airports: []world.Airport{usAirport("BNA", 36.1, -86.7), usAirport("DCA", 38.9, -77.0), usAirport("SFO", 37.6, -122.4), usAirport("SEA", 47.4, -122.3)},
@@ -55,10 +107,11 @@ func TestLadderPricesFromDistanceAndCloses(t *testing.T) {
 	if len(fares) != len(ladder) || fares[4].Class != "Y" || fares[4].Basis != "YOW" {
 		t.Fatalf("ladder: %+v", fares)
 	}
-	// 562 miles: the market averages 196 dollars. A low-cost carrier's
-	// lowest regular fare is about 120 and its full fare 3.6 times that.
+	// 562 miles: the market averages 196 dollars with the taxes and 168
+	// without. A low-cost carrier's lowest regular fare is about 107 and
+	// its full fare 3.6 times that.
 	y, v := fares[4].OneWay.Amount, fares[11].OneWay.Amount
-	if fares[11].Class != "V" || v < 10800 || v > 13800 || y < 3*v || y > 4*v {
+	if fares[11].Class != "V" || v < 9600 || v > 11800 || y < 3*v || y > 4*v {
 		t.Errorf("lowest regular fare %d, full fare %d", v, y)
 	}
 	for i := 1; i < len(fares); i++ {

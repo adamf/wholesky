@@ -23,16 +23,35 @@ import (
 
 // measured is what a filled world sold.
 type measured struct {
-	plan         Plan
-	seats, sold  int
-	records      int
-	class        map[string]int // passengers by class
-	brand        map[string]int // and by brand
-	channel      map[string]int
-	repriced     int
-	fare, market float64                        // per passenger-leg: fare paid, the report's average for the leg's length
-	byModel      map[equipment.Model][3]float64 // fare, market, passengers
-	byCarrier    map[string][2]float64          // fare, passengers
+	plan        Plan
+	seats, sold int
+	records     int
+	class       map[string]int // passengers by class
+	brand       map[string]int // and by brand
+	channel     map[string]int
+	repriced    int
+	// fare is what the travellers paid with the taxes, and market is the
+	// report's average for the length of each trip. base is what the
+	// carriers keep of it: the base fares and the carriers' own surcharges.
+	fare, market, base float64
+	byModel            map[equipment.Model][3]float64 // fare, market, passengers
+	byCarrier          map[string][2]float64          // base fare, passengers
+	byBand             [len(bands)][2]float64         // fare, market
+}
+
+// bands are the distances of a trip, in miles, that part the fares that
+// are held against the report's line: a trip is in the first band whose
+// limit is over its miles.
+var bands = [...]int{500, 1000, 1500, 2500, 1 << 30}
+
+// bandOf is the band of a trip of a length.
+func bandOf(miles int) int {
+	for i, limit := range bands {
+		if miles < limit {
+			return i
+		}
+	}
+	return len(bands) - 1
 }
 
 func measure(t *testing.T, m *world.Manifest, tf *tariff.Synthetic, opts Options) measured {
@@ -61,16 +80,25 @@ func measure(t *testing.T, m *world.Manifest, tf *tariff.Synthetic, opts Options
 			// The report's average is for the trip from origin to
 			// destination, one way, whatever the route.
 			first, last := r.Segments[0], r.Segments[len(r.Segments)-1]
-			paid := float64(r.Pricing.Base+r.Pricing.CarrierFees) / 100
-			want := tariff.MarketFare(tf.Distance(first.Board, last.Off)) * pax
+			// The report's fare is the price of the ticket with the taxes
+			// and the fees of the government and the airports. The carrier
+			// keeps the base fare and its own surcharges.
+			paid := float64(r.Pricing.Total) / 100
+			kept := float64(r.Pricing.Base+r.Pricing.CarrierFees) / 100
+			km := tf.Distance(first.Board, last.Off)
+			want := tariff.MarketFare(km) * pax
 			out.fare += paid
 			out.market += want
+			out.base += kept
 			b := out.byModel[equipment.ModelOf(first.Carrier)]
 			b[0], b[1], b[2] = b[0]+paid, b[1]+want, b[2]+pax
 			out.byModel[equipment.ModelOf(first.Carrier)] = b
 			c := out.byCarrier[first.Carrier]
-			c[0], c[1] = c[0]+paid, c[1]+pax
+			c[0], c[1] = c[0]+kept, c[1]+pax
 			out.byCarrier[first.Carrier] = c
+			band := bandOf(int(float64(km) / 1.609344))
+			out.byBand[band][0] += paid
+			out.byBand[band][1] += want
 		}
 		return nil
 	}
@@ -101,8 +129,9 @@ func usWorld(t *testing.T) *world.Manifest {
 }
 
 // The filled day against the record. The Consumer Airfare Report's line
-// says what travellers paid in a market of a length; a world filled to a
-// load factor must carry that load, at that fare on average, with the
+// says what travellers paid in a market of a length, with the taxes; a
+// world filled to a load factor must carry that load, at that price on
+// average and in each band of distance, with the
 // ultra-low-cost carriers at about three quarters of it (the report's
 // lowest-fare carrier averages 0.749 of its market). Every fare a
 // traveller chose must be one the pricing sells them. This test is what
@@ -238,7 +267,25 @@ func TestFillSellsTheReportsFares(t *testing.T) {
 		t.Errorf("%d travellers chose a fare the pricing would not sell them", got.repriced)
 	}
 	level := got.fare / got.market
-	t.Logf("fare paid over the report's line: %.3f", level)
+	t.Logf("fare paid with the taxes over the report's line: %.3f; the carriers keep %.3f of what the travellers paid", level, got.base/got.fare)
+	// The taxes of a trip are a share of the fare and a sum for each
+	// flight, so they are a larger part of a short trip. A level that is
+	// right as 1 sum can be high on the short trips and low on the long
+	// ones. Each band of distance is held too, within a tenth. The world's
+	// own mix of travellers and carriers moves a band by up to 0.09: the
+	// shortest trips pay most over the line. With the base fares on the
+	// report's line and the taxes on top, the bands were at 1.08 to 1.25.
+	for i, b := range got.byBand {
+		at := b[0] / math.Max(b[1], 1)
+		name := fmt.Sprintf("under %d miles", bands[i])
+		if i == len(bands)-1 {
+			name = fmt.Sprintf("of %d miles or more", bands[i-1])
+		}
+		t.Logf("  trips %s: %.3f of the line, %.3f of what the travellers paid", name, at, b[0]/got.fare)
+		if b[1] > 0 && (at < 0.90 || at > 1.10) {
+			t.Errorf("travellers on trips %s paid %.3f of the report's fare", name, at)
+		}
+	}
 	// The seats by brand, of the carriers that have a ladder, and the
 	// records' own count of them.
 	inBrand := 0

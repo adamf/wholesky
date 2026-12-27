@@ -8,9 +8,13 @@
 // 153 dollars plus 7.74 cents a mile, weighted by passengers, and the
 // carrier with the lowest fare in a market averaged 75 per cent of the
 // market's fare (internal/refdata holds the report; a test fits the line
-// again). A market's fares here are set so that what travellers pay on
-// average comes out near that line, scaled by region and by the kind of
-// carrier.
+// again). The report's fare is the price of the ticket: it has the taxes
+// and the fees of the government and the airports in it. A carrier files
+// a base fare, and the taxes are collected on top. A market's base fares
+// here are set so that what travellers pay with the taxes comes out near
+// that line, scaled by region and by the kind of carrier. Until 27
+// December 2026 the base fares were on the line themselves, and a
+// traveller paid the line and the taxes.
 //
 // The structure is the industry's. Each market has a ladder of booking
 // classes, each with a fare basis, an amount and rules, and the ratios
@@ -75,13 +79,41 @@ const mixRatio = 1.258
 func MixRatio() float64 { return mixRatio }
 
 // MarketFare is the average one-way fare the report's line gives for a
-// market of a length, in dollars.
+// market of a length, in dollars. It is the price of the ticket, with
+// the taxes.
 func MarketFare(km int) float64 { return FareBase + FarePerMile*float64(km)/kmPerMile }
+
+// The taxes of a ticket within the United States in 2026, as TaxesFor
+// collects them: the excise as a share of the base fare, and in cents
+// the tax of a flight segment, the security fee of a trip in 1 direction
+// and the facility charge of an airport of departure.
+const (
+	exciseShare    = 0.075
+	segmentTax     = 530
+	securityFee    = 560
+	facilityCharge = 450
+	// nonstopTaxes is what a nonstop trip pays beside the excise, in
+	// dollars: 1 segment, 1 security fee and 1 facility charge.
+	nonstopTaxes = (segmentTax + securityFee + facilityCharge) / 100.0
+)
+
+// NetFare is the report's line without the taxes, in dollars: the base
+// fare that the taxes of a nonstop trip within the United States bring
+// to MarketFare. A market of 1,000 miles has a line of 230.40 dollars.
+// Less 15.40 dollars that is 215.00, and over 1.075 it is 200.00.
+//
+// The base fares of each market are filed from this line. The taxes of
+// a trip over 2 flights are 9.80 dollars more, and no market has a line
+// of its own for them: the report has 1 fare for a market whatever the
+// route.
+func NetFare(km int) float64 { return (MarketFare(km) - nonstopTaxes) / (1 + exciseShare) }
 
 // regionFare scales the US line to another part of the world. Fares
 // within Europe and within Asia are lower for the distance, because
 // low-cost carriers hold more of those markets and sectors are short.
 // Estimates: no other country publishes what the United States does.
+// The factor scales the line without the taxes. The world collects no
+// tax in most other countries, so a traveller there pays the base fare.
 var regionFare = map[string]float64{
 	refdata.NorthAmerica: 1.00,
 	refdata.Europe:       0.60,
@@ -523,7 +555,7 @@ func (t *Synthetic) BaseFare(origin, destination string, km int) int64 {
 	t.mu.RLock()
 	f, _, _ := t.regionOf(strings.ToUpper(origin), strings.ToUpper(destination))
 	t.mu.RUnlock()
-	return int64(MarketFare(km)*f/mixRatio) * 100
+	return int64(NetFare(km)*f/mixRatio) * 100
 }
 
 // Distance is the great-circle kilometres between two airports the
@@ -703,7 +735,7 @@ func (t *Synthetic) fares(carrier, origin, destination string, branded bool) []f
 		brands = t.ladders[carrier]
 	}
 	t.mu.RUnlock()
-	lowest := MarketFare(km) * region * carrierFare(carrier) / mixRatio * level * t.EffectiveMultiplier(carrier, origin, destination)
+	lowest := NetFare(km) * region * carrierFare(carrier) / mixRatio * level * t.EffectiveMultiplier(carrier, origin, destination)
 	full := lowest * fullOverLowest
 	network := equipment.ModelOf(carrier) == equipment.Network
 	web := t.WebOnly != nil && t.WebOnly(carrier)
@@ -761,10 +793,10 @@ func (t *Synthetic) fares(carrier, origin, destination string, branded bool) []f
 // 2026. TaxesOn is asked instead when the itinerary is known.
 func (t *Synthetic) TaxesFor(carrier string) []fare.Tax {
 	return []fare.Tax{
-		{Code: "US", Kind: fare.PercentOfBase, Percent: 7.5},
-		{Code: "ZP", Kind: fare.PerSegment, Amount: usd(530)},
-		{Code: "AY", Kind: fare.PerTicket, Amount: usd(560)},
-		{Code: "XF", Kind: fare.PerEnplanement, Amount: usd(450), Airports: t.airports},
+		{Code: "US", Kind: fare.PercentOfBase, Percent: exciseShare * 100},
+		{Code: "ZP", Kind: fare.PerSegment, Amount: usd(segmentTax)},
+		{Code: "AY", Kind: fare.PerTicket, Amount: usd(securityFee)},
+		{Code: "XF", Kind: fare.PerEnplanement, Amount: usd(facilityCharge), Airports: t.airports},
 	}
 }
 
