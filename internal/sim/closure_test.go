@@ -276,3 +276,15 @@ func TestAnAirportThatIsClosedFromTheGlobe(t *testing.T) {
 		t.Errorf("on the new day the alternate of BA0098 is %s at %d km, want XAA at 500", alt, km)
 	}
 }
+
+// The line of the tape for a flight that lands at its own airport after
+// all. On a live world of 27 December 2026 a flight that had not come to
+// its airport when it opened had "after a hold of 0 minutes in the air".
+func TestTheTapeOfAFlightThatLandsAfterAll(t *testing.T) {
+	if got, want := landsAfterAllText("LH176 CDG-MUC", "MUC", 4), "LH176 CDG-MUC lands at MUC after all, after a hold of 4 minutes in the air: the airport is open again"; got != want {
+		t.Errorf("a flight that held 4 minutes: %q, want %q", got, want)
+	}
+	if got, want := landsAfterAllText("LH222 NCE-MUC", "MUC", 0), "LH222 NCE-MUC lands at MUC after all: the airport is open again"; got != want {
+		t.Errorf("a flight that had not come to its airport: %q, want %q", got, want)
+	}
+}

@@ -4201,10 +4201,20 @@ func (s *Sim) landsAfterAll(iata string) {
 		// A later closure of the airport is a new thing to tell of.
 		s.nightTold.Delete(dayplan.Key(f))
 		if hold := s.fate.Of(f).AirHold; s.Airline != nil {
-			s.Airline.Emit(f.Carrier, "incident", fmt.Sprintf("%s lands at %s after all, after a hold of %d minutes in the air: the airport is open again", flightName(f), iata, hold),
+			s.Airline.Emit(f.Carrier, "incident", landsAfterAllText(flightName(f), iata, hold),
 				map[string]any{"flight": f.Carrier + f.Number, "board": f.From, "air_hold": hold})
 		}
 	}
+}
+
+// landsAfterAllText is the line of a carrier's tape for a flight that the
+// plan had at its alternate and that lands at its own airport after all.
+// A flight that had not come to the airport when it opened has no hold.
+func landsAfterAllText(flight, iata string, hold int) string {
+	if hold <= 0 {
+		return fmt.Sprintf("%s lands at %s after all: the airport is open again", flight, iata)
+	}
+	return fmt.Sprintf("%s lands at %s after all, after a hold of %d minutes in the air: the airport is open again", flight, iata, hold)
 }
 
 // leftItsHold says a flight has left its hold for its alternate by a
