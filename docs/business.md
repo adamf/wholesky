@@ -59,9 +59,11 @@ A carrier's prices follow what it pays for fuel: see
 2026 the only such price was a surcharge of a network carrier on its
 international flights of 1,500 km or more: $17 or $40 a flight for each
 $10 a barrel over $2.00 a gallon. On a flight of 8,000 km at $3.47 a
-gallon that was $247. The fuel part of that flight is $121 on a Boeing
-777-300ER of 360 seats, which is the fuel of 1 passenger. It is in each
-fare of the flight, and a traveller of the advance sales sees it.
+gallon that was $247. The fuel part of that flight is $141 on a Boeing
+777-300ER with the 304 seats of a network carrier, which is the fuel of
+1 passenger. With the 360 seats of before the cabins it was $121. It is
+in each fare of the flight, and a traveller of the advance sales sees
+it.
 
 ## Aircraft
 

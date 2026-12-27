@@ -88,7 +88,8 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   on a flight of 8,000 km: revenue that no traveller had held against
   what the traveller will pay. Found on 27 December 2026. The surcharge
   is gone. The fuel part of the flight is in its fares, where the
-  traveller sees it: $121 on that flight with a Boeing 777-300ER.
+  traveller sees it: $141 on that flight with a Boeing 777-300ER of 304
+  seats, and $121 with the 360 seats of before the cabins.
 - **The day's books closed on the next day.** The simulator sees
   midnight on the first tick after it. The close then scored each
   carrier at 00:01, when no flight of the day had flown. Each day went
