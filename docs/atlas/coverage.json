@@ -1,5 +1,5 @@
 {
-  "about": "The systems that a full airline runs, and what the world has of each. 'status' is full, part or none, as the document of 'src' says it. 'pending' is the status that a branch gives the system when it is merged, with what the branch adds. To change plate 10, change a row.",
+  "about": "The systems that a full airline runs, and what the world has of each. 'status' is full, part or none, as the document of 'src' says it. 'pending' is the status that a branch gives the system when it is merged, with what the branch adds. To change plate 11, change a row.",
   "groups": [
     {"id": "core", "name": "The core"},
     {"id": "wire", "name": "Large systems on the wire"},

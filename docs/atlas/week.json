@@ -1,0 +1,65 @@
+{
+  "about": "A week of money, for the plate of the bridge: the 3 tables of docs/business.md, 'A week of money', and its table of the weeks. Each cell is the operating margin of a day in per cent and the share of the seats that are full at the door. 'travellers' is the travellers of the date as a share of those of an ordinary day, and 'fuel' is dollars for a gallon. The week of seed 0 has no days in the document.",
+  "src": "docs/business.md#a-week-of-money",
+  "measure": "The test world of the United States with 4 of its 12 carriers. Each day is sold to 0.82 after the booking windows of 21 days, and is flown in a process of its own, on 27 December 2026.",
+  "carriers": [
+    {"key": "ua", "name": "United", "kind": "a network carrier", "report": 8.0, "report_load": 0.822, "year": 6.9},
+    {"key": "wn", "name": "Southwest", "kind": "a hybrid carrier", "report": 1.5, "year": 20.0},
+    {"key": "nk", "name": "Spirit", "kind": "an ultra-low-cost carrier", "report": null, "year": 10.8},
+    {"key": "f9", "name": "Frontier", "kind": "an ultra-low-cost carrier", "report": null, "year": 12.2}
+  ],
+  "weeks": [
+    {
+      "key": "jul25",
+      "name": "July 2025",
+      "dates": "14 to 20 July 2025",
+      "fuel": "$2.21 to $2.29",
+      "price": "the recorded price",
+      "days": [
+        {"day": "Monday", "travellers": 1.143, "fuel": 2.21, "ua": [16.4, 0.824], "wn": [28.7, 0.822], "nk": [25.0, 0.905], "f9": [25.6, 0.921]},
+        {"day": "Tuesday", "travellers": 0.935, "fuel": 2.23, "ua": [3.0, 0.758], "wn": [15.9, 0.782], "nk": [0.5, 0.817], "f9": [3.3, 0.828]},
+        {"day": "Wednesday", "travellers": 0.987, "fuel": 2.22, "ua": [7.5, 0.77], "wn": [20.9, 0.799], "nk": [7.1, 0.853], "f9": [8.3, 0.857]},
+        {"day": "Thursday", "travellers": 1.154, "fuel": 2.29, "ua": [17.0, 0.835], "wn": [28.9, 0.827], "nk": [25.8, 0.912], "f9": [25.4, 0.918]},
+        {"day": "Friday", "travellers": 1.19, "fuel": 2.28, "ua": [14.8, 0.834], "wn": [27.2, 0.828], "nk": [25.4, 0.924], "f9": [25.0, 0.933]},
+        {"day": "Saturday", "travellers": 1.062, "fuel": 2.28, "ua": [-4.7, 0.787], "wn": [10.5, 0.815], "nk": [1.3, 0.905], "f9": [4.4, 0.909]},
+        {"day": "Sunday", "travellers": 1.266, "fuel": 2.28, "ua": [9.6, 0.828], "wn": [23.9, 0.83], "nk": [24.9, 0.935], "f9": [24.5, 0.948]}
+      ],
+      "week": {"ua": [9.9, 0.806], "wn": [23.1, 0.815], "nk": [17.4, 0.894], "f9": [18.1, 0.903]}
+    },
+    {
+      "key": "jan26",
+      "name": "January 2026",
+      "dates": "26 January to 1 February 2026",
+      "fuel": "$2.06 to $2.28",
+      "price": "the recorded price",
+      "days": [
+        {"day": "Monday", "travellers": 0.911, "fuel": 2.06, "ua": [12.7, 0.765], "wn": [23.7, 0.776], "nk": [9.7, 0.797], "f9": [11.7, 0.799]},
+        {"day": "Tuesday", "travellers": 0.754, "fuel": 2.14, "ua": [-4.3, 0.655], "wn": [7.9, 0.681], "nk": [-14.6, 0.677], "f9": [-12.6, 0.677]},
+        {"day": "Wednesday", "travellers": 0.789, "fuel": 2.19, "ua": [0.1, 0.667], "wn": [13.8, 0.701], "nk": [-6.2, 0.711], "f9": [-4.0, 0.716]},
+        {"day": "Thursday", "travellers": 0.918, "fuel": 2.25, "ua": [12.7, 0.77], "wn": [23.7, 0.779], "nk": [9.5, 0.804], "f9": [12.6, 0.809]},
+        {"day": "Friday", "travellers": 0.922, "fuel": 2.28, "ua": [8.5, 0.763], "wn": [20.4, 0.776], "nk": [7.6, 0.817], "f9": [10.3, 0.822]},
+        {"day": "Saturday", "travellers": 0.763, "fuel": 2.28, "ua": [-27.7, 0.628], "wn": [-10.7, 0.671], "nk": [-30.7, 0.712], "f9": [-26.4, 0.715]},
+        {"day": "Sunday", "travellers": 0.973, "fuel": 2.28, "ua": [1.2, 0.763], "wn": [15.4, 0.784], "nk": [5.7, 0.867], "f9": [7.7, 0.871]}
+      ],
+      "week": {"ua": [2.3, 0.718], "wn": [15.2, 0.741], "nk": [-0.5, 0.771], "f9": [2.2, 0.775]}
+    },
+    {
+      "key": "jan27",
+      "name": "January 2027",
+      "dates": "25 to 31 January 2027",
+      "fuel": "$3.32 to $3.56",
+      "price": "a world of seed 1",
+      "days": [
+        {"day": "Monday", "travellers": 0.911, "fuel": 3.32, "ua": [4.0, 0.765], "wn": [15.3, 0.776], "nk": [-4.0, 0.797], "f9": [-1.4, 0.799]},
+        {"day": "Tuesday", "travellers": 0.754, "fuel": 3.33, "ua": [-14.4, 0.655], "wn": [-1.9, 0.681], "nk": [-31.5, 0.677], "f9": [-28.8, 0.677]},
+        {"day": "Wednesday", "travellers": 0.789, "fuel": 3.35, "ua": [-9.7, 0.667], "wn": [4.3, 0.701], "nk": [-22.3, 0.711], "f9": [-19.5, 0.716]},
+        {"day": "Thursday", "travellers": 0.918, "fuel": 3.38, "ua": [4.1, 0.77], "wn": [15.4, 0.779], "nk": [-4.2, 0.804], "f9": [-0.2, 0.809]},
+        {"day": "Friday", "travellers": 0.922, "fuel": 3.56, "ua": [-0.6, 0.763], "wn": [11.7, 0.776], "nk": [-6.4, 0.817], "f9": [-3.0, 0.822]},
+        {"day": "Saturday", "travellers": 0.763, "fuel": 3.56, "ua": [-40.5, 0.628], "wn": [-22.9, 0.671], "nk": [-50.7, 0.712], "f9": [-45.3, 0.715]},
+        {"day": "Sunday", "travellers": 0.923, "fuel": 3.56, "ua": [-12.5, 0.736], "wn": [2.1, 0.76], "nk": [-13.6, 0.833], "f9": [-9.5, 0.841]}
+      ],
+      "week": {"ua": [-7.9, 0.714], "wn": [5.4, 0.737], "nk": [-16.5, 0.766], "f9": [-12.8, 0.771]}
+    }
+  ],
+  "seed0": {"name": "January 2027, a world of seed 0", "dates": "25 to 31 January 2027", "fuel": "$3.93 to $4.08", "week": {"ua": -11.2, "wn": 2.2, "nk": -21.7, "f9": -17.8}}
+}

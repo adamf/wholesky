@@ -1,0 +1,36 @@
+{
+  "about": "The share of the cost table that a carrier has, by the region of its hub and its kind, for the plate of the bridge: docs/business.md, 'Carriers outside the United States', and regionCost in internal/sim/overheads.go. 'basis' is table, report or estimate. An estimate is the share of the region's fares. 'reports' has each carrier whose report gave a share. 'day' is the measured day of 4 carriers of Europe: the margin in per cent with the table of the United States, which is worked out, and with the share of Europe, which is the flown day.",
+  "src": "docs/business.md#carriers-outside-the-united-states",
+  "kinds": [
+    {"key": "network", "name": "A network carrier", "table": 14.18},
+    {"key": "hybrid", "name": "A hybrid carrier", "table": 10.38},
+    {"key": "ulcc", "name": "An ultra-low-cost carrier", "table": 6.78}
+  ],
+  "regions": [
+    {"name": "North America", "network": [1.0, "table"], "hybrid": [1.0, "table"], "ulcc": [1.0, "table"]},
+    {"name": "Europe", "network": [0.97, "report"], "hybrid": [0.76, "report"], "ulcc": [0.61, "report"]},
+    {"name": "Latin America", "network": [0.47, "report"], "hybrid": [0.57, "report"], "ulcc": [0.7, "estimate"]},
+    {"name": "Africa", "network": [0.9, "estimate"], "hybrid": [0.9, "estimate"], "ulcc": [0.9, "estimate"]},
+    {"name": "Oceania", "network": [0.8, "estimate"], "hybrid": [0.8, "estimate"], "ulcc": [0.8, "estimate"]},
+    {"name": "The Middle East", "network": [0.75, "estimate"], "hybrid": [0.75, "estimate"], "ulcc": [0.75, "estimate"]},
+    {"name": "Asia", "network": [0.55, "estimate"], "hybrid": [0.55, "estimate"], "ulcc": [0.55, "estimate"]}
+  ],
+  "reports": [
+    {"carrier": "Lufthansa Group, passenger airlines", "region": "Europe", "kind": "network", "haul": 1297, "haul_is": "a passenger's trip", "cost": 12.77, "at_table_haul": 13.55, "share": 0.955},
+    {"carrier": "Air France-KLM", "region": "Europe", "kind": "network", "haul": 1773, "haul_is": "a passenger's trip", "cost": 11.27, "at_table_haul": 13.98, "share": 0.986},
+    {"carrier": "easyJet", "region": "Europe", "kind": "hybrid", "haul": 803, "haul_is": "a sector", "cost": 9.47, "at_table_haul": 7.9, "share": 0.76},
+    {"carrier": "Ryanair", "region": "Europe", "kind": "ulcc", "haul": 790, "haul_is": "a sector", "cost": 5.0, "at_table_haul": 4.14, "share": 0.61},
+    {"carrier": "Copa", "region": "Latin America", "kind": "network", "haul": 1242, "haul_is": "a sector", "cost": 5.8, "at_table_haul": 6.02, "share": 0.42},
+    {"carrier": "LATAM", "region": "Latin America", "kind": "network", "haul": 1025, "haul_is": "a passenger's trip", "cost": 7.89, "at_table_haul": 7.44, "share": 0.52},
+    {"carrier": "Azul", "region": "Latin America", "kind": "hybrid", "haul": 800, "haul_is": "a sector", "cost": 7.08, "at_table_haul": 5.9, "share": 0.57}
+  ],
+  "day": {
+    "about": "Lufthansa, Air France, easyJet and Transavia France of a European world of 12 carriers: 2,157 flights, sold to 0.85, on 26 January 2027. The world has seed 1, and its reference price of fuel is $3.33 a gallon.",
+    "carriers": [
+      {"name": "Lufthansa", "kind": "network", "flights": 250, "haul": 588, "full": 0.821, "before": -18.8, "after": -16.1},
+      {"name": "Air France", "kind": "network", "flights": 256, "haul": 418, "full": 0.83, "before": -17.4, "after": -14.6},
+      {"name": "easyJet", "kind": "hybrid", "flights": 1256, "haul": 746, "full": 0.865, "before": -28.5, "after": -6.3},
+      {"name": "Transavia France", "kind": "hybrid", "flights": 395, "haul": 1295, "full": 0.868, "before": -52.6, "after": -27.1}
+    ]
+  }
+}

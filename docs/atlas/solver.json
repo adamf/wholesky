@@ -1,5 +1,5 @@
 {
-  "about": "5 measured days of the desk that solves the day, for plate 6: the table 'The plan carried out' of docs/noc.md, 'The days that break'. Each pair is the day with the desks as they were, and the day with the plan of the solver carried out. The days are of the code before the desk held the solver's day against the plan of the day. 'guard' is what the desk of today does with auto=on: 'lines' mends line by line, and 'take' carries the plan out. The passengers are a fill of the measure, and the world file has no bookings.",
+  "about": "5 measured days of the desk that solves the day, for plate 7: the table 'The plan carried out' of docs/noc.md, 'The days that break'. Each pair is the day with the desks as they were, and the day with the plan of the solver carried out. The days are of the code before the desk held the solver's day against the plan of the day. 'guard' is what the desk of today does with auto=on: 'lines' mends line by line, and 'take' carries the plan out. The passengers are a fill of the measure, and the world file has no bookings.",
   "src": "docs/noc.md#the-days-that-break",
   "measures": [
     {"key": "cancelled", "name": "Flights cancelled"},

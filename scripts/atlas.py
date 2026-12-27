@@ -57,7 +57,7 @@ CODE = re.compile(r"\b([A-Z][A-Z0-9]{1,}(?:-[A-Z0-9]+)?)\b")
 
 def caps(s, tag="span"):
     """Escape s and set each code of 2 capitals or more in small capitals."""
-    return CODE.sub(lambda m: '<%s class="sc">%s</%s>' % (tag, m.group(1), tag), esc(s))
+    return CODE.sub(lambda m: '<%s class="sc">%s</%s>' % (tag, m.group(1), tag), esc(s)).replace(" %", "\u00a0%")
 
 
 def href(ref):
@@ -68,8 +68,14 @@ def href(ref):
     return BLOB + ref
 
 
+PLATE_NO = {}  # the number of each plate of the page, by its id
+PLATE = re.compile(r"\{([Pp])late ([a-z0-9-]+)\}")
+
+
 def prose(s):
-    """A paragraph of the data: [words](path#anchor) is a link, `x` is code."""
+    """A paragraph of the data: [words](path#anchor) is a link, `x` is code,
+    and {plate id} is the number of that plate."""
+    s = PLATE.sub(lambda m: "%slate\u00a0%d" % (m.group(1), PLATE_NO[m.group(2)]), s)
     out, pos = [], 0
     for m in re.finditer(r"\[([^\]]+)\]\(([^)]+)\)|`([^`]+)`", s):
         out.append(caps(s[pos:m.start()]))
@@ -982,7 +988,7 @@ def fig_money(D):
 FIGS["money"] = fig_money
 
 
-# ---------------------------------------------------------------- plate 6
+# ---------------------------------------------------------------- plate 7
 
 def share_bars(b):
     """Bars of 100 parties: money back, another flight, accept."""
@@ -1045,7 +1051,7 @@ def fig_irregular(D):
 FIGS["irregular"] = fig_irregular
 
 
-# ---------------------------------------------------------------- plate 7
+# ---------------------------------------------------------------- plate 8
 
 def spark(vals, w=96, h=24, zero=False, cls="l"):
     """A sparkline of vals, with its lowest and its highest value marked."""
@@ -1054,35 +1060,51 @@ def spark(vals, w=96, h=24, zero=False, cls="l"):
     pts = [(3 + i * (w - 6) / float(len(vals) - 1), h - 3 - (v - lo) * (h - 6) / span) for i, v in enumerate(vals)]
     d = "M" + " L".join("%s %s" % (num(x), num(y)) for x, y in pts)
     i_hi, i_lo = vals.index(max(vals)), vals.index(min(vals))
+    said = lambda v: commas(v) if float(v).is_integer() else num(v)
     return ('<svg class="mk" viewBox="0 0 %d %d" style="width:%dpx;height:%dpx" role="img" aria-label="from %s to %s">'
             '<path d="%s" class="%s"/><circle cx="%s" cy="%s" r="1.9" class="da"/><circle cx="%s" cy="%s" r="1.9" class="dg"/></svg>') % (
-        w, h, w, h, commas(min(vals)), commas(max(vals)), d, cls, num(pts[i_hi][0]), num(pts[i_hi][1]), num(pts[i_lo][0]), num(pts[i_lo][1]))
+        w, h, w, h, said(min(vals)), said(max(vals)), d, cls, num(pts[i_hi][0]), num(pts[i_hi][1]), num(pts[i_lo][0]), num(pts[i_lo][1]))
 
 
 def days_table(C):
-    """A table of days with a sparkline at the head of each column."""
+    """A table of days with a sparkline at the head of each column. A day
+    that has "off" is a day on which fewer flights fly. "more" is other
+    days under the first ones: a day of them can have fewer columns."""
     REFS.append(C["src"])
     cols, days = C["columns"], C["days"]
     dense = len(cols) > 9
+
+    def cell(v, c):
+        if v is None:
+            return ""
+        return ("%%.%df" % c["dec"]) % v if c.get("dec") else commas(v)
+
+    def row(d):
+        return '<tr%s><td>%s</td>%s</tr>' % (' class="off"' if d.get("off") else "", d["day"],
+                                           "".join('<td class="r">%s</td>' % cell(d.get(c["key"]), c) for c in cols))
+
     out = ['<table class="list cal%s">' % (" dense" if dense else ""), "<thead>", "<tr><th></th>" + "".join('<th class="r">%s</th>' % caps(c["name"]) for c in cols) + "</tr>",
-           '<tr class="sp"><th>14 days</th>' + "".join('<th class="r">%s</th>' % spark([d[c["key"]] for d in days], 62 if dense else 96) for c in cols) + "</tr>",
+           '<tr class="sp"><th>%s</th>' % caps(C.get("head", "14 days")) + "".join('<th class="r">%s</th>' % spark([d[c["key"]] for d in days], 62 if dense else 96) for c in cols) + "</tr>",
            "</thead>", "<tbody>"]
     for i, d in enumerate(days):
-        off = "fly" in d and d["fly"] < days[0]["fly"]
-        out.append('<tr%s><td>%s</td>%s</tr>' % (' class="off"' if off else "", d["day"],
-                   "".join('<td class="r">%s</td>' % commas(d[c["key"]]) for c in cols)))
+        out.append(row(d))
         if i == 6:
             out[-1] = out[-1].replace("<tr", '<tr data-w="1"', 1)
     lo = {c["key"]: min(d[c["key"]] for d in days) for c in cols}
     hi = {c["key"]: max(d[c["key"]] for d in days) for c in cols}
     out.append('<tr class="rng"><td>lowest to highest</td>%s</tr>' % "".join(
-        '<td class="r">%s to %s</td>' % (commas(lo[c["key"]]), commas(hi[c["key"]])) for c in cols))
+        '<td class="r">%s to %s</td>' % (cell(lo[c["key"]], c), cell(hi[c["key"]], c)) for c in cols))
+    more = C.get("more")
+    if more:
+        REFS.append(more["src"])
+        out.append('<tr class="sub"><td colspan="%d">%s</td></tr>' % (len(cols) + 1, caps(more["title"])))
+        out.extend(row(d) for d in more["days"])
     out += ["</tbody>", "</table>"]
     return "\n".join(out)
 
 
-FIGS["calendar"] = lambda D: days_table(D["calendar"])
-FIGS["defects14"] = lambda D: days_table(D["defects"])
+FIGS["baseline"] = lambda D: days_table(D["baseline"]["flights"])
+FIGS["baseline_defects"] = lambda D: days_table(D["baseline"]["defects"])
 
 
 def fig_delays(D):
@@ -1140,7 +1162,7 @@ def fig_delays(D):
 FIGS["delays"] = fig_delays
 
 
-# ---------------------------------------------------------------- plate 8
+# ---------------------------------------------------------------- plate 9
 
 def fig_window(D):
     R = D["rm"]
@@ -1280,7 +1302,7 @@ def fig_rm(D):
 FIGS["rm"] = fig_rm
 
 
-# ---------------------------------------------------------------- plate 9
+# ---------------------------------------------------------------- plate 10
 
 def dots(n, cls="d", shape="dot"):
     """A row of n marks, to count by eye."""
@@ -1331,7 +1353,7 @@ def fig_tools(D):
 FIGS["tools"] = fig_tools
 
 
-# ---------------------------------------------------------------- plate 10
+# ---------------------------------------------------------------- plate 11
 
 def mark(status, pending=False):
     """A mark of 14 units: full, part or none. A dashed ring is pending."""
@@ -1381,49 +1403,97 @@ def fig_coverage(D):
 FIGS["coverage"] = fig_coverage
 
 
-# ---------------------------------------------------------------- the bridge and the solver
+# ---------------------------------------------------------------- plate 6: the bridge to an airline
 
-def fig_bridge(D):
-    """The lines of the recorded day for a seat-mile, each beside the published figure."""
-    B = D["bridge"]
+def spread(ys, gap):
+    """The places of labels, moved apart until each 2 are gap apart."""
+    out = list(ys)
+    order = sorted(range(len(out)), key=lambda i: out[i])
+    for _ in range(400):
+        moved = False
+        for a, b in zip(order, order[1:]):
+            d = out[b] - out[a]
+            if d < gap - 0.01:
+                out[a] -= (gap - d) / 2.0
+                out[b] += (gap - d) / 2.0
+                moved = True
+        if not moved:
+            break
+    return out
+
+
+def pct(v, dec=1):
+    """A per cent, with a true minus sign."""
+    return ("−" if v < 0 else "") + ("%%.%df" % dec) % abs(v) + " %"
+
+
+def head(g, x, y, s, cls="tg", anchor=None):
+    """A head of a figure, in small capitals."""
+    g.text(x, y, '<tspan class="sc">%s</tspan>' % esc(s.upper()), cls, anchor, raw=True)
+
+
+def hollow(g, x, y, r=2.8, cls="l"):
+    """A dot that is not full: a figure that is worked out, or an estimate."""
+    g.add('<circle cx="%s" cy="%s" r="%s" class="dp"/><circle cx="%s" cy="%s" r="%s" class="%s"/>' % (num(x), num(y), num(r), num(x), num(y), num(r), cls))
+
+
+def bridge_table(B, label):
+    """The lines of a day for a seat-mile, each beside the published figure of the airlines of its kind."""
+    REFS.append(B["src"])
     W, RH, top = 1500, 21, 78
-    NAME, NUM = 0, {"ua": 420, "aa": 484, "dl": 548, "net": 624, "wn": 1010, "hyb": 1086}
-    STRIP = {"net": (656, 916), "hyb": (1118, 1378)}
-    LO, HI = 0.5, 3.0
+    LO, HI = 0.4, 3.0
+    NAME, NUM, STRIP = 0, {}, {}
+    x = 356
+    for gr in B["groups"]:
+        for c in gr["carriers"]:
+            x += 64
+            NUM[c["key"]] = x
+        x += 76
+        NUM[gr["pub"]] = x
+        STRIP[gr["pub"]] = (x + 32, x + 292)
+        x += 322
+    right = x - 24
     rows = list(B["lines"])
-    n = len(rows) + 2
+    n = len(rows) + (1 if B.get("at_haul") else 0) + (1 if B.get("seats_full") else 0)
     H = top + n * RH + 30
-    g = Fig(W, H, "A table of the revenue and the cost of 4 carriers for a seat-mile on the recorded day, by line, each beside the published figure of the airlines of its kind. A strip shows each line as a share of the published figure.", minw=1240)
+    g = Fig(W, H, label, minw=1240)
+    under = []  # a figure that is under the scale of a strip
 
-    def sx(kind, r):
-        a, b = STRIP[kind]
+    def sx(pub, r):
+        a, b = STRIP[pub]
         r = min(max(r, LO), HI)
         return a + (b - a) * math.log(r / LO) / math.log(HI / LO)
 
-    # the heads
-    g.text(NAME, top - 30, '<tspan class="sc">CENTS FOR A SEAT-MILE</tspan>', "tg", raw=True)
-    for c in B["carriers"]:
-        g.text(NUM[c["key"]], top - 30, c["name"], "ts", "end")
-    for kind, words in (("net", "published"), ("hyb", "published")):
-        g.text(NUM[kind], top - 42, words, "ts tg ti", "end")
-        g.text(NUM[kind], top - 30, "for 2025", "ts tg ti", "end")
-        a, b = STRIP[kind]
-        g.text(a, top - 54, "THE WORLD OVER THE PUBLISHED FIGURE", "tg")
-        for r, lab in ((0.5, "0.5"), (0.8, "0.8"), (1.0, "1"), (1.2, "1.2"), (2.0, "2"), (3.0, "3")):
-            g.text(sx(kind, r), top - 30, lab, "ts tg num", "middle")
-            g.line(sx(kind, r), top - 24, sx(kind, r), top + n * RH - 8, "lg" if r == 1.0 else "lh")
-    g.line(NAME, top - 20, STRIP["hyb"][1] + 6, top - 20, "lg")
+    def show(v):
+        return ("%.2f" % v) if v else "0"
 
-    def strip(kind, yy, pairs):
-        """pairs: the world's figure and the published one, for each carrier of a kind."""
-        for world, pub in pairs:
-            if world is None or not pub:
+    # the heads
+    head(g, NAME, top - 30, "cents for a seat-mile")
+    for gr in B["groups"]:
+        for c in gr["carriers"]:
+            words = wrap(c["name"], 10)
+            for j, ln in enumerate(words):
+                g.text(NUM[c["key"]], top - 30 - (len(words) - 1 - j) * 12, ln, "ts", "end")
+        pub = gr["pub"]
+        g.text(NUM[pub], top - 42, gr["pub_name"][0], "ts tg ti", "end")
+        g.text(NUM[pub], top - 30, gr["pub_name"][1], "ts tg ti", "end")
+        head(g, STRIP[pub][0], top - 54, "the world over the published figure")
+        for r, lab in ((0.5, "0.5"), (0.8, "0.8"), (1.0, "1"), (1.2, "1.2"), (2.0, "2"), (3.0, "3")):
+            g.text(sx(pub, r), top - 30, lab, "ts tg num", "middle")
+            g.line(sx(pub, r), top - 24, sx(pub, r), top + n * RH - 8, "lg" if r == 1.0 else "lh")
+    g.line(NAME, top - 20, right, top - 20, "lg")
+
+    def strip(pub, yy, pairs):
+        """pairs: the world's figure and the published one, for each carrier of a group."""
+        for world, published in pairs:
+            if world is None or not published:
                 continue
-            r = world / float(pub)
+            r = world / float(published)
             off = abs(r - 1) > 0.2
-            xx = sx(kind, r)
-            g.line(sx(kind, 1.0), yy, xx, yy, "la" if off else "lg")
+            xx = sx(pub, r)
+            g.line(sx(pub, 1.0), yy, xx, yy, "la" if off else "lg")
             if r < LO:
+                under.append(r)
                 g.add('<path d="M%s %s l6 -3.2 v6.4z" class="da"/>' % (num(xx - 2), num(yy)))
             else:
                 g.dot(xx, yy, 2.7, "da" if off else "d")
@@ -1432,62 +1502,74 @@ def fig_bridge(D):
         if v is None:
             g.text(NUM[key], yy + 4, "none", "ts tg2 ti", "end")
         else:
-            g.text(NUM[key], yy + 4, ("%.2f" % v) if v else "0", ("num " + cls).strip(), "end")
+            g.text(NUM[key], yy + 4, show(v), ("num " + cls).strip(), "end")
 
     yy = top
     for ln in rows:
         if ln.get("sum"):
-            g.line(NAME, yy - RH / 2.0 + 1, STRIP["hyb"][1] + 6, yy - RH / 2.0 + 1, "lh")
-        g.open("%s, in cents for a seat-mile: United %s, American %s, Delta %s, beside %s published for a network carrier. Southwest %s, beside %s published for a hybrid carrier." % (
-            ln["name"], ln["ua"], ln["aa"], ln["dl"], ln["net"] if ln["net"] is not None else "no figure", ln["wn"], ln["hyb"] if ln["hyb"] is not None else "no figure"))
+            g.line(NAME, yy - RH / 2.0 + 1, right, yy - RH / 2.0 + 1, "lh")
+        said = []
+        for gr in B["groups"]:
+            vals = ", ".join("%s %s" % (c["name"], show(ln[c["key"]])) for c in gr["carriers"])
+            pv = ln.get(gr["pub"])
+            said.append("%s, beside %s." % (vals, "%s %s" % (show(pv), gr["pub_words"]) if pv is not None else "no published figure"))
+        g.open("%s, in cents for a seat-mile: %s" % (ln["name"], " ".join(said)))
         g.text(NAME + (16 if ln.get("part") else 0), yy + 4, ln["name"], "fb" if ln.get("sum") else ("tg" if ln.get("part") else ""))
-        for k in ("ua", "aa", "dl", "wn"):
-            number(k, yy, ln[k], "tg" if ln.get("part") else "")
-        number("net", yy, ln["net"], "tg")
-        number("hyb", yy, ln["hyb"], "tg")
-        strip("net", yy, [(ln[k], ln["net"]) for k in ("ua", "aa", "dl")])
-        strip("hyb", yy, [(ln["wn"], ln["hyb"])])
+        for gr in B["groups"]:
+            for c in gr["carriers"]:
+                number(c["key"], yy, ln[c["key"]], "tg" if ln.get("part") else "")
+            number(gr["pub"], yy, ln.get(gr["pub"]), "tg")
+            strip(gr["pub"], yy, [(ln[c["key"]], ln.get(gr["pub"])) for c in gr["carriers"]])
         g.close()
         yy += RH
-    # the cost without fuel, each carrier beside the table at its own haul
-    A = B["at_haul"]
-    g.line(NAME, yy - RH / 2.0 + 1, STRIP["hyb"][1] + 6, yy - RH / 2.0 + 1, "lh")
-    g.text(NAME, yy + 4, A["name"])
-    for k in ("ua", "aa", "dl", "wn"):
-        number(k, yy, A[k][0])
-    g.text(NUM["net"], yy + 4, "%.2f to %.2f" % (min(A[k][1] for k in ("ua", "aa", "dl")), max(A[k][1] for k in ("ua", "aa", "dl"))), "ts tg num", "end")
-    g.text(NUM["hyb"], yy + 4, "%.2f" % A["wn"][1], "tg num", "end")
-    strip("net", yy, [tuple(A[k]) for k in ("ua", "aa", "dl")])
-    strip("hyb", yy, [tuple(A["wn"])])
-    yy += RH
-    F = B["seats_full"]
-    g.text(NAME, yy + 4, F["name"], "tg ti")
-    for k in ("ua", "aa", "dl", "net", "wn", "hyb"):
-        g.text(NUM[k], yy + 4, "%.3f" % F[k], "tg num", "end")
-    strip("net", yy, [(F[k], F["net"]) for k in ("ua", "aa", "dl")])
-    strip("hyb", yy, [(F["wn"], F["hyb"])])
-    yy += RH
+    if B.get("at_haul"):
+        # the cost without fuel, each carrier beside the table at its own haul
+        A = B["at_haul"]
+        g.line(NAME, yy - RH / 2.0 + 1, right, yy - RH / 2.0 + 1, "lh")
+        g.text(NAME, yy + 4, A["name"])
+        for gr in B["groups"]:
+            keys = [c["key"] for c in gr["carriers"]]
+            for k in keys:
+                number(k, yy, A[k][0])
+            table = [A[k][1] for k in keys]
+            words = "%.2f" % table[0] if len(table) == 1 else "%.2f to %.2f" % (min(table), max(table))
+            g.text(NUM[gr["pub"]], yy + 4, words, ("ts " if len(table) > 1 else "") + "tg num", "end")
+            strip(gr["pub"], yy, [tuple(A[k]) for k in keys])
+        yy += RH
+    if B.get("seats_full"):
+        F = B["seats_full"]
+        g.text(NAME, yy + 4, F["name"], "tg ti")
+        for gr in B["groups"]:
+            for k in [c["key"] for c in gr["carriers"]] + [gr["pub"]]:
+                g.text(NUM[k], yy + 4, "%.3f" % F[k], "tg num", "end")
+            strip(gr["pub"], yy, [(F[c["key"]], F[gr["pub"]]) for c in gr["carriers"]])
+        yy += RH
     g.dot(NAME + 3, yy + 8, 2.7, "da")
     g.text(NAME + 12, yy + 12, "a line that is more than a fifth off the published figure", "ts tg")
     g.dot(NAME + 330, yy + 8, 2.7, "d")
     g.text(NAME + 339, yy + 12, "a line within a fifth of it", "ts tg")
-    g.text(STRIP["net"][0], yy + 12, "the scale of each strip is logarithmic", "ts tg ti")
+    first = STRIP[B["groups"][0]["pub"]][0]
+    g.text(first, yy + 12, "the scale of each strip is logarithmic", "ts tg ti")
+    if under:
+        g.add('<path d="M%s %s l6 -3.2 v6.4z" class="da"/>' % (num(first + 214), num(yy + 8)))
+        g.text(first + 226, yy + 12, "under 0.4 of it", "ts tg")
     return g.svg()
 
 
-FIGS["bridge"] = fig_bridge
+FIGS["bridge"] = lambda D: bridge_table(D["bridge"]["us"], "A table of the revenue and the cost of 4 carriers of the United States for a seat-mile on the recorded day, by line, each beside the published figure of the airlines of its kind. A strip shows each line as a share of the published figure.")
+FIGS["bridge_europe"] = lambda D: bridge_table(D["bridge"]["europe"], "A table of the revenue and the cost of 4 carriers of Europe for a seat-mile on 1 day, by line, each beside the published figure of airlines of the region. A strip shows each line as a share of the published figure.")
 
 
 def fig_margin_steps(D):
     """The margin of the recorded day, step by step, as a chart over its own table."""
     S = D["bridge"]["steps"]
-    car = D["bridge"]["carriers"]
-    rows = S["rows"]
+    REFS.append(S["src"])
+    car, rows = S["carriers"], S["rows"]
     W, X0, CW = 1500, 210, 208
     top, ch = 86, 190
     lo, hi = -5.0, 45.0
-    H = top + ch + 34 + len(car) * 17 + 12
-    g = Fig(W, H, "The operating margin of 4 carriers on the recorded day, at each of 4 steps of the work, with an estimate and with each carrier's report for 2025.", minw=1240)
+    H = top + ch + 34 + len(car) * 17 + 34
+    g = Fig(W, H, "The operating margin of 4 carriers on the recorded day at each step of the work, with the same day at a higher price of fuel and with each carrier's report for 2025.", minw=1240)
 
     def cx(i):
         return X0 + i * CW + CW / 2.0
@@ -1495,8 +1577,8 @@ def fig_margin_steps(D):
     def y(v):
         return top + ch - (v - lo) * ch / (hi - lo)
 
-    g.text(0, 14, "THE MARGIN", "tg")
-    g.text(0, 28, "OF THE RECORDED DAY", "tg")
+    head(g, 0, 14, "the margin")
+    head(g, 0, 28, "of the recorded day")
     g.text(0, 42, "per cent of the revenue", "ts tg ti")
     for i, r in enumerate(rows):
         for j, ln in enumerate(wrap(r["name"], 30)):
@@ -1504,26 +1586,33 @@ def fig_margin_steps(D):
     for v in (0, 10, 20, 30, 40):
         g.line(X0, y(v), X0 + len(rows) * CW, y(v), "lg" if v == 0 else "lh")
         g.text(X0 - 8, y(v) + 4, "%d %%" % v, "ts tg num", "end")
-    flown = [i for i, r in enumerate(rows) if r["kind"] != "estimate" and r["kind"] != "report"]
+    last = len(rows) - 1  # the reports
     for c in car:
         k = c["key"]
-        pts = [(cx(i), y(rows[i][k])) for i in flown]
-        g.path("M%s %s L%s %s" % (num(pts[0][0]), num(pts[0][1]), num(pts[1][0]), num(pts[1][1])), "lg dash")
-        g.path("M" + " L".join("%s %s" % (num(a), num(b)) for a, b in pts[1:]), "l")
+        pts = [(cx(i), y(r[k])) for i, r in enumerate(rows)]
+        seg = lambda a, b: "M%s %s L%s %s" % (num(pts[a][0]), num(pts[a][1]), num(pts[b][0]), num(pts[b][1]))
+        # from another measure; 1 day, in 3 steps; the same day at another date
+        g.path(seg(0, 1), "lg dash")
+        g.path(seg(1, 2), "l")
+        g.path(seg(2, 3), "l")
+        g.path(seg(3, 4), "l dash")
         for i, r in enumerate(rows):
-            xx, yy = cx(i), y(r[k])
+            xx, yy = pts[i]
+            g.open("%s. %s: %s." % (c["name"], r["name"], pct(r[k])))
             if r["kind"] == "report":
                 g.line(xx - 9, yy, xx + 9, yy, "lA")
-            elif r["kind"] == "estimate":
-                g.dot(xx, yy, 2.8, "dp")
-                g.add('<circle cx="%s" cy="%s" r="2.8" class="l"/>' % (num(xx), num(yy)))
+            elif r["kind"] == "worked":
+                hollow(g, xx, yy)
             else:
-                g.dot(xx, yy, 2.6, "dg" if r["kind"] == "other" else "d")
+                g.dot(xx, yy, 2.8, "dg" if r["kind"] == "other" else "d")
+            g.close()
     # the names of the lines, where they are apart
-    g.text(cx(0) + 8, y(rows[0]["wn"]) + 4, "Southwest", "ts")
-    g.text(cx(0) + 8, y(rows[0]["dl"]) - 5, "Delta, American, United", "ts")
-    g.text(cx(5) + 14, (y(rows[5]["dl"]) + y(rows[5]["ua"])) / 2.0 + 4, "Delta, United", "ts ta")
-    g.text(cx(5) + 14, (y(rows[5]["aa"]) + y(rows[5]["wn"])) / 2.0 + 4, "American, Southwest", "ts ta")
+    by = sorted(car, key=lambda c: -rows[0][c["key"]])
+    g.text(cx(0) + 8, y(rows[0][by[0]["key"]]) + 4, by[0]["name"], "ts")
+    g.text(cx(0) + 8, y(rows[0][by[1]["key"]]) - 5, ", ".join(c["name"] for c in by[1:]), "ts")
+    rep = sorted(car, key=lambda c: -rows[last][c["key"]])
+    for pair in (rep[:2], rep[2:]):
+        g.text(cx(last) + 14, sum(y(rows[last][c["key"]]) for c in pair) / 2.0 + 4, ", ".join(c["name"] for c in pair), "ts ta")
     # the numbers, under their columns
     ty = top + ch + 34
     g.line(0, ty - 14, X0 + len(rows) * CW, ty - 14, "lg")
@@ -1531,12 +1620,235 @@ def fig_margin_steps(D):
         yy = ty + j * 17
         g.text(0, yy + 4, c["name"])
         for i, r in enumerate(rows):
-            v = r[c["key"]]
-            g.text(cx(i) + 18, yy + 4, ("−%.1f %%" % -v) if v < 0 else "%.1f %%" % v, "num" + (" ta" if r["kind"] == "report" else (" tg" if r["kind"] != "flown" else "")), "end", raw=True)
+            g.text(cx(i) + 18, yy + 4, pct(r[c["key"]]), "num" + (" ta" if r["kind"] == "report" else ("" if r["kind"] == "flown" else " tg")), "end")
+    yy = ty + len(car) * 17 + 14
+    g.dot(4, yy - 4, 2.8, "d")
+    g.text(13, yy, "a flown day", "ts tg")
+    hollow(g, 104, yy - 4)
+    g.text(113, yy, "worked out from the scorecards of a flown day", "ts tg")
+    g.dot(364, yy - 4, 2.8, "dg")
+    g.text(373, yy, "a flown day of another measure", "ts tg")
+    g.line(556, yy - 4, 574, yy - 4, "lA")
+    g.text(582, yy, "a report", "ts tg")
     return g.svg()
 
 
 FIGS["margin_steps"] = fig_margin_steps
+
+
+def fig_week(D):
+    """Small multiples: the margin of each day of a week, for 4 carriers at 3 dates, on 1 scale."""
+    Wk = D["week"]
+    REFS.append(Wk["src"])
+    car, weeks, seed0 = Wk["carriers"], Wk["weeks"], Wk["seed0"]
+    W, KEYW, PW, DX = 1500, 276, 300, 30
+    top, ch = 64, 300
+    lo, hi = -55.0, 32.0
+    H = top + ch + 124
+    g = Fig(W, H, "4 graphs, 1 for each of 4 carriers of the United States. Each has the operating margin of the 7 days of a week at 3 dates with 3 prices of fuel, the margin of each whole week, and the carrier's report for 2025.", minw=1240)
+    # a week: its line, its dots, and the mark of its whole week
+    STYLE = {"jul25": ("lg", "dg", "lg"), "jan26": ("l", "d", "lb"), "jan27": ("l dash", "d", "lb dash")}
+
+    def y(v):
+        return top + (hi - v) * ch / (hi - lo)
+
+    # the key: each week with its dates and its fuel
+    head(g, 0, 14, "the week")
+    g.text(0, 28, "and its fuel, in dollars for a gallon", "ts tg ti")
+    yy = 54
+    for wk in weeks:
+        cls, dot, _ = STYLE[wk["key"]]
+        g.line(0, yy - 4, 28, yy - 4, cls)
+        g.dot(14, yy - 4, 2.1, dot)
+        g.text(36, yy, wk["dates"], "ts")
+        g.text(36, yy + 12, "%s, %s" % (wk["fuel"], wk["price"]), "ts tg")
+        yy += 34
+    hollow(g, 14, yy - 4, 2.6)
+    g.text(36, yy, "the same week, a world of seed 0", "ts")
+    g.text(36, yy + 12, "%s: the week only" % seed0["fuel"], "ts tg")
+    yy += 34
+    g.line(0, yy - 4, 28, yy - 4, "la")
+    g.text(36, yy, "the carrier's report for 2025", "ts ta")
+    g.text(36, yy + 12, "the operating margin of its year", "ts tg")
+    # the travellers of each date: the cause of the form of a week
+    ty0, th, tx0, tdx = top + ch - 62, 62, 16, 26
+    tlo, thi = 0.65, 1.3
+
+    def yt(v):
+        return ty0 + (thi - v) * th / (thi - tlo)
+
+    head(g, 0, ty0 - 24, "the travellers of the date")
+    g.text(0, ty0 - 10, "as a share of those of an ordinary day", "ts tg ti")
+    g.line(tx0 - 4, yt(1.0), tx0 + 6 * tdx + 4, yt(1.0), "lh")
+    g.text(tx0 + 6 * tdx + 10, yt(1.0) + 4, "1", "ts tg num")
+    for wk in weeks:
+        cls, dot, _ = STYLE[wk["key"]]
+        pts = [(tx0 + d * tdx, yt(dd["travellers"])) for d, dd in enumerate(wk["days"])]
+        g.path("M" + " L".join("%s %s" % (num(a), num(b)) for a, b in pts), cls)
+        for d, (px, py) in enumerate(pts):
+            g.open("%s of the week of %s: %.3f of the travellers of an ordinary day." % (wk["days"][d]["day"], wk["dates"], wk["days"][d]["travellers"]))
+            g.dot(px, py, 1.7, dot)
+            g.add('<circle cx="%s" cy="%s" r="1" class="hit"/>' % (num(px), num(py)))
+            g.close()
+    every = [(dd["travellers"], d, wk) for wk in weeks for d, dd in enumerate(wk["days"])]
+    most, fewest = max(every, key=lambda e: e[0]), min(every, key=lambda e: e[0])
+    g.text(tx0 + most[1] * tdx + 7, yt(most[0]) + 4, "%.3f" % most[0], "ts num")
+    g.text(tx0 + fewest[1] * tdx, yt(fewest[0]) + 13, "%.3f" % fewest[0], "ts num", "middle")
+    for d, dd in enumerate(weeks[0]["days"]):
+        g.text(tx0 + d * tdx, top + ch + 16, dd["day"][:3], "ts tg", "middle")
+
+    for i, c in enumerate(car):
+        k = c["key"]
+        x0 = KEYW + 40 + i * PW  # the Monday of the graph
+        xs = [x0 + d * DX for d in range(7)]
+        xw = xs[-1] + 44  # the whole week
+        g.text(x0 - 8, 14, c["name"], "fb")
+        g.text(x0 - 8, 28, c["kind"] + ("" if c["report"] is not None else ": no report was read"), "ts tg")
+        for v in (-40, -20, 0, 20):
+            g.line(x0 - 8, y(v), xw + 12, y(v), "lg" if v == 0 else "lh")
+            if i == 0:
+                g.text(x0 - 14, y(v) + 4, pct(v, 0), "ts tg num", "end")
+        if c["report"] is not None:
+            g.open("%s's report for 2025: an operating margin of %s." % (c["name"], pct(c["report"])))
+            g.line(x0 - 8, y(c["report"]), xw + 12, y(c["report"]), "la")
+            g.line(x0 - 8, y(c["report"]), xw + 12, y(c["report"]), "hit")
+            g.close()
+        for wk in weeks:
+            cls, dot, mark_cls = STYLE[wk["key"]]
+            pts = [(xs[d], y(dd[k][0])) for d, dd in enumerate(wk["days"])]
+            g.path("M" + " L".join("%s %s" % (num(a), num(b)) for a, b in pts), cls)
+            for d, (px, py) in enumerate(pts):
+                dd = wk["days"][d]
+                g.open("%s, %s of the week of %s: a margin of %s with %.3f of the seats full. The date has %.3f of the travellers of an ordinary day, and fuel is $%.2f a gallon." % (
+                    c["name"], dd["day"], wk["dates"], pct(dd[k][0]), dd[k][1], dd["travellers"], dd["fuel"]))
+                g.dot(px, py, 2.1, dot)
+                g.add('<circle cx="%s" cy="%s" r="1" class="hit"/>' % (num(px), num(py)))
+                g.close()
+            g.open("%s, the week of %s: a margin of %s with %.3f of the seats full." % (c["name"], wk["dates"], pct(wk["week"][k][0]), wk["week"][k][1]))
+            g.line(xw - 8, y(wk["week"][k][0]), xw + 8, y(wk["week"][k][0]), mark_cls)
+            g.line(xw - 8, y(wk["week"][k][0]), xw + 8, y(wk["week"][k][0]), "hit")
+            g.close()
+        g.open("%s, the week of %s with the fuel of a world of seed 0, %s a gallon: a margin of %s." % (c["name"], seed0["dates"], seed0["fuel"], pct(seed0["week"][k])))
+        hollow(g, xw, y(seed0["week"][k]), 2.6)
+        g.close()
+        for d, dd in enumerate(weeks[0]["days"]):
+            g.text(xs[d], top + ch + 16, dd["day"][:3], "ts tg", "middle")
+        g.text(xw, top + ch + 16, "the week", "ts tg", "middle")
+        # the weeks in numbers, under the graph
+        ty = top + ch + 44
+        g.line(x0 - 8, ty - 13, xw + 12, ty - 13, "lh")
+        lines = [(wk["name"], wk["week"][k][0], "at %.3f" % wk["week"][k][1], "") for wk in weeks]
+        lines.append(("the same, seed 0", seed0["week"][k], "", ""))
+        lines.append(("a year, as an estimate", c["year"], "", " tg ti"))
+        lines.append(("the report for 2025", c["report"], ("at %.3f" % c["report_load"]) if c.get("report_load") else "", " ta"))
+        for j, (name, v, at, cls) in enumerate(lines):
+            g.text(x0 - 8, ty + j * 13, name, "ts" + (cls or " tg"))
+            if v is None:
+                g.text(x0 + 168, ty + j * 13, "none read", "ts tg2 ti", "end")
+                continue
+            g.text(x0 + 168, ty + j * 13, pct(v), "ts num" + cls, "end")
+            if at:
+                g.text(x0 + 174, ty + j * 13, at, "ts tg num")
+    return g.svg()
+
+
+FIGS["week"] = fig_week
+
+
+def fig_regions(D):
+    """The share of the cost table by region and kind, and a day of 4 carriers of Europe before and after."""
+    R = D["regions"]
+    REFS.append(R["src"])
+    kinds, regs, day = R["kinds"], R["regions"], R["day"]
+    W, top, RH = 1500, 74, 25
+    X0, CW, AX = 136, 262, 168
+    H = top + len(regs) * RH + 36
+    g = Fig(W, H, "At the left, the share of the cost table of the United States that a carrier has, for 7 regions and 3 kinds of carrier, with the shares from reports and the estimates told apart. At the right, the margin of a day of 4 carriers of Europe with the whole table and with the share of Europe.", minw=1240)
+    head(g, 0, top - 44, "the region")
+    g.text(0, top - 30, "of a carrier's hub", "ts tg ti")
+    said = {"table": "the table is of the carriers of the United States", "estimate": "an estimate, the share of the region's fares"}
+    for j, kd in enumerate(kinds):
+        x0 = X0 + j * CW
+
+        def x(v, x0=x0):
+            return x0 + v * AX
+
+        head(g, x0, top - 44, kd["name"])
+        g.text(x0, top - 30, "a share of the table's %.2f cents for 2025" % kd["table"], "ts tg ti")
+        for v, lab in ((0, "0"), (0.5, "0.5"), (1, "1")):
+            g.line(x(v), top - 10, x(v), top + len(regs) * RH - 12, "lg" if v == 1 else "lh")
+            g.text(x(v), top - 14, lab, "ts tg num", "middle")
+        for r, rg in enumerate(regs):
+            yy = top + r * RH + 6
+            share, basis = rg[kd["key"]]
+            own = [p for p in R["reports"] if p["region"] == rg["name"] and p["kind"] == kd["key"]]
+            if basis == "report":
+                why = "from the report%s of %s" % ("s" if len(own) > 1 else "", " and ".join("%s (%s)" % (p["carrier"], ("%.3f" % p["share"]).rstrip("0")) for p in own))
+            else:
+                why = said[basis]
+            g.open("%s, %s: %.2f of the table, %s." % (rg["name"], kd["name"][0].lower() + kd["name"][1:], share, why))
+            g.line(x(0), yy, x(share), yy, "lg")
+            g.line(x(0), yy, x(share), yy, "hit")
+            if basis == "estimate":
+                hollow(g, x(share), yy)
+            else:
+                if len(own) > 1:
+                    for p in own:
+                        g.line(x(p["share"]), yy - 6, x(p["share"]), yy + 6, "l")
+                g.dot(x(share), yy, 2.4 if len(own) > 1 else 2.8, "d")
+            words = "%.2f" % share if basis != "table" else "1, the table"
+            g.text(x(1) + 12, yy + 4, words, "ts num" + (" tg" if basis == "estimate" else ""))
+            g.close()
+    for r, rg in enumerate(regs):
+        yy = top + r * RH + 6
+        g.text(0, yy + 4, rg["name"])
+        g.line(0, yy + RH / 2.0, X0 + len(kinds) * CW - 30, yy + RH / 2.0, "lh")
+    ly = top + len(regs) * RH + 20
+    g.dot(4, ly - 4, 2.8, "d")
+    g.text(13, ly, "from the reports of carriers of the region", "ts tg")
+    g.line(246, ly - 9, 246, ly + 1, "l")
+    g.text(253, ly, "the share of 1 carrier's report", "ts tg")
+    hollow(g, 424, ly - 4)
+    g.text(433, ly, "an estimate: the share of the region's fares", "ts tg")
+
+    # the day of 4 carriers of Europe
+    xe = X0 + len(kinds) * CW + 34
+    ax0, axw = xe + 196, 270
+    mlo = -60.0
+
+    def xm(v):
+        return ax0 + (v - mlo) * axw / (0 - mlo)
+
+    head(g, xe, top - 44, "a day of 4 carriers of Europe")
+    g.text(xe, top - 30, "the operating margin, with the fuel of its date", "ts tg ti")
+    for v in (-60, -40, -20, 0):
+        g.line(xm(v), top - 10, xm(v), top + len(regs) * RH - 12, "lg" if v == 0 else "lh")
+        g.text(xm(v), top - 14, pct(v, 0), "ts tg num", "middle")
+    step = len(regs) * RH / float(len(day["carriers"]))
+    for r, c in enumerate(day["carriers"]):
+        yy = top + r * step + 10
+        g.open("%s, a %s carrier: a margin of %s with the table of the United States, which is worked out, and %s with the share of Europe, which is the flown day. %s flights of %s miles, %.3f of the seats full." % (
+            c["name"], c["kind"], pct(c["before"]), pct(c["after"]), commas(c["flights"]), commas(c["haul"]), c["full"]))
+        g.text(xe, yy + 4, c["name"])
+        g.text(xe, yy + 17, "%s, %s flights of %s miles" % (c["kind"], commas(c["flights"]), commas(c["haul"])), "ts tg")
+        g.line(xm(c["before"]), yy, xm(c["after"]), yy, "l")
+        g.line(xm(c["before"]), yy, xm(c["after"]), yy, "hit")
+        hollow(g, xm(c["before"]), yy)
+        g.dot(xm(c["after"]), yy, 2.8, "d")
+        g.text(xm(c["before"]) - 8, yy + 4, pct(c["before"]), "ts tg num halo", "end")
+        g.text(xm(c["after"]) + 8, yy + 4, pct(c["after"]), "ts num halo")
+        g.close()
+    hollow(g, xe + 4, ly - 4)
+    g.text(xe + 13, ly, "worked out with the table of the United States", "ts tg")
+    g.dot(xe + 264, ly - 4, 2.8, "d")
+    g.text(xe + 273, ly, "the flown day, with the share of Europe", "ts tg")
+    return g.svg()
+
+
+FIGS["regions"] = fig_regions
+
+
+# ---------------------------------------------------------------- plate 7: the days of the solver
 
 
 def fig_solver(D):
@@ -1663,6 +1975,7 @@ table.cal thead tr:first-child th{border-bottom:0}
 table.cal tr.off td{color:var(--g2)}
 table.cal tr[data-w] td{border-bottom:1px solid var(--g2)}
 table.cal tr.rng td{color:var(--g1);font-style:italic;border-bottom:0}
+table.cal tr.sub td{padding-top:1.1rem;color:var(--g1);font-style:italic;border-bottom:1px solid var(--g2)}
 table.cal td:first-child,table.cal th:first-child{white-space:nowrap}
 table.cal.dense{width:100%%}
 table.cal.dense td,table.cal.dense th{padding-right:.7rem}
@@ -1735,6 +2048,8 @@ def blocks(body, D):
 def build(D, only=None):
     del REFS[:]
     P = D["plates"]
+    PLATE_NO.clear()
+    PLATE_NO.update({pl["id"]: pl["no"] for pl in P["plates"]})
     out = ["<!doctype html>", '<html lang="en">', "<head>", '<meta charset="utf-8">',
            '<meta name="viewport" content="width=device-width, initial-scale=1">',
            "<title>%s</title>" % esc(P["title"]),
@@ -1869,6 +2184,11 @@ def check(D, page, sheet):
             if anchor not in cache[full]:
                 bad.append("the link %s names no heading" % ref)
 
+    for i, pl in enumerate(D["plates"]["plates"]):
+        if pl["no"] != i + 1:
+            bad.append("plate %s has the number %d, and it is plate %d of the page" % (pl["id"], pl["no"], i + 1))
+    if PLATE.search(page):
+        bad.append("the page has a {plate id} that no figure gave a number")
     ids = re.findall(r'\sid="([^"]+)"', page)
     for i in sorted(set(ids)):
         if ids.count(i) > 1:

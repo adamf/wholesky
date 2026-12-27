@@ -1,0 +1,78 @@
+{
+  "about": "The baseline of 14 days, for the plate of the days: the 3 tables of docs/noc.md, 'The 14 days', and its table '5 days with snow'. 14 days of the compiled sky from Sunday 24 January 2027 with each mechanism on, flown on 27 December 2026. Each figure is of 1 day, when the day ends. The probe has no bookings: each flight has passengers in 85 of 100 seats. 'off' marks a Tuesday and a Saturday, on which 9,836 flights are off. The 5 days of 'more' were flown for 22 January 2027, a Friday to a Tuesday, each with the snow of that date. Some keys of a day are in no column of a table: the plates quote them in words.",
+  "flights": {
+    "src": "docs/noc.md#the-14-days",
+    "head": "14 days",
+    "columns": [
+      {"key": "sched", "name": "Flights of the day"},
+      {"key": "fly", "name": "that fly"},
+      {"key": "cancelled", "name": "Cancelled"},
+      {"key": "crew", "name": "for crew"},
+      {"key": "aircraft", "name": "with no aircraft"},
+      {"key": "night", "name": "for a night rule"},
+      {"key": "out", "name": "Aircraft out of place"},
+      {"key": "gate", "name": "Arrivals that wait for a gate"},
+      {"key": "deiced", "name": "Departures de-iced"},
+      {"key": "burn", "name": "Fuel burned, t"}
+    ],
+    "days": [
+      {"day": "Sunday", "sched": 103688, "fly": 103340, "cancelled": 348, "crew": 194, "aircraft": 151, "limit": 16, "night": 3, "out": 73, "gate": 65, "gate_min": 511, "deiced": 0, "releases": 103340, "burn": 779124, "alternate": 54499, "next_leg": 10843, "over": 42, "fuel_line": 934.2},
+      {"day": "Monday", "sched": 103688, "fly": 103352, "cancelled": 336, "crew": 172, "aircraft": 160, "limit": 19, "night": 4, "out": 64, "gate": 60, "gate_min": 494, "deiced": 0, "releases": 103352, "burn": 777703, "alternate": 54508, "next_leg": 10856, "over": 41, "fuel_line": 932.5},
+      {"day": "Tuesday", "sched": 93852, "fly": 93515, "cancelled": 337, "crew": 180, "aircraft": 155, "limit": 15, "night": 2, "out": 72, "gate": 40, "gate_min": 278, "deiced": 0, "releases": 93515, "burn": 731541, "alternate": 49719, "next_leg": 9781, "over": 42, "fuel_line": 876.9, "off": true},
+      {"day": "Wednesday", "sched": 103688, "fly": 103288, "cancelled": 400, "crew": 222, "aircraft": 174, "limit": 18, "night": 4, "out": 69, "gate": 69, "gate_min": 555, "deiced": 0, "releases": 103288, "burn": 777311, "alternate": 54464, "next_leg": 10841, "over": 41, "fuel_line": 932.0},
+      {"day": "Thursday", "sched": 103688, "fly": 103249, "cancelled": 439, "crew": 253, "aircraft": 185, "limit": 19, "night": 1, "out": 72, "gate": 63, "gate_min": 490, "deiced": 0, "releases": 103249, "burn": 777206, "alternate": 54405, "next_leg": 10814, "over": 39, "fuel_line": 931.8},
+      {"day": "Friday", "sched": 103688, "fly": 103256, "cancelled": 432, "crew": 245, "aircraft": 184, "limit": 22, "night": 3, "out": 89, "gate": 68, "gate_min": 559, "deiced": 0, "releases": 103256, "burn": 777182, "alternate": 54419, "next_leg": 10836, "over": 42, "fuel_line": 931.8},
+      {"day": "Saturday", "sched": 93852, "fly": 93458, "cancelled": 394, "crew": 222, "aircraft": 170, "limit": 15, "night": 2, "out": 87, "gate": 42, "gate_min": 287, "deiced": 0, "releases": 93458, "burn": 731567, "alternate": 49657, "next_leg": 9784, "over": 40, "fuel_line": 876.9, "off": true},
+      {"day": "Sunday", "sched": 103688, "fly": 103335, "cancelled": 353, "crew": 187, "aircraft": 164, "limit": 21, "night": 2, "out": 93, "gate": 68, "gate_min": 533, "deiced": 0, "releases": 103335, "burn": 777253, "alternate": 54507, "next_leg": 10847, "over": 42, "fuel_line": 931.9},
+      {"day": "Monday", "sched": 103688, "fly": 103274, "cancelled": 414, "crew": 202, "aircraft": 209, "limit": 18, "night": 3, "out": 89, "gate": 57, "gate_min": 464, "deiced": 0, "releases": 103274, "burn": 777332, "alternate": 54485, "next_leg": 10837, "over": 40, "fuel_line": 932.0},
+      {"day": "Tuesday", "sched": 93852, "fly": 93561, "cancelled": 291, "crew": 153, "aircraft": 136, "limit": 16, "night": 2, "out": 65, "gate": 40, "gate_min": 276, "deiced": 0, "releases": 93561, "burn": 731774, "alternate": 49731, "next_leg": 9795, "over": 42, "fuel_line": 877.2, "off": true},
+      {"day": "Wednesday", "sched": 103688, "fly": 103298, "cancelled": 390, "crew": 200, "aircraft": 188, "limit": 18, "night": 2, "out": 87, "gate": 63, "gate_min": 474, "deiced": 0, "releases": 103298, "burn": 777361, "alternate": 54481, "next_leg": 10832, "over": 41, "fuel_line": 932.0},
+      {"day": "Thursday", "sched": 103688, "fly": 103228, "cancelled": 460, "crew": 260, "aircraft": 198, "limit": 20, "night": 2, "out": 82, "gate": 61, "gate_min": 490, "deiced": 0, "releases": 103228, "burn": 777144, "alternate": 54417, "next_leg": 10834, "over": 42, "fuel_line": 931.8},
+      {"day": "Friday", "sched": 103688, "fly": 103213, "cancelled": 475, "crew": 254, "aircraft": 219, "limit": 20, "night": 2, "out": 87, "gate": 65, "gate_min": 510, "deiced": 0, "releases": 103213, "burn": 776121, "alternate": 54411, "next_leg": 10826, "over": 41, "fuel_line": 930.5},
+      {"day": "Saturday", "sched": 93852, "fly": 93496, "cancelled": 356, "crew": 196, "aircraft": 158, "limit": 12, "night": 2, "out": 75, "gate": 40, "gate_min": 264, "deiced": 0, "releases": 93496, "burn": 732061, "alternate": 49694, "next_leg": 9790, "over": 42, "fuel_line": 877.6, "off": true}
+    ],
+    "more": {
+      "title": "5 days with the snow of 22 January 2027",
+      "src": "docs/noc.md#5-days-with-snow",
+      "days": [
+        {"day": "Friday", "fly": 103259, "cancelled": 429, "out": 110, "deiced": 1349, "deice_min": 79973, "deice_cost": 6855000, "gate": 100, "gate_min": 982, "stops": 40, "burn": 778708},
+        {"day": "Saturday", "fly": 93489, "cancelled": 363, "out": 85, "deiced": 1220, "deice_min": 59500, "deice_cost": 6240000, "gate": 82, "gate_min": 922, "stops": 44, "burn": 731217, "off": true},
+        {"day": "Sunday", "fly": 103252, "cancelled": 436, "out": 111, "deiced": 1343, "deice_min": 78449, "deice_cost": 6820000, "gate": 106, "gate_min": 1074, "stops": 32, "burn": 777584},
+        {"day": "Monday", "fly": 103213, "cancelled": 475, "out": 123, "deiced": 1344, "deice_min": 78906, "deice_cost": 6835000, "gate": 103, "gate_min": 1029, "stops": 47, "burn": 777048},
+        {"day": "Tuesday", "fly": 93418, "cancelled": 434, "out": 79, "deiced": 1211, "deice_min": 57831, "deice_cost": 6192500, "gate": 78, "gate_min": 834, "stops": 44, "burn": 730653, "off": true}
+      ]
+    }
+  },
+  "defects": {
+    "src": "docs/noc.md#the-14-days",
+    "head": "14 days",
+    "columns": [
+      {"key": "found", "name": "Defects found"},
+      {"key": "closed", "name": "closed"},
+      {"key": "open", "name": "open when the day ends"},
+      {"key": "night", "name": "open after the night"},
+      {"key": "stand", "name": "Aircraft that stand with a defect"},
+      {"key": "stops", "name": "Legs that a limit stops"},
+      {"key": "swapped", "name": "with another aircraft"},
+      {"key": "fixed", "name": "held, or fixed at the gate"},
+      {"key": "lost", "name": "cancelled"},
+      {"key": "cost", "name": "Cost of the work, $ M", "dec": 1}
+    ],
+    "days": [
+      {"day": "Sunday", "found": 3997, "closed": 3092, "open": 2199, "night": 716, "stand": 0, "stops": 39, "swapped": 21, "fixed": 4, "lost": 14, "cost": 11.7},
+      {"day": "Monday", "found": 3905, "closed": 3870, "open": 2234, "night": 699, "stand": 0, "stops": 44, "swapped": 26, "fixed": 3, "lost": 15, "cost": 21.9},
+      {"day": "Tuesday", "found": 3753, "closed": 3811, "open": 2176, "night": 655, "stand": 80, "stops": 32, "swapped": 12, "fixed": 4, "lost": 16, "cost": 22.7, "off": true},
+      {"day": "Wednesday", "found": 3932, "closed": 3934, "open": 2174, "night": 698, "stand": 0, "stops": 48, "swapped": 27, "fixed": 3, "lost": 18, "cost": 22.4},
+      {"day": "Thursday", "found": 3935, "closed": 3798, "open": 2311, "night": 748, "stand": 0, "stops": 40, "swapped": 19, "fixed": 2, "lost": 19, "cost": 22.3},
+      {"day": "Friday", "found": 3972, "closed": 4048, "open": 2235, "night": 706, "stand": 0, "stops": 45, "swapped": 23, "fixed": 1, "lost": 21, "cost": 23.1},
+      {"day": "Saturday", "found": 3859, "closed": 3890, "open": 2204, "night": 679, "stand": 67, "stops": 38, "swapped": 20, "fixed": 3, "lost": 15, "cost": 24.5, "off": true},
+      {"day": "Sunday", "found": 3938, "closed": 3928, "open": 2214, "night": 715, "stand": 0, "stops": 52, "swapped": 32, "fixed": 3, "lost": 17, "cost": 21.9},
+      {"day": "Monday", "found": 3990, "closed": 3903, "open": 2301, "night": 725, "stand": 0, "stops": 46, "swapped": 24, "fixed": 4, "lost": 18, "cost": 22.5},
+      {"day": "Tuesday", "found": 3774, "closed": 3901, "open": 2174, "night": 644, "stand": 93, "stops": 35, "swapped": 13, "fixed": 8, "lost": 14, "cost": 22.6, "off": true},
+      {"day": "Wednesday", "found": 4031, "closed": 3974, "open": 2231, "night": 668, "stand": 0, "stops": 47, "swapped": 31, "fixed": 1, "lost": 15, "cost": 22.4},
+      {"day": "Thursday", "found": 3962, "closed": 3957, "open": 2236, "night": 696, "stand": 0, "stops": 36, "swapped": 14, "fixed": 3, "lost": 19, "cost": 21.2},
+      {"day": "Friday", "found": 3984, "closed": 3993, "open": 2227, "night": 656, "stand": 0, "stops": 37, "swapped": 19, "fixed": 1, "lost": 17, "cost": 22.6},
+      {"day": "Saturday", "found": 3796, "closed": 3852, "open": 2171, "night": 656, "stand": 83, "stops": 32, "swapped": 17, "fixed": 4, "lost": 11, "cost": 22.6, "off": true}
+    ]
+  }
+}

@@ -1,5 +1,5 @@
 {
-  "about": "The figures of revenue management that plate 8 draws. Each block has the section of the document that states it.",
+  "about": "The figures of revenue management that plate 9 draws. Each block has the section of the document that states it.",
   "frames": {"starts": [63, 56, 49, 42, 35, 30, 24, 21, 17, 14, 10, 7, 5, 3, 1, 0], "src": "docs/revenue-management.md#what-the-desk-shows"},
   "cancel": {
     "about": "The probability that a booking is cancelled, for each day on which it is held. It is twice that on the day of the booking and on the day after, and twice that from 7 days before departure.",

@@ -671,7 +671,7 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <circle cx="474" cy="751" r="1.6" class="dg"/>
 <text x="480" y="779" class="ts tg" text-anchor="start">The fare is paid at the sale.</text>
 <text x="480" y="791" class="ts tg" text-anchor="start">A distribution system has a fee for each segment,</text>
-<text x="480" y="803" class="ts tg" text-anchor="start">and a card costs 2 % of the amount paid.</text>
+<text x="480" y="803" class="ts tg" text-anchor="start">and a card costs 2 % of the amount paid.</text>
 <line x1="1095" y1="751" x2="1095" y2="777" class="lg"/>
 <circle cx="1095" cy="751" r="1.6" class="dg"/>
 <text x="1089" y="779" class="ts tg" text-anchor="end">The coupon is flown at the door.</text>
@@ -684,6 +684,6 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <line x1="1436" y1="751" x2="1436" y2="829" class="lg"/>
 <circle cx="1436" cy="751" r="1.6" class="dg"/>
 <text x="1430" y="831" class="ts tg" text-anchor="end">A carrier bills a flown coupon by miles,</text>
-<text x="1430" y="843" class="ts tg" text-anchor="end">less a charge of 9, 6, 7 or 0 %.</text>
+<text x="1430" y="843" class="ts tg" text-anchor="end">less a charge of 9, 6, 7 or 0 %.</text>
 <text x="0" y="859" class="ts tg2">Each mark is in docs/atlas/messages.json with its standard and its package. wholesky.io/atlas.html</text>
 </svg>
