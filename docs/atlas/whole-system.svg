@@ -14,7 +14,8 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 .lA{stroke:#a00000;stroke-width:2.6;fill:none}
 .dash{stroke-dasharray:3 2.4}
 .hit{stroke:transparent;stroke-width:9;fill:none}
-.d{fill:#111111}.dg{fill:#8b8b82}.dh{fill:#d2d2c6}.da{fill:#a00000}.dp{fill:#fffff8}
+.d{fill:#111111}.d1{fill:#55554f}.dg{fill:#8b8b82}.dh{fill:#d2d2c6}.da{fill:#a00000}.dp{fill:#fffff8}
+.bo{fill:none;stroke:#8b8b82;stroke-width:.6}
 .band{fill:#d2d2c6}.band2{fill:#8b8b82}
 </style>
 <rect width="1500" height="865" fill="#fffff8"/>
@@ -132,7 +133,7 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <text x="116" y="273">fares and pricing</text>
 </g>
 <g>
-<title>inventory, revenue management. The seats of each flight, the limits of the classes and the price of the next seat.</title>
+<title>inventory, revenue management. The seats of each cabin of each flight, the limits of the classes and the price of the next seat.</title>
 <line x1="292" y1="293" x2="1494" y2="293" class="lh"/>
 <text x="116" y="297">inventory, revenue management</text>
 </g>

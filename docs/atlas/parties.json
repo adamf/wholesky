@@ -30,7 +30,7 @@
       "systems": [
         {"id": "sked", "name": "schedule", "what": "The flights of the day, from the compiler or from an SSIM file.", "package": ["cmd/worldc", "jetway:pkg/ssim"]},
         {"id": "fares", "name": "fares and pricing", "what": "The filing of the carrier and its pricing desk.", "package": ["internal/tariff", "internal/pricing", "jetway:pkg/fare"]},
-        {"id": "inv", "name": "inventory, revenue management", "what": "The seats of each flight, the limits of the classes and the price of the next seat.", "package": ["internal/rm", "internal/revenue", "jetway:pkg/inventory"]},
+        {"id": "inv", "name": "inventory, revenue management", "what": "The seats of each cabin of each flight, the limits of the classes and the price of the next seat.", "package": ["internal/rm", "internal/revenue", "internal/cabins", "jetway:pkg/inventory", "jetway:pkg/cabin"]},
         {"id": "res", "name": "reservations", "what": "The carrier's book of record.", "package": ["internal/host", "jetway:pkg/pnr", "jetway:pkg/gateway"]},
         {"id": "tkt", "name": "ticketing and the accounts", "what": "The tickets, their coupons, and the carrier's book of money.", "package": ["internal/airline", "jetway:pkg/pnr"]}
       ],

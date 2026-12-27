@@ -78,6 +78,11 @@ table.cal thead tr:first-child th{border-bottom:0}
 table.cal tr.off td{color:var(--g2)}
 table.cal tr[data-w] td{border-bottom:1px solid var(--g2)}
 table.cal tr.rng td{color:var(--g1);font-style:italic;border-bottom:0}
+table.rmc{min-width:900px}
+table.rmc td:first-child,table.rmc th:first-child{width:17%;color:var(--g1)}
+table.rmc th{font-style:normal;color:var(--ink)}
+table.rmc th:first-child{font-style:italic}
+table.rmc svg.mk{vertical-align:0;margin-right:.3rem}
 table.cal tr.sub td{padding-top:1.1rem;color:var(--g1);font-style:italic;border-bottom:1px solid var(--g2)}
 table.cal td:first-child,table.cal th:first-child{white-space:nowrap}
 table.cal.dense{width:100%}
@@ -117,10 +122,12 @@ svg .lA{stroke:var(--acc);stroke-width:2.6;fill:none}
 svg .dash{stroke-dasharray:3 2.4}
 svg .hit{stroke:transparent;stroke-width:9;fill:none}
 svg .d{fill:var(--ink)}
+svg .d1{fill:var(--g1)}
 svg .dg{fill:var(--g2)}
 svg .dh{fill:var(--g3)}
 svg .da{fill:var(--acc)}
 svg .dp{fill:var(--paper)}
+svg .bo{fill:none;stroke:var(--g2);stroke-width:.6}
 svg .band{fill:var(--g3)}
 svg .band2{fill:var(--g2)}
 </style>
@@ -142,9 +149,11 @@ svg .band2{fill:var(--g2)}
 <li><span class="n">6</span><a href="#bridge">The bridge to an airline</a></li>
 <li><span class="n">7</span><a href="#irregular-day">The day that does not go to plan</a></li>
 <li><span class="n">8</span><a href="#days">14 days, and 1 day of delays</a></li>
-<li><span class="n">9</span><a href="#revenue-management">Revenue management</a></li>
-<li><span class="n">10</span><a href="#seat">The seat: 11 departments</a></li>
-<li><span class="n">11</span><a href="#built">What is built and what is not</a></li>
+<li><span class="n">9</span><a href="#cabins">The cabins of an aircraft, and their fares</a></li>
+<li><span class="n">10</span><a href="#front">A seat in front, from the booking to the door</a></li>
+<li><span class="n">11</span><a href="#revenue-management">Revenue management</a></li>
+<li><span class="n">12</span><a href="#seat">The seat: 11 departments</a></li>
+<li><span class="n">13</span><a href="#built">What is built and what is not</a></li>
 </ol>
 </nav>
 <section id="whole-system">
@@ -271,7 +280,7 @@ svg .band2{fill:var(--g2)}
 <text x="116" y="273">fares and pricing</text>
 </g>
 <g>
-<title>inventory, revenue management. The seats of each flight, the limits of the classes and the price of the next seat.</title>
+<title>inventory, revenue management. The seats of each cabin of each flight, the limits of the classes and the price of the next seat.</title>
 <line x1="292" y1="293" x2="1494" y2="293" class="lh"/>
 <text x="116" y="297">inventory, revenue management</text>
 </g>
@@ -845,7 +854,7 @@ svg .band2{fill:var(--g2)}
 </aside>
 </div>
 <div class="row">
-<p>4 marks are less than they look. The world sends no <span class="sc">SSM</span>: its schedule is a file, and a change on the day is an <span class="sc">ASM</span>. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release is a document of the dispatch desk and crosses no socket: the flight plan carries its alternate and its endurance, and the loadsheet has its fuel. <a href="#built">Plate 11</a> has what the world has of each system of an airline.</p>
+<p>4 marks are less than they look. The world sends no <span class="sc">SSM</span>: its schedule is a file, and a change on the day is an <span class="sc">ASM</span>. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release is a document of the dispatch desk and crosses no socket: the flight plan carries its alternate and its endurance, and the loadsheet has its fuel. <a href="#built">Plate 13</a> has what the world has of each system of an airline.</p>
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">missing-systems.md</a> lists what each system of the sheet lacks.</p>
 </aside>
@@ -2545,7 +2554,7 @@ svg .band2{fill:var(--g2)}
 <section id="bridge">
 <h2><span class="no">Plate 6</span>The bridge to an airline</h2>
 <div class="row">
-<p>On 25 December 2026 the recorded day of the United States ended with operating margins of 33 to 42 %. The reports of the 4 carriers for 2025 have 1.5 to 9.2 %. The work of 27 December 2026 found 5 causes, and this plate has each with its size. 3 are fixed. The fare level had the taxes in it, which is about 10 points of margin. The costs were of 2019, which is 14 to 15 points. The rate for staff and overheads paid for the events of a day 2 times, which is 2 points. 2 are not fixed: the recorded day is a peak day, and the fuel is of the world&#x27;s day, where the fares are of April 2025 to March 2026.</p>
+<p>On 25 December 2026 the recorded day of the United States ended with operating margins of 33 to 42 %. The reports of the 4 carriers for 2025 have 1.5 to 9.2 %. The work of 27 December 2026 found 5 causes, and this plate has each with its size. 3 are fixed. The fare level had the taxes in it, which is about 10 points of margin. The costs were of 2019, which is 14 to 15 points. The rate for staff and overheads paid for the events of a day 2 times, which is 2 points. The recorded day is a peak day, and a week has its quiet days. The fuel is of the world&#x27;s day, where the fares are of April 2025 to March 2026. That cause is part fixed: each fare has a fuel part since 27 December 2026.</p>
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#the-bridge-to-an-airline">business.md, The bridge to an airline</a>. The 10 points are worked out from the fares: the day was not flown at the old level.</p>
 <p>The passengers, the fares and the costs are the world&#x27;s. The published figures are of the carriers&#x27; reports, and each has its page in the document.</p>
@@ -3550,13 +3559,14 @@ svg .band2{fill:var(--g2)}
 <p>The week of January 2027 was flown a second time with the fuel of a world of seed 0, $3.93 to $4.08 a gallon. The document has its week and no day of it, and the graphs have it as a hollow dot.</p>
 <p>A year is an estimate. It gives each month the revenue and the cost of a week between the 2 measured weeks, by the month&#x27;s count of travellers. 2 weeks are measured, and the schedule of the world has no season.</p>
 <p>No report of Spirit or of Frontier was read.</p>
+<p>The weeks of this figure were flown before the cabins.</p>
 </aside>
 </div>
 </figure>
 <div class="row">
 <p>A week is not a busy day. In the week of January 2026 the best day of each carrier has 8 to 10 points more margin than its week, and a Saturday has 26 to 30 points less: it has 0.76 of the travellers, at the fares of leisure travellers, and 9 flights in 10 of a busy day. The week of July has 8 points more margin than the week of January for United and Southwest, and 16 to 18 points more for Spirit and Frontier. The 2 weeks of January differ in their fuel. With fuel at $3.32 to $3.56 in place of $2.06 to $2.28, the margin of the week is 10 points lower for United and Southwest, and 15 to 16 points lower for Spirit and Frontier.</p>
 <aside class="mn">
-<p>No carrier of the world takes flights out of a quiet day, and the fares do not follow the fuel. <a href="https://github.com/adamf/wholesky/blob/main/docs/known-defects.md">known-defects.md</a> has both as open.</p>
+<p>No carrier of the world takes flights out of a quiet day. <a href="https://github.com/adamf/wholesky/blob/main/docs/known-defects.md">known-defects.md</a> has that as open.</p>
 </aside>
 </div>
 <div class="row">
@@ -3565,6 +3575,839 @@ svg .band2{fill:var(--g2)}
 <p>United&#x27;s report has 8.0 % at a load of 0.822, where the 2 weeks have 0.718 and 0.806.</p>
 </aside>
 </div>
+<div class="row">
+<p>Since 27 December 2026 each fare has a fuel part: what the fare carries of the change in the cost of fuel from the months of the fares. A carrier compares what it pays for a gallon with $2.12, the level of those months. What it pays is the mean price over 60 days, less what its hedges pay it. The difference counts in whole steps of 15 cents, toward 0. The fuel part of 1 flight is the steps, times 15 cents, times the gallons that the carrier burns for a passenger over the distance, times the carrier&#x27;s share. Each fare of the flight has that amount, the same for each class.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#the-fuel-part-of-a-fare">business.md, The fuel part of a fare</a>. The step is that of the surcharge table of Japan Airlines, ¥1,000 a barrel. The gallons of a passenger are those of a seat over 0.82, which is the load of the months of the fares.</p>
+<p>The lever <code>fuelfares</code> of the pricing department sets the share, from 1 to 200 %. A carrier on autopilot carries all of the change.</p>
+<p>The world files no fee <span class="sc">YQ</span>: the amount is in the fare. An award has no fuel part, and a ticket that is sold keeps its price.</p>
+</aside>
+</div>
+<figure class="wide" id="fig-fuel-rule">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 297" role="img" aria-label="At the left, the steps of the fuel part by what a carrier pays for a gallon: 1 step for each 15 cents over the level of the months of the fares. At the right, the fuel part of 1 flight by its length." style="min-width:1240px">
+<text x="0" y="14" class="tg"><tspan class="sc">THE STEPS</tspan></text>
+<text x="0" y="28" class="ts tg ti">by what a carrier pays for a gallon: the mean price over 60 days, less what its hedges pay</text>
+<line x1="96" y1="220" x2="879.2" y2="220" class="lh"/>
+<text x="88" y="224" class="ts tg num" text-anchor="end">−1</text>
+<line x1="96" y1="205" x2="879.2" y2="205" class="lg"/>
+<text x="88" y="209" class="ts tg num" text-anchor="end">0</text>
+<line x1="96" y1="190" x2="879.2" y2="190" class="lh"/>
+<text x="88" y="194" class="ts tg num" text-anchor="end">1</text>
+<line x1="96" y1="175" x2="879.2" y2="175" class="lh"/>
+<text x="88" y="179" class="ts tg num" text-anchor="end">2</text>
+<line x1="96" y1="160" x2="879.2" y2="160" class="lh"/>
+<text x="88" y="164" class="ts tg num" text-anchor="end">3</text>
+<line x1="96" y1="145" x2="879.2" y2="145" class="lh"/>
+<text x="88" y="149" class="ts tg num" text-anchor="end">4</text>
+<line x1="96" y1="130" x2="879.2" y2="130" class="lh"/>
+<text x="88" y="134" class="ts tg num" text-anchor="end">5</text>
+<line x1="96" y1="115" x2="879.2" y2="115" class="lh"/>
+<text x="88" y="119" class="ts tg num" text-anchor="end">6</text>
+<line x1="96" y1="100" x2="879.2" y2="100" class="lh"/>
+<text x="88" y="104" class="ts tg num" text-anchor="end">7</text>
+<line x1="96" y1="85" x2="879.2" y2="85" class="lh"/>
+<text x="88" y="89" class="ts tg num" text-anchor="end">8</text>
+<line x1="96" y1="70" x2="879.2" y2="70" class="lh"/>
+<text x="88" y="74" class="ts tg num" text-anchor="end">9</text>
+<text x="88" y="58" class="ts tg" text-anchor="end">steps</text>
+<path d="M153.2 205 L285.2 205 L285.2 190 L351.2 190 L351.2 175 L417.2 175 L417.2 160 L483.2 160 L483.2 145 L549.2 145 L549.2 130 L615.2 130 L615.2 115 L681.2 115 L681.2 100 L747.2 100 L747.2 85 L813.2 85 L813.2 70 L879.2 70" class="lb"/>
+<path d="M96 220 L153.2 220 L153.2 205 L153.2 205" class="lb"/>
+<line x1="166.4" y1="220" x2="166.4" y2="225" class="lg"/>
+<text x="166.4" y="237" class="ts tg num" text-anchor="middle">$2.00</text>
+<line x1="386.4" y1="220" x2="386.4" y2="225" class="lg"/>
+<text x="386.4" y="237" class="ts tg num" text-anchor="middle">$2.50</text>
+<line x1="606.4" y1="220" x2="606.4" y2="225" class="lg"/>
+<text x="606.4" y="237" class="ts tg num" text-anchor="middle">$3.00</text>
+<line x1="826.4" y1="220" x2="826.4" y2="225" class="lg"/>
+<text x="826.4" y="237" class="ts tg num" text-anchor="middle">$3.50</text>
+<line x1="96" y1="220" x2="879.2" y2="220" class="lg"/>
+<line x1="219.2" y1="220" x2="219.2" y2="122" class="lg dash"/>
+<text x="225.2" y="128" class="ts">$2.12, the level of the months of the fares</text>
+<text x="225.2" y="140" class="ts tg">1 step is 15 cents a gallon, and a part of a step is no step</text>
+<g>
+<title>United, Southwest, Spirit and Frontier, 25 to 31 January 2027: $3.47 to $3.49 a gallon, which is 9 steps.</title>
+<line x1="811.2" y1="70" x2="824" y2="70" class="lA"/>
+<line x1="811.2" y1="70" x2="824" y2="70" class="hit"/>
+</g>
+<g>
+<title>Lufthansa and Air France, 26 January 2027, with a hedge: $3.28 a gallon, which is 7 steps.</title>
+<line x1="727.6" y1="100" x2="731.6" y2="100" class="lA"/>
+<line x1="727.6" y1="100" x2="731.6" y2="100" class="hit"/>
+</g>
+<g>
+<title>easyJet and Transavia France, 26 January 2027, with a hedge: $3.17 a gallon, which is 7 steps.</title>
+<line x1="679.2" y1="100" x2="683.2" y2="100" class="lA"/>
+<line x1="679.2" y1="100" x2="683.2" y2="100" class="hit"/>
+</g>
+<g>
+<title>United, Southwest, Spirit and Frontier, 26 January to 1 February 2026: $1.97 to $1.99 a gallon, which is 0 steps.</title>
+<line x1="151.2" y1="205" x2="164" y2="205" class="lA"/>
+<line x1="151.2" y1="205" x2="164" y2="205" class="hit"/>
+</g>
+<text x="96" y="254" class="ts">United, Southwest, Spirit and Frontier: $1.97 to $1.99</text>
+<text x="96" y="266" class="ts tg">26 January to 1 February 2026: less than 1 step under the level, and no fuel part</text>
+<text x="673.2" y="80" class="ts" text-anchor="end">Lufthansa and Air France: $3.28; easyJet and Transavia France: $3.17</text>
+<text x="673.2" y="92" class="ts tg" text-anchor="end">26 January 2027, with a hedge, 7 steps</text>
+<text x="805.2" y="50" class="ts" text-anchor="end">United, Southwest, Spirit and Frontier: $3.47 to $3.49</text>
+<text x="805.2" y="62" class="ts tg" text-anchor="end">25 to 31 January 2027, 9 steps</text>
+<text x="980" y="14" class="tg"><tspan class="sc">THE FUEL PART OF 1 FLIGHT</tspan></text>
+<text x="980" y="28" class="ts tg ti">at 9 steps, which is $1.35 a gallon: the world&#x27;s United</text>
+<line x1="1010" y1="220" x2="1446.8" y2="220" class="lg"/>
+<line x1="1010" y1="220" x2="1446.8" y2="220" class="lg"/>
+<text x="1002" y="224" class="ts tg num" text-anchor="end">$0</text>
+<line x1="1010" y1="188" x2="1446.8" y2="188" class="lh"/>
+<text x="1002" y="192" class="ts tg num" text-anchor="end">$10</text>
+<line x1="1010" y1="156" x2="1446.8" y2="156" class="lh"/>
+<text x="1002" y="160" class="ts tg num" text-anchor="end">$20</text>
+<line x1="1010" y1="124" x2="1446.8" y2="124" class="lh"/>
+<text x="1002" y="128" class="ts tg num" text-anchor="end">$30</text>
+<line x1="1010" y1="92" x2="1446.8" y2="92" class="lh"/>
+<text x="1002" y="96" class="ts tg num" text-anchor="end">$40</text>
+<path d="M1052 197.6 L1094 184.8 L1178 162.4 L1262 136.8 L1430 88.8" class="l"/>
+<g>
+<title>A flight of 250 miles: 5.2 gallons for a passenger, and a fuel part of $7 at 9 steps.</title>
+<circle cx="1052" cy="197.6" r="2.7" class="d"/>
+<circle cx="1052" cy="197.6" r="1" class="hit"/>
+<text x="1046" y="191.6" class="ts num" text-anchor="end">$7</text>
+<text x="1059" y="208.6" class="ts tg num">5.2 gallons</text>
+<line x1="1052" y1="220" x2="1052" y2="225" class="lg"/>
+<text x="1052" y="237" class="ts tg num" text-anchor="middle">250</text>
+</g>
+<g>
+<title>A flight of 500 miles: 8.0 gallons for a passenger, and a fuel part of $11 at 9 steps.</title>
+<circle cx="1094" cy="184.8" r="2.7" class="d"/>
+<circle cx="1094" cy="184.8" r="1" class="hit"/>
+<text x="1088" y="178.8" class="ts num" text-anchor="end">$11</text>
+<text x="1101" y="195.8" class="ts tg num">8.0 gallons</text>
+<line x1="1094" y1="220" x2="1094" y2="225" class="lg"/>
+<text x="1094" y="237" class="ts tg num" text-anchor="middle">500</text>
+</g>
+<g>
+<title>A flight of 1,000 miles: 13.6 gallons for a passenger, and a fuel part of $18 at 9 steps.</title>
+<circle cx="1178" cy="162.4" r="2.7" class="d"/>
+<circle cx="1178" cy="162.4" r="1" class="hit"/>
+<text x="1172" y="156.4" class="ts num" text-anchor="end">$18</text>
+<text x="1185" y="173.4" class="ts tg num">13.6 gallons</text>
+<line x1="1178" y1="220" x2="1178" y2="225" class="lg"/>
+<text x="1178" y="237" class="ts tg num" text-anchor="middle">1,000</text>
+</g>
+<g>
+<title>A flight of 1,500 miles: 19.2 gallons for a passenger, and a fuel part of $26 at 9 steps.</title>
+<circle cx="1262" cy="136.8" r="2.7" class="d"/>
+<circle cx="1262" cy="136.8" r="1" class="hit"/>
+<text x="1256" y="130.8" class="ts num" text-anchor="end">$26</text>
+<text x="1269" y="147.8" class="ts tg num">19.2 gallons</text>
+<line x1="1262" y1="220" x2="1262" y2="225" class="lg"/>
+<text x="1262" y="237" class="ts tg num" text-anchor="middle">1,500</text>
+</g>
+<g>
+<title>A flight of 2,500 miles: 30.4 gallons for a passenger, and a fuel part of $41 at 9 steps.</title>
+<circle cx="1430" cy="88.8" r="2.7" class="d"/>
+<circle cx="1430" cy="88.8" r="1" class="hit"/>
+<text x="1424" y="82.8" class="ts num" text-anchor="end">$41</text>
+<text x="1437" y="99.8" class="ts tg num">30.4 gallons</text>
+<line x1="1430" y1="220" x2="1430" y2="225" class="lg"/>
+<text x="1430" y="237" class="ts tg num" text-anchor="middle">2,500</text>
+</g>
+<text x="1452.8" y="237" class="ts tg">miles</text>
+</svg>
+</div>
+<div class="row">
+<figcaption>The rule of the fuel part. At the left, the steps by what a carrier pays for a gallon, with what the carriers of 3 measures pay as red marks. At the right, the fuel part of 1 flight of the world&#x27;s United at 9 steps, by the length of the flight, with the gallons for a passenger.</figcaption>
+<aside class="mn">
+<p>A carrier of Europe begins with a hedge, so it pays less than the market and has 7 steps.</p>
+<p>In the week of January 2026 the 4 carriers pay 13 to 15 cents under the level, which is less than 1 step, and no fare has a fuel part.</p>
+<p>The amounts follow the fuel that is burned, which rises faster with the distance than the fare tables of 2 airlines: Southwest&#x27;s 3 bands of 2012 were in the ratio 1 to 1.5 to 2.5.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>The measure of the week flew the week of 25 to 31 January 2027 2 times: with the lever at off, and with the autopilot&#x27;s rule. A hybrid carrier and an ultra-low-cost carrier get most of the fuel back: the revenue of Southwest, Spirit and Frontier rises by 57 to 74 % of what their fuel costs more than in January 2026. A network carrier gets 6 % back. United&#x27;s fares for a passenger rise by $13, where the part is about $25. It loses 4.4 % of its passengers, and its revenue rises by 0.6 %.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#a-week-of-money-with-the-fuel-part">business.md, A week of money with the fuel part</a>. A run of this measure has no noise: the week with the lever at off is the week of January 2027 of the figure above, to the cent.</p>
+<p>Delta recovered about 60 % of the fuel cost increase in the second quarter of 2026, and United 72 % in the third quarter.</p>
+<p>A leisure traveller of the world pays the lowest fare of the market, and no more than 1.2 times it for half of them. A network carrier files at 1.06 of the market. A traveller who cannot pay a class with the part buys a lower class, or does not fly.</p>
+</aside>
+</div>
+<figure class="wide" id="fig-fuel-week">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 488" role="img" aria-label="4 graphs, 1 for each of 4 carriers of the United States. Each has the operating margin of the 7 days of 1 week of January 2027 with the fuel part of a fare and with none, and of the week of January 2026." style="min-width:1240px">
+<text x="0" y="14" class="tg"><tspan class="sc">THE WEEK OF 25 TO 31 JANUARY 2027</tspan></text>
+<text x="0" y="28" class="ts tg ti">$3.47 to $3.49 a gallon over 60 days: 9 steps, which is $1.35</text>
+<line x1="0" y1="50" x2="28" y2="50" class="lb"/>
+<circle cx="14" cy="50" r="2.1" class="d"/>
+<text x="36" y="54" class="ts">with the fuel part</text>
+<text x="36" y="66" class="ts tg">the autopilot&#x27;s rule: all of the change</text>
+<line x1="0" y1="84" x2="28" y2="84" class="l dash"/>
+<circle cx="14" cy="84" r="2.1" class="d"/>
+<text x="36" y="88" class="ts">with no fuel part</text>
+<text x="36" y="100" class="ts tg">the lever fuelfares at off</text>
+<line x1="0" y1="118" x2="28" y2="118" class="lg"/>
+<circle cx="14" cy="118" r="2.1" class="dg"/>
+<text x="36" y="122" class="ts">26 January to 1 February 2026</text>
+<text x="36" y="134" class="ts tg">$2.06 to $2.28 a gallon, before the rise</text>
+<text x="0" y="158" class="ts tg ti">These weeks were flown before the cabins.</text>
+<text x="0" y="260" class="tg"><tspan class="sc">REVENUE MORE</tspan></text>
+<text x="0" y="274" class="ts tg ti">as a share of what the fuel costs more than in January 2026</text>
+<line x1="74" y1="282" x2="74" y2="348" class="lh"/>
+<text x="74" y="360" class="ts tg num" text-anchor="middle">0 %</text>
+<line x1="149" y1="282" x2="149" y2="348" class="lh"/>
+<text x="149" y="360" class="ts tg num" text-anchor="middle">50 %</text>
+<line x1="224" y1="282" x2="224" y2="348" class="lh"/>
+<text x="224" y="360" class="ts tg num" text-anchor="middle">100 %</text>
+<text x="66" y="295" class="ts" text-anchor="end">United</text>
+<rect x="74" y="288" width="8.6" height="6" class="d"/>
+<text x="66" y="310" class="ts" text-anchor="end">Southwest</text>
+<rect x="74" y="303" width="85.2" height="6" class="d"/>
+<text x="66" y="325" class="ts" text-anchor="end">Spirit</text>
+<rect x="74" y="318" width="110.9" height="6" class="d"/>
+<text x="66" y="340" class="ts" text-anchor="end">Frontier</text>
+<rect x="74" y="333" width="100.1" height="6" class="d"/>
+<g>
+<title>Delta, the second quarter of 2026: about 60 % of the fuel cost increase came back.</title>
+<line x1="164" y1="280" x2="164" y2="350" class="la"/>
+<line x1="164" y1="280" x2="164" y2="350" class="hit"/>
+</g>
+<g>
+<title>United, the third quarter of 2026: 72 % of the fuel cost increase came back.</title>
+<line x1="182" y1="280" x2="182" y2="350" class="la"/>
+<line x1="182" y1="280" x2="182" y2="350" class="hit"/>
+</g>
+<text x="87.5" y="295" class="ts num halo">5.7 %</text>
+<text x="187" y="310" class="ts num halo">56.8 %</text>
+<text x="189.9" y="325" class="ts num halo">73.9 %</text>
+<text x="187" y="340" class="ts num halo">66.7 %</text>
+<text x="0" y="408" class="ts tg">The red marks are what 2 airlines had back:</text>
+<text x="0" y="421" class="ts ta">Delta, the second quarter of 2026: about 60 %</text>
+<text x="0" y="434" class="ts ta">United, the third quarter of 2026: 72 %</text>
+<text x="308" y="14" class="fb">United</text>
+<text x="308" y="28" class="ts tg">a network carrier</text>
+<line x1="308" y1="312.3" x2="552" y2="312.3" class="lh"/>
+<text x="302" y="316.3" class="ts tg num" text-anchor="end">−40 %</text>
+<line x1="308" y1="243.3" x2="552" y2="243.3" class="lh"/>
+<text x="302" y="247.3" class="ts tg num" text-anchor="end">−20 %</text>
+<line x1="308" y1="174.3" x2="552" y2="174.3" class="lg"/>
+<text x="302" y="178.3" class="ts tg num" text-anchor="end">0 %</text>
+<line x1="308" y1="105.4" x2="552" y2="105.4" class="lh"/>
+<text x="302" y="109.4" class="ts tg num" text-anchor="end">20 %</text>
+<path d="M316 130.6 L346 189.2 L376 174 L406 130.6 L436 145 L466 269.9 L496 170.2" class="lg"/>
+<g>
+<title>United, Monday, of 26 January to 1 February 2026: a margin of 12.7 % with 0.765 of the seats full.</title>
+<circle cx="316" cy="130.6" r="2.1" class="dg"/>
+<circle cx="316" cy="130.6" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Tuesday, of 26 January to 1 February 2026: a margin of −4.3 % with 0.655 of the seats full.</title>
+<circle cx="346" cy="189.2" r="2.1" class="dg"/>
+<circle cx="346" cy="189.2" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Wednesday, of 26 January to 1 February 2026: a margin of 0.1 % with 0.667 of the seats full.</title>
+<circle cx="376" cy="174" r="2.1" class="dg"/>
+<circle cx="376" cy="174" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Thursday, of 26 January to 1 February 2026: a margin of 12.7 % with 0.770 of the seats full.</title>
+<circle cx="406" cy="130.6" r="2.1" class="dg"/>
+<circle cx="406" cy="130.6" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Friday, of 26 January to 1 February 2026: a margin of 8.5 % with 0.763 of the seats full.</title>
+<circle cx="436" cy="145" r="2.1" class="dg"/>
+<circle cx="436" cy="145" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Saturday, of 26 January to 1 February 2026: a margin of −27.7 % with 0.628 of the seats full.</title>
+<circle cx="466" cy="269.9" r="2.1" class="dg"/>
+<circle cx="466" cy="269.9" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Sunday, of 26 January to 1 February 2026: a margin of 1.2 % with 0.763 of the seats full.</title>
+<circle cx="496" cy="170.2" r="2.1" class="dg"/>
+<circle cx="496" cy="170.2" r="1" class="hit"/>
+</g>
+<g>
+<title>United, the week of 26 January to 1 February 2026: a margin of 2.3 %.</title>
+<line x1="532" y1="166.4" x2="548" y2="166.4" class="lg"/>
+<line x1="532" y1="166.4" x2="548" y2="166.4" class="hit"/>
+</g>
+<path d="M316 160.6 L346 224 L376 207.8 L406 160.2 L436 176.4 L466 314 L496 217.4" class="l dash"/>
+<g>
+<title>United, Monday, with no fuel part: a margin of 4.0 % with 0.765 of the seats full, and fares of $264 for a passenger.</title>
+<circle cx="316" cy="160.6" r="2.1" class="d"/>
+<circle cx="316" cy="160.6" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Tuesday, with no fuel part: a margin of −14.4 % with 0.655 of the seats full, and fares of $264 for a passenger.</title>
+<circle cx="346" cy="224" r="2.1" class="d"/>
+<circle cx="346" cy="224" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Wednesday, with no fuel part: a margin of −9.7 % with 0.667 of the seats full, and fares of $264 for a passenger.</title>
+<circle cx="376" cy="207.8" r="2.1" class="d"/>
+<circle cx="376" cy="207.8" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Thursday, with no fuel part: a margin of 4.1 % with 0.770 of the seats full, and fares of $264 for a passenger.</title>
+<circle cx="406" cy="160.2" r="2.1" class="d"/>
+<circle cx="406" cy="160.2" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Friday, with no fuel part: a margin of −0.6 % with 0.763 of the seats full, and fares of $254 for a passenger.</title>
+<circle cx="436" cy="176.4" r="2.1" class="d"/>
+<circle cx="436" cy="176.4" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Saturday, with no fuel part: a margin of −40.5 % with 0.628 of the seats full, and fares of $226 for a passenger.</title>
+<circle cx="466" cy="314" r="2.1" class="d"/>
+<circle cx="466" cy="314" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Sunday, with no fuel part: a margin of −12.5 % with 0.736 of the seats full, and fares of $235 for a passenger.</title>
+<circle cx="496" cy="217.4" r="2.1" class="d"/>
+<circle cx="496" cy="217.4" r="1" class="hit"/>
+</g>
+<g>
+<title>United, the week with no fuel part: a margin of −7.9 %.</title>
+<line x1="532" y1="201.6" x2="548" y2="201.6" class="lb dash"/>
+<line x1="532" y1="201.6" x2="548" y2="201.6" class="hit"/>
+</g>
+<path d="M316 158.1 L346 220.6 L376 200.9 L406 157.4 L436 174.7 L466 318.5 L496 219.2" class="lb"/>
+<g>
+<title>United, Monday, with the fuel part: a margin of 4.7 % with 0.736 of the seats full, and fares of $277 for a passenger.</title>
+<circle cx="316" cy="158.1" r="2.1" class="d"/>
+<circle cx="316" cy="158.1" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Tuesday, with the fuel part: a margin of −13.4 % with 0.625 of the seats full, and fares of $278 for a passenger.</title>
+<circle cx="346" cy="220.6" r="2.1" class="d"/>
+<circle cx="346" cy="220.6" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Wednesday, with the fuel part: a margin of −7.7 % with 0.644 of the seats full, and fares of $279 for a passenger.</title>
+<circle cx="376" cy="200.9" r="2.1" class="d"/>
+<circle cx="376" cy="200.9" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Thursday, with the fuel part: a margin of 4.9 % with 0.741 of the seats full, and fares of $276 for a passenger.</title>
+<circle cx="406" cy="157.4" r="2.1" class="d"/>
+<circle cx="406" cy="157.4" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Friday, with the fuel part: a margin of −0.1 % with 0.728 of the seats full, and fares of $267 for a passenger.</title>
+<circle cx="436" cy="174.7" r="2.1" class="d"/>
+<circle cx="436" cy="174.7" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Saturday, with the fuel part: a margin of −41.8 % with 0.587 of the seats full, and fares of $240 for a passenger.</title>
+<circle cx="466" cy="318.5" r="2.1" class="d"/>
+<circle cx="466" cy="318.5" r="1" class="hit"/>
+</g>
+<g>
+<title>United, Sunday, with the fuel part: a margin of −13.0 % with 0.702 of the seats full, and fares of $246 for a passenger.</title>
+<circle cx="496" cy="219.2" r="2.1" class="d"/>
+<circle cx="496" cy="219.2" r="1" class="hit"/>
+</g>
+<g>
+<title>United, the week with the fuel part: a margin of −7.3 %.</title>
+<line x1="532" y1="199.5" x2="548" y2="199.5" class="lb"/>
+<line x1="532" y1="199.5" x2="548" y2="199.5" class="hit"/>
+</g>
+<text x="316" y="380" class="ts tg" text-anchor="middle">Mon</text>
+<text x="346" y="380" class="ts tg" text-anchor="middle">Tue</text>
+<text x="376" y="380" class="ts tg" text-anchor="middle">Wed</text>
+<text x="406" y="380" class="ts tg" text-anchor="middle">Thu</text>
+<text x="436" y="380" class="ts tg" text-anchor="middle">Fri</text>
+<text x="466" y="380" class="ts tg" text-anchor="middle">Sat</text>
+<text x="496" y="380" class="ts tg" text-anchor="middle">Sun</text>
+<text x="540" y="380" class="ts tg" text-anchor="middle">the week</text>
+<line x1="308" y1="395" x2="552" y2="395" class="lh"/>
+<text x="308" y="408" class="ts tg">with the fuel part</text>
+<text x="484" y="408" class="ts num" text-anchor="end">−7.3 %</text>
+<text x="490" y="408" class="ts tg num">at 0.683</text>
+<text x="308" y="421" class="ts tg">with no fuel part</text>
+<text x="484" y="421" class="ts num" text-anchor="end">−7.9 %</text>
+<text x="490" y="421" class="ts tg num">at 0.714</text>
+<text x="308" y="434" class="ts tg">January 2026</text>
+<text x="484" y="434" class="ts num tg" text-anchor="end">2.3 %</text>
+<text x="308" y="447" class="ts tg">fares for a passenger</text>
+<text x="484" y="447" class="ts num" text-anchor="end">$267</text>
+<text x="490" y="447" class="ts tg num">from $254</text>
+<text x="308" y="460" class="ts tg">passengers</text>
+<text x="484" y="460" class="ts num" text-anchor="end">−4.4 %</text>
+<text x="308" y="473" class="ts tg">revenue</text>
+<text x="484" y="473" class="ts num" text-anchor="end">+0.6 %</text>
+<text x="608" y="14" class="fb">Southwest</text>
+<text x="608" y="28" class="ts tg">a hybrid carrier</text>
+<line x1="608" y1="312.3" x2="852" y2="312.3" class="lh"/>
+<line x1="608" y1="243.3" x2="852" y2="243.3" class="lh"/>
+<line x1="608" y1="174.3" x2="852" y2="174.3" class="lg"/>
+<line x1="608" y1="105.4" x2="852" y2="105.4" class="lh"/>
+<path d="M616 92.6 L646 147.1 L676 126.8 L706 92.6 L736 104 L766 211.2 L796 121.2" class="lg"/>
+<g>
+<title>Southwest, Monday, of 26 January to 1 February 2026: a margin of 23.7 % with 0.776 of the seats full.</title>
+<circle cx="616" cy="92.6" r="2.1" class="dg"/>
+<circle cx="616" cy="92.6" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Tuesday, of 26 January to 1 February 2026: a margin of 7.9 % with 0.681 of the seats full.</title>
+<circle cx="646" cy="147.1" r="2.1" class="dg"/>
+<circle cx="646" cy="147.1" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Wednesday, of 26 January to 1 February 2026: a margin of 13.8 % with 0.701 of the seats full.</title>
+<circle cx="676" cy="126.8" r="2.1" class="dg"/>
+<circle cx="676" cy="126.8" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Thursday, of 26 January to 1 February 2026: a margin of 23.7 % with 0.779 of the seats full.</title>
+<circle cx="706" cy="92.6" r="2.1" class="dg"/>
+<circle cx="706" cy="92.6" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Friday, of 26 January to 1 February 2026: a margin of 20.4 % with 0.776 of the seats full.</title>
+<circle cx="736" cy="104" r="2.1" class="dg"/>
+<circle cx="736" cy="104" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Saturday, of 26 January to 1 February 2026: a margin of −10.7 % with 0.671 of the seats full.</title>
+<circle cx="766" cy="211.2" r="2.1" class="dg"/>
+<circle cx="766" cy="211.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Sunday, of 26 January to 1 February 2026: a margin of 15.4 % with 0.784 of the seats full.</title>
+<circle cx="796" cy="121.2" r="2.1" class="dg"/>
+<circle cx="796" cy="121.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, the week of 26 January to 1 February 2026: a margin of 15.2 %.</title>
+<line x1="832" y1="121.9" x2="848" y2="121.9" class="lg"/>
+<line x1="832" y1="121.9" x2="848" y2="121.9" class="hit"/>
+</g>
+<path d="M616 121.6 L646 180.9 L676 159.5 L706 121.2 L736 134 L766 253.3 L796 167.1" class="l dash"/>
+<g>
+<title>Southwest, Monday, with no fuel part: a margin of 15.3 % with 0.776 of the seats full, and fares of $183 for a passenger.</title>
+<circle cx="616" cy="121.6" r="2.1" class="d"/>
+<circle cx="616" cy="121.6" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Tuesday, with no fuel part: a margin of −1.9 % with 0.681 of the seats full, and fares of $176 for a passenger.</title>
+<circle cx="646" cy="180.9" r="2.1" class="d"/>
+<circle cx="646" cy="180.9" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Wednesday, with no fuel part: a margin of 4.3 % with 0.701 of the seats full, and fares of $177 for a passenger.</title>
+<circle cx="676" cy="159.5" r="2.1" class="d"/>
+<circle cx="676" cy="159.5" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Thursday, with no fuel part: a margin of 15.4 % with 0.779 of the seats full, and fares of $182 for a passenger.</title>
+<circle cx="706" cy="121.2" r="2.1" class="d"/>
+<circle cx="706" cy="121.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Friday, with no fuel part: a margin of 11.7 % with 0.776 of the seats full, and fares of $175 for a passenger.</title>
+<circle cx="736" cy="134" r="2.1" class="d"/>
+<circle cx="736" cy="134" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Saturday, with no fuel part: a margin of −22.9 % with 0.671 of the seats full, and fares of $149 for a passenger.</title>
+<circle cx="766" cy="253.3" r="2.1" class="d"/>
+<circle cx="766" cy="253.3" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Sunday, with no fuel part: a margin of 2.1 % with 0.760 of the seats full, and fares of $160 for a passenger.</title>
+<circle cx="796" cy="167.1" r="2.1" class="d"/>
+<circle cx="796" cy="167.1" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, the week with no fuel part: a margin of 5.4 %.</title>
+<line x1="832" y1="155.7" x2="848" y2="155.7" class="lb dash"/>
+<line x1="832" y1="155.7" x2="848" y2="155.7" class="hit"/>
+</g>
+<path d="M616 107.8 L646 162.6 L676 143.3 L706 107.1 L736 117.4 L766 229.2 L796 148.8" class="lb"/>
+<g>
+<title>Southwest, Monday, with the fuel part: a margin of 19.3 % with 0.783 of the seats full, and fares of $190 for a passenger.</title>
+<circle cx="616" cy="107.8" r="2.1" class="d"/>
+<circle cx="616" cy="107.8" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Tuesday, with the fuel part: a margin of 3.4 % with 0.686 of the seats full, and fares of $185 for a passenger.</title>
+<circle cx="646" cy="162.6" r="2.1" class="d"/>
+<circle cx="646" cy="162.6" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Wednesday, with the fuel part: a margin of 9.0 % with 0.701 of the seats full, and fares of $186 for a passenger.</title>
+<circle cx="676" cy="143.3" r="2.1" class="d"/>
+<circle cx="676" cy="143.3" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Thursday, with the fuel part: a margin of 19.5 % with 0.786 of the seats full, and fares of $190 for a passenger.</title>
+<circle cx="706" cy="107.1" r="2.1" class="d"/>
+<circle cx="706" cy="107.1" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Friday, with the fuel part: a margin of 16.5 % with 0.782 of the seats full, and fares of $184 for a passenger.</title>
+<circle cx="736" cy="117.4" r="2.1" class="d"/>
+<circle cx="736" cy="117.4" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Saturday, with the fuel part: a margin of −15.9 % with 0.666 of the seats full, and fares of $160 for a passenger.</title>
+<circle cx="766" cy="229.2" r="2.1" class="d"/>
+<circle cx="766" cy="229.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, Sunday, with the fuel part: a margin of 7.4 % with 0.761 of the seats full, and fares of $170 for a passenger.</title>
+<circle cx="796" cy="148.8" r="2.1" class="d"/>
+<circle cx="796" cy="148.8" r="1" class="hit"/>
+</g>
+<g>
+<title>Southwest, the week with the fuel part: a margin of 10.2 %.</title>
+<line x1="832" y1="139.2" x2="848" y2="139.2" class="lb"/>
+<line x1="832" y1="139.2" x2="848" y2="139.2" class="hit"/>
+</g>
+<text x="616" y="380" class="ts tg" text-anchor="middle">Mon</text>
+<text x="646" y="380" class="ts tg" text-anchor="middle">Tue</text>
+<text x="676" y="380" class="ts tg" text-anchor="middle">Wed</text>
+<text x="706" y="380" class="ts tg" text-anchor="middle">Thu</text>
+<text x="736" y="380" class="ts tg" text-anchor="middle">Fri</text>
+<text x="766" y="380" class="ts tg" text-anchor="middle">Sat</text>
+<text x="796" y="380" class="ts tg" text-anchor="middle">Sun</text>
+<text x="840" y="380" class="ts tg" text-anchor="middle">the week</text>
+<line x1="608" y1="395" x2="852" y2="395" class="lh"/>
+<text x="608" y="408" class="ts tg">with the fuel part</text>
+<text x="784" y="408" class="ts num" text-anchor="end">10.2 %</text>
+<text x="790" y="408" class="ts tg num">at 0.740</text>
+<text x="608" y="421" class="ts tg">with no fuel part</text>
+<text x="784" y="421" class="ts num" text-anchor="end">5.4 %</text>
+<text x="790" y="421" class="ts tg num">at 0.737</text>
+<text x="608" y="434" class="ts tg">January 2026</text>
+<text x="784" y="434" class="ts num tg" text-anchor="end">15.2 %</text>
+<text x="608" y="447" class="ts tg">fares for a passenger</text>
+<text x="784" y="447" class="ts num" text-anchor="end">$181</text>
+<text x="790" y="447" class="ts tg num">from $173</text>
+<text x="608" y="460" class="ts tg">passengers</text>
+<text x="784" y="460" class="ts num" text-anchor="end">+0.4 %</text>
+<text x="608" y="473" class="ts tg">revenue</text>
+<text x="784" y="473" class="ts num" text-anchor="end">+5.3 %</text>
+<text x="908" y="14" class="fb">Spirit</text>
+<text x="908" y="28" class="ts tg">an ultra-low-cost carrier</text>
+<line x1="908" y1="312.3" x2="1152" y2="312.3" class="lh"/>
+<line x1="908" y1="243.3" x2="1152" y2="243.3" class="lh"/>
+<line x1="908" y1="174.3" x2="1152" y2="174.3" class="lg"/>
+<line x1="908" y1="105.4" x2="1152" y2="105.4" class="lh"/>
+<path d="M916 140.9 L946 224.7 L976 195.7 L1006 141.6 L1036 148.1 L1066 280.2 L1096 154.7" class="lg"/>
+<g>
+<title>Spirit, Monday, of 26 January to 1 February 2026: a margin of 9.7 % with 0.797 of the seats full.</title>
+<circle cx="916" cy="140.9" r="2.1" class="dg"/>
+<circle cx="916" cy="140.9" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Tuesday, of 26 January to 1 February 2026: a margin of −14.6 % with 0.677 of the seats full.</title>
+<circle cx="946" cy="224.7" r="2.1" class="dg"/>
+<circle cx="946" cy="224.7" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Wednesday, of 26 January to 1 February 2026: a margin of −6.2 % with 0.711 of the seats full.</title>
+<circle cx="976" cy="195.7" r="2.1" class="dg"/>
+<circle cx="976" cy="195.7" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Thursday, of 26 January to 1 February 2026: a margin of 9.5 % with 0.804 of the seats full.</title>
+<circle cx="1006" cy="141.6" r="2.1" class="dg"/>
+<circle cx="1006" cy="141.6" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Friday, of 26 January to 1 February 2026: a margin of 7.6 % with 0.817 of the seats full.</title>
+<circle cx="1036" cy="148.1" r="2.1" class="dg"/>
+<circle cx="1036" cy="148.1" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Saturday, of 26 January to 1 February 2026: a margin of −30.7 % with 0.712 of the seats full.</title>
+<circle cx="1066" cy="280.2" r="2.1" class="dg"/>
+<circle cx="1066" cy="280.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Sunday, of 26 January to 1 February 2026: a margin of 5.7 % with 0.867 of the seats full.</title>
+<circle cx="1096" cy="154.7" r="2.1" class="dg"/>
+<circle cx="1096" cy="154.7" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, the week of 26 January to 1 February 2026: a margin of −0.5 %.</title>
+<line x1="1132" y1="176.1" x2="1148" y2="176.1" class="lg"/>
+<line x1="1132" y1="176.1" x2="1148" y2="176.1" class="hit"/>
+</g>
+<path d="M916 188.1 L946 283 L976 251.2 L1006 188.8 L1036 196.4 L1066 349.2 L1096 221.2" class="l dash"/>
+<g>
+<title>Spirit, Monday, with no fuel part: a margin of −4.0 % with 0.797 of the seats full, and fares of $136 for a passenger.</title>
+<circle cx="916" cy="188.1" r="2.1" class="d"/>
+<circle cx="916" cy="188.1" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Tuesday, with no fuel part: a margin of −31.5 % with 0.677 of the seats full, and fares of $128 for a passenger.</title>
+<circle cx="946" cy="283" r="2.1" class="d"/>
+<circle cx="946" cy="283" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Wednesday, with no fuel part: a margin of −22.3 % with 0.711 of the seats full, and fares of $128 for a passenger.</title>
+<circle cx="976" cy="251.2" r="2.1" class="d"/>
+<circle cx="976" cy="251.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Thursday, with no fuel part: a margin of −4.2 % with 0.804 of the seats full, and fares of $134 for a passenger.</title>
+<circle cx="1006" cy="188.8" r="2.1" class="d"/>
+<circle cx="1006" cy="188.8" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Friday, with no fuel part: a margin of −6.4 % with 0.817 of the seats full, and fares of $130 for a passenger.</title>
+<circle cx="1036" cy="196.4" r="2.1" class="d"/>
+<circle cx="1036" cy="196.4" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Saturday, with no fuel part: a margin of −50.7 % with 0.712 of the seats full, and fares of $107 for a passenger.</title>
+<circle cx="1066" cy="349.2" r="2.1" class="d"/>
+<circle cx="1066" cy="349.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Sunday, with no fuel part: a margin of −13.6 % with 0.833 of the seats full, and fares of $119 for a passenger.</title>
+<circle cx="1096" cy="221.2" r="2.1" class="d"/>
+<circle cx="1096" cy="221.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, the week with no fuel part: a margin of −16.5 %.</title>
+<line x1="1132" y1="231.2" x2="1148" y2="231.2" class="lb dash"/>
+<line x1="1132" y1="231.2" x2="1148" y2="231.2" class="hit"/>
+</g>
+<path d="M916 157.1 L946 231.9 L976 209.2 L1006 155.7 L1036 164 L1066 281.9 L1096 181.2" class="lb"/>
+<g>
+<title>Spirit, Monday, with the fuel part: a margin of 5.0 % with 0.783 of the seats full, and fares of $152 for a passenger.</title>
+<circle cx="916" cy="157.1" r="2.1" class="d"/>
+<circle cx="916" cy="157.1" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Tuesday, with the fuel part: a margin of −16.7 % with 0.671 of the seats full, and fares of $147 for a passenger.</title>
+<circle cx="946" cy="231.9" r="2.1" class="d"/>
+<circle cx="946" cy="231.9" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Wednesday, with the fuel part: a margin of −10.1 % with 0.700 of the seats full, and fares of $145 for a passenger.</title>
+<circle cx="976" cy="209.2" r="2.1" class="d"/>
+<circle cx="976" cy="209.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Thursday, with the fuel part: a margin of 5.4 % with 0.795 of the seats full, and fares of $150 for a passenger.</title>
+<circle cx="1006" cy="155.7" r="2.1" class="d"/>
+<circle cx="1006" cy="155.7" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Friday, with the fuel part: a margin of 3.0 % with 0.799 of the seats full, and fares of $146 for a passenger.</title>
+<circle cx="1036" cy="164" r="2.1" class="d"/>
+<circle cx="1036" cy="164" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Saturday, with the fuel part: a margin of −31.2 % with 0.711 of the seats full, and fares of $124 for a passenger.</title>
+<circle cx="1066" cy="281.9" r="2.1" class="d"/>
+<circle cx="1066" cy="281.9" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, Sunday, with the fuel part: a margin of −2.0 % with 0.823 of the seats full, and fares of $134 for a passenger.</title>
+<circle cx="1096" cy="181.2" r="2.1" class="d"/>
+<circle cx="1096" cy="181.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Spirit, the week with the fuel part: a margin of −4.9 %.</title>
+<line x1="1132" y1="191.2" x2="1148" y2="191.2" class="lb"/>
+<line x1="1132" y1="191.2" x2="1148" y2="191.2" class="hit"/>
+</g>
+<text x="916" y="380" class="ts tg" text-anchor="middle">Mon</text>
+<text x="946" y="380" class="ts tg" text-anchor="middle">Tue</text>
+<text x="976" y="380" class="ts tg" text-anchor="middle">Wed</text>
+<text x="1006" y="380" class="ts tg" text-anchor="middle">Thu</text>
+<text x="1036" y="380" class="ts tg" text-anchor="middle">Fri</text>
+<text x="1066" y="380" class="ts tg" text-anchor="middle">Sat</text>
+<text x="1096" y="380" class="ts tg" text-anchor="middle">Sun</text>
+<text x="1140" y="380" class="ts tg" text-anchor="middle">the week</text>
+<line x1="908" y1="395" x2="1152" y2="395" class="lh"/>
+<text x="908" y="408" class="ts tg">with the fuel part</text>
+<text x="1084" y="408" class="ts num" text-anchor="end">−4.9 %</text>
+<text x="1090" y="408" class="ts tg num">at 0.756</text>
+<text x="908" y="421" class="ts tg">with no fuel part</text>
+<text x="1084" y="421" class="ts num" text-anchor="end">−16.5 %</text>
+<text x="1090" y="421" class="ts tg num">at 0.766</text>
+<text x="908" y="434" class="ts tg">January 2026</text>
+<text x="1084" y="434" class="ts num tg" text-anchor="end">−0.5 %</text>
+<text x="908" y="447" class="ts tg">fares for a passenger</text>
+<text x="1084" y="447" class="ts num" text-anchor="end">$143</text>
+<text x="1090" y="447" class="ts tg num">from $126</text>
+<text x="908" y="460" class="ts tg">passengers</text>
+<text x="1084" y="460" class="ts num" text-anchor="end">−1.3 %</text>
+<text x="908" y="473" class="ts tg">revenue</text>
+<text x="1084" y="473" class="ts num" text-anchor="end">+11.3 %</text>
+<text x="1208" y="14" class="fb">Frontier</text>
+<text x="1208" y="28" class="ts tg">an ultra-low-cost carrier</text>
+<line x1="1208" y1="312.3" x2="1452" y2="312.3" class="lh"/>
+<line x1="1208" y1="243.3" x2="1452" y2="243.3" class="lh"/>
+<line x1="1208" y1="174.3" x2="1452" y2="174.3" class="lg"/>
+<line x1="1208" y1="105.4" x2="1452" y2="105.4" class="lh"/>
+<path d="M1216 134 L1246 217.8 L1276 188.1 L1306 130.9 L1336 138.8 L1366 265.4 L1396 147.8" class="lg"/>
+<g>
+<title>Frontier, Monday, of 26 January to 1 February 2026: a margin of 11.7 % with 0.799 of the seats full.</title>
+<circle cx="1216" cy="134" r="2.1" class="dg"/>
+<circle cx="1216" cy="134" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Tuesday, of 26 January to 1 February 2026: a margin of −12.6 % with 0.677 of the seats full.</title>
+<circle cx="1246" cy="217.8" r="2.1" class="dg"/>
+<circle cx="1246" cy="217.8" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Wednesday, of 26 January to 1 February 2026: a margin of −4.0 % with 0.716 of the seats full.</title>
+<circle cx="1276" cy="188.1" r="2.1" class="dg"/>
+<circle cx="1276" cy="188.1" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Thursday, of 26 January to 1 February 2026: a margin of 12.6 % with 0.809 of the seats full.</title>
+<circle cx="1306" cy="130.9" r="2.1" class="dg"/>
+<circle cx="1306" cy="130.9" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Friday, of 26 January to 1 February 2026: a margin of 10.3 % with 0.822 of the seats full.</title>
+<circle cx="1336" cy="138.8" r="2.1" class="dg"/>
+<circle cx="1336" cy="138.8" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Saturday, of 26 January to 1 February 2026: a margin of −26.4 % with 0.715 of the seats full.</title>
+<circle cx="1366" cy="265.4" r="2.1" class="dg"/>
+<circle cx="1366" cy="265.4" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Sunday, of 26 January to 1 February 2026: a margin of 7.7 % with 0.871 of the seats full.</title>
+<circle cx="1396" cy="147.8" r="2.1" class="dg"/>
+<circle cx="1396" cy="147.8" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, the week of 26 January to 1 February 2026: a margin of 2.2 %.</title>
+<line x1="1432" y1="166.8" x2="1448" y2="166.8" class="lg"/>
+<line x1="1432" y1="166.8" x2="1448" y2="166.8" class="hit"/>
+</g>
+<path d="M1216 179.2 L1246 273.7 L1276 241.6 L1306 175 L1336 184.7 L1366 330.6 L1396 207.1" class="l dash"/>
+<g>
+<title>Frontier, Monday, with no fuel part: a margin of −1.4 % with 0.799 of the seats full, and fares of $133 for a passenger.</title>
+<circle cx="1216" cy="179.2" r="2.1" class="d"/>
+<circle cx="1216" cy="179.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Tuesday, with no fuel part: a margin of −28.8 % with 0.677 of the seats full, and fares of $124 for a passenger.</title>
+<circle cx="1246" cy="273.7" r="2.1" class="d"/>
+<circle cx="1246" cy="273.7" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Wednesday, with no fuel part: a margin of −19.5 % with 0.716 of the seats full, and fares of $125 for a passenger.</title>
+<circle cx="1276" cy="241.6" r="2.1" class="d"/>
+<circle cx="1276" cy="241.6" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Thursday, with no fuel part: a margin of −0.2 % with 0.809 of the seats full, and fares of $134 for a passenger.</title>
+<circle cx="1306" cy="175" r="2.1" class="d"/>
+<circle cx="1306" cy="175" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Friday, with no fuel part: a margin of −3.0 % with 0.822 of the seats full, and fares of $128 for a passenger.</title>
+<circle cx="1336" cy="184.7" r="2.1" class="d"/>
+<circle cx="1336" cy="184.7" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Saturday, with no fuel part: a margin of −45.3 % with 0.715 of the seats full, and fares of $106 for a passenger.</title>
+<circle cx="1366" cy="330.6" r="2.1" class="d"/>
+<circle cx="1366" cy="330.6" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Sunday, with no fuel part: a margin of −9.5 % with 0.841 of the seats full, and fares of $117 for a passenger.</title>
+<circle cx="1396" cy="207.1" r="2.1" class="d"/>
+<circle cx="1396" cy="207.1" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, the week with no fuel part: a margin of −12.8 %.</title>
+<line x1="1432" y1="218.5" x2="1448" y2="218.5" class="lb dash"/>
+<line x1="1432" y1="218.5" x2="1448" y2="218.5" class="hit"/>
+</g>
+<path d="M1216 152.6 L1246 226.1 L1276 201.9 L1306 150.2 L1336 154.7 L1366 279.5 L1396 177.8" class="lb"/>
+<g>
+<title>Frontier, Monday, with the fuel part: a margin of 6.3 % with 0.788 of the seats full, and fares of $147 for a passenger.</title>
+<circle cx="1216" cy="152.6" r="2.1" class="d"/>
+<circle cx="1216" cy="152.6" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Tuesday, with the fuel part: a margin of −15.0 % with 0.678 of the seats full, and fares of $140 for a passenger.</title>
+<circle cx="1246" cy="226.1" r="2.1" class="d"/>
+<circle cx="1246" cy="226.1" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Wednesday, with the fuel part: a margin of −8.0 % with 0.703 of the seats full, and fares of $141 for a passenger.</title>
+<circle cx="1276" cy="201.9" r="2.1" class="d"/>
+<circle cx="1276" cy="201.9" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Thursday, with the fuel part: a margin of 7.0 % with 0.802 of the seats full, and fares of $146 for a passenger.</title>
+<circle cx="1306" cy="150.2" r="2.1" class="d"/>
+<circle cx="1306" cy="150.2" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Friday, with the fuel part: a margin of 5.7 % with 0.811 of the seats full, and fares of $142 for a passenger.</title>
+<circle cx="1336" cy="154.7" r="2.1" class="d"/>
+<circle cx="1336" cy="154.7" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Saturday, with the fuel part: a margin of −30.5 % with 0.704 of the seats full, and fares of $119 for a passenger.</title>
+<circle cx="1366" cy="279.5" r="2.1" class="d"/>
+<circle cx="1366" cy="279.5" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, Sunday, with the fuel part: a margin of −1.0 % with 0.822 of the seats full, and fares of $130 for a passenger.</title>
+<circle cx="1396" cy="177.8" r="2.1" class="d"/>
+<circle cx="1396" cy="177.8" r="1" class="hit"/>
+</g>
+<g>
+<title>Frontier, the week with the fuel part: a margin of −3.1 %.</title>
+<line x1="1432" y1="185" x2="1448" y2="185" class="lb"/>
+<line x1="1432" y1="185" x2="1448" y2="185" class="hit"/>
+</g>
+<text x="1216" y="380" class="ts tg" text-anchor="middle">Mon</text>
+<text x="1246" y="380" class="ts tg" text-anchor="middle">Tue</text>
+<text x="1276" y="380" class="ts tg" text-anchor="middle">Wed</text>
+<text x="1306" y="380" class="ts tg" text-anchor="middle">Thu</text>
+<text x="1336" y="380" class="ts tg" text-anchor="middle">Fri</text>
+<text x="1366" y="380" class="ts tg" text-anchor="middle">Sat</text>
+<text x="1396" y="380" class="ts tg" text-anchor="middle">Sun</text>
+<text x="1440" y="380" class="ts tg" text-anchor="middle">the week</text>
+<line x1="1208" y1="395" x2="1452" y2="395" class="lh"/>
+<text x="1208" y="408" class="ts tg">with the fuel part</text>
+<text x="1384" y="408" class="ts num" text-anchor="end">−3.1 %</text>
+<text x="1390" y="408" class="ts tg num">at 0.760</text>
+<text x="1208" y="421" class="ts tg">with no fuel part</text>
+<text x="1384" y="421" class="ts num" text-anchor="end">−12.8 %</text>
+<text x="1390" y="421" class="ts tg num">at 0.771</text>
+<text x="1208" y="434" class="ts tg">January 2026</text>
+<text x="1384" y="434" class="ts num tg" text-anchor="end">2.2 %</text>
+<text x="1208" y="447" class="ts tg">fares for a passenger</text>
+<text x="1384" y="447" class="ts num" text-anchor="end">$138</text>
+<text x="1390" y="447" class="ts tg num">from $124</text>
+<text x="1208" y="460" class="ts tg">passengers</text>
+<text x="1384" y="460" class="ts num" text-anchor="end">−1.3 %</text>
+<text x="1208" y="473" class="ts tg">revenue</text>
+<text x="1384" y="473" class="ts num" text-anchor="end">+9.7 %</text>
+</svg>
+</div>
+<div class="row">
+<figcaption>The week of 25 to 31 January 2027 with the fuel part of a fare and with none, on the scale of the figure of the week. The grey line is the week of January 2026, before the rise of the price. At the left, the revenue that each carrier has more, as a share of what its fuel costs more, with the figures of 2 airlines in red. These weeks were flown before the cabins.</figcaption>
+<aside class="mn">
+<p>The margins of January 2026 do not come back: Southwest has 5 of its 10 points again, Spirit 12 of 16, Frontier 10 of 15 and United less than 1 of 10. An airline also flies fewer seats when fuel costs more, and no carrier of the world takes a flight out for the price of fuel.</p>
+<p>On the day of 4 carriers of Europe the 2 low-cost carriers gain 6 and 10 points with the fuel part, and the 2 network carriers 2. Lufthansa has −25.9 % with no fuel part and −23.6 % with it. Its figure on the day of the regions, below, had a surcharge of before 27 December 2026, which is gone.</p>
+<p>Not built: the seats that were sold before a rise, a rival that does not follow, and a larger amount in a front cabin.</p>
+</aside>
+</div>
+</figure>
 <div class="row">
 <p>The bridge holds each line of a carrier&#x27;s day against what airlines publish. It gives the revenue and each cost in cents for a seat-mile, beside the figure of the airlines of the carrier&#x27;s region and its kind. A line that is more than a fifth off the published figure is a finding.</p>
 <aside class="mn">
@@ -4995,8 +5838,718 @@ svg .band2{fill:var(--g2)}
 </aside>
 </div>
 </section>
+<section id="cabins">
+<h2><span class="no">Plate 9</span>The cabins of an aircraft, and their fares</h2>
+<div class="row">
+<p>An aircraft has up to 4 cabins: first, business, premium economy and the main cabin. A layout is of an aircraft type and a kind of carrier. The seat map of departure control, the inventory, the loadsheet, the schedule, the fleet and the growth tool read the seats from that 1 place. A network carrier has the layouts of American, because 1 carrier&#x27;s table gives each type of the world with 2, 3 and 4 cabins. An ultra-low-cost carrier has 1 cabin on each type.</p>
+<aside class="mn">
+<p>The layouts are <code>layouts</code> in <code>internal/cabins/cabins.go</code>. jetway&#x27;s <code>pkg/cabin</code> has the codes of the cabins, their order and the table of classes by cabin. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#the-layouts">business.md, The layouts</a></p>
+<p>A layout with the name of a carrier was read in the fleet table of that carrier&#x27;s article in Wikipedia on 26 December 2026. A layout with no name is the world&#x27;s own.</p>
+<p>A type that the table does not have has 1 cabin of its seats. The growth tool leases 30 types, and 23 of them have no layout.</p>
+</aside>
+</div>
+<figure class="wide" id="fig-layouts">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 456" role="img" aria-label="The cabins of 7 aircraft types at 3 kinds of carrier. Each cabin is a block: its width is its seats, to 1 scale, and its height is the room of 1 of its seats." style="min-width:1240px">
+<text x="0" y="14" class="tg"><tspan class="sc">THE AIRCRAFT TYPE</tspan></text>
+<text x="150" y="14" class="tg"><tspan class="sc">A NETWORK CARRIER</tspan></text>
+<line x1="150" y1="48" x2="150" y2="392" class="lh"/>
+<text x="150" y="43" class="ts tg num" text-anchor="middle">0</text>
+<line x1="240" y1="48" x2="240" y2="392" class="lh"/>
+<text x="240" y="43" class="ts tg num" text-anchor="middle">100</text>
+<line x1="330" y1="48" x2="330" y2="392" class="lh"/>
+<text x="330" y="43" class="ts tg num" text-anchor="middle">200</text>
+<line x1="420" y1="48" x2="420" y2="392" class="lh"/>
+<text x="420" y="43" class="ts tg num" text-anchor="middle">300</text>
+<line x1="510" y1="48" x2="510" y2="392" class="lh"/>
+<text x="510" y="43" class="ts tg num" text-anchor="middle">400 seats</text>
+<text x="596" y="14" class="tg"><tspan class="sc">A LOW-COST CARRIER</tspan></text>
+<line x1="596" y1="48" x2="596" y2="392" class="lh"/>
+<text x="596" y="43" class="ts tg num" text-anchor="middle">0</text>
+<line x1="686" y1="48" x2="686" y2="392" class="lh"/>
+<text x="686" y="43" class="ts tg num" text-anchor="middle">100</text>
+<line x1="776" y1="48" x2="776" y2="392" class="lh"/>
+<text x="776" y="43" class="ts tg num" text-anchor="middle">200</text>
+<line x1="866" y1="48" x2="866" y2="392" class="lh"/>
+<text x="866" y="43" class="ts tg num" text-anchor="middle">300</text>
+<line x1="956" y1="48" x2="956" y2="392" class="lh"/>
+<text x="956" y="43" class="ts tg num" text-anchor="middle">400 seats</text>
+<text x="1042" y="14" class="tg"><tspan class="sc">AN ULTRA-LOW-COST CARRIER</tspan></text>
+<line x1="1042" y1="48" x2="1042" y2="392" class="lh"/>
+<text x="1042" y="43" class="ts tg num" text-anchor="middle">0</text>
+<line x1="1132" y1="48" x2="1132" y2="392" class="lh"/>
+<text x="1132" y="43" class="ts tg num" text-anchor="middle">100</text>
+<line x1="1222" y1="48" x2="1222" y2="392" class="lh"/>
+<text x="1222" y="43" class="ts tg num" text-anchor="middle">200</text>
+<line x1="1312" y1="48" x2="1312" y2="392" class="lh"/>
+<text x="1312" y="43" class="ts tg num" text-anchor="middle">300</text>
+<line x1="1402" y1="48" x2="1402" y2="392" class="lh"/>
+<text x="1402" y="43" class="ts tg num" text-anchor="middle">400 seats</text>
+<text x="0" y="79"><tspan class="sc">ATR</tspan> 72</text>
+<text x="0" y="92" class="ts tg">AT7</text>
+<g>
+<title>ATR 72 of a network carrier: the main cabin 70. 70 seats. The world&#x27;s own layout.</title>
+<rect x="150" y="83" width="62" height="5" class="band"/>
+<text x="218" y="88" class="ts num">70</text>
+<text x="150" y="101" class="ts tg num">Y70</text>
+</g>
+<g>
+<title>ATR 72 of a low-cost carrier: the main cabin 70. 70 seats. The world&#x27;s own layout.</title>
+<rect x="596" y="83" width="62" height="5" class="band"/>
+<text x="664" y="88" class="ts num">70</text>
+<text x="596" y="101" class="ts tg num">Y70</text>
+</g>
+<g>
+<title>ATR 72 of an ultra-low-cost carrier: the main cabin 70. 70 seats. The world&#x27;s own layout.</title>
+<rect x="1042" y="83" width="62" height="5" class="band"/>
+<text x="1110" y="88" class="ts num">70</text>
+<text x="1042" y="101" class="ts tg num">Y70</text>
+</g>
+<line x1="0" y1="108" x2="1448" y2="108" class="lh"/>
+<text x="0" y="129">Embraer 175</text>
+<text x="0" y="142" class="ts tg">E75</text>
+<g>
+<title>Embraer 175 of a network carrier: business 12, the main cabin 64. 76 seats. The layout of American Eagle.</title>
+<rect x="150" y="130.5" width="9.8" height="7.5" class="d1"/>
+<rect x="160.8" y="133" width="56.6" height="5" class="band"/>
+<text x="223.4" y="138" class="ts num">76</text>
+<text x="150" y="151" class="ts tg num">C12 Y64</text>
+<text x="200.4" y="151" class="ts tg2 ti">American Eagle</text>
+</g>
+<g>
+<title>Embraer 175 of a low-cost carrier: the main cabin 76. 76 seats. The world&#x27;s own layout.</title>
+<rect x="596" y="133" width="67.4" height="5" class="band"/>
+<text x="669.4" y="138" class="ts num">76</text>
+<text x="596" y="151" class="ts tg num">Y76</text>
+</g>
+<g>
+<title>Embraer 175 of an ultra-low-cost carrier: the main cabin 76. 76 seats. The world&#x27;s own layout.</title>
+<rect x="1042" y="133" width="67.4" height="5" class="band"/>
+<text x="1115.4" y="138" class="ts num">76</text>
+<text x="1042" y="151" class="ts tg num">Y76</text>
+</g>
+<line x1="0" y1="158" x2="1448" y2="158" class="lh"/>
+<text x="0" y="179">Airbus <tspan class="sc">A320</tspan></text>
+<text x="0" y="192" class="ts tg">320</text>
+<g>
+<title>Airbus A320 of a network carrier: business 12, the main cabin 138. 150 seats. The layout of American.</title>
+<rect x="150" y="180.5" width="9.8" height="7.5" class="d1"/>
+<rect x="160.8" y="183" width="123.2" height="5" class="band"/>
+<text x="290" y="188" class="ts num">150</text>
+<text x="150" y="201" class="ts tg num">C12 Y138</text>
+<text x="205.6" y="201" class="ts tg2 ti">American</text>
+</g>
+<g>
+<title>Airbus A320 of a low-cost carrier: the main cabin 180. 180 seats. The layout of easyJet.</title>
+<rect x="596" y="183" width="161" height="5" class="band"/>
+<text x="763" y="188" class="ts num">180</text>
+<text x="596" y="201" class="ts tg num">Y180</text>
+<text x="630.9" y="201" class="ts tg2 ti">easyJet</text>
+</g>
+<g>
+<title>Airbus A320 of an ultra-low-cost carrier: the main cabin 180. 180 seats. The layout of Frontier.</title>
+<rect x="1042" y="183" width="161" height="5" class="band"/>
+<text x="1209" y="188" class="ts num">180</text>
+<text x="1042" y="201" class="ts tg num">Y180</text>
+<text x="1076.9" y="201" class="ts tg2 ti">Frontier</text>
+</g>
+<line x1="0" y1="208" x2="1448" y2="208" class="lh"/>
+<text x="0" y="229">Boeing 737-800</text>
+<text x="0" y="242" class="ts tg">73H</text>
+<g>
+<title>Boeing 737-800 of a network carrier: business 16, the main cabin 156. 172 seats. The layout of American.</title>
+<rect x="150" y="230.5" width="13.4" height="7.5" class="d1"/>
+<rect x="164.4" y="233" width="139.4" height="5" class="band"/>
+<text x="309.8" y="238" class="ts num">172</text>
+<text x="150" y="251" class="ts tg num">C16 Y156</text>
+<text x="205.6" y="251" class="ts tg2 ti">American</text>
+</g>
+<g>
+<title>Boeing 737-800 of a low-cost carrier: the main cabin 175. 175 seats. The layout of Southwest.</title>
+<rect x="596" y="233" width="156.5" height="5" class="band"/>
+<text x="758.5" y="238" class="ts num">175</text>
+<text x="596" y="251" class="ts tg num">Y175</text>
+<text x="630.9" y="251" class="ts tg2 ti">Southwest</text>
+</g>
+<g>
+<title>Boeing 737-800 of an ultra-low-cost carrier: the main cabin 189. 189 seats. The layout of Ryanair.</title>
+<rect x="1042" y="233" width="169.1" height="5" class="band"/>
+<text x="1217.1" y="238" class="ts num">189</text>
+<text x="1042" y="251" class="ts tg num">Y189</text>
+<text x="1076.9" y="251" class="ts tg2 ti">Ryanair</text>
+</g>
+<line x1="0" y1="258" x2="1448" y2="258" class="lh"/>
+<text x="0" y="279">Airbus <tspan class="sc">A321</tspan></text>
+<text x="0" y="292" class="ts tg">321</text>
+<g>
+<title>Airbus A321 of a network carrier: business 20, the main cabin 170. 190 seats. The layout of American.</title>
+<rect x="150" y="280.5" width="17" height="7.5" class="d1"/>
+<rect x="168" y="283" width="152" height="5" class="band"/>
+<text x="326" y="288" class="ts num">190</text>
+<text x="150" y="301" class="ts tg num">C20 Y170</text>
+<text x="205.6" y="301" class="ts tg2 ti">American</text>
+</g>
+<g>
+<title>Airbus A321 of a low-cost carrier: the main cabin 220. 220 seats. The world&#x27;s own layout.</title>
+<rect x="596" y="283" width="197" height="5" class="band"/>
+<text x="799" y="288" class="ts num">220</text>
+<text x="596" y="301" class="ts tg num">Y220</text>
+</g>
+<g>
+<title>Airbus A321 of an ultra-low-cost carrier: the main cabin 230. 230 seats. The layout of Frontier.</title>
+<rect x="1042" y="283" width="206" height="5" class="band"/>
+<text x="1254" y="288" class="ts num">230</text>
+<text x="1042" y="301" class="ts tg num">Y230</text>
+<text x="1076.9" y="301" class="ts tg2 ti">Frontier</text>
+</g>
+<line x1="0" y1="308" x2="1448" y2="308" class="lh"/>
+<text x="0" y="329">Boeing 787-9</text>
+<text x="0" y="342" class="ts tg">789</text>
+<g>
+<title>Boeing 787-9 of a network carrier: business 30, premium economy 21, the main cabin 234. 285 seats. The layout of American.</title>
+<rect x="150" y="318" width="26" height="20" class="d1"/>
+<rect x="177" y="330.5" width="17.9" height="7.5" class="band2"/>
+<rect x="195.9" y="333" width="209.6" height="5" class="band"/>
+<text x="411.5" y="338" class="ts num">285</text>
+<text x="150" y="351" class="ts tg num">C30 W21 Y234</text>
+<text x="227.5" y="351" class="ts tg2 ti">American</text>
+</g>
+<g>
+<title>Boeing 787-9 of a low-cost carrier: business 35, the main cabin 340. 375 seats. The layout of Scoot.</title>
+<rect x="596" y="318" width="30.5" height="20" class="d1"/>
+<rect x="627.5" y="333" width="305" height="5" class="band"/>
+<text x="938.5" y="338" class="ts num">375</text>
+<text x="596" y="351" class="ts tg num">C35 Y340</text>
+<text x="651.6" y="351" class="ts tg2 ti">Scoot</text>
+</g>
+<g>
+<title>Boeing 787-9 of an ultra-low-cost carrier: the main cabin 290. 290 seats. The world&#x27;s own layout.</title>
+<rect x="1042" y="333" width="260" height="5" class="band"/>
+<text x="1308" y="338" class="ts num">290</text>
+<text x="1042" y="351" class="ts tg num">Y290</text>
+</g>
+<line x1="0" y1="358" x2="1448" y2="358" class="lh"/>
+<text x="0" y="379">Boeing 777-300ER</text>
+<text x="0" y="392" class="ts tg">77W</text>
+<g>
+<title>Boeing 777-300ER of a network carrier: first 8, business 52, premium economy 28, the main cabin 216. 304 seats. The layout of American.</title>
+<rect x="150" y="363" width="6.2" height="25" class="d"/>
+<rect x="157.2" y="368" width="45.8" height="20" class="d1"/>
+<rect x="204" y="380.5" width="24.2" height="7.5" class="band2"/>
+<rect x="229.2" y="383" width="193.4" height="5" class="band"/>
+<text x="428.6" y="388" class="ts num">304</text>
+<text x="150" y="401" class="ts tg num">F8 C52 W28 Y216</text>
+<text x="243" y="401" class="ts tg2 ti">American</text>
+</g>
+<g>
+<title>Boeing 777-300ER of a low-cost carrier: business 40, the main cabin 380. 420 seats. The world&#x27;s own layout.</title>
+<rect x="596" y="368" width="35" height="20" class="d1"/>
+<rect x="632" y="383" width="341" height="5" class="band"/>
+<text x="979" y="388" class="ts num">420</text>
+<text x="596" y="401" class="ts tg num">C40 Y380</text>
+</g>
+<g>
+<title>Boeing 777-300ER of an ultra-low-cost carrier: the main cabin 360. 360 seats. The world&#x27;s own layout.</title>
+<rect x="1042" y="383" width="323" height="5" class="band"/>
+<text x="1371" y="388" class="ts num">360</text>
+<text x="1042" y="401" class="ts tg num">Y360</text>
+</g>
+<line x1="0" y1="408" x2="1448" y2="408" class="lh"/>
+<rect x="0" y="425" width="14" height="9" class="d"/>
+<text x="20" y="434" class="ts tg">first, F</text>
+<rect x="66.1" y="425" width="14" height="9" class="d1"/>
+<text x="86.1" y="434" class="ts tg">business, C</text>
+<rect x="150.7" y="425" width="14" height="9" class="band2"/>
+<text x="170.7" y="434" class="ts tg">premium economy, W</text>
+<rect x="279.7" y="425" width="14" height="9" class="band"/>
+<text x="299.7" y="434" class="ts tg">the main cabin, Y</text>
+<text x="409.8" y="434" class="ts tg">The width of a block is the seats of the cabin. Its height is the room of 1 seat, in seats of the main cabin: 1.5 in front on a narrow-body and in premium economy, 4 in business and 5 in first on a wide-body.</text>
+</svg>
+</div>
+<div class="row">
+<figcaption>The cabins of each aircraft type of the world at each kind of carrier. The width of a block is the seats of a cabin, on 1 scale. The height of a block is the room of 1 seat. The name in italics is the carrier whose aircraft the layout follows.</figcaption>
+<aside class="mn">
+<p>The room of a seat is in seats of the main cabin. The numbers are the cabin class factors of <span class="sc">IATA</span>&#x27;s Recommended Practice 1726, which were read in a search result. Delta&#x27;s page gives a first class seat of its 737-800 as 1.5 times the room of a seat of its main cabin. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#who-chooses-which-cabin">business.md, Who chooses which cabin</a></p>
+<p>In the compiled sky of 26 December 2026 the seats of the week are 8.8 % fewer with the layouts: a network carrier&#x27;s <span class="sc">A320</span> has 150 seats where the schedule had 180. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#a-world-that-was-compiled-before-the-layouts">business.md, A world that was compiled before the layouts</a></p>
+<p>The short flights of a network carrier in Europe have economy seats with the middle seat free, and a curtain that the carrier moves. That cabin is not built.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>A traveller chooses a cabin. Each traveller puts a worth on 1 hour in a seat with the room of 1 more main cabin seat, and the worth is drawn around a mean of $180. The worth of a cabin on a flight is the hours of the flight, times the room that its seat adds, times that worth. For the mean traveller a front seat on a flight of 150 minutes is worth $225. On a flight of 8 hours premium economy is worth $720, business $4,320 and first $5,760. The most that a traveller pays is held against the price alone.</p>
+<aside class="mn">
+<p>The mean of $180 is the world&#x27;s own, and the calibration sets it. Half of the travellers put less than $125 on the hour, and 1 in 10 more than $414.</p>
+<p>Of 100 travellers on business, 35 have an employer that pays for business on a flight of 6 hours or more, and 25 an employer that pays for premium economy. The 3 numbers are the world&#x27;s own.</p>
+</aside>
+</div>
+<div class="row">
+<p>Each cabin has its own classes on the ladder of a market, and its own level. The ladder has 17 classes: 1 of first, 3 of business, 3 of premium economy and 10 of the main cabin. Premium economy is filed at 1.75 times the fare of the main cabin with the same terms. The lowest class of business needs 7 days on a market inside 1 region, where it is 2.6 times the lowest regular fare, and 21 days on a market between 2 regions.</p>
+<aside class="mn">
+<p>The ladder is <code>ladder</code> in <code>internal/tariff/tariff.go</code>. The level of a class is a share of full fare, and full fare is 3.6 times the lowest regular fare. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#fares-by-cabin">business.md, Fares by cabin</a></p>
+<p>1.75 is the middle of a range that 1 consultant gave: the fares of premium economy are 1.5 to 2 times the price of economy. The letters W, E and T are those of British Airways.</p>
+<p>A fare with a refund in front is over full fare in the main cabin on each market: J and C are 6.0 and 5.0 times the lowest regular fare, and Y is 3.6.</p>
+</aside>
+</div>
+<figure class="wide" id="fig-ladder">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 482" role="img" aria-label="A table of the 17 booking classes of a market by cabin. Each class has its fare over the lowest regular fare of the market, the days before departure by which it is bought, and its terms." style="min-width:1240px">
+<text x="0" y="40" class="tg"><tspan class="sc">THE CABIN</tspan></text>
+<text x="150" y="40" class="tg"><tspan class="sc">CLASS</tspan></text>
+<text x="300" y="26" class="tg"><tspan class="sc">THE FARE OVER THE LOWEST REGULAR FARE OF THE MARKET</tspan></text>
+<text x="884" y="26" class="tg"><tspan class="sc">DAYS BEFORE DEPARTURE</tspan></text>
+<text x="1104" y="26" class="tg"><tspan class="sc">THE TERMS</tspan></text>
+<line x1="300" y1="50" x2="300" y2="440" class="lh"/>
+<text x="300" y="46" class="ts tg num" text-anchor="middle">0</text>
+<line x1="358" y1="50" x2="358" y2="440" class="lg"/>
+<text x="358" y="46" class="ts tg num" text-anchor="middle">1</text>
+<line x1="416" y1="50" x2="416" y2="440" class="lh"/>
+<text x="416" y="46" class="ts tg num" text-anchor="middle">2</text>
+<line x1="474" y1="50" x2="474" y2="440" class="lh"/>
+<text x="474" y="46" class="ts tg num" text-anchor="middle">3</text>
+<line x1="532" y1="50" x2="532" y2="440" class="lh"/>
+<text x="532" y="46" class="ts tg num" text-anchor="middle">4</text>
+<line x1="590" y1="50" x2="590" y2="440" class="lh"/>
+<text x="590" y="46" class="ts tg num" text-anchor="middle">5</text>
+<line x1="648" y1="50" x2="648" y2="440" class="lh"/>
+<text x="648" y="46" class="ts tg num" text-anchor="middle">6</text>
+<line x1="706" y1="50" x2="706" y2="440" class="lh"/>
+<text x="706" y="46" class="ts tg num" text-anchor="middle">7</text>
+<line x1="764" y1="50" x2="764" y2="440" class="lh"/>
+<text x="764" y="46" class="ts tg num" text-anchor="middle">8</text>
+<line x1="822" y1="50" x2="822" y2="440" class="lh"/>
+<text x="822" y="46" class="ts tg num" text-anchor="middle">9</text>
+<line x1="508.8" y1="50" x2="508.8" y2="440" class="lg"/>
+<line x1="884" y1="50" x2="884" y2="440" class="lh"/>
+<text x="884" y="46" class="ts tg num" text-anchor="middle">0</text>
+<line x1="902" y1="50" x2="902" y2="440" class="lh"/>
+<text x="902" y="46" class="ts tg num" text-anchor="middle">3</text>
+<line x1="926" y1="50" x2="926" y2="440" class="lh"/>
+<text x="926" y="46" class="ts tg num" text-anchor="middle">7</text>
+<line x1="968" y1="50" x2="968" y2="440" class="lh"/>
+<text x="968" y="46" class="ts tg num" text-anchor="middle">14</text>
+<line x1="1010" y1="50" x2="1010" y2="440" class="lh"/>
+<text x="1010" y="46" class="ts tg num" text-anchor="middle">21</text>
+<line x1="1064" y1="50" x2="1064" y2="440" class="lh"/>
+<text x="1064" y="46" class="ts tg num" text-anchor="middle">30</text>
+<line x1="0" y1="54" x2="1480" y2="54" class="lg"/>
+<text x="0" y="74">First</text>
+<g>
+<title>Class F of first, fare basis FOW: 9.0 times the lowest regular fare of the market, bought on any day. A refund.</title>
+<text x="150" y="74" class="fb">F</text>
+<text x="178" y="74" class="ts tg">FOW</text>
+<line x1="300" y1="70" x2="822" y2="70" class="lg"/>
+<circle cx="822" cy="70" r="2.7" class="d"/>
+<text x="830" y="74" class="ts num halo">9.0</text>
+<text x="890" y="74" class="ts tg ti">on any day</text>
+<text x="1104" y="74" class="ts">a refund</text>
+</g>
+<line x1="0" y1="81.5" x2="1480" y2="81.5" class="lh"/>
+<text x="0" y="95">Business</text>
+<g>
+<title>Class J of business, fare basis JOW: 6.0 times the lowest regular fare of the market, bought on any day. A refund.</title>
+<text x="150" y="95" class="fb">J</text>
+<text x="178" y="95" class="ts tg">JOW</text>
+<line x1="300" y1="91" x2="648.7" y2="91" class="lg"/>
+<circle cx="648.7" cy="91" r="2.7" class="d"/>
+<text x="656.7" y="95" class="ts num halo">6.0</text>
+<text x="890" y="95" class="ts tg ti">on any day</text>
+<text x="1104" y="95" class="ts">a refund</text>
+</g>
+<g>
+<title>Class C of business, fare basis COW: 5.0 times the lowest regular fare of the market, bought on any day. A refund.</title>
+<text x="150" y="116" class="fb">C</text>
+<text x="178" y="116" class="ts tg">COW</text>
+<line x1="300" y1="112" x2="590.2" y2="112" class="lg"/>
+<circle cx="590.2" cy="112" r="2.7" class="d"/>
+<text x="598.2" y="116" class="ts num halo">5.0</text>
+<text x="890" y="116" class="ts tg ti">on any day</text>
+<text x="1104" y="116" class="ts">a refund</text>
+</g>
+<g>
+<title>Class D of business, fare basis DA7: 2.6 times the lowest regular fare of the market, bought 7 days before departure or more. A change fee of $150, no refund, on a market inside 1 region.</title>
+<text x="150" y="137" class="fb">D</text>
+<text x="178" y="137" class="ts tg">DA7</text>
+<line x1="300" y1="133" x2="450.6" y2="133" class="lg"/>
+<circle cx="450.6" cy="133" r="2.7" class="d"/>
+<text x="458.6" y="137" class="ts num halo">2.6</text>
+<line x1="884" y1="133" x2="926" y2="133" class="lg"/>
+<line x1="926" y1="128" x2="926" y2="138" class="lb"/>
+<text x="932" y="137" class="ts num">7</text>
+<text x="1104" y="137" class="ts tg">a change fee of $150, no refund. On a market inside 1 region</text>
+</g>
+<g>
+<title>Class D of business, fare basis DA21: 4.0 times the lowest regular fare of the market, bought 21 days before departure or more. A change fee of $150, no refund, on a market between 2 regions.</title>
+<text x="150" y="158" class="fb">D</text>
+<text x="178" y="158" class="ts tg">DA21</text>
+<line x1="300" y1="154" x2="531.8" y2="154" class="lg"/>
+<circle cx="531.8" cy="154" r="2.7" class="d"/>
+<text x="539.8" y="158" class="ts num halo">4.0</text>
+<line x1="884" y1="154" x2="1010" y2="154" class="lg"/>
+<line x1="1010" y1="149" x2="1010" y2="159" class="lb"/>
+<text x="1016" y="158" class="ts num">21</text>
+<text x="1104" y="158" class="ts tg">a change fee of $150, no refund. On a market between 2 regions</text>
+</g>
+<line x1="0" y1="165.5" x2="1480" y2="165.5" class="lh"/>
+<text x="0" y="179">Premium economy</text>
+<g>
+<title>Class W of premium economy, fare basis WOW: 6.3 times the lowest regular fare of the market, bought on any day. A refund.</title>
+<text x="150" y="179" class="fb">W</text>
+<text x="178" y="179" class="ts tg">WOW</text>
+<line x1="300" y1="175" x2="665.4" y2="175" class="lg"/>
+<circle cx="665.4" cy="175" r="2.7" class="d"/>
+<text x="673.4" y="179" class="ts num halo">6.3</text>
+<text x="890" y="179" class="ts tg ti">on any day</text>
+<text x="1104" y="179" class="ts">a refund</text>
+</g>
+<g>
+<title>Class E of premium economy, fare basis EA7: 2.975 times the lowest regular fare of the market, bought 7 days before departure or more. A change fee of $99, no refund.</title>
+<text x="150" y="200" class="fb">E</text>
+<text x="178" y="200" class="ts tg">EA7</text>
+<line x1="300" y1="196" x2="472.6" y2="196" class="lg"/>
+<circle cx="472.6" cy="196" r="2.7" class="d"/>
+<text x="480.6" y="200" class="ts num halo">2.975</text>
+<line x1="884" y1="196" x2="926" y2="196" class="lg"/>
+<line x1="926" y1="191" x2="926" y2="201" class="lb"/>
+<text x="932" y="200" class="ts num">7</text>
+<text x="1104" y="200" class="ts tg">a change fee of $99, no refund</text>
+</g>
+<g>
+<title>Class T of premium economy, fare basis TA21: 1.75 times the lowest regular fare of the market, bought 21 days before departure or more. A change fee of $150, no refund.</title>
+<text x="150" y="221" class="fb">T</text>
+<text x="178" y="221" class="ts tg">TA21</text>
+<line x1="300" y1="217" x2="401.5" y2="217" class="lg"/>
+<circle cx="401.5" cy="217" r="2.7" class="d"/>
+<text x="409.5" y="221" class="ts num halo">1.75</text>
+<line x1="884" y1="217" x2="1010" y2="217" class="lg"/>
+<line x1="1010" y1="212" x2="1010" y2="222" class="lb"/>
+<text x="1016" y="221" class="ts num">21</text>
+<text x="1104" y="221" class="ts tg">a change fee of $150, no refund</text>
+</g>
+<line x1="0" y1="228.5" x2="1480" y2="228.5" class="lh"/>
+<text x="0" y="242">The main cabin</text>
+<g>
+<title>Class Y of the main cabin, fare basis YOW: 3.6 times the lowest regular fare of the market, bought on any day. A refund.</title>
+<text x="150" y="242" class="fb">Y</text>
+<text x="178" y="242" class="ts tg">YOW</text>
+<line x1="300" y1="238" x2="508.8" y2="238" class="lg"/>
+<circle cx="508.8" cy="238" r="2.7" class="d"/>
+<text x="516.8" y="242" class="ts num halo">3.6, full fare</text>
+<text x="890" y="242" class="ts tg ti">on any day</text>
+<text x="1104" y="242" class="ts">a refund</text>
+</g>
+<g>
+<title>Class B of the main cabin, fare basis BA3: 2.8 times the lowest regular fare of the market, bought 3 days before departure or more. A change fee of $75, no refund.</title>
+<text x="150" y="263" class="fb">B</text>
+<text x="178" y="263" class="ts tg">BA3</text>
+<line x1="300" y1="259" x2="462.4" y2="259" class="lg"/>
+<circle cx="462.4" cy="259" r="2.7" class="d"/>
+<text x="470.4" y="263" class="ts num halo">2.8</text>
+<line x1="884" y1="259" x2="902" y2="259" class="lg"/>
+<line x1="902" y1="254" x2="902" y2="264" class="lb"/>
+<text x="908" y="263" class="ts num">3</text>
+<text x="1104" y="263" class="ts tg">a change fee of $75, no refund</text>
+</g>
+<g>
+<title>Class M of the main cabin, fare basis MA3: 2.0 times the lowest regular fare of the market, bought 3 days before departure or more. A change fee of $75, no refund.</title>
+<text x="150" y="284" class="fb">M</text>
+<text x="178" y="284" class="ts tg">MA3</text>
+<line x1="300" y1="280" x2="416" y2="280" class="lg"/>
+<circle cx="416" cy="280" r="2.7" class="d"/>
+<text x="424" y="284" class="ts num halo">2.0</text>
+<line x1="884" y1="280" x2="902" y2="280" class="lg"/>
+<line x1="902" y1="275" x2="902" y2="285" class="lb"/>
+<text x="908" y="284" class="ts num">3</text>
+<text x="1104" y="284" class="ts tg">a change fee of $75, no refund</text>
+</g>
+<g>
+<title>Class H of the main cabin, fare basis HA7: 1.7 times the lowest regular fare of the market, bought 7 days before departure or more. A change fee of $99, no refund.</title>
+<text x="150" y="305" class="fb">H</text>
+<text x="178" y="305" class="ts tg">HA7</text>
+<line x1="300" y1="301" x2="398.6" y2="301" class="lg"/>
+<circle cx="398.6" cy="301" r="2.7" class="d"/>
+<text x="406.6" y="305" class="ts num halo">1.7</text>
+<line x1="884" y1="301" x2="926" y2="301" class="lg"/>
+<line x1="926" y1="296" x2="926" y2="306" class="lb"/>
+<text x="932" y="305" class="ts num">7</text>
+<text x="1104" y="305" class="ts tg">a change fee of $99, no refund</text>
+</g>
+<g>
+<title>Class Q of the main cabin, fare basis QA7: 1.45 times the lowest regular fare of the market, bought 7 days before departure or more. A change fee of $99, no refund.</title>
+<text x="150" y="326" class="fb">Q</text>
+<text x="178" y="326" class="ts tg">QA7</text>
+<line x1="300" y1="322" x2="384.1" y2="322" class="lg"/>
+<circle cx="384.1" cy="322" r="2.7" class="d"/>
+<text x="392.1" y="326" class="ts num halo">1.45</text>
+<line x1="884" y1="322" x2="926" y2="322" class="lg"/>
+<line x1="926" y1="317" x2="926" y2="327" class="lb"/>
+<text x="932" y="326" class="ts num">7</text>
+<text x="1104" y="326" class="ts tg">a change fee of $99, no refund</text>
+</g>
+<g>
+<title>Class K of the main cabin, fare basis KA14: 1.25 times the lowest regular fare of the market, bought 14 days before departure or more. A change fee of $125, no refund.</title>
+<text x="150" y="347" class="fb">K</text>
+<text x="178" y="347" class="ts tg">KA14</text>
+<line x1="300" y1="343" x2="372.5" y2="343" class="lg"/>
+<circle cx="372.5" cy="343" r="2.7" class="d"/>
+<text x="380.5" y="347" class="ts num halo">1.25</text>
+<line x1="884" y1="343" x2="968" y2="343" class="lg"/>
+<line x1="968" y1="338" x2="968" y2="348" class="lb"/>
+<text x="974" y="347" class="ts num">14</text>
+<text x="1104" y="347" class="ts tg">a change fee of $125, no refund</text>
+</g>
+<g>
+<title>Class L of the main cabin, fare basis LA14: 1.12 times the lowest regular fare of the market, bought 14 days before departure or more. A change fee of $125, no refund, a fence on long markets.</title>
+<text x="150" y="368" class="fb">L</text>
+<text x="178" y="368" class="ts tg">LA14</text>
+<line x1="300" y1="364" x2="365" y2="364" class="lg"/>
+<circle cx="365" cy="364" r="2.7" class="d"/>
+<text x="373" y="368" class="ts num halo">1.12</text>
+<line x1="884" y1="364" x2="968" y2="364" class="lg"/>
+<line x1="968" y1="359" x2="968" y2="369" class="lb"/>
+<text x="974" y="368" class="ts num">14</text>
+<text x="1104" y="368" class="ts tg">a change fee of $125, no refund. A fence on long markets</text>
+</g>
+<g>
+<title>Class V of the main cabin, fare basis VA21: 1.0 times the lowest regular fare of the market, bought 21 days before departure or more. A change fee of $150, no refund, a fence on long markets.</title>
+<text x="150" y="389" class="fb">V</text>
+<text x="178" y="389" class="ts tg">VA21</text>
+<line x1="300" y1="385" x2="358" y2="385" class="lg"/>
+<circle cx="358" cy="385" r="2.7" class="d"/>
+<text x="366" y="389" class="ts num halo">1.0, the lowest regular fare</text>
+<line x1="884" y1="385" x2="1010" y2="385" class="lg"/>
+<line x1="1010" y1="380" x2="1010" y2="390" class="lb"/>
+<text x="1016" y="389" class="ts num">21</text>
+<text x="1104" y="389" class="ts tg">a change fee of $150, no refund. A fence on long markets</text>
+</g>
+<g>
+<title>Class S of the main cabin, fare basis SA21WEB: 0.9 times the lowest regular fare of the market, bought 21 days before departure or more. A change fee of $150, no refund, a fence on long markets, own channels alone.</title>
+<text x="150" y="410" class="fb">S</text>
+<text x="178" y="410" class="ts tg">SA21WEB</text>
+<line x1="300" y1="406" x2="352.2" y2="406" class="lg"/>
+<circle cx="352.2" cy="406" r="2.7" class="d"/>
+<text x="360.2" y="410" class="ts num halo">0.9</text>
+<line x1="884" y1="406" x2="1010" y2="406" class="lg"/>
+<line x1="1010" y1="401" x2="1010" y2="411" class="lb"/>
+<text x="1016" y="410" class="ts num">21</text>
+<text x="1104" y="410" class="ts tg">a change fee of $150, no refund. A fence on long markets. Own channels alone</text>
+</g>
+<g>
+<title>Class N of the main cabin, fare basis NA30: 0.8 times the lowest regular fare of the market, bought 30 days before departure or more. No change and no refund, a fence on long markets.</title>
+<text x="150" y="431" class="fb">N</text>
+<text x="178" y="431" class="ts tg">NA30</text>
+<line x1="300" y1="427" x2="346.4" y2="427" class="lg"/>
+<circle cx="346.4" cy="427" r="2.7" class="d"/>
+<text x="354.4" y="431" class="ts num halo">0.8</text>
+<line x1="884" y1="427" x2="1064" y2="427" class="lg"/>
+<line x1="1064" y1="422" x2="1064" y2="432" class="lb"/>
+<text x="1070" y="431" class="ts num">30</text>
+<text x="1104" y="431" class="ts tg">no change and no refund. A fence on long markets</text>
+</g>
+<text x="0" y="460" class="ts tg">A fence: on the long international markets of a network carrier, the 4 lowest classes of the main cabin need a round trip with a Saturday night.</text>
+</svg>
+</div>
+<div class="row">
+<figcaption>The 17 booking classes of a market by cabin. A dot is the fare of a class over the lowest regular fare of the market, which is class V. A mark is the days before departure by which the class is bought. The fares are synthetic: the level of a market is from the Consumer Airfare Report, and each step of the ladder is the world&#x27;s own.</figcaption>
+<aside class="mn">
+<p>A carrier files the ladder at the level of its kind: a network carrier at 1.06 of the market, a low-cost carrier at 0.80 and an ultra-low-cost carrier at 0.50. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#fares">business.md, Fares</a></p>
+<p>The default ladder has no brands in first, business or premium economy: the classes of each of those cabins carry the terms. The 3 brands divide the fares of the main cabin.</p>
+<p>Each fare of a flight also has the fuel part of its carrier, the same for each class. Plate 6 has the rule.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>The world was calibrated with the cabins on 27 December 2026. The test world of the United States, with 12 carriers, flies 0.837 full at 0.995 of the report&#x27;s line. Its front cabin is 0.671 full of passengers who bought its fares, and they pay 3.0 times what a passenger of the main cabin pays for the same leg. That cabin has 4.3 % of the seats and 8.9 % of the fares.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#calibration">business.md, Calibration</a>. Delta&#x27;s president gave 75 points paid in 100 seats for its domestic first class in 2024, and the world is not at that figure.</p>
+<p>That world has few wide-bodies: premium economy has 2,520 seats and is 0.488 full.</p>
+</aside>
+</div>
+</section>
+<section id="front">
+<h2><span class="no">Plate 10</span>A seat in front, from the booking to the door</h2>
+<div class="row">
+<p>A seat in a cabin in front is bought as a fare, bought as an upgrade, given to a member with standing, or flown empty. The table has the order in which that is decided, from the booking to the door. For each step it has the rule of a carrier that sets nothing, the lever of the pricing department that sets it, and what the scorecard has.</p>
+<aside class="mn">
+<p>The steps are in <a href="https://github.com/adamf/wholesky/blob/main/docs/atlas/front.json">front.json</a>. The airport&#x27;s part is <code>internal/host/cabins.go</code>, and the moves between cabins are those of jetway&#x27;s <code>pkg/dcs</code>. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#upgrades">business.md, Upgrades</a> and <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#an-oversold-cabin">An oversold cabin</a></p>
+</aside>
+</div>
+<figure class="wide" id="fig-front-seat">
+<div class="scroll">
+<table class="list irr">
+<thead><tr><th>When</th><th>What happens</th><th>The rule of a carrier that sets nothing</th><th>The pricing seat sets</th><th>Levers</th><th>On the scorecard, and on the measured day</th></tr></thead>
+<tbody>
+<tr><td class="when">The booking</td><td>A traveller chooses a cabin among those of the aircraft, and a fare in it.</td><td class="auto">An offer costs the traveller its price and the costs of its rules, less the worth of its cabin: the hours of the flight, times the room that the seat adds, times what the traveller puts on 1 hour of room. The most that a traveller pays is held against the price alone.</td><td><span class="who">Pricing and revenue management</span>The fares of each cabin, and for 1 cabin the lowest class on sale and the seats that it holds back.</td><td><code>fares</code> <code>strategy</code></td><td class="meas">The fares. With no offer of a seat in front, 0.581 of the seats of business are booked at departure, 0.669 of premium economy and 0.902 of the main cabin. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#who-chooses-which-cabin">source</a></td></tr>
+<tr><td class="when">2 days before</td><td>The offer before the day. Each cabin offers a seat to the passengers of the cabin behind: the seats that it has over its bookings, the bookings that its record still expects, and the seats that the carrier keeps.</td><td class="auto">The price is 0.5 of the difference between the lowest fares of the 2 cabins. The cabins are served from the front, and the passengers in the order of their bookings. A passenger takes the seat when the room that it adds is worth its price. A passenger in a brand that earns no miles has no offer.</td><td><span class="who">Pricing and revenue management</span>The price, from 0 to 1.5 of the difference. The day of the offer, from 0 to 30 days before. The seats of each cabin that the offer leaves.</td><td><code>upgrades</code></td><td class="meas">Revenue of the extras under <span class="sc">UPG</span>, and not fares. 3,817 seats in front are bought before the day, 1,275 of them in premium economy. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#upgrades">source</a></td></tr>
+<tr><td class="when">Check-in closes</td><td>A passenger with a booking whose cabin has no seat waits for one. When check-in closes, 45 minutes before departure, the airport seats the passengers who wait.</td><td class="auto">The passenger sits in the nearest cabin in front that has a free seat, and in a cabin behind only when no cabin in front has one. A member of the programme is before another passenger, a higher tier before a lower, and then the passenger who has waited longest.</td><td><span class="who">Pricing and revenue management</span>Up and then down, up alone, or no move.</td><td><code>oversold</code></td><td class="meas">A passenger who is moved up pays nothing more. 90 passengers are moved up for want of a seat with no offer, and 22 with the default offer. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#an-oversold-cabin">source</a></td></tr>
+<tr><td class="when">Then</td><td>The seats sold at check-in. Each cabin sells its free seats to the accepted passengers of the cabin behind.</td><td class="auto">The price is 0.5 of the same difference. A cabin sells the seats that it has free, less the bookings that its forecast still expects and the seats that the carrier keeps. A passenger who had the offer before the day did not take it at that price, and does not take it now.</td><td><span class="who">Pricing and revenue management</span>The price at check-in. Who is first at the airport: the passenger who pays, or the member with standing.</td><td><code>upgrades</code></td><td class="meas">Revenue under <span class="sc">UPG</span>. 347 seats are bought at check-in on 1,532 flights. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#upgrades">source</a></td></tr>
+<tr><td class="when">Then</td><td>The seats for standing. The members with standing in the main cabin are moved into the free seats of the next cabin in front.</td><td class="auto">On an aircraft with 2 cabins alone: a wide-body gives no seat for standing. The highest tier goes first, and then the member who checked in first. A member in a brand that earns no miles is not moved.</td><td><span class="who">Pricing and revenue management</span>With the member first, this step is before the sale at check-in.</td><td><code>upgrades</code></td><td class="meas">No money. 1,219 seats are given to members, and 1,436 with no offer. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#upgrades">source</a></td></tr>
+<tr class="brk"><td class="when">The door</td><td>A passenger with no seat in any cabin is asked to volunteer, or is denied boarding.</td><td class="auto">The agent asks for volunteers, and 1 seated passenger in 25 agrees. A volunteer gets 2 times the fare, to a limit of $1,075.</td><td></td><td></td><td class="meas">The cost line denied boarding. 81 passengers are denied boarding with no offer, and 57 with the default offer. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#overbooking">source</a></td></tr>
+<tr><td class="when">After the door</td><td>Each passenger who flew in another cabin than the booked one for want of a seat is noted on the flight, with the cause.</td><td class="auto">Under Regulation 261 a passenger who was moved down has 30, 50 or 75 % of the price of the flight back, by its distance. Under each other rule the carrier gives back the fare paid less the lowest fare of the cabin that seated the passenger.</td><td></td><td></td><td class="meas">The cost line downgrades. The row of the flight has the moves as cabin_moves: how many, from which cabin to which, and whether the cabin had no seat or another aircraft has the flight. <a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#an-oversold-cabin">source</a></td></tr>
+</tbody>
+</table>
+</div>
+<div class="row">
+<figcaption>7 steps of a seat in front, in the order of time. The red dot is the step at which a trip is lost. The figures are of 1 measured day of 4 carriers, with no offer of a seat in front and with the default offer.</figcaption>
+<aside class="mn">
+<p>The price of an upgrade as a share of the fare difference is the world&#x27;s own. No page with such a share was found.</p>
+<p>A passenger who is moved up pays nothing more, under Article 10 of Regulation 261. The same article has the 3 shares for a passenger who is moved down. Under 14 <span class="sc">CFR</span> 250.6(c) such a passenger has a refund of the difference in fare.</p>
+<p>The passenger who pays is before the member by default, as on Delta&#x27;s page. The lever <code>upgrades</code> puts the member first with <code>first</code> <code>standing</code>.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>The measured day is a day of 4 carriers of the compiled sky: Alaska, Aegean, British Airways and Jetstar, with 1,532 flights. It was sold and flown 2 times from 1 seed, with no offer of a seat in front and with the default offer. With the offer, 72 in 100 seats of business hold a passenger who paid for the seat, as a fare or as an upgrade, 6 hold a member with standing and 22 are empty. Delta&#x27;s president gave 75, 12 and 8 for its domestic first class.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#what-the-cabins-carry">business.md, What the cabins carry</a>. The day is of 27 December 2026, and each carrier has its programme.</p>
+<p>The document does not divide the seats that are paid for into fares and upgrades.</p>
+</aside>
+</div>
+<figure class="wide" id="fig-front-day">
+<div class="scroll">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 308" role="img" aria-label="At the left, the share of the seats of each of 4 cabins that are booked on a measured day, with no offer of a seat in front and with the default offer. At the right, 100 seats of business by who has them, beside a published figure, and the upgrades of the day by their kind." style="min-width:1240px">
+<text x="0" y="14" class="tg"><tspan class="sc">THE SEATS OF A CABIN THAT ARE BOOKED</tspan></text>
+<text x="0" y="28" class="ts tg ti">at departure, with no offer of a seat in front and with the default offer</text>
+<line x1="236" y1="52" x2="236" y2="172" class="lh"/>
+<text x="236" y="48" class="ts tg num" text-anchor="middle">0</text>
+<line x1="376" y1="52" x2="376" y2="172" class="lh"/>
+<text x="376" y="48" class="ts tg num" text-anchor="middle">0.5</text>
+<line x1="516" y1="52" x2="516" y2="172" class="lg"/>
+<text x="516" y="48" class="ts tg num" text-anchor="middle">1</text>
+<g>
+<title>First, 400 seats: 0.177 are booked with no offer, and 0.282 with the default offer. Its passengers are under 0.1 % of the passengers and pay 0.5 % of the fares, $3,716 for a passenger with no offer.</title>
+<text x="0" y="72">First</text>
+<text x="222" y="72" class="ts tg num" text-anchor="end">400 seats</text>
+<line x1="285.6" y1="68" x2="315" y2="68" class="l"/>
+<line x1="285.6" y1="68" x2="315" y2="68" class="hit"/>
+<circle cx="285.6" cy="68" r="2.6" class="dg"/>
+<circle cx="315" cy="68" r="2.8" class="d"/>
+<text x="278.6" y="72" class="ts num halo tg" text-anchor="end">0.177</text>
+<text x="322" y="72" class="ts num halo">0.282</text>
+<text x="578" y="72" class="ts tg">under 0.1 % of the passengers, 0.5 % of the fares</text>
+</g>
+<g>
+<title>Business, 20,232 seats: 0.581 are booked with no offer, and 0.704 with the default offer. Its passengers are 4.9 % of the passengers and pay 16.8 % of the fares, $686 for a passenger with no offer.</title>
+<text x="0" y="102">Business</text>
+<text x="222" y="102" class="ts tg num" text-anchor="end">20,232 seats</text>
+<line x1="398.7" y1="98" x2="433.1" y2="98" class="l"/>
+<line x1="398.7" y1="98" x2="433.1" y2="98" class="hit"/>
+<circle cx="398.7" cy="98" r="2.6" class="dg"/>
+<circle cx="433.1" cy="98" r="2.8" class="d"/>
+<text x="391.7" y="102" class="ts num halo tg" text-anchor="end">0.581</text>
+<text x="440.1" y="102" class="ts num halo">0.704</text>
+<text x="578" y="102" class="ts tg">4.9 % of the passengers, 16.8 % of the fares</text>
+</g>
+<g>
+<title>Premium economy, 4,067 seats: 0.669 are booked with no offer, and 0.960 with the default offer. Its passengers are 1.1 % of the passengers and pay 4.9 % of the fares, $872 for a passenger with no offer.</title>
+<text x="0" y="132">Premium economy</text>
+<text x="222" y="132" class="ts tg num" text-anchor="end">4,067 seats</text>
+<line x1="423.3" y1="128" x2="504.8" y2="128" class="l"/>
+<line x1="423.3" y1="128" x2="504.8" y2="128" class="hit"/>
+<circle cx="423.3" cy="128" r="2.6" class="dg"/>
+<circle cx="504.8" cy="128" r="2.8" class="d"/>
+<text x="416.3" y="132" class="ts num halo tg" text-anchor="end">0.669</text>
+<text x="511.8" y="132" class="ts num halo">0.960</text>
+<text x="578" y="132" class="ts tg">1.1 % of the passengers, 4.9 % of the fares</text>
+</g>
+<g>
+<title>The main cabin, 249,016 seats: 0.902 are booked with no offer, and 0.890 with the default offer. Its passengers are 93.9 % of the passengers and pay 77.7 % of the fares, $167 for a passenger with no offer.</title>
+<text x="0" y="162">The main cabin</text>
+<text x="222" y="162" class="ts tg num" text-anchor="end">249,016 seats</text>
+<line x1="488.6" y1="158" x2="485.2" y2="158" class="l"/>
+<line x1="488.6" y1="158" x2="485.2" y2="158" class="hit"/>
+<circle cx="488.6" cy="158" r="2.6" class="dg"/>
+<circle cx="485.2" cy="158" r="2.8" class="d"/>
+<text x="478.2" y="162" class="ts num halo" text-anchor="end">0.890</text>
+<text x="495.6" y="162" class="ts num halo tg">0.902</text>
+<text x="578" y="162" class="ts tg">93.9 % of the passengers, 77.7 % of the fares</text>
+</g>
+<circle cx="4" cy="188" r="2.6" class="dg"/>
+<text x="13" y="192" class="ts tg">with no offer</text>
+<circle cx="104" cy="188" r="2.8" class="d"/>
+<text x="113" y="192" class="ts tg">with the default offer: 0.5 of the fare difference, 2 days before and at check-in</text>
+<text x="0" y="222" class="tg"><tspan class="sc">THE 2 DAYS</tspan></text>
+<text x="236" y="222" class="ts tg ti" text-anchor="end">no offer</text>
+<text x="340" y="222" class="ts tg ti" text-anchor="end">default offer</text>
+<text x="0" y="238" class="ts">Revenue of the day</text>
+<text x="236" y="238" class="ts tg num" text-anchor="end">$74.75 million</text>
+<text x="340" y="238" class="ts num" text-anchor="end">$75.57 million</text>
+<text x="0" y="253" class="ts">Profit of the day</text>
+<text x="236" y="253" class="ts tg num" text-anchor="end">$12.74 million</text>
+<text x="340" y="253" class="ts num" text-anchor="end">$13.57 million</text>
+<text x="0" y="268" class="ts">Passengers moved up for want of a seat</text>
+<text x="236" y="268" class="ts tg num" text-anchor="end">90</text>
+<text x="340" y="268" class="ts num" text-anchor="end">22</text>
+<text x="0" y="283" class="ts">Passengers denied boarding</text>
+<text x="236" y="283" class="ts tg num" text-anchor="end">81</text>
+<text x="340" y="283" class="ts num" text-anchor="end">57</text>
+<text x="840" y="14" class="tg"><tspan class="sc">OF 100 SEATS OF BUSINESS</tspan></text>
+<text x="840" y="28" class="ts tg ti">who has the seat at the door</text>
+<text x="840" y="52" class="ts">This day, with the default offer</text>
+<rect x="840" y="58" width="416.6" height="9" class="d"/>
+<path d="M840.5 67 V71 H840.5 V75" class="lg"/>
+<text x="844" y="81" class="ts">72 paid for, as a fare or as an upgrade</text>
+<rect x="1257.6" y="58" width="33.8" height="9" class="band2"/>
+<path d="M1258.1 67 V71 H1258.1 V75" class="lg"/>
+<text x="1261.6" y="81" class="ts tg">6 given to a member with standing</text>
+<rect x="1292.4" y="58" width="126.6" height="9" class="bo"/>
+<path d="M1292.9 67 V71 H1432.2 V75" class="lg"/>
+<text x="1435.7" y="81" class="ts tg">22 empty</text>
+<text x="840" y="108" class="ts">Delta&#x27;s domestic first class, 2024</text>
+<rect x="840" y="114" width="434" height="9" class="d"/>
+<path d="M840.5 123 V127 H840.5 V131" class="lg"/>
+<text x="844" y="137" class="ts">75 paid for</text>
+<rect x="1275" y="114" width="68.6" height="9" class="band2"/>
+<path d="M1275.5 123 V127 H1275.5 V131" class="lg"/>
+<text x="1279" y="137" class="ts tg">12 upgrades</text>
+<path d="M1345.1 123 V127 H1352 V131" class="lg"/>
+<text x="1355.5" y="137" class="ts tg">5 with no name</text>
+<rect x="1373.6" y="114" width="45.4" height="9" class="bo"/>
+<path d="M1374.1 123 V127 H1442.7 V131" class="lg"/>
+<text x="1446.2" y="137" class="ts tg">8 empty</text>
+<text x="840" y="164" class="tg"><tspan class="sc">OF 100 UPGRADES</tspan></text>
+<text x="840" y="178" class="ts tg ti">the 5,383 seats in front of the day that were bought or given as an upgrade, and under them American&#x27;s upgrades of 2019</text>
+<rect x="840" y="188" width="410.8" height="9" class="d"/>
+<path d="M840.5 197 V201 H840.5 V205" class="lg"/>
+<text x="844" y="211" class="ts">71 bought before the day</text>
+<rect x="1251.8" y="188" width="33.8" height="9" class="d1"/>
+<path d="M1252.3 197 V201 H1252.3 V205" class="lg"/>
+<text x="1255.8" y="211" class="ts">6 bought at check-in</text>
+<rect x="1286.6" y="188" width="132.4" height="9" class="band2"/>
+<path d="M1287.1 197 V201 H1363.1 V205" class="lg"/>
+<text x="1366.6" y="211" class="ts tg">23 given to a member</text>
+<rect x="840" y="230" width="31.5" height="9" class="d1"/>
+<path d="M840.5 239 V243 H840.5 V247" class="lg"/>
+<text x="844" y="253" class="ts">5.6 paid for on the day of departure</text>
+<rect x="872.5" y="230" width="74.4" height="9" class="band2"/>
+<path d="M873 239 V243 H1016.8 V247" class="lg"/>
+<text x="1020.3" y="253" class="ts tg">13 with miles</text>
+<rect x="947.9" y="230" width="34.4" height="9" class="band2"/>
+<path d="M948.4 239 V243 H1101 V247" class="lg"/>
+<text x="1104.5" y="253" class="ts tg">6.1 with systemwide certificates</text>
+<rect x="983.3" y="230" width="434" height="9" class="band"/>
+<path d="M983.8 239 V243 H1268.6 V247" class="lg"/>
+<text x="1272.1" y="253" class="ts tg">75 complimentary, or with 500-mile certificates</text>
+</svg>
+</div>
+<div class="row">
+<figcaption>The measured day. At the left, the seats of each cabin that are booked at departure with no offer and with the default offer, and 4 figures of the 2 days. At the right, 100 seats of business by who has them, beside Delta&#x27;s figures, and 100 upgrades by their kind, beside American&#x27;s.</figcaption>
+<aside class="mn">
+<p>Delta&#x27;s figures leave 5 points with no name: its president gave a load of 92, with about 75 points paid and 12 of upgrades. American&#x27;s figures are of 2019, from a post of a named observer and not from the carrier.</p>
+<p>First and business have 4.9 % of the passengers with no offer and 5.9 % with it. <span class="sc">IATA</span> has 5.5 % for first and business on international routes in 2025, and 3 of the 4 carriers fly short routes.</p>
+<p>The upgrades of the day earn $715,518.</p>
+</aside>
+</div>
+</figure>
+<div class="row">
+<p>The offer fills premium economy: 1,275 of its 4,067 seats are bought as upgrades before the day. Few seats are bought at check-in, because a passenger who had the offer before the day did not take it at its price: 347 seats on 1,532 flights, where 1,219 are given. The offer has 1 price and reaches each passenger, where a carrier lowers its price as the day comes near.</p>
+<aside class="mn">
+<p>The pages of American give about 1 seat sold on the day for 13 given. <a href="https://github.com/adamf/wholesky/blob/main/docs/known-defects.md">known-defects.md</a> has the offer with 1 price as open.</p>
+<p>On a live world of 6 carriers that started at 16:13 of its first day, 19 flights of the second day moved 132 passengers down for want of a seat. Why the hour of the start matters is not found.</p>
+</aside>
+</div>
+</section>
 <section id="revenue-management">
-<h2><span class="no">Plate 9</span>Revenue management</h2>
+<h2><span class="no">Plate 11</span>Revenue management</h2>
 <div class="row">
 <p>Each carrier forecasts each flight from the flight&#x27;s own booking record, and sets a limit for each booking class. The booking window of a flight has 63 days in 16 time frames. The frames are 7 days long at the start, and 1 or 2 days long in the last week.</p>
 <aside class="mn">
@@ -5082,6 +6635,38 @@ svg .band2{fill:var(--g2)}
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#what-the-desk-shows">revenue-management.md, What the desk shows</a> has each term, and <a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#what-a-trial-is">What a trial is</a> has the method. A trial of United&#x27;s 2,330 flights over 7 days takes about 13 seconds.</p>
 </aside>
 </div>
+<div class="row">
+<p>Each cabin of a flight has its own record of bookings, its own forecast, its own limits and its own price of the next seat. A strategy leans on what the record sets: for every flight, for a market or for a flight, and with <code>class</code> for 1 cabin. A carrier overbooks its main cabin, and a cabin in front only when its strategy for that cabin says so.</p>
+<aside class="mn">
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#an-oversold-cabin">business.md, An oversold cabin</a> and <a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#the-levers">revenue-management.md, The levers</a></p>
+<p>The desk has the strategy of each cabin. Its list names a scope for 1 cabin with the cabin, as flight 167 from <span class="sc">LHR</span>, business. <a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#what-the-desk-shows">revenue-management.md, What the desk shows</a></p>
+</aside>
+</div>
+<figure class="wide" id="fig-rm-cabins">
+<div class="scroll">
+<table class="list rmc">
+<thead><tr><th>1 flight of a network carrier, on a Boeing 787-9</th><th>Business, <code>C</code></th><th>Premium economy, <code>W</code></th><th>The main cabin, <code>Y</code></th></tr></thead>
+<tbody>
+<tr><td>Seats</td><td><svg class="mk" viewBox="0 0 28.2 9" style="width:28.2px;height:9px" role="img" aria-label="30 seats"><rect width="28.2" height="9" class="d1"/></svg> 30</td><td><svg class="mk" viewBox="0 0 19.7 9" style="width:19.7px;height:9px" role="img" aria-label="21 seats"><rect width="19.7" height="9" class="band2"/></svg> 21</td><td><svg class="mk" viewBox="0 0 220 9" style="width:220px;height:9px" role="img" aria-label="234 seats"><rect width="220" height="9" class="band"/></svg> 234</td></tr>
+<tr><td>Classes, the highest fare first</td><td><code>J</code> <code>C</code> <code>D</code></td><td><code>W</code> <code>E</code> <code>T</code></td><td><code>Y</code> <code>B</code> <code>M</code> <code>H</code> <code>Q</code> <code>K</code> <code>L</code> <code>V</code> <code>S</code> <code>N</code></td></tr>
+<tr><td>Of its own</td><td colspan="3">A record of bookings, a forecast, limits by class, a price of the next seat, and a record of who came. The cabins of an aircraft share no seat.</td></tr>
+<tr><td>Bookings over its seats</td><td>None, unless a strategy for this cabin says so: <code>overbook</code> with <code>class</code> C. The limit is then from this cabin&#x27;s own record of who came.</td><td>None, unless a strategy for this cabin says so: <code>overbook</code> with <code>class</code> W.</td><td>By its own record of who came, and no more than a fifth over its seats. On a live world a main cabin of 234 seats had a limit of 255.</td></tr>
+<tr><td>Seats sold on the empty seats in front</td><td></td><td></td><td><code>overflow</code>, from 0 to 1: the share of the seats that the records expect empty in front, in the last 7 days. No carrier does it by default.</td></tr>
+<tr><td><code>protect</code> and <code>floor</code></td><td colspan="3">The seats held back for the higher fares, and the lowest class on sale. With no cabin they are of each cabin, and a floor closes classes in the cabin of its class alone. With <code>class</code> they are of 1 cabin.</td></tr>
+<tr><td>The scope of a strategy</td><td colspan="3">Every flight, a market or a flight, and each of those for 1 cabin: <code>@C</code>, <code>DEN-ORD@W</code> or <code>117/ORD@Y</code> in a plan. A strategy for a cabin stands over each strategy with no cabin, field by field.</td></tr>
+<tr><td>When it begins</td><td colspan="3">The protection and the lowest class reach the classes on sale at once. The bookings that a cabin may hold are set when its booking window is sold, so <code>overbook</code> and <code>overflow</code> begin at the next midnight.</td></tr>
+<tr><td>The network programme</td><td colspan="3">1 for each cabin, over the whole trips of that cabin. A seat sold in front displaces nothing in the main cabin.</td></tr>
+</tbody>
+</table>
+</div>
+<div class="row">
+<figcaption>1 flight of a network carrier with its 3 cabins: what each cabin has of its own, and where a strategy acts. The seats are those of the layout, and the classes those of the ladder, as on plate 9.</figcaption>
+<aside class="mn">
+<p>A main cabin of 234 seats kept its limit of 255 on the day that its carrier set no overbooking, and had 234 on the next day. <a href="https://github.com/adamf/wholesky/blob/main/docs/known-defects.md#fixed">known-defects.md, Fixed</a></p>
+<p>A traveller who is turned away in 1 cabin buys in another. The record of the first cabin has the look and no sale, and no forecast knows that the 2 are 1 traveller.</p>
+</aside>
+</div>
+</figure>
 <figure class="wide" id="fig-rm">
 <div class="scroll">
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1500 268" role="img" aria-label="4 small figures of revenue management: nested limits, 3 ways to read a record, a trial that learns, and what the network programme earns." style="min-width:1240px">
@@ -5089,7 +6674,7 @@ svg .band2{fill:var(--g2)}
 <text x="0" y="28" class="ts tg">The example plan of the document,</text>
 <text x="0" y="40" class="ts tg">for 1 flight. A drawn example.</text>
 <rect x="0" y="84" width="250" height="7" class="band2"/>
-<text x="0" y="79" class="ts">the cabin</text>
+<text x="0" y="79" class="ts">the main cabin</text>
 <text x="256" y="91" class="ts tg num">172 bookings</text>
 <rect x="0" y="120" width="87.2" height="7" class="d"/>
 <text x="0" y="115" class="ts">M and each class below</text>
@@ -5101,21 +6686,27 @@ svg .band2{fill:var(--g2)}
 <text x="0" y="187" class="ts">V and each class below</text>
 <text x="6.8" y="199" class="ts tg num">0: closed</text>
 <text x="345" y="14" class="fb">3 ways to read a record</text>
-<text x="345" y="28" class="ts tg">Fares of a day in millions of dollars,</text>
-<text x="345" y="40" class="ts tg">early and late in 38 days at a peak.</text>
-<line x1="397" y1="212.2" x2="515" y2="212.2" class="lg dash"/>
-<text x="523" y="216.2" class="ts tg num">35.4 with the fixed limits, days 1 to 7</text>
-<line x1="397" y1="106.3" x2="515" y2="76.8" class="l"/>
-<text x="391" y="116.3" class="ts num" text-anchor="end">39.7</text>
-<text x="523" y="80.8" class="ts num">40.9  Fare adjusted, +3.0 %</text>
-<line x1="397" y1="98.9" x2="515" y2="86.6" class="l"/>
-<text x="391" y="95.9" class="ts num" text-anchor="end">40.0</text>
-<text x="523" y="98.6" class="ts num">40.5  Unconstrained, class by class, +1.3 %</text>
-<line x1="397" y1="158" x2="515" y2="190" class="la"/>
-<text x="391" y="162" class="ts num ta" text-anchor="end">37.6</text>
-<text x="523" y="194" class="ts num ta">36.3  Sales read as demand, −3.3 %</text>
-<text x="397" y="240" class="ts tg" text-anchor="middle">days 9 to 13</text>
-<text x="515" y="240" class="ts tg" text-anchor="middle">the last 5</text>
+<text x="345" y="28" class="ts tg">Fares of a day in millions of dollars, in the last</text>
+<text x="345" y="40" class="ts tg">5 days of 38 at a peak. Seed 3 of 3.</text>
+<text x="345" y="78" class="ts">Fixed limits</text>
+<rect x="467" y="70" width="116" height="8" class="band"/>
+<text x="590" y="78" class="ts num">20.89</text>
+<text x="467" y="91" class="ts tg">main cabin alone: the table has no cabin in front</text>
+<text x="345" y="118" class="ts ta">Sales read as demand</text>
+<rect x="467" y="110" width="126.7" height="8" class="band"/>
+<rect x="594.7" y="110" width="40.1" height="8" class="d1"/>
+<text x="640.8" y="118" class="ts num ta">29.96</text>
+<text x="467" y="131" class="ts num ta">main cabin 22.80, −2.7 % in 30 days. In front 7.16</text>
+<text x="345" y="158" class="ts">Unconstrained</text>
+<rect x="467" y="150" width="143" height="8" class="band"/>
+<rect x="611" y="150" width="37.7" height="8" class="d1"/>
+<text x="654.7" y="158" class="ts num">32.45</text>
+<text x="467" y="171" class="ts num tg">main cabin 25.71, +1.5 % in 30 days. In front 6.74</text>
+<text x="345" y="198" class="ts">Fare adjusted</text>
+<rect x="467" y="190" width="141.7" height="8" class="band"/>
+<rect x="609.7" y="190" width="37.5" height="8" class="d1"/>
+<text x="653.2" y="198" class="ts num">32.18</text>
+<text x="467" y="211" class="ts num tg">main cabin 25.49, +2.8 % in 30 days. In front 6.69</text>
 <text x="800" y="14" class="fb">A trial that learns</text>
 <text x="800" y="28" class="ts tg">The change in a day&#x27;s fares under a plan that</text>
 <text x="800" y="40" class="ts tg">reads sales as demand, by the days that each arm learns.</text>
@@ -5175,7 +6766,7 @@ svg .band2{fill:var(--g2)}
 <div class="row">
 <figcaption>4 figures of the documents. Red is the forecaster that reads its own sales as demand, which loses revenue from day to day.</figcaption>
 <aside class="mn">
-<p><a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#three-ways-to-read-a-record">business.md, Three ways to read a record</a>. The fare-adjusted reading holds its revenue, 17 % above the fixed limits. The dollars of the table are of the fare level before 27 December 2026.</p>
+<p><a href="https://github.com/adamf/wholesky/blob/main/docs/business.md#three-ways-to-read-a-record">business.md, Three ways to read a record</a>. The light bar is the main cabin, and the dark bar is the cabins in front. The figures are of 27 December 2026, after the calibration with the cabins, and the 3 seeds of the document agree within 0.1 million.</p>
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#the-days-that-an-arm-learns-from">revenue-management.md, The days that an arm learns from</a>. A record weighs each new departure at 2 parts in 27: after 9 learning days half of its weight is from those days.</p>
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#what-the-network-programme-earns">revenue-management.md, What the network programme earns</a>. The standard errors are 0.02 to 0.04 points, which is less than the width of a dot.</p>
 </aside>
@@ -5184,12 +6775,18 @@ svg .band2{fill:var(--g2)}
 <div class="row">
 <p>A forecaster that reads its sales as demand closes the dear classes, sells fewer of them, and reads that as less demand. A trial with no learning days shows half of what that plan loses after 18 days. The network programme sells a trip over 2 legs by what it is worth to each leg, and its gain grows with the load. Its figures are under the chart of the simulator that the method is taken from.</p>
 <aside class="mn">
-<p>What an analyst of an airline would find wrong is in <a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#where-it-differs-from-an-airlines">revenue-management.md, Where it differs from an airline&#x27;s</a>: a carrier&#x27;s travellers are its own in the booking window, a trip has 2 legs at the most, and only the main cabin is overbooked.</p>
+<p>What an analyst of an airline would find wrong is in <a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#where-it-differs-from-an-airlines">revenue-management.md, Where it differs from an airline&#x27;s</a>: a carrier&#x27;s travellers are its own in the booking window, a trip has 2 legs at the most, and no forecast reads 2 cabins together.</p>
+</aside>
+</div>
+<div class="row">
+<p>With a cabin in front the main cabin still spirals down, and the cabins in front earn more: the main cabin turns more travellers away, and they buy in front. In all cabins the carrier earns 7 to 8 % less than under each other reading. Fare adjustment is the default forecaster. With a cabin in front it ends 0.8 to 0.9 % under the unconstrained reading, on each of 3 seeds, and it is still rising faster. The cause is not found.</p>
+<aside class="mn">
+<p>Before the cabins fare adjustment ended 0.9 % over the unconstrained reading. <a href="https://github.com/adamf/wholesky/blob/main/docs/known-defects.md">known-defects.md</a> has the fault as open.</p>
 </aside>
 </div>
 </section>
 <section id="seat">
-<h2><span class="no">Plate 10</span>The seat: 11 departments</h2>
+<h2><span class="no">Plate 12</span>The seat: 11 departments</h2>
 <div class="row">
 <p>Each carrier runs on autopilot. A person or a model takes the seat of a carrier and sets departments to manual, one by one. In a manual department the simulator sends the seat a decision for each event, and applies the default when the seat does not answer before the deadline. A lever is an action that a seat takes at any moment.</p>
 <aside class="mn">
@@ -5199,12 +6796,12 @@ svg .band2{fill:var(--g2)}
 <figure class="wide" id="fig-seat">
 <div class="scroll">
 <table class="list seat">
-<thead><tr><th>Department</th><th>The rule of the autopilot</th><th>The simulator asks the seat <span class="n">23 questions</span></th><th>From</th><th>Levers <span class="n">38</span></th></tr></thead>
+<thead><tr><th>Department</th><th>The rule of the autopilot</th><th>The simulator asks the seat <span class="n">23 questions</span></th><th>From</th><th>Levers <span class="n">41</span></th></tr></thead>
 <tbody>
 <tr><td><code>ops</code><br>Operations control</td><td>Announces a delay of 46 minutes or more 2 hours before departure. Gives a flight whose aircraft goes technical a spare or a smaller aircraft. Recovers a line that has no aircraft, and waits up to 20 minutes for connecting passengers when the wait costs less than their missed connections. Has an arrival that finds no gate free wait, and sends it to a remote stand after 60 minutes. Mends each line that is in trouble by itself. It gives the whole day to a solver only when the carrier&#x27;s policy for recovery says so.</td><td><svg class="mk" viewBox="0 0 57 10" style="width:57px;height:10px" role="img" aria-label="8"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/><circle cx="18" cy="5" r="2.3" class="d"/><circle cx="25" cy="5" r="2.3" class="d"/><circle cx="32" cy="5" r="2.3" class="d"/><circle cx="39" cy="5" r="2.3" class="d"/><circle cx="46" cy="5" r="2.3" class="d"/><circle cx="53" cy="5" r="2.3" class="d"/></svg><ul><li>Announce a delay, or hold it</li><li>Take the spare, substitute a smaller aircraft, or cancel</li><li>Legs with no aircraft: the desk&#x27;s rule, a cancellation, a ferry or a swap</li><li>A plan for the whole day cancels more flights than the policy takes: take the plan, mend line by line, or leave the day</li><li>An aircraft that ends the day out of place: ferry it, or leave it</li><li>Under a night rule: hold, cancel, or land at the nearest open airport</li><li>An arrival that would wait more than 15 minutes for a gate: wait, a remote stand, or a tow</li><li>Leave on time, or wait for late connecting passengers</li></ul></td><td>90 minutes of delay</td><td><svg class="mk" viewBox="0 0 99 10" style="width:99px;height:10px" role="img" aria-label="14"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="58" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="65" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="72" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="79" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="86" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="93" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>cancel</code> <code>reinstate</code> <code>retime</code> <code>substitute</code> <code>reaccommodate</code> <code>tell</code> <code>noshow</code> <code>deice</code> <code>recovery</code> <code>solve</code> <code>extrafuel</code> <code>tanker</code> <code>swap</code> <code>ferry</code></div></td></tr>
 <tr><td><code>crew</code><br>Crew control</td><td>Staffs each duty by name under 14 <span class="sc">CFR</span> 117. Takes a reserve at a crew base for a crew that times out, or positions one from a base. With no reserve it cancels the flight.</td><td><svg class="mk" viewBox="0 0 15 10" style="width:15px;height:10px" role="img" aria-label="2"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/></svg><ul><li>Cancel, or bring in a standby crew</li><li>Away from a crew base: cancel, or position a reserve crew</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 22 10" style="width:22px;height:10px" role="img" aria-label="3"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>reserves</code> <code>position</code> <code>standby</code></div></td></tr>
 <tr><td><code>slots</code><br>Flow management</td><td>Takes each slot of the Network Manager and each time of a program of the United States. It makes no exchange of slots.</td><td><svg class="mk" viewBox="0 0 22 10" style="width:22px;height:10px" role="img" aria-label="3"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/><circle cx="18" cy="5" r="2.3" class="d"/></svg><ul><li>Take the slot, or send a ready message</li><li>A time in a program: take it, exchange slots, or route the flight out</li><li>A required reroute: fly it, or wait on the ground</li></ul></td><td>30 minutes that the slot holds the flight</td><td><svg class="mk" viewBox="0 0 29 10" style="width:29px;height:10px" role="img" aria-label="4"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>ready</code> <code>subs</code> <code>moveup</code> <code>reroute</code></div></td></tr>
-<tr><td><code>pricing</code><br>Pricing and revenue management</td><td>Files fares 4 times a day and answers each rival&#x27;s change. Sets the limits of the classes from each flight&#x27;s record, overbooks the main cabin, and answers each group.</td><td><svg class="mk" viewBox="0 0 15 10" style="width:15px;height:10px" role="img" aria-label="2"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/></svg><ul><li>A rival moved a fare: do what the desk would do, or hold the fares</li><li>A group asks for seats: accept, counter or refuse</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 71 10" style="width:71px;height:10px" role="img" aria-label="10"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="58" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="65" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>class</code> <code>fares</code> <code>authorize</code> <code>capacity</code> <code>lift</code> <code>strategy</code> <code>plan</code> <code>brand</code> <code>awards</code> <code>forecaster</code></div></td></tr>
+<tr><td><code>pricing</code><br>Pricing and revenue management</td><td>Files fares 4 times a day and answers each rival&#x27;s change. Sets the limits of the classes of each cabin from each flight&#x27;s record, overbooks the main cabin, and answers each group. Offers a seat in the next cabin in front for half of the fare difference, and carries all of the change in the cost of fuel in its fares.</td><td><svg class="mk" viewBox="0 0 15 10" style="width:15px;height:10px" role="img" aria-label="2"><circle cx="4" cy="5" r="2.3" class="d"/><circle cx="11" cy="5" r="2.3" class="d"/></svg><ul><li>A rival moved a fare: do what the desk would do, or hold the fares</li><li>A group asks for seats: accept, counter or refuse</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 92 10" style="width:92px;height:10px" role="img" aria-label="13"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="9" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="16" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="23" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="30" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="37" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="44" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="51" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="58" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="65" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="72" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="79" y="2.7" width="4.6" height="4.6" class="dg"/><rect x="86" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>class</code> <code>fares</code> <code>fuelfares</code> <code>authorize</code> <code>capacity</code> <code>lift</code> <code>strategy</code> <code>plan</code> <code>brand</code> <code>awards</code> <code>upgrades</code> <code>oversold</code> <code>forecaster</code></div></td></tr>
 <tr><td><code>ground</code><br>Ground and baggage</td><td>Sends each bag that was left behind on the next flight over the sector.</td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><circle cx="4" cy="5" r="2.3" class="d"/></svg><ul><li>Rush the bags, or hold them for tomorrow and pay the claims</li></ul></td><td>10 bags left behind</td><td><div></div></td></tr>
 <tr><td><code>noc</code><br>Network operations centre</td><td>Flies the schedule into the forecast weather.</td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><circle cx="4" cy="5" r="2.3" class="d"/></svg><ul><li>3 hours before weather: absorb it, thin the schedule by 15 % or 30 %, or bring in standby crews</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>noc</code></div></td></tr>
 <tr><td><code>labour</code><br>Labour relations</td><td>At 06:00 it counters a union&#x27;s open proposal at half of what the union asks.</td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><circle cx="4" cy="5" r="2.3" class="d"/></svg><ul><li>Accept the union&#x27;s proposal, counter it, or refuse it</li></ul></td><td></td><td><svg class="mk" viewBox="0 0 8 10" style="width:8px;height:10px" role="img" aria-label="1"><rect x="2" y="2.7" width="4.6" height="4.6" class="dg"/></svg><div><code>respond</code></div></td></tr>
@@ -5222,11 +6819,12 @@ svg .band2{fill:var(--g2)}
 <p>A lever that changes a flight goes out on the wire as the message of plate 1: <code>cancel</code> is an <span class="sc">ASM</span> <span class="sc">CNL</span>, <code>retime</code> an <span class="sc">ASM</span> <span class="sc">TIM</span>, <code>substitute</code> an <span class="sc">ASM</span> <span class="sc">EQT</span> and <code>ready</code> an <span class="sc">REA</span>.</p>
 <p>The levers <code>extrafuel</code> and <code>tanker</code> set the fuel of each release: the minutes of holding fuel over the rules, and fuel for the next leg of the aircraft where it is cheaper. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#what-a-carrier-sets">noc.md, What a carrier sets</a></p>
 <p>The lever <code>recovery</code> sets what a carrier wants of a plan for the whole day: 3 weights, the most flights that a plan may cancel with no question, and <code>auto</code>. The lever <code>solve</code> has the desk solve the day at once. <a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md#the-levers-the-route-and-the-tool">noc.md, The levers, the route and the tool</a></p>
+<p>The levers <code>upgrades</code> and <code>oversold</code> set who has a seat in a cabin in front, and plate 10 has their order. The lever <code>fuelfares</code> sets the share of the change in the cost of fuel that the fares carry. <a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#levers">run-a-carrier.md, Levers</a></p>
 </aside>
 </div>
 </figure>
 <div class="row">
-<p>Operations control and pricing have 24 of the 38 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.</p>
+<p>Operations control and pricing have 27 of the 41 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 13 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.</p>
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#a-seat-shared-by-role">run-a-carrier.md, A seat shared by role</a></p>
 </aside>
@@ -5234,7 +6832,7 @@ svg .band2{fill:var(--g2)}
 <div class="row">
 <p>A model has the same controls as a person. <code>cmd/skyagent</code> serves the <span class="sc">API</span> of a carrier as 45 tools, over the Model Context Protocol or over plain <span class="sc">HTTP</span>. <code>wait</code> returns when a decision is open, <code>decide</code> answers it, and <code>act</code> has each lever.</p>
 <aside class="mn">
-<p>The groups are those of <a href="https://github.com/adamf/wholesky/blob/main/README.md#tools-for-a-model"><span class="sc">README</span>, Tools for a model</a>. The names are those that <code>cmd/skyagent</code> registers. The tools <code>dispatch</code> and <code>recovery</code> are with the tools of operations. <code>recovery</code> has the policy of the desk that solves the day, and a plan with nothing carried out. The tool <code>finance</code> has the bridge of a carrier, with the region of its hub and the published figures of airlines of that region. The bridge has no lever.</p>
+<p>The groups are those of <a href="https://github.com/adamf/wholesky/blob/main/README.md#tools-for-a-model"><span class="sc">README</span>, Tools for a model</a>. The names are those that <code>cmd/skyagent</code> registers. The tools <code>dispatch</code> and <code>recovery</code> are with the tools of operations. <code>recovery</code> has the policy of the desk that solves the day, and a plan with nothing carried out. The tool <code>finance</code> has the bridge of a carrier, with the region of its hub and the published figures of airlines of that region. The bridge has no lever. The tool <code>economy</code> has the fuel part of the carrier&#x27;s prices as <code>fuel.fares</code>, the tool <code>fares</code> has it for each carrier as <code>fuel</code>, and the tool <code>flights</code> has <code>cabin_moves</code> on a flight that has left. The tool <code>rm</code> has the cabins, the offer of an upgrade and the strategy of each cabin.</p>
 </aside>
 </div>
 <figure class="col" id="fig-tools">
@@ -5259,7 +6857,7 @@ svg .band2{fill:var(--g2)}
 </figure>
 </section>
 <section id="built">
-<h2><span class="no">Plate 11</span>What is built and what is not</h2>
+<h2><span class="no">Plate 13</span>What is built and what is not</h2>
 <div class="row">
 <p>A full airline runs more systems than the world has. The table has each system with 1 mark: full, part or none, as the documents of the repository say it.</p>
 <aside class="mn">
@@ -5271,7 +6869,7 @@ svg .band2{fill:var(--g2)}
 <table class="list cov">
 <thead><tr><th>A system of an airline</th>
 <th class="c">full<br><span class="n">12</span></th>
-<th class="c">part<br><span class="n">17</span></th>
+<th class="c">part<br><span class="n">18</span></th>
 <th class="c">none<br><span class="n">5</span></th>
 <th>What the world has</th><th>What it lacks</th><th>Code</th></tr></thead>
 <tbody>
@@ -5282,10 +6880,10 @@ svg .band2{fill:var(--g2)}
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/README.md#status">Datalink and air traffic services networks</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>A datalink provider and an air navigation service provider beside the airlines: <span class="sc">OOOI</span> reports, <span class="sc">FPL</span>, <span class="sc">DEP</span> and <span class="sc">ARR</span>.</td><td>The air-ground leg of the datalink.</td><td><code>internal/sim</code>, <code>pkg/acars</code>, <code>pkg/ats</code>, <code>pkg/aftn</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/run-a-carrier.md#the-passengers-of-a-cancelled-flight">Re-accommodation</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>The passengers of a cancelled flight are moved for the rest of the trip, and the ticket is reissued.</td><td>Vouchers, and a hotel that follows the new flight.</td><td><code>pkg/irops</code>, <code>internal/host</code></td></tr>
 <tr class="grp"><td colspan="7"><span class="sc">LARGE</span> <span class="sc">SYSTEMS</span> <span class="sc">ON</span> <span class="sc">THE</span> <span class="sc">WIRE</span></td></tr>
-<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Fares and pricing</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>Each booking is priced against a filing with rules, through fares and taxes. The base fares are filed from the report&#x27;s line less the taxes. Pricing desks answer each other 4 times a day.</td><td>An <span class="sc">ATPCO</span> filing: the amounts are synthetic, and the record layouts are licensed.</td><td><code>pkg/fare</code>, <code>internal/tariff</code>, <code>internal/pricing</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Fares and pricing</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>Each booking is priced against a filing with rules, through fares and taxes. The base fares are filed from the report&#x27;s line less the taxes, and each fare has a fuel part. Pricing desks answer each other 4 times a day.</td><td>An <span class="sc">ATPCO</span> filing: the amounts are synthetic, and the record layouts are licensed. The fee <span class="sc">YQ</span> of a carrier.</td><td><code>pkg/fare</code>, <code>internal/tariff</code>, <code>internal/pricing</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Ticketing and settlement</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>The <span class="sc">HOT</span> file of each airline and the <span class="sc">RET</span> file, refunds, exchanges, and agency memos, to <span class="sc">DISH</span> 23.</td><td>Net reporting, card data, and rejections between the carriers.</td><td><code>pkg/bsp</code>, <code>internal/settle</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Interline billing</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Each flown coupon is prorated by miles and invoiced, less a service charge.</td><td><span class="sc">IS-XML</span> and the provisos of the Prorate Manual.</td><td><code>pkg/prorate</code>, <code>internal/interline</code></td></tr>
-<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#where-it-differs-from-an-airlines">Revenue management</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>A learned forecast, EMSRb limits, overbooking, cancellations, and a network programme over trips of 1 or 2 legs.</td><td>A no-show forecast by passenger, rivals in the booking window, front cabins.</td><td><code>pkg/inventory</code>, <code>internal/rm</code>, <code>internal/fill</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/revenue-management.md#where-it-differs-from-an-airlines">Revenue management</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>A learned forecast, EMSRb limits, overbooking, cancellations, and a network programme over trips of 1 or 2 legs, each for each cabin.</td><td>A no-show forecast by passenger, rivals in the booking window, and a forecaster that reads 2 cabins together.</td><td><code>pkg/inventory</code>, <code>internal/rm</code>, <code>internal/fill</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Interline through check-in</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>The second carrier seats a connecting passenger on its own flight.</td><td>The members&#x27; implementation guide was not read.</td><td><code>pkg/iatci</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Schedules distribution</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td><span class="sc">ASM</span> for a cancellation, a new time and another aircraft. The <span class="sc">SSIM</span> file read and written.</td><td><span class="sc">SSM</span> traffic, and a schedule with seasons.</td><td><code>pkg/ssim</code>, <code>cmd/worldc</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">Baggage reconciliation</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>Each bag in the hold is matched to a boarded passenger. A bag that is left is rushed on the next flight.</td><td></td><td><code>pkg/baggage</code>, <code>pkg/dcs</code></td></tr>
@@ -5306,6 +6904,7 @@ svg .band2{fill:var(--g2)}
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels"><span class="sc">NDC</span> orders</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>A share of the demand arrives as <span class="sc">NDC</span> orders, with a brand.</td><td>A full seller with offers.</td><td><code>pkg/ndc</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels"><span class="sc">ONE</span> Order</a></td><td class="c"></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="none"><circle cx="7" cy="7" r="5" class="lg"/></svg></td><td></td><td>An order system in place of the record and the ticket.</td><td></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels">Branded fares</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>3 brands of the main cabin for a network carrier and a low-cost carrier.</td><td>Brands of the front cabins, and a brand on a teletype sell.</td><td><code>internal/brand</code>, <code>pkg/fare</code></td></tr>
+<tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels">Cabins</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Up to 4 cabins, with premium economy as a cabin. A seat in the next cabin in front is sold before the day and at check-in, and given to members. A passenger whose cabin has no seat moves up before down.</td><td>A discount class of first, a price of an upgrade that falls as the day comes near, an upgrade by a bid or with miles, and a document for an upgrade.</td><td><code>internal/cabins</code>, <code>pkg/cabin</code>, <code>pkg/dcs</code>, <code>pkg/inventory</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels">Groups</a></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="full"><circle cx="7" cy="7" r="5" class="d"/></svg></td><td class="c"></td><td class="c"></td><td>A group of 10 or more asks for seats at a price, and the seat answers.</td><td>A group over 2 flights or on another carrier, and deposits.</td><td><code>internal/groups</code>, <code>pkg/pnr</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels">Loyalty</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>Members, tiers, miles earned, award seats, upgrades, and miles that partners buy.</td><td>A balance of miles from day to day, a bank and a card, the tier on the wire.</td><td><code>internal/loyalty</code>, <code>pkg/pnr</code></td></tr>
 <tr><td><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#other-distribution-channels">Direct channels</a></td><td class="c"></td><td class="c"><svg class="mk" viewBox="0 0 14 14" width="14" height="14" role="img" aria-label="part"><circle cx="7" cy="7" r="5" class="l"/><path d="M7 2 a5 5 0 0 0 0 10z" class="d"/></svg></td><td class="c"></td><td>A sale on the carrier&#x27;s own site is made on the carrier&#x27;s own node, at its own cost.</td><td>A website, an app, and the identity of a customer across bookings.</td><td><code>internal/host</code>, <code>internal/distribution</code></td></tr>
@@ -5318,7 +6917,7 @@ svg .band2{fill:var(--g2)}
 </table>
 </div>
 <div class="row">
-<figcaption>34 systems of an airline against the world of 26 December 2026. A full mark is a system that the documents call done. Each full system still has a limit, and the column of what it lacks gives it.</figcaption>
+<figcaption>35 systems of an airline against the world of 27 December 2026. A full mark is a system that the documents call done. Each full system still has a limit, and the column of what it lacks gives it.</figcaption>
 <aside class="mn">
 <p><a href="https://github.com/adamf/wholesky/blob/main/docs/missing-systems.md#large-systems-on-the-wire">missing-systems.md</a> lists the systems in the order of their share of a day&#x27;s traffic. It gives the first 5 rows as the core that the world began with.</p>
 <p>No row is pending. A row that a branch changes has <code>pending</code> in <code>coverage.json</code>, and the table then has a dashed ring at the mark that the branch gives it.</p>
@@ -5336,7 +6935,7 @@ svg .band2{fill:var(--g2)}
 <h2>How to keep the atlas</h2>
 <ol>
 <li>A fact is in 1 file of <code>docs/atlas/</code>. <code>scripts/atlas.py</code> reads those files and writes <code>docs/atlas.html</code> and <code>docs/atlas/whole-system.svg</code>. Do not edit those 2 files by hand.</li>
-<li>To add a system, add it to a party in <code>parties.json</code> with the packages that hold it. Plate 1 gives it a stave. Give it a row in <code>coverage.json</code> with the status <code>full</code>, <code>part</code> or <code>none</code>, and plate 11 has it.</li>
+<li>To add a system, add it to a party in <code>parties.json</code> with the packages that hold it. Plate 1 gives it a stave. Give it a row in <code>coverage.json</code> with the status <code>full</code>, <code>part</code> or <code>none</code>, and plate 13 has it.</li>
 <li>To add a message, add an entry to <code>messages.json</code> with <code>from</code>, <code>to</code>, <code>at</code>, <code>format</code>, <code>standard</code>, <code>basis</code>, <code>package</code> and <code>src</code>. Plate 1 draws the entry when it has <code>sheet</code>.</li>
 <li>Run <code>python3 scripts/atlas.py --lint</code>. It prints each label of plate 1 that another mark covers. Move a label with <code>dx</code>, <code>dy</code>, <code>side</code> or <code>at</code> in <code>sheet</code>.</li>
 <li>An entry that is not on the main branch has <code>&quot;pending&quot;: true</code>, and the page draws it dashed. Remove the key when the work is merged, and give the entry its <code>src</code>.</li>
@@ -5344,6 +6943,7 @@ svg .band2{fill:var(--g2)}
 <li>Run <code>python3 scripts/atlas.py</code>, then <code>python3 scripts/atlas.py --check</code> and <code>python3 scripts/prose.py .</code>.</li>
 <li>Open the page at a width of 1440 px and of 390 px, in the light theme and in the dark theme, and read each plate.</li>
 <li>Give each number its source: a link to the section of a document, or the file and where it is from. The check fails on a link that names no heading.</li>
+<li>A figure that will be measured again is in its data file alone. The words quote it: the name of the file, a full stop and each key, in braces. A data file says in <code>about</code> or in <code>says_about</code> which of its keys the words quote. The check fails on a quote that no data file fills.</li>
 <li>Write each sentence to <code>docs/style.md</code>.</li>
 </ol>
 </section>

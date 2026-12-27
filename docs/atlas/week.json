@@ -1,5 +1,7 @@
 {
   "about": "A week of money, for the plate of the bridge: the 3 tables of docs/business.md, 'A week of money', and its table of the weeks. Each cell is the operating margin of a day in per cent and the share of the seats that are full at the door. 'travellers' is the travellers of the date as a share of those of an ordinary day, and 'fuel' is dollars for a gallon. The week of seed 0 has no days in the document.",
+  "says": {"best_day": "8 to 10", "saturday": "26 to 30", "saturday_travellers": "0.76", "july_more": "8", "july_more_ulcc": "16 to 18", "fuel_less": "10", "fuel_less_ulcc": "15 to 16"},
+  "says_about": "What the document says of the weeks in words: points of margin, and a share of travellers. A plate names one as week.says and its key, in braces, and names a cell of a week by its place. When the weeks are flown again, change the days, the weeks and these.",
   "src": "docs/business.md#a-week-of-money",
   "measure": "The test world of the United States with 4 of its 12 carriers. Each day is sold to 0.82 after the booking windows of 21 days, and is flown in a process of its own, on 27 December 2026.",
   "carriers": [

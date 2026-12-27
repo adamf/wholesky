@@ -1,0 +1,54 @@
+{
+  "about": "The cabins of the world's aircraft and the fares of each cabin, for the plate of the cabins. 'layouts' is the table of docs/business.md, 'The layouts', which is `layouts` in internal/cabins/cabins.go: the seats of each cabin by aircraft type and kind of carrier. 'of' is the carrier whose aircraft a layout follows, and a layout with none is the world's own. 'room' is the room of 1 seat in seats of the main cabin (`Room` in the same file). 'ladder' is the 17 classes of internal/tariff/tariff.go in the order of the cabins: 'of_full' is a share of full fare Y, 'over_lowest' is the fare over the lowest regular fare V, and 'as' names the class of the main cabin whose fare a class of premium economy multiplies. The generator works the level of each class out from them, as the tariff does.",
+  "cabins": [
+    {"code": "F", "name": "First", "said": "first"},
+    {"code": "C", "name": "Business", "said": "business"},
+    {"code": "W", "name": "Premium economy", "said": "premium economy"},
+    {"code": "Y", "name": "The main cabin", "said": "the main cabin"}
+  ],
+  "kinds": [
+    {"key": "network", "name": "A network carrier"},
+    {"key": "lowcost", "name": "A low-cost carrier"},
+    {"key": "ulcc", "name": "An ultra-low-cost carrier"}
+  ],
+  "room": {"src": "docs/business.md#who-chooses-which-cabin", "narrow": 1.5, "wide": {"F": 5, "C": 4, "W": 1.5}},
+  "layouts": {
+    "src": "docs/business.md#the-layouts",
+    "types": [
+      {"type": "AT7", "name": "ATR 72", "wide": false, "network": {"seats": {"Y": 70}}, "lowcost": {"seats": {"Y": 70}}, "ulcc": {"seats": {"Y": 70}}},
+      {"type": "E75", "name": "Embraer 175", "wide": false, "network": {"seats": {"C": 12, "Y": 64}, "of": "American Eagle"}, "lowcost": {"seats": {"Y": 76}}, "ulcc": {"seats": {"Y": 76}}},
+      {"type": "320", "name": "Airbus A320", "wide": false, "network": {"seats": {"C": 12, "Y": 138}, "of": "American"}, "lowcost": {"seats": {"Y": 180}, "of": "easyJet"}, "ulcc": {"seats": {"Y": 180}, "of": "Frontier"}},
+      {"type": "73H", "name": "Boeing 737-800", "wide": false, "network": {"seats": {"C": 16, "Y": 156}, "of": "American"}, "lowcost": {"seats": {"Y": 175}, "of": "Southwest"}, "ulcc": {"seats": {"Y": 189}, "of": "Ryanair"}},
+      {"type": "321", "name": "Airbus A321", "wide": false, "network": {"seats": {"C": 20, "Y": 170}, "of": "American"}, "lowcost": {"seats": {"Y": 220}}, "ulcc": {"seats": {"Y": 230}, "of": "Frontier"}},
+      {"type": "789", "name": "Boeing 787-9", "wide": true, "network": {"seats": {"C": 30, "W": 21, "Y": 234}, "of": "American"}, "lowcost": {"seats": {"C": 35, "Y": 340}, "of": "Scoot"}, "ulcc": {"seats": {"Y": 290}}},
+      {"type": "77W", "name": "Boeing 777-300ER", "wide": true, "network": {"seats": {"F": 8, "C": 52, "W": 28, "Y": 216}, "of": "American"}, "lowcost": {"seats": {"C": 40, "Y": 380}}, "ulcc": {"seats": {"Y": 360}}}
+    ]
+  },
+  "ladder": {
+    "src": "docs/business.md#fares-by-cabin",
+    "full_over_lowest": 3.6,
+    "premium_over_main": 1.75,
+    "short_front": 0.65,
+    "short_days": 7,
+    "long_days": 21,
+    "classes": [
+      {"class": "F", "cabin": "F", "basis": "FOW", "of_full": 2.5, "refund": true},
+      {"class": "J", "cabin": "C", "basis": "JOW", "of_full": 1.67, "refund": true},
+      {"class": "C", "cabin": "C", "basis": "COW", "of_full": 1.39, "refund": true},
+      {"class": "D", "cabin": "C", "basis": "DA7", "of_full": 1.11, "days": 7, "fee": 150, "discount_front": true},
+      {"class": "W", "cabin": "W", "basis": "WOW", "as": "Y", "refund": true},
+      {"class": "E", "cabin": "W", "basis": "EA7", "as": "H", "days": 7, "fee": 99},
+      {"class": "T", "cabin": "W", "basis": "TA21", "as": "V", "days": 21, "fee": 150},
+      {"class": "Y", "cabin": "Y", "basis": "YOW", "of_full": 1.0, "refund": true},
+      {"class": "B", "cabin": "Y", "basis": "BA3", "over_lowest": 2.8, "days": 3, "fee": 75},
+      {"class": "M", "cabin": "Y", "basis": "MA3", "over_lowest": 2.0, "days": 3, "fee": 75},
+      {"class": "H", "cabin": "Y", "basis": "HA7", "over_lowest": 1.7, "days": 7, "fee": 99},
+      {"class": "Q", "cabin": "Y", "basis": "QA7", "over_lowest": 1.45, "days": 7, "fee": 99},
+      {"class": "K", "cabin": "Y", "basis": "KA14", "over_lowest": 1.25, "days": 14, "fee": 125},
+      {"class": "L", "cabin": "Y", "basis": "LA14", "over_lowest": 1.12, "days": 14, "fee": 125, "fence": true},
+      {"class": "V", "cabin": "Y", "basis": "VA21", "over_lowest": 1.0, "days": 21, "fee": 150, "fence": true},
+      {"class": "S", "cabin": "Y", "basis": "SA21WEB", "over_lowest": 0.9, "days": 21, "fee": 150, "fence": true, "web": true},
+      {"class": "N", "cabin": "Y", "basis": "NA30", "over_lowest": 0.8, "days": 30, "no_changes": true, "fence": true}
+    ]
+  }
+}

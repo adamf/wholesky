@@ -94,12 +94,12 @@
           ]
         },
         {
-          "p": "60 minutes before the departure the dispatch desk releases the flight, and operations file the flight plan. The release has the minutes of the route, the alternate, each part of the fuel, and the weights of the flight against the limits of the aircraft. A carrier of the United States plans the fuel under 14 CFR Part 121, and each other carrier under the European fuel scheme. In the 14 days of the baseline, 53 % of the flights have an alternate that the rules require, and 1.2 % of the burn carries fuel. 10,814 to 10,856 flights of a full day carry fuel for the next leg of their aircraft, where that saves money. 22 or 23 flights a day leave cargo or bags behind for a weight limit.",
+          "p": "60 minutes before the departure the dispatch desk releases the flight, and operations file the flight plan. The release has the minutes of the route, the alternate, each part of the fuel, and the weights of the flight against the limits of the aircraft. A carrier of the United States plans the fuel under 14 CFR Part 121, and each other carrier under the European fuel scheme. In the 14 days of the baseline, {baseline.says.alternate_share} of the flights have an alternate that the rules require, and {baseline.says.carry_share} of the burn carries fuel. {baseline.says.next_leg} flights of a full day carry fuel for the next leg of their aircraft, where that saves money. {baseline.says.payload_left} flights a day leave cargo or bags behind for a weight limit.",
           "n": [
             "The flight plan names the alternate in field 16 and the endurance in item 19, and the loadsheet has the fuel of the release. jetway's `pkg/dispatch` has the arithmetic of the 4 sets of rules, and the world has the figures of each aircraft type. [noc.md, Dispatch](docs/noc.md#dispatch)",
-            "The 14 days have passengers in 85 of 100 seats and no bookings. The fuel line of all the scorecards is $930.5 million to $934.2 million on a day of a full schedule, and $876.9 million to $877.6 million on a Tuesday or a Saturday. The fuel for the next legs is 26,324 to 26,399 t on a full day, and it saves $1.165 million to $1.168 million. [noc.md, The 14 days](docs/noc.md#the-14-days)",
-            "The fuel for the next leg is with the aircraft. After a swap of the plan another aircraft flies the later legs of a line, and until 27 December 2026 the desk took the next leg of the line. On a day of the baseline 653 to 1,752 flights are before a leg of their line that another aircraft flies. [noc.md, What the mechanisms did wrong together](docs/noc.md#what-the-mechanisms-did-wrong-together)",
-            "The desk plans no route, and it has no wind. It lands no flight for fuel: 36 to 39 flights a day need more fuel than their tanks hold, and 2 or 3 are over a weight with no cargo and no bag on board. Such a flight flies with the fuel of its plan, and its release says which limit it is over. The counts are of the 14 days of the baseline. [noc.md, What the dispatch desk does not do](docs/noc.md#what-the-dispatch-desk-does-not-do)",
+            "The 14 days have passengers in 85 of 100 seats and no bookings. The fuel line of all the scorecards is {baseline.says.fuel_line_full} on a day of a full schedule, and {baseline.says.fuel_line_off} on a Tuesday or a Saturday. The fuel for the next legs is {baseline.says.next_leg_tonnes} on a full day, and it saves {baseline.says.next_leg_saves}. [noc.md, The 14 days](docs/noc.md#the-14-days)",
+            "The fuel for the next leg is with the aircraft. After a swap of the plan another aircraft flies the later legs of a line, and until 27 December 2026 the desk took the next leg of the line. On a day of the baseline {baseline.says.other_aircraft_legs} flights are before a leg of their line that another aircraft flies. [noc.md, What the mechanisms did wrong together](docs/noc.md#what-the-mechanisms-did-wrong-together)",
+            "The desk plans no route, and it has no wind. It lands no flight for fuel: {baseline.says.over_tanks} flights a day need more fuel than their tanks hold, and {baseline.says.over_weight} are over a weight with no cargo and no bag on board. Such a flight flies with the fuel of its plan, and its release says which limit it is over. The counts are of the 14 days of the baseline. [noc.md, What the dispatch desk does not do](docs/noc.md#what-the-dispatch-desk-does-not-do)",
             "The bags that such a flight leaves are the last tags of the flight. The carrier sends a BUM for each, with its next flight to the same airport. The loadsheet weighs the bags that the hold reported, and no bag that was left. [noc.md, A flight over a limit](docs/noc.md#a-flight-over-a-limit)"
           ]
         },
@@ -110,7 +110,7 @@
           ]
         },
         {
-          "p": "On 5 days flown for 22 January 2027, with snow at 40 airports, 1,343 to 1,349 departures are de-iced on a day of a full schedule, and 1,211 and 1,220 on the Tuesday and the Saturday. The de-icing costs $6.19 million to $6.86 million a day. A departure that is de-iced keeps its gate for it, and the arrivals behind it wait: 78 to 106 arrivals a day wait for a gate, where the 14 days with no snow have 40 to 69. At the other airport a gate has 1 of 2 sizes. An arrival that would wait more than 60 minutes goes to a remote stand, and a bus takes its passengers to the terminal in 15 minutes.",
+          "p": "On 5 days flown for 22 January 2027, with snow at 40 airports, {baseline.says.snow_deiced_full} departures are de-iced on a day of a full schedule, and {baseline.says.snow_deiced_off} on the Tuesday and the Saturday. The de-icing costs {baseline.says.snow_cost} a day. A departure that is de-iced keeps its gate for it, and the arrivals behind it wait: {baseline.says.snow_gate} arrivals a day wait for a gate, where the 14 days with no snow have {baseline.says.gate}. At the other airport a gate has 1 of 2 sizes. An arrival that would wait more than 60 minutes goes to a remote stand, and a bus takes its passengers to the terminal in 15 minutes.",
           "n": [
             "[noc.md, 5 days with snow](docs/noc.md#5-days-with-snow) has the 5 days, which were flown with each mechanism of the plan. The 14 days of the baseline are of 24 January 2027, a date with no snow under a drawn system: on those days no departure is de-iced. {Plate days} has the 2 tables.",
             "A wide-body gate takes any aircraft, and a narrow-body gate takes an aircraft with 1 aisle. A seat that runs operations chooses for an arrival that would wait more than 15 minutes: wait, a remote stand at once, or a tow. [noc.md, The gates](docs/noc.md#the-gates)",
@@ -170,7 +170,7 @@
           "n": [
             "The repair intervals are those of the FAA's master list: 3 days for category B, 10 for C and 120 for D. The rate of 1 in 8, the list of 13 items and their limits are the world's own. [noc.md, Defects and the minimum equipment list](docs/noc.md#defects-and-the-minimum-equipment-list)",
             "Until 27 December 2026 an aircraft that stood a day began the next day with no defect: no station did the work, and the work had no cost. At an airport that is no station the defects stay open, and their intervals go on.",
-            "In the 14 days of the baseline, 3,753 to 4,031 defects are found on a day. The limit of a deferred defect stops 32 to 52 legs a day, and after the first day the work costs $21.2 million to $24.5 million a day. {Plate days} has the 14 days. [noc.md, The 14 days](docs/noc.md#the-14-days)"
+            "In the 14 days of the baseline, {baseline.says.found} defects are found on a day. The limit of a deferred defect stops {baseline.says.stops} legs a day, and after the first day the work costs {baseline.says.work_cost} a day. {Plate days} has the 14 days. [noc.md, The 14 days](docs/noc.md#the-14-days)"
           ]
         }
       ]
@@ -216,7 +216,7 @@
       "title": "The bridge to an airline",
       "body": [
         {
-          "p": "On 25 December 2026 the recorded day of the United States ended with operating margins of 33 to 42 %. The reports of the 4 carriers for 2025 have 1.5 to 9.2 %. The work of 27 December 2026 found 5 causes, and this plate has each with its size. 3 are fixed. The fare level had the taxes in it, which is about 10 points of margin. The costs were of 2019, which is 14 to 15 points. The rate for staff and overheads paid for the events of a day 2 times, which is 2 points. 2 are not fixed: the recorded day is a peak day, and the fuel is of the world's day, where the fares are of April 2025 to March 2026.",
+          "p": "On 25 December 2026 the recorded day of the United States ended with operating margins of 33 to 42 %. The reports of the 4 carriers for 2025 have 1.5 to 9.2 %. The work of 27 December 2026 found 5 causes, and this plate has each with its size. 3 are fixed. The fare level had the taxes in it, which is about 10 points of margin. The costs were of 2019, which is 14 to 15 points. The rate for staff and overheads paid for the events of a day 2 times, which is 2 points. The recorded day is a peak day, and a week has its quiet days. The fuel is of the world's day, where the fares are of April 2025 to March 2026. That cause is part fixed: each fare has a fuel part since 27 December 2026.",
           "n": [
             "[business.md, The bridge to an airline](docs/business.md#the-bridge-to-an-airline). The 10 points are worked out from the fares: the day was not flown at the old level.",
             "The passengers, the fares and the costs are the world's. The published figures are of the carriers' reports, and each has its page in the document."
@@ -248,20 +248,57 @@
           "fig": "week",
           "cap": "A week of money: the operating margin of each day of a week for 4 carriers, at 3 dates, on 1 scale. At the right of each graph a short mark has the margin of the whole week, and the numbers under the graph have each week with the share of its seats that are full. The red line is the carrier's report for 2025. The small graph at the left has the travellers of each date.",
           "n": [
-            "The week of January 2027 was flown a second time with the fuel of a world of seed 0, $3.93 to $4.08 a gallon. The document has its week and no day of it, and the graphs have it as a hollow dot.",
+            "The week of January 2027 was flown a second time with the fuel of a world of seed 0, {week.seed0.fuel} a gallon. The document has its week and no day of it, and the graphs have it as a hollow dot.",
             "A year is an estimate. It gives each month the revenue and the cost of a week between the 2 measured weeks, by the month's count of travellers. 2 weeks are measured, and the schedule of the world has no season.",
-            "No report of Spirit or of Frontier was read."
+            "No report of Spirit or of Frontier was read.",
+            "The weeks of this figure were flown before the cabins."
           ]
         },
         {
-          "p": "A week is not a busy day. In the week of January 2026 the best day of each carrier has 8 to 10 points more margin than its week, and a Saturday has 26 to 30 points less: it has 0.76 of the travellers, at the fares of leisure travellers, and 9 flights in 10 of a busy day. The week of July has 8 points more margin than the week of January for United and Southwest, and 16 to 18 points more for Spirit and Frontier. The 2 weeks of January differ in their fuel. With fuel at $3.32 to $3.56 in place of $2.06 to $2.28, the margin of the week is 10 points lower for United and Southwest, and 15 to 16 points lower for Spirit and Frontier.",
+          "p": "A week is not a busy day. In the week of January 2026 the best day of each carrier has {week.says.best_day} points more margin than its week, and a Saturday has {week.says.saturday} points less: it has {week.says.saturday_travellers} of the travellers, at the fares of leisure travellers, and 9 flights in 10 of a busy day. The week of July has {week.says.july_more} points more margin than the week of January for United and Southwest, and {week.says.july_more_ulcc} points more for Spirit and Frontier. The 2 weeks of January differ in their fuel. With fuel at {week.weeks.2.fuel} in place of {week.weeks.1.fuel}, the margin of the week is {week.says.fuel_less} points lower for United and Southwest, and {week.says.fuel_less_ulcc} points lower for Spirit and Frontier.",
           "n": [
-            "No carrier of the world takes flights out of a quiet day, and the fares do not follow the fuel. [known-defects.md](docs/known-defects.md) has both as open."
+            "No carrier of the world takes flights out of a quiet day. [known-defects.md](docs/known-defects.md) has that as open."
           ]
         },
         {
-          "p": "In the months of the fares a network carrier earns what an airline earns: United has 2.3 % in a week of January and 9.9 % in a week of July, the estimate of its year is 6.9 %, and its report for 2025 has 8.0 %. A hybrid carrier earns too much: Southwest has 15.2 % and 23.1 % in the 2 weeks, and its report has 1.5 % for the year. A world that starts now loses money in January: with the fuel of its own date, United has −7.9 % in the week.",
-          "n": ["United's report has 8.0 % at a load of 0.822, where the 2 weeks have 0.718 and 0.806."]
+          "p": "In the months of the fares a network carrier earns what an airline earns: United has {week.weeks.1.week.ua.0} % in a week of January and {week.weeks.0.week.ua.0} % in a week of July, the estimate of its year is {week.carriers.0.year} %, and its report for 2025 has {week.carriers.0.report} %. A hybrid carrier earns too much: Southwest has {week.weeks.1.week.wn.0} % and {week.weeks.0.week.wn.0} % in the 2 weeks, and its report has {week.carriers.1.report} % for the year. A world that starts now loses money in January: with the fuel of its own date, United has {week.weeks.2.week.ua.0} % in the week.",
+          "n": [
+            "United's report has {week.carriers.0.report} % at a load of {week.carriers.0.report_load}, where the 2 weeks have {week.weeks.1.week.ua.1} and {week.weeks.0.week.ua.1}."
+          ]
+        },
+        {
+          "p": "Since 27 December 2026 each fare has a fuel part: what the fare carries of the change in the cost of fuel from the months of the fares. A carrier compares what it pays for a gallon with ${fuel.rule.fare_months}, the level of those months. What it pays is the mean price over {fuel.rule.mean_days} days, less what its hedges pay it. The difference counts in whole steps of 15 cents, toward 0. The fuel part of 1 flight is the steps, times 15 cents, times the gallons that the carrier burns for a passenger over the distance, times the carrier's share. Each fare of the flight has that amount, the same for each class.",
+          "n": [
+            "[business.md, The fuel part of a fare](docs/business.md#the-fuel-part-of-a-fare). The step is that of the surcharge table of Japan Airlines, ¥1,000 a barrel. The gallons of a passenger are those of a seat over {fuel.rule.load}, which is the load of the months of the fares.",
+            "The lever `fuelfares` of the pricing department sets the share, from 1 to {fuel.rule.max_share} %. A carrier on autopilot carries all of the change.",
+            "The world files no fee YQ: the amount is in the fare. An award has no fuel part, and a ticket that is sold keeps its price."
+          ]
+        },
+        {
+          "fig": "fuel_rule",
+          "cap": "The rule of the fuel part. At the left, the steps by what a carrier pays for a gallon, with what the carriers of 3 measures pay as red marks. At the right, the fuel part of 1 flight of the world's United at {fuel.rule.amount.steps} steps, by the length of the flight, with the gallons for a passenger.",
+          "n": [
+            "A carrier of Europe begins with a hedge, so it pays less than the market and has 7 steps.",
+            "In the week of January 2026 the 4 carriers pay 13 to 15 cents under the level, which is less than 1 step, and no fare has a fuel part.",
+            "The amounts follow the fuel that is burned, which rises faster with the distance than the fare tables of 2 airlines: Southwest's 3 bands of 2012 were in the ratio 1 to 1.5 to 2.5."
+          ]
+        },
+        {
+          "p": "The measure of the week flew the week of {fuel.week.dates} 2 times: with the lever at off, and with the autopilot's rule. A hybrid carrier and an ultra-low-cost carrier get most of the fuel back: the revenue of Southwest, Spirit and Frontier rises by {fuel.week.says.back_low_cost} of what their fuel costs more than in January 2026. A network carrier gets {fuel.week.says.back_network} back. United's fares for a passenger rise by {fuel.week.says.united_fare_more}, where the part is {fuel.week.says.united_part}. It loses {fuel.week.says.united_passengers} of its passengers, and its revenue rises by {fuel.week.says.united_revenue}.",
+          "n": [
+            "[business.md, A week of money with the fuel part](docs/business.md#a-week-of-money-with-the-fuel-part). A run of this measure has no noise: the week with the lever at off is the week of January 2027 of the figure above, to the cent.",
+            "Delta recovered about 60 % of the fuel cost increase in the second quarter of 2026, and United 72 % in the third quarter.",
+            "A leisure traveller of the world pays the lowest fare of the market, and no more than 1.2 times it for half of them. A network carrier files at 1.06 of the market. A traveller who cannot pay a class with the part buys a lower class, or does not fly."
+          ]
+        },
+        {
+          "fig": "fuel_week",
+          "cap": "The week of {fuel.week.dates} with the fuel part of a fare and with none, on the scale of the figure of the week. The grey line is the week of January 2026, before the rise of the price. At the left, the revenue that each carrier has more, as a share of what its fuel costs more, with the figures of 2 airlines in red. These weeks were flown before the cabins.",
+          "n": [
+            "The margins of January 2026 do not come back: Southwest has {fuel.week.says.points_wn} points again, Spirit {fuel.week.says.points_nk}, Frontier {fuel.week.says.points_f9} and United {fuel.week.says.points_ua}. An airline also flies fewer seats when fuel costs more, and no carrier of the world takes a flight out for the price of fuel.",
+            "On the day of 4 carriers of Europe the 2 low-cost carriers gain 6 and 10 points with the fuel part, and the 2 network carriers 2. Lufthansa has {fuel.europe.carriers.0.without} % with no fuel part and {fuel.europe.carriers.0.with} % with it. Its figure on the day of the regions, below, had a surcharge of before 27 December 2026, which is gone.",
+            "Not built: the seats that were sold before a rise, a rival that does not follow, and a larger amount in a front cabin."
+          ]
         },
         {
           "p": "The bridge holds each line of a carrier's day against what airlines publish. It gives the revenue and each cost in cents for a seat-mile, beside the figure of the airlines of the carrier's region and its kind. A line that is more than a fifth off the published figure is a finding.",
@@ -389,7 +426,7 @@
       "title": "14 days, and 1 day of delays",
       "body": [
         {
-          "p": "A world carries each day into the next: an aircraft that a cancellation leaves at the wrong airport begins the next day there. The table is the baseline: 14 days of the compiled sky with each mechanism of the plan on, from Sunday 24 January 2027. On a Tuesday and a Saturday 9,836 flights are off, and 1,050 aircraft have no leg.",
+          "p": "A world carries each day into the next: an aircraft that a cancellation leaves at the wrong airport begins the next day there. The table is the baseline: 14 days of the compiled sky with each mechanism of the plan on, from Sunday 24 January 2027. On a Tuesday and a Saturday {baseline.says.off_flights} flights are off, and {baseline.says.no_leg} aircraft have no leg.",
           "n": [
             "The 14 days were flown on 27 December 2026. The mechanisms are the rosters, the least turn of each aircraft type, the days of the week, the checks, the deferred defects, the snow of the climate, the gates of 2 sizes and the dispatch desk. The desks are on autopilot, and the probe has no bookings: each flight has passengers in 85 of 100 of its seats. [noc.md, The baseline of 14 days](docs/noc.md#the-baseline-of-14-days)",
             "Each older table of 14 days was flown without the mechanisms that came after it. The document says to quote this one."
@@ -397,7 +434,7 @@
         },
         {
           "fig": "baseline",
-          "cap": "14 days of 103,688 scheduled flights, and under them 5 days with snow. Each column has its 14 values as a line, with the highest value in red and the lowest in grey. The rows in grey are the days on which fewer flights fly.",
+          "cap": "14 days of {baseline.says.sched} scheduled flights, and under them 5 days with snow. Each column has its 14 values as a line, with the highest value in red and the lowest in grey. The rows in grey are the days on which fewer flights fly.",
           "n": [
             "No system of 24 January brings snow to an airport, and the 14 days have no de-icing. The 5 days were flown for 22 January 2027 in the same way, a Friday to a Tuesday, each with the snow of that date at 40 airports. [noc.md, 5 days with snow](docs/noc.md#5-days-with-snow)",
             "The weather and each flight's own delay are of the date of the first day on each of the days. The calendar moves the flights of the schedule, and the date of the plan's draws stays. [noc.md, The days of the week](docs/noc.md#the-days-of-the-week)",
@@ -405,20 +442,20 @@
           ]
         },
         {
-          "p": "The figures do not grow from the first week to the second: the first 7 days have 384 flights cancelled a day as a mean, and the last 7 have 391. A day ends with 291 to 475 flights cancelled. The crews cancel 210 a day as a mean, 175 have no aircraft, and a night rule cancels 1 to 4. The first week has 75 aircraft out of place a day and the second has 83: the first day begins with none, and the 9 days from the sixth have 65 to 93, because the desks send aircraft home each day.",
+          "p": "The figures do not grow from the first week to the second: the first 7 days have {baseline.says.cancelled_week1} flights cancelled a day as a mean, and the last 7 have {baseline.says.cancelled_week2}. A day ends with {baseline.says.cancelled} flights cancelled. The crews cancel {baseline.says.crew_mean} a day as a mean, {baseline.says.aircraft_mean} have no aircraft, and a night rule cancels {baseline.says.night}. The first week has {baseline.says.out_week1} aircraft out of place a day and the second has {baseline.says.out_week2}: the first day begins with none, and the 9 days from the sixth have {baseline.says.out_late}, because the desks send aircraft home each day.",
           "n": [
             "Without the rules that carry an aircraft over, day 14 ended with 1,346 flights cancelled. [noc.md, A new day](docs/noc.md#a-new-day)",
             "On each of the 14 days the airports worked again when the day ends change no flight, and the plan gave up on no line. [noc.md, The 14 days](docs/noc.md#the-14-days)"
           ]
         },
         {
-          "p": "The same days were flown again with 1 mechanism off at a time, for 2 to 4 days of each. On the first Tuesday the calendar takes 9,830 flights out of the day, and the flights burn 5.9 % less fuel. The defects add 22 to 30 cancelled flights a day, 25 as a mean, and 6 to 11 aircraft out of place. The snow of 22 January has 1,220 to 1,349 departures de-iced on 3 days, and 29 to 39 more arrivals wait for a gate. The dispatch desk changes no fate on a day with no closure: it adds the fuel of each flight. With the least turn of each aircraft type in place of 30 minutes, 5, 9 and 24 more flights are cancelled on 3 days.",
+          "p": "The same days were flown again with 1 mechanism off at a time, for 2 to 4 days of each. On the first Tuesday the calendar takes {baseline.says.calendar_fewer} flights out of the day, and the flights burn {baseline.says.calendar_burn} less fuel. The defects add {baseline.says.defects_add} cancelled flights a day, {baseline.says.defects_add_mean} as a mean, and {baseline.says.defects_out} aircraft out of place. The snow of 22 January has {baseline.says.snow3_deiced} departures de-iced on 3 days, and {baseline.says.snow_more_gate} more arrivals wait for a gate. The dispatch desk changes no fate on a day with no closure: it adds the fuel of each flight. With the least turn of each aircraft type in place of 30 minutes, {baseline.says.turn_more} more flights are cancelled on 3 days.",
           "n": [
             "A day with the same options has the same counts each time that it is flown, so each difference is of the mechanism. [noc.md, What each mechanism adds](docs/noc.md#what-each-mechanism-adds)"
           ]
         },
         {
-          "p": "The second table has the defects of the same 14 days. The aircraft find 3,753 to 4,031 defects a day, and 2,171 to 2,311 are open when a day ends. The night closes 1,476 to 1,576 of them, and the open defects do not grow from the first week to the second. On a Tuesday and a Saturday 67 to 93 of the 1,050 aircraft with no leg stand with a defect. A station where such an aircraft stands does the work in that stand.",
+          "p": "The second table has the defects of the same 14 days. The aircraft find {baseline.says.found} defects a day, and {baseline.says.open} are open when a day ends. The night closes {baseline.says.night_closes} of them, and the open defects do not grow from the first week to the second. On a Tuesday and a Saturday {baseline.says.stand} of the {baseline.says.no_leg} aircraft with no leg stand with a defect. A station where such an aircraft stands does the work in that stand.",
           "n": [
             "A leg that a limit stops is counted when the desk decides about it. [noc.md, The 14 days](docs/noc.md#the-14-days)",
             "The rules of a defect are in [noc.md, Defects and the minimum equipment list](docs/noc.md#defects-and-the-minimum-equipment-list)."
@@ -428,15 +465,15 @@
           "fig": "baseline_defects",
           "cap": "The defects of the 14 days. Each column has its 14 values as a line. Of the legs that a limit stops, 3 columns have what the desk did. The first day has no work of a night before it, and its cost is the lowest.",
           "n": [
-            "In the 14 days the desk decided about 571 legs that a limit stops: 408 for 1 air conditioning pack, 98 for the auxiliary power unit, 61 for the fuel pump and 4 for the automatic landing system.",
-            "An aircraft was over an interval at the end of a day 6 times, and 9 legs of the 14 days are of an aircraft that is over the interval of a defect."
+            "In the 14 days the desk decided about {baseline.says.decided} legs that a limit stops: {baseline.says.pack} for 1 air conditioning pack, {baseline.says.apu} for the auxiliary power unit, {baseline.says.pump} for the fuel pump and {baseline.says.autoland} for the automatic landing system.",
+            "An aircraft was over an interval at the end of a day {baseline.says.over_interval_times} times, and {baseline.says.over_interval_legs} legs of the 14 days are of an aircraft that is over the interval of a defect."
           ]
         },
         {
           "p": "Each mechanism had its tests and its own 14 days. The 14 days with all of them found 3 faults that were in no test, because each needs 2 mechanisms. Each is mended. An aircraft with no leg on a day lost its defects: the calendar and the defects. An aircraft that a swap left with no leg lost the defects of its day: the swaps and the defects. The fuel for the next leg followed the line of the schedule and not the aircraft: the swaps and the dispatch desk.",
           "n": [
-            "On the first Tuesday of the baseline 80 aircraft with no leg have a defect. The stands close the 14 defects that are open, and the list has the 66 that the night before closed, for $527,705.",
-            "4 days that were flown before the second fix lost 1 defect of 15,587. The 14 days lose none, and close none 2 times.",
+            "On the first Tuesday of the baseline {baseline.says.tuesday_stand} aircraft with no leg have a defect. The stands close the {baseline.says.tuesday_open} defects that are open, and the list has the {baseline.says.tuesday_closed} that the night before closed, for {baseline.says.tuesday_cost}.",
+            "4 days that were flown before the second fix lost {baseline.says.lost_defects} defect of {baseline.says.lost_of}. The 14 days lose none, and close none 2 times.",
             "[noc.md, What the mechanisms did wrong together](docs/noc.md#what-the-mechanisms-did-wrong-together) also has what is not mended: a cancelled flight keeps the minutes that the airports gave it, a spare has no defect, and the release does not have the defects of the aircraft."
           ]
         },
@@ -464,8 +501,108 @@
       ]
     },
     {
-      "id": "revenue-management",
+      "id": "cabins",
       "no": 9,
+      "title": "The cabins of an aircraft, and their fares",
+      "body": [
+        {
+          "p": "An aircraft has up to 4 cabins: first, business, premium economy and the main cabin. A layout is of an aircraft type and a kind of carrier. The seat map of departure control, the inventory, the loadsheet, the schedule, the fleet and the growth tool read the seats from that 1 place. A network carrier has the layouts of American, because 1 carrier's table gives each type of the world with 2, 3 and 4 cabins. An ultra-low-cost carrier has 1 cabin on each type.",
+          "n": [
+            "The layouts are `layouts` in `internal/cabins/cabins.go`. jetway's `pkg/cabin` has the codes of the cabins, their order and the table of classes by cabin. [business.md, The layouts](docs/business.md#the-layouts)",
+            "A layout with the name of a carrier was read in the fleet table of that carrier's article in Wikipedia on 26 December 2026. A layout with no name is the world's own.",
+            "A type that the table does not have has 1 cabin of its seats. The growth tool leases 30 types, and 23 of them have no layout."
+          ]
+        },
+        {
+          "fig": "layouts",
+          "cap": "The cabins of each aircraft type of the world at each kind of carrier. The width of a block is the seats of a cabin, on 1 scale. The height of a block is the room of 1 seat. The name in italics is the carrier whose aircraft the layout follows.",
+          "n": [
+            "The room of a seat is in seats of the main cabin. The numbers are the cabin class factors of IATA's Recommended Practice 1726, which were read in a search result. Delta's page gives a first class seat of its 737-800 as 1.5 times the room of a seat of its main cabin. [business.md, Who chooses which cabin](docs/business.md#who-chooses-which-cabin)",
+            "In the compiled sky of 26 December 2026 the seats of the week are 8.8 % fewer with the layouts: a network carrier's A320 has 150 seats where the schedule had 180. [business.md, A world that was compiled before the layouts](docs/business.md#a-world-that-was-compiled-before-the-layouts)",
+            "The short flights of a network carrier in Europe have economy seats with the middle seat free, and a curtain that the carrier moves. That cabin is not built."
+          ]
+        },
+        {
+          "p": "A traveller chooses a cabin. Each traveller puts a worth on 1 hour in a seat with the room of 1 more main cabin seat, and the worth is drawn around a mean of $180. The worth of a cabin on a flight is the hours of the flight, times the room that its seat adds, times that worth. For the mean traveller a front seat on a flight of 150 minutes is worth $225. On a flight of 8 hours premium economy is worth $720, business $4,320 and first $5,760. The most that a traveller pays is held against the price alone.",
+          "n": [
+            "The mean of $180 is the world's own, and the calibration sets it. Half of the travellers put less than $125 on the hour, and 1 in 10 more than $414.",
+            "Of 100 travellers on business, 35 have an employer that pays for business on a flight of 6 hours or more, and 25 an employer that pays for premium economy. The 3 numbers are the world's own."
+          ]
+        },
+        {
+          "p": "Each cabin has its own classes on the ladder of a market, and its own level. The ladder has 17 classes: 1 of first, 3 of business, 3 of premium economy and 10 of the main cabin. Premium economy is filed at 1.75 times the fare of the main cabin with the same terms. The lowest class of business needs 7 days on a market inside 1 region, where it is 2.6 times the lowest regular fare, and 21 days on a market between 2 regions.",
+          "n": [
+            "The ladder is `ladder` in `internal/tariff/tariff.go`. The level of a class is a share of full fare, and full fare is 3.6 times the lowest regular fare. [business.md, Fares by cabin](docs/business.md#fares-by-cabin)",
+            "1.75 is the middle of a range that 1 consultant gave: the fares of premium economy are 1.5 to 2 times the price of economy. The letters W, E and T are those of British Airways.",
+            "A fare with a refund in front is over full fare in the main cabin on each market: J and C are 6.0 and 5.0 times the lowest regular fare, and Y is 3.6."
+          ]
+        },
+        {
+          "fig": "ladder",
+          "cap": "The 17 booking classes of a market by cabin. A dot is the fare of a class over the lowest regular fare of the market, which is class V. A mark is the days before departure by which the class is bought. The fares are synthetic: the level of a market is from the Consumer Airfare Report, and each step of the ladder is the world's own.",
+          "n": [
+            "A carrier files the ladder at the level of its kind: a network carrier at 1.06 of the market, a low-cost carrier at 0.80 and an ultra-low-cost carrier at 0.50. [business.md, Fares](docs/business.md#fares)",
+            "The default ladder has no brands in first, business or premium economy: the classes of each of those cabins carry the terms. The 3 brands divide the fares of the main cabin.",
+            "Each fare of a flight also has the fuel part of its carrier, the same for each class. {Plate bridge} has the rule."
+          ]
+        },
+        {
+          "p": "The world was calibrated with the cabins on 27 December 2026. The test world of the United States, with 12 carriers, flies 0.837 full at 0.995 of the report's line. Its front cabin is {front.day.says.calibration_front_full} full of passengers who bought its fares, and they pay {front.day.says.calibration_front_over_main} times what a passenger of the main cabin pays for the same leg. That cabin has {front.day.says.calibration_front_seats} of the seats and {front.day.says.calibration_front_fares} of the fares.",
+          "n": [
+            "[business.md, Calibration](docs/business.md#calibration). Delta's president gave 75 points paid in 100 seats for its domestic first class in 2024, and the world is not at that figure.",
+            "That world has few wide-bodies: premium economy has 2,520 seats and is 0.488 full."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "front",
+      "no": 10,
+      "title": "A seat in front, from the booking to the door",
+      "body": [
+        {
+          "p": "A seat in a cabin in front is bought as a fare, bought as an upgrade, given to a member with standing, or flown empty. The table has the order in which that is decided, from the booking to the door. For each step it has the rule of a carrier that sets nothing, the lever of the pricing department that sets it, and what the scorecard has.",
+          "n": [
+            "The steps are in [front.json](docs/atlas/front.json). The airport's part is `internal/host/cabins.go`, and the moves between cabins are those of jetway's `pkg/dcs`. [business.md, Upgrades](docs/business.md#upgrades) and [An oversold cabin](docs/business.md#an-oversold-cabin)"
+          ]
+        },
+        {
+          "fig": "front_seat",
+          "cap": "7 steps of a seat in front, in the order of time. The red dot is the step at which a trip is lost. The figures are of 1 measured day of 4 carriers, with no offer of a seat in front and with the default offer.",
+          "n": [
+            "The price of an upgrade as a share of the fare difference is the world's own. No page with such a share was found.",
+            "A passenger who is moved up pays nothing more, under Article 10 of Regulation 261. The same article has the 3 shares for a passenger who is moved down. Under 14 CFR 250.6(c) such a passenger has a refund of the difference in fare.",
+            "The passenger who pays is before the member by default, as on Delta's page. The lever `upgrades` puts the member first with `first` `standing`."
+          ]
+        },
+        {
+          "p": "The measured day is a day of 4 carriers of the compiled sky: Alaska, Aegean, British Airways and Jetstar, with {front.day.flights} flights. It was sold and flown 2 times from 1 seed, with no offer of a seat in front and with the default offer. With the offer, {front.day.of_100.world.paid} in 100 seats of business hold a passenger who paid for the seat, as a fare or as an upgrade, {front.day.of_100.world.given} hold a member with standing and {front.day.of_100.world.empty} are empty. Delta's president gave {front.day.of_100.delta.paid}, {front.day.of_100.delta.given} and {front.day.of_100.delta.empty} for its domestic first class.",
+          "n": [
+            "[business.md, What the cabins carry](docs/business.md#what-the-cabins-carry). The day is of 27 December 2026, and each carrier has its programme.",
+            "The document does not divide the seats that are paid for into fares and upgrades."
+          ]
+        },
+        {
+          "fig": "front_day",
+          "cap": "The measured day. At the left, the seats of each cabin that are booked at departure with no offer and with the default offer, and 4 figures of the 2 days. At the right, 100 seats of business by who has them, beside Delta's figures, and 100 upgrades by their kind, beside American's.",
+          "n": [
+            "Delta's figures leave 5 points with no name: its president gave a load of 92, with about 75 points paid and 12 of upgrades. American's figures are of 2019, from a post of a named observer and not from the carrier.",
+            "First and business have {front.day.says.first_business_passengers} of the passengers with no offer and {front.day.says.first_business_passengers_offer} with it. IATA has {front.day.says.iata_2025} for first and business on international routes in 2025, and 3 of the 4 carriers fly short routes.",
+            "The upgrades of the day earn {front.day.measures.money.1}."
+          ]
+        },
+        {
+          "p": "The offer fills premium economy: {front.day.premium_upgrades} of its {front.day.cabins.2.seats} seats are bought as upgrades before the day. Few seats are bought at check-in, because a passenger who had the offer before the day did not take it at its price: {front.day.measures.sold_checkin.1} seats on {front.day.flights} flights, where {front.day.measures.given.1} are given. The offer has 1 price and reaches each passenger, where a carrier lowers its price as the day comes near.",
+          "n": [
+            "The pages of American give about 1 seat sold on the day for 13 given. [known-defects.md](docs/known-defects.md) has the offer with 1 price as open.",
+            "On a live world of 6 carriers that started at 16:13 of its first day, 19 flights of the second day moved 132 passengers down for want of a seat. Why the hour of the start matters is not found."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "revenue-management",
+      "no": 11,
       "title": "Revenue management",
       "body": [
         {
@@ -489,10 +626,25 @@
           ]
         },
         {
+          "p": "Each cabin of a flight has its own record of bookings, its own forecast, its own limits and its own price of the next seat. A strategy leans on what the record sets: for every flight, for a market or for a flight, and with `class` for 1 cabin. A carrier overbooks its main cabin, and a cabin in front only when its strategy for that cabin says so.",
+          "n": [
+            "[business.md, An oversold cabin](docs/business.md#an-oversold-cabin) and [revenue-management.md, The levers](docs/revenue-management.md#the-levers)",
+            "The desk has the strategy of each cabin. Its list names a scope for 1 cabin with the cabin, as flight 167 from LHR, business. [revenue-management.md, What the desk shows](docs/revenue-management.md#what-the-desk-shows)"
+          ]
+        },
+        {
+          "fig": "rm_cabins",
+          "cap": "1 flight of a network carrier with its 3 cabins: what each cabin has of its own, and where a strategy acts. The seats are those of the layout, and the classes those of the ladder, as on {plate cabins}.",
+          "n": [
+            "A main cabin of 234 seats kept its limit of 255 on the day that its carrier set no overbooking, and had 234 on the next day. [known-defects.md, Fixed](docs/known-defects.md#fixed)",
+            "A traveller who is turned away in 1 cabin buys in another. The record of the first cabin has the look and no sale, and no forecast knows that the 2 are 1 traveller."
+          ]
+        },
+        {
           "fig": "rm",
           "cap": "4 figures of the documents. Red is the forecaster that reads its own sales as demand, which loses revenue from day to day.",
           "n": [
-            "[business.md, Three ways to read a record](docs/business.md#three-ways-to-read-a-record). The fare-adjusted reading holds its revenue, 17 % above the fixed limits. The dollars of the table are of the fare level before 27 December 2026.",
+            "[business.md, Three ways to read a record](docs/business.md#three-ways-to-read-a-record). The light bar is the main cabin, and the dark bar is the cabins in front. The figures are of 27 December 2026, after the calibration with the cabins, and the 3 seeds of the document agree within 0.1 million.",
             "[revenue-management.md, The days that an arm learns from](docs/revenue-management.md#the-days-that-an-arm-learns-from). A record weighs each new departure at 2 parts in 27: after 9 learning days half of its weight is from those days.",
             "[revenue-management.md, What the network programme earns](docs/revenue-management.md#what-the-network-programme-earns). The standard errors are 0.02 to 0.04 points, which is less than the width of a dot."
           ]
@@ -500,14 +652,20 @@
         {
           "p": "A forecaster that reads its sales as demand closes the dear classes, sells fewer of them, and reads that as less demand. A trial with no learning days shows half of what that plan loses after 18 days. The network programme sells a trip over 2 legs by what it is worth to each leg, and its gain grows with the load. Its figures are under the chart of the simulator that the method is taken from.",
           "n": [
-            "What an analyst of an airline would find wrong is in [revenue-management.md, Where it differs from an airline's](docs/revenue-management.md#where-it-differs-from-an-airlines): a carrier's travellers are its own in the booking window, a trip has 2 legs at the most, and only the main cabin is overbooked."
+            "What an analyst of an airline would find wrong is in [revenue-management.md, Where it differs from an airline's](docs/revenue-management.md#where-it-differs-from-an-airlines): a carrier's travellers are its own in the booking window, a trip has 2 legs at the most, and no forecast reads 2 cabins together."
+          ]
+        },
+        {
+          "p": "With a cabin in front the main cabin still spirals down, and the cabins in front earn more: the main cabin turns more travellers away, and they buy in front. In all cabins the carrier earns 7 to 8 % less than under each other reading. Fare adjustment is the default forecaster. With a cabin in front it ends 0.8 to 0.9 % under the unconstrained reading, on each of 3 seeds, and it is still rising faster. The cause is not found.",
+          "n": [
+            "Before the cabins fare adjustment ended 0.9 % over the unconstrained reading. [known-defects.md](docs/known-defects.md) has the fault as open."
           ]
         }
       ]
     },
     {
       "id": "seat",
-      "no": 10,
+      "no": 12,
       "title": "The seat: 11 departments",
       "body": [
         {
@@ -523,17 +681,18 @@
             "A department with many small events asks from a size, and `ask_from` sets another size. [run-a-carrier.md, Departments and decisions](docs/run-a-carrier.md#departments-and-decisions) has each rule and each decision in full, and [Levers](docs/run-a-carrier.md#levers) has the fields of each lever.",
             "A lever that changes a flight goes out on the wire as the message of {plate whole-system}: `cancel` is an ASM CNL, `retime` an ASM TIM, `substitute` an ASM EQT and `ready` an REA.",
             "The levers `extrafuel` and `tanker` set the fuel of each release: the minutes of holding fuel over the rules, and fuel for the next leg of the aircraft where it is cheaper. [noc.md, What a carrier sets](docs/noc.md#what-a-carrier-sets)",
-            "The lever `recovery` sets what a carrier wants of a plan for the whole day: 3 weights, the most flights that a plan may cancel with no question, and `auto`. The lever `solve` has the desk solve the day at once. [noc.md, The levers, the route and the tool](docs/noc.md#the-levers-the-route-and-the-tool)"
+            "The lever `recovery` sets what a carrier wants of a plan for the whole day: 3 weights, the most flights that a plan may cancel with no question, and `auto`. The lever `solve` has the desk solve the day at once. [noc.md, The levers, the route and the tool](docs/noc.md#the-levers-the-route-and-the-tool)",
+            "The levers `upgrades` and `oversold` set who has a seat in a cabin in front, and {plate front} has their order. The lever `fuelfares` sets the share of the change in the cost of fuel that the fares carry. [run-a-carrier.md, Levers](docs/run-a-carrier.md#levers)"
           ]
         },
         {
-          "p": "Operations control and pricing have 24 of the 38 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 10 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.",
+          "p": "Operations control and pricing have 27 of the 41 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 13 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.",
           "n": ["[run-a-carrier.md, A seat shared by role](docs/run-a-carrier.md#a-seat-shared-by-role)"]
         },
         {
           "p": "A model has the same controls as a person. `cmd/skyagent` serves the API of a carrier as 45 tools, over the Model Context Protocol or over plain HTTP. `wait` returns when a decision is open, `decide` answers it, and `act` has each lever.",
           "n": [
-            "The groups are those of [README, Tools for a model](README.md#tools-for-a-model). The names are those that `cmd/skyagent` registers. The tools `dispatch` and `recovery` are with the tools of operations. `recovery` has the policy of the desk that solves the day, and a plan with nothing carried out. The tool `finance` has the bridge of a carrier, with the region of its hub and the published figures of airlines of that region. The bridge has no lever."
+            "The groups are those of [README, Tools for a model](README.md#tools-for-a-model). The names are those that `cmd/skyagent` registers. The tools `dispatch` and `recovery` are with the tools of operations. `recovery` has the policy of the desk that solves the day, and a plan with nothing carried out. The tool `finance` has the bridge of a carrier, with the region of its hub and the published figures of airlines of that region. The bridge has no lever. The tool `economy` has the fuel part of the carrier's prices as `fuel.fares`, the tool `fares` has it for each carrier as `fuel`, and the tool `flights` has `cabin_moves` on a flight that has left. The tool `rm` has the cabins, the offer of an upgrade and the strategy of each cabin."
           ]
         },
         {"fig": "tools", "cls": "col", "cap": "The 45 tools of a model in a seat, by what they are for."}
@@ -541,7 +700,7 @@
     },
     {
       "id": "built",
-      "no": 11,
+      "no": 13,
       "title": "What is built and what is not",
       "body": [
         {
@@ -552,7 +711,7 @@
         },
         {
           "fig": "coverage",
-          "cap": "34 systems of an airline against the world of 26 December 2026. A full mark is a system that the documents call done. Each full system still has a limit, and the column of what it lacks gives it.",
+          "cap": "35 systems of an airline against the world of 27 December 2026. A full mark is a system that the documents call done. Each full system still has a limit, and the column of what it lacks gives it.",
           "n": [
             "[missing-systems.md](docs/missing-systems.md#large-systems-on-the-wire) lists the systems in the order of their share of a day's traffic. It gives the first 5 rows as the core that the world began with.",
             "No row is pending. A row that a branch changes has `pending` in `coverage.json`, and the table then has a dashed ring at the mark that the branch gives it."
@@ -581,6 +740,7 @@
           "Run `python3 scripts/atlas.py`, then `python3 scripts/atlas.py --check` and `python3 scripts/prose.py .`.",
           "Open the page at a width of 1440 px and of 390 px, in the light theme and in the dark theme, and read each plate.",
           "Give each number its source: a link to the section of a document, or the file and where it is from. The check fails on a link that names no heading.",
+          "A figure that will be measured again is in its data file alone. The words quote it: the name of the file, a full stop and each key, in braces. A data file says in `about` or in `says_about` which of its keys the words quote. The check fails on a quote that no data file fills.",
           "Write each sentence to `docs/style.md`."
         ]
       }

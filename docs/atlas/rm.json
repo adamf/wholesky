@@ -1,5 +1,5 @@
 {
-  "about": "The figures of revenue management that plate 9 draws. Each block has the section of the document that states it.",
+  "about": "The figures of revenue management that its plate draws. Each block has the section of the document that states it.",
   "frames": {"starts": [63, 56, 49, 42, 35, 30, 24, 21, 17, 14, 10, 7, 5, 3, 1, 0], "src": "docs/revenue-management.md#what-the-desk-shows"},
   "cancel": {
     "about": "The probability that a booking is cancelled, for each day on which it is held. It is twice that on the day of the booking and on the day after, and twice that from 7 days before departure.",
@@ -13,16 +13,27 @@
   "limits": {
     "about": "The limits of the example plan of the document, for flight UA0117 from ORD. The plate draws them as an example.",
     "cabin_limit": 172,
-    "classes": [{"class": "M", "limit": 60}, {"class": "Q", "limit": 25}, {"class": "V", "limit": 0}],
+    "classes": [
+      {"class": "M", "limit": 60},
+      {"class": "Q", "limit": 25},
+      {"class": "V", "limit": 0}
+    ],
     "src": "docs/revenue-management.md#a-plan-of-your-own"
   },
   "readings": {
-    "about": "942 flights of 1 network carrier, sold for 38 days at a peak. Dollars of fares a day, in millions.",
-    "fixed": 35.4,
+    "about": "942 flights of 1 network carrier, sold for 38 days at a peak, after the calibration with the cabins of 27 December 2026. Dollars of fares a day in millions, in the last 5 days of the 38. 'change' is the change of the main cabin from the days 9 to 13, in per cent. 'rows' is seed 3 of the document's 3 seeds, and 'all_seeds' has each seed: the main cabin, the cabins in front and all cabins, each as sales read as demand, unconstrained and fare adjusted.",
+    "seed": 3,
+    "seeds": 3,
+    "fixed_main": 20.89,
     "rows": [
-      {"name": "Fare adjusted", "early": 39.7, "late": 40.9, "change": 3.0},
-      {"name": "Unconstrained, class by class", "early": 40.0, "late": 40.5, "change": 1.3},
-      {"name": "Sales read as demand", "early": 37.6, "late": 36.3, "change": -3.3, "breaks": true}
+      {"name": "Sales read as demand", "main": 22.8, "change": -2.7, "front": 7.16, "all": 29.96, "breaks": true},
+      {"name": "Unconstrained, class by class", "main": 25.71, "change": 1.5, "front": 6.74, "all": 32.45},
+      {"name": "Fare adjusted", "main": 25.49, "change": 2.8, "front": 6.69, "all": 32.18}
+    ],
+    "all_seeds": [
+      {"seed": 3, "fixed_main": 20.89, "main": [22.8, 25.71, 25.49], "change": [-2.7, 1.5, 2.8], "front": [7.16, 6.74, 6.69], "all": [29.96, 32.45, 32.18]},
+      {"seed": 11, "fixed_main": 20.88, "main": [22.79, 25.75, 25.55], "change": [-2.8, 1.6, 3.2], "front": [7.18, 6.77, 6.71], "all": [29.97, 32.51, 32.26]},
+      {"seed": 29, "fixed_main": 20.9, "main": [22.83, 25.78, 25.53], "change": [-2.8, 1.4, 2.7], "front": [7.2, 6.79, 6.75], "all": [30.03, 32.57, 32.29]}
     ],
     "src": "docs/business.md#three-ways-to-read-a-record"
   },
@@ -43,7 +54,23 @@
       {"demand": "1.25 times", "full": 0.85, "gain": 0.78, "se": 0.04},
       {"demand": "1.5 times", "full": 0.87, "gain": 1.25, "se": 0.04}
     ],
-    "chart": [[0.70, 0.3], [0.78, 0.8], [0.83, 1.4], [0.87, 1.9]],
+    "chart": [[0.7, 0.3], [0.78, 0.8], [0.83, 1.4], [0.87, 1.9]],
     "src": "docs/revenue-management.md#what-the-network-programme-earns"
+  },
+  "flight": {
+    "about": "1 flight with its cabins, for the plate of revenue management: the layout of a network carrier's Boeing 787-9 and the classes of each cabin are read from cabins.json. A row with 'each' is true of each cabin, and a row with the code of a cabin is of that cabin.",
+    "name": "1 flight of a network carrier, on a Boeing 787-9",
+    "type": "789",
+    "kind": "network",
+    "rows": [
+      {"name": "Of its own", "each": "A record of bookings, a forecast, limits by class, a price of the next seat, and a record of who came. The cabins of an aircraft share no seat."},
+      {"name": "Bookings over its seats", "C": "None, unless a strategy for this cabin says so: `overbook` with `class` C. The limit is then from this cabin's own record of who came.", "W": "None, unless a strategy for this cabin says so: `overbook` with `class` W.", "Y": "By its own record of who came, and no more than a fifth over its seats. On a live world a main cabin of 234 seats had a limit of 255."},
+      {"name": "Seats sold on the empty seats in front", "C": "", "W": "", "Y": "`overflow`, from 0 to 1: the share of the seats that the records expect empty in front, in the last 7 days. No carrier does it by default."},
+      {"name": "`protect` and `floor`", "each": "The seats held back for the higher fares, and the lowest class on sale. With no cabin they are of each cabin, and a floor closes classes in the cabin of its class alone. With `class` they are of 1 cabin."},
+      {"name": "The scope of a strategy", "each": "Every flight, a market or a flight, and each of those for 1 cabin: `@C`, `DEN-ORD@W` or `117/ORD@Y` in a plan. A strategy for a cabin stands over each strategy with no cabin, field by field."},
+      {"name": "When it begins", "each": "The protection and the lowest class reach the classes on sale at once. The bookings that a cabin may hold are set when its booking window is sold, so `overbook` and `overflow` begin at the next midnight."},
+      {"name": "The network programme", "each": "1 for each cabin, over the whole trips of that cabin. A seat sold in front displaces nothing in the main cabin."}
+    ],
+    "src": ["docs/business.md#an-oversold-cabin", "docs/revenue-management.md#the-levers", "docs/known-defects.md#fixed"]
   }
 }

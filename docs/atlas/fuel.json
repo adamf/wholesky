@@ -1,0 +1,101 @@
+{
+  "about": "The fuel part of a fare, for the plate of the bridge. 'rule' is the rule of docs/business.md, 'The fuel part of a fare', with the constants of internal/sim/fuelfare.go: the level of the months of the fares, the step, the load, and what carriers pay in 4 measures with their steps. 'amount' is the document's table for the world's United. 'week' is the 3 tables of 'A week of money with the fuel part': a cell of a day is the operating margin in per cent, the share of the seats that are full at the door, and the fares of the day in dollars for each passenger who flew. 'europe' and 'shares' are the 2 other tables of that section. The words of the plate name a figure as fuel and its keys, in braces. When the weeks are flown again, change 'week' alone.",
+  "rule": {
+    "src": "docs/business.md#the-fuel-part-of-a-fare",
+    "fare_months": 2.12,
+    "step": 0.15,
+    "load": 0.82,
+    "mean_days": 60,
+    "max_share": 200,
+    "paid": [
+      {"who": "United, Southwest, Spirit and Frontier", "when": "25 to 31 January 2027", "from": 3.47, "to": 3.49, "steps": 9},
+      {"who": "Lufthansa and Air France", "when": "26 January 2027, with a hedge", "from": 3.28, "to": 3.28, "steps": 7},
+      {"who": "easyJet and Transavia France", "when": "26 January 2027, with a hedge", "from": 3.17, "to": 3.17, "steps": 7},
+      {"who": "United, Southwest, Spirit and Frontier", "when": "26 January to 1 February 2026", "from": 1.97, "to": 1.99, "steps": 0}
+    ],
+    "amount": {
+      "about": "The world's United: the gallons that it burns for a passenger, and the fuel part of 1 flight at 9 steps.",
+      "steps": 9,
+      "a_gallon": 1.35,
+      "lengths": [
+        {"miles": 250, "gallons": 5.2, "dollars": 7},
+        {"miles": 500, "gallons": 8.0, "dollars": 11},
+        {"miles": 1000, "gallons": 13.6, "dollars": 18},
+        {"miles": 1500, "gallons": 19.2, "dollars": 26},
+        {"miles": 2500, "gallons": 30.4, "dollars": 41}
+      ]
+    }
+  },
+  "week": {
+    "about": "The week of 25 to 31 January 2027, flown 2 times with the world's own seed, which is seed 1: with the lever fuelfares at off, and with the autopilot's rule. The weeks were flown before the cabins.",
+    "src": "docs/business.md#a-week-of-money-with-the-fuel-part",
+    "dates": "25 to 31 January 2027",
+    "paid": "$3.47 to $3.49",
+    "steps": 9,
+    "a_gallon": "$1.35",
+    "carriers": [
+      {"key": "ua", "name": "United", "kind": "a network carrier"},
+      {"key": "wn", "name": "Southwest", "kind": "a hybrid carrier"},
+      {"key": "nk", "name": "Spirit", "kind": "an ultra-low-cost carrier"},
+      {"key": "f9", "name": "Frontier", "kind": "an ultra-low-cost carrier"}
+    ],
+    "without": [
+      {"day": "Monday", "travellers": 0.911, "fuel": 3.32, "ua": [4.0, 0.765, 264], "wn": [15.3, 0.776, 183], "nk": [-4.0, 0.797, 136], "f9": [-1.4, 0.799, 133]},
+      {"day": "Tuesday", "travellers": 0.754, "fuel": 3.33, "ua": [-14.4, 0.655, 264], "wn": [-1.9, 0.681, 176], "nk": [-31.5, 0.677, 128], "f9": [-28.8, 0.677, 124]},
+      {"day": "Wednesday", "travellers": 0.789, "fuel": 3.35, "ua": [-9.7, 0.667, 264], "wn": [4.3, 0.701, 177], "nk": [-22.3, 0.711, 128], "f9": [-19.5, 0.716, 125]},
+      {"day": "Thursday", "travellers": 0.918, "fuel": 3.38, "ua": [4.1, 0.77, 264], "wn": [15.4, 0.779, 182], "nk": [-4.2, 0.804, 134], "f9": [-0.2, 0.809, 134]},
+      {"day": "Friday", "travellers": 0.922, "fuel": 3.56, "ua": [-0.6, 0.763, 254], "wn": [11.7, 0.776, 175], "nk": [-6.4, 0.817, 130], "f9": [-3.0, 0.822, 128]},
+      {"day": "Saturday", "travellers": 0.763, "fuel": 3.56, "ua": [-40.5, 0.628, 226], "wn": [-22.9, 0.671, 149], "nk": [-50.7, 0.712, 107], "f9": [-45.3, 0.715, 106]},
+      {"day": "Sunday", "travellers": 0.923, "fuel": 3.56, "ua": [-12.5, 0.736, 235], "wn": [2.1, 0.76, 160], "nk": [-13.6, 0.833, 119], "f9": [-9.5, 0.841, 117]}
+    ],
+    "with": [
+      {"day": "Monday", "travellers": 0.911, "fuel": 3.32, "ua": [4.7, 0.736, 277], "wn": [19.3, 0.783, 190], "nk": [5.0, 0.783, 152], "f9": [6.3, 0.788, 147]},
+      {"day": "Tuesday", "travellers": 0.754, "fuel": 3.33, "ua": [-13.4, 0.625, 278], "wn": [3.4, 0.686, 185], "nk": [-16.7, 0.671, 147], "f9": [-15.0, 0.678, 140]},
+      {"day": "Wednesday", "travellers": 0.789, "fuel": 3.35, "ua": [-7.7, 0.644, 279], "wn": [9.0, 0.701, 186], "nk": [-10.1, 0.7, 145], "f9": [-8.0, 0.703, 141]},
+      {"day": "Thursday", "travellers": 0.918, "fuel": 3.38, "ua": [4.9, 0.741, 276], "wn": [19.5, 0.786, 190], "nk": [5.4, 0.795, 150], "f9": [7.0, 0.802, 146]},
+      {"day": "Friday", "travellers": 0.922, "fuel": 3.56, "ua": [-0.1, 0.728, 267], "wn": [16.5, 0.782, 184], "nk": [3.0, 0.799, 146], "f9": [5.7, 0.811, 142]},
+      {"day": "Saturday", "travellers": 0.763, "fuel": 3.56, "ua": [-41.8, 0.587, 240], "wn": [-15.9, 0.666, 160], "nk": [-31.2, 0.711, 124], "f9": [-30.5, 0.704, 119]},
+      {"day": "Sunday", "travellers": 0.923, "fuel": 3.56, "ua": [-13.0, 0.702, 246], "wn": [7.4, 0.761, 170], "nk": [-2.0, 0.823, 134], "f9": [-1.0, 0.822, 130]}
+    ],
+    "table": {
+      "margin_without": {"ua": -7.9, "wn": 5.4, "nk": -16.5, "f9": -12.8},
+      "margin_with": {"ua": -7.3, "wn": 10.2, "nk": -4.9, "f9": -3.1},
+      "margin_jan26": {"ua": 2.3, "wn": 15.2, "nk": -0.5, "f9": 2.2},
+      "full": {"ua": [0.714, 0.683], "wn": [0.737, 0.74], "nk": [0.766, 0.756], "f9": [0.771, 0.76]},
+      "passengers": {"ua": -4.4, "wn": 0.4, "nk": -1.3, "f9": -1.3},
+      "fares": {"ua": [254, 267], "wn": [173, 181], "nk": [126, 143], "f9": [124, 138]},
+      "part": {"ua": 25.04, "wn": 17.87, "nk": 20.19, "f9": 18.86},
+      "part_share": {"ua": 8.0, "wn": 8.2, "nk": 12.9, "f9": 12.5},
+      "revenue": {"ua": 0.6, "wn": 5.3, "nk": 11.3, "f9": 9.7},
+      "fuel": {"ua": 63.9, "wn": 143.3, "nk": 25.5, "f9": 11.9},
+      "fuel_jan26": {"ua": 38.3, "wn": 85.2, "nk": 15.2, "f9": 7.1},
+      "back": {"ua": 5.7, "wn": 56.8, "nk": 73.9, "f9": 66.7}
+    },
+    "published": [
+      {"who": "Delta, the second quarter of 2026", "back": 60, "words": "about 60 %"},
+      {"who": "United, the third quarter of 2026", "back": 72, "words": "72 %"}
+    ],
+    "says": {
+      "back_low_cost": "57 to 74 %",
+      "back_network": "6 %",
+      "united_fare_more": "$13",
+      "united_part": "about $25",
+      "united_passengers": "4.4 %",
+      "united_revenue": "0.6 %",
+      "points_wn": "5 of its 10",
+      "points_nk": "12 of 16",
+      "points_f9": "10 of 15",
+      "points_ua": "less than 1 of 10"
+    }
+  },
+  "europe": {
+    "about": "The day of 4 carriers of Europe, 26 January 2027 with seed 1, with the lever at off and with the autopilot's rule. A carrier of Europe begins with a hedge.",
+    "src": "docs/business.md#a-week-of-money-with-the-fuel-part",
+    "carriers": [
+      {"name": "Lufthansa", "pays": 3.28, "steps": 7, "without": -25.9, "with": -23.6, "full": [0.821, 0.806], "fares": [117, 122], "part": 10.22, "revenue": 1.6},
+      {"name": "Air France", "pays": 3.28, "steps": 7, "without": -14.6, "with": -12.9, "full": [0.83, 0.812], "fares": [101, 105], "part": 8.13, "revenue": 1.3},
+      {"name": "easyJet", "pays": 3.17, "steps": 7, "without": -6.3, "with": -0.2, "full": [0.865, 0.865], "fares": [94, 101], "part": 12.47, "revenue": 6.3},
+      {"name": "Transavia France", "pays": 3.17, "steps": 7, "without": -27.1, "with": -16.8, "full": [0.868, 0.874], "fares": [109, 118], "part": 19.76, "revenue": 8.5}
+    ]
+  }
+}
