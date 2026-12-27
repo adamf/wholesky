@@ -16,6 +16,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -105,7 +106,14 @@ type moneyRow struct {
 	// Scheduled is the seat-miles of the carrier's own flights of the day
 	// as scheduled: the rate for staff and overheads is charged on them.
 	Scheduled float64
-	Bridge    bridge
+	// Fuel is the world's reference price of jet fuel on the day, in
+	// dollars a gallon.
+	Fuel float64
+	// Business and Leisure are the travellers of the date against an
+	// ordinary day, and Travellers is the 2 together. A world with no
+	// calendar has none.
+	Business, Leisure, Travellers float64
+	Bridge                        bridge
 }
 
 // flyMoneyDay boots a world, sells its booking windows for the days of
@@ -153,6 +161,12 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 	sort.SliceStable(legs, func(i, j int) bool { return legs[i].f.DepMin < legs[j].f.DepMin })
 	flyLegs(ctx, t, day, legs)
 	date := s.calendarDay()
+	fuel := s.econ.fuel.Reference(0)
+	var business, leisure, travellers float64
+	if opts.Calendar {
+		business, leisure = market.DayDemand(date)
+		travellers = market.BusinessShare*business + (1-market.BusinessShare)*leisure
+	}
 	var rows []moneyRow
 	for _, code := range codes {
 		sc := w.scoreAt(code, dayEnd)
@@ -167,6 +181,7 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 		rows = append(rows, moneyRow{Day: date.Weekday().String(), Date: date.Format("2006-01-02"), Carrier: code, Kind: w.bridgeAt(code, sc, dayEnd, "").Kind,
 			Flights: sc.Flights, Flown: sc.Flown, Cancelled: sc.Cancelled, Passengers: sc.Passengers, Seats: sc.Seats,
 			Revenue: sc.Revenue, Cost: sc.Cost, Taxes: sc.Sales.Taxes, Costs: sc.Costs, Defects: own, Scheduled: scheduled,
+			Fuel: fuel, Business: business, Leisure: leisure, Travellers: travellers,
 			Bridge: w.bridgeAt(code, sc, dayEnd, date.Weekday().String())})
 	}
 	return rows
@@ -174,17 +189,22 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 
 // What a week of money is, and what a day of a world file is. It is a
 // measurement, and it is skipped when WHOLESKY_MONEY is not set. The
-// figures of the day are in docs/business.md. The week has no figures:
-// its run of 27 December 2026 ended on the fourth day. The rows are
-// written after the last day, so fly each day in a process of its own
-// with WHOLESKY_DAYS, on a machine with no other load. A day of 4 large
-// carriers took 40 minutes and 29 GB.
+// figures are in docs/business.md.
 //
 // WHOLESKY_MONEY=week boots the test world of 12 carriers of the United
-// States 7 times, 1 time for each day of the week from Monday 1 March
-// 2027, with the calendar. Each day is sold to 0.82 with the travellers
-// of its date, and flown. WHOLESKY_DAYS names the days to fly, as
-// "0 1 6", and is each day when it is not set.
+// States 1 time for each day of a week, with the calendar. The week
+// begins on the Monday that WHOLESKY_MONDAY names, as "2026-01-26", and
+// on 1 March 2027 when it is not set. The date is the date of the world's
+// economy: the travellers and the price of fuel are of it. Each day is
+// sold to 0.82 with the travellers of its date, and flown. WHOLESKY_DAYS
+// names the days to fly, as "0 1 6", and is each day when it is not set.
+//
+// Fly each day in a process of its own, 1 at a time, and with a limit on
+// its memory (GOMEMLIMIT). The rows of a day are written when the day
+// ends. On 27 December 2026 a run of the 7 days in 1 process, with the
+// collector told to wait (GOGC=300), ended on its fourth day with no
+// figure, and the machine ran out of memory. A day of 4 large carriers
+// took 40 minutes and 29 GB.
 //
 // WHOLESKY_MONEY=day sells and flies the day of the world file that
 // WHOLESKY_WORLD names, for the carriers that WHOLESKY_CARRIERS names
@@ -198,7 +218,24 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 	if what == "" {
 		t.Skip("WHOLESKY_MONEY=week measures a week of the test world of the United States, and WHOLESKY_MONEY=day a day of the world file of WHOLESKY_WORLD")
 	}
-	var days [][]moneyRow
+	// write gives the rows of a day as it ends, so that a day that does
+	// not end loses no other day.
+	write := func(rows []moneyRow) {
+		for _, r := range rows {
+			line, err := json.Marshal(r)
+			if err != nil {
+				t.Fatal(err)
+			}
+			t.Logf("MONEY %s", line)
+			margin := 0.0
+			if r.Revenue > 0 {
+				margin = float64(r.Revenue-r.Cost) / float64(r.Revenue)
+			}
+			t.Logf("%-9s %s %s (%s): %d flights, %d cancelled, load %.3f, revenue $%d, cost $%d, margin %.3f, in the bridge %.3f; fuel $%.3f a gallon, travellers %.3f",
+				r.Day, r.Date, r.Carrier, r.Kind, r.Flights, r.Cancelled, r.Bridge.Load, r.Revenue/100, r.Cost/100, margin, r.Bridge.Margin, r.Fuel, r.Travellers)
+			checkBridge(t, r.Carrier, airline.Scorecard{Revenue: r.Revenue, Cost: r.Cost, Costs: r.Costs}, r.Bridge)
+		}
+	}
 	switch what {
 	case "week":
 		m, err := world.Compile(world.CompileOptions{DataDir: "../../data", Seed: 1, Countries: []string{"United States"}, MaxCarriers: 12})
@@ -213,6 +250,11 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 			m = onlyCarriers(m, want)
 		}
 		monday := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
+		if v := os.Getenv("WHOLESKY_MONDAY"); v != "" {
+			if monday, err = time.Parse("2006-01-02", v); err != nil || monday.Weekday() != time.Monday {
+				t.Fatalf("WHOLESKY_MONDAY is %q: want a Monday as 2026-01-26 (%v)", v, err)
+			}
+		}
 		want := os.Getenv("WHOLESKY_DAYS")
 		for d := 0; d < 7; d++ {
 			if want != "" && !strings.Contains(" "+want+" ", " "+string(rune('0'+d))+" ") {
@@ -221,7 +263,7 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 			started := time.Now()
 			rows := flyMoneyDay(t, m, Options{Calendar: true, EconomyStart: monday.AddDate(0, 0, d), Fill: 0.82, FillSeed: 3, BurnIn: 9, Groups: true, Loyalty: true})
 			t.Logf("%s flown in %s", monday.AddDate(0, 0, d).Weekday(), time.Since(started).Round(time.Second))
-			days = append(days, rows)
+			write(rows)
 		}
 	case "day":
 		raw, err := os.ReadFile(os.Getenv("WHOLESKY_WORLD"))
@@ -234,26 +276,11 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 		}
 		m := onlyCarriers(&all, strings.Fields(os.Getenv("WHOLESKY_CARRIERS")))
 		started := time.Now()
-		days = append(days, flyMoneyDay(t, m, Options{Fill: 0.85, FillSeed: 3, BurnIn: 9, Groups: true, Loyalty: true}))
+		rows := flyMoneyDay(t, m, Options{Fill: 0.85, FillSeed: 3, BurnIn: 9, Groups: true, Loyalty: true})
 		t.Logf("the day flown in %s", time.Since(started).Round(time.Second))
+		write(rows)
 	default:
 		t.Fatalf("WHOLESKY_MONEY is %q: want week or day", what)
-	}
-	for _, rows := range days {
-		for _, r := range rows {
-			line, err := json.Marshal(r)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Logf("MONEY %s", line)
-			margin := 0.0
-			if r.Revenue > 0 {
-				margin = float64(r.Revenue-r.Cost) / float64(r.Revenue)
-			}
-			t.Logf("%-9s %s (%s): %d flights, %d cancelled, load %.3f, revenue $%d, cost $%d, margin %.3f, in the bridge %.3f",
-				r.Day, r.Carrier, r.Kind, r.Flights, r.Cancelled, r.Bridge.Load, r.Revenue/100, r.Cost/100, margin, r.Bridge.Margin)
-			checkBridge(t, r.Carrier, airline.Scorecard{Revenue: r.Revenue, Cost: r.Cost, Costs: r.Costs}, r.Bridge)
-		}
 	}
 }
 
