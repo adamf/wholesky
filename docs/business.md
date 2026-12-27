@@ -94,6 +94,8 @@ carries them.
 | The same for an ultra-low-cost carrier: 1.270, the mean of the 4 carriers | No report of such a carrier was read | Estimate |
 | What the events of a day cost for an equivalent seat-mile: 0.42 cents for a network carrier and 0.33 for a hybrid carrier | The recorded day of 4 carriers in the measure: see [the bridge to an airline](#the-bridge-to-an-airline) | The world's own, from 1 day |
 | The same for an ultra-low-cost carrier: nothing | No such carrier was in the measured day | Not measured |
+| A carrier outside North America has a share of the table: 0.97, 0.76 and 0.61 for a network, a hybrid and an ultra-low-cost carrier of Europe, and 0.47 and 0.57 for a network and a hybrid carrier of Latin America | The reports of carriers of the region for 2025: see [carriers outside the United States](#carriers-outside-the-united-states) | Published |
+| The share of each other region and kind: the share of the region's fares (Asia 0.55, the Middle East 0.75, Latin America 0.70, Africa 0.90, Oceania 0.80) | No report of such a carrier had its cost without fuel on a page that was read | Estimate |
 | A carrier whose aircraft have fewer than 100 seats on average is regional and has no such line | The table has no regional carriers | Estimate |
 
 **The year.** The Airline Data Project says "The last update of the ADP
@@ -137,8 +139,16 @@ That is 1 day of 4 carriers, with no snow and with nobody recovering a
 cancelled flight. An ultra-low-cost carrier still pays for its events 2
 times, because the measured day had no such carrier.
 
+**The region.** The table is of the carriers of the United States.
+Until 27 December 2026 each carrier of the world had it whole, and the
+fares of each other region are a share of those of the United States. A
+carrier of Europe then earned 0.60 of the fare line and was charged the
+costs of a carrier of the United States. A carrier now has the share of
+its region and its kind, where the region is that of its hub.
+
 **The version.** A rate is of the models that it was worked out
-against. The models have a version number in `internal/sim/overheads.go`,
+against. The version is 3 since the table has a share by region, so a
+saved rate of version 2 is worked out again. The models have a version number in `internal/sim/overheads.go`,
 and the state file keeps it with the rates. A world that starts from a
 state file whose rates are of another version, or of no version, works
 each rate out again from the plan of that start. Inside a run a rate
@@ -417,6 +427,147 @@ and on leisure, and the count of travellers explains 6 to 47 % of the
 spread of their revenue. A week of July would give the year a second
 measured point.
 
+### Carriers outside the United States
+
+On 27 December 2026 a closed day of a European world had each carrier
+at a loss of 50 to 120 % of its revenue. The fares of Europe are 0.60 of
+the fare line, and the rate for staff and overheads brought each
+carrier's cost to the table of the United States. The table now has a
+share for the region and the kind of a carrier, and the bridge holds a
+carrier against the reports of airlines of its region.
+
+**What the carriers publish.** Each figure is from a report for 2025,
+read on 27 December 2026. A cost is brought to US cents for a seat-mile
+at 1.13 dollars for a euro and 1.3188 for a pound, which are the means
+of 2025 of the European Central Bank. It is brought to the table's haul
+of 1,152 miles as the table does it: times the square root of the
+carrier's haul over 1,152. The haul is the sector length where the
+report has one, and a passenger's mean trip where it has not.
+
+| Carrier | Kind | Haul, miles | Cost without fuel for a seat-mile | At the table's haul | Share of the table |
+| --- | --- | --- | --- | --- | --- |
+| Lufthansa Group, passenger airlines | Network | 1,297, a passenger's trip | 12.77 cents | 13.55 | 0.955 |
+| Air France-KLM | Network | 1,773, a passenger's trip | 11.27 cents | 13.98 | 0.986 |
+| easyJet | Hybrid | 803 | 9.47 cents | 7.90 | 0.76 |
+| Ryanair | Ultra-low-cost | 790 | 5.00 cents | 4.14 | 0.61 |
+| Copa | Network | 1,242 | 5.8 cents | 6.02 | 0.42 |
+| LATAM | Network | 1,025, a passenger's trip | 7.89 cents | 7.44 | 0.52 |
+| Azul | Hybrid | 800 | 7.08 cents | 5.90 | 0.57 |
+
+- **Lufthansa Group.** Its passenger airlines spent 30,688 million euros
+  in 2025, of it 6,922 million on fuel, over 338,552 million
+  seat-kilometres (report.lufthansagroup.com, "Passenger Airlines
+  business segment"). Its own measure is 6.7 cents without fuel and
+  emissions trading.
+- **Air France-KLM.** Its unit cost is 8.10 euro cents for a
+  seat-kilometre, and its fuel 6,406 million euros over 336,521 million
+  seat-kilometres (the release of 19 February 2026, as stocktitan.net
+  reproduces it).
+- **easyJet.** Its airline's headline cost without fuel is 4.46 pence
+  for a seat-kilometre in the year to 30 September 2025, at a sector of
+  1,293 km (the results announcement, as proactiveinvestors.com
+  reproduces it). The measure has its finance charges.
+- **Ryanair.** Its Form 20-F for the year to 31 March 2026 has 13,170.1
+  million euros of expenses, of it 5,418.6 million of fuel, 208.4
+  million passengers, a load factor of 94 % and a sector of 790 miles
+  (sec.gov). It gives no seat-kilometres: they are worked out as
+  281,900 million.
+- **Copa, LATAM and Azul.** Their reports for 2025 have the cost
+  without fuel as 5.8 US cents for a seat-mile, 4.9 US cents for a
+  seat-kilometre and 24.60 centavos for a seat-kilometre at 5.59 reais
+  for a dollar (sec.gov, and stocktitan.net for LATAM).
+- **No figure.** Volaris has 5.58 US cents for a seat-mile and no
+  sector length. No report of a carrier of Asia, the Middle East, Africa
+  or Oceania had its cost without fuel on a page that was read: the
+  reports of Qantas, Cathay Pacific, IndiGo, Emirates and Kenya Airways
+  are files. Wizz Air, IAG and Jet2 were read in summaries only.
+
+The share of a network carrier of Europe is the mean of the 2 groups,
+0.97, and that of Latin America the mean of Copa and LATAM, 0.47. A
+share with no report is the share of the region's fares, which is an
+estimate and the world's own.
+
+**A day of 4 carriers of Europe.** The measure flew Lufthansa, Air
+France, easyJet and Transavia France of a European world of 12 carriers,
+2,157 flights, sold to 0.85, on the world's default day of 26 January
+2027. The world has seed 1, and its reference price of fuel is $3.33 a
+gallon. The second column of margins is the flown day. The first is
+worked out from it with the table of the United States in each rate.
+
+| Carrier | Kind | Flights | Haul, miles | Seats full | Margin with the table of the United States | Margin with the share of Europe |
+| --- | --- | --- | --- | --- | --- | --- |
+| Lufthansa | Network | 250 | 588 | 0.821 | -18.8 % | -16.1 % |
+| Air France | Network | 256 | 418 | 0.830 | -17.4 % | -14.6 % |
+| easyJet | Hybrid | 1,256 | 746 | 0.865 | -28.5 % | -6.3 % |
+| Transavia France | Hybrid | 395 | 1,295 | 0.868 | -52.6 % | -27.1 % |
+
+The 2 network carriers move little: their share is 0.97. Each carrier
+still loses money. The lines of the bridge say where, in US cents for a
+seat-mile.
+
+| Line | Lufthansa | Air France | The 2 groups, 2025 | easyJet | Transavia France | easyJet, 2025 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Revenue | 21.28 | 24.19 | 17.13 | 13.46 | 8.87 | 13.69 |
+| Fuel | 4.36 | 4.79 | 3.59 | 3.98 | 3.71 | 3.57 |
+| Airports, airspace and ground handling | 7.26 | 7.43 | 2.60 | 3.67 | 2.11 | 4.24 |
+| Aircraft | 2.63 | 2.79 | 1.33 | 1.75 | 1.42 | 1.15 |
+| Maintenance | 1.98 | 2.17 | 1.55 | 1.77 | 1.53 | 0.72 |
+| Crews | 1.35 | 2.04 | none | 1.26 | 1.17 | 1.89 |
+| Events of the day | 2.28 | 1.31 | none | 1.07 | 0.59 | none |
+| Staff and overheads | 4.20 | 6.41 | none | 0.40 | 0.55 | none |
+| Cost | 24.80 | 27.83 | 16.62 | 14.34 | 11.36 | 13.03 |
+
+What the lines say:
+
+- **The fares of Europe hold for easyJet.** Its revenue is 2 % under
+  easyJet's report, at 0.865 of its seats full where easyJet has 0.898.
+  The factor of 0.60 was not changed.
+- **A network carrier earns more than Lufthansa's flights of Europe.**
+  The world's Lufthansa has 13.3 euro cents for a passenger-kilometre.
+  Lufthansa's traffic region of Europe has 11.89, which is 9.68 cents
+  for a seat-kilometre at 0.814 of its seats full. The world's fares are
+  12 % over, and the factor was not changed on 1 carrier.
+- **A network of Europe alone loses money, in the world and by the
+  reports.** The world's Lufthansa flies 588 miles and has no long
+  flights in this test world. The 2 groups are of 1,297 and 1,773 miles,
+  so their published lines for a seat-mile are far under those of a
+  short network. Lufthansa Group's whole cost is 9.06 euro cents for a
+  seat-kilometre, and its flights of Europe earn 9.68 at less than half
+  the haul. No report gives the cost of the flights of Europe alone.
+- **The airports are true for easyJet and high for Lufthansa.** The
+  world's easyJet pays 13 % less than easyJet's report for airports,
+  airspace and handling. The world's Lufthansa pays 46 euros for a
+  passenger: 30 of airport charges, 5 of airspace and 10 of handling.
+  Lufthansa Group reports 38 euros of fees and charges for a passenger
+  on all its flights. The charges of Frankfurt are from the review of
+  airport charges, and no fault was found in them.
+- **Transavia France earns a quarter too little.** Its revenue is 8.87
+  cents at 1,295 miles. Transavia's report has 6.64 euro cents for a
+  seat-kilometre, which is 12.07 US cents, at 1,099 miles. The fare
+  line of the United States falls faster with distance than the fares
+  of 2 European reports do. Open.
+- **The aircraft line is high for each carrier.** It is 52 % over
+  easyJet's depreciation for easyJet, as it is 33 to 54 % over for the
+  carriers of the United States. The world rents at the rate of a new
+  lease and charges interest on the aircraft that a carrier owns. Open:
+  no page gave a rate to set.
+- **What the law owes is 4 times what Lufthansa reports.** The world's
+  Lufthansa pays 1.13 cents for a seat-mile under Regulation 261, which
+  is 8 dollars for a passenger. Lufthansa Group reports 229 million
+  euros for flight irregularities in 2025, which is 1.70 euros for a
+  passenger. In the measure nobody recovers a cancelled flight, and each
+  passenger who is owed is paid. Open: a run with the autopilot must
+  measure it before a rate is changed.
+- **The fuel is of January 2027.** A station of Europe pays $3.68 a
+  gallon. easyJet paid 761 dollars for a tonne in its year, which is
+  about $2.30 a gallon. At that price the fuel line is about a third
+  less, which is 10 points of margin for easyJet, 7 for Lufthansa and
+  Air France, and 15 for Transavia France. That is an estimate.
+
+No fault of a model was fixed in this step. The table by region was
+the fault, and it is fixed. Each other line is true by a published
+figure, or is an estimate that no page gave a better figure for.
+
 ### What the bridge leaves out
 
 - **Interest and tax.** An operating margin is before both. United's
@@ -586,7 +737,9 @@ the price at 1,000 miles and 11.1 % at 2,500.
 - **The other regions** scale the base line by their estimates, so their
   fares fell with those of the United States: 14 % at 500 miles and 11 %
   at 2,500. The estimates were made for fares of no stated kind. The
-  world collects no tax in most of those countries.
+  world collects no tax in most of those countries. The costs of a
+  carrier follow its region too: see
+  [carriers outside the United States](#carriers-outside-the-united-states).
 - **The passengers a day of a market** are the report's count. A count
   has no tax in it, and it did not move.
 
