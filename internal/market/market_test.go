@@ -330,8 +330,8 @@ func TestTheDrawOfTheChoiceOfACabin(t *testing.T) {
 			t.Fatalf("the employer pays from %d minutes, want 360", tr.PaidFrom)
 		}
 	}
-	if mean := sum / n; math.Abs(mean-3500) > 35 {
-		t.Errorf("the mean worth of an hour of room is %.0f cents, want 3500", mean)
+	if mean := sum / n; math.Abs(mean-18000) > 180 {
+		t.Errorf("the mean worth of an hour of room is %.0f cents, want 18000", mean)
 	}
 	if c, w := float64(paidC)/float64(business), float64(paidW)/float64(business); math.Abs(c-0.35) > 0.01 || math.Abs(w-0.25) > 0.01 {
 		t.Errorf("of the travellers on business %.3f have business paid and %.3f premium economy; want 0.35 and 0.25", c, w)

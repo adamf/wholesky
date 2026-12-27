@@ -317,7 +317,7 @@ func addBrand(into map[string]BrandSales, code string, seats int, cents int64) {
 // bookings are cancelled before the day, which puts fewer. Before
 // either, 100 travellers put 67 in seats. Before any traveller stayed
 // away from a flight, the pool was 100 for each 80.
-const pool = 1.0 / 0.662
+const pool = 1.0 / 0.684
 
 // BrandedPool is the pool of a carrier that sells its main cabin as a
 // ladder of brands. A basic brand costs less than the class's fare as
@@ -325,7 +325,7 @@ const pool = 1.0 / 0.662
 // of it, and fewer are needed for the same load. It is measured as pool
 // is, by the same test, with the default ladders in force: 100 travellers
 // in the pool put 71 passengers in seats.
-const BrandedPool = 1.0 / 0.71
+const BrandedPool = 1.0 / 0.733
 
 // CabinSales is what 1 cabin of a flight did, or 1 cabin of each flight
 // of a day.

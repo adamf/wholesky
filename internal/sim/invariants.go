@@ -59,6 +59,30 @@ func (v *Invariants) Merge(o Invariants) {
 	v.Oversold = append(v.Oversold, o.Oversold...)
 }
 
+// What a cabin that holds more bookings than seats is.
+const (
+	oversold     = iota // more than the carrier authorised at any time
+	overbooked          // no more than its limit at departure
+	notCancelled        // over that limit, and no more than a time frame was authorised
+)
+
+// overTheSeats says what a cabin with sold bookings over its seats is.
+// authorized is its limit at departure. most is the most that a time
+// frame of its booking window was authorised, or 0 where the carrier
+// keeps none: a carrier that counts the bookings that will be cancelled
+// lets an earlier frame hold more than the limit at departure, and when
+// those bookings are not cancelled the cabin ends over that limit. A
+// cabin at its limit, or at that most, is as the carrier meant.
+func overTheSeats(sold, authorized, most int) int {
+	switch {
+	case sold <= authorized:
+		return overbooked
+	case sold <= most:
+		return notCancelled
+	}
+	return oversold
+}
+
 // checkInventories reads every tenant's inventory. It is the live half of
 // TestInvariantNoOversell: the same law, asked of the seats the carriers
 // are actually holding rather than a booted fixture.
@@ -82,15 +106,11 @@ func checkInventories(tenants map[string]*host.Tenant) Invariants {
 					v.Downgauged++
 					continue
 				}
-				if p.Sold <= p.Authorized {
+				switch overTheSeats(p.Sold, p.Authorized, t.MostAuthorized(strings.TrimPrefix(p.Flight, code), p.Board, p.Compartment, p.Seats)) {
+				case overbooked:
 					v.Overbooked++
 					continue
-				}
-				// A cabin over its limit at departure, and not over the
-				// most that a time frame of its booking window was
-				// authorised: the bookings that the carrier expected to
-				// be cancelled were not.
-				if most := t.MostAuthorized(strings.TrimPrefix(p.Flight, code), p.Board, p.Compartment, p.Seats); p.Sold <= most {
+				case notCancelled:
 					v.Overbooked++
 					v.NotCancelled++
 					continue

@@ -309,8 +309,11 @@ func TestAPlanOfTheAnalystsOwnFromTheLeverToTheNextWindow(t *testing.T) {
 	if now.Limit != before.Limit || auth(now, "M") != shown || auth(now, "B") < shown || auth(now, "Q") > shown {
 		t.Errorf("with M held at %d: the cabin may take %d (before, %d), B %d, M %d, Q %d", limitM, now.Limit, before.Limit, auth(now, "B"), auth(now, "M"), auth(now, "Q"))
 	}
-	if auth(now, "M") <= auth(before, "M") {
-		t.Errorf("M is held at %d and may hold %d, where it held %d before the plan: the limit does not show", limitM, auth(now, "M"), auth(before, "M"))
+	// The limit shows: M's figure is not what it was before the plan. It
+	// is over that figure where M held few seats, and under it where
+	// the record gave M the whole cabin.
+	if auth(now, "M") == auth(before, "M") {
+		t.Errorf("M is held at %d and may hold %d, as before the plan: the limit does not show", limitM, auth(now, "M"))
 	}
 
 	// The plan is in the world's state, and a world that starts again

@@ -77,20 +77,20 @@ func TestTheBaseFareAndItsTaxesAreTheReportsLine(t *testing.T) {
 	tf.SetMultiplier("DL", 1/Level("DL"))
 	// 904 km is 561.7 miles. The line is 153.00 + 43.48 = 196.48 dollars,
 	// and without the taxes (196.48 - 15.40) / 1.075 = 168.44. The lowest
-	// regular fare is 168.44 / 1.258 = 133.89, filed as 133 dollars. Full
-	// fare is 3.6 times 133.89 = 482.02, filed as 482 dollars.
-	if v := LowestFare(tf, "DL", "BNA", "DCA"); v != 13300 {
-		t.Errorf("the lowest regular fare is %d cents, want 13300", v)
+	// regular fare is 168.44 / 1.21 = 139.21, filed as 139 dollars. Full
+	// fare is 3.6 times 139.21 = 501.14, filed as 501 dollars.
+	if v := LowestFare(tf, "DL", "BNA", "DCA"); v != 13900 {
+		t.Errorf("the lowest regular fare is %d cents, want 13900", v)
 	}
-	// What a traveller will pay is measured from the same 133 dollars.
-	if v := tf.BaseFare("BNA", "DCA", 904); v != 13300 {
-		t.Errorf("the market's reference fare is %d cents, want 13300", v)
+	// What a traveller will pay is measured from the same 139 dollars.
+	if v := tf.BaseFare("BNA", "DCA", 904); v != 13900 {
+		t.Errorf("the market's reference fare is %d cents, want 13900", v)
 	}
-	// The mean fare of the travellers is 1.258 times the lowest: 133 times
-	// 1.258 is 167.31, with the excise 179.86, and with 15.40 it is
-	// 195.26. The line is 196.48, and the dollar that the filing drops is
-	// up to 1.36 of it.
-	if all := 133*MixRatio()*1.075 + 15.40; all > MarketFare(904) || all < MarketFare(904)-1.36 {
+	// The mean fare of the travellers is 1.21 times the lowest: 139 times
+	// 1.21 is 168.19, with the excise 180.80, and with 15.40 it is
+	// 196.20. The line is 196.48, and the dollar that the filing drops is
+	// up to 1.31 of it.
+	if all := 139*MixRatio()*1.075 + 15.40; all > MarketFare(904) || all < MarketFare(904)-1.31 {
 		t.Errorf("the mean fare with its taxes is %.2f, and the line is %.2f", all, MarketFare(904))
 	}
 	dep := time.Date(2025, 11, 26, 8, 0, 0, 0, time.UTC)
@@ -98,9 +98,10 @@ func TestTheBaseFareAndItsTaxesAreTheReportsLine(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	// 482.00 dollars, 36.15 of excise, and 5.30, 5.60 and 4.50: 533.55.
-	if q.Base.Amount != 48200 || q.Taxes.Amount != 3615+1540 || q.Total.Amount != 53355 {
-		t.Errorf("full fare %d, taxes %d, total %d; want 48200, 5155 and 53355", q.Base.Amount, q.Taxes.Amount, q.Total.Amount)
+	// 501.00 dollars, 37.58 of excise (7.5 % is 37.575), and 5.30, 5.60
+	// and 4.50: 553.98.
+	if q.Base.Amount != 50100 || q.Taxes.Amount != 3758+1540 || q.Total.Amount != 55398 {
+		t.Errorf("full fare %d, taxes %d, total %d; want 50100, 5298 and 55398", q.Base.Amount, q.Taxes.Amount, q.Total.Amount)
 	}
 }
 

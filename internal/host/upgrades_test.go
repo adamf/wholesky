@@ -27,22 +27,27 @@ import (
 //
 // 6 passengers of the main cabin have checked in, in this order. Each
 // has a place among the travellers in the order of what an hour of room
-// is worth, and the mean worth is 35.00.
+// is worth, and the mean worth is 180.00.
 //
 //   - EARL booked 30 days out and had the offer before the day at
 //     160.00. EARL did not take it, so an hour is worth less than 128.00
 //     to EARL: at the place 0.99 among those travellers it is worth
-//     116.79, and the seat 145.99. No.
+//     126.14, and the seat 157.68. No.
 //   - LATE booked 1 day out, after the day of the offer, at the place
-//     0.98: an hour is worth 136.92 and the seat 171.15. Yes.
+//     0.98: an hour is worth 704.16 and the seat 880.21. Yes.
 //   - LATF booked 2 days out, which is the day of the offer, and had
 //     the offer. At the place 0.99 among the travellers who did not take
-//     it the seat is worth 145.99, as to EARL. No.
-//   - LATG booked on the day at the place 0.99: 161.18 and 201.47. Yes.
+//     it the seat is worth 157.68, as to EARL. No.
+//   - LATG booked on the day at the place 0.99: 828.93 and 1,036.16.
+//     Yes.
 //   - BASC booked 1 day out at the place 0.99, in the basic brand, which
 //     has no offer. No.
-//   - GOLD is a Gold member who booked 30 days out at the place 0.5.
-//     The seat is not worth its price to GOLD.
+//   - GOLD is a Gold member who booked 30 days out at the place 0.5
+//     among the travellers who did not take the offer: an hour is worth
+//     52.85 and the seat 66.07. No.
+//
+// The figures are for a mean worth of 180.00 an hour. Until 27 December
+// 2026 the mean was 35.00, and the same passengers bought.
 //
 // The carrier sells 2 seats for 320.00, and GOLD then has the last free
 // seat of business for standing.
@@ -59,8 +64,8 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 	// UNKN has a record whose day of booking the carrier does not know,
 	// and checks in last. Such a passenger counts as one who had the
 	// offer before the day: at the place 0.99 among the travellers who
-	// did not take it, the seat is worth 145.99, and UNKN does not buy
-	// it at 160.00. Among each of the travellers it is worth 201.47.
+	// did not take it, the seat is worth 157.68, and UNKN does not buy
+	// it at 160.00. Among each of the travellers it is worth 1,036.16.
 	places := map[string]float64{"EARL": 0.99, "LATE": 0.98, "LATF": 0.99, "LATG": 0.99, "BASC": 0.99, "GOLD": 0.5, "FRNT": 0.5, "UNKN": 0.99}
 	run := func(offer rm.Upgrades, expected float64) (*Tenant, map[string]string) {
 		st := dcs.NewStation("UA")
@@ -155,7 +160,7 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 	tn, how = run(rm.Upgrades{Price: 0.5, Days: 2, CheckIn: 0.5, Keep: 3, First: rm.PaidFirst}, 0)
 	check("3 seats kept", tn, how, 0, 0, 1, map[string]string{"LATE": "Y/", "LATG": "Y/", "GOLD": "C/standing"})
 	// At 0.3 of the difference the seat is 96.00 at check-in. It is worth
-	// that to EARL (145.99), to LATE and to LATF (145.99). They have the
+	// that to EARL (157.68), to LATE and to LATF (157.68). They have the
 	// 3 free seats in the order of check-in, and the member has none.
 	tn, how = run(rm.Upgrades{Price: 0.5, Days: 2, CheckIn: 0.3, First: rm.PaidFirst}, 0)
 	check("0.3 at check-in", tn, how, 3, 28800, 0, map[string]string{"EARL": "C/paid", "LATE": "C/paid", "LATF": "C/paid", "LATG": "Y/", "GOLD": "Y/"})
@@ -172,8 +177,10 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 	check("no offer at check-in", tn, how, 0, 0, 1, map[string]string{"LATE": "Y/", "GOLD": "C/standing"})
 	// No offer before the day, and 160.00 at check-in: nobody had an
 	// offer, so the place of EARL and of LATF is among each of the
-	// travellers: 161.18 an hour and 201.47 for the seat. EARL, LATE and
+	// travellers: 828.93 an hour and 1,036.16 for the seat. EARL, LATE and
 	// LATF have the 3 seats in the order of check-in, and LATG has none.
+	// GOLD is at the place 0.5 among each of the travellers: 124.77 an
+	// hour and 155.96 for the seat, which is under 160.00.
 	tn, how = run(rm.Upgrades{CheckIn: 0.5, First: rm.PaidFirst}, 0)
 	check("no offer before the day", tn, how, 3, 48000, 0, map[string]string{"EARL": "C/paid", "LATE": "C/paid", "LATF": "C/paid", "LATG": "Y/", "GOLD": "Y/"})
 }
@@ -195,16 +202,18 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 // main cabin when check-in closes.
 //
 //   - Each of the 2 is at the place 0.99 among each of the travellers:
-//     161.18 an hour, multiplied by 2.5 hours and by 2.5, is 1,007.38
+//     828.93 an hour, multiplied by 2.5 hours and by 2.5, is 5,180.82
 //     for the seat. WONE buys it for 500.00.
 //   - WTWO does not sit in premium economy. The offer of business is to
 //     the passengers who sit in the cabin behind it, so WTWO has no
 //     offer: at the price of premium economy to business, WTWO would
 //     leave a main cabin seat for 500.00 that 1,000.00 does not buy.
-//   - MAIN is in the main cabin at the place 0.99. Premium economy has
-//     its seat free again after WONE moved, and a seat there adds 0.5:
-//     161.18 multiplied by 2.5 and by 0.5 is 201.47. The seat is 0.5 of
-//     1,000.00 less 200.00, which is 400.00. MAIN does not buy it.
+//   - MAIN is in the main cabin at the place 0.99. A seat in premium
+//     economy adds 0.5: 828.93 multiplied by 2.5 and by 0.5 is 1,036.16,
+//     and the seat is 0.5 of 1,000.00 less 200.00, which is 400.00. MAIN
+//     would buy it. Premium economy had no free seat when check-in
+//     closed, and a cabin sells the seats that were free then: the seat
+//     that WONE left is not in the offer, and MAIN stays.
 func TestTheSeatsSoldAtCheckInOnThreeCabins(t *testing.T) {
 	ctx := context.Background()
 	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
@@ -281,6 +290,107 @@ func TestTheSeatsSoldAtCheckInOnThreeCabins(t *testing.T) {
 		t.Errorf("%d seats sold, %d in the extras for %d cents; want 1 for 50000", tn.UpgradesSold(), units[extras.Upgrade], money[extras.Upgrade])
 	}
 	for who, where := range map[string]string{"WONE": "C/paid", "WTWO": "Y/oversold", "MAIN": "Y/"} {
+		if how[who] != where {
+			t.Errorf("%s is in %q (the cabin and the cause of the move), want %q", who, how[who], where)
+		}
+	}
+}
+
+// A passenger whom the airport moved up for want of a seat has no offer
+// of the next cabin. The 787-9 of the test above has 2 seats in each of
+// its 3 cabins here, and 3 passengers are booked in the main cabin. The
+// carrier moves a passenger up for want of a seat: YTRE checks in last
+// and sits in premium economy.
+//
+// The offer of business is to the passengers who booked premium economy
+// and sit in it. Its price is 0.5 of the difference between the lowest
+// fares of those 2 cabins, 500.00. YTRE paid a fare of the main cabin,
+// and that price is not YTRE's: at the place 0.99 the seat in business
+// is worth 5,180.82 to YTRE, who would take it for 500.00 where the
+// difference from the main cabin's lowest fare is 1,800.00. So no seat is
+// sold. The 2 passengers who sit in the main cabin are at the place 0.5:
+// an hour is worth 124.77, and the free seat of premium economy 155.96.
+// It costs 400.00, and they do not buy it.
+func TestAPassengerMovedUpForWantOfASeatHasNoOfferOfTheNextCabin(t *testing.T) {
+	ctx := context.Background()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	f := world.Flight{Carrier: "UA", Number: "0901", From: "XAA", To: "XBB", DepMin: 600, ArrMin: 750, BlockMin: 150, Equipment: "789"}
+	key := flightKey(f, day)
+	usd := func(c int64) fare.Money { return fare.Money{Amount: c, Currency: "USD"} }
+	mk := func(class string, cents int64) fare.Fare {
+		return fare.Fare{Carrier: "UA", Origin: "XAA", Destination: "XBB", Class: class, Basis: class + "OW", OneWay: usd(cents), Directional: true}
+	}
+	filed := &fare.Filing{Filed: []fare.Fare{mk("J", 300000), mk("D", 200000), mk("W", 100000), mk("Y", 72000), mk("V", 20000)}}
+	st := dcs.NewStation("UA")
+	st.Fleet = &dcs.FleetData{DefaultType: "789", Types: map[string]*dcs.AircraftType{"789": {
+		Code: "789", DOW: 1000, MZFW: 5000, MTOW: 6000, MLW: 5500, RefArm: 5, C: 100, K: 50, LEMAC: 4, MAC: 2, FwdMAC: 10, AftMAC: 90, FuelArm: 5,
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{
+			{Compartment: "C", FromRow: 1, ToRow: 1, Letters: "AC"},
+			{Compartment: "W", FromRow: 2, ToRow: 2, Letters: "AC"},
+			{Compartment: "Y", FromRow: 3, ToRow: 3, Letters: "AC"},
+		}},
+		Compartments: []dcs.Compartment{{Name: "1", Max: 500, Arm: 4}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 3, Arm: 5}},
+	}}}
+	st.Equipment = func(dcs.Key) (dcs.Equipment, bool) { return dcs.Equipment{Type: "789", Dest: "XBB"}, true }
+	tn := &Tenant{Carrier: world.Carrier{Designator: "UA"}, DCS: st, brands: brand.Default, tariff: filed,
+		legBooked: map[string]map[string]int{brandKey(f): {"YYY001": 0, "YYY002": 0, "YYY003": 0}},
+		upgradeDraw: func(p *dcs.Passenger) float64 {
+			if p.Surname == "YTRE" {
+				return 0.99
+			}
+			return 0.5
+		},
+		toCome: func(world.Flight, time.Time, string) float64 { return 0 },
+	}
+	tn.SetCabinPolicy(func() CabinPolicy {
+		return CabinPolicy{Up: true, Down: true, Upgrades: rm.Upgrades{CheckIn: 0.5, First: rm.PaidFirst}}
+	})
+	st.OtherCabins = tn.otherCabins
+	m, err := pnl.Parse(strings.Join([]string{
+		"PNL", "UA0901/26NOV XAA PART1", "-XBB003Y",
+		"1YONE/YANMR .L/YYY001",
+		"1YTWO/YULMS .L/YYY002",
+		"1YTRE/YVEMS .L/YYY003",
+		"ENDPNL",
+	}, "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.ApplyNameList(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	for _, loc := range []string{"YYY001", "YYY002", "YYY003"} {
+		if _, err := st.Accept(ctx, key, dcs.AcceptRequest{Locator: loc}); err != nil {
+			t.Fatalf("%s: %v", loc, err)
+		}
+	}
+	if _, _, err := st.CloseCheckIn(ctx, key); err != nil {
+		t.Fatal(err)
+	}
+	before, err := st.Flight(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range before.Passengers {
+		if p.Surname == "YTRE" && (p.Compartment != "W" || p.UpgradedFrom != "Y" || p.Booked() != "Y" || p.Moved != dcs.MoveOversold || p.Status != dcs.StatusAccepted) {
+			t.Fatalf("before the offer YTRE is %s in cabin %s, booked in %s, moved %q from %q: want accepted in W from Y for want of a seat", p.Status, p.Compartment, p.Booked(), p.Moved, p.UpgradedFrom)
+		}
+	}
+	tn.frontSeats(ctx, f, day, key)
+	fl, err := st.Flight(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	how := map[string]string{}
+	for _, p := range fl.Passengers {
+		how[p.Surname] = p.Compartment + "/" + string(p.Moved)
+	}
+	money, units := tn.Extras()
+	if tn.UpgradesSold() != 0 || units[extras.Upgrade] != 0 || money[extras.Upgrade] != 0 {
+		t.Errorf("%d seats sold, %d in the extras for %d cents; want none", tn.UpgradesSold(), units[extras.Upgrade], money[extras.Upgrade])
+	}
+	for who, where := range map[string]string{"YONE": "Y/", "YTWO": "Y/", "YTRE": "W/oversold"} {
 		if how[who] != where {
 			t.Errorf("%s is in %q (the cabin and the cause of the move), want %q", who, how[who], where)
 		}

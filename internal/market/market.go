@@ -198,7 +198,7 @@ type Mix struct {
 const (
 	// comfortMean is the mean of what 1 hour in a seat with the room of 1
 	// more main cabin seat is worth to a traveller, in cents.
-	comfortMean = 3500
+	comfortMean = 18000
 	// paidPremium and paidBusiness are the shares of the travellers on
 	// business whose employer pays for premium economy, and for business,
 	// on a long flight. paidFrom is the minutes of such a flight.

@@ -264,7 +264,7 @@ func TestASeatInFrontSoldBeforeTheDayOnAFlownDay(t *testing.T) {
 //   - The second traveller with the fare of class D less 1.00 as the
 //     most to pay shops in the main cabin: the price of business is over
 //     the most.
-//   - 2 days out class D needs 3 days, and the lowest fare of business
+//   - 2 days out class D needs 7 days, and the lowest fare of business
 //     is class C. The lowest fare of the main cabin is full fare. The
 //     traveller shops by the difference of those 2 fares.
 //   - Southwest is a low-cost carrier, and its A320 has 1 cabin: each

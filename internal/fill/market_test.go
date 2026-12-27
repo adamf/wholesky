@@ -13,6 +13,7 @@ import (
 	"github.com/adamf/jetway/pkg/pnr"
 
 	"github.com/adamf/wholesky/internal/brand"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/host"
@@ -225,6 +226,22 @@ func TestFillSellsTheReportsFares(t *testing.T) {
 	plan := got.plan
 	lf := float64(plan.Boarded) / float64(got.seats)
 	t.Logf("%d flights, %d seats, %d sold (%.3f), %d records", len(m.Flights), got.seats, got.sold, float64(got.sold)/float64(got.seats), got.records)
+	// Each cabin: its seats, the passengers booked in it at departure,
+	// its share of the fares, and its fare for a passenger and leg
+	// against the main cabin's.
+	mainFare := 0.0
+	if cs, ok := plan.Cabins[cabins.Main]; ok && cs.Booked > 0 {
+		mainFare = float64(cs.Fares) / float64(cs.Booked)
+	}
+	for _, c := range cabins.Order() {
+		cs, ok := plan.Cabins[c]
+		if !ok || cs.Seats == 0 {
+			continue
+		}
+		each := float64(cs.Fares) / float64(max(cs.Booked, 1))
+		t.Logf("  cabin %s: %d seats (%.4f of all), %d booked (%.3f of its seats), %.4f of the fares, $%.2f a passenger and leg (%.2f of the main cabin), no-shows %d, up %d, down %d, denied %d",
+			c, cs.Seats, float64(cs.Seats)/float64(got.seats), cs.Booked, float64(cs.Booked)/float64(cs.Seats), float64(cs.Fares)/float64(plan.Fares), each/100, each/math.Max(mainFare, 1), cs.NoShows, cs.Up, cs.Down, cs.Denied)
+	}
 	t.Logf("%d fly (%.3f of the seats), %d do not come (%.3f of the bookings), %d are denied boarding (%.2f in 10,000), %d seats spoil",
 		plan.Boarded, lf, plan.NoShows, float64(plan.NoShows)/float64(plan.Sold), plan.Denied, 1e4*float64(plan.Denied)/float64(plan.Boarded), plan.Spoiled)
 	if plan.Sold != got.sold {

@@ -75,6 +75,33 @@ import (
 // the main cabin has those travellers as looks with no sale. Fare
 // adjustment is still rising when the test ends: 0.6 percent in its last
 // 15 days, and the unconstrained reading 0.05 percent.
+//
+// On 27 December 2026 the world was calibrated with the cabins: the mean
+// worth of an hour of room went from 35.00 to 180.00, and the front cabin
+// is 2 times as full from the first day. The test holds what 3 seeds
+// (3, 11 and 29) gave at those constants, in millions a day for the main
+// cabin in the last 5 days:
+//
+//	seed  fixed   sales as demand     unconstrained       fare adjusted
+//	 3    20.89   23.43 to 22.80      25.31 to 25.71      24.79 to 25.49
+//	11    20.88   23.44 to 22.79      25.34 to 25.75      24.75 to 25.55
+//	29    20.90   23.48 to 22.83      25.41 to 25.78      24.87 to 25.53
+//
+// Read as demand, the main cabin's fares fall 2.7 to 2.8 percent, where
+// the unconstrained reading gains 1.4 to 1.6 percent and fare adjustment
+// 2.7 to 3.2. Sales read as demand end 11 percent under the
+// unconstrained reading and 9 percent over the fixed limits: in this
+// world the fixed limits are the poorest of the 4. Full fare goes from
+// 14 to 11 in 1,000 seats sold. The cabins in front are near their seats
+// from the start, so they do not gain a quarter as they did: under sales
+// read as demand they earn 7.16 against 6.74 and 6.69 under the 2 other
+// readings (seed 3), 4 to 7 percent more on each day. The carrier in all
+// earns 29.96 reading sales as demand, 32.45 unconstrained and 32.18
+// fare adjusted.
+//
+// Fare adjustment ends 0.8 to 0.9 percent under the unconstrained
+// reading on each of the 3 seeds, in the main cabin and in all. The
+// cause is not found (docs/known-defects.md).
 func TestAForecastThatReadsItsOwnSalesSpiralsDown(t *testing.T) {
 	if raceEnabled {
 		t.Skip("38 days of a carrier's booking windows, read three ways: CI runs it without the race detector")
@@ -159,20 +186,32 @@ func TestAForecastThatReadsItsOwnSalesSpiralsDown(t *testing.T) {
 	t.Logf("unconstrained: %.0f early, %.0f late (%+.1f%%); class K %.3f of seats", early(unconstrained), late(unconstrained), (late(unconstrained)/early(unconstrained)-1)*100, unconstrained.upper[days-1])
 	t.Logf("fare adjusted: %.0f early, %.0f late (%+.1f%%); class K %.3f of seats", early(adjusted), late(adjusted), (late(adjusted)/early(adjusted)-1)*100, adjusted.upper[days-1])
 
-	if late(sales) > 0.97*early(sales) {
-		t.Errorf("reading sales as demand, revenue went from %.0f to %.0f a day; it should have fallen by more than 3%%", early(sales), late(sales))
+	// Read as demand, the fares of the main cabin fall, and those of the
+	// 2 other readings rise. Until the calibration of 27 December 2026
+	// the fall was held at 3 percent or more, the loss of full fare at a
+	// quarter, and the 2 other readings were held not to fall. The 3
+	// seeds give a fall of 2.7 to 2.8 percent, a loss of a fifth of full
+	// fare, and gains of 1.4 to 1.6 and of 2.7 to 3.2 percent.
+	if late(sales) > 0.98*early(sales) {
+		t.Errorf("reading sales as demand, revenue went from %.0f to %.0f a day; it should have fallen by more than 2%%", early(sales), late(sales))
 	}
-	if sales.full[days-1] > 0.75*sales.full[rm.Warm+1] {
-		t.Errorf("reading sales as demand, full fare went from %.3f to %.3f of seats; it should have lost a quarter", sales.full[rm.Warm+1], sales.full[days-1])
+	if sales.full[days-1] > 0.90*sales.full[rm.Warm+1] {
+		t.Errorf("reading sales as demand, full fare went from %.3f to %.3f of seats; it should have lost a tenth", sales.full[rm.Warm+1], sales.full[days-1])
 	}
-	if late(sales) > 1.04*fixed {
-		t.Errorf("reading sales as demand, the carrier ends at %.0f a day; the fixed limits it began on earned %.0f", late(sales), fixed)
+	if late(unconstrained) < 1.01*early(unconstrained) {
+		t.Errorf("unconstrained, revenue went from %.0f to %.0f a day; it should have gained 1%%", early(unconstrained), late(unconstrained))
 	}
-	if late(unconstrained) < 0.99*early(unconstrained) {
-		t.Errorf("unconstrained, revenue went from %.0f to %.0f a day; it should hold", early(unconstrained), late(unconstrained))
+	if late(adjusted) < 1.02*early(adjusted) {
+		t.Errorf("fare adjusted, revenue went from %.0f to %.0f a day; it should have gained 2%%", early(adjusted), late(adjusted))
 	}
-	if late(adjusted) < early(adjusted) {
-		t.Errorf("fare adjusted, revenue went from %.0f to %.0f a day; it should hold", early(adjusted), late(adjusted))
+	// Sales read as demand end between the fixed limits and the
+	// unconstrained reading: 9 percent over the first and 11 percent
+	// under the second on the 3 seeds. Until the calibration of 27
+	// December 2026 the test held that they end within 4 percent of the
+	// fixed limits. The fixed limits earn less in this world than they
+	// did.
+	if late(sales) < fixed || late(sales) > 0.92*late(unconstrained) {
+		t.Errorf("reading sales as demand, the carrier ends at %.0f a day; the fixed limits earned %.0f and the unconstrained reading %.0f: want over the first and 8%% under the second", late(sales), fixed, late(unconstrained))
 	}
 	if late(adjusted) < 1.10*late(sales) || late(adjusted) < 1.10*fixed {
 		t.Errorf("fare adjusted earns %.0f a day against %.0f reading sales and %.0f on fixed limits", late(adjusted), late(sales), fixed)
@@ -185,12 +224,12 @@ func TestAForecastThatReadsItsOwnSalesSpiralsDown(t *testing.T) {
 	//
 	// THIS LIMIT IS PROVISIONAL. Until 26 December 2026 the test held
 	// that fare adjustment ends at 1.005 of the unconstrained reading or
-	// more. With a cabin in front it ends at 0.994 of it in the main
-	// cabin, and the carrier's fares in all cabins are also lower under
-	// fare adjustment, which is the default forecaster. The 2 lines
-	// below are in the place of the old limit until the 3 readings are
-	// measured on 3 seeds after the calibration at the new level of the
-	// fares. The limit is then what those figures hold.
+	// more. With a cabin in front it does not. After the calibration of
+	// 27 December 2026 it ends at 0.9917, 0.9923 and 0.9906 of it in the
+	// main cabin on the seeds 3, 11 and 29, and at 0.9916, 0.9922 and
+	// 0.9914 in all cabins. Fare adjustment is the default forecaster.
+	// The 2 lines below are what those figures hold. The owner decides
+	// the limit.
 	mid := func(r result) float64 { return mean(r.fares, 18, 23) }
 	if late(adjusted) < 0.99*late(unconstrained) {
 		t.Errorf("fare adjusted earns %.0f a day in the main cabin against %.0f unconstrained; it should be within 1%%", late(adjusted), late(unconstrained))
@@ -200,22 +239,33 @@ func TestAForecastThatReadsItsOwnSalesSpiralsDown(t *testing.T) {
 	}
 	// The cabins in front. Reading sales as demand, the main cabin fills
 	// with its cheapest class, and the travellers whom it turns away buy
-	// in front: the fares of the cabins in front rise by more than a
-	// quarter, and the fares of the carrier in all hold. Under the 2
-	// other readings the main cabin turns fewer away, and the cabins in
-	// front rise less.
+	// in front. The cabins in front then earn more than under the 2
+	// other readings, at the start and at the end: 4 to 7 percent more
+	// on the 3 seeds. The fares of the carrier in all fall 1.5 to 1.6
+	// percent. Until the calibration of 27 December 2026 the cabins in
+	// front were half as full, and the test held that they gain a
+	// quarter under sales read as demand and that they rise most there.
+	// They are now near their seats from the start: they gain 2 to 3
+	// percent, and 1 to 2 percent under the 2 other readings.
 	frontEarly := func(r result) float64 { return mean(r.front, rm.Warm+1, rm.Warm+6) }
 	frontLate := func(r result) float64 { return mean(r.front, days-5, days) }
 	t.Logf("the cabins in front: sales as demand %.0f to %.0f a day, unconstrained %.0f to %.0f, fare adjusted %.0f to %.0f",
 		frontEarly(sales), frontLate(sales), frontEarly(unconstrained), frontLate(unconstrained), frontEarly(adjusted), frontLate(adjusted))
-	if frontEarly(sales) <= 0 || frontLate(sales) < 1.25*frontEarly(sales) {
-		t.Errorf("reading sales as demand, the cabins in front went from %.0f to %.0f a day; they should have gained a quarter", frontEarly(sales), frontLate(sales))
+	for _, other := range []struct {
+		name string
+		r    result
+	}{{"unconstrained", unconstrained}, {"fare adjusted", adjusted}} {
+		if frontEarly(other.r) <= 0 || frontEarly(sales) < 1.03*frontEarly(other.r) || frontLate(sales) < 1.03*frontLate(other.r) {
+			t.Errorf("the cabins in front earn %.0f and then %.0f a day reading sales as demand, and %.0f and %.0f %s; reading sales they should earn 3%% more", frontEarly(sales), frontLate(sales), frontEarly(other.r), frontLate(other.r), other.name)
+		}
 	}
 	if all, was := late(sales)+frontLate(sales), early(sales)+frontEarly(sales); all < 0.98*was || all > 1.02*was {
 		t.Errorf("reading sales as demand, the carrier in all went from %.0f to %.0f a day; the cabins in front should hold it within 2%%", was, all)
 	}
-	if s, u, a := frontLate(sales)/frontEarly(sales), frontLate(unconstrained)/frontEarly(unconstrained), frontLate(adjusted)/frontEarly(adjusted); s < u+0.05 || s < a+0.05 {
-		t.Errorf("the cabins in front rise %+.0f%% reading sales, %+.0f%% unconstrained and %+.0f%% fare adjusted; reading sales should rise most", (s-1)*100, (u-1)*100, (a-1)*100)
+	// The carrier in all: sales read as demand end 7 to 8 percent under
+	// each of the 2 other readings.
+	if all, unc, adj := late(sales)+frontLate(sales), late(unconstrained)+frontLate(unconstrained), late(adjusted)+frontLate(adjusted); all > 0.95*unc || all > 0.95*adj {
+		t.Errorf("in all cabins the carrier earns %.0f a day reading sales as demand, %.0f unconstrained and %.0f fare adjusted; reading sales should be 5%% under each", all, unc, adj)
 	}
 	// Buy-down. K and L have the same rules and K costs more. Read class
 	// by class, K's demand is what it sold while L was closed.

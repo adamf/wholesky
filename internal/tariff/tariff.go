@@ -47,6 +47,8 @@ import (
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/refdata"
 	"github.com/adamf/wholesky/internal/world"
+
+	"strconv"
 )
 
 // The fit to the Consumer Airfare Report, 2025 Q2 to 2026 Q1: the average
@@ -73,7 +75,7 @@ const (
 // past its seats. It was 1.335 before any booking was cancelled. The
 // bookings at full fare are cancelled most, so the passengers who fly
 // pay less of the ladder.
-const mixRatio = 1.258
+const mixRatio = 1.21
 
 // MixRatio is the average fare travellers pay over the lowest regular
 // fare a network carrier files.
@@ -175,11 +177,37 @@ func (s step) level(longHaul bool) float64 {
 	return s.share
 }
 
+// shortAdvance and longAdvance are the days of advance purchase of the
+// discount class of the front cabin: on a market inside 1 region, and on
+// a market between 2 regions. The pages that were read give 7 days for a
+// carrier's lowest first class fare inside the United States, and 14 to
+// 28 days for the lowest business fares of long flights, with 21 days on
+// a carrier's own page. docs/business.md has the pages ("Fares by
+// cabin"). Until 27 December 2026 the class had 3 days on each market: a
+// traveller who booked in the last week found the seat in front under
+// full fare in the main cabin.
+const (
+	shortAdvance = 7
+	longAdvance  = 21
+)
+
+// filed is the fare basis and the rule of a class on a market. The
+// discount class of the front cabin has the advance purchase of the
+// market: shortAdvance inside 1 region and longAdvance between 2.
+func (s step) filed(longHaul bool) (string, fare.Rule) {
+	if s.class != discountFront || !longHaul {
+		return s.basis, s.rule
+	}
+	rule := s.rule
+	rule.AdvancePurchaseDays = longAdvance
+	return s.class + "A" + strconv.Itoa(longAdvance), rule
+}
+
 var ladder = []step{
 	{"F", "FOW", 2.50, fare.Rule{Refundable: true}, false, false},
 	{"J", "JOW", 1.67, fare.Rule{Refundable: true}, false, false},
 	{"C", "COW", 1.39, fare.Rule{Refundable: true}, false, false},
-	{"D", "DA3", 1.11, fare.Rule{AdvancePurchaseDays: 3, ChangeFee: usd(15000)}, false, false},
+	{"D", "DA7", 1.11, fare.Rule{AdvancePurchaseDays: shortAdvance, ChangeFee: usd(15000)}, false, false},
 	{"Y", "YOW", 1.00, fare.Rule{Refundable: true}, false, false},
 	{"B", "BA3", 2.80 / fullOverLowest, fare.Rule{AdvancePurchaseDays: 3, ChangeFee: usd(7500)}, false, false},
 	{"M", "MA3", 2.00 / fullOverLowest, fare.Rule{AdvancePurchaseDays: 3, ChangeFee: usd(7500)}, false, false},
@@ -825,8 +853,9 @@ func (t *Synthetic) fares(carrier, origin, destination string, branded bool) []f
 		}
 	}
 	for _, s := range ladder {
-		f := fare.Fare{Carrier: carrier, Origin: origin, Destination: destination, Class: s.class, Basis: s.basis,
-			OneWay: usd(int64(full*s.level(longHaul)) * 100), Rule: s.rule, Routing: routing, Directional: true}
+		basis, rule := s.filed(longHaul)
+		f := fare.Fare{Carrier: carrier, Origin: origin, Destination: destination, Class: s.class, Basis: basis,
+			OneWay: usd(int64(full*s.level(longHaul)) * 100), Rule: rule, Routing: routing, Directional: true}
 		f.Rule.Carriers = carriers
 		if !international {
 			// Within a country a connection is not a place to stay.
