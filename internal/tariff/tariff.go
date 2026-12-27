@@ -421,6 +421,12 @@ type Synthetic struct {
 	// Surcharge, when set, is a carrier's own fee on a segment, in cents:
 	// the fuel surcharge a network carrier adds to a long flight.
 	Surcharge func(carrier string, km int, international bool) int64
+	// Fuel, when set, is the fuel part of a carrier's fares for 1 flight of
+	// a length, in cents: what a fare carries of the change in the price
+	// of jet fuel from the months of the fares. Each fare of a market has
+	// the amount, and it is the same for each class. It is under 0 when
+	// fuel costs less than in those months.
+	Fuel func(carrier string, km int) int64
 	// WebOnly, when set, says a carrier keeps its lowest fares to its own
 	// channels: the content it withholds from the distribution systems.
 	WebOnly func(carrier string) bool
@@ -831,12 +837,23 @@ func (t *Synthetic) fares(carrier, origin, destination string, branded bool) []f
 	t.mu.RUnlock()
 	lowest := NetFare(km) * region * carrierFare(carrier) / mixRatio * level * t.EffectiveMultiplier(carrier, origin, destination)
 	full := lowest * fullOverLowest
+	// The fuel part is asked for with the tariff's lock free, as the
+	// surcharge is. withFuel is a fare of the ladder with its fuel part:
+	// the part is the same in each class of each cabin.
+	// The lowest fare of the ladder is not its last: the classes of
+	// premium economy are after those of the main cabin.
+	cheapest := ladder[0].level(longHaul)
+	for _, s := range ladder[1:] {
+		cheapest = min(cheapest, s.level(longHaul))
+	}
+	fuel := t.fuelIn(carrier, km, !nonstop, int64(full*cheapest)*100)
+	withFuel := func(share float64) int64 { return int64(full*share)*100 + fuel }
 	network := equipment.ModelOf(carrier) == equipment.Network
 	web := t.WebOnly != nil && t.WebOnly(carrier)
 	out := make([]fare.Fare, 0, len(ladder)+2)
 	// The fare of class V as it is filed below: a brand's step is a share
 	// of it.
-	low := int64(full*Share(brand.Lowest)) * 100
+	low := withFuel(Share(brand.Lowest))
 	// add files a fare: as it is, or as a fare of each brand that is
 	// filed on its class.
 	add := func(f fare.Fare) {
@@ -855,7 +872,7 @@ func (t *Synthetic) fares(carrier, origin, destination string, branded bool) []f
 	for _, s := range ladder {
 		basis, rule := s.filed(longHaul)
 		f := fare.Fare{Carrier: carrier, Origin: origin, Destination: destination, Class: s.class, Basis: basis,
-			OneWay: usd(int64(full*s.level(longHaul)) * 100), Rule: rule, Routing: routing, Directional: true}
+			OneWay: usd(withFuel(s.level(longHaul))), Rule: rule, Routing: routing, Directional: true}
 		f.Rule.Carriers = carriers
 		if !international {
 			// Within a country a connection is not a place to stay.
@@ -876,12 +893,29 @@ func (t *Synthetic) fares(carrier, origin, destination string, branded bool) []f
 			// sold to the account alone.
 			c := f
 			c.Basis = s.class + "CORP"
-			c.OneWay = usd(int64(full*s.share*(1-t.Corporate)) * 100)
+			c.OneWay = usd(int64(full*s.share*(1-t.Corporate))*100 + fuel)
 			c.Rule.Sale.Accounts = []string{CorporateAccount}
 			add(c)
 		}
 	}
 	return out
+}
+
+// fuelIn is the fuel part of each fare of a market, in cents (Fuel). A
+// fare over a connection is for 2 flights: it has the part of a flight of
+// the market's length, and the part of a flight of no length for the
+// second take-off. When fuel costs less than in the months of the fares
+// the part is under 0, and it takes no more than half of cheapest, the
+// lowest fare of the market's ladder.
+func (t *Synthetic) fuelIn(carrier string, km int, connection bool, cheapest int64) int64 {
+	if t.Fuel == nil {
+		return 0
+	}
+	fuel := t.Fuel(carrier, km)
+	if connection {
+		fuel += t.Fuel(carrier, 0)
+	}
+	return max(fuel, -(cheapest/200)*100)
 }
 
 // TaxesFor implements fare.Tariff: the shape of a US domestic ticket in
