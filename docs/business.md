@@ -140,6 +140,34 @@ each rate out again from the plan of that start. Inside a run a rate
 does not move. The `finance` tool shows what a carrier's rate was worked
 out from, as `staff_and_overheads` in the bridge.
 
+## The year of each cost line
+
+The fares are of the 4 quarters from April 2025 to March 2026. Each cost
+line has the year of its own source. The table gives each, and whether a
+page with a newer figure was read on 27 December 2026.
+
+| Line | What sets it | Year | A newer figure |
+| --- | --- | --- | --- |
+| Fuel | The Gulf Coast spot price of each trading day to 18 November 2026, then the fitted process. A station pays the average of 60 days, a differential and a charge into the aircraft | The day of the world | None is needed. United paid $2.44 a gallon in 2025, Delta $2.30, American $2.39 and Southwest $2.41 |
+| Crews | The rates of pay, the per diem and the hotels in `internal/workforce` | The world's own rates, with no year | None was read. The Airline Data Project has the cost of a cockpit for a block hour in 2019: $1,367 at a network carrier |
+| Maintenance | A rate for each block hour by type, scaled from IATA's commentary for 2024 ($1,522 a flight hour across the fleet). The work on a defect is charged beside it | 2024 | None was read |
+| Aircraft rent and value | Appraisers' figures in the trade press, by row | 2015 to 2026 | None was read |
+| Airport charges | The Jacobs review of airport charges at 50 airports, and a level by region elsewhere | 2024 | None was read |
+| Airspace | EUROCONTROL's formula and a unit rate | The rate has no year in the code | None was read |
+| Handling | An estimate by the size of the aircraft and the kind of carrier | An estimate, with no year | No handler publishes a tariff |
+| De-icing | $2,500, $5,000 or $10,000 for each de-icing, by the seats of the aircraft | See [noc.md](noc.md#de-icing) | None was read |
+| A sale through a distribution system | $2.30 a segment with a full-content agreement, from the record of United States v. Sabre | 2019 | None was read. A fee of 2019 is low for 2025 |
+| Card and payment | 2 % of the amount paid | 2025 | The figure is the newest |
+| What the law owes a passenger | The amounts of the regulations in force | 2026 | The figure is the newest |
+| Staff and overheads | Form 41 for 2019, brought to 2025 by the carriers' reports | 2025 | See the section above |
+
+The lines of 2019 and the lines with no year are the weak ones. The
+rate for staff and overheads takes up what they leave: it is the
+published total for a seat-mile less the lines above, so a line that is
+low leaves a higher rate, and the total stays at the published figure.
+The split between the lines is then not an airline's, and
+[the bridge](#the-bridge-to-an-airline) shows where.
+
 ## Airports
 
 `internal/airport` holds what an airport costs and what it constrains.
