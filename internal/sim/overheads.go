@@ -85,10 +85,11 @@ var sinceTable = map[equipment.Model]float64{
 //
 //	1  20 December 2026: the plan's crews, maintenance, airports,
 //	   airspace, handling, aircraft and selling. Form 41 for 2019.
-//	2  27 December 2026: the figures of 2025, and the events of a day:
-//	   the work on defects, de-icing, delays, passenger rights, denied
-//	   boarding, bags, diversions, ferry flights, the agents of a late or
-//	   cancelled flight and the seats on other carriers.
+//	2  27 December 2026: the figures of 2025, and the events of a day
+//	   for a network carrier and a hybrid carrier: the work on defects,
+//	   de-icing, delays, passenger rights, denied boarding, bags,
+//	   diversions, ferry flights, the agents of a late or cancelled
+//	   flight and the seats on other carriers.
 const overheadModels = 2
 
 // eventsPerESM is what the events of a day cost a carrier for an
@@ -96,12 +97,17 @@ const overheadModels = 2
 // price for them: a defect, a de-icing, a delay and what the law owes a
 // passenger come with the day. Form 41 has them in its total, and the
 // world charges them as lines of their own, so they come out of the
-// rate. The figures are the world's own: the mean of a week of the test
-// world of 12 carriers of the United States, from Monday 1 March 2027
-// (TestWhatAWeekOfMoneyIsOnAWorld, 27 December 2026).
+// rate. The figures are the world's own, and they are of 1 day: the
+// recorded day of American, Delta, United and Southwest in the measure
+// (TestWhatAWeekOfMoneyIsOnAWorld with WHOLESKY_MONEY=day, 27 December
+// 2026). The delays, what the law owes, the agents of a late flight, the
+// denied boardings and the work on defects cost 0.42 cents for an
+// equivalent seat-mile of the 3 network carriers, and 0.33 of Southwest.
+// No ultra-low-cost carrier was in that day, so that kind has no figure
+// and nothing is taken out for it. A week was not measured.
 var eventsPerESM = map[equipment.Model]float64{
-	equipment.Network:      0,
-	equipment.LowCost:      0,
+	equipment.Network:      0.42,
+	equipment.LowCost:      0.33,
 	equipment.UltraLowCost: 0,
 }
 

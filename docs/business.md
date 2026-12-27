@@ -92,7 +92,8 @@ carries them.
 | The haul of an equivalent seat-mile: 1,152 miles. A cost for a seat-mile at another haul is the figure times the square root of 1,152 over the haul | The same table | Published |
 | The same cost in 2025 over 2019: 1.262 for a network carrier, 1.293 for a hybrid carrier | The carriers' reports of the fourth quarter of 2019 and of 2025 | Published |
 | The same for an ultra-low-cost carrier: 1.270, the mean of the 4 carriers | No report of such a carrier was read | Estimate |
-| What the events of a day cost for an equivalent seat-mile | A week of the test world: see [the bridge to an airline](#the-bridge-to-an-airline) | The world's own |
+| What the events of a day cost for an equivalent seat-mile: 0.42 cents for a network carrier and 0.33 for a hybrid carrier | The recorded day of 4 carriers in the measure: see [the bridge to an airline](#the-bridge-to-an-airline) | The world's own, from 1 day |
+| The same for an ultra-low-cost carrier: nothing | No such carrier was in the measured day | Not measured |
 | A carrier whose aircraft have fewer than 100 seats on average is regional and has no such line | The table has no regional carriers | Estimate |
 
 **The year.** The Airline Data Project says "The last update of the ADP
@@ -130,7 +131,11 @@ owes a passenger come with the day, and the plan has no price for them.
 Form 41 has their cost in its total, and the scorecard charges each as
 a line of its own. Until 27 December 2026 the rate did not have them
 taken out, so a day paid for them 2 times. The rate now takes out what
-they cost on the days of a measured week.
+they cost on the recorded day of the measure: 0.42 cents for an
+equivalent seat-mile of a network carrier and 0.33 of a hybrid carrier.
+That is 1 day of 4 carriers, with no snow and with nobody recovering a
+cancelled flight. An ultra-low-cost carrier still pays for its events 2
+times, because the measured day had no such carrier.
 
 **The version.** A rate is of the models that it was worked out
 against. The models have a version number in `internal/sim/overheads.go`,
@@ -182,8 +187,8 @@ more by measuring, and this section has each with its size.
    [staff and overheads](#staff-and-overheads-that-the-world-does-not-model).
 3. **The rate for staff and overheads did not follow the models.** The
    same section has the events of a day and the version.
-4. **The day was a peak day.** [A week](#a-week-of-money) has quiet
-   days.
+4. **The day was a peak day.** A week has quiet days. The week was not
+   measured: see [the week that was not measured](#the-week-that-was-not-measured).
 5. **The fuel is of the world's day.** The fares are of April 2025 to
    March 2026, when the Gulf Coast spot price had a mean of $2.23 a
    gallon. A world that starts now has the price of its own date, after
@@ -216,12 +221,17 @@ and the table compares the steps in 1 measure.
 | The hosted day of 25 December 2026, at a load of 0.87 | 33.4 % | 34.9 % | 35.9 % | 42.2 % |
 | The measure with the base fares less the taxes | 13.8 % | 16.3 % | 16.9 % | 23.0 % |
 | And with the costs of 2025 | -1.5 % | 1.2 % | 1.8 % | 8.9 % |
-| An estimate with the fuel of the fare year | 6.8 % | 9.0 % | 9.5 % | 17.7 % |
+| And with the events of a day out of the rate | 0.7 % | 3.3 % | 4.0 % | 10.9 % |
+| An estimate of that row with the fuel of the fare year | 9.0 % | 11.1 % | 11.7 % | 19.7 % |
 | The carrier's report for 2025 | 8.0 % | 2.7 % | 9.2 % | 1.5 % |
 
-The step of the fares and the step of the costs are of 1 flown day:
-the second and the third row differ in the rate for staff and overheads
-alone. The estimate takes 35 % from the fuel line. That is the world's
+No row is the measure at the old fare level: that day was not flown,
+so the first row is the only figure from before the change, and it is
+of another measure and a higher load. The rows 2 to 4 are of 1 flown
+day and differ in the rate for staff and overheads alone. The day was
+flown with the rate of row 3, and the rows 2 and 4 are worked out from
+its scorecards and the basis of each rate. The estimate takes 35 % from
+the fuel line. That is the world's
 reference price of $2.05 on 26 November 2025 over its $3.33 on 26
 January 2027, with 30 cents a gallon added to each for the differential
 and the charge into the aircraft. The 30 cents are an estimate, and the
@@ -302,6 +312,24 @@ this work asked about, are 1.42 to 1.57 cents beside 1.47: they are 7 to
 theirs without Delta's refinery. Airports and airspace are on the
 reports for the network carriers. Selling is 12 to 20 % under, with a
 booking fee of 2019.
+
+### The week that was not measured
+
+The measure was to fly a week of the test world of the United States,
+Monday to Sunday from 1 March 2027, with the calendar. It did not end.
+On 27 December 2026 it flew a Monday, a Tuesday and a Wednesday of 4 of
+the 12 carriers, and the process ended during the Thursday. The measure
+writes its figures when the last day has flown, so no figure of the
+week exists. The margin of a week, and of a year from the week and the
+months of the Transportation Security Administration, is therefore not
+known.
+
+What is known about a quiet day is from before the change. The 12
+largest carriers of the compiled sky sold $969 million of fares for a
+Monday, $758 million for a Tuesday and $651 million for a Saturday
+([the calendar](#the-calendar)). A Tuesday and a Saturday have fewer
+flights, so their cost is lower too, and the margin of a week does not
+follow from the fares alone.
 
 ### What the bridge leaves out
 

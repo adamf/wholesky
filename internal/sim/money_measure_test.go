@@ -174,7 +174,11 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 
 // What a week of money is, and what a day of a world file is. It is a
 // measurement, and it is skipped when WHOLESKY_MONEY is not set. The
-// figures are in docs/business.md.
+// figures of the day are in docs/business.md. The week has no figures:
+// its run of 27 December 2026 ended on the fourth day. The rows are
+// written after the last day, so fly each day in a process of its own
+// with WHOLESKY_DAYS, on a machine with no other load. A day of 4 large
+// carriers took 40 minutes and 29 GB.
 //
 // WHOLESKY_MONEY=week boots the test world of 12 carriers of the United
 // States 7 times, 1 time for each day of the week from Monday 1 March
