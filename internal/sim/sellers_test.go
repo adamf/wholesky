@@ -39,7 +39,7 @@ func TestWhoSoldTheTicket(t *testing.T) {
 		t.Fatal("no sale was made on a carrier's own system, or none over a direct connection")
 	}
 	// The carriers' books: their own sales, held, priced, and theirs alone.
-	own, connected := 0, 0
+	own, connected, divided := 0, 0, 0
 	for code, tn := range s.Tenants {
 		recs, err := tn.Store.ListPNRs(ctx, 10000)
 		if err != nil {
@@ -50,11 +50,14 @@ func TestWhoSoldTheTicket(t *testing.T) {
 				continue
 			}
 			// A passenger who was divided from a party has a record of
-			// their own, and the gateway gives that record no price: the
-			// price stays on the party's record. It is an open fault
-			// (docs/known-defects.md), and the record is not held here.
-			if len(r.Locators) != 0 || (r.Pricing == nil && r.SplitFrom == "") {
+			// their own, with that passenger's share of the party's
+			// price (jetway, pnr.Divide). Until jetway v0.1.133 such a
+			// record had no price.
+			if len(r.Locators) != 0 || r.Pricing == nil || r.Pricing.Total <= 0 {
 				t.Errorf("%s's own sale %s: locators %v, priced %v", code, r.RecordLocator, r.Locators, r.Pricing != nil)
+			}
+			if r.SplitFrom != "" {
+				divided++
 			}
 			for _, sg := range r.Segments {
 				if sg.Type == pnr.SegmentAir && sg.Status != "HK" && sg.Status != "HL" && sg.Status != "XX" {
@@ -79,6 +82,7 @@ func TestWhoSoldTheTicket(t *testing.T) {
 	if own == 0 || connected == 0 {
 		t.Errorf("the carriers' books hold %d sales of their own and %d from connected agencies", own, connected)
 	}
+	t.Logf("%d of the carriers' own sales are of a passenger who was divided from a party", divided)
 	// The distribution system's book: every sale by a named agency, or the
 	// carrier's site where the carrier's own system could not take it.
 	recs, _ := s.GDSStore.ListPNRs(ctx, 10000)

@@ -775,6 +775,7 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 	moved, members := 0, 0
 	paid, inFront, boarding := 0, 0, 0 // the seats sold at check-in, and the passengers in front and in all
 	free, late, expected := 0, 0, 0.0  // the free seats in front, the passengers who booked after the offer, and the bookings that the forecast still expects
+	early := 0.0                       // the bookings that the forecast expects at 05:00
 	for n, f := range s.Flights[code] {
 		if n >= 60 {
 			break
@@ -795,6 +796,24 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 		for _, minutes := range []int{150, 120, 90, 60, 46} {
 			tn.CheckIn(ctx, f, day, minutes) //nolint:errcheck
 		}
+		// What the forecast of the cabins in front expects at 05:00.
+		s.clock.Sync(time.Now(), 5*60, 0)
+		if rev, ok := tn.Revenue(f, day); ok {
+			for _, c := range rev {
+				for _, cl := range c.Classes {
+					if c.Cabin != "Y" {
+						early += cl.ToCome
+					}
+				}
+			}
+		}
+		// The world's clock is at the close of check-in of the flight, 46
+		// minutes before its time. A cabin's forecast expects the share
+		// of the day's bookings that is still to come at the clock's
+		// time, so at the close it expects few. With the clock left at
+		// 05:00 the forecast of each cabin in front still expected most
+		// of its day, and the offer at check-in sold no seat.
+		s.clock.Sync(time.Now(), float64(max(f.DepMin-46, 0)), 0)
 		// What the cabins in front have for the offer at check-in: their
 		// free seats, the bookings that their forecast still expects,
 		// and the passengers who booked after the day of the offer.
@@ -850,6 +869,7 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 			}
 		}
 	}
+	s.clock.Sync(time.Now(), 5*60, 0)
 	if members == 0 {
 		t.Fatal("no passenger of 60 flights has a number of the carrier's programme at the airport")
 	}
@@ -857,7 +877,14 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 		t.Fatal("no member was moved into a higher cabin on 60 flights")
 	}
 	t.Logf("60 flights: %d passengers with a seat, %d of them in front; %d members were moved, and %d seats in front were sold at check-in", boarding, inFront, moved, paid)
-	t.Logf("before check-in closed the cabins in front had %d free seats, and their forecast still expected %.1f bookings; %d passengers booked after the day of the offer", free, expected, late)
+	t.Logf("before check-in closed the cabins in front had %d free seats, and their forecast still expected %.1f bookings, where it expected %.1f at 05:00; %d passengers booked after the day of the offer", free, expected, early, late)
+	// The seats that the offer at check-in holds back are the bookings
+	// that the forecast still expects in the time that is left. At the
+	// close of check-in that is under 1 booking for each flight, and
+	// under a quarter of what the forecast expected at 05:00.
+	if expected <= 0 || expected >= 60 || expected*4 > early {
+		t.Errorf("at the close of check-in the forecast of the cabins in front still expects %.1f bookings on 60 flights, and it expected %.1f at 05:00", expected, early)
+	}
 	// The seats sold at check-in are few against the seats given for
 	// standing. Of American's upgrades in 2019, 5.6 in 100 were paid for
 	// on the day of departure and 75 were complimentary

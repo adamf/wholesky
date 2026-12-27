@@ -1746,24 +1746,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   fails on its 2 limits until the pool of travellers, the level and the
   mean worth of room are set again. The level was being set again at
   that time.
-- **The offer at check-in keeps seats for bookings that cannot come.**
-  When check-in closes, a cabin in front sells its free seats less the
-  bookings that its forecast still expects on the day. That figure is
-  the forecast less the sales, and it does not fall as the departure
-  comes near. On the 60 flights of a test world of 26 December 2026 the
-  cabins in front had 431 free seats, and the forecast still expected
-  306 bookings. 56 of 4,534 passengers had booked after the day of the
-  offer. No seat was sold at check-in, and 78 members were moved. The
-  pages of American give about 1 seat sold on the day for 13 given
+- **The offer at check-in sells fewer seats than the published split.**
+  On the 60 flights of a test world of 26 December 2026 the cabins in
+  front had 431 free seats when check-in closed, and their forecast
+  still expected 45 bookings in the time that was left. No seat was
+  sold at check-in, and 78 members were moved. The pages of American
+  give about 1 seat sold on the day for 13 given
   ([business.md](business.md#upgrades)), which is 6 seats for this
-  world.
-- **A passenger who is divided from a party has a record with no
-  price.** The gateway makes a record for the passenger and puts no
-  price on it. The ticket of the passenger keeps its amounts. On the
-  tree of 24 December 2026, 400 travellers of the day made 237 sales on
-  the carriers' own systems. 15 of them were divided from a party, and
-  none of the 15 had a price. The test of who sold a ticket does not
-  hold a divided record to a price.
+  world. The cause is who can take the offer. A passenger who booked
+  before the day of the offer is taken to have seen it and to have
+  refused it, and does not take it at the same price. 56 of the 4,534
+  passengers booked after that day. A passenger with no e-mail address
+  and no mobile number in the record has no offer before the day in a
+  real carrier, and sees it first at check-in: that is not built.
 - **A main cabin ends 1 booking over its limit after its flights have a
   record.** A world of 1 carrier that sells 8 days before its day and
   then the day has main cabins that hold 1 booking more than the
