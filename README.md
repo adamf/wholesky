@@ -7,7 +7,7 @@ bookings need, crossing TCP sockets.
 
 I built it to find out what breaks when the systems are separate and talk
 only by message. Every time the world got bigger, it found bugs in Jetway.
-Each fix is in Jetway, and wholesky now pins Jetway v0.1.134.
+Each fix is in Jetway, and wholesky now pins Jetway v0.1.135.
 
 **The hosted demos are not running at present.** The machines were
 stopped in September 2026.
@@ -447,9 +447,12 @@ the structure of a fare filing and the engine that prices an itinerary
 against it: fare components, priceable units, rules by category, taxes
 by kind, and a fare calculation line. It contains no fares of its own,
 because ATPCO's fares are licensed. `internal/tariff` files a synthetic
-tariff with 14 booking classes per market. The level of the fares comes
-from the US Department of Transportation's Consumer Airfare Report.
-Every booking prices against this tariff as of its purchase date.
+tariff with 17 booking classes per market: 10 of the main cabin, 3 of
+premium economy, 3 of business and 1 of first. The level of the fares
+comes from the US Department of Transportation's Consumer Airfare
+Report. Each fare has a fuel part, which follows what the carrier pays
+for fuel. Every booking prices against this tariff as of its purchase
+date.
 
 The bar at the top of the globe shows what the aircraft in the air were
 sold for and what has been bought since boot. The ledger behind the bar
@@ -464,9 +467,11 @@ and the base fare $200.00
 A test fills a US world of 12 carriers and 12,237 flights. It holds the
 price that the travellers paid with the taxes, summed over the world,
 within 3 % of the report's line. It holds each of 5 bands of distance
-within a tenth. The result is 1.002. On that calibration day 1 traveller in 16
-pays full fare, and more than half fly in the 4 cheapest classes. About
-1 in 45 flies in the front cabin.
+within a tenth. The world was calibrated again with the cabins on 27
+December 2026, and the result is 0.995, with 0.837 of the seats full.
+On that calibration day 0.050 of the travellers pay full fare in the
+main cabin, and 0.537 are on the deep discounts. The front cabin has
+4.3 % of the seats and 8.9 % of the fares.
 [docs/business.md](docs/business.md#calibration) has the table of the
 test.
 
@@ -511,7 +516,9 @@ it and names the source of each number.
   its dispatch release. The fuel line of the scorecard is the fuel that
   each flight takes at its gate, at the price of that airport. A flight
   can carry the fuel of its aircraft's next leg from an airport where
-  fuel is cheaper, and the `tanker` lever sets that.
+  fuel is cheaper, and the `tanker` lever sets that. Each fare has a
+  fuel part: what the fare carries of the change in the cost of fuel
+  from the months of the fares. The `fuelfares` lever sets the share.
 - **Aircraft and airports.** Each tail has an age, an owner, a rent and
   a maintenance rate. Each flight pays airport charges, navigation
   charges and ground handling. A turnaround takes the time of its
@@ -545,6 +552,14 @@ it and names the source of each number.
   region and its kind published for 2025, where a report was read.
   [Status](#status) has what a recorded day, a week and a day of Europe
   earn beside the carriers' reports.
+- **Cabins.** An aircraft has up to 4 cabins: first, business, premium
+  economy and the main cabin. A traveller chooses a cabin by the room of
+  its seat, the hours of the flight and the price. Each cabin has its
+  own classes, record of bookings, forecast, limits and price of the
+  next seat. A carrier sells a seat in the next cabin in front for a
+  price, before the day and at check-in. It gives the seats that are
+  left to its members with standing. [Status](#status) has what is
+  built, the figures beside the published ones, and what is open.
 - **Brands, groups and loyalty.** A network carrier and a low-cost
   carrier sell the main cabin as 3 brands. Groups of 10 or more ask for
   seats at a price. Each carrier has a frequent flyer programme.
@@ -643,7 +658,7 @@ deadline, the simulator applies the default.
 
 A carrier has 11 departments. 9 of them send decisions to a seat that
 sets them to manual. Sales and treasury have levers only. A lever is an
-action that a seat takes at any moment, and the 38 levers are all kinds
+action that a seat takes at any moment, and the 41 levers are all kinds
 of `POST /carrier/<code>/act`.
 
 | Department | The simulator asks the seat | Levers |
@@ -651,7 +666,7 @@ of `POST /carrier/<code>/act`.
 | `ops`, operations control | Announce a delay, or hold it. Take the spare, substitute a smaller aircraft, or cancel. Recover legs that have no aircraft: by the desk's rule, a cancellation, a ferry or a swap. Ferry an aircraft that ends the day out of place, or leave it. Under a night rule, hold the flight, cancel it, or land at the nearest open airport. Leave on time, or wait for passengers off a late inbound flight. For an arrival that no gate is free for: wait, take a remote stand, or tow an aircraft off a gate. For a plan of the desk that solves the day, when it cancels more flights than the carrier's policy takes: take the plan, mend line by line, or leave the day. | `cancel`, `reinstate`, `retime`, `substitute`, `swap`, `ferry`, `reaccommodate`, `tell`, `noshow`, `deice`, `extrafuel`, `tanker`, `recovery`, `solve` |
 | `crew`, crew control | Cancel, or bring in a standby crew. Away from a crew base, cancel or position a reserve crew. | `reserves`, `standby`, `position` |
 | `slots`, flow management | Take a slot, or send a ready message (REA). Take a time in a program of the United States, exchange slots, or route the flight out. Fly a required reroute, or wait on the ground. | `ready`, `subs`, `moveup`, `reroute` |
-| `pricing`, pricing and revenue management | Answer a rival's fare move as the desk would, or hold the fares. Accept a group's quote, make a counter-offer, or refuse. | `fares`, `class`, `authorize`, `capacity`, `lift`, `strategy`, `plan`, `forecaster`, `brand`, `awards` |
+| `pricing`, pricing and revenue management | Answer a rival's fare move as the desk would, or hold the fares. Accept a group's quote, make a counter-offer, or refuse. | `fares`, `fuelfares`, `class`, `authorize`, `capacity`, `lift`, `strategy`, `plan`, `forecaster`, `brand`, `awards`, `upgrades`, `oversold` |
 | `ground`, ground and baggage | Rush the bags that were left behind, or hold them for tomorrow. | none |
 | `noc`, network operations centre | 3 hours before weather reaches the stations: absorb it, thin the schedule by 15 % or 30 %, or bring in standby crews. Each choice has its projected cost. | `noc` |
 | `labour`, labour relations | Accept a union's proposal, counter it, or refuse it. | `respond` |
@@ -739,7 +754,11 @@ Agents have the same controls. The JSON API is under `/carrier/<code>/…`.
 | A node of your own | `pack`, `claim`, `unclaim`, `register_node` |
 
 `wait` returns when a decision is open, so a model does not poll. `act`
-has each lever. `note` puts the model's reasons on the tape and in the
+has each lever. `economy` has the fuel part of the carrier's prices, and
+`fares` has that of each carrier. `rm` has each cabin of the carrier's
+flights and the offer of a seat in front. `flights` has the passengers
+of a flight who flew in another cabin than the booked one
+(`cabin_moves`). `note` puts the model's reasons on the tape and in the
 replay. `scripts/seat-model.sh -world URL -focus rm UA` seats a model in
 a carrier with 1 command, and `-focus` is `all`, `rm` or `ops`.
 `skyagent brief` prints the seat's brief, `skyagent config` the
@@ -1248,18 +1267,83 @@ links the list of it.
   0.56 % more of a day's fares on an ordinary day. A seat puts a plan of
   its own rules in force with the `plan` lever, and tries it first. A
   trial of United's 2,330 flights over 7 days takes about 13 seconds. In
-  the booking window a carrier's travellers are its own, a trip has 2
-  legs at most, and only the main cabin is overbooked.
+  the booking window a carrier's travellers are its own, and a trip has
+  2 legs at most, each in 1 cabin. Each cabin has its own record, its
+  own limits and its own network programme. With a cabin in front, the
+  default forecaster earns less than the reading class by class. The
+  item "Cabins" has the figures.
   [docs/revenue-management.md](docs/revenue-management.md#where-it-differs-from-an-airlines)
   lists each difference from an airline's system.
+- **Cabins.** An aircraft has up to 4 cabins: first (`F`), business
+  (`C`), premium economy (`W`) and the main cabin (`Y`). The layout is
+  by the aircraft type and the kind of carrier (jetway `pkg/cabin`). A
+  network carrier has 2 cabins on a narrow-body, 3 on a Boeing 787-9 and
+  4 on a Boeing 777-300ER. An ultra-low-cost carrier has 1 cabin on each
+  type. The ladder has 17 classes, and premium economy is a cabin with
+  its own seats, and not a brand. A traveller chooses a cabin by the
+  room of its seat, the hours of the flight and the price
+  ([docs/business.md](docs/business.md#who-chooses-which-cabin)).
+  - **Revenue management by cabin.** Each cabin has its own record of
+    bookings, its own forecast, its own limits and its own price of the
+    next seat. A carrier overbooks its main cabin. It overbooks a cabin
+    in front only when its `strategy` for that cabin says so, by that
+    cabin's own record of who came. With `overflow` a main cabin sells
+    on the seats that the records expect empty in front, in the last 7
+    days. No carrier does that by default.
+  - **A seat in front for a price.** A carrier offers a seat in the next
+    cabin in front 2 days before departure, and again when check-in
+    closes. The price is half of the difference between the lowest
+    fares of the 2 cabins, and that share is the world's own. The seats
+    that are left go to the members with standing, on an aircraft with
+    2 cabins. The `upgrades` lever sets the prices, the day, the seats
+    that the carrier keeps, and whether the passenger who pays is before
+    the member. The money is revenue of the extras, and is not in the
+    fares ([docs/business.md](docs/business.md#upgrades)).
+  - **An oversold cabin.** A passenger whose cabin has no seat sits in
+    the nearest cabin in front that has one. The passenger sits in a
+    cabin behind only when no cabin in front has a seat. A member is
+    before another
+    passenger, and a higher tier before a lower. A passenger who is
+    moved up pays nothing. A passenger who is moved down is owed a part
+    of the fare, under Article 10 of Regulation 261 or 14 CFR 250.6. The
+    scorecard has it as the cost line `downgrades`. The `oversold` lever
+    sets `up then down`, `up` or `stay`
+    ([docs/business.md](docs/business.md#an-oversold-cabin)).
+  - **The figures.** In the calibration world of 27 December 2026 the
+    front cabin is 0.671 full of passengers who bought its fares. They
+    pay 3.0 times what a passenger of the main cabin pays for the same
+    leg. A day of 4 carriers and 1,532 flights was flown with no offer
+    of a seat in front and with the default offer. With the offer, the
+    carriers sell 3,817 seats in front before the day and 347 at
+    check-in, for $715,518, and give 1,219 seats to members. 72 in 100
+    seats of business then hold a passenger who paid for the seat, and 6
+    hold a member. Delta's president gave 75 and 12 for its domestic
+    first class
+    ([docs/business.md](docs/business.md#what-the-cabins-carry)).
+  - **What is open.** With a cabin in front, fare adjustment earns 0.8
+    to 0.9 % less than the unconstrained reading after 38 days, on each
+    of 3 seeds. It is the default forecaster, it earned 0.9 % more
+    before the cabins, and the cause is not found. No forecast knows
+    that a traveller whom 1 cabin turns away buys in another. The front
+    cabin is 0.67 full of paying passengers where 0.75 is published. In
+    a trial of 2 days of the calibrated world, a carrier's main cabins
+    have fares 0.4 % higher with no overbooking. The offer of a seat
+    in front has 1 price, and each passenger sees it 1 time before the
+    day. First has 1 class. An upgrade by a bid, with miles or with a
+    certificate is not built, and an upgrade is of 1 flight. A network
+    carrier of Europe has no short-haul cabin with a curtain that moves.
+    23 of the 30 aircraft types that the growth tool leases have no
+    layout, and 1 cabin
+    ([docs/known-defects.md](docs/known-defects.md#open-selling),
+    [docs/business.md](docs/business.md#what-is-missing)).
 - **Brands.** A network carrier and a low-cost carrier sell the main
   cabin as the brands `BASIC`, `MAIN` and `FLEX`. An ultra-low-cost
   carrier has no ladder. In a test of 4 carriers and 1,532 flights, the
   day's revenue is $83.28 million with no brands and $88.62 million with
   the default ladders. The dollar figures of that test are of the fare
   level before 27 December 2026. So are those of the tests of the groups
-  and of the programmes. The front cabins have no brands, and a sale by
-  teletype carries none
+  and of the programmes. The default ladder has no brands in first,
+  business or premium economy, and a sale by teletype carries none
   ([docs/business.md](docs/business.md#what-the-brands-leave-out)).
 - **Groups.** A group of 10 or more asks a carrier for seats on a flight
   of the next day, at a price for each seat. The seat that holds pricing
@@ -1268,9 +1352,10 @@ links the list of it.
   for 1 flight and pays no deposit
   ([docs/business.md](docs/business.md#what-the-groups-leave-out)).
 - **Loyalty.** Each carrier has a frequent flyer programme. A member
-  earns miles and books an award seat when the carrier has one open. The
-  airport upgrades the members with standing, and the carrier's partners
-  buy miles. In the test of the 4 carriers the profit of the day is
+  earns miles and books an award seat when the carrier has one open. On
+  an aircraft with 2 cabins the airport gives the members with standing
+  the seats in front that the carrier did not sell. The carrier's
+  partners buy miles. In the test of the 4 carriers the profit of the day is
   $25.68 million with no programme and $30.23 million with programmes. A
   member has no balance of miles from one day to the next, and the world
   has no bank and no card
@@ -1341,7 +1426,8 @@ links the list of it.
   3 of them. The base fares had the taxes of the report's fare in them,
   which is about 10 points of margin. The cost table was of 2019, which
   is 14 to 15 points. The rate for staff and overheads paid 2 times for
-  the events of a day, which is 2 points. The recorded day was then
+  the events of a day, which is 2 points. The fuel is the fifth cause,
+  and it is part fixed by the fuel part of a fare. The recorded day was then
   measured at its own date, 26 November 2025, with the recorded price
   of fuel of $2.05 a gallon. United has 10.2 %, American 12.4 %, Delta
   13.2 % and Southwest 21.4 %, with the cabins 0.78 to 0.81 full. The
@@ -1373,7 +1459,8 @@ links the list of it.
   -16.5 % and -12.8 %. With the fuel of another seed, $3.93 to $4.08,
   they have -11.2 %, 2.2 %, -21.7 % and -17.8 %. So a week of January
   loses money at the fuel of 2027. The fares are of April 2025 to March
-  2026, and they do not follow the fuel. A Saturday of January has 26
+  2026, and these weeks were flown with no fuel part in a fare. The
+  next item has the week with it. A Saturday of January has 26
   to 30 points less margin than its week, and no carrier takes flights
   out of a quiet day. Southwest earns too much. Its report for 2025 has
   1.5 % for the year. The year is an estimate from the first 2 weeks. It
@@ -1381,6 +1468,34 @@ links the list of it.
   Southwest. The other 8 carriers of that world and the other months
   are not flown
   ([docs/business.md](docs/business.md#a-week-of-money)).
+- **The fuel part of a fare.** Until 27 December 2026 no fare followed
+  the price of fuel. A network carrier had a surcharge on long
+  international flights, and that surcharge is gone. Each fare of a
+  carrier now has a fuel part. A carrier compares what it pays for a
+  gallon with the $2.12 of the months of the fares. What it pays is the
+  mean over 60 days, less what its hedges pay it. The difference counts
+  in whole steps of 15 cents. The fuel part of a flight is the steps,
+  times 15 cents, times the gallons that the carrier burns for a
+  passenger over the distance. The carrier's share multiplies that
+  amount. Each class of the flight has the same
+  amount. At 9 steps a flight of 1,000 miles of the world's United has
+  $18. A carrier on autopilot carries all of the change. The lever
+  `fuelfares` sets the share from 1 to 200 per cent, or carries none. A
+  ticket that is sold keeps its price, and an award has no fuel part
+  ([docs/business.md](docs/business.md#the-fuel-part-of-a-fare)).
+  The week of 25 to 31 January 2027 was flown 2 times, with the lever
+  at off and with the autopilot's rule. The
+  carriers pay $3.47 to $3.49 a gallon over 60 days in that week. With
+  the fuel part United has -7.3 % where it had -7.9 %, and Southwest
+  has 10.2 % where it had 5.4 %. Spirit has -4.9 % where it had -16.5 %,
+  and Frontier -3.1 % where it had -12.8 %. A network carrier earns
+  almost nothing more from the fuel part. Its travellers buy lower
+  classes or do not fly, and United's revenue rises 0.6 %. The margins
+  of January 2026 do not come back, and no carrier takes seats out when
+  fuel costs more. A carrier has the new fare on each seat at once,
+  where an airline has sold a part of its seats before a rise. The
+  world files no fee YQ, and the amount is the same in each cabin
+  ([docs/business.md](docs/business.md#a-week-of-money-with-the-fuel-part)).
 - **Carriers outside the United States.** Until 27 December 2026 each
   carrier of the world had the cost table of the United States. The
   fares of Europe are 0.60 of the fare line. On a closed day of a
@@ -1397,7 +1512,10 @@ links the list of it.
   A measure flew 4 carriers of a European world on 26 January 2027,
   with a reference price of fuel of $3.33 a gallon. Each still loses
   money. Lufthansa has -16.1 %, Air France -14.6 %, easyJet -6.3 % and
-  Transavia France -27.1 %. In US cents for a seat-mile, the world's
+  Transavia France -27.1 %. That day was flown again with the fuel part
+  of a fare. They then have -23.6 %, -12.9 %, -0.2 % and -16.8 %. Lufthansa's
+  -16.1 % had the surcharge of before, which no traveller saw and which
+  is gone. In US cents for a seat-mile, the world's
   easyJet earns 13.46 and costs 14.34, where easyJet's report has 13.69
   and 13.03. The world's Lufthansa earns 21.28 and costs 24.80, on
   flights of 588 miles with no long flights. The 2 groups report 17.13
@@ -1433,7 +1551,7 @@ links the list of it.
   [docs/noc.md](docs/noc.md).
 
 Each of those came from the world growing and Jetway breaking somewhere
-new. Jetway is now at v0.1.134, and every fix carries a regression test
+new. Jetway is now at v0.1.135, and every fix carries a regression test
 that failed before it.
 
 The following are not yet done:
@@ -1456,6 +1574,8 @@ The following are not yet done:
   the day. Until then a carrier's desk solves the day only when a seat
   or a model asks.
 - Terminals at an airport, and a gate of 1 carrier for another.
+- A forecaster that reads 2 cabins together, a discount class of first,
+  and an upgrade by a bid or with miles.
 - The work and the cost of a heavy check, the mechanics and the store
   of a station, and an equipment list for each aircraft type.
 - Identity for seats: accounts, history across days, a season.
@@ -1504,6 +1624,9 @@ names its sources where it uses them.
 | US National Oceanic and Atmospheric Administration, GHCN-M version 4 | The mean temperature of each month from 1991 to 2020 at the station nearest to each of 2,475 airports, for the snow of a drawn weather system | [docs/noc.md](docs/noc.md#de-icing) |
 | The airport planning documents of Airbus, Boeing and Embraer | The task rates of a turnaround | [docs/business.md](docs/business.md#the-turnaround) |
 | Wikipedia's pages for the aircraft types | The cruise speed of the Airbus A320, the A321 and the ATR 72, and the fuel that the tanks of 5 types hold, for a dispatch release | [docs/noc.md](docs/noc.md#the-figures-of-an-aircraft) |
+| The fleet tables of the carriers' articles in Wikipedia | The seats of each cabin by aircraft type, for a network carrier, a low-cost carrier and an ultra-low-cost carrier | [docs/business.md](docs/business.md#the-layouts) |
+| Regulation (EC) No 261/2004, Article 10, and 14 CFR 250.6 | What a carrier owes a passenger who is moved to a cabin behind the booked one | [docs/business.md](docs/business.md#an-oversold-cabin) |
+| What United, Delta, Japan Airlines and Ryanair said of fuel and fares in 2026, and a notice of the US Department of Transportation of 2012 as a page quotes it | The form of the fuel part of a fare: the baseline, the step, the fuel of a passenger and the delay | [docs/business.md](docs/business.md#the-fuel-part-of-a-fare) |
 | aviationweather.gov | The terminal forecasts that a projection and `skyd -live-weather` read | [docs/noc.md](docs/noc.md#real-forecasts) |
 | [Natural Earth](https://www.naturalearthdata.com) | The coastlines of the globe at 1:110m, in the public domain | [internal/eye](internal/eye) |
 
