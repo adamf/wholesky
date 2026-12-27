@@ -10,6 +10,7 @@ import (
 
 	"github.com/adamf/jetway/pkg/inventory"
 	"github.com/adamf/jetway/pkg/pnr"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -50,6 +51,17 @@ type NetworkStatus struct {
 	Products int       `json:"products"`
 	Priced   int       `json:"priced"`
 	Took     string    `json:"took"`
+	// Front is the same 3 counts for the cabins in front of the main
+	// cabin, together. Each cabin has its own programme.
+	Front NetworkFront `json:"front"`
+}
+
+// NetworkFront is the programmes of the cabins in front of the main
+// cabin: the legs they had, their products, and the legs with a price.
+type NetworkFront struct {
+	Legs     int `json:"legs"`
+	Products int `json:"products"`
+	Priced   int `json:"priced"`
 }
 
 // Network is the state of the network programme.
@@ -96,6 +108,7 @@ func (t *Tenant) runNetwork(ctx context.Context, every time.Duration) {
 type pathStat struct {
 	legs []string
 	hub  string
+	cab  string // the cabin of the trip on both legs
 	n    int
 	fare float64
 }
@@ -113,7 +126,7 @@ func (t *Tenant) solveNetwork(ctx context.Context) error {
 	}
 	type legInfo struct {
 		f         world.Flight
-		seats     int
+		seats     map[string]int // by cabin
 		remaining float64
 	}
 	legs := map[string]legInfo{}
@@ -122,10 +135,10 @@ func (t *Tenant) solveNetwork(ctx context.Context) error {
 			continue
 		}
 		comps, ok := t.capacity(f.Carrier, f.Number, wire, f.From)
-		if !ok || comps["Y"] <= 0 {
+		if !ok || len(comps) == 0 {
 			continue
 		}
-		legs[legKey(f.Carrier, f.Number, f.From)] = legInfo{f: f, seats: comps["Y"], remaining: (float64(f.DepMin) - pos) / float64(f.DepMin)}
+		legs[legKey(f.Carrier, f.Number, f.From)] = legInfo{f: f, seats: comps, remaining: (float64(f.DepMin) - pos) / float64(f.DepMin)}
 	}
 	paths := map[string]*pathStat{}
 	var recs []*pnr.PNR
@@ -159,10 +172,17 @@ func (t *Tenant) solveNetwork(ctx context.Context) error {
 			if !ok {
 				continue
 			}
-			k := ka + ">" + kb
+			// A trip is of 1 cabin: the cabin that its class sells from
+			// on each of the 2 aircraft. A trip that sits in 2 cabins is
+			// in no cabin's programme, and each leg's own classes sell it.
+			cab := cabins.For(a.Class, legs[ka].seats)
+			if cab != cabins.For(b.Class, legs[kb].seats) || legs[ka].seats[cab] <= 0 {
+				continue
+			}
+			k := cab + "|" + ka + ">" + kb
 			p := paths[k]
 			if p == nil {
-				p = &pathStat{legs: []string{ka, kb}, hub: a.Off}
+				p = &pathStat{legs: []string{ka, kb}, hub: a.Off, cab: cab}
 				paths[k] = p
 			}
 			seats := max(a.Seats, 1)
@@ -180,10 +200,29 @@ func (t *Tenant) solveNetwork(ctx context.Context) error {
 		hubs = append(hubs, h)
 	}
 	sort.Strings(hubs)
+	// Each cabin has its own programme at each connecting point: the
+	// cabins of an aircraft share no seat, so the trips of business set
+	// the price of a seat in business and nothing in the main cabin.
+	type hubCabin struct{ hub, cab string }
+	var programmes []hubCabin
+	for _, h := range hubs {
+		for _, cab := range cabins.Order() {
+			programmes = append(programmes, hubCabin{h, cab})
+		}
+	}
 	bids := map[string]float64{}
 	status := NetworkStatus{Hubs: len(hubs)}
-	for _, h := range hubs {
-		hubPaths := byHub[h]
+	for _, pr := range programmes {
+		cab := pr.cab
+		var hubPaths []*pathStat
+		for _, p := range byHub[pr.hub] {
+			if p.cab == cab {
+				hubPaths = append(hubPaths, p)
+			}
+		}
+		if len(hubPaths) == 0 {
+			continue
+		}
 		sort.Slice(hubPaths, func(i, j int) bool {
 			if hubPaths[i].n != hubPaths[j].n {
 				return hubPaths[i].n > hubPaths[j].n
@@ -211,7 +250,8 @@ func (t *Tenant) solveNetwork(ctx context.Context) error {
 		var its []inventory.Itinerary
 		for l := range used {
 			li := legs[l]
-			sold := t.Inventory.SoldByClass(li.f.Carrier, li.f.Number, wire, li.f.From, "Y")
+			seats := li.seats[cab]
+			sold := t.Inventory.SoldByClass(li.f.Carrier, li.f.Number, wire, li.f.From, cab)
 			total := 0
 			for _, n := range sold {
 				total += n
@@ -221,15 +261,15 @@ func (t *Tenant) solveNetwork(ctx context.Context) error {
 			// Counted by its seats, a cabin that had sold them all had no
 			// room in the programme, which then priced it at the dearest
 			// fare on the leg while the carrier still wanted to sell it.
-			limit := li.seats
+			limit := seats
 			if t.Inventory.Authorized != nil {
-				limit = max(limit, t.Inventory.Authorized(li.f.Carrier, li.f.Number, wire, li.f.From, "Y", li.seats))
+				limit = max(limit, t.Inventory.Authorized(li.f.Carrier, li.f.Number, wire, li.f.From, cab, seats))
 			}
 			capacity[l] = float64(max(limit-total, 0))
 			full := tariff.FullFare(t.tariff, li.f.Carrier, li.f.From, li.f.To)
-			local := tariff.PickupPriced("Y", li.seats, sold, li.remaining, full)
+			local := tariff.PickupPriced(cab, seats, sold, li.remaining, full)
 			if t.learned != nil {
-				if base := t.learned(li.f.Carrier, li.f.Number, li.f.From, li.f.To, "Y"); base != nil {
+				if base := t.learned(li.f.Carrier, li.f.Number, li.f.From, li.f.To, cab); base != nil {
 					local = tariff.PickupFrom(base, sold, li.remaining, func(class string) float64 { return tariff.Share(class) * float64(full) })
 				}
 			}
@@ -254,16 +294,25 @@ func (t *Tenant) solveNetwork(ctx context.Context) error {
 		for l, v := range b {
 			// A leg through two connecting points takes the dearer valuation;
 			// a leg the programme reached is priced even when at nothing.
-			if old, ok := bids[l+"/Y"]; !ok || v > old {
-				bids[l+"/Y"] = v
+			if old, ok := bids[l+"/"+cab]; !ok || v > old {
+				bids[l+"/"+cab] = v
 			}
 		}
-		status.Legs += len(used)
-		status.Products += len(its)
+		if cab == cabins.Main {
+			status.Legs += len(used)
+			status.Products += len(its)
+		} else {
+			status.Front.Legs += len(used)
+			status.Front.Products += len(its)
+		}
 	}
-	for _, v := range bids {
-		if v > 0 {
+	for k, v := range bids {
+		switch {
+		case v <= 0:
+		case strings.HasSuffix(k, "/"+cabins.Main):
 			status.Priced++
+		default:
+			status.Front.Priced++
 		}
 	}
 	status.Solved = time.Now()

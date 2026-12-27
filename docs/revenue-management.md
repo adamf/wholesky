@@ -597,7 +597,9 @@ These are the parts that an analyst from an airline would find wrong.
   displaces nothing in the main cabin, and does nothing to the main
   cabin's price of a seat. The trips of a cabin in front are few, so
   its records are thin and its legs seldom have a price. On the day
-  that is flown, the programme of the day prices the main cabin alone.
+  that is flown, the programme of the day also has each cabin apart: a
+  trip is in the programme of the cabin that its class sells from on
+  both aircraft, and a trip that sits in 2 cabins is in none.
 - **A traveller who is turned away in 1 cabin buys in another.** The
   record of the cabin that turned the traveller away has the look and
   no sale, and the record of the other cabin has the sale. No forecast

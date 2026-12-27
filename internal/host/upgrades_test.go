@@ -181,6 +181,112 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 // A passenger who flew in another cabin than the booked one for want of
 // a seat is in the carrier's list of the day, and a passenger who bought
 // the seat or has it for standing is not.
+// The seats sold at check-in on an aircraft with 3 cabins. A 787-9 of
+// this test has 2 seats in business, 1 in premium economy and 8 in the
+// main cabin, and flies 2.5 hours. Business has the room of 4 main
+// cabin seats and premium economy of 1.5, so a seat in business adds 2.5
+// to a seat in premium economy.
+//
+// The lowest fares are 2,000.00 in business and 1,000.00 in premium
+// economy: a seat in business is 0.5 of the difference, 500.00, to a
+// passenger of premium economy. 2 passengers are booked in premium
+// economy and the carrier moves no passenger up for want of a seat.
+// WONE checks in first and has the seat. WTWO has none, and sits in the
+// main cabin when check-in closes.
+//
+//   - Each of the 2 is at the place 0.99 among each of the travellers:
+//     161.18 an hour, multiplied by 2.5 hours and by 2.5, is 1,007.38
+//     for the seat. WONE buys it for 500.00.
+//   - WTWO does not sit in premium economy. The offer of business is to
+//     the passengers who sit in the cabin behind it, so WTWO has no
+//     offer: at the price of premium economy to business, WTWO would
+//     leave a main cabin seat for 500.00 that 1,000.00 does not buy.
+//   - MAIN is in the main cabin at the place 0.99. Premium economy has
+//     its seat free again after WONE moved, and a seat there adds 0.5:
+//     161.18 multiplied by 2.5 and by 0.5 is 201.47. The seat is 0.5 of
+//     1,000.00 less 200.00, which is 400.00. MAIN does not buy it.
+func TestTheSeatsSoldAtCheckInOnThreeCabins(t *testing.T) {
+	ctx := context.Background()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	f := world.Flight{Carrier: "UA", Number: "0900", From: "XAA", To: "XBB", DepMin: 600, ArrMin: 750, BlockMin: 150, Equipment: "789"}
+	key := flightKey(f, day)
+	usd := func(c int64) fare.Money { return fare.Money{Amount: c, Currency: "USD"} }
+	mk := func(class string, cents int64) fare.Fare {
+		return fare.Fare{Carrier: "UA", Origin: "XAA", Destination: "XBB", Class: class, Basis: class + "OW", OneWay: usd(cents), Directional: true}
+	}
+	filed := &fare.Filing{Filed: []fare.Fare{mk("J", 300000), mk("D", 200000), mk("W", 100000), mk("Y", 72000), mk("V", 20000)}}
+	st := dcs.NewStation("UA")
+	st.Fleet = &dcs.FleetData{DefaultType: "789", Types: map[string]*dcs.AircraftType{"789": {
+		Code: "789", DOW: 1000, MZFW: 5000, MTOW: 6000, MLW: 5500, RefArm: 5, C: 100, K: 50, LEMAC: 4, MAC: 2, FwdMAC: 10, AftMAC: 90, FuelArm: 5,
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{
+			{Compartment: "C", FromRow: 1, ToRow: 1, Letters: "AC"},
+			{Compartment: "W", FromRow: 2, ToRow: 2, Letters: "A"},
+			{Compartment: "Y", FromRow: 3, ToRow: 6, Letters: "AC"},
+		}},
+		Compartments: []dcs.Compartment{{Name: "1", Max: 500, Arm: 4}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 6, Arm: 5}},
+	}}}
+	st.Equipment = func(dcs.Key) (dcs.Equipment, bool) { return dcs.Equipment{Type: "789", Dest: "XBB"}, true }
+	tn := &Tenant{Carrier: world.Carrier{Designator: "UA"}, DCS: st, brands: brand.Default, tariff: filed,
+		legBooked:   map[string]map[string]int{brandKey(f): {"WWW001": 0, "WWW002": 0, "YYY003": 0}},
+		upgradeDraw: func(*dcs.Passenger) float64 { return 0.99 },
+		toCome:      func(world.Flight, time.Time, string) float64 { return 0 },
+	}
+	tn.SetCabinPolicy(func() CabinPolicy {
+		return CabinPolicy{Up: false, Down: true, Upgrades: rm.Upgrades{CheckIn: 0.5, First: rm.PaidFirst}}
+	})
+	st.OtherCabins = tn.otherCabins
+	m, err := pnl.Parse(strings.Join([]string{
+		"PNL", "UA0900/26NOV XAA PART1", "-XBB002W",
+		"1WONE/WILMR .L/WWW001",
+		"1WTWO/WYNMS .L/WWW002",
+		"-XBB001Y",
+		"1MAIN/MAYMS .L/YYY003",
+		"ENDPNL",
+	}, "\n"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := st.ApplyNameList(ctx, m); err != nil {
+		t.Fatal(err)
+	}
+	for _, loc := range []string{"WWW001", "WWW002", "YYY003"} {
+		if _, err := st.Accept(ctx, key, dcs.AcceptRequest{Locator: loc}); err != nil {
+			t.Fatalf("%s: %v", loc, err)
+		}
+	}
+	if _, _, err := st.CloseCheckIn(ctx, key); err != nil {
+		t.Fatal(err)
+	}
+	before, err := st.Flight(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, p := range before.Passengers {
+		if p.Surname == "WTWO" && (p.Compartment != "Y" || p.DowngradedFrom != "W" || p.Booked() != "W" || p.Status != dcs.StatusAccepted) {
+			t.Fatalf("before the offer WTWO is %s in cabin %s, booked in %s, moved from %q: want accepted in Y from W", p.Status, p.Compartment, p.Booked(), p.DowngradedFrom)
+		}
+	}
+	tn.frontSeats(ctx, f, day, key)
+	fl, err := st.Flight(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	how := map[string]string{}
+	for _, p := range fl.Passengers {
+		how[p.Surname] = p.Compartment + "/" + string(p.Moved)
+	}
+	money, units := tn.Extras()
+	if tn.UpgradesSold() != 1 || units[extras.Upgrade] != 1 || money[extras.Upgrade] != 50000 {
+		t.Errorf("%d seats sold, %d in the extras for %d cents; want 1 for 50000", tn.UpgradesSold(), units[extras.Upgrade], money[extras.Upgrade])
+	}
+	for who, where := range map[string]string{"WONE": "C/paid", "WTWO": "Y/oversold", "MAIN": "Y/"} {
+		if how[who] != where {
+			t.Errorf("%s is in %q (the cabin and the cause of the move), want %q", who, how[who], where)
+		}
+	}
+}
+
 func TestThePassengersMovedForWantOfASeat(t *testing.T) {
 	leg := world.Flight{Carrier: "UA", Number: "0100", From: "XAA", To: "XBB"}
 	fl := &dcs.Flight{Passengers: []*dcs.Passenger{
