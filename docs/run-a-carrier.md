@@ -657,6 +657,12 @@ that leave after 08:00, each 2 hours before it leaves. The 24 flights
 have 5,599 passengers in the carriers' own books. Run it with
 `WHOLESKY_WORLD=world.json go test ./internal/sim -run TestWhatTheNoticesDoToADayOnAWorld -v`.
 
+The dollar figures of this section are of the fare level before 27
+December 2026, and were not measured again. The base fares were then
+about 14 % higher on a trip of 500 miles and 11 % higher at 2,500 miles
+([business.md](business.md#the-taxes-in-the-reports-fare)). The counts
+of passengers do not change with the level.
+
 | | `nobody` | `at once` | `with the flight` |
 | --- | --- | --- | --- |
 | Passengers told | 0 | 4,940 | 4,940 |

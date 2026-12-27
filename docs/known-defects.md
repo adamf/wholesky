@@ -1102,6 +1102,51 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   second test has the same flight with 110 seats sold: it leaves 1,471
   kg of bags, which is each bag of its passengers, and its loadsheet
   has no bag. Found and fixed on 27 December 2026.
+- **The base fares had the taxes of the report's fare in them.** The
+  Consumer Airfare Report is made from the Origin and Destination
+  Survey, whose fare is the price of a ticket with its taxes. The tariff
+  filed its base fares on the report's line and collected the taxes on
+  top. A traveller paid 1.143 of the line, and 1.254 of it on a trip
+  under 500 miles. The base fares are now the line less the taxes of a
+  nonstop trip, and the calibration test holds the price with the taxes
+  against the line in each of 5 bands of distance
+  ([business.md](business.md#the-taxes-in-the-reports-fare), 27 December
+  2026). With the lower fares the filled day of the test world is
+  another day, and 2 tests of `internal/sim` read it wrong. Both are
+  changed. The test of the revenue desk wanted the highest class at the
+  cabin's hold. Its flight now has 168 bookings in 162 seats, so its
+  hold on a class is 168 and its hold on the cabin 158. A class above a
+  held class shows no less than it, and the cabin's limit stops each
+  sale: the test now wants the larger of the 2, and no class open. The
+  test of the 6 cancelled flights cancelled the 6 fullest flights. The
+  fifth is now the flight back of the third, and the plan cancels it
+  when the third leaves its aircraft where it is. The test now passes
+  over a flight that the plan has cancelled.
+- **The rate for staff and overheads was of 2019.** The fares are of
+  2025 and 2026, and the table of Form 41 that sets the rate was of
+  2019. The table stops at 2020. Its figures are now brought to 2025 by
+  the carriers' own cost for a seat-mile without fuel: 1.262 times for a
+  network carrier and 1.293 for a hybrid carrier.
+- **A day paid 2 times for its events.** Form 41 has the work on
+  defects, de-icing, delays and what the law owes a passenger in its
+  total. The world charges each as a line of its own, and the rate for
+  staff and overheads did not have them taken out. The rate now takes
+  out what they cost a network carrier and a hybrid carrier on 1
+  measured day. An ultra-low-cost carrier is still open: see "Open:
+  money".
+- **A carrier's rate for staff and overheads was set 1 time for each
+  world.** A world whose state file had a rate kept it, also when the
+  models that the rate was worked out against had changed. A rate now
+  has the version of the models. A state file whose rates are of another
+  version gives none back, and each rate is worked out again from the
+  plan of that start. A rate does not move inside a run.
+- **The margin of a peak day was held against an airline's year.** The
+  docs gave the margins of the recorded day, which is the Wednesday
+  before Thanksgiving, beside an airline's margin for a year. The docs
+  now say that the day is a peak day, and the `finance` tool has a
+  bridge of each line to the airlines' reports
+  ([business.md](business.md#the-bridge-to-an-airline)). The margin of
+  a week is not measured: see "Open: money".
 
 ## Open: the day and its clock
 
@@ -1176,9 +1221,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   standings of a run are the mean of its days, which are different days
   of the week, and a comparison with the days before a run can be of
   other days. A recording has the minute of the day and no date.
-- **A carrier's rate for staff and overheads is set 1 time.** A world
-  whose state file has a rate from before 26 December 2026 keeps it. It
-  was worked out with each flight of the week as a flight of each day.
 - **A carrier's gates are counted from the lines of the day.** On a
   Tuesday and a Saturday a carrier has fewer lines, and can have a gate
   fewer than on the other days.
@@ -1658,6 +1700,48 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: money
 
+- **The margin of a week is not measured.** A recorded day is a peak
+  day, and a week has quiet days. `TestWhatAWeekOfMoneyIsOnAWorld` is
+  built to fly the 7 days, and its run of 27 December 2026 ended on the
+  fourth day with no figure. It writes its figures after the last day,
+  and it boots each day in 1 process: a run needs a process for each
+  day (`WHOLESKY_DAYS`) and a machine with no other load.
+- **The fuel is of the world's day, and the fares are of April 2025 to
+  March 2026.** The spot price had a mean of $2.23 a gallon in those 12
+  months. A world that starts now has $3.33. On the recorded day of the
+  measure the fuel line is 31 to 33 % over the network carriers' reports
+  for 2025, and it takes about 8 points from each margin. The fares do
+  not follow the fuel.
+- **An ultra-low-cost carrier pays for the events of its day 2 times.**
+  The rate for staff and overheads takes the events out for a network
+  carrier and a hybrid carrier, from 1 measured day of 4 carriers. No
+  ultra-low-cost carrier was measured. Its table for 2025 is also an
+  estimate: no report of such a carrier was read, and the bridge has no
+  published figure for it.
+- **A hybrid carrier earns 27 % more for a seat-mile than Southwest
+  reports.** The fare of a trip is on the report's line. A passenger of
+  the world flies about 1 flight, and a Southwest passenger's trip is
+  1,040 miles over flights of 780 miles.
+- **The maintenance line is 70 % over the reports' line.** The reports
+  have materials and outside repairs, and the world's rate has the
+  wages too, scaled from a figure for the fleets of the world. The part
+  that is a fault is not known. The rate for staff and overheads takes
+  up the difference, so the total is the published one.
+- **The aircraft line has interest.** An operating margin is before
+  interest, and the scorecard's margin is after the interest on the
+  aircraft that a carrier owns.
+- **A low-cost carrier pays 65 % of an airport's charge.** That share
+  is an estimate. Southwest's report has 1.21 cents for a seat-mile, and
+  the world's Southwest pays 0.94.
+- **The shortest trips pay 9 % over the report's line.** Trips of 1,000
+  to 1,499 miles pay 5 % under it. The calibration holds each band
+  within a tenth.
+- **Dollar figures of older measured days are of the old fare level.**
+  The days of the brands, the groups, the programme and the calendar in
+  business.md, and the day of the notices in run-a-carrier.md, were not
+  measured again after 27 December 2026. The measures of the brands,
+  the groups and the programme also have no line for staff and
+  overheads: they do not set the rate.
 - **A carrier that takes another carrier's passengers is not paid.**
   The carrier that cancels a flight is charged for the seats that
   another carrier gives its passengers. The scorecard of the carrier

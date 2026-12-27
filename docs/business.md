@@ -168,6 +168,155 @@ low leaves a higher rate, and the total stays at the published figure.
 The split between the lines is then not an airline's, and
 [the bridge](#the-bridge-to-an-airline) shows where.
 
+## The bridge to an airline
+
+On 25 December 2026 the recorded day ended with operating margins of
+33 to 42 %: United 33.4 %, American 34.9 %, Delta 35.9 % and Southwest
+42.2 %. The carriers' reports for 2025 have 8.0 %, 2.7 %, 9.2 % and
+1.5 %. The work of 27 December 2026 found 4 causes by reading and 1
+more by measuring, and this section has each with its size.
+
+1. **The fare level had the taxes in it.** See
+   [the taxes in the report's fare](#the-taxes-in-the-reports-fare).
+2. **The costs were of 2019.** See
+   [staff and overheads](#staff-and-overheads-that-the-world-does-not-model).
+3. **The rate for staff and overheads did not follow the models.** The
+   same section has the events of a day and the version.
+4. **The day was a peak day.** [A week](#a-week-of-money) has quiet
+   days.
+5. **The fuel is of the world's day.** The fares are of April 2025 to
+   March 2026, when the Gulf Coast spot price had a mean of $2.23 a
+   gallon. A world that starts now has the price of its own date, after
+   the rise of 2026: $3.33 on 26 January 2027 and $3.43 on 1 March 2027.
+   This cause is measured and not fixed.
+
+### The measure
+
+`TestWhatAWeekOfMoneyIsOnAWorld` boots a world, sells the booking
+windows of 9 days that nobody flies, sells and writes the day, and
+gives each flight its ground timetable from the name list to the door.
+The plan of the day stays as the world drew it, with its delays, its
+defects and its cancellations. No seat acts, nobody recovers a
+cancelled flight, and no traveller books on the day. The scorecards are
+read at the end of the day.
+
+The recorded day in this measure is `thanksgiving.json` with American,
+Delta, United and Southwest, 12,365 flights, sold to 0.85 as the hosted
+day is. The world's date is 26 January 2027, which is the default. The
+flights of the regional carriers have codes of their own in that file,
+and they are not in the measure. The cabins are 0.74 to 0.79 full at
+the door, where the hosted day had 0.87 with the travellers of the day.
+So the margins of the measure are lower than those of the hosted day,
+and the table compares the steps in 1 measure.
+
+### The recorded day, step by step
+
+| Step | United | American | Delta | Southwest |
+| --- | --- | --- | --- | --- |
+| The hosted day of 25 December 2026, at a load of 0.87 | 33.4 % | 34.9 % | 35.9 % | 42.2 % |
+| The measure with the base fares less the taxes | 13.8 % | 16.3 % | 16.9 % | 23.0 % |
+| And with the costs of 2025 | -1.5 % | 1.2 % | 1.8 % | 8.9 % |
+| An estimate with the fuel of the fare year | 6.8 % | 9.0 % | 9.5 % | 17.7 % |
+| The carrier's report for 2025 | 8.0 % | 2.7 % | 9.2 % | 1.5 % |
+
+The step of the fares and the step of the costs are of 1 flown day:
+the second and the third row differ in the rate for staff and overheads
+alone. The estimate takes 35 % from the fuel line. That is the world's
+reference price of $2.05 on 26 November 2025 over its $3.33 on 26
+January 2027, with 30 cents a gallon added to each for the differential
+and the charge into the aircraft. The 30 cents are an estimate, and the
+day was not flown at that price.
+
+### The lines of the recorded day
+
+The `finance` tool gives a carrier this table as `bridge`: each line in
+cents for a seat-mile, beside the figure of the airlines of its kind,
+with the year. The published figures are the carriers' reports of the
+fourth quarter of 2025, each line over the carrier's seat-miles: United,
+Delta and American as 1 sum for a network carrier, and Southwest for a
+hybrid carrier. No report of an ultra-low-cost carrier was read. A line
+that is more than a fifth off is a finding.
+
+| Line, in cents for a seat-mile | United | American | Delta | Published for 2025 | Southwest | Published for 2025 |
+| --- | --- | --- | --- | --- | --- | --- |
+| Fares and extras, less refunds and miles earned | 17.61 | 18.72 | 19.06 | 16.69 | 18.22 | 14.18 |
+| Partners and other | 1.42 | 1.57 | 1.57 | 1.47 | 1.52 | 1.31 |
+| Cargo | 0 | 0 | 0 | 0.38 | 0 | 0.09 |
+| Revenue | 19.04 | 20.30 | 20.63 | 18.54 | 19.75 | 15.59 |
+| Fuel | 4.50 | 4.54 | 4.56 | 3.44 | 4.96 | 2.91 |
+| Maintenance | 1.75 | 1.77 | 1.75 | 1.03 | 1.93 | 0.68 |
+| Aircraft | 1.46 | 1.39 | 1.33 | 1.00 | 1.34 | 0.87 |
+| Airports and airspace | 1.19 | 1.19 | 1.29 | 1.17 | 0.94 | 1.21 |
+| Selling | 0.57 | 0.61 | 0.63 | 0.71 | 0.56 | none |
+| Crews | 1.72 | 1.64 | 1.59 | none | 2.06 | none |
+| Ground handling | 0.89 | 0.98 | 1.02 | none | 0.79 | none |
+| Events of the day | 0.49 | 0.43 | 0.28 | none | 0.36 | none |
+| Staff and overheads | 6.76 | 7.52 | 7.80 | none | 4.99 | none |
+| The 4 lines above | 9.87 | 10.57 | 10.68 | 8.74 | 8.19 | 9.68 |
+| Cost | 19.33 | 20.05 | 20.24 | 17.24 | 17.92 | 15.35 |
+| Cost without fuel, beside the table at the carrier's haul | 14.84 beside 14.26 | 15.51 beside 15.07 | 15.67 beside 15.36 | | 12.96 beside 12.57 | |
+| Seats full at the door | 0.780 | 0.754 | 0.790 | 0.832 | 0.744 | 0.774 |
+
+The findings, each a line that is more than a fifth off:
+
+- **Fuel is 31 to 33 % over for the network carriers and 70 % over for
+  Southwest.** It is cause 5: the price of the world's day. The haul
+  adds to it: the carriers of the day fly 786 to 1,140 miles for a
+  flight, and United's seat-mile of the report is of 1,488 miles.
+  Explained, not fixed.
+- **Maintenance is 70 % over, and 183 % over for Southwest.** The
+  reports' line is materials and outside repairs, and the wages of an
+  airline's own mechanics are in its salaries. The world's rate is all
+  of the cost, scaled from IATA's figure for the fleets of the world,
+  which have wide-bodies. No page gave the wages of the mechanics, so
+  the part of the 70 % that is a fault is not known. The work on
+  defects is 0.04 to 0.06 cents of the line. Open.
+- **Aircraft are 33 to 54 % over.** The world's line has the interest
+  on the aircraft that a carrier owns. An airline's operating expenses
+  leave interest out: United paid $1,373 million of it in 2025, which is
+  0.42 cents for a seat-mile. The scorecard's margin is therefore after
+  a part of the interest, and an operating margin is before it.
+  Explained, not fixed.
+- **Southwest's revenue is 27 % over its report.** Its travellers pay
+  0.96 of the report's line in the calibration, and Southwest's own fare
+  of 2025, $190.41 for 1,040 miles, is 0.96 of the line with its taxes.
+  So the fare of a trip is right. The seat-mile earns more because a
+  passenger of the world flies about 1 flight: the haul of a Southwest
+  passenger is 1,040 miles and its flights are 780 miles. The recorded
+  day is also a peak day. Open.
+- **Southwest's airports are 22 % under.** A low-cost carrier pays 65 %
+  of the published charge in the world, which is an estimate. Open.
+- **The 4 lines of staff are 21 to 22 % over for American and Delta.**
+  The table sets the total at the carrier's haul of about 1,000 miles,
+  and the reports are of 1,488 miles for United. A short haul costs more
+  for a seat-mile. Explained.
+- **Cargo and the regional carriers** are lines of the reports that the
+  measure has none of.
+
+The lines that are within a fifth: the fares and extras of the network
+carriers are 6 to 14 % over the reports, on a peak day of domestic
+flights. American's domestic passenger revenue for a seat-mile was
+17.57 cents in 2025. The partners of the programme, which the brief of
+this work asked about, are 1.42 to 1.57 cents beside 1.47: they are 7 to
+8 % of revenue here, and the other revenue of the 3 reports is 7.9 % of
+theirs without Delta's refinery. Airports and airspace are on the
+reports for the network carriers. Selling is 12 to 20 % under, with a
+booking fee of 2019.
+
+### What the bridge leaves out
+
+- **Interest and tax.** An operating margin is before both. United's
+  income before tax was 7.3 % of its revenue in 2025, beside an
+  operating margin of 8.0 %.
+- **Cargo.** The world carries none. It is 2 % of the revenue of the 3
+  network carriers.
+- **Long international flights.** The recorded day has the flights of
+  the United States. The reports are of all the flights of each
+  carrier.
+- **The regional carriers.** The recorded day's file has their flights
+  under their own codes. In a compiled world a carrier pays for them on
+  the line `regional capacity purchase`.
+
 ## Airports
 
 `internal/airport` holds what an airport costs and what it constrains.
