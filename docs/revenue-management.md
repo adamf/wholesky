@@ -411,8 +411,8 @@ that the fare's rules and the days set.
 
 | The fare | Classes | Probability on a day | The fare of a cancelled booking |
 | --- | --- | --- | --- |
-| Can be refunded | F, J, C, Y | 1.7 % | The carrier gives it back |
-| Has a change fee | D, B, M, H, Q, K, L, V, S | 0.075 % | The carrier keeps it |
+| Can be refunded | F, J, C, W, Y | 1.7 % | The carrier gives it back |
+| Has a change fee | D, E, T, B, M, H, Q, K, L, V, S | 0.075 % | The carrier keeps it |
 | Cannot be changed | N | 0.0375 % | The carrier keeps it |
 
 The probability is of each day on which the booking is held. It is

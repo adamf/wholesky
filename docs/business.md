@@ -358,6 +358,10 @@ its reports, and its cost without fuel within 2 % of the table.
 
 ### A week of money
 
+The weeks of this section were flown on 27 December 2026, before the
+cabins. With the cabins an aircraft has 8.8 % fewer seats and the fares
+were calibrated again, so each figure here is of the world before.
+
 A recorded day is the busiest day of a year. A week has quiet days, so
 the measure flies a week, Monday to Sunday, and each day has the flights
 of its day of the week and the travellers of its date
@@ -600,6 +604,8 @@ the fault, and it is fixed. Each other line is true by a published
 figure, or is an estimate that no page gave a better figure for.
 
 ### A week of money with the fuel part
+
+The weeks and the day of this section were flown before the cabins too.
 
 On 27 December 2026 each fare got a
 [fuel part](#the-fuel-part-of-a-fare). The measure of
