@@ -198,7 +198,7 @@ gives each flight its ground timetable from the name list to the door.
 The plan of the day stays as the world drew it, with its delays, its
 defects and its cancellations. No seat acts, nobody recovers a
 cancelled flight, and no traveller books on the day. The scorecards are
-read at the end of the day.
+read when each flight of the day has landed.
 
 The recorded day in this measure is `thanksgiving.json` with American,
 Delta, United and Southwest, 12,365 flights, sold to 0.85 as the hosted
