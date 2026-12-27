@@ -1082,9 +1082,9 @@ links the list of it.
   seat or the desk ferries or swaps one. Each aircraft flies 4 days
   between 2 routine checks, and a check needs 6 hours on the ground at a
   maintenance station. The sky that is compiled with the cabins has
-  31,552 aircraft in its lines and 1,209 out of them. Before the cabins
-  it kept 1,210 out: 429 spares, and 781 in a heavy check on a day. A
-  heavy check is a count of days, with no work and no cost.
+  31,552 aircraft in its lines and 1,209 out of them: 429 spares, and 780
+  in a heavy check on a day. A heavy check is a count of days, with no
+  work and no cost.
   [docs/noc.md](docs/noc.md#the-checks) lists the parts of maintenance
   that are not in the plan.
 - **Deferred defects.** An aircraft finds defects in service: 1 aircraft
@@ -1187,7 +1187,7 @@ links the list of it.
   $2,500, $5,000 or $10,000 by the size of the aircraft, on the line
   `de-icing` of the scorecard. 5 days were flown for 22 January 2027
   with each mechanism of the plan. 1,214 to 1,348 departures a day are
-  de-iced at 31 airports, for $6.21 million to $6.84 million a day
+  de-iced at 31 airports, for $6.21 million to $6.85 million a day
   ([docs/noc.md](docs/noc.md#5-days-with-snow)). With the `deice` lever
   a carrier holds a departure
   at its gate before a de-icing. The world has no frost on a clear
