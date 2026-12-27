@@ -95,6 +95,22 @@ func TestTheDayOfACarrierForTheSolverAndItsPlanCarriedOut(t *testing.T) {
 	if a := p.Of(back); !a.Cancelled || len(changed) != 4 {
 		t.Errorf("UA22 after the plan: %+v, and %d legs changed: want it cancelled, and 4", a, len(changed))
 	}
+	// A leg that the plan has cancelled for its crew has no crew in the
+	// problem: the solver has no reserve to give it.
+	timed := BuildWith(m, testDay, onTime, Options{Calm: true})
+	timed.Update(back, func(pf *Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "crew: over the limits", "A" })
+	for _, fl := range timed.Problem(m, "UA", 5*60, opt).Flights {
+		if fl.ID == Key(back) && fl.Crew != "" || fl.ID == Key(out) && fl.Crew != "N2/1" {
+			t.Errorf("%s has the crew %q in the problem", fl.ID, fl.Crew)
+		}
+	}
+	// An aircraft of another type takes no leg.
+	wide := threeLines()
+	wide.Flights = append(wide.Flights, world.Flight{Carrier: "UA", Number: "0041", From: "ORD", To: "BOS", DepMin: 15 * 60, ArrMin: 17 * 60, Tail: "N4", Equipment: "789", Seats: 250})
+	w := BuildWith(wide, testDay, onTime, Options{Calm: true})
+	if done, _ := w.CarryOut(wide, "UA", &recovery.Plan{Flights: []recovery.FlightPlan{{ID: Key(one), Aircraft: "N4"}}}, 5*60, opt); done.Refused != 1 || done.Swapped != 0 || w.Aircraft(one) != "N1" {
+		t.Errorf("the desk gave UA1 to a 789: %+v, and UA1 has %s", done, w.Aircraft(one))
+	}
 	// The day as the plan of the day then has it, in the solver's
 	// numbers.
 	opt.AsFlown = true

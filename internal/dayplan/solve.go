@@ -79,8 +79,9 @@ type SolveOptions struct {
 // The crews are the duties of the plan, and each keeps its flights: the
 // desk has no lever that gives a leg to another crew. A crew is where its
 // duty has brought it, so a leg whose crew did not come does not fly in
-// the solver's day. The solver has no limit of a duty and no reserve:
-// the plan of the day works those when the plan is carried out.
+// the solver's day. A leg that the plan has cancelled for its crew has no
+// crew. The solver has no limit of a duty and no reserve: the plan of the
+// day works those when the plan is carried out.
 func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOptions) recovery.Problem {
 	if p == nil {
 		return recovery.Problem{}
@@ -167,7 +168,16 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 				duties[crew] = append(duties[crew], dutyLeg{at: f.DepMin, from: f.From, to: f.To})
 				continue
 			}
-			duties[crew] = append(duties[crew], dutyLeg{at: f.DepMin, from: f.From, to: f.To, in: true})
+			// A leg that the plan has cancelled for its crew has no crew in
+			// the problem: the roster found none, and the solver has no
+			// reserve. The crew desk can still give it one (a reserve that
+			// rides a flight), and the day is then better than the plan.
+			if pf.ForCrew() {
+				duties[crew] = append(duties[crew], dutyLeg{at: f.DepMin, from: f.From, to: f.To})
+				crew = ""
+			} else {
+				duties[crew] = append(duties[crew], dutyLeg{at: f.DepMin, from: f.From, to: f.To, in: true})
+			}
 			tail := p.aircraft(f)
 			fl := recovery.Flight{ID: key, From: f.From, To: f.To, Dep: f.DepMin, Arr: f.ArrMin, Aircraft: tail, Crew: crew, Type: f.Equipment, Left: left}
 			if fl.Arr <= fl.Dep {

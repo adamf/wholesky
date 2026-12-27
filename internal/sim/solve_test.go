@@ -78,7 +78,7 @@ func solveWorld(t *testing.T, starts map[string]string) (*Sim, func(method, path
 // in cents, with the world's costs: 600,000 for a cancelled flight,
 // 30,000 for a passenger with no seat today, 5,000 for a minute of delay
 // past 15, 10 for a minute of a passenger's delay, 2,500 for a minute of a
-// ferry, 1,000 for a leg with another aircraft and 300,000 for an
+// ferry, 50,000 for a leg with another aircraft and 300,000 for an
 // aircraft out of place tonight.
 //
 // With no move 2 flights are cancelled, 1,200,000. Their 140 passengers
@@ -90,7 +90,7 @@ func solveWorld(t *testing.T, starts map[string]string) (*Sim, func(method, path
 // ferry: 120 minutes, 300,000. The ferry leaves 45 minutes from 0500 and
 // lands at 0745, and UA21 leaves at 0815 after 30 minutes on the ground,
 // 15 minutes late: no cost for the flight, and 20 passengers x 15 x 10 =
-// 3,000. 4 legs have another aircraft: 4,000. The day costs 307,000. A
+// 3,000. 4 legs have another aircraft: 200,000. The day costs 503,000. A
 // ferry for UA1 with no swap has 100 passengers 75 minutes late and
 // costs 843,000.
 func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
@@ -112,7 +112,7 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 	}
 	code, v = call("GET", "/carrier/UA/recovery?plan=1", "", nil)
 	plan, _ := v["plan"].(map[string]any)
-	if code != 200 || plan == nil || num(plan["before"]) != 5700000 || num(plan["cost"]) != 307000 || num(plan["flights"]) != 5 || num(plan["aircraft"]) != 3 || num(plan["passengers"]) != 180 {
+	if code != 200 || plan == nil || num(plan["before"]) != 5700000 || num(plan["cost"]) != 503000 || num(plan["flights"]) != 5 || num(plan["aircraft"]) != 3 || num(plan["passengers"]) != 180 {
 		t.Fatalf("the plan that was asked for: %d %v", code, plan)
 	}
 	before, count := plan["before_count"].(map[string]any), plan["count"].(map[string]any)
@@ -123,12 +123,12 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 	if len(moves) != 5 {
 		t.Fatalf("the moves of the plan: %v", moves)
 	}
-	if mv := moves[0].(map[string]any); mv["kind"] != "ferry" || mv["aircraft"] != "N1" || mv["from"] != "DEN" || mv["to"] != "ORD" || num(mv["minutes"]) != 120 || num(mv["cost"]) != 300000 || num(mv["saves"]) != 5393000 || mv["flight"] != "UA21/ORD" {
+	if mv := moves[0].(map[string]any); mv["kind"] != "ferry" || mv["aircraft"] != "N1" || mv["from"] != "DEN" || mv["to"] != "ORD" || num(mv["minutes"]) != 120 || num(mv["cost"]) != 300000 || num(mv["saves"]) != 5197000 || mv["flight"] != "UA21/ORD" {
 		t.Errorf("the ferry of the plan: %v", mv)
 	}
 	for _, x := range moves[1:] {
 		mv := x.(map[string]any)
-		if mv["kind"] != "swap" || num(mv["cost"]) != 1000 || (mv["flight"] == dayplan.Key(one) && (mv["aircraft"] != "N2" || mv["was"] != "N1" || num(mv["passengers"]) != 100)) {
+		if mv["kind"] != "swap" || num(mv["cost"]) != 50000 || (mv["flight"] == dayplan.Key(one) && (mv["aircraft"] != "N2" || mv["was"] != "N1" || num(mv["passengers"]) != 100)) {
 			t.Errorf("a swap of the plan: %v", mv)
 		}
 	}
@@ -137,7 +137,7 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 		l := x.(map[string]any)
 		lines[fmt.Sprint(l["name"])] = [2]int{num(l["cost"]), num(l["before"])}
 	}
-	for name, want := range map[string][2]int{"swaps": {4000, 0}, "cancelled flights": {0, 1200000}, "passengers with no seat": {0, 4200000}, "ferries": {300000, 0}, "passenger delay": {3000, 0}, "aircraft out of place": {0, 300000}} {
+	for name, want := range map[string][2]int{"swaps": {200000, 0}, "cancelled flights": {0, 1200000}, "passengers with no seat": {0, 4200000}, "ferries": {300000, 0}, "passenger delay": {3000, 0}, "aircraft out of place": {0, 300000}} {
 		if lines[name] != want {
 			t.Errorf("the line %q is %v under the plan and with no move, want %v", name, lines[name], want)
 		}
@@ -175,12 +175,18 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 		t.Errorf("the audit has the policy %q", got)
 	}
 	// With the passengers at 2: 1,200,000 + 2 x 4,200,000 + 300,000 with
-	// no move, and 304,000 + 2 x 3,000 under the plan.
+	// no move, and 500,000 + 2 x 3,000 under the plan.
 	_, v = call("GET", "/carrier/UA/recovery?plan=1", "", nil)
-	if plan, _ = v["plan"].(map[string]any); num(plan["before"]) != 9900000 || num(plan["cost"]) != 310000 || num(v["policy"].(map[string]any)["cancels"]) != 0 {
+	if plan, _ = v["plan"].(map[string]any); num(plan["before"]) != 9900000 || num(plan["cost"]) != 506000 || num(v["policy"].(map[string]any)["cancels"]) != 0 {
 		t.Errorf("with the passengers at 2 the plan is %v at %v, and the policy %v", plan["before"], plan["cost"], v["policy"])
 	}
 	call("POST", "/carrier/UA/act", token, airline.Action{Kind: "recovery", Policy: "passengers=1 morning=0"})
+	// With the morning at 0, N1 at Denver tonight costs nothing: the day
+	// with no move is 5,400,000.
+	_, v = call("GET", "/carrier/UA/recovery?plan=1", "", nil)
+	if plan, _ = v["plan"].(map[string]any); num(plan["before"]) != 5400000 {
+		t.Errorf("with the morning at 0 the day with no move is %v, want 5400000", plan["before"])
+	}
 	// The lever that solves: the desk carries the plan out. The plan of
 	// the day has a ferry on the ground for 30 minutes before it leaves
 	// (dayplan, lines.go). It lands at 0800 and UA21 leaves at 0830, 30
@@ -267,6 +273,18 @@ func TestThePlanThatCancelsIsADecisionOfTheSeat(t *testing.T) {
 	}
 	if last := s.rec.last["UA"]; last.Choice != "take" || last.Done == nil || last.Done.Cancelled != 1 || last.Done.Then.Cancelled != 1 || last.Done.ThenCost != 600000 {
 		t.Errorf("the last plan: %+v, done %+v", last, last.Done)
+	}
+	// A policy that takes 1 cancelled flight: the desk asks nobody and
+	// carries the plan out. A day that nothing breaks has no plan.
+	s3, _ := solveWorld(t, nil)
+	late(s3, "0031")
+	s3.rec.policy = map[string]airline.RecoveryPolicy{"UA": {Passengers: 1, Cost: 1, Morning: 1, Cancels: 1}}
+	if res := s3.solveDay(context.Background(), "UA", ""); !strings.Contains(res, "carried the plan out") || !s3.fate.Of(s3.Manifest.Flights[4]).Cancelled || s3.rec.last["UA"].Choice != "take" {
+		t.Errorf("with 1 cancelled flight in the policy: %q, choice %s", res, s3.rec.last["UA"].Choice)
+	}
+	s4, _ := solveWorld(t, nil)
+	if res := s4.solveDay(context.Background(), "UA", ""); !strings.Contains(res, "found no plan that costs less than the day as it is, $0") || s4.rec.last["UA"].Choice != "leave" || s4.rec.taken != 0 {
+		t.Errorf("a day that nothing breaks: %q, choice %s", res, s4.rec.last["UA"].Choice)
 	}
 	// 3 lines in trouble: the desk solves the day by itself, 1 time in the
 	// hour, and again when more lines are in trouble.

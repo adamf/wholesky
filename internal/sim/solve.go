@@ -47,10 +47,13 @@ const (
 	// cost the carrier as much, the desk takes the one with less delay
 	// for the passengers.
 	recoveryPaxMinute = 10
-	// recoverySwap is a leg that flies with another aircraft, and
-	// recoveryMoved a passenger who is moved to another flight of the
+	// recoverySwap is a leg that flies with another aircraft, in cents.
+	// The scorecard has no line for it. The plan of the day works the
+	// crews of a line that changes again, and each change can leave a leg
+	// with no crew: the cost keeps the plan near the day's own lines.
+	// recoveryMoved is a passenger who is moved to another flight of the
 	// carrier, in cents.
-	recoverySwap  = 1000
+	recoverySwap  = 50000
 	recoveryMoved = 500
 	// recoveryFareLost is the share of the fare of a party with no seat
 	// today that the carrier loses.
