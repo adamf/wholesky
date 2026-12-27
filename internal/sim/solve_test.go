@@ -286,6 +286,25 @@ func TestThePlanThatCancelsIsADecisionOfTheSeat(t *testing.T) {
 	if res := s4.solveDay(context.Background(), "UA", ""); !strings.Contains(res, "found no plan that costs less than the day as it is, $0") || s4.rec.last["UA"].Choice != "leave" || s4.rec.taken != 0 {
 		t.Errorf("a day that nothing breaks: %q, choice %s", res, s4.rec.last["UA"].Choice)
 	}
+	// A day that the solver does not have as the plan of the day has it.
+	// The plan of the day has UA31 cancelled for its aircraft, and the
+	// solver has N3 at Chicago and the flight on time. With no flight of
+	// difference allowed, the desk does not carry a plan out. With the 5
+	// flights of the world, the day has no plan to carry out.
+	s5, _ := solveWorld(t, nil)
+	late(s5, "0001")
+	s5.fate.Update(s5.Manifest.Flights[4], func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "no aircraft: N3 is at BOS", "A" })
+	if n := s5.brokenNow("UA", 300); n != 1 {
+		t.Fatalf("the plan of the day has %d flights that do not fly, want 1", n)
+	}
+	s5.rec.drift = -1
+	if res := s5.solveDay(context.Background(), "UA", ""); !strings.Contains(res, "the plan is not carried out: the solver has 0 flights that do not fly with no move, and the day has 1") || s5.rec.last["UA"].Choice != "lines" || s5.rec.taken != 0 {
+		t.Errorf("a day that the solver does not have: %q, choice %s", res, s5.rec.last["UA"].Choice)
+	}
+	s5.rec.drift = 0
+	if res := s5.solveDay(context.Background(), "UA", ""); strings.Contains(res, "not carried out") || s5.rec.last["UA"].Choice == "lines" {
+		t.Errorf("with 5 flights of difference allowed: %q, choice %s", res, s5.rec.last["UA"].Choice)
+	}
 	// 3 lines in trouble: the desk solves the day by itself, 1 time in the
 	// hour, and again when more lines are in trouble.
 	s2, _ := solveWorld(t, nil)

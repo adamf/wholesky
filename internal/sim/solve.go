@@ -64,6 +64,14 @@ const (
 	// recoveryCancels is the flights that a plan may cancel with no
 	// question to the seat, for a carrier that has set no policy.
 	recoveryCancels = 5
+	// recoveryDrift is the flights by which the solver's day with no move
+	// may be other than the plan of the day, for the desk to carry a plan
+	// out: 5 flights, or a fifth of the flights that the plan of the day
+	// has cancelled when that is more. A larger difference says the
+	// solver does not have the day as it is. On a recorded day the
+	// aircraft follow the record and not their lines, and the solver has
+	// most of the day as cancelled.
+	recoveryDrift = 5
 )
 
 // recoveryDesk is the desks that solve the day, of all carriers.
@@ -79,6 +87,9 @@ type recoveryDesk struct {
 	limit time.Duration
 	// off says no desk solves the day by itself.
 	off bool
+	// drift, when it is not 0, is the flights of recoveryDrift for a
+	// test: below 0 is none.
+	drift int
 	// parties, when it is not nil, gives the parties of a carrier in
 	// place of the carrier's book.
 	parties func(code string) []recovery.Party
@@ -320,6 +331,21 @@ func (s *Sim) dayAsFlown(code string, opt dayplan.SolveOptions) *recovery.Plan {
 	return recovery.Evaluate(s.fate.Problem(s.Manifest, code, s.minute(), opt))
 }
 
+// brokenNow is the flights of a carrier still to come that the plan of
+// the day has cancelled for their aircraft or their crew, and whose
+// cancellation the world has not heard: the flights that do not fly in
+// the solver's problem when the solver has the day as it is.
+func (s *Sim) brokenNow(code string, pos int) int {
+	n := 0
+	for _, f := range s.flying(code) {
+		fate := s.fate.Of(f)
+		if fate.Cancelled && !fate.Off && !fate.Left && (fate.NoAircraft() || fate.ForCrew()) && !s.heard(f) && f.DepMin+fate.DepDelay > pos {
+			n++
+		}
+	}
+	return n
+}
+
 // recoveryDue says the desk of a carrier solves the day now: 3 lines or
 // more are in trouble, and the desk made no plan in the last hour, or more
 // lines are in trouble than its last plan left.
@@ -395,8 +421,18 @@ func (s *Sim) solveDay(ctx context.Context, code, why string) string {
 			chosen++
 		}
 	}
+	// The solver's day with no move against the plan of the day.
+	own := s.brokenNow(code, pos)
+	drift := max(recoveryDrift, own/5)
+	if s.rec.drift != 0 {
+		drift = max(s.rec.drift, 0)
+	}
 	res := ""
 	switch {
+	case pl.BeforeCount.Cancelled-own > drift || own-pl.BeforeCount.Cancelled > drift:
+		view.Choice = "lines"
+		why = fmt.Sprintf("%s; the plan is not carried out: the solver has %d flights that do not fly with no move, and the day has %d", why, pl.BeforeCount.Cancelled, own)
+		view.Why = why
 	case saves <= 0 || chosen == 0:
 		view.Choice = "leave"
 		res = fmt.Sprintf("the desk solved the day (%s) and found no plan that costs less than the day as it is, %s", why, money(float64(pl.Before.Total())))
