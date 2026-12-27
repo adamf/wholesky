@@ -114,6 +114,24 @@ type moneyRow struct {
 	// calendar has none.
 	Business, Leisure, Travellers float64
 	Bridge                        bridge
+	// FuelPaid is what the carrier pays for a gallon over 60 days with
+	// its hedges, in dollars. FuelSteps is the steps of that price over
+	// the months of the fares, and FuelShare the share of the change that
+	// the carrier's prices carry (fuelfare.go).
+	FuelPaid  float64
+	FuelSteps int
+	FuelShare float64
+	// FuelPart is an estimate of the fuel part in the carrier's revenue,
+	// in cents: for each flight that flew, the passengers booked times the
+	// fuel part of a nonstop fare of the flight's length. A passenger on
+	// a connection has a little less than that, and a passenger with an
+	// award has none.
+	FuelPart int64
+	// Fares is the value of the coupons that the carrier flies and its
+	// own fees on its tickets, in cents, and Ticketed the passengers that
+	// it ticketed: the ledger's account of the carrier.
+	Fares    int64
+	Ticketed int
 }
 
 // flyMoneyDay boots a world, sells its booking windows for the days of
@@ -133,6 +151,18 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 	}
 	defer s.Stop()
 	s.DSP = nil
+	// WHOLESKY_FUELFARES=off flies the day with no fuel part in any
+	// carrier's prices: each carrier has the lever fuelfares at off
+	// before a booking window is sold.
+	switch v := os.Getenv("WHOLESKY_FUELFARES"); v {
+	case "off":
+		for code := range s.Tenants {
+			s.setFuelShare(code, 0, false)
+		}
+	case "":
+	default:
+		t.Fatalf("WHOLESKY_FUELFARES is %q: want off, or nothing for the rule of the autopilot", v)
+	}
 	s.clock.Sync(time.Now(), 5*60, 0)
 	// The start of a day of a filled world, as FlyDay has it.
 	s.burnIn(ctx)
@@ -172,17 +202,26 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 		sc := w.scoreAt(code, dayEnd)
 		own, _ := s.defectCost(code, dayEnd)
 		var scheduled float64
+		var fuelPart int64
 		for _, f := range s.flying(code) {
 			if f.Operator == "" {
 				_, seats := w.booked(f)
 				scheduled += float64(seats) * float64(f.KM) * milesPerKM
 			}
+			if fate := s.fate.Of(f); !fate.Cancelled && !fate.Off {
+				on, _ := w.booked(f)
+				fuelPart += int64(on) * s.fuelPart(code, f.KM)
+			}
 		}
+		share, _ := s.fuelShare(code)
+		acct := s.Ledger.AccountOf(code)
 		rows = append(rows, moneyRow{Day: date.Weekday().String(), Date: date.Format("2006-01-02"), Carrier: code, Kind: w.bridgeAt(code, sc, dayEnd, "").Kind,
 			Flights: sc.Flights, Flown: sc.Flown, Cancelled: sc.Cancelled, Passengers: sc.Passengers, Seats: sc.Seats,
 			Revenue: sc.Revenue, Cost: sc.Cost, Taxes: sc.Sales.Taxes, Costs: sc.Costs, Defects: own, Scheduled: scheduled,
 			Fuel: fuel, Business: business, Leisure: leisure, Travellers: travellers,
-			Bridge: w.bridgeAt(code, sc, dayEnd, date.Weekday().String())})
+			Bridge:   w.bridgeAt(code, sc, dayEnd, date.Weekday().String()),
+			FuelPaid: s.econ.fuelPaid(code, 0), FuelSteps: s.econ.fuelSteps(code, 0), FuelShare: share, FuelPart: fuelPart,
+			Fares: acct.Flown + acct.Fees, Ticketed: acct.Passengers})
 	}
 	return rows
 }
@@ -236,6 +275,8 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 			}
 			t.Logf("%-9s %s %s (%s): %d flights, %d cancelled, load %.3f, revenue $%d, cost $%d, margin %.3f, in the bridge %.3f; fuel $%.3f a gallon, travellers %.3f",
 				r.Day, r.Date, r.Carrier, r.Kind, r.Flights, r.Cancelled, r.Bridge.Load, r.Revenue/100, r.Cost/100, margin, r.Bridge.Margin, r.Fuel, r.Travellers)
+			t.Logf("          the carrier pays $%.3f a gallon over 60 days: %d steps at a share of %.2f, and about $%d of its revenue is the fuel part; fares $%d of %d passengers ticketed",
+				r.FuelPaid, r.FuelSteps, r.FuelShare, r.FuelPart/100, r.Fares/100, r.Ticketed)
 			checkBridge(t, r.Carrier, airline.Scorecard{Revenue: r.Revenue, Cost: r.Cost, Costs: r.Costs}, r.Bridge)
 		}
 	}
