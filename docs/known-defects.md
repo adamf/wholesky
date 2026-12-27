@@ -1201,6 +1201,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   62 lines, and 1 flight of 1,532 on a day of 4 carriers. An item that
   does not fit a part now begins the next part (jetway v0.1.135). The
   recorded day was not flown again after the change.
+- **A world with a calendar lost its carriers' records when it started
+  again.** A carrier keeps 2 records of each cabin and each trip, for
+  a busy day and for a quiet day. The file of the records was written
+  through the kind of day in force. With a kind in force no cabin's
+  record was written, the head of the file still had their count, and
+  the trips of 1 kind followed: a world that read the file took the
+  trips for cabins. On the live world of 27 December 2026 a world
+  that started again read 8,300 records and no cabin had learned: no
+  cabin was overbooked, and 16 seats in front were sold before the day
+  where 1,755 were. The world did not learn again, because it had
+  records. The fault was there since the calendar. The file now has
+  each record of each kind, and a file of the old form is not read:
+  the world then learns again.
 
 ## Open: the day and its clock
 

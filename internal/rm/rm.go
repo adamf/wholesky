@@ -578,15 +578,26 @@ func (c *Cabin) ByFrame(in inventory.Influence, fare func(class string) float64)
 }
 
 // Save writes every record to a file, whole, beside its old copy until
-// the new one is complete.
+// the new one is complete. A record is written by its place in the maps,
+// which has its kind of day (kind.go): the file has the records of each
+// kind, whatever kind is in force.
 func (m *Memory) Save(path string) error {
 	m.mu.RLock()
+	cabins := make(map[string]*Cabin, len(m.cabins))
 	keys := make([]string, 0, len(m.cabins))
-	for k := range m.cabins {
+	for k, c := range m.cabins {
 		keys = append(keys, k)
+		cabins[k] = c
+	}
+	whole := make(map[string]*Cabin, len(m.trips))
+	trips := make([]string, 0, len(m.trips))
+	for k, c := range m.trips {
+		trips = append(trips, k)
+		whole[k] = c
 	}
 	m.mu.RUnlock()
 	sort.Strings(keys)
+	sort.Strings(trips)
 	tmp, err := os.CreateTemp(filepath.Dir(path), filepath.Base(path)+".*")
 	if err != nil {
 		return err
@@ -596,15 +607,11 @@ func (m *Memory) Save(path string) error {
 	zw := gzip.NewWriter(bw)
 	enc := gob.NewEncoder(zw)
 	day, dated := m.Day()
-	trips := m.tripKeys("")
 	if err := enc.Encode(header{Cabins: len(keys), Day: day, Dated: dated, Trips: len(trips)}); err != nil {
 		return err
 	}
 	for _, k := range keys {
-		c := m.Peek(k)
-		if c == nil {
-			continue
-		}
+		c := cabins[k]
 		c.mu.Lock()
 		b, err := c.h.MarshalBinary()
 		sh, _ := c.shows.MarshalBinary()
@@ -622,10 +629,7 @@ func (m *Memory) Save(path string) error {
 		}
 	}
 	for _, k := range trips {
-		c := m.PeekTrip(k)
-		if c == nil {
-			continue
-		}
+		c := whole[k]
 		c.mu.Lock()
 		b, err := c.h.MarshalBinary()
 		c.mu.Unlock()
@@ -708,6 +712,13 @@ func (m *Memory) Load(path string) error {
 			break
 		} else if err != nil {
 			return err
+		}
+		// Until 27 December 2026 a file that was written with a kind of
+		// day in force had the count of the cabins in its head, no
+		// cabin's record, and then the trips. Such a file is not read:
+		// its trips are not cabins.
+		if i := strings.IndexAny(s.Key, "|/"); i >= 0 && s.Key[i] == '|' {
+			return fmt.Errorf("rm: %s: a trip's record among the cabins: the file was written without the cabins' records", s.Key)
 		}
 		h := &inventory.History{}
 		if err := h.UnmarshalBinary(s.Record); err != nil {
