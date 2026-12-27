@@ -253,9 +253,16 @@ read the real terminal forecasts from aviationweather.gov. Anyone can add
 weather, ground stops, closures, sick-outs and aircraft gone technical to
 the running day. A seat or the desk recovers a line with a swap of 2
 aircraft of 1 type, a ferry, or a positioned crew
-([noc.md](noc.md#recovery-by-hand)). The desk recovers 1 line at a time.
-A recovery that solves the aircraft, the crews and the passengers of the
-whole day together is not done.
+([noc.md](noc.md#recovery-by-hand)). With 3 lines or more in trouble the
+desk gives the carrier's whole day to a solver, jetway's `pkg/recovery`,
+and carries the plan out: the aircraft of each leg, the cancelled
+flights, the flights that wait and the ferries, with the passengers of
+each flight and their trips in the cost
+([noc.md](noc.md#a-desk-that-solves-the-day)). The line desk recovers 1
+line at a time.
+The plan of that desk moves no crew. The solver gives a leg to another
+crew, calls a reserve and positions a crew, and the world's desk has no
+lever for the first.
 
 **Maintenance and aircraft rotation.** Tails are rotated through the
 schedule. One flight in 150 goes technical after check-in opens. A spare

@@ -283,6 +283,23 @@ seats. The marketing carrier's copy of a codeshare booking is not moved.
 The carrier that flies another carrier's passenger has no revenue for
 the seat on its own scorecard.
 
+### A flight that a recovery plan cancels
+
+The desk that solves the day cancels a flight with the reason
+`cancelled by the recovery plan`
+([noc.md](noc.md#a-desk-that-solves-the-day)). The cancellation is
+announced at once, and the reservation system moves the passengers as
+after any cancellation.
+
+The solver chose the flight with the carrier's own book: each booking
+with the flights of its trip today. Its plan counts the passengers of the
+cancelled flights that the carrier's other flights of today can carry
+(`moved`) and those that they cannot (`no_seat`). The reservation system
+does not read the plan. It moves each booking by the carrier's policy, on
+the carrier's flights and on the flights of others, so its count can be
+other than the plan's. The 2 counts have not been held against each other
+on a world with bookings.
+
 ## The passengers are told, and they answer
 
 A carrier tells its passengers of a change to their flight, at the

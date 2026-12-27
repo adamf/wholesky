@@ -1637,6 +1637,305 @@ of a positioned crew to its departure, 0600 for the pilots who are sent
 in the night, 8 hours of waiting for rested pilots, and 3 hours as the
 longest delay for which the crew desk positions a reserve.
 
+## A desk that solves the day
+
+The desk of [Recovery by hand](#recovery-by-hand) mends 1 line with the
+aircraft of its station. When a day breaks many lines of a carrier, the
+lines want the same aircraft and the same seats. The operations desk then
+gives the whole day of the carrier to a solver and carries its plan out
+(`internal/sim/solve.go`, `internal/dayplan/solve.go`). The solver is
+jetway's `pkg/recovery`, which needs no world: jetway's
+`docs/protocols.md` has its method, its tests and the pages that were
+read.
+
+A line is in trouble when a leg of it that is still to come has no
+aircraft or no crew, or leaves more than 60 minutes late. Each half hour
+the desk counts the lines in trouble of each carrier.
+
+- With 1 or 2 lines in trouble the desk mends each line as before. No 2
+  lines then want 1 aircraft, and the line desk tries each way on the day
+  itself and reads the result.
+- With 3 lines or more the desk solves the day. It makes 1 plan in an
+  hour, and another when more lines are in trouble than the last plan
+  left. A carrier whose policy has `auto=off` has no plan until a seat
+  pulls the lever `solve`.
+
+The numbers 3, 60 minutes and 1 hour are the world's.
+
+### What the solver has
+
+The desk gives the solver the day of the carrier from the present
+(`Plan.Problem`).
+
+- **The flights** that have not landed and that have no final
+  cancellation. The earliest time of a flight is the delay that the day
+  gives it without its aircraft and its crew: its own, its slot, the queue
+  for the runway, the de-icing and the night rule.
+- **The aircraft**, where the plan of the day has them. An aircraft must
+  end the day where its line ends. An aircraft with a check that is due
+  in the night to come must end the day at the station of the check, at 4
+  times the cost. An aircraft may not fly a leg that a limit of a defect
+  stops.
+- **The crews**, as the duties of the plan. A crew keeps its legs, and is
+  where its duty has brought it. A leg that the plan has cancelled for
+  its crew has no crew.
+- **The airports** that take no landing, closed for that time.
+- **The passengers**, as the parties of the carrier's own book: each
+  booking with the flights of its trip that the carrier flies today, its
+  passengers, and its share of what its flights sold. A booking of 2
+  flights is a party that connects. A carrier whose book is on another
+  machine has parties of 4 passengers by the count of each flight, and
+  none that connects.
+
+The solver has the moves of a desk: a flight that waits for passengers
+who connect (20 minutes at the most, the bound of [the wait for
+connecting passengers](#waits-for-connecting-passengers)), a cancelled
+flight, a leg that another aircraft of the type flies, and a ferry. It
+carries each party that loses a flight or misses a connection on the
+earliest flights of the carrier that have seats.
+
+### What a plan costs
+
+Each cost of the solver is a line of the scorecard or the world's own
+number (`recoveryCosts`). The weights of the carrier's policy multiply 3
+groups of them.
+
+| What | Cost | From | Group |
+| --- | --- | --- | --- |
+| A minute of a flight's delay past 15 minutes | $50 | the scorecard's line `delays` | cost |
+| A cancelled flight, with no passenger counted | $6,000 | the world's own: 2 hours of delay | cost |
+| A leg that another aircraft flies | $500 | the world's own. The scorecard has no line for it | cost |
+| A minute of a ferry | the carrier's cost of a block minute | the scorecard's line `ferry flights` | cost |
+| A passenger who lands 2 hours late, and 3 hours late | the mean of what the carrier's flights owe at those delays | the scorecard's line `passenger rights` | passengers |
+| A passenger who misses a connection | the mean of what the carrier's flights owe at 3 hours | the scorecard's line `passenger rights` | passengers |
+| A passenger with no seat today | $300 and half the fare | the estimate of a decision for a passenger of a cancelled flight, for the lines `refunds` and `other carriers` | passengers |
+| A passenger who is moved to another flight of the carrier | $5 | the world's own | passengers |
+| A minute by which a passenger lands late | $0.10 | the world's own. The scorecard has no line for it | passengers |
+| An aircraft that ends the day where it must not | a ferry of 2 hours | the world's own | morning |
+
+The solver has no cost for these lines of the scorecard:
+
+- `reserves` and `crew premiums`. The solver calls no reserve and extends
+  no duty. The plan of the day does that when it works the lines again.
+- `denied boarding`. The solver puts no more parties on a flight than the
+  flight has seats.
+- `ground staff`, and the hotel and the meal of a passenger who waits.
+- The fuel, the airport and the airspace that a cancelled flight does not
+  use. A cancelled flight costs the carrier less to fly, and the solver
+  does not count that.
+
+### What the desk does with a plan
+
+The desk carries the plan out with the levers that the plan of the day
+has (`Plan.CarryOut`): the aircraft of each leg, each flight that the plan
+cancels, each flight that it holds, and each ferry. The plan of the day
+then works the lines again with its own rules: the crews, the reserves,
+the slots, the queues and the gates. The day after it is the plan of the
+day's own, and it can be other than the solver's. The desk counts the day
+again with the solver's numbers and keeps the 2 counts (`done.then`).
+
+- A leg has another aircraft of its own type only. The solver can give a
+  leg to an aircraft of another type, with the passengers that a smaller
+  cabin leaves, and the desk tells it that no type stands in for another:
+  the world's swap is of 1 type.
+- A flight that the plan cancels is announced at once, and the carrier's
+  reservation system moves its passengers as after any cancellation
+  ([run-a-carrier.md](run-a-carrier.md#the-passengers-of-a-cancelled-flight)).
+- A ferry flies under the rules of the lever `ferry`: its crew, its 45
+  minutes of notice and its 30 minutes on the ground. A ferry that the
+  day refuses is in the count `refused`.
+- A flight that has left, and a flight whose cancellation was announced,
+  are not changed.
+
+A plan that does not cost less than the day with no move is not carried
+out. A plan is also not carried out when the solver does not have the
+day as the plan of the day has it: the flights that do not fly in the
+solver's day with no move are more than 5 flights, and more than a fifth,
+from the flights that the plan of the day has cancelled for an aircraft
+or a crew. The desk then mends line by line and says the 2 counts. A plan that cancels more flights than the carrier's policy takes is
+a decision of the operations seat, with 3 answers: `take` the plan,
+with the cost of the day under it, mend line by line (`lines`), or
+`leave` the day, with the cost of the day with no move. The default is
+`lines`, and the desk of a carrier that nobody runs takes it.
+
+### The levers, the route and the tool
+
+| What | How |
+| --- | --- |
+| What the carrier wants of a plan | the lever `recovery` (`policy`): `passengers=`, `cost=` and `morning=` are the weights of the 3 groups, from 0 to 10, and `cancels=` is the most flights that a plan may cancel over those that the day has cancelled with no question to the seat. `auto=off` stops the desk from solving by itself: it then solves on the lever `solve` alone. The carrier that sets nothing has `passengers=1 cost=1 morning=1 cancels=5 auto=on`. The answer says the policy as it is |
+| Solve now | the lever `solve`: the desk solves the day at once and carries the plan out, or asks |
+| A plan with nothing carried out | `GET /carrier/<code>/recovery?plan=1`, and with an event added: `event=closure` or `event=rate`, with `airport`, `in`, `duration` and `rate`. `seconds` is the solver's limit, 60 at the most |
+| The desk | `GET /carrier/<code>/recovery`: `policy`, `trouble`, `solve_at`, `late_min`, and `last`, the last plan that the desk made, with `choice` and `done` |
+| For a model | the tool `recovery` of `cmd/skyagent`, and `act` with `kind` `recovery` or `solve` |
+| For a person | the operations centre's page, "A desk that solves the day": the policy, the last plan with its moves, and a form that asks for a plan |
+
+A plan has `cost` and `before` in cents, `bound`, the `lines` of the cost,
+`count` and `before_count`, `solve_ms`, `stopped`, and each of its
+`moves` with `kind`, `flight`, `aircraft`, `was`, `cost`, `saves`, `why`,
+`passengers` and `connecting`. A plan that cancels a flight of local
+passengers in place of a flight whose passengers connect shows the 2
+counts on each move.
+
+### The days that break
+
+`TestWhatTheDeskThatSolvesTheDayDoesOnAWorld`
+(`internal/sim/solve_measure_test.go`) flies 1 day of a world file for 1
+carrier, 2 times: with the desks as they were, and with the desk that
+solves the day beside them. The carrier is the one with the most flights
+at the airport of the event, and the other carriers have no desk. The
+days are staffed from the rosters and worked each half hour, as the
+world works them. The world file has no bookings, so the passengers are a
+fill of the measure: 85 of 100 seats of each flight in parties of 4, of
+which 14 in 100 connect off an arrival of the carrier, at $50 and $0.12 a
+kilometre for a flight. The solver had 20 seconds for a plan. Each
+figure is of 26 December 2026, on a machine that other work had at a
+load of 40 to 90. The count of the passengers is the solver's count of
+the day as the plan of the day flew it (`AsFlown`). The plan of the day
+has no count of the crews that end the day out of place, and none is
+measured.
+
+**The plan carried out.** These days are of the code before the desk held
+the solver's day against the plan of the day (see below): the desk
+carried each plan out. Each cell is the desks as they were, and then the
+day with the plan.
+
+| The day | Flights cancelled | Passengers with no seat today | Who miss a connection | Minutes of delay of the passengers | Aircraft out of place tonight |
+| --- | --- | --- | --- | --- | --- |
+| Dallas/Fort Worth closed from 1400 to 1700, known at 1300 (US, 3,019 flights, 24 January 2027) | 71, 73 | 21,332, 19,812 | 4,896, 3,184 | 12,734,084, 12,148,116 | 31, 31 |
+| 10 aircraft begin the day where their first leg lands (US, 24 January 2027) | 22, 31 | 12,292, 12,996 | 4,092, 2,892 | 8,999,732, 9,277,628 | 6, 9 |
+| A winter system over Chicago O'Hare from 1400 to 2000 at 0.4 (US, 15 January 2027) | 42, 49 | 18,280, 17,180 | 6,060, 4,656 | 17,842,240, 17,274,408 | 15, 18 |
+| The day as drawn, with the ground delay programs in Florida (WN, 3,330 flights, 15 January 2027) | 19, 22 | 6,020, 5,012 | 7,580, 6,640 | 15,172,996, 15,052,024 | 7, 7 |
+| The same winter system on the recorded day of 26 November 2025 (UA, 2,330 flights) | 4, 23 | 4,004, 6,548 | 2,576, 2,500 | 8,656,264, 9,492,012 | 4, 11 |
+
+| The day | `delays` | `passenger rights` | `ferry flights` | `reserves` | `crew premiums` | The solver's sum of the day as flown | Plans, and the solver's time |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Dallas/Fort Worth closed | $2,783,600, $2,548,350 | $1,275,639, $971,889 | $82,050, $49,675 | $693,008, $689,133 | $79,558, $76,645 | $18,598,163, $17,246,347 | 2, 40.0 s |
+| 10 aircraft out of place | $1,744,050, $1,873,950 | $485,559, $601,569 | $54,075, $61,900 | $721,489, $693,862 | $67,705, $73,084 | $12,068,639, $12,306,499 | 1, 20.0 s |
+| The winter system | $4,548,050, $4,320,750 | $1,485,972, $1,244,112 | $21,975, $41,950 | $625,755, $676,232 | $110,947, $109,982 | $20,270,068, $18,955,375 | 2, 40.0 s |
+| The day as drawn | $3,250,900, $3,131,900 | $451,440, $483,180 | $5,800, $10,575 | $639,862, $638,521 | $86,797, $88,367 | $8,239,749, $7,573,408 | 1, 20.0 s |
+| The recorded day | $2,278,650, $2,422,800 | $943,110, $1,029,810 | $0, $80,600 | $635,011, $554,975 | $62,152, $64,230 | $5,971,270, $7,346,174 | 1, 20.2 s |
+
+Each plan stopped at the 20 seconds of its limit. The dollar figures move
+with the level of the fares and of the costs. The scorecard of these days
+has no line `refunds`, `other carriers` or `denied boarding`: the world
+file has no bookings.
+
+- **Where the plan is better.** On each of the 5 days fewer passengers
+  miss a connection, by 3% to 35%. On 3 of the 5 days fewer passengers
+  have no seat today and the line `delays` is lower, and on 2 of those
+  the line `passenger rights` is lower too.
+- **Where the plan is worse.** On each day more flights are cancelled
+  than with the desks as they were: 2, 9, 7, 3 and 19 more. On the
+  morning with 10 aircraft out of place the plan is worse on each count
+  but the missed connections. On the recorded day it is worse on each
+  count but 1.
+- **Why.** The solver has no reserve and no crew desk. It takes a leg
+  that the roster has cancelled for its crew as lost, and the crew desk
+  gives many such legs a reserve 150 minutes before they leave. The plan
+  of the day works the crews of each line that the plan changed again,
+  and refused 3 to 56 moves of a plan. The solver holds a flight up to
+  20 minutes for passengers who connect, up to 208 flights in a plan,
+  which lowers the missed connections and adds delay. On the recorded day
+  the aircraft follow the record and not their lines: the solver had
+  1,119 of 2,330 flights as cancelled with no move, and its plan was of a
+  day that did not exist.
+
+**The plan's count against the day after it.** The desk counts the day
+again when the plan is carried out, with the solver's count.
+
+| The day | Cancelled: the plan, the day then | No seat today: the plan, the day then | Miss a connection: the plan, the day then |
+| --- | --- | --- | --- |
+| Dallas/Fort Worth closed, the plan of 0000 | 50, 57 | 10,808, 11,816 | 2,144, 2,356 |
+| 10 aircraft out of place | 57, 84 | 11,664, 15,524 | 2,304, 2,476 |
+| The winter system, the plan of 0000 | 74, 87 | 15,172, 17,416 | 4,560, 4,660 |
+| The day as drawn | 28, 33 | 4,992, 5,712 | 6,772, 6,516 |
+| The recorded day | 926, 62 | 137,188, 9,300 | 904, 2,384 |
+
+The carrier's reservation system is not in this measure. The difference
+between the plan's count of the passengers and what the reservation
+system then does was not measured: that needs a world with bookings.
+
+**The solver's sum against the scorecard.** The 2 are not 1 number. Of
+the $18,598,163 of the first day, $6,399,600 are passengers with no seat
+and $6,543,092 their fares, where the scorecard of a world with no
+bookings has no line. The solver has $2,915,600 for the delay of the
+flights where the scorecard has $2,783,600, and the cause of that
+difference was not found. It has $861,003 for the passengers
+who land hours late or miss a connection where the scorecard has
+$1,275,639 for `passenger rights`: the solver has the mean of the
+carrier's flights, and the law is of each flight.
+
+**The world as it is.** The desk now carries a plan out when the solver
+has the day as the plan of the day has it: the flights that do not fly in
+the solver's day with no move are within 5 flights, or a fifth, of the
+flights that the plan of the day has cancelled for an aircraft or a
+crew. On the same 5 days the desk then carried out the plan of 1 day,
+the day as drawn. On the other 4 it did not trust the plan and mended
+line by line at once.
+
+| The day | The desk | Flights cancelled | No seat today | Miss a connection | Minutes of delay of the passengers | Aircraft out of place | `delays` | `passenger rights` |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| Dallas/Fort Worth closed | lines | 71, 66 | 21,332, 20,656 | 4,896, 4,976 | 12,734,084, 12,619,608 | 31, 33 | $2,783,600, $2,782,100 | $1,275,639, $1,186,974 |
+| 10 aircraft out of place | lines | 22, 18 | 12,292, 12,044 | 4,092, 4,204 | 8,999,732, 9,202,008 | 6, 4 | $1,744,050, $1,821,450 | $485,559, $556,299 |
+| The winter system | lines | 42, 38 | 18,280, 17,920 | 6,060, 6,172 | 17,842,240, 18,078,604 | 15, 11 | $4,548,050, $4,634,200 | $1,485,972, $1,497,627 |
+| The day as drawn | take: 131 legs with another aircraft, 3 cancelled, 305 held, 3 ferries, 10 refused | 19, 23 | 6,020, 4,760 | 7,580, 5,752 | 15,172,996, 15,040,188 | 7, 9 | $3,250,900, $3,119,100 | $451,440, $456,015 |
+| The recorded day | lines | 4, 3 | 4,004, 3,984 | 2,576, 2,580 | 8,656,264, 8,674,784 | 4, 3 | $2,278,650, $2,294,250 | $943,110, $968,355 |
+
+On the 4 days the line desk works each line when the day begins, where
+the desks as they were work a line 150 minutes before its leg. That
+cancels 1 to 5 flights fewer, and on 3 of the 4 days the line `delays`
+is $15,600 to $86,150 higher. The limit of 5 flights keeps the solver's plan from most days
+of this carrier: the solver's day and the plan of the day do not agree
+on the crews.
+
+**The 14 days of the compiled sky were not flown** with the desk. Each
+of them needs 2 to 8 minutes with no desk that solves, and a plan of 20
+seconds for each large carrier each hour is more time than this work
+had.
+
+**The time.** A plan of the carrier of 3,019 flights, 877 aircraft and
+481,388 passengers stops at its limit of 20 seconds, with 243 to 525
+moves that it chose. Jetway's `docs/protocols.md` has the time for 300, 2,000 and 5,000
+flights.
+
+### The projection
+
+The projection of the operations centre plays a day 300 times for each
+policy. The solver is not one of its policies. A plan of the solver for a
+carrier of 3,000 flights takes the 20 seconds of its limit, so 300 plays
+are 100 minutes for 1 policy, where the 4 policies of today take about 10
+seconds together. The tool `recovery` with an event answers the question
+for 1 event that is certain.
+
+### What the desk that solves the day does not do
+
+- A desk that solves the days of 2 carriers together, or a carrier with
+  the carrier that flies for it.
+- A crew that the plan moves. The solver of jetway gives a leg to another
+  crew, calls a reserve and positions a crew. The desk has no lever for
+  the first, and it leaves the reserves to the plan of the day. The
+  solver's day has no limit of a duty.
+- A swap between 2 types in the world, with the cabin sold on one and
+  flown on the other. The solver has it.
+- A spare aircraft in the plan. The desk gives a spare by its own rule,
+  as before.
+- A plan that is tried on the day and undone when the day is then worse.
+  The line desk does that for its 1 line.
+- The passengers who connect, for a carrier whose counter draws the
+  connection (`internal/host`) and whose booking has 1 flight. The solver
+  has the parties whose booking has 2 flights.
+- The solver in the projection, and a plan under the forecast's
+  uncertainty.
+- A flag of `skyd` for the desk. The lever `recovery` with `auto=off` is
+  the switch, for 1 carrier.
+- The reserves and the crew desk in the solver's day. They are why the
+  solver's day and the plan of the day do not agree, and why the desk
+  does not trust most plans of a large carrier.
+- The night rules as windows of an airport. A flight has the minutes
+  that the night rule holds it today, in its earliest time.
+- A ferry of the plan files no flight plan and has no release, as each
+  ferry of the world.
+
 ## Waits for connecting passengers
 
 75 minutes before a departure, the operations desk reads the passengers
@@ -3813,6 +4112,7 @@ flown in 1 minute 56 seconds.
 | `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach, the days since its check and where it has the next one; the checks that are due, the maintenance stations, the limit in days and the hours of a check. `spares` has the aircraft out of the lines, each with its `state` (`spare`, `heavy check` or `in use`), the `days_left` of a heavy check and the day of the world on which it comes back (`back_on_day`). `spares_free` and `heavy_checks` count them |
 | `GET /carrier/<code>/schedule` | the carrier's schedule by the day of the week: the flights and the seats of each day (`week`), the flights that do not fly each day with their days (`services`), the calendar date of the day and the flights that are off on it, and the travellers of the day against an ordinary day (`demand`) |
 | `GET /carrier/<code>/dispatch` | the dispatch desk: `policy` (`extra_min`, `tanker`), `day` (the releases that the desk has given, in numbers: the flights, those with a required alternate, the fuel at the gates in kg, the fuel cost in cents, the fuel for the next legs and its saving, the payload left behind, and the flights that held or went to an alternate) and `releases`. With `flight` and `board` it has that flight's release in full. With `extra` (minutes) or `tanker` (`on` or `off`) it has `trial`: the day under the policy in force and under that policy |
+| `GET /carrier/<code>/recovery` | the desk that solves the day: `policy` (`passengers`, `cost`, `morning`, `cancels`), `trouble`, `solve_at`, `late_min`, and `last`, the last plan that the desk made, with `choice` and `done`. With `plan=1` it has `plan`, a plan of the solver for the day as it is, and with `event` (`closure` or `rate`), `airport`, `in`, `duration` and `rate` a plan for the day with that event added. Nothing is carried out. A plan has `cost`, `before` and `bound` in cents, `lines`, `count`, `before_count`, `moves`, `solve_ms` and `stopped` |
 | `POST /carrier/<code>/noc/project` | a projection: `trials`, `method`, `policies`, `sensitivity`, and a `scenario`, real forecasts (`taf`) or `events` added to the forecast |
 | `POST /noc/inject` | an event added to the day. A weather event can say its kind (`wx`): `snow` or `freezing rain` puts de-icing in force. The kinds `gdp`, `afp`, `reroute` and `mit` are initiatives of the command centre, with `called`, `lat`, `lon`, `radius_km`, `miles`, `distance_nm`, `centres`, `airports`, `exempt`, `from` and `name`. A `groundstop` at an airport of the United States takes the fields of a scope |
 | `GET /noc/<code>` | the operations centre's page |
@@ -3820,10 +4120,11 @@ flown in 1 minute 56 seconds.
 The levers gain `standby` (`board`, `count`), `noc` (`policy`),
 `respond` (`unit`, `choice`), `swap`, `ferry`, `position`,
 `reinstate`, `subs`, `moveup`, `reroute`, `deice` (`policy`),
-`extrafuel` (`minutes`) and `tanker` (`policy`). The
+`extrafuel` (`minutes`), `tanker` (`policy`), `recovery` (`policy`) and
+`solve`. The
 departments gain `noc` and `labour`. `cmd/skyagent` has the tools `crew`,
-`crew_member`, `noc`, `aircraft`, `flow`, `dispatch`, `project` and
-`inject`.
+`crew_member`, `noc`, `aircraft`, `flow`, `dispatch`, `recovery`,
+`project` and `inject`.
 
 `cmd/skynoc` runs a projection offline against a compiled world, without
 a running sky:
@@ -3873,10 +4174,11 @@ laptop.
   database. A midnight that passes while the world is down does not
   close the day's books or move the calendar, and 2 such midnights count
   as 1. A region with no state file of its own keeps no day.
-- A desk that solves the day. The desk recovers 1 line at a time, with
-  the aircraft of the station. It counts the passengers of a flight and
-  not their fares or their connections, and it does not solve the
-  aircraft, the crews and the passengers of the whole day together.
+- A crew in the plan of the desk that solves the day, a swap between 2
+  types that it carries out, and its plan under a forecast: see [what
+  that desk does not do](#what-the-desk-that-solves-the-day-does-not-do). The line desk still
+  counts the passengers of a flight and not their fares or their
+  connections.
 - A ferry files no flight plan, takes no slot and is not on the globe.
   It takes no gate and is not de-iced.
 - Gates by terminal, or of 1 flight. A carrier's gates at an airport

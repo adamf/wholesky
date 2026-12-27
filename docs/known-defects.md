@@ -1793,3 +1793,21 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   fly for a carrier on another machine. Each machine must be started
   with the same `-regionals` and `-carriers`. In the code, and not in a
   test on 2 machines.
+
+
+## Open: the desk that solves the day and the crews
+
+Found on 26 December 2026, with the desk that solves the day. The solver's
+day has each crew on its legs, no reserve and no limit of a duty. The
+plan of the day calls reserves, positions crews and holds a duty to its
+limits. On a large carrier the 2 days do not agree with no move. They
+were more than 5 flights and a fifth apart on each of the 3 days of the
+compiled sky that were measured for that carrier, and on a recorded day
+the solver had 1,119 of 2,330 flights as lost. A
+plan that the desk carried out cancelled 2 to 19 flights more than the
+desks as they were ([noc.md](noc.md#the-days-that-break)).
+
+The desk now carries a plan out when the 2 days agree within 5 flights or
+a fifth, and mends line by line when they do not. That keeps the fault
+out of the day, and it keeps most plans of a large carrier out too. The
+repair is the reserves and the crew desk in the solver's problem.
