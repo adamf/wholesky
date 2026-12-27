@@ -44,6 +44,15 @@ package dayplan
 // the flight to the alternate (Flight.AirHold), and its aircraft, its crew
 // and its passengers are where it landed, as for a flight that a night
 // rule sends to another airport (surface.go).
+//
+// An airport takes no landing in 3 ways, and a flight in the air acts on
+// each in that 1 way: a closure with a start and an end that is added to
+// the day, weather under the limits, and an airport that a person closes
+// with no end (Close) and opens again (Reopen). The plan works the landing
+// of a flight out again each time that the times of its destination
+// change, until the flight has left its hold for its alternate
+// (Flight.DivertAt). A flight that still holds when its airport opens
+// lands there.
 
 import (
 	"math"
@@ -73,6 +82,10 @@ const (
 	// nearKept is the nearest airports that the plan keeps for each
 	// destination and body.
 	nearKept = 16
+	// NoEnd is the end of a time that has none: an airport that a person
+	// closed takes no landing until a person opens it (Plan.Close). It is
+	// about 2 years of minutes.
+	NoEnd = 1 << 20
 )
 
 // Ceiling is the ceiling in feet under a weather system with a factor.
@@ -93,7 +106,8 @@ const (
 )
 
 // Shut is a time in which an airport takes no landing: from Start to End,
-// in minutes of the day. Why is ShutClosed or ShutWeather.
+// in minutes of the day. Why is ShutClosed or ShutWeather. End is NoEnd
+// for an airport that is closed until a person opens it.
 type Shut struct {
 	Airport string `json:"airport"`
 	Start   int    `json:"start"`
@@ -318,14 +332,32 @@ func (p *Plan) Shuts() []Shut {
 }
 
 // ShutFor is the minutes from a minute of the day until an airport takes
-// landings again: 0 when it takes them at that minute.
+// landings again: 0 when it takes them at that minute. An airport that
+// is closed with no end has no such time. The world's rule for it is the
+// end of the day of that minute, until a person opens the airport.
 func (p *Plan) ShutFor(iata string, minute int) int {
 	if p == nil {
 		return 0
 	}
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	return p.shutFor(iata, minute)
+	wait := p.shutFor(iata, minute)
+	if minute+wait >= NoEnd {
+		return (minute/(24*60)+1)*24*60 - minute
+	}
+	return wait
+}
+
+// shutWhy is why an airport takes no landing at a minute of the day: the
+// reason of the first of its times that has the minute, and "" when it
+// takes landings then.
+func (p *Plan) shutWhy(iata string, minute int) string {
+	for _, s := range p.shut {
+		if s.Airport == iata && minute >= s.Start && minute < s.End {
+			return s.Why
+		}
+	}
+	return ""
 }
 
 func (p *Plan) shutFor(iata string, minute int) int {
@@ -369,9 +401,9 @@ func flyMinutes(km int) int { return int(math.Round(float64(km)/820*60)) + 10 }
 // the cells whose weather is under the limits. It keeps those times for
 // the choice of an alternate. The caller holds the lock.
 func (p *Plan) airborne(m *world.Manifest, cells []Cell, stops []GroundStop, now int) {
-	fresh := map[string][]Shut{}
+	at := map[string]bool{}
 	add := func(s Shut) {
-		fresh[s.Airport] = append(fresh[s.Airport], s)
+		at[s.Airport] = true
 		p.shut = append(p.shut, s)
 	}
 	for _, gs := range stops {
@@ -387,40 +419,112 @@ func (p *Plan) airborne(m *world.Manifest, cells []Cell, stops []GroundStop, now
 			add(Shut{Airport: ap, Start: c.Start, End: c.End, Why: ShutWeather})
 		}
 	}
-	if len(fresh) == 0 {
+	p.landings(m, at, now)
+}
+
+// Close has an airport take no landing from a minute of the day, with no
+// end: a person closed it. Each flight in the air to it acts on that as
+// on a closure that was added to the day. It holds on its fuel at the
+// airport, and it flies to its alternate when that fuel is used
+// (Flight.DivertAt). The airport is no alternate of another flight until
+// Reopen. It returns the flights whose fate changed.
+func (p *Plan) Close(m *world.Manifest, iata string, now int) []world.Flight {
+	if p == nil {
+		return nil
+	}
+	return p.change(m, now, func() {
+		for _, s := range p.shut {
+			if s.Airport == iata && s.End == NoEnd {
+				// It is closed.
+				return
+			}
+		}
+		p.shut = append(p.shut, Shut{Airport: iata, Start: now, End: NoEnd, Why: ShutClosed})
+		p.landings(m, map[string]bool{iata: true}, now)
+	})
+}
+
+// Reopen has an airport that Close closed take landings again from a
+// minute of the day. A flight that holds there, or that has not come
+// there, lands there: at its time, or at this minute when it holds. A
+// flight that has left its hold for its alternate lands at its alternate.
+// It returns the flights whose fate changed.
+func (p *Plan) Reopen(m *world.Manifest, iata string, now int) []world.Flight {
+	if p == nil {
+		return nil
+	}
+	return p.change(m, now, func() {
+		was := false
+		for i := range p.shut {
+			if s := &p.shut[i]; s.Airport == iata && s.End == NoEnd {
+				s.End, was = now, true
+			}
+		}
+		if was {
+			p.landings(m, map[string]bool{iata: true}, now)
+		}
+	})
+}
+
+// landings works out the landing of each flight in the air to a set of
+// airports, from the times in which those airports take no landing as the
+// plan now has them. A flight that holds for its own airport, and whose
+// alternate is one of the set, is worked out too: it goes to another
+// airport. A flight that has landed keeps its fate, and so does a flight
+// that has left its hold for its alternate. The caller holds the lock.
+func (p *Plan) landings(m *world.Manifest, at map[string]bool, now int) {
+	if len(at) == 0 {
 		return
 	}
 	a := p.alternatesOf(m)
 	for _, f := range m.Flights {
-		shuts := fresh[f.To]
 		pf := p.Flights[Key(f)]
-		if len(shuts) == 0 || pf == nil || pf.Cancelled || pf.Divert != "" || !gone(f, pf, now) {
+		// A flight to one of the airports, or a flight whose alternate is
+		// one of them.
+		if pf == nil || !(at[f.To] || at[pf.Divert]) || pf.Cancelled || !gone(f, pf, now) {
 			continue
 		}
-		land := f.ArrMin + pf.ArrDelay
-		if land <= now {
+		if pf.Divert != "" && (pf.DivertWhy == "" || now >= pf.DivertAt) {
+			// A night rule sends it to another airport, or it has left
+			// its hold.
 			continue
+		}
+		if f.ArrMin+pf.ArrDelay <= now {
+			continue
+		}
+		p.tally(pf, -1)
+		// The flight is at its airport at the time that it had with no
+		// hold. What an earlier pass gave it is worked out again.
+		land := f.ArrMin + pf.ArrDelay - pf.AirHold
+		pf.ArrDelay -= pf.AirHold
+		pf.AirHold, pf.DivertAt = 0, 0
+		if pf.Divert != "" {
+			pf.Divert, pf.CurfewAt, pf.DivertWhy = "", "", ""
 		}
 		// The minutes until the airport takes landings again, and none
 		// when it takes them at the minute of the landing.
 		wait := p.shutFor(f.To, land)
-		p.tally(pf, -1)
+		leaves := land + pf.CanHold
 		alt, fly := pf.Alternate, pf.AltMin
-		if leaves := land + pf.CanHold; alt == "" || !p.takes(a, alt, leaves) {
+		if alt == "" || !p.takes(a, alt, leaves) {
 			var km int
 			alt, km = p.alternate(m, f.To, f.Equipment, leaves)
 			fly = flyMinutes(km)
 		}
-		if wait <= pf.CanHold || alt == "" {
-			// The airport opens while the flight can hold, or the schedule
-			// has no airport for the flight: it waits.
-			pf.AirHold += wait
-			pf.ArrDelay += wait
-		} else {
-			pf.Divert, pf.CurfewAt, pf.DivertWhy = alt, f.To, shuts[0].Why
-			pf.AirHold += pf.CanHold + fly
-			pf.ArrDelay += pf.CanHold + fly
+		switch {
+		case wait <= pf.CanHold:
+			// The airport opens while the flight can hold: it waits.
+			pf.AirHold = wait
+		case alt != "":
+			pf.Divert, pf.CurfewAt, pf.DivertWhy, pf.DivertAt = alt, f.To, p.shutWhy(f.To, land), leaves
+			pf.AirHold = pf.CanHold + fly
+		case land+wait < NoEnd:
+			// The schedule has no airport for the flight: it waits for the
+			// end that the closure has. A flight to an airport that is
+			// closed with no end keeps its time.
+			pf.AirHold = wait
 		}
+		pf.ArrDelay += pf.AirHold
 		p.tally(pf, +1)
 	}
 }

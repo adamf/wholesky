@@ -159,12 +159,15 @@ type Flight struct {
 	// flight holds in the air, and flies to its alternate, when its
 	// destination takes no landing: it lands that much later. DivertWhy is
 	// why the flight lands at its alternate, ShutClosed or ShutWeather, and
-	// "" for a flight that a night rule sends to another airport. See
-	// alternate.go.
+	// "" for a flight that a night rule sends to another airport. DivertAt
+	// is the minute of the day at which such a flight leaves its hold at
+	// its destination for its alternate: until then the plan works its
+	// landing out again when the airport opens. See alternate.go.
 	Alternate       string
 	AltMin, CanHold int
 	AirHold         int
 	DivertWhy       string
+	DivertAt        int
 	// Off says the schedule does not have the flight on this day of the
 	// week (world.Flight.Days, Plan.Calendar). The flight is not flown and
 	// is not counted: it is in no line, it has no crew, and the summary
