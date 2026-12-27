@@ -1140,13 +1140,57 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   has the version of the models. A state file whose rates are of another
   version gives none back, and each rate is worked out again from the
   plan of that start. A rate does not move inside a run.
+- **Each carrier of the world had the cost table of the United
+  States.** The fares of a region are a share of the fare line: 0.60 in
+  Europe. The rate for staff and overheads brought each carrier's cost
+  without fuel to the table of the carriers of the United States, whole.
+  On a closed day of a European world each carrier lost 50 to 120 % of
+  its revenue. A carrier now has a share of the table for its region and
+  its kind, from the reports of Lufthansa Group, Air France-KLM, easyJet,
+  Ryanair, Copa, LATAM and Azul for 2025
+  ([business.md](business.md#carriers-outside-the-united-states)). The
+  version of the models is 3, so a saved rate is worked out again. The
+  bridge of a carrier has the published figures of airlines of its
+  region, and says that no figure was read where none was. In the
+  measure of 4 carriers of Europe, easyJet went from -28.5 % to -6.3 %
+  and Transavia France from -52.6 % to -27.1 %.
 - **The margin of a peak day was held against an airline's year.** The
   docs gave the margins of the recorded day, which is the Wednesday
   before Thanksgiving, beside an airline's margin for a year. The docs
   now say that the day is a peak day, and the `finance` tool has a
   bridge of each line to the airlines' reports
-  ([business.md](business.md#the-bridge-to-an-airline)). The margin of
-  a week is not measured: see "Open: money".
+  ([business.md](business.md#the-bridge-to-an-airline)). A week of
+  January is measured ([business.md](business.md#a-week-of-money)): the
+  best day of a week has 8 to 10 points more margin than the week.
+- **An aircraft that stood a day lost its defects.** With the days of
+  the week, 1,050 aircraft of the compiled sky have no leg on a Tuesday
+  and a Saturday. The plan kept no state for such an aircraft. Its open
+  defects were gone on the next morning: no station did the work, and
+  the work had no cost. The defects that the night before closed were in
+  no list on that day, and their cost was in no scorecard. Found on 27
+  December 2026, when the 14 days were flown with the calendar and the
+  defects together. An aircraft with no leg now has a stand of its own
+  (`internal/dayplan/stand.go`). A station where it stands does the
+  work, and at an airport that is no station the defects stay open. See
+  "Defects and the minimum equipment list" in [noc.md](noc.md).
+- **An aircraft that a swap left with no leg lost the defects of its
+  day.** A swap can give each leg of an aircraft to another aircraft
+  that has no leg for it. The plan made the state of an aircraft when a
+  leg named it, and such an aircraft had none. The list of its defects
+  stayed as it was before the swap. Its night began with the defects of
+  the morning. A defect that the day found was gone on the next day. A
+  defect that the day closed was closed again in the night, and its
+  cost was counted 2 times. Found on 27 December 2026: 4 days with the
+  calendar and the defects lost 1 defect of 15,587 in this way. A pass
+  of the plan now has each aircraft of the lines that it works.
+- **The fuel for the next leg followed the line, and not the
+  aircraft.** The dispatch desk took the next leg of a flight from the
+  line of the schedule. After a swap of the plan another aircraft flies
+  the later legs of a line. A flight then carried fuel for a leg that
+  its aircraft did not fly, and that leg had the fuel in the tanks of
+  another aircraft. Found on 27 December 2026. The desk now takes the
+  next leg that the aircraft of the flight flies. See "The baseline of
+  14 days" in [noc.md](noc.md).
 
 ## Open: the day and its clock
 
@@ -1168,7 +1212,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   technical.** It takes no spare for an aircraft that is out of place,
   or for one that is over the limit of its routine check. A swap in the
   plan is between 2 aircraft that each have a line, and a spare has
-  none. The `swap` lever does not take a spare.
+  none. The `swap` lever does not take a spare. The desk takes no spare
+  for a leg that a limit of a deferred defect stops, and a spare has no
+  defect: the plan draws none for an aircraft out of the lines.
 - **A heavy check is a count of days.** The plan knows which aircraft of
   a fleet are in a heavy check, for how many days, and when each comes
   back. The check has no tasks, no hangar and no cost of its own. The
@@ -1418,6 +1464,21 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   its hold for its alternate lands there, also when a person closes that
   airport after it left. See "What the dispatch desk does not do" in
   [noc.md](noc.md#dispatch).
+- **A cancelled flight keeps the minutes that the airports gave it.**
+  The plan works the queue for the runway, the de-icing and the gates
+  for the flights that fly. A flight that is cancelled after that keeps
+  its minutes of a wait for the runway, of a de-icing and of work at the
+  gate. On a day of the compiled sky 8 to 28 cancelled flights have the
+  minutes of a wait for the runway, and 4 at the most have those of a
+  de-icing. No count of the operations centre and no cost has them.
+  The line of the delay that a seat reads for the flight names them.
+  Found on 27 December 2026, when the 14 days were flown with each
+  mechanism.
+- **An aircraft that goes technical has no defect.** 1 flight in 150 has
+  its aircraft go technical after check-in opens, and a spare or a
+  smaller aircraft takes the flight. That draw is older than the
+  deferred defects. The aircraft has no defect in the list for it, no
+  station does work on it, and it flies its next leg.
 - **The defects of the aircraft are held against no measurement.** 1
   aircraft in 8 finds a defect that can be deferred on a day. That rate,
   the share of each item, the category of each item, the minutes of work
@@ -1436,7 +1497,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   conditioning pack is that of a Boeing 737, and the world has it for
   each type. A leg of more than 180 minutes then has no aircraft, and
   22,788 of the 103,688 flights of the compiled sky are that long. An
-  airline flies some of them at a low flight level with more fuel.
+  airline flies some of them at a low flight level with more fuel. The
+  dispatch release does not have the defects of the aircraft: a shorter
+  leg with 1 pack inoperative has the fuel of its normal flight level.
 - **An aircraft whose stands at a station are short keeps its defect to
   the end of the interval.** The desk takes an aircraft to a station for
   a defect only when its night is at no station. An aircraft whose nights
@@ -1700,25 +1763,53 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: money
 
-- **The margin of a week is not measured.** A recorded day is a peak
-  day, and a week has quiet days. `TestWhatAWeekOfMoneyIsOnAWorld` is
-  built to fly the 7 days, and its run of 27 December 2026 ended on the
-  fourth day with no figure. It writes its figures after the last day,
-  and it boots each day in 1 process: a run needs a process for each
-  day (`WHOLESKY_DAYS`) and a machine with no other load.
+- **A carrier of Europe still loses money on a measured day.** After
+  the table by region, Lufthansa has -16 %, Air France -15 %, easyJet
+  -6 % and Transavia France -27 % on a day of January 2027
+  ([business.md](business.md#carriers-outside-the-united-states)). The
+  fuel of that day is about 10 points. A network carrier flies its
+  flights of Europe alone, with no long flights to pay for them.
+  Transavia France earns a quarter less than Transavia reports. What the
+  law owes a passenger is 4 times what Lufthansa reports for flight
+  irregularities, in a measure where nobody recovers a cancelled flight.
+- **The cost table of 4 regions is an estimate.** A carrier of Asia,
+  the Middle East, Africa or Oceania has the share of its region's
+  fares: 0.55, 0.75, 0.90 and 0.80. So has an ultra-low-cost carrier of
+  Latin America. No report with a cost without fuel was read for them.
+  The events of a day are from carriers of the United States, and a day
+  of Europe costs 2 to 4 times as much in events.
+- **The aircraft line is a third to a half over the reports.** It is so
+  for carriers of the United States and of Europe. The world rents each
+  leased aircraft at the rate of a new lease.
+- **The margin of a year is an estimate.** A week of July 2025 and a
+  week of January 2026 are measured, with 4 of the 12 carriers of the
+  test world of the United States
+  ([business.md](business.md#a-week-of-money)). The year is the 12
+  months between the 2 weeks, by each month's count of travellers: 6.9 %
+  for United. The other 8 carriers and the other months are not flown.
+- **A name list of more than 60 lines is not sent.** On the recorded
+  day of the measure, the list of American 2337 from Columbus had 62
+  lines, and the message was refused: "the message must be split". The
+  flight had no check-in and no door count. It was 1 flight of 12,365,
+  in 1 of 2 runs.
+- **A Saturday loses a quarter of its revenue.** The schedule of a
+  Saturday has 9 flights in 10 of a busy day, for 0.76 of the
+  travellers at the fares of leisure travellers. No carrier of the world
+  takes flights out of a quiet day.
 - **The fuel is of the world's day, and the fares are of April 2025 to
   March 2026.** The spot price had a mean of $2.23 a gallon in those 12
-  months. A world that starts now has $3.33. On the recorded day of the
-  measure the fuel line is 31 to 33 % over the network carriers' reports
-  for 2025, and it takes about 8 points from each margin. The fares do
-  not follow the fuel.
+  months. After the end of the record the price is drawn from the seed
+  of the world: on 26 January 2027 a world of seed 0 has $4.02 and a
+  world of seed 1 has $3.33. The same week of January has 10 to 16
+  points less margin at $3.40 than at $2.20, and 13 to 21 points less
+  at $4.00. The fares do not follow the fuel.
 - **An ultra-low-cost carrier pays for the events of its day 2 times.**
   The rate for staff and overheads takes the events out for a network
   carrier and a hybrid carrier, from 1 measured day of 4 carriers. No
   ultra-low-cost carrier was measured. Its table for 2025 is also an
   estimate: no report of such a carrier was read, and the bridge has no
   published figure for it.
-- **A hybrid carrier earns 27 % more for a seat-mile than Southwest
+- **A hybrid carrier earns 28 % more for a seat-mile than Southwest
   reports.** The fare of a trip is on the report's line. A passenger of
   the world flies about 1 flight, and a Southwest passenger's trip is
   1,040 miles over flights of 780 miles.
@@ -1732,7 +1823,7 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   aircraft that a carrier owns.
 - **A low-cost carrier pays 65 % of an airport's charge.** That share
   is an estimate. Southwest's report has 1.21 cents for a seat-mile, and
-  the world's Southwest pays 0.94.
+  the world's Southwest pays 1.00.
 - **The shortest trips pay 9 % over the report's line.** Trips of 1,000
   to 1,499 miles pay 5 % under it. The calibration holds each band
   within a tenth.

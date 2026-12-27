@@ -974,6 +974,19 @@ The plan works a defect by these rules.
 - **The night is 1 stand.** When the day ends, the plan works the night
   of an aircraft with an open defect to the first leg of its line on the
   next day.
+- **An aircraft with no leg on a day stands.** With
+  [the days of the week](#the-days-of-the-week), an aircraft can have no
+  leg on a day. It stands where the day began with it, and its stand goes
+  on from the night before to its first leg of a later day. A station
+  does the work in that stand as in a night, with the part that is there
+  for a stand of that day. The work of a day does not begin before the
+  first minute of the day. At an airport that is no station the defects
+  stay open, and their intervals go on. The aircraft is in the list of
+  the carrier's defects on the day, and the lever `fix` chooses for 1 of
+  its defects. The plan takes it that the aircraft had its check in the
+  stand, as before. Until 27 December 2026 an aircraft that stood a day
+  began the next day with no defect: no station did the work, and the
+  work had no cost.
 - **A part costs a day.** The first station that does not have the part
   orders it, 1 time for a defect, and the carrier sends the part to where
   the aircraft is. The aircraft flies with the defect open. A stand at a
@@ -1122,8 +1135,6 @@ These parts are not built.
 - A defect that somebody adds to the day.
 - The defects in a projection of the operations centre. A projection
   plays the day from the schedule, and finds no defect.
-- An aircraft that stands a day of the week keeps no open defect: the plan
-  takes it that the airline closed them, as it takes the check.
 
 ### A world that stops and starts again
 
