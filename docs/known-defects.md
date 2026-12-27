@@ -652,8 +652,8 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the clock has passed midnight, the crews' records take the saved day,
   and the new day begins with each aircraft where that day left it. A
   world that starts on a changed schedule keeps the records and the
-  places of the aircraft. On `world.json` the first file is 6.3 MB and
-  the second 73.4 MB. The rules and the figures are in
+  places of the aircraft. On the whole sky with the cabins the first file is
+  7.5 MB and the second 60.1 MB. The rules and the figures are in
   [noc.md](noc.md), "A world that stops and starts again".
 - **The pages did not show what the day now does.** No page listed the
   aircraft, and the departures board had no aircraft, type or regional

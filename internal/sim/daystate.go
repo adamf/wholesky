@@ -109,11 +109,12 @@ const (
 )
 
 // compressDay says the day file and the file of records are compressed
-// with DEFLATE at its fastest level. On the whole sky, 103,688 flights
-// and 913,411 crew members, the day file is 6.3 MB where it is 16.8 MB
-// as it is, for 0.08 s more to write. The file of records is 73.4 MB
-// where it is 183.0 MB, for 0.74 s more, once a day. The figures are in
-// TestTheSizeOfTheDaysFilesOnAWorld.
+// with DEFLATE at its fastest level. On the whole sky of 23 December
+// 2026, 103,688 flights and 913,411 crew members, the day file was 6.3
+// MB where it was 16.8 MB as it is, for 0.08 s more to write. The file
+// of records was 73.4 MB where it was 183.0 MB, for 0.74 s more, once a
+// day. With the cabins the files are 7.5 MB of 19.6 MB and 60.1 MB of
+// 149.5 MB. The figures are in TestTheSizeOfTheDaysFilesOnAWorld.
 const compressDay = true
 
 // dayEvery is the least time between 2 writes of the day, and dayShare

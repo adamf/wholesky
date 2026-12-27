@@ -46,7 +46,10 @@ and block time. The block time of the 336 days before the record is
 carried as one number. At boot the record is drawn from the member's
 line, and some members have flown hard enough to be near a limit.
 
-The whole sky has about 913,000 crew members. Their rosters take about
+The whole sky has about 746,000 crew members with the cabins. The cabin
+crew of a flight follows its seats, and the world file of 26 December
+2026 had about 812,000 with the seats of before. On 23 December 2026
+the rosters of an older file, with about 913,000 members, took about
 500 MB and 5 s to staff. `skyd -no-crew` turns the rosters off. The plan
 then flies every duty with any crew and calls reserves at every hub, as
 it did before rosters.
@@ -1182,8 +1185,8 @@ The 2 files have different sizes and change at different times.
 
 | File | Contents | Written | Size on the whole sky |
 | --- | --- | --- | --- |
-| `state.json.day` | The plan, the crews of the day, and what the world has told others | Each 2 seconds at the least, at midnight, and when the world stops | 6.3 MB |
-| `state.json.crew` | Each crew member's record of the last 28 days | At midnight, and with the first write after a start | 73.4 MB |
+| `state.json.day` | The plan, the crews of the day, and what the world has told others | Each 2 seconds at the least, at midnight, and when the world stops | 7.5 MB |
+| `state.json.crew` | Each crew member's record of the last 28 days | At midnight, and with the first write after a start | 60.1 MB |
 
 The day file has 3 parts.
 
@@ -1208,21 +1211,24 @@ The day file has 3 parts.
 Each time in the file is a minute of the day. A world that starts again
 under another date has the same day.
 
-The whole sky has 103,688 flights and 913,411 crew members. These
-figures are from an Apple M2 Max.
+The whole sky has 103,688 flights and 746,003 crew members of 515
+rosters, with the cabins. The sizes are of 27 December 2026. The times
+are of 23 December 2026, on an older world file with 913,411 crew
+members: the day file was 6.3 MB then and the file of records 73.4 MB.
+The figures are from an Apple M2 Max.
 
 | Step | Time | Size |
 | --- | --- | --- |
 | The world reads the day from the plan and the rosters | 0.12 s | |
-| The day as gob | 0.09 s | 16.8 MB |
-| The day as JSON | 0.26 s | 66.5 MB |
-| The day file, compressed | 0.08 s to write, 0.17 s to read | 6.3 MB |
-| The file of records, compressed | 0.83 s to write, 0.83 s to read | 73.4 MB |
-| The file of records, not compressed | 0.09 s to write, 0.02 s to read | 183.0 MB |
+| The day as gob | 0.09 s | 19.6 MB |
+| The day as JSON | 0.26 s | 115.1 MB |
+| The day file, compressed | 0.08 s to write, 0.17 s to read | 7.5 MB |
+| The file of records, compressed | 0.83 s to write, 0.83 s to read | 60.1 MB |
+| The file of records, not compressed | 0.09 s to write, 0.02 s to read | 149.5 MB |
 | The world puts the day and the records back | 0.22 s | |
 
 The state file is 1 JSON document that the world writes after each
-small change. The day is not in it, because the day as JSON is 66.5 MB.
+small change. The day is not in it, because the day as JSON is 115.1 MB.
 The 2 files are gob, compressed with DEFLATE at its fastest level.
 
 The world writes the day file each 2 seconds at the least, and waits 20
@@ -1276,7 +1282,7 @@ A world on several machines keeps the day on each machine that has a
 state file of its own. A region with no such file keeps what a restart
 must not forget at the core, as 1 JSON document of at most 8 MB inside
 the core's state file. The day does not go that way: the day of the
-whole sky is 66.5 MB as JSON. Such a region builds its day from the
+whole sky is 115.1 MB as JSON. Such a region builds its day from the
 schedule when it starts again, as before. The core then tells it the
 clock, the calendar day, the fares and the closed airports.
 

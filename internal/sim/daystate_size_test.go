@@ -35,6 +35,14 @@ import (
 // is 2.7 times less to write for 0.08 s. The records are written once a
 // day with the clock held, and compressed they are 110 MB less on a
 // volume that holds 2 copies while 1 replaces the other.
+//
+// On 27 December 2026 the sky that is compiled with the cabins is
+// 103,688 flights and 746,003 crew members of 515 rosters, with 50,251
+// duties: the cabin crew of a flight follows its seats, and the world
+// file of 26 December 2026 has 812,320 members. The day is 19.6
+// MB as gob and 115.1 MB as JSON. The day file is 7.5 MB compressed, and
+// the file of records is 60.1 MB compressed and 149.5 MB as it is. The
+// times were not measured again: the machine had other work.
 func TestTheSizeOfTheDaysFilesOnAWorld(t *testing.T) {
 	path := os.Getenv("WHOLESKY_WORLD")
 	if path == "" {
