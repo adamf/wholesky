@@ -201,6 +201,13 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
+		// WHOLESKY_CARRIERS names the carriers of the test world to fly,
+		// and is each of the 12 when it is not set. A carrier's booking
+		// windows are sold to its own travellers, so its day is the same
+		// with the other carriers and without them.
+		if want := strings.Fields(os.Getenv("WHOLESKY_CARRIERS")); len(want) > 0 {
+			m = onlyCarriers(m, want)
+		}
 		monday := time.Date(2027, 3, 1, 0, 0, 0, 0, time.UTC)
 		want := os.Getenv("WHOLESKY_DAYS")
 		for d := 0; d < 7; d++ {
@@ -221,21 +228,7 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 		if err := json.Unmarshal(raw, &all); err != nil {
 			t.Fatal(err)
 		}
-		want := map[string]bool{}
-		for _, c := range strings.Fields(os.Getenv("WHOLESKY_CARRIERS")) {
-			want[c] = true
-		}
-		m := &world.Manifest{Airports: all.Airports}
-		for _, c := range all.Carriers {
-			if want[c.Designator] {
-				m.Carriers = append(m.Carriers, c)
-			}
-		}
-		for _, f := range all.Flights {
-			if want[f.Carrier] {
-				m.Flights = append(m.Flights, f)
-			}
-		}
+		m := onlyCarriers(&all, strings.Fields(os.Getenv("WHOLESKY_CARRIERS")))
 		started := time.Now()
 		days = append(days, flyMoneyDay(t, m, Options{Fill: 0.85, FillSeed: 3, BurnIn: 9, Groups: true, Loyalty: true}))
 		t.Logf("the day flown in %s", time.Since(started).Round(time.Second))
@@ -258,6 +251,27 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 			checkBridge(t, r.Carrier, airline.Scorecard{Revenue: r.Revenue, Cost: r.Cost, Costs: r.Costs}, r.Bridge)
 		}
 	}
+}
+
+// onlyCarriers is a world with some of the carriers of another, and their
+// flights.
+func onlyCarriers(all *world.Manifest, codes []string) *world.Manifest {
+	want := map[string]bool{}
+	for _, c := range codes {
+		want[c] = true
+	}
+	m := &world.Manifest{Airports: all.Airports}
+	for _, c := range all.Carriers {
+		if want[c.Designator] {
+			m.Carriers = append(m.Carriers, c)
+		}
+	}
+	for _, f := range all.Flights {
+		if want[f.Carrier] {
+			m.Flights = append(m.Flights, f)
+		}
+	}
+	return m
 }
 
 // checkBridge holds a bridge to the scorecard that it was made from: its
