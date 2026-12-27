@@ -142,9 +142,10 @@ Say these before they do. Each is in
 - A day's margin was 33 to 36 % for the 3 network carriers and 42 % for
   Southwest until 27 December 2026. The base fares then had the taxes
   of the report's fare in them, and the rate for staff and overheads was
-  of 2019. A measure of the day at the new level, with the fuel of
-  November 2025 and the cabins 0.78 to 0.81 full, has 10 to 13 % and
-  21 % ([business.md](business.md#the-bridge-to-an-airline)). The hosted
+  of 2019. A measure of the day at the new level, with the cabins of
+  27 December 2026, the fuel of November 2025 and 0.78 to 0.81 of the
+  seats full, has 9 to 12 % and 23 %
+  ([business.md](business.md#the-bridge-to-an-airline)). The hosted
   day has fuller cabins and was not measured again. This day is the
   busiest of the year.
 - An airline on autopilot recovers a line by a simple rule: the fewest

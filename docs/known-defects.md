@@ -1179,14 +1179,17 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   without fuel to the table of the carriers of the United States, whole.
   On a closed day of a European world each carrier lost 50 to 120 % of
   its revenue. A carrier now has a share of the table for its region and
-  its kind, from the reports of Lufthansa Group, Air France-KLM, easyJet,
-  Ryanair, Copa, LATAM and Azul for 2025
+  its kind, from the reports of Lufthansa Group, Air France-KLM, Copa,
+  LATAM and Azul for 2025, of easyJet for the year to 30 September 2025
+  and of Ryanair for the year to 31 March 2026
   ([business.md](business.md#carriers-outside-the-united-states)). The
-  version of the models is 3, so a saved rate is worked out again. The
+  version of the models was then 3, so a saved rate was worked out
+  again. The
   bridge of a carrier has the published figures of airlines of its
   region, and says that no figure was read where none was. In the
-  measure of 4 carriers of Europe, easyJet went from -28.5 % to -6.3 %
-  and Transavia France from -52.6 % to -27.1 %.
+  measure of 4 carriers of Europe with the cabins and no fuel part,
+  easyJet goes from -27.0 % to -4.9 % and Transavia France from -51.1 %
+  to -25.6 %.
 - **The margin of a peak day was held against an airline's year.** The
   docs gave the margins of the recorded day, which is the Wednesday
   before Thanksgiving, beside an airline's margin for a year. The docs
@@ -1194,7 +1197,7 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   bridge of each line to the airlines' reports
   ([business.md](business.md#the-bridge-to-an-airline)). A week of
   January is measured ([business.md](business.md#a-week-of-money)): the
-  best day of a week has 8 to 10 points more margin than the week.
+  best day of a week has 8 to 11 points more margin than the week.
 - **An aircraft that stood a day lost its defects.** With the days of
   the week, 1,050 aircraft of the compiled sky have no leg on a Tuesday
   and a Saturday. The plan kept no state for such an aircraft. Its open
@@ -1928,48 +1931,63 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: money
 
-- **A carrier of Europe still loses money on a measured day.** After
-  the table by region, Lufthansa has -16 %, Air France -15 %, easyJet
-  -6 % and Transavia France -27 % on a day of January 2027
-  ([business.md](business.md#carriers-outside-the-united-states)). The
-  fuel of that day is 7 to 15 points. With the fuel part of a fare
-  they have -24 %, -13 %, 0 % and -17 %
-  ([business.md](business.md#a-week-of-money-with-the-fuel-part)).
-  Lufthansa's -16 % had a surcharge that no traveller saw, which was
-  7.8 % of its revenue and is gone. A network carrier flies its
-  flights of Europe alone, with no long flights to pay for them.
-  Transavia France earns a quarter less than Transavia reports. What the
-  law owes a passenger is 4 times what Lufthansa reports for flight
-  irregularities, in a measure where nobody recovers a cancelled flight.
+- **A carrier of Europe still loses money on a measured day.** With
+  the cabins and the fuel part of a fare, Lufthansa has -26 %, Air
+  France -16 % and Transavia France -16 % on a day of January 2027, and
+  easyJet has 1 %
+  ([business.md](business.md#carriers-outside-the-united-states)). With
+  no fuel part Lufthansa has -28 %, Air France -16 %, Transavia France
+  -26 % and easyJet -5 %. The fuel of that day is 7 to 14 points. A
+  network carrier flies its flights of Europe alone, with no long
+  flights to pay for them. Transavia France earns a fifth less than
+  Transavia reports. What the law owes a passenger is 4 times what
+  Lufthansa reports for flight irregularities, in a measure where nobody
+  recovers a cancelled flight.
+- **A network carrier of Europe pays for the cabin of a carrier of the
+  United States.** It has American's narrow-body: 150 seats on an A320,
+  with 12 in front. An airline of Europe has economy seats with the
+  middle seat free in front. With the cabins Lufthansa has 13 % fewer
+  seats on the same flights, and its cost for a seat-mile is 5 % higher.
 - **The cost table of 4 regions is an estimate.** A carrier of Asia,
   the Middle East, Africa or Oceania has the share of its region's
   fares: 0.55, 0.75, 0.90 and 0.80. So has an ultra-low-cost carrier of
   Latin America. No report with a cost without fuel was read for them.
   The events of a day are from carriers of the United States, and the
-  measured day of Europe costs 2 to 5 times as much in events.
-- **The aircraft line is a third to a half over the reports.** It is so
-  for carriers of the United States and of Europe. The world rents each
-  leased aircraft at the rate of a new lease.
+  measured day of Europe costs 1.4 to 4.8 times as much in events.
+- **The aircraft line is 52 to 71 % over the reports.** It is so for
+  carriers of the United States and for easyJet. The world rents each
+  leased aircraft at the rate of a new lease. Before the cabins the line
+  was a third to a half over: an aircraft of a network carrier has 16 %
+  fewer seats with them.
 - **The margin of a year is an estimate.** A week of July 2025 and a
   week of January 2026 are measured, with 4 of the 12 carriers of the
   test world of the United States
   ([business.md](business.md#a-week-of-money)). The year is the 12
-  months between the 2 weeks, by each month's count of travellers: 6.9 %
-  for United. The other 8 carriers and the other months are not flown.
-- **A Saturday loses a quarter of its revenue.** The schedule of a
-  Saturday has 9 flights in 10 of a busy day, for 0.76 of the
-  travellers at the fares of leisure travellers. No carrier of the world
+  months between the 2 weeks, by each month's count of travellers:
+  6.1 % for United, with the cabins. The other 8 carriers and the other
+  months are not flown.
+- **A Saturday of January loses 10 to 34 % of its revenue.** The
+  schedule of a Saturday has 9 flights in 10 of a busy day, for 0.76 of
+  the travellers at the fares of leisure travellers. United loses 34 %,
+  Spirit 22 %, Frontier 20 % and Southwest 10 %. No carrier of the world
   takes flights out of a quiet day.
-- **The fares follow the fuel, and the margin of a network carrier does
-  not.** Each fare has a fuel part since 27 December 2026
+- **The fares follow the fuel, and the margins do not.** Each fare has
+  a fuel part since 27 December 2026
   ([business.md](business.md#a-week-of-money-with-the-fuel-part)). In a
-  week of January 2027 at $3.33 a gallon, Southwest, Spirit and Frontier
-  have 57 to 74 % of what the fuel cost more back in revenue. United has
-  6 %: it loses 4.4 % of its passengers, and those who fly buy lower
-  classes. A leisure traveller of the world pays up to a multiple of
-  the lowest fare of the fare line, whatever fuel costs, and a network
-  carrier files over that fare. No carrier takes seats out when fuel
-  costs more.
+  week of January 2027 at $3.32 to $3.56 a gallon, with the cabins,
+  Spirit has 11.3 of its 15.6 points of margin again, Frontier 9.6 of
+  15.0, Southwest 4.7 of 9.8 and United 0.1 of 11.5. What is left has 3
+  parts, and cause 5 of
+  [the bridge](business.md#the-bridge-to-an-airline) has the same 3. A
+  traveller of a network carrier buys a lower class or does not fly:
+  United loses 5.6 % of its passengers, and its revenue does not rise.
+  A leisure traveller of the world pays up to a multiple of the lowest
+  fare of the fare line, whatever fuel costs, and a network carrier
+  files over that fare. A passenger of Southwest pays about half of the
+  part: its fares for a passenger rise by $9 where the part is $18. And
+  the part is worked out for 0.82 of the seats full, where the week has
+  0.67 to 0.74 of them full: no carrier takes seats out when fuel costs
+  more.
 - **The step, the load and the floor of the fuel part are the world's
   own.** The step of 15 cents is Japan Airlines' ¥1,000 a barrel at 1
   rate of exchange. A difference of less than 1 step moves no fare. On
@@ -2011,22 +2029,28 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   `internal/sim/export_measure_test.go`). The dollar figures of fuel in
   their days are at the price of seed 0. Traced in the code on 27
   December 2026.
-- **A hybrid carrier earns 28 % more for a seat-mile than Southwest
+- **A hybrid carrier earns 29 % more for a seat-mile than Southwest
   reports.** The fare of a trip is on the report's line. A passenger of
   the world flies about 1 flight, and a Southwest passenger's trip is
   1,040 miles over flights of 780 miles.
-- **The maintenance line is 70 % over the reports' line.** The reports
+- **The maintenance line is 2 times the reports' line for a network
+  carrier, and 2.8 times for Southwest.** The reports
   have materials and outside repairs, and the world's rate has the
   wages too, scaled from a figure for the fleets of the world. The part
   that is a fault is not known. The rate for staff and overheads takes
-  up the difference, so the total is the published one.
+  up the difference, so the total is the published one. Before the
+  cabins the line was 70 % over for a network carrier: the rate is for a
+  block hour, and the aircraft has 16 % fewer seats.
+- **The selling line of a network carrier is 13 to 20 % under the
+  reports.** The fee of a sale through a distribution system is of
+  2019.
 - **The aircraft line has interest.** An operating margin is before
   interest, and the scorecard's margin is after the interest on the
   aircraft that a carrier owns.
 - **A low-cost carrier pays 65 % of an airport's charge.** That share
   is an estimate. Southwest's report has 1.21 cents for a seat-mile, and
-  the world's Southwest pays 1.00.
-- **The shortest trips pay 9 % over the report's line.** Trips of 1,000
+  the world's Southwest pays 0.99.
+- **The shortest trips pay 8 % over the report's line.** Trips of 1,000
   to 1,499 miles pay 5 % under it. The calibration holds each band
   within a tenth.
 - **Dollar figures of older measured days are of the old fare level.**
