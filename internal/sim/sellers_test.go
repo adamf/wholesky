@@ -51,8 +51,8 @@ func TestWhoSoldTheTicket(t *testing.T) {
 			}
 			// A passenger who was divided from a party has a record of
 			// their own, with that passenger's share of the party's
-			// price (jetway, pnr.Divide). Until jetway v0.1.133 such a
-			// record had no price.
+			// price (jetway, pnr.Divide). Before the jetway release that
+			// divides the price, such a record had none.
 			if len(r.Locators) != 0 || r.Pricing == nil || r.Pricing.Total <= 0 {
 				t.Errorf("%s's own sale %s: locators %v, priced %v", code, r.RecordLocator, r.Locators, r.Pricing != nil)
 			}

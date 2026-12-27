@@ -41,14 +41,16 @@ func TestWhatTheCabinsDoToADayOnAWorld(t *testing.T) {
 	}
 	usd := func(cents int64) float64 { return float64(cents) / 100 }
 	zero := 0.0
-	none := flyCommercialDay(t, raw, codes, Options{}, func(s *Sim) {
+	// Each carrier has its programme, so the members with standing are
+	// in the day: with no programme no seat is given for standing.
+	none := flyCommercialDay(t, raw, codes, Options{Loyalty: true}, func(s *Sim) {
 		for _, code := range codes {
 			if _, err := (seatWorld{s}).Act(context.Background(), code, airline.Action{Kind: "upgrades", Price: &zero, CheckIn: &zero, First: "standing"}); err != nil {
 				t.Fatalf("%s: %v", code, err)
 			}
 		}
 	})
-	with := flyCommercialDay(t, raw, codes, Options{}, nil)
+	with := flyCommercialDay(t, raw, codes, Options{Loyalty: true}, nil)
 	for _, run := range []struct {
 		name string
 		d    commercialDay
