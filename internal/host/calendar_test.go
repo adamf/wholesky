@@ -350,7 +350,8 @@ func TestAFlightIsForSaleOnItsDays(t *testing.T) {
 	if _, ok := gate("UA", "2", tuesday, ""); ok {
 		t.Error("UA2 with no boarding point has cabins on the Tuesday")
 	}
-	if c, ok := gate("UA", "0002", wednesday, ""); !ok || c["Y"] != 162 {
+	// United's A320 has 138 seats in the main cabin (internal/cabins).
+	if c, ok := gate("UA", "0002", wednesday, ""); !ok || c["Y"] != 138 {
 		t.Errorf("UA2 with no boarding point on the Wednesday: %v %v", c, ok)
 	}
 	if _, ok := gate("UA", "2", "", "ORD"); !ok {
@@ -493,8 +494,11 @@ func TestTheChangedClassesGoOutInMessagesThatFit(t *testing.T) {
 		}
 		return es
 	}
-	if n := len(ladder(1, 99)); n != 10 {
-		t.Fatalf("the ladder has %d classes that the broadcast leaves out, and the test knows 10", n)
+	// The ladder has 17 classes since premium economy has its 3, so the
+	// broadcast of the 4 leaves 13 out. The cases of 10 classes are 10
+	// of them.
+	if n := len(ladder(1, 99)); n != 13 {
+		t.Fatalf("the ladder has %d classes that the broadcast leaves out, and the test knows 13", n)
 	}
 	many := func(flights, classes int) []avail.Entry {
 		var es []avail.Entry
@@ -509,6 +513,7 @@ func TestTheChangedClassesGoOutInMessagesThatFit(t *testing.T) {
 		sizes   []int // nil: the test checks the limits only
 	}{
 		{"1 flight of 10 classes", many(1, 10), []int{8, 2}},
+		{"1 flight of its 13 classes", many(1, 13), []int{8, 5}},
 		{"2 flights of 10 classes", many(2, 10), []int{16, 4}},
 		{"1 flight of 8 classes", many(1, 8), []int{8}},
 		{"96 flights of 1 class", many(96, 1), []int{24, 24, 24, 24}},

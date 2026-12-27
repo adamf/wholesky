@@ -299,9 +299,18 @@ func TestAPlanOfTheAnalystsOwnFromTheLeverToTheNextWindow(t *testing.T) {
 	if c, body := call("POST", "/carrier/"+code+"/act", map[string]any{"kind": "plan", "plan": plan}, nil); c != 200 {
 		t.Fatalf("the plan lever: %d %s", c, body)
 	}
+	// A class may hold no more than the cabin. The flight has 1 cabin,
+	// and on a carrier whose regional jets have 2 it is a turboprop of
+	// 70 seats, sold in its low classes: M and the classes under it hold
+	// all but 2 of the bookings that the cabin may take. So M shows its
+	// limit, or the cabin's where that is less.
 	now = cabin()
-	if now.Limit != before.Limit || auth(now, "M") != limitM || auth(now, "B") < limitM || auth(now, "Q") > limitM {
+	shown := min(limitM, now.Limit)
+	if now.Limit != before.Limit || auth(now, "M") != shown || auth(now, "B") < shown || auth(now, "Q") > shown {
 		t.Errorf("with M held at %d: the cabin may take %d (before, %d), B %d, M %d, Q %d", limitM, now.Limit, before.Limit, auth(now, "B"), auth(now, "M"), auth(now, "Q"))
+	}
+	if auth(now, "M") <= auth(before, "M") {
+		t.Errorf("M is held at %d and may hold %d, where it held %d before the plan: the limit does not show", limitM, auth(now, "M"), auth(before, "M"))
 	}
 
 	// The plan is in the world's state, and a world that starts again

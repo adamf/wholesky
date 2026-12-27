@@ -1746,12 +1746,36 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   fails on its 2 limits until the pool of travellers, the level and the
   mean worth of room are set again. The level was being set again at
   that time.
-- **A forecast that reads its own sales falls less than it did.** With
-  the cabins, a traveller whom the main cabin's classes turn away buys
-  a fare of another cabin. In the test of the 3 readings of a record,
-  sales read as demand lost 1.5 % in 30 days where they lost 3.3 %, and
-  the test fails on its limit of 3 %. Measured on 26 December 2026,
-  before a calibration with the cabins.
+- **A passenger who is divided from a party has a record with no
+  price.** The gateway makes a record for the passenger and puts no
+  price on it. The ticket of the passenger keeps its amounts. On the
+  tree of 24 December 2026, 400 travellers of the day made 237 sales on
+  the carriers' own systems. 15 of them were divided from a party, and
+  none of the 15 had a price. The test of who sold a ticket does not
+  hold a divided record to a price.
+- **A main cabin ends 1 booking over its limit after its flights have a
+  record.** A world of 1 carrier that sells 8 days before its day and
+  then the day has main cabins that hold 1 booking more than the
+  carrier authorised. The invariant that `skycheck` reads counts each as
+  oversold. On the tree of 24 December 2026, before the cabins, 8 of 412
+  cabins were 1 over, and 74 were overbooked as the carrier meant. With
+  the cabins 1 of 412 is 1 over. A world with no days before its day has
+  none. The cause is not proved. A probable cause: in a time frame a
+  cabin may hold the limit at departure and the bookings that its record
+  expects to be cancelled, and a cabin with 1 cancellation fewer ends 1
+  over. No cabin in front is over its limit, and a test of a flown day
+  holds that.
+- **Fare adjustment does not end over the unconstrained reading with a
+  cabin in front.** In the test of the 3 readings of a record, fare
+  adjustment ends 0.6 % under the unconstrained reading in the main
+  cabin after 38 days, where it ended 0.9 % over it. A part of the
+  travellers that it moves up the ladder of the main cabin buys the
+  discount class of the cabin in front, and no forecast knows that a
+  traveller who left 1 cabin bought in another. The test holds what is
+  true now: fare adjustment ends within 1 % of the unconstrained
+  reading and is still rising. A forecaster that reads the 2 cabins
+  together is not built. Measured on 26 December 2026
+  ([business.md](business.md#three-ways-to-read-a-record)).
 - **The pick of a cabin on the day reads the filed fares.** A traveller
   of the day picks a cabin by the lowest fare that the seller files in
   each cabin, and then shops in it. A traveller of the booking window

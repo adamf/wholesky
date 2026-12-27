@@ -73,15 +73,18 @@ func TestTheNetworkProgrammeOfACabinInFront(t *testing.T) {
 	legs := func(limit int) []NetLeg {
 		return []NetLeg{{Number: "0001", Board: "AAA", Off: "HUB", Limit: limit}, {Number: "0002", Board: "HUB", Off: "BBB", Limit: limit}}
 	}
-	fares := func(class string, both, first, second float64) Programme {
+	// The fares name the class of each cabin, as a tariff does: a
+	// programme reads the trips of its own cabin, and not each trip that
+	// has a fare.
+	fares := func(_ string, both, first, second float64) Programme {
 		return Programme{Fares: func(over []NetLeg) map[string]float64 {
 			switch {
 			case len(over) == 2:
-				return map[string]float64{class: both}
+				return map[string]float64{"Y": both, "J": both}
 			case over[0].Number == "0001":
-				return map[string]float64{class: first}
+				return map[string]float64{"Y": first, "J": first}
 			}
-			return map[string]float64{class: second}
+			return map[string]float64{"Y": second, "J": second}
 		}}
 	}
 	near := func(got, want float64) bool { return math.Abs(got-want) <= 0.01+want*1e-6 }

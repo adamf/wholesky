@@ -35,7 +35,9 @@ import (
 //     116.79, and the seat 145.99. No.
 //   - LATE booked 1 day out, after the day of the offer, at the place
 //     0.98: an hour is worth 136.92 and the seat 171.15. Yes.
-//   - LATF booked 1 day out at the place 0.97: 122.72 and 153.40. No.
+//   - LATF booked 2 days out, which is the day of the offer, and had
+//     the offer. At the place 0.99 among the travellers who did not take
+//     it the seat is worth 145.99, as to EARL. No.
 //   - LATG booked on the day at the place 0.99: 161.18 and 201.47. Yes.
 //   - BASC booked 1 day out at the place 0.99, in the basic brand, which
 //     has no offer. No.
@@ -54,7 +56,7 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 		return fare.Fare{Carrier: "UA", Origin: "XAA", Destination: "XBB", Class: class, Basis: class + "OW", OneWay: usd(cents), Directional: true}
 	}
 	filed := &fare.Filing{Filed: []fare.Fare{mk("J", 120000), mk("D", 52000), mk("Y", 72000), mk("V", 20000)}}
-	places := map[string]float64{"EARL": 0.99, "LATE": 0.98, "LATF": 0.97, "LATG": 0.99, "BASC": 0.99, "GOLD": 0.5, "FRNT": 0.5}
+	places := map[string]float64{"EARL": 0.99, "LATE": 0.98, "LATF": 0.99, "LATG": 0.99, "BASC": 0.99, "GOLD": 0.5, "FRNT": 0.5}
 	run := func(offer rm.Upgrades, expected float64) (*Tenant, map[string]string) {
 		st := dcs.NewStation("UA")
 		st.Fleet = &dcs.FleetData{DefaultType: "SMALL", Types: map[string]*dcs.AircraftType{"SMALL": {
@@ -69,7 +71,7 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 		st.Equipment = func(dcs.Key) (dcs.Equipment, bool) { return dcs.Equipment{Type: "SMALL", Dest: "XBB"}, true }
 		tn := &Tenant{Carrier: world.Carrier{Designator: "UA"}, DCS: st, loyal: true, brands: brand.Default, tariff: filed,
 			legBrand:    map[string]map[string]string{brandKey(f): {"BBB005": "BASIC", "GGG006": "MAIN", "EEE001": "MAIN", "LLL002": "MAIN", "LLL003": "MAIN", "LLL004": "MAIN"}},
-			legBooked:   map[string]map[string]int{brandKey(f): {"EEE001": 30, "LLL002": 1, "LLL003": 1, "LLL004": 0, "BBB005": 1, "GGG006": 30}},
+			legBooked:   map[string]map[string]int{brandKey(f): {"EEE001": 30, "LLL002": 1, "LLL003": 2, "LLL004": 0, "BBB005": 1, "GGG006": 30}},
 			upgradeDraw: func(p *dcs.Passenger) float64 { return places[p.Surname] },
 			toCome:      func(world.Flight, time.Time, string) float64 { return expected },
 		}
@@ -147,7 +149,7 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 	tn, how = run(rm.Upgrades{Price: 0.5, Days: 2, CheckIn: 0.5, Keep: 3, First: rm.PaidFirst}, 0)
 	check("3 seats kept", tn, how, 0, 0, 1, map[string]string{"LATE": "Y/", "LATG": "Y/", "GOLD": "C/standing"})
 	// At 0.3 of the difference the seat is 96.00 at check-in. It is worth
-	// that to EARL (145.99), to LATE and to LATF (153.40). They have the
+	// that to EARL (145.99), to LATE and to LATF (145.99). They have the
 	// 3 free seats in the order of check-in, and the member has none.
 	tn, how = run(rm.Upgrades{Price: 0.5, Days: 2, CheckIn: 0.3, First: rm.PaidFirst}, 0)
 	check("0.3 at check-in", tn, how, 3, 28800, 0, map[string]string{"EARL": "C/paid", "LATE": "C/paid", "LATF": "C/paid", "LATG": "Y/", "GOLD": "Y/"})
@@ -162,11 +164,12 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 	// No price at check-in: nothing is sold, and the member has a seat.
 	tn, how = run(rm.Upgrades{Price: 0.5, Days: 2, First: rm.PaidFirst}, 0)
 	check("no offer at check-in", tn, how, 0, 0, 1, map[string]string{"LATE": "Y/", "GOLD": "C/standing"})
-	// No offer before the day, and 160.00 at check-in: EARL had no offer,
-	// so EARL's place is among each of the travellers: 161.18 an hour and
-	// 201.47 for the seat. EARL, LATE and LATG have the 3 seats.
+	// No offer before the day, and 160.00 at check-in: nobody had an
+	// offer, so the place of EARL and of LATF is among each of the
+	// travellers: 161.18 an hour and 201.47 for the seat. EARL, LATE and
+	// LATF have the 3 seats in the order of check-in, and LATG has none.
 	tn, how = run(rm.Upgrades{CheckIn: 0.5, First: rm.PaidFirst}, 0)
-	check("no offer before the day", tn, how, 3, 48000, 0, map[string]string{"EARL": "C/paid", "LATE": "C/paid", "LATF": "Y/", "LATG": "C/paid", "GOLD": "Y/"})
+	check("no offer before the day", tn, how, 3, 48000, 0, map[string]string{"EARL": "C/paid", "LATE": "C/paid", "LATF": "C/paid", "LATG": "Y/", "GOLD": "Y/"})
 }
 
 // A passenger who flew in another cabin than the booked one for want of

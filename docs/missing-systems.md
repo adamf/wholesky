@@ -400,9 +400,10 @@ front, sells a seat in the next cabin before the day and at check-in,
 and gives seats to its members. A passenger whose cabin has no seat
 moves up before down, and a passenger who is moved down is owed a part
 of the fare. The levers `strategy`, `upgrades` and `oversold` set each
-choice. A calibration with the cabins, a trip in a cabin in front in the
-network programme, an upgrade by a bid or with miles, and a document for
-an upgrade are not built ([business.md](business.md#cabins)).
+choice. Each cabin has its own records of whole trips and its own
+network programme in the booking window. A calibration with the cabins,
+an upgrade by a bid or with miles, and a document for an upgrade are not
+built ([business.md](business.md#cabins)).
 
 **Groups.** Done (jetway `pkg/pnr`, `pkg/gateway`, `pkg/pnl`, `pkg/dcs`,
 `pkg/padis`, wholesky `internal/groups`). A group of 10 or more asks a

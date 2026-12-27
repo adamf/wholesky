@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/world"
@@ -92,7 +93,7 @@ func TestATrialsDayThatTheCarrierLearnsFrom(t *testing.T) {
 		}
 		return n
 	}
-	lowOwn, overOwn, cabins := 0, 0, 0
+	lowOwn, overOwn, counted := 0, 0, 0
 	for _, f := range l.m.Flights {
 		for comp, seats := range host.Cabins(f, 0) {
 			key := rm.Key("UA", f.Number, f.From, comp)
@@ -100,7 +101,7 @@ func TestATrialsDayThatTheCarrierLearnsFrom(t *testing.T) {
 			if own == nil || copied == nil {
 				t.Fatalf("UA%s from %s has no record of cabin %s", f.Number, f.From, comp)
 			}
-			cabins++
+			counted++
 			if n := copied.Departures() - own.Departures(); n < 0 || n > 3 {
 				t.Errorf("UA%s from %s, cabin %s: %d departures in the carrier's own record and %d in the copy after 3 days", f.Number, f.From, comp, own.Departures(), copied.Departures())
 			}
@@ -122,8 +123,8 @@ func TestATrialsDayThatTheCarrierLearnsFrom(t *testing.T) {
 			}
 		}
 	}
-	if cabins < 400 || lowOwn == 0 || overOwn == 0 {
-		t.Errorf("%d cabins; the carrier's own last departures booked %d under Q, and %d main cabins may hold more than their seats: the test needs some of each", cabins, lowOwn, overOwn)
+	if counted < 400 || lowOwn == 0 || overOwn == 0 {
+		t.Errorf("%d cabins; the carrier's own last departures booked %d under Q, and %d main cabins may hold more than their seats: the test needs some of each", counted, lowOwn, overOwn)
 	}
 	if len(tripsWere) < 400 {
 		t.Fatalf("%d whole trips had a record", len(tripsWere))
@@ -133,9 +134,9 @@ func TestATrialsDayThatTheCarrierLearnsFrom(t *testing.T) {
 			t.Fatalf("the trip %s had %d departures: the copy now holds %v and the carrier's own %d, want %d and %d", key, n, got.Departures(), l.mem.PeekTrip(key).Departures(), n+3, n)
 		}
 	}
-	// Each passenger of a main cabin is on 1 whole trip, so in the copy
-	// the trips over a flight hold what its main cabin booked at the
-	// last departure.
+	// Each passenger of a cabin is on 1 whole trip of that cabin, so in
+	// the copy the trips of a cabin over a flight hold what the cabin
+	// booked at the last departure. A trip's key names its cabin.
 	last := func(c *rm.Cabin) int {
 		n := 0
 		for _, row := range c.Last() {
@@ -149,16 +150,29 @@ func TestATrialsDayThatTheCarrierLearnsFrom(t *testing.T) {
 	for _, key := range twin.TripKeys("UA") {
 		_, hops, _ := rm.TripHops(key)
 		for _, h := range hops {
-			onLeg[rm.FlightKey(h.Number, h.Board)] += last(twin.PeekTrip(key))
+			onLeg[rm.TripCabin(key)+" "+rm.FlightKey(h.Number, h.Board)] += last(twin.PeekTrip(key))
 		}
 	}
-	booked := 0
+	booked, front := 0, 0
 	for _, f := range l.m.Flights {
-		n := last(twin.Peek(rm.Key("UA", f.Number, f.From, "Y")))
-		booked += n
-		if got := onLeg[rm.FlightKey(f.Number, f.From)]; got != n {
-			t.Errorf("UA%s from %s: the copy's main cabin booked %d at its last departure, and the copy's whole trips over it hold %d", f.Number, f.From, n, got)
+		for _, comp := range cabins.Order() {
+			rec := twin.Peek(rm.Key("UA", f.Number, f.From, comp))
+			if rec == nil {
+				continue
+			}
+			n := last(rec)
+			if comp == cabins.Main {
+				booked += n
+			} else {
+				front += n
+			}
+			if got := onLeg[comp+" "+rm.FlightKey(f.Number, f.From)]; got != n {
+				t.Errorf("UA%s from %s: the copy's cabin %s booked %d at its last departure, and the copy's whole trips of that cabin over it hold %d", f.Number, f.From, comp, n, got)
+			}
 		}
+	}
+	if front == 0 {
+		t.Error("the copy's last departures booked nobody in a cabin in front")
 	}
 	if booked == 0 {
 		t.Error("the copy's last departures booked nobody")

@@ -326,8 +326,9 @@ days.
   its record of cancellations. No limit is more than a fifth over the
   seats. This is the overbooking profile of an airline.
 - **The record of whole trips.** The carrier keeps the same record for
-  each whole trip of its main cabin: the trip over 1 leg, and each trip
-  over 2 legs that it has sold. The record is by the lowest class on
+  each whole trip of each cabin: the trip over 1 leg, and each trip
+  over 2 legs that it has sold. A trip is of 1 cabin, and a cabin in
+  front has its trips' records beside those of the main cabin. The record is by the lowest class on
   sale for the whole trip, and its revenue is the fare of the whole
   trip. It is read as a flight's record is. A departure in which nobody
   looked at a trip is in the record as a departure with no demand.
@@ -536,7 +537,8 @@ These are the parts that an analyst from an airline would find wrong.
   flight over the same 2 airports, with a flight that connects from it
   to the same airport.
 - **A trip has 2 legs at most**, both on the carrier's own flights, and
-  only the main cabin is in the trips' records and in the programme.
+  each in 1 cabin on both legs. A trip that sits in 2 cabins is sold by
+  the classes of each leg.
 - **The programme prices the window before it is sold.** It reads what
   each leg's record expects to be booked by each time frame, and not
   what the departure has booked. An airline runs its network optimiser
@@ -589,11 +591,13 @@ These are the parts that an analyst from an airline would find wrong.
   sales, because a low fare cannot be bought on the day.
 - **A denied boarding has 1 cost for every flight** when the carrier
   sets a limit.
-- **A cabin in front is not in the network programme.** Each cabin has
-  its own record, forecast, limits and price of the next seat on each
-  leg. The records of whole trips and the programme are of the main
-  cabin. A trip over 2 legs in a cabin in front is sold by the classes
-  of each leg.
+- **Each cabin has its own network programme.** The cabins of an
+  aircraft share no seat, so the programme of a cabin reads the trips of
+  that cabin and each leg's room in that cabin. A seat sold in front
+  displaces nothing in the main cabin, and does nothing to the main
+  cabin's price of a seat. The trips of a cabin in front are few, so
+  its records are thin and its legs seldom have a price. On the day
+  that is flown, the programme of the day prices the main cabin alone.
 - **A traveller who is turned away in 1 cabin buys in another.** The
   record of the cabin that turned the traveller away has the look and
   no sale, and the record of the other cabin has the sale. No forecast
