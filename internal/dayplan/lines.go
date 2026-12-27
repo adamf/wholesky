@@ -805,6 +805,17 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			p.tally(p.Flights[Key(f)], +1)
 		}
 	}
+	// The aircraft of a line that has no leg in the pass: a swap gave each
+	// leg of its line to another aircraft, and that aircraft had no leg
+	// for it. It stands the day where the day began with it. It has its
+	// defects and its night as each other aircraft: with no state of the
+	// pass, the list of its defects is that of the pass before, and its
+	// night begins with the defects of the morning.
+	for _, lk := range lineKeys {
+		if own := all[lk]; len(own) > 0 {
+			ac(own[0].Carrier, own[0].Tail)
+		}
+	}
 	// An aircraft that has stood long enough at a station when the day
 	// ends has had its check, also when it flew no leg after.
 	if p.maint == nil {

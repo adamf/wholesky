@@ -1,6 +1,7 @@
 package dayplan
 
 import (
+	"reflect"
 	"testing"
 	"time"
 
@@ -152,6 +153,13 @@ func TestAnAircraftThatRestsKeepsItsDefects(t *testing.T) {
 	}
 	if two := defectsOf(t, p, m, "N2", 12*60); len(two.Closed) != 1 || two.Closed[0].ID != "N2#-2" || two.Closed[0].At != "MSP" || two.Closed[0].Cost != 18000 {
 		t.Errorf("the defects of N2 that the night of the Monday closed, on the Tuesday: %+v, want the seat at MSP for 18000 cents", two.Closed)
+	}
+	// A pass over a line with no leg on the day has no aircraft to work,
+	// and the stand is as it was.
+	was := p.Snapshot(m)
+	p.work(m, []string{"UA/N2", "UA/N3"}, 12*60, true)
+	if now := p.Snapshot(m); !reflect.DeepEqual(was.Maint["UA/N2"], now.Maint["UA/N2"]) || !reflect.DeepEqual(was.Night["UA/N2"], now.Night["UA/N2"]) {
+		t.Errorf("N2 on the Tuesday after a pass over its line: %+v and %+v, want %+v and %+v as before", now.Maint["UA/N2"], now.Night["UA/N2"], was.Maint["UA/N2"], was.Night["UA/N2"])
 	}
 
 	p.Rebuild(m, onTime)
