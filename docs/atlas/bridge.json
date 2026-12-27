@@ -1,7 +1,7 @@
 {
-  "about": "The bridge to an airline, for the plate of the bridge: the tables of docs/business.md. 'steps' is the margin of the recorded day, step by step. 'us' is the lines of the recorded day of 26 November 2025 in cents for a seat-mile, beside the published figures of the airlines of each kind. 'europe' is the lines of a day of 4 carriers of Europe on 26 January 2027, in US cents for a seat-mile. A null is a line that no report has. The atlas works out no figure of these tables: the strips draw each line over its published figure.",
+  "about": "The bridge to an airline, for the plate of the bridge: the tables of docs/business.md, each flown again on 27 December 2026 with the cabins. 'steps' is the margin of the recorded day, step by step. 'us' is the lines of the recorded day of 26 November 2025 in cents for a seat-mile, beside the published figures of the airlines of each kind, and 'united' in it has each line of United before the cabins and with them. 'europe' is the lines of a day of 4 carriers of Europe on 26 January 2027, in US cents for a seat-mile, with the fuel part. A null is a line that no report has. The atlas works out no figure of these tables: the strips draw each line over its published figure.",
   "steps": {
-    "about": "The operating margin of the recorded day in per cent, step by step. 'other' is another measure at a higher load. 'flown' is the flown day of 26 November 2025. 'worked' is worked out from the scorecards of a flown day and the basis of each rate. 'report' is each carrier's report for 2025.",
+    "about": "The operating margin of the recorded day in per cent, step by step. 'other' is another measure at a higher load. 'flown' is a flown day of the measure, and 'worked' is worked out from the scorecards of a flown day and the basis of each rate. 'before' marks a row of before the cabins. 'alone' marks a row of another date, which no line joins to the steps. 'report' is each carrier's report for 2025. The flown day with the cabins, of 27 December 2026, is the day to hold against the reports.",
     "src": "docs/business.md#the-recorded-day-step-by-step",
     "carriers": [
       {"key": "ua", "name": "United"},
@@ -10,16 +10,18 @@
       {"key": "wn", "name": "Southwest"}
     ],
     "rows": [
-      {"name": "The hosted day of 25 December 2026, at a load of 0.87", "kind": "other", "ua": 33.4, "aa": 34.9, "dl": 35.9, "wn": 42.2},
-      {"name": "The measure on 26 November 2025, with the base fares less the taxes", "kind": "worked", "ua": 23.3, "aa": 25.4, "dl": 26.1, "wn": 33.4},
-      {"name": "And with the costs of 2025", "kind": "worked", "ua": 8.1, "aa": 10.3, "dl": 11.1, "wn": 19.5},
-      {"name": "And with the events of a day out of the rate", "kind": "flown", "ua": 10.2, "aa": 12.4, "dl": 13.2, "wn": 21.4},
-      {"name": "The same on 26 January 2027, with fuel at $4.02", "kind": "worked", "ua": 0.7, "aa": 3.3, "dl": 4.0, "wn": 10.9},
+      {"name": "The hosted day of 25 December 2026, at a load of 0.87", "kind": "other", "before": true, "ua": 33.4, "aa": 34.9, "dl": 35.9, "wn": 42.2},
+      {"name": "Before the cabins: the measure on 26 November 2025, with the base fares less the taxes", "kind": "worked", "before": true, "ua": 23.3, "aa": 25.4, "dl": 26.1, "wn": 33.4},
+      {"name": "Before the cabins: and with the costs of 2025", "kind": "worked", "before": true, "ua": 8.1, "aa": 10.3, "dl": 11.1, "wn": 19.5},
+      {"name": "Before the cabins: and with the events of 1 day out of the rate", "kind": "flown", "before": true, "ua": 10.2, "aa": 12.4, "dl": 13.2, "wn": 21.4},
+      {"name": "And with the cabins", "kind": "worked", "ua": 9.6, "aa": 11.1, "dl": 12.2, "wn": 22.4},
+      {"name": "And with the events of a week out of the rate", "kind": "flown", "ua": 9.3, "aa": 10.8, "dl": 11.9, "wn": 22.9},
+      {"name": "Before the cabins: the day of 26 January 2027, with fuel at $4.02", "kind": "worked", "before": true, "alone": true, "ua": 0.7, "aa": 3.3, "dl": 4.0, "wn": 10.9},
       {"name": "The carrier's report for 2025", "kind": "report", "ua": 8.0, "aa": 2.7, "dl": 9.2, "wn": 1.5}
     ]
   },
   "us": {
-    "about": "The recorded day, thanksgiving.json, with American, Delta, United and Southwest: 12,365 flights, sold to 0.85, flown on its own date of 26 November 2025 with the recorded price of fuel, $2.05 a gallon. The published figures are the carriers' reports of the fourth quarter of 2025, each line over the carrier's seat-miles: United, Delta and American as 1 sum, and Southwest.",
+    "about": "The recorded day, thanksgiving.json, with American, Delta, United and Southwest: 12,365 flights, sold to 0.85, flown on 27 December 2026 with the cabins, on its own date of 26 November 2025. On that date a carrier pays $2.20 a gallon over 60 days, and no fare has a fuel part. The published figures are the carriers' reports of the fourth quarter of 2025, each line over the carrier's seat-miles: United, Delta and American as 1 sum, and Southwest.",
     "src": "docs/business.md#the-lines-of-the-recorded-day",
     "groups": [
       {
@@ -42,27 +44,47 @@
       }
     ],
     "lines": [
-      {"name": "Fares and extras, less refunds and miles earned", "ua": 17.62, "aa": 18.73, "dl": 19.11, "net": 16.69, "wn": 18.36, "hyb": 14.18},
-      {"name": "Partners and other", "ua": 1.42, "aa": 1.57, "dl": 1.57, "net": 1.47, "wn": 1.52, "hyb": 1.31},
+      {"name": "Fares and extras, less refunds and miles earned", "ua": 17.81, "aa": 18.77, "dl": 19.21, "net": 16.69, "wn": 18.47, "hyb": 14.18},
+      {"name": "Partners and other", "ua": 1.5, "aa": 1.64, "dl": 1.63, "net": 1.47, "wn": 1.63, "hyb": 1.31},
       {"name": "Cargo", "ua": 0, "aa": 0, "dl": 0, "net": 0.38, "wn": 0, "hyb": 0.09},
-      {"name": "Revenue", "sum": true, "ua": 19.04, "aa": 20.3, "dl": 20.68, "net": 18.54, "wn": 19.88, "hyb": 15.59},
-      {"name": "Fuel", "ua": 2.56, "aa": 2.58, "dl": 2.6, "net": 3.44, "wn": 2.82, "hyb": 2.91},
-      {"name": "Maintenance", "ua": 1.75, "aa": 1.76, "dl": 1.75, "net": 1.03, "wn": 1.93, "hyb": 0.68},
-      {"name": "Aircraft", "ua": 1.46, "aa": 1.39, "dl": 1.33, "net": 1.0, "wn": 1.34, "hyb": 0.87},
-      {"name": "Airports and airspace", "ua": 1.22, "aa": 1.22, "dl": 1.32, "net": 1.17, "wn": 1.0, "hyb": 1.21},
-      {"name": "Selling", "ua": 0.57, "aa": 0.61, "dl": 0.62, "net": 0.71, "wn": 0.56, "hyb": null},
-      {"name": "Crews", "part": true, "ua": 1.72, "aa": 1.64, "dl": 1.59, "net": null, "wn": 2.06, "hyb": null},
-      {"name": "Ground handling", "part": true, "ua": 0.89, "aa": 0.98, "dl": 1.02, "net": null, "wn": 0.79, "hyb": null},
-      {"name": "Events of the day", "part": true, "ua": 0.51, "aa": 0.43, "dl": 0.28, "net": null, "wn": 0.36, "hyb": null},
-      {"name": "Staff and overheads", "part": true, "ua": 6.34, "aa": 7.07, "dl": 7.34, "net": null, "wn": 4.58, "hyb": null},
-      {"name": "Each line with no published figure", "ua": 9.46, "aa": 10.12, "dl": 10.22, "net": 8.74, "wn": 8.35, "hyb": 9.68},
-      {"name": "Cost", "sum": true, "ua": 17.01, "aa": 17.68, "dl": 17.84, "net": 17.24, "wn": 15.43, "hyb": 15.35}
+      {"name": "Revenue", "sum": true, "ua": 19.3, "aa": 20.41, "dl": 20.84, "net": 18.54, "wn": 20.1, "hyb": 15.59},
+      {"name": "Fuel", "ua": 2.96, "aa": 2.99, "dl": 3.01, "net": 3.44, "wn": 2.81, "hyb": 2.91},
+      {"name": "Maintenance", "ua": 2.05, "aa": 2.08, "dl": 2.06, "net": 1.03, "wn": 1.91, "hyb": 0.68},
+      {"name": "Aircraft", "ua": 1.71, "aa": 1.64, "dl": 1.57, "net": 1.0, "wn": 1.33, "hyb": 0.87},
+      {"name": "Airports and airspace", "ua": 1.25, "aa": 1.25, "dl": 1.35, "net": 1.17, "wn": 0.99, "hyb": 1.21},
+      {"name": "Selling", "ua": 0.57, "aa": 0.6, "dl": 0.62, "net": 0.71, "wn": 0.55, "hyb": null},
+      {"name": "Crews", "part": true, "ua": 1.87, "aa": 1.78, "dl": 1.71, "net": null, "wn": 2.05, "hyb": null},
+      {"name": "Ground handling", "part": true, "ua": 1.05, "aa": 1.15, "dl": 1.2, "net": null, "wn": 0.79, "hyb": null},
+      {"name": "Events of the day", "part": true, "ua": 0.58, "aa": 0.48, "dl": 0.3, "net": null, "wn": 0.36, "hyb": null},
+      {"name": "Staff and overheads", "part": true, "ua": 5.42, "aa": 6.16, "dl": 6.45, "net": null, "wn": 4.52, "hyb": null},
+      {"name": "Each line with no published figure", "ua": 8.92, "aa": 9.58, "dl": 9.66, "net": 8.74, "wn": 8.27, "hyb": 9.68},
+      {"name": "Cost", "sum": true, "ua": 17.45, "aa": 18.14, "dl": 18.27, "net": 17.24, "wn": 15.31, "hyb": 15.35}
     ],
-    "at_haul": {"name": "Cost without fuel, beside the table at each carrier's haul", "ua": [14.46, 14.26], "aa": [15.1, 15.07], "dl": [15.24, 15.36], "wn": [12.61, 12.57]},
-    "seats_full": {"name": "Seats full at the door, as a share", "ua": 0.799, "aa": 0.783, "dl": 0.81, "net": 0.832, "wn": 0.798, "hyb": 0.774}
+    "at_haul": {"name": "Cost without fuel, beside the table at each carrier's haul", "ua": [14.49, 14.17], "aa": [15.15, 14.99], "dl": [15.26, 15.27], "wn": [12.5, 12.57]},
+    "seats_full": {"name": "Seats full at the door, as a share", "ua": 0.804, "aa": 0.782, "dl": 0.812, "net": 0.832, "wn": 0.788, "hyb": 0.774},
+    "united": {
+      "about": "What the cabins did to each line of United: cents for a seat-mile before the cabins and with them, and the margin in per cent.",
+      "lines": [
+        {"name": "Fares and extras", "before": 17.62, "with": 17.81, "why": "The revenue for a passenger is 1.4 % higher"},
+        {"name": "Partners and other", "before": 1.42, "with": 1.5, "why": "10 % less money over 15 % fewer seat-miles"},
+        {"name": "Fuel", "before": 2.56, "with": 2.96, "why": "The same money over fewer seat-miles: 16 % more"},
+        {"name": "Maintenance", "before": 1.75, "with": 2.05, "why": "The same, 17 % more"},
+        {"name": "Aircraft", "before": 1.46, "with": 1.71, "why": "The same, 17 % more"},
+        {"name": "Ground handling", "before": 0.89, "with": 1.05, "why": "The same, 18 % more: the handler is paid for a flight"},
+        {"name": "Crews", "before": 1.72, "with": 1.87, "why": "7 % less money: the cabin crew follow the seats"},
+        {"name": "Airports and airspace", "before": 1.22, "with": 1.25, "why": "12 % less money: an airport charges for each passenger"},
+        {"name": "Selling", "before": 0.57, "with": 0.57, "why": "It goes with the passengers"},
+        {"name": "Events of the day", "before": 0.51, "with": 0.58, "why": "3 % less money. A downgrade is a new part"},
+        {"name": "Staff and overheads", "before": 6.34, "with": 5.42, "why": "The rate is the table less the lines above, and they rose"},
+        {"name": "Cost without fuel", "before": 14.46, "with": 14.49, "why": "The rate keeps it at the table"},
+        {"name": "Cost", "before": 17.01, "with": 17.45, "why": "The fuel"},
+        {"name": "Revenue", "before": 19.04, "with": 19.3, "why": ""},
+        {"name": "Margin", "before": 10.2, "with": 9.3, "why": "0.6 points are the cabins and 0.3 the events of a week"}
+      ]
+    }
   },
   "europe": {
-    "about": "A day of Lufthansa, Air France, easyJet and Transavia France in a European world of 12 carriers: 2,157 flights, sold to 0.85, on 26 January 2027, with fuel of that date. The published figures are of Lufthansa Group's passenger airlines and Air France-KLM as 1 sum, and of easyJet, for 2025. The 2 groups fly long routes too, and the world's Lufthansa and Air France fly Europe alone.",
+    "about": "A day of Lufthansa, Air France, easyJet and Transavia France in a European world of 25 carriers and 5,628 flights, of which the 4 carriers have 2,157. It is sold to 0.85 and flown on 26 January 2027 with the cabins, and each fare has its fuel part. The published figures are of Lufthansa Group's passenger airlines and Air France-KLM as 1 sum, and of easyJet, for 2025. The 2 groups fly long routes too, and the world's Lufthansa and Air France fly Europe alone.",
     "src": "docs/business.md#carriers-outside-the-united-states",
     "groups": [
       {
@@ -85,15 +107,57 @@
       }
     ],
     "lines": [
-      {"name": "Revenue", "sum": true, "lh": 21.28, "af": 24.19, "net": 17.13, "u2": 13.46, "to": 8.87, "hyb": 13.69},
-      {"name": "Fuel", "lh": 4.36, "af": 4.79, "net": 3.59, "u2": 3.98, "to": 3.71, "hyb": 3.57},
-      {"name": "Airports, airspace and ground handling", "lh": 7.26, "af": 7.43, "net": 2.6, "u2": 3.67, "to": 2.11, "hyb": 4.24},
-      {"name": "Aircraft", "lh": 2.63, "af": 2.79, "net": 1.33, "u2": 1.75, "to": 1.42, "hyb": 1.15},
-      {"name": "Maintenance", "lh": 1.98, "af": 2.17, "net": 1.55, "u2": 1.77, "to": 1.53, "hyb": 0.72},
-      {"name": "Crews", "lh": 1.35, "af": 2.04, "net": null, "u2": 1.26, "to": 1.17, "hyb": 1.89},
-      {"name": "Events of the day", "lh": 2.28, "af": 1.31, "net": null, "u2": 1.07, "to": 0.59, "hyb": null},
-      {"name": "Staff and overheads", "lh": 4.2, "af": 6.41, "net": null, "u2": 0.4, "to": 0.55, "hyb": null},
-      {"name": "Cost", "sum": true, "lh": 24.8, "af": 27.83, "net": 16.62, "u2": 14.34, "to": 11.36, "hyb": 13.03}
+      {"name": "Revenue", "sum": true, "lh": 20.45, "af": 25.06, "net": 17.13, "u2": 14.42, "to": 9.63, "hyb": 13.69},
+      {"name": "Fuel", "lh": 5.04, "af": 5.55, "net": 3.59, "u2": 3.98, "to": 3.71, "hyb": 3.57},
+      {"name": "Airports, airspace and ground handling", "lh": 7.76, "af": 8.09, "net": 2.6, "u2": 3.65, "to": 2.1, "hyb": 4.24},
+      {"name": "Aircraft", "lh": 3.09, "af": 3.29, "net": 1.33, "u2": 1.75, "to": 1.42, "hyb": 1.15},
+      {"name": "Maintenance", "lh": 2.33, "af": 2.55, "net": 1.55, "u2": 1.77, "to": 1.53, "hyb": 0.72},
+      {"name": "Crews", "lh": 1.48, "af": 2.24, "net": null, "u2": 1.26, "to": 1.17, "hyb": 1.89},
+      {"name": "Events of the day", "lh": 2.43, "af": 1.52, "net": null, "u2": 1.07, "to": 0.55, "hyb": null},
+      {"name": "Staff and overheads", "lh": 3.09, "af": 4.93, "net": null, "u2": 0.29, "to": 0.46, "hyb": null},
+      {"name": "Cost", "sum": true, "lh": 25.91, "af": 29.08, "net": 16.62, "u2": 14.23, "to": 11.23, "hyb": 13.03}
     ]
-  }
+  },
+  "says": {
+    "hosted": "33 to 42 %",
+    "taxes": "about 10",
+    "costs_2025": "14 to 15",
+    "events": "about 2",
+    "events_ulcc": "5",
+    "busiest": "9 to 12 %",
+    "reports_year": "3 to 9 %",
+    "full": "0.78 to 0.81",
+    "fewer_seats": "16.0 %",
+    "pays": "$2.20",
+    "events_network": "0.36",
+    "events_hybrid": "0.42",
+    "events_ulcc_cents": "0.52",
+    "maintenance": "2 times",
+    "maintenance_wn": "181 %",
+    "aircraft": "57 to 71 %",
+    "aircraft_wn": "53 %",
+    "wn_revenue": "29 %",
+    "selling": "20 %",
+    "fuel_under": "12 to 14 %",
+    "fuel_under_before": "24 to 26 %",
+    "cost_within": "6 %",
+    "table_within": "3 %",
+    "cabins_network": "0.6 to 1.3",
+    "cabins_wn": "1.0",
+    "easyjet_under": "1 %",
+    "easyjet_over": "5 %",
+    "easyjet_airports": "14 %",
+    "lufthansa_euros": "50",
+    "lufthansa_reports": "38",
+    "transavia": "a fifth",
+    "law": "4 times",
+    "events_europe": "4.8 times",
+    "events_europe_least": "1.4 times",
+    "fuel_points": "10",
+    "fuel_points_network": "7 to 8",
+    "fuel_points_transavia": "14",
+    "lufthansa_haul": "577",
+    "lufthansa_fewer_seats": "13 %"
+  },
+  "says_about": "What the document says of the bridge in words: points of margin, shares and a few figures of 1 carrier. A plate names one as bridge.says and its key, in braces. When the recorded day or the day of Europe is flown again, change the tables and these."
 }

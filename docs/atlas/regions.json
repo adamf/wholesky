@@ -1,5 +1,5 @@
 {
-  "about": "The share of the cost table that a carrier has, by the region of its hub and its kind, for the plate of the bridge: docs/business.md, 'Carriers outside the United States', and regionCost in internal/sim/overheads.go. 'basis' is table, report or estimate. An estimate is the share of the region's fares. 'reports' has each carrier whose report gave a share. 'day' is the measured day of 4 carriers of Europe: the margin in per cent with the table of the United States, which is worked out, and with the share of Europe, which is the flown day.",
+  "about": "The share of the cost table that a carrier has, by the region of its hub and its kind, for the plate of the bridge: docs/business.md, 'Carriers outside the United States', and regionCost in internal/sim/overheads.go. 'basis' is table, report or estimate. An estimate is the share of the region's fares. 'reports' has each carrier whose report gave a share. 'day' is the measured day of 4 carriers of Europe: the margin in per cent with the table of the United States, which is worked out, with the share of Europe, and with the fuel part of a fare.",
   "src": "docs/business.md#carriers-outside-the-united-states",
   "kinds": [
     {"key": "network", "name": "A network carrier", "table": 14.18},
@@ -25,12 +25,12 @@
     {"carrier": "Azul", "region": "Latin America", "kind": "hybrid", "haul": 800, "haul_is": "a sector", "cost": 7.08, "at_table_haul": 5.9, "share": 0.57}
   ],
   "day": {
-    "about": "Lufthansa, Air France, easyJet and Transavia France of a European world of 12 carriers: 2,157 flights, sold to 0.85, on 26 January 2027. The world has seed 1, and its reference price of fuel is $3.33 a gallon.",
+    "about": "Lufthansa, Air France, easyJet and Transavia France of a European world of 25 carriers and 5,628 flights, of which the 4 carriers have 2,157. It is sold to 0.85 and flown on 26 January 2027, on 27 December 2026 with the cabins. The world has seed 1, and its reference price of fuel is $3.33 a gallon. 'before' is the margin with the table of the United States, worked out from the run with no fuel part. 'after' is the flown day with the share of Europe and no fuel part, and 'with_fuel' the flown day with the fuel part. 'full' is of the day with the fuel part.",
     "carriers": [
-      {"name": "Lufthansa", "kind": "network", "flights": 250, "haul": 588, "full": 0.821, "before": -18.8, "after": -16.1},
-      {"name": "Air France", "kind": "network", "flights": 256, "haul": 418, "full": 0.83, "before": -17.4, "after": -14.6},
-      {"name": "easyJet", "kind": "hybrid", "flights": 1256, "haul": 746, "full": 0.865, "before": -28.5, "after": -6.3},
-      {"name": "Transavia France", "kind": "hybrid", "flights": 395, "haul": 1295, "full": 0.868, "before": -52.6, "after": -27.1}
+      {"name": "Lufthansa", "kind": "network", "flights": 250, "haul": 577, "full": 0.792, "before": -30.8, "after": -27.9, "with_fuel": -26.0},
+      {"name": "Air France", "kind": "network", "flights": 256, "haul": 413, "full": 0.806, "before": -18.5, "after": -15.7, "with_fuel": -15.6},
+      {"name": "easyJet", "kind": "hybrid", "flights": 1256, "haul": 746, "full": 0.853, "before": -27.0, "after": -4.9, "with_fuel": 1.3},
+      {"name": "Transavia France", "kind": "hybrid", "flights": 395, "haul": 1295, "full": 0.86, "before": -51.1, "after": -25.6, "with_fuel": -16.0}
     ]
   }
 }

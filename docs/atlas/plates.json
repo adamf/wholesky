@@ -217,31 +217,34 @@
       "title": "The bridge to an airline",
       "body": [
         {
-          "p": "On 25 December 2026 the recorded day of the United States ended with operating margins of 33 to 42 %. The reports of the 4 carriers for 2025 have 1.5 to 9.2 %. The work of 27 December 2026 found 5 causes, and this plate has each with its size. 3 are fixed. The fare level had the taxes in it, which is about 10 points of margin. The costs were of 2019, which is 14 to 15 points. The rate for staff and overheads paid for the events of a day 2 times, which is 2 points. The recorded day is a peak day, and a week has its quiet days. The fuel is of the world's day, where the fares are of April 2025 to March 2026. That cause is part fixed: each fare has a fuel part since 27 December 2026.",
+          "p": "On 25 December 2026 the recorded day of the United States ended with operating margins of {bridge.says.hosted}. The reports of the 4 carriers for 2025 have 1.5 to 9.2 %. The work of 27 December 2026 found 5 causes, and this plate has each with its size. 3 are fixed. The fare level had the taxes in it, which is {bridge.says.taxes} points of margin. The costs were of 2019, which is {bridge.says.costs_2025} points. The rate for staff and overheads paid for the events of a day 2 times, which is {bridge.says.events} points, and {bridge.says.events_ulcc} points for an ultra-low-cost carrier. The recorded day is a peak day, and a week has its quiet days. The fuel is of the world's day, where the fares are of April 2025 to March 2026. That cause is part fixed: each fare has a fuel part since 27 December 2026.",
           "n": [
-            "[business.md, The bridge to an airline](docs/business.md#the-bridge-to-an-airline). The 10 points are worked out from the fares: the day was not flown at the old level.",
+            "[business.md, The bridge to an airline](docs/business.md#the-bridge-to-an-airline). The 10 points of the taxes are worked out from the fares: the day was not flown at the old level.",
+            "Each measure of this plate was flown again on 27 December 2026 with the cabins. Each figure is of those runs where the plate does not say that it is of before the cabins.",
             "The passengers, the fares and the costs are the world's. The published figures are of the carriers' reports, and each has its page in the document."
           ]
         },
         {
           "fig": "margin_steps",
-          "cap": "The margin of the recorded day of 4 carriers, step by step. The day is flown on its own date, 26 November 2025, which is in the months of the fares and has the recorded price of fuel, $2.05 a gallon. The last step but one is the same day on 26 January 2027, with fuel at $4.02. The red marks are each carrier's report for 2025.",
+          "cap": "The margin of the recorded day of 4 carriers, step by step. A grey mark is of before the cabins, and a hollow mark is worked out from the scorecards of a flown day. The sixth step is the day flown with the cabins on its own date, 26 November 2025, which is in the months of the fares. The red marks are each carrier's report for 2025.",
           "n": [
-            "The measure is the recorded day with American, Delta, United and Southwest: 12,365 flights, sold to 0.85. No seat acts, nobody recovers a cancelled flight, and no traveller books on the day. Its cabins are 0.78 to 0.81 full at the door, where the hosted day had 0.87. [business.md, The measure](docs/business.md#the-measure)",
-            "The steps 2 and 3 differ from the flown day in the rate for staff and overheads alone. The step with fuel at $4.02 is the first run of the measure, with the events taken out of its rate by the same working. [business.md, The recorded day, step by step](docs/business.md#the-recorded-day-step-by-step)"
+            "The measure is the recorded day with American, Delta, United and Southwest: 12,365 flights, sold to 0.85. No seat acts, nobody recovers a cancelled flight, and no traveller books on the day. Its cabins are {bridge.says.full} full at the door, where the hosted day had 0.87. [business.md, The measure](docs/business.md#the-measure)",
+            "On that date a carrier pays {bridge.says.pays} a gallon over 60 days. That is less than 1 step over the level of the months of the fares, and no fare has a fuel part.",
+            "With the cabins the 3 network carriers have {bridge.says.fewer_seats} fewer seats on the same flights. The cabins take {bridge.says.cabins_network} points from a network carrier and give Southwest {bridge.says.cabins_wn} point. [business.md, The recorded day, step by step](docs/business.md#the-recorded-day-step-by-step)",
+            "The day of 26 January 2027, with fuel at $4.02, is the first run of the measure, before the cabins."
           ]
         },
         {
-          "p": "A network carrier's busiest day of the year, with the fares and the fuel of the same months and the costs of 2025, ends at 10 to 13 %. The reports have 3 to 9 % for the year. The base fare of a market is now the line of the Consumer Airfare Report less the taxes of a nonstop trip: at 1,000 miles the line is $230.40 and the base fare is $200.00. 1 line of the scorecard, staff and overheads, carries what the world does not model. Its rate is the published cost for a seat-mile at the carrier's haul, brought from 2019 to 2025, less what the events of a day cost, less the cost of the world's own models.",
+          "p": "A network carrier's busiest day of the year, with the fares and the fuel of the same months and the costs of 2025, ends at {bridge.says.busiest}. The reports have {bridge.says.reports_year} for the year. The base fare of a market is now the line of the Consumer Airfare Report less the taxes of a nonstop trip: at 1,000 miles the line is $230.40 and the base fare is $200.00. 1 line of the scorecard, staff and overheads, carries what the world does not model. Its rate is the published cost for a seat-mile at the carrier's haul, brought from 2019 to 2025, less what the events of a day cost, less the cost of the world's own models.",
           "n": [
             "Until 27 December 2026 the base fares were on the report's line, and a traveller paid 1.143 of it with the taxes. [business.md, The taxes in the report's fare](docs/business.md#the-taxes-in-the-reports-fare)",
-            "The table for 2025 has 14.18 cents for a network carrier, 10.38 for a hybrid carrier and 6.78 for an ultra-low-cost carrier. The events of a day are 0.42 and 0.33 cents of it, from 1 day of 4 carriers. The rate has a version, and a world works it out again when the models change. [business.md, Staff and overheads that the world does not model](docs/business.md#staff-and-overheads-that-the-world-does-not-model)"
+            "The table for 2025 has 14.18 cents for a network carrier, 10.38 for a hybrid carrier and 6.78 for an ultra-low-cost carrier. The events of a day are {bridge.says.events_network}, {bridge.says.events_hybrid} and {bridge.says.events_ulcc_cents} cents of it for the 3 kinds of carrier, from 1 week of 4 carriers in January 2026. The rate has a version, and a world works it out again when the models change. [business.md, Staff and overheads that the world does not model](docs/business.md#staff-and-overheads-that-the-world-does-not-model)"
           ]
         },
         {
-          "p": "A recorded day is the busiest day of a year, and a week has quiet days. The measure flies a week, Monday to Sunday, of the test world of the United States with 4 of its 12 carriers. It flies the week at 3 dates. 2 are in the months of the fares, with the recorded price of fuel: a week of July 2025 and a week of January 2026, the months with the most and the fewest travellers. The third is the week of the default day of a world that starts now, 25 to 31 January 2027, with the price that the world draws from its seed.",
+          "p": "A recorded day is the busiest day of a year, and a week has quiet days. The measure flies a week, Monday to Sunday, of the test world of the United States with 4 of its 12 carriers. It flies the week at 3 dates. 2 are in the months of the fares, with the recorded price of fuel: a week of July 2025 and a week of January 2026, the months with the most and the fewest travellers. The third is the week of the default day of a world that starts now, 25 to 31 January 2027, with the price that the world draws from its seed. No fare of that week has a fuel part in this figure.",
           "n": [
-            "Each day has the flights of its day of the week and the travellers of its date. A day is sold to 0.82 after the booking windows of 21 days, and is flown in a process of its own. The weeks were flown on 27 December 2026. [business.md, A week of money](docs/business.md#a-week-of-money)",
+            "Each day has the flights of its day of the week and the travellers of its date. A day is sold to 0.82 after the booking windows of 21 days, and is flown in a process of its own. The weeks were flown on 27 December 2026, with the cabins. [business.md, A week of money](docs/business.md#a-week-of-money)",
             "United is the network carrier of the measure, Southwest the hybrid carrier, and Spirit and Frontier the ultra-low-cost carriers. A carrier's booking windows are sold to its own travellers, so its week is the same with the other 8 carriers and without them."
           ]
         },
@@ -249,22 +252,21 @@
           "fig": "week",
           "cap": "A week of money: the operating margin of each day of a week for 4 carriers, at 3 dates, on 1 scale. At the right of each graph a short mark has the margin of the whole week, and the numbers under the graph have each week with the share of its seats that are full. The red line is the carrier's report for 2025. The small graph at the left has the travellers of each date.",
           "n": [
-            "The week of January 2027 was flown a second time with the fuel of a world of seed 0, {week.seed0.fuel} a gallon. The document has its week and no day of it, and the graphs have it as a hollow dot.",
             "A year is an estimate. It gives each month the revenue and the cost of a week between the 2 measured weeks, by the month's count of travellers. 2 weeks are measured, and the schedule of the world has no season.",
-            "No report of Spirit or of Frontier was read.",
-            "The weeks of this figure were flown before the cabins."
+            "The seats are {week.says.full_july} full in the week of July and {week.says.full_january} in the week of January. No report of Spirit or of Frontier was read.",
+            "Before the cabins the week of January 2027 was also flown with the fuel of a world of seed 0, {week.seed0.fuel} a gallon: it had {week.seed0.week.ua} %, {week.seed0.week.wn} %, {week.seed0.week.nk} % and {week.seed0.week.f9} %. That week was not flown again, and the graphs do not have it."
           ]
         },
         {
-          "p": "A week is not a busy day. In the week of January 2026 the best day of each carrier has {week.says.best_day} points more margin than its week, and a Saturday has {week.says.saturday} points less: it has {week.says.saturday_travellers} of the travellers, at the fares of leisure travellers, and 9 flights in 10 of a busy day. The week of July has {week.says.july_more} points more margin than the week of January for United and Southwest, and {week.says.july_more_ulcc} points more for Spirit and Frontier. The 2 weeks of January differ in their fuel. With fuel at {week.weeks.2.fuel} in place of {week.weeks.1.fuel}, the margin of the week is {week.says.fuel_less} points lower for United and Southwest, and {week.says.fuel_less_ulcc} points lower for Spirit and Frontier.",
+          "p": "A week is not a busy day. In the week of January 2026 the best day of each carrier has {week.says.best_day} points more margin than its week, and a Saturday has {week.says.saturday} points less: it has {week.says.saturday_travellers} of the travellers, at the fares of leisure travellers, and 9 flights in 10 of a busy day. The week of July has {week.says.july_more} points more margin than the week of January for United and Southwest, and {week.says.july_more_ulcc} points more for Spirit and Frontier. From Monday to Saturday the 2 weeks of January have the same passengers and the same revenue, and they differ in the fuel. The Sundays differ: 1 February 2026 has {week.weeks.1.days.6.travellers} of the travellers of an ordinary day, and 31 January 2027 has {week.weeks.2.days.6.travellers}. With fuel at {week.weeks.2.fuel} in place of {week.weeks.1.fuel}, the margin of the week is {week.says.fuel_less} points lower for United and Southwest, and {week.says.fuel_less_ulcc} points lower for Spirit and Frontier. Over the 6 days with the same travellers it is {week.says.fuel_less_6} and {week.says.fuel_less_6_ulcc} points lower.",
           "n": [
             "No carrier of the world takes flights out of a quiet day. [known-defects.md](docs/known-defects.md) has that as open."
           ]
         },
         {
-          "p": "In the months of the fares a network carrier earns what an airline earns: United has {week.weeks.1.week.ua.0} % in a week of January and {week.weeks.0.week.ua.0} % in a week of July, the estimate of its year is {week.carriers.0.year} %, and its report for 2025 has {week.carriers.0.report} %. A hybrid carrier earns too much: Southwest has {week.weeks.1.week.wn.0} % and {week.weeks.0.week.wn.0} % in the 2 weeks, and its report has {week.carriers.1.report} % for the year. A world that starts now loses money in January: with the fuel of its own date, United has {week.weeks.2.week.ua.0} % in the week.",
+          "p": "In the months of the fares a network carrier earns a little less than an airline earns: United has {week.weeks.1.week.ua.0} % in a week of January and {week.weeks.0.week.ua.0} % in a week of July, the estimate of its year is {week.carriers.0.year} %, and its report for 2025 has {week.carriers.0.report} %. A hybrid carrier earns too much: Southwest has {week.weeks.1.week.wn.0} % and {week.weeks.0.week.wn.0} % in the 2 weeks, and its report has {week.carriers.1.report} % for the year. An ultra-low-cost carrier earns money in January: Spirit has {week.weeks.1.week.nk.0} % and Frontier {week.weeks.1.week.f9.0} %. A world that starts now loses money in January: with the fuel of its own date United has {week.weeks.2.week.ua.0} % in the week with no fuel part, and {fuel.week.table.margin_with.ua} % with it.",
           "n": [
-            "United's report has {week.carriers.0.report} % at a load of {week.carriers.0.report_load}, where the 2 weeks have {week.weeks.1.week.ua.1} and {week.weeks.0.week.ua.1}."
+            "United's report has {week.carriers.0.report} % at a load of {week.carriers.0.report_load}, where the 2 weeks have {week.weeks.1.week.ua.1:3} and {week.weeks.0.week.ua.1:3}."
           ]
         },
         {
@@ -277,27 +279,28 @@
         },
         {
           "fig": "fuel_rule",
-          "cap": "The rule of the fuel part. At the left, the steps by what a carrier pays for a gallon, with what the carriers of 3 measures pay as red marks. At the right, the fuel part of 1 flight of the world's United at {fuel.rule.amount.steps} steps, by the length of the flight, with the gallons for a passenger.",
+          "cap": "The rule of the fuel part. At the left, the steps by what a carrier pays for a gallon, with what the carriers of 3 measures pay as red marks. At the right, the fuel part of 1 flight of the world's United at {fuel.rule.amount.steps} steps, by the length of the flight, with the gallons for a passenger under the miles. The grey lines are the world's Southwest and Spirit.",
           "n": [
             "A carrier of Europe begins with a hedge, so it pays less than the market and has 7 steps.",
             "In the week of January 2026 the 4 carriers pay 13 to 15 cents under the level, which is less than 1 step, and no fare has a fuel part.",
-            "The amounts follow the fuel that is burned, which rises faster with the distance than the fare tables of 2 airlines: Southwest's 3 bands of 2012 were in the ratio 1 to 1.5 to 2.5."
+            "The amounts follow the fuel that is burned, which rises faster with the distance than the fare tables of 2 airlines: Southwest's 3 bands of 2012 were in the ratio 1 to 1.5 to 2.5.",
+            "With the cabins an aircraft of a network carrier has fewer seats, so each passenger has more of its fuel. Before the cabins a flight of United of 1,000 miles had 13.6 gallons for a passenger and a fuel part of $18."
           ]
         },
         {
-          "p": "The measure of the week flew the week of {fuel.week.dates} 2 times: with the lever at off, and with the autopilot's rule. A hybrid carrier and an ultra-low-cost carrier get most of the fuel back: the revenue of Southwest, Spirit and Frontier rises by {fuel.week.says.back_low_cost} of what their fuel costs more than in January 2026. A network carrier gets {fuel.week.says.back_network} back. United's fares for a passenger rise by {fuel.week.says.united_fare_more}, where the part is {fuel.week.says.united_part}. It loses {fuel.week.says.united_passengers} of its passengers, and its revenue rises by {fuel.week.says.united_revenue}.",
+          "p": "The measure of the week flew the week of {fuel.week.dates} 2 times: with the lever at off, and with the autopilot's rule. An ultra-low-cost carrier gets most of the fuel back, and a hybrid carrier half: Spirit's revenue rises by {fuel.week.says.back_nk} of what its fuel costs more than in January 2026, Frontier's by {fuel.week.says.back_f9} and Southwest's by {fuel.week.says.back_wn}. A network carrier gets nothing back. United's fares for a passenger rise by {fuel.week.says.united_fare_more}, where the part is {fuel.week.says.united_part}. It loses {fuel.week.says.united_passengers} of its passengers, and its revenue is {fuel.week.says.united_revenue} lower.",
           "n": [
-            "[business.md, A week of money with the fuel part](docs/business.md#a-week-of-money-with-the-fuel-part). A run of this measure has no noise: the week with the lever at off is the week of January 2027 of the figure above, to the cent.",
+            "[business.md, A week of money with the fuel part](docs/business.md#a-week-of-money-with-the-fuel-part). A run of this measure has no noise. The week with the lever at off is the week of January 2027 of the figure above, and each of its days from Monday to Saturday has the passengers and the revenue of the same day of January 2026, to the cent.",
             "Delta recovered about 60 % of the fuel cost increase in the second quarter of 2026, and United 72 % in the third quarter.",
             "A leisure traveller of the world pays the lowest fare of the market, and no more than 1.2 times it for half of them. A network carrier files at 1.06 of the market. A traveller who cannot pay a class with the part buys a lower class, or does not fly."
           ]
         },
         {
           "fig": "fuel_week",
-          "cap": "The week of {fuel.week.dates} with the fuel part of a fare and with none, on the scale of the figure of the week. The grey line is the week of January 2026, before the rise of the price. At the left, the revenue that each carrier has more, as a share of what its fuel costs more, with the figures of 2 airlines in red. These weeks were flown before the cabins.",
+          "cap": "The week of {fuel.week.dates} with the fuel part of a fare and with none, on the scale of the figure of the week. The grey line is the week of January 2026, before the rise of the price. At the left, the revenue that each carrier has more, as a share of what its fuel costs more, with the figures of 2 airlines in red.",
           "n": [
-            "The margins of January 2026 do not come back: Southwest has {fuel.week.says.points_wn} points again, Spirit {fuel.week.says.points_nk}, Frontier {fuel.week.says.points_f9} and United {fuel.week.says.points_ua}. An airline also flies fewer seats when fuel costs more, and no carrier of the world takes a flight out for the price of fuel.",
-            "On the day of 4 carriers of Europe the 2 low-cost carriers gain 6 and 10 points with the fuel part, and the 2 network carriers 2. Lufthansa has {fuel.europe.carriers.0.without} % with no fuel part and {fuel.europe.carriers.0.with} % with it. Its figure on the day of the regions, below, had a surcharge of before 27 December 2026, which is gone.",
+            "The margins of January 2026 do not come back: Spirit has {fuel.week.says.points_nk} points again, Frontier {fuel.week.says.points_f9}, Southwest {fuel.week.says.points_wn} and United {fuel.week.says.points_ua}. The part is worked out for {fuel.rule.load} of the seats full, and the week has {fuel.week.says.full_week} of them full: the fuel of the empty seats is in no fare. No carrier of the world takes a flight out for the price of fuel.",
+            "On the day of 4 carriers of Europe the 2 low-cost carriers gain {fuel.week.says.europe_low_cost} points with the fuel part. Lufthansa gains {fuel.week.says.europe_lufthansa}, and Air France none: Lufthansa has {fuel.europe.carriers.0.without} % with no fuel part and {fuel.europe.carriers.0.with} % with it.",
             "Not built: the seats that were sold before a rise, a rival that does not follow, and a larger amount in a front cabin."
           ]
         },
@@ -309,14 +312,15 @@
         },
         {
           "fig": "bridge",
-          "cap": "The lines of the recorded day in cents for a seat-mile, beside the published figure of the airlines of each kind. A strip has the world's figure over the published one. The day is the recorded day on its own date, 26 November 2025, with the fuel of that date.",
+          "cap": "The lines of the recorded day in cents for a seat-mile, beside the published figure of the airlines of each kind. A strip has the world's figure over the published one. The day is the recorded day on its own date, 26 November 2025, flown with the cabins.",
           "n": [
             "The published figures are the carriers' reports of the fourth quarter of 2025, each line over the carrier's seat-miles: United, Delta and American as 1 sum for a network carrier, and Southwest for a hybrid carrier. No report of an ultra-low-cost carrier of the United States was read.",
-            "The line of each cost with no published figure is the cost less the fuel and less each line that a report has."
+            "The line of each cost with no published figure is the cost less the fuel and less each line that a report has.",
+            "With the cabins an aircraft of a network carrier has fewer seats on the same flights, and the same money is over fewer seat-miles. United's fuel is {bridge.us.united.lines.2.with} cents for a seat-mile where it was {bridge.us.united.lines.2.before}. Its margin is {bridge.us.united.lines.14.with} % where it was {bridge.us.united.lines.14.before} %: {bridge.us.united.lines.14.why}."
           ]
         },
         {
-          "p": "Fuel is 24 to 26 % under for the network carriers. The price is that of the fare year, so this is the fuel that an aircraft burns, and the reports have the long flights and the flights of the regional carriers. Maintenance is 70 % over, and 183 % over for Southwest: the reports' line leaves out the wages of an airline's own mechanics, and the part that is a fault is not known. Aircraft are 33 to 54 % over: the world's line has the interest on the aircraft that a carrier owns, and the world rents each leased aircraft at the rate of a new lease. Southwest's revenue is 28 % over its report. The world carries no cargo. The cost of each carrier is within 4 % of its reports.",
+          "p": "Maintenance is {bridge.says.maintenance} the reports' line for the network carriers, and {bridge.says.maintenance_wn} over for Southwest: the reports' line leaves out the wages of an airline's own mechanics, and the part that is a fault is not known. Aircraft are {bridge.says.aircraft} over, and {bridge.says.aircraft_wn} over for Southwest: the world's line has the interest on the aircraft that a carrier owns, and the world rents each leased aircraft at the rate of a new lease. Southwest's revenue is {bridge.says.wn_revenue} over its report. United's selling is {bridge.says.selling} under, with a booking fee of 2019. The world carries no cargo. Fuel is no longer a finding: it is {bridge.says.fuel_under} under the reports for the network carriers, where it was {bridge.says.fuel_under_before} under before the cabins. The cost of each carrier is within {bridge.says.cost_within} of its reports, and its cost without fuel within {bridge.says.table_within} of the table.",
           "n": [
             "The document says of each finding whether it is explained or open. [business.md, The lines of the recorded day](docs/business.md#the-lines-of-the-recorded-day)",
             "The bridge leaves out interest and tax, cargo, long international flights and the regional carriers. [business.md, What the bridge leaves out](docs/business.md#what-the-bridge-leaves-out)"
@@ -331,32 +335,33 @@
         },
         {
           "fig": "regions",
-          "cap": "At the left, the share of the cost table that a carrier has, by the region of its hub and its kind. A full dot is from the reports of carriers of the region, and a short mark is the share of 1 report. A hollow dot is an estimate. At the right, a day of 4 carriers of Europe: the margin with the whole table, which is worked out, and with the share of Europe, which is the flown day.",
+          "cap": "At the left, the share of the cost table that a carrier has, by the region of its hub and its kind. A full dot is from the reports of carriers of the region, and a short mark is the share of 1 report. A hollow dot is an estimate. At the right, a day of 4 carriers of Europe: the margin with the whole table, which is worked out, with the share of Europe, and with the fuel part of a fare.",
           "n": [
             "The 7 reports are those of Lufthansa Group, Air France-KLM, easyJet, Ryanair, Copa, LATAM and Azul. The data file has the haul and the cost of each. [regions.json](docs/atlas/regions.json)",
-            "The day of Europe is Lufthansa, Air France, easyJet and Transavia France of a European world of 12 carriers: 2,157 flights, sold to 0.85, on 26 January 2027. The world has seed 1, and its reference price of fuel is $3.33 a gallon.",
-            "The 2 network carriers move little, because their share is 0.97."
+            "The day of Europe is Lufthansa, Air France, easyJet and Transavia France of a European world of 25 carriers and 5,628 flights, of which the 4 carriers have 2,157. It is sold to 0.85 and flown on 26 January 2027, with the cabins. The world has seed 1, and its reference price of fuel is $3.33 a gallon.",
+            "The 2 network carriers move little with the share, because it is 0.97. Lufthansa gains {fuel.week.says.europe_lufthansa} points with the fuel part, Air France none, and the 2 low-cost carriers {fuel.week.says.europe_low_cost}."
           ]
         },
         {
-          "p": "Each of the 4 carriers still loses money on that day, and the lines of its bridge say where. A report outside the United States has the fees of the airports and the airspace as 1 line, with the handling in it. The bridge has that line too: airports, airspace and ground handling.",
+          "p": "easyJet earns money on that day with the fuel part, and each other carrier loses money. The lines of the bridge say where. A report outside the United States has the fees of the airports and the airspace as 1 line, with the handling in it. The bridge has that line too: airports, airspace and ground handling.",
           "n": [
             "The `finance` tool has the region of the carrier's hub as `region`, the airlines of the published figures as `published_for`, and what a reader must know of them as `published_note`. For a region and a kind with no report, the bridge says that no figure was read."
           ]
         },
         {
           "fig": "bridge_europe",
-          "cap": "The lines of the day of Europe in US cents for a seat-mile, beside the published figures of airlines of the region: Lufthansa Group's passenger airlines and Air France-KLM as 1 sum, and easyJet. The day is 26 January 2027, with the fuel of that date. The 2 groups fly long routes too, and the world's Lufthansa and Air France fly Europe alone.",
+          "cap": "The lines of the day of Europe in US cents for a seat-mile, with the fuel part, beside the published figures of airlines of the region: Lufthansa Group's passenger airlines and Air France-KLM as 1 sum, and easyJet. The day is 26 January 2027, with the fuel of that date. The 2 groups fly long routes too, and the world's Lufthansa and Air France fly Europe alone.",
           "n": [
-            "A passenger's mean trip in the 2 groups is 1,297 and 1,773 miles, and the world's Lufthansa flies 588 miles. A short haul costs more and earns more for a seat-mile, so the red marks of the 2 network carriers are of the haul first.",
-            "No report gives the cost of the flights of Europe alone. Lufthansa's flights of Europe earn 9.68 euro cents for a seat-kilometre, and the whole cost of the group is 9.06."
+            "A passenger's mean trip in the 2 groups is 1,297 and 1,773 miles, and the world's Lufthansa flies {bridge.says.lufthansa_haul} miles. A short haul costs more and earns more for a seat-mile, so the red marks of the 2 network carriers are of the haul first.",
+            "No report gives the cost of the flights of Europe alone. Lufthansa's flights of Europe earn 9.68 euro cents for a seat-kilometre, and the whole cost of the group is 9.06.",
+            "The cabins cost a network carrier of Europe: an aircraft of Lufthansa has {bridge.says.lufthansa_fewer_seats} fewer seats and the costs of before. An airline of Europe has economy seats with the middle seat free in front, and that cabin is not built."
           ]
         },
         {
-          "p": "The fares of Europe hold for easyJet: its revenue is 2 % under easyJet's report, and it pays 13 % less than the report for airports, airspace and handling. The world's Lufthansa pays 46 euros for a passenger in airport charges, airspace and handling, where Lufthansa Group reports 38 euros of fees and charges on all its flights. Transavia France earns a quarter too little. The aircraft line is high for each carrier, as it is for the carriers of the United States. What the law owes a passenger is 4 times what Lufthansa reports, in a measure where nobody recovers a cancelled flight. The fuel is of January 2027: at the price that easyJet paid in its year the fuel line is about a third less, which is 7 to 15 points of margin as an estimate.",
+          "p": "The fares of Europe hold for easyJet: with no fuel part its revenue is {bridge.says.easyjet_under} under easyJet's report, and with the fuel part {bridge.says.easyjet_over} over. It pays {bridge.says.easyjet_airports} less than the report for airports, airspace and handling. The world's Lufthansa pays {bridge.says.lufthansa_euros} euros for a passenger in airport charges, airspace and handling, where Lufthansa Group reports {bridge.says.lufthansa_reports} euros of fees and charges on all its flights. Transavia France earns {bridge.says.transavia} too little. The aircraft line is high for each carrier, as it is for the carriers of the United States. What the law owes a passenger is {bridge.says.law} what Lufthansa reports, in a measure where nobody recovers a cancelled flight. The fuel is of January 2027: at the price that easyJet paid in its year the fuel line is about a third less. With no fuel part in a fare that is {bridge.says.fuel_points} points of margin for easyJet, {bridge.says.fuel_points_network} for Lufthansa and Air France, and {bridge.says.fuel_points_transavia} for Transavia France, as an estimate.",
           "n": [
             "No fault of a model was fixed in this step. The table by region was the fault, and it is fixed. Each other line is true by a published figure, or is an estimate that no page gave a better figure for.",
-            "The events of a day are from carriers of the United States, and a day of Europe costs 2 to 4 times as much in events. [known-defects.md](docs/known-defects.md)"
+            "The rate takes out the events of a week of carriers of the United States. The events of this day cost Lufthansa {bridge.says.events_europe} that figure at its haul, and Transavia France {bridge.says.events_europe_least}. [known-defects.md](docs/known-defects.md)"
           ]
         }
       ]
@@ -427,11 +432,11 @@
       "title": "14 days, and 1 day of delays",
       "body": [
         {
-          "p": "A world carries each day into the next: an aircraft that a cancellation leaves at the wrong airport begins the next day there. The table is the baseline: 14 days with each mechanism of the plan on, from Sunday 24 January 2027. The sky is compiled with the cabins: {baseline.says.sched} flights, {baseline.says.seats} seats a day and {baseline.says.aircraft} aircraft in the lines. On a Tuesday and a Saturday {baseline.says.off_flights} flights are off, and {baseline.says.no_leg} aircraft have no leg.",
+          "p": "A world carries each day into the next: an aircraft that a cancellation leaves at the wrong airport begins the next day there. The table is the baseline: 14 days with each mechanism of the plan on, from Sunday 24 January 2027. The sky is compiled with the cabins: {baseline.says.sched} flights, {baseline.says.seats} seats on a day of a full schedule and {baseline.says.aircraft} aircraft in the lines. On a Tuesday and a Saturday {baseline.says.off_flights} flights are off, and {baseline.says.no_leg} aircraft have no leg.",
           "n": [
             "The 14 days were flown on 27 December 2026. The mechanisms are the rosters, the least turn of each aircraft type, the days of the week, the checks, the deferred defects, the snow of the climate, the gates of 2 sizes, the dispatch desk and the cabins. The desks are on autopilot, and the probe has no bookings: each flight has passengers in 85 of 100 of its seats. [noc.md, The baseline of 14 days](docs/noc.md#the-baseline-of-14-days)",
             "Each older table of 14 days was flown without the mechanisms that came after it. The document says to quote this one.",
-            "The 14 days were flown first on the world before the cabins. With the cabins the sky has {baseline.says.seats} seats a day where it had {baseline.says.seats_before}. The flights of a day of a full schedule burn {baseline.says.burn_full} where they burned {baseline.says.burn_full_before}, and {baseline.says.over} flights a day are over a limit where {baseline.says.over_before} were. [noc.md, What the seats of the cabins move](docs/noc.md#what-the-seats-of-the-cabins-move)"
+            "The 14 days were flown first on the world before the cabins. With the cabins the sky has {baseline.says.seats} seats on a day of a full schedule where it had {baseline.says.seats_before}. The flights of a day of a full schedule burn {baseline.says.burn_full} where they burned {baseline.says.burn_full_before}, and {baseline.says.over} flights a day are over a limit where {baseline.says.over_before} were. [noc.md, What the seats of the cabins move](docs/noc.md#what-the-seats-of-the-cabins-move)"
           ]
         },
         {
@@ -521,7 +526,7 @@
           "cap": "The cabins of each aircraft type of the world at each kind of carrier. The width of a block is the seats of a cabin, on 1 scale. The height of a block is the room of 1 seat. The name in italics is the carrier whose aircraft the layout follows.",
           "n": [
             "The room of a seat is in seats of the main cabin. The numbers are the cabin class factors of IATA's Recommended Practice 1726, which were read in a search result. Delta's page gives a first class seat of its 737-800 as 1.5 times the room of a seat of its main cabin. [business.md, Who chooses which cabin](docs/business.md#who-chooses-which-cabin)",
-            "In the compiled sky of 26 December 2026 the seats of the week are 8.8 % fewer with the layouts: a network carrier's A320 has 150 seats where the schedule had 180. [business.md, A world that was compiled before the layouts](docs/business.md#a-world-that-was-compiled-before-the-layouts)",
+            "In the compiled sky of 26 December 2026 the seats of a day of a full schedule are 8.8 % fewer with the layouts: a network carrier's A320 has 150 seats where the schedule had 180. [business.md, A world that was compiled before the layouts](docs/business.md#a-world-that-was-compiled-before-the-layouts)",
             "The short flights of a network carrier in Europe have economy seats with the middle seat free, and a curtain that the carrier moves. That cabin is not built."
           ]
         },
@@ -591,7 +596,8 @@
           "n": [
             "Delta's figures leave 5 points with no name: its president gave a load of 92, with about 75 points paid and 12 of upgrades. American's figures are of 2019, from a post of a named observer and not from the carrier.",
             "First and business have {front.day.says.first_business_passengers} of the passengers with no offer and {front.day.says.first_business_passengers_offer} with it. IATA has {front.day.says.iata_2025} for first and business on international routes in 2025, and 3 of the 4 carriers fly short routes.",
-            "The upgrades of the day earn {front.day.measures.money.1}."
+            "The upgrades of the day earn {front.day.measures.money.1}.",
+            "The day had the fuel of a world of seed 0, where the world file has seed 1, and it was not flown again: the profit of the day is of the dearer fuel."
           ]
         },
         {
@@ -743,7 +749,7 @@
           "Run `python3 scripts/atlas.py`, then `python3 scripts/atlas.py --check` and `python3 scripts/prose.py .`.",
           "Open the page at a width of 1440 px and of 390 px, in the light theme and in the dark theme, and read each plate.",
           "Give each number its source: a link to the section of a document, or the file and where it is from. The check fails on a link that names no heading.",
-          "A figure that will be measured again is in its data file alone. The words quote it: the name of the file, a full stop and each key, in braces. A data file says in `about` or in `says_about` which of its keys the words quote. The check fails on a quote that no data file fills.",
+          "A figure that will be measured again is in its data file alone. The words quote it: the name of the file, a full stop and each key, in braces. A colon and a digit after the keys give the decimal places of a number. A data file says in `about` or in `says_about` which of its keys the words quote. The check fails on a quote that no data file fills.",
           "Write each sentence to `docs/style.md`."
         ]
       }
