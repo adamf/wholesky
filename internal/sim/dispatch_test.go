@@ -243,6 +243,59 @@ func TestTheFuelForTheNextLegThatFlies(t *testing.T) {
 	}
 }
 
+// The fuel for the next leg is for the next leg of the aircraft, and not
+// of the line.
+//
+// A second aircraft, N2, flies UA21 from ALT to OUT at 0950 and UA22 from
+// OUT to ALT at 1320. A gallon is $3.00 at ALT and $2.60 at OUT: UA21
+// carries no fuel for its next leg. The 2 aircraft are at OUT at 1230, and
+// the plan swaps them from that minute: N2 flies UA2 and UA3, and N1
+// flies UA22.
+//
+// UA1 leaves HUB with N1 at 1000. Its aircraft flies UA22 next, from OUT,
+// where fuel costs more: UA1 carries the 3,864 kg that UA22 burns, and
+// UA22 has them in its tanks. UA2 has the aircraft of UA21, which carried
+// none. Before, the desk took the legs of the line: UA2 had the 3,864 kg
+// of an aircraft that it did not fly with, and UA22 had none.
+func TestTheFuelForTheNextLegFollowsTheAircraft(t *testing.T) {
+	s, fl := dispatchWorld(t, dispatchLeg("0021", "ALT", "OUT", 590, "N2"), dispatchLeg("0022", "OUT", "ALT", 800, "N2"))
+	if _, err := s.fate.SwapFrom(s.Manifest, "UA", "N1", "N2", 500, 750); err != nil {
+		t.Fatal(err)
+	}
+	for _, c := range []struct{ number, tail string }{{"0001", "N1"}, {"0021", "N2"}, {"0002", "N2"}, {"0022", "N1"}, {"0003", "N2"}} {
+		if got := s.fate.Aircraft(fl(c.number)); got != c.tail {
+			t.Fatalf("UA%s has the aircraft %s after the swap, want %s", c.number, got, c.tail)
+		}
+	}
+	for _, c := range []struct{ number, next, prev string }{
+		{"0001", "0022", ""}, {"0022", "", "0001"}, {"0021", "0002", ""}, {"0002", "0003", "0021"}, {"0003", "", "0002"},
+	} {
+		next, _ := s.nextLeg(fl(c.number))
+		prev, _ := s.prevLeg(fl(c.number))
+		if next.Number != c.next || prev.Number != c.prev {
+			t.Errorf("the aircraft of UA%s flies %q next and flew %q before, want %q and %q", c.number, next.Number, prev.Number, c.next, c.prev)
+		}
+	}
+	if r := s.releaseOf(fl("0021"), true); r.tanker != 0 {
+		t.Errorf("UA21 carries %d kg from ALT, where fuel costs more", r.tanker)
+	}
+	if r := s.releaseOf(fl("0001"), true); r.tanker != 3864 {
+		t.Errorf("UA1 carries %d kg for UA22, want 3864", r.tanker)
+	}
+	if r := s.releaseOf(fl("0022"), true); r.tankerIn != 3864 {
+		t.Errorf("UA22 has %d kg from the leg before of its aircraft, want the 3864 of UA1", r.tankerIn)
+	}
+	if r := s.releaseOf(fl("0002"), true); r.tankerIn != 0 {
+		t.Errorf("UA2 has %d kg from the leg before of its aircraft, want 0: UA21 carried none", r.tankerIn)
+	}
+	// A cancelled leg of the other line is passed over: with UA22
+	// cancelled, the aircraft of UA1 has no next leg.
+	s.fate.Update(fl("0022"), func(pf *dayplan.Flight) { pf.Cancelled = true })
+	if next, ok := s.nextLeg(fl("0001")); ok {
+		t.Errorf("with UA22 cancelled the aircraft of UA1 flies UA%s next, want no leg", next.Number)
+	}
+}
+
 // The 2 levers. A release that the desk has given does not change. On a
 // new day, with no fuel for the next leg, UA1 burns 3,864.77 kg at $2.00
 // and UA2 the same at $2.60. With 20 extra minutes UA1 carries 651.33 kg

@@ -50,6 +50,7 @@ import (
 	"context"
 	"fmt"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -174,6 +175,11 @@ func (s *Sim) lineOf(f world.Flight) ([]world.Flight, int) {
 	if f.Tail == "" || s.Manifest == nil {
 		return []world.Flight{f}, 0
 	}
+	return s.lineOfTail(f.Carrier, f.Tail), s.desk.place[dayplan.Key(f)]
+}
+
+// lineOfTail is the legs of the line with a name, in the order of time.
+func (s *Sim) lineOfTail(carrier, tail string) []world.Flight {
 	d := &s.desk
 	d.mu.Lock()
 	defer d.mu.Unlock()
@@ -192,29 +198,46 @@ func (s *Sim) lineOf(f world.Flight) ([]world.Flight, int) {
 			}
 		}
 	}
-	return d.lines[f.Carrier+"/"+f.Tail], d.place[dayplan.Key(f)]
+	return d.lines[carrier+"/"+tail]
 }
 
-// nextLeg is the next leg of a flight's line that flies, and false when
-// the line has none. prevLeg is the leg before that flew.
-func (s *Sim) nextLeg(f world.Flight) (world.Flight, bool) {
-	legs, i := s.lineOf(f)
-	for _, g := range legs[min(i+1, len(legs)):] {
-		if !s.fate.Of(g).Cancelled {
-			return g, true
-		}
-	}
-	return world.Flight{}, false
-}
+// nextLeg is the next leg that the aircraft of a flight flies, and false
+// when the day has none. prevLeg is the leg that it flew before.
+func (s *Sim) nextLeg(f world.Flight) (world.Flight, bool) { return s.flownBy(f, true) }
 
-func (s *Sim) prevLeg(f world.Flight) (world.Flight, bool) {
-	legs, i := s.lineOf(f)
-	for j := min(i, len(legs)) - 1; j >= 0; j-- {
-		if !s.fate.Of(legs[j]).Cancelled {
-			return legs[j], true
+func (s *Sim) prevLeg(f world.Flight) (world.Flight, bool) { return s.flownBy(f, false) }
+
+// flownBy is the leg that the aircraft of a flight flies after it, or
+// flew before it, among the legs that fly.
+//
+// The fuel that a flight carries for the next leg is in its aircraft. A
+// swap of the plan gives the later legs of a line to another aircraft
+// (dayplan.Plan.Aircraft), and the aircraft of the flight then flies legs
+// of that aircraft's line. The desk looks at the line of the flight, and
+// at the line of each aircraft that flies a leg of it.
+func (s *Sim) flownBy(f world.Flight, after bool) (world.Flight, bool) {
+	own, _ := s.lineOf(f)
+	ac := s.fate.Aircraft(f)
+	names, lines := []string{f.Tail}, [][]world.Flight{own}
+	for _, g := range own {
+		if name := s.fate.Aircraft(g); !slices.Contains(names, name) {
+			names, lines = append(names, name), append(lines, s.lineOfTail(f.Carrier, name))
 		}
 	}
-	return world.Flight{}, false
+	var best world.Flight
+	found := false
+	for _, legs := range lines {
+		for _, g := range legs {
+			if g.DepMin == f.DepMin || (g.DepMin > f.DepMin) != after || s.fate.Aircraft(g) != ac || s.fate.Of(g).Cancelled {
+				continue
+			}
+			// The nearest in time.
+			if !found || (g.DepMin < best.DepMin) == after {
+				best, found = g, true
+			}
+		}
+	}
+	return best, found
 }
 
 // figuresOf is the world's figures of the aircraft of a flight.
