@@ -541,9 +541,10 @@ it and names the source of each number.
   order it.
 - **The bridge to an airline.** `GET /carrier/<code>/finance` and the
   `finance` tool have a carrier's revenue and cost for a seat-mile, line
-  by line. Each line is beside the figure that the airlines of its kind
-  published for 2025. [Status](#status) has what the recorded day earns
-  beside the carriers' reports.
+  by line. Each line is beside the figure that the airlines of its
+  region and its kind published for 2025, where a report was read.
+  [Status](#status) has what a recorded day, a week and a day of Europe
+  earn beside the carriers' reports.
 - **Brands, groups and loyalty.** A network carrier and a low-cost
   carrier sell the main cabin as 3 brands. Groups of 10 or more ask for
   seats at a price. Each carrier has a frequent flyer programme.
@@ -1073,19 +1074,22 @@ links the list of it.
   aircraft flies with the limit of the item, and a limit can stop a leg.
   The maintenance desk then swaps the aircraft, holds the flight, has the
   defect fixed at the gate, or cancels. The lever `defects` sets the
-  policy, and the lever `fix` chooses for 1 defect. In 14 days of the
-  compiled sky the defects add 21 cancelled flights on a day as a mean,
-  of 103,688. The work costs $21.7 million to $24.3 million a day.
+  policy, and the lever `fix` chooses for 1 defect. An aircraft with no
+  leg on a day stands, and a station does the work in that stand. In
+  the baseline of 14 days the aircraft find 3,753 to 4,031 defects a
+  day. After the first day the work costs $21.2 million to $24.5 million
+  a day. On 4 days that were flown with the defects and without them,
+  the defects add 22 to 30 cancelled flights a day
+  ([docs/noc.md](docs/noc.md#the-baseline-of-14-days)).
   The world has 1 list of 13 items, the same for each carrier and each
   aircraft type. A station has no mechanics and no store, and no carrier
   extends an interval
   ([docs/noc.md](docs/noc.md#defects-and-the-minimum-equipment-list)).
 - **Aircraft out of place and the recovery desk.** An aircraft that is
   out of place begins the next day where it stopped, and the desk sends
-  it home. In 14 days of the compiled sky with the deferred defects, a
-  day ends with 325 to 449 flights cancelled, of 103,688. It ends with
-  61 to 96 aircraft out of place
-  ([docs/noc.md](docs/noc.md#defects-and-the-minimum-equipment-list)).
+  it home. In the baseline of 14 days a day ends with 291 to 475 flights
+  cancelled, 388 as a mean. It ends with 64 to 93 aircraft out of place
+  ([docs/noc.md](docs/noc.md#the-baseline-of-14-days)).
   This desk mends 1 line at a time, with the aircraft of its station.
   [docs/noc.md](docs/noc.md#a-new-day) has the rules of a new day, and
   [the same document](docs/noc.md#recovery-by-hand) has the levers
@@ -1147,10 +1151,11 @@ links the list of it.
   a carrier and an airport, and 2,315 of them are wide-body gates. A
   seat that runs operations is asked about an arrival that would wait
   more than 15 minutes. The arrival waits, goes to a remote stand with a
-  bus of 15 minutes, or a tug takes an aircraft off a gate. In 14 days,
-  72 to 84 arrivals of narrow-body aircraft wait for a gate on a day,
-  and no wide-body aircraft waits
-  ([docs/noc.md](docs/noc.md#what-the-airports-cost-a-day)). No gate of
+  bus of 15 minutes, or a tug takes an aircraft off a gate. In the
+  baseline of 14 days, 57 to 69 arrivals wait for a gate on a day of a
+  full schedule. 40 to 42 wait on a Tuesday or a Saturday. Each is an
+  arrival of a narrow-body aircraft
+  ([docs/noc.md](docs/noc.md#the-baseline-of-14-days)). No gate of
   1 carrier goes to another, and the autopilot tows no aircraft for an
   arrival ([docs/noc.md](docs/noc.md#the-gates)).
 - **De-icing by the climate.** Snow or freezing rain puts de-icing in
@@ -1160,9 +1165,11 @@ links the list of it.
   each month from NOAA's station record. The compiled sky has snow
   under a drawn system on 105 of the 365 days of 2027. A de-icing costs
   $2,500, $5,000 or $10,000 by the size of the aircraft, on the line
-  `de-icing` of the scorecard. On 5 days flown for 22 January 2027,
-  1,338 to 1,346 departures a day are de-iced, for $6,797,500 to
-  $6,842,500 a day. With the `deice` lever a carrier holds a departure
+  `de-icing` of the scorecard. 5 days were flown for 22 January 2027
+  with each mechanism of the plan. 1,211 to 1,349 departures a day are
+  de-iced at 31 airports, for $6.19 million to $6.86 million a day
+  ([docs/noc.md](docs/noc.md#5-days-with-snow)). With the `deice` lever
+  a carrier holds a departure
   at its gate before a de-icing. The world has no frost on a clear
   morning and 1 kind of fluid, and the rate of the pads is held against
   no measurement ([docs/noc.md](docs/noc.md#de-icing)).
@@ -1198,9 +1205,10 @@ links the list of it.
   ([docs/noc.md](docs/noc.md#a-destination-that-takes-no-landing)). A
   flight that is over a weight limit leaves cargo and then bags. Its
   loadsheet does not weigh the bags that it leaves (jetway v0.1.133). In
-  14 days of the compiled sky, 54,422 to
-  54,535 flights a day have an alternate that the rules require. The
-  fuel for the next legs saves $1.164 million to $1.168 million a day.
+  the baseline of 14 days, 54,405 to 54,508 flights of a full day have
+  an alternate that the rules require. The fuel for the next legs saves
+  $1.165 million to $1.168 million a day
+  ([docs/noc.md](docs/noc.md#the-baseline-of-14-days)).
   The desk plans no route and has no wind, and it lands no flight for
   fuel. A flight that leaves before a known closure begins, and lands in
   it, lands as planned. [docs/noc.md](docs/noc.md#dispatch) describes
@@ -1210,6 +1218,29 @@ links the list of it.
   person closed Munich from the globe. 5 flights were in the air to it.
   Each held 10 to 13 minutes and had Augsburg as its alternate. 3 landed
   there, and 2 landed at Munich after all.
+- **The baseline of 14 days.** Each mechanism of the plan had a table
+  of 14 days that was flown without the mechanisms that came after it.
+  On 27 December 2026 the compiled sky was flown for 14 days with all
+  of them. They are the rosters, the least turn of each aircraft type,
+  the days of the week and the checks. They are also the defects, the
+  snow of the climate, the gates of 2 sizes and the dispatch desk. The
+  first day is
+  Sunday 24 January 2027, and the desks are on autopilot. On a day of a
+  full schedule 103,213 to 103,352 flights fly, and on a Tuesday or a
+  Saturday 93,458 to 93,561. A day has 291 to 475 flights cancelled,
+  388 as a mean. The crews cancel 210 a day as a mean, 175 have no
+  aircraft, and a night rule cancels 1 to 4. The figures do not grow
+  from the first week to the second. The run found 3 faults that each
+  need 2 mechanisms, and each is fixed. An aircraft with no leg on a
+  day lost its defects. An aircraft that a swap left with no leg lost
+  the defects of its day. The fuel for the next leg followed the line,
+  and not the aircraft. 4 things are not mended. A cancelled flight
+  keeps the minutes that the airports gave it. A spare has no defect.
+  An aircraft that goes technical after check-in opens has no defect in
+  the list. The release does not have the defects of the aircraft.
+  [docs/noc.md](docs/noc.md#the-baseline-of-14-days) has each table, and
+  [the same document](docs/noc.md#what-the-mechanisms-did-wrong-together)
+  has the faults.
 - **Revenue management with a plan and its trials.** Each flight keeps a
   record of its booking window over 16 time frames. Each carrier also
   keeps a record of each whole trip over 1 or 2 legs. A network programme
@@ -1281,8 +1312,9 @@ links the list of it.
   the compiled sky have another time. It keeps the spares and the
   aircraft of a heavy check out of the lines. It gives each flight its
   days of the week, and 9,836 flights are off on Tuesday and Saturday.
-  In 14 days with the calendar, a day ends with 0.27 to 0.39 % of its
-  flights cancelled. The schedule has no seasons, and the
+  1,050 aircraft then have no leg. The baseline of 14 days, in this
+  list, has what flies and what is cancelled on those days. The
+  schedule has no seasons, and the
   compiler's day is 0600 to 2200 UTC at each airport.
   [docs/noc.md](docs/noc.md#the-schedule-and-the-night-rules) has the
   night rules, and
@@ -1297,31 +1329,84 @@ links the list of it.
   carrier's scorecard into its book, and profit goes to cash. Opening
   cash is 18 % of a year's revenue. One cost line, staff and overheads,
   carries what the world does not model. Its table is of Form 41 for
-  2019, brought to 2025 by the carriers' own reports
+  2019, brought to 2025 by the carriers' own reports. A carrier outside
+  North America has a share of that table for its region and its kind
   ([docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model)).
   A carrier does not drop a service or fail
   ([docs/business.md](docs/business.md#what-is-missing)).
-- **The margin of the recorded day.** On 25 December 2026 the recorded
-  day ended with margins of 33 to 42 %. The carriers' reports for 2025 have
-  1.5 to 9.2 %. The work of 27 December 2026 found the causes and fixed
-  3 of them. The base fares had the taxes of the report's fare in them.
-  The cost table was of 2019. The rate for staff and overheads paid 2
-  times for the events of a day, and it had no version. After the 3
-  fixes, a measure of the recorded day has margins of 0.7 % for United
-  and 3.3 % for American. Delta has 4.0 % and Southwest 10.9 %. The
-  cabins of that measure are 0.74 to 0.79 full, where the hosted day
-  had 0.87. The reports have 8.0 %, 2.7 %, 9.2 % and 1.5 %
+- **The margin of the recorded day.** On 25 December 2026 the hosted
+  recorded day ended with margins of 33 to 36 % for the 3 network
+  carriers and 42 % for Southwest. The carriers' reports for 2025 have
+  1.5 to 9.2 %. The work of 27 December 2026 found 5 causes and fixed
+  3 of them. The base fares had the taxes of the report's fare in them,
+  which is about 10 points of margin. The cost table was of 2019, which
+  is 14 to 15 points. The rate for staff and overheads paid 2 times for
+  the events of a day, which is 2 points. The recorded day was then
+  measured at its own date, 26 November 2025, with the recorded price
+  of fuel of $2.05 a gallon. United has 10.2 %, American 12.4 %, Delta
+  13.2 % and Southwest 21.4 %, with the cabins 0.78 to 0.81 full. The
+  reports have 8.0 %, 2.7 %, 9.2 % and 1.5 % for the year, and the day
+  is the busiest of a year. The same day at the default date of a
+  world, 26 January 2027, with fuel at $4.02, has 0.7 %, 3.3 %, 4.0 %
+  and 10.9 %. That run had the cabins 0.74 to 0.79 full
   ([docs/business.md](docs/business.md#the-recorded-day-step-by-step)).
   `GET /carrier/<code>/finance` and the `finance` tool have the bridge
   of a carrier. Each line is in cents for a seat-mile, beside the
-  published figure for the airlines of its kind. 2 causes are not
-  fixed. The fuel is of the world's day. The reference price is $3.33 a
-  gallon on 26 January 2027, and the year of the fares had a mean of
-  $2.23. The recorded day is a peak day, and the margin of a week is not
-  measured. The maintenance line of a network carrier is 70 % over the
-  reports' line, and that finding is open.
-  [docs/business.md](docs/business.md#the-bridge-to-an-airline) has each
-  cause and each line.
+  published figure for the airlines of its region and its kind. On the
+  day of 26 November 2025 the cost of each of the 4 carriers is within
+  4 % of its reports. 3 findings are open. The maintenance line of a
+  network carrier is 70 % over the reports' line. The aircraft line is
+  33 to 54 % over. Southwest's revenue for a seat-mile is 28 % over its
+  report
+  ([docs/business.md](docs/business.md#the-lines-of-the-recorded-day)).
+- **A week of money.** A recorded day is the busiest day of a year. A
+  measure therefore flies a week, Monday to Sunday, with the flights of
+  each day of the week and the travellers of each date. It has United,
+  Southwest, Spirit and Frontier of the test world of the United
+  States. 2 weeks are in the months of the fares, with the recorded
+  price of fuel. The week of 14 July 2025 has fuel at $2.21 to $2.29 a
+  gallon. United has a margin of 9.9 %, Southwest 23.1 %, Spirit
+  17.4 % and Frontier 18.1 %. In the week of 26 January 2026, with fuel
+  at $2.06 to $2.28, they have 2.3 %, 15.2 %, -0.5 % and 2.2 %. A world
+  that starts now has the fuel of its own date. In the week of 25
+  January 2027, with fuel at $3.32 to $3.56, they have -7.9 %, 5.4 %,
+  -16.5 % and -12.8 %. With the fuel of another seed, $3.93 to $4.08,
+  they have -11.2 %, 2.2 %, -21.7 % and -17.8 %. So a week of January
+  loses money at the fuel of 2027. The fares are of April 2025 to March
+  2026, and they do not follow the fuel. A Saturday of January has 26
+  to 30 points less margin than its week, and no carrier takes flights
+  out of a quiet day. Southwest earns too much. Its report for 2025 has
+  1.5 % for the year. The year is an estimate from the first 2 weeks. It
+  is 6.9 % for United, where the report has 8.0 %, and 20.0 % for
+  Southwest. The other 8 carriers of that world and the other months
+  are not flown
+  ([docs/business.md](docs/business.md#a-week-of-money)).
+- **Carriers outside the United States.** Until 27 December 2026 each
+  carrier of the world had the cost table of the United States. The
+  fares of Europe are 0.60 of the fare line. On a closed day of a
+  European world each carrier lost 50 to 120 % of its revenue. A carrier
+  now has a share of the table for its region and its kind. The shares
+  of Europe are 0.97 for a network carrier, 0.76 for a hybrid carrier
+  and 0.61 for an ultra-low-cost carrier. They are from the reports of
+  Lufthansa Group, Air France-KLM, easyJet and Ryanair for 2025. The
+  shares of Latin America are 0.47 and 0.57, from Copa, LATAM and Azul.
+  The other shares are estimates, each the share of its region's fares.
+  They are 0.55 for Asia, 0.75 for the Middle East, 0.90 for Africa and
+  0.80 for Oceania. So is the 0.70 of an ultra-low-cost carrier of
+  Latin America.
+  A measure flew 4 carriers of a European world on 26 January 2027,
+  with a reference price of fuel of $3.33 a gallon. Each still loses
+  money. Lufthansa has -16.1 %, Air France -14.6 %, easyJet -6.3 % and
+  Transavia France -27.1 %. In US cents for a seat-mile, the world's
+  easyJet earns 13.46 and costs 14.34, where easyJet's report has 13.69
+  and 13.03. The world's Lufthansa earns 21.28 and costs 24.80, on
+  flights of 588 miles with no long flights. The 2 groups report 17.13
+  and 16.62 on all their flights. 4 findings are open: the airports of
+  a network carrier, the aircraft line, what the law owes a passenger,
+  and the revenue of Transavia France. At the price that easyJet paid
+  for fuel in its year, the fuel line is about a third less, which is an
+  estimate
+  ([docs/business.md](docs/business.md#carriers-outside-the-united-states)).
 - **Security.** In September 2026 a pass with 6 auditors over both
   codebases covered everything that the internet can reach. The control
   plane between the world's machines is behind the world's secret, the
@@ -1412,6 +1497,7 @@ names its sources where it uses them.
 | Jacobs, Review of Airport Charges 2024 | The charges for a landing and a take-off at 50 airports | [docs/business.md](docs/business.md#airports) |
 | US Form 41 for 2019, from the MIT Airline Data Project | The table behind the rate for staff and overheads, and the block hours of an aircraft in a day | [docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model), [docs/business.md](docs/business.md#growth) |
 | The reports of United, Delta, American and Southwest for the fourth quarter of 2019 and of 2025 | The cost for a seat-mile without fuel that brings the table of 2019 to 2025, and the published figure beside each line of a carrier's bridge | [docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model), [docs/business.md](docs/business.md#the-lines-of-the-recorded-day) |
+| The reports for 2025 of Lufthansa Group, Air France-KLM, easyJet, Ryanair, Copa, LATAM and Azul | The share of the cost table for a carrier of Europe and of Latin America, and the published figure beside each line of the bridge of a carrier of Europe | [docs/business.md](docs/business.md#carriers-outside-the-united-states) |
 | US Government Accountability Office, report GAO-20-191 | The targets for the bookings that do not come and for the passengers who are denied boarding | [docs/business.md](docs/business.md#calibration) |
 | The Passenger Origin Destination Simulator, from Peter Belobaba's lectures for MIT course 16.75J | The constants of a traveller's choice, and the 16 time frames of a booking window | [docs/business.md](docs/business.md#travellers), [docs/revenue-management.md](docs/revenue-management.md#what-the-model-is-taken-from) |
 | The airports' own documents | The night rules of 15 airports | [docs/noc.md](docs/noc.md#night-rules) |
