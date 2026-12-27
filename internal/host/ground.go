@@ -1279,6 +1279,16 @@ func (t *Tenant) ReportBags(ctx context.Context, f world.Flight, day time.Time) 
 	return nil
 }
 
+// holdReported says the report of the hold of a departure is complete:
+// the sortation system has made it, with or without a bag in it, and
+// departure control has each tag of it.
+func (t *Tenant) holdReported(key dcs.Key) bool {
+	t.groundMu.Lock()
+	defer t.groundMu.Unlock()
+	w := t.wires[wireKey(key.Flight, key.Date, key.Board)]
+	return w != nil && w.made && w.applied >= w.reported
+}
+
 // fuelFor is the flight plan's fuel by type and block time: a burn rate
 // times the trip, a reserve on top. Load control needs a number; this is
 // the number a dispatcher would hand over.
@@ -1326,6 +1336,11 @@ func (t *Tenant) Close(ctx context.Context, f world.Flight, day time.Time) error
 	// (BSM DEL), and the door closes on the second try with the hold
 	// matching the cabin.
 	opts := dcs.CloseOptions{Fuel: fuelFor(f), Cargo: cargo, Mail: mail, Force: true, RequireReconciled: true}
+	// When the report of the hold is home (ReportBags), a bag of a
+	// passenger on board that is not in it was left behind, and the
+	// loadsheet does not weigh it. When the report was lost on its way,
+	// the loadsheet weighs each checked bag.
+	opts.HoldReported = t.holdReported(key)
 	if r, ok := t.releaseOf(f, day); ok {
 		// The fuel of the dispatch release, and the cargo that it leaves.
 		opts.Fuel, opts.Cargo = r.Fuel, max(0, cargo-r.CargoLeft)

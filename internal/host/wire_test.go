@@ -120,3 +120,28 @@ func TestADeskWaitsForWhatItWasSent(t *testing.T) {
 		t.Errorf("a lost report held the door for %s, want %s", time.Since(start), wireWait)
 	}
 }
+
+// The report of the hold is complete when the sortation system has made
+// it and departure control has each tag of it. A report with no bag in it
+// is complete when it is made. A departure of which the desks have sent
+// each other nothing has no report.
+func TestTheReportOfTheHoldIsCompleteWhenItIsHome(t *testing.T) {
+	key := func(flight string) dcs.Key { return dcs.Key{Flight: flight, Date: "27DEC", Board: "XAA"} }
+	tn := &Tenant{wires: map[string]*wire{
+		wireKey("BA0001", "27DEC", "XAA"): {announced: 5, heard: 5},
+		wireKey("BA0002", "27DEC", "XAA"): {announced: 5, heard: 5, reported: 5, applied: 4, made: true},
+		wireKey("BA0003", "27DEC", "XAA"): {announced: 5, heard: 5, reported: 5, applied: 5, made: true},
+		wireKey("BA0004", "27DEC", "XAA"): {announced: 5, heard: 5, made: true},
+	}}
+	for flight, want := range map[string]bool{
+		"BA0001": false, // the hold has not reported
+		"BA0002": false, // 1 tag of the report is not home
+		"BA0003": true,
+		"BA0004": true,  // the hold loaded no bag
+		"BA0005": false, // no bag was announced
+	} {
+		if got := tn.holdReported(key(flight)); got != want {
+			t.Errorf("the report of the hold of %s is complete: %v, want %v", flight, got, want)
+		}
+	}
+}

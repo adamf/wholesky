@@ -3615,8 +3615,11 @@ report: the carrier sends the message of a bag without its passenger
 (BUM) for each, with the next flight of the carrier to the same airport,
 and the station there expects each bag 1 time. The loadsheet has the
 fuel of the release, and its cargo is less by the cargo that is left.
-It weighs the bags that are left as if they were on board (see "What
-the dispatch desk does not do").
+It weighs the bags that the hold reported, and not the bags that are
+left: the carrier's system tells departure control at the door that the
+report of the hold is complete (`CloseOptions.HoldReported` of jetway's
+`pkg/dcs`). When the report was lost on its way, the loadsheet weighs
+each checked bag.
 
 The desk leaves no passenger behind, and it lands no flight for fuel. A
 flight that is still over a limit, or that needs more fuel than its
@@ -3792,10 +3795,6 @@ flown in 1 minute 56 seconds.
   its passengers.
 - A flight to an airport that a person closed, for which the schedule
   has no other airport, is let go at its time in the same way.
-- The loadsheet weighs the bags that a flight leaves behind. The hold
-  does not report them, and they follow on the next flight. Departure
-  control is jetway's `pkg/dcs`: its load plan weighs each bag of a
-  passenger on board, and it has no call that takes 1 bag off a flight.
 - The policy and the releases are not in the state file. A world that
   stops and starts again has the default policy.
 - The release reads the weather that the plan has at the time of the

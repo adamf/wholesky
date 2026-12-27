@@ -1083,8 +1083,25 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   message of a bag without its passenger goes to 2 desks of the
   carrier, and the station that expects the bag counted it 2 times. It
   now counts a bag 1 time, by its tag. The loadsheet has the fuel of the
-  release and no cargo that was left. It still weighs the bags that were
-  left: see the open list.
+  release and no cargo that was left.
+- **The loadsheet weighed the bags that a flight left behind.** A flight
+  over a weight limit leaves checked bags, and the hold does not report
+  them. The loadsheet had them all the same: jetway's `pkg/dcs` weighed
+  each checked bag of a passenger on board, also a bag that its own
+  reconciliation listed as not loaded. The fault was the same for each
+  bag that misses its flight. jetway v0.1.133 has
+  `CloseOptions.HoldReported`. With it the caller says that the report
+  of the hold is complete, and a bag of a passenger on board with no
+  report is marked short-shipped and is not weighed. The carrier's
+  system says so at the door when the sortation system has made its
+  report and departure control has each tag of it
+  (`holdReported` in `internal/host/ground.go`). When the report was
+  lost on its way, the loadsheet weighs each checked bag: a report that
+  is not complete must not make the aircraft lighter on paper. The test
+  of the 4 bags now holds the loadsheet at the bags of the hold. A
+  second test has the same flight with 110 seats sold: it leaves 1,471
+  kg of bags, which is each bag of its passengers, and its loadsheet
+  has no bag. Found and fixed on 27 December 2026.
 
 ## Open: the day and its clock
 
@@ -1341,15 +1358,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: cancellations and recovery
 
-- **The loadsheet weighs the bags that a flight leaves behind.**
-  **reported.** A flight over a weight limit leaves checked bags, and
-  the hold does not report them. The loadsheet has them all the same.
-  Departure control is jetway's `pkg/dcs`. Its load plan weighs each bag
-  of a passenger on board that was not taken off with its passenger, and
-  it does not ask if the hold reported the bag. It has no call that
-  takes 1 bag off a flight. The fault is the same for each bag that
-  misses its flight. The fix is a change to jetway. Found on 27 December
-  2026.
 - **A flight of the day before that is in the air to a closed airport
   at midnight is let go.** **reported.** A person closes an airport
   from the globe and does not open it. The plan of the new day has the

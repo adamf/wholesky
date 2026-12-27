@@ -48,30 +48,8 @@ import (
 func TestTheBagsThatAReleaseLeavesAreRushed(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "",
-		world.Flight{Carrier: "BA", Number: "0700", From: "XAA", To: "XBB", DepMin: 700, ArrMin: 1240, BlockMin: 540, Seats: 180, KM: 7000, Equipment: "320"})
-	ba, day, f := s.Tenants["BA"], s.BookingDate, by["BA0700"]
-	var recs []*pnr.PNR
-	for i := 1; i <= 24; i++ {
-		recs = append(recs, preDay(i, fmt.Sprintf("BAGGER%c", 'A'+i), 1, day, "ota", f))
-	}
-	if err := ba.Store.LoadPNRs(ctx, recs, "fill"); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := ba.RebuildInventory(ctx); err != nil {
-		t.Fatal(err)
-	}
-	s.revenueMu.Lock()
-	s.seatsFeed = map[string]int{revenue.Key("BA", "0700", "XAA"): 96}
-	s.revenueMu.Unlock()
-	if !listed(ctx, t, ba, f, day) {
-		t.Fatal("departure control never opened BA0700")
-	}
-
-	// The desk releases the flight, and the station has the release.
-	if err := s.fileFlightPlan(ctx, ba, f, day); err != nil {
-		t.Fatal(err)
-	}
+	s, ba, f := releasedBA0700(ctx, t, 96)
+	day := s.BookingDate
 	cargo, mail := host.DeadLoad(f, day)
 	rel := s.given(f)
 	if rel == nil || rel.rules != "CAT.OP.MPA.181" || rel.alt != "XHB" || rel.trip != 21780 || rel.contingency != 1089 || rel.alternate != 2025 || rel.reserve != 977 || rel.block != 26010 || rel.takeOff != 25871 {
@@ -86,32 +64,7 @@ func TestTheBagsThatAReleaseLeavesAreRushed(t *testing.T) {
 
 	// The ground story of the departure: the counter, the gate, the report
 	// of the hold and the door.
-	for _, step := range []func() error{
-		func() error { return ba.CheckIn(ctx, f, day, 0) },
-		func() error { return ba.CloseCheckIn(ctx, f, day) },
-		func() error { return ba.Board(ctx, f, day, 0) },
-	} {
-		if err := step(); err != nil {
-			t.Fatal(err)
-		}
-	}
-	key := dcs.Key{Flight: "BA0700", Date: strings.ToUpper(day.Format("02Jan")), Board: "XAA"}
-	fl, err := ba.DCS.Flight(key)
-	if err != nil {
-		t.Fatal(err)
-	}
-	var tags []string
-	for _, p := range fl.Passengers {
-		if p.Status == dcs.StatusBoarded {
-			for _, b := range p.Bags {
-				tags = append(tags, b.Tag)
-			}
-		}
-	}
-	sort.Strings(tags)
-	if len(tags) < 6 {
-		t.Fatalf("the passengers on board have %d bags, and the test wants 6 or more: %v", len(tags), tags)
-	}
+	key, tags, kg := boardedBA0700(ctx, t, ba, f, day)
 	loaded, left := tags[:len(tags)-4], tags[len(tags)-4:]
 	if err := ba.ReportBags(ctx, f, day); err != nil {
 		t.Fatal(err)
@@ -119,7 +72,7 @@ func TestTheBagsThatAReleaseLeavesAreRushed(t *testing.T) {
 	if err := ba.Close(ctx, f, day); err != nil {
 		t.Fatal(err)
 	}
-	fl, err = ba.DCS.Flight(key)
+	fl, err := ba.DCS.Flight(key)
 	if err != nil || fl.Reconciliation == nil || fl.Load == nil {
 		t.Fatalf("BA0700 after the door: %v, %+v", err, fl)
 	}
@@ -139,6 +92,25 @@ func TestTheBagsThatAReleaseLeavesAreRushed(t *testing.T) {
 	sort.Strings(aboard)
 	if fmt.Sprint(short) != fmt.Sprint(left) || fmt.Sprint(aboard) != fmt.Sprint(loaded) || len(fl.Reconciliation.Unaccompanied) != 0 {
 		t.Errorf("the hold has %v and not %v\nwant %v and not %v", aboard, short, loaded, left)
+	}
+	// The loadsheet weighs the bags that are in the hold, and not the 4
+	// that the flight left.
+	holdKg, leftKg := 0, 0
+	for _, tag := range loaded {
+		holdKg += kg[tag]
+	}
+	for _, tag := range left {
+		leftKg += kg[tag]
+	}
+	if fl.Load.Bags != len(loaded) || fl.Load.BagKilos != holdKg || leftKg == 0 || !strings.Contains(fl.Loadsheet, fmt.Sprintf("BAG %d/%d\n", len(loaded), holdKg)) {
+		t.Errorf("the loadsheet has %d bags of %d kg; the hold has %d of %d kg, and the flight left 4 of %d kg\n%s", fl.Load.Bags, fl.Load.BagKilos, len(loaded), holdKg, leftKg, fl.Loadsheet)
+	}
+	for _, p := range fl.Passengers {
+		for _, b := range p.Bags {
+			if want := kg[b.Tag] > 0 && !b.Loaded; b.Short != want {
+				t.Errorf("the bag %s is marked short-shipped %v, want %v: %+v", b.Tag, b.Short, want, b)
+			}
+		}
 	}
 	// The loadsheet has the fuel of the release and no cargo.
 	if fl.Load.Cargo != 0 || fl.Load.TakeOffFuel != int(rel.takeOff) || fl.Load.TripFuel != int(rel.trip) {
@@ -179,5 +151,128 @@ func TestTheBagsThatAReleaseLeavesAreRushed(t *testing.T) {
 	}
 	if n := ba.RushExpected("XBB"); n != 4 {
 		t.Errorf("the station at XBB expects %d bags without their passengers, want 4", n)
+	}
+}
+
+// releasedBA0700 is the world of the routings with BA0700, an Airbus A320
+// with 180 seats that flies 7,000 km from XAA to XBB. The distribution
+// systems have sold a count of its seats, BA's own book has 24 passengers,
+// 1 in each booking, and the dispatch desk has released the flight.
+func releasedBA0700(ctx context.Context, t *testing.T, sold int) (*Sim, *host.Tenant, world.Flight) {
+	t.Helper()
+	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "",
+		world.Flight{Carrier: "BA", Number: "0700", From: "XAA", To: "XBB", DepMin: 700, ArrMin: 1240, BlockMin: 540, Seats: 180, KM: 7000, Equipment: "320"})
+	ba, day, f := s.Tenants["BA"], s.BookingDate, by["BA0700"]
+	var recs []*pnr.PNR
+	for i := 1; i <= 24; i++ {
+		recs = append(recs, preDay(i, fmt.Sprintf("BAGGER%c", 'A'+i), 1, day, "ota", f))
+	}
+	if err := ba.Store.LoadPNRs(ctx, recs, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ba.RebuildInventory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	s.revenueMu.Lock()
+	s.seatsFeed = map[string]int{revenue.Key("BA", "0700", "XAA"): sold}
+	s.revenueMu.Unlock()
+	if !listed(ctx, t, ba, f, day) {
+		t.Fatal("departure control never opened BA0700")
+	}
+	// The desk releases the flight, and the station has the release.
+	if err := s.fileFlightPlan(ctx, ba, f, day); err != nil {
+		t.Fatal(err)
+	}
+	return s, ba, f
+}
+
+// boardedBA0700 is the counter and the gate of BA0700. It gives the tags
+// of the bags of the passengers on board, in the order of the sortation
+// system, and the weight of each.
+func boardedBA0700(ctx context.Context, t *testing.T, ba *host.Tenant, f world.Flight, day time.Time) (dcs.Key, []string, map[string]int) {
+	t.Helper()
+	for _, step := range []func() error{
+		func() error { return ba.CheckIn(ctx, f, day, 0) },
+		func() error { return ba.CloseCheckIn(ctx, f, day) },
+		func() error { return ba.Board(ctx, f, day, 0) },
+	} {
+		if err := step(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key := dcs.Key{Flight: "BA0700", Date: strings.ToUpper(day.Format("02Jan")), Board: "XAA"}
+	fl, err := ba.DCS.Flight(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tags []string
+	kg := map[string]int{}
+	for _, p := range fl.Passengers {
+		if p.Status == dcs.StatusBoarded {
+			for _, b := range p.Bags {
+				tags = append(tags, b.Tag)
+				kg[b.Tag] = b.Weight
+			}
+		}
+	}
+	sort.Strings(tags)
+	if len(tags) < 6 {
+		t.Fatalf("the passengers on board have %d bags, and the test wants 6 or more: %v", len(tags), tags)
+	}
+	return key, tags, kg
+}
+
+// A flight that leaves each bag has no bag on its loadsheet. The flight is
+// BA0700 of the test above with 110 seats sold: 9,240 kg of passengers and
+// 1,760 kg of bags. With no cargo and no bags it takes off at 77,711 kg,
+// which is 289 kg under its limit of 78,000 kg. So the flight leaves 1,471
+// kg of bags: 74 bags of 20 kg, and BA's own passengers have fewer.
+//
+// The sortation system makes its report with no bag in it, and no message
+// goes to departure control. The carrier's system says at the door that
+// the hold has reported. Without that word departure control weighs each
+// checked bag, because it has heard of no bag in the hold.
+func TestAFlightThatLeavesEachBagHasNoBagOnItsLoadsheet(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	s, ba, f := releasedBA0700(ctx, t, 110)
+	day := s.BookingDate
+	rel := s.given(f)
+	if rel == nil || rel.passengers != 110 || rel.takeOff != 25871 || rel.bagsLeft != 1471 {
+		t.Fatalf("the release of BA0700: %+v\nwant 110 passengers, 25,871 kg of fuel at the take-off and 1,471 kg of bags left", rel)
+	}
+	key, tags, kg := boardedBA0700(ctx, t, ba, f, day)
+	if len(tags) >= 74 {
+		t.Fatalf("the passengers on board have %d bags, and the flight leaves 74", len(tags))
+	}
+	if err := ba.ReportBags(ctx, f, day); err != nil {
+		t.Fatal(err)
+	}
+	if err := ba.Close(ctx, f, day); err != nil {
+		t.Fatal(err)
+	}
+	fl, err := ba.DCS.Flight(key)
+	if err != nil || fl.Reconciliation == nil || fl.Load == nil {
+		t.Fatalf("BA0700 after the door: %v, %+v", err, fl)
+	}
+	if fl.Reconciliation.Loaded != 0 || len(fl.Reconciliation.NotLoaded) != len(tags) {
+		t.Errorf("the hold has %d bags, and %d of the %d on the list were not reported; want 0 and each", fl.Reconciliation.Loaded, len(fl.Reconciliation.NotLoaded), len(tags))
+	}
+	if fl.Load.Bags != 0 || fl.Load.BagKilos != 0 || !strings.Contains(fl.Loadsheet, "BAG 0/0\n") {
+		t.Errorf("the loadsheet has %d bags of %d kg, and the hold has none\n%s", fl.Load.Bags, fl.Load.BagKilos, fl.Loadsheet)
+	}
+	short := 0
+	for _, p := range fl.Passengers {
+		for _, b := range p.Bags {
+			if kg[b.Tag] > 0 && b.Short && !b.Loaded {
+				short++
+			}
+		}
+	}
+	if short != len(tags) {
+		t.Errorf("%d of the %d bags of the passengers on board are marked short-shipped", short, len(tags))
+	}
+	if _, _, _, rushed := ba.DayNotes(f, day); rushed != fmt.Sprintf("%d short-shipped, rushed on BA102", len(tags)) {
+		t.Errorf("the note of BA0700 is %q, want %d bags on BA102", rushed, len(tags))
 	}
 }
