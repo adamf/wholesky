@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"io"
 	"log/slog"
+	"math"
 	"os"
 	"path/filepath"
 	"strings"
@@ -64,6 +65,19 @@ func TestADayIsClosedIntoTheBook(t *testing.T) {
 	after := v.(financeView)
 	if len(after.Days) != 1 {
 		t.Fatalf("%d days in the book", len(after.Days))
+	}
+	// The close keeps the bridge of the day, with the revenue and the
+	// cost of the day in the book for each seat-mile.
+	if b := after.Bridge; b == nil || b.Of != fmt.Sprintf("day %d, closed", after.Days[0].Day) || b.SeatMiles <= 0 {
+		t.Fatalf("the bridge after the close: %+v", b)
+	} else {
+		contra := sc.Costs["refunds"] + sc.Costs[costMiles]
+		for _, l := range append(append([]bridgeLine{}, b.Revenue...), b.Cost...) {
+			want := map[string]int64{"revenue": after.Days[0].Revenue - contra, "cost": after.Days[0].Cost - contra}
+			if cents, ok := want[l.Line]; ok && math.Abs(l.Cents-float64(cents)/b.SeatMiles) > 0.001 {
+				t.Errorf("the bridge of the closed day has %.3f cents of %s for a seat-mile, and the book %.3f", l.Cents, l.Line, float64(cents)/b.SeatMiles)
+			}
+		}
 	}
 	d := after.Days[0]
 	t.Logf("%s: revenue %d, cost %d, profit %d; %d flown, load factor %.2f, RASK %.1f, CASK %.1f cents; opening cash %d", code,

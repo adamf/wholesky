@@ -79,6 +79,10 @@ func TestTheBaseFareAndItsTaxesAreTheReportsLine(t *testing.T) {
 	if v := LowestFare(tf, "DL", "BNA", "DCA"); v != 13300 {
 		t.Errorf("the lowest regular fare is %d cents, want 13300", v)
 	}
+	// What a traveller will pay is measured from the same 133 dollars.
+	if v := tf.BaseFare("BNA", "DCA", 904); v != 13300 {
+		t.Errorf("the market's reference fare is %d cents, want 13300", v)
+	}
 	// The mean fare of the travellers is 1.258 times the lowest: 133 times
 	// 1.258 is 167.31, with the excise 179.86, and with 15.40 it is
 	// 195.26. The line is 196.48, and the dollar that the filing drops is

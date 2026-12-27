@@ -250,4 +250,26 @@ func theBridgeOfAHandWorkedDay(t *testing.T, s *Sim) {
 	if fv := v.(financeView); fv.Bridge == nil || fv.Bridge.Of != "the day so far" || fv.Bridge.Kind != "network" {
 		t.Errorf("the finance view before a day closes has the bridge %+v", fv.Bridge)
 	}
+	// The bridge of a closed day is kept, the finance view has it, and it
+	// comes back from the state file.
+	closed := func() *bridge {
+		v, _ := w.Finance(code)
+		return v.(financeView).Bridge
+	}
+	s.econ.mu.Lock()
+	s.econ.bridges = map[string]bridge{code: b}
+	s.econ.mu.Unlock()
+	if got := closed(); got == nil || got.Of != "a day worked by hand" || got.Margin != 0.166 {
+		t.Errorf("the finance view after a day closed has the bridge %+v", got)
+	}
+	if err := s.writeState(); err != nil {
+		t.Fatal(err)
+	}
+	s.econ.mu.Lock()
+	s.econ.bridges = nil
+	s.econ.mu.Unlock()
+	s.restoreState(context.Background())
+	if got := closed(); got == nil || got.Of != "a day worked by hand" || got.Margin != 0.166 || len(got.Cost) != len(b.Cost) {
+		t.Errorf("after a restore the finance view has the bridge %+v", got)
+	}
 }
