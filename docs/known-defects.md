@@ -1675,6 +1675,15 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: a world on several machines
 
+- **A region does not put the core's closure in its plan.**
+  **reported.** A person closes an airport on the globe of the core. A
+  region hears of it at its next look at the core, and cancels its
+  flights at the airport that have not left. Its plan does not have the
+  closure: a flight of the region that is in the air to the airport
+  does not hold and does not go to its alternate. It is let go at its
+  time, as each such flight was before 27 December 2026, and the region
+  can name the airport as an alternate. The follower of the core has no
+  test of a closure. Found on 27 December 2026.
 - **A region with no state file of its own keeps no day.** It keeps its
   seats at the core, as 1 JSON document of at most 8 MB. The day does
   not go that way. Such a region builds its day from the schedule when
