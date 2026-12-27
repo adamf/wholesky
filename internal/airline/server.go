@@ -170,7 +170,13 @@ type FlightState struct {
 	Retimed     string `json:"retimed,omitempty"`
 	Substituted string `json:"substituted,omitempty"`
 	Rushed      string `json:"rushed,omitempty"`
-	Cancelled   string `json:"cancelled,omitempty"`
+	// CabinMoves is the passengers of a flight that has left who flew in
+	// another cabin than the one that they booked because their cabin had
+	// no seat, in words: how many, from which cabin to which, and why. A
+	// seat that a passenger bought and a seat that the carrier gave to a
+	// member are not among them.
+	CabinMoves string `json:"cabin_moves,omitempty"`
+	Cancelled  string `json:"cancelled,omitempty"`
 	// Reinstated says the flight was cancelled today and put back, with
 	// the passengers who stayed on it and those who were moved.
 	Reinstated string `json:"reinstated,omitempty"`

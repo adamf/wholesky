@@ -308,6 +308,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 		if t != nil {
 			st.Boarded = t.Boarded(f, w.s.BookingDate)
 			st.Slot, st.Retimed, st.Substituted, st.Rushed = t.DayNotes(f, w.s.BookingDate)
+			st.CabinMoves = t.MovedNote(f)
 		}
 		out = append(out, st)
 	}

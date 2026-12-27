@@ -65,8 +65,11 @@ about 2 minutes and a quarter on the machine that measured it.
    try your plan against each leg sold by its own classes.
 7. **Take the seat and set it.** On the Airline tab type a name and take
    the seat. Back on the desk, *set it* and *set the plan* are now
-   live. The day's own selling follows what you set at once. Each
-   booking window follows it from the next midnight.
+   live. The day's own selling follows the protection and the lowest
+   class at once. The bookings that a cabin may hold are set when its
+   booking window is sold: the overbooking, and the main cabin seats
+   sold on the empty seats in front, begin at the next midnight. The
+   lever's answer says which.
 8. **Watch the next day.** At 30 times real time a day is 48 minutes. At
    midnight the clock stops, the new day's windows are sold under your
    plan, and the top row has their result. The Airline tab has the
@@ -106,6 +109,7 @@ departure, `rm_trips` is the whole trips of a flight or of a market,
 | brands | The ladder of brands that the carrier sells each cabin as. Each brand has its step, its classes, what its price includes, the seats that today's booking windows sold in it, their fares, and its share of the seats sold in a brand. [business.md](business.md) describes the brands. |
 | cabins | The cabins of an aircraft, from the front: `F` first, `C` business, `W` premium economy and `Y` the main cabin. Each has its own seats, limit, classes, record and price of the next seat. `window.cabins` has what today's booking windows did in each: the seats, the limit, the passengers booked, their fares, the passengers whom the airport seats in front (`up`) or behind (`down`) or denies because the cabin has no seat, and the seats sold in the cabin before the day to passengers of the cabin behind (`upgrades`, `upgrade_cents`). [business.md](business.md#cabins) describes the cabins. |
 | upgrades | The carrier's offer of a seat in the next cabin in front. `offer` has `price` and `check_in`, which are shares of the difference between the lowest fares of the 2 cabins, `days` before departure, `keep` and `first`. `default` says that the seat set none. `today` has the seats sold and what they paid, the seats given to members, and the passengers moved up and down for want of a seat, on the flights that have left. [business.md](business.md#upgrades) describes the offer. |
+| strategy of a cabin | A flight's page has the flight's own strategy at the top (`strategy`, `words`), and each cabin has the strategy under which it is sold (`strategy` and `words` of the cabin): the flight's as it stands for the cabin, with each strategy for that cabin over it. `sources` has each scope that reaches the flight, the widest first, and then each scope for 1 cabin. The desk's list of strategies names a scope for 1 cabin with the cabin, as "flight 167 from LHR, business". The row of a flight has the flight's strategy and then each cabin that has one of its own. |
 | oversold | What the airports do with a passenger whose cabin has no seat: `up then down`, `up` or `stay`. [business.md](business.md#an-oversold-cabin) describes it. |
 
 ## The levers

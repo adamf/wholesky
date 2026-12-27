@@ -338,7 +338,7 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 		s.rev.plans[code].Set(scope, st)
 		s.rev.mu.Unlock()
 		s.strategyChanged(code)
-		return fmt.Sprintf("%s: %s. The day's selling follows it now, and each booking window from the next midnight", words, st), true, nil
+		return fmt.Sprintf("%s: %s. %s", words, st, strategyWhen(st)), true, nil
 	case "plan":
 		if strings.EqualFold(a.Status, "clear") {
 			s.rev.mu.RLock()
@@ -813,13 +813,82 @@ type RevScope struct {
 }
 
 func scopeWords(scope string) string {
+	base, cab := rm.ScopeCabin(scope)
+	words := "market " + base
 	switch {
-	case scope == "":
-		return "every flight"
-	case strings.Contains(scope, "/"):
-		return "flight " + strings.Replace(scope, "/", " from ", 1)
+	case base == "":
+		words = "every flight"
+	case strings.Contains(base, "/"):
+		words = "flight " + strings.Replace(base, "/", " from ", 1)
 	}
-	return "market " + scope
+	if cab != "" {
+		words += ", " + cabins.Name(cab)
+	}
+	return words
+}
+
+// cabinSources is the strategies for 1 cabin that reach a flight, in
+// words: for each cabin from the front, the carrier's, the market's and
+// the flight's, the widest scope first.
+func cabinSources(plan *rm.Plan, f world.Flight) []string {
+	if plan == nil {
+		return nil
+	}
+	var out []string
+	for _, cab := range cabins.Order() {
+		for _, sc := range [][2]string{
+			{"", "every flight"},
+			{rm.MarketKey(f.From, f.To), "market " + rm.MarketKey(f.From, f.To)},
+			{rm.FlightKey(f.Number, f.From), "this flight"},
+		} {
+			if st, ok := plan.Cabins[rm.CabinScope(sc[0], cab)]; ok {
+				out = append(out, sc[1]+", "+cabins.Name(cab)+": "+st.String())
+			}
+		}
+	}
+	return out
+}
+
+// rowStrategy is the strategies that a flight is sold under, in words,
+// for its row on the desk: the flight's, and after it each cabin that
+// has a strategy of its own, with the strategy that the cabin is sold
+// under. has says whether the flight has a cabin.
+func rowStrategy(plan *rm.Plan, f world.Flight, has func(cab string) bool) string {
+	var parts []string
+	if st := plan.For(f.Number, f.From, f.To); !st.Empty() {
+		parts = append(parts, st.String())
+	}
+	if plan == nil {
+		return strings.Join(parts, "; ")
+	}
+	for _, cab := range cabins.Order() {
+		own := false
+		for _, scope := range []string{"", rm.MarketKey(f.From, f.To), rm.FlightKey(f.Number, f.From)} {
+			_, ok := plan.Cabins[rm.CabinScope(scope, cab)]
+			own = own || ok
+		}
+		if own && has(cab) {
+			parts = append(parts, cabins.Name(cab)+": "+plan.ForCabin(f.Number, f.From, f.To, cab).String())
+		}
+	}
+	return strings.Join(parts, "; ")
+}
+
+// strategyWhen says when a strategy that a seat has set begins. The
+// day's own selling takes the protection and the floor at once
+// (rm.Strategy.Levels). The bookings that a cabin may hold are set when
+// its booking window is sold, so the overbooking and the seats sold on
+// the empty seats in front begin at the next midnight.
+func strategyWhen(st rm.Strategy) string {
+	now := st.Protect != nil || st.Floor != nil
+	later := st.Overbook != nil || st.Overflow != nil
+	switch {
+	case now && later:
+		return "The day's selling follows its protection and its floor now. The bookings that a cabin may hold stay as they are today, and each booking window follows all of it from the next midnight"
+	case later:
+		return "The bookings that a cabin may hold stay as they are today. Each booking window follows it from the next midnight"
+	}
+	return "The day's selling follows it now, and each booking window from the next midnight"
 }
 
 // RM implements airline.RevenueDesk: the desk's first page.
@@ -842,15 +911,7 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 	}
 	d.Rules, d.Network = revRules(plan), s.revNetwork(code, plan)
 	for _, scope := range plan.Scopes() {
-		var st rm.Strategy
-		switch {
-		case scope == "":
-			st = plan.All
-		case strings.Contains(scope, "/"):
-			st = plan.Flights[scope]
-		default:
-			st = plan.Markets[scope]
-		}
+		st := plan.Of(scope)
 		d.Scopes = append(d.Scopes, RevScope{Scope: scope, What: scopeWords(scope), Strategy: st, Words: st.String()})
 	}
 	if limit <= 0 {
@@ -927,9 +988,8 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 			continue
 		}
 		row := RevFlight{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), Status: status, Seats: seats, Limit: seats, Booked: booked, Revenue: rev}
-		if st := plan.For(f.Number, f.From, f.To); !st.Empty() {
-			row.Strategy = st.String()
-		}
+		layout := host.Cabins(f, s.capacity)
+		row.Strategy = rowStrategy(plan, f, func(cab string) bool { return layout[cab] > 0 })
 		if n := len(plan.Selling(f.Number, f.From, f.To).Words()); n > 0 {
 			row.Strategy = strings.TrimPrefix(row.Strategy+fmt.Sprintf("; %d rules", n), "; ")
 		}
@@ -1000,6 +1060,11 @@ type RevCabin struct {
 	// Ladder is the cabin's classes, the highest first, for the frames.
 	Ladder []string   `json:"ladder"`
 	Frames []RevFrame `json:"frames"`
+	// Strategy is the strategy that the cabin is sold under, in force and
+	// in words: the flight's as it stands for the cabin, with each
+	// strategy for the cabin over it (rm.Plan.ForCabin).
+	Strategy rm.Strategy `json:"strategy"`
+	Words    string      `json:"words"`
 }
 
 // RevDeparture is a flight's page on the desk.
@@ -1057,6 +1122,7 @@ func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
 	if fl, ok := plan.Flights[rm.FlightKey(f.Number, f.From)]; ok {
 		out.Sources = append(out.Sources, "this flight: "+fl.String())
 	}
+	out.Sources = append(out.Sources, cabinSources(plan, f)...)
 	selling := plan.Selling(f.Number, f.From, f.To)
 	if out.Rules = selling.Words(); out.Rules == nil {
 		out.Rules = []string{}
@@ -1070,7 +1136,10 @@ func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
 	}
 	s.rev.mu.RUnlock()
 	for _, c := range cabins {
-		rc := RevCabin{CabinRM: c, Frames: []RevFrame{}, Ladder: []string{}}
+		// The cabin is sold under the flight's strategy as it stands for
+		// the cabin, with each strategy for the cabin over it.
+		st := plan.ForCabin(f.Number, f.From, f.To, c.Cabin)
+		rc := RevCabin{CabinRM: c, Frames: []RevFrame{}, Ladder: []string{}, Strategy: st, Words: st.String()}
 		for _, cl := range c.Classes {
 			if cl.Authorized >= 0 {
 				rc.Ladder = append(rc.Ladder, cl.Class)

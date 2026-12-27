@@ -414,6 +414,26 @@ func TestThePassengersMovedForWantOfASeat(t *testing.T) {
 		!got[1].Down() || got[1].From != "C" || got[1].To != "Y" || got[1].Cause != dcs.MoveEquipment {
 		t.Errorf("the moves of the day are %+v; want 1 up from Y to W and 1 down from C to Y", got)
 	}
+	// The note of the flight says each move: the cabins from the front,
+	// how many, and why. 2 more passengers of the main cabin flew in
+	// premium economy, and 1 of first flew in business on another
+	// aircraft. A flight with no move, and the same number from another
+	// airport, have no note.
+	tn.noteMoved(leg, &dcs.Flight{Passengers: []*dcs.Passenger{
+		{ID: 7, Class: "M", Compartment: "W", UpgradedFrom: "Y", Moved: dcs.MoveOversold, Status: dcs.StatusBoarded},
+		{ID: 8, Class: "Q", Compartment: "W", UpgradedFrom: "Y", Moved: dcs.MoveOversold, Status: dcs.StatusBoarded},
+		{ID: 9, Class: "F", Compartment: "C", DowngradedFrom: "F", Moved: dcs.MoveEquipment, Status: dcs.StatusBoarded},
+	}})
+	const note = "1 from first to business: another aircraft has the flight; 1 from business to the main cabin: another aircraft has the flight; 3 from the main cabin to premium economy: the cabin had no seat"
+	if got := tn.MovedNote(leg); got != note {
+		t.Errorf("the note of the flight's moves:\n got %q\nwant %q", got, note)
+	}
+	if got := tn.MovedNote(world.Flight{Carrier: "UA", Number: "0100", From: "XBB", To: "XAA"}); got != "" {
+		t.Errorf("the flight from the other airport has the note %q", got)
+	}
+	if got := tn.MovedNote(world.Flight{Carrier: "UA", Number: "0200", From: "XAA", To: "XBB"}); got != "" {
+		t.Errorf("another flight from the airport has the note %q", got)
+	}
 	// The order of the cabins for a passenger with no seat, by the
 	// carrier's policy.
 	p := &dcs.Passenger{Compartment: "W"}

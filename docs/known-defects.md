@@ -1201,6 +1201,24 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   62 lines, and 1 flight of 1,532 on a day of 4 carriers. An item that
   does not fit a part now begins the next part (jetway v0.1.135). The
   recorded day was not flown again after the change.
+- **A strategy for 1 cabin was not on the desk.** A carrier that set a
+  strategy for the business cabin of a flight had it in its plan, and
+  the airports and the booking windows followed it. The desk's list of
+  strategies had it as "as the record sets", with the scope's name as
+  "flight 167 from LHR@C", and the flight's page did not have it. The
+  time frames of a cabin on that page were worked out with the flight's
+  strategy and not the cabin's. The list, the flight's row and the
+  flight's page now have the strategy of each cabin. Found on a live
+  world of 6 carriers on 27 December 2026.
+- **The lever said that overbooking began at once.** A strategy's
+  protection and its lowest class reach the classes on sale at once.
+  The bookings that a cabin may hold are set when its booking window
+  is sold, so the overbooking and the overflow of a strategy begin at
+  the next midnight. The answer of the `strategy` lever said "the
+  day's selling follows it now" for each. It now says which part
+  begins when. On the live world a main cabin of 234 seats kept its
+  limit of 255 on the day that its carrier set no overbooking, and
+  had 234 on the next day.
 - **A world with a calendar lost its carriers' records when it started
   again.** A carrier keeps 2 records of each cabin and each trip, for
   a busy day and for a quiet day. The file of the records was written
@@ -1214,6 +1232,11 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   records. The fault was there since the calendar. The file now has
   each record of each kind, and a file of the old form is not read:
   the world then learns again.
+- **No tool named the flights whose passengers flew in another cabin.**
+  The desk had the day's counts of the passengers moved up and down
+  for want of a seat. A flight's row now has `cabin_moves`: how many,
+  from which cabin to which, and whether the cabin had no seat or
+  another aircraft has the flight.
 
 ## Open: the day and its clock
 
@@ -1433,7 +1456,20 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   before 03:00. Seen on 20 December 2026: at 30 times real time, the 579
   flights that left between 01:24 and 02:14 of a second day left 473
   bags behind. A day that starts with the world has none: the first
-  evening of the same world lost no bag in 3,317 flights.
+  evening of the same world lost no bag in 3,317 flights. With the
+  cabins, passengers of business and of premium economy on those
+  flights find no seat in their cabin and fly in a cabin behind, and
+  the carrier owes each a part of the fare. Seen on 27 December 2026
+  on a live world of 6 carriers and 2,116 flights that started at
+  16:13 of its first day. On the second day 19 flights that left
+  between 01:09 and 02:57 moved 132 passengers down for want of a
+  seat, and no later flight had moved any at 04:28. Some of the 19
+  boarded more passengers than they had booked: 150 where 102 were
+  booked. The cost line `downgrades` had 915 to 32,728 dollars for a
+  carrier at that time. A world of the same file that started at 05:40
+  moved 1 passenger down on its first day and none on its second day
+  at 04:14. Why the hour of the start matters is not found. The
+  `flights` tool has `cabin_moves` for each such flight.
 - **A midnight that passes while the process is down is half a
   midnight.** The crews' records take the day, and the new day begins
   with the aircraft where they are. The day's books are not closed into

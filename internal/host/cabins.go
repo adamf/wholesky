@@ -2,8 +2,10 @@ package host
 
 import (
 	"context"
+	"fmt"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/adamf/jetway/pkg/cabin"
@@ -97,6 +99,55 @@ func (t *Tenant) CabinMoves() []CabinMove {
 	t.groundMu.Lock()
 	defer t.groundMu.Unlock()
 	return append([]CabinMove(nil), t.cabinMoves...)
+}
+
+// MovedNote says in words the passengers of a flight that has closed
+// today who flew in another cabin than the booked one for want of a seat:
+// how many, from which cabin to which, and why. The cabins are from the
+// front. It is "" for a flight with none.
+func (t *Tenant) MovedNote(f world.Flight) string {
+	type move struct {
+		from, to string
+		cause    dcs.Move
+	}
+	count := map[move]int{}
+	t.groundMu.Lock()
+	for _, m := range t.cabinMoves {
+		if m.Flight.Carrier == f.Carrier && m.Flight.Number == f.Number && m.Flight.From == f.From {
+			count[move{m.From, m.To, m.Cause}]++
+		}
+	}
+	t.groundMu.Unlock()
+	if len(count) == 0 {
+		return ""
+	}
+	place := map[string]int{}
+	for i, c := range cabins.Order() {
+		place[c] = i
+	}
+	list := make([]move, 0, len(count))
+	for m := range count {
+		list = append(list, m)
+	}
+	sort.Slice(list, func(i, j int) bool {
+		a, b := list[i], list[j]
+		if a.from != b.from {
+			return place[a.from] < place[b.from]
+		}
+		if a.to != b.to {
+			return place[a.to] < place[b.to]
+		}
+		return a.cause < b.cause
+	})
+	parts := make([]string, 0, len(list))
+	for _, m := range list {
+		why := "the cabin had no seat"
+		if m.cause == dcs.MoveEquipment {
+			why = "another aircraft has the flight"
+		}
+		parts = append(parts, fmt.Sprintf("%d from %s to %s: %s", count[m], cabins.Name(m.from), cabins.Name(m.to), why))
+	}
+	return strings.Join(parts, "; ")
 }
 
 // noteMoved keeps the passengers of a closed flight who flew in another

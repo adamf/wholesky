@@ -1510,7 +1510,9 @@ GET  /carrier/{XX}/recording.json        the run of the seat so far, as a record
 45 tools.
 `schedule` is the carrier's schedule by the day of the week.
 `wait` returns when a decision is open, so a model
-does not poll. `flights` finds any of the carrier's departures. The
+does not poll. `flights` finds any of the carrier's departures, and
+`cabin_moves` on a flight that has left says the passengers who flew
+in another cabin than the booked one for want of a seat. The
 descriptions of `act` and `set_department` are made from the world's
 own lists of levers and departments. A test fails when a route of the
 world has no tool and no reason to have none. Claude Code or Claude
