@@ -487,9 +487,9 @@ func (p *Plan) landings(m *world.Manifest, at map[string]bool, now int) (back []
 		if pf == nil || !(at[f.To] || at[pf.Divert]) || pf.Cancelled || !gone(f, pf, now) {
 			continue
 		}
-		if pf.Divert != "" && (pf.DivertWhy == "" || now >= pf.DivertAt) {
-			// A night rule sends it to another airport, or it has left
-			// its hold.
+		if pf.Divert != "" && now >= pf.DivertAt {
+			// It has left its hold. A flight that a night rule sends to
+			// another airport has no hold, and no minute in DivertAt.
 			continue
 		}
 		if f.ArrMin+pf.ArrDelay <= now {

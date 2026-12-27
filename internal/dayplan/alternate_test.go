@@ -588,9 +588,9 @@ func TestAnAirportThatAPersonCloses(t *testing.T) {
 	if got, want := p.Shuts(), []Shut{{"DST", 700, 900, ShutClosed}, {"DST", 705, NoEnd, ShutClosed}}; !reflect.DeepEqual(got, want) {
 		t.Errorf("the plan has the closures %v, want %v", got, want)
 	}
-	p.Reopen(m, "DST", 725)
-	if got, want := p.Shuts(), []Shut{{"DST", 700, 900, ShutClosed}, {"DST", 705, 725, ShutClosed}}; !reflect.DeepEqual(got, want) {
-		t.Errorf("the plan has the closures %v, want %v", got, want)
+	_, back = p.Reopen(m, "DST", 725)
+	if got, want := p.Shuts(), []Shut{{"DST", 700, 900, ShutClosed}, {"DST", 705, 725, ShutClosed}}; !reflect.DeepEqual(got, want) || len(back) != 0 {
+		t.Errorf("the plan has the closures %v, want %v; and %s land after all, want none", got, want, names(back))
 	}
 	if a := fates(p, m)["1"]; a.Divert != "ZRH" || a.AirHold != 35 || a.ArrDelay != 35 {
 		t.Errorf("XX1 goes to Zurich for the closure to 1500: %+v", a)
@@ -621,12 +621,13 @@ func TestAnAirportThatAPersonCloses(t *testing.T) {
 		t.Errorf("XX1 holds 20 minutes, and its night rule is of ORG: %+v", a)
 	}
 
-	// The reason is the reason of the time that has the landing. Weather
-	// under the limits ends at 1140, and a person closes the airport at
-	// 1050: XX1 goes to Zurich for a closure.
+	// The reason is the reason of the time that has the landing, at the
+	// airport of the landing. Weather under the limits ends at 1140 there,
+	// and is over AAA to 1500. A person closes the airport at 1050: XX1
+	// goes to Zurich for a closure.
 	p = alternatePlan(m)
 	p.Released(flightOf(t, m, "XX0001"), "ZRH", 5, 30)
-	p.Inject(m, []Cell{{Name: "FOG", Start: 600, End: 700, Factor: 0.05, Airports: []string{"DST"}}}, nil, 640)
+	p.Inject(m, []Cell{{Name: "FOG", Start: 600, End: 700, Factor: 0.05, Airports: []string{"DST"}}, {Name: "MIST", Start: 600, End: 900, Factor: 0.05, Airports: []string{"AAA"}}}, nil, 640)
 	p.Close(m, "DST", 650)
 	if a := fates(p, m)["1"]; a.Divert != "ZRH" || a.DivertWhy != ShutClosed {
 		t.Errorf("XX1 goes to Zurich for a closure, and the weather ended at 1140: %+v", a)
@@ -682,6 +683,12 @@ func TestAFlightWithNoAirportToGoTo(t *testing.T) {
 	p.Inject(m, nil, []GroundStop{{Airport: "DST", Start: 700, End: 740, Departures: true}}, 650)
 	if a := fates(p, m)["1"]; a.Divert != "" || a.AirHold != 20 || a.ArrDelay != 20 {
 		t.Errorf("XX1 waits 20 minutes and lands: %+v", a)
+	}
+	// A person closes the second at 1100: the flight has no wait that the
+	// plan knows.
+	p.Close(m, "DST", 660)
+	if a := fates(p, m)["1"]; a.Divert != "" || a.AirHold != 0 || a.ArrDelay != 0 {
+		t.Errorf("XX1 keeps its time when the closure has no end: %+v", a)
 	}
 	p = alternatePlan(m)
 	p.Close(m, "ORG", 650)
