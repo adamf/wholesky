@@ -2584,7 +2584,10 @@ The carrier that overbooks carries 7.7 % more passengers in the same
 seats and earns 3.2 % more. Its compensation is under 0.1 % of its
 fares. A network carrier denies fewer boardings than the industry does,
 because the airport seats an oversold main cabin in the empty seats in
-front.
+front. These figures are of the world before the cabins. On the world
+that is calibrated with the cabins, a trial of 2 days of 1 carrier with
+no overbooking boards fewer passengers and moves the fares by under
+1 %: [known-defects.md](known-defects.md#open-selling) has it as open.
 
 jetway's tests hold the 3 overbooking models against the worked figures
 of the lecture.
@@ -2703,9 +2706,9 @@ the seats that are left to its members with standing.
   is few seats. On a day of 4 carriers and 1,532 flights the carriers
   sold 347 seats at check-in and gave 1,219 to members; on a world of 1
   carrier and 60 flights they sold 13 and gave 52. That is 1 seat sold
-  for 4 given, where the pages of American have 1 for 13. The offer does
-  not
-  have 2 things that a carrier's offer has. A passenger sees the offer 1
+  for 3.5 given on the first world and for 4 on the second, where the
+  pages of American have 1 for 13. The offer does not have 2 things
+  that a carrier's offer has. A passenger sees the offer 1
   time before the day, at 1 price: no carrier here lowers its price as
   the day comes near. A passenger with no e-mail address and no mobile
   number in the record has the offer before the day all the same: such

@@ -1816,13 +1816,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **A member's party is split by an upgrade.** The member is moved in
   front, and the others of the booking keep their seats. A passenger
   who buys a seat in front at check-in moves alone in the same way.
-- **The world has no calibration with the cabins.** The travellers'
-  choice of a cabin and the layouts moved the world of 24 December
-  2026: the US world of 12 carriers flew 0.844 full at 0.942 of the
-  report's line on 26 December 2026. `TestFillSellsTheReportsFares`
-  fails on its 2 limits until the pool of travellers, the level and the
-  mean worth of room are set again. The level was being set again at
-  that time.
 - **The offer of a seat in front has 1 price and reaches each
   passenger.** A passenger sees the offer 1 time before the day, at 1
   price, and no carrier lowers its price as the day comes near. A

@@ -20,7 +20,7 @@ priced before the sell against a fare filing derived from the schedule
 (jetway `pkg/fare`). The engine divides a journey into fare components
 and priceable units, applies each fare's rules, and returns the lowest
 price with a fare calculation line (jetway v0.1.97). The filing has a
-ladder of 14 classes per market, through fares over a carrier's own and
+ladder of 17 classes per market, through fares over a carrier's own and
 its partners' connections, and fares limited to a channel or a corporate
 account. The Airline Tariff Publishing Company (ATPCO) filing itself is
 licensed. The amounts are therefore synthetic. They are calibrated to
