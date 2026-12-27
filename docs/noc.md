@@ -3893,7 +3893,9 @@ A carrier sets 2 things, each with a lever of operations control.
 | `tanker` (`policy` `on` or `off`) | Whether a flight carries the fuel of the next leg of its aircraft | `on` |
 
 With `tanker` on, a flight carries the fuel that the next leg of its
-aircraft burns when that saves money. The fuel must be cheaper where the
+aircraft burns when that saves money. After a swap of the plan, that leg
+is a leg of another line. Until 27 December 2026 the desk took the next
+leg of the line. The fuel must be cheaper where the
 flight leaves by more than the fuel that carries it. The desk loads it
 in the room that the weight limits and the tanks leave, less 3 kg for
 the rounding of the parts. A flight can hold on that fuel too. The fuel prices
