@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/cabins"
 	"math"
 	"sort"
 	"strings"
@@ -484,6 +485,9 @@ func (s *Sim) proposal(carrier, from, to, typ string, daily int) (growth.Proposa
 	// One flight's costs, by the figures the scorecard uses, at four
 	// seats in five sold.
 	e := s.econ
+	// The seats are those of the cabins that the carrier fits to the
+	// type.
+	ac.Seats = cabins.Total(code, ac.IATA, ac.Seats)
 	f := world.Flight{Carrier: code, Number: "0000", From: from, To: to, BlockMin: p.BlockMin, Equipment: ac.IATA, Seats: ac.Seats, KM: km}
 	pax := ac.Seats * 8 / 10
 	hours := float64(p.BlockMin) / 60

@@ -3,6 +3,7 @@ package world
 import (
 	"encoding/csv"
 	"fmt"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/equipment"
 	"hash/fnv"
 	"os"
@@ -192,6 +193,9 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 				continue // OpenFlights holds a few degenerate pairs
 			}
 			eq, seats := equipmentFor(km)
+			// The seats of the schedule are the seats of the cabins that
+			// a carrier of this kind fits to the type.
+			seats = cabins.Total(c.Designator, eq, seats)
 			block := blockMinutes(km)
 
 			// Frequency by how busy both ends are, capped by stage length:

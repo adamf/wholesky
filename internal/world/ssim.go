@@ -10,6 +10,8 @@ import (
 
 	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/jetway/pkg/ssim"
+
+	"github.com/adamf/wholesky/internal/cabins"
 )
 
 // The world's schedule as the industry files it: an SSIM chapter 7 file
@@ -71,7 +73,7 @@ func WriteSSIM(w io.Writer, m *Manifest, day time.Time) error {
 			From: day, To: day, Days: days,
 			Board: fl.From, STD: hhmm(fl.DepMin), DepVariation: variation(fl.From),
 			Off: fl.To, STA: hhmm(fl.ArrMin), ArrVariation: variation(fl.To), ArrDateVariation: fl.ArrMin / 1440,
-			Equipment: fl.Equipment, Configuration: fmt.Sprintf("Y%d", fl.Seats),
+			Equipment: fl.Equipment, Configuration: configuration(fl),
 		}
 		if leg.Number == "" {
 			leg.Number = "0"
@@ -238,6 +240,16 @@ func minutesUTC(hm, variation string, mode ssim.TimeMode) (int, error) {
 		min -= off
 	}
 	return ((min % 1440) + 1440) % 1440, nil
+}
+
+// configuration is the aircraft configuration of a flight in a schedule:
+// the seats of each cabin from the front, as C12Y138. A flight whose
+// seats are not those of its type's layout has 1 cabin of its seats.
+func configuration(fl Flight) string {
+	if on := cabins.On(fl.Carrier, fl.Equipment, fl.Seats); cabins.Total(fl.Carrier, fl.Equipment, fl.Seats) == fl.Seats {
+		return cabins.Version(on)
+	}
+	return fmt.Sprintf("Y%d", fl.Seats)
 }
 
 // seatsOf sums the cabins of a configuration string such as C12Y150.

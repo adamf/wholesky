@@ -21,6 +21,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/adamf/wholesky/internal/cabins"
 )
 
 // Actual is what really happened to a flight, from the record.
@@ -219,6 +221,7 @@ func CompileReplay(opts ReplayOptions) (*Manifest, error) {
 		miles := num(rec, "Distance")
 		km := float64(miles) * 1.609
 		equip, seats := replayEquipment(carrier, from, to, km)
+		seats = cabins.Total(carrier, equip, seats)
 		number := fmt.Sprintf("%04d", num(rec, "Flight_Number_Operating_Airline"))
 		f := Flight{
 			Carrier: carrier, Number: number, From: from, To: to,

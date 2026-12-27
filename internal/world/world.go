@@ -20,6 +20,8 @@ import (
 	"sort"
 	"strings"
 	"time"
+
+	"github.com/adamf/wholesky/internal/cabins"
 )
 
 // Airport is a place a flight can touch.
@@ -178,6 +180,25 @@ func haversineKM(lat1, lon1, lat2, lon2 float64) float64 {
 	dl := (lon2 - lon1) * math.Pi / 180
 	a := math.Sin(dp/2)*math.Sin(dp/2) + math.Cos(p1)*math.Cos(p2)*math.Sin(dl/2)*math.Sin(dl/2)
 	return 2 * r * math.Asin(math.Sqrt(a))
+}
+
+// FitCabins gives each flight and each spare aircraft the seats of the
+// cabins that its carrier fits to its type (internal/cabins). A world
+// that was compiled before the layouts had the seats of a type with 1
+// cabin. A type with no layout keeps the seats that it has. It reports
+// the flights that it changed.
+func (m *Manifest) FitCabins() int {
+	changed := 0
+	for i, f := range m.Flights {
+		if n := cabins.Total(f.Carrier, f.Equipment, f.Seats); n != f.Seats {
+			m.Flights[i].Seats = n
+			changed++
+		}
+	}
+	for i, sp := range m.Spares {
+		m.Spares[i].Seats = cabins.Total(sp.Carrier, sp.Equipment, sp.Seats)
+	}
+	return changed
 }
 
 // equipmentFor picks a coarse aircraft type and cabin size by stage length.

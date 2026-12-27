@@ -26,7 +26,7 @@ func TestAircraftSubstitutionReseatsShrinksAndTellsDistribution(t *testing.T) {
 	found := false
 	for _, cc := range s.Manifest.Carriers {
 		for _, ff := range s.Flights[cc.Designator] {
-			if host.SmallerType(ff.Equipment) != "" {
+			if host.SmallerType(ff.Carrier, ff.Equipment) != "" {
 				c, f, found = cc, ff, true
 				break
 			}

@@ -23,6 +23,7 @@ import (
 
 	"github.com/adamf/jetway/pkg/fare"
 
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/equipment"
 )
 
@@ -133,16 +134,8 @@ func Default(carrier string) Ladder {
 }
 
 // Cabin is the compartment of a booking class as a ladder names it: F,
-// C or Y.
-func Cabin(class string) string {
-	switch strings.ToUpper(class) {
-	case "F", "A", "P":
-		return "F"
-	case "J", "C", "D", "I", "Z":
-		return "C"
-	}
-	return "Y"
-}
+// C, W or Y (internal/cabins).
+func Cabin(class string) string { return cabins.Of(class) }
 
 // For is the brands that sell a booking class, the lowest first. A class
 // of a cabin with no ladder has none.
@@ -176,10 +169,10 @@ func (l Ladder) Find(code string) (Brand, bool) {
 	return Brand{}, false
 }
 
-// Cabins is the cabins that have brands, in the order F, C, Y.
+// Cabins is the cabins that have brands, from the front of the aircraft.
 func (l Ladder) Cabins() []string {
 	var out []string
-	for _, c := range []string{"F", "C", "Y"} {
+	for _, c := range cabins.Order() {
 		if len(l[c]) > 0 {
 			out = append(out, c)
 		}
@@ -246,7 +239,7 @@ const (
 func (l Ladder) Check(classes []string) error {
 	for cabin, brands := range l {
 		if Cabin(cabin) != cabin {
-			return fmt.Errorf("a ladder is by cabin, F, C or Y, and %q is none of them", cabin)
+			return fmt.Errorf("a ladder is by cabin, F, C, W or Y, and %q is none of them", cabin)
 		}
 		if len(brands) > MaxBrands {
 			return fmt.Errorf("cabin %s has %d brands, and the most is %d", cabin, len(brands), MaxBrands)

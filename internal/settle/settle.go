@@ -18,6 +18,8 @@ import (
 	"github.com/adamf/jetway/pkg/bsp"
 	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/jetway/pkg/store"
+
+	"github.com/adamf/wholesky/internal/cabins"
 )
 
 // Agent is one reporting office: a distribution system and its records.
@@ -700,15 +702,7 @@ func couponFares(rec *pnr.PNR, tk pnr.Ticket) []int64 {
 	return out
 }
 
-func cabinOf(class string) string {
-	switch class {
-	case "F", "A", "P":
-		return "F"
-	case "J", "C", "D", "I", "Z":
-		return "C"
-	}
-	return "Y"
-}
+func cabinOf(class string) string { return cabins.Of(class) }
 
 // agentCode is the eight-digit agent numeric code the plan assigns a
 // distribution system: seven digits from its designator and a modulus-7

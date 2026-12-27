@@ -95,22 +95,19 @@ func (w seatWorld) Policy(carrier string, a airline.Action) (string, bool) {
 		}
 		return s.fareWords(code, a.From, a.To), true
 	case "strategy":
-		scope, words, err := w.revScope(code, a)
+		scope, words, err := w.cabinScope(code, a)
 		if err != nil {
 			return "", false
 		}
-		var st rm.Strategy
+		return words + ": " + s.planOf(code).Of(scope).String(), true
+	case "upgrades":
+		return s.upgradesOf(code).String(), true
+	case "oversold":
+		name := rm.OversoldUpThenDown
 		if p := s.planOf(code); p != nil {
-			switch {
-			case scope == "":
-				st = p.All
-			case strings.Contains(scope, "/"):
-				st = p.Flights[scope]
-			default:
-				st = p.Markets[scope]
-			}
+			name, _ = rm.OversoldPolicy(p.Oversold)
 		}
-		return words + ": " + st.String(), true
+		return name, true
 	case "plan":
 		return planWords(s.planOf(code)), true
 	case "brand":

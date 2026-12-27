@@ -160,7 +160,7 @@ func TestSetStep(t *testing.T) {
 func TestALadderIsChecked(t *testing.T) {
 	three := 3
 	bad := map[string]Ladder{
-		"is none of them":            {"W": {{Code: "MAIN"}}},
+		"is none of them":            {"X": {{Code: "MAIN"}}},
 		"and the most is 5":          {"Y": {{Code: "AA", Step: -0.4}, {Code: "BB", Step: -0.3}, {Code: "CC", Step: -0.2}, {Code: "DD", Step: -0.1}, {Code: "EE"}, {Code: "FF", Step: 0.1}}},
 		"1 word in capital letters":  {"Y": {{Code: "main"}}},
 		"from 2 to 10":               {"Y": {{Code: "M"}}},

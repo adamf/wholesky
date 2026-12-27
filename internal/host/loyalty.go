@@ -50,12 +50,12 @@ func (t *Tenant) recordRank(rec *pnr.PNR) int {
 }
 
 // upgradeMembers moves the carrier's members with standing from the main
-// cabin into the free seats of the cabins in front, when check-in has
-// closed: business first, and then first. The highest tier goes first,
-// and of 2 members of 1 tier the one who checked in first. A member whose
-// brand earns no miles is not moved: Delta's page says that its basic
-// fare is not eligible for a complimentary upgrade. A member moves
-// alone, and the others of the party keep their seats.
+// cabin into the free seats of the cabin in front, when check-in has
+// closed, on an aircraft with 2 cabins (standingCabin). The highest tier
+// goes first, and of 2 members of 1 tier the one who checked in first. A
+// member whose brand earns no miles is not moved: Delta's page says that
+// its basic fare is not eligible for a complimentary upgrade. A member
+// moves alone, and the others of the party keep their seats.
 func (t *Tenant) upgradeMembers(ctx context.Context, f world.Flight, key dcs.Key) {
 	fl, err := t.DCS.Flight(key)
 	if err != nil {
@@ -85,18 +85,23 @@ func (t *Tenant) upgradeMembers(ctx context.Context, f world.Flight, key dcs.Key
 		}
 		return who[i].p.ID < who[j].p.ID
 	})
+	var to string
+	if fl.Cabin != nil {
+		to = standingCabin(fl.Equipment, fl.Cabin.Compartments())
+	}
+	if to == "" {
+		return
+	}
 	for _, m := range who {
-		for _, comp := range []string{"C", "F"} {
-			if _, err := t.DCS.Upgrade(ctx, key, m.p.ID, comp); err == nil {
-				t.loyMu.Lock()
-				if t.upgrades == nil {
-					t.upgrades = map[string]int{}
-				}
-				t.upgrades[m.tier.String()]++
-				t.loyMu.Unlock()
-				break
-			}
+		if _, err := t.DCS.UpgradeFor(ctx, key, m.p.ID, to, dcs.MoveStanding); err != nil {
+			break // the cabin in front has no free seat
 		}
+		t.loyMu.Lock()
+		if t.upgrades == nil {
+			t.upgrades = map[string]int{}
+		}
+		t.upgrades[m.tier.String()]++
+		t.loyMu.Unlock()
 	}
 }
 

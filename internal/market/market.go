@@ -28,6 +28,8 @@ package market
 import (
 	"math"
 	"math/rand"
+
+	"github.com/adamf/wholesky/internal/cabins"
 )
 
 // Kind is the kind of traveller.
@@ -68,9 +70,18 @@ type Traveller struct {
 	// has, when it has one.
 	Channel string
 	Account string
-	// Cabin is the cabin they will fly in where there is one: "" for
-	// economy, "C" for business, "F" for first.
+	// Cabin is the cabin that the traveller shops in where a seller shows
+	// 1 cabin at a time: "" for the main cabin, "W" for premium economy,
+	// "C" for business, "F" for first. The traveller chooses it (Pick).
 	Cabin string
+	// Comfort is what 1 hour in a seat with the room of 1 more main cabin
+	// seat is worth to the traveller, in cents.
+	Comfort int64
+	// Paid is the highest cabin that the traveller's employer pays for,
+	// and PaidFrom the minutes of flight from which it does. A traveller
+	// with no such employer has "".
+	Paid     string
+	PaidFrom int
 	// Most is the most they will pay for one direction, in cents.
 	Most int64
 	// What a restriction costs them, in cents: a Saturday night they did
@@ -172,10 +183,101 @@ type Mix struct {
 	// Channels is where each kind books, as shares that add to one, in
 	// the order Direct, OTA, TMC, Agency.
 	Leisure, Corporate [4]float64
-	// PremiumLeisure and PremiumBusiness are the share of each kind that
-	// flies in a premium cabin where the aircraft has one, and First the
-	// share of those who fly in first where there is a first.
-	PremiumLeisure, PremiumBusiness, First float64
+	// Comfort is the mean of what 1 hour in a seat with the room of 1
+	// more main cabin seat is worth to a traveller, in cents.
+	Comfort float64
+	// PaidPremium and PaidBusiness are the shares of the travellers on
+	// business whose employer pays for premium economy, and for business,
+	// on a flight of PaidFrom minutes or more.
+	PaidPremium, PaidBusiness float64
+	PaidFrom                  int
+}
+
+// The choice of a cabin. Each number is the world's own, and
+// docs/business.md says what holds it ("Who chooses which cabin").
+const (
+	// comfortMean is the mean of what 1 hour in a seat with the room of 1
+	// more main cabin seat is worth to a traveller, in cents.
+	comfortMean = 3500
+	// paidPremium and paidBusiness are the shares of the travellers on
+	// business whose employer pays for premium economy, and for business,
+	// on a long flight. paidFrom is the minutes of such a flight.
+	paidPremium, paidBusiness = 0.25, 0.35
+	paidFrom                  = 6 * 60
+	// paidWorth multiplies the worth of a cabin that the employer pays
+	// for: the money is not the traveller's.
+	paidWorth = 10
+)
+
+// Worth is what a seat in a cabin is worth to the traveller over a seat
+// in the main cabin on 1 flight, in cents. It is the hours of the flight,
+// multiplied by the room of the seat over 1 main cabin seat, multiplied
+// by what an hour of that room is worth to the traveller. room is the
+// seat's room in main cabin seats (cabins.Room). A cabin that the
+// traveller's employer pays for on the flight is worth paidWorth times
+// as much.
+func (t Traveller) Worth(cab string, minutes int, room float64) int64 {
+	if room <= 1 || minutes <= 0 {
+		return 0
+	}
+	w := float64(t.Comfort) * float64(minutes) / 60 * (room - 1)
+	if t.Pays(cab, minutes) {
+		w *= paidWorth
+	}
+	return int64(w)
+}
+
+// ComfortAt is what 1 hour of room is worth, in cents, to the traveller
+// at the place u among the travellers, from 0 to 1, in the order of that
+// worth. With below over 0 the travellers are those to whom an hour is
+// worth less than below cents: the travellers who did not take an offer
+// at that worth. It is the draw of Draw, for a passenger whose traveller
+// is not on the record.
+func ComfortAt(u, below float64) int64 {
+	share := 1.0
+	if below > 0 {
+		share = 1 - math.Exp(-below/comfortMean)
+	}
+	return int64(comfortMean * -math.Log(1-u*share))
+}
+
+// Pays reports whether the traveller's employer pays for a cabin on a
+// flight of some minutes: the cabin of the employer's policy and each
+// cabin behind it.
+func (t Traveller) Pays(cab string, minutes int) bool {
+	return t.Paid != "" && minutes >= t.PaidFrom && cab != cabins.Main && cab != "" && !cabins.Higher(cab, t.Paid)
+}
+
+// CabinOffer is the lowest price of 1 cabin for a trip, as a traveller
+// who picks a cabin sees it.
+type CabinOffer struct {
+	Cabin string
+	// Price is the lowest price of the cabin for one direction, in cents.
+	Price int64
+	// Worth is what the cabin's seats are worth to the traveller over the
+	// main cabin on the flights of the trip (Worth).
+	Worth int64
+}
+
+// Pick is the cabin that the traveller shops in, where a seller shows 1
+// cabin at a time: the cabin whose lowest price less its worth is least,
+// among those whose price the traveller will pay. It is "" for the main
+// cabin, and for a traveller who will pay for none.
+func (t Traveller) Pick(offers []CabinOffer) string {
+	best, bestCost := "", int64(0)
+	found := false
+	for _, o := range offers {
+		if o.Price > t.Most {
+			continue
+		}
+		if c := o.Price - o.Worth; !found || c < bestCost {
+			best, bestCost, found = o.Cabin, c, true
+		}
+	}
+	if best == cabins.Main {
+		return ""
+	}
+	return best
 }
 
 // MixFor is the travellers of a market by the part of the world it is
@@ -186,14 +288,10 @@ type Mix struct {
 // company. Elsewhere agencies hold more. Estimates around those.
 func MixFor(region string, longHaul bool) Mix {
 	m := Mix{Business: 0.30, Leisure: [4]float64{0.60, 0.30, 0.00, 0.10}, Corporate: [4]float64{0.35, 0.08, 0.52, 0.05}}
-	// Who sits at the front. A short-haul aircraft of a network carrier
-	// has about a tenth of its seats there and a long-haul one a sixth,
-	// and the paying load in them runs under the cabin behind: the shares
-	// here put about 7 and 13 per cent of travellers in them. Estimates.
-	m.PremiumLeisure, m.PremiumBusiness, m.First = 0.02, 0.18, 0.10
+	// Who sits at the front is each traveller's choice (Worth).
+	m.Comfort, m.PaidPremium, m.PaidBusiness, m.PaidFrom = comfortMean, paidPremium, paidBusiness, paidFrom
 	if longHaul {
 		m.Business = 0.20
-		m.PremiumLeisure, m.PremiumBusiness = 0.07, 0.38
 	}
 	switch region {
 	case "North America", "Europe", "Oceania", "":
@@ -260,22 +358,17 @@ func Draw(rng *rand.Rand, base int64, mix Mix) Traveller {
 	if t.SaturdayNight && t.Stay < 2 {
 		t.Stay = 2
 	}
-	premium := mix.PremiumLeisure
-	if t.Kind == Business {
-		premium = mix.PremiumBusiness
-	}
-	if rng.Float64() < premium {
-		// The traveller at the front has the money for it: what they will
-		// pay starts at four times the lowest fare, about where a business
-		// cabin's discount fare is filed, and half will pay eight times.
-		// An estimate: PODS has one cabin.
-		t.Cabin = "C"
-		floor := 4 * b
-		if rng.Float64() < mix.First {
-			t.Cabin, floor = "F", 7*b
-		}
-		if most := int64(floor + 4*b*(-math.Log2(1-rng.Float64()))); most > t.Most {
-			t.Most = most
+	// What room is worth to the traveller: an exponential draw around
+	// the mean. PODS has 1 cabin, so this part is the world's own.
+	t.Comfort = int64(mix.Comfort * -math.Log(1-rng.Float64()))
+	if u := rng.Float64(); t.Kind == Business {
+		// Who pays: the employer of some travellers on business pays for
+		// a cabin in front on a long flight.
+		switch {
+		case u < mix.PaidBusiness:
+			t.Paid, t.PaidFrom = cabins.Business, mix.PaidFrom
+		case u < mix.PaidBusiness+mix.PaidPremium:
+			t.Paid, t.PaidFrom = cabins.PremiumEconomy, mix.PaidFrom
 		}
 	}
 	t.Lead = lead(rng, t.Kind)
@@ -369,6 +462,12 @@ type Offer struct {
 	// Bonus is what the place a channel gives the offer on its display is
 	// worth, in cents: the seller is paid to show it first.
 	Bonus int64
+	// Comfort is what the seats of the offer's cabin are worth to this
+	// traveller over seats in the main cabin, in cents (Worth). It is in
+	// what the offer costs the traveller in all. It is not in what the
+	// traveller will pay: the most that a traveller pays is the budget of
+	// the traveller, or of the employer.
+	Comfort int64
 	// Reward is what the miles that the offer earns are worth to this
 	// traveller, in cents, when the traveller is a member of the seller's
 	// programme (internal/loyalty, Worth). The traveller has that part of
@@ -408,7 +507,7 @@ func (t Traveller) Cost(o Offer) (cost int64, ok bool) {
 	if o.Channel != t.Channel {
 		cost += t.SwitchCost
 	}
-	cost -= o.Bonus + o.Reward
+	cost -= o.Bonus + o.Reward + o.Comfort
 	if t.Loyal != "" && len(o.Carriers) > 0 {
 		switch {
 		case o.Carriers[0] == t.Loyal:
@@ -436,23 +535,15 @@ func (t Traveller) Choose(offers []Offer) int {
 	return best
 }
 
-// Sells reports whether a traveller will sit in a booking class's
-// cabin: the front-cabin traveller in theirs and no other, and everyone
-// else behind. The classes are the industry's usual ones: F, A and P
-// first; J, C, D, I and Z business.
+// Sells reports whether a booking class is of the cabin that the
+// traveller shops in (Cabin). The classes of each cabin are the world's
+// table (internal/cabins).
 func (t Traveller) Sells(class string) bool {
-	return CabinOf(class) == t.Cabin
-}
-
-// CabinOf is the cabin a booking class is in: "F", "C" or "" for economy.
-func CabinOf(class string) string {
-	switch class {
-	case "F", "A", "P":
-		return "F"
-	case "J", "C", "D", "I", "Z":
-		return "C"
+	want := t.Cabin
+	if want == "" {
+		want = cabins.Main
 	}
-	return ""
+	return cabins.Of(class) == want
 }
 
 // Join enrols a traveller in a carrier's programme. Business travellers

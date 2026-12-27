@@ -13,6 +13,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/airport"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/fuel"
 	"github.com/adamf/wholesky/internal/growth"
@@ -497,6 +498,13 @@ func (w seatWorld) Economy(code string) (any, bool) {
 		v.Fleet.Tails = v.Fleet.Tails[:400]
 	}
 	v.Fleet.Offers = equipment.Market(1)
+	// An aircraft of the market has the seats and the cabins that this
+	// carrier fits to the type.
+	for i := range v.Fleet.Offers {
+		o := &v.Fleet.Offers[i]
+		on := cabins.On(code, o.Type, o.Seats)
+		o.Seats, o.Cabins = cabins.Total(code, o.Type, o.Seats), cabins.Version(on)
+	}
 	return v, true
 }
 

@@ -78,8 +78,8 @@ func TestTheTravellersOfADate(t *testing.T) {
 	// 0.3 x 1.0925 + 0.7 x 0.6256 = 0.7657 of its travellers, and 0.32775
 	// of 0.7657 = 0.4281 of them are on business. On the Sunday it has
 	// 0.153 + 0.7 x 1.5531 = 1.2402, and 0.1234 on business.
-	mix := Mix{Business: 0.30, First: 0.5}
-	if on, volume := mix.OnDay(tuesday); !near(volume, 0.7657) || !near(on.Business, 0.4281) || on.First != 0.5 {
+	mix := Mix{Business: 0.30, PaidBusiness: 0.5}
+	if on, volume := mix.OnDay(tuesday); !near(volume, 0.7657) || !near(on.Business, 0.4281) || on.PaidBusiness != 0.5 {
 		t.Errorf("the market on the Tuesday: %.4f of its travellers, %.4f on business; want 0.7657 and 0.4281", volume, on.Business)
 	}
 	if on, volume := mix.OnDay(sunday); !near(volume, 1.2402) || !near(on.Business, 0.1234) {

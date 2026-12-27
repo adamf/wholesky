@@ -59,9 +59,13 @@ type FlightState struct {
 	// its own aircraft and crews. Empty when the carrier flies it itself.
 	Operator string `json:"operator,omitempty"`
 	Seats    int    `json:"seats"`
-	Booked   int    `json:"booked"`
-	Boarded  int    `json:"boarded,omitempty"`
-	Revenue  int64  `json:"revenue"`
+	// Cabins is the configuration of the aircraft: the seats of each
+	// cabin from the front, as F8C52W28Y216. F is first, C business, W
+	// premium economy and Y the main cabin.
+	Cabins  string `json:"cabins,omitempty"`
+	Booked  int    `json:"booked"`
+	Boarded int    `json:"boarded,omitempty"`
+	Revenue int64  `json:"revenue"`
 	// The day's account of the flight, as the panel has it.
 	Delay string `json:"delay,omitempty"`
 	Slot  string `json:"slot,omitempty"`
@@ -257,6 +261,8 @@ type Scorecard struct {
 	// gave up the seat for the carrier's offer.
 	Denied     int `json:"denied"`
 	Volunteers int `json:"volunteers"`
+	// Cabins is what the carrier's airports did with the cabins in front.
+	Cabins CabinMoves `json:"cabins"`
 	// NoShows is the passengers who did not come for a flight that left,
 	// and what the carrier did with their bookings.
 	NoShows   NoShows `json:"no_shows"`
@@ -408,6 +414,27 @@ func RankAgainstTheWorld(rows []CarrierInfo) {
 	}
 }
 
+// CabinMoves is the passengers of a day who sit in another cabin than
+// the one that they booked first.
+type CabinMoves struct {
+	// MovedUp is the passengers who flew in a cabin in front of the
+	// booked one because the booked cabin had no seat, or because a
+	// smaller aircraft took the flight. MovedDown is those who flew in a
+	// cabin behind it. The carrier owes each of those a part of the fare,
+	// which is the cost "downgrades".
+	MovedUp   int `json:"moved_up"`
+	MovedDown int `json:"moved_down"`
+	// UpgradesSold is the seats in the next cabin in front that the
+	// carrier sold to passengers of the cabin behind, before the day and
+	// at check-in. UpgradeCents is what they paid, in cents. It is in the
+	// extras under UPG.
+	UpgradesSold int   `json:"upgrades_sold"`
+	UpgradeCents int64 `json:"upgrade_cents"`
+	// UpgradesGiven is the seats in front that the carrier gave to
+	// members with standing.
+	UpgradesGiven int `json:"upgrades_given"`
+}
+
 // Action is a lever pulled.
 type Action struct {
 	Kind string `json:"kind"`
@@ -451,6 +478,19 @@ type Action struct {
 	Protect  *float64 `json:"protect,omitempty"`
 	Overbook *float64 `json:"overbook,omitempty"`
 	Floor    *string  `json:"floor,omitempty"`
+	// Overflow is the strategy lever's share of the seats expected empty
+	// in front that the main cabin may sell over its own seats.
+	Overflow *float64 `json:"overflow,omitempty"`
+	// The offer of a seat in the next cabin in front, for the upgrades
+	// lever: the price before the day and the price at check-in, each as
+	// a share of the difference of the lowest fares of the 2 cabins, the
+	// days before departure of the offer, the seats of each cabin kept
+	// out of it, and who has a free seat first at the airport.
+	Price   *float64 `json:"price,omitempty"`
+	Before  *int     `json:"before,omitempty"`
+	CheckIn *float64 `json:"check_in,omitempty"`
+	Keep    *int     `json:"keep,omitempty"`
+	First   string   `json:"first,omitempty"`
 	// Step is the price of a brand over the fare as filed, for the brand
 	// lever: a share of the market's lowest regular fare. Unit names the
 	// brand and Class its cabin.
@@ -535,21 +575,28 @@ var Actions = []ActionInfo{
 		[]Field{{Name: "multiplier", Label: "multiplier", Hint: "0.95", Type: "number"}, {Name: "from", Label: "market from", Hint: "ORD", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}}, false},
 	{"authorize", "pricing", "Hold a class's limit", "flight, board, class, count", "hold a booking class's authorisation on the departure at count bookings, over what the optimiser sets: the class and every class below it may hold that many. The ladder stays nested around the hold. The hold ends with the day, or when it is lifted",
 		[]Field{fFlight, fBoard, {Name: "class", Label: "class", Hint: "K"}, {Name: "count", Label: "bookings", Hint: "20", Type: "number"}}, false},
-	{"capacity", "pricing", "Hold a cabin's limit", "flight, board, count, optionally class", "hold the bookings a cabin may take on the departure at count: over its seats is overbooking by hand, under them holds seats back. class names the cabin (Y, C or F), Y when not given. No more than a fifth over the seats",
+	{"capacity", "pricing", "Hold a cabin's limit", "flight, board, count, optionally class", "hold the bookings a cabin may take on the departure at count: over its seats is overbooking by hand, under them holds seats back. class names the cabin (Y, W, C or F), Y when not given. No more than a fifth over the seats",
 		[]Field{fFlight, fBoard, {Name: "count", Label: "bookings", Hint: "186", Type: "number"}, {Name: "class", Label: "cabin", Type: "select", Options: []string{"Y", "C", "F"}, Optional: true}}, false},
 	{"lift", "pricing", "Lift the holds on a flight", "flight, board", "take every hold and every forced class status off the departure, and give it back to the optimiser",
 		[]Field{fFlight, fBoard}, false},
-	{"strategy", "pricing", "Set the booking strategy", "protect, overbook or floor, for a flight (flight, board), a market (from, to) or every flight", "lean on what each flight's own record sets, from now on: for the day's selling at once and for each later day's booking window. protect multiplies the seats held back for higher fares (1 as the record sets, 0 first come first served, 1.5 half as many again). overbook multiplies the bookings taken over the seats (0 none, 1 as the record of who came sets). floor is the lowest class sold. Name a flight, or a market in both directions, or neither for all the carrier's flights; the narrowest stands. status clear takes the scope's strategy away. Try it first with the what-if of the revenue management desk",
+	{"strategy", "pricing", "Set the booking strategy", "protect, overbook, floor or overflow, for a flight (flight, board), a market (from, to) or every flight, optionally class for 1 cabin", "lean on what each flight's own record sets, from now on: for the day's selling at once and for each later day's booking window. protect multiplies the seats held back for higher fares (1 as the record sets, 0 first come first served, 1.5 half as many again). overbook multiplies the bookings taken over the seats (0 none, 1 as the record of who came sets). floor is the lowest class sold. Name a flight, or a market in both directions, or neither for all the carrier's flights; the narrowest stands. class names 1 cabin (F, C, W or Y): a strategy for a cabin stands over each strategy with no cabin. A carrier overbooks its main cabin alone, and overbook with class C, W or F makes it overbook that cabin by its own record of who came. overflow is of the main cabin: the share, from 0 to 1, of the seats that the records expect empty in the cabins in front that the main cabin may sell over its own seats in the last 7 days. The airport seats those passengers in front, and denies boarding when the front fills. status clear takes the scope's strategy away. Try it first with the what-if of the revenue management desk",
 		[]Field{{Name: "protect", Label: "protect ×", Hint: "1.2", Type: "number", Optional: true}, {Name: "overbook", Label: "overbook ×", Hint: "1", Type: "number", Optional: true}, {Name: "floor", Label: "lowest class sold", Hint: "Q", Optional: true},
+			{Name: "overflow", Label: "overflow, share of the empty seats in front", Hint: "0.5", Type: "number", Optional: true}, {Name: "class", Label: "cabin", Type: "select", Options: []string{"", "Y", "W", "C", "F"}, Optional: true},
 			{Name: "from", Label: "market from", Hint: "ORD", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}, {Name: "flight", Label: "or flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true},
 			{Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
 	{"plan", "pricing", "Set a revenue management plan", "plan, or status clear", "put a whole plan of your own in force, in place of the plan before it: for the day's selling at once and for each later day's booking window. plan is an object. name is your name for it. rules is a list, and each rule has a scope, a part of the booking window and what it sets. The scope is flight and board, or from and to for a market in both directions, or neither for every flight: of 2 rules that set the same thing the narrower scope stands, and then the later rule. days_from and days_to are the days before departure that the rule is in force, both counted, and without them it is the whole window. A rule sets any of: limits, the bookings that a class and every class below it may hold, by class, as {\"Q\": 40, \"V\": 12}; cabin_limit, the bookings the main cabin may take, over its seats or under them; floor, the lowest class sold; bid_price, the least a seat on the leg is sold for in cents, with a trip over 2 legs needing the 2 prices together; demand, which multiplies the forecast by class or for every class under *, as {\"*\": 1.3}. all, markets (by DEN-ORD) and flights (by 117/ORD) are strategies as the strategy lever sets them. forecaster is as the forecaster lever. network false has each leg sold by its own classes, with no network programme. brands is the ladder of brands by cabin (Y, C or F), the lowest first, as {\"Y\": [{\"code\": \"BASIC\", \"step\": -0.2, \"classes\": \"KLVSN\", \"refund\": \"no\", \"changes\": \"none\", \"no_seat\": true, \"bags\": 0, \"miles\": 0}, {\"code\": \"MAIN\", \"step\": 0}, {\"code\": \"FLEX\", \"step\": 1.75, \"classes\": \"BMHQKLVSN\", \"refund\": \"yes\", \"changes\": \"free\", \"bags\": 1, \"priority\": true}]}: step is the brand's price over the class's fare as filed, as a share of the market's lowest regular fare, 1 brand of a cabin has step 0 and is the fare as filed, classes is the classes that the brand is filed on (each class when not given), refund is yes or no, changes is free or none, and each of the 2 is the rule of the class when not given; {} sells with no brands, and a plan with no brands keeps the default ladder of the carrier's kind. awards is the per cent of each main cabin that is open to the awards of your frequent flyer programme, from 0 to 30, and a plan with no awards keeps the default of 8. What a plan does not name is as each flight's record sets. status clear takes the plan away. Try a plan first with rm_whatif",
 		[]Field{{Name: "plan", Label: "the plan, as JSON", Hint: `{"name":"mine","rules":[{"from":"ORD","to":"DEN","days_to":8,"floor":"Q"}]}`, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
-	{"brand", "pricing", "Set a step of the brand ladder", "unit and step, optionally class; or status clear", "set the price of 1 brand of the ladder that the carrier sells a cabin as. unit is the brand's code: BASIC, MAIN or FLEX on the default ladder of a network or a low-cost carrier. step is the brand's price over the fare of the class as filed, as a share of the market's lowest regular fare, which is the fare of class V: -0.2 is a fifth of that fare under the class's fare, and 1.75 is that fare and three quarters over. The brand of step 0 is the fare as filed, and a cabin's ladder has 1. class names the cabin (Y, C or F), Y when not given. status clear goes back to the default ladder of the carrier's kind. A traveller is shown each class that is on sale as each brand that is filed on it, and chooses 1. A brand with no refund or no change costs a traveller what that traveller puts on them, and a brand with no seat costs the price of a seat to a traveller who wants one. The answer says what the ladder is now. The day's own sales follow it at once, and each booking window from the next midnight. To add or remove a brand, or to change what a brand includes, set a whole ladder under brands with the plan lever. Try a step first with rm_whatif (brand and step)",
+	{"brand", "pricing", "Set a step of the brand ladder", "unit and step, optionally class; or status clear", "set the price of 1 brand of the ladder that the carrier sells a cabin as. unit is the brand's code: BASIC, MAIN or FLEX on the default ladder of a network or a low-cost carrier. step is the brand's price over the fare of the class as filed, as a share of the market's lowest regular fare, which is the fare of class V: -0.2 is a fifth of that fare under the class's fare, and 1.75 is that fare and three quarters over. The brand of step 0 is the fare as filed, and a cabin's ladder has 1. class names the cabin (Y, W, C or F), Y when not given. status clear goes back to the default ladder of the carrier's kind. A traveller is shown each class that is on sale as each brand that is filed on it, and chooses 1. A brand with no refund or no change costs a traveller what that traveller puts on them, and a brand with no seat costs the price of a seat to a traveller who wants one. The answer says what the ladder is now. The day's own sales follow it at once, and each booking window from the next midnight. To add or remove a brand, or to change what a brand includes, set a whole ladder under brands with the plan lever. Try a step first with rm_whatif (brand and step)",
 		[]Field{{Name: "unit", Label: "brand", Hint: "BASIC"}, {Name: "step", Label: "step, as a share of the lowest regular fare", Hint: "-0.2", Type: "number", Optional: true},
 			{Name: "class", Label: "cabin", Type: "select", Options: []string{"Y", "C", "F"}, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
 	{"awards", "pricing", "Open award seats", "count, or status closed, or status clear", "set the share of the main cabin of each flight that a member of your frequent flyer programme can book with miles. count is the per cent, from 1 to 30. status closed opens no award seat, and status clear goes back to the default of 8. Of 100 members 30 want to pay for a trip of 1 flight with miles: a member has an award when the flight has an award seat left, and shops for a fare when it has none. An award seat earns no fare. It earns what its miles are in your accounts when the flight leaves: 100 miles for each dollar of the market's lowest regular fare, at 0.83 cents a mile. Your members remember the award seats that they find: found on rm is the share of their award wishes that they remember as met, and each day moves it 1 part in 3 of the way to that day's share. With a lower found the miles are worth less to a member, the programme brings fewer members to your flights, and your partners buy fewer miles. So fewer award seats sell more fares on the first day, and cost members and partners' cash on the days after. The answer says how many seats in 100 are open now, and each booking window follows it from the next midnight. Read rm for what the programme did today",
 		[]Field{{Name: "count", Label: "per cent of each main cabin", Hint: "8", Type: "number", Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "closed", "clear"}, Optional: true}}, false},
+	{"upgrades", "pricing", "Offer seats in front for a price", "price, before, check_in, keep, first; or status clear", "set the carrier's offer of a seat in the next cabin in front to a passenger whom it has booked in the cabin behind. price is the price before the day, as a share of the difference between the lowest fares of the 2 cabins on the flight: 0.5 is half of it, 0 makes no offer before the day, and 1.5 is the most. before is the days before departure on which the carrier makes that offer, from 0 to 30. A cabin offers the seats that it has over its bookings, the bookings that its own record still expects, and keep, which is the seats of each cabin that you keep out of the offer. A flight offers none until its cabins have 7 departures on record. check_in is the price of a seat that is still free when check-in closes, as a share of the same difference: 0 sells none then. first says who has a free seat first at the airport: paid (the passengers who pay at check-in, then the members with standing) or standing. A passenger takes a seat when it is worth its price to that passenger, and a passenger in a brand that earns no miles has no offer. A field that you do not give stays as it is. status clear puts the default back: 0.5 at 2 days, 0.3 at check-in, paid first. The money is revenue of the extras, under UPG. The answer says the offer as it is now. Read rm for the seats sold, and try an offer first with the what-if: a plan with upgrades",
+		[]Field{{Name: "price", Label: "price before the day, share of the fare difference", Hint: "0.5", Type: "number", Optional: true}, {Name: "before", Label: "days before departure", Hint: "2", Type: "number", Optional: true},
+			{Name: "check_in", Label: "price at check-in, share", Hint: "0.3", Type: "number", Optional: true}, {Name: "keep", Label: "seats kept in each cabin", Hint: "0", Type: "number", Optional: true},
+			{Name: "first", Label: "first at the airport", Type: "select", Options: []string{"", "paid", "standing"}, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
+	{"oversold", "pricing", "Set the policy for an oversold cabin", "status", "say what your airports do with a passenger who has a booking and whose cabin has no seat when check-in closes. up then down, the default: the passenger sits in the nearest cabin in front that has a free seat, and in a cabin behind when none in front has one. up: no passenger is moved down, and one with no seat in front is denied boarding. stay: no passenger is moved to another cabin. A passenger who is moved up pays nothing. A passenger who is moved down is owed a part of the fare, which is the cost downgrades: 30, 50 or 75 per cent of the fare by the distance under Regulation 261, and the difference of the 2 fares elsewhere. A denied boarding costs what the law gives. status clear puts the default back. The answer says the policy as it is now",
+		[]Field{{Name: "status", Label: "policy", Type: "select", Options: []string{"up then down", "up", "stay", "clear"}}}, false},
 	{"forecaster", "pricing", "Choose the forecaster", "policy", "choose how the carrier reads its flights' booking records: fare adjusted (by which class was the lowest on sale, with the marginal revenue transformation), unconstrained (each class's bookings over the time it was on sale), or sales as demand (each class's bookings as they are, which spirals down)",
 		[]Field{{Name: "policy", Label: "method", Type: "select", Options: []string{"fare adjusted", "unconstrained", "sales as demand"}}}, false},
 	{"reaccommodate", "ops", "Move a cancelled flight's passengers", "policy, optionally flight and board", "say how far the carrier goes to carry the passengers of a cancelled flight: own (its own flights, direct or over a connection, today or tomorrow), partners (and its joint venture, codeshare and alliance partners) or any (and every other carrier). With a flight, the passengers still on that cancelled flight are tried again under the policy. With no flight, the policy stands for the cancellations to come. Read /carrier/XX/reaccom for where each passenger went",

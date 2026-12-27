@@ -33,6 +33,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/airport"
 	"github.com/adamf/wholesky/internal/brand"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/tariff"
@@ -68,48 +69,78 @@ func registrationOf(f world.Flight) string {
 	return fmt.Sprintf("SKY%03d", hashOf(f.Carrier+f.Number)%1000)
 }
 
-// fleetOf is the fleet a carrier flies: the same types with the cabins a
-// carrier of its kind fits. A network carrier's narrow-bodies have a
-// front cabin, two seats either side of the aisle: three rows on an
-// A320, four on a 737-800 and five on an A321, which is 12, 16 and 20
-// seats and about what American, Delta and United fit. A low-cost
-// carrier's have one cabin from the door to the tail. The wide-bodies
-// have a business cabin whoever flies them.
+// fleetOf is the fleet a carrier flies: the types of the world, each with
+// the cabins that a carrier of its kind fits (internal/cabins). A network
+// carrier has 2 cabins on a narrow-body and a regional jet, 3 on a
+// Boeing 787-9 and 4 on a Boeing 777-300ER. A low-cost carrier has 1
+// cabin on a narrow-body and 2 on a wide-body. An ultra-low-cost carrier
+// has 1 cabin on each type.
 func fleetOf(carrier string) *dcs.FleetData {
-	if equipment.ModelOf(carrier) != equipment.Network {
-		oneCabinOnce.Do(func() { oneCabin = fleetData() })
-		return oneCabin
-	}
-	twoCabinOnce.Do(func() {
-		fl := fleetData()
-		front := func(code string, rows int) {
-			t, ok := fl.Types[code]
-			if !ok {
-				return
-			}
-			cp := *t
-			cp.Cabin.Sections = []dcs.Section{{Compartment: "C", FromRow: 1, ToRow: rows, Letters: "AC DF"}}
-			for _, sec := range t.Cabin.Sections {
-				if sec.ToRow <= rows {
-					continue
-				}
-				sec.FromRow = max(sec.FromRow, rows+1)
-				cp.Cabin.Sections = append(cp.Cabin.Sections, sec)
-			}
-			fl.Types[code] = &cp
-		}
-		front("320", 3)
-		front("73H", 4)
-		front("321", 5)
-		twoCabin = fl
-	})
-	return twoCabin
+	return fleetFor(equipment.ModelOf(carrier))
 }
 
-var (
-	oneCabinOnce, twoCabinOnce sync.Once
-	oneCabin, twoCabin         *dcs.FleetData
-)
+// fleets is the fleet of each kind of carrier, made once.
+var fleets sync.Map
+
+func fleetFor(model equipment.Model) *dcs.FleetData {
+	if fl, ok := fleets.Load(model); ok {
+		return fl.(*dcs.FleetData)
+	}
+	fl := fleetData()
+	for code, t := range fl.Types {
+		l, ok := cabins.LayoutOf(model, code)
+		if !ok {
+			continue
+		}
+		cp := *t
+		cp.Cabin = dcs.CabinLayout{Sections: sectionsOf(code, l.Seats), Classes: cabins.Classes}
+		fl.Types[code] = &cp
+	}
+	got, _ := fleets.LoadOrStore(model, fl)
+	return got.(*dcs.FleetData)
+}
+
+// sectionsOf is the rows of an aircraft type with the given seats by
+// cabin. The cabins are in order from the front, and the rows count from
+// 1. Each cabin has whole rows of its seats abreast, and then 1 row of
+// the seats that are left.
+func sectionsOf(code string, seats map[string]int) []dcs.Section {
+	var out []dcs.Section
+	row := 1
+	for _, cab := range cabins.Order() {
+		n := seats[cab]
+		if n <= 0 {
+			continue
+		}
+		letters := cabins.Abreast(code, cab)
+		per := len(strings.ReplaceAll(letters, " ", ""))
+		if full := n / per; full > 0 {
+			out = append(out, dcs.Section{Compartment: cab, FromRow: row, ToRow: row + full - 1, Letters: letters})
+			row += full
+		}
+		if rest := n % per; rest > 0 {
+			out = append(out, dcs.Section{Compartment: cab, FromRow: row, ToRow: row, Letters: firstSeats(letters, rest)})
+			row++
+		}
+	}
+	return out
+}
+
+// firstSeats is the first n seat letters of a row, with the blanks of the
+// aisles between them.
+func firstSeats(letters string, n int) string {
+	var b strings.Builder
+	for _, r := range letters {
+		if r != ' ' {
+			if n == 0 {
+				break
+			}
+			n--
+		}
+		b.WriteRune(r)
+	}
+	return strings.TrimSpace(b.String())
+}
 
 // fleetData is jetway's representative fleet plus the two types a replayed
 // US day is mostly made of: the 76-seat regional jet and the 737-800.
@@ -181,6 +212,9 @@ func (t *Tenant) startGround(accountingCode string) {
 	// A member of the carrier's programme who waits for a seat is seated
 	// before a passenger who is no member (loyalty.go).
 	st.Priority = t.priority
+	// A passenger whose cabin has no seat moves as the carrier's policy
+	// says (cabins.go).
+	st.OtherCabins = t.otherCabins
 	st.AccountingCode = accountingCode
 	st.Store = nopStore{}
 	st.Fleet = fleetOf(t.Carrier.Designator)
@@ -711,6 +745,7 @@ func (t *Tenant) NewDay() {
 	t.tracing = Tracing{}
 	t.carried = map[string]int{}
 	t.extras, t.extraUnits = map[string]int64{}, map[string]int{}
+	t.cabinMoves, t.upSold = nil, 0
 	lifted := t.cancelled
 	t.cancelled = map[string]cancelMark{}
 	t.groundMu.Unlock()
@@ -1138,9 +1173,9 @@ func (t *Tenant) CloseCheckIn(ctx context.Context, f world.Flight, day time.Time
 	if serr := t.solicit(ctx, f, key, fl); serr != nil && err == nil {
 		err = serr
 	}
-	// The seats in front that are still free go to the members with
-	// standing (loyalty.go).
-	t.upgradeMembers(ctx, f, key)
+	// The seats in front that are still free are sold at check-in and
+	// given to the members with standing (cabins.go, loyalty.go).
+	t.frontSeats(ctx, f, key)
 	return err
 }
 
@@ -1516,6 +1551,11 @@ func (t *Tenant) SendClosure(ctx context.Context, cl *dcs.Closure) error {
 		if known && !p.Volunteer {
 			t.noteDenied(leg, p)
 		}
+	}
+	// The passengers who flew in another cabin for want of a seat. One
+	// who was moved down is owed a part of the fare.
+	if known {
+		t.noteMoved(leg, cl.Flight)
 	}
 	// Revenue management hears who came, cabin by cabin. A passenger who
 	// checked in and did not fly, other than one denied boarding, left
@@ -2035,7 +2075,7 @@ func (t *Tenant) Substitute(ctx context.Context, f world.Flight, day time.Time) 
 	if err != nil || fl.State == dcs.StateClosed {
 		return "", nil
 	}
-	best := SmallerType(fl.Equipment)
+	best := SmallerType(f.Carrier, fl.Equipment)
 	if best == "" {
 		return "", nil
 	}
@@ -2196,9 +2236,10 @@ func (t *Tenant) substitutedFor(fl *dcs.Flight) string {
 // SmallerType is the aircraft the fleet would substitute for one that has
 // gone technical: the nearest smaller type, between three fifths and
 // nineteen twentieths of the seats -- a real substitution, not a toy -- or
-// "" when the fleet offers none.
-func SmallerType(current string) string {
-	fleet := fleetData()
+// "" when the fleet offers none. The seats are those of the carrier's
+// own layouts.
+func SmallerType(carrier, current string) string {
+	fleet := fleetOf(carrier)
 	cur, ok := fleet.Type(current)
 	if !ok {
 		return ""

@@ -39,6 +39,7 @@ import (
 	"github.com/adamf/jetway/pkg/typeb"
 
 	"github.com/adamf/wholesky/internal/brand"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
@@ -214,6 +215,13 @@ type Tenant struct {
 	// cents by service, and extraUnits how many of each.
 	extras     map[string]int64
 	extraUnits map[string]int
+	// cabinPolicy is the carrier's policies for the cabins at the
+	// airport (cabins.go). cabinMoves is the passengers of today's closed
+	// flights who flew in another cabin for want of a seat, and upSold
+	// the seats in front that were sold at check-in today.
+	cabinPolicy func() CabinPolicy
+	cabinMoves  []CabinMove
+	upSold      int
 	// carried is the passengers each of the day's departures left with,
 	// as its door counted them. It outlives the departure control record,
 	// which is forgotten when the flight lands.
@@ -327,6 +335,9 @@ type Options struct {
 	// a flight (rm.Strategy): the lean on the seats held back and the
 	// lowest class sold. The overbooking it sets comes through Authorized.
 	Strategy func(carrier, flightNum, board string) rm.Strategy
+	// CabinStrategy, when set, is Strategy for 1 cabin of a flight
+	// (rm.Plan.ForCabin). It stands in place of Strategy.
+	CabinStrategy func(carrier, flightNum, board, compartment string) rm.Strategy
 	// Rules, when set, is what the rules of the carrier's analyst's own
 	// plan set for a flight on the day of departure (rm.Frame): the
 	// bookings a class may hold, the lowest class sold, and the price of
@@ -457,6 +468,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	// (calendar.go).
 	capacity = onItsDays(capacity, c.Designator, append(append([]world.Flight{}, flights...), opts.Marketed...), opts.DayOfWeek, opts.BookingDate)
 	inv := inventory.New(c.Designator, capacity)
+	inv.Classes = cabins.Classes
 	inv.Publish(metrics.Default)
 	// Revenue management, leg-based: a controller sets each cabin's nested
 	// authorisations by EMSR-b from the forecaster's view of demand, so
@@ -510,9 +522,12 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	rm.Authorized = inv.CabinLimit
 	// The analyst's standing strategy leans on each ladder the optimiser
 	// makes, for the day's own selling as for the booking window.
-	if opts.Strategy != nil || opts.Rules != nil {
+	if opts.Strategy != nil || opts.CabinStrategy != nil || opts.Rules != nil {
 		rm.Adjust = func(carrier, flightNum, wireDate, board, compartment string, lv []inventory.Level) []inventory.Level {
-			if opts.Strategy != nil {
+			switch {
+			case opts.CabinStrategy != nil:
+				lv = opts.CabinStrategy(carrier, flightNum, board, compartment).Levels(lv)
+			case opts.Strategy != nil:
 				lv = opts.Strategy(carrier, flightNum, board).Levels(lv)
 			}
 			if opts.Rules == nil || compartment != "Y" {
@@ -1153,17 +1168,9 @@ func (t *Tenant) forDistribution(entries []avail.Entry, date time.Time) {
 	}
 }
 
-// cabinOf is the cabin a booking class sells: first, business or the
-// main cabin.
-func cabinOf(class string) string {
-	switch class {
-	case "F", "A", "P", "R":
-		return "F"
-	case "J", "C", "D", "I", "Z":
-		return "C"
-	}
-	return "Y"
-}
+// cabinOf is the cabin a booking class sells: first, business, premium
+// economy or the main cabin.
+func cabinOf(class string) string { return cabins.Of(class) }
 
 // taxiOf is a flight's taxi times on the day, out and in, in minutes.
 func (t *Tenant) taxiOf(f world.Flight) (out, in int) {

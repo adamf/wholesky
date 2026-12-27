@@ -9,8 +9,11 @@ import (
 	"github.com/adamf/jetway/pkg/fare"
 	"github.com/adamf/jetway/pkg/inventory"
 
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/refdata"
 	"github.com/adamf/wholesky/internal/world"
+
+	"strings"
 )
 
 func usAirport(code string, lat, lon float64) world.Airport {
@@ -118,10 +121,24 @@ func TestLadderPricesFromDistanceAndCloses(t *testing.T) {
 	if fares[11].Class != "V" || v < 9600 || v > 11800 || y < 3*v || y > 4*v {
 		t.Errorf("lowest regular fare %d, full fare %d", v, y)
 	}
+	// The fares descend in each cabin. The 3 classes of premium economy
+	// are after the 14 that the ladder had.
 	for i := 1; i < len(fares); i++ {
-		if fares[i].OneWay.Amount > fares[i-1].OneWay.Amount && fares[i-1].Class != "D" {
+		if cabins.Of(fares[i].Class) != cabins.Of(fares[i-1].Class) {
+			continue
+		}
+		if fares[i].OneWay.Amount > fares[i-1].OneWay.Amount {
 			t.Errorf("the ladder should descend: %s %d after %s %d", fares[i].Class, fares[i].OneWay.Amount, fares[i-1].Class, fares[i-1].OneWay.Amount)
 		}
+	}
+	if got := strings.Join(Ladder(), ""); got != "FJCDYBMHQKLVSNWET" {
+		t.Errorf("the ladder is %s", got)
+	}
+	if got := strings.Join(ByCabin(), ""); got != "FJCDWETYBMHQKLVSN" {
+		t.Errorf("the classes by cabin are %s", got)
+	}
+	if got := strings.Join(ClassesOf("W"), ""); got != "WET" {
+		t.Errorf("the classes of premium economy are %s", got)
 	}
 	// The marketing carrier has the market too, and a network carrier
 	// files its contract fares beside the public ones.

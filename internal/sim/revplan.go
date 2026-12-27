@@ -11,6 +11,7 @@ import (
 	"github.com/adamf/jetway/pkg/inventory"
 
 	"github.com/adamf/wholesky/internal/brand"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
@@ -71,7 +72,8 @@ func (s *Sim) priced(carrier string, p *rm.Prices) {
 
 // planEmpty reports whether a plan sets nothing.
 func planEmpty(p *rm.Plan) bool {
-	return p == nil || (len(p.Scopes()) == 0 && p.Forecaster == "" && len(p.Rules) == 0 && p.Network == nil && p.Name == "" && p.Brands == nil && p.Awards == nil)
+	return p == nil || (len(p.Scopes()) == 0 && p.Forecaster == "" && len(p.Rules) == 0 && p.Network == nil && p.Name == "" && p.Brands == nil && p.Awards == nil &&
+		p.Upgrades == nil && p.Oversold == "")
 }
 
 // evBrands is a carrier's ladder of brands, changed: every machine files
@@ -137,7 +139,7 @@ func readLadder(in brand.Ladder) (brand.Ladder, error) {
 // carrier's, and it comes back with them named as the world names them.
 func (w seatWorld) readPlan(code string, raw json.RawMessage) (*rm.Plan, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
-		return nil, fmt.Errorf("a plan is a JSON object: name, all, markets, flights, forecaster, network, rules, brands, awards")
+		return nil, fmt.Errorf("a plan is a JSON object: name, all, markets, flights, cabins, forecaster, network, rules, brands, awards, upgrades, oversold")
 	}
 	dec := json.NewDecoder(bytes.NewReader(raw))
 	dec.DisallowUnknownFields()
@@ -206,6 +208,55 @@ func (w seatWorld) readPlan(code string, raw json.RawMessage) (*rm.Plan, error) 
 		}
 		out.Flights[rm.FlightKey(f.Number, f.From)] = st
 	}
+	// A strategy for 1 cabin: the scope, an at sign and the cabin.
+	for key, st := range in.Cabins {
+		base, cab := rm.ScopeCabin(key)
+		cab = strings.ToUpper(strings.TrimSpace(cab))
+		if cabins.Of(cab) != cab || (cab != cabins.Main && len(tariff.ClassesOf(cab)) == 0) {
+			return nil, fmt.Errorf("cabins: %q names no cabin; a key is a scope, an at sign and F, C, W or Y, as @C or DEN-ORD@W or 117/ORD@Y", key)
+		}
+		switch {
+		case base == "":
+		case strings.Contains(base, "/"):
+			number, board, _ := strings.Cut(base, "/")
+			f, found := w.findFlight(code, code+strings.TrimPrefix(strings.ToUpper(number), code), board)
+			if !found {
+				return nil, fmt.Errorf("cabins: no departure %q today", base)
+			}
+			base = rm.FlightKey(f.Number, f.From)
+		default:
+			a, b, ok := strings.Cut(base, "-")
+			if !ok || !markets[rm.MarketKey(a, b)] {
+				return nil, fmt.Errorf("cabins: %s flies nothing in %q", code, base)
+			}
+			base = rm.MarketKey(a, b)
+		}
+		if st, err = clean(st); err != nil {
+			return nil, fmt.Errorf("cabin %s: %w", key, err)
+		}
+		if st.Overflow != nil && cab != cabins.Main {
+			return nil, fmt.Errorf("cabin %s: overflow is of the main cabin", key)
+		}
+		if out.Cabins == nil {
+			out.Cabins = map[string]rm.Strategy{}
+		}
+		out.Cabins[rm.CabinScope(base, cab)] = st
+	}
+	if in.Upgrades != nil {
+		u := *in.Upgrades
+		u.First = strings.ToLower(strings.TrimSpace(u.First))
+		if err := u.Check(); err != nil {
+			return nil, fmt.Errorf("upgrades: %w", err)
+		}
+		out.Upgrades = &u
+	}
+	if in.Oversold != "" {
+		policy, ok := rm.OversoldPolicy(in.Oversold)
+		if !ok {
+			return nil, fmt.Errorf("oversold: %q is no policy: %q, %q or %q", in.Oversold, rm.OversoldUpThenDown, rm.OversoldUp, rm.OversoldStay)
+		}
+		out.Oversold = policy
+	}
 	if in.Forecaster != "" {
 		method, ok := rm.MethodByName(in.Forecaster)
 		if !ok {
@@ -261,6 +312,12 @@ func planWords(p *rm.Plan) string {
 	}
 	if p.Awards != nil {
 		parts = append(parts, fmt.Sprintf("%d in 100 seats of each main cabin open to awards", *p.Awards))
+	}
+	if p.Upgrades != nil {
+		parts = append(parts, "upgrades: "+p.Upgrades.String())
+	}
+	if p.Oversold != "" {
+		parts = append(parts, "an oversold cabin: "+p.Oversold)
 	}
 	if len(parts) == 0 {
 		parts = append(parts, "as each flight's record sets")

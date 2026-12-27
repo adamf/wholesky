@@ -130,6 +130,11 @@ func (s *Sim) fillOptionsOn(day int64, date time.Time) fill.Options {
 		// records set, and the rules of the analyst's own stand over it.
 		Strategy: s.strategyFor,
 		Rules:    s.rulesFor,
+		// The strategy for each cabin, the policy for a passenger whose
+		// cabin has no seat, and the offer of a seat in front.
+		CabinStrategy: s.cabinStrategyFor,
+		Oversold:      s.oversoldOf,
+		Upgrades:      s.upgradesOf,
 		// Each carrier sells its cabins as its ladder of brands, and the
 		// pool of travellers is that of a world with brands.
 		Brands: s.ladderFor,

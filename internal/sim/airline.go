@@ -14,6 +14,7 @@ import (
 	"github.com/adamf/jetway/pkg/dcs"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/fuel"
@@ -238,7 +239,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 			}
 		}
 		st := airline.FlightState{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), ETD: hhmm(f.DepMin + fate.DepDelay), STA: hhmm(f.ArrMin + fate.ArrDelay),
-			DelayMin: fate.DepDelay, Status: status, Tail: w.s.reg(f), Type: f.Equipment, Operator: f.Operator, Seats: seats, Booked: booked,
+			DelayMin: fate.DepDelay, Status: status, Tail: w.s.reg(f), Type: f.Equipment, Operator: f.Operator, Seats: seats, Cabins: cabins.Version(host.Cabins(f, w.s.capacity)), Booked: booked,
 			Revenue: w.s.legRevenue(f)}
 		st.Delay, st.Crew = fateLines(fate, w.s.crewFrom(f))
 		if !fate.Cancelled {
@@ -525,6 +526,14 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		sc.Costs["passenger rights"] += w.s.misconnectCost(missed)
 		// What the passengers who flew bought beside the seat.
 		sold, _ := t.Extras()
+		// The cabins in front: the passengers who flew in another cabin
+		// for want of a seat, with what the carrier owes those whom it
+		// moved down, the seats in front that it sold, and those that it
+		// gave to members.
+		sc.Cabins = w.cabinMoves(code)
+		if owed := w.s.downgradeCost(t.CabinMoves()); owed > 0 {
+			sc.Costs[costDowngrades] += owed
+		}
 		if len(sold) > 0 {
 			sc.Extras = sold
 			for _, cents := range sold {
@@ -706,6 +715,70 @@ func (s *Sim) misconnectCost(missed []host.Missed) int64 {
 		cents += int64(m.Pax) * (owed.Compensation + owed.Care)
 	}
 	return cents
+}
+
+// cabinMoves is the passengers of a carrier's flights that have left
+// who sit in another cabin than the one booked first.
+func (w seatWorld) cabinMoves(code string) airline.CabinMoves {
+	var out airline.CabinMoves
+	t := w.s.Tenants[code]
+	if t == nil {
+		return out
+	}
+	for _, m := range t.CabinMoves() {
+		if m.Down() {
+			out.MovedDown++
+		} else {
+			out.MovedUp++
+		}
+	}
+	sold, units := t.Extras()
+	out.UpgradesSold, out.UpgradeCents = units[extras.Upgrade], sold[extras.Upgrade]
+	for _, n := range t.Upgrades() {
+		out.UpgradesGiven += n
+	}
+	return out
+}
+
+// costDowngrades is the cost line of what a carrier gives back to the
+// passengers whom it seated in a lower cabin than the one booked.
+const costDowngrades = "downgrades"
+
+// downgradeCost is what a carrier owes the passengers whom it seated in
+// a lower cabin, in cents.
+func (s *Sim) downgradeCost(moves []host.CabinMove) int64 {
+	var cents int64
+	for _, m := range moves {
+		cents += s.owedDowngrade(m)
+	}
+	return cents
+}
+
+// owedDowngrade is what a carrier owes one passenger whom it seated in a
+// lower cabin than the one booked (rights.Downgrade). The fare is that
+// of the booked class in the leg's market, and the fare of the lower
+// cabin is its lowest fare there. A passenger who was moved up is owed
+// nothing.
+func (s *Sim) owedDowngrade(m host.CabinMove) int64 {
+	if !m.Down() || s.tariff == nil {
+		return 0
+	}
+	f := m.Flight
+	var paid, lower int64
+	for _, x := range s.tariff.Filed(f.Carrier, f.From, f.To) {
+		if len(x.Rule.Sale.Accounts) > 0 {
+			continue
+		}
+		if x.Class == m.Class && x.OneWay.Amount > paid {
+			paid = x.OneWay.Amount
+		}
+		if cabins.Of(x.Class) == m.To && x.OneWay.Amount > 0 && (lower == 0 || x.OneWay.Amount < lower) {
+			lower = x.OneWay.Amount
+		}
+	}
+	from, to := s.airports[f.From], s.airports[f.To]
+	reg := rights.Of(from.Country, to.Country, s.carriers[f.Carrier].Country)
+	return rights.Downgrade(reg, f.KM, rights.Intra(reg, from.Country, to.Country), paid, lower)
 }
 
 // deniedCost is what a carrier pays the passengers it denied boarding,

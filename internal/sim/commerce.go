@@ -13,6 +13,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/airport"
 	"github.com/adamf/wholesky/internal/brand"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/distribution"
 	"github.com/adamf/wholesky/internal/equipment"
@@ -23,6 +24,7 @@ import (
 	"github.com/adamf/wholesky/internal/partners"
 	"github.com/adamf/wholesky/internal/pricing"
 	"github.com/adamf/wholesky/internal/revenue"
+	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -456,14 +458,10 @@ func (s *Sim) shop(rng *rand.Rand, g *GDSNode, t market.Traveller, ag distributi
 		}
 		seller := codes[0][0]
 		pol := s.policyOf(seller)
-		// Where an aircraft on the way has no front cabin the traveller
-		// sits behind.
+		// The traveller chooses a cabin for the path, among the cabins
+		// that the aircraft of each flight has.
 		want := t
-		for _, f := range p {
-			if _, ok := host.Cabins(f, s.capacity)[t.Cabin]; t.Cabin != "" && !ok {
-				want.Cabin = ""
-			}
-		}
+		want.Cabin = s.cabinFor(t, seller, p)
 		var back path
 		if t.RoundTrip {
 			back = s.returnOf(p)
@@ -645,6 +643,51 @@ func (s *Sim) shop(rng *rand.Rand, g *GDSNode, t market.Traveller, ag distributi
 		}
 	}
 	return out
+}
+
+// cabinFor is the cabin that a traveller shops in for a path: the cabin
+// whose lowest fare less its worth to the traveller is least
+// (market.Traveller.Pick). A cabin is a choice when the aircraft of each
+// flight of the path has it. The fares are the seller's as filed for the
+// 2 airports of the path, at the traveller's days before departure. The
+// advance sales compare each fare on sale in each cabin (internal/fill).
+// A seller of the day shows 1 cabin at a time, so the traveller of the
+// day picks the cabin first.
+func (s *Sim) cabinFor(t market.Traveller, seller string, p path) string {
+	have := map[string]bool{}
+	for i, f := range p {
+		on := host.Cabins(f, s.capacity)
+		for _, c := range cabins.Order() {
+			_, ok := on[c]
+			have[c] = ok && (i == 0 || have[c])
+		}
+	}
+	lowest := map[string]int64{}
+	for _, x := range tariff.Filed(s.tariff, seller, p[0].From, p[len(p)-1].To) {
+		c := cabins.Of(x.Class)
+		if !have[c] || x.Rule.AdvancePurchaseDays > t.Lead || len(x.Rule.Sale.Accounts) > 0 {
+			continue
+		}
+		if a := x.OneWay.Amount; a > 0 && (lowest[c] == 0 || a < lowest[c]) {
+			lowest[c] = a
+		}
+	}
+	var offers []market.CabinOffer
+	for _, c := range cabins.Order() {
+		if lowest[c] == 0 {
+			continue
+		}
+		o := market.CabinOffer{Cabin: c, Price: lowest[c]}
+		for _, f := range p {
+			minutes := f.BlockMin
+			if minutes <= 0 {
+				minutes = f.ArrMin - f.DepMin
+			}
+			o.Worth += t.Worth(c, minutes, cabins.Room(f.Equipment, c))
+		}
+		offers = append(offers, o)
+	}
+	return t.Pick(offers)
 }
 
 // cabinClassOf is a booking class of a traveller's cabin: "" is the main

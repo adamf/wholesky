@@ -48,7 +48,7 @@ func TestADeparturesStateIsItsOwn(t *testing.T) {
 		}
 		if f.Number == "" {
 			f = g
-		} else if h.Number == "" && g.Number != f.Number && host.SmallerType(g.Equipment) != "" {
+		} else if h.Number == "" && g.Number != f.Number && host.SmallerType(g.Carrier, g.Equipment) != "" {
 			h = g // a smaller aircraft exists for it
 		}
 	}

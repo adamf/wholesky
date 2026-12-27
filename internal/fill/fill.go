@@ -49,6 +49,7 @@ import (
 	"github.com/adamf/jetway/pkg/pnr"
 
 	"github.com/adamf/wholesky/internal/brand"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/loyalty"
 	"github.com/adamf/wholesky/internal/market"
@@ -169,6 +170,17 @@ type Options struct {
 	// back for higher fares, the bookings taken over the seats, and the
 	// lowest class on sale. It needs RM.
 	Strategy func(f world.Flight) rm.Strategy
+	// CabinStrategy, when set, is the strategy for 1 cabin of a flight
+	// (rm.Plan.ForCabin). Nil sells each cabin under Strategy.
+	CabinStrategy func(f world.Flight, cabin string) rm.Strategy
+	// Oversold reports what a carrier's airport does with a passenger
+	// whose cabin has no seat: whether it seats the passenger in a cabin
+	// in front, and in a cabin behind when none in front has a seat
+	// (rm.Plan.OversoldMoves). Nil does both.
+	Oversold func(carrier string) (up, down bool)
+	// Upgrades is a carrier's offer of a seat in the next cabin in front
+	// for a price (rm.Upgrades). Nil makes no offer. It needs RM.
+	Upgrades func(carrier string) rm.Upgrades
 	// Rules, when set, is the rules of a carrier's analyst's own plan
 	// for a flight (rm.Selling): the bookings each class may hold, the
 	// bookings the cabin may take, the lowest class sold, the price of a
@@ -315,6 +327,74 @@ const pool = 1.0 / 0.662
 // in the pool put 71 passengers in seats.
 const BrandedPool = 1.0 / 0.71
 
+// CabinSales is what 1 cabin of a flight did, or 1 cabin of each flight
+// of a day.
+type CabinSales struct {
+	// Seats is the cabin's seats and Limit the bookings it may hold.
+	Seats, Limit int
+	// Booked is the passengers booked in the cabin at departure. Those
+	// who bought a seat in it as an upgrade are in it. Fares is what the
+	// passengers who sit in the cabin paid for the leg in fares, in
+	// cents. The fare of a passenger with an upgrade is in the fares of
+	// the cabin that the passenger booked first.
+	Booked int
+	Fares  int64
+	// NoShows is the booked passengers who do not come.
+	NoShows int
+	// Up is the passengers of the cabin whom the airport seats in a
+	// cabin in front because this cabin has no seat. Down is those whom
+	// it seats in a cabin behind, and Denied those with no seat.
+	Up, Down, Denied int
+	// Upgrades is the passengers who bought a seat in this cabin before
+	// the day, with a booking in the cabin behind. UpgradeCents is what
+	// they paid for the seats. It is revenue of the extras.
+	Upgrades     int
+	UpgradeCents int64
+}
+
+// Plus is the sum of 2 counts of a cabin.
+func (c CabinSales) Plus(o CabinSales) CabinSales { return c.plus(o) }
+
+// Over is the count of n days as the mean of a day.
+func (c CabinSales) Over(n int) CabinSales {
+	if n <= 1 {
+		return c
+	}
+	return CabinSales{Seats: c.Seats / n, Limit: c.Limit / n, Booked: c.Booked / n, Fares: c.Fares / int64(n), NoShows: c.NoShows / n,
+		Up: c.Up / n, Down: c.Down / n, Denied: c.Denied / n, Upgrades: c.Upgrades / n, UpgradeCents: c.UpgradeCents / int64(n)}
+}
+
+func (c CabinSales) plus(o CabinSales) CabinSales {
+	c.Seats, c.Limit, c.Booked, c.Fares, c.NoShows = c.Seats+o.Seats, c.Limit+o.Limit, c.Booked+o.Booked, c.Fares+o.Fares, c.NoShows+o.NoShows
+	c.Up, c.Down, c.Denied = c.Up+o.Up, c.Down+o.Down, c.Denied+o.Denied
+	c.Upgrades, c.UpgradeCents = c.Upgrades+o.Upgrades, c.UpgradeCents+o.UpgradeCents
+	return c
+}
+
+// overflowDays is the days before departure from which a main cabin
+// sells on the empty seats in front (rm.Strategy.Overflow). A paper of
+// Escovar-Alvarez and Belobaba (2022) says that a carrier does this in
+// the last part of the booking window alone. The 7 days are the world's
+// own.
+const overflowDays = 7
+
+// upCand is a party that takes the carrier's offer of a seat in the next
+// cabin in front when the carrier has a seat to offer.
+type upCand struct {
+	// rec is the party's record, which is written when the offer is
+	// made. It is nil on a dry day.
+	rec *pnr.PNR
+	// from is the cabin that the party booked and to the cabin in front.
+	from, to string
+	party    int
+	// cents is the price of 1 seat.
+	cents int64
+	// away says that the party does not come for the flight.
+	away bool
+	// frame and nest are where the cabin's limits count the booking.
+	frame, nest int
+}
+
 // Result is what one flight's booking window did.
 type Result struct {
 	// Seats is the aircraft's seats and Limit the bookings its cabins
@@ -348,6 +428,8 @@ type Result struct {
 	// MainSeats is the seats of the main cabin, and MainBooked the
 	// passengers booked in it at departure.
 	MainSeats, MainBooked int
+	// Cabins is what each cabin of the flight did.
+	Cabins map[string]CabinSales
 	// Groups is what the groups on the flight did. Their passengers are
 	// in Booked and their fares in Fares.
 	Groups GroupSales
@@ -388,6 +470,17 @@ type Plan struct {
 	// that had reached its limit. Over is the bookings the cabins were
 	// authorised above their seats.
 	NoShows, Boarded, Denied, Spoiled, Over int
+	// Cabins is what each cabin did, on the flights that the market's
+	// travellers were sold. Up is the passengers whom the airport seats
+	// in a cabin in front because their own has no seat, and Down those
+	// whom it seats in a cabin behind.
+	Cabins   map[string]CabinSales
+	Up, Down int
+	// Upgrades is the passengers who bought a seat in the next cabin in
+	// front before the day, and UpgradeCents what they paid. That amount
+	// is in Extras.
+	Upgrades     int
+	UpgradeCents int64
 	// Extras is what the passengers who come buy beside the seat, in
 	// cents, and ExtrasBy the same by service (internal/extras). Bags is
 	// the bags they check and PaidBags those of them that pay a fee.
@@ -582,6 +675,16 @@ func Day(ctx context.Context, m *world.Manifest, opts Options, sink Sink) (Plan,
 		plan.Denied += p.Denied
 		plan.Spoiled += p.Spoiled
 		plan.Over += p.Over
+		plan.Up += p.Up
+		plan.Down += p.Down
+		plan.Upgrades += p.Upgrades
+		plan.UpgradeCents += p.UpgradeCents
+		for comp, c := range p.Cabins {
+			if plan.Cabins == nil {
+				plan.Cabins = map[string]CabinSales{}
+			}
+			plan.Cabins[comp] = plan.Cabins[comp].plus(c)
+		}
 		plan.Extras += p.Extras
 		plan.Bags += p.Bags
 		plan.PaidBags += p.PaidBags
@@ -867,12 +970,47 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		}
 		return opts.Strategy(flights[i])
 	}
+	strategyFor := func(i int, comp string) rm.Strategy {
+		if opts.CabinStrategy != nil {
+			return opts.CabinStrategy(flights[i], comp)
+		}
+		return strategyOf(i)
+	}
 	rulesOf := func(i int) *rm.Selling {
 		if opts.Rules == nil {
 			return nil
 		}
 		return opts.Rules(flights[i])
 	}
+	// The fares of each cabin of each flight, in cents: what the
+	// passengers who sit in the cabin paid for the leg.
+	cabFares := make([]map[string]float64, len(flights))
+	addFare := func(i int, comp string, cents float64) {
+		if cabFares[i] == nil {
+			cabFares[i] = map[string]float64{}
+		}
+		cabFares[i][comp] += cents
+	}
+	// The carrier's offer of a seat in front, and the parties of each
+	// flight that take it when the carrier has a seat to offer.
+	var offering rm.Upgrades
+	if opts.Upgrades != nil && opts.RM != nil {
+		offering = opts.Upgrades(code)
+	}
+	cands := make([][]*upCand, len(flights))
+	offerMade := make([]bool, len(flights))
+	upSold := make([]map[string]CabinSales, len(flights))
+	// waiting is the party whose record waits for the offer: emit gives the
+	// record to it and does not write it.
+	var waiting *upCand
+	// soldAway says that the last traveller who bought does not come for
+	// the flight, and soldFrame and soldNest where the cabin's limits
+	// count the booking on the first leg.
+	var soldAway bool
+	var soldFrame, soldNest int
+	// soldAmount is what the last traveller who bought paid for 1 seat,
+	// in cents.
+	var soldAmount int64
 	// still says that the day leaves the carrier's records as they are:
 	// a trial's day that the carrier does not learn from.
 	still := opts.Trial && !opts.Learn
@@ -884,23 +1022,23 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			reading = &m
 		}
 	}
-	cabins := make([]map[string]int, len(flights))
+	seatsBy := make([]map[string]int, len(flights))
 	cabinsOf := func(i int) map[string]int {
-		if cabins[i] != nil {
-			return cabins[i]
+		if seatsBy[i] != nil {
+			return seatsBy[i]
 		}
-		cabins[i] = map[string]int{"Y": flights[i].Seats}
+		seatsBy[i] = map[string]int{"Y": flights[i].Seats}
 		if opts.Cabins != nil {
 			if c := opts.Cabins(flights[i]); len(c) > 0 {
-				cabins[i] = c
+				seatsBy[i] = c
 			}
 		}
-		return cabins[i]
+		return seatsBy[i]
 	}
 	fits := func(idx []int, class string, size int) bool {
 		for _, i := range idx {
 			cab := cabinsOf(i)
-			if comp := inventory.CompartmentFor(class, cab); sold[i][comp]+size > cab[comp] {
+			if comp := cabins.For(class, cab); sold[i][comp]+size > cab[comp] {
 				return false
 			}
 		}
@@ -932,7 +1070,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 		}
 		for _, i := range idx {
-			sold[i][inventory.CompartmentFor(class, cabinsOf(i))] += size
+			sold[i][cabins.For(class, cabinsOf(i))] += size
 		}
 		return class
 	}
@@ -1072,10 +1210,10 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			return c
 		}
 		f := flights[i]
-		c := &cabinRM{seats: cabinsOf(i)[comp], at: map[string]int{}, st: strategyOf(i), rules: rulesOf(i)}
+		c := &cabinRM{seats: cabinsOf(i)[comp], at: map[string]int{}, st: strategyFor(i, comp), rules: rulesOf(i)}
 		c.limit = c.seats
 		for _, cl := range tariff.Ladder() {
-			if cabinClass(market.CabinOf(cl)) == comp {
+			if cabins.Of(cl) == comp {
 				c.at[cl] = len(c.classes)
 				c.classes = append(c.classes, cl)
 			}
@@ -1101,22 +1239,24 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		for g := range c.nest {
 			c.nest[g] = make([]int, len(c.classes))
 		}
-		// The main cabin may hold more bookings than seats, once the
-		// flight has its record. Carriers do not overbook the cabins in
-		// front. A day sold a second time keeps the limit it had. The
-		// analyst's strategy leans on the limit the record sets, and can
-		// stop a carrier overbooking or start it.
-		if comp == "Y" && c.learned && (overbooks || c.st.Overbook != nil) && opts.RM != nil {
+		// A cabin may hold more bookings than seats, once the flight has
+		// its record. A carrier that overbooks does so in the main cabin.
+		// A cabin in front is overbooked only when the analyst's strategy
+		// for that cabin says so. A day sold a second time keeps the
+		// limit it had. The analyst's strategy leans on the limit the
+		// record sets, and can stop a carrier overbooking or start it.
+		own := overbooks && comp == cabins.Main
+		if c.learned && (own || c.st.Overbook != nil) && opts.RM != nil {
 			switch {
 			case opts.Remembered && !still:
 				c.limit = c.cab.Limit(c.seats)
-			case c.st.Overbooks(overbooks):
+			case c.st.Overbooks(own):
 				c.limit = c.st.Limit(c.seats, c.cab.Optimal(c.seats, 0, opts.DeniedCost, 1))
 			}
 		}
 		// A rule may set the bookings the main cabin may take, frame by
 		// frame. The limit kept for the day is the last frame's.
-		if comp == "Y" {
+		if comp == cabins.Main || c.limit > c.seats {
 			// A carrier that overbooks counts the bookings that will be
 			// cancelled as well as the passengers who will not come: in a
 			// time frame the cabin may hold the limit at departure over
@@ -1127,15 +1267,39 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			for g := range profile {
 				profile[g] = c.limit
 			}
-			if c.learned && c.st.Overbooks(overbooks) {
+			if c.learned && c.st.Overbooks(own) {
 				at := rm.Frames
 				if opts.Remembered && !still {
 					at = rm.Frames - 1
 				}
 				profile = c.cab.Profile(c.seats, c.limit, at)
 			}
+			// A main cabin may sell on the seats that the record expects
+			// empty in the cabins in front, in the last days of the
+			// window, where the analyst's strategy says so. A day sold a
+			// second time has those seats in the limit that it kept.
+			extra := 0
+			if comp == cabins.Main && c.learned && c.st.Overflow != nil && !(opts.Remembered && !still) {
+				empty := 0.0
+				for front, seats := range cabinsOf(i) {
+					if !cabins.Higher(front, comp) {
+						continue
+					}
+					if rec := opts.RM.Peek(rm.Key(code, f.Number, f.From, front)); rec != nil && rec.Learned() {
+						empty += math.Max(float64(seats)-rec.Booked(), 0)
+					}
+				}
+				extra = c.st.Overflows(empty)
+			}
 			for g := 0; g < rm.Frames; g++ {
-				c.limits[g] = c.rules.At(g).CabinLimit(c.seats, profile[g])
+				n := profile[g]
+				if rm.FrameFrom(g) <= overflowDays {
+					n += extra
+				}
+				if comp == cabins.Main {
+					n = c.rules.At(g).CabinLimit(c.seats, n)
+				}
+				c.limits[g] = n
 				c.most = max(c.most, c.limits[g])
 			}
 			if !opts.Remembered && !still && c.learned {
@@ -1436,14 +1600,14 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// network control, with nest as through gives it.
 	sells := func(idx []int, trip *tripRM, class string, amount float64, frame, party int) (nest [2]int, nested, ok bool) {
 		if len(idx) == 2 && prices != nil {
-			if inventory.CompartmentFor(class, cabinsOf(idx[0])) == "Y" && inventory.CompartmentFor(class, cabinsOf(idx[1])) == "Y" {
+			if cabins.For(class, cabinsOf(idx[0])) == "Y" && cabins.For(class, cabinsOf(idx[1])) == "Y" {
 				nest, ok = through(idx, trip, class, amount, frame, party)
 				return nest, true, ok
 			}
 		}
 		var price float64
 		for _, i := range idx {
-			comp := inventory.CompartmentFor(class, cabinsOf(i))
+			comp := cabins.For(class, cabinsOf(i))
 			if !isOpen(i, comp, class, frame, party) {
 				return nest, false, false
 			}
@@ -1464,30 +1628,56 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		}
 		return rungs(flights[idx[0]].From, flights[idx[0]].To)
 	}
-	// seated is a traveller as the legs seat them: where an aircraft has
-	// no front cabin the traveller sits behind.
-	seated := func(idx []int, t market.Traveller) market.Traveller {
+	// offered reports whether a class is shown for the legs. A class of
+	// the main cabin is. A class of a cabin in front is shown when the
+	// aircraft of each leg has that cabin.
+	offered := func(idx []int, class string) bool {
+		cab := cabins.Of(class)
+		if cab == cabins.Main {
+			return true
+		}
 		for _, i := range idx {
-			if _, ok := cabinsOf(i)[t.Cabin]; t.Cabin != "" && !ok {
-				t.Cabin = ""
+			if _, ok := cabinsOf(i)[cab]; !ok {
+				return false
 			}
 		}
-		return t
+		return true
 	}
-	// ruled reports whether the rules of a fare sell it to a traveller:
-	// the cabin, the advance purchase, the channel and the account.
-	ruled := func(r rung, want market.Traveller) bool {
-		return want.Sells(r.class) && r.ap <= want.Lead && has(r.channels, want.Channel) &&
+	// worth is what the cabin of a class is worth to a traveller over
+	// the main cabin on the legs, in cents: the traveller's own value of
+	// the room of its seats for the hours of each flight
+	// (market.Traveller.Worth).
+	worth := func(idx []int, t market.Traveller, class string) int64 {
+		cab := cabins.Of(class)
+		if cab == cabins.Main {
+			return 0
+		}
+		var w int64
+		for _, i := range idx {
+			f := flights[i]
+			minutes := f.BlockMin
+			if minutes <= 0 {
+				minutes = f.ArrMin - f.DepMin
+			}
+			w += t.Worth(cab, minutes, cabins.Room(f.Equipment, cab))
+		}
+		return w
+	}
+	// ruled reports whether the rules of a fare sell it to a traveller
+	// for the legs: the cabin, the advance purchase, the channel and the
+	// account.
+	ruled := func(idx []int, r rung, want market.Traveller) bool {
+		return offered(idx, r.class) && r.ap <= want.Lead && has(r.channels, want.Channel) &&
 			(len(r.accts) == 0 || (want.Account != "" && has(r.accts, want.Account)))
 	}
 	// pays reports whether some fare for the legs that the rules sell a
 	// traveller costs no more than the traveller will pay. A member holds
 	// the fare less what its miles are worth against that.
 	pays := func(idx []int, t market.Traveller, need uint64) bool {
-		want := seated(idx, t)
+		want := t
 		reward := rewardOf(t, need)
 		for _, r := range faresFor(idx) {
-			if ruled(r, want) && r.amount-reward(r.amount, 1) <= t.Most {
+			if ruled(idx, r, want) && r.amount-reward(r.amount, 1) <= t.Most {
 				return true
 			}
 		}
@@ -1503,37 +1693,40 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// and cancels the booking before the day.
 	choose := func(idx []int, t market.Traveller, need uint64, looked []bool) (class string, spill, gone bool) {
 		shown := faresFor(idx)
-		want := seated(idx, t)
+		want := t
 		frame := rm.FrameOf(t.Lead)
 		// What the traveller needs of a brand: a seat chosen in advance.
 		wantsSeat := branded && menu.WantsSeat(need)
 		// What the miles of each fare are worth to the traveller.
 		reward := rewardOf(t, need)
-		var state [2]string
-		main := true // the traveller sits in the main cabin on every leg
+		// The traveller looks at each cabin of each leg. state is the
+		// lowest class on sale in each, and the record of each cabin has
+		// the look.
+		var state [2]map[string]string
 		if opts.RM != nil {
 			for li, i := range idx {
-				comp := inventory.CompartmentFor(cabinClass(want.Cabin), cabinsOf(i))
-				main = main && comp == "Y"
-				c := rmOf(i, comp)
-				state[li] = lowest(i, c, comp, frame, t.Party)
-				if !looked[li] {
-					c.log.Expose(frame, state[li], 1)
-					looked[li] = true
+				state[li] = map[string]string{}
+				for _, comp := range cabins.Order() {
+					if _, ok := cabinsOf(i)[comp]; !ok {
+						continue
+					}
+					c := rmOf(i, comp)
+					state[li][comp] = lowest(i, c, comp, frame, t.Party)
+					if !looked[li] {
+						c.log.Expose(frame, state[li][comp], 1)
+					}
 				}
+				looked[li] = true
 			}
 		}
-		// The whole trip's record: the lowest class on sale for the trip,
-		// and this traveller's look at it. For a trip over 1 leg that
-		// class is the leg's.
-		var trip *tripRM
+		// The whole trip's record is of the main cabin: the lowest class
+		// on sale for the trip, and this traveller's look at it. For a
+		// trip over 1 leg that class is the leg's.
+		trip := tripOf(idx)
 		tripState := ""
-		if main {
-			trip = tripOf(idx)
-		}
 		if trip != nil && trip.log != nil {
 			if len(idx) == 1 {
-				tripState = state[0]
+				tripState = state[0][cabins.Main]
 			} else {
 				for k := len(trip.classes) - 1; k >= 0; k-- {
 					if trip.ap[k] < 0 || trip.ap[k] > rm.FrameFrom(frame) {
@@ -1558,9 +1751,12 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		var brands []*brand.Brand
 		var terms []tariff.Terms
 		for _, r := range shown {
-			if !ruled(r, want) {
+			if !ruled(idx, r, want) {
 				continue
 			}
+			// What the seats of the class's cabin are worth to the
+			// traveller over the main cabin.
+			comfort := worth(idx, t, r.class)
 			// A class is on sale or not for each of its brands together:
 			// the brands of a class share its seats.
 			nest, nested, ok := sells(idx, trip, r.class, float64(r.amount), frame, t.Party)
@@ -1573,7 +1769,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 			list := ladder.For(r.class)
 			if len(list) == 0 {
-				offers = append(offers, market.Offer{Price: r.amount, Refundable: r.refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred, Reward: reward(r.amount, 1)})
+				offers = append(offers, market.Offer{Price: r.amount, Refundable: r.refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred, Reward: reward(r.amount, 1), Comfort: comfort})
 				classes, amounts, nests = append(classes, r.class), append(amounts, r.amount), append(nests, nest)
 				brands, terms = append(brands, nil), append(terms, tariff.TermsOf(r.class))
 				continue
@@ -1588,7 +1784,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 					amount += b.StepCents(low)
 				}
 				as := tariff.Terms{Refundable: r.refundable, NoChanges: tariff.TermsOf(r.class).NoChanges}.Under(*b)
-				o := market.Offer{Price: amount, Refundable: as.Refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred, Reward: reward(amount, b.Earns())}
+				o := market.Offer{Price: amount, Refundable: as.Refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred, Reward: reward(amount, b.Earns()), Comfort: comfort}
 				switch b.Changes {
 				case brand.ChangesFree:
 					o.ChangeFee = false
@@ -1632,11 +1828,12 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			plan.Refunded += amounts[pick]*int64(t.Party) - kept
 			plan.Fares += kept
 			for li, i := range idx {
-				comp := inventory.CompartmentFor(classes[pick], cabinsOf(i))
+				comp := cabins.For(classes[pick], cabinsOf(i))
 				dropped[i] += t.Party
 				// A fare over two legs is each leg's by its distance.
 				share := float64(kept) * float64(max(flights[i].KM, 1)) / float64(km)
 				keptBy[i] += share
+				addFare(i, comp, share)
 				if legFares != nil {
 					legFares[i] += share
 				}
@@ -1664,7 +1861,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 			return classes[pick], false, true
 		}
-		if trip != nil && trip.log != nil {
+		if trip != nil && trip.log != nil && cabins.Of(classes[pick]) == cabins.Main {
 			trip.sell(frame, tripState, classes[pick], t.Party, float64(amounts[pick])*float64(t.Party))
 		}
 		plan.Sold += t.Party * len(idx)
@@ -1695,7 +1892,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		// fare they bought says how likely they are to.
 		stays := stays() < tariff.NoShowOn(terms[pick])
 		for li, i := range idx {
-			comp := inventory.CompartmentFor(classes[pick], cabinsOf(i))
+			comp := cabins.For(classes[pick], cabinsOf(i))
 			sold[i][comp] += t.Party
 			if stays {
 				away[i][comp] += t.Party
@@ -1734,6 +1931,10 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 			// A fare over two legs is each leg's by its distance.
 			paid := float64(amounts[pick]) * float64(t.Party) * float64(max(flights[i].KM, 1)) / float64(km)
+			addFare(i, comp, paid)
+			if li == 0 {
+				soldAway, soldFrame, soldNest, soldAmount = stays, frame, nests[pick][li], amounts[pick]
+			}
 			if legFares != nil {
 				legFares[i] += paid
 				if legClasses[i] == nil {
@@ -1751,7 +1952,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				// The leg's record has the sale at the leg's share of the
 				// fare. Under network control the party is counted with
 				// the class that its worth on the leg covers.
-				c.sell(frame, state[li], classes[pick], t.Party, paid, nests[pick][li])
+				c.sell(frame, state[li][comp], classes[pick], t.Party, paid, nests[pick][li])
 			}
 		}
 		return classes[pick], false, false
@@ -1875,6 +2076,11 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				marketedOut[m.Marketing] = nil
 			}
 		}
+		if waiting != nil {
+			// The record waits for the carrier's offer of a seat in front.
+			waiting.rec, waiting = rec, nil
+			return nil
+		}
 		batch = append(batch, rec)
 		if len(batch) >= opts.Batch {
 			return flush()
@@ -1926,12 +2132,9 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			return false
 		}
 		if opts.RM != nil {
-			cabin := t.Cabin
-			if _, ok := cabinsOf(i)[cabin]; !ok {
-				cabin = ""
+			for comp := range cabinsOf(i) {
+				rmOf(i, comp).log.Expose(rm.FrameOf(t.Lead), "", 1)
 			}
-			comp := inventory.CompartmentFor(cabinClass(cabin), cabinsOf(i))
-			rmOf(i, comp).log.Expose(rm.FrameOf(t.Lead), "", 1)
 		}
 		return true
 	}
@@ -2033,6 +2236,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			plan.Kept += fee
 			plan.Classes[class] += final
 			keptBy[i] += float64(fee)
+			addFare(i, cabins.Main, float64(paid+fee))
 			if legFares != nil {
 				legFares[i] += float64(paid + fee)
 				if legClasses[i] == nil {
@@ -2072,9 +2276,6 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// fare. A member who finds no award seat shops as any traveller does.
 	award := func(i int, t market.Traveller, need uint64) (bool, error) {
 		if !loyalty.IsMember(need, t.Kind == market.Business) || !loyalty.WantsAward(need) {
-			return false, nil
-		}
-		if inventory.CompartmentFor(cabinClass(t.Cabin), cabinsOf(i)) != "Y" {
 			return false, nil
 		}
 		frame := rm.FrameOf(t.Lead)
@@ -2128,6 +2329,143 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		}
 		return true, nil
 	}
+	// lowOf is the lowest fare that a cabin of a flight files, in cents,
+	// or 0 for a cabin with no fare.
+	lowOf := func(i int, comp string) int64 {
+		c := rmOf(i, comp)
+		if c == nil {
+			return 0
+		}
+		low := 0.0
+		for k := range c.classes {
+			if c.ap[k] >= 0 && c.fare[k] > 0 && (low == 0 || c.fare[k] < low) {
+				low = c.fare[k]
+			}
+		}
+		return int64(low)
+	}
+	// wantsUp is the party as one that takes the carrier's offer of a
+	// seat in the next cabin in front, or nil. The party booked 1 flight
+	// before the day of the offer, in a brand that earns miles or in no
+	// brand. The seat is worth more to the traveller than its price: the
+	// worth of the cabin in front less the worth of the cabin booked
+	// (market.Traveller.Worth). The fare and the price together are no
+	// more than the traveller will pay.
+	wantsUp := func(i int, class string, t market.Traveller) *upCand {
+		if offering.Price <= 0 || offerMade[i] || t.Lead < offering.Days || flights[i].Marketing != "" {
+			return nil
+		}
+		if soldBrand != nil && soldBrand.Earns() == 0 {
+			return nil
+		}
+		from := cabins.For(class, cabinsOf(i))
+		to := rm.NextCabin(from, cabinsOf(i))
+		if to == "" {
+			return nil
+		}
+		cents := rm.UpgradeCents(offering.Price, lowOf(i, from), lowOf(i, to))
+		f := flights[i]
+		minutes := f.BlockMin
+		if minutes <= 0 {
+			minutes = f.ArrMin - f.DepMin
+		}
+		gain := t.Worth(to, minutes, cabins.Room(f.Equipment, to)) - t.Worth(from, minutes, cabins.Room(f.Equipment, from))
+		if cents <= 0 || gain < cents || soldAmount+cents > t.Most {
+			return nil
+		}
+		nest := soldNest
+		if c := rmOf(i, from); nest < 0 && c != nil {
+			nest = c.at[class]
+		}
+		return &upCand{from: from, to: to, party: t.Party, cents: cents, away: soldAway, frame: soldFrame, nest: nest}
+	}
+	// push writes a record that waited for the offer.
+	push := func(rec *pnr.PNR) error {
+		batch = append(batch, rec)
+		if len(batch) >= opts.Batch {
+			return flush()
+		}
+		return nil
+	}
+	// offer makes the carrier's offer on a flight, 1 time: on the day of
+	// the offer, or when the flight's window closes. The cabins are
+	// served from the front, so that a seat that a passenger leaves for
+	// the cabin in front is offered to the cabin behind. A cabin has
+	// seats to offer when it has more seats than its bookings, the
+	// bookings that its record still expects, and the seats that the
+	// policy keeps. A cabin with no record of its own offers none. The
+	// parties are served in the order of their bookings. A party that
+	// has the seat leaves its seat in the cabin behind on sale. The
+	// price is revenue of the extras.
+	offer := func(i int) error {
+		if offerMade[i] {
+			return nil
+		}
+		offerMade[i] = true
+		list := cands[i]
+		cands[i] = nil
+		g := rm.FrameOf(offering.Days)
+		for _, to := range cabins.Order() {
+			seats, has := cabinsOf(i)[to]
+			if !has || len(list) == 0 {
+				continue
+			}
+			cu := rmOf(i, to)
+			if cu == nil || !cu.learned || len(cu.classes) == 0 {
+				continue
+			}
+			need := 0.0
+			for _, d := range cu.cab.ToComeUnder(cu.influence, g, 1, func(class string) float64 { return cu.fare[cu.at[class]] / cu.top }) {
+				need += d.Mean
+			}
+			free := seats - sold[i][to] - offering.Keep - int(math.Ceil(need))
+			for _, c := range list {
+				if c.to != to || c.party > free {
+					continue
+				}
+				free -= c.party
+				sold[i][c.from] -= c.party
+				sold[i][to] += c.party
+				if c.away {
+					away[i][c.from] -= c.party
+					away[i][to] += c.party
+				}
+				if cl := rmOf(i, c.from); cl != nil && c.nest >= 0 {
+					cl.free(c.frame, c.nest, c.party)
+				}
+				low := cu.classes[len(cu.classes)-1]
+				cu.hold(g, low, c.party, -1)
+				paid := c.cents * int64(c.party)
+				if upSold[i] == nil {
+					upSold[i] = map[string]CabinSales{}
+				}
+				s := upSold[i][to]
+				s.Upgrades, s.UpgradeCents = s.Upgrades+c.party, s.UpgradeCents+paid
+				upSold[i][to] = s
+				plan.Upgrades += c.party
+				plan.UpgradeCents += paid
+				plan.Extras += paid
+				plan.ExtrasBy[extras.Upgrade] += paid
+				if c.rec != nil {
+					// The booking is now of the cabin in front: the
+					// segment has the lowest class of that cabin, and the
+					// fare of the record is the fare that was bought.
+					for k := range c.rec.Segments {
+						c.rec.Segments[k].Class = low
+					}
+				}
+				c.to = ""
+			}
+		}
+		for _, c := range list {
+			if c.rec != nil {
+				if err := push(c.rec); err != nil {
+					return err
+				}
+			}
+		}
+		return nil
+	}
 	for i, f := range flights {
 		if opts.Tariff != nil {
 			// The market: the pool buys in booking order until the flight
@@ -2137,6 +2475,13 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 			for _, who := range travellers(f, target[i]-spoken(i)) {
 				t := who.t
+				// The day of the carrier's offer of a seat in front has
+				// come when a traveller books after it.
+				if offering.Price > 0 && !offerMade[i] && t.Lead < offering.Days {
+					if err := offer(i); err != nil {
+						return plan, err
+					}
+				}
 				// The seats of the bookings that were cancelled before
 				// this traveller's day are on sale again.
 				release(i, t.Lead)
@@ -2230,14 +2575,29 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				if len(idx) > 1 {
 					plan.Connecting++
 				}
+				// A party that will take the carrier's offer of a seat in
+				// front waits for it.
+				var cand *upCand
+				if len(idx) == 1 && idx[0] == i {
+					if cand = wantsUp(i, class, t); cand != nil {
+						cands[i] = append(cands[i], cand)
+					}
+				}
 				if opts.Dry {
 					plan.Records++
 					plan.Passengers += t.Party
 					continue
 				}
+				waiting = cand
 				if err := emit(legs, t.Party, class, &t); err != nil {
 					return plan, err
 				}
+				waiting = nil
+			}
+			// The carrier makes its offer of a seat in front, if the day
+			// of the offer did not come in the window.
+			if err := offer(i); err != nil {
+				return plan, err
 			}
 			// The flight leaves: every booking that is cancelled has been.
 			release(i, 0)
@@ -2291,20 +2651,47 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	if opts.Tariff != nil {
 		for i := range flights {
 			cab := cabinsOf(i)
-			short, empty, spoiled := 0, 0, 0
+			spoiled := 0
 			var r Result
+			r.Cabins = map[string]CabinSales{}
+			shortBy, freeBy := map[string]int{}, map[string]int{}
 			for comp, seats := range cab {
 				d := inventory.Departure{Capacity: seats, Authorized: room(i, comp, rm.Frames-1), Booked: sold[i][comp], NoShows: away[i][comp]}
 				plan.NoShows += d.Booked - d.ShowUps()
 				plan.Boarded += d.Boarded()
-				short += d.Denied()
-				empty += seats - d.Boarded()
+				shortBy[comp], freeBy[comp] = d.Denied(), seats-d.Boarded()
 				spoiled += d.Spoiled()
 				r.Seats, r.Limit, r.Booked = r.Seats+seats, r.Limit+d.Authorized, r.Booked+d.Booked
 				r.NoShows, r.Boarded = r.NoShows+d.Booked-d.ShowUps(), r.Boarded+d.Boarded()
 				if comp == "Y" {
 					r.MainSeats, r.MainBooked = seats, d.Booked
 				}
+				s := upSold[i][comp]
+				s.Seats, s.Limit, s.Booked, s.NoShows = seats, max(d.Authorized, seats), d.Booked, d.Booked-d.ShowUps()
+				s.Fares = int64(math.Round(cabFares[i][comp]))
+				r.Cabins[comp] = s
+			}
+			// The passengers whom their own cabins cannot seat: in a
+			// cabin in front first, and behind only when none in front
+			// has a seat, as the carrier's policy says.
+			moveUp, moveDown := true, true
+			if opts.Oversold != nil {
+				moveUp, moveDown = opts.Oversold(code)
+			}
+			ups, downs, lost := cabins.Seat(shortBy, freeBy, moveUp, moveDown)
+			short, empty := 0, 0
+			for comp := range cab {
+				s := r.Cabins[comp]
+				s.Up, s.Down, s.Denied = ups[comp], downs[comp], lost[comp]
+				r.Cabins[comp] = s
+				short += shortBy[comp]
+				empty += ups[comp] + downs[comp]
+				plan.Up += ups[comp]
+				plan.Down += downs[comp]
+				if plan.Cabins == nil {
+					plan.Cabins = map[string]CabinSales{}
+				}
+				plan.Cabins[comp] = plan.Cabins[comp].plus(s)
 			}
 			if legLoyal != nil {
 				// The partners buy miles by the members' own travel on the
@@ -2322,6 +2709,8 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				groupBy[i].TooLate = late
 				plan.Groups.TooLate += late
 			}
+			// empty is here the passengers who were seated in another
+			// cabin.
 			moved := min(short, empty)
 			plan.Boarded += moved
 			plan.Denied += short - moved
@@ -2634,18 +3023,6 @@ type rung struct {
 	ap              int
 	refundable, fee bool
 	channels, accts []string
-}
-
-// cabinClass is the compartment of a traveller's cabin, as a class that
-// sits in it.
-func cabinClass(cabin string) string {
-	switch cabin {
-	case "F":
-		return "F"
-	case "C":
-		return "C"
-	}
-	return "Y"
 }
 
 // marketedCopy is the marketing carrier's record of a sale on a leg it

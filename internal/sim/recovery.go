@@ -19,6 +19,7 @@ import (
 	"github.com/adamf/jetway/pkg/mvt"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/world"
@@ -832,8 +833,10 @@ func ferryMovement(fe dayplan.Ferry, day time.Time, leaving bool) *mvt.Message {
 // tailSignal is one aircraft on the operations centre's list: where it
 // is, and the legs that it cannot reach.
 type tailSignal struct {
-	Tail     string   `json:"tail"`
-	Type     string   `json:"type"`
+	Tail string `json:"tail"`
+	Type string `json:"type"`
+	// Cabins is the seats of each cabin from the front, as C12Y138.
+	Cabins   string   `json:"cabins,omitempty"`
 	At       string   `json:"at"`
 	Since    string   `json:"since,omitempty"`
 	Airborne bool     `json:"airborne,omitempty"`
@@ -905,7 +908,7 @@ func (s *Sim) tailSignals(code string, pos int) (all, out []tailSignal, stranded
 		due = []checkSignal{}
 	}
 	for _, t := range fleet {
-		sig := tailSignal{Tail: t.Tail, Type: t.Type, At: t.At, Airborne: t.Airborne, Next: legs(t.Next), Stranded: legs(t.Stranded), Free: len(t.Next) == 0 && len(t.Stranded) == 0}
+		sig := tailSignal{Tail: t.Tail, Type: t.Type, Cabins: cabins.Version(cabins.On(code, t.Type, 0)), At: t.At, Airborne: t.Airborne, Next: legs(t.Next), Stranded: legs(t.Stranded), Free: len(t.Next) == 0 && len(t.Stranded) == 0}
 		if t.Since >= 0 {
 			sig.Since = hhmm(t.Since)
 		}

@@ -9,6 +9,7 @@ import (
 	"github.com/adamf/jetway/pkg/fare"
 	"github.com/adamf/jetway/pkg/inventory"
 
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -217,7 +218,7 @@ func (t *Tenant) LiftHolds(f world.Flight, day time.Time) {
 	}
 	wire := strings.ToUpper(day.Format("02Jan"))
 	if t.isCancelled(f, day) {
-		for _, c := range []string{"F", "C", "Y"} {
+		for _, c := range cabins.Order() {
 			t.Inventory.SetCapacity(f.Carrier, f.Number, wire, f.From, c, -1)
 		}
 		cabins, _ := t.Inventory.Departure(f.Carrier, f.Number, wire, f.From)

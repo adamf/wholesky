@@ -14,6 +14,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/brand"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/loyalty"
@@ -129,6 +130,47 @@ func (s *Sim) strategyOfLeg(carrier, number, board string) rm.Strategy {
 	return p.For(number, board, s.rev.legs[legName(carrier, number, board)])
 }
 
+// cabinStrategyFor is the strategy that a cabin of a flight is sold
+// under.
+func (s *Sim) cabinStrategyFor(f world.Flight, cabin string) rm.Strategy {
+	s.rev.mu.RLock()
+	defer s.rev.mu.RUnlock()
+	return s.rev.plans[f.Carrier].ForCabin(f.Number, f.From, f.To, cabin)
+}
+
+// cabinStrategyOfLeg is cabinStrategyFor for a leg named as the
+// inventory names it.
+func (s *Sim) cabinStrategyOfLeg(carrier, number, board, cabin string) rm.Strategy {
+	s.rev.mu.RLock()
+	defer s.rev.mu.RUnlock()
+	p := s.rev.plans[carrier]
+	if p == nil {
+		return rm.Strategy{}
+	}
+	return p.ForCabin(number, board, s.rev.legs[legName(carrier, number, board)], cabin)
+}
+
+// oversoldOf is what a carrier's airport does with a passenger whose
+// cabin has no seat.
+func (s *Sim) oversoldOf(carrier string) (up, down bool) {
+	s.rev.mu.RLock()
+	defer s.rev.mu.RUnlock()
+	return s.rev.plans[carrier].OversoldMoves()
+}
+
+// upgradesOf is a carrier's offer of a seat in the next cabin in front.
+func (s *Sim) upgradesOf(carrier string) rm.Upgrades {
+	s.rev.mu.RLock()
+	defer s.rev.mu.RUnlock()
+	return s.rev.plans[carrier].UpgradesOf()
+}
+
+// cabinPolicyOf is a carrier's policies for the cabins at its airports.
+func (s *Sim) cabinPolicyOf(carrier string) host.CabinPolicy {
+	up, down := s.oversoldOf(carrier)
+	return host.CabinPolicy{Up: up, Down: down, Upgrades: s.upgradesOf(carrier)}
+}
+
 // planOf is a copy of a carrier's plan.
 func (s *Sim) planOf(carrier string) *rm.Plan {
 	s.rev.mu.RLock()
@@ -173,6 +215,24 @@ func (w seatWorld) revScope(code string, a airline.Action) (scope, words string,
 	return "", "every flight", nil
 }
 
+// cabinScope is revScope with the cabin that the action's class names:
+// a strategy for 1 cabin of the scope.
+func (w seatWorld) cabinScope(code string, a airline.Action) (scope, words string, err error) {
+	scope, words, err = w.revScope(code, a)
+	cab := strings.ToUpper(strings.TrimSpace(a.Class))
+	if err != nil || cab == "" {
+		return scope, words, err
+	}
+	known := false
+	for _, c := range cabins.Order() {
+		known = known || c == cab
+	}
+	if !known {
+		return "", "", fmt.Errorf("no cabin %q: a cabin is F, C, W or Y", a.Class)
+	}
+	return rm.CabinScope(scope, cab), words + ", " + cabins.Name(cab), nil
+}
+
 // actRevenue is the revenue management levers. done is false for a kind
 // that is not one of them.
 func (w seatWorld) actRevenue(code string, a airline.Action) (result string, done bool, err error) {
@@ -180,8 +240,70 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 	t := s.Tenants[code]
 	day := s.BookingDate
 	switch a.Kind {
+	case "upgrades":
+		offer := s.upgradesOf(code)
+		if strings.EqualFold(a.Status, "clear") {
+			s.rev.mu.Lock()
+			if s.rev.plans[code] != nil {
+				s.rev.plans[code].Upgrades = nil
+			}
+			s.rev.mu.Unlock()
+			s.strategyChanged(code)
+			return "the offer of a seat in front is the default again: " + s.upgradesOf(code).String(), true, nil
+		}
+		if a.Price == nil && a.Before == nil && a.CheckIn == nil && a.Keep == nil && a.First == "" {
+			return "", true, fmt.Errorf("the upgrades lever sets price, before, check_in, keep or first, or status clear. The offer is now: %s", offer)
+		}
+		if a.Price != nil {
+			offer.Price = *a.Price
+		}
+		if a.Before != nil {
+			offer.Days = *a.Before
+		}
+		if a.CheckIn != nil {
+			offer.CheckIn = *a.CheckIn
+		}
+		if a.Keep != nil {
+			offer.Keep = *a.Keep
+		}
+		if a.First != "" {
+			offer.First = strings.ToLower(strings.TrimSpace(a.First))
+		}
+		if err := offer.Check(); err != nil {
+			return "", true, err
+		}
+		s.rev.mu.Lock()
+		if s.rev.plans[code] == nil {
+			s.rev.plans[code] = &rm.Plan{}
+		}
+		s.rev.plans[code].Upgrades = &offer
+		s.rev.mu.Unlock()
+		s.strategyChanged(code)
+		return fmt.Sprintf("the offer of a seat in front is now: %s. The airports follow it now, and each booking window from the next midnight", offer), true, nil
+	case "oversold":
+		name := a.Status
+		if strings.EqualFold(name, "clear") {
+			name = rm.OversoldUpThenDown
+		}
+		policy, ok := rm.OversoldPolicy(name)
+		if !ok || strings.TrimSpace(a.Status) == "" {
+			up, down := s.oversoldOf(code)
+			return "", true, fmt.Errorf("the oversold lever takes status: %q, %q, %q or clear. A passenger is now moved up: %v, and down: %v",
+				rm.OversoldUpThenDown, rm.OversoldUp, rm.OversoldStay, up, down)
+		}
+		s.rev.mu.Lock()
+		if s.rev.plans[code] == nil {
+			s.rev.plans[code] = &rm.Plan{}
+		}
+		s.rev.plans[code].Oversold = policy
+		if policy == rm.OversoldUpThenDown {
+			s.rev.plans[code].Oversold = ""
+		}
+		s.rev.mu.Unlock()
+		s.strategyChanged(code)
+		return fmt.Sprintf("a passenger whose cabin has no seat: %s. The airports follow it now", policy), true, nil
 	case "strategy":
-		scope, words, err := w.revScope(code, a)
+		scope, words, err := w.cabinScope(code, a)
 		if err != nil {
 			return "", true, err
 		}
@@ -195,13 +317,16 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 			s.strategyChanged(code)
 			return "the strategy for " + words + " is cleared", true, nil
 		}
-		st := rm.Strategy{Protect: a.Protect, Overbook: a.Overbook, Floor: a.Floor}
+		st := rm.Strategy{Protect: a.Protect, Overbook: a.Overbook, Floor: a.Floor, Overflow: a.Overflow}
 		if st.Floor != nil {
 			up := strings.ToUpper(strings.TrimSpace(*st.Floor))
 			st.Floor = &up
 		}
 		if st.Empty() {
-			return "", true, fmt.Errorf("a strategy sets protect, overbook or floor")
+			return "", true, fmt.Errorf("a strategy sets protect, overbook, floor or overflow")
+		}
+		if _, cab := rm.ScopeCabin(scope); st.Overflow != nil && cab != "" && cab != cabins.Main {
+			return "", true, fmt.Errorf("overflow is of the main cabin: it sells main cabin seats on the empty seats in front")
 		}
 		if err := st.Check(tariff.Ladder()); err != nil {
 			return "", true, err
@@ -472,6 +597,13 @@ type RevWindow struct {
 	// passengers paid, in cents. The bookings of a class with no brands
 	// are in none.
 	Brands map[string]fill.BrandSales `json:"brands,omitempty"`
+	// Cabins is what each cabin did: its seats, the bookings it may
+	// hold, the passengers booked and the legs' part of their fares in
+	// cents, the passengers whom the airport seats in front (up) or
+	// behind (down) or denies because the cabin has no seat, and the
+	// seats that the carrier sold in it before the day to passengers of
+	// the cabin behind, with what they paid in cents.
+	Cabins map[string]fill.CabinSales `json:"cabins,omitempty"`
 	// Loyalty is what the carrier's frequent flyer programme did, where
 	// the world has programmes: the members booked by tier, the miles
 	// earned and what they are in the accounts, the seats booked with
@@ -503,6 +635,12 @@ func (w *RevWindow) add(r fill.Result) {
 		was := w.Brands[code]
 		w.Brands[code] = fill.BrandSales{Seats: was.Seats + b.Seats, Fares: was.Fares + b.Fares}
 	}
+	for comp, c := range r.Cabins {
+		if w.Cabins == nil {
+			w.Cabins = map[string]fill.CabinSales{}
+		}
+		w.Cabins[comp] = w.Cabins[comp].Plus(c)
+	}
 }
 
 // perDay is a window of n days as a day's average. The rates are of all
@@ -519,6 +657,12 @@ func (w RevWindow) perDay(n int) RevWindow {
 			out.Brands = map[string]fill.BrandSales{}
 		}
 		out.Brands[code] = fill.BrandSales{Seats: b.Seats / n, Fares: b.Fares / int64(n)}
+	}
+	for comp, c := range w.Cabins {
+		if out.Cabins == nil {
+			out.Cabins = map[string]fill.CabinSales{}
+		}
+		out.Cabins[comp] = c.Over(n)
 	}
 	if l := w.Loyalty; l != nil {
 		day := loyalty.Sales{Earned: l.Earned / int64(n), Deferred: l.Deferred / int64(n), Awards: l.Awards / n, Spent: l.Spent / int64(n),
@@ -545,6 +689,26 @@ func (w *RevWindow) rates() {
 	if w.Booked > 0 {
 		w.Yield = float64(w.Fares) / float64(w.Booked)
 	}
+}
+
+// RevUpgrades is a carrier's offer of a seat in front and what the
+// cabins in front did today.
+type RevUpgrades struct {
+	// Offer is the offer: price and check_in are shares of the
+	// difference between the lowest fares of the 2 cabins, days is the
+	// days before departure of the offer, keep is the seats of each
+	// cabin kept out of it, and first is who has a free seat first at
+	// the airport. Default says that the seat set none, and Words is the
+	// offer in words.
+	Offer   rm.Upgrades `json:"offer"`
+	Default bool        `json:"default"`
+	Words   string      `json:"words"`
+	// Today is the passengers of the flights that have left who sit in
+	// another cabin than the one booked first: the seats sold before the
+	// day and at check-in with what they paid in cents, the seats given
+	// to members, and the passengers moved up and down for want of a
+	// seat.
+	Today airline.CabinMoves `json:"today"`
 }
 
 // RevDesk is the desk's first page: the carrier's revenue management in
@@ -577,6 +741,11 @@ type RevDesk struct {
 	Brands        []RevBrand `json:"brands"`
 	BrandsDefault bool       `json:"brands_default"`
 	BrandsWords   string     `json:"brands_words"`
+	// Upgrades is the carrier's offer of a seat in the next cabin in
+	// front, and what it did today. Oversold is the policy for a
+	// passenger whose cabin has no seat: "up then down", "up" or "stay".
+	Upgrades RevUpgrades `json:"upgrades"`
+	Oversold string      `json:"oversold"`
 	// Groups is the groups that asked for space: today's, with what the
 	// day's fill did with them, and tomorrow's requests. Nil in a world
 	// with no groups.
@@ -663,7 +832,10 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 	}
 	pos, _ := w.Clock()
 	plan := s.planOf(code)
+	offer := plan.UpgradesOf()
+	oversold, _ := rm.OversoldPolicy(plan.Oversold)
 	d := RevDesk{Carrier: code, Clock: hhmm(int(pos)), Pos: pos, Memory: s.rm != nil, Overbooks: rm.Overbooks(code), Ladder: tariff.Ladder(), Plan: plan,
+		Upgrades: RevUpgrades{Offer: offer, Default: plan.Upgrades == nil, Words: offer.String(), Today: w.cabinMoves(code)}, Oversold: oversold,
 		Forecaster: rm.MethodName(inventory.FareAdjusted), Scopes: []RevScope{}, Markets: []RevMarket{}, Flights: []RevFlight{}}
 	if s.rm != nil {
 		d.Forecaster = rm.MethodName(s.rm.MethodOf(code))
@@ -963,6 +1135,7 @@ type RevTrialRequest struct {
 	Protect  *float64 `json:"protect,omitempty"`
 	Overbook *float64 `json:"overbook,omitempty"`
 	Floor    *string  `json:"floor,omitempty"`
+	Overflow *float64 `json:"overflow,omitempty"`
 	Clear    bool     `json:"clear,omitempty"`
 	// Brand and Step try the ladder of brands with 1 brand at another
 	// step, as the brand lever sets one: the brand's code, and its price
@@ -1131,6 +1304,13 @@ func (s *Sim) sellArm(ctx context.Context, code string, sub *world.Manifest, pla
 		opts.RM = out.mem
 		opts.Dry, opts.Trial, opts.Workers, opts.Done = true, true, 1, nil
 		opts.Strategy = func(f world.Flight) rm.Strategy { return plan.For(f.Number, f.From, f.To) }
+		// The arm's own strategy for each cabin, its policy for an
+		// oversold cabin and its offer of a seat in front.
+		opts.CabinStrategy = func(f world.Flight, cabin string) rm.Strategy {
+			return plan.ForCabin(f.Number, f.From, f.To, cabin)
+		}
+		opts.Oversold = func(string) (bool, bool) { return plan.OversoldMoves() }
+		opts.Upgrades = func(string) rm.Upgrades { return plan.UpgradesOf() }
 		opts.Rules = func(f world.Flight) *rm.Selling { return plan.Selling(f.Number, f.From, f.To) }
 		opts.Network = func(string) bool { return plan.Networked() }
 		opts.Forecaster = func(string) (inventory.Method, bool) { return method, true }
@@ -1299,12 +1479,13 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 		tried.Brands = &ladder
 		res.What, res.Now, res.Tried = "the ladder of brands", s.ladderOf(inForce, code).String(), ladder.String()
 	} else {
-		a := airline.Action{Flight: req.Flight, Board: req.Board, From: req.From, To: req.To}
-		scope, words, err := w.revScope(code, a)
+		// With no brand, the cabin is the cabin of the strategy.
+		a := airline.Action{Flight: req.Flight, Board: req.Board, From: req.From, To: req.To, Class: req.Cabin}
+		scope, words, err := w.cabinScope(code, a)
 		if err != nil {
 			return nil, err
 		}
-		st := rm.Strategy{Protect: req.Protect, Overbook: req.Overbook, Floor: req.Floor}
+		st := rm.Strategy{Protect: req.Protect, Overbook: req.Overbook, Floor: req.Floor, Overflow: req.Overflow}
 		if st.Floor != nil {
 			up := strings.ToUpper(strings.TrimSpace(*st.Floor))
 			st.Floor = &up

@@ -40,10 +40,30 @@ type Strategy struct {
 	// Floor is the lowest class sold: the classes under it on the ladder
 	// are closed for the whole window. An empty floor sells every class.
 	Floor *string `json:"floor,omitempty"`
+	// Overflow is the share of the seats that the record expects empty
+	// in the cabins in front that the main cabin may sell over its own
+	// seats. 0 sells none of them, which is what a carrier does when the
+	// strategy does not say. 1 sells each of them. The airport seats
+	// those passengers in front. It is of the main cabin alone.
+	Overflow *float64 `json:"overflow,omitempty"`
 }
 
 // Empty reports whether the strategy sets nothing.
-func (s Strategy) Empty() bool { return s.Protect == nil && s.Overbook == nil && s.Floor == nil }
+func (s Strategy) Empty() bool {
+	return s.Protect == nil && s.Overbook == nil && s.Floor == nil && s.Overflow == nil
+}
+
+// Overflows is the seats that a main cabin may sell over its own on the
+// empty seats in front, given the seats that the record expects empty
+// there.
+func (s Strategy) Overflows(empty float64) int {
+	if s.Overflow == nil || *s.Overflow <= 0 || empty <= 0 {
+		return 0
+	}
+	// A record weighs its departures, so a count of whole seats can be a
+	// hair under the whole number.
+	return int(*s.Overflow*empty + 1e-6)
+}
 
 // over lays the fields that t sets over s.
 func (s Strategy) over(t Strategy) Strategy {
@@ -56,6 +76,9 @@ func (s Strategy) over(t Strategy) Strategy {
 	if t.Floor != nil {
 		s.Floor = t.Floor
 	}
+	if t.Overflow != nil {
+		s.Overflow = t.Overflow
+	}
 	return s
 }
 
@@ -66,6 +89,9 @@ func (s Strategy) Check(ladder []string) error {
 	}
 	if s.Overbook != nil && (*s.Overbook < 0 || *s.Overbook > 5 || math.IsNaN(*s.Overbook)) {
 		return fmt.Errorf("overbook is from 0 to 5: 1 is what the record sets, 0 does not overbook")
+	}
+	if s.Overflow != nil && (*s.Overflow < 0 || *s.Overflow > 1 || math.IsNaN(*s.Overflow)) {
+		return fmt.Errorf("overflow is from 0 to 1: the share of the seats expected empty in front that the main cabin may sell")
 	}
 	if s.Floor != nil && *s.Floor != "" {
 		for _, c := range ladder {
@@ -168,6 +194,18 @@ type Plan struct {
 	// Flights is by flight number without its leading zeros, a stroke,
 	// and the boarding point: 117/ORD.
 	Flights map[string]Strategy `json:"flights,omitempty"`
+	// Cabins is the strategies for 1 cabin: by the scope, an at sign and
+	// the cabin's code. "@C" is business on each flight, "DEN-ORD@W" is
+	// premium economy on a market, and "117/ORD@Y" is the main cabin of a
+	// flight. A strategy for a cabin stands over each strategy with no
+	// cabin (ForCabin).
+	Cabins map[string]Strategy `json:"cabins,omitempty"`
+	// Upgrades is the carrier's offer of a seat in a higher cabin for a
+	// price (cabins.go). Nil is the offer of the carrier's kind.
+	Upgrades *Upgrades `json:"upgrades,omitempty"`
+	// Oversold is what the airport does with a passenger whose cabin has
+	// no seat (cabins.go). Empty is OversoldUpThenDown.
+	Oversold string `json:"oversold,omitempty"`
 	// Forecaster is how the carrier reads its flights' records: fare
 	// adjusted when empty, or unconstrained, or sales as demand.
 	Forecaster string `json:"forecaster,omitempty"`
@@ -222,10 +260,51 @@ func (p *Plan) For(number, from, to string) Strategy {
 	return s
 }
 
+// ForCabin is the strategy that a cabin of a flight is sold under: the
+// strategy of the flight (For), with the strategies for the cabin over
+// it. Of those the carrier's is first, then the market's, then the
+// flight's. A strategy for a cabin therefore stands over each strategy
+// with no cabin, field by field.
+func (p *Plan) ForCabin(number, from, to, cabin string) Strategy {
+	s := p.For(number, from, to)
+	if p == nil || cabin == "" || len(p.Cabins) == 0 {
+		return s
+	}
+	for _, scope := range []string{"", MarketKey(from, to), FlightKey(number, from)} {
+		if c, ok := p.Cabins[CabinScope(scope, cabin)]; ok {
+			s = s.over(c)
+		}
+	}
+	return s
+}
+
+// CabinScope is a scope for 1 cabin: the scope, an at sign and the
+// cabin's code. A scope with no cabin is itself.
+func CabinScope(scope, cabin string) string {
+	cabin = strings.ToUpper(strings.TrimSpace(cabin))
+	if cabin == "" {
+		return scope
+	}
+	return scope + "@" + cabin
+}
+
+// ScopeCabin divides a scope into its part with no cabin and its cabin,
+// which is "" for a scope of each cabin.
+func ScopeCabin(scope string) (base, cabin string) {
+	base, cabin, _ = strings.Cut(scope, "@")
+	return base, cabin
+}
+
 // Set lays a strategy's fields over the one a scope has. A scope is ""
-// for all the carrier's flights, a market's key or a flight's key.
+// for all the carrier's flights, a market's key or a flight's key, and
+// each of those with a cabin (CabinScope).
 func (p *Plan) Set(scope string, s Strategy) {
 	switch {
+	case strings.Contains(scope, "@"):
+		if p.Cabins == nil {
+			p.Cabins = map[string]Strategy{}
+		}
+		p.Cabins[scope] = p.Cabins[scope].over(s)
 	case scope == "":
 		p.All = p.All.over(s)
 	case strings.Contains(scope, "/"):
@@ -244,6 +323,10 @@ func (p *Plan) Set(scope string, s Strategy) {
 // Clear takes a scope's strategy away, and reports whether it had one.
 func (p *Plan) Clear(scope string) bool {
 	switch {
+	case strings.Contains(scope, "@"):
+		_, had := p.Cabins[scope]
+		delete(p.Cabins, scope)
+		return had
 	case scope == "":
 		had := !p.All.Empty()
 		p.All = Strategy{}
@@ -263,7 +346,17 @@ func (p *Plan) Clone() *Plan {
 	if p == nil {
 		return &Plan{}
 	}
-	out := &Plan{Name: p.Name, All: p.All, Forecaster: p.Forecaster}
+	out := &Plan{Name: p.Name, All: p.All, Forecaster: p.Forecaster, Oversold: p.Oversold}
+	if p.Upgrades != nil {
+		u := *p.Upgrades
+		out.Upgrades = &u
+	}
+	if len(p.Cabins) > 0 {
+		out.Cabins = make(map[string]Strategy, len(p.Cabins))
+		for k, v := range p.Cabins {
+			out.Cabins[k] = v
+		}
+	}
 	if p.Network != nil {
 		on := *p.Network
 		out.Network = &on
@@ -306,16 +399,36 @@ func (p *Plan) Scopes() []string {
 	if !p.All.Empty() {
 		out = append(out, "")
 	}
-	var ms, fs []string
+	var ms, fs, cs []string
 	for k := range p.Markets {
 		ms = append(ms, k)
 	}
 	for k := range p.Flights {
 		fs = append(fs, k)
 	}
+	for k := range p.Cabins {
+		cs = append(cs, k)
+	}
 	sort.Strings(ms)
 	sort.Strings(fs)
-	return append(append(out, ms...), fs...)
+	sort.Strings(cs)
+	return append(append(append(out, ms...), fs...), cs...)
+}
+
+// Of is the strategy that a scope has, as it was set: with no other
+// scope laid under it.
+func (p *Plan) Of(scope string) Strategy {
+	switch {
+	case p == nil:
+		return Strategy{}
+	case strings.Contains(scope, "@"):
+		return p.Cabins[scope]
+	case scope == "":
+		return p.All
+	case strings.Contains(scope, "/"):
+		return p.Flights[scope]
+	}
+	return p.Markets[scope]
 }
 
 // String says a strategy in words, for a tape.
@@ -336,6 +449,13 @@ func (s Strategy) String() string {
 			parts = append(parts, "every class on sale")
 		} else {
 			parts = append(parts, "nothing sold under "+strings.ToUpper(*s.Floor))
+		}
+	}
+	if s.Overflow != nil {
+		if *s.Overflow == 0 {
+			parts = append(parts, "no main cabin seat sold on the empty seats in front")
+		} else {
+			parts = append(parts, fmt.Sprintf("the main cabin sells %.2f of the seats expected empty in front", *s.Overflow))
 		}
 	}
 	if len(parts) == 0 {

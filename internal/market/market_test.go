@@ -197,48 +197,144 @@ func TestChoice(t *testing.T) {
 	}
 }
 
-// Who sits at the front: about 7 travellers in 100 on a short route and
-// 13 on a long one, most of them on business, every one of them able to
-// pay a business cabin's fare, and none of them sold a seat behind.
-func TestFrontCabin(t *testing.T) {
-	rng := rand.New(rand.NewSource(5))
-	const base = 20000
+// What a cabin is worth to a traveller. The traveller puts 35.00 on 1
+// hour in a seat with the room of 1 more main cabin seat.
+//
+//   - Premium economy on a wide-body has the room of 1.5 seats. On a
+//     flight of 480 minutes it is worth 35.00 x 8 x 0.5 = 140.00.
+//   - Business there has the room of 4: 35.00 x 8 x 3 = 840.00.
+//   - The main cabin, and a flight of no minutes, are worth nothing.
+//   - A traveller whose employer pays for premium economy from 360
+//     minutes: premium economy on the flight of 480 minutes is worth 10
+//     times as much, 1,400.00. Business is not paid for, and is worth
+//     840.00. On a flight of 300 minutes nothing is paid for: premium
+//     economy is worth 35.00 x 5 x 0.5 = 87.50.
+//   - A traveller whose employer pays for business: business and
+//     premium economy are both paid for, and first is not.
+func TestWhatACabinIsWorth(t *testing.T) {
+	own := Traveller{Comfort: 3500}
 	for _, c := range []struct {
-		long     bool
-		min, max float64
-	}{{false, 0.055, 0.085}, {true, 0.115, 0.15}} {
-		front, business, first := 0, 0, 0
-		const n = 100000
-		for i := 0; i < n; i++ {
-			tr := Draw(rng, base, MixFor("Europe", c.long))
-			if tr.Cabin == "" {
-				if !tr.Sells("Y") || tr.Sells("J") {
-					t.Fatal("an economy traveller is sold economy classes")
-				}
-				continue
-			}
-			front++
-			if tr.Kind == Business {
-				business++
-			}
-			if tr.Cabin == "F" {
-				first++
-				if !tr.Sells("F") || tr.Sells("J") {
-					t.Fatal("a first-class traveller is sold first")
-				}
-			} else if !tr.Sells("D") || tr.Sells("Y") {
-				t.Fatal("a business-class traveller is sold business")
-			}
-			if tr.Most < 4*base {
-				t.Fatalf("a front-cabin traveller will pay only %d", tr.Most)
-			}
+		cab     string
+		minutes int
+		room    float64
+		want    int64
+	}{{"W", 480, 1.5, 14000}, {"C", 480, 4, 84000}, {"Y", 480, 1, 0}, {"", 480, 1, 0}, {"W", 0, 1.5, 0}, {"C", 150, 1.5, 4375}} {
+		if got := own.Worth(c.cab, c.minutes, c.room); got != c.want {
+			t.Errorf("cabin %q for %d minutes with room %.1f is worth %d, want %d", c.cab, c.minutes, c.room, got, c.want)
 		}
-		if share := float64(front) / n; share < c.min || share > c.max {
-			t.Errorf("long haul %v: %.3f of travellers at the front", c.long, share)
+	}
+	paid := Traveller{Comfort: 3500, Paid: "W", PaidFrom: 360}
+	if got := paid.Worth("W", 480, 1.5); got != 140000 {
+		t.Errorf("premium economy that the employer pays for is worth %d, want 140000", got)
+	}
+	if got := paid.Worth("C", 480, 4); got != 84000 {
+		t.Errorf("business that the employer does not pay for is worth %d, want 84000", got)
+	}
+	if got := paid.Worth("W", 300, 1.5); got != 8750 {
+		t.Errorf("premium economy on a flight under the employer's hours is worth %d, want 8750", got)
+	}
+	if !paid.Pays("W", 360) || paid.Pays("W", 359) || paid.Pays("C", 480) || paid.Pays("Y", 480) || paid.Pays("", 480) {
+		t.Errorf("an employer that pays for premium economy from 360 minutes: W at 360 %v, W at 359 %v, C %v, Y %v",
+			paid.Pays("W", 360), paid.Pays("W", 359), paid.Pays("C", 480), paid.Pays("Y", 480))
+	}
+	boss := Traveller{Comfort: 3500, Paid: "C", PaidFrom: 360}
+	if !boss.Pays("C", 480) || !boss.Pays("W", 480) || boss.Pays("F", 480) || own.Pays("W", 480) {
+		t.Errorf("an employer that pays for business: C %v, W %v, F %v; no employer: %v", boss.Pays("C", 480), boss.Pays("W", 480), boss.Pays("F", 480), own.Pays("W", 480))
+	}
+}
+
+// A traveller picks a cabin where a seller shows 1 cabin at a time. The
+// main cabin is 400.00, premium economy 700.00 and business 2,500.00.
+//
+//   - Premium economy is worth 140.00 and business 840.00 to the first
+//     traveller. The 3 cost 400.00, 560.00 and 1,660.00 in all: the main
+//     cabin.
+//   - To the second they are worth 800.00 and 4,800.00. The 3 cost
+//     400.00, -100.00 and -2,300.00: business.
+//   - The third is as the second, and will pay 500.00 at most. The
+//     prices of business and of premium economy are over that, so the
+//     traveller has the main cabin. With 700.00 at most the traveller
+//     has premium economy.
+//   - The fourth will pay 300.00 at most: no price is within that, and
+//     the answer is the main cabin.
+//   - With business not shown, the second has premium economy.
+func TestATravellerPicksACabin(t *testing.T) {
+	offers := func(w, c int64) []CabinOffer {
+		return []CabinOffer{{Cabin: "C", Price: 250000, Worth: c}, {Cabin: "W", Price: 70000, Worth: w}, {Cabin: "Y", Price: 40000}}
+	}
+	rich := Traveller{Most: 1 << 40}
+	if got := rich.Pick(offers(14000, 84000)); got != "" {
+		t.Errorf("the first traveller picks %q, want the main cabin", got)
+	}
+	if got := rich.Pick(offers(80000, 480000)); got != "C" {
+		t.Errorf("the second traveller picks %q, want C", got)
+	}
+	if got := (Traveller{Most: 50000}).Pick(offers(80000, 480000)); got != "" {
+		t.Errorf("the third traveller picks %q, want the main cabin", got)
+	}
+	if got := (Traveller{Most: 70000}).Pick(offers(80000, 480000)); got != "W" {
+		t.Errorf("the third traveller with 700.00 picks %q, want W", got)
+	}
+	if got := (Traveller{Most: 30000}).Pick(offers(0, 0)); got != "" {
+		t.Errorf("the fourth traveller picks %q, want the main cabin", got)
+	}
+	if got := rich.Pick(offers(80000, 480000)[1:]); got != "W" {
+		t.Errorf("with no business the second traveller picks %q, want W", got)
+	}
+	// The worth of an offer's cabin is in what the offer costs: 700.00
+	// less 140.00 is 560.00. It is not in what the traveller will pay,
+	// which is held against the price of 700.00.
+	tr := Traveller{Most: 70000, Channel: Direct}
+	o := Offer{Price: 70000, Comfort: 14000, Refundable: true, Channel: Direct}
+	if cost, ok := tr.Cost(o); !ok || cost != 56000 {
+		t.Errorf("an offer of 700.00 with a cabin worth 140.00 costs %d (%v), want 56000", cost, ok)
+	}
+	tr.Most = 69999
+	if _, ok := tr.Cost(o); ok {
+		t.Error("the traveller pays 700.00 with a most of 699.99")
+	}
+	if !(Traveller{Cabin: "W"}).Sells("T") || (Traveller{Cabin: "W"}).Sells("Y") || !(Traveller{}).Sells("K") || (Traveller{}).Sells("T") || !(Traveller{Cabin: "C"}).Sells("D") {
+		t.Error("a traveller is sold a class of another cabin than the one picked")
+	}
+}
+
+// The draw of a traveller. What an hour of room is worth has a mean of
+// 35.00. Of the travellers on business 35 in 100 have an employer that
+// pays for business from 360 minutes, and 25 in 100 one that pays for
+// premium economy. No traveller on leisure has one.
+func TestTheDrawOfTheChoiceOfACabin(t *testing.T) {
+	rng := rand.New(rand.NewSource(5))
+	const n = 200000
+	var sum float64
+	business, paidC, paidW := 0, 0, 0
+	for i := 0; i < n; i++ {
+		tr := Draw(rng, 20000, MixFor("Europe", true))
+		sum += float64(tr.Comfort)
+		if tr.Cabin != "" {
+			t.Fatalf("a traveller is drawn with the cabin %q: the cabin is a choice", tr.Cabin)
 		}
-		if float64(business)/float64(front) < 0.5 || first == 0 || first > front/5 {
-			t.Errorf("long haul %v: %d at the front, %d on business, %d in first", c.long, front, business, first)
+		if tr.Kind != Business {
+			if tr.Paid != "" {
+				t.Fatal("a traveller on leisure has an employer that pays for a cabin")
+			}
+			continue
 		}
+		business++
+		switch tr.Paid {
+		case "C":
+			paidC++
+		case "W":
+			paidW++
+		}
+		if tr.Paid != "" && tr.PaidFrom != 360 {
+			t.Fatalf("the employer pays from %d minutes, want 360", tr.PaidFrom)
+		}
+	}
+	if mean := sum / n; math.Abs(mean-3500) > 35 {
+		t.Errorf("the mean worth of an hour of room is %.0f cents, want 3500", mean)
+	}
+	if c, w := float64(paidC)/float64(business), float64(paidW)/float64(business); math.Abs(c-0.35) > 0.01 || math.Abs(w-0.25) > 0.01 {
+		t.Errorf("of the travellers on business %.3f have business paid and %.3f premium economy; want 0.35 and 0.25", c, w)
 	}
 }
 

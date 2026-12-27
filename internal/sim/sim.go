@@ -48,6 +48,7 @@ import (
 	"github.com/adamf/jetway/pkg/mvt"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/extras"
 
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/eye"
@@ -1075,6 +1076,11 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			}
 		}
 	}
+	// The seats of each flight are the seats of the cabins that its
+	// carrier fits to its type, whatever the world's file has.
+	if n := m.FitCabins(); n > 0 && opts.Log != nil {
+		opts.Log.Info("seats of the schedule set from the cabins", "flights", n)
+	}
 	s, err := bootBase(ctx, m, opts, true)
 	if err != nil {
 		return nil, err
@@ -1164,6 +1170,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			Capacity:              capacity,
 			BookingDate:           s.BookingDate,
 			Strategy:              s.strategyOfLeg,
+			CabinStrategy:         s.cabinStrategyOfLeg,
 			Rules:                 s.rulesOfLeg,
 			Networked:             s.networked,
 			MaxMessages:           tenantMaxMsgs,
@@ -1190,6 +1197,8 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 		}
 		t.SetDay(s.BookingDate)
 		s.wireReaccommodation(t)
+		who := c.Designator
+		t.SetCabinPolicy(func() host.CabinPolicy { return s.cabinPolicyOf(who) })
 		s.Tenants[c.Designator] = t
 		s.Fleet.Add(ctx, c.Designator, c.Name, fleet.KindCarrier,
 			c.Format, c.Transport, c.Hub, len(flights[c.Designator]), t.Store, tenantBus)
@@ -1835,6 +1844,13 @@ func (s *Sim) fillDay(ctx context.Context) {
 		// is what the miles of the leg's awards are in the accounts.
 		s.Ledger.Keep(f.Carrier, f.Number, f.From, r.Kept)
 		s.Ledger.Award(f.Carrier, f.Number, f.From, r.Loyalty.AwardRevenue)
+		// The seats in front that the carrier sold before the day are
+		// extras of the day.
+		if t := s.Tenants[f.Carrier]; t != nil {
+			for _, c := range r.Cabins {
+				t.NoteExtras(extras.Upgrade, c.UpgradeCents, c.Upgrades)
+			}
+		}
 	}
 	// The carriers' books are written side by side. The sink writes one
 	// carrier's records to that carrier's store, and the ledger and the

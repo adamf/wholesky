@@ -43,6 +43,7 @@ import (
 	"github.com/adamf/jetway/pkg/inventory"
 
 	"github.com/adamf/wholesky/internal/brand"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/refdata"
 	"github.com/adamf/wholesky/internal/world"
@@ -143,6 +144,30 @@ var usd = func(cents int64) fare.Money { return fare.Money{Amount: cents, Curren
 // ladders in Belobaba's lectures run from 3.3 to 4.1.
 const fullOverLowest = 3.6
 
+// premiumOverMain is a fare of premium economy over the fare of the main
+// cabin with the same terms: W over Y, E over H and T over V.
+// docs/business.md has what was read ("Fares by cabin").
+const premiumOverMain = 1.75
+
+// shortFront is the fares of the front cabin of a market inside 1 region
+// over the same fares of a market between 2 regions. The front cabin of
+// a short flight is a wider seat, and of a long flight a bed.
+// docs/business.md has what was read ("Fares by cabin").
+const shortFront = 0.57
+
+// level is where a class's fare is on a market, as a share of full fare
+// Y. The classes of first and business are filed lower on a market
+// inside 1 region.
+func (s step) level(longHaul bool) float64 {
+	if !longHaul {
+		switch cabins.Of(s.class) {
+		case cabins.First, cabins.Business:
+			return s.share * shortFront
+		}
+	}
+	return s.share
+}
+
 var ladder = []step{
 	{"F", "FOW", 2.50, fare.Rule{Refundable: true}, false, false},
 	{"J", "JOW", 1.67, fare.Rule{Refundable: true}, false, false},
@@ -158,6 +183,40 @@ var ladder = []step{
 	{"V", "VA21", 1.00 / fullOverLowest, fare.Rule{AdvancePurchaseDays: 21, ChangeFee: usd(15000)}, true, false},
 	{"S", "SA21WEB", 0.90 / fullOverLowest, fare.Rule{AdvancePurchaseDays: 21, ChangeFee: usd(15000)}, true, true},
 	{"N", "NA30", 0.80 / fullOverLowest, fare.Rule{AdvancePurchaseDays: 30, NoChanges: true}, true, false},
+	// Premium economy is a cabin with its own classes (internal/cabins).
+	// Its fares are a multiple of the main cabin's fares of the same
+	// terms: W of Y, E of H and T of V (premiumOverMain). The 3 classes
+	// are after the 14 that the ladder had, which keep their places. A
+	// list of the classes by cabin has them between business and the
+	// main cabin (ByCabin).
+	{"W", "WOW", 1.00 * premiumOverMain, fare.Rule{Refundable: true}, false, false},
+	{"E", "EA7", 1.70 / fullOverLowest * premiumOverMain, fare.Rule{AdvancePurchaseDays: 7, ChangeFee: usd(9900)}, false, false},
+	{"T", "TA21", 1.00 / fullOverLowest * premiumOverMain, fare.Rule{AdvancePurchaseDays: 21, ChangeFee: usd(15000)}, false, false},
+}
+
+// ByCabin is the booking classes of the ladder in the order of the
+// cabins from the front, and in a cabin the highest fare first.
+func ByCabin() []string {
+	out := make([]string, 0, len(ladder))
+	for _, cab := range cabins.Order() {
+		for _, s := range ladder {
+			if cabins.Of(s.class) == cab {
+				out = append(out, s.class)
+			}
+		}
+	}
+	return out
+}
+
+// ClassesOf is the booking classes of a cabin, the highest fare first.
+func ClassesOf(cab string) []string {
+	var out []string
+	for _, s := range ladder {
+		if cabins.Of(s.class) == cab {
+			out = append(out, s.class)
+		}
+	}
+	return out
 }
 
 // The share of booked travellers who do not come for the flight. The
@@ -760,7 +819,7 @@ func (t *Synthetic) fares(carrier, origin, destination string, branded bool) []f
 	}
 	for _, s := range ladder {
 		f := fare.Fare{Carrier: carrier, Origin: origin, Destination: destination, Class: s.class, Basis: s.basis,
-			OneWay: usd(int64(full*s.share) * 100), Rule: s.rule, Routing: routing, Directional: true}
+			OneWay: usd(int64(full*s.level(longHaul)) * 100), Rule: s.rule, Routing: routing, Directional: true}
 		f.Rule.Carriers = carriers
 		if !international {
 			// Within a country a connection is not a place to stay.
@@ -892,6 +951,10 @@ func Forecast(compartment string, seats int) []inventory.ClassDemand {
 		// The front cabin's mix, measured the same way: most of its
 		// travellers take the fare they can get back.
 		m = []mix{{"J", 0.01}, {"C", 0.62}, {"D", 0.37}}
+	case "W":
+		// Premium economy's mix is the world's own, until a flight has
+		// its record: most of its travellers take a fare with rules.
+		m = []mix{{"W", 0.10}, {"E", 0.35}, {"T", 0.55}}
 	default:
 		m = []mix{{"Y", .092}, {"B", .004}, {"M", .049}, {"H", .077}, {"Q", .158}, {"K", .179}, {"L", .150}, {"V", .055}, {"S", .083}, {"N", .153}}
 	}
@@ -1022,6 +1085,11 @@ func Authorizations(compartment string, seats int) []struct {
 			class string
 			share float64
 		}{{"J", 1}, {"C", 0.9}, {"D", 0.6}}
+	case "W":
+		shares = []struct {
+			class string
+			share float64
+		}{{"W", 1}, {"E", 0.9}, {"T", 0.6}}
 	default:
 		shares = []struct {
 			class string

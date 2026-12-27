@@ -439,7 +439,7 @@ func reaccomMoves(rec *pnr.PNR) bool {
 // carrier moves a disrupted passenger into that cabin when the fare class
 // is closed. It does not move them down a cabin without asking.
 func ReaccomClasses(own string) []string {
-	top := map[string]string{"F": "F", "C": "J", "Y": "Y"}[cabinOf(own)]
+	top := map[string]string{"F": "F", "C": "J", "W": "W", "Y": "Y"}[cabinOf(own)]
 	if own == "" || own == top {
 		return []string{top}
 	}
@@ -449,12 +449,13 @@ func ReaccomClasses(own string) []string {
 // classRank orders the classes for the call on the last seat: the cabins
 // from the front, and in a cabin the higher fare first.
 func classRank(class string) int {
-	for i, c := range tariff.Ladder() {
+	order := tariff.ByCabin()
+	for i, c := range order {
 		if c == class {
 			return i
 		}
 	}
-	return len(tariff.Ladder())
+	return len(order)
 }
 
 // callOrder is the order in which the bookings of a cancelled flight are

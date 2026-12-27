@@ -437,6 +437,19 @@ func (c *Cabin) Curve() [][]float64 {
 	return c.h.Curve()
 }
 
+// Booked is the bookings that the cabin's record has at a departure, as
+// the record weighs its departures: the sum of its curve over the time
+// frames and the classes.
+func (c *Cabin) Booked() float64 {
+	total := 0.0
+	for _, frame := range c.Curve() {
+		for _, n := range frame {
+			total += n
+		}
+	}
+	return total
+}
+
 // Sold keeps the bookings of the cabin's last departure by time frame
 // and class, and Last gives them back. They are not in the saved record.
 func (c *Cabin) Sold(book [Frames][]int) {

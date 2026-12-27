@@ -135,10 +135,13 @@ func MaintenancePerBlockHour(a refdata.Aircraft, age float64) float64 {
 
 // Aircraft is one aircraft of a carrier's fleet.
 type Aircraft struct {
-	Tail   string  `json:"tail"`
-	Type   string  `json:"type"`
-	Name   string  `json:"name"`
-	Seats  int     `json:"seats"`
+	Tail  string `json:"tail"`
+	Type  string `json:"type"`
+	Name  string `json:"name"`
+	Seats int    `json:"seats"`
+	// Cabins is the seats of each cabin from the front, as C12Y138. The
+	// caller sets it from the carrier's layouts (internal/cabins).
+	Cabins string  `json:"cabins,omitempty"`
 	Age    float64 `json:"age_years"`
 	Leased bool    `json:"leased"`
 	Lessor string  `json:"lessor,omitempty"`
@@ -215,9 +218,13 @@ func draw(parts ...string) float64 {
 
 // Offer is what a lessor asks for an aircraft today.
 type Offer struct {
-	Type    string  `json:"type"`
-	Name    string  `json:"name"`
-	Seats   int     `json:"seats"`
+	Type  string `json:"type"`
+	Name  string `json:"name"`
+	Seats int    `json:"seats"`
+	// Cabins is the seats of each cabin from the front, as the carrier
+	// that reads the offer fits the type. The caller sets it, and Seats
+	// with it (internal/cabins).
+	Cabins  string  `json:"cabins,omitempty"`
 	Age     float64 `json:"age_years"`
 	Rent    float64 `json:"rent_month"`
 	Term    int     `json:"term_months"`

@@ -48,7 +48,7 @@ func TestCompileReplayReadsTheRecordedDay(t *testing.T) {
 	if wn.DepMin != 13*60 || wn.ArrMin != 14*60 || wn.BlockMin != 60 || wn.Tail != "N8325D" {
 		t.Errorf("WN1234 %+v", wn)
 	}
-	if wn.Equipment != "73H" || wn.Seats != 174 {
+	if wn.Equipment != "73H" || wn.Seats != 175 {
 		t.Errorf("Southwest flies 737s: %s %d", wn.Equipment, wn.Seats)
 	}
 	if wn.Actual == nil || wn.Actual.DepDelay != 12 || wn.Actual.ArrDelay != 15 || wn.Actual.LateAircraft != 12 || wn.Actual.NAS != 3 {

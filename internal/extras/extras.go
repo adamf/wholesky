@@ -58,6 +58,10 @@ const (
 	Drink    = "DRK" // an alcoholic drink
 	Soft     = "SFT" // water or a soft drink, where the carrier charges for one
 	Comfort  = "KIT" // a pillow and a blanket
+	// Upgrade is a seat in the next cabin in front, sold to a passenger
+	// who has a booking in the cabin behind. No menu has it: the
+	// carrier's revenue management sets its price (rm.Upgrades).
+	Upgrade = "UPG"
 )
 
 // Names are the services in plain words, for a page that lists them.

@@ -343,12 +343,14 @@ func (w seatWorld) scorecardTable(code string, sc airline.Scorecard, day int64, 
 		"flights", "flown", "cancelled", "remaining", "on_time", "otp", "delay_min", "passengers", "seats", "load_factor",
 		"revenue_cents", "fares_cents", "other_revenue_cents", "unflown_cents", "cost_cents", "profit_cents", "margin", "score",
 		"ancillary_cents", "tickets", "taxes_collected_cents", "kept_from_partners_cents", "paid_to_partners_cents", "joint_venture_cents",
-		"bags_rushed", "bags_mishandled", "slots", "reserves", "misconnected", "denied", "volunteers", "decisions", "defaulted"}
+		"bags_rushed", "bags_mishandled", "slots", "reserves", "misconnected", "denied", "volunteers", "decisions", "defaulted",
+		"moved_up", "moved_down", "upgrades_sold", "upgrade_cents", "upgrades_given"}
 	row := []any{day, date.Format("2006-01-02"), code, closed, minute,
 		sc.Flights, sc.Flown, sc.Cancelled, sc.Remaining, sc.OnTime, sc.OTP, sc.DelayMin, sc.Passengers, sc.Seats, sc.LoadFactor,
 		sc.Revenue, fares, sc.Revenue - fares, sc.Unflown, sc.Cost, sc.Profit, sc.Margin, sc.Score,
 		sc.Ancillary, sc.Sales.Tickets, sc.Sales.Taxes, sc.Sales.Kept, sc.Sales.Paid, sc.Sales.Pooled,
-		sc.Bags.Rushed, sc.Bags.Mishandled, sc.Slots, sc.Reserves, sc.Misconnected, sc.Denied, sc.Volunteers, sc.Decisions, sc.Defaulted}
+		sc.Bags.Rushed, sc.Bags.Mishandled, sc.Slots, sc.Reserves, sc.Misconnected, sc.Denied, sc.Volunteers, sc.Decisions, sc.Defaulted,
+		sc.Cabins.MovedUp, sc.Cabins.MovedDown, sc.Cabins.UpgradesSold, sc.Cabins.UpgradeCents, sc.Cabins.UpgradesGiven}
 	return &airline.Table{Name: "scorecard", Columns: cols, Rows: [][]any{row}}
 }
 

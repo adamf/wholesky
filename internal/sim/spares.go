@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -33,7 +34,9 @@ type spareSignal struct {
 	Tail  string `json:"tail"`
 	Type  string `json:"type"`
 	Seats int    `json:"seats"`
-	At    string `json:"at"`
+	// Cabins is the seats of each cabin from the front, as C12Y138.
+	Cabins string `json:"cabins,omitempty"`
+	At     string `json:"at"`
 	// State is "spare" for an aircraft that the desk can give to a flight,
 	// "heavy check" for one that does not fly, and "in use" for a spare
 	// that has a flight today. Flight is that flight.
@@ -61,7 +64,7 @@ func (s *Sim) spareSignals(code string) (list []spareSignal, free, heavy int) {
 		if st.Carrier != code {
 			continue
 		}
-		sig := spareSignal{Tail: st.Tail, Type: st.Equipment, Seats: st.Seats, At: st.At, State: spareFree}
+		sig := spareSignal{Tail: st.Tail, Type: st.Equipment, Seats: st.Seats, Cabins: cabins.Version(cabins.On(code, st.Equipment, st.Seats)), At: st.At, State: spareFree}
 		switch took, used := s.spareUsed.Load(st.Tail); {
 		case st.Heavy:
 			sig.State, sig.DaysLeft, sig.BackOnDay = spareHeavy, st.Left, st.Back
