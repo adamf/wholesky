@@ -701,6 +701,9 @@ date. The figures are the seats that are sold before each day.
 | Saturday | 31,222 | 5,885,520 | 4,675,438 | 0.794 | $651 million |
 | Sunday | 35,272 | 6,622,520 | 5,895,558 | 0.890 | $861 million |
 
+The dollar figures of this table are of the fare level before 27
+December 2026, when the base fares were about 15 % higher.
+
 A Tuesday has 0.78 of the passengers of a Monday, and a Saturday 0.77.
 At the checkpoints a Tuesday has 0.82 of a Monday, and a Saturday 0.87.
 A Saturday has the fares of leisure travellers: $139 a passenger, where
@@ -771,7 +774,9 @@ liveandletsfly.com gives basic economy as 12 % of United's domestic
 passengers in 2023, and a page of thriftytraveler.com gives 16 % later.
 A page of ajc.com from 2015 says that about 65 % of the shoppers who see
 Delta's basic fare buy a dearer one. In the calibration world the mean
-seat sells for $155 in Basic, $181 in Main and $385 in Flex. Pages of
+seat sells for $135 in Basic, $158 in Main and $335 in Flex, on 27
+December 2026 with the base fares less the taxes. Before that the 3
+were $155, $181 and $385. Pages of
 aerocorner.com put a basic fare $35 under the main cabin for each
 direction at American, and $42 at United. Flex sells 1.1 % of the
 seats. No report of that share was found.
@@ -840,11 +845,17 @@ test is `TestWhatTheBrandsDoToADayOnAWorld`.
 | Seats chosen in advance, a part of the extras | $363,044 | $296,002 |
 | Profit of the day | $19.19 million | $24.09 million |
 
+The dollar figures of this table are of the fare level before 27
+December 2026, when the base fares were about 15 % higher.
+
 | Brand | Seats | Share of the seats in a brand | Fares | A seat |
 | --- | --- | --- | --- | --- |
 | `BASIC` | 43,368 | 0.173 | $9.43 million | $217.54 |
 | `MAIN` | 204,588 | 0.816 | $39.74 million | $194.24 |
 | `FLEX` | 2,611 | 0.010 | $0.93 million | $355.60 |
+
+The dollar figures of this table are of the fare level before 27
+December 2026, when the base fares were about 15 % higher.
 
 The 4 carriers do not gain alike. British Airways flies 0.666 full with
 no brands and 0.746 with them, and its revenue goes from $37.05 million
@@ -983,6 +994,9 @@ time 37 groups ask, and each has its default answer. The test is
 | Revenue | $88.62 million | $88.84 million |
 | Profit of the day | $24.09 million | $24.32 million |
 
+The dollar figures of this table are of the fare level before 27
+December 2026, when the base fares were about 15 % higher.
+
 | Groups | Number |
 | --- | --- |
 | Asked | 37 |
@@ -995,6 +1009,9 @@ time 37 groups ask, and each has its default answer. The test is
 | Seats that came back too late to sell | 16 |
 | Passengers booked at departure | 536 |
 | What the groups paid | $129,299, which is $226.44 for each seat that was paid for |
+
+The dollar figures of this table are of the fare level before 27
+December 2026, when the base fares were about 15 % higher.
 
 The profit of the day is $224,993 more with the groups. The 4 carriers
 do not gain alike. The revenue of British Airways is $329,179 more and
@@ -1194,7 +1211,9 @@ is about 12 % of the revenue of a carrier's flights on the 4 carriers of
 the compiled world that the measure flies. On the recorded day it is
 about 15 % of the day's revenue for each of United, American, Delta and
 Southwest (14.7 to 15.3 %, on 25 December 2026). Delta's report has
-15.5 % of its passenger revenue, and American's has 12.5 %.
+15.5 % of its passenger revenue, and American's has 12.5 %. The figures
+of the recorded day are of the fare level before 27 December 2026, when
+the base fares were about 15 % higher.
 
 ### Award seats
 
@@ -1267,6 +1286,9 @@ brings.
 | Of it, revenue of the day |  | $5.42 million | $0.13 million |
 | Upgrades |  | 2,591 | 2,161 |
 
+The dollar figures of this table are of the fare level before 27
+December 2026, when the base fares were about 15 % higher.
+
 With the programmes the profit of the day is $4.56 million more than
 with none. Each of the 4 carriers has more. The partners' cash is 0.120
 of the revenue of the flights. Of the 57,393 members, 52,807 have no
@@ -1292,6 +1314,9 @@ that sum over the same day's sum in the world with no programme.
 | 7 | 57,513 | $5.78 million | 0.060 | 52,656 | 293 | -$0.16 million |
 | 8 | 57,677 | $5.38 million | 0.040 | 52,565 | 227 | -$0.44 million |
 | 9 | 57,594 | $5.76 million | 0.027 | 52,351 | 136 | -$0.26 million |
+
+The dollar figures of this table are of the fare level before 27
+December 2026, when the base fares were about 15 % higher.
 
 On the first day the closed award seats bring $0.50 million more than
 the open ones. Each member who wanted an award buys a fare or does not
@@ -1401,6 +1426,9 @@ carrier then reads its record in 1 of 3 ways.
 | Sales read as demand | $37.6 million | $36.3 million | −3.3 % |
 | Unconstrained, class by class | $40.0 million | $40.5 million | +1.3 % |
 | Fare adjusted | $39.7 million | $40.9 million | +3.0 % |
+
+The dollar figures of this table are of the fare level before 27
+December 2026, when the base fares were about 15 % higher.
 
 - **Sales read as demand.** The forecast for the dear classes falls,
   the carrier holds fewer seats for them, and the cheap classes take the
@@ -1512,6 +1540,9 @@ ways. A busy day has a quarter more travellers than an ordinary day.
 | No overbooking | 0 | 0.788 | 1.42 % | 0 | $42.6 million |
 | A denied boarding counted at 2 fares | 7.1 % | 0.849 | 0.45 % | 3.9 | $44.0 million |
 | A denied boarding counted at 20 fares | 3.4 % | 0.824 | 1.22 % | 0.12 | $43.4 million |
+
+The dollar figures of this table are of the fare level before 27
+December 2026, when the base fares were about 15 % higher.
 
 The carrier that overbooks carries 7.7 % more passengers in the same
 seats and earns 3.2 % more. Its compensation is under 0.1 % of its
@@ -1637,14 +1668,17 @@ Each share is an estimate. A test holds the result against the reports.
 
 | Measure | Report | Simulator |
 | --- | --- | --- |
-| Network carriers, bag fees as a share of fares | 3.9 % (BTS, all US carriers) | 3.7 % |
+| Network carriers, bag fees as a share of fares | 3.9 % (BTS, all US carriers) | 4.3 % |
 | Network carriers, checked bags that pay | 45 % (American, 2018) | 46 % |
-| Network carriers, seat fees over bag fees | 0.65 to 1.1 | 0.80 |
-| Network carriers, extras as a share of fares | no report | 7.6 % |
-| US ultra-low-cost, extras for each passenger | $68.57 (Spirit), about $70 (Frontier) | $66.86 |
+| Network carriers, seat fees over bag fees | 0.65 to 1.1 | 0.79 |
+| Network carriers, extras as a share of fares | no report | 8.7 % |
+| US ultra-low-cost, extras for each passenger | $68.57 (Spirit), about $70 (Frontier) | $66.92 |
 | JetBlue, internet revenue | none | none |
 
-The results are of 24 December 2026, with the brands. Without them the
+The results are of 27 December 2026, with the brands and with the base
+fares less the taxes. The prices of the extras did not move, so they
+are a larger share of the lower fares: on 24 December 2026 the bag fees
+were 3.7 % of the fares and the extras 7.6 %. Without the brands the
 seat fees of the network carriers were 0.93 of their bag fees. A
 passenger in 1 of the 2 lowest classes paid for a seat then. With the
 brands a passenger in Basic whose booking asked for a seat pays.
@@ -1730,7 +1764,10 @@ to $25. The other fees are estimates.
 The OTA does not keep a share of the fare in most markets. The
 distribution system collects the booking fee from the carrier and passes
 about half to the agency. In the test world, distribution costs a
-network carrier 2.7 % of its fares and card fees cost 2.0 %.
+network carrier 2.7 % of its fares and card fees cost 2.0 %. The 2.7 %
+is of the fare level before 27 December 2026, when the base fares were
+about 15 % higher. A booking fee is a sum for each segment, so it is a
+larger share of the lower fares.
 
 A carrier has a channel policy. The action `channel` changes it.
 

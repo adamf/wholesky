@@ -659,7 +659,7 @@ have 5,599 passengers in the carriers' own books. Run it with
 
 The dollar figures of this section are of the fare level before 27
 December 2026, and were not measured again. The base fares were then
-about 14 % higher on a trip of 500 miles and 11 % higher at 2,500 miles
+about 17 % higher on a trip of 500 miles and 12 % higher at 2,500 miles
 ([business.md](business.md#the-taxes-in-the-reports-fare)). The counts
 of passengers do not change with the level.
 

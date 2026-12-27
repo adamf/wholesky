@@ -139,10 +139,14 @@ Say these before they do. Each is in
   ([business.md](business.md#the-calendar)). The schedule has no season.
 - A day's revenue is on the scorecard from 00:00, and its costs come as
   the flights fly. Read the profit when the day closes.
-- A day's margin is higher than an airline's year: 33 to 36 % for the 3
-  network carriers and 42 % for Southwest. This day is the busiest of
-  the year, and each carrier pays for its staff and its overheads at a
-  rate from Form 41 for 2019.
+- A day's margin was 33 to 36 % for the 3 network carriers and 42 % for
+  Southwest until 27 December 2026. The base fares then had the taxes
+  of the report's fare in them, and the rate for staff and overheads was
+  of 2019. A measure of the day at the new level, with the cabins 0.74
+  to 0.79 full, has 1 to 4 % and 11 %
+  ([business.md](business.md#the-bridge-to-an-airline)). The hosted day
+  has fuller cabins and was not measured again. This day is the busiest
+  of the year.
 - An airline on autopilot recovers a line by a simple rule: the fewest
   passengers on cancelled flights, then the fewest flights cancelled,
   then the least delay. It works 1 line at a time. An airline's recovery
