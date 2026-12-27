@@ -31,6 +31,12 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <section class="wide"><h2>What the passengers of cancelled flights were told</h2>
 <p class="muted" style="margin:0" id="told"></p></section>
 
+<section class="wide"><h2>A desk that solves the day <span class="n muted" id="recn"></span></h2>
+<p class="muted" style="margin:0 0 8px" id="recsum"></p>
+<div class="form" style="margin-bottom:8px"><label>a plan for the day<select id="recevent"><option value="">as it is</option><option value="closure">with an airport closed</option><option value="rate">with a rate of arrivals</option></select></label><label>airport<input id="recairport" placeholder="ORD" size="4"></label><label>in minutes<input id="recin" type="number" min="0" placeholder="60"></label><label>for minutes<input id="recdur" type="number" min="0" placeholder="180"></label><label>arrivals an hour<input id="recrate" type="number" min="1" placeholder="20"></label><button id="recgo">ask the solver</button></div>
+<p class="muted" style="margin:0 0 8px" id="recplan"></p>
+<div style="max-height:320px;overflow:auto"><table><thead><tr><th>move</th><th>flight</th><th>aircraft</th><th>passengers, of them who connect</th><th>cost</th><th>saves</th><th>why</th></tr></thead><tbody id="recmoves"></tbody></table></div></section>
+
 <section class="wide"><h2>Dispatch: the releases of the day <span class="n muted" id="relsn"></span></h2>
 <p class="muted" style="margin:0 0 8px" id="dispatchsum"></p>
 <div class="form" style="margin-bottom:8px"><label>try: extra minutes<input id="tryextra" type="number" min="0" max="120" placeholder="20"></label><label>try: fuel for the next leg<select id="trytanker"><option value="">as it is</option><option>on</option><option>off</option></select></label><label>&nbsp;<button id="trygo">Work out the money</button></label></div>
@@ -377,7 +383,30 @@ $("trygo").onclick = async () => {
   const r = await fetch("/carrier/" + CODE + "/dispatch?" + q.join("&")), v = await r.json();
   $("trial").textContent = r.ok && v.trial ? v.trial.text : (v.error || "the world did not answer");
 };
+const recText = p => "The day costs " + money(p.before) + " with no move and " + money(p.cost) + " under the plan (no plan is under " + money(p.bound) + "): " + p.count.cancelled + " flights cancelled where " + p.before_count.cancelled + " are, " + p.count.no_seat + " passengers with no seat today where " + p.before_count.no_seat + " are, " + p.count.missed + " who miss a connection where " + p.before_count.missed + " do, " + p.count.pax_delay_min + " minutes of delay of the passengers where " + p.before_count.pax_delay_min + " are. The problem has " + p.flights + " flights, " + p.aircraft + " aircraft and " + p.passengers + " passengers, and the solver took " + p.solve_ms + " ms" + (p.stopped ? " and stopped at its limit of time" : "") + ".";
+const recMoves = p => {
+  rows($("recmoves"), (p.moves || []).slice(0, 200), (tr, m) => { cell(tr, m.kind + (m.forced ? " (forced)" : "") + (m.minutes ? " " + m.minutes + "m" : "")); cell(tr, m.flight || (m.from + "-" + m.to)); cell(tr, (m.aircraft || "") + (m.was && m.was !== m.aircraft ? " for " + m.was : "")); cell(tr, m.passengers + ", " + m.connecting); cell(tr, money(m.cost)); cell(tr, money(m.saves)); cell(tr, m.why || "", "wrap"); });
+  if (!(p.moves || []).length) { const tr = document.createElement("tr"); cell(tr, "the plan has no move").colSpan = 7; $("recmoves").appendChild(tr); }
+};
+let recAsked = false;
+async function recoveryDesk() {
+  const r = await fetch("/carrier/" + CODE + "/recovery"); if (!r.ok) { $("recsum").textContent = "this world has no desk that solves the day for " + CODE; return; }
+  const v = await r.json(), pol = v.policy;
+  $("recn").textContent = "· " + v.trouble + " lines in trouble";
+  $("recsum").textContent = "The desk solves the day from " + v.solve_at + " lines in trouble: an aircraft with a leg that has no aircraft or no crew, or that leaves more than " + v.late_min + " minutes late. Under that it mends each line alone. The policy: passengers ×" + pol.passengers + ", cost ×" + pol.cost + ", the next morning ×" + pol.morning + "; a plan that cancels more than " + pol.cancels + " flights is a decision of the operations seat. " + (v.last ? "The last plan, at " + v.last.at + " (" + v.last.why + "): " + v.last.choice + (v.last.done ? ", " + v.last.done.swapped + " legs with another aircraft, " + v.last.done.cancelled + " cancelled, " + v.last.done.held + " held, " + v.last.done.ferried + " ferries, " + v.last.done.refused + " moves that the day did not take; the day then at " + money(v.last.done.then_cost) + " by the solver's count" : "") + ". " + recText(v.last) : "The desk has made no plan today.");
+  if (!recAsked && v.last) recMoves(v.last);
+}
+$("recgo").onclick = async () => {
+  const q = ["plan=1"]; if ($("recevent").value) { q.push("event=" + $("recevent").value, "airport=" + encodeURIComponent($("recairport").value)); for (const [id, name] of [["recin", "in"], ["recdur", "duration"], ["recrate", "rate"]]) if ($(id).value !== "") q.push(name + "=" + encodeURIComponent($(id).value)); }
+  $("recplan").textContent = "the solver is at work…";
+  const r = await fetch("/carrier/" + CODE + "/recovery?" + q.join("&")), v = await r.json();
+  if (!r.ok || !v.plan) { $("recplan").textContent = v.error || "the world did not answer"; return; }
+  recAsked = true;
+  $("recplan").textContent = "A plan that was asked for" + (v.plan.event ? ", with " + v.plan.event : "") + ", and nothing is carried out. " + recText(v.plan);
+  recMoves(v.plan);
+};
 state(); setInterval(state, 10000);
+recoveryDesk(); setInterval(recoveryDesk, 10000);
 told(); setInterval(told, 10000);
 dispatched(); setInterval(dispatched, 10000);
 flowDesk(); setInterval(flowDesk, 10000);

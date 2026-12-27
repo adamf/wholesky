@@ -10,6 +10,7 @@ package dayplan
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
 
 	"github.com/adamf/jetway/pkg/recovery"
@@ -75,9 +76,11 @@ type SolveOptions struct {
 // may not fly a leg that a limit of a defect stops. The airports that
 // take no landing are closed for that time.
 //
-// The problem has no crews. The desk has no lever that gives a leg to
-// another crew, so the solver takes each flight to have its crew, and the
-// plan then works the crews as it does on any day.
+// The crews are the duties of the plan, and each keeps its flights: the
+// desk has no lever that gives a leg to another crew. A crew is where its
+// duty has brought it, so a leg whose crew did not come does not fly in
+// the solver's day. The solver has no limit of a duty and no reserve:
+// the plan of the day works those when the plan is carried out.
 func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOptions) recovery.Problem {
 	if p == nil {
 		return recovery.Problem{}
@@ -117,6 +120,16 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 	// legs that a limit of a defect stops for an aircraft.
 	air := map[string]world.Flight{}
 	barred := map[string]map[string]bool{}
+	// duties is the legs of each crew: at is the minute of the leg, to
+	// where it lands when it has flown, and from where the crew stays
+	// when the leg is cancelled for good. in says the leg is in the
+	// problem.
+	type dutyLeg struct {
+		at       int
+		from, to string
+		in, flew bool
+	}
+	duties := map[string][]dutyLeg{}
 	for _, lk := range lines {
 		legs := all[lk]
 		for i, f := range legs {
@@ -124,6 +137,10 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 			pf := p.Flights[key]
 			if pf == nil || pf.Off {
 				continue
+			}
+			crew := pf.DutyOn(f.Tail) + "/" + strconv.Itoa(pf.Duty)
+			if pf.Reserve {
+				crew += "/reserve"
 			}
 			if opt.AsFlown {
 				fl := recovery.Flight{ID: key, From: f.From, To: f.To, Dep: f.DepMin, Arr: f.ArrMin, Type: f.Equipment}
@@ -143,13 +160,16 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 			}
 			left := gone(f, pf, now)
 			if left && (pf.Cancelled || f.ArrMin+pf.ArrDelay <= now) {
+				duties[crew] = append(duties[crew], dutyLeg{at: f.DepMin, from: f.From, to: f.To, flew: !pf.Cancelled})
 				continue
 			}
 			if pf.Cancelled && (!pf.own() || p.released[key] || (opt.Final != nil && opt.Final(f))) {
+				duties[crew] = append(duties[crew], dutyLeg{at: f.DepMin, from: f.From, to: f.To})
 				continue
 			}
+			duties[crew] = append(duties[crew], dutyLeg{at: f.DepMin, from: f.From, to: f.To, in: true})
 			tail := p.aircraft(f)
-			fl := recovery.Flight{ID: key, From: f.From, To: f.To, Dep: f.DepMin, Arr: f.ArrMin, Aircraft: tail, Type: f.Equipment, Left: left}
+			fl := recovery.Flight{ID: key, From: f.From, To: f.To, Dep: f.DepMin, Arr: f.ArrMin, Aircraft: tail, Crew: crew, Type: f.Equipment, Left: left}
 			if fl.Arr <= fl.Dep {
 				fl.Arr = fl.Dep + max(f.BlockMin, 1)
 			}
@@ -182,6 +202,38 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 	if opt.AsFlown {
 		pr.Now = 0
 		return pr
+	}
+	// Each crew is where the legs of its duty that are not in the problem
+	// left it: where the last of them that flew landed, or where the first
+	// of them that was cancelled begins.
+	var crews []string
+	for id := range duties {
+		crews = append(crews, id)
+	}
+	sort.Strings(crews)
+	pr.FixedCrews, pr.Sit = true, MinTurnMin
+	for _, id := range crews {
+		legs := duties[id]
+		sort.SliceStable(legs, func(i, j int) bool { return legs[i].at < legs[j].at })
+		at, in := "", false
+		for _, l := range legs {
+			if l.in {
+				if at == "" {
+					at = l.from
+				}
+				in = true
+				break
+			}
+			switch {
+			case l.flew:
+				at = l.to
+			case at == "":
+				at = l.from
+			}
+		}
+		if in {
+			pr.Crews = append(pr.Crews, recovery.Crew{ID: id, At: at})
+		}
 	}
 	due := map[string]string{}
 	for _, c := range checks {

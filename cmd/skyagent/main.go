@@ -302,7 +302,7 @@ type actArgs struct {
 	Count      int      `json:"count,omitempty" jsonschema:"standby: how many crews. hedge: per cent of the fuel. grow: round trips a day. channel: the amount, or 1 and 0 for on and off. authorize, capacity: the number of bookings. awards: the per cent of each main cabin that is open to awards, from 1 to 30"`
 	Unit       string   `json:"unit,omitempty" jsonschema:"respond: pilots, flight attendants or ground. channel: ota, tmc or agency. brand: the brand's code, as rm lists the ladder. fix: the defect, by its id or by the number of its item, as aircraft lists them"`
 	Choice     string   `json:"choice,omitempty" jsonschema:"respond: accept, counter or refuse. channel: the lever. reroute: around (fly the route around the airspace) or ground (wait at the gate). defects: the order in which a station closes the open defects: due, limits or short. fix: fix or defer"`
-	Policy     string   `json:"policy,omitempty" jsonschema:"noc: absorb, thin 15%, thin 30% or standby crews. hedge: swap, cap or collar. grow: the aircraft type. forecaster: the forecaster's name. reaccommodate: own, partners or any. tell: at once, with the flight or nobody. noshow: cancel the rest or keep the rest. defects: limits, fix or defer. deice: hold or again"`
+	Policy     string   `json:"policy,omitempty" jsonschema:"noc: absorb, thin 15%, thin 30% or standby crews. recovery: name=value parts, passengers= cost= morning= (weights from 0 to 10) and cancels= (flights from 0 to 500). hedge: swap, cap or collar. grow: the aircraft type. forecaster: the forecaster's name. reaccommodate: own, partners or any. tell: at once, with the flight or nobody. noshow: cancel the rest or keep the rest. defects: limits, fix or defer. deice: hold or again"`
 	Protect    *float64 `json:"protect,omitempty" jsonschema:"strategy: multiplies the seats held back for higher fares; 1 is what the flight's record sets"`
 	Overbook   *float64 `json:"overbook,omitempty" jsonschema:"strategy: multiplies the bookings authorised over the seats; 0 does not overbook, 1 is what the record sets"`
 	Floor      *string  `json:"floor,omitempty" jsonschema:"strategy: the lowest class sold; an empty string sells every class"`
@@ -940,6 +940,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addAuditTool(srv, s)
 	addDispatchTool(srv, s)
+	addRecoveryTool(srv, s)
 	addExportTool(srv, s)
 	return srv
 }
