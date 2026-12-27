@@ -131,14 +131,38 @@ func waitsForAGate(s *Sim, f world.Flight) bool {
 // minutes for a gate and go to a remote stand has that on the board and
 // in the operations centre.
 func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
-	s := bootWorld(t, Options{DecisionWindow: 3 * time.Second, climateOf: func(string, time.Month) (float64, bool) { return 25, true }})
-	s.clock.Sync(time.Now(), 1, 0)
+	// The operations centre counts the arrivals of wide-body aircraft that
+	// wait for a gate, and this world has no such aircraft. So the first 2
+	// aircraft of the largest carrier are Boeing 787-9 with 290 seats. The
+	// schedule has that before the world starts: the systems of a carrier
+	// read the schedule while they run, and a test that writes a flight
+	// then has a data race with them.
+	m := smallWorld(t)
+	count := map[string]int{}
+	for _, f := range m.Flights {
+		count[f.Carrier]++
+	}
 	cc := ""
-	for code := range s.Tenants {
-		if cc == "" || len(s.Flights[cc]) < len(s.Flights[code]) || (len(s.Flights[cc]) == len(s.Flights[code]) && code < cc) {
+	for code, n := range count {
+		if cc == "" || count[cc] < n || (count[cc] == n && code < cc) {
 			cc = code
 		}
 	}
+	wideTails := map[string]bool{}
+	for i := range m.Flights {
+		f := &m.Flights[i]
+		if f.Carrier != cc || f.Tail == "" {
+			continue
+		}
+		if len(wideTails) < 2 {
+			wideTails[f.Tail] = true
+		}
+		if wideTails[f.Tail] {
+			f.Equipment, f.Seats = "789", 290
+		}
+	}
+	s := bootManifest(t, m, Options{DecisionWindow: 3 * time.Second, climateOf: func(string, time.Month) (float64, bool) { return 25, true }})
+	s.clock.Sync(time.Now(), 1, 0)
 	hub := s.carriers[cc].Hub
 	if _, err := s.applyInject(context.Background(), nocEvent{Kind: "weather", Airport: hub, Start: 1, Duration: 24*60 - 1, Factor: 0.99, Wx: " Snow"}); err != nil {
 		t.Fatal(err)
@@ -216,13 +240,17 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 	if hubIced == 0 {
 		t.Fatalf("no departure of %s from %s is de-iced: the test needs one", cc, hub)
 	}
-	// A flight that waits for a gate and goes to a remote stand.
-	var first = s.Flights[cc][0]
+	// A flight that waits for a gate and goes to a remote stand. It is of
+	// a wide-body aircraft.
+	var first world.Flight
 	for _, f := range s.Flights[cc] {
-		if !s.fate.Of(f).Cancelled && s.fate.Gates(cc, f.To) > 0 {
+		if !s.fate.Of(f).Cancelled && s.fate.Gates(cc, f.To) > 0 && dayplan.GateSizeOf(f.Equipment, f.Seats) == dayplan.GateWide {
 			first = f
 			break
 		}
+	}
+	if first.Number == "" {
+		t.Fatalf("%s flies no wide-body aircraft to an airport where it has a gate: the test needs one", cc)
 	}
 	in := s.fate.TaxiIn(first)
 	row := func() airline.FlightState {
@@ -256,16 +284,7 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 	s.fate.Update(first, func(pf *dayplan.Flight) { pf.GateSize = size })
 	// The operations centre counts the arrivals of wide-body aircraft that
 	// wait, and the departures that the carrier's policy held. For its
-	// picture the first flight is of a Boeing 787-9, and 1 departure of the
-	// hub was held 5 minutes.
-	at := -1
-	for i, f := range s.Flights[cc] {
-		if dayplan.Key(f) == dayplan.Key(first) {
-			at = i
-		}
-	}
-	was := s.Flights[cc][at]
-	s.Flights[cc][at].Equipment, s.Flights[cc][at].Seats = "789", 290
+	// picture 1 departure of the hub was held 5 minutes.
 	// The board has the stand of a departure whose aircraft a tug took off
 	// its gate at 1140.
 	s.fate.Update(held, func(pf *dayplan.Flight) { pf.DeIceHold, pf.Stand, pf.TowAt = 5, 15, 700 })
@@ -293,7 +312,6 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 		}
 	}
 	v, ok := w.NOC(cc)
-	s.Flights[cc][at] = was
 	s.fate.Update(held, func(pf *dayplan.Flight) { pf.DeIceHold = 0 })
 	if !ok {
 		t.Fatal("no operations centre")

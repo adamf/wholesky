@@ -25,6 +25,13 @@ import (
 
 func bootWorld(t *testing.T, opts Options) *Sim {
 	t.Helper()
+	return bootManifest(t, smallWorld(t), opts)
+}
+
+// bootManifest boots a world that a test compiled, and changed before any
+// system read it.
+func bootManifest(t *testing.T, m *world.Manifest, opts Options) *Sim {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	t.Cleanup(cancel)
 	if opts.Log == nil {
@@ -32,7 +39,7 @@ func bootWorld(t *testing.T, opts Options) *Sim {
 	}
 	// Tests live on loopback; the internet rule stays for the deployment.
 	opts.AllowPrivatePeers = true
-	s, err := Boot(ctx, smallWorld(t), opts)
+	s, err := Boot(ctx, m, opts)
 	if err != nil {
 		t.Fatalf("boot: %v", err)
 	}
