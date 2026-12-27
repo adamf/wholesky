@@ -7,7 +7,7 @@ bookings need, crossing TCP sockets.
 
 I built it to find out what breaks when the systems are separate and talk
 only by message. Every time the world got bigger, it found bugs in Jetway.
-Each fix is in Jetway, and wholesky now pins Jetway v0.1.132.
+Each fix is in Jetway, and wholesky now pins Jetway v0.1.134.
 
 **The hosted demos are not running at present.** The machines were
 stopped in September 2026.
@@ -157,10 +157,17 @@ bookings that a person must now handle. Closing Heathrow cancels about 680
 flights in about 7 seconds of message traffic. Reopening Heathrow stops
 the cascade before it completes.
 
-Aircraft already airborne toward a closed airport do not vanish. Their
-operating carriers transmit **DIV** messages that name the nearest open
-alternate. The Eye reroutes each aircraft when the message reaches it. The
-diverted aircraft turn amber as they turn away.
+An aircraft that is airborne toward an airport that you close does not
+vanish. The closure is in the plan of the day. The flight holds at the
+airport on the fuel of its dispatch release, and then flies to the
+alternate of that release. Its carrier transmits a **DIV** message at the
+minute at which the flight leaves its hold. The Eye turns the aircraft
+when the message reaches it, and the diverted aircraft turn amber as
+they turn away. A flight that still holds when you open the airport
+lands there after all. An airport that you do not open is closed in the
+plan of the next day too.
+[docs/noc.md](docs/noc.md#a-destination-that-takes-no-landing) has the
+rules.
 
 Every aircraft on the map flies because an MVT message crossed the switch.
 The Eye subscribes to the buses that the world publishes on. It knows only
@@ -448,19 +455,26 @@ The bar at the top of the globe shows what the aircraft in the air were
 sold for and what has been bought since boot. The ledger behind the bar
 is rebuilt from the books at every start.
 
-Every cent is synthetic, and the level is calibrated. A test fills a US
-world of 12 carriers and 12,237 flights. It holds the fares that the
-travellers paid, summed over the world, within 3 % of the report's line.
-The result is 1.008. On that calibration day 1 traveller in 16 pays full
-fare, and more than half fly in the 4 cheapest classes. About 1 in 45
-flies in the front cabin.
+Every cent is synthetic, and the level is calibrated. The report's fare
+is the price of a ticket with its taxes. Since 27 December 2026 the base
+fares are filed from the report's line less the taxes of a nonstop trip.
+The taxes are collected on top. At 1,000 miles the line is $230.40
+and the base fare $200.00
+([docs/business.md](docs/business.md#the-taxes-in-the-reports-fare)).
+A test fills a US world of 12 carriers and 12,237 flights. It holds the
+price that the travellers paid with the taxes, summed over the world,
+within 3 % of the report's line. It holds each of 5 bands of distance
+within a tenth. The result is 1.002. On that calibration day 1 traveller in 16
+pays full fare, and more than half fly in the 4 cheapest classes. About
+1 in 45 flies in the front cabin.
 [docs/business.md](docs/business.md#calibration) has the table of the
 test.
 
 On 18 November 2026 the recorded day, filled to a load factor of 0.85,
 came to $624M across 30,017 legs. The average fare was $197 a
 passenger-leg. That measure is older than the brands, the groups and the
-frequent flyer programmes.
+frequent flyer programmes, and it is of the fare level before 27
+December 2026.
 
 ![The priced sky: the recorded day's evening banks, with what the aircraft in the air were sold for and what has been bought since boot](docs/the-priced-sky.jpg)
 
@@ -525,6 +539,11 @@ it and names the source of each number.
 - **Growth.** Each carrier has a book that keeps its cash across days.
   A carrier can ask what a new service would carry, earn and cost, and
   order it.
+- **The bridge to an airline.** `GET /carrier/<code>/finance` and the
+  `finance` tool have a carrier's revenue and cost for a seat-mile, line
+  by line. Each line is beside the figure that the airlines of its kind
+  published for 2025. [Status](#status) has what the recorded day earns
+  beside the carriers' reports.
 - **Brands, groups and loyalty.** A network carrier and a low-cost
   carrier sell the main cabin as 3 brands. Groups of 10 or more ask for
   seats at a price. Each carrier has a frequent flyer programme.
@@ -623,12 +642,12 @@ deadline, the simulator applies the default.
 
 A carrier has 11 departments. 9 of them send decisions to a seat that
 sets them to manual. Sales and treasury have levers only. A lever is an
-action that a seat takes at any moment, and the 36 levers are all kinds
+action that a seat takes at any moment, and the 38 levers are all kinds
 of `POST /carrier/<code>/act`.
 
 | Department | The simulator asks the seat | Levers |
 | --- | --- | --- |
-| `ops`, operations control | Announce a delay, or hold it. Take the spare, substitute a smaller aircraft, or cancel. Recover legs that have no aircraft: by the desk's rule, a cancellation, a ferry or a swap. Ferry an aircraft that ends the day out of place, or leave it. Under a night rule, hold the flight, cancel it, or land at the nearest open airport. Leave on time, or wait for passengers off a late inbound flight. For an arrival that no gate is free for: wait, take a remote stand, or tow an aircraft off a gate. | `cancel`, `reinstate`, `retime`, `substitute`, `swap`, `ferry`, `reaccommodate`, `tell`, `noshow`, `deice`, `extrafuel`, `tanker` |
+| `ops`, operations control | Announce a delay, or hold it. Take the spare, substitute a smaller aircraft, or cancel. Recover legs that have no aircraft: by the desk's rule, a cancellation, a ferry or a swap. Ferry an aircraft that ends the day out of place, or leave it. Under a night rule, hold the flight, cancel it, or land at the nearest open airport. Leave on time, or wait for passengers off a late inbound flight. For an arrival that no gate is free for: wait, take a remote stand, or tow an aircraft off a gate. For a plan of the desk that solves the day, when it cancels more flights than the carrier's policy takes: take the plan, mend line by line, or leave the day. | `cancel`, `reinstate`, `retime`, `substitute`, `swap`, `ferry`, `reaccommodate`, `tell`, `noshow`, `deice`, `extrafuel`, `tanker`, `recovery`, `solve` |
 | `crew`, crew control | Cancel, or bring in a standby crew. Away from a crew base, cancel or position a reserve crew. | `reserves`, `standby`, `position` |
 | `slots`, flow management | Take a slot, or send a ready message (REA). Take a time in a program of the United States, exchange slots, or route the flight out. Fly a required reroute, or wait on the ground. | `ready`, `subs`, `moveup`, `reroute` |
 | `pricing`, pricing and revenue management | Answer a rival's fare move as the desk would, or hold the fares. Accept a group's quote, make a counter-offer, or refuse. | `fares`, `class`, `authorize`, `capacity`, `lift`, `strategy`, `plan`, `forecaster`, `brand`, `awards` |
@@ -686,13 +705,17 @@ weather will cost under each recovery policy, by Monte Carlo and Latin
 hypercube sampling, and it can read the real terminal forecasts from
 aviationweather.gov. `cmd/skynoc` runs the same projections offline
 against a compiled world. [docs/noc.md](docs/noc.md) describes both.
+The same page has the desk that solves the day. It shows the carrier's
+policy and the last plan with its moves, and a form asks for a plan
+([docs/noc.md](docs/noc.md#the-levers-the-route-and-the-tool)). The
+solver is not one of the policies of the projection.
 
 ![United's operations centre at 10:59 with weather over four of its stations: the regulations on its flights, a projection of 300 plays under four policies with the cost histogram and the uncertainties that move it, and the crews nearest their limits](docs/the-noc.jpg)
 
 ### Tools for a model
 
 Agents have the same controls. The JSON API is under `/carrier/<code>/…`.
-`cmd/skyagent` serves that API as 44 tools, in 2 ways.
+`cmd/skyagent` serves that API as 45 tools, in 2 ways.
 
 - **MCP over stdio.** Claude Code or Claude Desktop starts
   `skyagent -world URL` as its MCP server.
@@ -709,7 +732,7 @@ Agents have the same controls. The JSON API is under `/carrier/<code>/…`.
 | A seat that is shared | `give_role`, `take_back_role`, `take_role` |
 | Decisions and levers | `inbox`, `wait`, `set_department`, `decide`, `act` |
 | Revenue management and fares | `rm`, `rm_flight`, `rm_trips`, `rm_whatif`, `fares` |
-| Operations | `weather`, `noc`, `project`, `inject`, `flow`, `dispatch`, `aircraft`, `crew`, `crew_member`, `turnaround`, `reaccommodation`, `reaccommodate` |
+| Operations | `weather`, `noc`, `project`, `inject`, `flow`, `dispatch`, `recovery`, `aircraft`, `crew`, `crew_member`, `turnaround`, `reaccommodation`, `reaccommodate` |
 | Money and the network | `economy`, `finance`, `growth`, `schedule` |
 | Runs and records | `run`, `audit`, `export` |
 | A node of your own | `pack`, `claim`, `unclaim`, `register_node` |
@@ -1063,11 +1086,43 @@ links the list of it.
   day ends with 325 to 449 flights cancelled, of 103,688. It ends with
   61 to 96 aircraft out of place
   ([docs/noc.md](docs/noc.md#defects-and-the-minimum-equipment-list)).
-  The desk recovers 1 line at a time. It does not solve the aircraft, the crews
-  and the passengers of the whole day together.
+  This desk mends 1 line at a time, with the aircraft of its station.
   [docs/noc.md](docs/noc.md#a-new-day) has the rules of a new day, and
   [the same document](docs/noc.md#recovery-by-hand) has the levers
   `swap`, `ferry` and `position`.
+- **The desk that solves the day.** When a day breaks many lines of a
+  carrier, the lines want the same aircraft and the same seats. The
+  operations desk can then give the carrier's whole day to a solver,
+  jetway's `pkg/recovery`, and carry its plan out. A plan has the
+  aircraft of each leg, the flights that it cancels, the flights that
+  wait and the ferries. Its cost has the passengers of each flight and
+  their trips. The tool `recovery` and
+  `GET /carrier/<code>/recovery?plan=1` give a seat or a model a plan,
+  and carry nothing out. The lever `solve` has the desk solve the day
+  and carry the plan out, and the lever `recovery` sets the carrier's
+  policy. A plan that cancels more flights than the policy takes is a
+  decision of the operations seat. 5 days were measured. On each, a
+  plan that the desk carried out cancelled 2 to 19 flights more than the
+  desks that mend line by line. On each of those days 3 % to 35 % fewer
+  passengers missed a connection. A carrier that sets nothing therefore
+  has `auto=off`, and its desk solves the day only when a seat or a
+  model asks. The desk carries a plan out only when the solver's day
+  agrees with the plan of the day within 5 flights or a fifth. With that
+  guard it carried out the plan of 1 of the same 5 days, and mended line
+  by line on the other 4
+  ([docs/noc.md](docs/noc.md#the-days-that-break)). The
+  solver's day has no reserve and no crew desk, the desk moves no crew,
+  and the policy is not in the state file
+  ([docs/noc.md](docs/noc.md#what-the-desk-that-solves-the-day-does-not-do)).
+  A live check on 27 December 2026 had a world of 12 carriers of Europe.
+  A plan came back in 3 to 5 seconds for a carrier of 175 to 340
+  flights. The seat had set `cancels=0`. One plan cancelled 5 flights
+  more than the day had, and came to the seat as a decision with 2
+  costs. The day cost about $871,000
+  with no move and about $614,000 under the plan. The seat took the
+  plan, and the desk made 5 swaps, 5 cancellations, 12 holds and 3
+  ferries. The day as the solver then counted it was at about $825,000,
+  because 4 ferries had no crew.
 - **Crews that change aircraft.** The plan cuts each duty for 1 aircraft.
   Two crews then change aircraft with each other at a station. Each must
   have 40 minutes or more, and the 2 aircraft must be of 1 type. In the sky as
@@ -1137,13 +1192,24 @@ links the list of it.
   sets the minutes of holding fuel that a carrier adds, and `tanker`
   sets whether a flight carries fuel for the next leg. A flight in the
   air to an airport that takes no landing holds on its fuel, and then
-  flies to its alternate. In 14 days of the compiled sky, 54,422 to
+  flies to its alternate. The rule is the same for a closure that is
+  added to the day and for weather under the limits. Since 27 December
+  2026 it is the same for an airport that a person closes from the globe
+  ([docs/noc.md](docs/noc.md#a-destination-that-takes-no-landing)). A
+  flight that is over a weight limit leaves cargo and then bags. Its
+  loadsheet does not weigh the bags that it leaves (jetway v0.1.133). In
+  14 days of the compiled sky, 54,422 to
   54,535 flights a day have an alternate that the rules require. The
   fuel for the next legs saves $1.164 million to $1.168 million a day.
   The desk plans no route and has no wind, and it lands no flight for
-  fuel. [docs/noc.md](docs/noc.md#dispatch) describes the desk, and
+  fuel. A flight that leaves before a known closure begins, and lands in
+  it, lands as planned. [docs/noc.md](docs/noc.md#dispatch) describes
+  the desk, and
   [the list](docs/noc.md#what-the-dispatch-desk-does-not-do) says what
-  it does not do.
+  it does not do. In a live check on a running world in December 2026, a
+  person closed Munich from the globe. 5 flights were in the air to it.
+  Each held 10 to 13 minutes and had Augsburg as its alternate. 3 landed
+  there, and 2 landed at Munich after all.
 - **Revenue management with a plan and its trials.** Each flight keeps a
   record of its booking window over 16 time frames. Each carrier also
   keeps a record of each whole trip over 1 or 2 legs. A network programme
@@ -1159,7 +1225,9 @@ links the list of it.
   cabin as the brands `BASIC`, `MAIN` and `FLEX`. An ultra-low-cost
   carrier has no ladder. In a test of 4 carriers and 1,532 flights, the
   day's revenue is $83.28 million with no brands and $88.62 million with
-  the default ladders. The front cabins have no brands, and a sale by
+  the default ladders. The dollar figures of that test are of the fare
+  level before 27 December 2026. So are those of the tests of the groups
+  and of the programmes. The front cabins have no brands, and a sale by
   teletype carries none
   ([docs/business.md](docs/business.md#what-the-brands-leave-out)).
 - **Groups.** A group of 10 or more asks a carrier for seats on a flight
@@ -1228,13 +1296,32 @@ links the list of it.
 - **Money over days.** At each midnight the simulator closes each
   carrier's scorecard into its book, and profit goes to cash. Opening
   cash is 18 % of a year's revenue. One cost line, staff and overheads,
-  carries what the world does not model, at a rate from Form 41 for
-  2019. On 25 December 2026 the recorded day ended with margins of 33.4 %
-  for United, 34.9 % for American, 35.9 % for Delta and 42.2 % for
-  Southwest. That is higher than an airline's year, and
-  [docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model)
-  says why. A carrier does not drop a service or fail
+  carries what the world does not model. Its table is of Form 41 for
+  2019, brought to 2025 by the carriers' own reports
+  ([docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model)).
+  A carrier does not drop a service or fail
   ([docs/business.md](docs/business.md#what-is-missing)).
+- **The margin of the recorded day.** On 25 December 2026 the recorded
+  day ended with margins of 33 to 42 %. The carriers' reports for 2025 have
+  1.5 to 9.2 %. The work of 27 December 2026 found the causes and fixed
+  3 of them. The base fares had the taxes of the report's fare in them.
+  The cost table was of 2019. The rate for staff and overheads paid 2
+  times for the events of a day, and it had no version. After the 3
+  fixes, a measure of the recorded day has margins of 0.7 % for United
+  and 3.3 % for American. Delta has 4.0 % and Southwest 10.9 %. The
+  cabins of that measure are 0.74 to 0.79 full, where the hosted day
+  had 0.87. The reports have 8.0 %, 2.7 %, 9.2 % and 1.5 %
+  ([docs/business.md](docs/business.md#the-recorded-day-step-by-step)).
+  `GET /carrier/<code>/finance` and the `finance` tool have the bridge
+  of a carrier. Each line is in cents for a seat-mile, beside the
+  published figure for the airlines of its kind. 2 causes are not
+  fixed. The fuel is of the world's day. The reference price is $3.33 a
+  gallon on 26 January 2027, and the year of the fares had a mean of
+  $2.23. The recorded day is a peak day, and the margin of a week is not
+  measured. The maintenance line of a network carrier is 70 % over the
+  reports' line, and that finding is open.
+  [docs/business.md](docs/business.md#the-bridge-to-an-airline) has each
+  cause and each line.
 - **Security.** In September 2026 a pass with 6 auditors over both
   codebases covered everything that the internet can reach. The control
   plane between the world's machines is behind the world's secret, the
@@ -1261,7 +1348,7 @@ links the list of it.
   [docs/noc.md](docs/noc.md).
 
 Each of those came from the world growing and Jetway breaking somewhere
-new. Jetway is now at v0.1.132, and every fix carries a regression test
+new. Jetway is now at v0.1.134, and every fix carries a regression test
 that failed before it.
 
 The following are not yet done:
@@ -1280,6 +1367,9 @@ The following are not yet done:
 - A route over airways and the wind in the fuel of a flight. The fuel
   rules of the states that are neither the United States nor of the
   European scheme.
+- The reserves and the crew desk in the problem of the desk that solves
+  the day. Until then a carrier's desk solves the day only when a seat
+  or a model asks.
 - Terminals at an airport, and a gate of 1 carrier for another.
 - The work and the cost of a heavy check, the mechanics and the store
   of a station, and an equipment list for each aircraft type.
@@ -1320,7 +1410,8 @@ names its sources where it uses them.
 | US Transportation Security Administration | The count of passengers at its checkpoints for each day of 2025, for the travellers of each day of the week and each month | [docs/business.md](docs/business.md#the-calendar) |
 | EUROCONTROL | The taxi times of 10 airports of Europe, and the means for the airports that have none of their own. The fuel that a flight burns, from the emissions calculator. The formula of the en-route charge. The slot messages of the ATFCM Users Manual. | [docs/noc.md](docs/noc.md#taxi-times), [docs/business.md](docs/business.md#fuel), [docs/business.md](docs/business.md#airports), [docs/missing-systems.md](docs/missing-systems.md#operations-systems-mostly-off-the-wire) |
 | Jacobs, Review of Airport Charges 2024 | The charges for a landing and a take-off at 50 airports | [docs/business.md](docs/business.md#airports) |
-| US Form 41 for 2019, from the MIT Airline Data Project | The rate for staff and overheads, and the block hours of an aircraft in a day | [docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model), [docs/business.md](docs/business.md#growth) |
+| US Form 41 for 2019, from the MIT Airline Data Project | The table behind the rate for staff and overheads, and the block hours of an aircraft in a day | [docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model), [docs/business.md](docs/business.md#growth) |
+| The reports of United, Delta, American and Southwest for the fourth quarter of 2019 and of 2025 | The cost for a seat-mile without fuel that brings the table of 2019 to 2025, and the published figure beside each line of a carrier's bridge | [docs/business.md](docs/business.md#staff-and-overheads-that-the-world-does-not-model), [docs/business.md](docs/business.md#the-lines-of-the-recorded-day) |
 | US Government Accountability Office, report GAO-20-191 | The targets for the bookings that do not come and for the passengers who are denied boarding | [docs/business.md](docs/business.md#calibration) |
 | The Passenger Origin Destination Simulator, from Peter Belobaba's lectures for MIT course 16.75J | The constants of a traveller's choice, and the 16 time frames of a booking window | [docs/business.md](docs/business.md#travellers), [docs/revenue-management.md](docs/revenue-management.md#what-the-model-is-taken-from) |
 | The airports' own documents | The night rules of 15 airports | [docs/noc.md](docs/noc.md#night-rules) |
