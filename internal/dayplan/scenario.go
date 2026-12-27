@@ -451,7 +451,7 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec
 	p.ac, p.acLine, p.ferries, p.posn, p.dutiesCut = nil, nil, nil, nil, fresh.dutiesCut
 	p.starts, p.left = fresh.starts, fresh.left
-	p.checks, p.night, p.maint = fresh.checks, fresh.night, fresh.maint
+	p.checks, p.night, p.maint, p.stands = fresh.checks, fresh.night, fresh.maint, fresh.stands
 	// A choice for a defect is of its day: a defect that is still open has
 	// the choice in its own state. The policies stand.
 	p.dayN, p.mxPolicy, p.fix, p.gate = fresh.dayN, fresh.mxPolicy, nil, fresh.gate

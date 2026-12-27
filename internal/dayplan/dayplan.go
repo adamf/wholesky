@@ -360,6 +360,9 @@ type Plan struct {
 	calNow atomic.Pointer[time.Time]
 	rested map[string]bool
 	rotAll map[string][]world.Flight
+	// stands is the lines of each carrier whose aircraft has no leg on the
+	// day and has a defect (stand.go).
+	stands map[string][]string
 	hubs   map[string]string
 	// ac is the aircraft that flies a leg when it is not the schedule's,
 	// and acLine is the line of each such leg. ferries are the day's
@@ -586,6 +589,7 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 		p.tally(pf, +1)
 	}
 	p.workAll(m)
+	p.leaveStood(m)
 	p.surface(m, -1)
 	return p
 }

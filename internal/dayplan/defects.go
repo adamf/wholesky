@@ -380,6 +380,12 @@ func (p *Plan) FixDefect(m *world.Manifest, carrier, tail, id string, fix bool, 
 	}
 	p.fix[found.ID] = FixChoice{Fix: fix, At: max(now, 0)}
 	d := *found
+	if p.night[lk].Stood {
+		// The aircraft has no leg on the day. The choice is for its
+		// stand, and no leg changes.
+		p.stand(lk, rotations(m, nil)[lk])
+		return d, nil, nil
+	}
 	changed := p.rework(m, lk, now)
 	for _, after := range p.maint[lk].Defects {
 		if after.ID == d.ID {
@@ -1191,7 +1197,12 @@ func (p *Plan) Defects(m *world.Manifest, carrier string, now int) []AircraftDef
 	all, _ := p.lines(m)
 	p.mu.RLock()
 	defer p.mu.RUnlock()
+	// The lines of the day, and the aircraft that have no leg on the day
+	// and have a defect: an aircraft that stands is in the list too.
 	mine := p.byCarrier.of(all, carrier)
+	if stood := p.stands[carrier]; len(stood) > 0 {
+		mine = append(append([]string(nil), mine...), stood...)
+	}
 	night := map[string]NightState{}
 	for _, lk := range mine {
 		if n, ok := p.night[lk]; ok {

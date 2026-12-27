@@ -539,6 +539,7 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 	p.starts = copyStrings(st.Starts)
 	p.left = left
 	p.checks, p.night, p.maint = copyMap(st.Checks), copyMap(st.Night), copyMap(st.Maint)
+	p.stands = stoodLines(p.night)
 	p.dayN, p.fix, p.gate, p.mxPolicy = st.DayN, copyMap(st.Fixes), nil, nil
 	for _, id := range st.Gate {
 		if p.gate == nil {

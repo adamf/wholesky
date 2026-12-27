@@ -98,6 +98,9 @@ type NightState struct {
 	Place        string
 	Open, Closed []Defect
 	Used         int
+	// Stood says the aircraft has no leg on the day: it stands where the
+	// day began with it, and this is that stand (stand.go).
+	Stood bool `json:",omitempty"`
 }
 
 // MaintState is what the day as planned does for the check of 1 aircraft.
@@ -501,6 +504,15 @@ func (p *Plan) checksAfter(m *world.Manifest, night map[string]NightState, day i
 	for lk, n := range night {
 		legs := all[lk]
 		if len(legs) == 0 {
+			if n.Stood {
+				// The aircraft had no leg on the day. The defects that
+				// its stand did not close are still open, and the stand
+				// goes on: it began when the aircraft came there. It has
+				// flown 0 days: it stood the day, and the plan takes it
+				// that it had its check (checkOf).
+				out[lk] = CheckState{Since: n.Since - 24*60, Day: day + 1, Used: n.Used,
+					Defects: append([]Defect(nil), n.Open...), Closed: append([]Defect(nil), n.Closed...)}
+			}
 			continue
 		}
 		c := CheckState{Days: n.Days, Since: n.Since - 24*60, Day: day + 1, Used: n.Used,
