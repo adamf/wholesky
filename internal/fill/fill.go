@@ -2356,7 +2356,9 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// (market.Traveller.Worth). The fare and the price together are no
 	// more than the traveller will pay.
 	wantsUp := func(i int, class string, t market.Traveller) *upCand {
-		if offering.Price <= 0 || offerMade[i] || t.Lead < offering.Days || flights[i].Marketing != "" {
+		// A party that books after the day of the offer finds the offer
+		// made already.
+		if offering.Price <= 0 || offerMade[i] || flights[i].Marketing != "" {
 			return nil
 		}
 		if soldBrand != nil && soldBrand.Earns() == 0 {
@@ -2393,8 +2395,8 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	}
 	// offer makes the carrier's offer on a flight, 1 time: on the day of
 	// the offer, or when the flight's window closes. The cabins are
-	// served from the front, so that a seat that a passenger leaves for
-	// the cabin in front is offered to the cabin behind. A cabin has
+	// served from the front. A seat that a passenger leaves for the cabin
+	// in front is then offered to the cabin behind. A cabin has
 	// seats to offer when it has more seats than its bookings, the
 	// bookings that its record still expects, and the seats that the
 	// policy keeps. A cabin with no record of its own offers none. The

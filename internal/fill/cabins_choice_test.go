@@ -5,6 +5,7 @@ import (
 
 	"github.com/adamf/jetway/pkg/fare"
 
+	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/rm"
@@ -114,8 +115,8 @@ func TestATravellerChoosesACabin(t *testing.T) {
 	}
 }
 
-// learnt sells the day 7 times with no offer, so that each cabin of the
-// flight has its record, and then 1 time more as the test asks.
+// learnt sells the day 7 times with no offer. Each cabin of the flight
+// then has its record. It sells the day 1 time more as the test asks.
 func learnt(t *testing.T, on map[string]int, pool map[string][]drawn, change func(o *Options)) Plan {
 	t.Helper()
 	mem := rm.New()
@@ -230,8 +231,8 @@ func TestAnOfferLeavesTheSeatsThatTheForecastNeeds(t *testing.T) {
 	t21 := cabinFares()
 	for i := range t21.Filed {
 		if t21.Filed[i].Class == "T" {
-			// T with no advance purchase, so that it sells on the day
-			// before departure.
+			// T with no advance purchase: it sells on the day before
+			// departure.
 			t21.Filed[i].Rule.AdvancePurchaseDays = 0
 		}
 	}
@@ -287,13 +288,10 @@ func TestAMainCabinSellsOnTheEmptySeatsInFront(t *testing.T) {
 	pool := map[string][]drawn{"0001": list}
 	on := map[string]int{"C": 10, "W": 10, "Y": 10}
 	one := 1.0
+	// The strategy has the overflow for each cabin: it is of the main
+	// cabin alone, and premium economy keeps its limit of 10.
 	over := func(o *Options) {
-		o.CabinStrategy = func(_ world.Flight, cabin string) rm.Strategy {
-			if cabin == "Y" {
-				return rm.Strategy{Overflow: &one}
-			}
-			return rm.Strategy{}
-		}
+		o.CabinStrategy = func(world.Flight, string) rm.Strategy { return rm.Strategy{Overflow: &one} }
 	}
 	plain := learnt(t, on, pool, nil)
 	if y := plain.Cabins["Y"]; y.Booked != 10 || y.Limit != 10 || y.Up != 0 || plain.Sold != 11 || plain.Up != 0 || plain.Denied != 0 {
@@ -302,6 +300,9 @@ func TestAMainCabinSellsOnTheEmptySeatsInFront(t *testing.T) {
 	with := learnt(t, on, pool, over)
 	if y := with.Cabins["Y"]; y.Booked != 12 || y.Limit != 29 || y.Up != 2 || y.Down != 0 || y.Denied != 0 {
 		t.Errorf("with the overflow the main cabin is %+v; want 12 booked of a limit of 29, 2 up", y)
+	}
+	if w := with.Cabins["W"]; w.Limit != 10 || w.Booked != 1 {
+		t.Errorf("with the overflow premium economy is %+v; want a limit of 10 and 1 booked", w)
 	}
 	if with.Sold != 13 || with.Up != 2 || with.Down != 0 || with.Denied != 0 || with.Boarded != 13 || with.Over != 19 {
 		t.Errorf("with the overflow: %d sold, %d up, %d down, %d denied, %d boarded, %d over the seats; want 13, 2, 0, 0, 13 and 19",
@@ -313,5 +314,64 @@ func TestAMainCabinSellsOnTheEmptySeatsInFront(t *testing.T) {
 	})
 	if y := stay.Cabins["Y"]; y.Up != 0 || y.Denied != 2 || stay.Denied != 2 || stay.Boarded != 11 {
 		t.Errorf("a carrier that moves nobody: the main cabin %+v, %d denied, %d boarded; want 2 denied and 11 boarded", y, stay.Denied, stay.Boarded)
+	}
+}
+
+// A passenger in a brand that earns no miles has no offer of a seat in
+// front. The carrier sells the main cabin as 3 brands, with Basic at 0.2
+// of the lowest regular fare under the fare as filed: V is 160.00 in
+// Basic and 200.00 in Main. The offer is 80.00 for a seat of premium
+// economy, as above.
+//
+//   - 2 travellers put 22.00 and 23.00 on an hour of room and no cost on a
+//     change. Each buys Basic, and has no offer.
+//   - One puts 22.00 on an hour and 200.00 on a change. Basic has no
+//     change at all, which costs this traveller 400.00, and Main has a
+//     change fee, which costs 200.00. Main costs 400.00 in all and Basic
+//     560.00: Main. The seat in front is worth 88.00 to this traveller,
+//     who takes the offer.
+//
+// The carrier sells 1 upgrade for 80.00.
+func TestAPassengerInABasicBrandHasNoOffer(t *testing.T) {
+	careful := who(2200, 0)
+	careful.t.ChangeCost = 20000
+	pool := map[string][]drawn{"0001": {who(0, 0), who(2200, 0), who(2300, 0), careful}}
+	on := map[string]int{"C": 10, "W": 10, "Y": 100}
+	plan := learnt(t, on, pool, func(o *Options) {
+		o.Upgrades = func(string) rm.Upgrades { return rm.Upgrades{Price: 0.5, Days: 2} }
+		o.Brands = func(string) brand.Ladder { return laddered(-0.2, 1.75) }
+	})
+	if plan.Brands["BASIC"].Seats != 3 || plan.Brands["MAIN"].Seats != 1 {
+		t.Fatalf("the brands sold are %+v, want 3 seats in Basic and 1 in Main", plan.Brands)
+	}
+	if plan.Upgrades != 1 || plan.UpgradeCents != 8000 || plan.Cabins["W"].Booked != 1 {
+		t.Errorf("the carrier sold %d upgrades for %d, and premium economy has %d booked; want 1 for 8000, and 1", plan.Upgrades, plan.UpgradeCents, plan.Cabins["W"].Booked)
+	}
+}
+
+// A main cabin sells on the empty seats in front in the last 7 days of
+// the window alone. The aircraft and the strategy are those of the test
+// above. Each day 1 traveller books T 30 days out, and 12 want the main
+// cabin 10 days out, at full fare. The main cabin's limit 10 days out is
+// its 10 seats, with the overflow and with none: 10 book, 2 are turned
+// away, and nobody is seated in front.
+func TestAMainCabinSellsOnTheEmptySeatsInTheLastDaysAlone(t *testing.T) {
+	list := []drawn{who(4500, 40000)}
+	for i := 0; i < 12; i++ {
+		d := who(0, 75000)
+		d.t.Lead = 10
+		list = append(list, d)
+	}
+	one := 1.0
+	plan := learnt(t, map[string]int{"C": 10, "W": 10, "Y": 10}, map[string][]drawn{"0001": list}, func(o *Options) {
+		o.CabinStrategy = func(_ world.Flight, cabin string) rm.Strategy {
+			if cabin == "Y" {
+				return rm.Strategy{Overflow: &one}
+			}
+			return rm.Strategy{}
+		}
+	})
+	if y := plan.Cabins["Y"]; y.Booked != 10 || y.Up != 0 || plan.Up != 0 || plan.Sold != 11 {
+		t.Errorf("10 days out the main cabin is %+v, with %d sold and %d moved up; want 10 booked, 11 sold and nobody moved", y, plan.Sold, plan.Up)
 	}
 }
