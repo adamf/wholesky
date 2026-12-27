@@ -95,8 +95,7 @@ carries them.
 | The haul of an equivalent seat-mile: 1,152 miles. A cost for a seat-mile at another haul is the figure times the square root of 1,152 over the haul | The same table | Published |
 | The same cost in 2025 over 2019: 1.262 for a network carrier, 1.293 for a hybrid carrier | The carriers' reports of the fourth quarter of 2019 and of 2025 | Published |
 | The same for an ultra-low-cost carrier: 1.270, the mean of the 4 carriers | No report of such a carrier was read | Estimate |
-| What the events of a day cost for an equivalent seat-mile: 0.42 cents for a network carrier and 0.33 for a hybrid carrier | The recorded day of 4 carriers in the measure: see [the bridge to an airline](#the-bridge-to-an-airline) | The world's own, from 1 day |
-| The same for an ultra-low-cost carrier: nothing | No such carrier was in the measured day | Not measured |
+| What the events of a day cost for an equivalent seat-mile: 0.36 cents for a network carrier, 0.42 for a hybrid carrier and 0.52 for an ultra-low-cost carrier | The week of 26 January to 1 February 2026 in the measure, with the cabins: see [a week of money](#a-week-of-money) | The world's own, from 1 week of 4 carriers |
 | A carrier outside North America has a share of the table: 0.97, 0.76 and 0.61 for a network, a hybrid and an ultra-low-cost carrier of Europe, and 0.47 and 0.57 for a network and a hybrid carrier of Latin America | The reports of carriers of the region for 2025: see [carriers outside the United States](#carriers-outside-the-united-states) | Published |
 | The share of each other region and kind: the share of the region's fares (Asia 0.55, the Middle East 0.75, Latin America 0.70, Africa 0.90, Oceania 0.80) | No report of such a carrier had its cost without fuel on a page that was read | Estimate |
 | A carrier whose aircraft have fewer than 100 seats on average is regional and has no such line | The table has no regional carriers | Estimate |
@@ -136,11 +135,42 @@ owes a passenger come with the day, and the plan has no price for them.
 Form 41 has their cost in its total, and the scorecard charges each as
 a line of its own. Until 27 December 2026 the rate did not have them
 taken out, so a day paid for them 2 times. The rate now takes out what
-they cost on the recorded day of the measure: 0.42 cents for an
-equivalent seat-mile of a network carrier and 0.33 of a hybrid carrier.
-That is 1 day of 4 carriers, with no snow and with nobody recovering a
-cancelled flight. An ultra-low-cost carrier still pays for its events 2
-times, because the measured day had no such carrier.
+they cost in a measured week: 0.36 cents for an equivalent seat-mile of
+a network carrier, 0.42 of a hybrid carrier and 0.52 of an
+ultra-low-cost carrier.
+
+The week is 26 January to 1 February 2026 in the measure of
+[a week of money](#a-week-of-money), with the cabins, flown on 27
+December 2026. It is in the months of the fares, as the table is, and
+it has each day of the week. The first figures were 0.42 and 0.33, from
+the recorded day alone: 1 day, the busiest of a year, with no
+ultra-low-cost carrier in it. An ultra-low-cost carrier then paid for
+its events 2 times.
+
+The working is the same for each kind. Take the events line of
+[the bridge](#the-bridge-to-an-airline) and the work on defects of each
+carrier and day, in cents. Bring each to the table's haul: times the
+square root of the carrier's haul over 1,152. Add the 7 days and the
+carriers of the kind, and divide by the seat-miles that they scheduled
+on their own flights. United gives 0.358 for a network carrier and
+Southwest 0.421 for a hybrid carrier. Spirit has 0.508 and Frontier
+0.556, which is 0.523 for the 2 as an ultra-low-cost carrier.
+
+| Cents for a scheduled seat-mile, at the carrier's own haul | United | Southwest | Spirit | Frontier |
+| --- | --- | --- | --- | --- |
+| Delays | 0.186 | 0.323 | 0.347 | 0.368 |
+| What the law owes a passenger | 0.053 | 0.086 | 0.098 | 0.120 |
+| Work on defects | 0.068 | 0.049 | 0.055 | 0.065 |
+| Ground staff kept on for a late or cancelled flight | 0.018 | 0.027 | 0.027 | 0.031 |
+| De-icing | 0.015 | 0.004 | 0.016 | 0.032 |
+| Denied boarding | under 0.001 | 0 | 0.004 | 0.005 |
+| For an equivalent seat-mile | 0.358 | 0.421 | 0.508 | 0.556 |
+
+The figures are of 1 week of 4 carriers. A week of January has more
+de-icing than a week of July, and in the measure nobody recovers a
+cancelled flight. In that week the new figures give Spirit 5.2 points
+of margin and Frontier 5.1. They give Southwest 0.6 points, and they
+take 0.4 from United.
 
 **The region.** The table is of the carriers of the United States.
 Until 27 December 2026 each carrier of the world had it whole, and the
@@ -150,8 +180,9 @@ costs of a carrier of the United States. A carrier now has the share of
 its region and its kind, where the region is that of its hub.
 
 **The version.** A rate is of the models that it was worked out
-against. The version is 3 since the table has a share by region, so a
-saved rate of version 2 is worked out again. The models have a version number in `internal/sim/overheads.go`,
+against. The version is 4 since the events of a day are of a week and
+of each kind of carrier, so a saved rate of version 3 is worked out
+again. The models have a version number in `internal/sim/overheads.go`,
 and the state file keeps it with the rates. A world that starts from a
 state file whose rates are of another version, or of no version, works
 each rate out again from the plan of that start. Inside a run a rate
@@ -1801,6 +1832,14 @@ test is `TestWhatTheBrandsDoToADayOnAWorld`.
 The dollar figures of this table are of the fare level before 27
 December 2026, when the base fares were about 15 % higher.
 
+The day also had the fuel of a world of seed 0, where the world file has
+seed 1. Until 27 December 2026 the measure did not keep the seed of its
+world, and the price of fuel after 17 November 2026 is drawn from the
+seed. On 26 January 2027 the reference price is $4.02 a gallon with
+seed 0 and $3.33 with seed 1. The measure keeps the seed now. The day
+was not flown again, so each profit of this section is of the dearer
+fuel.
+
 | Brand | Seats | Share of the seats in a brand | Fares | A seat |
 | --- | --- | --- | --- | --- |
 | `BASIC` | 43,368 | 0.173 | $9.43 million | $217.54 |
@@ -1949,6 +1988,10 @@ time 37 groups ask, and each has its default answer. The test is
 
 The dollar figures of this table are of the fare level before 27
 December 2026, when the base fares were about 15 % higher.
+
+The day also had the fuel of a world of seed 0, as
+[the day of the brands](#what-the-brands-do-to-a-day) had. It was not
+flown again, so each profit of this section is of the dearer fuel.
 
 | Groups | Number |
 | --- | --- |
@@ -2242,6 +2285,10 @@ brings.
 
 The dollar figures of this table are of the fare level before 27
 December 2026, when the base fares were about 15 % higher.
+
+The day also had the fuel of a world of seed 0, as
+[the day of the brands](#what-the-brands-do-to-a-day) had. It was not
+flown again, so each profit of this section is of the dearer fuel.
 
 With the programmes the profit of the day is $4.56 million more than
 with none. Each of the 4 carriers has more. The partners' cash is 0.120
@@ -2786,6 +2833,10 @@ offer. Each carrier has its programme.
 | Seats given to members with standing | 1,436 | 1,219 |
 | Passengers moved up for want of a seat | 90 | 22 |
 | Passengers denied boarding | 81 | 57 |
+
+The day of this table had the fuel of a world of seed 0, as
+[the day of the brands](#what-the-brands-do-to-a-day) had. It was not
+flown again, so the profit of the day is of the dearer fuel.
 
 - **First and business have 4.9 % of the passengers** with no offer and
   5.9 % with it. IATA has 5.5 % for first and business on international

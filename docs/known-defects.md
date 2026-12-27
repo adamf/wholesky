@@ -1149,9 +1149,24 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   defects, de-icing, delays and what the law owes a passenger in its
   total. The world charges each as a line of its own, and the rate for
   staff and overheads did not have them taken out. The rate now takes
-  out what they cost a network carrier and a hybrid carrier on 1
-  measured day. An ultra-low-cost carrier is still open: see "Open:
-  money".
+  out what they cost each kind of carrier in a measured week of January
+  2026: 0.36 cents for an equivalent seat-mile of a network carrier,
+  0.42 of a hybrid carrier and 0.52 of an ultra-low-cost carrier
+  ([business.md](business.md#staff-and-overheads-that-the-world-does-not-model)).
+  The first figures were of 1 measured day, 0.42 and 0.33, and an
+  ultra-low-cost carrier had none: it paid 2 times. With its figure
+  Spirit has 5.2 points more margin in that week and Frontier 5.1. The
+  version of the models is 4, so a saved rate is worked out again.
+- **5 measures flew a world of seed 1 with the fuel of seed 0.** The
+  measures of the brands, the groups, the programme, the cabins and the
+  dispatch desk fly some of the carriers of a world file. The world
+  that they built had no seed, and the price of fuel after 17 November
+  2026 is drawn from the seed. On 26 January 2027 the reference price
+  is $4.02 a gallon with seed 0 and $3.33 with seed 1. Found on 27
+  December 2026 in the measure of a week of money, which had the same
+  fault. The 5 measures now build their world as that measure does, with
+  the seed, and a test holds it. Their days were not flown again, and
+  each table says so.
 - **A carrier's rate for staff and overheads was set 1 time for each
   world.** A world whose state file had a rate kept it, also when the
   models that the rate was worked out against had changed. A rate now
@@ -1979,12 +1994,23 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   passenger in the projection of a new service, and in the cost of a
   cancellation, is the full fare over 3.6 times the travellers' mix. The
   fuel part is in the full fare 1 time.
-- **An ultra-low-cost carrier pays for the events of its day 2 times.**
-  The rate for staff and overheads takes the events out for a network
-  carrier and a hybrid carrier, from 1 measured day of 4 carriers. No
-  ultra-low-cost carrier was measured. Its table for 2025 is also an
-  estimate: no report of such a carrier was read, and the bridge has no
-  published figure for it.
+- **The cost table of an ultra-low-cost carrier is an estimate.** No
+  report of such a carrier of the United States was read for 2025, and
+  the bridge has no published figure for it. Its factor from 2019 is
+  the mean of 4 carriers of other kinds.
+- **The events of a day are of 1 week.** The rate for staff and
+  overheads takes out what the events cost in the week of 26 January to
+  1 February 2026, for 1 network carrier, 1 hybrid carrier and 2
+  ultra-low-cost carriers. A week of January has more de-icing than a
+  week of July. Nobody recovers a cancelled flight in the measure.
+- **3 measures still fly a world of seed 1 with the fuel of seed 0.**
+  The measures of the notices, the coupons and the export build a world
+  of some carriers with no seed
+  (`internal/sim/notices_measure_test.go`,
+  `internal/sim/coupons_measure_test.go`,
+  `internal/sim/export_measure_test.go`). The dollar figures of fuel in
+  their days are at the price of seed 0. Traced in the code on 27
+  December 2026.
 - **A hybrid carrier earns 28 % more for a seat-mile than Southwest
   reports.** The fare of a trip is on the report's line. A passenger of
   the world flies about 1 flight, and a Southwest passenger's trip is
@@ -2008,7 +2034,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   business.md, and the day of the notices in run-a-carrier.md, were not
   measured again after 27 December 2026. The measures of the brands,
   the groups and the programme also have no line for staff and
-  overheads: they do not set the rate.
+  overheads: they do not set the rate. The days of the brands, the
+  groups, the programme, the cabins and the dispatch desk also had the
+  fuel of a world of seed 0, where the world file has seed 1.
 - **A carrier that takes another carrier's passengers is not paid.**
   The carrier that cancels a flight is charged for the seats that
   another carrier gives its passengers. The scorecard of the carrier

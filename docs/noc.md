@@ -4145,6 +4145,13 @@ carriers that plan under the European scheme carry fuel to an alternate
 on each flight, and 2 of them fly long routes. The day was sold and
 flown in 1 minute 56 seconds.
 
+The day had the fuel of a world of seed 0, where the world file has
+seed 1. Until 27 December 2026 the measure did not keep the seed of its
+world, and the price of fuel after 17 November 2026 is drawn from the
+seed ([business.md](business.md#what-the-brands-do-to-a-day)). The
+measure keeps the seed now. The day was not flown again, so each dollar
+figure of the table is at the dearer fuel.
+
 ### What the dispatch desk does not do
 
 - It plans no route. The route of the flight plan is a speed, a level
