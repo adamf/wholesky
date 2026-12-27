@@ -1255,6 +1255,27 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   for want of a seat. A flight's row now has `cabin_moves`: how many,
   from which cabin to which, and whether the cabin had no seat or
   another aircraft has the flight.
+- **The crews of an Airbus A321 with 230 seats were wide-body crews.**
+  The roster took an aircraft of 230 seats or more for a wide-body. With
+  the cabins an ultra-low-cost carrier has 230 seats on its A321, where
+  each A321 had 220. The crews of 4,603 flights a day of 7 carriers were
+  wide-body crews, and each of those carriers had 2 fleets of crews for
+  1 family of aircraft. Found on 27 December 2026, when the 14 days were
+  flown on the world with the cabins. The aircraft type now says the
+  fleet of a crew, in the place where it says the size of a gate
+  (`dayplan.GateSizeOf`). The ground staff of a delay has no type: its
+  team is that of a wide-body from 250 seats.
+- **The fuel for the next leg put a flight over its tanks by 1 to 4
+  kg.** The dispatch desk loads fuel for the next leg in the room that
+  the limits leave. It took each kilogram as the kilogram, the fuel that
+  carries it and the contingency of that fuel. The contingency is weight
+  at the landing too, and the desk left out the fuel that carries it. On
+  a leg of 4 hours or more under the European scheme the release then
+  had the flight over its tanks or its take-off weight. Found on 27
+  December 2026: with the lighter cabins the tanks are the limit of an
+  A321 that carries fuel for its next leg, and 14 flights of an A321 a
+  day were over their tanks only by this fault. Before the cabins 4
+  flights a day were. See "What a carrier sets" in [noc.md](noc.md).
 
 ## Open: the day and its clock
 
@@ -1267,7 +1288,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   Each table of 14 days in [noc.md](noc.md) that was made before 25
   December 2026 is of that file. The file was compiled again on 26
   December 2026: it has 31,561 aircraft in its lines and 1,210 out of
-  them, and the tables since then are of it.
+  them, and the tables since then are of it. The baseline of 14 days is
+  of a later compile, with the cabins, on 27 December 2026: 31,552
+  aircraft in its lines and 1,209 out of them.
 - **The compiler's day is 0600 to 2200 UTC at each airport.** A
   departure at Los Angeles is drawn from 2200 to 1400 of its own clock.
   With the night rules, Santa Ana is open to a take-off for 6 of those
@@ -1545,9 +1568,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   The plan works the queue for the runway, the de-icing and the gates
   for the flights that fly. A flight that is cancelled after that keeps
   its minutes of a wait for the runway, of a de-icing and of work at the
-  gate. On a day of the baseline of 14 days 8 to 22 cancelled flights
+  gate. On a day of the baseline of 14 days 7 to 25 cancelled flights
   have the minutes of a wait for the runway, and 28 at the most on a
-  day with snow. 4 at the most have those of a de-icing. No count of
+  day with snow. 5 at the most have those of a de-icing. No count of
   the operations centre and no cost has them.
   The line of the delay that a seat reads for the flight names them.
   Found on 27 December 2026, when the 14 days were flown with each
