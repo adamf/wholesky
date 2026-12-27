@@ -211,7 +211,9 @@ func (w *Workforce) GroundCost(carrier string, seats, delayMin int, cancelled bo
 	if c == nil {
 		c = NewContract(carrier, country, Ground, w.day)
 	}
-	fl := FleetOf(seats, false)
+	// The team is by the seats alone: this function has no aircraft type,
+	// and an aircraft of 250 seats or more has the team of a wide-body.
+	fl := FleetOf("", seats, false)
 	rate := float64(c.Rate(fl, true, 8)) * c.Pay.ExtensionPremium
 	team := map[Fleet]float64{Regional: 4, Narrowbody: 7, Widebody: 14}[fl]
 	var cost float64

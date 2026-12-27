@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adamf/jetway/pkg/crew"
+
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -394,5 +396,81 @@ func TestCabinFliesShortRatherThanWait(t *testing.T) {
 	}
 	if short != 1 {
 		t.Errorf("%d duties flew short", short)
+	}
+}
+
+// The fleet of a crew follows the aircraft type, and not the seats of a
+// cabin. An Airbus A321 is a narrow-body aircraft with 190, 220 or 230
+// seats, and a Boeing 787-9 is a wide-body aircraft with 220. A type that
+// the reference table does not have is a wide-body from 250 seats, as it
+// is for its gate (dayplan.GateSizeOf). A long-haul flight has the crews
+// of a wide-body, and an aircraft of fewer than 100 seats those of a
+// regional aircraft, as before.
+//
+// Before, 230 seats or more made a wide-body. The low-cost carriers fit
+// 230 seats to the A321: their crews were wide-body crews, and their
+// rosters had 2 fleets for 1 family of aircraft.
+func TestTheFleetOfACrewFollowsTheAircraftType(t *testing.T) {
+	for _, c := range []struct {
+		equipment string
+		seats     int
+		long      bool
+		want      Fleet
+	}{
+		{"321", 190, false, Narrowbody}, {"321", 220, false, Narrowbody}, {"321", 230, false, Narrowbody}, {"320", 180, false, Narrowbody},
+		{"789", 220, false, Widebody}, {"789", 285, false, Widebody}, {"77W", 304, false, Widebody},
+		{"321", 230, true, Widebody}, {"AT7", 70, false, Regional}, {"AT7", 70, true, Widebody},
+		{"", 249, false, Narrowbody}, {"", 250, false, Widebody}, {"", 99, false, Regional}, {"", 100, false, Narrowbody}, {"", 0, false, Narrowbody},
+	} {
+		if got := FleetOf(c.equipment, c.seats, c.long); got != c.want {
+			t.Errorf("the fleet of a %q with %d seats (long haul %v) is %s, want %s", c.equipment, c.seats, c.long, got, c.want)
+		}
+	}
+	// A carrier whose aircraft are A321s with 230 seats has a roster of
+	// narrow-body crews, and each duty of a calm day has such a crew. A
+	// carrier whose aircraft are 787s with 220 seats has wide-body crews.
+	for _, c := range []struct {
+		equipment string
+		seats     int
+		want      Fleet
+	}{{"321", 230, Narrowbody}, {"789", 220, Widebody}} {
+		m := testWorld()
+		for i := range m.Flights {
+			m.Flights[i].Equipment, m.Flights[i].Seats = c.equipment, c.seats
+		}
+		w := New(m, day, nil)
+		p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, Staff: w})
+		r := w.Roster("UA")
+		if r == nil || len(r.Members) == 0 || len(r.duties) == 0 || p.Summary.Cancelled != 0 {
+			t.Fatalf("a calm day of %ss with %d seats: %+v", c.equipment, c.seats, p.Summary)
+		}
+		for _, mb := range r.Members {
+			if mb.Fleet != c.want {
+				t.Fatalf("%s of a carrier of %ss with %d seats is of the fleet %s, want %s", mb.ID, c.equipment, c.seats, mb.Fleet, c.want)
+			}
+		}
+		for id, ds := range r.duties {
+			if ds.fleet != c.want || len(ds.crew) == 0 {
+				t.Errorf("the duty %s on a %s with %d seats has a crew of %d of the fleet %s, want %s", id, c.equipment, c.seats, len(ds.crew), ds.fleet, c.want)
+			}
+		}
+		// The pilots of a ferry are reserves of the fleet of its type.
+		ferry := dayplan.DutyRef{Carrier: "UA", Tail: m.Flights[0].Tail, N: 9001, From: "ORD", To: "BOS", Equipment: c.equipment, Seats: c.seats,
+			Duty: crew.Duty{Rules: crew.Part117, Report: day.Add(20 * time.Hour), Release: dayplan.Release,
+				Legs: []crew.Leg{{Flight: "UA9001", Depart: day.Add(21 * time.Hour), Arrive: day.Add(23 * time.Hour)}}}}
+		if !w.Ferry(ferry, "ORD") {
+			t.Errorf("the roster has no reserve pilots at ORD for the ferry of a %s with %d seats", c.equipment, c.seats)
+		} else if ds := r.duties[ferry.ID()]; ds.fleet != c.want || len(ds.crew) != 2 {
+			t.Errorf("the ferry of a %s with %d seats has %d pilots of the fleet %s, want 2 of %s", c.equipment, c.seats, len(ds.crew), ds.fleet, c.want)
+		}
+	}
+	// The ground staff of a flight have no aircraft type: their team is
+	// that of a wide-body from 250 seats, and of a narrow-body from 100 to
+	// 249.
+	w := New(testWorld(), day, nil)
+	cost := func(seats int) int64 { return w.GroundCost("UA", seats, 75, false, 0) }
+	if cost(100) <= 0 || cost(230) != cost(100) || cost(249) != cost(100) || cost(250) <= cost(249) || cost(360) != cost(250) {
+		t.Errorf("the ground staff of a delay of 75 minutes cost %d, %d, %d, %d and %d cents with 100, 230, 249, 250 and 360 seats: want 1 cost to 249 seats and a higher one from 250",
+			cost(100), cost(230), cost(249), cost(250), cost(360))
 	}
 }

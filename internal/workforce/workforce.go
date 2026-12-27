@@ -72,11 +72,19 @@ const (
 	Widebody   Fleet = "widebody"
 )
 
-// FleetOf classes an aircraft by its seats, and any long-haul flight as a
-// widebody's.
-func FleetOf(seats int, longHaul bool) Fleet {
+// FleetOf classes an aircraft for its crews. A wide-body type has the
+// crews of a wide-body, and so has any long-haul flight. An aircraft of
+// fewer than 100 seats has those of a regional aircraft.
+//
+// The type says what a wide-body is, in the place where the gates of 2
+// sizes have it (dayplan.GateSizeOf): the seats of a cabin do not change
+// the crews that fly a type. Until 27 December 2026 an aircraft of 230
+// seats or more was a wide-body here. A low-cost carrier fits 230 seats
+// to the Airbus A321 (internal/cabins), and its crews were wide-body
+// crews.
+func FleetOf(equipment string, seats int, longHaul bool) Fleet {
 	switch {
-	case longHaul || seats >= 230:
+	case longHaul || dayplan.GateSizeOf(equipment, seats) == dayplan.GateWide:
 		return Widebody
 	case seats > 0 && seats < 100:
 		return Regional
@@ -454,7 +462,7 @@ func (w *Workforce) build(c world.Carrier) *Roster {
 	for _, d := range scheduledDuties(fs, w.day) {
 		base := r.baseFor(d.from)
 		block, length := dutySpan(d.duty)
-		fl := FleetOf(d.seats, d.long)
+		fl := FleetOf(d.equipment, d.seats, d.long)
 		for g, n := range complement(d.seats, d.long, block, length) {
 			need[poolKey{base, fl, g, false}] += n
 			hours[poolKey{base, fl, g, false}] += block * time.Duration(n)
@@ -578,10 +586,13 @@ func (r *Roster) IsBase(station string) bool {
 
 // schedDuty is a duty as the schedule cuts it, for sizing.
 type schedDuty struct {
-	from  string
-	seats int
-	long  bool
-	duty  crew.Duty
+	from string
+	// equipment is the aircraft type of the first leg and seats the most
+	// seats of a leg, as the plan's duty has them (dayplan.DutyRef).
+	equipment string
+	seats     int
+	long      bool
+	duty      crew.Duty
 }
 
 // scheduledDuties cuts each tail's day the way the plan does, as
@@ -595,7 +606,7 @@ func scheduledDuties(fs []world.Flight, day time.Time) []schedDuty {
 	at := func(min int) time.Time { return day.Add(time.Duration(min) * time.Minute) }
 	var out []schedDuty
 	for _, legs := range dayplan.Duties(fs, day) {
-		d := schedDuty{from: legs[0].From, long: len(legs) == 1 && legs[0].ArrMin-legs[0].DepMin >= dayplan.LongHaulMin,
+		d := schedDuty{from: legs[0].From, equipment: legs[0].Equipment, long: len(legs) == 1 && legs[0].ArrMin-legs[0].DepMin >= dayplan.LongHaulMin,
 			duty: crew.Duty{Rules: crew.Part117, Report: at(legs[0].DepMin).Add(-dayplan.ReportLead), Release: dayplan.Release}}
 		for _, f := range legs {
 			d.duty.Legs = append(d.duty.Legs, crew.Leg{Depart: at(f.DepMin), Arrive: at(f.ArrMin)})
@@ -709,7 +720,7 @@ func (w *Workforce) Assign(d dayplan.DutyRef) (bool, string) {
 		r.free(old)
 	}
 	block, length := dutySpan(d.Duty)
-	fl := FleetOf(d.Seats, d.LongHaul)
+	fl := FleetOf(d.Equipment, d.Seats, d.LongHaul)
 	base := r.baseFor(d.From)
 	ds := &dutyState{sched: d, actual: d.Duty, layover: base != d.From, fleet: fl, base: base, dirty: true}
 	need := complement(d.Seats, d.LongHaul, block, length)
@@ -1062,7 +1073,7 @@ func (w *Workforce) Ferry(d dayplan.DutyRef, base string) bool {
 		r.free(old)
 		delete(r.duties, id)
 	}
-	fl := FleetOf(d.Seats, d.LongHaul)
+	fl := FleetOf(d.Equipment, d.Seats, d.LongHaul)
 	ds := &dutyState{sched: d, actual: d.Duty, layover: base != d.From, fleet: fl, base: base, dirty: true}
 	block, length := dutySpan(d.Duty)
 	need := complement(d.Seats, d.LongHaul, block, length)

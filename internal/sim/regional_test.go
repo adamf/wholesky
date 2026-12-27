@@ -411,6 +411,24 @@ func TestTheCrewsOfARegionalFlightAreItsOperators(t *testing.T) {
 	if got := s.standbyCost(f); got != quote("RR") {
 		t.Errorf("a standby crew for BB5007 is quoted at %d cents, want %d at RR's agreements (BB's would be %d)", got, quote("RR"), quote("BB"))
 	}
+	// The quote is of the fleet of the aircraft type, whatever the seats
+	// of its cabin: an Airbus A321 with 230 seats is a narrow-body, and a
+	// Boeing 787-9 with 220 seats is a wide-body.
+	of := func(fl workforce.Fleet) int64 {
+		c, _ := s.Workforce.Contract("RR", workforce.Pilots)
+		k, _ := s.Workforce.Contract("RR", workforce.FlightAttendants)
+		day := c.Rules(fl, true, 8).ReserveDay() + c.Rules(fl, false, 8).ReserveDay() + 2*k.Rules(fl, false, 8).ReserveDay()
+		return day * 3 / 2
+	}
+	if of(workforce.Narrowbody) == of(workforce.Widebody) {
+		t.Fatalf("the test cannot tell a narrow-body quote from a wide-body one: both are %d", of(workforce.Narrowbody))
+	}
+	narrow, wide := f, f
+	narrow.Equipment, narrow.Seats = "321", 230
+	wide.Equipment, wide.Seats = "789", 220
+	if a, b := s.standbyCost(narrow), s.standbyCost(wide); a != of(workforce.Narrowbody) || b != of(workforce.Widebody) {
+		t.Errorf("a standby crew is quoted at %d cents for an A321 with 230 seats and %d for a 787 with 220, want %d and %d", a, b, of(workforce.Narrowbody), of(workforce.Widebody))
+	}
 }
 
 // A world on its sockets: the carrier that sells a regional flight has

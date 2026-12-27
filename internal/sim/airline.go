@@ -1205,7 +1205,7 @@ func (s *Sim) standbyCost(f world.Flight) int64 {
 	if !ok || !ok2 {
 		return costPerReserveCall
 	}
-	fl := workforce.FleetOf(f.Seats, false)
+	fl := workforce.FleetOf(f.Equipment, f.Seats, false)
 	day := c.Rules(fl, true, 8).ReserveDay() + c.Rules(fl, false, 8).ReserveDay() + 2*k.Rules(fl, false, 8).ReserveDay()
 	return day * 3 / 2
 }

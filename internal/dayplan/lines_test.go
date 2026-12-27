@@ -133,6 +133,8 @@ type stubStaff struct {
 	// longest, when set, is the longest leg that a crew may fly: a duty
 	// with a longer leg is over the limits.
 	longest time.Duration
+	// ferried is each ferry that the plan asked the roster for pilots for.
+	ferried []DutyRef
 }
 
 func (s *stubStaff) Assign(d DutyRef) (bool, string) {
@@ -168,9 +170,12 @@ func (s *stubStaff) Base(_, _, station string) bool {
 	return s.onBase
 }
 func (s *stubStaff) BaseFor(string, string, string) string { return s.home }
-func (s *stubStaff) Ferry(DutyRef, string) bool            { return s.reserve || s.pilots }
-func (s *stubStaff) Unassign(DutyRef)                      {}
-func (s *stubStaff) Flown(d DutyRef)                       { s.flown = append(s.flown, d) }
+func (s *stubStaff) Ferry(d DutyRef, _ string) bool {
+	s.ferried = append(s.ferried, d)
+	return s.reserve || s.pilots
+}
+func (s *stubStaff) Unassign(DutyRef) {}
+func (s *stubStaff) Flown(d DutyRef)  { s.flown = append(s.flown, d) }
 
 // What has left has left. At 1230 the captains call in sick, and nobody
 // answers a callout. UA1 and UA2 have flown: they keep their fate, and

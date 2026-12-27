@@ -205,7 +205,7 @@ func rideWorld(dep, arr int) *world.Manifest {
 // nothing with a ride that pilots cannot report for: UA73 left at 1100.
 func TestTheDeskFerriesAnAircraftWithPilotsWhoRideToIt(t *testing.T) {
 	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
-		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, Tail: tail, Equipment: "738"}
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, Tail: tail, Equipment: "738", Seats: 160}
 	}
 	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
 		leg("0071", "ORD", "MSP", 7*60, 8*60, "N1"),
@@ -243,10 +243,15 @@ func TestTheDeskFerriesAnAircraftWithPilotsWhoRideToIt(t *testing.T) {
 		}
 		return p, staff
 	}
-	p, _ := build()
+	p, asked := build()
 	rec, _ := p.Recover(m, five, 15*60+30, rides(ride))
 	if len(rec.Steps) != 1 || rec.Steps[0] != "ferry N1 MSP-ORD with a crew from ORD" || rec.WasCancelled != 2 || rec.Cancelled != 1 {
 		t.Fatalf("the desk's recovery: %+v", rec)
+	}
+	// The roster hears the type and the seats of the aircraft: the pilots
+	// of a ferry are of the fleet of its type.
+	if n := len(asked.ferried); n == 0 || asked.ferried[n-1].Equipment != "738" || asked.ferried[n-1].Seats != 160 {
+		t.Errorf("the roster was asked for the pilots of %d ferries, the last of the type %+v: want a 738 with 160 seats", n, asked.ferried)
 	}
 	fe := p.Ferries("UA")
 	if len(fe) != 1 || fe[0].Out != 18*60+30 || fe[0].In != 19*60+30 || fe[0].Base != "ORD" || !fe[0].Reserve {

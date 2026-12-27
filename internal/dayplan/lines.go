@@ -103,14 +103,14 @@ type Ferry struct {
 }
 
 // ferryDuty is the ferry as a duty of its own, for the reserve pilots
-// that the roster names for it. It begins where the aircraft is. seats is
-// the aircraft's, by which the roster knows the fleet that the pilots must
-// fly.
-func (p *Plan) ferryDuty(fe *Ferry, report time.Time, seats int) DutyRef {
+// that the roster names for it. It begins where the aircraft is. equipment
+// and seats are the aircraft's, by which the roster knows the fleet that
+// the pilots must fly.
+func (p *Plan) ferryDuty(fe *Ferry, report time.Time, equipment string, seats int) DutyRef {
 	n := 9000
 	fmt.Sscanf(fe.Number, "%d", &n) //nolint:errcheck
 	// A long ferry is flown as a long-haul leg is: with relief pilots.
-	return DutyRef{Carrier: fe.Carrier, Tail: fe.Aircraft, N: n, From: fe.From, To: fe.To, Seats: seats, LongHaul: fe.Block >= LongHaulMin,
+	return DutyRef{Carrier: fe.Carrier, Tail: fe.Aircraft, N: n, From: fe.From, To: fe.To, Equipment: equipment, Seats: seats, LongHaul: fe.Block >= LongHaulMin,
 		Duty: crew.Duty{Rules: crew.Part117, Report: report, Release: Release,
 			Legs: []crew.Leg{{Flight: fe.Carrier + fe.Number, Depart: p.at(fe.Out), Arrive: p.at(fe.In)}}}}
 }
@@ -136,7 +136,7 @@ func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) boo
 	// minute.
 	try := func(out int, base string, report time.Time) bool {
 		fe.Out, fe.In = out, out+fe.Block
-		if staff != nil && !staff.Ferry(p.ferryDuty(fe, report, a.seats), base) {
+		if staff != nil && !staff.Ferry(p.ferryDuty(fe, report, a.equipment, a.seats), base) {
 			fe.Out, fe.In = 0, 0
 			return false
 		}
@@ -396,8 +396,10 @@ type acRun struct {
 	// was to leave: the crew is at the aircraft from then.
 	crew   *dutyRun
 	crewAt int
-	// seats is the seats of the aircraft, from the first leg of its line.
-	seats int
+	// equipment is the type of the aircraft and seats its seats, from the
+	// first leg of its line.
+	equipment string
+	seats     int
 	// night says the aircraft is where the day before left it, away from
 	// where its line begins, and has not moved.
 	night bool
@@ -506,7 +508,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			if own := all[k]; len(own) > 0 {
 				// An aircraft with no leg flown yet is where its own line
 				// begins.
-				a.at, a.seats = own[0].From, own[0].Seats
+				a.at, a.equipment, a.seats = own[0].From, own[0].Equipment, own[0].Seats
 			}
 			if at, ok := p.starts[k]; ok {
 				// The day before left it somewhere else.
@@ -1452,7 +1454,7 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 	if fe.own && p.Staff != nil {
 		// The pilots that the roster named for it go back on call, and
 		// are asked for again below.
-		p.Staff.Unassign(p.ferryDuty(fe, time.Time{}, a.seats))
+		p.Staff.Unassign(p.ferryDuty(fe, time.Time{}, a.equipment, a.seats))
 	}
 	fe.Out, fe.In, fe.Failed, fe.Reserve, fe.own = 0, 0, "", false, false
 	if a.at != fe.From {
@@ -1779,7 +1781,7 @@ func (p *Plan) removeFerry(m *world.Manifest, carrier, aircraft, number string, 
 	for i, fe := range list {
 		if fe.Number == number && !fe.left(now) {
 			if fe.own && p.Staff != nil {
-				p.Staff.Unassign(p.ferryDuty(fe, time.Time{}, 0))
+				p.Staff.Unassign(p.ferryDuty(fe, time.Time{}, "", 0))
 			}
 			p.ferries[lk] = append(list[:i:i], list[i+1:]...)
 			p.rework(m, lk, now)
