@@ -20,7 +20,9 @@ package sim
 //     the passengers on when their own airport opens. The flight leaves
 //     no sooner than dayplan.FerryTurn minutes after the aircraft came
 //     in, and lands no sooner than the airport opens. It takes the time
-//     of a ferry over the pair.
+//     of a ferry over the pair. An airport that a person closed has no
+//     time at which it opens: the world takes the midnight after the
+//     landing, until a person opens the airport (dayplan.Plan.ShutFor).
 //
 // Either way the passengers are at their own airport later than the
 // flight's time, and a passenger who was to connect there is late for the

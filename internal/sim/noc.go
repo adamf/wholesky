@@ -1519,20 +1519,7 @@ func (s *Sim) newDay() {
 	for _, code := range codes {
 		s.routeToChecks(ctx, code)
 	}
-	// An airport that is still closed cancels the new day's flights as it
-	// cancelled yesterday's. The new plan has them flying, and the day's
-	// loop passes over a flight at a closed airport: left alone they were
-	// neither flown nor cancelled.
-	s.closedMu.Lock()
-	var shut []string
-	for iata := range s.closed {
-		shut = append(shut, iata)
-	}
-	s.closedMu.Unlock()
-	sort.Strings(shut)
-	for _, iata := range shut {
-		go s.cancelFlightsTouching(iata)
-	}
+	s.stillClosed(0)
 	s.noc.mu.Lock()
 	s.noc.asked = map[string]bool{}
 	s.noc.events = nil

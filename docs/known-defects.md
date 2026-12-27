@@ -1048,6 +1048,43 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   now has 24 flights at the most and 8 classes of a flight, and the log
   says why a message was not sent. jetway's `avs.Build` puts the classes
   of a flight on 1 line of any length: that is not changed.
+- **A closure from the globe did not use the dispatch release.** The
+  globe's control for an airport (`/eye`, "close it") turned each
+  aircraft that was in the air to the nearest airport of the world at
+  once. That airport was any airport, with or without a flight of the
+  schedule and of any size. The flight's departure control record was
+  let go at its time, and nothing was said of its passengers. A closure
+  that is added to the day (`/noc/inject`, kind `closure`) had each such
+  flight hold on the fuel of its release, and then fly to the alternate
+  of its release. The 2 ways gave 2 airports and 2 times for 1 closure.
+  The globe's closure is now a closure with no end in the day's plan. A
+  flight in the air to the airport holds on the fuel of its release. Its
+  carrier sends the diversion message at the minute at which it leaves
+  its hold for the alternate of its release, and the globe turns the
+  aircraft when the message reaches it. The flight lands there, and its
+  passengers are carried on as for each other diversion. When a person
+  opens the airport, a flight that still holds lands at it, and the
+  carrier's tape says so. The airport is no alternate of another flight
+  while it is closed, on that day and on each day after it until a
+  person opens it. A flight that holds, and whose alternate a person
+  closes, goes to another airport. The test goes through the route that
+  the globe calls. See "A destination that takes no landing" in
+  [noc.md](noc.md#dispatch). Found on 26 December 2026, fixed on 27
+  December 2026.
+- **No test went from a release to the bags that a flight leaves.** A
+  flight over a weight limit leaves cargo and then bags. The station
+  leaves the last bag tags of the flight out of the report of the hold
+  (`ReportBags`, in `internal/host/ground.go`). The count of the bags
+  had tests, and the line that takes the tags out had none. A test now
+  goes from the release of a flight that is 71 kg over its take-off
+  weight, through check-in, the gate, the report of the hold and the
+  door. The hold has each bag but the last 4, and the 4 bags go on the
+  carrier's next flight to the same airport. The test found 1 fault. The
+  message of a bag without its passenger goes to 2 desks of the
+  carrier, and the station that expects the bag counted it 2 times. It
+  now counts a bag 1 time, by its tag. The loadsheet has the fuel of the
+  release and no cargo that was left. It still weighs the bags that were
+  left: see the open list.
 
 ## Open: the day and its clock
 
@@ -1304,18 +1341,33 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: cancellations and recovery
 
-- **A closure from the globe does not use the dispatch release.** The
-  globe's control for an airport (`/eye`, "close it") turns each flight
-  that is in the air to the nearest open airport at once. A closure that
-  is added to the day (`/noc/inject`, kind `closure`) has each such
-  flight hold on the fuel of its release, and then fly to the alternate
-  of its release ([noc.md](noc.md#dispatch)). The 2 ways give 2 airports
-  and 2 times for 1 closure. Found on 26 December 2026.
-- **No test goes from a release to the bags that a flight leaves.** A
-  flight over a weight limit leaves cargo and then bags. The station
-  leaves the last bag tags of the flight out of the report of the hold
-  (`ReportBags`, in `internal/host/ground.go`). The count of the bags
-  has tests, and the line that takes the tags out has none.
+- **The loadsheet weighs the bags that a flight leaves behind.**
+  **reported.** A flight over a weight limit leaves checked bags, and
+  the hold does not report them. The loadsheet has them all the same.
+  Departure control is jetway's `pkg/dcs`. Its load plan weighs each bag
+  of a passenger on board that was not taken off with its passenger, and
+  it does not ask if the hold reported the bag. It has no call that
+  takes 1 bag off a flight. The fault is the same for each bag that
+  misses its flight. The fix is a change to jetway. Found on 27 December
+  2026.
+- **A flight of the day before that is in the air to a closed airport
+  at midnight is let go.** **reported.** A person closes an airport
+  from the globe and does not open it. The plan of the new day has the
+  airport closed from its first minute. It has no fate for a flight of
+  the day before: such a flight that still holds, or is on its way to
+  its alternate, is let go at its time. Nothing lands, and nothing is
+  said of its passengers. A flight for which the schedule has no other
+  airport is let go in the same way on each day. Found on 27 December
+  2026.
+- **A flight that leaves before a known closure begins lands in it.**
+  **reported.** A closure with a start and an end is added to the day
+  (`/noc/inject`, kind `closure`). A flight that leaves after that
+  minute and before the closure begins, and lands in the closure, lands
+  as planned. Only a flight that is in the air when the times of its
+  airport change holds and goes to its alternate. A flight that has left
+  its hold for its alternate lands there, also when a person closes that
+  airport after it left. See "What the dispatch desk does not do" in
+  [noc.md](noc.md#dispatch).
 - **The defects of the aircraft are held against no measurement.** 1
   aircraft in 8 finds a defect that can be deferred on a day. That rate,
   the share of each item, the category of each item, the minutes of work

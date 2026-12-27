@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -257,5 +258,21 @@ func TestAnAirportThatIsClosedFromTheGlobe(t *testing.T) {
 	}
 	if d := diversions(); len(d) != 1 || d[0].Flight != "BA0200" || d[0].There != "0000" || d[0].Passengers != carried || d[0].Cost != int64(carried)*30000 {
 		t.Errorf("the operations centre lists %+v\nwant BA0200 with its %d passengers at XHB at the end of the day", d, carried)
+	}
+
+	// XHB is closed at midnight. The plan of the new day has it closed
+	// from its first minute, and it is the alternate of no flight. BA0098
+	// lands at XBB at 0940, and its alternate on the day of the closure
+	// is XHB, 433 km from XBB, which was open then. On the new day it is
+	// XAA, 500 km from XBB.
+	if alt, km := s.fate.Alternate(s.Manifest, by["BA0098"]); alt != "XHB" || km != 433 {
+		t.Errorf("the alternate of BA0098 is %s at %d km, want XHB at 433", alt, km)
+	}
+	s.newDay()
+	if got, want := s.fate.Shuts(), []dayplan.Shut{{Airport: "XHB", Start: 0, End: dayplan.NoEnd, Why: dayplan.ShutClosed}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the plan of the new day has the closures %v, want %v", got, want)
+	}
+	if alt, km := s.fate.Alternate(s.Manifest, by["BA0098"]); alt != "XAA" || km != 500 {
+		t.Errorf("on the new day the alternate of BA0098 is %s at %d km, want XAA at 500", alt, km)
 	}
 }

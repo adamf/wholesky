@@ -3605,6 +3605,19 @@ up weight in this order.
 3. Checked bags. The hold does not load them, and they follow on the
    carrier's next flight as any bag that was not loaded does.
 
+The release has the bags that are left as a weight. The desk takes the
+bags of a passenger as 16 kg, and the station takes a bag as 20 kg: the
+station leaves 1 bag for each 20 kg, or part of 20 kg, of that weight.
+The bags that it leaves are the last tags of the flight in the order of
+the tag numbers. The sortation system reports the hold without them. At
+the door they are bags of passengers on board that the hold did not
+report: the carrier sends the message of a bag without its passenger
+(BUM) for each, with the next flight of the carrier to the same airport,
+and the station there expects each bag 1 time. The loadsheet has the
+fuel of the release, and its cargo is less by the cargo that is left.
+It weighs the bags that are left as if they were on board (see "What
+the dispatch desk does not do").
+
 The desk leaves no passenger behind, and it lands no flight for fuel. A
 flight that is still over a limit, or that needs more fuel than its
 tanks hold, flies with the fuel of its plan. Its release says which
@@ -3623,29 +3636,54 @@ an alternate it has 7, on routes of more than 13,400 km.
 
 ### A destination that takes no landing
 
-An airport takes no landing while it is closed, and while its weather
-is under the limits. A closure is the event `closure` of
-`POST /noc/inject`, and such weather is a `weather` event with a factor
-under 0.10.
+An airport takes no landing in 3 cases.
 
-A flight in the air to such an airport holds there on the fuel of its
-release: the fuel that it has over its final reserve and the fuel to
-its alternate. When the airport takes landings again within that time,
-the flight lands then. When it does not, the flight holds for all of
-that time and flies to its alternate. A flight whose alternate takes no
-landing either goes to the nearest airport that passes the rules of an
+| The case | How it starts | Its end |
+| --- | --- | --- |
+| A closure that is added to the day | The event `closure` of `POST /noc/inject` | The end of the event |
+| Weather under the limits | A `weather` event with a factor under 0.10 | The end of the event |
+| A person closes the airport | The globe's control for an airport, `POST /eye/chaos` | None, until a person opens the airport with the same control |
+
+A flight in the air to such an airport does the same thing in each
+case. It holds there on the fuel of its release: the fuel that it has
+over its final reserve and the fuel to its alternate. When the airport
+takes landings again within that time, the flight lands then. When it
+does not, the flight holds for all of that time and flies to the
+alternate of its release. A flight whose alternate takes no landing
+either goes to the nearest airport that passes the rules of an
 alternate. The flight lands later by the minutes of the hold and of the
-flight to the alternate, and it burns the fuel of both.
+flight to the alternate, and it burns the fuel of both. A flight that
+the desk did not release has no fuel for a hold and no alternate: it
+goes at once to the nearest such airport.
+
+The carrier sends the diversion message (DIV) of the flight at the
+minute at which the flight leaves its hold. The message names the
+alternate and the time of the landing there, and the globe turns the
+aircraft when the message reaches it. Until that minute the plan works
+the landing out again each time that the times of the airport change.
+When a person opens the airport, a flight that still holds, or that has
+not come to the airport, lands there. The carrier's tape says so. A
+flight that has left its hold lands at its alternate. A flight that
+holds, and whose alternate a person closes, goes to another airport.
 
 From there the flight is as a flight that a night rule sends to another
 airport (see "The passengers of a flight that lands at another
 airport"). Its aircraft and its crew are where it landed. Its passengers
 go on by road or are flown on when their own airport takes landings
-again, and the scorecard has the 2 costs. The operations centre counts
-the flight with the flights that a night rule stops (`night`).
+again, and the scorecard has the 2 costs. An airport that a person
+closed has no time at which it opens. The world's own rule is that such
+an airport opens at the midnight after the landing: the passengers who
+are flown on are at their airport then, until a person opens it. The
+operations centre counts the flight with the flights that a night rule
+stops (`night`).
 
 No seat is asked. The crew holds for as long as its fuel lets it. A
 carrier changes that time with the `extrafuel` lever.
+
+Until 27 December 2026 the globe's control turned each aircraft in the
+air to the nearest airport of the world at once, with no hold. That
+airport was not the alternate of the release, and the passengers had no
+way on.
 
 ### The 14 days with the dispatch desk
 
@@ -3735,13 +3773,29 @@ flown in 1 minute 56 seconds.
 - It has no wind and no weight of each passenger: the burn of a flight
   does not change with its payload.
 - It lands no flight for fuel, and it leaves no passenger behind.
-- A flight that leaves before a closure begins, and lands in it, lands
-  as planned. Only a flight that is in the air when the closure is added
-  to the day holds or goes to its alternate.
+- A flight that leaves after a closure is added to the day and before
+  the closure begins, and lands in it, lands as planned. Only a flight
+  that is in the air when the times of its airport change holds or goes
+  to its alternate. A closure from the globe cancels each flight that
+  has not left, so it has no such flight.
 - A flight in the air does not go to its alternate for weather that is
   above the limits of a landing.
 - An alternate takes each flight that goes to it. It has no count of
   the aircraft that it can take, and no wait for a gate.
+- A flight that has left its hold for its alternate lands there, also
+  when a person closes that airport after the flight left its hold.
+- The plan of a day has no fate for a flight of the day before. An
+  airport that a person closed and did not open is closed in the plan of
+  the new day from its first minute, and it is the alternate of no
+  flight. A flight of the day before that is in the air to it at
+  midnight is let go at its time: nothing lands, and nothing is said of
+  its passengers.
+- A flight to an airport that a person closed, for which the schedule
+  has no other airport, is let go at its time in the same way.
+- The loadsheet weighs the bags that a flight leaves behind. The hold
+  does not report them, and they follow on the next flight. Departure
+  control is jetway's `pkg/dcs`: its load plan weighs each bag of a
+  passenger on board, and it has no call that takes 1 bag off a flight.
 - The policy and the releases are not in the state file. A world that
   stops and starts again has the default policy.
 - The release reads the weather that the plan has at the time of the

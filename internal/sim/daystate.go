@@ -761,6 +761,17 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 // airport that is still closed cancels the new day's flights.
 func (s *Sim) newDayAfterRestart() {
 	s.refill = true
+	s.stillClosed(max(s.minute(), 0))
+}
+
+// stillClosed is what a new day owes each airport that a person closed
+// and did not open. The plan of the new day has the airport take no
+// landing from a minute of the day, with no end, so that it is the
+// alternate of no flight (dayplan.Plan.Close). And the airport cancels
+// the new day's flights as it cancelled yesterday's: the new plan has
+// them flying, and the day's loop passes over a flight at a closed
+// airport. Left alone they were neither flown nor cancelled.
+func (s *Sim) stillClosed(now int) {
 	s.closedMu.Lock()
 	var shut []string
 	for iata := range s.closed {
@@ -769,6 +780,7 @@ func (s *Sim) newDayAfterRestart() {
 	s.closedMu.Unlock()
 	sort.Strings(shut)
 	for _, iata := range shut {
+		s.fate.Close(s.Manifest, iata, now)
 		go s.cancelFlightsTouching(iata)
 	}
 }
