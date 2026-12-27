@@ -306,6 +306,18 @@ days.
   by which class was the lowest on sale and not class by class, which
   corrects for the passenger who buys a lower fare because it is open.
   This is the marginal revenue transformation.
+- **With the cabins this reading does not earn more than the reading
+  class by class.** `fare adjusted` is the default forecaster. In the
+  test of the 3 readings on 1 carrier, after the calibration of 27
+  December 2026, it earns 0.8 to 0.9 % less than `unconstrained` after
+  38 days, on each of 3 seeds: 32.18, 32.26 and 32.29 million a day in
+  all cabins against 32.45, 32.51 and 32.57. In the main cabin alone it
+  is 25.49, 25.55 and 25.53 against 25.71, 25.75 and 25.78. Before the
+  cabins it earned 0.9 % more. It is still rising faster when the test
+  ends. Both readings earn 7 to 8 % more than `sales as demand`, which
+  spirals down. The cause is not found: see the list of open faults
+  ([known-defects.md](known-defects.md)) and
+  [business.md](business.md#three-ways-to-read-a-record).
 - **The limits.** EMSRb, at the start of each time frame, on the demand
   still to come that is worth more than the class.
 - **Overbooking.** The limit at departure is the one with the least

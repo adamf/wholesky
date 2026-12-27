@@ -1746,30 +1746,42 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   fails on its 2 limits until the pool of travellers, the level and the
   mean worth of room are set again. The level was being set again at
   that time.
-- **The offer at check-in sells fewer seats than the published split.**
-  On the 60 flights of a test world of 26 December 2026 the cabins in
-  front had 431 free seats when check-in closed, and their forecast
-  still expected 45 bookings in the time that was left. No seat was
-  sold at check-in, and 78 members were moved. The pages of American
-  give about 1 seat sold on the day for 13 given
-  ([business.md](business.md#upgrades)), which is 6 seats for this
-  world. The cause is who can take the offer. A passenger who booked
-  before the day of the offer is taken to have seen it and to have
-  refused it, and does not take it at the same price. 56 of the 4,534
-  passengers booked after that day. A passenger with no e-mail address
-  and no mobile number in the record has no offer before the day in a
-  real carrier, and sees it first at check-in: that is not built.
-- **Fare adjustment does not end over the unconstrained reading with a
+- **The offer of a seat in front has 1 price and reaches each
+  passenger.** A passenger sees the offer 1 time before the day, at 1
+  price, and no carrier lowers its price as the day comes near. A
+  passenger with no e-mail address and no mobile number in the record
+  has the offer before the day all the same, where such a passenger of
+  a real carrier sees it first at check-in. So the seats sold at
+  check-in are those of the passengers who booked after the day of the
+  offer. On a day of 4 carriers and 1,532 flights the carriers sold 347
+  seats at check-in and gave 1,219 to members
+  ([business.md](business.md#what-the-cabins-carry)), which is 1 for
+  3.5. The pages of American give about 1 seat sold on the day for 13
+  given.
+- **Overbooking adds passengers and no fares in a trial of the
+  calibrated world.** A trial of 2 days of 1 carrier with no overbooking
+  boards 22,885 passengers where the carrier boards 23,513 with it. The
+  main cabins book 701 fewer, and their fares are 0.4 % higher. Before
+  the calibration of 27 December 2026 the fares were lower with no
+  overbooking, and a test held that. The bookings that overbooking adds
+  are in the low classes. Whether the raised limits keep those classes
+  open for travellers who then pay less was not looked at. The test
+  holds that the fares move by under 1 %.
+- **Fare adjustment earns less than the unconstrained reading with a
   cabin in front.** In the test of the 3 readings of a record, fare
-  adjustment ends 0.6 % under the unconstrained reading in the main
-  cabin after 38 days, where it ended 0.9 % over it. A part of the
-  travellers that it moves up the ladder of the main cabin buys the
-  discount class of the cabin in front, and no forecast knows that a
-  traveller who left 1 cabin bought in another. The test holds what is
-  true now: fare adjustment ends within 1 % of the unconstrained
-  reading and is still rising. A forecaster that reads the 2 cabins
-  together is not built. Measured on 26 December 2026
-  ([business.md](business.md#three-ways-to-read-a-record)).
+  adjustment ends 0.8 to 0.9 % under the unconstrained reading after 38
+  days, on each of 3 seeds, in the main cabin and in all cabins. Before
+  the cabins it ended 0.9 % over it. Fare adjustment is the default
+  forecaster. The cause is not found. 1 cause was tried for 1 hour and
+  is not it: a traveller who looks at the main cabin and buys in front
+  on the same flight is a look with no sale in the main cabin's record.
+  With that look out of the record the result did not move (1.28 % under
+  to 1.23 % under, seed 3). Not tried: the fare of the discount class in
+  front against the 2 highest classes of the main cabin, and a
+  forecaster that reads the 2 cabins together, which is not built. The
+  test holds what is true now: fare adjustment ends within 1 % of the
+  unconstrained reading and is still rising. Measured on 27 December
+  2026 ([business.md](business.md#three-ways-to-read-a-record)).
 - **The pick of a cabin on the day reads the filed fares.** A traveller
   of the day picks a cabin by the lowest fare that the seller files in
   each cabin, and then shops in it. A traveller of the booking window
