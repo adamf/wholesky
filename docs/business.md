@@ -203,15 +203,16 @@ more by measuring, and this section has each with its size.
    its events 2 times, which took 2 points from its margin.
 4. **The day was a peak day.** In [a week](#a-week-of-money) of January
    the best day has 8 to 10 points more margin than the week, and a
-   Saturday has 26 to 30 points less.
+   Saturday has 26 to 30 points less. A week of July has 8 to 18 points
+   more than a week of January.
 5. **The fuel is of the world's day, and the fares are not.** The fares
    are of April 2025 to March 2026, when the Gulf Coast spot price had a
    mean of $2.23 a gallon. After the end of the record, on 17 November
    2026, the world draws the price from its seed. A world of seed 0 has
    $4.02 on 26 January 2027, and a world of seed 1 has $3.33. The same
-   week of January costs each carrier 13 to 21 points of margin at $4.00
-   against $2.20. This cause is measured and not fixed: the fares do not
-   follow the fuel.
+   week of January has 10 to 16 points less margin at $3.40 than at
+   $2.20, and 13 to 21 points less at $4.00. This cause is measured and
+   not fixed: the fares do not follow the fuel.
 
 ### The measure
 
@@ -227,81 +228,86 @@ The recorded day in this measure is `thanksgiving.json` with American,
 Delta, United and Southwest, 12,365 flights, sold to 0.85 as the hosted
 day is, after the booking windows of 9 days. The flights of the regional
 carriers have codes of their own in that file, and they are not in the
-measure. The cabins are 0.74 to 0.79 full at the door, where the hosted
-day had 0.87 with the travellers of the day. So the margins of the
-measure are lower than those of the hosted day, and the table compares
-the steps in 1 measure.
+measure. The measure does not keep the record of the day's movements.
 
-The measure does not keep the record of the day's movements, so its
-world has the default day of a world with no record: 26 January 2027.
-The file has seed 0, and the reference price of fuel on that day is
-$4.02 a gallon. The run did not write the price: it is worked out from
-the seed and the date. The hosted recorded day has the day of its
-record, which is 26 November 2027 for a world that starts now, and
-$2.46.
+The day was flown 2 times on 27 December 2026. The first time it had
+the default day of a world with no record, 26 January 2027, on which a
+world of seed 0 has fuel at $4.02 a gallon. The second time it had the
+date of the recorded day, 26 November 2025, which is in the months of
+the fares and has the recorded price of $2.05. The second is the day to
+hold against the reports. Its cabins are 0.78 to 0.81 full at the door,
+where the hosted day had 0.87 with the travellers of the day. The hosted
+recorded day has the day of its record, 26 November 2027 for a world
+that starts now, and $2.46.
+
+In the second run 1 flight of the 12,365 had no name list: the list of
+American 2337 from Columbus had 62 lines, and a message has 60 at the
+most. The first run was on a loaded machine, and fewer passengers
+reached its doors: its cabins were 0.74 to 0.79 full.
 
 ### The recorded day, step by step
 
 | Step | United | American | Delta | Southwest |
 | --- | --- | --- | --- | --- |
 | The hosted day of 25 December 2026, at a load of 0.87 | 33.4 % | 34.9 % | 35.9 % | 42.2 % |
-| The measure with the base fares less the taxes | 13.8 % | 16.3 % | 16.9 % | 23.0 % |
-| And with the costs of 2025 | -1.5 % | 1.2 % | 1.8 % | 8.9 % |
-| And with the events of a day out of the rate | 0.7 % | 3.3 % | 4.0 % | 10.9 % |
-| An estimate of that row with the fuel of the hosted day | 8.4 % | 10.6 % | 11.3 % | 19.1 % |
+| The measure on 26 November 2025, with the base fares less the taxes | 23.3 % | 25.4 % | 26.1 % | 33.4 % |
+| And with the costs of 2025 | 8.1 % | 10.3 % | 11.1 % | 19.5 % |
+| And with the events of a day out of the rate | 10.2 % | 12.4 % | 13.2 % | 21.4 % |
+| The same on 26 January 2027, with fuel at $4.02 | 0.7 % | 3.3 % | 4.0 % | 10.9 % |
 | The carrier's report for 2025 | 8.0 % | 2.7 % | 9.2 % | 1.5 % |
 
-No row is the measure at the old fare level: that day was not flown,
-so the first row is the only figure from before the change, and it is
-of another measure, a higher load and a lower price of fuel. The rows 2
-to 4 are of 1 flown day and differ in the rate for staff and overheads
-alone. The day was flown with the rate of row 3, and the rows 2 and 4
-are worked out from its scorecards and the basis of each rate.
+No row is the measure at the old fare level: that day was not flown, so
+the first row is the only figure from before the change, and it is of
+another measure and a higher load. Row 4 is the flown day of 26 November
+2025, and the rows 2 and 3 are worked out from its scorecards and the
+basis of each rate: they differ in the rate for staff and overheads
+alone. Row 5 is the first run, which was flown with the rate of row 3,
+with the events taken out of its rate by the same working.
 
-The estimate takes 33 % from the fuel line. A large airport of North
-America pays $4.14 a gallon at the measure's reference price of $4.02,
-and $2.78 at the hosted day's $2.46. The day was not flown at that
-price.
+A network carrier's busiest day of the year, with the fares and the
+fuel of the same months and the costs of 2025, ends at 10 to 13 %. The
+reports have 3 to 9 % for the year.
 
 ### The lines of the recorded day
 
 The `finance` tool gives a carrier this table as `bridge`: each line in
-cents for a seat-mile, beside the figure of the airlines of its kind,
-with the year. The published figures are the carriers' reports of the
-fourth quarter of 2025, each line over the carrier's seat-miles: United,
-Delta and American as 1 sum for a network carrier, and Southwest for a
-hybrid carrier. No report of an ultra-low-cost carrier was read. A line
-that is more than a fifth off is a finding.
+cents for a seat-mile, beside the figure of the airlines of its region
+and its kind, with the year. The published figures are the carriers'
+reports of the fourth quarter of 2025, each line over the carrier's
+seat-miles: United, Delta and American as 1 sum for a network carrier,
+and Southwest for a hybrid carrier. No report of an ultra-low-cost
+carrier of the United States was read. A line that is more than a fifth
+off is a finding. The table is of the day of 26 November 2025.
 
 | Line, in cents for a seat-mile | United | American | Delta | Published for 2025 | Southwest | Published for 2025 |
 | --- | --- | --- | --- | --- | --- | --- |
-| Fares and extras, less refunds and miles earned | 17.61 | 18.72 | 19.06 | 16.69 | 18.22 | 14.18 |
+| Fares and extras, less refunds and miles earned | 17.62 | 18.73 | 19.11 | 16.69 | 18.36 | 14.18 |
 | Partners and other | 1.42 | 1.57 | 1.57 | 1.47 | 1.52 | 1.31 |
 | Cargo | 0 | 0 | 0 | 0.38 | 0 | 0.09 |
-| Revenue | 19.04 | 20.30 | 20.63 | 18.54 | 19.75 | 15.59 |
-| Fuel | 4.50 | 4.54 | 4.56 | 3.44 | 4.96 | 2.91 |
-| Maintenance | 1.75 | 1.77 | 1.75 | 1.03 | 1.93 | 0.68 |
+| Revenue | 19.04 | 20.30 | 20.68 | 18.54 | 19.88 | 15.59 |
+| Fuel | 2.56 | 2.58 | 2.60 | 3.44 | 2.82 | 2.91 |
+| Maintenance | 1.75 | 1.76 | 1.75 | 1.03 | 1.93 | 0.68 |
 | Aircraft | 1.46 | 1.39 | 1.33 | 1.00 | 1.34 | 0.87 |
-| Airports and airspace | 1.19 | 1.19 | 1.29 | 1.17 | 0.94 | 1.21 |
-| Selling | 0.57 | 0.61 | 0.63 | 0.71 | 0.56 | none |
+| Airports and airspace | 1.22 | 1.22 | 1.32 | 1.17 | 1.00 | 1.21 |
+| Selling | 0.57 | 0.61 | 0.62 | 0.71 | 0.56 | none |
 | Crews | 1.72 | 1.64 | 1.59 | none | 2.06 | none |
 | Ground handling | 0.89 | 0.98 | 1.02 | none | 0.79 | none |
-| Events of the day | 0.49 | 0.43 | 0.28 | none | 0.36 | none |
-| Staff and overheads | 6.76 | 7.52 | 7.80 | none | 4.99 | none |
-| The 4 lines above | 9.87 | 10.57 | 10.68 | 8.74 | 8.19 | 9.68 |
-| Cost | 19.33 | 20.05 | 20.24 | 17.24 | 17.92 | 15.35 |
-| Cost without fuel, beside the table at the carrier's haul | 14.84 beside 14.26 | 15.51 beside 15.07 | 15.67 beside 15.36 | | 12.96 beside 12.57 | |
-| Seats full at the door | 0.780 | 0.754 | 0.790 | 0.832 | 0.744 | 0.774 |
+| Events of the day | 0.51 | 0.43 | 0.28 | none | 0.36 | none |
+| Staff and overheads | 6.34 | 7.07 | 7.34 | none | 4.58 | none |
+| Each line with no published figure | 9.46 | 10.12 | 10.22 | 8.74 | 8.35 | 9.68 |
+| Cost | 17.01 | 17.68 | 17.84 | 17.24 | 15.43 | 15.35 |
+| Cost without fuel, beside the table at the carrier's haul | 14.46 beside 14.26 | 15.10 beside 15.07 | 15.24 beside 15.36 | | 12.61 beside 12.57 | |
+| Seats full at the door | 0.799 | 0.783 | 0.810 | 0.832 | 0.798 | 0.774 |
 
 The findings, each a line that is more than a fifth off:
 
-- **Fuel is 31 to 33 % over for the network carriers and 70 % over for
-  Southwest.** It is cause 5. The measure paid about $4.14 a gallon, and
-  the 4 carriers paid $2.30 to $2.44 in 2025, which is 72 % less. The
-  world's Southwest burns 1.20 gallons for 100 seat-miles, as Southwest's
-  report has it. The world's United burns 1.09, and United's report has
-  1.41 with its regional carriers and its long flights. Explained, not
-  fixed.
+- **Fuel is 24 to 26 % under for the network carriers.** The price is
+  that of the fare year, so this is the fuel that an aircraft burns. The
+  world's United burns about 1.1 gallons for 100 seat-miles. United's
+  report has 1.41, with the flights of its regional carriers and its
+  long flights. The world's Southwest is 3 % under Southwest's report,
+  which has 1 type of aircraft and 1.20 gallons. Explained in part: no
+  page gave United's own narrow-body flights alone.
 - **Maintenance is 70 % over, and 183 % over for Southwest.** The
   reports' line is materials and outside repairs, and the wages of an
   airline's own mechanics are in its salaries. The world's rate is all
@@ -313,33 +319,30 @@ The findings, each a line that is more than a fifth off:
   on the aircraft that a carrier owns. An airline's operating expenses
   leave interest out: United paid $1,373 million of it in 2025, which is
   0.42 cents for a seat-mile. The scorecard's margin is therefore after
-  a part of the interest, and an operating margin is before it.
-  Explained, not fixed.
-- **Southwest's revenue is 27 % over its report.** Its travellers pay
+  a part of the interest, and an operating margin is before it. The
+  world also rents each leased aircraft at the rate of a new lease.
+  Open.
+- **Southwest's revenue is 28 % over its report.** Its travellers pay
   0.96 of the report's line in the calibration, and Southwest's own fare
   of 2025, $190.41 for 1,040 miles, is 0.96 of the line with its taxes.
   So the fare of a trip is right. The seat-mile earns more because a
   passenger of the world flies about 1 flight: the haul of a Southwest
   passenger is 1,040 miles and its flights are 780 miles. The recorded
   day is also a peak day. Open.
-- **Southwest's airports are 22 % under.** A low-cost carrier pays 65 %
-  of the published charge in the world, which is an estimate. Open.
-- **The 4 lines of staff are 21 to 22 % over for American and Delta.**
-  The table sets the total at the carrier's haul of about 1,000 miles,
-  and the reports are of 1,488 miles for United. A short haul costs more
-  for a seat-mile. Explained.
 - **Cargo and the regional carriers** are lines of the reports that the
   measure has none of.
 
 The lines that are within a fifth: the fares and extras of the network
 carriers are 6 to 14 % over the reports, on a peak day of domestic
 flights. American's domestic passenger revenue for a seat-mile was
-17.57 cents in 2025. The partners of the programme, which the brief of
-this work asked about, are 1.42 to 1.57 cents beside 1.47: they are 7 to
-8 % of revenue here, and the other revenue of the 3 reports is 7.9 % of
-theirs without Delta's refinery. Airports and airspace are on the
-reports for the network carriers. Selling is 12 to 20 % under, with a
-booking fee of 2019.
+17.57 cents in 2025. The partners of the programme are 1.42 to 1.57
+cents beside 1.47: they are 7 to 8 % of revenue here, and the other
+revenue of the 3 reports is 7.9 % of theirs without Delta's refinery.
+Airports and airspace are on the reports for the network carriers, and
+17 % under for Southwest: a low-cost carrier pays 65 % of the published
+charge in the world, which is an estimate. Selling is 12 to 20 % under,
+with a booking fee of 2019. The cost of each carrier is within 4 % of
+its reports, and its cost without fuel within 1 % of the table.
 
 ### A week of money
 
@@ -352,14 +355,28 @@ carriers, Southwest for the hybrid carriers, and Spirit and Frontier for
 the ultra-low-cost carriers. A carrier's booking windows are sold to its
 own travellers, so its week is the same with the other 8 carriers and
 without them. Each day is sold to 0.82 after the booking windows of 21
-days, and is flown in a process of its own. The 7 days of a week took
-8 to 17 minutes each on 27 December 2026.
+days, and is flown in a process of its own. A day took 7 to 17 minutes
+on 27 December 2026.
 
-The week was flown at 2 dates of the world. The first is in the months
-of the fares, 26 January to 1 February 2026, with the recorded price of
-fuel. The second is 25 to 31 January 2027, the week of the default day
-of a world that starts now, with the price that a world of seed 0 draws.
-The travellers of a date are a share of those of an ordinary day.
+The week was flown at 3 dates of the world. 2 are in the months of the
+fares, with the recorded price of fuel: a week of July 2025 and a week
+of January 2026, which are the months with the most and the fewest
+travellers. The third is 25 to 31 January 2027, the week of the default
+day of a world that starts now, with the price that the test world
+draws from its seed. Each cell is the operating margin of the day and
+the share of the seats that are full at the door. The travellers of a
+date are a share of those of an ordinary day.
+
+| Day | Travellers | Fuel, a gallon | United | Southwest | Spirit | Frontier |
+| --- | --- | --- | --- | --- | --- | --- |
+| Monday 14 July 2025 | 1.143 | $2.21 | 16.4 % at 0.824 | 28.7 % at 0.822 | 25.0 % at 0.905 | 25.6 % at 0.921 |
+| Tuesday | 0.935 | $2.23 | 3.0 % at 0.758 | 15.9 % at 0.782 | 0.5 % at 0.817 | 3.3 % at 0.828 |
+| Wednesday | 0.987 | $2.22 | 7.5 % at 0.770 | 20.9 % at 0.799 | 7.1 % at 0.853 | 8.3 % at 0.857 |
+| Thursday | 1.154 | $2.29 | 17.0 % at 0.835 | 28.9 % at 0.827 | 25.8 % at 0.912 | 25.4 % at 0.918 |
+| Friday | 1.190 | $2.28 | 14.8 % at 0.834 | 27.2 % at 0.828 | 25.4 % at 0.924 | 25.0 % at 0.933 |
+| Saturday | 1.062 | $2.28 | -4.7 % at 0.787 | 10.5 % at 0.815 | 1.3 % at 0.905 | 4.4 % at 0.909 |
+| Sunday 20 July 2025 | 1.266 | $2.28 | 9.6 % at 0.828 | 23.9 % at 0.830 | 24.9 % at 0.935 | 24.5 % at 0.948 |
+| The week | | | 9.9 % at 0.806 | 23.1 % at 0.815 | 17.4 % at 0.894 | 18.1 % at 0.903 |
 
 | Day | Travellers | Fuel, a gallon | United | Southwest | Spirit | Frontier |
 | --- | --- | --- | --- | --- | --- | --- |
@@ -374,58 +391,60 @@ The travellers of a date are a share of those of an ordinary day.
 
 | Day | Travellers | Fuel, a gallon | United | Southwest | Spirit | Frontier |
 | --- | --- | --- | --- | --- | --- | --- |
-| Monday 25 January 2027 | 0.911 | $4.00 | 1.2 % at 0.765 | 12.6 % at 0.776 | -8.5 % at 0.797 | -5.7 % at 0.799 |
-| Tuesday | 0.754 | $4.02 | -17.9 % at 0.655 | -5.3 % at 0.681 | -37.3 % at 0.677 | -34.4 % at 0.677 |
-| Wednesday | 0.789 | $4.08 | -13.2 % at 0.667 | 1.0 % at 0.701 | -28.0 % at 0.711 | -24.9 % at 0.716 |
-| Thursday | 0.918 | $4.03 | 1.3 % at 0.770 | 12.6 % at 0.779 | -8.7 % at 0.804 | -4.4 % at 0.809 |
-| Friday | 0.922 | $3.93 | -3.6 % at 0.763 | 8.8 % at 0.776 | -11.1 % at 0.817 | -7.5 % at 0.822 |
-| Saturday | 0.763 | $3.93 | -45.0 % at 0.628 | -27.2 % at 0.671 | -57.7 % at 0.712 | -51.9 % at 0.715 |
-| Sunday 31 January 2027 | 0.923 | $3.93 | -15.9 % at 0.736 | -1.2 % at 0.760 | -18.6 % at 0.833 | -14.2 % at 0.841 |
-| The week | | | -11.2 % at 0.714 | 2.2 % at 0.737 | -21.7 % at 0.766 | -17.8 % at 0.771 |
+| Monday 25 January 2027 | 0.911 | $3.32 | 4.0 % at 0.765 | 15.3 % at 0.776 | -4.0 % at 0.797 | -1.4 % at 0.799 |
+| Tuesday | 0.754 | $3.33 | -14.4 % at 0.655 | -1.9 % at 0.681 | -31.5 % at 0.677 | -28.8 % at 0.677 |
+| Wednesday | 0.789 | $3.35 | -9.7 % at 0.667 | 4.3 % at 0.701 | -22.3 % at 0.711 | -19.5 % at 0.716 |
+| Thursday | 0.918 | $3.38 | 4.1 % at 0.770 | 15.4 % at 0.779 | -4.2 % at 0.804 | -0.2 % at 0.809 |
+| Friday | 0.922 | $3.56 | -0.6 % at 0.763 | 11.7 % at 0.776 | -6.4 % at 0.817 | -3.0 % at 0.822 |
+| Saturday | 0.763 | $3.56 | -40.5 % at 0.628 | -22.9 % at 0.671 | -50.7 % at 0.712 | -45.3 % at 0.715 |
+| Sunday 31 January 2027 | 0.923 | $3.56 | -12.5 % at 0.736 | 2.1 % at 0.760 | -13.6 % at 0.833 | -9.5 % at 0.841 |
+| The week | | | -7.9 % at 0.714 | 5.4 % at 0.737 | -16.5 % at 0.766 | -12.8 % at 0.771 |
 
-Each cell is the operating margin of the day and the share of the seats
-that are full at the door. The second week was flown with the fuel of
-seed 0, because the measure did not keep the seed of its world until
-then. The test world has seed 1, and its price in that week is $3.32 to
-$3.33.
+The week of January 2027 was flown a second time with the fuel of a
+world of seed 0, $3.93 to $4.08 a gallon, because the measure did not
+keep the seed of its world at first. The table of the weeks has it.
 
-What the 2 weeks show:
+| Week | Fuel, a gallon | United | Southwest | Spirit | Frontier |
+| --- | --- | --- | --- | --- | --- |
+| 14 to 20 July 2025 | $2.21 to $2.29 | 9.9 % | 23.1 % | 17.4 % | 18.1 % |
+| 26 January to 1 February 2026 | $2.06 to $2.28 | 2.3 % | 15.2 % | -0.5 % | 2.2 % |
+| 25 to 31 January 2027, seed 1 | $3.32 to $3.56 | -7.9 % | 5.4 % | -16.5 % | -12.8 % |
+| 25 to 31 January 2027, seed 0 | $3.93 to $4.08 | -11.2 % | 2.2 % | -21.7 % | -17.8 % |
+| A year, as an estimate from the first 2 weeks | | 6.9 % | 20.0 % | 10.8 % | 12.2 % |
+| The carrier's report for 2025 | | 8.0 % | 1.5 % | none read | none read |
 
-- **A week is not a busy day.** In the week of 2026 the best day of each
-  carrier has 8 to 10 points more margin than its week. A Saturday has
-  26 to 30 points less: it has 0.76 of the travellers, at the fares of
-  leisure travellers, and 9 flights in 10 of a busy day.
-- **The fuel.** The fuel line is 2.45 cents for a seat-mile in the week
-  of 2026 and 4.65 in the week of 2027. The week's margin falls by 13
-  points for United and Southwest, and by 20 to 21 points for Spirit and
-  Frontier, whose fuel is a larger part of a lower revenue.
+What the weeks show:
+
+- **A week is not a busy day.** In the week of January 2026 the best
+  day of each carrier has 8 to 10 points more margin than its week. A
+  Saturday has 26 to 30 points less: it has 0.76 of the travellers, at
+  the fares of leisure travellers, and 9 flights in 10 of a busy day.
+- **The months.** The week of July has 8 points more margin than the
+  week of January for United and Southwest, and 16 to 18 points more for
+  Spirit and Frontier. The cabins are 0.81 to 0.90 full in July and 0.72
+  to 0.78 in January.
+- **The fuel.** The 2 weeks of January have the same travellers and the
+  same cabins. With fuel at $3.32 to $3.56 in place of $2.06 to $2.28,
+  the week's margin is 10 points lower for United and Southwest, and 15
+  to 16 points lower for Spirit and Frontier, whose fuel is a larger
+  part of a lower revenue. At $4.00 it is 13 and 20 to 21 points lower.
 - **A network carrier in the months of the fares earns what an airline
-  earns in a week of January.** United has 2.3 % at a load of 0.718.
-  United's report for 2025 has 8.0 % for the year at a load of 0.822,
-  and January is the month with the fewest travellers.
-- **A hybrid carrier earns too much.** Southwest has 15.2 % in a week of
-  January, and its report for 2025 has 1.5 % for the year. Its revenue
-  for a seat-mile is the finding of the recorded day too.
+  earns.** United has 2.3 % in a week of January and 9.9 % in a week of
+  July, and the estimate of its year is 6.9 %. United's report for 2025
+  has 8.0 % at a load of 0.822.
+- **A hybrid carrier earns too much.** Southwest has 15.2 % and 23.1 %
+  in the 2 weeks, and its report for 2025 has 1.5 % for the year. Its
+  revenue for a seat-mile is the finding of the recorded day too.
+- **A world that starts now loses money in January.** With the fuel of
+  its own date, United has -7.9 % in the week of January 2027.
 
 **A year, as an estimate.** January has 0.854 of the travellers of a
-mean month, so a year has more travellers than this week. The estimate
-takes the week of 2026 and asks what each day earns and costs with the
-travellers of each of the 12 months
-([the calendar](#the-calendar)). It fits a line to the revenue and to
-the cost of the 5 days with the whole schedule, against the travellers
-of each date. It gives 2 figures: with no limit, and with no day busier
-than the busiest day of the measured week.
-
-| | United | Southwest | Spirit | Frontier |
-| --- | --- | --- | --- | --- |
-| The week of January 2026, measured | 2.3 % | 15.2 % | -0.5 % | 2.2 % |
-| A year, with no day over the busiest measured day | 4.4 % | 17.0 % | 4.8 % | 7.5 % |
-| A year, with no limit | 6.3 % | 18.7 % | 9.4 % | 12.0 % |
-
-The estimate is weak. The 5 days differ in their travellers on business
-and on leisure, and the count of travellers explains 6 to 47 % of the
-spread of their revenue. A week of July would give the year a second
-measured point.
+mean month and July 1.105, and each other month is between them
+([the calendar](#the-calendar)). The estimate gives each month the
+revenue and the cost of a week between the 2 measured weeks, by the
+month's count of travellers, and adds the 12 months by their days. It
+is an estimate: 2 weeks are measured, the travellers of a month differ
+in more than their count, and the schedule of the world has no season.
 
 ### Carriers outside the United States
 
