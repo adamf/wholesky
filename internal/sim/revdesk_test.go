@@ -166,12 +166,24 @@ func TestTheRevenueDeskFromTheLeversToTheNextWindow(t *testing.T) {
 	if _, err := act(airline.Action{Kind: "authorize", Flight: name, Board: f.From, Class: "?", Count: 1}); err == nil {
 		t.Error("a hold on a class that is not on the ladder was taken")
 	}
-	// A hold on the cabin: 4 seats held back, then too far over.
+	// A hold on the cabin: 4 seats held back, then too far over. The
+	// highest class has the cabin's hold. When the cabin has sold more
+	// than that, the hold on the class above is the larger number, and a
+	// class above a held class may hold no less than it: the highest
+	// class then shows the hold of the class, and the cabin's limit stops
+	// each sale.
 	if _, err := act(airline.Action{Kind: "capacity", Flight: name, Board: f.From, Count: before.Seats - 4}); err != nil {
 		t.Fatal(err)
 	}
-	if got := cabin(); got.Limit != before.Seats-4 || !got.LimitHeld || got.Optimal != before.Optimal || got.Classes[0].Authorized != before.Seats-4 {
-		t.Errorf("the cabin held at %d: limit %d, held %v, optimal %d, top class %d", before.Seats-4, got.Limit, got.LimitHeld, got.Optimal, got.Classes[0].Authorized)
+	if got := cabin(); got.Limit != before.Seats-4 || !got.LimitHeld || got.Optimal != before.Optimal || got.Classes[0].Authorized != max(before.Seats-4, below+3) {
+		t.Errorf("the cabin held at %d with %s held at %d: limit %d, held %v, optimal %d, top class %d", before.Seats-4, mid, below+3, got.Limit, got.LimitHeld, got.Optimal, got.Classes[0].Authorized)
+	}
+	if got := cabin(); before.Sold >= before.Seats-4 {
+		for _, cl := range got.Classes {
+			if cl.Open != 0 {
+				t.Errorf("the cabin holds %d bookings and is held at %d, and %s may take %d more", before.Sold, before.Seats-4, cl.Class, cl.Open)
+			}
+		}
 	}
 	if _, err := act(airline.Action{Kind: "capacity", Flight: name, Board: f.From, Count: before.Seats * 2}); err == nil {
 		t.Error("a cabin was held at twice its seats")

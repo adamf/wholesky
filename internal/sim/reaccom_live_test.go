@@ -496,15 +496,29 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 	if len(later) < 6 || soldOn(tn, later[5], day) == 0 {
 		t.Fatalf("%s has %d flights after 08:00 and the sixth fullest holds %d: the day was not filled", code, len(later), soldOn(tn, later[5], day))
 	}
-	dead := later[:6]
+	var dead []world.Flight
 	before := map[string]int{}
 	w := seatWorld{s}
-	// The flights are cancelled one at a time, and each pass ends before
-	// the next flight's count is read. A pass can move its passengers onto
-	// a flight that is cancelled next: read while that pass ran, the count
-	// was short of the passengers still to come, by 3 seats on a day whose
-	// travellers connect more.
-	for n, f := range dead {
+	// The 6 fullest flights are cancelled one at a time, and each pass
+	// ends before the next flight's count is read. A pass can move its
+	// passengers onto a flight that is cancelled next: read while that
+	// pass ran, the count was short of the passengers still to come, by 3
+	// seats on a day whose travellers connect more.
+	//
+	// A cancelled flight leaves its aircraft where it is, and the plan
+	// cancels the next flight of that aircraft. Such a flight is not one
+	// of the 6: the seat cannot cancel it again. On 27 December 2026, with
+	// the base fares less the taxes, the fifth fullest flight was the
+	// flight back of the third.
+	for _, f := range later {
+		if len(dead) == 6 {
+			break
+		}
+		if s.fate.Of(f).Cancelled {
+			continue
+		}
+		n := len(dead)
+		dead = append(dead, f)
 		before[f.Number+f.From] = soldOn(tn, f, day)
 		if _, err := w.Act(ctx, code, airline.Action{Kind: "cancel", Flight: f.Carrier + f.Number, Board: f.From}); err != nil {
 			t.Fatal(err)
@@ -526,6 +540,9 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 				t.Fatalf("the passes did not end: %+v", tn.Reaccommodation(false))
 			}
 		}
+	}
+	if len(dead) != 6 {
+		t.Fatalf("the test cancelled %d flights of %s, and it wants 6", len(dead), code)
 	}
 	// Each party that was not told comes to the airport, and answers.
 	tn.AtTheAirport(24 * 60)
