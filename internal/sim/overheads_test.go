@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/adamf/wholesky/internal/equipment"
+	"github.com/adamf/wholesky/internal/refdata"
 )
 
 // The staff and the overheads that the world does not model are the
@@ -34,25 +35,45 @@ func TestTheRateForWhatTheWorldDoesNotModel(t *testing.T) {
 	for _, c := range []struct {
 		what           string
 		model          equipment.Model
+		region         string
 		haul, modelled float64
 		want           float64
 	}{
 		// At the table's own haul the figure is the table's: 14.185 less
 		// 0.30 less 8.48.
-		{"a network carrier at 1,152 miles", equipment.Network, 1152, 8.48, 5.405},
+		{"a network carrier at 1,152 miles", equipment.Network, refdata.NorthAmerica, 1152, 8.48, 5.405},
 		// A quarter of the haul is twice the cost for a seat-mile: 13.885
 		// times 2 is 27.770, less 8.48.
-		{"a network carrier at 288 miles", equipment.Network, 288, 8.48, 19.290},
+		{"a network carrier at 288 miles", equipment.Network, refdata.NorthAmerica, 288, 8.48, 19.290},
 		// 4 times the haul is half: 10.183 over 2 is 5.091, and the models
 		// cost more.
-		{"a hybrid carrier at 4,608 miles", equipment.LowCost, 4608, 6.00, 0},
+		{"a hybrid carrier at 4,608 miles", equipment.LowCost, refdata.NorthAmerica, 4608, 6.00, 0},
 		// 10.383 less 0.20 less 6.03.
-		{"a hybrid carrier at 1,152 miles", equipment.LowCost, 1152, 6.03, 4.153},
+		{"a hybrid carrier at 1,152 miles", equipment.LowCost, refdata.NorthAmerica, 1152, 6.03, 4.153},
 		// 6.782 less 0.10 less 3.00.
-		{"an ultra-low-cost carrier at 1,152 miles", equipment.UltraLowCost, 1152, 3.00, 3.682},
-		{"a carrier with no flights", equipment.Network, 0, 0, 0},
+		{"an ultra-low-cost carrier at 1,152 miles", equipment.UltraLowCost, refdata.NorthAmerica, 1152, 3.00, 3.682},
+		{"a carrier with no flights", equipment.Network, refdata.NorthAmerica, 0, 0, 0},
+		// A hybrid carrier of Europe has 0.76 of the table: 7.891, less
+		// 0.20 less 6.03.
+		{"a hybrid carrier of Europe at 1,152 miles", equipment.LowCost, refdata.Europe, 1152, 6.03, 1.661},
+		// An ultra-low-cost carrier of Europe has 0.61 of it: 4.137, less
+		// 0.10 is 4.037, times 2 is 8.074, less 3.00.
+		{"an ultra-low-cost carrier of Europe at 288 miles", equipment.UltraLowCost, refdata.Europe, 288, 3.00, 5.074},
+		// A network carrier of Europe has 0.97 of it: 13.759, less 0.30
+		// less 8.48.
+		{"a network carrier of Europe at 1,152 miles", equipment.Network, refdata.Europe, 1152, 8.48, 4.979},
+		// A network carrier of Latin America has 0.47 of it: 6.667, less
+		// 0.30 is 6.367, and the models cost more.
+		{"a network carrier of Latin America at 1,152 miles", equipment.Network, refdata.LatinAmerica, 1152, 8.48, 0},
+		// A carrier of Asia has 0.55 of it, the share of the region's
+		// fares: 7.802 less 0.30 less 5.00.
+		{"a network carrier of Asia at 1,152 miles", equipment.Network, refdata.Asia, 1152, 5.00, 2.502},
+		// A carrier with no region, and a region that has no share, have
+		// the table of the United States.
+		{"a network carrier with no region", equipment.Network, "", 1152, 8.48, 5.405},
+		{"a network carrier of a region with no share", equipment.Network, "Atlantis", 1152, 8.48, 5.405},
 	} {
-		if got := overheadRate(c.model, c.haul, c.modelled); math.Abs(got-c.want) > 0.005 {
+		if got := overheadRate(c.model, c.region, c.haul, c.modelled); math.Abs(got-c.want) > 0.005 {
 			t.Errorf("%s, with %.2f cents modelled: %.3f cents a seat-mile, want %.2f", c.what, c.modelled, got, c.want)
 		}
 	}
@@ -65,10 +86,75 @@ func TestTheRateForWhatTheWorldDoesNotModel(t *testing.T) {
 // Without the line a day of 4 large carriers ended with margins of 43 to
 // 48 %: they paid for no staff but crews and handlers, and for no
 // overheads.
+func TestTheShareOfTheTableByRegion(t *testing.T) {
+	// Each share of the fares of a region is the share of its costs where
+	// no report was read. A test of package tariff holds the fares.
+	for _, c := range []struct {
+		region string
+		model  equipment.Model
+		share  float64
+		source string
+	}{
+		{refdata.NorthAmerica, equipment.Network, 1, "the table is of the carriers of the United States"},
+		{"", equipment.LowCost, 1, "the table is of the carriers of the United States"},
+		{refdata.Europe, equipment.Network, 0.97, "the reports of Lufthansa Group and Air France-KLM for 2025"},
+		{refdata.Europe, equipment.LowCost, 0.76, "easyJet's report for the year to September 2025"},
+		{refdata.Europe, equipment.UltraLowCost, 0.61, "Ryanair's report for the year to March 2026"},
+		{refdata.LatinAmerica, equipment.Network, 0.47, "the reports of Copa and LATAM for 2025"},
+		{refdata.LatinAmerica, equipment.LowCost, 0.57, "Azul's report for 2025"},
+		{refdata.LatinAmerica, equipment.UltraLowCost, 0.70, "an estimate: the share of the region's fares"},
+		{refdata.Asia, equipment.LowCost, 0.55, "an estimate: the share of the region's fares"},
+		{refdata.MiddleEast, equipment.Network, 0.75, "an estimate: the share of the region's fares"},
+		{refdata.Africa, equipment.UltraLowCost, 0.90, "an estimate: the share of the region's fares"},
+		{refdata.Oceania, equipment.Network, 0.80, "an estimate: the share of the region's fares"},
+		{"Atlantis", equipment.Network, 1, "no share for this region: the table of the United States"},
+	} {
+		if share, source := regionShare(c.region, c.model); share != c.share || source != c.source {
+			t.Errorf("a %s carrier of %s has %.2f of the table, from %q; want %.2f, from %q", c.model, c.region, share, source, c.share, c.source)
+		}
+	}
+	// The shares that are from reports, worked again from the figures of
+	// the reports: US cents for a seat-mile at the carrier's haul, brought
+	// to 1,152 miles, over the table's figure for the kind.
+	const usdPerEUR, usdPerGBP, kmPerMile = 1.13, 1.3188, 1.609344
+	at := func(centsASM, haulMiles float64, model equipment.Model) float64 {
+		return centsASM * math.Sqrt(haulMiles/baseHaul) / tableAt(model)
+	}
+	lufthansa := at((30688.0-6922)/338552*100*usdPerEUR*kmPerMile, 281765.0/135.035/kmPerMile, equipment.Network)
+	airFrance := at((8.10-6406.0/336521*100)*usdPerEUR*kmPerMile, 293485.0/102.844/kmPerMile, equipment.Network)
+	easyJet := at(4.46*usdPerGBP*kmPerMile, 1293/kmPerMile, equipment.LowCost)
+	ryanair := at(7751.5/(208.4/0.94*790*kmPerMile)*100*usdPerEUR*kmPerMile, 790, equipment.UltraLowCost)
+	copa := at(5.8, 1242, equipment.Network)
+	latam := at(4.9*kmPerMile, 1649/kmPerMile, equipment.Network)
+	azul := at(24.60/5.59*kmPerMile, 1288/kmPerMile, equipment.LowCost)
+	for _, c := range []struct {
+		what      string
+		got, want float64
+	}{
+		{"Lufthansa Group", lufthansa, 0.955}, {"Air France-KLM", airFrance, 0.986}, {"the 2 network groups of Europe", (lufthansa + airFrance) / 2, regionCost[refdata.Europe][equipment.Network]},
+		{"easyJet", easyJet, regionCost[refdata.Europe][equipment.LowCost]}, {"Ryanair", ryanair, regionCost[refdata.Europe][equipment.UltraLowCost]},
+		{"Copa", copa, 0.42}, {"LATAM", latam, 0.52}, {"the 2 network carriers of Latin America", (copa + latam) / 2, regionCost[refdata.LatinAmerica][equipment.Network]},
+		{"Azul", azul, regionCost[refdata.LatinAmerica][equipment.LowCost]},
+	} {
+		if math.Abs(c.got-c.want) > 0.006 {
+			t.Errorf("%s has %.3f of the table, and the share is %.2f", c.what, c.got, c.want)
+		}
+	}
+}
+
 func TestADayIsChargedForWhatTheWorldDoesNotModel(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	s := bootWorld(t, Options{EconomyStart: time.Date(2019, 6, 3, 0, 0, 0, 0, time.UTC), StateFile: path})
+	// A network carrier, so that the rate is over nothing by a wide
+	// margin: a hybrid carrier of Europe has 0.76 of the table, and the
+	// world's models cost easyJet nearly that.
 	code := s.Manifest.Carriers[0].Designator
+	for _, c := range s.Manifest.Carriers {
+		if equipment.ModelOf(c.Designator) == equipment.Network && len(s.flying(c.Designator)) > 0 {
+			code = c.Designator
+			break
+		}
+	}
 	w := seatWorld{s}
 	before := w.scoreAt(code, dayEnd)
 	if _, has := before.Costs["staff and overheads"]; has {
@@ -86,7 +172,7 @@ func TestADayIsChargedForWhatTheWorldDoesNotModel(t *testing.T) {
 	p := s.costPlanOf(code)
 	haul := p.seatMiles / float64(p.seats)
 	modelled := float64(p.nonFuel) / p.seatMiles
-	want := overheadRate(equipment.ModelOf(code), haul, modelled)
+	want := overheadRate(equipment.ModelOf(code), s.regionOf(code), haul, modelled)
 	if p.seats/p.flights < regionalSeats {
 		want = 0
 	}

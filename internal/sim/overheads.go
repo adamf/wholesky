@@ -4,6 +4,7 @@ import (
 	"math"
 
 	"github.com/adamf/wholesky/internal/equipment"
+	"github.com/adamf/wholesky/internal/refdata"
 )
 
 // The staff and the overheads that the world does not model.
@@ -45,6 +46,10 @@ import (
 // average is a regional carrier: the table has none, they are paid by
 // the departure and not by the seat, and the world gives them no such
 // line.
+//
+// The table is of the carriers of the United States. A carrier of another
+// region has a share of it, from the reports of the carriers of its
+// region where a page gave them (regionCost).
 //
 // The rate has the version of the world's models (overheadModels). A
 // world that starts from a state file whose rates are of another version
@@ -90,7 +95,90 @@ var sinceTable = map[equipment.Model]float64{
 //	   de-icing, delays, passenger rights, denied boarding, bags,
 //	   diversions, ferry flights, the agents of a late or cancelled
 //	   flight and the seats on other carriers.
-const overheadModels = 2
+//	3  27 December 2026: the table by the region of the carrier
+//	   (regionCost). Until then each carrier of the world had the table
+//	   of the carriers of the United States.
+const overheadModels = 3
+
+// regionCost is what a carrier of a region and a kind spends without fuel
+// for an equivalent seat-mile, as a share of the table's figure for the
+// kind. The table is of the carriers of the United States, so a carrier
+// of North America has the whole of it. A region that is not here has
+// the whole of it too.
+//
+// The shares of Europe and of Latin America are from the carriers'
+// reports for 2025, read on 27 December 2026. Each cost is brought to US
+// cents for a seat-mile (1.13 dollars for a euro and 1.3188 for a pound,
+// the means of 2025 of the European Central Bank; 1.609344 kilometres
+// for a mile), and to the table's haul as the table does it: times the
+// square root of the carrier's haul over 1,152 miles. The haul is the
+// sector length where the report has one, and the passenger's mean trip
+// where it has not.
+//
+//   - Europe, network, 0.97. Lufthansa Group's passenger airlines: 23,766
+//     million euros without fuel over 338,552 million seat-kilometres is
+//     7.02 cents, 12.77 US cents for a seat-mile at 1,297 miles, and
+//     13.55 at the table's haul: 0.955 of the table's 14.185. Air
+//     France-KLM: 8.10 cents less 1.90 of fuel is 6.20, 11.27 US cents at
+//     1,773 miles, and 13.98 at the table's haul: 0.986.
+//   - Europe, hybrid, 0.76. easyJet: 4.46 pence without fuel, 9.47 US
+//     cents at 803 miles, and 7.90 at the table's haul, over 10.383.
+//   - Europe, ultra-low-cost, 0.61. Ryanair: 7,751.5 million euros
+//     without fuel. It gives no seat-kilometres: 208.4 million passengers
+//     over a load factor of 0.94, at 790 miles a sector, are 281,900
+//     million. 2.75 cents, 5.00 US cents at 790 miles, and 4.14 at the
+//     table's haul, over 6.782.
+//   - Latin America, network, 0.47. Copa: 5.8 US cents at 1,242 miles is
+//     6.02 at the table's haul, 0.42. LATAM: 4.9 US cents for a
+//     seat-kilometre, 7.89 for a seat-mile at 1,025 miles, 7.44 at the
+//     table's haul, 0.52.
+//   - Latin America, hybrid, 0.57. Azul: 24.60 centavos at 5.59 reais
+//     for a dollar is 4.40 US cents for a seat-kilometre, 7.08 for a
+//     seat-mile at 800 miles, and 5.90 at the table's haul.
+//
+// Each other share is an estimate and the world's own: the share of the
+// region's fares (tariff's regionFare), on the ground that the costs of
+// a region follow its fares. No report of a carrier of Asia, the Middle
+// East, Africa or Oceania had its cost without fuel on a page that was
+// read, and Volaris gives no sector length.
+var regionCost = map[string]map[equipment.Model]float64{
+	refdata.Europe:       {equipment.Network: 0.97, equipment.LowCost: 0.76, equipment.UltraLowCost: 0.61},
+	refdata.LatinAmerica: {equipment.Network: 0.47, equipment.LowCost: 0.57, equipment.UltraLowCost: 0.70},
+	refdata.Asia:         {equipment.Network: 0.55, equipment.LowCost: 0.55, equipment.UltraLowCost: 0.55},
+	refdata.MiddleEast:   {equipment.Network: 0.75, equipment.LowCost: 0.75, equipment.UltraLowCost: 0.75},
+	refdata.Africa:       {equipment.Network: 0.90, equipment.LowCost: 0.90, equipment.UltraLowCost: 0.90},
+	refdata.Oceania:      {equipment.Network: 0.80, equipment.LowCost: 0.80, equipment.UltraLowCost: 0.80},
+}
+
+// regionCostRead names the reports that a share is from. A share that is
+// not here is an estimate.
+var regionCostRead = map[string]map[equipment.Model]string{
+	refdata.Europe: {
+		equipment.Network:      "the reports of Lufthansa Group and Air France-KLM for 2025",
+		equipment.LowCost:      "easyJet's report for the year to September 2025",
+		equipment.UltraLowCost: "Ryanair's report for the year to March 2026",
+	},
+	refdata.LatinAmerica: {
+		equipment.Network: "the reports of Copa and LATAM for 2025",
+		equipment.LowCost: "Azul's report for 2025",
+	},
+}
+
+// regionShare is the share of the table that a carrier of a region and a
+// kind has, and where the share is from.
+func regionShare(region string, model equipment.Model) (share float64, source string) {
+	if region == "" || region == refdata.NorthAmerica {
+		return 1, "the table is of the carriers of the United States"
+	}
+	share, ok := regionCost[region][model]
+	if !ok {
+		return 1, "no share for this region: the table of the United States"
+	}
+	if read := regionCostRead[region][model]; read != "" {
+		return share, read
+	}
+	return share, "an estimate: the share of the region's fares"
+}
 
 // eventsPerESM is what the events of a day cost a carrier for an
 // equivalent seat-mile, in cents, by its kind. The plan of a day has no
@@ -112,8 +200,15 @@ var eventsPerESM = map[equipment.Model]float64{
 }
 
 // tableAt is the table's figure for a carrier of a kind in costYear, in
-// cents for an equivalent seat-mile.
+// cents for an equivalent seat-mile. It is of the carriers of the United
+// States.
 func tableAt(model equipment.Model) float64 { return nonFuelPerESM[model] * sinceTable[model] }
+
+// tableIn is the table's figure for a carrier of a kind and a region.
+func tableIn(model equipment.Model, region string) float64 {
+	share, _ := regionShare(region, model)
+	return tableAt(model) * share
+}
 
 const (
 	// baseHaul is the haul of an equivalent seat-mile, in miles.
@@ -125,14 +220,15 @@ const (
 )
 
 // overheadRate is the cost that the world does not model, in cents for
-// a seat-mile: the table's figure for a carrier of the kind at its haul,
-// less what the events of a day cost at that haul, less what the world's
-// models cost for the plan. It is never less than nothing.
-func overheadRate(model equipment.Model, haulMiles, modelled float64) float64 {
+// a seat-mile: the table's figure for a carrier of the kind and the
+// region at its haul, less what the events of a day cost at that haul,
+// less what the world's models cost for the plan. It is never less than
+// nothing.
+func overheadRate(model equipment.Model, region string, haulMiles, modelled float64) float64 {
 	if haulMiles <= 0 {
 		return 0
 	}
-	return math.Max(0, (tableAt(model)-eventsPerESM[model])*math.Sqrt(baseHaul/haulMiles)-modelled)
+	return math.Max(0, (tableIn(model, region)-eventsPerESM[model])*math.Sqrt(baseHaul/haulMiles)-modelled)
 }
 
 // overheadBasis is what a carrier's rate was worked out from. A seat
@@ -144,10 +240,16 @@ type overheadBasis struct {
 	Day    int64  `json:"day"`
 	Kind   string `json:"kind"`
 	// Table is the table's figure for an equivalent seat-mile of a
-	// carrier of the kind, in cents, brought to Year. Haul is the
-	// carrier's haul in miles, and AtHaul the table's figure there.
+	// carrier of the kind in the United States, in cents, brought to
+	// Year. Region is the region of the carrier's hub, Share the share of
+	// the table that a carrier of the region and the kind has, and Source
+	// where the share is from. Haul is the carrier's haul in miles, and
+	// AtHaul the table's figure for the region there.
 	Table  float64 `json:"table_cents"`
 	Year   int     `json:"table_year"`
+	Region string  `json:"region"`
+	Share  float64 `json:"region_share"`
+	Source string  `json:"region_source"`
 	Haul   float64 `json:"haul_miles"`
 	AtHaul float64 `json:"at_haul_cents"`
 	// Events is what the events of a day cost at the haul, Modelled what
@@ -162,17 +264,27 @@ type overheadBasis struct {
 }
 
 // basisOf works a carrier's rate out from its plan.
-func basisOf(model equipment.Model, p costPlan, day int64) overheadBasis {
+func basisOf(model equipment.Model, region string, p costPlan, day int64) overheadBasis {
 	haul := p.seatMiles / p.seats
 	adjust := math.Sqrt(baseHaul / haul)
-	b := overheadBasis{Models: overheadModels, Day: day, Kind: kindWords(model), Table: tableAt(model), Year: costYear, Haul: haul,
-		AtHaul: tableAt(model) * adjust, Events: eventsPerESM[model] * adjust, Modelled: float64(p.nonFuel) / p.seatMiles}
+	share, source := regionShare(region, model)
+	b := overheadBasis{Models: overheadModels, Day: day, Kind: kindWords(model), Table: tableAt(model), Year: costYear,
+		Region: region, Share: share, Source: source, Haul: haul,
+		AtHaul: tableIn(model, region) * adjust, Events: eventsPerESM[model] * adjust, Modelled: float64(p.nonFuel) / p.seatMiles}
 	if p.seats/p.flights < regionalSeats {
 		b.Regional = true
 		return b
 	}
-	b.Rate = overheadRate(model, haul, b.Modelled)
+	b.Rate = overheadRate(model, region, haul, b.Modelled)
 	return b
+}
+
+// regionOf is the region of a carrier: that of its hub.
+func (s *Sim) regionOf(code string) string {
+	if s.econ == nil {
+		return ""
+	}
+	return s.econ.region[s.carriers[code].Hub]
 }
 
 // costPlan is a carrier's day as scheduled: its seat-miles, its seats,
@@ -259,7 +371,7 @@ func (s *Sim) setOverheads() {
 		if p.flights == 0 || p.seatMiles <= 0 {
 			continue
 		}
-		b := basisOf(equipment.ModelOf(code), p, e.day.Load())
+		b := basisOf(equipment.ModelOf(code), s.regionOf(code), p, e.day.Load())
 		e.mu.Lock()
 		if e.overhead == nil {
 			e.overhead = map[string]float64{}
@@ -269,7 +381,7 @@ func (s *Sim) setOverheads() {
 		}
 		e.overhead[code], e.overheadBasis[code] = b.Rate, b
 		e.mu.Unlock()
-		s.log.Info("staff and overheads that the world does not model", "carrier", code, "kind", b.Kind, "models", b.Models,
+		s.log.Info("staff and overheads that the world does not model", "carrier", code, "kind", b.Kind, "region", b.Region, "region_share", b.Share, "models", b.Models,
 			"haul_miles", math.Round(b.Haul), "modelled_cents_a_seat_mile", math.Round(b.Modelled*100)/100, "rate_cents_a_seat_mile", math.Round(b.Rate*100)/100)
 	}
 }
