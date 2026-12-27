@@ -803,7 +803,10 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 			if ok && ff.Carrier == code {
 				members++
 			}
-			if p.UpgradedFrom == "" {
+			// A passenger who bought the seat in front at check-in, and
+			// one who was moved for want of a seat, are not upgrades of
+			// the programme.
+			if p.UpgradedFrom == "" || p.Moved != dcs.MoveStanding {
 				continue
 			}
 			moved++

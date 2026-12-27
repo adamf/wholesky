@@ -15,6 +15,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/airport"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/growth"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -154,7 +155,10 @@ func TestAServiceIsProjectedOrderedAndFlown(t *testing.T) {
 	proj := v.(map[string]any)["projection"].(growth.Projection)
 	t.Logf("%s %s-%s, 3 daily A320: market %.0f a day to %.0f, share %.2f, load %.2f at %d cents, contribution %d a day, break-even %.2f, start %d, payback %d days", code, from, to,
 		proj.MarketNow, proj.MarketAfter, proj.Share, proj.LoadFactor, proj.Fare, proj.Contribution/100, proj.BreakEven, proj.Start/100, proj.Payback)
-	if proj.Flights != 6 || proj.Seats != 6*180 || proj.Aircraft < 1 || proj.Fare <= 0 || proj.Share <= 0 || proj.Share > 1 || proj.Cost <= 0 || proj.Start <= 0 || len(proj.Notes) == 0 {
+	// The A320 of the projection has the seats of the cabins that the
+	// carrier fits to it (internal/cabins): 150 for a network carrier,
+	// and 180 with 1 cabin.
+	if proj.Flights != 6 || proj.Seats != 6*cabins.Total(code, "320", 180) || proj.Aircraft < 1 || proj.Fare <= 0 || proj.Share <= 0 || proj.Share > 1 || proj.Cost <= 0 || proj.Start <= 0 || len(proj.Notes) == 0 {
 		t.Fatalf("projection %+v", proj)
 	}
 	for _, line := range []string{"fuel", "maintenance", "airports", "navigation", "ground handling", "crew", "aircraft rent", "selling"} {

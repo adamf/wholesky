@@ -467,6 +467,10 @@ func (s *Sim) proposal(carrier, from, to, typ string, daily int) (growth.Proposa
 		return p, growth.Market{}, c, fmt.Errorf("no airport %s in this world to fly to from %s", to, from)
 	}
 	ac, ok := refdata.AircraftType(strings.ToUpper(typ))
+	// The seats of the service are those of the cabins that the carrier
+	// fits to the type: the projection, the costs and the flights that an
+	// order adds have the same seats.
+	ac.Seats = cabins.Total(code, ac.IATA, ac.Seats)
 	if !ok {
 		return p, growth.Market{}, c, fmt.Errorf("no aircraft type %q: see the lessors' offers in the economy", typ)
 	}
@@ -485,9 +489,6 @@ func (s *Sim) proposal(carrier, from, to, typ string, daily int) (growth.Proposa
 	// One flight's costs, by the figures the scorecard uses, at four
 	// seats in five sold.
 	e := s.econ
-	// The seats are those of the cabins that the carrier fits to the
-	// type.
-	ac.Seats = cabins.Total(code, ac.IATA, ac.Seats)
 	f := world.Flight{Carrier: code, Number: "0000", From: from, To: to, BlockMin: p.BlockMin, Equipment: ac.IATA, Seats: ac.Seats, KM: km}
 	pax := ac.Seats * 8 / 10
 	hours := float64(p.BlockMin) / 60
@@ -632,6 +633,7 @@ func GrowManifest(m *world.Manifest, state []byte) int {
 			from, okA := place[o.From]
 			to, okB := place[o.To]
 			ac, okT := refdata.AircraftType(o.Type)
+			ac.Seats = cabins.Total(code, ac.IATA, ac.Seats)
 			if int64(o.Due) > day || !okA || !okB || !okT || len(by[code]) == 0 {
 				continue
 			}
