@@ -96,10 +96,10 @@ type Tenant struct {
 	pnrgovSent map[dcs.Key]int
 	retimed    map[dcs.Key]string
 	// rushed describes the short-shipped bags a departure sent on after it,
-	// and rushIn counts the unaccompanied bags each of this carrier's
-	// stations has been told to expect.
+	// and rushIn has the tags of the unaccompanied bags each of this
+	// carrier's stations has been told to expect.
 	rushed map[dcs.Key]string
-	rushIn map[string]int
+	rushIn map[string]map[string]bool
 	// The bag office (tracing.go): bags a departure left behind by the
 	// flight that should have carried them and by the flight rushing them,
 	// the AHL files open by tag, the panel's line per departure, the
@@ -667,7 +667,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	t.pnrgovSent = map[dcs.Key]int{}
 	t.retimed = map[dcs.Key]string{}
 	t.rushed = map[dcs.Key]string{}
-	t.rushIn = map[string]int{}
+	t.rushIn = map[string]map[string]bool{}
 	t.shortAt = map[dcs.Key][]shortBag{}
 	t.rushTags = map[dcs.Key][]shortBag{}
 	t.openAHL = map[string]*baggage.TracingFile{}

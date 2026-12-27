@@ -1,0 +1,183 @@
+package sim
+
+import (
+	"context"
+	"fmt"
+	"sort"
+	"strings"
+	"testing"
+	"time"
+
+	"github.com/adamf/jetway/pkg/dcs"
+	jd "github.com/adamf/jetway/pkg/dispatch"
+	"github.com/adamf/jetway/pkg/pnr"
+	"github.com/adamf/jetway/pkg/store"
+
+	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/revenue"
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// From the release of a flight to the bags that it leaves. The world is
+// the one of the routings, on real sockets. BA0700 is an Airbus A320 with
+// 180 seats that flies 7,000 km from XAA to XBB at 1140, under the
+// European scheme. The figures of the type are those of
+// TestTheReleaseOfAFlightAndItsFuelLine: 2,298.8 kg an hour in the cruise
+// and 1,954.0 in a hold, 763.6 kg for the climb, and 0.03483 of each
+// kilogram for each hour to carry it.
+//
+// The route is 7,350 km and 8.866 hours: 21,145 kg by the table. The
+// alternate is XHB, 433 km from XBB: 763.6 + 2,298.8 x 0.5484 = 2,025 kg,
+// which cost 635 kg to carry with the 5 % of that fuel. The trip is
+// 21,780 kg, the contingency 5 % of it, 1,089 kg, and the final reserve
+// 977 kg. With 139 kg of taxi the flight has 26,010 kg at its gate, which
+// is 4,164 kg more than its tanks hold, and 25,871 kg at its take-off.
+//
+// The aircraft is 42,600 kg, and a passenger is 84 kg with 16 kg of
+// bags. The distribution systems have sold 96 seats: 8,064 kg of
+// passengers and 1,536 kg of bags. With no cargo and no bags the flight
+// takes off at 76,535 kg, which leaves 1,465 kg under its limit of 78,000
+// kg. The flight leaves all its cargo and 71 kg of bags. The station
+// takes a bag as 20 kg, so the hold leaves 4 bags: the last 4 tags.
+//
+// BA's own book has 24 of those passengers, 1 in each booking, and the
+// passengers who come check in with their bags. The sortation system
+// reports the hold without the last 4 tags. At the door those 4 bags are
+// bags of passengers on board that the hold did not report, and they go
+// on BA0102, the next flight to XBB, as each bag that misses its flight.
+func TestTheBagsThatAReleaseLeavesAreRushed(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "",
+		world.Flight{Carrier: "BA", Number: "0700", From: "XAA", To: "XBB", DepMin: 700, ArrMin: 1240, BlockMin: 540, Seats: 180, KM: 7000, Equipment: "320"})
+	ba, day, f := s.Tenants["BA"], s.BookingDate, by["BA0700"]
+	var recs []*pnr.PNR
+	for i := 1; i <= 24; i++ {
+		recs = append(recs, preDay(i, fmt.Sprintf("BAGGER%c", 'A'+i), 1, day, "ota", f))
+	}
+	if err := ba.Store.LoadPNRs(ctx, recs, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := ba.RebuildInventory(ctx); err != nil {
+		t.Fatal(err)
+	}
+	s.revenueMu.Lock()
+	s.seatsFeed = map[string]int{revenue.Key("BA", "0700", "XAA"): 96}
+	s.revenueMu.Unlock()
+	if !listed(ctx, t, ba, f, day) {
+		t.Fatal("departure control never opened BA0700")
+	}
+
+	// The desk releases the flight, and the station has the release.
+	if err := s.fileFlightPlan(ctx, ba, f, day); err != nil {
+		t.Fatal(err)
+	}
+	cargo, mail := host.DeadLoad(f, day)
+	rel := s.given(f)
+	if rel == nil || rel.rules != "CAT.OP.MPA.181" || rel.alt != "XHB" || rel.trip != 21780 || rel.contingency != 1089 || rel.alternate != 2025 || rel.reserve != 977 || rel.block != 26010 || rel.takeOff != 25871 {
+		t.Fatalf("the fuel of BA0700: %+v\nwant 21,780 kg of trip, 1,089 of contingency, 2,025 to XHB, 977 of reserve, 26,010 at the gate and 25,871 at the take-off", rel)
+	}
+	if rel.passengers != 96 || rel.cargoLeft != int32(cargo+mail) || rel.cargo != 0 || rel.bagsLeft != 71 || rel.zeroFuel != 52129 {
+		t.Fatalf("the release of BA0700: %+v\nwant 96 passengers, all %d kg of cargo and 71 kg of bags left, and 52,129 kg with no fuel", rel, cargo+mail)
+	}
+	if want := []jd.Excess{{Limit: jd.LimitFuel, Kg: 4164}}; fmt.Sprint(rel.over) != fmt.Sprint(want) {
+		t.Errorf("BA0700 is over %v, want %v", rel.over, want)
+	}
+
+	// The ground story of the departure: the counter, the gate, the report
+	// of the hold and the door.
+	for _, step := range []func() error{
+		func() error { return ba.CheckIn(ctx, f, day, 0) },
+		func() error { return ba.CloseCheckIn(ctx, f, day) },
+		func() error { return ba.Board(ctx, f, day, 0) },
+	} {
+		if err := step(); err != nil {
+			t.Fatal(err)
+		}
+	}
+	key := dcs.Key{Flight: "BA0700", Date: strings.ToUpper(day.Format("02Jan")), Board: "XAA"}
+	fl, err := ba.DCS.Flight(key)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var tags []string
+	for _, p := range fl.Passengers {
+		if p.Status == dcs.StatusBoarded {
+			for _, b := range p.Bags {
+				tags = append(tags, b.Tag)
+			}
+		}
+	}
+	sort.Strings(tags)
+	if len(tags) < 6 {
+		t.Fatalf("the passengers on board have %d bags, and the test wants 6 or more: %v", len(tags), tags)
+	}
+	loaded, left := tags[:len(tags)-4], tags[len(tags)-4:]
+	if err := ba.ReportBags(ctx, f, day); err != nil {
+		t.Fatal(err)
+	}
+	if err := ba.Close(ctx, f, day); err != nil {
+		t.Fatal(err)
+	}
+	fl, err = ba.DCS.Flight(key)
+	if err != nil || fl.Reconciliation == nil || fl.Load == nil {
+		t.Fatalf("BA0700 after the door: %v, %+v", err, fl)
+	}
+	// The hold has each bag but the last 4.
+	var short, aboard []string
+	for _, b := range fl.Reconciliation.NotLoaded {
+		short = append(short, b.Tag)
+	}
+	for _, p := range fl.Passengers {
+		for _, b := range p.Bags {
+			if b.Loaded {
+				aboard = append(aboard, b.Tag)
+			}
+		}
+	}
+	sort.Strings(short)
+	sort.Strings(aboard)
+	if fmt.Sprint(short) != fmt.Sprint(left) || fmt.Sprint(aboard) != fmt.Sprint(loaded) || len(fl.Reconciliation.Unaccompanied) != 0 {
+		t.Errorf("the hold has %v and not %v\nwant %v and not %v", aboard, short, loaded, left)
+	}
+	// The loadsheet has the fuel of the release and no cargo.
+	if fl.Load.Cargo != 0 || fl.Load.TakeOffFuel != int(rel.takeOff) || fl.Load.TripFuel != int(rel.trip) {
+		t.Errorf("the loadsheet has %d kg of cargo and %d kg of fuel with %d for the trip; want 0, %d and %d", fl.Load.Cargo, fl.Load.TakeOffFuel, fl.Load.TripFuel, rel.takeOff, rel.trip)
+	}
+	// The 4 bags go on the next flight to XBB, and the station there is
+	// told of each.
+	if _, _, _, rushed := ba.DayNotes(f, day); rushed != "4 short-shipped, rushed on BA102" {
+		t.Errorf("the note of BA0700 is %q, want 4 bags on BA102", rushed)
+	}
+	msgs, err := ba.Store.ListMessages(ctx, store.MessageFilter{Limit: 10000})
+	if err != nil {
+		t.Fatal(err)
+	}
+	told := map[string]bool{}
+	for _, m := range msgs {
+		if m.Kind != "BUM" || m.Direction != store.Outbound {
+			continue
+		}
+		full, _ := ba.Store.GetMessage(ctx, m.ID)
+		if full == nil {
+			continue
+		}
+		raw := string(full.Raw)
+		for _, tag := range left {
+			if strings.Contains(raw, ".N/"+tag+"001") && strings.Contains(raw, ".F/BA0102/") && strings.Contains(raw, ".X/RUSH EX BA0700") {
+				told[tag] = true
+			}
+		}
+	}
+	if len(told) != 4 {
+		t.Errorf("BA sent the message of a bag without its passenger for %d of the 4 bags %v: %v", len(told), left, told)
+	}
+	// Each message goes to 2 desks of BA, the sortation system at XAA and
+	// the station at XBB, and XBB expects each bag 1 time (the test of
+	// package host has the count).
+	for wait := time.Now().Add(20 * time.Second); ba.RushExpected("XBB") < 4 && time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
+	}
+	if n := ba.RushExpected("XBB"); n != 4 {
+		t.Errorf("the station at XBB expects %d bags without their passengers, want 4", n)
+	}
+}

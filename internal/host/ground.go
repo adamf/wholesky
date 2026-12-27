@@ -314,9 +314,17 @@ func (t *Tenant) Baggage(ctx context.Context, m *baggage.Message, origin typeb.A
 		return err
 	case baggage.KindBUM:
 		// A bag is coming without its passenger: the station it is going
-		// to expects it, counted by the flight's destination.
+		// to expects it, counted by the flight's destination. The message
+		// goes to 2 desks of the carrier, the sortation system where the
+		// bag is and the station where it goes, and this tenant is both: a
+		// bag is counted 1 time.
 		t.groundMu.Lock()
-		t.rushIn[m.Outbound.City] += len(m.Tags)
+		if t.rushIn[m.Outbound.City] == nil {
+			t.rushIn[m.Outbound.City] = map[string]bool{}
+		}
+		for _, tag := range m.Tags {
+			t.rushIn[m.Outbound.City][tag.Number] = true
+		}
 		t.groundMu.Unlock()
 		return nil
 	}
@@ -1250,7 +1258,6 @@ func (t *Tenant) ReportBags(ctx context.Context, f world.Flight, day time.Time) 
 	if len(list) == 0 {
 		return nil
 	}
-	sortStrings(list)
 	// A message carries sixty lines; forty tags to a BPM keeps it legal.
 	for i := 0; i < len(list); i += 40 {
 		end := min(i+40, len(list))
@@ -1425,7 +1432,7 @@ func (t *Tenant) rushedFor(fl *dcs.Flight) string {
 func (t *Tenant) RushExpected(station string) int {
 	t.groundMu.Lock()
 	defer t.groundMu.Unlock()
-	return t.rushIn[station]
+	return len(t.rushIn[station])
 }
 
 // SendClosure transmits a closure's messages. It is also the console's
