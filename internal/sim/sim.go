@@ -490,6 +490,8 @@ type Sim struct {
 	// noc is the operations centres' state: projections, the decisions
 	// asked, the injected events.
 	noc *nocDesk
+	// rec is the desks that solve a carrier's day (solve.go).
+	rec recoveryDesk
 	// Airline is the seats: who runs which carrier, their decisions and
 	// their tape; announced remembers which cancellations went out.
 	Airline    *airline.Registry
@@ -2255,6 +2257,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 		s.defectTick(ctx, prev, cur)
 		s.advise(ctx, cur)
 		s.nocTick(ctx, cur)
+		s.recoveryTick(ctx, prev, cur)
 		s.labourTick(ctx, prev, cur)
 		// Four times a day the fares are filed: the desks see what moved
 		// since the last filing and answer it.

@@ -150,6 +150,8 @@ func (w seatWorld) Policy(carrier string, a airline.Action) (string, bool) {
 			return "", false
 		}
 		return s.deicePolicy(code), true
+	case "recovery":
+		return s.recoveryPolicyOf(code).String(), true
 	case "reaccommodate":
 		if a.Flight == "" {
 			if t == nil {

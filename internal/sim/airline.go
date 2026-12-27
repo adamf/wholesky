@@ -912,6 +912,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 	if result, done, err := w.actRecovery(code, a); done {
 		return result, err
 	}
+	if result, done, err := w.actSolve(ctx, code, a); done {
+		return result, err
+	}
 	if result, done, err := w.actDefects(code, a); done {
 		return result, err
 	}
@@ -1642,6 +1645,14 @@ func (c *lobbyCache) ExportDays(code string) (airline.ExportDays, bool) {
 		return e.ExportDays(code)
 	}
 	return airline.ExportDays{}, false
+}
+
+// Recovery passes the recovery desk through.
+func (c *lobbyCache) Recovery(code string, q airline.RecoveryQuery) (airline.RecoveryView, error) {
+	if d, ok := c.inner.(airline.Recoverer); ok {
+		return d.Recovery(code, q)
+	}
+	return airline.RecoveryView{}, fmt.Errorf("this world has no recovery desks")
 }
 
 // Policy passes on what a lever's policy is now, for the audit.

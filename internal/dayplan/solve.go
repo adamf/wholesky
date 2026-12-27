@@ -1,0 +1,410 @@
+package dayplan
+
+// The day of 1 carrier as a problem for the recovery solver of jetway
+// (pkg/recovery), and a plan of the solver carried out with the levers
+// that the plan has. Recover mends 1 line with the aircraft of the
+// station. The solver has all the lines of the carrier, the passengers of
+// each flight with their trips, and the costs. See docs/noc.md, "A desk
+// that solves the day".
+
+import (
+	"fmt"
+	"sort"
+	"strings"
+
+	"github.com/adamf/jetway/pkg/recovery"
+
+	"github.com/adamf/wholesky/internal/world"
+)
+
+// The world's numbers of a solved day.
+const (
+	// SolveEnd is the last minute at which a flight of the day may land:
+	// 0600 of the next day. The plan is of 1 day.
+	SolveEnd = 30 * 60
+	// SolveConnect is the least minutes of a passenger between 2 flights
+	// of the carrier, where the world gives the solver none.
+	SolveConnect = 40
+	// SolveHold is the most minutes that the solver holds a flight for
+	// passengers who connect. It is the bound of the desk's own wait.
+	SolveHold = 20
+	// ReasonPlan is the reason of a flight that a recovery plan cancels.
+	ReasonPlan = "cancelled by the recovery plan"
+)
+
+// SolveOptions is what the plan needs from the world to give a carrier's
+// day to the solver.
+type SolveOptions struct {
+	// Costs is what each thing costs the carrier, in cents.
+	Costs recovery.Costs
+	// Parties is the parties of the carrier's flights. A leg of a party
+	// is the plan's key of a flight (Key).
+	Parties []recovery.Party
+	// Cabins is the seats of each cabin of the aircraft that the schedule
+	// gives a flight. With nil, an aircraft has 1 cabin of the flight's
+	// seats.
+	Cabins func(f world.Flight) []int
+	// Block is the minutes that a ferry takes between 2 airports, and 0
+	// when none can fly.
+	Block func(from, to string) int
+	// Final says the world has heard the cancellation of a flight: no
+	// plan puts the flight back.
+	Final func(f world.Flight) bool
+	// Connect is the least minutes of a passenger between 2 flights. 0 is
+	// SolveConnect.
+	Connect int
+	// Add is what the airports cannot take beside what the day has: an
+	// event that somebody asks about before it happens.
+	Add map[string]recovery.Airport
+	// AsFlown gives the day as the plan has it, to be counted and not to
+	// be solved: each flight of the day leaves at the time that the plan
+	// gives it, with an aircraft of its own, and each cancelled flight is
+	// a flight with no aircraft. The solver's count of such a day has the
+	// passengers of each cancelled flight and of each missed connection on
+	// the flights that are left.
+	AsFlown bool
+}
+
+// Problem is the day of 1 carrier, from the present, as the solver takes
+// it. A flight is in it when it has not landed and no cancellation of it
+// is final. The earliest time of a flight is the delay that the day gives
+// it without its aircraft and its crew: its own, its slot, the queue for
+// the runway, the de-icing and the night rule. The aircraft are where the
+// plan has them. An aircraft must end the day where its line ends, or at
+// the station of a check that is due in the night to come. An aircraft
+// may not fly a leg that a limit of a defect stops. The airports that
+// take no landing are closed for that time.
+//
+// The problem has no crews. The desk has no lever that gives a leg to
+// another crew, so the solver takes each flight to have its crew, and the
+// plan then works the crews as it does on any day.
+func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOptions) recovery.Problem {
+	if p == nil {
+		return recovery.Problem{}
+	}
+	all, _ := p.lines(m)
+	checks := p.Checks(m, carrier)
+	shuts := p.Shuts()
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	pr := recovery.Problem{Now: max(now, 0), End: SolveEnd, Turn: MinTurnMin, Connect: opt.Connect, FerryNotice: FerryNotice, MaxHold: SolveHold,
+		Costs: opt.Costs, Block: opt.Block, Parties: opt.Parties, Airports: map[string]recovery.Airport{}}
+	if pr.Connect == 0 {
+		pr.Connect = SolveConnect
+	}
+	for _, sh := range shuts {
+		a := pr.Airports[sh.Airport]
+		a.Closed = append(a.Closed, recovery.Window{From: sh.Start, To: sh.End})
+		pr.Airports[sh.Airport] = a
+	}
+	for iata, add := range opt.Add {
+		a := pr.Airports[iata]
+		a.Closed = append(a.Closed, add.Closed...)
+		a.NoLanding = append(a.NoLanding, add.NoLanding...)
+		a.NoTakeoff = append(a.NoTakeoff, add.NoTakeoff...)
+		a.Arrivals = append(a.Arrivals, add.Arrivals...)
+		a.Departures = append(a.Departures, add.Departures...)
+		pr.Airports[iata] = a
+	}
+	var lines []string
+	for lk := range all {
+		if strings.HasPrefix(lk, carrier+"/") {
+			lines = append(lines, lk)
+		}
+	}
+	sort.Strings(lines)
+	// air is the leg that each aircraft in the air is on, and barred the
+	// legs that a limit of a defect stops for an aircraft.
+	air := map[string]world.Flight{}
+	barred := map[string]map[string]bool{}
+	for _, lk := range lines {
+		legs := all[lk]
+		for i, f := range legs {
+			key := Key(f)
+			pf := p.Flights[key]
+			if pf == nil || pf.Off {
+				continue
+			}
+			if opt.AsFlown {
+				fl := recovery.Flight{ID: key, From: f.From, To: f.To, Dep: f.DepMin, Arr: f.ArrMin, Type: f.Equipment}
+				if fl.Arr <= fl.Dep {
+					fl.Arr = fl.Dep + max(f.BlockMin, 1)
+				}
+				if !pf.Cancelled {
+					fl.Aircraft, fl.Earliest = "flown/"+key, f.DepMin+pf.DepDelay
+					ac := recovery.Aircraft{Tail: fl.Aircraft, Type: f.Equipment, At: f.From, Cabins: []int{f.Seats}}
+					if opt.Cabins != nil {
+						ac.Cabins = opt.Cabins(f)
+					}
+					pr.Aircraft = append(pr.Aircraft, ac)
+				}
+				pr.Flights = append(pr.Flights, fl)
+				continue
+			}
+			left := gone(f, pf, now)
+			if left && (pf.Cancelled || f.ArrMin+pf.ArrDelay <= now) {
+				continue
+			}
+			if pf.Cancelled && (!pf.own() || p.released[key] || (opt.Final != nil && opt.Final(f))) {
+				continue
+			}
+			tail := p.aircraft(f)
+			fl := recovery.Flight{ID: key, From: f.From, To: f.To, Dep: f.DepMin, Arr: f.ArrMin, Aircraft: tail, Type: f.Equipment, Left: left}
+			if fl.Arr <= fl.Dep {
+				fl.Arr = fl.Dep + max(f.BlockMin, 1)
+			}
+			switch {
+			case left:
+				fl.Earliest = f.DepMin + pf.DepDelay
+				air[tail] = f
+			case pf.Cancelled:
+				fl.Earliest = f.DepMin + max(pf.Own+pf.ATFM, 0)
+				if pf.ForLimit() {
+					if barred[tail] == nil {
+						barred[tail] = map[string]bool{}
+					}
+					barred[tail][key] = true
+				}
+			default:
+				fl.Earliest = f.DepMin + max(pf.DepDelay-pf.LateAircraft-pf.LateCrew, 0)
+			}
+			turn := MinTurnMin
+			if p.MinTurn != nil {
+				turn = p.MinTurn(f)
+			}
+			if i > 0 {
+				turn = min(turn, max(f.DepMin-legs[i-1].ArrMin, 0))
+			}
+			fl.Turn = max(turn, 1)
+			pr.Flights = append(pr.Flights, fl)
+		}
+	}
+	if opt.AsFlown {
+		pr.Now = 0
+		return pr
+	}
+	due := map[string]string{}
+	for _, c := range checks {
+		if c.Left <= 0 && c.Tonight != "" {
+			due[c.Tail] = c.Tonight
+		}
+	}
+	for _, t := range p.fleet(m, carrier, now) {
+		ac := recovery.Aircraft{Tail: t.Tail, Type: t.Type, At: t.At}
+		if t.Since >= 0 {
+			ac.Free = t.Since + MinTurnMin
+		}
+		if f, ok := air[t.Tail]; ok {
+			// The leg that it is on brings it to where the fleet has it.
+			ac.At, ac.Free = f.From, 0
+		}
+		own := all[lineKey(carrier, t.Tail)]
+		if len(own) > 0 {
+			ac.Must = own[len(own)-1].To
+			ac.Cabins = []int{own[0].Seats}
+			if opt.Cabins != nil {
+				ac.Cabins = opt.Cabins(own[0])
+			}
+		}
+		if at, ok := due[t.Tail]; ok {
+			// A check that is due costs more than a morning out of place.
+			ac.Must, ac.MustCost = at, 4*opt.Costs.AircraftOut
+		}
+		if no := barred[t.Tail]; no != nil {
+			ac.Bars = func(f recovery.Flight) string {
+				if no[f.ID] {
+					return "a limit of a defect stops the leg"
+				}
+				return ""
+			}
+		}
+		pr.Aircraft = append(pr.Aircraft, ac)
+	}
+	return pr
+}
+
+// Carried is what the plan did with a plan of the solver.
+type Carried struct {
+	// Steps are the levers pulled, in words.
+	Steps []string `json:"steps"`
+	// Swapped is the legs that have another aircraft, Cancelled the
+	// flights that the plan cancelled, Held the flights that it holds,
+	// Ferried the ferries that fly, and Refused the moves that the day
+	// did not take, with the reason of each in Steps.
+	Swapped   int `json:"swapped"`
+	Cancelled int `json:"cancelled"`
+	Held      int `json:"held"`
+	Ferried   int `json:"ferried"`
+	Refused   int `json:"refused"`
+	// Gone are the flights that the plan cancelled, for the world to
+	// announce.
+	Gone []world.Flight `json:"-"`
+}
+
+// CarryOut makes the moves of a plan of the solver on the day, with the
+// levers that a seat has: an aircraft for a leg, a cancelled flight, a
+// flight that is held, and a ferry. The lines are then worked again, with
+// their crews, their slots and their airports, so the day after it is the
+// plan's own and can be other than the solver's. A move for a flight that
+// has left, or for an aircraft of another type, is not made. It returns
+// what it did and the legs whose fate changed.
+func (p *Plan) CarryOut(m *world.Manifest, carrier string, pl *recovery.Plan, now int, opt SolveOptions) (Carried, []world.Flight) {
+	var done Carried
+	if p == nil || pl == nil {
+		return done, nil
+	}
+	all, _ := p.lines(m)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	byKey := map[string]world.Flight{}
+	before := map[string]Flight{}
+	for lk, legs := range all {
+		if !strings.HasPrefix(lk, carrier+"/") {
+			continue
+		}
+		for _, f := range legs {
+			if pf := p.Flights[Key(f)]; pf != nil {
+				byKey[Key(f)], before[Key(f)] = f, *pf
+			}
+		}
+	}
+	if p.ac == nil {
+		p.ac, p.acLine = map[string]string{}, map[string]string{}
+	}
+	touched := map[string]bool{}
+	open := func(id string) (world.Flight, *Flight, bool) {
+		f, ok := byKey[id]
+		if !ok {
+			return f, nil, false
+		}
+		pf := p.Flights[id]
+		return f, pf, pf != nil && !pf.Off && !gone(f, pf, now) && !p.released[id]
+	}
+	// The aircraft of each leg.
+	for _, fp := range pl.Flights {
+		f, _, ok := open(fp.ID)
+		was := p.aircraft(f)
+		if !ok || fp.Cancelled || fp.Aircraft == "" || fp.Aircraft == was {
+			continue
+		}
+		if ta, tb := typeOf(all, carrier, fp.Aircraft), typeOf(all, carrier, f.Tail); ta != tb {
+			done.Refused++
+			done.Steps = append(done.Steps, fmt.Sprintf("%s keeps %s: %s is a %s", fp.ID, was, fp.Aircraft, ta))
+			continue
+		}
+		if fp.Aircraft == f.Tail {
+			delete(p.ac, fp.ID)
+			delete(p.acLine, fp.ID)
+		} else {
+			p.ac[fp.ID], p.acLine[fp.ID] = fp.Aircraft, lineKey(f.Carrier, f.Tail)
+		}
+		for _, t := range []string{was, fp.Aircraft, f.Tail} {
+			touched[lineKey(carrier, t)] = true
+		}
+		done.Swapped++
+		done.Steps = append(done.Steps, fmt.Sprintf("%s flies %s in place of %s", fp.Aircraft, fp.ID, was))
+	}
+	// The flights that the plan cancels and those that it holds.
+	for _, mv := range pl.Moves {
+		f, pf, ok := open(mv.Flight)
+		if !ok || mv.Forced {
+			continue
+		}
+		switch mv.Kind {
+		case recovery.MoveCancel:
+			if pf.Cancelled && !pf.own() {
+				continue
+			}
+			pf.Cancelled, pf.Reason, pf.Code = true, ReasonPlan, "A"
+			done.Cancelled++
+			done.Gone = append(done.Gone, f)
+			done.Steps = append(done.Steps, fmt.Sprintf("cancel %s", mv.Flight))
+		case recovery.MoveDelay:
+			if mv.Minutes <= pf.DepDelay {
+				continue
+			}
+			pf.Own = max(pf.Own, mv.Minutes)
+			done.Held++
+			done.Steps = append(done.Steps, fmt.Sprintf("hold %s to %d minutes after its time", mv.Flight, mv.Minutes))
+		default:
+			continue
+		}
+		touched[lineKey(carrier, f.Tail)] = true
+		touched[lineKey(carrier, p.aircraft(f))] = true
+	}
+	group := map[string]bool{}
+	for lk := range touched {
+		for _, g := range p.group(lk) {
+			group[g] = true
+		}
+	}
+	var keys []string
+	for lk := range group {
+		if len(all[lk]) > 0 {
+			keys = append(keys, lk)
+		}
+	}
+	sort.Strings(keys)
+	if len(keys) > 0 {
+		p.reworkLines(m, keys, now)
+	}
+	// The ferries, when the legs have their aircraft.
+	for _, mv := range pl.Moves {
+		if mv.Kind != recovery.MoveFerry || opt.Block == nil {
+			continue
+		}
+		block := opt.Block(mv.From, mv.To)
+		if block <= 0 {
+			done.Refused++
+			done.Steps = append(done.Steps, fmt.Sprintf("no ferry %s %s-%s: an airport takes none", mv.Aircraft, mv.From, mv.To))
+			continue
+		}
+		fe, _ := p.addFerry(m, Ferry{Carrier: carrier, Aircraft: mv.Aircraft, From: mv.From, To: mv.To, Dep: max(now, 0) + FerryNotice, Block: block, Before: mv.Flight}, now)
+		if fe.Failed != "" {
+			done.Refused++
+			done.Steps = append(done.Steps, fmt.Sprintf("no ferry %s %s-%s: %s", mv.Aircraft, mv.From, mv.To, fe.Failed))
+			continue
+		}
+		done.Ferried++
+		done.Steps = append(done.Steps, fmt.Sprintf("ferry %s %s-%s", mv.Aircraft, fe.From, fe.To))
+	}
+	p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
+	var changed []world.Flight
+	for key, f := range byKey {
+		pf, b := p.Flights[key], before[key]
+		if b.DepDelay != pf.DepDelay || p.landsLater(f, b, pf) || b.Cancelled != pf.Cancelled || b.Reserve != pf.Reserve || b.Reason != pf.Reason {
+			changed = append(changed, f)
+		}
+	}
+	sort.Slice(changed, func(i, j int) bool { return Key(changed[i]) < Key(changed[j]) })
+	return done, changed
+}
+
+// Trouble is the lines of a carrier that the day has broken, from the
+// present: the aircraft with a leg still to come that has no aircraft or
+// no crew, or that leaves late more than the minutes late.
+func (p *Plan) Trouble(m *world.Manifest, carrier string, now, late int) int {
+	if p == nil {
+		return 0
+	}
+	all, _ := p.lines(m)
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	n := 0
+	for lk, legs := range all {
+		if !strings.HasPrefix(lk, carrier+"/") {
+			continue
+		}
+		for _, f := range legs {
+			pf := p.Flights[Key(f)]
+			if pf == nil || pf.Off || gone(f, pf, now) {
+				continue
+			}
+			if (pf.Cancelled && pf.own() && !p.released[Key(f)]) || (!pf.Cancelled && pf.DepDelay > late) {
+				n++
+				break
+			}
+		}
+	}
+	return n
+}

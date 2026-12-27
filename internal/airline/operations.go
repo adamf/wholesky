@@ -317,6 +317,7 @@ func (s *Server) operationsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /carrier/{carrier}/schedule", s.schedule)
 	mux.HandleFunc("GET /carrier/{carrier}/reaccom", s.reaccommodation)
 	mux.HandleFunc("GET /carrier/{carrier}/dispatch", s.dispatch)
+	mux.HandleFunc("GET /carrier/{carrier}/recovery", s.recovery)
 }
 
 func (s *Server) crew(w http.ResponseWriter, r *http.Request) {
