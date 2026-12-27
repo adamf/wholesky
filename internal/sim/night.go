@@ -120,15 +120,24 @@ func (s *Sim) askNight(ctx context.Context, f world.Flight) {
 
 // divert is the landing of a flight at another airport than its own: a
 // diversion message to the network, and the flight's passengers let go.
-func (s *Sim) divert(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, reg, to string) {
+// said says the carrier sent the message when the flight left its hold.
+func (s *Sim) divert(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, reg, to string, said bool) {
+	if !said {
+		s.diversion(ctx, t, f, day, reg, to, time.Now().UTC().Add(15*time.Minute))
+	}
+	t.Forget(ctx, f, day)
+}
+
+// diversion sends the diversion message of a flight to the network: the
+// airport that it lands at, and the time at which it is there.
+func (s *Sim) diversion(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, reg, to string, eta time.Time) {
 	m := &mvt.Message{
 		Kind: mvt.KindDIV, Flight: f.Carrier + strings.TrimLeft(f.Number, "0"),
 		Day: fmt.Sprintf("%02d", day.Day()), Registration: reg, Station: f.To,
-		EA: &mvt.ETA{Time: time.Now().UTC().Add(15 * time.Minute).Format("1504"), Airport: to},
+		EA: &mvt.ETA{Time: eta.Format("1504"), Airport: to},
 		SI: "DIVERSION " + diversionReason(s.fate.Of(f).DivertWhy) + " " + f.To,
 	}
 	if err := t.SendOps(ctx, m); err != nil {
 		s.log.Debug("diversion not sent", "flight", f.Carrier+f.Number, "err", err)
 	}
-	t.Forget(ctx, f, day)
 }

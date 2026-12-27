@@ -497,7 +497,14 @@ func TestAnAirportThatAPersonCloses(t *testing.T) {
 
 	// The airport opens at 1205. XX1 and XX3 hold since 1200, and land 5
 	// minutes late. XX2 has its aircraft.
-	changed = p.Reopen(m, "DST", 725)
+	names := func(list []world.Flight) string {
+		var out []string
+		for _, f := range list {
+			out = append(out, f.Carrier+f.Number)
+		}
+		return fmt.Sprint(out)
+	}
+	changed, back := p.Reopen(m, "DST", 725)
 	got = fates(p, m)
 	for _, n := range []string{"1", "3"} {
 		if a := got[n]; a.Divert != "" || a.CurfewAt != "" || a.DivertWhy != "" || a.DivertAt != 0 || a.AirHold != 5 || a.ArrDelay != 5 {
@@ -507,8 +514,8 @@ func TestAnAirportThatAPersonCloses(t *testing.T) {
 	if a := got["2"]; a.Cancelled || a.DepDelay != 0 {
 		t.Errorf("XX2 has its aircraft and leaves on time: %+v", a)
 	}
-	if len(changed) != 3 {
-		t.Errorf("the opening changed %d flights, want XX1, XX2 and XX3: %v", len(changed), changed)
+	if len(changed) != 3 || names(back) != "[XX0001 XX0003]" {
+		t.Errorf("the opening changed %d flights, want XX1, XX2 and XX3: %v\nand %s land at their airport after all, want XX1 and XX3", len(changed), changed, names(back))
 	}
 	if got, want := p.Shuts(), []Shut{{Airport: "DST", Start: 650, End: 725, Why: ShutClosed}}; !reflect.DeepEqual(got, want) || p.ShutFor("DST", 700) != 25 {
 		t.Errorf("the plan has the closures %v, want %v; and DST closed for %d minutes at 1140, want 25", got, want, p.ShutFor("DST", 700))
@@ -517,8 +524,8 @@ func TestAnAirportThatAPersonCloses(t *testing.T) {
 		t.Errorf("the desk has %v to tell of, want none", n)
 	}
 	// The airport is open, and a second opening changes nothing.
-	if again := p.Reopen(m, "DST", 728); len(again) != 0 || p.Shuts()[0].End != 725 {
-		t.Errorf("a second opening changed %v, and the plan has %v", again, p.Shuts())
+	if again, back := p.Reopen(m, "DST", 728); len(again) != 0 || len(back) != 0 || p.Shuts()[0].End != 725 {
+		t.Errorf("a second opening changed %v and %v, and the plan has %v", again, back, p.Shuts())
 	}
 
 	// The airport opens at 1140, before the flights come: each lands at
@@ -533,13 +540,13 @@ func TestAnAirportThatAPersonCloses(t *testing.T) {
 	// The airport opens at 1210, the minute at which XX3 leaves its hold:
 	// XX3 has left and lands at CCC. XX1 holds 10 minutes and lands.
 	p = closed(650)
-	p.Reopen(m, "DST", 730)
+	_, back = p.Reopen(m, "DST", 730)
 	got = fates(p, m)
 	if a := got["3"]; a.Divert != "CCC" || a.DivertAt != 730 || a.AirHold != 30 || a.DivertWhy != ShutClosed {
 		t.Errorf("XX3 left its hold at 1210 and lands at CCC: %+v", a)
 	}
-	if a := got["1"]; a.Divert != "" || a.AirHold != 10 || a.ArrDelay != 10 {
-		t.Errorf("XX1 holds 10 minutes and lands at its airport: %+v", a)
+	if a := got["1"]; a.Divert != "" || a.AirHold != 10 || a.ArrDelay != 10 || names(back) != "[XX0001]" {
+		t.Errorf("XX1 holds 10 minutes and lands at its airport: %+v, and %s land after all", a, names(back))
 	}
 	// At 1209 XX3 holds, and lands 9 minutes late.
 	p = closed(650)
@@ -559,14 +566,18 @@ func TestAnAirportThatAPersonCloses(t *testing.T) {
 	if a := got["5"]; a.Divert != "ZRH" || a.DivertAt != 780 || a.AirHold != 12 {
 		t.Errorf("XX5 flies 12 minutes to Zurich at 1300: %+v", a)
 	}
+	// A flight that lands at the minute of the closure has landed.
+	if a := fates(closed(720), m)["1"]; a.Divert != "" || a.AirHold != 0 {
+		t.Errorf("XX1 lands at 1200, the minute of the closure, and is not sent away: %+v", a)
+	}
 
 	// An opening ends no closure that has an end. The destination is
 	// closed to 1500, and a person opens it at 1205: XX1 goes to Zurich.
 	p = alternatePlan(m)
 	p.Released(flightOf(t, m, "XX0001"), "ZRH", 5, 30)
 	p.Inject(m, nil, []GroundStop{{Airport: "DST", Start: 700, End: 900, Departures: true}}, 650)
-	if again := p.Reopen(m, "DST", 725); len(again) != 0 || p.Shuts()[0].End != 900 {
-		t.Errorf("the opening changed %v, and the plan has %v", again, p.Shuts())
+	if again, back := p.Reopen(m, "DST", 725); len(again) != 0 || len(back) != 0 || p.Shuts()[0].End != 900 {
+		t.Errorf("the opening changed %v and %v, and the plan has %v", again, back, p.Shuts())
 	}
 	if a := fates(p, m)["1"]; a.Divert != "ZRH" || a.AirHold != 35 || a.DivertAt != 750 {
 		t.Errorf("XX1 holds 30 minutes and flies 5 to Zurich: %+v", a)
@@ -574,9 +585,40 @@ func TestAnAirportThatAPersonCloses(t *testing.T) {
 	// A person closes the airport in that time, and opens it at 1205: the
 	// closure to 1500 stands, and XX1 goes to Zurich.
 	p.Close(m, "DST", 705)
+	if got, want := p.Shuts(), []Shut{{"DST", 700, 900, ShutClosed}, {"DST", 705, NoEnd, ShutClosed}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the plan has the closures %v, want %v", got, want)
+	}
 	p.Reopen(m, "DST", 725)
+	if got, want := p.Shuts(), []Shut{{"DST", 700, 900, ShutClosed}, {"DST", 705, 725, ShutClosed}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the plan has the closures %v, want %v", got, want)
+	}
 	if a := fates(p, m)["1"]; a.Divert != "ZRH" || a.AirHold != 35 || a.ArrDelay != 35 {
 		t.Errorf("XX1 goes to Zurich for the closure to 1500: %+v", a)
+	}
+
+	// A flight that does not fly is not sent away, and a flight that a
+	// night rule sends to another airport keeps that airport. XX3 is
+	// cancelled, and a night rule has XX1 at BBB.
+	p = alternatePlan(m)
+	p.Released(flightOf(t, m, "XX0001"), "ZRH", 5, 30)
+	p.Update(flightOf(t, m, "XX0003"), func(pf *Flight) { pf.Cancelled = true })
+	p.Update(flightOf(t, m, "XX0001"), func(pf *Flight) { pf.Divert, pf.CurfewAt = "BBB", "DST" })
+	p.Close(m, "DST", 650)
+	got = fates(p, m)
+	if a := got["3"]; a.Divert != "" || a.AirHold != 0 || a.ArrDelay != 0 {
+		t.Errorf("XX3 is cancelled and is not sent away: %+v", a)
+	}
+	if a := got["1"]; a.Divert != "BBB" || a.AirHold != 0 || a.DivertWhy != "" {
+		t.Errorf("XX1 lands at BBB for a night rule: %+v", a)
+	}
+	// A flight that holds and lands keeps the airport whose night rule
+	// held it at its gate. The destination is closed to 1220.
+	p = alternatePlan(m)
+	p.Released(flightOf(t, m, "XX0001"), "ZRH", 5, 30)
+	p.Update(flightOf(t, m, "XX0001"), func(pf *Flight) { pf.CurfewAt = "ORG" })
+	p.Inject(m, nil, []GroundStop{{Airport: "DST", Start: 700, End: 740, Departures: true}}, 650)
+	if a := fates(p, m)["1"]; a.AirHold != 20 || a.CurfewAt != "ORG" {
+		t.Errorf("XX1 holds 20 minutes, and its night rule is of ORG: %+v", a)
 	}
 
 	// The reason is the reason of the time that has the landing. Weather
@@ -608,6 +650,11 @@ func TestTheAlternateOfAFlightThatHoldsIsClosed(t *testing.T) {
 	}
 	if a := got["3"]; a.Divert != "CCC" || a.AirHold != 30 {
 		t.Errorf("XX3 goes to CCC as before: %+v", a)
+	}
+	// A person opens the destination at 1206: Zurich is closed as before.
+	p.Reopen(m, "DST", 726)
+	if got, want := p.Shuts(), []Shut{{"DST", 650, 726, ShutClosed}, {"ZRH", 725, NoEnd, ShutClosed}}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the plan has the closures %v, want %v", got, want)
 	}
 	// Zurich is closed at 1231, 1 minute after XX1 left its hold for it.
 	p = alternatePlan(m)

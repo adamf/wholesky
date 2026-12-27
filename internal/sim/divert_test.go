@@ -371,7 +371,20 @@ func TestTheTapeSaysWhereThePassengersOfADivertedFlightGo(t *testing.T) {
 		t.Fatal("BA0200 did not leave at 1030")
 	}
 	s.fate.Update(f, func(pf *dayplan.Flight) { pf.Divert, pf.CurfewAt = "XCC", "XHB" })
-	fly(640, 700)
+	// A flight that a night rule sends away has no hold to leave: the
+	// carrier sends the message when the flight is at its gate, and not
+	// at 1100.
+	fly(640, 660)
+	if msgs, err := ba.Store.ListMessages(ctx, store.MessageFilter{Limit: 10000}); err != nil {
+		t.Fatal(err)
+	} else {
+		for _, m := range msgs {
+			if m.Kind == "DIV" {
+				t.Error("BA sent a diversion message at 1100, before the flight is at its gate")
+			}
+		}
+	}
+	fly(660, 700)
 	if sky.air[dayplan.Key(f)] != nil {
 		t.Fatal("BA0200 is still in the air at 1140")
 	}

@@ -2291,6 +2291,9 @@ type aloft struct {
 	depDelay, arrDelay int
 	// today says the flight is of the plan of the day that is flown.
 	today bool
+	// said says the carrier has sent the diversion message of a flight
+	// that left its hold for its alternate (dispatch.go).
+	said bool
 }
 
 // land gives a flight in the air the delay with which the plan now has it
@@ -2337,7 +2340,9 @@ func (s *Sim) aloftAt(day time.Time, pos int) *skyState {
 			}
 			switch {
 			case today && d <= pos && a > pos:
-				sky.air[dayplan.Key(f)] = &aloft{t: t, f: f, reg: regOf(f), due: a, depDelay: depDelay, arrDelay: arrDelay, today: true}
+				// A flight that left its hold for its alternate before this
+				// minute has said so.
+				sky.air[dayplan.Key(f)] = &aloft{t: t, f: f, reg: regOf(f), due: a, depDelay: depDelay, arrDelay: arrDelay, today: true, said: leftItsHold(fate, pos)}
 			case d-24*60 <= pos && a-24*60 > pos && s.fliesOn(f, yesterday):
 				// It left yesterday evening and lands this morning: it is
 				// a flight of yesterday, and the schedule had it then.
@@ -2658,19 +2663,30 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 			}
 		}
 	}
-	// What left lands, when its time comes. An aircraft bound for an
-	// airport that has closed went somewhere else: its departure control
-	// record is let go, and nothing arrives at the closed field.
+	// What left lands, when its time comes. A flight to an airport that
+	// takes no landing holds on the fuel of its release, and then flies to
+	// its alternate: its carrier sends the diversion message at the minute
+	// at which it leaves its hold, and the flight lands at the other
+	// airport (dispatch.go). The plan has no other airport for a flight of
+	// the day before, and for a flight whose schedule has none: when a
+	// person has closed its airport, its departure control record is let
+	// go, and nothing arrives at the closed field.
 	for key, x := range sky.air {
-		x.land(s.fate.Of(x.f).ArrDelay)
+		fate := s.fate.Of(x.f)
+		x.land(fate.ArrDelay)
+		if !x.said && leftItsHold(fate, cur) {
+			x.said = true
+			s.diversion(ctx, x.t, x.f, day, x.reg, fate.Divert, day.Add(time.Duration(x.f.ArrMin+fate.ArrDelay)*time.Minute))
+		}
 		if x.due > cur {
 			continue
 		}
-		if s.closedAt(x.f.To) {
+		if alt := fate.Divert; alt != "" {
+			// A night rule closed its airport to it, or the airport takes
+			// no landing.
+			s.landedElsewhere(ctx, x.t, x.f, day, x.reg, alt, x.said)
+		} else if s.closedAt(x.f.To) {
 			x.t.Forget(ctx, x.f, day)
-		} else if alt := s.fate.Of(x.f).Divert; alt != "" {
-			// A night rule closed its airport to it.
-			s.landedElsewhere(ctx, x.t, x.f, day, x.reg, alt)
 		} else {
 			s.arrival(ctx, x.t, x.f, day, x.reg, x.arrDelay)
 		}
@@ -4130,13 +4146,22 @@ func (s *Sim) buildGDSNode(ctx context.Context, m *world.Manifest, g *GDSNode,
 // chaos is the Eye's control surface: close an airport and the world reacts
 // through its own machinery, or reopen it and the day resumes.
 //
-// Closing does two things. The flight day stops departing and arriving
-// anything that touches the airport. And every operating carrier sends a real
-// ASM cancellation for each affected flight -- one message per flight, paced,
+// Closing does 3 things. The flight day stops departing anything that
+// touches the airport. Every operating carrier sends a real ASM
+// cancellation for each affected flight -- one message per flight, paced,
 // exactly as a schedule bureau would -- which the GDS ingests through the
 // same applySchedule path production traffic uses, placing a queue item for
 // every booking it holds on those flights. The halos on the map are those
-// queue items arriving; nothing is drawn that did not happen.
+// queue items arriving; nothing is drawn that did not happen. And the day's
+// plan has the airport take no landing, with no end: each flight in the air
+// to it holds on the fuel of its dispatch release and then flies to the
+// alternate of its release, as for a closure that is added to the day
+// (dayplan.Plan.Close, dispatch.go). The carrier of such a flight sends its
+// DIV message when the flight leaves its hold, and the Eye reroutes the
+// aircraft when the message reaches it.
+//
+// Reopening has the airport take landings again. A flight that still holds
+// there, or that has not come there, lands there.
 func (s *Sim) chaos(action, iata string) error {
 	if _, ok := s.Eye.Airport(iata); !ok {
 		return fmt.Errorf("no airport %s in this world", iata)
@@ -4151,7 +4176,7 @@ func (s *Sim) chaos(action, iata string) error {
 			return nil
 		}
 		s.log.Info("chaos: airport closed", "airport", iata)
-		go s.divertAirborneTo(iata)
+		s.fate.Close(s.Manifest, iata, s.minute())
 		go s.cancelFlightsTouching(iata)
 		return nil
 	case "reopen":
@@ -4159,10 +4184,35 @@ func (s *Sim) chaos(action, iata string) error {
 		delete(s.closed, iata)
 		s.closedMu.Unlock()
 		s.log.Info("chaos: airport reopened", "airport", iata)
+		s.landsAfterAll(iata)
 		s.Eye.ClearHalo(iata)
 		return nil
 	}
 	return fmt.Errorf("unknown chaos action %q", action)
+}
+
+// landsAfterAll has the day's plan open an airport that a person closed,
+// and tells the carrier of each flight that the plan had at its alternate
+// and that lands at the airport after all: the flight held there, or had
+// not come there.
+func (s *Sim) landsAfterAll(iata string) {
+	_, back := s.fate.Reopen(s.Manifest, iata, s.minute())
+	for _, f := range back {
+		// A later closure of the airport is a new thing to tell of.
+		s.nightTold.Delete(dayplan.Key(f))
+		if hold := s.fate.Of(f).AirHold; s.Airline != nil {
+			s.Airline.Emit(f.Carrier, "incident", fmt.Sprintf("%s lands at %s after all, after a hold of %d minutes in the air: the airport is open again", flightName(f), iata, hold),
+				map[string]any{"flight": f.Carrier + f.Number, "board": f.From, "air_hold": hold})
+		}
+	}
+}
+
+// leftItsHold says a flight has left its hold for its alternate by a
+// minute of the day: its destination takes no landing, and the fuel of
+// its release for a hold is used. A flight that a night rule sends to
+// another airport has no hold, and no reason in DivertWhy.
+func leftItsHold(fate dayplan.Flight, minute int) bool {
+	return fate.DivertWhy != "" && fate.DivertAt <= minute
 }
 
 // LinkControl severs or restores a carrier's circuit to the switch: the
@@ -4192,80 +4242,6 @@ func (s *Sim) isClosed(a, b string) bool {
 	s.closedMu.Lock()
 	defer s.closedMu.Unlock()
 	return s.closed[a] || s.closed[b]
-}
-
-// divertAirborneTo turns the aircraft already in the air toward a closed
-// airport away from it, each with a real DIV message from its operating
-// carrier: the originally intended airport on the identification line, the
-// alternate and new estimate in the EA element, and the AHM reason code for
-// a closed field. The Eye reroutes each aircraft when the message reaches
-// the watcher -- through the wire, like everything else it knows.
-func (s *Sim) divertAirborneTo(iata string) {
-	planes := s.Eye.PlanesTo(iata)
-	if len(planes) == 0 {
-		return
-	}
-	now := time.Now().UTC()
-	for _, p := range planes {
-		code := p.Flight[:2]
-		t := s.Tenants[code]
-		if t == nil {
-			continue
-		}
-		alt := s.nearestOpenAirport(iata)
-		if alt == "" {
-			continue
-		}
-		num := p.Flight[2:]
-		m := &mvt.Message{
-			Kind:         mvt.KindDIV,
-			Flight:       p.Flight,
-			Day:          fmt.Sprintf("%02d", now.Day()),
-			Registration: p.Reg,
-			Station:      iata,
-			EA:           &mvt.ETA{Time: now.Add(30 * time.Minute).Format("1504"), Airport: alt},
-			// 71 is the diversion reason the published examples use for a
-			// field below limits; close enough for a closed one.
-			DR: "71",
-		}
-		if err := t.SendOps(context.Background(), m); err != nil {
-			s.log.Debug("diversion not sent", "flight", p.Flight, "err", err)
-		}
-		_ = num
-		time.Sleep(20 * time.Millisecond)
-	}
-	s.log.Info("chaos: airborne diverted", "airport", iata, "aircraft", len(planes))
-}
-
-// nearestOpenAirport picks the alternate: closest open field to the closed
-// one, by great circle.
-func (s *Sim) nearestOpenAirport(iata string) string {
-	from, ok := s.airports[iata]
-	if !ok {
-		return ""
-	}
-	best, bestKM := "", 1e18
-	s.closedMu.Lock()
-	defer s.closedMu.Unlock()
-	for code, a := range s.airports {
-		if code == iata || s.closed[code] {
-			continue
-		}
-		km := haversine(from.Lat, from.Lon, a.Lat, a.Lon)
-		if km < bestKM {
-			best, bestKM = code, km
-		}
-	}
-	return best
-}
-
-func haversine(lat1, lon1, lat2, lon2 float64) float64 {
-	const r = 6371.0
-	p1, p2 := lat1*math.Pi/180, lat2*math.Pi/180
-	dp := (lat2 - lat1) * math.Pi / 180
-	dl := (lon2 - lon1) * math.Pi / 180
-	a := math.Sin(dp/2)*math.Sin(dp/2) + math.Cos(p1)*math.Cos(p2)*math.Sin(dl/2)*math.Sin(dl/2)
-	return 2 * r * math.Asin(math.Sqrt(a))
 }
 
 // cancelFlightsTouching sends one ASM CNL per affected flight, paced so the

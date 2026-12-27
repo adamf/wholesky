@@ -448,22 +448,26 @@ func (p *Plan) Close(m *world.Manifest, iata string, now int) []world.Flight {
 // minute of the day. A flight that holds there, or that has not come
 // there, lands there: at its time, or at this minute when it holds. A
 // flight that has left its hold for its alternate lands at its alternate.
-// It returns the flights whose fate changed.
-func (p *Plan) Reopen(m *world.Manifest, iata string, now int) []world.Flight {
+// It returns the flights whose fate changed, and the flights that the
+// plan had at their alternates and that land at their own airport after
+// all.
+func (p *Plan) Reopen(m *world.Manifest, iata string, now int) (changed, back []world.Flight) {
 	if p == nil {
-		return nil
+		return nil, nil
 	}
-	return p.change(m, now, func() {
+	changed = p.change(m, now, func() {
 		was := false
 		for i := range p.shut {
 			if s := &p.shut[i]; s.Airport == iata && s.End == NoEnd {
 				s.End, was = now, true
 			}
 		}
+		// An airport that no person closed has no time that changes.
 		if was {
-			p.landings(m, map[string]bool{iata: true}, now)
+			back = p.landings(m, map[string]bool{iata: true}, now)
 		}
 	})
+	return changed, back
 }
 
 // landings works out the landing of each flight in the air to a set of
@@ -471,11 +475,10 @@ func (p *Plan) Reopen(m *world.Manifest, iata string, now int) []world.Flight {
 // plan now has them. A flight that holds for its own airport, and whose
 // alternate is one of the set, is worked out too: it goes to another
 // airport. A flight that has landed keeps its fate, and so does a flight
-// that has left its hold for its alternate. The caller holds the lock.
-func (p *Plan) landings(m *world.Manifest, at map[string]bool, now int) {
-	if len(at) == 0 {
-		return
-	}
+// that has left its hold for its alternate. It returns the flights that
+// the plan had at their alternates and that land at their own airport
+// after all. The caller holds the lock.
+func (p *Plan) landings(m *world.Manifest, at map[string]bool, now int) (back []world.Flight) {
 	a := p.alternatesOf(m)
 	for _, f := range m.Flights {
 		pf := p.Flights[Key(f)]
@@ -498,7 +501,8 @@ func (p *Plan) landings(m *world.Manifest, at map[string]bool, now int) {
 		land := f.ArrMin + pf.ArrDelay - pf.AirHold
 		pf.ArrDelay -= pf.AirHold
 		pf.AirHold, pf.DivertAt = 0, 0
-		if pf.Divert != "" {
+		away := pf.Divert != ""
+		if away {
 			pf.Divert, pf.CurfewAt, pf.DivertWhy = "", "", ""
 		}
 		// The minutes until the airport takes landings again, and none
@@ -526,5 +530,9 @@ func (p *Plan) landings(m *world.Manifest, at map[string]bool, now int) {
 		}
 		pf.ArrDelay += pf.AirHold
 		p.tally(pf, +1)
+		if away && pf.Divert == "" {
+			back = append(back, f)
+		}
 	}
+	return back
 }

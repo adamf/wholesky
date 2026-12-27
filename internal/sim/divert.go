@@ -197,9 +197,11 @@ func (w seatWorld) diversions(code string, pos float64) []airline.Diversion {
 
 // landedElsewhere is the world's part when a flight is at its gate at
 // another airport: the diversion message, and a line on the carrier's
-// tape that says where the passengers go and what it costs.
-func (s *Sim) landedElsewhere(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, reg, alt string) {
-	s.divert(ctx, t, f, day, reg, alt)
+// tape that says where the passengers go and what it costs. said says the
+// carrier sent the message before: a flight that goes to its alternate
+// says so when it leaves its hold.
+func (s *Sim) landedElsewhere(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, reg, alt string, said bool) {
+	s.divert(ctx, t, f, day, reg, alt, said)
 	fate := s.fate.Of(f)
 	if d := s.diversionOf(f, fate, seatWorld{s}.onBoard(f), float64(f.ArrMin+fate.ArrDelay)); d != nil && s.Airline != nil {
 		s.Airline.Emit(f.Carrier, "incident", flightName(f)+" "+d.Text, map[string]any{"flight": f.Carrier + f.Number, "board": f.From, "divert": alt})
