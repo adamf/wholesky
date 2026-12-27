@@ -773,6 +773,8 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 		t.Fatal("the airport has no rule for the order of those who wait")
 	}
 	moved, members := 0, 0
+	paid, inFront, boarding := 0, 0, 0 // the seats sold at check-in, and the passengers in front and in all
+	free, late, expected := 0, 0, 0.0  // the free seats in front, the passengers who booked after the offer, and the bookings that the forecast still expects
 	for n, f := range s.Flights[code] {
 		if n >= 60 {
 			break
@@ -793,6 +795,29 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 		for _, minutes := range []int{150, 120, 90, 60, 46} {
 			tn.CheckIn(ctx, f, day, minutes) //nolint:errcheck
 		}
+		// What the cabins in front have for the offer at check-in: their
+		// free seats, the bookings that their forecast still expects,
+		// and the passengers who booked after the day of the offer.
+		if open, err := tn.DCS.Flight(key); err == nil && open.Cabin != nil {
+			if rev, ok := tn.Revenue(f, day); ok {
+				for _, c := range rev {
+					if c.Cabin == "Y" {
+						continue
+					}
+					free += open.Cabin.Free(c.Cabin)
+					for _, cl := range c.Classes {
+						expected += cl.ToCome
+					}
+				}
+			}
+		}
+		if recs, err := tn.Store.FindPNRsByFlight(ctx, f.Carrier+f.Number, key.Date, 5000); err == nil {
+			for _, r := range recs {
+				if r.Status != pnr.StatusCancelled && !r.CreatedAt.IsZero() && day.Sub(r.CreatedAt) <= 24*time.Hour {
+					late += len(r.Passengers)
+				}
+			}
+		}
 		tn.CloseCheckIn(ctx, f, day) //nolint:errcheck
 		fl, err := tn.DCS.Flight(key)
 		if err != nil {
@@ -802,6 +827,15 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 			ff, ok := p.FrequentFlyer()
 			if ok && ff.Carrier == code {
 				members++
+			}
+			if p.Seat != "" {
+				boarding++
+				if p.Compartment != "Y" {
+					inFront++
+				}
+			}
+			if p.UpgradedFrom != "" && p.Moved == dcs.MovePaid {
+				paid++
 			}
 			// A passenger who bought the seat in front at check-in, and
 			// one who was moved for want of a seat, are not upgrades of
@@ -821,6 +855,17 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 	}
 	if moved == 0 {
 		t.Fatal("no member was moved into a higher cabin on 60 flights")
+	}
+	t.Logf("60 flights: %d passengers with a seat, %d of them in front; %d members were moved, and %d seats in front were sold at check-in", boarding, inFront, moved, paid)
+	t.Logf("before check-in closed the cabins in front had %d free seats, and their forecast still expected %.1f bookings; %d passengers booked after the day of the offer", free, expected, late)
+	// The seats sold at check-in are few against the seats given for
+	// standing. Of American's upgrades in 2019, 5.6 in 100 were paid for
+	// on the day of departure and 75 were complimentary
+	// (docs/business.md), which is 1 seat sold for 13 given. The test
+	// holds no more than 1 for 5. With a price of 0.3 of the difference
+	// at check-in this world sold 148 seats and moved 4 members.
+	if paid*5 > moved {
+		t.Errorf("%d seats in front were sold at check-in and %d members were moved: want no more than 1 seat sold for 5 given", paid, moved)
 	}
 	counted := 0
 	for tier, n := range tn.Upgrades() {

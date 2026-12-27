@@ -229,8 +229,10 @@ func TestASeatInFrontSoldBeforeTheDayOnAFlownDay(t *testing.T) {
 			if p.Booked() != m.cabin || p.UpgradedFrom != "" || p.DowngradedFrom != "" || p.Moved != "" {
 				t.Errorf("%s %s: on the list in cabin %s, moved %q from %q; want booked in %s with no move", key, p.Surname, p.Booked(), p.Moved, p.UpgradedFrom, m.cabin)
 			}
-			if p.Status == dcs.StatusAccepted && (p.Compartment != m.cabin || p.Seat == "") {
-				t.Errorf("%s %s: accepted in cabin %s seat %q, want a seat in %s", key, p.Surname, p.Compartment, p.Seat, m.cabin)
+			// An infant on a lap is accepted with the adult and has no
+			// seat.
+			if p.Status == dcs.StatusAccepted && (p.Compartment != m.cabin || (p.Seat == "" && p.Type != dcs.PaxInfant)) {
+				t.Errorf("%s %s (%s): accepted in cabin %s seat %q, want a seat in %s", key, p.Surname, p.Type, p.Compartment, p.Seat, m.cabin)
 			}
 		}
 		if on != m.seats {

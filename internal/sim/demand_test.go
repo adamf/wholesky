@@ -90,6 +90,21 @@ func TestDemandWalksEveryLifecyclePath(t *testing.T) {
 	if !sawTicketed {
 		t.Error("no record in the store holds a ticket")
 	}
+	// A traveller who buys from the carrier is on the carrier's own
+	// system. A booking that is cancelled there is in the carrier's
+	// store, and the distribution system never had it.
+	if !sawCancelled {
+		s.demMu.Lock()
+		locs := append([]string(nil), s.DemCancelledLocs...)
+		s.demMu.Unlock()
+		for _, l := range locs {
+			for code, tn := range s.Tenants {
+				if r, err := tn.Store.GetPNR(ctx, l); err == nil && r.Status == pnr.StatusCancelled && r.Origin.Party == code {
+					sawCancelled = true
+				}
+			}
+		}
+	}
 	if !sawCancelled {
 		s.demMu.Lock()
 		locs := append([]string(nil), s.DemCancelledLocs...)

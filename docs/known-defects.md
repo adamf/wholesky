@@ -1746,6 +1746,17 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   fails on its 2 limits until the pool of travellers, the level and the
   mean worth of room are set again. The level was being set again at
   that time.
+- **The offer at check-in keeps seats for bookings that cannot come.**
+  When check-in closes, a cabin in front sells its free seats less the
+  bookings that its forecast still expects on the day. That figure is
+  the forecast less the sales, and it does not fall as the departure
+  comes near. On the 60 flights of a test world of 26 December 2026 the
+  cabins in front had 431 free seats, and the forecast still expected
+  306 bookings. 56 of 4,534 passengers had booked after the day of the
+  offer. No seat was sold at check-in, and 78 members were moved. The
+  pages of American give about 1 seat sold on the day for 13 given
+  ([business.md](business.md#upgrades)), which is 6 seats for this
+  world.
 - **A passenger who is divided from a party has a record with no
   price.** The gateway makes a record for the passenger and puts no
   price on it. The ticket of the passenger keeps its amounts. On the

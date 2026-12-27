@@ -56,7 +56,12 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 		return fare.Fare{Carrier: "UA", Origin: "XAA", Destination: "XBB", Class: class, Basis: class + "OW", OneWay: usd(cents), Directional: true}
 	}
 	filed := &fare.Filing{Filed: []fare.Fare{mk("J", 120000), mk("D", 52000), mk("Y", 72000), mk("V", 20000)}}
-	places := map[string]float64{"EARL": 0.99, "LATE": 0.98, "LATF": 0.99, "LATG": 0.99, "BASC": 0.99, "GOLD": 0.5, "FRNT": 0.5}
+	// UNKN has a record whose day of booking the carrier does not know,
+	// and checks in last. Such a passenger counts as one who had the
+	// offer before the day: at the place 0.99 among the travellers who
+	// did not take it, the seat is worth 145.99, and UNKN does not buy
+	// it at 160.00. Among each of the travellers it is worth 201.47.
+	places := map[string]float64{"EARL": 0.99, "LATE": 0.98, "LATF": 0.99, "LATG": 0.99, "BASC": 0.99, "GOLD": 0.5, "FRNT": 0.5, "UNKN": 0.99}
 	run := func(offer rm.Upgrades, expected float64) (*Tenant, map[string]string) {
 		st := dcs.NewStation("UA")
 		st.Fleet = &dcs.FleetData{DefaultType: "SMALL", Types: map[string]*dcs.AircraftType{"SMALL": {
@@ -70,7 +75,7 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 		}}}
 		st.Equipment = func(dcs.Key) (dcs.Equipment, bool) { return dcs.Equipment{Type: "SMALL", Dest: "XBB"}, true }
 		tn := &Tenant{Carrier: world.Carrier{Designator: "UA"}, DCS: st, loyal: true, brands: brand.Default, tariff: filed,
-			legBrand:    map[string]map[string]string{brandKey(f): {"BBB005": "BASIC", "GGG006": "MAIN", "EEE001": "MAIN", "LLL002": "MAIN", "LLL003": "MAIN", "LLL004": "MAIN"}},
+			legBrand:    map[string]map[string]string{brandKey(f): {"BBB005": "BASIC", "GGG006": "MAIN", "EEE001": "MAIN", "LLL002": "MAIN", "LLL003": "MAIN", "LLL004": "MAIN", "UUU007": "MAIN"}},
 			legBooked:   map[string]map[string]int{brandKey(f): {"EEE001": 30, "LLL002": 1, "LLL003": 2, "LLL004": 0, "BBB005": 1, "GGG006": 30}},
 			upgradeDraw: func(p *dcs.Passenger) float64 { return places[p.Surname] },
 			toCome:      func(world.Flight, time.Time, string) float64 { return expected },
@@ -79,13 +84,14 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 		m, err := pnl.Parse(strings.Join([]string{
 			"PNL", "UA0100/26NOV XAA PART1", "-XBB001C",
 			"1FRNT/FAYMS .L/FFF000",
-			"-XBB006Y",
+			"-XBB007Y",
 			"1EARL/EDMR .L/EEE001",
 			"1LATE/LEOMR .L/LLL002",
 			"1LATF/LIVMS .L/LLL003",
 			"1LATG/LENMR .L/LLL004",
 			"1BASC/BEAMS .L/BBB005",
 			"1GOLD/GUSMR .L/GGG006 .R/FQTV UA " + numberOf(t, loyalty.Gold),
+			"1UNKN/UMAMS .L/UUU007",
 			"ENDPNL",
 		}, "\n"))
 		if err != nil {
@@ -94,7 +100,7 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 		if _, err := st.ApplyNameList(ctx, m); err != nil {
 			t.Fatal(err)
 		}
-		for _, loc := range []string{"FFF000", "EEE001", "LLL002", "LLL003", "LLL004", "BBB005", "GGG006"} {
+		for _, loc := range []string{"FFF000", "EEE001", "LLL002", "LLL003", "LLL004", "BBB005", "GGG006", "UUU007"} {
 			if _, err := st.Accept(ctx, key, dcs.AcceptRequest{Locator: loc}); err != nil {
 				t.Fatalf("%s: %v", loc, err)
 			}
@@ -135,7 +141,7 @@ func TestTheSeatsSoldAtCheckIn(t *testing.T) {
 	// The default offer: the seat at 1 price before the day and at
 	// check-in, and the passenger who pays before the member.
 	tn, how := run(rm.DefaultUpgrades(), 0)
-	check("the default offer", tn, how, 2, 32000, 1, map[string]string{"FRNT": "C/", "EARL": "Y/", "LATE": "C/paid", "LATF": "Y/", "LATG": "C/paid", "BASC": "Y/", "GOLD": "C/standing"})
+	check("the default offer", tn, how, 2, 32000, 1, map[string]string{"FRNT": "C/", "EARL": "Y/", "LATE": "C/paid", "LATF": "Y/", "LATG": "C/paid", "BASC": "Y/", "GOLD": "C/standing", "UNKN": "Y/"})
 	// The forecast of business still expects 2 bookings today: 3 free
 	// seats less 2 is 1 seat to sell. LATE has it. The member then has a
 	// seat that the forecast kept, because no booking comes after

@@ -125,6 +125,18 @@ func TestTheNetworkProgrammePricesTheLegsFromTheTripsRecords(t *testing.T) {
 	if front := prices.In(cabins.Business); front == nil || front.Legs != withFront || front.Trips < 20 || front == prices {
 		t.Fatalf("the programme of business: %+v, and %d flights have the cabin", front, withFront)
 	}
+	// The programme of business reads the trips of business alone. A
+	// trip of business has a forecast in the classes of business, so the
+	// programme has no more products than its trips multiplied by those
+	// classes. The trips of the main cabin have a forecast in more
+	// classes than that.
+	front, inBusiness := prices.In(cabins.Business), len(tariff.ClassesOf(cabins.Business))
+	if front.Products == 0 || front.Products > inBusiness*front.Trips {
+		t.Errorf("the programme of business has %d products for %d trips, and business has %d classes", front.Products, front.Trips, inBusiness)
+	}
+	if prices.Products <= inBusiness*prices.Trips {
+		t.Errorf("the programme of the main cabin has %d products for %d trips: no more than a programme of %d classes", prices.Products, prices.Trips, inBusiness)
+	}
 	if len(trips) < 500 {
 		t.Fatalf("%d trips over 2 legs were sold", len(trips))
 	}
