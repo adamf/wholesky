@@ -563,6 +563,10 @@ func TestADepartureWaitsForItsConnections(t *testing.T) {
 	s.clock.Sync(time.Now(), float64(T-doorCloses+h), 0)
 	s.flyFlights(ctx, day, T-doorCloses-1+h, T-doorCloses+h, sky)
 	until("the door closes", func() bool { return at().State == dcs.StateClosed })
+	// The carrier has its count when the closure's messages are sent, and
+	// that is after the door has the state closed. On a machine under
+	// load the count was read between the 2, and the test failed.
+	until("the carrier has the door's count", func() bool { _, ok := tn.Carried(f, day); return ok })
 	if n, ok := tn.Carried(f, day); !ok || n != boarded() || n == 0 {
 		t.Errorf("the carrier counts %d carried (%v); the door counted %d", n, ok, boarded())
 	}
