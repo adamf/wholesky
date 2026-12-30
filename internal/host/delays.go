@@ -369,7 +369,12 @@ func (t *Tenant) answerDelayed(r *reaccom, job reaccomJob) {
 	key := reaccomKey(job.f)
 	ctx, cancel := context.WithTimeout(t.bootCtx, 2*time.Minute)
 	defer cancel()
-	rec, _ := t.Store.GetPNR(ctx, job.again)
+	rec, err := t.partyOf(ctx, job)
+	if err != nil {
+		// The party is still to answer: the list of the flight has it so.
+		r.endDelay(key, job.again, func(*DelayedParty) {})
+		return
+	}
 	var sg *pnr.Segment
 	if rec != nil && len(job.refs) > 0 {
 		sg = rec.SegmentByRef(job.refs[0])

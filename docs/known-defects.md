@@ -71,6 +71,46 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Fixed
 
+- **No flight left for 38 seconds each hour on the whole sky.** The
+  owner reported it on 30 December 2026: flights stop for 30 seconds
+  every hour. Each hour the day's loop started 1 goroutine for each
+  carrier, 518 on the compiled sky, for the desks of the checks and of
+  the aircraft out of place. A desk that tries a swap works the lines
+  that the swap joins. The plan found those lines from a pass over each
+  swapped leg of each carrier, 13,000 legs after the first hour, and it
+  made about 10 passes for each try with its lock held. The day's loop
+  reads the plan for each flight and waited for the lock. On the
+  compiled sky the pass of the first hour took 38.4 seconds and the
+  loop stood for them. Fixed on 30 December 2026: the plan keeps the
+  joined lines as the swaps change, a desk reads the lines of its own
+  carrier, and 1 pass of the hour works the carriers in order. The pass
+  of the first hour takes 2.5 seconds, and the loop's turn beside it
+  0.8 seconds ([noc.md](noc.md#the-checks)). The first hour of a day
+  still has that turn: the desks give 13,000 legs another aircraft in
+  it.
+- **The desk that solves the day left passengers out on a large
+  carrier.** The owner reported it on 30 December 2026. The desk read
+  the bookings flight by flight under 1 limit of 1 minute for all the
+  flights of the carrier. A read that failed was passed over with no
+  word, so a slow store gave the passengers of the flights that the
+  minute reached. The desk also took a booking as of today from the time
+  of its departure and not from its date on the wire. The solver of
+  jetway had no count of a party with no flight in its problem. Fixed on
+  30 December 2026: the desk reads the day in 1 read, counts what it
+  could not read, holds the parties of each flight to the seats that the
+  book has sold on it, and carries out no plan whose book is not whole.
+  The plan has the counts as `book`, `not_in_day`, `passengers` and
+  `kept` ([noc.md](noc.md#what-the-solver-has)).
+- **A read of a booking that failed took the answer of a party away.**
+  A party of a cancelled flight that was not told answers at the
+  airport, and a party of a long delay answers the delay. The desk read
+  the booking and took a failed read for a party that held its flight no
+  more: the party had no refund and no other flight, with no word. Found
+  on 30 December 2026 in a search for reads that fail in silence. The
+  desk now reads 3 times. A booking that the store still does not give
+  stays on the list of the flight as a party to answer, and the log has
+  it.
+
 - **No fare followed the price of fuel.** The fares are of April 2025
   to March 2026, and the price of fuel is that of the world's day. A
   world of seed 1 that starts on 26 January 2027 pays $3.47 a gallon
@@ -1749,6 +1789,33 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   [the checks](noc.md#the-checks).
 
 ## Open: passengers and bags
+
+- **Reads that fail with no count.** A search of `internal/host` and
+  `internal/sim` on 30 December 2026 found these, and they are not
+  fixed. Each writes at most 1 line in the log, and no page or tool has
+  a count.
+  - The pass of a cancelled flight (`reaccommodate`), the notices
+    (`ownOnFlight`), the answers to a delay (`answerDelay`) and a
+    flight that is put back (`Reinstate`) read the bookings of 1 flight
+    with a limit of 5,000 and do not look for a full read. A flight of
+    the schedule has fewer seats than that. On a failed read the pass
+    moves nobody, the notices tell nobody, the delay gives no right,
+    and the flight that is put back counts 0 passengers.
+  - A pass of a cancelled flight has 10 minutes, and the day's end
+    stops it. The bookings that it did not reach are in no list.
+  - A moved passenger's ticket is not reissued when the read of the
+    booking fails (`OnRebooked`), and a no-show is not worked
+    (`noShows`).
+  - A refund that a party asks for is refused when the read of the
+    booking or the offload at the airport fails (`takeOff`).
+  - An amendment to a name list sends nothing when the list of the
+    flight did not go out (`SendADL`).
+  - A booking of a distribution system on a cancelled or retimed flight
+    does not come to the agency's desk when its read fails
+    (`agencyQueued`).
+  - A world that starts again takes a failed count of the seats sold
+    for a day that is not filled, and writes the books again
+    (`dayFilled`).
 
 - **Connections are drawn for each leg and not read from the record.**
   The airport draws 14 in 100 of a flight's passengers as connecting,

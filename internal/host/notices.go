@@ -59,6 +59,7 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -528,6 +529,31 @@ func (r *reaccom) endAnswer(key, locator string, change func(m *Moved)) {
 	}
 }
 
+// partyReads is the times that the desk reads the booking of a party that
+// answers before it gives the read up.
+const partyReads = 3
+
+// partyOf reads the booking of a party that answers. A booking that the
+// book does not have is nil with no error: the party holds nothing. A
+// read that fails is no such answer. The desk once took a failed read
+// for a party that held its flight no more, and the party lost its
+// refund or its other flight with no word. The desk reads 3 times, and
+// then says in the log that the party did not answer.
+func (t *Tenant) partyOf(ctx context.Context, job reaccomJob) (*pnr.PNR, error) {
+	var err error
+	for try := 0; try < partyReads; try++ {
+		var rec *pnr.PNR
+		if rec, err = t.Store.GetPNR(ctx, job.again); err == nil {
+			return rec, nil
+		}
+		if errors.Is(err, store.ErrNotFound) {
+			return nil, nil
+		}
+	}
+	t.log.Warn("the booking of a party that answers could not be read, and the party did not answer", "flight", job.f.Carrier+job.f.Number, "booking", job.again, "reads", partyReads, "err", err)
+	return nil, err
+}
+
 // answerAtAirport is the answer of a party that was not told, when it is
 // at the airport: it accepts its new flights, asks for another, or asks
 // for the money back, as a party that was told does.
@@ -539,7 +565,12 @@ func (t *Tenant) answerAtAirport(r *reaccom, job reaccomJob) {
 	key := reaccomKey(job.f)
 	ctx, cancel := context.WithTimeout(t.bootCtx, 2*time.Minute)
 	defer cancel()
-	rec, _ := t.Store.GetPNR(ctx, job.again)
+	rec, err := t.partyOf(ctx, job)
+	if err != nil {
+		// The party is still to answer: the list of the flight has it so.
+		r.endAnswer(key, job.again, func(*Moved) {})
+		return
+	}
 	holds := rec != nil
 	for _, ref := range job.refs {
 		if !holds {

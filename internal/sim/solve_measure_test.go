@@ -280,7 +280,8 @@ func TestWhatTheDeskThatSolvesTheDayDoesOnAWorld(t *testing.T) {
 				}
 			}
 			_, _, sum := s.fate.Picture()
-			asFlown := s.dayAsFlown(code, s.solveOptions(code, nil))
+			opt, _ := s.solveOptions(code, nil)
+			asFlown := s.dayAsFlown(code, opt)
 			who := "the desks as they were"
 			if solver {
 				who = "with the desk that solves the day"

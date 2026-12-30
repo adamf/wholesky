@@ -381,6 +381,61 @@ func TestAPartyAnswersAtTheAirport(t *testing.T) {
 	}
 }
 
+// failingReads is a store whose first reads of a booking fail.
+type failingReads struct {
+	store.Store
+	fail, reads int
+}
+
+func (f *failingReads) GetPNR(ctx context.Context, locator string) (*pnr.PNR, error) {
+	if f.reads++; f.reads <= f.fail {
+		return nil, context.DeadlineExceeded
+	}
+	return f.Store.GetPNR(ctx, locator)
+}
+
+// A read of a booking that fails is not a party that gave its flight up.
+// The store fails 2 times and then answers: the desk reads 3 times, and
+// the party has its answer. A store that fails 3 times leaves the party
+// still to answer, where the desk once counted it as a party with no
+// answer to give. The party of 1 seat accepts, and the party of 2 seats
+// is still to answer: 2 seats.
+func TestAPartyAnswersWhenAReadOfItsBookingFails(t *testing.T) {
+	ctx := context.Background()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	f := world.Flight{Carrier: "BA", Number: "0100", From: "XAA", To: "XBB", DepMin: 600, ArrMin: 700}
+	mem := store.NewMem()
+	slow := &failingReads{Store: mem, fail: 2}
+	tn := &Tenant{Carrier: world.Carrier{Designator: "BA"}, Store: slow, bootCtx: ctx, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	r := &reaccom{flights: map[string]*reaccomFlight{}, queues: &queue.Manager{Store: tn.Store, Log: tn.log}}
+	fl := r.flight(f, "cancelled by operations")
+	yes, two := locatorWith(t, "YES", AnswerAccepted), locatorWith(t, "TWO", AnswerAccepted)
+	booking := func(loc string, seats int) *pnr.PNR {
+		return &pnr.PNR{RecordLocator: loc, Status: pnr.StatusTicketed, CreatedAt: day, UpdatedAt: day,
+			Passengers: []pnr.Passenger{{Ref: 1, Surname: "SMITH", Given: "JOHN"}},
+			Segments: []pnr.Segment{
+				{Ref: 1, Type: pnr.SegmentAir, Carrier: "BA", FlightNum: "0100", Class: "Y", Depart: day, WireDate: "26NOV", Board: "XAA", Off: "XBB", Status: "XX", Seats: seats},
+				{Ref: 2, Type: pnr.SegmentAir, Carrier: "BA", FlightNum: "0102", Class: "Y", Depart: day, WireDate: "26NOV", Board: "XAA", Off: "XBB", Status: "HK", Seats: seats},
+			}}
+	}
+	if err := mem.LoadPNRs(ctx, []*pnr.PNR{booking(yes, 1), booking(two, 2)}, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	fl.by[yes] = Moved{Locator: yes, Seats: 1, Kind: "own flight", AnswersAt: 500}
+	fl.by[two] = Moved{Locator: two, Seats: 2, Kind: "own flight", AnswersAt: 510}
+	fl.waiting, fl.Working = 2, true
+	fl.tally()
+	tn.answerAtAirport(r, reaccomJob{f: f, day: day, again: yes, refs: []int{2}, asks: true, at: 500})
+	if m := fl.by[yes]; m.Answer != AnswerAccepted || slow.reads != 3 || fl.ToAnswer != 2 {
+		t.Errorf("the party whose booking the store gave at the third read: %+v after %d reads, %d seats to answer\nwant accepted, 3 and 2", m, slow.reads, fl.ToAnswer)
+	}
+	slow.fail, slow.reads = 3, 0
+	tn.answerAtAirport(r, reaccomJob{f: f, day: day, again: two, refs: []int{2}, asks: true, at: 510})
+	if m := fl.by[two]; m.Answer != "" || m.AnswersAt != 510 || slow.reads != 3 || fl.ToAnswer != 2 || fl.waiting != 0 {
+		t.Errorf("the party whose booking the store did not give: %+v after %d reads, %d seats to answer, %d to work\nwant no answer, still to answer at 510, 3 reads, 2 seats and 0", m, slow.reads, fl.ToAnswer, fl.waiting)
+	}
+}
+
 // When a party is at the counter of its flight, as a minute of the day.
 // The flight leaves at 10:00, minute 600, and the party is at the counter
 // from 46 to 170 minutes before that, by its own number: minute 430 to

@@ -27,7 +27,8 @@ func TestTheToolsOfTheDeskThatSolvesTheDay(t *testing.T) {
 			json.NewDecoder(r.Body).Decode(&sent) //nolint:errcheck
 		}
 		w.Header().Set("Content-Type", "application/json")
-		json.NewEncoder(w).Encode(map[string]any{"ok": "done", "plan": map[string]any{"cost": 307000, "before": 5700000}}) //nolint:errcheck
+		json.NewEncoder(w).Encode(map[string]any{"ok": "done", "plan": map[string]any{"cost": 307000, "before": 5700000, "not_in_day": 7, //nolint:errcheck
+			"count": map[string]any{"passengers": 183, "kept": 123}, "book": map[string]any{"read": "flights", "flights": 40, "unread": 15, "sold": 308, "in_parties": 218, "missing": 90, "whole": false}}})
 	}))
 	defer world.Close()
 	tools, sess, ctx := listTools(t, &seat{world: world.URL, client: &http.Client{Timeout: 5 * time.Second}, code: "UA", token: "tok"})
@@ -48,6 +49,18 @@ func TestTheToolsOfTheDeskThatSolvesTheDay(t *testing.T) {
 	call("recovery", map[string]any{})
 	if !strings.Contains(answer, "307000") || !strings.Contains(answer, "5700000") {
 		t.Errorf("the answer of recovery does not have the costs of the plan: %s", answer)
+	}
+	// The plan says how much of the book it was made from, and the tool
+	// passes each figure on and says what it is.
+	for _, want := range []string{`"unread":15`, `"missing":90`, `"sold":308`, `"in_parties":218`, `"whole":false`, `"read":"flights"`, `"not_in_day":7`, `"kept":123`, `"passengers":183`} {
+		if !strings.Contains(strings.ReplaceAll(answer, " ", ""), want) {
+			t.Errorf("the answer of recovery does not have %s of the plan's book: %s", want, answer)
+		}
+	}
+	for _, want := range []string{"book is how much of your book the plan was made from", "unread (flights whose bookings could not be read)", "missing (seats sold that are in no party)", "the desk carries no such plan out", "not_in_day is the passengers of bookings with no flight that has not landed", "passengers is the sum of kept, moved and no_seat"} {
+		if !strings.Contains(tools["recovery"], want) {
+			t.Errorf("the recovery tool does not say %q", want)
+		}
 	}
 	call("recovery", map[string]any{"plan": true})
 	call("recovery", map[string]any{"event": "closure", "airport": "ORD", "in": 60, "duration": 180})

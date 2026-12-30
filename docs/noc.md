@@ -799,6 +799,35 @@ aircraft that must have its check in the next 2 nights. It passes over
 an aircraft that the day as planned gives a check. It takes the aircraft
 that are nearest their limit first.
 
+**One pass of the hour is at work at a time.** When the hour of the clock
+changes, the day's loop starts 1 pass over the carriers, in the order of
+their codes. The pass works beside the loop. A pass that is at work when
+the next hour comes goes over the carriers 1 more time when it ends. The
+plan keeps the lines that the swaps join as the swaps change
+(`internal/dayplan/joins.go`), and a desk reads the lines of its own
+carrier.
+
+Before 30 December 2026 the loop started 1 goroutine for each carrier
+each hour, and the plan found the lines that a swap joined from a pass
+over each swapped leg of each carrier. The measure is the compiled sky
+on 24 January 2027 with the calendar: 103,688 flights in the schedule,
+515 carriers with flights, and 13,007 legs that the desks of the checks
+give to another aircraft in the first hour. The world had 4 processors.
+
+| | before | now |
+| --- | --- | --- |
+| The pass of the first hour | 38.4 s | 2.5 s |
+| The longest pass of the hours 2 to 23 | 11.9 s | 0.5 s |
+| The 23 passes of the day | 121.0 s | 6.5 s |
+| A turn of the loop beside the pass of the first hour | 38.4 s | 0.8 s |
+| The longest such turn of the hours 2 to 23 | 11.9 s | 0.3 s |
+| A turn of the loop with no pass | 0.03 s | 0.03 s |
+
+The turn of the table reads the plan for each flight as the loop does,
+and no flight leaves until it ends. The figures are of 1 run and they
+are the world's own. The legs with another aircraft, the strays and the
+ferries of each of the 23 hours are the same before and now.
+
 - The desk of a carrier that nobody runs plans the swap that the plan
   finds. The swap is in the plan from then, also when the 2 aircraft
   meet 10 hours later.
@@ -1739,6 +1768,32 @@ The desk gives the solver the day of the carrier from the present
   machine has parties of 4 passengers by the count of each flight, and
   none that connects.
 
+**The plan says how much of the book it has.** The desk reads the
+bookings of the day in 1 read of the carrier's store (`store.DayReader`
+of jetway). Where the store has no such read, or the read fails, the desk
+reads flight by flight, and each flight has 20 seconds of its own. The
+desk then counts the seats that the book has sold on each flight of
+today against the passengers of the parties on it. The plan has the
+answer as `book`: `read`, `flights`, `unread`, `limited`, `sold`,
+`in_parties`, `short`, `missing`, `whole` and `error`. A book is whole
+when no flight is unread, no read of a flight is full, and the parties
+of each flight have the seats that the book has sold on it.
+
+The desk carries out no plan whose book is not whole. It mends line by
+line, and the reason has the counts. A plan from a part of the passengers
+moves the others with no count. `not_in_day` is the passengers of
+bookings with no flight that has not landed. `count.passengers` is the
+sum of `count.kept`, `count.moved` and `count.no_seat`, also when the
+limit of time stops the search.
+
+Before 30 December 2026 the desk had 1 minute for the reads of all the
+flights of a carrier, and it went on with no word when a read failed. A
+test has a carrier of 40 flights whose store fails after 25 reads: the
+desk had 87 of 133 parties and 214 of 308 seats, and it carried a plan
+out. It took a booking as of today from the time of its departure and
+not from its date on the wire, which the store's reads go by, and it
+lost a party of 4 on the whole book.
+
 The solver has the moves of a desk: a flight that waits for passengers
 who connect (20 minutes at the most, the bound of [the wait for
 connecting passengers](#waits-for-connecting-passengers)), a cancelled
@@ -1973,6 +2028,12 @@ for 1 event that is certain.
   as before.
 - A plan that is tried on the day and undone when the day is then worse.
   The line desk does that for its 1 line.
+- A plan for the passengers that the desk does have, when the book is
+  not whole. The desk carries no such plan out.
+- A measure of the 2 reads on a store of the size of a large carrier.
+  The read of the day is tested on a book of 133 parties in memory, and
+  in jetway on PostgreSQL. A carrier of the compiled sky has 3,000
+  flights and 400,000 passengers.
 - The passengers who connect, for a carrier whose counter draws the
   connection (`internal/host`) and whose booking has 1 flight. The solver
   has the parties whose booking has 2 flights.
@@ -4614,7 +4675,7 @@ These are not mended.
 | `GET /carrier/<code>/aircraft` | every aircraft: where it is, its next legs, the legs that it cannot reach, the days since its check and where it has the next one; the checks that are due, the maintenance stations, the limit in days and the hours of a check. `spares` has the aircraft out of the lines, each with its `state` (`spare`, `heavy check` or `in use`), the `days_left` of a heavy check and the day of the world on which it comes back (`back_on_day`). `spares_free` and `heavy_checks` count them |
 | `GET /carrier/<code>/schedule` | the carrier's schedule by the day of the week: the flights and the seats of each day (`week`), the flights that do not fly each day with their days (`services`), the calendar date of the day and the flights that are off on it, and the travellers of the day against an ordinary day (`demand`) |
 | `GET /carrier/<code>/dispatch` | the dispatch desk: `policy` (`extra_min`, `tanker`), `day` (the releases that the desk has given, in numbers: the flights, those with a required alternate, the fuel at the gates in kg, the fuel cost in cents, the fuel for the next legs and its saving, the payload left behind, and the flights that held or went to an alternate) and `releases`. With `flight` and `board` it has that flight's release in full. With `extra` (minutes) or `tanker` (`on` or `off`) it has `trial`: the day under the policy in force and under that policy |
-| `GET /carrier/<code>/recovery` | the desk that solves the day: `policy` (`passengers`, `cost`, `morning`, `cancels`), `trouble`, `solve_at`, `late_min`, and `last`, the last plan that the desk made, with `choice` and `done`. With `plan=1` it has `plan`, a plan of the solver for the day as it is, and with `event` (`closure` or `rate`), `airport`, `in`, `duration` and `rate` a plan for the day with that event added. Nothing is carried out. A plan has `cost`, `before` and `bound` in cents, `lines`, `count`, `before_count`, `moves`, `solve_ms` and `stopped` |
+| `GET /carrier/<code>/recovery` | the desk that solves the day: `policy` (`passengers`, `cost`, `morning`, `cancels`), `trouble`, `solve_at`, `late_min`, and `last`, the last plan that the desk made, with `choice` and `done`. With `plan=1` it has `plan`, a plan of the solver for the day as it is, and with `event` (`closure` or `rate`), `airport`, `in`, `duration` and `rate` a plan for the day with that event added. Nothing is carried out. A plan has `cost`, `before` and `bound` in cents, `lines`, `count`, `before_count`, `moves`, `solve_ms`, `stopped`, `not_in_day` (the passengers of bookings with no flight that has not landed), and `book` (how much of the carrier's book the plan was made from: `read`, `flights`, `unread`, `limited`, `sold`, `in_parties`, `short`, `missing`, `whole` and `error`). `count` and `before_count` have also `passengers` and `kept` |
 | `POST /carrier/<code>/noc/project` | a projection: `trials`, `method`, `policies`, `sensitivity`, and a `scenario`, real forecasts (`taf`) or `events` added to the forecast |
 | `POST /noc/inject` | an event added to the day. A weather event can say its kind (`wx`): `snow` or `freezing rain` puts de-icing in force. The kinds `gdp`, `afp`, `reroute` and `mit` are initiatives of the command centre, with `called`, `lat`, `lon`, `radius_km`, `miles`, `distance_nm`, `centres`, `airports`, `exempt`, `from` and `name`. A `groundstop` at an airport of the United States takes the fields of a scope |
 | `GET /noc/<code>` | the operations centre's page |

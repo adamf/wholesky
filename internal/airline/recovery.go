@@ -57,6 +57,11 @@ type RecoveryCounts struct {
 	Missed      int `json:"missed"`
 	Moved       int `json:"moved"`
 	PaxDelayMin int `json:"pax_delay_min"`
+	// Passengers is the passengers of the day, and Kept those who fly the
+	// flights that they had: Passengers is the sum of Kept, Moved and
+	// NoSeat.
+	Passengers int `json:"passengers"`
+	Kept       int `json:"kept"`
 	// Ferries is the ferry flights, and AircraftOut the aircraft that end
 	// the day where they must not.
 	Ferries     int `json:"ferries"`
@@ -130,6 +135,11 @@ type RecoveryPlan struct {
 	Aircraft   int `json:"aircraft"`
 	Parties    int `json:"parties"`
 	Passengers int `json:"passengers"`
+	// NotInDay is the passengers of the parties with no flight among the
+	// flights that have not landed: no count of the plan has them. Book
+	// is how much of the carrier's book the parties were read from.
+	NotInDay int           `json:"not_in_day"`
+	Book     *RecoveryBook `json:"book,omitempty"`
 	// Cost is the cost of the day under the plan and Before the cost of
 	// the day with no move, in cents. Bound is a cost that no plan can be
 	// under. Lines has the 2 costs line by line.
@@ -152,6 +162,38 @@ type RecoveryPlan struct {
 	// did.
 	Choice string        `json:"choice,omitempty"`
 	Done   *RecoveryDone `json:"done,omitempty"`
+}
+
+// RecoveryBook is how much of a carrier's book the desk read for the
+// parties of a plan. A plan that is made from a part of the passengers
+// moves the others with no count, so the desk carries out no plan whose
+// book is not whole.
+type RecoveryBook struct {
+	// Read is how the desk read the book. "day" is 1 read of the bookings
+	// of the day. "flights" is 1 read for each flight. "counts" is the
+	// count of each flight's passengers, for a carrier whose book the
+	// world does not have. "given" is the parties of a measure.
+	Read string `json:"read"`
+	// Flights is the flights of the carrier today. Unread is those whose
+	// bookings the desk could not read. Limited is those whose read gave
+	// as many bookings as 1 read takes, so that more can be in the book.
+	Flights int `json:"flights"`
+	Unread  int `json:"unread"`
+	Limited int `json:"limited"`
+	// Sold is the seats that the book has sold on the flights of today.
+	// InParties is the passengers of the parties, each on each of the
+	// flights of today. Short is the flights where the 2 are not equal,
+	// and Missing the seats sold that no party has.
+	Sold      int `json:"sold"`
+	InParties int `json:"in_parties"`
+	Short     int `json:"short"`
+	Missing   int `json:"missing"`
+	// Whole says the parties have each passenger of the book: no flight
+	// is unread or limited, and the parties of each flight have the seats
+	// that the book has sold on it. Error is the first failure of a read,
+	// in words. A count of the seats sold that fails is 1 flight unread.
+	Whole bool   `json:"whole"`
+	Error string `json:"error,omitempty"`
 }
 
 // RecoveryView is the recovery desk of a carrier.

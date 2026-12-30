@@ -20,6 +20,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/jetway/pkg/recovery"
 
 	"github.com/adamf/wholesky/internal/airline"
@@ -177,6 +178,23 @@ func liveSegment(status string) bool {
 	return true
 }
 
+// The limits of the desk's reads of a carrier's book.
+const (
+	// recoveryDayRead is the time that 1 read of the bookings of a day
+	// has, and recoveryFlightRead the time that the read of 1 flight has.
+	recoveryDayRead    = 2 * time.Minute
+	recoveryFlightRead = 20 * time.Second
+	// recoveryFlightRecords is the most bookings that the read of 1
+	// flight takes.
+	recoveryFlightRecords = 5000
+)
+
+// dayReader is a store that gives the bookings of a carrier's day in 1
+// read: store.DayReader of jetway.
+type dayReader interface {
+	PNRsOnDate(ctx context.Context, carrier, wireDate string, fn func(*pnr.PNR) error) error
+}
+
 // partiesOf is the parties of a carrier's flights of today, from its own
 // book: each booking with the flights of its trip that the carrier flies
 // today, in order, its passengers and its fare. A booking of 2 flights is
@@ -184,73 +202,173 @@ func liveSegment(status string) bool {
 // flights have sold. A carrier with no book here has parties of 4
 // passengers on each flight, by the count of the flight's passengers, and
 // no party that connects.
-func (s *Sim) partiesOf(code string) []recovery.Party {
+//
+// The book is read 1 time for the day where the store gives such a read,
+// and flight by flight where it does not or where that read fails. Each
+// flight then has a limit of time of its own. The desk once had 1 minute
+// for all the flights of a carrier and went on with no word when a read
+// failed: a carrier of 4,000 flights on a slow store had the passengers
+// of the flights that the minute reached, and a plan moved the others
+// with no count. The answer says how much of the book the parties have:
+// the flights that were not read, and the seats that the book has sold
+// and that no party has.
+func (s *Sim) partiesOf(code string) ([]recovery.Party, airline.RecoveryBook) {
 	if s.rec.parties != nil {
-		return s.rec.parties(code)
+		return s.rec.parties(code), airline.RecoveryBook{Read: "given", Whole: true}
 	}
 	flights := s.flying(code)
+	book := airline.RecoveryBook{Read: "counts", Flights: len(flights), Whole: true}
 	w := seatWorld{s}
 	perSeat := func(f world.Flight) int64 {
+		if s.Ledger == nil {
+			return 0
+		}
 		booked, _ := w.booked(f)
-		if booked <= 0 || s.Ledger == nil {
+		if booked <= 0 {
 			return 0
 		}
 		return s.legRevenue(f) / int64(booked)
 	}
 	var out []recovery.Party
-	if t := s.Tenants[code]; t != nil && t.Store != nil {
-		by := map[string]world.Flight{}
+	t := s.Tenants[code]
+	if t == nil || t.Store == nil {
 		for _, f := range flights {
-			by[strings.TrimLeft(f.Number, "0")+"/"+f.From] = f
+			booked, seats := w.booked(f)
+			booked = min(booked, seats)
+			fare := perSeat(f)
+			book.Sold, book.InParties = book.Sold+booked, book.InParties+booked
+			for k := 0; booked > 0; k++ {
+				n := min(booked, recoveryParty)
+				out = append(out, recovery.Party{ID: dayplan.Key(f) + "#" + strconv.Itoa(k), Count: n, Fare: fare * int64(n), Legs: []string{dayplan.Key(f)}})
+				booked -= n
+			}
 		}
-		wire := strings.ToUpper(s.BookingDate.Format("02Jan"))
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
-		defer cancel()
-		seen := map[string]bool{}
-		for _, f := range flights {
-			recs, err := t.Store.FindPNRsByFlight(ctx, f.Carrier+f.Number, wire, 5000)
-			if err != nil {
+		return out, book
+	}
+	legKey := func(number, board string) string { return strings.TrimLeft(number, "0") + "/" + board }
+	by := map[string]world.Flight{}
+	for _, f := range flights {
+		by[legKey(f.Number, f.From)] = f
+	}
+	wire := strings.ToUpper(s.BookingDate.Format("02Jan"))
+	// today says a segment is of the day that is flown. The store has the
+	// date of a segment as it came on the wire, and that is the date that
+	// its reads go by.
+	today := func(sg *pnr.Segment) bool {
+		if sg.WireDate != "" {
+			return strings.EqualFold(sg.WireDate, wire)
+		}
+		return strings.ToUpper(sg.Depart.Format("02Jan")) == wire
+	}
+	seen := map[string]bool{}
+	have := map[string]int{}
+	add := func(rec *pnr.PNR) {
+		id := rec.RecordLocator
+		if id == "" {
+			id = rec.ID
+		}
+		if seen[id] {
+			return
+		}
+		seen[id] = true
+		pt := recovery.Party{ID: id}
+		var legs []string
+		for i := range rec.Segments {
+			sg := &rec.Segments[i]
+			g, ok := by[legKey(sg.FlightNum, sg.Board)]
+			if !ok || sg.Carrier != code || !liveSegment(sg.Status) || !today(sg) {
 				continue
 			}
-			for _, rec := range recs {
-				if seen[rec.RecordLocator] {
-					continue
-				}
-				seen[rec.RecordLocator] = true
-				pt := recovery.Party{ID: rec.RecordLocator}
-				for _, sg := range rec.Segments {
-					g, ok := by[strings.TrimLeft(sg.FlightNum, "0")+"/"+sg.Board]
-					if !ok || sg.Carrier != code || !liveSegment(sg.Status) || strings.ToUpper(sg.Depart.Format("02Jan")) != wire {
-						continue
-					}
-					pt.Legs = append(pt.Legs, dayplan.Key(g))
-					pt.Count = max(pt.Count, sg.Seats)
-					pt.Fare += perSeat(g) * int64(sg.Seats)
-				}
-				if len(pt.Legs) > 0 && pt.Count > 0 {
-					out = append(out, pt)
-				}
+			pt.Legs = append(pt.Legs, dayplan.Key(g))
+			legs = append(legs, legKey(sg.FlightNum, sg.Board))
+			pt.Count = max(pt.Count, sg.Seats)
+			pt.Fare += perSeat(g) * int64(sg.Seats)
+		}
+		if len(pt.Legs) > 0 && pt.Count > 0 {
+			out = append(out, pt)
+			for _, k := range legs {
+				have[k] += pt.Count
 			}
 		}
-		return out
 	}
-	for _, f := range flights {
-		booked, seats := w.booked(f)
-		booked = min(booked, seats)
-		fare := perSeat(f)
-		for k := 0; booked > 0; k++ {
-			n := min(booked, recoveryParty)
-			out = append(out, recovery.Party{ID: dayplan.Key(f) + "#" + strconv.Itoa(k), Count: n, Fare: fare * int64(n), Legs: []string{dayplan.Key(f)}})
-			booked -= n
+	failed := func(err error) {
+		if book.Error == "" {
+			book.Error = err.Error()
 		}
 	}
-	return out
+	whole := false
+	if dr, ok := t.Store.(dayReader); ok {
+		ctx, cancel := context.WithTimeout(context.Background(), recoveryDayRead)
+		err := dr.PNRsOnDate(ctx, code, wire, func(rec *pnr.PNR) error { add(rec); return nil })
+		cancel()
+		if whole = err == nil; whole {
+			book.Read = "day"
+		} else {
+			// The read gave a part of the day. The desk keeps that part
+			// and reads flight by flight, and each flight that fails is
+			// counted. A booking comes 1 time: seen has it.
+			failed(fmt.Errorf("the read of the day: %w", err))
+		}
+	}
+	if !whole {
+		book.Read = "flights"
+		for _, f := range flights {
+			ctx, cancel := context.WithTimeout(context.Background(), recoveryFlightRead)
+			recs, err := t.Store.FindPNRsByFlight(ctx, f.Carrier+f.Number, wire, recoveryFlightRecords)
+			cancel()
+			if err != nil {
+				book.Unread++
+				failed(fmt.Errorf("the read of %s: %w", flightName(f), err))
+				continue
+			}
+			if len(recs) >= recoveryFlightRecords {
+				book.Limited++
+			}
+			for _, rec := range recs {
+				add(rec)
+			}
+		}
+	}
+	// The parties against the seats that the book has sold on each flight
+	// of today.
+	ctx, cancel := context.WithTimeout(context.Background(), recoveryDayRead)
+	rows, err := t.Store.SoldSeats(ctx, code, wire)
+	cancel()
+	if err != nil {
+		// The parties cannot be held to the book: the book is not known
+		// to be whole.
+		failed(fmt.Errorf("the count of the seats sold: %w", err))
+		book.Unread = max(book.Unread, 1)
+	}
+	sold := map[string]int{}
+	for _, r := range rows {
+		if k := legKey(r.FlightNum, r.Board); liveSegment(r.Status) {
+			if _, ok := by[k]; ok {
+				sold[k] += r.Seats
+			}
+		}
+	}
+	for k := range by {
+		book.Sold, book.InParties = book.Sold+sold[k], book.InParties+have[k]
+		if sold[k] != have[k] {
+			book.Short++
+			book.Missing += max(sold[k]-have[k], 0)
+		}
+	}
+	// A read of the day that failed is no fault of the book when the
+	// reads of the flights then gave each seat that the book has sold.
+	book.Whole = book.Unread == 0 && book.Limited == 0 && book.Short == 0
+	if !book.Whole {
+		s.log.Warn("the recovery desk does not have the whole book of a carrier", "carrier", code, "read", book.Read, "flights", book.Flights, "unread", book.Unread,
+			"limited", book.Limited, "sold", book.Sold, "in_parties", book.InParties, "missing", book.Missing, "err", book.Error)
+	}
+	return out, book
 }
 
 // solveOptions is what the plan of the day needs to give a carrier's day
 // to the solver. add is what the airports cannot take beside what the day
 // has.
-func (s *Sim) solveOptions(code string, add map[string]recovery.Airport) dayplan.SolveOptions {
+func (s *Sim) solveOptions(code string, add map[string]recovery.Airport) (dayplan.SolveOptions, airline.RecoveryBook) {
 	// The minutes of a ferry: the shortest block that the carrier's
 	// schedule has over the pair, or the distance.
 	blocks := map[string]int{}
@@ -263,7 +381,8 @@ func (s *Sim) solveOptions(code string, add map[string]recovery.Airport) dayplan
 			blocks[k] = block
 		}
 	}
-	return dayplan.SolveOptions{Costs: s.recoveryCosts(code), Parties: s.partiesOf(code), Add: add,
+	parties, book := s.partiesOf(code)
+	return dayplan.SolveOptions{Costs: s.recoveryCosts(code), Parties: parties, Add: add,
 		Final: func(f world.Flight) bool { return s.heard(f) },
 		Block: func(from, to string) int {
 			if s.closedAt(from) || s.closedAt(to) {
@@ -278,17 +397,17 @@ func (s *Sim) solveOptions(code string, add map[string]recovery.Airport) dayplan
 				return 120
 			}
 			return int(kmBetween(a.Lat, a.Lon, b.Lat, b.Lon)/800*60) + 25
-		}}
+		}}, book
 }
 
 func recoveryCounts(c recovery.Counts) airline.RecoveryCounts {
 	return airline.RecoveryCounts{Cancelled: c.Cancelled, Late: c.Late, DelayMin: c.DelayMin, NoSeat: c.NoSeat, Missed: c.Missed, Moved: c.Moved,
-		PaxDelayMin: c.PaxDelayMin, Ferries: c.Ferries, AircraftOut: c.AircraftOut}
+		PaxDelayMin: c.PaxDelayMin, Passengers: c.Passengers, Kept: c.Kept, Ferries: c.Ferries, AircraftOut: c.AircraftOut}
 }
 
 // planView is a plan of the solver for the page and the tools.
-func planView(pl *recovery.Plan, pr recovery.Problem, pos int, why string) *airline.RecoveryPlan {
-	v := &airline.RecoveryPlan{At: hhmm(max(pos, 0)), Why: why, Flights: len(pr.Flights), Aircraft: len(pr.Aircraft), Parties: len(pr.Parties),
+func planView(pl *recovery.Plan, pr recovery.Problem, book airline.RecoveryBook, pos int, why string) *airline.RecoveryPlan {
+	v := &airline.RecoveryPlan{At: hhmm(max(pos, 0)), Why: why, Flights: len(pr.Flights), Aircraft: len(pr.Aircraft), Parties: len(pr.Parties), NotInDay: pl.OutPassengers, Book: &book,
 		Cost: pl.Cost.Total(), Before: pl.Before.Total(), Bound: pl.Bound, Count: recoveryCounts(pl.Count), BeforeCount: recoveryCounts(pl.BeforeCount),
 		SolveMS: int(pl.Elapsed / time.Millisecond), Stopped: pl.Stopped, Steps: pl.Steps, Lines: []airline.RecoveryLine{}, Moves: []airline.RecoveryMove{}}
 	for _, pt := range pr.Parties {
@@ -323,10 +442,20 @@ func planView(pl *recovery.Plan, pr recovery.Problem, pos int, why string) *airl
 }
 
 // planFor asks the solver for a plan of a carrier's day from the present.
-func (s *Sim) planFor(code string, add map[string]recovery.Airport, limit time.Duration) (*recovery.Plan, recovery.Problem, dayplan.SolveOptions) {
-	opt := s.solveOptions(code, add)
+func (s *Sim) planFor(code string, add map[string]recovery.Airport, limit time.Duration) (*recovery.Plan, recovery.Problem, dayplan.SolveOptions, airline.RecoveryBook) {
+	opt, book := s.solveOptions(code, add)
 	pr := s.fate.Problem(s.Manifest, code, s.minute(), opt)
-	return recovery.Solve(pr, recovery.Options{Limit: limit}), pr, opt
+	return recovery.Solve(pr, recovery.Options{Limit: limit}), pr, opt, book
+}
+
+// bookWords says in words how much of a carrier's book the parties of a
+// plan do not have.
+func bookWords(b airline.RecoveryBook) string {
+	out := fmt.Sprintf("Of %d flights, the bookings of %d were not read and the read of %d gave as many bookings as 1 read takes. The book has sold %d seats on the flights of today, and %d of them are in no party", b.Flights, b.Unread, b.Limited, b.Sold, b.Missing)
+	if b.Error != "" {
+		out += ": " + b.Error
+	}
+	return out
 }
 
 // dayAsFlown is a carrier's day as the plan of the day has it, in the
@@ -416,8 +545,8 @@ func (s *Sim) solveDay(ctx context.Context, code, why string) string {
 	if why == "" {
 		why = fmt.Sprintf("%d lines are in trouble", trouble)
 	}
-	pl, pr, opt := s.planFor(code, nil, s.rec.timeLimit())
-	view := planView(pl, pr, pos, why)
+	pl, pr, opt, book := s.planFor(code, nil, s.rec.timeLimit())
+	view := planView(pl, pr, book, pos, why)
 	pol := s.recoveryPolicyOf(code)
 	extra := pl.Count.Cancelled - pl.BeforeCount.Cancelled
 	saves := pl.Before.Total() - pl.Cost.Total()
@@ -435,6 +564,13 @@ func (s *Sim) solveDay(ctx context.Context, code, why string) string {
 	}
 	res := ""
 	switch {
+	case !book.Whole:
+		// A plan from a part of the passengers moves the others with no
+		// count. The desk carries none out, and says how much of the book
+		// it did not have.
+		view.Choice = "lines"
+		why = fmt.Sprintf("%s; the plan is not carried out: the desk does not have the whole book. %s", why, bookWords(book))
+		view.Why = why
 	case pl.BeforeCount.Cancelled-own > drift || own-pl.BeforeCount.Cancelled > drift:
 		view.Choice = "lines"
 		why = fmt.Sprintf("%s; the plan is not carried out: the solver has %d flights that do not fly with no move, and the day has %d", why, pl.BeforeCount.Cancelled, own)
@@ -569,8 +705,8 @@ func (w seatWorld) Recovery(code string, q airline.RecoveryQuery) (airline.Recov
 	if q.Seconds > 0 {
 		limit = time.Duration(min(q.Seconds, 60)) * time.Second
 	}
-	pl, pr, _ := s.planFor(code, add, limit)
-	v.Plan = planView(pl, pr, pos, "asked for")
+	pl, pr, _, book := s.planFor(code, add, limit)
+	v.Plan = planView(pl, pr, book, pos, "asked for")
 	v.Plan.Event = event
 	return v, nil
 }
