@@ -7,8 +7,7 @@ import (
 )
 
 func (e *Eye) page(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write([]byte(pageHTML)) //nolint:errcheck
+	ui.WritePage(w, pageHTML)
 }
 
 // The scope. One canvas, no dependencies. A world-spanning manifest renders as
@@ -139,7 +138,7 @@ for(const w of [0,60,300,600]){
 
 /* The explainer. Shown until dismissed once; the link brings it back. */
 const LEGEND_SKY=
-  "<span class='x' onclick='hideLegend()'>✕</span><b>the sky</b><br>"+
+  "<span class='x' data-do='hidelegend'>✕</span><b>the sky</b><br>"+
   "Every mark on the globe comes from a message on the switch.<br>"+
   "<span class='k' style='color:#e8eef4'>➤</span> an aircraft. It departs and lands when its carrier's MVT messages cross the switch<br>"+
   "<span class='k' style='color:#e0b93c'>➤</span> a diverted aircraft (a DIV message named its alternate)<br>"+
@@ -149,7 +148,7 @@ const LEGEND_SKY=
   "<span class='k' style='color:#8caadc'>◌</span> a dashed blue disc: a weather system in force. The airports under it accept arrivals at the fraction shown, and the Network Manager gives every flight into them a slot (SAM, a calculated take-off time)<br>"+
   "<b>click</b> an airport to close or reopen it · <b>click</b> an aircraft to see the bookings riding it · drag to spin, scroll to zoom";
 const LEGEND_NET=
-  "<span class='x' onclick='hideLegend()'>✕</span><b>the logical web</b><br>"+
+  "<span class='x' data-do='hidelegend'>✕</span><b>the logical web</b><br>"+
   "The same world as a network diagram of the systems that exchange messages.<br>"+
   "<span class='k' style='color:#5fd38d'>●</span> a distribution system (GDS)<br>"+
   "<span class='k' style='color:#5b7a95'>●</span> a carrier, sized by its number of open conversations. Carriers with none sit on the outer ring<br>"+
@@ -280,7 +279,7 @@ function connect(){
 
 function renderClosed(){
   closedEl.innerHTML=[...closed.entries()]
-    .map(([a,n])=>"<div>"+a+" CLOSED · "+n+" bookings queued</div>").join("");
+    .map(([a,n])=>"<div>"+esc(a)+" CLOSED · "+esc(n)+" bookings queued</div>").join("");
 }
 
 const now=()=>performance.now();
@@ -371,94 +370,94 @@ function planeAt(x,y){
   return best;
 }
 const hhmm=m=>{ m=((m%1440)+1440)%1440; return String(Math.floor(m/60)).padStart(2,"0")+":"+String(m%60).padStart(2,"0"); };
-const tclock=t=>{ if(!t) return ""; const d=new Date(t); return isNaN(d)?"":String(d.getUTCHours()).padStart(2,"0")+":"+String(d.getUTCMinutes()).padStart(2,"0")+"z"; };
-const kg=n=>(n||0).toLocaleString()+" kg";
-function esc(s){ return String(s==null?"":s).replace(/[&<>]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;"}[c])); }
+const tclock=t=>{ if(!t) return ""; const d=new Date(t); return isNaN(d)?"":esc(String(d.getUTCHours()).padStart(2,"0"))+":"+esc(String(d.getUTCMinutes()).padStart(2,"0"))+"z"; };
+const kg=n=>Number(n||0).toLocaleString()+" kg";
+` + ui.SafeJS + `
 async function showFlight(p){
-  const head="<b>"+p.flight+"</b><div class='sub'>"+p.reg+" · "+p.from+" → "+p.to+
+  const head="<b>"+esc(p.flight)+"</b><div class='sub'>"+esc(p.reg)+" · "+esc(p.from)+" → "+esc(p.to)+
     (p.diverted?" · <span style='color:#e0b93c'>DIVERTED</span>":"")+"</div>";
   panel.innerHTML=head+"<div class='sub'>asking the carrier…</div>";
   panel.style.display="block";
   let recs=[], dcs=null, fl=null;
   try{ const d=await fetch("/eye/flight/"+p.flight+"?from="+encodeURIComponent(p.from)).then(r=>r.json()); recs=d.records||[]; dcs=d.dcs||null; fl=d.flight||null; }catch(e){}
   const cc=p.flight.slice(0,2);
-  let h=head;
+  let html=head;
   // -- the schedule, and what the day recorded
   if(fl){
-    h+="<h4>schedule</h4><div class='row'>STD "+hhmm(fl.dep_min)+" → STA "+hhmm(fl.arr_min)+" · block "+Math.floor(fl.block_min/60)+"h"+String(fl.block_min%60).padStart(2,"0")+" · "+fl.km.toLocaleString()+" km</div>"+
-      "<div class='row'>"+esc(fl.equipment)+(dcs&&dcs.version?" "+esc(dcs.version):"")+" · "+fl.seats+" seats"+(fl.tail?" · "+esc(fl.tail):"")+(dcs&&dcs.crew?" · crew "+esc(dcs.crew):"")+"</div>"+
-      (fl.marketing?"<div class='row'>sold as "+esc(fl.marketing)+esc((fl.marketing_number||"").replace(/^0+/,""))+", operated by "+cc+"</div>":"");
+    html+="<h4>schedule</h4><div class='row'>STD "+hhmm(fl.dep_min)+" → STA "+hhmm(fl.arr_min)+" · block "+Math.floor(fl.block_min/60)+"h"+String(fl.block_min%60).padStart(2,"0")+" · "+esc(fl.km.toLocaleString())+" km</div>"+
+      "<div class='row'>"+esc(fl.equipment)+(dcs&&dcs.version?" "+esc(dcs.version):"")+" · "+esc(fl.seats)+" seats"+(fl.tail?" · "+esc(fl.tail):"")+(dcs&&dcs.crew?" · crew "+esc(dcs.crew):"")+"</div>"+
+      (fl.marketing?"<div class='row'>sold as "+esc(fl.marketing)+esc((fl.marketing_number||"").replace(/^0+/,""))+", operated by "+esc(cc)+"</div>":"");
     const a=fl.actual;
     if(a){
       const codes=[["carrier",a.carrier],["weather",a.weather],["NAS",a.nas],["security",a.security],["late aircraft",a.late_aircraft]].filter(x=>x[1]).map(x=>x[0]+" "+x[1]+"m");
-      h+="<h4>recorded</h4><div class='row'>"+(a.cancelled?"<span style='color:#e08a8a'>cancelled</span>"+(a.cancel_code?" ("+({A:"carrier",B:"weather",C:"NAS",D:"security"}[a.cancel_code]||a.cancel_code)+")":"")
-        :"departed "+(a.dep_delay>0?"+"+a.dep_delay+"m":a.dep_delay<0?a.dep_delay+"m":"on time")+" · arrived "+(a.arr_delay>0?"+"+a.arr_delay+"m":a.arr_delay<0?a.arr_delay+"m":"on time"))+
+      html+="<h4>recorded</h4><div class='row'>"+(a.cancelled?"<span style='color:#e08a8a'>cancelled</span>"+(a.cancel_code?" ("+({A:"carrier",B:"weather",C:"NAS",D:"security"}[a.cancel_code]||esc(a.cancel_code))+")":"")
+        :"departed "+(a.dep_delay>0?"+"+esc(a.dep_delay)+"m":a.dep_delay<0?esc(a.dep_delay)+"m":"on time")+" · arrived "+(a.arr_delay>0?"+"+esc(a.arr_delay)+"m":a.arr_delay<0?esc(a.arr_delay)+"m":"on time"))+
         (a.diverted?" · <span style='color:#e0b93c'>diverted"+(a.diverted_to?" to "+esc(a.diverted_to):"")+"</span>":"")+"</div>"+
-        (codes.length?"<div class='sub' style='margin:0'>delay attributed: "+codes.join(", ")+"</div>":"");
+        (codes.length?"<div class='sub' style='margin:0'>delay attributed: "+esc(codes.join(", "))+"</div>":"");
     }
   }
   // -- departure control
   if(dcs){
     const c=dcs.counts;
-    h+="<h4>departure control · <a href='/node/"+cc+"/' target='_blank' style='color:#5fd38d'>"+cc+" board</a></h4>";
-    h+="<div class='row'>"+(dcs.cancelled?"<span style='color:#e08a8a'>cancelled</span>"+(dcs.cancel_reason?" · "+esc(dcs.cancel_reason):""):esc(dcs.state.replace("_"," ")))+
+    html+="<h4>departure control · <a href='/node/"+esc(cc)+"/' target='_blank' style='color:#5fd38d'>"+esc(cc)+" board</a></h4>";
+    html+="<div class='row'>"+(dcs.cancelled?"<span style='color:#e08a8a'>cancelled</span>"+(dcs.cancel_reason?" · "+esc(dcs.cancel_reason):""):esc(dcs.state.replace("_"," ")))+
       " · opened "+tclock(dcs.opened_at)+(dcs.checkin_closed_at?" · check-in closed "+tclock(dcs.checkin_closed_at):"")+(dcs.closed_at?" · closed "+tclock(dcs.closed_at):"")+"</div>";
-    h+="<div class='row'>PNL "+dcs.parts+" part"+(dcs.parts==1?"":"s")+(dcs.complete?"":" (incomplete)")+" · "+dcs.adls+" ADL"+(dcs.adls==1?"":"s")+" · "+dcs.total+" names</div>";
-    h+="<div class='row'>"+(c.listed?c.listed+" listed · ":"")+c.accepted+" accepted · "+c.boarded+" boarded"+
-      (c.standby?" · "+c.standby+" standby":"")+(c.noshow?" · "+c.noshow+" no-show":"")+(c.offloaded?" · "+c.offloaded+" offloaded":"")+"</div>";
-    h+="<div class='row'>"+c.bags+" bags "+kg(c.bag_kilos)+(dcs.infants?" · "+dcs.infants+" inf":"")+(dcs.children?" · "+dcs.children+" chd":"")+
-      (dcs.inbound?" · "+dcs.inbound+" connecting in":"")+(dcs.onward?" · "+dcs.onward+" onward":"")+"</div>";
-    if(dcs.cabins&&dcs.cabins.length) h+=dcs.cabins.map(k=>"<div class='row'>"+k.compartment+" · "+k.seats+" seats · "+k.listed+" listed · "+k.flying+" holding seats · rows "+esc(k.rows)+"</div>").join("");
-    if(dcs.ssrs) h+="<div class='row'>SSR "+Object.entries(dcs.ssrs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>k+" "+v).join(" · ")+"</div>";
-    if(dcs.alert_list&&dcs.alert_list.length) h+=dcs.alert_list.slice(0,6).map(a=>"<div class='row' style='color:#e0b93c'>⚠ "+esc(a.code)+" "+esc(a.detail)+"</div>").join("");
+    html+="<div class='row'>PNL "+esc(dcs.parts)+" part"+(dcs.parts==1?"":"s")+(dcs.complete?"":" (incomplete)")+" · "+esc(dcs.adls)+" ADL"+(dcs.adls==1?"":"s")+" · "+esc(dcs.total)+" names</div>";
+    html+="<div class='row'>"+(c.listed?esc(c.listed)+" listed · ":"")+esc(c.accepted)+" accepted · "+esc(c.boarded)+" boarded"+
+      (c.standby?" · "+esc(c.standby)+" standby":"")+(c.noshow?" · "+esc(c.noshow)+" no-show":"")+(c.offloaded?" · "+esc(c.offloaded)+" offloaded":"")+"</div>";
+    html+="<div class='row'>"+esc(c.bags)+" bags "+kg(c.bag_kilos)+(dcs.infants?" · "+esc(dcs.infants)+" inf":"")+(dcs.children?" · "+esc(dcs.children)+" chd":"")+
+      (dcs.inbound?" · "+esc(dcs.inbound)+" connecting in":"")+(dcs.onward?" · "+esc(dcs.onward)+" onward":"")+"</div>";
+    if(dcs.cabins&&dcs.cabins.length) html+=dcs.cabins.map(k=>"<div class='row'>"+esc(k.compartment)+" · "+esc(k.seats)+" seats · "+esc(k.listed)+" listed · "+esc(k.flying)+" holding seats · rows "+esc(k.rows)+"</div>").join("");
+    if(dcs.ssrs) html+="<div class='row'>SSR "+Object.entries(dcs.ssrs).sort((a,b)=>b[1]-a[1]).map(([k,v])=>esc(k)+" "+esc(v)).join(" · ")+"</div>";
+    if(dcs.alert_list&&dcs.alert_list.length) html+=dcs.alert_list.slice(0,6).map(a=>"<div class='row' style='color:#e0b93c'>⚠ "+esc(a.code)+" "+esc(a.detail)+"</div>").join("");
     const L=dcs.load;
     if(L){
-      h+="<h4>load</h4><div class='row'>"+L.adults+"/"+L.children+"/"+L.infants+" pax "+kg(L.pax_weight)+
-        (L.by_compartment?" ("+Object.entries(L.by_compartment).map(([k,v])=>k+v).join(" "):"")+") · bags "+kg(L.bag_kilos)+" · cargo "+kg(L.cargo)+" · mail "+kg(L.mail)+"</div>"+
+      html+="<h4>load</h4><div class='row'>"+esc(L.adults)+"/"+esc(L.children)+"/"+esc(L.infants)+" pax "+kg(L.pax_weight)+
+        (L.by_compartment?" ("+Object.entries(L.by_compartment).map(([k,v])=>esc(k)+esc(v)).join(" "):"")+") · bags "+kg(L.bag_kilos)+" · cargo "+kg(L.cargo)+" · mail "+kg(L.mail)+"</div>"+
         "<div class='row'>DOW "+kg(L.dow)+" · traffic "+kg(L.traffic_load)+" · ZFW "+kg(L.zfw)+"</div>"+
         "<div class='row'>fuel "+kg(L.takeoff_fuel)+" (trip "+kg(L.trip_fuel)+") · TOW "+kg(L.tow)+" · LAW "+kg(L.law)+"</div>"+
-        (L.holds?"<div class='row'>holds "+Object.entries(L.holds).map(([k,v])=>k+" "+v).join(" · ")+(L.ulds?" · "+L.ulds.filter(u=>u.id).length+" ULDs":"")+"</div>":"");
-      if(dcs.bags){ const b=dcs.bags; h+="<div class='row'>bags at the door: "+b.loaded+" loaded"+((b.unaccompanied||[]).length?" · <span style='color:#e0b93c'>"+b.unaccompanied.length+" unaccompanied, pulled</span>":"")+((b.not_loaded||[]).length?" · "+b.not_loaded.length+" short-shipped, to follow":"")+"</div>"; }
-      if(dcs.substituted) h+="<div class='row' style='color:#e0b93c'>aircraft substituted: "+esc(dcs.substituted)+"</div>";
-      if(dcs.retimed) h+="<div class='row' style='color:#e0b93c'>retimed: "+esc(dcs.retimed)+"</div>";
-      if(dcs.rushed) h+="<div class='row'>bags: "+esc(dcs.rushed)+"</div>";
-      if(dcs.traced) h+="<div class='row'>tracing: "+esc(dcs.traced)+"</div>";
-      if(dcs.slot) h+="<div class='row'>slot: "+esc(dcs.slot)+"</div>";
-      if(dcs.delay) h+="<div class='row'>delay: "+esc(dcs.delay)+"</div>";
-      if(dcs.crew_duty) h+="<div class='row'>crew: "+esc(dcs.crew_duty)+"</div>";
-      if(dcs.apis) h+="<div class='row'>advance passenger information: "+dcs.apis+" travellers sent to the border agency at the door</div>";
-      if(dcs.pnrgov) h+="<div class='row'>PNR push: "+dcs.pnrgov+" records to the state's passenger information unit</div>";
-      if(dcs.loadsheet) h+="<div class='row'><a class='tog' onclick=\"const x=this.parentNode.nextSibling;x.style.display=x.style.display==='none'?'block':'none'\">loadsheet</a></div><pre style='display:none'>"+esc(dcs.loadsheet)+"</pre>";
+        (L.holds?"<div class='row'>holds "+Object.entries(L.holds).map(([k,v])=>esc(k)+" "+esc(v)).join(" · ")+(L.ulds?" · "+esc(L.ulds.filter(u=>u.id).length)+" ULDs":"")+"</div>":"");
+      if(dcs.bags){ const b=dcs.bags; html+="<div class='row'>bags at the door: "+esc(b.loaded)+" loaded"+((b.unaccompanied||[]).length?" · <span style='color:#e0b93c'>"+esc(b.unaccompanied.length)+" unaccompanied, pulled</span>":"")+((b.not_loaded||[]).length?" · "+esc(b.not_loaded.length)+" short-shipped, to follow":"")+"</div>"; }
+      if(dcs.substituted) html+="<div class='row' style='color:#e0b93c'>aircraft substituted: "+esc(dcs.substituted)+"</div>";
+      if(dcs.retimed) html+="<div class='row' style='color:#e0b93c'>retimed: "+esc(dcs.retimed)+"</div>";
+      if(dcs.rushed) html+="<div class='row'>bags: "+esc(dcs.rushed)+"</div>";
+      if(dcs.traced) html+="<div class='row'>tracing: "+esc(dcs.traced)+"</div>";
+      if(dcs.slot) html+="<div class='row'>slot: "+esc(dcs.slot)+"</div>";
+      if(dcs.delay) html+="<div class='row'>delay: "+esc(dcs.delay)+"</div>";
+      if(dcs.crew_duty) html+="<div class='row'>crew: "+esc(dcs.crew_duty)+"</div>";
+      if(dcs.apis) html+="<div class='row'>advance passenger information: "+esc(dcs.apis)+" travellers sent to the border agency at the door</div>";
+      if(dcs.pnrgov) html+="<div class='row'>PNR push: "+esc(dcs.pnrgov)+" records to the state's passenger information unit</div>";
+      if(dcs.loadsheet) html+="<div class='row'><a class='tog' data-do='toggle'>loadsheet</a></div><pre style='display:none'>"+esc(dcs.loadsheet)+"</pre>";
     }
     const o=dcs.ops;
     if(o&&(o.callsign||o.flight_plan||o.ats)){
-      h+="<h4>operations</h4><div class='row'>"+esc(o.callsign||"")+(o.icao_type?" · "+esc(o.icao_type):"")+(o.aftn?" · "+esc(o.aftn):"")+"</div>"+
-        "<div class='row'>flight plan "+(o.flight_plan?"filed":"not filed")+(o.ats?" · from ATS: "+Object.entries(o.ats).map(([k,v])=>k+(v>1?" ×"+v:"")).join(", "):" · nothing from ATS yet")+"</div>";
+      html+="<h4>operations</h4><div class='row'>"+esc(o.callsign||"")+(o.icao_type?" · "+esc(o.icao_type):"")+(o.aftn?" · "+esc(o.aftn):"")+"</div>"+
+        "<div class='row'>flight plan "+(o.flight_plan?"filed":"not filed")+(o.ats?" · from ATS: "+Object.entries(o.ats).map(([k,v])=>esc(k)+(v>1?" ×"+esc(v):"")).join(", "):" · nothing from ATS yet")+"</div>";
     }
     if(dcs.passengers&&dcs.passengers.length){
-      h+="<h4>manifest · "+dcs.total+" names</h4>";
-      h+=dcs.passengers.slice(0,40).map(x=>"<div class='pax'><i>"+esc(x.name).padEnd(22).slice(0,22)+"</i> "+esc(x.class)+" "+esc((x.seat||"—").padEnd(4))+" "+
-        esc(x.status.padEnd(9))+(x.sequence?" #"+String(x.sequence).padStart(3):"     ")+(x.bags?" "+x.bags+"bag"+(x.bags>1?"s":""):"")+
-        (x.coupon?" <span title='the status of the coupon for this flight: O open, C checked in, L lifted (through the gate), F flown, A under another carrier&#39;s airport control, E exchanged, R refunded'>cpn "+esc(x.coupon)+"</span>":"")+(x.category?" "+x.category:"")+(x.ssrs?" "+esc(x.ssrs):"")+(x.inbound?" ex "+esc(x.inbound):"")+(x.onward?" → "+esc(x.onward):"")+(x.reason?" ("+esc(x.reason)+")":"")+"</div>").join("");
-      if(dcs.total>40) h+="<div class='sub'>… and "+(dcs.total-40)+" more on the <a href='/node/"+cc+"/' target='_blank' style='color:#5fd38d'>departures board</a></div>";
+      html+="<h4>manifest · "+esc(dcs.total)+" names</h4>";
+      html+=dcs.passengers.slice(0,40).map(x=>"<div class='pax'><i>"+esc(x.name).padEnd(22).slice(0,22)+"</i> "+esc(x.class)+" "+esc((x.seat||"—").padEnd(4))+" "+
+        esc(x.status.padEnd(9))+(x.sequence?" #"+esc(String(x.sequence).padStart(3)):"     ")+(x.bags?" "+esc(x.bags)+"bag"+(x.bags>1?"s":""):"")+
+        (x.coupon?" <span title='the status of the coupon for this flight: O open, C checked in, L lifted (through the gate), F flown, A under another carrier&#39;s airport control, E exchanged, R refunded'>cpn "+esc(x.coupon)+"</span>":"")+(x.category?" "+esc(x.category):"")+(x.ssrs?" "+esc(x.ssrs):"")+(x.inbound?" ex "+esc(x.inbound):"")+(x.onward?" → "+esc(x.onward):"")+(x.reason?" ("+esc(x.reason)+")":"")+"</div>").join("");
+      if(dcs.total>40) html+="<div class='sub'>… and "+(dcs.total-40)+" more on the <a href='/node/"+esc(cc)+"/' target='_blank' style='color:#5fd38d'>departures board</a></div>";
     }
   } else {
-    h+="<div class='sub' style='margin-top:6px'>"+(fl?"not under departure control here":"not a scheduled flight in this world")+"</div>";
+    html+="<div class='sub' style='margin-top:6px'>"+(fl?"not under departure control here":"not a scheduled flight in this world")+"</div>";
   }
   // -- the bookings behind the names
-  h+="<h4>bookings</h4>";
+  html+="<h4>bookings</h4>";
   const fated=recs.filter(r=>r.queue);
   if(fated.length){
     const rebooked=fated.filter(r=>!r.waiting&&/rebooked/.test(r.queue)).length, waiting=fated.filter(r=>r.waiting).length, other=fated.length-rebooked-waiting;
     const wasCancelled=!!(fl&&fl.actual&&fl.actual.cancelled)||!!(dcs&&dcs.cancelled);
-    h+="<div class='row' style='color:#e0b93c'>"+(wasCancelled?"after the cancellation: ":"worked from a queue: ")+rebooked+" rebooked"+(waiting?" · "+waiting+" still on the queue for a person":"")+(other?" · "+other+" worked otherwise":"")+"</div>";
+    html+="<div class='row' style='color:#e0b93c'>"+(wasCancelled?"after the cancellation: ":"worked from a queue: ")+esc(rebooked)+" rebooked"+(waiting?" · "+esc(waiting)+" still on the queue for a person":"")+(other?" · "+other+" worked otherwise":"")+"</div>";
   }
-  h+=recs.length? "<div class='sub' style='margin:0 0 2px'>"+recs.length+" records</div>"+recs.slice(0,14).map(r=>
-    "<div class='sub' style='margin:1px 0'><a href='/node/"+r.gds+"/' target='_blank' style='color:#5fd38d'>"+r.locator+
-    "</a> "+esc(r.surname)+(r.party>1?" ×"+r.party:"")+" · "+r.status+" · "+r.gds+(r.fare?" · "+esc(r.fare):"")+
+  html+=recs.length? "<div class='sub' style='margin:0 0 2px'>"+esc(recs.length)+" records</div>"+recs.slice(0,14).map(r=>
+    "<div class='sub' style='margin:1px 0'><a href='/node/"+esc(r.gds)+"/' target='_blank' style='color:#5fd38d'>"+esc(r.locator)+
+    "</a> "+esc(r.surname)+(r.party>1?" ×"+esc(r.party):"")+" · "+esc(r.status)+" · "+esc(r.gds)+(r.fare?" · "+esc(r.fare):"")+
     (r.queue?"<div style='margin-left:12px;color:"+(r.waiting?"#e08a8a":"#e0b93c")+"'>"+(r.waiting?"waiting: ":"")+esc(r.queue)+"</div>":"")+"</div>").join("")
     : "<div class='sub'>no bookings held on this flight</div>";
-  panel.innerHTML=h;
+  panel.innerHTML=html;
 }
 function pick(x,y){
   if(!world) return;
@@ -473,10 +472,10 @@ function pick(x,y){
   }
   if(!best){ panel.style.display="none"; return; }
   const isClosed=closed.has(best.iata);
-  panel.innerHTML="<b>"+best.iata+"</b><div class='sub'>"+best.n+" daily flight movements"+
+  panel.innerHTML="<b>"+esc(best.iata)+"</b><div class='sub'>"+esc(best.n)+" daily flight movements"+
     (isClosed?" · <span style='color:#e05a5a'>CLOSED</span>":"")+"</div>"+
-    "<button class='"+(isClosed?"":"close")+"' onclick=\"chaos('"+(isClosed?"reopen":"close")+"','"+best.iata+"')\">"+
-    (isClosed?"REOPEN "+best.iata:"CLOSE "+best.iata)+"</button>";
+    "<button class='"+(isClosed?"":"close")+"' data-do='chaos' data-action='"+(isClosed?"reopen":"close")+"' data-airport='"+esc(best.iata)+"'>"+
+    (isClosed?"REOPEN "+esc(best.iata):"CLOSE "+esc(best.iata))+"</button>";
   panel.style.display="block";
 }
 function pickNode(x,y){
@@ -492,11 +491,18 @@ function pickNode(x,y){
   const name=best==="1X"?"the switch":HUBS.has(best)?best+" · gds":best;
   const rate=(rates.get(best)||0).toFixed(1);
   const consoleHref=best==="1X"?"/switch/":"/node/"+best+"/";
-  panel.innerHTML="<b>"+name+"</b><div class='sub'>"+rate+" msg/s on this link</div>"+
-    "<a href='"+consoleHref+"' target='_blank' style='color:#5fd38d;pointer-events:auto'>open console →</a> · "+
+  panel.innerHTML="<b>"+esc(name)+"</b><div class='sub'>"+esc(rate)+" msg/s on this link</div>"+
+    "<a href='"+weblink(consoleHref)+"' target='_blank' style='color:#5fd38d;pointer-events:auto'>open console →</a> · "+
     "<a href='/fleet' target='_blank' style='color:#3d4c5c;pointer-events:auto'>fleet</a>";
   panel.style.display="block";
 }
+/* The legend's cross, the loadsheet's switch and the button of an airport
+   have what they do in data attributes, and 1 listener calls it: the page
+   has no script in its markup. */
+document.addEventListener("click",e=>{ const t=e.target.closest("[data-do]"); if(!t) return; const d=t.dataset;
+  if(d.do==="hidelegend") hideLegend();
+  if(d.do==="toggle"){ const x=t.parentNode.nextSibling; x.style.display=x.style.display==="none"?"block":"none"; }
+  if(d.do==="chaos") window.chaos(d.action,d.airport); });
 window.chaos=(action,iata)=>{
   fetch("/eye/chaos",{method:"POST",headers:{"content-type":"application/json"},
     body:JSON.stringify({action,airport:iata})}).then(()=>{ panel.style.display="none"; });
@@ -589,8 +595,8 @@ function draw(){
   for(let i=pulses.length-1;i>=0;i--){
     const q=pulses[i], f=(t-q.t)/900;
     if(f>=1){ pulses.splice(i,1); continue; }
-    const h=hubPos(q.peer); if(!h) continue;
-    const from=q.dir==="in"?h:anchor, to=q.dir==="in"?anchor:h;
+    const hp=hubPos(q.peer); if(!hp) continue;
+    const from=q.dir==="in"?hp:anchor, to=q.dir==="in"?anchor:hp;
     const lat=from[0]+(to[0]-from[0])*f, lon=from[1]+(to[1]-from[1])*f;
     const p=proj(lat,lon); if(!p[2]) continue;
     cx.fillStyle=q.kind==="MVT"?"rgba(224,185,60,.8)":

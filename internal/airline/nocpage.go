@@ -121,7 +121,7 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 </div></section>
 </main>
 <div id="tip"></div>
-<script>
+<script>` + ui.SafeJS + `
 const CODE = "{{CODE}}";
 const $ = id => document.getElementById(id);
 const money = c => { const d = c/100, s = d < 0 ? "-" : "", a = Math.abs(d); return a >= 1e6 ? s+"$"+(a/1e6).toFixed(2)+"M" : a >= 1e4 ? s+"$"+Math.round(a/1e3)+"k" : s+"$"+Math.round(a); };
@@ -133,7 +133,7 @@ const tip = $("tip");
 function showTip(e, head, line) { tip.replaceChildren(); const b = document.createElement("b"); b.textContent = head; const s = document.createElement("span"); s.textContent = line; tip.append(b, s); tip.style.display = "block"; const r = e.target.getBoundingClientRect ? e.target.getBoundingClientRect() : {left:e.clientX, top:e.clientY}; tip.style.left = (e.clientX || r.left) + 12 + "px"; tip.style.top = (e.clientY || r.top) + 12 + "px"; }
 function hideTip() { tip.style.display = "none"; }
 const NS = "http://www.w3.org/2000/svg";
-function el(name, attrs, parent) { const e = document.createElementNS(NS, name); for (const k in attrs) e.setAttribute(k, attrs[k]); if (parent) parent.appendChild(e); return e; }
+function el(name, attrs, parent) { const e = setattrs(document.createElementNS(NS, name), attrs); if (parent) parent.appendChild(e); return e; }
 function niceStep(range, n) { const raw = range / n, p = Math.pow(10, Math.floor(Math.log10(raw || 1))), m = raw / p; return (m < 1.5 ? 1 : m < 3.5 ? 2 : m < 7.5 ? 5 : 10) * p; }
 // A column with a 4px rounded top, square at the baseline.
 function column(g, x, y, w, h) { const r = Math.min(4, w/2, h); return el("path", {d: "M"+x+","+(y+h)+"V"+(y+r)+"Q"+x+","+y+" "+(x+r)+","+y+"H"+(x+w-r)+"Q"+(x+w)+","+y+" "+(x+w)+","+(y+r)+"V"+(y+h)+"Z", class:"bar", tabindex:"0"}, g); }

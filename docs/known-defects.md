@@ -164,6 +164,101 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   of fares by class. A class that is sold as a round trip was not in it,
   so a booking in the class had the value 0. Found on 30 December 2026.
   The list has the fare of 1 direction for such a class now.
+- **A world that joined ran its own page at this world's address.**
+  `POST /federation/world` needs no key. A world that joins names the
+  address of its server, and this world passes the requests of a seat
+  for that world's carrier on to it: `/carrier/XX/state`, `inbox`,
+  `open`, `tape`, `events`, `recording.json` and each change. This world
+  sent the answer on with the type that the other world gave it. An
+  answer that was a page with a script ran in the browser of each person
+  who followed a link to the route, with the storage of this world's
+  site. The script could read each seat token and the operator's key.
+  The world also followed a redirect of the other world's answer, so the
+  other world could send the request to an address of this world's own
+  network and get the body. A request for a tape went to the other world
+  with each header of the browser's request. Found on 30 December 2026
+  by a review of the fix below, which had made it no better. An answer
+  of a joined world now goes out under this world's own headers. JSON,
+  lines of JSON, a file of data and plain text go on, each as the type
+  that this world names, and a tape as a stream. Each other type gets
+  502. No header of the other world's answer goes on, and no redirect is
+  followed. The other world gets the seat's token of its own carrier
+  with a change, and no other header. The world connects to no private
+  address for a joined world, and it checks the address when it
+  connects. A machine of this deployment is not a joined world: it
+  registers with the link secret, and its pages go on with their own
+  policy.
+- **The public replay page ran a script from a recording of another
+  site.** `docs/replay/index.html` took the address of a recording from
+  `?src=` and gave it to the browser as it was. The page wrote the
+  figures of the scorecard into its markup with no escape, and its
+  escape function did not escape the apostrophe. A person who sent a
+  link to the page, with a recording on a site of their own, had a
+  script in the page of each reader. The script could read the browser
+  storage of the site that serves the page. Found on 30 December 2026.
+  `?src=` now takes a path of the page's own site and no other address.
+  Each value goes into the page through the shared escape function. The
+  page has a policy that runs its 1 script by the hash of the script.
+- **The pages of a world wrote values of the data into their markup with
+  no escape.** The lobby wrote the code of a carrier. The page of an
+  airline wrote the fields of a flight and of a decision. The revenue
+  desk wrote markets, classes and cabins. The page of the sky wrote the
+  flight and the registration of an aircraft, the service request codes
+  of a departure and the code of a closed airport, and its escape
+  function escaped no quote. The page of the systems wrote the code and
+  the name of a system and the names of its queues. The page of the
+  traffic wrote the names of the queues. The replay pages wrote the
+  figures of a scorecard. A holder's name, a note and a reason were
+  escaped already. On 30 December 2026 most of these values came from
+  the world file and from the world's own counts. The lobby's did not.
+  A world that joined gives the rows of its own lobby, and this world
+  showed each row with the code that the row had. A code that was markup
+  with a script ran in the lobby of each visitor, with no click. A
+  booking takes any text as a service request code, which the page of
+  the sky shows for a departure. A script in a page of the world reads
+  the seat tokens and the operator's key, which the browser keeps for
+  the world's site. A row of a joined world's lobby is now kept only for
+  a carrier that the world named when it joined, and its texts have a
+  length and no control character. Each value now goes into a page
+  through 1 escape function, `esc` of `ui.SafeJS`, which each page has.
+  A test of each package with a page reads the page's script and fails
+  where the page writes HTML from a value that is not escaped
+  ([run-a-carrier.md](run-a-carrier.md#access-control)).
+- **The pages had script in attributes of their markup, with codes of
+  the data inside it.** The lobby, the page of an airline, the page of
+  the sky and the page of the systems built `onclick` attributes with
+  the code of a carrier, a flight or an airport between quotes. A code
+  with a quote in it was script. Found on 30 December 2026. Each such
+  element now has its values in data attributes, and 1 listener of the
+  page does the work. No page has script in an attribute.
+- **The policy of a page let a script from data run.** The pages of the
+  airlines had a Content-Security-Policy that allowed each script in the
+  page and each script in an attribute. The front door, the runs, the
+  sky, the systems, the traffic and the consoles had no policy. Found on
+  30 December 2026. Each page now has a policy with a nonce that is new
+  for each answer. The browser runs the script elements that have the
+  nonce, and no other script. Each answer that is not a page has a
+  policy that runs nothing and gives the document no origin,
+  `X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
+  That is true of an answer that this world makes, and of an answer
+  that it passes on from a joined world. A page that a region makes and
+  the core passes on has the region's policy for a page.
+- **A world joined with any text as the designator of a carrier.** `POST
+  /federation/world` needs no key. A hello with a carrier whose
+  designator was markup was taken, and the name was in this world's
+  routes and its list of worlds. Found on 30 December 2026. The
+  designator of a carrier and of a distribution system is now 2 or 3
+  capital letters and digits, and a hello with another is refused.
+- **The name of a holder had no limit.** A seat was taken with a name of
+  any length and with control characters. The name of a model, the
+  holder of a role and the name of a run were cut at 80 bytes, which
+  can cut a character in 2. Found on 30 December 2026. A name is now 80
+  characters at the most. A note is 2,000 and the reason of a lever is
+  200. A tab or a line end becomes 1 space, and each other control
+  character is taken out, with the characters that change the direction
+  of text. This is a second wall. The pages are safe with any text in
+  the data.
+
 - **No fare followed the price of fuel.** The fares are of April 2025
   to March 2026, and the price of fuel is that of the world's day. A
   world of seed 1 that starts on 26 January 2027 pays $3.47 a gallon

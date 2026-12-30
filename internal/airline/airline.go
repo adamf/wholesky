@@ -382,7 +382,9 @@ func seatKind(kind string) string {
 // or a model, and which model.
 func (r *Registry) TakeAs(carrier, holder, kind, model string) (Seat, string, error) {
 	carrier = strings.ToUpper(strings.TrimSpace(carrier))
-	holder = strings.TrimSpace(holder)
+	// A holder's name and a model's name have 80 characters at the most
+	// and no control character (freetext.go).
+	holder, model = FreeText(holder, MaxHolderChars), FreeText(model, MaxHolderChars)
 	if carrier == "" || holder == "" {
 		return Seat{}, "", fmt.Errorf("airline: a seat needs a carrier and a holder")
 	}
@@ -394,9 +396,6 @@ func (r *Registry) TakeAs(carrier, holder, kind, model string) (Seat, string, er
 	kind = seatKind(kind)
 	if kind != Model {
 		model = ""
-	}
-	if len(model) > 80 {
-		model = model[:80]
 	}
 	s := &Seat{Carrier: carrier, Holder: holder, Since: r.Now(), Manual: map[string]bool{}, Kind: kind, Model: strings.TrimSpace(model), token: newToken()}
 	r.seats[carrier] = s

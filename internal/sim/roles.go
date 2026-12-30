@@ -637,6 +637,10 @@ func (c *Core) federatedQueues() map[string]int {
 }
 
 // proxyPass forwards one request to a peer machine, path and query intact.
+// It is for a machine of this deployment only: a region or a distribution
+// system that registered with the link secret. The answer's type and a
+// page's policy are passed on, and the request's headers go to the peer.
+// A request to a joined world goes through proxyWorld.
 func proxyPass(w http.ResponseWriter, r *http.Request, base string) bool {
 	url := base + r.URL.Path
 	if r.URL.RawQuery != "" {
@@ -679,6 +683,15 @@ func proxyPass(w http.ResponseWriter, r *http.Request, base string) bool {
 	defer resp.Body.Close()
 	if ct := resp.Header.Get("Content-Type"); ct != "" {
 		w.Header().Set("Content-Type", ct)
+	}
+	// A page has the nonce of its own answer in its policy and on its
+	// script elements. The policy goes with the page, or the browser runs
+	// none of the page's scripts. The peer is a machine of this
+	// deployment: the policy of a stranger's answer is never passed on.
+	for _, h := range []string{"Content-Security-Policy", "X-Content-Type-Options", "Referrer-Policy"} {
+		if v := resp.Header.Get(h); v != "" {
+			w.Header().Set(h, v)
+		}
 	}
 	w.WriteHeader(resp.StatusCode)
 	io.Copy(w, io.LimitReader(resp.Body, 16<<20)) //nolint:errcheck

@@ -28,10 +28,10 @@ const HeldJS = `
     if(!w.hold && w.pace_asked){ el.replaceChildren(); var a=document.createElement("b"); a.textContent="The pace is "+w.warp+" times real time, of the "+w.pace_asked+" asked";
       el.append(a, document.createTextNode(". At a faster pace the airlines' own messages were late, and a flight whose messages are late leaves its bags behind. The world takes the pace back as the messages come on time.")); el.style.display="block"; return; }
     if(!w.hold){ el.style.display="none"; return; }
-    var h=w.hold, n=Number(h.passengers||0).toLocaleString();
+    var hold=w.hold, n=Number(hold.passengers||0).toLocaleString();
     el.replaceChildren(); var b=document.createElement("b"); b.textContent="The clock is held at "+hm(w.pos)+"z";
-    if(h.links){ el.append(b, document.createTextNode(" while the world is "+h.why+". It goes on at "+h.resume+" times real time when they are home.")); el.style.display="block"; return; }
-    el.append(b, document.createTextNode(" while the world is "+h.why+": "+h.done+" of "+h.carriers+" airlines, "+n+" passengers. "+(h.resume>0?"It goes on at "+h.resume+" times real time when they are written.":"It stays stopped when they are written, until a pace is set.")));
+    if(hold.links){ el.append(b, document.createTextNode(" while the world is "+hold.why+". It goes on at "+hold.resume+" times real time when they are home.")); el.style.display="block"; return; }
+    el.append(b, document.createTextNode(" while the world is "+hold.why+": "+hold.done+" of "+hold.carriers+" airlines, "+n+" passengers. "+(hold.resume>0?"It goes on at "+hold.resume+" times real time when they are written.":"It stays stopped when they are written, until a pace is set.")));
     el.style.display="block"; }).catch(function(){}); }
   tick(); setInterval(tick, 5000); })();
 `
@@ -126,7 +126,7 @@ const HomeHTML = `<!doctype html><meta charset="utf-8"><title>wholesky</title>
 </main>
 <script>` + HeldJS + `
 var $=function(s){ return document.querySelector(s); };
-function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,function(c){ return {"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c]; }); }
+` + SafeJS + `
 function hm(m){ m=Math.floor(m); return String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(m%60).padStart(2,"0")+"z"; }
 var O=location.origin;
 $("#c-person").textContent=O+"/ops/";
@@ -136,7 +136,7 @@ $("#c-byo").textContent="curl -s -X POST -H \"X-Seat-Token: $TOKEN\" "+O+"/carri
 $("#c-world").textContent="skyd -world other.json -world-code 1Z -world-city MIA -peer-world "+O;
 $("#c-api").textContent="curl -s "+O+"/carrier/UA/state | jq .score\ncurl -s -X POST "+O+"/carrier/UA/take -d '{\"holder\":\"me\"}'";
 var PAGES={{PAGES}}, DESKS={{DESKS}};
-$("#pages").innerHTML=PAGES.map(function(p){ return "<li><a href='"+p.Href+"'>"+esc(p.Label)+"</a><span>"+esc(p.About)+"</span></li>"; }).join("");
+$("#pages").innerHTML=PAGES.map(function(p){ return "<li><a href='"+weblink(p.Href)+"'>"+esc(p.Label)+"</a><span>"+esc(p.About)+"</span></li>"; }).join("");
 function tile(v,l){ return "<div><b>"+esc(v)+"</b><span>"+esc(l)+"</span></div>"; }
 function world(){ fetch("/world.json").then(function(r){ return r.json(); }).then(function(w){
   var seats=w.seats||[], models=seats.filter(function(s){ return s.kind==="model"; }).length;
@@ -144,14 +144,14 @@ function world(){ fetch("/world.json").then(function(r){ return r.json(); }).the
     tile(Number(w.carriers).toLocaleString(),"airlines here")+tile(Number(w.flights).toLocaleString(),"flights a day")+tile(Number(w.airports).toLocaleString(),"airports")+
     tile(seats.length?seats.length+" held":"none held",seats.length?(seats.length-models)+" by people, "+models+" by models":"every airline is on autopilot")+(w.run?tile(w.run.name,"run in progress, day "+w.run.day+(w.run.days?" of "+w.run.days:"")):"");
   var first=(w.codes||[])[0]||"UA";
-  $("#desks").innerHTML=DESKS.map(function(d){ return "<li><a href='"+d.Path.replace("%s",first)+"'>"+esc(d.Label)+"</a><span>"+esc(d.About)+"</span></li>"; }).join("")+"<li><span class='muted'>The links open "+esc(first)+". Each airline has the same pages.</span></li>";
+  $("#desks").innerHTML=DESKS.map(function(d){ return "<li><a href='"+weblink(d.Path.replace("%s",first))+"'>"+esc(d.Label)+"</a><span>"+esc(d.About)+"</span></li>"; }).join("")+"<li><span class='muted'>The links open "+esc(first)+". Each airline has the same pages.</span></li>";
   ["c-model","c-byo","c-api"].forEach(function(id){ var el=$("#"+id); el.textContent=el.textContent.replace(/\bUA\b/g, first).replace(/ua\.yaml/g, first.toLowerCase()+".yaml").replace("at United","at "+first); });
 }).catch(function(){}); }
 function lobby(){ fetch("/carriers.json").then(function(r){ return r.json(); }).then(function(d){
   var pick=$("#pick"); if(pick.options.length<=1){ d.carriers.slice().sort(function(a,b){ return b.flights-a.flights; }).slice(0,400).forEach(function(c){ var o=document.createElement("option"); o.value=c.code; o.textContent=c.code+"  "+(c.name||"")+"  ·  "+c.flights+" flights"+(c.seat?"  ·  held by "+c.seat.holder:""); pick.appendChild(o); }); }
   var acts={}; (d.actions||[]).forEach(function(a){ (acts[a.department]=acts[a.department]||[]).push(a); });
-  $("#depts").innerHTML=(d.departments||[]).map(function(x){ var l=(acts[x.key]||[]).map(function(a){ return "<span class='k' title='"+esc(a.About)+"'>"+esc(a.label)+"</span>"; }).join(", ");
-    return "<tr><td><b>"+esc(x.name)+"</b></td><td>"+esc(x.autopilot)+"</td><td>"+(x.decision?esc(x.decision):"<span class='muted'>Nothing. It has levers only.</span>")+"</td><td>"+(l||"<span class='muted'>none</span>")+"</td></tr>"; }).join("");
+  $("#depts").innerHTML=(d.departments||[]).map(function(x){ var levers=(acts[x.key]||[]).map(function(a){ return "<span class='k' title='"+esc(a.About)+"'>"+esc(a.label)+"</span>"; }).join(", ");
+    return "<tr><td><b>"+esc(x.name)+"</b></td><td>"+esc(x.autopilot)+"</td><td>"+(x.decision?esc(x.decision):"<span class='muted'>Nothing. It has levers only.</span>")+"</td><td>"+(levers||"<span class='muted'>none</span>")+"</td></tr>"; }).join("");
 }).catch(function(){}); }
 $("#pick").onchange=function(){ if(this.value) location.href="/ops/"+this.value; };
 world(); lobby(); setInterval(world, 10000);

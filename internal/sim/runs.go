@@ -250,12 +250,11 @@ type runDesk struct {
 const maxPastRuns = 60
 
 func checkSetup(setup *RunSetup) error {
-	setup.Name = strings.TrimSpace(setup.Name)
+	// The name of a run has 80 characters at the most and no control
+	// character.
+	setup.Name = airline.FreeText(setup.Name, airline.MaxHolderChars)
 	if setup.Name == "" {
 		setup.Name = "run"
-	}
-	if len(setup.Name) > 80 {
-		setup.Name = setup.Name[:80]
 	}
 	if setup.Days < 0 || setup.Days > 3660 {
 		return fmt.Errorf("a run is of 1 to 3,660 days, or 0 to run until it is stopped")
@@ -580,9 +579,7 @@ func (s *Sim) PastRuns() []*PlayRun {
 // key.
 func (s *Sim) runsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /runs", func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "text/html; charset=utf-8")
-		w.Header().Set("X-Content-Type-Options", "nosniff")
-		w.Write([]byte(strings.ReplaceAll(ui.RunsHTML, "{{NAV}}", ui.Nav("runs")))) //nolint:errcheck
+		ui.WritePage(w, strings.ReplaceAll(ui.RunsHTML, "{{NAV}}", ui.Nav("runs")))
 	})
 	mux.HandleFunc("GET /runs.json", func(w http.ResponseWriter, r *http.Request) {
 		now := s.RunNow()

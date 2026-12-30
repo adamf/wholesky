@@ -7,8 +7,7 @@ import (
 )
 
 func (c *Collector) page(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write([]byte(pageHTML)) //nolint:errcheck
+	ui.WritePage(w, pageHTML)
 }
 
 // The cluster board: every Jetway system in the world as a live row, and any
@@ -90,7 +89,7 @@ var pageHTML = `<!doctype html>
   </div>
   <div id="drawer"><div class="inner" id="dinner"></div></div>
 </div>
-<div id="raw"><span class="x" onclick="raw.style.display='none'">✕ close</span><pre id="rawpre"></pre></div>
+<div id="raw"><span class="x" id="rawx">✕ close</span><pre id="rawpre"></pre></div>
 <script>
 "use strict";
 let nodes=[], prevTotal=0, prevAt=Date.now(), sel=null, msgTimer=null;
@@ -114,24 +113,24 @@ async function poll(){
 function render(){
   const infra=nodes.filter(n=>n.kind!=="carrier");
   document.getElementById("cards").innerHTML=infra.map(n=>
-    "<div class='card' onclick=\"openNode('"+n.code+"')\"><b>"+n.code+"</b> · "+n.name+
+    "<div class='card' data-node='"+esc(n.code)+"'><b>"+esc(n.code)+"</b> · "+esc(n.name)+
     (n.kind==="switch"?" <a href='/' target='_blank' style='color:#5fd38d'>console →</a>"
-                      :" <a href='/node/"+n.code+"/' target='_blank' style='color:#5fd38d'>console →</a>")+
-    "<div class='k'>in <span class='n'>"+n.in+"</span> · out <span class='n'>"+n.out+
+                      :" <a href='/node/"+esc(n.code)+"/' target='_blank' style='color:#5fd38d'>console →</a>")+
+    "<div class='k'>in <span class='n'>"+esc(n.in)+"</span> · out <span class='n'>"+esc(n.out)+
     "</span> · last "+fmtAgo(n.last_at)+"</div></div>").join("");
   const f=q.value.trim().toUpperCase();
   const carriers=nodes.filter(n=>n.kind==="carrier")
     .filter(n=>!f||n.code.includes(f)||n.name.toUpperCase().includes(f)||(n.hub||"").includes(f));
   rowsEl.innerHTML=carriers.map(n=>
-    "<tr class='row' onclick=\"openNode('"+n.code+"')\">"+
+    "<tr class='row' data-node='"+esc(n.code)+"'>"+
     "<td><span class='dot"+(n.link?"":" down")+"'></span></td>"+
-    "<td style='color:#e8eef4'>"+n.code+"</td><td>"+esc(n.name)+"</td>"+
-    "<td><span class='fmt "+n.format+"'>"+n.format+"</span>"+(n.transport==="matip"?" <span class='fmt matip'>matip</span>":"")+"</td>"+
-    "<td>"+(n.hub||"")+"</td><td class='r'>"+(n.flights||"")+"</td>"+
-    "<td class='r'>"+n.in+"</td><td class='r'>"+n.out+"</td>"+
+    "<td style='color:#e8eef4'>"+esc(n.code)+"</td><td>"+esc(n.name)+"</td>"+
+    "<td><span class='fmt "+esc(n.format)+"'>"+esc(n.format)+"</span>"+(n.transport==="matip"?" <span class='fmt matip'>matip</span>":"")+"</td>"+
+    "<td>"+esc(n.hub||"")+"</td><td class='r'>"+esc(n.flights||"")+"</td>"+
+    "<td class='r'>"+esc(n.in)+"</td><td class='r'>"+esc(n.out)+"</td>"+
     "<td>"+fmtAgo(n.last_at)+"</td><td style='color:#5b6b7d'>"+esc(n.last_kind||"")+"</td></tr>").join("");
 }
-const esc=s=>(s||"").replace(/[<>&]/g,c=>({"<":"&lt;",">":"&gt;","&":"&amp;"}[c]));
+` + ui.SafeJS + `
 
 async function openNode(code){
   sel=code;
@@ -145,22 +144,22 @@ async function refreshDrawer(){
   const [msgs,detail]=await Promise.all([
     fetch("/fleet/node/"+sel+"/messages.json").then(r=>r.json()),
     fetch("/fleet/node/"+sel+"/detail.json").then(r=>r.json())]);
-  const queues=Object.entries(detail.queues||{}).map(([k,v])=>k+" <span style='color:#5fd38d'>"+v+"</span>").join(" · ")||"—";
+  const queues=Object.entries(detail.queues||{}).map(([k,v])=>esc(k)+" <span style='color:#5fd38d'>"+esc(v)+"</span>").join(" · ")||"—";
   document.getElementById("dinner").innerHTML=
-    "<div style='display:flex;justify-content:space-between'><h2>"+n.code+
-    " <a href='/node/"+n.code+"/' target='_blank' style='font-size:12px;color:#5fd38d'>open console →</a></h2>"+
-    "<a onclick=\"closeDrawer()\" style='cursor:pointer'>✕</a></div>"+
-    "<div class='sub'>"+esc(n.name)+(n.hub?" · hub "+n.hub:"")+(n.format?" · "+n.format:"")+(n.transport==="matip"?" · matip":"")+
+    "<div style='display:flex;justify-content:space-between'><h2>"+esc(n.code)+
+    " <a href='/node/"+esc(n.code)+"/' target='_blank' style='font-size:12px;color:#5fd38d'>open console →</a></h2>"+
+    "<a data-do='close' style='cursor:pointer'>✕</a></div>"+
+    "<div class='sub'>"+esc(n.name)+(n.hub?" · hub "+esc(n.hub):"")+(n.format?" · "+esc(n.format):"")+(n.transport==="matip"?" · matip":"")+
     (n.kind==="carrier"?(n.link
-      ?" · <a onclick=\"linkCtl('"+n.code+"','sever')\" style='color:#e05a5a;cursor:pointer'>✂ sever link</a>"
-      :" · <a onclick=\"linkCtl('"+n.code+"','restore')\" style='color:#5fd38d;cursor:pointer'>⟳ restore link</a>"):"")+
+      ?" · <a data-link='sever' data-code='"+esc(n.code)+"' style='color:#e05a5a;cursor:pointer'>✂ sever link</a>"
+      :" · <a data-link='restore' data-code='"+esc(n.code)+"' style='color:#5fd38d;cursor:pointer'>⟳ restore link</a>"):"")+
     "</div>"+
-    "<div class='sub'>records <span style='color:#5fd38d'>"+detail.records+"</span> · queues: "+queues+"</div>"+
+    "<div class='sub'>records <span style='color:#5fd38d'>"+esc(detail.records)+"</span> · queues: "+queues+"</div>"+
     "<table><thead><tr><th>at</th><th>dir</th><th>peer</th><th>kind</th><th class='r'>bytes</th><th>status</th></tr></thead><tbody>"+
-    msgs.map(m=>"<tr class='row' onclick=\"openRaw('"+sel+"','"+m.id+"')\">"+
-      "<td>"+m.at+"</td><td>"+(m.dir==="in"?"◀":"▶")+"</td><td>"+esc(m.peer)+"</td>"+
-      "<td>"+esc(m.kind||"—")+"</td><td class='r'>"+m.size+"</td>"+
-      "<td style='color:"+(m.status==="undeliverable"?"#e05a5a":"#5b6b7d")+"'>"+m.status+"</td></tr>").join("")+
+    msgs.map(m=>"<tr class='row' data-raw='"+esc(m.id)+"'>"+
+      "<td>"+esc(m.at)+"</td><td>"+(m.dir==="in"?"◀":"▶")+"</td><td>"+esc(m.peer)+"</td>"+
+      "<td>"+esc(m.kind||"—")+"</td><td class='r'>"+esc(m.size)+"</td>"+
+      "<td style='color:"+(m.status==="undeliverable"?"#e05a5a":"#5b6b7d")+"'>"+esc(m.status)+"</td></tr>").join("")+
     "</tbody></table>";
 }
 function closeDrawer(){ sel=null; clearInterval(msgTimer);
@@ -184,6 +183,11 @@ async function openRaw(code,id){
   document.getElementById("rawpre").textContent=t;
   document.getElementById("raw").style.display="block";
 }
+/* A card, a row and a link have what they do in data attributes, and 1
+   listener calls it: the page has no script in its markup. */
+document.getElementById("rawx").onclick=()=>{ document.getElementById("raw").style.display="none"; };
+document.addEventListener("click",e=>{ const t=e.target.closest("[data-link],[data-do],[data-raw],[data-node]"); if(!t) return; const d=t.dataset;
+  if(d.link){ linkCtl(d.code,d.link); return; } if(d.do==="close"){ closeDrawer(); return; } if(d.raw){ openRaw(sel,d.raw); return; } openNode(d.node); });
 q.addEventListener("input",render);
 poll(); setInterval(poll,2500);
 </script>

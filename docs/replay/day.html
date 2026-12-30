@@ -38,7 +38,9 @@
 const $=s=>document.querySelector(s); const params=new URLSearchParams(location.search);
 const money=c=>"$"+(c/100).toLocaleString(undefined,{maximumFractionDigits:0}); const pct=x=>(100*x).toFixed(0)+"%";
 const mmz=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(Math.floor(m)%60).padStart(2,"0")+"z";
-function esc(s){ return String(s==null?"":s).replace(/[&<>"]/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;"}[c])); }
+function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function weblink(u){ u=String(u==null?"":u).trim(); return /^(https?:\/\/[^\/\\]|\/(?![\/\\])|\.\/|#|\?)/i.test(u)&&!/[\x00-\x20\x7f]/.test(u)?esc(u):"#"; }
+function setattrs(e,a){ for(const k in a){ if(!/^on|href|^(src|srcdoc|style|action|formaction)$/i.test(k)) e.setAttribute(k,a[k]); } return e; }
 // The clock: the world was let go at 06:44 (pos 404) the second the terminal recording began, at a sim-hour a
 // wall-minute, so a second of the recording is a minute of the day.
 const POS0=404, IDLE=2, CAST="jet2-claude.cast", REC="jet2-claude.json";
@@ -63,8 +65,8 @@ async function tick(){
 function sampleAt(p){ let s=null; for(const x of rec.scores){ if(x.pos<=p) s=x; else break; } return s; }
 function render(pos){
   $("#clock").innerHTML=mmz(pos)+"<small>sim</small>";
-  const s=sampleAt(pos); const k=(v,l,cls)=>"<div class='kpi "+(cls||"")+"'><b>"+v+"</b><span>"+l+"</span></div>";
-  if(s){ const c=s.score; $("#kpis").innerHTML=k(c.score.toFixed(1),"score")+k(money(c.profit),"profit",c.profit<0?"bad":"good")+k(money(c.revenue),"revenue")+k(pct(c.otp),"on time",c.otp<0.8?"bad":"good")+k(c.flown+"/"+c.flights,"flown")+k(c.cancelled,"cancelled",c.cancelled?"bad":"")+k(pct(c.load_factor),"load factor"); }
+  const s=sampleAt(pos); const kpi=(v,l,cls)=>"<div class='kpi "+esc(cls||"")+"'><b>"+esc(v)+"</b><span>"+esc(l)+"</span></div>";
+  if(s){ const c=s.score; $("#kpis").innerHTML=kpi(c.score.toFixed(1),"score")+kpi(money(c.profit),"profit",c.profit<0?"bad":"good")+kpi(money(c.revenue),"revenue")+kpi(pct(c.otp),"on time",c.otp<0.8?"bad":"good")+kpi(c.flown+"/"+c.flights,"flown")+kpi(c.cancelled,"cancelled",c.cancelled?"bad":"")+kpi(pct(c.load_factor),"load factor"); }
   else $("#kpis").innerHTML="<div class='muted'>the seat is taken at "+mmz(rec.start_pos)+"; the first scorecard follows</div>";
   const vis=rec.events.filter(e=>e.pos<=pos);
   if(vis.length!==shown){ $("#tape").innerHTML=vis.slice(-60).map(e=>"<div class='k-"+esc(e.kind)+"'><span class='p'>"+mmz(e.pos)+"</span>"+esc(e.text)+"</div>").join(""); $("#tape").scrollTop=$("#tape").scrollHeight; shown=vis.length; }

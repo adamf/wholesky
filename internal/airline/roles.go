@@ -191,7 +191,7 @@ func newToken() string {
 // already has must be taken back first.
 func (r *Registry) Give(carrier, token, holder, kind, model string, depts []string) (Role, string, error) {
 	carrier = strings.ToUpper(strings.TrimSpace(carrier))
-	holder = strings.TrimSpace(holder)
+	holder, model = FreeText(holder, MaxHolderChars), FreeText(model, MaxHolderChars)
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s, ok := r.seats[carrier]
@@ -207,9 +207,6 @@ func (r *Registry) Give(carrier, token, holder, kind, model string, depts []stri
 	}
 	if holder == "" {
 		return Role{}, "", fmt.Errorf("airline: a role needs a holder")
-	}
-	if len(holder) > 80 {
-		holder = holder[:80]
 	}
 	var keys []string
 	seen := map[string]bool{}

@@ -11,6 +11,8 @@ import (
 	"strings"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
+
+	"github.com/adamf/wholesky/internal/ui"
 )
 
 // The tools over HTTP.
@@ -144,7 +146,7 @@ func serveHTTP(ctx context.Context, s *seat, addr string, started func(net.Addr)
 	if started != nil {
 		started(ln.Addr())
 	}
-	srv := &http.Server{Handler: h}
+	srv := &http.Server{Handler: ui.Secure(h)}
 	go func() {
 		<-ctx.Done()
 		srv.Close() //nolint:errcheck

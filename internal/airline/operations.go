@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/adamf/wholesky/internal/ui"
 )
 
 // Operations is the optional half of World that shows a carrier's people
@@ -193,8 +195,7 @@ func (s *Server) rmPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	pageHeaders(w)
-	w.Write([]byte(carrierPage(rmHTML, code, "rm"))) //nolint:errcheck
+	ui.WritePage(w, carrierPage(rmHTML, code, "rm"))
 }
 
 func (s *Server) finance(w http.ResponseWriter, r *http.Request) {
@@ -398,6 +399,5 @@ func (s *Server) nocPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	pageHeaders(w)
-	w.Write([]byte(carrierPage(nocHTML, code, "noc"))) //nolint:errcheck
+	ui.WritePage(w, carrierPage(nocHTML, code, "noc"))
 }

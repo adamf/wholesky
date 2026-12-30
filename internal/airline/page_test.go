@@ -211,7 +211,8 @@ func TestThePagesScriptsParse(t *testing.T) {
 	s := &Server{}
 	mux := http.NewServeMux()
 	s.Routes(mux)
-	script := regexp.MustCompile(`(?s)<script>(.*?)</script>`)
+	// A script element has the nonce of the answer since 30 December 2026.
+	script := regexp.MustCompile(`(?s)<script[^>]*>(.*?)</script>`)
 	for _, p := range []string{"/ops/", "/ops/UA", "/noc/UA", "/rm/UA", "/replay/UA", "/audit", "/audit/UA"} {
 		rec := httptest.NewRecorder()
 		mux.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, p, nil))

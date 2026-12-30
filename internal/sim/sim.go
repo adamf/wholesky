@@ -517,11 +517,15 @@ type Sim struct {
 	publicURL     string
 	wantMovements bool
 	allowPrivate  bool
-	joinLimiter   *ipLimiter
-	chaosLimiter  *ipLimiter
-	flightsMu     sync.RWMutex
-	foreignMu     sync.RWMutex
-	foreign       map[string]*foreignWorld
+	// strangerTransport makes each connection to an address that a
+	// stranger gave (stranger.go).
+	strangerOnce      sync.Once
+	strangerTransport *http.Transport
+	joinLimiter       *ipLimiter
+	chaosLimiter      *ipLimiter
+	flightsMu         sync.RWMutex
+	foreignMu         sync.RWMutex
+	foreign           map[string]*foreignWorld
 	// onWorldJoined, on a core, relays a joined world to its peers.
 	onWorldJoined func(worldHello)
 	// onInject, on a core, relays an event added to the day to its peers.
@@ -2853,7 +2857,7 @@ func (s *Sim) driveExternal(ctx context.Context, f world.Flight, day time.Time, 
 	if u == "" {
 		return nil
 	}
-	client := peerClient(30 * time.Second)
+	client := s.strangerClient(30 * time.Second)
 	path := fmt.Sprintf("%s/api/ops/flight/%s%s/%s/%s/%s", u, f.Carrier, f.Number, strings.ToUpper(day.Format("02Jan")), f.From, step)
 	req, err := http.NewRequestWithContext(ctx, http.MethodPost, path, nil)
 	if err != nil {
@@ -2921,10 +2925,15 @@ func (s *Sim) runsCarrier(code string) bool {
 }
 
 // proxyCarrier forwards a seat's request to the machine that runs the
-// carrier, when this one federates; false when nobody does.
+// carrier, when this one federates; false when nobody does. A carrier of
+// a joined world is run by a stranger, and its answer is sent under this
+// world's own headers (proxyWorld). A carrier of this world on another
+// machine of the deployment is run by a region, whose answer is passed on
+// as it is (proxyPass). The code of the carrier decides which, before
+// any answer is read.
 func (s *Sim) proxyCarrier(w http.ResponseWriter, r *http.Request, code string) bool {
 	if u := s.worldURLOf(code); u != "" {
-		return proxyPass(w, r, strings.TrimRight(u, "/"))
+		return s.proxyWorld(w, r, strings.TrimRight(u, "/"))
 	}
 	if s.ConsoleProxy == nil {
 		return false
@@ -4634,7 +4643,9 @@ func (iw *injectWriter) Write(b []byte) (int, error) {
 	return iw.ResponseWriter.Write(b)
 }
 
-// finish writes the buffered page with the script appended.
+// finish writes the buffered page with the script appended. The console's
+// page is served with a policy that runs only a script element with the
+// nonce of the answer, so each script element that is appended gets it.
 func (iw *injectWriter) finish(script string) {
 	if !iw.wroteHeader {
 		iw.WriteHeader(http.StatusOK)
@@ -4643,6 +4654,9 @@ func (iw *injectWriter) finish(script string) {
 		return
 	}
 	iw.Header().Del("Content-Length")
+	if nonce := api.PageNonce(iw.Header()); nonce != "" {
+		script = strings.ReplaceAll(script, "<script>", `<script nonce="`+nonce+`">`)
+	}
 	iw.ResponseWriter.WriteHeader(iw.status)
 	iw.ResponseWriter.Write(iw.buf.Bytes()) //nolint:errcheck
 	iw.ResponseWriter.Write([]byte(script)) //nolint:errcheck

@@ -7,8 +7,7 @@ import (
 )
 
 func (c *Collector) page(w http.ResponseWriter, r *http.Request) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Write([]byte(pageHTML)) //nolint:errcheck
+	ui.WritePage(w, pageHTML)
 }
 
 // The instrument panel: the cluster as charts. Ten minutes of history,
@@ -83,7 +82,7 @@ var pageHTML = `<!doctype html>
     <canvas id="c-q"></canvas>
     <div id="qlist"></div></div>
 </div>
-<script>
+<script>` + ui.SafeJS + `
 "use strict";
 const $=id=>document.getElementById(id);
 function drawSeries(cv, series, colors, opts){
@@ -144,12 +143,12 @@ async function poll(){
   $("b-mvt").innerHTML=last(S.movements).toFixed(0)+" <small>/s</small>";
   drawSeries($("c-mvt"),[S.movements],["#e0b93c"],{maxLabel:1});
   const und=last(S.undeliverable);
-  $("b-und").innerHTML="<span style='color:"+(und>0?"#e05a5a":"#5fd38d")+"'>"+und.toFixed(1)+"</span> <small>/s · "+d.totals.undeliverable+" total</small>";
+  $("b-und").innerHTML="<span style='color:"+(und>0?"#e05a5a":"#5fd38d")+"'>"+und.toFixed(1)+"</span> <small>/s · "+esc(d.totals.undeliverable)+" total</small>";
   drawSeries($("c-und"),[S.undeliverable],["#e05a5a"],{maxLabel:1});
   $("b-q").innerHTML=last(S.queued).toFixed(0)+" <small>items</small>";
   drawSeries($("c-q"),[S.queued],["#e0b93c"],{maxLabel:1});
   $("qlist").innerHTML=Object.entries(d.queues||{}).sort((a,b)=>b[1]-a[1])
-    .map(([k,v])=>"<div class='qrow'><span>"+k+"</span><span style='color:#5fd38d'>"+v+"</span></div>").join("");
+    .map(([k,v])=>"<div class='qrow'><span>"+esc(k)+"</span><span style='color:#5fd38d'>"+esc(v)+"</span></div>").join("");
 }
 poll(); setInterval(poll,2000);
 </script>

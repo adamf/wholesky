@@ -34,6 +34,7 @@ import (
 	"time"
 
 	"github.com/adamf/wholesky/internal/sim"
+	"github.com/adamf/wholesky/internal/ui"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -318,7 +319,10 @@ func serveAndWatch(ctx context.Context, log *slog.Logger, addr string,
 	mux *http.ServeMux, snap func() []any) error {
 	// Headers, then the body, then the idle keep-alive each have a bound;
 	// no WriteTimeout, because the event streams are meant to stay open.
-	srv := &http.Server{Addr: addr, Handler: mux, ReadHeaderTimeout: 10 * time.Second,
+	// Each answer of the machine has the headers of ui.Secure: no guess
+	// of a type, and a policy that runs nothing from an answer that is
+	// not a page.
+	srv := &http.Server{Addr: addr, Handler: ui.Secure(mux), ReadHeaderTimeout: 10 * time.Second,
 		ReadTimeout: 60 * time.Second, IdleTimeout: 2 * time.Minute, MaxHeaderBytes: 64 << 10}
 	go func() {
 		<-ctx.Done()

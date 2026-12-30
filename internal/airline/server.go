@@ -868,7 +868,6 @@ func (s *Server) replayPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	pageHeaders(w)
 	page := strings.ReplaceAll(replayHTML, "{{ID}}", html.EscapeString(id))
 	page = strings.ReplaceAll(page, "{{TITLE}}", html.EscapeString(title))
 	// A held seat's run is one of the carrier's pages. A run that is over
@@ -879,7 +878,7 @@ func (s *Server) replayPage(w http.ResponseWriter, r *http.Request) {
 	}
 	page = strings.ReplaceAll(page, "{{NAV}}", ui.Nav("airlines"))
 	page = strings.ReplaceAll(page, "{{TABS}}", tabs)
-	w.Write([]byte(page)) //nolint:errcheck
+	ui.WritePage(w, page)
 }
 
 func writeJSON(w http.ResponseWriter, v any) {
@@ -1195,6 +1194,7 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
 		return
 	}
+	a.clean()
 	// A lever is used by the holder of its department. A kind that is no
 	// lever goes on to the world, which says so.
 	who, _, _ := s.Reg.Holder(code, s.token(r))
@@ -1272,15 +1272,9 @@ func (s *Server) events(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
-// pageHeaders are what every page is served with: the scripts are the
-// page's own, the fetches go to this origin, nobody frames it, and a
-// mistyped response is never sniffed into something else.
-func pageHeaders(w http.ResponseWriter) {
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("Content-Security-Policy", "default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Header().Set("Referrer-Policy", "same-origin")
-}
+// Each page is served by ui.WritePage: the scripts that run are the
+// page's own, which have the nonce of the answer, the fetches go to this
+// origin, nobody frames it, and the browser guesses no type.
 
 // codeRe is the shape of a designator the page may reflect: two or three
 // letters or digits. Anything else is not a carrier and never reaches the
@@ -1292,8 +1286,7 @@ const maxStreams = 256
 var codeRe = regexp.MustCompile(`^[A-Z0-9]{2,3}$`)
 
 func (s *Server) lobbyPage(w http.ResponseWriter, r *http.Request) {
-	pageHeaders(w)
-	w.Write([]byte(lobbyHTML)) //nolint:errcheck
+	ui.WritePage(w, lobbyHTML)
 }
 
 func (s *Server) opsPage(w http.ResponseWriter, r *http.Request) {
@@ -1302,8 +1295,7 @@ func (s *Server) opsPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	pageHeaders(w)
-	w.Write([]byte(carrierPage(opsHTML, code, "airline"))) //nolint:errcheck
+	ui.WritePage(w, carrierPage(opsHTML, code, "airline"))
 }
 
 // carrierPage fills a carrier's page: its code, the bar and its tabs.

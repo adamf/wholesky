@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"net/http"
+	"regexp"
 	"sort"
 	"strings"
 	"sync"
@@ -146,6 +147,9 @@ const (
 	maxLobbyBytes      = 4 << 20
 )
 
+// helloCode is the shape of a switch's designator in a hello.
+var helloCode = regexp.MustCompile(`^[A-Za-z0-9]{2,8}$`)
+
 // vetHello checks the parts of another world's hello this world will act
 // on: the URL it will fetch, the switch it may dial, the names it will
 // route. A hello from a machine the internet cannot reach is refused,
@@ -154,6 +158,25 @@ const (
 func (s *Sim) vetHello(ctx context.Context, h *worldHello) error {
 	if len(h.Code) > 8 || len(h.Name) > 64 || len(h.Carriers) > maxForeignCarriers {
 		return fmt.Errorf("a hello names a switch in a few characters, a world in a few words, and fewer carriers than that")
+	}
+	// The names of a stranger's world are on this world's pages and in
+	// its routes. A designator is letters and digits, as this world's
+	// own are, and a name is free text with a length.
+	if !helloCode.MatchString(h.Code) {
+		return fmt.Errorf("a switch's designator is 2 to 8 letters and digits")
+	}
+	h.Name = airline.FreeText(h.Name, 64)
+	for i := range h.Carriers {
+		c := &h.Carriers[i]
+		if !codeShape.MatchString(c.Designator) {
+			return fmt.Errorf("a carrier's designator is 2 or 3 capital letters and digits: %q is not", airline.FreeText(c.Designator, 16))
+		}
+		c.Name, c.Country, c.Hub = airline.FreeText(c.Name, airline.MaxHolderChars), airline.FreeText(c.Country, 8), airline.FreeText(c.Hub, 8)
+	}
+	for _, g := range h.GDS {
+		if !codeShape.MatchString(g.Designator) {
+			return fmt.Errorf("a distribution system's designator is 2 or 3 capital letters and digits: %q is not", airline.FreeText(g.Designator, 16))
+		}
 	}
 	if h.URL != "" {
 		u, err := s.checkedURL(ctx, h.URL)
@@ -264,7 +287,7 @@ func (s *Sim) joinWorld(ctx context.Context, h worldHello, accepting bool) error
 	// comes up last, so nothing is routable before it is sellable.
 	var flights []world.Flight
 	if h.URL != "" {
-		m, err := fetchManifest(ctx, h.URL)
+		m, err := fetchManifestWith(ctx, s.strangerClient(60*time.Second), h.URL)
 		if err != nil {
 			s.log.Warn("joined world's manifest not fetched", "world", h.Name, "err", err)
 		} else {
@@ -311,7 +334,12 @@ func (s *Sim) joinWorld(ctx context.Context, h worldHello, accepting bool) error
 var manifestRetry = 2 * time.Second
 
 func fetchManifest(ctx context.Context, url string) (*world.Manifest, error) {
-	client := peerClient(60 * time.Second)
+	return fetchManifestWith(ctx, peerClient(60*time.Second), url)
+}
+
+// fetchManifestWith is fetchManifest with the client of the world that
+// asks, which connects to no private address.
+func fetchManifestWith(ctx context.Context, client *http.Client, url string) (*world.Manifest, error) {
 	var last error
 	for try := 0; try < 3; try++ {
 		if try > 0 {
@@ -353,7 +381,7 @@ func (s *Sim) serveShardWorld(w http.ResponseWriter, r *http.Request) {
 	}
 	var flights []world.Flight
 	if h.URL != "" && len(s.GDSes) > 0 {
-		if m, err := fetchManifest(r.Context(), h.URL); err != nil {
+		if m, err := fetchManifestWith(r.Context(), s.strangerClient(60*time.Second), h.URL); err != nil {
 			s.log.Warn("joined world's manifest not fetched", "world", h.Name, "err", err)
 		} else {
 			flights = m.Flights
@@ -380,7 +408,7 @@ func (s *Sim) joinedCarriers() []airline.CarrierInfo {
 	}
 	s.foreignMu.RUnlock()
 	var out []airline.CarrierInfo
-	client := peerClient(20 * time.Second)
+	client := s.strangerClient(20 * time.Second)
 	for _, fw := range worlds {
 		if fw.Hello.URL == "" {
 			continue
@@ -398,8 +426,11 @@ func (s *Sim) joinedCarriers() []airline.CarrierInfo {
 					if c.World != "" {
 						continue // that world's view of a third world, or of us
 					}
-					c.World = fw.Hello.Name
-					fw.lobby = append(fw.lobby, c)
+					// A row is of a carrier that the world named when it
+					// joined, and its texts are a stranger's (lobbyRow).
+					if c, ok := lobbyRow(fw, c); ok && len(fw.lobby) < len(fw.carriers) {
+						fw.lobby = append(fw.lobby, c)
+					}
 				}
 			}
 			fw.lobbyAt = time.Now()

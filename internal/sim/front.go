@@ -43,9 +43,7 @@ func (s *Sim) serveHome(w http.ResponseWriter, r *http.Request) {
 	page := strings.ReplaceAll(ui.HomeHTML, "{{NAV}}", ui.Nav("start"))
 	page = strings.ReplaceAll(page, "{{PAGES}}", string(pages))
 	page = strings.ReplaceAll(page, "{{DESKS}}", string(desks))
-	w.Header().Set("Content-Type", "text/html; charset=utf-8")
-	w.Header().Set("X-Content-Type-Options", "nosniff")
-	w.Write([]byte(page)) //nolint:errcheck
+	ui.WritePage(w, page)
 }
 
 // WorldView is a world as its front door describes it.

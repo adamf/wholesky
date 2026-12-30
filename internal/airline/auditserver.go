@@ -94,16 +94,15 @@ func (s *Server) auditPage(w http.ResponseWriter, r *http.Request) {
 		http.NotFound(w, r)
 		return
 	}
-	pageHeaders(w)
 	if code == "" {
 		// The audit of every carrier is a page of the world, with no
 		// carrier's tabs.
 		page := strings.ReplaceAll(auditHTML, "{{NAV}}", ui.Nav("audit"))
 		page = strings.ReplaceAll(page, "{{TABS}}", "")
-		w.Write([]byte(strings.ReplaceAll(page, "{{CARRIER}}", ""))) //nolint:errcheck
+		ui.WritePage(w, strings.ReplaceAll(page, "{{CARRIER}}", ""))
 		return
 	}
-	w.Write([]byte(carrierPage(auditHTML, code, "audit"))) //nolint:errcheck
+	ui.WritePage(w, carrierPage(auditHTML, code, "audit"))
 }
 
 const auditHTML = `<!doctype html><meta charset="utf-8"><title>{{CARRIER}} audit: who changed what</title>
@@ -126,7 +125,7 @@ const auditHTML = `<!doctype html><meta charset="utf-8"><title>{{CARRIER}} audit
 </main>
 <script>` + ui.HeldJS + `
 const CODE="{{CARRIER}}"; const $=s=>document.querySelector(s);
-function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+` + ui.SafeJS + `
 const hm=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(Math.floor(m)%60).padStart(2,"0");
 if(CODE){ $("#f-carrier").value=CODE; $("#f-carrier").disabled=true; }
 try{ $("#opkey").value=localStorage.getItem("opkey")||""; }catch(e){}
@@ -137,8 +136,8 @@ async function load(){
   const recs=(d.records||[]).slice().reverse();
   $("#an").textContent="· "+d.matched+" records match"+(recs.length<d.matched?", the last "+recs.length+" shown":"");
   $("#ashown").textContent="newest first";
-  $("#arows").innerHTML=recs.map(r=>"<tr class='k-"+esc(r.kind)+(r.refused?" refused":"")+"'><td>"+r.seq+"</td><td>"+r.day+"</td><td>"+hm(r.minute)+"</td><td>"+esc(new Date(r.at).toLocaleString())+"</td><td><a href='/audit/"+esc(r.carrier)+"'>"+esc(r.carrier)+"</a></td><td class='who'><b>"+esc(r.holder)+"</b> <span class='who "+esc(r.kind==="model"?"model":r.kind==="person"?"person":"")+"' title='"+esc(r.model||"")+"'>"+esc(r.kind)+"</span>"+(r.role?" "+esc(r.role==="seat"?"the seat":"role "+r.role):"")+"</td><td>"+esc(r.department||"")+"</td><td>"+esc(r.act)+"</td><td class='val' title='"+esc(r.detail?JSON.stringify(r.detail):"")+"'>"+esc(r.what)+"</td><td class='val'>"+esc(r.before||"")+"</td><td class='val'>"+esc(r.after||"")+"</td><td class='val'>"+esc(r.refused?"refused: "+r.refused:(r.result||""))+"</td></tr>").join("")||"<tr><td colspan='12' class='muted'>no record matches</td></tr>";
-  $("#ahead").innerHTML="The chain has "+d.head.seq+" records. The hash of the last is <code>"+esc(d.head.hash||"none")+"</code>. The world answers from the "+d.kept+" records of day "+d.day+" and the "+d.kept_days+" closed days before it. "+(d.saved?"Each record is saved in a file beside the world's state.":"This world has no state file: the records are in memory only.")+" As JSON: <a href='"+esc(url+"?"+p)+"'>"+esc(url)+"</a>.";
+  $("#arows").innerHTML=recs.map(r=>"<tr class='k-"+esc(r.kind)+(r.refused?" refused":"")+"'><td>"+esc(r.seq)+"</td><td>"+esc(r.day)+"</td><td>"+hm(r.minute)+"</td><td>"+esc(new Date(r.at).toLocaleString())+"</td><td><a href='/audit/"+esc(r.carrier)+"'>"+esc(r.carrier)+"</a></td><td class='who'><b>"+esc(r.holder)+"</b> <span class='who "+esc(r.kind==="model"?"model":r.kind==="person"?"person":"")+"' title='"+esc(r.model||"")+"'>"+esc(r.kind)+"</span>"+(r.role?" "+esc(r.role==="seat"?"the seat":"role "+r.role):"")+"</td><td>"+esc(r.department||"")+"</td><td>"+esc(r.act)+"</td><td class='val' title='"+esc(r.detail?JSON.stringify(r.detail):"")+"'>"+esc(r.what)+"</td><td class='val'>"+esc(r.before||"")+"</td><td class='val'>"+esc(r.after||"")+"</td><td class='val'>"+esc(r.refused?"refused: "+r.refused:(r.result||""))+"</td></tr>").join("")||"<tr><td colspan='12' class='muted'>no record matches</td></tr>";
+  $("#ahead").innerHTML="The chain has "+esc(d.head.seq)+" records. The hash of the last is <code>"+esc(d.head.hash||"none")+"</code>. The world answers from the "+esc(d.kept)+" records of day "+esc(d.day)+" and the "+esc(d.kept_days)+" closed days before it. "+(d.saved?"Each record is saved in a file beside the world's state.":"This world has no state file: the records are in memory only.")+" As JSON: <a href='"+weblink(url+"?"+p)+"'>"+esc(url)+"</a>.";
 }
 document.querySelectorAll("#f-carrier,#f-department,#f-holder,#f-kind,#f-act,#f-from,#f-to").forEach(i=>i.addEventListener("change",load));
 $("#acheck").onclick=async()=>{ const key=$("#opkey").value; try{ localStorage.setItem("opkey",key); }catch(e){} const out=$("#acheckres"); out.textContent="checking…";

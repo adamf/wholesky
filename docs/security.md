@@ -21,7 +21,7 @@ lists the decisions still open.
 | `/carrier/XX/audit`, `/audit.json`, the pages `/audit` and `/audit/XX` | anyone | none. The audit names holders and what they changed, as the tape does, and has no token in it. A request gets 1,000 records at the most, from memory. |
 | `GET /audit/check.json` | the operator | `X-Skyd-Secret`. The check reads the audit's whole file. |
 | `GET /carrier/XX/export`, `GET /carrier/XX/export/{set}.{csv,jsonl}` | the seat holder and the holder of each role, for their carrier. The operator, for each carrier. | `X-Seat-Token` with the seat's token or a role's token, or `X-Skyd-Secret`. An export reads each flight of the carrier, so it is not for a stranger. The airline's page sends the token in a header and never in an address. |
-| `POST /federation/world` (another world joining) | anyone | The world vets the hello. It accepts only a public URL and switch address, and applies size caps. It allows 1 attempt per address per 10 s. It limits joins to 16 worlds and 4000 foreign carriers, and refuses address collisions. See the decisions below. |
+| `POST /federation/world` (another world joining) | anyone | The world vets the hello. It accepts only a public URL and switch address, and applies size caps. A designator is 2 or 3 capital letters and digits. Each request that this world then makes to the other world's URL follows no redirect and connects to no private address, and each answer that it passes on goes out under this world's own headers. It allows 1 attempt per address per 10 s. It limits joins to 16 worlds and 4000 foreign carriers, and refuses address collisions. See the decisions below. |
 | `/federation/register`, `/federation/token`, `/federation/state/{peer}`, `/federation/recording/{id}`, `POST /shard/*` | the machines of this world | `X-Skyd-Secret` = `SKYD_LINK_SECRET`, compared in constant time. Any other request gets 403. |
 | `POST /eye/time`, `POST /fleet/node/XX/link` | the operator | the same secret. The operator enters it once on the page, and the browser keeps it. |
 | `POST /eye/chaos`, `POST /noc/inject` | anyone | 1 act per address per 30 s, shared between the two. The operator, with the secret, has no limit. See the decisions below. |
@@ -226,6 +226,35 @@ The work on roles found 1 fault in the pages, which is fixed.
   front door and the runs. The page of the sky and the operations centre
   put no such text in an attribute.
 
+## Findings and fixes of 30 December 2026
+
+The owner reported cross-site scripting that lets a script take a token.
+The pages of both repositories were read for each place where data can
+become markup or script. The list, the proofs and the fixes are in
+[known-defects.md](known-defects.md#fixed).
+
+- **Critical.** A world that joined answered a forwarded route of its
+  carrier with a page of its own, and the browser ran the page's script
+  at this world's address. A join needs no key, and a link was enough.
+  The world also followed the other world's redirect to a private
+  address. An answer of a joined world now goes out under this world's
+  own headers, as data or not at all, and no redirect is followed.
+- **High.** The lobby showed the code of each row of a joined world's
+  lobby with no escape. A row with a script as its code ran in the lobby
+  of each visitor. The page escapes the code now, and a row is kept only
+  for a carrier that the world named when it joined.
+- **High.** The public replay page took a recording from any site and
+  wrote its figures into the markup. A link was enough. It is fixed.
+- **Medium.** 8 more pages of a world wrote codes, names and counts of
+  the data into their markup with no escape, and 4 pages built script in
+  attributes from them. On that day the values came from the world file.
+  A service request code of a booking was free text. Each is fixed at
+  the page.
+- **Medium.** The policy of the pages allowed a script in the page and in
+  an attribute, and 6 pages and the consoles had no policy. Each page now
+  has a policy with a nonce, and each other answer a policy that runs
+  nothing.
+
 ## Decisions still open
 
 The author must make these decisions. They are not patches.
@@ -267,6 +296,17 @@ The author must make these decisions. They are not patches.
    limit on the levers of a seat in a day, a file for each day with the
    old ones moved away, or a key on the chain with the old records kept
    elsewhere.
+9. **Tokens in the browser storage.** A browser keeps a seat token under
+   `seat:XX` and the operator's key under `opkey`. A script in a page of
+   the world's site can read them. The fix of 30 December 2026 stops a
+   script from the data. It does not move the tokens. A cookie with
+   `HttpOnly` and `SameSite=Strict` would keep a token from each script.
+   It needs a route to sign in and one to sign out, a check of `Origin`
+   on each change, and the header kept for the models and the tools. The
+   core of a world on several machines passes a seat's request on to a
+   region with the header, and would have to make the header from the
+   cookie. The pages show the token to a person who hands a seat to a
+   model, and would ask the world for it.
 
 ## Reporting
 

@@ -2259,3 +2259,55 @@ The consoles of the carriers at `/node/XX/` are read-only for everyone
 except the seat holder. When you take a carrier, you can book, cancel and
 board from its console, as the airline. The threat model, the audit that
 shaped it and the decisions still open are in [security.md](security.md).
+
+### Where a browser keeps a token
+
+A browser keeps the seat token of a carrier in its storage for the
+world's site, under `seat:XX`. It keeps the operator's key under `opkey`
+when a person types it on the page of the runs, the sky, the systems or
+the audit. It keeps the name that a person gave under `holder`. No token
+is in an address. A page sends a token in the header `X-Seat-Token` or
+`X-Skyd-Secret`. A script that runs in a page of the world's site can
+read this storage. The pages and the headers below stop a script from
+the data. Give a seat token to a model with `SKYAGENT_TOKEN`, and not in
+a link.
+
+### The headers of each answer
+
+Each page of a world has a `Content-Security-Policy` with a nonce. The
+nonce is new for each answer, and each script and style element of the
+page has it. The browser runs those script elements and no other script.
+It runs no script in an attribute and no `javascript:` address. It loads
+nothing from another site, and no site frames the page. The policy
+allows a style attribute, because the pages set many and a style
+attribute runs no script.
+
+Each answer that is not a page has the policy `default-src 'none'` with
+`sandbox`. A browser that opens such an answer as a document loads
+nothing for it, and the document has no origin and no storage. A page
+that asks for the answer with `fetch` gets it as before. Each answer has
+`X-Content-Type-Options: nosniff` and `Referrer-Policy: no-referrer`.
+
+The answer of a joined world for 1 of its carriers goes out under these
+same headers. The world sends it as JSON, as lines of JSON, as a file of
+data, as plain text or as a tape. It answers 502 for each other type and
+for a redirect.
+
+An operator who puts a proxy or a cache before a world must know 3
+things.
+
+- Keep the headers of an answer with its body. A page from a cache with
+  the policy of another answer runs no script.
+- Do not add a script element to a page. It has not the nonce, and the
+  browser does not run it.
+- Do not put a policy of your own over the world's. A policy with
+  `unsafe-inline` takes the wall away.
+
+A page of your own on the world's site puts each value of the data into
+its markup through `esc` of `ui.SafeJS`. Give the page the test that the
+world's pages have: `uitest.Guard` in `internal/ui/uitest`. The guard
+reads the script. It follows the plus signs, `map` and `join`, the
+page's own functions and the variables that hold HTML. It does not know
+that a field of the data holds a number, and a number passes through
+`esc` too. It does not see a value that comes through a second name for
+a list, or an escape function that is wrong.

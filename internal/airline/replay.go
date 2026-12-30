@@ -1,8 +1,10 @@
 package airline
 
+import "github.com/adamf/wholesky/internal/ui"
+
 // The replay page: one seat's run played back against the clock. It takes
 // a recording by id (/replay/<id>), a held seat live (/replay/<carrier>),
-// or a JSON file (?src=...) for a copy kept somewhere else, and shows the
+// or a JSON file of this site by its path (?src=...), and shows the
 // scorecard as it moved, the decisions as they came and went, and what the
 // seat said it was thinking.
 
@@ -34,16 +36,21 @@ const replayHTML = `<!doctype html><meta charset="utf-8"><title>{{TITLE}} — re
 <script>
 const $=s=>document.querySelector(s); const money=c=>"$"+(c/100).toLocaleString(undefined,{maximumFractionDigits:0}); const pct=x=>(100*x).toFixed(0)+"%";
 const mmz=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(Math.floor(m)%60).padStart(2,"0")+"z";
-function esc(s){ return String(s==null?"":s).replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+` + ui.SafeJS + `
 const ID="{{ID}}"; const params=new URLSearchParams(location.search);
-const src=params.get("src")||(/^[A-Z0-9]{2,3}$/.test(ID)?"/carrier/"+ID+"/recording.json":"/recording/"+ID+".json");
+/* A recording is a file of this site. ?src= takes a path of this site, and
+   no address of another site: the page shows what the file holds. */
+function sameSite(u){ try{ const x=new URL(u, location.href); return x.origin===location.origin?x.pathname+x.search:""; }catch(e){ return ""; } }
+const asked=params.get("src");
+const src=asked?sameSite(asked):(/^[A-Z0-9]{2,3}$/.test(ID)?"/carrier/"+ID+"/recording.json":"/recording/"+ID+".json");
 let rec=null, cursor=0, playing=false, shown=0, lastEnd=0, scrubbed=false;
 async function load(){
+  if(!src){ $("#summary").textContent="a recording is a file of this site: ?src= takes a path of this site, and no other address"; return; }
   const r=await fetch(src); if(!r.ok){ $("#summary").textContent="no such recording ("+r.status+")"; return; }
   const d=await r.json(); const first=!rec; rec=d;
   const end=d.live?Math.max(d.start_pos,(d.events.length?d.events[d.events.length-1].pos:d.start_pos),(d.scores.length?d.scores[d.scores.length-1].pos:0)):d.end_pos;
   lastEnd=end; $("#scrub").min=Math.floor(d.start_pos); $("#scrub").max=Math.ceil(end);
-  $("#code").textContent=d.carrier; $("#opslink").href="/ops/"+d.carrier; $("#holder").textContent="· run by "+d.holder;
+  $("#code").textContent=d.carrier; $("#opslink").href="/ops/"+encodeURIComponent(d.carrier); $("#holder").textContent="· run by "+d.holder;
   $("#livebadge").hidden=!d.live; $("#range").textContent=mmz(d.start_pos)+" → "+mmz(end);
   const started=new Date(d.started); $("#when").textContent=started.toLocaleDateString()+" "+started.toLocaleTimeString()+(d.live?" · still in the seat":" · "+((end-d.start_pos)/60).toFixed(1)+" sim-hours in the seat");
   const agentNotes=d.events.filter(e=>e.kind==="agent").length, decided=d.events.filter(e=>e.kind==="decision").length, acted=d.events.filter(e=>e.kind==="action").length, incidents=d.events.filter(e=>e.kind==="incident").length;
@@ -58,8 +65,8 @@ async function load(){
 function sampleAt(p){ let s=null; for(const x of rec.scores){ if(x.pos<=p) s=x; else break; } return s; }
 function render(){
   if(!rec) return; $("#clock").textContent=mmz(cursor); $("#scrub").value=cursor;
-  const s=sampleAt(cursor); const k=(v,l,cls)=>"<div class='kpi "+(cls||"")+"'><b>"+v+"</b><span>"+l+"</span></div>";
-  if(s){ const c=s.score; $("#kpis").innerHTML=k(c.score.toFixed(1),"score")+k(money(c.profit),"profit",c.profit<0?"bad":"good")+k(money(c.revenue),"revenue")+k(pct(c.otp),"on time",c.otp<0.8?"bad":"good")+k(c.flown+"/"+c.flights,"flown")+k(c.cancelled,"cancelled",c.cancelled?"bad":"")+k(pct(c.load_factor),"load factor"); }
+  const s=sampleAt(cursor); const kpi=(v,l,cls)=>"<div class='kpi "+esc(cls||"")+"'><b>"+esc(v)+"</b><span>"+esc(l)+"</span></div>";
+  if(s){ const c=s.score; $("#kpis").innerHTML=kpi(c.score.toFixed(1),"score")+kpi(money(c.profit),"profit",c.profit<0?"bad":"good")+kpi(money(c.revenue),"revenue")+kpi(pct(c.otp),"on time",c.otp<0.8?"bad":"good")+kpi(c.flown+"/"+c.flights,"flown")+kpi(c.cancelled,"cancelled",c.cancelled?"bad":"")+kpi(pct(c.load_factor),"load factor"); }
   else $("#kpis").innerHTML="<div class='muted'>no scorecard sampled yet</div>";
   const vis=rec.events.filter(e=>e.pos<=cursor); $("#tapen").textContent="· "+vis.length+" of "+rec.events.length;
   if(vis.length!==shown){ $("#tape").innerHTML=vis.map(e=>"<div class='k-"+esc(e.kind)+"'><span class='p'>"+mmz(e.pos)+"</span>"+esc(e.text)+"</div>").join(""); $("#tape").scrollTop=$("#tape").scrollHeight; shown=vis.length; }

@@ -155,12 +155,9 @@ func (r *Registry) Sample(carrier string, score Scorecard) {
 // the record. It needs the token of the seat or of one of its roles.
 func (r *Registry) Note(carrier, token, text string) error {
 	carrier = strings.ToUpper(carrier)
-	text = strings.TrimSpace(text)
+	text = FreeText(text, maxNoteChars)
 	if text == "" {
 		return fmt.Errorf("airline: a note says something")
-	}
-	if len(text) > maxNoteChars {
-		text = text[:maxNoteChars]
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
