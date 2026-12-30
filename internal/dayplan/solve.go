@@ -11,7 +11,6 @@ import (
 	"fmt"
 	"sort"
 	"strconv"
-	"strings"
 
 	"github.com/adamf/jetway/pkg/recovery"
 
@@ -110,13 +109,7 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 		a.Departures = append(a.Departures, add.Departures...)
 		pr.Airports[iata] = a
 	}
-	var lines []string
-	for lk := range all {
-		if strings.HasPrefix(lk, carrier+"/") {
-			lines = append(lines, lk)
-		}
-	}
-	sort.Strings(lines)
+	lines := p.linesOf(all, carrier)
 	// air is the leg that each aircraft in the air is on, and barred the
 	// legs that a limit of a defect stops for an aircraft.
 	air := map[string]world.Flight{}
@@ -320,18 +313,12 @@ func (p *Plan) CarryOut(m *world.Manifest, carrier string, pl *recovery.Plan, no
 	defer p.mu.Unlock()
 	byKey := map[string]world.Flight{}
 	before := map[string]Flight{}
-	for lk, legs := range all {
-		if !strings.HasPrefix(lk, carrier+"/") {
-			continue
-		}
-		for _, f := range legs {
+	for _, lk := range p.linesOf(all, carrier) {
+		for _, f := range all[lk] {
 			if pf := p.Flights[Key(f)]; pf != nil {
 				byKey[Key(f)], before[Key(f)] = f, *pf
 			}
 		}
-	}
-	if p.ac == nil {
-		p.ac, p.acLine = map[string]string{}, map[string]string{}
 	}
 	touched := map[string]bool{}
 	open := func(id string) (world.Flight, *Flight, bool) {
@@ -355,10 +342,9 @@ func (p *Plan) CarryOut(m *world.Manifest, carrier string, pl *recovery.Plan, no
 			continue
 		}
 		if fp.Aircraft == f.Tail {
-			delete(p.ac, fp.ID)
-			delete(p.acLine, fp.ID)
+			p.ownLeg(fp.ID)
 		} else {
-			p.ac[fp.ID], p.acLine[fp.ID] = fp.Aircraft, lineKey(f.Carrier, f.Tail)
+			p.giveLeg(fp.ID, fp.Aircraft, lineKey(f.Carrier, f.Tail))
 		}
 		for _, t := range []string{was, fp.Aircraft, f.Tail} {
 			touched[lineKey(carrier, t)] = true
@@ -453,11 +439,8 @@ func (p *Plan) Trouble(m *world.Manifest, carrier string, now, late int) int {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	n := 0
-	for lk, legs := range all {
-		if !strings.HasPrefix(lk, carrier+"/") {
-			continue
-		}
-		for _, f := range legs {
+	for _, lk := range p.linesOf(all, carrier) {
+		for _, f := range all[lk] {
 			pf := p.Flights[Key(f)]
 			if pf == nil || pf.Off || gone(f, pf, now) {
 				continue

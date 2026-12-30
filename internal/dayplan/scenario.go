@@ -449,7 +449,8 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	p.rotMu.Unlock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
 	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec
-	p.ac, p.acLine, p.ferries, p.posn, p.dutiesCut = nil, nil, nil, nil, fresh.dutiesCut
+	p.setSwaps(nil, nil)
+	p.ferries, p.posn, p.dutiesCut = nil, nil, fresh.dutiesCut
 	p.starts, p.left = fresh.starts, fresh.left
 	p.checks, p.night, p.maint, p.stands = fresh.checks, fresh.night, fresh.maint, fresh.stands
 	// A choice for a defect is of its day: a defect that is still open has

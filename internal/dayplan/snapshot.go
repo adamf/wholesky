@@ -531,8 +531,7 @@ func (p *Plan) Restore(m *world.Manifest, st PlanState) error {
 	p.Regulations = regs
 	p.shut = append([]Shut(nil), st.Shut...)
 	p.Summary = st.Summary
-	p.ac = copyStrings(st.Aircraft)
-	p.acLine = copyStrings(st.Lines)
+	p.setSwaps(copyStrings(st.Aircraft), copyStrings(st.Lines))
 	p.ferries = ferries
 	p.ferrySeq = st.FerrySeq
 	p.posn = posn

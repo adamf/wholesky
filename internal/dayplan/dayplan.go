@@ -368,7 +368,13 @@ type Plan struct {
 	// and acLine is the line of each such leg. ferries are the day's
 	// positioning flights by aircraft, and posn the crews positioned for
 	// a leg. See lines.go.
+	//
+	// jn is the lines that the swaps join, kept as ac changes, and reads
+	// the counts of what the readers go over: see joins.go. No code but
+	// joins.go writes ac or acLine.
 	ac, acLine map[string]string
+	jn         joins
+	reads      readCount
 	ferries    map[string][]*Ferry
 	ferrySeq   int
 	posn       map[string]*Positioning

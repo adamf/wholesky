@@ -326,12 +326,11 @@ func (p *Plan) SetMxPolicy(m *world.Manifest, carrier string, set MxPolicy, now 
 // returns the legs whose fate changed. The caller holds the lock.
 func (p *Plan) reworkCarrier(m *world.Manifest, all map[string][]world.Flight, carrier string, now int) []world.Flight {
 	var keys []string
-	for lk := range all {
-		if strings.HasPrefix(lk, carrier+"/") && len(p.maint[lk].Defects) > 0 {
+	for _, lk := range p.linesOf(all, carrier) {
+		if len(p.maint[lk].Defects) > 0 {
 			keys = append(keys, lk)
 		}
 	}
-	sort.Strings(keys)
 	seen := map[string]bool{}
 	var changed []world.Flight
 	for _, lk := range keys {
@@ -1199,7 +1198,7 @@ func (p *Plan) Defects(m *world.Manifest, carrier string, now int) []AircraftDef
 	defer p.mu.RUnlock()
 	// The lines of the day, and the aircraft that have no leg on the day
 	// and have a defect: an aircraft that stands is in the list too.
-	mine := p.byCarrier.of(all, carrier)
+	mine := p.linesOf(all, carrier)
 	if stood := p.stands[carrier]; len(stood) > 0 {
 		mine = append(append([]string(nil), mine...), stood...)
 	}

@@ -605,7 +605,7 @@ func (p *Plan) DefectNeeds(m *world.Manifest, carrier string) map[string]DefectN
 func (p *Plan) defectNeeds(all map[string][]world.Flight, carrier string) map[string]DefectNeed {
 	// The desk asks for each carrier each hour: the lines of the carrier
 	// are from the index, and not from a pass over each line of the sky.
-	mine := p.byCarrier.of(all, carrier)
+	mine := p.linesOf(all, carrier)
 	out := make(map[string]DefectNeed, len(mine))
 	for _, lk := range mine {
 		n := DefectNeed{Tail: lk[len(carrier)+1:], Left: NoDefect}
@@ -642,10 +642,7 @@ func (p *Plan) Checks(m *world.Manifest, carrier string) []Check {
 func (p *Plan) checksOf(all map[string][]world.Flight, carrier string) []Check {
 	tonight := map[string]string{}
 	var out []Check
-	for lk := range all {
-		if !strings.HasPrefix(lk, carrier+"/") {
-			continue
-		}
+	for _, lk := range p.linesOf(all, carrier) {
 		if n, ok := p.night[lk]; ok && n.Check != "" {
 			tonight[n.Tail] = n.Check
 		}
@@ -703,7 +700,12 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 	all, _ := p.lines(m)
 	p.mu.Lock()
 	defer p.mu.Unlock()
-	fleet := p.fleet(m, carrier, now)
+	// The aircraft of the type of the one that is due: no other can take
+	// its legs. A desk of a large carrier comes here for each aircraft
+	// that is due, and the whole fleet each time was 2 of 5 parts of the
+	// time of the pass of the hour. A schedule that names no type has
+	// each aircraft in the list.
+	fleet := p.fleetOfType(m, carrier, now, typeOf(all, carrier, tail))
 	var mine *Tail
 	for i := range fleet {
 		if fleet[i].Tail == tail {

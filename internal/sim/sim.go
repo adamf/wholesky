@@ -563,6 +563,12 @@ type Sim struct {
 	// desksBusy counts the ground stories and the desks' decisions that
 	// run beside the loop: the day does not close while they are at work.
 	desksBusy atomic.Int64
+	// hourAsked says an hour of the clock has come whose pass of the
+	// desks is not made, and hourAtWork that a pass is at work: see
+	// desksOfTheHour.
+	hourAsked, hourAtWork atomic.Bool
+	// hourPasses counts the passes of the hour that began.
+	hourPasses atomic.Int64
 	// askedEntrant is the rivals' services that a seat has been asked
 	// about, by carrier and order.
 	askedEntrant sync.Map
@@ -2285,9 +2291,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 		if prev >= 0 && cur/60 != prev/60 {
 			// Each hour the desks look at the aircraft that the day
 			// leaves where their lines do not begin.
-			for code := range s.Tenants {
-				go s.positionForTomorrow(ctx, code)
-			}
+			s.desksOfTheHour(ctx)
 		}
 		prev = cur
 		s.loopTurned(time.Now())

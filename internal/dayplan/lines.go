@@ -284,39 +284,6 @@ func (p *Plan) lines(m *world.Manifest) (map[string][]world.Flight, map[string]s
 	return p.rotAll, p.hubs
 }
 
-// group is the lines that must be worked together with one line: the
-// lines whose legs and aircraft a swap has joined.
-func (p *Plan) group(line string) []string {
-	if len(p.acLine) == 0 {
-		return []string{line}
-	}
-	next := map[string][]string{}
-	for key, a := range p.ac {
-		l := p.acLine[key]
-		other := l[:strings.Index(l, "/")+1] + a
-		next[l] = append(next[l], other)
-		next[other] = append(next[other], l)
-	}
-	seen := map[string]bool{line: true}
-	todo := []string{line}
-	for len(todo) > 0 {
-		l := todo[0]
-		todo = todo[1:]
-		for _, o := range next[l] {
-			if !seen[o] {
-				seen[o] = true
-				todo = append(todo, o)
-			}
-		}
-	}
-	out := make([]string, 0, len(seen))
-	for l := range seen {
-		out = append(out, l)
-	}
-	sort.Strings(out)
-	return out
-}
-
 // dutyRun is one stint of a duty as the pass works it: the legs that the
 // duty's crew flies on 1 line. A duty whose crew does not change aircraft
 // has 1 stint.
@@ -949,9 +916,12 @@ func (p *Plan) Strays(m *world.Manifest, carrier string) []Stray {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	var out []Stray
-	for lk, l := range p.left {
+	// The lines of the carrier, and not each line that the day leaves out
+	// of place: the desks ask for each carrier each hour.
+	for _, lk := range p.linesOf(all, carrier) {
+		l, ok := p.left[lk]
 		legs := all[lk]
-		if !strings.HasPrefix(lk, carrier+"/") || len(legs) == 0 || legs[0].From == l.at {
+		if !ok || len(legs) == 0 || legs[0].From == l.at {
 			continue
 		}
 		out = append(out, Stray{Tail: l.tail, At: l.at, Line: lk[len(carrier)+1:], Begins: legs[0].From})
@@ -1656,11 +1626,9 @@ func (p *Plan) swap(m *world.Manifest, carrier, a, b string, now, from int) ([]w
 	if ta, tb := typeOf(all, carrier, a), typeOf(all, carrier, b); ta != tb {
 		return nil, fmt.Errorf("%s is a %s and %s is a %s: a swap needs 2 aircraft of 1 type", a, ta, b, tb)
 	}
-	if p.ac == nil {
-		p.ac, p.acLine = map[string]string{}, map[string]string{}
-	}
 	// Every leg that is a's or b's now: their own lines, and the legs that
-	// an earlier swap gave them.
+	// an earlier swap gave them. Such a leg is of a line that the swap
+	// joined with the aircraft's own.
 	seen := map[string]bool{}
 	var legs []world.Flight
 	add := func(lk string) {
@@ -1673,8 +1641,8 @@ func (p *Plan) swap(m *world.Manifest, carrier, a, b string, now, from int) ([]w
 	}
 	add(lineKey(carrier, a))
 	add(lineKey(carrier, b))
-	for key := range p.ac {
-		if lk := p.acLine[key]; strings.HasPrefix(lk, carrier+"/") {
+	for _, t := range []string{a, b} {
+		for _, lk := range p.beside(lineKey(carrier, t)) {
 			add(lk)
 		}
 	}
@@ -1696,10 +1664,9 @@ func (p *Plan) swap(m *world.Manifest, carrier, a, b string, now, from int) ([]w
 		}
 		moved++
 		if to == f.Tail {
-			delete(p.ac, key)
-			delete(p.acLine, key)
+			p.ownLeg(key)
 		} else {
-			p.ac[key], p.acLine[key] = to, lineKey(f.Carrier, f.Tail)
+			p.giveLeg(key, to, lineKey(f.Carrier, f.Tail))
 		}
 	}
 	if moved == 0 {
@@ -1799,6 +1766,9 @@ func (p *Plan) Ferries(carrier string) []Ferry {
 	defer p.mu.RUnlock()
 	var out []Ferry
 	for lk, list := range p.ferries {
+		// A ferry is of the line of its aircraft, and an aircraft with no
+		// leg on the day has no line in the schedule: the ferries are
+		// read as they are kept, and a day has few.
 		if !strings.HasPrefix(lk, carrier+"/") {
 			continue
 		}
@@ -1894,6 +1864,14 @@ func (p *Plan) Fleet(m *world.Manifest, carrier string, now int) []Tail {
 
 // fleet is Fleet with the lock held.
 func (p *Plan) fleet(m *world.Manifest, carrier string, now int) []Tail {
+	return p.fleetOfType(m, carrier, now, "")
+}
+
+// fleetOfType is fleet for the aircraft of 1 type, and for each aircraft
+// when the type is "". An aircraft flies the legs of its own type only: a
+// swap is of 2 aircraft of 1 type. The lines of the other types have no
+// leg of these aircraft, and the list has each aircraft as fleet has it.
+func (p *Plan) fleetOfType(m *world.Manifest, carrier string, now int, typ string) []Tail {
 	all, _ := p.lines(m)
 	type item struct {
 		f     world.Flight
@@ -1902,12 +1880,12 @@ func (p *Plan) fleet(m *world.Manifest, carrier string, now int) []Tail {
 	}
 	by := map[string][]item{}
 	var tails []string
-	for lk, legs := range all {
-		if !strings.HasPrefix(lk, carrier+"/") {
+	for _, lk := range p.linesOf(all, carrier) {
+		if typ != "" && typeOf(all, carrier, lk[len(carrier)+1:]) != typ {
 			continue
 		}
 		tails = append(tails, lk[len(carrier)+1:])
-		for _, f := range legs {
+		for _, f := range all[lk] {
 			a := p.aircraft(f)
 			by[a] = append(by[a], item{f: f, at: f.DepMin})
 		}

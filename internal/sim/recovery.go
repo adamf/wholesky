@@ -587,6 +587,50 @@ func (s *Sim) positionForTomorrow(ctx context.Context, code string) {
 	s.sendHome(ctx, code)
 }
 
+// desksOfTheHour starts the pass of the hour: positionForTomorrow for
+// each carrier, in the order of the carriers' codes, beside the day's
+// loop. The carriers are worked one after another. The loop once started
+// a goroutine for each carrier each hour, and on the compiled sky 518 of
+// them asked for the plan's lock together while the loop asked for it for
+// each flight. A pass that is at work when the next hour comes goes over
+// the carriers once more when it ends, and no second pass starts. It
+// reports whether it started the goroutine of the passes.
+func (s *Sim) desksOfTheHour(ctx context.Context) bool {
+	s.hourAsked.Store(true)
+	if !s.hourAtWork.CompareAndSwap(false, true) {
+		return false
+	}
+	go func() {
+		for {
+			s.hourAsked.Store(false)
+			s.passOfTheHour(ctx)
+			s.hourAtWork.Store(false)
+			// An hour that came while the pass was at work has its pass
+			// now, unless the loop has started the passes again.
+			if !s.hourAsked.Load() || !s.hourAtWork.CompareAndSwap(false, true) {
+				return
+			}
+		}
+	}()
+	return true
+}
+
+// passOfTheHour is 1 pass of the hour over the carriers.
+func (s *Sim) passOfTheHour(ctx context.Context) {
+	s.hourPasses.Add(1)
+	codes := make([]string, 0, len(s.Tenants))
+	for code := range s.Tenants {
+		codes = append(codes, code)
+	}
+	sort.Strings(codes)
+	for _, code := range codes {
+		if ctx.Err() != nil {
+			return
+		}
+		s.positionForTomorrow(ctx, code)
+	}
+}
+
 // sendHome is the part of positionForTomorrow for the aircraft that the
 // day leaves out of place. The desk comes here also when a seat has
 // decided about a leg with no aircraft, and it does not look at the
