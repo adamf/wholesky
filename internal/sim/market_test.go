@@ -326,7 +326,11 @@ func TestLedgerIsRecountedFromADatabase(t *testing.T) {
 				t.Fatal(err)
 			}
 		}
-		tn.Store = store.Split{Messages: store.NewMem(), Records: mem}
+	}
+	// The recount reads each book through the split store. The tenants
+	// keep their own: a tenant that runs reads its store with no lock.
+	s.ledgerBook = func(st store.Store) store.Store {
+		return store.Split{Messages: store.NewMem(), Records: st.(*store.Mem)}
 	}
 	s.rebuildLedger(ctx)
 	s.Ledger.Record(first)

@@ -622,7 +622,14 @@ type Sim struct {
 	// ledgerFilled says the fill has just counted the carriers' books
 	// into the ledger, so the rebuild that follows need not read them.
 	ledgerFilled atomic.Bool
-	Switch       *node.Node
+	// ledgerBook, when a test sets it, gives the store that a recount of
+	// the ledger reads in place of a carrier's own. A test reads a book in
+	// memory as a database gives it, and does not change the store of a
+	// tenant that runs: the tenant's own goroutines read that field with
+	// no lock, and the race detector found the 2 together on 30 December
+	// 2026.
+	ledgerBook func(store.Store) store.Store
+	Switch     *node.Node
 	// Switches is every switch in the fabric, Switch being the first: the
 	// one with the console, the instruments and the distribution systems.
 	Switches []*node.Node
@@ -1647,7 +1654,11 @@ func (s *Sim) rebuildLedger(ctx context.Context) {
 	}
 	if !filled {
 		for code, t := range s.Tenants {
-			count(code, t.Store, false)
+			st := t.Store
+			if s.ledgerBook != nil {
+				st = s.ledgerBook(st)
+			}
+			count(code, st, false)
 		}
 	}
 	for _, g := range s.GDSes {
