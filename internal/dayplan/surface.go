@@ -378,17 +378,31 @@ func (p *Plan) grounds(m *world.Manifest) *ground {
 
 // taxiOut is the taxi time from the gate to the runway at an airport.
 func (p *Plan) taxiOut(ap string) int {
-	out, _ := p.TaxiTimes(ap)
+	out, _ := p.taxiTimes(ap)
 	return out
 }
 
 // TaxiTimes is an airport's taxi times in the plan, in minutes: from the
 // gate to the runway with no queue beyond the usual one, and from the
 // runway to the gate.
+//
+// It holds the plan's lock for the reading. The plan of a new day takes
+// the airports' tables of that day under the lock (rebuild), and a
+// reader with no lock read the tables while the midnight wrote them: the
+// race detector found it on 30 December 2026 in the lobby's reading of
+// the taxi times.
 func (p *Plan) TaxiTimes(iata string) (out, in int) {
 	if p == nil {
 		return airport.Taxi(iata, 0)
 	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.taxiTimes(iata)
+}
+
+// taxiTimes is TaxiTimes for a caller that holds the plan's lock, or that
+// builds a plan which no other goroutine has yet.
+func (p *Plan) taxiTimes(iata string) (out, in int) {
 	if p.gr != nil {
 		if o, ok := p.gr.out[iata]; ok {
 			return o, p.gr.in[iata]
@@ -416,12 +430,12 @@ func (p *Plan) TaxiOut(f world.Flight) int {
 		out, _ := airport.Taxi(f.From, 0)
 		return out
 	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
 	if p.gr == nil {
 		out, _ := p.taxiOf(f.From, 0)
 		return out
 	}
-	p.mu.RLock()
-	defer p.mu.RUnlock()
 	i, ok := p.gr.index[Key(f)]
 	pf := p.Flights[Key(f)]
 	if !ok || pf == nil {
@@ -433,12 +447,16 @@ func (p *Plan) TaxiOut(f world.Flight) int {
 // TaxiIn is the minutes from a flight's landing to its gate on the day:
 // the airport's taxi time, and the flight's wait for a gate.
 func (p *Plan) TaxiIn(f world.Flight) int {
-	_, in := p.TaxiTimes(f.To)
-	if p == nil || p.gr == nil {
+	if p == nil {
+		_, in := airport.Taxi(f.To, 0)
 		return in
 	}
 	p.mu.RLock()
 	defer p.mu.RUnlock()
+	_, in := p.taxiTimes(f.To)
+	if p.gr == nil {
+		return in
+	}
 	if pf := p.Flights[Key(f)]; pf != nil {
 		in += pf.GateWait + pf.Bus
 	}
@@ -448,11 +466,14 @@ func (p *Plan) TaxiIn(f world.Flight) int {
 // RunwayRate is an airport's normal rate of departures an hour in the
 // plan, and the rate at a minute of the day with the weather.
 func (p *Plan) RunwayRate(iata string, at int) (normal, now float64) {
-	if p == nil || p.gr == nil {
+	if p == nil {
 		return 0, 0
 	}
 	p.mu.RLock()
 	defer p.mu.RUnlock()
+	if p.gr == nil {
+		return 0, 0
+	}
 	normal = p.gr.rate[iata]
 	return normal, normal * p.rateFactor(iata, float64(at))
 }
