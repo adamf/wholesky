@@ -67,8 +67,9 @@ func localMinute(m *Manifest, iata string, min int) int {
 // longitude apart, and both have the clock of Tokyo: 9 hours ahead of UTC.
 // The route is 1,334 kilometres and its block time is 138 minutes. The
 // carrier has no hub with banks, so its aircraft leaves the base in the
-// first wave: at 06:00 by the clock of the base, which is 21:00 UTC,
-// minute 1,260. It lands at minute 1,398. The flight back leaves after
+// first wave. The first aircraft of a base has minute 65 of the wave
+// (TestTheFirstWaveOfABase): 06:05 by the clock of the base, which is
+// 21:05 UTC, minute 1,265. It lands at minute 1,403. The flight back leaves after
 // the turn, which is after the UTC midnight: its minute is over 1,440.
 // The carrier's quiet minute nearest to 04:00 at the hub is 19:00 UTC,
 // minute 1,140, and no aircraft is in the air then.
@@ -87,11 +88,11 @@ func TestADepartureIsByTheClockOfItsAirport(t *testing.T) {
 	if out.From != "EAA" || out.KM != 1334 || out.BlockMin != 138 {
 		t.Fatalf("the flight out is %+v", out)
 	}
-	if out.DepMin != 1260 || out.ArrMin != 1398 {
-		t.Errorf("the flight out leaves at %d and lands at %d, want 1260 and 1398", out.DepMin, out.ArrMin)
+	if out.DepMin != 1265 || out.ArrMin != 1403 {
+		t.Errorf("the flight out leaves at %d and lands at %d, want 1265 and 1403", out.DepMin, out.ArrMin)
 	}
-	if got := localMinute(m, "EAA", out.DepMin); got != 6*60 {
-		t.Errorf("the flight out leaves at minute %d of its airport's day, want 360", got)
+	if got := localMinute(m, "EAA", out.DepMin); got != 6*60+5 {
+		t.Errorf("the flight out leaves at minute %d of its airport's day, want 365", got)
 	}
 	turn := ScheduledTurn(out.Equipment, out.Seats, equipment.Network, out.KM)
 	if back.DepMin <= 1440 || back.DepMin < out.ArrMin+turn || back.DepMin > out.ArrMin+turn+19 || back.DepMin%5 != 0 {
@@ -261,10 +262,10 @@ func TestTheHubsOfACarrier(t *testing.T) {
 
 // The banks of a hub. A hub with 12 departures in a day has 4 banks,
 // which is the least, and a wave is 15 minutes wide. The first wave of
-// arrivals begins at 07:30 and the last at 22:30 - 15 - 45 - 15 = 21:15.
-// The 4 are 275 minutes apart: 07:30, 12:05, 16:40 and 21:15. The wave
+// arrivals begins at 07:00 and the last at 22:30 - 15 - 45 - 15 = 21:15.
+// The 4 are 285 minutes apart: 07:00, 11:45, 16:30 and 21:15. The wave
 // of the night begins at 23:00. A wave of departures begins 15 + 45 = 60
-// minutes after its wave of arrivals, and the wave of the dawn at 06:00.
+// minutes after its wave of arrivals, and the wave of the dawn at 07:00.
 //
 // A hub with 230 departures has (230 + 12) / 25 = 9 banks. A wave has
 // 230 / 10 = 23 flights and is 15 minutes wide. A hub with 900
@@ -272,10 +273,10 @@ func TestTheHubsOfACarrier(t *testing.T) {
 // 81 flights is 40 minutes wide.
 func TestTheBanksOfAHub(t *testing.T) {
 	h := newHub(12, 0)
-	if want := []int{450, 725, 1000, 1275, 1380}; !reflect.DeepEqual(h.arr, want) {
+	if want := []int{420, 705, 990, 1275, 1380}; !reflect.DeepEqual(h.arr, want) {
 		t.Errorf("the waves of arrivals begin at %v, want %v", h.arr, want)
 	}
-	if want := []int{360, 510, 785, 1060, 1335}; !reflect.DeepEqual(h.dep, want) {
+	if want := []int{420, 480, 765, 1050, 1335}; !reflect.DeepEqual(h.dep, want) {
 		t.Errorf("the waves of departures begin at %v, want %v", h.dep, want)
 	}
 	for _, c := range []struct{ departures, banks, width int }{{12, 4, 15}, {112, 4, 15}, {113, 5, 15}, {230, 9, 15}, {900, 10, 40}, {600, 10, 30}} {
@@ -309,14 +310,14 @@ func bankWorld(t *testing.T, seed int64) *Manifest {
 // wave k and a flight that leaves in the wave that follows are 45 to 79
 // minutes apart: 45 from the end of the wave of arrivals to the start of
 // the wave of departures, 15 for each wave, and 4 because a departure is
-// at a minute in steps of 5. A wave of departures is 335 minutes after
-// the wave of arrivals before the last, and the dawn is 420 minutes
+// at a minute in steps of 5. A wave of departures is 345 minutes after
+// the wave of arrivals before the last, and the dawn is 480 minutes
 // after the night. The connections in 45 to 180 minutes are therefore
 // the pairs of 1 flight in a wave of arrivals and 1 flight in the wave
 // of departures that follows, less the pairs that go back to the airport
 // that they came from.
 func TestTheFlightsOfAHubAreInItsBanks(t *testing.T) {
-	arr, dep := []int{450, 725, 1000, 1275, 1380}, []int{360, 510, 785, 1060, 1335}
+	arr, dep := []int{420, 705, 990, 1275, 1380}, []int{420, 480, 765, 1050, 1335}
 	for seed := int64(1); seed <= 8; seed++ {
 		m := bankWorld(t, seed)
 		c := m.Carriers[0]
@@ -519,21 +520,21 @@ func TestTheLinesOfTheLocalClockHoldAcrossTheDay(t *testing.T) {
 		// and does not land from 00:31 to 04:59.
 		for _, f := range legs {
 			out, in := localMinute(m, f.From, f.DepMin), localMinute(m, f.To, f.ArrMin)
-			if f.KM <= 3500 && (out < 6*60 || out > 22*60+30 || (in > 30 && in < 5*60)) {
+			if f.KM <= 3500 && (out < 5*60 || out > 22*60+30 || (in > 30 && in < 5*60)) {
 				t.Errorf("%s%s leaves at minute %d and lands at minute %d of its airports' days", f.Carrier, f.Number, out, in)
 			}
 		}
 		// The aircraft of a low-cost carrier leave in the first wave.
 		if model != equipment.Network {
 			at := localMinute(m, legs[0].From, legs[0].DepMin)
-			first[at >= 6*60 && at <= 8*60+5]++
+			first[at >= 5*60 && at < 10*60]++
 		}
 	}
 	if closed*10 < len(byTail)*7 {
 		t.Errorf("%d of %d aircraft end the day where they begin it", closed, len(byTail))
 	}
 	if first[true] == 0 || first[false]*10 > first[true] {
-		t.Errorf("%d aircraft of the low-cost carriers leave from 06:00 to 08:05 and %d do not", first[true], first[false])
+		t.Errorf("%d aircraft of the low-cost carriers leave from 05:00 to 10:00 and %d do not", first[true], first[false])
 	}
 	t.Logf("%d aircraft, %d end the day where they begin it; low-cost first wave %v", len(byTail), closed, first)
 }
@@ -605,7 +606,7 @@ func TestTheDefaultClockCompilesTheSameWorld(t *testing.T) {
 // have the clocks UTC, UTC+4 and UTC-3, and no night rule.
 //
 // A flight of 1,000 kilometres and 100 minutes between 2 airports with
-// the clock of UTC leaves from 06:00 to 22:30. With 130 minutes it lands
+// the clock of UTC leaves from 05:00 to 22:30. With 130 minutes it lands
 // at 00:30 when it leaves at 22:20, and that is the last minute: 5
 // minutes later it lands at 00:35. To the airport 3 hours behind, a
 // flight of 100 minutes that leaves at 06:00 lands at 04:40 by the clock
@@ -634,8 +635,8 @@ func TestTheHoursOfAFlight(t *testing.T) {
 		dep   int
 		level [3]bool
 	}{
-		{short, 5*60 + 55, [3]bool{false, false, true}},
-		{short, 6 * 60, [3]bool{true, true, true}},
+		{short, 4*60 + 55, [3]bool{false, false, true}},
+		{short, 5 * 60, [3]bool{true, true, true}},
 		{short, 22*60 + 30, [3]bool{true, true, true}},
 		{short, 22*60 + 35, [3]bool{false, false, true}},
 		{longer, 22*60 + 20, [3]bool{true, true, true}},
@@ -664,42 +665,135 @@ func TestTheHoursOfAFlight(t *testing.T) {
 	}
 }
 
-// The first wave of a base is 2 hours wide. 40 rotations leave AAA, each
-// with 250 minutes of block time each way and 60 minutes on the ground
-// at each end: 620 minutes for 1 aircraft, and 24,800 for the 40. The
-// compiler plans 960 minutes for an aircraft in a day, so the base has
-// 26 aircraft at the start. The wave has 25 minutes in steps of 5, from
-// 360 to 480, and aircraft j has minute 7 x j of the 25: the first 25
-// aircraft have each minute once, and the 26th has 360 again. A second
-// rotation would land after 00:30, so each of the other 14 rotations has
-// 1 more aircraft, which leaves in the same wave. Aircraft 1 and 26 have
-// minute 7 x 1 = 7 of the wave, which is 395. Aircraft 7 and 32 have
-// minute 49 - 25 = 24, which is 480. Aircraft 18 has minute 126 - 125 =
-// 1, which is 365, and aircraft 19 has minute 133 - 125 = 8, which is
-// 400: the next aircraft with those minutes would be the 43rd and 44th.
+// The first wave of a base. The table has the share of the aircraft in
+// each half hour from 05:00: 12.5, 11.1, 22.1, 13.5, 13.5, 7.3, 6.1, 2.7,
+// 1.1 and 0.9, which are 90.8 together. Aircraft j has the part
+// (j + 0.5) x 0.618 of the 90.8, less its whole part.
+//
+//	Aircraft 0: 0.309 x 90.8 = 28.06. The first 2 half hours have 23.6,
+//	and 4.46 of the 22.1 of the third is 6 minutes of its 30: minute 65.
+//	Aircraft 1: 0.927 x 90.8 = 84.18. 6 half hours have 80.0, and 4.18
+//	of 6.1 is 20 minutes: minute 200.
+//	Aircraft 2: 0.545 x 90.8 = 49.49. 3 half hours have 45.7, and 3.79
+//	of 13.5 is 8 minutes: minute 95.
+//
+// Of 1,000 aircraft each half hour has its share of the table to 1 in
+// 100. The table of a hub has 24.1 in 100 from 07:00 to 07:30, and
+// aircraft 0 of a hub has 30.9 of 100, which is in that half hour.
 func TestTheFirstWaveOfABase(t *testing.T) {
-	var flights []Flight
-	var rots []rotation
-	var ns []int
-	for n := 0; n < 40; n++ {
-		to := fmt.Sprintf("B%02d", n)
-		flights = append(flights,
-			Flight{Carrier: "ZL", From: "AAA", To: to, BlockMin: 250, Equipment: "320", Seats: 180, KM: 3000},
-			Flight{Carrier: "ZL", From: to, To: "AAA", BlockMin: 250, Equipment: "320", Seats: 180, KM: 3000})
-		rots = append(rots, rotation{out: 2 * n, back: 2*n + 1, ground: 60, of: 1, h: uint32(n * 37)})
-		ns = append(ns, n)
-	}
-	p := &localPlan{flights: flights, off: map[string]int{}}
-	p.lines(ns, rots)
-	at := map[int]int{}
-	for n := range rots {
-		dep := flights[2*n].DepMin
-		at[dep]++
-		if dep < 360 || dep > 480 || flights[2*n+1].DepMin != dep+310 {
-			t.Errorf("rotation %d leaves at %d and comes back at %d", n, dep, flights[2*n+1].DepMin)
+	for j, want := range []int{65, 200, 95} {
+		if got := firstWaveMinute(j); got != want {
+			t.Errorf("aircraft %d of a base leaves at minute %d of the wave, want %d", j, got, want)
 		}
 	}
-	if at[360] != 2 || at[480] != 2 || at[395] != 2 || at[365] != 1 || at[400] != 1 || len(at) != 25 {
-		t.Errorf("the aircraft leave at %v", at)
+	var half [10]int
+	for j := 0; j < 1000; j++ {
+		m := firstWaveMinute(j)
+		if m < 0 || m >= 300 || m%5 != 0 {
+			t.Fatalf("aircraft %d leaves at minute %d of the wave", j, m)
+		}
+		half[m/30]++
+	}
+	for k, share := range firstWaveShare {
+		if want := share / 90.8 * 1000; float64(half[k]) < want-10 || float64(half[k]) > want+10 {
+			t.Errorf("half hour %d has %d of 1,000 aircraft, want %.0f", k, half[k], want)
+		}
+	}
+	if got := waveMinute(hubWaveShare[:], 0); got/30 != 4 {
+		t.Errorf("aircraft 0 of a hub is at minute %d of the wave, want the half hour from 07:00", got)
+	}
+}
+
+// The aircraft of a hub. The hub has 4 banks: waves of arrivals at 420,
+// 705, 990 and 1,275, waves of departures at 420 (the dawn), 480, 765,
+// 1,050 and 1,335, and the clock of UTC. A route has 2 rotations a day,
+// with 60 minutes of block time and 50 minutes on the ground.
+//
+// The second rotation is a night rotation. The only wave of departures
+// from 18:30 is the one at 1,335: the flight out leaves then and lands
+// at 1,395. The only wave of arrivals before 09:00 is the one at 420:
+// the flight back leaves the other airport at 360 and lands at 420. The
+// aircraft can leave the hub again at 470.
+//
+// The first rotation takes that aircraft: out in the wave at 480, at the
+// other airport from 540, and back in the first wave of arrivals that
+// it can reach with its 50 minutes, the one at 705: it leaves at 645.
+//
+// 1 aircraft flies the 4 legs. A route with 1 rotation a day and no
+// aircraft at the hub has an aircraft that stood the night there: the
+// first such aircraft is free from 07:00 and leaves in the wave of the
+// dawn at 420.
+func TestTheAircraftOfAHubStandTheNightAway(t *testing.T) {
+	legs := func(n int) []Flight {
+		var out []Flight
+		for i := 0; i < n; i++ {
+			out = append(out,
+				Flight{Carrier: "ZH", Number: fmt.Sprintf("%04d", 2*i+1), From: "HHH", To: "SSS", BlockMin: 60, Equipment: "320", Seats: 150, KM: 600},
+				Flight{Carrier: "ZH", Number: fmt.Sprintf("%04d", 2*i+2), From: "SSS", To: "HHH", BlockMin: 60, Equipment: "320", Seats: 150, KM: 600})
+		}
+		return out
+	}
+	flights := legs(2)
+	p := &localPlan{flights: flights, off: map[string]int{}}
+	rots := []rotation{{out: 0, back: 1, ground: 50, i: 0, of: 2}, {out: 2, back: 3, ground: 50, i: 1, of: 2}}
+	if rest := p.hubLines(newHub(12, 0), []int{0, 1}, rots); len(rest) != 0 {
+		t.Fatalf("%d rotations have no minute", len(rest))
+	}
+	if got, want := []int{flights[0].DepMin, flights[1].DepMin, flights[2].DepMin, flights[3].DepMin}, []int{480, 645, 1335, 360}; !reflect.DeepEqual(got, want) {
+		t.Errorf("the 4 flights leave at %v, want %v", got, want)
+	}
+	// The flight back of the night rotation is in the next operating day.
+	rots[1].shift = 1
+	assignLocal(flights, rots)
+	for _, f := range flights {
+		if f.Tail != "WZH001" {
+			t.Errorf("the flight at %d has the aircraft %s, want 1 aircraft for the 4", f.DepMin, f.Tail)
+		}
+	}
+	// The waves of a night rotation are its own draw among the waves of
+	// the evening and of the morning. This hub has 1 of each, so a
+	// rotation with another draw has the same 2 waves.
+	flights = legs(2)
+	p = &localPlan{flights: flights, off: map[string]int{}}
+	rots[1].h = 1<<14 | 1<<17
+	if p.hubLines(newHub(12, 0), []int{0, 1}, rots); flights[2].DepMin != 1335 || flights[3].DepMin != 360 {
+		t.Errorf("a night rotation with another draw leaves at %d and comes back at %d, want 1335 and 360", flights[2].DepMin, flights[3].DepMin)
+	}
+	// A rotation takes the aircraft that is free first. A second route
+	// has 130 minutes of block time: the flight back of its night
+	// rotation would leave at 04:50 for the wave at 420, which is before
+	// the day. It leaves at 575, lands in the wave at 705, and its
+	// aircraft is free at 755. The first
+	// rotation of the first route takes the aircraft that is free at 470
+	// and leaves in the wave at 480, and not the one at 765.
+	flights = legs(4)
+	for i := 4; i < 8; i++ {
+		flights[i].BlockMin, flights[i].To, flights[i].From = 130, flights[i].To+"2", flights[i].From+"2"
+	}
+	flights[4].From, flights[6].From, flights[5].To, flights[7].To = "HHH", "HHH", "HHH", "HHH"
+	p = &localPlan{flights: flights, off: map[string]int{}}
+	two := []rotation{{out: 0, back: 1, ground: 50, i: 0, of: 2}, {out: 2, back: 3, ground: 50, i: 1, of: 2},
+		{out: 4, back: 5, ground: 50, i: 0, of: 2}, {out: 6, back: 7, ground: 50, i: 1, of: 2}}
+	if p.hubLines(newHub(12, 0), []int{0, 1, 2, 3}, two); flights[7].DepMin != 575 || flights[0].DepMin != 480 || flights[4].DepMin != 765 {
+		t.Errorf("the flight back of the long night rotation leaves at %d, and the 2 first rotations at %d and %d, want 575, 480 and 765", flights[7].DepMin, flights[0].DepMin, flights[4].DepMin)
+	}
+	// A flight out that lands in the morning has no night at the other
+	// airport. The other airport is 150 minutes ahead of the hub and 263
+	// minutes away. The flight out of 1,335 lands at 1,598, which is
+	// 05:08 there. The flight back for the wave at 420 leaves at 155,
+	// which is 05:05 there: 3 minutes before the aircraft lands. The
+	// rotation is not a night rotation.
+	east := []Flight{
+		{Carrier: "ZH", From: "HHH", To: "EEE", BlockMin: 263, Equipment: "320", Seats: 150, KM: 3052},
+		{Carrier: "ZH", From: "EEE", To: "HHH", BlockMin: 263, Equipment: "320", Seats: 150, KM: 3052},
+	}
+	p = &localPlan{flights: east, off: map[string]int{"EEE": 150}}
+	if _, ok := p.night(&rotation{out: 0, back: 1, ground: 50, i: 1, of: 2}, newHub(12, 0), 4); ok {
+		t.Errorf("a rotation with no night at the other airport is a night rotation: out at %d, back at %d", east[0].DepMin, east[1].DepMin)
+	}
+	flights = legs(1)
+	p = &localPlan{flights: flights, off: map[string]int{}}
+	if rest := p.hubLines(newHub(12, 0), []int{0}, []rotation{{out: 0, back: 1, ground: 50, i: 0, of: 1}}); len(rest) != 0 || flights[0].DepMin != 420 || flights[1].DepMin != 645 {
+		t.Errorf("the rotation of an aircraft that stood the night at the hub leaves at %d and comes back at %d, want 420 and 645", flights[0].DepMin, flights[1].DepMin)
 	}
 }

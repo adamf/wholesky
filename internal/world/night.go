@@ -157,6 +157,10 @@ type rotation struct {
 	// schedule by the local clock reads them (local.go).
 	i, of int
 	h     uint32
+	// shift is the count of the carrier's operating days from the day of
+	// the flight out to the day of the flight back: 0 for a rotation that
+	// comes back in the day.
+	shift int
 }
 
 // planNights moves each rotation that a night rule is in the way of. A

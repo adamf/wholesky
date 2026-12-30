@@ -5,6 +5,8 @@ import (
 	"path/filepath"
 	"sort"
 	"strconv"
+
+	"github.com/adamf/wholesky/internal/equipment"
 )
 
 // The United States from the T-100 record.
@@ -51,7 +53,9 @@ import (
 //     the shares of the pair in the other direction, then the selling
 //     carrier with the most of the operator's flights at the 2 airports,
 //     then the operator's largest selling carrier. A carrier that the
-//     table does not have as an operator sells its own flights.
+//     table does not have as an operator sells its own flights, but for
+//     an operator of the table of operators (operators.csv): each of its
+//     flights goes to the carrier that a page says it flies for.
 //
 // The status table goes before the record. A carrier of the record that
 // ceased or merged in or after the record's first month is not in the
@@ -62,6 +66,11 @@ const (
 	segmentsFile       = "t100-segments.csv"
 	recordCarriersFile = "t100-carriers.csv"
 	sellingFile        = "us-selling-carriers.csv"
+	// operatorsFile has the carriers that fly each of their flights for
+	// 1 other carrier, each row with the page that says so. The compiler
+	// reads it for an operator that the selling table does not have: the
+	// on-time record has no flight across a border.
+	operatorsFile = "operators.csv"
 
 	// recordFrom is the first month of the record and recordDays its days.
 	recordFrom = "2025-07"
@@ -120,6 +129,14 @@ func readRecord(dir string, status map[string]carrierStatus) (*record, error) {
 	if err != nil {
 		return nil, err
 	}
+	stated, err := readTable(filepath.Join(dir, operatorsFile))
+	if err != nil {
+		return nil, err
+	}
+	fliesFor := map[string]string{}
+	for _, r := range stated {
+		fliesFor[r["operator"]] = r["carrier"]
+	}
 	rec := &record{us: map[string]bool{}, routes: map[string]map[string]*segment{}, names: map[string]string{}, seats: map[string]int{}, domestic: map[string]float64{}}
 	for _, r := range named {
 		rec.names[r["code"]] = r["name"]
@@ -163,6 +180,9 @@ func readRecord(dir string, status map[string]carrierStatus) (*record, error) {
 	// share.
 	shares := func(op, src, dst string) map[string]float64 {
 		if all[op] == nil {
+			if carrier := fliesFor[op]; carrier != "" {
+				return map[string]float64{carrier: 1}
+			}
 			return map[string]float64{op: 1}
 		}
 		m := sells[segmentKey(op, src, dst)]
@@ -262,6 +282,19 @@ func readRecord(dir string, status map[string]carrierStatus) (*record, error) {
 		rec.domestic[carrier] = home[carrier] / n
 	}
 	return rec, nil
+}
+
+// seatsOf is the seats of a type with no cabin layout at the carrier that
+// flies it: the mean seats of a departure of that carrier and type in
+// the record, or the seats of the reference table. A nil record has the
+// seats of the reference table.
+func (rec *record) seatsOf(flies, eq string) int {
+	if rec != nil {
+		if n := rec.seats[flies+"/"+eq]; n > 0 {
+			return n
+		}
+	}
+	return equipment.Type(eq, 0).Seats
 }
 
 // touches says a pair of airports touches the United States: by the

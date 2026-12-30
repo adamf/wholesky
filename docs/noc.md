@@ -2843,8 +2843,10 @@ compiler plans no flight into the hours of a rule under any offset of
 the year.
 
 **The hours of a flight.** A flight of 3,500 km or less leaves from
-0600 to 2230 by the clock of its origin, and does not land from 0030 to
-0500 by the clock of its destination. A flight of more than 3,500 km
+0500 to 2230 by the clock of its origin, and does not land from 0030 to
+0500 by the clock of its destination. The compiler puts a flight before
+0600 only where the on-time record has one: in the first wave of a
+base, and from another airport to the first banks of a hub. A flight of more than 3,500 km
 leaves from 0600 to midnight and does not land from 0100 to 0500. The
 compiler prefers 2 windows for it: a departure from 1700 with a landing
 from 0500 to noon, and a departure before 1300 with a landing after
@@ -2865,16 +2867,39 @@ Those flights land at the large airports of Europe from 5 am to 11 am
 arrivals, and a wave of departures that begins 45 minutes after the
 wave of arrivals ends. A hub has 1 bank for each 25 departures of its
 carrier in a day, 4 at the least and 10 at the most. The first wave of
-arrivals begins at 0730 by the hub's clock, the last wave of departures
+arrivals begins at 0700 by the hub's clock, the last wave of departures
 ends at 2230, and the banks are at equal steps between. A wave of the
-dawn at 0600 has only departures, and a wave of the night at 2300 has
+dawn at 0700 has only departures, and a wave of the night at 2300 has
 only arrivals. A wave is as wide in minutes as half of its flights,
-from 15 to 40. A flight from a hub leaves in a wave of departures, and
-its flight back lands in the first wave of arrivals that the turn at
-the other airport lets it reach. The aircraft waits at the other
-airport for that wave. An aircraft that cannot be back in the day
-stands the night there and lands in a wave of the next morning. A
-route's rotations of the day take waves that are apart in the day.
+from 15 to 40. Each flight from a hub leaves in a wave of departures,
+and each flight to it lands in a wave of arrivals.
+
+**The aircraft of a hub.** The compiler plans the rotations of a hub by
+type and operator, with the aircraft that are there
+(`hubLines`). The last rotation of the day of a route with 2 or more is
+a night rotation: its flight out leaves in a wave of departures from
+1830, the aircraft stands the night at the other airport, and its
+flight back lands in a wave of arrivals before 0900. A hub with 9 or 10
+banks has 3 such waves in the evening and 2 in the morning, and which
+one a rotation has is its own draw. Each other rotation takes the
+aircraft that is free first at the hub, in the order of the rotations'
+parts of the day: out in the first wave of departures after the
+aircraft is free, and back in the first wave of arrivals that the turn
+at the other airport lets it reach. The aircraft waits at the other
+airport for that wave. A rotation that no aircraft at the hub can fly
+and be back in the day has 1 more aircraft, which stood the night at
+the hub. In the on-time record of 26 November 2025, 407 aircraft of
+American, Delta and United begin the day at Dallas/Fort Worth,
+Charlotte, Atlanta, Chicago O'Hare, Denver or Houston, and 1,916 begin
+it at another airport. The first departure of the 407, by half hour
+from 0500, in 100: 2.0, 0.2, 4.4, 0.5, 24.1, 10.1, 13.5, 5.9, 2.7 and
+7.4, and 29.2 from 1000. An aircraft that stood the night at the hub is
+free from its half hour of that table, and the 29.2 are in equal parts
+to 1300, which is the world's own. At those 6 hubs the record has 1.6
+and 1.9 in 100 of the day's arrivals in the 2 half hours from 0600, and
+2.6, 2.7, 3.8 and 5.0 in the 4 from 0700: the first wave of arrivals of
+the schedule begins at 0700. The hours 1830 and 0900 are the world's
+own.
 American had 9 banks at Dallas/Fort Worth for more than 10 years, with
 "nearly 80" departures in the large bank of the morning, and goes to 13
 in 2026
@@ -2898,11 +2923,16 @@ carrier with fewer than 12 departures a day at its `hub`.
 
 **The lines of a base.** A rotation that touches no hub is flown from
 its busier airport. The aircraft of that base leave it in a first wave
-from 0600 to 0800 and fly rotation after rotation, each after the turn
-of its type, until no rotation can be back by 0030. Ryanair's turn is
-25 minutes (<https://careers.ryanair.com/operations/>), and the
-schedule gives 25 to 30 to a low-cost carrier's narrow-body, as before.
-The first wave of 2 hours is the world's number.
+and fly rotation after rotation, each after the turn of its type, until
+no rotation can be back by 0030. Ryanair's turn is 25 minutes
+(<https://careers.ryanair.com/operations/>), and the schedule gives 25
+to 30 to a low-cost carrier's narrow-body, as before. The first wave is
+from the on-time record of 26 November 2025: the first departure of
+each of the 1,388 aircraft of Southwest, Frontier, Spirit, Allegiant
+and JetBlue, by its scheduled local time. By half hour from 0500, in
+100: 12.5, 11.1, 22.1, 13.5, 13.5, 7.3, 6.1, 2.7, 1.1 and 0.9. 0.8 left
+before 0500 and 8.5 from 1000, and they are not in the wave. The
+aircraft of a base take the minutes of the wave in those shares.
 
 **The aircraft.** `assignTails` gave each aircraft its day free at
 minute 0, also when its last leg of the day before was in the air: in
@@ -2911,7 +2941,7 @@ lands after the line's own first departure of the next day. In the
 schedule by the local clock an aircraft takes a leg only when it then
 has the turn of its type before its own first leg of the next day. The
 flight back of a rotation has the aircraft of its flight out. An
-aircraft flies the flights of 1 operator. 8,368 of the 30,264 lines end
+aircraft flies the flights of 1 operator. 8,810 of the 28,854 lines end
 the day at another airport than the one where they begin it (13,627 of
 31,552 before). The fault of `assignTails` is still in the schedule of
 the default clock, which must stay as it is until the simulator flies
@@ -2926,11 +2956,11 @@ scheduled local times and the carrier that sold the flight).
 
 | Carrier and hub | Record of 26 November 2025 | Local clock | UTC clock |
 | --- | --- | --- | --- |
-| American, Dallas/Fort Worth | 10,090 (795 arrivals) | 10,064 (850) | 1,860 (230) |
-| American, Charlotte | 8,470 (632) | 8,330 (639) | 2,102 (229) |
-| Delta, Atlanta | 10,184 (768) | 10,326 (875) | 2,580 (318) |
-| United, Chicago O'Hare | 7,916 (541) | 8,063 (594) | 1,092 (136) |
-| United, Denver | 8,081 (493) | 7,685 (538) | 1,009 (120) |
+| American, Dallas/Fort Worth | 10,090 (795 arrivals) | 10,056 (850) | 1,860 (230) |
+| American, Charlotte | 8,470 (632) | 8,899 (639) | 2,102 (229) |
+| Delta, Atlanta | 10,184 (768) | 9,555 (875) | 2,580 (318) |
+| United, Chicago O'Hare | 7,916 (541) | 8,075 (594) | 1,092 (136) |
+| United, Denver | 8,081 (493) | 8,217 (538) | 1,009 (120) |
 
 **The carriers that no longer fly.** `data/carrier-status.csv` says what
 became of each of the 518 carriers of the world since 2014, each row
@@ -2995,10 +3025,30 @@ of Transportation Statistics, July 2025 to June 2026, in place of the
   the shares of the other direction, then the selling carrier with the
   most of the operator's flights at the 2 airports, then the operator's
   largest. The flight is the selling carrier's, in its banks, with the
-  regional carrier as `operator`. 10 operators fly 7,587 flights a day.
-  A carrier that the record does not have as an operator sells its own
-  flights: Jazz and Air Canada rouge are carriers of the world, and in
-  the industry Air Canada sells their flights.
+  regional carrier as `operator`. 12 operators fly 7,793 flights a day.
+  The record has no flight across a border. `data/operators.csv` has
+  the operators that fly each of their flights for 1 carrier, each row
+  with the page that says so: Jazz (158 flights a day) and Air Canada
+  rouge (48) fly for Air Canada. A carrier that neither table has as an
+  operator sells its own flights.
+- The code 699 of the table. The code list of the table names it
+  "A321Neoxlr", and the script has it as the A321-200. The table was
+  set beside the fleet tables of the carriers' articles in Wikipedia on
+  30 December 2026. United, Hawaiian and Alaska have the A321neo only,
+  and they report under 721 only: 200.0, 189.0 and 188.9 seats for a
+  departure, where the fleet tables have 200 for United and 189 for
+  Hawaiian. A carrier with both types reports under both codes, and
+  the seats are those of its 2 types. American has 186.2 seats under
+  699 and 195.1 under 721: its A321-200 has 190 seats, and 102 on 15
+  aircraft, and its A321neo 196. Delta has 189.5 and 193.8, against 191
+  and 194. Frontier has 230.0 and 234.9, against 230 and 240. Spirit
+  has 222.0 and 229.0, against 229 for both. JetBlue has 178.1 and
+  170.9: its A321-200 has 159 or 200 seats and its A321neo 138, 160 or
+  200. Under 698 American, Delta, United and Allegiant have 128.1,
+  132.0, 126.0 and 156.0 seats, and their A319 has 128, 132, 126 and
+  156. Under 694 American, Delta, United and JetBlue have 150.0, 157.0,
+  150.0 and 161.3, and their A320 has 150, 157, 150 and 162. The
+  mapping stays.
 - The status table goes before the record. Spirit ceased on 2 May 2026
   and is not in the world, and Hawaiian's flights are Alaska's.
 - A carrier that began after 2014 comes into the world with the code
@@ -3015,10 +3065,10 @@ December 2026. A full day is a day on which each flight flies.
 
 | | UTC clock | Local clock |
 | --- | --- | --- |
-| Flights on a full day, and the mean of a week | 103,688 and 100,878 | 105,073 and 101,124 |
-| Carriers, and operators beside them | 518 | 434 and 10 |
+| Flights on a full day, and the mean of a week | 103,688 and 100,878 | 105,073 and 100,627 |
+| Carriers, and operators beside them | 518 | 432 and 12 |
 | Airports | 2,883 | 2,896 |
-| Aircraft in the lines, and out of them | 31,552 and 1,209 | 30,264 and 1,128 |
+| Aircraft in the lines, and out of them | 31,552 and 1,209 | 28,854 and 1,055 |
 | Types | 5 | 45 |
 | Flights from an airport of Asia | 34,456 | 32,810 |
 | Europe | 35,130 | 30,726 |
@@ -3028,19 +3078,42 @@ December 2026. A full day is a day on which each flight flies.
 | Oceania | 2,465 | 2,364 |
 | Flights inside the United States (the table: 22,862) | 13,663 | 23,145 |
 | Flights to and from it (the table: 4,427) | 4,919 | 4,750 |
-| Block hours of an aircraft a day: network carriers | 7.92 | 8.02 |
-| Low-cost carriers | 8.49 | 10.46 |
-| Ultra-low-cost carriers | 9.47 | 11.18 |
+| Block hours of an aircraft a day: network carriers | 7.92 | 8.44 |
+| Low-cost carriers | 8.49 | 10.86 |
+| Ultra-low-cost carriers | 9.47 | 11.62 |
 
 The carriers of the United States flew 10.7 block hours a day for each
 aircraft in 2019, and their wide-bodies 13.0: Southwest 10.5, JetBlue
 11.9 and Spirit 12.2 (the MIT Airline Data Project, from Form 41,
 <https://web.mit.edu/airlinedata/www/2020%2012%20Month%20Documents/Aircraft%20and%20Related/Total%20Fleet/Average%20Daily%20Block%20Hour%20Utilization%20of%20Total%20Operating%20Fleet.htm>).
-A network carrier's aircraft of the schedule fly less than that: an
-aircraft waits at the other airport for a bank, and the routes outside
-the United States still have 1 to 4 flights a day by a rule. The Boeing
-777-300ER flies 11.2 hours a day in the schedule and 16.5 in the
-schedule of the UTC clock, which has no hours for a long flight.
+American flew 9.9 to 11.1 hours in 2016 to 2019, Delta 10.2 to 10.4
+and United 10.3 to 10.8, with 1 year at 12.4. The Boeing 777-300ER flies 11.2 hours a day in the schedule
+and 16.5 in the schedule of the UTC clock, which has no hours for a
+long flight.
+
+The day of an aircraft that a carrier flies itself, in hours, by what
+it does. A turn is counted as 55 minutes, 75 for an aircraft of 200
+seats or more, and 100 after or before a leg of 4,500 km or more. The
+wait is the time on the ground over that. The night is from the last
+landing of a day to the first departure of the next.
+
+| Carrier | Block | Turn | Wait at a hub | Wait at another airport | Night | Legs |
+| --- | --- | --- | --- | --- | --- | --- |
+| American | 9.90 | 1.94 | 0.41 | 1.26 | 10.48 | 3.1 |
+| Delta | 9.77 | 1.96 | 0.43 | 1.26 | 10.58 | 3.1 |
+| United | 9.89 | 1.56 | 0.63 | 0.99 | 10.93 | 2.7 |
+| Lufthansa | 8.60 | 1.43 | 0.89 | 0.88 | 12.19 | 2.5 |
+| Southwest | 11.26 | 2.64 | 0.05 | 0.26 | 9.79 | 5.3 |
+
+Until the hubs were planned with their aircraft, a rotation of a hub
+had a wave of departures by its part of the day, whatever aircraft was
+at the hub then. American's aircraft flew 8.98 hours, Delta's 9.04,
+United's 8.91 and Lufthansa's 8.40, and the night of American's
+aircraft was 11.47 hours. What is left is the wait at the other airport
+for a bank, 1.0 to 1.3 hours a day, and the night: no flight of 3,500 km
+or less leaves after 2230 or lands after 0030. Lufthansa's routes are
+of the 2014 file, with 1 to 4 flights a day by a rule, and its aircraft
+fly 2.5 legs a day.
 
 Departures by the hour of the airport's own clock, from 0000 to 2300,
 at 3 airports. The record is the on-time record of 26 November 2025.
@@ -3048,17 +3121,58 @@ at 3 airports. The record is the on-time record of 26 November 2025.
 | Airport | Schedule | Departures in each hour |
 | --- | --- | --- |
 | Denver | Record | 4 0 0 0 0 16 29 59 43 69 50 86 34 83 34 50 41 77 40 68 76 24 24 13 |
-| | Local clock | 0 0 0 0 0 0 137 81 47 21 81 74 34 83 63 43 72 87 27 57 37 7 28 0 |
+| | Local clock | 0 0 0 0 0 47 56 68 104 74 44 68 48 50 59 47 44 68 37 66 65 7 27 0 |
 | | UTC clock | 17 29 19 31 28 35 29 28 38 36 46 28 22 15 25 7 4 4 1 1 2 0 1 30 |
-| Frankfurt | Local clock | 0 0 0 0 0 0 75 9 78 14 45 12 50 27 38 3 33 32 28 11 21 0 0 0 |
+| Frankfurt | Local clock | 0 0 0 0 0 2 18 53 71 7 48 15 82 10 32 7 24 32 13 11 51 0 0 0 |
 | | UTC clock | 0 0 0 0 0 0 3 43 45 48 46 48 34 37 33 28 33 24 36 31 27 0 0 0 |
-| Beijing | Local clock | 0 0 0 0 0 0 114 51 77 23 65 46 81 76 34 61 19 43 58 17 34 6 23 2 |
+| Beijing | Local clock | 0 0 0 0 0 31 60 50 69 52 42 90 45 52 32 60 38 39 93 9 38 10 18 2 |
 | | UTC clock | 40 51 50 48 55 67 10 13 12 12 7 2 5 1 37 47 45 42 67 43 50 43 55 51 |
 
-The hour from 0600 has more departures in the schedule than in the
-record: 137 against 29 at Denver. Each aircraft of a base and each
-aircraft that stood the night at a hub leaves in the first 2 hours of
-the day, and the record has first departures from 0500 to 0900.
+**The morning.** The record of 26 November 2025 has these shares in 100
+of a day's departures in the hours from 0500, 0600, 0700, 0800 and
+0900. American, Delta and United at the 6 hubs above: 0.2, 0.5, 6.6,
+6.7 and 7.4. Southwest at its 10 largest airports: 3.9, 4.3, 7.9, 6.8
+and 6.6. Chicago O'Hare 0.7, 2.9, 6.7, 8.9, 6.2. Atlanta 0.3, 2.0, 4.2,
+7.8, 9.3. Denver 1.7, 3.2, 6.4, 4.7, 7.5. Dallas/Fort Worth 1.2, 2.1,
+6.7, 10.1, 3.2. Charlotte 0.7, 1.4, 8.0, 2.8, 9.0. Phoenix 1.9, 3.6,
+4.4, 8.6, 5.9. Los Angeles 2.5, 4.6, 6.0, 8.6, 8.8. Las Vegas 2.9, 7.2,
+9.4, 5.9, 6.5. Houston 2.0, 2.7, 9.4, 2.0, 8.0. LaGuardia 0.4, 6.5,
+6.1, 7.7, 7.1. The first wave of a base and the aircraft of a hub are
+shaped to the record, as above. Until then each aircraft of a base
+left from 0600 to 0800 and a hub had a wave of the dawn at 0600: Denver
+had 137 departures from 0600 to 0700, and it has 56 where the record
+has 29. The table has the sum over the 24 hours of the difference
+between the departures of the schedule and of the record, at the 10
+airports of the record with the most departures.
+
+| Airport | Before | Now |
+| --- | --- | --- |
+| Chicago O'Hare | 580 | 486 |
+| Atlanta | 516 | 436 |
+| Denver | 419 | 297 |
+| Dallas/Fort Worth | 523 | 369 |
+| Charlotte | 458 | 460 |
+| Phoenix | 361 | 303 |
+| Los Angeles | 341 | 247 |
+| Las Vegas | 226 | 174 |
+| Houston | 497 | 345 |
+| LaGuardia | 249 | 199 |
+
+**The departure control.** The fleet of the departure control
+(`fleetData` in `internal/host/ground.go`) has 39 of the 45 types: the
+7 of before, the 15 that came with the schedule, and the 17 others
+that the schedule has on more than 200 flights a day. The take-off
+weight of a new row is the one of the reference table. The dry
+operating weight is the empty weight of the type's article in Wikipedia
+for 15 of the 32 rows: the Beechcraft 1900D, the Twin Otter, the Saab
+340B, the Dash 8-100, -300 and -400, the CRJ200 and CRJ700, the ERJ
+145, the Embraer 170, 190 and 195, the 717, the 737-700 and the
+737-900ER. Each other figure is the world's own, by 1 rule: the weights
+and the limits of the holds are those of a type of the fleet (the ATR
+72, the Embraer 175, the A320, the A321, the 737-800 or the 787-9) in
+the ratio of the take-off weights, and the arms are in the ratio of the
+rows of the cabins. The 32 types have a cabin layout for each kind of
+carrier ([business.md](business.md#the-layouts)).
 
 [known-defects.md](known-defects.md#open-the-schedule-by-the-local-clock)
 has what the schedule does not have.

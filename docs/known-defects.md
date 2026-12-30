@@ -1731,13 +1731,15 @@ the fixed list, because the world still flies the schedule of before.
   is `utc` by default, and the default compiles the manifest of before,
   byte for byte. No day of the new schedule was flown: its figures are
   of the compiled manifest.
-- **The departure control has 7 of the 45 types.** The schedule by the
-  local clock has 45 aircraft types. The fleet of the departure control
-  (`internal/host/ground.go`) has 7. A flight of another type has 1
-  main cabin of the flight's seats there, the load sheet of the default
-  type and a crew of 2 and 4: a network carrier's Boeing 737-900 sells
-  no business cabin. The cabin layouts (`internal/cabins`) and the
-  reference table have the 15 types that came with the schedule.
+- **The departure control has 39 of the 45 types.** The 6 others are
+  the A220-100, the A380, the A350-1000, the A330-900, the 787-10 and
+  the 747-8, with 710 flights a day together. A flight of such a type
+  has 1 main cabin of the flight's seats there and the load sheet of
+  the default type. The crew of the load message is 2 and 4 for each
+  type that is not 1 of the 7 of before. The weights of the 32 new rows
+  are scaled from a type of the fleet, but for the take-off weight and,
+  for 15 of them, the dry operating weight
+  ([noc.md](noc.md#the-schedule-by-the-local-clock)).
 - **The schedule has 1 season.** A minute of the manifest is right by
   the clocks of 15 January 2027. In the northern summer a flight from an
   airport with summer time leaves 1 hour later by its local clock, and a
@@ -1767,36 +1769,30 @@ the fixed list, because the world still flies the schedule of before.
   when the table does not say that the older holder ceased: E9 has the
   2014 routes of Compagnie Africaine d'Aviation and the flights to the
   United States of Evelop Airlines, under the name of the second.
-- **Jazz and Air Canada rouge sell their own flights.** The on-time
-  record has the selling carrier of a flight inside the United States
-  only. A carrier that it does not have as an operator is a carrier of
-  the world: Jazz has 158 flights a day and Air Canada rouge 48, and in
-  the industry Air Canada sells them.
-- **The first hour of the day has too many departures.** Each aircraft
-  of a base leaves from 0600 to 0800, and each aircraft that stood the
-  night at a hub leaves in the wave of the dawn at 0600. Denver has 137
-  departures from 0600 to 0700 in the schedule, and 29 in the on-time
-  record of 26 November 2025, which has first departures from 0500 to
-  0900.
-- **A network carrier's aircraft fly 8.0 hours a day.** The carriers of
-  the United States flew 10.7 in 2019. An aircraft waits at the other
-  airport for a bank, and a hub with 4 banks has them 275 minutes
-  apart.
-- **28 in 100 of the lines end the day where they do not begin it.**
-  8,368 of 30,264 lines. The count of aircraft at each airport holds
+- **The table of the operators has 2 rows.** `data/operators.csv` has
+  Jazz and Air Canada rouge. An operator of another country that flies
+  for 1 carrier and that the table does not have sells its own flights.
+- **A hub's departures are in waves that the record does not have.**
+  Chicago O'Hare has 169 departures from 0800 to 0900 in the schedule
+  and 97 in the on-time record of 26 November 2025. The sum of the
+  differences by hour at the 10 airports of the record with the most
+  departures is 3,316 departures. It was 4,170 before the morning was
+  shaped to the record.
+- **A network carrier's aircraft fly 8.4 hours a day.** American's fly
+  9.9, and flew 9.9 to 11.1 in 2016 to 2019. An aircraft waits 1.0 to
+  1.3 hours a day at the other airport for a bank, and its night is 10.5
+  hours: no flight of 3,500 km or less leaves after 2230. Outside the
+  United States a hub with 4 banks has them 285 minutes apart.
+- **31 in 100 of the lines end the day where they do not begin it.**
+  8,810 of 28,854 lines. The count of aircraft at each airport holds
   from 1 day to the next, and the simulator has a line begin where its
   first leg leaves. The schedule of the UTC clock has 13,627 of 31,552.
-- **A rotation that stands the night away flies each day.** The compiler
-  takes 1 rotation of a pair off the quiet days when the record has a
-  part of a flight a day. The rule of the days is for a rotation whose
-  flight back leaves in the day of its flight out. A long rotation with
-  5 flights a week in the record flies 7.
 - **The seats are those of the layout.** American's Boeing 737-800 has
   172 seats in the world, as its layout has, and each carrier's type
-  has the layout of its kind of carrier. JetBlue has 176.0 seats for a
+  has the layout of its kind of carrier. JetBlue has 178.1 seats for a
   departure in the world and 159.5 in the T-100 table, because a
   low-cost carrier's A320 has 180 seats in the world and JetBlue's has
-  fewer.
+  162.
 - **327 departures a day of the table are not in the world.** 317 are at
   airports that the airport file of 2014 does not have, most of them in
   Alaska. The table's own codes of 3 characters are of 11 small

@@ -203,7 +203,7 @@ func TestEachEquipmentCodeOfTheRouteFileHasAType(t *testing.T) {
 //	334 kilometres, which is the ATR 72.
 //	SAA-SBB has 319, 320 and 321. Each of the 2 airports has 3 routes,
 //	so the pair has 3 rotations a day, and each type flies 1 of them:
-//	2 flights with 140 seats, 2 with 150 and 2 with 190.
+//	2 flights with 128 seats, 2 with 150 and 2 with 190.
 //	SAA-SCC and SBB-SCC have no code, and the type of their distance.
 //
 // 8 more airports each have 1 route to HBB, with 1 rotation a day and
@@ -251,7 +251,7 @@ func TestTheTypeOfARouteIsFromTheRouteFile(t *testing.T) {
 			"HBB-SAA": {"73H/172", "73H/172", "73H/172", "73H/172", "73H/172", "73H/172"},
 			"HBB-SBB": {"CR7/70", "CR7/70", "CR7/70", "CR7/70", "CR7/70", "CR7/70"},
 			"HBB-SCC": {"AT7/70", "AT7/70", "AT7/70", "AT7/70", "AT7/70", "AT7/70"},
-			"SAA-SBB": {"319/140", "319/140", "320/150", "320/150", "321/190", "321/190"},
+			"SAA-SBB": {"319/128", "319/128", "320/150", "320/150", "321/190", "321/190"},
 			"SAA-SCC": {"AT7/70", "AT7/70", "AT7/70", "AT7/70", "AT7/70", "AT7/70"},
 			"SBB-SCC": {"320/150", "320/150", "320/150", "320/150", "320/150", "320/150"},
 		}

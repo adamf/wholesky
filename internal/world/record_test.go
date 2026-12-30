@@ -29,7 +29,8 @@ import (
 //	HW UAA-UBB 73H   365, the same minutes
 //	SP UAA-UBB 73H   730
 //	RG UAA-UBB CR7 1,460
-//	MA UAA-XDD 73H 500 out and 480 back, 319 230 out and 250 back
+//	MA UAA-XDD 73H 500 out and 480 back, 221 230 out and 250 back
+//	RJ UBB-UCC CR7   365
 //	MA UAA-UCC 73H   950
 //	RG UAA-UCC CR7   730
 //	RG UBB-UCC CR7   365
@@ -41,7 +42,8 @@ import (
 // The table of the selling carriers has RG from UAA to UBB with 30
 // flights for MA and 10 for OB, and between UAA and UCC with 60 for MA
 // each way. It has 500 flights of RG for OB between 2 airports that are
-// not in the world: OB sells the most of RG's flights.
+// not in the world: OB sells the most of RG's flights. It has no flight
+// of RJ. The table of the operators has RJ: it flies for MA.
 //
 // The status table: SP ceased in May 2026. HW merged into MA in April
 // 2026. NW ceased in March 2015: that row is about an older holder of
@@ -51,7 +53,7 @@ func recordWorld(t *testing.T) string {
 		[]string{"UAA 0 0 Africa/Accra", "UBB 0 5 Africa/Accra", "UCC 0 9 Africa/Accra",
 			"XDD 0 20 Africa/Accra", "XEE 0 30 Africa/Accra", "UFF 0 15 Africa/Accra", "UGG 0 25 Africa/Accra United_States"},
 		[]string{"MA Main Air"},
-		append(append(append(append(both("MA", "UAA", "UBB"), both("MA", "UAA", "XDD")...), both("MA", "UBB", "UCC")...), both("MA", "XDD", "XEE")...), both("MA", "UGG", "XEE")...))
+		append(append(append(append(both("MA", "UAA", "UBB"), both("MA", "UAA", "XDD")...), both("MA", "UBB", "UCC")...), []string{"MA XDD XEE 221", "MA XEE XDD 221"}...), both("MA", "UGG", "XEE")...))
 	seg := "carrier,origin,dest,type,departures,seats,ramp_minutes,us\n"
 	row := func(carrier, a, b, typ string, out, back, seats, rampOut, rampBack int, us string) {
 		flip := map[string]string{"D": "D", "O": "I"}[us]
@@ -63,7 +65,8 @@ func recordWorld(t *testing.T) string {
 	row("SP", "UAA", "UBB", "73H", 730, 730, 160, 75, 85, "D")
 	row("RG", "UAA", "UBB", "CR7", 1460, 1460, 65, 80, 80, "D")
 	row("MA", "UAA", "XDD", "73H", 500, 480, 160, 200, 200, "O")
-	row("MA", "UAA", "XDD", "319", 230, 250, 128, 200, 200, "O")
+	row("MA", "UAA", "XDD", "221", 230, 250, 109, 200, 200, "O")
+	row("RJ", "UBB", "UCC", "CR7", 365, 365, 65, 60, 60, "D")
 	row("MA", "UAA", "UCC", "73H", 950, 950, 160, 0, 500, "D")
 	row("RG", "UAA", "UCC", "CR7", 730, 730, 65, 110, 110, "D")
 	row("RG", "UBB", "UCC", "CR7", 365, 365, 65, 60, 60, "D")
@@ -73,7 +76,9 @@ func recordWorld(t *testing.T) string {
 	row("TH", "UAA", "UBB", "73H", 100, 100, 160, 75, 75, "D")
 	files := map[string]string{
 		segmentsFile:       seg,
-		recordCarriersFile: "code,name,departures,t100_name\nMA,Main Air Lines,1,Main Air Lines Inc.\nRG,Regional One,1,Regional One LLC\nOB,Other Brand,1,Other Brand\nNW,Newco Airlines,1,Newco\n",
+		equipmentFile:      "code,type,rule,rows,note\n221,221,T,2,\n",
+		operatorsFile:      "operator,carrier,source_url,note\nRJ,MA,https://example.org/rj,flies for MA\n",
+		recordCarriersFile: "code,name,departures,t100_name\nMA,Main Air Lines,1,Main Air Lines Inc.\nRG,Regional One,1,Regional One LLC\nRJ,Regional Jay,1,Regional Jay\nOB,Other Brand,1,Other Brand\nNW,Newco Airlines,1,Newco\n",
 		sellingFile:        "operator,origin,dest,carrier,flights\nRG,UAA,UBB,MA,30\nRG,UAA,UBB,OB,10\nRG,UAA,UCC,MA,60\nRG,UCC,UAA,MA,60\nRG,XXA,XXB,OB,500\n",
 		statusFile: "code,name,status,date,successor_code,successor_name,note,source_url\n" +
 			"MA,Main Air,flying,,,,known,\nSP,Spent Air,ceased,2026-05,,,ended,https://example.org/sp\n" +
@@ -101,9 +106,9 @@ func recordWorld(t *testing.T) string {
 // the other.
 //
 // MA between UAA and XDD: 730 departures each way, 2 a day. The 737-800
-// has 980 of the 1,460 and the A319 480: 1.34 and 0.66 rotations. Each
-// has 1. The A319 has no layout at a network carrier: it has the 128
-// seats of the record. The block time of the distance is 203 minutes
+// has 980 of the 1,460 and the A220-100 480: 1.34 and 0.66 rotations.
+// Each has 1. The A220-100 has no layout: it has the 109 seats of the
+// record. The block time of the distance is 203 minutes
 // and the record has 200.
 //
 // MA between UAA and UCC: 950 departures, 2.60 a day: 2 rotations each
@@ -116,7 +121,9 @@ func recordWorld(t *testing.T) string {
 // most of RG's flights at the 2 airports, 90 against 10, and sells it.
 // RG between UFF and XDD, 1 a day: the table has no flight of RG at
 // those airports, and OB, which sells the most of RG's flights, sells
-// it.
+// it. RJ between UBB and UCC, 1 a day, is in no row of the table of the
+// selling carriers: the table of the operators says that it flies for
+// MA, and MA sells it.
 //
 // NW between UBB and UCC: 2 a day. NW is not in the 2014 file and comes
 // into the world with the name of the record. An ultra-low-cost
@@ -128,8 +135,11 @@ func recordWorld(t *testing.T) string {
 // carrier of the world. The pair
 // UBB-UCC of MA in the 2014 file is not in the record for MA's own
 // aircraft, and MA does not fly it. The pair UGG-XEE touches the United
-// States and is not in the record: MA does not fly it. XDD-XEE is outside the United States
-// and keeps its 2014 route: 1 rotation of an A320.
+// States and is not in the record: MA does not fly it. XDD-XEE is outside the
+// United States and keeps its 2014 route: 1 rotation of the type that
+// the route file gives it, the A220-100. A carrier's aircraft of a type
+// have 1 count of seats: the 109 of the record, as on the pair of the
+// record.
 func TestTheUnitedStatesIsFromTheRecord(t *testing.T) {
 	m, err := Compile(CompileOptions{DataDir: recordWorld(t), Seed: 1, Clock: ClockLocal})
 	if err != nil {
@@ -161,13 +171,14 @@ func TestTheUnitedStatesIsFromTheRecord(t *testing.T) {
 		`MA UAA-UBB CR7/70 by "RG"`: 6,
 		`OB UAA-UBB CR7/70 by "RG"`: 2,
 		`MA UAA-XDD 73H/172 by ""`:  2,
-		`MA UAA-XDD 319/128 by ""`:  2,
+		`MA UAA-XDD 221/109 by ""`:  2,
+		`MA UBB-UCC CR7/70 by "RJ"`: 2,
 		`MA UAA-UCC 73H/172 by ""`:  6,
 		`MA UAA-UCC CR7/70 by "RG"`: 4,
 		`MA UBB-UCC CR7/70 by "RG"`: 2,
 		`NW UBB-UCC 73H/172 by ""`:  4,
 		`OB UFF-XDD CR7/70 by "RG"`: 2,
-		`MA XDD-XEE 320/150 by ""`:  2,
+		`MA XDD-XEE 221/109 by ""`:  2,
 	}
 	if !reflect.DeepEqual(got, want) {
 		t.Errorf("the flights are %v, want %v", got, want)
@@ -191,7 +202,7 @@ func TestTheUnitedStatesIsFromTheRecord(t *testing.T) {
 	if want := map[string]string{"MA": "Main Air", "OB": "Other Brand", "NW": "Newco Airlines"}; !reflect.DeepEqual(names, want) {
 		t.Errorf("the carriers are %v, want %v", names, want)
 	}
-	if len(m.Operators) != 1 || m.Operators[0].Designator != "RG" || m.Operators[0].Name != "Regional One" || m.Operators[0].Hub != "UAA" {
+	if len(m.Operators) != 2 || m.Operators[0].Designator != "RG" || m.Operators[0].Name != "Regional One" || m.Operators[0].Hub != "UAA" || m.Operators[1].Designator != "RJ" || m.Operators[1].Name != "Regional Jay" {
 		t.Errorf("the operators are %+v", m.Operators)
 	}
 	// The operator's own numbers are 1 for each of its flights, and a
@@ -368,7 +379,7 @@ func TestAnAircraftFliesForOneOperator(t *testing.T) {
 // The aircraft of a base that fly its lines are the aircraft of 1
 // operator. 2 rotations from AAA have the same type: the carrier flies 1
 // and RG the other. Each has its own aircraft, and both leave in the
-// first wave at 06:00. With no operator 1 aircraft flies both, and the
+// first wave at 06:05, the minute of the first aircraft of a base. With no operator 1 aircraft flies both, and the
 // second rotation leaves after the first is back.
 func TestTheLinesOfABaseAreOfOneOperator(t *testing.T) {
 	plan := func(operator string) []Flight {
@@ -382,13 +393,13 @@ func TestTheLinesOfABaseAreOfOneOperator(t *testing.T) {
 		p.lines([]int{0, 1}, []rotation{{out: 0, back: 1, ground: 50, of: 1}, {out: 2, back: 3, ground: 50, of: 1, h: 500}})
 		return flights
 	}
-	if f := plan("RG"); f[0].DepMin != 360 || f[2].DepMin != 360 {
-		t.Errorf("the rotations of 2 operators leave at %d and %d, want 360 and 360", f[0].DepMin, f[2].DepMin)
+	if f := plan("RG"); f[0].DepMin != 365 || f[2].DepMin != 365 {
+		t.Errorf("the rotations of 2 operators leave at %d and %d, want 365 and 365", f[0].DepMin, f[2].DepMin)
 	}
 	// 100 minutes out, 50 on the ground, 100 back and 50 on the ground:
-	// the aircraft is free at minute 660.
-	if f := plan(""); f[0].DepMin != 360 || f[2].DepMin != 660 {
-		t.Errorf("the rotations of 1 carrier leave at %d and %d, want 360 and 660", f[0].DepMin, f[2].DepMin)
+	// the aircraft is free at minute 665.
+	if f := plan(""); f[0].DepMin != 365 || f[2].DepMin != 665 {
+		t.Errorf("the rotations of 1 carrier leave at %d and %d, want 365 and 665", f[0].DepMin, f[2].DepMin)
 	}
 }
 
@@ -410,6 +421,53 @@ func TestTheLocalClockCompilesTheSameWorldEachTime(t *testing.T) {
 			if !reflect.DeepEqual(first, again) {
 				t.Fatalf("%v: 2 compilations are not the same world", countries)
 			}
+		}
+	}
+}
+
+// A quiet rotation that stands the night away. The flight out does not
+// fly on a Tuesday or a Saturday. The flight back of a rotation that
+// comes back in the day has the same days. The flight back of a
+// rotation with 1 night away is in the next operating day and does not
+// fly on a Wednesday or a Sunday, and with 2 nights away not on a
+// Thursday or a Monday. A rotation that the draw left on each day is not
+// changed.
+//
+// A rotation whose flight back leaves 24 hours and 7 minutes after its
+// flight out lands has that flight back at a minute of the day that is
+// 7 minutes after the landing. It is in the next operating day: it has
+// another aircraft than the flight out, which is still on the ground
+// for its turn.
+func TestAQuietRotationThatStandsTheNightAway(t *testing.T) {
+	flights := []Flight{
+		{DepMin: 1300, ArrMin: 1400}, {DepMin: 400, ArrMin: 500},
+		{DepMin: 600, ArrMin: 700}, {DepMin: 800, ArrMin: 900},
+		{DepMin: 1300, ArrMin: 1400}, {DepMin: 400, ArrMin: 500},
+		{DepMin: 1300, ArrMin: 1400}, {DepMin: 400, ArrMin: 500},
+	}
+	planLocalDays(flights, []rotation{{out: 0, back: 1, quiet: true, shift: 1}, {out: 2, back: 3, quiet: true}, {out: 4, back: 5, shift: 1}, {out: 6, back: 7, quiet: true, shift: 2}})
+	want := []string{"13457", "12456", "13457", "13457", "", "", "13457", "23567"}
+	for i, f := range flights {
+		if f.Days != want[i] {
+			t.Errorf("flight %d flies on %q, want %q", i, f.Days, want[i])
+		}
+	}
+	late := []Flight{
+		{Carrier: "ZZ", Number: "0001", From: "AAA", To: "BBB", DepMin: 1160, ArrMin: 1423, BlockMin: 263, Equipment: "320", Seats: 150, KM: 3052},
+		{Carrier: "ZZ", Number: "0002", From: "BBB", To: "AAA", DepMin: 1430, ArrMin: 1693, BlockMin: 263, Equipment: "320", Seats: 150, KM: 3052},
+	}
+	assignLocal(late, []rotation{{out: 0, back: 1, shift: 1}})
+	if late[0].Tail == late[1].Tail {
+		t.Errorf("a flight back 7 minutes of the day after the landing has the aircraft of the flight out")
+	}
+	same := []Flight{late[0], late[1]}
+	same[1].DepMin, same[1].ArrMin = 1500, 1763
+	if assignLocal(same, []rotation{{out: 0, back: 1}}); same[0].Tail != same[1].Tail {
+		t.Errorf("a flight back in the day has another aircraft than its flight out")
+	}
+	for days, want := range map[string]string{"13457": "12456", "7": "1", "1234567": "1234567", "26": "37", "": ""} {
+		if got := dayAfter(days); got != want {
+			t.Errorf("the days after %q are %q, want %q", days, got, want)
 		}
 	}
 }

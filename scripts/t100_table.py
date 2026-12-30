@@ -39,7 +39,10 @@ import zipfile
 # The type of the world for each aircraft type code of the record. The
 # names are those of the code list L_AIRCRAFT_TYPE. The code 699 has the
 # name "A321Neoxlr" in that list, and it is the A321-200 in the rows of
-# American, Delta and JetBlue, which have the A321neo under 721.
+# American, Delta and JetBlue, which have the A321neo under 721. United,
+# Hawaiian and Alaska have the A321neo only and report under 721 only,
+# and the seats of a departure under each code are those of the 2 types
+# in the carriers' fleet tables (docs/noc.md has the figures).
 TYPES = {
     '673': 'E75', '677': 'E70', '678': 'E90', '748': 'E95', '675': 'ER4', '676': 'ER4', '674': 'ER4',
     '614': '73H', '838': '7M8', '894': '7M8', '612': '73G', '619': '73G', '615': '73G', '888': '739', '634': '739', '839': '7M9',

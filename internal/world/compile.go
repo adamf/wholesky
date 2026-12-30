@@ -276,17 +276,16 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 					// A type with no layout has the seats of a departure of
 					// the carrier that flies it, by the record.
 					eq = plan[i]
-					flies, fallback := c.Designator, equipment.Type(eq, 0).Seats
+					flies := c.Designator
 					if operator != "" {
 						flies = operator
 					}
-					if n := rec.seats[flies+"/"+eq]; n > 0 {
-						fallback = n
-					}
-					seats = cabins.Total(c.Designator, eq, fallback)
+					seats = cabins.Total(c.Designator, eq, rec.seatsOf(flies, eq))
 				case len(types) > 0:
+					// A carrier's aircraft of a type have 1 count of seats,
+					// on its routes of the record and on its other routes.
 					eq = types[(first+i)%len(types)]
-					seats = cabins.Total(c.Designator, eq, equipment.Type(eq, 0).Seats)
+					seats = cabins.Total(c.Designator, eq, rec.seatsOf(c.Designator, eq))
 				}
 				numbers[c.Designator]++
 				n := numbers[c.Designator]
@@ -382,7 +381,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 			off[a.IATA] = SeasonOffset(a)
 		}
 		planLocal(carriers, flights, rots, off, NewNights(apts, flights))
-		planDays(flights, rots)
+		planLocalDays(flights, rots)
 		assignLocal(flights, rots)
 	} else {
 		planNights(flights, rots, NewNights(apts, flights))

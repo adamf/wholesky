@@ -163,6 +163,292 @@ func fleetData() *dcs.FleetData {
 		Compartments: []dcs.Compartment{{Name: "1", Max: 3600, Arm: 12.0}, {Name: "3", Max: 2500, Arm: 25.4}, {Name: "4", Max: 1900, Arm: 28.6}},
 		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 10, Arm: 13.2}, {Name: "OB", FromRow: 11, ToRow: 20, Arm: 18.7}, {Name: "OC", FromRow: 21, ToRow: 29, Arm: 24.3}},
 	}
+	// The 15 types that came with the schedule by the local clock
+	// (internal/world). The take-off weight of each is the one of the
+	// reference table, which was read in the type's article in Wikipedia.
+	// The dry operating weight is the empty weight of that article for 12
+	// of them. Each other figure is the world's own, by 1 rule: the
+	// weights and the limits of the holds are those of the ATR 72, the
+	// Embraer 175 or the 737-800 of this fleet in the ratio of the
+	// take-off weights, and the arms are in the ratio of the rows of the
+	// cabins. The Cessna, the ATR 42 and the 737 MAX 9 have their dry
+	// operating weight by that rule too. docs/noc.md has the table.
+	fl.Types["CNC"] = &dcs.AircraftType{
+		Code: "CNC", Name: "Cessna 208B Grand Caravan",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 3, Letters: "A BC"}}},
+		DOW:   2340, DOWArm: 2.02, MZFW: 3610, MTOW: 3995, MLW: 3880,
+		RefArm: 2.01, C: 500, K: 50, LEMAC: 1.91, MAC: 0.38, FwdMAC: 18, AftMAC: 37, FuelArm: 2.0,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 160, Arm: 1.1}, {Name: "2", Max: 70, Arm: 3.6}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 1, Arm: 1.6}, {Name: "OB", FromRow: 2, ToRow: 2, Arm: 2.2}, {Name: "OC", FromRow: 3, ToRow: 3, Arm: 2.8}},
+	}
+	fl.Types["BE1"] = &dcs.AircraftType{
+		Code: "BE1", Name: "Beechcraft 1900D",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 9, Letters: "A C"}, {Compartment: "Y", FromRow: 10, ToRow: 10, Letters: "A"}}},
+		DOW:   4932, DOWArm: 6.72, MZFW: 7020, MTOW: 7764, MLW: 7540,
+		RefArm: 6.69, C: 500, K: 50, LEMAC: 6.37, MAC: 1.28, FwdMAC: 18, AftMAC: 37, FuelArm: 6.8,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 310, Arm: 3.8}, {Name: "2", Max: 140, Arm: 11.9}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 3, Arm: 5.3}, {Name: "OB", FromRow: 4, ToRow: 6, Arm: 7.3}, {Name: "OC", FromRow: 7, ToRow: 10, Arm: 9.4}},
+	}
+	fl.Types["DHT"] = &dcs.AircraftType{
+		Code: "DHT", Name: "DHC-6 Twin Otter",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 6, Letters: "A BC"}, {Compartment: "Y", FromRow: 7, ToRow: 7, Letters: "A"}}},
+		DOW:   3363, DOWArm: 4.71, MZFW: 5130, MTOW: 5670, MLW: 5510,
+		RefArm: 4.69, C: 500, K: 50, LEMAC: 4.46, MAC: 0.89, FwdMAC: 18, AftMAC: 37, FuelArm: 4.8,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 230, Arm: 2.7}, {Name: "2", Max: 100, Arm: 8.4}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 2, Arm: 3.7}, {Name: "OB", FromRow: 3, ToRow: 4, Arm: 5.1}, {Name: "OC", FromRow: 5, ToRow: 7, Arm: 6.6}},
+	}
+	fl.Types["SF3"] = &dcs.AircraftType{
+		Code: "SF3", Name: "Saab 340B",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 11, Letters: "A BC"}, {Compartment: "Y", FromRow: 12, ToRow: 12, Letters: "A"}}},
+		DOW:   8618, DOWArm: 8.07, MZFW: 11900, MTOW: 13154, MLW: 12780,
+		RefArm: 8.03, C: 500, K: 50, LEMAC: 7.65, MAC: 1.53, FwdMAC: 18, AftMAC: 37, FuelArm: 8.2,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 530, Arm: 4.6}, {Name: "2", Max: 230, Arm: 14.3}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 4, Arm: 6.3}, {Name: "OB", FromRow: 5, ToRow: 8, Arm: 8.8}, {Name: "OC", FromRow: 9, ToRow: 12, Arm: 11.3}},
+	}
+	fl.Types["DH1"] = &dcs.AircraftType{
+		Code: "DH1", Name: "Dash 8-100",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 9, Letters: "AB CD"}, {Compartment: "Y", FromRow: 10, ToRow: 10, Letters: "A"}}},
+		DOW:   10477, DOWArm: 6.72, MZFW: 14110, MTOW: 15600, MLW: 15160,
+		RefArm: 6.69, C: 500, K: 50, LEMAC: 6.37, MAC: 1.28, FwdMAC: 18, AftMAC: 37, FuelArm: 6.8,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 630, Arm: 3.8}, {Name: "2", Max: 270, Arm: 11.9}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 3, Arm: 5.3}, {Name: "OB", FromRow: 4, ToRow: 6, Arm: 7.3}, {Name: "OC", FromRow: 7, ToRow: 10, Arm: 9.4}},
+	}
+	fl.Types["DH3"] = &dcs.AircraftType{
+		Code: "DH3", Name: "Dash 8-300",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 12, Letters: "AB CD"}, {Compartment: "Y", FromRow: 13, ToRow: 13, Letters: "AB"}}},
+		DOW:   11793, DOWArm: 8.74, MZFW: 17640, MTOW: 19505, MLW: 18950,
+		RefArm: 8.70, C: 500, K: 50, LEMAC: 8.28, MAC: 1.66, FwdMAC: 18, AftMAC: 37, FuelArm: 8.9,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 790, Arm: 5.0}, {Name: "2", Max: 340, Arm: 15.5}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 4, Arm: 6.9}, {Name: "OB", FromRow: 5, ToRow: 8, Arm: 9.5}, {Name: "OC", FromRow: 9, ToRow: 13, Arm: 12.2}},
+	}
+	fl.Types["AT5"] = &dcs.AircraftType{
+		Code: "AT5", Name: "ATR 42-500",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 12, Letters: "AC DF"}}},
+		DOW:   10920, DOWArm: 8.07, MZFW: 16820, MTOW: 18600, MLW: 18070,
+		RefArm: 8.03, C: 500, K: 50, LEMAC: 7.65, MAC: 1.53, FwdMAC: 18, AftMAC: 37, FuelArm: 8.2,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 750, Arm: 4.6}, {Name: "2", Max: 320, Arm: 14.3}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 4, Arm: 6.3}, {Name: "OB", FromRow: 5, ToRow: 8, Arm: 8.8}, {Name: "OC", FromRow: 9, ToRow: 12, Arm: 11.3}},
+	}
+	fl.Types["CR2"] = &dcs.AircraftType{
+		Code: "CR2", Name: "CRJ200",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 12, Letters: "AB CD"}, {Compartment: "Y", FromRow: 13, ToRow: 13, Letters: "AB"}}},
+		DOW:   13835, DOWArm: 10.54, MZFW: 19650, MTOW: 24041, MLW: 21070,
+		RefArm: 10.40, C: 500, K: 50, LEMAC: 9.99, MAC: 1.78, FwdMAC: 14, AftMAC: 36, FuelArm: 10.5,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 740, Arm: 6.7}, {Name: "3", Max: 990, Arm: 15.0}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 4, Arm: 7.9}, {Name: "OB", FromRow: 5, ToRow: 8, Arm: 10.5}, {Name: "OC", FromRow: 9, ToRow: 13, Arm: 13.1}},
+	}
+	fl.Types["ER4"] = &dcs.AircraftType{
+		Code: "ER4", Name: "Embraer ERJ 145",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 16, Letters: "A BC"}, {Compartment: "Y", FromRow: 17, ToRow: 17, Letters: "AB"}}},
+		DOW:   12591, DOWArm: 13.78, MZFW: 19700, MTOW: 24100, MLW: 21120,
+		RefArm: 13.60, C: 500, K: 50, LEMAC: 13.06, MAC: 2.33, FwdMAC: 14, AftMAC: 36, FuelArm: 13.7,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 750, Arm: 8.8}, {Name: "3", Max: 990, Arm: 19.6}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 5, Arm: 10.3}, {Name: "OB", FromRow: 6, ToRow: 11, Arm: 13.7}, {Name: "OC", FromRow: 12, ToRow: 17, Arm: 17.2}},
+	}
+	fl.Types["CR7"] = &dcs.AircraftType{
+		Code: "CR7", Name: "CRJ700",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 17, Letters: "AB CD"}, {Compartment: "Y", FromRow: 18, ToRow: 18, Letters: "AB"}}},
+		DOW:   20069, DOWArm: 14.59, MZFW: 26970, MTOW: 33000, MLW: 28920,
+		RefArm: 14.40, C: 500, K: 50, LEMAC: 13.83, MAC: 2.46, FwdMAC: 14, AftMAC: 36, FuelArm: 14.5,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 1020, Arm: 9.3}, {Name: "3", Max: 1360, Arm: 20.7}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 6, Arm: 10.9}, {Name: "OB", FromRow: 7, ToRow: 12, Arm: 14.5}, {Name: "OC", FromRow: 13, ToRow: 18, Arm: 18.2}},
+	}
+	fl.Types["E70"] = &dcs.AircraftType{
+		Code: "E70", Name: "Embraer 170",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 18, Letters: "AB CD"}}},
+		DOW:   21141, DOWArm: 14.59, MZFW: 31540, MTOW: 38600, MLW: 33830,
+		RefArm: 14.40, C: 500, K: 50, LEMAC: 13.83, MAC: 2.46, FwdMAC: 14, AftMAC: 36, FuelArm: 14.5,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 1190, Arm: 9.3}, {Name: "3", Max: 1590, Arm: 20.7}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 6, Arm: 10.9}, {Name: "OB", FromRow: 7, ToRow: 12, Arm: 14.5}, {Name: "OC", FromRow: 13, ToRow: 18, Arm: 18.2}},
+	}
+	fl.Types["E95"] = &dcs.AircraftType{
+		Code: "E95", Name: "Embraer 195",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 30, Letters: "AB CD"}, {Compartment: "Y", FromRow: 31, ToRow: 31, Letters: "AB"}}},
+		DOW:   28667, DOWArm: 25.13, MZFW: 42730, MTOW: 52290, MLW: 45830,
+		RefArm: 24.80, C: 500, K: 50, LEMAC: 23.82, MAC: 4.24, FwdMAC: 14, AftMAC: 36, FuelArm: 25.0,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 1620, Arm: 16.0}, {Name: "3", Max: 2160, Arm: 35.7}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 10, Arm: 18.8}, {Name: "OB", FromRow: 11, ToRow: 20, Arm: 25.0}, {Name: "OC", FromRow: 21, ToRow: 31, Arm: 31.3}},
+	}
+	fl.Types["717"] = &dcs.AircraftType{
+		Code: "717", Name: "Boeing 717-200",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 23, Letters: "AB CDE"}, {Compartment: "Y", FromRow: 24, ToRow: 24, Letters: "AB"}}},
+		DOW:   30617, DOWArm: 19.45, MZFW: 40780, MTOW: 49895, MLW: 43730,
+		RefArm: 19.20, C: 500, K: 50, LEMAC: 18.44, MAC: 3.28, FwdMAC: 14, AftMAC: 36, FuelArm: 19.3,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 1540, Arm: 12.4}, {Name: "3", Max: 2060, Arm: 27.7}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 8, Arm: 14.5}, {Name: "OB", FromRow: 9, ToRow: 16, Arm: 19.3}, {Name: "OC", FromRow: 17, ToRow: 24, Arm: 24.3}},
+	}
+	fl.Types["739"] = &dcs.AircraftType{
+		Code: "739", Name: "Boeing 737-900ER",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 30, Letters: "ABC DEF"}}},
+		DOW:   44677, DOWArm: 19.55, MZFW: 67570, MTOW: 85139, MLW: 71450,
+		RefArm: 19.24, C: 1000, K: 50, LEMAC: 18.10, MAC: 4.10, FwdMAC: 15, AftMAC: 33, FuelArm: 19.3,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 3880, Arm: 12.4}, {Name: "3", Max: 2690, Arm: 26.3}, {Name: "4", Max: 2050, Arm: 29.6}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 10, Arm: 13.7}, {Name: "OB", FromRow: 11, ToRow: 20, Arm: 19.3}, {Name: "OC", FromRow: 21, ToRow: 30, Arm: 25.1}},
+	}
+	fl.Types["7M9"] = &dcs.AircraftType{
+		Code: "7M9", Name: "Boeing 737 MAX 9",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 32, Letters: "ABC DEF"}, {Compartment: "Y", FromRow: 33, ToRow: 33, Letters: "A"}}},
+		DOW:   46270, DOWArm: 21.51, MZFW: 70080, MTOW: 88300, MLW: 74100,
+		RefArm: 21.17, C: 1000, K: 50, LEMAC: 19.91, MAC: 4.51, FwdMAC: 15, AftMAC: 33, FuelArm: 21.3,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 4020, Arm: 13.7}, {Name: "3", Max: 2790, Arm: 28.9}, {Name: "4", Max: 2120, Arm: 32.5}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 11, Arm: 15.0}, {Name: "OB", FromRow: 12, ToRow: 22, Arm: 21.3}, {Name: "OC", FromRow: 23, ToRow: 33, Arm: 27.7}},
+	}
+	// The 17 types with no row that the schedule by the local clock has
+	// on more than 200 flights a day, by the same rule, from the A320,
+	// the A321, the 737-800, the Embraer 175, the ATR 72 and the 787-9 of
+	// this fleet. The dry operating weight of the 737-700, the Embraer
+	// 190 and the Dash 8-400 is the empty weight of the type's article.
+	// A wide-body has the positions of the 787-9's holds.
+	fl.Types["319"] = &dcs.AircraftType{
+		Code: "319", Name: "Airbus A319",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 23, Letters: "ABC DEF"}, {Compartment: "Y", FromRow: 24, ToRow: 24, Letters: "AB"}}},
+		DOW:   41230, DOWArm: 15.36, MZFW: 60500, MTOW: 75500, MLW: 63880,
+		RefArm: 15.08, C: 1000, K: 50, LEMAC: 14.24, MAC: 3.35, FwdMAC: 17, AftMAC: 37, FuelArm: 15.1,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 3290, Arm: 9.9}, {Name: "3", Max: 2350, Arm: 20.8}, {Name: "4", Max: 2040, Arm: 23.4}, {Name: "5", Max: 1450, Arm: 25.0}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 8, Arm: 10.8}, {Name: "OB", FromRow: 9, ToRow: 16, Arm: 15.2}, {Name: "OC", FromRow: 17, ToRow: 24, Arm: 19.8}},
+	}
+	fl.Types["73G"] = &dcs.AircraftType{
+		Code: "73G", Name: "Boeing 737-700",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 22, Letters: "ABC DEF"}, {Compartment: "Y", FromRow: 23, ToRow: 23, Letters: "ABCDE"}}},
+		DOW:   37648, DOWArm: 14.99, MZFW: 55640, MTOW: 70100, MLW: 58830,
+		RefArm: 14.75, C: 1000, K: 50, LEMAC: 13.88, MAC: 3.14, FwdMAC: 15, AftMAC: 33, FuelArm: 14.8,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 3190, Arm: 9.5}, {Name: "3", Max: 2220, Arm: 20.1}, {Name: "4", Max: 1690, Arm: 22.7}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 7, Arm: 10.5}, {Name: "OB", FromRow: 8, ToRow: 15, Arm: 14.8}, {Name: "OC", FromRow: 16, ToRow: 23, Arm: 19.3}},
+	}
+	fl.Types["7M8"] = &dcs.AircraftType{
+		Code: "7M8", Name: "Boeing 737 MAX 8",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 29, Letters: "ABC DEF"}, {Compartment: "Y", FromRow: 30, ToRow: 30, Letters: "A"}}},
+		DOW:   43080, DOWArm: 19.55, MZFW: 65240, MTOW: 82200, MLW: 68990,
+		RefArm: 19.24, C: 1000, K: 50, LEMAC: 18.10, MAC: 4.10, FwdMAC: 15, AftMAC: 33, FuelArm: 19.3,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 3750, Arm: 12.4}, {Name: "3", Max: 2600, Arm: 26.3}, {Name: "4", Max: 1980, Arm: 29.6}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 10, Arm: 13.7}, {Name: "OB", FromRow: 11, ToRow: 20, Arm: 19.3}, {Name: "OC", FromRow: 21, ToRow: 30, Arm: 25.1}},
+	}
+	fl.Types["32N"] = &dcs.AircraftType{
+		Code: "32N", Name: "Airbus A320neo",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 30, Letters: "ABC DEF"}}},
+		DOW:   43150, DOWArm: 19.20, MZFW: 63300, MTOW: 79000, MLW: 66850,
+		RefArm: 18.85, C: 1000, K: 50, LEMAC: 17.80, MAC: 4.19, FwdMAC: 17, AftMAC: 37, FuelArm: 18.9,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 3450, Arm: 12.4}, {Name: "3", Max: 2460, Arm: 26.0}, {Name: "4", Max: 2140, Arm: 29.3}, {Name: "5", Max: 1520, Arm: 31.2}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 10, Arm: 13.5}, {Name: "OB", FromRow: 11, ToRow: 20, Arm: 19.0}, {Name: "OC", FromRow: 21, ToRow: 30, Arm: 24.8}},
+	}
+	fl.Types["32Q"] = &dcs.AircraftType{
+		Code: "32Q", Name: "Airbus A321neo",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 36, Letters: "ABC DEF"}, {Compartment: "Y", FromRow: 37, ToRow: 37, Letters: "ABCD"}}},
+		DOW:   50320, DOWArm: 21.60, MZFW: 76560, MTOW: 97000, MLW: 80710,
+		RefArm: 21.20, C: 1000, K: 50, LEMAC: 20.15, MAC: 4.19, FwdMAC: 17, AftMAC: 37, FuelArm: 21.2,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 4710, Arm: 13.6}, {Name: "3", Max: 3110, Arm: 29.0}, {Name: "4", Max: 2590, Arm: 32.4}, {Name: "5", Max: 1550, Arm: 34.6}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 12, Arm: 14.4}, {Name: "OB", FromRow: 13, ToRow: 24, Arm: 21.2}, {Name: "OC", FromRow: 25, ToRow: 37, Arm: 28.5}},
+	}
+	fl.Types["223"] = &dcs.AircraftType{
+		Code: "223", Name: "Airbus A220-300",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 28, Letters: "AB CDE"}}},
+		DOW:   38180, DOWArm: 17.92, MZFW: 56010, MTOW: 69900, MLW: 59150,
+		RefArm: 17.59, C: 1000, K: 50, LEMAC: 16.61, MAC: 3.91, FwdMAC: 17, AftMAC: 37, FuelArm: 17.6,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 3050, Arm: 11.6}, {Name: "3", Max: 2170, Arm: 24.3}, {Name: "4", Max: 1890, Arm: 27.3}, {Name: "5", Max: 1340, Arm: 29.1}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 9, Arm: 12.6}, {Name: "OB", FromRow: 10, ToRow: 18, Arm: 17.7}, {Name: "OC", FromRow: 19, ToRow: 28, Arm: 23.1}},
+	}
+	fl.Types["752"] = &dcs.AircraftType{
+		Code: "752", Name: "Boeing 757-200",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 31, Letters: "ABC DEF"}, {Compartment: "Y", FromRow: 32, ToRow: 32, Letters: "ABCD"}}},
+		DOW:   60020, DOWArm: 18.68, MZFW: 91320, MTOW: 115700, MLW: 96270,
+		RefArm: 18.34, C: 1000, K: 50, LEMAC: 17.43, MAC: 3.62, FwdMAC: 17, AftMAC: 37, FuelArm: 18.3,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 5610, Arm: 11.8}, {Name: "3", Max: 3710, Arm: 25.1}, {Name: "4", Max: 3090, Arm: 28.0}, {Name: "5", Max: 1850, Arm: 29.9}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 10, Arm: 12.5}, {Name: "OB", FromRow: 11, ToRow: 21, Arm: 18.3}, {Name: "OC", FromRow: 22, ToRow: 32, Arm: 24.6}},
+	}
+	fl.Types["E90"] = &dcs.AircraftType{
+		Code: "E90", Name: "Embraer 190",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 25, Letters: "AB CD"}}},
+		DOW:   27837, DOWArm: 20.26, MZFW: 42330, MTOW: 51800, MLW: 45400,
+		RefArm: 20.00, C: 500, K: 50, LEMAC: 19.21, MAC: 3.42, FwdMAC: 14, AftMAC: 36, FuelArm: 20.1,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 1600, Arm: 12.9}, {Name: "3", Max: 2140, Arm: 28.8}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 8, Arm: 15.1}, {Name: "OB", FromRow: 9, ToRow: 16, Arm: 20.1}, {Name: "OC", FromRow: 17, ToRow: 25, Arm: 25.3}},
+	}
+	fl.Types["CR9"] = &dcs.AircraftType{
+		Code: "CR9", Name: "CRJ900",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 19, Letters: "AB CD"}}},
+		DOW:   21230, DOWArm: 15.40, MZFW: 31300, MTOW: 38300, MLW: 33570,
+		RefArm: 15.20, C: 500, K: 50, LEMAC: 14.60, MAC: 2.60, FwdMAC: 14, AftMAC: 36, FuelArm: 15.3,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 1180, Arm: 9.8}, {Name: "3", Max: 1580, Arm: 21.9}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 6, Arm: 11.5}, {Name: "OB", FromRow: 7, ToRow: 12, Arm: 15.3}, {Name: "OC", FromRow: 13, ToRow: 19, Arm: 19.2}},
+	}
+	fl.Types["DH4"] = &dcs.AircraftType{
+		Code: "DH4", Name: "Dash 8-400",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 19, Letters: "AB CD"}, {Compartment: "Y", FromRow: 20, ToRow: 20, Letters: "AB"}}},
+		DOW:   17819, DOWArm: 13.44, MZFW: 27580, MTOW: 30500, MLW: 29640,
+		RefArm: 13.39, C: 500, K: 50, LEMAC: 12.74, MAC: 2.56, FwdMAC: 18, AftMAC: 37, FuelArm: 13.7,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 1230, Arm: 7.7}, {Name: "2", Max: 530, Arm: 23.9}},
+		Zones:        []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 6, Arm: 10.6}, {Name: "OB", FromRow: 7, ToRow: 13, Arm: 14.7}, {Name: "OC", FromRow: 14, ToRow: 20, Arm: 18.8}},
+	}
+	fl.Types["333"] = &dcs.AircraftType{
+		Code: "333", Name: "Airbus A330-300",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 32, Letters: "ABC DEF HJK"}, {Compartment: "Y", FromRow: 33, ToRow: 33, Letters: "AB"}}},
+		DOW:   122900, DOWArm: 26.40, MZFW: 183660, MTOW: 242000, MLW: 183660,
+		RefArm: 26.14, C: 5000, K: 100, LEMAC: 24.62, MAC: 6.08, FwdMAC: 15, AftMAC: 40, FuelArm: 26.1,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 17150, Arm: 17.8, ULD: true, ULDMax: 1588,
+			Positions: []string{"11L", "11R", "12L", "12R", "13L", "13R", "14L", "14R", "21L", "21R", "22L", "22R", "23L", "23R", "24L", "24R"}}, {Name: "3", Max: 19050, Arm: 35.3, ULD: true, ULDMax: 1588,
+			Positions: []string{"31L", "31R", "32L", "32R", "33L", "33R", "34L", "34R", "35L", "35R", "41L", "41R", "42L", "42R", "43L", "43R", "44L", "44R", "45L", "45R"}}, {Name: "5", Max: 2380, Arm: 39.9}},
+		Zones: []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 11, Arm: 14.8}, {Name: "OB", FromRow: 12, ToRow: 22, Arm: 23.4}, {Name: "OC", FromRow: 23, ToRow: 33, Arm: 33.4}},
+	}
+	fl.Types["332"] = &dcs.AircraftType{
+		Code: "332", Name: "Airbus A330-200",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 28, Letters: "ABC DEF HJK"}, {Compartment: "Y", FromRow: 29, ToRow: 29, Letters: "ABCDEFHJ"}}},
+		DOW:   122900, DOWArm: 23.20, MZFW: 183660, MTOW: 242000, MLW: 183660,
+		RefArm: 22.97, C: 5000, K: 100, LEMAC: 21.64, MAC: 5.34, FwdMAC: 15, AftMAC: 40, FuelArm: 22.9,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 17150, Arm: 15.6, ULD: true, ULDMax: 1588,
+			Positions: []string{"11L", "11R", "12L", "12R", "13L", "13R", "14L", "14R", "21L", "21R", "22L", "22R", "23L", "23R", "24L", "24R"}}, {Name: "3", Max: 19050, Arm: 31.0, ULD: true, ULDMax: 1588,
+			Positions: []string{"31L", "31R", "32L", "32R", "33L", "33R", "34L", "34R", "35L", "35R", "41L", "41R", "42L", "42R", "43L", "43R", "44L", "44R", "45L", "45R"}}, {Name: "5", Max: 2380, Arm: 35.1}},
+		Zones: []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 9, Arm: 13.0}, {Name: "OB", FromRow: 10, ToRow: 19, Arm: 20.6}, {Name: "OC", FromRow: 20, ToRow: 29, Arm: 29.4}},
+	}
+	fl.Types["763"] = &dcs.AircraftType{
+		Code: "763", Name: "Boeing 767-300ER",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 34, Letters: "AB CDE FG"}, {Compartment: "Y", FromRow: 35, ToRow: 35, Letters: "AB"}}},
+		DOW:   94920, DOWArm: 28.00, MZFW: 141840, MTOW: 186900, MLW: 141840,
+		RefArm: 27.72, C: 5000, K: 100, LEMAC: 26.11, MAC: 6.45, FwdMAC: 15, AftMAC: 40, FuelArm: 27.6,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 13240, Arm: 18.9, ULD: true, ULDMax: 1588,
+			Positions: []string{"11L", "11R", "12L", "12R", "13L", "13R", "14L", "14R", "21L", "21R", "22L", "22R", "23L", "23R", "24L", "24R"}}, {Name: "3", Max: 14720, Arm: 37.4, ULD: true, ULDMax: 1588,
+			Positions: []string{"31L", "31R", "32L", "32R", "33L", "33R", "34L", "34R", "35L", "35R", "41L", "41R", "42L", "42R", "43L", "43R", "44L", "44R", "45L", "45R"}}, {Name: "5", Max: 1840, Arm: 42.4}},
+		Zones: []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 11, Arm: 15.7}, {Name: "OB", FromRow: 12, ToRow: 23, Arm: 24.9}, {Name: "OC", FromRow: 24, ToRow: 35, Arm: 35.5}},
+	}
+	fl.Types["788"] = &dcs.AircraftType{
+		Code: "788", Name: "Boeing 787-8",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 26, Letters: "ABC DEF HJK"}, {Compartment: "Y", FromRow: 27, ToRow: 27, Letters: "ABCDEF"}}},
+		DOW:   115740, DOWArm: 21.60, MZFW: 172960, MTOW: 227900, MLW: 172960,
+		RefArm: 21.39, C: 5000, K: 100, LEMAC: 20.14, MAC: 4.97, FwdMAC: 15, AftMAC: 40, FuelArm: 21.3,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 16150, Arm: 14.6, ULD: true, ULDMax: 1588,
+			Positions: []string{"11L", "11R", "12L", "12R", "13L", "13R", "14L", "14R", "21L", "21R", "22L", "22R", "23L", "23R", "24L", "24R"}}, {Name: "3", Max: 17940, Arm: 28.8, ULD: true, ULDMax: 1588,
+			Positions: []string{"31L", "31R", "32L", "32R", "33L", "33R", "34L", "34R", "35L", "35R", "41L", "41R", "42L", "42R", "43L", "43R", "44L", "44R", "45L", "45R"}}, {Name: "5", Max: 2240, Arm: 32.7}},
+		Zones: []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 9, Arm: 12.1}, {Name: "OB", FromRow: 10, ToRow: 18, Arm: 19.2}, {Name: "OC", FromRow: 19, ToRow: 27, Arm: 27.4}},
+	}
+	fl.Types["772"] = &dcs.AircraftType{
+		Code: "772", Name: "Boeing 777-200ER",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 33, Letters: "ABC DEF HJK"}, {Compartment: "Y", FromRow: 34, ToRow: 34, Letters: "ABC"}}},
+		DOW:   151140, DOWArm: 27.20, MZFW: 225860, MTOW: 297600, MLW: 225860,
+		RefArm: 26.93, C: 5000, K: 100, LEMAC: 25.37, MAC: 6.26, FwdMAC: 15, AftMAC: 40, FuelArm: 26.8,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 21090, Arm: 18.3, ULD: true, ULDMax: 1588,
+			Positions: []string{"11L", "11R", "12L", "12R", "13L", "13R", "14L", "14R", "21L", "21R", "22L", "22R", "23L", "23R", "24L", "24R"}}, {Name: "3", Max: 23430, Arm: 36.3, ULD: true, ULDMax: 1588,
+			Positions: []string{"31L", "31R", "32L", "32R", "33L", "33R", "34L", "34R", "35L", "35R", "41L", "41R", "42L", "42R", "43L", "43R", "44L", "44R", "45L", "45R"}}, {Name: "5", Max: 2930, Arm: 41.2}},
+		Zones: []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 11, Arm: 15.2}, {Name: "OB", FromRow: 12, ToRow: 22, Arm: 24.2}, {Name: "OC", FromRow: 23, ToRow: 34, Arm: 34.4}},
+	}
+	fl.Types["359"] = &dcs.AircraftType{
+		Code: "359", Name: "Airbus A350-900",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 35, Letters: "ABC DEF HJK"}}},
+		DOW:   143720, DOWArm: 28.00, MZFW: 214780, MTOW: 283000, MLW: 214780,
+		RefArm: 27.72, C: 5000, K: 100, LEMAC: 26.11, MAC: 6.45, FwdMAC: 15, AftMAC: 40, FuelArm: 27.6,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 20050, Arm: 18.9, ULD: true, ULDMax: 1588,
+			Positions: []string{"11L", "11R", "12L", "12R", "13L", "13R", "14L", "14R", "21L", "21R", "22L", "22R", "23L", "23R", "24L", "24R"}}, {Name: "3", Max: 22280, Arm: 37.4, ULD: true, ULDMax: 1588,
+			Positions: []string{"31L", "31R", "32L", "32R", "33L", "33R", "34L", "34R", "35L", "35R", "41L", "41R", "42L", "42R", "43L", "43R", "44L", "44R", "45L", "45R"}}, {Name: "5", Max: 2790, Arm: 42.4}},
+		Zones: []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 11, Arm: 15.7}, {Name: "OB", FromRow: 12, ToRow: 23, Arm: 24.9}, {Name: "OC", FromRow: 24, ToRow: 35, Arm: 35.5}},
+	}
+	fl.Types["744"] = &dcs.AircraftType{
+		Code: "744", Name: "Boeing 747-400",
+		Cabin: dcs.CabinLayout{Sections: []dcs.Section{{Compartment: "Y", FromRow: 1, ToRow: 40, Letters: "ABC DEFG HJK"}}},
+		DOW:   201570, DOWArm: 32.00, MZFW: 301220, MTOW: 396900, MLW: 301220,
+		RefArm: 31.68, C: 5000, K: 100, LEMAC: 29.84, MAC: 7.37, FwdMAC: 15, AftMAC: 40, FuelArm: 31.6,
+		Compartments: []dcs.Compartment{{Name: "1", Max: 28130, Arm: 21.6, ULD: true, ULDMax: 1588,
+			Positions: []string{"11L", "11R", "12L", "12R", "13L", "13R", "14L", "14R", "21L", "21R", "22L", "22R", "23L", "23R", "24L", "24R"}}, {Name: "3", Max: 31250, Arm: 42.7, ULD: true, ULDMax: 1588,
+			Positions: []string{"31L", "31R", "32L", "32R", "33L", "33R", "34L", "34R", "35L", "35R", "41L", "41R", "42L", "42R", "43L", "43R", "44L", "44R", "45L", "45R"}}, {Name: "5", Max: 3910, Arm: 48.4}},
+		Zones: []dcs.Zone{{Name: "OA", FromRow: 1, ToRow: 13, Arm: 17.9}, {Name: "OB", FromRow: 14, ToRow: 26, Arm: 28.4}, {Name: "OC", FromRow: 27, ToRow: 40, Arm: 40.5}},
+	}
 	return fl
 }
 

@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strings"
 	"time"
 
 	"github.com/adamf/wholesky/internal/equipment"
@@ -38,9 +39,13 @@ const (
 	ClockUTC   = "utc"
 	ClockLocal = "local"
 
-	// A flight of longKM kilometres or less leaves from dayOpens to
+	// A flight of longKM kilometres or less leaves from dayEarly to
 	// dayShuts by the clock of its origin, and it does not land from
-	// lastIn to firstIn by the clock of its destination.
+	// lastIn to firstIn by the clock of its destination. The compiler
+	// puts a flight before dayOpens only where the on-time record has
+	// one: in the first wave of a base, and from another airport to the
+	// first banks of a hub.
+	dayEarly = 5 * 60
 	dayOpens = 6 * 60
 	dayShuts = 22*60 + 30
 	lastIn   = 30
@@ -60,13 +65,21 @@ const (
 	// day, minBanks at the least and maxBanks at the most. The first
 	// wave of arrivals begins at firstBank by the hub's clock and the
 	// wave of the night at nightBank. The wave of departures of a bank
-	// begins bankConnect minutes after its wave of arrivals ends.
-	bankSize    = 25
-	minBanks    = 4
-	maxBanks    = 10
-	firstBank   = 7*60 + 30
-	nightBank   = 23 * 60
-	bankConnect = 45
+	// begins bankConnect minutes after its wave of arrivals ends. The
+	// wave of the dawn begins at dawnBank.
+	bankSize  = 25
+	minBanks  = 4
+	maxBanks  = 10
+	firstBank = 7 * 60
+	dawnBank  = 7 * 60
+	// The flight out of a night rotation of a hub is in a wave of
+	// departures that begins at or after nightFrom, and its flight back
+	// in a wave of arrivals that begins before morningBefore. A hub with
+	// 9 or 10 banks has 3 such waves in the evening and 2 in the morning.
+	nightFrom     = 18*60 + 30
+	morningBefore = 9 * 60
+	nightBank     = 23 * 60
+	bankConnect   = 45
 	// A wave is as wide as half of its flights in minutes, from waveMin
 	// to waveMax.
 	waveMin = 15
@@ -84,10 +97,6 @@ const (
 	// the schedule prefers, when an hour of the airports' days is open to
 	// it before.
 	windowWait = 8 * 60
-
-	// firstWave is the minutes from dayOpens in which the aircraft of a
-	// base leave it for their first rotation of the day.
-	firstWave = 2 * 60
 
 	// lineDay is the minutes of flying and turns that the compiler plans
 	// for 1 aircraft of a base in a day, when it counts the aircraft of
@@ -132,7 +141,7 @@ func (p *localPlan) fits(f *Flight, dep, level int) bool {
 	out := wrapDay(dep + p.off[f.From])
 	in := wrapDay(dep + f.BlockMin + p.off[f.To])
 	if f.KM <= longKM {
-		return out >= dayOpens && out <= dayShuts && (in <= lastIn || in >= firstIn)
+		return out >= dayEarly && out <= dayShuts && (in <= lastIn || in >= firstIn)
 	}
 	if out < dayOpens || (in >= longLastIn && in < firstIn) {
 		return false
@@ -214,6 +223,46 @@ func (p *localPlan) after(f *Flight, from int) int {
 	return from
 }
 
+// firstWaveShare is the share in 100 of the aircraft of a base that leave
+// it for their first flight of the day in each half hour from dayEarly
+// to 10:00. It is the first departure of each of the 1,388 aircraft of
+// Southwest, Frontier, Spirit, Allegiant and JetBlue in the on-time
+// record of 26 November 2025, by its scheduled local time: 0.8 in 100
+// left before 05:00 and 8.5 from 10:00, and they are not in the wave.
+var firstWaveShare = [10]float64{12.5, 11.1, 22.1, 13.5, 13.5, 7.3, 6.1, 2.7, 1.1, 0.9}
+
+// hubWaveShare is the same for the aircraft of a network carrier that
+// stand the night at a hub: the first departure of each of the 407
+// aircraft of American, Delta and United that began the day of the
+// record at Dallas/Fort Worth, Charlotte, Atlanta, Chicago O'Hare,
+// Denver or Houston. 29.2 in 100 left from 10:00, and the table has
+// them in equal parts to 13:00, which is the world's own.
+var hubWaveShare = [16]float64{2.0, 0.2, 4.4, 0.5, 24.1, 10.1, 13.5, 5.9, 2.7, 7.4, 4.9, 4.9, 4.9, 4.9, 4.8, 4.8}
+
+// firstWaveMinute is the minutes after dayEarly at which aircraft j of a
+// base leaves it for its first rotation.
+func firstWaveMinute(j int) int { return waveMinute(firstWaveShare[:], j) }
+
+// waveMinute is the minutes after dayEarly of aircraft j in a table of
+// shares by half hour. Aircraft j has the part (j + 0.5) x 0.618 of the
+// table, less its whole part, so that an airport with few aircraft has
+// them across the wave in the shares of the record.
+func waveMinute(shares []float64, j int) int {
+	total := 0.0
+	for _, s := range shares {
+		total += s
+	}
+	_, u := math.Modf((float64(j) + 0.5) * 0.6180339887)
+	u *= total
+	for k, s := range shares {
+		if u < s {
+			return k*30 + down5(int(u/s*30))
+		}
+		u -= s
+	}
+	return 0
+}
+
 func up5(m int) int   { return m + ((5-m%5)%5+5)%5 }
 func down5(m int) int { return m - ((m%5)+5)%5 }
 
@@ -249,7 +298,7 @@ func Banks(departures int) (banks, width int) {
 
 func newHub(departures, off int) *hub {
 	banks, width := Banks(departures)
-	h := &hub{off: off, width: width, dep: []int{dayOpens}}
+	h := &hub{off: off, width: width, dep: []int{dawnBank}}
 	// The last wave of departures ends when the day shuts.
 	last := dayShuts - 2*width - bankConnect
 	for k := 0; k < banks; k++ {
@@ -326,6 +375,175 @@ func (p *localPlan) bank(r *rotation, h *hub) bool {
 	return true
 }
 
+// The aircraft of a hub. The on-time record of 26 November 2025 has 407
+// aircraft of American, Delta and United that begin the day at 6 large
+// hubs and 1,916 that begin it at another airport: most aircraft of a
+// network carrier stand the night away from the hub and fly to its
+// first banks in the morning. hubLines plans the rotations of a hub in
+// that way, by type and operator.
+//
+// A night rotation has its flight out in 1 of the waves of departures
+// that begin at or after nightFrom and that its hours let it take. The
+// aircraft stands the night at the other airport, and the flight back
+// lands in 1 of the waves of arrivals that begin before morningBefore
+// and that its hours let it reach. Which of the waves is the rotation's own draw. The last
+// rotation of the day of a route with 2 or more is a night rotation.
+//
+// Each other rotation takes the aircraft that is free first at the hub,
+// in the order of the rotations' parts of the day. The flight out
+// leaves in the first wave of departures after the aircraft is free,
+// and the flight back lands in the first wave of arrivals that the turn
+// at the other airport lets it reach. A rotation that no aircraft at
+// the hub can fly and be back in the day has 1 more aircraft, which
+// stood the night at the hub. That aircraft is free from its minute of
+// hubWaveShare, and leaves in the first wave of departures from then.
+//
+// A long rotation and a flight with no flight back have a wave of their
+// own (bank). hubLines returns the rotations that it gave no minute.
+func (p *localPlan) hubLines(h *hub, ns []int, rots []rotation) (rest []int) {
+	slots := uint32(h.width/5 + 1)
+	groups := map[string][]int{}
+	for _, n := range ns {
+		r := &rots[n]
+		out := p.flights[r.out]
+		if r.back < 0 || out.KM > longKM {
+			if !p.bank(r, h) {
+				rest = append(rest, n)
+			}
+			continue
+		}
+		key := out.Equipment + "/" + out.Operator
+		groups[key] = append(groups[key], n)
+	}
+	keys := make([]string, 0, len(groups))
+	for k := range groups {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	part := func(r rotation) float64 {
+		return (float64(r.i) + float64(r.h%997)/997) / float64(max(r.of, 1))
+	}
+	// first is the place of the aircraft that is free first.
+	first := func(free []int) int {
+		best := -1
+		for j := range free {
+			if best == -1 || free[j] < free[best] {
+				best = j
+			}
+		}
+		return best
+	}
+	for _, key := range keys {
+		g := groups[key]
+		sort.SliceStable(g, func(a, b int) bool {
+			pa, pb := part(rots[g[a]]), part(rots[g[b]])
+			if pa != pb {
+				return pa < pb
+			}
+			return rots[g[a]].out < rots[g[b]].out
+		})
+		// free is the minute from which each aircraft at the hub can
+		// leave it: first the aircraft that the night rotations bring.
+		var free, days []int
+		for _, n := range g {
+			if r := &rots[n]; r.of >= 2 && r.i == r.of-1 {
+				if at, ok := p.night(r, h, slots); ok {
+					free = append(free, at)
+					continue
+				}
+			}
+			days = append(days, n)
+		}
+		stood := 0
+		for _, n := range days {
+			r := &rots[n]
+			if best := first(free); best >= 0 {
+				if at, ok := p.turnAtHub(r, h, slots, free[best]); ok {
+					free[best] = at
+					continue
+				}
+			}
+			// 1 more aircraft that stood the night at the hub.
+			from := dayEarly - h.off + waveMinute(hubWaveShare[:], stood)/30*30
+			if at, ok := p.turnAtHub(r, h, slots, from); ok {
+				free = append(free, at)
+				stood++
+			} else if !p.bank(r, h) {
+				rest = append(rest, n)
+			}
+		}
+	}
+	return rest
+}
+
+// night gives a rotation its minutes as a night rotation, when its hours
+// let it be one. It returns the minute from which the aircraft that it
+// brings to the hub in the morning can leave again.
+func (p *localPlan) night(r *rotation, h *hub, slots uint32) (int, bool) {
+	out, back := &p.flights[r.out], &p.flights[r.back]
+	s1, s2 := 5*int(r.h>>4%slots), 5*int(r.h>>9%slots)
+	var evening []int
+	for k := len(h.dep) - 1; k >= 1 && (h.dep[k] >= nightFrom || k == len(h.dep)-1); k-- {
+		if d := h.dep[k] + s1 - h.off; p.fits(out, d, 0) {
+			evening = append(evening, d)
+		}
+	}
+	if len(evening) == 0 {
+		return 0, false
+	}
+	d := evening[int(r.h>>14%uint32(len(evening)))]
+	// The flight back is in 1 of the waves of arrivals that begin before
+	// morningBefore and that its hours let it reach, or in the first wave
+	// after them that they let it reach.
+	var morning []int
+	for k, a := range h.arr[:len(h.arr)-1] {
+		if k > 0 && a >= morningBefore && len(morning) > 0 {
+			break
+		}
+		if t := down5(a + s2 - h.off - back.BlockMin); p.fits(back, t, 0) {
+			morning = append(morning, t)
+		}
+	}
+	if len(morning) == 0 {
+		return 0, false
+	}
+	t := morning[int(r.h>>17%uint32(len(morning)))]
+	// The aircraft has its turn at the other airport in the night. A
+	// flight out that lands there from 05:00 has no night there.
+	if t+24*60-(d+out.BlockMin) < r.ground {
+		return 0, false
+	}
+	p.set(r.out, d)
+	p.set(r.back, t)
+	return t + back.BlockMin + r.ground, true
+}
+
+// turnAtHub gives a rotation its minutes on an aircraft that is free at
+// the hub from a minute: out in the first wave of departures from then,
+// and back in the first wave of arrivals that the turn at the other
+// airport lets it reach in the day. It returns the minute from which the
+// aircraft can leave the hub again.
+func (p *localPlan) turnAtHub(r *rotation, h *hub, slots uint32, from int) (int, bool) {
+	out, back := &p.flights[r.out], &p.flights[r.back]
+	s1, s2 := 5*int(r.h>>4%slots), 5*int(r.h>>9%slots)
+	for k := range h.dep {
+		d := h.dep[k] + s1 - h.off
+		if d < from || !p.fits(out, d, 0) {
+			continue
+		}
+		for _, a := range h.arr {
+			t := down5(a + s2 - h.off - back.BlockMin)
+			if t >= d+out.BlockMin+r.ground && p.fits(back, t, 0) {
+				p.set(r.out, d)
+				p.set(r.back, t)
+				return t + back.BlockMin + r.ground, true
+			}
+		}
+		return 0, false
+	}
+	return 0, false
+}
+
 // inbound gives a flight with no flight back its minute when only its
 // destination is a hub: it lands in a wave of arrivals.
 func (p *localPlan) inbound(r *rotation, h *hub) bool {
@@ -374,7 +592,7 @@ func (p *localPlan) loose(r *rotation) {
 func (p *localPlan) place(r *rotation, from int) (dep, back int, ok bool) {
 	out, in := &p.flights[r.out], &p.flights[r.back]
 	at := wrapDay(from + p.off[out.From])
-	if at < dayOpens || at > dayShuts {
+	if at < dayEarly || at > dayShuts {
 		// from is in the night of the base.
 		return 0, 0, false
 	}
@@ -428,16 +646,14 @@ func (p *localPlan) lines(ns []int, rots []rotation) {
 			return rots[g[a]].out < rots[g[b]].out
 		})
 		base := p.flights[rots[g[0]].out].From
-		open := dayOpens - p.off[base]
+		open := dayEarly - p.off[base]
 		total := 0
 		for _, n := range g {
 			total += 2 * (p.flights[rots[n].out].BlockMin + rots[n].ground)
 		}
 		// free is the minute from which each aircraft of the base can
-		// leave it. The first wave is firstWave minutes wide, and the
-		// aircraft take its minutes in steps of 35, so that a base with
-		// few aircraft has them across the wave.
-		wave := func(j int) int { return open + 5*(j*7%(firstWave/5+1)) }
+		// leave it: its minute of the first wave.
+		wave := func(j int) int { return open + firstWaveMinute(j) }
 		free := make([]int, (total+lineDay-1)/lineDay)
 		for j := range free {
 			free[j] = wave(j)
@@ -527,19 +743,18 @@ func planLocal(carriers []Carrier, flights []Flight, rots []rotation, off map[st
 			hubs[apt] = newHub(n, off[apt])
 		}
 		var rest []int
+		byHub := map[string][]int{}
 		for _, n := range byCarrier[c.Designator] {
 			r := &rots[n]
 			from, to := flights[r.out].From, flights[r.out].To
 			switch {
 			case hubs[from] != nil:
-				if p.bank(r, hubs[from]) {
-					continue
-				}
+				byHub[from] = append(byHub[from], n)
+				continue
 			case hubs[to] != nil && r.back >= 0:
 				r.out, r.back = r.back, r.out
-				if p.bank(r, hubs[to]) {
-					continue
-				}
+				byHub[to] = append(byHub[to], n)
+				continue
 			case hubs[to] != nil:
 				if p.inbound(r, hubs[to]) {
 					continue
@@ -547,8 +762,35 @@ func planLocal(carriers []Carrier, flights []Flight, rots []rotation, off map[st
 			}
 			rest = append(rest, n)
 		}
+		at := make([]string, 0, len(byHub))
+		for apt := range byHub {
+			at = append(at, apt)
+		}
+		sort.Strings(at)
+		for _, apt := range at {
+			rest = append(rest, p.hubLines(hubs[apt], byHub[apt], rots)...)
+		}
+		sort.Ints(rest)
 		p.lines(rest, rots)
 		c.DayStart = p.dayStart(*c, idx)
+		// The operating day of each flight back, counted from the day of
+		// its flight out: the flight back is the first one after the
+		// flight out lands and the aircraft has its turn.
+		day := func(m int) int {
+			if m -= c.DayStart; m < 0 {
+				return -((-m + 24*60 - 1) / (24 * 60))
+			}
+			return m / (24 * 60)
+		}
+		for _, n := range byCarrier[c.Designator] {
+			if r := &rots[n]; r.back >= 0 {
+				back := flights[r.back].DepMin
+				for back < flights[r.out].ArrMin+r.ground {
+					back += 24 * 60
+				}
+				r.shift = day(back) - day(flights[r.out].DepMin)
+			}
+		}
 		for _, i := range idx {
 			d := c.DayStart + wrapDay(flights[i].DepMin-c.DayStart)
 			p.set(i, d)
@@ -556,8 +798,45 @@ func planLocal(carriers []Carrier, flights []Flight, rots []rotation, off map[st
 	}
 }
 
+// planLocalDays gives the days to the rotations that the draw took off
+// the quiet days. The flight out does not fly on the quiet days. The
+// flight back of a rotation that comes back in the operating day has
+// the same days. The flight back of a rotation that stands 1 night or
+// more away is in a later operating day, and does not fly on the days
+// that are that count of days after the quiet days. planDays, of the
+// schedule by the UTC clock, leaves such a rotation on each day.
+func planLocalDays(flights []Flight, rots []rotation) {
+	for _, r := range rots {
+		if !r.quiet || r.back < 0 {
+			continue
+		}
+		days := Without(QuietDays)
+		back := days
+		for k := 0; k < r.shift; k++ {
+			back = dayAfter(back)
+		}
+		flights[r.out].Days, flights[r.back].Days = days, back
+	}
+}
+
+// dayAfter is the days of the week that are 1 day after some days, in
+// order.
+func dayAfter(days string) string {
+	out := ""
+	for _, d := range EachDay {
+		before := d - 1
+		if before < '1' {
+			before = '7'
+		}
+		if strings.ContainsRune(days, before) {
+			out += string(d)
+		}
+	}
+	return out
+}
+
 // holdRotations is each flight back that leaves after its flight out
-// lands in the operating day, with its flight out: the flight back has
+// lands, in the same operating day, with its flight out: the flight back has
 // the aircraft of the flight out (assignLocal). nightOut is the flights
 // out of the other rotations: the aircraft stands the night at the
 // other airport and comes back in the morning.
@@ -566,7 +845,7 @@ func holdRotations(flights []Flight, rots []rotation) (held map[int]int, nightOu
 	for _, r := range rots {
 		switch {
 		case r.back < 0:
-		case flights[r.back].DepMin >= flights[r.out].ArrMin:
+		case r.shift == 0:
 			held[r.back] = r.out
 		default:
 			nightOut[r.out] = true

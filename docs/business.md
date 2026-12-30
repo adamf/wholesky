@@ -1083,6 +1083,23 @@ booking classes by cabin. Its `docs/protocols.md` describes them under
 | Boeing 717-200 | C13 Y93 | Y117 | Y117 |
 | Boeing 737-900ER | C17 Y161 | Y180 | Y215 |
 | Boeing 737 MAX 9 | C16 Y177 (the type's article) | Y193 | Y220 |
+| Airbus A319 | C8 Y120 (American) | Y156 (easyJet) | Y156 (Allegiant) |
+| Boeing 737-700 | C12 Y114 (United) | Y137 (Southwest) | Y137 |
+| Embraer 190 | C20 Y80 (KLM Cityhopper) | Y100 | Y100 |
+| Boeing 737 MAX 8 | C16 Y150 (United) | Y175 (Southwest) | Y197 (Ryanair) |
+| CRJ900 | C12 Y64 (American Eagle) | Y76 | Y76 |
+| Dash 8-400 | W10 Y68 (WestJet Encore) | Y78 | Y78 |
+| Airbus A330-300 | C34 W21 Y227 (Delta) | Y290 | Y290 |
+| Boeing 757-200 | C20 Y179 (Delta) | Y190 | Y190 |
+| Airbus A321neo | C20 Y176 (American) | Y200 (JetBlue) | Y240 (Frontier) |
+| Boeing 767-300ER | C26 W18 Y172 (Delta) | Y240 | Y240 |
+| Airbus A330-200 | C34 W21 Y168 (Delta) | Y260 | Y260 |
+| Boeing 787-8 | C20 W28 Y186 (American) | Y240 | Y240 |
+| Boeing 777-200ER | C37 W24 Y212 (American) | Y300 | Y300 |
+| Airbus A220-300 | C12 Y118 (Delta) | Y140 (JetBlue) | Y140 |
+| Airbus A320neo | C12 Y138 | Y186 (easyJet) | Y186 (Frontier) |
+| Airbus A350-900 | C40 W40 Y195 (Delta) | Y315 | Y315 |
+| Boeing 747-400 | C67 W32 Y272 (Lufthansa) | Y400 | Y400 |
 
 - A layout with a carrier's name was read on 26 December 2026 in the
   fleet table of that carrier's article in Wikipedia. The fleet pages of
@@ -1111,8 +1128,18 @@ booking classes by cabin. Its `docs/protocols.md` describes them under
   its 737-800 for 180 seats in place of 174. The 215, the 220 and the
   124 of an ultra-low-cost carrier are the most seats that the articles
   give. Each other count is the seats of the reference table, and each
-  of those is the world's own. The departure control does not have the
-  15 types: [known-defects.md](known-defects.md#open-the-schedule-by-the-local-clock).
+  of those is the world's own.
+- The 17 types from the A319 to the 747-400 are the types with no
+  layout that the schedule by the local clock has on more than 200
+  flights a day. A layout with a carrier's name was read on 30 December
+  2026 in the fleet table of that carrier's article in Wikipedia, and
+  the Dash 8-400 in the article of WestJet Encore. Where a carrier has
+  2 layouts of a type, the layout is the one with the most aircraft. A
+  network carrier's A320neo has the cabin of its A320. A layout with no
+  name at a low-cost or an ultra-low-cost carrier is 1 cabin of the
+  seats of the reference table. Each of those is the world's own. The
+  departure control has a row for each of the 32 types of this part of
+  the table ([noc.md](noc.md#the-schedule-by-the-local-clock)).
 - A type that the table does not have has 1 cabin of its seats. The
   growth tool leases 30 types, and 23 of them have no layout.
 

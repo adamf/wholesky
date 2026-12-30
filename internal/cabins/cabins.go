@@ -244,6 +244,15 @@ type seats = map[string]int
 // reference table, and the most seats that the article gives for an
 // ultra-low-cost carrier's 737-900, 737 MAX 9 and Embraer 195. Each of
 // those is the world's own.
+//
+// The 17 types from 319 to 744 are the types with no layout that the
+// schedule by the local clock has on more than 200 flights a day. A
+// layout with a carrier's name was read on 30 December 2026 in the fleet
+// table of that carrier's article in Wikipedia; seats with more room
+// for the legs are seats of the main cabin. A network carrier's A320neo
+// has the cabin of its A320. A layout with no source at a low-cost or
+// an ultra-low-cost carrier is 1 cabin of the seats of the reference
+// table, and is the world's own.
 var layouts = map[equipment.Model]map[string]Layout{
 	equipment.Network: {
 		"AT7": {Type: "AT7", Seats: seats{Main: 70}},
@@ -268,6 +277,23 @@ var layouts = map[equipment.Model]map[string]Layout{
 		"717": {Type: "717", Seats: seats{Business: 13, Main: 93}, Source: "Boeing 717-200, 106 seats in 2 classes"},
 		"739": {Type: "739", Seats: seats{Business: 17, Main: 161}},
 		"7M9": {Type: "7M9", Seats: seats{Business: 16, Main: 177}, Source: "Boeing 737 MAX 9, 2 classes"},
+		"319": {Type: "319", Seats: seats{Business: 8, Main: 120}, Source: "American Airlines, Airbus A319"},
+		"73G": {Type: "73G", Seats: seats{Business: 12, Main: 114}, Source: "United Airlines, Boeing 737-700"},
+		"E90": {Type: "E90", Seats: seats{Business: 20, Main: 80}, Source: "KLM Cityhopper, Embraer 190"},
+		"7M8": {Type: "7M8", Seats: seats{Business: 16, Main: 150}, Source: "United Airlines, Boeing 737 MAX 8"},
+		"CR9": {Type: "CR9", Seats: seats{Business: 12, Main: 64}, Source: "American Eagle, Bombardier CRJ900"},
+		"DH4": {Type: "DH4", Seats: seats{PremiumEconomy: 10, Main: 68}, Source: "WestJet Encore, De Havilland Dash 8-400"},
+		"333": {Type: "333", Seats: seats{Business: 34, PremiumEconomy: 21, Main: 227}, Source: "Delta Air Lines, Airbus A330-300"},
+		"752": {Type: "752", Seats: seats{Business: 20, Main: 179}, Source: "Delta Air Lines, Boeing 757-200"},
+		"32Q": {Type: "32Q", Seats: seats{Business: 20, Main: 176}, Source: "American Airlines, Airbus A321neo"},
+		"763": {Type: "763", Seats: seats{Business: 26, PremiumEconomy: 18, Main: 172}, Source: "Delta Air Lines, Boeing 767-300ER"},
+		"332": {Type: "332", Seats: seats{Business: 34, PremiumEconomy: 21, Main: 168}, Source: "Delta Air Lines, Airbus A330-200"},
+		"788": {Type: "788", Seats: seats{Business: 20, PremiumEconomy: 28, Main: 186}, Source: "American Airlines, Boeing 787-8"},
+		"772": {Type: "772", Seats: seats{Business: 37, PremiumEconomy: 24, Main: 212}, Source: "American Airlines, Boeing 777-200ER"},
+		"223": {Type: "223", Seats: seats{Business: 12, Main: 118}, Source: "Delta Air Lines, Airbus A220-300"},
+		"32N": {Type: "32N", Seats: seats{Business: 12, Main: 138}},
+		"359": {Type: "359", Seats: seats{Business: 40, PremiumEconomy: 40, Main: 195}, Source: "Delta Air Lines, Airbus A350-900"},
+		"744": {Type: "744", Seats: seats{Business: 67, PremiumEconomy: 32, Main: 272}, Source: "Lufthansa, Boeing 747-400"},
 	},
 	equipment.LowCost: {
 		"AT7": {Type: "AT7", Seats: seats{Main: 70}},
@@ -292,6 +318,23 @@ var layouts = map[equipment.Model]map[string]Layout{
 		"717": {Type: "717", Seats: seats{Main: 117}, Source: "Boeing 717-200, 1 class"},
 		"739": {Type: "739", Seats: seats{Main: 180}},
 		"7M9": {Type: "7M9", Seats: seats{Main: 193}},
+		"319": {Type: "319", Seats: seats{Main: 156}, Source: "easyJet, Airbus A319"},
+		"73G": {Type: "73G", Seats: seats{Main: 137}, Source: "Southwest Airlines, Boeing 737-700"},
+		"E90": {Type: "E90", Seats: seats{Main: 100}},
+		"7M8": {Type: "7M8", Seats: seats{Main: 175}, Source: "Southwest Airlines, Boeing 737 MAX 8"},
+		"CR9": {Type: "CR9", Seats: seats{Main: 76}},
+		"DH4": {Type: "DH4", Seats: seats{Main: 78}},
+		"333": {Type: "333", Seats: seats{Main: 290}},
+		"752": {Type: "752", Seats: seats{Main: 190}},
+		"32Q": {Type: "32Q", Seats: seats{Main: 200}, Source: "JetBlue, Airbus A321neo"},
+		"763": {Type: "763", Seats: seats{Main: 240}},
+		"332": {Type: "332", Seats: seats{Main: 260}},
+		"788": {Type: "788", Seats: seats{Main: 240}},
+		"772": {Type: "772", Seats: seats{Main: 300}},
+		"223": {Type: "223", Seats: seats{Main: 140}, Source: "JetBlue, Airbus A220-300"},
+		"32N": {Type: "32N", Seats: seats{Main: 186}, Source: "easyJet, Airbus A320neo"},
+		"359": {Type: "359", Seats: seats{Main: 315}},
+		"744": {Type: "744", Seats: seats{Main: 400}},
 	},
 	equipment.UltraLowCost: {
 		"AT7": {Type: "AT7", Seats: seats{Main: 70}},
@@ -316,6 +359,23 @@ var layouts = map[equipment.Model]map[string]Layout{
 		"717": {Type: "717", Seats: seats{Main: 117}, Source: "Boeing 717-200, 1 class"},
 		"739": {Type: "739", Seats: seats{Main: 215}},
 		"7M9": {Type: "7M9", Seats: seats{Main: 220}},
+		"319": {Type: "319", Seats: seats{Main: 156}, Source: "Allegiant Air, Airbus A319"},
+		"73G": {Type: "73G", Seats: seats{Main: 137}},
+		"E90": {Type: "E90", Seats: seats{Main: 100}},
+		"7M8": {Type: "7M8", Seats: seats{Main: 197}, Source: "Ryanair, Boeing 737 MAX 8-200"},
+		"CR9": {Type: "CR9", Seats: seats{Main: 76}},
+		"DH4": {Type: "DH4", Seats: seats{Main: 78}},
+		"333": {Type: "333", Seats: seats{Main: 290}},
+		"752": {Type: "752", Seats: seats{Main: 190}},
+		"32Q": {Type: "32Q", Seats: seats{Main: 240}, Source: "Frontier Airlines, Airbus A321neo"},
+		"763": {Type: "763", Seats: seats{Main: 240}},
+		"332": {Type: "332", Seats: seats{Main: 260}},
+		"788": {Type: "788", Seats: seats{Main: 240}},
+		"772": {Type: "772", Seats: seats{Main: 300}},
+		"223": {Type: "223", Seats: seats{Main: 140}},
+		"32N": {Type: "32N", Seats: seats{Main: 186}, Source: "Frontier Airlines, Airbus A320neo"},
+		"359": {Type: "359", Seats: seats{Main: 315}},
+		"744": {Type: "744", Seats: seats{Main: 400}},
 	},
 }
 
