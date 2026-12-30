@@ -276,19 +276,13 @@ func (s *Sim) learned(carrier, flightNum, board, off, compartment string) []inve
 	}
 	var base []inventory.ClassDemand
 	if cab := s.rm.Peek(key); cab != nil && cab.Learned() {
-		// A class's fare is the one anyone may buy one way. The record is
+		// A class's fare is the one that is no contract's, for 1 direction.
+		// A class that is sold as a round trip has the fare of 1 of the 2
+		// directions, as the fill sells it (host.ClassFares). The record is
 		// in shares of the cabin's highest fare, and the forecast is in
 		// today's money.
-		fares := map[string]float64{}
-		for _, f := range s.tariff.Filed(carrier, board, off) {
-			if f.RoundTrip || f.Rule.SaturdayNight || len(f.Rule.Sale.Accounts) > 0 {
-				continue
-			}
-			if a := float64(f.OneWay.Amount); a > fares[f.Class] {
-				fares[f.Class] = a
-			}
-		}
-		if top := fares[cab.Classes()[0]]; top > 0 {
+		fares := host.ClassFares(s.tariff, carrier, board, off)
+		if top := float64(fares[cab.Classes()[0]]); top > 0 {
 			// The day is the last time frame of the booking window: the
 			// frames before it were sold when the day was filled, and
 			// their bookings are in the cabin's count. The demand still
@@ -302,7 +296,7 @@ func (s *Sim) learned(carrier, flightNum, board, off, compartment string) []inve
 			if set := s.rulesOfLeg(carrier, flightNum, board); set != nil && compartment == "Y" {
 				in.Demand = func(_ int, class string) float64 { return set.Demand(class) }
 			}
-			base = cab.ToComeUnder(in, rm.Frames-1, 1, func(class string) float64 { return fares[class] / top })
+			base = cab.ToComeUnder(in, rm.Frames-1, 1, func(class string) float64 { return float64(fares[class]) / top })
 			for i := range base {
 				base[i].Fare *= top
 			}

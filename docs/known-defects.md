@@ -111,6 +111,59 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   stays on the list of the flight as a party to answer, and the log has
   it.
 
+- **The advance sales sold no fare of a round trip.** A network carrier
+  files its 4 lowest classes on a market between 2 regions as fares of a
+  round trip with a Saturday night. The advance sales showed those fares
+  to no traveller. The lowest fare of such a market was class K, at 1.25
+  times the lowest regular fare. On a day of January 2027, at $3.33 a
+  gallon, Air Canada was 0.532 full and lost 42.9 % of its revenue. The
+  owner reported it. On 26 January 2026, at $1.97 a gallon, its flights
+  between 2 regions were 0.540 full and its other flights 0.821. Found
+  on 30 December 2026. A traveller who comes back with a Saturday night
+  away now buys such a fare for 1 direction
+  ([business.md](business.md#travellers)), and the record has the fare
+  that the traveller paid. The table has the operating margin of a day
+  and the share of the seats that are full at the door. Each day is a
+  day of the world file with no calendar, sold to 0.85 after the booking
+  windows of 9 days. The 2 dates differ in the price of fuel alone.
+
+  | Carrier | 26 January 2026, before | After | 14 July 2025, before | After |
+  | --- | --- | --- | --- | --- |
+  | Air Canada | -8.5 % at 0.651 | -2.5 % at 0.722 | -9.8 % at 0.651 | -3.7 % at 0.722 |
+  | WestJet | 19.9 % at 0.837 | 20.3 % at 0.838 | 19.1 % at 0.837 | 19.5 % at 0.838 |
+  | British Airways | -17.8 % at 0.723 | -13.5 % at 0.778 | -19.3 % at 0.723 | -14.9 % at 0.778 |
+  | KLM | -23.0 % at 0.644 | -13.2 % at 0.728 | -24.8 % at 0.644 | -14.8 % at 0.728 |
+  | Emirates | 6.9 % at 0.612 | 13.0 % at 0.714 | 5.2 % at 0.612 | 11.4 % at 0.714 |
+  | Qatar Airways | 3.9 % at 0.631 | 11.7 % at 0.732 | 2.3 % at 0.631 | 10.3 % at 0.732 |
+  | Singapore Airlines | -16.9 % at 0.643 | -8.4 % at 0.723 | -18.9 % at 0.643 | -10.3 % at 0.723 |
+  | Cathay Pacific | 3.4 % at 0.734 | 6.7 % at 0.774 | 1.7 % at 0.734 | 5.1 % at 0.774 |
+  | Japan Airlines | -4.2 % at 0.745 | -0.8 % at 0.781 | -5.8 % at 0.745 | -2.3 % at 0.781 |
+  | Qantas | 1.3 % at 0.746 | 7.0 % at 0.783 | -0.1 % at 0.746 | 5.7 % at 0.783 |
+
+  WestJet is a hybrid carrier and files no fare of a round trip. Its day
+  moves with the next item. On 26 January 2026 after the fix, United has
+  -0.1 % at 0.776, American 1.5 % at 0.760, Delta 3.3 % at 0.798 and
+  Southwest 25.2 % at 0.811. Their day before the fix was not flown.
+  "Open: money" has what is still wrong.
+- **The pricing sold full fare to a traveller who chose a low fare over
+  a connection.** The advance sales show a trip over 2 legs the fares of
+  its market. Where those fares have no routing over the connection, the
+  pricing sells the class with a fare for each leg. A class can be a
+  fare of a round trip on 1 leg, or need more days of advance purchase
+  there. The pricing then refused the class and sold full fare on each
+  leg. On a day of January 2027 Air Canada had 201 such records. Their
+  travellers chose fares of $76,875, and the ledger counted $887,290.
+  Found on 30 December 2026. Such a trip now has the advance purchase
+  of the fares of its legs, and is a round trip's where 1 of them is. A
+  class with no fare on a leg is not shown. Air Canada has 4 such
+  records left on that day, for $16,842. Their connection waits longer
+  than the fare of the market permits.
+- **A class that is sold as a round trip had no fare at the revenue
+  desk.** The desk's page, an analyst's price of a seat, the price of a
+  seat in front at the airport and the forecast of the day read 1 list
+  of fares by class. A class that is sold as a round trip was not in it,
+  so a booking in the class had the value 0. Found on 30 December 2026.
+  The list has the fare of 1 direction for such a class now.
 - **No fare followed the price of fuel.** The fares are of April 2025
   to March 2026, and the price of fuel is that of the world's day. A
   world of seed 1 that starts on 26 January 2027 pays $3.47 a gallon
@@ -2153,6 +2206,58 @@ the fixed list, because the world still flies the schedule of before.
 
 ## Open: money
 
+- **A long flight of a network carrier is two thirds full.** After the
+  fix of 30 December 2026, Air Canada's flights between 2 regions are
+  0.674 full on 26 January 2026 and its other flights 0.815.
+  Emirates has 0.720 and 0.842. Air Canada reports 85 % for the
+  fourth quarter of 2025 and Emirates 78.4 % for its year to March 2026.
+  2 causes are measured. The business cabin of those flights is two
+  fifths booked: 2,252 of Air Canada's 5,780 seats and 2,878 of
+  Emirates' 6,916. A fifth of the travellers of a long market are on
+  business, and the employer of 35 % of them pays for the cabin. Both
+  shares are the world's own. And 47.5 % of the leisure travellers are
+  shown no fare of a round trip, because they do not come back or have
+  no Saturday night away. The lowest fare that they are shown is 1.25
+  times the lowest regular fare.
+- **The advance sales do not offer a stay with a Saturday night.** The
+  sales of the day offer a traveller who comes back the stay that has a
+  Saturday night, at the traveller's cost of that restriction
+  (`internal/sim/commerce.go`). The advance sales sell a fare of a round
+  trip to a traveller who has that night already, and to no other. An
+  experiment of 30 December 2026 made that offer in the advance sales.
+  On 26 January 2026 Air Canada was then 0.753 full where it has 0.722,
+  Emirates 0.753 where it has 0.714, and KLM 0.751 where it has 0.728.
+  Each margin was about 3 points higher. The experiment is not in the
+  tree.
+- **A trip over 2 legs in a market that the carrier flies nonstop is
+  counted at the fares of its 2 legs.** The traveller is shown the fare
+  of the market and chooses by it. That fare has no routing over the
+  connection, so the pricing sells a fare for each leg, and the ledger
+  counts those. On a day of January 2027 such records of Air Canada
+  have $1,684,000 where their travellers chose $676,000. That is 5 % of
+  its fares, and WestJet has 7 %. On the calibration day of the test
+  world of the United States the records of such trips have 2.06 times
+  what their travellers chose, and all the records together 6.7 % more.
+  `TestFillSellsTheReportsFares` holds the fare level with that in. A
+  fix moves the level by that much, and the tariff's `mixRatio` with
+  it. Measured on 30 December 2026 and not fixed.
+- **The advance sales connect a traveller over any point.** A trip that
+  goes on takes 1 of the next 4 departures from where its first flight
+  lands, in any direction. The fare is of the direct distance of the
+  market. On a day of January 2027, 48 % of Air Canada's trips over 2
+  legs fly more than 2 times the direct distance. Emirates has 50 % and
+  WestJet 45 %. A trip of Emirates that flies more than 4 times the
+  direct distance pays 3.1 cents for a seat-mile flown, and a trip on 1
+  of its flights between 2 regions pays 14.7 cents.
+- **British Airways, KLM and Singapore Airlines lose a tenth of their
+  revenue on a measured day.** After the fix of 30 December 2026 they
+  have -13.5 %, -13.2 % and -8.4 % on 26 January 2026, with 0.72 to 0.78
+  of their seats full. The next 3 items have the costs of a carrier of
+  Europe and of Asia. Air Canada has -2.5 %, and reports 4.1 % for 2025.
+  Emirates has 13.0 %, and reports a profit of 15.0 % of its revenue.
+  The reported figures of Air Canada and Emirates in this list are from
+  the summary of a web search on 30 December 2026. The pages of the 2
+  carriers were not opened.
 - **A carrier of Europe still loses money on a measured day.** With
   the cabins and the fuel part of a fare, Lufthansa has -26 %, Air
   France -16 % and Transavia France -16 % on a day of January 2027, and

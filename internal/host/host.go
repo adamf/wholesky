@@ -564,7 +564,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 			var fares map[string]int64
 			return set.Levels(lv, func(class string) int64 {
 				if fares == nil {
-					fares = classFaresOf(opts.Tariff, carrier, board, legs[carrier+strings.TrimLeft(flightNum, "0")+"/"+board].to)
+					fares = ClassFares(opts.Tariff, carrier, board, legs[carrier+strings.TrimLeft(flightNum, "0")+"/"+board].to)
 				}
 				return fares[class]
 			})

@@ -23,9 +23,9 @@ import (
 // ClassRM is one booking class of a departure.
 type ClassRM struct {
 	Class string `json:"class"`
-	// Fare is the class's fare in the leg's own market, one way, in
-	// cents: the dearest that anyone may buy. Zero is a class the carrier
-	// files no fare for there.
+	// Fare is the class's fare in the leg's own market, for 1 direction,
+	// in cents: the dearest that is no contract's (ClassFares). Zero is a
+	// class the carrier files no fare for there.
 	Fare int64 `json:"fare"`
 	// Authorized is the bookings the class and every class below it may
 	// hold, and Optimal what the optimiser set before an analyst's hold.
@@ -70,20 +70,25 @@ type CabinRM struct {
 	Classes  []ClassRM `json:"classes"`
 }
 
-// classFares is each class's fare in a leg's market, one way, in cents:
-// the dearest fare of the class that anyone may buy.
+// classFares is each class's fare in a leg's market, for 1 direction, in
+// cents: the dearest fare of the class that is no contract's.
 func (t *Tenant) classFares(f world.Flight) map[string]int64 {
-	return classFaresOf(t.tariff, f.Carrier, f.From, f.To)
+	return ClassFares(t.tariff, f.Carrier, f.From, f.To)
 }
 
-// classFaresOf is classFares for a market of a tariff.
-func classFaresOf(tr fare.Tariff, carrier, from, to string) map[string]int64 {
+// ClassFares is each class's fare in a market of a tariff, for 1
+// direction, in cents: the dearest fare of the class that is no
+// contract's. A class that is sold as a round trip has the fare of 1 of
+// the 2 directions, which is what a booking in the class pays for the
+// leg. Until 30 December 2026 such a class had no fare here, and the desk
+// valued its bookings at 0.
+func ClassFares(tr fare.Tariff, carrier, from, to string) map[string]int64 {
 	out := map[string]int64{}
 	if tr == nil {
 		return out
 	}
 	for _, x := range tariff.Filed(tr, carrier, from, to) {
-		if x.RoundTrip || x.Rule.SaturdayNight || len(x.Rule.Sale.Accounts) > 0 {
+		if len(x.Rule.Sale.Accounts) > 0 {
 			continue
 		}
 		if x.OneWay.Amount > out[x.Class] {

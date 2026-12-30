@@ -1092,16 +1092,13 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	}
 	// across is the fares for a trip over two legs: the carrier's through
 	// fares where it files them, and otherwise each class's two local
-	// fares end on end.
+	// fares end on end (faresAcross).
 	across := func(a, b world.Flight) []rung {
-		if r := rungs(a.From, b.To); len(r) > 0 {
-			return r
-		}
 		key := a.From + "/" + a.To + "/" + b.To
 		if r, ok := rungsOf[key]; ok {
 			return r
 		}
-		out := faresJoined(rungs(a.From, a.To), rungs(b.From, b.To))
+		out := faresAcross(rungs(a.From, b.To), a.To, rungs(a.From, a.To), rungs(b.From, b.To))
 		rungsOf[key] = out
 		return out
 	}
@@ -1684,10 +1681,12 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	}
 	// ruled reports whether the rules of a fare sell it to a traveller
 	// for the legs: the cabin, the advance purchase, the channel and the
-	// account.
+	// account. A fare of a round trip is sold to a traveller who comes
+	// back, with a Saturday night away.
 	ruled := func(idx []int, r rung, want market.Traveller) bool {
 		return offered(idx, r.class) && r.ap <= want.Lead && has(r.channels, want.Channel) &&
-			(len(r.accts) == 0 || (want.Account != "" && has(r.accts, want.Account)))
+			(len(r.accts) == 0 || (want.Account != "" && has(r.accts, want.Account))) &&
+			(!r.back || comesBack(want))
 	}
 	// pays reports whether some fare for the legs that the rules sell a
 	// traveller costs no more than the traveller will pay. A member holds
@@ -3056,13 +3055,19 @@ func classFares(classes []string, at map[string]int, shown []rung) (fare []float
 
 // rung is one fare of a market as a traveller is shown it: the class,
 // the amount in cents, the advance purchase days, what the fare allows,
-// and who may buy it.
+// and who may buy it. back says that the fare is a fare of a round trip,
+// or wants a Saturday night away. The amount is then of 1 direction.
 type rung struct {
 	class           string
 	amount          int64
 	ap              int
 	refundable, fee bool
 	channels, accts []string
+	back            bool
+	// via is the points of the fare's routing where a trip may connect,
+	// and anyRoute says that the route is free.
+	via      []string
+	anyRoute bool
 }
 
 // marketedCopy is the marketing carrier's record of a sale on a leg it
@@ -3343,7 +3348,13 @@ func record(rng *rand.Rand, carrier, acct string, legs []world.Flight, seats int
 	// The contact for operations, by the channel that sold the booking
 	// (contacts.go).
 	rec.SSRs = append(rec.SSRs, contactsOf(rec)...)
-	if opts.Tariff != nil && !price(rec, opts.Tariff, booked, legs) && who != nil {
+	// A traveller who comes back, with a Saturday night away, is priced
+	// for this direction of a round trip (oneDirection).
+	priced := opts.Tariff
+	if priced != nil && who != nil && comesBack(*who) {
+		priced = oneDirection{priced}
+	}
+	if priced != nil && !price(rec, priced, booked, legs) && who != nil {
 		// The traveller chose a fare the pricing would not sell them: the
 		// two disagree about a rule, and the record says so.
 		rec.Remarks = append(rec.Remarks, pnr.Remark{Text: "FARE AS CHOSEN NOT SOLD - REPRICED Y FROM " + class})

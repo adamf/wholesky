@@ -221,6 +221,8 @@ The split between the lines is then not an airline's, and
 
 ## The bridge to an airline
 
+The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip (known-defects.md, "Fixed").
+
 On 25 December 2026 the recorded day ended with operating margins of
 33 to 42 %: United 33.4 %, American 34.9 %, Delta 35.9 % and Southwest
 42.2 %. The carriers' reports for 2025 have 8.0 %, 2.7 %, 9.2 % and
@@ -463,6 +465,8 @@ carrier is within 6 % of its reports, and its cost without fuel within
 
 ### A week of money
 
+The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip (known-defects.md, "Fixed").
+
 A recorded day is the busiest day of a year. A week has quiet days, so
 the measure flies a week, Monday to Sunday, and each day has the flights
 of its day of the week and the travellers of its date
@@ -606,6 +610,8 @@ is an estimate: 2 weeks are measured, the travellers of a month differ
 in more than their count, and the schedule of the world has no season.
 
 ### Carriers outside the United States
+
+The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip (known-defects.md, "Fixed").
 
 On 27 December 2026 a closed day of a European world had each carrier
 at a loss of 50 to 120 % of its revenue. The fares of Europe are 0.60 of
@@ -783,6 +789,8 @@ the fault, and it is fixed. Each other line is true by a published
 figure, or is an estimate that no page gave a better figure for.
 
 ### A week of money with the fuel part
+
+The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip (known-defects.md, "Fixed").
 
 On 27 December 2026 each fare got a
 [fuel part](#the-fuel-part-of-a-fare). The measure of
@@ -1213,7 +1221,8 @@ paper's own examples.
 - **Fences.** On long international markets, the 4 cheapest classes of a
   network carrier need a round trip with a Saturday night. One class
   sells only in the carrier's own channels. Corporate accounts get 15 %
-  off 2 classes.
+  off 2 classes. A long international market is a market between 2
+  countries in 2 regions of the world.
 - **Taxes.** US taxes follow the 2026 rates: 7.5 % of the base fare,
   $5.30 for each flight segment, $5.60 of security fee for a trip in 1
   direction and $4.50 of facility charge at each airport of departure.
@@ -1375,6 +1384,8 @@ cabin by what the price includes. A traveller chooses a cabin and, in
 the main cabin, a brand.
 
 ### The fuel part of a fare
+
+The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip (known-defects.md, "Fixed").
 
 The fares are of April 2025 to March 2026, and the price of fuel is that
 of the world's day. Until 27 December 2026 no fare followed the fuel. A
@@ -1758,6 +1769,23 @@ goes from 186 sales to 218. A carrier that raises them 25 % goes to 139.
 The advance sales use the same model. For each flight the simulator
 draws a pool of travellers and sells to them in the order of their
 booking dates.
+
+A booking of the advance sales is 1 direction of a trip. Of the leisure
+travellers 70 % come back, and 75 % have a Saturday night away. Of the
+business travellers 80 % come back, and 20 % have a Saturday night away.
+A traveller who comes back with a Saturday night away buys a fare of a
+round trip for this direction, at the fare of 1 direction. That is
+52.5 % of the leisure travellers and 16 % of the business travellers.
+The record has the fare basis of the round trip and 1 fare component.
+The other direction is a booking of its own day. Each other traveller is
+shown the fares of 1 direction alone. Until 30 December 2026 the advance
+sales showed a fare of a round trip to no traveller.
+
+The sales of the day differ. A booking of the day has the flights of
+the return, and the fare engine prices the 2 directions together. A
+traveller who comes back with no Saturday night away is also offered
+the stay with one, at the cost of that restriction. The advance sales
+do not make that offer.
 
 ### Who chooses which cabin
 
