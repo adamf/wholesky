@@ -1436,8 +1436,18 @@ func (s *Sim) awaitCoupons(ctx context.Context, limit time.Duration) int {
 // has flown or not, and the book of record starts the next day clean.
 // Sequential and paced, because hundreds of deletes at once on the shared
 // database is a stampede on the day's first departures.
+//
+// A world that writes its books again for each day (Options.Fill) gives
+// up each record of each carrier, whatever the dates of the record. A
+// book in memory and a book in a database do the same. The world flies 1
+// date of the wire again and again. A booking for a later date of the
+// wire is of a day that the world does not fly, and the new day's
+// bookings have the locators of the day before.
 func (s *Sim) purgeTenants(ctx context.Context, before time.Time) {
-	var msgs, recs, parts int
+	// whole is the records that went because their book goes whole. On a
+	// database they are the records of other days: the day's partitions
+	// have gone before.
+	var msgs, recs, parts, whole int
 	codes := make([]string, 0, len(s.Tenants))
 	for code := range s.Tenants {
 		codes = append(codes, code)
@@ -1475,7 +1485,8 @@ func (s *Sim) purgeTenants(ctx context.Context, before time.Time) {
 		if ctx.Err() != nil {
 			return
 		}
-		st := stores[code]
+		book := stores[code]
+		st := book
 		if sp, ok := st.(store.Split); ok && (s.tenantDB != nil || s.gdsDB != nil) {
 			st = sp.Messages // the records were retired above
 		}
@@ -1486,25 +1497,49 @@ func (s *Sim) purgeTenants(ctx context.Context, before time.Time) {
 		}
 		msgs += got.Messages
 		recs += got.Records
-		// A carrier's book that is written again for each day gives up
-		// the whole day, as a database gives up the day's partition. The
-		// pre-sold bookings carry the dates they were made on, and the
-		// day the world sells is weeks ahead of the wall clock, so a purge
-		// by time left the late bookers in the book and the next day's
-		// fill met its own locators there.
-		if _, tenant := s.Tenants[code]; tenant && s.fill > 0 && s.tenantDB == nil {
-			if pr, ok := st.(store.Pruner); ok {
+		// A book that is written again for each day gives up each record
+		// that is left. A purge by time leaves the bookings that were made
+		// late. The bookings of the fill have the dates on which they were
+		// made, and the day that the world sells is weeks after the wall
+		// clock. A retirement by day leaves each record with a segment on
+		// a later date. One is a passenger of a cancelled flight who was
+		// moved to the flight of tomorrow, and one is a return on another
+		// day. The next day's fill met its own locators in what was left.
+		// On a database the store refused each batch that had one, and
+		// the carrier's fill ended there. Until 30 December 2026 only a
+		// book in memory gave up each record. The partitions of the day
+		// are dropped above, so the store reads only what is left.
+		if s.wholeBook(code) {
+			if pr, ok := book.(store.Pruner); ok {
 				got, err := pr.PruneRecords(ctx, func(*pnr.PNR) bool { return false })
 				if err != nil {
 					s.log.Warn("end-of-day purge failed", "node", code, "err", err)
 				}
 				recs += got.Records
+				whole += got.Records
 			}
 		}
 		time.Sleep(20 * time.Millisecond)
 	}
 	s.log.Info("end-of-day purge", "before", before.UTC().Format(time.RFC3339), "retired_through", cutoff.Format("2006-01-02"),
-		"partitions", parts, "records", recs, "messages", msgs)
+		"partitions", parts, "records", recs, "with_whole_books", whole, "messages", msgs)
+}
+
+// wholeBook says the end of a day takes each record of a node's book. It
+// does in a world that writes the carriers' books again for each day. A
+// carrier's book goes whole in memory and in a database. A distribution
+// system's book goes whole in a database, where nothing else bounds it.
+// Each of its records that the day's retirement left is of a booking
+// that the carriers no longer have. In memory a distribution system's
+// book has a bound and is not purged at all.
+func (s *Sim) wholeBook(code string) bool {
+	if s.fill <= 0 {
+		return false
+	}
+	if _, tenant := s.Tenants[code]; tenant {
+		return true
+	}
+	return s.gdsDB != nil
 }
 
 // Warp is the sim clock's current rate; Pos its position in the day, in

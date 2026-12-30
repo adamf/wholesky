@@ -553,10 +553,6 @@ order they should be done:
 
 The recorded run found these bugs, which are not yet fixed:
 
-- A world booted with `-fill` cannot refill after the day wraps. The
-  end-of-day purge leaves the fill's own records, and the refill hits
-  duplicate locators (`fill A5: store: duplicate`). The Thanksgiving world
-  runs with `-fill 0.85`.
 - The fill writes about 11 flights a second. A 5,364-flight world takes
   8 minutes, and the clock must be held for that time.
 - The lobby ranks a carrier's score against the world, and the ops centre

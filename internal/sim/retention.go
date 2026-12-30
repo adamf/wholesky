@@ -113,11 +113,14 @@ func keepUntilFlown(cutoff time.Time, schedule func(pnr.Segment) (int, bool)) fu
 func (s *Sim) retire(ctx context.Context) (records, beliefs int) {
 	cutoff := s.simNow().Add(-flownAfter)
 	keep := keepUntilFlown(cutoff, s.scheduled)
+	// A book in a database is not in this machine's memory, and it is not
+	// read through every few minutes to forget what has flown: the day's
+	// partitions go at midnight (purgeTenants).
 	for _, t := range s.Tenants {
 		if ctx.Err() != nil {
 			return
 		}
-		if p, ok := t.Store.(store.Pruner); ok {
+		if p, ok := t.Store.(store.Pruner); ok && s.tenantDB == nil {
 			if got, err := p.PruneRecords(ctx, keep); err == nil {
 				records += got.Records
 			}
@@ -127,7 +130,7 @@ func (s *Sim) retire(ctx context.Context) (records, beliefs int) {
 		}
 	}
 	for _, g := range s.GDSes {
-		if p, ok := g.Store.(store.Pruner); ok {
+		if p, ok := g.Store.(store.Pruner); ok && s.gdsDB == nil {
 			if got, err := p.PruneRecords(ctx, keep); err == nil {
 				records += got.Records
 			}

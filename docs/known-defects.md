@@ -1335,6 +1335,38 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   A321 that carries fuel for its next leg, and 14 flights of an A321 a
   day were over their tanks only by this fault. Before the cabins 4
   flights a day were. See "What a carrier sets" in [noc.md](noc.md).
+- **With the books in a database, most bookings of a new day were
+  missing after midnight.** The owner reported it on 30 December 2026.
+  The end of a day retired the records of the flown date only. A record
+  with a segment on a later date of the wire stayed: a passenger of a
+  cancelled flight whom the carrier moved to the flight of the day
+  after, and a return on another day. The world flies 1 date of the wire
+  again and again, so such a record never came to its day. The new day's
+  fill writes its bookings under the locators of the day before. It met
+  the record of a passenger who was moved, the store refused the batch
+  of 2,000 records with `store: duplicate`, and the carrier's fill ended
+  there. The log had `filling the day failed`. On a world of 4 carriers
+  and 1,501 flights the books had 44,285 seats after the first midnight,
+  where the same fill writes 144,383 in memory: 740 flights had no
+  booking. A world that started on a database with such records had the
+  same fault on its first day. A book in memory gave up each record at
+  midnight, and a book in a database did not. Each carrier's book now
+  gives up each record at the end of a day and at the start of a world
+  that writes its books again, in memory and in a database. A
+  distribution system's book in a database goes whole too. The day's
+  partitions are dropped first, and the store then reads only the
+  records of other days (`PruneRecords` of jetway v0.1.136). The test
+  runs on a database when `WHOLESKY_TEST_DSN` names one. The CI of this
+  repository gives it none, and that half of the test is skipped there.
+- **On a database server that keeps another time zone than UTC, each
+  booking went to the default partition.** Found on 30 December 2026
+  with a PostgreSQL server in Los Angeles. jetway made the partition of
+  a day from bounds with no zone, and the server read them in its own:
+  the partition of 29 January began at 08:00 UTC, and a record of 29
+  January 00:00 UTC did not fit it. The log had `partition could not be
+  created`, and the end of a day deleted the day's records row by row.
+  jetway v0.1.136 makes a partition a day of UTC. A database in UTC had
+  no fault.
 
 ## Open: the day and its clock
 
@@ -1570,6 +1602,31 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   moved 1 passenger down on its first day and none on its second day
   at 04:14. Why the hour of the start matters is not found. The
   `flights` tool has `cabin_moves` for each such flight.
+- **A sale in the first seconds of a new day is lost at the carrier.**
+  The clock is held while the day turns, and the travellers go on
+  buying. The books are purged after the coupon messages of the last
+  doors are answered, which is 30 s at the most. A booking that a
+  carrier confirmed in that time goes with the old day's books, in
+  memory and in a database. A distribution system that keeps its book
+  in memory still has its record of it. Seen on 30 December 2026 on a
+  live world of 6 carriers with 120 bookings a minute: 1 booking at
+  each of 2 midnights.
+- **A distribution system's book in memory keeps the sales of the day
+  before.** **reported.** Its book is bounded and is not purged at
+  midnight. A record that it holds then is of a booking that the
+  carrier no longer has. The ledger is counted again after midnight
+  from the fill and from the systems' books, so a sale of the day
+  before with a segment on the flown date is counted in the new day.
+  On 30 December 2026 the settlements after 3 midnights of live worlds
+  of 6 carriers had 15, 59 and 88 tickets of the systems that no
+  carrier's book had. A book in a database has no such record: it goes
+  whole at midnight, and the settlements after its midnights had none.
+- **Without a fill, a booking for a later date stays in a database.**
+  **reported.** A world with no `-fill` retires the records of the flown
+  date at midnight and no other. A booking with a segment on a later
+  date of the wire is never retired, because the world does not come to
+  that date. In memory such a record leaves 1 day late, when it was
+  last changed before the start of the day that ended.
 - **A midnight that passes while the process is down is half a
   midnight.** The crews' records take the day, and the new day begins
   with the aircraft where they are. The day's books are not closed into
@@ -2185,6 +2242,18 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   flights. Read in the code, and not in a test on 2 machines.
 - **A failed poll adds a peer's whole total again**, and the invariants
   check passes when a machine is down. Reported.
+- **Regions that share 1 database retire each other's day.**
+  **reported.** The end of a day drops the partitions of the flown date,
+  and a partition holds that date for each carrier of the database. The
+  new day has the same date. A region that turns its day later than
+  another drops the bookings that the other has written for the new
+  day. Read in the code on 30 December 2026, and not in a test on 2
+  machines.
+- **A distribution system on a machine of its own never purges its
+  book.** **reported.** The machine that flies the day purges the books.
+  A machine of the role `gds` flies no day. Its book in a database
+  keeps each record, and its book in memory is bounded. Read in the
+  code on 30 December 2026.
 - **With `-regionals mainline`, each machine keeps a part of a regional
   carrier's roster.** A machine that runs a carrier keeps the part of
   the regional roster that flies for it. A reserve of one part does not
