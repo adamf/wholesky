@@ -38,6 +38,31 @@ are the published values with the columns renamed. No row is changed.
 | `maintenance_usd_block_hour` | Scaled from IATA's Maintenance Cost Executive Commentary for FY2024 (1,522 dollars a flight hour across the fleet) and older Aircraft Commerce figures by type. | E |
 | `turn_full_min`, `turn_minimum_min` | The terminal servicing charts in Airbus's and Boeing's Airplane Characteristics for Airport Planning documents and Embraer's airport planning manuals. | S or E by row |
 
+The 15 types from `CNC` to `7M9` came on 30 December 2026 with the
+schedule by the local clock. Their seats and take-off weights were read
+on that day in the type's article in Wikipedia: Cessna 208 Caravan (9
+passengers, and 3,995 kg from <https://cessna.txtav.com/en/turboprop/grand-caravan-ex>),
+Beechcraft 1900 (19, 7,764 kg), De Havilland Canada DHC-6 Twin Otter
+(19, and 12,500 lb, which is 5,670 kg), Saab 340 (34, 13,154 kg), De Havilland Canada Dash 8
+(37 and 15,600 kg for the -100, 50 and 19,505 kg for the -300), ATR 42
+(48, 18,600 kg), Bombardier CRJ100/200 (50, 24,041 kg), Embraer ERJ
+family (50, and 24,100 kg, which is the figure of the 145XR), Bombardier
+CRJ700 series (70, 33,000 kg), Embraer E-Jet family (72 and 38,600 kg
+for the 170, 52,290 kg for the 195), Boeing 717 (117 in 1 class, 49,895
+kg), Boeing 737 Next Generation (85,139 kg for the -900ER) and Boeing
+737 MAX (193 in 2 classes and 88,300 kg for the MAX 9). The 122 seats
+of the Embraer 195 and the 180 of the 737-900ER are those of the table
+of <https://en.wikipedia.org/wiki/Fuel_economy_in_aircraft>. Each other
+number of the 15 rows is an estimate, basis E, scaled from the type
+that the `basis` column names after `scaled:`: the 3 fuel numbers by
+the ratio of the take-off weights to the power 2/3, the values, the
+rents and the maintenance by the ratio, and the turns as they are. A
+type that is out of production has no new value. The scaled fuel of 4
+types was set beside the sector figures of the Wikipedia table: the
+Beechcraft 1900D burns 1.00 kg a kilometre over 226 nautical miles
+there and 1.00 by the row, the CRJ700 2.45 over 574 and 2.29, the Saab
+340 1.1 over 300 and 1.31, and the CRJ200 1.80 over 580 and 1.84.
+
 ### `airports.csv`
 
 | Columns | Source | Basis |
@@ -50,6 +75,24 @@ are the published values with the columns renamed. No row is changed.
 
 Members of Star Alliance, oneworld and SkyTeam on 18 November 2026, from
 the alliances' member lists as Wikipedia reproduces them. Basis S.
+
+## The tables of the world compiler
+
+These files are in `data/` at the root of the repository, beside the
+OpenFlights files. The compiler reads them only for the schedule by the
+local clock (`worldc -clock local`).
+
+| File | Source | Read |
+| --- | --- | --- |
+| `carrier-status.csv` | What became of each of the 518 carriers of the 2014 route file: flying, ceased, merged, unchecked or unknown, with the date, the successor and the page that says so in `source_url`. 104 rows are unchecked, and 93 of the flying rows rest only on a list that is out of date. | 30 December 2026 |
+| `route-equipment.csv` | The 168 equipment codes of column 8 of `routes.dat`, each with the type of the world that flies its routes, the rule (T, F, R or X) and the count of its rows. The choices of rule R are the world's own. | 30 December 2026 |
+| `t100-segments.csv`, `t100-aircraft.csv`, `t100-carriers.csv` | US Bureau of Transportation Statistics, T-100 Segment (All Carriers), July 2025 to June 2026: the rows of scheduled passenger service (class F) with departures and seats, summed over the 12 months by carrier, pair of airports and type of the world. `https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMG`. `scripts/t100_fetch.py` saves the monthly files in `data/bts/t100/`, which is not in the repository, and `scripts/t100_table.py` makes the 3 tables. | 30 December 2026 |
+| `us-selling-carriers.csv` | The same bureau's Marketing Carrier On-Time Performance record of November 2025: the flights that 1 carrier flew for another, by operator, pair of airports and selling carrier. `scripts/selling_bts.py` makes it from the monthly file that `scripts/taxi_bts.py` reads. | 30 December 2026 |
+
+The T-100 table and the on-time record are works of the United States
+government and are in the public domain. The 3 T-100 files have
+2,253,282, 3,109 and 8,994 bytes, and the table of the selling carriers
+71,315.
 
 ## Numbers in the code
 

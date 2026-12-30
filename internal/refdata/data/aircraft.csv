@@ -29,3 +29,18 @@ E90,E190,Embraer 190,R,100,51.8,596,185,2.235,34,270,145,850,18,16,value:S lease
 744,B744,Boeing 747-400,W,400,396.9,3908,665,10.688,0,0,170,4000,100,75,lease_10y:S dmc:E turn:E
 74H,B748,Boeing 747-8,W,410,447.7,3495,965,11.735,160.8,1268,400,3400,108.5,75,value:S lease_new:S lease_10y:E dmc:E turn:S
 388,A388,Airbus A380-800,W,500,575.0,3859,128,14.541,224.1,1757,758,4750,89,70,value:S lease_new:S lease_10y:S dmc:E turn:S
+CNC,C208,Cessna 208B Grand Caravan,T,9,3.995,62,17,0.45,3.6,26,19,100,25,20,value:E lease_new:E lease_10y:E dmc:E turn:E scaled:AT7
+BE1,B190,Beechcraft 1900D,T,19,7.764,96,27,0.702,0,0,36,200,25,20,lease_10y:E dmc:E turn:E scaled:AT7
+DHT,DHC6,DHC-6 Twin Otter,T,19,5.67,78,22,0.569,5.2,37,27,150,25,20,value:E lease_new:E lease_10y:E dmc:E turn:E scaled:AT7
+SF3,SF34,Saab 340B,T,34,13.154,137,39,0.997,0,0,62,325,25,20,lease_10y:E dmc:E turn:E scaled:AT7
+DH1,DH8A,Dash 8-100,T,37,15.6,166,85,1.094,0,0,49,400,25,20,lease_10y:E dmc:E turn:E scaled:DH4
+DH3,DH8C,Dash 8-300,T,50,19.505,192,99,1.27,0,0,61,500,25,20,lease_10y:E dmc:E turn:E scaled:DH4
+AT5,AT45,ATR 42-500,T,48,18.6,173,49,1.256,17.0,121,87,475,25,20,value:E lease_new:E lease_10y:E dmc:E turn:E scaled:AT7
+CR2,CRJ2,CRJ200,R,50,24.041,352,135,1.391,0,0,60,600,30,25,lease_10y:E dmc:E turn:E scaled:CR9
+ER4,E145,Embraer ERJ 145,R,50,24.1,352,135,1.394,0,0,60,625,30,25,lease_10y:E dmc:E turn:E scaled:CR9
+CR7,CRJ7,CRJ700,R,70,33.0,435,167,1.719,0,0,82,850,30,25,lease_10y:E dmc:E turn:E scaled:CR9
+E70,E170,Embraer 170,R,72,38.6,468,228,1.652,0,0,115,850,18,16,lease_10y:E dmc:E turn:E scaled:E75
+E95,E195,Embraer 195,R,122,52.29,600,186,2.249,0,0,146,850,18,16,lease_10y:E dmc:E turn:E scaled:E90
+717,B712,Boeing 717-200,N,117,49.895,581,180,2.18,0,0,140,825,18,16,lease_10y:E dmc:E turn:E scaled:E90
+739,B739,Boeing 737-900ER,N,180,85.139,867,335,2.996,0,0,259,1200,37.5,16.5,lease_10y:E dmc:E turn:E scaled:73H
+7M9,B39M,Boeing 737 MAX 9,N,193,88.3,767,271,2.533,59.1,430,338,850,40,16.5,value:E lease_new:E lease_10y:E dmc:E turn:E scaled:7M8

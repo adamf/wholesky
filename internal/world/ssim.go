@@ -72,7 +72,7 @@ func WriteSSIM(w io.Writer, m *Manifest, day time.Time) error {
 			Carrier: fl.Carrier, Number: strings.TrimLeft(fl.Number, "0"), Variation: 1, Sequence: 1, ServiceType: "J",
 			From: day, To: day, Days: days,
 			Board: fl.From, STD: hhmm(fl.DepMin), DepVariation: variation(fl.From),
-			Off: fl.To, STA: hhmm(fl.ArrMin), ArrVariation: variation(fl.To), ArrDateVariation: fl.ArrMin / 1440,
+			Off: fl.To, STA: hhmm(fl.ArrMin), ArrVariation: variation(fl.To), ArrDateVariation: fl.ArrMin/1440 - fl.DepMin/1440,
 			Equipment: fl.Equipment, Configuration: configuration(fl),
 		}
 		if leg.Number == "" {

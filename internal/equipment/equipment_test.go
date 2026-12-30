@@ -130,7 +130,13 @@ func TestFleetAndMarket(t *testing.T) {
 	seen := map[string]bool{}
 	for _, o := range offers {
 		seen[o.Type] = true
-		if o.Rent <= 0 || o.Deposit != 2*o.Rent || o.ACMI < 1000 || o.Term < 60 {
+		// An aircraft of fewer than 30 seats has a wet lease of less than
+		// 1,000 dollars an hour: the 9-seat Caravan has 740.
+		floor := 1000.0
+		if o.Seats < 30 {
+			floor = 700
+		}
+		if o.Rent <= 0 || o.Deposit != 2*o.Rent || o.ACMI < floor || o.Term < 60 {
 			t.Errorf("offer %+v", o)
 		}
 	}

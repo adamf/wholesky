@@ -2799,7 +2799,269 @@ September, 24 January has 104 flights a day cancelled for a night rule.
 The compiler draws each departure from 0600 to 2200 UTC at each airport,
 whatever the airport's clock. Santa Ana is then open to a take-off for 6
 of those 16 hours, and Sydney for 7. A carrier's day at such an airport
-is shorter than an airline's.
+is shorter than an airline's. The schedule of the next section draws
+each departure by the airport's own clock. It is behind an option, and
+the simulator does not fly it yet.
+
+### The schedule by the local clock
+
+The owner of the repository read the schedule on 30 December 2026 and
+reported 4 faults: it runs only on UTC, it has no connecting banks at
+the hubs, it picks an aircraft by the distance, and its route map is of
+2014. `worldc -clock local` compiles a schedule without them
+(`internal/world/local.go`, `tables.go` and `record.go`).
+
+**The simulator does not fly this schedule yet.** The simulator closes
+each carrier's day at 0000 UTC, and this schedule has a day for each
+carrier that begins at another minute. The option is therefore `utc` by
+default, and a world that is compiled with the default is the world of
+before, byte for byte: `TestTheDefaultClockCompilesTheSameWorld` has the
+sums of 4 manifests of the compiler at commit 277a94b. Each figure of
+this section is of a compiled manifest, and no day of it was flown.
+
+**The day of a carrier.** The world has 1 clock, in UTC. Each carrier
+has an operating day of 24 hours that begins at its own quiet minute,
+`day_start` in the manifest: the minute of the UTC day at which the
+fewest of its aircraft are in the air or in the turn after a landing.
+Where 2 minutes are equal it is the one nearest to 0400 by the clock of
+the carrier's hub. American's day begins at 0854 UTC, which is 0254 at
+Dallas/Fort Worth, and All Nippon's at 1714 UTC, which is 0214 at Tokyo.
+A flight's `dep_min` is minutes after 0000 UTC of the UTC day in which
+the operating day begins, from `day_start` to 1,440 minutes after it. A
+departure after the UTC midnight has a minute over 1,440, and the
+minute modulo 1,440 is the UTC time of day. The days of the week of a
+flight are those of its carrier's operating day. No public page was
+found that says at which hour an airline's day of operations begins:
+0400 is the world's number.
+
+**The season.** A minute of the manifest is a UTC minute, and the world
+flies it on each date. The compiler reads each airport's clock on 15
+January 2027. In the northern summer a flight from an airport with
+summer time leaves 1 hour later by its local clock. A night rule holds
+in each season, as [above](#the-schedule-and-the-night-rules): the
+compiler plans no flight into the hours of a rule under any offset of
+the year.
+
+**The hours of a flight.** A flight of 3,500 km or less leaves from
+0600 to 2230 by the clock of its origin, and does not land from 0030 to
+0500 by the clock of its destination. A flight of more than 3,500 km
+leaves from 0600 to midnight and does not land from 0100 to 0500. The
+compiler prefers 2 windows for it: a departure from 1700 with a landing
+from 0500 to noon, and a departure before 1300 with a landing after
+noon. An aircraft waits up to 8 hours for a window. When the next
+window is later, the flight leaves in any hour of the 2 airports' days.
+Each of those numbers is the world's own. What the pages say:
+Heathrow has no scheduled departure from 2245 to 0600 and no scheduled
+arrival from 2255 to 0450
+(<https://www.heathrow.com/company/local-community/noise/operations/night-flights>).
+Flights from North America to Europe are "overnight eastbound" and
+"daytime back", and that lets 1 aircraft fly a round trip each day, 14
+or more hours in 24
+(<https://www.smartertravel.com/avoiding-long-haul-red-eyes-at-least-some-of-the-time/>).
+Those flights land at the large airports of Europe from 5 am to 11 am
+(<https://en.wikipedia.org/wiki/Red-eye_flight>).
+
+**The banks.** A hub of a network carrier has banks: a wave of
+arrivals, and a wave of departures that begins 45 minutes after the
+wave of arrivals ends. A hub has 1 bank for each 25 departures of its
+carrier in a day, 4 at the least and 10 at the most. The first wave of
+arrivals begins at 0730 by the hub's clock, the last wave of departures
+ends at 2230, and the banks are at equal steps between. A wave of the
+dawn at 0600 has only departures, and a wave of the night at 2300 has
+only arrivals. A wave is as wide in minutes as half of its flights,
+from 15 to 40. A flight from a hub leaves in a wave of departures, and
+its flight back lands in the first wave of arrivals that the turn at
+the other airport lets it reach. The aircraft waits at the other
+airport for that wave. An aircraft that cannot be back in the day
+stands the night there and lands in a wave of the next morning. A
+route's rotations of the day take waves that are apart in the day.
+American had 9 banks at Dallas/Fort Worth for more than 10 years, with
+"nearly 80" departures in the large bank of the morning, and goes to 13
+in 2026
+(<https://crankyflier.com/2026/01/05/american-prioritizes-operational-improvement-with-dfw-hub-changes/>).
+Banks give short connections, and aircraft wait at the other airports
+for the next bank (<https://en.wikipedia.org/wiki/Airline_hub>).
+American's minimum time to connect between 2 flights inside the United
+States is 40 minutes at most of its hubs
+(<https://onemileatatime.com/insights/american-airlines-minimum-connection-time/>).
+The 45 minutes, the 25 departures, the 4 and the 10 are the world's
+numbers: no page was found with the minutes between the 2 waves of a
+bank.
+
+**The hubs.** An airport is a hub of a network carrier when the carrier
+has 12 departures a day there and it is the carrier's `hub`, or when
+the carrier has 20 departures a day there and they are 5 in 100 of its
+departures. A carrier can have 2 or more. `hub` in the manifest stays
+the airport with the most of the carrier's routes. A low-cost or
+ultra-low-cost carrier has no hub with banks, and neither has a network
+carrier with fewer than 12 departures a day at its `hub`.
+
+**The lines of a base.** A rotation that touches no hub is flown from
+its busier airport. The aircraft of that base leave it in a first wave
+from 0600 to 0800 and fly rotation after rotation, each after the turn
+of its type, until no rotation can be back by 0030. Ryanair's turn is
+25 minutes (<https://careers.ryanair.com/operations/>), and the
+schedule gives 25 to 30 to a low-cost carrier's narrow-body, as before.
+The first wave of 2 hours is the world's number.
+
+**The aircraft.** `assignTails` gave each aircraft its day free at
+minute 0, also when its last leg of the day before was in the air: in
+the world of the UTC clock 1,308 of 31,552 lines have a last leg that
+lands after the line's own first departure of the next day. In the
+schedule by the local clock an aircraft takes a leg only when it then
+has the turn of its type before its own first leg of the next day. The
+flight back of a rotation has the aircraft of its flight out. An
+aircraft flies the flights of 1 operator. 8,368 of the 30,264 lines end
+the day at another airport than the one where they begin it (13,627 of
+31,552 before). The fault of `assignTails` is still in the schedule of
+the default clock, which must stay as it is until the simulator flies
+the other.
+
+**The connections.** `world.Connections` counts, for a carrier at an
+airport, the pairs of 1 flight that lands and 1 flight that leaves from
+45 to 180 minutes later to another airport than the one that the first
+came from. The table has that count for 100 arrivals, beside the
+on-time record of 26 November 2025 (`data/bts/2025-11-26.csv`, by the
+scheduled local times and the carrier that sold the flight).
+
+| Carrier and hub | Record of 26 November 2025 | Local clock | UTC clock |
+| --- | --- | --- | --- |
+| American, Dallas/Fort Worth | 10,090 (795 arrivals) | 10,064 (850) | 1,860 (230) |
+| American, Charlotte | 8,470 (632) | 8,330 (639) | 2,102 (229) |
+| Delta, Atlanta | 10,184 (768) | 10,326 (875) | 2,580 (318) |
+| United, Chicago O'Hare | 7,916 (541) | 8,063 (594) | 1,092 (136) |
+| United, Denver | 8,081 (493) | 7,685 (538) | 1,009 (120) |
+
+**The carriers that no longer fly.** `data/carrier-status.csv` says what
+became of each of the 518 carriers of the world since 2014, each row
+with the page that says so: 290 flying, 101 ceased, 22 merged, 104
+unchecked and 1 unknown. A carrier that ceased is not in the world: the
+101 had 8,808 flights a day, of which Air Berlin 1,621, Spirit 560 and
+Flybe 499. The routes of a carrier that merged go to its successor, and
+a pair that the successor has is not doubled: US Airways' 3,019 flights
+a day and American's 2,466 were 3,533 as 1 carrier, before the record
+below. A carrier whose successor has the same code, or no code in the
+table, stays with the successor's name. A carrier whose successor is
+not in the world stays with the successor's code and name. The table
+does not settle the 104 unchecked rows, which are rows 301 to 518 and
+3.2 in 100 of the flights, and 93 of the flying rows rest only on a
+list that is out of date. The name of a carrier in the manifest is the
+name of the 2014 file, which for some codes is the name of an older
+holder of the code.
+
+**The type of a route.** `data/route-equipment.csv` gives a type of the
+world to each of the 168 equipment codes of column 8 of the route file,
+which all but 18 of its 67,663 rows have. Rule T, 54,222 uses of a
+code: the code is a type of the world. Rule F, 28,525: the code is a
+family or a version, and the type is the member of the family that the
+world has, and for a family with several the one with the most rows.
+Rule R, 10,375: the world has no such type, in most cases because it no
+longer flies, and the type is one of today of about its seats. Rule X,
+109: a freighter or a helicopter, and the route has the type of its
+distance. Each choice of rule R is the world's own: no page was read
+for the seats of a type that the world does not have. A row with 2 or
+more types gives them to the route's rotations of the day in turn, from
+a type that is the route's own draw. `equipmentFor` gives a type by the
+distance only to a route with no type in the data.
+
+**The United States.** For each flight that touches the United States
+the compiler reads the T-100 Segment (All Carriers) table of the Bureau
+of Transportation Statistics, July 2025 to June 2026, in place of the
+2014 file (`data/t100-segments.csv`, made by `scripts/t100_table.py`).
+
+- A route of the 2014 file that touches the United States is not flown,
+  and a pair of the table is. A pair between 2 airports outside the
+  United States is not in the table and keeps its 2014 route.
+- The flights a day are the departures of the 12 months, the mean of
+  the 2 directions, divided by 365. The whole part is that many
+  rotations each day. A rest of 6/7 or more is 1 more each day, and a
+  rest of 5/14 or more is 1 more that does not fly on a Tuesday or a
+  Saturday. A pair with less than 5/14 of a flight a day is not in the
+  schedule.
+- The rotations of a pair have the types of the table in the shares of
+  its departures.
+- The seats of a flight are those of the cabin layout of its type and
+  kind of carrier, and not those of the table. A type with no layout
+  has the mean seats of a departure of that type of the carrier that
+  flew it.
+- The block time is the minutes ramp to ramp of a direction divided by
+  its departures, when that is from 0.6 to 1.8 of the block time of the
+  distance.
+- The table has the carrier that flew a flight. The on-time record of
+  November 2025 has the carrier that sold it too
+  (`data/us-selling-carriers.csv`, made by `scripts/selling_bts.py`). A
+  regional carrier's departures of a pair go to its selling carriers in
+  the shares of that record. A pair that the record does not have takes
+  the shares of the other direction, then the selling carrier with the
+  most of the operator's flights at the 2 airports, then the operator's
+  largest. The flight is the selling carrier's, in its banks, with the
+  regional carrier as `operator`. 10 operators fly 7,587 flights a day.
+  A carrier that the record does not have as an operator sells its own
+  flights: Jazz and Air Canada rouge are carriers of the world, and in
+  the industry Air Canada sells their flights.
+- The status table goes before the record. Spirit ceased on 2 May 2026
+  and is not in the world, and Hawaiian's flights are Alaska's.
+- A carrier that began after 2014 comes into the world with the code
+  and the name of the table: Breeze (MX) with 162 flights a day, Avelo
+  Airlines (XP) with 46. The name is the `CARRIER_NAME` of the table
+  without the company words, and the name after "dba" where it has 2.
+  The table's own codes of 3 characters, for 11 small carriers with no
+  designator and 115 departures a day, are not in the world. 317
+  departures a day are at airports that the airport file of 2014 does
+  not have, and are not in the world.
+
+**The figures.** Each is of the whole world with seed 1, compiled on 30
+December 2026. A full day is a day on which each flight flies.
+
+| | UTC clock | Local clock |
+| --- | --- | --- |
+| Flights on a full day, and the mean of a week | 103,688 and 100,878 | 105,073 and 101,124 |
+| Carriers, and operators beside them | 518 | 434 and 10 |
+| Airports | 2,883 | 2,896 |
+| Aircraft in the lines, and out of them | 31,552 and 1,209 | 30,264 and 1,128 |
+| Types | 5 | 45 |
+| Flights from an airport of Asia | 34,456 | 32,810 |
+| Europe | 35,130 | 30,726 |
+| North America | 19,011 | 28,236 |
+| Latin America | 7,094 | 5,947 |
+| Africa | 4,550 | 4,071 |
+| Oceania | 2,465 | 2,364 |
+| Flights inside the United States (the table: 22,862) | 13,663 | 23,145 |
+| Flights to and from it (the table: 4,427) | 4,919 | 4,750 |
+| Block hours of an aircraft a day: network carriers | 7.92 | 8.02 |
+| Low-cost carriers | 8.49 | 10.46 |
+| Ultra-low-cost carriers | 9.47 | 11.18 |
+
+The carriers of the United States flew 10.7 block hours a day for each
+aircraft in 2019, and their wide-bodies 13.0: Southwest 10.5, JetBlue
+11.9 and Spirit 12.2 (the MIT Airline Data Project, from Form 41,
+<https://web.mit.edu/airlinedata/www/2020%2012%20Month%20Documents/Aircraft%20and%20Related/Total%20Fleet/Average%20Daily%20Block%20Hour%20Utilization%20of%20Total%20Operating%20Fleet.htm>).
+A network carrier's aircraft of the schedule fly less than that: an
+aircraft waits at the other airport for a bank, and the routes outside
+the United States still have 1 to 4 flights a day by a rule. The Boeing
+777-300ER flies 11.2 hours a day in the schedule and 16.5 in the
+schedule of the UTC clock, which has no hours for a long flight.
+
+Departures by the hour of the airport's own clock, from 0000 to 2300,
+at 3 airports. The record is the on-time record of 26 November 2025.
+
+| Airport | Schedule | Departures in each hour |
+| --- | --- | --- |
+| Denver | Record | 4 0 0 0 0 16 29 59 43 69 50 86 34 83 34 50 41 77 40 68 76 24 24 13 |
+| | Local clock | 0 0 0 0 0 0 137 81 47 21 81 74 34 83 63 43 72 87 27 57 37 7 28 0 |
+| | UTC clock | 17 29 19 31 28 35 29 28 38 36 46 28 22 15 25 7 4 4 1 1 2 0 1 30 |
+| Frankfurt | Local clock | 0 0 0 0 0 0 75 9 78 14 45 12 50 27 38 3 33 32 28 11 21 0 0 0 |
+| | UTC clock | 0 0 0 0 0 0 3 43 45 48 46 48 34 37 33 28 33 24 36 31 27 0 0 0 |
+| Beijing | Local clock | 0 0 0 0 0 0 114 51 77 23 65 46 81 76 34 61 19 43 58 17 34 6 23 2 |
+| | UTC clock | 40 51 50 48 55 67 10 13 12 12 7 2 5 1 37 47 45 42 67 43 50 43 55 51 |
+
+The hour from 0600 has more departures in the schedule than in the
+record: 137 against 29 at Denver. Each aircraft of a base and each
+aircraft that stood the night at a hub leaves in the first 2 hours of
+the day, and the record has first departures from 0500 to 0900.
+
+[known-defects.md](known-defects.md#open-the-schedule-by-the-local-clock)
+has what the schedule does not have.
 
 ### The passengers of a flight that lands at another airport
 

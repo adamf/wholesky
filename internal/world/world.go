@@ -67,6 +67,11 @@ type Carrier struct {
 	// Routes is how many directed route entries the carrier operates, kept
 	// because it is the size measure sigma filters on.
 	Routes int `json:"routes"`
+	// DayStart is the minute of the UTC day, 0 to 1,439, at which the
+	// carrier's operating day begins: its quiet minute, near 04:00 by
+	// the clock of its hub. It is 0 in a schedule by the UTC clock, whose
+	// day begins at 00:00 UTC for each carrier.
+	DayStart int `json:"day_start,omitempty"`
 }
 
 // Flight is one scheduled leg, daily unless Days says otherwise.
@@ -75,8 +80,12 @@ type Flight struct {
 	Number  string `json:"number"` // four digits, zero-padded
 	From    string `json:"from"`
 	To      string `json:"to"`
-	// DepMin and ArrMin are minutes after 0000 UTC. ArrMin may exceed 1440,
-	// meaning arrival the next calendar day.
+	// DepMin and ArrMin are minutes after 0000 UTC of the UTC day in which
+	// the carrier's operating day begins. DepMin is from the carrier's
+	// DayStart to 1,440 minutes after it, so a departure after the UTC
+	// midnight has a minute over 1,440, and DepMin modulo 1,440 is the UTC
+	// time of day. ArrMin may exceed 1440, meaning arrival the next
+	// calendar day.
 	DepMin int `json:"dep_min"`
 	ArrMin int `json:"arr_min"`
 	// BlockMin is the scheduled block time in minutes.
@@ -90,7 +99,8 @@ type Flight struct {
 	// Days is the days of the week on which the flight flies, as the
 	// digits 1 for Monday to 7 for Sunday, in order: "13457" is a flight
 	// that does not fly on a Tuesday or a Saturday. An empty Days is each
-	// day. The day is the UTC day on which the flight leaves. See days.go.
+	// day. The day is the carrier's operating day in which the flight
+	// leaves: the UTC day when DayStart is 0. See days.go.
 	Days string `json:"days,omitempty"`
 	// Tail is the registration of the aircraft rotation this leg belongs to.
 	// The compiler chains each carrier's flights into rotations -- a tail

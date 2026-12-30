@@ -32,6 +32,13 @@ type CompileOptions struct {
 	// MaxCarriers caps the carrier count after filtering, largest first.
 	// Zero means no cap.
 	MaxCarriers int
+	// Clock is the clock that the schedule is drawn by. ClockUTC, or no
+	// value, is the first compiler's schedule: each departure from 06:00
+	// to 22:00 UTC, and a manifest that is the same as before the option
+	// was there. ClockLocal is the schedule by the local clock of each
+	// airport, with banks at the hubs and an operating day for each
+	// carrier (local.go). The simulator does not fly that schedule yet.
+	Clock string
 }
 
 // Compile builds a manifest from the vendored data.
@@ -39,6 +46,10 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 	if opts.Scale <= 0 || opts.Scale > 1 {
 		opts.Scale = 1
 	}
+	if opts.Clock != "" && opts.Clock != ClockUTC && opts.Clock != ClockLocal {
+		return nil, fmt.Errorf("clock %q: the clock of a schedule is %q or %q", opts.Clock, ClockUTC, ClockLocal)
+	}
+	local := opts.Clock == ClockLocal
 	airports, err := readAirports(filepath.Join(opts.DataDir, "airports.dat"))
 	if err != nil {
 		return nil, err
@@ -62,11 +73,6 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 
 	// Routes drive everything: an airport nobody flies to and an airline
 	// flying nothing do not belong in the world.
-	type carrierAgg struct {
-		name, country, icao string
-		routes              []rawRoute
-		touch               map[string]int
-	}
 	agg := map[string]*carrierAgg{}
 	for _, r := range routes {
 		al, ok := airlines[r.airlineID]
@@ -90,6 +96,30 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 		a.touch[r.src]++
 	}
 
+	// The schedule by the local clock reads what became of each carrier
+	// since the route file was made, and the type of each equipment code
+	// of the route file (tables.go).
+	var equipmentOf map[string]string
+	var rec *record
+	if local {
+		status, err := readStatus(filepath.Join(opts.DataDir, statusFile))
+		if err != nil {
+			return nil, err
+		}
+		foldCarriers(agg, status)
+		// The record of the United States takes the place of the routes
+		// of the 2014 file that touch it (record.go).
+		if rec, err = readRecord(opts.DataDir, status); err != nil {
+			return nil, err
+		}
+		if rec != nil {
+			applyRecord(agg, rec, airports, status, keepCountry)
+		}
+		if equipmentOf, err = readEquipment(filepath.Join(opts.DataDir, equipmentFile)); err != nil {
+			return nil, err
+		}
+	}
+
 	// Designator collisions: OpenFlights reuses IATA codes across defunct and
 	// live airlines. Two characters is all a Type B address has, so the
 	// smaller twin is dropped -- and because aggregation above already merged
@@ -108,29 +138,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 				hub, best = apt, n
 			}
 		}
-		format := "typeb"
-		// Roughly a third of the world speaks EDIFACT for reservations in
-		// this simulation, assigned by stable hash so a world compiles the
-		// same way every time.
-		if hash32(code)%3 == 0 {
-			format = "edifact"
-		}
-		// Among the teletype carriers, a share dials in over MATIP -- the
-		// airline transport -- rather than the plain framed link. MATIP
-		// carries Type B only, so EDIFACT carriers stay on the plain link.
-		transport := "tcp"
-		if format == "typeb" && hash32(code)%5 == 1 {
-			transport = "matip"
-		}
-		carriers = append(carriers, Carrier{
-			Designator: code, Name: a.name, Country: a.country,
-			ICAO:       icaoDesignator(code, a.icao),
-			Hub:        hub,
-			TTYAddress: ttyAddress(hub, code),
-			Format:     format,
-			Transport:  transport,
-			Routes:     len(a.routes),
-		})
+		carriers = append(carriers, carrierOf(code, a.name, a.country, a.icao, hub, len(a.routes)))
 	}
 	sortCarriers(carriers)
 
@@ -165,6 +173,9 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 	var rots []rotation
 	usedAirport := map[string]bool{}
 	numbers := map[string]int{}
+	// flown is the count of the flights that each operator flies for
+	// another carrier, for the operator's own numbers.
+	flown := map[string]int{}
 	for _, c := range carriers {
 		a := agg[c.Designator]
 		// Deterministic route order: the map walk above must not leak into
@@ -174,7 +185,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 		model := equipment.ModelOf(c.Designator)
 		both := map[string]bool{}
 		for _, r := range rs {
-			both[r.src+"/"+r.dst] = true
+			both[r.operator()+"|"+r.src+"/"+r.dst] = true
 		}
 		for _, r := range rs {
 			// A route flown both ways is flown out and back: the aircraft
@@ -182,7 +193,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 			// end and comes home. The return leg is scheduled from the
 			// outbound, so it is made with it and not as a route of its
 			// own.
-			returns := both[r.dst+"/"+r.src]
+			returns := both[r.operator()+"|"+r.dst+"/"+r.src]
 			outward := a.touch[r.src] > a.touch[r.dst] || (a.touch[r.src] == a.touch[r.dst] && r.src < r.dst)
 			if returns && !outward {
 				continue
@@ -222,7 +233,61 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 			case km > 1800 && freq > 2:
 				freq = 2
 			}
+			// A pair of the record has its flights a day, its types, its
+			// block times and the carrier that flies it from the record
+			// (record.go).
+			blockBack, operator := block, r.operator()
+			var plan []string
+			quietLast := false
+			if r.seg != nil {
+				daily, quiet := rotationsOf(r.seg, r.back)
+				if freq = daily; quiet {
+					freq++
+				}
+				plan, quietLast = typesFor(freq, r.seg, r.back), quiet
+				block, blockBack = blockOf(r.seg, km), blockOf(r.back, km)
+			}
+			// operated gives the last flight its operator, and the
+			// operator's own number for it.
+			operated := func() {
+				if operator == "" {
+					return
+				}
+				flown[operator]++
+				f := &flights[len(flights)-1]
+				f.Operator, f.OperatorNumber = operator, fmt.Sprintf("%04d", flown[operator])
+			}
+			// The schedule by the local clock has the type that the route
+			// file gives the route. A row with 2 or more types gives them
+			// to the route's rotations of the day in turn, from a type
+			// that is the route's own draw. A row with no type of the
+			// world has the type of its distance.
+			types := typesOf(equipmentOf, r.eq)
+			first := 0
+			if len(types) > 1 {
+				// The lowest bit of the hash is the same for 2 names with
+				// the same letters in another order: the draw is of the
+				// bits above it.
+				first = int(hash32(c.Designator+r.src+r.dst+"/type") >> 8 % uint32(len(types)))
+			}
 			for i := 0; i < freq; i++ {
+				switch {
+				case plan != nil:
+					// A type with no layout has the seats of a departure of
+					// the carrier that flies it, by the record.
+					eq = plan[i]
+					flies, fallback := c.Designator, equipment.Type(eq, 0).Seats
+					if operator != "" {
+						flies = operator
+					}
+					if n := rec.seats[flies+"/"+eq]; n > 0 {
+						fallback = n
+					}
+					seats = cabins.Total(c.Designator, eq, fallback)
+				case len(types) > 0:
+					eq = types[(first+i)%len(types)]
+					seats = cabins.Total(c.Designator, eq, equipment.Type(eq, 0).Seats)
+				}
 				numbers[c.Designator]++
 				n := numbers[c.Designator]
 				if n > 9999 {
@@ -230,7 +295,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 				}
 				// Departure spread deterministically across the operating day,
 				// offset per frequency so the second rotation is an evening one.
-				name := c.Designator + r.src + r.dst + strconv.Itoa(i) + strconv.FormatInt(opts.Seed, 10)
+				name := c.Designator + operator + r.src + r.dst + strconv.Itoa(i) + strconv.FormatInt(opts.Seed, 10)
 				h := hash32(name)
 				dep := firstDeparture + int(h%(lastDeparture-firstDeparture))
 				flights = append(flights, Flight{
@@ -239,11 +304,19 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 					DepMin: dep, ArrMin: dep + block, BlockMin: block,
 					Equipment: eq, Seats: seats, KM: int(km),
 				})
+				operated()
 				usedAirport[r.src], usedAirport[r.dst] = true, true
 				// A route's second or later rotation of the day can be one
 				// that does not fly on the quiet days (days.go).
 				rot := rotation{out: len(flights) - 1, back: -1, draw: hash32(name + "/night"),
-					quiet: i > 0 && hash32(name+"/days")%QuietOneIn == 0}
+					quiet: i > 0 && hash32(name+"/days")%QuietOneIn == 0, i: i, of: freq, h: h}
+				if r.seg != nil {
+					// The record says that 1 rotation does not fly each day.
+					// It is the first of the day, which comes back in the
+					// day: a rotation that stands the night at the other
+					// airport flies each day (days.go).
+					rot.quiet = quietLast && i == 0
+				}
 				if !returns {
 					rots = append(rots, rot)
 					continue
@@ -265,13 +338,31 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 				flights = append(flights, Flight{
 					Carrier: c.Designator, Number: fmt.Sprintf("%04d", n),
 					From: r.dst, To: r.src,
-					DepMin: back, ArrMin: back + block, BlockMin: block,
+					DepMin: back, ArrMin: back + blockBack, BlockMin: blockBack,
 					Equipment: eq, Seats: seats, KM: int(km),
 				})
+				operated()
 				rot.back = len(flights) - 1
 				rots = append(rots, rot)
 			}
 		}
+	}
+
+	if local {
+		// A carrier of the world by the local clock has a flight. The
+		// record has carriers with less than 5/14 of a flight a day on
+		// each of their pairs, and they are not in the world.
+		flying := map[string]bool{}
+		for _, f := range flights {
+			flying[f.Carrier] = true
+		}
+		with := carriers[:0]
+		for _, c := range carriers {
+			if flying[c.Designator] {
+				with = append(with, c)
+			}
+		}
+		carriers = with
 	}
 
 	var apts []Airport
@@ -283,8 +374,20 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 	// No flight is planned in the hours of an airport's night rule, or in
 	// the room before one (night.go). The aircraft are given their legs
 	// after that, from the times that the flights then have.
-	planNights(flights, rots, NewNights(apts, flights))
-	assignTails(flights, planDays(flights, rots))
+	if local {
+		// The schedule by the local clock (local.go). The night rules are
+		// in the minutes that it gives.
+		off := make(map[string]int, len(apts))
+		for _, a := range apts {
+			off[a.IATA] = SeasonOffset(a)
+		}
+		planLocal(carriers, flights, rots, off, NewNights(apts, flights))
+		planDays(flights, rots)
+		assignLocal(flights, rots)
+	} else {
+		planNights(flights, rots, NewNights(apts, flights))
+		assignTails(flights, planDays(flights, rots))
+	}
 
 	hubs := make(map[string]string, len(carriers))
 	for _, c := range carriers {
@@ -296,7 +399,72 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 		Airports: apts, Carriers: carriers, Flights: flights,
 		Spares: planSpares(flights, hubs),
 	}
+	if local {
+		m.Operators = operatorsOf(flights, rec)
+	}
 	return m, nil
+}
+
+// carrierOf is a carrier of the world, with the wire dialect and the
+// transport that its designator draws.
+func carrierOf(code, name, country, icao, hub string, routes int) Carrier {
+	format := "typeb"
+	// Roughly a third of the world speaks EDIFACT for reservations in
+	// this simulation, assigned by stable hash so a world compiles the
+	// same way every time.
+	if hash32(code)%3 == 0 {
+		format = "edifact"
+	}
+	// Among the teletype carriers, a share dials in over MATIP -- the
+	// airline transport -- rather than the plain framed link. MATIP
+	// carries Type B only, so EDIFACT carriers stay on the plain link.
+	transport := "tcp"
+	if format == "typeb" && hash32(code)%5 == 1 {
+		transport = "matip"
+	}
+	return Carrier{
+		Designator: code, Name: name, Country: country,
+		ICAO:       icaoDesignator(code, icao),
+		Hub:        hub,
+		TTYAddress: ttyAddress(hub, code),
+		Format:     format,
+		Transport:  transport,
+		Routes:     routes,
+	}
+}
+
+// operatorsOf is the carriers that fly flights of a schedule for other
+// carriers, in the order of their designators. An operator has the name
+// of the record, and its hub is the airport with the most of its
+// departures.
+func operatorsOf(flights []Flight, rec *record) []Carrier {
+	deps, routes := map[string]map[string]int{}, map[string]map[string]bool{}
+	for _, f := range flights {
+		if f.Operator == "" {
+			continue
+		}
+		if deps[f.Operator] == nil {
+			deps[f.Operator], routes[f.Operator] = map[string]int{}, map[string]bool{}
+		}
+		deps[f.Operator][f.From]++
+		routes[f.Operator][f.From+"/"+f.To] = true
+	}
+	var out []Carrier
+	for code, at := range deps {
+		hub, best := "", -1
+		for apt, n := range at {
+			if n > best || (n == best && apt < hub) {
+				hub, best = apt, n
+			}
+		}
+		name := code
+		if rec != nil && rec.names[code] != "" {
+			name = rec.names[code]
+		}
+		out = append(out, carrierOf(code, name, "United States", "", hub, len(routes[code])))
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Designator < out[j].Designator })
+	return out
 }
 
 // ttyAddress synthesises a reservations address: three letters of hub city
@@ -325,6 +493,21 @@ type rawAirline struct {
 type rawRoute struct {
 	airlineID string
 	src, dst  string
+	// eq is the equipment codes of the row, with spaces between them.
+	eq string
+	// seg is the record of the route, for a route that is from the T-100
+	// record and not from the route file, and back the record of the
+	// other direction (record.go).
+	seg, back *segment
+}
+
+// operator is the carrier that flies the route for the carrier that
+// sells it, and empty when that carrier flies it.
+func (r rawRoute) operator() string {
+	if r.seg == nil {
+		return ""
+	}
+	return r.seg.operator
 }
 
 func openCSV(path string) (*csv.Reader, *os.File, error) {
@@ -455,7 +638,7 @@ func readRoutes(path string) ([]rawRoute, error) {
 		if rec[6] == "Y" || rec[7] != "0" {
 			continue
 		}
-		out = append(out, rawRoute{airlineID: rec[1], src: rec[2], dst: rec[4]})
+		out = append(out, rawRoute{airlineID: rec[1], src: rec[2], dst: rec[4], eq: rec[8]})
 	}
 	return out, nil
 }

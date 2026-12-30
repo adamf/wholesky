@@ -180,6 +180,15 @@ own schedule file can therefore fly. The compiler still supplies
 rotations, delays and the recorded day, because no schedule file carries
 them.
 
+The compiler has a second schedule, `worldc -clock local`: each
+departure by the clock of its airport, banks at the hubs of the network
+carriers, the carriers that no longer fly taken out, the type of each
+route from the route file, and the United States from 12 months of the
+T-100 record. The simulator does not fly it yet, and the default is the
+schedule of before ([noc.md](noc.md#the-schedule-by-the-local-clock)).
+The schedule has 1 season, and outside the United States its routes are
+of 2014.
+
 **Baggage reconciliation and tracing (BRS, WorldTracer).** Reconciliation
 is done (jetway v0.1.59). At the door, every bag the hold reported loaded
 is matched to a boarded passenger. Unaccompanied bags hold the door until

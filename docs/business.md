@@ -1060,6 +1060,21 @@ booking classes by cabin. Its `docs/protocols.md` describes them under
 | Airbus A321 | C20 Y170 (American) | Y220 | Y230 (Frontier) |
 | Boeing 787-9 | C30 W21 Y234 (American) | C35 Y340 (Scoot) | Y290 |
 | Boeing 777-300ER | F8 C52 W28 Y216 (American) | C40 Y380 | Y360 |
+| Cessna 208B Grand Caravan | Y9 | Y9 | Y9 |
+| Beechcraft 1900D | Y19 | Y19 | Y19 |
+| DHC-6 Twin Otter | Y19 | Y19 | Y19 |
+| Saab 340B | Y34 | Y34 | Y34 |
+| Dash 8-100 | Y37 | Y37 | Y37 |
+| ATR 42-500 | Y48 | Y48 | Y48 |
+| Dash 8-300 | Y50 | Y50 | Y50 |
+| CRJ200 | Y50 | Y50 | Y50 |
+| Embraer ERJ 145 | Y50 | Y50 | Y50 |
+| CRJ700 | C11 Y59 | Y70 | Y70 |
+| Embraer 170 | C6 Y60 (the type's article) | Y72 | Y72 |
+| Embraer 195 | C12 Y88 (the type's article) | Y122 | Y124 |
+| Boeing 717-200 | C13 Y93 | Y117 | Y117 |
+| Boeing 737-900ER | C17 Y161 | Y180 | Y215 |
+| Boeing 737 MAX 9 | C16 Y177 (the type's article) | Y193 | Y220 |
 
 - A layout with a carrier's name was read on 26 December 2026 in the
   fleet table of that carrier's article in Wikipedia. The fleet pages of
@@ -1076,6 +1091,20 @@ booking classes by cabin. Its `docs/protocols.md` describes them under
   United States call it first class.
 - An ultra-low-cost carrier has 1 cabin on each type. A regional aircraft
   has 1 cabin or 2.
+- The 15 types from the Cessna to the 737 MAX 9 came on 30 December 2026
+  with the schedule by the local clock
+  ([noc.md](noc.md#the-schedule-by-the-local-clock)), and no world that
+  the simulator flies has them yet. A type of 50 seats or fewer has 1
+  cabin. The seats of the Embraer 170 and 195 and of the 737 MAX 9 in 2
+  classes, and the 106 seats of the 717 in 2 classes and its 117 in 1,
+  were read on that day in the type's article in Wikipedia. The 717's
+  106 are divided as the Embraer 195's. A network carrier's CRJ700 has
+  the business share of its Embraer 175, and its 737-900ER the seats of
+  its 737-800 for 180 seats in place of 174. The 215, the 220 and the
+  124 of an ultra-low-cost carrier are the most seats that the articles
+  give. Each other count is the seats of the reference table, and each
+  of those is the world's own. The departure control does not have the
+  15 types: [known-defects.md](known-defects.md#open-the-schedule-by-the-local-clock).
 - A type that the table does not have has 1 cabin of its seats. The
   growth tool leases 30 types, and 23 of them have no layout.
 

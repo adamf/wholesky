@@ -79,7 +79,15 @@ func TestAircraftTable(t *testing.T) {
 	}
 	for _, a := range AircraftTypes() {
 		perSeatKM := a.BurnPerKM / float64(a.Seats) * 1000
-		if perSeatKM < 12 || perSeatKM > 35 {
+		// An aircraft of fewer than 30 seats burns more for a seat: the
+		// Beechcraft 1900D burns 1.00 kg a kilometre with 19 seats over
+		// 226 nautical miles, which is 53 g, by the table of
+		// https://en.wikipedia.org/wiki/Fuel_economy_in_aircraft.
+		most := 35.0
+		if a.Seats < 30 {
+			most = 60
+		}
+		if perSeatKM < 12 || perSeatKM > most {
 			t.Errorf("%s burns %.1f g per seat-km in cruise", a.IATA, perSeatKM)
 		}
 	}

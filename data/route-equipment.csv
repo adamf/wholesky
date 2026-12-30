@@ -1,0 +1,169 @@
+code,type,rule,rows,note
+320,320,T,15514,
+738,73H,F,10406,Boeing 737-800
+319,319,T,7885,
+321,321,T,3677,
+73H,73H,T,3351,
+737,73H,F,2787,"Boeing 737, all versions: 738 and 73H have the most rows"
+73W,73G,F,2502,Boeing 737-700 with winglets
+CRJ,CR7,F,2224,"Canadair regional jet, all versions: CR7 has the most rows"
+E90,E90,T,1970,
+AT7,AT7,T,1635,
+73G,73G,T,1592,
+333,333,T,1589,
+332,332,T,1441,
+DH4,DH4,T,1397,
+733,73G,R,1283,Boeing 737-200 to -600: the 737-700 is the member of today nearest in seats
+763,763,T,1183,
+CR7,CR7,T,1161,
+757,752,F,1069,"Boeing 757, all versions"
+CR9,CR9,T,1023,
+ER4,ER4,T,989,
+ERJ,ER4,F,949,"Embraer ERJ-135, -140 and -145"
+777,77W,F,945,"Boeing 777, all versions: 77W has the most rows; 777-300"
+77W,77W,T,910,
+330,333,F,903,"Airbus A330, all versions: 333 has the most rows"
+E70,E70,T,876,
+739,739,T,868,
+DH8,DH4,F,847,"Dash 8, all versions: DH4 has the most rows"
+M88,73H,R,725,"McDonnell Douglas MD-80 and MD-90, Tupolev Tu-154: about 150 to 170 seats"
+735,73G,R,705,Boeing 737-200 to -600: the 737-700 is the member of today nearest in seats
+E75,E75,T,705,
+M80,73H,R,657,"McDonnell Douglas MD-80 and MD-90, Tupolev Tu-154: about 150 to 170 seats"
+ATR,AT7,F,644,ATR 42 and 72: AT7 has the most rows
+772,772,T,640,
+73C,73G,R,623,Boeing 737-200 to -600: the 737-700 is the member of today nearest in seats
+717,717,T,614,
+752,752,T,604,
+744,744,T,603,
+100,E90,R,594,"Fokker 100, Avro RJ100, BAe 146-200 and -300, Antonov An-158, Sukhoi Superjet: about 100 seats"
+343,359,R,490,"Airbus A340-200, -300 and -500: the A350-900 is the long-range twin of about its seats"
+DH3,DH3,T,490,
+SF3,SF3,T,479,
+767,763,F,465,"Boeing 767, all versions"
+E95,E95,T,461,
+734,73H,R,460,Boeing 737-400: the 737-800 is the member of today nearest in seats
+CR2,CR2,T,460,
+M90,73H,R,416,"McDonnell Douglas MD-80 and MD-90, Tupolev Tu-154: about 150 to 170 seats"
+ERD,ER4,F,415,"Embraer ERJ-135, -140 and -145"
+DHT,DHT,T,388,
+32S,320,F,383,Airbus A320 family; A320 with sharklets
+773,77W,F,370,"Boeing 777, all versions: 77W has the most rows; 777-300"
+736,73G,R,368,Boeing 737-200 to -600: the 737-700 is the member of today nearest in seats
+M83,73H,R,361,"McDonnell Douglas MD-80 and MD-90, Tupolev Tu-154: about 150 to 170 seats"
+CNC,CNC,T,359,
+CNA,CNC,F,328,"Cessna, all versions: CNC has the most rows"
+32A,320,F,317,Airbus A320 family; A320 with sharklets
+75W,752,F,311,"Boeing 757, all versions"
+DH1,DH1,T,310,
+BEH,BE1,F,301,"Beechcraft 1900, all versions"
+788,788,T,287,
+AT4,AT5,F,273,ATR 42-300 and -320
+BE1,BE1,T,263,
+AT5,AT5,T,262,
+318,319,F,253,Airbus A318: the A319 is the member of the family that the world has
+310,788,R,225,Airbus A310: about 220 seats
+346,351,R,222,Airbus A340-600: the A350-1000 is the long-range twin of about its seats
+EM2,SF3,R,221,"Embraer 120, Jetstream 41, Dornier 328 and 328JET, Shorts 360, Yakovlev Yak-40: about 30 seats"
+388,388,T,214,
+76W,763,F,196,"Boeing 767, all versions"
+EMJ,E90,F,195,"Embraer 170 to 195, all versions: E90 has the most rows"
+DH2,DH1,F,189,Dash 8-200
+F70,E75,R,175,"Fokker 70 and F28, Avro RJ85, BAe 146-100, Antonov An-148, Tupolev Tu-134: about 80 seats"
+M82,73H,R,164,"McDonnell Douglas MD-80 and MD-90, Tupolev Tu-154: about 150 to 170 seats"
+AR1,E90,R,162,"Fokker 100, Avro RJ100, BAe 146-200 and -300, Antonov An-158, Sukhoi Superjet: about 100 seats"
+CRK,CR9,F,159,CRJ1000 and CRJ705: the CRJ900 is the member that the world has
+764,763,F,153,"Boeing 767, all versions"
+77L,772,F,151,Boeing 777-200LR
+F50,AT5,R,146,"Fokker 50, Antonov An-24 and An-140, Xian MA60, Xian Y-7: about 50 seats"
+73J,739,F,145,Boeing 737-900 with winglets
+753,752,F,143,"Boeing 757, all versions"
+S20,DH3,R,113,"Saab 2000, Dash 7: about 50 seats"
+787,788,F,106,"Boeing 787, all versions: 788 has the most rows"
+J41,SF3,R,106,"Embraer 120, Jetstream 41, Dornier 328 and 328JET, Shorts 360, Yakovlev Yak-40: about 30 seats"
+AR8,E75,R,105,"Fokker 70 and F28, Avro RJ85, BAe 146-100, Antonov An-148, Tupolev Tu-134: about 80 seats"
+AB6,332,R,102,"Airbus A300, Ilyushin Il-96: about 260 seats"
+SWM,BE1,R,97,"Jetstream 31, Metro, Let 410, Dornier 228, Embraer 110, Harbin Y-12, Trislander: about 19 seats"
+340,359,R,96,"Airbus A340-200, -300 and -500: the A350-900 is the long-range twin of about its seats"
+L4T,BE1,R,95,"Jetstream 31, Metro, Let 410, Dornier 228, Embraer 110, Harbin Y-12, Trislander: about 19 seats"
+AN4,AT5,R,94,"Fokker 50, Antonov An-24 and An-140, Xian MA60, Xian Y-7: about 50 seats"
+J32,BE1,R,84,"Jetstream 31, Metro, Let 410, Dornier 228, Embraer 110, Harbin Y-12, Trislander: about 19 seats"
+ER3,ER4,F,83,"Embraer ERJ-135, -140 and -145"
+313,788,R,82,Airbus A310: about 220 seats
+BH2,,X,82,"a freighter, a combi of a type that no longer flies, or a helicopter"
+BNI,CNC,R,74,light aircraft of 10 seats or fewer
+747,744,F,62,"Boeing 747, all versions; 747-400 combi"
+SU9,E90,R,62,"Fokker 100, Avro RJ100, BAe 146-200 and -300, Antonov An-158, Sukhoi Superjet: about 100 seats"
+74E,744,F,61,"Boeing 747, all versions; 747-400 combi"
+DHP,CNC,R,59,light aircraft of 10 seats or fewer
+732,73G,R,55,Boeing 737-200 to -600: the 737-700 is the member of today nearest in seats
+FRJ,SF3,R,53,"Embraer 120, Jetstream 41, Dornier 328 and 328JET, Shorts 360, Yakovlev Yak-40: about 30 seats"
+D38,SF3,R,52,"Embraer 120, Jetstream 41, Dornier 328 and 328JET, Shorts 360, Yakovlev Yak-40: about 30 seats"
+J31,BE1,R,49,"Jetstream 31, Metro, Let 410, Dornier 228, Embraer 110, Harbin Y-12, Trislander: about 19 seats"
+345,359,R,47,"Airbus A340-200, -300 and -500: the A350-900 is the long-range twin of about its seats"
+73M,73G,R,47,Boeing 737-200 to -600: the 737-700 is the member of today nearest in seats
+762,763,F,46,"Boeing 767, all versions"
+ATP,AT7,R,45,"BAe ATP, Ilyushin Il-114: about 64 seats"
+EMB,BE1,R,45,"Jetstream 31, Metro, Let 410, Dornier 228, Embraer 110, Harbin Y-12, Trislander: about 19 seats"
+PL2,CNC,R,44,light aircraft of 10 seats or fewer
+73Q,73G,R,41,Boeing 737-200 to -600: the 737-700 is the member of today nearest in seats
+PA2,CNC,R,40,light aircraft of 10 seats or fewer
+74M,744,F,38,"Boeing 747, all versions; 747-400 combi"
+BEC,CNC,R,38,light aircraft of 10 seats or fewer
+CRA,CR9,F,38,CRJ1000 and CRJ705: the CRJ900 is the member that the world has
+PAG,CNC,R,38,light aircraft of 10 seats or fewer
+YN2,BE1,R,38,"Jetstream 31, Metro, Let 410, Dornier 228, Embraer 110, Harbin Y-12, Trislander: about 19 seats"
+146,E90,R,35,"Fokker 100, Avro RJ100, BAe 146-200 and -300, Antonov An-158, Sukhoi Superjet: about 100 seats"
+A81,E75,R,35,"Fokker 70 and F28, Avro RJ85, BAe 146-100, Antonov An-148, Tupolev Tu-134: about 80 seats"
+CNT,CNC,R,34,light aircraft of 10 seats or fewer
+342,359,R,28,"Airbus A340-200, -300 and -500: the A350-900 is the long-range twin of about its seats"
+380,388,F,28,Airbus A380
+32B,321,F,26,Airbus A321 with sharklets
+YK2,221,R,26,Yakovlev Yak-42: about 120 seats
+YN7,AT5,R,26,"Fokker 50, Antonov An-24 and An-140, Xian MA60, Xian Y-7: about 50 seats"
+AB4,332,R,24,"Airbus A300, Ilyushin Il-96: about 260 seats"
+143,E90,R,22,"Fokker 100, Avro RJ100, BAe 146-200 and -300, Antonov An-158, Sukhoi Superjet: about 100 seats"
+74H,74H,T,22,
+73N,73G,R,20,Boeing 737-200 to -600: the 737-700 is the member of today nearest in seats
+DC9,717,R,20,McDonnell Douglas DC-9: the 717 is its last version
+SFB,DH3,R,20,"Saab 2000, Dash 7: about 50 seats"
+BET,CNC,R,19,light aircraft of 10 seats or fewer
+A40,AT5,R,18,"Fokker 50, Antonov An-24 and An-140, Xian MA60, Xian Y-7: about 50 seats"
+T20,321,R,18,Tupolev Tu-204: about 210 seats
+A58,E90,R,16,"Fokker 100, Avro RJ100, BAe 146-200 and -300, Antonov An-158, Sukhoi Superjet: about 100 seats"
+BNT,BE1,R,14,"Jetstream 31, Metro, Let 410, Dornier 228, Embraer 110, Harbin Y-12, Trislander: about 19 seats"
+D93,717,R,14,McDonnell Douglas DC-9: the 717 is its last version
+M87,73G,R,14,McDonnell Douglas MD-87: about 130 seats
+CN1,CNC,R,13,light aircraft of 10 seats or fewer
+DH7,DH3,R,13,"Saab 2000, Dash 7: about 50 seats"
+TU3,E75,R,13,"Fokker 70 and F28, Avro RJ85, BAe 146-100, Antonov An-148, Tupolev Tu-134: about 80 seats"
+I14,AT7,R,12,"BAe ATP, Ilyushin Il-114: about 64 seats"
+TU5,73H,R,12,"McDonnell Douglas MD-80 and MD-90, Tupolev Tu-154: about 150 to 170 seats"
+142,E90,R,10,"Fokker 100, Avro RJ100, BAe 146-200 and -300, Antonov An-158, Sukhoi Superjet: about 100 seats"
+73R,73G,R,10,Boeing 737-200 to -600: the 737-700 is the member of today nearest in seats
+BE9,CNC,R,10,light aircraft of 10 seats or fewer
+IL9,332,R,9,"Airbus A300, Ilyushin Il-96: about 260 seats"
+75T,752,F,8,"Boeing 757, all versions"
+ARJ,E75,R,8,"Fokker 70 and F28, Avro RJ85, BAe 146-100, Antonov An-148, Tupolev Tu-134: about 80 seats"
+D1C,,X,8,"a freighter, a combi of a type that no longer flies, or a helicopter"
+D28,BE1,R,8,"Jetstream 31, Metro, Let 410, Dornier 228, Embraer 110, Harbin Y-12, Trislander: about 19 seats"
+M11,789,R,8,McDonnell Douglas MD-11: about 290 seats
+F28,E75,R,7,"Fokker 70 and F28, Avro RJ85, BAe 146-100, Antonov An-148, Tupolev Tu-134: about 80 seats"
+32C,319,F,6,Airbus A318: the A319 is the member of the family that the world has
+74L,744,R,6,Boeing 747SP
+CN2,CNC,R,6,light aircraft of 10 seats or fewer
+SH6,SF3,R,6,"Embraer 120, Jetstream 41, Dornier 328 and 328JET, Shorts 360, Yakovlev Yak-40: about 30 seats"
+141,E75,R,4,"Fokker 70 and F28, Avro RJ85, BAe 146-100, Antonov An-148, Tupolev Tu-134: about 80 seats"
+CNJ,CNC,R,4,light aircraft of 10 seats or fewer
+MA6,AT5,R,4,"Fokker 50, Antonov An-24 and An-140, Xian MA60, Xian Y-7: about 50 seats"
+NDE,,X,4,"a freighter, a combi of a type that no longer flies, or a helicopter"
+PA1,CNC,R,4,light aircraft of 10 seats or fewer
+YK4,SF3,R,4,"Embraer 120, Jetstream 41, Dornier 328 and 328JET, Shorts 360, Yakovlev Yak-40: about 30 seats"
+33X,,X,3,"a freighter, a combi of a type that no longer flies, or a helicopter"
+74Y,,X,3,"a freighter, a combi of a type that no longer flies, or a helicopter"
+DHL,CNC,R,3,light aircraft of 10 seats or fewer
+74N,,X,2,"a freighter, a combi of a type that no longer flies, or a helicopter"
+76F,,X,2,"a freighter, a combi of a type that no longer flies, or a helicopter"
+M1F,,X,2,"a freighter, a combi of a type that no longer flies, or a helicopter"
+S76,,X,2,"a freighter, a combi of a type that no longer flies, or a helicopter"
+77X,,X,1,"a freighter, a combi of a type that no longer flies, or a helicopter"

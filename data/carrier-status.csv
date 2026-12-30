@@ -1,0 +1,519 @@
+code,name,status,date,successor_code,successor_name,note,source_url
+FR,Ryanair,flying,,,,known,
+CZ,China Southern Airlines,flying,,,,known,
+U2,easyJet,flying,,,,known,
+WN,Southwest Airlines,flying,,,,known,
+US,US Airways,merged,2015-10,AA,American Airlines,"last flight 2015-10-17, then all flights under American Airlines",https://en.wikipedia.org/wiki/US_Airways
+MU,China Eastern Airlines,flying,,,,known,
+AA,American Airlines,flying,,,,known,
+DL,Delta Air Lines,flying,,,,known,
+CA,Air China,flying,,,,known,
+AB,Air Berlin,ceased,2017-10,,,"last flight 2017-10-27 after insolvency; aircraft and staff split between Lufthansa Group and easyJet, no one successor",https://en.wikipedia.org/wiki/Air_Berlin
+UA,United Airlines,flying,,,,known,
+HU,Hainan Airlines,flying,,,,known,
+DY,Norwegian Air Shuttle,flying,,,,known,
+W6,Wizz Air,flying,,,,known,
+4U,Germanwings,merged,2018-03,EW,Eurowings,"sold under the Eurowings brand from 2016-01; code 4U was to be dropped by 2018-03-25, then flew under EW; all flights halted 2020-04-20",https://en.wikipedia.org/wiki/Germanwings
+ZH,Shenzhen Airlines,flying,,,,known,
+MF,Xiamen Airlines,flying,,,,known,
+TO,Transavia France,flying,,,,known,
+AD,Azul,flying,,,,known,
+3U,Sichuan Airlines,flying,,,,known,
+VY,Formosa Airlines,flying,,,,"known; the 2014 holder of code VY is Vueling (hub BCN), the name in the input is of an older holder",
+SK,Scandinavian Airlines System,flying,,,,known,
+GS,Air Foyle,flying,,,,"known; the 2014 holder of code GS is Tianjin Airlines (hub TSN), the name in the input is of an older holder",
+G3,City Connexion Airlines,flying,,,,"known; the 2014 holder of code G3 is Gol (hub GRU), the name in the input is of an older holder",
+LH,Lufthansa,flying,,,,known,
+B6,JetBlue Airways,flying,,,,known,
+G4,Allegiant Air,flying,,,,known,
+SC,Shandong Airlines,flying,,,,known,
+SU,Aeroflot Russian Airlines,flying,,,,known,
+SV,Saudi Arabian Airlines,flying,,,,known; trade name Saudia,
+AF,Air France,flying,,,,known,
+JJ,TAM Brazilian Airlines,flying,,,LATAM Airlines Brasil,"renamed 2016-05 (was TAM Linhas Aereas); infobox gives IATA JJ with (LA) below it, the article does not say which code its flights use today",https://en.wikipedia.org/wiki/LATAM_Airlines_Brasil
+AI,Air India Limited,flying,,,,known,
+TK,Turkish Airlines,flying,,,,known,
+LS,Jet2.com,flying,,,,known,
+6E,IndiGo Airlines,flying,,,,known,
+NH,All Nippon Airways,flying,,,,known,
+WS,WestJet,flying,,,,known,
+DE,Condor Flugdienst,flying,,,,known,
+AZ,Alitalia,merged,2021-10,AZ,ITA Airways,"Alitalia ceased 2021-10-15 and sold its operation to the new company ITA Airways, which started the same day and has IATA code AZ: the code is in use by another carrier today",https://en.wikipedia.org/wiki/Alitalia
+WF,Widerøe,flying,,,,known,
+NK,Spirit Airlines,ceased,2026-05,,,"ended all flights 2026-05-02; wind-down and liquidation, no successor",https://en.wikipedia.org/wiki/Spirit_Airlines
+JD,Japan Air System,flying,,,,"known; the 2014 holder of code JD is Beijing Capital Airlines (hub SYX), the name in the input is of an older holder",
+AH,Air Algerie,flying,,,,known,
+PK,Pakistan International Airlines,flying,,,,known,
+BE,Flybe,ceased,2020-03,,,ceased 2020-03-05 (administration); a new company with the same name flew 2022-04 to 2023-01-28 and also ceased,https://en.wikipedia.org/wiki/Flybe_(1979–2020)
+X3,TUIfly,flying,,,,known,
+SG,Spicejet,flying,,,,known,
+AC,Air Canada,flying,,,,known,
+AV,Avianca - Aerovias Nacionales de Colombia,flying,,,,known,
+Y4,Volaris,flying,,,,known,
+ZB,Air Bourbon,ceased,2017-10,,,"the 2014 holder of code ZB is Monarch Airlines (hub BHX), the name in the input is of another holder; ceased 2017-10-02 (administration)",https://en.wikipedia.org/wiki/Monarch_Airlines
+GA,Garuda Indonesia,flying,,,,known,
+PC,Pegasus Airlines,flying,,,,known,
+U6,Ural Airlines,flying,,,,known,
+JT,Lion Mentari Airlines,flying,,,,known; Lion Air,
+IR,Iran Air,flying,,,,fleet table as of 2026-07; flights restarted in 2026 after a suspension of 6 days,https://en.wikipedia.org/wiki/Iran_Air
+BA,British Airways,flying,,,,known,
+KE,Korean Air,flying,,,,known,
+EP,Iran Aseman Airlines,flying,,,,started again with 3 aircraft 2026-05-12 after a stop of 120 days; small operation,https://en.wikipedia.org/wiki/Iran_Aseman_Airlines
+HV,Transavia Holland,flying,,,,known,
+AS,Alaska Airlines,flying,,,,known,
+AT,Royal Air Maroc,flying,,,,known,
+UN,Transaero Airlines,ceased,2015-10,,,"last flight 2015-10-25, licence revoked; Aeroflot took 34 leased aircraft, no successor for the network",https://en.wikipedia.org/wiki/Transaero
+VN,Vietnam Airlines,flying,,,,known,
+5J,Cebu Pacific,flying,,,,known,
+S7,S7 Airlines,flying,,,,known,
+AK,AirAsia,flying,,,,known,
+A3,Aegean Airlines,flying,,,,known,
+FL,AirTran Airways,merged,2014-12,WN,Southwest Airlines,last revenue flight 2014-12-28; integrated into Southwest Airlines,https://en.wikipedia.org/wiki/AirTran_Airways
+A5,Airlinair,merged,2019-09,AF,Air France,"code A5 is of HOP! (Airlinair, Brit Air and Regional under one brand from 2013-03; Airlinair stopped its own flights 2017-03); renamed Air France Hop; from 2019-09-01 its flights are under the Air France brand and flight code; the company flies today for Air France",https://en.wikipedia.org/wiki/Air_France_Hop
+JQ,Jetstar Airways,flying,,,,known,
+OZ,Asiana Airlines,merged,2026-12,KE,Korean Air,last flight 2026-12-16; merged into Korean Air 2026-12-17,https://en.wikipedia.org/wiki/Asiana_Airlines
+V7,VOLOTEA Airways,flying,,,,known,
+ET,Ethiopian Airlines,flying,,,,known,
+F9,Frontier Airlines,flying,,,,known,
+9C,China SSS,flying,,,,known; Spring Airlines,
+MS,Egyptair,flying,,,,known,
+QF,Qantas,flying,,,,known,
+FM,Shanghai Airlines,flying,,,,known,
+EK,Emirates,flying,,,,known,
+9W,Jet Airways,ceased,2019-04,,,suspended all flights 2019-04-17; never flew again; liquidation ordered 2024-11-07,https://en.wikipedia.org/wiki/Jet_Airways
+TU,Tunisair,flying,,,,known,
+8L,Cargo Plus Aviation,flying,,,,"known; the 2014 holder of code 8L is Lucky Air (hub KMG), the name in the input is of an older holder",
+IB,Iberia Airlines,flying,,,,known,
+O6,Oceanair,ceased,2019-05,,,Oceanair is the legal name of Avianca Brasil; flights suspended by the regulator 2019-05-24; slots given to other carriers,https://en.wikipedia.org/wiki/Avianca_Brasil
+JL,Japan Airlines,flying,,,,known,
+EI,Aer Lingus,flying,,,,known,
+QR,Qatar Airways,flying,,,,known,
+HO,Juneyao Airlines,flying,,,,known,
+MH,Malaysia Airlines,flying,,,,known,
+BY,Thomsonfly,flying,,,TUI Airways,"known; renamed (Thomsonfly, then Thomson Airways, then TUI Airways)",
+CX,Cathay Pacific,flying,,,,known,
+LX,Swiss International Air Lines,flying,,,,known,
+AM,AeroMéxico,flying,,,,known,
+UX,Air Europa,flying,,,,known,
+HY,Uzbekistan Airways,flying,,,,known,
+OU,Croatia Airlines,flying,,,,known,
+MT,Thomas Cook Airlines,ceased,2019-09,,,ceased 2019-09-23 (liquidation),https://en.wikipedia.org/wiki/Thomas_Cook_Airlines
+XY,Nas Air,flying,,,flynas,known; renamed,
+IG,Meridiana,ceased,2020-02,,,renamed Air Italy 2018-03-01; ceased 2020-02-11 (liquidation); 2 public service routes went on some weeks more,https://en.wikipedia.org/wiki/Air_Italy_(2018–2020)
+BK,Potomac Air,flying,,,,"known; the 2014 holder of code BK is Okay Airways (hub TSN), the name in the input is of an older holder",
+VT,Air Tahiti,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+KL,KLM Royal Dutch Airlines,flying,,,,known,
+CM,Copa Airlines,flying,,,,known,
+CI,China Airlines,flying,,,,known,
+SJ,Sriwijaya Air,flying,,,,fleet table as of 2026-07 (8 aircraft); one network with NAM Air as of 2026-12,https://en.wikipedia.org/wiki/Sriwijaya_Air
+TP,TAP Portugal,flying,,,,known,
+IY,Yemenia,flying,,,,fleet table as of 2026-11 (4 aircraft in service),https://en.wikipedia.org/wiki/Yemenia
+KC,Air Astana,flying,,,,known,
+4O,Interjet (ABC Aerolineas),ceased,2020-12,,,stopped flying 2020-12; bankruptcy 2021-04; code 4O is in use by Air Montenegro today (not read on a page),https://en.wikipedia.org/wiki/Interjet
+G8,Go Air,ceased,2023-05,,,renamed Go First 2021-05; ceased 2023-05-03 (insolvency),https://en.wikipedia.org/wiki/Go_First
+FZ,Fly Dubai,flying,,,,known,
+NF,Air Vanuatu,flying,,,,liquidation and stop 2024-05; domestic flights again from 2024-08; no international flights; 8 destinations in Vanuatu as of 2026-11,https://en.wikipedia.org/wiki/Air_Vanuatu
+CG,Airlines PNG,flying,,,PNG Air,renamed (rebrand 2015-11),https://en.wikipedia.org/wiki/PNG_Air
+AY,Finnair,flying,,,,known,
+EY,Etihad Airways,flying,,,,known,
+TG,Thai Airways International,flying,,,,known,
+LA,LAN Airlines,flying,,,LATAM Airlines,known; renamed,
+PS,Ukraine International Airlines,ceased,2022-10,,,scheduled flights suspended 2022-02-24; operations halted completely 2022-10; bankrupt 2023-11-22,https://en.wikipedia.org/wiki/Ukraine_International_Airlines
+AR,Aerolineas Argentinas,flying,,,,known,
+PX,Air Niugini,flying,,,,known,
+KQ,Kenya Airways,flying,,,,known,
+XQ,SunExpress,flying,,,,known,
+GE,TransAsia Airways,ceased,2016-11,,,"suspended all flights 2016-11-21, then closed; EVA Air and Uni Air opened some of its routes again",https://en.wikipedia.org/wiki/TransAsia_Airways
+HG,Niki,ceased,2017-12,,,ceased 2017-12-14 (bankruptcy); assets bought by Laudamotion in 2018-01,https://en.wikipedia.org/wiki/Niki_(airline)
+PR,Philippine Airlines,flying,,,,known,
+ZL,Regional Express,flying,,,,on the list of airlines in operation as Rex Airlines (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+DV,Scat Air,flying,,,,known,
+ST,Germania,ceased,2019-02,,,ceased in the night of 2019-02-04 to 05 (bankruptcy),https://en.wikipedia.org/wiki/Germania_(airline)
+AP,Air One,merged,2014-10,AZ,Alitalia,"stopped 2014-10-30; routes cancelled or taken by Alitalia, which ceased in 2021 (see AZ)",https://en.wikipedia.org/wiki/Air_One
+UR,UTair-Express,merged,2015-06,UT,UTair Aviation,ended 2015-06-10; fleet and routes moved to UTair Aviation (its code UT is not read on a page); code UR is in use by Uganda Airlines today (not read on a page),https://en.wikipedia.org/wiki/UTair_Express
+MD,Air Madagascar,flying,,,Madagascar Airlines,renamed (rename not read on a page); Madagascar Airlines is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+BC,Skymark Airlines,flying,,,,known,
+IX,Air India Express,flying,,,,known,
+PN,West Air China,flying,,,,known,
+EU,Empresa Ecuatoriana De Aviacion,flying,,,,"known; the 2014 holder of code EU is Chengdu Airlines (hub CTU), the name in the input is of an older holder",
+FD,Thai AirAsia,flying,,,,known,
+G5,Huaxia,flying,,,,known; China Express Airlines,
+QZ,Indonesia AirAsia,flying,,,,known,
+SN,Brussels Airlines,flying,,,,known,
+LI,Leeward Islands Air Transport,merged,2024-01,5L,LIAT 2020,LIAT (1974) ceased 2024-01-24 (liquidation); the new company LIAT 2020 started 2024-08-06 with its fleet; the article's infobox gives IATA 5L,https://en.wikipedia.org/wiki/LIAT
+YC,Ciel Canadien,flying,,,,"the 2014 holder of code YC is Yamal Airlines (hub Tyumen), the name in the input is of another holder; fleet table as of 2025-08",https://en.wikipedia.org/wiki/Yamal_Airlines
+TM,Air Mozambique,flying,,,,known; LAM Mozambique Airlines,
+ZI,Aigle Azur,ceased,2019-09,,,all flights stopped 2019-09-06; liquidated 2019-09-27; no bid was accepted,https://en.wikipedia.org/wiki/Aigle_Azur
+SQ,Singapore Airlines,flying,,,,known,
+TS,Air Transat,flying,,,,known,
+9K,Cape Air,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+NZ,Air New Zealand,flying,,,,known,
+3M,Silver Airways (3M),ceased,2025-06,,,ceased 2025-06-11; the buyer of its assets chose not to fly,https://en.wikipedia.org/wiki/Silver_Airways
+NL,Shaheen Air International,ceased,2018-10,,,flights suspended by the regulator 2018-10-08; did not start again,https://en.wikipedia.org/wiki/Shaheen_Air
+G9,Air Arabia,flying,,,,known,
+LG,Luxair,flying,,,,known,
+7F,First Air,merged,2019-11,5T,Canadian North,operations made one with Canadian North 2019-11-01 under that name,https://en.wikipedia.org/wiki/First_Air
+DT,TAAG Angola Airlines,flying,,,,known,
+V0,Conviasa,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+W3,World Scale Airlines,flying,,,,"the 2014 holder of code W3 is Arik Air (hub Lagos), the name in the input is of another holder; fleet table as of 2025-08; a flight of 2026-02-11 is in the article",https://en.wikipedia.org/wiki/Arik_Air
+RJ,Royal Jordanian,flying,,,,known,
+LN,Libyan Arab Airlines,flying,,,,on the list of airlines in operation as Libyan Airlines (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+OK,Czech Airlines,merged,2024-10,QS,Smartwings,"last own scheduled flight 2024-10-26, then a holding company; Smartwings flies under both brands (Smartwings is QS in this list)",https://en.wikipedia.org/wiki/Czech_Airlines
+Y7,NordStar Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+R3,Aircompany Yakutia,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+H2,Sky Airline,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+9R,SATENA,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+BR,EVA Air,flying,,,,known,
+KN,China United,flying,,,,known,
+GL,Air Greenland,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+MO,Abu Dhabi Amiri Flight,flying,,,,"the 2014 holder of code MO is Calm Air, the name in the input is of another holder; fleet table as of 2025-08",https://en.wikipedia.org/wiki/Calm_Air
+BT,Air Baltic,flying,,,,known,
+8E,Bering Air,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+BW,Caribbean Airlines,flying,,,,known,
+RO,Tarom,flying,,,,known,
+QG,Citilink Indonesia,flying,,,,known,
+Q6,Aero Condor Peru,merged,,QN,Skytrans,taken as Skytrans from the hub CNS (Cairns is its base); flights stopped 2015-01-02 (administration) and started again 2015-03-31; the airline flies today (fleet table as of 2026-02) and the infobox gives code QN; Q6 and the date of the code change are not on the page,https://en.wikipedia.org/wiki/Skytrans
+WY,Oman Air,flying,,,,known,
+MI,SilkAir,merged,2021-05,SQ,Singapore Airlines,merged into Singapore Airlines 2021-05-06; some flights went to Scoot,https://en.wikipedia.org/wiki/SilkAir
+SA,South African Airways,flying,,,,known,
+IE,Solomon Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+NS,Caucasus Airlines,flying,,,,"the 2014 holder of code NS is Hebei Airlines (hub Shijiazhuang), the name in the input is of another holder; fleet table as of 2025-08",https://en.wikipedia.org/wiki/Hebei_Airlines
+XK,Corse-Mediterranee,flying,,,Air Corsica,renamed (rename not read on a page); Air Corsica is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+UL,SriLankan Airlines,flying,,,,known,
+VA,Virgin Australia,flying,,,,known,
+LO,LOT Polish Airlines,flying,,,,known,
+KA,Dragonair,merged,2020-10,CX,Cathay Pacific,renamed Cathay Dragon 2016-11; ceased 2020-10-21; merged into Cathay Pacific,https://en.wikipedia.org/wiki/Cathay_Dragon
+VX,Virgin America,merged,2018-04,AS,Alaska Airlines,last revenue flight 2018-04-24; merged into Alaska Airlines,https://en.wikipedia.org/wiki/Virgin_America
+B9,Air Bangladesh,flying,,,,"the 2014 holder of code B9 is Iran Airtour (hub Mashhad), the name in the input is of another holder; fleet table as of 2026-07",https://en.wikipedia.org/wiki/Iran_Airtour
+PG,Bangkok Airways,flying,,,,known,
+JV,Bearskin Lake Air Service,flying,,,,a division of Perimeter Aviation from 2017-12-31; the article says it operates services in northern Ontario and Manitoba; it does not say if code JV is in use,https://en.wikipedia.org/wiki/Bearskin_Airlines
+KM,Air Malta,merged,2024-03,KM,KM Malta Airlines,Air Malta ceased 2024-03-30; the new company KM Malta Airlines replaced it the next day; code KM is in use by that carrier today (its code is not read on a page),https://en.wikipedia.org/wiki/Air_Malta
+2B,Aerocondor,ceased,2015-01,,,"the 2014 holder of code 2B is Ak Bars Aero (bases Bugulma and Kazan), the name in the input is of another holder; bankruptcy, scheduled flights suspended from 2015-01-12; made again as UVT Aero",https://en.wikipedia.org/wiki/Ak_Bars_Aero
+KU,Kuwait Airways,flying,,,,known,
+HA,Hawaiian Airlines,merged,2026-04,AS,Alaska Airlines,one operating certificate with Alaska Airlines 2025-10-29; code HA changed to AS on 2026-04-22; the Hawaiian brand stays,https://en.wikipedia.org/wiki/Hawaiian_Airlines
+UP,Bahamasair,flying,,,,known,
+KY,KSY,flying,,,,"the 2014 holder of code KY is Kunming Airlines (hub Kunming), the name in the input is of another holder; destinations as of 2026-04",https://en.wikipedia.org/wiki/Kunming_Airlines
+TT,Tiger Airways Australia,ceased,2020-03,,,suspended all flights 2020-03-25; brand ended 2020-09-10,https://en.wikipedia.org/wiki/Tigerair_Australia
+CU,Cubana de Aviación,flying,,,,known,
+ZK,Great Lakes Airlines,ceased,2018-03,,,scheduled flights suspended 2018-03-26,https://en.wikipedia.org/wiki/Great_Lakes_Airlines
+B2,Belavia Belarusian Airlines,flying,,,,known,
+JU,Air Serbia,flying,,,,known,
+FB,Bulgaria Air,flying,,,,known,
+QV,Lao Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+5T,Canadian North,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+Z8,Amaszonas,ceased,2023-08,,,operations stopped 2023-08-08; operator's certificate suspended 2023-11,https://en.wikipedia.org/wiki/Amaszonas
+7I,Insel Air (7I/INC) (Priv),ceased,2019-02,,,ceased 2019-02-16,https://en.wikipedia.org/wiki/Insel_Air
+3O,Air Arabia Maroc,flying,,,,known,
+BU,Baikotovitchestrian Airlines ,flying,,,,"the 2014 holder of code BU is Compagnie Africaine d'Aviation (base Kinshasa), the name in the input is of another holder; fleet table as of 2026-07",https://en.wikipedia.org/wiki/Compagnie_Africaine_d'Aviation
+WJ,WebJet Linhas A,merged,2017-06,,Air Borealis,"the 2014 holder of code WJ is Air Labrador, the name in the input is of another holder; merged 2017-06 with Innu Mikun Airlines into Air Borealis; the code of Air Borealis is not on the page",https://en.wikipedia.org/wiki/Air_Labrador
+TR,Tiger Airways,merged,2017-07,TR,Scoot,merged into Scoot 2017-07-25; Scoot took code TR on that day: the code is in use by another carrier today,https://en.wikipedia.org/wiki/Tigerair
+GF,Gulf Air Bahrain,flying,,,,known,
+LY,El Al Israel Airlines,flying,,,,known,
+EQ,TAME,ceased,2020-05,,,ceased 2020-05-19; liquidated by the government,https://en.wikipedia.org/wiki/TAME
+FW,Ibex Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+VS,Virgin Atlantic Airways,flying,,,,known,
+QS,Travel Service,flying,,,Smartwings,known; renamed,
+BV,Blue Panorama Airlines,ceased,2021-10,,,renamed Luke Air 2021-01; suspended all flights 2021-10-27; then liquidation,https://en.wikipedia.org/wiki/Blue_Panorama_Airlines
+FY,Firefly,flying,,,,known,
+OA,Olympic Airlines,flying,,,Olympic Air,Olympic Air is on the list of airlines in operation (list marked out of date); it is the later carrier with code OA (not read on a page),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+SZ,Salzburg arrows,flying,,,,"taken as Somon Air (code from memory, hub DYU), the name in the input is of another holder; on the list of airlines in operation (list marked out of date)",https://en.wikipedia.org/wiki/List_of_passenger_airlines
+OD,Malindo Air,flying,,,Batik Air Malaysia,known; renamed,
+VR,TACV,flying,,,Cabo Verde Airlines,renamed (rename not read on a page); Cabo Verde Airlines is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+3G,Atlant-Soyuz Airlines,ceased,2014-12,,,"the 2014 holder of code 3G is Gambia Bird (hub Banjul, flew to Dakar), the name in the input is of another holder; suspended 2014-12, did not start again",https://en.wikipedia.org/wiki/Gambia_Bird
+8R,TRIP Linhas A,ceased,2016-01,,,"the 2014 holder of code 8R is Sol Lineas Aereas (hubs Rosario and Aeroparque), the name in the input is of another holder; bankruptcy and stop 2016-01",https://en.wikipedia.org/wiki/Sol_Líneas_Aéreas
+W9,Air Bagan,ceased,2018-08,,,gave back its licence 2018-08; flights were also suspended in 2015,https://en.wikipedia.org/wiki/Air_Bagan
+OB,Astrakhan Airlines,flying,,,,"taken as Boliviana de Aviacion (code from memory, hub VVI), the name in the input is of another holder; on the list of airlines in operation (list marked out of date)",https://en.wikipedia.org/wiki/List_of_passenger_airlines
+ME,Middle East Airlines,flying,,,,known,
+WU,Wizz Air Ukraine,ceased,2015-04,,,"ceased by 2015-04-20; 8 of its 18 routes went to the parent Wizz Air (W6), the other 10 ended",https://en.wikipedia.org/wiki/Wizz_Air_Ukraine
+2N,NextJet,ceased,2018-05,,,bankruptcy and stop 2018-05-16,https://en.wikipedia.org/wiki/Nextjet
+K2,Eurolot,ceased,2015-03,,,ended 2015-03-31 (liquidation); LOT Polish Airlines took some of its routes,https://en.wikipedia.org/wiki/Eurolot
+BJ,Nouvel Air Tunisie,flying,,,,on the list of airlines in operation as Nouvelair Tunisia (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+8U,Afriqiyah Airways,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+FO,Airlines Of Tasmania,ceased,2019,,,"taken as Felix Airways from memory (the infobox was read as FF, hub Sanaa), the name in the input is of another holder; the article says that it flew on a limited basis until 2019 and that as of 2026-01 it operates no flights",https://en.wikipedia.org/wiki/Felix_Airways
+PW,Precision Air,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+NT,Binter Canarias,flying,,,,known,
+GK,Genesis,flying,,,,"known; the 2014 holder of code GK is Jetstar Japan (hub NRT), the name in the input is of an older holder",
+TV,Virgin Express,flying,,,,"known; the 2014 holder of code TV is Tibet Airlines (hub CTU), the name in the input is of an older holder",
+VJ,Royal Air Cambodge,flying,,,,"known; the 2014 holder of code VJ is VietJet Air (hub SGN), the name in the input is of an older holder",
+L6,Mauritania Airlines International,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+JP,Adria Airways,ceased,2019-09,,,ceased 2019-09-30 (bankruptcy),https://en.wikipedia.org/wiki/Adria_Airways
+K5,SeaPort Airlines,ceased,2016-09,,,ceased 2016-09-20 (liquidation),https://en.wikipedia.org/wiki/SeaPort_Airlines_(2008–2016)
+YK,Cyprus Turkish Airlines,flying,,,,"taken as Avia Traffic Company (code from memory, hub FRU), the name in the input is of another holder; on the list of airlines in operation (list marked out of date)",https://en.wikipedia.org/wiki/List_of_passenger_airlines
+6R,Alrosa Mirny Air Enterprise,flying,,,,known,
+SP,SATA Air Acores,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+QH,Air Florida,ceased,2017-10,,,"the 2014 holder of code QH is Air Kyrgyzstan (hub Bishkek), the name in the input is of another holder; flights suspended 2017-10, certificate revoked 2018-09-29; code QH is in use by Bamboo Airways today (from memory, not read on a page)",https://en.wikipedia.org/wiki/Air_Kyrgyzstan
+WB,Rwandair Express,flying,,,,known,
+TL,Airnorth,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+J2,Azerbaijan Airlines,flying,,,,known,
+KK,Atlasjet,ceased,2020-02,,,renamed AtlasGlobal 2015-03-31; ceased 2020-02-12 (bankruptcy),https://en.wikipedia.org/wiki/AtlasGlobal
+Q2,Maldivian,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+BP,Air Botswana,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+FI,Icelandair,flying,,,,known,
+9V,Volotea Costa Rica,flying,,,,"taken as Avior Airlines (code from memory, hub CCS), the name in the input is of another holder; on the list of airlines in operation (list marked out of date)",https://en.wikipedia.org/wiki/List_of_passenger_airlines
+Y8,Marusya Airways,ceased,2025-06,,,"taken as Passaredo, later Voepass, from the hub RAO (Ribeirao Preto is its base); the article gives IATA 2Z and does not show Y8, so the code is not confirmed; Voepass ceased 2025-06-24 (certificate revoked)",https://en.wikipedia.org/wiki/Voepass
+SW,Air Namibia,ceased,2021-02,,,shut down 2021-02-11 (liquidation),https://en.wikipedia.org/wiki/Air_Namibia
+NX,Air Macau,flying,,,,known,
+DD,Nok Air,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+VW,Aeromar,ceased,2023-02,,,ceased 2023-02-15,https://en.wikipedia.org/wiki/Aeromar
+FJ,Air Pacific,flying,,,Fiji Airways,known; renamed,
+9E,Pinnacle Airlines,flying,,,Endeavor Air,"renamed (rename not read on a page); Endeavor Air is on the list of airlines in operation (list marked out of date); it flies for Delta under DL flight numbers, as in 2014",https://en.wikipedia.org/wiki/List_of_passenger_airlines
+BG,Biman Bangladesh Airlines,flying,,,,known,
+SY,Sun Country Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+7C,Jeju Air,flying,,,,known,
+DN,Senegal Airlines,ceased,2016-04,,,ceased 2016-04-12; the new flag carrier Air Senegal started 2018-05,https://en.wikipedia.org/wiki/Senegal_Airlines
+Z2,Zest Air,flying,,,Philippines AirAsia,"renamed (Zest Air, AirAsia Zest, then Philippines AirAsia; one certificate from 2015-09, Zest brand ended 2015-12); infobox IATA Z2; fleet table as of 2026-12",https://en.wikipedia.org/wiki/Philippines_AirAsia
+8V,Astral Aviation,flying,,,,"taken as Wright Air Service (code from memory, hub FAI), the name in the input is of another holder; on the list of airlines in operation (list marked out of date)",https://en.wikipedia.org/wiki/List_of_passenger_airlines
+HX,Hong Kong Airlines,flying,,,,known,
+7J,Tajik Air,flying,,,,small operation: suspended 2019-01 and again 2020-09; domestic flights again from 2024-10; fleet table as of 2025-08,https://en.wikipedia.org/wiki/Tajik_Air
+F7,Flybaboo,ceased,2017-12,,,"the 2014 holder of code F7 is Darwin Airline (Etihad Regional from 2014-01), which took assets of Baboo; ceased 2017-12-12 (bankrupt)",https://en.wikipedia.org/wiki/Darwin_Airline
+JY,Aereonautica militare,flying,,,,"the 2014 holder of code JY is interCaribbean Airways (hub Providenciales), the name in the input is of another holder; fleet table as at 2026-05",https://en.wikipedia.org/wiki/InterCaribbean_Airways
+R7,Aserca Airlines,ceased,2018-05,,,licence withdrawn 2018-02; shut down 2018-05-22,https://en.wikipedia.org/wiki/Aserca_Airlines
+Q9,Arik Niger,unknown,,,,"the name in the input (Arik Niger) was shut down 2010-02 as the Arik Air article says; search results tie code Q9 to the call sign LIAISON (Air Liaison of Quebec, which serves Sept-Iles and flies as of 2025), but its article gives code DU; no opened page gives the 2014 holder of Q9",https://en.wikipedia.org/wiki/Air_Liaison
+S4,SATA International,flying,,,Azores Airlines,known; renamed,
+UJ,AlMasria Universal Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+PD,Porter Airlines,flying,,,,known,
+SD,Sudan Airways,flying,,,,fleet table as of 2025-08 has 2 aircraft in service; the article does not say that it stopped; no later statement,https://en.wikipedia.org/wiki/Sudan_Airways
+4H,United Airways,ceased,2016-03,,,ceased 2016-03-06 (Bangladesh),https://en.wikipedia.org/wiki/United_Airways
+T3,Eastern Airways,ceased,2025-10,,,all flights suspended 2025-10-27; administration 2025-11-06,https://en.wikipedia.org/wiki/Eastern_Airways
+P4,Patriot Airways,flying,,,,"taken as Aerolineas Sosa from the hub LCE (La Ceiba is its hub); the infobox gives code S0 and does not show P4, so the code is not confirmed; fleet table as of 2026-07; domestic scheduled services",https://en.wikipedia.org/wiki/Aerolíneas_Sosa
+3K,Jetstar Asia Airways,ceased,2025-07,,,closed 2025-07-31; aircraft went to Jetstar and QantasLink in Australia,https://en.wikipedia.org/wiki/Jetstar_Asia
+AE,Mandarin Airlines,flying,,,,known,
+BM,Air Sicilia,ceased,2019-02,,,"the 2014 holder of code BM is bmi regional, later Flybmi (code BM 2001 to 2019), the name in the input is of another holder; ceased 2019-02-16 (administration); Loganair took some routes",https://en.wikipedia.org/wiki/Flybmi
+MM,Peach Aviation,flying,,,,known,
+B7,Uni Air,flying,,,,known,
+K6,Cambodia Angkor Air (K6),flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+3S,Air Antilles Express,ceased,2025-12,,,"certificate suspended 2025-12-10; judicial liquidation and end of all operations 2026-04-27; flights also stopped 2023 to 2024-07; the infobox gives code 4I, not 3S",https://en.wikipedia.org/wiki/Air_Antilles
+8Q,Onur Air,ceased,2021-12,,,suspended all operations 2021-12 (licence not renewed); bankrupt 2022-04,https://en.wikipedia.org/wiki/Onur_Air
+KS,Peninsula Airways,ceased,2020-04,,,from 2019-06-01 its flights were sold under Ravn Alaska (7H) numbers; stopped 2020-04-05 with the bankruptcy of RavnAir Group; Ravn Alaska is in the 2025 category of closed airlines,https://en.wikipedia.org/wiki/PenAir
+TY,Iberworld,flying,,,,"taken as Air Caledonie (code from memory, hub GEA), the name in the input is of another holder; on the list of airlines in operation (list marked out of date)",https://en.wikipedia.org/wiki/List_of_passenger_airlines
+6T,Air Mandalay,merged,2018-09,,Myanmar National Airlines,ended 2018-09-04; the article says that its flights were folded into Myanmar National Airlines (code not on the page),https://en.wikipedia.org/wiki/Air_Mandalay
+I6,MexicanaLink,ceased,2015-07,,,"taken as Air Indus from the hub KHI (Karachi is its hub); the infobox gives no IATA code, so the code is not confirmed; suspended 2015-07-01",https://en.wikipedia.org/wiki/Air_Indus
+MK,Air Mauritius,flying,,,,known,
+HF,Hapagfly,flying,,,,"taken as Air Cote d'Ivoire (code from memory, hub ABJ), the name in the input is of another holder; on the list of airlines in operation (list marked out of date)",https://en.wikipedia.org/wiki/List_of_passenger_airlines
+A4,Southern Winds Airlines,ceased,2015,,,"the 2014 holder of code A4 is Aerocon (Bolivia), the name in the input is of another holder; stopped in 2015",https://en.wikipedia.org/wiki/Aerocon
+2J,Air Burkina,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+9U,Air Moldova,ceased,2023-05,,,suspended all operations 2023-05-03; operator's certificate expired,https://en.wikipedia.org/wiki/Air_Moldova
+BB,Seaborne Airlines,flying,,,,the article says that it flies on by itself after its parent Silver Airways ceased 2025-06-11,https://en.wikipedia.org/wiki/Seaborne_Airlines
+YM,Montenegro Airlines,ceased,2020,,,list page gives 1997 to 2020; Air Montenegro is another carrier,https://en.wikipedia.org/wiki/List_of_defunct_airlines_of_Europe
+UG,Tuninter,flying,,,Tunisair Express,renamed (rename not read on a page); Tunisair Express is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+FG,Ariana Afghan Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+KR,Comores Airlines,ceased,2016-02,,,"the 2014 holder of code KR is Air Bishkek (base Bishkek), the name in the input is of another holder; stopped 2016-02",https://en.wikipedia.org/wiki/Air_Bishkek
+D7,AirAsia X,flying,,,,known,
+SE,XL Airways France,ceased,2019,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2019
+8P,Pacific Coastal Airline,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+B5,Flightline,unchecked,,,,the name in the input is not the 2014 holder (hub WIL),
+QC,Camair-co,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+NU,Japan Transocean Air,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+KB,Druk Air,flying,,,,on the list of airlines in operation as Drukair (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+PY,Surinam Airways,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+MW,Maya Island Air,unchecked,,,,"the name in the input is not the 2014 holder (hub OGG, Hawaii)",
+2I,Star Peru (2I),flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+J3,Northwestern Air,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+Q8,Pacific East Asia Cargo Airlines,unchecked,,,,,
+UM,Air Zimbabwe,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+WX,CityJet,unchecked,,,,"CityJet is on the list of airlines in operation, but it can be that it flies only for other airlines; not checked",
+3L,Intersky,ceased,2015,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2015
+DG,South East Asian Airlines,unchecked,,,,"hint, not checked: code DG is of Cebgo today (was South East Asian Airlines, then Tigerair Philippines); Cebgo is on the list of airlines in operation",
+T7,Twin Jet,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+Y9,Kish Air,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+PZ,TAM Mercosur,flying,,,LATAM Paraguay,renamed (rename not read on a page); LATAM Paraguay is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+FS,Servicios de Transportes A,unchecked,,,,,
+2P,Air Philippines,flying,,,PAL Express,renamed (rename not read on a page); PAL Express is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+BI,Royal Brunei Airlines,flying,,,,known,
+UU,Air Austral,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+TX,Air Caraïbes,flying,,,,known,
+RX,Rainbow Air Polynesia,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub DAC); Regent Airways is in the category of 2020",
+SI,Skynet Airlines,ceased,2025,,,"the 2014 holder of code SI is Blue Islands (hub JER), the name in the input is of an older holder; the list has Blue Islands, SI, 2006 to 2025",https://en.wikipedia.org/wiki/List_of_defunct_airlines_of_the_United_Kingdom
+CY,Cyprus Airways,ceased,2015,,,"in the category as Cyprus Airways (1947-2015); a new carrier with the name Cyprus Airways is on the list of airlines in operation, so the name and possibly the code are in use by another carrier today",https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2015
+WM,Windward Islands Airways,unchecked,,,,,
+J9,Jazeera Airways,flying,,,,known,
+HD,Hokkaido International Airlines,flying,,,Air Do,Air Do is on the list of airlines in operation (list marked out of date); that it is the trade name of Hokkaido International Airlines is not read on a page,https://en.wikipedia.org/wiki/List_of_passenger_airlines
+KX,Cayman Airways,flying,,,,known,
+4G,Gazpromavia,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+IZ,Arkia Israel Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+M4,Marysya Airlines,unchecked,,,,,
+BL,Jetstar Pacific,flying,,,Pacific Airlines,renamed (rename not read on a page); Pacific Airlines is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+JE,Mango,ceased,2021-07,,,grounded 2021-04-28; the infobox gives 2021-07 as the end; licence suspended 2022-08,https://en.wikipedia.org/wiki/Mango_(airline)
+LC,Varig Log,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub BZV); Equatorial Congo Airlines is in the category of 2016",
+5N,Aeroflot-Nord,flying,,,Smartavia,renamed (rename not read on a page); Smartavia is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+MN,Comair,ceased,2022,,,in the category as Comair (South Africa); list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2022
+CC,Air Atlanta Icelandic,unchecked,,,,,
+BX,Air Busan,flying,,,,known,
+OV,Estonian Air,ceased,2015-11,,,"ceased 2015-11-08 (liquidation); the infobox names Nordica as the successor, and Nordica is in the category of 2024; code OV is in use by SalamAir today (from memory, not read on a page)",https://en.wikipedia.org/wiki/Estonian_Air
+7H,Era Alaska,ceased,2025,,,"in the category as Ravn Alaska (later name of Era Alaska, not read on a page; the PenAir article gives 7H as the code of Ravn Alaska); list only",https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2025
+OR,Arkefly,flying,,,TUI fly Netherlands,renamed (rename not read on a page); TUI fly Netherlands is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+SB,Air Caledonie International,flying,,,,on the list of airlines in operation as Aircalin (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+GR,Aurigny Air Services,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+DX,DAT Danish Air Transport,flying,,,,on the list of airlines in operation as Danish Air Transport (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+RI,Mandala Airlines,ceased,2014,,,"in the category as Tigerair Mandala (later name of Mandala Airlines, not read on a page); list only",https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2014
+5C,CAL Cargo Air Lines,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub SJO); Nature Air is in the category of 2018",
+MR,Homer Air,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub ULN); Hunnu Air is on the list of airlines in operation",
+5H,Fly540,ceased,2022,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2022
+EG,Japan Asia Airways,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub KQT, Tajikistan); East Air is in the category of 2014",
+LJ,Jin Air,flying,,,,known,
+TZ,Scoot,merged,2017-07,TR,Scoot,the same airline flies today; its code changed from TZ to TR on 2017-07-25 when Tigerair merged into it,https://en.wikipedia.org/wiki/Tigerair
+ZE,Eastar Jet,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+4Q,Safi Airlines,ceased,2016,,,in the category as Safi Airways; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2016
+GV,Aero Flight,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub AKN, Alaska); Grant Aviation is on the list of airlines in operation",
+SX,SkyWork Airlines ,ceased,2018,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2018
+W5,Mahan Air,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+JH,Fuji Dream Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+W2,Maastricht Airlines,unchecked,,,,,
+P9,Peruvian Airlines,ceased,2019,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2019
+YQ,Polet Airlines (Priv),ceased,2014,,,in the category as Polet Flight; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2014
+E2,Eagle Atlantic Airlines,ceased,2014,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2014
+UE,Nasair,ceased,2014,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2014
+3R,Moskovia Airlines,ceased,2014,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2014
+A9,Georgian Airways,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+D2,Severstal Air Company,unchecked,,,,,
+DC,Golden Air,unchecked,,,,"hint, not checked: Braathens Regional Aviation (later name of Golden Air) is in the category of 2020",
+U7,Northern Dene Airways,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub EBB); Air Uganda is in the category of 2014",
+Q7,SkyBahamas Airlines,ceased,2019,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2019
+DH,Dennis Sky,unchecked,,,,,
+SS,Corsairfly,flying,,,Corsair,renamed (rename not read on a page); Corsair is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+4N,Air North Charter - Canada,flying,,,,on the list of airlines in operation as Air North (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+LM,Linhas A,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub KOI, Orkney); Loganair is on the list of airlines in operation",
+UO,Hong Kong Express Airways,flying,,,,known; HK Express,
+5Q,BQB Lineas Aereas,ceased,2015,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2015
+NP,Nile Air,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+2K,Aerolineas Galapagos (Aerogal),flying,,,Avianca Ecuador,renamed (rename not read on a page); Avianca Ecuador is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+8B,BusinessAir,unchecked,,,,,
+PL,Aeroper,unchecked,,,,,
+YT,Yeti Airways,flying,,,,on the list of airlines in operation as Yeti Airlines (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+TW,Tway Airlines,flying,,,,known,
+TJ,T.J. Air,unchecked,,,,,
+3E,Air Choice One,ceased,2022,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2022
+TE,FlyLal,unchecked,,,,,
+ID,Interlink Airlines,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub CGK); Batik Air is on the list of airlines in operation",
+T5,Turkmenistan Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+P0,Proflight Commuter Services,flying,,,,on the list of airlines in operation as Proflight Zambia (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+PM,Tropic Air,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub LPA); Canaryfly is on the list of airlines in operation",
+QL,Aero Lanka,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub CCS); Laser Airlines is on the list of airlines in operation",
+EN,Air Dolomiti,flying,,,,known,
+XL,Aerolane,flying,,,LATAM Ecuador,renamed (rename not read on a page); LATAM Ecuador is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+HW,Hello,unchecked,,,,,
+Z9,Flightlink Tanzania,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub ALA); Bek Air is in the category of 2020",
+RZ,Euro Exec Express,unchecked,,,,,
+2L,Helvetic Airways,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+MJ,L,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub CMB); Mihin Lanka is in the category of 2016",
+PI,Piedmont Airlines (1948-1989),unchecked,,,,,
+S5,Shuttle America,unchecked,,,,"Shuttle America is in the category of 2017, but the hub MAB (Brazil) says that the 2014 list means another carrier",
+W4,AeroWorld ,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub LIM); LC Peru is in the category of 2018",
+HZ,Sat Airlines,unchecked,,,,"hint, not checked: SAT Airlines became Aurora, which is not on the list of airlines in operation",
+4T,Belair Airlines,ceased,2017,,,in the category as Belair (airline); list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2017
+6H,Israir,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+VH,Virgin Pacific,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub CCS); Aeropostal is on the list of airlines in operation",
+BH,Hawkair,ceased,2016,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2016
+ON,Nauru Air Corporation,flying,,,Nauru Airlines,renamed (rename not read on a page); Nauru Airlines is on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+RG,VRG Linhas Aereas,unchecked,,,,,
+7P,Metro Batavia,unchecked,,,,,
+GZ,Air Rarotonga,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+8M,Maxair,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub RGN); Myanmar Airways International is on the list of airlines in operation",
+9N,Regional Air Iceland,unchecked,,,,,
+EO,Express One International,unchecked,,,,,
+LT,Air Lituanica,ceased,2015,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2015
+OM,MIAT Mongolian Airlines,flying,,,,known,
+J5,Alaska Seaplane Service,unchecked,,,,,
+CE,Nationwide Airlines,unchecked,,,,,
+JA,Air Bosna,ceased,2015,,,"in the category as B&H Airlines (later name of Air Bosna, not read on a page); list only",https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2015
+SH,Sharp Airlines,unchecked,,,,,
+TF,Malmö Aviation,unchecked,,,,,
+7M,Mongolian International Air Lines ,unchecked,,,,,
+OJ,Overland Airways,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub KIN); Fly Jamaica Airways is in the category of 2019; Overland Airways is on the list of airlines in operation",
+XV,BVI Airways,unchecked,,,,,
+TN,Air Tahiti Nui,flying,,,,known,
+R2,Orenburg Airlines,ceased,2016,,,in the category as Orenair; list only; successor not checked,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2016
+RC,Atlantic Airways,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+6W,Saratov Aviation Division,ceased,2018,,,in the category as Saratov Airlines; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2018
+8T,Air Tindi,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+A2,All America,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub SKG); Astra Airlines is in the category of 2019",
+E5,Air Arabia Egypt,unchecked,,,,,
+V9,Star1 Airlines,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub IOM); the UK list has Citywing, 2013 to 2017",
+WW,bmibaby,ceased,2019,,,"the UK list of closed airlines has bmibaby, WW, 2002 to 2012; the hub KEF says that the 2014 list means WOW air (code not read on a page), which is in the category of 2019; the two carriers are closed",https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2019
+Z4,Zoom Airlines,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub EBL); Zagrosjet is in the category of 2018",
+I8,IzAvia,ceased,2026,,,"in the category as Izhavia; list only; successor not checked (the list of airlines in operation has it still, that list is out of date)",https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2026
+OC,Catovair,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub NGS); Oriental Air Bridge is on the list of airlines in operation",
+RL,Royal Falcon,ceased,2016,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2016
+CN,Canadian National Airways,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub PEK); Grand China Air is on the list of airlines in operation",
+EF,Far Eastern Air Transport,ceased,2019-12,,,"ceased 2019-12-13; the infobox gives IATA FE, not EF, and the hub ULN in the input does not agree with a carrier of Taiwan, so it can be that the 2014 list means another carrier",https://en.wikipedia.org/wiki/Far_Eastern_Air_Transport
+J4,ALAK,unchecked,,,,,
+JN,Excel Airways,unchecked,,,,,
+JS,Air Koryo,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+JW,Arrow Air,merged,2019-10,MM,Peach Aviation,"the 2014 holder of code JW is Vanilla Air, the name in the input is of an older holder; merged into Peach Aviation 2019-10-26",https://en.wikipedia.org/wiki/Vanilla_Air
+K8,Zambia Skyways,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub CNX); Kan Air is in the category of 2017",
+NY,Air Iceland,unchecked,,,,,
+RA,Nepal Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+S9,Starbow Airlines,ceased,2017,,,in the category as Starbow; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2017
+VQ,Viking Hellas,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub DAC); NovoAir is on the list of airlines in operation",
+4M,LAN Argentina,ceased,2020,,,"in the category as LATAM Airlines Argentina (later name of LAN Argentina, not read on a page); list only",https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2020
+M9,Motor Sich,unchecked,,,,"Motor Sich Airlines is on the list of airlines in operation, but that list is out of date for Ukraine; not checked",
+QB,Georgian National Airlines,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub KIH); Qeshm Air is on the list of airlines in operation",
+S6,Salmon Air,unchecked,,,,,
+TA,Grupo TACA,unchecked,,,,,
+V3,Carpatair,unchecked,,,,"Carpatair is on the list of airlines in operation, but it can be that it flies only for other airlines; not checked",
+D3,Daallo Airlines,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+3P,Tiara Air,ceased,2016,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2016
+7G,Star Flyer,flying,,,,on the list of airlines in operation as Starflyer (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+8I,Myway Airlines,ceased,2017-06,,,"the 2014 holder of code 8I is Insel Air Aruba (hub AUA), the name in the input is of another holder; ended 2017-06-07 (bankrupt)",https://en.wikipedia.org/wiki/Insel_Air
+AW,Asian Wings Airways,ceased,2019,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2019
+E8,City Airways,ceased,2016,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2016
+EL,Air Nippon,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub SKG); Ellinair is in the category of 2021",
+HK,Yangon Airways,unchecked,,,,,
+HN,Hankook Airline,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub KBL); Afghan Jet International is in the category of 2016",
+M3,ABSA - Aerolinhas Brasileiras,unchecked,,,,,
+OS,Austrian Airlines,flying,,,,known,
+OX,Orient Thai Airlines,ceased,2018-07,,,flights stopped 2018-07; ceased all operations 2018-10-09 (bankruptcy),https://en.wikipedia.org/wiki/Orient_Thai_Airlines
+PJ,Air Saint Pierre,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+PQ,LSM Airlines,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub MNL); AirAsia Philippines and AirAsia Zest went on one certificate in 2015-09 as Philippines AirAsia (Z2)",
+PV,PAN Air,unchecked,,,,,
+S3,Santa Barbara Airlines,ceased,2018,,,"in the category as SBA Airlines (later name of Santa Barbara Airlines, not read on a page); list only",https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2018
+VF,Valuair,ceased,2014-10,,,"its flights went to Jetstar Asia (3K) on 2014-10-26, and Jetstar Asia closed 2025-07-31; the code VF is not on the page",https://en.wikipedia.org/wiki/Jetstar_Asia
+WP,Island Air (WP),ceased,2017-11,,,ceased 2017-11-10 (bankruptcy),https://en.wikipedia.org/wiki/Island_Air_(Hawaii)
+5Z,VivaColombia,unchecked,,,,"hint, not checked: the hub PBZ (South Africa) says that the 2014 list means another carrier; Viva Air Colombia is in the category of 2023",
+F5,Fly One,unchecked,,,,,
+FV,Rossiya-Russian Airlines,flying,,,,known,
+RQ,Kam Air,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+M5,Kenmore Air,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+5P,Pal airlines,ceased,2014,,,in the category as PAL Airlines (Chile); list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2014
+BF,Aero-Service,unchecked,,,,,
+DZ,Starline.kz,unchecked,,,,,
+E9,Compagnie Africaine d\\'Aviation,unchecked,,,,,
+J8,Berjaya Air,unchecked,,,,,
+LF,FlyNordic,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub VTE); Lao Central Airlines is in the category of 2014",
+LV,Albanian Airlines,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub MLE); Mega Maldives is in the category of 2017",
+LW,Pacific Wings,ceased,2014,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2014
+OY,Omni Air International,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub AEP); Andes Lineas Aereas is on the list of airlines in operation",
+QU,East African,unchecked,,,,,
+Y5,Asia Wings,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub RGN); Golden Myanmar Airlines is in the category of 2022",
+ZM,Apache Air,unchecked,,,,"hint, not checked: the name in the input is not the 2014 holder (hub FRU); Air Manas is in the category of 2022",
+9Q,PB Air,unchecked,,,,,
+4B,Boutique Air (Priv),flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+4D,Air Sinai,ceased,2021,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2021
+4K,Askari Aviation,unchecked,,,,,
+5G,Skyservice Airlines,unchecked,,,,,
+5M,Sibaviatrans,unchecked,,,,,
+6I,Fly 6ix,unchecked,,,,,
+6Y,SmartLynx Airlines,ceased,2025,,,"year from the category page; list only (the list of airlines in operation has it still, that list is out of date)",https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2025
+7E,Aeroline GmbH,unchecked,,,,,
+8D,Astair,unchecked,,,,,
+D6,Interair South Africa,ceased,2015,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2015
+GY,Gabon Airlines,unchecked,,,,,
+H7,Eagle Air,unchecked,,,,,
+HM,Air Seychelles,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+HR,China United Airlines,unchecked,,,,,
+I4,International AirLink,unchecked,,,,,
+I9,Air Italy,ceased,2018,,,"in the category as Air Italy (2005-2018); list only; the article of the later Air Italy says that the codes of Meridiana went into it 2018-03-01, and that carrier ceased 2020-02 (see IG)",https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2018
+JB,Helijet,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+KO,Alaska Central Express,flying,,,,on the list of airlines in operation (list marked out of date),https://en.wikipedia.org/wiki/List_of_passenger_airlines
+MY,Midwest Airlines (Egypt),unchecked,,,,,
+PE,Air Europe,unchecked,,,,,
+TD,Atlantis European Airways,unchecked,,,,,
+UD,Hex'Air,ceased,2017,,,year from the category page; list only,https://en.wikipedia.org/wiki/Category:Airlines_disestablished_in_2017
+YR,SENIC AIRLINES,unchecked,,,,,
+2O,Air Salone,unchecked,,,,,
+LR,LACSA,unchecked,,,,,
+EW,Eurowings,flying,,,,known,
+S2,Air Sahara,unchecked,,,,"hint, not checked: JetLite (later name of Air Sahara) is in the category of 2019",
+3F,Fly Colombia ( Interliging Flights ),unchecked,,,,,
+Q3,SOCHI AIR CHATER,unchecked,,,,,
+Z3,Avient Aviation,unchecked,,,,,

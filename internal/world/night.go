@@ -152,6 +152,11 @@ type rotation struct {
 	ground    int
 	draw      uint32
 	quiet     bool
+	// i is the place of the rotation among its route's rotations of the
+	// day, of is their count, and h is the rotation's first draw. The
+	// schedule by the local clock reads them (local.go).
+	i, of int
+	h     uint32
 }
 
 // planNights moves each rotation that a night rule is in the way of. A

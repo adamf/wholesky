@@ -15,11 +15,14 @@ import (
 // ultra-low-cost carrier has 1 cabin on each type.
 func TestTheLayoutsOfEachKindOfCarrier(t *testing.T) {
 	want := map[equipment.Model]map[string]string{
-		equipment.Network:      {"AT7": "Y70", "E75": "C12Y64", "320": "C12Y138", "73H": "C16Y156", "321": "C20Y170", "789": "C30W21Y234", "77W": "F8C52W28Y216"},
-		equipment.LowCost:      {"AT7": "Y70", "E75": "Y76", "320": "Y180", "73H": "Y175", "321": "Y220", "789": "C35Y340", "77W": "C40Y380"},
-		equipment.UltraLowCost: {"AT7": "Y70", "E75": "Y76", "320": "Y180", "73H": "Y189", "321": "Y230", "789": "Y290", "77W": "Y360"},
+		equipment.Network: {"AT7": "Y70", "E75": "C12Y64", "320": "C12Y138", "73H": "C16Y156", "321": "C20Y170", "789": "C30W21Y234", "77W": "F8C52W28Y216",
+			"CNC": "Y9", "BE1": "Y19", "DHT": "Y19", "SF3": "Y34", "DH1": "Y37", "DH3": "Y50", "AT5": "Y48", "CR2": "Y50", "ER4": "Y50", "CR7": "C11Y59", "E70": "C6Y60", "E95": "C12Y88", "717": "C13Y93", "739": "C17Y161", "7M9": "C16Y177"},
+		equipment.LowCost: {"AT7": "Y70", "E75": "Y76", "320": "Y180", "73H": "Y175", "321": "Y220", "789": "C35Y340", "77W": "C40Y380",
+			"CNC": "Y9", "BE1": "Y19", "DHT": "Y19", "SF3": "Y34", "DH1": "Y37", "DH3": "Y50", "AT5": "Y48", "CR2": "Y50", "ER4": "Y50", "CR7": "Y70", "E70": "Y72", "E95": "Y122", "717": "Y117", "739": "Y180", "7M9": "Y193"},
+		equipment.UltraLowCost: {"AT7": "Y70", "E75": "Y76", "320": "Y180", "73H": "Y189", "321": "Y230", "789": "Y290", "77W": "Y360",
+			"CNC": "Y9", "BE1": "Y19", "DHT": "Y19", "SF3": "Y34", "DH1": "Y37", "DH3": "Y50", "AT5": "Y48", "CR2": "Y50", "ER4": "Y50", "CR7": "Y70", "E70": "Y72", "E95": "Y124", "717": "Y117", "739": "Y215", "7M9": "Y220"},
 	}
-	totals := map[string]int{"F8C52W28Y216": 304, "C30W21Y234": 285, "C20Y170": 190, "C16Y156": 172, "C12Y138": 150, "C12Y64": 76, "C35Y340": 375}
+	totals := map[string]int{"C11Y59": 70, "C6Y60": 66, "C12Y88": 100, "C13Y93": 106, "C17Y161": 178, "C16Y177": 193, "F8C52W28Y216": 304, "C30W21Y234": 285, "C20Y170": 190, "C16Y156": 172, "C12Y138": 150, "C12Y64": 76, "C35Y340": 375}
 	for model, types := range want {
 		if got := len(Layouts(model)); got != len(types) {
 			t.Errorf("%s has %d layouts, want %d", model, got, len(types))

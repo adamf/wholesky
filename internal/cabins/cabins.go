@@ -231,6 +231,19 @@ type seats = map[string]int
 // low-cost carrier's narrow-bodies have 1 cabin. An ultra-low-cost
 // carrier has 1 cabin on each type. A layout with no source is the
 // world's own.
+//
+// The 15 types from CNC to 7M9 came with the schedule by the local clock
+// (internal/world). A type of 50 seats or fewer has 1 cabin at each kind
+// of carrier. The seats of the Embraer 170 and 195, the Boeing 717 and
+// the Boeing 737 MAX 9 are the figures of the type's article in
+// Wikipedia, read on 30 December 2026: 6 and 60, 12 and 88, 106 in 2
+// classes, and 16 and 177. The 717's 106 are divided as the Embraer
+// 195's. A network carrier's CRJ700 has the business share of its
+// Embraer 175, 12 in 76, and its 737-900 the seats of its 737-800 for
+// 180 seats in place of 174. The other counts are the seats of the
+// reference table, and the most seats that the article gives for an
+// ultra-low-cost carrier's 737-900, 737 MAX 9 and Embraer 195. Each of
+// those is the world's own.
 var layouts = map[equipment.Model]map[string]Layout{
 	equipment.Network: {
 		"AT7": {Type: "AT7", Seats: seats{Main: 70}},
@@ -240,6 +253,21 @@ var layouts = map[equipment.Model]map[string]Layout{
 		"321": {Type: "321", Seats: seats{Business: 20, Main: 170}, Source: "American Airlines, Airbus A321-200"},
 		"789": {Type: "789", Seats: seats{Business: 30, PremiumEconomy: 21, Main: 234}, Source: "American Airlines, Boeing 787-9"},
 		"77W": {Type: "77W", Seats: seats{First: 8, Business: 52, PremiumEconomy: 28, Main: 216}, Source: "American Airlines, Boeing 777-300ER"},
+		"CNC": {Type: "CNC", Seats: seats{Main: 9}},
+		"BE1": {Type: "BE1", Seats: seats{Main: 19}},
+		"DHT": {Type: "DHT", Seats: seats{Main: 19}},
+		"SF3": {Type: "SF3", Seats: seats{Main: 34}},
+		"DH1": {Type: "DH1", Seats: seats{Main: 37}},
+		"DH3": {Type: "DH3", Seats: seats{Main: 50}},
+		"AT5": {Type: "AT5", Seats: seats{Main: 48}},
+		"CR2": {Type: "CR2", Seats: seats{Main: 50}},
+		"ER4": {Type: "ER4", Seats: seats{Main: 50}},
+		"CR7": {Type: "CR7", Seats: seats{Business: 11, Main: 59}},
+		"E70": {Type: "E70", Seats: seats{Business: 6, Main: 60}, Source: "Embraer 170, 2 classes"},
+		"E95": {Type: "E95", Seats: seats{Business: 12, Main: 88}, Source: "Embraer 195, 2 classes"},
+		"717": {Type: "717", Seats: seats{Business: 13, Main: 93}, Source: "Boeing 717-200, 106 seats in 2 classes"},
+		"739": {Type: "739", Seats: seats{Business: 17, Main: 161}},
+		"7M9": {Type: "7M9", Seats: seats{Business: 16, Main: 177}, Source: "Boeing 737 MAX 9, 2 classes"},
 	},
 	equipment.LowCost: {
 		"AT7": {Type: "AT7", Seats: seats{Main: 70}},
@@ -249,6 +277,21 @@ var layouts = map[equipment.Model]map[string]Layout{
 		"321": {Type: "321", Seats: seats{Main: 220}},
 		"789": {Type: "789", Seats: seats{Business: 35, Main: 340}, Source: "Scoot, Boeing 787-9"},
 		"77W": {Type: "77W", Seats: seats{Business: 40, Main: 380}},
+		"CNC": {Type: "CNC", Seats: seats{Main: 9}},
+		"BE1": {Type: "BE1", Seats: seats{Main: 19}},
+		"DHT": {Type: "DHT", Seats: seats{Main: 19}},
+		"SF3": {Type: "SF3", Seats: seats{Main: 34}},
+		"DH1": {Type: "DH1", Seats: seats{Main: 37}},
+		"DH3": {Type: "DH3", Seats: seats{Main: 50}},
+		"AT5": {Type: "AT5", Seats: seats{Main: 48}},
+		"CR2": {Type: "CR2", Seats: seats{Main: 50}},
+		"ER4": {Type: "ER4", Seats: seats{Main: 50}},
+		"CR7": {Type: "CR7", Seats: seats{Main: 70}},
+		"E70": {Type: "E70", Seats: seats{Main: 72}},
+		"E95": {Type: "E95", Seats: seats{Main: 122}},
+		"717": {Type: "717", Seats: seats{Main: 117}, Source: "Boeing 717-200, 1 class"},
+		"739": {Type: "739", Seats: seats{Main: 180}},
+		"7M9": {Type: "7M9", Seats: seats{Main: 193}},
 	},
 	equipment.UltraLowCost: {
 		"AT7": {Type: "AT7", Seats: seats{Main: 70}},
@@ -258,6 +301,21 @@ var layouts = map[equipment.Model]map[string]Layout{
 		"321": {Type: "321", Seats: seats{Main: 230}, Source: "Frontier Airlines, Airbus A321-200"},
 		"789": {Type: "789", Seats: seats{Main: 290}},
 		"77W": {Type: "77W", Seats: seats{Main: 360}},
+		"CNC": {Type: "CNC", Seats: seats{Main: 9}},
+		"BE1": {Type: "BE1", Seats: seats{Main: 19}},
+		"DHT": {Type: "DHT", Seats: seats{Main: 19}},
+		"SF3": {Type: "SF3", Seats: seats{Main: 34}},
+		"DH1": {Type: "DH1", Seats: seats{Main: 37}},
+		"DH3": {Type: "DH3", Seats: seats{Main: 50}},
+		"AT5": {Type: "AT5", Seats: seats{Main: 48}},
+		"CR2": {Type: "CR2", Seats: seats{Main: 50}},
+		"ER4": {Type: "ER4", Seats: seats{Main: 50}},
+		"CR7": {Type: "CR7", Seats: seats{Main: 70}},
+		"E70": {Type: "E70", Seats: seats{Main: 72}},
+		"E95": {Type: "E95", Seats: seats{Main: 124}},
+		"717": {Type: "717", Seats: seats{Main: 117}, Source: "Boeing 717-200, 1 class"},
+		"739": {Type: "739", Seats: seats{Main: 215}},
+		"7M9": {Type: "7M9", Seats: seats{Main: 220}},
 	},
 }
 

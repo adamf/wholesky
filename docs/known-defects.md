@@ -1385,7 +1385,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **The compiler's day is 0600 to 2200 UTC at each airport.** A
   departure at Los Angeles is drawn from 2200 to 1400 of its own clock.
   With the night rules, Santa Ana is open to a take-off for 6 of those
-  16 hours and Sydney for 7.
+  16 hours and Sydney for 7. The schedule by the local clock does not
+  have the fault, and the simulator does not fly it yet
+  ([the schedule by the local clock](#open-the-schedule-by-the-local-clock)).
 - **The desk gives a spare only to a flight whose aircraft goes
   technical.** It takes no spare for an aircraft that is out of place,
   or for one that is over the limit of its routine check. A swap in the
@@ -1659,6 +1661,101 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the simulator chains, and a chain can have flights for 2 carriers.
   Those flights stay with the regional carrier. The schedule file that
   the world writes does not say who flies a regional flight.
+
+## Open: the schedule by the local clock
+
+Found on 30 December 2026. The owner reported 4 faults of the schedule:
+it runs only on UTC, it has no connecting banks at the hubs, it picks an
+aircraft by the distance, and its route map is of 2014. The compiler has
+a schedule without them, `worldc -clock local`
+([noc.md](noc.md#the-schedule-by-the-local-clock)). None of the 4 is in
+the fixed list, because the world still flies the schedule of before.
+
+- **The simulator does not fly the schedule by the local clock.** The
+  simulator closes each carrier's day at 0000 UTC. The new schedule has
+  a day for each carrier that begins at the carrier's `day_start`, and a
+  departure after the UTC midnight has a minute over 1,440. The option
+  is `utc` by default, and the default compiles the manifest of before,
+  byte for byte. No day of the new schedule was flown: its figures are
+  of the compiled manifest.
+- **The departure control has 7 of the 45 types.** The schedule by the
+  local clock has 45 aircraft types. The fleet of the departure control
+  (`internal/host/ground.go`) has 7. A flight of another type has 1
+  main cabin of the flight's seats there, the load sheet of the default
+  type and a crew of 2 and 4: a network carrier's Boeing 737-900 sells
+  no business cabin. The cabin layouts (`internal/cabins`) and the
+  reference table have the 15 types that came with the schedule.
+- **The schedule has 1 season.** A minute of the manifest is right by
+  the clocks of 15 January 2027. In the northern summer a flight from an
+  airport with summer time leaves 1 hour later by its local clock, and a
+  bank of a hub in Europe is then 1 hour from a bank of a hub in the
+  United States that it met in the winter. The schedule has no summer
+  routes and no winter routes: a pair of the T-100 table that is flown
+  for 3 months is in the schedule each day when its year has 5/14 of a
+  flight a day, and is not in it when its year has less.
+- **Outside the United States the routes are of 2014.** The T-100 table
+  has each flight that touches the United States. A pair between 2
+  other airports keeps the route of the 2014 file, less the carriers
+  that the status table takes out. A carrier that began after 2014
+  outside the United States is in the world only with its flights to
+  the United States: VivaAerobus has 50 flights a day.
+- **Outside the United States the flights a day are a rule.** A route
+  of the 2014 file has 1 to 4 rotations a day by the count of the
+  carrier's routes at its 2 airports. Lufthansa has 212 arrivals a day
+  at Frankfurt in the schedule, and 3,937 pairs to connect for 100
+  arrivals where American has 10,064 at Dallas/Fort Worth.
+- **The status table does not settle 104 carriers.** They are rows 301
+  to 518 of the world's carriers by size, with 3.2 in 100 of the
+  flights, and they stay in the world. 93 of the 290 flying rows rest
+  only on a list that is out of date. The name of a carrier in the
+  manifest is the name of the 2014 file, which for some codes is an
+  older holder of the code: G3 is Gol and has the name City Connexion
+  Airlines. A code that another airline took after 2014 is 1 carrier
+  when the table does not say that the older holder ceased: E9 has the
+  2014 routes of Compagnie Africaine d'Aviation and the flights to the
+  United States of Evelop Airlines, under the name of the second.
+- **Jazz and Air Canada rouge sell their own flights.** The on-time
+  record has the selling carrier of a flight inside the United States
+  only. A carrier that it does not have as an operator is a carrier of
+  the world: Jazz has 158 flights a day and Air Canada rouge 48, and in
+  the industry Air Canada sells them.
+- **The first hour of the day has too many departures.** Each aircraft
+  of a base leaves from 0600 to 0800, and each aircraft that stood the
+  night at a hub leaves in the wave of the dawn at 0600. Denver has 137
+  departures from 0600 to 0700 in the schedule, and 29 in the on-time
+  record of 26 November 2025, which has first departures from 0500 to
+  0900.
+- **A network carrier's aircraft fly 8.0 hours a day.** The carriers of
+  the United States flew 10.7 in 2019. An aircraft waits at the other
+  airport for a bank, and a hub with 4 banks has them 275 minutes
+  apart.
+- **28 in 100 of the lines end the day where they do not begin it.**
+  8,368 of 30,264 lines. The count of aircraft at each airport holds
+  from 1 day to the next, and the simulator has a line begin where its
+  first leg leaves. The schedule of the UTC clock has 13,627 of 31,552.
+- **A rotation that stands the night away flies each day.** The compiler
+  takes 1 rotation of a pair off the quiet days when the record has a
+  part of a flight a day. The rule of the days is for a rotation whose
+  flight back leaves in the day of its flight out. A long rotation with
+  5 flights a week in the record flies 7.
+- **The seats are those of the layout.** American's Boeing 737-800 has
+  172 seats in the world, as its layout has, and each carrier's type
+  has the layout of its kind of carrier. JetBlue has 176.0 seats for a
+  departure in the world and 159.5 in the T-100 table, because a
+  low-cost carrier's A320 has 180 seats in the world and JetBlue's has
+  fewer.
+- **327 departures a day of the table are not in the world.** 317 are at
+  airports that the airport file of 2014 does not have, most of them in
+  Alaska. The table's own codes of 3 characters are of 11 small
+  carriers with no designator: 115 departures a day.
+- **An SSIM file of the schedule has each flight on the date of its
+  operating day.** `worldc -ssim` writes UTC times, and a flight with a
+  minute over 1,440 leaves on the next UTC date.
+- **The aircraft of the schedule of the UTC clock are free at minute
+  0.** `assignTails` gives an aircraft its first leg of the day also
+  when its last leg of the day before is in the air: 1,308 of 31,552
+  lines. The schedule by the local clock has the check. The default
+  schedule must stay as it is until the simulator flies the other.
 
 ## Open: cancellations and recovery
 

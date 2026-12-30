@@ -6,6 +6,7 @@
 //	worldc -countries "United Kingdom,France,Germany" -o europe.json
 //	worldc -scale 0.05 -o small-sky.json
 //	worldc -o whole-sky.json
+//	worldc -clock local -o local-sky.json
 //	worldc -bts data/bts/2025-11-26.csv -date 2025-11-26 -o thanksgiving.json
 //	worldc -in world.json -grow state.json -o next-season.json
 package main
@@ -37,6 +38,7 @@ func main() {
 		ssimOut   = flag.String("ssim", "", "also write the schedule as an SSIM chapter 7 file, one carrier after another")
 		in        = flag.String("in", "", "start from this manifest and do not compile one: with -grow, the world file of a world on several machines")
 		grow      = flag.String("grow", "", "a world's state file: add the services its carriers have ordered that have come due")
+		clock     = flag.String("clock", world.ClockUTC, "the clock of the schedule: utc is each departure from 06:00 to 22:00 UTC; local is the schedule by the local clock of each airport, with banks at the hubs, which the simulator does not fly yet")
 	)
 	flag.Parse()
 
@@ -59,7 +61,7 @@ func main() {
 	} else {
 		m, err = world.Compile(world.CompileOptions{
 			DataDir: *dataDir, Seed: *seed, Scale: *scale,
-			Countries: cs, MaxCarriers: *carriers,
+			Countries: cs, MaxCarriers: *carriers, Clock: *clock,
 		})
 	}
 	if err != nil {
