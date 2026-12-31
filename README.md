@@ -240,7 +240,9 @@ airline industry:
   regions of the demo did with `-max-records 4000`. With `-tenant-dsn`
   the books are in Postgres, one node per carrier. The simulator purges
   the books when the simulated
-  day ends. Every tenant is a reservation system *and* a departure control
+  day ends: each carrier's book gives up each record then, in memory and
+  in a database (jetway v0.1.136, `PruneRecords`). Every tenant is a
+  reservation system *and* a departure control
   system. The two communicate over the network, as separate systems do in
   the airline industry. The messages in are PNL, ADL, BSM and BPM, and the
   messages out are PFS, PTM, PSM, ETL, LDM and CPM.
@@ -600,7 +602,22 @@ then at `http://127.0.0.1:8090/`, which is the default of `-console`.
 flights from the vendored OpenFlights snapshot. The same seed gives the
 same world. The compiler plans no flight into the hours of an airport's
 night rule. It gives each flight its days of the week, and it keeps
-spares and the aircraft of a heavy check out of the lines. `skyd` boots
+spares and the aircraft of a heavy check out of the lines.
+
+`worldc -clock local` compiles the schedule by the local clock of each
+airport. A day has departures from 05:00, and a hub of a network
+carrier has banks of arrivals and departures. The carriers and the
+aircraft types are those of today, and the flights inside the United
+States follow the T-100 record of the Bureau of Transportation
+Statistics. Each carrier of such a world has an operating day that
+begins in the night of its hub, and its books, its scorecard, its crews
+and its aircraft turn their day at that minute and not at 00:00 UTC.
+This schedule is not the default yet. With no `-clock`, each departure
+is from 06:00 to 22:00 UTC, as before.
+[docs/known-defects.md](docs/known-defects.md#open-the-day-and-its-clock)
+has what is open.
+
+`skyd` boots
 the world: the switch, the tenants and the
 distribution systems, over TCP on loopback. It then pushes bookings
 through the fabric and runs the flight day at `-warp`, with an MVT for
@@ -1111,6 +1128,10 @@ links the list of it.
   cancelled, 384 as a mean. It ends with 64 to 93 aircraft out of place
   ([docs/noc.md](docs/noc.md#the-baseline-of-14-days)).
   This desk mends 1 line at a time, with the aircraft of its station.
+  Each hour 1 pass works the carriers in order, beside the day's loop.
+  On the whole sky the pass of the first hour takes 2.5 seconds. Before
+  30 December 2026 it took 38 seconds, and no flight left in them
+  ([docs/noc.md](docs/noc.md#the-checks)).
   [docs/noc.md](docs/noc.md#a-new-day) has the rules of a new day, and
   [the same document](docs/noc.md#recovery-by-hand) has the levers
   `swap`, `ferry` and `position`.
@@ -1138,6 +1159,14 @@ links the list of it.
   solver's day has no reserve and no crew desk, the desk moves no crew,
   and the policy is not in the state file
   ([docs/noc.md](docs/noc.md#what-the-desk-that-solves-the-day-does-not-do)).
+  The solver has each passenger of the carrier's book. The desk reads
+  the day in 1 read (jetway v0.1.137, `store.DayReader`), the plan has
+  the counts of the book as `book`, `not_in_day`, `passengers` and
+  `kept`, and the desk carries out no plan whose book is not whole.
+  Before 30 December 2026 a slow store left passengers of a large
+  carrier out with no word
+  ([docs/noc.md](docs/noc.md#what-the-solver-has)). In a live world of
+  that day the plan of United had 200,849 of its 200,849 records.
   A live check on 27 December 2026 had a world of 12 carriers of Europe.
   A plan came back in 3 to 5 seconds for a carrier of 175 to 340
   flights. The seat had set `cancels=0`. One plan cancelled 5 flights
@@ -1554,9 +1583,20 @@ links the list of it.
   strangers. In December 2026 the threat model gained the seats by role,
   the audit's chain and the export's token. That work found 1 fault of
   high severity, which is fixed. It was a cross-site scripting (XSS)
-  fault through an apostrophe in the name of a model.
-  [docs/security.md](docs/security.md#decisions-still-open) lists the 8
-  decisions that are still open.
+  fault through an apostrophe in the name of a model. On 30 December
+  2026 the owner reported XSS that lets a script take a token. Each page
+  of both codebases was read for each place where data can become markup
+  or script. That read found 1 critical fault, 2 of high severity and 2
+  groups of medium severity, and each is fixed
+  ([docs/security.md](docs/security.md#findings-and-fixes-of-30-december-2026)).
+  An answer of a joined world goes out under this world's own headers.
+  Each page puts a value of the data into its markup as text, and has a
+  content security policy with a nonce. A test reads the script of each
+  page for HTML that is built from a value with no escape (jetway
+  v0.1.138, `pkg/pageguard`). A browser still keeps a seat's token in
+  its storage, and that is 1 of the 9 decisions that
+  [docs/security.md](docs/security.md#decisions-still-open) lists as
+  open.
 - **Recordings.** A flight recorder plays back every seat's run with the
   simulation clock on every line. Claude ran Jet2 for a recorded day, as
   described above.
