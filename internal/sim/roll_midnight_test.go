@@ -91,6 +91,19 @@ func flyMidday(t *testing.T, start int, zone string) (steps []string, onBoard []
 		}
 		out = append(out, line)
 	}
+	// The report of a landing goes to the carrier as a message, and the
+	// departure control lets the record of the flight go when the report
+	// has come. On a machine with much other work the report of the last
+	// landing came after the last step, and the count below was read
+	// before it.
+	within(t, "the departure control did not let the record of each flight go", func() bool {
+		for _, f := range s.flying("DD") {
+			if s.Tenants["DD"].Boarded(f, s.dateOf("DD")) != 0 {
+				return false
+			}
+		}
+		return true
+	})
 	// What the departure control still has on board of each flight at
 	// the end.
 	for _, f := range s.flying("DD") {

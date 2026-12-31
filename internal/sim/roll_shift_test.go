@@ -130,7 +130,10 @@ const shiftTurn = 10
 // and the passengers' figures of such a day are open.
 func flyShiftedWorld(t *testing.T, start int, zone string, wire time.Time, first string) (lines []string, across map[int64]bool) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	// A process with little of the machine needs more than 10 minutes for
+	// 1 world: at a load of 90, with the race detector, 1 processor and
+	// background priority, the fill of the third world ended on the limit.
+	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	logged := &errorLines{}
 	s, err := Boot(ctx, shiftedWorld(start, zone, first), Options{GDSCount: 1, Fill: 0.8, Warp: 600, Day: wire, Log: slog.New(logged)})

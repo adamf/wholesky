@@ -699,6 +699,9 @@ func (t *Tenant) isCancelled(f world.Flight, day time.Time) bool {
 // the airport, which is this tenant at a different address.
 func (t *Tenant) NameList(ctx context.Context, m *pnl.Message, origin typeb.Address) error {
 	_, err := t.DCS.ApplyNameList(ctx, m)
+	// The airport has taken the message, also when it refused it: the
+	// steps of the flight wait for it no more (AwaitList).
+	t.listCame(listKey(m.Flight, m.Date, m.Board))
 	return err
 }
 
@@ -1435,6 +1438,7 @@ func (t *Tenant) CheckIn(ctx context.Context, f world.Flight, day time.Time, min
 	if t.isCancelled(f, day) {
 		return nil
 	}
+	t.AwaitList(ctx, f, day)
 	key := flightKey(f, day)
 	fl, err := t.DCS.Flight(key)
 	if err != nil {
@@ -1569,6 +1573,7 @@ func (t *Tenant) CloseCheckIn(ctx context.Context, f world.Flight, day time.Time
 	if t.isCancelled(f, day) {
 		return nil
 	}
+	t.AwaitList(ctx, f, day)
 	key := flightKey(f, day)
 	fl, cleared, err := t.DCS.CloseCheckIn(ctx, key)
 	if err != nil {
@@ -1638,6 +1643,7 @@ func (t *Tenant) Board(ctx context.Context, f world.Flight, day time.Time, minut
 	if t.isCancelled(f, day) {
 		return nil
 	}
+	t.AwaitList(ctx, f, day)
 	key := flightKey(f, day)
 	fl, err := t.DCS.Flight(key)
 	if err != nil {
@@ -1764,6 +1770,7 @@ func (t *Tenant) Close(ctx context.Context, f world.Flight, day time.Time) error
 	if t.isCancelled(f, day) {
 		return nil
 	}
+	t.AwaitList(ctx, f, day)
 	key := flightKey(f, day)
 	// The door closes when the hold's report is home (wire.go). A
 	// departure with no bag announced has no report to wait for.

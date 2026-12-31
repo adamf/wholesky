@@ -468,26 +468,8 @@ func (s *Sim) earlySteps(ctx context.Context, t *host.Tenant, f world.Flight, da
 		if err := g.do(ctx, s, t, f, date); err != nil && !errors.Is(err, dcs.ErrFlightNotFound) {
 			s.log.Debug(g.what+" failed", "flight", f.Carrier+f.Number, "err", err)
 		}
-		if g.what != "pnl" {
-			continue
-		}
-		// The name list goes as messages. The counter opens when the
-		// airport has each name, and not before.
-		until := time.Now().Add(earlyListWait)
-		for !t.ListArrived(f, date) && ctx.Err() == nil {
-			if time.Now().After(until) {
-				s.log.Warn("the name list of a flight of the first hours of a day is not whole at the airport", "flight", f.Carrier+f.Number, "waited", earlyListWait)
-				break
-			}
-			time.Sleep(2 * time.Millisecond)
-		}
 	}
 }
-
-// earlyListWait is how long the first steps of a flight wait, by the wall
-// clock, for the name list to come to the airport when the day begins.
-// The clock of the world is held for that time.
-var earlyListWait = 30 * time.Second
 
 // clearOf takes out of a map of the day each key that is of 1 of some
 // carriers: a key begins with the carrier's code, and a flight number or

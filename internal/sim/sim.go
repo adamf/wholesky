@@ -1200,6 +1200,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			SwitchAddr:            switchAddr,
 			LinkToken:             linkToken(linkSecretOf(opts), c.Designator),
 			DayPos:                func() float64 { return s.posOf(c.Designator, time.Now()) },
+			ClockRuns:             func() bool { return s.clock == nil || s.clock.Warp() > 0 },
 			Taxi:                  s.taxi,
 			Tariff:                s.tariff,
 			Miles:                 s.tariff.Miles,

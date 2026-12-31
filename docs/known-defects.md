@@ -2001,8 +2001,20 @@ the fixed list, because the world still flies the schedule of before.
   UTC (the entry "A carrier lost the bookings of its flights after 0000
   UTC"), and those are most of their flights that are in the air when
   their day begins: a flight of United in the air had 18 passengers on
-  board, and a flight of British Airways had 124. The count is to be
-  made again in a run with the correction. A sale that a carrier
+  board, and a flight of British Airways had 124. The count was made
+  again on the same day with the correction, in a world of the same 6
+  carriers that flew 1.08 days with 2 processors. 303 flights were in
+  the air at the 6 day starts, with 40,021 passengers and 15,959 bags
+  on board: a flight of United had 138 passengers. 19,660 bookings with
+  36,391 seats went with the days that ended, and 102 of those seats
+  had a later flight in the booking, 101 of them of United. No bag was
+  short at a day start. 355 flights landed after their carrier's day
+  had turned, each at its own time: 30 had the next day's flight of
+  their number cancelled in the plan of the new day, and none had a
+  diversion there. 7 flights were late on the ground with their doors
+  open, with 1,050 passengers. That world began 298 minutes before the
+  day start of Qantas, so 20 of its 21 flights in the air had left
+  before the world began and had no record. A sale that a carrier
   confirms in the seconds in which its book is purged is lost, and a
   cancellation of such a sale has no record at the carrier: 1 such
   message went to the dead letter queue in 1 live run of 6 carriers.
@@ -2115,7 +2127,75 @@ the fixed list, because the world still flies the schedule of before.
   minutes of the wall clock. From 31 December 2026 the pass of a world
   by the local clock reads each segment by the operating day of the
   carrier that flies it (`keepByDay` in `internal/sim/retention.go`). A
-  world by the UTC clock has the pass of before.
+  world by the UTC clock has the pass of before. A live world of the
+  same 6 carriers with the correction flew 1.08 days: the pass ran 3
+  times, and none of its 6,195 flights closed with no name.
+- **A step of a flight did not wait for the name list.** A wave of the
+  counter takes the parties that are in the record of the flight at that
+  moment. The list and its amendments come to the record as messages,
+  and no step waited for them but the first steps of a flight at a day
+  start, with a limit of 30 seconds of the wall clock. A party whose
+  name came after the last wave was not accepted, and the door then had
+  each name and nobody on board: the day did not count the flight. A
+  process that has too little of the machine showed it. With the race
+  detector, 1 processor and background priority the test of a shifted
+  carrier failed 3 of 9 runs on 31 December 2026: 2 flights of the
+  first hours of a day closed with 103 and 43 names, as many as were
+  sold, and 0 on board. No line of a wave shows those 2 flights: 10
+  more runs, with 1 line at each wave of the counter and at the gate,
+  did not have such a flight. The test of a flight across 0000 UTC failed 1
+  time at a load of 58: 105 passengers were on board where the same
+  flight in the other world had 115, and the count of the door was not
+  of the whole list. From 31 December 2026 each step that reads the
+  list waits until the airport has taken each message of the list and
+  of its amendments that the carrier sent (`AwaitList` and
+  `ListArrived` in `internal/host/host.go`): each wave of the counter,
+  the close of the counter, the gate and the door. The carrier counts
+  the messages that go and the airport those that it takes. The record
+  of the flight does not answer the question: an amendment that deletes
+  a party and an amendment that adds it again can be on their way while
+  the record has the party as before, and a wave then met a name that
+  the first of the 2 had deleted. The limit is 30 seconds of the time
+  in which the world's clock runs. When the list does not come, 1 line
+  with the flight says so, the step runs with the record as it is, and
+  the later steps of that flight wait no more. The count is by the
+  number of the flight, the date of the wire and the boarding point. A
+  message of the day before that comes after a new list went is counted
+  for the new list. A live world did not show the defect on 31
+  December 2026. 2 worlds of 6 carriers flew 1.07 days at the same
+  time, each with 2 processors at a pace of 480, 1 without the wait
+  and 1 with it: none of the 6,021 and none of the 6,195 flights closed
+  with nobody on board or with a list that was not whole, in each hour
+  of a carrier's day, and no list was late for the limit.
+- **A bag message that was late in a test cost the flight its bags.**
+  The report of the hold waits for the bag messages of check-in, and
+  the door waits for the report. The limit was 3 seconds of the wall
+  clock. A test stops the clock at each step, so those 3 seconds were
+  of the machine and not of the day. With the race detector, 1
+  processor and background priority 5 of 10 runs of the test of a
+  shifted carrier failed on 31 December 2026, and each of the 5 on the
+  bags only: 1 world of the 3 had a cost line for bags and a count of
+  bags that were not with their flight, and no door was without its
+  list. The limit of a desk that waits for a message of its own now
+  counts the time in which the world's clock runs (`waitFor` in
+  `internal/host/wire.go`). While the clock stands a desk waits for 1
+  minute at most. A world that runs has the limits of before. A live
+  world holds its clock too, when a carrier's day begins and when the
+  messages are late. Of the 2 live worlds of the entry before this one,
+  the world without the change had 901 bags that were not with their
+  flight at 6,638 landings, and 43 of them were of the flights of
+  United that were in the air at its day start. The world with the
+  change had 154 at 6,756 landings and none at that day start. The 2
+  worlds are 1 run each: the cause of the difference is not proven.
+- **Open: the steps of 1 flight that wait for a list have no order
+  when the list comes.** The loop starts the steps of a turn for each
+  flight, and it does not wait for the steps of the turn before. While
+  a list is late for more than 1 turn, the steps of 2 turns wait. When
+  the list comes they run in the order in which the machine takes them:
+  the close of the counter can come before the last wave. Before 31
+  December 2026 such a flight had nobody on board, so the day is not
+  worse for it. The cure is that a step of a flight starts when the
+  step before it of that flight is done.
 - **Open: the passengers' day of a shifted carrier.** The test of a
   carrier whose day is moved by 9 and by 19 hours has each figure the
   same on 24 January, 15 July and 1 October, but for 3 figures of the

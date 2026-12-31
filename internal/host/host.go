@@ -125,6 +125,7 @@ type Tenant struct {
 	seatPrice    func(carrier, flightNum, wireDate, board, compartment string) (float64, bool)
 	rushDecision func(ctx context.Context, f world.Flight, day time.Time, bags int) bool
 	dayPos       func() float64
+	clockRuns    func() bool
 	taxi         func(f world.Flight) (out, in int)
 	tariff       fare.Tariff
 	learned      func(carrier, flightNum, board, off, compartment string) []inventory.ClassDemand
@@ -177,6 +178,12 @@ type Tenant struct {
 	// so the ADL can carry the diff rather than the world.
 	pnlMu   sync.Mutex
 	pnlSent map[string]map[string]nameItem
+	// listOut and listIn count, for a flight, the messages of its name
+	// list and of the amendments that the carrier sent, and those that the
+	// airport has taken. listLost has the flights whose list did not come
+	// in the time of AwaitList. Each is under pnlMu.
+	listOut, listIn map[string]int
+	listLost        map[string]bool
 	// off is the parties that the carrier has taken off a flight whose
 	// name list has gone, by the flight's key at the airport and the
 	// party's key on the list. offMu puts the 2 things that can meet at
@@ -347,6 +354,10 @@ type Options struct {
 	// the revenue management forecaster to read the booking curve by; nil
 	// forecasts as if the day had not begun.
 	DayPos func() float64
+	// ClockRuns reports whether the world's clock runs. A desk that waits
+	// for a message of its own carrier counts its limit in the time in
+	// which the clock runs (wire.go). Unset, the clock runs always.
+	ClockRuns func() bool
 	// Taxi is a flight's taxi times on the day, in minutes: from the gate
 	// to the take-off, and from the landing to the gate. Unset, a flight
 	// taxies 12 minutes out and 8 in.
@@ -724,6 +735,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	t.openAHL = map[string]*baggage.TracingFile{}
 	t.traced = map[dcs.Key]string{}
 	t.dayPos, t.tariff, t.capacity, t.bookingDate = opts.DayPos, opts.Tariff, capacity, opts.BookingDate
+	t.clockRuns = opts.ClockRuns
 	t.begins = c.DayStart
 	t.couponMode = opts.Coupons
 	t.taxi = opts.Taxi
@@ -1955,8 +1967,19 @@ func (t *Tenant) SendPNL(ctx context.Context, f world.Flight, day time.Time) err
 	if err != nil {
 		return err
 	}
-	for _, part := range parts {
+	// A new list begins the count of the flight's messages again. The
+	// parts are counted before the first goes: a step that reads the list
+	// between 2 parts waits for the second.
+	k := listKey(f.Carrier+f.Number, wireDate, f.From)
+	t.pnlMu.Lock()
+	delete(t.listOut, k)
+	delete(t.listIn, k)
+	delete(t.listLost, k)
+	t.pnlMu.Unlock()
+	t.listWent(k, len(parts))
+	for i, part := range parts {
 		if err := t.sendTypeBTo(ctx, t.airportAddresses(f), part, "PNL"); err != nil {
+			t.listWent(k, i-len(parts))
 			return err
 		}
 	}
@@ -1966,25 +1989,102 @@ func (t *Tenant) SendPNL(ctx context.Context, f world.Flight, day time.Time) err
 	return nil
 }
 
-// ListArrived reports whether the airport has each name of the name list
-// that went for a flight. The list goes as messages, in parts, and the
-// counter that opens before the last part has come accepts the passengers
-// of the first parts only. A flight with no list sent has nothing to wait
-// for.
-func (t *Tenant) ListArrived(f world.Flight, day time.Time) bool {
-	key := flightKey(f, day)
+// ListWait is how long a step of a flight waits for the flight's name list
+// and its amendments to be at the airport, in the time in which the
+// world's clock runs (waitFor). A test shortens it.
+var ListWait = 30 * time.Second
+
+// listKey is the key of the messages of a flight's name list: the
+// flight, the date of the wire and the boarding point.
+func listKey(flight, date, board string) string {
+	return normaliseFlight(flight) + "/" + date + "/" + board
+}
+
+// listWent counts messages of a flight's name list that the carrier
+// sends, and listCame 1 that the airport has taken.
+func (t *Tenant) listWent(k string, n int) {
 	t.pnlMu.Lock()
-	items := t.pnlSent[f.Carrier+f.Number+"/"+key.Date]
-	t.pnlMu.Unlock()
-	names := 0
-	for _, it := range items {
-		names += it.name.Party
+	defer t.pnlMu.Unlock()
+	if t.listOut == nil {
+		t.listOut = map[string]int{}
 	}
-	if names == 0 {
+	t.listOut[k] += n
+}
+
+func (t *Tenant) listCame(k string) {
+	t.pnlMu.Lock()
+	defer t.pnlMu.Unlock()
+	if t.listIn == nil {
+		t.listIn = map[string]int{}
+	}
+	t.listIn[k]++
+}
+
+// ListArrived reports whether the airport has the name list of a flight
+// and each amendment of it that the carrier sent: it has taken as many
+// messages of the list as went. The list and its amendments go as
+// messages, in parts. A flight with no list sent has nothing to wait for.
+//
+// The record of the flight does not answer this. An amendment that
+// deletes a party and an amendment that adds it again can be on their
+// way while the record has the party as before.
+func (t *Tenant) ListArrived(f world.Flight, day time.Time) bool {
+	k := listKey(f.Carrier+f.Number, flightKey(f, day).Date, f.From)
+	t.pnlMu.Lock()
+	defer t.pnlMu.Unlock()
+	return t.listIn[k] >= t.listOut[k]
+}
+
+// ListOnItsWay says that 1 message of a flight's name list went, and
+// gives the call that says that the airport has taken it. It is for the
+// test of the steps that wait for the list: a test cannot hold a message
+// on its way.
+func (t *Tenant) ListOnItsWay(f world.Flight, day time.Time) (came func()) {
+	k := listKey(f.Carrier+f.Number, flightKey(f, day).Date, f.From)
+	t.listWent(k, 1)
+	return func() { t.listCame(k) }
+}
+
+// AwaitList waits until the airport has the name list of a flight and
+// each amendment that the carrier sent before now, for ListWait at most,
+// and reports whether it has. Each step of a flight that reads the list
+// begins with it: a wave of the counter, the close of the counter, the
+// gate and the door.
+//
+// A wave of the counter takes the parties that are in the record of the
+// flight at that moment. The list comes to the record as messages, and
+// until 31 December 2026 a wave did not wait for them. A party whose
+// name came after the last wave was not accepted, and the door then had
+// a whole list and nobody on board.
+//
+// When the list does not come, 1 line says so, the step runs with the
+// record as it is, and the later steps of that flight wait no more: a
+// world does not stop for a message that is lost.
+func (t *Tenant) AwaitList(ctx context.Context, f world.Flight, day time.Time) bool {
+	k := listKey(f.Carrier+f.Number, flightKey(f, day).Date, f.From)
+	t.pnlMu.Lock()
+	lost := t.listLost[k]
+	t.pnlMu.Unlock()
+	if lost {
+		return false
+	}
+	if t.waitFor(ctx, ListWait, func() bool { return t.ListArrived(f, day) }) {
 		return true
 	}
-	fl, err := t.DCS.Flight(key)
-	return err == nil && len(fl.Passengers) >= names
+	if ctx.Err() != nil {
+		return false
+	}
+	t.pnlMu.Lock()
+	first := !t.listLost[k]
+	if t.listLost == nil {
+		t.listLost = map[string]bool{}
+	}
+	t.listLost[k] = true
+	t.pnlMu.Unlock()
+	if first && t.log != nil {
+		t.log.Warn("the name list of a flight is not whole at the airport: the steps of the flight go on without it", "flight", f.Carrier+f.Number, "from", f.From)
+	}
+	return false
 }
 
 // ListSent reports whether a name list went for a flight and is still
@@ -2011,6 +2111,7 @@ func (t *Tenant) ListSent(f world.Flight, day time.Time) bool {
 func (t *Tenant) ForgetNameLists() {
 	t.pnlMu.Lock()
 	t.pnlSent = map[string]map[string]nameItem{}
+	t.listOut, t.listIn, t.listLost = nil, nil, nil
 	t.pnlMu.Unlock()
 }
 
@@ -2145,8 +2246,11 @@ func (t *Tenant) SendADL(ctx context.Context, f world.Flight, day time.Time) err
 	if err != nil {
 		return err
 	}
-	for _, part := range parts {
+	k := listKey(f.Carrier+f.Number, wireDate, f.From)
+	t.listWent(k, len(parts))
+	for i, part := range parts {
 		if err := t.sendTypeBTo(ctx, t.airportAddresses(f), part, "ADL"); err != nil {
+			t.listWent(k, i-len(parts))
 			return err
 		}
 	}

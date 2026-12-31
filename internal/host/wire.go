@@ -164,20 +164,52 @@ func bagTags(m *baggage.Message) int {
 // at most. It reports whether they did.
 func (t *Tenant) awaitWire(ctx context.Context, key dcs.Key, done func(w wire) bool) bool {
 	k := wireKey(key.Flight, key.Date, key.Board)
-	until := time.Now().Add(wireWait)
-	for {
+	return t.waitFor(ctx, wireWait, func() bool {
 		t.groundMu.Lock()
 		var w wire
 		if p := t.wires[k]; p != nil {
 			w = *p
 		}
 		t.groundMu.Unlock()
-		if done(w) {
+		return done(w)
+	})
+}
+
+// stoodWait is how long a desk waits for a message of its own carrier
+// while the world's clock stands, by the wall clock. A test shortens it.
+var stoodWait = time.Minute
+
+// waitFor waits until done reports true, and reports whether it did. It
+// gives up when the world's clock has run for limit while it waited.
+//
+// The time in which the clock stands is not counted. A world that is
+// held or stopped loses no minute of its day while a message is on its
+// way, so a message that is late then costs its flight nothing. Until 31
+// December 2026 the limit was of the wall clock alone. A test stops the
+// clock at each step, and on a machine with much other work a bag
+// message took longer than the 3 seconds of wireWait: the hold's report
+// went without the bag, and the day had a cost line for bags that the
+// same day on a quiet machine did not have.
+//
+// A wait while the clock stands ends after stoodWait: a message that is
+// lost must not stop a world for good.
+func (t *Tenant) waitFor(ctx context.Context, limit time.Duration, done func() bool) bool {
+	var ran, stood time.Duration
+	last := time.Now()
+	for {
+		if done() {
 			return true
 		}
-		if ctx.Err() != nil || time.Now().After(until) {
+		if ctx.Err() != nil || ran > limit || stood > stoodWait {
 			return false
 		}
 		time.Sleep(2 * time.Millisecond)
+		now := time.Now()
+		if t.clockRuns == nil || t.clockRuns() {
+			ran += now.Sub(last)
+		} else {
+			stood += now.Sub(last)
+		}
+		last = now
 	}
 }
