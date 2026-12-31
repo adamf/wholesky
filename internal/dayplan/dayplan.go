@@ -20,6 +20,7 @@ import (
 	"fmt"
 	"math"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -315,6 +316,10 @@ type Summary struct {
 // Plan is the day.
 type Plan struct {
 	Day time.Time
+	// od is the operating day of each carrier on Day (opday.go). odNow
+	// has it for a reader that holds no lock of the plan (Days).
+	od    *Days
+	odNow atomic.Pointer[Days]
 	// Calendar is the date whose day of the week says which flights of
 	// the schedule fly: a flight flies on its days (world.Flight.Days).
 	// With no Calendar each flight flies. The plan draws its weather and
@@ -544,14 +549,16 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports, taxi: opts.Taxi,
 		climate: opts.Climate, iceHold: copySet(opts.DeIceHold)}
 	p.calNow.Store(&opts.Calendar)
+	p.od = DaysOf(m, day)
+	p.odNow.Store(p.od)
 	p.startDefects(opts)
 	p.grounds(m)
 	for _, f := range m.Flights {
 		pf := &Flight{}
-		if !fliesOn(f, opts.Calendar) {
+		if on := p.od.Date(f.Carrier, opts.Calendar); !fliesOn(f, on) {
 			// The schedule does not have the flight on this day. It takes
 			// no slot, and no line has it.
-			p.Flights[Key(f)] = &Flight{Off: true, Cancelled: true, Reason: ReasonOff + opts.Calendar.Weekday().String()}
+			p.Flights[Key(f)] = &Flight{Off: true, Cancelled: true, Reason: ReasonOff + on.Weekday().String()}
 			p.released[Key(f)] = true
 			continue
 		}
@@ -562,7 +569,7 @@ func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 				pf.Cancelled, pf.Code, pf.Reason = true, f.Actual.CancelCode, "cancelled as recorded, code "+f.Actual.CancelCode
 			}
 		} else if own != nil {
-			pf.Own, pf.ArrDelay = own(f, day)
+			pf.Own, pf.ArrDelay = own(f, p.od.Date(f.Carrier, day))
 			pf.DepDelay, pf.Recover = pf.Own, pf.Own-pf.ArrDelay
 		}
 		if reason, ok := opts.Cancel[Key(f)]; ok && !pf.Cancelled {
@@ -695,6 +702,31 @@ func (p *Plan) weather(m *world.Manifest) {
 	if len(busy) > 60 {
 		busy = busy[:60]
 	}
+	// The world flies 1 date again and again, and each day of the world
+	// has the systems of that date. A plan of a schedule by the UTC clock
+	// has them 1 time, for its own day. A plan of a schedule by the local
+	// clock has flights at minutes over 1,440, and a carrier reads it until
+	// its own day ends: it has the systems of the day of the world before,
+	// of its own day and of the day after, each at the minutes of this
+	// plan. The plan of a day and the plan of the day before then have the
+	// same weather at 1 moment.
+	if p.od == nil || !p.od.Local {
+		p.cells(m, busy, arrivals, 0, "")
+	} else {
+		for _, ahead := range []int{-1, 0, 1} {
+			p.cells(m, busy, arrivals, ahead*24*60, strconv.Itoa(p.dayN+ahead))
+		}
+	}
+	p.Summary.Cells = len(p.Weather)
+}
+
+// cells draws the weather systems of the plan's date and gives them to
+// the plan shift minutes later than they are drawn: 0 for the plan's own
+// day of the world, and 1,440 less or more for the day before or after.
+// day is the number of that day of the world, when the plan has the
+// systems of more than 1 day: a system has it at the end of its name, and
+// 2 plans have 1 name for the system of 1 moment.
+func (p *Plan) cells(m *world.Manifest, busy []world.Airport, arrivals map[string]int, shift int, day string) {
 	dayKey := p.Day.Format("20060102")
 	n := 2 + int(hash(dayKey, "cells")%3)
 	used := map[string]bool{}
@@ -705,12 +737,18 @@ func (p *Plan) weather(m *world.Manifest) {
 			continue
 		}
 		used[centre.IATA] = true
+		drawn := fmt.Sprintf("%s%s", centre.IATA, string(rune('A'+i)))
 		c := Cell{
-			Name: fmt.Sprintf("%s%s", centre.IATA, string(rune('A'+i))), Lat: centre.Lat, Lon: centre.Lon,
+			Name: drawn + day, Lat: centre.Lat, Lon: centre.Lon,
 			RadiusKM: 200 + float64(h>>8%300), Start: 6*60 + int(h>>16%(14*60)),
 			Factor: 0.5 + float64(h>>24%26)/100,
 		}
 		c.End = c.Start + 180 + int(h>>32%180)
+		if c.Start, c.End = c.Start+shift, c.End+shift; c.End <= 0 {
+			// A system of the day before that ended before this day
+			// began.
+			continue
+		}
 		for _, a := range m.Airports {
 			if arrivals[a.IATA] > 0 && distKM(c.Lat, c.Lon, a.Lat, a.Lon) <= c.RadiusKM {
 				c.Airports = append(c.Airports, a.IATA)
@@ -718,10 +756,11 @@ func (p *Plan) weather(m *world.Manifest) {
 		}
 		sort.Strings(c.Airports)
 		c.Drawn = true
-		c.Air, c.Snow = p.snow(c.Name, c.Airports)
+		// The air of a system is drawn from the name that it has on
+		// each day.
+		c.Air, c.Snow = p.snow(drawn, c.Airports)
 		p.Weather = append(p.Weather, c)
 	}
-	p.Summary.Cells = len(p.Weather)
 }
 
 func distKM(lat1, lon1, lat2, lon2 float64) float64 {
@@ -1033,7 +1072,7 @@ func (p *Plan) cut(legs []world.Flight) []cutDuty {
 			}
 		}
 		if len(idx) == 0 {
-			cur = crew.Duty{Rules: crew.Part117, Report: p.at(f.DepMin).Add(-ReportLead), Release: Release}
+			cur = crew.Duty{Rules: crew.Part117, Report: p.report(f.Carrier, f.DepMin), Release: Release}
 		}
 		cur.Legs = append(cur.Legs, leg)
 		idx = append(idx, i)

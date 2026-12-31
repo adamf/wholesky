@@ -69,10 +69,35 @@ func (s *Sim) weekdayOn(date time.Time) (time.Weekday, bool) {
 	return day.AddDate(0, 0, days).Weekday(), true
 }
 
+// calendarDayOf is the date of the operating day that a carrier flies: the
+// date of the plan of its day, and in a world by the local clock the date
+// at its hub when that day begins (dayplan.Days).
+func (s *Sim) calendarDayOf(code string) time.Time {
+	if !s.localClock() {
+		return s.calendarDay()
+	}
+	p := s.dayPlan(code)
+	return p.Days().Date(code, p.CalendarDay())
+}
+
+// weekdayOf is weekdayOn for a carrier: the day of the week of a date of
+// the wire in the carrier's own calendar.
+func (s *Sim) weekdayOf(code string, date time.Time) (time.Weekday, bool) {
+	if !s.localClock() {
+		return s.weekdayOn(date)
+	}
+	day := s.calendarDayOf(code)
+	if day.IsZero() {
+		return 0, false
+	}
+	days := int(math.Round(date.Sub(s.dateOf(code)).Hours() / 24))
+	return day.AddDate(0, 0, days).Weekday(), true
+}
+
 // fliesOn reports whether the schedule has a flight on a date of the
 // wire.
 func (s *Sim) fliesOn(f world.Flight, date time.Time) bool {
-	day, counts := s.weekdayOn(date)
+	day, counts := s.weekdayOf(f.Carrier, date)
 	return !counts || f.Flies(day)
 }
 
@@ -88,7 +113,7 @@ func (s *Sim) flying(code string) []world.Flight {
 // flyingOn is the carrier's flights of a date of the wire.
 func (s *Sim) flyingOn(code string, date time.Time) []world.Flight {
 	all := s.Flights[code]
-	day, counts := s.weekdayOn(date)
+	day, counts := s.weekdayOf(code, date)
 	if !counts || len(all) == 0 {
 		return all
 	}

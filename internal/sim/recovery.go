@@ -716,7 +716,11 @@ func (s *Sim) askTomorrow(ctx context.Context, code string, st dayplan.Stray) {
 // order of the legs' departures: it has the night for a ferry that a desk
 // asked 150 minutes before the leg does not have. A seat that holds
 // operations is asked leg by leg, as in the day.
-func (s *Sim) recoverOvernight() {
+func (s *Sim) recoverOvernight() { s.recoverOvernightOf(nil) }
+
+// recoverOvernightOf is recoverOvernight for some carriers, when their
+// operating day begins: only has them, and nil is each carrier.
+func (s *Sim) recoverOvernightOf(only map[string]bool) {
 	if !s.planned() || s.Airline == nil {
 		return
 	}
@@ -726,7 +730,7 @@ func (s *Sim) recoverOvernight() {
 	}
 	var first []world.Flight
 	for code := range s.timetables() {
-		if s.External(code) || s.Airline.Manual(code, "ops") {
+		if s.External(code) || s.Airline.Manual(code, "ops") || (only != nil && !only[code]) {
 			continue
 		}
 		for _, tl := range s.dayPlan(code).Fleet(s.Manifest, code, s.minuteOf(code)) {
@@ -776,7 +780,11 @@ func (s *Sim) askStranded(ctx context.Context, changed []world.Flight) {
 // that nobody was told of: the loop waits a moment for the desks, and
 // then announces each such flight. A question that a seat still has open
 // is left to its answer.
-func (s *Sim) lastCall(ctx context.Context, day time.Time) {
+func (s *Sim) lastCall(ctx context.Context, day time.Time) { s.lastCallOf(ctx, day, nil) }
+
+// lastCallOf is lastCall for some carriers: only has them, and nil is each
+// carrier.
+func (s *Sim) lastCallOf(ctx context.Context, day time.Time, only map[string]bool) {
 	if !s.planned() {
 		return
 	}
@@ -784,9 +792,10 @@ func (s *Sim) lastCall(ctx context.Context, day time.Time) {
 		time.Sleep(10 * time.Millisecond)
 	}
 	for code, t := range s.Tenants {
-		if t == nil || s.External(code) {
+		if t == nil || s.External(code) || (only != nil && !only[code]) {
 			continue
 		}
+		day := s.dayDate(code, day)
 		for _, f := range s.flying(code) {
 			key := dayplan.Key(f)
 			fate := s.fateOf(f)

@@ -84,23 +84,31 @@ func (s *Sim) withBook(code string, f func(b *growth.Book)) {
 // at the clock: the clock has wrapped to the first minute of the next
 // day by the time the wrap is seen, and a day scored there has all its
 // revenue and none of its flying.
-func (s *Sim) closeDay() {
+func (s *Sim) closeDay() { s.closeDayOf(nil) }
+
+// closeDayOf is closeDay for the carriers whose operating day ends now:
+// only has them, and nil is each carrier, at the end of the UTC day. The
+// carriers of only are in 1 day of the world.
+func (s *Sim) closeDayOf(only map[string]bool) {
 	if s.econ == nil {
 		return
 	}
 	w := seatWorld{s}
-	pos := float64(dayEnd)
 	day := int(s.utcDay())
+	for code := range only {
+		day = int(s.dayOf(code))
+		break
+	}
 	// The day's scores are of each carrier against all of them, so every
 	// scorecard is in hand before any is ranked.
 	var rows []airline.CarrierInfo
 	for code := range s.Tenants {
-		if s.External(code) {
+		if s.External(code) || (only != nil && !only[code]) {
 			continue
 		}
-		rows = append(rows, airline.CarrierInfo{Code: code, Score: w.scoreAt(code, pos)})
+		rows = append(rows, airline.CarrierInfo{Code: code, Score: w.scoreAt(code, s.closePos(code))})
 	}
-	airline.RankAgainstTheWorld(rows)
+	rows = s.rankClosed(rows, only != nil)
 	// The day's tables are kept for the export while the plan still has
 	// the day (export.go).
 	closed := make(map[string]airline.Scorecard, len(rows))
@@ -115,6 +123,7 @@ func (s *Sim) closeDay() {
 		if seat, held := s.Airline.Seat(code); held {
 			d.Holder, d.Kind = seat.Holder, seat.Kind
 		}
+		pos := s.closePos(code)
 		for _, f := range s.flying(code) {
 			if st := w.flightStatus(f, s.fateOf(f), pos); st != "departed" && st != "landed" {
 				continue
@@ -133,7 +142,9 @@ func (s *Sim) closeDay() {
 		s.econ.bridges[code] = br
 		s.econ.mu.Unlock()
 	}
-	s.answerEntrants()
+	if only == nil {
+		s.answerEntrants()
+	}
 	s.saveState()
 }
 

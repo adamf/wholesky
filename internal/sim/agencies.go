@@ -269,7 +269,7 @@ func (s *Sim) agenciesAt(ctx context.Context, minute int) {
 	var due []*HeldBooking
 	for _, key := range d.order {
 		hb := d.held[key]
-		if hb != nil && !hb.done && !hb.busy && min(hb.TellsAt, hb.AirportAt) <= minute {
+		if hb != nil && !hb.done && !hb.busy && min(hb.TellsAt, hb.AirportAt) <= s.minuteAt(hb.f.Carrier, minute) {
 			hb.busy = true
 			due = append(due, hb)
 		}

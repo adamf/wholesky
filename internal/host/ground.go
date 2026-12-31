@@ -773,7 +773,7 @@ func (t *Tenant) arrival(pt party, f world.Flight, day time.Time) (minutesOut in
 		if t.departureDelay != nil {
 			held = t.departureDelay(f, day)
 		}
-		gap := f.DepMin - inb.ArrMin%1440
+		gap := f.DepMin - t.inDay(inb.ArrMin)
 		if missesConnection(h, gap-t.connectTime(inb, f), delay, held) {
 			// Misconnected: they are not on this flight.
 			t.missedMu.Lock()
@@ -984,7 +984,7 @@ func (t *Tenant) lateConnections(parties []party, f world.Flight, day time.Time,
 		if t.departureDelay != nil {
 			held = t.departureDelay(f, day)
 		}
-		slack := f.DepMin - inb.ArrMin%1440 - t.connectTime(inb, f)
+		slack := f.DepMin - t.inDay(inb.ArrMin) - t.connectTime(inb, f)
 		if !missesConnection(h, slack, delay, held) {
 			continue
 		}
@@ -1063,10 +1063,10 @@ func (t *Tenant) inboundFor(f world.Flight, day time.Time, h int) (world.Flight,
 		if g.To != f.From || g.Carrier != f.Carrier {
 			continue
 		}
-		if counts && !g.Flies(daysOn(wd, -(g.ArrMin/1440))) {
+		if counts && !g.Flies(daysOn(wd, -t.daysAfter(g.ArrMin))) {
 			continue
 		}
-		gap := f.DepMin - g.ArrMin%1440
+		gap := f.DepMin - t.inDay(g.ArrMin)
 		if gap >= t.connectTime(g, f) && gap <= 300 {
 			cands = append(cands, g)
 		}
@@ -1083,7 +1083,7 @@ func (t *Tenant) onwardFor(f world.Flight, day time.Time, h int) *dcs.Connection
 	if (h/3)%100 >= 18 {
 		return nil
 	}
-	arr := f.ArrMin % 1440
+	arr := t.inDay(f.ArrMin)
 	wd, counts := t.weekdayOf(day)
 	fits := func(g world.Flight) bool {
 		if g.From != f.To {
@@ -1092,7 +1092,7 @@ func (t *Tenant) onwardFor(f world.Flight, day time.Time, h int) *dcs.Connection
 		// The onward flight leaves on the day that f lands, or on the day
 		// after when it leaves at an earlier minute than f lands. The
 		// schedule has it on that day.
-		after := f.ArrMin / 1440
+		after := t.daysAfter(f.ArrMin)
 		gap := g.DepMin - arr
 		if gap < 0 {
 			gap += 1440
@@ -2556,4 +2556,23 @@ func SmallerType(carrier, current string) string {
 		}
 	}
 	return best
+}
+
+// inDay is a minute of a flight as a minute of the carrier's operating
+// day: from the minute at which the day begins to 1,440 after it. A flight
+// that lands after the day's end is, for the flights that it connects to,
+// at that minute of the day: the schedule is the same on each day. With a
+// day that begins at 00:00 UTC it is the minute of the UTC day.
+func (t *Tenant) inDay(minute int) int {
+	return t.begins + ((minute-t.begins)%1440+1440)%1440
+}
+
+// daysAfter is the count of the operating days from the day of a flight
+// to the day in which a minute of it is: 0, or 1 for a landing after the
+// day's end.
+func (t *Tenant) daysAfter(minute int) int {
+	if minute < t.begins {
+		return 0
+	}
+	return (minute - t.begins) / 1440
 }

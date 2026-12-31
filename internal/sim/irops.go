@@ -110,7 +110,7 @@ func (s *Sim) alternatives(ctx context.Context, dead pnr.Segment) ([]irops.Candi
 			// Today's flight is an alternative while a passenger can
 			// still check in for it. One that has left is tomorrow's.
 			switch {
-			case today && f.DepMin > deadDep && now < f.DepMin+fate.DepDelay-checkinCloses:
+			case today && s.utcOf(f.Carrier, f.DepMin) > s.utcOf(dead.Carrier, deadDep) && s.nowOf(f.Carrier, now) < f.DepMin+fate.DepDelay-checkinCloses:
 				out = append(out, cand{f: f, carrier: carrier, number: number, day: 0, sortBy: tier*10000 + f.DepMin})
 			case next:
 				out = append(out, cand{f: f, carrier: carrier, number: number, day: 1, sortBy: tier*10000 + dayMinutes + f.DepMin})

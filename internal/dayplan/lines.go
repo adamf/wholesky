@@ -152,10 +152,10 @@ func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) boo
 		if staff != nil {
 			base = staff.BaseFor(fe.Carrier, fe.Aircraft, fe.From)
 		}
-		out = max(out, NightCrew)
+		out = max(out, p.od.LocalMinute(fe.Carrier, fe.From, NightCrew))
 		ok := base != ""
 		for wait := 0; wait <= FerryWait && ok; wait += 30 {
-			if try(out+wait, base, p.at(out+wait).Add(-ReportLead)) {
+			if try(out+wait, base, p.report(fe.Carrier, out+wait)) {
 				break
 			}
 			ok = wait+30 <= FerryWait
@@ -174,7 +174,7 @@ func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) boo
 			return false
 		}
 		out = max(out, fe.Ride.ArrMin+pg.ArrDelay+PositionConnect)
-		if !try(out, fe.Base, p.at(fe.Ride.DepMin+pg.DepDelay).Add(-ReportLead)) {
+		if !try(out, fe.Base, p.report(fe.Carrier, fe.Ride.DepMin+pg.DepDelay)) {
 			return false
 		}
 	case isBase(fe.From):
@@ -185,7 +185,7 @@ func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) boo
 		out = max(out, max(now, 0)+ReserveCall)
 		ok := false
 		for wait := 0; wait <= FerryWait && !ok; wait += 30 {
-			ok = try(out+wait, fe.From, p.at(out+wait).Add(-ReportLead))
+			ok = try(out+wait, fe.From, p.report(fe.Carrier, out+wait))
 		}
 		if !ok {
 			return false
@@ -262,12 +262,12 @@ func (p *Plan) lines(m *world.Manifest) (map[string][]world.Flight, map[string]s
 	if p.rotOf != m || p.rotAll == nil {
 		// A line is the legs that fly on the plan's day of the week. An
 		// aircraft with no leg on the day has no line, and stands.
-		day := p.rotDay
-		p.rotOf, p.rotAll = m, rotations(m, func(f world.Flight) bool { return fliesOn(f, day) })
+		day, od := p.rotDay, p.od
+		p.rotOf, p.rotAll = m, rotations(m, func(f world.Flight) bool { return fliesOn(f, od.Date(f.Carrier, day)) })
 		// The lines that had no leg on the day before: see checkOf.
 		p.rested = map[string]bool{}
 		if !day.IsZero() {
-			before := rotations(m, func(f world.Flight) bool { return fliesOn(f, day.AddDate(0, 0, -1)) })
+			before := rotations(m, func(f world.Flight) bool { return fliesOn(f, od.Date(f.Carrier, day.AddDate(0, 0, -1))) })
 			for lk := range p.rotAll {
 				if len(before[lk]) == 0 {
 					p.rested[lk] = true
@@ -600,7 +600,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			d, st := sr.d, sr.d.stints[sr.part]
 			dr := &dutyRun{line: d.line, tail: tailOf(d.line), duty: d, legs: d.legs, d: cutDuty{idx: d.idx, long: d.long}, n: d.n,
 				part: sr.part, lo: st.lo, hi: st.hi, in: -1, k: st.lo - 1, staffed: true,
-				report: p.at(d.legs[0].DepMin).Add(-ReportLead)}
+				report: p.report(d.legs[0].Carrier, d.legs[0].DepMin)}
 			duties[runKey(d.line, d.n, sr.part)] = dr
 			for k := st.lo; k < st.hi; k++ {
 				f := d.legs[k]
@@ -977,7 +977,7 @@ func (p *Plan) reportAtAircraft(a *acRun, dr *dutyRun, k int) {
 	for j := k + 1; j < dr.hi; j++ {
 		if g := dr.legs[dr.d.idx[j]]; g.From == a.at {
 			dr.stuck = a.at
-			dr.report = p.at(g.DepMin).Add(-ReportLead)
+			dr.report = p.report(g.Carrier, g.DepMin)
 			return
 		}
 	}
@@ -1092,7 +1092,7 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 		settle(false, false, "")
 		if pf.Reserve {
 			dr.start, dr.relief, dr.extra = k, dr.relief+1, nil
-			dr.report = p.at(f.DepMin + pf.DepDelay).Add(-ReportLead)
+			dr.report = p.report(f.Carrier, f.DepMin+pf.DepDelay)
 		}
 		p.stood(a, f.DepMin+pf.DepDelay)
 		flew(a, dr, f, pf, ev.line)
@@ -1200,7 +1200,7 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 		settle(false, true, "")
 		pf.Reserve = true
 		dr.start, dr.relief, dr.extra, dr.stuck = k, dr.relief+1, nil, ""
-		dr.report = p.at(f.DepMin + pf.DepDelay).Add(-ReportLead)
+		dr.report = p.report(f.Carrier, f.DepMin+pf.DepDelay)
 		surface()
 		flew(a, dr, f, pf, ev.line)
 		return
@@ -1342,7 +1342,7 @@ func (p *Plan) relieve(ev event, pf *Flight, hubs map[string]string, whole bool)
 		default:
 			pos.Arrives = pos.On.ArrMin + pg.ArrDelay
 			wait := max(0, pos.Arrives+PositionConnect-(f.DepMin+pf.DepDelay))
-			report := p.at(pos.On.DepMin + pg.DepDelay).Add(-ReportLead)
+			report := p.report(f.Carrier, pos.On.DepMin+pg.DepDelay)
 			ok := take(wait, report, func(r DutyRef) bool {
 				if staff != nil {
 					return staff.Position(r, pos.Base)
@@ -1358,7 +1358,7 @@ func (p *Plan) relieve(ev event, pf *Flight, hubs map[string]string, whole bool)
 	}
 	// A reserve crew reports for the rest of the duty, and the flight
 	// waits for the callout.
-	report := p.at(f.DepMin + pf.DepDelay + ReserveCall).Add(-ReportLead)
+	report := p.report(f.Carrier, f.DepMin+pf.DepDelay+ReserveCall)
 	return take(ReserveCall, report, func(r DutyRef) bool {
 		if staff != nil {
 			return staff.Reserve(r, f.From)
@@ -1415,7 +1415,7 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 		}
 		if fe.Reserve {
 			dr.start, dr.relief, dr.extra = dr.k+1, dr.relief+1, nil
-			dr.report = p.at(fe.Out).Add(-ReportLead)
+			dr.report = p.report(fe.Carrier, fe.Out)
 		}
 		dr.extra = append(dr.extra, leg())
 		land(dr)
@@ -1497,7 +1497,7 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 	// for the callout.
 	fe.Out += ReserveCall
 	fe.In += ReserveCall
-	report := p.at(fe.Out).Add(-ReportLead)
+	report := p.report(fe.Carrier, fe.Out)
 	rr := p.flownRef(dr, dr.relief+1, report, []crew.Leg{leg()})
 	answered := false
 	if staff != nil {
@@ -1725,7 +1725,7 @@ func (p *Plan) addFerry(m *world.Manifest, fe Ferry, now int) (Ferry, []world.Fl
 	f := fe
 	p.ferries[lk] = append(p.ferries[lk], &f)
 	changed := p.rework(m, lk, now)
-	if f.Failed == "" && f.Out >= 24*60 {
+	if f.Failed == "" && f.Out >= p.od.Ends(fe.Carrier) {
 		// The plan is of 1 day, and the next day does not have a ferry
 		// that this day did not fly.
 		f.Failed = "it cannot leave before midnight"

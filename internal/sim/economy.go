@@ -34,6 +34,9 @@ import (
 // economy is one world's economy.
 type economy struct {
 	fuel *fuel.Market
+	// carrierDay, when set, is the day of the fuel market of a carrier's
+	// operating day (dayFor).
+	carrierDay func(carrier string) int
 	// day is the world's day number since it began.
 	day atomic.Int64
 	// deps is each airport's departures a day; region is each airport's
@@ -225,9 +228,21 @@ func (e *economy) fuelIndex(day int) float64 {
 }
 
 // fuelPrice is what a gallon costs a carrier at an airport today.
-func (e *economy) fuelPrice(iata string) float64 {
-	day := int(e.utcDay())
+func (e *economy) fuelPrice(iata string) float64 { return e.fuelPriceOn(int(e.utcDay()), iata) }
+
+// fuelPriceOn is fuelPrice on a day of the fuel market.
+func (e *economy) fuelPriceOn(day int, iata string) float64 {
 	return e.fuelIndex(day) + e.fuel.Basis(day, e.region[iata]) + fuel.IntoPlane(e.deps[iata])
+}
+
+// dayFor is the day of the fuel market whose price a carrier pays: the
+// UTC day of the world, and in a world by the local clock the day of the
+// date of the carrier's operating day (Sim.fuelDay).
+func (e *economy) dayFor(carrier string) int {
+	if e.carrierDay != nil {
+		return e.carrierDay(carrier)
+	}
+	return int(e.utcDay())
 }
 
 // aircraftOf is the aircraft that flies a leg.
@@ -274,7 +289,7 @@ func (e *economy) flightCost(f world.Flight, passengers int) flightCost {
 	hours := float64(block) / 60
 	var c flightCost
 	c.Gallons = fuel.Gallons(fuel.Burn(f.Equipment, f.Seats, f.KM))
-	c.Fuel = cents(c.Gallons * e.fuelPrice(f.From))
+	c.Fuel = cents(c.Gallons * e.fuelPriceOn(e.dayFor(f.Carrier), f.From))
 	c.Maintenance = cents(ac.Maintenance * hours)
 	from, to := e.region[f.From], e.region[f.To]
 	model := equipment.ModelOf(f.Carrier)
@@ -311,7 +326,7 @@ func (e *economy) fixedCosts(carrier string, dayShare float64) (rent, ownership 
 // hedgeResult is what a carrier's hedges pay it for the share of the day
 // that has passed, in cents: negative when they cost it.
 func (e *economy) hedgeResult(carrier string, dayShare float64) int64 {
-	day := int(e.utcDay())
+	day := e.dayFor(carrier)
 	e.mu.Lock()
 	hs := append([]fuel.Hedge(nil), e.hedges[carrier]...)
 	e.mu.Unlock()
@@ -370,7 +385,7 @@ func (s *Sim) hedge(carrier string, kind fuel.Kind, percent, days int) (string, 
 
 // premiumsToday is the premiums a carrier paid for options bought today.
 func (e *economy) premiumsToday(carrier string) int64 {
-	day := int(e.utcDay())
+	day := e.dayFor(carrier)
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	var v float64

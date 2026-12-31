@@ -550,13 +550,21 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 			if ev.RadiusKM <= 0 {
 				c.Airports = []string{ev.Airport}
 			}
-			changed = s.utcPlan().Inject(s.Manifest, []dayplan.Cell{c}, nil, int(pos))
+			changed = s.inEachPlan(func(p livePlan) []world.Flight {
+				at := c
+				at.Start, at.End = c.Start+p.shift, c.End+p.shift
+				return p.Inject(s.Manifest, []dayplan.Cell{at}, nil, int(pos)+p.shift)
+			})
 		} else {
 			stop := dayplan.GroundStop{Airport: ev.Airport, Start: ev.Start, End: ev.Start + ev.Duration, Departures: ev.Kind == "closure", Wx: strings.ToLower(strings.TrimSpace(ev.Wx))}
 			if sc := ev.scope(); sc.DistanceNM > 0 || len(sc.Centres)+len(sc.Airports)+len(sc.Exempt) > 0 {
 				stop.Scope = &sc
 			}
-			changed = s.utcPlan().Inject(s.Manifest, nil, []dayplan.GroundStop{stop}, int(pos))
+			changed = s.inEachPlan(func(p livePlan) []world.Flight {
+				at := stop
+				at.Start, at.End = stop.Start+p.shift, stop.End+p.shift
+				return p.Inject(s.Manifest, nil, []dayplan.GroundStop{at}, int(pos)+p.shift)
+			})
 		}
 	case dayplan.KindGDP, dayplan.KindAFP, dayplan.KindReroute, dayplan.KindMIT:
 		fl, err := s.flowOf(ev)
@@ -564,7 +572,11 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 			return "", err
 		}
 		before := s.regulationNames()
-		changed = s.utcPlan().Flows(s.Manifest, []dayplan.Flow{fl}, int(pos))
+		changed = s.inEachPlan(func(p livePlan) []world.Flight {
+			at := fl
+			at.Start, at.End = fl.Start+p.shift, fl.End+p.shift
+			return p.Flows(s.Manifest, []dayplan.Flow{at}, int(pos)+p.shift)
+		})
 		after := s.regulationNames()
 		if len(after) > len(before) {
 			// The name that the plan gave the initiative.

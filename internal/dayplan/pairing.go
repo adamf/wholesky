@@ -328,7 +328,7 @@ func cross(duties []*crewDuty, legal func(legs []world.Flight) bool) int {
 // scheduled says a duty of some legs is within the limits at its
 // scheduled times, without the extension.
 func (p *Plan) scheduled(legs []world.Flight) bool {
-	d := crew.Duty{Rules: crew.Part117, Report: p.at(legs[0].DepMin).Add(-ReportLead), Release: Release}
+	d := crew.Duty{Rules: crew.Part117, Report: p.report(legs[0].Carrier, legs[0].DepMin), Release: Release}
 	for _, f := range legs {
 		d.Legs = append(d.Legs, crew.Leg{Flight: f.Carrier + f.Number, Depart: p.at(f.DepMin), Arrive: p.at(f.ArrMin)})
 	}
@@ -341,7 +341,13 @@ func (p *Plan) scheduled(legs []world.Flight) bool {
 // those of whole aircraft. The duties are in the order of their names. A
 // roster is sized from them.
 func Duties(flights []world.Flight, day time.Time) [][]world.Flight {
-	p := &Plan{Day: day}
+	return DutiesOf(flights, &Days{day: day})
+}
+
+// DutiesOf is Duties for the operating days of a schedule's carriers: a
+// crew reports by the clock that the plan of those days gives it.
+func DutiesOf(flights []world.Flight, od *Days) [][]world.Flight {
+	p := &Plan{Day: od.day, od: od}
 	cr := pair(rotations(&world.Manifest{Flights: flights}, nil), p.cut, p.scheduled)
 	lines := make([]string, 0, len(cr.byLine))
 	for lk := range cr.byLine {
@@ -584,7 +590,7 @@ func (p *Plan) join(dr *dutyRun) {
 		h = p.planned(dr.duty, dr.lo)
 		delete(p.seen, key)
 	}
-	dr.start, dr.relief, dr.report, dr.stuck, dr.in, dr.land = h.Start, h.Relief, p.at(h.Report), h.Stuck, h.In, h.In-h.Gate
+	dr.start, dr.relief, dr.report, dr.stuck, dr.in, dr.land = h.Start, h.Relief, p.clock(dr.duty.legs[0].Carrier, h.Report), h.Stuck, h.In, h.In-h.Gate
 	dr.mateWants, dr.mateFree = h.Wants, !h.Held
 	dr.extra = nil
 	for _, l := range h.Extra {

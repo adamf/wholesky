@@ -168,7 +168,7 @@ func (w *Workforce) Overview(carrier string, pos float64) (Overview, bool) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	r := w.roster(carrier)
-	o := Overview{Carrier: r.Carrier, Day: w.day.Format("2006-01-02"), DayN: w.dayN, Bases: r.Bases, Members: len(r.Members),
+	o := Overview{Carrier: r.Carrier, Day: w.day.Format("2006-01-02"), DayN: r.dayN, Bases: r.Bases, Members: len(r.Members),
 		Costs: costs, Duties: len(r.duties), Junior: r.Junior, Grievances: r.Grievances, Standby: r.Standby}
 	for _, u := range []Unit{Pilots, FlightAttendants, Ground} {
 		o.Contracts = append(o.Contracts, r.Contracts[u])
@@ -187,7 +187,7 @@ func (w *Workforce) Overview(carrier string, pos float64) (Overview, bool) {
 			h = &Headcount{Base: m.Base, Fleet: m.Fleet, Group: m.Group}
 			heads[k] = h
 		}
-		on := m.line.On(w.dayN) || m.Standby
+		on := m.line.On(r.dayN) || m.Standby
 		if m.Reserve {
 			h.Reserve++
 			if on && !m.sick {

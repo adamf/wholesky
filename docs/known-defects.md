@@ -1826,6 +1826,68 @@ the fixed list, because the world still flies the schedule of before.
   is `utc` by default, and the default compiles the manifest of before,
   byte for byte. No day of the new schedule was flown: its figures are
   of the compiled manifest.
+- **Each carrier turns its own day, and its book has 1 day.** Built on
+  30 December 2026. In a world by the local clock the UTC day of the
+  world turns at 0000 UTC, and each carrier's operating day turns at the
+  carrier's `day_start` (`internal/sim/roll.go`). The world then has 2
+  plans for some hours: the plan of the UTC day, and the plan of the day
+  before for each carrier that is still in it. At its `day_start` a
+  carrier's scorecard and its book of record close, its crews and its
+  aircraft begin the next day from where the day left them, and its
+  bookings are purged and written again. A carrier has the date at its
+  hub as its date of the wire, and pays the fuel price of that date. The
+  settlement and the billing between carriers, the network plans and
+  the fuel fares stay with the UTC day. A flight of 2 carriers is
+  compared by its UTC moment in the shop. A closure, a weather event
+  and a flow program go to each of the 2 plans. With `day_start` 0 for
+  each carrier and no `clock` in the manifest the world runs as before.
+- **Open: a carrier's book is written when its day begins.** The contract
+  of the operating day has 2 days in a carrier's book for some hours.
+  That is not built, because the world flies 1 date of the wire again
+  and again: 2 days of 1 flight need 2 dates. So a flight that leaves in
+  the first 180 minutes of a carrier's day has its name list from the
+  book of the day before, and the book of the new day then does not
+  have each seat that the fill sold: in a test world with a flight at
+  0200 a carrier's book had 873 of 881 seats after its day turned. A
+  flight of the day before that is on the ground or in the air when the
+  day begins has no record from then. The
+  compiler puts `day_start` at the carrier's quiet minute, and few
+  flights are there.
+- **Open: what the operating day does not yet reach.** The saved day of a
+  world by the local clock does not keep which carriers are in the day
+  before, or the plan of that day. A world by the local clock on several
+  machines is not tried. The book of a distribution system is not
+  purged when a carrier's day begins. Live selling uses the date of the
+  world for each carrier, and a carrier whose hub is 1 date ahead sells
+  that date. The advisories of the flow desk are of the plan of the UTC
+  day. A roster of an operator that flies for 2 carriers has the day of
+  the first of them. The pages and the tools show the UTC clock. The
+  hour that a traveller wants, the hours of the growth desk's new
+  services and the night of a passenger's hotel are by the UTC minute.
+  The replay world has no `day_start`.
+- **Open: the passengers' day of a shifted carrier.** The test of a
+  carrier whose day is moved by 9 and by 19 hours has the same flights,
+  delays, aircraft, crews and fill on each date. On 24 January each
+  other figure is the same too, but for 1 upgrade more at the gate on
+  the first day of the carrier that is moved by 19 hours. On 15 July
+  and 1 October some figures of the passengers' day differ: the cost of
+  the hedges by 907 cents, the bookings and the cancellations of the
+  day by 1, the money of the extras, and the seats that are given after
+  a cancelled flight (1,282 and 1,302 passengers on 1 day). The causes
+  are not found, and the test says each such figure on those dates. A
+  hedge is bought on the UTC day and not on the carrier's day. The
+  departure control lets the record of a flight go 10 minutes earlier
+  after its landing when the flight lands after 0000 UTC.
+- **Open: changes of the operating day that no test holds.** In the
+  plan: the ferry from a crew base that is asked for before the day
+  begins has its callout from minute 0, the ferry of a solved plan that
+  is carried out with no clock leaves from minute 0, and the legs of an
+  aircraft that stands are found by the UTC date. In the loop: the
+  flights of another carrier that are in the air when a carrier's day
+  begins, the alternatives after a cancellation, the settlement after
+  the books of 0000 UTC, the answer of a delayed party about tomorrow,
+  the defects that the plan of the day before finds, and the ranking of
+  a carrier that closes its day alone.
 - **The departure control has 39 of the 45 types.** The 6 others are
   the A220-100, the A380, the A350-1000, the A330-900, the 787-10 and
   the 747-8, with 710 flights a day together. A flight of such a type

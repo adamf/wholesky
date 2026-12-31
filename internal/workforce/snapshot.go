@@ -479,6 +479,13 @@ func (w *Workforce) Restore(st State) error {
 		r.Standby, r.Grievances, r.Junior = rs.StandbyN, rs.Grievances, rs.Junior
 	}
 	w.dayN = st.DayN
+	// The state has 1 day number: each roster comes back in the day of
+	// the world.
+	for _, r := range w.rosters {
+		if r != nil {
+			r.dayN = st.DayN
+		}
+	}
 	return nil
 }
 
@@ -530,6 +537,7 @@ func (w *Workforce) Carry(st State) {
 			r.agreements(rs.Contracts)
 			r.Standby = rs.StandbyN
 		}
+		r.dayN = w.dayN
 		r.today(w.dayN)
 	}
 }

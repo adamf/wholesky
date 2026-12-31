@@ -85,7 +85,7 @@ func (p *Plan) stand(lk string, week []world.Flight) {
 		// It is out of place. It flies its line from the leg that leaves
 		// the airport where it is, or it is ferried: a ferry can leave at
 		// the first minute of the day (nightCheck).
-		at, dep = s, 0
+		at, dep = s, p.od.Begins(carrier)
 		for _, f := range next {
 			if f.From == at {
 				dep = f.DepMin
@@ -100,7 +100,7 @@ func (p *Plan) stand(lk string, week []world.Flight) {
 	if len(c.Defects) > 0 {
 		// The stand began on a day before, when the aircraft had flown 1
 		// day fewer (standOf).
-		_, n.Open, n.Closed, n.Used = p.nightWork(carrier, n.Place, c.Since, 24*60+dep, c.Days-1, max(c.Used, -c.Since), false, c.Defects)
+		_, n.Open, n.Closed, n.Used = p.nightWork(carrier, n.Place, c.Since, 24*60+dep, c.Days-1, max(c.Used, p.od.Begins(carrier)-c.Since), false, c.Defects)
 	}
 	if p.night == nil {
 		p.night = map[string]NightState{}

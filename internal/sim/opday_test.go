@@ -32,7 +32,7 @@ func TestTheDayIsReadInOnePlace(t *testing.T) {
 		seam int
 	}{
 		{"the plan of the day", regexp.MustCompile(`\b(s|Sim)\.fate\b`), "s.dayPlan(code), s.flightPlan(f) or s.fateOf(f); s.utcPlan() for the whole world", 4},
-		{"the date of the wire", regexp.MustCompile(`\b(s|Sim)\.BookingDate\b`), "s.dateOf(code); s.utcDate() for the whole world", 2},
+		{"the date of the wire", regexp.MustCompile(`\b(s|Sim)\.BookingDate\b`), "s.dateOf(code); s.utcDate() for the whole world", 4},
 		{"the world's clock", regexp.MustCompile(`\bclock\.Pos\(`), "s.minuteOf(code) or s.posOf(code, at); s.utcMinute() or s.utcPos(at) for the whole world", 2},
 		{"the world's day number", regexp.MustCompile(`\b(econ|e)\.day\.(Load|Add|Store)\(`), "s.dayOf(code); s.utcDay() for the whole world", 3},
 		{"the minute or the day by its old name", regexp.MustCompile(`\b(s|Sim)\.(minute|today)\b`), "s.minuteOf(code) and s.dayOf(code); s.utcMinute() and s.utcDay() for the whole world", 0},
@@ -45,10 +45,10 @@ func TestTheDayIsReadInOnePlace(t *testing.T) {
 		re   *regexp.Regexp
 		want int
 	}{
-		{"utcMinute", regexp.MustCompile(`\butcMinute\(\)`), 3},
-		{"utcPos", regexp.MustCompile(`\butcPos\(`), 21},
-		{"utcDay", regexp.MustCompile(`\butcDay\(\)`), 32},
-		{"utcPlan", regexp.MustCompile(`\butcPlan\(\)`), 35},
+		{"utcMinute", regexp.MustCompile(`\butcMinute\(\)`), 4},
+		{"utcPos", regexp.MustCompile(`\butcPos\(`), 19},
+		{"utcDay", regexp.MustCompile(`\butcDay\(\)`), 37},
+		{"utcPlan", regexp.MustCompile(`\butcPlan\(\)`), 30},
 		{"utcDate", regexp.MustCompile(`\butcDate\(\)`), 16},
 	}
 	files, err := filepath.Glob("*.go")
@@ -117,6 +117,8 @@ func seamWorld(minute float64, day int64) *Sim {
 	// A warp of 0 holds the clock at the minute.
 	s.clock.Sync(time.Now(), minute, 0)
 	s.econ.day.Store(day)
+	// Each carrier is in its day by the clock, as when a world starts.
+	s.daysFromClock(nil)
 	return s
 }
 
@@ -203,6 +205,7 @@ func TestACarrierIsInItsOwnDay(t *testing.T) {
 			t.Errorf("minuteAt(%s, -1) is %d, want -1", code, got)
 		}
 	}
+	s.setBack(nil, nil)
 	s.clock = nil
 	for _, code := range []string{"AA", "BA", "NH"} {
 		if m, d := s.minuteOf(code), s.dayOf(code); m != -1 || d != 5 {
@@ -278,6 +281,31 @@ func TestEachCarrierReadsThePlanAndTheDateOfTheWorld(t *testing.T) {
 	other := world.Flight{Carrier: "BA", Number: "0117", From: "LHR", To: "JFK"}
 	if got := s.fateOf(other); got.DepDelay != 0 {
 		t.Errorf("a flight that the plan does not have is %d minutes late", got.DepDelay)
+	}
+	// The plan of the day before is alive while a carrier is in that day.
+	// At 10:00 UTC All Nippon is, and it reads that plan, in which its
+	// flight is 11 minutes late. The others read the plan of the UTC day.
+	// A thing at a UTC moment goes to the 2 plans: at its minute in the
+	// plan of the UTC day, and 1,440 later in the plan of the day before.
+	was := &dayplan.Plan{Flights: map[string]*dayplan.Flight{dayplan.Key(f): {DepDelay: 11}}}
+	s.daysFromClock(was)
+	if s.dayPlan("NH") != was || s.dayPlan("nh") != was || s.flightPlan(f) != was {
+		t.Error("All Nippon does not read the plan of the day before at 10:00 UTC")
+	}
+	if s.dayPlan("AA") != p || s.dayPlan("BA") != p || s.utcPlan() != p {
+		t.Error("a carrier whose day has begun reads the plan of the day before")
+	}
+	if got := s.fateOf(f).DepDelay; got != 11 {
+		t.Errorf("the flight of All Nippon is %d minutes late, want the 11 of the plan of its day", got)
+	}
+	if live := s.livePlans(); len(live) != 2 || live[0].Plan != p || live[0].shift != 0 || live[1].Plan != was || live[1].shift != 1440 {
+		t.Errorf("the live plans are %+v, want the plan of the UTC day at 0 and the plan of the day before at 1,440", live)
+	}
+	// All Nippon's day begins: no carrier is in the day before, and the
+	// world has 1 plan.
+	s.setBack(nil, nil)
+	if s.dayPlan("NH") != p || s.isBack("NH") || len(s.livePlans()) != 1 {
+		t.Error("the plan of the day before is alive with no carrier in it")
 	}
 	if want := time.Date(2027, 1, 24, 0, 0, 0, 0, time.UTC); !s.utcDate().Equal(want) {
 		t.Errorf("the date of the world is %v, want %v", s.utcDate(), want)

@@ -155,10 +155,20 @@ func (p pattern) On(n int) bool {
 	return i < int(p.on)
 }
 
+// reserveFrom is the time of day from which a reserve is on call, in
+// minutes after midnight by the clock that the member lives by, and
+// reserveFor is the minutes that the reserve is on call.
+const (
+	reserveFrom = 5 * 60
+	reserveFor  = 14 * 60
+)
+
 // synthesise fills a member's past: each on day of the line in the last
 // 28 a duty drawn from the seed, the year before it carried. Intensity
-// sets how hard the member has flown, so some are near their limits.
-func synthesise(seed string, p pattern, dayN int, reserve bool) history {
+// sets how hard the member has flown, so some are near their limits. local
+// is the minute of the carrier's day at which the member's clock has a
+// time of day (clockOf).
+func synthesise(seed string, p pattern, dayN int, reserve bool, local func(clock int) int) history {
 	var h history
 	intensity := 0.7 + 0.6*draw(seed, "intensity")
 	var month uint32
@@ -176,11 +186,13 @@ func synthesise(seed string, p pattern, dayN int, reserve bool) history {
 			// the next morning; a late finish is the day's own business.
 			length = 21*60 - report
 		}
-		rec := dayRec{report: uint16(report), length: uint16(length), kind: kindFlight}
+		// The hours are of the clock that the member lives by. The record
+		// has the minute of the carrier's day at which that clock has them.
+		rec := dayRec{report: uint16(local(report)), length: uint16(length), kind: kindFlight}
 		rec.flight = uint16(float64(length) * frac * intensity)
 		if reserve && draw(seed, d, "called") < 0.7 {
 			// Most reserve days pass on call without a trip.
-			rec = dayRec{report: 300, length: 840, kind: kindReserve}
+			rec = dayRec{report: uint16(local(reserveFrom)), length: reserveFor, kind: kindReserve}
 		}
 		h.days[i] = rec
 		if rec.kind == kindFlight {

@@ -115,6 +115,10 @@ func (s *Sim) initCommerce(m *world.Manifest) {
 	s.initPricing(m)
 	if s.Ledger != nil {
 		s.Ledger.Wire = strings.ToUpper(s.utcDate().Format("02Jan"))
+		if s.localClock() {
+			// Each carrier flies the date at its hub.
+			s.Ledger.WireFor = func(carrier string) string { return strings.ToUpper(s.dateOf(carrier).Format("02Jan")) }
+		}
 		s.Ledger.Charge = c.charge
 		s.Ledger.Sale = s.costOfSale
 	}
@@ -263,13 +267,13 @@ func (s *Sim) pathsFor(rng *rand.Rand, o, d string) []path {
 	}
 	// A flight that has left, or whose check-in has closed, is not for
 	// sale: a traveller buys for the part of the day still to come.
-	gone := int(s.utcPos(time.Now())) + checkinCloses
+	now := s.utcMinute()
 	start := rng.Intn(len(from))
 	scanned := 0
 	for i := 0; i < len(from) && scanned < 600; i++ {
 		f1 := from[(start+i)%len(from)]
 		scanned++
-		if s.isClosed(f1.From, f1.To) || f1.DepMin < gone || s.notFlying(f1) {
+		if s.isClosed(f1.From, f1.To) || f1.DepMin < s.nowOf(f1.Carrier, now)+checkinCloses || s.notFlying(f1) {
 			continue
 		}
 		if f1.To == d {
@@ -289,7 +293,9 @@ func (s *Sim) pathsFor(rng *rand.Rand, o, d string) []path {
 		bestWait := 0
 		for k := range onward {
 			f2 := &onward[k]
-			wait := f2.DepMin - f1.ArrMin
+			// The 2 flights can be of 2 carriers, each in its own day:
+			// the wait is between 2 moments of the UTC day.
+			wait := s.utcOf(f2.Carrier, f2.DepMin) - s.utcOf(f1.Carrier, f1.ArrMin)
 			if wait < s.connectTime(f1, *f2) || wait > 300 || s.notFlying(*f2) {
 				continue
 			}

@@ -504,11 +504,17 @@ func (p *Plan) find(a *acRun, dep int) {
 		a.mx.drawn = true
 		return
 	}
+	// The draw is a minute of a day, and the day is the carrier's.
+	minute += p.od.Begins(a.carrier)
 	if minute > dep {
 		return
 	}
 	a.mx.drawn = true
-	d := newDefect(lk, it, p.dayN, max(minute, a.since, 0), a.at)
+	// The interval of a defect counts the days of the carrier: the moment
+	// that it is found is of the carrier's day, from its first minute.
+	at := max(minute, a.since, 0)
+	d := newDefect(lk, it, p.dayN, at-p.od.Begins(a.carrier), a.at)
+	d.Minute = at
 	a.mx.open, a.mx.fresh = append(a.mx.open, d), d.ID
 }
 
@@ -628,7 +634,7 @@ func (p *Plan) workStand(st *standState, dep, day int, fix func(Defect) bool) (c
 		}
 		at += d.Work
 		d.At, d.Done = st.place, min(at, dep)
-		d.Closed = worldTime(day, d.Done)
+		d.Closed = worldTime(day, d.Done-p.od.Begins(st.carrier))
 		d.Cost = int64(d.Work) * LabourRate * Mechanics / 60
 		if it, ok := listItem(d.Item.Number); ok && d.Part {
 			d.Cost += it.PartCost
@@ -689,7 +695,7 @@ func (p *Plan) standOf(a *acRun) standState {
 		st.place = a.at
 	}
 	st.all, st.hub, st.began = a.waive, p.hubs[a.carrier] == st.place, p.dayN
-	if a.since < 0 {
+	if a.since < p.od.Begins(a.carrier) {
 		// The stand began on the day before: it is the night of that day,
 		// and the aircraft had flown 1 day fewer when it began.
 		st.days--
@@ -727,8 +733,8 @@ func (a *acRun) checkTook() {
 // an aircraft with an open defect is planned as 1 stand, to its first leg
 // of the next day (nightOf).
 func (p *Plan) dayEnds(a *acRun) MaintState {
-	if p.find(a, 24*60); len(a.mx.open) == 0 {
-		p.stood(a, 24*60)
+	if p.find(a, p.od.Ends(a.carrier)); len(a.mx.open) == 0 {
+		p.stood(a, p.od.Ends(a.carrier))
 	}
 	ms := MaintState{Days: a.days, Done: a.done}
 	if len(a.mx.open)+len(a.mx.closed) > 0 {

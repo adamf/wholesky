@@ -90,7 +90,7 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 	shuts := p.Shuts()
 	p.mu.RLock()
 	defer p.mu.RUnlock()
-	pr := recovery.Problem{Now: max(now, 0), End: SolveEnd, Turn: MinTurnMin, Connect: opt.Connect, FerryNotice: FerryNotice, MaxHold: SolveHold,
+	pr := recovery.Problem{Now: max(now, p.od.Begins(carrier)), End: p.od.Begins(carrier) + SolveEnd, Turn: MinTurnMin, Connect: opt.Connect, FerryNotice: FerryNotice, MaxHold: SolveHold,
 		Costs: opt.Costs, Block: opt.Block, Parties: opt.Parties, Airports: map[string]recovery.Airport{}}
 	if pr.Connect == 0 {
 		pr.Connect = SolveConnect

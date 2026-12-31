@@ -276,7 +276,7 @@ func (t *Tenant) answerDelay(ctx context.Context, f world.Flight, day time.Time,
 			}
 			a.asks = true
 			a.ask = reaccomJob{f: f, day: day, reason: whyDelayed, policy: policy, again: rec.RecordLocator, refs: []int{sg.Ref},
-				delay: true, sooner: f.ArrMin + arrDelay, tomorrow: f.DepMin+depDelay >= 24*60}
+				delay: true, sooner: f.ArrMin + arrDelay, tomorrow: f.DepMin+depDelay >= t.begins+24*60}
 			a.ask.at = t.CounterMinute(rec.RecordLocator, lead, sg.Class, f, day)
 		}
 		parties = append(parties, a)

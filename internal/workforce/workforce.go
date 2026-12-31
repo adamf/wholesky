@@ -159,6 +159,10 @@ type relief struct {
 
 // Roster is one carrier's crew.
 type Roster struct {
+	// dayN is the number of the day of the world that the roster is in.
+	// A roster turns its day when its carrier's operating day begins, and
+	// that can be after the UTC day of the world has turned (NextDayOf).
+	dayN      int
 	Carrier   string
 	Country   string
 	Hub       string
@@ -200,10 +204,14 @@ func (r *Roster) share(carrier string) float64 {
 
 // Workforce is every carrier's roster that this machine staffs.
 type Workforce struct {
-	mu   sync.Mutex
-	m    *world.Manifest
-	day  time.Time
-	dayN int
+	mu  sync.Mutex
+	m   *world.Manifest
+	day time.Time
+	// od is the operating day of each carrier on day (dayplan.Days), and
+	// behind says a carrier is still in the day before the UTC day.
+	od     *dayplan.Days
+	behind func(carrier string) bool
+	dayN   int
 	// Owns says which carriers this machine staffs; the plan falls back to
 	// any crew and hub reserves for the rest.
 	owns     func(string) bool
@@ -236,7 +244,7 @@ func (w *Workforce) Copies() int64 { return w.copies.Load() }
 // carrier's agreements. Each flight of an aircraft has one operator
 // (world.FoldRegionals), so a duty has the crews of one carrier.
 func New(m *world.Manifest, day time.Time, owns func(string) bool) *Workforce {
-	w := &Workforce{m: m, day: day, owns: owns, rosters: map[string]*Roster{}, carriers: map[string]world.Carrier{}, flights: map[string][]world.Flight{},
+	w := &Workforce{m: m, day: day, od: dayplan.DaysOf(m, day), owns: owns, rosters: map[string]*Roster{}, carriers: map[string]world.Carrier{}, flights: map[string][]world.Flight{},
 		operator: map[string]string{}, operators: map[string][]string{}, sellers: map[string][]string{}}
 	// An operator that the world does not run has a roster too.
 	for _, c := range m.Operators {
@@ -440,9 +448,13 @@ func (w *Workforce) build(c world.Carrier) *Roster {
 		}
 		fs = here
 	}
-	r := &Roster{Carrier: c.Designator, Country: c.Country, Hub: c.Hub, Bases: bases(c, fs),
+	r := &Roster{dayN: w.dayN, Carrier: c.Designator, Country: c.Country, Hub: c.Hub, Bases: bases(c, fs),
 		Contracts: map[Unit]*Contract{}, pools: map[poolKey][]int32{}, cursor: map[poolKey]int{},
 		duties: map[string]*dutyState{}, byTail: map[string][]string{}, byID: map[string]int32{}, planned: map[poolKey]int{}, flown: map[string]int{}}
+	if w.behind != nil && w.behind(w.dayCarrier(c.Designator)) {
+		// The carrier's day has not begun: the roster is in the day before.
+		r.dayN--
+	}
 	for _, f := range fs {
 		block := f.BlockMin
 		if block <= 0 {
@@ -459,7 +471,7 @@ func (w *Workforce) build(c world.Carrier) *Roster {
 	// hub on a layover.
 	need := map[poolKey]int{}
 	hours := map[poolKey]time.Duration{}
-	for _, d := range scheduledDuties(fs, w.day) {
+	for _, d := range scheduledDutiesOf(fs, w.day, w.od) {
 		base := r.baseFor(d.from)
 		block, length := dutySpan(d.duty)
 		fl := FleetOf(d.equipment, d.seats, d.long)
@@ -500,12 +512,12 @@ func (w *Workforce) build(c world.Carrier) *Roster {
 				n = i - line
 			}
 			m.line = linePattern(n)
-			m.hist = synthesise(id, m.line, w.dayN, m.Reserve)
+			m.hist = synthesise(id, m.line, r.dayN, m.Reserve, w.clockOf(r.Carrier))
 			r.add(m)
 		}
 	}
 	r.rank()
-	r.today(w.dayN)
+	r.today(r.dayN)
 	return r
 }
 
@@ -595,6 +607,35 @@ type schedDuty struct {
 	duty      crew.Duty
 }
 
+// dayCarrier is the carrier whose operating day a roster has: the
+// roster's own carrier, and for an operator that sells no flight of its
+// own, or has no day of its own, the first carrier that it flies for
+// whose day does not begin at 00:00 UTC.
+func (w *Workforce) dayCarrier(code string) string {
+	if _, sells := w.carriers[code]; !sells || w.od.Begins(code) == 0 {
+		for _, seller := range w.sellers[code] {
+			if w.od.Begins(seller) != 0 {
+				return seller
+			}
+		}
+	}
+	return code
+}
+
+// clockOf gives the minute of a carrier's operating day at which the
+// clock that its crews live by has a time of day: the clock of the
+// carrier's hub in a schedule by the local clock, and the UTC clock in a
+// schedule by the UTC clock, where the minute is the time of day. An
+// operator has the day and the clock of its day carrier.
+func (w *Workforce) clockOf(code string) func(clock int) int {
+	if !w.od.Local {
+		return func(clock int) int { return clock }
+	}
+	of := w.dayCarrier(code)
+	hub := w.carriers[of].Hub
+	return func(clock int) int { return w.od.LocalMinute(of, hub, clock) }
+}
+
 // scheduledDuties cuts each tail's day the way the plan does, as
 // scheduled, so the roster is sized for the duties it will be asked for.
 //
@@ -603,11 +644,17 @@ type schedDuty struct {
 // one aircraft to another. Until 24 December 2026 this function cut each
 // line again by the plan's rule, and each duty had the legs of 1 aircraft.
 func scheduledDuties(fs []world.Flight, day time.Time) []schedDuty {
+	return scheduledDutiesOf(fs, day, dayplan.DaysOf(&world.Manifest{}, day))
+}
+
+// scheduledDutiesOf is scheduledDuties for the operating days of the
+// schedule's carriers: a crew reports by the clock that the plan gives it.
+func scheduledDutiesOf(fs []world.Flight, day time.Time, od *dayplan.Days) []schedDuty {
 	at := func(min int) time.Time { return day.Add(time.Duration(min) * time.Minute) }
 	var out []schedDuty
-	for _, legs := range dayplan.Duties(fs, day) {
+	for _, legs := range dayplan.DutiesOf(fs, od) {
 		d := schedDuty{from: legs[0].From, equipment: legs[0].Equipment, long: len(legs) == 1 && legs[0].ArrMin-legs[0].DepMin >= dayplan.LongHaulMin,
-			duty: crew.Duty{Rules: crew.Part117, Report: at(legs[0].DepMin).Add(-dayplan.ReportLead), Release: dayplan.Release}}
+			duty: crew.Duty{Rules: crew.Part117, Report: od.Report(legs[0].Carrier, legs[0].DepMin), Release: dayplan.Release}}
 		for _, f := range legs {
 			d.duty.Legs = append(d.duty.Legs, crew.Leg{Depart: at(f.DepMin), Arrive: at(f.ArrMin)})
 			d.seats = max(d.seats, f.Seats)
@@ -657,7 +704,7 @@ func (w *Workforce) legal(m *Member, d dayplan.DutyRef, scheduled bool) crew.Ver
 // flying spreads; the reserves next, which is open time covered before the
 // day; a member on a day off last, at the agreement's premium.
 func (w *Workforce) pick(r *Roster, base string, fl Fleet, g Group, d dayplan.DutyRef) (int32, string) {
-	dayN := w.dayN
+	dayN := r.dayN
 	try := func(k poolKey, eligible func(m *Member) bool) int32 {
 		pool := r.pools[k]
 		if len(pool) == 0 {
@@ -994,7 +1041,7 @@ func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 		k := poolKey{base, ds.fleet, g, true}
 		for _, j := range r.pools[k] {
 			m := &r.Members[j]
-			if m.called || m.duty != "" || m.sick || !(m.line.On(w.dayN) || m.Standby) {
+			if m.called || m.duty != "" || m.sick || !(m.line.On(r.dayN) || m.Standby) {
 				continue
 			}
 			if !w.legal(m, d, true).Legal {
@@ -1082,7 +1129,7 @@ func (w *Workforce) Ferry(d dayplan.DutyRef, base string) bool {
 			found := int32(-1)
 			for _, j := range r.pools[poolKey{base, fl, g, true}] {
 				m := &r.Members[j]
-				if m.called || m.duty != "" || m.sick || !(m.line.On(w.dayN) || m.Standby) {
+				if m.called || m.duty != "" || m.sick || !(m.line.On(r.dayN) || m.Standby) {
 					continue
 				}
 				if !w.legal(m, d, true).Legal {
@@ -1215,47 +1262,80 @@ func (w *Workforce) NextDay() {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for _, r := range w.rosters {
-		if r == nil {
-			continue
+		if r != nil {
+			w.turn(r)
 		}
-		for i := range r.Members {
-			m := &r.Members[i]
-			rec := dayRec{}
-			if ds, ok := r.duties[m.duty]; ok && m.duty != "" {
-				block, length := dutySpan(ds.actual)
-				if length > 0 {
-					rep := ds.actual.Report.Sub(w.day)
-					rec = dayRec{report: uint16(max(0, int(rep/time.Minute))), length: uint16(length / time.Minute), flight: uint16(block / time.Minute), kind: kindFlight}
-				}
-			} else if m.Reserve && m.line.On(w.dayN) && !m.sick {
-				rec = dayRec{report: 300, length: 840, kind: kindReserve}
-			}
-			m.hist.roll(rec)
-		}
-		// Standby members came for one day.
-		keep := r.Members[:0]
-		for _, m := range r.Members {
-			if !m.Standby {
-				keep = append(keep, m)
-			}
-		}
-		r.Members = keep
-		r.pools, r.byID = map[poolKey][]int32{}, map[string]int32{}
-		for i := range r.Members {
-			m := r.Members[i]
-			r.byID[m.ID] = int32(i)
-			k := poolKey{m.Base, m.Fleet, m.Group, m.Reserve}
-			r.pools[k] = append(r.pools[k], int32(i))
-		}
-		r.duties, r.byTail = map[string]*dutyState{}, map[string][]string{}
-		r.Junior, r.Grievances = 0, 0
 	}
 	w.dayN++
-	for _, r := range w.rosters {
-		if r != nil {
-			r.today(w.dayN)
+}
+
+// TurnDay moves the day of the world on by 1 for a world in which each
+// carrier has an operating day of its own: no roster turns with it. The
+// roster of a carrier turns when the carrier's day begins (NextDayOf).
+func (w *Workforce) TurnDay() {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.dayN++
+}
+
+// NextDayOf is NextDay for the rosters that have the day of 1 carrier:
+// its own, and that of each operator that flies for it and has its day
+// (dayCarrier).
+func (w *Workforce) NextDayOf(carrier string) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	for code, r := range w.rosters {
+		if r != nil && w.dayCarrier(code) == carrier {
+			w.turn(r)
 		}
 	}
+}
+
+// SetBehind gives the workforce the question that says a carrier is still
+// in the operating day before the UTC day of the world: a roster that is
+// made for such a carrier begins in that day.
+func (w *Workforce) SetBehind(behind func(carrier string) bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	w.behind = behind
+}
+
+// turn closes the day of 1 roster and begins its next. The caller holds
+// w.mu.
+func (w *Workforce) turn(r *Roster) {
+	for i := range r.Members {
+		m := &r.Members[i]
+		rec := dayRec{}
+		if ds, ok := r.duties[m.duty]; ok && m.duty != "" {
+			block, length := dutySpan(ds.actual)
+			if length > 0 {
+				rep := ds.actual.Report.Sub(w.day)
+				rec = dayRec{report: uint16(max(0, int(rep/time.Minute))), length: uint16(length / time.Minute), flight: uint16(block / time.Minute), kind: kindFlight}
+			}
+		} else if m.Reserve && m.line.On(r.dayN) && !m.sick {
+			rec = dayRec{report: uint16(w.clockOf(r.Carrier)(reserveFrom)), length: reserveFor, kind: kindReserve}
+		}
+		m.hist.roll(rec)
+	}
+	// Standby members came for one day.
+	keep := r.Members[:0]
+	for _, m := range r.Members {
+		if !m.Standby {
+			keep = append(keep, m)
+		}
+	}
+	r.Members = keep
+	r.pools, r.byID = map[poolKey][]int32{}, map[string]int32{}
+	for i := range r.Members {
+		m := r.Members[i]
+		r.byID[m.ID] = int32(i)
+		k := poolKey{m.Base, m.Fleet, m.Group, m.Reserve}
+		r.pools[k] = append(r.pools[k], int32(i))
+	}
+	r.duties, r.byTail = map[string]*dutyState{}, map[string][]string{}
+	r.Junior, r.Grievances = 0, 0
+	r.dayN++
+	r.today(r.dayN)
 }
 
 // Clone is an independent copy of the carrier's roster as it stood before
@@ -1265,7 +1345,7 @@ func (w *Workforce) Clone(carriers ...string) *Workforce {
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	w.copies.Add(1)
-	c := &Workforce{m: w.m, day: w.day, dayN: w.dayN, owns: w.owns, rosters: map[string]*Roster{}, carriers: w.carriers, flights: w.flights,
+	c := &Workforce{m: w.m, day: w.day, od: w.od, behind: w.behind, dayN: w.dayN, owns: w.owns, rosters: map[string]*Roster{}, carriers: w.carriers, flights: w.flights,
 		operator: w.operator, operators: w.operators, sellers: w.sellers}
 	mine := map[string]bool{}
 	for _, code := range carriers {

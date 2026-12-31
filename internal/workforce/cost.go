@@ -170,10 +170,11 @@ func (w *Workforce) costs(r *Roster, seller string, pos float64) Costs {
 			c.Protected += ds.pay
 		}
 	}
-	frac := min(1, max(0, pos/1440))
+	// The share of the seller's operating day that has passed.
+	frac := min(1, max(0, (pos-float64(w.od.Begins(seller)))/1440))
 	for i := range r.Members {
 		m := &r.Members[i]
-		if !m.Reserve || m.called || m.sick || !(m.line.On(w.dayN) || m.Standby) {
+		if !m.Reserve || m.called || m.sick || !(m.line.On(r.dayN) || m.Standby) {
 			continue
 		}
 		rules := r.Contracts[m.Group.unit()].Rules(m.Fleet, m.Group == Captain, m.Years)

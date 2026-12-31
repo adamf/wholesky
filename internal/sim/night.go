@@ -26,7 +26,16 @@ import (
 // nightDesk tells each carrier of the flights that a night rule stops,
 // and asks the seats.
 func (s *Sim) nightDesk(ctx context.Context) {
-	for _, f := range s.utcPlan().Nights() {
+	var nights []world.Flight
+	for _, p := range s.livePlans() {
+		for _, f := range p.Nights() {
+			// A flight is in each plan, and its carrier reads 1 of them.
+			if s.flightPlan(f) == p.Plan {
+				nights = append(nights, f)
+			}
+		}
+	}
+	for _, f := range nights {
 		if _, told := s.nightTold.LoadOrStore(dayplan.Key(f), true); told {
 			continue
 		}

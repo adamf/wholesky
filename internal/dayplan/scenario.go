@@ -444,7 +444,8 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	fresh.rotMu.Lock()
 	p.rotOf, p.rotAll, p.hubs, p.mm, p.cr, p.rested = fresh.rotOf, fresh.rotAll, fresh.hubs, fresh.mm, fresh.cr, fresh.rested
 	fresh.rotMu.Unlock()
-	p.Calendar, p.rotDay = calendar, calendar
+	p.Calendar, p.rotDay, p.od = calendar, calendar, fresh.od
+	p.odNow.Store(fresh.od)
 	p.calNow.Store(&calendar)
 	p.rotMu.Unlock()
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary

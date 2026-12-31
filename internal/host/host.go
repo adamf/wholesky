@@ -121,15 +121,19 @@ type Tenant struct {
 	// The network programme (network.go) and what it reads. seatPrice
 	// is the price of a seat as the controller has it: an analyst's
 	// where a rule sets one, and else the programme's.
-	net            *networkRM
-	seatPrice      func(carrier, flightNum, wireDate, board, compartment string) (float64, bool)
-	rushDecision   func(ctx context.Context, f world.Flight, day time.Time, bags int) bool
-	dayPos         func() float64
-	taxi           func(f world.Flight) (out, in int)
-	tariff         fare.Tariff
-	learned        func(carrier, flightNum, board, off, compartment string) []inventory.ClassDemand
-	capacity       inventory.Capacity
-	bookingDate    time.Time
+	net          *networkRM
+	seatPrice    func(carrier, flightNum, wireDate, board, compartment string) (float64, bool)
+	rushDecision func(ctx context.Context, f world.Flight, day time.Time, bags int) bool
+	dayPos       func() float64
+	taxi         func(f world.Flight) (out, in int)
+	tariff       fare.Tariff
+	learned      func(carrier, flightNum, board, off, compartment string) []inventory.ClassDemand
+	capacity     inventory.Capacity
+	bookingDate  time.Time
+	// begins is the minute of the UTC day at which the carrier's operating
+	// day begins (world.Carrier.DayStart): the minutes of its flights are
+	// from that minute to 1,440 after it.
+	begins         int
 	pendingMu      sync.Mutex
 	pendingThrough map[string]throughPending
 	// channelCost says whether the carrier holds seats for its own
@@ -513,7 +517,11 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 		var full int64
 		if leg, ok := legs[carrier+strings.TrimLeft(flightNum, "0")+"/"+board]; ok {
 			if opts.DayPos != nil && leg.dep > 0 {
-				remaining = (float64(leg.dep) - opts.DayPos()) / float64(leg.dep)
+				// The share of the carrier's day before the flight that is
+				// still to come: its day begins at its own minute.
+				if from := float64(leg.dep - c.DayStart); from > 0 {
+					remaining = (float64(leg.dep) - opts.DayPos()) / from
+				}
 			}
 			full = tariff.FullFare(opts.Tariff, carrier, board, leg.to)
 			if opts.Learned != nil {
@@ -709,6 +717,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	t.openAHL = map[string]*baggage.TracingFile{}
 	t.traced = map[dcs.Key]string{}
 	t.dayPos, t.tariff, t.capacity, t.bookingDate = opts.DayPos, opts.Tariff, capacity, opts.BookingDate
+	t.begins = c.DayStart
 	t.couponMode = opts.Coupons
 	t.taxi = opts.Taxi
 	t.learned, t.shown = opts.Learned, opts.Shown

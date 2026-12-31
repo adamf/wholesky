@@ -31,6 +31,9 @@ type Ledger struct {
 	// (26NOV): a segment on another date is a return not flown today, and
 	// its money is not today's revenue.
 	Wire string
+	// WireFor, when set, gives that day for the carrier of a segment, in a
+	// world in which the carriers fly 2 dates of the wire.
+	WireFor func(carrier string) string
 	// Charge, when set, is what the carrier that ticketed a coupon keeps
 	// of its value when another carrier flew it, in hundredths of a
 	// percent: the interline service charge, or a codeshare commission.
@@ -303,7 +306,11 @@ func (l *Ledger) record(r *pnr.PNR, keep bool) {
 	feesPerSeg := r.Pricing.CarrierFees / int64(len(air))
 	var fareAll int64
 	for idx, s := range air {
-		if l.Wire != "" && s.WireDate != "" && !strings.EqualFold(s.WireDate, l.Wire) {
+		wire := l.Wire
+		if l.WireFor != nil {
+			wire = l.WireFor(s.Carrier)
+		}
+		if wire != "" && s.WireDate != "" && !strings.EqualFold(s.WireDate, wire) {
 			continue
 		}
 		flown := strings.ToUpper(s.Carrier)
@@ -653,4 +660,57 @@ func (l *Ledger) Total() int64 {
 	l.mu.Lock()
 	defer l.mu.Unlock()
 	return l.total
+}
+
+// Drop takes 1 carrier out of the ledger: each leg and each seat that it
+// flies, and its account. The carrier's day has ended, and its book is
+// written again for the next. A record that has legs of another carrier
+// keeps them. The agency of a record that has no leg left loses the sale.
+func (l *Ledger) Drop(carrier string) {
+	c := strings.ToUpper(carrier)
+	// A key is the carrier, the flight number and the airport: the
+	// number begins after the carrier's code.
+	mine := func(key string) bool {
+		return len(key) > len(c) && strings.HasPrefix(key, c) && key[len(c)] >= '0' && key[len(c)] <= '9'
+	}
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	for locator, e := range l.entries {
+		touched := false
+		for k := range e.legs {
+			if mine(k) {
+				delete(e.legs, k)
+				touched = true
+			}
+		}
+		for k := range e.seats {
+			if mine(k) {
+				delete(e.seats, k)
+				touched = true
+			}
+		}
+		if _, has := e.accounts[c]; has {
+			delete(e.accounts, c)
+			touched = true
+		}
+		if touched && len(e.legs) == 0 && len(e.seats) == 0 {
+			if a := l.agents[e.agent]; e.agent != "" && a != nil {
+				a.add(e.sold, -1)
+			}
+			delete(l.entries, locator)
+		}
+	}
+	for k, v := range l.legs {
+		if mine(k) {
+			l.total -= v
+			delete(l.legs, k)
+		}
+	}
+	for k := range l.seats {
+		if mine(k) {
+			delete(l.seats, k)
+		}
+	}
+	delete(l.accounts, c)
+	l.epoch++
 }

@@ -480,6 +480,9 @@ type Sim struct {
 	// slots, late aircraft, crews -- decided once from the schedule so every
 	// machine agrees; see internal/dayplan.
 	fate *dayplan.Plan
+	// od is which carriers are in the operating day before the UTC day,
+	// and the plan of that day (opday.go).
+	od opDays
 	// econ is the world's money side: the calendar, the fuel market, the
 	// fleets and what they cost. See economy.go.
 	econ *economy
@@ -892,7 +895,11 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		s.calendar = true
 		_, planOpts.Calendar = s.Day()
 	}
-	s.setUTCPlan(dayplan.BuildWith(m, opts.day(m), delayFor, planOpts))
+	if s.localClock() {
+		s.bootPlans(m, opts.day(m), planOpts)
+	} else {
+		s.setUTCPlan(dayplan.BuildWith(m, opts.day(m), delayFor, planOpts))
+	}
 	s.noc = newNOCDesk(opts)
 	s.Airline = airline.New(opts.DecisionWindow)
 	s.initAudit(opts)
@@ -1454,14 +1461,22 @@ func (s *Sim) awaitCoupons(ctx context.Context, limit time.Duration) int {
 // date of the wire again and again. A booking for a later date of the
 // wire is of a day that the world does not fly, and the new day's
 // bookings have the locators of the day before.
-func (s *Sim) purgeTenants(ctx context.Context, before time.Time) {
+func (s *Sim) purgeTenants(ctx context.Context, before time.Time) { s.purgeTenantsOf(ctx, before, nil) }
+
+// purgeTenantsOf is purgeTenants for the books of some carriers: only has
+// them, and nil is each book of the world. A purge for some carriers does
+// not retire a day of the database, which has the days of each carrier,
+// and does not purge the book of a distribution system.
+func (s *Sim) purgeTenantsOf(ctx context.Context, before time.Time, only map[string]bool) {
 	// whole is the records that went because their book goes whole. On a
 	// database they are the records of other days: the day's partitions
 	// have gone before.
 	var msgs, recs, parts, whole int
 	codes := make([]string, 0, len(s.Tenants))
 	for code := range s.Tenants {
-		codes = append(codes, code)
+		if only == nil || only[code] {
+			codes = append(codes, code)
+		}
 	}
 	sort.Strings(codes)
 	stores := map[string]store.Store{}
@@ -1470,7 +1485,7 @@ func (s *Sim) purgeTenants(ctx context.Context, before time.Time) {
 	}
 	// The distribution systems' books go with the day too, when they are
 	// on the database; in memory they are bounded and forget on their own.
-	if s.gdsDB != nil {
+	if s.gdsDB != nil && only == nil {
 		for _, g := range s.GDSes {
 			codes = append(codes, g.Designator)
 			stores[g.Designator] = g.Store
@@ -1481,7 +1496,7 @@ func (s *Sim) purgeTenants(ctx context.Context, before time.Time) {
 	// in-memory message logs are purged node by node as before.
 	cutoff := s.utcDate().UTC().Truncate(24 * time.Hour).Add(24 * time.Hour)
 	for _, db := range []*store.Postgres{s.tenantDB, s.gdsDB} {
-		if db == nil {
+		if db == nil || only != nil {
 			continue
 		}
 		got, err := db.RetireBefore(ctx, cutoff)
@@ -1781,12 +1796,19 @@ func (s *Sim) recountLedger(ctx context.Context, books []slowBook, coarse []stor
 // rebuildInventories counts every tenant's book of record into its seat
 // inventory, after a fill or a purge and at boot: what is sold is what the
 // store says is sold.
-func (s *Sim) rebuildInventories(ctx context.Context) {
+func (s *Sim) rebuildInventories(ctx context.Context) { s.rebuildInventoriesOf(ctx, nil) }
+
+// rebuildInventoriesOf is rebuildInventories for some carriers: only has
+// them, and nil is each carrier.
+func (s *Sim) rebuildInventoriesOf(ctx context.Context, only map[string]bool) {
 	started := time.Now()
 	seats, failed := 0, 0
 	for code, t := range s.Tenants {
 		if ctx.Err() != nil {
 			return
+		}
+		if only != nil && !only[code] {
+			continue
 		}
 		n, err := t.RebuildInventory(ctx)
 		if err != nil {
@@ -1847,11 +1869,35 @@ func (s *Sim) dayFilled(ctx context.Context) bool {
 // books of record: the manifest's flights for the carriers run here, at
 // the configured load factor, deterministically from the seed. See
 // internal/fill for what a filled record is.
-func (s *Sim) fillDay(ctx context.Context) {
+func (s *Sim) fillDay(ctx context.Context) { s.fillDayOf(ctx, nil) }
+
+// fillDayOf is fillDay for the books of some carriers, when their
+// operating day begins: only has them, and nil is each carrier, on the UTC
+// day of the world. The carriers of only are in 1 day of the world.
+func (s *Sim) fillDayOf(ctx context.Context, only map[string]bool) {
 	if s.fill <= 0 || len(s.Tenants) == 0 {
 		return
 	}
 	sub := &world.Manifest{Flights: s.flightsOn(s.calendarDay())}
+	if only != nil {
+		// A fill writes 1 date of the wire. The carriers of a world by the
+		// local clock have the date at their hubs, which can be 2 dates.
+		by := map[time.Time]map[string]bool{}
+		for code := range only {
+			date := s.dateOf(code)
+			if by[date] == nil {
+				by[date] = map[string]bool{}
+			}
+			by[date][code] = true
+		}
+		if len(by) > 1 {
+			for _, some := range by {
+				s.fillDayOf(ctx, some)
+			}
+			return
+		}
+		sub.Flights = s.flightsOfDay(only)
+	}
 	started := time.Now()
 	sink := func(ctx context.Context, carrier string, recs []*pnr.PNR) error {
 		t, ok := s.Tenants[carrier]
@@ -1877,19 +1923,42 @@ func (s *Sim) fillDay(ctx context.Context) {
 		}
 		return nil
 	}
-	s.Ledger.Reset()
-	for _, t := range s.Tenants {
+	if only == nil {
+		s.Ledger.Reset()
+	}
+	for code, t := range s.Tenants {
+		if only != nil && !only[code] {
+			continue
+		}
+		if only != nil {
+			// The ledger has the days of the other carriers.
+			s.Ledger.Drop(code)
+		}
 		// The upgrades of the day before are not today's.
 		t.ResetUpgrades()
 	}
 	day := s.utcDay()
 	opts := s.fillOptions(day)
+	for code := range only {
+		// The day and the date of the carriers whose day begins.
+		day = s.dayOf(code)
+		opts = s.fillOptionsOn(day, s.calendarDayOf(code))
+		opts.Day = s.dateOf(code)
+		break
+	}
+	if s.localClock() {
+		// The bands of the load are by the clock of each airport.
+		days := s.utcPlan().Days()
+		opts.Hour = func(f world.Flight) int { return days.ClockAt(f.From, f.DepMin).Hour() }
+	}
 	opts.Remembered = s.remembered(day)
 	opts.Done = s.filled
 	// What each flight's booking window did, for the revenue management
 	// desk.
 	s.rev.mu.Lock()
-	s.rev.window = map[string]fill.Result{}
+	if only == nil || s.rev.window == nil {
+		s.rev.window = map[string]fill.Result{}
+	}
 	s.rev.mu.Unlock()
 	opts.Each = func(f world.Flight, r fill.Result) {
 		s.windowed(f, r)
@@ -1919,7 +1988,9 @@ func (s *Sim) fillDay(ctx context.Context) {
 		s.log.Error("filling the day failed", "err", err, "records_written", plan.Records)
 		return
 	}
-	if s.rm != nil && !opts.Remembered {
+	if s.rm != nil && !opts.Remembered && only == nil {
+		// In a world by the local clock the records have a day when each
+		// carrier has sold it: at the next 00:00 UTC (turnWorld).
 		s.rm.SetDay(day)
 		s.saveRevenueMemory()
 	}
@@ -1929,7 +2000,9 @@ func (s *Sim) fillDay(ctx context.Context) {
 		s.priced(code, p.Network)
 	}
 	s.rmBase.Store(&sync.Map{})
-	s.ledgerFilled.Store(true)
+	if only == nil {
+		s.ledgerFilled.Store(true)
+	}
 	s.log.Info("day filled", "load_factor", s.fill, "carriers", plan.Carriers, "flights", plan.Flights,
 		"records", plan.Records, "passengers", plan.Passengers, "seats", plan.Seats,
 		"connecting", plan.Connecting, "seats_overbooked", plan.Over, "took", time.Since(started).Round(time.Millisecond).String())
@@ -2231,9 +2304,6 @@ func (s *Sim) Settled(ctx context.Context, locator string) (bool, error) {
 // a thaw jumps the day to where it should be; the catch-up is clamped so the
 // first tick replays the recent past rather than a whole frozen week.
 func (s *Sim) FlyDay(ctx context.Context) {
-	// The largest backlog one tick will replay after a pause.
-	const maxCatchUp = 120
-
 	pos := func(at time.Time) int { return int(s.utcPos(at)) }
 	// The day the world flies is the day it sold: bookings are for the
 	// selling date, so that is the date the name lists ask the stores about
@@ -2259,7 +2329,13 @@ func (s *Sim) FlyDay(ctx context.Context) {
 			release = s.holdClock("writing the bookings that the day's flights already hold", len(s.Tenants))
 			s.purgeTenants(ctx, time.Now())
 			s.burnIn(ctx)
-			s.fillDay(ctx)
+			if s.localClock() {
+				for _, in := range s.daysNow() {
+					s.fillDayOf(ctx, in)
+				}
+			} else {
+				s.fillDay(ctx)
+			}
 		}
 		// The groups that want space on tomorrow's flights ask today.
 		s.askGroups(ctx, s.utcDay()+1)
@@ -2296,54 +2372,79 @@ func (s *Sim) FlyDay(ctx context.Context) {
 		case <-tick.C:
 		}
 		cur := pos(time.Now())
-		switch {
-		case steppedBack(prev, cur):
-			// A step back is not midnight: a peer set this clock to the
-			// core's, or the wall clock moved. Nothing is flown twice, and
-			// the day is not closed in the middle of its afternoon.
-			prev = cur
-		case wrapped(prev, cur):
-			// The day wrapped. Its last minutes are flown first: a tick
-			// that crosses midnight would otherwise drop them. What has
-			// not left or landed by midnight is carried into the morning
-			// with the fate it had. Then the books close and the tenants'
-			// books of record start the new day clean.
-			s.loopAt("flying the last minutes of the day")
-			s.flyFlights(ctx, day, prev, dayMinutes, sky)
-			s.lastCall(ctx, day)
-			sky.overnight(s, day)
-			// The new day starts before its first minute, so that what is
-			// due at 00:00 is in the first window.
-			prev = -1
-			s.loopFrom.Store(-1)
-			if s.wrapDay(ctx) {
-				return
-			}
+		var ended bool
+		if prev, ended = s.loopTurn(ctx, day, prev, cur, sky); ended {
+			return
 		}
-		if cur-prev > maxCatchUp {
-			prev = cur - maxCatchUp
-		}
-		s.loopAt("the day's weather, operations centres and labour")
-		s.weatherIncidents(prev, cur)
-		s.defectTick(ctx, prev, cur)
-		s.advise(ctx, cur)
-		s.nocTick(ctx, cur)
-		s.recoveryTick(ctx, prev, cur)
-		s.labourTick(ctx, prev, cur)
-		// Four times a day the fares are filed: the desks see what moved
-		// since the last filing and answer it.
-		s.loopAt("the pricing desks")
-		s.pricingTicks(ctx, prev, cur)
-		s.loopAt("the flights due")
-		s.flyFlights(ctx, day, prev, cur, sky)
-		if prev >= 0 && cur/60 != prev/60 {
-			// Each hour the desks look at the aircraft that the day
-			// leaves where their lines do not begin.
-			s.desksOfTheHour(ctx)
-		}
-		prev = cur
 		s.loopTurned(time.Now())
 	}
+}
+
+// loopTurn is 1 turn of the loop of the day: what the world owes the
+// minutes from prev to cur of the clock. It returns the minute to which
+// the loop has flown, and whether the world has ended its day to take a
+// schedule change.
+func (s *Sim) loopTurn(ctx context.Context, day time.Time, prev, cur int, sky *skyState) (int, bool) {
+	// The largest backlog one tick will replay after a pause.
+	const maxCatchUp = 120
+	switch {
+	case steppedBack(prev, cur):
+		// A step back is not midnight: a peer set this clock to the
+		// core's, or the wall clock moved. Nothing is flown twice, and
+		// the day is not closed in the middle of its afternoon.
+		prev = cur
+	case wrapped(prev, cur):
+		// The day wrapped. Its last minutes are flown first: a tick
+		// that crosses midnight would otherwise drop them. What has
+		// not left or landed by midnight is carried into the morning
+		// with the fate it had. Then the books close and the tenants'
+		// books of record start the new day clean.
+		s.loopAt("flying the last minutes of the day")
+		s.flyFlights(ctx, day, prev, dayMinutes, sky)
+		if s.localClock() {
+			// A world by the local clock: the UTC day of the world
+			// turns here, and each carrier's day at its own minute
+			// (roll.go).
+			s.turnWorld(ctx)
+			prev = -1
+			s.loopFrom.Store(-1)
+			break
+		}
+		s.lastCall(ctx, day)
+		sky.overnight(s, day)
+		// The new day starts before its first minute, so that what is
+		// due at 00:00 is in the first window.
+		prev = -1
+		s.loopFrom.Store(-1)
+		if s.wrapDay(ctx) {
+			return prev, true
+		}
+	}
+	if cur-prev > maxCatchUp {
+		prev = cur - maxCatchUp
+	}
+	s.loopAt("the day's weather, operations centres and labour")
+	s.weatherIncidents(prev, cur)
+	s.defectTick(ctx, prev, cur)
+	s.advise(ctx, cur)
+	s.nocTick(ctx, cur)
+	s.recoveryTick(ctx, prev, cur)
+	s.labourTick(ctx, prev, cur)
+	// Four times a day the fares are filed: the desks see what moved
+	// since the last filing and answer it.
+	s.loopAt("the pricing desks")
+	s.pricingTicks(ctx, prev, cur)
+	s.loopAt("the flights due")
+	// The carriers whose operating day begins in these minutes: the
+	// loop flies each of them to the end of its day and turns it.
+	prev = s.flyToRolls(ctx, day, prev, cur, sky)
+	s.flyFlights(ctx, day, prev, cur, sky)
+	if prev >= 0 && cur/60 != prev/60 {
+		// Each hour the desks look at the aircraft that the day
+		// leaves where their lines do not begin.
+		s.desksOfTheHour(ctx)
+	}
+	return cur, false
 }
 
 // wrapped reports whether the clock went through midnight between 2
@@ -2397,8 +2498,10 @@ type skyState struct {
 // world that starts in the middle of one: they land.
 func (s *Sim) aloftAt(day time.Time, pos int) *skyState {
 	sky := &skyState{air: map[string]*aloft{}, late: map[string]*aloft{}, gone: map[string]*aloft{}}
-	yesterday := day.AddDate(0, 0, -1)
 	for code, t := range s.Tenants {
+		// The minute and the date of the carrier's own day.
+		pos, day := s.minuteAt(code, pos), s.dayDate(code, day)
+		yesterday := day.AddDate(0, 0, -1)
 		for _, f := range s.timetable(code) {
 			today := s.fliesOn(f, day)
 			fate := s.fateOf(f)
@@ -2429,16 +2532,34 @@ func (s *Sim) aloftAt(day time.Time, pos int) *skyState {
 // the air lands at its time on the new day's clock. A flight that its
 // delay has pushed past midnight leaves then, with the delay it had: the
 // new day's plan is for the new day's flights.
-func (sky *skyState) overnight(s *Sim, day time.Time) {
+func (sky *skyState) overnight(s *Sim, day time.Time) { sky.overnightOf(s, day, nil) }
+
+// overnightOf is overnight for the flights of some carriers: only has
+// them, and nil is each carrier.
+func (sky *skyState) overnightOf(s *Sim, day time.Time, only map[string]bool) {
 	for _, x := range sky.air {
+		if only != nil && !only[x.f.Carrier] {
+			continue
+		}
 		x.due -= dayMinutes
 		x.today = false
 	}
 	// A cancellation ends with its day: each carrier lets its cancelled
 	// flights go when the day turns. The hour one of them would have
 	// landed, if it is after midnight, belongs to no flight.
-	sky.gone = map[string]*aloft{}
+	if only == nil {
+		sky.gone = map[string]*aloft{}
+	}
+	for key, x := range sky.gone {
+		if only[x.f.Carrier] {
+			delete(sky.gone, key)
+		}
+	}
 	for code, t := range s.Tenants {
+		if only != nil && !only[code] {
+			continue
+		}
+		day := s.dayDate(code, day)
 		for _, f := range s.flying(code) {
 			if s.fateOf(f).Cancelled && !s.External(code) {
 				continue
@@ -2470,7 +2591,8 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 	s.agenciesAt(ctx, cur)
 	// Yesterday's flights that leave after midnight.
 	for key, x := range sky.late {
-		if x.due <= cur {
+		if x.due <= s.minuteAt(x.f.Carrier, cur) {
+			day := s.dayDate(x.f.Carrier, day)
 			s.departure(ctx, x.t, x.f, day, x.reg, x.depDelay)
 			x.due = x.f.ArrMin + x.arrDelay - dayMinutes
 			sky.air[key] = x
@@ -2485,6 +2607,11 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 			// carrier's own story (name lists, check-in, the door, the
 			// cancellation it announces) to the node.
 			external := s.External(code)
+			// The minutes of the carrier's own day: a carrier that is in
+			// the day before has them 1,440 later, and its day begins at
+			// its own minute.
+			prev, cur := s.windowOf(code, prev, cur)
+			begins, day := s.dayBegins(code), s.dayDate(code, day)
 			if !external {
 				// The parties of cancelled flights that were not told, and
 				// are at the airport by now, answer (host/notices.go).
@@ -2506,7 +2633,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 				// midnight is of a flight that flies: a minute before
 				// the midnight is on this evening, for tomorrow.
 				mine := func(at int) bool {
-					if at < 0 {
+					if at < begins {
 						return next
 					}
 					return today
@@ -2582,8 +2709,8 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					_, asking := s.deciding.Load(dayplan.Key(f))
 					if _, done := s.announced.Load(dayplan.Key(f)); !done && !asking && !fate.Left {
 						at, due := f.DepMin-cancelledBefore, f.DepMin+depDelay
-						if w := wrapMin(at); (w > prev && w <= cur) || (at <= prev && (prev < due || due >= int(s.loopFrom.Load()))) {
-							if w := wrapMin(f.DepMin - deskBefore); w > prev && w <= cur {
+						if w := wrapFrom(begins, at); (w > prev && w <= cur) || (at <= prev && (prev < due || due >= int(s.loopFrom.Load()))) {
+							if w := wrapFrom(begins, f.DepMin-deskBefore); w > prev && w <= cur {
 								announceAfter = true
 							} else {
 								go s.announceCancellation(ctx, t, f, day, fate.Reason)
@@ -2612,7 +2739,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 				// United States has the time of the command centre's
 				// program, and a flight of a required reroute has its
 				// route: see flow.go.
-				if w := wrapMin(f.DepMin - slotBefore); !cancelled && mine(f.DepMin-slotBefore) && w > prev && w <= cur {
+				if w := wrapFrom(begins, f.DepMin-slotBefore); !cancelled && mine(f.DepMin-slotBefore) && w > prev && w <= cur {
 					switch {
 					case fate.Program != "":
 						go s.askEDCT(ctx, f, fate)
@@ -2639,7 +2766,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 						if !mine(w) {
 							continue
 						}
-						if w < 0 {
+						if w < begins {
 							w += dayMinutes
 						}
 						if w > prev && w <= cur && s.NodeURL(code) != "" {
@@ -2670,7 +2797,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					if !mine(w) {
 						continue
 					}
-					if w < 0 {
+					if w < begins {
 						// A departure in the first hours after midnight
 						// opens its counter the evening before. Left
 						// negative, these windows never came and the
@@ -2744,6 +2871,8 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 	// person has closed its airport, its departure control record is let
 	// go, and nothing arrives at the closed field.
 	for key, x := range sky.air {
+		// The minute and the date of the flight's carrier.
+		cur, day := s.minuteAt(x.f.Carrier, cur), s.dayDate(x.f.Carrier, day)
 		fate := s.fateOf(x.f)
 		x.land(fate.ArrDelay)
 		if !x.said && leftItsHold(fate, cur) {
@@ -2767,11 +2896,11 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 	// A cancelled flight is let go at the hour it would have landed. It
 	// stays closed for sale until the day ends.
 	for key, x := range sky.gone {
-		if x.due <= cur {
+		if x.due <= s.minuteAt(x.f.Carrier, cur) {
 			// A flight that was put back since is not let go: it flies,
 			// and its departure control record is the one of its new time.
 			if s.fateOf(x.f).Cancelled {
-				x.t.ForgetCancelled(ctx, x.f, day)
+				x.t.ForgetCancelled(ctx, x.f, s.dayDate(x.f.Carrier, day))
 			}
 			delete(sky.gone, key)
 		}
@@ -4250,7 +4379,11 @@ func (s *Sim) chaos(action, iata string) error {
 			return nil
 		}
 		s.log.Info("chaos: airport closed", "airport", iata)
-		s.utcPlan().Close(s.Manifest, iata, s.utcMinute())
+		// The closure is at a UTC moment: each live plan has it at its
+		// own minute of that moment.
+		for _, p := range s.livePlans() {
+			p.Close(s.Manifest, iata, s.utcMinute()+p.shift)
+		}
 		go s.cancelFlightsTouching(iata)
 		return nil
 	case "reopen":
@@ -4270,7 +4403,11 @@ func (s *Sim) chaos(action, iata string) error {
 // and that lands at the airport after all: the flight held there, or had
 // not come there.
 func (s *Sim) landsAfterAll(iata string) {
-	_, back := s.utcPlan().Reopen(s.Manifest, iata, s.utcMinute())
+	var back []world.Flight
+	for _, p := range s.livePlans() {
+		_, flights := p.Reopen(s.Manifest, iata, s.utcMinute()+p.shift)
+		back = append(back, s.readersOf(p, flights)...)
+	}
 	for _, f := range back {
 		// A later closure of the airport is a new thing to tell of.
 		s.nightTold.Delete(dayplan.Key(f))
@@ -4441,6 +4578,10 @@ func (s *Sim) arrival(ctx context.Context, t *host.Tenant, f world.Flight, day t
 func (s *Sim) taxi(f world.Flight) (out, in int) {
 	return s.flightPlan(f).TaxiOut(f), s.flightPlan(f).TaxiIn(f)
 }
+
+// wrapFrom folds a minute into the day of a carrier that begins at a
+// minute: from that minute to 1,440 after it. With 0 it is wrapMin.
+func wrapFrom(begins, m int) int { return begins + wrapMin(m-begins) }
 
 // wrapMin folds a minute of the day into 0..1440.
 func wrapMin(m int) int {

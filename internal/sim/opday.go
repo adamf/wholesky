@@ -2,7 +2,11 @@ package sim
 
 import (
 	"strings"
+	"sync"
+	"sync/atomic"
 	"time"
+
+	"github.com/adamf/wholesky/internal/airline"
 
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/world"
@@ -21,6 +25,13 @@ import (
 // that. Its minute of that day is m, or m + 1,440 before its DayStart.
 // The minute of a carrier is thus a minute of its flights: a comparison
 // with DepMin or ArrMin needs no more arithmetic.
+//
+// The world keeps which carriers are in the day before (opDays). The loop
+// of the day sets it: each carrier at 00:00 UTC, and a carrier leaves it
+// when the loop turns the carrier's day (roll.go). The plan of the day
+// before stays alive for those carriers, so the world has 2 plans for
+// some hours of each UTC day. A world by the UTC clock has no carrier in
+// the day before, and 1 plan.
 //
 // So the code of this package does not read the clock, the day number,
 // the day's plan or the date of the wire itself. It asks 1 of 2 kinds of
@@ -45,6 +56,114 @@ import (
 
 // dayMinutes is the minutes of a day.
 const dayMinutes = 24 * 60
+
+// opDays is the state of the carriers' operating days in a world by the
+// local clock.
+type opDays struct {
+	// any says 1 carrier or more is in the day before the UTC day. The
+	// questions about a carrier's day read it first: a world by the UTC
+	// clock pays no lock for them. swaps says the world has a new plan at
+	// each 00:00 UTC, as a world by the local clock has: the plan of the
+	// UTC day is then read under mu. A world by the UTC clock has 1 plan
+	// from its start, and builds each day in it.
+	any   atomic.Bool
+	swaps atomic.Bool
+	mu    sync.RWMutex
+	// back is the carriers that are in the operating day before the UTC
+	// day of the world, and was the plan of that day.
+	back map[string]bool
+	was  *dayplan.Plan
+	// from is the minute before the first minute that the loop has not
+	// flown for a carrier whose day just turned. started is when each
+	// carrier's day began, by the wall clock. closed is the scorecard
+	// with which each carrier's last day closed. Only the loop of the day
+	// reads and writes the 3.
+	from    map[string]int
+	started map[string]time.Time
+	closed  map[string]airline.Scorecard
+	// settle says the UTC day has turned and the world has not yet settled
+	// the day that ended. settling counts the settlements at work.
+	settle   bool
+	settling sync.WaitGroup
+	// opts is the options with which the world's first plans were built.
+	opts dayplan.Options
+	// local is the answer of localClock.
+	local     bool
+	localOnce sync.Once
+}
+
+// localClock reports whether the world's schedule is by the local clock
+// of each airport: the manifest says so (world.Manifest.Clock).
+func (s *Sim) localClock() bool {
+	s.od.localOnce.Do(func() {
+		s.od.local = s.Manifest != nil && s.Manifest.Clock == world.ClockLocal
+	})
+	return s.od.local
+}
+
+// isBack reports whether a carrier is in the operating day before the UTC
+// day of the world.
+func (s *Sim) isBack(code string) bool {
+	if !s.od.any.Load() {
+		return false
+	}
+	s.od.mu.RLock()
+	defer s.od.mu.RUnlock()
+	return s.od.back[code] || s.od.back[strings.ToUpper(code)]
+}
+
+// setBack says which carriers are in the day before the UTC day, with the
+// plan of that day. No carrier and no plan is the state of a world in
+// which each carrier is in the UTC day.
+func (s *Sim) setBack(back map[string]bool, was *dayplan.Plan) {
+	s.od.mu.Lock()
+	s.od.back, s.od.was = back, was
+	if len(back) == 0 {
+		s.od.back, s.od.was = nil, nil
+	}
+	s.od.any.Store(len(back) > 0)
+	s.od.mu.Unlock()
+}
+
+// daysFromClock puts each carrier in its operating day by the world's
+// clock: in the day before when the clock is before its DayStart. A world
+// does this 1 time, when it starts, and the loop of the day moves each
+// carrier on from there. was is the plan of the day before.
+func (s *Sim) daysFromClock(was *dayplan.Plan) {
+	back := map[string]bool{}
+	if m := s.utcMinute(); m >= 0 {
+		for code, c := range s.carriers {
+			if m < c.DayStart {
+				back[code] = true
+			}
+		}
+	}
+	s.setBack(back, was)
+}
+
+// livePlan is a plan that a carrier reads now, with the minutes from
+// 00:00 UTC of the plan's day to 00:00 UTC of the world's day: 0 for the
+// plan of the UTC day and 1,440 for the plan of the day before.
+type livePlan struct {
+	*dayplan.Plan
+	shift int
+}
+
+// livePlans is each plan that a carrier reads now: the plan of the UTC
+// day, and the plan of the day before while a carrier is in it. A thing
+// that happens at a UTC moment is given to each of them, at its own
+// minute.
+func (s *Sim) livePlans() []livePlan {
+	out := []livePlan{{s.utcPlan(), 0}}
+	if s.od.any.Load() {
+		s.od.mu.RLock()
+		if s.od.was != nil {
+			out = append(out, livePlan{s.od.was, dayMinutes})
+		}
+		s.od.mu.RUnlock()
+	}
+	return out
+}
 
 // utcPos is the position of the world's clock at a moment of the wall
 // clock: the minutes after 00:00 UTC of the world's day, with their
@@ -88,13 +207,54 @@ func (s *Sim) utcDate() time.Time { return s.BookingDate }
 
 // utcPlan is the plan of the world's UTC day: each flight of each
 // carrier at its own minutes.
-func (s *Sim) utcPlan() *dayplan.Plan { return s.fate }
+func (s *Sim) utcPlan() *dayplan.Plan {
+	if !s.od.swaps.Load() {
+		return s.fate
+	}
+	// A world by the local clock has a new plan at each 00:00 UTC, and
+	// the desks read the plan beside the loop.
+	s.od.mu.RLock()
+	defer s.od.mu.RUnlock()
+	return s.fate
+}
 
 // setUTCPlan gives the world the plan of its UTC day.
-func (s *Sim) setUTCPlan(p *dayplan.Plan) { s.fate = p }
+func (s *Sim) setUTCPlan(p *dayplan.Plan) {
+	s.od.mu.Lock()
+	s.fate = p
+	s.od.mu.Unlock()
+}
 
 // planned reports whether the world has a plan of the day.
-func (s *Sim) planned() bool { return s.fate != nil }
+func (s *Sim) planned() bool { return s.utcPlan() != nil }
+
+// readersOf is the flights of a list whose carriers read a plan now. Each
+// plan has each flight, and a thing that a plan says of a flight is for
+// the carrier only when the carrier is in the day of that plan.
+func (s *Sim) readersOf(p livePlan, flights []world.Flight) []world.Flight {
+	if !s.od.any.Load() {
+		return flights
+	}
+	var out []world.Flight
+	for _, f := range flights {
+		if s.flightPlan(f) == p.Plan {
+			out = append(out, f)
+		}
+	}
+	return out
+}
+
+// inEachPlan gives a thing that happens at a UTC moment to each live plan,
+// and returns the flights that it changed for the carriers that read the
+// plan. do has the plan and the minutes from 00:00 UTC of the plan's day
+// to 00:00 UTC of the world's day.
+func (s *Sim) inEachPlan(do func(p livePlan) []world.Flight) []world.Flight {
+	var changed []world.Flight
+	for _, p := range s.livePlans() {
+		changed = append(changed, s.readersOf(p, do(p))...)
+	}
+	return changed
+}
 
 // minute and today are the names of utcMinute and utcDay from before a
 // carrier had a day of its own. The tests of that time read them.
@@ -117,11 +277,10 @@ func (s *Sim) dayBegins(code string) int {
 func (s *Sim) dayEnds(code string) int { return s.dayBegins(code) + dayMinutes }
 
 // minuteAt is a carrier's minute of its operating day at a minute of the
-// UTC day: the same minute at or after the carrier's DayStart, and that
-// minute and 1,440 before it, when the carrier is still in the day
-// before. A minute under 0 is no minute and stays as it is.
+// UTC day: the same minute, and that minute and 1,440 while the carrier
+// is still in the day before. A minute under 0 is no minute and stays as it is.
 func (s *Sim) minuteAt(code string, utc int) int {
-	if utc >= 0 && utc < s.dayBegins(code) {
+	if utc >= 0 && s.isBack(code) {
 		return utc + dayMinutes
 	}
 	return utc
@@ -135,7 +294,7 @@ func (s *Sim) minuteOf(code string) int { return s.minuteAt(code, s.utcMinute())
 // wall clock: its minute, with the fraction of the world's clock.
 func (s *Sim) posOf(code string, at time.Time) float64 {
 	pos := s.utcPos(at)
-	if pos < float64(s.dayBegins(code)) {
+	if s.isBack(code) {
 		return pos + dayMinutes
 	}
 	return pos
@@ -146,15 +305,25 @@ func (s *Sim) posOf(code string, at time.Time) float64 {
 // 1 less before it.
 func (s *Sim) dayOf(code string) int64 {
 	day := s.utcDay()
-	if m := s.utcMinute(); m >= 0 && m < s.dayBegins(code) {
+	if s.isBack(code) {
 		return day - 1
 	}
 	return day
 }
 
-// dayPlan is the plan of a carrier's operating day. The world has 1 plan
-// at a time now, the plan of its UTC day, and each carrier reads it.
-func (s *Sim) dayPlan(code string) *dayplan.Plan { return s.fate }
+// dayPlan is the plan of a carrier's operating day: the plan of the UTC
+// day, or the plan of the day before for a carrier that is still in it.
+func (s *Sim) dayPlan(code string) *dayplan.Plan {
+	if !s.od.any.Load() {
+		return s.utcPlan()
+	}
+	s.od.mu.RLock()
+	defer s.od.mu.RUnlock()
+	if s.od.was != nil && (s.od.back[code] || s.od.back[strings.ToUpper(code)]) {
+		return s.od.was
+	}
+	return s.fate
+}
 
 // flightPlan is the plan that has a flight: the plan of the operating day
 // of the carrier that sells it, in whose schedule the flight is.
@@ -165,9 +334,51 @@ func (s *Sim) fateOf(f world.Flight) dayplan.Flight { return s.flightPlan(f).Of(
 
 // dateOf is the date of the wire of a carrier's operating day: the date
 // of its bookings, of its messages and of what its pages show. The world
-// sells and flies 1 date of the wire again and again, and each carrier
-// has that date now.
-func (s *Sim) dateOf(code string) time.Time { return s.BookingDate }
+// sells and flies 1 date of the wire again and again. In a world by the
+// UTC clock each carrier has that date. In a world by the local clock a
+// carrier has the date at its hub at the minute that its day begins,
+// which is that date or the date after (dayplan.Days): each of its days
+// has the same date of the wire.
+func (s *Sim) dateOf(code string) time.Time {
+	if !s.localClock() {
+		return s.BookingDate
+	}
+	return s.utcPlan().Days().Date(code, s.BookingDate)
+}
+
+// fuelDay is the day of the fuel market of a carrier's operating day. The
+// fuel market has 1 price for each UTC date. A carrier pays, for each
+// flight of an operating day, the price of the date of that day: the date
+// at its hub when the day begins, which is the UTC date or the date after.
+func (s *Sim) fuelDay(code string) int {
+	ahead := int(s.dateOf(code).Sub(s.BookingDate).Hours()/24 + 0.5)
+	return int(s.dayOf(code)) + ahead
+}
+
+// utcOf is a minute of a carrier's operating day as a minute of the UTC
+// day of the world: 1,440 less for a carrier that is in the day before.
+// The flights of 2 carriers are compared by it: they are at 1 moment when
+// they have 1 minute of the UTC day.
+func (s *Sim) utcOf(code string, minute int) int {
+	if s.isBack(code) {
+		return minute - dayMinutes
+	}
+	return minute
+}
+
+// nowOf is the present as a minute of a carrier's operating day, from the
+// present as a minute of the UTC day that a caller has read.
+func (s *Sim) nowOf(code string, utc int) int { return s.minuteAt(code, utc) }
+
+// dayDate is the date of the wire of a carrier's day, for a step of the
+// loop that has the date of the world: that date in a world by the UTC
+// clock, where the loop and a test give the date that they fly.
+func (s *Sim) dayDate(code string, world time.Time) time.Time {
+	if !s.localClock() {
+		return world
+	}
+	return s.dateOf(code)
+}
 
 // Fate is the plan of the world's UTC day.
 func (s *Sim) Fate() *dayplan.Plan { return s.utcPlan() }

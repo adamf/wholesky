@@ -194,13 +194,19 @@ func (s *Sim) groupSeen(f world.Flight, r fill.Result) {
 // flights of a day. Each request is a decision of the seat that holds
 // pricing. With no such seat the answer is the default, at once. The
 // answers are kept for the day's fill.
-func (s *Sim) askGroups(ctx context.Context, day int64) {
+func (s *Sim) askGroups(ctx context.Context, day int64) { s.askGroupsOf(ctx, day, nil) }
+
+// askGroupsOf is askGroups for some carriers: only has them, and nil is
+// each carrier.
+func (s *Sim) askGroupsOf(ctx context.Context, day int64, only map[string]bool) {
 	if !s.grp.on || s.fill <= 0 {
 		return
 	}
 	var codes []string
 	for code := range s.Tenants {
-		codes = append(codes, code)
+		if only == nil || only[code] {
+			codes = append(codes, code)
+		}
 	}
 	sort.Strings(codes)
 	for _, code := range codes {

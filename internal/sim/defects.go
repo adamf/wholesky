@@ -301,7 +301,16 @@ func (s *Sim) defectTick(ctx context.Context, prev, cur int) {
 	if !s.planned() || s.Airline == nil || len(s.Airline.Seats()) == 0 {
 		return
 	}
-	for _, fd := range s.utcPlan().Found(prev, cur) {
+	var found []dayplan.FoundDefect
+	for _, p := range s.livePlans() {
+		for _, fd := range p.Found(max(prev, -1)+p.shift, cur+p.shift) {
+			// A carrier is in each plan, and reads 1 of them.
+			if s.dayPlan(fd.Carrier) == p.Plan {
+				found = append(found, fd)
+			}
+		}
+	}
+	for _, fd := range found {
 		code := fd.Carrier
 		if _, held := s.Airline.Seat(code); !held || s.External(code) {
 			continue

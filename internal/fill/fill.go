@@ -68,6 +68,11 @@ type Options struct {
 	Seed int64
 	// Day is the flown date: segments depart on it and carry its wire date.
 	Day time.Time
+	// Hour, when set, is the hour of the day at which a flight leaves, 0
+	// to 23, by the clock of its airport: the bands of the load by the
+	// hour are by that clock. Unset, the hour is of the UTC clock, as the
+	// minutes of a schedule by the UTC clock are.
+	Hour func(f world.Flight) int
 	// Channels are the distribution systems that sold the records, by
 	// designator; Direct is the share sold by the carrier itself. Default
 	// 1G, 1S, 1A and a quarter direct.
@@ -848,7 +853,12 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	byFrom := map[string][]int{} // flight indexes by boarding point, in departure order
 	byPair := map[string][]int{} // and by boarding point and destination
 	for i, f := range flights {
-		target[i] = int(math.Round(float64(f.Seats) * loadFactor(opts.LoadFactor, f, rng)))
+		if opts.Hour != nil {
+			// The hour by the clock of the airport that the flight leaves.
+			target[i] = int(math.Round(float64(f.Seats) * loadFactorAt(opts.LoadFactor, opts.Hour(f), rng)))
+		} else {
+			target[i] = int(math.Round(float64(f.Seats) * loadFactor(opts.LoadFactor, f, rng)))
+		}
 		byFrom[f.From] = append(byFrom[f.From], i)
 		byPair[f.From+"/"+f.To] = append(byPair[f.From+"/"+f.To], i)
 		plan.Seats += f.Seats
@@ -3111,8 +3121,13 @@ func marketedCopy(op *pnr.PNR, leg world.Flight, owner *allocator, acct string, 
 // target, moved by the hour (the banks people want run fuller than the
 // late evening) and by the flight's own luck.
 func loadFactor(base float64, f world.Flight, rng *rand.Rand) float64 {
+	return loadFactorAt(base, (f.DepMin/60)%24, rng)
+}
+
+// loadFactorAt is loadFactor for a flight that leaves in an hour of the
+// day, by the clock that its passengers live by.
+func loadFactorAt(base float64, hour int, rng *rand.Rand) float64 {
 	lf := base + (rng.Float64()*0.22 - 0.12)
-	hour := (f.DepMin / 60) % 24
 	switch {
 	case hour >= 6 && hour <= 9, hour >= 15 && hour <= 19:
 		lf += 0.05

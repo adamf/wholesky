@@ -312,7 +312,8 @@ func (w way) String() string {
 // the record already holds a flight of the trip.
 func (r *reroutes) ways(t irops.Trip) (ways []way, isHeld func(world.Flight) bool) {
 	s := r.s
-	now := int(s.utcPos(time.Now()))
+	// The present by the day of the carrier whose passengers they are.
+	now := s.minuteOf(r.code)
 	// When the trip was to begin: the passenger is not moved to a flight
 	// that leaves before it.
 	start := 0

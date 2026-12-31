@@ -268,11 +268,16 @@ func (s *Sim) legsAfter(f world.Flight) []world.Flight {
 // evening before, under the plan of a day that ends before it leaves. A
 // flight that holds a slot does not wait. It leaves at the slot's time,
 // and a wait would lose the slot.
-func waitLimit(f world.Flight, fate dayplan.Flight) int {
-	if f.DepMin < waitBefore || fate.Cancelled || fate.CTOT > 0 {
+func waitLimit(f world.Flight, fate dayplan.Flight) int { return waitLimitIn(0, f, fate) }
+
+// waitLimitIn is waitLimit for a flight of a carrier whose operating day
+// begins at a minute of the UTC day: the first 75 minutes and the last 10
+// are of that day.
+func waitLimitIn(begins int, f world.Flight, fate dayplan.Flight) int {
+	if f.DepMin < begins+waitBefore || fate.Cancelled || fate.CTOT > 0 {
 		return 0
 	}
-	return min(waitBound, dayMinutes+doorCloses-f.DepMin)
+	return min(waitBound, begins+dayMinutes+doorCloses-f.DepMin)
 }
 
 // waitForConnections is the ground event 75 minutes before a departure:
@@ -286,7 +291,7 @@ func (s *Sim) waitForConnections(ctx context.Context, t *host.Tenant, f world.Fl
 		return nil
 	}
 	fate := s.fateOf(f)
-	bound := waitLimit(f, fate)
+	bound := waitLimitIn(s.dayBegins(f.Carrier), f, fate)
 	if bound <= 0 {
 		return nil
 	}

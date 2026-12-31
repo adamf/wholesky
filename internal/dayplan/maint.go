@@ -312,8 +312,11 @@ func (p *Plan) checkOf(lk string, legs []world.Flight) CheckState {
 		return c
 	}
 	c := CheckState{Days: int(hash(lk, "check") % CheckDays), Since: -24 * 60, Day: p.dayN}
-	if p.dayN == 0 && p.defects() {
-		c.Defects = seedDefects(lk, 0)
+	if p.dayN <= 0 && p.defects() {
+		// The first day of a world by the UTC clock is day 0. A world by
+		// the local clock begins with the plan of the day before too,
+		// for the carriers whose day 0 has not begun (Plan.Next).
+		c.Defects = seedDefects(lk, p.dayN)
 	}
 	if p.rested[lk] {
 		// The schedule had no leg for the aircraft on the day before. It
@@ -385,7 +388,7 @@ func (p *Plan) nightOf(all map[string][]world.Flight, lk, found string, a *acRun
 	dep, exempt := first.DepMin, at == last.To && p.mm != nil && p.mm.exempt[lk]
 	switch {
 	case at != last.To:
-		dep = 0
+		dep = p.od.Begins(carrier)
 		for _, f := range legs {
 			if f.From == at {
 				dep = f.DepMin
@@ -447,7 +450,7 @@ func (p *Plan) nightCheck(all map[string][]world.Flight, lk, found string, a *ac
 		// the airport where it is, or it is ferried: a ferry can leave at
 		// the first minute of the day. An aircraft that is over its limit
 		// on the next day does not leave a station before its check.
-		dep := 0
+		dep := p.od.Begins(first.Carrier)
 		for _, f := range legs {
 			if f.From == at {
 				dep = f.DepMin

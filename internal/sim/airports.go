@@ -83,7 +83,9 @@ func (w seatWorld) actAirports(code string, a airline.Action) (result string, do
 // waits for a gate. The world's loop calls it in each of its turns. cur is
 // the minute of the day.
 func (s *Sim) workAirports(ctx context.Context, cur int) {
-	s.utcPlan().Surface(s.Manifest, cur)
+	for _, p := range s.livePlans() {
+		p.Surface(s.Manifest, cur+p.shift)
+	}
 	s.nightDesk(ctx)
 	s.gateDesk(ctx, cur)
 }
@@ -100,8 +102,19 @@ const gateAskAhead = 60
 // gateAskAhead minutes or less from the minute at which it asks for a
 // gate.
 func (s *Sim) gateDesk(ctx context.Context, cur int) {
-	for _, f := range s.utcPlan().GateWaiters() {
-		if at := s.flightPlan(f).GateAt(f); at <= cur || at-cur > gateAskAhead {
+	for _, p := range s.livePlans() {
+		s.gateDeskOf(ctx, p, cur+p.shift)
+	}
+}
+
+// gateDeskOf is gateDesk for the flights of 1 plan whose carriers read
+// that plan now, at the minute of the plan.
+func (s *Sim) gateDeskOf(ctx context.Context, p livePlan, cur int) {
+	for _, f := range p.GateWaiters() {
+		if s.flightPlan(f) != p.Plan {
+			continue
+		}
+		if at := p.GateAt(f); at <= cur || at-cur > gateAskAhead {
 			continue
 		}
 		if s.Tenants[f.Carrier] == nil || s.External(f.Carrier) {

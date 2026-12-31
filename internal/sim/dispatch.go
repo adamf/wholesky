@@ -150,6 +150,17 @@ func (d *dispatchDesk) reset() {
 	d.mu.Unlock()
 }
 
+// resetOf is reset for the releases of some carriers.
+func (d *dispatchDesk) resetOf(only map[string]bool) {
+	d.mu.Lock()
+	for key := range d.released {
+		if keyOf(only, key) {
+			delete(d.released, key)
+		}
+	}
+	d.mu.Unlock()
+}
+
 // policyOf is the policy of a carrier.
 func (s *Sim) dispatchPolicy(code string) dispatchPolicy {
 	s.desk.mu.Lock()
@@ -157,16 +168,16 @@ func (s *Sim) dispatchPolicy(code string) dispatchPolicy {
 	return s.desk.policy[code]
 }
 
-// fuelPriceAt is the price of a gallon at an airport, and false in a
-// world with no economy.
-func (s *Sim) fuelPriceAt(iata string) (float64, bool) {
+// fuelPriceAt is the price that a carrier pays for a gallon at an airport
+// on its operating day, and false in a world with no economy.
+func (s *Sim) fuelPriceAt(carrier, iata string) (float64, bool) {
 	if s.desk.price != nil {
 		return s.desk.price(iata), true
 	}
 	if s.econ == nil {
 		return 0, false
 	}
-	return s.econ.fuelPrice(iata), true
+	return s.econ.fuelPriceOn(s.econ.dayFor(carrier), iata), true
 }
 
 // lineOf is the legs of the line of a flight in the order of time, and
@@ -298,8 +309,8 @@ func (s *Sim) tankerFor(f world.Flight, fig dispatch.Figures, pol dispatchPolicy
 	}
 	// A world with no fuel prices has a price of 0 at each airport, and
 	// no saving.
-	here, _ := s.fuelPriceAt(f.From)
-	there, _ := s.fuelPriceAt(next.From)
+	here, _ := s.fuelPriceAt(f.Carrier, f.From)
+	there, _ := s.fuelPriceAt(f.Carrier, next.From)
 	if t := jd.Tanker(1, fig.AirMinutes(f.KM), fig.Performance.Carry, here, there); t.Saving <= 0 {
 		return 0, next
 	}
@@ -344,8 +355,8 @@ func (s *Sim) planRelease(f world.Flight, fate dayplan.Flight, pol dispatchPolic
 		out.hold = int32(math.Max(0, p.HoldMinutes-float64(out.altFuel)/fig.Performance.Hold*60))
 	}
 	if r.Tanker > 0 {
-		here, _ := s.fuelPriceAt(f.From)
-		there, _ := s.fuelPriceAt(next.From)
+		here, _ := s.fuelPriceAt(f.Carrier, f.From)
+		there, _ := s.fuelPriceAt(f.Carrier, next.From)
 		t := jd.Tanker(float64(r.Tanker), fig.AirMinutes(f.KM)+float64(fate.Route), fig.Performance.Carry, here/fuel.KgPerGallon, there/fuel.KgPerGallon)
 		out.saving = cents(t.Saving)
 	}
@@ -425,7 +436,7 @@ func (r *released) uplift(fate dayplan.Flight, taxiIn int) float64 {
 // cost by the flight's distance, which stands for a flight that the desk
 // cannot plan.
 func (s *Sim) fuelCost(f world.Flight, fate dayplan.Flight, was int64) int64 {
-	price, ok := s.fuelPriceAt(f.From)
+	price, ok := s.fuelPriceAt(f.Carrier, f.From)
 	r := s.releaseOf(f, true)
 	if !ok || r == nil {
 		return was
@@ -453,7 +464,7 @@ func (s *Sim) releaseView(f world.Flight, fate dayplan.Flight, r *released) airl
 		v.Over = append(v.Over, fmt.Sprintf("%s by %d kg", o.Limit, o.Kg))
 	}
 	v.Landed = fate.Divert
-	if price, ok := s.fuelPriceAt(f.From); ok {
+	if price, ok := s.fuelPriceAt(f.Carrier, f.From); ok {
 		_, in := s.flightPlan(f).TaxiTimes(f.To)
 		v.FuelCost = cents(fuel.Gallons(r.uplift(fate, in)) * price)
 	}
@@ -479,7 +490,7 @@ func (s *Sim) countRelease(d *airline.DispatchDay, f world.Flight, fate dayplan.
 	}
 	d.BlockKg += int64(r.block)
 	d.BurnKg += int64(math.Round(r.burn(fate, in)))
-	if price, ok := s.fuelPriceAt(f.From); ok {
+	if price, ok := s.fuelPriceAt(f.Carrier, f.From); ok {
 		d.FuelCost += cents(fuel.Gallons(r.uplift(fate, in)) * price)
 	}
 	d.ExtraKg += int64(r.extra)

@@ -544,7 +544,7 @@ func (s *Sim) keepExports(day int64, scores map[string]airline.Scorecard) int {
 			sets := map[string]airline.PackedTable{}
 			size := 0
 			for _, set := range worldSets {
-				t, err := w.exportOf(code, set, sc, day, date, dayEnd, true)
+				t, err := w.exportOf(code, set, sc, day, date, s.closePos(code), true)
 				if err != nil {
 					continue
 				}
@@ -568,7 +568,14 @@ func (s *Sim) keepExports(day int64, scores map[string]airline.Scorecard) int {
 	if s.exports.days == nil {
 		s.exports.days = map[int64]map[string]map[string]airline.PackedTable{}
 	}
-	s.exports.days[day] = kept
+	// The carriers of a world by the local clock close 1 day of the world
+	// at their own minutes: the day has the tables of each of them.
+	if s.exports.days[day] == nil {
+		s.exports.days[day] = map[string]map[string]airline.PackedTable{}
+	}
+	for code, sets := range kept {
+		s.exports.days[day][code] = sets
+	}
 	for d := range s.exports.days {
 		if d <= day-int64(keep) {
 			delete(s.exports.days, d)
