@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"math"
+	"math/rand"
 	"net/http/httptest"
 	"reflect"
 	"sort"
@@ -234,6 +235,149 @@ func TestTheFuelPartOfAFlight(t *testing.T) {
 	}
 }
 
+// The travellers of a market follow the fuel part of the market, worked
+// by hand. The world is 1 October 2026: 13 steps, 1.95 dollars. The
+// schedule is A320s of 180 seats over 1,000 km, as in the test before:
+// 12.870 gallons for a passenger over 1,609 km and 2.4293 over no
+// distance.
+//
+//   - The fuel part of a flight of 1,609 km for a carrier with no hedge
+//     is 1.95 x 12.870 = 25.10, so 25 dollars, and of no length 4.74, so 5
+//     dollars. No lever of a carrier moves it.
+//   - Spirit has a swap and pays 9 steps: 1.35 x 12.870 = 17.37 dollars at
+//     the rule. United has its lever at 0 and no hedge: 25.10 at the
+//     rule. A market that United flies with 300 seats and Spirit with 100
+//     has (25.10 x 300 + 17.37 x 100) / 400 = 23.17, so 23 dollars. A
+//     market that Spirit flies alone has 17 dollars. A market that no
+//     carrier flies nonstop has the part of the home carrier of its
+//     origin, and 25 dollars where the origin has none.
+//   - A lowest regular fare of 165 dollars is 190 dollars with the part.
+//     9 steps down the part of a carrier is -17 dollars and the fare is
+//     148. A part of -99 dollars takes 82, half of the fare in whole
+//     dollars, and leaves 83.
+//   - The mean fare of that market is 165 x 1.21 = 199.65 dollars. With
+//     25 dollars more it is 1.12522 times that, and the travellers are
+//     1.12522 to the power of -0.8: 0.9099. With 17 dollars less they are
+//     0.91485 to the power of -0.8: 1.0738.
+//   - The tariff has 0.8 of the line for 2 airports that it does not
+//     know. The line of 1,609 km is 199.98 dollars, so the lowest regular
+//     fare is 199.98 x 0.8 / 1.21 = 132.22: 132 dollars, and 157 with the
+//     part. The travellers are (1 + 25 / 159.72) to the power of -0.8:
+//     0.8902.
+func TestTheTravellersOfAMarketFollowItsFuel(t *testing.T) {
+	flights := []world.Flight{{Carrier: "UA", Equipment: "320", Seats: 180, KM: 1000}, {Carrier: "NK", Equipment: "320", Seats: 180, KM: 1000}}
+	s := &Sim{econ: fuelEconomy("2026-10-01", flights), tariff: tariff.FromManifest(&world.Manifest{}),
+		commerce: &commerce{fuelShare: map[string]float64{}, home: map[string]string{"SSS": "NK"},
+			seats: map[string]map[string]int{"CCC/DDD": {"UA": 300, "NK": 100}, "EEE/FFF": {"NK": 100}}}}
+	if got := s.marketFuel("AAA", "BBB", 1609); got != 2500 {
+		t.Errorf("the fuel part of a market of 1,609 km is %d cents, want 2,500", got)
+	}
+	if got := s.marketFuel("", "", 0); got != 500 {
+		t.Errorf("the fuel part of a flight of no length is %d cents, want 500", got)
+	}
+	s.setFuelShare("UA", 0, false)
+	s.econ.burn["NK"] = 1000
+	s.econ.hedges["NK"] = []fuel.Hedge{{Kind: fuel.Swap, Strike: 3.00, Gallons: 500, From: 0, To: 100}}
+	if ua, nk := s.fuelPart("UA", 1609), s.fuelPart("NK", 1609); ua != 0 || nk != 1700 {
+		t.Fatalf("with a lever at 0 United carries %d cents, and with a swap Spirit carries %d; want 0 and 1,700 (9 steps: 1.35 x 12.870 = 17.37)", ua, nk)
+	}
+	for _, c := range []struct {
+		o, d string
+		want int64
+	}{{"AAA", "BBB", 2500}, {"CCC", "DDD", 2300}, {"DDD", "CCC", 2300}, {"EEE", "FFF", 1700}, {"SSS", "BBB", 1700}, {"BBB", "SSS", 2500}} {
+		if got := s.marketFuel(c.o, c.d, 1609); got != c.want {
+			t.Errorf("%s-%s: the fuel part of the market is %d cents, want %d", c.o, c.d, got, c.want)
+		}
+	}
+	// United's lever at 2 does not move the part of its market.
+	s.setFuelShare("UA", 2, false)
+	if got, ua := s.marketFuel("CCC", "DDD", 1609), s.fuelPart("UA", 1609); got != 2300 || ua != 5000 {
+		t.Errorf("with United's lever at 2 the market has %d cents and United carries %d; want 2,300 and 5,000", got, ua)
+	}
+	s.setFuelShare("UA", 0, false)
+	// The view of a carrier has the part of the market beside its own: at
+	// 1,000 miles, which is 1,609 km, 25 dollars for the market and 17
+	// for Spirit with its swap.
+	if v := s.fuelFareOf("NK"); v.Parts[2].Miles != 1000 || v.Parts[2].Cents != 1700 || v.Parts[2].Market != 2500 ||
+		!strings.HasSuffix(v.Text, "A fare of 1,000 miles has $17 of fuel in it, and the part of a carrier with no hedge is $25.") {
+		t.Errorf("the view of Spirit has %+v at 1,000 miles and the text %q; want 1,700 cents, 2,500 for a carrier with no hedge, and both in the text", v.Parts[2], v.Text)
+	}
+	for _, c := range []struct{ base, part, want int64 }{{16500, 2500, 19000}, {16500, 0, 16500}, {16500, -1700, 14800}, {16500, -9900, 8300}} {
+		if got := fareWithFuel(c.base, c.part); got != c.want {
+			t.Errorf("a fare of %d cents with a part of %d is %d, want %d", c.base, c.part, got, c.want)
+		}
+	}
+	for _, c := range []struct {
+		base, part int64
+		want       float64
+	}{{16500, 2500, 0.9099}, {16500, 0, 1}, {16500, -1700, 1.0738}, {0, 2500, 1}} {
+		if got := fuelCount(c.base, c.part); math.Abs(got-c.want) > 0.00006 {
+			t.Errorf("a fare of %d cents with a part of %d has %.4f of its travellers, want %.4f", c.base, c.part, got, c.want)
+		}
+	}
+	if got := s.travellerFare("AAA", "BBB", 1609); got != 15700 {
+		t.Errorf("a traveller's money is measured from %d cents, want 15,700", got)
+	}
+	if got := s.baseFare("AAA", "BBB", 1609); got != 13200 {
+		t.Errorf("the lowest regular fare of the months of the fares is %d cents, want 13,200", got)
+	}
+	if got := s.fuelDemand("AAA", "BBB", 1609); math.Abs(got-0.8902) > 0.00006 {
+		t.Errorf("the market has %.4f of its travellers, want 0.8902", got)
+	}
+	// A world with no economy has no fuel part of a market.
+	bare := &Sim{tariff: tariff.FromManifest(&world.Manifest{})}
+	if part, count, fare := bare.marketFuel("AAA", "BBB", 1609), bare.fuelDemand("AAA", "BBB", 1609), bare.travellerFare("AAA", "BBB", 1609); part != 0 || count != 1 || fare != 13200 {
+		t.Errorf("a world with no economy has a part of %d cents, %.4f of the travellers and a fare of %d; want 0, 1 and 13,200", part, count, fare)
+	}
+}
+
+// travellersFollowTheFuel holds the 2 systems that draw a traveller to
+// the fuel part of the market, on a booted world of 1 October 2026: the
+// advance sales and the shop of the day measure a traveller's money from
+// the lowest regular fare with the part, and the pool of a flight in the
+// advance sales has the count of the part.
+func travellersFollowTheFuel(t *testing.T, s *Sim) {
+	t.Helper()
+	opts := s.fillOptions(0)
+	var codes []string
+	for code := range s.Flights {
+		codes = append(codes, code)
+	}
+	sort.Strings(codes)
+	n := 0
+	for _, code := range codes {
+		for _, f := range s.Flights[code] {
+			if n++; n > 40 {
+				return
+			}
+			km := s.tariff.Distance(f.From, f.To)
+			base, part := s.tariff.BaseFare(f.From, f.To, km), s.marketFuel(f.From, f.To, km)
+			if part < 100 {
+				t.Fatalf("%s-%s: the fuel part of the market is %d cents at 13 steps", f.From, f.To, part)
+			}
+			// The fare and the part are of the great circle between the 2
+			// airports, whatever length the caller has.
+			if got := opts.Base(f.From, f.To, f.KM+500); got != base+part {
+				t.Errorf("%s-%s: the advance sales measure a traveller's money from %d cents, want %d and the part of %d", f.From, f.To, got, base, part)
+			}
+			if _, got := s.travellerFor(rand.New(rand.NewSource(1)), f.From, f.To, f.KM+500); got != base+part {
+				t.Errorf("%s-%s: the shop of the day measures a traveller's money from %d cents, want %d and the part of %d", f.From, f.To, got, base, part)
+			}
+			count := math.Pow(1+float64(part)/(float64(base)*tariff.MixRatio()), -0.8)
+			if got := s.fuelDemand(f.From, f.To, f.KM+500); math.Abs(got-count) > 1e-9 {
+				t.Errorf("%s-%s: the market has %.6f of its travellers, want %.6f", f.From, f.To, got, count)
+			}
+			want := s.shareOf(f) * count
+			if got := opts.Share(f); math.Abs(got-want) > 1e-9 || got >= s.shareOf(f) {
+				t.Errorf("%s%s: the pool of the flight is %.6f, want %.6f, which is under the %.6f of a world with no part", f.Carrier, f.Number, got, want, s.shareOf(f))
+			}
+		}
+	}
+	if n == 0 {
+		t.Fatal("the small world has no flight")
+	}
+}
+
 // A carrier follows the fuel that it pays, and a hedge changes that. On
 // 1 October 2026 the index is 4.084 dollars. A carrier that burns 1,000
 // gallons a day has a swap on 500 of them at 3.00 dollars: the swap pays
@@ -315,7 +459,9 @@ func fuelFaresThroughTheServer(t *testing.T, s *Sim, cc, token string, call func
 			p, _ := x.(map[string]any)
 			km := int(math.Round(float64(fuelFareLengths[i]) / milesPerKM))
 			in := s.fuelPart(cc, km)
-			if p["miles"] != float64(fuelFareLengths[i]) || p["cents"] != float64(in) || len(p) != 3 || p["gallons"] != math.Round(s.econ.passengerGallons(cc, km)*10)/10 {
+			// A part has 4 fields: the amount of a carrier with no hedge is
+			// beside the carrier's own since 30 December 2026.
+			if p["miles"] != float64(fuelFareLengths[i]) || p["cents"] != float64(in) || p["market_cents"] != float64(s.marketFuel("", "", km)) || len(p) != 4 || p["gallons"] != math.Round(s.econ.passengerGallons(cc, km)*10)/10 {
 				t.Errorf("the part of %d miles is %v; the world has %d cents", fuelFareLengths[i], p, in)
 			}
 			if in != int64(math.Round(share*float64(s.econ.fuelSteps(cc, day))*fuelStep*s.econ.passengerGallons(cc, km)))*100 {
@@ -375,6 +521,9 @@ func fuelFaresThroughTheServer(t *testing.T, s *Sim, cc, token string, call func
 	theirs, _ := carriers[other].(map[string]any)
 	km := int(math.Round(1000 / milesPerKM))
 	at := s.fuelPart(cc, km)
+	if noHedge := s.marketFuel("", "", km); fuel["market_cents_at_1000_miles"] != float64(noHedge) || noHedge < 100 {
+		t.Errorf("GET /fares.json has %v cents for the fuel part of a carrier with no hedge over 1,000 miles, want %d", fuel["market_cents_at_1000_miles"], noHedge)
+	}
 	if fuel["fare_months"] != 2.12 || fuel["step"] != 0.15 || fuel["index"] != round2(s.econ.fuelIndex(day)) ||
 		mine["share"] != 1.5 || mine["default"] != false || mine["steps"] != float64(s.econ.fuelSteps(cc, day)) || mine["paid"] != round2(s.econ.fuelPaid(cc, day)) || mine["cents_at_1000_miles"] != float64(at) ||
 		theirs["share"] != 1.0 || theirs["default"] != true {
@@ -653,6 +802,7 @@ func TestTheWorldsPricesFollowItsFuel(t *testing.T) {
 func TestACarrierThatCarriesLessFuelTakesTravellers(t *testing.T) {
 	s := fuelWorldAt(t, "2026-10-01")
 	morning(s)
+	travellersFollowTheFuel(t, s)
 	var codes []string
 	for code := range s.Flights {
 		if len(s.Flights[code]) > 0 {

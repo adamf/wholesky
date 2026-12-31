@@ -36,6 +36,33 @@ import "time"
 //
 // The count is of 1 country and 1 year. November 2025 has the flight cuts
 // of a government shutdown, and its factor is probably low.
+//
+// The count of a month is not the travellers for each seat of the world.
+// An airline flies fewer seats in a month with fewer travellers, and the
+// schedule of the world is the same in each month. The Bureau of
+// Transportation Statistics publishes the seats and the passengers of
+// each month, by carrier and segment, in its table T-100 Segment (All
+// Carriers) (https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMG).
+// scripts/t100_months.py works the months out from the files of the
+// table. The 12 files of July 2025 to June 2026 have, in scheduled
+// passenger service to, from and in the United States, 3,777,161 seats
+// on the mean day. The mean day of January 2026 has
+// 3,392,103 seats, which is 0.898 of that, and the mean day of July 2025
+// has 4,067,988, which is 1.077. The passengers of the same files are
+// within 0.03 of the count of the checkpoints in each month: 0.853 in
+// January and 1.127 in July. monthSeats is the seats of the mean day of
+// each month over the mean day of the 12 months.
+//
+// The travellers of a date are for the seats of the world's schedule. So
+// each factor of a month is divided by the seats of that month: a
+// January day has 0.854 / 0.898 = 0.951 of the travellers of the mean
+// day, and a July day 1.105 / 1.077 = 1.026. Until 30 December 2026 the
+// world gave a January day 0.854 of the travellers for each seat that it
+// flies on the mean day.
+//
+// No public table of the seats of each day of the week was read. The
+// schedule of the world has its own days of the week (world.Flight.Days),
+// so the factor of a day of the week stays the count's.
 
 // BusinessShare is the share of travellers on business that the factors
 // of leisure are worked out with.
@@ -47,6 +74,7 @@ var (
 	weekdayBusiness = [7]float64{1.30, 1.15, 1.15, 1.30, 1.10, 0.40, 0.60}
 	monthAll        = [12]float64{0.854, 0.900, 1.003, 0.996, 1.031, 1.097, 1.105, 1.043, 0.967, 1.027, 0.963, 1.005}
 	monthBusiness   = [12]float64{0.95, 1.00, 1.05, 1.05, 1.08, 1.02, 0.85, 0.85, 1.08, 1.12, 1.05, 0.90}
+	monthSeats      = [12]float64{0.898, 0.941, 1.003, 1.027, 1.015, 1.051, 1.077, 1.035, 0.977, 1.008, 0.971, 0.992}
 )
 
 // leisure is the factor of the leisure travellers where all travellers
@@ -58,15 +86,18 @@ func leisure(all, business float64) float64 {
 // monday is a day of the week as a place in the tables: 0 for Monday.
 func monday(day time.Weekday) int { return (int(day) + 6) % 7 }
 
-// DayDemand is the travellers of a date against an ordinary day: a factor
-// for those on business and one for those on leisure. Both are 1 for the
-// zero time, which is a day with no calendar.
+// DayDemand is the travellers of a date against an ordinary day, for the
+// seats of a schedule that is the same in each month: a factor for those
+// on business and one for those on leisure. Each is the factor of the
+// count over the seats that the airlines fly in the month (monthSeats).
+// Both are 1 for the zero time, which is a day with no calendar.
 func DayDemand(date time.Time) (business, leisureFactor float64) {
 	if date.IsZero() {
 		return 1, 1
 	}
 	d, m := monday(date.Weekday()), int(date.Month())-1
-	return weekdayBusiness[d] * monthBusiness[m], leisure(weekdayAll[d], weekdayBusiness[d]) * leisure(monthAll[m], monthBusiness[m])
+	seats := monthSeats[m]
+	return weekdayBusiness[d] * monthBusiness[m] / seats, leisure(weekdayAll[d], weekdayBusiness[d]) * leisure(monthAll[m], monthBusiness[m]) / seats
 }
 
 // OnDay is a market's travellers on a date: the mix with the share on

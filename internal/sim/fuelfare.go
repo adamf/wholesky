@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"math"
+	"sort"
 	"strings"
 
 	"github.com/adamf/wholesky/internal/airline"
@@ -192,6 +193,134 @@ func (s *Sim) fuelPart(carrier string, km int) int64 {
 	return int64(math.Round(dollars)) * 100
 }
 
+// The travellers of a market when the price of fuel moves each fare.
+//
+// A traveller will pay up to a sum that is measured from the lowest
+// regular fare of the market (market.Draw). The half of the leisure
+// travellers who will pay the most pay 1.2 times that fare. That curve
+// is the choice among the fares of 1 market as they are filed. It is not
+// the answer of the travellers to a price that each carrier raises. Until
+// 30 December 2026 the world used it for both: the lowest regular fare
+// was that of the months of the fares, and each fare had the fuel part
+// over it. At 9 steps a fare of 1,000 miles had 21 dollars more, which
+// is 13 % of the lowest regular fare of 165 dollars. A network carrier
+// files class V at 1.06 times that fare. Of 100 leisure travellers, 81
+// will pay class V with no part, and 52 with it.
+//
+// The study that InterVISTAS made for the International Air Transport
+// Association in 2007 has the answer of the count of travellers to a
+// price by how wide the change is (docs/research/rm-fares.md, 4.8): an
+// elasticity of -1.4 for the fares of 1 route, -0.8 for each route of a
+// country, and -0.6 for a group of countries. In the third quarter of
+// 2022 United paid 3.81 dollars for a gallon. Its revenue for a seat-mile
+// was more than 25 % over 2019 and its flights were 87.1 % full, a point
+// fuller (airwaysmag.com, 19 October 2022).
+//
+// So the world has 2 parts:
+//
+//   - The fare from which a traveller's money is measured has the fuel
+//     part of the market in it (marketFuel). A carrier that carries more
+//     than that part is over the market, and its travellers answer as
+//     they answer any dear fare. A carrier that carries less is under it.
+//   - The count of the travellers of the market falls with the price, by
+//     fuelElasticity (fuelDemand).
+//
+// The fuel part of the market does not read the lever of any carrier. It
+// is what the carriers of the market carry at the rule of the autopilot,
+// each with its hedges and its own fleet, as a mean by their seats.
+
+// fuelElasticity is the elasticity of the count of a market's travellers
+// to a price that each carrier of each market moves: the study's figure
+// for each route of a country. The price of fuel moves the fares of more
+// than 1 country, and the study has -0.6 for that. The world uses the
+// figure that loses more travellers: a carrier's hedges and its lever
+// make the change uneven.
+const fuelElasticity = -0.8
+
+// rulePart is the fuel part that a carrier's fares of 1 flight of a
+// length carry at the rule of the autopilot, in dollars: its own steps,
+// with its hedges, times the fuel of its own fleet for a passenger. The
+// carrier's lever is not in it.
+func (s *Sim) rulePart(carrier string, km int) float64 {
+	steps := s.econ.fuelSteps(strings.ToUpper(carrier), int(s.dayOf(carrier)))
+	return autopilotFuelShare * float64(steps) * fuelStep * s.econ.passengerGallons(carrier, km)
+}
+
+// marketFuel is the fuel part of the fares of a market between 2 airports
+// when each carrier follows the rule of the autopilot, in cents and in
+// whole dollars. It is the mean of the parts of the carriers that fly
+// the market nonstop, by their seats (rulePart). A market that no carrier
+// flies nonstop has the part of the home carrier of its origin. A market
+// with neither, and a flight of a length with no market, has the part of
+// a carrier with no hedge and the fleet of the world's whole schedule.
+// No lever of a carrier is in it.
+func (s *Sim) marketFuel(o, d string, km int) int64 {
+	if s.econ == nil {
+		return 0
+	}
+	var sum, n float64
+	if s.commerce != nil {
+		a, b := o, d
+		if a > b {
+			a, b = b, a
+		}
+		by := s.commerce.seats[a+"/"+b]
+		codes := make([]string, 0, len(by))
+		for code := range by {
+			codes = append(codes, code)
+		}
+		// The sum is made in 1 order, so that 2 machines have 1 amount.
+		sort.Strings(codes)
+		for _, code := range codes {
+			sum += s.rulePart(code, km) * float64(by[code])
+			n += float64(by[code])
+		}
+		if home := s.commerce.home[o]; n == 0 && home != "" {
+			sum, n = s.rulePart(home, km), 1
+		}
+	}
+	if n == 0 {
+		// A carrier with no code has no hedge, and the fleet of the
+		// world's whole schedule.
+		sum, n = s.rulePart("", km), 1
+	}
+	return int64(math.Round(sum/n)) * 100
+}
+
+// fareWithFuel is the fare from which a traveller's money is measured: a
+// market's lowest regular fare of the months of the fares, base, with the
+// fuel part of the market. A part under 0 takes no more than half of the
+// fare, as in the tariff.
+func fareWithFuel(base, part int64) int64 {
+	return base + max(part, -(base/200)*100)
+}
+
+// fuelCount is the count of a market's travellers at a fuel part, against
+// their count with no part. The price is the mean fare that travellers
+// pay in the market: the lowest regular fare times the tariff's mix
+// ratio. The count is that price with the part over the price without
+// it, to the power of fuelElasticity.
+func fuelCount(base, part int64) float64 {
+	if base <= 0 {
+		return 1
+	}
+	mean := float64(base) * tariff.MixRatio()
+	return math.Pow(1+float64(fareWithFuel(base, part)-base)/mean, fuelElasticity)
+}
+
+// fuelDemand is fuelCount for a market of the world: what the fuel part
+// of the market does to the count of the travellers who consider a
+// flight between 2 airports.
+func (s *Sim) fuelDemand(o, d string, km int) float64 {
+	if s.econ == nil || s.tariff == nil {
+		return 1
+	}
+	if direct := s.tariff.Distance(o, d); direct > 0 {
+		km = direct
+	}
+	return fuelCount(s.tariff.BaseFare(o, d, km), s.marketFuel(o, d, km))
+}
+
 // evFuelFare is a carrier's share of the fuel, changed: each machine
 // prices with it.
 const evFuelFare = "fuel-fare"
@@ -307,6 +436,12 @@ type fuelFarePart struct {
 	// Cents is the fuel part of the flight: each fare of the flight has
 	// it.
 	Cents int64 `json:"cents"`
+	// Market is the fuel part of a flight of that length for a carrier
+	// with no hedge at the rule of the autopilot, in cents. The fuel part
+	// of a market is the mean of what its carriers carry at that rule,
+	// each with its hedges (marketFuel). What a traveller will pay is
+	// measured from the lowest regular fare with it.
+	Market int64 `json:"market_cents"`
 }
 
 // fuelFareView is a carrier's fuel part for the tools and the page.
@@ -345,11 +480,11 @@ func (s *Sim) fuelFareOf(code string) fuelFareView {
 	v.Index, v.Paid, v.FareMonths, v.Step, v.Steps = round2(s.econ.fuelIndex(day)), round2(s.econ.fuelPaid(code, day)), fareFuel, fuelStep, s.econ.fuelSteps(code, day)
 	for _, miles := range fuelFareLengths {
 		km := int(math.Round(float64(miles) / milesPerKM))
-		v.Parts = append(v.Parts, fuelFarePart{Miles: miles, Gallons: math.Round(s.econ.passengerGallons(code, km)*10) / 10, Cents: s.fuelPart(code, km)})
+		v.Parts = append(v.Parts, fuelFarePart{Miles: miles, Gallons: math.Round(s.econ.passengerGallons(code, km)*10) / 10, Cents: s.fuelPart(code, km), Market: s.marketFuel("", "", km)})
 	}
 	at := v.Parts[2]
-	v.Text = fmt.Sprintf("%s. You pay $%.2f a gallon over 60 days, and carriers paid $%.2f in the months of the fares: %d steps of %.0f cents. A fare of %s miles has $%d of fuel in it.",
-		v.Policy, v.Paid, v.FareMonths, v.Steps, 100*fuelStep, thousands(at.Miles), at.Cents/100)
+	v.Text = fmt.Sprintf("%s. You pay $%.2f a gallon over 60 days, and carriers paid $%.2f in the months of the fares: %d steps of %.0f cents. A fare of %s miles has $%d of fuel in it, and the part of a carrier with no hedge is $%d.",
+		v.Policy, v.Paid, v.FareMonths, v.Steps, 100*fuelStep, thousands(at.Miles), at.Cents/100, at.Market/100)
 	return v
 }
 
@@ -373,7 +508,10 @@ func (s *Sim) fuelFaresView() map[string]any {
 		v := s.fuelFareOf(code)
 		carriers[code] = map[string]any{"share": v.Share, "default": v.Default, "paid": v.Paid, "steps": v.Steps, "cents_at_1000_miles": v.Parts[2].Cents}
 	}
-	return map[string]any{"index": round2(s.econ.fuelIndex(day)), "fare_months": fareFuel, "step": fuelStep, "carriers": carriers}
+	// The fuel part of a flight of 1,000 miles for a carrier with no hedge
+	// at the rule of the autopilot.
+	market := s.marketFuel("", "", int(math.Round(float64(fuelFareLengths[2])/milesPerKM)))
+	return map[string]any{"index": round2(s.econ.fuelIndex(day)), "fare_months": fareFuel, "step": fuelStep, "market_cents_at_1000_miles": market, "carriers": carriers}
 }
 
 // fuelLevel is what a carrier's fuel part does to its level against its

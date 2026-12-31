@@ -33,10 +33,10 @@ func TestTheFuelPartThroughTheTools(t *testing.T) {
 		case strings.HasSuffix(r.URL.Path, "/economy"):
 			json.NewEncoder(w).Encode(map[string]any{"day": 3, "fuel": map[string]any{"reference": 3.33, "index": 3.47, "fares": map[string]any{ //nolint:errcheck
 				"share": 0.6, "default": false, "policy": "60 % of the fuel", "index": 3.47, "paid": 3.26, "fare_months": 2.12, "step": 0.15, "steps": 7,
-				"parts": []any{map[string]any{"miles": 1000, "gallons": 13.3, "cents": 800}},
+				"parts": []any{map[string]any{"miles": 1000, "gallons": 13.3, "cents": 800, "market_cents": 2100}},
 				"text":  "60 % of the fuel. You pay $3.26 a gallon over 60 days"}}})
 		case r.URL.Path == "/fares.json":
-			json.NewEncoder(w).Encode(map[string]any{"moves": 0, "fuel": map[string]any{"index": 3.47, "fare_months": 2.12, "step": 0.15, //nolint:errcheck
+			json.NewEncoder(w).Encode(map[string]any{"moves": 0, "fuel": map[string]any{"index": 3.47, "fare_months": 2.12, "step": 0.15, "market_cents_at_1000_miles": 2100, //nolint:errcheck
 				"carriers": map[string]any{"UA": map[string]any{"share": 0.6, "default": false, "paid": 3.26, "steps": 7, "cents_at_1000_miles": 800},
 					"DL": map[string]any{"share": 1, "default": true, "paid": 3.47, "steps": 9, "cents_at_1000_miles": 1800}}}})
 		default:
@@ -70,7 +70,7 @@ func TestTheFuelPartThroughTheTools(t *testing.T) {
 	// The economy has the carrier's part, with each field of the world.
 	economy := call("economy", map[string]any{})
 	for _, want := range []string{`"fares"`, `"share": 0.6`, `"default": false`, `"policy": "60 % of the fuel"`, `"paid": 3.26`, `"fare_months": 2.12`, `"step": 0.15`, `"steps": 7`,
-		`"miles": 1000`, `"gallons": 13.3`, `"cents": 800`, `"text": "60 % of the fuel. You pay $3.26 a gallon over 60 days"`, "money_unit"} {
+		`"miles": 1000`, `"gallons": 13.3`, `"cents": 800`, `"market_cents": 2100`, `"text": "60 % of the fuel. You pay $3.26 a gallon over 60 days"`, "money_unit"} {
 		if !strings.Contains(economy, want) {
 			t.Errorf("the economy tool's answer does not have %s:\n%s", want, economy)
 		}
@@ -80,7 +80,7 @@ func TestTheFuelPartThroughTheTools(t *testing.T) {
 	}
 	// The list of fares has each carrier's part.
 	fares := call("fares", map[string]any{})
-	for _, want := range []string{`"fuel"`, `"index": 3.47`, `"fare_months": 2.12`, `"step": 0.15`, `"cents_at_1000_miles": 800`, `"cents_at_1000_miles": 1800`, `"default": true`, `"paid": 3.26`, `"steps": 9`, `"share": 0.6`} {
+	for _, want := range []string{`"fuel"`, `"index": 3.47`, `"fare_months": 2.12`, `"step": 0.15`, `"cents_at_1000_miles": 800`, `"cents_at_1000_miles": 1800`, `"market_cents_at_1000_miles": 2100`, `"default": true`, `"paid": 3.26`, `"steps": 9`, `"share": 0.6`} {
 		if !strings.Contains(fares, want) {
 			t.Errorf("the fares tool's answer does not have %s:\n%s", want, fares)
 		}
@@ -104,11 +104,16 @@ func TestTheFuelPartThroughTheTools(t *testing.T) {
 	for tool, words := range map[string][]string{
 		"act": {"- fuelfares (", "count is the per cent, from 1 to 200", "status off carries none of it", "status clear goes back to the rule", "in whole steps of 15 cents",
 			"Each fare of a flight has the amount, the same for each class", "A ticket that is sold keeps its price",
-			"a carrier that carries less than its rivals takes travellers from them", "Department pricing"},
+			"a carrier that carries less than its rivals takes travellers from them", "Department pricing",
+			"A traveller measures what to pay from the lowest regular fare with the fuel part of the market, which is the mean of what its carriers carry at 100"},
 		"economy": {"fuel.fares is the fuel part of your prices", "each is in US dollars a gallon", "in US cents, as fares are", "April 2025 to March 2026",
-			"act with kind fuelfares and count sets the per cent", "A hedge changes paid", "The amount is steps times step times gallons times share, in whole dollars"},
+			"act with kind fuelfares and count sets the per cent", "A hedge changes paid", "The amount is steps times step times gallons times share, in whole dollars",
+			"market_cents (the amount of a carrier with no hedge at a share of 1 for that flight, in US cents)",
+			"The fuel part of a market is the mean of what its carriers carry at a share of 1, each with its hedges, by their seats",
+			"travellers answer an amount over the part of the market as they answer a dear fare"},
 		"fares": {"fuel is the fuel part of the prices of each carrier", "each is in US dollars a gallon", "cents_at_1000_miles (the fuel part of its fare for a flight of 1,000 miles, in US cents)",
-			"paid (what the carrier pays for a gallon with its hedges, in US dollars)", "fare_months", "default (true when no lever set the share", "act with kind fuelfares sets your share"},
+			"paid (what the carrier pays for a gallon with its hedges, in US dollars)", "fare_months", "default (true when no lever set the share", "act with kind fuelfares sets your share",
+			"market_cents_at_1000_miles is the amount of a carrier with no hedge at a share of 1 for that flight, in US cents", "with an elasticity of -0.8"},
 	} {
 		for _, w := range words {
 			if !strings.Contains(tools[tool], w) {

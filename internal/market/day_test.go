@@ -54,36 +54,71 @@ func TestTheFactorsOfTheCountHaveAMeanOf1(t *testing.T) {
 	}
 }
 
+// The seats of a month, from the 12 files of the table T-100 of July 2025
+// to June 2026: the seats of scheduled passenger service to and from the
+// airports of the United States on the mean day of each month. The days
+// of the 12 months have 1,378,663,892 seats, which is 3,777,161 on the
+// mean day. January has 3,392,103 / 3,777,161 = 0.898 and July 4,067,988
+// / 3,777,161 = 1.077. The factors are means over the mean day, so the
+// days of the year have a mean factor of 1.
+func TestTheSeatsOfAMonthAreTheTablesSeats(t *testing.T) {
+	seats := [12]float64{3392103, 3554250, 3790219, 3878112, 3835222, 3970460, 4067988, 3908161, 3690275, 3806710, 3667570, 3746444}
+	length := [12]float64{31, 28, 31, 30, 31, 30, 31, 31, 30, 31, 30, 31}
+	var sum, year float64
+	for m := range seats {
+		sum += seats[m] * length[m]
+		year += monthSeats[m] * length[m]
+	}
+	mean := sum / 365
+	if math.Abs(mean-3777161) > 1 {
+		t.Fatalf("the mean day of the 12 months has %.0f seats, want 3,777,161", mean)
+	}
+	for m := range seats {
+		if got := seats[m] / mean; math.Abs(got-monthSeats[m]) > 0.0005 {
+			t.Errorf("month %d: the table has %.4f of the seats of the mean day, and the factor is %.3f", m+1, got, monthSeats[m])
+		}
+	}
+	if math.Abs(year/365-1) > 0.001 {
+		t.Errorf("the days of the year have a mean factor of %.4f for the seats, want 1", year/365)
+	}
+}
+
 // 26 January 2027 is a Tuesday. Business has 1.15 for the day and 0.95
 // for the month: 1.0925. Leisure has (0.871 - 0.275 x 1.15) / 0.725 =
 // 0.7652 for the day and (0.854 - 0.275 x 0.95) / 0.725 = 0.8176 for the
-// month: 0.6256. 18 July 2027 is a Sunday: business 0.60 x 0.85 = 0.51,
-// and leisure 1.2924 x 1.2017 = 1.5531.
+// month: 0.6256. The airlines fly 0.898 of the seats of the mean day in
+// January, so for each seat of the world business has 1.0925 / 0.898 =
+// 1.2166 and leisure 0.6256 / 0.898 = 0.6967.
+//
+// 18 July 2027 is a Sunday: business 0.60 x 0.85 = 0.51, and leisure
+// 1.2924 x 1.2017 = 1.5531. July has 1.077 of the seats: 0.4735 and
+// 1.4421.
 func TestTheTravellersOfADate(t *testing.T) {
 	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
 	sunday := time.Date(2027, 7, 18, 0, 0, 0, 0, time.UTC)
 	if tuesday.Weekday() != time.Tuesday || sunday.Weekday() != time.Sunday {
 		t.Fatal("the dates of the test are not the days that it says")
 	}
-	if b, l := DayDemand(tuesday); !near(b, 1.0925) || !near(l, 0.6256) {
-		t.Errorf("a Tuesday in January: business %.4f and leisure %.4f, want 1.0925 and 0.6256", b, l)
+	if b, l := DayDemand(tuesday); !near(b, 1.2166) || !near(l, 0.6967) {
+		t.Errorf("a Tuesday in January: business %.4f and leisure %.4f, want 1.2166 and 0.6967", b, l)
 	}
-	if b, l := DayDemand(sunday); !near(b, 0.51) || !near(l, 1.5531) {
-		t.Errorf("a Sunday in July: business %.4f and leisure %.4f, want 0.5100 and 1.5531", b, l)
+	if b, l := DayDemand(sunday); !near(b, 0.4735) || !near(l, 1.4421) {
+		t.Errorf("a Sunday in July: business %.4f and leisure %.4f, want 0.4735 and 1.4421", b, l)
 	}
 	if b, l := DayDemand(time.Time{}); b != 1 || l != 1 {
 		t.Errorf("a day with no calendar: business %.4f and leisure %.4f, want 1 and 1", b, l)
 	}
 	// A market with 3 travellers in 10 on business. On the Tuesday it has
-	// 0.3 x 1.0925 + 0.7 x 0.6256 = 0.7657 of its travellers, and 0.32775
-	// of 0.7657 = 0.4281 of them are on business. On the Sunday it has
-	// 0.153 + 0.7 x 1.5531 = 1.2402, and 0.1234 on business.
+	// 0.3 x 1.2166 + 0.7 x 0.6967 = 0.8526 of its travellers, and 0.36498
+	// of 0.8526 = 0.4281 of them are on business. On the Sunday it has
+	// 0.1421 + 0.7 x 1.4421 = 1.1515, and 0.1234 on business. The seats of
+	// the month do not change the share on business.
 	mix := Mix{Business: 0.30, PaidBusiness: 0.5}
-	if on, volume := mix.OnDay(tuesday); !near(volume, 0.7657) || !near(on.Business, 0.4281) || on.PaidBusiness != 0.5 {
-		t.Errorf("the market on the Tuesday: %.4f of its travellers, %.4f on business; want 0.7657 and 0.4281", volume, on.Business)
+	if on, volume := mix.OnDay(tuesday); !near(volume, 0.8526) || !near(on.Business, 0.4281) || on.PaidBusiness != 0.5 {
+		t.Errorf("the market on the Tuesday: %.4f of its travellers, %.4f on business; want 0.8526 and 0.4281", volume, on.Business)
 	}
-	if on, volume := mix.OnDay(sunday); !near(volume, 1.2402) || !near(on.Business, 0.1234) {
-		t.Errorf("the market on the Sunday: %.4f of its travellers, %.4f on business; want 1.2402 and 0.1234", volume, on.Business)
+	if on, volume := mix.OnDay(sunday); !near(volume, 1.1515) || !near(on.Business, 0.1234) {
+		t.Errorf("the market on the Sunday: %.4f of its travellers, %.4f on business; want 1.1515 and 0.1234", volume, on.Business)
 	}
 	if on, volume := mix.OnDay(time.Time{}); volume != 1 || on != mix {
 		t.Errorf("the market on a day with no calendar: %.4f of its travellers, mix %+v", volume, on)

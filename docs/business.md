@@ -221,7 +221,7 @@ The split between the lines is then not an airline's, and
 
 ## The bridge to an airline
 
-The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip (known-defects.md, "Fixed").
+The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip, the travellers of a market began to follow its fuel part, and the travellers of a month began to be for the seats of the month (known-defects.md, "Fixed").
 
 On 25 December 2026 the recorded day ended with operating margins of
 33 to 42 %: United 33.4 %, American 34.9 %, Delta 35.9 % and Southwest
@@ -465,7 +465,7 @@ carrier is within 6 % of its reports, and its cost without fuel within
 
 ### A week of money
 
-The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip (known-defects.md, "Fixed").
+The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip, the travellers of a market began to follow its fuel part, and the travellers of a month began to be for the seats of the month (known-defects.md, "Fixed").
 
 A recorded day is the busiest day of a year. A week has quiet days, so
 the measure flies a week, Monday to Sunday, and each day has the flights
@@ -611,7 +611,7 @@ in more than their count, and the schedule of the world has no season.
 
 ### Carriers outside the United States
 
-The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip (known-defects.md, "Fixed").
+The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip, the travellers of a market began to follow its fuel part, and the travellers of a month began to be for the seats of the month (known-defects.md, "Fixed").
 
 On 27 December 2026 a closed day of a European world had each carrier
 at a loss of 50 to 120 % of its revenue. The fares of Europe are 0.60 of
@@ -790,7 +790,7 @@ figure, or is an estimate that no page gave a better figure for.
 
 ### A week of money with the fuel part
 
-The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip (known-defects.md, "Fixed").
+The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip, the travellers of a market began to follow its fuel part, and the travellers of a month began to be for the seats of the month (known-defects.md, "Fixed").
 
 On 27 December 2026 each fare got a
 [fuel part](#the-fuel-part-of-a-fare). The measure of
@@ -1412,7 +1412,7 @@ the main cabin, a brand.
 
 ### The fuel part of a fare
 
-The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip (known-defects.md, "Fixed").
+The figures of this section are of before 30 December 2026, when the advance sales began to sell the fares of a round trip, the travellers of a market began to follow its fuel part, and the travellers of a month began to be for the seats of the month (known-defects.md, "Fixed").
 
 The fares are of April 2025 to March 2026, and the price of fuel is that
 of the world's day. Until 27 December 2026 no fare followed the fuel. A
@@ -1549,8 +1549,8 @@ the world, `fuelPart`.
 
 | System | How its price has the fuel part |
 | --- | --- |
-| The shop of the day | The fare engine prices each offer from the tariff. A traveller compares the fare with what the traveller will pay. |
-| The advance sales | A traveller is shown the filed fares, which have the part. |
+| The shop of the day | The fare engine prices each offer from the tariff. A traveller compares the fare with what the traveller will pay, which is measured from the lowest regular fare with the fuel part of the market. |
+| The advance sales | A traveller is shown the filed fares, which have the part. What the traveller will pay is measured as in the shop of the day, and the count of the travellers of a market follows the part. |
 | The distribution systems and a carrier's own system | jetway's gateway prices a new record from the same tariff, or keeps the quote that the shop made from it. |
 | The brands | A brand's step is a share of the lowest regular fare as filed, with its fuel part. A basic fare at a step of -0.20 has 0.8 of the part. |
 | The groups | A group offers a share of the lowest regular fare without the fuel part, and its record has the offer with no tax and no fee. The carrier holds the offer against fares that have the part, so it takes fewer groups when fuel costs more. |
@@ -1558,6 +1558,53 @@ the world, `fuelPart`.
 | An interline ticket | The fare is divided by the miles of each flight, and the carrier that flies a flight has its part of the fare, with the fuel part in it. |
 | Revenue management | The value of a class is its filed fare, with the part. |
 | A denied boarding | The compensation is counted from the filed fare of the class, with the part. |
+
+**The travellers.** A traveller will pay up to a sum that is measured
+from the lowest regular fare of the market. Half of the leisure
+travellers will pay 1.2 times that fare. That curve is the choice among
+the fares of 1 market as they are filed. Until 30 December 2026 the
+world also used it for a price that each carrier raises. The lowest
+regular fare was that of the months of the fares, and each fare had the
+fuel part over it. The day of 26 January 2027, at $3.33 a gallon, was
+flown with the part and with no part. With the part Air Canada carried
+14.0 % fewer passengers, for 8.0 % more revenue a passenger and 7.1 %
+less revenue. Emirates carried 21.3 % fewer for 11.8 % less revenue, and
+United 11.3 % fewer for 5.0 % less. That is an elasticity near -2. A
+network carrier of that world lost revenue when it carried the fuel.
+
+The study that InterVISTAS made for the International Air Transport
+Association in 2007 has the elasticity of the count of travellers by
+how wide a change of price is: -1.4 for the fares of 1 route, -0.8 for
+each route of a country and -0.6 for a group of countries
+([research/rm-fares.md](research/rm-fares.md), section 4.8, and
+dwuconsulting.com, "The Traffic Forecast Is the Credit", read on 30
+December 2026). In the third quarter of 2022 United's revenue for a
+seat-mile "was up more than 25% from 2019", with a load factor "a point
+higher at 87.1%", on a tenth less capacity (airwaysmag.com, 19 October
+2022). A search result gives its fuel at $3.81 a gallon in that
+quarter. That page was not opened.
+
+The world now has 2 parts (`internal/sim/fuelfare.go`).
+
+1. **The fare of the market.** The fare from which a traveller's money
+   is measured has the fuel part of the market in it. That part is what
+   the carriers of the market carry at the rule of the autopilot, each
+   with its hedges and its own fleet, as a mean by their seats. No lever
+   of a carrier moves it. A carrier that carries more than that part is
+   over the market, and its travellers answer as they answer any dear
+   fare. A market that no carrier flies nonstop has the part of the home
+   carrier of its origin.
+2. **The count.** The travellers of a market are fewer by the price.
+   The price is the mean fare of the market, which is the lowest regular
+   fare times 1.21. The count is the price with the part over the price
+   without it, to the power of -0.8. A lowest regular fare of $165 with
+   a part of $25 has 0.91 of its travellers.
+
+The world uses -0.8 and not -0.6. A carrier's hedges and its lever make
+the change uneven, and -0.8 loses more travellers. The study has a
+multiplier for each region, from 0.6 over the Pacific to 1.4 in Europe.
+The world uses none. The count is in the advance sales. The shop of the
+day has the same count of travellers at each price of fuel.
 
 **A ticket that is sold.** A record is priced 1 time, when it is booked.
 The coupons, a reissue and a refund read the price of the record. A
@@ -1601,6 +1648,13 @@ world.
 
 **What is not built.**
 
+- **The seats that a carrier takes out.** United flew a tenth less
+  capacity in the third quarter of 2022 than in 2019, and its flights
+  were fuller. The research has a cut of 4 to 11 % of the capacity
+  within 2 quarters of a rise of 50 % or more
+  ([research/fuel.md](research/fuel.md)). No carrier of the world takes
+  a flight out when fuel costs more. So a carrier of the world has the
+  whole cost of the fuel of each seat, and fewer travellers for it.
 - **The seats that were sold before a rise.** A world sells the booking
   windows of a flown day in 1 pass, at the fares of the day on which it
   sells them. So a carrier of the world has the new price on each seat
@@ -1915,13 +1969,50 @@ of the week and of each month, over the mean of all days.
   business. Airlines for America has 25 to 30 %
   (<https://www.airlines.org/dataset/air-travelers-in-america-annual-survey>).
 
+**The seats of a month.** The count of a month is not the travellers
+for each seat of the world. An airline flies fewer seats in a month with
+fewer travellers, and the schedule of the world is the same in each
+month. The table T-100 Segment (All Carriers) of the Bureau of
+Transportation Statistics has the seats and the passengers of each month
+(<https://www.transtats.bts.gov/DL_SelectFields.aspx?gnoyr_VQ=FMG>).
+`scripts/t100_months.py` works the months out from its 12 files of July
+2025 to June 2026. Scheduled passenger service to, from and in the
+United States has 3,777,161 seats and 3,013,268 passengers on the mean
+day.
+
+| Month | Seats on the mean day | Over the mean day of the 12 months | Passengers, the same | Travellers for each seat of the world |
+| --- | --- | --- | --- | --- |
+| January 2026 | 3,392,103 | 0.898 | 0.853 | 0.951 |
+| February 2026 | 3,554,250 | 0.941 | 0.912 | 0.956 |
+| March 2026 | 3,790,219 | 1.003 | 1.009 | 1.000 |
+| April 2026 | 3,878,112 | 1.027 | 1.001 | 0.970 |
+| May 2026 | 3,835,222 | 1.015 | 1.023 | 1.016 |
+| June 2026 | 3,970,460 | 1.051 | 1.093 | 1.044 |
+| July 2025 | 4,067,988 | 1.077 | 1.127 | 1.026 |
+| August 2025 | 3,908,161 | 1.035 | 1.064 | 1.008 |
+| September 2025 | 3,690,275 | 0.977 | 0.968 | 0.990 |
+| October 2025 | 3,806,710 | 1.008 | 1.018 | 1.019 |
+| November 2025 | 3,667,570 | 0.971 | 0.935 | 0.992 |
+| December 2025 | 3,746,444 | 0.992 | 0.987 | 1.013 |
+
+The passengers of the table are within 0.03 of the count of the
+checkpoints in each month. The last column is the count of the
+checkpoints over the seats: 0.854 over 0.898 for January. The world
+divides the factor of each kind of traveller by the seats of the month.
+Until 30 December 2026 it did not. A January day then had 0.854 of the
+travellers for each seat that the world flies on the mean day, where
+the airlines of the table had 0.951. No table of the seats of each day
+of the week was read. The schedule of the world has its own days of the
+week, so the factor of a day of the week stays the count's.
+
 The factor of a date is the factor of its day of the week multiplied by
-the factor of its month (`internal/market/day.go`). A market with 30 %
-of its travellers on business has 0.77 of its travellers on a Tuesday in
-January, and 43 % of them are on business. On a Sunday in July it has
-1.24 of its travellers, and 12 % are on business. The seats sold before
-the day are sold to the travellers of the date. The day's own travellers
-have the mix of the date and the count of each day.
+the factor of its month, over the seats of the month
+(`internal/market/day.go`). A market with 30 % of its travellers on
+business has 0.85 of its travellers on a Tuesday in January, and 43 % of
+them are on business. On a Sunday in July it has 1.15 of its travellers,
+and 12 % are on business. The seats sold before the day are sold to the
+travellers of the date. The day's own travellers have the mix of the
+date and the count of each day.
 
 November 2025 has the flight cuts of a government shutdown, so its count
 is probably low. The count is of 1 country and 1 year.
@@ -1943,7 +2034,9 @@ date. The figures are the seats that are sold before each day.
 | Sunday | 35,272 | 6,622,520 | 5,895,558 | 0.890 | $861 million |
 
 The dollar figures of this table are of the fare level before 27
-December 2026, when the base fares were about 15 % higher.
+December 2026, when the base fares were about 15 % higher. The table is
+of before the seats of a month. March has 1.003 of the seats of the mean
+day, so its week has 0.3 % fewer travellers now.
 
 A Tuesday has 0.78 of the passengers of a Monday, and a Saturday 0.77.
 At the checkpoints a Tuesday has 0.82 of a Monday, and a Saturday 0.87.

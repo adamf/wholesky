@@ -71,6 +71,88 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Fixed
 
+- **A network carrier lost revenue when it carried the fuel.** The
+  owner reported the loss of Air Canada on 30 December 2026. A traveller
+  will pay up to a sum that is measured from the lowest regular fare of
+  the market. That fare was the fare of the months of the fares, and
+  each fare had the fuel part over it. So the curve of the choice among
+  the fares of 1 market was also the answer of the travellers to a
+  price that each carrier raises. The day of 26 January 2027, at $3.33
+  a gallon, was flown with the part and with no part. With the part Air
+  Canada carried 14.0 % fewer passengers for 7.1 % less revenue, and
+  Emirates 21.3 % fewer for 11.8 % less. The study of InterVISTAS for
+  IATA has an elasticity of -0.8 for a price that each route of a
+  country moves. Fixed on 30 December 2026. The fare from which a
+  traveller's money is measured has the fuel part of the market, and
+  the count of the travellers of a market follows the part with that
+  elasticity ([business.md](business.md#the-fuel-part-of-a-fare)). The
+  table has the operating margin of that day and the share of the seats
+  that are full. The day has no calendar and is sold to 0.85 after the
+  booking windows of 9 days.
+
+  | Carrier | No fuel part, before | The fuel part, before | The fuel part, after |
+  | --- | --- | --- | --- |
+  | Air Canada | -19.1 % at 0.722 | -28.3 % at 0.621 | -12.1 % at 0.678 |
+  | United | -14.4 % at 0.776 | -20.2 % at 0.688 | -6.3 % at 0.733 |
+  | British Airways | -31.2 % at 0.774 | -40.6 % at 0.678 | -19.3 % at 0.729 |
+  | Lufthansa | -33.7 % at 0.749 | -43.9 % at 0.664 | -25.4 % at 0.709 |
+  | KLM | -31.0 % at 0.728 | -45.9 % at 0.609 | -19.3 % at 0.694 |
+  | Emirates | -6.4 % at 0.713 | -19.7 % at 0.561 | 3.5 % at 0.665 |
+  | Qantas | -6.0 % at 0.787 | -12.1 % at 0.707 | -0.6 % at 0.743 |
+  | WestJet | 10.4 % at 0.838 | 16.4 % at 0.849 | 15.5 % at 0.804 |
+
+  With the part Air Canada now carries 6.1 % fewer passengers than
+  with no part before, for 6.3 % more revenue. "Open: money" has what
+  is still wrong: a carrier of the world flies each seat at each price
+  of fuel.
+- **A January day had the travellers of the count for the seats of the
+  mean day.** The travellers of a date were the count of the checkpoints
+  of the United States for its month and its day of the week. An airline
+  flies fewer seats in a month with fewer travellers, and the schedule of
+  the world is the same in each month. The table T-100 of July 2025 to
+  June 2026 has 0.898 of the seats of the mean day in January and 1.077
+  in July. So a January day of the world had 0.854 of the travellers for
+  each seat where the airlines of the table had 0.951, and a July day
+  1.105 where they had 1.026. Found on 30 December 2026 in the loss of a
+  world that starts in January. Fixed on that day: each factor of a
+  month is over the seats of the month
+  ([business.md](business.md#the-calendar)). The table has Saturday 30
+  January 2027 with the calendar, sold to 0.85 after the booking windows
+  of 21 days, at $3.56 a gallon. It has this fix and the fix above
+  together. In the world by the local clock Lufthansa, Emirates, Qantas
+  and AirAsia fly Sunday 31 January: their day begins on that date at
+  their hubs.
+
+  | Carrier | UTC clock, before | After | Local clock, before | After |
+  | --- | --- | --- | --- | --- |
+  | Air Canada | -93.2 % at 0.479 | -44.4 % at 0.586 | -107.9 % at 0.511 | -50.8 % at 0.614 |
+  | United | -80.8 % at 0.532 | -37.9 % at 0.630 | -70.0 % at 0.593 | -38.8 % at 0.669 |
+  | British Airways | -109.1 % at 0.508 | -47.2 % at 0.632 | -151.7 % at 0.501 | -75.3 % at 0.610 |
+  | Lufthansa | -118.1 % at 0.498 | -60.0 % at 0.599 | -116.5 % at 0.603 | -67.3 % at 0.689 |
+  | Emirates | -76.9 % at 0.435 | -19.6 % at 0.590 | -99.3 % at 0.445 | -37.8 % at 0.556 |
+  | Qantas | -70.4 % at 0.532 | -29.9 % at 0.626 | -50.0 % at 0.645 | -16.6 % at 0.733 |
+  | Southwest | -11.5 % at 0.670 | -3.4 % at 0.701 | -15.0 % at 0.691 | -6.4 % at 0.724 |
+  | Frontier | -18.8 % at 0.717 | -11.3 % at 0.753 | -39.3 % at 0.749 | -30.1 % at 0.787 |
+  | Wizz Air | -72.7 % at 0.709 | -62.9 % at 0.737 | -86.4 % at 0.723 | -77.5 % at 0.750 |
+  | AirAsia | -28.1 % at 0.630 | -21.3 % at 0.642 | -5.5 % at 0.753 | 1.3 % at 0.776 |
+
+  A live world of 6 carriers had the same day before the 2 fixes: Air
+  Canada -96.2 % at 0.483 and United -80.5 % at 0.543 by the UTC
+  clock.
+  A whole week and a day of July were not flown after the fixes.
+- **The measure of a day of money flew a schedule by the local clock as
+  one by the UTC clock.** The measure makes a world of some carriers of
+  a world file (`internal/sim/money_measure_test.go`). It kept no clock,
+  no operator and no spare of the file. It filled each carrier on the
+  date of the UTC day, and flew each on that date of the wire. Found on
+  30 December 2026. The measure keeps the 3 now. In a world by the local
+  clock it flies, for each carrier, the operating day that begins in the
+  UTC day, with the date at the carrier's hub. Each row has the
+  kilometres of its passengers and of its seats. On Saturday 30 January
+  2027 the measure and a live world agree: Air Canada has -93.2 % at
+  0.479 in the measure and -96.2 % at 0.483 in the world, by the UTC
+  clock, and -107.9 % at 0.511 and -109.9 % at 0.532 by the local
+  clock.
 - **No flight left for 38 seconds each hour on the whole sky.** The
   owner reported it on 30 December 2026: flights stop for 30 seconds
   every hour. Each hour the day's loop started 1 goroutine for each
@@ -2530,11 +2612,66 @@ the fixed list, because the world still flies the schedule of before.
   months between the 2 weeks, by each month's count of travellers:
   6.1 % for United, with the cabins. The other 8 carriers and the other
   months are not flown.
-- **A Saturday of January loses 10 to 34 % of its revenue.** The
-  schedule of a Saturday has 9 flights in 10 of a busy day, for 0.76 of
-  the travellers at the fares of leisure travellers. United loses 34 %,
-  Spirit 22 %, Frontier 20 % and Southwest 10 %. No carrier of the world
-  takes flights out of a quiet day.
+- **A carrier of the world flies each seat at each price of fuel.** On
+  26 January 2027, at $3.33 a gallon, Air Canada has -12.1 % of margin
+  with the fuel part and -19.1 % with no part, after the fix of 30
+  December 2026 for the travellers. United has -6.3 % and -14.4 %. The
+  same day at $1.97 a gallon had -2.5 % for Air Canada, and the
+  carriers report 4.1 % and 8.0 % for 2025. The fuel of that day costs
+  Air Canada 17 % of its revenue more than at $1.97. The part brings
+  6.3 % more revenue from 6.1 % fewer passengers. A carrier of the
+  world takes no flight out, so it pays for the fuel of each seat. In
+  the third quarter of 2022 United flew a tenth less capacity than in
+  2019, and its flights were 87.1 % full
+  ([business.md](business.md#the-fuel-part-of-a-fare)).
+- **A Saturday of January loses half of the revenue of a network
+  carrier.** On Saturday 30 January 2027, at $3.56 a gallon, Air Canada
+  has -44.4 % of margin at 0.586 of its seats, United -37.9 % at 0.630,
+  British Airways -47.2 % at 0.632 and Lufthansa -60.0 % at 0.599. That is
+  after the 2 fixes of 30 December 2026. The same carriers have -12.1 %,
+  -6.3 %, -19.3 % and -25.4 % on the day with no calendar at $3.33. A
+  Saturday has 0.40 of the travellers on business of an ordinary day,
+  and that figure is the world's own. The schedule by the UTC clock has
+  0.99 of Air Canada's seat-kilometres of the mean day on a Saturday,
+  0.97 of United's and 0.92 of Southwest's. The aircraft, the crews and
+  the staff are costs of a day. No carrier of the world takes flights
+  out of a quiet day.
+- **A low-cost carrier outside North America costs more than it
+  earns.** It was first measured on 30 December 2026. On Saturday 30
+  January 2027 Wizz Air has -62.9 % of margin at 0.737 of its seats, and
+  AirAsia -21.3 % at 0.642. Wizz Air reports 91.2 % of its seats full
+  and a profit in its year to March 2025 (its article in Wikipedia). The
+  world's Wizz Air earns 5.11 US cents for a passenger-kilometre and
+  costs 7.01 for a seat-kilometre, of which fuel is 36 %, maintenance
+  14 % and the aircraft 16 %. Its rate for staff and overheads is
+  0: the lines that the world models are over the whole cost of the
+  table for its kind and region. The maintenance rate is of the fleets
+  of the world, and Wizz Air's fleet is new. Southwest has -3.4 % at
+  0.701 on that Saturday, and Frontier -11.3 % at 0.753.
+- **The count of the fuel part has 1 elasticity, and the shop of the
+  day has none.** The travellers of a market fall with its fuel part
+  with an elasticity of -0.8. The study has a multiplier for each region,
+  from 0.6 over the Pacific to 1.4 in Europe, and -0.6 for a price that
+  a group of countries moves. The world uses 1 figure. The price is the
+  mean fare of the fare line, and a passenger in a front cabin pays
+  more than that. The count is in the advance sales. The shop of the
+  day has the same count of travellers at each price of fuel.
+- **A leisure traveller who stays 10 days can have no Saturday
+  night.** A leisure traveller stays 3 to 14 days, and 3 in 4 have a
+  Saturday night away, whatever the stay (`internal/market`). By the
+  calendar a stay of 7 days or more has one, and 88 % of the stays of
+  3 to 14 days have one. A fare of a round trip of a network carrier
+  needs that night. Found on 30 December 2026 and not changed: both figures are the
+  world's own.
+- **Frontier flies half of its schedule on a Saturday by the local
+  clock, and pays for the whole day.** The world by the local clock has
+  289 of Frontier's 658 flights on a Tuesday and on a Saturday: 0.51 of
+  the seat-kilometres of its mean day. United has 0.86 and Southwest
+  0.85. On Saturday 30 January 2027, before the fixes of that day,
+  Frontier had -39.3 % of margin at 0.749 of its seats, and its crews
+  were 22 % of its cost. The crews and the aircraft are costs of a
+  day. The days of each flight are from the compiler of the schedule,
+  and they were not checked against a table of flights by day.
 - **The fares follow the fuel, and the margins do not.** Each fare has
   a fuel part since 27 December 2026
   ([business.md](business.md#a-week-of-money-with-the-fuel-part)). In a
@@ -2551,7 +2688,9 @@ the fixed list, because the world still flies the schedule of before.
   part: its fares for a passenger rise by $9 where the part is $18. And
   the part is worked out for 0.82 of the seats full, where the week has
   0.67 to 0.74 of them full: no carrier takes seats out when fuel costs
-  more.
+  more. The figures of this item are of before 30 December 2026. The
+  second part is fixed: the travellers of a market follow its fuel
+  part.
 - **The step, the load and the floor of the fuel part are the world's
   own.** The step of 15 cents is Japan Airlines' ¥1,000 a barrel at 1
   rate of exchange. A difference of less than 1 step moves no fare. On

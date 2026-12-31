@@ -1519,8 +1519,14 @@ that mean less what the carrier's hedges pay for each gallon, and
 dollars a gallon. `step` is 15 cents, and `steps` is the whole steps
 from `fare_months` to `paid`. `parts` gives, for a flight of 250 to
 5,000 miles, the `gallons` for a passenger and the `cents` in each fare
-of the flight. `fares` has the same under `fuel` for each carrier, with
-`cents_at_1000_miles`.
+of the flight. `market_cents` is the amount of a carrier with no hedge
+at a share of 1 for that flight. The fuel part of a market is the mean
+of what its carriers carry at a share of 1, each with its hedges, by
+their seats. A traveller measures what to pay from the lowest regular
+fare with that part. A carrier whose amount is over the part of its
+market has a dearer fare than the market's. `fares` has the same under
+`fuel` for each carrier, with `cents_at_1000_miles`, and
+`market_cents_at_1000_miles` for a carrier with no hedge.
 `wait` returns when a decision is open, so a model
 does not poll. `flights` finds any of the carrier's departures, and
 `cabin_moves` on a flight that has left says the passengers who flew

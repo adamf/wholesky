@@ -150,14 +150,24 @@ func (s *Sim) pickMarket(rng *rand.Rand, carriers []string) (o, d string, km int
 	return f1.From, f1.To, f1.KM
 }
 
-// baseFare is a market's lowest regular fare, from which a traveller's
-// willingness to pay is measured: the tariff's, over the great circle
-// between the two ends when the tariff knows them.
+// baseFare is a market's lowest regular fare of the months of the fares:
+// the tariff's, over the great circle between the two ends when the
+// tariff knows them.
 func (s *Sim) baseFare(o, d string, km int) int64 {
 	if direct := s.tariff.Distance(o, d); direct > 0 {
 		km = direct
 	}
 	return s.tariff.BaseFare(o, d, km)
+}
+
+// travellerFare is the fare from which a traveller's willingness to pay
+// is measured: the market's lowest regular fare with the fuel part of
+// the market (fuelfare.go).
+func (s *Sim) travellerFare(o, d string, km int) int64 {
+	if direct := s.tariff.Distance(o, d); direct > 0 {
+		km = direct
+	}
+	return fareWithFuel(s.tariff.BaseFare(o, d, km), s.marketFuel(o, d, km))
 }
 
 // mixFor is a market's travellers: who is on business and where each
@@ -174,7 +184,7 @@ func (s *Sim) mixFor(o, d string, km int) market.Mix {
 
 // travellerFor draws the traveller for a market.
 func (s *Sim) travellerFor(rng *rand.Rand, o, d string, km int) (market.Traveller, int64) {
-	base := s.baseFare(o, d, km)
+	base := s.travellerFare(o, d, km)
 	// The travellers of the day have the share on business of its date.
 	mix, _ := s.mixFor(o, d, km).OnDay(s.calendarDay())
 	t := market.Draw(rng, base, mix)

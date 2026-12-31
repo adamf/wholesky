@@ -20,17 +20,18 @@ import (
 	"github.com/adamf/wholesky/internal/world"
 )
 
-// flownLeg is a flight of a measured day and the carrier that has its
-// passengers.
+// flownLeg is a flight of a measured day, the carrier that has its
+// passengers, and the date of the wire of that carrier's day.
 type flownLeg struct {
-	tn *host.Tenant
-	f  world.Flight
+	tn  *host.Tenant
+	f   world.Flight
+	day time.Time
 }
 
 // flyLegs gives each flight its ground timetable from the name list to
 // the door, 8 flights at a time, and says how many passengers boarded.
 // The clock stands still.
-func flyLegs(ctx context.Context, t *testing.T, day time.Time, legs []flownLeg) int {
+func flyLegs(ctx context.Context, t *testing.T, legs []flownLeg) int {
 	t.Helper()
 	var mu sync.Mutex
 	boarded := 0
@@ -41,6 +42,7 @@ func flyLegs(ctx context.Context, t *testing.T, day time.Time, legs []flownLeg) 
 		go func() {
 			defer wg.Done()
 			for l := range work {
+				day := l.day
 				key := dcs.Key{Flight: l.f.Carrier + l.f.Number, Date: strings.ToUpper(day.Format("02Jan")), Board: l.f.From}
 				if err := l.tn.SendPNL(ctx, l.f, day); err != nil {
 					t.Errorf("%s: the name list: %v", key, err)
@@ -132,6 +134,10 @@ type moneyRow struct {
 	// it ticketed: the ledger's account of the carrier.
 	Fares    int64
 	Ticketed int
+	// PassengerKM is the kilometres of the passengers who are booked on
+	// the flights that flew, and SeatKM the kilometres of the seats of
+	// those flights.
+	PassengerKM, SeatKM float64
 }
 
 // flyMoneyDay boots a world, sells its booking windows for the days of
@@ -164,15 +170,25 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 		t.Fatalf("WHOLESKY_FUELFARES is %q: want off, or nothing for the rule of the autopilot", v)
 	}
 	s.clock.Sync(time.Now(), 5*60, 0)
+	// A world by the local clock puts each carrier in a day by the wall
+	// clock of its start. The measure flies, for each carrier, the
+	// operating day that begins in the UTC day of the world: no carrier
+	// is in the day before.
+	s.setBack(nil, nil)
 	// The start of a day of a filled world, as FlyDay has it.
 	s.burnIn(ctx)
-	s.fillDay(ctx)
+	if s.localClock() {
+		for _, in := range s.daysNow() {
+			s.fillDayOf(ctx, in)
+		}
+	} else {
+		s.fillDay(ctx)
+	}
 	s.rebuildInventories(ctx)
 	s.rebuildLedger(ctx)
 	s.Settle(ctx)
 	s.Bill(ctx)
 	s.setOverheads()
-	day := s.BookingDate
 	w := seatWorld{s}
 	var codes []string
 	for code := range s.Tenants {
@@ -182,35 +198,42 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 	var legs []flownLeg
 	for _, code := range codes {
 		for _, f := range s.flying(code) {
-			if fate := s.fate.Of(f); fate.Cancelled || fate.Off {
+			if fate := s.fateOf(f); fate.Cancelled || fate.Off {
 				continue
 			}
-			legs = append(legs, flownLeg{s.Tenants[code], f})
+			// The bookings of a carrier have the date of the wire of its
+			// own day: in a world by the local clock that is the date at
+			// its hub.
+			legs = append(legs, flownLeg{s.Tenants[code], f, s.dateOf(code)})
 		}
 	}
 	sort.SliceStable(legs, func(i, j int) bool { return legs[i].f.DepMin < legs[j].f.DepMin })
-	flyLegs(ctx, t, day, legs)
-	date := s.calendarDay()
-	fuel := s.econ.fuel.Reference(0)
-	var business, leisure, travellers float64
-	if opts.Calendar {
-		business, leisure = market.DayDemand(date)
-		travellers = market.BusinessShare*business + (1-market.BusinessShare)*leisure
-	}
+	flyLegs(ctx, t, legs)
 	var rows []moneyRow
 	for _, code := range codes {
+		// The date of the calendar and the price of fuel are of the
+		// carrier's own day.
+		date := s.calendarDayOf(code)
+		fuel := s.econ.fuel.Reference(s.fuelDay(code))
+		var business, leisure, travellers float64
+		if opts.Calendar {
+			business, leisure = market.DayDemand(date)
+			travellers = market.BusinessShare*business + (1-market.BusinessShare)*leisure
+		}
 		sc := w.scoreAt(code, dayEnd)
 		own, _ := s.defectCost(code, dayEnd)
-		var scheduled float64
+		var scheduled, paxKM, seatKM float64
 		var fuelPart int64
 		for _, f := range s.flying(code) {
 			if f.Operator == "" {
 				_, seats := w.booked(f)
 				scheduled += float64(seats) * float64(f.KM) * milesPerKM
 			}
-			if fate := s.fate.Of(f); !fate.Cancelled && !fate.Off {
-				on, _ := w.booked(f)
+			if fate := s.fateOf(f); !fate.Cancelled && !fate.Off {
+				on, seats := w.booked(f)
 				fuelPart += int64(on) * s.fuelPart(code, f.KM)
+				paxKM += float64(on) * float64(f.KM)
+				seatKM += float64(seats) * float64(f.KM)
 			}
 		}
 		share, _ := s.fuelShare(code)
@@ -221,7 +244,7 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 			Fuel: fuel, Business: business, Leisure: leisure, Travellers: travellers,
 			Bridge:   w.bridgeAt(code, sc, dayEnd, date.Weekday().String()),
 			FuelPaid: s.econ.fuelPaid(code, 0), FuelSteps: s.econ.fuelSteps(code, 0), FuelShare: share, FuelPart: fuelPart,
-			Fares: acct.Flown + acct.Fees, Ticketed: acct.Passengers})
+			Fares: acct.Flown + acct.Fees, Ticketed: acct.Passengers, PassengerKM: paxKM, SeatKM: seatKM})
 	}
 	return rows
 }
@@ -250,7 +273,10 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 // WHOLESKY_WORLD names, for the carriers that WHOLESKY_CARRIERS names
 // ("UA AA DL WN"), sold to 0.85 as the hosted recorded day is.
 // WHOLESKY_DATE gives the world's economy another date than its default
-// day.
+// day. With WHOLESKY_CALENDAR=1 the date has its day of the week and its
+// month, and the booking windows of 21 days are sold first, as skyd sells
+// them. The world file can be a schedule by the local clock: each carrier
+// then flies the operating day that begins in the UTC day of the date.
 //
 // Each carrier's day is 1 line of the output that begins with MONEY, as
 // JSON. The measurement holds each day to 1 law: a carrier's bridge has
@@ -329,6 +355,9 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 		// "2025-11-26", and is the world's default day when it is not set.
 		// The price of fuel is of that date.
 		opts := Options{Fill: 0.85, FillSeed: 3, BurnIn: 9, Groups: true, Loyalty: true}
+		if os.Getenv("WHOLESKY_CALENDAR") == "1" {
+			opts.Calendar, opts.BurnIn = true, 21
+		}
 		if v := os.Getenv("WHOLESKY_DATE"); v != "" {
 			if opts.EconomyStart, err = time.Parse("2006-01-02", v); err != nil {
 				t.Fatalf("WHOLESKY_DATE is %q: want a date as 2025-11-26 (%v)", v, err)
@@ -347,14 +376,27 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 // of the record is drawn from the seed: a measure that does not keep it
 // flies a world of seed 1 with the fuel of seed 0.
 func TestTheWorldOfAMeasureKeepsTheSeed(t *testing.T) {
-	all := &world.Manifest{Seed: 7,
+	all := &world.Manifest{Seed: 7, Clock: world.ClockLocal,
 		Airports: []world.Airport{{IATA: "AAA"}, {IATA: "BBB"}, {IATA: "CCC"}},
 		Carriers: []world.Carrier{{Designator: "XA"}, {Designator: "XB"}, {Designator: "XC"}},
-		Flights: []world.Flight{{Carrier: "XA", Number: "1", From: "AAA", To: "BBB"}, {Carrier: "XB", Number: "2", From: "BBB", To: "CCC"},
-			{Carrier: "XC", Number: "3", From: "CCC", To: "AAA"}, {Carrier: "XA", Number: "4", From: "BBB", To: "AAA"}}}
+		Flights: []world.Flight{{Carrier: "XA", Number: "1", From: "AAA", To: "BBB"}, {Carrier: "XB", Number: "2", From: "BBB", To: "CCC", Operator: "RB"},
+			{Carrier: "XC", Number: "3", From: "CCC", To: "AAA", Operator: "RC"}, {Carrier: "XA", Number: "4", From: "BBB", To: "AAA"}},
+		Operators: []world.Carrier{{Designator: "RB"}, {Designator: "RC"}},
+		Spares:    []world.Spare{{Carrier: "XA", Tail: "S1"}, {Carrier: "XB", Tail: "S2"}, {Carrier: "XC", Tail: "S3"}}}
 	m := onlyCarriers(all, []string{"XA", "XC"})
 	if m.Seed != 7 {
 		t.Errorf("the world of the measure has the seed %d, and the world file has 7", m.Seed)
+	}
+	// The world file is by the local clock, RC flies a flight of XC, and
+	// XA and XC have 1 spare each.
+	if m.Clock != world.ClockLocal {
+		t.Errorf("the world of the measure has the clock %q, and the world file is by the local clock", m.Clock)
+	}
+	if len(m.Operators) != 1 || m.Operators[0].Designator != "RC" {
+		t.Errorf("the world of the measure has the operators %+v; want RC alone", m.Operators)
+	}
+	if len(m.Spares) != 2 || m.Spares[0].Tail != "S1" || m.Spares[1].Tail != "S3" {
+		t.Errorf("the world of the measure has the spares %+v; want S1 and S3", m.Spares)
 	}
 	if len(m.Airports) != 3 || len(m.Carriers) != 2 || m.Carriers[0].Designator != "XA" || m.Carriers[1].Designator != "XC" {
 		t.Errorf("the world of the measure has %d airports and the carriers %+v; want 3 airports, XA and XC", len(m.Airports), m.Carriers)
@@ -380,15 +422,33 @@ func onlyCarriers(all *world.Manifest, codes []string) *world.Manifest {
 	// dollars a gallon on 25 January 2027, where seed 1 has 3.32. The
 	// record of a recorded day's movements is not kept, as in the measures
 	// of the brands: the day is then the world's default day.
-	m := &world.Manifest{Airports: all.Airports, Seed: all.Seed}
+	//
+	// The clock of the schedule is kept. Until 30 December 2026 it was
+	// not, and a schedule by the local clock was flown as one by the UTC
+	// clock. The operators of the flights that are kept and the spares of
+	// the carriers that are kept stay too, as a world of some carriers
+	// that skyd flies has them.
+	m := &world.Manifest{Airports: all.Airports, Seed: all.Seed, Clock: all.Clock}
 	for _, c := range all.Carriers {
 		if want[c.Designator] {
 			m.Carriers = append(m.Carriers, c)
 		}
 	}
+	flies := map[string]bool{}
 	for _, f := range all.Flights {
 		if want[f.Carrier] {
 			m.Flights = append(m.Flights, f)
+			flies[f.Operator] = true
+		}
+	}
+	for _, o := range all.Operators {
+		if flies[o.Designator] {
+			m.Operators = append(m.Operators, o)
+		}
+	}
+	for _, sp := range all.Spares {
+		if want[sp.Carrier] {
+			m.Spares = append(m.Spares, sp)
 		}
 	}
 	return m

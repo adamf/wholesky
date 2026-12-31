@@ -95,8 +95,11 @@ func (s *Sim) fillOptionsOn(day int64, date time.Time) fill.Options {
 		// the day's own are: the market's, at the carrier's fares, in the
 		// channels it sells in. The travellers of a date follow its day of
 		// the week and its month: their count, and the share of them on
-		// business (market.DayDemand).
-		Base: s.baseFare,
+		// business (market.DayDemand). What a traveller will pay is
+		// measured from the lowest regular fare with the fuel part of the
+		// market, and the count of the travellers follows that part
+		// (fuelDemand).
+		Base: s.travellerFare,
 		Mix: func(o, d string, km int) market.Mix {
 			mix, _ := s.mixFor(o, d, km).OnDay(date)
 			return mix
@@ -104,7 +107,7 @@ func (s *Sim) fillOptionsOn(day int64, date time.Time) fill.Options {
 		Offered: func(carrier, channel string) bool { return s.policyOf(carrier).Offered(channel) },
 		Share: func(f world.Flight) float64 {
 			_, volume := s.mixFor(f.From, f.To, f.KM).OnDay(date)
-			return s.shareOf(f) * volume
+			return s.shareOf(f) * volume * s.fuelDemand(f.From, f.To, f.KM)
 		},
 		Seller: s.seller,
 		Channels: func() []string {

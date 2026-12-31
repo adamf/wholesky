@@ -36,8 +36,11 @@ import (
 // seats that fly each day and 4 that do not fly on Tuesday and Saturday:
 // to Denver and back, and to Detroit and back. 26 January 2027 is a
 // Tuesday: 4 flights fly and 4 are off. The week has 8 flights and 1,280
-// seats on each day but Tuesday and Saturday, which have 4 and 640. The travellers of the Tuesday are 1.0925 of an ordinary
-// day on business and 0.6256 on leisure, and the day is quiet.
+// seats on each day but Tuesday and Saturday, which have 4 and 640. The
+// travellers of the Tuesday are 1.2166 of an ordinary day on business
+// and 0.6967 on leisure, for each seat of the schedule: 1.0925 and 0.6256
+// by the count, over the 0.898 of the seats that the airlines fly in
+// January. The day is quiet.
 func TestACarriersScheduleByTheDayOfTheWeek(t *testing.T) {
 	leg := func(n, from, to string, dep int, tail, days string) world.Flight {
 		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: dep + 120, BlockMin: 120, Tail: tail, Equipment: "738", Seats: 160, Days: days}
@@ -77,7 +80,7 @@ func TestACarriersScheduleByTheDayOfTheWeek(t *testing.T) {
 		got.Services[3].To != "DTW" || strings.Join(got.Services[3].Flights, ",") != "UA0011" || got.ServicesMore != 0 {
 		t.Errorf("the services that do not fly each day: %+v", got.Services)
 	}
-	if got.Demand == nil || math.Abs(got.Demand.Business-1.0925) > 0.001 || math.Abs(got.Demand.Leisure-0.6256) > 0.001 || got.Demand.Kind != market.Quiet {
+	if got.Demand == nil || math.Abs(got.Demand.Business-1.2166) > 0.001 || math.Abs(got.Demand.Leisure-0.6967) > 0.001 || got.Demand.Kind != market.Quiet {
 		t.Errorf("the travellers of the Tuesday: %+v", got.Demand)
 	}
 	// A flight that is off has the status off at each minute of the day, is
@@ -491,12 +494,16 @@ func TestAWorldWithNoCalendarFliesEachFlight(t *testing.T) {
 // The seats that are sold before a day are sold to the travellers of its
 // date, and a carrier's records are of the kind of that day. The world
 // starts on Tuesday 26 January 2027. On that date a market with 3
-// travellers in 10 on business has 0.7657 of its travellers, and 0.4281
+// travellers in 10 on business has 0.8526 of its travellers, and 0.4281
 // of them are on business. A long market has 2 in 10 on business: 0.2 x
-// 1.0925 + 0.8 x 0.6256 = 0.7190 of its travellers, and 0.3039 of them on
+// 1.2166 + 0.8 x 0.6967 = 0.8007 of its travellers, and 0.3039 of them on
 // business. The Tuesday is a quiet day. A day with no date has the
 // travellers of an ordinary day and no kind. The carrier's fleet has its
 // aircraft out of the lines, and pays their rent.
+//
+// The world of that date has a fuel part in each fare, and the pool of a
+// flight has the count of that part too (fuelDemand), with a date and
+// with no date.
 func TestTheFillSellsToTheTravellersOfTheDate(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
@@ -519,10 +526,14 @@ func TestTheFillSellsToTheTravellersOfTheDate(t *testing.T) {
 				continue
 			}
 			checked[business] = true
-			volume := business*1.0925 + (1-business)*0.6256
-			share := business * 1.0925 / volume
+			volume := business*1.2166 + (1-business)*0.6967
+			share := business * 1.2166 / volume
+			fuel := s.fuelDemand(f.From, f.To, f.KM)
+			if fuel <= 0.5 || fuel >= 1 {
+				t.Fatalf("%s-%s: the fuel part of 26 January 2027 leaves %.4f of the travellers", f.From, f.To, fuel)
+			}
 			on := s.fillOptionsOn(0, tuesday)
-			if got := on.Share(f) / s.shareOf(f); math.Abs(got-volume) > 0.0005 {
+			if got := on.Share(f) / s.shareOf(f) / fuel; math.Abs(got-volume) > 0.0005 {
 				t.Errorf("%s-%s, %.2f on business: the Tuesday has %.4f of its travellers, want %.4f", f.From, f.To, business, got, volume)
 			}
 			if got := on.Mix(f.From, f.To, f.KM).Business; math.Abs(got-share) > 0.0005 {
@@ -532,7 +543,7 @@ func TestTheFillSellsToTheTravellersOfTheDate(t *testing.T) {
 				t.Errorf("the records of the Tuesday are of the kind %q", s.rm.Kind())
 			}
 			plain := s.fillOptionsOn(0, time.Time{})
-			if got := plain.Share(f); got != s.shareOf(f) || plain.Mix(f.From, f.To, f.KM).Business != business || s.rm.Kind() != "" {
+			if got := plain.Share(f); math.Abs(got-s.shareOf(f)*fuel) > 1e-12 || plain.Mix(f.From, f.To, f.KM).Business != business || s.rm.Kind() != "" {
 				t.Errorf("%s-%s on a day with no date: share %.4f of %.4f, kind %q", f.From, f.To, got, s.shareOf(f), s.rm.Kind())
 			}
 			if s.fillOptionsOn(0, tuesday.AddDate(0, 0, 2)); s.rm.Kind() != market.Busy {
