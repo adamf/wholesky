@@ -2197,6 +2197,71 @@ the fixed list, because the world still flies the schedule of before.
   world by the UTC clock has the pass of before. A live world of the
   same 6 carriers with the correction flew 1.08 days: the pass ran 3
   times, and none of its 6,195 flights closed with no name.
+- **A flight that was more than 3 hours late lost its bookings.** A
+  book in memory forgets a record 3 hours after its last flight left, so
+  that a day of 200 carriers does not fill the machine. In a world by
+  the UTC clock the pass read the time that the booking has, which is
+  the time of the schedule. A flight with a delay of 4 hours lost its
+  bookings 1 hour before it left. When operations then cancelled it,
+  the book had nobody to give another flight to. A flight that was
+  cancelled lost its bookings 3 hours after its time of the schedule in
+  each clock, also while its passengers waited for another flight. The
+  rule is now the rule of the coupons: a record goes when each of its
+  coupons is at an end, which is flown, exchanged, refunded or void. A
+  leg is flown when its flight has left, by what happened and with the
+  delay that the flight has (`flightHasLeft` and `couponAtEnd` in
+  `internal/sim/retention.go`), and the record stays 3 hours after
+  that. A place on a flight that is cancelled is a coupon that is not
+  at an end: its record stays. The law of the bookings (L13) is in
+  `/invariants.json` as `l13_bookings`: for each flight that has not
+  left, the books have no fewer seats than the inventory has sold. The
+  law reads the store's count of seats by flight, 1 read for a carrier.
+- **Open: a book in a database is written 16 times slower than a book in
+  memory, and the world waits for it after each midnight.** This is the
+  owner's "most bookings are missing after midnight in the database".
+  No booking is lost. At 0000 UTC a world by the UTC clock gives up the
+  book of the day that ended and writes the bookings that the flights
+  of the new day already hold. The clock is held until they are
+  written. A live world of 6 carriers with its books in PostgreSQL was
+  measured on 31 December 2026, with 3 processors and 2 writers of the
+  fill. At midnight the database went from 240,376 records to 257, and
+  the fill then wrote 305,071 records in 14 minutes 23 seconds: 21,200
+  records a minute. For those minutes the database had a part of the
+  day's bookings. The clock was held for 16 minutes 35 seconds, and
+  after the fill the database had each record of it. A book in memory
+  took 50.6 seconds for 288,155 records of United on the same day:
+  341,000 a minute. The whole world has 13 times the flights of those 6
+  carriers: at that rate its books take 3 hours after each midnight.
+  The start of the same world held the clock for 36 minutes 52
+  seconds: 10 minutes 26 seconds for the first prices of revenue
+  management, 12 minutes 34 seconds for 240,261 records, and the rest
+  for the count of the ledger from the records. The time is in the
+  database's indexes. 20,000 of those records were copied into a table
+  with no index in 1.2 seconds, into a table with the 4 plain indexes
+  of the records table in 6.4 seconds, and into a table with those and
+  the index of the whole record (`jsonb_path_ops`) in 15.8 seconds,
+  while the fill ran on the same server. 2 other reads of each record
+  of a carrier slow the same world: the network prices of a carrier
+  read its whole book each time (`ListPNRs` with a limit of 1,000,000
+  in `internal/host/network.go`), and the ledger is counted from each
+  record after each fill. Not done: the cure is the store's
+  (`pkg/store` of jetway: a load of a day with the indexes made after
+  it) and the turn's (the book of the next day written before the day
+  turns, which needs 2 operating days in a book).
+- **Open: a message for a booking of the last seconds of a day has no
+  record after midnight.** In the same live world 2 messages went to
+  the dead letter queue when the book of the day went: "gateway: record
+  decision: store: not found". Each was the answer to a booking that a
+  traveller made as the day turned.
+- **Open: the close of a day takes each record.** When a carrier's day
+  ends, its book gives up each record, and the book of the new day is
+  written. A record with a coupon that is not at an end goes with the
+  others: the passenger of a flight that is cancelled and has no other
+  flight yet, and the passenger of a flight that is late on the ground
+  when the day turns. The rule of the coupons says that such a record
+  stays. The book has 1 date of the wire for each day, so a record of
+  the day before would be on the list of the flight of today: this
+  waits for a book with 2 operating days.
 - **A step of a flight did not wait for the name list.** A wave of the
   counter takes the parties that are in the record of the flight at that
   moment. The list and its amendments come to the record as messages,
