@@ -4,6 +4,7 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"sync/atomic"
 	"testing"
 	"time"
 )
@@ -34,12 +35,15 @@ func TestABookIsPricedWithTheEconomysLockFree(t *testing.T) {
 			code = c
 		}
 	}
-	priced, held := 0, 0
+	// The counts are atomic: the world's own goroutines ask the tariff
+	// too. A round of a carrier's availability reads the levels of its
+	// classes, which prices a full fare, while this test opens a book.
+	var priced, held atomic.Int64
 	was := s.tariff.WebOnly
 	s.tariff.WebOnly = func(carrier string) bool {
-		priced++
+		priced.Add(1)
 		if !s.econ.mu.TryLock() {
-			held++
+			held.Add(1)
 		} else {
 			s.econ.mu.Unlock()
 		}
@@ -53,11 +57,11 @@ func TestABookIsPricedWithTheEconomysLockFree(t *testing.T) {
 	if fv := v.(financeView); fv.Opening <= 0 || fv.Cash != fv.Opening {
 		t.Fatalf("the new book of %s: %+v", code, fv)
 	}
-	if priced == 0 {
+	if priced.Load() == 0 {
 		t.Fatal("the book was opened and the tariff was not asked: the watch is in the wrong place")
 	}
-	if held > 0 {
-		t.Fatalf("the tariff was asked %d times for the book of %s, %d of them with the economy's lock held", priced, code, held)
+	if held.Load() > 0 {
+		t.Fatalf("the tariff was asked %d times for the book of %s, %d of them with the economy's lock held", priced.Load(), code, held.Load())
 	}
 	// The same on the other 2 ways to a book: the day's close and an order.
 	for c := range s.Flights {
@@ -67,9 +71,10 @@ func TestABookIsPricedWithTheEconomysLockFree(t *testing.T) {
 			s.econ.mu.Unlock()
 		}
 	}
-	priced, held = 0, 0
+	priced.Store(0)
+	held.Store(0)
 	s.closeDay()
-	if priced == 0 || held > 0 {
-		t.Fatalf("at the day's close the tariff was asked %d times, %d of them with the economy's lock held", priced, held)
+	if priced.Load() == 0 || held.Load() > 0 {
+		t.Fatalf("at the day's close the tariff was asked %d times, %d of them with the economy's lock held", priced.Load(), held.Load())
 	}
 }
