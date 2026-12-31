@@ -98,6 +98,10 @@ const (
 	// it before.
 	windowWait = 8 * 60
 
+	// dayStartBy is the minute of the hub's day before which a carrier's
+	// operating day begins.
+	dayStartBy = 6 * 60
+
 	// lineDay is the minutes of flying and turns that the compiler plans
 	// for 1 aircraft of a base in a day, when it counts the aircraft of
 	// the base's first wave.
@@ -686,8 +690,9 @@ func (p *localPlan) lines(ns []int, rots []rotation) {
 	}
 }
 
-// dayStart is the minute of the UTC day at which the fewest of a
-// carrier's aircraft are in the air or in the turn after a landing.
+// dayStart is the minute of the UTC day, from 00:00 to dayStartBy by the
+// clock of the carrier's hub, at which the fewest of the carrier's
+// aircraft are in the air or in the turn after a landing.
 // Where 2 minutes are equal it is the one nearest to 04:00 by the clock
 // of the hub, and then the earlier one.
 func (p *localPlan) dayStart(c Carrier, idx []int) int {
@@ -704,9 +709,15 @@ func (p *localPlan) dayStart(c Carrier, idx []int) int {
 		d := wrapDay(m - want)
 		return min(d, 24*60-d)
 	}
-	best := 0
-	for m := 1; m < 24*60; m++ {
-		if busy[m] < busy[best] || (busy[m] == busy[best] && far(m) < far(best)) {
+	// The day begins in the hours from midnight to dayStartBy by the
+	// clock of the hub: the date of an operating day is the date at the
+	// hub at the minute that the day begins.
+	best := -1
+	for m := 0; m < 24*60; m++ {
+		if wrapDay(m+p.off[c.Hub]) >= dayStartBy {
+			continue
+		}
+		if best == -1 || busy[m] < busy[best] || (busy[m] == busy[best] && far(m) < far(best)) {
 			best = m
 		}
 	}

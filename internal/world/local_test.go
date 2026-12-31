@@ -101,6 +101,11 @@ func TestADepartureIsByTheClockOfItsAirport(t *testing.T) {
 	if back.ArrMin != back.DepMin+138 {
 		t.Errorf("the flight back lands at %d", back.ArrMin)
 	}
+	// The manifest says that its clock is the local clock, and a manifest
+	// of the default clock says nothing.
+	if old, err := Compile(CompileOptions{DataDir: dir, Seed: 1}); err != nil || m.Clock != ClockLocal || old.Clock != "" {
+		t.Errorf("the clock of the manifest is %q, and %q by default (%v)", m.Clock, old.Clock, err)
+	}
 	c := m.Carriers[0]
 	if c.DayStart != 1140 {
 		t.Errorf("the operating day begins at %d, want 1140", c.DayStart)
@@ -795,5 +800,29 @@ func TestTheAircraftOfAHubStandTheNightAway(t *testing.T) {
 	p = &localPlan{flights: flights, off: map[string]int{}}
 	if rest := p.hubLines(newHub(12, 0), []int{0}, []rotation{{out: 0, back: 1, ground: 50, i: 0, of: 1}}); len(rest) != 0 || flights[0].DepMin != 420 || flights[1].DepMin != 645 {
 		t.Errorf("the rotation of an aircraft that stood the night at the hub leaves at %d and comes back at %d, want 420 and 645", flights[0].DepMin, flights[1].DepMin)
+	}
+}
+
+// The day of a carrier begins from 00:00 to 06:00 by the clock of its
+// hub. The carrier has 1 aircraft, in the air from minute 0 to minute
+// 420 and in its turn after that. Each minute from 00:00 to 06:00 at a
+// hub with the clock of UTC has that 1 aircraft: the day begins at the
+// minute nearest to 04:00, minute 240. The quiet minutes of the carrier
+// are after 07:00, and its day does not begin there.
+//
+// With a hub 4 hours ahead of UTC the hours from 00:00 to 06:00 are the
+// minutes 1,200 to 1,439 and 0 to 119. The aircraft is not in the air
+// in the first of those. 04:00 at the hub is minute 0, and the nearest
+// minute with no aircraft is 1,439.
+func TestTheDayOfACarrierBeginsInTheNightOfItsHub(t *testing.T) {
+	flights := []Flight{{Carrier: "ZD", From: "HHH", To: "SSS", DepMin: 0, ArrMin: 420, BlockMin: 420, Equipment: "320", Seats: 150, KM: 3000}}
+	p := &localPlan{flights: flights, off: map[string]int{"HHH": 0}}
+	c := Carrier{Designator: "ZD", Hub: "HHH"}
+	if got := p.dayStart(c, []int{0}); got != 240 {
+		t.Errorf("the day of a carrier with a hub at UTC begins at %d, want 240", got)
+	}
+	p.off["HHH"] = 240
+	if got := p.dayStart(c, []int{0}); got != 1439 {
+		t.Errorf("the day of a carrier with a hub 4 hours ahead begins at %d, want 1439", got)
 	}
 }

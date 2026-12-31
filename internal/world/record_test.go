@@ -348,6 +348,34 @@ func TestTheRecordOfTheUnitedStates(t *testing.T) {
 	if ops["OO"].Name != "SkyWest Airlines" || ops["YX"].Name != "Republic Airline" {
 		t.Errorf("the operators are %+v", m.Operators)
 	}
+	// An aircraft has 1 operator and 1 carrier that sells its flights, and
+	// the aircraft out of the lines are by that fleet: SkyWest's Embraer
+	// 175s for United have their own spares, with SkyWest as operator.
+	who := map[string]string{}
+	lines := map[string]map[string]bool{}
+	for _, f := range m.Flights {
+		if !strings.HasPrefix(f.Tail, "W"+f.Carrier) || (who[f.Tail] != "" && who[f.Tail] != f.Carrier+"/"+f.Operator) {
+			t.Fatalf("the aircraft %s flies for %s and for %s/%s", f.Tail, who[f.Tail], f.Carrier, f.Operator)
+		}
+		who[f.Tail] = f.Carrier + "/" + f.Operator
+		k := f.Carrier + "/" + f.Operator + "/" + f.Equipment
+		if lines[k] == nil {
+			lines[k] = map[string]bool{}
+		}
+		lines[k][f.Tail] = true
+	}
+	out := map[string]int{}
+	for _, sp := range m.Spares {
+		out[sp.Carrier+"/"+sp.Operator+"/"+sp.Equipment]++
+	}
+	for k, tails := range lines {
+		if spare, check := SparesFor(len(tails)); out[k] != spare+check {
+			t.Errorf("the fleet %s has %d lines and %d aircraft out of them, want %d", k, len(tails), out[k], spare+check)
+		}
+	}
+	if len(lines["UA/OO/E75"]) < 40 || out["UA/OO/E75"] == 0 || len(lines["DL/OO/E75"]) == 0 {
+		t.Errorf("SkyWest's Embraer 175s: %d lines and %d out of them for United, %d lines for Delta", len(lines["UA/OO/E75"]), out["UA/OO/E75"], len(lines["DL/OO/E75"]))
+	}
 	if len(m.Flights) < 20000 || len(m.Flights) > 24000 {
 		t.Errorf("%d flights a day inside the United States: the record has 22,868 departures a day", len(m.Flights))
 	}

@@ -57,6 +57,9 @@ type Spare struct {
 	Tail      string `json:"tail"`
 	Equipment string `json:"equipment"`
 	Seats     int    `json:"seats"`
+	// Operator is the carrier that flies the fleet for Carrier, and empty
+	// when Carrier flies it.
+	Operator string `json:"operator,omitempty"`
 	// At is the airport where it stands.
 	At string `json:"at"`
 	// Checks is the count of the aircraft of its fleet that are in a heavy
@@ -77,15 +80,18 @@ func SparesFor(lines int) (spares, checks int) {
 func planSpares(flights []Flight, hubs map[string]string) []Spare {
 	type fleet struct {
 		carrier, equipment string
+		operator           string
 		seats              int
 		tails              map[string]bool
 	}
 	fleets := map[string]*fleet{}
 	for _, f := range flights {
-		k := f.Carrier + "/" + f.Equipment
+		// A fleet is the aircraft of 1 type that 1 carrier flies for 1
+		// carrier.
+		k := f.Carrier + "/" + f.Equipment + "/" + f.Operator
 		fl := fleets[k]
 		if fl == nil {
-			fl = &fleet{carrier: f.Carrier, equipment: f.Equipment, tails: map[string]bool{}}
+			fl = &fleet{carrier: f.Carrier, equipment: f.Equipment, operator: f.Operator, tails: map[string]bool{}}
 			fleets[k] = fl
 		}
 		fl.tails[f.Tail] = true
@@ -104,7 +110,7 @@ func planSpares(flights []Flight, hubs map[string]string) []Spare {
 		for i := 0; i < spares+checks; i++ {
 			next[fl.carrier]++
 			out = append(out, Spare{Carrier: fl.carrier, Tail: fmt.Sprintf("S%s%03d", fl.carrier, next[fl.carrier]),
-				Equipment: fl.equipment, Seats: fl.seats, At: hubs[fl.carrier], Checks: checks})
+				Equipment: fl.equipment, Operator: fl.operator, Seats: fl.seats, At: hubs[fl.carrier], Checks: checks})
 		}
 	}
 	return out

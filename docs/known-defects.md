@@ -1873,13 +1873,21 @@ the fixed list, because the world still flies the schedule of before.
   differences by hour at the 10 airports of the record with the most
   departures is 3,316 departures. It was 4,170 before the morning was
   shaped to the record.
+- **A recorded day has no mark of its clock.** A manifest of the
+  schedule by the local clock has `clock` with the value `local`. A
+  manifest that `CompileReplay` makes from the on-time record has none:
+  its minutes are UTC minutes from 0 to 1,439 and each carrier's day
+  begins at 0000 UTC, which is the evening in the United States. For
+  the simulator to fly it as operating days it needs the mark, a
+  `day_start` for each carrier from 0000 to 0600 at its hub, and each
+  flight's minute from that start to 1,440 after it.
 - **A network carrier's aircraft fly 8.4 hours a day.** American's fly
   9.9, and flew 9.9 to 11.1 in 2016 to 2019. An aircraft waits 1.0 to
   1.3 hours a day at the other airport for a bank, and its night is 10.5
   hours: no flight of 3,500 km or less leaves after 2230. Outside the
   United States a hub with 4 banks has them 285 minutes apart.
 - **31 in 100 of the lines end the day where they do not begin it.**
-  8,810 of 28,854 lines. The count of aircraft at each airport holds
+  8,719 of 28,863 lines. The count of aircraft at each airport holds
   from 1 day to the next, and the simulator has a line begin where its
   first leg leaves. The schedule of the UTC clock has 13,627 of 31,552.
 - **The seats are those of the layout.** American's Boeing 737-800 has

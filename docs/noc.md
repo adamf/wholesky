@@ -2821,11 +2821,19 @@ this section is of a compiled manifest, and no day of it was flown.
 
 **The day of a carrier.** The world has 1 clock, in UTC. Each carrier
 has an operating day of 24 hours that begins at its own quiet minute,
-`day_start` in the manifest: the minute of the UTC day at which the
-fewest of its aircraft are in the air or in the turn after a landing.
-Where 2 minutes are equal it is the one nearest to 0400 by the clock of
-the carrier's hub. American's day begins at 0854 UTC, which is 0254 at
-Dallas/Fort Worth, and All Nippon's at 1714 UTC, which is 0214 at Tokyo.
+`day_start` in the manifest: the minute, from 0000 to 0600 by the clock
+of the carrier's hub, at which the fewest of its aircraft are in the
+air or in the turn after a landing. Where 2 minutes are equal it is the
+one nearest to 0400 by that clock. The date of an operating day is the
+date at the hub at the minute that the day begins, and the 6 hours
+keep that date the one of the day's flights. American's day begins at
+0854 UTC, which is 0254 at Dallas/Fort Worth, and All Nippon's at 1754 UTC,
+which is 0254 at Tokyo. Until the 6 hours, the quiet minute of 35 of the
+432 carriers was in the evening before: Emirates' day began at 2304 at
+Dubai, with 44 aircraft in the air, and begins at 0024, with 49. 1,971
+flights of the world land after the end of their carrier's day, and
+1,864 did before. The manifest has `clock` with the value `local`, and
+a manifest of the default clock has no such field.
 A flight's `dep_min` is minutes after 0000 UTC of the UTC day in which
 the operating day begins, from `day_start` to 1,440 minutes after it. A
 departure after the UTC midnight has a minute over 1,440, and the
@@ -2941,7 +2949,10 @@ lands after the line's own first departure of the next day. In the
 schedule by the local clock an aircraft takes a leg only when it then
 has the turn of its type before its own first leg of the next day. The
 flight back of a rotation has the aircraft of its flight out. An
-aircraft flies the flights of 1 operator. 8,810 of the 28,854 lines end
+aircraft flies the flights of 1 operator for 1 selling carrier, and the
+aircraft out of the lines are by that fleet: SkyWest's 515 aircraft are
+222 for United, 138 for Delta, 103 for American and 52 for Alaska, and
+each of those carriers has its own day. 8,719 of the 28,863 lines end
 the day at another airport than the one where they begin it (13,627 of
 31,552 before). The fault of `assignTails` is still in the schedule of
 the default clock, which must stay as it is until the simulator flies
@@ -3068,7 +3079,7 @@ December 2026. A full day is a day on which each flight flies.
 | Flights on a full day, and the mean of a week | 103,688 and 100,878 | 105,073 and 100,627 |
 | Carriers, and operators beside them | 518 | 432 and 12 |
 | Airports | 2,883 | 2,896 |
-| Aircraft in the lines, and out of them | 31,552 and 1,209 | 28,854 and 1,055 |
+| Aircraft in the lines, and out of them | 31,552 and 1,209 | 28,863 and 1,054 |
 | Types | 5 | 45 |
 | Flights from an airport of Asia | 34,456 | 32,810 |
 | Europe | 35,130 | 30,726 |
@@ -3078,7 +3089,7 @@ December 2026. A full day is a day on which each flight flies.
 | Oceania | 2,465 | 2,364 |
 | Flights inside the United States (the table: 22,862) | 13,663 | 23,145 |
 | Flights to and from it (the table: 4,427) | 4,919 | 4,750 |
-| Block hours of an aircraft a day: network carriers | 7.92 | 8.44 |
+| Block hours of an aircraft a day: network carriers | 7.92 | 8.43 |
 | Low-cost carriers | 8.49 | 10.86 |
 | Ultra-low-cost carriers | 9.47 | 11.62 |
 

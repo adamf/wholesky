@@ -399,6 +399,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 		Spares: planSpares(flights, hubs),
 	}
 	if local {
+		m.Clock = ClockLocal
 		m.Operators = operatorsOf(flights, rec)
 	}
 	return m, nil

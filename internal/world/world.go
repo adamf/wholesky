@@ -131,6 +131,11 @@ type Manifest struct {
 	Scale float64 `json:"scale"` // sigma: 1.0 is the whole sky
 	// Region is the continent filter the compiler applied, empty for all.
 	Region string `json:"region,omitempty"`
+	// Clock is ClockLocal for a schedule by the local clock: each carrier
+	// has an operating day that begins at its DayStart, and a flight's
+	// DepMin can be over 1,440. It is empty for a schedule by the UTC
+	// clock, whose day begins at 00:00 UTC for each carrier.
+	Clock string `json:"clock,omitempty"`
 
 	Airports []Airport `json:"airports"`
 	Carriers []Carrier `json:"carriers"`
