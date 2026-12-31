@@ -2,6 +2,7 @@ package sim
 
 import (
 	"context"
+	"math"
 	"strconv"
 	"strings"
 	"time"
@@ -86,6 +87,59 @@ func (s *Sim) scheduled(sg pnr.Segment) (int, bool) {
 	return f.DepMin + dep, true
 }
 
+// leftAgo is how many minutes ago a segment's flight left, by the
+// operating day of the carrier that flies it: under 0 for a flight that
+// has still to leave. It reports false for a segment with no date, and
+// for a flight that the schedule of this world does not have.
+//
+// A segment of a carrier's operating day has the 1 date of that day and
+// the UTC time of its flight. A flight that leaves after 00:00 UTC has a
+// time that is early on that date, and it leaves hours after that instant.
+func (s *Sim) leftAgo(sg pnr.Segment) (int, bool) {
+	minute, ok := s.scheduled(sg)
+	if !ok || sg.Depart.IsZero() {
+		return 0, false
+	}
+	f := s.depOf[sg.Carrier+strings.TrimLeft(sg.FlightNum, "0")+"/"+sg.Board]
+	date := s.dateOf(f.Carrier).UTC().Truncate(24 * time.Hour)
+	days := int(math.Round(sg.Depart.UTC().Truncate(24*time.Hour).Sub(date).Hours() / 24))
+	return s.minuteOf(f.Carrier) - (minute + days*dayMinutes), true
+}
+
+// keepByDay is the retention policy of a world by the local clock: a
+// record stays while a segment of it has still to leave, or left within
+// flownAfter, by the operating day of the segment's carrier. A segment
+// of a flight that this world's schedule does not have is taken by its
+// own date and time, as in a world by the UTC clock.
+//
+// Until 31 December 2026 each segment was taken by its date and time as
+// an instant of the UTC day. A carrier whose date of the wire is the UTC
+// date lost the bookings of each flight that leaves after 00:00 UTC, hours
+// before the flight: in a live world of 6 carriers 715 of the 1,287
+// flights of United and Air Canada that left after 00:00 UTC closed
+// their doors with no name on the list.
+func (s *Sim) keepByDay() func(*pnr.PNR) bool {
+	byInstant := keepUntilFlown(s.simNow().Add(-flownAfter), s.scheduled)
+	return func(p *pnr.PNR) bool {
+		if len(p.Segments) == 0 {
+			return true
+		}
+		for _, sg := range p.Segments {
+			ago, ok := s.leftAgo(sg)
+			if !ok {
+				if one := (&pnr.PNR{Segments: []pnr.Segment{sg}}); byInstant(one) {
+					return true
+				}
+				continue
+			}
+			if ago <= int(flownAfter/time.Minute) {
+				return true
+			}
+		}
+		return false
+	}
+}
+
 // keepUntilFlown is the retention policy: a record stays while any of its
 // segments is still to depart, or departed within flownAfter. A record
 // with no dated segment stays; nothing about it says it is finished.
@@ -113,6 +167,9 @@ func keepUntilFlown(cutoff time.Time, schedule func(pnr.Segment) (int, bool)) fu
 func (s *Sim) retire(ctx context.Context) (records, beliefs int) {
 	cutoff := s.simNow().Add(-flownAfter)
 	keep := keepUntilFlown(cutoff, s.scheduled)
+	if s.localClock() {
+		keep = s.keepByDay()
+	}
 	// A book in a database is not in this machine's memory, and it is not
 	// read through every few minutes to forget what has flown: the day's
 	// partitions go at midnight (purgeTenants).

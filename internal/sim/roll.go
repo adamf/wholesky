@@ -50,9 +50,28 @@ func (s *Sim) bootPlans(m *world.Manifest, day time.Time, opts dayplan.Options) 
 	if s.Workforce != nil {
 		s.Workforce.SetBehind(s.isBack)
 	}
+	// The first day of a world is built from the schedule, as the day
+	// before it is: each aircraft is where its first flight leaves. Made
+	// as the next day of the day before, the first day had each aircraft
+	// where the plan of that day left it. That plan has its own cancelled
+	// flights, and no desk had worked on the aircraft that they left out
+	// of place: a world of 6 carriers cancelled 18 of the 306 flights of
+	// the first 3 hours of United's first day for want of an aircraft,
+	// and none of the 282 of its second day.
 	was := s.planBefore(m, day, opts)
-	s.setUTCPlan(was.Next(m, delayFor, opts.Calendar, s.staffOf(s.utcDay())))
+	first := opts
+	first.DayN, first.Staff = 0, s.staffOf(s.utcDay())
+	s.setUTCPlan(dayplan.BuildWith(m, day, delayFor, first))
 	s.daysFromClock(was)
+	// A carrier that is in the day before at the start begins its first
+	// day in the same way: the day before is of the schedule too, and the
+	// world flew only its last hours.
+	s.od.mu.Lock()
+	s.od.fresh = map[string]bool{}
+	for code := range s.od.back {
+		s.od.fresh[code] = true
+	}
+	s.od.mu.Unlock()
 }
 
 // planBefore builds the plan of the day before the UTC day in which a
@@ -359,7 +378,14 @@ func (s *Sim) rollCarriers(ctx context.Context, day time.Time, r dayRoll, sky *s
 		if s.Workforce != nil {
 			s.Workforce.NextDayOf(code)
 		}
-		if s.planned() && old != s.utcPlan() {
+		s.od.mu.Lock()
+		fresh := s.od.fresh[code]
+		delete(s.od.fresh, code)
+		s.od.mu.Unlock()
+		// The first day that a carrier begins in a world is of the
+		// schedule (bootPlans). Each later day begins where the day
+		// before left each aircraft.
+		if s.planned() && old != s.utcPlan() && !fresh {
 			s.utcPlan().StartCarrier(s.Manifest, old, code)
 		}
 		if t := s.Tenants[code]; t != nil {

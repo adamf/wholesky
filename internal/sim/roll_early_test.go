@@ -106,6 +106,14 @@ func TestACarrierInTheDayBeforeIsShownAtItsOwnMinute(t *testing.T) {
 		day.Date != s.dateOf("BB").Format("2006-01-02") {
 		t.Errorf("the operating day of the carrier is %+v; want position 1740, UTC position 300, day -1 from minute 540 by the local clock, on %s", day, s.dateOf("BB").Format("2006-01-02"))
 	}
+	// The time of a flight that a traveller sees is by the clock of its
+	// airport: flight 0001 leaves at minute 570 of the UTC day, which is
+	// 00:30 there, and flight 0006 at minute 1,920, which is 23:00.
+	for _, f := range s.timetable("BB") {
+		if want := map[string]int{"0001": 30, "0006": 23 * 60}[f.Number]; want != 0 && s.clockMinute(f) != want {
+			t.Errorf("flight %s, at minute %d of the UTC day, leaves at minute %d by the clock of its airport; want %d", f.Number, f.DepMin, s.clockMinute(f), want)
+		}
+	}
 	status := map[string]string{}
 	for _, f := range w.Flights("BB") {
 		status[f.Flight[len(f.Flight)-1:]] = f.Status

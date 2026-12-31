@@ -87,6 +87,10 @@ type opDays struct {
 	settling sync.WaitGroup
 	// opts is the options with which the world's first plans were built.
 	opts dayplan.Options
+	// fresh is the carriers that were in the day before when the world
+	// started and have not begun a day since: the first day that each
+	// begins is built from the schedule (bootPlans).
+	fresh map[string]bool
 	// rolledDown is the carriers whose day began while the world was down
 	// (daystate.go). The books that a world keeps over a restart have the
 	// day that ended for them: the loop writes their books when it starts.
@@ -348,6 +352,18 @@ func (s *Sim) dateOf(code string) time.Time {
 		return s.BookingDate
 	}
 	return s.utcPlan().Days().Date(code, s.BookingDate)
+}
+
+// clockMinute is the minute of the day at which a flight leaves by the
+// clock of its airport: the time that a traveller sees, and the hour that
+// a traveller wants is compared with it. In a world by the UTC clock it is
+// the flight's minute of the UTC day.
+func (s *Sim) clockMinute(f world.Flight) int {
+	if !s.localClock() {
+		return f.DepMin
+	}
+	c := s.utcPlan().Days().ClockAt(f.From, f.DepMin)
+	return c.Hour()*60 + c.Minute()
 }
 
 // fuelDay is the day of the fuel market of a carrier's operating day. The

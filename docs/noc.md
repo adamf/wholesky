@@ -3188,6 +3188,63 @@ carrier ([business.md](business.md#the-layouts)).
 [known-defects.md](known-defects.md#open-the-schedule-by-the-local-clock)
 has what the schedule does not have.
 
+### The operating day of a carrier
+
+A world whose manifest has `clock` with the value `local` flies each
+carrier's operating day. The world has 1 clock, in UTC, and 2 kinds of
+day.
+
+**The UTC day of the world.** At 0000 UTC the day number of the world
+moves on by 1, the plan of the new UTC day is made from the plan of the
+day that ends, the carriers settle with each other and with the
+agencies, and the fuel fares are set. The date of the pages of the
+whole world is the UTC date.
+
+**The operating day of a carrier.** A carrier's day begins at its
+`day_start` and has 1,440 minutes. From 0000 UTC to its `day_start` a
+carrier is in the day before the UTC day: it reads the plan of that
+day, its roster is in that day, and its minute is the minute of the UTC
+day and 1,440. So the world has 2 plans for some hours of each UTC day.
+A thing that happens at a UTC moment goes into each of the 2: a
+closure of an airport, the weather, a flow program. 2 flights of 2
+carriers are at 1 moment when they have 1 minute of the UTC day, and
+the shop and the connections compare them so.
+
+**What happens when a carrier's day begins.** The clock of the world is
+held. The scorecard of the day that ends is closed into the carrier's
+book of record, with its rank against the last closed day of each other
+carrier. The bookings of the day that ends are purged with their
+inventory, and then the carrier is in the new day: its roster turns,
+its aircraft begin where the day before left them, and the bookings of
+the new day are written. A flight that leaves in the first 180 minutes
+of the day has its name list, and the passengers who came to its
+counter before the day began, at this moment: no step of a flight is on
+the evening before. Then the clock goes on.
+
+**The first day of a world** is built from the schedule, as the day
+before it is: each aircraft is where its first flight leaves.
+
+**What a seat sees.** Each answer to a seat about its carrier is at the
+carrier's own position. `carrier_state` has `operating_day`: `pos` is
+the minutes after 0000 UTC of the UTC day in which the operating day
+began, `day` the number of the operating day, `date` its date, which is
+the date at the carrier's hub when the day begins, `day_start` the
+minute of the UTC day at which it begins, `clock` the clock of the
+schedule, and `utc_pos` the position of the world. The minutes of the
+carrier's flights are on the clock of `pos`. The times of the exports
+and of the pages are UTC times of day.
+
+**A world that stops and starts again** continues its day in the UTC
+day in which it stopped and in the UTC day after it: it has the 2
+plans, each carrier in its day and each roster in the day of its
+carrier.
+
+**What such a world does not do** is in
+[known-defects.md](known-defects.md#open-the-schedule-by-the-local-clock):
+it runs on 1 machine, joins no other world and takes no schedule file,
+and its book has 1 day.
+
+
 ### The passengers of a flight that lands at another airport
 
 A flight that lands at another airport has its passengers at the wrong

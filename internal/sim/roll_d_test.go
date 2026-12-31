@@ -2,6 +2,8 @@ package sim
 
 import (
 	"context"
+	"fmt"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -181,5 +183,66 @@ func TestAFlightInTheAirWhenADayBegins(t *testing.T) {
 				t.Errorf("at 10:30 UTC the flight of AA is in the air: %v, and flight 0006 of BB: %v; want both landed", otherUp, ownUp)
 			}
 		}
+	}
+}
+
+// A carrier that is in the day before hears of the defects that the plan
+// of that day finds.
+//
+// The carrier's day begins at 19:00 UTC (minute 1,140), and its first
+// aircraft has a name that finds a defect on the first day between 07:00
+// and 10:00 by the carrier's clock. That is from 02:00 to 05:00 UTC of the
+// next UTC day, when the carrier is in the day before and reads the plan
+// of that day. A person holds the carrier's seat. The loop flies the world
+// from the day start to 12:00 by the carrier's clock, and the tape of the
+// seat has the defect.
+func TestACarrierInTheDayBeforeHearsOfItsDefects(t *testing.T) {
+	if testing.Short() {
+		t.Skip("boots a world")
+	}
+	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	defer cancel()
+	first := ""
+	for i := 100; i < 400000 && first == ""; i++ {
+		if _, minute, ok := dayplan.Drawn(fmt.Sprintf("XX/N%d", i), 0); ok && minute >= 420 && minute <= 600 {
+			first = fmt.Sprintf("N%d", i)
+		}
+	}
+	if first == "" {
+		t.Fatal("no aircraft finds a defect on day 0")
+	}
+	const start = 1140
+	at := float64(start)
+	s, err := Boot(ctx, shiftedWorld(start, "Etc/GMT-5", first), Options{GDSCount: 1, Warp: 600, clockAt: &at, Log: slog.New(&errorLines{})})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Stop()
+	if _, _, err := s.Airline.Take("XX", "a person"); err != nil {
+		t.Fatal(err)
+	}
+	day := s.BookingDate
+	prev := start
+	sky := s.aloftAt(day, prev)
+	for local := 10; local <= 720; local += 10 {
+		cur := (start + local) % 1440
+		s.clock.Sync(time.Now(), float64(cur), 0)
+		var ended bool
+		if prev, ended = s.loopTurn(ctx, day, prev, cur, sky); ended {
+			t.Fatal("the world ended its day")
+		}
+		atRest(t, s)
+	}
+	if !s.isBack("XX") || s.dayOf("XX") != 0 {
+		t.Fatalf("at 12:00 by its clock the carrier is in day %d, in the day before the UTC day: %v; want day 0, and in the day before", s.dayOf("XX"), s.isBack("XX"))
+	}
+	told := 0
+	for _, e := range s.Airline.Tape("XX") {
+		if e.Kind == "incident" && strings.Contains(e.Text, first) && strings.Contains(e.Text, "is inoperative, found at") {
+			told++
+		}
+	}
+	if told != 1 {
+		t.Errorf("the tape of the seat has the defect of %s %d times; want 1 time", first, told)
 	}
 }

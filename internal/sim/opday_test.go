@@ -61,9 +61,9 @@ func TestTheDayIsReadInOnePlace(t *testing.T) {
 		// the week does not have.
 		{"calendarDay", regexp.MustCompile(`\bcalendarDay\(\)`), 10},
 		{"weekdayOn", regexp.MustCompile(`\bweekdayOn\b`), 2},
-		{"utcDay", regexp.MustCompile(`\butcDay\(\)`), 38},
+		{"utcDay", regexp.MustCompile(`\butcDay\(\)`), 40},
 		{"utcPlan", regexp.MustCompile(`\butcPlan\(\)`), 33},
-		{"utcDate", regexp.MustCompile(`\butcDate\(\)`), 17},
+		{"utcDate", regexp.MustCompile(`\butcDate\(\)`), 19},
 	}
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) < 50 {

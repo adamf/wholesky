@@ -433,6 +433,12 @@ func (m *Model) price(plan *dayplan.Plan, roster *workforce.Workforce) Impact {
 		}
 		return rights.Carrier
 	}
+	// A passenger has a night to wait when the flight leaves after the end
+	// of the carrier's operating day, or when the next flight is after
+	// 22:30 by the clock of the airport. In a world by the UTC clock the
+	// day ends at 24:00 UTC and each clock is the UTC clock.
+	days := dayplan.DaysOf(m.World, m.Day)
+	ends := days.Ends(m.Carrier)
 	// Delays first: the passengers on board.
 	for _, f := range m.flights {
 		fate := plan.Of(f)
@@ -442,7 +448,7 @@ func (m *Model) price(plan *dayplan.Plan, roster *workforce.Workforce) Impact {
 		n := booked(f)
 		reg, domestic := regime(f)
 		owed := rights.For(rights.Disruption{Regime: reg, KM: f.KM, Intra: domestic,
-			Cause: cause(f, fate), ArrDelay: fate.ArrDelay, DepDelay: fate.DepDelay, Overnight: f.DepMin+fate.DepDelay >= 24*60, Domestic: domestic})
+			Cause: cause(f, fate), ArrDelay: fate.ArrDelay, DepDelay: fate.DepDelay, Overnight: f.DepMin+fate.DepDelay >= ends, Domestic: domestic})
 		im.PaxDisrupted += n
 		im.Compensation += int64(n) * owed.Compensation
 		im.Care += int64(n) * owed.Care
@@ -471,7 +477,8 @@ func (m *Model) price(plan *dayplan.Plan, roster *workforce.Workforce) Impact {
 			}
 			reg, domestic := regime(f)
 			final := fate.ArrDelay + 90
-			overnight := f.ArrMin+final >= 21*60+90
+			clock := days.ClockAt(f.To, f.ArrMin+final)
+			overnight := f.ArrMin+final >= ends || clock.Hour()*60+clock.Minute() >= 21*60+90
 			lostShare := refundSameDay
 			if overnight {
 				final, lostShare = 24*60, refundOvernight

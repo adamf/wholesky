@@ -569,7 +569,7 @@ func (s *Sim) shop(rng *rand.Rand, g *GDSNode, t market.Traveller, ag distributi
 						price += agencyFee / dirs
 						sh.agency = ag
 					}
-					o := market.Offer{Carriers: []string{seller}, Connections: len(p) - 1, Depart: p[0].DepMin, Price: price, Channel: ch,
+					o := market.Offer{Carriers: []string{seller}, Connections: len(p) - 1, Depart: s.clockMinute(p[0]), Price: price, Channel: ch,
 						Refundable: true, SaturdayNight: si == 1, Bonus: pol.Favour(ch, price)}
 					for _, c := range q.Components {
 						if !c.Fare.Rule.Refundable {

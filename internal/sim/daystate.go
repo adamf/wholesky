@@ -814,13 +814,21 @@ func (s *Sim) applyLocalDay(stamp dayStamp, st *dayState, rec *workforce.State, 
 	if rec != nil && st.Crew != nil && rec.DayN != st.Crew.DayN {
 		rec = nil
 	}
+	// nights is how many times the clock passed 00:00 UTC while the world
+	// was down.
+	nights := int((stamp.Pos + passed) / dayMinutes)
+	if nights == 0 && !same {
+		nights = 1
+	}
 	switch {
-	case !same:
-		s.newDayAfterRestart()
-		return "the clock passed 00:00 UTC while the world was down: a world by the local clock builds the days of its carriers from the schedule then"
 	case fits != nil:
 		s.newDayAfterRestart()
 		return fmt.Sprintf("the saved day does not fit (%v): the days of the carriers are built from the schedule", fits)
+	case !same && nights == 1 && stamp.HasEcon && s.econ != nil && stamp.EconDay == s.utcDay():
+		return s.applyDayBefore(stamp, st, rec)
+	case !same:
+		s.newDayAfterRestart()
+		return "the clock passed 00:00 UTC 2 times or more while the world was down: the days of the carriers are built from the schedule"
 	}
 	s.od.mu.RLock()
 	was := s.od.was
@@ -870,6 +878,9 @@ func (s *Sim) applyLocalDay(stamp dayStamp, st *dayState, rec *workforce.State, 
 	}
 	s.od.mu.Lock()
 	s.od.rolledDown = rolled
+	// The world continues a day that it flew: no carrier begins a day of
+	// the schedule.
+	s.od.fresh = nil
 	s.od.mu.Unlock()
 	s.dayContinues = true
 	// What the world told and asked about a flight is of the flight's
@@ -912,6 +923,90 @@ func (s *Sim) applyLocalDay(stamp dayStamp, st *dayState, rec *workforce.State, 
 		return "the saved day continues, and the day of " + strings.Join(codes, " ") + " began while the world was down"
 	}
 	return "the saved day continues"
+}
+
+// applyDayBefore is applyLocalDay for a world that starts in the UTC day
+// after the day in which it stopped. The saved plan of the UTC day is now
+// the plan of the day before, and the plan of the new UTC day is made
+// from it, as at 00:00 UTC in a world that runs. A carrier that was in
+// the day before at the stop began its next day while the world was down:
+// in the plan of the saved UTC day it begins where the saved plan of the
+// day before has its aircraft. Each roster turns to the day of its
+// carrier. The day number of the world moves on by 1. No scorecard of the
+// days that ended while the world was down is closed, and each book is
+// written again when the loop starts.
+func (s *Sim) applyDayBefore(stamp dayStamp, st *dayState, rec *workforce.State) string {
+	m, wf := s.Manifest, s.Workforce
+	if wf != nil && st.Crew != nil {
+		if err := wf.Restore(withRecords(*st.Crew, rec)); err != nil {
+			return "the rosters did not take the saved day: " + err.Error()
+		}
+	}
+	behind := map[string]bool{}
+	for _, code := range st.Back {
+		behind[code] = true
+	}
+	// The saved plan of the UTC day, as the plan of the day before.
+	was := s.planBefore(m, s.utcDate(), s.od.opts)
+	if err := was.Restore(m, st.Plan); err != nil {
+		return "the plan did not take the saved day: " + err.Error()
+	}
+	if st.Was != nil {
+		before := s.planBefore(m, s.utcDate(), s.od.opts)
+		if err := before.Restore(m, *st.Was); err != nil {
+			return "the plan of the day before did not take the saved day: " + err.Error()
+		}
+		for _, code := range st.Back {
+			was.StartCarrier(m, before, code)
+		}
+	}
+	s.setUTCDay(stamp.EconDay + 1)
+	s.setUTCPlan(was.Next(m, delayFor, s.planDate(), s.staffOf(s.utcDay())))
+	s.daysFromClock(was)
+	if wf != nil {
+		wf.TurnDay()
+		for code := range s.carriers {
+			// A roster is 1 day behind the world when its carrier is in
+			// the day before. It turns to the day of its carrier now.
+			turns := 1
+			if behind[code] {
+				turns++
+			}
+			if s.isBack(code) {
+				turns--
+			}
+			for ; turns > 0; turns-- {
+				wf.NextDayOf(code)
+			}
+		}
+	}
+	s.od.mu.Lock()
+	s.od.fresh, s.od.rolledDown = nil, nil
+	s.od.mu.Unlock()
+	// What the world told and asked about a flight stays for a carrier
+	// that is in the operating day in which the world stopped: it was in
+	// the UTC day then, and it is in the day before now.
+	same := map[string]bool{}
+	for code := range s.carriers {
+		if !behind[code] && s.isBack(code) {
+			same[code] = true
+		}
+	}
+	keep := func(keys []string, to *sync.Map) {
+		for _, key := range keys {
+			if keyOf(same, key) {
+				to.Store(key, true)
+			}
+		}
+	}
+	keep(st.Announced, &s.announced)
+	keep(st.AskedAircraft, &s.askedAircraft)
+	keep(st.AskedTomorrow, &s.askedTomorrow)
+	keep(st.SaidStays, &s.saidStays)
+	keep(st.AskedCheck, &s.askedCheck)
+	keep(st.SaidCheck, &s.saidCheck)
+	s.newDayAfterRestart()
+	return "the clock passed 00:00 UTC while the world was down: the saved day is the day before, and each carrier is in its day"
 }
 
 // newDayAfterRestart is what a world owes a day that it begins when it
