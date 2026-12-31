@@ -1944,6 +1944,54 @@ func (t *Tenant) SendPNL(ctx context.Context, f world.Flight, day time.Time) err
 	return nil
 }
 
+// ListArrived reports whether the airport has each name of the name list
+// that went for a flight. The list goes as messages, in parts, and the
+// counter that opens before the last part has come accepts the passengers
+// of the first parts only. A flight with no list sent has nothing to wait
+// for.
+func (t *Tenant) ListArrived(f world.Flight, day time.Time) bool {
+	key := flightKey(f, day)
+	t.pnlMu.Lock()
+	items := t.pnlSent[f.Carrier+f.Number+"/"+key.Date]
+	t.pnlMu.Unlock()
+	names := 0
+	for _, it := range items {
+		names += it.name.Party
+	}
+	if names == 0 {
+		return true
+	}
+	fl, err := t.DCS.Flight(key)
+	return err == nil && len(fl.Passengers) >= names
+}
+
+// ListSent reports whether a name list went for a flight and is still
+// kept: an amendment list is the changes since it.
+func (t *Tenant) ListSent(f world.Flight, day time.Time) bool {
+	t.pnlMu.Lock()
+	defer t.pnlMu.Unlock()
+	return t.pnlSent[f.Carrier+f.Number+"/"+flightKey(f, day).Date] != nil
+}
+
+// ForgetNameLists lets go what the name lists of the day that ended
+// said. The world flies 1 date of the wire again and again, so the flight
+// of today and the flight of yesterday have 1 key. With yesterday's list
+// kept, a passenger who was moved to a flight hours before its own name
+// list had an amendment list sent for it: each name of today's book as an
+// addition, to the airport's record of yesterday's flight. The airport
+// refused it when that record was closed and not yet let go ("dcs: flight
+// closed"), and opened today's flight from it when it was.
+//
+// A world by the local clock calls it when a carrier's day begins, before
+// the first name list of the new day goes. A world by the UTC clock does
+// not: there the list of a flight of the first hours goes on the evening
+// before, and it is the list of the new day's flight.
+func (t *Tenant) ForgetNameLists() {
+	t.pnlMu.Lock()
+	t.pnlSent = map[string]map[string]nameItem{}
+	t.pnlMu.Unlock()
+}
+
 // SendADL sends the additions and deletions since the PNL, or nothing when
 // nothing changed -- an empty ADL is noise a check-in agent never wants.
 func (t *Tenant) SendADL(ctx context.Context, f world.Flight, day time.Time) error {

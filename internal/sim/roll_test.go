@@ -79,6 +79,45 @@ func atMinute(s *Sim, minute int) {
 	s.bootPlans(s.Manifest, s.BookingDate, s.od.opts)
 }
 
+// atRest waits until a step of the day's loop has done its work: the
+// settlement of the UTC day, the steps of each flight on the ground, the
+// desks of the hour, the questions that a desk has open, the passes of
+// the reaccommodation, the answers of the parties of a delayed flight,
+// and the messages of the carriers. A name list goes
+// to the airport as messages. The next step of the loop opens the
+// counter, and a counter that opens before the last part of the list has
+// come accepts the passengers of the first parts only. On a machine with
+// much other work the list came late in some runs, and a flight then had
+// fewer passengers at its door in 1 run than in the next.
+func atRest(t *testing.T, s *Sim) {
+	t.Helper()
+	s.od.settling.Wait()
+	within(t, "the desks and the messages of the carriers did not come to rest", func() bool {
+		if s.hourAtWork.Load() || s.desksBusy.Load() != 0 || s.messagesLate() != 0 || len(keysOfMap(&s.deciding)) != 0 {
+			return false
+		}
+		// A pass of the reaccommodation waits in a queue and works beside
+		// the loop. The flights that it can still give a passenger are
+		// those that have not closed at the minute at which it works.
+		for _, tn := range s.Tenants {
+			for _, r := range tn.Reaccommodation(false) {
+				if r.Working {
+					return false
+				}
+			}
+			// A party of a delayed flight answers at the minute at which
+			// it comes to the airport, and its answer is taken beside the
+			// loop: it stays on the flight, or it is moved to a later one.
+			for _, d := range tn.Delays(false) {
+				if d.Working {
+					return false
+				}
+			}
+		}
+		return true
+	})
+}
+
 // booksOf counts the bookings of 1 carrier's flights of its day: what the
 // fill sold, what its book has and what its inventory has.
 func booksOf(ctx context.Context, t *testing.T, s *Sim, code string) (filled, inBook, inInventory int) {
@@ -203,8 +242,7 @@ func TestEachCarrierTurnsItsOwnDay(t *testing.T) {
 		}
 		// The settlement of the UTC day and the steps of each flight on
 		// the ground work beside the loop: the next step waits for them.
-		s.od.settling.Wait()
-		within(t, "the desks did not come to rest", func() bool { return !s.hourAtWork.Load() && s.desksBusy.Load() == 0 })
+		atRest(t, s)
 		if got := int(s.utcDay()); got != utcDay {
 			t.Fatalf("at %02d:%02d the world is in UTC day %d, want %d", cur/60, cur%60, got, utcDay)
 		}

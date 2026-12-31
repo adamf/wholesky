@@ -416,10 +416,27 @@ func foldRegionals(m *world.Manifest, opts Options) error {
 	default:
 		return fmt.Errorf("regionals: %q is not known; use %q, or leave it empty", opts.Regionals, RegionalsMainline)
 	}
-	if n := world.FoldRegionals(m, opts.Carriers); n > 0 && opts.Log != nil {
-		opts.Log.Info("regional flights are under the carriers that sell them", "flights", n, "operators", len(m.Operators))
+	if n := world.FoldRegionals(m, opts.Carriers); n > 0 {
+		// A flight that has another carrier now has the minutes of that
+		// carrier's operating day.
+		days := m.IntoCarrierDays()
+		if opts.Log != nil {
+			opts.Log.Info("regional flights are under the carriers that sell them", "flights", n, "operators", len(m.Operators), "moved_into_the_day_of_the_seller", days)
+		}
 	}
 	return nil
+}
+
+// severalMachines refuses a role of a world on several machines for a
+// manifest by the local clock. Each carrier of such a world turns its own
+// day, and the clock is held while it does. A region does not hold the
+// clock of its core, and no test has flown the turn of a carrier's day
+// on a region (docs/known-defects.md).
+func severalMachines(m *world.Manifest, role string) error {
+	if m.Clock != world.ClockLocal {
+		return nil
+	}
+	return fmt.Errorf("-role %s: this manifest is by the local clock, and a world by the local clock runs on 1 machine (-role all). On several machines, use a manifest by the UTC clock: compile it with no -clock", role)
 }
 
 // Sim is a running world.
@@ -788,6 +805,9 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	if err := foldRegionals(m, opts); err != nil {
 		return nil, err
 	}
+	if err := m.CheckClock(); err != nil {
+		return nil, err
+	}
 	if opts.Carriers > 0 && opts.Carriers < len(m.Carriers) {
 		m.Carriers = m.Carriers[:opts.Carriers]
 	}
@@ -1093,6 +1113,9 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 	if err := foldRegionals(m, opts); err != nil {
 		return nil, err
 	}
+	if err := m.CheckClock(); err != nil {
+		return nil, err
+	}
 	if opts.StateFile != "" {
 		if b, err := os.ReadFile(opts.StateFile); err == nil {
 			if n := GrowManifest(m, b); n > 0 && opts.Log != nil {
@@ -1202,7 +1225,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			AVSInterval:           opts.AVSInterval,
 			InboundDelay:          s.inboundDelay,
 			InboundCancelled:      s.inboundCancelled,
-			DayOfWeek:             s.weekdayOn,
+			DayOfWeek:             func(date time.Time) (time.Weekday, bool) { return s.weekdayOf(c.Designator, date) },
 			Connect:               s.connectTime,
 			DepartureDelay:        s.departureDelay,
 			Learned:               s.learned,
@@ -2324,6 +2347,17 @@ func (s *Sim) FlyDay(ctx context.Context) {
 		// their name lists while a million records were rewritten.
 		if s.keepsBooks(ctx) {
 			s.log.Info("day already filled; keeping the books", "date", day.Format("2006-01-02"))
+			s.od.mu.Lock()
+			rolled := s.od.rolledDown
+			s.od.rolledDown = nil
+			s.od.mu.Unlock()
+			if len(rolled) > 0 {
+				// The books that were kept have, for these carriers, the
+				// day that ended while the world was down.
+				release = s.holdClock("writing the books of the carriers whose day began while the world was down", len(rolled))
+				s.purgeTenantsOf(ctx, time.Now(), rolled)
+				s.fillDayOf(ctx, rolled)
+			}
 		} else {
 			// The clock waits for the books (hold.go).
 			release = s.holdClock("writing the bookings that the day's flights already hold", len(s.Tenants))
@@ -2612,6 +2646,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 			// its own minute.
 			prev, cur := s.windowOf(code, prev, cur)
 			begins, day := s.dayBegins(code), s.dayDate(code, day)
+			local := s.localClock()
 			if !external {
 				// The parties of cancelled flights that were not told, and
 				// are at the airport by now, answer (host/notices.go).
@@ -2632,11 +2667,25 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 				// mine says a step at a minute from the flight's own
 				// midnight is of a flight that flies: a minute before
 				// the midnight is on this evening, for tomorrow.
+				//
+				// In a world by the local clock no step is on the evening
+				// before. The book of a carrier's day is written when the
+				// day begins. A step that the timetable has before that
+				// minute is of today's flight, and it is done when the
+				// day begins (roll.go, openEarly).
 				mine := func(at int) bool {
-					if at < begins {
+					if at < begins && !local {
 						return next
 					}
 					return today
+				}
+				// stepAt is the minute of the loop for a step that the
+				// timetable has at a minute of the flight's day.
+				stepAt := func(at int) int {
+					if local {
+						return max(at, begins)
+					}
+					return wrapFrom(begins, at)
 				}
 				fate := s.fateOf(f)
 				if !today {
@@ -2709,8 +2758,8 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					_, asking := s.deciding.Load(dayplan.Key(f))
 					if _, done := s.announced.Load(dayplan.Key(f)); !done && !asking && !fate.Left {
 						at, due := f.DepMin-cancelledBefore, f.DepMin+depDelay
-						if w := wrapFrom(begins, at); (w > prev && w <= cur) || (at <= prev && (prev < due || due >= int(s.loopFrom.Load()))) {
-							if w := wrapFrom(begins, f.DepMin-deskBefore); w > prev && w <= cur {
+						if w := stepAt(at); (w > prev && w <= cur) || (at <= prev && (prev < due || due >= int(s.loopFrom.Load()))) {
+							if w := stepAt(f.DepMin - deskBefore); w > prev && w <= cur {
 								announceAfter = true
 							} else {
 								go s.announceCancellation(ctx, t, f, day, fate.Reason)
@@ -2739,7 +2788,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 				// United States has the time of the command centre's
 				// program, and a flight of a required reroute has its
 				// route: see flow.go.
-				if w := wrapFrom(begins, f.DepMin-slotBefore); !cancelled && mine(f.DepMin-slotBefore) && w > prev && w <= cur {
+				if w := stepAt(f.DepMin - slotBefore); !cancelled && mine(f.DepMin-slotBefore) && w > prev && w <= cur {
 					switch {
 					case fate.Program != "":
 						go s.askEDCT(ctx, f, fate)
@@ -2767,7 +2816,7 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 							continue
 						}
 						if w < begins {
-							w += dayMinutes
+							w = stepAt(w)
 						}
 						if w > prev && w <= cur && s.NodeURL(code) != "" {
 							go func(f world.Flight, step string) {
@@ -2798,6 +2847,11 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 						continue
 					}
 					if w < begins {
+						if local {
+							// The airport had this step when the carrier's
+							// day began (roll.go, openEarly).
+							continue
+						}
 						// A departure in the first hours after midnight
 						// opens its counter the evening before. Left
 						// negative, these windows never came and the

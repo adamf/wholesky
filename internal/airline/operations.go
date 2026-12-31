@@ -12,6 +12,34 @@ import (
 	"github.com/adamf/wholesky/internal/ui"
 )
 
+// OperatingDay is where a carrier is in its own operating day. In a world
+// by the UTC clock the day of each carrier is the UTC day of the world. In
+// a world by the local clock a carrier's day begins at its own minute of
+// the UTC day, and the carrier is in the day before until then.
+type OperatingDay struct {
+	// Pos is the carrier's position: the minutes after 00:00 UTC of the
+	// UTC day in which its operating day began. It is from DayStart to
+	// 1,440 minutes after DayStart. The minutes of the carrier's flights
+	// and of its scorecard are on this clock.
+	Pos float64 `json:"pos"`
+	// Day is the number of the operating day, and Date its date.
+	Day  int64  `json:"day"`
+	Date string `json:"date"`
+	// DayStart is the minute of the UTC day at which the day begins.
+	DayStart int `json:"day_start"`
+	// Clock is the clock of the schedule: "utc" or "local".
+	Clock string `json:"clock"`
+	// UTCPos is the position of the world: the minutes after 00:00 UTC of
+	// the world's UTC day.
+	UTCPos float64 `json:"utc_pos"`
+}
+
+// CarrierClock is the optional half of World that knows where each
+// carrier is in its own operating day.
+type CarrierClock interface {
+	OperatingDay(carrier string) OperatingDay
+}
+
 // Operations is the optional half of World that shows a carrier's people
 // and its operations centre: the crews and their agreements, the day's
 // signals, and projections of what a disruption will cost.

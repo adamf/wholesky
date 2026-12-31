@@ -953,11 +953,18 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 		seatp = &seat
 	}
 	pos, warp := s.view().Clock()
-	writeJSON(w, map[string]any{
+	out := map[string]any{
 		"carrier": code, "seat": seatp, "pos": pos, "warp": warp,
 		"score": s.view().Score(code), "flights": s.view().Flights(code),
 		"inbox": s.Reg.Inbox(code), "departments": Departments, "actions": Actions,
-	})
+	}
+	// The position beside a carrier's flights is the carrier's own: the
+	// flights have the minutes of its operating day.
+	if c, ok := s.view().(CarrierClock); ok {
+		day := c.OperatingDay(code)
+		out["pos"], out["operating_day"] = day.Pos, day
+	}
+	writeJSON(w, out)
 }
 
 // inbox is GET /carrier/{carrier}/inbox: the open decisions. With mine=1

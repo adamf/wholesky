@@ -191,8 +191,7 @@ func flyShiftedWorld(t *testing.T, start int, zone string, wire time.Time, first
 		// The settlement of the UTC day, the desks' pass of the hour and
 		// the desks that answer work beside the loop: the next step waits
 		// for them, so that each world does each thing in 1 order.
-		s.od.settling.Wait()
-		within(t, "the desks did not come to rest", func() bool { return !s.hourAtWork.Load() && s.desksBusy.Load() == 0 })
+		atRest(t, s)
 		if local == 12*60 {
 			// Operations cancel 0014, and the line is planned again.
 			f := flights[9]

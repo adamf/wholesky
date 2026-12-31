@@ -225,6 +225,11 @@ func (s *Sim) joinWorld(ctx context.Context, h worldHello, accepting bool) error
 	if h.Code == s.worldCode {
 		return fmt.Errorf("both worlds call their switch %s; set -world-code on one", h.Code)
 	}
+	if s.localClock() {
+		// A carrier of the other world would be read by this world's UTC
+		// day: its date, and the minutes of its flights.
+		return fmt.Errorf("this world's schedule is by the local clock, and such a world does not join another: each of its carriers has its own operating day, and the carriers of a joined world are read by the UTC day")
+	}
 	if accepting {
 		// A stranger's world is a guest: there is room for a few, and
 		// they fill the switch's tables with names of their choosing.

@@ -309,7 +309,7 @@ func (w seatWorld) Finance(carrier string) (any, bool) {
 	closed, ok := s.econ.bridges[code]
 	s.econ.mu.Unlock()
 	if !ok {
-		pos, _ := w.Clock()
+		pos := w.at(code)
 		closed = w.bridgeAt(code, w.scoreAt(code, pos), pos, "the day so far")
 	}
 	v.Bridge = &closed

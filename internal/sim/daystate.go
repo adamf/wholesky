@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sort"
+	"strings"
 	"sync"
 	"time"
 
@@ -63,6 +64,11 @@ type dayState struct {
 	Waits []waitState
 	// Closed is the airports that are closed.
 	Closed []string
+	// Was is the plan of the day before the UTC day, which a world by the
+	// local clock has while a carrier is still in that day, and Back is
+	// the carriers that are in it.
+	Was  *dayplan.PlanState
+	Back []string
 }
 
 // waitState is 1 departure that waits for connecting passengers.
@@ -182,6 +188,19 @@ func (s *Sim) dayNow(records bool) (dayState, *workforce.State) {
 			full = &crew
 		}
 	})
+	if s.localClock() {
+		s.od.mu.RLock()
+		was := s.od.was
+		for code := range s.od.back {
+			st.Back = append(st.Back, code)
+		}
+		s.od.mu.RUnlock()
+		sort.Strings(st.Back)
+		if was != nil {
+			before := was.Snapshot(s.Manifest)
+			st.Was = &before
+		}
+	}
 	if full != nil {
 		// The day file has the ops day, and the records go to their own.
 		day := *full
@@ -627,6 +646,9 @@ func dateName(day time.Time) string {
 // midnight, or was set back: the world takes it that the saved day has
 // ended.
 func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, passed float64) string {
+	if s.localClock() {
+		return s.applyLocalDay(stamp, st, rec, pos, passed)
+	}
 	m := s.Manifest
 	same := pos >= stamp.Pos && passed < dayMinutes
 	if stamp.HasEcon && s.econ != nil && stamp.EconDay < s.utcDay() {
@@ -753,6 +775,141 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 	// not reached when the world stopped are cancelled now.
 	for _, iata := range st.Closed {
 		go s.cancelFlightsTouching(iata)
+	}
+	return "the saved day continues"
+}
+
+// applyLocalDay is applyDay for a world by the local clock. Such a world
+// has 2 plans while a carrier is in the operating day before the UTC day:
+// the plan of the UTC day, and the plan of the day before. The world that
+// starts has built both from the schedule, and each carrier is in its day
+// by the clock.
+//
+// A world that starts in the UTC day in which it stopped continues: each
+// plan takes its saved state, and each roster comes back in its carrier's
+// day. A carrier that was in the day before at the stop, and whose day
+// start has passed since, begins its new day as it does in a world that
+// runs: its aircraft are where the plan of the day before has them, its
+// roster turns its day, and its book is written again when the loop
+// starts (rolledDown).
+//
+// A world that starts after the next 00:00 UTC does not continue the
+// saved day: the days of its carriers are built from the schedule
+// (docs/known-defects.md).
+func (s *Sim) applyLocalDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, passed float64) string {
+	m, wf := s.Manifest, s.Workforce
+	s.closedMu.Lock()
+	for _, iata := range st.Closed {
+		s.closed[iata] = true
+	}
+	s.closedMu.Unlock()
+	same := pos >= stamp.Pos && passed < dayMinutes && !(stamp.HasEcon && s.econ != nil && stamp.EconDay < s.utcDay())
+	fits := s.utcPlan().Fits(m, st.Plan)
+	if want := s.planDate(); fits == nil && !st.Plan.Calendar.Equal(want) {
+		fits = fmt.Errorf("the saved day is of %s in the calendar, and the world's day is of %s", dateName(st.Plan.Calendar), dateName(want))
+	}
+	if fits == nil && wf != nil && st.Crew != nil {
+		fits = wf.Fits(*st.Crew)
+	}
+	if rec != nil && st.Crew != nil && rec.DayN != st.Crew.DayN {
+		rec = nil
+	}
+	switch {
+	case !same:
+		s.newDayAfterRestart()
+		return "the clock passed 00:00 UTC while the world was down: a world by the local clock builds the days of its carriers from the schedule then"
+	case fits != nil:
+		s.newDayAfterRestart()
+		return fmt.Sprintf("the saved day does not fit (%v): the days of the carriers are built from the schedule", fits)
+	}
+	s.od.mu.RLock()
+	was := s.od.was
+	back := map[string]bool{}
+	for code := range s.od.back {
+		back[code] = true
+	}
+	s.od.mu.RUnlock()
+	// rolled is the carriers whose day began while the world was down.
+	rolled := map[string]bool{}
+	for _, code := range st.Back {
+		if !back[code] {
+			rolled[code] = true
+		}
+	}
+	if wf != nil && st.Crew != nil {
+		if err := wf.Restore(withRecords(*st.Crew, rec)); err != nil {
+			return "the rosters did not take the saved day: " + err.Error()
+		}
+	}
+	if err := s.utcPlan().Restore(m, st.Plan); err != nil {
+		return "the plan did not take the saved day: " + err.Error()
+	}
+	if st.Was != nil {
+		if was == nil {
+			// No carrier is in the day before now. The plan of that day is
+			// built to take its saved state: a carrier whose day began
+			// while the world was down starts from it.
+			was = s.planBefore(m, s.utcDate(), s.od.opts)
+		}
+		if err := was.Restore(m, *st.Was); err != nil {
+			return "the plan of the day before did not take the saved day: " + err.Error()
+		}
+	}
+	codes := make([]string, 0, len(rolled))
+	for code := range rolled {
+		codes = append(codes, code)
+	}
+	sort.Strings(codes)
+	for _, code := range codes {
+		if was != nil {
+			s.utcPlan().StartCarrier(m, was, code)
+		}
+		if wf != nil {
+			wf.NextDayOf(code)
+		}
+	}
+	s.od.mu.Lock()
+	s.od.rolledDown = rolled
+	s.od.mu.Unlock()
+	s.dayContinues = true
+	// What the world told and asked about a flight is of the flight's
+	// day: a carrier whose day began since has none of it.
+	keep := func(keys []string, to *sync.Map) {
+		for _, key := range keys {
+			if !keyOf(rolled, key) {
+				to.Store(key, true)
+			}
+		}
+	}
+	keep(st.Announced, &s.announced)
+	keep(st.AskedAircraft, &s.askedAircraft)
+	keep(st.AskedTomorrow, &s.askedTomorrow)
+	keep(st.SaidStays, &s.saidStays)
+	keep(st.AskedCheck, &s.askedCheck)
+	keep(st.SaidCheck, &s.saidCheck)
+	for _, ws := range st.Waits {
+		if rolled[ws.Carrier] {
+			continue
+		}
+		fw := &flightWait{carrier: ws.Carrier, minutes: ws.Minutes, saved: ws.Saved}
+		fw.from.Store(unseen)
+		if ws.Seen {
+			fw.from.Store(ws.From)
+		}
+		s.waits.Store(ws.Key, fw)
+	}
+	if s.day != nil {
+		for _, key := range st.Announced {
+			if !keyOf(rolled, key) {
+				s.day.retell = append(s.day.retell, key)
+			}
+		}
+	}
+	for _, iata := range st.Closed {
+		go s.cancelFlightsTouching(iata)
+	}
+	if len(codes) > 0 {
+		return "the saved day continues, and the day of " + strings.Join(codes, " ") + " began while the world was down"
 	}
 	return "the saved day continues"
 }

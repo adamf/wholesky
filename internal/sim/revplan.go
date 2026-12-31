@@ -484,7 +484,7 @@ func (w seatWorld) RMTrips(carrier, flight, board, from, to string) (any, error)
 	for _, f := range s.flying(code) {
 		byLeg[rm.FlightKey(f.Number, f.From)] = f
 	}
-	pos, _ := w.Clock()
+	pos := w.at(code)
 	out := RevTrips{Carrier: code, Clock: hhmm(int(pos)), Trips: []RevTrip{}}
 	var leg *world.Flight
 	market := ""

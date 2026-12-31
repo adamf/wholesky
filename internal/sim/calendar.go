@@ -229,4 +229,12 @@ func (s *Sim) syncCalendar() {
 		return
 	}
 	s.utcPlan().SetCalendar(s.Manifest, delayFor, s.planDate())
+	// The plan of the day before, of a world by the local clock, has the
+	// date before it.
+	s.od.mu.RLock()
+	was := s.od.was
+	s.od.mu.RUnlock()
+	if was != nil {
+		was.SetCalendar(s.Manifest, delayFor, s.planDate().AddDate(0, 0, -1))
+	}
 }

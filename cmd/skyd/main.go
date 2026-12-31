@@ -153,6 +153,9 @@ func run() error {
 			log.Info("ICAO codes filled from data/airports.dat", "airports", n)
 		}
 	}
+	if *ssimPath != "" && m.Clock == world.ClockLocal {
+		return fmt.Errorf("-ssim: the manifest %s is by the local clock, and the flights of a schedule file have the minutes of the UTC day; use a manifest by the UTC clock with -ssim", *worldPath)
+	}
 	if *ssimPath != "" {
 		// The schedule as the industry files it, in place of the compiler's:
 		// airports and carriers still come from the manifest, the flights

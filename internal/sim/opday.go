@@ -87,6 +87,10 @@ type opDays struct {
 	settling sync.WaitGroup
 	// opts is the options with which the world's first plans were built.
 	opts dayplan.Options
+	// rolledDown is the carriers whose day began while the world was down
+	// (daystate.go). The books that a world keeps over a restart have the
+	// day that ended for them: the loop writes their books when it starts.
+	rolledDown map[string]bool
 	// local is the answer of localClock.
 	local     bool
 	localOnce sync.Once

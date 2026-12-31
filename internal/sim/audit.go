@@ -177,7 +177,7 @@ func (w seatWorld) Policy(carrier string, a airline.Action) (string, bool) {
 		return "", false
 	}
 	fate := s.fateOf(f)
-	pos, _ := w.Clock()
+	pos := w.at(code)
 	status := w.flightStatus(f, fate, pos)
 	if status == "cancelled" {
 		// A cancelled flight has no time at which it leaves.

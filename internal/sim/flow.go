@@ -793,7 +793,7 @@ func (w seatWorld) Flow(code string) (any, bool) {
 	if !ok || !s.planned() {
 		return nil, false
 	}
-	pos, _ := w.Clock()
+	pos := w.at(code)
 	now := int(pos)
 	v := flowView{Carrier: code, Pos: now, Programs: []flowProgram{}}
 	s.flow.mu.Lock()

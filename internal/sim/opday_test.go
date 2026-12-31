@@ -20,8 +20,9 @@ import (
 // there too: a bare 1,440 in other code is a bound of the UTC day.
 //
 // A question about the UTC day (utcMinute, utcPos, utcDay, utcPlan,
-// utcDate) is right for the loop of the day, for the weather and for a
-// page of the whole world, and wrong for a thing that 1 carrier does. The
+// utcDate, the clock of a seat's world, calendarDay, weekdayOn) is right
+// for the loop of the day, for the weather and for a page of the whole
+// world, and wrong for a thing that 1 carrier does. The
 // test knows how many of each the package has. A new one fails it, and
 // the person who adds it says which of the 2 it is.
 func TestTheDayIsReadInOnePlace(t *testing.T) {
@@ -46,10 +47,23 @@ func TestTheDayIsReadInOnePlace(t *testing.T) {
 		want int
 	}{
 		{"utcMinute", regexp.MustCompile(`\butcMinute\(\)`), 4},
-		{"utcPos", regexp.MustCompile(`\butcPos\(`), 19},
-		{"utcDay", regexp.MustCompile(`\butcDay\(\)`), 37},
-		{"utcPlan", regexp.MustCompile(`\butcPlan\(\)`), 30},
-		{"utcDate", regexp.MustCompile(`\butcDate\(\)`), 16},
+		{"utcPos", regexp.MustCompile(`\butcPos\(`), 22},
+		// The clock of the world of a seat is the UTC position too. An
+		// answer to a seat about its carrier is at w.at(code). The 2 calls
+		// that stay are of the lobby, which passes the world's own clock.
+		{"the world's clock of a seat (Clock)", regexp.MustCompile(`\.Clock\(\)`), 2},
+		// The calendar of the world is the date of the UTC day, and its
+		// day of the week. A carrier's systems and a carrier's page have
+		// the calendar of the carrier's own day: calendarDayOf(code) and
+		// weekdayOf(code, date). Until 30 December 2026 each carrier's
+		// inventory had the day of the week of the UTC day, and a carrier
+		// in the day before had no seat on a flight that the next day of
+		// the week does not have.
+		{"calendarDay", regexp.MustCompile(`\bcalendarDay\(\)`), 10},
+		{"weekdayOn", regexp.MustCompile(`\bweekdayOn\b`), 2},
+		{"utcDay", regexp.MustCompile(`\butcDay\(\)`), 38},
+		{"utcPlan", regexp.MustCompile(`\butcPlan\(\)`), 33},
+		{"utcDate", regexp.MustCompile(`\butcDate\(\)`), 17},
 	}
 	files, err := filepath.Glob("*.go")
 	if err != nil || len(files) < 50 {

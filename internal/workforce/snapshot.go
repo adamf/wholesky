@@ -59,6 +59,10 @@ type RosterState struct {
 	// Records is each such member's record, RecordBytes for each, in the
 	// order of the roster. It is nil in a snapshot without the records.
 	Records []byte
+	// Behind is the days that the roster's day is before the day of the
+	// workforce: 1 for a carrier that is still in the operating day before
+	// the UTC day of the world, and 0 for each other.
+	Behind int
 	// Standby is the members who came in for the day, in their order after
 	// the others, and StandbyN how many the roster has ever brought in.
 	Standby  []Member
@@ -258,7 +262,7 @@ func (w *Workforce) Snapshot(records bool) State {
 
 func (w *Workforce) rosterState(r *Roster, records bool) RosterState {
 	n := r.staff()
-	rs := RosterState{Carrier: r.Carrier, Pools: r.runs(), StandbyN: r.Standby, Grievances: r.Grievances, Junior: r.Junior}
+	rs := RosterState{Carrier: r.Carrier, Pools: r.runs(), StandbyN: r.Standby, Grievances: r.Grievances, Junior: r.Junior, Behind: w.dayN - r.dayN}
 	if records {
 		rs.Records = make([]byte, n*RecordBytes)
 		for i := 0; i < n; i++ {
@@ -480,10 +484,16 @@ func (w *Workforce) Restore(st State) error {
 	}
 	w.dayN = st.DayN
 	// The state has 1 day number: each roster comes back in the day of
-	// the world.
+	// the world, and the roster of a carrier that was in the operating
+	// day before comes back in that day.
 	for _, r := range w.rosters {
 		if r != nil {
 			r.dayN = st.DayN
+		}
+	}
+	for i := range st.Rosters {
+		if r := w.rosters[st.Rosters[i].Carrier]; r != nil {
+			r.dayN = st.DayN - st.Rosters[i].Behind
 		}
 	}
 	return nil

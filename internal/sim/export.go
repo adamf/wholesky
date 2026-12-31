@@ -479,7 +479,7 @@ func (w seatWorld) Export(carrier, set string, day int64) (*airline.Table, error
 		return nil, fmt.Errorf("no carrier %s on this machine", code)
 	}
 	if today := s.dayOf(carrier); day < 0 || day == today {
-		pos, _ := w.Clock()
+		pos := w.at(code)
 		var sc airline.Scorecard
 		if set == "scorecard" || set == "costs" {
 			sc = w.scoreAt(code, pos)

@@ -455,7 +455,7 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 	if err != nil {
 		return "", true, err
 	}
-	if pos, _ := w.Clock(); pos >= float64(f.DepMin+s.fateOf(f).DepDelay) {
+	if pos := w.at(code); pos >= float64(f.DepMin+s.fateOf(f).DepDelay) {
 		return "", true, fmt.Errorf("%s has departed", a.Flight)
 	}
 	name := f.Carrier + strings.TrimLeft(f.Number, "0")
@@ -899,7 +899,7 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 	if t == nil || t.Inventory == nil || s.External(code) {
 		return nil, false
 	}
-	pos, _ := w.Clock()
+	pos := w.at(code)
 	plan := s.planOf(code)
 	offer := plan.UpgradesOf()
 	oversold, _ := rm.OversoldPolicy(plan.Oversold)
@@ -1108,7 +1108,7 @@ func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
 	if !ok {
 		return nil, false
 	}
-	pos, _ := w.Clock()
+	pos := w.at(code)
 	plan := s.planOf(code)
 	st := plan.For(f.Number, f.From, f.To)
 	out := RevDeparture{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), Status: w.flightStatus(f, s.fateOf(f), pos), Clock: hhmm(int(pos)),

@@ -2,6 +2,7 @@ package sim
 
 import (
 	"context"
+	"errors"
 	"sort"
 	"strings"
 	"sync"
@@ -9,7 +10,9 @@ import (
 
 	"github.com/adamf/wholesky/internal/airline"
 
+	"github.com/adamf/jetway/pkg/dcs"
 	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -47,14 +50,20 @@ func (s *Sim) bootPlans(m *world.Manifest, day time.Time, opts dayplan.Options) 
 	if s.Workforce != nil {
 		s.Workforce.SetBehind(s.isBack)
 	}
+	was := s.planBefore(m, day, opts)
+	s.setUTCPlan(was.Next(m, delayFor, opts.Calendar, s.staffOf(s.utcDay())))
+	s.daysFromClock(was)
+}
+
+// planBefore builds the plan of the day before the UTC day in which a
+// world starts, from the schedule.
+func (s *Sim) planBefore(m *world.Manifest, day time.Time, opts dayplan.Options) *dayplan.Plan {
 	before := opts
 	before.DayN, before.Staff = -1, s.staffOf(s.utcDay()-1)
 	if !opts.Calendar.IsZero() {
 		before.Calendar = opts.Calendar.AddDate(0, 0, -1)
 	}
-	was := dayplan.BuildWith(m, day, delayFor, before)
-	s.setUTCPlan(was.Next(m, delayFor, opts.Calendar, s.staffOf(s.utcDay())))
-	s.daysFromClock(was)
+	return dayplan.BuildWith(m, day, delayFor, before)
 }
 
 // daysNow is the carriers by the operating day that each is in: those of
@@ -300,6 +309,32 @@ func (s *Sim) rollCarriers(ctx context.Context, day time.Time, r dayRoll, sky *s
 	sky.overnightOf(s, day, only)
 	s.closeDayOf(only)
 	s.desk.resetOf(only)
+	// The book of the day that ends goes before the carriers are in the
+	// new day, and their inventories with it. The seats of a flight are
+	// those of the day that its carrier is in: a flight that does not fly
+	// on the new day of the week has no seat from the moment that the day
+	// turns. With the book of the day before still counted, each cabin of
+	// such a flight had bookings and no seat until the new book was
+	// written: on 30 December 2026 /invariants.json showed 101 such
+	// cabins of United in the seconds of a turn, as cabins sold over
+	// their seats.
+	books := s.fill > 0 && len(s.Tenants) > 0
+	if books {
+		s.loopAt("the books of the operating day of " + strings.Join(r.codes, " ") + " that ends")
+		if left := s.awaitCoupons(ctx, couponGrace); left > 0 {
+			s.log.Warn("a carrier's books go, and coupon messages of its day have no answer", "carriers", strings.Join(r.codes, " "), "messages", left)
+		}
+		before := time.Now()
+		s.od.mu.RLock()
+		for _, code := range r.codes {
+			if at, ok := s.od.started[code]; ok && at.Before(before) {
+				before = at
+			}
+		}
+		s.od.mu.RUnlock()
+		s.purgeTenantsOf(ctx, before, only)
+		s.rebuildInventoriesOf(ctx, only)
+	}
 	s.turn.Lock()
 	old := s.dayPlan(r.codes[0])
 	// The carriers are in the UTC day of the world from here.
@@ -314,15 +349,9 @@ func (s *Sim) rollCarriers(ctx context.Context, day time.Time, r dayRoll, sky *s
 	if s.od.from == nil {
 		s.od.from, s.od.started = map[string]int{}, map[string]time.Time{}
 	}
-	before := time.Now()
 	for _, code := range r.codes {
 		// The loop flies the new day from its first minute.
 		s.od.from[code] = r.start - 1
-		if at, ok := s.od.started[code]; ok && at.Before(before) {
-			before = at
-		}
-	}
-	for _, code := range r.codes {
 		s.od.started[code] = time.Now()
 	}
 	s.od.mu.Unlock()
@@ -335,6 +364,7 @@ func (s *Sim) rollCarriers(ctx context.Context, day time.Time, r dayRoll, sky *s
 		}
 		if t := s.Tenants[code]; t != nil {
 			t.NewDay()
+			t.ForgetNameLists()
 		}
 	}
 	for _, m := range []*sync.Map{&s.announced, &s.askedAircraft, &s.askedTomorrow, &s.saidStays, &s.askedCheck, &s.spareUsed, &s.saidCheck,
@@ -346,20 +376,92 @@ func (s *Sim) rollCarriers(ctx context.Context, day time.Time, r dayRoll, sky *s
 	for _, code := range r.codes {
 		s.routeToChecks(ctx, code)
 	}
-	if s.fill > 0 && len(s.Tenants) > 0 {
+	if books {
 		s.loopAt("the books of the new operating day of " + strings.Join(r.codes, " "))
-		if left := s.awaitCoupons(ctx, couponGrace); left > 0 {
-			s.log.Warn("a carrier's books go, and coupon messages of its day have no answer", "carriers", strings.Join(r.codes, " "), "messages", left)
-		}
-		s.purgeTenantsOf(ctx, before, only)
 		s.fillDayOf(ctx, only)
 		s.rebuildInventoriesOf(ctx, only)
 	}
 	s.setOverheads()
+	s.openEarly(ctx, day, only)
 	release()
 	s.askGroupsOf(ctx, s.utcDay()+1, only)
 	s.log.Info("a carrier's operating day began", "carriers", strings.Join(r.codes, " "), "day", s.utcDay(), "minute", r.start)
 }
+
+// openEarly gives the airports the first steps of the flights that leave
+// in the first hours of a carrier's day: each step that the timetable has
+// before the minute at which the day begins. A flight 30 minutes after
+// the day start has its name list, the passengers who came to the counter
+// before then, and its amendments here, and its boarding in the loop.
+//
+// The book of a carrier's day is written when the day begins, so these
+// steps cannot be on the evening before, as they are in a world by the
+// UTC clock. There they read the book of the day that ended: the airport
+// had the names of the passengers of yesterday's flight, it accepted
+// them, and the passengers of the day found the seats taken and were
+// denied boarding. On 30 December 2026 a live world of 6 carriers denied
+// 5,698 passengers of Emirates in 15 hours.
+//
+// The clock is held while this runs, and the steps of 1 flight are in
+// their order. The loop does the steps from the day's first minute on.
+func (s *Sim) openEarly(ctx context.Context, day time.Time, only map[string]bool) {
+	var wg sync.WaitGroup
+	some := make(chan struct{}, 8)
+	for code := range only {
+		t := s.Tenants[code]
+		if t == nil || s.External(code) {
+			continue
+		}
+		begins, date := s.dayBegins(code), s.dayDate(code, day)
+		for _, f := range s.timetable(code) {
+			if f.DepMin-groundEvents[0].before >= begins || !s.fliesOn(f, date) || s.isClosed(f.From, f.To) {
+				continue
+			}
+			wg.Add(1)
+			some <- struct{}{}
+			go func(t *host.Tenant, f world.Flight) {
+				defer wg.Done()
+				defer func() { <-some }()
+				s.earlySteps(ctx, t, f, date, begins)
+			}(t, f)
+		}
+	}
+	wg.Wait()
+}
+
+// earlySteps does the ground steps of 1 flight that the timetable has
+// before the minute at which its carrier's day begins.
+func (s *Sim) earlySteps(ctx context.Context, t *host.Tenant, f world.Flight, date time.Time, begins int) {
+	for _, g := range groundEvents {
+		if f.DepMin-g.before >= begins {
+			continue
+		}
+		if s.fateOf(f).Cancelled && g.before < cancelledBefore {
+			continue
+		}
+		if err := g.do(ctx, s, t, f, date); err != nil && !errors.Is(err, dcs.ErrFlightNotFound) {
+			s.log.Debug(g.what+" failed", "flight", f.Carrier+f.Number, "err", err)
+		}
+		if g.what != "pnl" {
+			continue
+		}
+		// The name list goes as messages. The counter opens when the
+		// airport has each name, and not before.
+		until := time.Now().Add(earlyListWait)
+		for !t.ListArrived(f, date) && ctx.Err() == nil {
+			if time.Now().After(until) {
+				s.log.Warn("the name list of a flight of the first hours of a day is not whole at the airport", "flight", f.Carrier+f.Number, "waited", earlyListWait)
+				break
+			}
+			time.Sleep(2 * time.Millisecond)
+		}
+	}
+}
+
+// earlyListWait is how long the first steps of a flight wait, by the wall
+// clock, for the name list to come to the airport when the day begins.
+// The clock of the world is held for that time.
+var earlyListWait = 30 * time.Second
 
 // clearOf takes out of a map of the day each key that is of 1 of some
 // carriers: a key begins with the carrier's code, and a flight number or

@@ -355,7 +355,7 @@ func (r *reroutes) ways(t irops.Trip) (ways []way, isHeld func(world.Flight) boo
 		if f.Actual != nil && f.Actual.Cancelled {
 			return false
 		}
-		day := s.calendarDay()
+		day := s.calendarDayOf(f.Carrier)
 		return day.IsZero() || f.Flies(day.AddDate(0, 0, 1).Weekday())
 	}
 	connects := func(f1, f2 world.Flight, asFlown bool) bool {

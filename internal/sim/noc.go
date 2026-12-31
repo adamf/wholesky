@@ -191,7 +191,7 @@ func newNOCDesk(opts Options) *nocDesk {
 // record, because a record's delays would not move for any weather.
 func (s *Sim) nocModel(code string) (*noc.Model, error) {
 	m := s.Manifest
-	md := &noc.Model{World: m, Carrier: code, Day: s.dateOf(code), Calendar: s.calendarDay(), Own: delayFor, Base: map[string]string{}, Now: max(s.minuteOf(code), 0),
+	md := &noc.Model{World: m, Carrier: code, Day: s.dateOf(code), Calendar: s.calendarDayOf(code), Own: delayFor, Base: map[string]string{}, Now: max(s.minuteOf(code), 0),
 		DeIceHold: s.dayPlan(code).DeIceHold(code)}
 	if s.Workforce != nil && s.Workforce.Roster(code) != nil {
 		md.Roster = s.Workforce
@@ -334,7 +334,7 @@ func (s *Sim) project(ctx context.Context, code string, md *noc.Model, sc noc.Sc
 		return nil, ctx.Err()
 	}
 	defer func() { <-s.noc.sem }()
-	pos, _ := seatWorld{s}.Clock()
+	pos := seatWorld{s}.at(code)
 	pr := &projection{At: pos, Clock: hhmm(int(pos)), Scenario: sc, Describe: sc.Describe()}
 	if len(sc.Events) == 0 {
 		pr.Note = "nothing forecast over the carrier's stations for the rest of the day"
@@ -407,7 +407,7 @@ func (s *Sim) nocDecide(ctx context.Context, code string, c dayplan.Cell) {
 	if err != nil {
 		return
 	}
-	pos, _ := seatWorld{s}.Clock()
+	pos := seatWorld{s}.at(code)
 	sc := s.forecast(code, pos, md)
 	// The decision is about this system: each policy acts on it alone, and
 	// the day's other weather plays as forecast.
@@ -459,7 +459,7 @@ func (s *Sim) nocDecide(ctx context.Context, code string, c dayplan.Cell) {
 // cancellation still to come is staffed again.
 func (s *Sim) applyPolicy(ctx context.Context, code string, md *noc.Model, sc noc.Scenario, pol noc.Policy) string {
 	d := pol.Decide(md, sc)
-	pos, _ := seatWorld{s}.Clock()
+	pos := seatWorld{s}.at(code)
 	t := s.Tenants[code]
 	cancelled := 0
 	for _, f := range s.flying(code) {
@@ -522,7 +522,8 @@ func (s *Sim) inject(ctx context.Context, ev nocEvent) (string, error) {
 
 // applyInject adds an event to this machine's day.
 func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
-	pos, _ := seatWorld{s}.Clock()
+	// An event is at a UTC moment, for each carrier at the airport.
+	pos := s.utcPos(time.Now())
 	ev.Airport = strings.ToUpper(ev.Airport)
 	ev.Carrier = strings.ToUpper(ev.Carrier)
 	if ev.Start == 0 {
@@ -809,7 +810,7 @@ func (s *Sim) liveWeather(ctx context.Context) {
 			return
 		}
 		sc := noc.FromTAFs(tafs, time.Now().UTC(), func(c string) string { return byICAO[c] })
-		pos, _ := seatWorld{s}.Clock()
+		pos := s.utcPos(time.Now())
 		for _, e := range sc.Events {
 			if e.Probability > 0 && e.Probability < 0.5 {
 				continue
@@ -1162,7 +1163,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	if _, runs := s.Tenants[code]; !runs {
 		return nil, false
 	}
-	pos, _ := w.Clock()
+	pos := w.at(code)
 	v := nocView{Carrier: code, Hub: c.Hub, Pos: pos, Clock: hhmm(int(pos)), Manual: s.Airline != nil && s.Airline.Manual(code, "noc"), DeIcePolicy: s.deicePolicy(code)}
 	cells, regs, _ := s.dayPlan(code).Picture()
 	for _, cell := range cells {
@@ -1378,7 +1379,7 @@ func (w seatWorld) Crew(code string) (any, bool) {
 	if w.s.Workforce == nil {
 		return nil, false
 	}
-	pos, _ := w.Clock()
+	pos := w.at(code)
 	return w.s.Workforce.Overview(code, pos)
 }
 
@@ -1420,7 +1421,7 @@ func (w seatWorld) Project(ctx context.Context, code string, raw json.RawMessage
 	if err != nil {
 		return nil, err
 	}
-	pos, _ := w.Clock()
+	pos := w.at(code)
 	sc := s.forecast(code, pos, md)
 	switch {
 	case req.Scenario != nil:

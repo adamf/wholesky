@@ -175,6 +175,9 @@ func (c *Core) pollAloft(ctx context.Context) {
 
 // BootCore stands up the switch and the room you watch it from.
 func BootCore(ctx context.Context, m *world.Manifest, opts Options, advertise string) (*Core, error) {
+	if err := severalMachines(m, "core"); err != nil {
+		return nil, err
+	}
 	if opts.LinkBind == "" {
 		opts.LinkBind = "::"
 	}
@@ -1027,6 +1030,9 @@ type GDSMachine struct {
 func BootGDS(ctx context.Context, m *world.Manifest, opts Options,
 	coreURL, selfURL, designator string) (*GDSMachine, error) {
 
+	if err := severalMachines(m, "gds"); err != nil {
+		return nil, err
+	}
 	opts.NoGDS = true // bootBase builds none; this machine builds its own one
 	opts.crewFor = func(string) bool { return false }
 	s, err := bootBase(ctx, m, opts, false)
@@ -1097,6 +1103,9 @@ type RegionMachine struct {
 func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 	coreURL, selfURL string, shard, shards int) (*RegionMachine, error) {
 
+	if err := severalMachines(m, "region"); err != nil {
+		return nil, err
+	}
 	opts.NoGDS = true
 	// A region staffs the carriers it flies.
 	opts.crewFor = func(code string) bool { return ShardOf(code, shards) == shard }
@@ -1191,7 +1200,7 @@ func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 			AVSInterval:           opts.AVSInterval,
 			InboundDelay:          s.inboundDelay,
 			InboundCancelled:      s.inboundCancelled,
-			DayOfWeek:             s.weekdayOn,
+			DayOfWeek:             func(date time.Time) (time.Weekday, bool) { return s.weekdayOf(c.Designator, date) },
 			Connect:               s.connectTime,
 			DepartureDelay:        s.departureDelay,
 			Learned:               s.learned,

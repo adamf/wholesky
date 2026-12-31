@@ -69,8 +69,7 @@ func flyMidday(t *testing.T, start int, zone string) (steps []string, onBoard []
 		if prev, ended = s.loopTurn(ctx, day, prev, cur, sky); ended {
 			t.Fatal("the world ended its day")
 		}
-		s.od.settling.Wait()
-		within(t, "the desks did not come to rest", func() bool { return !s.hourAtWork.Load() && s.desksBusy.Load() == 0 })
+		atRest(t, s)
 		if now := s.dayOf("DD"); now != was {
 			t.Fatalf("at %02d:%02d by its clock the carrier went from day %d to day %d", local/60, local%60, was, now)
 		}

@@ -66,6 +66,28 @@ func (w seatWorld) Clock() (float64, int) {
 	return pos, warp
 }
 
+// at is a carrier's position in its own operating day, at the present: the
+// minutes after 00:00 UTC of the UTC day in which its day began. A carrier
+// that is still in the day before is 1,440 minutes later than the world's
+// clock. The minutes of a carrier's flights, of its plan and of its
+// scorecard are on this clock, and each answer to a seat about its carrier
+// is at this position. Clock is the position of the world, for a
+// question about no carrier: until 30 December 2026 each answer to a seat
+// was at that position, and a carrier in the day before had no flight
+// flown and each flight "scheduled" in its exports.
+func (w seatWorld) at(code string) float64 { return w.s.posOf(strings.ToUpper(code), time.Now()) }
+
+// OperatingDay implements airline.CarrierClock.
+func (w seatWorld) OperatingDay(carrier string) airline.OperatingDay {
+	s, code, now := w.s, strings.ToUpper(carrier), time.Now()
+	day := airline.OperatingDay{Pos: s.posOf(code, now), Day: s.dayOf(code), Date: s.dateOf(code).Format("2006-01-02"),
+		DayStart: s.dayBegins(code), Clock: "utc", UTCPos: s.utcPos(now)}
+	if s.localClock() {
+		day.Clock = "local"
+	}
+	return day
+}
+
 // Carriers implements airline.World: the carriers this machine runs, with
 // scorecards from the last pass -- a machine runs hundreds, and a lobby
 // that computed each on every request would not answer in time.
@@ -223,7 +245,7 @@ const statusOff = "off"
 // Flights implements airline.World.
 func (w seatWorld) Flights(carrier string) []airline.FlightState {
 	code := strings.ToUpper(carrier)
-	pos, _ := w.Clock()
+	pos := w.at(code)
 	t := w.s.Tenants[code]
 	var out []airline.FlightState
 	for _, f := range w.s.timetable(code) {
@@ -320,7 +342,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 func (w seatWorld) Score(carrier string) airline.Scorecard { return w.score(carrier) }
 
 func (w seatWorld) score(carrier string) airline.Scorecard {
-	pos, _ := w.Clock()
+	pos := w.at(carrier)
 	return w.scoreAt(carrier, pos)
 }
 
@@ -924,7 +946,7 @@ func (w seatWorld) flightToday(code, flight, board string) (world.Flight, error)
 		return f, fmt.Errorf("no departure %s from %s today", flight, board)
 	}
 	if !w.s.fliesOn(f, w.s.dateOf(code)) {
-		return f, fmt.Errorf("%s from %s is %s%s: its days are %s (1 is Monday, 7 is Sunday)", flight, board, dayplan.ReasonOff, w.s.calendarDay().Weekday(), f.Days)
+		return f, fmt.Errorf("%s from %s is %s%s: its days are %s (1 is Monday, 7 is Sunday)", flight, board, dayplan.ReasonOff, w.s.calendarDayOf(code).Weekday(), f.Days)
 	}
 	return f, nil
 }
@@ -960,7 +982,7 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		if got == 0 {
 			return "", fmt.Errorf("%s is not one of %s's crew bases", base, code)
 		}
-		pos, _ := w.Clock()
+		pos := w.at(code)
 		s.restaffPending(code, pos)
 		return fmt.Sprintf("%d standby crews at %s for the rest of the day", got, base), nil
 	case "respond":
@@ -977,7 +999,7 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		if err != nil {
 			return "", err
 		}
-		pos, _ := w.Clock()
+		pos := w.at(code)
 		return s.applyPolicy(ctx, code, md, s.forecast(code, pos, md), pol), nil
 	}
 	if result, done, err := w.actRevenue(code, a); done {
@@ -1031,7 +1053,7 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		return "", err
 	}
 	fate := s.fateOf(f)
-	pos, _ := w.Clock()
+	pos := w.at(code)
 	switch a.Kind {
 	case "cancel":
 		if fate.Cancelled {
@@ -1573,7 +1595,14 @@ type lobbyCache struct {
 	busy  bool
 }
 
-func (c *lobbyCache) Clock() (float64, int)                     { return c.inner.Clock() }
+func (c *lobbyCache) Clock() (float64, int) { return c.inner.Clock() }
+func (c *lobbyCache) OperatingDay(code string) airline.OperatingDay {
+	if o, ok := c.inner.(airline.CarrierClock); ok {
+		return o.OperatingDay(code)
+	}
+	pos, _ := c.inner.Clock()
+	return airline.OperatingDay{Pos: pos, Clock: "utc", UTCPos: pos}
+}
 func (c *lobbyCache) Flights(code string) []airline.FlightState { return c.inner.Flights(code) }
 func (c *lobbyCache) Score(code string) airline.Scorecard       { return c.inner.Score(code) }
 func (c *lobbyCache) Act(ctx context.Context, code string, a airline.Action) (string, error) {

@@ -554,7 +554,7 @@ func (w seatWorld) Dispatch(carrier string, q airline.DispatchQuery) (airline.Di
 	pol := w.s.dispatchPolicy(code)
 	v := airline.DispatchView{Carrier: code, Policy: pol.view(), PolicyText: pol.text(), Releases: []airline.Release{}}
 	v.Day.Policy = pol.view()
-	pos, _ := w.Clock()
+	pos := w.at(code)
 	// The list has 3 groups, and the releases of each group are in the
 	// order of the flights' times.
 	var listed [3][]airline.Release

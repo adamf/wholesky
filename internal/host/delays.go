@@ -276,7 +276,7 @@ func (t *Tenant) answerDelay(ctx context.Context, f world.Flight, day time.Time,
 			}
 			a.asks = true
 			a.ask = reaccomJob{f: f, day: day, reason: whyDelayed, policy: policy, again: rec.RecordLocator, refs: []int{sg.Ref},
-				delay: true, sooner: f.ArrMin + arrDelay, tomorrow: f.DepMin+depDelay >= t.begins+24*60}
+				delay: true, sooner: f.ArrMin + arrDelay, tomorrow: t.leavesNextDay(f.DepMin + depDelay)}
 			a.ask.at = t.CounterMinute(rec.RecordLocator, lead, sg.Class, f, day)
 		}
 		parties = append(parties, a)
@@ -578,3 +578,9 @@ func (t *Tenant) DelayOf(f world.Flight) (Delayed, bool) {
 	}
 	return fl.view(true), true
 }
+
+// leavesNextDay reports whether a minute of a carrier's operating day is
+// of the day after it: 1,440 minutes or more after the minute at which
+// the day begins. A flight that is delayed to such a minute leaves
+// tomorrow for its passengers.
+func (t *Tenant) leavesNextDay(minute int) bool { return minute >= t.begins+24*60 }

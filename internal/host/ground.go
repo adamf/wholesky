@@ -17,6 +17,8 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"math"
+
 	"github.com/adamf/jetway/pkg/gateway"
 	"github.com/adamf/jetway/pkg/iatci"
 	"github.com/adamf/jetway/pkg/paxlst"
@@ -98,6 +100,114 @@ func fleetFor(model equipment.Model) *dcs.FleetData {
 	}
 	got, _ := fleets.LoadOrStore(model, fl)
 	return got.(*dcs.FleetData)
+}
+
+// groundFleet is the fleet of a carrier's departure control: the fleet of
+// its kind of carrier, and a type for each type of its timetable that
+// this fleet does not have. The inventory sells a flight of such a type as
+// 1 main cabin of the seats of the schedule (cabinsOf), and the departure
+// control has the same cabin. A type has the most seats that 1 of the
+// carrier's flights of that type has.
+//
+// Until 30 December 2026 the departure control opened such a flight with
+// the default type, an Airbus A320, which has 150 seats at a network
+// carrier. A flight of an Airbus A380 that the carrier sold 503 seats on
+// had 150 seats at the airport, and each other passenger who came was
+// denied boarding. A live world of 6
+// carriers by the local clock denied 5,630 passengers of Emirates in 15
+// hours of its day. A world by the UTC clock of before had only types of
+// the fleet.
+func groundFleet(carrier string, flights []world.Flight) *dcs.FleetData {
+	base := fleetOf(carrier)
+	want := map[string]int{}
+	for _, f := range flights {
+		if _, ok := base.Type(f.Equipment); !ok && f.Equipment != "" && f.Seats > want[f.Equipment] {
+			want[f.Equipment] = f.Seats
+		}
+	}
+	if len(want) == 0 {
+		return base
+	}
+	// The fleet of a kind of carrier is 1 value for each carrier of the
+	// kind. The types of this carrier alone are in a copy.
+	own := &dcs.FleetData{DefaultType: base.DefaultType, Types: make(map[string]*dcs.AircraftType, len(base.Types)+len(want))}
+	for code, t := range base.Types {
+		own.Types[code] = t
+	}
+	for code, seats := range want {
+		own.Types[code] = typeOfSeats(base, code, seats)
+	}
+	return own
+}
+
+// typeOfSeats is an aircraft type that a fleet does not have, with 1 main
+// cabin of the given seats. Its load sheet is the world's own, by 1 rule:
+// it is that of the type of the fleet with the nearest seats, with the
+// weights and the limits of the holds in the ratio of the seats, and the
+// arms and the rows of the zones in the ratio of the rows of the cabins.
+// Of 2 types that are as near, the type whose code is first is taken.
+func typeOfSeats(fleet *dcs.FleetData, code string, seats int) *dcs.AircraftType {
+	var from *dcs.AircraftType
+	fromSeats := 0
+	for _, c := range sortedKeys(fleet.Types) {
+		n := layoutSeats(fleet.Types[c].Cabin)
+		if n == 0 {
+			continue
+		}
+		if d, best := n-seats, fromSeats-seats; from == nil || d*d < best*best {
+			from, fromSeats = fleet.Types[c], n
+		}
+	}
+	cabin := dcs.CabinLayout{Sections: sectionsOf(code, map[string]int{cabins.Main: seats}), Classes: cabins.Classes}
+	if from == nil {
+		return &dcs.AircraftType{Code: code, Name: "Type " + code, Cabin: cabin}
+	}
+	t := *from
+	t.Code, t.Name, t.Cabin = code, "Type "+code, cabin
+	rows, fromRows := lastRow(cabin), lastRow(from.Cabin)
+	byWeight, byRows := float64(seats)/float64(fromSeats), float64(rows)/float64(fromRows)
+	kilos := func(kg int) int { return int(math.Round(float64(kg) * byWeight)) }
+	t.DOW, t.MZFW, t.MTOW, t.MLW = kilos(from.DOW), kilos(from.MZFW), kilos(from.MTOW), kilos(from.MLW)
+	t.DOWArm, t.RefArm, t.LEMAC, t.MAC, t.FuelArm = from.DOWArm*byRows, from.RefArm*byRows, from.LEMAC*byRows, from.MAC*byRows, from.FuelArm*byRows
+	t.Compartments = make([]dcs.Compartment, len(from.Compartments))
+	for i, c := range from.Compartments {
+		c.Max, c.Arm = kilos(c.Max), c.Arm*byRows
+		t.Compartments[i] = c
+	}
+	// The zones have each row of the cabin, in the order of the zones of
+	// the type that they are from.
+	t.Zones = make([]dcs.Zone, 0, len(from.Zones))
+	last := 0
+	for i, z := range from.Zones {
+		to := int(math.Round(float64(z.ToRow) * byRows))
+		if left := len(from.Zones) - 1 - i; left == 0 || to > rows-left {
+			to = rows - left
+		}
+		if to <= last {
+			continue
+		}
+		t.Zones = append(t.Zones, dcs.Zone{Name: z.Name, FromRow: last + 1, ToRow: to, Arm: z.Arm * byRows})
+		last = to
+	}
+	return &t
+}
+
+// layoutSeats is the seats of a cabin layout.
+func layoutSeats(l dcs.CabinLayout) int {
+	n := 0
+	for _, sec := range l.Sections {
+		n += len(strings.ReplaceAll(sec.Letters, " ", "")) * (sec.ToRow - sec.FromRow + 1)
+	}
+	return n
+}
+
+// lastRow is the number of the last row of a cabin layout.
+func lastRow(l dcs.CabinLayout) int {
+	n := 0
+	for _, sec := range l.Sections {
+		n = max(n, sec.ToRow)
+	}
+	return n
 }
 
 // sectionsOf is the rows of an aircraft type with the given seats by
@@ -503,7 +613,7 @@ func (t *Tenant) startGround(accountingCode string) {
 	st.OtherCabins = t.otherCabins
 	st.AccountingCode = accountingCode
 	st.Store = nopStore{}
-	st.Fleet = fleetOf(t.Carrier.Designator)
+	st.Fleet = groundFleet(t.Carrier.Designator, t.timetable())
 	st.Log = t.log
 	st.Equipment = func(k dcs.Key) (dcs.Equipment, bool) {
 		f, ok := t.flightsByNum[k.Flight]

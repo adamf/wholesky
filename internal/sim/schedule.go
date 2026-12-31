@@ -116,7 +116,7 @@ func (w seatWorld) Schedule(carrier string) (any, bool) {
 		}
 		v.Services = append(v.Services, *by[k])
 	}
-	if day := s.calendarDay(); !day.IsZero() {
+	if day := s.calendarDayOf(code); !day.IsZero() {
 		v.Date, v.Weekday = day.Format("2006-01-02"), day.Weekday().String()
 		b, l := market.DayDemand(day)
 		v.Demand = &dayDemand{Business: math.Round(b*1000) / 1000, Leisure: math.Round(l*1000) / 1000, Kind: market.KindOfDay(day)}
