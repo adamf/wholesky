@@ -177,6 +177,13 @@ type Tenant struct {
 	// so the ADL can carry the diff rather than the world.
 	pnlMu   sync.Mutex
 	pnlSent map[string]map[string]nameItem
+	// off is the parties that the carrier has taken off a flight whose
+	// name list has gone, by the flight's key at the airport and the
+	// party's key on the list. offMu puts the 2 things that can meet at
+	// the counter in an order: the wave that accepts a party, and the
+	// amendment that takes it off (takenOff).
+	offMu sync.Mutex
+	off   map[string]bool
 
 	// DCS is this carrier's departure control, fed through the gateway's
 	// Ground seam; the rest of the ground side is in ground.go.
@@ -1992,6 +1999,71 @@ func (t *Tenant) ForgetNameLists() {
 	t.pnlMu.Unlock()
 }
 
+// offKey is the key of a party on the list of a flight at the airport.
+func offKey(key dcs.Key, party string) string {
+	return key.Flight + "/" + key.Date + "/" + key.Board + "/" + party
+}
+
+// takenOff is told that the carrier's book no longer has some parties on
+// a flight whose name list has gone, and has others on it again. A party
+// that is gone is not accepted at the counter from here on, and one that
+// the counter has accepted already is taken off the flight, with its
+// bags.
+//
+// The amendment list that says the same goes as a message, and the
+// departure control does not take an accepted passenger off for it. The
+// steps of 2 flights that are due in 1 turn of the day's loop work side by
+// side. So a party that did not board its first flight, and lost its
+// second flight when the door of the first closed, was accepted for the
+// second flight in 1 run of a world and not in the next: the counter of
+// the second flight and the door of the first met in an order that the
+// machine chose. The party then flew with no booking. On 30 December
+// 2026 1 world of 20 flights had 71, 74 or 75 passengers on 1 flight in 6
+// runs. The party does not fly now, in each order.
+func (t *Tenant) takenOff(ctx context.Context, f world.Flight, day time.Time, gone, back []string) {
+	if len(gone)+len(back) == 0 || t.DCS == nil {
+		return
+	}
+	key := flightKey(f, day)
+	is := map[string]bool{}
+	t.offMu.Lock()
+	if t.off == nil {
+		t.off = map[string]bool{}
+	}
+	for _, party := range back {
+		delete(t.off, offKey(key, party))
+	}
+	for _, party := range gone {
+		t.off[offKey(key, party)] = true
+		is[party] = true
+	}
+	var out []*dcs.Passenger
+	fl, err := t.DCS.Flight(key)
+	if err == nil && fl.State != dcs.StateClosed {
+		for _, p := range fl.Passengers {
+			if !is[p.Party] || (p.Status != dcs.StatusAccepted && p.Status != dcs.StatusBoarded) {
+				continue
+			}
+			if off, err := t.DCS.Offload(ctx, key, p.ID, "no longer booked on the flight"); err == nil {
+				out = append(out, off)
+			}
+		}
+	}
+	t.offMu.Unlock()
+	// The coupon of each is open again, and the bags come off.
+	for _, p := range out {
+		t.OnOffload(ctx, fl, p)
+	}
+}
+
+// TakenOff reports whether the carrier has taken a party off a flight
+// whose name list has gone: the party is not accepted at its counter.
+func (t *Tenant) TakenOff(f world.Flight, day time.Time, party string) bool {
+	t.offMu.Lock()
+	defer t.offMu.Unlock()
+	return t.off[offKey(flightKey(f, day), party)]
+}
+
 // SendADL sends the additions and deletions since the PNL, or nothing when
 // nothing changed -- an empty ADL is noise a check-in agent never wants.
 func (t *Tenant) SendADL(ctx context.Context, f world.Flight, day time.Time) error {
@@ -2010,18 +2082,24 @@ func (t *Tenant) SendADL(ctx context.Context, f world.Flight, day time.Time) err
 	}
 	del, add := map[string][]pnl.Name{}, map[string][]pnl.Name{}
 	changed := false
+	var gone, back []string
 	for _, k := range sortedKeys(before) {
 		if _, ok := items[k]; !ok {
 			del[before[k].class] = append(del[before[k].class], before[k].name)
+			gone = append(gone, k)
 			changed = true
 		}
 	}
 	for _, k := range sortedKeys(items) {
 		if _, ok := before[k]; !ok {
 			add[items[k].class] = append(add[items[k].class], items[k].name)
+			back = append(back, k)
 			changed = true
 		}
 	}
+	// The counter knows of each change at once: the list goes as a
+	// message, and comes to the airport later.
+	t.takenOff(ctx, f, day, gone, back)
 	if !changed {
 		return nil
 	}

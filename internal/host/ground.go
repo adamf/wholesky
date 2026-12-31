@@ -1134,6 +1134,11 @@ func (t *Tenant) NewDay() {
 	if t.Inventory != nil {
 		t.Inventory.LiftAll()
 	}
+	// The key of a flight at the airport is the same each day: the
+	// parties that were taken off yesterday's flight are not off today's.
+	t.offMu.Lock()
+	t.off = nil
+	t.offMu.Unlock()
 	t.groundMu.Lock()
 	t.advisories = nil
 	t.couponCount = CouponCounts{}
@@ -1452,7 +1457,15 @@ func (t *Tenant) CheckIn(ctx context.Context, f world.Flight, day time.Time, min
 		if pt.lead.Locator == "" {
 			req.PassengerID = pt.lead.ID
 		}
+		// A party that the carrier has taken off the flight is not
+		// accepted, whether the amendment list has come or not (takenOff).
+		t.offMu.Lock()
+		if t.off[offKey(key, pt.key)] {
+			t.offMu.Unlock()
+			continue
+		}
 		acc, err := t.DCS.Accept(ctx, key, req)
+		t.offMu.Unlock()
 		if err != nil {
 			if firstErr == nil {
 				firstErr = err
