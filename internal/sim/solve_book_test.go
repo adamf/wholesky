@@ -107,15 +107,57 @@ func (b *flightByFlight) FindPNRsByFlight(ctx context.Context, key, wire string,
 
 // shortDayRead is a store whose read of the day leaves out the first 3
 // bookings and gives no error: the 3 bookings of 2 passengers of flight 0.
+// The read of the day is the read of the holdings, which the desk takes
+// where a store has it.
 type shortDayRead struct{ *store.Mem }
 
-func (b shortDayRead) PNRsOnDate(ctx context.Context, carrier, wire string, fn func(*pnr.PNR) error) error {
-	return b.Mem.PNRsOnDate(ctx, carrier, wire, func(rec *pnr.PNR) error {
-		if rec.RecordLocator <= "PAX003" {
+func (b shortDayRead) HoldingsOnDate(ctx context.Context, carrier, wire string, fn func(*store.Holding) error) error {
+	return b.Mem.HoldingsOnDate(ctx, carrier, wire, func(h *store.Holding) error {
+		if h.RecordLocator <= "PAX003" {
+			return nil
+		}
+		return fn(h)
+	})
+}
+
+// wholeRecords is a store that reads the day as whole bookings and has no
+// read of the holdings: a store of jetway before v0.1.141. short leaves
+// out the first 3 bookings, as shortDayRead does.
+type wholeRecords struct {
+	store.Store
+	day   dayReader
+	short bool
+}
+
+func (w wholeRecords) PNRsOnDate(ctx context.Context, carrier, wire string, fn func(*pnr.PNR) error) error {
+	return w.day.PNRsOnDate(ctx, carrier, wire, func(rec *pnr.PNR) error {
+		if w.short && rec.RecordLocator <= "PAX003" {
 			return nil
 		}
 		return fn(rec)
 	})
+}
+
+// stuckFlights is a store with no read of the day whose read of a flight
+// answers ok times. Each later read does not answer: it waits until its
+// limit of time ends, or for 25 seconds.
+type stuckFlights struct {
+	store.Store
+	ok, calls, answered int
+}
+
+func (b *stuckFlights) FindPNRsByFlight(ctx context.Context, key, wire string, limit int) ([]*pnr.PNR, error) {
+	b.calls++
+	if b.calls > b.ok {
+		select {
+		case <-ctx.Done():
+			return nil, ctx.Err()
+		case <-time.After(25 * time.Second):
+			return nil, context.DeadlineExceeded
+		}
+	}
+	b.answered++
+	return b.Store.FindPNRsByFlight(ctx, key, wire, limit)
 }
 
 // noCount is a store that cannot count the seats that it has sold.
@@ -128,13 +170,13 @@ func (noCount) SoldSeats(context.Context, string, string) ([]store.SoldSeats, er
 // brokenDayRead is a store whose read of the day fails after 50 bookings.
 type brokenDayRead struct{ *store.Mem }
 
-func (b brokenDayRead) PNRsOnDate(ctx context.Context, carrier, wire string, fn func(*pnr.PNR) error) error {
+func (b brokenDayRead) HoldingsOnDate(ctx context.Context, carrier, wire string, fn func(*store.Holding) error) error {
 	n := 0
-	err := b.Mem.PNRsOnDate(ctx, carrier, wire, func(rec *pnr.PNR) error {
+	err := b.Mem.HoldingsOnDate(ctx, carrier, wire, func(h *store.Holding) error {
 		if n++; n > 50 {
 			return context.DeadlineExceeded
 		}
-		return fn(rec)
+		return fn(h)
 	})
 	return err
 }
@@ -168,12 +210,28 @@ func TestThePartiesOfACarrierAreTheSeatsThatItsBookHasSold(t *testing.T) {
 		}
 	}
 	var first []recovery.Party
+	inOrder := ""
 	for _, tc := range []struct {
 		read  string
 		store store.Store
-	}{{"day", mem}, {"flights", &flightByFlight{Store: mem, ok: -1}}} {
+	}{{"day", mem}, {"day", wholeRecords{Store: mem, day: mem}}, {"flights", &flightByFlight{Store: mem, ok: -1}}} {
 		s.Tenants["UA"].Store = tc.store
 		parties, book := s.partiesOf("UA")
+		// The read of the holdings gives the parties in the order of the
+		// read of whole bookings, which is the order of the ids of the
+		// bookings: PAX001 to PAX133 with the 2 that hold no seat left out.
+		// The store in memory gives its holdings in another order each
+		// time.
+		if tc.read == "day" {
+			if len(parties) < 2 || parties[0].ID != "PAX001" || parties[1].ID != "PAX002" || parties[len(parties)-1].ID != "PAX133" {
+				t.Errorf("a read of the day with %T: the parties are not in the order of their bookings", tc.store)
+			}
+			if inOrder == "" {
+				inOrder = fmt.Sprint(parties)
+			} else if inOrder != fmt.Sprint(parties) {
+				t.Errorf("the read of the holdings and the read of whole bookings give the parties in 2 orders")
+			}
+		}
 		want := airline.RecoveryBook{Read: tc.read, Flights: 40, Sold: 308, InParties: 308, Whole: true}
 		if book != want {
 			t.Errorf("a read by %s: the book is %+v, want %+v", tc.read, book, want)
@@ -251,6 +309,13 @@ func TestASlowStoreGivesAPartOfTheBookAndTheDeskSaysSo(t *testing.T) {
 		t.Errorf("a read of the day that leaves 3 bookings out: %d parties and the book %+v, want 130 and %+v", len(parties), book, want)
 	}
 
+	// The same with a store that reads the day as whole bookings.
+	s.Tenants["UA"].Store = wholeRecords{Store: mem, day: mem, short: true}
+	parties, book = s.partiesOf("UA")
+	if want := (airline.RecoveryBook{Read: "day", Flights: 40, Sold: 308, InParties: 302, Short: 1, Missing: 6}); book != want || len(parties) != 130 {
+		t.Errorf("a read of whole bookings that leaves 3 out: %d parties and the book %+v, want 130 and %+v", len(parties), book, want)
+	}
+
 	// A store that cannot count its seats sold: the parties cannot be held
 	// to the book, and the desk takes the book as not whole.
 	s.Tenants["UA"].Store = noCount{mem}
@@ -290,5 +355,90 @@ func TestASlowStoreGivesAPartOfTheBookAndTheDeskSaysSo(t *testing.T) {
 	v, err = seatWorld{s}.Recovery("UA", airline.RecoveryQuery{})
 	if strings.Contains(res, "whole book") || err != nil || v.Last == nil || v.Last.Book == nil || !v.Last.Book.Whole || v.Last.Passengers != 278 || v.Last.Count.Passengers != 278 {
 		t.Errorf("with the whole book the desk says %q, and its last plan is %+v", res, v.Last)
+	}
+}
+
+// The reads of the flights of a carrier have a limit of time together. A
+// store answers the reads of 2 flights and then no read. The desk has the
+// limit of 200 milliseconds here: it waits for the third flight until the
+// limit ends, and it asks for no flight after that. Before, each of the 38
+// flights had its own 20 seconds, one after the other.
+//
+// By hand: the flights 0 and 1 are read. Flight 0 has 3 bookings of 2
+// passengers, and flight 1 has 3 of 2 and the booking of 3 that connects
+// to flight 20: 7 parties, with 6 seats on flight 0, 9 on flight 1 and 3 on
+// flight 20. 38 flights are not read. The book has sold 308 seats and the
+// parties have 18: 290 are in no party, on the 38 flights.
+func TestTheReadsOfTheFlightsHaveALimitTogether(t *testing.T) {
+	s, mem, _ := bookWorld(t)
+	st := &stuckFlights{Store: mem, ok: 2}
+	s.Tenants["UA"].Store = st
+	s.rec.flightsRead = 200 * time.Millisecond
+	start := time.Now()
+	parties, book := s.partiesOf("UA")
+	if st.calls != st.answered+1 {
+		t.Fatalf("the desk asked the store for %d flights and %d were answered: want 1 read that the limit ended, and no read after it", st.calls, st.answered)
+	}
+	if st.answered != 2 {
+		// The machine gave the 2 reads no time in the 200 milliseconds.
+		t.Skipf("the store answered %d reads of 2 before the limit: the machine is too slow for the figures by hand", st.answered)
+	}
+	want := airline.RecoveryBook{Read: "flights", Flights: 40, Unread: 38, Sold: 308, InParties: 18, Short: 38, Missing: 290,
+		Error: "the read of UA102 ORD-S01: context deadline exceeded"}
+	if book != want || len(parties) != 7 {
+		t.Errorf("%d parties and the book %+v, want 7 and %+v", len(parties), book, want)
+	}
+	if took := time.Since(start); took > 10*time.Second {
+		t.Errorf("the read took %s: the flights after the limit had time of their own", took)
+	}
+	// The desk carries no plan out, and says what it does not have.
+	s.rec.limit = 2 * time.Second
+	st.calls, st.answered = 0, 0
+	res := s.solveDay(context.Background(), "UA", "a seat asked")
+	if !strings.Contains(res, "the plan is not carried out: the desk does not have the whole book. Of 40 flights, the bookings of 38 were not read") || !strings.Contains(res, "The book has sold 308 seats on the flights of today, and 290 of them are in no party") {
+		t.Errorf("the desk says %q, want no plan carried out, 38 flights not read and 290 seats in no party", res)
+	}
+}
+
+// bigBook is United with 2 flights and a book of some bookings on them,
+// in a store in memory.
+func bigBook(tb testing.TB, bookings int) (*Sim, *store.Mem) {
+	tb.Helper()
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		{Carrier: "UA", Number: "0100", From: "ORD", To: "DEN", DepMin: 360, ArrMin: 480, BlockMin: 120, Seats: 150, KM: 1200, Tail: "N01", Equipment: "738"},
+		{Carrier: "UA", Number: "0101", From: "DEN", To: "ORD", DepMin: 540, ArrMin: 660, BlockMin: 120, Seats: 150, KM: 1200, Tail: "N01", Equipment: "738"}}}
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	s := measureSim(m, day, dayplan.Options{Calm: true})
+	recs := make([]*pnr.PNR, 0, bookings)
+	for n := 1; n <= bookings; n++ {
+		recs = append(recs, preDay(n, "BOOK", 2, day, "ota", m.Flights[n%2]))
+	}
+	mem := store.NewMem()
+	if err := mem.LoadPNRs(context.Background(), recs, "fill"); err != nil {
+		tb.Fatal(err)
+	}
+	s.Tenants = map[string]*host.Tenant{"UA": {Store: mem}}
+	return s, mem
+}
+
+// The desk's read of a book of 20,000 bookings in memory, as the holdings
+// of the day and as whole bookings. The parties are the same 20,000 in
+// the same order.
+func BenchmarkTheDeskReadsTheBookOfADay(b *testing.B) {
+	s, mem := bigBook(b, 20000)
+	for _, tc := range []struct {
+		name  string
+		store store.Store
+	}{{"holdings", mem}, {"whole bookings", wholeRecords{Store: mem, day: mem}}} {
+		b.Run(tc.name, func(b *testing.B) {
+			s.Tenants["UA"].Store = tc.store
+			b.ReportAllocs()
+			for i := 0; i < b.N; i++ {
+				parties, book := s.partiesOf("UA")
+				if len(parties) != 20000 || !book.Whole || book.Read != "day" {
+					b.Fatalf("%d parties, book %+v", len(parties), book)
+				}
+			}
+		})
 	}
 }

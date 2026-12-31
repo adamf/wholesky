@@ -138,6 +138,25 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   On the day at $1.97 Air Canada's flights between 2 regions are 0.906
   booked where they were 0.793, and its other flights 0.890 where they were
   0.894. It books 0.898 of its seats and flies 0.805.
+- **The desk's read of a large carrier's book in a database took most of
+  its limit, and the read of 1 flight tested each booking of the
+  carrier.** The owner's item of 31 December 2026: the solver leaves out
+  passengers on big airlines, and the lookup times out. Measured with the
+  books of 6 carriers in PostgreSQL, on a machine with other work. The
+  desk's read of United's day, 245,428 bookings, took 32 seconds, and 95
+  seconds when the machine had no free memory. Its limit is 2 minutes.
+  The database sorted 335 MB of whole bookings on disk and sent 405 MB.
+  A read of 1 flight took 7 seconds where the
+  flight number has 2 spellings, because the planner of the database
+  took the bookings in the order of an index and tested each one. The
+  reads of 5,110 flights had 20 seconds each and no limit together, so a
+  desk that fell back to them worked for hours. Fixed on 31 December
+  2026. The desk reads the flights of each booking (`store.HoldingsReader`
+  of jetway v0.1.141), 76 MB with no sort, in 10 seconds. A read of 1
+  flight takes 2 ms. The reads of all the flights have 5 minutes
+  together, and the flights that are left are counted as not read. The
+  desk carries out no plan whose book is not whole, as before
+  ([noc.md](noc.md#what-the-solver-has)).
 - **A traveller who comes back with no Saturday night was shown no fare
   of a round trip.** A network carrier files its 4 lowest classes on a
   market between 2 regions as fares of a round trip with a Saturday

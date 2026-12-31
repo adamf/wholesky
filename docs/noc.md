@@ -1769,11 +1769,15 @@ The desk gives the solver the day of the carrier from the present
   none that connects.
 
 **The plan says how much of the book it has.** The desk reads the
-bookings of the day in 1 read of the carrier's store (`store.DayReader`
-of jetway). Where the store has no such read, or the read fails, the desk
-reads flight by flight, and each flight has 20 seconds of its own. The
-desk then counts the seats that the book has sold on each flight of
-today against the passengers of the parties on it. The plan has the
+flights of each booking of the day in 1 read of the carrier's store
+(`store.HoldingsReader` of jetway), and puts the parties in the order of
+the ids of their bookings. From a store that has no such read it reads
+the bookings of the day (`store.DayReader`). Where the store has neither
+read, or the read fails, the desk reads flight by flight. Each flight has
+20 seconds of its own, and the flights have 5 minutes together. A flight
+that the limits leave is counted in `unread`, and the desk asks the store
+for no more flights. The desk then counts the seats that the book has
+sold on each flight of today against the passengers of the parties on it. The plan has the
 answer as `book`: `read`, `flights`, `unread`, `limited`, `sold`,
 `in_parties`, `short`, `missing`, `whole` and `error`. A book is whole
 when no flight is unread, no read of a flight is full, and the parties
@@ -1785,6 +1789,28 @@ moves the others with no count. `not_in_day` is the passengers of
 bookings with no flight that has not landed. `count.passengers` is the
 sum of `count.kept`, `count.moved` and `count.no_seat`, also when the
 limit of time stops the search.
+
+The read was measured on 31 December 2026 with the books of 6 carriers
+in PostgreSQL: 438,213 bookings. United has 245,428 of them on 5,110
+flights, with 491,801 passengers and 564,057 seats. Each figure is the
+middle of 3 runs in turn, on a machine with other work and free memory.
+
+| Read of United's book | Before | After |
+| --- | --- | --- |
+| the desk's read of the day, with the count of the seats sold | 32.5 s | 10.2 s |
+| what the database sends for the day | 405 MB, sorted | 76 MB, not sorted |
+| the bookings of 1 flight, a number below 1000 | 7,224 ms | 1.5 ms |
+| the bookings of 100 flights | 35.9 s | 0.37 s |
+
+Before, the desk read whole bookings in the order of their ids. The
+database sorted 335 MB on disk before it sent the first booking. The
+read took 32.5 seconds, and 95.1 seconds on the same machine when it had
+no free memory: the limit of the read is 2 minutes. A read of 1 flight
+took 7 seconds for a flight whose number has 2 spellings, because the
+query tested each booking of the carrier (jetway v0.1.141,
+`CHANGELOG.md`). The reads of 100 flights took 35.9 seconds. At that rate
+the reads of 5,110 flights take 30 minutes, and they had no limit
+together.
 
 Before 30 December 2026 the desk had 1 minute for the reads of all the
 flights of a carrier, and it went on with no word when a read failed. A
@@ -2030,10 +2056,9 @@ for 1 event that is certain.
   The line desk does that for its 1 line.
 - A plan for the passengers that the desk does have, when the book is
   not whole. The desk carries no such plan out.
-- A measure of the 2 reads on a store of the size of a large carrier.
-  The read of the day is tested on a book of 133 parties in memory, and
-  in jetway on PostgreSQL. A carrier of the compiled sky has 3,000
-  flights and 400,000 passengers.
+- A measure of the reads in the database of the whole world. The reads
+  are measured for United in a database with the books of 6 carriers.
+  The whole world has 13 times the seats in 1 database.
 - The passengers who connect, for a carrier whose counter draws the
   connection (`internal/host`) and whose booking has 1 flight. The solver
   has the parties whose booking has 2 flights.

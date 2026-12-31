@@ -22,6 +22,7 @@ import (
 
 	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/jetway/pkg/recovery"
+	"github.com/adamf/jetway/pkg/store"
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
@@ -86,6 +87,8 @@ type recoveryDesk struct {
 	busy     map[string]bool
 	// limit is the time that the solver has for a plan. 0 is 5 seconds.
 	limit time.Duration
+	// flightsRead, when it is not 0, is recoveryFlightsRead for a test.
+	flightsRead time.Duration
 	// off says no desk solves the day by itself.
 	off bool
 	// drift, when it is not 0, is the flights of recoveryDrift for a
@@ -182,8 +185,12 @@ func liveSegment(status string) bool {
 const (
 	// recoveryDayRead is the time that 1 read of the bookings of a day
 	// has, and recoveryFlightRead the time that the read of 1 flight has.
-	recoveryDayRead    = 2 * time.Minute
-	recoveryFlightRead = 20 * time.Second
+	// recoveryFlightsRead is the time that the reads of all the flights of
+	// a carrier have together. Without it a carrier of 5,110 flights on a
+	// store that answers no read had 20 seconds for each: 28 hours.
+	recoveryDayRead     = 2 * time.Minute
+	recoveryFlightRead  = 20 * time.Second
+	recoveryFlightsRead = 5 * time.Minute
 	// recoveryFlightRecords is the most bookings that the read of 1
 	// flight takes.
 	recoveryFlightRecords = 5000
@@ -195,6 +202,26 @@ type dayReader interface {
 	PNRsOnDate(ctx context.Context, carrier, wireDate string, fn func(*pnr.PNR) error) error
 }
 
+// holdingsReader is a store that gives the flights of each booking of a
+// carrier's day in 1 read, and no other part of a booking:
+// store.HoldingsReader of jetway.
+type holdingsReader interface {
+	HoldingsOnDate(ctx context.Context, carrier, wireDate string, fn func(*store.Holding) error) error
+}
+
+// byBooking sorts the parties of a read by the ids of their bookings.
+type byBooking struct {
+	parties []recovery.Party
+	ids     []string
+}
+
+func (b byBooking) Len() int           { return len(b.parties) }
+func (b byBooking) Less(i, j int) bool { return b.ids[i] < b.ids[j] }
+func (b byBooking) Swap(i, j int) {
+	b.parties[i], b.parties[j] = b.parties[j], b.parties[i]
+	b.ids[i], b.ids[j] = b.ids[j], b.ids[i]
+}
+
 // partiesOf is the parties of a carrier's flights of today, from its own
 // book: each booking with the flights of its trip that the carrier flies
 // today, in order, its passengers and its fare. A booking of 2 flights is
@@ -204,14 +231,24 @@ type dayReader interface {
 // no party that connects.
 //
 // The book is read 1 time for the day where the store gives such a read,
-// and flight by flight where it does not or where that read fails. Each
-// flight then has a limit of time of its own. The desk once had 1 minute
-// for all the flights of a carrier and went on with no word when a read
-// failed: a carrier of 4,000 flights on a slow store had the passengers
-// of the flights that the minute reached, and a plan moved the others
-// with no count. The answer says how much of the book the parties have:
-// the flights that were not read, and the seats that the book has sold
-// and that no party has.
+// and flight by flight where it does not or where that read fails. The
+// desk reads the flights of each booking and not the booking where the
+// store gives that read (holdingsReader): a party is made from the
+// segments of a booking. In PostgreSQL the book of United, 245,428
+// bookings, is 76 MB as segments and 405 MB as bookings in the order of
+// their ids, and the database sorts the 405 MB before it sends the first.
+// The store gives the segments in no order, and the desk puts the parties
+// in the order of the ids of their bookings, which is the order of the
+// read of whole bookings.
+//
+// Each flight of a read flight by flight has a limit of time of its own,
+// and the flights have a limit together. The flights that the limits leave
+// are counted as not read. The desk once had 1 minute for all the flights
+// of a carrier and went on with no word when a read failed: a carrier of
+// 4,000 flights on a slow store had the passengers of the flights that the
+// minute reached, and a plan moved the others with no count. The answer
+// says how much of the book the parties have: the flights that were not
+// read, and the seats that the book has sold and that no party has.
 func (s *Sim) partiesOf(code string) ([]recovery.Party, airline.RecoveryBook) {
 	if s.rec.parties != nil {
 		return s.rec.parties(code), airline.RecoveryBook{Read: "given", Whole: true}
@@ -262,10 +299,12 @@ func (s *Sim) partiesOf(code string) ([]recovery.Party, airline.RecoveryBook) {
 	}
 	seen := map[string]bool{}
 	have := map[string]int{}
-	add := func(rec *pnr.PNR) {
-		id := rec.RecordLocator
+	// booking is the id of the booking of each party of out.
+	var booking []string
+	add := func(recID, locator string, segments []pnr.Segment) {
+		id := locator
 		if id == "" {
-			id = rec.ID
+			id = recID
 		}
 		if seen[id] {
 			return
@@ -273,8 +312,8 @@ func (s *Sim) partiesOf(code string) ([]recovery.Party, airline.RecoveryBook) {
 		seen[id] = true
 		pt := recovery.Party{ID: id}
 		var legs []string
-		for i := range rec.Segments {
-			sg := &rec.Segments[i]
+		for i := range segments {
+			sg := &segments[i]
 			g, ok := by[legKey(sg.FlightNum, sg.Board)]
 			if !ok || sg.Carrier != code || !liveSegment(sg.Status) || !today(sg) {
 				continue
@@ -285,7 +324,7 @@ func (s *Sim) partiesOf(code string) ([]recovery.Party, airline.RecoveryBook) {
 			pt.Fare += perSeat(g) * int64(sg.Seats)
 		}
 		if len(pt.Legs) > 0 && pt.Count > 0 {
-			out = append(out, pt)
+			out, booking = append(out, pt), append(booking, recID)
 			for _, k := range legs {
 				have[k] += pt.Count
 			}
@@ -296,11 +335,22 @@ func (s *Sim) partiesOf(code string) ([]recovery.Party, airline.RecoveryBook) {
 			book.Error = err.Error()
 		}
 	}
-	whole := false
-	if dr, ok := t.Store.(dayReader); ok {
+	whole, tried := false, false
+	var err error
+	if hr, ok := t.Store.(holdingsReader); ok {
+		tried = true
 		ctx, cancel := context.WithTimeout(context.Background(), recoveryDayRead)
-		err := dr.PNRsOnDate(ctx, code, wire, func(rec *pnr.PNR) error { add(rec); return nil })
+		err = hr.HoldingsOnDate(ctx, code, wire, func(h *store.Holding) error { add(h.ID, h.RecordLocator, h.Segments); return nil })
 		cancel()
+		// The store promises no order of the holdings.
+		sort.Sort(byBooking{out, booking})
+	} else if dr, ok := t.Store.(dayReader); ok {
+		tried = true
+		ctx, cancel := context.WithTimeout(context.Background(), recoveryDayRead)
+		err = dr.PNRsOnDate(ctx, code, wire, func(rec *pnr.PNR) error { add(rec.ID, rec.RecordLocator, rec.Segments); return nil })
+		cancel()
+	}
+	if tried {
 		if whole = err == nil; whole {
 			book.Read = "day"
 		} else {
@@ -312,8 +362,20 @@ func (s *Sim) partiesOf(code string) ([]recovery.Party, airline.RecoveryBook) {
 	}
 	if !whole {
 		book.Read = "flights"
+		limit := s.rec.flightsRead
+		if limit <= 0 {
+			limit = recoveryFlightsRead
+		}
+		all, done := context.WithTimeout(context.Background(), limit)
 		for _, f := range flights {
-			ctx, cancel := context.WithTimeout(context.Background(), recoveryFlightRead)
+			if err := all.Err(); err != nil {
+				// The limit of all the reads is over. The desk asks the
+				// store for no more flights.
+				book.Unread++
+				failed(fmt.Errorf("the read of %s: the reads of the flights had %s together: %w", flightName(f), limit, err))
+				continue
+			}
+			ctx, cancel := context.WithTimeout(all, recoveryFlightRead)
 			recs, err := t.Store.FindPNRsByFlight(ctx, f.Carrier+f.Number, wire, recoveryFlightRecords)
 			cancel()
 			if err != nil {
@@ -325,9 +387,10 @@ func (s *Sim) partiesOf(code string) ([]recovery.Party, airline.RecoveryBook) {
 				book.Limited++
 			}
 			for _, rec := range recs {
-				add(rec)
+				add(rec.ID, rec.RecordLocator, rec.Segments)
 			}
 		}
+		done()
 	}
 	// The parties against the seats that the book has sold on each flight
 	// of today.
