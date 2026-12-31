@@ -98,7 +98,7 @@ func (s *Sim) holdClockFor(links bool, why string, carriers int) (release func()
 		s.hold.state.Carriers, s.hold.state.Done, s.hold.state.Passengers = carriers, 0, 0
 	}
 	s.showHold()
-	s.log.Info("the clock is held", "why", why, "pos", int(s.clock.Pos(now)))
+	s.log.Info("the clock is held", "why", why, "pos", int(s.utcPos(now)))
 	var once sync.Once
 	return func() {
 		once.Do(func() {

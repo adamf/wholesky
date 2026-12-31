@@ -199,9 +199,9 @@ func hedgePolicy(carrier, region string) float64 {
 // Day is the world's day number and its calendar date.
 func (s *Sim) Day() (int, time.Time) {
 	if s.econ == nil {
-		return 0, s.BookingDate
+		return 0, s.utcDate()
 	}
-	d := int(s.econ.day.Load())
+	d := int(s.utcDay())
 	return d, s.econ.fuel.Date(d)
 }
 
@@ -226,7 +226,7 @@ func (e *economy) fuelIndex(day int) float64 {
 
 // fuelPrice is what a gallon costs a carrier at an airport today.
 func (e *economy) fuelPrice(iata string) float64 {
-	day := int(e.day.Load())
+	day := int(e.utcDay())
 	return e.fuelIndex(day) + e.fuel.Basis(day, e.region[iata]) + fuel.IntoPlane(e.deps[iata])
 }
 
@@ -311,7 +311,7 @@ func (e *economy) fixedCosts(carrier string, dayShare float64) (rent, ownership 
 // hedgeResult is what a carrier's hedges pay it for the share of the day
 // that has passed, in cents: negative when they cost it.
 func (e *economy) hedgeResult(carrier string, dayShare float64) int64 {
-	day := int(e.day.Load())
+	day := int(e.utcDay())
 	e.mu.Lock()
 	hs := append([]fuel.Hedge(nil), e.hedges[carrier]...)
 	e.mu.Unlock()
@@ -343,7 +343,7 @@ func (s *Sim) hedge(carrier string, kind fuel.Kind, percent, days int) (string, 
 	default:
 		return "", fmt.Errorf("a hedge is a swap, a cap or a collar")
 	}
-	day := int(e.day.Load())
+	day := int(e.utcDay())
 	h := e.fuel.Quote(kind, day, 1, days, e.burn[carrier]*float64(percent)/100, 1.1)
 	e.mu.Lock()
 	covered := 0.0
@@ -370,7 +370,7 @@ func (s *Sim) hedge(carrier string, kind fuel.Kind, percent, days int) (string, 
 
 // premiumsToday is the premiums a carrier paid for options bought today.
 func (e *economy) premiumsToday(carrier string) int64 {
-	day := int(e.day.Load())
+	day := int(e.utcDay())
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	var v float64
@@ -583,7 +583,7 @@ func (w seatWorld) Turn(code, flight, board string) (any, bool) {
 		on = f.Seats * 8 / 10
 	}
 	km := f.KM
-	fate := s.fate.Of(f)
+	fate := s.fateOf(f)
 	if fate.Off {
 		// The flight is not a flight of today: no leg of today comes in
 		// for it.

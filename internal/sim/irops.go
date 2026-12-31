@@ -53,7 +53,7 @@ func (s *Sim) alternatives(ctx context.Context, dead pnr.Segment) ([]irops.Candi
 	}
 	now := 0
 	if s.clock != nil {
-		now = int(s.clock.Pos(time.Now()))
+		now = int(s.utcPos(time.Now()))
 	}
 	type cand struct {
 		f       world.Flight
@@ -74,12 +74,12 @@ func (s *Sim) alternatives(ctx context.Context, dead pnr.Segment) ([]irops.Candi
 			// A flight is an alternative on a day that the schedule has
 			// it: today, or tomorrow. One that is off today can be
 			// tomorrow's, and one that flies today can be off tomorrow.
-			today, next := s.fliesOn(f, s.BookingDate), s.fliesOn(f, s.tomorrow())
+			today, next := s.fliesOn(f, s.dateOf(f.Carrier)), s.fliesOn(f, s.dateOf(f.Carrier).AddDate(0, 0, 1))
 			// Nor one the day has cancelled, nor one at an airport that
 			// is closed: a passenger moved onto it is stranded again, and
 			// its own cancellation has already gone out, so nobody would
 			// move the passenger a second time.
-			fate := s.fate.Of(f)
+			fate := s.fateOf(f)
 			if (today && fate.Cancelled) || s.isClosed(f.From, f.To) {
 				continue
 			}
@@ -113,7 +113,7 @@ func (s *Sim) alternatives(ctx context.Context, dead pnr.Segment) ([]irops.Candi
 			case today && f.DepMin > deadDep && now < f.DepMin+fate.DepDelay-checkinCloses:
 				out = append(out, cand{f: f, carrier: carrier, number: number, day: 0, sortBy: tier*10000 + f.DepMin})
 			case next:
-				out = append(out, cand{f: f, carrier: carrier, number: number, day: 1, sortBy: tier*10000 + 1440 + f.DepMin})
+				out = append(out, cand{f: f, carrier: carrier, number: number, day: 1, sortBy: tier*10000 + dayMinutes + f.DepMin})
 			}
 		}
 	}
@@ -134,7 +134,7 @@ func (s *Sim) alternatives(ctx context.Context, dead pnr.Segment) ([]irops.Candi
 }
 
 func hhmm(min int) string {
-	min = ((min % 1440) + 1440) % 1440
+	min = ((min % dayMinutes) + dayMinutes) % dayMinutes
 	return time.Date(2000, 1, 1, min/60, min%60, 0, 0, time.UTC).Format("1504")
 }
 

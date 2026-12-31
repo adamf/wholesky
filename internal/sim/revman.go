@@ -75,14 +75,6 @@ func (s *Sim) remembered(day int64) bool {
 	return ok && held >= day
 }
 
-// today is the world's day number, zero on its first day.
-func (s *Sim) today() int64 {
-	if s.econ == nil {
-		return 0
-	}
-	return s.econ.day.Load()
-}
-
 // fillOptions is how a day's booking windows are sold. The travellers of
 // each day are their own draw, so a flight's record is of days that
 // differ, as a real flight's is.
@@ -97,7 +89,7 @@ func (s *Sim) fillOptionsOn(day int64, date time.Time) fill.Options {
 	if s.rm != nil {
 		s.rm.SetKind(market.KindOfDay(date))
 	}
-	return fill.Options{LoadFactor: s.fill, Seed: s.fillSeed + day*7919, Day: s.BookingDate, Tariff: s.tariff,
+	return fill.Options{LoadFactor: s.fill, Seed: s.fillSeed + day*7919, Day: s.utcDate(), Tariff: s.tariff,
 		Cabins: func(f world.Flight) map[string]int { return host.Cabins(f, s.capacity) },
 		// The seats sold before the day are sold to the same travellers
 		// the day's own are: the market's, at the carrier's fares, in the
@@ -176,7 +168,7 @@ func (s *Sim) burnIn(ctx context.Context) {
 		return
 	}
 	started := time.Now()
-	day := s.today()
+	day := s.utcDay()
 	flights := 0
 	for back := s.burn; back >= 1; back-- {
 		if ctx.Err() != nil {

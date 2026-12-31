@@ -250,7 +250,7 @@ func (s *Sim) partiesOf(code string) ([]recovery.Party, airline.RecoveryBook) {
 	for _, f := range flights {
 		by[legKey(f.Number, f.From)] = f
 	}
-	wire := strings.ToUpper(s.BookingDate.Format("02Jan"))
+	wire := strings.ToUpper(s.dateOf(code).Format("02Jan"))
 	// today says a segment is of the day that is flown. The store has the
 	// date of a segment as it came on the wire, and that is the date that
 	// its reads go by.
@@ -444,7 +444,7 @@ func planView(pl *recovery.Plan, pr recovery.Problem, book airline.RecoveryBook,
 // planFor asks the solver for a plan of a carrier's day from the present.
 func (s *Sim) planFor(code string, add map[string]recovery.Airport, limit time.Duration) (*recovery.Plan, recovery.Problem, dayplan.SolveOptions, airline.RecoveryBook) {
 	opt, book := s.solveOptions(code, add)
-	pr := s.fate.Problem(s.Manifest, code, s.minute(), opt)
+	pr := s.dayPlan(code).Problem(s.Manifest, code, s.minuteOf(code), opt)
 	return recovery.Solve(pr, recovery.Options{Limit: limit}), pr, opt, book
 }
 
@@ -463,7 +463,7 @@ func bookWords(b airline.RecoveryBook) string {
 // on the flights that are left.
 func (s *Sim) dayAsFlown(code string, opt dayplan.SolveOptions) *recovery.Plan {
 	opt.AsFlown = true
-	return recovery.Evaluate(s.fate.Problem(s.Manifest, code, s.minute(), opt))
+	return recovery.Evaluate(s.dayPlan(code).Problem(s.Manifest, code, s.minuteOf(code), opt))
 }
 
 // brokenNow is the flights of a carrier still to come that the plan of
@@ -473,7 +473,7 @@ func (s *Sim) dayAsFlown(code string, opt dayplan.SolveOptions) *recovery.Plan {
 func (s *Sim) brokenNow(code string, pos int) int {
 	n := 0
 	for _, f := range s.flying(code) {
-		fate := s.fate.Of(f)
+		fate := s.fateOf(f)
 		if fate.Cancelled && !fate.Off && !fate.Left && (fate.NoAircraft() || fate.ForCrew()) && !s.heard(f) && f.DepMin+fate.DepDelay > pos {
 			n++
 		}
@@ -485,10 +485,10 @@ func (s *Sim) brokenNow(code string, pos int) int {
 // more are in trouble, and the desk made no plan in the last hour, or more
 // lines are in trouble than its last plan left.
 func (s *Sim) recoveryDue(code string, cur int) bool {
-	if s.fate == nil || s.rec.off || s.External(code) || !s.recoveryPolicyOf(code).Auto {
+	if !s.planned() || s.rec.off || s.External(code) || !s.recoveryPolicyOf(code).Auto {
 		return false
 	}
-	n := s.fate.Trouble(s.Manifest, code, cur, recoveryLate)
+	n := s.dayPlan(code).Trouble(s.Manifest, code, cur, recoveryLate)
 	if n < recoveryLines {
 		return false
 	}
@@ -504,7 +504,7 @@ func (s *Sim) recoveryDue(code string, cur int) bool {
 
 // recoveryTick has each carrier's desk look at its day each half hour.
 func (s *Sim) recoveryTick(ctx context.Context, prev, cur int) {
-	if s.Airline == nil || s.fate == nil || prev < 0 || cur/30 == prev/30 {
+	if s.Airline == nil || !s.planned() || prev < 0 || cur/30 == prev/30 {
 		return
 	}
 	for code := range s.Tenants {
@@ -527,7 +527,7 @@ func (s *Sim) recoveryTick(ctx context.Context, prev, cur int) {
 // the desk of a carrier that nobody runs then does. It returns what was
 // done, in words.
 func (s *Sim) solveDay(ctx context.Context, code, why string) string {
-	if s.fate == nil || s.Airline == nil || s.External(code) {
+	if !s.planned() || s.Airline == nil || s.External(code) {
 		return ""
 	}
 	s.rec.mu.Lock()
@@ -540,8 +540,8 @@ func (s *Sim) solveDay(ctx context.Context, code, why string) string {
 	}
 	s.rec.busy[code] = true
 	s.rec.mu.Unlock()
-	pos := s.minute()
-	trouble := s.fate.Trouble(s.Manifest, code, pos, recoveryLate)
+	pos := s.minuteOf(code)
+	trouble := s.dayPlan(code).Trouble(s.Manifest, code, pos, recoveryLate)
 	if why == "" {
 		why = fmt.Sprintf("%d lines are in trouble", trouble)
 	}
@@ -592,10 +592,10 @@ func (s *Sim) solveDay(ctx context.Context, code, why string) string {
 	}
 	switch view.Choice {
 	case "take":
-		done, changed := s.fate.CarryOut(s.Manifest, code, pl, s.minute(), opt)
+		done, changed := s.dayPlan(code).CarryOut(s.Manifest, code, pl, s.minuteOf(code), opt)
 		if t := s.Tenants[code]; t != nil {
 			for _, f := range done.Gone {
-				s.announceCancellation(ctx, t, f, s.BookingDate, dayplan.ReasonPlan)
+				s.announceCancellation(ctx, t, f, s.dateOf(code), dayplan.ReasonPlan)
 			}
 		}
 		then := s.dayAsFlown(code, opt)
@@ -614,10 +614,10 @@ func (s *Sim) solveDay(ctx context.Context, code, why string) string {
 			res = fmt.Sprintf("the day stays as it is (%s)", why)
 		}
 	}
-	cur := s.minute()
+	cur := s.minuteOf(code)
 	s.rec.mu.Lock()
 	s.rec.last[code], s.rec.at[code] = view, cur
-	s.rec.seen[code] = s.fate.Trouble(s.Manifest, code, cur, recoveryLate)
+	s.rec.seen[code] = s.dayPlan(code).Trouble(s.Manifest, code, cur, recoveryLate)
 	s.rec.busy[code] = false
 	s.rec.plans++
 	s.rec.solveTime += pl.Elapsed
@@ -638,7 +638,7 @@ func (s *Sim) solveDay(ctx context.Context, code, why string) string {
 // departures. It returns the lines that it worked.
 func (s *Sim) mendLines(code string) int {
 	var first []world.Flight
-	for _, tl := range s.fate.Fleet(s.Manifest, code, s.minute()) {
+	for _, tl := range s.dayPlan(code).Fleet(s.Manifest, code, s.minuteOf(code)) {
 		if len(tl.Stranded) > 0 {
 			first = append(first, tl.Stranded[0])
 		}
@@ -650,7 +650,7 @@ func (s *Sim) mendLines(code string) int {
 		return dayplan.Key(first[i]) < dayplan.Key(first[j])
 	})
 	for _, f := range first {
-		if s.fate.Of(f).NoAircraft() {
+		if s.fateOf(f).NoAircraft() {
 			s.Airline.Emit(code, "action", s.deskRecovers(f), nil)
 		}
 	}
@@ -662,12 +662,12 @@ func (s *Sim) mendLines(code string) int {
 // asked for changes nothing.
 func (w seatWorld) Recovery(code string, q airline.RecoveryQuery) (airline.RecoveryView, error) {
 	s := w.s
-	if s.fate == nil || len(s.flying(code)) == 0 {
+	if !s.planned() || len(s.flying(code)) == 0 {
 		return airline.RecoveryView{}, fmt.Errorf("no carrier %q flies here today", code)
 	}
-	pos := s.minute()
+	pos := s.minuteOf(code)
 	v := airline.RecoveryView{Carrier: code, Clock: hhmm(max(pos, 0)), Policy: s.recoveryPolicyOf(code), SolveAt: recoveryLines, LateMin: recoveryLate,
-		Trouble: s.fate.Trouble(s.Manifest, code, pos, recoveryLate)}
+		Trouble: s.dayPlan(code).Trouble(s.Manifest, code, pos, recoveryLate)}
 	s.rec.mu.Lock()
 	if last := s.rec.last[code]; last != nil {
 		cp := *last
@@ -717,7 +717,7 @@ func (w seatWorld) actSolve(ctx context.Context, code string, a airline.Action) 
 	s := w.s
 	switch a.Kind {
 	case "solve":
-		if s.fate == nil {
+		if !s.planned() {
 			return "", true, fmt.Errorf("the day has no plan")
 		}
 		res := s.solveDay(context.WithoutCancel(ctx), code, "a seat asked")

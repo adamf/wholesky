@@ -89,7 +89,7 @@ func (s *Sim) groupRequests(carrier string, day int64) []groups.Request {
 	// The flights of the day that the groups ask for: tomorrow's, when
 	// they ask today. A group that asked for a flight that is off that
 	// day was answered and counted, and then held no seat.
-	flights := s.flyingOn(carrier, s.BookingDate.AddDate(0, 0, int(day-s.today())))
+	flights := s.flyingOn(carrier, s.dateOf(carrier).AddDate(0, 0, int(day-s.dayOf(carrier))))
 	return groups.Requests(carrier, flights, day, s.fillSeed,
 		func(f world.Flight) int { return host.Cabins(f, s.capacity)["Y"] }, s.groupLow)
 }
@@ -318,7 +318,7 @@ func (s *Sim) revGroups(code string) *RevGroups {
 	if !s.grp.on {
 		return nil
 	}
-	day := s.today()
+	day := s.dayOf(code)
 	out := &RevGroups{Requests: []GroupLine{}, Tomorrow: []GroupLine{}, Words: groupWords}
 	s.grp.mu.Lock()
 	today, tomorrow := s.grp.days[day][code], s.grp.days[day+1][code]

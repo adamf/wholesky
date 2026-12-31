@@ -203,11 +203,11 @@ func (s *Sim) agencyQueued(g *GDSNode, item *store.QueueItem) {
 			hb.own = l.Value
 		}
 	}
-	hb.QueuedAt = max(s.minute(), 0)
+	hb.QueuedAt = max(s.minuteOf(f.Carrier), 0)
 	hb.TellsAt = hb.QueuedAt + agencyMinutes(a.Kind, rec.RecordLocator)
 	hb.AirportAt = f.DepMin - 46
 	if t := s.Tenants[f.Carrier]; t != nil && !s.External(f.Carrier) && len(rec.Passengers) > 0 {
-		hb.AirportAt = t.CounterMinute(hb.own, rec.Passengers[0].Surname, sg.Class, f, s.BookingDate)
+		hb.AirportAt = t.CounterMinute(hb.own, rec.Passengers[0].Surname, sg.Class, f, s.dateOf(f.Carrier))
 	}
 	key := heldKey(g.Designator, item.PNRID, item.SegmentRef, event)
 	d := &s.agencies
@@ -233,7 +233,7 @@ func (s *Sim) agencyMoved(ctx context.Context, g *GDSNode, item *store.QueueItem
 		d.mu.Unlock()
 		return
 	}
-	wire := strings.ToUpper(s.BookingDate.Format("02Jan"))
+	wire := strings.ToUpper(s.dateOf(hb.f.Carrier).Format("02Jan"))
 	hb.refs, hb.tomorrow = nil, false
 	for _, sg := range out.Held {
 		hb.refs = append(hb.refs, sg.Ref)
@@ -244,7 +244,7 @@ func (s *Sim) agencyMoved(ctx context.Context, g *GDSNode, item *store.QueueItem
 		// The agency told its customer that there was no flight. It tells
 		// the customer again now.
 		hb.done = false
-		hb.TellsAt = max(s.minute(), hb.TellsAt)
+		hb.TellsAt = max(s.minuteOf(hb.f.Carrier), hb.TellsAt)
 	}
 	own, f, ref := hb.own, hb.f, hb.ref
 	d.mu.Unlock()
@@ -408,7 +408,7 @@ func (s *Sim) answerCancelled(ctx context.Context, hb *HeldBooking) (answer stri
 	moved, refs, tomorrow := hb.moved, append([]int(nil), hb.refs...), hb.tomorrow
 	s.agencies.mu.Unlock()
 	if !moved {
-		if re := s.reinstatedOf(hb.f); re != nil && !s.fate.Of(hb.f).Cancelled {
+		if re := s.reinstatedOf(hb.f); re != nil && !s.fateOf(hb.f).Cancelled {
 			// The flight was put back, and the passenger flies on it.
 			s.accept(ctx, hb, "the flight flies again")
 			return "", false, false
@@ -439,7 +439,7 @@ func (s *Sim) answerCancelled(ctx context.Context, hb *HeldBooking) (answer stri
 // draw has that party on the next flight.
 func (s *Sim) answerRetimed(ctx context.Context, hb *HeldBooking) (answer string, refunded bool) {
 	f := hb.f
-	fate := s.fate.Of(f)
+	fate := s.fateOf(f)
 	if fate.Cancelled {
 		// The cancellation has its own task.
 		return "", false
@@ -454,7 +454,7 @@ func (s *Sim) answerRetimed(ctx context.Context, hb *HeldBooking) (answer string
 		return "", false
 	}
 	lands := f.ArrMin + fate.ArrDelay
-	switch answer = host.DelayAnswerOf(hb.Locator, f.DepMin+fate.DepDelay >= 24*60); answer {
+	switch answer = host.DelayAnswerOf(hb.Locator, f.DepMin+fate.DepDelay >= s.dayEnds(f.Carrier)); answer {
 	case host.AnswerRefund:
 		s.refund(ctx, hb, []int{hb.ref}, "the flight is delayed, and the passenger asked for the money back")
 		return answer, true
@@ -489,8 +489,8 @@ func (s *Sim) answerRetimed(ctx context.Context, hb *HeldBooking) (answer string
 // missesOnward says a record has a flight of today onward from a delayed
 // flight that the delay makes it miss, by the day's times.
 func (s *Sim) missesOnward(rec *pnr.PNR, ref int, f world.Flight) bool {
-	lands := f.ArrMin + s.fate.Of(f).ArrDelay
-	wire := strings.ToUpper(s.BookingDate.Format("02Jan"))
+	lands := f.ArrMin + s.fateOf(f).ArrDelay
+	wire := strings.ToUpper(s.dateOf(f.Carrier).Format("02Jan"))
 	for i := range rec.Segments {
 		on := &rec.Segments[i]
 		if on.Ref == ref || on.Type != pnr.SegmentAir || on.Board != f.To || on.WireDate != wire || !rescode.ActionCode(on.Status).Confirmed() {
@@ -500,7 +500,7 @@ func (s *Sim) missesOnward(rec *pnr.PNR, ref int, f world.Flight) bool {
 		if !ok || g.DepMin < f.DepMin {
 			continue
 		}
-		if lands+s.connectTime(f, g) > g.DepMin+s.fate.Of(g).DepDelay {
+		if lands+s.connectTime(f, g) > g.DepMin+s.fateOf(g).DepDelay {
 			return true
 		}
 	}
@@ -514,13 +514,13 @@ func (s *Sim) landsBefore(rt irops.Routing, minute int) bool {
 		return false
 	}
 	for _, c := range rt.Legs {
-		if !c.Depart.Equal(s.BookingDate) {
+		if !c.Depart.Equal(s.utcDate()) {
 			return false
 		}
 	}
 	last := rt.Legs[len(rt.Legs)-1]
 	g, ok := s.legOf(last.Carrier, last.FlightNum, last.Board)
-	return ok && g.ArrMin+s.fate.Of(g).ArrDelay < minute
+	return ok && g.ArrMin+s.fateOf(g).ArrDelay < minute
 }
 
 // heldKind is the bookings of 1 kind of agency.

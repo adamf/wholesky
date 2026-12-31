@@ -105,7 +105,7 @@ func (s *Sim) carriedOn(f world.Flight, fate dayplan.Flight) (how string, landed
 	}
 	// The airport opens when its night rule ends, or when it takes
 	// landings again after a closure or weather under the limits.
-	opens := landed + max(s.opensIn(f.To, landed), s.fate.ShutFor(f.To, landed))
+	opens := landed + max(s.opensIn(f.To, landed), s.flightPlan(f).ShutFor(f.To, landed))
 	return flownOn, landed, max(opens, landed+dayplan.FerryTurn+s.ferryBlock(fate.Divert, f.To)), km, true
 }
 
@@ -122,7 +122,7 @@ func (s *Sim) opensIn(iata string, minute int) int {
 	if err != nil || s.airports[iata].TZ == "" {
 		return 0
 	}
-	_, minutes := rule.Closed(s.fate.Day.Add(time.Duration(minute)*time.Minute).In(loc), false, true)
+	_, minutes := rule.Closed(s.utcPlan().Day.Add(time.Duration(minute)*time.Minute).In(loc), false, true)
 	return minutes
 }
 
@@ -174,7 +174,7 @@ func (s *Sim) diversionOf(f world.Flight, fate dayplan.Flight, passengers int, p
 func (w seatWorld) onBoard(f world.Flight) int {
 	booked, seats := w.booked(f)
 	if t := w.s.Tenants[f.Carrier]; t != nil {
-		if n, ok := t.Carried(f, w.s.BookingDate); ok {
+		if n, ok := t.Carried(f, w.s.dateOf(f.Carrier)); ok {
 			booked = n
 		}
 	}
@@ -186,7 +186,7 @@ func (w seatWorld) onBoard(f world.Flight) int {
 func (w seatWorld) diversions(code string, pos float64) []airline.Diversion {
 	out := []airline.Diversion{}
 	for _, f := range w.s.flying(code) {
-		fate := w.s.fate.Of(f)
+		fate := w.s.fateOf(f)
 		if fate.Divert == "" {
 			continue
 		}
@@ -204,7 +204,7 @@ func (w seatWorld) diversions(code string, pos float64) []airline.Diversion {
 // says so when it leaves its hold.
 func (s *Sim) landedElsewhere(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, reg, alt string, said bool) {
 	s.divert(ctx, t, f, day, reg, alt, said)
-	fate := s.fate.Of(f)
+	fate := s.fateOf(f)
 	if d := s.diversionOf(f, fate, seatWorld{s}.onBoard(f), float64(f.ArrMin+fate.ArrDelay)); d != nil && s.Airline != nil {
 		s.Airline.Emit(f.Carrier, "incident", flightName(f)+" "+d.Text, map[string]any{"flight": f.Carrier + f.Number, "board": f.From, "divert": alt})
 	}

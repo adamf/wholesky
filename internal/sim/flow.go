@@ -84,7 +84,7 @@ func (s *Sim) flowEvents() {
 	}
 	other := func(ev worldEvent) (f, g world.Flight, ok bool) {
 		var b struct{ Number, From, Choice string }
-		if json.Unmarshal(ev.Body, &b) != nil || s.fate == nil {
+		if json.Unmarshal(ev.Body, &b) != nil || !s.planned() {
 			return f, g, false
 		}
 		f, ok = seatWorld{s}.findFlight(strings.ToUpper(ev.Carrier), ev.Carrier+ev.Number, ev.From)
@@ -96,23 +96,23 @@ func (s *Sim) flowEvents() {
 	}
 	s.eventHandlers[evSubs] = func(ctx context.Context, ev worldEvent) {
 		if f, g, ok := other(ev); ok {
-			if was, err := s.fate.Substitute(s.Manifest, f, g, ev.Pos); err == nil {
+			if was, err := s.flightPlan(f).Substitute(s.Manifest, f, g, ev.Pos); err == nil {
 				s.afterSubs(ctx, was, ev.Pos, f.Carrier)
 			}
 		}
 	}
 	s.eventHandlers[evHeir] = func(_ context.Context, ev worldEvent) {
 		if f, g, ok := other(ev); ok {
-			s.fate.Heir(f, g, ev.Pos) //nolint:errcheck
+			s.flightPlan(f).Heir(f, g, ev.Pos) //nolint:errcheck
 		}
 	}
 	s.eventHandlers[evRoute] = func(_ context.Context, ev worldEvent) {
 		var b struct{ Choice string }
-		if json.Unmarshal(ev.Body, &b) != nil || s.fate == nil {
+		if json.Unmarshal(ev.Body, &b) != nil || !s.planned() {
 			return
 		}
 		if f, ok := (seatWorld{s}).findFlight(strings.ToUpper(ev.Carrier), ev.Carrier+ev.Number, ev.From); ok {
-			s.fate.Answer(s.Manifest, f, b.Choice, ev.Pos) //nolint:errcheck
+			s.flightPlan(f).Answer(s.Manifest, f, b.Choice, ev.Pos) //nolint:errcheck
 		}
 	}
 }
@@ -193,10 +193,10 @@ func (s *Sim) scopeOf(sc *dayplan.Scope) (scope tfm.Scope, canadian, exempt []st
 // miles-in-trail restriction has no advisory: its text is the row that
 // the command centre's page of restrictions has for one.
 func (s *Sim) advisoryOf(pr dayplan.Program, number int) (string, error) {
-	day := s.BookingDate
+	day := s.utcDate()
 	at := func(min int) tfm.Time { return tfm.TimeOf(day.Add(time.Duration(min) * time.Minute)) }
 	issuedAt := max(pr.Issued, 0)
-	centre := s.fate.CentreOf(s.Manifest, pr.Airport)
+	centre := s.utcPlan().CentreOf(s.Manifest, pr.Airport)
 	facility := pr.Airport
 	if centre != "" {
 		facility += "/" + centre
@@ -215,7 +215,7 @@ func (s *Sim) advisoryOf(pr dayplan.Program, number int) (string, error) {
 		if row.Exempt {
 			continue
 		}
-		if c := s.fate.CentreOf(s.Manifest, row.Flight.From); c != "" {
+		if c := s.utcPlan().CentreOf(s.Manifest, row.Flight.From); c != "" {
 			centres[c] = true
 		}
 		if ap, ok := s.airports[row.Flight.To]; ok && ap.ICAO != "" {
@@ -296,10 +296,10 @@ func latLon(lat, lon float64) string {
 // has not yet sent one for: to each carrier of this machine that has
 // flights in it, and on that carrier's tape.
 func (s *Sim) advise(ctx context.Context, pos int) {
-	if s.fate == nil {
+	if !s.planned() {
 		return
 	}
-	_, regs, _ := s.fate.Picture()
+	_, regs, _ := s.utcPlan().Picture()
 	fresh := false
 	s.flow.mu.Lock()
 	s.flow.init()
@@ -312,7 +312,7 @@ func (s *Sim) advise(ctx context.Context, pos int) {
 	if !fresh {
 		return
 	}
-	for _, pr := range s.fate.Programs("", pos) {
+	for _, pr := range s.utcPlan().Programs("", pos) {
 		s.flow.mu.Lock()
 		if s.flow.advised[pr.Name] != nil {
 			s.flow.mu.Unlock()
@@ -362,7 +362,7 @@ func (s *Sim) advise(ctx context.Context, pos int) {
 				continue
 			}
 			// The question outlives the request that added the event.
-			switch fate := s.fate.Of(f); {
+			switch fate := s.fateOf(f); {
 			case fate.Cancelled:
 			case fate.Program != "" && fate.Regulation == pr.Name:
 				go s.askEDCT(context.WithoutCancel(ctx), f, fate)
@@ -425,7 +425,7 @@ func (s *Sim) control(f world.Flight, fate dayplan.Flight) {
 	if fate.Program != "" && fate.CTOT > 0 && !fate.Cancelled {
 		line = edctLine(fate)
 	}
-	t.Control(f, s.BookingDate, line)
+	t.Control(f, s.dateOf(f.Carrier), line)
 }
 
 // flightNo is a flight by its carrier and number: UA601.
@@ -453,18 +453,18 @@ func (s *Sim) askEDCT(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 	if s.Airline == nil {
 		return
 	}
-	pos := s.minute()
+	pos := s.minuteOf(f.Carrier)
 	name := flightName(f)
 	s.Airline.Emit(f.Carrier, "incident", fmt.Sprintf("%s has an EDCT: %s (+%d) in the %s %s", name, hhmm(fate.CTOT), fate.ATFM, kindName(fate.Program), fate.Regulation), nil)
 	opts := []airline.Option{{Key: "accept", Label: "take the time"}}
 	byDefault := "accept"
 	detail := fmt.Sprintf("%s %s, cause %s. The flight leaves its gate %d minutes late.", kindName(fate.Program), fate.Regulation, fate.Cause, fate.ATFM)
-	best, found := s.fate.BestSub(s.Manifest, f, seatsOf, pos)
+	best, found := s.flightPlan(f).BestSub(s.Manifest, f, seatsOf, pos)
 	other := best.Up
 	if dayplan.Key(other) == dayplan.Key(f) {
 		other = best.Down
 	}
-	if offer, ok := s.fate.Offer(s.Manifest, f, pos); ok && offer.Kind == dayplan.KindAFP && offer.CanAround && offer.Now == dayplan.RouteGround {
+	if offer, ok := s.flightPlan(f).Offer(s.Manifest, f, pos); ok && offer.Kind == dayplan.KindAFP && offer.CanAround && offer.Now == dayplan.RouteGround {
 		opts = append(opts, airline.Option{Key: "around", Label: fmt.Sprintf("route out of %s: %d minutes more in the air, and no wait", offer.Program, offer.Around)})
 		detail += fmt.Sprintf(" A route around the airspace adds %d minutes of flying, and the flight then has no wait.", offer.Around)
 		if offer.Around < fate.ATFM {
@@ -503,11 +503,11 @@ func (s *Sim) askEDCT(ctx context.Context, f world.Flight, fate dayplan.Flight) 
 // rule is the answer that lands the flight sooner, and the route when
 // the 2 are equal.
 func (s *Sim) askRoute(ctx context.Context, f world.Flight) {
-	if s.Airline == nil || s.fate == nil {
+	if s.Airline == nil || !s.planned() {
 		return
 	}
-	pos := s.minute()
-	offer, ok := s.fate.Offer(s.Manifest, f, pos)
+	pos := s.minuteOf(f.Carrier)
+	offer, ok := s.flightPlan(f).Offer(s.Manifest, f, pos)
 	if !ok || offer.Kind != dayplan.KindReroute {
 		return
 	}
@@ -552,11 +552,11 @@ func kindName(kind string) string {
 // substitute exchanges the slots of 2 flights of a carrier, and says what
 // each then has.
 func (s *Sim) substitute(ctx context.Context, f, g world.Flight) (string, error) {
-	if s.fate == nil {
+	if !s.planned() {
 		return "", fmt.Errorf("this world has no plan of the day")
 	}
-	pos := s.minute()
-	was, err := s.fate.Substitute(s.Manifest, f, g, pos)
+	pos := s.minuteOf(f.Carrier)
+	was, err := s.flightPlan(f).Substitute(s.Manifest, f, g, pos)
 	if err != nil {
 		return "", err
 	}
@@ -571,7 +571,7 @@ func (s *Sim) afterSubs(ctx context.Context, was []dayplan.Change, pos int, carr
 	var parts []string
 	saved := 0
 	for _, c := range was {
-		now := s.fate.Of(c.Flight)
+		now := s.fateOf(c.Flight)
 		saved += seatsOf(c.Flight) * (c.Was.ATFM - now.ATFM)
 		s.control(c.Flight, now)
 		parts = append(parts, fmt.Sprintf("%s waits %d (was %d), %d seats", flightNo(c.Flight), now.ATFM, c.Was.ATFM, c.Flight.Seats))
@@ -587,16 +587,16 @@ func (s *Sim) afterSubs(ctx context.Context, was []dayplan.Change, pos int, carr
 // answerRoute gives the plan a carrier's answer to a route around an
 // airspace for a flight, and says what the flight then has.
 func (s *Sim) answerRoute(ctx context.Context, f world.Flight, choice string) (string, error) {
-	if s.fate == nil {
+	if !s.planned() {
 		return "", fmt.Errorf("this world has no plan of the day")
 	}
-	pos := s.minute()
-	if _, err := s.fate.Answer(s.Manifest, f, choice, pos); err != nil {
+	pos := s.minuteOf(f.Carrier)
+	if _, err := s.flightPlan(f).Answer(s.Manifest, f, choice, pos); err != nil {
 		return "", err
 	}
 	body, _ := json.Marshal(map[string]string{"Choice": choice})
 	s.publish(worldEvent{Kind: evRoute, Carrier: f.Carrier, Number: f.Number, From: f.From, Pos: pos, Body: body})
-	now := s.fate.Of(f)
+	now := s.fateOf(f)
 	s.control(f, now)
 	if choice == dayplan.RouteAround {
 		s.flow.mu.Lock()
@@ -616,7 +616,7 @@ func (w seatWorld) actFlow(ctx context.Context, code string, a airline.Action) (
 	default:
 		return "", false, nil
 	}
-	if s.fate == nil {
+	if !s.planned() {
 		return "", true, fmt.Errorf("this world has no plan of the day")
 	}
 	f, err := w.flightToday(code, a.Flight, a.Board)
@@ -637,9 +637,9 @@ func (w seatWorld) actFlow(ctx context.Context, code string, a airline.Action) (
 		return res, true, err
 	}
 	// Cancel the flight, and give its slot to the other.
-	pos := s.minute()
-	before := s.fate.Of(g)
-	if err := s.fate.Heir(f, g, pos); err != nil {
+	pos := s.minuteOf(code)
+	before := s.fateOf(g)
+	if err := s.flightPlan(f).Heir(f, g, pos); err != nil {
 		return "", true, err
 	}
 	body, _ := json.Marshal(map[string]string{"Number": g.Number, "From": g.From})
@@ -652,7 +652,7 @@ func (w seatWorld) actFlow(ctx context.Context, code string, a airline.Action) (
 	if err != nil {
 		return "", true, err
 	}
-	now := s.fate.Of(g)
+	now := s.fateOf(g)
 	s.flow.mu.Lock()
 	s.flow.init()
 	s.flow.subs[code]++
@@ -790,7 +790,7 @@ func (w seatWorld) Flow(code string) (any, bool) {
 	s := w.s
 	code = strings.ToUpper(code)
 	t, ok := s.Tenants[code]
-	if !ok || s.fate == nil {
+	if !ok || !s.planned() {
 		return nil, false
 	}
 	pos, _ := w.Clock()
@@ -804,19 +804,19 @@ func (w seatWorld) Flow(code string) (any, bool) {
 		adv[k] = *a
 	}
 	s.flow.mu.Unlock()
-	for _, pr := range s.fate.Programs(code, now) {
+	for _, pr := range s.dayPlan(code).Programs(code, now) {
 		p := flowProgram{Name: pr.Name, Kind: pr.Kind, Airport: pr.Airport, From: hhmm(pr.Start), To: hhmm(pr.End), Rates: pr.Rates, NormalRate: pr.NormalRate,
 			Scope: scopeText(pr.Scope), Miles: pr.Miles, Cause: pr.CauseText, Wx: pr.Wx, Flights: pr.Flights, DelayMin: pr.DelayMin, MaxDelayMin: pr.MaxDelay,
 			Advisory: adv[pr.Name].Number, Text: adv[pr.Name].Text, Rows: []flowFlight{}}
 		for _, row := range pr.Mine {
 			f := row.Flight
-			fate := s.fate.Of(f)
+			fate := s.fateOf(f)
 			booked, seats := w.booked(f)
 			r := flowFlight{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), WaitMin: row.Wait, RouteMin: row.Route, Seats: max(seats, f.Seats), Booked: booked,
 				Exempt: row.Exempt, Left: row.Left, Cancelled: fate.Cancelled}
 			if row.Wait > 0 {
 				r.Binding = fate.Regulation == pr.Name
-				out, _ := s.fate.TaxiTimes(f.From)
+				out, _ := s.dayPlan(code).TaxiTimes(f.From)
 				r.EDCT = hhmm(f.DepMin + row.Wait + out)
 				if pr.Kind != dayplan.KindGS && pr.Kind != dayplan.KindReroute {
 					r.CTA = hhmm(row.Slot)
@@ -831,7 +831,7 @@ func (w seatWorld) Flow(code string) (any, bool) {
 			// What the carrier can still do about the flight. The rule finds
 			// no exchange for a flight that has left or is cancelled.
 			if pr.Kind == dayplan.KindGDP || pr.Kind == dayplan.KindAFP {
-				if best, ok := s.fate.BestSub(s.Manifest, f, seatsOf, now); ok {
+				if best, ok := s.flightPlan(f).BestSub(s.Manifest, f, seatsOf, now); ok {
 					other, mine, theirs := best.Up, best.DownNow, best.UpNow
 					if dayplan.Key(other) == dayplan.Key(f) {
 						other, mine, theirs = best.Down, best.UpNow, best.DownNow
@@ -840,7 +840,7 @@ func (w seatWorld) Flow(code string) (any, bool) {
 				}
 			}
 			if (pr.Kind == dayplan.KindAFP || pr.Kind == dayplan.KindReroute) && !row.Left && !fate.Cancelled {
-				if o, ok := s.fate.Offer(s.Manifest, f, now); ok {
+				if o, ok := s.flightPlan(f).Offer(s.Manifest, f, now); ok {
 					r.Route = &flowRoute{AroundMin: o.Around, GroundMin: o.Ground, CanAround: o.CanAround, Now: o.Now}
 				}
 			}

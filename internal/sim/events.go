@@ -133,7 +133,7 @@ func (s *Sim) applyEvent(ctx context.Context, ev worldEvent) {
 	switch ev.Kind {
 	case evCancel, evReady, evReinstate:
 		f, ok := seatWorld{s}.findFlight(strings.ToUpper(ev.Carrier), ev.Carrier+ev.Number, ev.From)
-		if !ok || s.fate == nil {
+		if !ok || !s.planned() {
 			return
 		}
 		if ev.Kind == evReinstate {
@@ -141,15 +141,15 @@ func (s *Sim) applyEvent(ctx context.Context, ev worldEvent) {
 			return
 		}
 		if ev.Kind == evReady {
-			s.slotsImproved(ctx, s.fate.Ready(s.Manifest, f, ev.Pos), f.Carrier+strings.TrimLeft(f.Number, "0")+" reported ready", ev.Pos)
+			s.slotsImproved(ctx, s.flightPlan(f).Ready(s.Manifest, f, ev.Pos), f.Carrier+strings.TrimLeft(f.Number, "0")+" reported ready", ev.Pos)
 			return
 		}
-		s.fate.Update(f, func(pf *dayplan.Flight) {
+		s.flightPlan(f).Update(f, func(pf *dayplan.Flight) {
 			if !pf.Cancelled {
 				pf.Cancelled, pf.Reason, pf.Code = true, ev.Reason, ev.Code
 			}
 		})
-		s.slotsImproved(ctx, s.fate.Release(s.Manifest, f, ev.Pos), f.Carrier+strings.TrimLeft(f.Number, "0")+" was cancelled", ev.Pos)
+		s.slotsImproved(ctx, s.flightPlan(f).Release(s.Manifest, f, ev.Pos), f.Carrier+strings.TrimLeft(f.Number, "0")+" was cancelled", ev.Pos)
 	default:
 		if h := s.eventHandlers[ev.Kind]; h != nil {
 			h(ctx, ev)
@@ -164,18 +164,18 @@ func (s *Sim) applyEvent(ctx context.Context, ev worldEvent) {
 // that took an earlier slot hear of it, and the other machines of the
 // world hear of the cancellation.
 func (s *Sim) holdCancellation(ctx context.Context, f world.Flight, reason string) bool {
-	if s.fate == nil {
+	if !s.planned() {
 		return true
 	}
-	_, held := s.holdCancellationAt(ctx, f, reason, int(s.clock.Pos(time.Now())))
+	_, held := s.holdCancellationAt(ctx, f, reason, s.minuteOf(f.Carrier))
 	return held
 }
 
 // holdCancellationAt is holdCancellation at a given minute of the day,
 // with the flights that took an earlier slot.
 func (s *Sim) holdCancellationAt(ctx context.Context, f world.Flight, reason string, pos int) ([]dayplan.Change, bool) {
-	fate := s.fate.Of(f)
-	changes, held := s.fate.Announce(s.Manifest, f, pos)
+	fate := s.fateOf(f)
+	changes, held := s.flightPlan(f).Announce(s.Manifest, f, pos)
 	if !held {
 		return nil, false
 	}
@@ -190,7 +190,7 @@ func (s *Sim) holdCancellationAt(ctx context.Context, f world.Flight, reason str
 // the tape of the carrier that flies it. Only the machine that runs the
 // carrier says so, so a world on several machines says it once.
 func (s *Sim) slotsImproved(ctx context.Context, changes []dayplan.Change, why string, pos int) {
-	if len(changes) == 0 || s.fate == nil {
+	if len(changes) == 0 || !s.planned() {
 		return
 	}
 	for _, c := range changes {
@@ -198,7 +198,7 @@ func (s *Sim) slotsImproved(ctx context.Context, changes []dayplan.Change, why s
 		if _, ours := s.Tenants[f.Carrier]; !ours {
 			continue
 		}
-		now := s.fate.Of(f)
+		now := s.fateOf(f)
 		s.SlotsImproved.Add(1)
 		// A flight in a program of the command centre of the United States
 		// has its new time filed, with no slot message.
@@ -211,9 +211,9 @@ func (s *Sim) slotsImproved(ctx context.Context, changes []dayplan.Change, why s
 		if s.ANSP != nil && !us && f.DepMin-slotBefore <= pos {
 			var err error
 			if now.CTOT > 0 {
-				err = s.ANSP.Revise(ctx, s.carriers[f.Carrier], f, s.BookingDate, now)
+				err = s.ANSP.Revise(ctx, s.carriers[f.Carrier], f, s.dateOf(f.Carrier), now)
 			} else {
-				err = s.ANSP.Lift(ctx, s.carriers[f.Carrier], f, s.BookingDate)
+				err = s.ANSP.Lift(ctx, s.carriers[f.Carrier], f, s.dateOf(f.Carrier))
 			}
 			if err != nil {
 				s.log.Debug("slot revision not sent", "flight", f.Carrier+f.Number, "err", err)

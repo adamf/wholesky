@@ -60,7 +60,7 @@ const (
 // the order of the schedule's list, with the count of each state.
 func (s *Sim) spareSignals(code string) (list []spareSignal, free, heavy int) {
 	list = []spareSignal{}
-	for _, st := range dayplan.Standings(s.Manifest.Spares, int(s.today())) {
+	for _, st := range dayplan.Standings(s.Manifest.Spares, int(s.dayOf(code))) {
 		if st.Carrier != code {
 			continue
 		}
@@ -83,7 +83,7 @@ func (s *Sim) spareSignals(code string) (list []spareSignal, free, heavy int) {
 // carrier and type, at the airport that the flight leaves, not in a heavy
 // check and with no flight today. It is "" when there is none.
 func (s *Sim) spareAt(f world.Flight) string {
-	for _, st := range dayplan.Standings(s.Manifest.Spares, int(s.today())) {
+	for _, st := range dayplan.Standings(s.Manifest.Spares, int(s.dayOf(f.Carrier))) {
 		if st.Carrier != f.Carrier || st.Equipment != f.Equipment || st.At != f.From || st.Heavy {
 			continue
 		}

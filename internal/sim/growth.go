@@ -90,7 +90,7 @@ func (s *Sim) closeDay() {
 	}
 	w := seatWorld{s}
 	pos := float64(dayEnd)
-	day := int(s.econ.day.Load())
+	day := int(s.utcDay())
 	// The day's scores are of each carrier against all of them, so every
 	// scorecard is in hand before any is ranked.
 	var rows []airline.CarrierInfo
@@ -116,7 +116,7 @@ func (s *Sim) closeDay() {
 			d.Holder, d.Kind = seat.Holder, seat.Kind
 		}
 		for _, f := range s.flying(code) {
-			if st := w.flightStatus(f, s.fate.Of(f), pos); st != "departed" && st != "landed" {
+			if st := w.flightStatus(f, s.fateOf(f), pos); st != "departed" && st != "landed" {
 				continue
 			}
 			booked, seats := w.booked(f)
@@ -157,7 +157,7 @@ func (s *Sim) answerEntrants() {
 	if s.econ == nil || !s.runsDesks() {
 		return
 	}
-	day := int(s.econ.day.Load())
+	day := int(s.utcDay())
 	type entry struct {
 		rival string
 		o     growth.Order
@@ -290,7 +290,7 @@ func (w seatWorld) Finance(carrier string) (any, bool) {
 		if len(days) > 30 {
 			days = days[len(days)-30:]
 		}
-		v = financeView{Day: int(s.econ.day.Load()), Opening: b.Opening, Cash: b.Cash, All: b.Trend(0), Week: b.Trend(7),
+		v = financeView{Day: int(s.dayOf(carrier)), Opening: b.Opening, Cash: b.Cash, All: b.Trend(0), Week: b.Trend(7),
 			Days: append([]growth.Day{}, days...), Orders: append([]growth.Order{}, b.Orders...),
 			Note: "Money is in cents. A day is closed into the book when it ends. Opening cash is 18% of a year's revenue at the filed schedule. A world on one machine starts again at the end of the day an order comes due and flies it. A world on several machines flies it from its next start. The bridge is in cents for a seat-mile."}
 	})
@@ -558,7 +558,7 @@ func (s *Sim) orderOn(carrier, from, to, typ string, daily int, answers, days st
 		return "", fmt.Errorf("the night rules leave room for %d round trips a day %s-%s on %d aircraft, and the order is for %d: %s Order %d or fewer",
 			fits, p.From, p.To, proj.Aircraft, daily, strings.TrimSpace(nightRuleText(p.From)+" "+nightRuleText(p.To)), fits)
 	}
-	day := int(s.econ.day.Load())
+	day := int(s.dayOf(carrier))
 	o := growth.Order{From: p.From, To: p.To, Type: p.Aircraft.IATA, Age: 8, Daily: daily, Aircraft: proj.Aircraft,
 		Placed: day, Due: day + s.leadFor(p.Carrier, p.From, p.To), Paid: proj.Start, Answers: answers, Days: days}
 	var cash int64

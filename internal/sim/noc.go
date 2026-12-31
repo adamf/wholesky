@@ -191,8 +191,8 @@ func newNOCDesk(opts Options) *nocDesk {
 // record, because a record's delays would not move for any weather.
 func (s *Sim) nocModel(code string) (*noc.Model, error) {
 	m := s.Manifest
-	md := &noc.Model{World: m, Carrier: code, Day: s.BookingDate, Calendar: s.calendarDay(), Own: delayFor, Base: map[string]string{}, Now: max(s.minute(), 0),
-		DeIceHold: s.fate.DeIceHold(code)}
+	md := &noc.Model{World: m, Carrier: code, Day: s.dateOf(code), Calendar: s.calendarDay(), Own: delayFor, Base: map[string]string{}, Now: max(s.minuteOf(code), 0),
+		DeIceHold: s.dayPlan(code).DeIceHold(code)}
 	if s.Workforce != nil && s.Workforce.Roster(code) != nil {
 		md.Roster = s.Workforce
 	}
@@ -218,7 +218,7 @@ func (s *Sim) nocModel(code string) (*noc.Model, error) {
 		revenue[dayplan.Key(f)] = s.legRevenue(f)
 		// The plays work out again the cancellations that the plan makes:
 		// for crew, and for an aircraft that is at another airport.
-		if fate := s.fate.Of(f); fate.Cancelled && !fate.ForCrew() && !fate.NoAircraft() && !strings.HasPrefix(fate.Reason, "cancelled as recorded") {
+		if fate := s.fateOf(f); fate.Cancelled && !fate.ForCrew() && !fate.NoAircraft() && !strings.HasPrefix(fate.Reason, "cancelled as recorded") {
 			md.Base[dayplan.Key(f)] = fate.Reason
 		}
 	}
@@ -278,7 +278,7 @@ func (s *Sim) arrivalsUnder(code string, c dayplan.Cell) int {
 // and what has begun or passed as fixed. The plan's cells are the truth;
 // the desk sees them as a forecaster would.
 func (s *Sim) forecast(code string, pos float64, md *noc.Model) noc.Scenario {
-	cells, _, _ := s.fate.Picture()
+	cells, _, _ := s.dayPlan(code).Picture()
 	sc := noc.Scenario{Name: "forecast"}
 	md.Fixed, md.FixedStops = nil, nil
 	for _, c := range cells {
@@ -370,10 +370,10 @@ func (s *Sim) project(ctx context.Context, code string, md *noc.Model, sc noc.Sc
 // decides, once. A system added at short notice is decided on the next
 // tick.
 func (s *Sim) nocTick(ctx context.Context, cur int) {
-	if s.Airline == nil || s.fate == nil {
+	if s.Airline == nil || !s.planned() {
 		return
 	}
-	cells, _, _ := s.fate.Picture()
+	cells, _, _ := s.utcPlan().Picture()
 	for _, c := range cells {
 		if c.Start <= cur || c.Start-nocLead > cur {
 			continue
@@ -467,12 +467,12 @@ func (s *Sim) applyPolicy(ctx context.Context, code string, md *noc.Model, sc no
 		if !ok || t == nil {
 			continue
 		}
-		fate := s.fate.Of(f)
+		fate := s.fateOf(f)
 		if fate.Cancelled || pos >= float64(f.DepMin+fate.DepDelay) {
 			continue
 		}
-		s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, reason, "B" })
-		s.announceCancellation(ctx, t, f, s.BookingDate, reason)
+		s.flightPlan(f).Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, reason, "B" })
+		s.announceCancellation(ctx, t, f, s.dateOf(code), reason)
 		s.replan(f)
 		cancelled++
 	}
@@ -499,7 +499,7 @@ func (s *Sim) applyPolicy(ctx context.Context, code string, md *noc.Model, sc no
 func (s *Sim) restaffPending(code string, pos float64) {
 	seen := map[string]bool{}
 	for _, f := range s.flying(code) {
-		fate := s.fate.Of(f)
+		fate := s.fateOf(f)
 		if !fate.Cancelled || !strings.HasPrefix(fate.Reason, "crew") || pos >= float64(f.DepMin-cancelledBefore) || seen[f.Tail] {
 			continue
 		}
@@ -531,7 +531,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 	if ev.Duration <= 0 {
 		ev.Duration = 180
 	}
-	if ev.Duration > 24*60 {
+	if ev.Duration > dayMinutes {
 		return "", fmt.Errorf("an event lasts a day at most")
 	}
 	var changed []world.Flight
@@ -550,13 +550,13 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 			if ev.RadiusKM <= 0 {
 				c.Airports = []string{ev.Airport}
 			}
-			changed = s.fate.Inject(s.Manifest, []dayplan.Cell{c}, nil, int(pos))
+			changed = s.utcPlan().Inject(s.Manifest, []dayplan.Cell{c}, nil, int(pos))
 		} else {
 			stop := dayplan.GroundStop{Airport: ev.Airport, Start: ev.Start, End: ev.Start + ev.Duration, Departures: ev.Kind == "closure", Wx: strings.ToLower(strings.TrimSpace(ev.Wx))}
 			if sc := ev.scope(); sc.DistanceNM > 0 || len(sc.Centres)+len(sc.Airports)+len(sc.Exempt) > 0 {
 				stop.Scope = &sc
 			}
-			changed = s.fate.Inject(s.Manifest, nil, []dayplan.GroundStop{stop}, int(pos))
+			changed = s.utcPlan().Inject(s.Manifest, nil, []dayplan.GroundStop{stop}, int(pos))
 		}
 	case dayplan.KindGDP, dayplan.KindAFP, dayplan.KindReroute, dayplan.KindMIT:
 		fl, err := s.flowOf(ev)
@@ -564,7 +564,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 			return "", err
 		}
 		before := s.regulationNames()
-		changed = s.fate.Flows(s.Manifest, []dayplan.Flow{fl}, int(pos))
+		changed = s.utcPlan().Flows(s.Manifest, []dayplan.Flow{fl}, int(pos))
 		after := s.regulationNames()
 		if len(after) > len(before) {
 			// The name that the plan gave the initiative.
@@ -595,12 +595,12 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		s.Workforce.SickCalls(ev.Carrier, ev.Rate, fmt.Sprint("inject", len(s.noc.events)), day.Add(time.Duration(pos)*time.Minute))
 		seen := map[string]bool{}
 		for _, f := range s.flying(ev.Carrier) {
-			fate := s.fate.Of(f)
+			fate := s.fateOf(f)
 			if seen[f.Tail] || pos >= float64(f.DepMin+fate.DepDelay) {
 				continue
 			}
 			seen[f.Tail] = true
-			changed = append(changed, s.fate.Replan(s.Manifest, f.Carrier, f.Tail, int(pos))...)
+			changed = append(changed, s.dayPlan(f.Carrier).Replan(s.Manifest, f.Carrier, f.Tail, int(pos))...)
 		}
 	case "aog":
 		code := ev.Carrier
@@ -612,12 +612,12 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		if err != nil {
 			return "", err
 		}
-		s.fate.Update(f, func(pf *dayplan.Flight) {
+		s.flightPlan(f).Update(f, func(pf *dayplan.Flight) {
 			pf.Own += 150
 			pf.DepDelay = max(pf.DepDelay, pf.Own)
 			pf.ArrDelay = max(pf.ArrDelay, pf.Own)
 		})
-		changed = append([]world.Flight{f}, s.fate.Replan(s.Manifest, f.Carrier, f.Tail, int(pos))...)
+		changed = append([]world.Flight{f}, s.dayPlan(f.Carrier).Replan(s.Manifest, f.Carrier, f.Tail, int(pos))...)
 	case "fuel":
 		// A shock to the price of fuel: Factor is the size of the step (0.4
 		// is about half as much again), Duration its half-life in days.
@@ -631,7 +631,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		if half <= 0 || half == 180 {
 			half = 120
 		}
-		day := int(s.econ.day.Load())
+		day := int(s.utcDay())
 		before := s.econ.fuel.Reference(day)
 		s.econ.fuel.AddShock(fuel.Shock{Day: day, Step: ev.Factor, HalfLife: half, Name: ev.Source})
 		s.econ.mu.Lock()
@@ -671,7 +671,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 			continue
 		}
 		n++
-		fate := s.fate.Of(f)
+		fate := s.fateOf(f)
 		n := byCarrier[f.Carrier]
 		if fate.Cancelled {
 			n[1]++
@@ -705,7 +705,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 // regulationNames is the names of the day's regulations and initiatives,
 // in the order in which they were issued.
 func (s *Sim) regulationNames() []string {
-	_, regs, _ := s.fate.Picture()
+	_, regs, _ := s.utcPlan().Picture()
 	var out []string
 	for _, r := range regs {
 		out = append(out, r.Name)
@@ -808,7 +808,7 @@ func (s *Sim) liveWeather(ctx context.Context) {
 			seen := s.noc.tafSeen[key]
 			s.noc.tafSeen[key] = true
 			s.noc.mu.Unlock()
-			if seen || float64(start) <= pos || start >= 24*60 {
+			if seen || float64(start) <= pos || start >= dayMinutes {
 				continue
 			}
 			ev := nocEvent{Kind: "weather", Airport: e.Airport, Start: start, Duration: int(e.Duration.Quantile(0.5)), Factor: e.Factor.Quantile(0.5), Source: "taf " + e.Name}
@@ -1144,7 +1144,7 @@ func regulationRows(regs []dayplan.Regulation, mine map[string][2]int) []regSign
 func (w seatWorld) NOC(code string) (any, bool) {
 	s := w.s
 	c, ok := s.carriers[code]
-	if !ok || s.fate == nil {
+	if !ok || !s.planned() {
 		return nil, false
 	}
 	if _, runs := s.Tenants[code]; !runs {
@@ -1152,7 +1152,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	}
 	pos, _ := w.Clock()
 	v := nocView{Carrier: code, Hub: c.Hub, Pos: pos, Clock: hhmm(int(pos)), Manual: s.Airline != nil && s.Airline.Manual(code, "noc"), DeIcePolicy: s.deicePolicy(code)}
-	cells, regs, _ := s.fate.Picture()
+	cells, regs, _ := s.dayPlan(code).Picture()
 	for _, cell := range cells {
 		n := s.arrivalsUnder(code, cell)
 		if n == 0 {
@@ -1168,7 +1168,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		sig := weatherSignal{Name: cell.Name, Airports: cell.Airports, Start: hhmm(cell.Start), End: hhmm(cell.End), Factor: cell.Factor, State: state, Arrivals: n, Kind: cell.Kind,
 			Drawn: cell.Drawn, Air: cell.Air}
 		for _, ap := range cell.Airports {
-			if on, _ := s.fate.DeIcing(ap, cell.Start); on {
+			if on, _ := s.dayPlan(code).DeIcing(ap, cell.Start); on {
 				sig.DeIcing = append(sig.DeIcing, ap)
 			}
 		}
@@ -1178,7 +1178,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	waits := map[string]*airportSignal{}
 	gates, pads := map[string]*gateSignal{}, map[string]*deiceSignal{}
 	for _, f := range s.flying(code) {
-		fate := s.fate.Of(f)
+		fate := s.fateOf(f)
 		v.Day.Flights++
 		status := w.flightStatus(f, fate, pos)
 		switch status {
@@ -1222,8 +1222,8 @@ func (w seatWorld) NOC(code string) (any, bool) {
 			a := waits[f.From]
 			if a == nil {
 				a = &airportSignal{Airport: f.From}
-				a.Rate, a.Now = s.fate.RunwayRate(f.From, int(pos))
-				a.TaxiOut, a.TaxiIn = s.fate.TaxiTimes(f.From)
+				a.Rate, a.Now = s.dayPlan(code).RunwayRate(f.From, int(pos))
+				a.TaxiOut, a.TaxiIn = s.dayPlan(code).TaxiTimes(f.From)
 				waits[f.From] = a
 			}
 			a.Flights++
@@ -1238,7 +1238,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 			a := gates[f.To]
 			if a == nil {
 				a = &gateSignal{Airport: f.To}
-				a.Narrow, a.Wide = s.fate.GatesBySize(code, f.To)
+				a.Narrow, a.Wide = s.dayPlan(code).GatesBySize(code, f.To)
 				a.Gates = a.Narrow + a.Wide
 				gates[f.To] = a
 			}
@@ -1262,7 +1262,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 			a := pads[f.From]
 			if a == nil {
 				a = &deiceSignal{Airport: f.From}
-				a.InForce, a.Rate = s.fate.DeIcing(f.From, int(pos))
+				a.InForce, a.Rate = s.dayPlan(code).DeIcing(f.From, int(pos))
 				pads[f.From] = a
 			}
 			a.Flights++
@@ -1328,8 +1328,8 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	v.DeIcing = v.DeIcing[:min(8, len(v.DeIcing))]
 	v.Day.Waited, v.Day.WaitMin, v.Day.Connected = s.waitsToday(code)
 	_, v.OutOfPlace, v.Day.NoAircraft, v.Checks = s.tailSignals(code, int(pos))
-	v.Stations = s.fate.Stations(s.Manifest, code)
-	if v.Morning = s.fate.Strays(s.Manifest, code); v.Morning == nil {
+	v.Stations = s.dayPlan(code).Stations(s.Manifest, code)
+	if v.Morning = s.dayPlan(code).Strays(s.Manifest, code); v.Morning == nil {
 		v.Morning = []dayplan.Stray{}
 	}
 	if v.OutOfPlace == nil {
@@ -1337,7 +1337,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	}
 	v.Diversions = w.diversions(code, pos)
 	v.Dispatch = w.dispatchSignalOf(code)
-	if v.Ferries = s.fate.Ferries(code); v.Ferries == nil {
+	if v.Ferries = s.dayPlan(code).Ferries(code); v.Ferries == nil {
 		v.Ferries = []dayplan.Ferry{}
 	}
 	if s.Workforce != nil {
@@ -1465,12 +1465,12 @@ var _ airline.Operations = seatWorld{}
 func (s *Sim) newDay() {
 	s.desk.reset()
 	if s.econ != nil {
-		s.econ.day.Add(1)
+		s.turnUTCDay()
 		s.saveState()
 		s.tapeFuelFares()
 	}
 	s.turn.Lock()
-	if s.fate != nil {
+	if s.planned() {
 		// The plan is worked out again with or without a crew model. A
 		// world with none kept yesterday's plan, so a flight that a
 		// closed airport or a seat had cancelled stayed cancelled on
@@ -1480,7 +1480,7 @@ func (s *Sim) newDay() {
 		}
 		s.planNewDay()
 		if s.Workforce != nil {
-			_, _, sum := s.fate.Picture()
+			_, _, sum := s.utcPlan().Picture()
 			s.log.Info("new day staffed", "duties", sum.Duties, "reserves", sum.Reserves, "crew cancellations", sum.TimedOut)
 		}
 	}

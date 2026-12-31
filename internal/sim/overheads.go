@@ -393,7 +393,7 @@ func (s *Sim) setOverheads() {
 		if p.flights == 0 || p.seatMiles <= 0 {
 			continue
 		}
-		b := basisOf(equipment.ModelOf(code), s.regionOf(code), p, e.day.Load())
+		b := basisOf(equipment.ModelOf(code), s.regionOf(code), p, e.utcDay())
 		e.mu.Lock()
 		if e.overhead == nil {
 			e.overhead = map[string]float64{}

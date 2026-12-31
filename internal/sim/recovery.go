@@ -28,8 +28,8 @@ import (
 // reg is the registration that a flight's aircraft reports under: the
 // schedule's, or another aircraft's after a swap.
 func (s *Sim) reg(f world.Flight) string {
-	if s.fate != nil {
-		if a := s.fate.Aircraft(f); a != "" {
+	if s.planned() {
+		if a := s.flightPlan(f).Aircraft(f); a != "" {
 			return a
 		}
 	}
@@ -42,7 +42,7 @@ func flightName(f world.Flight) string {
 
 // tailNow is one aircraft of a carrier at the present.
 func (s *Sim) tailNow(code, tail string, pos int) (dayplan.Tail, bool) {
-	for _, t := range s.fate.Fleet(s.Manifest, code, pos) {
+	for _, t := range s.dayPlan(code).Fleet(s.Manifest, code, pos) {
 		if t.Tail == tail {
 			return t, true
 		}
@@ -83,7 +83,7 @@ func (s *Sim) ferryBlock(from, to string) int {
 func (s *Sim) tell(changed []world.Flight) string {
 	var later, back, lost []string
 	for _, g := range changed {
-		fate := s.fate.Of(g)
+		fate := s.fateOf(g)
 		text := ""
 		switch {
 		case fate.Cancelled:
@@ -121,8 +121,8 @@ func (s *Sim) heard(f world.Flight) bool {
 
 // swapTails is the swap lever.
 func (s *Sim) swapTails(code, one, two string) (string, error) {
-	pos := s.minute()
-	changed, err := s.fate.Swap(s.Manifest, code, one, two, pos)
+	pos := s.minuteOf(code)
+	changed, err := s.dayPlan(code).Swap(s.Manifest, code, one, two, pos)
 	if err != nil {
 		return "", err
 	}
@@ -132,7 +132,7 @@ func (s *Sim) swapTails(code, one, two string) (string, error) {
 // ferryTail is the ferry lever: an aircraft flies empty to an airport. f,
 // when it is a flight, is the leg that the aircraft is positioned for.
 func (s *Sim) ferryTail(code, tail, to string, f *world.Flight, inMinutes int) (string, error) {
-	pos := s.minute()
+	pos := s.minuteOf(code)
 	tl, ok := s.tailNow(code, tail, pos)
 	if !ok {
 		return "", fmt.Errorf("%s has no aircraft %s today", code, tail)
@@ -150,7 +150,7 @@ func (s *Sim) ferryTail(code, tail, to string, f *world.Flight, inMinutes int) (
 	if f != nil {
 		fe.Before = dayplan.Key(*f)
 	}
-	got, changed := s.fate.AddFerry(s.Manifest, fe, pos)
+	got, changed := s.dayPlan(fe.Carrier).AddFerry(s.Manifest, fe, pos)
 	crew := "the crew that is with it"
 	if got.Reserve {
 		crew = "a reserve crew"
@@ -163,7 +163,7 @@ func (s *Sim) ferryTail(code, tail, to string, f *world.Flight, inMinutes int) (
 		for _, r := range list[:min(3, len(list))] {
 			on := r.on
 			fe.Base, fe.Ride = r.base, &on
-			if got, changed = s.fate.AddFerry(s.Manifest, fe, pos); got.Failed == "" {
+			if got, changed = s.dayPlan(fe.Carrier).AddFerry(s.Manifest, fe, pos); got.Failed == "" {
 				crew = fmt.Sprintf("reserve pilots from %s, who ride %s", r.base, flightName(r.on))
 				break
 			}
@@ -228,7 +228,7 @@ func (s *Sim) rides(code, flown, station, only string, pos int) []ride {
 		if !isBase[g.From] || g.To != station {
 			continue
 		}
-		fate := s.fate.Of(g)
+		fate := s.fateOf(g)
 		// The reserve reports an hour before the flight that it rides.
 		if fate.Cancelled || g.DepMin+fate.DepDelay < pos+int(dayplan.ReportLead/time.Minute) {
 			continue
@@ -247,8 +247,8 @@ func (s *Sim) rides(code, flown, station, only string, pos int) []ride {
 // positionCrew is the position lever: a reserve crew from a crew base
 // rides a flight to the station of a leg that has no crew.
 func (s *Sim) positionCrew(f world.Flight, base string) (string, error) {
-	pos := s.minute()
-	fate := s.fate.Of(f)
+	pos := s.minuteOf(f.Carrier)
+	fate := s.fateOf(f)
 	if !fate.ForCrew() {
 		return "", fmt.Errorf("%s is not cancelled for crew", flightName(f))
 	}
@@ -261,9 +261,9 @@ func (s *Sim) positionCrew(f world.Flight, base string) (string, error) {
 	}
 	why := ""
 	for _, r := range list[:min(3, len(list))] {
-		got, changed := s.fate.Position(s.Manifest, f, r.base, r.on, pos)
+		got, changed := s.flightPlan(f).Position(s.Manifest, f, r.base, r.on, pos)
 		if got.Used {
-			now := s.fate.Of(f)
+			now := s.fateOf(f)
 			// The flight itself is said once, and then the legs after it.
 			var after []world.Flight
 			for _, g := range changed {
@@ -290,7 +290,7 @@ func (w seatWorld) actRecovery(code string, a airline.Action) (result string, do
 	if a.Kind != "swap" && a.Kind != "ferry" && a.Kind != "position" {
 		return "", false, nil
 	}
-	if s.fate == nil {
+	if !s.planned() {
 		return "", true, fmt.Errorf("the day has no plan")
 	}
 	// A lever names an aircraft by its tail, or by a flight that it is to
@@ -303,7 +303,7 @@ func (w seatWorld) actRecovery(code string, a airline.Action) (result string, do
 		if err != nil {
 			return "", nil, err
 		}
-		return s.fate.Aircraft(f), &f, nil
+		return s.flightPlan(f).Aircraft(f), &f, nil
 	}
 	switch a.Kind {
 	case "swap":
@@ -319,7 +319,7 @@ func (w seatWorld) actRecovery(code string, a airline.Action) (result string, do
 			if err != nil {
 				return "", true, err
 			}
-			two = s.fate.Aircraft(g)
+			two = s.flightPlan(g).Aircraft(g)
 		}
 		if two == "" {
 			return "", true, fmt.Errorf("a swap needs the other aircraft: with, a tail or a flight")
@@ -361,9 +361,9 @@ type spare struct {
 // spares are the aircraft that a swap could give a leg, the ones with no
 // more legs today first, then the one whose next leg leaves last.
 func (s *Sim) spares(f world.Flight, pos int) []spare {
-	mine := s.fate.Aircraft(f)
+	mine := s.flightPlan(f).Aircraft(f)
 	var typ string
-	fleet := s.fate.Fleet(s.Manifest, f.Carrier, pos)
+	fleet := s.dayPlan(f.Carrier).Fleet(s.Manifest, f.Carrier, pos)
 	for _, t := range fleet {
 		if t.Tail == mine {
 			typ = t.Type
@@ -409,11 +409,11 @@ func (s *Sim) spares(f world.Flight, pos int) []spare {
 // cancelled, which is what the plan has. While the question is open the
 // cancellations are not announced.
 func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
-	if s.Airline == nil || s.fate == nil {
+	if s.Airline == nil || !s.planned() {
 		return
 	}
 	key := dayplan.Key(f)
-	if s.fate.Of(f).ForLimit() {
+	if s.fateOf(f).ForLimit() {
 		// The aircraft is at the station, and a limit of a defect stops the
 		// leg: the maintenance desk decides (defects.go).
 		s.askLimit(ctx, f)
@@ -422,12 +422,12 @@ func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
 	if _, asked := s.askedAircraft.LoadOrStore(key, true); asked {
 		return
 	}
-	fate := s.fate.Of(f)
+	fate := s.fateOf(f)
 	if !fate.NoAircraft() || s.heard(f) {
 		return
 	}
-	pos := s.minute()
-	tail := s.fate.Aircraft(f)
+	pos := s.minuteOf(f.Carrier)
+	tail := s.flightPlan(f).Aircraft(f)
 	tl, _ := s.tailNow(f.Carrier, tail, pos)
 	held := []string{key}
 	var names []string
@@ -497,7 +497,7 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 	if s.isClosed(f.From, f.To) {
 		return fmt.Sprintf("the desk leaves %s: its airport is closed", flightName(f))
 	}
-	pos := s.minute()
+	pos := s.minuteOf(f.Carrier)
 	var tails []string
 	for _, sp := range s.spares(f, pos) {
 		if len(tails) < 4 {
@@ -518,7 +518,7 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 			return n
 		}
 	}
-	rec, changed := s.fate.Recover(s.Manifest, f, pos, dayplan.RecoverOptions{
+	rec, changed := s.flightPlan(f).Recover(s.Manifest, f, pos, dayplan.RecoverOptions{
 		Passengers: booked,
 		Spares:     tails,
 		Block: func(from, to string) int {
@@ -637,16 +637,16 @@ func (s *Sim) passOfTheHour(ctx context.Context) {
 // checks then: a seat that answered 1 question is not asked about each
 // aircraft that is due.
 func (s *Sim) sendHome(ctx context.Context, code string) {
-	if s.fate == nil || s.Airline == nil || s.External(code) {
+	if !s.planned() || s.Airline == nil || s.External(code) {
 		return
 	}
-	strays := s.fate.Strays(s.Manifest, code)
+	strays := s.dayPlan(code).Strays(s.Manifest, code)
 	if len(strays) == 0 {
 		return
 	}
-	pos := s.minute()
+	pos := s.minuteOf(code)
 	fleet := map[string]dayplan.Tail{}
-	for _, tl := range s.fate.Fleet(s.Manifest, code, pos) {
+	for _, tl := range s.dayPlan(code).Fleet(s.Manifest, code, pos) {
 		fleet[tl.Tail] = tl
 	}
 	for _, st := range strays {
@@ -717,10 +717,10 @@ func (s *Sim) askTomorrow(ctx context.Context, code string, st dayplan.Stray) {
 // asked 150 minutes before the leg does not have. A seat that holds
 // operations is asked leg by leg, as in the day.
 func (s *Sim) recoverOvernight() {
-	if s.fate == nil || s.Airline == nil {
+	if !s.planned() || s.Airline == nil {
 		return
 	}
-	starts := s.fate.Starts()
+	starts := s.utcPlan().Starts()
 	if len(starts) == 0 {
 		return
 	}
@@ -729,7 +729,7 @@ func (s *Sim) recoverOvernight() {
 		if s.External(code) || s.Airline.Manual(code, "ops") {
 			continue
 		}
-		for _, tl := range s.fate.Fleet(s.Manifest, code, s.minute()) {
+		for _, tl := range s.dayPlan(code).Fleet(s.Manifest, code, s.minuteOf(code)) {
 			if _, out := starts[code+"/"+tl.Tail]; out && len(tl.Stranded) > 0 {
 				first = append(first, tl.Stranded[0])
 			}
@@ -742,7 +742,7 @@ func (s *Sim) recoverOvernight() {
 		return dayplan.Key(first[i]) < dayplan.Key(first[j])
 	})
 	for _, f := range first {
-		if s.fate.Of(f).NoAircraft() {
+		if s.fateOf(f).NoAircraft() {
 			s.Airline.Emit(f.Carrier, "action", s.deskRecovers(f), nil)
 		}
 	}
@@ -752,10 +752,10 @@ func (s *Sim) recoverOvernight() {
 func (s *Sim) askStranded(ctx context.Context, changed []world.Flight) {
 	first := map[string]world.Flight{}
 	for _, g := range changed {
-		if !s.fate.Of(g).NoAircraft() {
+		if !s.fateOf(g).NoAircraft() {
 			continue
 		}
-		a := g.Carrier + "/" + s.fate.Aircraft(g)
+		a := g.Carrier + "/" + s.flightPlan(g).Aircraft(g)
 		if cur, ok := first[a]; !ok || g.DepMin < cur.DepMin {
 			first[a] = g
 		}
@@ -777,7 +777,7 @@ func (s *Sim) askStranded(ctx context.Context, changed []world.Flight) {
 // then announces each such flight. A question that a seat still has open
 // is left to its answer.
 func (s *Sim) lastCall(ctx context.Context, day time.Time) {
-	if s.fate == nil {
+	if !s.planned() {
 		return
 	}
 	for wait := time.Now().Add(3 * time.Second); s.desksBusy.Load() > 0 && time.Now().Before(wait); {
@@ -789,7 +789,7 @@ func (s *Sim) lastCall(ctx context.Context, day time.Time) {
 		}
 		for _, f := range s.flying(code) {
 			key := dayplan.Key(f)
-			fate := s.fate.Of(f)
+			fate := s.fateOf(f)
 			if !fate.Cancelled || fate.Left {
 				continue
 			}
@@ -834,7 +834,7 @@ func (s *Sim) ferryCost(code, tail, from, to string, block int) int64 {
 // cur: a movement message when one leaves, and one when it lands. A ferry
 // carries nobody: it has no name list, no check-in and no load.
 func (s *Sim) flyFerries(ctx context.Context, t *host.Tenant, code string, day time.Time, prev, cur int) {
-	for _, fe := range s.fate.Ferries(code) {
+	for _, fe := range s.dayPlan(code).Ferries(code) {
 		if fe.Failed != "" || fe.Out <= 0 {
 			continue
 		}
@@ -946,7 +946,7 @@ func (s *Sim) tailSignals(code string, pos int) (all, out []tailSignal, stranded
 		}
 		return names
 	}
-	fleet := s.fate.Fleet(s.Manifest, code, pos)
+	fleet := s.dayPlan(code).Fleet(s.Manifest, code, pos)
 	checks, due := s.checkSignals(code, fleet)
 	if due == nil {
 		due = []checkSignal{}
@@ -971,16 +971,16 @@ func (s *Sim) tailSignals(code string, pos int) (all, out []tailSignal, stranded
 // carrier is, what it is still to fly, and the legs that it cannot reach.
 func (w seatWorld) Aircraft(code string) (any, bool) {
 	s := w.s
-	if _, ok := s.Tenants[code]; !ok || s.fate == nil {
+	if _, ok := s.Tenants[code]; !ok || !s.planned() {
 		return nil, false
 	}
-	pos := s.minute()
-	v := aircraftView{Carrier: code, Clock: hhmm(pos), Ferries: s.fate.Ferries(code), CheckDays: dayplan.CheckDays, CheckHours: dayplan.CheckHours, HeavyDays: world.HeavyDays}
+	pos := s.minuteOf(code)
+	v := aircraftView{Carrier: code, Clock: hhmm(pos), Ferries: s.dayPlan(code).Ferries(code), CheckDays: dayplan.CheckDays, CheckHours: dayplan.CheckHours, HeavyDays: world.HeavyDays}
 	v.Spares, v.SparesFree, v.HeavyChecks = s.spareSignals(code)
 	v.Fleet, v.OutOfPlace, v.Stranded, v.Checks = s.tailSignals(code, pos)
-	v.Stations = s.fate.Stations(s.Manifest, code)
+	v.Stations = s.dayPlan(code).Stations(s.Manifest, code)
 	v.Defects = s.defectsOf(code, pos)
-	if v.Morning = s.fate.Strays(s.Manifest, code); v.Morning == nil {
+	if v.Morning = s.dayPlan(code).Strays(s.Manifest, code); v.Morning == nil {
 		v.Morning = []dayplan.Stray{}
 	}
 	if v.Ferries == nil {

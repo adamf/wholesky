@@ -194,7 +194,7 @@ type RunSeat struct {
 // progress. The registry calls it before the release is answered.
 func (s *Sim) seatReleased(seat airline.Seat) {
 	now := time.Now()
-	pos := s.clock.Pos(now)
+	pos := s.utcPos(now)
 	s.runs.mu.Lock()
 	defer s.runs.mu.Unlock()
 	run := s.runs.now
@@ -202,7 +202,7 @@ func (s *Sim) seatReleased(seat airline.Seat) {
 		return
 	}
 	run.Released = append(run.Released, RunSeat{Carrier: seat.Carrier, Holder: seat.Holder, Kind: seat.Kind, Model: seat.Model,
-		Since: seat.Since, Until: now, Day: int(s.today()-run.StartDay) + 1, At: fmt.Sprintf("%02d:%02d", int(pos)/60%24, int(pos)%60),
+		Since: seat.Since, Until: now, Day: int(s.utcDay()-run.StartDay) + 1, At: fmt.Sprintf("%02d:%02d", int(pos)/60%24, int(pos)%60),
 		Answered: seat.Answered, Defaulted: seat.Defaulted, Passed: seat.Passed})
 }
 
@@ -317,7 +317,7 @@ func (s *Sim) StartRun(ctx context.Context, setup RunSetup) (*PlayRun, error) {
 	s.runs.mu.Lock()
 	s.runs.seq++
 	run := &PlayRun{ID: fmt.Sprintf("r%s-%02d", now.UTC().Format("20060102t150405"), s.runs.seq%100), RunSetup: setup, Started: now,
-		StartDay: s.today(), StartPos: s.clock.Pos(now), Day: 1, BeforeWarp: s.clock.Warp()}
+		StartDay: s.utcDay(), StartPos: s.utcPos(now), Day: 1, BeforeWarp: s.clock.Warp()}
 	if h, held := s.Held(); held {
 		run.BeforeWarp = h.Resume
 	}
@@ -360,7 +360,7 @@ func (s *Sim) StopRun(why string) (*PlayRun, error) {
 		s.runs.mu.Unlock()
 		return nil, errNoRun
 	}
-	run.Over, run.Ended, run.EndDay, run.Why, run.Standings = true, time.Now(), s.today(), why, standings
+	run.Over, run.Ended, run.EndDay, run.Why, run.Standings = true, time.Now(), s.utcDay(), why, standings
 	s.runs.now = nil
 	s.runs.past = append([]*PlayRun{run}, s.runs.past...)
 	if len(s.runs.past) > maxPastRuns {
@@ -387,7 +387,7 @@ func (s *Sim) runTurned() {
 		s.runs.mu.Unlock()
 		return
 	}
-	run.Day = int(s.today()-run.StartDay) + 1
+	run.Day = int(s.utcDay()-run.StartDay) + 1
 	done := run.Days > 0 && run.Day > run.Days
 	s.runs.mu.Unlock()
 	if done {
@@ -415,7 +415,7 @@ func (s *Sim) fireRunEvents(ctx context.Context) {
 		}
 	}
 	s.runs.mu.Unlock()
-	pos := s.clock.Pos(time.Now())
+	pos := s.utcPos(time.Now())
 	for _, i := range due {
 		e := run.Events[i]
 		at, _ := e.minute()
@@ -445,7 +445,7 @@ func (s *Sim) standings(run *PlayRun) []RunStanding {
 		return nil
 	}
 	rows := s.lobby.OwnCarriers()
-	end := s.today()
+	end := s.utcDay()
 	if run.Over {
 		end = run.EndDay
 	}
@@ -586,7 +586,7 @@ func (s *Sim) runsRoutes(mux *http.ServeMux) {
 		// With no run the standings are the world's own day, by score.
 		var world []RunStanding
 		if now == nil {
-			world = s.standings(&PlayRun{RunSetup: RunSetup{Scoring: ByScore}, StartDay: s.today() + 1})
+			world = s.standings(&PlayRun{RunSetup: RunSetup{Scoring: ByScore}, StartDay: s.utcDay() + 1})
 		}
 		type brief struct {
 			ID      string    `json:"id"`
@@ -613,7 +613,7 @@ func (s *Sim) runsRoutes(mux *http.ServeMux) {
 			}
 			past = append(past, b)
 		}
-		writeJSONTo(w, map[string]any{"run": now, "world": world, "past": past, "day": s.today(), "pos": s.clock.Pos(time.Now()), "warp": s.clock.Warp(),
+		writeJSONTo(w, map[string]any{"run": now, "world": world, "past": past, "day": s.utcDay(), "pos": s.utcPos(time.Now()), "warp": s.clock.Warp(),
 			"scorings": []string{ByScore, ByProfit, ByMargin, AgainstAutopilot}, "max_warp": 600})
 	})
 	mux.HandleFunc("GET /run/{id}", func(w http.ResponseWriter, r *http.Request) {

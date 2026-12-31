@@ -40,7 +40,7 @@ const (
 // deicePolicy is a carrier's policy for its de-icing, in the words of the
 // lever.
 func (s *Sim) deicePolicy(code string) string {
-	if s.fate.DeIceHold(code) {
+	if s.dayPlan(code).DeIceHold(code) {
 		return deiceHold
 	}
 	return deiceAgain
@@ -52,7 +52,7 @@ func (w seatWorld) actAirports(code string, a airline.Action) (result string, do
 		return "", false, nil
 	}
 	s := w.s
-	if s.fate == nil {
+	if !s.planned() {
 		return "", true, fmt.Errorf("the day has no plan")
 	}
 	var hold bool
@@ -63,8 +63,8 @@ func (w seatWorld) actAirports(code string, a airline.Action) (result string, do
 	default:
 		return "", true, fmt.Errorf("no such policy %q: hold or again", a.Policy)
 	}
-	s.fate.SetDeIceHold(code, hold)
-	changed := s.fate.Surface(s.Manifest, s.minute())
+	s.dayPlan(code).SetDeIceHold(code, hold)
+	changed := s.dayPlan(code).Surface(s.Manifest, s.minuteOf(code))
 	mine := 0
 	for _, f := range changed {
 		if f.Carrier == code {
@@ -83,7 +83,7 @@ func (w seatWorld) actAirports(code string, a airline.Action) (result string, do
 // waits for a gate. The world's loop calls it in each of its turns. cur is
 // the minute of the day.
 func (s *Sim) workAirports(ctx context.Context, cur int) {
-	s.fate.Surface(s.Manifest, cur)
+	s.utcPlan().Surface(s.Manifest, cur)
 	s.nightDesk(ctx)
 	s.gateDesk(ctx, cur)
 }
@@ -100,8 +100,8 @@ const gateAskAhead = 60
 // gateAskAhead minutes or less from the minute at which it asks for a
 // gate.
 func (s *Sim) gateDesk(ctx context.Context, cur int) {
-	for _, f := range s.fate.GateWaiters() {
-		if at := s.fate.GateAt(f); at <= cur || at-cur > gateAskAhead {
+	for _, f := range s.utcPlan().GateWaiters() {
+		if at := s.flightPlan(f).GateAt(f); at <= cur || at-cur > gateAskAhead {
 			continue
 		}
 		if s.Tenants[f.Carrier] == nil || s.External(f.Carrier) {
@@ -139,10 +139,10 @@ const gateTow = "tow"
 // the one that leaves its gate the latest as the plan stands. It is nil
 // when no aircraft is at such a gate.
 func (s *Sim) towFor(f world.Flight) *dayplan.Holder {
-	at := s.fate.GateAt(f)
+	at := s.flightPlan(f).GateAt(f)
 	need := dayplan.GateSizeOf(f.Equipment, f.Seats)
 	var best *dayplan.Holder
-	for _, h := range s.fate.GateHolders(s.Manifest, f.Carrier, f.To, at) {
+	for _, h := range s.dayPlan(f.Carrier).GateHolders(s.Manifest, f.Carrier, f.To, at) {
 		if need == dayplan.GateWide && h.Size != dayplan.GateWide {
 			continue
 		}
@@ -158,7 +158,7 @@ func (s *Sim) towFor(f world.Flight) *dayplan.Holder {
 // off a gate for an arrival: dayplan.TowMin minutes from the present, and
 // no sooner than the arrival asks for the gate.
 func (s *Sim) towAt(f world.Flight) int {
-	return max(s.minute()+dayplan.TowMin, s.fate.GateAt(f))
+	return max(s.minuteOf(f.Carrier)+dayplan.TowMin, s.flightPlan(f).GateAt(f))
 }
 
 // askGate tells a carrier of an arrival that waits for a gate, and asks
@@ -171,7 +171,7 @@ func (s *Sim) askGate(ctx context.Context, f world.Flight) {
 	if s.Airline == nil {
 		return
 	}
-	fate := s.fate.Of(f)
+	fate := s.fateOf(f)
 	text := gateText(f, fate)
 	if text == "" {
 		return
@@ -181,20 +181,20 @@ func (s *Sim) askGate(ctx context.Context, f world.Flight) {
 		// The seat has chosen.
 		return
 	}
-	narrow, wide := s.fate.GatesBySize(f.Carrier, f.To)
+	narrow, wide := s.dayPlan(f.Carrier).GatesBySize(f.Carrier, f.To)
 	size := "a narrow-body gate or a wide-body gate"
 	if dayplan.GateSizeOf(f.Equipment, f.Seats) == dayplan.GateWide {
 		size = "a wide-body gate"
 	}
 	detail := fmt.Sprintf("%s needs %s at %s, where you have %d narrow-body gates and %d wide-body gates, and none that it can take is free when it comes at %s. Wait: it waits on the taxiway for the first gate that an aircraft leaves, and the desk sends it to a remote stand when it has waited %d minutes. Remote: it goes to a remote stand at once when no gate is free, and a bus takes its passengers, its bags and its crew to the terminal in %d minutes. The minutes of those 2 choices are in its arrival delay: its passengers have that much less time for a connection, and the next leg of its aircraft can leave that much later.",
-		flightName(f), size, f.To, narrow, wide, hhmm(s.fate.GateAt(f)), dayplan.MaxGateWait, dayplan.RemoteStandMin)
+		flightName(f), size, f.To, narrow, wide, hhmm(s.flightPlan(f).GateAt(f)), dayplan.MaxGateWait, dayplan.RemoteStandMin)
 	opts := []airline.Option{
 		{Key: dayplan.GateWaits, Label: "wait for a gate"},
 		{Key: dayplan.GateRemote, Label: fmt.Sprintf("go to a remote stand at once (%d minutes of bus)", dayplan.RemoteStandMin)},
 	}
 	tow := s.towFor(f)
 	if tow != nil {
-		aircraft, leg := s.fate.Aircraft(tow.Next), flightName(tow.Next)
+		aircraft, leg := s.flightPlan(tow.Next).Aircraft(tow.Next), flightName(tow.Next)
 		label := fmt.Sprintf("have a tug take %s off its gate: the gate is free at %s, and %s leaves from a remote stand %d minutes later, at %s", aircraft, hhmm(s.towAt(f)), leg, dayplan.RemoteStandMin, hhmm(tow.Leaves+dayplan.RemoteStandMin))
 		if tow.NoLeg {
 			label = fmt.Sprintf("have a tug take %s off its gate: the gate is free at %s, and %s, its next leg, does not fly", aircraft, hhmm(s.towAt(f)), leg)
@@ -202,22 +202,22 @@ func (s *Sim) askGate(ctx context.Context, f world.Flight) {
 		opts = append(opts, airline.Option{Key: gateTow, Label: label})
 		detail += fmt.Sprintf(" Tow: a tug takes %s to a remote stand. Of the aircraft at a gate that the arrival can take, it leaves its gate the latest, at %s. The tug has it off %d minutes after the order, and no sooner than the arrival asks for the gate. Its next leg then leaves from the stand, %d minutes later than it would.", aircraft, hhmm(tow.Leaves), dayplan.TowMin, dayplan.RemoteStandMin)
 	}
-	ask, done := s.untilMinute(ctx, s.fate.GateAt(f))
+	ask, done := s.untilMinute(ctx, f.Carrier, s.flightPlan(f).GateAt(f))
 	defer done()
 	choice := s.Airline.Ask(ask, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
 		Title:  fmt.Sprintf("%s %s", flightName(f), text),
 		Detail: detail, Options: opts, Default: dayplan.GateWaits})
 	if choice == gateTow && tow != nil {
 		at := s.towAt(f)
-		if _, err := s.fate.Tow(s.Manifest, tow.Next, at, s.minute()); err != nil {
-			s.Airline.Emit(f.Carrier, "action", fmt.Sprintf("no tug takes %s off its gate for %s: %v", s.fate.Aircraft(tow.Next), flightName(f), err), nil)
+		if _, err := s.flightPlan(tow.Next).Tow(s.Manifest, tow.Next, at, s.minuteOf(f.Carrier)); err != nil {
+			s.Airline.Emit(f.Carrier, "action", fmt.Sprintf("no tug takes %s off its gate for %s: %v", s.flightPlan(tow.Next).Aircraft(tow.Next), flightName(f), err), nil)
 			return
 		}
-		now := gateText(f, s.fate.Of(f))
+		now := gateText(f, s.fateOf(f))
 		if now == "" {
 			now = "has a gate at " + f.To + " with no wait"
 		}
-		s.Airline.Emit(f.Carrier, "action", fmt.Sprintf("a tug has %s off its gate at %s at %s, as the seat chose: %s %s", s.fate.Aircraft(tow.Next), f.To, hhmm(at), flightName(f), now), nil)
+		s.Airline.Emit(f.Carrier, "action", fmt.Sprintf("a tug has %s off its gate at %s at %s, as the seat chose: %s %s", s.flightPlan(tow.Next).Aircraft(tow.Next), f.To, hhmm(at), flightName(f), now), nil)
 		return
 	}
 	if choice != dayplan.GateRemote {
@@ -225,9 +225,9 @@ func (s *Sim) askGate(ctx context.Context, f world.Flight) {
 	}
 	// The plan has the choice. A flight that has asked for a gate keeps its
 	// wait, and one that finds a gate free takes it.
-	s.fate.Update(f, func(pf *dayplan.Flight) { pf.GateChoice = choice })
-	s.fate.Surface(s.Manifest, s.minute())
-	now := gateText(f, s.fate.Of(f))
+	s.flightPlan(f).Update(f, func(pf *dayplan.Flight) { pf.GateChoice = choice })
+	s.flightPlan(f).Surface(s.Manifest, s.minuteOf(f.Carrier))
+	now := gateText(f, s.fateOf(f))
 	if now == "" {
 		now = "has a gate at " + f.To + " with no wait"
 	}

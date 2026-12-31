@@ -290,7 +290,7 @@ func (w seatWorld) bridgeIn(code, region string, sc airline.Scorecard, pos float
 	var fares int64
 	var ownSeats float64
 	for _, f := range s.flying(code) {
-		switch w.flightStatus(f, s.fate.Of(f), pos) {
+		switch w.flightStatus(f, s.fateOf(f), pos) {
 		case "cancelled":
 			fares += s.legRevenue(f)
 		case "departed", "landed":

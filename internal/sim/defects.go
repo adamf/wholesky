@@ -139,13 +139,13 @@ func (s *Sim) defectSignalOf(tail string, d dayplan.Defect, day int) defectSigna
 // defectsOf is a carrier's defects at a minute of the day.
 func (s *Sim) defectsOf(code string, pos int) defectView {
 	v := defectView{Open: []defectSignal{}, Closed: []defectSignal{}, List: dayplan.EquipmentList()}
-	if s.fate == nil {
+	if !s.planned() {
 		return v
 	}
-	v.Day, v.Policy = s.fate.DayN(), s.fate.MxPolicyOf(code)
+	v.Day, v.Policy = s.dayPlan(code).DayN(), s.dayPlan(code).MxPolicyOf(code)
 	v.PolicyWords = policyWords(v.Policy)
 	var byKey map[string]world.Flight
-	for _, ad := range s.fate.Defects(s.Manifest, code, pos) {
+	for _, ad := range s.dayPlan(code).Defects(s.Manifest, code, pos) {
 		tonight := map[string]bool{}
 		for _, id := range ad.Tonight {
 			tonight[id] = true
@@ -195,11 +195,11 @@ func (s *Sim) defectsOf(code string, pos int) defectView {
 // position of the clock, in cents: own for the aircraft that the carrier
 // flies, and flown for those that another carrier flies for it.
 func (s *Sim) defectCost(code string, pos float64) (own, flown int64) {
-	if s.fate == nil {
+	if !s.planned() {
 		return 0, 0
 	}
 	var regional map[string]bool
-	for _, ad := range s.fate.Defects(s.Manifest, code, int(pos)) {
+	for _, ad := range s.dayPlan(code).Defects(s.Manifest, code, int(pos)) {
 		if len(ad.Closed) == 0 {
 			continue
 		}
@@ -231,17 +231,17 @@ func (w seatWorld) actDefects(code string, a airline.Action) (result string, don
 	if a.Kind != "defects" && a.Kind != "fix" {
 		return "", false, nil
 	}
-	if s.fate == nil {
+	if !s.planned() {
 		return "", true, fmt.Errorf("the day has no plan")
 	}
-	pos := s.minute()
+	pos := s.minuteOf(code)
 	if a.Kind == "defects" {
 		set := dayplan.MxPolicy{Fix: strings.ToLower(strings.TrimSpace(a.Policy)), Order: strings.ToLower(strings.TrimSpace(a.Choice))}
 		if set.Fix == "" && set.Order == "" {
 			return "", true, fmt.Errorf("a policy or an order is needed: policy %s, %s or %s; choice %s, %s or %s",
 				dayplan.FixLimits, dayplan.FixAll, dayplan.FixNone, dayplan.OrderDue, dayplan.OrderLimits, dayplan.OrderShort)
 		}
-		pol, changed, err := s.fate.SetMxPolicy(s.Manifest, code, set, pos)
+		pol, changed, err := s.dayPlan(code).SetMxPolicy(s.Manifest, code, set, pos)
 		if err != nil {
 			return "", true, err
 		}
@@ -263,7 +263,7 @@ func (w seatWorld) actDefects(code string, a airline.Action) (result string, don
 	// A seat chooses for a defect that is found: the plan has the defects
 	// of the day from its first minute.
 	known := false
-	for _, ad := range s.fate.Defects(s.Manifest, code, pos) {
+	for _, ad := range s.dayPlan(code).Defects(s.Manifest, code, pos) {
 		for _, d := range ad.Open {
 			known = known || (ad.Tail == tail && (d.ID == id || d.Item.Number == id))
 		}
@@ -271,7 +271,7 @@ func (w seatWorld) actDefects(code string, a airline.Action) (result string, don
 	if !known {
 		return "", true, fmt.Errorf("%s has no open defect %s", tail, id)
 	}
-	d, changed, err := s.fate.FixDefect(s.Manifest, code, tail, id, fix, pos)
+	d, changed, err := s.dayPlan(code).FixDefect(s.Manifest, code, tail, id, fix, pos)
 	if err != nil {
 		return "", true, err
 	}
@@ -298,10 +298,10 @@ func (s *Sim) fixWords(tail string, d dayplan.Defect, fix bool, changed []world.
 // defer it. The default is what the carrier's policy does.
 func (s *Sim) defectTick(ctx context.Context, prev, cur int) {
 	// The plan is not asked when nobody holds a seat: no tape has a reader.
-	if s.fate == nil || s.Airline == nil || len(s.Airline.Seats()) == 0 {
+	if !s.planned() || s.Airline == nil || len(s.Airline.Seats()) == 0 {
 		return
 	}
-	for _, fd := range s.fate.Found(prev, cur) {
+	for _, fd := range s.utcPlan().Found(prev, cur) {
 		code := fd.Carrier
 		if _, held := s.Airline.Seat(code); !held || s.External(code) {
 			continue
@@ -342,7 +342,7 @@ func (s *Sim) listLimit(number string) string {
 // defect that was found at a station that can fix it.
 func (s *Sim) askDefect(ctx context.Context, fd dayplan.FoundDefect) {
 	code, tail := fd.Carrier, fd.Aircraft
-	pos := s.minute()
+	pos := s.minuteOf(code)
 	tl, _ := s.tailNow(code, tail, pos)
 	next, wait := "it has no more legs today", 0
 	// Its next leg: one that it is to fly, or one that the plan has with
@@ -351,7 +351,7 @@ func (s *Sim) askDefect(ctx context.Context, fd dayplan.FoundDefect) {
 	sort.SliceStable(legs, func(i, j int) bool { return legs[i].DepMin < legs[j].DepMin })
 	if len(legs) > 0 {
 		g := legs[0]
-		leaves := g.DepMin + s.fate.Of(g).DepDelay
+		leaves := g.DepMin + s.fateOf(g).DepDelay
 		wait = max(max(pos, fd.Minute)+fd.Work-leaves, 0)
 		next = fmt.Sprintf("its next leg %s is to leave at %s, and waits about %d minutes for the work", flightName(g), hhmm(leaves), wait)
 	}
@@ -374,7 +374,7 @@ func (s *Sim) askDefect(ctx context.Context, fd dayplan.FoundDefect) {
 	if choice == byDefault {
 		return
 	}
-	d, changed, err := s.fate.FixDefect(s.Manifest, code, tail, fd.ID, choice == "fix", s.minute())
+	d, changed, err := s.dayPlan(code).FixDefect(s.Manifest, code, tail, fd.ID, choice == "fix", s.minuteOf(code))
 	if err != nil {
 		s.Airline.Emit(code, "action", "not done: "+err.Error(), nil)
 		return
@@ -402,15 +402,15 @@ func (s *Sim) askLimit(ctx context.Context, f world.Flight) {
 	if _, asked := s.askedAircraft.LoadOrStore(key, true); asked {
 		return
 	}
-	fate := s.fate.Of(f)
+	fate := s.fateOf(f)
 	if !fate.ForLimit() || s.heard(f) {
 		return
 	}
 	s.deciding.Store(key, true)
 	defer s.deciding.Delete(key)
 	defer s.sendHome(ctx, f.Carrier)
-	tail, d, _ := s.fate.LimitOf(f)
-	pos := s.minute()
+	tail, d, _ := s.flightPlan(f).LimitOf(f)
+	pos := s.minuteOf(f.Carrier)
 	leaves := f.DepMin + fate.DepDelay
 	opts := []airline.Option{{Key: limitDesk, Label: "let the desk decide"}}
 	detail := fmt.Sprintf("%s has the defect %s %s open, and flies with this limit: %s. %s. Desk: the desk swaps %s with an aircraft of its type that is at %s, when the swap leaves no more passengers on cancelled flights. With no swap it has the flight wait, or has the defect fixed at the gate, when the flight then leaves %d minutes late or less. It cancels the flight when none of these helps, and sends the aircraft empty to the nearest maintenance station that has the part when it then has no leg to fly today.",
@@ -418,16 +418,16 @@ func (s *Sim) askLimit(ctx context.Context, f world.Flight) {
 	// wait is the delay with which the flight lands when the weather has
 	// ended.
 	wait := 0
-	if until, ok := s.fate.LimitEnds(f); ok {
+	if until, ok := s.flightPlan(f).LimitEnds(f); ok {
 		wait = max(until-f.ArrMin+1, 1)
 		opts = append(opts, airline.Option{Key: limitWaits, Label: fmt.Sprintf("hold the flight until the weather at %s ends: it leaves %d minutes late", f.To, wait), Cost: int64(max(wait-15, 0)) * costPerDelayMin})
 		detail += fmt.Sprintf(" Wait: the weather at %s ends at %s. The flight leaves %d minutes late and lands after it.", f.To, hhmm(until), wait)
 	}
 	// The work begins now, or when the defect is found.
 	fixWait := -1
-	if d.ID != "" && s.fate.CanFixNow(s.Manifest, f.Carrier, tail, d, pos) {
+	if d.ID != "" && s.dayPlan(f.Carrier).CanFixNow(s.Manifest, f.Carrier, tail, d, pos) {
 		begins := pos
-		if d.Day == s.fate.DayN() {
+		if d.Day == s.flightPlan(f).DayN() {
 			begins = max(begins, d.Minute)
 		}
 		fixWait = max(begins+d.Work-leaves, 0)
@@ -444,7 +444,7 @@ func (s *Sim) askLimit(ctx context.Context, f world.Flight) {
 	switch choice {
 	case limitDesk:
 		res = s.deskRecovers(f)
-		if now := s.fate.Of(f); now.ForLimit() {
+		if now := s.fateOf(f); now.ForLimit() {
 			switch {
 			case wait > 0 && wait <= limitWait && (fixWait < 0 || wait <= fixWait):
 				res = s.holdForLimit(ctx, f, wait)
@@ -472,12 +472,12 @@ func (s *Sim) askLimit(ctx context.Context, f world.Flight) {
 // open, and the limit stops the same leg on each day until the repair
 // interval ends. An aircraft that has a leg to fly flies it.
 func (s *Sim) ferryForLimit(code, tail string, d dayplan.Defect) {
-	pos := s.minute()
+	pos := s.minuteOf(code)
 	tl, ok := s.tailNow(code, tail, pos)
 	if !ok || len(tl.Next) > 0 {
 		return
 	}
-	s.fate.FixDefect(s.Manifest, code, tail, d.ID, true, pos)
+	s.dayPlan(code).FixDefect(s.Manifest, code, tail, d.ID, true, pos)
 	s.ferryToStation(code, tail, tl.At, s.stationWithPart(code, tl.At, d), "the work on its defect")
 }
 
@@ -486,8 +486,8 @@ func (s *Sim) ferryForLimit(code, tail string, d dayplan.Defect) {
 // when the aircraft is at such a station, or no such station is open.
 func (s *Sim) stationWithPart(code, at string, d dayplan.Defect) string {
 	best, block := "", 0
-	for _, st := range s.fate.Stations(s.Manifest, code) {
-		if !s.fate.HasPart(code, st, d) {
+	for _, st := range s.dayPlan(code).Stations(s.Manifest, code) {
+		if !s.dayPlan(code).HasPart(code, st, d) {
 			continue
 		}
 		if st == at {
@@ -508,17 +508,17 @@ func (s *Sim) stationWithPart(code, at string, d dayplan.Defect) string {
 // that many minutes late. The delay is the carrier's own, and
 // distribution hears it as each delay that the carrier announces.
 func (s *Sim) holdForLimit(ctx context.Context, f world.Flight, minutes int) string {
-	s.fate.Update(f, func(pf *dayplan.Flight) {
+	s.flightPlan(f).Update(f, func(pf *dayplan.Flight) {
 		// The flight makes up none of this wait in the air.
 		pf.Own = max(pf.Own, minutes+pf.Recover)
 	})
 	s.replan(f)
-	now := s.fate.Of(f)
+	now := s.fateOf(f)
 	if now.Cancelled {
 		return fmt.Sprintf("not done: %s does not fly with a wait of %d minutes: %s", flightName(f), minutes, now.Reason)
 	}
 	if t := s.Tenants[f.Carrier]; t != nil && now.DepDelay >= announceFrom {
-		if err := t.Retime(ctx, f, s.BookingDate, now.DepDelay, now.ArrDelay); err != nil {
+		if err := t.Retime(ctx, f, s.dateOf(f.Carrier), now.DepDelay, now.ArrDelay); err != nil {
 			s.log.Debug("the hold for a limit was not announced", "flight", f.Carrier+f.Number, "err", err)
 		}
 	}
@@ -527,7 +527,7 @@ func (s *Sim) holdForLimit(ctx context.Context, f world.Flight, minutes int) str
 
 // fixForLimit has the defect that stops a leg fixed at the gate.
 func (s *Sim) fixForLimit(f world.Flight, tail string, d dayplan.Defect) string {
-	fixed, changed, err := s.fate.FixDefect(s.Manifest, f.Carrier, tail, d.ID, true, s.minute())
+	fixed, changed, err := s.dayPlan(f.Carrier).FixDefect(s.Manifest, f.Carrier, tail, d.ID, true, s.minuteOf(f.Carrier))
 	if err != nil {
 		return "not done: " + err.Error()
 	}

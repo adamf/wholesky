@@ -447,11 +447,11 @@ func (c *Core) register(w http.ResponseWriter, r *http.Request) {
 		PublicSwitch: c.Sim.publicSwitch,
 		MATIPAddrs:   map[string]string{},
 		Warp:         c.Sim.clock.Warp(),
-		Pos:          c.Sim.clock.Pos(time.Now()),
+		Pos:          c.Sim.utcPos(time.Now()),
 		Closed:       closed,
 	}
 	if c.Sim.econ != nil {
-		wl.Day = c.Sim.econ.day.Load()
+		wl.Day = c.Sim.utcDay()
 	}
 	wl.Fares = c.Sim.faresNow()
 	if len(c.Sim.Switches) > 1 {
@@ -820,15 +820,15 @@ func federate(ctx context.Context, s *Sim, coreURL string, reg registration,
 		// differences are the beat's own latency and re-anchoring on them
 		// would make the day jitter.
 		now := time.Now()
-		drift := math.Abs(s.clock.Pos(now) - wl.Pos)
+		drift := math.Abs(s.utcPos(now) - wl.Pos)
 		if drift > 12*60 {
-			drift = 24*60 - drift // across midnight
+			drift = dayMinutes - drift // across midnight
 		}
 		if s.clock.Warp() != wl.Warp || drift > 1 {
 			s.clock.Sync(now, wl.Pos, wl.Warp)
 		}
-		if s.econ != nil && wl.Day > s.econ.day.Load() {
-			s.econ.day.Store(wl.Day)
+		if s.econ != nil && wl.Day > s.utcDay() {
+			s.setUTCDay(wl.Day)
 		}
 		s.loadFares(wl.Fares)
 		nowClosed := map[string]bool{}
@@ -1172,7 +1172,7 @@ func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 			Coupons:               couponsFor(opts),
 			SwitchAddr:            switchAddr,
 			LinkToken:             linkToken(linkSecretOf(opts), c.Designator),
-			DayPos:                func() float64 { return s.clock.Pos(time.Now()) },
+			DayPos:                func() float64 { return s.posOf(c.Designator, time.Now()) },
 			Tariff:                s.tariff,
 			Miles:                 s.tariff.Miles,
 			ChannelCost:           s.channelCost,
@@ -1185,7 +1185,7 @@ func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 			Brands:                s.ladderFor,
 			Loyalty:               s.loyal.Load(),
 			Capacity:              capacity,
-			BookingDate:           s.BookingDate,
+			BookingDate:           s.dateOf(c.Designator),
 			MaxMessages:           tenantMaxMsgs,
 			MaxRecords:            tenantMaxRecs,
 			AVSInterval:           opts.AVSInterval,
@@ -1209,7 +1209,7 @@ func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 			s.Stop()
 			return nil, fmt.Errorf("start carrier %s: %w", c.Designator, err)
 		}
-		t.SetDay(s.BookingDate)
+		t.SetDay(s.dateOf(c.Designator))
 		s.wireReaccommodation(t)
 		s.Tenants[c.Designator] = t
 		s.Fleet.Add(ctx, c.Designator, c.Name, fleet.KindCarrier,

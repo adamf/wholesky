@@ -52,7 +52,7 @@ import (
 // calendarDay is the date of the day that the world flies, and the zero
 // time for a world whose calendar does not count.
 func (s *Sim) calendarDay() time.Time {
-	return s.fate.CalendarDay()
+	return s.utcPlan().CalendarDay()
 }
 
 // weekdayOn is the day of the week of a date of the wire. The world
@@ -65,7 +65,7 @@ func (s *Sim) weekdayOn(date time.Time) (time.Weekday, bool) {
 	if day.IsZero() {
 		return 0, false
 	}
-	days := int(math.Round(date.Sub(s.BookingDate).Hours() / 24))
+	days := int(math.Round(date.Sub(s.utcDate()).Hours() / 24))
 	return day.AddDate(0, 0, days).Weekday(), true
 }
 
@@ -77,12 +77,12 @@ func (s *Sim) fliesOn(f world.Flight, date time.Time) bool {
 }
 
 // tomorrow is the date of the wire after the date that the world flies.
-func (s *Sim) tomorrow() time.Time { return s.BookingDate.AddDate(0, 0, 1) }
+func (s *Sim) tomorrow() time.Time { return s.utcDate().AddDate(0, 0, 1) }
 
 // flying is the carrier's flights of today: those that the schedule has
 // on today's day of the week.
 func (s *Sim) flying(code string) []world.Flight {
-	return s.flyingOn(code, s.BookingDate)
+	return s.flyingOn(code, s.dateOf(code))
 }
 
 // flyingOn is the carrier's flights of a date of the wire.
@@ -187,12 +187,12 @@ func (s *Sim) planDate() time.Time {
 // world's day number.
 func (s *Sim) planNewDay() {
 	if s.calendar && s.econ != nil {
-		s.fate.RebuildOn(s.Manifest, delayFor, s.planDate())
+		s.utcPlan().RebuildOn(s.Manifest, delayFor, s.planDate())
 		return
 	}
 	// With no day number the plan moves its own date on by 1 day, when
 	// it has one.
-	s.fate.Rebuild(s.Manifest, delayFor)
+	s.utcPlan().Rebuild(s.Manifest, delayFor)
 }
 
 // syncCalendar gives the plan the date of the world's day, when the
@@ -200,8 +200,8 @@ func (s *Sim) planNewDay() {
 // region of a world on several machines does not take the date from the
 // core: it has the calendar of its own start.
 func (s *Sim) syncCalendar() {
-	if !s.calendar || s.fate == nil {
+	if !s.calendar || !s.planned() {
 		return
 	}
-	s.fate.SetCalendar(s.Manifest, delayFor, s.planDate())
+	s.utcPlan().SetCalendar(s.Manifest, delayFor, s.planDate())
 }

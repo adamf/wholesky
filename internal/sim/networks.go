@@ -313,7 +313,7 @@ func (a *ANSP) Cancellation(ctx context.Context, c world.Carrier, f world.Flight
 }
 
 func hhmmOf(min int) string {
-	min = ((min % 1440) + 1440) % 1440
+	min = ((min % dayMinutes) + dayMinutes) % dayMinutes
 	return fmt.Sprintf("%02d%02d", min/60, min%60)
 }
 
@@ -332,7 +332,7 @@ func (s *Sim) startNetworks(ctx context.Context, shard int, switchAddr string, l
 	gov.GW.APIS = s.Border.receive
 	gov.GW.PNRGOV = s.Border.receivePush
 	ansp := &ANSP{operators: s.operators, taxi: func(iata string) int {
-		out, _ := s.fate.TaxiTimes(iata)
+		out, _ := s.utcPlan().TaxiTimes(iata)
 		return out
 	}}
 	node, err := s.startNetNode(ctx, atcPeer(shard), "AT", atcAddress(shard), "XXXXZQZX", switchAddr,

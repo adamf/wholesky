@@ -238,7 +238,7 @@ func (w seatWorld) cabinScope(code string, a airline.Action) (scope, words strin
 func (w seatWorld) actRevenue(code string, a airline.Action) (result string, done bool, err error) {
 	s := w.s
 	t := s.Tenants[code]
-	day := s.BookingDate
+	day := s.dateOf(code)
 	switch a.Kind {
 	case "upgrades":
 		offer := s.upgradesOf(code)
@@ -455,7 +455,7 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 	if err != nil {
 		return "", true, err
 	}
-	if pos, _ := w.Clock(); pos >= float64(f.DepMin+s.fate.Of(f).DepDelay) {
+	if pos, _ := w.Clock(); pos >= float64(f.DepMin+s.fateOf(f).DepDelay) {
 		return "", true, fmt.Errorf("%s has departed", a.Flight)
 	}
 	name := f.Carrier + strings.TrimLeft(f.Number, "0")
@@ -967,7 +967,7 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 				}
 			}
 		}
-		fate := s.fate.Of(f)
+		fate := s.fateOf(f)
 		status := w.flightStatus(f, fate, pos)
 		hay := strings.ToLower(f.Carrier + f.Number + " " + f.Carrier + strings.TrimLeft(f.Number, "0") + " " + f.From + " " + f.To + " " + key + " " + status)
 		match := true
@@ -993,7 +993,7 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 		if n := len(plan.Selling(f.Number, f.From, f.To).Words()); n > 0 {
 			row.Strategy = strings.TrimPrefix(row.Strategy+fmt.Sprintf("; %d rules", n), "; ")
 		}
-		if cabins, ok := t.Revenue(f, s.BookingDate); ok {
+		if cabins, ok := t.Revenue(f, s.dateOf(carrier)); ok {
 			row.Limit = 0
 			for _, c := range cabins {
 				row.Limit += c.Limit
@@ -1104,14 +1104,14 @@ func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
 	}
 	// A flight that is off today has no cabins in the carrier's
 	// inventory, and so no view here.
-	cabins, ok := t.Revenue(f, s.BookingDate)
+	cabins, ok := t.Revenue(f, s.dateOf(carrier))
 	if !ok {
 		return nil, false
 	}
 	pos, _ := w.Clock()
 	plan := s.planOf(code)
 	st := plan.For(f.Number, f.From, f.To)
-	out := RevDeparture{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), Status: w.flightStatus(f, s.fate.Of(f), pos), Clock: hhmm(int(pos)),
+	out := RevDeparture{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), Status: w.flightStatus(f, s.fateOf(f), pos), Clock: hhmm(int(pos)),
 		Strategy: st, Words: st.String(), Sources: []string{}, Revenue: s.legRevenue(f)}
 	if !plan.All.Empty() {
 		out.Sources = append(out.Sources, "every flight: "+plan.All.String())
@@ -1598,7 +1598,7 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 	}
 	started := time.Now()
 	run := func(plan *rm.Plan) (trialArm, error) {
-		return s.sellArm(ctx, code, sub, plan, scopes, s.rm, s.today(), learn, days)
+		return s.sellArm(ctx, code, sub, plan, scopes, s.rm, s.dayOf(carrier), learn, days)
 	}
 	var a1, a2 trialArm
 	var e1, e2 error

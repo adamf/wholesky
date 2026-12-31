@@ -213,7 +213,7 @@ func (w seatWorld) flightsTable(code string, pos float64, date time.Time) *airli
 		return flights[i].Number+flights[i].From < flights[j].Number+flights[j].From
 	})
 	for _, f := range flights {
-		fate := s.fate.Of(f)
+		fate := s.fateOf(f)
 		status := w.flightStatus(f, fate, pos)
 		row := make([]any, len(btsColumns))
 		set := func(col string, v any) { row[btsIndex[col]] = v }
@@ -327,7 +327,7 @@ func b2i(b bool) int {
 func (w seatWorld) faresOf(code string, pos float64) int64 {
 	var cents int64
 	for _, f := range w.s.flying(code) {
-		switch w.flightStatus(f, w.s.fate.Of(f), pos) {
+		switch w.flightStatus(f, w.s.fateOf(f), pos) {
 		case "cancelled", "departed", "landed":
 			cents += w.s.legRevenue(f)
 		}
@@ -338,7 +338,7 @@ func (w seatWorld) faresOf(code string, pos float64) int64 {
 // scorecardTable is a scorecard in 1 row.
 func (w seatWorld) scorecardTable(code string, sc airline.Scorecard, day int64, date time.Time, pos float64, closed bool) *airline.Table {
 	fares := w.faresOf(code, pos)
-	minute := int(math.Min(pos, 24*60))
+	minute := int(math.Min(pos, float64(w.s.dayEnds(code))))
 	cols := []string{"day", "date", "carrier", "closed", "minute",
 		"flights", "flown", "cancelled", "remaining", "on_time", "otp", "delay_min", "passengers", "seats", "load_factor",
 		"revenue_cents", "fares_cents", "other_revenue_cents", "unflown_cents", "cost_cents", "profit_cents", "margin", "score",
@@ -381,7 +381,7 @@ func (w seatWorld) bookingsTable(code string, day int64, date time.Time, pos flo
 	t := &airline.Table{Name: "bookings", Columns: []string{"day", "date", "carrier", "flight", "origin", "dest", "std", "status", "by", "cabin", "code", "passengers", "seats", "fares_cents"}}
 	tenant := s.Tenants[code]
 	own := tenant != nil && tenant.Inventory != nil && !s.External(code)
-	wire := strings.ToUpper(s.BookingDate.Format("02Jan"))
+	wire := strings.ToUpper(s.dateOf(code).Format("02Jan"))
 	flights := append([]world.Flight(nil), s.flying(code)...)
 	sort.SliceStable(flights, func(i, j int) bool {
 		if flights[i].DepMin != flights[j].DepMin {
@@ -390,7 +390,7 @@ func (w seatWorld) bookingsTable(code string, day int64, date time.Time, pos flo
 		return flights[i].Number+flights[i].From < flights[j].Number+flights[j].From
 	})
 	for _, f := range flights {
-		fate := s.fate.Of(f)
+		fate := s.fateOf(f)
 		status := w.flightStatus(f, fate, pos)
 		booked, seats := w.booked(f)
 		head := []any{day, date.Format("2006-01-02"), code, f.Carrier + f.Number, f.From, f.To, hhmm(f.DepMin), status}
@@ -475,10 +475,10 @@ var worldSets = []string{"flights", "scorecard", "costs", "bookings"}
 func (w seatWorld) Export(carrier, set string, day int64) (*airline.Table, error) {
 	s := w.s
 	code := strings.ToUpper(carrier)
-	if len(s.timetable(code)) == 0 || s.fate == nil {
+	if len(s.timetable(code)) == 0 || !s.planned() {
 		return nil, fmt.Errorf("no carrier %s on this machine", code)
 	}
-	if today := s.today(); day < 0 || day == today {
+	if today := s.dayOf(carrier); day < 0 || day == today {
 		pos, _ := w.Clock()
 		var sc airline.Scorecard
 		if set == "scorecard" || set == "costs" {
@@ -500,10 +500,10 @@ func (w seatWorld) Export(carrier, set string, day int64) (*airline.Table, error
 func (w seatWorld) ExportDays(carrier string) (airline.ExportDays, bool) {
 	s := w.s
 	code := strings.ToUpper(carrier)
-	if len(s.timetable(code)) == 0 || s.fate == nil {
+	if len(s.timetable(code)) == 0 || !s.planned() {
 		return airline.ExportDays{}, false
 	}
-	out := airline.ExportDays{Day: s.today(), Date: s.exportDate().Format("2006-01-02"), Closed: []int64{}, KeepDays: s.keepDays()}
+	out := airline.ExportDays{Day: s.dayOf(carrier), Date: s.exportDate().Format("2006-01-02"), Closed: []int64{}, KeepDays: s.keepDays()}
 	s.exports.mu.Lock()
 	for day, carriers := range s.exports.days {
 		if sets, ok := carriers[code]; ok {
@@ -524,7 +524,7 @@ func (w seatWorld) ExportDays(carrier string) (airline.ExportDays, bool) {
 // is built. It reports the bytes that the day's tables take.
 func (s *Sim) keepExports(day int64, scores map[string]airline.Scorecard) int {
 	keep := s.keepDays()
-	if keep <= 0 || s.fate == nil {
+	if keep <= 0 || !s.planned() {
 		return 0
 	}
 	w := seatWorld{s}

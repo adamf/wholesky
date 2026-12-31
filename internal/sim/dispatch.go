@@ -217,10 +217,10 @@ func (s *Sim) prevLeg(f world.Flight) (world.Flight, bool) { return s.flownBy(f,
 // at the line of each aircraft that flies a leg of it.
 func (s *Sim) flownBy(f world.Flight, after bool) (world.Flight, bool) {
 	own, _ := s.lineOf(f)
-	ac := s.fate.Aircraft(f)
+	ac := s.flightPlan(f).Aircraft(f)
 	names, lines := []string{f.Tail}, [][]world.Flight{own}
 	for _, g := range own {
-		if name := s.fate.Aircraft(g); !slices.Contains(names, name) {
+		if name := s.flightPlan(g).Aircraft(g); !slices.Contains(names, name) {
 			names, lines = append(names, name), append(lines, s.lineOfTail(f.Carrier, name))
 		}
 	}
@@ -228,7 +228,7 @@ func (s *Sim) flownBy(f world.Flight, after bool) (world.Flight, bool) {
 	found := false
 	for _, legs := range lines {
 		for _, g := range legs {
-			if g.DepMin == f.DepMin || (g.DepMin > f.DepMin) != after || s.fate.Aircraft(g) != ac || s.fate.Of(g).Cancelled {
+			if g.DepMin == f.DepMin || (g.DepMin > f.DepMin) != after || s.flightPlan(g).Aircraft(g) != ac || s.fateOf(g).Cancelled {
 				continue
 			}
 			// The nearest in time.
@@ -270,13 +270,13 @@ func (s *Sim) rulesOf(f world.Flight, body string) jd.Rules {
 func (s *Sim) destinationOf(f world.Flight, fate dayplan.Flight) jd.Destination {
 	// The rules read the forecast around the time of the arrival: each
 	// time is a minute of the day that is flown.
-	at := func(minute int) time.Time { return s.BookingDate.Add(time.Duration(minute) * time.Minute) }
+	at := func(minute int) time.Time { return s.dateOf(f.Carrier).Add(time.Duration(minute) * time.Minute) }
 	d := jd.Destination{ETA: at(f.ArrMin + fate.ArrDelay), Runways: 1, Minimum: dispatch.ApproachMinimum, MinimumVisibility: dispatch.ApproachVisibility,
-		Forecast: []jd.Forecast{{From: at(-24 * 60), To: at(3 * 24 * 60), Ceiling: jd.NoCeiling, Visibility: dayplan.ClearVisibility}}}
-	if s.fate.Departures(s.Manifest, f.To) >= dispatch.TwoRunways {
+		Forecast: []jd.Forecast{{From: at(-dayMinutes), To: at(3 * dayMinutes), Ceiling: jd.NoCeiling, Visibility: dayplan.ClearVisibility}}}
+	if s.flightPlan(f).Departures(s.Manifest, f.To) >= dispatch.TwoRunways {
 		d.Runways = 2
 	}
-	for _, sky := range s.fate.Forecast(f.To) {
+	for _, sky := range s.flightPlan(f).Forecast(f.To) {
 		d.Forecast = append(d.Forecast, jd.Forecast{From: at(sky.Start), To: at(sky.End), Ceiling: sky.Ceiling, Visibility: sky.Visibility})
 	}
 	return d
@@ -306,8 +306,8 @@ func (s *Sim) tankerFor(f world.Flight, fig dispatch.Figures, pol dispatchPolicy
 	// What the next leg burns with no fuel to carry: its taxi out and in,
 	// and its trip.
 	nf := s.figuresOf(next)
-	_, in := s.fate.TaxiTimes(next.To)
-	burn := nf.Performance.Taxi*float64(s.fate.TaxiOut(next)+in) + nf.Performance.Climb + nf.Performance.Cruise*nf.AirMinutes(next.KM)/60
+	_, in := s.flightPlan(f).TaxiTimes(next.To)
+	burn := nf.Performance.Taxi*float64(s.flightPlan(next).TaxiOut(next)+in) + nf.Performance.Climb + nf.Performance.Cruise*nf.AirMinutes(next.KM)/60
 	return int(math.Ceil(burn)), next
 }
 
@@ -316,11 +316,11 @@ func (s *Sim) tankerFor(f world.Flight, fig dispatch.Figures, pol dispatchPolicy
 func (s *Sim) planRelease(f world.Flight, fate dayplan.Flight, pol dispatchPolicy, tankerIn int32) (*released, error) {
 	fig := s.figuresOf(f)
 	rules := s.rulesOf(f, fig.Body)
-	alt, km := s.fate.Alternate(s.Manifest, f)
+	alt, km := s.flightPlan(f).Alternate(s.Manifest, f)
 	booked, seats := seatWorld{s}.booked(f)
-	cargo, mail := host.DeadLoad(f, s.BookingDate)
+	cargo, mail := host.DeadLoad(f, s.dateOf(f.Carrier))
 	want, next := s.tankerFor(f, fig, pol)
-	in := dispatch.Input{Flight: f, Rules: rules, Figures: fig, TaxiOut: s.fate.TaxiOut(f), Route: fate.Route, Alternate: alt, AlternateKM: km,
+	in := dispatch.Input{Flight: f, Rules: rules, Figures: fig, TaxiOut: s.flightPlan(f).TaxiOut(f), Route: fate.Route, Alternate: alt, AlternateKM: km,
 		Destination: s.destinationOf(f, fate), Passengers: min(booked, seats), Cargo: cargo + mail, ExtraMinutes: pol.extra, Tanker: want}
 	r, err := dispatch.Plan(in)
 	if err != nil {
@@ -359,7 +359,7 @@ func (s *Sim) planRelease(f world.Flight, fate dayplan.Flight, pol dispatchPolic
 func (s *Sim) releaseOf(f world.Flight, keep bool) *released {
 	key := dayplan.Key(f)
 	d := &s.desk
-	fate := s.fate.Of(f)
+	fate := s.fateOf(f)
 	if fate.Cancelled {
 		// Cancelled, or not of this day of the week (Off): a flight that
 		// does not fly has no release.
@@ -379,7 +379,7 @@ func (s *Sim) releaseOf(f world.Flight, keep bool) *released {
 	if err != nil || !keep {
 		return r
 	}
-	r.at = int32(max(s.minute(), 0))
+	r.at = int32(max(s.minuteOf(f.Carrier), 0))
 	// 2 callers at the same moment each work the release out, and the desk
 	// keeps the second: both are of the same day and the same policy.
 	d.mu.Lock()
@@ -388,7 +388,7 @@ func (s *Sim) releaseOf(f world.Flight, keep bool) *released {
 	}
 	d.released[key] = r
 	d.mu.Unlock()
-	s.fate.Released(f, r.alt, int(r.altMin), int(r.hold))
+	s.flightPlan(f).Released(f, r.alt, int(r.altMin), int(r.hold))
 	return r
 }
 
@@ -430,7 +430,7 @@ func (s *Sim) fuelCost(f world.Flight, fate dayplan.Flight, was int64) int64 {
 	if !ok || r == nil {
 		return was
 	}
-	_, in := s.fate.TaxiTimes(f.To)
+	_, in := s.flightPlan(f).TaxiTimes(f.To)
 	return cents(fuel.Gallons(r.uplift(fate, in)) * price)
 }
 
@@ -454,7 +454,7 @@ func (s *Sim) releaseView(f world.Flight, fate dayplan.Flight, r *released) airl
 	}
 	v.Landed = fate.Divert
 	if price, ok := s.fuelPriceAt(f.From); ok {
-		_, in := s.fate.TaxiTimes(f.To)
+		_, in := s.flightPlan(f).TaxiTimes(f.To)
 		v.FuelCost = cents(fuel.Gallons(r.uplift(fate, in)) * price)
 	}
 	v.Text = v.Line()
@@ -469,7 +469,7 @@ func notable(r *released, fate dayplan.Flight) bool {
 
 // count adds a release to the day's numbers.
 func (s *Sim) countRelease(d *airline.DispatchDay, f world.Flight, fate dayplan.Flight, r *released) {
-	_, in := s.fate.TaxiTimes(f.To)
+	_, in := s.flightPlan(f).TaxiTimes(f.To)
 	d.Flights++
 	if r.required {
 		d.Required++
@@ -514,7 +514,7 @@ func (s *Sim) dayUnder(code string, pol dispatchPolicy) airline.DispatchDay {
 	flights := append([]world.Flight(nil), s.flying(code)...)
 	sort.SliceStable(flights, func(i, j int) bool { return flights[i].DepMin < flights[j].DepMin })
 	for _, f := range flights {
-		fate := s.fate.Of(f)
+		fate := s.fateOf(f)
 		if fate.Cancelled {
 			// A flight that does not fly, or that the schedule does not have
 			// on the day (Off), has no release.
@@ -550,7 +550,7 @@ func (w seatWorld) Dispatch(carrier string, q airline.DispatchQuery) (airline.Di
 	flights := append([]world.Flight(nil), w.s.flying(code)...)
 	sort.SliceStable(flights, func(i, j int) bool { return flights[i].DepMin < flights[j].DepMin })
 	for _, f := range flights {
-		fate := w.s.fate.Of(f)
+		fate := w.s.fateOf(f)
 		if fate.Cancelled {
 			// Cancelled, or not of this day of the week (Off).
 			continue
@@ -675,7 +675,7 @@ func (s *Sim) fileFlightPlan(ctx context.Context, t *host.Tenant, f world.Flight
 		}
 		t.SetRelease(f, day, rel)
 		if s.Airline != nil && (r.cargoLeft > 0 || r.bagsLeft > 0 || len(r.over) > 0) {
-			v := s.releaseView(f, s.fate.Of(f), r)
+			v := s.releaseView(f, s.fateOf(f), r)
 			s.Airline.Emit(f.Carrier, "incident", flightName(f)+" is released: "+v.Text, map[string]any{"flight": f.Carrier + f.Number, "board": f.From})
 		}
 	}
@@ -719,7 +719,7 @@ func (w seatWorld) dispatchSignalOf(code string) *dispatchSignal {
 	sig.Day.Policy = pol.view()
 	for _, f := range w.s.flying(code) {
 		// A flight that was released and then cancelled is not counted.
-		if fate := w.s.fate.Of(f); !fate.Cancelled {
+		if fate := w.s.fateOf(f); !fate.Cancelled {
 			if r := w.s.given(f); r != nil {
 				w.s.countRelease(&sig.Day, f, fate, r)
 			}

@@ -133,7 +133,7 @@ func (s *Sim) pickMarket(rng *rand.Rand, carriers []string) (o, d string, km int
 		if f2.DepMin < f1.ArrMin+30 || f2.To == f1.From || s.isClosed(f2.From, f2.To) {
 			continue
 		}
-		if len(s.timetable(f2.Carrier)) > 0 && !s.fliesOn(f2, s.BookingDate) {
+		if len(s.timetable(f2.Carrier)) > 0 && !s.fliesOn(f2, s.dateOf(f2.Carrier)) {
 			continue // a flight of this world that is off today
 		}
 		km := s.tariff.Distance(f1.From, f2.To)
@@ -283,7 +283,7 @@ func (s *Sim) bookOffer(ctx context.Context, g *GDSNode, rng *rand.Rand, t marke
 	// is booked the ordinary way.
 	if len(legs) == 1 && t.Party == 1 && q == sh.quote && (connected || (direct && rng.Intn(2) == 0)) {
 		f := legs[0]
-		daysOut := int(time.Until(s.BookingDate.Add(time.Duration(f.DepMin)*time.Minute)).Hours() / 24)
+		daysOut := int(time.Until(s.dateOf(f.Carrier).Add(time.Duration(f.DepMin)*time.Minute)).Hours() / 24)
 		rule := q.Components[0].Fare.Rule
 		// A carrier's own node takes the order; where this machine does
 		// not run the carrier, a distribution system's does.
@@ -316,7 +316,7 @@ func (s *Sim) bookOffer(ctx context.Context, g *GDSNode, rng *rand.Rand, t marke
 
 	segs := make([]gateway.BookingSegment, 0, len(legs))
 	for i, f := range legs {
-		day := s.BookingDate
+		day := s.dateOf(f.Carrier)
 		if i >= len(sh.out) {
 			day = day.AddDate(0, 0, sh.stay)
 		}

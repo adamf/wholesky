@@ -47,9 +47,9 @@ func (s *Sim) initAudit(opts Options) {
 	a.KeepDays = s.keepDays()
 	a.Clock = func() (int64, int) {
 		if s.clock == nil {
-			return s.today(), 0
+			return s.utcDay(), 0
 		}
-		return s.today(), int(s.clock.Pos(time.Now()))
+		return s.utcDay(), int(s.utcPos(time.Now()))
 	}
 	s.Airline.Audit = a
 	if opts.StateFile == "" {
@@ -139,13 +139,13 @@ func (w seatWorld) Policy(carrier string, a airline.Action) (string, bool) {
 		}
 		return t.NoShowPolicy(), true
 	case "defects":
-		if s.fate == nil {
+		if !s.planned() {
 			return "", false
 		}
-		pol := s.fate.MxPolicyOf(code)
+		pol := s.dayPlan(code).MxPolicyOf(code)
 		return "fix " + pol.Fix + ", order " + pol.Order, true
 	case "deice":
-		if s.fate == nil {
+		if !s.planned() {
 			return "", false
 		}
 		return s.deicePolicy(code), true
@@ -169,14 +169,14 @@ func (w seatWorld) Policy(carrier string, a airline.Action) (string, bool) {
 		}
 		return fmt.Sprintf("%.0f %% of the fuel hedged", 100*s.econ.hedgedShare(code)), true
 	}
-	if a.Flight == "" || s.fate == nil {
+	if a.Flight == "" || !s.planned() {
 		return "", false
 	}
 	f, ok := w.findFlight(code, a.Flight, a.Board)
 	if !ok {
 		return "", false
 	}
-	fate := s.fate.Of(f)
+	fate := s.fateOf(f)
 	pos, _ := w.Clock()
 	status := w.flightStatus(f, fate, pos)
 	if status == "cancelled" {
@@ -196,7 +196,7 @@ func (s *Sim) nodeURLOf(code string) string {
 // hedgedShare is the share of a carrier's fuel that its hedges cover
 // after today, as the hedge lever counts it: a new hedge begins tomorrow.
 func (e *economy) hedgedShare(code string) float64 {
-	day := int(e.day.Load())
+	day := int(e.utcDay())
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	if e.burn[code] <= 0 {

@@ -270,7 +270,7 @@ func (s *Sim) snapshot() worldState {
 	s.foreignMu.RUnlock()
 	sort.Slice(st.Worlds, func(i, j int) bool { return st.Worlds[i].Hello.Code < st.Worlds[j].Hello.Code })
 	if e := s.econ; e != nil {
-		se := &savedEconomy{Day: e.day.Load(), Shocks: e.fuel.Shocks(), Hedges: map[string][]fuel.Hedge{}}
+		se := &savedEconomy{Day: e.utcDay(), Shocks: e.fuel.Shocks(), Hedges: map[string][]fuel.Hedge{}}
 		e.mu.Lock()
 		for code, hs := range e.hedges {
 			// The hedges a carrier had before the world began are worked
@@ -500,7 +500,7 @@ func (s *Sim) restoreState(ctx context.Context) {
 		s.commerce.mu.Unlock()
 	}
 	if e := s.econ; e != nil && st.Economy != nil {
-		e.day.Store(st.Economy.Day)
+		e.setUTCDay(st.Economy.Day)
 		for _, sh := range st.Economy.Shocks {
 			e.fuel.AddShock(sh)
 		}

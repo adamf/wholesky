@@ -187,7 +187,7 @@ func (s *Sim) fuelPart(carrier string, km int) int64 {
 		return 0
 	}
 	share, _ := s.fuelShare(carrier)
-	steps := s.econ.fuelSteps(strings.ToUpper(carrier), int(s.econ.day.Load()))
+	steps := s.econ.fuelSteps(strings.ToUpper(carrier), int(s.dayOf(carrier)))
 	dollars := share * float64(steps) * fuelStep * s.econ.passengerGallons(carrier, km)
 	return int64(math.Round(dollars)) * 100
 }
@@ -282,7 +282,7 @@ func (s *Sim) tapeFuelFares() {
 	if s.Airline == nil {
 		return
 	}
-	day := int(s.econ.day.Load())
+	day := int(s.utcDay())
 	for code := range s.Tenants {
 		was, now := s.econ.fuelSteps(code, day-1), s.econ.fuelSteps(code, day)
 		if _, held := s.Airline.Seat(code); !held || was == now {
@@ -338,7 +338,7 @@ type fuelFareView struct {
 func (s *Sim) fuelFareOf(code string) fuelFareView {
 	code = strings.ToUpper(code)
 	var v fuelFareView
-	day := int(s.econ.day.Load())
+	day := int(s.dayOf(code))
 	share, own := s.fuelShare(code)
 	v.Share, v.Default = share, !own
 	v.Policy = s.fuelPolicyText(code)
@@ -367,7 +367,7 @@ func (s *Sim) fuelFaresView() map[string]any {
 	if s.econ == nil {
 		return nil
 	}
-	day := int(s.econ.day.Load())
+	day := int(s.utcDay())
 	carriers := map[string]any{}
 	for code := range s.carriers {
 		v := s.fuelFareOf(code)

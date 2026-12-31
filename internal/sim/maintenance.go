@@ -102,8 +102,8 @@ func (s *Sim) checkSignals(code string, fleet []dayplan.Tail) (map[string]daypla
 		where[t.Tail] = t
 	}
 	var due []checkSignal
-	needs := s.fate.DefectNeeds(s.Manifest, code)
-	for _, c := range s.fate.Checks(s.Manifest, code) {
+	needs := s.dayPlan(code).DefectNeeds(s.Manifest, code)
+	for _, c := range s.dayPlan(code).Checks(s.Manifest, code) {
 		by[c.Tail] = c
 		n := needs[c.Tail]
 		if !needsStation(c, n) {
@@ -137,10 +137,10 @@ func (s *Sim) checkSignals(code string, fleet []dayplan.Tail) (map[string]daypla
 // times a day about routine checks. An aircraft that is over its
 // limit is sent empty to the nearest station.
 func (s *Sim) routeToChecks(ctx context.Context, code string) {
-	if s.fate == nil || s.Airline == nil || s.External(code) {
+	if !s.planned() || s.Airline == nil || s.External(code) {
 		return
 	}
-	pos := s.minute()
+	pos := s.minuteOf(code)
 	if last, ok := s.routedAt.Swap(code, pos/60); ok && last.(int) == pos/60 {
 		return
 	}
@@ -149,8 +149,8 @@ func (s *Sim) routeToChecks(ctx context.Context, code string) {
 	// The aircraft that are nearest their limit first: 2 aircraft can need
 	// the night of 1 other.
 	var due []dayplan.Check
-	needs := s.fate.DefectNeeds(s.Manifest, code)
-	for _, c := range s.fate.Checks(s.Manifest, code) {
+	needs := s.dayPlan(code).DefectNeeds(s.Manifest, code)
+	for _, c := range s.dayPlan(code).Checks(s.Manifest, code) {
 		if needsStation(c, needs[c.Tail]) {
 			due = append(due, c)
 		}
@@ -161,7 +161,7 @@ func (s *Sim) routeToChecks(ctx context.Context, code string) {
 	for _, c := range due {
 		if fleet == nil {
 			fleet = map[string]dayplan.Tail{}
-			for _, tl := range s.fate.Fleet(s.Manifest, code, pos) {
+			for _, tl := range s.dayPlan(code).Fleet(s.Manifest, code, pos) {
 				fleet[tl.Tail] = tl
 			}
 		}
@@ -195,7 +195,7 @@ func (s *Sim) routeToChecks(ctx context.Context, code string) {
 // sends the aircraft empty to a station for the night.
 func (s *Sim) deskRoutes(code string, c dayplan.Check, n dayplan.DefectNeed, tl dayplan.Tail, pos int) {
 	if !c.Overdue && !n.Grounded() {
-		if r, changed, ok := s.fate.RouteToCheck(s.Manifest, code, c.Tail, pos, true); ok {
+		if r, changed, ok := s.dayPlan(code).RouteToCheck(s.Manifest, code, c.Tail, pos, true); ok {
 			s.Airline.Emit(code, "action", s.routedWords(r, changed, !needsCheck(c)), nil)
 			return
 		}
@@ -222,7 +222,7 @@ func (s *Sim) routedWords(r dayplan.Routing, changed []world.Flight, defect bool
 // a station or no station is open.
 func (s *Sim) nearestStation(code, at string) (string, int) {
 	best, block := "", 0
-	for _, st := range s.fate.Stations(s.Manifest, code) {
+	for _, st := range s.dayPlan(code).Stations(s.Manifest, code) {
 		if st == at {
 			return "", 0
 		}
@@ -275,7 +275,7 @@ func (s *Sim) ferryToStation(code, tail, at, station, what string) {
 // aircraft. The default is what the desk does by itself.
 func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, n dayplan.DefectNeed, tl dayplan.Tail) {
 	key := code + "/" + c.Tail
-	stations := s.fate.Stations(s.Manifest, code)
+	stations := s.dayPlan(code).Stations(s.Manifest, code)
 	// defect says the aircraft must come to a station for a defect, and not
 	// for its check.
 	defect := !needsCheck(c)
@@ -317,7 +317,7 @@ func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, n dayp
 		}
 		return
 	}
-	r, _, ok := s.fate.RouteToCheck(s.Manifest, code, c.Tail, s.minute(), false)
+	r, _, ok := s.dayPlan(code).RouteToCheck(s.Manifest, code, c.Tail, s.minuteOf(code), false)
 	if !ok {
 		// No swap now. The desk looks again in the next hour, and says
 		// once that the aircraft is on its last day.
@@ -348,7 +348,7 @@ func (s *Sim) askCheck(ctx context.Context, code string, c dayplan.Check, n dayp
 	if choice != "swap" {
 		return
 	}
-	r, changed, ok := s.fate.RouteToCheck(s.Manifest, code, c.Tail, s.minute(), true)
+	r, changed, ok := s.dayPlan(code).RouteToCheck(s.Manifest, code, c.Tail, s.minuteOf(code), true)
 	if !ok {
 		s.askedCheck.Delete(key)
 		s.Airline.Emit(code, "action", fmt.Sprintf("not done: the swap for the check of %s cannot be flown any more", c.Tail), nil)

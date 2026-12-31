@@ -110,7 +110,7 @@ type RunBrief struct {
 // World is the world as its front door describes it, now.
 func (s *Sim) World() WorldView {
 	now := time.Now()
-	v := WorldView{Name: s.worldName, Day: s.today(), Pos: s.clock.Pos(now), Warp: s.clock.Warp(), Fill: s.fill, Memory: s.rm != nil, Crews: s.Workforce != nil, Seats: []airline.Seat{}}
+	v := WorldView{Name: s.worldName, Day: s.utcDay(), Pos: s.utcPos(now), Warp: s.clock.Warp(), Fill: s.fill, Memory: s.rm != nil, Crews: s.Workforce != nil, Seats: []airline.Seat{}}
 	if h, held := s.Held(); held {
 		v.Hold = &h
 		// Held, the clock says 0. The pace is the one it takes up again.

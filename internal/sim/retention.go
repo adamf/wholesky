@@ -32,7 +32,7 @@ const flownAfter = 3 * time.Hour
 // world keeps every time UTC, so a segment's date and time compare to it
 // directly.
 func (s *Sim) simNow() time.Time {
-	return s.BookingDate.UTC().Truncate(24 * time.Hour).Add(time.Duration(s.clock.Pos(time.Now()) * float64(time.Minute)))
+	return s.utcDate().UTC().Truncate(24 * time.Hour).Add(time.Duration(s.utcPos(time.Now()) * float64(time.Minute)))
 }
 
 // departureOf is a segment's departure instant, UTC, or zero when the
@@ -82,7 +82,7 @@ func (s *Sim) scheduled(sg pnr.Segment) (int, bool) {
 	if !ok {
 		return 0, false
 	}
-	dep, _ := s.flightDelays(f, s.BookingDate)
+	dep, _ := s.flightDelays(f, s.dateOf(f.Carrier))
 	return f.DepMin + dep, true
 }
 

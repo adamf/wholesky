@@ -102,7 +102,7 @@ func (s *Sim) trueOpen(t *host.Tenant, carrier, number string, f world.Flight) m
 	}
 	var keys []avail.Key
 	for _, cls := range tariff.Ladder() {
-		keys = append(keys, avail.NewKey(carrier, number, s.BookingDate, f.From, f.To, cls))
+		keys = append(keys, avail.NewKey(carrier, number, s.dateOf(carrier), f.From, f.To, cls))
 	}
 	classes := map[string]bool{}
 	for _, e := range t.Inventory.Availability(keys, time.Now().UTC()) {
@@ -148,7 +148,7 @@ func (s *Sim) atCarrier(ctx context.Context, tn *host.Tenant, req *gateway.Booki
 // for its site and for an agency connected to it directly, or a
 // distribution system's.
 func (s *Sim) orderAt(node, agencyName, agencyID, carrier, number, from, to string, depMin int, class, brandCode, surname string) error {
-	date := s.BookingDate.Format("2006-01-02")
+	date := s.dateOf(carrier).Format("2006-01-02")
 	dep := fmt.Sprintf("%02d:%02d", (depMin/60)%24, depMin%60)
 	// The brand that the traveller chose is the order's price class: the
 	// item refers to it, and the order's data lists have it.

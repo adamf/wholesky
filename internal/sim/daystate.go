@@ -176,7 +176,7 @@ func (s *Sim) dayNow(records bool) (dayState, *workforce.State) {
 	defer s.turn.RUnlock()
 	var st dayState
 	var full *workforce.State
-	st.Plan = s.fate.Snapshot(s.Manifest, func() {
+	st.Plan = s.utcPlan().Snapshot(s.Manifest, func() {
 		if s.Workforce != nil {
 			crew := s.Workforce.Snapshot(records)
 			full = &crew
@@ -453,7 +453,7 @@ func readCrewFile(path string) (*workforce.State, error) {
 // file is written.
 func (s *Sim) writeDay() error {
 	k := s.day
-	if k == nil || s.fate == nil {
+	if k == nil || !s.planned() {
 		return nil
 	}
 	k.mu.Lock()
@@ -469,9 +469,9 @@ func (s *Sim) writeDay() error {
 		records = !k.crewSaved || k.crewDay != dayN || k.crewRosters != len(s.Workforce.Carriers())
 	}
 	now := time.Now()
-	stamp := dayStamp{SavedAt: now, Pos: s.clock.Pos(now)}
+	stamp := dayStamp{SavedAt: now, Pos: s.utcPos(now)}
 	if s.econ != nil {
-		stamp.EconDay, stamp.HasEcon = s.econ.day.Load(), true
+		stamp.EconDay, stamp.HasEcon = s.utcDay(), true
 	}
 	st, crew := s.dayNow(records)
 	body, err := encodeDay(&st)
@@ -576,7 +576,7 @@ func (s *Sim) restoreDay(ctx context.Context) {
 	// The state file has the world's day number. The plan was built before
 	// it was read, and has the calendar date of that day from here.
 	s.syncCalendar()
-	if s.state == nil || s.state.path == "" || s.fate == nil {
+	if s.state == nil || s.state.path == "" || !s.planned() {
 		return
 	}
 	// A world puts its day back once, at its start. The state can be
@@ -604,8 +604,8 @@ func (s *Sim) restoreDay(ctx context.Context) {
 		}
 	}
 	now := time.Now()
-	k.did = s.applyDay(stamp, st, rec, s.clock.Pos(now), now.Sub(stamp.SavedAt).Minutes()*float64(s.clock.Warp()))
-	s.log.Info("the day after the restart: "+k.did, "path", k.dayPath(), "saved_at", stamp.SavedAt, "saved_minute", int(stamp.Pos), "minute", int(s.clock.Pos(now)))
+	k.did = s.applyDay(stamp, st, rec, s.utcPos(now), now.Sub(stamp.SavedAt).Minutes()*float64(s.clock.Warp()))
+	s.log.Info("the day after the restart: "+k.did, "path", k.dayPath(), "saved_at", stamp.SavedAt, "saved_minute", int(stamp.Pos), "minute", int(s.utcPos(now)))
 }
 
 // dateName is a date of the calendar in words, and "no date" for a day
@@ -628,8 +628,8 @@ func dateName(day time.Time) string {
 // ended.
 func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, passed float64) string {
 	m := s.Manifest
-	same := pos >= stamp.Pos && passed < 24*60
-	if stamp.HasEcon && s.econ != nil && stamp.EconDay < s.econ.day.Load() {
+	same := pos >= stamp.Pos && passed < dayMinutes
+	if stamp.HasEcon && s.econ != nil && stamp.EconDay < s.utcDay() {
 		// The state file is of a later day of the calendar.
 		same = false
 	}
@@ -642,7 +642,7 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 		s.log.Warn("the crews' records are of another day than the day file; they are not used", "records_day", rec.DayN, "day", st.Crew.DayN)
 		rec = nil
 	}
-	fits := s.fate.Fits(m, st.Plan)
+	fits := s.utcPlan().Fits(m, st.Plan)
 	otherDate := false
 	if want := s.planDate(); fits == nil && same && !st.Plan.Calendar.Equal(want) {
 		otherDate = true
@@ -668,7 +668,7 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 		// aircraft begins where the saved day has it.
 		starts, checks := st.Plan.Starts, st.Plan.Checks
 		if !same || filed {
-			starts, checks = leftOf(st.Plan), s.fate.ChecksAfter(m, st.Plan)
+			starts, checks = leftOf(st.Plan), s.utcPlan().ChecksAfter(m, st.Plan)
 		}
 		if wf != nil && st.Crew != nil {
 			crew := withRecords(*st.Crew, rec)
@@ -680,7 +680,7 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 				wf.NextDay()
 			}
 		}
-		s.fate.RebuildFrom(m, delayFor, starts, checks)
+		s.utcPlan().RebuildFrom(m, delayFor, starts, checks)
 		s.newDayAfterRestart()
 		if otherDate {
 			return fmt.Sprintf("%v: the day is built from the schedule, with the crews' records and each aircraft where the saved day has it", fits)
@@ -698,7 +698,7 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 				return "the rosters did not take the saved day: " + err.Error()
 			}
 		}
-		if err := s.fate.Restore(m, st.Plan); err != nil {
+		if err := s.utcPlan().Restore(m, st.Plan); err != nil {
 			return "the plan did not take the saved day: " + err.Error()
 		}
 		if wf != nil {
@@ -716,7 +716,7 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 			return "the rosters did not take the saved day: " + err.Error()
 		}
 	}
-	if err := s.fate.Restore(m, st.Plan); err != nil {
+	if err := s.utcPlan().Restore(m, st.Plan); err != nil {
 		return "the plan did not take the saved day: " + err.Error()
 	}
 	s.dayContinues = true
@@ -762,7 +762,7 @@ func (s *Sim) applyDay(stamp dayStamp, st *dayState, rec *workforce.State, pos, 
 // airport that is still closed cancels the new day's flights.
 func (s *Sim) newDayAfterRestart() {
 	s.refill = true
-	s.stillClosed(max(s.minute(), 0))
+	s.stillClosed(max(s.utcMinute(), 0))
 }
 
 // stillClosed is what a new day owes each airport that a person closed
@@ -781,7 +781,7 @@ func (s *Sim) stillClosed(now int) {
 	s.closedMu.Unlock()
 	sort.Strings(shut)
 	for _, iata := range shut {
-		s.fate.Close(s.Manifest, iata, now)
+		s.utcPlan().Close(s.Manifest, iata, now)
 		go s.cancelFlightsTouching(iata)
 	}
 }
@@ -810,7 +810,7 @@ func (s *Sim) retellCancellations(ctx context.Context, day time.Time) {
 			if !keys[dayplan.Key(f)] {
 				continue
 			}
-			fate := s.fate.Of(f)
+			fate := s.fateOf(f)
 			if !fate.Cancelled {
 				continue
 			}

@@ -114,7 +114,7 @@ func (s *Sim) initCommerce(m *world.Manifest) {
 	}
 	s.initPricing(m)
 	if s.Ledger != nil {
-		s.Ledger.Wire = strings.ToUpper(s.BookingDate.Format("02Jan"))
+		s.Ledger.Wire = strings.ToUpper(s.utcDate().Format("02Jan"))
 		s.Ledger.Charge = c.charge
 		s.Ledger.Sale = s.costOfSale
 	}
@@ -263,7 +263,7 @@ func (s *Sim) pathsFor(rng *rand.Rand, o, d string) []path {
 	}
 	// A flight that has left, or whose check-in has closed, is not for
 	// sale: a traveller buys for the part of the day still to come.
-	gone := int(s.clock.Pos(time.Now())) + checkinCloses
+	gone := int(s.utcPos(time.Now())) + checkinCloses
 	start := rng.Intn(len(from))
 	scanned := 0
 	for i := 0; i < len(from) && scanned < 600; i++ {
@@ -410,7 +410,7 @@ func (sh shopped) ownCode(carrier string) bool {
 // distribution system the traveller's agency reads availability from, and
 // ag the agency, when the traveller has one.
 func (s *Sim) shop(rng *rand.Rand, g *GDSNode, t market.Traveller, ag distribution.Agency, paths []path) []shopped {
-	day := s.BookingDate
+	day := s.utcDate()
 	at := func(d time.Time, min int) time.Time { return d.Add(time.Duration(min) * time.Minute) }
 	// What the traveller's agency adds to a ticket. A travel management
 	// company's fee goes to the traveller's employer and is not a price
@@ -687,5 +687,5 @@ func (s *Sim) notFlying(f world.Flight) bool {
 	}
 	// A flight that the schedule does not have on this day of the week is
 	// not offered.
-	return s.fate.Of(f).Off
+	return s.fateOf(f).Off
 }

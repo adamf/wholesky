@@ -93,7 +93,7 @@ func (w seatWorld) Schedule(carrier string) (any, bool) {
 				v.Week[i].Seats += f.Seats
 			}
 		}
-		if fate := s.fate.Of(f); fate.Off {
+		if fate := s.fateOf(f); fate.Off {
 			v.Off++
 		} else {
 			v.Flying++

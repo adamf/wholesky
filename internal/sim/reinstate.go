@@ -123,7 +123,7 @@ func (s *Sim) oneAtATime(f world.Flight) *sync.Mutex {
 func (s *Sim) reinstate(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, minutes int) (string, error) {
 	name := flightName(f)
 	switch {
-	case s.fate == nil:
+	case !s.planned():
 		return "", fmt.Errorf("the day has no plan")
 	case s.External(f.Carrier):
 		return "", fmt.Errorf("%s runs on its own node, which announces its own flights", f.Carrier)
@@ -138,9 +138,9 @@ func (s *Sim) reinstate(ctx context.Context, t *host.Tenant, f world.Flight, day
 	mu.Lock()
 	defer mu.Unlock()
 	key := dayplan.Key(f)
-	was := s.fate.Of(f)
-	pos := s.minute()
-	changed, err := s.fate.Reinstate(s.Manifest, f, minutes, pos, reinstateNotice)
+	was := s.fateOf(f)
+	pos := s.minuteOf(f.Carrier)
+	changed, err := s.flightPlan(f).Reinstate(s.Manifest, f, minutes, pos, reinstateNotice)
 	var soon *dayplan.TooSoonError
 	var again *dayplan.AgainError
 	switch {
@@ -156,7 +156,7 @@ func (s *Sim) reinstate(ctx context.Context, t *host.Tenant, f world.Flight, day
 	case err != nil:
 		return "", err
 	}
-	now := s.fate.Of(f)
+	now := s.fateOf(f)
 	leaves := f.DepMin + now.DepDelay
 	res := fmt.Sprintf("reinstated: %s leaves %s with %s", name, hhmm(leaves), s.reg(f))
 	if now.DepDelay > 0 {
@@ -317,11 +317,11 @@ func (s *Sim) reinstateHere(ev worldEvent, f world.Flight) {
 		Minutes int `json:"minutes"`
 	}
 	json.Unmarshal(ev.Body, &body) //nolint:errcheck
-	if _, err := s.fate.Reinstate(s.Manifest, f, body.Minutes, ev.Pos, 0); err != nil {
+	if _, err := s.flightPlan(f).Reinstate(s.Manifest, f, body.Minutes, ev.Pos, 0); err != nil {
 		s.log.Warn("a flight that another machine reinstated is not reinstated here", "flight", f.Carrier+f.Number, "err", err)
 		return
 	}
 	// The record keeps this machine's distribution systems from moving
 	// the flight's passengers (reaccom.go).
-	s.reinstated.Store(dayplan.Key(f), &reinstatement{carrier: f.Carrier, at: ev.Pos, later: s.fate.Of(f).DepDelay})
+	s.reinstated.Store(dayplan.Key(f), &reinstatement{carrier: f.Carrier, at: ev.Pos, later: s.fateOf(f).DepDelay})
 }

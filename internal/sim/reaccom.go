@@ -92,8 +92,8 @@ func (s *Sim) wireReaccommodation(t *host.Tenant) {
 		Known: func(locator string) { s.ledgerSeen.Store(locator, true) },
 		Done:  func(r host.Reaccommodated, pass []host.Moved) { s.reaccommodated(code, r, pass) },
 		// When a passenger was told of a cancellation, by the world's clock.
-		Minute: s.minute,
-		Now:    func() time.Time { return s.BookingDate.Add(time.Duration(s.minute()) * time.Minute) },
+		Minute: func() int { return s.minuteOf(code) },
+		Now:    func() time.Time { return s.dateOf(code).Add(time.Duration(s.minuteOf(code)) * time.Minute) },
 		// A passenger who asks for the money back has it on the scorecard's
 		// line of refunds (faresByList). The fare stays in the ledger, on
 		// the leg that it was sold for: the ledger does not take the
@@ -115,14 +115,14 @@ func (s *Sim) routings(ctx context.Context, t irops.Trip) ([]irops.Routing, erro
 	// move a passenger off a flight that flies. Its task for the booking
 	// stays on its queue for a person, beside the task that the
 	// reinstatement put there.
-	if f, ok := s.legOf(t.Dead.Carrier, t.Dead.FlightNum, t.Dead.Board); ok && s.reinstatedOf(f) != nil && !s.fate.Of(f).Cancelled {
+	if f, ok := s.legOf(t.Dead.Carrier, t.Dead.FlightNum, t.Dead.Board); ok && s.reinstatedOf(f) != nil && !s.fateOf(f).Cancelled {
 		return nil, nil
 	}
 	policy := host.ReaccomPartners
 	if tn := s.Tenants[t.Dead.Carrier]; tn != nil && tn.ReaccomPolicy() != "" {
 		policy = tn.ReaccomPolicy()
 	}
-	r := &reroutes{s: s, code: t.Dead.Carrier, day: s.BookingDate, policy: policy, left: map[string]map[string]int{}}
+	r := &reroutes{s: s, code: t.Dead.Carrier, day: s.dateOf(t.Dead.Carrier), policy: policy, left: map[string]map[string]int{}}
 	return r.Routings(ctx, t)
 }
 
@@ -146,14 +146,14 @@ func (s *Sim) legOf(carrier, number, board string) (world.Flight, bool) {
 
 // segmentDeparted says the flight of a record's segment has left today.
 func (s *Sim) segmentDeparted(sg pnr.Segment) bool {
-	if sg.WireDate != strings.ToUpper(s.BookingDate.Format("02Jan")) {
+	if sg.WireDate != strings.ToUpper(s.dateOf(sg.Carrier).Format("02Jan")) {
 		return false
 	}
 	f, ok := s.legOf(sg.Carrier, sg.FlightNum, sg.Board)
 	if !ok {
 		return false
 	}
-	return s.clock.Pos(time.Now()) >= float64(f.DepMin+s.fate.Of(f).DepDelay)
+	return s.minuteOf(f.Carrier) >= f.DepMin+s.fateOf(f).DepDelay
 }
 
 // reroutes gives the routings for one pass over one cancelled flight. It
@@ -221,7 +221,7 @@ func (r *reroutes) flies(f world.Flight) bool {
 	if f.Actual != nil && f.Actual.Cancelled {
 		return false
 	}
-	return !r.s.fate.Of(f).Cancelled && !r.s.isClosed(f.From, f.To) && !r.s.notFlying(f)
+	return !r.s.fateOf(f).Cancelled && !r.s.isClosed(f.From, f.To) && !r.s.notFlying(f)
 }
 
 // room finds a class with seats for the party on a leg: the passenger's
@@ -312,7 +312,7 @@ func (w way) String() string {
 // the record already holds a flight of the trip.
 func (r *reroutes) ways(t irops.Trip) (ways []way, isHeld func(world.Flight) bool) {
 	s := r.s
-	now := int(s.clock.Pos(time.Now()))
+	now := int(s.utcPos(time.Now()))
 	// When the trip was to begin: the passenger is not moved to a flight
 	// that leaves before it.
 	start := 0
@@ -360,13 +360,13 @@ func (r *reroutes) ways(t irops.Trip) (ways []way, isHeld func(world.Flight) boo
 	connects := func(f1, f2 world.Flight, asFlown bool) bool {
 		wait := f2.DepMin - f1.ArrMin
 		if asFlown {
-			wait = f2.DepMin + s.fate.Of(f2).DepDelay - (f1.ArrMin + s.fate.Of(f1).ArrDelay)
+			wait = f2.DepMin + s.fateOf(f2).DepDelay - (f1.ArrMin + s.fateOf(f1).ArrDelay)
 		}
 		return wait >= s.connectTime(f1, f2) && wait <= rerouteWait
 	}
 	arrives := func(f world.Flight, asFlown bool) int {
 		if asFlown {
-			return f.ArrMin + s.fate.Of(f).ArrDelay
+			return f.ArrMin + s.fateOf(f).ArrDelay
 		}
 		return f.ArrMin
 	}
@@ -893,7 +893,7 @@ func (w seatWorld) actPassengers(code string, a airline.Action) (result string, 
 	if err != nil {
 		return "", true, err
 	}
-	if err := t.Reaccommodate(f, s.BookingDate, policy); err != nil {
+	if err := t.Reaccommodate(f, s.dateOf(code), policy); err != nil {
 		return "", true, err
 	}
 	if policy == "" {

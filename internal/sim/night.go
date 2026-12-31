@@ -26,7 +26,7 @@ import (
 // nightDesk tells each carrier of the flights that a night rule stops,
 // and asks the seats.
 func (s *Sim) nightDesk(ctx context.Context) {
-	for _, f := range s.fate.Nights() {
+	for _, f := range s.utcPlan().Nights() {
 		if _, told := s.nightTold.LoadOrStore(dayplan.Key(f), true); told {
 			continue
 		}
@@ -69,7 +69,7 @@ func (s *Sim) askNight(ctx context.Context, f world.Flight) {
 	if s.Airline == nil {
 		return
 	}
-	fate := s.fate.Of(f)
+	fate := s.fateOf(f)
 	text, def := nightText(f, fate)
 	if text == "" {
 		return
@@ -102,7 +102,7 @@ func (s *Sim) askNight(ctx context.Context, f world.Flight) {
 		detail += " Fly: the flight lands at another airport. Its passengers go to their own airport by road when it is within 150 km, or are flown on when it opens, and the scorecard has the cost of each passenger. The aircraft and the crew are at the other airport for their next legs."
 	}
 	// The question closes when the flight would be ready to leave.
-	ask, done := s.untilMinute(ctx, readyAt(f, fate))
+	ask, done := s.untilMinute(ctx, f.Carrier, readyAt(f, fate))
 	defer done()
 	choice := s.Airline.Ask(ask, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
 		Title:   fmt.Sprintf("%s %s", flightName(f), text),
@@ -111,9 +111,9 @@ func (s *Sim) askNight(ctx context.Context, f world.Flight) {
 	if choice == def {
 		return
 	}
-	s.fate.Update(f, func(pf *dayplan.Flight) { pf.CurfewChoice = choice })
-	s.fate.Surface(s.Manifest, s.minute())
-	if now, _ := nightText(f, s.fate.Of(f)); now != "" {
+	s.flightPlan(f).Update(f, func(pf *dayplan.Flight) { pf.CurfewChoice = choice })
+	s.flightPlan(f).Surface(s.Manifest, s.minuteOf(f.Carrier))
+	if now, _ := nightText(f, s.fateOf(f)); now != "" {
 		s.Airline.Emit(f.Carrier, "incident", flightName(f)+" "+now+", as the seat chose", nil)
 	}
 }
@@ -135,7 +135,7 @@ func (s *Sim) diversion(ctx context.Context, t *host.Tenant, f world.Flight, day
 		Kind: mvt.KindDIV, Flight: f.Carrier + strings.TrimLeft(f.Number, "0"),
 		Day: fmt.Sprintf("%02d", day.Day()), Registration: reg, Station: f.To,
 		EA: &mvt.ETA{Time: eta.Format("1504"), Airport: to},
-		SI: "DIVERSION " + diversionReason(s.fate.Of(f).DivertWhy) + " " + f.To,
+		SI: "DIVERSION " + diversionReason(s.fateOf(f).DivertWhy) + " " + f.To,
 	}
 	if err := t.SendOps(ctx, m); err != nil {
 		s.log.Debug("diversion not sent", "flight", f.Carrier+f.Number, "err", err)
