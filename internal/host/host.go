@@ -839,36 +839,51 @@ func (t *Tenant) broadcastAvailability(ctx context.Context, date time.Time, inte
 	// real network carries it: nobody broadcasts an airline in one telex.
 	const flightDatesPerMessage = 24
 
-	send := func() {
+	// The round goes on from the part at which the round before it
+	// stopped, and waits while a link of the world is filling
+	// (avsround.go).
+	var round avsRound
+	send := func(until time.Time) {
 		groups := t.flightDates(date)
 		if len(groups) == 0 {
 			return
 		}
+		parts := (len(groups) + flightDatesPerMessage - 1) / flightDatesPerMessage
 		sent, failed := 0, 0
-		for i := 0; i < len(groups); i += flightDatesPerMessage {
-			end := i + flightDatesPerMessage
-			if end > len(groups) {
-				end = len(groups)
+		wait := func() bool {
+			select {
+			case <-ctx.Done():
+				return false
+			case <-time.After(roundLook):
 			}
+			return time.Now().Before(until)
+		}
+		done := round.run(parts, linksFilling, wait, func(part int) {
+			if ctx.Err() != nil {
+				return
+			}
+			i := part * flightDatesPerMessage
+			end := min(i+flightDatesPerMessage, len(groups))
 			entries := t.availabilityOf(groups[i:end], date, time.Now().UTC())
 			if len(entries) == 0 {
-				continue
+				return
 			}
 			if err := t.sendTypeBTo(ctx, append(t.distributionList(), t.partners...), avs.Build(entries), "AVS"); err != nil {
 				failed++
 			} else {
 				sent++
 			}
-			if ctx.Err() != nil {
-				return
-			}
-		}
+		})
 		if failed > 0 {
 			// Loud, not debug: an undelivered broadcast is a carrier the
 			// network has stopped hearing from, and it hid at debug level
 			// once already.
 			log.Warn("availability broadcast partly undelivered",
 				"carrier", t.Carrier.Designator, "sent", sent, "failed", failed)
+		}
+		if done < parts {
+			log.Debug("the round of availability waited for the links",
+				"carrier", t.Carrier.Designator, "parts", done, "of", parts)
 		}
 	}
 	// The rest of the ladder, for the day the world flies: a class whose
@@ -935,7 +950,7 @@ func (t *Tenant) broadcastAvailability(ctx context.Context, date time.Time, inte
 	case <-ctx.Done():
 		return
 	case <-time.After(2*time.Second + avsPhase(t.Carrier.Designator, interval)):
-		send()
+		send(time.Now().Add(interval))
 	}
 	tick := time.NewTicker(interval)
 	defer tick.Stop()
@@ -944,7 +959,7 @@ func (t *Tenant) broadcastAvailability(ctx context.Context, date time.Time, inte
 		case <-ctx.Done():
 			return
 		case <-tick.C:
-			send()
+			send(time.Now().Add(interval))
 		}
 	}
 }
