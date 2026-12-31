@@ -1882,6 +1882,41 @@ who come back is the world's own, for each market. A search result gives
 alone, which is a quarter of the bookings of 1 direction. No page with
 the share on a long market was opened.
 
+**The load of the advance sales.** `skyd -fill 0.85` is a load that
+flies, as a carrier's report has it: the share of the seats with a
+passenger who comes and has a seat. The advance sales draw a pool of
+travellers for each seat of that load. Of 100 travellers of a pool on a
+flight inside the United States, 73 fly (`fill.BrandedPool`, held by
+`TestFillSellsTheReportsFares`). Some find each fare too dear, a limit
+turns some away, some cancel, and 1 booking in 12 is of a passenger who
+does not come. So a flight that flies 0.85 of its seats holds bookings
+for about 0.93 of them at departure, and a carrier that overbooks sells
+past its seats for that. Until 31 December 2026 the flag and the fill
+said that the load was the bookings at midnight, and the tables of this
+document held the flown load of the world against the load of a report
+with no word on it. A load in this document is the flown load, unless
+the text says booked.
+
+**The pool of a flight between 2 regions.** On a market between 2
+regions fewer of 100 travellers will pay a fare as it is filed. A
+network carrier files its lowest classes there for a round trip, and a
+traveller who does not come back cannot buy them. The market has 2
+travellers in 10 on business, where a short market has 3. With the pool
+of a flight inside the United States such a flight flew 0.73 of its
+seats where the fill was told 0.85. The table T-100 of July 2025 to June
+2026 has the flights between the United States and another country
+0.816 full by seats, and the flights within the United States 0.793. So
+the pool of a flight has a factor (`internal/sim/pool.go`): the share of
+the travellers who will pay 1 of its fares with the rules and the
+travellers of a market inside 1 region, over the share on the market as
+it is. Each share is counted on 4,000 travellers, with each class on
+sale. The fares are those of a multiplier of 1 with the fuel part of
+the market: a carrier that moves its prices does not move its pool, and
+its travellers answer the price itself. A flight inside 1 region has a
+factor of 1. In a test world United has 1.21 between New York and
+London, and Southwest 1.01. The factor is not a lever, and no tool has
+it.
+
 The sales of the day differ. A booking of the day has the flights of
 the return, and the fare engine prices the 2 directions together. A
 traveller who comes back with no Saturday night away is also offered

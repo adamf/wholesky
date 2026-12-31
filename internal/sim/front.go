@@ -84,7 +84,8 @@ type WorldView struct {
 	Airborne int      `json:"airborne"`
 	// Recorded says the schedule is a recorded day and names its source.
 	Recorded string `json:"recorded,omitempty"`
-	// Fill is the share of seats sold before each day begins, and Memory
+	// Fill is the load that the advance sales of each day are for, as the
+	// share of the seats that fly with a passenger, and Memory
 	// says the carriers keep a record of their flights for revenue
 	// management. Crews says each carrier has a roster.
 	Fill   float64 `json:"fill"`

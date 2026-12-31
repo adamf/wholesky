@@ -528,8 +528,10 @@ func TestTheFillSellsToTheTravellersOfTheDate(t *testing.T) {
 			checked[business] = true
 			volume := business*1.2166 + (1-business)*0.6967
 			share := business * 1.2166 / volume
-			fuel := s.fuelDemand(f.From, f.To, f.KM)
-			if fuel <= 0.5 || fuel >= 1 {
+			// The pool of a flight has the count of the fuel part and the
+			// factor of its kind of market (poolOf).
+			fuel := s.fuelDemand(f.From, f.To, f.KM) * s.poolOf(f)
+			if fuel <= 0.5 || fuel >= 1.2 {
 				t.Fatalf("%s-%s: the fuel part of 26 January 2027 leaves %.4f of the travellers", f.From, f.To, fuel)
 			}
 			on := s.fillOptionsOn(0, tuesday)

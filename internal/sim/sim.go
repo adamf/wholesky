@@ -306,9 +306,10 @@ type Options struct {
 	// the flown one: 1 sells only the day the world flies; 4 is the older
 	// window of -1..+2. Zero means 1.
 	SellDays int
-	// Fill, when positive, is the load factor the day's flights already
-	// carry when the day starts: the bookings sold in the weeks before,
-	// written into each carrier's book of record by internal/fill before
+	// Fill, when positive, is the load that the day's flights fly, as a
+	// carrier's report has it: the share of the seats with a passenger
+	// who comes. The bookings sold in the weeks before are for that load.
+	// internal/fill writes them into each carrier's book of record before
 	// the flight day runs, and again after each end-of-day purge. Meant
 	// for a world whose tenants are on Postgres; in memory it is a lot of
 	// records. FillSeed makes the fill reproducible.

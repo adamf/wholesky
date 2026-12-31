@@ -71,6 +71,73 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Fixed
 
+- **A load was the bookings at midnight in the flag and the passengers
+  who flew in a report.** `skyd -fill` said "the load factor the day's
+  flights already carry at 00:00". The fill's own test holds the load of
+  the passengers who come and have a seat, and each table of
+  business.md held the flown load of the world against the load of a
+  report. 1 booking in 12 is of a passenger who does not come. Found on
+  31 December 2026. The flag, the fill, the README and business.md now
+  say 1 thing: the load of a fill is the load that flies
+  ([business.md](business.md#travellers)). The measure of a day of money
+  says the seats booked and the seats flown apart, and the kilometres of
+  the passengers who boarded.
+- **A flight between 2 regions flew 0.73 of its seats where the fill was
+  told 0.85.** The fill draws a pool of travellers for each seat of its
+  load. The number is measured on the flights inside the United States.
+  On a market between 2 regions fewer travellers will pay a fare as it
+  is filed: the lowest classes of a network carrier are for a round
+  trip, and fewer travellers are on business. So the same pool filled
+  fewer seats there. The table T-100 has the flights between the United
+  States and another country as full as the flights within it. Found on
+  31 December 2026 in the owner's report of the loss of Air Canada.
+  Fixed on that day: the pool of a flight has the factor of its kind of
+  market, which is 1 inside a region and about 1.2 for a network carrier
+  between 2 regions (`internal/sim/pool.go`). The first table has the
+  operating margin of a day with no calendar and the share of the seats
+  that fly full, on 26 January 2026 at $1.97 a gallon, before the fix,
+  at 4 loads of the fill.
+
+  | Carrier | 0.85 | 0.90 | 0.93 | 0.96 |
+  | --- | --- | --- | --- | --- |
+  | Air Canada | -1.0 % at 0.754 | 3.4 % at 0.785 | 4.7 % at 0.797 | 6.6 % at 0.806 |
+  | United | 1.7 % at 0.790 | 5.4 % at 0.819 | 6.8 % at 0.833 | 8.4 % at 0.843 |
+  | British Airways | -13.4 % at 0.790 | -9.1 % at 0.821 | -8.2 % at 0.828 | -5.6 % at 0.839 |
+  | Lufthansa | -16.5 % at 0.765 | -11.9 % at 0.787 | -9.5 % at 0.805 | -9.0 % at 0.815 |
+  | KLM | -11.2 % at 0.752 | -6.7 % at 0.777 | -5.8 % at 0.792 | -3.2 % at 0.811 |
+  | Emirates | 15.8 % at 0.751 | 17.5 % at 0.782 | 19.6 % at 0.801 | 21.1 % at 0.812 |
+  | Qantas | 8.0 % at 0.799 | 10.1 % at 0.826 | 12.6 % at 0.842 | 13.2 % at 0.852 |
+  | WestJet | 20.2 % at 0.838 | 23.7 % at 0.875 | 24.7 % at 0.886 | 25.9 % at 0.896 |
+
+  The same on 26 January 2027, at $3.33.
+
+  | Carrier | 0.85 | 0.90 | 0.93 | 0.96 |
+  | --- | --- | --- | --- | --- |
+  | Air Canada | -9.7 % at 0.692 | -4.3 % at 0.729 | -2.0 % at 0.746 | -0.3 % at 0.765 |
+  | United | -5.1 % at 0.745 | -0.3 % at 0.780 | 1.7 % at 0.795 | 3.5 % at 0.811 |
+  | British Airways | -18.5 % at 0.738 | -13.6 % at 0.780 | -10.7 % at 0.796 | -10.3 % at 0.803 |
+  | Lufthansa | -22.0 % at 0.722 | -16.9 % at 0.754 | -14.3 % at 0.770 | -11.6 % at 0.783 |
+  | KLM | -17.6 % at 0.701 | -13.1 % at 0.739 | -9.5 % at 0.758 | -8.5 % at 0.771 |
+  | Emirates | 4.7 % at 0.684 | 9.0 % at 0.724 | 11.3 % at 0.748 | 12.2 % at 0.758 |
+  | Qantas | 1.0 % at 0.751 | 6.0 % at 0.787 | 8.3 % at 0.805 | 10.1 % at 0.821 |
+  | WestJet | 15.5 % at 0.804 | 18.7 % at 0.837 | 21.0 % at 0.857 | 22.4 % at 0.873 |
+
+  The second table has the fill at 0.85, before and after the fix.
+
+  | Carrier | $1.97, before | After | $3.33, before | After |
+  | --- | --- | --- | --- | --- |
+  | Air Canada | -1.0 % at 0.754 | 7.7 % at 0.805 | -9.7 % at 0.692 | 1.2 % at 0.753 |
+  | United | 1.7 % at 0.790 | 7.1 % at 0.820 | -5.1 % at 0.745 | 2.3 % at 0.787 |
+  | British Airways | -13.4 % at 0.790 | -4.7 % at 0.825 | -18.5 % at 0.738 | -9.7 % at 0.778 |
+  | Lufthansa | -16.5 % at 0.765 | -6.4 % at 0.798 | -22.0 % at 0.722 | -10.7 % at 0.757 |
+  | KLM | -11.2 % at 0.752 | -0.8 % at 0.806 | -17.6 % at 0.701 | -5.3 % at 0.769 |
+  | Emirates | 15.8 % at 0.751 | 22.6 % at 0.824 | 4.7 % at 0.684 | 15.3 % at 0.773 |
+  | Qantas | 8.0 % at 0.799 | 11.5 % at 0.819 | 1.0 % at 0.751 | 7.6 % at 0.778 |
+  | WestJet | 20.2 % at 0.838 | 20.1 % at 0.836 | 15.5 % at 0.804 | 15.4 % at 0.802 |
+
+  On the day at $1.97 Air Canada's flights between 2 regions are 0.906
+  booked where they were 0.793, and its other flights 0.890 where they were
+  0.894. It books 0.898 of its seats and flies 0.805.
 - **A traveller who comes back with no Saturday night was shown no fare
   of a round trip.** A network carrier files its 4 lowest classes on a
   market between 2 regions as fares of a round trip with a Saturday
@@ -2728,6 +2795,59 @@ the fixed list, because the world still flies the schedule of before.
 
 ## Open: money
 
+- **A flight has the load of the fill, and not the load of its own
+  record.** The table T-100 has the passengers and the seats of each
+  carrier on each segment to, from and in the United States. The world
+  gives each flight the load of the fill, with a band for the hour and
+  a draw. The table has the 12 months of July 2025 to June 2026 against
+  what the world flew on 26 January 2026, with the fill at 0.85 and the
+  pool of 31 December 2026. A market of the world has 2 to 8 flights,
+  so 1 day is a small sample.
+
+  | Carrier and market | The record | The world |
+  | --- | --- | --- |
+  | Air Canada, Vancouver to Los Angeles | 0.895 | 0.751 |
+  | Air Canada, Toronto to New York LaGuardia | 0.805 | 0.832 |
+  | United, Newark to London | 0.783 | 0.874 |
+  | United, San Francisco to Newark | 0.899 | 0.886 |
+  | United, Chicago to Denver | 0.853 | 0.843 |
+  | British Airways, London to New York | 0.856 | 0.886 |
+  | Lufthansa, Frankfurt to New York | 0.831 | 0.630 |
+  | Emirates, Dubai to New York | 0.749 | 0.808 |
+  | Qantas, Sydney to Los Angeles | 0.766 | 0.798 |
+  | WestJet, Calgary to Las Vegas | 0.844 | 0.892 |
+
+  The load of a flight from the record is not built. It needs 4 parts.
+  `scripts/t100_table.py` keeps the passengers of a segment beside its
+  seats in `data/t100-segments.csv`. The compiler of the schedule by the
+  local clock writes the load of the 12 months on each flight whose
+  carrier and segment are in the record, as a field of the manifest
+  (`internal/world`). A carrier that is not in the record has the load
+  of its own report, from a table with a source for each row. The fill
+  draws the pool of such a flight for that load in place of `-fill`,
+  which stays the load of a flight with no figure. The month stays in
+  the travellers of the date, so the load is of the 12 months and not
+  of 1 month.
+- **The measure of a day of money flies 3 % fewer passengers than a
+  world that runs.** On Saturday 30 January 2027 the measure and a live
+  world of 6 carriers hold the same bookings: 487,175 seats booked on
+  698,650. The measure flies 435,188 of them, which is 0.893, and the
+  live world 447,546, which is 0.919. In the measure 8.1 % are
+  passengers who do not come, and 2.6 % more do not fly. The measure
+  moves no clock and nobody acts in it: a passenger whose first flight
+  is late misses the second, and the rest of the trip of a passenger
+  who does not come is cancelled. In a world that runs the desks hold a
+  flight and book such a passenger again. That reading is not proved:
+  the measure now writes the scorecard's count of each. Found on 31
+  December 2026. The sales of the day are not the cause: at warp 480 a
+  world sells about 90 travellers in a day.
+- **No carrier files a sale fare for a flight behind its curve.** A
+  revenue desk of an airline opens lower classes and files a sale fare
+  when a flight is behind its bookings. The desks of the world set the
+  limits of the classes that are filed, and the pricing desk moves a
+  whole market against a rival. On 26 January 2026, of 100 travellers
+  who look at a long flight of Air Canada, 29 buy nothing with each
+  class on sale. Not built, and no figure of a sale was read.
 - **A long flight of a network carrier is three quarters booked, and
   its front cabins two fifths.** After the fix of 31 December 2026, on
   26 January 2026 at $1.97 a gallon, Air Canada's flights between 2
@@ -2754,7 +2874,19 @@ the fixed list, because the world still flies the schedule of before.
   companies, most often for flights of 5 to 6 hours or more"
   (hospitalitynet.org, read on 30 December 2026). Third, 30 % of the
   leisure travellers of each market do not come back, and are shown no
-  fare of a round trip. That share is the world's own.
+  fare of a round trip. That share is the world's own. Since 31
+  December 2026 the pool of a flight between 2 regions is larger by the
+  travellers who will not pay a fare there
+  ([business.md](business.md#travellers)), and the figures of this item
+  are of before that. With it Air Canada's long flights have 0.906 of
+  their seats booked: 0.970 of the main cabin, 0.925 of premium economy,
+  0.458 of business and 0.379 of first. The main cabin carries what the
+  front cabins do not. Business is 11.5 to 13.6 % of the seats of the
+  long flights of the 6 network carriers of the measure and has 16 to
+  20 % of their fares, at $1,260 to $2,180 for a passenger who paid for
+  it. At 0.75 booked and the same fare the cabin would bring 7 to 13 %
+  more revenue to each carrier, less what those passengers pay in the
+  cabins behind. No figure of the load of a business cabin was read.
 - **In the world by the local clock a network carrier has American's
   seats, and its aircraft fly fewer hours.** Measured on 30 December
   2026 on Saturday 30 January 2027, before the fixes of that day.
@@ -2873,14 +3005,16 @@ the fixed list, because the world still flies the schedule of before.
   the third quarter of 2022 United flew a tenth less capacity than in
   2019, and its flights were 87.1 % full
   ([business.md](business.md#the-fuel-part-of-a-fare)).
-- **A Saturday of January loses two fifths of the revenue of a network
+- **A Saturday of January loses a quarter of the revenue of a network
   carrier.** On Saturday 30 January 2027, at $3.56 a gallon, Air Canada
-  has -40.1 % of margin at 0.600 of its seats, United -35.9 % at 0.641,
-  British Airways -45.5 % at 0.640 and Lufthansa -56.8 % at 0.609. That is
-  after the fixes of 30 and 31 December 2026. The same carriers have
-  -9.7 %, -5.1 %, -18.5 % and -22.0 % on the day with no calendar at
-  $3.33. By the local clock Air Canada has -46.7 % at 0.624, United
-  -34.5 % at 0.678 and British Airways -65.9 % at 0.642 on that Saturday. A
+  has -25.0 % of margin at 0.658 of its seats, United -25.2 % at 0.684,
+  British Airways -33.9 % at 0.680 and Lufthansa -41.0 % at 0.645, by
+  the UTC clock. That is after the fixes of 30 and 31 December 2026,
+  with the pool of a flight between 2 regions. The same carriers have
+  1.2 %, 2.3 %, -9.7 % and -10.7 % on the day with no calendar at $3.33.
+  Before that pool they had -40.1 %, -35.9 %, -45.5 % and -56.8 % on the
+  Saturday. The Saturday by the local clock was not flown with the
+  pool. A
   Saturday has 0.40 of the travellers on business of an ordinary day,
   and that figure is the world's own. The schedule by the UTC clock has
   0.99 of Air Canada's seat-kilometres of the mean day on a Saturday,

@@ -414,8 +414,8 @@ func travellersFollowTheFuel(t *testing.T, s *Sim) {
 			if got := s.fuelDemand(f.From, f.To, f.KM+500); math.Abs(got-count) > 1e-9 {
 				t.Errorf("%s-%s: the market has %.6f of its travellers, want %.6f", f.From, f.To, got, count)
 			}
-			want := s.shareOf(f) * count
-			if got := opts.Share(f); math.Abs(got-want) > 1e-9 || got >= s.shareOf(f) {
+			want := s.shareOf(f) * count * s.poolOf(f)
+			if got := opts.Share(f); math.Abs(got-want) > 1e-9 || got >= s.shareOf(f)*s.poolOf(f) {
 				t.Errorf("%s%s: the pool of the flight is %.6f, want %.6f, which is under the %.6f of a world with no part", f.Carrier, f.Number, got, want, s.shareOf(f))
 			}
 		}

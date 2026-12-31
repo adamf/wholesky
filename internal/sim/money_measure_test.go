@@ -7,6 +7,7 @@ import (
 	"log/slog"
 	"os"
 	"sort"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
@@ -30,12 +31,14 @@ type flownLeg struct {
 }
 
 // flyLegs gives each flight its ground timetable from the name list to
-// the door, 8 flights at a time, and says how many passengers boarded.
-// The clock stands still.
-func flyLegs(ctx context.Context, t *testing.T, legs []flownLeg) int {
+// the door, 8 flights at a time, and says how many passengers boarded,
+// in all and on each flight by the name of its leg (legName). The clock
+// stands still.
+func flyLegs(ctx context.Context, t *testing.T, legs []flownLeg) (int, map[string]int) {
 	t.Helper()
 	var mu sync.Mutex
 	boarded := 0
+	byLeg := map[string]int{}
 	work := make(chan flownLeg)
 	var wg sync.WaitGroup
 	for i := 0; i < 8; i++ {
@@ -79,6 +82,7 @@ func flyLegs(ctx context.Context, t *testing.T, legs []flownLeg) int {
 				if fl, err := l.tn.DCS.Flight(key); err == nil {
 					mu.Lock()
 					boarded += fl.Counts().Boarded
+					byLeg[legName(l.f.Carrier, l.f.Number, l.f.From)] = fl.Counts().Boarded
 					mu.Unlock()
 				}
 			}
@@ -89,7 +93,7 @@ func flyLegs(ctx context.Context, t *testing.T, legs []flownLeg) int {
 	}
 	close(work)
 	wg.Wait()
-	return boarded
+	return boarded, byLeg
 }
 
 // moneyRow is a carrier's day of a measured world: its scorecard at the
@@ -137,8 +141,19 @@ type moneyRow struct {
 	Ticketed int
 	// PassengerKM is the kilometres of the passengers who are booked on
 	// the flights that flew, and SeatKM the kilometres of the seats of
-	// those flights.
-	PassengerKM, SeatKM float64
+	// those flights. FlownKM is the kilometres of the passengers who
+	// boarded: a report's load factor is FlownKM over SeatKM.
+	PassengerKM, SeatKM, FlownKM float64
+	// Target is the load that the booking windows were sold to. Denied
+	// and Volunteers are the passengers of the day with no seat at the
+	// gate.
+	Target             float64
+	Denied, Volunteers int
+	// Misconnected is the passengers who missed a connection because the
+	// flight before was late, and NoShows what the scorecard has of the
+	// passengers who did not come for a flight that left.
+	Misconnected int
+	NoShows      airline.NoShows
 	// Windows is what the booking windows of the carrier's flights did,
 	// by the kind of flight: "long" between 2 regions and "short" inside
 	// 1. Cabins is the same by kind and cabin, as "long/C".
@@ -223,7 +238,7 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 		}
 	}
 	sort.SliceStable(legs, func(i, j int) bool { return legs[i].f.DepMin < legs[j].f.DepMin })
-	flyLegs(ctx, t, legs)
+	_, boardedOn := flyLegs(ctx, t, legs)
 	var rows []moneyRow
 	for _, code := range codes {
 		// The date of the calendar and the price of fuel are of the
@@ -237,7 +252,7 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 		}
 		sc := w.scoreAt(code, dayEnd)
 		own, _ := s.defectCost(code, dayEnd)
-		var scheduled, paxKM, seatKM float64
+		var scheduled, paxKM, seatKM, flownKM float64
 		var fuelPart int64
 		for _, f := range s.flying(code) {
 			if f.Operator == "" {
@@ -249,6 +264,7 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 				fuelPart += int64(on) * s.fuelPart(code, f.KM)
 				paxKM += float64(on) * float64(f.KM)
 				seatKM += float64(seats) * float64(f.KM)
+				flownKM += float64(boardedOn[legName(f.Carrier, f.Number, f.From)]) * float64(f.KM)
 			}
 		}
 		// What the booking windows did, by the kind of flight and by cabin.
@@ -282,7 +298,32 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 			Fuel: fuel, Business: business, Leisure: leisure, Travellers: travellers,
 			Bridge:   w.bridgeAt(code, sc, dayEnd, date.Weekday().String()),
 			FuelPaid: s.econ.fuelPaid(code, 0), FuelSteps: s.econ.fuelSteps(code, 0), FuelShare: share, FuelPart: fuelPart,
-			Fares: acct.Flown + acct.Fees, Ticketed: acct.Passengers, PassengerKM: paxKM, SeatKM: seatKM, Windows: windows, Cabins: inCabins})
+			Fares: acct.Flown + acct.Fees, Ticketed: acct.Passengers, PassengerKM: paxKM, SeatKM: seatKM, FlownKM: flownKM, Target: opts.Fill, Denied: sc.Denied, Volunteers: sc.Volunteers, Misconnected: sc.Misconnected, NoShows: sc.NoShows,
+			Windows: windows, Cabins: inCabins})
+	}
+	// WHOLESKY_SEGMENTS names markets of a carrier, as "AC:YVR-LAX
+	// UA:ORD-DEN". The measure says what the flights of each market
+	// carried, in both directions, to hold against the record of the
+	// market.
+	for _, word := range strings.Fields(os.Getenv("WHOLESKY_SEGMENTS")) {
+		code, pair, ok := strings.Cut(word, ":")
+		a, b, pairOK := strings.Cut(pair, "-")
+		if !ok || !pairOK {
+			t.Fatalf("WHOLESKY_SEGMENTS has %q: want a market as AC:YVR-LAX", word)
+		}
+		var n, seats, booked, flew int
+		s.rev.mu.Lock()
+		for _, f := range s.flying(code) {
+			if (f.From != a || f.To != b) && (f.From != b || f.To != a) {
+				continue
+			}
+			name := legName(f.Carrier, f.Number, f.From)
+			n, seats, booked, flew = n+1, seats+f.Seats, booked+s.rev.window[name].Booked, flew+boardedOn[name]
+		}
+		s.rev.mu.Unlock()
+		if seats > 0 {
+			t.Logf("SEGMENT %s %s-%s: %d flights, %d seats, %.3f booked, %.3f flown", code, a, b, n, seats, float64(booked)/float64(seats), float64(flew)/float64(seats))
+		}
 	}
 	return rows
 }
@@ -337,8 +378,12 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 			if r.Revenue > 0 {
 				margin = float64(r.Revenue-r.Cost) / float64(r.Revenue)
 			}
-			t.Logf("%-9s %s %s (%s): %d flights, %d cancelled, load %.3f, revenue $%d, cost $%d, margin %.3f, in the bridge %.3f; fuel $%.3f a gallon, travellers %.3f",
-				r.Day, r.Date, r.Carrier, r.Kind, r.Flights, r.Cancelled, r.Bridge.Load, r.Revenue/100, r.Cost/100, margin, r.Bridge.Margin, r.Fuel, r.Travellers)
+			booked, seats := 0, 0
+			for _, w := range r.Windows {
+				booked, seats = booked+w.Booked, seats+w.Seats
+			}
+			t.Logf("%-9s %s %s (%s): %d flights, %d cancelled, sold for a load of %.2f, %.3f of the seats booked, %.3f flown, revenue $%d, cost $%d, margin %.3f, in the bridge %.3f; fuel $%.3f a gallon, travellers %.3f",
+				r.Day, r.Date, r.Carrier, r.Kind, r.Flights, r.Cancelled, r.Target, float64(booked)/float64(max(seats, 1)), r.Bridge.Load, r.Revenue/100, r.Cost/100, margin, r.Bridge.Margin, r.Fuel, r.Travellers)
 			t.Logf("          the carrier pays $%.3f a gallon over 60 days: %d steps at a share of %.2f, and about $%d of its revenue is the fuel part; fares $%d of %d passengers ticketed",
 				r.FuelPaid, r.FuelSteps, r.FuelShare, r.FuelPart/100, r.Fares/100, r.Ticketed)
 			checkBridge(t, r.Carrier, airline.Scorecard{Revenue: r.Revenue, Cost: r.Cost, Costs: r.Costs}, r.Bridge)
@@ -395,6 +440,13 @@ func TestWhatAWeekOfMoneyIsOnAWorld(t *testing.T) {
 		opts := Options{Fill: 0.85, FillSeed: 3, BurnIn: 9, Groups: true, Loyalty: true}
 		if os.Getenv("WHOLESKY_CALENDAR") == "1" {
 			opts.Calendar, opts.BurnIn = true, 21
+		}
+		// WHOLESKY_FILL is the load that the booking windows are sold to,
+		// in place of 0.85.
+		if v := os.Getenv("WHOLESKY_FILL"); v != "" {
+			if opts.Fill, err = strconv.ParseFloat(v, 64); err != nil || opts.Fill <= 0 || opts.Fill > 1 {
+				t.Fatalf("WHOLESKY_FILL is %q: want a load over 0 and to 1 (%v)", v, err)
+			}
 		}
 		if v := os.Getenv("WHOLESKY_DATE"); v != "" {
 			if opts.EconomyStart, err = time.Parse("2006-01-02", v); err != nil {

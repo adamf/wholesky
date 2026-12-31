@@ -33,7 +33,10 @@ import (
 
 // economy is one world's economy.
 type economy struct {
-	fuel *fuel.Market
+	// pools is the factor of each carrier's pool by kind of market
+	// (pool.go).
+	pools poolShares
+	fuel  *fuel.Market
 	// carrierDay, when set, is the day of the fuel market of a carrier's
 	// operating day (dayFor).
 	carrierDay func(carrier string) int

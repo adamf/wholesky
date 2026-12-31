@@ -60,9 +60,11 @@ import (
 
 // Options shape a fill.
 type Options struct {
-	// LoadFactor is the share of each flight's seats holding a booking at
-	// midnight, before the day's own selling. Flights vary around it. Zero
-	// fills nothing.
+	// LoadFactor is the load that the flights fly, as a carrier's report
+	// has it: the share of the seats with a passenger who comes and has a
+	// seat. The pool of each flight is drawn for it (pool), and the
+	// bookings at midnight are more than it by the passengers who do not
+	// come. Flights vary around it. Zero fills nothing.
 	LoadFactor float64
 	// Seed makes the fill reproducible; the same seed fills the same day.
 	Seed int64

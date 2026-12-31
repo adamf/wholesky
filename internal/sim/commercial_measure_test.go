@@ -103,7 +103,7 @@ func flyCommercialDay(t *testing.T, raw []byte, codes []string, opts Options, ch
 	}
 	sort.SliceStable(legs, func(i, j int) bool { return legs[i].f.DepMin < legs[j].f.DepMin })
 	out.flights = len(legs)
-	out.boarded = flyLegs(ctx, t, legs)
+	out.boarded, _ = flyLegs(ctx, t, legs)
 	for _, code := range codes {
 		out.score[code] = w.scoreAt(code, dayEnd)
 	}

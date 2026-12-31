@@ -420,7 +420,8 @@ bookings made on the day of travel.
 
 A filled 737 sends a name list of 3 parts. The first family party folded
 a Type B line, and jetway v0.1.33 and v0.1.35 exist because of this.
-`-fill 0.85` is a holiday load. With its 5 largest carriers the recorded
+`-fill 0.85` is the load of a carrier's report: 85 % of the seats fly
+with a passenger. With its 5 largest carriers the recorded
 day is 14,733 flights and 1.9 million passengers
 ([docs/demo.md](docs/demo.md#before-they-arrive)).
 
