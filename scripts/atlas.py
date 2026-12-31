@@ -1837,7 +1837,8 @@ def fig_fuel_week(D):
         v = T["back"][c["key"]]
         yb = by0 + j * 15 + 5
         g.text(bx0 - 8, yb + 4, c["name"], "ts", "end")
-        g.rect(bx0, yb - 3, v * bpx, 6, "d")
+        # A share below 0 is a bar to the left of the line of 0.
+        g.rect(bx0 + min(v, 0) * bpx, yb - 3, abs(v) * bpx, 6, "d")
     for p in Fw["published"]:
         g.open("%s: %s of the fuel cost increase came back." % (p["who"], p["words"]))
         g.line(bx0 + p["back"] * bpx, by0 - 6, bx0 + p["back"] * bpx, by0 + len(car) * 15 + 4, "la")
