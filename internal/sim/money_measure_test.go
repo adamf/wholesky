@@ -15,6 +15,7 @@ import (
 	"github.com/adamf/jetway/pkg/dcs"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/world"
@@ -138,6 +139,20 @@ type moneyRow struct {
 	// the flights that flew, and SeatKM the kilometres of the seats of
 	// those flights.
 	PassengerKM, SeatKM float64
+	// Windows is what the booking windows of the carrier's flights did,
+	// by the kind of flight: "long" between 2 regions and "short" inside
+	// 1. Cabins is the same by kind and cabin, as "long/C".
+	Windows map[string]windowSum
+	Cabins  map[string]fill.CabinSales
+}
+
+// windowSum is the booking windows of some flights together: the seats,
+// the seats that the pools were drawn for, the travellers of the pools,
+// and where they went. Each count is in passengers.
+type windowSum struct {
+	Flights, Seats, Target, Pool, Booked, Cancelled, Refused, Spilled, Recaptured, NoShows, Awards int
+	Fares                                                                                          int64
+	SeatKM, BookedKM                                                                               float64
 }
 
 // flyMoneyDay boots a world, sells its booking windows for the days of
@@ -236,6 +251,29 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 				seatKM += float64(seats) * float64(f.KM)
 			}
 		}
+		// What the booking windows did, by the kind of flight and by cabin.
+		windows, inCabins := map[string]windowSum{}, map[string]fill.CabinSales{}
+		s.rev.mu.Lock()
+		for _, f := range s.flying(code) {
+			r, ok := s.rev.window[legName(f.Carrier, f.Number, f.From)]
+			if !ok {
+				continue
+			}
+			kind := "short"
+			if s.econ.region[f.From] != s.econ.region[f.To] {
+				kind = "long"
+			}
+			x := windows[kind]
+			x.Flights, x.Seats, x.Target, x.Pool, x.Booked = x.Flights+1, x.Seats+r.Seats, x.Target+r.Target, x.Pool+r.Pool, x.Booked+r.Booked
+			x.Cancelled, x.Refused, x.Spilled, x.Recaptured, x.NoShows = x.Cancelled+r.Cancelled, x.Refused+r.Refused, x.Spilled+r.Spilled, x.Recaptured+r.Recaptured, x.NoShows+r.NoShows
+			x.Awards, x.Fares = x.Awards+r.Loyalty.Awards, x.Fares+r.Fares
+			x.SeatKM, x.BookedKM = x.SeatKM+float64(r.Seats)*float64(f.KM), x.BookedKM+float64(r.Booked)*float64(f.KM)
+			windows[kind] = x
+			for cab, c := range r.Cabins {
+				inCabins[kind+"/"+cab] = inCabins[kind+"/"+cab].Plus(c)
+			}
+		}
+		s.rev.mu.Unlock()
 		share, _ := s.fuelShare(code)
 		acct := s.Ledger.AccountOf(code)
 		rows = append(rows, moneyRow{Day: date.Weekday().String(), Date: date.Format("2006-01-02"), Carrier: code, Kind: w.bridgeAt(code, sc, dayEnd, "").Kind,
@@ -244,7 +282,7 @@ func flyMoneyDay(t *testing.T, m *world.Manifest, opts Options) []moneyRow {
 			Fuel: fuel, Business: business, Leisure: leisure, Travellers: travellers,
 			Bridge:   w.bridgeAt(code, sc, dayEnd, date.Weekday().String()),
 			FuelPaid: s.econ.fuelPaid(code, 0), FuelSteps: s.econ.fuelSteps(code, 0), FuelShare: share, FuelPart: fuelPart,
-			Fares: acct.Flown + acct.Fees, Ticketed: acct.Passengers, PassengerKM: paxKM, SeatKM: seatKM})
+			Fares: acct.Flown + acct.Fees, Ticketed: acct.Passengers, PassengerKM: paxKM, SeatKM: seatKM, Windows: windows, Cabins: inCabins})
 	}
 	return rows
 }

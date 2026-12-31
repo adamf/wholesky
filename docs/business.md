@@ -1593,7 +1593,10 @@ The world now has 2 parts (`internal/sim/fuelfare.go`).
    of a carrier moves it. A carrier that carries more than that part is
    over the market, and its travellers answer as they answer any dear
    fare. A market that no carrier flies nonstop has the part of the home
-   carrier of its origin.
+   carrier of its origin. The part of a market is of the UTC day of the
+   world for each of its carriers: a traveller compares them at 1
+   moment. A carrier's own fares have the part of its own operating
+   day.
 2. **The count.** The travellers of a market are fewer by the price.
    The price is the mean fare of the market, which is the lowest regular
    fare times 1.21. The count is the price with the part over the price
@@ -1854,13 +1857,30 @@ booking dates.
 A booking of the advance sales is 1 direction of a trip. Of the leisure
 travellers 70 % come back, and 75 % have a Saturday night away. Of the
 business travellers 80 % come back, and 20 % have a Saturday night away.
-A traveller who comes back with a Saturday night away buys a fare of a
-round trip for this direction, at the fare of 1 direction. That is
-52.5 % of the leisure travellers and 16 % of the business travellers.
-The record has the fare basis of the round trip and 1 fare component.
-The other direction is a booking of its own day. Each other traveller is
-shown the fares of 1 direction alone. Until 30 December 2026 the advance
-sales showed a fare of a round trip to no traveller.
+A traveller who comes back can buy a fare of a round trip for this
+direction, at the fare of 1 direction. The record has the fare basis of
+the round trip and 1 fare component. The other direction is a booking of
+its own day. A traveller who does not come back is shown the fares of 1
+direction alone. Until 30 December 2026 the advance sales showed a fare
+of a round trip to no traveller.
+
+A traveller who comes back, and whose stay has no Saturday night, can
+stay one. The night has a cost to the traveller: 1.75 times the lowest
+fare for a leisure traveller and 2.25 times for a business traveller, as
+above. The advance sales show the fare of a round trip with that cost,
+as the shop of the day does. So the traveller buys a fare with no such
+rule where the traveller will pay it, and the fare of the round trip
+where not. The choice model has a restriction as a cost: a traveller
+removes the offers over the maximum price alone
+([research/rm-fares.md](research/rm-fares.md), section 4.7). Of the
+leisure travellers 52.5 % have the fare of a round trip with no cost of
+the night, and 17.5 % with it. Of the business travellers 16 % have it
+with no cost and 64 % with it. Until 31 December 2026 the advance sales
+showed the fare to the first group alone. The share of the travellers
+who come back is the world's own, for each market. A search result gives
+39 to 44 % of the itineraries within the United States as one direction
+alone, which is a quarter of the bookings of 1 direction. No page with
+the share on a long market was opened.
 
 The sales of the day differ. A booking of the day has the flights of
 the return, and the fare engine prices the 2 directions together. A

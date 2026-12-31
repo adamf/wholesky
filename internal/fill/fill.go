@@ -430,6 +430,12 @@ type Result struct {
 	// passengers booked here whom another departure of the carrier had
 	// turned away. They are in Booked.
 	Spilled, Recaptured int
+	// Target is the seats that the pool of the flight is drawn for. Pool
+	// is the travellers of that pool who looked at the flight, as
+	// passengers. Refused is those of them who bought nothing and whom no
+	// limit turned away: each fare that the rules sell them is over what
+	// they will pay, or the rules sell them none.
+	Target, Pool, Refused int
 	// Brands is the passengers booked by brand, with the leg's part of
 	// what they paid, where the carrier has a ladder of brands.
 	Brands map[string]BrandSales
@@ -866,6 +872,8 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	// What each flight's limits turned away, and what it took in from
 	// another departure.
 	spilled, recaptured := make([]int, len(flights)), make([]int, len(flights))
+	// What each flight's pool was, and who of it refused each fare.
+	pooled, refused := make([]int, len(flights)), make([]int, len(flights))
 	// The seats of each flight that were booked and cancelled before the
 	// day, and the fares of those bookings that the carrier kept.
 	dropped, keptBy := make([]int, len(flights)), make([]float64, len(flights))
@@ -1691,8 +1699,9 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	}
 	// ruled reports whether the rules of a fare sell it to a traveller
 	// for the legs: the cabin, the advance purchase, the channel and the
-	// account. A fare of a round trip is sold to a traveller who comes
-	// back, with a Saturday night away.
+	// account. A fare of a round trip, or one that wants a Saturday night
+	// away, is sold to a traveller who comes back. A traveller whose stay
+	// has no such night has the fare with the cost of the night (choose).
 	ruled := func(idx []int, r rung, want market.Traveller) bool {
 		return offered(idx, r.class) && r.ap <= want.Lead && has(r.channels, want.Channel) &&
 			(len(r.accts) == 0 || (want.Account != "" && has(r.accts, want.Account))) &&
@@ -1811,7 +1820,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 			list := ladder.For(r.class)
 			if len(list) == 0 {
-				offers = append(offers, market.Offer{Price: r.amount, Refundable: r.refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred, Reward: reward(r.amount, 1), Comfort: comfort})
+				offers = append(offers, market.Offer{Price: r.amount, Refundable: r.refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred, Reward: reward(r.amount, 1), Comfort: comfort, SaturdayNight: r.back})
 				classes, amounts, nests = append(classes, r.class), append(amounts, r.amount), append(nests, nest)
 				brands, terms = append(brands, nil), append(terms, tariff.TermsOf(r.class))
 				continue
@@ -1826,7 +1835,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 					amount += b.StepCents(low)
 				}
 				as := tariff.Terms{Refundable: r.refundable, NoChanges: tariff.TermsOf(r.class).NoChanges}.Under(*b)
-				o := market.Offer{Price: amount, Refundable: as.Refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred, Reward: reward(amount, b.Earns()), Comfort: comfort}
+				o := market.Offer{Price: amount, Refundable: as.Refundable, ChangeFee: r.fee, Channel: t.Channel, Depart: t.Preferred, Reward: reward(amount, b.Earns()), Comfort: comfort, SaturdayNight: r.back}
 				switch b.Changes {
 				case brand.ChangesFree:
 					o.ChangeFee = false
@@ -2529,6 +2538,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			}
 			for _, who := range travellers(f, target[i]-spoken(i)) {
 				t := who.t
+				pooled[i] += t.Party
 				// The day of the carrier's offer of a seat in front has
 				// come when a traveller books after it.
 				if offering.Price > 0 && !offerMade[i] && t.Lead < offering.Days {
@@ -2599,6 +2609,9 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				default:
 					var looked [1]bool
 					class, spill, gone = choose(idx, t, who.need, looked[:])
+				}
+				if class == "" && !spill {
+					refused[i] += t.Party
 				}
 				if class == "" && spill {
 					// The carrier's limits turned the traveller away. The
@@ -2773,6 +2786,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				r.Boarded, r.Denied, r.Spoiled = r.Boarded+moved, short-moved, max(spoiled-moved, 0)
 				r.Fares, r.Classes = int64(math.Round(legFares[i])), legClasses[i]
 				r.Spilled, r.Recaptured = spilled[i], recaptured[i]
+				r.Target, r.Pool, r.Refused = target[i], pooled[i], refused[i]
 				r.Cancelled, r.Kept = dropped[i], int64(math.Round(keptBy[i]))
 				if legBrands != nil {
 					r.Brands = legBrands[i]

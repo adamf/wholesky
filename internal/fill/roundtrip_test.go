@@ -74,7 +74,8 @@ func repriced(r *pnr.PNR) bool {
 }
 
 // A traveller who comes back, with a Saturday night away, buys a fare of
-// a round trip for this direction. No other traveller does.
+// a round trip for this direction. A traveller who does not come back
+// buys none.
 //
 // One flight from AAA to BBB has the fares of fenced. Each traveller is
 // alone and books 30 days out, but for the second.
@@ -83,12 +84,10 @@ func repriced(r *pnr.PNR) bool {
 //     200.00.
 //  2. The same, 15 days out, and pays 260.00: V wants 21 days. L at
 //     250.00.
-//  3. Comes back with no Saturday night, and pays 260.00: V and L are not
-//     for this traveller, and K is 300.00. No fare.
-//  4. Has a Saturday night and does not come back, and pays 260.00: no
+//  3. Has a Saturday night and does not come back, and pays 260.00: no
 //     fare.
-//  5. Does not come back, and pays 320.00: K at 300.00.
-//  6. Comes back with a Saturday night, and pays 150.00: no fare.
+//  4. Does not come back, and pays 320.00: K at 300.00.
+//  5. Comes back with a Saturday night, and pays 150.00: no fare.
 //
 // So 3 seats are sold, 1 each in V, L and K, for 750.00. Each record has
 // the fare that its traveller paid, the fare basis of that fare, and the
@@ -96,7 +95,7 @@ func repriced(r *pnr.PNR) bool {
 func TestATravellerWhoComesBackBuysAFareOfARoundTrip(t *testing.T) {
 	m := &world.Manifest{Flights: []world.Flight{flight("0001", "AAA", "BBB", 8*60, 11*60, 100)}}
 	pool := map[string][]drawn{"0001": {
-		goer(30, 22000, true, true), goer(15, 26000, true, true), goer(30, 26000, true, false),
+		goer(30, 22000, true, true), goer(15, 26000, true, true),
 		goer(30, 26000, false, true), goer(30, 32000, false, false), goer(30, 15000, true, true),
 	}}
 	plan, recs := booked(t, m, fenced(), pool)
@@ -125,6 +124,61 @@ func TestATravellerWhoComesBackBuysAFareOfARoundTrip(t *testing.T) {
 	// the fares of a trip with the fare of this direction.
 	if got := TripFares(fenced(), "UA", m.Flights[0]); got["V"] != 20000 || got["L"] != 25000 || got["K"] != 30000 || got["Y"] != 72000 {
 		t.Errorf("the fares of the trip are %v; want V 20000, L 25000, K 30000 and Y 72000", got)
+	}
+}
+
+// A traveller who comes back, and whose stay has no Saturday night, can
+// stay one at a cost. The fare is then shown with that cost: the
+// traveller buys a fare with no such rule where the traveller will pay
+// it, and the fare of the round trip where not. Until 31 December 2026
+// the fill showed such a traveller no fare of a round trip.
+//
+// One flight from AAA to BBB has the fares of fenced: K at 300.00, L at
+// 250.00 with a Saturday night, and V at 200.00 for a round trip. Each
+// traveller is alone, books 30 days out, and comes back.
+//
+//  1. No Saturday night, which costs the traveller 150.00, and pays
+//     260.00 at most. K is over that. V costs 350.00 in all and L 400.00:
+//     V at 200.00.
+//  2. No Saturday night at 150.00, and pays 320.00. K costs 300.00 in all
+//     and V 350.00: K at 300.00. The rule keeps this traveller out of
+//     the low fare.
+//  3. No Saturday night at 60.00, and pays 320.00. V costs 260.00 in all,
+//     under the 300.00 of K: V at 200.00.
+//  4. No Saturday night at 150.00, and pays 190.00: no fare.
+//  5. A Saturday night, and pays 320.00. No fare has a cost of the night:
+//     V at 200.00.
+//
+// So 4 seats are sold, 3 in V and 1 in K, for 900.00, and each record has
+// the fare that its traveller chose.
+func TestATravellerWithNoSaturdayNightStaysOneAtACost(t *testing.T) {
+	m := &world.Manifest{Flights: []world.Flight{flight("0001", "AAA", "BBB", 8*60, 11*60, 100)}}
+	stays := func(most, night int64, has bool) drawn {
+		d := goer(30, most, true, has)
+		d.t.SaturdayCost = night
+		return d
+	}
+	pool := map[string][]drawn{"0001": {
+		stays(26000, 15000, false), stays(32000, 15000, false), stays(32000, 6000, false), stays(19000, 15000, false), stays(32000, 15000, true),
+	}}
+	plan, recs := booked(t, m, fenced(), pool)
+	if plan.Sold != 4 || plan.Classes["V"] != 3 || plan.Classes["K"] != 1 || plan.Classes["L"] != 0 || plan.Fares != 90000 {
+		t.Errorf("%d seats sold, V %d, K %d, L %d, fares %d; want 4, 3, 1, 0 and 90000", plan.Sold, plan.Classes["V"], plan.Classes["K"], plan.Classes["L"], plan.Fares)
+	}
+	if len(recs) != 4 {
+		t.Fatalf("%d records, want 4", len(recs))
+	}
+	want := map[string][2]any{"V": {"VLX21", int64(20000)}, "K": {"KA14", int64(30000)}}
+	for _, r := range recs {
+		sg := r.Segments[0]
+		w, ok := want[sg.Class]
+		if !ok {
+			t.Errorf("a record in class %s", sg.Class)
+			continue
+		}
+		if repriced(r) || r.Pricing == nil || sg.FareBasis != w[0] || r.Pricing.Passengers[0].Base != w[1] || r.Pricing.Passengers[0].Taxes != 1000 {
+			t.Errorf("the record in class %s: basis %s, pricing %+v, remarks %v; want the basis %s, %d cents as the traveller chose and 1000 cents of tax", sg.Class, sg.FareBasis, r.Pricing, r.Remarks, w[0], w[1])
+		}
 	}
 }
 

@@ -238,11 +238,11 @@ func (s *Sim) fuelPart(carrier string, km int) int64 {
 const fuelElasticity = -0.8
 
 // rulePart is the fuel part that a carrier's fares of 1 flight of a
-// length carry at the rule of the autopilot, in dollars: its own steps,
-// with its hedges, times the fuel of its own fleet for a passenger. The
-// carrier's lever is not in it.
-func (s *Sim) rulePart(carrier string, km int) float64 {
-	steps := s.econ.fuelSteps(strings.ToUpper(carrier), int(s.dayOf(carrier)))
+// length carry at the rule of the autopilot on a day of the fuel market,
+// in dollars: its own steps of that day, with its hedges, times the fuel
+// of its own fleet for a passenger. The carrier's lever is not in it.
+func (s *Sim) rulePart(carrier string, km, day int) float64 {
+	steps := s.econ.fuelSteps(strings.ToUpper(carrier), day)
 	return autopilotFuelShare * float64(steps) * fuelStep * s.econ.passengerGallons(carrier, km)
 }
 
@@ -254,10 +254,17 @@ func (s *Sim) rulePart(carrier string, km int) float64 {
 // with neither, and a flight of a length with no market, has the part of
 // a carrier with no hedge and the fleet of the world's whole schedule.
 // No lever of a carrier is in it.
+//
+// The part of a market is of the UTC day of the world for each of its
+// carriers. A traveller compares the carriers of a market at 1 moment,
+// so a market has 1 amount, also when 2 of its carriers are in 2
+// operating days. A carrier's own fares have the part of its own
+// operating day (fuelPart).
 func (s *Sim) marketFuel(o, d string, km int) int64 {
 	if s.econ == nil {
 		return 0
 	}
+	day := int(s.utcDay())
 	var sum, n float64
 	if s.commerce != nil {
 		a, b := o, d
@@ -272,17 +279,17 @@ func (s *Sim) marketFuel(o, d string, km int) int64 {
 		// The sum is made in 1 order, so that 2 machines have 1 amount.
 		sort.Strings(codes)
 		for _, code := range codes {
-			sum += s.rulePart(code, km) * float64(by[code])
+			sum += s.rulePart(code, km, day) * float64(by[code])
 			n += float64(by[code])
 		}
 		if home := s.commerce.home[o]; n == 0 && home != "" {
-			sum, n = s.rulePart(home, km), 1
+			sum, n = s.rulePart(home, km, day), 1
 		}
 	}
 	if n == 0 {
 		// A carrier with no code has no hedge, and the fleet of the
 		// world's whole schedule.
-		sum, n = s.rulePart("", km), 1
+		sum, n = s.rulePart("", km, day), 1
 	}
 	return int64(math.Round(sum/n)) * 100
 }

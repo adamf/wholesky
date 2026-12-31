@@ -71,6 +71,50 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Fixed
 
+- **A traveller who comes back with no Saturday night was shown no fare
+  of a round trip.** A network carrier files its 4 lowest classes on a
+  market between 2 regions as fares of a round trip with a Saturday
+  night. The advance sales showed them to a traveller who comes back and
+  whose stay has that night, and to no other. A leisure traveller in 4
+  of those who come back has no such night. The lowest fare for that
+  traveller was class K, at 1.25 times the lowest regular fare. The
+  choice model that the travellers are from has a restriction as a cost
+  to the traveller, and the shop of the day sold the stay with a
+  Saturday night at that cost already. The item was open since 30
+  December 2026. Fixed on 31 December 2026: the advance sales show the
+  fare of a round trip to each traveller who comes back, with the cost
+  of the night for a traveller whose stay has none
+  ([business.md](business.md#travellers)). The table has the operating
+  margin of a day with no calendar and the share of the seats that are
+  full, on 26 January 2026 at $1.97 a gallon and on 26 January 2027 at
+  $3.33. Both columns of "before" have the fixes of 30 December 2026.
+
+  | Carrier | $1.97, before | After | $3.33, before | After |
+  | --- | --- | --- | --- | --- |
+  | Air Canada | -3.6 % at 0.722 | -1.0 % at 0.754 | -12.1 % at 0.678 | -9.7 % at 0.692 |
+  | United | -0.2 % at 0.776 | 1.7 % at 0.790 | -6.3 % at 0.733 | -5.1 % at 0.745 |
+  | British Airways | -16.1 % at 0.774 | -13.4 % at 0.790 | -19.3 % at 0.729 | -18.5 % at 0.738 |
+  | Lufthansa | -19.1 % at 0.749 | -16.5 % at 0.765 | -25.4 % at 0.709 | -22.0 % at 0.722 |
+  | KLM | -13.9 % at 0.728 | -11.2 % at 0.752 | -19.3 % at 0.694 | -17.6 % at 0.701 |
+  | Emirates | 12.3 % at 0.713 | 15.8 % at 0.751 | 3.5 % at 0.665 | 4.7 % at 0.684 |
+  | Qantas | 6.7 % at 0.787 | 8.0 % at 0.799 | -0.6 % at 0.743 | 1.0 % at 0.751 |
+  | WestJet | 20.2 % at 0.838 | 20.2 % at 0.838 | 15.5 % at 0.804 | 15.5 % at 0.804 |
+
+  On the day at $1.97 the main cabin of Air Canada's flights between 2
+  regions is 0.848 booked where it was 0.778, and its other flights have
+  0.905. Of 100 travellers who look at such a flight, 27 bought nothing
+  with no limit in the way, where 33 did. On Saturday 30 January 2027,
+  with the calendar, Air Canada has -40.1 % at 0.600 by the UTC clock
+  where it had -44.4 % at 0.586, and -46.7 % at 0.624 by the local clock
+  where it had -50.8 % at 0.614.
+- **A market of 2 carriers in 2 operating days had the fuel steps of 2
+  days.** The fuel part of a market was the mean of what its carriers
+  carry at the rule of the autopilot, each on its own operating day. A
+  traveller compares the carriers of a market at 1 moment. Reported by
+  the stream of the operating day on 31 December 2026, and fixed on that
+  day: the part of a market is of the UTC day of the world for each of
+  its carriers. A carrier's own fares keep the part of its own day. In
+  a world by the UTC clock nothing changes.
 - **A network carrier lost revenue when it carried the fuel.** The
   owner reported the loss of Air Canada on 30 December 2026. A traveller
   will pay up to a sum that is measured from the lowest regular fare of
@@ -2604,29 +2648,72 @@ the fixed list, because the world still flies the schedule of before.
 
 ## Open: money
 
-- **A long flight of a network carrier is two thirds full.** After the
-  fix of 30 December 2026, Air Canada's flights between 2 regions are
-  0.674 full on 26 January 2026 and its other flights 0.815.
-  Emirates has 0.720 and 0.842. Air Canada reports 85 % for the
-  fourth quarter of 2025 and Emirates 78.4 % for its year to March 2026.
-  2 causes are measured. The business cabin of those flights is two
-  fifths booked: 2,252 of Air Canada's 5,780 seats and 2,878 of
-  Emirates' 6,916. A fifth of the travellers of a long market are on
-  business, and the employer of 35 % of them pays for the cabin. Both
-  shares are the world's own. And 47.5 % of the leisure travellers are
-  shown no fare of a round trip, because they do not come back or have
-  no Saturday night away. The lowest fare that they are shown is 1.25
-  times the lowest regular fare.
-- **The advance sales do not offer a stay with a Saturday night.** The
-  sales of the day offer a traveller who comes back the stay that has a
-  Saturday night, at the traveller's cost of that restriction
-  (`internal/sim/commerce.go`). The advance sales sell a fare of a round
-  trip to a traveller who has that night already, and to no other. An
-  experiment of 30 December 2026 made that offer in the advance sales.
-  On 26 January 2026 Air Canada was then 0.753 full where it has 0.722,
-  Emirates 0.753 where it has 0.714, and KLM 0.751 where it has 0.728.
-  Each margin was about 3 points higher. The experiment is not in the
-  tree.
+- **A long flight of a network carrier is three quarters booked, and
+  its front cabins two fifths.** After the fix of 31 December 2026, on
+  26 January 2026 at $1.97 a gallon, Air Canada's flights between 2
+  regions have 0.793 of their seats booked and its other flights 0.894.
+  The fill draws the pool of a flight for 0.85 of its seats, and 100
+  travellers of the pool of a long flight book 71 seats where those of
+  a short flight book 85. By cabin the long flights have 0.396 of
+  business, 0.283 of first, 0.872 of premium economy and 0.848 of the main
+  cabin booked. Business and first are 12 % of the seats of those
+  flights. A booked passenger in 12 does not come (8.0 %, from the
+  report of the Government Accountability Office in
+  `internal/tariff`), so Air Canada books 0.840 of its seats and flies
+  0.754. It reports 85.0 % for 2024. The table T-100 of July 2025 to June
+  2026 has the flights between the United States and another country
+  0.816 full by seats, and the flights within the United States 0.793:
+  a long flight of an airline is as full as a short one. 3 causes are
+  open. First, no leisure traveller buys a seat in business: the most
+  that a traveller pays is of the fares of the main cabin. Second, the
+  employer of 35 in 100 business travellers pays for business on a long
+  flight, within the most that the traveller pays. An award is a seat of
+  the main cabin, no company has a fare of the business cabin, and 1
+  booking in 5 of that cabin is an upgrade that the carrier sold. A survey of 168 travel managers of November 2025 has
+  business class "permitted at least sometimes in 64% of for-profit
+  companies, most often for flights of 5 to 6 hours or more"
+  (hospitalitynet.org, read on 30 December 2026). Third, 30 % of the
+  leisure travellers of each market do not come back, and are shown no
+  fare of a round trip. That share is the world's own.
+- **In the world by the local clock a network carrier has American's
+  seats, and its aircraft fly fewer hours.** Measured on 30 December
+  2026 on Saturday 30 January 2027, before the fixes of that day.
+  Emirates costs 9.04 US cents for a seat-kilometre there and 6.99 in
+  the world by the UTC clock. Fuel is 0.84 of the 2.05 cents, the
+  aircraft 0.44, maintenance 0.27, and denied boarding and the
+  passengers' rights 0.52. The schedule by the local clock has the
+  types of today's fleets: 171 of Emirates' 303 flights are on the
+  Boeing 777-300ER. Each network carrier has the layout of American
+  Airlines for a type (`internal/cabins`): 304 seats on that aircraft,
+  of them 60 in first and business. So Emirates burns 0.0310 kg of fuel
+  for a seat-kilometre there, and 0.0244 in the other world, where the
+  compiler gave it the Boeing 787-9. The layouts of other carriers were
+  not read. The Airbus A380 has no layout, and a type with no layout has
+  1 cabin: Emirates' 68 flights on it and British Airways' 14 sell no
+  seat in front. Emirates has 192 aircraft in lines there that fly 10.1 block
+  hours on the mean day, and 137 that fly 13.5 hours in the other world.
+  British Airways has 235 at 9.9 hours and 170 at 11.5. The fix is in
+  the compiler and its tables (`internal/cabins`, `internal/world`): a
+  layout for each carrier and type from the carrier's fleet table, and
+  lines that turn a long flight back on the same day. It was not made.
+  The denied boarding of that world was a fault of the departure
+  control, which the stream of the operating day fixed on 31 December
+  2026. With that fix and the fixes of the money, Emirates has -22.8 %
+  at 0.720 on its day of that measure, where it had -99.3 % at 0.445,
+  and Lufthansa -47.9 % at 0.743, where it had -116.5 % at 0.603.
+- **A flight that does not fly each day is off on Tuesday and Saturday.**
+  The compiler gives such a flight the days `13457`. The on-time record
+  of the Bureau of Transportation Statistics for November 2025 has, by
+  the carrier that sells a flight, the flights of each day of the week
+  over the mean day. All carriers have 0.975 on Tuesday, 0.983 on
+  Wednesday and 0.935 on Saturday. United has 0.990, 1.013 and 0.953.
+  Frontier has 0.629, 0.625 and 0.901: it takes its flights out on
+  Tuesday and Wednesday. In the world by the local clock United has
+  0.855 of the seat-kilometres of its mean day on Tuesday and on
+  Saturday, and Frontier 0.508. November 2025 has a holiday on a
+  Thursday and the flight cuts of a government shutdown. The fix is in
+  the compiler (`internal/world`): the days of each flight from the
+  record. It was not made.
 - **A trip over 2 legs in a market that the carrier flies nonstop is
   counted at the fares of its 2 legs.** The traveller is shown the fare
   of the market and chooses by it. That fare has no routing over the
@@ -2693,9 +2780,11 @@ the fixed list, because the world still flies the schedule of before.
   6.1 % for United, with the cabins. The other 8 carriers and the other
   months are not flown.
 - **A carrier of the world flies each seat at each price of fuel.** On
-  26 January 2027, at $3.33 a gallon, Air Canada has -12.1 % of margin
+  26 January 2027, at $3.33 a gallon, Air Canada had -12.1 % of margin
   with the fuel part and -19.1 % with no part, after the fix of 30
-  December 2026 for the travellers. United has -6.3 % and -14.4 %. The
+  December 2026 for the travellers. United had -6.3 % and -14.4 %. With
+  the fix of 31 December for the fare of a round trip they have -9.7 %
+  and -5.1 % with the part. The
   same day at $1.97 a gallon had -2.5 % for Air Canada, and the
   carriers report 4.1 % and 8.0 % for 2025. The fuel of that day costs
   Air Canada 17 % of its revenue more than at $1.97. The part brings
@@ -2704,18 +2793,57 @@ the fixed list, because the world still flies the schedule of before.
   the third quarter of 2022 United flew a tenth less capacity than in
   2019, and its flights were 87.1 % full
   ([business.md](business.md#the-fuel-part-of-a-fare)).
-- **A Saturday of January loses half of the revenue of a network
+- **A Saturday of January loses two fifths of the revenue of a network
   carrier.** On Saturday 30 January 2027, at $3.56 a gallon, Air Canada
-  has -44.4 % of margin at 0.586 of its seats, United -37.9 % at 0.630,
-  British Airways -47.2 % at 0.632 and Lufthansa -60.0 % at 0.599. That is
-  after the 2 fixes of 30 December 2026. The same carriers have -12.1 %,
-  -6.3 %, -19.3 % and -25.4 % on the day with no calendar at $3.33. A
+  has -40.1 % of margin at 0.600 of its seats, United -35.9 % at 0.641,
+  British Airways -45.5 % at 0.640 and Lufthansa -56.8 % at 0.609. That is
+  after the fixes of 30 and 31 December 2026. The same carriers have
+  -9.7 %, -5.1 %, -18.5 % and -22.0 % on the day with no calendar at
+  $3.33. By the local clock Air Canada has -46.7 % at 0.624, United
+  -34.5 % at 0.678 and British Airways -65.9 % at 0.642 on that Saturday. A
   Saturday has 0.40 of the travellers on business of an ordinary day,
   and that figure is the world's own. The schedule by the UTC clock has
   0.99 of Air Canada's seat-kilometres of the mean day on a Saturday,
   0.97 of United's and 0.92 of Southwest's. The aircraft, the crews and
   the staff are costs of a day. No carrier of the world takes flights
   out of a quiet day.
+- **The seats of a Saturday are the compiler's, and the travellers on
+  business of a Saturday are the world's own.** The count of the
+  checkpoints has 0.916 of the travellers of the mean day on a Saturday.
+  The on-time record of November 2025 has 0.935 of the flights of the
+  mean day on a Saturday for all carriers, 0.953 for United and 0.919
+  for Southwest. So a Saturday of an airline is 0.98 as full as its
+  mean day. The world by the UTC clock has 0.967 of United's
+  seat-kilometres on a Saturday and the world by the local clock 0.855:
+  0.95 and 1.07 as full. The fall of the margin on a Saturday is from
+  the fares: 0.40 of the travellers on business. The fuel, the
+  airports, the navigation, the handling and the maintenance follow a
+  flight, and they are 54 % of Air Canada's cost on 26 January 2027. A
+  carrier that took 6.5 % of its flights out of a Saturday would save
+  3.5 % of its cost, which is 4 points of margin. The seats of a month
+  are in the travellers since 30 December 2026, so a month has the load
+  of the airlines and no saving is left there. No mechanic for the
+  schedule of a quiet day is built.
+- **The world carries no cargo, and a carrier pays the costs of a
+  company that carries it.** The rate for staff and overheads brings a
+  carrier's cost to the cost of its kind in the reports, which is the
+  cost of the whole company. The reports of United, Delta and American
+  have 0.38 cents of cargo revenue for a seat-mile in 18.54 cents of
+  revenue: 2.0 %. The 24 largest carriers of Canada had 7.7 % of their
+  operating revenue from cargo in the fourth quarter of 2024, with the
+  cargo airlines among them (Statistics Canada, The Daily, 28 May 2025).
+  Emirates SkyCargo "generated 19 per cent of The Emirates Group's total
+  revenues" in the year to March 2009 (its article in Wikipedia). No
+  report of a carrier of Asia was read. So a network carrier of North
+  America is 2 to 8 points of margin short, and a carrier of the Gulf
+  more. A cargo line is not built. The smallest line has 4 parts. A
+  flight earns for the belly of its type that the bags of its passengers
+  leave free, by the kilometre, at a yield of its region. The costs are
+  in the cost table of the region already, but for the fuel of the
+  weight. A lever of the pricing department sets the share of the belly
+  that the carrier sells. The scorecard, the export of a day and the
+  `finance` tool have the line, and the atlas has it on the plate of
+  the money.
 - **A low-cost carrier outside North America costs more than it
   earns.** It was first measured on 30 December 2026. On Saturday 30
   January 2027 Wizz Air has -62.9 % of margin at 0.737 of its seats, and

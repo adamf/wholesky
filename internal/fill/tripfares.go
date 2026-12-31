@@ -19,12 +19,22 @@ import (
 // A booking of the fill is 1 direction of a trip. A fare of a round trip,
 // or one that wants a Saturday night away, is shown with the amount of 1
 // of its 2 components, and is marked (rung.back). The fill sells it to a
-// traveller who comes back and has a Saturday night away (comesBack). The
-// booking is the component of this direction, and the other direction is
-// a booking of its own day. Until 30 December 2026 the fill showed no such
-// fare to anyone. On a network carrier's market between 2 regions the
-// lowest fare shown was then class K, at 1.25 times the lowest regular
-// fare, and half of the seats of those flights left empty.
+// traveller who comes back (comesBack). The booking is the component of
+// this direction, and the other direction is a booking of its own day.
+// Until 30 December 2026 the fill showed no such fare to anyone. On a
+// network carrier's market between 2 regions the lowest fare shown was
+// then class K, at 1.25 times the lowest regular fare, and half of the
+// seats of those flights left empty.
+//
+// A traveller whose stay has no Saturday night can stay one. The night
+// has a cost to the traveller (market.Traveller.SaturdayCost), and the
+// fill shows the fare with that cost, as the shop of the day does. So
+// the traveller buys a fare with no such rule where the traveller will
+// pay it, and the fare of the round trip where not. The choice model
+// that the travellers are from has a restriction as a cost, and not as
+// a fare that a traveller cannot buy (docs/research/rm-fares.md, 4.7).
+// Until 31 December 2026 the fill showed such a traveller no fare of a
+// round trip: 1 leisure traveller in 4 of those who come back.
 func faresShown(t fare.Tariff, carrier, origin, destination string) []rung {
 	var out []rung
 	for _, f := range tariff.Filed(t, carrier, origin, destination) {
@@ -39,10 +49,11 @@ func faresShown(t fare.Tariff, carrier, origin, destination string) []rung {
 	return out
 }
 
-// comesBack reports whether a traveller can buy a fare of a round trip
-// with a Saturday night away. Such a traveller comes back, and the stay
-// has a Saturday night. Both are the traveller's own (market.Draw).
-func comesBack(t market.Traveller) bool { return t.RoundTrip && t.SaturdayNight }
+// comesBack reports whether a traveller can buy a fare of a round trip,
+// or one that wants a Saturday night away: the traveller comes back. It
+// is the traveller's own (market.Draw). A traveller who does not come
+// back has no stay.
+func comesBack(t market.Traveller) bool { return t.RoundTrip }
 
 // faresJoined is the fares for a trip over 2 legs where the carrier files no
 // through fare: each class's 2 local fares end on end. A class that is a

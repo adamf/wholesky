@@ -331,6 +331,53 @@ func TestTheTravellersOfAMarketFollowItsFuel(t *testing.T) {
 	}
 }
 
+// The fuel part of a market is of the UTC day of the world, also when 2
+// of its carriers are in 2 operating days: a traveller compares them at 1
+// moment. A carrier's own fares have the part of its own day.
+//
+// The economy begins on 30 September 2026, 12 steps over the months of
+// the fares, and the UTC day of the world is the day after: 1 October,
+// 13 steps. United is in that day. Spirit is still in the operating day
+// before. Each flies the A320 of the tests before: 12.870 gallons for a
+// passenger over 1,609 km.
+//
+//   - United's own fares carry 13 steps: 1.95 x 12.870 = 25.10, so 25
+//     dollars. Spirit's carry the 12 steps of its day: 1.80 x 12.870 =
+//     23.17, so 23 dollars.
+//   - The market that United flies with 100 seats and Spirit with 300
+//     has 25 dollars: each carrier at the 13 steps of the UTC day. With
+//     each carrier's own day it would have (25.10 x 100 + 23.17 x 300) /
+//     400 = 23.65, so 24 dollars.
+//   - The market that Spirit flies alone has 25 dollars and not 23, and
+//     so has the market of its home airport that no carrier flies.
+func TestAMarketHasTheFuelPartOfTheUTCDay(t *testing.T) {
+	flights := []world.Flight{{Carrier: "UA", Equipment: "320", Seats: 180, KM: 1000}, {Carrier: "NK", Equipment: "320", Seats: 180, KM: 1000}}
+	s := &Sim{econ: fuelEconomy("2026-09-30", flights), tariff: tariff.FromManifest(&world.Manifest{}),
+		commerce: &commerce{fuelShare: map[string]float64{}, home: map[string]string{"SSS": "NK"},
+			seats: map[string]map[string]int{"CCC/DDD": {"UA": 100, "NK": 300}, "EEE/FFF": {"NK": 100}, "GGG/HHH": {"UA": 100}}}}
+	s.econ.setUTCDay(1)
+	s.setBack(map[string]bool{"NK": true}, nil)
+	if ua, nk := s.dayOf("UA"), s.dayOf("NK"); ua != 1 || nk != 0 {
+		t.Fatalf("United is in day %d and Spirit in day %d; want 1 and 0", ua, nk)
+	}
+	if ua, nk := s.fuelPart("UA", 1609), s.fuelPart("NK", 1609); ua != 2500 || nk != 2300 {
+		t.Errorf("United's own fares carry %d cents and Spirit's %d; want 2,500 and 2,300", ua, nk)
+	}
+	for _, c := range []struct {
+		o, d string
+		want int64
+	}{{"CCC", "DDD", 2500}, {"DDD", "CCC", 2500}, {"EEE", "FFF", 2500}, {"GGG", "HHH", 2500}, {"SSS", "BBB", 2500}, {"AAA", "BBB", 2500}} {
+		if got := s.marketFuel(c.o, c.d, 1609); got != c.want {
+			t.Errorf("%s-%s: the fuel part of the market is %d cents, want %d", c.o, c.d, got, c.want)
+		}
+	}
+	// The day after, each carrier is in the UTC day, and nothing differs.
+	s.setBack(nil, nil)
+	if nk, m := s.fuelPart("NK", 1609), s.marketFuel("EEE", "FFF", 1609); nk != 2500 || m != 2500 {
+		t.Errorf("with each carrier in the UTC day Spirit carries %d cents and its market has %d; want 2,500 and 2,500", nk, m)
+	}
+}
+
 // travellersFollowTheFuel holds the 2 systems that draw a traveller to
 // the fuel part of the market, on a booted world of 1 October 2026: the
 // advance sales and the shop of the day measure a traveller's money from
