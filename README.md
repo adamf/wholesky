@@ -7,7 +7,7 @@ bookings need, crossing TCP sockets.
 
 I built it to find out what breaks when the systems are separate and talk
 only by message. Every time the world got bigger, it found bugs in Jetway.
-Each fix is in Jetway, and wholesky now pins Jetway v0.1.135.
+Each fix is in Jetway, and wholesky now pins Jetway v0.1.139.
 
 **The hosted demos are not running at present.** The machines were
 stopped in September 2026.
@@ -613,7 +613,12 @@ Statistics. Each carrier of such a world has an operating day that
 begins in the night of its hub, and its books, its scorecard, its crews
 and its aircraft turn their day at that minute and not at 00:00 UTC.
 This schedule is not the default yet. With no `-clock`, each departure
-is from 06:00 to 22:00 UTC, as before.
+is from 06:00 to 22:00 UTC, as before. A live world of 6 carriers has
+flown 22 hours on the schedule by the local clock (31 December 2026):
+no passenger was denied for want of the seats of a type, United flew
+1,268 flights after 00:00 UTC with their bookings, and 10 of its 3,908
+flights were cancelled. The whole world of 432 carriers has not flown a
+day on it.
 [docs/known-defects.md](docs/known-defects.md#open-the-day-and-its-clock)
 has what is open.
 
@@ -1613,7 +1618,7 @@ links the list of it.
   [docs/noc.md](docs/noc.md).
 
 Each of those came from the world growing and Jetway breaking somewhere
-new. Jetway is now at v0.1.135, and every fix carries a regression test
+new. Jetway is now at v0.1.139, and every fix carries a regression test
 that failed before it.
 
 The following are not yet done:
