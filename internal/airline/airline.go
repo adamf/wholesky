@@ -184,6 +184,10 @@ type Decision struct {
 	// holder of the department when the decision was opened.
 	who   Who
 	asked string
+	// done is closed when the world has carried the choice out, for a
+	// decision that was asked with AskThen, and outcome is what it did.
+	done    chan struct{}
+	outcome Outcome
 }
 
 // Event is one line of a carrier's tape: a decision opened or closed, an
@@ -562,21 +566,32 @@ func (r *Registry) Manual(carrier, dept string) bool {
 
 // Ask puts a decision to the seat and waits for the answer, the deadline
 // or the context; on autopilot it returns the default at once. What comes
-// back is always one of the options' keys.
+// back is always one of the options' keys. AskThen is Ask for a choice
+// that the world then carries out, with the outcome for the holder who
+// answered (refusal.go).
 func (r *Registry) Ask(ctx context.Context, d Decision) string {
+	return r.ask(ctx, d, false).Chosen
+}
+
+// ask is Ask, and gives the decision back as it was closed. then says the
+// asker carries the choice out and says what came of it: the answer to
+// the decision waits for that.
+func (r *Registry) ask(ctx context.Context, d Decision, then bool) *Decision {
 	d.Carrier = strings.ToUpper(d.Carrier)
 	if d.Default == "" && len(d.Options) > 0 {
 		d.Default = d.Options[0].Key
 	}
 	if !r.Manual(d.Carrier, d.Department) {
-		return d.Default
+		d.Chosen, d.By = d.Default, Autopilot
+		return &d
 	}
 	r.mu.Lock()
 	if s, ok := r.seats[d.Carrier]; ok && d.Size > 0 && d.Size < s.AskFrom[d.Department] {
 		// Smaller than the seat asks about: the autopilot's.
 		s.Passed++
 		r.mu.Unlock()
-		return d.Default
+		d.Chosen, d.By = d.Default, Autopilot
+		return &d
 	}
 	r.seq++
 	d.ID = fmt.Sprintf("d%06d", r.seq)
@@ -593,6 +608,9 @@ func (r *Registry) Ask(ctx context.Context, d Decision) string {
 		d.asked = s.whoHolds(d.Department).Holder
 	}
 	d.chosen = make(chan string, 1)
+	if then {
+		d.done = make(chan struct{})
+	}
 	if r.inbox[d.Carrier] == nil {
 		r.inbox[d.Carrier] = map[string]*Decision{}
 	}
@@ -657,9 +675,10 @@ func (r *Registry) Ask(ctx context.Context, d Decision) string {
 		}
 	}
 	r.emit(Event{At: r.Now(), Carrier: d.Carrier, Kind: "decided", Text: d.Title + " → " + label(d.Options, chosen) + " (" + said + ")", Data: data})
+	d.Chosen, d.By = chosen, by
 	r.mu.Unlock()
 	r.changed()
-	return chosen
+	return &d
 }
 
 func label(opts []Option, key string) string {
@@ -674,41 +693,96 @@ func label(opts []Option, key string) string {
 // Answer closes a decision with one of its options. The token is that of
 // the holder of the decision's department.
 func (r *Registry) Answer(carrier, token, id, key string) error {
+	_, err := r.AnswerFor(carrier, token, id, key, 0)
+	return err
+}
+
+// AnswerFor is Answer, and waits as long as wait for the world to carry
+// the choice out: the outcome is what the world then did, for a decision
+// that was asked with AskThen. A decision takes 1 answer. The same answer
+// a second time changes nothing and is no error, so that a holder whose
+// first answer was lost can send it again. Another answer to a decision
+// that has one is refused: until 31 December 2026 the second answer
+// stood, and the first holder had been told that the first was taken.
+func (r *Registry) AnswerFor(carrier, token, id, key string, wait time.Duration) (Outcome, error) {
 	carrier = strings.ToUpper(carrier)
 	r.mu.Lock()
-	defer r.mu.Unlock()
 	s, ok := r.seats[carrier]
 	if !ok {
-		return ErrNotHeld
+		r.mu.Unlock()
+		return Outcome{}, ErrNotHeld
 	}
 	if _, _, known := s.identify(token); !known {
-		return ErrNotHeld
+		r.mu.Unlock()
+		return Outcome{}, ErrNotHeld
 	}
 	d, ok := r.inbox[carrier][id]
 	if !ok {
-		return fmt.Errorf("airline: no open decision %s", id)
+		open := make([]string, 0, len(r.inbox[carrier]))
+		for other := range r.inbox[carrier] {
+			open = append(open, other)
+		}
+		sort.Strings(open)
+		r.mu.Unlock()
+		if id == "" {
+			return Outcome{}, fmt.Errorf("airline: a decision is answered by its id: the open decisions are %s", listOr(open, "none"))
+		}
+		return Outcome{}, fmt.Errorf("airline: no open decision %s: it is closed, or it was never asked. The open decisions are %s", id, listOr(open, "none"))
 	}
 	// A decision is answered by the holder of its department.
 	who, err := s.may(token, d.Department)
 	if err != nil {
 		r.auditRefusal(carrier, who, d.Department, ActDecision, d.Title, err)
-		return err
+		r.mu.Unlock()
+		return Outcome{}, err
 	}
+	keys := make([]string, 0, len(d.Options))
 	valid := false
 	for _, o := range d.Options {
+		keys = append(keys, o.Key)
 		if o.Key == key {
 			valid = true
 		}
 	}
 	if !valid {
-		return fmt.Errorf("airline: %q is not one of the options", key)
+		r.mu.Unlock()
+		return Outcome{}, fmt.Errorf("airline: %q is not one of the options of %s: they are %s", key, id, strings.Join(keys, ", "))
 	}
-	d.Chosen, d.By, d.who = key, "seat", who
+	switch {
+	case d.Chosen == "":
+		d.Chosen, d.By, d.who = key, "seat", who
+		select {
+		case d.chosen <- key:
+		default:
+		}
+	case d.Chosen != key:
+		was := d.Chosen
+		r.mu.Unlock()
+		return Outcome{}, fmt.Errorf("airline: decision %s has the answer %q already, and takes no second answer", id, was)
+	}
+	done := d.done
+	r.mu.Unlock()
+	if done == nil || wait <= 0 {
+		return Outcome{}, nil
+	}
+	timer := time.NewTimer(wait)
+	defer timer.Stop()
 	select {
-	case d.chosen <- key:
-	default:
+	case <-done:
+	case <-timer.C:
+		return Outcome{}, nil
 	}
-	return nil
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	return d.outcome, nil
+}
+
+// listOr is a list in words, or the word for an empty list.
+func listOr(list []string, empty string) string {
+	if len(list) == 0 {
+		return empty
+	}
+	return strings.Join(list, ", ")
 }
 
 // Inbox is a carrier's open decisions, oldest first.

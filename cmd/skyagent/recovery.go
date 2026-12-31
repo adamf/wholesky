@@ -40,7 +40,7 @@ const recoveryText = "The desk that solves the day: a plan for the rest of your 
 	"The decision that the desk sends has 3 answers: take, lines or leave, with the cost of the day under the plan and with no move. The levers swap, ferry, cancel, retime and reinstate change 1 flight by hand."
 
 func addRecoveryTool(srv *mcp.Server, s *seat) {
-	mcp.AddTool(srv, &mcp.Tool{Name: "recovery", Description: recoveryText},
+	addTool(srv, &mcp.Tool{Name: "recovery", Description: recoveryText},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a recoveryArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {

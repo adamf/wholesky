@@ -105,6 +105,87 @@ system must handle.
 | `tell` (`policy`) | The carrier says whether and when it tells its passengers of a cancellation: `at once`, `with the flight` or `nobody`. The policy stands for the cancellations to come. Under `nobody` no notice goes out for a delay. See [the passengers are told, and they answer](#the-passengers-are-told-and-they-answer). |
 | `noshow` (`policy`) | The carrier says what it does with the later flights of a booking whose passengers do not come for a flight: `cancel the rest` or `keep the rest`. The answer says what the policy is now. The policy stands for the flights that are still to leave. See [a passenger who does not come](#a-passenger-who-does-not-come). |
 
+## The answer of a command
+
+A seat gives the world 2 kinds of command: a lever (`act`) and the answer
+to a decision (`decide`). The world changes a thing as a move of the
+machine of its class: a flight, an aircraft, a crew member, a coupon, a
+cabin, a slot or a share. Each answer has 1 form on the world's routes
+and in the tools.
+
+A lever that the world carried out answers with the status 200:
+
+```
+{"ok": "done", "result": "flight UA0117 from ORD: cancel, from scheduled to cancelled: no crew",
+ "moves": [{"class": "flight", "subject": "UA0117 from ORD", "was": "scheduled",
+            "on": "cancel", "is": "cancelled", "what": "no crew"}],
+ "was": "UA117 scheduled, leaves 0700", "is": "UA117 cancelled"}
+```
+
+- `result` is what the world did, in words.
+- `moves` has each move that a thing made for the lever: the thing
+  (`class`, `subject`), its state before (`was`), the event (`on`), its
+  state after (`is`) and the facts of the move (`what`). A lever that
+  sets a value and moves no thing of a class, such as a fare or a policy,
+  has no `moves`. A lever that its code has not moved to a machine has
+  none yet.
+- `was` and `is` beside `result` are the value that the lever sets,
+  before and after it, where the world says that value and the lever
+  changed it. The audit has the same 2 values.
+
+A lever that a machine refuses answers with the status 409:
+
+```
+{"error": "flight UA0117 from ORD is cancelled and cannot cancel. It can: reinstate.",
+ "refusal": {"class": "flight", "subject": "UA0117 from ORD", "is": "cancelled",
+             "asked": "cancel", "why": "", "can": ["reinstate"]}}
+```
+
+- `error` is the sentence of the refusal. Each refusal of the world has
+  it, and the pages show it.
+- `refusal` is there only when a machine refused the move. `is` is the
+  state of the thing and `asked` the event that was asked. `why` is the
+  condition that did not hold, with its figures. It is left out when a
+  thing in that state has no such move. `can` is the events that can be
+  asked of the thing in its state, and an empty list says that nothing
+  more can be asked.
+- A machine that refuses a move changes nothing.
+
+| Status | Meaning |
+| --- | --- |
+| 200 | The world carried the command out. |
+| 400 | The arguments of the call are wrong. `error` says what was wrong and what is allowed. |
+| 403 | The token does not hold the seat, or another holder has the department. |
+| 409 | The thing cannot make the move in its state. `refusal` has the fields. |
+
+An answer that has `error` and `moves` is of a command that made those
+moves and then stopped.
+
+The answer to a decision is `{"ok": "decided", "id", "option"}`. A
+decision takes 1 answer. The same option a second time changes nothing
+and is no error. Another option for a decision that has its answer is
+refused with the status 400. The world carries the choice out after it
+took the answer, and for a choice that is a move of a machine the answer
+waits 10 s for the outcome:
+
+- The world carried the choice out: the answer has `result` and `moves`.
+- The world could not carry it out: the status is 409, and the answer has
+  `error`, `refusal` when a machine refused, and `decided` with the id
+  and the option. The decision is closed.
+- The outcome is not known after 10 s, or the decision is one whose code
+  does not say its outcome: the answer has a `note`, and the tape has
+  the outcome.
+
+The tape has each such outcome. A line of the kind `refused` has the
+answer of the refusal as its data, and a line of the kind `action` has
+the moves. The `wait` tool gives the 2 with `refusal`, `decided` and
+`moves`.
+
+In the tools of `skyagent` a refused call is an error result with 1
+object: `error`, and `refusal`, `decided` and `moves` as above. The tools
+over HTTP (`skyagent -http`) give that object with the status 409 when it
+has `refusal` or `decided`, and 400 for each other refusal.
+
 ## The wait for connecting passengers
 
 When an inbound flight lands late, the passengers who connect off it miss

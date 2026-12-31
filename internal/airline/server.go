@@ -15,6 +15,7 @@ import (
 	"sync/atomic"
 	"time"
 
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/loyalty"
 	"github.com/adamf/wholesky/internal/ui"
 )
@@ -558,6 +559,12 @@ type ActionInfo struct {
 	Fields     []Field `json:"fields"`
 	// Danger marks a lever that a form confirms before it sends.
 	Danger bool `json:"danger,omitempty"`
+	// Class is the class of thing that the lever moves, for a lever that
+	// is a move of a machine of internal/laws: its answer says "done" with
+	// the moves that were made (refusal.go). It is empty for a lever that
+	// sets a value and moves no thing of a class, such as a fare or a
+	// policy, and for a lever that its stream has not moved to a machine.
+	Class laws.Class `json:"class,omitempty"`
 }
 
 var (
@@ -568,94 +575,94 @@ var (
 // Actions a seat can take, with what each needs.
 var Actions = []ActionInfo{
 	{"cancel", "ops", "Cancel a flight", "flight, board, reason", "cancel the departure. An ASM CNL goes to distribution, the airport is informed, the flight plan is withdrawn, and IROPS reprotects the passengers",
-		[]Field{fFlight, fBoard, {Name: "reason", Label: "reason", Hint: "cancelled by operations", Optional: true}}, true},
+		[]Field{fFlight, fBoard, {Name: "reason", Label: "reason", Hint: "cancelled by operations", Optional: true}}, true, ""},
 	{"reinstate", "ops", "Reinstate a cancelled flight", "flight, board, optionally minutes", "put back a flight that the day cancelled: a seat, the desk or the plan. With minutes it leaves that much later than its schedule. It must leave 45 minutes from now or later: its check-in opens again. The plan works the leg again, and the flight flies only if its aircraft and a crew are there and no night rule stops it: if not, the answer says why and nothing is announced. An ASM RIN goes to distribution, the airport opens the flight again, the flight plan is filed again and the flight asks for its slot again. The passengers who were moved to other flights stay there, and those who are still on the flight fly on it: the answer counts both. A flight that the record of a recorded day cancelled is not put back",
-		[]Field{fFlight, fBoard, {Name: "minutes", Label: "minutes late", Hint: "60", Type: "number", Optional: true}}, false},
+		[]Field{fFlight, fBoard, {Name: "minutes", Label: "minutes late", Hint: "60", Type: "number", Optional: true}}, false, ""},
 	{"retime", "ops", "Retime a flight", "flight, board, minutes", "announce a delay to distribution as an ASM TIM and move the bookings to the new times",
-		[]Field{fFlight, fBoard, {Name: "minutes", Label: "minutes late", Hint: "45", Type: "number"}}, false},
+		[]Field{fFlight, fBoard, {Name: "minutes", Label: "minutes late", Hint: "45", Type: "number"}}, false, ""},
 	{"substitute", "ops", "Substitute the aircraft", "flight, board", "replace the aircraft with a smaller type. The cabin is re-seated and distribution receives an ASM EQT",
-		[]Field{fFlight, fBoard}, false},
+		[]Field{fFlight, fBoard}, false, ""},
 	{"class", "pricing", "Close or reopen a class", "flight, board, class, status", "close a booking class on the departure (status C) or return it to the ladder (empty status)",
-		[]Field{fFlight, fBoard, {Name: "class", Label: "class", Hint: "K"}, {Name: "status", Label: "set it", Type: "select", Options: []string{"C", ""}}}, false},
+		[]Field{fFlight, fBoard, {Name: "class", Label: "class", Hint: "K"}, {Name: "status", Label: "set it", Type: "select", Options: []string{"C", ""}}}, false, ""},
 	{"fares", "pricing", "Move the fares", "multiplier, optionally from and to", "multiply the carrier's fares, in every market or in the one that from and to name. 0.9 is a sale, 1.2 a premium, 0 restores the filing. Fares above the filing lose price-sensitive passengers",
-		[]Field{{Name: "multiplier", Label: "multiplier", Hint: "0.95", Type: "number"}, {Name: "from", Label: "market from", Hint: "ORD", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}}, false},
+		[]Field{{Name: "multiplier", Label: "multiplier", Hint: "0.95", Type: "number"}, {Name: "from", Label: "market from", Hint: "ORD", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}}, false, ""},
 	{"fuelfares", "pricing", "Set the fuel part of the fares", "count, or status off, or status clear", "set the share of the change in the cost of jet fuel that your prices carry. count is the per cent, from 1 to 200: 100 is the change in the cost of the fuel that you burn for a passenger, and it is the rule of the autopilot. status off carries none of it, and status clear goes back to the rule. The world compares what you pay for a gallon over 60 days, with your hedges, with what carriers paid in the months that the fares are of, in whole steps of 15 cents. Each fare of a flight has the amount, the same for each class, and the amount follows the distance. A ticket that is sold keeps its price. A traveller measures what to pay from the lowest regular fare with the fuel part of the market, which is the mean of what its carriers carry at 100. A higher price loses the travellers who will not pay it, and a carrier that carries less than its rivals takes travellers from them. The economy tool has the amounts (fuel.fares)",
-		[]Field{{Name: "count", Label: "per cent of the change in the cost of fuel", Hint: "100", Type: "number", Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "off", "clear"}, Optional: true}}, false},
+		[]Field{{Name: "count", Label: "per cent of the change in the cost of fuel", Hint: "100", Type: "number", Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "off", "clear"}, Optional: true}}, false, ""},
 	{"authorize", "pricing", "Hold a class's limit", "flight, board, class, count", "hold a booking class's authorisation on the departure at count bookings, over what the optimiser sets: the class and every class below it may hold that many. The ladder stays nested around the hold. The hold ends with the day, or when it is lifted",
-		[]Field{fFlight, fBoard, {Name: "class", Label: "class", Hint: "K"}, {Name: "count", Label: "bookings", Hint: "20", Type: "number"}}, false},
+		[]Field{fFlight, fBoard, {Name: "class", Label: "class", Hint: "K"}, {Name: "count", Label: "bookings", Hint: "20", Type: "number"}}, false, ""},
 	{"capacity", "pricing", "Hold a cabin's limit", "flight, board, count, optionally class", "hold the bookings a cabin may take on the departure at count: over its seats is overbooking by hand, under them holds seats back. class names the cabin (Y, W, C or F), Y when not given. No more than a fifth over the seats",
-		[]Field{fFlight, fBoard, {Name: "count", Label: "bookings", Hint: "186", Type: "number"}, {Name: "class", Label: "cabin", Type: "select", Options: []string{"Y", "W", "C", "F"}, Optional: true}}, false},
+		[]Field{fFlight, fBoard, {Name: "count", Label: "bookings", Hint: "186", Type: "number"}, {Name: "class", Label: "cabin", Type: "select", Options: []string{"Y", "W", "C", "F"}, Optional: true}}, false, ""},
 	{"lift", "pricing", "Lift the holds on a flight", "flight, board", "take every hold and every forced class status off the departure, and give it back to the optimiser",
-		[]Field{fFlight, fBoard}, false},
+		[]Field{fFlight, fBoard}, false, ""},
 	{"strategy", "pricing", "Set the booking strategy", "protect, overbook, floor or overflow, for a flight (flight, board), a market (from, to) or every flight, optionally class for 1 cabin", "lean on what each flight's own record sets, from now on: for the day's selling at once and for each later day's booking window. protect multiplies the seats held back for higher fares (1 as the record sets, 0 first come first served, 1.5 half as many again). overbook multiplies the bookings taken over the seats (0 none, 1 as the record of who came sets). floor is the lowest class sold. Name a flight, or a market in both directions, or neither for all the carrier's flights; the narrowest stands. class names 1 cabin (F, C, W or Y): a strategy for a cabin stands over each strategy with no cabin. A carrier overbooks its main cabin alone, and overbook with class C, W or F makes it overbook that cabin by its own record of who came. overflow is of the main cabin: the share, from 0 to 1, of the seats that the records expect empty in the cabins in front that the main cabin may sell over its own seats in the last 7 days. The airport seats those passengers in front, and denies boarding when the front fills. status clear takes the scope's strategy away. Try it first with the what-if of the revenue management desk",
 		[]Field{{Name: "protect", Label: "protect ×", Hint: "1.2", Type: "number", Optional: true}, {Name: "overbook", Label: "overbook ×", Hint: "1", Type: "number", Optional: true}, {Name: "floor", Label: "lowest class sold", Hint: "Q", Optional: true},
 			{Name: "overflow", Label: "overflow, share of the empty seats in front", Hint: "0.5", Type: "number", Optional: true}, {Name: "class", Label: "cabin", Type: "select", Options: []string{"", "Y", "W", "C", "F"}, Optional: true},
 			{Name: "from", Label: "market from", Hint: "ORD", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}, {Name: "flight", Label: "or flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true},
-			{Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
+			{Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false, ""},
 	{"plan", "pricing", "Set a revenue management plan", "plan, or status clear", "put a whole plan of your own in force, in place of the plan before it: for the day's selling at once and for each later day's booking window. plan is an object. name is your name for it. cabins is the strategies for 1 cabin, by a scope, an at sign and the cabin: @C is business on every flight, DEN-ORD@W premium economy on a market, and 117/ORD@Y the main cabin of a flight. upgrades is the offer of a seat in front, as the upgrades lever sets one: price, days, check_in, keep and first. oversold is the policy for a passenger whose cabin has no seat: up then down, up or stay. rules is a list, and each rule has a scope, a part of the booking window and what it sets. The scope is flight and board, or from and to for a market in both directions, or neither for every flight: of 2 rules that set the same thing the narrower scope stands, and then the later rule. days_from and days_to are the days before departure that the rule is in force, both counted, and without them it is the whole window. A rule sets any of: limits, the bookings that a class and every class below it may hold, by class, as {\"Q\": 40, \"V\": 12}; cabin_limit, the bookings the main cabin may take, over its seats or under them; floor, the lowest class sold; bid_price, the least a seat on the leg is sold for in cents, with a trip over 2 legs needing the 2 prices together; demand, which multiplies the forecast by class or for every class under *, as {\"*\": 1.3}. all, markets (by DEN-ORD) and flights (by 117/ORD) are strategies as the strategy lever sets them. forecaster is as the forecaster lever. network false has each leg sold by its own classes, with no network programme. brands is the ladder of brands by cabin (Y, C or F), the lowest first, as {\"Y\": [{\"code\": \"BASIC\", \"step\": -0.2, \"classes\": \"KLVSN\", \"refund\": \"no\", \"changes\": \"none\", \"no_seat\": true, \"bags\": 0, \"miles\": 0}, {\"code\": \"MAIN\", \"step\": 0}, {\"code\": \"FLEX\", \"step\": 1.75, \"classes\": \"BMHQKLVSN\", \"refund\": \"yes\", \"changes\": \"free\", \"bags\": 1, \"priority\": true}]}: step is the brand's price over the class's fare as filed, as a share of the market's lowest regular fare, 1 brand of a cabin has step 0 and is the fare as filed, classes is the classes that the brand is filed on (each class when not given), refund is yes or no, changes is free or none, and each of the 2 is the rule of the class when not given; {} sells with no brands, and a plan with no brands keeps the default ladder of the carrier's kind. awards is the per cent of each main cabin that is open to the awards of your frequent flyer programme, from 0 to 30, and a plan with no awards keeps the default of 8. What a plan does not name is as each flight's record sets. status clear takes the plan away. Try a plan first with rm_whatif",
-		[]Field{{Name: "plan", Label: "the plan, as JSON", Hint: `{"name":"mine","rules":[{"from":"ORD","to":"DEN","days_to":8,"floor":"Q"}]}`, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
+		[]Field{{Name: "plan", Label: "the plan, as JSON", Hint: `{"name":"mine","rules":[{"from":"ORD","to":"DEN","days_to":8,"floor":"Q"}]}`, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false, ""},
 	{"brand", "pricing", "Set a step of the brand ladder", "unit and step, optionally class; or status clear", "set the price of 1 brand of the ladder that the carrier sells a cabin as. unit is the brand's code: BASIC, MAIN or FLEX on the default ladder of a network or a low-cost carrier. step is the brand's price over the fare of the class as filed, as a share of the market's lowest regular fare, which is the fare of class V: -0.2 is a fifth of that fare under the class's fare, and 1.75 is that fare and three quarters over. The brand of step 0 is the fare as filed, and a cabin's ladder has 1. class names the cabin (Y, W, C or F), Y when not given. status clear goes back to the default ladder of the carrier's kind. A traveller is shown each class that is on sale as each brand that is filed on it, and chooses 1. A brand with no refund or no change costs a traveller what that traveller puts on them, and a brand with no seat costs the price of a seat to a traveller who wants one. The answer says what the ladder is now. The day's own sales follow it at once, and each booking window from the next midnight. To add or remove a brand, or to change what a brand includes, set a whole ladder under brands with the plan lever. Try a step first with rm_whatif (brand and step)",
 		[]Field{{Name: "unit", Label: "brand", Hint: "BASIC"}, {Name: "step", Label: "step, as a share of the lowest regular fare", Hint: "-0.2", Type: "number", Optional: true},
-			{Name: "class", Label: "cabin", Type: "select", Options: []string{"Y", "W", "C", "F"}, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
+			{Name: "class", Label: "cabin", Type: "select", Options: []string{"Y", "W", "C", "F"}, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false, ""},
 	{"awards", "pricing", "Open award seats", "count, or status closed, or status clear", "set the share of the main cabin of each flight that a member of your frequent flyer programme can book with miles. count is the per cent, from 1 to 30. status closed opens no award seat, and status clear goes back to the default of 8. Of 100 members 30 want to pay for a trip of 1 flight with miles: a member has an award when the flight has an award seat left, and shops for a fare when it has none. An award seat earns no fare. It earns what its miles are in your accounts when the flight leaves: 100 miles for each dollar of the market's lowest regular fare, at 0.83 cents a mile. Your members remember the award seats that they find: found on rm is the share of their award wishes that they remember as met, and each day moves it 1 part in 3 of the way to that day's share. With a lower found the miles are worth less to a member, the programme brings fewer members to your flights, and your partners buy fewer miles. So fewer award seats sell more fares on the first day, and cost members and partners' cash on the days after. The answer says how many seats in 100 are open now, and each booking window follows it from the next midnight. Read rm for what the programme did today",
-		[]Field{{Name: "count", Label: "per cent of each main cabin", Hint: "8", Type: "number", Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "closed", "clear"}, Optional: true}}, false},
+		[]Field{{Name: "count", Label: "per cent of each main cabin", Hint: "8", Type: "number", Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "closed", "clear"}, Optional: true}}, false, ""},
 	{"upgrades", "pricing", "Offer seats in front for a price", "price, before, check_in, keep, first; or status clear", "set the carrier's offer of a seat in the next cabin in front to a passenger whom it has booked in the cabin behind. price is the price before the day, as a share of the difference between the lowest fares of the 2 cabins on the flight: 0.5 is half of it, 0 makes no offer before the day, and 1.5 is the most. before is the days before departure on which the carrier makes that offer, from 0 to 30. A cabin offers the seats that it has over its bookings, the bookings that its own record still expects, and keep, which is the seats of each cabin that you keep out of the offer. A flight offers none until its cabins have 7 departures on record. check_in is the price of a seat that is still free when check-in closes, as a share of the same difference: 0 sells none then. first says who has a free seat first at the airport: paid (the passengers who pay at check-in, then the members with standing) or standing. A passenger takes a seat when it is worth its price to that passenger, and a passenger in a brand that earns no miles has no offer. A field that you do not give stays as it is. A cabin sells at check-in the seats that it has free over the bookings that its own forecast still expects today and over keep. A passenger who had your offer before the day did not take it at its price, so that passenger takes a seat at check-in only for a lower price. status clear puts the default back: 0.5 at 2 days, 0.5 at check-in, paid first. With 1 price the seats sold at check-in are those of the passengers who booked after the day of the offer, and a lower price at check-in fills the cabin in front before your members have a seat. The money is revenue of the extras, under UPG. The answer says the offer as it is now. Read rm for the seats sold, and try an offer first with the what-if: a plan with upgrades",
 		[]Field{{Name: "price", Label: "price before the day, share of the fare difference", Hint: "0.5", Type: "number", Optional: true}, {Name: "before", Label: "days before departure", Hint: "2", Type: "number", Optional: true},
 			{Name: "check_in", Label: "price at check-in, share", Hint: "0.3", Type: "number", Optional: true}, {Name: "keep", Label: "seats kept in each cabin", Hint: "0", Type: "number", Optional: true},
-			{Name: "first", Label: "first at the airport", Type: "select", Options: []string{"", "paid", "standing"}, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false},
+			{Name: "first", Label: "first at the airport", Type: "select", Options: []string{"", "paid", "standing"}, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false, ""},
 	{"oversold", "pricing", "Set the policy for an oversold cabin", "status", "say what your airports do with a passenger who has a booking and whose cabin has no seat when check-in closes. up then down, the default: the passenger sits in the nearest cabin in front that has a free seat, and in a cabin behind when none in front has one. up: no passenger is moved down, and one with no seat in front is denied boarding. stay: no passenger is moved to another cabin. A passenger who is moved up pays nothing. A passenger who is moved down is owed a part of the fare, which is the cost downgrades: 30, 50 or 75 per cent of the fare by the distance under Regulation 261, and the difference of the 2 fares elsewhere. A denied boarding costs what the law gives. status clear puts the default back. The answer says the policy as it is now",
-		[]Field{{Name: "status", Label: "policy", Type: "select", Options: []string{"up then down", "up", "stay", "clear"}}}, false},
+		[]Field{{Name: "status", Label: "policy", Type: "select", Options: []string{"up then down", "up", "stay", "clear"}}}, false, ""},
 	{"forecaster", "pricing", "Choose the forecaster", "policy", "choose how the carrier reads its flights' booking records: fare adjusted (by which class was the lowest on sale, with the marginal revenue transformation), unconstrained (each class's bookings over the time it was on sale), or sales as demand (each class's bookings as they are, which spirals down)",
-		[]Field{{Name: "policy", Label: "method", Type: "select", Options: []string{"fare adjusted", "unconstrained", "sales as demand"}}}, false},
+		[]Field{{Name: "policy", Label: "method", Type: "select", Options: []string{"fare adjusted", "unconstrained", "sales as demand"}}}, false, ""},
 	{"reaccommodate", "ops", "Move a cancelled flight's passengers", "policy, optionally flight and board", "say how far the carrier goes to carry the passengers of a cancelled flight: own (its own flights, direct or over a connection, today or tomorrow), partners (and its joint venture, codeshare and alliance partners) or any (and every other carrier). With a flight, the passengers still on that cancelled flight are tried again under the policy. With no flight, the policy stands for the cancellations to come. Read /carrier/XX/reaccom for where each passenger went",
-		[]Field{{Name: "policy", Label: "policy", Type: "select", Options: []string{"own", "partners", "any"}}, {Name: "flight", Label: "cancelled flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true}}, false},
+		[]Field{{Name: "policy", Label: "policy", Type: "select", Options: []string{"own", "partners", "any"}}, {Name: "flight", Label: "cancelled flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true}}, false, ""},
 	{"tell", "ops", "Tell the passengers of a cancellation", "policy", "say whether and when the carrier tells its passengers of a cancelled flight, at the e-mail address or the mobile number of each booking: at once (when the airport hears, and again when each passenger has a flight), with the flight (when the reaccommodation has a flight for the passenger, or has found none) or nobody. A passenger who is told before leaving for the airport does not come to the counter, and the agents there have less to do. A passenger who is told of a new flight accepts it, asks for another, or asks for the money back, which is a refund on the scorecard. A passenger who hears of the cancellation with no flight yet asks for the money back more. The policy stands for the cancellations to come. Under nobody no notice goes out for a delay either. A passenger of a long delay accepts the new time, asks for another flight or asks for the money back, told or not. The policy holds for a passenger whose booking a distribution system holds, when the carrier's copy has a contact: the agency tells the others, some minutes or hours later. Read /carrier/XX/reaccom for the notices and the answers",
-		[]Field{{Name: "policy", Label: "tell them", Type: "select", Options: []string{"at once", "with the flight", "nobody"}}}, false},
+		[]Field{{Name: "policy", Label: "tell them", Type: "select", Options: []string{"at once", "with the flight", "nobody"}}}, false, ""},
 	{"noshow", "ops", "Set the no-show policy", "policy", "say what the carrier does with the later flights of a booking when its passengers do not come for a flight: cancel the rest (the seats on your own later flights go back to sale, and a carrier that flies a later flight is told) or keep the rest (the passengers keep those seats, and the seats leave empty if they do not come). A passenger who does not come has the coupon of the flight suspended, and you keep the fare. A fare that has a refund is paid back, on the line refunds. The policy stands for the flights that are still to leave. Read /carrier/XX/reaccom, under no_shows, for the passengers who did not come, the seats that came back to sale and the fares that you kept",
-		[]Field{{Name: "policy", Label: "their later flights", Type: "select", Options: []string{"cancel the rest", "keep the rest"}}}, false},
+		[]Field{{Name: "policy", Label: "their later flights", Type: "select", Options: []string{"cancel the rest", "keep the rest"}}}, false, ""},
 	{"deice", "ops", "Set the policy for de-icing", "policy", "say what a departure of yours does in snow or freezing rain when the queue for the runway is long. again is the tower's rule: the departure is de-iced when it is ready, and when it would take off more than 45 minutes after its de-icing it waits those 45 minutes and is de-iced again, 3 times at the most. hold keeps the departure at its gate before the de-icing: the tower plans its take-off behind the departures that asked for a pad before it, and it goes to the pads at the minute at which its de-icing ends 45 minutes before that time. A de-icing costs $2,500 for an aircraft of fewer than 100 seats, $5,000 for one of fewer than 250 and $10,000 for a larger one, each time (the line de-icing of the scorecard). With hold a departure is de-iced fewer times. Its planned time is not a place in the queue: a departure of a carrier that does not hold can take the runway before it, and it is then de-iced again. The policy stands for each day until it is set again, and the answer says what it is now",
-		[]Field{{Name: "policy", Label: "when the queue for the runway is long", Type: "select", Options: []string{"hold", "again"}}}, false},
+		[]Field{{Name: "policy", Label: "when the queue for the runway is long", Type: "select", Options: []string{"hold", "again"}}}, false, ""},
 	{"recovery", "ops", "Set the policy for recovery", "policy", "say what the carrier wants of a recovery plan, as name=value parts: passengers=, cost= and morning= are the weights from 0 to 10 of what the passengers have, of what the day's flying costs and of what the day leaves for the next one (1 is the cost as the world charges it), and cancels= is the most flights that a plan may cancel over those that the day has cancelled for the desk to carry it out with no question to you. auto=on has the desk solve the day by itself when 3 lines or more are in trouble, and auto=off has it solve only when you pull the lever solve. A carrier that sets nothing has auto=off. The answer says the policy as it is now",
-		[]Field{{Name: "policy", Label: "the policy", Hint: "passengers=1 cost=1 morning=1 cancels=5 auto=on"}}, false},
+		[]Field{{Name: "policy", Label: "the policy", Hint: "passengers=1 cost=1 morning=1 cancels=5 auto=on"}}, false, ""},
 	{"solve", "ops", "Solve the day", "", "have the desk give the rest of your day to the solver now and carry the plan out: the aircraft of each leg, the flights that are cancelled, the flights that wait and the ferries. A plan that cancels more flights than your policy for recovery takes comes to you as a decision. The recovery tool shows a plan and carries nothing out",
-		[]Field{}, false},
+		[]Field{}, false, ""},
 	{"extrafuel", "ops", "Carry extra fuel", "minutes", "set the minutes of holding fuel that each of your flights carries over what its rules require: 0, or no minutes, is the rules alone, and 120 is the most. A flight with extra fuel can hold longer at a destination that takes no landing before it goes to its alternate. The fuel is weight: each kilogram costs fuel to carry, and a flight that is over a weight limit carries none of it. The flights that the desk has released keep their fuel. The dispatch tool gives the fuel cost of the day under a value before you set it (GET /carrier/{carrier}/dispatch?extra=20)",
-		[]Field{{Name: "minutes", Label: "minutes over the rules", Hint: "0", Type: "number", Optional: true}}, false},
+		[]Field{{Name: "minutes", Label: "minutes over the rules", Hint: "0", Type: "number", Optional: true}}, false, ""},
 	{"tanker", "ops", "Carry fuel for the next leg", "policy", "say whether a flight carries the fuel of the next leg of its aircraft: on (the default: a flight carries it when the fuel is cheaper where the flight leaves by more than the fuel that carries it, in the room that its weight limits and its tanks leave) or off (no flight carries it). The dispatch tool gives the fuel cost of the day under each before you set it (GET /carrier/{carrier}/dispatch?tanker=off)",
-		[]Field{{Name: "policy", Label: "fuel for the next leg", Type: "select", Options: []string{"on", "off"}}}, false},
+		[]Field{{Name: "policy", Label: "fuel for the next leg", Type: "select", Options: []string{"on", "off"}}}, false, ""},
 	{"ready", "slots", "Ask for a better slot", "flight, board", "send REA (ready) to the Network Manager and request a slot improvement. A flight in a program of the command centre of the United States sends none: see subs and moveup",
-		[]Field{fFlight, fBoard}, false},
+		[]Field{fFlight, fBoard}, false, ""},
 	{"subs", "slots", "Exchange the slots of 2 flights", "flight, board, with, with_board", "exchange the slots of 2 of the carrier's flights in 1 ground delay program or airspace flow program of the command centre of the United States. Each flight then has the other's time. The flight that takes the earlier slot must be able to use it: it cannot be at the airport before its own time, and it needs 30 minutes of notice before its new time off the gate. The exchange is not made when the plan would cancel a flight for it: the longer wait takes a crew out of its duty time. The answer then names that flight. Read flow first: each row has its wait, its seats, and the exchange that saves the most seat-minutes",
-		[]Field{fFlight, fBoard, {Name: "with", Label: "with flight", Hint: "UA0602"}, {Name: "with_board", Label: "that flight's from", Hint: "IND", Optional: true}}, false},
+		[]Field{fFlight, fBoard, {Name: "with", Label: "with flight", Hint: "UA0602"}, {Name: "with_board", Label: "that flight's from", Hint: "IND", Optional: true}}, false, ""},
 	{"moveup", "slots", "Cancel a flight and give its slot to another", "flight, board, with, with_board, optionally reason", "cancel a flight that is in a ground delay program or an airspace flow program, and give its slot to another of the carrier's flights in that program, which with names. The flight with must have a later slot and be able to use the earlier one. The cancellation is as the cancel lever makes it. With no such lever the slot goes to the carrier's next flight that can use it, by compression",
-		[]Field{fFlight, fBoard, {Name: "with", Label: "the flight that takes its slot", Hint: "UA0602"}, {Name: "with_board", Label: "that flight's from", Hint: "IND", Optional: true}, {Name: "reason", Label: "reason", Optional: true}}, true},
+		[]Field{fFlight, fBoard, {Name: "with", Label: "the flight that takes its slot", Hint: "UA0602"}, {Name: "with_board", Label: "that flight's from", Hint: "IND", Optional: true}, {Name: "reason", Label: "reason", Optional: true}}, true, ""},
 	{"reroute", "slots", "Answer a route around an airspace", "flight, board, choice", "answer for a flight that a required reroute or an airspace flow program takes. choice around flies the route around the airspace: the flight is longer in the air, and a flight in an airspace flow program gives its slot back and has no wait. choice ground waits at the gate: until a required reroute ends, or for a slot of the airspace flow program. Read flow first: each such row has the minutes of each choice",
-		[]Field{fFlight, fBoard, {Name: "choice", Label: "answer", Type: "select", Options: []string{"around", "ground"}}}, false},
+		[]Field{fFlight, fBoard, {Name: "choice", Label: "answer", Type: "select", Options: []string{"around", "ground"}}}, false, ""},
 	{"reserves", "crew", "Call reserves for a flight", "flight, board", "call a reserve crew for a flight whose crew has timed out, instead of cancelling the flight. The flight must leave a crew base",
-		[]Field{fFlight, fBoard}, false},
+		[]Field{fFlight, fBoard}, false, ""},
 	{"swap", "ops", "Swap 2 aircraft", "flight and board (or tail), with, optionally with_board", "give 2 aircraft of one type each other's remaining legs: the aircraft that was to fly the flight (or the tail) and the other, which with names as a tail or as a flight (with_board is that flight's boarding point). The crews stay with their legs. An aircraft that is not where its new leg begins does not fly it: read aircraft first, and ferry what a swap leaves in the wrong place",
-		[]Field{{Name: "flight", Label: "flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true}, {Name: "tail", Label: "or tail", Hint: "N12345", Optional: true}, {Name: "with", Label: "with tail or flight", Hint: "N67890"}, {Name: "with_board", Label: "that flight's from", Hint: "ORD", Optional: true}}, false},
+		[]Field{{Name: "flight", Label: "flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true}, {Name: "tail", Label: "or tail", Hint: "N12345", Optional: true}, {Name: "with", Label: "with tail or flight", Hint: "N67890"}, {Name: "with_board", Label: "that flight's from", Hint: "ORD", Optional: true}}, false, ""},
 	{"ferry", "ops", "Ferry an aircraft", "flight and board, or tail and to; optionally minutes", "fly an aircraft empty to where a leg needs it: the aircraft of the flight goes to the flight's boarding point, or the tail goes to the airport to. It leaves 45 minutes from now, or in minutes when that is more, with the crew that is with it. When no crew is with it, or its crew cannot fly, reserve pilots fly it: those on call at a crew base, pilots who ride a flight from a crew base, or the pilots whom the airline sent in the night to an aircraft that stood there. The leg waits for it. With tail and to, the lever sends an aircraft to where its line begins the next day. A cancelled flight leaves its aircraft where it is, and a ferry is how the aircraft gets to its next leg",
-		[]Field{{Name: "flight", Label: "for flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true}, {Name: "tail", Label: "or tail", Hint: "N12345", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}, {Name: "minutes", Label: "leaves in minutes", Hint: "45", Type: "number", Optional: true}}, false},
+		[]Field{{Name: "flight", Label: "for flight", Hint: "UA0117", Optional: true}, {Name: "board", Label: "from", Hint: "ORD", Optional: true}, {Name: "tail", Label: "or tail", Hint: "N12345", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}, {Name: "minutes", Label: "leaves in minutes", Hint: "45", Type: "number", Optional: true}}, false, ""},
 	{"defects", "maintenance", "Set the policy for defects", "policy, choice, or the 2", "say what the carrier does with a defect that an aircraft finds in service, and that its equipment list lets the aircraft fly with. policy is for a defect that is found at a maintenance station which has the part: limits fixes it at the gate when its limit stops a later leg of the aircraft today, and defers each other defect; fix fixes each such defect at the gate; defer defers each. The desk holds a flight 120 minutes at the most for the work, and a deferred defect flies with the limit of its item until a station closes it. choice is the order in which a station closes the open defects of an aircraft when the stand does not have the hours for all: due takes first the defect whose repair interval ends first, limits a defect that has a limit on the operation, short the defect with the least work. The hours of a stand do 1 thing at a time: the routine check has them first when the aircraft must have it in the next 2 nights, and else the defects have them first. The answer says what the policy is now. It stands from now, and for the days to come. Read aircraft for the open defects (defects)",
-		[]Field{{Name: "policy", Label: "at the gate", Type: "select", Options: []string{"", "limits", "fix", "defer"}, Optional: true}, {Name: "choice", Label: "order at a station", Type: "select", Options: []string{"", "due", "limits", "short"}, Optional: true}}, false},
+		[]Field{{Name: "policy", Label: "at the gate", Type: "select", Options: []string{"", "limits", "fix", "defer"}, Optional: true}, {Name: "choice", Label: "order at a station", Type: "select", Options: []string{"", "due", "limits", "short"}, Optional: true}}, false, ""},
 	{"fix", "maintenance", "Fix or defer 1 defect", "tail, unit, optionally choice", "choose for 1 open defect of an aircraft. tail is the aircraft and unit the defect: its id, or the number of its item, as aircraft lists them (defects). choice fix has it fixed at the gate: at the next stand of the aircraft at a maintenance station that has the part, the aircraft does not leave before the work is done, and the leg or the ferry that it is to fly waits for it. There is no longest wait. choice defer takes that back, and the defect is closed in a stand that has the hours. With no choice it is fix. The answer says when the work is done, or that today has no stand for it",
-		[]Field{{Name: "tail", Label: "tail", Hint: "N12345"}, {Name: "unit", Label: "defect id or item", Hint: "49-11"}, {Name: "choice", Label: "choice", Type: "select", Options: []string{"fix", "defer"}, Optional: true}}, false},
+		[]Field{{Name: "tail", Label: "tail", Hint: "N12345"}, {Name: "unit", Label: "defect id or item", Hint: "49-11"}, {Name: "choice", Label: "choice", Type: "select", Options: []string{"fix", "defer"}, Optional: true}}, false, ""},
 	{"position", "crew", "Position a reserve crew", "flight, board, optionally from", "send a reserve crew from a crew base to the station of a flight that is cancelled for crew, on one of the carrier's own flights there. from names the crew base, and the first flight to land is taken when it is not given. The flight waits for the crew and 30 minutes more",
-		[]Field{fFlight, fBoard, {Name: "from", Label: "crew base", Hint: "ORD", Optional: true}}, false},
+		[]Field{fFlight, fBoard, {Name: "from", Label: "crew base", Hint: "ORD", Optional: true}}, false, ""},
 	{"hedge", "treasury", "Hedge fuel", "policy, count, minutes", "fix the price of fuel: policy is swap, cap or collar, count the per cent of the fuel to cover, minutes the days it runs (180 when not given)",
-		[]Field{{Name: "policy", Label: "kind", Type: "select", Options: []string{"swap", "cap", "collar"}}, {Name: "count", Label: "per cent of the fuel", Hint: "30", Type: "number"}, {Name: "minutes", Label: "days", Hint: "180", Type: "number", Optional: true}}, false},
+		[]Field{{Name: "policy", Label: "kind", Type: "select", Options: []string{"swap", "cap", "collar"}}, {Name: "count", Label: "per cent of the fuel", Hint: "30", Type: "number"}, {Name: "minutes", Label: "days", Hint: "180", Type: "number", Optional: true}}, false, ""},
 	{"channel", "sales", "Change a channel", "choice, unit, count", "change how the carrier sells. choice is the lever and unit the channel (ota, tmc or agency) where the lever needs one: leave or join a channel, surcharge it by count cents, pay it an override of count hundredths of a percent, webonly (count 1 keeps the lowest fares to the carrier's own site), directfirst (count 1 holds the last seats of each class for its own channels and gives up the full-content deal), fullcontent (count 1 takes the deal back), connect (count 1 offers agencies a direct connection)",
-		[]Field{{Name: "choice", Label: "lever", Type: "select", Options: []string{"leave", "join", "surcharge", "override", "webonly", "directfirst", "fullcontent", "connect"}}, {Name: "unit", Label: "channel", Type: "select", Options: []string{"", "ota", "tmc", "agency"}, Optional: true}, {Name: "count", Label: "amount, or 1 and 0 for on and off", Hint: "1", Type: "number", Optional: true}}, false},
+		[]Field{{Name: "choice", Label: "lever", Type: "select", Options: []string{"leave", "join", "surcharge", "override", "webonly", "directfirst", "fullcontent", "connect"}}, {Name: "unit", Label: "channel", Type: "select", Options: []string{"", "ota", "tmc", "agency"}, Optional: true}, {Name: "count", Label: "amount, or 1 and 0 for on and off", Hint: "1", Type: "number", Optional: true}}, false, ""},
 	{"grow", "network", "Order a new service", "from, to, policy, count, days", "order a new service: count daily round trips between from and to on the aircraft type that policy names (320, 738, 77W). days is the days of the week on which it flies, as the digits 1 for Monday to 7 for Sunday (13457 is each day but Tuesday and Saturday), and empty is each day. A world with no calendar flies each flight each day, and refuses days. No flight of it is planned in the hours of an airport's night rule: the order is refused when the rules leave no room for it, and the answer says how many round trips fit. The lessors' deposits and the price of any slots leave the cash now. The service comes due in 6 weeks, or 3 months at a new station, and a world on one machine starts again at the end of that day and flies it. Ask /carrier/XX/growth first for what it would do, and /carrier/XX/schedule for the flights of each day of the week",
 		[]Field{{Name: "from", Label: "from", Hint: "ORD"}, {Name: "to", Label: "to", Hint: "AUS"}, {Name: "policy", Label: "aircraft type", Hint: "738"}, {Name: "count", Label: "round trips a day", Hint: "2", Type: "number"},
-			{Name: "days", Label: "days of the week, 1 for Monday to 7 for Sunday", Hint: "13457", Optional: true}}, true},
+			{Name: "days", Label: "days of the week, 1 for Monday to 7 for Sunday", Hint: "13457", Optional: true}}, true, ""},
 	{"standby", "crew", "Bring in standby crews", "board, count", "bring standby crews in at a crew base for the rest of the day: volunteers on a day off, paid half again to sit reserve",
-		[]Field{{Name: "board", Label: "crew base", Hint: "ORD"}, {Name: "count", Label: "crews", Hint: "2", Type: "number"}}, false},
+		[]Field{{Name: "board", Label: "crew base", Hint: "ORD"}, {Name: "count", Label: "crews", Hint: "2", Type: "number"}}, false, ""},
 	{"noc", "noc", "Act on the forecast now", "policy", "act on the operations centre's forecast now: absorb, thin 15%, thin 30% or standby crews",
-		[]Field{{Name: "policy", Label: "policy", Type: "select", Options: []string{"absorb", "thin 15%", "thin 30%", "standby crews"}}}, false},
+		[]Field{{Name: "policy", Label: "policy", Type: "select", Options: []string{"absorb", "thin 15%", "thin 30%", "standby crews"}}}, false, ""},
 	{"respond", "labour", "Answer a union", "unit, choice", "answer a union's open proposal: accept, counter or refuse",
-		[]Field{{Name: "unit", Label: "union", Type: "select", Options: []string{"pilots", "flight attendants", "ground"}}, {Name: "choice", Label: "answer", Type: "select", Options: []string{"accept", "counter", "refuse"}}}, false},
+		[]Field{{Name: "unit", Label: "union", Type: "select", Options: []string{"pilots", "flight attendants", "ground"}}, {Name: "choice", Label: "answer", Type: "select", Options: []string{"accept", "counter", "refuse"}}}, false, ""},
 }
 
 // World is what the simulation gives the seats to act on.
@@ -886,10 +893,14 @@ func writeJSON(w http.ResponseWriter, v any) {
 	json.NewEncoder(w).Encode(v) //nolint:errcheck
 }
 
+// fail answers a request that the world refused: the sentence of the
+// error, and the refusal whole with the status 409 when a machine of
+// internal/laws refused the move (refusal.go).
 func fail(w http.ResponseWriter, code int, err error) {
+	body, code := RefusalBodyOf(err, code)
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
-	json.NewEncoder(w).Encode(map[string]string{"error": err.Error()}) //nolint:errcheck
+	json.NewEncoder(w).Encode(body) //nolint:errcheck
 }
 
 func (s *Server) token(r *http.Request) string {
@@ -1175,7 +1186,8 @@ func (s *Server) decide(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
 		return
 	}
-	if err := s.Reg.Answer(r.PathValue("carrier"), s.token(r), req.ID, req.Option); err != nil {
+	out, err := s.Reg.AnswerFor(r.PathValue("carrier"), s.token(r), req.ID, req.Option, DecideWait)
+	if err != nil {
 		code := http.StatusBadRequest
 		if Refused(err) {
 			code = http.StatusForbidden
@@ -1183,7 +1195,28 @@ func (s *Server) decide(w http.ResponseWriter, r *http.Request) {
 		fail(w, code, err)
 		return
 	}
-	writeJSON(w, map[string]string{"ok": "decided", "id": req.ID, "option": req.Option})
+	// The world took the answer and could not carry the choice out: the
+	// decision is closed, and the answer has why.
+	if out.Err != nil {
+		body, code := RefusalBodyOf(out.Err, http.StatusConflict)
+		body.Decided, body.Moves = &Decided{ID: req.ID, Option: req.Option}, out.Moves
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(code)
+		json.NewEncoder(w).Encode(body) //nolint:errcheck
+		return
+	}
+	answer := map[string]any{"ok": "decided", "id": req.ID, "option": req.Option}
+	if out.Result != "" {
+		answer["result"] = out.Result
+	}
+	if len(out.Moves) > 0 {
+		answer["moves"] = out.Moves
+	}
+	switch {
+	case !out.Known:
+		answer["note"] = "the world carries the choice out now: the tape has what it did, and a line of the kind refused when it could not"
+	}
+	writeJSON(w, answer)
 }
 
 func (s *Server) act(w http.ResponseWriter, r *http.Request) {
@@ -1222,6 +1255,9 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 	if policies != nil && isLever {
 		before, _ = policies.Policy(code, a)
 	}
+	// The moves of machines that the world makes for the lever: its code
+	// tells them with Made, and the answer has them.
+	ctx, made := Collect(ctx)
 	result, err := s.view().Act(ctx, code, a)
 	if policies != nil && isLever && err == nil {
 		after, _ = policies.Policy(code, a)
@@ -1230,11 +1266,24 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 		s.Reg.AuditLever(code, who, dept, a, before, after, result, err)
 	}
 	if err != nil {
-		fail(w, http.StatusBadRequest, err)
+		body, status := RefusalBodyOf(err, http.StatusBadRequest)
+		body.Moves = made()
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(status)
+		json.NewEncoder(w).Encode(body) //nolint:errcheck
 		return
 	}
 	s.Reg.Emit(code, "action", a.Kind+" "+a.Flight+": "+result, a)
-	writeJSON(w, map[string]string{"ok": "done", "result": result})
+	answer := map[string]any{"ok": "done", "result": result}
+	if list := made(); len(list) > 0 {
+		answer["moves"] = list
+	}
+	if before != after {
+		// What the lever changed, where the world says the value that it
+		// sets.
+		answer["was"], answer["is"] = before, after
+	}
+	writeJSON(w, answer)
 }
 
 // events streams a carrier's tape as server-sent events.

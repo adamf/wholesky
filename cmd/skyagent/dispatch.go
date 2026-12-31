@@ -28,7 +28,7 @@ const dispatchText = "The dispatch desk: the release of each of your flights bef
 	"What you can do: act with kind extrafuel and minutes sets the extra minutes. More minutes let a flight hold longer when its destination closes or has weather under the limits, before it goes to its alternate, where its passengers cost you the way on and what the law owes them. They cost fuel to carry on each flight. act with kind tanker and policy on or off sets the fuel for the next leg. A release that the desk has given does not change."
 
 func addDispatchTool(srv *mcp.Server, s *seat) {
-	mcp.AddTool(srv, &mcp.Tool{Name: "dispatch", Description: dispatchText},
+	addTool(srv, &mcp.Tool{Name: "dispatch", Description: dispatchText},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a dispatchArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {

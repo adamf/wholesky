@@ -29,6 +29,12 @@ import (
 //
 //	GET  /tools         each tool, what it does and what it takes
 //	POST /call/<tool>   the arguments as JSON; the answer is the tool's text
+//
+// A call that is refused answers with the object that the tool gives: the
+// sentence under error, and under refusal the fields of the refusal when a
+// machine of a class of thing refused the move. The status is then 409,
+// as it is for a decision that the world took and could not carry out,
+// and 400 for each other refusal.
 //	GET  /export/<carrier>/<set>.<csv|jsonl>   a set of the carrier's day, as the export tool describes it
 //
 // The seat's token stays in this process, as it does over MCP. Whoever
@@ -73,6 +79,14 @@ func toolsOverHTTP(ctx context.Context, s *seat) (http.Handler, func(), error) {
 		about[t.Name] = t.Name + ": " + t.Description + "\n  arguments: " + args
 	}
 	sort.Strings(names)
+	// refuse answers a call that was refused with the object that each
+	// tool gives for one: the sentence under error.
+	refuse := func(w http.ResponseWriter, code int, text string) {
+		b, _ := json.MarshalIndent(map[string]string{"error": text}, "", "  ")
+		w.Header().Set("Content-Type", "application/json")
+		w.WriteHeader(code)
+		w.Write(append(b, '\n')) //nolint:errcheck
+	}
 	say := func(w http.ResponseWriter, code int, text string) {
 		w.Header().Set("Content-Type", "text/plain; charset=utf-8")
 		w.WriteHeader(code)
@@ -95,24 +109,24 @@ func toolsOverHTTP(ctx context.Context, s *seat) (http.Handler, func(), error) {
 	mux.HandleFunc("POST /call/{tool}", func(w http.ResponseWriter, r *http.Request) {
 		name := r.PathValue("tool")
 		if !known[name] {
-			say(w, http.StatusNotFound, "error: no tool "+name+". The tools: "+strings.Join(names, ", "))
+			refuse(w, http.StatusNotFound, "no tool "+name+". The tools: "+strings.Join(names, ", "))
 			return
 		}
 		raw, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 1<<20))
 		if err != nil {
-			say(w, http.StatusBadRequest, "error: the arguments are more than a megabyte")
+			refuse(w, http.StatusBadRequest, "the arguments are more than a megabyte")
 			return
 		}
 		args := map[string]any{}
 		if len(strings.TrimSpace(string(raw))) > 0 {
 			if err := json.Unmarshal(raw, &args); err != nil {
-				say(w, http.StatusBadRequest, "error: the arguments are not a JSON object: "+err.Error())
+				refuse(w, http.StatusBadRequest, "the arguments are not a JSON object: "+err.Error())
 				return
 			}
 		}
 		res, err := sess.CallTool(r.Context(), &mcp.CallToolParams{Name: name, Arguments: args})
 		if err != nil {
-			say(w, http.StatusBadRequest, "error: "+err.Error())
+			refuse(w, http.StatusBadRequest, err.Error())
 			return
 		}
 		var parts []string
@@ -122,7 +136,23 @@ func toolsOverHTTP(ctx context.Context, s *seat) (http.Handler, func(), error) {
 			}
 		}
 		if res.IsError {
-			say(w, http.StatusBadRequest, "error: "+strings.Join(parts, "\n"))
+			// A tool gives a refusal as 1 object. The status is 409 when a
+			// machine of a class of thing refused the move, or when the
+			// world took the answer to a decision and could not carry the
+			// choice out. It is 400 for each other refusal.
+			body := strings.Join(parts, "\n")
+			var obj map[string]any
+			if json.Unmarshal([]byte(body), &obj) != nil {
+				refuse(w, http.StatusBadRequest, body)
+				return
+			}
+			code := http.StatusBadRequest
+			if obj["refusal"] != nil || obj["decided"] != nil {
+				code = http.StatusConflict
+			}
+			w.Header().Set("Content-Type", "application/json")
+			w.WriteHeader(code)
+			io.WriteString(w, body+"\n") //nolint:errcheck
 			return
 		}
 		say(w, 200, strings.Join(parts, "\n"))

@@ -73,7 +73,7 @@ func compactAudit(out map[string]any) map[string]any {
 }
 
 func addAuditTool(srv *mcp.Server, s *seat) {
-	mcp.AddTool(srv, &mcp.Tool{Name: "audit", Description: auditText},
+	addTool(srv, &mcp.Tool{Name: "audit", Description: auditText},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a auditArgs) (*mcp.CallToolResult, any, error) {
 			path := "/audit.json"
 			if !strings.EqualFold(strings.TrimSpace(a.Carrier), "all") {

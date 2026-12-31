@@ -167,7 +167,7 @@ func firstRows(body []byte, format string, n int) (cols []string, rows []map[str
 }
 
 func addExportTool(srv *mcp.Server, s *seat) {
-	mcp.AddTool(srv, &mcp.Tool{Name: "export", Description: exportText()},
+	addTool(srv, &mcp.Tool{Name: "export", Description: exportText()},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a exportArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
