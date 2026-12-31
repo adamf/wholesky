@@ -7,7 +7,7 @@ bookings need, crossing TCP sockets.
 
 I built it to find out what breaks when the systems are separate and talk
 only by message. Every time the world got bigger, it found bugs in Jetway.
-Each fix is in Jetway, and wholesky now pins Jetway v0.1.139.
+Each fix is in Jetway, and wholesky now pins Jetway v0.1.141.
 
 **The hosted demos are not running at present.** The machines were
 stopped in September 2026.
@@ -1619,7 +1619,7 @@ links the list of it.
   [docs/noc.md](docs/noc.md).
 
 Each of those came from the world growing and Jetway breaking somewhere
-new. Jetway is now at v0.1.139, and every fix carries a regression test
+new. Jetway is now at v0.1.143, and every fix carries a regression test
 that failed before it.
 
 The following are not yet done:
