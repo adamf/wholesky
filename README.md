@@ -7,7 +7,7 @@ bookings need, crossing TCP sockets.
 
 I built it to find out what breaks when the systems are separate and talk
 only by message. Every time the world got bigger, it found bugs in Jetway.
-Each fix is in Jetway, and wholesky now pins Jetway v0.1.141.
+Each fix is in Jetway, and wholesky now pins Jetway v0.1.143.
 
 **The hosted demos are not running at present.** The machines were
 stopped in September 2026.
@@ -202,9 +202,20 @@ the airline industry's:
   [docs/business.md](docs/business.md#sellers) describes the sellers.
 
 [An atlas of the passenger airline system](https://wholesky.io/atlas.html)
-draws the parties, the messages between them and the day of a flight as
-13 plates. Its first plate has the whole system on 1 sheet.
+draws the parties, the messages between them, the day of a flight and
+its state machines as 16 plates. Its first plate has the whole system on
+1 sheet. Plates 14 to 16 have the state machine of a flight, an
+aircraft, a crew member and a coupon, each with 1 day of a test on its
+rows and a command that the machine refused.
 `scripts/atlas.py` draws each plate from the data in `docs/atlas/`.
+
+[docs/laws.md](docs/laws.md) is the rulebook of the world: the state
+machine of each class of thing (a flight, an aircraft, a crew member, a
+slot, a coupon, a cabin, shared money), with a diagram and a table of
+its moves. A command that a machine refuses answers with what the thing
+is, what was asked, why not, and what can be asked. A test writes the
+tables from `internal/laws`, and `scripts/atlas.py` draws each diagram
+from them.
 
 ![The passenger airline system on 1 sheet: the systems of 10 parties as staves, and each message of 1 flight as a mark from its sender to its receiver](docs/atlas/whole-system.svg)
 
