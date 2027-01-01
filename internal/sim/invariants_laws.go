@@ -70,15 +70,22 @@ func mergeLaws(into, other []LawCheck) []LawCheck {
 	return into
 }
 
-// lawChecks holds this process's carriers against C1 and N1.
+// lawChecks holds this process's carriers against C1 and N1, and their
+// days against the laws of a picture.
 func (s *Sim) lawChecks(tenants map[string]*host.Tenant) []LawCheck {
-	c1 := LawCheck{Law: "C1", About: "the passengers of a cancelled flight are on the flight, moved, left or refunded, and the counts add up"}
-	n1 := LawCheck{Law: "N1", About: "each party that was told a time of a flight holds the time that the day's plan has"}
 	codes := make([]string, 0, len(tenants))
 	for code := range tenants {
 		codes = append(codes, code)
 	}
 	sort.Strings(codes)
+	return append(s.disruptionChecks(codes, tenants), s.pictureChecks(codes, tenants)...)
+}
+
+// disruptionChecks holds some carriers against C1 and N1. The operations
+// centre of a carrier reads them for that carrier.
+func (s *Sim) disruptionChecks(codes []string, tenants map[string]*host.Tenant) []LawCheck {
+	c1 := LawCheck{Law: "C1", About: "the passengers of a cancelled flight are on the flight, moved, left or refunded, and the counts add up"}
+	n1 := LawCheck{Law: "N1", About: "each party that was told a time of a flight holds the time that the day's plan has, and each party of the carrier knows of a cancellation"}
 	ctx := context.Background()
 	for _, code := range codes {
 		t := tenants[code]
@@ -93,7 +100,7 @@ func (s *Sim) lawChecks(tenants map[string]*host.Tenant) []LawCheck {
 		n1.Checked += flights
 		n1.add(breaches)
 	}
-	return append([]LawCheck{c1, n1}, s.pictureChecks(codes, tenants)...)
+	return []LawCheck{c1, n1}
 }
 
 // pictureChecks holds the day of each carrier of this process against the

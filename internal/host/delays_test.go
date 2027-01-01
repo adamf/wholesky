@@ -2,6 +2,9 @@ package host
 
 import (
 	"context"
+	"fmt"
+	"io"
+	"log/slog"
 	"strings"
 	"testing"
 	"time"
@@ -9,6 +12,8 @@ import (
 	"github.com/adamf/jetway/pkg/irops"
 	"github.com/adamf/jetway/pkg/notify"
 	"github.com/adamf/jetway/pkg/pnr"
+	"github.com/adamf/jetway/pkg/queue"
+	"github.com/adamf/jetway/pkg/store"
 
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -258,5 +263,58 @@ func TestWhoseBookingItIsToMove(t *testing.T) {
 		if got := reaccomMoves(&pnr.PNR{Origin: c.origin}); got != c.want {
 			t.Errorf("a record with the origin %+v: the carrier moves it %v, want %v", c.origin, got, c.want)
 		}
+	}
+}
+
+// An answer that is in the desk's queue when the right goes is not taken.
+// BA0100 is 240 minutes late, which gives the right to the money back,
+// and the party of 2 seats, whose own number says that it asks for the
+// money back, was told: its answer is in the desk's queue. Before the desk
+// takes it, the carrier makes the delay 120 minutes, which gives no right.
+// The desk then comes to the answer, and the machine of the passenger
+// refuses it: the party has no refund, no answer and its 2 seats, and the
+// world is not told of a refund.
+func TestAnAnswerInTheDesksQueueWhenTheRightGoes(t *testing.T) {
+	ctx := context.Background()
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	f := world.Flight{Carrier: "BA", Number: "0100", From: "XAA", To: "XBB", DepMin: 600, ArrMin: 700}
+	loc := ""
+	for n := 1; loc == ""; n++ {
+		if l := fmt.Sprintf("ASK%03d", n); DelayDraw(l) < refundToday {
+			loc = l
+		}
+	}
+	mem := store.NewMem()
+	tn := &Tenant{Carrier: world.Carrier{Designator: "BA"}, Store: mem, bootCtx: ctx, log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	refunded := false
+	r := &reaccom{flights: map[string]*reaccomFlight{}, queues: &queue.Manager{Store: tn.Store, Log: tn.log}, world: ReaccomWorld{
+		// An arrival 3 hours late gives the right, as on a domestic flight
+		// of the United States.
+		MayRefund: func(_ world.Flight, _, arr int) bool { return arr >= 180 },
+		Refunded:  func(string) { refunded = true },
+	}}
+	tn.reaccom = r
+	rec := &pnr.PNR{RecordLocator: loc, Status: pnr.StatusTicketed, CreatedAt: day, UpdatedAt: day, Origin: pnr.Origin{Party: "BA", Channel: "direct"},
+		Passengers: []pnr.Passenger{{Ref: 1, Surname: "SMITH", Given: "JOHN"}},
+		Segments:   []pnr.Segment{{Ref: 1, Type: pnr.SegmentAir, Carrier: "BA", FlightNum: "0100", Class: "Y", Depart: day, WireDate: "26NOV", Board: "XAA", Off: "XBB", Status: "HK", Seats: 2}}}
+	if err := mem.LoadPNRs(ctx, []*pnr.PNR{rec}, "fill"); err != nil {
+		t.Fatal(err)
+	}
+	fl := &delayedFlight{by: map[string]DelayedParty{loc: {Locator: loc, Seats: 2, Class: "Y", Told: true, ToldAt: 360}}, waits: map[string]reaccomJob{}, right: true, waiting: 1}
+	fl.Flight, fl.Board, fl.Off, fl.DepMin, fl.DepDelay, fl.ArrDelay = "BA0100", "XAA", "XBB", 600, 240, 240
+	r.delays = map[string]*delayedFlight{reaccomKey(f): fl}
+	job := reaccomJob{f: f, day: day, reason: whyDelayed, again: loc, refs: []int{1}, delay: true, sooner: 940}
+	// The right goes while the answer waits for the desk.
+	tn.answerDelay(ctx, f, day, 120, 120)
+	if fl.right || fl.DepDelay != 120 {
+		t.Fatalf("with 120 minutes the flight's record is %+v with the right %v, want 120 minutes and no right", fl.Delayed, fl.right)
+	}
+	tn.answerDelayed(r, job)
+	m := fl.by[loc]
+	if m.Answer != "" || m.Refunded || m.Kind != "" || refunded || fl.waiting != 0 || fl.Refunded != 0 {
+		t.Errorf("the party whose answer was in the queue: %+v, the world told of a refund %v, %d answers to take\nwant no answer, no refund and 0", m, refunded, fl.waiting)
+	}
+	if got, _ := mem.GetPNR(ctx, loc); got == nil || got.Segments[0].Status != "HK" {
+		t.Errorf("the party's booking after the answer: %+v, want its 2 seats on BA0100", got)
 	}
 }

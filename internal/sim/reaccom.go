@@ -52,6 +52,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/partners"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -848,7 +849,7 @@ func (w seatWorld) Reaccommodation(carrier, flight, board string) (any, bool) {
 
 // actPassengers is the passengers' lever. done is false for a kind that
 // is not it.
-func (w seatWorld) actPassengers(code string, a airline.Action) (result string, done bool, err error) {
+func (w seatWorld) actPassengers(ctx context.Context, code string, a airline.Action) (result string, done bool, err error) {
 	if a.Kind == "tell" {
 		// Whether and when the carrier tells its passengers of a
 		// cancellation: a policy of the carrier, for the day to come.
@@ -894,11 +895,69 @@ func (w seatWorld) actPassengers(code string, a airline.Action) (result string, 
 	if err != nil {
 		return "", true, err
 	}
-	if err := t.Reaccommodate(f, s.dateOf(code), policy); err != nil {
+	res, moves, err := s.reaccommodateAgain(t, f, policy)
+	if err != nil {
 		return "", true, err
+	}
+	airline.Made(ctx, moves...)
+	return res, true, nil
+}
+
+// passWait is how long the reaccommodate lever waits, by the wall clock,
+// for the pass that it asked for. A test shortens it.
+var passWait = 10 * time.Second
+
+// reaccommodateAgain is the reaccommodate lever for 1 flight: a pass over
+// the passengers who are still on a cancelled flight, under a policy. It
+// waits for the pass and answers with what the pass did: each booking that
+// went from left to moved is a move of the machine of the passenger of a
+// disrupted leg (laws.Disrupted). A pass that moved nobody is that
+// machine's refusal, and so is a pass over a flight that is not cancelled.
+// Until 31 December 2026 the lever answered that the passengers were tried
+// again, whatever the pass then did.
+func (s *Sim) reaccommodateAgain(t *host.Tenant, f world.Flight, policy string) (string, []laws.Made, error) {
+	code, name := f.Carrier, flightName(f)
+	who := "the passengers of " + flightSubject(f)
+	if !t.Cancelled(f, s.dateOf(code)) {
+		fate := s.fateOf(f)
+		_, err := laws.Passenger{Booking: who, Is: laws.OnTheFlight, DepDelay: fate.DepDelay, ArrDelay: fate.ArrDelay}.Ask(laws.MoveToAnother)
+		return "", nil, err
+	}
+	before, _ := t.ReaccommodationOf(f)
+	was := map[string]host.Moved{}
+	for _, m := range before.List {
+		was[m.Locator] = m
+	}
+	if err := t.Reaccommodate(f, s.dateOf(code), policy); err != nil {
+		return "", nil, err
 	}
 	if policy == "" {
 		policy = t.ReaccomPolicy()
 	}
-	return fmt.Sprintf("the passengers still on %s%s %s-%s are tried again under the policy %q; read reaccommodation for the result", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To, policy), true, nil
+	after := before
+	for until := time.Now().Add(passWait); time.Now().Before(until); time.Sleep(5 * time.Millisecond) {
+		if after, _ = t.ReaccommodationOf(f); after.Passes > before.Passes && !after.Working {
+			break
+		}
+	}
+	if after.Passes <= before.Passes || after.Working {
+		return "", nil, fmt.Errorf("the pass over %s under the policy %q is still at work: read reaccommodation for what it does", name, policy)
+	}
+	var moves []laws.Made
+	seats := 0
+	for _, m := range after.List {
+		if prev, had := was[m.Locator]; m.Left != "" || m.Refunded || (had && prev.Left == "") {
+			continue
+		}
+		seats += m.Seats
+		moves = append(moves, laws.Made{Class: laws.ClassCoupon, Subject: "booking " + m.Locator + " of " + flightSubject(f), Was: laws.PaxLeft, On: laws.MoveToAnother, Is: laws.PaxMoved,
+			What: fmt.Sprintf("%d passengers, %s: %s", m.Seats, m.Kind, strings.Join(m.To, ", "))})
+	}
+	if len(moves) == 0 {
+		if after.Left == 0 {
+			return "", nil, laws.Disrupted.Refuse(who, laws.PaxMoved, laws.MoveToAnother, fmt.Sprintf("nobody is left on the flight: %d of the %d passengers of our own book have another flight, and %d have the money back", after.Moved, after.Seats, after.Refunded))
+		}
+		return "", nil, laws.Disrupted.Refuse(who, laws.PaxLeft, laws.MoveToAnother, fmt.Sprintf("the pass found no way with room under the policy %q: %d passengers are still left", policy, after.Left))
+	}
+	return fmt.Sprintf("%d passengers of %s in %d bookings have another flight under the policy %q (%s); %d are still left. Read reaccommodation for each booking", seats, name, len(moves), policy, kindsText(after.ByKind), after.Left), moves, nil
 }

@@ -8,6 +8,8 @@ import (
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/rm"
+
+	"github.com/adamf/wholesky/internal/laws"
 )
 
 // The world's side of the audit (internal/airline/audit.go).
@@ -178,8 +180,13 @@ func (w seatWorld) Policy(carrier string, a airline.Action) (string, bool) {
 	}
 	fate := s.fateOf(f)
 	pos := w.at(code)
-	status := w.flightStatus(f, fate, pos)
-	if status == "cancelled" {
+	// The state of the flight is the machine's (laws.FlightDay), read by
+	// the 1 reader that the levers ask. Until 31 December 2026 this was
+	// the word of the flights' list, which has a flight that the plan
+	// expects to cancel as scheduled: the answer of a cancel then had
+	// "scheduled" here and "uncovered" in its move.
+	status := string(s.flightState(f, int(pos)))
+	if status == string(laws.FlightCancelled) {
 		// A cancelled flight has no time at which it leaves.
 		return flightName(f) + " cancelled", true
 	}

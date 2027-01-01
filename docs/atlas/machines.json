@@ -806,7 +806,18 @@
           "on": "tell that it flies again",
           "to": "holds the schedule",
           "needs": [
-            "the flight is reinstated"
+            "the flight is reinstated",
+            "the party held the schedule's time"
+          ],
+          "source": "the model"
+        },
+        {
+          "from": "knows it is cancelled",
+          "on": "tell that it flies again at the time that it held",
+          "to": "holds a new time",
+          "needs": [
+            "the flight is reinstated",
+            "the party held another time than the schedule's"
           ],
           "source": "the model"
         }

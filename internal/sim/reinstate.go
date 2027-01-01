@@ -43,6 +43,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/partners"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -140,6 +141,28 @@ func (s *Sim) reinstate(ctx context.Context, t *host.Tenant, f world.Flight, day
 		return "", fmt.Errorf("a flight is not put back earlier than its schedule: the minutes are 0 or more")
 	case s.isClosed(f.From, f.To):
 		return "", fmt.Errorf("%s is not reinstated: its airport is closed", name)
+	}
+	// The machine of the flight is asked first (laws.FlightDay). A flight
+	// that is cancelled has the move reinstate. A flight that the plan
+	// expects to cancel, and of which nobody has heard, is uncovered: to
+	// put it back is the move that covers it. A flight in another state
+	// has no such move, and the seat has the machine's refusal. Until 31
+	// December 2026 the lever answered in words of its own.
+	is := s.flightState(f, s.minuteOf(f.Carrier))
+	on := laws.FlightReinstate
+	if is == laws.FlightUncovered {
+		on = laws.FlightCover
+	}
+	if _, ok := laws.FlightDay.Move(is, on); !ok {
+		return "", laws.RefuseFlight(flightSubject(f), is, laws.FlightReinstate, "")
+	}
+	// A flight of a day leaves less than 24 hours after its schedule, as
+	// for a retime. This need is asked before the plan: with 100,000
+	// minutes the plan refused for the crew's duty, which is not the
+	// cause.
+	if minutes > dayplan.LatestDelay {
+		return "", s.refuseFlight(f, laws.FlightReinstate, fmt.Sprintf("it cannot leave %d minutes after its schedule: a flight of a day leaves less than 24 hours after its schedule. The latest that it can leave is %s on the next day, with %d minutes",
+			minutes, hhmm(f.DepMin+dayplan.LatestDelay), dayplan.LatestDelay))
 	}
 	s.turn.RLock()
 	defer s.turn.RUnlock()

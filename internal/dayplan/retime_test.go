@@ -2,6 +2,7 @@ package dayplan
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	"github.com/adamf/wholesky/internal/world"
@@ -258,5 +259,59 @@ func TestTheBufferOfALineTakesUpAWait(t *testing.T) {
 	sameDelays(t, "with 10 minutes more", lateBy(p, m), map[string]int{"2": 35, "3": 5, "4": 0, "5": 0})
 	if _, err := p.Wait(m, ua2, 0, 500); err == nil {
 		t.Error("a wait of 0 minutes was made")
+	}
+}
+
+// A wait is not made when it makes a later leg later by more than its
+// minutes. The crew of UA1, UA2 and UA3 is 1 duty. UA2 waits 180 minutes:
+// UA3 leaves 150 minutes late, and the crew flies it. UA2 is asked to
+// wait 200 minutes: UA3 would leave 170 minutes late, the duty would be
+// over its limit, and a reserve crew at Chicago, the hub, would take UA3
+// 90 minutes after that. UA3 would leave 260 minutes late, which is more
+// than the wait: the flight does not wait, the refusal names UA3 and the
+// 260 minutes, and the plan is as it was.
+func TestAWaitThatCallsAReserveIsNotMade(t *testing.T) {
+	m := lineOfFive()
+	ua2 := m.Flights[1]
+	p := BuildWith(m, testDay, onTime, Options{Calm: true})
+	if _, err := p.Wait(m, ua2, 180, 400); err != nil {
+		t.Fatal(err)
+	}
+	sameDelays(t, "with 180 minutes", lateBy(p, m), map[string]int{"2": 180, "3": 150, "4": 120, "5": 90})
+	p = BuildWith(m, testDay, onTime, Options{Calm: true})
+	before := fates(p, m)
+	_, err := p.Wait(m, ua2, 200, 400)
+	var bad *WaitError
+	if !errors.As(err, &bad) || bad.Leg.Number != "0003" || bad.Later != 260 || bad.Reason != "" {
+		t.Fatalf("UA2 asked to wait 200 minutes: %v, want a refusal for UA3, 260 minutes later", err)
+	}
+	for n, was := range before {
+		if got := fates(p, m)[n]; got != was {
+			t.Errorf("UA%s after the refusal is %+v, and it was %+v", n, got, was)
+		}
+	}
+}
+
+// A wait is not made when it cancels a later leg. The line is the same,
+// and the carrier's hub is Boston: Chicago has no reserve crew. UA2 is
+// asked to wait 200 minutes. The duty of UA3 would be over its limit, and
+// nobody at Chicago can take the leg: the plan would cancel UA3 for its
+// crew. The flight does not wait, the refusal has the plan's reason, and
+// the plan is as it was.
+func TestAWaitThatCancelsALaterLegIsNotMade(t *testing.T) {
+	m := lineOfFive()
+	m.Carriers[0].Hub = "BOS"
+	ua2 := m.Flights[1]
+	p := BuildWith(m, testDay, onTime, Options{Calm: true})
+	before := fates(p, m)
+	_, err := p.Wait(m, ua2, 200, 400)
+	var bad *WaitError
+	if !errors.As(err, &bad) || bad.Leg.Number != "0003" || !strings.HasPrefix(bad.Reason, "crew duty limit") {
+		t.Fatalf("UA2 asked to wait 200 minutes with no reserve at Chicago: %v, want a refusal for UA3 with the crew's limit", err)
+	}
+	for n, was := range before {
+		if got := fates(p, m)[n]; got != was {
+			t.Errorf("UA%s after the refusal is %+v, and it was %+v", n, got, was)
+		}
 	}
 }

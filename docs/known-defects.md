@@ -2214,6 +2214,34 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   answered with "seat is not held by this token": the tools now say
   which carrier the session holds. The brief of a seat says the form of
   a refusal.
+- **A flight that was put back kept, in distribution, the time that it
+  had when it was cancelled.** A distribution system's segment keeps its
+  times through a cancellation. A flight that was told 13:30, cancelled
+  and put back at its schedule flew at 12:00 in the plan and at 13:30 in
+  each distribution system, until the carrier's next pass of a minute.
+  Fixed on 31 December 2026: a cancellation and a reinstatement are
+  tellings of the machine of docs/laws.md, and the reinstatement tells the
+  time of now to each party that held a time.
+- **The reaccommodate lever said that the passengers were tried again,
+  whatever the pass then did.** The stream of the tools found it on 31
+  December 2026. The lever put a pass on the desk's list and answered at
+  once. Fixed on that day: with a flight, the lever waits for the pass, for
+  10 seconds at the most. Its answer has each booking that went from left
+  to moved as a move. A pass that moved nobody is the refusal of the
+  machine of the passenger, with the passengers who are still left, and so
+  is a pass over a flight that is not cancelled. A pass that is still at
+  work after 10 seconds is an error that says so.
+- **The reinstate lever answered in words of its own.** A flight that is
+  scheduled has no move reinstate, and the lever said "is not cancelled".
+  With 100,000 minutes it refused for a crew's duty. Fixed on 31 December
+  2026: the lever asks the machine of the flight first, and the bound of a
+  day, 1,439 minutes, is asked before the plan.
+- **The carrier told each minute by which the plan moved a time.** The
+  pass of 31 December 2026 that tells the parties of a flight a time that
+  the plan moved sent 1 schedule message for each move. It now tells a
+  change of status: 30 minutes or more from the time that the parties
+  hold, which is the delay that 14 CFR 259.8 has as a change in the
+  status of a flight. A command of a seat tells its time to the minute.
 
 ## Open: the day and its clock
 
@@ -3064,9 +3092,8 @@ the fixed list, because the world still flies the schedule of before.
 - **The checks of the laws C1 and N1 do not fail /invariants.json.** The
   report has the count of the breaches and the first one. `OK` reads the
   inventory alone, and `skycheck` does not fail on a breach of a law.
-- **The reinstate lever and the choice for a flight that goes technical do
-  not ask the machine of the flight.** The reinstate lever keeps its own
-  refusals. The decision for a flight that goes technical is asked with
+- **The choice for a flight that goes technical does not go through the
+  answer of its decision.** The decision for a flight that goes technical is asked with
   `Ask`: a seat that chose a substitution that was not made reads the
   refusal on the tape, and not in the answer to the decision.
 
@@ -3252,6 +3279,12 @@ the fixed list, because the world still flies the schedule of before.
   station.
 - **Deferred defects are not modelled.** See
   [the checks](noc.md#the-checks).
+
+- **The lever reaccommodate is 2 levers with 1 name.** With a flight it
+  moves passengers, and with no flight it sets the carrier's policy. So
+  its line in the list of the levers has no class, and the server does not
+  hold that its answer has a move. The cure: the policy is a value of a
+  lever of its own.
 
 ## Open: passengers and bags
 

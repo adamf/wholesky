@@ -942,9 +942,14 @@ type nocView struct {
 	DeIcing []deiceSignal `json:"deicing"`
 	// DeIcePolicy is the carrier's policy for its de-icing, in the words of
 	// the deice lever: hold or again.
-	DeIcePolicy string              `json:"deice_policy"`
-	Day         daySignal           `json:"day"`
-	Crew        *workforce.Overview `json:"crew,omitempty"`
+	DeIcePolicy string    `json:"deice_policy"`
+	Day         daySignal `json:"day"`
+	// Laws is the laws of the passengers and of the times that the world
+	// holds the carrier's day against (invariants_laws.go): C1 and N1, each
+	// with the flights that were held, the count of the breaches and the
+	// first breach.
+	Laws []LawCheck          `json:"laws"`
+	Crew *workforce.Overview `json:"crew,omitempty"`
 	// OutOfPlace are the aircraft with legs that they cannot reach, and
 	// Ferries the day's positioning flights.
 	OutOfPlace []tailSignal    `json:"out_of_place"`
@@ -1394,6 +1399,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		}
 	}
 	s.noc.mu.Unlock()
+	v.Laws = s.disruptionChecks([]string{code}, s.Tenants)
 	return v, true
 }
 

@@ -119,7 +119,7 @@ func TestACancelledFlightIsPutBack(t *testing.T) {
 		return rec.Code, out["result"] + out["error"]
 	}
 	w := seatWorld{s}
-	if code, res := act(airline.Action{Kind: "reinstate", Flight: "BA0100", Board: "XAA"}); code != http.StatusBadRequest || res != "BA100 XAA-XBB is not cancelled" {
+	if code, res := act(airline.Action{Kind: "reinstate", Flight: "BA0100", Board: "XAA"}); code != http.StatusConflict || !strings.Contains(res, "BA0100 from XAA is scheduled and cannot reinstate") {
 		t.Errorf("a flight that flies is put back: %d %q", code, res)
 	}
 	// The airport has the flight open, with its 13 passengers, when it is
@@ -247,7 +247,7 @@ func TestACancelledFlightIsPutBack(t *testing.T) {
 	if v, ok := w.Reaccommodation("BA", "", ""); !ok || v.(reaccomView).Reinstated != 1 || v.(reaccomView).Cancelled != 0 || v.(reaccomView).Moved != 7 || v.(reaccomView).Seats != 7 {
 		t.Errorf("the seat's view of the day is %+v\nwant 1 flight put back, none cancelled, and the 7 who were moved", v)
 	}
-	if code, res := act(airline.Action{Kind: "reaccommodate", Flight: "BA0100", Board: "XAA", Policy: "any"}); code != http.StatusBadRequest || !strings.Contains(res, "is not cancelled") {
+	if code, res := act(airline.Action{Kind: "reaccommodate", Flight: "BA0100", Board: "XAA", Policy: "any"}); code != http.StatusConflict || !strings.Contains(res, "is not cancelled") {
 		t.Errorf("the passengers of a flight that flies are moved again: %d %q", code, res)
 	}
 	// The board.

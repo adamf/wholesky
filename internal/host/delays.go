@@ -237,13 +237,16 @@ func (t *Tenant) answerDelay(ctx context.Context, f world.Flight, day time.Time,
 		if fl != nil {
 			// The delay as it is now gives no right.
 			fl.DepDelay, fl.ArrDelay, fl.right = depDelay, arrDelay, false
+			// A party that waits for the airport is no longer to answer.
+			// Its question stays on the list: the machine of the passenger
+			// refuses it when its minute comes, as it refuses an answer
+			// that is in the desk's queue now (answerDelayed).
 			for loc := range fl.waits {
 				if m, ok := fl.by[loc]; ok {
 					m.AnswersAt = 0
 					fl.by[loc] = m
 				}
 			}
-			fl.waits = map[string]reaccomJob{}
 			fl.tally()
 		}
 		r.mu.Unlock()

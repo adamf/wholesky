@@ -686,13 +686,15 @@ call it. The carrier's reservation system hears each minute of the world,
 and tells the parties of a flight whose time in the plan is another one
 than they hold.
 
-Not built: the simulator does not move a party's record when a flight is
-cancelled or put back. The messages of a cancellation and of a
-reinstatement go out from the world's own code (`announceCancellation`,
-`announceReinstatement`), and a distribution system's segment keeps its
-times through the statuses UN and TK. While a flight is cancelled, a
-telling of a time is refused. After it is put back, the carrier tells its
-time again when the plan's time is another one than the parties hold.
+A cancellation and a reinstatement move each party's record since 31
+December 2026. The messages go out from the world's own code
+(`announceCancellation`, `announceReinstatement`), which tells the carrier's
+airport last, and the record moves then (`toldCancelled`,
+`toldFliesAgain`). A distribution system's segment keeps its times through
+the statuses UN and TK. So a party that held another time than the
+schedule's holds that time again when the flight is put back, and the
+carrier tells it the time of now in the same step. While a flight is
+cancelled, a telling of a time is refused.
 
 A telling of the time that the party holds is refused: nothing is sent 2
 times. That refusal is the answer "nothing changed" of a retime that asks
@@ -702,9 +704,18 @@ told to fly again, and is then told its time.
 Invariants:
 
 - **N1. 1 time.** After the carrier tells 1 party a time, each party of
-  the 4 kinds holds that time. A party that holds another time than the
+  the 4 kinds holds that time. A command of a seat tells the time that it
+  gave, to the minute. When the plan moves the time with no command, the
+  carrier tells it when it is a change of status: 30 minutes or more from
+  the time that the parties hold, later or sooner. 14 CFR 259.8(a) has a
+  delay of 30 minutes or more as a change in the status of a flight, and
+  has the carrier tell it within 30 minutes (law.cornell.edu/cfr/text/14/259.8).
+  A party that holds a time 30 minutes or more from the time that the
   flight has in the day's plan, when another party was told, is a
-  violation. A booking with no contact, or one whose passenger refused to
+  violation. A cancellation is a telling too: the departure control,
+  distribution and the partner of a flight that the world has heard is
+  cancelled know of it, and none of them has a flight that flies as
+  cancelled. A booking with no contact, or one whose passenger refused to
   give a contact, cannot be told. It is counted as not reached, and it is
   no violation. A booking that is made after the last telling is not told
   until the time moves again: that is a known limit.
@@ -820,7 +831,7 @@ Class: coupon. Machine: the passenger of a disrupted leg. A new thing is on the 
 
 Class: flight. Machine: what a party knows of a flight's time. A new thing is holds the schedule.
 
-![The state machine of what a party knows of a flight's time, as a diagram. Each of its 3 states is a row: holds the schedule; holds a new time; knows it is cancelled. Each of its 5 moves is a mark from the row of the state before to the row of the state after. A new thing is holds the schedule.](laws/what-a-party-knows-of-a-flights-time.svg)
+![The state machine of what a party knows of a flight's time, as a diagram. Each of its 3 states is a row: holds the schedule; holds a new time; knows it is cancelled. Each of its 6 moves is a mark from the row of the state before to the row of the state after. A new thing is holds the schedule.](laws/what-a-party-knows-of-a-flights-time.svg)
 
 | From | Event | To | Needs | Source |
 | --- | --- | --- | --- | --- |
@@ -828,7 +839,8 @@ Class: flight. Machine: what a party knows of a flight's time. A new thing is ho
 | holds a new time | tell a time | holds a new time | the time is another one than the party holds. the flight has not left | the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes) |
 | holds the schedule | tell the cancellation | knows it is cancelled | the world has heard the cancellation | the segment status UN; Regulation (EC) 261/2004, Article 5(4) |
 | holds a new time | tell the cancellation | knows it is cancelled | the world has heard the cancellation | the segment status UN; Regulation (EC) 261/2004, Article 5(4) |
-| knows it is cancelled | tell that it flies again | holds the schedule | the flight is reinstated | the model |
+| knows it is cancelled | tell that it flies again | holds the schedule | the flight is reinstated. the party held the schedule's time | the model |
+| knows it is cancelled | tell that it flies again at the time that it held | holds a new time | the flight is reinstated. the party held another time than the schedule's | the model |
 
 <!-- end of the machine -->
 

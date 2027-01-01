@@ -277,6 +277,9 @@ func (t *Tenant) tell(ctx context.Context, f world.Flight, day time.Time, event 
 // when the carrier tells them at once. The flight has its record first, so
 // that the record has when each booking was told.
 func (t *Tenant) tellCancelled(ctx context.Context, r *reaccom, f world.Flight, day time.Time, reason string) {
+	// The airport and distribution know of the cancellation, whatever the
+	// policy for the passengers is (retime.go).
+	t.toldCancelled(r, f, day)
 	r.mu.Lock()
 	r.flight(f, reason)
 	at := r.tell == TellAtOnce
@@ -300,6 +303,12 @@ func (t *Tenant) tellRetimed(ctx context.Context, f world.Flight, day time.Time,
 // flies again. Jetway's notifier tells those who were told that it was
 // cancelled, and no others.
 func (t *Tenant) tellReinstated(ctx context.Context, f world.Flight, day time.Time) {
+	if r := t.desk(); r != nil {
+		// The airport and distribution know that the flight flies again,
+		// and a party that held a time of it has the time of now
+		// (retime.go).
+		t.toldFliesAgain(ctx, r, f, day)
+	}
 	t.tell(ctx, f, day, func(sg pnr.Segment) notify.Event { return notify.Event{Kind: notify.Reinstated, Segment: sg} })
 }
 

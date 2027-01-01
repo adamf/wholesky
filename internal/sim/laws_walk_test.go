@@ -131,6 +131,54 @@ func TestDistributionHoldsTheLastTimeOfAFlight(t *testing.T) {
 	if c := n1(); c.Breaches != 0 {
 		t.Errorf("after the carrier told the parties the world reports %+v, want no breach", c)
 	}
+
+	// The pass tells a change of status, and no smaller move. The plan
+	// moves the flight to 13:40, 10 minutes from the 13:30 that each party
+	// holds: nobody is told, the segment keeps 13:30, and no law is broken.
+	// Then the plan moves it to 14:05, 35 minutes from 13:30: the carrier
+	// tells each party, and the segment has 14:05.
+	s.fate.Update(f, func(pf *dayplan.Flight) { pf.DepDelay, pf.ArrDelay, pf.LateAircraft = 100, 100, 100 })
+	ba.AtTheAirport(362)
+	if c := n1(); c.Checked != 1 || c.Breaches != 0 {
+		t.Errorf("with the plan 10 minutes from the time that was told the world reports %+v, want no breach", c)
+	}
+	s.fate.Update(f, func(pf *dayplan.Flight) { pf.DepDelay, pf.ArrDelay, pf.LateAircraft = 125, 125, 125 })
+	if parties, _ := ba.TimesKnown(ctx, f, s.BookingDate); len(parties) < 2 || parties[1].Dep != 720+90 {
+		t.Errorf("after a move of 10 minutes the parties hold %+v, want distribution at 13:30 still", parties)
+	}
+	if c := n1(); c.Breaches != 2 {
+		t.Errorf("with the plan 35 minutes from the time that was told the world reports %+v, want 2 breaches", c)
+	}
+	ba.AtTheAirport(363)
+	held("1405")
+	oneTime(t, "after the plan moved the time by 35 minutes", s, ba, f, 125)
+
+	// A cancellation and a reinstatement are tellings too. BA cancels the
+	// flight: the airport and distribution know it, and no law is broken.
+	// BA puts it back, and the plan flies it at its schedule, 12:00. The
+	// distribution system's segment kept 14:05 through the cancellation:
+	// the carrier tells the time of now with the reinstatement, and the
+	// segment has 12:00.
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0102", Board: "XAA"}); err != nil {
+		t.Fatal(err)
+	}
+	parties, _ := ba.TimesKnown(ctx, f, s.BookingDate)
+	for _, k := range parties {
+		if k.Is != laws.KnowsCancelled {
+			t.Errorf("after the cancellation %s %s, want that it knows of it", k.Party, k.Is)
+		}
+	}
+	if flights, breaches := ba.TimeBreaches(ctx, s.minuteOf("BA"), true); flights != 1 || len(breaches) != 0 {
+		t.Errorf("after the cancellation %d flights are held and the breaches are %v, want 1 and none", flights, breaches)
+	}
+	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "reinstate", Flight: "BA0102", Board: "XAA"}); err != nil {
+		t.Fatal(err)
+	}
+	held("1200")
+	oneTime(t, "after the reinstatement", s, ba, f, 0)
+	if c := n1(); c.Breaches != 0 {
+		t.Errorf("after the reinstatement the world reports %+v, want no breach", c)
+	}
 }
 
 // A right follows the last time. The book is delayBook's, at 06:00:
@@ -268,7 +316,17 @@ func stateOfParty(m host.DelayedParty) laws.State {
 // table. A booking that has the money back keeps it.
 func TestAWalkOfRetimes(t *testing.T) {
 	for seed := int64(1); seed <= 3; seed++ {
+		// Each seed is a test of its own, so that its world stops before
+		// the next one boots: 1 world of 14 flights lives at a time.
+		t.Run(fmt.Sprintf("seed %d", seed), func(t *testing.T) { walkOfRetimes(t, seed) })
+	}
+}
+
+// walkOfRetimes is the walk of 1 seed.
+func walkOfRetimes(t *testing.T, seed int64) {
+	{
 		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		defer cancel()
 		b := bookDelayed(ctx, t)
 		s, ba, late := b.s, b.ba, b.by["BA0100"]
 		w := seatWorld{s}
@@ -311,7 +369,6 @@ func TestAWalkOfRetimes(t *testing.T) {
 			}
 			oneTime(t, name, s, ba, late, minutes)
 		}
-		cancel()
 	}
 }
 
@@ -432,6 +489,18 @@ func TestAFlightThatIsCancelledAgainCountsEachPassengerOnce(t *testing.T) {
 	if got, want := holds(t, ba, fmt.Sprintf("PAX%03d", n2)), "BA0102/"+wire+" HK1"; got != want {
 		t.Errorf("the 1 holds %q, want %q", got, want)
 	}
+	// The 5 are tried again under the policy of partners, which moved
+	// nobody: the lever waits for the pass and gives the refusal of the
+	// machine of the passenger, with the 5 who are still left. Until 31
+	// December 2026 it answered that they were tried again.
+	_, err := w.Act(ctx, "BA", airline.Action{Kind: "reaccommodate", Flight: "BA0100", Board: "XAA", Policy: "partners"})
+	var nobody *laws.Refusal
+	if !errors.As(err, &nobody) || nobody.Class != laws.ClassCoupon || nobody.Is != laws.PaxLeft || nobody.Asked != laws.MoveToAnother || !strings.Contains(nobody.Why, "5 passengers are still left") {
+		t.Errorf("a pass that moves nobody: %v, want the refusal with the 5 who are left", err)
+	}
+	if r, _ = ba.ReaccommodationOf(dead); r.Passes != 3 || r.Moved != 10 || r.Left != 5 {
+		t.Errorf("after the pass that moved nobody: %d passes, %d moved, %d left: want 3, 10 and 5", r.Passes, r.Moved, r.Left)
+	}
 	// What a seat reads has the same counts, and so has the world's own
 	// server, which a page and a model's tool read.
 	v, _ := w.Reaccommodation("BA", "", "")
@@ -456,6 +525,18 @@ func TestAFlightThatIsCancelledAgainCountsEachPassengerOnce(t *testing.T) {
 	}
 	if c := s.Invariants().Laws; len(c) < 2 || c[0].Law != "C1" || c[0].Checked != 1 || c[0].Breaches != 0 {
 		t.Errorf("the report of the running world has %+v, want the law C1 with 1 flight and no breach", c)
+	}
+	// The operations centre of the carrier has the 2 laws, as its page
+	// and the tool noc read them: BA0100 is held against each, and no law
+	// is broken.
+	var noc struct {
+		Laws []LawCheck `json:"laws"`
+	}
+	page = httptest.NewRecorder()
+	mux.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/carrier/BA/noc", nil))
+	json.Unmarshal(page.Body.Bytes(), &noc) //nolint:errcheck
+	if len(noc.Laws) != 2 || noc.Laws[0].Law != "C1" || noc.Laws[0].Checked != 1 || noc.Laws[1].Law != "N1" || noc.Laws[1].Checked != 1 || noc.Laws[0].Breaches+noc.Laws[1].Breaches != 0 {
+		t.Errorf("the operations centre has the laws %+v, want C1 and N1 with 1 flight each and no breach", noc.Laws)
 	}
 }
 
@@ -557,6 +638,24 @@ func TestACommandSaysWhatTheMachineSays(t *testing.T) {
 	res, refused := act("cancel", "BA0104", 0)
 	if refused != nil || !strings.Contains(res, "the plan expected to cancel it (cancelled by operations), and the world has now heard") {
 		t.Errorf("cancel of a flight that the plan expects to cancel: %q, %v", res, refused)
+	}
+	// The record of the lever has the state of the machine before and
+	// after: 1 reader of 1 state.
+	if before, _ := w.Policy("BA", airline.Action{Kind: "cancel", Flight: "BA0100", Board: "XAA"}); !strings.Contains(before, "scheduled, leaves 1000") {
+		t.Errorf("the record of a lever has BA0100 as %q, want the machine's state, scheduled", before)
+	}
+	if after, _ := w.Policy("BA", airline.Action{Kind: "cancel", Flight: "BA0104", Board: "XAA"}); !strings.Contains(after, "cancelled") {
+		t.Errorf("the record of a lever has BA0104 after its cancel as %q, want cancelled", after)
+	}
+	// Put back with 100,000 minutes, the flight is refused for the day
+	// and not for a crew: a flight of a day leaves less than 24 hours
+	// after its schedule. A flight that is scheduled has no move
+	// reinstate.
+	if _, refused = act("reinstate", "BA0104", 100000); refused == nil || refused.Is != laws.FlightCancelled || !strings.Contains(refused.Why, "less than 24 hours after its schedule") {
+		t.Errorf("a reinstatement with 100000 minutes: %v, want the refusal of the day", refused)
+	}
+	if _, refused = act("reinstate", "BA0100", 0); refused == nil || refused.Is != laws.FlightScheduled || refused.Asked != laws.FlightReinstate || refused.Why != "" {
+		t.Errorf("a reinstatement of a flight that is scheduled: %v, want the machine's refusal", refused)
 	}
 	if !s.heard(gone) || !ba.Cancelled(gone, day) || s.flightState(gone, s.minuteOf(gone.Carrier)) != laws.FlightCancelled {
 		t.Errorf("after the cancel the world heard %v, the airport has it cancelled %v, and the flight is %s", s.heard(gone), ba.Cancelled(gone, day), s.flightState(gone, s.minuteOf(gone.Carrier)))

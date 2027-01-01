@@ -33,8 +33,16 @@ func TestWhatAPartyKnowsOfAFlightsTime(t *testing.T) {
 	if err != nil || back.Is != HoldsSchedule || back.Dep != 600 || back.Arr != 700 {
 		t.Fatalf("told that it flies again, the party is %+v: %v", back, err)
 	}
-	if got := len(Notice.Moves); got != 5 {
-		t.Errorf("the table of the party has %d moves, want 5", got)
+	// A party that held 14:00 and 15:40 when it heard the cancellation
+	// holds them again when the flight flies again.
+	late := Known{Party: PartyDistribution, Is: HoldsNewTime, Dep: 840, Arr: 940}
+	late, _ = late.Cancel("BA0100")
+	late, err = late.FliesAgain("BA0100", 600, 700)
+	if err != nil || late.Is != HoldsNewTime || late.Dep != 840 || late.Arr != 940 {
+		t.Fatalf("a party that held 14:00, told that the flight flies again, is %+v: %v", late, err)
+	}
+	if got := len(Notice.Moves); got != 6 {
+		t.Errorf("the table of the party has %d moves, want 6", got)
 	}
 }
 
@@ -64,7 +72,7 @@ func TestATellingThatSaysNothingNew(t *testing.T) {
 		t.Errorf("a party was told a time of a flight that has left: %v", err)
 	}
 	gone := Known{Party: PartyDistribution, Is: KnowsCancelled, Dep: 600, Arr: 700}
-	if _, err := gone.Tell("BA0100", 700, 800, false); !errors.As(err, &r) || r.Why != "" || len(r.Can) != 1 || r.Can[0] != TellFliesAgain {
+	if _, err := gone.Tell("BA0100", 700, 800, false); !errors.As(err, &r) || r.Why != "" || len(r.Can) != 2 || r.Can[0] != TellFliesAgain || r.Can[1] != TellFliesAgainLate {
 		t.Errorf("a party that knows of the cancellation was told a time: %v", err)
 	}
 	if _, err := gone.Cancel("BA0100"); !errors.As(err, &r) {
@@ -100,5 +108,20 @@ func TestEachPartyHoldsOneTime(t *testing.T) {
 	nobody := []Known{Knows(PartyControl, 600, 700), Knows(PartyDistribution, 600, 700)}
 	if b := OneTime("BA0100", 840, 940, nobody); len(b) != 0 {
 		t.Errorf("nobody was told a time, and the check has %v", b)
+	}
+	// A cancellation is a telling too. BA0100 is cancelled: the airport
+	// knows, and distribution holds 14:00: 1 breach. A booking is not held.
+	// Then the flight flies, and distribution has it as cancelled: 1
+	// breach.
+	gone := []Known{at(PartyControl, KnowsCancelled, 600, 700), at(PartyDistribution, HoldsNewTime, 840, 940), at("booking PAX001", HoldsNewTime, 840, 940)}
+	if b := Heard("BA0100", true, gone); len(b) != 1 || b[0].Law != TimeTold || !strings.Contains(b[0].Text, "distribution holds a new time, and the flight is cancelled") {
+		t.Errorf("a cancelled flight of which distribution holds a time: %v", b)
+	}
+	flies := []Known{at(PartyControl, HoldsSchedule, 600, 700), at(PartyDistribution, KnowsCancelled, 600, 700)}
+	if b := Heard("BA0100", false, flies); len(b) != 1 || !strings.Contains(b[0].Text, "distribution has the flight as cancelled, and the flight flies") {
+		t.Errorf("a flight that flies and that distribution has as cancelled: %v", b)
+	}
+	if b := Heard("BA0100", true, []Known{at(PartyControl, KnowsCancelled, 600, 700), at(PartyDistribution, KnowsCancelled, 840, 940)}); len(b) != 0 {
+		t.Errorf("each party knows of the cancellation, and the check has %v", b)
 	}
 }

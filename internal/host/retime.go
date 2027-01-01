@@ -21,7 +21,9 @@ package host
 // The plan moves a time with no command too: an aircraft that is later, a
 // slot that improves, a swap. AtTheAirport hears each minute of the
 // world, and timesMoved then tells the parties of each flight whose time
-// in the plan is another one than they hold.
+// in the plan is a change of status against the time that they hold: 30
+// minutes or more, later or sooner (laws.StatusChange, from 14 CFR
+// 259.8). A command of a seat tells the time that it gave, to the minute.
 
 import (
 	"context"
@@ -110,6 +112,12 @@ type Told struct {
 // the delay is long, each passenger who holds the flight answers it
 // (delays.go), and answers again when the delay grows.
 func (t *Tenant) TellTime(ctx context.Context, f world.Flight, day time.Time, depDelay, arrDelay int) (Told, error) {
+	return t.tellTime(ctx, f, day, depDelay, arrDelay, "command")
+}
+
+// tellTime is TellTime. by says who asks, for the log: a command or a
+// desk, or the minute's pass.
+func (t *Tenant) tellTime(ctx context.Context, f world.Flight, day time.Time, depDelay, arrDelay int, by string) (Told, error) {
 	depDelay, arrDelay = max(depDelay, 0), max(arrDelay, 0)
 	dep, arr := f.DepMin+depDelay, f.ArrMin+arrDelay
 	name := f.Carrier + f.Number + " from " + f.From
@@ -141,7 +149,7 @@ func (t *Tenant) TellTime(ctx context.Context, f world.Flight, day time.Time, de
 		next[i] = n
 		out.Moves = append(out.Moves, laws.Made{Class: laws.ClassFlight, Subject: name + " for " + k.Party, Was: k.Is, On: laws.TellTime, Is: n.Is, What: what})
 	}
-	was := ft.parties[0].Is
+	was, heldDep := ft.parties[0].Is, ft.parties[0].Dep
 	r.mu.Unlock()
 	if len(out.Moves) == 0 {
 		return out, refused
@@ -163,8 +171,58 @@ func (t *Tenant) TellTime(ctx context.Context, f world.Flight, day time.Time, de
 	}
 	// A passenger of a long delay may ask for the money back (delays.go).
 	t.answerDelay(ctx, f, day, depDelay, arrDelay)
-	t.log.Info("flight retimed", "flight", f.Carrier+f.Number, "board", f.From, "delay", depDelay)
+	minute := 0
+	if r.world.Minute != nil {
+		minute = r.world.Minute()
+	}
+	t.log.Info("flight retimed", "flight", f.Carrier+f.Number, "board", f.From, "delay", depDelay, "held", heldDep-f.DepMin, "by", by, "minute", minute, "std", f.DepMin)
 	return out, nil
+}
+
+// toldCancelled is told that the world has heard a flight's cancellation:
+// the carrier's departure control, distribution and the partner know it
+// (laws.Notice). The messages go out from the world's own code, which
+// tells the airport last, and that is when this is called.
+func (t *Tenant) toldCancelled(r *reaccom, f world.Flight, day time.Time) {
+	name := f.Carrier + f.Number + " from " + f.From
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	ft := r.timesOf(f, day)
+	for i, k := range ft.parties {
+		if n, err := k.Cancel(name); err == nil {
+			ft.parties[i] = n
+		}
+	}
+}
+
+// toldFliesAgain is told that a cancelled flight flies again: each party
+// holds the time that it held before. A party that held another time than
+// the schedule's is then told the time that the flight now has: a
+// distribution system's segment keeps its times through a cancellation,
+// and the flight can have another time when it is put back.
+func (t *Tenant) toldFliesAgain(ctx context.Context, r *reaccom, f world.Flight, day time.Time) {
+	name := f.Carrier + f.Number + " from " + f.From
+	held := false
+	r.mu.Lock()
+	if ft := r.times[reaccomKey(f)]; ft != nil {
+		for i, k := range ft.parties {
+			if n, err := k.FliesAgain(name, f.DepMin, f.ArrMin); err == nil {
+				ft.parties[i] = n
+				held = held || n.Is == laws.HoldsNewTime
+			}
+		}
+	}
+	r.mu.Unlock()
+	if !held || t.departureDelay == nil {
+		return
+	}
+	dep, arr := t.timeNow(f, day)
+	if _, err := t.tellTime(ctx, f, day, dep-f.DepMin, arr-f.ArrMin, "reinstatement"); err != nil {
+		var refused *laws.Refusal
+		if !errors.As(err, &refused) {
+			t.log.Warn("the time of a flight that was put back was not told", "flight", f.Carrier+strings.TrimLeft(f.Number, "0"), "err", err)
+		}
+	}
 }
 
 // sendTimes sends the schedule message with a flight's times to
@@ -181,6 +239,31 @@ func (t *Tenant) sendTimes(ctx context.Context, f world.Flight, day time.Time, d
 	t.retimed[flightKey(f, day)] = note
 	t.groundMu.Unlock()
 	return nil
+}
+
+// TellChanged tells each party the time of a flight when it is a change of
+// status against the time that the parties hold (laws.StatusChange). It is
+// TellTime for a desk that moved the time by some minutes with no command
+// of a seat: a wait for connecting passengers. A time that is less than
+// that from the time that the parties hold is not told, and TellChanged
+// gives the refusal of the telling.
+func (t *Tenant) TellChanged(ctx context.Context, f world.Flight, day time.Time, depDelay, arrDelay int) (Told, error) {
+	dep, arr := f.DepMin+max(depDelay, 0), f.ArrMin+max(arrDelay, 0)
+	if r := t.desk(); r != nil {
+		r.mu.Lock()
+		ft := r.times[reaccomKey(f)]
+		var held laws.Known
+		if ft != nil {
+			held = ft.parties[0]
+		}
+		r.mu.Unlock()
+		if ft != nil && held.Is == laws.HoldsNewTime && !held.Changed(dep, arr) {
+			name := f.Carrier + f.Number + " from " + f.From
+			return Told{Dep: held.Dep, Arr: held.Arr}, laws.Notice.Refuse(name+" for "+laws.PartyDistribution, held.Is, laws.TellTime,
+				fmt.Sprintf("it holds the departure at %s, and %s is less than %d minutes from it", hhmmOf(held.Dep), hhmmOf(dep), laws.StatusChange))
+		}
+	}
+	return t.tellTime(ctx, f, day, depDelay, arrDelay, "desk")
 }
 
 // Retime tells each party the time of a flight that leaves depDelay
@@ -254,20 +337,35 @@ func (t *Tenant) TimeBreaches(ctx context.Context, minute int, books bool) (flig
 	if r == nil || t.departureDelay == nil {
 		return 0, nil
 	}
-	for _, ft := range t.timesTold() {
-		dep, arr := t.timeNow(ft.f, ft.day)
-		if t.isCancelled(ft.f, ft.day) || minute >= dep {
+	for _, ft := range t.timesTold(true) {
+		name := ft.f.Carrier + ft.f.Number + " from " + ft.f.From
+		// A cancellation is a telling too: each party of the carrier knows
+		// of it.
+		if t.isCancelled(ft.f, ft.day) {
+			flights++
+			breaches = append(breaches, laws.Heard(name, true, ft.parties)...)
 			continue
 		}
-		parties, told := ft.parties, true
-		if books {
+		dep, arr := t.timeNow(ft.f, ft.day)
+		if minute >= dep {
+			continue
+		}
+		heard := laws.Heard(name, false, ft.parties)
+		parties, told := ft.parties, false
+		for _, k := range ft.parties {
+			told = told || k.Is == laws.HoldsNewTime
+		}
+		if books && told {
 			parties, told = t.TimesKnown(ctx, ft.f, ft.day)
 		}
-		if !told {
+		if !told && len(heard) == 0 {
 			continue
 		}
 		flights++
-		breaches = append(breaches, laws.OneTime(ft.f.Carrier+ft.f.Number+" from "+ft.f.From, dep, arr, parties)...)
+		breaches = append(breaches, heard...)
+		if told {
+			breaches = append(breaches, laws.OneTime(name, dep, arr, parties)...)
+		}
 	}
 	return flights, breaches
 }
@@ -284,8 +382,9 @@ func (t *Tenant) timeNow(f world.Flight, day time.Time) (dep, arr int) {
 }
 
 // timesTold is the flights of which the carrier told a party a time
-// today, in the order of their keys.
-func (t *Tenant) timesTold() []flightTimes {
+// today, in the order of their keys. With all, it is each flight that has
+// a record: those of which a party was told a cancellation too.
+func (t *Tenant) timesTold(all bool) []flightTimes {
 	r := t.desk()
 	if r == nil {
 		return nil
@@ -298,7 +397,7 @@ func (t *Tenant) timesTold() []flightTimes {
 			continue
 		}
 		for _, p := range ft.parties {
-			if p.Is == laws.HoldsNewTime {
+			if all || p.Is == laws.HoldsNewTime {
 				keys = append(keys, k)
 				break
 			}
@@ -322,9 +421,12 @@ func (t *Tenant) timesMoved(minute int) {
 		return
 	}
 	var moved []flightTimes
-	for _, ft := range t.timesTold() {
+	for _, ft := range t.timesTold(false) {
 		dep, arr := t.timeNow(ft.f, ft.day)
-		if minute >= dep || (ft.parties[0].Dep == dep && ft.parties[0].Arr == arr) {
+		// The pass tells a change of status, and no smaller move
+		// (laws.StatusChange): a schedule message for each minute by which
+		// the plan moves a time is more than a carrier's desk sends.
+		if minute >= dep || !ft.parties[0].Changed(dep, arr) {
 			continue
 		}
 		moved = append(moved, ft)
@@ -348,7 +450,7 @@ func (t *Tenant) timesMoved(minute int) {
 		for _, ft := range moved {
 			ctx, cancel := context.WithTimeout(t.bootCtx, time.Minute)
 			dep, arr := t.timeNow(ft.f, ft.day)
-			if _, err := t.TellTime(ctx, ft.f, ft.day, dep-ft.f.DepMin, arr-ft.f.ArrMin); err != nil {
+			if _, err := t.tellTime(ctx, ft.f, ft.day, dep-ft.f.DepMin, arr-ft.f.ArrMin, "pass"); err != nil {
 				var refused *laws.Refusal
 				if !errors.As(err, &refused) {
 					t.log.Warn("the new time of a flight was not told", "flight", ft.f.Carrier+strings.TrimLeft(ft.f.Number, "0"), "err", err)

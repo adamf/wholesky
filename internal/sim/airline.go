@@ -1031,7 +1031,7 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 	if result, done, err := w.actDefects(code, a); done {
 		return result, err
 	}
-	if result, done, err := w.actPassengers(code, a); done {
+	if result, done, err := w.actPassengers(ctx, code, a); done {
 		return result, err
 	}
 	if result, done, err := w.actFlow(ctx, code, a); done {

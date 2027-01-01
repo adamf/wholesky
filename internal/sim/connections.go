@@ -471,10 +471,16 @@ func (s *Sim) applyWait(ctx context.Context, t *host.Tenant, f world.Flight, day
 	if fate.DepDelay >= announceFrom || before != "" {
 		// A party that was told a time of the flight hears each time
 		// after it (laws.Notice).
+		// A wait of some minutes on a time that was told is told when the
+		// flight is then a change of status from that time
+		// (laws.StatusChange).
 		told = "ASM TIM to distribution"
-		tl, err := t.TellTime(ctx, f, day, fate.DepDelay, fate.ArrDelay)
+		tl, err := t.TellChanged(ctx, f, day, fate.DepDelay, fate.ArrDelay)
 		var same *laws.Refusal
-		if err != nil && !errors.As(err, &same) {
+		switch {
+		case errors.As(err, &same):
+			told = "each party keeps the time that it was told, which is less than 30 minutes from this one"
+		case err != nil:
 			s.log.Debug("wait not announced", "flight", f.Carrier+f.Number, "err", err)
 		}
 		airline.Made(ctx, tl.Moves...)
