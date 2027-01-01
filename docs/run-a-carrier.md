@@ -1291,6 +1291,24 @@ These are not done.
 - The carrier that issued a ticket and is not in the world is told, and
   no carrier answers.
 
+### The statements of a world with its books in a database
+
+The world adds `default_query_exec_mode=cache_describe` to the DSN of the
+carriers' database (`-tenant-dsn`) and of the distribution systems'
+database (`-gds-dsn`). A managed database is usually behind a pooler in
+transaction mode, and such a pooler cannot keep a prepared statement from
+1 transaction to the next. With that setting the database plans each
+lookup at each call.
+
+A database with no such pooler needs no plan at each call. Name
+`default_query_exec_mode=cache_statement` in the DSN: the world leaves a
+setting that the DSN has. The database then plans a lookup 1 time for
+each connection. On 438,213 bookings in 18 partitions, 100 lookups of
+the bookings of a flight took 0.54 seconds with prepared statements and
+0.61 seconds without them, and the gain grows with the count of the
+days that the database holds (jetway `docs/scaling.md`, "A lookup is
+planned 1 time when its statement is prepared").
+
 ### The coupons with the books in a database
 
 The same test flies a day with the carriers' books in Postgres.
