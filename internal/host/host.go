@@ -306,6 +306,11 @@ type Tenant struct {
 	bootCtx    context.Context
 	linkCancel context.CancelFunc
 	severed    bool
+
+	// unpublish takes the hook of the inventory's gauges out of the
+	// metrics registry of the process, and Stop calls it 1 time.
+	unpublish func()
+	stopOnce  sync.Once
 }
 
 // Options configure a tenant.
@@ -531,7 +536,10 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	capacity = onItsDays(capacity, c.Designator, append(append([]world.Flight{}, flights...), opts.Marketed...), opts.DayOfWeek, opts.BookingDate)
 	inv := inventory.New(c.Designator, capacity)
 	inv.Classes = cabins.Classes
-	inv.Publish(metrics.Default)
+	// The registry of the process holds the inventory for as long as its
+	// gauges are published, and the inventory holds the tenant through
+	// Capacity. Stop takes the gauges' hook out.
+	unpublish := inv.Publish(metrics.Default)
 	// Revenue management, leg-based: a controller sets each cabin's nested
 	// authorisations by EMSR-b from the forecaster's view of demand, so
 	// the last seats go at the higher fares and the deep discounts close
@@ -797,7 +805,24 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 		interval = availabilityInterval
 	}
 	go t.broadcastAvailability(ctx, opts.BookingDate, interval, log)
+	t.unpublish = unpublish
+	// A tenant whose context ends is stopped, also when nobody calls Stop.
+	context.AfterFunc(ctx, t.Stop)
 	return t, nil
+}
+
+// Stop lets go of what the tenant gave the process when it started: the
+// hook of its inventory's gauges in the metrics registry. The registry is
+// a variable of the process. It held the inventory of each tenant that was
+// ever started, and through the inventory the tenant and its world: a
+// process that booted and stopped 10 worlds held 10 worlds. The last
+// values of the gauges stay on the page. Stop can be called 2 times.
+func (t *Tenant) Stop() {
+	t.stopOnce.Do(func() {
+		if t.unpublish != nil {
+			t.unpublish()
+		}
+	})
 }
 
 // runLink keeps the switch link up until its sub-context is cancelled.

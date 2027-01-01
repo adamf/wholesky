@@ -2130,6 +2130,21 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   code, and the lever answers with that refusal. A status that confirms,
   such as KK, opens the class to the capacity of its cabin and not past
   it.
+- **A world that was stopped stayed in the memory of its process.** The
+  host published the gauges of each carrier's inventory in the metrics
+  registry of the process, and the registry of jetway had no way to take
+  a hook out. A hook holds the inventory, the inventory holds the tenant
+  through its capacity, and the tenant holds the world. Each switch of a
+  world left 2 more hooks, with its message log. A process that booted
+  and stopped 10 worlds held 10 worlds. The tests of `internal/sim` boot
+  about 400 worlds in 1 process: on 31 December 2026 the part of them
+  that CI runs under the race detector held 12.5 GB after 63 tests, and
+  the runner stopped it. Fixed on 31 December 2026 with jetway v0.1.144:
+  `Registry.OnCollect` returns the function that takes a hook out, a
+  node takes its hooks out when it closes, and a tenant takes its hook
+  out when its context ends (`host.Tenant.Stop`).
+  `TestAWorldThatIsStoppedIsLetGo` boots and stops a world 5 times and
+  holds the process to none of the 5, by weak pointers.
 
 ## Open: the day and its clock
 
