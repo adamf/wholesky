@@ -290,6 +290,15 @@ func TestAnAnswerAfterTheAnnouncementBringsNoFlightBack(t *testing.T) {
 // a pass that is not the same twice changes flights that nothing touched:
 // it lost the minutes a flight makes up in the air, and it took a late
 // leg still on the ground to have left at its scheduled time.
+//
+// 1 thing of a leg follows the day: the reason of a leg that has no
+// aircraft says where its aircraft is. U2526 leaves BOD at 1326 and has no
+// aircraft: WU2101 is at NCE, where the cancelled U2525 left it. At 1800
+// WU2101 has left NCE at 1624 on U2619, and the reason says so. At 2300 it
+// has left SXF at 1918 on U2649. Until 31 December 2026 the reason of such
+// a leg named an airport that the aircraft had left. The test takes such
+// a change of a reason, of a leg that had no aircraft and has none, and no
+// other change. U2525 has no first officer, and that reason stands.
 func TestADayWorkedAgainIsTheSameDay(t *testing.T) {
 	m := smallWorld(t)
 	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
@@ -299,18 +308,42 @@ func TestADayWorkedAgainIsTheSameDay(t *testing.T) {
 	if built.LateAircraft == 0 || built.Duties == 0 {
 		t.Fatalf("the day has no late aircraft or no duties to work again: %+v", built)
 	}
+	followed := map[int][]string{}
 	for _, now := range []int{-1, 6 * 60, 12 * 60, 18 * 60, 23 * 60} {
+		was := map[string]dayplan.Flight{}
+		for _, f := range m.Flights {
+			was[dayplan.Key(f)] = p.Of(f)
+		}
 		seen := map[string]bool{}
 		for _, f := range m.Flights {
 			if k := f.Carrier + "/" + f.Tail; f.Tail != "" && !seen[k] {
 				seen[k] = true
 				for _, g := range p.Replan(m, f.Carrier, f.Tail, now) {
+					before, after := was[dayplan.Key(g)], p.Of(g)
+					if before.NoAircraft() && after.NoAircraft() {
+						reason := after.Reason
+						if after.Reason = before.Reason; after == before {
+							followed[now] = append(followed[now], flightName(g)+": "+reason)
+							continue
+						}
+					}
 					t.Errorf("worked again at %d with nothing changed, %s is now %+v", now, flightName(g), p.Of(g))
 				}
 			}
 		}
 		if _, _, sum := p.Picture(); sum != built {
 			t.Errorf("after the day was worked again at %d its summary is %+v, and it was %+v", now, sum, built)
+		}
+	}
+	if got := followed[18*60]; len(got) != 1 || got[0] != "U2526 BOD-NCE: no aircraft: WU2101 left NCE at 1624 on U2619" {
+		t.Errorf("the reasons that followed an aircraft at 1800: %q, want that of U2526", got)
+	}
+	if len(followed[-1])+len(followed[6*60])+len(followed[12*60]) != 0 {
+		t.Errorf("a reason followed an aircraft before 1800: %v", followed)
+	}
+	for _, r := range followed[23*60] {
+		if !strings.Contains(r, ": no aircraft: W") || !strings.Contains(r, " left ") {
+			t.Errorf("at 2300 the reason %q does not say which leg the aircraft left on", r)
 		}
 	}
 }

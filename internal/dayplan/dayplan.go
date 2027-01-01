@@ -464,6 +464,27 @@ type Plan struct {
 	// alternate.go.
 	alts *alternates
 	shut []Shut
+	// apAll is the airports of the manifest apOf, under rotMu: see
+	// isAirport.
+	apOf  *world.Manifest
+	apAll map[string]bool
+}
+
+// isAirport says the world has an airport of a code: 1 of the manifest's
+// airports, or the origin or the destination of a flight of the schedule.
+func (p *Plan) isAirport(m *world.Manifest, code string) bool {
+	p.rotMu.Lock()
+	defer p.rotMu.Unlock()
+	if p.apOf != m || p.apAll == nil {
+		p.apOf, p.apAll = m, map[string]bool{}
+		for _, a := range m.Airports {
+			p.apAll[a.IATA] = true
+		}
+		for _, f := range m.Flights {
+			p.apAll[f.From], p.apAll[f.To] = true, true
+		}
+	}
+	return p.apAll[code]
 }
 
 // leftAt is an aircraft and the airport where the day leaves it.

@@ -34,6 +34,7 @@ import (
 
 	"github.com/adamf/jetway/pkg/crew"
 	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -111,9 +112,12 @@ type Member struct {
 
 	// The ops day: whether the member works it, the duty they fly, and
 	// what happened.
-	duty    string
-	sick    bool
-	short   bool // the sick call comes after the roster is made
+	duty  string
+	sick  bool
+	short bool // the sick call comes after the roster is made
+	// sickAt is the minute of a sick call that came while the day ran. It
+	// is the zero time for a call that the day began with.
+	sickAt  time.Time
 	called  bool // a reserve called out
 	junior  bool // assigned on a day off
 	relieve bool // taken off the duty part way
@@ -1084,6 +1088,35 @@ func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 	return true
 }
 
+// SickSince is the minute from which the roster knows that the members
+// of a duty who cannot fly are sick: the last of their sick calls. It says
+// no when the last check of the duty found a member who cannot fly for
+// another cause, or when a call was not made while the day ran. The plan
+// asks it when it calls a reserve: the callout counts from that minute.
+func (w *Workforce) SickSince(d dayplan.DutyRef) (time.Time, bool) {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := w.crew(d.Carrier, d.Tail)
+	if r == nil {
+		return time.Time{}, false
+	}
+	ds, ok := r.duties[d.ID()]
+	if !ok || len(ds.failing) == 0 {
+		return time.Time{}, false
+	}
+	var since time.Time
+	for _, i := range ds.failing {
+		m := &r.Members[i]
+		if !m.sick || m.sickAt.IsZero() {
+			return time.Time{}, false
+		}
+		if m.sickAt.After(since) {
+			since = m.sickAt
+		}
+	}
+	return since, true
+}
+
 // Base implements dayplan.Staff. The bases are those of the carrier that
 // flies the aircraft.
 func (w *Workforce) Base(carrier, tail, station string) bool {
@@ -1226,13 +1259,52 @@ func (w *Workforce) Rewind(d dayplan.DutyRef, keep int) {
 }
 
 // AddStandby brings members in for the day at a base: volunteers on a day
-// off who sit reserve at the agreement's premium. It returns how many came.
+// off who sit reserve at the agreement's premium. It returns how many
+// crews came. See Standby for the limit.
 func (w *Workforce) AddStandby(carrier, base string, n int) int {
+	came, _ := w.Standby(carrier, base, n)
+	return came
+}
+
+// dayOff is the members of a base, a fleet and a position who are on a
+// day off and can come in: with no duty of the day, and not a standby
+// member of today. A sick call of the model is for a duty, and a member on
+// a day off has none: the draw of such a member does not keep the member
+// from coming in.
+func (r *Roster) dayOff(base string, fl Fleet, g Group) (off, cameIn int) {
+	for i := range r.Members {
+		m := &r.Members[i]
+		if m.Base != base || m.Fleet != fl || m.Group != g {
+			continue
+		}
+		switch {
+		case m.Standby:
+			cameIn++
+		case m.duty == "" && !m.junior && !m.called && !m.line.On(r.dayN):
+			off++
+		}
+	}
+	return off, cameIn
+}
+
+// Standby is AddStandby with the answer of the crew member's machine. A
+// standby crew is 1 captain, 1 first officer and 2 flight attendants on a
+// day off, who go on call for the day. The crews that can come at a base
+// are no more than the members of the base who are on a day off, less
+// those who came in today. A standby member of the roster stands for 1 of
+// those members: the model does not say which. When no crew can come the
+// error is the refusal of the move, with the counts.
+//
+// Until 31 December 2026 each call made new members, and a second call
+// brought a second set: a base of 4 captains could have 10 standby
+// captains on 1 day.
+func (w *Workforce) Standby(carrier, base string, n int) (int, error) {
 	w.mu.Lock()
 	defer w.mu.Unlock()
+	who := "a standby crew of " + carrier + " at " + base
 	r := w.roster(carrier)
 	if r == nil || !r.IsBase(base) {
-		return 0
+		return 0, laws.CrewDay.Refuse(who, laws.CrewRest, laws.CrewStandby, base+" is no crew base of "+carrier)
 	}
 	// Each pilot position and the cabin on the base's busiest fleet.
 	fl, most := Narrowbody, -1
@@ -1241,6 +1313,25 @@ func (w *Workforce) AddStandby(carrier, base string, n int) int {
 			fl, most = k.fleet, v
 		}
 	}
+	// The crews that the members on a day off make: 1 captain, 1 first
+	// officer and 2 flight attendants each.
+	can, counts := n, ""
+	for _, g := range []Group{Captain, FirstOfficer, FlightAttendant} {
+		off, in := r.dayOff(base, fl, g)
+		each := 1
+		if g == FlightAttendant {
+			each = 2
+		}
+		can = min(can, max(off-in, 0)/each)
+		if counts != "" {
+			counts += ", "
+		}
+		counts += fmt.Sprintf("%d of %d %ss on a day off came in", in, off, g)
+	}
+	if can <= 0 {
+		return 0, laws.CrewDay.Refuse(who, laws.CrewRest, laws.CrewStandby, "no more members of "+base+" are on a day off: "+counts)
+	}
+	n = can
 	added := 0
 	for i := 0; i < n; i++ {
 		for _, g := range []Group{Captain, FirstOfficer, FlightAttendant, FlightAttendant} {
@@ -1252,7 +1343,7 @@ func (w *Workforce) AddStandby(carrier, base string, n int) int {
 		}
 		added++
 	}
-	return added
+	return added, nil
 }
 
 // NextDay closes the ops day: every member's record takes the day as it
@@ -1463,7 +1554,7 @@ func (w *Workforce) SickCalls(carrier string, rate float64, seed string, now tim
 		if draw(m.ID, seed, "sickout") >= rate {
 			continue
 		}
-		m.sick, m.short = true, onDuty
+		m.sick, m.short, m.sickAt = true, onDuty, now
 		n++
 	}
 	return n

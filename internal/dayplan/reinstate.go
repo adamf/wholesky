@@ -63,7 +63,7 @@ func (e *AgainError) Error() string { return "the plan cancels the flight again:
 // is, and Reason is the need that did not hold. A lever that returns the
 // error with %w gives the seat the refusal whole.
 func (e *AgainError) Unwrap() error {
-	return laws.FlightDay.Refuse(e.subject, e.is, laws.FlightReinstate, e.Reason)
+	return laws.RefuseFlight(e.subject, e.is, laws.FlightReinstate, e.Reason)
 }
 
 // Reinstate puts back a flight that the day cancelled, at now minutes

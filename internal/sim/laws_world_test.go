@@ -89,18 +89,26 @@ const lawsStart = 5 * 60
 // hour: the 4 arrivals of those hours have slots.
 func bootLaws(t testing.TB) *Sim {
 	t.Helper()
+	s := bootLawsOf(t, lawsManifest())
+	if _, err := s.inject(context.Background(), nocEvent{Kind: "gdp", Airport: "ORD", Start: 15 * 60, Duration: 240, Called: 1}); err != nil {
+		t.Fatalf("the program at ORD: %v", err)
+	}
+	return s
+}
+
+// bootLawsOf boots a small world of 1 carrier at 0500 with its clock
+// stopped and no program.
+func bootLawsOf(t testing.TB, m *world.Manifest) *Sim {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	t.Cleanup(cancel)
-	s, err := Boot(ctx, lawsManifest(), Options{GDSCount: 1, IROPSInterval: time.Hour, DecisionWindow: 20 * time.Second, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	s, err := Boot(ctx, m, Options{GDSCount: 1, IROPSInterval: time.Hour, DecisionWindow: 20 * time.Second, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(s.Stop)
 	s.DSP = nil
 	s.clock.Sync(time.Now(), lawsStart, 0)
-	if _, err := s.inject(ctx, nocEvent{Kind: "gdp", Airport: "ORD", Start: 15 * 60, Duration: 240, Called: 1}); err != nil {
-		t.Fatalf("the program at ORD: %v", err)
-	}
 	return s
 }
 
@@ -369,25 +377,12 @@ func shrinkLaws(t testing.TB, cmds []lawCmd, law laws.Law) []lawCmd {
 }
 
 // lawsOpen is the laws that the world does not obey yet after a kind of
-// command, each with the item of the owner's lists of 31 December 2026
-// that is its fault. The test counts their violations and does not fail
-// for them. An entry leaves this list with the fix of its fault. The key
-// is the law and the kind of the command, as "L8 after clock".
-var lawsOpen = map[string]string{
-	"L1 after ferryfor":   "a ferry for a flight leaves from where its aircraft is not: the ferry logic",
-	"L2 after ferryfor":   "the same ferry",
-	"L4 after cancel":     "the crew of a line whose aircraft a ferry of reserve pilots moved: the ferry logic",
-	"L4 after sick":       "the same crew, on another date of the world",
-	"L5 after sick":       "a reserve pilot of a ferry who calls in sick: the sick call",
-	"L4 after swap":       "after a swap the roster has a crew that the plan does not: see L8 after swap",
-	"L5 after cancel":     "a reserve pilot of a ferry who calls in sick: the sick call",
-	"L8 after clock":      "a ferry with reserve pilots leaves later at every replan",
-	"L8 after swap":       "after a swap the roster has a crew that the plan does not, until the plan is made again",
-	"L10 after trial":     "the autopilot's trial swaps cancel other late flights",
-	"L12 after cancel":    "cancel says already cancelled for a flight that the plan only expects to cancel (stream irops)",
-	"L12 after retime":    "retime reports success when asked to shorten a delay (stream irops)",
-	"L12 after reinstate": "the answer of reinstate (stream irops)",
-}
+// command, each with the fault that is its cause. The test counts their
+// violations and does not fail for them. The key is the law and the kind
+// of the command, as "L8 after clock". It is empty since the join of the
+// streams of 31 December 2026: the walk fails for each law that a command
+// breaks.
+var lawsOpen = map[string]string{}
 
 func envInt(name string, def int) int {
 	if v, err := strconv.Atoi(os.Getenv(name)); err == nil {

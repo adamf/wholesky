@@ -9,6 +9,8 @@ package sim
 
 import (
 	"fmt"
+	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/wholesky/internal/host"
 	"sort"
 	"strings"
 	"time"
@@ -81,7 +83,7 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 		}
 		l := laws.Leg{ID: lawID(f), Aircraft: v.Aircraft, From: f.From, To: f.To,
 			SchedDep: f.DepMin, SchedArr: f.ArrMin, Dep: f.DepMin + fate.DepDelay, Arr: f.ArrMin + fate.ArrDelay,
-			Cancelled: fate.Cancelled, Final: v.Final, Left: fate.Left, Turn: v.Turn, Earliest: f.DepMin}
+			Cancelled: fate.Cancelled, Final: v.Final || (fate.Cancelled && s.cancellationHeard(f)), Left: fate.Left, Turn: v.Turn, Earliest: f.DepMin}
 		if fate.Divert != "" {
 			l.To, l.Diverted = fate.Divert, true
 		}
@@ -133,7 +135,11 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 		}
 		if fate.Duty > 0 && tail != "" {
 			id := fmt.Sprintf("%s/%s/%d", code, tail, fate.Duty)
-			byDuty[id] = append(byDuty[id], dutyLeg{id: l.ID, at: f.DepMin, rank: 1, reserve: fate.Reserve, flies: !fate.Cancelled, f: &v.Flight})
+			// The legs and the ferries of a duty are in the order of their
+			// departures as the plan has them: a ferry is flown at its own
+			// minute, which can be hours after the minute for which it was
+			// asked.
+			byDuty[id] = append(byDuty[id], dutyLeg{id: l.ID, at: l.Dep, rank: 1, reserve: fate.Reserve, flies: !fate.Cancelled, f: &v.Flight})
 		}
 	}
 	sort.Slice(pic.Aircraft, func(i, j int) bool { return pic.Aircraft[i].Tail < pic.Aircraft[j].Tail })
@@ -176,13 +182,7 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 			}
 		case line != "":
 			id := fmt.Sprintf("%s/%d", line, n)
-			at := fe.Dep
-			for i := range legs {
-				if dayplan.Key(legs[i].Flight) == fe.Before && legs[i].Flight.DepMin < at {
-					at = legs[i].Flight.DepMin
-				}
-			}
-			byDuty[id] = append(byDuty[id], dutyLeg{id: l.ID, at: at, reserve: fe.Reserve, flies: true})
+			byDuty[id] = append(byDuty[id], dutyLeg{id: l.ID, at: fe.Out, reserve: fe.Reserve, flies: true})
 		}
 	}
 	if s.Workforce == nil || s.Workforce.Roster(code) == nil {
@@ -285,16 +285,100 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 	return pic
 }
 
+// lawsLive is the picture of a carrier's day at the present for a running
+// world: a leg whose time of departure has come has left, as the plan
+// takes it, also when the loop has not flown it yet.
+func (s *Sim) lawsLive(code string) laws.Picture {
+	pic := s.lawsPicture(code)
+	for i := range pic.Legs {
+		if l := &pic.Legs[i]; !l.Cancelled && l.Dep <= pic.Now {
+			l.Left = true
+		}
+	}
+	return pic
+}
+
 // lawsNow is the violations of the laws in a carrier's day at the present.
 func (s *Sim) lawsNow(code string) []laws.Violation { return laws.Check(s.lawsPicture(code)) }
 
+// flightSubject names a flight in a refusal and in a move.
+func flightSubject(f world.Flight) string { return f.Carrier + f.Number + " from " + f.From }
+
+// cancellationHeard says the world has heard the cancellation of a
+// flight: the simulator announced it, the plan holds it as heard, or the
+// carrier's departure control has the flight cancelled. It is the 1
+// reader of that fact, for the machine of a flight and for the picture of
+// the laws.
+func (s *Sim) cancellationHeard(f world.Flight) bool {
+	if s.heard(f) || s.flightPlan(f).Heard(f) {
+		return true
+	}
+	t := s.Tenants[f.Carrier]
+	return t != nil && !s.External(f.Carrier) && t.Cancelled(f, s.dateOf(f.Carrier))
+}
+
 // flightState is the state of a flight of today in the machine of the day
-// of a flight (laws.FlightDay), at a minute of its carrier's day. A flight
-// whose time of departure has passed is out, also when the loop has not
-// flown it yet.
+// of a flight (laws.FlightDay), at a minute of its carrier's day. It is the
+// 1 reader of that state. A flight is cancelled when the world has heard
+// its cancellation (cancellationHeard). It is uncovered when only the plan
+// holds it cancelled. A flight whose time of departure has come is out,
+// also when the loop has not flown it yet, and in at its time of arrival:
+// the model has 1 time for out and off and 1 for on and in.
 func (s *Sim) flightState(f world.Flight, now int) laws.State {
 	fate := s.fateOf(f)
-	l := laws.Leg{Cancelled: fate.Cancelled, Final: fate.Cancelled && s.heard(f), Dep: f.DepMin + fate.DepDelay, Arr: f.ArrMin + fate.ArrDelay, Diverted: fate.Divert != ""}
-	l.Left = fate.Left || (!fate.Cancelled && l.Dep <= now)
+	heard := s.cancellationHeard(f)
+	l := laws.Leg{Cancelled: fate.Cancelled || heard, Final: heard, Dep: f.DepMin + fate.DepDelay, Arr: f.ArrMin + fate.ArrDelay, Diverted: fate.Divert != ""}
+	l.Left = fate.Left || (!l.Cancelled && l.Dep <= now)
 	return laws.FlightStateOf(l, now)
+}
+
+// flightEvent is the move of the table that a command of a seat makes. A
+// retime of a flight that is uncovered is the move that covers it: the
+// flight gets an aircraft and a crew, and the new time is a fact of that
+// move. The table has 1 way from uncovered to scheduled.
+func flightEvent(is laws.State, on laws.Event) laws.Event {
+	if is == laws.FlightUncovered && on == laws.FlightRetime {
+		return laws.FlightCover
+	}
+	return on
+}
+
+// askFlight asks the machine of a flight for an event of a command. It
+// gives the state of the flight, and the *laws.Refusal when a flight in
+// that state has no such move. The refusal lists the events that a
+// command can ask of the flight in that state (laws.RefuseFlight).
+func (s *Sim) askFlight(f world.Flight, on laws.Event) (laws.State, error) {
+	is := s.flightState(f, s.minuteOf(f.Carrier))
+	if _, ok := laws.FlightDay.Move(is, flightEvent(is, on)); !ok {
+		return is, laws.RefuseFlight(flightSubject(f), is, on, "")
+	}
+	return is, nil
+}
+
+// refuseFlight is the refusal of an event whose needs do not hold. why is
+// the need, with its figures.
+func (s *Sim) refuseFlight(f world.Flight, on laws.Event, why string) *laws.Refusal {
+	return laws.RefuseFlight(flightSubject(f), s.flightState(f, s.minuteOf(f.Carrier)), on, why)
+}
+
+// madeFlight is a move of a flight that was made.
+func madeFlight(f world.Flight, was laws.State, on laws.Event, what string) laws.Made {
+	on = flightEvent(was, on)
+	mv, _ := laws.FlightDay.Move(was, on)
+	return laws.Made{Class: laws.ClassFlight, Subject: flightSubject(f), Was: was, On: on, Is: mv.To, What: what}
+}
+
+// whyNoSubstitute is the need of a substitution that did not hold, when
+// the carrier's systems gave the flight no other aircraft.
+func (s *Sim) whyNoSubstitute(t *host.Tenant, f world.Flight, day time.Time) string {
+	fl, err := t.DCS.Flight(dcs.Key{Flight: f.Carrier + f.Number, Date: strings.ToUpper(day.Format("02Jan")), Board: f.From})
+	switch {
+	case err != nil:
+		return "departure control does not have the flight yet: its name list goes to the airport 180 minutes before the departure, and an aircraft is substituted after that"
+	case fl.State == dcs.StateClosed:
+		return "departure control has closed the flight"
+	case host.SmallerType(f.Carrier, fl.Equipment) == "":
+		return fmt.Sprintf("%s has no smaller type than the %s that flies it. No aircraft was substituted", f.Carrier, fl.Equipment)
+	}
+	return "no aircraft was substituted"
 }

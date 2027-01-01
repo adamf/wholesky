@@ -45,8 +45,11 @@ var Airframe = Register(&Machine{Class: ClassAircraft, Name: "an aircraft", Star
 type Taking struct {
 	Tail, Leg string
 	// At is the airport where the aircraft is, or where its last leg
-	// lands, and From is the origin of the leg.
+	// lands, and From is the origin of the leg. After says how the
+	// aircraft comes to At when that is by a leg after the present, as
+	// "after UA101, in at 0830".
 	At, From string
+	After    string
 	// Gone says the aircraft has left on a later leg: it is on that leg, or
 	// was, and is not where the plan had it for this leg. GoneOn is that
 	// leg in words, as "left BOS at 1515 on UA4".
@@ -63,6 +66,8 @@ func (t Taking) Check() error {
 	switch {
 	case t.Gone:
 		return Airframe.Refuse(t.Tail, AircraftOnLeg, AircraftTake, fmt.Sprintf("%s %s", t.Tail, t.GoneOn))
+	case t.At != t.From && t.After != "":
+		return Airframe.Refuse(t.Tail, AircraftOnLeg, AircraftTake, fmt.Sprintf("%s is at %s %s", t.Tail, t.At, t.After))
 	case t.At != t.From:
 		return Airframe.Refuse(t.Tail, AircraftReady, AircraftTake, fmt.Sprintf("%s is at %s", t.Tail, t.At))
 	case t.Unfit != "":

@@ -643,7 +643,7 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		// later: the flight left 2 times, and its aircraft and its crew
 		// were on 2 legs.
 		if is := s.flightState(f, int(pos)); is != laws.FlightScheduled {
-			return "", laws.FlightDay.Refuse(f.Carrier+f.Number+" from "+f.From, is, laws.FlightRetime, "")
+			return "", laws.RefuseFlight(flightSubject(f), is, laws.FlightRetime, "")
 		}
 		s.flightPlan(f).Update(f, func(pf *dayplan.Flight) {
 			pf.Own += 150

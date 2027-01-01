@@ -87,3 +87,14 @@ func (fe Ferry) CrewDuty() (line string, n int, own bool) {
 // to. Gone says its time of departure is before the minute now.
 func (fe Ferry) Flew() bool        { return fe.Failed == "" && fe.Out > 0 }
 func (fe Ferry) Gone(now int) bool { return fe.left(now) }
+
+// Heard says the world has heard the cancellation of a flight: the plan
+// holds it, and no pass takes it back.
+func (p *Plan) Heard(f world.Flight) bool {
+	if p == nil {
+		return false
+	}
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	return p.released[Key(f)]
+}

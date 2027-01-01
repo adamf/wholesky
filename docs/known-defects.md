@@ -1895,8 +1895,32 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   aircraft, and a swap gave it an aircraft at the station. The plan had
   it leave at its own time, which was before the minute of the swap, and
   the world flew it with that time. A flight that has not left now leaves
-  in the minute after the present at the earliest, and the minutes to
+  in the present minute at the earliest, and the minutes to
   the present are of its late aircraft.
+- **A refused command said that a flight in the air can take off.** A
+  refusal listed each move that the table of the flight has for its
+  state. For a flight that had left, the answer of a retime ended with
+  "It can: return to the gate, take off", and no command asks those. The
+  refusal of a command now lists only the events that a command can ask
+  (`laws.RefuseFlight`). A flight that has left has an empty list:
+  "Nothing more can be asked of it."
+- **The reason of a leg with no crew became that of its aircraft with no
+  news.** The plan expects to cancel a leg that it cannot crew, and works
+  the leg again until the world hears. When a later leg of the aircraft
+  had left, the pass asked for the aircraft first, and the reason of the
+  leg changed from its crew to "no aircraft". The count of the legs that
+  the crews cost the day went down by 1 each time. A leg that the plan
+  could not crew now keeps that reason when its aircraft has gone on
+  (`internal/dayplan`, `workLeg`). The reason of a leg with no aircraft
+  still follows its aircraft: it says where the aircraft is.
+- **The desk's tape had the state of an aircraft and what can be asked of
+  it.** The ferry lever answers with the refusal of the aircraft's
+  machine. The desk of the checks and the desk of the night wrote the
+  whole refusal on the tape: "the ferry does not fly: aircraft N2 is on
+  the ground, fit and cannot take a leg: no crew is with N2 at DEN. It
+  can: become unfit, take a leg." The tape now has the need, "the ferry
+  does not fly: no crew is with N2 at DEN", and the whole refusal is the
+  answer of a command.
 - **After a swap a flight left while its crew was in the air.** The
   owner reported it on 31 December 2026. The crews stay with their legs
   in a swap. The plan had a leg wait for its aircraft, and knew a change
@@ -1925,6 +1949,72 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   150 minutes of delay, also a flight that was in the air or had landed:
   the flight left 2 times. The event is now refused for a flight that is
   not scheduled, with the refusal of the flight's machine.
+- **A leg that the plan cancelled itself was taken for a leg that had
+  left.** The owner reported 2 faces of it on 31 December 2026: the
+  autopilot's trial swaps cancelled other late flights, and a flight was
+  cancelled with "no aircraft: x is at y" when x had left y. A leg that
+  the plan cancels for its aircraft goes back to its own delay. When that
+  time had passed, the pass and the swap took the leg for one that had
+  left. The pass kept its old reason, and a swap that was tried and taken
+  back did not move the leg back. A cancelled leg has now not left,
+  whatever its time (`away`, in `internal/dayplan`): the plan works it
+  again until the world hears the cancellation, and its reason is of the
+  day as it is.
+- **A swap by the lever left legs with no aircraft.** The stream of the
+  tools found it on 31 December 2026: `swap` by 2 flights answered done
+  and 6 legs then had no aircraft. The lever now makes no swap that
+  leaves a leg with no aircraft that had one. The answer is the refusal
+  of the flight's machine, with the legs (`SwapCovered`).
+- **A ferry to an airport that the world does not have was flown.** The
+  stream of the tools found it on 31 December 2026: the aircraft was then
+  at ZZZ. A ferry ends at an airport of the world.
+- **A ferry by tail and destination did not serve its next leg.** The
+  owner reported it on 31 December 2026. A ferry that named no flight was
+  worked at the minute for which it was asked. A leg of its aircraft that
+  left the destination before that minute stayed cancelled, with the
+  aircraft on its way. Such a ferry is now for the first leg of its
+  aircraft that has no aircraft at the destination, and the leg waits for
+  it.
+- **A ferry with reserve pilots left later each time the plan was made
+  again.** The owner reported it on 31 December 2026. Each pass counted
+  the 90 minutes of the callout from its own present. The minute of the
+  callout now stands (`Ferry.CalledAt`).
+- **Which of 2 ferries had the last reserve pilots was by chance.** The
+  owner reported it on 31 December 2026. The pass worked the ferries
+  that wait for a crew in the order of a Go map. The ferry that was asked
+  for first now has the pilots first.
+- **A ferry that had left was worked at the minute for which it was
+  asked.** Found on 31 December 2026 by the walk of the laws. A ferry
+  that left at 1229 was worked before a leg of its aircraft that left at
+  1009: the plan had the aircraft back where that leg took it, and the
+  leg that the ferry was for had no aircraft. A ferry that has left is
+  now worked at the minute at which it left. A ferry for a flight that
+  has left does not fly, and the lever refuses it.
+- **A pilot who called in sick hours ahead made the flight 90 minutes
+  late.** The owner reported it on 31 December 2026. The plan called the
+  reserve at the time of the leg. A sick call that comes while the day
+  runs now has its minute, and the callout counts from it: a call 90
+  minutes or more before the leg costs nothing.
+- **A leg was cancelled for crew while a ferry of its own aircraft had
+  the reserve pilots.** Found on 31 December 2026 by the walk of the
+  laws. The ferry kept the pilots that an earlier pass gave it, and then
+  flew with the crew of the cancelled leg. The pilots of a ferry that has
+  not left now go back on call before the legs of its line are worked.
+- **A crew that came off a ferry was at another aircraft in no time,**
+  and the pilots who ride a flight to a ferry were gone when the plan was
+  made again after their report. Found on 31 December 2026 by the walk of
+  the laws. A crew that comes off a ferry needs the 40 minutes of a
+  connection to another aircraft, and pilots who were named before their
+  report stay named.
+- **Standby crews came with no end.** The stream of the tools found it on
+  31 December 2026: `standby` 2 times brought 2 times the crews. A
+  standby crew is members on a day off, and a base has only so many: the
+  lever brings the crews that those members make, and then answers with
+  the refusal of the crew member's machine.
+- **A sick crew was a "duty limit",** and the position lever said that
+  the leg's own crew could fly a leg that the plan had cancelled before
+  it asked for a crew. Found on 31 December 2026. The 2 reasons say what
+  is so.
 
 - **The fares lever with 1 end of a market moved the fares of each
   market.** Fixed on 31 December 2026. The owner reported it. The lever
@@ -2735,22 +2825,37 @@ the fixed list, because the world still flies the schedule of before.
 
 ## Open: cancellations and recovery
 
-- **What the walk of the laws finds and nobody has fixed.** The test
-  `TestTheWorldObeysTheLaws` flies sequences of commands on a small world
-  and holds each state against the laws of [laws.md](laws.md). On 31
-  December 2026 it counts these and does not fail for them (`lawsOpen`).
-  A ferry for a flight can leave from an airport where its aircraft is
-  not. A ferry with reserve pilots leaves later each time the plan is
-  made again. After a swap the roster has a crew for a duty that the plan
-  does not, until the plan is made again. A swap that the desk tries and
-  takes back does not leave the day as it was. A reserve pilot of a
-  ferry can call in sick and stay on the ferry. The answers of cancel
-  and of retime are not true of each flight.
+- **What the walk of the laws finds and nobody has fixed.** Nothing, on
+  31 December 2026, in 300 sequences of 12 commands on each of 3 dates.
+  The test `TestTheWorldObeysTheLaws` flies sequences of commands on a
+  small world and holds each state against the laws of
+  [laws.md](laws.md). It fails for each law that a command breaks. Its
+  list of open laws (`lawsOpen`) is empty. The walk has a world of 1
+  carrier and 20 flights, and does not exchange slots in most states: it
+  is no proof for a large world.
+- **A reserve who was positioned is at the base in the roster.** The
+  owner reported on 31 December 2026 that a positioned reserve crew can
+  vanish without a word. The roster has no place for a member. A reserve
+  who rode a flight to a station is on call at the base again when the
+  plan no longer gives the reserve the leg. Nobody is told why a
+  positioning that was made is no longer used.
+- **A duty that the roster gave no crew gets no positioned crew.** The
+  plan cancels the legs of such a duty before it asks for a reserve, and
+  the roster relieves only a duty that it staffed. The position lever
+  says so now. This can be the cause of "position refuses flights that a
+  reserve crew could fly". Found on 31 December 2026.
+- **A ferry of another line keeps the last reserve pilots.** A leg has
+  the reserve pilots before a ferry of its own line. A ferry of another
+  line that an earlier pass staffed keeps its pilots when a leg then
+  needs them. Found on 31 December 2026.
+- **A standby member stands for a member on a day off, and the model
+  does not say which.** The roster can assign the same member on the day
+  off as well. Found on 31 December 2026.
 - **A leg that is put back behind its crew gets no reserve.** The plan
   cancels such a leg for crew. A reserve at the station could fly it, and
   the plan does not ask: the pass of a line has 1 crew for a duty in the
   order of the schedule. Found on 31 December 2026.
-- **The minutes of a leg that left in the minute after the present are
+- **The minutes of a leg that left in the present minute are
   all of the late aircraft.** A leg whose time has passed, and that a
   swap gives an aircraft at the station, has the minutes to the present
   as late aircraft. The plan does not keep the cause that the leg had

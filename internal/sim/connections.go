@@ -458,7 +458,7 @@ func (s *Sim) applyWait(ctx context.Context, t *host.Tenant, f world.Flight, day
 		return "", err
 	}
 	fate := s.fateOf(f)
-	airline.Made(ctx, madeFlight(f, flightScheduled, doWait, fmt.Sprintf("it waits %d minutes for %d connecting passengers and leaves at %s (+%d)", minutes, saved, hhmm(f.DepMin+fate.DepDelay), fate.DepDelay)))
+	airline.Made(ctx, madeFlight(f, laws.FlightScheduled, laws.FlightWait, fmt.Sprintf("it waits %d minutes for %d connecting passengers and leaves at %s (+%d)", minutes, saved, hhmm(f.DepMin+fate.DepDelay), fate.DepDelay)))
 	// A wait is a delay of minutes, and the passengers learn of it at the
 	// gate. Distribution is told, as of any delay, when the flight is then
 	// 46 minutes late or more: a schedule message for each wait moved the
@@ -495,7 +495,7 @@ func (s *Sim) planWait(f world.Flight, delay, saved int) (int, error) {
 	// The machine of the flight is asked, and then the day's plan: a wait
 	// is its minutes on the time that the flight has, and what follows
 	// down the line is those minutes at the most (dayplan.Wait).
-	if _, err := s.askFlight(f, doWait); err != nil {
+	if _, err := s.askFlight(f, laws.FlightWait); err != nil {
 		return 0, err
 	}
 	was := s.fateOf(f).DepDelay

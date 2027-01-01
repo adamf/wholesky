@@ -100,13 +100,17 @@ func (k Known) FliesAgain(flight string, dep, arr int) (Known, error) {
 	return Known{Party: k.Party, Is: to, Dep: dep, Arr: arr}, nil
 }
 
+// TimeTold is the invariant N1: each party that was told a time of a
+// flight holds the time that the day's plan has.
+const TimeTold Law = "N1"
+
 // OneTime holds the parties of 1 flight against N1. dep and arr are the
 // minutes of the day at which the flight leaves and lands in the day's
 // plan. When 1 party or more was told a time, each party holds the plan's
 // times. A party that knows that the flight is cancelled is not held. A
 // flight of which nobody was told a time has no breach: its delay was not
 // announced.
-func OneTime(flight string, dep, arr int, parties []Known) []Breach {
+func OneTime(flight string, dep, arr int, parties []Known) []Violation {
 	told := false
 	for _, k := range parties {
 		told = told || k.Is == HoldsNewTime
@@ -114,12 +118,12 @@ func OneTime(flight string, dep, arr int, parties []Known) []Breach {
 	if !told {
 		return nil
 	}
-	var out []Breach
+	var out []Violation
 	for _, k := range parties {
 		if k.Is == KnowsCancelled || (k.Dep == dep && k.Arr == arr) {
 			continue
 		}
-		out = append(out, Breach{Law: "N1", Subject: flight, Text: fmt.Sprintf("%s has the departure at %s and the arrival at %s, and the flight leaves at %s and lands at %s",
+		out = append(out, Violation{Law: TimeTold, Subject: flight, Text: fmt.Sprintf("%s has the departure at %s and the arrival at %s, and the flight leaves at %s and lands at %s",
 			k.Party, clock(k.Dep), clock(k.Arr), clock(dep), clock(arr))})
 	}
 	return out

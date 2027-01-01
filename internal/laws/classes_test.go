@@ -105,8 +105,9 @@ func TestTheStateOfALeg(t *testing.T) {
 // The move from scheduled to out. UA2 has the time 1000 (600). Its
 // aircraft has turned at 1110 (670): it leaves at 1110, and the aircraft
 // adds 70 minutes. With the aircraft there at 0930 and the present at 1500
-// (900), it leaves at 1501: the present adds 301 minutes. With a crew that
-// is there at 1120 (680) after an aircraft at 1000, the crew adds 80.
+// (900), it leaves at 1500: the present adds 300 minutes, and the present
+// minute is not the past. With a crew that is there at 1120 (680) after an
+// aircraft at 1000, the crew adds 80.
 func TestALegLeavesWhenTheLastNeedIsThere(t *testing.T) {
 	sum := func(ws []Wait) string {
 		var parts []string
@@ -123,17 +124,17 @@ func TestALegLeavesWhenTheLastNeedIsThere(t *testing.T) {
 	}{
 		{"a late aircraft", Departure{Now: -1, Standing: 600, Needs: []Ready{{What: "aircraft", At: 670}}}, 670, "aircraft 70"},
 		{"an aircraft that is there", Departure{Now: -1, Standing: 600, Needs: []Ready{{What: "aircraft", At: 570}}}, 600, "aircraft 0"},
-		{"a time that has passed", Departure{Now: 900, Standing: 600, Needs: []Ready{{What: "aircraft", At: 570}}}, 901, "aircraft 0, the present 301"},
-		{"a time that is the present", Departure{Now: 600, Standing: 600}, 601, "the present 1"},
-		{"a time that is 1 minute after the present", Departure{Now: 599, Standing: 600}, 600, "the present 0"},
+		{"a time that has passed", Departure{Now: 900, Standing: 600, Needs: []Ready{{What: "aircraft", At: 570}}}, 900, "aircraft 0, the present 300"},
+		{"a time that is the present", Departure{Now: 600, Standing: 600}, 600, "the present 0"},
+		{"a time that is 1 minute before the present", Departure{Now: 601, Standing: 600}, 601, "the present 1"},
 		{"an aircraft and then a crew", Departure{Now: 580, Standing: 600, Needs: []Ready{{What: "aircraft", At: 600}, {What: "crew", At: 680}}}, 680, "aircraft 0, the present 0, crew 80"},
-		{"the present and then a crew", Departure{Now: 700, Standing: 600, Needs: []Ready{{What: "aircraft", At: 600}, {What: "crew", At: 830}}}, 830, "aircraft 0, the present 101, crew 129"},
+		{"the present and then a crew", Departure{Now: 700, Standing: 600, Needs: []Ready{{What: "aircraft", At: 600}, {What: "crew", At: 830}}}, 830, "aircraft 0, the present 100, crew 130"},
 		{"before the day", Departure{Now: -1, Standing: 600}, 600, ""},
 		// The airports hold the leg 96 minutes after this move, to 1136: at
-		// 1100 (660) its time has not passed. At 1140 (700) it has, by 5
-		// minutes: the leg leaves at 1141, and this move is at 1005.
+		// 1100 (660) its time has not passed. At 1140 (700) it has, by 4
+		// minutes: the leg leaves at 1140, and this move is at 1004.
 		{"a hold of the airports that has not passed", Departure{Now: 660, Standing: 600, Held: 96}, 600, "the present 0"},
-		{"a hold of the airports that has passed", Departure{Now: 700, Standing: 600, Held: 96}, 605, "the present 5"},
+		{"a hold of the airports that has passed", Departure{Now: 700, Standing: 600, Held: 96}, 604, "the present 4"},
 	} {
 		at, waits, err := c.d.Leaves()
 		if err != nil || at != c.at || sum(waits) != c.waits {
@@ -329,5 +330,50 @@ func TestTheInvariantsOfAClass(t *testing.T) {
 				t.Errorf("%s has no class", r.Law)
 			}
 		}
+	}
+}
+
+// The refusal of a command says what the carrier can ask next. The table
+// has 7 moves from scheduled: 5 are asked with a command, and to leave
+// the gate and to lose its aircraft or its crew are the world's. A flight
+// that is uncovered can be cancelled or covered. A flight that is
+// cancelled can be reinstated. A flight that is out has 2 moves in the
+// table, return to the gate and take off: both are the world's, and
+// nothing more can be asked of it.
+func TestTheRefusalOfACommandListsWhatACommandCanAsk(t *testing.T) {
+	cases := []struct {
+		is    State
+		asked Event
+		moves int
+		want  string
+	}{
+		{FlightScheduled, FlightReinstate, 7, "flight UA1 from ORD is scheduled and cannot reinstate. It can: cancel, retime, substitute, take another aircraft, wait for connections."},
+		{FlightUncovered, FlightReinstate, 2, "flight UA1 from ORD is uncovered and cannot reinstate. It can: cancel, get an aircraft and a crew."},
+		{FlightCancelled, FlightCancel, 1, "flight UA1 from ORD is cancelled and cannot cancel. It can: reinstate."},
+		{FlightOut, FlightRetime, 2, "flight UA1 from ORD is out and cannot retime. Nothing more can be asked of it."},
+		{FlightOff, FlightCancel, 2, "flight UA1 from ORD is off and cannot cancel. Nothing more can be asked of it."},
+		{FlightIn, FlightCancel, 0, "flight UA1 from ORD is in and cannot cancel. Nothing more can be asked of it."},
+	}
+	for _, c := range cases {
+		if got := len(FlightDay.Can(c.is)); got != c.moves {
+			t.Errorf("the table has %d moves from %s, want %d", got, c.is, c.moves)
+		}
+		r := RefuseFlight("UA1 from ORD", c.is, c.asked, "")
+		if r.Error() != c.want || r.Is != c.is || r.Asked != c.asked {
+			t.Errorf("the refusal of %s for a flight that is %s:\n got %s\nwant %s", c.asked, c.is, r.Error(), c.want)
+		}
+	}
+	// Each event that a command asks is an event of the table.
+	for _, a := range FlightAsked {
+		found := false
+		for _, mv := range FlightDay.Moves {
+			found = found || mv.On == a
+		}
+		if !found {
+			t.Errorf("%q is asked with a command, and the table of the flight has no such event", a)
+		}
+	}
+	if r := RefuseFlight("UA1 from ORD", FlightScheduled, FlightReinstate, "it was not cancelled"); r.Why != "it was not cancelled" || r.Class != ClassFlight || r.Subject != "UA1 from ORD" {
+		t.Errorf("the refusal keeps its reason, its class and its subject: %+v", r)
 	}
 }

@@ -288,8 +288,11 @@ func twoLines() *world.Manifest {
 // at Boston. The swap alone makes the day worse, and the plan says so.
 //
 // The ferry takes N1 to Boston with that crew: off at 0715, 2 hours, in at
-// 0915. The crew is at Boston for UA2 at 0950, N2 flies UA2 and UA3 on
-// time, and N1 flies UA22 at 1500. Only UA1 does not fly.
+// 0915. The crew comes off N1 and needs 40 minutes to N2 (CrewConnect): it
+// is there at 0955, and UA2 leaves 5 minutes late for its crew. N2 flies
+// UA3 on time, and N1 flies UA22 at 1500. Only UA1 does not fly. Until 31
+// December 2026 a crew that came off a ferry was at another aircraft in
+// no time, and UA2 left at 0950.
 func TestASwapAndAFerryRecoverALine(t *testing.T) {
 	m := twoLines()
 	p := BuildWith(m, testDay, onTime, Options{Calm: true})
@@ -333,10 +336,13 @@ func TestASwapAndAFerryRecoverALine(t *testing.T) {
 		t.Fatalf("the ferry: %+v", fe)
 	}
 	got = fates(p, m)
-	for _, n := range []string{"2", "3", "4", "5", "22"} {
+	for _, n := range []string{"3", "4", "5", "22"} {
 		if a := got[n]; a.Cancelled || a.DepDelay != 0 {
 			t.Errorf("UA%s flies on time after the swap and the ferry: %+v", n, a)
 		}
+	}
+	if a := got["2"]; a.Cancelled || a.DepDelay != 5 || a.LateCrew != 5 || a.LateAircraft != 0 {
+		t.Errorf("UA2 waits 5 minutes for its crew, which comes off the ferry: %+v", a)
 	}
 	if !got["1"].Cancelled || p.Summary.Cancelled != 1 {
 		t.Errorf("only UA1 is cancelled: %+v, summary %+v", got["1"], p.Summary)

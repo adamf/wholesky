@@ -175,8 +175,12 @@ func delayUA11(p *dayplan.Plan, m *world.Manifest) {
 // and fewer than 4 reserve cabin crew. The reserves take every position
 // or none: nobody answers, and UA22 waits 91 minutes for its own crew.
 //
-// Then 2 standby crews are at Chicago: 2 captains, 2 first officers and 4
-// cabin crew. Reserves take UA22: 2 pilots and 4 cabin crew.
+// Then 2 standby crews are asked for at Chicago. A standby crew is members
+// on a day off, and the base has 1 captain, 1 first officer and 6 cabin
+// crew on a day off: 1 crew comes, with 2 cabin crew. With the reserves of
+// the roster that is 2 captains, 2 first officers and 5 cabin crew on
+// call. Reserves take UA22: 2 pilots and 4 cabin crew. Until 31 December
+// 2026 a standby crew was new members, and 2 came.
 func TestAReserveForALateCrewTakesEveryPosition(t *testing.T) {
 	m := longWorld()
 	w := New(m, day, nil)
@@ -195,8 +199,8 @@ func TestAReserveForALateCrewTakesEveryPosition(t *testing.T) {
 	w = New(m, day, nil)
 	r = w.Roster("UA")
 	well(r)
-	if n := w.AddStandby("UA", "ORD", 2); n != 2 {
-		t.Fatalf("%d standby crews came, want 2", n)
+	if n := w.AddStandby("UA", "ORD", 2); n != 1 {
+		t.Fatalf("%d standby crews came, want 1", n)
 	}
 	p = dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, NoAirports: true, Staff: w})
 	tired(t, r, "UA/N2/1")

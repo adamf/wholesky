@@ -88,6 +88,30 @@ var FlightDay = Register(&Machine{Class: ClassFlight, Name: "the day of a flight
 	{FlightOn, FlightArrive, FlightIn, nil, sourceOOOI},
 }})
 
+// FlightAsked is the events of the day of a flight that a carrier asks
+// with a command. The other events of the table are the world's: nobody
+// asks a flight to take off, to land or to lose its crew.
+var FlightAsked = []Event{FlightCancel, FlightCover, FlightReassign, FlightReinstate, FlightRetime, FlightSubstitute, FlightWait}
+
+// RefuseFlight is the refusal of a command for a flight in a state. It is
+// the refusal of the machine, and its list of what the flight can do has
+// only the events that a command asks (FlightAsked): the answer of a
+// command says what the carrier can ask next. A flight that has left has
+// an empty list.
+func RefuseFlight(subject string, is State, asked Event, why string) *Refusal {
+	r := FlightDay.Refuse(subject, is, asked, why)
+	var can []Event
+	for _, e := range r.Can {
+		for _, a := range FlightAsked {
+			if e == a {
+				can = append(can, e)
+			}
+		}
+	}
+	r.Can = can
+	return r
+}
+
 // FlightStateOf is the state of a leg of a picture at the minute of the
 // picture. The model has 1 time for out and off and 1 for on and in: a leg
 // that has left and has not arrived is out, and a leg that has arrived is
@@ -139,13 +163,13 @@ type Ready struct {
 }
 
 // ThePresent is the name of the need of L6 in the waits of Leaves: the leg
-// is at its gate at the present, and leaves in the next minute at the
-// earliest.
+// is at its gate at the present, and does not leave before the present
+// minute. The present minute is not the past: a leg can leave in the
+// minute of the decision.
 const ThePresent = "the present"
 
 // Leaves is the minute at which the leg leaves: when the last thing that
-// it needs is there, and in the minute after the present at the earliest
-// (L6 and L7). The waits are the minutes that each need adds to the time,
+// it needs is there, and not before the present minute (L6 and L7). The waits are the minutes that each need adds to the time,
 // in the order of the needs. The need of the present comes after the first
 // need: a leg whose first need is there and whose time has passed waited
 // for that need until the present. A need that can never be there gives a
@@ -161,7 +185,7 @@ func (d Departure) Leaves() (minute int, waits []Wait, err error) {
 	}
 	present := func() {
 		if d.Now >= 0 {
-			add(ThePresent, d.Now+1-d.Held)
+			add(ThePresent, d.Now-d.Held)
 		}
 	}
 	for i, n := range d.Needs {

@@ -114,20 +114,31 @@ func PartyFare(kinds []Kind, adult int64, r KindRule) (fares int64, seats int) {
 	return fares, seats
 }
 
+// The invariants of the fare of a party, as values of Law.
+const (
+	// FareOfKinds is F2: the sum of a party is the fares of its kinds.
+	FareOfKinds Law = "F2"
+	// FareLapNoSeat is F3: an infant on a lap takes no seat.
+	FareLapNoSeat Law = "F3"
+	// FareLapsPerAdult is F4: a party has no more infants on laps than
+	// adults.
+	FareLapsPerAdult Law = "F4"
+)
+
 // FareViolations holds what a book counted for the sale of a party
 // against the invariants of a fare. counted is the fares that the book
 // has for the party, and seats the seats that it has. F1 and F2: the sum
 // is the fares of the kinds, in each book. F3: an infant on a lap takes
 // no seat. F4: a party has no more infants on laps than adults.
-func FareViolations(subject string, kinds []Kind, adult int64, r KindRule, counted int64, seats int) []ShareViolation {
-	var out []ShareViolation
+func FareViolations(subject string, kinds []Kind, adult int64, r KindRule, counted int64, seats int) []Violation {
+	var out []Violation
 	fares, want := PartyFare(kinds, adult, r)
 	if counted != fares {
-		out = append(out, ShareViolation{Law: "F2", Subject: subject,
+		out = append(out, Violation{Law: FareOfKinds, Subject: subject,
 			Text: fmt.Sprintf("the book has %d for the party, and the fares of its kinds are %d", counted, fares)})
 	}
 	if seats != want {
-		out = append(out, ShareViolation{Law: "F3", Subject: subject,
+		out = append(out, Violation{Law: FareLapNoSeat, Subject: subject,
 			Text: fmt.Sprintf("the book has %d seats for the party, and its passengers take %d", seats, want)})
 	}
 	adults, laps := 0, 0
@@ -140,7 +151,7 @@ func FareViolations(subject string, kinds []Kind, adult int64, r KindRule, count
 		}
 	}
 	if laps > adults {
-		out = append(out, ShareViolation{Law: "F4", Subject: subject,
+		out = append(out, Violation{Law: FareLapsPerAdult, Subject: subject,
 			Text: fmt.Sprintf("the party has %d infants on laps and %d adults", laps, adults)})
 	}
 	return out

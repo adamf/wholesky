@@ -263,7 +263,7 @@ func (s *Sim) ferryToStation(code, tail, at, station, what string) {
 	res, err := s.ferryTail(code, tail, station, nil, 0)
 	if err != nil {
 		if _, said := s.saidCheck.LoadOrStore(code+"/"+tail, true); !said {
-			s.Airline.Emit(code, "action", fmt.Sprintf("%s is due %s and stays at %s: %v", tail, what, at, err), nil)
+			s.Airline.Emit(code, "action", fmt.Sprintf("%s is due %s and stays at %s: %s", tail, what, at, tapeWords(err)), nil)
 		}
 		return
 	}

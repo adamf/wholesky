@@ -249,7 +249,7 @@ func (t *Tenant) TimesKnown(ctx context.Context, f world.Flight, day time.Time) 
 // (laws.OneTime). It gives the count of the flights that were held, and
 // each breach. With books, each booking that was told a time and still
 // holds the flight is held too: that reads the book 1 time for a flight.
-func (t *Tenant) TimeBreaches(ctx context.Context, minute int, books bool) (flights int, breaches []laws.Breach) {
+func (t *Tenant) TimeBreaches(ctx context.Context, minute int, books bool) (flights int, breaches []laws.Violation) {
 	r := t.desk()
 	if r == nil || t.departureDelay == nil {
 		return 0, nil

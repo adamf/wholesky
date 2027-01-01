@@ -260,6 +260,17 @@ func TestTheDeskFerriesAnAircraftWithPilotsWhoRideToIt(t *testing.T) {
 	if a := p.Of(five); a.Cancelled || a.Reserve || a.DepDelay != 120 || a.LateAircraft != 120 {
 		t.Errorf("UA75 after the ferry: %+v", a)
 	}
+	// The pilots report at 1600 for UA81. The plan made again at 1630 keeps
+	// them: they were named before their report. Until 31 December 2026 a
+	// pass after 1600 found the hour of the report passed, and the ferry
+	// had no pilots.
+	p.Replan(m, "UA", "N1", 16*60+30)
+	if fe := p.Ferries("UA"); len(fe) != 1 || fe[0].Failed != "" || fe[0].Out != 18*60+30 || !fe[0].Reserve {
+		t.Errorf("the ferry after the plan was made again at 1630: %+v", fe)
+	}
+	if a := p.Of(five); a.Cancelled || a.DepDelay != 120 {
+		t.Errorf("UA75 after the plan was made again at 1630: %+v", a)
+	}
 
 	p, staff := build()
 	staff.pilots = false

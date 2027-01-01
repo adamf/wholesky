@@ -142,18 +142,10 @@ func (p Passenger) Ask(on Event) (State, error) {
 	return mv.To, nil
 }
 
-// Breach is 1 thing of the world that breaks an invariant of its class.
-// It is this stream's own small type: the stream "laws" has a type for
-// the violations of each class, and the 2 are joined when both are on
-// main.
-type Breach struct {
-	// Law is the name of the invariant: C1, N1.
-	Law string `json:"law"`
-	// Subject names the thing, and Text says what is wrong, with the
-	// figures.
-	Subject string `json:"subject"`
-	Text    string `json:"text"`
-}
+// CouponCount is the invariant C1 of the coupons of a cancelled flight:
+// the counts add up. A thing that breaks it is a Violation, the 1 type of
+// a broken invariant (laws.go).
+const CouponCount Law = "C1"
 
 // Counted is the passengers of 1 cancelled flight in the carrier's own
 // book, by their state.
@@ -168,13 +160,13 @@ type Counted struct {
 
 // Breaches holds the counts of a cancelled flight against C1: the states
 // add up to the passengers that the flight had, and no count is below 0.
-func (c Counted) Breaches() []Breach {
-	var out []Breach
+func (c Counted) Breaches() []Violation {
+	var out []Violation
 	if c.Had < 0 || c.OnFlight < 0 || c.Moved < 0 || c.Left < 0 || c.Refunded < 0 {
-		out = append(out, Breach{Law: "C1", Subject: c.Flight, Text: fmt.Sprintf("a count is below 0: %d passengers, %d on the flight, %d moved, %d left, %d refunded", c.Had, c.OnFlight, c.Moved, c.Left, c.Refunded)})
+		out = append(out, Violation{Law: CouponCount, Subject: c.Flight, Text: fmt.Sprintf("a count is below 0: %d passengers, %d on the flight, %d moved, %d left, %d refunded", c.Had, c.OnFlight, c.Moved, c.Left, c.Refunded)})
 	}
 	if sum := c.OnFlight + c.Moved + c.Left + c.Refunded; sum != c.Had {
-		out = append(out, Breach{Law: "C1", Subject: c.Flight, Text: fmt.Sprintf("the flight had %d passengers, and its list has %d: %d on the flight, %d moved, %d left, %d refunded", c.Had, sum, c.OnFlight, c.Moved, c.Left, c.Refunded)})
+		out = append(out, Violation{Law: CouponCount, Subject: c.Flight, Text: fmt.Sprintf("the flight had %d passengers, and its list has %d: %d on the flight, %d moved, %d left, %d refunded", c.Had, sum, c.OnFlight, c.Moved, c.Left, c.Refunded)})
 	}
 	return out
 }

@@ -377,9 +377,9 @@ func TestEachInvariantOfTheMoneyHasAStateThatBreaksIt(t *testing.T) {
 		seen := map[string]bool{}
 		var out []string
 		for _, v := range MoneyViolations(c, lines) {
-			if !seen[v.Law] {
-				seen[v.Law] = true
-				out = append(out, v.Law)
+			if !seen[string(v.Law)] {
+				seen[string(v.Law)] = true
+				out = append(out, string(v.Law))
 			}
 		}
 		return strings.Join(out, " ")

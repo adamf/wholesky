@@ -22,7 +22,9 @@ test `TestTheDocsHaveEachMachineAndEachLaw` fails when a machine of the
 code is not on this page, or when a table here is not the table of the
 code. A stream that adds a machine puts 2 lines where its part goes, the
 mark of the machine and the end mark, and runs
-`LAWS_DOCS=write go test ./internal/laws -run TheDocs` 1 time.
+`LAWS_DOCS=write go test ./internal/laws -run TheDocs` 1 time. The test
+reads this page, [laws-money.md](laws-money.md) and
+[laws-cabin.md](laws-cabin.md): a machine has its 2 marks in 1 of the 3.
 
 A move that the table does not have, or whose needs do not hold, gives a
 refusal (`laws.Refusal`). A refusal says what the thing is, what was
@@ -131,6 +133,23 @@ stateDiagram-v2
 
 <!-- end of the machine -->
 
+The state of a flight has 1 reader, `Sim.flightState` in
+`internal/sim/laws.go`. A flight is cancelled when the world has heard
+its cancellation: the simulator announced it, the plan holds it as heard,
+or the carrier's departure control has the flight cancelled. It is
+uncovered when only the plan holds it cancelled. It is out from its time
+of departure and in from its time of arrival, as the plan has them.
+
+The present minute is not the past. A leg that has not left does not
+leave before the minute of the decision, and can leave in it. The plan,
+the retime of a seat and the checker have that 1 rule (L6).
+
+The refusal of a command lists the events that a command can ask of the
+flight in its state (`laws.RefuseFlight`): cancel, retime, substitute,
+take another aircraft, wait for connections, reinstate, and get an
+aircraft and a crew. The other events of the table are the world's. A
+flight that has left has an empty list: nothing more can be asked of it.
+
 The state uncovered is the model's. The plan has found that the aircraft
 or the crew of the flight cannot be there, and the world has not heard a
 cancellation. A flight in that state can be saved or cancelled: "already
@@ -150,7 +169,7 @@ slot that made time, a leg that left with an aircraft that had gone.
 | reinstate | It takes the leg again, when it is at the origin and has not gone on with a later leg | The crew flies the leg again, when it is at the origin and has not gone on | The flight is assigned the first slot that is free at or after its time | Stream irops: the coupons that were not moved are open again. Stream day: the cabin is for sale again |
 | lose its aircraft or its crew | None: it is where it is | None: each member is where the member is | None: the flight keeps its slot until the world hears a cancellation | None: the world has heard nothing |
 | get an aircraft and a crew | An aircraft takes the leg: by a swap, or after a ferry that is a leg of its own | A reserve is called out, or rides a leg to the station | None | None |
-| take another aircraft | The 2 aircraft exchange their legs that are still to come | The crews stay with their legs. A member whose next leg is on the other aircraft needs the connection (L4) | None | None: the type is the same, and the cabin is the cabin that was sold |
+| take another aircraft | The 2 aircraft exchange their legs that are still to come. The lever of a seat makes no swap that leaves a leg with no aircraft that had one | The crews stay with their legs. A member whose next leg is on the other aircraft needs the connection (L4) | None | None: the type is the same, and the cabin is the cabin that was sold |
 | substitute | An aircraft of another type takes the leg | The crew must be qualified for the fleet of the other type | None | Stream irops and stream day: the seats of the cabin change, and a passenger with no seat is moved or denied |
 | retime, wait for connections | Each later leg of the aircraft leaves a turn or more after the new arrival (L2) | Each later leg of the crew leaves after the new arrival, and the duty is held against its limits (L4, L5) | A flight that cannot use its slot gives it back | Stream irops: each party that was told a time is told the new time |
 
@@ -239,6 +258,13 @@ What each move of an aircraft does to things of other classes:
 | become unfit | Each flight that it was to take is uncovered, until a swap or the work on the defect | None |
 | become fit | A flight that waited for the work can leave | None |
 | fly to a place of repair | The ferry is a flight of its own, with no passengers | The ferry needs 2 pilots: the crew that is with the aircraft, or reserves |
+
+A ferry is a leg of its aircraft. It ends at an airport of the world.
+A ferry that names no flight is for the first leg of its aircraft that
+has no aircraft where the ferry lands, and that leg waits for it. A
+ferry that has left is in the chain at the minute at which it left. Of 2
+ferries that want the last reserve pilots of a base, the ferry that was
+asked for first has them (L11).
 
 `laws.Taking.Check` is the function of the move that takes a leg. Its
 refusal is the reason of a flight that has no aircraft: "N1 is at BOS",
@@ -354,6 +380,15 @@ view of a member and the snapshot). A second set is a second value, and
 The picture has the limits of each member as figures (`Member.FDP`,
 `Member.Block`), from the set that the roster used: the checker needs no
 change for a second set.
+
+A reserve is called 1 time. For a member who calls in sick while the
+day runs, the callout counts from the minute of the call: the leg waits
+for the minutes of the 90 that are left at its time, and for none when
+the call came 90 minutes or more before. For each other cause the desk
+calls the reserve at the gate, at the time of the leg. A standby crew is
+members on a day off: a base brings in the crews that those members
+make, and no more. A leg has the reserve pilots of a base before a ferry
+of its own line.
 
 `laws.Boarding.Check` is the function of the move that flies a leg. Its
 refusal is the reason of a flight that has no crew.
@@ -472,60 +507,12 @@ L8, L10, L11 and L12 are held with 2 pictures of the day.
 
 ## The coupon
 
-The stream "irops" writes this part: the right of a passenger to 1 leg,
-and who was told which time.
+This part is of the stream "irops": the coupon of a passenger, and what
+each party knows of a flight's time, which is a machine of the class
+flight. The code is in `internal/laws/coupon.go` and
+`internal/laws/notice.go`.
 
-## The cabin
-
-The stream "day" writes this part: the count of a cabin and of its
-classes (L14).
-
-## The share
-
-The stream "money" writes this part: the money of a coupon, the shares
-of 2 or more carriers, and the fare of a kind of passenger.
-
-## The picture and the walk
-
-`internal/sim/laws.go` makes the picture of a carrier's day from the
-plan, the roster and the clock: each leg with its aircraft, its airports
-and its times, and each crew member with the legs that the member works
-or rides. `laws.Check` holds 1 picture against L1 to L7.
-
-`TestTheWorldObeysTheLaws` is the walk. It boots a world of 1 carrier, 5
-aircraft of 2 types, 20 flights and 2 crew bases, with a ground delay
-program. It gives the world sequences of the commands that a seat and
-the autopilot have, from a seed. After each command it holds the day
-against the laws and the machines. It flies each sequence 2 times for
-L11. A sequence that breaks a law is made shorter and printed with its
-seed.
-
-| Setting | Meaning | Default |
-| --- | --- | --- |
-| `LAWS_SEQS` | The count of the sequences | 8 |
-| `LAWS_LEN` | The commands of each sequence | 12 |
-| `LAWS_SEED` | The first seed | 1 |
-| `LAWS_FOR` | A time, as `60s`: the walk goes on for that long | None |
-| `LAWS_TABLE` | With `1`, the walk counts each violation and fails for none | None |
-| `LAWS_SAY` | With `1`, the walk prints each command and its answer | None |
-
-## Sources that were not read
-
-- IATA's Airport Handling Manual 780, the movement message.
-- 14 CFR 117.23, the hours of 28 days and of a year.
-- The European limits of a crew: ORO.FTL.205 and ORO.FTL.235.
-- The FAA's pages on the substitution and the compression of a ground
-  delay program, and on its end.
-- Eurocontrol's pages on the calculated take-off time.
-- The minimum equipment list of a type.
-# Laws
-
-This file is the part of the stream "irops": the coupon of a passenger and
-what each party knows of a flight's time. The frame of the file and the
-machines of the other classes are the work of other streams. The code is in
-`internal/laws/coupon.go` and `internal/laws/notice.go`.
-
-## The coupon of a leg
+### The coupon of a leg
 
 A coupon is the right of 1 passenger to 1 leg. An electronic ticket has 1
 coupon for each leg, and each coupon has a status. The carriers pass the
@@ -623,7 +610,7 @@ against a flight interruption manifest (G). The simulator makes none of
 those moves. A passenger whom the carrier moves for its own cause has an
 exchanged coupon and a new ticket.
 
-## The passenger of a disrupted leg
+### The passenger of a disrupted leg
 
 A passenger whose flight is cancelled, or is delayed long enough for the
 money back, is in 1 of 4 states. The state is a view of the booking and of
@@ -714,7 +701,7 @@ owes a passenger who is denied boarding. Not built: the other carrier's
 flight after 9 hours under Canada's rules. The carrier's own policy of
 reaccommodation decides how far a passenger goes.
 
-## What a party knows of a flight's time
+### What a party knows of a flight's time
 
 A flight has 1 time of departure and 1 time of arrival at a moment. The
 carrier tells 4 kinds of party a time: its departure control, each
@@ -803,15 +790,19 @@ Manual 780, which has the movement message. Jetway's `pkg/ssim` has the
 message. No rule that was read says how soon a carrier tells a passenger a
 new time. The model tells each party in the minute in which the time moves.
 
-## What these machines need of the flight's machine
+### What these machines need of the flight's machine
 
-The stream "laws" has the day of a flight in `flight.go`, with 8 states:
-scheduled, uncovered, cancelled, out, off, on, in and diverted. A flight is
-uncovered when the plan has no aircraft or no crew for it and the world has
-heard no cancellation. The commands of a seat that this part works on are
-events of that machine. Until it is on main, `internal/sim/flightask.go`
-has those states and the events below in a table that is not registered,
-and 1 function, `askFlight`, that the commands call.
+The commands of a seat that this part works on are events of the day of
+a flight (`laws.FlightDay`, in `flight.go`). The function `askFlight` of
+`internal/sim/laws.go` asks that machine, with the 1 reader of the state
+of a flight, `Sim.flightState`. The table below is the needs of those
+events in the words of this part.
+
+A retime of a flight that is uncovered is the move "get an aircraft and a
+crew". A new time is 1 way to cover a flight: the flight then has an
+aircraft and a crew at that time, and the time is a fact of the move. The
+table of the flight has 1 way from uncovered to scheduled, and no second
+move with the name retime.
 
 | State | Event | To | Needs |
 | --- | --- | --- | --- |
@@ -825,3 +816,164 @@ and 1 function, `askFlight`, that the commands call.
 The plan's side of the events retime and wait for connections is in
 `internal/dayplan/retime.go`: `Plan.Retime` and `Plan.Wait`. Each is a trial
 with the plan's lock held, and the plan is as it was after a refusal.
+
+## The cabin
+
+The part of the cabin is in [laws-cabin.md](laws-cabin.md), of the stream
+"day": the count of a cabin and of its classes (L14).
+
+## The share
+
+The part of the share is in [laws-money.md](laws-money.md), of the stream
+"money": the money of a coupon, the pool of a joint venture, and the fare
+of a kind of passenger.
+
+## The machines of the coupon and of the notice, as the code has them
+
+The part of the coupon above has its tables in the words of its stream.
+The tables and the diagrams here are written from the code, and the test
+of this page holds them.
+
+<!-- machine: coupon / the coupon of a leg -->
+
+Class: coupon. Machine: the coupon of a leg. A new thing is open.
+
+| From | Event | To | Needs | Source |
+| --- | --- | --- | --- | --- |
+| open | take control | airport control | another carrier flies the leg | Travelport, Electronic ticket, the coupon statuses: ARPT |
+| open | check in | checked in | the passenger holds the leg. the flight is not cancelled | Travelport, Electronic ticket, the coupon statuses: CKIN |
+| airport control | check in | checked in | the passenger holds the leg. the flight is not cancelled | Travelport, Electronic ticket, the coupon statuses: CKIN |
+| airport control | give back | open | the carrier that flies the leg gives the coupon back | the model |
+| checked in | board | lifted | the passenger is at the gate | Travelport, Electronic ticket, the coupon statuses: LFTD |
+| checked in | offload | open | the door is open | the model |
+| lifted | offload | open | the door is open | the model |
+| lifted | fly | flown | the flight has left | Travelport, Electronic ticket, the coupon statuses: FLWN |
+| open | exchange | exchanged | the passenger holds another leg in its place | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be exchanged |
+| airport control | exchange | exchanged | the passenger holds another leg in its place | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be exchanged |
+| open | refund | refunded | the right to the money by the last delay, or by the fare | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be refunded |
+| airport control | refund | refunded | the right to the money by the last delay, or by the fare | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be refunded |
+| open | suspend | suspended | the flight left, and the passenger did not come | Travelport, Electronic ticket, the coupon statuses: SUSP |
+
+```mermaid
+stateDiagram-v2
+    state "open" as s0
+    state "airport control" as s1
+    state "checked in" as s2
+    state "lifted" as s3
+    state "flown" as s4
+    state "exchanged" as s5
+    state "refunded" as s6
+    state "suspended" as s7
+    [*] --> s0
+    s0 --> s1: take control
+    s0 --> s2: check in
+    s1 --> s2: check in
+    s1 --> s0: give back
+    s2 --> s3: board
+    s2 --> s0: offload
+    s3 --> s0: offload
+    s3 --> s4: fly
+    s0 --> s5: exchange
+    s1 --> s5: exchange
+    s0 --> s6: refund
+    s1 --> s6: refund
+    s0 --> s7: suspend
+    s4 --> [*]
+    s5 --> [*]
+    s6 --> [*]
+    s7 --> [*]
+```
+
+<!-- end of the machine -->
+
+<!-- machine: coupon / the passenger of a disrupted leg -->
+
+Class: coupon. Machine: the passenger of a disrupted leg. A new thing is on the flight.
+
+| From | Event | To | Needs | Source |
+| --- | --- | --- | --- | --- |
+| on the flight | move | moved | the flight is cancelled, or its delay gives the right. a way with room under the carrier's policy | Regulation (EC) 261/2004, Article 8(1)(b) |
+| on the flight | find no flight | left | the flight is cancelled. a pass tried each way of the policy | the model |
+| on the flight | refund | refunded | the delay as it is now gives the right to the money. the coupon is open | Regulation 261, Article 6(1)(iii); 14 CFR 260.2 |
+| left | move | moved | a later pass finds a way | Regulation 261, Article 8(1)(b) |
+| left | put back | on the flight | the flight is reinstated | the model |
+| moved | refund | refunded | the passenger declines the new flights. no coupon of them is flown or at another carrier's airport | Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund |
+
+```mermaid
+stateDiagram-v2
+    state "on the flight" as s0
+    state "moved" as s1
+    state "left" as s2
+    state "refunded" as s3
+    [*] --> s0
+    s0 --> s1: move
+    s0 --> s2: find no flight
+    s0 --> s3: refund
+    s2 --> s1: move
+    s2 --> s0: put back
+    s1 --> s3: refund
+    s3 --> [*]
+```
+
+<!-- end of the machine -->
+
+<!-- machine: flight / what a party knows of a flight's time -->
+
+Class: flight. Machine: what a party knows of a flight's time. A new thing is holds the schedule.
+
+| From | Event | To | Needs | Source |
+| --- | --- | --- | --- | --- |
+| holds the schedule | tell a time | holds a new time | the time is another one than the schedule's. the flight has not left | the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes) |
+| holds a new time | tell a time | holds a new time | the time is another one than the party holds. the flight has not left | the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes) |
+| holds the schedule | tell the cancellation | knows it is cancelled | the world has heard the cancellation | the segment status UN; Regulation (EC) 261/2004, Article 5(4) |
+| holds a new time | tell the cancellation | knows it is cancelled | the world has heard the cancellation | the segment status UN; Regulation (EC) 261/2004, Article 5(4) |
+| knows it is cancelled | tell that it flies again | holds the schedule | the flight is reinstated | the model |
+
+```mermaid
+stateDiagram-v2
+    state "holds the schedule" as s0
+    state "holds a new time" as s1
+    state "knows it is cancelled" as s2
+    [*] --> s0
+    s0 --> s1: tell a time
+    s1 --> s1: tell a time
+    s0 --> s2: tell the cancellation
+    s1 --> s2: tell the cancellation
+    s2 --> s0: tell that it flies again
+```
+
+<!-- end of the machine -->
+
+## The picture and the walk
+
+`internal/sim/laws.go` makes the picture of a carrier's day from the
+plan, the roster and the clock: each leg with its aircraft, its airports
+and its times, and each crew member with the legs that the member works
+or rides. `laws.Check` holds 1 picture against L1 to L7.
+
+`TestTheWorldObeysTheLaws` is the walk. It boots a world of 1 carrier, 5
+aircraft of 2 types, 20 flights and 2 crew bases, with a ground delay
+program. It gives the world sequences of the commands that a seat and
+the autopilot have, from a seed. After each command it holds the day
+against the laws and the machines. It flies each sequence 2 times for
+L11. A sequence that breaks a law is made shorter and printed with its
+seed.
+
+| Setting | Meaning | Default |
+| --- | --- | --- |
+| `LAWS_SEQS` | The count of the sequences | 8 |
+| `LAWS_LEN` | The commands of each sequence | 12 |
+| `LAWS_SEED` | The first seed | 1 |
+| `LAWS_FOR` | A time, as `60s`: the walk goes on for that long | None |
+| `LAWS_TABLE` | With `1`, the walk counts each violation and fails for none | None |
+| `LAWS_SAY` | With `1`, the walk prints each command and its answer | None |
+
+## Sources that were not read
+
+- IATA's Airport Handling Manual 780, the movement message.
+- 14 CFR 117.23, the hours of 28 days and of a year.
+- The European limits of a crew: ORO.FTL.205 and ORO.FTL.235.
+- The FAA's pages on the substitution and the compression of a ground
+  delay program, and on its end.
+- Eurocontrol's pages on the calculated take-off time.
+- The minimum equipment list of a type.

@@ -11,6 +11,7 @@ package sim
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"sort"
 	"strings"
@@ -22,6 +23,7 @@ import (
 	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -113,6 +115,18 @@ func (s *Sim) tell(changed []world.Flight) string {
 	return strings.Join(parts, "; ")
 }
 
+// tapeWords is an error in the words of the desk's tape. The tape has the
+// need of a refusal, after the words of the lever. The state of the thing
+// and what can be asked of it are the answer of a command, and the tape
+// does not have them.
+func tapeWords(err error) string {
+	var no *laws.Refusal
+	if errors.As(err, &no) && no.Why != "" {
+		return strings.Replace(err.Error(), no.Error(), no.Why, 1)
+	}
+	return err.Error()
+}
+
 // heard says the world has heard a flight's cancellation: it is final.
 func (s *Sim) heard(f world.Flight) bool {
 	_, done := s.announced.Load(dayplan.Key(f))
@@ -122,7 +136,12 @@ func (s *Sim) heard(f world.Flight) bool {
 // swapTails is the swap lever.
 func (s *Sim) swapTails(code, one, two string) (string, error) {
 	pos := s.minuteOf(code)
-	changed, err := s.dayPlan(code).Swap(s.Manifest, code, one, two, pos)
+	// The swap is a move of each flight that takes another aircraft, and
+	// the move needs an aircraft at the airport of the flight. A swap that
+	// leaves a leg with no aircraft is not made, and the answer is the
+	// refusal of the flight's machine (dayplan.SwapCovered). The lever once
+	// made each swap and said which legs had lost their aircraft.
+	changed, err := s.dayPlan(code).SwapCovered(s.Manifest, code, one, two, pos)
 	if err != nil {
 		return "", err
 	}
@@ -141,6 +160,19 @@ func (s *Sim) ferryTail(code, tail, to string, f *world.Flight, inMinutes int) (
 	// turned there.
 	if tl.At == to {
 		return "", fmt.Errorf("%s is at %s already", tail, to)
+	}
+	// The refusals of the lever are of the machines: of the flight, for a
+	// ferry that is for a flight that has left or that the world has heard
+	// cancelled, and of the aircraft, for a ferry that the plan does not
+	// fly.
+	is := laws.AircraftReady
+	if tl.Airborne {
+		is = laws.AircraftOnLeg
+	}
+	if f != nil {
+		if at := s.flightState(*f, pos); at != laws.FlightScheduled && at != laws.FlightUncovered {
+			return "", laws.RefuseFlight(flightSubject(*f), at, laws.FlightCover, "a ferry is for a flight that is still to leave")
+		}
 	}
 	fe := dayplan.Ferry{Carrier: code, Aircraft: tail, From: tl.At, To: to, Dep: pos + max(inMinutes, dayplan.FerryNotice), Block: s.ferryBlock(tl.At, to)}
 	// A ferry does not land at an airport that a night rule closes. It
@@ -169,7 +201,7 @@ func (s *Sim) ferryTail(code, tail, to string, f *world.Flight, inMinutes int) (
 			}
 		}
 		if got.Failed != "" {
-			return "", fmt.Errorf("the ferry does not fly: %s", why)
+			return "", fmt.Errorf("the ferry does not fly: %w", laws.Airframe.Refuse(tail, is, laws.AircraftTake, why))
 		}
 	}
 	return fmt.Sprintf("%s flies %s-%s empty as %s%s with %s: off %s, in %s. %s", tail, got.From, got.To, code, got.Number, crew, hhmm(got.Out), hhmm(got.In), s.tell(changed)), nil
@@ -703,7 +735,7 @@ func (s *Sim) askTomorrow(ctx context.Context, code string, st dayplan.Stray) {
 			s.askedTomorrow.Delete(code + "/" + st.Tail)
 		}
 		if _, said := s.saidStays.LoadOrStore(code+"/"+st.Tail, true); !said {
-			s.Airline.Emit(code, "action", fmt.Sprintf("%s stays at %s, and its line begins at %s tomorrow: %v", st.Tail, st.At, st.Begins, err), nil)
+			s.Airline.Emit(code, "action", fmt.Sprintf("%s stays at %s, and its line begins at %s tomorrow: %s", st.Tail, st.At, st.Begins, tapeWords(err)), nil)
 		}
 		return
 	}

@@ -52,7 +52,7 @@ func (s *Sim) heldWords(f world.Flight, held *dayplan.HeldError) string {
 // retime is the retime lever: the flight leaves minutes after its
 // schedule. It returns the answer in words and the moves that were made.
 func (s *Sim) retime(ctx context.Context, t *host.Tenant, f world.Flight, day time.Time, minutes int) (string, []laws.Made, error) {
-	was, err := s.askFlight(f, doRetime)
+	was, err := s.askFlight(f, laws.FlightRetime)
 	if err != nil {
 		return "", nil, err
 	}
@@ -67,21 +67,21 @@ func (s *Sim) retime(ctx context.Context, t *host.Tenant, f world.Flight, day ti
 	var late *dayplan.TooLateError
 	switch {
 	case errors.As(err, &late):
-		return "", nil, s.refuseFlight(f, doRetime, fmt.Sprintf("it cannot leave %d minutes after its schedule: a flight of a day leaves less than 24 hours after its schedule. The latest that it can leave is %s on the next day, with %d minutes. A flight that does not fly today is cancelled",
+		return "", nil, s.refuseFlight(f, laws.FlightRetime, fmt.Sprintf("it cannot leave %d minutes after its schedule: a flight of a day leaves less than 24 hours after its schedule. The latest that it can leave is %s on the next day, with %d minutes. A flight that does not fly today is cancelled",
 			minutes, hhmm(late.Latest), dayplan.LatestDelay))
 	case errors.As(err, &held):
-		return "", nil, s.refuseFlight(f, doRetime, fmt.Sprintf("it cannot leave at %s, %d minutes after its schedule: %s. The soonest that it can leave is %s, with %d minutes",
+		return "", nil, s.refuseFlight(f, laws.FlightRetime, fmt.Sprintf("it cannot leave at %s, %d minutes after its schedule: %s. The soonest that it can leave is %s, with %d minutes",
 			hhmm(held.Asked), minutes, s.heldWords(f, held), hhmm(held.Soonest), held.Soonest-f.DepMin))
 	case errors.As(err, &not):
-		return "", nil, s.refuseFlight(f, doRetime, fmt.Sprintf("with %d minutes of its own the plan does not fly it: %s", minutes, not.Reason))
+		return "", nil, s.refuseFlight(f, laws.FlightRetime, fmt.Sprintf("with %d minutes of its own the plan does not fly it: %s", minutes, not.Reason))
 	case errors.Is(err, dayplan.ErrLeft):
-		return "", nil, flightDay.Refuse(flightSubject(f), flightOut, doRetime, "")
-	case errors.Is(err, dayplan.ErrCancelled) && was == flightUncovered:
+		return "", nil, laws.RefuseFlight(flightSubject(f), laws.FlightOut, laws.FlightRetime, "")
+	case errors.Is(err, dayplan.ErrCancelled) && was == laws.FlightUncovered:
 		// The plan holds a cancellation that it does not take back by
 		// itself: somebody made it, or the record of the day has it.
-		return "", nil, s.refuseFlight(f, doRetime, fmt.Sprintf("the day's plan holds it cancelled (%s), and a retime does not take that back", before.Reason))
+		return "", nil, s.refuseFlight(f, laws.FlightRetime, fmt.Sprintf("the day's plan holds it cancelled (%s), and a retime does not take that back", before.Reason))
 	case errors.Is(err, dayplan.ErrCancelled):
-		return "", nil, flightDay.Refuse(flightSubject(f), flightCancelled, doRetime, "")
+		return "", nil, laws.RefuseFlight(flightSubject(f), laws.FlightCancelled, laws.FlightRetime, "")
 	case err != nil:
 		return "", nil, err
 	}
@@ -92,12 +92,12 @@ func (s *Sim) retime(ctx context.Context, t *host.Tenant, f world.Flight, day ti
 	var same *laws.Refusal
 	switch {
 	case errors.As(terr, &same) && len(changed) == 0:
-		return "", nil, s.refuseFlight(f, doRetime, fmt.Sprintf("it leaves at %s (+%d) already, and each party holds that time", hhmm(leaves), now.DepDelay))
+		return "", nil, s.refuseFlight(f, laws.FlightRetime, fmt.Sprintf("it leaves at %s (+%d) already, and each party holds that time", hhmm(leaves), now.DepDelay))
 	case terr != nil && !errors.As(terr, &same):
 		return "", nil, fmt.Errorf("%s leaves at %s (+%d) in the day's plan, and the parties were not told: %w", flightName(f), hhmm(leaves), now.DepDelay, terr)
 	}
 	what := fmt.Sprintf("it leaves at %s (+%d) and lands at %s (+%d)", hhmm(leaves), now.DepDelay, hhmm(lands), max(now.ArrDelay, 0))
-	moves := append([]laws.Made{madeFlight(f, was, doRetime, what)}, told.Moves...)
+	moves := append([]laws.Made{madeFlight(f, was, laws.FlightRetime, what)}, told.Moves...)
 	airline.Made(ctx, moves...)
 	res := fmt.Sprintf("retimed: %s leaves at %s (+%d) and lands at %s (+%d)", flightName(f), hhmm(leaves), now.DepDelay, hhmm(lands), max(now.ArrDelay, 0))
 	if top := now.DepDelay - minutes; top > 0 {

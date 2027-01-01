@@ -390,16 +390,30 @@ func NoShow(c Money, refundable, exchangeable bool) (then Event) {
 	return MoneyKeep
 }
 
-// ShareViolation is 1 invariant of a share that a book breaks. The
-// stream "laws" has a Violation type in its own file, which this file
-// does not have yet: the 2 are joined at the landing.
-type ShareViolation struct {
-	Law     string `json:"law"`
-	Subject string `json:"subject"`
-	Text    string `json:"text"`
-}
-
-func (v ShareViolation) String() string { return v.Law + " " + v.Subject + ": " + v.Text }
+// The invariants of the money of a coupon and of a pool, as values of
+// Law. A book that breaks one is a Violation, the 1 type of a broken
+// invariant (laws.go). S5, a move is made 1 time, and P4, a coupon is in
+// a pool only when it is earned, are the machines': they have no value.
+const (
+	// SharePartsAddUp is S1: the parts of a coupon add up.
+	SharePartsAddUp Law = "S1"
+	// ShareEarnedByFlying is S2: revenue is earned by flying.
+	ShareEarnedByFlying Law = "S2"
+	// ShareOnlyWhoFlew is S3: a carrier that did not fly has no part.
+	ShareOnlyWhoFlew Law = "S3"
+	// ShareOneName is S4: a flight has 1 name.
+	ShareOneName Law = "S4"
+	// ShareBillOfEarned is S6: a bill is of an earned coupon.
+	ShareBillOfEarned Law = "S6"
+	// ShareCommission is S7: the agency's commission.
+	ShareCommission Law = "S7"
+	// PoolPartsAddUp is P1: the parts add up to the pool.
+	PoolPartsAddUp Law = "P1"
+	// PoolPaymentsAreZero is P2: the payments add up to 0.
+	PoolPaymentsAreZero Law = "P2"
+	// PoolOnlyWhoFlew is P3: a partner that flew no seat has no part.
+	PoolOnlyWhoFlew Law = "P3"
+)
 
 // MoneyViolations holds the lines of 1 coupon against the invariants of
 // the money of a coupon: S1, the parts add up; S2, revenue is earned by
@@ -407,10 +421,10 @@ func (v ShareViolation) String() string { return v.Law + " " + v.Subject + ": " 
 // name; S6, a bill is of an earned coupon; S7, the agency's commission.
 // S5, a move is made 1 time, is the machine's: a second event is
 // refused.
-func MoneyViolations(c Money, lines []Line) []ShareViolation {
-	var out []ShareViolation
-	bad := func(law, text string, args ...any) {
-		out = append(out, ShareViolation{Law: law, Subject: c.ID, Text: fmt.Sprintf(text, args...)})
+func MoneyViolations(c Money, lines []Line) []Violation {
+	var out []Violation
+	bad := func(law Law, text string, args ...any) {
+		out = append(out, Violation{Law: law, Subject: c.ID, Text: fmt.Sprintf(text, args...)})
 	}
 	sum := map[Account]int64{}
 	revenue := map[string]int64{}
@@ -419,7 +433,7 @@ func MoneyViolations(c Money, lines []Line) []ShareViolation {
 		if l.Account == AccountRevenue {
 			revenue[strings.ToUpper(l.Party)] += l.Amount
 			if l.Leg != "" && l.Leg != c.Leg() {
-				bad("S4", "revenue of %d is on the leg %s, and the flight that flew is %s", l.Amount, l.Leg, c.Leg())
+				bad(ShareOneName, "revenue of %d is on the leg %s, and the flight that flew is %s", l.Amount, l.Leg, c.Leg())
 			}
 		}
 	}
@@ -427,13 +441,13 @@ func MoneyViolations(c Money, lines []Line) []ShareViolation {
 	// S1: what the passenger paid is the debt, the revenue, the taxes
 	// that are held and the agency's fee, and nothing more.
 	if got := sum[AccountDebt] + sum[AccountRevenue] + sum[AccountTaxes] + sum[AccountAgencyFee]; got != sum[AccountPaid] {
-		bad("S1", "the passenger paid %d, and the debt, the revenue, the taxes and the agency's fee are %d", sum[AccountPaid], got)
+		bad(SharePartsAddUp, "the passenger paid %d, and the debt, the revenue, the taxes and the agency's fee are %d", sum[AccountPaid], got)
 	}
 	if sum[AccountOwed] != sum[AccountBill] {
-		bad("S1", "the carrier that issued the ticket owes %d, and the bill of the carrier that flew is %d", sum[AccountOwed], sum[AccountBill])
+		bad(SharePartsAddUp, "the carrier that issued the ticket owes %d, and the bill of the carrier that flew is %d", sum[AccountOwed], sum[AccountBill])
 	}
 	if sum[AccountCostCommission] != sum[AccountCommission] && c.Agency != "" {
-		bad("S1", "the carrier paid a commission of %d, and the agency has %d", sum[AccountCostCommission], sum[AccountCommission])
+		bad(SharePartsAddUp, "the carrier paid a commission of %d, and the agency has %d", sum[AccountCostCommission], sum[AccountCommission])
 	}
 	// S2: revenue is earned by flying.
 	want, debt := int64(0), int64(0)
@@ -446,10 +460,10 @@ func MoneyViolations(c Money, lines []Line) []ShareViolation {
 		want = c.Penalty
 	}
 	if sum[AccountRevenue] != want {
-		bad("S2", "the money is %s and the carriers have revenue of %d from it: it is %d in that state", c.State, sum[AccountRevenue], want)
+		bad(ShareEarnedByFlying, "the money is %s and the carriers have revenue of %d from it: it is %d in that state", c.State, sum[AccountRevenue], want)
 	}
 	if sum[AccountDebt] != debt {
-		bad("S2", "the money is %s and the debt is %d: it is %d in that state", c.State, sum[AccountDebt], debt)
+		bad(ShareEarnedByFlying, "the money is %s and the debt is %d: it is %d in that state", c.State, sum[AccountDebt], debt)
 	}
 	// S3: a carrier that did not fly has no part.
 	issued, flew := strings.ToUpper(c.Issued), strings.ToUpper(c.Flies)
@@ -457,11 +471,11 @@ func MoneyViolations(c Money, lines []Line) []ShareViolation {
 		if amount == 0 || party == issued || (c.State == MoneyEarned && party == flew) {
 			continue
 		}
-		bad("S3", "%s has revenue of %d, and it did not issue the ticket and did not fly the coupon", party, amount)
+		bad(ShareOnlyWhoFlew, "%s has revenue of %d, and it did not issue the ticket and did not fly the coupon", party, amount)
 	}
 	if c.State == MoneyEarned && flew != issued {
 		if got, want := revenue[flew], c.Value-c.charge(); got != want {
-			bad("S3", "%s flew the coupon and has %d: its part is %d", flew, got, want)
+			bad(ShareOnlyWhoFlew, "%s flew the coupon and has %d: its part is %d", flew, got, want)
 		}
 	}
 	// S6: a bill is of an earned coupon that another carrier flew.
@@ -470,7 +484,7 @@ func MoneyViolations(c Money, lines []Line) []ShareViolation {
 		bill = c.Value - c.charge()
 	}
 	if sum[AccountBill] != bill {
-		bad("S6", "the bill is %d: for money that is %s it is %d", sum[AccountBill], c.State, bill)
+		bad(ShareBillOfEarned, "the bill is %d: for money that is %s it is %d", sum[AccountBill], c.State, bill)
 	}
 	// S7: the agency has its commission, less that of a refund for the
 	// passenger's own cause.
@@ -481,7 +495,7 @@ func MoneyViolations(c Money, lines []Line) []ShareViolation {
 			commission = 0
 		}
 		if sum[AccountCommission] != commission {
-			bad("S7", "the agency %s has a commission of %d: for money that is %s it is %d", c.Agency, sum[AccountCommission], c.State, commission)
+			bad(ShareCommission, "the agency %s has a commission of %d: for money that is %s it is %d", c.Agency, sum[AccountCommission], c.State, commission)
 		}
 	}
 	return out
@@ -567,8 +581,8 @@ func (b *Book) LegRevenue(leg string) int64 {
 }
 
 // Violations holds each coupon of the book against the invariants.
-func (b *Book) Violations() []ShareViolation {
-	var out []ShareViolation
+func (b *Book) Violations() []Violation {
+	var out []Violation
 	for _, id := range b.order {
 		out = append(out, MoneyViolations(*b.coupons[id], b.lines[id])...)
 	}
@@ -744,14 +758,14 @@ func (p *Pool) Settle() (Made, error) {
 // to the pool; P2, the payments add up to 0; P3, a partner that flew no
 // seat has no part. P4, a coupon is in a pool only when it is earned, is
 // Flight's: a flight that did not leave adds nothing.
-func (p *Pool) Violations() []ShareViolation {
-	var out []ShareViolation
-	bad := func(law, text string, args ...any) {
-		out = append(out, ShareViolation{Law: law, Subject: p.Venture, Text: fmt.Sprintf(text, args...)})
+func (p *Pool) Violations() []Violation {
+	var out []Violation
+	bad := func(law Law, text string, args ...any) {
+		out = append(out, Violation{Law: law, Subject: p.Venture, Text: fmt.Sprintf(text, args...)})
 	}
 	for c, v := range p.Earned {
 		if v != 0 && p.Flown[c] <= 0 {
-			bad("P3", "%s earned %d on the routes and flew no seat there", c, v)
+			bad(PoolOnlyWhoFlew, "%s earned %d on the routes and flew no seat there", c, v)
 		}
 	}
 	if p.State == PoolOpen {
@@ -761,17 +775,17 @@ func (p *Pool) Violations() []ShareViolation {
 	for c, v := range p.Parts {
 		parts += v
 		if v != 0 && p.Flown[c] <= 0 {
-			bad("P3", "%s flew no seat on the routes and has a part of %d", c, v)
+			bad(PoolOnlyWhoFlew, "%s flew no seat on the routes and has a part of %d", c, v)
 		}
 	}
 	for _, v := range p.Payments {
 		payments += v
 	}
 	if pool := p.Total(); parts != pool {
-		bad("P1", "the parts add up to %d, and the pool is %d", parts, pool)
+		bad(PoolPartsAddUp, "the parts add up to %d, and the pool is %d", parts, pool)
 	}
 	if payments != 0 {
-		bad("P2", "the payments add up to %d", payments)
+		bad(PoolPaymentsAreZero, "the payments add up to %d", payments)
 	}
 	return out
 }

@@ -1,7 +1,7 @@
 package sim
 
-// The laws of the coupon and of the time of a flight, asked of a running
-// world (docs/laws.md). /invariants.json has them beside the laws of the
+// The laws of the coupon, of the time of a flight and of a picture of
+// the day, asked of a running world (docs/laws.md). /invariants.json has them beside the laws of the
 // inventory: for each law the things that were held against it, the count
 // of the breaches, and the first breach.
 //
@@ -34,12 +34,12 @@ type LawCheck struct {
 	About string `json:"about"`
 	// Checked is the things that were held against the law, Breaches the
 	// count of those that break it, and First the first of them.
-	Checked  int          `json:"checked"`
-	Breaches int          `json:"breaches"`
-	First    *laws.Breach `json:"first,omitempty"`
+	Checked  int             `json:"checked"`
+	Breaches int             `json:"breaches"`
+	First    *laws.Violation `json:"first,omitempty"`
 }
 
-func (c *LawCheck) add(breaches []laws.Breach) {
+func (c *LawCheck) add(breaches []laws.Violation) {
 	for i := range breaches {
 		if c.Breaches == 0 {
 			c.First = &breaches[i]
@@ -93,5 +93,48 @@ func (s *Sim) lawChecks(tenants map[string]*host.Tenant) []LawCheck {
 		n1.Checked += flights
 		n1.add(breaches)
 	}
-	return []LawCheck{c1, n1}
+	return append([]LawCheck{c1, n1}, s.pictureChecks(codes, tenants)...)
+}
+
+// pictureChecks holds the day of each carrier of this process against the
+// laws of a picture (L1 to L7 of docs/laws.md): the aircraft, the legs and
+// the crews as the plan and the roster have them at the present. The
+// subject of a breach has the carrier first. A running world takes a leg
+// whose time has come for a leg that has left, so L6 has no breach here:
+// the walk of the laws holds it, with a loop of its own.
+func (s *Sim) pictureChecks(codes []string, tenants map[string]*host.Tenant) []LawCheck {
+	rules := laws.Rules[:7]
+	out := make([]LawCheck, len(rules))
+	at := map[laws.Law]int{}
+	for i, r := range rules {
+		out[i], at[r.Law] = LawCheck{Law: string(r.Law), About: r.Name}, i
+	}
+	if !s.planned() {
+		return out
+	}
+	for _, code := range codes {
+		if tenants[code] == nil || s.External(code) {
+			continue
+		}
+		pic := s.lawsLive(code)
+		for _, r := range rules {
+			switch r.Class {
+			case laws.ClassAircraft:
+				out[at[r.Law]].Checked += len(pic.Aircraft)
+			case laws.ClassCrew:
+				out[at[r.Law]].Checked += len(pic.Members)
+			default:
+				out[at[r.Law]].Checked += len(pic.Legs)
+			}
+		}
+		for _, v := range laws.Check(pic) {
+			i, ok := at[v.Law]
+			if !ok {
+				continue
+			}
+			v.Subject = code + " " + v.Subject
+			out[i].add([]laws.Violation{v})
+		}
+	}
+	return out
 }

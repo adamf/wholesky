@@ -153,7 +153,13 @@ func checkRestartDay(t *testing.T, who string, m *world.Manifest, p *Plan) {
 			t.Errorf("%s: %s was cancelled by a seat: %+v", who, n, a)
 		}
 	}
-	for _, n := range []string{"UA0002", "UA0003", "UA0004", "UA0005", "UA0022", "UA0041", "UA0051", "DL0001", "DL0002", "DL0003", "DL0040"} {
+	// UA2 has N2 after the swap, and its crew comes off the ferry of N1 at
+	// 0915: with the 40 minutes of a connection it leaves at 0955, 5
+	// minutes late (TestASwapAndAFerryRecoverALine).
+	if a := of("UA0002"); a.Cancelled || a.DepDelay != 5 || a.LateCrew != 5 || a.Reserve {
+		t.Errorf("%s: UA0002 waits 5 minutes for its own crew: %+v", who, a)
+	}
+	for _, n := range []string{"UA0003", "UA0004", "UA0005", "UA0022", "UA0041", "UA0051", "DL0001", "DL0002", "DL0003", "DL0040"} {
 		if a := of(n); a.Cancelled || a.DepDelay != 0 || a.Reserve {
 			t.Errorf("%s: %s flies on time with its own crew: %+v", who, n, a)
 		}

@@ -19,6 +19,7 @@ import (
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/fuel"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/noc"
 	"github.com/adamf/wholesky/internal/revenue"
 	"github.com/adamf/wholesky/internal/rights"
@@ -987,13 +988,20 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		if base == "" {
 			base = s.carriers[code].Hub
 		}
-		got := s.Workforce.AddStandby(code, base, n)
-		if got == 0 {
-			return "", fmt.Errorf("%s is not one of %s's crew bases", base, code)
+		// The members who come in are on a day off, and a base has only so
+		// many: the crew member's machine refuses a call when none is left
+		// (workforce.Standby).
+		got, err := s.Workforce.Standby(code, base, n)
+		if err != nil {
+			return "", err
 		}
 		pos := w.at(code)
 		s.restaffPending(code, pos)
-		return fmt.Sprintf("%d standby crews at %s for the rest of the day", got, base), nil
+		res := fmt.Sprintf("%d standby crews at %s for the rest of the day", got, base)
+		if got < n {
+			res += fmt.Sprintf(": %d were asked for, and no more members of %s are on a day off", n, base)
+		}
+		return res, nil
 	case "respond":
 		if s.Workforce == nil {
 			return "", fmt.Errorf("this world keeps no agreements")
@@ -1063,26 +1071,26 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		// to cancel is uncovered: it is still there to be cancelled, and
 		// the world hears now. Until 31 December 2026 the lever read the
 		// plan, and answered "already cancelled" for such a flight.
-		was, err := s.askFlight(f, doCancel)
+		was, err := s.askFlight(f, laws.FlightCancel)
 		if err != nil {
 			return "", err
 		}
 		reason, code := a.Reason, "A"
 		if reason == "" {
 			reason = "cancelled by operations"
-			if was == flightUncovered && fate.Reason != "" {
+			if was == laws.FlightUncovered && fate.Reason != "" {
 				reason, code = fate.Reason, fate.Code
 			}
 		}
 		s.flightPlan(f).Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, reason, code })
 		s.announceCancellation(ctx, t, f, day, reason)
 		if !s.heard(f) {
-			return "", s.refuseFlight(f, doCancel, "the day's plan does not hold the cancellation, and nothing was announced")
+			return "", s.refuseFlight(f, laws.FlightCancel, "the day's plan does not hold the cancellation, and nothing was announced")
 		}
-		airline.Made(ctx, madeFlight(f, was, doCancel, reason))
+		airline.Made(ctx, madeFlight(f, was, laws.FlightCancel, reason))
 		changed := s.replan(f)
 		res := "cancelled: ASM CNL to distribution, the airport told, the flight plan withdrawn"
-		if was == flightUncovered {
+		if was == laws.FlightUncovered {
 			res = fmt.Sprintf("cancelled: the plan expected to cancel it (%s), and the world has now heard. ASM CNL to distribution, the airport told, the flight plan withdrawn", fate.Reason)
 		}
 		// The aircraft stays where it is, and the legs that it cannot
@@ -1106,7 +1114,7 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		res, _, err := s.retime(ctx, t, f, day, a.Minutes)
 		return res, err
 	case "substitute":
-		if _, err := s.askFlight(f, doSubstitute); err != nil {
+		if _, err := s.askFlight(f, laws.FlightSubstitute); err != nil {
 			return "", err
 		}
 		typ, err := t.Substitute(ctx, f, day)
@@ -1117,9 +1125,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 			// The carrier's systems gave the flight no other aircraft.
 			// Until 31 December 2026 the lever answered "substituted: now
 			// a" with no type.
-			return "", s.refuseFlight(f, doSubstitute, s.whyNoSubstitute(t, f, day))
+			return "", s.refuseFlight(f, laws.FlightSubstitute, s.whyNoSubstitute(t, f, day))
 		}
-		airline.Made(ctx, madeFlight(f, flightScheduled, doSubstitute, "now a "+typ))
+		airline.Made(ctx, madeFlight(f, laws.FlightScheduled, laws.FlightSubstitute, "now a "+typ))
 		return "substituted: now a " + typ + "; distribution hears the EQT", nil
 	case "class":
 		if a.Class == "" {
@@ -1418,7 +1426,7 @@ func (s *Sim) goneTechnical(ctx context.Context, t *host.Tenant, f world.Flight,
 	if err == nil && typ == "" && s.Airline != nil {
 		// No aircraft took the flight. The tape has the refusal: until 31
 		// December 2026 nothing said so.
-		s.Airline.Did(f.Carrier, flightName(f)+" has gone technical: substitute a smaller aircraft", "", s.refuseFlight(f, doSubstitute, s.whyNoSubstitute(t, f, day)))
+		s.Airline.Did(f.Carrier, flightName(f)+" has gone technical: substitute a smaller aircraft", "", s.refuseFlight(f, laws.FlightSubstitute, s.whyNoSubstitute(t, f, day)))
 	}
 	return err
 }
