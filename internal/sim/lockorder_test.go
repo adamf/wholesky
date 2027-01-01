@@ -16,8 +16,12 @@ import (
 // free: priced under it, a book that opened while a ticket was priced
 // stopped both, and every scorecard and sale after them.
 //
-// The tariff asks each carrier whether it sells on the web only while it
-// builds a fare ladder. This test puts a watch there.
+// The tariff asks the world for the fuel part of a fare each time that it
+// prices a market: for a list of fares, and for the 1 fare that a book is
+// priced from (tariff.FullFare makes no list). This test puts a watch
+// there. Until the tariff answered a full fare with no list, the watch was
+// where the tariff asks a carrier whether it sells on the web only, which
+// only a list asks.
 func TestABookIsPricedWithTheEconomysLockFree(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
@@ -47,9 +51,17 @@ func TestABookIsPricedWithTheEconomysLockFree(t *testing.T) {
 	// never free while the watch waits, and that is the fault that this
 	// test is for. So the watch waits up to 2 seconds for the lock, and
 	// after the first time that it did not get it, it waits no more.
+	//
+	// The world's answer to the watch asks for the same lock. After a
+	// refusal the watch gives no fuel part and does not ask the world:
+	// the test fails on the count, and it does not wait for a lock that
+	// its own caller holds.
 	var priced, held atomic.Int64
-	was := s.tariff.WebOnly
-	s.tariff.WebOnly = func(carrier string) bool {
+	was := s.tariff.Fuel
+	if was == nil {
+		t.Fatal("the world gave the tariff no fuel part: the watch has no place")
+	}
+	s.tariff.Fuel = func(carrier string, km int) int64 {
 		priced.Add(1)
 		if held.Load() == 0 {
 			got := false
@@ -64,7 +76,10 @@ func TestABookIsPricedWithTheEconomysLockFree(t *testing.T) {
 				held.Add(1)
 			}
 		}
-		return was != nil && was(carrier)
+		if held.Load() > 0 {
+			return 0
+		}
+		return was(carrier, km)
 	}
 	w := seatWorld{s}
 	v, ok := w.Finance(code)

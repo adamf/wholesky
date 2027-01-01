@@ -793,6 +793,9 @@ func LowestFare(t fare.Tariff, carrier, origin, destination string) int64 {
 	if t == nil {
 		return 0
 	}
+	if s, ok := t.(*Synthetic); ok {
+		return s.oneWay(carrier, origin, destination, brand.Lowest)
+	}
 	for _, f := range Filed(t, carrier, origin, destination) {
 		if f.Class == brand.Lowest {
 			return f.OneWay.Amount
@@ -801,14 +804,34 @@ func LowestFare(t fare.Tariff, carrier, origin, destination string) int64 {
 	return 0
 }
 
-func (t *Synthetic) fares(carrier, origin, destination string, branded bool) []fare.Fare {
-	carrier, origin, destination = strings.ToUpper(carrier), strings.ToUpper(origin), strings.ToUpper(destination)
+// marketFare is what each fare of a carrier's market is made from: the
+// full fare with no fuel, the fuel part of each fare, and how the market
+// is flown.
+type marketFare struct {
+	// full is the fare of class Y with no fuel part, in dollars, and fuel
+	// the fuel part of each fare, in cents.
+	full float64
+	fuel int64
+	// nonstop says the carrier flies the market itself. through is the
+	// points of a connection when it does not.
+	nonstop                 bool
+	through                 []string
+	international, longHaul bool
+}
+
+// oneWay is a fare of the ladder with its fuel part, in cents: share is
+// the share of the full fare. The part is the same in each class of each
+// cabin.
+func (m marketFare) oneWay(share float64) int64 { return int64(m.full*share)*100 + m.fuel }
+
+// market is the marketFare of a carrier's market, and false when the
+// carrier has no fare for it. The names are in capitals.
+func (t *Synthetic) market(carrier, origin, destination string) (marketFare, bool) {
+	var m marketFare
 	t.mu.RLock()
 	km, nonstop := t.km[carrier+"/"+origin+"/"+destination]
 	cached, known := t.through[carrier+"/"+origin+"/"+destination]
 	t.mu.RUnlock()
-	var routing fare.Routing
-	var carriers []string
 	level := 1.0
 	if !nonstop {
 		if !known {
@@ -817,37 +840,77 @@ func (t *Synthetic) fares(carrier, origin, destination string, branded bool) []f
 			t.mu.Unlock()
 		}
 		if cached == nil || cached.km == 0 {
-			return nil
+			return m, false
 		}
 		// A connection is sold a little under a nonstop over the same
 		// distance: nonstop fares ran 8 per cent above connecting ones on
 		// the Atlantic.
 		km, level = cached.km, 0.92
-		routing = fare.Routing{Via: cached.points}
-		if t.Partners != nil {
-			carriers = t.Partners(carrier)
-		}
+		m.through = cached.points
 	}
+	m.nonstop = nonstop
 	t.mu.RLock()
 	region, international, longHaul := t.regionOf(origin, destination)
-	var brands brand.Ladder
-	if branded {
-		brands = t.ladders[carrier]
-	}
 	t.mu.RUnlock()
+	m.international, m.longHaul = international, longHaul
 	lowest := NetFare(km) * region * carrierFare(carrier) / mixRatio * level * t.EffectiveMultiplier(carrier, origin, destination)
-	full := lowest * fullOverLowest
+	m.full = lowest * fullOverLowest
 	// The fuel part is asked for with the tariff's lock free, as the
-	// surcharge is. withFuel is a fare of the ladder with its fuel part:
-	// the part is the same in each class of each cabin.
+	// surcharge is.
 	// The lowest fare of the ladder is not its last: the classes of
 	// premium economy are after those of the main cabin.
 	cheapest := ladder[0].level(longHaul)
 	for _, s := range ladder[1:] {
 		cheapest = min(cheapest, s.level(longHaul))
 	}
-	fuel := t.fuelIn(carrier, km, !nonstop, int64(full*cheapest)*100)
-	withFuel := func(share float64) int64 { return int64(full*share)*100 + fuel }
+	m.fuel = t.fuelIn(carrier, km, !nonstop, int64(m.full*cheapest)*100)
+	return m, true
+}
+
+// oneWay is the fare of 1 class of a carrier's market as the tariff files
+// it, in cents, and 0 when the tariff files no such fare. It is the fare
+// of that class in Filed, and it makes no list.
+//
+// The carriers ask for the fare of class Y of each flight each time that
+// they work out its availability (FullFare). With the list, each question
+// made the fare of each class with its rule: 31 in 100 of the bytes that
+// a world of 6 carriers allocated in its first 17 minutes.
+func (t *Synthetic) oneWay(carrier, origin, destination, class string) int64 {
+	carrier, origin, destination = strings.ToUpper(carrier), strings.ToUpper(origin), strings.ToUpper(destination)
+	m, ok := t.market(carrier, origin, destination)
+	if !ok {
+		return 0
+	}
+	for _, s := range ladder {
+		if s.class == class {
+			return m.oneWay(s.level(m.longHaul))
+		}
+	}
+	return 0
+}
+
+func (t *Synthetic) fares(carrier, origin, destination string, branded bool) []fare.Fare {
+	carrier, origin, destination = strings.ToUpper(carrier), strings.ToUpper(origin), strings.ToUpper(destination)
+	m, ok := t.market(carrier, origin, destination)
+	if !ok {
+		return nil
+	}
+	var routing fare.Routing
+	var carriers []string
+	if !m.nonstop {
+		routing = fare.Routing{Via: m.through}
+		if t.Partners != nil {
+			carriers = t.Partners(carrier)
+		}
+	}
+	var brands brand.Ladder
+	if branded {
+		t.mu.RLock()
+		brands = t.ladders[carrier]
+		t.mu.RUnlock()
+	}
+	international, longHaul, full, fuel := m.international, m.longHaul, m.full, m.fuel
+	withFuel := m.oneWay
 	network := equipment.ModelOf(carrier) == equipment.Network
 	web := t.WebOnly != nil && t.WebOnly(carrier)
 	out := make([]fare.Fare, 0, len(ladder)+2)
@@ -1111,6 +1174,12 @@ func PickupFrom(base []inventory.ClassDemand, sold map[string]int, remaining flo
 func FullFare(t fare.Tariff, carrier, origin, destination string) int64 {
 	if t == nil {
 		return 0
+	}
+	// The world's own tariff answers with no list. A tariff of another
+	// type, also one that has a Synthetic in it, is asked for its list:
+	// it can file other fares.
+	if s, ok := t.(*Synthetic); ok {
+		return s.oneWay(carrier, origin, destination, "Y")
 	}
 	for _, f := range Filed(t, carrier, origin, destination) {
 		if f.Class == "Y" {
