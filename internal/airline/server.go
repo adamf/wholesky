@@ -317,7 +317,12 @@ type Sales struct {
 	// Pooled is what the carrier received from its joint ventures' pools,
 	// or below nothing what it paid into them.
 	Pooled int64 `json:"joint_venture"`
-	Taxes  int64 `json:"taxes_collected"`
+	// Carried is what the carrier billed the other carriers whose
+	// passengers it flew after they had moved them to it: a cancelled
+	// flight, or a long delay. It is in the revenue. The other carrier has
+	// the same amount as the cost "seats on other carriers".
+	Carried int64 `json:"carried_for_others,omitempty"`
+	Taxes   int64 `json:"taxes_collected"`
 	// Brands is the day's bookings on the carrier's flights by the brand
 	// of their fare, where the carrier sells by brand: the passengers of
 	// each brand on each leg, and what the legs earn of their fares, in

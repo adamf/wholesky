@@ -77,17 +77,32 @@ func faresOfDelay(fares int64, d host.Delayed, charge func(flown string) int) (r
 	}
 	share := func(seats int) int64 { return fares * int64(seats) / int64(total) }
 	refunds = share(d.Refunded)
+	for _, due := range billsOfMoved(movedByDelay(d), share, charge) {
+		others += due
+	}
+	return refunds, others
+}
+
+// movedByDelay is the seats of a delayed flight's passengers on each
+// other carrier that now flies them.
+func movedByDelay(d host.Delayed) map[string]int {
 	seats := map[string]int{}
 	for _, m := range d.List {
 		if !m.Refunded && onAnotherCarrier(m.Kind) {
 			seats[m.Carrier] += m.Seats
 		}
 	}
-	for flown, n := range seats {
-		value := share(n)
-		others += value - value*int64(charge(flown))/10000
+	return seats
+}
+
+// billsOfDelay is what each other carrier bills the carrier of a delayed
+// flight for the passengers that it now flies, in cents.
+func billsOfDelay(fares int64, d host.Delayed, charge func(flown string) int) map[string]int64 {
+	total := d.Seats + d.Elsewhere
+	if total <= 0 {
+		return nil
 	}
-	return refunds, others
+	return billsOfMoved(movedByDelay(d), func(seats int) int64 { return fares * int64(seats) / int64(total) }, charge)
 }
 
 // delaysView is the day's long delays as a seat reads them: the sums, and

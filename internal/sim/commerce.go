@@ -56,6 +56,13 @@ type commerce struct {
 
 	// pool is what each carrier received from its joint ventures, and
 	// pools each venture's, as last worked out.
+	// carried is what each carrier billed the carriers that moved
+	// passengers to it, worked out again every 10 seconds at most
+	// (carried.go).
+	carriedMu sync.Mutex
+	carried   map[string]int64
+	carriedAt time.Time
+
 	poolMu sync.Mutex
 	pool   map[string]int64
 	pools  []ventureView

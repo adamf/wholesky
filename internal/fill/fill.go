@@ -51,6 +51,7 @@ import (
 	"github.com/adamf/wholesky/internal/brand"
 	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/extras"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/loyalty"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/rm"
@@ -164,6 +165,12 @@ type Options struct {
 	// rm.Overbooks: every carrier but the 2 that say they do not. It needs
 	// RM.
 	Overbooks func(carrier string) bool
+	// KindRule, when set, is the fares of children and infants on the
+	// flights of a trip: the rule of the kind of market (laws.KindRuleOf).
+	// With none, Day takes it from the countries of the manifest's
+	// airports: a trip with each airport in the United States has the
+	// fares that carriers file there.
+	KindRule func(legs []world.Flight) laws.KindRule
 	// International reports whether a flight crosses a border, for the
 	// prices of the extras its passengers buy. Nil is taken from the
 	// manifest's airports.
@@ -599,6 +606,26 @@ func Day(ctx context.Context, m *world.Manifest, opts Options, sink Sink) (Plan,
 			return a != "" && b != "" && a != b
 		}
 	}
+	if opts.KindRule == nil {
+		// A trip with each airport in the United States has the fares
+		// of children that carriers file there. Each other trip has the
+		// international fares.
+		us := make(map[string]bool, len(m.Airports))
+		for _, a := range m.Airports {
+			us[a.IATA] = a.Country == "United States"
+		}
+		opts.KindRule = func(legs []world.Flight) laws.KindRule {
+			for _, f := range legs {
+				if !us[f.From] || !us[f.To] {
+					return laws.KindRuleOf(laws.FareInternational)
+				}
+			}
+			if len(legs) == 0 {
+				return laws.KindRuleOf(laws.FareInternational)
+			}
+			return laws.KindRuleOf(laws.FareUnitedStates)
+		}
+	}
 	codes := make([]string, 0, len(byCarrier))
 	for c := range byCarrier {
 		codes = append(codes, c)
@@ -817,6 +844,10 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 	groupRng := rand.New(rand.NewSource(opts.Seed ^ int64(h.Sum64()) ^ 0x51ed270b3c6ef372))
 	// So are the names of the passengers who fly on an award.
 	awardRng := rand.New(rand.NewSource(opts.Seed ^ int64(h.Sum64()) ^ 0x2f0b4a8e11c3d7a5))
+	// The kinds of each party have their own stream, as the need has: a
+	// flight draws as many travellers under each arm of a trial, so each
+	// arm gives a traveller the same children.
+	kindRng := rand.New(rand.NewSource(opts.Seed ^ int64(h.Sum64()) ^ 0x3c6ef372fe94f82b))
 	overbooks := opts.RM != nil && ((opts.Overbooks == nil && rm.Overbooks(code)) || (opts.Overbooks != nil && opts.Overbooks(code)))
 	own := &allocator{a: pnr.NewLocatorAllocator(opts.Secret(code)), next: counterBase}
 	acct := opts.Accounting(code)
@@ -1861,6 +1892,15 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			return "", spill, false
 		}
 		soldBrand, soldSeat = brands[pick], wantsSeat
+		// What the party pays: each passenger the fare of its kind. Until
+		// 31 December 2026 each seat was counted at the adult's fare here,
+		// and the record of the same party was priced with a child at 75 %
+		// and an infant on a lap at 10 %: 1 sale had 2 sums.
+		legsOf := make([]world.Flight, 0, len(idx))
+		for _, i := range idx {
+			legsOf = append(legsOf, flights[i])
+		}
+		due := partyFare(amounts[pick], t, opts.KindRule, legsOf)
 		km := 0
 		for _, i := range idx {
 			km += max(flights[i].KM, 1)
@@ -1874,11 +1914,11 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			// that can be refunded and keeps one that cannot.
 			var kept int64
 			if !offers[pick].Refundable {
-				kept = amounts[pick] * int64(t.Party)
+				kept = due
 			}
 			plan.Cancelled += t.Party * len(idx)
 			plan.Kept += kept
-			plan.Refunded += amounts[pick]*int64(t.Party) - kept
+			plan.Refunded += due - kept
 			plan.Fares += kept
 			for li, i := range idx {
 				comp := cabins.For(classes[pick], cabinsOf(i))
@@ -1915,13 +1955,15 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 			return classes[pick], false, true
 		}
 		if in := cabins.Of(classes[pick]); tripIn[in] != nil && tripIn[in].log != nil {
+			// The forecaster's record has each seat at the fare of its
+			// class, and not at what the party paid: see worth, below.
 			tripIn[in].sell(frame, tripState[in], classes[pick], t.Party, float64(amounts[pick])*float64(t.Party))
 		}
 		plan.Sold += t.Party * len(idx)
-		plan.Fares += amounts[pick] * int64(t.Party)
+		plan.Fares += due
 		plan.Classes[classes[pick]] += t.Party * len(idx)
 		if b := brands[pick]; b != nil {
-			addBrand(plan.Brands, b.Code, t.Party*len(idx), amounts[pick]*int64(t.Party))
+			addBrand(plan.Brands, b.Code, t.Party*len(idx), due)
 		}
 		if loyal && loyalty.IsMember(need, t.Kind == market.Business) {
 			// The member of the party earns miles on the member's own
@@ -1983,7 +2025,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				}
 			}
 			// A fare over two legs is each leg's by its distance.
-			paid := float64(amounts[pick]) * float64(t.Party) * float64(max(flights[i].KM, 1)) / float64(km)
+			paid := float64(due) * float64(max(flights[i].KM, 1)) / float64(km)
 			addFare(i, comp, paid)
 			if li == 0 {
 				soldAway, soldFrame, soldNest, soldAmount = stays, frame, nests[pick][li], amounts[pick]
@@ -2005,7 +2047,17 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 				// The leg's record has the sale at the leg's share of the
 				// fare. Under network control the party is counted with
 				// the class that its worth on the leg covers.
-				c.sell(frame, state[li][comp], classes[pick], t.Party, paid, nests[pick][li])
+				// worth is the leg's part of the party's seats at the fare
+				// of the class. The record that revenue management learns
+				// from has it, and the counts of the revenue have what the
+				// party paid. A class is open or closed for each passenger,
+				// so the value of a seat that it protects is the fare that
+				// an adult pays. With the fares of the kinds in the record,
+				// a class in which a family had booked had a value under
+				// its own fare, and an analyst's price of a seat at the
+				// fare of class B closed class Y.
+				worth := float64(amounts[pick]) * float64(t.Party) * float64(max(flights[i].KM, 1)) / float64(km)
+				c.sell(frame, state[li][comp], classes[pick], t.Party, worth, nests[pick][li])
 			}
 		}
 		return classes[pick], false, false
@@ -2045,6 +2097,7 @@ func fillCarrier(ctx context.Context, code string, flights []world.Flight, opts 
 		var out []drawn
 		for n := 0; n < seats; {
 			d := drawn{t: market.Draw(draws, base, mix)}
+			d.t.Children, d.t.Infant = partyKinds(kindRng, d.t.Party)
 			if opts.Trial {
 				d.connect, d.come, d.pick = draws.Float64(), draws.Float64(), draws.Intn(1<<30)
 				d.move, d.cancel = draws.Float64(), draws.Float64()
@@ -3308,6 +3361,13 @@ func record(rng *rand.Rand, carrier, acct string, legs []world.Flight, seats int
 		}
 	}
 
+	// The kinds of a traveller's party were drawn before the sale, and the
+	// fares that the sale counted are theirs (partyKinds). The record is
+	// made to agree with them here, after each draw of its own passengers.
+	if who != nil {
+		agreeKinds(rec, who.Children, who.Infant, carrier, len(legs))
+	}
+
 	// The party asked for seats chosen in advance. The request is the
 	// party's: it names no passenger. A passenger whose brand has no seat
 	// in its price pays for the seat.
@@ -3385,7 +3445,11 @@ func record(rng *rand.Rand, carrier, acct string, legs []world.Flight, seats int
 	if priced != nil && who != nil && comesBack(*who) {
 		priced = oneDirection{priced}
 	}
-	if priced != nil && !price(rec, priced, booked, legs) && who != nil {
+	rule := laws.KindRuleOf(laws.FareInternational)
+	if opts.KindRule != nil {
+		rule = opts.KindRule(legs)
+	}
+	if priced != nil && !price(rec, priced, booked, legs, rule) && who != nil {
 		// The traveller chose a fare the pricing would not sell them: the
 		// two disagree about a rule, and the record says so.
 		rec.Remarks = append(rec.Remarks, pnr.Remark{Text: "FARE AS CHOSEN NOT SOLD - REPRICED Y FROM " + class})
@@ -3429,7 +3493,7 @@ func legKM(legs []world.Flight, k int) int {
 // class was drawn at random; if the rules will not sell it this far out the
 // party is moved to full fare, which is what the passenger would have been
 // offered.
-func price(rec *pnr.PNR, t fare.Tariff, booked time.Time, legs []world.Flight) (asChosen bool) {
+func price(rec *pnr.PNR, t fare.Tariff, booked time.Time, legs []world.Flight, rule laws.KindRule) (asChosen bool) {
 	asChosen = true
 	req := fare.Request{Purchased: booked, Sale: fare.Sale{Channel: rec.Origin.Channel, Account: rec.Origin.Account}}
 	for k, s := range rec.Segments {
@@ -3443,15 +3507,32 @@ func price(rec *pnr.PNR, t fare.Tariff, booked time.Time, legs []world.Flight) (
 		req.Segments = append(req.Segments, fare.Segment{Carrier: s.Carrier, FlightNum: s.FlightNum, Origin: s.Board, Destination: s.Off, Class: s.Class,
 			Depart: dep, Arrive: arr, Miles: int(float64(legKM(legs, k)) / 1.609), Brand: s.Brand})
 	}
+	// The fare of each kind is the tariff's for the kind of market
+	// (laws.KindRuleOf). The fare engine has 1 table for each market: a
+	// child at 75 % and an infant on a lap at 10 %. Where the rule of the
+	// market gives a child the adult's fare, the child is priced as an
+	// adult. Where it gives an infant on a lap nothing, the engine is not
+	// asked for the infant, and the record has a line of 0 for it.
+	var refs, free []int
+	var kinds []string
 	for _, p := range rec.Passengers {
+		kind := fare.Adult
 		switch {
 		case p.Infant:
-			req.Passengers = append(req.Passengers, fare.Infant)
+			if rule.LapInfant == 0 {
+				free = append(free, p.Ref)
+				continue
+			}
+			kind = fare.Infant
 		case p.Type == pnr.PaxChild:
-			req.Passengers = append(req.Passengers, fare.Child)
-		default:
-			req.Passengers = append(req.Passengers, fare.Adult)
+			kind = fare.Child
 		}
+		asked := kind
+		if kind == fare.Child && rule.Child == 1 {
+			asked = fare.Adult
+		}
+		req.Passengers = append(req.Passengers, asked)
+		refs, kinds = append(refs, p.Ref), append(kinds, string(kind))
 	}
 	q, err := fare.Price(t, req)
 	if err != nil {
@@ -3470,7 +3551,7 @@ func price(rec *pnr.PNR, t fare.Tariff, booked time.Time, legs []world.Flight) (
 	pr := &pnr.Pricing{Currency: q.Currency, Base: q.Base.Amount, Taxes: q.Taxes.Amount, Total: q.Total.Amount, PricedAt: booked,
 		CarrierFees: q.CarrierFees.Amount, Calc: q.Calc}
 	for i, pq := range q.Passengers {
-		pp := pnr.PassengerPricing{Ref: i + 1, Type: string(pq.Type), Base: pq.Base.Amount, Total: pq.Total.Amount}
+		pp := pnr.PassengerPricing{Ref: refs[i], Type: kinds[i], Base: pq.Base.Amount, Total: pq.Total.Amount}
 		for _, tl := range pq.Taxes {
 			pp.Taxes += tl.Amount.Amount
 		}
@@ -3479,6 +3560,9 @@ func price(rec *pnr.PNR, t fare.Tariff, booked time.Time, legs []world.Flight) (
 			pp.Segments = append(pp.Segments, sf.Base.Amount)
 		}
 		pr.Passengers = append(pr.Passengers, pp)
+	}
+	for _, ref := range free {
+		pr.Passengers = append(pr.Passengers, pnr.PassengerPricing{Ref: ref, Type: string(fare.Infant)})
 	}
 	for i := range rec.Segments {
 		if i < len(q.Passengers[0].Segments) {
@@ -3514,4 +3598,131 @@ func price(rec *pnr.PNR, t fare.Tariff, booked time.Time, legs []world.Flight) (
 		}
 	}
 	return asChosen
+}
+
+// partyKinds draws the kinds of a party before the sale: how many of it
+// are children, and whether it has an infant on a lap. 28 parties in 100
+// of 2 or more have 1 to 3 children, and 1 adult at the least. 3 parties
+// in 100 have an infant on an adult's lap, who takes no seat. Each party
+// takes 3 draws, so that the stream of the next party does not depend on
+// this one.
+func partyKinds(rng *rand.Rand, party int) (children int, infant bool) {
+	some, many, lap := rng.Float64(), rng.Intn(6), rng.Float64()
+	if party >= 2 && some < 0.28 {
+		children = 1 + many%min(party-1, 3)
+	}
+	return children, lap < 0.03
+}
+
+// partyFare is what a party pays for a trip at 1 adult's fare: each
+// passenger the fare of its kind by the rule of the kind of market
+// (laws.FareOf). A party with no child and no infant pays the adult's
+// fare for each seat.
+func partyFare(adult int64, t market.Traveller, rule func(legs []world.Flight) laws.KindRule, legs []world.Flight) int64 {
+	if t.Children == 0 && !t.Infant {
+		return adult * int64(t.Party)
+	}
+	r := laws.KindRuleOf(laws.FareInternational)
+	if rule != nil {
+		r = rule(legs)
+	}
+	kinds := make([]laws.Kind, 0, t.Party+1)
+	for i := 0; i < t.Party; i++ {
+		if i < t.Children {
+			kinds = append(kinds, laws.KindChild)
+			continue
+		}
+		kinds = append(kinds, laws.KindAdult)
+	}
+	if t.Infant {
+		kinds = append(kinds, laws.KindLapInfant)
+	}
+	fares, _ := laws.PartyFare(kinds, adult, r)
+	return fares
+}
+
+// agreeKinds makes the kinds of a record's passengers those that were
+// drawn for the party before the sale (partyKinds), so that the record is
+// priced with the fares that the sale counted: so many children in seats,
+// and an infant on a lap or none.
+//
+// The record draws its own passengers first, as it did when it alone
+// knew their kinds, and this changes them after. Those draws stay because
+// the records and the travellers of a day have 1 stream: a draw less here
+// is another traveller on each later flight, and each figure of the day
+// then moves with it.
+//
+// A child that the party does not have is an adult, the last child first.
+// A child that the record does not have is made of an adult, the last
+// adult first. A party has 1 adult at the least, so the first adult, who
+// is the member of the party, stays an adult. A party whose seats are all
+// its passengers' has no cello: the cello's seat is an adult's.
+func agreeKinds(rec *pnr.PNR, children int, infant bool, carrier string, legs int) {
+	var people []int
+	cello, lap := -1, -1
+	for i, p := range rec.Passengers {
+		switch {
+		case p.Infant:
+			lap = i
+		case p.Given == "CBBG":
+			cello = i
+		default:
+			people = append(people, i)
+		}
+	}
+	drop := func(ref int, codes ...string) {
+		kept := rec.SSRs[:0]
+		for _, s := range rec.SSRs {
+			gone := false
+			for _, c := range codes {
+				gone = gone || (s.PaxRef == ref && s.Code == c)
+			}
+			if !gone {
+				kept = append(kept, s)
+			}
+		}
+		rec.SSRs = kept
+	}
+	if cello >= 0 && children > len(people)-1 {
+		p := &rec.Passengers[cello]
+		p.Given, p.Title = givenF[len(p.Surname)%len(givenF)], "MS"
+		drop(p.Ref, "CBBG")
+		people = append(people, cello)
+	}
+	children = max(min(children, len(people)-1), 0)
+	have := 0
+	for _, i := range people {
+		if rec.Passengers[i].Type == pnr.PaxChild {
+			have++
+		}
+	}
+	for k := len(people) - 1; k >= 0 && have > children; k-- {
+		p := &rec.Passengers[people[k]]
+		if p.Type != pnr.PaxChild {
+			continue
+		}
+		p.Type, p.Title = pnr.PaxAdult, []string{"MR", "MS"}[k%2]
+		drop(p.Ref, "CHLD", "UMNR")
+		have--
+	}
+	for k := len(people) - 1; k >= 0 && have < children; k-- {
+		p := &rec.Passengers[people[k]]
+		if p.Type == pnr.PaxChild {
+			continue
+		}
+		p.Type, p.Title, p.FrequentFlyer = pnr.PaxChild, []string{"MSTR", "MISS"}[k%2], nil
+		rec.SSRs = append(rec.SSRs, ssr("CHLD", carrier, p.Ref, legs, ""))
+		have++
+	}
+	switch {
+	case lap >= 0 && !infant:
+		ref := rec.Passengers[lap].Ref
+		rec.Passengers = append(rec.Passengers[:lap], rec.Passengers[lap+1:]...)
+		drop(ref, "INFT")
+	case lap < 0 && infant && len(rec.Passengers) > 0:
+		surname := rec.Passengers[0].Surname
+		p := pnr.Passenger{Ref: len(rec.Passengers) + 1, Surname: surname, Given: givenChild[len(surname)%len(givenChild)], Title: "INF", Type: pnr.PaxInfant, Infant: true}
+		rec.Passengers = append(rec.Passengers, p)
+		rec.SSRs = append(rec.SSRs, ssr("INFT", carrier, p.Ref, legs, fmt.Sprintf("%s/%s", p.Surname, p.Given)))
+	}
 }

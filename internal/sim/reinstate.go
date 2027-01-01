@@ -44,7 +44,6 @@ import (
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/laws"
-	"github.com/adamf/wholesky/internal/partners"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -77,6 +76,8 @@ type reinstatement struct {
 	// passengers who were moved, both in cents. refunded is the fares of
 	// the passengers who were moved and asked for the money back.
 	others, owed, refunded int64
+	// bills is others by the carrier that is paid.
+	bills map[string]int64
 }
 
 // deskEvents are the steps of the ground timetable that ask a desk or
@@ -241,12 +242,8 @@ func (s *Sim) announceReinstatement(ctx context.Context, t *host.Tenant, f world
 	out := t.Reinstate(ctx, f, day)
 	re := &reinstatement{carrier: f.Carrier, at: pos, later: now.DepDelay, staying: out.Staying, moved: out.Moved}
 	if out.HasRecord {
-		_, re.others = faresByList(s.legRevenue(f), out.Record, func(flown string) int {
-			if s.commerce == nil {
-				return partners.InterlineCharge
-			}
-			return s.commerce.charge(f.Carrier, flown)
-		})
+		_, re.others = faresByList(s.legRevenue(f), out.Record, s.chargeOf(f.Carrier))
+		re.bills = billsByList(s.legRevenue(f), out.Record, s.chargeOf(f.Carrier))
 		re.refunded = refundsAsked(s.legRevenue(f), out.Record)
 	}
 	// The passengers who were moved are owed for the cancellation. A

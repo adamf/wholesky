@@ -364,7 +364,9 @@ func (w seatWorld) bridgeIn(code, region string, sc airline.Scorecard, pos float
 	if sc.Sales.Loyalty != nil {
 		partners = part(sc.Sales.Loyalty.PartnerRevenue)
 	}
-	others := part(sc.Sales.Kept) + part(sc.Sales.Pooled)
+	// What the carrier billed for the passengers of other carriers that it
+	// flew is counted in full when the other carrier has the cost.
+	others := part(sc.Sales.Kept) + part(sc.Sales.Pooled) + sc.Sales.Carried
 	extras := sc.Revenue - fares - partners - others
 	contra, contraParts := take(bridgeContra...)
 	passenger := fares + extras - contra

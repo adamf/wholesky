@@ -59,6 +59,14 @@ const (
 type Traveller struct {
 	Kind  Kind
 	Party int
+	// Children is how many of the party are children of 2 to 11 years,
+	// each in a seat. Infant says that the party has an infant under 2
+	// years on an adult's lap, with no seat. The advance sales draw them
+	// for a traveller before they sell (fill.partyKinds), so that each
+	// count of the sale has the fare of each kind (internal/laws, fare.go).
+	// Draw leaves them at 0.
+	Children int
+	Infant   bool
 	// Lead is how many days before departure they buy.
 	Lead int
 	// RoundTrip says they come back, after Stay days; SaturdayNight says

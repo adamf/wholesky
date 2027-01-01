@@ -1923,6 +1923,52 @@ traveller who comes back with no Saturday night away is also offered
 the stay with one, at the cost of that restriction. The advance sales
 do not make that offer.
 
+### The children and the infants of a party
+
+A party is drawn with its kinds before it buys. 28 parties in 100 of 2
+or more have 1 to 3 children of 2 to 11 years, each in a seat, and 1
+adult at the least. 3 parties in 100 have an infant under 2 years on an
+adult's lap, who takes no seat. The shares are the model's.
+
+Each passenger pays the fare of its kind, and the rule is by the kind of
+market ([research/shared-money.md](research/shared-money.md), section 9):
+
+| Trip | Child in a seat | Infant on a lap |
+| --- | --- | --- |
+| each airport in the United States | the adult's fare | nothing |
+| each other trip | 75 % of the adult's fare | 10 % of the adult's fare |
+
+The 75 % and the 10 % were read on pages of carriers and of a travel
+site. The adult's fare for a child inside the United States is recalled:
+no page that was read says it in so many words. A real tariff files the
+discount with the rule of each fare, and the fare engine of jetway has 1
+table for each market. So the world prices a child inside the United
+States as an adult, and does not ask the engine for an infant on a lap
+there.
+
+1 sale has 1 sum. The advance sales count for a party the fares of its
+kinds, and so do the kept fare of a booking that is cancelled and the
+fares by brand, by cabin and by leg. The record of the booking is
+priced with the same kinds.
+
+The record that revenue management learns from is not a count of the
+revenue. It has each seat at the fare of its class, as before. A class
+is open or closed for each passenger, so the value of a seat that it
+protects is the fare that an adult pays. With the fares of the kinds in
+that record, a class in which a family had booked had a value under its
+own fare, and an analyst's price of a seat at the fare of class B
+closed class Y.
+The record draws its own passengers first, as it did before, and is
+then made to agree with the kinds of the sale: a child that the party
+does not have is an adult, and a child that the record does not have is
+made of an adult. The record's own draws stay because the records and
+the travellers of a day have 1 stream of draws: with a draw less, each
+later flight has other travellers.
+Until 31 December 2026 the sale counted each seat at the adult's fare,
+and the record had the children of its own draw: the window of the
+revenue desk and each trial were higher than the ledger. The shop of
+the day sells to adults only.
+
 ### Who chooses which cabin
 
 A traveller chooses a cabin. Until 26 December 2026 a fixed share of the
@@ -3524,6 +3570,16 @@ carriers have one of 4 ties.
 | Alliance | 6 % | Inside the usual range of 5 to 7 % for a special prorate agreement |
 | Codeshare | 7 % commission | Estimate |
 | Joint venture | 0 % | The partners pool the revenue of the routes |
+
+A passenger whom a carrier moves to another carrier's flight, after a
+cancellation or a long delay, travels on the first carrier's ticket. The
+carrier that flies bills the first carrier the passenger's share of the
+fares, less the charge of the table above, and that bill is its
+revenue: the scorecard has it as `carried_for_others`. The first carrier
+has the same amount as the cost "seats on other carriers", and keeps the
+charge. The lines are those of a coupon that 1 carrier issued and
+another flew ([laws-money.md](laws-money.md)). Until 31 December 2026
+the first carrier had the cost and no carrier had the revenue.
 
 When one carrier flies a coupon on another carrier's ticket, the money
 divides in 2 steps.

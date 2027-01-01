@@ -79,6 +79,30 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Fixed
 
+- **A carrier that flew a passenger whom another carrier had moved had
+  no money for the seat.** After a cancellation or a long delay the
+  first carrier pays the carrier that flies: the cost "seats on other
+  carriers". No scorecard had that amount as revenue, so the money left
+  the world. Found on 31 December 2026. The carrier that flies now has
+  the bill as revenue (`carried_for_others`), from the lines of the
+  machine of a coupon's money. The test: BA cancels a flight and LH
+  takes 5 passengers with $750.00 of fares. BA keeps the charge of
+  $67.50 and LH has $682.50. Before, the 2 carriers together had $67.50
+  of the $750.00.
+- **Children could count at adult fares.** The owner named it on 31
+  December 2026. The advance sales counted each seat of a party at the
+  adult's fare. The record of the same party was then priced with the
+  children of its own draw, a child at 75 % and an infant on a lap at
+  10 %. The window of the revenue desk and each trial were at adult
+  fares, and the ledger and the scorecard at the record's. The kinds of
+  a party are now drawn before the sale, and each count of the revenue
+  asks `laws.FareOf`. The record that revenue management learns from
+  keeps each seat at the fare of its class: it is the value of a seat,
+  and not revenue. The fare of a
+  kind is by the kind of market: inside the United States a child pays
+  the adult's fare and an infant on a lap nothing
+  ([business.md](business.md#the-children-and-the-infants-of-a-party)).
+
 - **A partner of a joint venture that cancelled a flight kept its full
   part of the pool.** The pool counted the seats and the fares of each
   flight of the day on the venture's routes, also of a flight that was
@@ -3534,9 +3558,6 @@ the fixed list, because the world still flies the schedule of before.
   [research/shared-money.md](research/shared-money.md), section 11.
   Each is a move that the table of [laws-money.md](laws-money.md) has
   and that a ledger writes in another way:
-  - A carrier that flies a passenger whom another carrier moved has no
-    revenue for the seat. The first carrier has the cost "seats on other
-    carriers". The money leaves the world.
   - The ledger writes the part of the carrier that is to fly, and the
     charge that the seller keeps, when the ticket is sold. The rule
     writes them when the coupon is flown.
@@ -3547,12 +3568,26 @@ the fixed list, because the world still flies the schedule of before.
   - The ledger counts an infant on a lap as a seat of the leg.
   - The carrier's fees of a ticket are divided between the segments
     with integer division, and the remainder is in no account.
-  - The advance sales count each seat of a party at the adult's fare,
-    and the record of the party is priced with a child at 75 % and an
-    infant on a lap at 10 %.
-  - The tariff has 1 table of the fares of children for each market of
-    the world. `laws.KindRuleOf` has the table by the kind of market,
-    and no code asks it yet.
+  - The fare engine of jetway has 1 table of the fares of children
+    for each market. The world has the rule of a market by 2 detours:
+    a child inside the United States is priced as an adult, and the
+    engine is not asked for an infant on a lap there. A rule with
+    another share cannot be priced until the engine reads the discount
+    from the rule of the fare.
+  - A carrier that flies a moved passenger has its revenue at the
+    moment at which the first carrier's scorecard has the cost, which
+    is the cancellation. The rule earns it when the new flight leaves.
+    A carrier that another machine runs has no line for it.
+- **The travellers of a day and the records of its bookings have 1
+  stream of draws.** The record of a booking takes draws for the names,
+  the kinds and the requests of its passengers from the stream that
+  then draws the travellers of the next flights. A change of what a
+  record draws is another sample of travellers for the day, and each
+  figure of a measure then moves. The fares of a party's kinds were
+  made right with no change of the record's draws for this reason: the
+  record is changed after its draws. Found on 31 December 2026. A
+  stream of the records' own is 1 change of each measured figure, and
+  it is not made.
 - **The inventory sells a class with a forced answer past the cabin.**
   Jetway's inventory gives a forced answer to each request and counts
   the seats with no look at the cabin's level

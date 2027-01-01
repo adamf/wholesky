@@ -238,8 +238,12 @@ place of the simulator that prices or counts a sale asks it.
 a child at 0.75 and an infant on a lap at 0.10, which was read. Inside
 the United States: an infant on a lap at 0, which was read, and a child
 at the adult's fare, which is recalled: no page that was read says it
-in so many words. The tariff of jetway (`fare.Discount`) still has 1
-table, and no code asks `laws.KindRuleOf` yet.
+in so many words. The advance sales ask it when they count a sale and
+when they price its record (`internal/fill/fill.go`). The tariff of
+jetway
+(`fare.Discount`) still has 1 table: the world prices a child inside
+the United States as an adult, and does not ask the engine for an
+infant on a lap there.
 
 Invariants of a fare:
 
@@ -330,9 +334,13 @@ rule. After the code of this round, each makes its move through
 | `internal/fill/fill.go`, the sale of a party | the fares, the kept fares and the refunds of the advance sales, by seats at the adult's fare | sell, keep, refund |
 
 What asks the machine on 31 December 2026: the pool
-(`internal/sim/ventures.go`), and the name of the leg of a coupon that
-was sold under a marketing number (`internal/revenue/ledger.go`,
-`Flight`). Each other place of the table is left, and the list of the
+(`internal/sim/ventures.go`), the name of the leg of a coupon that was
+sold under a marketing number (`internal/revenue/ledger.go`, `Flight`),
+the money of a passenger whom a carrier moved to another carrier
+(`internal/sim/reaccom.go`, `billsOfMoved`, and `carried.go`: the bill
+is the revenue of the carrier that flies), and the fares of a party's
+kinds in the advance sales (`internal/fill/fill.go`, `partyFare`, and
+`price`). Each other place of the table is left, and the list of the
 open defects has them ([known-defects.md](known-defects.md), "Open:
 money"). A passenger of a cancelled flight who is left with no flight
 is 1 more write with no coupon: `internal/sim/reaccom.go`,

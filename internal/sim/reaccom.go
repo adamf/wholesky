@@ -616,17 +616,74 @@ func faresByList(fares int64, r host.Reaccommodated, charge func(flown string) i
 	refunds = share(r.Left) + refundsAsked(fares, r)
 	waiting := max(r.Seats-r.Moved-r.Left-r.Refunded, 0)
 	refunds += int64(float64(share(r.Elsewhere+waiting)) * refundShare)
+	for _, due := range billsOfMoved(movedByList(r), share, charge) {
+		others += due
+	}
+	return refunds, others
+}
+
+// movedByList is the seats of a cancelled flight's passengers on each
+// other carrier that now flies them.
+func movedByList(r host.Reaccommodated) map[string]int {
 	seats := map[string]int{}
 	for _, m := range r.List {
 		if m.Left == "" && !m.Refunded && onAnotherCarrier(m.Kind) {
 			seats[m.Carrier] += m.Seats
 		}
 	}
+	return seats
+}
+
+// billsByList is what each other carrier bills the carrier of a cancelled
+// flight for the passengers that it now flies, in cents.
+func billsByList(fares int64, r host.Reaccommodated, charge func(flown string) int) map[string]int64 {
+	total := r.Seats + r.Elsewhere
+	if total <= 0 {
+		return nil
+	}
+	return billsOfMoved(movedByList(r), func(seats int) int64 { return fares * int64(seats) / int64(total) }, charge)
+}
+
+// billsOfMoved is the money of the passengers whom a carrier moved to
+// other carriers: what each carrier that flies them bills the first
+// carrier, in cents. seats is the seats on each carrier, and share the
+// fares of so many seats.
+//
+// The money is that of a coupon that the first carrier issued and another
+// carrier flew (internal/laws, share.go): the carrier that flew has the
+// value less the charge that the 2 carriers have agreed, and it bills the
+// first carrier that amount. The first carrier keeps the charge. Until 31
+// December 2026 the first carrier had the bill as a cost, and no carrier
+// had it as revenue: the money left the world.
+//
+// A party that the list puts on no named carrier (a flight that another
+// carrier flies under the first carrier's own code) costs the same, under
+// the name "". No carrier of the world has that bill.
+func billsOfMoved(seats map[string]int, share func(seats int) int64, charge func(flown string) int) map[string]int64 {
+	const first = "the carrier that moved them"
+	out := map[string]int64{}
 	for flown, n := range seats {
 		value := share(n)
-		others += value - value*int64(charge(flown))/10000
+		money := laws.Money{ID: first + " to " + flown, State: laws.MoneyPriced, Issued: first, Flies: flown, Flight: "moved", Board: "-",
+			Value: value, Charge: charge(flown)}
+		if flown == "" {
+			money.Flies = "a carrier that the list does not name"
+		}
+		money, _, _, err := laws.MoneyMoves(money, laws.MoneySell, laws.MoneyFacts{Fare: value, Seat: true})
+		if err != nil {
+			continue
+		}
+		_, _, lines, err := laws.MoneyMoves(money, laws.MoneyEarn, laws.MoneyFacts{Left: true, Lifted: true, Flew: money.Flies, Number: "moved"})
+		if err != nil {
+			continue
+		}
+		for _, l := range lines {
+			if l.Account == laws.AccountBill {
+				out[flown] += l.Amount
+			}
+		}
 	}
-	return refunds, others
+	return out
 }
 
 // refundsAsked is the fares that the passengers of a cancelled flight

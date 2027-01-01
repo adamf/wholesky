@@ -639,6 +639,12 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		sc.Revenue += part(pool[code])
 		sc.Sales.Pooled = pool[code]
 	}
+	// A carrier that flies passengers whom another carrier moved to it
+	// bills that carrier, and the bill is its revenue (carried.go).
+	if got := w.s.carried()[code]; got != 0 {
+		sc.Revenue += got
+		sc.Sales.Carried = got
+	}
 	if e := w.s.econ; e != nil {
 		// The fleet costs what it costs whether it flies or not: the share
 		// of a day's rent and ownership that has passed, and what the fuel
