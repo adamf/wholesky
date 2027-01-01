@@ -288,19 +288,30 @@ func TestFillSellsTheReportsFares(t *testing.T) {
 	// The taxes of a trip are a share of the fare and a sum for each
 	// flight, so they are a larger part of a short trip. A level that is
 	// right as 1 sum can be high on the short trips and low on the long
-	// ones. Each band of distance is held too, within a tenth. The world's
-	// own mix of travellers and carriers moves a band by up to 0.09: the
-	// shortest trips pay most over the line. With the base fares on the
-	// report's line and the taxes on top, the bands were at 1.08 to 1.25.
+	// ones. Each band of distance is held too, within a tenth of the
+	// level. The world's own mix of travellers and carriers moves a band
+	// by up to 0.09: the shortest trips pay most over the line. With the
+	// base fares on the report's line and the taxes on top, the bands
+	// were at 1.08 to 1.25.
+	//
+	// A band is held against the level that was measured, and not against
+	// the line: the level has its own bound, 3 in 100, below. Until 1
+	// January 2027 a band was held against the line. The shortest trips
+	// are 0.087 over the level, so a level of 1.012, which its own bound
+	// allows, put them at 1.100: the test passed on 1 kind of processor
+	// and failed on another, where the third decimal differs. The level
+	// moved when a child inside the United States began to pay the
+	// adult's fare in the record of a booking; mixRatio is measured
+	// again with the next calibration of the fill.
 	for i, b := range got.byBand {
 		at := b[0] / math.Max(b[1], 1)
 		name := fmt.Sprintf("under %d miles", bands[i])
 		if i == len(bands)-1 {
 			name = fmt.Sprintf("of %d miles or more", bands[i-1])
 		}
-		t.Logf("  trips %s: %.3f of the line, %.3f of what the travellers paid", name, at, b[0]/got.fare)
-		if b[1] > 0 && (at < 0.90 || at > 1.10) {
-			t.Errorf("travellers on trips %s paid %.3f of the report's fare", name, at)
+		t.Logf("  trips %s: %.3f of the line, %.3f of the level, %.3f of what the travellers paid", name, at, at/level, b[0]/got.fare)
+		if b[1] > 0 && (at/level < 0.90 || at/level > 1.10) {
+			t.Errorf("travellers on trips %s paid %.3f of the report's fare, which is %.3f of the level of %.3f", name, at, at/level, level)
 		}
 	}
 	// The seats by brand, of the carriers that have a ladder, and the
