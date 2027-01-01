@@ -3,6 +3,7 @@ package host
 import (
 	"context"
 	"math"
+	"slices"
 	"sort"
 	"strings"
 	"sync"
@@ -10,6 +11,7 @@ import (
 
 	"github.com/adamf/jetway/pkg/inventory"
 	"github.com/adamf/jetway/pkg/pnr"
+	"github.com/adamf/jetway/pkg/store"
 	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
@@ -113,6 +115,40 @@ type pathStat struct {
 	fare float64
 }
 
+// bookOfDay gives the records that hold a flight of the carrier on a wire
+// date, the newest first.
+//
+// The programme reads the connecting trips of 1 day. Before, each solve
+// read the whole book, each record of each day that the carrier sells, and
+// kept the segments of the day: 1 read each 30 seconds for each carrier,
+// and with a book in a database each read decoded each record. A store
+// that can read 1 day (store.DayReader) now gives the day. Its records are
+// the records of the whole book that are not cancelled and hold a segment
+// of the carrier on the date, and jetway cancels a record only when no
+// segment of it holds a seat: the programme counted nothing of such a
+// record before. The order is that of the book in memory, the newest id
+// first, so that each sum of fares adds the same figures in the same
+// order.
+//
+// A store that cannot read 1 day gives its newest 1,000,000 records, as
+// before.
+func (t *Tenant) bookOfDay(ctx context.Context, wire string) ([]*pnr.PNR, error) {
+	day, ok := t.Store.(store.DayReader)
+	if !ok {
+		return t.Store.ListPNRs(ctx, 1_000_000)
+	}
+	var recs []*pnr.PNR
+	err := day.PNRsOnDate(ctx, t.Carrier.Designator, wire, func(rec *pnr.PNR) error {
+		recs = append(recs, rec)
+		return nil
+	})
+	if err != nil {
+		return nil, err
+	}
+	slices.Reverse(recs)
+	return recs, nil
+}
+
 // solveNetwork solves the programme once over every connecting point.
 func (t *Tenant) solveNetwork(ctx context.Context) error {
 	if t.net == nil || t.dayPos == nil || t.tariff == nil || t.capacity == nil {
@@ -144,7 +180,7 @@ func (t *Tenant) solveNetwork(ctx context.Context) error {
 	var recs []*pnr.PNR
 	if len(legs) > 0 {
 		var err error
-		if recs, err = t.Store.ListPNRs(ctx, 1_000_000); err != nil {
+		if recs, err = t.bookOfDay(ctx, wire); err != nil {
 			return err
 		}
 	}
