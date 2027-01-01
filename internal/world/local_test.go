@@ -474,25 +474,86 @@ func TestAnAircraftIsNotInTwoDays(t *testing.T) {
 // the type. The same holds from the last leg of a day to the first leg
 // of the next day, which is 1,440 minutes after the first leg of this
 // day. Each flight leaves in its carrier's operating day.
+//
+// The test compiles 2 worlds. The first is from a data directory
+// without the tables of the flights that were flown (flown.go): the
+// world of the route file, with the hours and the first wave that the
+// compiler plans. The second is from the data directory as it is. The
+// tables cover 4 of its 6 carriers: easyJet, British Airways, Air France
+// and Transavia France. A flight of the tables has the hour at which it
+// was flown,
+// and an aircraft begins its day where the tables have its first
+// flight. The hours of the airports' days are a law of the carriers of
+// the route file. The first wave, and the count of the aircraft that
+// end the day where they begin it, are laws of the first world only.
 func TestTheLinesOfTheLocalClockHoldAcrossTheDay(t *testing.T) {
+	for _, c := range []struct {
+		name, dir string
+		flights   int
+		planned   bool
+	}{
+		// The world by the UTC clock has 1,389 flights. Flybe, which
+		// ceased, had 103 of them, and the status table takes it out
+		// (tables.go).
+		{"the route file", withoutFlown(t), 1286, true},
+		// The count of the flights of this world is that of the tables,
+		// which the script makes again from each file: the test does not
+		// hold it.
+		{"the tables of the flights that were flown", "../../data", 0, false},
+	} {
+		t.Run(c.name, func(t *testing.T) {
+			linesHold(t, c.dir, c.flights, c.planned)
+		})
+	}
+}
+
+// withoutFlown is a data directory with each file of the data directory
+// but the tables of the flights that were flown.
+func withoutFlown(t *testing.T) string {
+	t.Helper()
+	dir := t.TempDir()
+	files, err := os.ReadDir("../../data")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, f := range files {
+		if f.IsDir() || strings.HasPrefix(f.Name(), "adsb-") {
+			continue
+		}
+		from, err := filepath.Abs(filepath.Join("../../data", f.Name()))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err := os.Symlink(from, filepath.Join(dir, f.Name())); err != nil {
+			t.Fatal(err)
+		}
+	}
+	return dir
+}
+
+func linesHold(t *testing.T, dir string, flights int, planned bool) {
 	m, err := Compile(CompileOptions{
-		DataDir: "../../data", Seed: 1, Clock: ClockLocal,
+		DataDir: dir, Seed: 1, Clock: ClockLocal,
 		Countries: []string{"United Kingdom", "France"}, MaxCarriers: 6,
 	})
 	if err != nil {
 		t.Fatal(err)
 	}
-	// The world by the UTC clock has 1,389 flights. Flybe, which ceased,
-	// had 103 of them, and the status table takes it out (tables.go).
-	if len(m.Flights) != 1286 {
-		t.Fatalf("%d flights, want 1,286", len(m.Flights))
+	if len(m.Flights) != flights && (flights != 0 || len(m.Flights) == 0) {
+		t.Fatalf("%d flights, want %d", len(m.Flights), flights)
 	}
-	starts := map[string]int{}
+	starts, tabled := map[string]int{}, map[string]bool{}
 	for _, c := range m.Carriers {
 		starts[c.Designator] = c.DayStart
 		if c.DayStart < 0 || c.DayStart >= 24*60 {
 			t.Errorf("the day of %s begins at %d", c.Designator, c.DayStart)
 		}
+		if c.Source != "" {
+			tabled[c.Designator] = true
+		}
+	}
+	if want := map[bool]int{true: 0, false: 4}[planned]; len(tabled) != want {
+		t.Errorf("%d carriers have their routes from the tables, want %d: %v", len(tabled), want, tabled)
 	}
 	byTail := map[string][]Flight{}
 	for _, f := range m.Flights {
@@ -520,6 +581,9 @@ func TestTheLinesOfTheLocalClockHoldAcrossTheDay(t *testing.T) {
 				t.Errorf("aircraft %s has %d minutes from %s%s to %s%s, want %d", tail, next.DepMin+day-prev.ArrMin, prev.Carrier, prev.Number, next.Carrier, next.Number, turn)
 			}
 		}
+		if tabled[legs[0].Carrier] {
+			continue
+		}
 		// No airport of this world has a night rule, so each flight is in
 		// the hours of its airports' days: it leaves from 06:00 to 22:30
 		// and does not land from 00:31 to 04:59.
@@ -535,13 +599,16 @@ func TestTheLinesOfTheLocalClockHoldAcrossTheDay(t *testing.T) {
 			first[at >= 5*60 && at < 10*60]++
 		}
 	}
+	t.Logf("%d flights, %d aircraft, %d end the day where they begin it; low-cost first wave %v; from the tables %v", len(m.Flights), len(byTail), closed, first, tabled)
+	if !planned {
+		return
+	}
 	if closed*10 < len(byTail)*7 {
 		t.Errorf("%d of %d aircraft end the day where they begin it", closed, len(byTail))
 	}
 	if first[true] == 0 || first[false]*10 > first[true] {
 		t.Errorf("%d aircraft of the low-cost carriers leave from 05:00 to 10:00 and %d do not", first[true], first[false])
 	}
-	t.Logf("%d aircraft, %d end the day where they begin it; low-cost first wave %v", len(byTail), closed, first)
 }
 
 // No flight of the schedule by the local clock is in the hours or the

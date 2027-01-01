@@ -3261,6 +3261,196 @@ carrier ([business.md](business.md#the-layouts)).
 [known-defects.md](known-defects.md#open-the-schedule-by-the-local-clock)
 has what the schedule does not have.
 
+### The flights that were flown
+
+Outside the United States the route file is of June 2014. For the
+carriers that 1 file of flown flights covers, the schedule by the local
+clock reads 5 tables in its place (`data/adsb-*.csv`, made by
+`scripts/adsb_table.py`). The code is `internal/world/flown.go`.
+
+**The source.** The file is `2026_Q3_detailed_github.parquet` of the
+release "aircraft_flight_schedules_2026_quarter3" of the repository
+`MrAirspace/aircraft-flight-schedules` at GitHub. Each row is 1 flight,
+which the publisher made from the ADS-B tracks of ADSB.lol. The detailed
+aircraft types are from adsbdb.com, and the routes by callsign are the
+standing data of Virtual Radar Server. The licence is the Open Database
+License 1.0. The file has 1,026,954,012 bytes, and its SHA-256 sum
+begins with `d7cf25ff`. It is not in this repository, and no row of it
+is. The tables are in it under the same licence.
+
+**The window.** The file has 16,018,874 rows from 29 June to 2 October
+2026. The tables are of 13 whole weeks, from Monday 29 June to Sunday 27
+September, with 15,175,255 rows. Each day of the week is in the window
+13 times.
+
+**Short days.** On 1 August the file has 1 row in 8 from 16:00 UTC, and
+the day has 0.65 of the rows of the middle Saturday. 9 August has 0.74
+of the middle Sunday. A day with less than 0.8 of the rows of the middle
+day of its day of the week is a short day. Its flights are in no table.
+The departures of a pair on the 12 other days of that day of the week
+count 13/12 times. The nearest days that are not short are 13 August
+with 0.83 and 4 July with 0.86.
+
+**The airports of a flight.** A row has the airports near each end of
+its track, and a route that the publisher looks up by the callsign. The
+route is standing data and no part of the track. Of the rows with 1
+airport on the ground at each end and a route of 1 leg, the route names
+another origin for 13.3 in 100. That is 67 in 100 for Southwest, whose
+callsigns fly several legs, and 0.7 to 2.1 in 100 for British Airways,
+KLM, Lufthansa and Ryanair. An end of a track above 10,000 ft with 1
+airport in its list is near another airport for more than half of the
+rows. The rule of the script:
+
+- An end is near when its level is the ground or under 3,000 ft.
+- A near end has its 1 airport. With 2 or more it has the one that the
+  route names, and then the one with the most near ends of the operator.
+- An end that is not near has the airport of the route, when the other
+  end is on that route.
+- A row with no near end has the airports of a route of 1 leg.
+
+Of the 9,528,720 rows with a callsign operator on the days that are not
+short, the track has both airports for 5,116,630, and the route differs
+for 637,908 of them. The track has 1 airport and the route the other for
+2,369,745. The route has both for 1,081,716. 960,629 rows have no pair,
+and 431,344 have 1 airport at both ends.
+
+**Flights in 2 parts.** The publisher says that a long time with no
+signal can make 2 rows of 1 flight, and that the linking has used the
+callsign since the second quarter of 2025. A row of the same aircraft,
+callsign and pair that begins less than 12 hours after the row before it
+is a part of the same flight: 35,261 rows, 0.4 in 100. That leaves
+8,101,486 flights, and 3 that begin within 10 minutes of the flight
+before of the same aircraft.
+
+**The carriers.** `data/adsb-operators.csv` has the carrier of the world
+that sells the flights of each callsign operator: 441 operators.
+54 are by hand, each with the page that says so, and the others
+are from 1 row of `airlines.dat`. easyJet is EZY, EJU and EZS. Ryanair is
+RYR, RUK and RYS. Wizz Air is WZZ, WMT and WUK. Lufthansa is DLH and
+LHX. Lufthansa CityLine, HOP, Malta Air and Lauda Europe have no rows
+under a callsign of their own. A carrier of the United States keeps the
+T-100 table for each part, and the tables do not have it. A freighter, a
+type that the world does not have and an airport that the airport file
+does not have are not counted: 35,198, 73,509 and 195,251 flights.
+4,477,790 flights of 324 carriers are left.
+
+**The rule of coverage.** The file has the flights that a receiver
+heard. A carrier is covered when 3 things hold:
+
+1. It has 5 flights a day or more.
+2. The track has both airports for half of its flights or more.
+3. In 95 of 100 pairs of flights that 1 aircraft flies one after the
+   other, the second leaves from the airport where the first landed.
+
+Each of the 3 figures is compared as a whole number, as the rule says
+it: 94.5 in 100 is 95 in 100, 49.5 is 50, and 4.5 flights a day are 5.
+
+`data/adsb-carriers.csv` has the figures of each carrier. 62
+carriers are covered, with 2,133,818 flights, 23,975 a day:
+Ryanair, easyJet, Wizz Air, Lufthansa, Air Canada, British Airways, Air France, Qantas, Scandinavian Airlines System, Vueling Airlines, All Nippon Airways, KLM Royal Dutch Airlines, Eurowings, Norwegian Air Shuttle, Jet2.com, Iberia, Emirates, WestJet, Air New Zealand, Virgin Australia, Transavia France, Austrian Airlines, Jetstar Airways, LOT Polish Airlines, ITA Airways, Cathay Pacific, TAP Portugal, Finnair, VOLOTEA Airways, Aer Lingus, Brussels Airlines, Air Europa, Transavia Holland, EVA Air, Porter Airlines, China Airlines, Skymark Airlines, WestJet Encore, Air Baltic, El Al Israel Airlines, Icelandair, Hong Kong Express Airways, Iberia Express, Luxair, Philippine Airlines, Air Dolomiti, Discover Airlines, Croatia Airlines, Air Transat, Skynet Asia Airways, Virgin Atlantic Airways, Israir, KLM Cityhopper, AIRDO, Arkia Israel Airlines, Star Flyer, Tarom, Air Seoul, Bulgaria Air, Spring Airlines Japan, Cayman Airways, Airlines PNG. Of their flights, the track has both airports for
+73.7 in 100, the route has 1 of the 2 for 25.3, and the route has
+both for 1.0.
+
+4 carriers are covered by the whole parts of 100. Qantas has 94.99 in
+100 of its pairs, Israir 94.88 and Arkia 94.65. Solaseed Air, under its
+2014 name Skynet Asia Airways, has both airports by the track for 49.56
+in 100 of its flights. Volotea has 50.41 in 100 by the track and is
+covered. SunExpress has 49.19 and is not.
+
+The largest carriers that are not covered, each with its flights a day
+in the file, the part in 100 with both airports by the track, and the
+part in 100 of the pairs that join: IndiGo Airlines (1,335, 22 and 91), China Eastern Airlines (1,254, 1 and 85), China Southern Airlines (1,223, 1 and 84), Turkish Airlines (1,155, 25 and 91), Air China (936, 0 and 87), Gol Transportes Aéreos (730, 17 and 82), TAM Brazilian Airlines (697, 22 and 90), Pegasus Airlines (605, 13 and 91), Azul (510, 15 and 87), Air India Limited (464, 18 and 92), Qatar Airways (444, 37 and 90), Volaris (441, 6 and 92), Shenzhen Airlines (421, 2 and 84), Hainan Airlines (391, 1 and 83). The flights for an
+aircraft and a day do not divide the carriers: Emirates has 1.75 and is
+whole, and China Southern has 1.84 and is not.
+
+**What the compiler takes for a covered carrier.**
+
+- A route of the 2014 file is not flown. A pair of the tables with no
+  airport in the United States is flown. A pair that touches the United
+  States is flown when the T-100 table has it, with the flights a day,
+  the types and the block time of that table.
+- The flights a day, the types and the days of a pair of the tables are
+  by the rules of a pair of the T-100 table, with 91 days.
+- The block time is the middle value of the minutes in the air and the
+  taxi times of the 2 airports.
+- The hours. `data/adsb-times.csv` has 1 minute of the UTC day for each
+  flight of the mean day of a pair: the minute at which a flight left
+  the runway. Rotation i of n has the minute at the place (i + 0.5) / n
+  of the list. The flight leaves its gate the taxi time out before it,
+  at the same minute of the local clock in the season of the schedule.
+  The flight back has the first minute of the other direction that is
+  not more than 30 minutes before the end of the turn of its aircraft.
+  A pair of the T-100 table takes its hours in the same way.
+- A night rule moves a flight to the nearest minute that it leaves
+  open.
+- The carrier has the name and the country of the table, and the mark
+  `source` with the value `adsb-2026q3` in the manifest.
+
+**The lines.** The tables have no line of an aircraft. A rotation that
+flies each day leaves at its minute, or up to 30 minutes after it when
+an aircraft of its base is free then. A rotation that does not fly each
+day has 1 hour in the tables where its flights left at 3 or 4 hours of
+the week. It takes a time in which an aircraft of its base is free, the
+nearest to its minute.
+
+**The world of 31 December 2026, before and after.** The world has
+438 carriers where it had 432, and 101,818 flights on the
+day of the full schedule where it had 105,073. The mean day has
+93,261 flights and had 99,740. 28,193 aircraft are in
+lines, and 28,353 were. Of the flights of the day, 27,675 touch
+the United States and are of the T-100 table, 25,225 are of the tables
+of the flown flights, and 48,918 are of the 2014 file. Before,
+77,398 were of the 2014 file. The compiler takes 28 to 44 seconds and
+370 MB of memory for the world, on a machine that other work shares.
+
+| Carrier | Flights a day in the tables | Flights of the mean day in the world | Aircraft in lines | Aircraft in the tables | Aircraft in lines before | Fleet on the carrier's page |
+| --- | --- | --- | --- | --- | --- | --- |
+| Ryanair | 3,718 | 3,278 | 1,114 | 647 | 1,518 | 651 |
+| easyJet | 1,771 | 1,546 | 489 | 366 | 647 | 356 |
+| Wizz Air | 1,110 | 973 | 324 | 226 | 251 | 118, and 127 at Wizz Air Malta |
+| Lufthansa | 1,090 | 1,061 | 360 | 364 | 312 | 274 |
+| Air France | 736 | 704 | 276 | 282 | 357 | no figure |
+| KLM | 634 | 621 | 213 | 202 | 142 | 126 |
+| British Airways | 840 | 815 | 322 | 299 | 222 | 254 |
+| Iberia | 490 | 460 | 165 | 150 | 114 | 92 |
+| Vueling Airlines | 685 | 659 | 169 | 131 | 163 | 136 |
+| SAS | 726 | 667 | 194 | 172 | 259 | 139 |
+| Emirates | 456 | 445 | 254 | 264 | 170 | 290, of which 24 are freighters |
+| Air Canada | 1,027 | 960 | 397 | 333 | 270 | 210 |
+| ANA | 673 | 668 | 231 | 210 | 214 | 259 |
+| Cathay Pacific | 335 | 334 | 166 | 169 | 140 | 180 with its freighters |
+| Air New Zealand | 412 | 407 | 126 | 113 | 62 | 115 |
+| Virgin Australia | 404 | 394 | 124 | 157 | 38 | 109 |
+| Jetstar Airways | 361 | 354 | 136 | 97 | 89 | 99 |
+| Norwegian Air Shuttle | 507 | 413 | 123 | 100 | 287 | 94 |
+| Jet2.com | 492 | 364 | 138 | 143 | 183 | 120 |
+| Eurowings | 550 | 481 | 160 | 121 | 219 | 90 |
+| TAP Portugal | 330 | 322 | 136 | 109 | 117 | 94 |
+| ITA Airways | 342 | 325 | 110 | 93 | 217 | 110 |
+| Qantas | 729 | 705 | 257 | 281 | 142 | 132, and 96 at QantasLink |
+
+The flights of the mean day in the world are fewer than those of the
+tables because a pair with less than 5/14 of a flight a day is not in
+the schedule. Each page is the carrier's page in Wikipedia, read on 31
+December 2026. The aircraft in the tables are those of each operator of
+the carrier: Air Nostrum with Iberia, Jazz and Air Canada Rouge with Air
+Canada, BA CityFlyer with British Airways, QantasLink with Qantas.
+
+The departures of a hub's carrier by hour of the local day, as the sum
+of the differences of the 24 hours between the tables and the world:
+
+| Hub and carrier | Departures a day in the tables | In the world | Sum of the differences by hour | In the world before | Sum of the differences before |
+| --- | --- | --- | --- | --- | --- |
+| Frankfurt, Lufthansa | 306 | 298 | 175 | 206 | 261 |
+| Dubai, Emirates | 208 | 210 | 44 | 126 | 219 |
+| London Heathrow, British Airways | 318 | 310 | 79 | 163 | 204 |
+| Amsterdam, KLM | 314 | 308 | 87 | 99 | 224 |
+| Hong Kong, Cathay Pacific | 165 | 164 | 38 | 108 | 193 |
+| Paris Charles de Gaulle, Air France | 346 | 334 | 62 | 208 | 220 |
+| Sydney, Qantas | 142 | 141 | 38 | 50 | 117 |
+
+Istanbul, Doha and Singapore are hubs of carriers that are not covered.
+
 ### The operating day of a carrier
 
 A world whose manifest has `clock` with the value `local` flies each

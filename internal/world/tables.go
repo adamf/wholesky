@@ -54,6 +54,9 @@ type carrierAgg struct {
 	name, country, icao string
 	routes              []rawRoute
 	touch               map[string]int
+	// flown says the routes of the carrier outside the United States are
+	// from the tables of the flights that were flown (flown.go).
+	flown bool
 }
 
 // carrierStatus is 1 row of the status table.

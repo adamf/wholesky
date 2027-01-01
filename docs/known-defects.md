@@ -2428,6 +2428,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   Thanksgiving: the Tuesday and the Wednesday before the holiday had
   22,842 and 22,905 flights, where another Tuesday of that month had
   19,500 to 19,900.
+- **62 carriers outside the United States flew the routes of 2014.**
+  The owner named it on 30 December 2026: the route map is a decade old.
+  The schedule by the local clock now reads the flights that were flown
+  from 29 June to 27 September 2026 for each carrier that 1 file of
+  ADS-B tracks covers ([noc.md](noc.md#the-flights-that-were-flown)).
+  Lufthansa had 839 flights a day and 206 departures from
+  Frankfurt, and has 1,153 and 298, where the tables have
+  306. Emirates had 12 departures from Dubai from 14:00 to
+  16:00 and none from 01:00 to 05:00, and has 31 and 42,
+  where the tables have 28 and 47. British Airways had
+  26 flights of the Boeing 767 and 40 of the 737-800, and
+  has none. 25,225 flights of the day are from the tables. The
+  schedule by the UTC clock is not changed.
 
 ## Open: the day and its clock
 
@@ -3137,17 +3150,25 @@ the fixed list, because the world still flies the schedule of before.
   routes and no winter routes: a pair of the T-100 table that is flown
   for 3 months is in the schedule each day when its year has 5/14 of a
   flight a day, and is not in it when its year has less.
-- **Outside the United States the routes are of 2014.** The T-100 table
-  has each flight that touches the United States. A pair between 2
-  other airports keeps the route of the 2014 file, less the carriers
-  that the status table takes out. A carrier that began after 2014
-  outside the United States is in the world only with its flights to
-  the United States: VivaAerobus has 50 flights a day.
-- **Outside the United States the flights a day are a rule.** A route
-  of the 2014 file has 1 to 4 rotations a day by the count of the
-  carrier's routes at its 2 airports. Lufthansa has 212 arrivals a day
-  at Frankfurt in the schedule, and 3,937 pairs to connect for 100
-  arrivals where American has 10,064 at Dallas/Fort Worth.
+- **Outside the United States the routes of 62 carriers are of
+  2026, and the routes of the others are of 2014.** The T-100 table has
+  each flight that touches the United States. For the 62 carriers
+  of the tables of the flown flights, a pair between 2 other airports is
+  a pair that the carrier flew in the summer of 2026
+  ([noc.md](noc.md#the-flights-that-were-flown)). For each other carrier
+  it keeps the route of the 2014 file, less the carriers that the status
+  table takes out. A carrier that began after 2014 outside the United
+  States and that the tables do not cover is in the world only with its
+  flights to the United States: VivaAerobus has 50 flights a day.
+- **For a carrier that the tables do not cover, the flights a day
+  outside the United States are a rule.** A route of the 2014 file has 1
+  to 4 rotations a day by the count of the carrier's routes at its 2
+  airports. Turkish Airlines has 269 departures a day at Istanbul in
+  the schedule, in the banks of the compiler. Lufthansa is 1 of the
+  62 carriers of the tables: it had 212 arrivals a day at
+  Frankfurt and has 321. It had 3,937 pairs to connect for 100
+  arrivals there, where American has 10,064 at Dallas/Fort Worth, and
+  those pairs are not counted again.
 - **The status table does not settle 104 carriers.** They are rows 301
   to 518 of the world's carriers by size, with 3.2 in 100 of the
   flights, and they stay in the world. 93 of the 290 flying rows rest
@@ -3158,9 +3179,14 @@ the fixed list, because the world still flies the schedule of before.
   when the table does not say that the older holder ceased: E9 has the
   2014 routes of Compagnie Africaine d'Aviation and the flights to the
   United States of Evelop Airlines, under the name of the second.
-- **The table of the operators has 2 rows.** `data/operators.csv` has
-  Jazz and Air Canada rouge. An operator of another country that flies
-  for 1 carrier and that the table does not have sells its own flights.
+- **The table of the operators of the T-100 table has 2 rows.**
+  `data/operators.csv` has Jazz and Air Canada rouge. On a pair of the
+  T-100 table, an operator of another country that flies for 1 carrier
+  and that the table does not have sells its own flights. The 62
+  carriers of the tables of the flown flights have a table of their own
+  for their other pairs, `data/adsb-operators.csv`, with 441
+  callsign operators. A flight of those tables has the carrier that
+  sells it and no operator.
 - **A hub's departures are in waves that the record does not have.**
   Chicago O'Hare has 169 departures from 0800 to 0900 in the schedule
   and 97 in the on-time record of 26 November 2025. The sum of the
@@ -3228,20 +3254,22 @@ the fixed list, because the world still flies the schedule of before.
   day, and the most that each airport must have on the ground beside
   them. For the simulator to fly it, a line needs the line that its
   aircraft flies on the next day.
-- **The carriers outside the United States have the flights of the 2014
-  file, and its count of aircraft.** The lines of the carriers of the
+- **The carriers outside the United States that the tables do not cover
+  have the flights of the 2014 file, and its count of aircraft.** The lines of the carriers of the
   record are near the fleets of their pages in Wikipedia: United has
   1,543 aircraft in lines and 1,629 on its pages, American 1,736 and
   1,607, Delta 1,389 and 1,344, Southwest 772 and 819, and Frontier 153
-  and 174. Outside the record the compiler gives a route of the 2014
-  file its flights a day by the count of the carrier's routes at its 2
-  airports. Ryanair has 7,880 flights a day and 1,518 aircraft, and its
-  page has 651. easyJet has 647 and 356, Norwegian 287 and 96, and
-  Condor 293 and 55. Emirates has 170 and 272, Qatar Airways 145 and 256,
-  and Turkish Airlines 277 and 388. The types are those of 2014: British
-  Airways flies the Boeing 747-400 and the 767 in the world. Each page
-  was read on 31 December 2026. It is the fault that the owner reported
-  as a route map of 2014, and it is open.
+  and 174.
+  Outside the record and the tables of the flown flights, the compiler
+  gives a route of the 2014 file its flights a day by the count of the
+  carrier's routes at its 2 airports. Condor has 293 aircraft in
+  lines and 55 on its page, Qatar Airways 145 and 256, and Turkish
+  Airlines 277 and 388. The types of those carriers are those of
+  2014. Each page was read on 31 December 2026. It is the fault that the
+  owner reported as a route map of 2014. It is fixed for the 62
+  carriers of the tables, where Ryanair had 7,880 flights a day and
+  1,518 aircraft. It is open for the 331 carriers with a
+  flight of the 2014 file.
 - **The business cabin of a short-haul aircraft of Europe is as its page
   has it.** Lufthansa's page has "var." for the cabins of its Airbus
   A320, and the aircraft has 1 cabin of 168 seats in the world: a
@@ -3256,6 +3284,51 @@ the fixed list, because the world still flies the schedule of before.
   0.447.** The rotations of Frontier that fly each day are 0.61 of its
   mean day. The compiler takes no day from a rotation of a pair with 1
   flight a day or more in the record of 12 months.
+- **48,918 flights of the day are of the 2014 file.** They are
+  48.0 in 100 of the 101,818 flights, and were 73.7 in
+  100. 331 carriers have 1 or more. The file of flown flights
+  does not cover their carriers: few receivers of its source are in
+  China, India, Turkey, Brazil, Mexico, Russia and most of Africa
+  ([noc.md](noc.md#the-flights-that-were-flown)). The 10 largest are
+  China Southern with 3,542 flights, China Eastern with 2,872, Air China with 1,840, Hainan with 1,405, Shenzhen with 1,145, Xiamen with 1,078, Azul with 967, Sichuan with 944, Tianjin, under GS, with 864 and Gol with 850. Turkish Airlines, Qatar Airways and Singapore Airlines are
+  among the others, and their hubs have the banks of the compiler.
+- **The rule of coverage has carriers at its edge.** The rule is in
+  whole parts of 100. Qantas has 94.99 in 100 of its pairs of flights
+  that join, Israir 94.88 and Arkia 94.65, and they are covered.
+  Solaseed Air has both airports by the track for 49.56 in 100 of its
+  flights and is covered. SunExpress has 49.19 and is not.
+- **The fleet of a low-cost carrier of the tables is too large.** Ryanair
+  has 1,114 aircraft in lines, the tables have 647, and it had
+  1,518. easyJet has 489, 366 and had 647. Wizz Air has
+  324, 226 and had 251. A line of an aircraft is the same on
+  each day, and a rotation that flies 3 or 4 days of 7 holds its place
+  in a line on each day. 60 in 100 of Ryanair's flights are in
+  such rotations: the day of the full schedule has 4,425 flights
+  and the mean day 3,278. The fleets of the network carriers are
+  near: Lufthansa 360 and 364, Air France 276 and 282,
+  Emirates 254 and 264, Cathay Pacific 166 and 169.
+- **The night room closes the evening bank of Frankfurt.** The tables
+  have 55 departures a day of Lufthansa from 21:00 to 23:00 by the
+  clock of Frankfurt. The schedule has none, and 75 from 20:00 to
+  21:00: the night rule has a room of 60 minutes and the 2 clocks of the
+  year.
+- **The hours of the tables are the hours that were flown.** A flight
+  that left late in the summer of 2026 is late in the tables. A flight
+  out leaves up to 30 minutes after its minute of the tables, and a
+  flight back up to 60. A rotation that does not fly each day has the
+  hour at which an aircraft of its base is free.
+- **The tables have 1 season.** A pair that was flown in the summer of
+  2026 is in the schedule on each date of the year.
+- **A flight of the tables has no operator.** The aircraft of Air
+  Nostrum fly as aircraft of Iberia, and those of Jazz and Air Canada
+  Rouge as aircraft of Air Canada on the pairs of the tables. The
+  carrier keeps the ICAO designator of the 2014 file.
+- **The days of a rotation of the tables are a count.** The file has the
+  date of each flight. The compiler gives a rotation its count of days,
+  and the days of the week are by the shares of the carriers of the
+  United States.
+- **The test of the script of the tables needs `duckdb`.** It is skipped
+  on a machine without the command, and CI has none.
 
 ## Open: cancellations and recovery
 

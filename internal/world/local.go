@@ -819,10 +819,16 @@ func planLocal(carriers []Carrier, flights []Flight, rots []rotation, off map[st
 		for apt, n := range HubsOf(own, *c) {
 			hubs[apt] = newHub(n, off[apt])
 		}
-		var rest []int
+		var rest, tabled []int
 		byHub := map[string][]int{}
 		for _, n := range byCarrier[c.Designator] {
 			r := &rots[n]
+			if r.fixed {
+				// The rotation has its minutes from the tables of the
+				// flights that were flown (flown.go).
+				tabled = append(tabled, n)
+				continue
+			}
 			from, to := flights[r.out].From, flights[r.out].To
 			switch {
 			case hubs[from] != nil:
@@ -849,6 +855,7 @@ func planLocal(carriers []Carrier, flights []Flight, rots []rotation, off map[st
 		}
 		sort.Ints(rest)
 		p.lines(rest, rots)
+		p.flownLines(tabled, rots, equipment.ModelOf(c.Designator))
 		c.DayStart = p.dayStart(*c, idx)
 		// The operating day of each flight back, counted from the day of
 		// its flight out: the flight back is the first one after the

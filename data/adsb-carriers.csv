@@ -1,0 +1,325 @@
+carrier,name,country,flights,tracked,route_only,aircraft,pairs,joined,covered
+FR,Ryanair,Ireland,330906,228938,7251,647,330257,323588,1
+U2,easyJet,United Kingdom,157640,114918,1188,366,157273,153372,1
+6E,IndiGo Airlines,India,118775,25560,25386,372,118403,108016,0
+MU,China Eastern Airlines,China,111646,715,72220,682,110796,94402,0
+CZ,China Southern Airlines,China,108868,597,82035,681,108182,90526,0
+TK,Turkish Airlines,Turkey,102796,25653,24369,394,102385,93123,0
+W6,Wizz Air,Hungary,98766,66535,1602,226,98540,95714,1
+LH,Lufthansa,Germany,96993,85960,203,364,95382,93081,1
+AC,Air Canada,Canada,91413,75295,226,333,91080,88625,1
+CA,Air China,China,83339,156,65284,513,82824,72160,0
+BA,British Airways,United Kingdom,74765,61481,210,299,74457,72822,1
+AF,Air France,France,65539,49692,272,282,65237,62408,1
+G3,Gol Transportes Aéreos,Brazil,64988,11298,12314,174,64814,53031,0
+QF,Qantas,Australia,64878,45197,1033,281,64513,61282,1
+SK,Scandinavian Airlines System,Sweden,64630,53593,151,172,64399,63212,1
+JJ,TAM Brazilian Airlines,Brazil,62073,13352,7972,189,61545,55490,0
+VY,Vueling Airlines,Spain,60950,40406,2068,131,60819,59702,1
+NH,All Nippon Airways,Japan,59869,34414,841,210,59574,57287,1
+KL,KLM Royal Dutch Airlines,Netherlands,56425,49971,133,202,54478,53108,1
+PC,Pegasus Airlines,Turkey,53881,7227,18222,134,53747,48958,0
+EW,Eurowings,Germany,48971,37924,113,121,48839,47658,1
+AD,Azul,Brazil,45389,6610,9603,142,45247,39440,0
+DY,Norwegian Air Shuttle,Norway,45089,36459,192,100,44985,44210,1
+LS,Jet2.com,United Kingdom,43785,24935,247,143,43638,42330,1
+IB,Iberia,Spain,43636,35279,389,150,43369,41251,1
+AI,Air India Limited,India,41337,7449,10228,172,41165,38010,0
+EK,Emirates,United Arab Emirates,40610,24911,920,264,40336,38487,1
+QR,Qatar Airways,Qatar,39496,14542,5494,220,39136,35346,0
+Y4,Volaris,Mexico,39272,2512,10013,132,39140,35952,0
+WS,WestJet,Canada,38329,30500,138,160,38168,37456,1
+ZH,Shenzhen Airlines,China,37495,599,28445,198,37296,31474,0
+NZ,Air New Zealand,New Zealand,36665,32646,46,113,36552,35913,1
+VA,Virgin Australia,Australia,35965,27879,39,157,35598,34157,1
+HU,Hainan Airlines,China,34760,256,25257,225,34534,28795,0
+AK,AirAsia,Malaysia,34411,5583,11253,98,34313,32007,0
+TO,Transavia France,France,33902,19532,190,101,33780,32937,1
+OS,Austrian Airlines,Austria,33093,26103,41,117,32900,32155,1
+A3,Aegean Airlines,Greece,32174,16637,1104,77,30961,27742,0
+JQ,Jetstar Airways,Australia,32106,24910,102,97,32009,31390,1
+LO,LOT Polish Airlines,Poland,31564,26409,71,95,31469,30564,1
+XQ,SunExpress,Turkey,30583,15044,1825,86,30497,28459,0
+AM,AeroMéxico,Mexico,30542,8313,6315,132,30410,29104,0
+VF,AJet,Turkey,30529,1195,16299,100,30413,26092,0
+AZ,ITA Airways,Italy,30440,23562,156,93,30347,29642,1
+KE,Korean Air,Republic of Korea,30207,12662,2494,140,30067,28721,0
+AV,Avianca - Aerovias Nacionales de Colombia,AVIANCA,30036,29,20934,147,29531,21335,0
+CX,Cathay Pacific,Hong Kong SAR of China,29842,17927,79,169,29673,28919,1
+TP,TAP Portugal,Portugal,29385,23864,55,109,29276,28611,1
+AY,Finnair,Finland,28703,22401,75,93,28510,27896,1
+SQ,Singapore Airlines,Singapore,28139,12198,3448,149,27990,27189,0
+MF,Xiamen Airlines,China,27030,9,18973,173,26857,21557,0
+VB,VivaAerobus,Mexico,26305,3914,6280,86,26219,24728,0
+IX,Air India Express,India,26286,6470,5037,104,26182,22720,0
+EY,Etihad Airways,United Arab Emirates,26114,14842,624,128,25907,24261,0
+V7,VOLOTEA Airways,Spain,25078,12642,1528,57,25017,24078,1
+SV,Saudi Arabian Airlines,Saudi Arabia,24212,69,12007,167,24045,18665,0
+9S,Spring Airlines,China,23377,224,16633,137,23235,18126,0
+5J,Cebu Pacific,Philippines,22779,6472,540,71,22708,21925,0
+MH,Malaysia Airlines,Malaysia,22692,5592,6345,90,22602,22168,0
+FZ,Fly Dubai,United Arab Emirates,22670,6531,1227,97,22573,21156,0
+CM,Copa Airlines,Panama,22072,32,11013,121,21951,20114,0
+BY,Thomsonfly,United Kingdom,21840,11879,97,100,21717,19636,0
+FD,Thai AirAsia,Thailand,21492,3251,327,53,21439,21111,0
+EI,Aer Lingus,Ireland,20417,18593,17,63,20354,20062,1
+WF,Widerøe,Norway,20091,10332,1471,50,20041,16537,0
+TG,Thai Airways International,Thailand,18993,8578,39,83,18910,18586,0
+SN,Brussels Airlines,Belgium,18820,15425,10,70,18738,18109,1
+UX,Air Europa,Spain,18281,13355,162,64,18211,17923,1
+DE,Condor Flugdienst,Germany,18235,13291,45,77,18152,16343,0
+3U,Sichuan Airlines,China,18039,54,14765,191,17848,14972,0
+AT,Royal Air Maroc,Morocco,18034,1014,4951,70,17964,16562,0
+HV,Transavia Holland,Netherlands,17750,10752,41,69,17678,17203,1
+AR,Aerolineas Argentinas,Argentina,17628,1851,2458,77,17551,12637,0
+7C,Jeju Air,Republic of Korea,17418,5765,2212,50,17367,17013,0
+OZ,Asiana Airlines,Republic of Korea,16799,7399,746,65,16734,16361,0
+G9,Air Arabia,United Arab Emirates,16754,5404,1328,53,16699,15954,0
+VN,Vietnam Airlines,Vietnam,16407,1556,3555,87,16320,14427,0
+SC,Shandong Airlines,China,16304,5,9945,139,16165,12243,0
+SU,Aeroflot Russian Airlines,Russia,15888,364,6590,169,15719,9310,0
+XY,Nas Air,Saudi Arabia,15737,178,9817,68,15669,12533,0
+HO,Juneyao Airlines,China,15663,4,12358,90,15572,12360,0
+MS,Egyptair,Egypt,15438,2946,4182,70,15368,13795,0
+LJ,Jin Air,South Korea,15096,4365,3828,33,15063,14456,0
+TW,Tway Airlines,South Korea,14940,4112,1934,47,14892,14433,0
+BR,EVA Air,Taiwan,14703,10055,166,81,14511,14106,1
+AH,Air Algerie,Algeria,14575,3556,1809,63,14510,13047,0
+PD,Porter Airlines,Canada,14415,12239,20,53,14362,14103,1
+FM,Shanghai Airlines,China,14053,16,9656,114,13785,11571,0
+GA,Garuda Indonesia,Indonesia,13978,3593,423,65,13913,13137,0
+QG,Citilink,Indonesia,13947,2585,647,45,13902,13035,0
+JU,Air Serbia,Serbia,13930,299,3004,50,13867,13241,0
+CI,China Airlines,Taiwan,13813,8581,302,68,13591,13302,1
+BC,Skymark Airlines,Japan,13238,9197,170,48,13190,12877,1
+ET,Ethiopian Airlines,Ethiopia,13230,1866,3529,100,13130,11367,0
+WR,WestJet Encore,Canada,13207,7175,110,34,13173,12733,1
+BT,Air Baltic,Latvia,12814,10190,69,55,12636,12226,1
+ID,Batik Air,Indonesia,12567,2679,1101,56,12511,11590,0
+LA,LAN Airlines,Chile,12504,630,7127,122,10689,8220,0
+LY,El Al Israel Airlines,Israel,11959,9710,140,59,11900,11463,1
+FI,Icelandair,Iceland,11675,9090,76,45,11630,11397,1
+UO,Hong Kong Express Airways,Hong Kong SAR of China,11015,6735,23,38,10977,10620,1
+4C,Aires, S.A.,11013,4,10023,43,10962,5819,0
+RJ,Royal Jordanian,Jordan,10933,1221,4250,33,10900,10520,0
+OD,Malindo Air,Malaysia,10910,2488,2926,39,10871,10281,0
+KN,China United Airlines,China,10834,0,10519,60,10773,8831,0
+QS,Travel Service,Czech Republic,10711,6181,25,55,10618,9540,0
+JD,Beijing Capital Airlines,China,9855,4,7627,83,9772,7992,0
+BX,Air Busan,Republic of Korea,9710,1597,3226,21,9689,9498,0
+ZL,Regional Express,Australia,9544,2750,84,32,9512,8504,0
+ZE,Eastar Jet,Republic of Korea,9279,2519,653,20,9259,9064,0
+4Z,Airlink,South Africa,9253,4,5913,48,9205,8708,0
+I2,Iberia Express,Spain,9234,5347,22,26,9205,8903,1
+LG,Luxair,Luxembourg,9163,7535,19,26,9137,8951,1
+QP,Akasa Air,India,8946,2569,825,36,8910,8145,0
+PG,Bangkok Airways,Thailand,8576,777,268,22,8554,8037,0
+5D,Aerolitoral,Mexico,8559,681,3031,34,8525,8014,0
+2P,Air Philippines,Philippines,8529,1739,242,29,8500,7910,0
+PR,Philippine Airlines,Philippines,8266,5820,15,47,8219,7994,1
+EN,Air Dolomiti,Italy,8232,6274,4,29,6957,6860,1
+SM,Air Cairo,Egypt,7785,376,2141,41,7740,6198,0
+4Y,Discover Airlines,Germany,7690,4160,20,62,7595,7360,1
+WY,Oman Air,Oman,7669,3616,189,33,7636,6985,0
+OU,Croatia Airlines,Croatia,7116,4308,141,16,7100,6865,1
+XK,Corse-Mediterranee,France,7098,3017,18,20,7077,6896,0
+UG,Tuninter,Tunisia,6858,2765,18,31,6812,6503,0
+WK,Edelweiss Air,Switzerland,6845,3087,18,67,6778,6596,0
+U4,Buddha Air,Nepal,6834,2,5671,12,6822,6490,0
+TS,Air Transat,Canada,6809,5235,32,39,6770,6587,1
+6J,Skynet Asia Airways,Japan,6596,3269,212,14,6582,6407,1
+NT,Binter Canarias,Spain,6577,1152,1680,42,6535,5894,0
+JF,Jetairfly,Belgium,6573,2883,16,40,6369,6106,0
+BJ,Nouvel Air Tunisie,Tunisia,6555,1896,329,22,6533,6112,0
+HX,Hong Kong Airlines,Hong Kong SAR of China,6437,3569,63,25,6411,5997,0
+VS,Virgin Atlantic Airways,United Kingdom,6365,4956,68,43,6322,6199,1
+KC,Air Astana,Kazakhstan,6232,114,3591,47,6185,4474,0
+JT,Lion Mentari Airlines,Indonesia,5832,699,723,59,5773,5038,0
+6H,Israir,Israel,5811,4009,25,29,5758,5463,1
+ME,Middle East Airlines,Lebanon,5765,2240,849,22,5743,5575,0
+B7,Uni Air,Taiwan,5631,23,590,58,5498,5154,0
+WA,KLM Cityhopper,Netherlands,5602,5008,2,61,3839,3777,1
+HD,AIRDO,Japan,5582,3754,9,12,5570,5485,1
+QZ,Indonesia AirAsia,Indonesia,5531,1132,1079,17,5514,5297,0
+IZ,Arkia Israel Airlines,Israel,5413,3138,140,39,5362,5075,1
+BW,Caribbean Airlines,Trinidad and Tobago,5399,1100,4,19,5380,4960,0
+7G,Star Flyer,Japan,5359,4703,2,11,5347,5265,1
+TU,Tunisair,Tunisia,5287,1322,351,20,5267,5034,0
+RO,Tarom,Romania,5283,3760,39,12,5271,5044,1
+PN,West Air China,China,5277,2,4793,43,5233,3557,0
+DD,Nok Air,Thailand,5273,670,13,10,5263,5145,0
+JH,Fuji Dream Airlines,Japan,5236,2133,1119,15,5221,4504,0
+OA,Olympic Airlines,Greece,5219,217,145,45,4068,3522,0
+SA,South African Airways,South Africa,5155,49,3208,19,5136,4882,0
+NX,Air Macau,Macao,5131,1477,653,21,5110,4807,0
+S7,S7 Airlines,Russia,5093,67,3848,54,5039,3536,0
+FY,Firefly,Malaysia,5067,640,768,14,5053,4530,0
+AE,Mandarin Airlines,Taiwan,4996,6,410,45,4822,4494,0
+KQ,Kenya Airways,Kenya,4839,1108,558,20,4819,4488,0
+NU,Japan Transocean Air,Japan,4805,1679,563,14,4791,4208,0
+3O,Air Arabia Maroc,Morocco,4801,775,460,22,4778,4568,0
+UL,SriLankan Airlines,Sri Lanka,4778,9,1820,21,4757,4509,0
+FV,Rossiya-Russian Airlines,Russia,4662,26,3424,113,4549,2756,0
+XC,Corendon Airlines,Turkey,4296,3191,103,44,4251,3696,0
+J2,Azerbaijan Airlines,Azerbaijan,3772,1,1445,30,3742,3526,0
+DX,DAT Danish Air Transport,Denmark,3726,1450,868,15,3711,3556,0
+AQ,9 Air,China,3535,1,2849,27,3508,2320,0
+GR,Aurigny Air Services,United Kingdom,3530,3491,0,12,3518,3275,0
+DV,Scat Air,Kazakhstan,3511,9,2306,28,3483,2314,0
+SP,SATA Air Acores,Portugal,3499,15,1319,10,3429,2832,0
+H2,Sky Airline,Chile,3484,34,2347,30,3367,2395,0
+OQ,Chongqing Airlines,China,3411,0,2945,31,3380,2246,0
+M8,TransNusa Air,Indonesia,3242,1186,255,12,3230,3146,0
+DG,South East Asian Airlines,Philippines,3203,4,859,17,3186,2771,0
+HY,Uzbekistan Airways,Uzbekistan,3128,1,1294,35,3093,2695,0
+RF,Aero K,Republic of Korea,3091,913,512,10,3081,3020,0
+S4,SATA International,Portugal,3064,1493,27,17,2984,2892,0
+OR,Arkefly,Netherlands,3058,1038,9,40,2857,2479,0
+RS,Air Seoul,Republic of Korea,3000,1570,4,9,2991,2887,1
+9R,SATENA,Colombia,2931,0,1564,24,2907,2099,0
+DM,Arajet,Dominican Republic,2907,11,851,16,2891,2623,0
+G5,China Express Airlines,China,2903,0,2246,63,2840,2150,0
+IA,Iraqi Airways,Iraq,2774,4,1587,23,2751,2216,0
+FW,Ibex Airlines,Japan,2724,1022,263,5,2718,2641,0
+QQ,Alliance Airlines,Australia,2677,355,91,48,2477,2153,0
+P5,Wingo,Colombia,2670,0,2657,10,2660,1182,0
+A2,Animawings,Romania,2595,1923,59,18,2575,2361,0
+DZ,Donghai Airlines,China,2552,16,1620,23,2529,1917,0
+LU,LAN Express,Chile,2441,0,2222,57,1031,674,0
+SG,Spicejet,India,2436,827,526,16,2420,2001,0
+FB,Bulgaria Air,Bulgaria,2427,1657,29,12,2412,2328,1
+TX,Air Caraibes,France,2400,1093,29,30,2368,1803,0
+PK,Pakistan International Airlines,Pakistan,2334,3,970,18,2316,1792,0
+IJ,Spring Airlines Japan,Japan,2275,1737,3,9,2266,2234,1
+NP,Nile Air,Egypt,2143,154,908,14,2123,1786,0
+5T,Canadian North,Canada,2069,1116,4,23,2046,1731,0
+D7,AirAsia X,Malaysia,2069,623,462,15,2054,1955,0
+U6,Ural Airlines,Russia,2050,1,1237,43,2007,1403,0
+LR,LACSA,Costa Rica,2042,5,862,52,1858,1102,0
+UT,UTair Aviation,Russia,1969,18,220,37,1932,1575,0
+B2,Belavia Belarusian Airlines,Belarus,1948,79,917,14,1934,1373,0
+BI,Royal Brunei Airlines,Brunei,1916,13,499,12,1904,1816,0
+9I,Alliance Air,India,1846,415,309,9,1837,1585,0
+CY,Cyprus Airways,Cyprus,1713,1257,45,6,1706,1552,0
+FJ,Air Pacific,Fiji,1704,384,60,14,1690,1539,0
+PA,Airblue,Pakistan,1559,1,646,12,1547,1234,0
+SE,XL Airways France,France,1502,151,356,8,1460,1342,0
+E5,Air Arabia Egypt,Egypt,1420,151,506,5,1415,1206,0
+RC,Atlantic Airways,Faroe Islands,1411,625,9,7,1404,1354,0
+UP,Bahamasair,Bahamas,1354,12,81,8,1346,1154,0
+4N,Air North Charter - Canada,Canada,1320,315,1,6,1314,1225,0
+2K,Aerolineas Galapagos (Aerogal),Ecuador,1276,3,496,34,1034,673,0
+CF,City Airline,Sweden,1106,513,3,8,1098,1021,0
+5N,Aeroflot-Nord,Russia,1074,27,716,10,1064,796,0
+UZ,El-Buraq Air Transport,Libya,1068,195,464,6,1062,1001,0
+SS,Corsairfly,France,1024,344,8,11,1011,945,0
+W5,Mahan Air,Iran,923,0,778,14,909,720,0
+MK,Air Mauritius,Mauritius,880,1,241,7,873,838,0
+6B,TUIfly Nordic,Sweden,878,404,8,10,867,754,0
+A9,Georgian Airways,Georgia,871,278,59,8,863,775,0
+T7,Twin Jet,France,867,730,0,12,855,801,0
+WB,Rwandair Express,Rwanda,867,63,435,8,859,740,0
+SJ,Sriwijaya Air,Indonesia,856,18,2,5,851,845,0
+KX,Cayman Airways,Cayman Islands,855,601,0,4,851,823,1
+4H,United Airways,Bangladesh,850,9,152,4,846,768,0
+TC,Air Tanzania,Tanzania,850,2,490,14,836,634,0
+SH,Sharp Airlines,Australia,841,0,827,3,838,787,0
+HF,Hapagfly,Germany,819,81,175,7,812,732,0
+MB,MNG Airlines,Turkey,818,474,54,8,810,567,0
+TL,Airnorth,Australia,811,82,50,12,767,500,0
+QV,Lao Airlines,Lao Peoples Democratic Republic,773,0,197,6,767,715,0
+T5,Turkmenistan Airlines,Turkmenistan,761,0,328,12,749,584,0
+HC,Himalayan Airlines,Nepal,732,69,165,20,680,654,0
+CV,Air Chathams,New Zealand,724,644,2,5,719,665,0
+XL,Aerolane,Ecuador,702,6,303,34,650,396,0
+CG,Airlines PNG,Papua New Guinea,696,520,1,3,693,672,1
+IW,Wings Air,Indonesia,625,15,2,21,604,567,0
+KB,Druk Air,Bhutan,623,0,323,5,618,456,0
+RQ,Kam Air,Afghanistan,622,0,330,9,613,396,0
+UU,Air Austral,France,615,48,64,8,607,556,0
+WZ,Red Wings,Russia,613,4,167,23,590,258,0
+BD,bmi,United Kingdom,602,100,23,4,598,589,0
+PX,Air Niugini,Papua New Guinea,589,0,27,8,581,553,0
+RB,Syrian Arab Airlines,Syrian Arab Republic,566,52,156,5,561,505,0
+GF,Gulf Air Bahrain,Bahrain,546,331,0,3,543,507,0
+TN,Air Tahiti Nui,France,518,169,0,4,512,498,0
+BG,Biman Bangladesh Airlines,Bangladesh,516,58,0,14,502,290,0
+IY,Yemenia,Yemen,472,0,288,4,468,360,0
+BL,Jetstar Pacific,Vietnam,441,0,111,3,438,417,0
+UB,Myanma Airways,Myanmar,416,3,30,7,409,403,0
+SB,Air Caledonie International,France,411,151,40,6,405,363,0
+GL,Air Greenland,Denmark,403,241,2,24,367,309,0
+UJ,AlMasria Universal Airlines,Egypt,395,0,373,8,385,302,0
+TF,Malmö Aviation,Sweden,394,394,0,8,386,336,0
+PZ,TAM Mercosur,Paraguay,385,6,105,11,282,282,0
+DT,TAAG Angola Airlines,Angola,383,4,117,15,368,38,0
+BP,Air Botswana,Botswana,379,0,311,3,376,371,0
+6R,Alrosa Mirny Air Enterprise,Russia,371,17,188,4,367,300,0
+L6,Mauritania Airlines International,Mauritania,348,0,149,4,344,315,0
+LN,Libyan Arab Airlines,Libya,344,68,126,2,342,283,0
+HM,Air Seychelles,Seychelles,335,103,48,3,253,217,0
+2L,Helvetic Airways,Switzerland,326,158,12,16,307,287,0
+TB,TrasBrasil,Brazil,319,0,159,2,317,177,0
+FG,Ariana Afghan Airlines,Afghanistan,304,0,124,5,299,241,0
+U3,Avies,Estonia,297,278,0,9,286,270,0
+5C,CAL Cargo Air Lines,Israel,296,250,0,7,289,232,0
+VR,TACV,Portugal,292,71,20,3,289,219,0
+IR,Iran Air,Iran,273,0,142,5,268,253,0
+QT,TAMPA,Colombia,246,8,15,4,242,111,0
+PJ,Air Saint Pierre,France,221,0,54,2,219,217,0
+OM,MIAT Mongolian Airlines,Mongolia,216,0,2,7,209,201,0
+LP,LAN Peru,Peru,209,8,121,50,51,15,0
+JZ,Skyways Express,Sweden,208,44,0,44,79,41,0
+IE,Solomon Airlines,Solomon Islands,175,1,1,6,154,139,0
+NQ,Air Japan,Japan,172,114,0,21,97,97,0
+8J,Jet4You,Morocco,166,166,0,3,163,129,0
+TE,FlyLal,Lithuania,164,149,2,2,162,156,0
+KU,Kuwait Airways,Kuwait,156,154,0,12,144,0,0
+RV,Caspian Airlines,Iran,156,0,67,2,154,113,0
+PY,Surinam Airways,Suriname,153,6,0,11,142,137,0
+8U,Afriqiyah Airways,Libya,139,64,22,1,138,115,0
+LM,Linhas A,Mozambique,120,0,120,4,116,112,0
+CC,Macair Airlines,Australia,119,98,1,5,114,44,0
+DC,Golden Air,Sweden,111,0,80,4,107,87,0
+M7,MasAir,Mexico,108,6,17,2,106,36,0
+DI,dba,Germany,104,104,0,3,101,82,0
+GM,German International Air Lines,Germany,98,98,0,8,81,72,0
+2J,Air Burkina,Burkina Faso,94,0,0,2,92,70,0
+J8,Berjaya Air,Malaysia,75,1,9,1,74,64,0
+VJ,Royal Air Cambodge,Cambodia,63,0,15,1,62,0,0
+ON,Nauru Air Corporation,Nauru,57,23,0,4,53,41,0
+V3,Carpatair,Romania,54,54,0,3,44,38,0
+FF,Fly France,France,52,52,0,3,49,30,0
+EA,European Air Express,Germany,48,43,0,4,44,24,0
+SD,Sudan Airways,Sudan,44,0,29,1,43,14,0
+D3,Daallo Airlines,Djibouti,43,0,0,4,39,26,0
+OI,Orchid Airlines,Australia,38,0,38,3,24,10,0
+WX,CityJet,Ireland,35,35,0,15,3,3,0
+6A,Consorcio Aviaxsa,Mexico,30,30,0,3,27,16,0
+C3,Contact Air,Germany,27,0,3,2,25,17,0
+8F,STP Airways,Sao Tome and Principe,25,0,0,4,19,18,0
+A4,Southern Winds Airlines,Argentina,23,23,0,1,22,18,0
+D1,Domenican Airlines,Dominican Republic,23,23,0,5,0,0,0
+9T,Transwest Air,Canada,22,0,7,6,16,4,0
+PW,Precision Air,Tanzania,21,0,15,1,20,4,0
+BN,Horizon Airlines,Australia,20,20,0,4,16,10,0
+R3,Aircompany Yakutia,Russia,17,0,12,3,14,6,0
+YL,Yamal Airlines,Russia,13,0,2,5,8,1,0
+4G,Gazpromavia,Russia,9,0,8,4,5,2,0
+9W,Jet Airways,India,5,5,0,4,1,1,0
+7F,First Air,Canada,4,4,0,2,2,1,0
+IP,Island Spirit,Iceland,4,4,0,1,3,3,0
+V0,Conviasa,Venezuela,4,0,4,1,3,3,0
+EP,Iran Aseman Airlines,Iran,2,0,2,1,1,0,0
+PM,Tropic Air,Belize,2,0,0,2,0,0,0
+RR,REXAIR VIRTUEL,France,2,2,0,2,0,0,0
+Y8,Marusya Airways,Russia,2,2,0,1,1,1,0
+B4,Flyglobespan,United Kingdom,1,1,0,1,0,0,0
+EG,Japan Asia Airways,Japan,1,1,0,1,0,0,0
+FK,Africa West,Togo,1,1,0,1,0,0,0
+GO,Kuzu Airlines Cargo,Turkey,1,1,0,1,0,0,0
+HZ,Sat Airlines,Kazakhstan,1,1,0,1,0,0,0
+J9,Jazeera Airways,Kuwait,1,1,0,1,0,0,0
+MZ,Merpati Nusantara Airlines,Indonesia,1,1,0,1,0,0,0
+RL,Royal Falcon,Jordan,1,1,0,1,0,0,0
+TA,Grupo TACA,Costa Rica,1,1,0,1,0,0,0

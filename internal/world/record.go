@@ -94,6 +94,18 @@ type segment struct {
 	// of the 12 months. types is the departures by type.
 	departures, ramp float64
 	types            map[string]float64
+	// days is the days that the departures are of: 0 for the 12 months of
+	// the record, and the days of the tables of the flights that were
+	// flown for a pair of those tables (flown.go).
+	days float64
+}
+
+// perDay is the departures of a day of the segment.
+func (sg *segment) perDay() float64 {
+	if sg.days > 0 {
+		return sg.departures / sg.days
+	}
+	return sg.departures / recordDays
 }
 
 // record is the T-100 record as the compiler reads it.
@@ -388,9 +400,9 @@ func applyRecord(agg map[string]*carrierAgg, rec *record, airports map[string]*A
 // the quiet days. back is the record of the other direction, or nil.
 func rotationsOf(sg, back *segment) (daily int, quiet bool) {
 	if back == nil {
-		return int(math.Round(sg.departures / recordDays)), false
+		return int(math.Round(sg.perDay())), false
 	}
-	perDay := (sg.departures + back.departures) / 2 / recordDays
+	perDay := (sg.perDay() + back.perDay()) / 2
 	daily = int(perDay)
 	switch rest := perDay - float64(daily); {
 	case rest >= 6.0/7:
@@ -407,7 +419,7 @@ func rotationsOf(sg, back *segment) (daily int, quiet bool) {
 // rest under 6/7 is 6 days at the most. Until 31 December 2026 each such
 // rotation had 5 days.
 func daysOf(sg, back *segment) int {
-	perDay := (sg.departures + back.departures) / 2 / recordDays
+	perDay := (sg.perDay() + back.perDay()) / 2
 	return int(math.Round(7 * (perDay - math.Floor(perDay))))
 }
 

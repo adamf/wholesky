@@ -73,6 +73,11 @@ type Carrier struct {
 	// the clock of its hub. It is 0 in a schedule by the UTC clock, whose
 	// day begins at 00:00 UTC for each carrier.
 	DayStart int `json:"day_start,omitempty"`
+	// Source says where the carrier's routes outside the United States
+	// are from, in a schedule by the local clock. FlownSource is the
+	// tables of the flights that were flown in the summer of 2026
+	// (flown.go). It is empty for the route file of 2014.
+	Source string `json:"source,omitempty"`
 }
 
 // Flight is one scheduled leg, daily unless Days says otherwise.

@@ -161,6 +161,11 @@ type rotation struct {
 	// schedule by the local clock reads them (local.go).
 	i, of int
 	h     uint32
+	// fixed says the rotation has its minutes from the tables of the
+	// flights that were flown: outMin for the flight out and backMin for
+	// the flight back, in minutes of the UTC day (flown.go).
+	fixed           bool
+	outMin, backMin int
 	// shift is the count of the carrier's operating days from the day of
 	// the flight out to the day of the flight back: 0 for a rotation that
 	// comes back in the day.

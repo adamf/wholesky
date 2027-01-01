@@ -100,6 +100,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 	// of the route file (tables.go).
 	var equipmentOf map[string]string
 	var rec *record
+	var fl *flownTables
 	if local {
 		status, err := readStatus(filepath.Join(opts.DataDir, statusFile))
 		if err != nil {
@@ -113,6 +114,14 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 		}
 		if rec != nil {
 			applyRecord(agg, rec, airports, status, keepCountry)
+		}
+		// The flights that were flown take the place of the routes of the
+		// 2014 file of each carrier that the tables cover (flown.go).
+		if fl, err = readFlown(opts.DataDir); err != nil {
+			return nil, err
+		}
+		if fl != nil {
+			applyFlown(agg, fl, rec, airports, keepCountry)
 		}
 		if equipmentOf, err = readEquipment(filepath.Join(opts.DataDir, equipmentFile)); err != nil {
 			return nil, err
@@ -138,6 +147,9 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 			}
 		}
 		carriers = append(carriers, carrierOf(code, a.name, a.country, a.icao, hub, len(a.routes)))
+		if a.flown {
+			carriers[len(carriers)-1].Source = FlownSource
+		}
 	}
 	sortCarriers(carriers)
 
@@ -238,6 +250,10 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 			blockBack, operator := block, r.operator()
 			var plan []string
 			quietLast, quietDays := false, 0
+			// outs and backs are the minutes of the rotations of a pair of
+			// a covered carrier, from the tables of the flights that were
+			// flown (flown.go).
+			var outs, backs []int
 			if r.seg != nil {
 				daily, quiet := rotationsOf(r.seg, r.back)
 				if freq = daily; quiet {
@@ -246,6 +262,9 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 				}
 				plan, quietLast = typesFor(freq, r.seg, r.back), quiet
 				block, blockBack = blockOf(r.seg, km), blockOf(r.back, km)
+				if a.flown {
+					outs, backs = fl.gates(c.Designator, *src, *dst, freq), fl.gates(c.Designator, *dst, *src, freq)
+				}
 			}
 			// operated gives the last flight its operator, and the
 			// operator's own number for it.
@@ -318,6 +337,9 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 						rot.days = quietDays
 					}
 				}
+				if outs != nil {
+					rot.fixed, rot.outMin = true, outs[i]
+				}
 				if !returns {
 					rots = append(rots, rot)
 					continue
@@ -330,6 +352,12 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 				// Home again after the turnaround the type needs, and a
 				// few minutes the schedule rounds up by.
 				rot.ground = ScheduledTurn(eq, seats, model, int(km)) + int(h>>12%4)*5
+				if rot.fixed {
+					// The flight back of a rotation of the tables leaves at a
+					// minute of the tables, after the turn of the schedule.
+					rot.ground = ScheduledTurn(eq, seats, model, int(km))
+					rot.backMin = backMinute(&backs, rot.outMin+block+rot.ground)
+				}
 				// A flight back that would leave after the day ends leaves
 				// at that minute of the day: it is the flight back of the
 				// aircraft that flew out the day before. Until 25 December
