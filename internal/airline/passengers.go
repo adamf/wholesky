@@ -96,10 +96,14 @@ async function lateShow(flight, board){
   let f; try{ const r=await fetch("/carrier/"+CODE+"/reaccom?flight="+encodeURIComponent(flight)+"&board="+encodeURIComponent(board)); if(!r.ok){ $("#latelist").textContent=""; return; } f=await r.json(); }catch(e){ return; }
   $("#latelist").innerHTML="<b>"+esc(f.flight)+" "+esc(f.board)+"–"+esc(f.off)+"</b>, "+esc(f.dep_delay||0)+" minutes late, each booking:<br>"+(f.list||[]).slice(0,200).map(m=>esc(m.locator)+" · "+esc(m.seats)+" in "+esc(m.class||"?")+(m.connects?" · misses its flight onward, and is not asked":"")+(m.told?" · told at "+mmz(m.told_at||0):" · not told")+(m.answer?" · answer"+(m.told?"":" at the airport")+": "+esc(m.answer):(m.answers_at?" · answers at the airport at "+mmz(m.answers_at):""))+(m.kind?" → "+esc(m.kind)+": "+esc((m.to||[]).join(", "))+(m.carrier?" · flown by "+esc(m.carrier):""):"")+(m.refunded?" · has the money back":"")).join("<br>");
 }
-async function paxNoShow(policy){ const {ok,d}=await post("/carrier/"+CODE+"/act",{kind:"noshow",policy}); if(!ok) alert(d.error||"the world did not answer"); setTimeout(pax, 800); }
-async function paxTell(policy){ const {ok,d}=await post("/carrier/"+CODE+"/act",{kind:"tell",policy}); if(!ok) alert(d.error||"the world did not answer"); setTimeout(pax, 800); }
-async function paxTry(flight, board, policy){ const {ok,d}=await post("/carrier/"+CODE+"/act",{kind:"reaccommodate",flight,board,policy}); if(!ok) alert(d.error||"the world did not answer"); setTimeout(pax, 800); }
-async function paxBack(flight, board){ const {ok,d}=await post("/carrier/"+CODE+"/act",{kind:"reinstate",flight,board}); alert(ok?d.result:(d.error||"the world did not answer")); setTimeout(pax, 800); }
+/* The answer of a lever of this part, as each page shows one (answerLines):
+   a refusal each time, and a lever that was done when a thing made a move
+   for it. */
+function paxSaid(ok,d,always){ if(!ok||always||((d||{}).moves||[]).length) alert(answerLines(ok,d).join("\n")); }
+async function paxNoShow(policy){ const {ok,d}=await post("/carrier/"+CODE+"/act",{kind:"noshow",policy}); paxSaid(ok,d); setTimeout(pax, 800); }
+async function paxTell(policy){ const {ok,d}=await post("/carrier/"+CODE+"/act",{kind:"tell",policy}); paxSaid(ok,d); setTimeout(pax, 800); }
+async function paxTry(flight, board, policy){ const {ok,d}=await post("/carrier/"+CODE+"/act",{kind:"reaccommodate",flight,board,policy}); paxSaid(ok,d); setTimeout(pax, 800); }
+async function paxBack(flight, board){ const {ok,d}=await post("/carrier/"+CODE+"/act",{kind:"reinstate",flight,board}); paxSaid(ok,d,true); setTimeout(pax, 800); }
 /* The buttons and the links of the lists have what they do in data
    attributes, and 1 listener calls it: the page has no script in its
    markup. */

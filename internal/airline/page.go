@@ -119,7 +119,7 @@ const opsHTML = `<!doctype html><meta charset="utf-8"><title>{{CARRIER}}: the ai
 <main>
 <section class="wide seatbar" id="seatbar"><span class="muted">reading the seat…</span></section>
 <section class="wide"><h2>Scorecard <span class="n muted" id="when"></span></h2><div class="kpis" id="kpis"></div><div class="muted" id="costs" style="margin-top:8px;font-size:11px"></div></section>
-<section class="wide"><h2>Decisions <span id="inboxn" class="n muted"></span></h2><div id="inbox"><div class="muted">No open decisions.</div></div></section>
+<section class="wide"><h2>Decisions <span id="inboxn" class="n muted"></span></h2><p id="said" class="res" aria-live="polite"></p><div id="inbox"><div class="muted">No open decisions.</div></div></section>
 <section class="wide"><h2>Departments <span class="n muted">what the autopilot does in each, what it asks you when you run it, and its levers</span></h2><div class="deptgrid" id="depts"></div></section>
 <section class="wide"><h2>Departures today <span id="fln" class="n muted"></span></h2>
 <div class="row" style="margin-bottom:8px"><input id="fq" placeholder="find: flight, airport, status" style="width:240px"> <label class="muted"><input type="checkbox" id="touched" style="width:auto;vertical-align:middle"> only flights the day has changed</label> <span class="muted">Click a flight to put it in the levers.</span></div>
@@ -135,6 +135,7 @@ const opsHTML = `<!doctype html><meta charset="utf-8"><title>{{CARRIER}}: the ai
 </main>
 <script>` + ui.HeldJS + `
 const CODE="{{CARRIER}}"; const $=s=>document.querySelector(s);
+{{ANSWER}}
 const money=c=>(c<0?"-$":"$")+Math.abs(c/100).toLocaleString(undefined,{maximumFractionDigits:0}); const pct=x=>(100*x).toFixed(0)+"%";
 const mmz=m=>String(Math.floor(m/60)%24).padStart(2,"0")+":"+String(Math.floor(m)%60).padStart(2,"0")+"z";
 ` + ui.SafeJS + `
@@ -203,7 +204,7 @@ function build(){
     return "<div class='dept' data-key='"+esc(d.key)+"'><div class='head'><em>"+esc(d.name)+"</em>"+(d.decision?"<button class='mode' data-key='"+esc(d.key)+"'>autopilot</button>":"<span class='muted'>levers only</span>")+"</div><p class='heldby' data-key='"+esc(d.key)+"' hidden></p><p><b>autopilot</b>"+esc(d.autopilot)+"</p>"+(d.decision?"<p><b>asks you</b>"+esc(d.decision)+"</p>":"")+(d.measure?"<p class='askfrom' data-key='"+esc(d.key)+"' hidden><b>asks from</b><input type='number' min='0' class='af' style='width:72px' data-key='"+esc(d.key)+"' aria-label='the least size that "+esc(d.name)+" asks you about'> "+esc(d.measure)+". A smaller event goes to the autopilot. 0 asks about each one.</p>":"")+levers+more+"</div>"; }).join("");
   byKind={}; (state.actions||[]).forEach(a=>byKind[a.Kind]=a);
   document.querySelectorAll("details.lever").forEach(det=>{ const a=byKind[det.dataset.kind]; const show=()=>{ det.querySelector(".call").textContent="POST /carrier/"+CODE+"/act  "+JSON.stringify(body(a)); }; det.addEventListener("input",show); det.addEventListener("toggle",show); });
-  document.querySelectorAll("button.pull").forEach(b=>b.onclick=async()=>{ const a=byKind[b.dataset.kind]; const det=b.closest("details"); const res=det.querySelector(".res"); if(a.danger&&!confirm(a.label+"?")) return; res.textContent="sending…"; const {ok,d}=await post("/carrier/"+CODE+"/act",body(a)); res.textContent=(ok?"✓ ":"✕ ")+(d.result||d.error||(ok?"done":"the world did not answer")); res.style.color=ok?"var(--hot)":"var(--warn)"; load(); fuelfares(); });
+  document.querySelectorAll("button.pull").forEach(b=>b.onclick=async()=>{ const a=byKind[b.dataset.kind]; const det=b.closest("details"); const res=det.querySelector(".res"); if(a.danger&&!confirm(a.label+"?")) return; res.textContent="sending…"; const {ok,d}=await post("/carrier/"+CODE+"/act",body(a)); showAnswer(res,ok,d); load(); fuelfares(); });
   document.querySelectorAll("button.mode").forEach(b=>b.onclick=async()=>{ const on=!b.classList.contains("on"); const {ok,d}=await post("/carrier/"+CODE+"/departments",{department:b.dataset.key,manual:on}); if(!ok) alert(d.error||"the world did not answer"); load(); });
   document.querySelectorAll("input.af").forEach(i=>i.onchange=async()=>{ const n=Math.max(0,Math.floor(+i.value||0)); const {ok,d}=await post("/carrier/"+CODE+"/departments",{department:i.dataset.key,ask_from:n}); if(!ok) alert(d.error||"the world did not answer"); load(); });
   fuelfares();
@@ -284,7 +285,7 @@ async function business(which){
 }
 document.querySelectorAll("button.biz").forEach(b=>b.onclick=()=>business(b.dataset.v));
 $("#notego").onclick=async()=>{ const t=$("#notetext").value.trim(); if(!t) return; const {ok,d}=await post("/carrier/"+CODE+"/note",{text:t}); $("#noteres").textContent=ok?"noted":(d.error||"the world did not answer"); if(ok) $("#notetext").value=""; };
-async function decide(id,option){ const card=clicked&&clicked.closest(".decision"); if(card){ card.querySelectorAll("button").forEach(b=>b.disabled=true); card.style.opacity=.5; } const {ok,d}=await post("/carrier/"+CODE+"/decide",{id,option}); if(!ok) alert(d.error||"the world did not answer"); load(); }
+async function decide(id,option){ const card=clicked&&clicked.closest(".decision"); if(card){ card.querySelectorAll("button").forEach(b=>b.disabled=true); card.style.opacity=.5; } const {ok,d}=await post("/carrier/"+CODE+"/decide",{id,option}); showAnswer($("#said"),ok,d); load(); }
 $("#flights").addEventListener("click",e=>{ const a=e.target.closest("[data-pick]"); if(a){ e.preventDefault(); pick(a.dataset.pick,a.dataset.from); } });
 $("#inbox").addEventListener("click",e=>{ const b=e.target.closest("button[data-decide]"); if(b) decide(b.dataset.decide,b.dataset.option); });
 $("#fq").addEventListener("input", flights); $("#touched").addEventListener("change", flights);

@@ -48,6 +48,13 @@ import (
 // (Policies) and the 2 differ. An answer that has an error and moves is
 // of a command that made those moves and then stopped.
 
+// NoMove is the word of an answer in place of "done", for a lever that
+// moves a thing of a class and whose code told no move. Each lever that
+// names a class tells its moves, and a test of the tools holds each one
+// to it on a world that runs: the word in an answer is a fault of the
+// lever's code.
+const NoMove = "no move"
+
 // Refusal is the refusal of a machine as a seat reads it. Class is the
 // class of the thing and Subject its name. Is is the state that the thing
 // is in, and Asked the event that was asked of it. Why is the condition

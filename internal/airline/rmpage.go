@@ -118,6 +118,7 @@ var rmHTML = `<!doctype html><meta charset="utf-8"><title>{{CODE}}: revenue mana
 <div id="tip"></div>
 <script>` + ui.HeldJS + `
 const CODE="{{CODE}}"; const $=s=>document.querySelector(s);
+{{ANSWER}}
 ` + ui.SafeJS + `
 const money=c=>(c<0?"-$":"$")+Math.abs(c/100).toLocaleString(undefined,{maximumFractionDigits:0});
 const big=c=>{ const d=Math.abs(c/100), sg=c<0?"-":""; return d>=1e6?sg+"$"+(d/1e6).toFixed(2)+"M":d>=1e4?sg+"$"+Math.round(d/1e3)+"k":sg+"$"+Math.round(d); };
@@ -126,7 +127,7 @@ let token=""; try{ token=localStorage.getItem("seat:"+CODE)||""; }catch(e){}
 let desk=null, mine=false, open=null, clicked=null;
 document.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; if(b.disabled||b.classList.contains("busy")){ e.stopImmediatePropagation(); e.preventDefault(); return; } clicked=b; }, true);
 async function send(path, body){ const b=clicked; if(b){ b.classList.add("busy"); b.disabled=true; } try{ const r=await fetch(path,{method:"POST",headers:{"content-type":"application/json","X-Seat-Token":token},body:JSON.stringify(body)}); let d={}; try{ d=await r.json(); }catch(e){} return {ok:r.ok,d}; } catch(e){ return {ok:false,d:{error:String(e)}}; } finally{ if(b){ b.disabled=false; b.classList.remove("busy"); } } }
-async function act(body, msgEl){ const {ok,d}=await send("/carrier/"+CODE+"/act", body); const t=(ok?"✓ ":"✕ ")+(d.result||d.error||""); if(msgEl){ msgEl.textContent=t; msgEl.style.color=ok?"var(--hot)":"var(--warn)"; } await load(); if(open) await show(open.flight, open.from); return ok; }
+async function act(body, msgEl){ const {ok,d}=await send("/carrier/"+CODE+"/act", body); showAnswer(msgEl,ok,d); await load(); if(open) await show(open.flight, open.from); return ok; }
 const tile=(v,l,cls,t)=>"<div class='kpi "+esc(cls||"")+"' title='"+esc(t||"")+"'><b>"+esc(v)+"</b><span>"+esc(l)+"</span></div>";
 function scopeBody(){ const k=$("#s-scope").value, b={}; if(k==="market"){ b.from=$("#s-from").value.trim().toUpperCase(); b.to=$("#s-to").value.trim().toUpperCase(); } if(k==="flight"){ b.flight=$("#s-flight").value.trim().toUpperCase(); b.board=$("#s-board").value.trim().toUpperCase(); } return b; }
 function strategyBody(){ const b=scopeBody(); const p=$("#s-protect").value, o=$("#s-overbook").value, f=$("#s-floor").value; if(p!=="") b.protect=+p; if(o!=="") b.overbook=+o; if(f!=="") b.floor=f==="every class"?"":f; return b; }

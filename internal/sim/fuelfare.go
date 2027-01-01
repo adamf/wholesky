@@ -378,6 +378,11 @@ func (s *Sim) actFuelFares(code string, a airline.Action) (string, error) {
 		return "", fmt.Errorf("this world keeps no economy")
 	}
 	body := fuelFareBody{}
+	// A count and a status are 2 answers. Until 31 December 2026 the lever
+	// took the status and dropped the count.
+	if strings.TrimSpace(a.Status) != "" && a.Count != 0 {
+		return "", fmt.Errorf("the fuelfares lever takes count, or status off, or status clear, and not a count with a status: the count was %d and the status %q", a.Count, a.Status)
+	}
 	switch status := strings.ToLower(strings.TrimSpace(a.Status)); {
 	case status == "clear":
 		body.Clear = true

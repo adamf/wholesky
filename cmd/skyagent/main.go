@@ -192,6 +192,26 @@ func (s *seat) holding() (code, token string) {
 	return s.code, s.token
 }
 
+// acts is the carrier that a call changes: the carrier of the seat or of
+// the role that the session holds. A call that names another carrier is
+// refused here with whose seat the session has. Until 31 December 2026
+// the world answered such a call with "seat is not held by this token",
+// which says neither which seat the session holds nor what to do.
+func (s *seat) acts(given string) (string, error) {
+	code, err := s.carrier(given)
+	if err != nil {
+		return "", err
+	}
+	held, token := s.holding()
+	switch {
+	case token == "":
+		return "", fmt.Errorf("this session holds no seat and no role, and this tool changes %s: call take_seat for %s first, or take_role with the token of a role", code, code)
+	case held != "" && held != code:
+		return "", fmt.Errorf("this session holds %s, and the call names %s: a seat acts for its own carrier. Leave carrier out to act for %s, or call release_seat and then take_seat for %s", held, code, held, code)
+	}
+	return code, nil
+}
+
 func (s *seat) carrier(given string) (string, error) {
 	if given != "" {
 		return carrierCode(given)
@@ -579,7 +599,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addTool(srv, &mcp.Tool{Name: "give_role", Description: "Share the seat that you hold: give 1 department or more to another holder, a person or a model, as a role with a token of its own. The other holder then sets those departments to manual, answers their decisions and uses their levers, and you do not, until you take them back. Each holder reads everything of the carrier. The answer has the role (id, holder, kind, departments) and its token, which the world says 1 time: hand the token to the other holder, who calls take_role with it, or enters it on the airline's page. Whoever has the token acts in those departments. Only the holder of the seat gives a role. carrier_state lists the roles under seat.roles, and under seat.holds the holder of each department that was given."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a giveArgs) (*mcp.CallToolResult, any, error) {
-			code, err := s.carrier(a.Carrier)
+			code, err := s.acts(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -592,7 +612,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addTool(srv, &mcp.Tool{Name: "take_back_role", Description: "Take departments back from a role that you gave, by the role's id. With no departments you take each one, and the role ends: its token then holds nothing. Only the holder of the seat takes a role back. The decisions of those departments that are open are then yours to answer."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a takeBackArgs) (*mcp.CallToolResult, any, error) {
-			code, err := s.carrier(a.Carrier)
+			code, err := s.acts(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -634,7 +654,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addTool(srv, &mcp.Tool{Name: "release_seat", Description: "Return the carrier to the autopilot. Open decisions take their defaults. Each role of the seat ends with it. With the token of a role it gives the role back to the seat's holder, and the seat stays held."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
-			code, err := s.carrier(a.Carrier)
+			code, err := s.acts(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -673,7 +693,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addTool(srv, &mcp.Tool{Name: "set_department", Description: departmentsText()},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a deptArgs) (*mcp.CallToolResult, any, error) {
-			code, err := s.carrier(a.Carrier)
+			code, err := s.acts(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -691,7 +711,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addTool(srv, &mcp.Tool{Name: "decide", Description: "Answer an open decision with one of its option keys. In a seat that is shared the holder of the decision's department answers it, and the world refuses another holder. A decision takes 1 answer: the same option a second time changes nothing, and another option for a decision that has its answer is refused. The answer has ok decided with id and option. For a choice that the world carries out at once it has also result, what the world did in words, and moves, each move that a thing made for it: class and subject (the thing), was (its state before), on (the event), is (its state after) and what (the facts of the move). When the world took the choice and could not carry it out, the answer is an error: error is the sentence, decided has the id and the option (the decision is closed, and takes no second answer), and refusal says why the thing cannot make the move, as act gives it. When the answer has a note in place of a result, the world still carries the choice out: wait and tape then have what it did."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a decideArgs) (*mcp.CallToolResult, any, error) {
-			code, err := s.carrier(a.Carrier)
+			code, err := s.acts(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -703,7 +723,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addTool(srv, &mcp.Tool{Name: "act", Description: actionsText()},
 		func(ctx context.Context, req *mcp.CallToolRequest, a actArgs) (*mcp.CallToolResult, any, error) {
-			code, err := s.carrier(a.Carrier)
+			code, err := s.acts(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -834,9 +854,9 @@ func newServer(s *seat) *mcp.Server {
 			}
 			return text(out), nil, nil
 		})
-	addTool(srv, &mcp.Tool{Name: "note", Description: "Record what you are thinking: one or two sentences before or after a decision or an action, with what you saw, what you compared and why you chose. The note goes on the carrier's tape and into the replay of your run (take_seat returns the replay URL). Write a note for every decision and action."},
+	addTool(srv, &mcp.Tool{Name: "note", Description: "Record what you are thinking: one or two sentences before or after a decision or an action, with what you saw, what you compared and why you chose. The note goes on the carrier's tape and into the replay of your run (take_seat returns the replay URL). Write a note for every decision and action. The same note a second time within 2 minutes is not written again, and the answer is then noted already."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a noteArgs) (*mcp.CallToolResult, any, error) {
-			code, err := s.carrier(a.Carrier)
+			code, err := s.acts(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -876,7 +896,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addTool(srv, &mcp.Tool{Name: "claim", Description: "Transfer the carrier you hold to your own jetway node. The world disconnects its tenant and returns the start pack (jetway YAML with the switch address and link token, and the SSIM schedule). Run jetwayd with the YAML and your node is the carrier. unclaim reverses this."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
-			code, err := s.carrier(a.Carrier)
+			code, err := s.acts(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -888,7 +908,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addTool(srv, &mcp.Tool{Name: "unclaim", Description: "Return a claimed carrier to the world. Its tenant reconnects to the switch and the simulator runs it again."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a carrierArg) (*mcp.CallToolResult, any, error) {
-			code, err := s.carrier(a.Carrier)
+			code, err := s.acts(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -900,7 +920,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addTool(srv, &mcp.Tool{Name: "register_node", Description: "Give the world the HTTP URL of your jetway node (after claim). The world then drives your carrier's ground schedule: the name list 3 hours before each departure, and check-in, boarding and the load 45 minutes before. An empty url removes it."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a nodeArgs) (*mcp.CallToolResult, any, error) {
-			code, err := s.carrier(a.Carrier)
+			code, err := s.acts(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -1070,7 +1090,7 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addTool(srv, &mcp.Tool{Name: "reaccommodate", Description: "Say how far you go to carry the passengers of a cancelled flight. own: your own flights, direct or over a connection, today and then tomorrow. partners: and then your joint venture, codeshare and alliance partners (the default). any: and then every other carrier. With a flight, the passengers still on that cancelled flight are tried again under the policy now. With no flight, the policy stands for the cancellations to come. On your scorecard a passenger who is left has the fare back in full (refunds), a passenger on your own flight costs no refund, and a seat on another carrier costs the passenger's share of the fare less the service charge between you (seats on other carriers). Read reaccommodation for the result. It is the reaccommodate lever of act."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a reaccommodateArgs) (*mcp.CallToolResult, any, error) {
-			code, err := s.carrier(a.Carrier)
+			code, err := s.acts(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
@@ -1381,7 +1401,7 @@ func actBody(a actArgs) map[string]any {
 func actionsText() string {
 	var b strings.Builder
 	b.WriteString("Apply a lever now. Each lever sends the messages an airline sends. A lever belongs to a department, and in a seat that is shared the holder of that department uses it: the world refuses another holder and names who holds it. ")
-	b.WriteString("The answer of a lever that the world carried out has ok done and result, what the world did in words. moves is each move that a thing made for the lever: class and subject (the thing: a flight, an aircraft, a crew member, a coupon, a cabin, a slot or a share), was (its state before), on (the event), is (its state after) and what (the facts of the move, with their figures). was and is beside result are the value that the lever sets, before and after it, when the lever changed that value. ")
+	b.WriteString("The answer of a lever that the world carried out has ok done and result, what the world did in words. moves is each move that a thing made for the lever: class and subject (the thing: a flight, an aircraft, a crew member, a coupon, a cabin, a slot or a share), was (its state before), on (the event), is (its state after) and what (the facts of the move, with their figures). was and is beside result are the value that the lever sets, before and after it, when the lever changed that value. ok is no move in place of done, with a note, for a lever that moves a thing and told no move: the world did not say what it changed, so read the thing again. A lever acts for the carrier of your seat: a call that names another carrier is refused. ")
 	b.WriteString("A lever that the world refuses answers with an error, as each tool does: error is 1 sentence that says what was wrong. refusal is there when the thing cannot make the move in the state that it is in: class, subject, is (its state), asked (the event that was asked), why (the condition that did not hold, with its figures) and can (the events that can be asked of the thing in that state: an empty list says none). A lever that such a refusal stops changed nothing. An error with moves is a lever that made those moves and then stopped. ")
 	b.WriteString("The levers, by kind, with the department and the fields each needs:")
 	for _, a := range airline.Actions {

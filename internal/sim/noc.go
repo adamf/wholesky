@@ -1465,7 +1465,16 @@ func (w seatWorld) Project(ctx context.Context, code string, raw json.RawMessage
 		}
 		sc = noc.FromTAFs(tafs, time.Now().UTC(), func(c string) string { return byICAO[strings.ToUpper(c)] })
 	}
+	// Until 31 December 2026 an event of a kind that is none was dropped,
+	// and the projection was of the forecast alone with no word of it.
 	sc.Events = append(sc.Events, req.Events...)
+	for _, e := range sc.Events {
+		switch e.Kind {
+		case noc.KindWeather, noc.KindGroundStop, noc.KindClosure, noc.KindSickout, noc.KindAOG:
+		default:
+			return nil, fmt.Errorf("an event of a projection is %s, %s, %s, %s or %s: %q is none", noc.KindWeather, noc.KindGroundStop, noc.KindClosure, noc.KindSickout, noc.KindAOG, e.Kind)
+		}
+	}
 	if len(sc.Events) > 40 {
 		return nil, fmt.Errorf("forty events at most")
 	}

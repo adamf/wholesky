@@ -181,6 +181,20 @@ answer of the refusal as its data, and a line of the kind `action` has
 the moves. The `wait` tool gives the 2 with `refusal`, `decided` and
 `moves`.
 
+A lever that names the class of thing that it moves answers "done" with
+1 move or more. When its code told no move, the answer has `"ok": "no
+move"` in place of "done" and a `note`: the world did not say what it
+changed. On 31 December 2026 the levers `cancel`, `retime` and
+`substitute` name the class flight.
+
+The pages show the same answer. The airline's page shows it under each
+lever and over the decisions, and the page of revenue management beside
+each control: the result, 1 line for each move (the thing, the event,
+the state before and the state after), the value before and after, and
+for a refusal the sentence, the state of the thing and what can be
+asked of it. The part of the page for the passengers shows a refusal, and
+a lever that was done when a thing made a move for it.
+
 In the tools of `skyagent` a refused call is an error result with 1
 object: `error`, and `refusal`, `decided` and `moves` as above. The tools
 over HTTP (`skyagent -http`) give that object with the status 409 when it
@@ -217,6 +231,15 @@ have. A session of the tools holds 1 seat or 1 role.
 
 A request to set a department is checked whole before a part of it is
 done. `ask_from` with `manual` false is refused.
+
+A tool that changes a carrier acts for the carrier of the session's seat
+or role. A call that names another carrier is refused with the carrier
+that the session holds, and a session that holds nothing is told to take
+a seat. The same note of the same holder within 2 minutes is 1 line of
+the tape, and the second answer is `noted already`. A surcharge is
+100,000 cents at the most, which is the world's own number. `fuelfares`
+takes a count or a status, and not the 2. A projection refuses an event
+of a kind that is none.
 
 2 tests hold the next tool and the next lever to this. `skyagent`'s
 `TestEachArgumentOfEachToolIsRead` reads each tool's schema: a call with

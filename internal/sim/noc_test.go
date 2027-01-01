@@ -80,6 +80,12 @@ func TestCrewsAndOperationsCentreThroughTheAPI(t *testing.T) {
 	}
 
 	// A projection of a storm over the hub from 10:00.
+	// A projection with an event of a kind that is none is refused. Until
+	// 31 December 2026 the event was dropped, and the answer was the
+	// projection of the forecast alone.
+	if code, out := call("POST", "/carrier/"+cc+"/noc/project", "", map[string]any{"trials": 4, "events": []map[string]any{{"kind": "flood", "airport": "LHR"}}}); code == 200 || out["error"] != `an event of a projection is weather, groundstop, closure, sickout or aog: "flood" is none` {
+		t.Errorf("a projection with an event of the kind flood answered %d %v", code, out["error"])
+	}
 	code, pr := call("POST", "/carrier/"+cc+"/noc/project", "", map[string]any{"trials": 16, "sensitivity": true,
 		"scenario": map[string]any{"name": "storm", "events": []map[string]any{{"kind": "weather", "airport": hub,
 			"onset": map[string]any{"kind": "triangular", "a": 570, "b": 600, "c": 660}, "duration": map[string]any{"kind": "fixed", "a": 300},

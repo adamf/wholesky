@@ -273,13 +273,29 @@ func TestARefusalOfAMachineIsTheAnswerOfTheTool(t *testing.T) {
 	for tool, words := range map[string][]string{
 		"act": {"moves is each move that a thing made for the lever: class and subject", "was (its state before), on (the event), is (its state after) and what",
 			"refusal is there when the thing cannot make the move in the state that it is in: class, subject, is (its state), asked (the event that was asked), why (the condition that did not hold, with its figures) and can",
-			"A lever that such a refusal stops changed nothing", "An error with moves is a lever that made those moves and then stopped"},
+			"A lever that such a refusal stops changed nothing", "An error with moves is a lever that made those moves and then stopped",
+			"ok is no move in place of done, with a note, for a lever that moves a thing and told no move", "a call that names another carrier is refused"},
+		"note":   {"The same note a second time within 2 minutes is not written again, and the answer is then noted already"},
 		"decide": {"A decision takes 1 answer", "another option for a decision that has its answer is refused", "decided has the id and the option (the decision is closed, and takes no second answer)", "wait and tape then have what it did"},
 		"wait":   {"A tape line of the kind refused is a move that the world tried for you and could not make", "A line of the kind action has moves"},
 	} {
 		for _, w := range words {
 			if !strings.Contains(texts[tool], w) {
 				t.Errorf("the %s tool does not say %q", tool, w)
+			}
+		}
+	}
+
+	// The brief of a seat says the form of a refusal.
+	for _, focus := range []string{"all", "ops", "rm"} {
+		said, err := brief("UA", "the model", focus, "", false, "")
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, w := range []string{"A call that is refused answers with an object", "refusal is there when the thing cannot do what you asked in the state that it is in: is says its state, and can lists what can be asked of it now",
+			"A lever that is done says what changed under moves, and under was and is"} {
+			if !strings.Contains(said, w) {
+				t.Errorf("the brief %s does not say %q", focus, w)
 			}
 		}
 	}

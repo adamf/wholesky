@@ -363,11 +363,108 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 		refusedWith("act", map[string]any{"kind": "channel", "choice": "surcharge", "unit": "ota", "count": -5}, "the amount of a surcharge is 0 or more, and 0 takes it off: -5 is under 0")
 		refusedWith("act", map[string]any{"kind": "channel", "choice": "override", "unit": "ota", "count": 100000}, "an override is 1000 hundredths of a percent at the most")
 		refusedWith("act", map[string]any{"kind": "channel", "choice": "leave", "unit": "ota", "count": 3}, "leave takes a channel and no count")
+		refusedWith("act", map[string]any{"kind": "channel", "choice": "surcharge", "unit": "ota", "count": 100001}, "a surcharge is 100000 cents at the most, which is $1000: 100001 is over that")
+		refusedWith("act", map[string]any{"kind": "fuelfares", "count": 60, "status": "off"}, `the fuelfares lever takes count, or status off, or status clear, and not a count with a status: the count was 60 and the status "off"`)
+		// A seat acts for its own carrier, and the refusal says whose seat
+		// the session has.
+		refusedWith("act", map[string]any{"carrier": b.other, "kind": "solve"}, "this session holds "+b.code+", and the call names "+b.other+": a seat acts for its own carrier")
+		refusedWith("note", map[string]any{"carrier": b.other, "text": "a note for another carrier"}, "this session holds "+b.code+", and the call names "+b.other)
+		// The same note 2 times is 1 line of the tape.
+		for i, want := range []string{"noted", "noted already", "noted already"} {
+			if out, refused := b.call("note", map[string]any{"text": "the same note"}); refused != "" || out["ok"] != want {
+				t.Errorf("the note, call %d, answered %v %q, want %s", i+1, out, refused, want)
+			}
+		}
+		tape, _ := b.call("tape", nil)
+		same := 0
+		lines, _ := tape["items"].([]any)
+		for _, l := range lines {
+			if m, _ := l.(map[string]any); m["text"] == "the same note" {
+				same++
+			}
+		}
+		if same != 1 {
+			t.Errorf("the tape has the same note %d times, want 1", same)
+		}
 		if out, refused := b.call("act", map[string]any{"kind": "channel", "choice": "override", "unit": "ota", "count": 1000}); refused != "" || !strings.Contains(fmt.Sprint(out["result"]), `"override":{"ota":1000}`) {
 			t.Errorf("an override of 1000 answered %v %q", out, refused)
 		}
 		if out, refused := b.call("act", map[string]any{"kind": "channel", "choice": "override", "unit": "ota", "count": 0}); refused != "" || strings.Contains(fmt.Sprint(out["result"]), `"override"`) {
 			t.Errorf("an override of 0 answered %v %q, want the override taken off", out, refused)
+		}
+	})
+	t.Run("a lever of a class says done with a move", func(t *testing.T) {
+		b.t = t
+		// Each lever that names a class in the table, on a flight of its
+		// own that leaves after noon: the answer is done with 1 move or
+		// more of a thing, or it is a refusal. It is not "no move", which
+		// the server says for a lever of a class whose code told none, and
+		// it is not done with no move. Then the same lever a second time,
+		// and then each such lever on a flight that is cancelled, which
+		// the machine of a flight refuses with what the flight can do.
+		flights := append([]world.Flight(nil), b.sim.Flights[b.code]...)
+		sort.Slice(flights, func(i, j int) bool {
+			if flights[i].DepMin != flights[j].DepMin {
+				return flights[i].DepMin < flights[j].DepMin
+			}
+			return flights[i].Number < flights[j].Number
+		})
+		var later []world.Flight
+		for _, f := range flights {
+			if f.DepMin >= 12*60 {
+				later = append(later, f)
+			}
+		}
+		n, done := 0, 0
+		var cancelled world.Flight
+		for _, info := range airline.Actions {
+			if info.Class == "" {
+				continue
+			}
+			f := later[n*7]
+			n++
+			args := map[string]any{"kind": info.Kind, "flight": f.Carrier + f.Number, "board": f.From}
+			for _, fd := range info.Fields {
+				if fd.Name == "minutes" {
+					args["minutes"] = 30
+				}
+			}
+			for i := 0; i < 2; i++ {
+				out, refused := b.call("act", args)
+				moves, _ := out["moves"].([]any)
+				switch {
+				case refused != "":
+					// A refusal: the lever changed nothing, and says why.
+				case out["ok"] == airline.NoMove || len(moves) == 0:
+					t.Errorf("the lever %s of the class %s, call %d, answered %v with no move", info.Kind, info.Class, i+1, out)
+				default:
+					done++
+					if info.Kind == "cancel" {
+						cancelled = f
+					}
+				}
+			}
+		}
+		if n != 3 || done == 0 {
+			t.Errorf("%d levers name a class and %d calls were done with a move: the test was written for 3 levers, and 1 call or more is done", n, done)
+		}
+		if cancelled.Number == "" {
+			t.Fatal("no flight was cancelled")
+		}
+		for _, info := range airline.Actions {
+			if info.Class == "" {
+				continue
+			}
+			args := map[string]any{"kind": info.Kind, "flight": cancelled.Carrier + cancelled.Number, "board": cancelled.From, "minutes": 30}
+			if info.Kind != "retime" {
+				delete(args, "minutes")
+			}
+			out, refused := b.call("act", args)
+			r, _ := out["refusal"].(map[string]any)
+			subject := cancelled.Carrier + cancelled.Number + " from " + cancelled.From
+			if want := "flight " + subject + " is cancelled and cannot " + info.Kind + ". It can: reinstate."; refused != want || r["class"] != "flight" || r["subject"] != subject || r["is"] != "cancelled" || r["asked"] != info.Kind || fmt.Sprint(r["can"]) != "[reinstate]" {
+				t.Errorf("%s on a cancelled flight answered %q with %v, want %q with its fields", info.Kind, refused, r, want)
+			}
 		}
 	})
 	t.Run("a session holds 1 seat", func(t *testing.T) {
@@ -394,6 +491,10 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 			}
 			t.Fatalf("the lobby has no %s", code)
 			return ""
+		}
+		// A session with no seat changes nothing, and is told what to do.
+		if _, refused := call("act", map[string]any{"carrier": b.other, "kind": "solve"}); !strings.Contains(refused, "this session holds no seat and no role, and this tool changes "+b.other+": call take_seat for "+b.other+" first") {
+			t.Errorf("a lever of a session with no seat answered %q", refused)
 		}
 		if _, refused := call("take_seat", map[string]any{"carrier": "", "holder": "a second model"}); !strings.Contains(refused, `"" is not the code of a carrier`) {
 			t.Errorf("take_seat with no carrier answered %q", refused)

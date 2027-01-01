@@ -284,6 +284,8 @@ func (s *Sim) setChannel(carrier, lever, channel string, amount int) (string, er
 		return "", fmt.Errorf("%s takes a channel and no count: the count was %d", lever, amount)
 	case (lever == "surcharge" || lever == "override") && amount < 0:
 		return "", fmt.Errorf("the amount of a %s is 0 or more, and 0 takes it off: %d is under 0", lever, amount)
+	case lever == "surcharge" && amount > maxSurcharge:
+		return "", fmt.Errorf("a surcharge is %d cents at the most, which is $%d: %d is over that", maxSurcharge, maxSurcharge/100, amount)
 	case lever == "override" && amount > maxOverride:
 		return "", fmt.Errorf("an override is %d hundredths of a percent at the most, which is 10 %%: %d is over that", maxOverride, amount)
 	}
@@ -342,3 +344,9 @@ func (s *Sim) setChannel(carrier, lever, channel string, amount int) (string, er
 // maxOverride is the most that an override pays an agency, in hundredths
 // of a percent of the fare.
 const maxOverride = 1000
+
+// maxSurcharge is the most that a carrier adds to a booking of a channel,
+// in cents. It is the world's own number: no rule of the industry gives
+// one, and a surcharge over $1,000 is over each fare of the tariff's main
+// cabin. Until 31 December 2026 the lever took each amount.
+const maxSurcharge = 100000

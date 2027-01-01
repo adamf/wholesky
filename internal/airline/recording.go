@@ -154,28 +154,52 @@ func (r *Registry) Sample(carrier string, score Scorecard) {
 // Note puts a holder's own words on the tape: what it is thinking, for
 // the record. It needs the token of the seat or of one of its roles.
 func (r *Registry) Note(carrier, token, text string) error {
+	_, err := r.NoteOnce(carrier, token, text)
+	return err
+}
+
+// NoteAgain is how long the same note of the same holder is 1 note. A
+// holder whose answer was lost sends the note again, and the tape has it
+// 1 time.
+const NoteAgain = 2 * time.Minute
+
+// NoteOnce is Note, and says whether the note was on the tape already:
+// the last note of the carrier's tape is the same text of the same
+// holder, and it is younger than NoteAgain. Such a note is not written a
+// second time. Until 31 December 2026 the same note 2 times was 2 lines.
+func (r *Registry) NoteOnce(carrier, token, text string) (again bool, err error) {
 	carrier = strings.ToUpper(carrier)
 	text = FreeText(text, maxNoteChars)
 	if text == "" {
-		return fmt.Errorf("airline: a note says something")
+		return false, fmt.Errorf("airline: a note says something")
 	}
 	r.mu.Lock()
 	defer r.mu.Unlock()
 	s, ok := r.seats[carrier]
 	if !ok {
-		return ErrNotHeld
+		return false, ErrNotHeld
 	}
 	who, role, ok := s.identify(token)
 	if !ok {
-		return ErrNotHeld
+		return false, ErrNotHeld
 	}
 	e := Event{At: r.Now(), Carrier: carrier, Kind: "agent", Text: text}
 	if role != nil {
 		// A note of a role's holder says whose it is.
 		e.Data = map[string]string{"holder": who.Holder, "role": who.Role}
 	}
+	tape := r.tape[carrier]
+	for i := len(tape) - 1; i >= 0; i-- {
+		if tape[i].Kind != "agent" {
+			continue
+		}
+		if tape[i].Text == text && fmt.Sprint(tape[i].Data) == fmt.Sprint(e.Data) && e.At.Sub(tape[i].At) < NoteAgain {
+			return true, nil
+		}
+		break
+	}
 	r.emit(e)
-	return nil
+	return false, nil
 }
 
 // LiveRecording is a held seat's run so far.

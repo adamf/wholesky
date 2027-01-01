@@ -800,12 +800,17 @@ func (s *Server) note(w http.ResponseWriter, r *http.Request) {
 		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
 		return
 	}
-	if err := s.Reg.Note(r.PathValue("carrier"), s.token(r), req.Text); err != nil {
+	again, err := s.Reg.NoteOnce(r.PathValue("carrier"), s.token(r), req.Text)
+	if err != nil {
 		code := http.StatusForbidden
 		if !Refused(err) {
 			code = http.StatusBadRequest
 		}
 		fail(w, code, err)
+		return
+	}
+	if again {
+		writeJSON(w, map[string]string{"ok": "noted already", "note": "the same note is the last note of the tape, and it is not written a second time"})
 		return
 	}
 	writeJSON(w, map[string]string{"ok": "noted"})
@@ -1354,8 +1359,17 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 	}
 	s.Reg.Emit(code, "action", a.Kind+" "+a.Flight+": "+result, a)
 	answer := map[string]any{"ok": "done", "result": result}
-	if list := made(); len(list) > 0 {
+	list := made()
+	if len(list) > 0 {
 		answer["moves"] = list
+	}
+	// "Done" is said with what was done. A lever that moves a thing of a
+	// class (ActionInfo.Class) and whose code told no move does not have
+	// the word: the world did not say what it changed, and the answer
+	// says that.
+	if info, _ := ActionOf(a.Kind); info.Class != "" && len(list) == 0 {
+		answer["ok"] = NoMove
+		answer["note"] = fmt.Sprintf("the lever %s moves a %s, and the world told no move of one: it did not say what it changed. Read the %s again before you go on", a.Kind, info.Class, info.Class)
 	}
 	if before != after {
 		// What the lever changed, where the world says the value that it
@@ -1439,5 +1453,7 @@ func carrierPage(page, code, desk string) string {
 	page = strings.ReplaceAll(page, "{{NAV}}", ui.Nav("airlines"))
 	page = strings.ReplaceAll(page, "{{TABS}}", ui.CarrierTabs(code, desk))
 	page = strings.ReplaceAll(page, "{{CODE}}", html.EscapeString(code))
+	// The script that shows the answer of a command (answerpage.go).
+	page = strings.ReplaceAll(page, "{{ANSWER}}", answerJS)
 	return strings.ReplaceAll(page, "{{CARRIER}}", html.EscapeString(code))
 }
