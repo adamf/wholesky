@@ -381,6 +381,8 @@ type Options struct {
 	// day follow its day of the week and its month (internal/market). The
 	// date is the calendar date of the world's day: see Sim.Day. Without
 	// it each flight flies each day, and each day has the same travellers.
+	// A manifest whose aircraft have a line for each day of the week
+	// (world.Manifest.Lines) is flown with the calendar whatever this says.
 	Calendar bool
 	// NOCAutopilot lets every carrier's operations centre on autopilot
 	// project a forecast disruption and act on the cheapest policy; off,
@@ -931,7 +933,11 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	if opts.Still {
 		planOpts.Calm, planOpts.NoAirports, planOpts.NoDefects, planOpts.OnTime = true, true, true, true
 	}
-	if opts.Calendar {
+	// A manifest whose aircraft have a line for each day of the week is
+	// flown with the calendar (world.Manifest.Lines), whatever the option
+	// says. With each flight on each day an aircraft of such a world has
+	// the legs of 7 days on 1, and it cannot fly them.
+	if opts.Calendar || m.Lines == world.LinesByWeek {
 		s.calendar = true
 		_, planOpts.Calendar = s.Day()
 	}

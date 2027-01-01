@@ -518,7 +518,13 @@ func onlyCarriers(all *world.Manifest, codes []string) *world.Manifest {
 	// clock. The operators of the flights that are kept and the spares of
 	// the carriers that are kept stay too, as a world of some carriers
 	// that skyd flies has them.
-	m := &world.Manifest{Airports: all.Airports, Seed: all.Seed, Clock: all.Clock}
+	//
+	// The copy is made with Part, which keeps each fact of how a flight of
+	// the world is read. Until 1 January 2027 the copy named its fields,
+	// and the layouts of the aircraft by carrier were not among them: the
+	// measure flew each carrier with the layouts of its kind.
+	m := all.Part()
+	m.Airports = all.Airports
 	for _, c := range all.Carriers {
 		if want[c.Designator] {
 			m.Carriers = append(m.Carriers, c)

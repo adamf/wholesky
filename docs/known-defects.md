@@ -2497,6 +2497,17 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   an A321neo. The 617 flights of the narrow-bodies of British Airways
   have 7,820 seats of business in 106,720, where they had 27,800 in
   96,730.
+- **A world whose aircraft have a line for each day of the week was flown
+  with each flight on each day.** The compiler of the schedule by the
+  local clock gives an aircraft of a low-cost carrier 1 rotation for each
+  day of the week, and the manifest says so (`lines` is `week`). The
+  simulator did not read it. A test, or a measure of the money with no
+  calendar, then flew the legs of 7 days on 1: 589 aircraft of that world
+  left an airport at which they were not, or flew 2 legs at 1 time
+  (Ryanair, Wizz Air, easyJet and United first). Fixed on 1 January
+  2027: such a world is flown with the calendar, whatever the option
+  says (`TestAWorldOfWeekLinesIsFlownWithTheCalendar`). `skyd` has the
+  calendar on, so a world that a person started was right.
 
 ## Open: the day and its clock
 

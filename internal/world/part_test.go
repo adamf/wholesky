@@ -128,9 +128,6 @@ func TestNoManifestIsMadeFieldByFieldFromAnother(t *testing.T) {
 		"internal/workforce/workforce.go": "an empty manifest",
 		// The rotations read the flights only; the days are given beside.
 		"internal/dayplan/pairing.go": "the flights for the rotations",
-		// The measure of the money: the file is not of the fleet stream.
-		// The copy has the seed and the clock, and not the layouts.
-		"internal/sim/money_measure_test.go": "onlyCarriers",
 	}
 	root := filepath.Join("..", "..")
 	found := map[string]bool{}
