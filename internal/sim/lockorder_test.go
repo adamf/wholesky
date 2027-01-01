@@ -38,14 +38,31 @@ func TestABookIsPricedWithTheEconomysLockFree(t *testing.T) {
 	// The counts are atomic: the world's own goroutines ask the tariff
 	// too. A round of a carrier's availability reads the levels of its
 	// classes, which prices a full fare, while this test opens a book.
+	//
+	// The watch asks for the economy's lock. Another goroutine can hold
+	// it for a moment with good cause, so 1 refusal says nothing: on 1
+	// January 2027 the watch was refused 1 time in 12,475 and the test
+	// failed. A lock that another goroutine holds is free again in
+	// milliseconds. A lock that the caller of the tariff holds itself is
+	// never free while the watch waits, and that is the fault that this
+	// test is for. So the watch waits up to 2 seconds for the lock, and
+	// after the first time that it did not get it, it waits no more.
 	var priced, held atomic.Int64
 	was := s.tariff.WebOnly
 	s.tariff.WebOnly = func(carrier string) bool {
 		priced.Add(1)
-		if !s.econ.mu.TryLock() {
-			held.Add(1)
-		} else {
-			s.econ.mu.Unlock()
+		if held.Load() == 0 {
+			got := false
+			for wait := time.Now().Add(2 * time.Second); !got && time.Now().Before(wait); {
+				if got = s.econ.mu.TryLock(); !got {
+					time.Sleep(time.Millisecond)
+				}
+			}
+			if got {
+				s.econ.mu.Unlock()
+			} else {
+				held.Add(1)
+			}
 		}
 		return was != nil && was(carrier)
 	}
