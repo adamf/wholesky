@@ -312,6 +312,7 @@ func BootCore(ctx context.Context, m *world.Manifest, opts Options, advertise st
 	}
 	go c.pollSettlement(ctx)
 	s.restoreState(ctx)
+	s.startReaders(ctx)
 	return c, nil
 }
 
@@ -1089,6 +1090,7 @@ func BootGDS(ctx context.Context, m *world.Manifest, opts Options,
 	// -- demand, console bookings and NDC alike.
 	shardRoutes(mux, s, s.Stats.BookingsTotal, s.Stats.RevenueTotal)
 	s.StartSettling(opts.SettleEvery)
+	s.startReaders(ctx)
 	return &GDSMachine{Sim: s, Node: g, Mux: mux}, nil
 }
 
@@ -1252,5 +1254,6 @@ func BootRegion(ctx context.Context, m *world.Manifest, opts Options,
 		s.state.coreURL, s.state.name = coreURL, fmt.Sprintf("region%d", shard)
 	}
 	s.restoreState(ctx)
+	s.startReaders(ctx)
 	return &RegionMachine{Sim: s, Mux: mux}, nil
 }

@@ -1306,6 +1306,17 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   The wait is now 60 seconds and ends when the flight opens. The same
   5 seconds are in the world for a flight that is put back
   (`listWait`): that one is open.
+- **A world read its table of carriers while its boot wrote it.** The
+  boot started 2 loops that read the world's tables on a timer, the
+  lobby refresher each 10 seconds and the score sampler each 30, before
+  it had put the carriers into the table. A boot that took longer than
+  a timer had a loop read the table while the boot wrote it, and a
+  world of 432 carriers boots for minutes. Go stops a program that it
+  sees do that. The race detector found it on 1 January 2027 in a test
+  whose boot took more than 30 seconds on a machine with other work.
+  Each boot now starts the 2 loops when its tables are in place
+  (`startReaders`). `TestTheReadersStartWhenTheTablesAreInPlace` holds
+  it with timers of 1 millisecond.
 - **The result of the tests turned with the calendar.** A world of a
   test that names no day flies the day 30 days after today, and much of
   a day is drawn from its date. On 1 January 2027 each run flew 31

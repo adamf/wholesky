@@ -519,6 +519,9 @@ type Sim struct {
 	Airline    *airline.Registry
 	airlineSrv *airline.Server
 	lobby      *lobbyCache
+	// readersAt is the count of the carriers of this machine when the
+	// loops that read the tables started (startReaders).
+	readersAt int
 	// keep is Options.KeepDays: see keepDays, in audit.go. exports is the
 	// tables of the closed days that the world keeps (export.go).
 	keep        int
@@ -1096,11 +1099,27 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 			}
 		}()
 	}
-	// The lobby refresher reads the world's tables; it starts once they are
-	// all in place. The score sampler feeds the flight recorder.
-	go s.lobby.run(ctx, 10*time.Second)
-	go s.airlineSrv.RecordScores(ctx, 30*time.Second)
 	return s, nil
+}
+
+// lobbyEvery and scoresEvery are how often the lobby refresher and the
+// score sampler read the world's tables. A test shortens them.
+var lobbyEvery, scoresEvery = 10 * time.Second, 30 * time.Second
+
+// startReaders starts the 2 loops that read the world's tables on a
+// timer: the lobby refresher, and the score sampler that feeds the flight
+// recorder. A boot calls it when its tables are in place.
+//
+// Until 1 January 2027 bootBase started the 2 loops, and Boot and the
+// boot of a region put their carriers into s.Tenants after bootBase. A
+// boot that took longer than a timer had a loop read that map while the
+// boot wrote it: the first read came after 10 seconds, and a world of 432
+// carriers boots for minutes. The race detector found it in a test whose
+// boot took more than 30 seconds on a machine with other work.
+func (s *Sim) startReaders(ctx context.Context) {
+	s.readersAt = len(s.Tenants)
+	go s.lobby.run(ctx, lobbyEvery)
+	go s.airlineSrv.RecordScores(ctx, scoresEvery)
 }
 
 func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
@@ -1317,6 +1336,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 	}
 	s.StartSettling(opts.SettleEvery)
 	s.restoreState(ctx)
+	s.startReaders(ctx)
 	return s, nil
 }
 
