@@ -161,6 +161,19 @@ func (s *Sim) swapTailsFor(ctx context.Context, code, one, two string) (string, 
 	// leaves a leg with no aircraft is not made, and the answer is the
 	// refusal of the flight's machine (dayplan.SwapCovered). The lever once
 	// made each swap and said which legs had lost their aircraft.
+	// A swap of 2 aircraft that have no leg still to leave gives no flight
+	// another aircraft: it is refused by the machine of the aircraft. Until
+	// 1 January 2027 the plan's own error came first, in plain words and
+	// with no refusal of a machine.
+	left := 0
+	for _, l := range legs {
+		if fate := s.fateOf(l.f); !fate.Cancelled && pos < l.f.DepMin+fate.DepDelay {
+			left++
+		}
+	}
+	if len(legs) > 0 && left == 0 {
+		return "", laws.Airframe.Refuse(one, laws.AircraftReady, laws.AircraftTake, fmt.Sprintf("%s and %s have no leg that has not left: a swap of the 2 changes nothing", one, two))
+	}
 	changed, err := s.dayPlan(code).SwapCovered(s.Manifest, code, one, two, pos)
 	if err != nil {
 		return "", err

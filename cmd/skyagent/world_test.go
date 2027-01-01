@@ -9,6 +9,7 @@ import (
 	"math"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"runtime/debug"
 	"sort"
 	"strings"
@@ -36,6 +37,12 @@ type booted struct {
 	code, other string
 }
 
+// testMinute is the minute of the day at which the world of these tests
+// holds its clock: 0600. A booted world has the minute of the wall clock,
+// and until 1 January 2027 these tests ran at it: after 1200 UTC the
+// flights "after noon" of a test had left.
+var testMinute = 6 * 60.0
+
 func bootWorld(t *testing.T) *booted {
 	t.Helper()
 	t.Cleanup(debug.FreeOSMemory)
@@ -52,6 +59,7 @@ func bootWorld(t *testing.T) *booted {
 		t.Fatalf("boot: %v", err)
 	}
 	t.Cleanup(s.Stop)
+	s.HoldClock(testMinute)
 	srv := httptest.NewServer(s.Switch.API.Handler())
 	t.Cleanup(srv.Close)
 	var codes []string
@@ -177,6 +185,10 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 	b := bootWorld(t)
 	if _, refused := b.call("take_seat", map[string]any{"carrier": b.code, "holder": "the model"}); refused != "" {
 		t.Fatalf("the seat of %s was not taken: %s", b.code, refused)
+	}
+	// The clock of the world is held at 0600: a tool reads that minute.
+	if st, refused := b.call("carrier_state", map[string]any{}); refused != "" || st["pos"] != testMinute {
+		t.Fatalf("the world is at the minute %v (%s), want %v: the tests of a flight after noon need the clock held", st["pos"], refused, testMinute)
 	}
 	t.Run("the fares lever moves the market that it names", func(t *testing.T) {
 		b.t = t
@@ -445,8 +457,8 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 				}
 			}
 		}
-		if n != 14 || done == 0 {
-			t.Errorf("%d levers name a class and %d calls were done with a move: the test was written for 14 levers, and 1 call or more is done", n, done)
+		if n != 15 || done == 0 {
+			t.Errorf("%d levers name a class and %d calls were done with a move: the test was written for 15 levers, and 1 call or more is done", n, done)
 		}
 		if cancelled.Number == "" {
 			t.Fatal("no flight was cancelled")
@@ -485,6 +497,63 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 		}
 		if asked != 3 {
 			t.Errorf("%d levers asked the machine of a cancelled flight: the test was written for 3 (cancel, retime, substitute)", asked)
+		}
+	})
+	t.Run("the crew levers move a crew member", func(t *testing.T) {
+		b.t = t
+		// The clock is held at 0600. The model adds a sick-out of its own
+		// carrier with the tool inject: 1 member in 2 of those who have
+		// not reported calls in sick, and the plan expects to cancel the
+		// flights that no reserve on call takes, for crew. For such a
+		// flight that leaves an airport which is no crew base the model
+		// positions a reserve crew, and for one that leaves a crew base it
+		// calls a standby crew. Each answer is done with 2 moves: a crew
+		// member from on reserve to on duty, and the flight from uncovered
+		// to scheduled. The test takes the first flight that each lever
+		// moves, and does not name it: who is sick is by the date. A
+		// flight that the lever does not take is refused with a sentence.
+		if out, refused := b.call("inject", map[string]any{"kind": "sickout", "carrier": b.code, "rate": 0.5}); refused != "" {
+			t.Fatalf("the sick-out of %s: %v %s", b.code, out, refused)
+		}
+		flights := append([]world.Flight(nil), b.sim.Flights[b.code]...)
+		sort.Slice(flights, func(i, j int) bool {
+			if flights[i].DepMin != flights[j].DepMin {
+				return flights[i].DepMin < flights[j].DepMin
+			}
+			return flights[i].Number+flights[i].From < flights[j].Number+flights[j].From
+		})
+		for _, kind := range []string{"position", "reserves"} {
+			tried, found := 0, false
+			for _, f := range flights {
+				if f.DepMin <= 10*60 {
+					continue
+				}
+				tried++
+				out, refused := b.call("act", map[string]any{"kind": kind, "flight": f.Carrier + f.Number, "board": f.From})
+				if refused != "" {
+					continue
+				}
+				found = true
+				subject := f.Carrier + f.Number + " from " + f.From
+				moves, _ := out["moves"].([]any)
+				if out["ok"] != "done" || len(moves) != 2 {
+					t.Fatalf("%s for %s answered %v, want done with 2 moves", kind, subject, out)
+				}
+				member, _ := moves[0].(map[string]any)
+				flight, _ := moves[1].(map[string]any)
+				if want := map[string]any{"class": "flight", "subject": subject, "was": "uncovered", "on": "be covered", "is": "scheduled", "what": flight["what"]}; !reflect.DeepEqual(flight, want) {
+					t.Errorf("%s: the move of the flight is %v, want %v", kind, flight, want)
+				}
+				of := map[string]string{"position": "a reserve crew of ", "reserves": "a reserve crew at " + f.From + " for " + subject}[kind]
+				if member["class"] != "crew member" || member["was"] != "on reserve" || member["on"] != "be called out" || member["is"] != "on duty" ||
+					!strings.HasPrefix(fmt.Sprint(member["subject"]), of) || !strings.HasSuffix(fmt.Sprint(member["subject"]), " for "+subject) {
+					t.Errorf("%s: the move of the crew member is %v, want %q from on reserve to on duty by a call", kind, member, of)
+				}
+				break
+			}
+			if !found {
+				t.Errorf("the lever %s moved no crew member: %d flights were tried", kind, tried)
+			}
 		}
 	})
 	t.Run("a session holds 1 seat", func(t *testing.T) {

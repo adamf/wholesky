@@ -26,7 +26,7 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <header><span>The operations centre of <i>{{CODE}}</i>: weather, slots and crews, and what a disruption will cost under each recovery policy.</span> <span class="muted">day <i id="clock">--:--</i></span> <span class="muted" id="manual"></span>
 <span style="margin-left:auto"><a href="https://github.com/adamf/wholesky/blob/main/docs/noc.md">how this works →</a></span></header>
 <main>
-<section class="wide"><h2>The day so far</h2><div class="kpis" id="day"></div></section>
+<section class="wide"><h2>The day so far</h2><div class="kpis" id="day"></div><div id="laws"></div></section>
 
 <section class="wide"><h2>What the passengers of cancelled flights were told</h2>
 <p class="muted" style="margin:0" id="told"></p></section>
@@ -128,6 +128,15 @@ const money = c => { const d = c/100, s = d < 0 ? "-" : "", a = Math.abs(d); ret
 const hm = m => { m = Math.round(m); return String(Math.floor(m/60)%24).padStart(2,"0") + String(m%60).padStart(2,"0"); };
 function cell(tr, v, cls) { const td = document.createElement("td"); td.textContent = v; if (cls) td.className = cls; tr.appendChild(td); return td; }
 function rows(tbody, list, fn) { tbody.replaceChildren(); for (const x of list) { const tr = document.createElement("tr"); fn(tr, x); tbody.appendChild(tr); } }
+/* A law that is broken, in its words: the law, the count of its breaches,
+   the count of the flights that were held against it, what the law says,
+   and the first breach as the world says it. 1 flight can have 2 breaches:
+   a breach is 1 party that holds another time. The noc tool of a seat has the
+   same words under laws: about, and subject and text of first. A law that
+   holds has its tile and no line. */
+function lawText(l) { const n=(k,w,ws)=>k+" "+(k===1?w:ws); return "law "+l.law+" is broken: "+n(l.breaches,"breach","breaches")+". The world held "+n(l.checked,"flight","flights")+" against it. The law: "+l.about+"."+(l.first ? " The first breach: "+l.first.subject+": "+l.first.text+"." : ""); }
+function lawTexts(laws) { return (laws||[]).filter(l=>l.breaches>0).map(lawText); }
+function lawLines(box, laws) { if(!box) return; box.textContent=""; lawTexts(laws).forEach(x=>{ const p=document.createElement("p"); p.textContent=x; p.style.color="var(--warn)"; box.appendChild(p); }); }
 function tile(box, label, value, cls) { const d = document.createElement("div"); d.className = "kpi " + (cls||""); const b = document.createElement("b"); b.textContent = value; const s = document.createElement("span"); s.textContent = label; d.append(b, s); box.appendChild(d); }
 const tip = $("tip");
 function showTip(e, head, line) { tip.replaceChildren(); const b = document.createElement("b"); b.textContent = head; const s = document.createElement("span"); s.textContent = line; tip.append(b, s); tip.style.display = "block"; const r = e.target.getBoundingClientRect ? e.target.getBoundingClientRect() : {left:e.clientX, top:e.clientY}; tip.style.left = (e.clientX || r.left) + 12 + "px"; tip.style.top = (e.clientY || r.top) + 12 + "px"; }
@@ -284,7 +293,7 @@ async function state() {
   tile(d, "cancelled", v.day.cancelled, v.day.cancelled ? "bad" : ""); tile(d, "of them for crew", v.day.crew_cancelled); tile(d, "slotted", v.day.slotted);
   tile(d, "reserves called", v.day.reserves); tile(d, "on the extension", v.day.extended); tile(d, "legs with no aircraft", v.day.no_aircraft, v.day.no_aircraft ? "bad" : "");
   tile(d, "crews that change aircraft", v.day.crew_changes); tile(d, "crews that kept their aircraft", v.day.crew_kept); tile(d, "legs that wait for such a crew", v.day.late_crew, v.day.late_crew ? "bad" : ""); tile(d, "minutes for a crew", v.day.late_crew_min);
-  (v.laws||[]).forEach(l=>tile(d, "law "+l.law+": breaches in "+l.checked+" flights", l.breaches)); tile(d, "waited for connections", v.day.waited); tile(d, "minutes waited", v.day.wait_min); tile(d, "connections saved", v.day.connections_saved);
+  (v.laws||[]).forEach(l=>tile(d, "law "+l.law+": breaches in "+l.checked+" flights", l.breaches, l.breaches ? "bad" : "")); lawLines($("laws"), v.laws); tile(d, "waited for connections", v.day.waited); tile(d, "minutes waited", v.day.wait_min); tile(d, "connections saved", v.day.connections_saved);
   tile(d, "wait longer for a runway", v.day.queued); tile(d, "minutes for a runway", v.day.queue_min); tile(d, "stopped by a night rule", v.day.night, v.day.night ? "bad" : "");
   tile(d, "wait for a gate", v.day.gate_waits); tile(d, "minutes for a gate", v.day.gate_wait_min); tile(d, "sent to a remote stand", v.day.remote_stands, v.day.remote_stands ? "bad" : ""); tile(d, "wide-body arrivals that wait", v.day.gate_waits_wide); tile(d, "de-iced", v.day.deiced); tile(d, "minutes of de-icing", v.day.deice_min); tile(d, "cost of de-icing", money(v.day.deice_cost || 0));
   rows($("tails"), v.out_of_place || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, (a.airborne ? "lands at " : "") + a.at + (a.since ? " since " + a.since : "")); cell(tr, (a.stranded || []).join(", "), "wrap"); cell(tr, (a.next || []).slice(0, 3).join(", "), "wrap"); });

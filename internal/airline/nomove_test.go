@@ -53,6 +53,9 @@ func (w *doorWorld) Act(ctx context.Context, _ string, a Action) (string, error)
 	case "fares":
 		w.mult = a.Multiplier
 		return fmt.Sprintf("fares now ×%.2f", a.Multiplier), nil
+	case "reaccommodate":
+		// The policy, and a pass over a flight that tells no move.
+		return "the policy is " + a.Policy, nil
 	}
 	return "", fmt.Errorf("no such lever in the test")
 }
@@ -86,7 +89,7 @@ func TestALeverOfAClassSaysDoneWithAMove(t *testing.T) {
 			classed = append(classed, a.Kind+" "+string(a.Class))
 		}
 	}
-	if want := []string{"cancel flight", "reinstate flight", "retime flight", "substitute flight", "class cabin", "authorize cabin", "capacity cabin", "lift cabin", "ready slot", "reserves crew member", "swap flight", "ferry aircraft", "position crew member", "standby crew member"}; !reflect.DeepEqual(classed, want) {
+	if want := []string{"cancel flight", "reinstate flight", "retime flight", "substitute flight", "class cabin", "authorize cabin", "capacity cabin", "lift cabin", "reaccommodate coupon", "ready slot", "reserves crew member", "swap flight", "ferry aircraft", "position crew member", "standby crew member"}; !reflect.DeepEqual(classed, want) {
 		t.Errorf("the levers that name a class are %v, and this test was written for %v", classed, want)
 	}
 	reg := New(time.Minute)
@@ -119,6 +122,17 @@ func TestALeverOfAClassSaysDoneWithAMove(t *testing.T) {
 	}
 	if code, out := post(`{"kind":"fares","multiplier":0.9}`); code != 200 || out["ok"] != "done" || out["was"] != "×1.00" || out["is"] != "×0.90" || out["moves"] != nil || out["note"] != nil {
 		t.Errorf("the fares lever answered %d %v, want done with was and is", code, out)
+	}
+	// reaccommodate is 2 levers with 1 name. With no flight it sets the
+	// policy, which is a value: done, with no move. With a flight it moves
+	// the passengers of the flight: the lever of this world tells no move,
+	// and the answer does not say done.
+	if code, out := post(`{"kind":"reaccommodate","policy":"own"}`); code != 200 || out["ok"] != "done" || out["note"] != nil {
+		t.Errorf("the policy of reaccommodate answered %d %v, want done", code, out)
+	}
+	if code, out := post(`{"kind":"reaccommodate","policy":"own","flight":"UA0117","board":"ORD"}`); code != 200 || out["ok"] != NoMove ||
+		out["note"] != "the lever reaccommodate moves a coupon, and the world told no move of one: it did not say what it changed. Read the coupon again before you go on" {
+		t.Errorf("reaccommodate with a flight that told no move answered %d %v, want %q", code, out, NoMove)
 	}
 }
 
@@ -197,6 +211,10 @@ func TestThePagesShowTheAnswerOfACommand(t *testing.T) {
 	add(post("/carrier/UA/act", `{"kind":"retime","flight":"UA0117","board":"ORD","minutes":30}`))
 	add(post("/carrier/UA/act", `{"kind":"fares","multiplier":0.9}`))
 	add(post("/carrier/UA/act", `{"kind":"fares","multiplier":0.9,"from":"ORD"}`))
+	// The refusal of a machine with commands, as the world answers a swap
+	// of 2 aircraft that have no leg still to leave (the test of the swap
+	// through the route in package sim has this body).
+	add(false, `{"error":"aircraft N1 is on the ground, fit and cannot take a leg: N1 and N2 have no leg that has not left: a swap of the 2 changes nothing. It can: swap, ferry.","refusal":{"class":"aircraft","subject":"N1","is":"on the ground, fit","asked":"take a leg","why":"N1 and N2 have no leg that has not left: a swap of the 2 changes nothing","can":["swap","ferry"]}}`)
 	// A decision whose choice the world cannot carry out.
 	if err := reg.SetManual("UA", token, "ops", true); err != nil {
 		t.Fatal(err)
@@ -234,7 +252,7 @@ func TestThePagesShowTheAnswerOfACommand(t *testing.T) {
 		"moved: flight UA0117 from ORD: cancel · was scheduled · is cancelled · no crew",
 		"--",
 		"✕ flight UA0117 from ORD is cancelled and cannot cancel. Nothing can be asked of it.",
-		"flight UA0117 from ORD is cancelled · asked: cancel · it can: nothing more",
+		"flight UA0117 from ORD is cancelled · asked: cancel · Nothing can be asked of it.",
 		"--",
 		"? retimed by 30 minutes",
 		"the lever retime moves a flight, and the world told no move of one: it did not say what it changed. Read the flight again before you go on",
@@ -244,8 +262,11 @@ func TestThePagesShowTheAnswerOfACommand(t *testing.T) {
 		"--",
 		"✕ the lever fares has from and no to: the 2 name 1 thing, and 1 of them alone names nothing. Give the 2, or neither where the lever takes none",
 		"--",
+		"✕ aircraft N1 is on the ground, fit and cannot take a leg: N1 and N2 have no leg that has not left: a swap of the 2 changes nothing. It can: swap, ferry.",
+		"aircraft N1 is on the ground, fit · asked: take a leg · It can: swap, ferry.",
+		"--",
 		"✕ flight UA0117 from ORD is cancelled and cannot cancel. Nothing can be asked of it.",
-		"flight UA0117 from ORD is cancelled · asked: cancel · it can: nothing more",
+		"flight UA0117 from ORD is cancelled · asked: cancel · Nothing can be asked of it.",
 		"the decision " + id + " is closed with the answer cancel: it takes no second answer",
 		"--",
 		"",

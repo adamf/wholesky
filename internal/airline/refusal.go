@@ -2,6 +2,7 @@ package airline
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net/http"
 	"sync"
@@ -54,6 +55,25 @@ import (
 // to it on a world that runs: the word in an answer is a fault of the
 // lever's code.
 const NoMove = "no move"
+
+// classWith is the field that makes a lever a move, for a lever that is
+// 2 levers with 1 name. reaccommodate with a flight moves the passengers
+// of that flight, and the server holds its answer to a move or a refusal.
+// With no flight it sets the carrier's policy, which is a value: its
+// answer is done with no move. The cure is a lever of its own for the
+// policy, and this table is then empty.
+var classWith = map[string]string{"reaccommodate": "flight"}
+
+// movesAThing says a request for a lever is a move of a thing of the
+// lever's class: the lever names a class, and the request has the field
+// that makes it a move, where the lever has such a field.
+func (a ActionInfo) movesAThing(raw map[string]json.RawMessage) bool {
+	if a.Class == "" {
+		return false
+	}
+	field, ok := classWith[a.Kind]
+	return !ok || given(raw[field])
+}
 
 // Refusal is the refusal of a machine as a seat reads it. Class is the
 // class of the thing and Subject its name. Is is the state that the thing

@@ -2508,6 +2508,38 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   2027: such a world is flown with the calendar, whatever the option
   says (`TestAWorldOfWeekLinesIsFlownWithTheCalendar`). `skyd` has the
   calendar on, so a world that a person started was right.
+- **A swap of 2 aircraft with no leg still to leave was an error in
+  plain words.** The stream "tools" found it on 1 January 2027. When each
+  leg of the 2 aircraft had left, the answer had the status 400 and the
+  plan's own words, "N1 and N2 have no legs still to fly", with no state
+  and no command. It is now the refusal of the aircraft's machine: "N1
+  and N2 have no leg that has not left: a swap of the 2 changes nothing",
+  with the commands swap and ferry (`internal/sim`, `swapTailsFor`).
+- **The reaccommodate lever told its moves, and nothing held it to
+  them.** Its line in the list of the levers had no class. The lever now
+  names the class coupon, the passenger of a disrupted leg. With a flight
+  its answer is done with 1 move for each booking that went from left to
+  moved, or the refusal of that machine. An answer with a flight and no
+  move says "no move". The 2 levers with 1 name are still open, below.
+- **A page of a seat had its own words for a refusal.** For a thing
+  with no command the page said "it can: nothing more", and the sentence
+  of the machine says "Nothing can be asked of it." The page now has the
+  machine's words for the 2 cases: "It can: swap, ferry." and "Nothing can
+  be asked of it." (`internal/airline`, `answerJS`).
+- **The page of the operations centre showed a broken law as a count.**
+  The tile of a law has the count of its breaches. The words of the law
+  and of the first breach were in the view, and the page did not show
+  them. Under the tiles the page now has 1 line for each broken law: "law
+  N1 is broken: 2 breaches. The world held 1 flight against it. The law:
+  … The first breach: BA0102 from XAA: departure control has the
+  departure at 1300 …". The tool `noc` has the same words under `laws`.
+- **The tests of the tools on a booted world ran at the minute of the
+  wall clock.** A booted world has the minute of the wall clock, and no
+  other package could set it. The test of the levers that name a class
+  takes flights that leave after noon: with the clock at 2300 each lever
+  was refused and the test failed. The stream "tools" found it on 1
+  January 2027, before the test was on the main branch. A world now has
+  `HoldClock`, and the tests of `cmd/skyagent` hold 0600.
 
 ## Open: the day and its clock
 
@@ -3684,10 +3716,28 @@ the fixed list, because the world still flies the schedule of before.
   [the checks](noc.md#the-checks).
 
 - **The lever reaccommodate is 2 levers with 1 name.** With a flight it
-  moves passengers, and with no flight it sets the carrier's policy. So
-  its line in the list of the levers has no class, and the server does not
-  hold that its answer has a move. The cure: the policy is a value of a
-  lever of its own.
+  moves passengers, and with no flight it sets the carrier's policy. Its
+  line in the list of the levers names the class coupon, and the server
+  holds that its answer has a move when the call has a flight. That rule
+  is for this 1 lever (`internal/airline`, `classWith`), and no machine
+  has it. The cure: the policy is a value of a lever of its own.
+- **The crew levers and the ready lever refuse in plain words.** The
+  stream "tools" found it on 1 January 2027. These answers have the
+  status 400 and 1 sentence, with no state and no command: "no crew could
+  be positioned for U21 BFS-BHX: no reserve at LGW can fly the rest of
+  the duty", "no flight of U2 goes from a crew base to BRS in time",
+  "U20283 is not a crew cancellation" and "U20338 holds no slot".
+  Each is a move that a machine does not have for the state of its thing:
+  the crew member's, the flight's or the slot's. The cure: the refusal of
+  that machine, as the swap and the ferry have it.
+- **A test of another package cannot make the day of a small world by
+  hand.** The tests of the swap, the ferry and the reaccommodate lever
+  with hand-worked answers are at the seat's route, in package `sim`:
+  they give each flight its aircraft, cancel a leg in the plan and stop a
+  pass of a cancelled flight, and a test of `cmd/skyagent` can do none of
+  those. The tool gives the answer of the route whole, and a test holds
+  that. The ready lever and the crew levers have tests through the tool
+  too, on a booted world.
 
 ## Open: passengers and bags
 

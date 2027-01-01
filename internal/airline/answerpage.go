@@ -10,9 +10,13 @@ package airline
 // it (the thing, the event, the state that it was in and the state that
 // it is in) and the value that the lever set, before and after. A command
 // that the world refused shows the sentence of the refusal, and for a
-// refusal of a machine the state of the thing and what can be asked of
-// it. Until 31 December 2026 a page showed the result or the error and
-// no more, and the answer to a decision showed nothing when it was taken.
+// refusal of a machine the state of the thing and the commands that can
+// be asked of it, as the tool of a seat has them under can and in the
+// words of the machine's sentence: "It can: swap, ferry." A thing with no
+// command has "Nothing can be asked of it." Until 31 December 2026 a page
+// showed the result or the error and no more, and the answer to a decision
+// showed nothing when it was taken. Until 1 January 2027 the page said "it
+// can: nothing more" for a thing with no command.
 //
 // answerLines gives the answer as lines of text. showAnswer puts them in
 // an element as text, so markup in a name is shown and not run.
@@ -25,7 +29,7 @@ function answerLines(ok,d){ d=d||{}; const out=[];
     return out; }
   out.push("✕ "+(d.error||"the world did not answer"));
   const r=d.refusal;
-  if(r) out.push(r.class+" "+r.subject+" is "+r.is+" · asked: "+r.asked+" · it can: "+((r.can||[]).length?r.can.join(", "):"nothing more"));
+  if(r) out.push(r.class+" "+r.subject+" is "+r.is+" · asked: "+r.asked+" · "+((r.can||[]).length?"It can: "+r.can.join(", ")+".":"Nothing can be asked of it."));
   if(d.decided) out.push("the decision "+d.decided.id+" is closed with the answer "+d.decided.option+": it takes no second answer");
   (d.moves||[]).forEach(m=>out.push("made before it stopped: "+moveText(m)));
   return out; }
