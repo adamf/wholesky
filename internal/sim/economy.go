@@ -14,6 +14,7 @@ import (
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/airport"
 	"github.com/adamf/wholesky/internal/cabins"
+	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/fuel"
 	"github.com/adamf/wholesky/internal/growth"
@@ -33,6 +34,11 @@ import (
 
 // economy is one world's economy.
 type economy struct {
+	// first is the date of day 0 of the economy in the world: the earliest
+	// date that a carrier of the world has in its first operating day
+	// (firstDate). The day of the economy of a carrier's operating day is
+	// counted from it (Sim.fuelDay).
+	first time.Time
 	// pools is the factor of each carrier's pool by kind of market
 	// (pool.go).
 	pools poolShares
@@ -114,12 +120,40 @@ func airportDeal(model equipment.Model) float64 {
 	return 1
 }
 
+// firstDate is the date on which the economy of a world starts when none
+// is given: the earliest date that a carrier of the world has in its first
+// operating day. In a world by the UTC clock that is the date of the wire.
+// In a world by the local clock a carrier has that date or the date after
+// (dayplan.Days), and the earliest of them is the date of the wire, but
+// for a world in which each carrier is in the date after.
+//
+// Until 1 January 2027 the economy started on the date of the wire in
+// each world. A world whose only carrier begins its day 19 hours after
+// 00:00 UTC had an economy that was 1 day old on the carrier's first day:
+// the carrier paid for its fuel with hedges of the day before, its fares
+// had another fuel part, and its flights another count of travellers, than
+// the same world at 00:00 UTC.
+func firstDate(m *world.Manifest, wire time.Time) time.Time {
+	days := dayplan.DaysOf(m, wire)
+	first := time.Time{}
+	for _, c := range m.Carriers {
+		if d := days.Date(c.Designator, wire); first.IsZero() || d.Before(first) {
+			first = d
+		}
+	}
+	if first.IsZero() {
+		return wire
+	}
+	return first
+}
+
 func (s *Sim) initEconomy(m *world.Manifest, opts Options) {
+	first := firstDate(m, opts.day(m))
 	start := opts.EconomyStart
 	if start.IsZero() {
-		start = opts.day(m)
+		start = first
 	}
-	e := &economy{fuel: fuel.New(start, m.Seed), deps: map[string]int{}, region: map[string]string{},
+	e := &economy{first: first, fuel: fuel.New(start, m.Seed), deps: map[string]int{}, region: map[string]string{},
 		fleets: map[string]map[string]equipment.Aircraft{}, regional: map[string]map[string]equipment.Aircraft{},
 		index: map[int]float64{}, hedges: map[string][]fuel.Hedge{}, burn: map[string]float64{}, books: map[string]*growth.Book{},
 		seatFuel: seatFuels(m.Flights), paid: map[string]paidFuel{}}

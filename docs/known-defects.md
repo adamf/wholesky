@@ -2180,6 +2180,21 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   keeps `Options.Calm`. The test of the defects of a carrier in the day
   before keeps its drawn day, because it needs the defects. With the
   fix, 20 of the 21 tests of those files hold on each of the 366 dates.
+- **The economy of a world started on a date that no carrier of it
+  had.** Fixed on 1 January 2027. The economy started on the date of
+  the wire. A world whose only carrier begins its day 19 hours after
+  00:00 UTC is in the date after, so its economy was 1 day old on the
+  carrier's first day. On 13 January that carrier paid 3.7584 a gallon
+  with its hedges where the same carrier at 00:00 UTC paid 3.7972, the
+  fuel part of its fares was 10 dollars and not 11, and its flights had
+  more travellers: the fill sold 104 seats and not 103. The cost of its
+  hedges differed for the same cause, and the test excused it. The
+  economy now starts on the earliest date that
+  a carrier of the world has (`firstDate`), and the day of the economy
+  of a carrier's operating day is counted from that date (`fuelDay`).
+  The test has no excuse for the hedges. The upgrade that the gate of
+  that world sells more is another cause, and it stays open: on 15
+  July it sells 6 where the world at 00:00 UTC sells 5.
 
 ## Open: the day and its clock
 
@@ -2477,18 +2492,18 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: the schedule by the local clock
 
-- **A world that is moved by 19 hours sells other counts on some
-  dates.** Found on 31 December 2026 by a sweep of the dates.
-  `TestAShiftedCarrierFliesTheSameDays` fails on 73 of the 366 dates
-  in a still world, and only for the world that is moved by 19
-  hours: on 13 January the fill sold 104 seats on
-  flight 0001 where the world at 00:00 UTC sold 103, and the counts at
-  the gate differ with it. The carrier of that world is in the date
-  after, and the count of the travellers of a market follows the fuel
-  of the carrier's day (`fuelDay`, `fuelDemand`): that is the lead, by
-  reading and not by a measure. The test names the hedges and the
-  upgrade of that world as open for the same reason. Not fixed: the
-  test does not hold on each date.
+- **A world that is moved from 00:00 UTC is not the same world on
+  some dates.** Found on 31 December 2026 by a sweep of the dates with
+  `TestAShiftedCarrierFliesTheSameDays`. 1 cause is fixed (the economy
+  of a world whose carriers are each in the date after, in the fixed
+  list). With that fix the test fails on 37 of the 366 dates, where it
+  failed on 73: 30 dates from 17 March to 20 April, 4 in late August,
+  2 in November and 19 December. 2 more causes were seen and not read.
+  On 20 March the cost of the refunds of the first day is 8,416.80 at
+  00:00 UTC and 8,295.74 in the world that is moved by 9 hours and in
+  the world that is moved by 19 hours. On 19 December the world that is
+  moved by 19 hours flies 1 February: the test names its day as the
+  date before, and that date did not resolve from 1 January.
 
 - **A passenger with no booking is on board with no record.** Found on
   31 December 2026. A passenger who comes to the airport with no

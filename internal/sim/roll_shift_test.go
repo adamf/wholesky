@@ -91,15 +91,14 @@ func gateWords(line string) (exact, gate string) {
 	return strings.Join(e, " "), strings.Join(g, " ")
 }
 
-// openIn19 is the words of a scorecard that differ in the world that is
-// moved by 19 hours, by 2 causes that are open (docs/known-defects.md).
-// That world flies the date of the wire before, and the cost of its
-// hedges is another: "hedges", and the cost, the profit and the margin
-// that have it in them. And its gate sells 1 upgrade more: the 3 words of
-// the upgrades, and the revenue, the profit, the margin and the ancillary
-// revenue that have them in them.
-func openIn19(w string) bool {
-	for _, key := range []string{"hedges:", "Cost:", "Revenue:", "Profit:", "Margin:", "Ancillary:", "UPG:", "UpgradesSold:", "UpgradeCents:"} {
+// upgradeIn19 is the words of a scorecard that differ in the world that is
+// moved by 19 hours, by 1 cause that is open (docs/known-defects.md): its
+// gate sells 1 upgrade more. They are the 3 words of the upgrades, and the
+// revenue, the profit, the margin and the ancillary revenue that have them
+// in them. Until 1 January 2027 the words of the cost of the hedges were
+// open too: that cause is fixed (firstDate in economy.go).
+func upgradeIn19(w string) bool {
+	for _, key := range []string{"Revenue:", "Profit:", "Margin:", "Ancillary:", "UPG:", "UpgradesSold:", "UpgradeCents:"} {
 		if strings.Contains(w, key) {
 			return true
 		}
@@ -271,12 +270,18 @@ func flyShiftedWorld(t *testing.T, start int, zone string, wire time.Time, first
 // at 05:00 by the carrier's clock in the 3 worlds, and changes nothing for
 // the carrier.
 //
-// 3 figures of the passengers' day are open, each by a cause with a name
-// (docs/known-defects.md), and the test says each one that it meets: the
-// cost of the hedges and 1 upgrade at the gate in the world that is moved
-// by 19 hours, and the passengers of a connection across 00:00 UTC after a
-// cancellation. Each other figure that differs fails the test, on each
-// date.
+// 2 figures of the passengers' day are open, each by a cause with a name
+// (docs/known-defects.md), and the test says each one that it meets: 1
+// upgrade at the gate in the world that is moved by 19 hours, and the
+// passengers of a connection across 00:00 UTC after a cancellation. Each
+// other figure that differs fails the test, on each date.
+//
+// Until 1 January 2027 the test excused the cost of the hedges in the
+// world that is moved by 19 hours too, and it failed on some dates for
+// the seats that the fill of that world sold. The 2 had 1 cause: the
+// economy of that world started on the date of the wire, 1 date before
+// the first day of its carrier, so the carrier's fuel was of another day
+// (firstDate in economy.go).
 func TestAShiftedCarrierFliesTheSameDays(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots 3 worlds")
@@ -322,20 +327,20 @@ func TestAShiftedCarrierFliesTheSameDays(t *testing.T) {
 					for k := range a {
 						if k < len(b) && a[k] != b[k] {
 							was, now = append(was, a[k]), append(now, b[k])
-							in19 = in19 && openIn19(a[k])
+							in19 = in19 && upgradeIn19(a[k])
 						}
 					}
 					// Each figure of the passengers' day is the same, but
-					// for 3 causes that are open and have a name each
-					// (docs/known-defects.md): the hedges and the upgrade
-					// of the world that is moved by 19 hours, and a
-					// connection across 00:00 UTC after a cancellation.
+					// for 2 causes that are open and have a name each
+					// (docs/known-defects.md): the upgrade of the world
+					// that is moved by 19 hours, and a connection across
+					// 00:00 UTC after a cancellation.
 					var d int64
 					fmt.Sscanf(strings.TrimPrefix(base[i], gateFigure), "day %d", &d)
 					why := ""
 					switch {
 					case in19:
-						why = "the hedges or the upgrade of the world that is moved by 19 hours"
+						why = "the upgrade of the world that is moved by 19 hours"
 					case across[d]:
 						why = "a connection across 00:00 UTC after a cancellation"
 					}
@@ -365,5 +370,48 @@ func TestAShiftedCarrierFliesTheSameDays(t *testing.T) {
 	}
 	if testing.Verbose() {
 		t.Log("\n" + strings.Join(base, "\n"))
+	}
+}
+
+// The economy of a world starts on a date that a carrier of the world
+// has.
+//
+// The date of the wire is 12 January. In the world at 00:00 UTC the
+// carrier's first day is 12 January, and the economy starts on it. In the
+// world that is moved by 9 hours the day begins at 09:00 UTC, which is
+// 00:00 of 12 January at the hub: 12 January. In the world that is moved
+// by 19 hours the day begins at 19:00 UTC, which is 00:00 of 13 January at
+// the hub. No carrier of that world has 12 January, and its economy starts
+// on 13 January. With a second carrier whose day begins at 00:00 UTC, the
+// world has a carrier in 12 January, and the economy starts on that date.
+//
+// Until 1 January 2027 the economy of each world started on the date of
+// the wire. The carrier of the third world paid for its fuel with hedges
+// that were 1 day old on its first day: on 13 January it paid 3.7584 a
+// gallon where the same carrier at 00:00 UTC paid 3.7972, its fares had a
+// fuel part of 10 dollars and not 11, and its flights had more travellers.
+func TestTheEconomyStartsOnADateThatACarrierHas(t *testing.T) {
+	wire := time.Date(2027, 1, 12, 0, 0, 0, 0, time.UTC)
+	for _, c := range []struct {
+		name  string
+		start int
+		zone  string
+		want  time.Time
+	}{
+		{"at 00:00 UTC", 0, "Etc/UTC", wire},
+		{"moved by 9 hours", 540, "Etc/GMT+9", wire},
+		{"moved by 19 hours", 1140, "Etc/GMT-5", wire.AddDate(0, 0, 1)},
+	} {
+		if got := firstDate(shiftedWorld(c.start, c.zone, "N100"), wire); !got.Equal(c.want) {
+			t.Errorf("the world %s: the economy starts on %s; want %s", c.name, got.Format("2 January"), c.want.Format("2 January"))
+		}
+	}
+	// 2 carriers: 1 in the date after, and 1 whose day begins at 00:00 UTC
+	// at a hub on the UTC clock. The economy starts on the earlier date.
+	m := shiftedWorld(1140, "Etc/GMT-5", "N100")
+	m.Airports = append(m.Airports, world.Airport{IATA: "XUT", ICAO: "XXUT", Name: "XUT", City: "XUT", Country: "Testland", Lat: 50, Lon: 0, TZ: "Etc/UTC"})
+	m.Carriers = append(m.Carriers, world.Carrier{Designator: "YY", Name: "YY Airways", Country: "Testland", ICAO: "YYX", Hub: "XUT"})
+	if got := firstDate(m, wire); !got.Equal(wire) {
+		t.Errorf("a world with a carrier in 12 January and a carrier in 13 January: the economy starts on %s; want 12 January", got.Format("2 January"))
 	}
 }

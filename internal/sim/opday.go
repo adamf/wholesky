@@ -371,7 +371,15 @@ func (s *Sim) clockMinute(f world.Flight) int {
 // flight of an operating day, the price of the date of that day: the date
 // at its hub when the day begins, which is the UTC date or the date after.
 func (s *Sim) fuelDay(code string) int {
-	ahead := int(s.dateOf(code).Sub(s.BookingDate).Hours()/24 + 0.5)
+	// The days are counted from the date of day 0 of the economy, which
+	// is the earliest date that a carrier of the world has. Until 1
+	// January 2027 they were counted from the date of the wire, which no
+	// carrier has in a world whose carriers are each in the date after.
+	first := s.BookingDate
+	if s.econ != nil && !s.econ.first.IsZero() {
+		first = s.econ.first
+	}
+	ahead := int(s.dateOf(code).Sub(first).Hours()/24 + 0.5)
 	return int(s.dayOf(code)) + ahead
 }
 
