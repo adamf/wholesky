@@ -109,6 +109,7 @@ td.mono{font-family:var(--mono);font-size:.82rem}
 .tabs.n5{grid-template-columns:repeat(5,minmax(0,1fr))}
 .tabs.n6{grid-template-columns:repeat(6,minmax(0,1fr))}
 .tabs.n8{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tabs.n9{grid-template-columns:repeat(3,minmax(0,1fr))}
 .cat{appearance:none;border:1px solid var(--line);background:var(--panel);color:var(--text);border-radius:10px;padding:.8rem .9rem;text-align:left;font:inherit;cursor:pointer;display:flex;flex-direction:column;gap:.15rem;min-width:0;min-height:4.8rem}
 .cat:hover{background:var(--panel-2)}
 .cat[aria-expanded="true"]{border-color:var(--amber);background:var(--panel-2);box-shadow:inset 0 3px 0 var(--amber)}
@@ -162,7 +163,7 @@ td.mono{font-family:var(--mono);font-size:.82rem}
 @media (max-width:960px){
   .hero{grid-template-columns:minmax(0,1fr)}
   .tiles{grid-template-columns:repeat(2,minmax(0,1fr))}
-  .tabs,.tabs.n5,.tabs.n6,.tabs.n8{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .tabs,.tabs.n5,.tabs.n6,.tabs.n8,.tabs.n9{grid-template-columns:repeat(2,minmax(0,1fr))}
   .panel{grid-template-columns:minmax(0,1fr)}
   .cards{grid-template-columns:minmax(0,1fr)}
   .arch{grid-template-columns:minmax(0,1fr)}
@@ -171,7 +172,7 @@ td.mono{font-family:var(--mono);font-size:.82rem}
 @media (max-width:720px){
   .bezel{padding:8px 8px 24px}
   .status .clock{display:none}
-  .tabs,.tabs.n5,.tabs.n6,.tabs.n8{grid-template-columns:minmax(0,1fr)}
+  .tabs,.tabs.n5,.tabs.n6,.tabs.n8,.tabs.n9{grid-template-columns:minmax(0,1fr)}
   .cat{min-height:0}
   .panel{display:grid;margin-bottom:.6rem}
   .facts{grid-template-columns:repeat(2,minmax(0,1fr))}
@@ -317,7 +318,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
   <!-- the system -->
   <section class="row" id="system" aria-labelledby="system-h">
     <h2 id="system-h">The system <span>components that match the industry's own, each stating what is specified and what is inferred</span></h2>
-    <div class="tabs n8" role="tablist">
+    <div class="tabs n9" role="tablist">
       <button class="cat" id="eye" aria-expanded="false" aria-controls="p-eye"><span class="n">Observer</span><span class="t">The eye</span><span class="s">A globe drawn from the switch's bus.</span></button>
       <button class="cat" id="carrier" aria-expanded="false" aria-controls="p-carrier"><span class="n">518 nodes</span><span class="t">Carriers</span><span class="s">Reservations and departure control, each.</span></button>
       <button class="cat" id="gds" aria-expanded="false" aria-controls="p-gds"><span class="n">3 to 5 nodes</span><span class="t">Distribution</span><span class="s">1G, 1S and 1A sell into the carriers, with 16 agencies.</span></button>
@@ -326,6 +327,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
       <button class="cat" id="ops" aria-expanded="false" aria-controls="p-ops"><span class="n">The wire to the aircraft</span><span class="t">Datalink and the towers</span><span class="s">ACARS reports, the AFTN, movement messages.</span></button>
       <button class="cat" id="fill" aria-expanded="false" aria-controls="p-fill"><span class="n">Before the day</span><span class="t">The filler and the demand</span><span class="s">The weeks of sales, then the day's bookings.</span></button>
       <button class="cat" id="audit" aria-expanded="false" aria-controls="p-audit"><span class="n">Release gate</span><span class="t">The invariant suite</span><span class="s">No oversell, message conservation, convergence.</span></button>
+      <button class="cat" id="rules" aria-expanded="false" aria-controls="p-rules"><span class="n">10 state machines</span><span class="t">The rulebook</span><span class="s">A move of a machine, or a refusal that says what can be asked.</span></button>
     </div>
 
     <div class="panel" id="p-eye" role="region" aria-labelledby="eye">
@@ -453,6 +455,20 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
         <p>Taken from the industry and the BTS record: the wire formats and their published rules, the state separation, the failure modes, and the recorded day's schedule, tails, delays by cause, cancellations and diversions.</p>
         <p style="margin-top:.6rem">Synthetic and labelled as synthetic: the passengers, the aircraft types inferred from carrier and stage length, the seat counts, and the fares. The tariff follows the shape of a published filing but copies none.</p>
       </div>
+    </div>
+    <div class="panel one" id="p-rules" role="region" aria-labelledby="rules">
+      <div>
+        <h3>Each class of thing is a state machine</h3>
+        <p>A flight, an aircraft, a crew member, a slot, a coupon, a cabin and the money of a ticket each have a table of states and moves in <code>internal/laws</code>. Each move has the needs that must hold and the rule that it is from: the movement message for a leg, 14 CFR 117 for a crew, the coupon statuses of an electronic ticket, the substitution of slots in a ground delay programme. A command changes a thing only through a move of its machine. When the state has no such move, the answer is the refusal of the machine, with the commands that the thing can take.</p>
+<pre><code>flight UA0117 from ORD is cancelled and cannot cancel. It can: reinstate.</code></pre>
+        <p>The page of the operations centre and the tool of an agent show the same words. The world also has laws for a day of flying, and <code>/invariants.json</code> reports each breach on the running world: an aircraft is in 1 place, a crew member does 1 thing at a time, nothing leaves in the past, a cabin is not oversold.</p>
+        <dl class="kv">
+          <dt>machines</dt><dd>the day of a flight · an aircraft · a crew member · a slot of a programme · the coupon of a leg · the passenger of a disrupted leg · what a party knows of a flight's time · the money of a coupon · the pool of a joint venture · the seats of a cabin</dd>
+          <dt>read</dt><dd><a href="https://github.com/adamf/wholesky/blob/main/docs/laws.md">the rulebook</a> has a diagram of each machine, drawn from its table in the code · <a href="https://github.com/adamf/wholesky/blob/main/docs/laws-money.md">the money</a> · <a href="https://github.com/adamf/wholesky/blob/main/docs/laws-cabin.md">the cabin</a></dd>
+          <dt>atlas</dt><dd><a href="atlas.html#flight-machine">a flight through a bad day</a> · <a href="atlas.html#crew-machine">an aircraft and its crews</a> · <a href="atlas.html#coupon-machine">a coupon and its money</a></dd>
+        </dl>
+      </div>
+      <figure><img src="laws/the-day-of-a-flight.svg" style="width:100%;max-width:975px;height:auto" alt="The state machine of the day of a flight. Each row is a state: cancelled, uncovered and scheduled, then out, off, on, in and diverted. A heavy line is the usual day: it goes from scheduled down to in. The moves of a bad day leave the row of scheduled and come back to it, each with the command that asks for it."><figcaption>The day of a flight: 8 states and 16 moves, drawn from the table in the code.</figcaption></figure>
     </div>
   </section>
 
