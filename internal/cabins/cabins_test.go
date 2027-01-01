@@ -2,9 +2,11 @@ package cabins
 
 import (
 	"reflect"
+	"strings"
 	"testing"
 
 	"github.com/adamf/wholesky/internal/equipment"
+	"github.com/adamf/wholesky/internal/refdata"
 )
 
 // The seats of each layout are the figures of the fleet tables that were
@@ -51,6 +53,10 @@ func TestTheLayoutsOfEachKindOfCarrier(t *testing.T) {
 	}
 	// United is a network carrier and Spirit an ultra-low-cost carrier. A
 	// type with no layout has 1 cabin of the seats that the caller gives.
+	// On and Total are by the kind of the carrier: United has American's
+	// Boeing 787-9 there, and the Airbus A380 has no layout. At is by the
+	// carrier: United has its own 787-9, with 48, 21 and 188 seats, and
+	// the A380 of a network carrier of North America is Emirates'.
 	if got := On("UA", "789", 290); !reflect.DeepEqual(got, map[string]int{"C": 30, "W": 21, "Y": 234}) || Total("UA", "789", 290) != 285 {
 		t.Errorf("United's 787-9 is %v with %d seats", got, Total("UA", "789", 290))
 	}
@@ -59,6 +65,171 @@ func TestTheLayoutsOfEachKindOfCarrier(t *testing.T) {
 	}
 	if got := On("UA", "388", 500); !reflect.DeepEqual(got, map[string]int{"Y": 500}) || Total("UA", "388", 500) != 500 {
 		t.Errorf("a type with no layout is %v, want 1 cabin of 500", got)
+	}
+	if v, n := versionAt("UA", "789"); v != "C48W21Y188" || n != 257 {
+		t.Errorf("by carrier, United's 787-9 is %s with %d seats", v, n)
+	}
+	if _, n := versionAt("UA", "388"); n != 468 {
+		t.Errorf("by carrier, United's A380 has %d seats, want Emirates' 468", n)
+	}
+	if got := len(Fleet("EK")); got != 45 {
+		t.Errorf("Emirates has %d layouts, want 45: the 39 types of its kind and the 6 with no row of the kind", got)
+	}
+	if got := len(Layouts(equipment.Network)); got != 39 {
+		t.Errorf("the kind has %d layouts, want 39", got)
+	}
+}
+
+// A configuration as a manifest writes it. F6C38W24Y256 is 6, 38, 24
+// and 256 seats. A text with a cabin 2 times, with no count, with a count
+// of 0 or with a letter that is no cabin is no configuration.
+func TestAConfigurationIsReadBack(t *testing.T) {
+	if got, ok := Parse("F6C38W24Y256"); !ok || !reflect.DeepEqual(got, map[string]int{"F": 6, "C": 38, "W": 24, "Y": 256}) {
+		t.Errorf("F6C38W24Y256 is %v (%v)", got, ok)
+	}
+	if got, ok := Parse("Y180"); !ok || !reflect.DeepEqual(got, map[string]int{"Y": 180}) || Version(got) != "Y180" {
+		t.Errorf("Y180 is %v (%v)", got, ok)
+	}
+	for _, bad := range []string{"", "Y", "Y0", "Y12Y30", "X20", "C12 Y138", "12Y", "C-2Y9"} {
+		if got, ok := Parse(bad); ok {
+			t.Errorf("%q is read as %v", bad, got)
+		}
+	}
+	for _, l := range Fleet("EK") {
+		if got, ok := Parse(l.Version()); !ok || !reflect.DeepEqual(got, l.Seats) {
+			t.Errorf("Emirates' %s: %s is read as %v", l.Type, l.Version(), got)
+		}
+	}
+}
+
+// versionAt is the configuration of a type at a carrier, and its seats.
+func versionAt(carrier, code string) (string, int) {
+	l, ok := At(carrier, code)
+	if !ok {
+		return "", 0
+	}
+	return l.Version(), l.Total()
+}
+
+// A carrier with a row in the table has its own layout. The figures are
+// those of the fleet tables that were read on 31 December 2026.
+//
+// Emirates' Boeing 777-300ER has 6, 38, 24 and 256 seats on the first
+// line of its page: 324. Its Airbus A380 has 14, 76, 56 and 322: 468.
+// British Airways' 777-300ER has 8, 76, 40 and 132: 256, where the page
+// gives a total of 258. American's has 8, 52, 28 and 216: 304, which
+// each network carrier had before. United's Boeing 737-800 has 16 and
+// 150: 166. Lufthansa's page has "var." for the cabins of its Airbus
+// A320 and 168 seats: the aircraft has 1 cabin. JetBlue's A321 has 16
+// seats in front on 35 of its 63 aircraft, and a low-cost carrier's has
+// 1 cabin of 220.
+func TestACarrierHasItsOwnLayout(t *testing.T) {
+	for _, c := range []struct {
+		carrier, code, version string
+		seats                  int
+	}{
+		{"EK", "77W", "F6C38W24Y256", 324}, {"EK", "388", "F14C76W56Y322", 468}, {"BA", "77W", "F8C76W40Y132", 256},
+		{"AA", "77W", "F8C52W28Y216", 304}, {"UA", "73H", "C16Y150", 166}, {"UA", "789", "C48W21Y188", 257},
+		{"LH", "320", "Y168", 168}, {"B6", "321", "C16Y143", 159}, {"F3", "321", "Y220", 220}, {"ek", "77W", "F6C38W24Y256", 324},
+	} {
+		if v, n := versionAt(c.carrier, c.code); v != c.version || n != c.seats {
+			t.Errorf("%s %s is %s with %d seats, want %s with %d", c.carrier, c.code, v, n, c.version, c.seats)
+		}
+	}
+	if l, _ := At("EK", "77W"); l.Page != "https://en.wikipedia.org/wiki/Emirates_fleet" || l.Source == "" {
+		t.Errorf("Emirates' 777-300ER has the page %q and the source %q", l.Page, l.Source)
+	}
+	// The map of a layout is a copy.
+	l, _ := At("EK", "388")
+	l.Seats[First] = 1
+	if again, _ := At("EK", "388"); again.Seats[First] != 14 {
+		t.Errorf("a change to a layout's copy changed the layout: %d seats in first", again.Seats[First])
+	}
+}
+
+// A carrier with no row for a type has the row of the carrier of its
+// kind and its region that has the most aircraft of the type.
+//
+// Iberia is a network carrier of Europe with no row. Of the network
+// carriers of Europe with a row for the Boeing 777-300ER, Air France has
+// 43 aircraft, Aeroflot 22, British Airways 16 and KLM 16: Iberia has
+// Air France's 4, 58, 28 and 206, which is 296 seats. Lufthansa and
+// British Airways have 20 Airbus A321neo each and KLM 18: the row is
+// Lufthansa's, which is first in the file, with 215 seats in 1 cabin.
+// For the Airbus A380, British Airways has 12 and Lufthansa 8.
+//
+// Japan Airlines is a network carrier of Asia: Cathay Pacific has the
+// most 777-300ER there, 35, and Singapore Airlines the most A380, 12.
+// Etihad is of the Middle East, where Emirates has 113 and 116.
+//
+// LATAM is a network carrier of Latin America, and no carrier of that
+// region has a row. It has the row of its kind for the 777-300ER, which
+// is American's. No row of the kind is there for the A380: LATAM has
+// the row of the network carrier with the most of them, Emirates.
+//
+// Qantas has its own A380. Its Boeing 747-400 is not on its page, no
+// other carrier of Oceania has a row, and the row of the kind is
+// Lufthansa's 67, 32 and 272. ZZ is in no region.
+func TestTheLayoutOfAKindAndARegion(t *testing.T) {
+	for _, c := range []struct {
+		carrier, code, version string
+		seats                  int
+	}{
+		{"IB", "77W", "F4C58W28Y206", 296}, {"IB", "32Q", "Y215", 215}, {"IB", "388", "F14C97W55Y303", 469},
+		{"JL", "77W", "C45W48Y268", 361}, {"JL", "388", "F6C78W44Y343", 471},
+		{"EY", "77W", "F6C38W24Y256", 324}, {"EY", "388", "F14C76W56Y322", 468},
+		{"LA", "77W", "F8C52W28Y216", 304}, {"LA", "388", "F14C76W56Y322", 468},
+		{"QF", "388", "F14C70W60Y341", 485}, {"QF", "744", "C67W32Y272", 371},
+		{"ZZ", "77W", "F8C52W28Y216", 304}, {"ZZ", "320", "C12Y138", 150},
+		// A low-cost carrier of Europe has easyJet's Airbus A320, of
+		// which easyJet has 180 and Ryanair's group 26 at a carrier of
+		// another kind.
+		{"VY", "320", "Y186", 186},
+	} {
+		if v, n := versionAt(c.carrier, c.code); v != c.version || n != c.seats {
+			t.Errorf("%s %s is %s with %d seats, want %s with %d", c.carrier, c.code, v, n, c.version, c.seats)
+		}
+	}
+	if l, _ := At("IB", "77W"); l.Source != "AF: Boeing 777-300ER, the first of 4 configurations of the page" || l.Page != "https://en.wikipedia.org/wiki/Air_France_fleet" {
+		t.Errorf("Iberia's 777-300ER has the source %q and the page %q", l.Source, l.Page)
+	}
+	if _, ok := At("VY", "388"); ok {
+		t.Error("a low-cost carrier has a layout for the Airbus A380")
+	}
+}
+
+// Each row of the table. A row of a carrier has its page, its count of
+// aircraft and a carrier with a region. Each row has a type of the
+// reference table and seats, and no carrier has 2 rows for a type. The
+// file has the 117 rows of the 3 kinds and 266 rows of 33 carriers.
+func TestEachRowOfTheLayoutsHasItsPage(t *testing.T) {
+	seen, carriers, kind := map[string]bool{}, map[string]bool{}, 0
+	for _, r := range refdata.CabinLayouts() {
+		at := r.Carrier + "/" + r.Type
+		if seen[at] {
+			t.Errorf("%s has 2 rows", at)
+		}
+		seen[at] = true
+		if _, ok := refdata.AircraftType(r.Type); !ok {
+			t.Errorf("%s: the reference table has no such type", at)
+		}
+		if r.First < 0 || r.Business < 0 || r.PremiumEconomy < 0 || r.Main <= 0 {
+			t.Errorf("%s has the seats %d, %d, %d and %d", at, r.First, r.Business, r.PremiumEconomy, r.Main)
+		}
+		if _, ok := kinds[r.Carrier]; ok {
+			kind++
+			continue
+		}
+		carriers[r.Carrier] = true
+		if !strings.HasPrefix(r.Page, "https://en.wikipedia.org/wiki/") || r.Source == "" || r.Aircraft <= 0 {
+			t.Errorf("%s has the page %q, the source %q and %d aircraft", at, r.Page, r.Source, r.Aircraft)
+		}
+		if refdata.CarrierRegion(r.Carrier) == "" {
+			t.Errorf("%s: the carrier has no region", at)
+		}
+	}
+	if kind != 117 || len(seen)-kind != 266 || len(carriers) != 33 {
+		t.Errorf("%d rows of a kind and %d rows of %d carriers, want 117 and 266 of 33", kind, len(seen)-kind, len(carriers))
 	}
 }
 
@@ -89,13 +260,30 @@ func TestTheRoomOfASeat(t *testing.T) {
 	for _, c := range []struct {
 		code, cab string
 		want      float64
-	}{{"320", "C", 1.5}, {"E75", "C", 1.5}, {"320", "Y", 1}, {"789", "W", 1.5}, {"789", "C", 4}, {"77W", "F", 5}, {"77W", "Y", 1}, {"789", "", 1}} {
+	}{{"320", "C", 1.5}, {"E75", "C", 1.5}, {"320", "Y", 1}, {"789", "W", 1.5}, {"789", "C", 4}, {"77W", "F", 5}, {"77W", "Y", 1}, {"789", "", 1},
+		// For Room an Airbus A330 is no wide-body, as before the layouts
+		// by carrier.
+		{"333", "C", 1.5}} {
 		if got := Room(c.code, c.cab); got != c.want {
 			t.Errorf("a seat of %q on a %s has the room of %.1f, want %.1f", c.cab, c.code, got, c.want)
 		}
 	}
-	if Abreast("77W", "W") != "AC DEFG HK" || Abreast("320", "C") != "AC DF" || Abreast("320", "Y") != "ABC DEF" || Abreast("E75", "C") != "A CD" {
-		t.Errorf("seats abreast: %q %q %q %q", Abreast("77W", "W"), Abreast("320", "C"), Abreast("320", "Y"), Abreast("E75", "C"))
+	if Abreast("77W", "W") != "AC DEFG HK" || Abreast("320", "C") != "AC DF" || Abreast("320", "Y") != "ABC DEF" || Abreast("E75", "C") != "A CD" || Abreast("388", "Y") != "ABC DEF" || Wide("333") || !Wide("789") {
+		t.Errorf("seats abreast: %q %q %q %q %q", Abreast("77W", "W"), Abreast("320", "C"), Abreast("320", "Y"), Abreast("E75", "C"), Abreast("388", "Y"))
+	}
+	// An aircraft whose manifest names its cabins is a wide-body by the
+	// reference table. The main cabin of an Airbus A380 has 10 seats in
+	// a row, of an A330 8, of a Boeing 767 7 and of an A350 9.
+	for _, c := range []struct {
+		code, cab string
+		want      float64
+	}{{"333", "C", 4}, {"388", "F", 5}, {"763", "W", 1.5}, {"752", "C", 1.5}, {"ZZZ", "C", 1.5}, {"789", "C", 4}, {"320", "C", 1.5}, {"388", "Y", 1}} {
+		if got := RoomOf(c.code, c.cab); got != c.want {
+			t.Errorf("by its manifest, a seat of %q on a %s has the room of %.1f, want %.1f", c.cab, c.code, got, c.want)
+		}
+	}
+	if RowOf("388", "Y") != "ABC DEFG HJK" || RowOf("333", "Y") != "AC DEFG HK" || RowOf("763", "Y") != "AB DEF HK" || RowOf("359", "Y") != "ABC DEF HJK" || RowOf("388", "F") != "A DG K" || RowOf("77W", "W") != "AC DEFG HK" || RowOf("320", "Y") != "ABC DEF" || RowOf("E75", "C") != "A CD" || !WideBody("333") || WideBody("752") {
+		t.Errorf("the rows of the wide-bodies: %q %q %q %q %q", RowOf("388", "Y"), RowOf("333", "Y"), RowOf("763", "Y"), RowOf("359", "Y"), RowOf("388", "F"))
 	}
 }
 

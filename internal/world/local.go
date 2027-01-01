@@ -339,8 +339,10 @@ func HubsOf(flights []Flight, c Carrier) map[string]int {
 
 // bank gives a rotation from a hub its minutes: the flight out leaves in
 // a wave of departures, and the flight back lands in the first wave of
-// arrivals that the turn at the other airport lets it reach. It reports
-// false when no wave is open to the flight out.
+// arrivals that the turn at the other airport lets it reach. The wave of
+// the flight out is one from which the rotation comes back in a day,
+// when there is one (inDay). It reports false when no wave is open to
+// the flight out.
 func (p *localPlan) bank(r *rotation, h *hub) bool {
 	out := &p.flights[r.out]
 	slots := uint32(h.width/5 + 1)
@@ -356,27 +358,70 @@ func (p *localPlan) bank(r *rotation, h *hub) bool {
 	if len(waves) == 0 {
 		return false
 	}
-	d := h.dep[waves[share(r, len(waves))]] + s1 - h.off
-	p.set(r.out, d)
 	if r.back < 0 {
+		p.set(r.out, h.dep[waves[share(r, len(waves))]]+s1-h.off)
 		return true
 	}
+	// returns is the minute of the flight back when the flight out
+	// leaves at d.
 	back := &p.flights[r.back]
-	earliest := d + out.BlockMin + r.ground
-	var minutes []int
-	for day := 0; day < 3; day++ {
-		for _, a := range h.arr {
-			if t := down5(a + s2 + day*24*60 - h.off - back.BlockMin); t >= earliest {
-				minutes = append(minutes, t)
+	returns := func(d int) int {
+		earliest := d + out.BlockMin + r.ground
+		var minutes []int
+		for day := 0; day < 3; day++ {
+			for _, a := range h.arr {
+				if t := down5(a + s2 + day*24*60 - h.off - back.BlockMin); t >= earliest {
+					minutes = append(minutes, t)
+				}
 			}
 		}
+		if t, ok := p.soonest(back, minutes); ok {
+			return t
+		}
+		return p.after(back, earliest)
 	}
-	if t, ok := p.soonest(back, minutes); ok {
-		p.set(r.back, t)
-	} else {
-		p.set(r.back, p.after(back, earliest))
+	// Of the waves, those from which the rotation comes back in a day:
+	// first in the windows that the schedule prefers, and then in the
+	// hours of the airports' days (inDay).
+	for level := 0; level < 2; level++ {
+		var day []int
+		for k := range h.dep {
+			if d := h.dep[k] + s1 - h.off; p.fits(out, d, level) && p.inDay(r, d, returns(d)) {
+				day = append(day, k)
+			}
+		}
+		if len(day) > 0 {
+			waves = day
+			break
+		}
 	}
+	d := h.dep[waves[share(r, len(waves))]] + s1 - h.off
+	p.set(r.out, d)
+	p.set(r.back, returns(d))
 	return true
+}
+
+// inDay says a rotation whose flight out leaves at dep and whose flight
+// back leaves at ret comes back in a day: the aircraft has landed and
+// had its turn 1,440 minutes after dep at the latest. 1 aircraft then
+// flies the rotation each day.
+//
+// Until 31 December 2026 the flight out of a rotation with a minute of
+// its own draw (bank, loose) had any minute that its windows prefer, and
+// the flight back waited up to windowWait for a window. No aircraft was
+// in the draw. Most such rotations are long. A Boeing 777-300ER of
+// Emirates stood 7.0 hours at the other airport of the mean long
+// rotation from Dubai, where its turn is 2 hours, and Emirates had 192
+// aircraft in lines for flights that 170 fly now.
+//
+// A planner turns a long-haul aircraft back when its turn ends. Of the
+// minutes at which the flight out can leave, the draw is now among
+// those from which the rotation comes back in a day: first the minutes
+// of the windows that the schedule prefers, then the minutes of the
+// hours of the airports' days. A rotation with no such minute has its
+// minute as before.
+func (p *localPlan) inDay(r *rotation, dep, ret int) bool {
+	return ret+p.flights[r.back].BlockMin+r.ground <= dep+24*60
 }
 
 // The aircraft of a hub. The on-time record of 26 November 2025 has 407
@@ -570,6 +615,8 @@ func (p *localPlan) inbound(r *rotation, h *hub) bool {
 
 // loose gives a rotation that is in no bank and in no line a minute of
 // its origin's day: a long rotation, or a flight with no flight back.
+// The minute of a rotation is one from which it comes back in a day,
+// when there is one (inDay).
 func (p *localPlan) loose(r *rotation) {
 	out := &p.flights[r.out]
 	open := dayOpens - p.off[out.From]
@@ -578,6 +625,25 @@ func (p *localPlan) loose(r *rotation) {
 		for t := open; t < open+18*60; t += 5 {
 			if p.fits(out, t, level) {
 				minutes = append(minutes, t)
+			}
+		}
+	}
+	if r.back >= 0 {
+		// Of the minutes of the origin's day, those from which the
+		// rotation comes back in a day: first in the windows that the
+		// schedule prefers, and then in the hours of the airports' days
+		// (inDay).
+		back := &p.flights[r.back]
+		for level := 0; level < 2; level++ {
+			var day []int
+			for t := open; t < open+18*60; t += 5 {
+				if p.fits(out, t, level) && p.inDay(r, t, p.after(back, t+out.BlockMin+r.ground)) {
+					day = append(day, t)
+				}
+			}
+			if len(day) > 0 {
+				minutes = day
+				break
 			}
 		}
 	}
@@ -809,25 +875,111 @@ func planLocal(carriers []Carrier, flights []Flight, rots []rotation, off map[st
 	}
 }
 
-// planLocalDays gives the days to the rotations that the draw took off
-// the quiet days. The flight out does not fly on the quiet days. The
-// flight back of a rotation that comes back in the operating day has
-// the same days. The flight back of a rotation that stands 1 night or
-// more away is in a later operating day, and does not fly on the days
-// that are that count of days after the quiet days. planDays, of the
-// schedule by the UTC clock, leaves such a rotation on each day.
-func planLocalDays(flights []Flight, rots []rotation) {
-	for _, r := range rots {
-		if !r.quiet || r.back < 0 {
-			continue
-		}
-		days := Without(QuietDays)
+// planLocalDays gives the days to the rotations that do not fly each
+// day: the quiet rotations. The flight back of a rotation that comes
+// back in the operating day has the days of its flight out. The flight
+// back of a rotation that stands 1 night or more away is in a later
+// operating day, and flies on the days that are that count of days
+// after. planDays, of the schedule by the UTC clock, leaves such a
+// rotation on each day.
+//
+// weekdays is the weekdays table, and nil for a data directory without
+// it. Without the table a quiet rotation does not fly on the quiet days,
+// Tuesday and Saturday, as before 31 December 2026. The on-time record
+// of the United States has other days for a carrier. On the 22 dates
+// from 1 November 2025, before the week of Thanksgiving, all carriers
+// flew 0.935 of their mean day on a Tuesday, 0.945 on a Wednesday and
+// 0.900 on a Saturday. Frontier flew 0.447, 0.451 and 0.885, and United
+// 0.963, 0.991 and 0.921. The schedule had 0.52 of Frontier's mean day
+// on a Tuesday and on a Saturday and 1.19 on a Wednesday, and 0.82 of
+// United's on a Tuesday and on a Saturday.
+//
+// With the table a quiet rotation flies on its count of days (days), or
+// on 5 when it has none. A carrier's rotations take their days in the
+// order of their draws. A day of the week needs the carrier's rotations
+// of the mean day times the share of that day in the table. A rotation
+// takes the days that need the most, and each day that it takes needs 1
+// less. The rotations that fly each day are on each day, and take
+// nothing from the order of the days. Of 2 days with the same
+// need, the earlier day is first. A carrier that the table does not have
+// has the shares of all carriers.
+func planLocalDays(flights []Flight, rots []rotation, weekdays map[string][7]float64) {
+	set := func(r rotation, days string) {
 		back := days
 		for k := 0; k < r.shift; k++ {
 			back = dayAfter(back)
 		}
 		flights[r.out].Days, flights[r.back].Days = days, back
 	}
+	if weekdays == nil {
+		for _, r := range rots {
+			if r.quiet && r.back >= 0 {
+				set(r, Without(QuietDays))
+			}
+		}
+		return
+	}
+	// each is the count of a carrier's rotations that fly each day, and
+	// thin its quiet rotations.
+	each, thin := map[string]int{}, map[string][]int{}
+	for n, r := range rots {
+		code := flights[r.out].Carrier
+		if r.quiet && r.back >= 0 {
+			thin[code] = append(thin[code], n)
+		} else {
+			each[code]++
+		}
+	}
+	for _, code := range sortedKeys(thin) {
+		ns := thin[code]
+		sort.SliceStable(ns, func(a, b int) bool {
+			if ha, hb := rots[ns[a]].h, rots[ns[b]].h; ha != hb {
+				return ha < hb
+			}
+			return ns[a] < ns[b]
+		})
+		share, ok := weekdays[code]
+		if !ok {
+			share = weekdays[allCarriers]
+		}
+		week := 0
+		for _, n := range ns {
+			if rots[n].days == 0 {
+				rots[n].days = len(EachDay) - len(QuietDays)
+			}
+			week += rots[n].days
+		}
+		var need [7]float64
+		for d := range need {
+			need[d] = (float64(each[code]) + float64(week)/7) * share[d]
+		}
+		for _, n := range ns {
+			order := []int{0, 1, 2, 3, 4, 5, 6}
+			sort.SliceStable(order, func(a, b int) bool { return need[order[a]] > need[order[b]] })
+			var flies [7]bool
+			for _, d := range order[:min(rots[n].days, 7)] {
+				flies[d] = true
+				need[d]--
+			}
+			days := ""
+			for d, on := range flies {
+				if on {
+					days += string(EachDay[d])
+				}
+			}
+			set(rots[n], days)
+		}
+	}
+}
+
+// sortedKeys is the keys of some lists by carrier, in order.
+func sortedKeys(by map[string][]int) []string {
+	keys := make([]string, 0, len(by))
+	for k := range by {
+		keys = append(keys, k)
+	}
+	sort.Strings(keys)
+	return keys
 }
 
 // dayAfter is the days of the week that are 1 day after some days, in

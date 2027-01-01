@@ -401,6 +401,16 @@ func rotationsOf(sg, back *segment) (daily int, quiet bool) {
 	return daily, quiet
 }
 
+// daysOf is the count of the days of a week on which the rotation of a
+// pair of the record that does not fly each day flies: 7 times the rest
+// of the pair's flights a day, rounded. A rest of 5/14 is 3 days and a
+// rest under 6/7 is 6 days at the most. Until 31 December 2026 each such
+// rotation had 5 days.
+func daysOf(sg, back *segment) int {
+	perDay := (sg.departures + back.departures) / 2 / recordDays
+	return int(math.Round(7 * (perDay - math.Floor(perDay))))
+}
+
 // typesFor is the type of each of n rotations of a pair of the record,
 // in the shares of the departures of the types, by the largest rest.
 // The types are in the order of their codes, and so is a rest that 2

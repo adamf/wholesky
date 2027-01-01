@@ -5,7 +5,6 @@ import (
 	"encoding/json"
 	"fmt"
 	"github.com/adamf/wholesky/internal/airline"
-	"github.com/adamf/wholesky/internal/cabins"
 	"math"
 	"sort"
 	"strings"
@@ -481,7 +480,7 @@ func (s *Sim) proposal(carrier, from, to, typ string, daily int) (growth.Proposa
 	// The seats of the service are those of the cabins that the carrier
 	// fits to the type: the projection, the costs and the flights that an
 	// order adds have the same seats.
-	ac.Seats = cabins.Total(code, ac.IATA, ac.Seats)
+	ac.Seats = s.Manifest.SeatsOf(code, ac.IATA, ac.Seats)
 	if !ok {
 		return p, growth.Market{}, c, fmt.Errorf("no aircraft type %q: see the lessors' offers in the economy", typ)
 	}
@@ -644,7 +643,7 @@ func GrowManifest(m *world.Manifest, state []byte) int {
 			from, okA := place[o.From]
 			to, okB := place[o.To]
 			ac, okT := refdata.AircraftType(o.Type)
-			ac.Seats = cabins.Total(code, ac.IATA, ac.Seats)
+			ac.Seats = m.SeatsOf(code, ac.IATA, ac.Seats)
 			if int64(o.Due) > day || !okA || !okB || !okT || len(by[code]) == 0 {
 				continue
 			}

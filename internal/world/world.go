@@ -22,6 +22,7 @@ import (
 	"time"
 
 	"github.com/adamf/wholesky/internal/cabins"
+	"github.com/adamf/wholesky/internal/equipment"
 )
 
 // Airport is a place a flight can touch.
@@ -108,6 +109,14 @@ type Flight struct {
 	// stream is coherent: the same registration works its way around the
 	// network instead of teleporting. On a replay it is the real one.
 	Tail string `json:"tail,omitempty"`
+	// Cabins is the configuration of the aircraft of the flight, as
+	// F6C38W24Y256, in a manifest with the layouts by carrier
+	// (Manifest.Layouts). The inventory, the departure control, the fill
+	// and the load sheet read the cabins of the flight from it. It is
+	// empty in a manifest with the layouts of each kind, and for a type
+	// with no layout: the flight then has the cabins of its kind, or 1
+	// cabin of its seats.
+	Cabins string `json:"cabins,omitempty"`
 	// Marketing and MarketingNumber name the codeshare the flight was sold
 	// as, when that differs from who flew it: AS3000 operated by OO.
 	Marketing       string `json:"marketing,omitempty"`
@@ -119,6 +128,12 @@ type Flight struct {
 	// Empty when Carrier flies the flight itself.
 	Operator       string `json:"operator,omitempty"`
 	OperatorNumber string `json:"operator_number,omitempty"`
+	// Ferry says the leg is a ferry: the aircraft flies it with its
+	// flight crew and no passenger, and no seat of it is for sale. The
+	// compiler of a recorded day adds one where the record has no leg
+	// between 2 legs of an aircraft (replayLocal). A ferry has no seats
+	// and no record.
+	Ferry bool `json:"ferry,omitempty"`
 	// Actual is what really happened, on a replayed day. Nil on a synthetic
 	// one, whose delays the flight day invents.
 	Actual *Actual `json:"actual,omitempty"`
@@ -136,6 +151,13 @@ type Manifest struct {
 	// DepMin can be over 1,440. It is empty for a schedule by the UTC
 	// clock, whose day begins at 00:00 UTC for each carrier.
 	Clock string `json:"clock,omitempty"`
+	// Layouts says which cabin layouts the aircraft of the manifest
+	// have. LayoutsByCarrier is the layout of each carrier
+	// (cabins.At), and each flight and each spare aircraft then has its
+	// cabins beside it (Flight.Cabins). Empty is the layout of each kind
+	// of carrier, as each manifest had before 31 December 2026. The
+	// compiler writes it for a schedule by the local clock.
+	Layouts string `json:"layouts,omitempty"`
 
 	Airports []Airport `json:"airports"`
 	Carriers []Carrier `json:"carriers"`
@@ -197,23 +219,123 @@ func haversineKM(lat1, lon1, lat2, lon2 float64) float64 {
 	return 2 * r * math.Asin(math.Sqrt(a))
 }
 
+// LayoutsByCarrier is the value of Manifest.Layouts for a manifest whose
+// aircraft have the layout of their carrier.
+const LayoutsByCarrier = "carrier"
+
 // FitCabins gives each flight and each spare aircraft the seats of the
 // cabins that its carrier fits to its type (internal/cabins). A world
 // that was compiled before the layouts had the seats of a type with 1
 // cabin. A type with no layout keeps the seats that it has. It reports
-// the flights that it changed.
+// the flights whose seats it changed.
+//
+// The manifest says which layouts its aircraft have (Layouts). With the
+// layouts by carrier each flight and each spare also has its
+// configuration (Cabins): each system of the simulator reads the cabins
+// of an aircraft from the manifest, and 2 worlds in 1 process have their
+// own. Nothing outside the manifest says which layouts a world has.
+//
+// An aircraft that names its cabins keeps them, whatever Layouts says:
+// the cabins are a fact of the aircraft. A manifest that some code
+// copied field by field, without Layouts, has its aircraft with their
+// cabins still. On 31 December 2026 the measure of the money copied a
+// world in that way, and the boot gave each aircraft the cabins of its
+// kind again.
 func (m *Manifest) FitCabins() int {
+	byCarrier := m.Layouts == LayoutsByCarrier
+	fit := func(carrier, code string, seats int, named string) (int, string) {
+		if own, ok := cabins.Parse(named); ok {
+			sum := 0
+			for _, n := range own {
+				sum += n
+			}
+			return sum, named
+		}
+		return fitted(byCarrier, carrier, code, seats)
+	}
+	// An aircraft that has its seats and its cabins is not written again.
+	// A world that starts a second time from 1 manifest, as a world that
+	// comes back from its state does, boots while the first still reads
+	// the flights: until 1 January 2027 each boot wrote each flight, with
+	// the values that it had, and that was a data race.
 	changed := 0
 	for i, f := range m.Flights {
-		if n := cabins.Total(f.Carrier, f.Equipment, f.Seats); n != f.Seats {
-			m.Flights[i].Seats = n
+		seats, version := fit(f.Carrier, f.Equipment, f.Seats, f.Cabins)
+		if seats != f.Seats {
 			changed++
+		}
+		if seats != f.Seats || version != f.Cabins {
+			m.Flights[i].Seats, m.Flights[i].Cabins = seats, version
 		}
 	}
 	for i, sp := range m.Spares {
-		m.Spares[i].Seats = cabins.Total(sp.Carrier, sp.Equipment, sp.Seats)
+		if seats, version := fit(sp.Carrier, sp.Equipment, sp.Seats, sp.Cabins); seats != sp.Seats || version != sp.Cabins {
+			m.Spares[i].Seats, m.Spares[i].Cabins = seats, version
+		}
 	}
 	return changed
+}
+
+// CabinsOf is the seats by cabin of an aircraft type at a carrier of
+// this manifest: by the carrier's own layout in a manifest with the
+// layouts by carrier, and by the layout of its kind when not. A type with
+// no layout has 1 main cabin of the fallback.
+func (m *Manifest) CabinsOf(carrier, code string, fallback int) map[string]int {
+	if l, ok := layoutAt(m.Layouts == LayoutsByCarrier, carrier, code); ok {
+		return l.Seats
+	}
+	return map[string]int{cabins.Main: fallback}
+}
+
+// SeatsOf is the sum of CabinsOf.
+func (m *Manifest) SeatsOf(carrier, code string, fallback int) int {
+	return seatsAt(m.Layouts == LayoutsByCarrier, carrier, code, fallback)
+}
+
+// Layout is the seats by cabin of the aircraft of the flight, when its
+// manifest names them (Cabins).
+func (f Flight) Layout() (map[string]int, bool) { return cabins.Parse(f.Cabins) }
+
+// Room is the room of a seat of a cabin on the aircraft of the flight, in
+// seats of the main cabin (cabins.Room). An aircraft whose manifest names
+// its cabins is a wide-body by the reference table.
+func (f Flight) Room(cab string) float64 {
+	if f.Cabins != "" {
+		return cabins.RoomOf(f.Equipment, cab)
+	}
+	return cabins.Room(f.Equipment, cab)
+}
+
+// layoutAt is the layout of an aircraft type at a carrier: the carrier's
+// own with byCarrier, and that of its kind when not.
+func layoutAt(byCarrier bool, carrier, code string) (cabins.Layout, bool) {
+	if byCarrier {
+		return cabins.At(carrier, code)
+	}
+	return cabins.LayoutOf(equipment.ModelOf(carrier), code)
+}
+
+// seatsAt is the seats of that layout, or the fallback for a type with
+// no layout.
+func seatsAt(byCarrier bool, carrier, code string, fallback int) int {
+	if l, ok := layoutAt(byCarrier, carrier, code); ok {
+		return l.Total()
+	}
+	return fallback
+}
+
+// fitted is the seats of an aircraft and the configuration that a
+// manifest names for it: the configuration is empty when the layouts are
+// those of the kinds, and for a type with no layout.
+func fitted(byCarrier bool, carrier, code string, seats int) (int, string) {
+	l, ok := layoutAt(byCarrier, carrier, code)
+	switch {
+	case !ok:
+		return seats, ""
+	case byCarrier:
+		return l.Total(), l.Version()
+	}
+	return l.Total(), ""
 }
 
 // equipmentFor picks a coarse aircraft type and cabin size by stage length.

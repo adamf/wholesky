@@ -1,0 +1,567 @@
+carrier,region
+2B,Europe
+2I,Latin America
+2J,Africa
+2K,Latin America
+2L,Europe
+2N,Europe
+2O,North America
+2P,Asia
+2T,Latin America
+3E,North America
+3F,North America
+3G,Africa
+3K,Asia
+3L,Europe
+3M,North America
+3O,Africa
+3P,Latin America
+3R,Europe
+3S,Latin America
+3U,Asia
+4B,North America
+4C,Latin America
+4D,Africa
+4G,Europe
+4H,Asia
+4K,North America
+4M,Latin America
+4N,North America
+4O,Latin America
+4Q,Asia
+4T,Europe
+4U,Europe
+4W,North America
+4Y,Europe
+5C,Latin America
+5D,Latin America
+5G,Africa
+5H,Africa
+5J,Asia
+5L,Latin America
+5M,Latin America
+5N,Europe
+5P,Latin America
+5Q,Latin America
+5T,North America
+5V,North America
+5Z,Africa
+6E,Asia
+6F,North America
+6H,Middle East
+6I,Europe
+6R,Asia
+6T,Asia
+6W,Europe
+6Y,Europe
+7C,Asia
+7E,Europe
+7F,North America
+7G,Asia
+7H,North America
+7I,Latin America
+7J,Asia
+7M,Latin America
+7P,Latin America
+7S,North America
+8B,Asia
+8D,North America
+8E,North America
+8I,Latin America
+8L,Asia
+8M,Asia
+8P,North America
+8Q,Asia
+8R,Europe
+8T,North America
+8U,Africa
+8V,North America
+9C,Asia
+9E,North America
+9K,North America
+9N,Latin America
+9Q,Latin America
+9R,Latin America
+9U,Europe
+9V,Latin America
+9W,Asia
+9X,North America
+A2,Europe
+A3,Europe
+A4,Latin America
+A5,Europe
+A9,Asia
+AA,North America
+AB,Europe
+AC,North America
+AD,Latin America
+AE,Asia
+AF,Europe
+AH,Africa
+AI,Asia
+AK,Asia
+AM,Latin America
+AN,North America
+AP,Europe
+AR,Latin America
+AS,North America
+AT,Africa
+AV,Latin America
+AW,Africa
+AY,Europe
+AZ,Europe
+B0,North America
+B2,Europe
+B5,Africa
+B6,North America
+B7,Asia
+B9,Middle East
+BA,Europe
+BB,Latin America
+BC,Asia
+BE,Europe
+BF,Europe
+BG,Asia
+BH,North America
+BI,Asia
+BJ,Africa
+BK,Asia
+BL,Asia
+BM,Europe
+BP,Africa
+BR,Asia
+BT,Europe
+BU,Africa
+BV,Europe
+BW,Latin America
+BX,Asia
+BY,Europe
+C5,North America
+CA,Asia
+CC,Latin America
+CE,Europe
+CG,Oceania
+CI,Asia
+CM,Latin America
+CN,Asia
+CU,Latin America
+CX,Asia
+CY,Asia
+CZ,Asia
+D2,Europe
+D3,Africa
+D6,Africa
+D7,Asia
+DC,Europe
+DD,Asia
+DE,Europe
+DG,Asia
+DH,Africa
+DL,North America
+DM,Latin America
+DN,Africa
+DT,Africa
+DV,Asia
+DX,Europe
+DY,Europe
+DZ,Asia
+E2,Africa
+E5,Africa
+E8,Asia
+E9,Europe
+EF,Asia
+EG,Asia
+EI,Europe
+EK,Middle East
+EL,Europe
+EN,Europe
+EO,Africa
+EP,Middle East
+EQ,Latin America
+ET,Africa
+EU,Asia
+EW,Europe
+EY,Middle East
+F4,Latin America
+F5,Africa
+F7,Europe
+F9,North America
+FB,Europe
+FD,Asia
+FG,Asia
+FI,Europe
+FJ,Oceania
+FL,North America
+FM,Asia
+FO,Middle East
+FR,Europe
+FS,Europe
+FV,Europe
+FW,Asia
+FY,Asia
+FZ,Middle East
+G3,Latin America
+G4,North America
+G5,Asia
+G7,North America
+G8,Asia
+G9,Middle East
+GA,Asia
+GE,Asia
+GF,Middle East
+GK,Asia
+GL,Latin America
+GR,Europe
+GS,Asia
+GV,North America
+GY,Europe
+GZ,Oceania
+H2,Latin America
+H7,Africa
+H8,Latin America
+HA,North America
+HD,Asia
+HF,Africa
+HG,Europe
+HK,Europe
+HM,Africa
+HN,Asia
+HO,Asia
+HR,Europe
+HU,Asia
+HV,Europe
+HW,North America
+HX,Asia
+HY,Asia
+HZ,Asia
+I4,North America
+I6,Asia
+I8,Europe
+I9,Latin America
+IB,Europe
+ID,Asia
+IE,Oceania
+IG,Europe
+IR,Middle East
+IX,Asia
+IY,Middle East
+IZ,Middle East
+J2,Asia
+J3,North America
+J4,Africa
+J5,North America
+J8,Asia
+J9,Middle East
+JA,Europe
+JB,North America
+JD,Asia
+JE,Africa
+JH,Asia
+JJ,Latin America
+JL,Asia
+JN,North America
+JP,Europe
+JQ,Oceania
+JS,Asia
+JT,Asia
+JU,Europe
+JV,North America
+JW,Asia
+JX,Asia
+JY,Latin America
+K2,North America
+K5,North America
+K6,Asia
+K8,Asia
+KA,Asia
+KB,Asia
+KC,Asia
+KE,Asia
+KG,North America
+KK,Asia
+KL,Europe
+KM,Europe
+KN,Asia
+KO,North America
+KQ,Africa
+KR,Asia
+KS,North America
+KU,Middle East
+KX,Latin America
+KY,Asia
+L6,Africa
+LA,Latin America
+LC,Africa
+LF,North America
+LG,Europe
+LH,Europe
+LI,Latin America
+LJ,Asia
+LL,Europe
+LM,Europe
+LN,Africa
+LO,Europe
+LP,Latin America
+LR,Latin America
+LS,Europe
+LT,Europe
+LV,Africa
+LW,North America
+LX,Europe
+LY,Middle East
+M3,Europe
+M4,Africa
+M5,North America
+M9,Europe
+MD,Africa
+ME,Middle East
+MF,Asia
+MH,Asia
+MI,Asia
+MJ,Asia
+MK,Africa
+MM,Asia
+MN,Africa
+MO,North America
+MQ,North America
+MR,Asia
+MS,Africa
+MT,Europe
+MU,Asia
+MW,North America
+MX,North America
+MY,Latin America
+N0,North America
+N3,Latin America
+NF,Oceania
+NH,Asia
+NK,North America
+NL,Asia
+NP,Africa
+NS,Asia
+NT,Europe
+NU,Asia
+NX,Asia
+NY,Europe
+NZ,Oceania
+O6,Latin America
+OA,Europe
+OB,Latin America
+OC,Asia
+OD,Asia
+OH,North America
+OJ,Latin America
+OK,Europe
+OM,Asia
+ON,Oceania
+OO,North America
+OR,Europe
+OS,Europe
+OU,Europe
+OV,Europe
+OX,Asia
+OY,Latin America
+OZ,Asia
+P0,Africa
+P3,North America
+P4,Latin America
+P9,Latin America
+PC,Europe
+PD,North America
+PE,Europe
+PG,Asia
+PI,Asia
+PJ,Latin America
+PK,Asia
+PL,Latin America
+PM,Europe
+PN,Asia
+PQ,Asia
+PR,Asia
+PS,Europe
+PT,North America
+PV,Asia
+PW,Africa
+PX,Oceania
+PY,Latin America
+PZ,Latin America
+Q2,Africa
+Q3,Latin America
+Q6,Latin America
+Q7,Latin America
+Q8,Africa
+Q9,North America
+QB,Middle East
+QC,Africa
+QF,Oceania
+QG,Asia
+QH,Asia
+QK,North America
+QL,Latin America
+QN,Oceania
+QR,Middle East
+QS,Europe
+QU,Europe
+QV,Asia
+QX,North America
+QZ,Asia
+R2,Asia
+R3,Asia
+R7,Latin America
+RA,Asia
+RC,Latin America
+RG,Middle East
+RI,Asia
+RJ,Middle East
+RL,Middle East
+RO,Europe
+RQ,Asia
+RV,North America
+RX,Asia
+RZ,Latin America
+S2,Oceania
+S3,Latin America
+S4,Europe
+S5,Latin America
+S6,Latin America
+S7,Europe
+S9,Africa
+SA,Africa
+SB,Oceania
+SC,Asia
+SD,Africa
+SE,Europe
+SG,Asia
+SH,Oceania
+SI,Europe
+SJ,Asia
+SK,Europe
+SN,Europe
+SP,Europe
+SQ,Asia
+SS,Europe
+ST,Europe
+SU,Europe
+SV,Middle East
+SW,Africa
+SX,Europe
+SY,North America
+SZ,Asia
+T3,Europe
+T5,Asia
+T7,Europe
+TA,Latin America
+TD,Asia
+TE,Latin America
+TF,Europe
+TG,Asia
+TI,North America
+TJ,Latin America
+TK,Asia
+TL,Oceania
+TM,Africa
+TN,Oceania
+TO,Europe
+TP,Europe
+TR,Asia
+TS,North America
+TT,Oceania
+TU,Africa
+TV,Asia
+TW,Asia
+TX,Europe
+TY,Oceania
+TZ,Asia
+U2,Europe
+U6,Europe
+U7,Africa
+UA,North America
+UD,Europe
+UE,Africa
+UG,Africa
+UJ,Europe
+UL,Asia
+UM,Africa
+UN,Europe
+UO,Asia
+UP,Latin America
+UR,Asia
+US,North America
+UT,Asia
+UU,Africa
+UX,Europe
+V0,Latin America
+V3,Europe
+V7,Europe
+V8,North America
+V9,Europe
+VA,Oceania
+VB,Latin America
+VC,North America
+VD,Latin America
+VF,Asia
+VH,Latin America
+VJ,Asia
+VN,Asia
+VQ,Asia
+VR,Latin America
+VS,Europe
+VT,Oceania
+VW,Latin America
+VX,North America
+VY,Europe
+W2,Europe
+W3,Africa
+W4,Latin America
+W5,Middle East
+W6,Europe
+W7,North America
+W9,Asia
+WB,Africa
+WF,Europe
+WJ,North America
+WM,Latin America
+WN,North America
+WP,North America
+WS,North America
+WU,North America
+WW,Europe
+WX,Europe
+WY,Middle East
+X3,Europe
+X4,North America
+X5,North America
+XK,Europe
+XL,Latin America
+XP,North America
+XQ,Europe
+XV,Latin America
+XY,Middle East
+Y4,Latin America
+Y5,Asia
+Y7,Asia
+Y8,Latin America
+Y9,Middle East
+YC,Asia
+YK,Asia
+YM,Europe
+YP,Asia
+YQ,Europe
+YR,North America
+YT,Asia
+YV,North America
+YX,North America
+Z0,Europe
+Z2,Asia
+Z3,North America
+Z4,Middle East
+Z8,Latin America
+Z9,Asia
+ZB,Europe
+ZE,Asia
+ZG,Asia
+ZH,Asia
+ZI,Europe
+ZK,North America
+ZL,Oceania
+ZM,Asia

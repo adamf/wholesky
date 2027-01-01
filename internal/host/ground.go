@@ -71,12 +71,11 @@ func registrationOf(f world.Flight) string {
 	return fmt.Sprintf("SKY%03d", hashOf(f.Carrier+f.Number)%1000)
 }
 
-// fleetOf is the fleet a carrier flies: the types of the world, each with
-// the cabins that a carrier of its kind fits (internal/cabins). A network
-// carrier has 2 cabins on a narrow-body and a regional jet, 3 on a
-// Boeing 787-9 and 4 on a Boeing 777-300ER. A low-cost carrier has 1
-// cabin on a narrow-body and 2 on a wide-body. An ultra-low-cost carrier
-// has 1 cabin on each type.
+// fleetOf is the fleet of a carrier's kind: the types of the world, each
+// with the cabins that a carrier of its kind fits (fleetFor). It is 1
+// value for each carrier of the kind. The aircraft of a manifest with
+// the layouts by carrier name their own cabins, and the departure control
+// of a carrier has those (groundFleet).
 func fleetOf(carrier string) *dcs.FleetData {
 	return fleetFor(equipment.ModelOf(carrier))
 }
@@ -84,22 +83,31 @@ func fleetOf(carrier string) *dcs.FleetData {
 // fleets is the fleet of each kind of carrier, made once.
 var fleets sync.Map
 
+// fleetFor is the fleet of a kind of carrier: a network carrier has 2
+// cabins on a narrow-body and a regional jet, 3 on a Boeing 787-9 and 4
+// on a Boeing 777-300ER. A low-cost carrier has 1 cabin on a narrow-body
+// and 2 on a wide-body. An ultra-low-cost carrier has 1 cabin on each
+// type.
 func fleetFor(model equipment.Model) *dcs.FleetData {
 	if fl, ok := fleets.Load(model); ok {
 		return fl.(*dcs.FleetData)
 	}
-	fl := fleetData()
-	for code, t := range fl.Types {
-		l, ok := cabins.LayoutOf(model, code)
-		if !ok {
-			continue
-		}
-		cp := *t
-		cp.Cabin = dcs.CabinLayout{Sections: sectionsOf(code, l.Seats), Classes: cabins.Classes}
-		fl.Types[code] = &cp
-	}
-	got, _ := fleets.LoadOrStore(model, fl)
+	got, _ := fleets.LoadOrStore(model, fleetWith(cabins.Layouts(model)))
 	return got.(*dcs.FleetData)
+}
+
+// fleetWith is the fleet of the world with some layouts: a type of the
+// fleet that has a layout has its cabins.
+func fleetWith(layouts []cabins.Layout) *dcs.FleetData {
+	fl := fleetData()
+	for _, l := range layouts {
+		if t, ok := fl.Types[l.Type]; ok {
+			cp := *t
+			cp.Cabin = dcs.CabinLayout{Sections: sectionsOf(l.Type, l.Seats), Classes: cabins.Classes}
+			fl.Types[l.Type] = &cp
+		}
+	}
+	return fl
 }
 
 // groundFleet is the fleet of a carrier's departure control: the fleet of
@@ -119,25 +127,59 @@ func fleetFor(model equipment.Model) *dcs.FleetData {
 // the fleet.
 func groundFleet(carrier string, flights []world.Flight) *dcs.FleetData {
 	base := fleetOf(carrier)
-	want := map[string]int{}
+	want, named := map[string]int{}, map[string]map[string]int{}
 	for _, f := range flights {
-		if _, ok := base.Type(f.Equipment); !ok && f.Equipment != "" && f.Seats > want[f.Equipment] {
+		if f.Equipment == "" {
+			continue
+		}
+		// An aircraft of a manifest with the layouts by carrier names its
+		// cabins (world.Flight.Cabins): the type has those at this carrier.
+		if own, ok := f.Layout(); ok {
+			if named[f.Equipment] == nil {
+				named[f.Equipment] = own
+			}
+			continue
+		}
+		if _, ok := base.Type(f.Equipment); !ok && f.Seats > want[f.Equipment] {
 			want[f.Equipment] = f.Seats
 		}
 	}
-	if len(want) == 0 {
+	if len(want)+len(named) == 0 {
 		return base
 	}
 	// The fleet of a kind of carrier is 1 value for each carrier of the
 	// kind. The types of this carrier alone are in a copy.
-	own := &dcs.FleetData{DefaultType: base.DefaultType, Types: make(map[string]*dcs.AircraftType, len(base.Types)+len(want))}
+	own := &dcs.FleetData{DefaultType: base.DefaultType, Types: make(map[string]*dcs.AircraftType, len(base.Types)+len(want)+len(named))}
 	for code, t := range base.Types {
 		own.Types[code] = t
 	}
 	for code, seats := range want {
-		own.Types[code] = typeOfSeats(base, code, seats)
+		if named[code] == nil {
+			own.Types[code] = typeOfSeats(base, code, seats)
+		}
+	}
+	for code, by := range named {
+		own.Types[code] = typeNamed(base, code, by)
 	}
 	return own
+}
+
+// typeNamed is an aircraft type with the cabins that a manifest names
+// for it. A type of the fleet keeps its weights and its holds, and has
+// the rows of those cabins, with the zones of its load sheet over each
+// row. A type that the fleet does not have is made from the cabins
+// (typeOfCabins): Emirates' Airbus A380 has 14, 76, 56 and 322 seats in
+// 63 rows. Each wide-body of the reference table has the rows of a
+// wide-body (cabins.RowOf).
+func typeNamed(fleet *dcs.FleetData, code string, by map[string]int) *dcs.AircraftType {
+	from, ok := fleet.Type(code)
+	if !ok {
+		return typeOfCabins(fleet, code, by, cabins.RowOf)
+	}
+	t := *from
+	t.Cabin = dcs.CabinLayout{Sections: sectionsBy(code, by, cabins.RowOf), Classes: cabins.Classes}
+	t.Zones = zonesOver(from.Zones, lastRow(t.Cabin), float64(lastRow(t.Cabin))/float64(max(lastRow(from.Cabin), 1)), 1)
+	return &t
 }
 
 // typeOfSeats is an aircraft type that a fleet does not have, with 1 main
@@ -147,6 +189,16 @@ func groundFleet(carrier string, flights []world.Flight) *dcs.FleetData {
 // arms and the rows of the zones in the ratio of the rows of the cabins.
 // Of 2 types that are as near, the type whose code is first is taken.
 func typeOfSeats(fleet *dcs.FleetData, code string, seats int) *dcs.AircraftType {
+	return typeOfCabins(fleet, code, map[string]int{cabins.Main: seats}, cabins.Abreast)
+}
+
+// typeOfCabins is the same for a type with the given seats by cabin.
+// rows gives the seats across a row of a cabin of the type.
+func typeOfCabins(fleet *dcs.FleetData, code string, by map[string]int, rows func(code, cab string) string) *dcs.AircraftType {
+	seats := 0
+	for _, n := range by {
+		seats += n
+	}
 	var from *dcs.AircraftType
 	fromSeats := 0
 	for _, c := range sortedKeys(fleet.Types) {
@@ -158,14 +210,14 @@ func typeOfSeats(fleet *dcs.FleetData, code string, seats int) *dcs.AircraftType
 			from, fromSeats = fleet.Types[c], n
 		}
 	}
-	cabin := dcs.CabinLayout{Sections: sectionsOf(code, map[string]int{cabins.Main: seats}), Classes: cabins.Classes}
+	cabin := dcs.CabinLayout{Sections: sectionsBy(code, by, rows), Classes: cabins.Classes}
 	if from == nil {
 		return &dcs.AircraftType{Code: code, Name: "Type " + code, Cabin: cabin}
 	}
 	t := *from
 	t.Code, t.Name, t.Cabin = code, "Type "+code, cabin
-	rows, fromRows := lastRow(cabin), lastRow(from.Cabin)
-	byWeight, byRows := float64(seats)/float64(fromSeats), float64(rows)/float64(fromRows)
+	last, fromRows := lastRow(cabin), lastRow(from.Cabin)
+	byWeight, byRows := float64(seats)/float64(fromSeats), float64(last)/float64(fromRows)
 	kilos := func(kg int) int { return int(math.Round(float64(kg) * byWeight)) }
 	t.DOW, t.MZFW, t.MTOW, t.MLW = kilos(from.DOW), kilos(from.MZFW), kilos(from.MTOW), kilos(from.MLW)
 	t.DOWArm, t.RefArm, t.LEMAC, t.MAC, t.FuelArm = from.DOWArm*byRows, from.RefArm*byRows, from.LEMAC*byRows, from.MAC*byRows, from.FuelArm*byRows
@@ -174,22 +226,28 @@ func typeOfSeats(fleet *dcs.FleetData, code string, seats int) *dcs.AircraftType
 		c.Max, c.Arm = kilos(c.Max), c.Arm*byRows
 		t.Compartments[i] = c
 	}
-	// The zones have each row of the cabin, in the order of the zones of
-	// the type that they are from.
-	t.Zones = make([]dcs.Zone, 0, len(from.Zones))
+	t.Zones = zonesOver(from.Zones, last, byRows, byRows)
+	return &t
+}
+
+// zonesOver is the zones of a load sheet over the rows 1 to rows of a
+// cabin, in the order of the zones that they are from: the rows of each
+// zone in the ratio byRows, and its arm in the ratio byArm.
+func zonesOver(from []dcs.Zone, rows int, byRows, byArm float64) []dcs.Zone {
+	out := make([]dcs.Zone, 0, len(from))
 	last := 0
-	for i, z := range from.Zones {
+	for i, z := range from {
 		to := int(math.Round(float64(z.ToRow) * byRows))
-		if left := len(from.Zones) - 1 - i; left == 0 || to > rows-left {
+		if left := len(from) - 1 - i; left == 0 || to > rows-left {
 			to = rows - left
 		}
 		if to <= last {
 			continue
 		}
-		t.Zones = append(t.Zones, dcs.Zone{Name: z.Name, FromRow: last + 1, ToRow: to, Arm: z.Arm * byRows})
+		out = append(out, dcs.Zone{Name: z.Name, FromRow: last + 1, ToRow: to, Arm: z.Arm * byArm})
 		last = to
 	}
-	return &t
+	return out
 }
 
 // layoutSeats is the seats of a cabin layout.
@@ -215,6 +273,11 @@ func lastRow(l dcs.CabinLayout) int {
 // 1. Each cabin has whole rows of its seats abreast, and then 1 row of
 // the seats that are left.
 func sectionsOf(code string, seats map[string]int) []dcs.Section {
+	return sectionsBy(code, seats, cabins.Abreast)
+}
+
+// sectionsBy is the same with the seats across a row from rows.
+func sectionsBy(code string, seats map[string]int, rows func(code, cab string) string) []dcs.Section {
 	var out []dcs.Section
 	row := 1
 	for _, cab := range cabins.Order() {
@@ -222,7 +285,7 @@ func sectionsOf(code string, seats map[string]int) []dcs.Section {
 		if n <= 0 {
 			continue
 		}
-		letters := cabins.Abreast(code, cab)
+		letters := rows(code, cab)
 		per := len(strings.ReplaceAll(letters, " ", ""))
 		if full := n / per; full > 0 {
 			out = append(out, dcs.Section{Compartment: cab, FromRow: row, ToRow: row + full - 1, Letters: letters})

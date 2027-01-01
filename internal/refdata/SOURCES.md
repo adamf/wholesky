@@ -63,6 +63,57 @@ Beechcraft 1900D burns 1.00 kg a kilometre over 226 nautical miles
 there and 1.00 by the row, the CRJ700 2.45 over 574 and 2.29, the Saab
 340 1.1 over 300 and 1.31, and the CRJ200 1.80 over 580 and 1.84.
 
+### `cabin-layouts.csv`
+
+The seats of each cabin of an aircraft type, at a carrier or at each
+carrier of a kind. `internal/cabins` reads it, and its comment has the
+order in which a carrier's layout is found.
+
+| Rows | Source | Basis |
+| --- | --- | --- |
+| 266 rows of 33 carriers | The table of the current fleet in the carrier's article in Wikipedia, or in the article of its fleet, read on 31 December 2026. The `page` column has the page of each row, and the `source` column says which aircraft and which configuration the row is. `aircraft` is the carrier's count of aircraft of the type on that page. | S |
+| 117 rows of the 3 kinds `network`, `lcc` and `ulcc` | The layouts that were in `internal/cabins/cabins.go` until 31 December 2026, with the source that each had there. A row with no source is the world's own. | S or E by row |
+
+How a row of a carrier was read:
+
+- A type with 2 or more configurations has the configuration of the
+  most aircraft, where the page has the count of each. Where it has not,
+  the row is the first configuration that the page lists. The `source`
+  column says which.
+- Seats with more room for the legs are seats of the main cabin: the
+  figures of the main cabin of KLM, United, American, Delta, Alaska and
+  JetBlue have them.
+- The front cabin of a narrow-body of a carrier of North America is in
+  the `business` column. The pages call it first class.
+- A cabin for which the page has no count has 0. Lufthansa's page has
+  "var." for the business and economy cabins of its Airbus A320 family,
+  and the pages of Air France and Turkish Airlines have no count for
+  business on some short-haul types. Each such aircraft has 1 cabin of
+  the seats of the page.
+- 2 rows of British Airways have cabins that do not add to the total of
+  the page: the Boeing 777-300ER has 8, 76, 40 and 132 seats and a total
+  of 258, and the first Boeing 787-9 has 8, 37, 39 and 130 and a total
+  of 215. The row has the cabins.
+- The pages were read as text by a reader that gives the cells of a
+  table in 1 line. A cell that 2 rows of the table share was placed by
+  its position and by the sum of the row. 4 rows of 2 pages were read
+  a second time: Emirates' Boeing 777-300ER and Airbus A380, and British
+  Airways' 777-300ER and Airbus A320.
+- No row was made for a type whose cells the reader could not place:
+  American's Boeing 737 MAX 8, Air Canada's Airbus A321 and Delta's
+  A321neo, which has 106 aircraft over 3 configurations and no count of
+  each.
+
+### `carrier-regions.csv`
+
+The region of each of 566 carriers: `Region` of the country and the
+time zone of the carrier's hub, in the schedule by the local clock and
+in the schedule by the UTC clock as `worldc` compiled them on 31
+December 2026. 9 designators have another hub in the 2 schedules, and
+the row is of the schedule by the local clock. The table is the world's
+own. `internal/cabins` reads it to give a carrier with no row for a type
+the layout of its kind and its region.
+
 ### `airports.csv`
 
 | Columns | Source | Basis |

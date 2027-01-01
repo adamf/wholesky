@@ -21,8 +21,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-
-	"github.com/adamf/wholesky/internal/cabins"
 )
 
 // Actual is what really happened to a flight, from the record.
@@ -44,6 +42,10 @@ type Actual struct {
 	// Diverted flights landed somewhere else first.
 	Diverted   bool   `json:"diverted,omitempty"`
 	DivertedTo string `json:"diverted_to,omitempty"`
+	// EndedAt is the airport at which a diverted flight ended, when that
+	// is not its destination: the next leg of its aircraft in the record
+	// leaves from there. A recorded day by the local clock has it.
+	EndedAt string `json:"ended_at,omitempty"`
 }
 
 // Replay says what day a manifest is a recording of.
@@ -54,6 +56,20 @@ type Replay struct {
 	Cancelled int       `json:"cancelled"`
 	Diverted  int       `json:"diverted"`
 	Tails     int       `json:"tails"`
+	// A recorded day by the local clock says what it made of the tail
+	// numbers whose legs are no day of 1 aircraft (replayLocal). Ended is
+	// the diverted legs that ended at the other airport. Apart is the
+	// aircraft that it named beside a tail number because a leg left an
+	// airport at which the aircraft was not, and Tight those that it named
+	// because a leg left before the turn after the leg before it.
+	Ended int `json:"ended,omitempty"`
+	Apart int `json:"apart,omitempty"`
+	Tight int `json:"tight,omitempty"`
+	// Ferries is the ferries that it added, and Late the legs that its
+	// aircraft flew after a leg that the schedule has later: the leg
+	// keeps its aircraft and its time of the schedule, and it is late.
+	Ferries int `json:"ferries,omitempty"`
+	Late    int `json:"late,omitempty"`
 }
 
 // ReplayOptions name the recording.
@@ -65,6 +81,17 @@ type ReplayOptions struct {
 	BTS string
 	// Date is the day to replay, YYYY-MM-DD. Rows for other days are skipped.
 	Date string
+	// Clock is ClockLocal for a recorded day in operating days
+	// (replayLocal). With ClockUTC, or no value, each minute is in the UTC
+	// day of the date, as before 31 December 2026.
+	Clock string
+	// Ferries says a recorded day in operating days has a ferry where the
+	// record has no leg between 2 legs of an aircraft and the time for
+	// one (Flight.Ferry). Without it the second leg has an aircraft with
+	// a name of its own. The simulator of 31 December 2026 sells each
+	// flight of a manifest and does not know a ferry: compile with it
+	// only for a simulator that does.
+	Ferries bool
 }
 
 // regionalCarriers fly regional jets for the majors under capacity
@@ -105,6 +132,10 @@ func CompileReplay(opts ReplayOptions) (*Manifest, error) {
 	if err != nil {
 		return nil, fmt.Errorf("replay: date %q: %w", opts.Date, err)
 	}
+	if opts.Clock != "" && opts.Clock != ClockUTC && opts.Clock != ClockLocal {
+		return nil, fmt.Errorf("replay: clock %q: the clock of a recorded day is %q or %q", opts.Clock, ClockUTC, ClockLocal)
+	}
+	local := opts.Clock == ClockLocal
 	airports, err := readAirports(filepath.Join(opts.DataDir, "airports.dat"))
 	if err != nil {
 		return nil, err
@@ -185,6 +216,9 @@ func CompileReplay(opts ReplayOptions) (*Manifest, error) {
 	tails := map[string]bool{}
 	rep := &Replay{Source: filepath.Base(opts.BTS), Date: dayStart}
 	var flights []Flight
+	// left is the minute at which each flight left, from 0000 UTC of the
+	// date: a flight of the evening of the west has a minute over 1,440.
+	var left []int
 	for {
 		rec, err := r.Read()
 		if err == io.EOF {
@@ -209,19 +243,24 @@ func CompileReplay(opts ReplayOptions) (*Manifest, error) {
 		}
 		hh, _ := strconv.Atoi(crs[:2])
 		mm, _ := strconv.Atoi(crs[2:])
-		local := time.Date(date.Year(), date.Month(), date.Day(), hh, mm, 0, 0, locFor(origin))
-		depMin := int(local.UTC().Sub(dayStart).Minutes())
+		at := time.Date(date.Year(), date.Month(), date.Day(), hh, mm, 0, 0, locFor(origin))
+		atUTC := int(at.UTC().Sub(dayStart).Minutes())
 		// The world's day is 0..1440 UTC; a west-coast evening departure is
 		// the next UTC morning and wraps, as the flight day expects.
-		depMin = ((depMin % 1440) + 1440) % 1440
-		block := num(rec, "CRSElapsedTime")
-		if block <= 0 {
-			block = 60
-		}
+		depMin := ((atUTC % 1440) + 1440) % 1440
 		miles := num(rec, "Distance")
 		km := float64(miles) * 1.609
+		block := num(rec, "CRSElapsedTime")
+		if block <= 0 {
+			// The record has no time for the leg. By the local clock it has
+			// the block time of its distance: 60 minutes for each distance
+			// is less than a long leg takes.
+			if block = 60; local {
+				block = blockMinutes(km)
+			}
+		}
 		equip, seats := replayEquipment(carrier, from, to, km)
-		seats = cabins.Total(carrier, equip, seats)
+		seats = seatsAt(false, carrier, equip, seats)
 		number := fmt.Sprintf("%04d", num(rec, "Flight_Number_Operating_Airline"))
 		f := Flight{
 			Carrier: carrier, Number: number, From: from, To: to,
@@ -266,6 +305,7 @@ func CompileReplay(opts ReplayOptions) (*Manifest, error) {
 			tails[f.Tail] = true
 		}
 		flights = append(flights, f)
+		left = append(left, atUTC)
 		c := carriers[carrier]
 		if c == nil {
 			c = &agg{touch: map[string]int{}, routes: map[string]bool{}}
@@ -314,11 +354,18 @@ func CompileReplay(opts ReplayOptions) (*Manifest, error) {
 		})
 	}
 	sortCarriers(cs)
+	if local {
+		flights = replayLocal(cs, flights, left, rep, airports, opts.Ferries)
+	}
 
 	seen := map[string]bool{}
 	var as []Airport
 	for _, f := range flights {
-		for _, code := range []string{f.From, f.To, f.Actual.DivertedTo} {
+		to := ""
+		if f.Actual != nil {
+			to = f.Actual.DivertedTo
+		}
+		for _, code := range []string{f.From, f.To, to} {
 			if code == "" || seen[code] {
 				continue
 			}
@@ -336,12 +383,207 @@ func CompileReplay(opts ReplayOptions) (*Manifest, error) {
 		}
 		return flights[i].Number < flights[j].Number
 	})
-	return &Manifest{
+	m := &Manifest{
 		Seed: 0, Scale: 1, Region: "United States",
 		Airports: as, Carriers: cs, Flights: flights,
 		Replay:      rep,
 		GeneratedAt: time.Now().UTC(),
-	}, nil
+	}
+	if local {
+		m.Clock = ClockLocal
+	}
+	return m, nil
+}
+
+// replayStep is the minutes between 2 minutes at which the day of a
+// carrier of a recorded day can begin.
+const replayStep = 5
+
+// replayLocal makes a recorded day a schedule in operating days, in
+// which each aircraft obeys the laws of an aircraft's day (LineLaws).
+//
+// The record is of a date by the clock of each airport. Its flights
+// leave from 0500 UTC of the date, which is midnight in the east of the
+// United States, to 1000 UTC of the next day, which is midnight in
+// Hawaii. Until 31 December 2026 the compiler put each flight in the UTC
+// day of the date. A flight of the evening then had a minute before the
+// flights of its aircraft's morning, and the aircraft began its day
+// where it would be 20 hours later: 3,557 legs of the 22,889 of 26
+// November 2025 left an airport at which their aircraft was not, on
+// 3,547 of 5,313 aircraft.
+//
+// The day of a carrier. Each carrier has an operating day that begins at
+// its DayStart, as in the schedule by the local clock: the first minute
+// of the UTC day, in steps of replayStep, at which the fewest of its
+// aircraft are between their first departure and their last landing of
+// the record. A flight's minute is from that start to 1,440 after it.
+// left is the minute at which each flight left, from 0000 UTC of the
+// date.
+//
+// The order of an aircraft's legs. The record has the tail that flew a
+// leg and the time of its schedule. A carrier that gives a flight
+// another aircraft flies it when that aircraft is there: by the schedule
+// such a leg is before a leg that its aircraft flew first, or in the air
+// with it. The replay flies the recorded times, so the legs of a tail are
+// in the order of the recorded times (outAt), and the aircraft keeps its
+// name. The leg keeps the minute of its schedule in the manifest: the
+// plan of the day has it there, its aircraft is not there, and the
+// flight leaves late by its recorded delay. Replay.Late counts those
+// legs.
+//
+// What the record does not have. The record has the flights of the
+// carriers of the United States inside the United States. It has no
+// flight to another country, no ferry and no flight that a carrier flew
+// for a charter. A leg that it has as cancelled did not fly, and its
+// aircraft is where the leg before left it. replayLocal reads each case
+// from the record:
+//
+//   - A diverted leg whose aircraft leaves next from the airport of the
+//     diversion ended there (Actual.EndedAt, Replay.Ended).
+//   - A leg that leaves an airport at which the aircraft is not, when
+//     the aircraft has the time to fly there: the block time of the
+//     distance and a turn at each end. The aircraft flew there, and the
+//     record does not have the leg. With ferries the day has a ferry
+//     for it, a leg with no seats that is marked (Flight.Ferry,
+//     Replay.Ferries), and the aircraft keeps its name. A ferry has a
+//     number from 9999 down that the carrier does not use, leaves when
+//     the turn after the leg before it ends, and has the block time of
+//     its distance.
+//   - Each other leg that leaves an airport at which the aircraft is not
+//     is the leg of another aircraft, with a name of its own: the tail
+//     number and a count, as N123AB-2 (Replay.Apart). The record does
+//     not say how the aircraft came there, or it has 1 tail number on 2
+//     aircraft.
+//   - A leg that left before the leg before it landed, by the recorded
+//     times, is the leg of another aircraft in the same way
+//     (Replay.Tight).
+//
+// It returns the flights, with the ferries.
+func replayLocal(carriers []Carrier, flights []Flight, left []int, rep *Replay, airports map[string]*Airport, ferries bool) []Flight {
+	// The day of each tail number: from its first departure to its last
+	// landing, by the carrier that flies its first leg.
+	type span struct {
+		carrier  string
+		from, to int
+	}
+	spans := map[string]*span{}
+	for i, f := range flights {
+		if f.Tail == "" || !flown(f) {
+			continue
+		}
+		sp := spans[f.Tail]
+		if sp == nil {
+			sp = &span{carrier: f.Carrier, from: left[i], to: left[i] + f.BlockMin}
+			spans[f.Tail] = sp
+		}
+		sp.from, sp.to = min(sp.from, left[i]), max(sp.to, left[i]+f.BlockMin)
+	}
+	start := map[string]int{}
+	for ci := range carriers {
+		c := &carriers[ci]
+		var busy [24 * 60]int
+		for _, sp := range spans {
+			if sp.carrier != c.Designator {
+				continue
+			}
+			for t := sp.from; t < sp.to && t < sp.from+24*60; t++ {
+				busy[wrapDay(t)]++
+			}
+		}
+		best := 0
+		for m := 0; m < 24*60; m += replayStep {
+			if busy[m] < busy[best] {
+				best = m
+			}
+		}
+		c.DayStart, start[c.Designator] = best, best
+	}
+	byTail := map[string][]int{}
+	for i := range flights {
+		f := &flights[i]
+		f.DepMin = start[f.Carrier] + wrapDay(left[i]-start[f.Carrier])
+		f.ArrMin = f.DepMin + f.BlockMin
+		if f.Tail != "" && flown(*f) {
+			byTail[f.Tail] = append(byTail[f.Tail], i)
+		}
+	}
+	// used is the numbers of each carrier, for the number of a ferry.
+	used, next := map[string]bool{}, map[string]int{}
+	for _, f := range flights {
+		used[f.Carrier+f.Number] = true
+	}
+	var added []Flight
+	for _, tail := range sortedKeys(byTail) {
+		legs := byTail[tail]
+		sort.SliceStable(legs, func(a, b int) bool {
+			fa, fb := flights[legs[a]], flights[legs[b]]
+			if oa, ob := outAt(fa), outAt(fb); oa != ob {
+				return oa < ob
+			}
+			return fa.Number < fb.Number
+		})
+		name, parts := tail, 1
+		flights[legs[0]].Tail = name
+		for k := 1; k < len(legs); k++ {
+			before, f := &flights[legs[k-1]], &flights[legs[k]]
+			if a := before.Actual; a != nil && a.Diverted && a.DivertedTo == f.From && before.To != f.From {
+				a.EndedAt = a.DivertedTo
+				rep.Ended++
+			}
+			if f.DepMin < before.DepMin {
+				rep.Late++
+			}
+			at := endOf(*before)
+			switch {
+			case at == f.From && !tooSoon(*before, *f):
+			case at == f.From:
+				parts++
+				name = fmt.Sprintf("%s-%d", tail, parts)
+				rep.Tight++
+			default:
+				if ferry, ok := ferryBetween(*before, *f, airports); ok && ferries {
+					if next[ferry.Carrier] == 0 {
+						next[ferry.Carrier] = 10000
+					}
+					for ferry.Number == "" || used[ferry.Carrier+ferry.Number] {
+						next[ferry.Carrier]--
+						ferry.Number = fmt.Sprintf("%04d", next[ferry.Carrier])
+					}
+					used[ferry.Carrier+ferry.Number] = true
+					ferry.Tail = name
+					added = append(added, ferry)
+					rep.Ferries++
+					break
+				}
+				parts++
+				name = fmt.Sprintf("%s-%d", tail, parts)
+				rep.Apart++
+			}
+			f.Tail = name
+		}
+	}
+	return append(flights, added...)
+}
+
+// ferryBetween is the ferry of an aircraft from the airport at which a
+// leg ended to the airport that its next leg leaves, and whether the
+// aircraft has the time for it: the ferry leaves when the minimum turn
+// after the leg before it ends, at a minute in steps of 5, takes the
+// block time of its distance, and lands a minimum turn or more before
+// the next leg leaves. The times are the recorded times of the 2 legs.
+func ferryBetween(before, next Flight, airports map[string]*Airport) (Flight, bool) {
+	from, to := airports[endOf(before)], airports[next.From]
+	if from == nil || to == nil {
+		return Flight{}, false
+	}
+	km := haversineKM(from.Lat, from.Lon, to.Lat, to.Lon)
+	ferry := Flight{
+		Carrier: before.Carrier, From: from.IATA, To: to.IATA,
+		BlockMin: blockMinutes(km), KM: int(km), Equipment: before.Equipment, Ferry: true,
+	}
+	ferry.DepMin = up5(inAt(before) + leastTurn(before, ferry))
+	ferry.ArrMin = ferry.DepMin + ferry.BlockMin
+	return ferry, ferry.ArrMin+leastTurn(ferry, next) <= outAt(next)
 }
 
 // RecordedDelay is the flight's recorded departure and arrival delay, in

@@ -315,6 +315,65 @@ func CarrierModel(carrier string) string {
 	return modelOf[strings.ToUpper(carrier)]
 }
 
+var (
+	regionOnce sync.Once
+	regionOf   map[string]string
+)
+
+// CarrierRegion is the region of a carrier of the world: the region of
+// the country and the time zone of its hub (Region), for each carrier of
+// the 2 schedules of 31 December 2026. It is "" for a carrier that the
+// table does not have.
+func CarrierRegion(carrier string) string {
+	regionOnce.Do(func() {
+		regionOf = map[string]string{}
+		for _, r := range rows("carrier-regions.csv") {
+			regionOf[r[0]] = r[1]
+		}
+	})
+	return regionOf[strings.ToUpper(carrier)]
+}
+
+// CabinLayout is 1 row of the table of cabin layouts: the seats of each
+// cabin of an aircraft type at a carrier, or at each carrier of a kind.
+type CabinLayout struct {
+	// Carrier is a carrier's designator, or a kind of carrier: network,
+	// lcc or ulcc.
+	Carrier string
+	// Type is the IATA code of the aircraft type.
+	Type string
+	// First, Business, PremiumEconomy and Main are the seats of the 4
+	// cabins. A cabin that the aircraft does not have has 0.
+	First, Business, PremiumEconomy, Main int
+	// Aircraft is the count of the carrier's aircraft of the type on the
+	// page, and 0 in a row of a kind.
+	Aircraft int
+	// Source says which aircraft and which configuration the row is, and
+	// Page is the page that it was read on. A row with no source is the
+	// world's own.
+	Source, Page string
+}
+
+var (
+	layoutOnce sync.Once
+	layouts    []CabinLayout
+)
+
+// CabinLayouts is the table of cabin layouts, in the order of the file.
+// SOURCES.md says how each row was read.
+func CabinLayouts() []CabinLayout {
+	layoutOnce.Do(func() {
+		for _, r := range rows("cabin-layouts.csv") {
+			layouts = append(layouts, CabinLayout{
+				Carrier: r[0], Type: r[1],
+				First: int(num(r[2])), Business: int(num(r[3])), PremiumEconomy: int(num(r[4])), Main: int(num(r[5])),
+				Aircraft: int(num(r[6])), Source: r[7], Page: r[8],
+			})
+		}
+	})
+	return append([]CabinLayout(nil), layouts...)
+}
+
 // Region names the part of the world a country is in, for the things
 // that are known by region and not by airport: fuel differentials,
 // airport charges, how sensitive demand is to price. The time zone name

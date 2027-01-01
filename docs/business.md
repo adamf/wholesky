@@ -1050,7 +1050,8 @@ end.
 
 An aircraft has up to 4 cabins: first (`F`), business (`C`), premium
 economy (`W`) and the main cabin (`Y`). `internal/cabins` holds the
-layouts, by aircraft type and by kind of carrier. The seat map of
+layouts, by aircraft type and by carrier or kind of carrier. The table
+is `internal/refdata/data/cabin-layouts.csv`. The seat map of
 departure control, the inventory, the loadsheet, the seats of a flight in
 the schedule, the fleet and the growth tool read the seats from that 1
 place. jetway's `pkg/cabin` has the codes, their order and the table of
@@ -1058,6 +1059,62 @@ booking classes by cabin. Its `docs/protocols.md` describes them under
 "Cabins". Until 26 December 2026 an aircraft had 2 cabins at most.
 
 ### The layouts
+
+A carrier's aircraft of a type have the first of these 4 that the table
+has.
+
+1. The carrier's own row. 33 carriers have 266 rows, each read on 31
+   December 2026 in the fleet table of the carrier's article in
+   Wikipedia. The table has the page of each row.
+2. The row of the carrier of its kind and its region that has the most
+   aircraft of the type. Iberia has Air France's Boeing 777-300ER,
+   because Air France has 43 of them, Aeroflot 22, and British Airways
+   and KLM 16 each.
+3. The row of its kind, in the table below.
+4. For a type with no row of its kind, the row of the carrier of its
+   kind with the most aircraft of the type. The Airbus A380 of a network
+   carrier with no A380 in its region has Emirates' 14, 76, 56 and 322
+   seats.
+
+A manifest says which layouts its aircraft have. With `layouts` as
+`carrier`, which the compiler writes for the schedule by the local
+clock, each flight has its configuration in `cabins`, as `F6C38W24Y256`,
+and each system reads the cabins of the flight from there. A manifest
+with no `layouts` has the row of the kind for each carrier, as the
+schedule by the UTC clock has.
+
+Until 31 December 2026 each carrier had the row of its kind. Each
+network carrier then had American's Boeing 777-300ER with 304 seats.
+Emirates' has 324 on the first line of its page (F6 C38 W24 Y256),
+British Airways' 256 (F8 C76 W40 Y132), United's 350 (C60 W24 Y266) and
+Qatar Airways' 354 (C42 Y312). The Airbus A380, the A350-1000, the
+A330-900, the A220-100, the Boeing 787-10 and the 747-8 had no row, and
+each had 1 cabin.
+
+`internal/refdata/SOURCES.md` says how a row was read. 3 rules decide
+most rows. A type with 2 or more configurations has the one of the most
+aircraft where the page has the counts, and the first of the page where
+not. Seats with more room for the legs are seats of the main cabin. A
+cabin with no count on the page has no seats: Lufthansa's page has
+"var." for the cabins of its Airbus A320, so that aircraft has 1 cabin
+of 168 seats.
+
+These parts are not built or not checked.
+
+- A carrier cannot change a layout. A layout is a decision of a carrier,
+  and it has no lever, no tool and no page.
+- The short-haul cabin of a network carrier of Europe has a divider that
+  moves. British Airways' page has 48 seats of business and 108 of
+  economy on an Airbus A320, which is the cabin with the divider far
+  back. The world has those 48 on each flight.
+- The first configuration of a page is not the one of the most aircraft
+  on each page. Emirates' 6 configurations of the 777-300ER have 324 to
+  421 seats.
+- A low-cost or an ultra-low-cost carrier has no row for the 6 types
+  that had none, and such an aircraft has 1 cabin of the seats of the
+  schedule.
+
+The table of the kinds:
 
 | Type | Network carrier | Low-cost carrier | Ultra-low-cost carrier |
 | --- | --- | --- | --- |
@@ -1140,8 +1197,15 @@ booking classes by cabin. Its `docs/protocols.md` describes them under
   seats of the reference table. Each of those is the world's own. The
   departure control has a row for each of the 32 types of this part of
   the table ([noc.md](noc.md#the-schedule-by-the-local-clock)).
-- A type that the table does not have has 1 cabin of its seats. The
-  growth tool leases 30 types, and 23 of them have no layout.
+- A type that the table does not have has 1 cabin of its seats.
+- A wide-body is a type with the body `W` in the reference table. A
+  seat of business on a wide-body has the room of 4 seats of the main
+  cabin, and a seat of first of 5. Until 31 December 2026 only the
+  Boeing 787-9 and 777-300ER were wide-bodies: a business seat of an
+  Airbus A330 had the room of 1.5. The main cabin has 10 seats in a row
+  on the 777-300ER, the 747 and the A380, 8 on an A330, 7 on a Boeing
+  767 and 9 on each other wide-body. The rows of the 4 groups are the
+  world's own.
 
 A cabin is premium economy when its seat is its own. ch-aviation counts a
 cabin as premium economy when it has at least 2 seats fewer in a row than

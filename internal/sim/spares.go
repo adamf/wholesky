@@ -64,7 +64,7 @@ func (s *Sim) spareSignals(code string) (list []spareSignal, free, heavy int) {
 		if st.Carrier != code {
 			continue
 		}
-		sig := spareSignal{Tail: st.Tail, Type: st.Equipment, Seats: st.Seats, Cabins: cabins.Version(cabins.On(code, st.Equipment, st.Seats)), At: st.At, State: spareFree}
+		sig := spareSignal{Tail: st.Tail, Type: st.Equipment, Seats: st.Seats, Cabins: cabins.Version(s.Manifest.CabinsOf(code, st.Equipment, st.Seats)), At: st.At, State: spareFree}
 		switch took, used := s.spareUsed.Load(st.Tail); {
 		case st.Heavy:
 			sig.State, sig.DaysLeft, sig.BackOnDay = spareHeavy, st.Left, st.Back

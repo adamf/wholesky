@@ -571,6 +571,26 @@ The recorded run found these bugs, which are not yet fixed:
   the demand's bookings alone. Their load factor therefore reads near zero
   until the filled flights fly.
 
+## The fleet of a carrier
+
+Found on 31 December 2026, with the layouts by carrier
+([business.md](business.md#the-layouts)).
+
+- **A carrier cannot change a layout.** A layout is a decision of a
+  carrier. It has no lever, no tool of `skyagent` and no page: the table
+  of `internal/cabins` gives it. The lever needs the cost and the days
+  of a refit, the seats of the flights that are sold already, and the
+  divider of a short-haul cabin of Europe that moves for each flight.
+- **An aircraft flies the same line each day.** A planner gives an
+  aircraft another line each day, and the schedule by the local clock
+  then needs 216 aircraft fewer than its 28,353 lines. A line of the
+  manifest needs the line that its aircraft flies on the next day, and
+  the plan of a day needs to read it.
+- **The flights of a carrier outside the United States are from a file
+  of 2014.** The record of the United States gives each pair its flights
+  a day and its types. No free record of that kind was found for the
+  other countries.
+
 ## Order of work
 
 Fares, revenue management, IATCI and APIS are done. So are the

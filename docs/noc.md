@@ -3096,8 +3096,56 @@ of Transportation Statistics, July 2025 to June 2026, in place of the
   departures a day are at airports that the airport file of 2014 does
   not have, and are not in the world.
 
+**A rotation that comes back in a day.** The flight out of a rotation
+with a minute of its own draw, which is each long rotation, has a
+minute from which the rotation comes back in a day when there is one:
+the aircraft has landed and had its turn 1,440 minutes after it left, so
+1 aircraft flies the rotation each day (`inDay`). The draw is first
+among such minutes in the windows that the schedule prefers, then among
+such minutes in the hours of the airports' days, and then among the
+minutes of before. A base with 2 long rotations of 528 and 447 minutes
+and a turn of 90 has 2 aircraft in each of 40 worlds of a test. Before
+31 December 2026 it had 3 in 6 of them: a flight out at 0600 leaves
+before the aircraft of the day before is free at 0633.
+
+**The days of the week.** `data/us-weekdays.csv` has the flights of
+each day of the week as a part of the mean day, for the 10 carriers of
+the on-time record with 1,000 flights or more and for all carriers
+(`scripts/weekdays_bts.py`). It is of the 22 dates from 1 November 2025,
+before the week of Thanksgiving. A pair of the record with a rest of
+5/14 to 6/7 of a flight a day has 1 rotation that does not fly each day.
+That rotation flies on 7 times the rest, rounded, which is 3 to 6 days.
+Of the rotations of the 2014 file that are a route's second or later of
+the day, 1 in 5 flies on 5 days. A carrier's rotations take their days
+in the order of their draws. A day of the week needs the carrier's
+rotations of the mean day times its share in the table. A rotation
+takes the days that need the most, and each day that it takes needs 1
+less. A carrier outside the
+table has the shares of all carriers. A data directory without the
+table gives each such rotation the week less Tuesday and Saturday, as
+before 31 December 2026.
+
+| Carrier | Tuesday | Wednesday | Saturday | The record: Tuesday | Wednesday | Saturday |
+| --- | --- | --- | --- | --- | --- | --- |
+| All carriers of the world | 0.964 | 0.970 | 0.934 | 0.935 | 0.945 | 0.900 |
+| United | 0.965 | 0.991 | 0.925 | 0.963 | 0.991 | 0.921 |
+| American | 0.945 | 0.946 | 0.934 | 0.944 | 0.946 | 0.932 |
+| Delta | 0.999 | 1.007 | 0.868 | 1.001 | 1.007 | 0.855 |
+| Southwest | 0.952 | 0.952 | 0.895 | 0.947 | 0.947 | 0.889 |
+| Frontier | 0.611 | 0.605 | 0.831 | 0.447 | 0.451 | 0.885 |
+| Ryanair, with the shares of all carriers | 0.956 | 0.964 | 0.922 | 0.935 | 0.945 | 0.900 |
+
 **The figures.** Each is of the whole world with seed 1, compiled on 30
-December 2026. A full day is a day on which each flight flies.
+December 2026. A full day is a day on which each flight flies. The 3
+changes of 31 December 2026 moved these figures of the local clock, and
+the other tables of this section were not made again. The mean of a
+week is 99,740 flights. The world has 28,353 aircraft in the lines and
+1,040 out of them, and 15,956,822 seats on a full day where it had
+16,038,421. By the count of each aircraft in a line of its carrier's
+flights, a network carrier's aircraft flies 8.15 block hours on the
+mean day where it flew 8.06, a low-cost carrier's 10.39 where it flew
+10.44, and an ultra-low-cost carrier's 10.78 where it flew 10.95. The
+4,579 wide-bodies fly 10.64 where 4,925 flew 10.05.
 
 | | UTC clock | Local clock |
 | --- | --- | --- |

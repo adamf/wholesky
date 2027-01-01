@@ -473,7 +473,7 @@ func TestAQuietRotationThatStandsTheNightAway(t *testing.T) {
 		{DepMin: 1300, ArrMin: 1400}, {DepMin: 400, ArrMin: 500},
 		{DepMin: 1300, ArrMin: 1400}, {DepMin: 400, ArrMin: 500},
 	}
-	planLocalDays(flights, []rotation{{out: 0, back: 1, quiet: true, shift: 1}, {out: 2, back: 3, quiet: true}, {out: 4, back: 5, shift: 1}, {out: 6, back: 7, quiet: true, shift: 2}})
+	planLocalDays(flights, []rotation{{out: 0, back: 1, quiet: true, shift: 1}, {out: 2, back: 3, quiet: true}, {out: 4, back: 5, shift: 1}, {out: 6, back: 7, quiet: true, shift: 2}}, nil)
 	want := []string{"13457", "12456", "13457", "13457", "", "", "13457", "23567"}
 	for i, f := range flights {
 		if f.Days != want[i] {
@@ -496,6 +496,136 @@ func TestAQuietRotationThatStandsTheNightAway(t *testing.T) {
 	for days, want := range map[string]string{"13457": "12456", "7": "1", "1234567": "1234567", "26": "37", "": ""} {
 		if got := dayAfter(days); got != want {
 			t.Errorf("the days after %q are %q, want %q", days, got, want)
+		}
+	}
+}
+
+// The days of a pair's rotation that does not fly each day: 7 times the
+// rest of its flights a day, rounded. 131 departures a year each way are
+// 0.359 of a flight a day: 2.51, which is 3 days. 183 are 0.501: 3.51,
+// which is 4. 1,040 are 2.849: the rest is 0.849, and 5.95 is 6 days.
+// 1,460 one way and 1,095 the other are 3.5 a day: 3.5 is 4 days.
+func TestTheDaysOfARotationOfTheRecord(t *testing.T) {
+	seg := func(n float64) *segment { return &segment{departures: n} }
+	for _, c := range []struct {
+		out, back float64
+		want      int
+	}{{131, 131, 3}, {183, 183, 4}, {1040, 1040, 6}, {1460, 1095, 4}, {220, 220, 4}, {240, 240, 5}} {
+		if got := daysOf(seg(c.out), seg(c.back)); got != c.want {
+			t.Errorf("%v and %v departures: %d days, want %d", c.out, c.back, got, c.want)
+		}
+	}
+}
+
+// The days of the quiet rotations of a carrier, by the weekdays table.
+//
+// ZZ has 2 rotations that fly each day and 2 quiet rotations of 4 days
+// each. Its mean day has 2 + 8/7 = 3.143 rotations. Its shares of the
+// days from Monday are 1.2, 0.6, 0.6, 1.2, 1.2, 0.8 and 1.4. A day needs
+// 3.143 times its share: 3.771, 1.886, 1.886, 3.771, 3.771, 2.514 and
+// 4.400. The first rotation takes Sunday, and then Monday,
+// Thursday and Friday, which have the same need, in the order of the
+// days. Those 4 days then need 1 less, and they need
+// the most still: the second rotation has the same days, 1457.
+//
+// YY is not in the table and has the shares of all carriers: 1.0, 0.9,
+// 0.9, 1.1, 1.1, 0.8 and 1.2. It has 1 rotation that flies each day and
+// 2 quiet rotations with no count of days, which have 5 each. Its mean
+// day has 1 + 10/7 = 2.429 rotations, and the days need 2.429, 2.186,
+// 2.186, 2.671, 2.671, 1.943 and 2.914. The first rotation takes Sunday,
+// Thursday, Friday, Monday and then Tuesday, which is before Wednesday:
+// 12457. The days then need 1.429, 1.186, 2.186, 1.671, 1.671, 1.943 and
+// 1.914: the second takes Wednesday, Saturday, Sunday, Thursday and
+// Friday, 34567. Its flight back is in the next operating day and flies
+// on the days after those: 14567.
+//
+// The order of 2 quiet rotations is that of their draws.
+func TestTheDaysOfTheQuietRotationsFollowTheRecord(t *testing.T) {
+	var flights []Flight
+	for _, code := range []string{"ZZ", "ZZ", "ZZ", "ZZ", "YY", "YY", "YY"} {
+		flights = append(flights, Flight{Carrier: code}, Flight{Carrier: code})
+	}
+	rots := []rotation{
+		{out: 0, back: 1}, {out: 2, back: 3}, {out: 4, back: 5, quiet: true, days: 4, h: 9}, {out: 6, back: 7, quiet: true, days: 4, h: 3},
+		{out: 8, back: 9}, {out: 10, back: 11, quiet: true, h: 7, shift: 1}, {out: 12, back: 13, quiet: true, h: 2},
+	}
+	planLocalDays(flights, rots, map[string][7]float64{
+		"ZZ":        {1.2, 0.6, 0.6, 1.2, 1.2, 0.8, 1.4},
+		allCarriers: {1.0, 0.9, 0.9, 1.1, 1.1, 0.8, 1.2},
+	})
+	want := []string{"", "", "", "", "1457", "1457", "1457", "1457", "", "", "34567", "14567", "12457", "12457"}
+	for i, f := range flights {
+		if f.Days != want[i] {
+			t.Errorf("flight %d of %s flies on %q, want %q", i, f.Carrier, f.Days, want[i])
+		}
+	}
+}
+
+// The weekdays table of the data, and the schedule of the United States
+// with it. The table is of the 22 dates from 1 November 2025: all
+// carriers have 0.935 of their mean day on a Tuesday and 0.900 on a
+// Saturday, Frontier 0.447 and 0.885, and United 0.963 and 0.921.
+//
+// United's flights of each day of the week in the schedule are within
+// 0.01 of those parts. Frontier's rotations that fly each day are 0.61
+// of its mean day, so its Tuesday and its Wednesday have no other
+// flight and are over the record's 0.447 and 0.451. Its Saturday is
+// between them and its other days. Until 31 December 2026 Frontier had
+// 0.52 of its mean day on a Tuesday and on a Saturday, and 1.19 on a
+// Wednesday.
+func TestTheDaysOfTheWeekAreThoseOfTheRecord(t *testing.T) {
+	table, err := readWeekdays("../../data/" + weekdaysFile)
+	if err != nil || len(table) != 11 {
+		t.Fatalf("the weekdays table has %d rows: %v", len(table), err)
+	}
+	if all, f9, ua := table[allCarriers], table["F9"], table["UA"]; all[1] != 0.935 || all[5] != 0.900 || f9[1] != 0.447 || f9[2] != 0.451 || f9[5] != 0.885 || ua[1] != 0.963 || ua[5] != 0.921 {
+		t.Errorf("the table has %v for all carriers, %v for Frontier and %v for United", all, f9, ua)
+	}
+	for code, s := range table {
+		sum := 0.0
+		for _, x := range s {
+			sum += x
+		}
+		if sum < 6.99 || sum > 7.01 {
+			t.Errorf("the 7 parts of %s have the sum %.3f, want 7", code, sum)
+		}
+	}
+	m, err := Compile(CompileOptions{DataDir: "../../data", Seed: 1, Countries: []string{"United States"}, Clock: ClockLocal})
+	if err != nil {
+		t.Fatal(err)
+	}
+	// A rotation that does not fly each day flies on 3, 4, 5 or 6 days.
+	by, count := map[string][]Flight{}, map[int]int{}
+	for _, f := range m.Flights {
+		by[f.Carrier] = append(by[f.Carrier], f)
+		count[f.DaysAWeek()]++
+	}
+	if count[3] == 0 || count[4] == 0 || count[5] == 0 || count[6] == 0 || count[1]+count[2] != 0 || count[7] == 0 {
+		t.Errorf("the flights by their count of days in a week are %v", count)
+	}
+	parts := func(code string) (out [7]float64) {
+		per, sum := Weekdays(by[code]), 0
+		for _, n := range per {
+			sum += n
+		}
+		for d, n := range per {
+			out[d] = float64(n) * 7 / float64(sum)
+		}
+		return out
+	}
+	ua := parts("UA")
+	for d, want := range table["UA"] {
+		if ua[d] < want-0.01 || ua[d] > want+0.01 {
+			t.Errorf("United has %.3f of its mean day on day %d of the week, want %.3f", ua[d], d+1, want)
+		}
+	}
+	f9 := parts("F9")
+	if f9[1] < 0.55 || f9[1] > 0.66 || f9[2] < 0.55 || f9[2] > 0.66 || f9[5] < 0.78 || f9[5] > 0.93 || f9[6] < 1.2 {
+		t.Errorf("Frontier has %.3f, %.3f, %.3f and %.3f of its mean day on Tuesday, Wednesday, Saturday and Sunday", f9[1], f9[2], f9[5], f9[6])
+	}
+	for d := range f9 {
+		if d != 1 && d != 2 && (f9[d] <= f9[1] || f9[d] <= f9[2]) {
+			t.Errorf("Frontier's day %d has %.3f of its mean day, which is not over its Tuesday and its Wednesday", d+1, f9[d])
 		}
 	}
 }

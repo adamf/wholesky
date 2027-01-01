@@ -4,6 +4,7 @@ import (
 	"errors"
 	"io/fs"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -18,7 +19,34 @@ const (
 	// equipmentFile maps each equipment code of the route file to an
 	// aircraft type of the world.
 	equipmentFile = "route-equipment.csv"
+	// weekdaysFile has the flights of each day of the week as a part of
+	// the mean day, for each carrier of the on-time record of the United
+	// States and for all of them (scripts/weekdays_bts.py).
+	weekdaysFile = "us-weekdays.csv"
 )
+
+// allCarriers is the code of the row of the weekdays table for all
+// carriers of the record.
+const allCarriers = "*"
+
+// readWeekdays reads the weekdays table: for each carrier, the flights
+// of each day of the week from Monday to Sunday as a part of the
+// carrier's mean day. A directory without the table has none.
+func readWeekdays(path string) (map[string][7]float64, error) {
+	rows, err := readTable(path)
+	if err != nil || rows == nil {
+		return nil, err
+	}
+	out := map[string][7]float64{}
+	for _, r := range rows {
+		var s [7]float64
+		for d, name := range []string{"mon", "tue", "wed", "thu", "fri", "sat", "sun"} {
+			s[d], _ = strconv.ParseFloat(r[name], 64)
+		}
+		out[r["carrier"]] = s
+	}
+	return out, nil
+}
 
 // carrierAgg is the routes of 1 designator of the route file. touch is
 // the count of its routes from each airport.

@@ -826,3 +826,339 @@ func TestTheDayOfACarrierBeginsInTheNightOfItsHub(t *testing.T) {
 		t.Errorf("the day of a carrier with a hub 4 hours ahead begins at %d, want 1439", got)
 	}
 }
+
+// tailsOf is the count of the aircraft that fly some flights.
+func tailsOf(flights []Flight) int {
+	seen := map[string]bool{}
+	for _, f := range flights {
+		seen[f.Tail] = true
+	}
+	return len(seen)
+}
+
+// A base and 2 stations, with 2 long rotations of the Boeing 787-9, and
+// each airport with the clock of UTC. WAC is 6,671 kilometres and 528
+// minutes from the base, and WAD 5,559 kilometres and 447 minutes. The
+// turn of the type is 90 minutes, and the schedule rounds it up by 0 to
+// 15 more.
+//
+// The count of aircraft that a planner needs is 2. A rotation to WAC is
+// 528 + 90 + 528 = 1,146 minutes at the least, so no aircraft flies 2
+// rotations in 1,440 minutes. And 1 aircraft flies each rotation each
+// day when it is back, with its turn, 1,440 minutes after it left.
+//
+// The flight back from WAC does not land from 01:00 to 05:00, so it
+// leaves at 20:15 at the earliest and lands at 05:03. With its turn the
+// aircraft is free at 06:33 at the earliest. A flight out that leaves
+// at 06:00 is therefore the flight of a second aircraft, and the windows
+// of a long flight open at 06:00. Until 31 December 2026 the draw of the
+// flight out was among each minute of the windows: 6 of these 40 worlds
+// had 3 aircraft.
+func TestALongRotationComesBackInADay(t *testing.T) {
+	for seed := int64(1); seed <= 40; seed++ {
+		dir := localData(t,
+			[]string{"WAA 0 0 Africa/Accra", "WAC 60 0 Africa/Accra", "WAD 0 50 Africa/Accra"},
+			[]string{"ZW North Air"}, append(both("ZW", "WAA", "WAC"), both("ZW", "WAA", "WAD")...))
+		m, err := Compile(CompileOptions{DataDir: dir, Seed: seed, Clock: ClockLocal})
+		if err != nil {
+			t.Fatal(err)
+		}
+		if len(m.Flights) != 4 || m.Flights[0].BlockMin != 528 || m.Flights[2].BlockMin != 447 {
+			t.Fatalf("seed %d: the flights are %+v", seed, m.Flights)
+		}
+		for i := 0; i < 4; i += 2 {
+			out, back := m.Flights[i], m.Flights[i+1]
+			turn := ScheduledTurn(out.Equipment, out.Seats, equipment.Network, out.KM)
+			if out.From != "WAA" || out.Equipment != "789" || turn != 90 {
+				t.Fatalf("seed %d: the flight out is %+v, with a turn of %d", seed, out, turn)
+			}
+			ret := back.DepMin
+			for ret < out.ArrMin+turn {
+				ret += 24 * 60
+			}
+			if free := ret + back.BlockMin + turn; free > out.DepMin+24*60 {
+				t.Errorf("seed %d: the aircraft of %s%s is free %d minutes after the flight leaves again", seed, out.Carrier, out.Number, free-out.DepMin-24*60)
+			}
+			if out.Tail != back.Tail {
+				t.Errorf("seed %d: %s%s has aircraft %s and its flight back %s", seed, out.Carrier, out.Number, out.Tail, back.Tail)
+			}
+		}
+		if at := wrapDay(m.Flights[0].DepMin); at >= 360 && at < 393 {
+			t.Errorf("seed %d: the flight to WAC leaves at minute %d, before its aircraft is free", seed, at)
+		}
+		if n := tailsOf(m.Flights); n != 2 {
+			t.Errorf("seed %d: %d aircraft, want 2", seed, n)
+		}
+	}
+}
+
+// A rotation that comes back in a day only outside the windows that the
+// schedule prefers. WAH is 528 minutes from the base and its clock is 10
+// hours behind. A flight out that leaves at minute d lands at d - 72 by
+// the clock of WAH. No minute is in a window that the schedule prefers:
+// a morning flight lands before noon, and an evening flight after it.
+// The hours of the airports' days are open from 06:15 to 23:55, which is
+// 213 minutes in steps of 5.
+//
+// The flight back lands at the base 312 minutes before its minute of
+// departure by the clock of WAH. It does not land from 01:00 to 05:00,
+// so it leaves from 10:12, and its windows are 06:00 to 06:10 and 17:00
+// to 17:10 by the clock of WAH. After a flight out before 13:20 the
+// flight back leaves at 17:00 and lands at 11:48: with a turn of 90
+// minutes the aircraft is free at 13:18. A flight out from 21:45 lands
+// from 20:33, and the flight back waits for 06:00. So the rotation comes
+// back in a day when the flight out leaves from 13:20 to 21:35. Until
+// 31 December 2026 the draw was among the 213 minutes.
+func TestALongRotationComesBackInADayOutsideItsWindows(t *testing.T) {
+	for seed := int64(1); seed <= 20; seed++ {
+		dir := localData(t,
+			[]string{"WAA 0 0 Africa/Accra", "WAH 60 0 Pacific/Honolulu"},
+			[]string{"ZW North Air"}, both("ZW", "WAA", "WAH"))
+		m, err := Compile(CompileOptions{DataDir: dir, Seed: seed, Clock: ClockLocal})
+		if err != nil {
+			t.Fatal(err)
+		}
+		out, back := m.Flights[0], m.Flights[1]
+		if out.From != "WAA" || out.BlockMin != 528 || len(m.Flights) != 2 {
+			t.Fatalf("seed %d: the flights are %+v", seed, m.Flights)
+		}
+		if at := wrapDay(out.DepMin); at < 800 || at > 1295 {
+			t.Errorf("seed %d: the flight out leaves at minute %d, want 800 to 1295", seed, at)
+		}
+		if out.Tail != back.Tail || tailsOf(m.Flights) != 1 {
+			t.Errorf("seed %d: the aircraft are %s and %s, want 1", seed, out.Tail, back.Tail)
+		}
+	}
+}
+
+// The same at a hub. The hub of bankWorld has its 12 short rotations
+// and 1 long rotation of 447 minutes, and its waves of departures begin
+// at 07:00, 08:00, 12:45, 17:30 and 22:15. A wave is 15 minutes wide.
+//
+// With the clock of UTC at the other airport, the flight out is in a
+// window that the schedule prefers in 4 of the waves. From the waves of
+// 07:00 and 08:00 it lands at 14:27 and 15:27, the flight back leaves at
+// 23:30 for the wave of arrivals of 07:00, and with a turn of 90 minutes
+// the aircraft is free at 08:27 at the earliest: after its flight out
+// of the next day. From the wave of 12:45 it is free at the same minute,
+// and from the wave of 22:15 the flight back lands in the wave of 16:30.
+// So the flight out leaves at 12:45 or at 22:15.
+//
+// With a clock 8 hours behind at the other airport, the flight out is
+// in a window only in the wave of 12:45. The flight back then lands in
+// the wave of 11:45 of the next day, at 11:42, and the aircraft is free
+// at 13:12: 27 minutes late. From the wave of 17:30, which is in the
+// hours of the airports' days and in no window, the flight back lands
+// in the same wave of arrivals. So the flight out leaves at 17:30.
+func TestALongRotationOfAHubComesBackInADay(t *testing.T) {
+	for _, c := range []struct {
+		zone  string
+		waves []int
+	}{{"Africa/Accra", []int{765, 1335}}, {"America/Los_Angeles", []int{1050}}} {
+		for seed := int64(1); seed <= 12; seed++ {
+			airports := []string{"HBB 0 0 Africa/Accra", "LSS 50 0 " + c.zone}
+			routes := both("ZY", "HBB", "LSS")
+			for i := 0; i < 12; i++ {
+				code := "S" + string(rune('A'+i)) + string(rune('A'+i))
+				airports = append(airports, fmt.Sprintf("%s 0 %d Africa/Accra", code, i+2))
+				routes = append(routes, both("ZY", "HBB", code)...)
+			}
+			m, err := Compile(CompileOptions{DataDir: localData(t, airports, []string{"ZY Hub Air"}, routes), Seed: seed, Clock: ClockLocal})
+			if err != nil {
+				t.Fatal(err)
+			}
+			if got := HubsOf(m.Flights, m.Carriers[0]); !reflect.DeepEqual(got, map[string]int{"HBB": 13}) {
+				t.Fatalf("the hubs are %v", got)
+			}
+			var out, back Flight
+			for _, f := range m.Flights {
+				switch {
+				case f.To == "LSS":
+					out = f
+				case f.From == "LSS":
+					back = f
+				}
+			}
+			if out.BlockMin != 447 || back.BlockMin != 447 || out.Equipment != "789" {
+				t.Fatalf("%s, seed %d: the long flights are %+v and %+v", c.zone, seed, out, back)
+			}
+			at, in := wrapDay(out.DepMin), false
+			for _, w := range c.waves {
+				in = in || (at >= w && at <= w+15)
+			}
+			if !in {
+				t.Errorf("%s, seed %d: the flight out leaves the hub at minute %d, want a wave of %v", c.zone, seed, at, c.waves)
+			}
+			if out.Tail != back.Tail {
+				t.Errorf("%s, seed %d: the flight out has aircraft %s and the flight back %s", c.zone, seed, out.Tail, back.Tail)
+			}
+		}
+	}
+}
+
+// The layouts of a world are in its manifest. A manifest with the
+// layouts by carrier gives Emirates' Boeing 777-300ER the 324 seats of
+// its page and its Airbus A380 468, and each flight and each spare has
+// its configuration beside it. A manifest with nothing written has the
+// layouts of each kind: 304 seats, no configuration, and the A380 keeps
+// the seats that it has. No low-cost carrier has an A380 on a page, so
+// Southwest's keeps its seats and has no configuration in both.
+//
+// 2 worlds of 1 process have their own. The test fits a manifest of each
+// kind in each order, and each has its own seats after the other.
+func TestTheLayoutsOfAWorldAreInItsManifest(t *testing.T) {
+	flights := func() []Flight {
+		return []Flight{{Carrier: "EK", Equipment: "77W", Seats: 360}, {Carrier: "EK", Equipment: "388", Seats: 500}, {Carrier: "AA", Equipment: "77W", Seats: 304}, {Carrier: "WN", Equipment: "388", Seats: 500}}
+	}
+	spares := func() []Spare { return []Spare{{Carrier: "EK", Equipment: "388", Seats: 500}} }
+	check := func(m *Manifest, changed int) {
+		t.Helper()
+		type want struct {
+			seats  int
+			cabins string
+		}
+		byKind := []want{{304, ""}, {500, ""}, {304, ""}, {500, ""}}
+		byCarrier := []want{{324, "F6C38W24Y256"}, {468, "F14C76W56Y322"}, {304, "F8C52W28Y216"}, {500, ""}}
+		wants, spare, n := byKind, want{500, ""}, 1
+		if m.Layouts == LayoutsByCarrier {
+			wants, spare, n = byCarrier, want{468, "F14C76W56Y322"}, 2
+		}
+		if changed != n {
+			t.Errorf("layouts %q: %d flights changed, want %d", m.Layouts, changed, n)
+		}
+		for i, f := range m.Flights {
+			if f.Seats != wants[i].seats || f.Cabins != wants[i].cabins {
+				t.Errorf("layouts %q: %s %s has %d seats and the cabins %q, want %d and %q", m.Layouts, f.Carrier, f.Equipment, f.Seats, f.Cabins, wants[i].seats, wants[i].cabins)
+			}
+		}
+		if sp := m.Spares[0]; sp.Seats != spare.seats || sp.Cabins != spare.cabins {
+			t.Errorf("layouts %q: the spare has %d seats and the cabins %q", m.Layouts, sp.Seats, sp.Cabins)
+		}
+	}
+	for _, order := range [][]string{{"", LayoutsByCarrier}, {LayoutsByCarrier, ""}} {
+		var worlds []*Manifest
+		for _, layouts := range order {
+			m := &Manifest{Layouts: layouts, Flights: flights(), Spares: spares()}
+			check(m, m.FitCabins())
+			worlds = append(worlds, m)
+		}
+		// Each world has its own after the other was fitted, and a second
+		// fit changes nothing.
+		for _, m := range worlds {
+			check(m, m.FitCabins()+map[bool]int{true: 2, false: 1}[m.Layouts == LayoutsByCarrier])
+		}
+	}
+	// A copy of the flights of a fitted world in a manifest with no
+	// layouts written, as a copy field by field makes: each aircraft
+	// keeps the cabins that it names. A flight that names cabins with
+	// another sum than its seats has the seats of its cabins.
+	fitted := &Manifest{Layouts: LayoutsByCarrier, Flights: flights(), Spares: spares()}
+	fitted.FitCabins()
+	copied := &Manifest{Flights: append([]Flight(nil), fitted.Flights...), Spares: append([]Spare(nil), fitted.Spares...)}
+	copied.Flights = append(copied.Flights, Flight{Carrier: "ZZ", Equipment: "320", Seats: 150, Cabins: "C8Y150"})
+	if n := copied.FitCabins(); n != 1 {
+		t.Errorf("a copy with no layouts written: %d flights changed, want 1", n)
+	}
+	for i, want := range []struct {
+		seats  int
+		cabins string
+	}{{324, "F6C38W24Y256"}, {468, "F14C76W56Y322"}, {304, "F8C52W28Y216"}, {500, ""}, {158, "C8Y150"}} {
+		if f := copied.Flights[i]; f.Seats != want.seats || f.Cabins != want.cabins {
+			t.Errorf("a copy with no layouts written: %s %s has %d seats and the cabins %q, want %d and %q", f.Carrier, f.Equipment, f.Seats, f.Cabins, want.seats, want.cabins)
+		}
+	}
+	if sp := copied.Spares[0]; sp.Seats != 468 || sp.Cabins != "F14C76W56Y322" {
+		t.Errorf("a copy with no layouts written: the spare has %d seats and the cabins %q", sp.Seats, sp.Cabins)
+	}
+	by, kind := &Manifest{Layouts: LayoutsByCarrier}, &Manifest{}
+	if a, b := by.SeatsOf("UA", "73H", 0), kind.SeatsOf("UA", "73H", 0); a != 166 || b != 172 {
+		t.Errorf("United's 737-800 has %d seats by carrier and %d by kind, want 166 and 172", a, b)
+	}
+	if a, b := by.CabinsOf("EK", "388", 500), kind.CabinsOf("EK", "388", 500); a["F"] != 14 || len(a) != 4 || b["Y"] != 500 || len(b) != 1 {
+		t.Errorf("Emirates' A380 has the cabins %v by carrier and %v by kind", a, b)
+	}
+	named, plain := Flight{Equipment: "333", Cabins: "C34W21Y227"}, Flight{Equipment: "333"}
+	if got, ok := named.Layout(); !ok || got["W"] != 21 || named.Room("C") != 4 || plain.Room("C") != 1.5 {
+		t.Errorf("an A330 with its cabins named: %v, room %v; with none: room %v", got, named.Room("C"), plain.Room("C"))
+	}
+	if _, ok := plain.Layout(); ok {
+		t.Error("a flight with no cabins named has a layout")
+	}
+	if a, b := configuration(Flight{Carrier: "EK", Equipment: "388", Seats: 468}, true), configuration(Flight{Carrier: "EK", Equipment: "388", Seats: 468}, false); a != "F14C76W56Y322" || b != "Y468" {
+		t.Errorf("the configuration of Emirates' A380 is %q by carrier and %q by kind", a, b)
+	}
+}
+
+// The schedule by the local clock is a manifest with the layouts by
+// carrier, and the schedule by the UTC clock has none written. United
+// has 166 seats on a Boeing 737-800 by the local clock, in 16 and 150.
+func TestTheCompilerWritesTheLayoutsOfASchedule(t *testing.T) {
+	for _, clock := range []string{ClockLocal, ClockUTC} {
+		m, err := Compile(CompileOptions{DataDir: "../../data", Seed: 1, Countries: []string{"United States"}, MaxCarriers: 6, Clock: clock})
+		if err != nil {
+			t.Fatal(err)
+		}
+		local := clock == ClockLocal
+		if (m.Layouts == LayoutsByCarrier) != local {
+			t.Errorf("the schedule by the %s clock has the layouts %q", clock, m.Layouts)
+		}
+		seen := 0
+		for _, f := range m.Flights {
+			own, named := f.Layout()
+			if named != (local && f.Cabins != "") || (!local && f.Cabins != "") {
+				t.Fatalf("%s clock: %s%s has the cabins %q", clock, f.Carrier, f.Number, f.Cabins)
+			}
+			sum := 0
+			for _, n := range own {
+				sum += n
+			}
+			if named && sum != f.Seats {
+				t.Fatalf("%s clock: %s%s has %d seats and the cabins %q", clock, f.Carrier, f.Number, f.Seats, f.Cabins)
+			}
+			if local && f.Carrier == "UA" && f.Equipment == "73H" {
+				seen++
+				if f.Seats != 166 || f.Cabins != "C16Y150" {
+					t.Fatalf("United's 737-800 has %d seats and the cabins %q", f.Seats, f.Cabins)
+				}
+			}
+		}
+		if local && seen == 0 {
+			t.Error("the schedule has no 737-800 of United")
+		}
+	}
+}
+
+// A manifest that has its cabins is not written when it is fitted again.
+//
+// A world that comes back from its state boots from the manifest that
+// the world before it still reads. The test reads each flight and each
+// spare of a fitted manifest while the manifest is fitted 50 times more.
+// Under the race detector a write of a value that did not change fails
+// it: until 1 January 2027 FitCabins wrote each aircraft each time, and
+// a part of the tests of the simulator under the race detector failed
+// on it 1 time in some runs.
+func TestAFittedManifestIsNotWrittenAgain(t *testing.T) {
+	for _, layouts := range []string{"", LayoutsByCarrier} {
+		m := &Manifest{Layouts: layouts,
+			Flights: []Flight{{Carrier: "EK", Equipment: "77W", Seats: 354}, {Carrier: "WN", Equipment: "73H", Seats: 175}, {Carrier: "ZZ", Equipment: "ZZZ", Seats: 9}},
+			Spares:  []Spare{{Carrier: "EK", Equipment: "388", Seats: 500}}}
+		m.FitCabins()
+		want := [4]int{m.Flights[0].Seats, m.Flights[1].Seats, m.Flights[2].Seats, m.Spares[0].Seats}
+		done := make(chan [4]int)
+		go func() {
+			var got [4]int
+			for k := 0; k < 200; k++ {
+				got = [4]int{m.Flights[0].Seats + len(m.Flights[0].Cabins)*0, m.Flights[1].Seats, m.Flights[2].Seats, m.Spares[0].Seats + len(m.Spares[0].Cabins)*0}
+			}
+			done <- got
+		}()
+		for k := 0; k < 50; k++ {
+			if changed := m.FitCabins(); changed != 0 {
+				t.Errorf("layouts %q: a fitted manifest has %d flights with other seats when it is fitted again", layouts, changed)
+			}
+		}
+		if got := <-done; got != want {
+			t.Errorf("layouts %q: the seats are %v after the manifest was fitted again, want %v", layouts, got, want)
+		}
+	}
+}

@@ -57,6 +57,9 @@ type Spare struct {
 	Tail      string `json:"tail"`
 	Equipment string `json:"equipment"`
 	Seats     int    `json:"seats"`
+	// Cabins is the configuration of the aircraft in a manifest with the
+	// layouts by carrier, as Flight.Cabins.
+	Cabins string `json:"cabins,omitempty"`
 	// Operator is the carrier that flies the fleet for Carrier, and empty
 	// when Carrier flies it.
 	Operator string `json:"operator,omitempty"`

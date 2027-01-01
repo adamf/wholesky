@@ -3,7 +3,6 @@ package world
 import (
 	"encoding/csv"
 	"fmt"
-	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/equipment"
 	"hash/fnv"
 	"os"
@@ -206,7 +205,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 			eq, seats := equipmentFor(km)
 			// The seats of the schedule are the seats of the cabins that
 			// a carrier of this kind fits to the type.
-			seats = cabins.Total(c.Designator, eq, seats)
+			seats = seatsAt(local, c.Designator, eq, seats)
 			block := blockMinutes(km)
 
 			// Frequency by how busy both ends are, capped by stage length:
@@ -238,11 +237,12 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 			// (record.go).
 			blockBack, operator := block, r.operator()
 			var plan []string
-			quietLast := false
+			quietLast, quietDays := false, 0
 			if r.seg != nil {
 				daily, quiet := rotationsOf(r.seg, r.back)
 				if freq = daily; quiet {
 					freq++
+					quietDays = daysOf(r.seg, r.back)
 				}
 				plan, quietLast = typesFor(freq, r.seg, r.back), quiet
 				block, blockBack = blockOf(r.seg, km), blockOf(r.back, km)
@@ -280,12 +280,12 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 					if operator != "" {
 						flies = operator
 					}
-					seats = cabins.Total(c.Designator, eq, rec.seatsOf(flies, eq))
+					seats = seatsAt(local, c.Designator, eq, rec.seatsOf(flies, eq))
 				case len(types) > 0:
 					// A carrier's aircraft of a type have 1 count of seats,
 					// on its routes of the record and on its other routes.
 					eq = types[(first+i)%len(types)]
-					seats = cabins.Total(c.Designator, eq, rec.seatsOf(c.Designator, eq))
+					seats = seatsAt(local, c.Designator, eq, rec.seatsOf(c.Designator, eq))
 				}
 				numbers[c.Designator]++
 				n := numbers[c.Designator]
@@ -314,7 +314,9 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 					// It is the first of the day, which comes back in the
 					// day: a rotation that stands the night at the other
 					// airport flies each day (days.go).
-					rot.quiet = quietLast && i == 0
+					if rot.quiet = quietLast && i == 0; rot.quiet {
+						rot.days = quietDays
+					}
 				}
 				if !returns {
 					rots = append(rots, rot)
@@ -381,7 +383,11 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 			off[a.IATA] = SeasonOffset(a)
 		}
 		planLocal(carriers, flights, rots, off, NewNights(apts, flights))
-		planLocalDays(flights, rots)
+		weekdays, err := readWeekdays(filepath.Join(opts.DataDir, weekdaysFile))
+		if err != nil {
+			return nil, err
+		}
+		planLocalDays(flights, rots, weekdays)
 		assignLocal(flights, rots)
 	} else {
 		planNights(flights, rots, NewNights(apts, flights))
@@ -401,6 +407,10 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 	if local {
 		m.Clock = ClockLocal
 		m.Operators = operatorsOf(flights, rec)
+		// The schedule by the local clock has the layout of each carrier,
+		// and each aircraft has its cabins beside it.
+		m.Layouts = LayoutsByCarrier
+		m.FitCabins()
 	}
 	return m, nil
 }
@@ -757,5 +767,10 @@ func assignTails(flights []Flight, held map[int]int) {
 func ScheduledTurn(code string, seats int, model equipment.Model, km int) int {
 	full := seats * 9 / 10
 	t := equipment.TurnFor(equipment.Ground{Type: code, Seats: seats, Off: full, On: full, NextKM: km, Model: model, LongHaul: km >= 4500})
-	return int(t.Scheduled)
+	// The turn of a schedule is not under the minimum turn of the type.
+	// Until 31 December 2026 a Boeing 747-400 with 344 seats had 71
+	// minutes on a short leg, and the manufacturer's minimum is 75: 39
+	// legs of the schedule by the local clock left before their aircraft
+	// could (LineLaws).
+	return max(int(t.Scheduled), equipment.MinimumTurn(code, seats, model, km))
 }

@@ -517,7 +517,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	// An aircraft substitution changes a leg's cabins for the day; the
 	// override is consulted before the schedule's type.
 	overrides := &equipmentOverrides{by: map[string]string{}}
-	fleet := fleetOf(c.Designator)
+	fleet := groundFleet(c.Designator, flights)
 	capacity := func(cr, flightNum, wireDate, board string) (map[string]int, bool) {
 		if typ := overrides.get(cr, flightNum, board); typ != "" {
 			if t, ok := fleet.Type(typ); ok {
@@ -1807,6 +1807,19 @@ func Cabins(f world.Flight, override int) map[string]int {
 
 func cabinsOf(fleet *dcs.FleetData, f world.Flight, override int) map[string]int {
 	comps := map[string]int{}
+	// An aircraft of a manifest with the layouts by carrier names its
+	// cabins (world.Flight.Cabins).
+	if own, ok := f.Layout(); ok {
+		for cab, n := range own {
+			if comps[cab] = n; override > 0 {
+				comps[cab] = override
+			}
+		}
+		if override > 0 {
+			comps["Y"] = override
+		}
+		return comps
+	}
 	if override > 0 {
 		comps["Y"] = override
 		if t, ok := fleet.Type(f.Equipment); ok {

@@ -1128,7 +1128,7 @@ func (s *Sim) tailSignals(code string, pos int) (all, out []tailSignal, stranded
 		due = []checkSignal{}
 	}
 	for _, t := range fleet {
-		sig := tailSignal{Tail: t.Tail, Type: t.Type, Cabins: cabins.Version(cabins.On(code, t.Type, 0)), At: t.At, Airborne: t.Airborne, Next: legs(t.Next), Stranded: legs(t.Stranded), Free: len(t.Next) == 0 && len(t.Stranded) == 0}
+		sig := tailSignal{Tail: t.Tail, Type: t.Type, Cabins: cabins.Version(s.Manifest.CabinsOf(code, t.Type, 0)), At: t.At, Airborne: t.Airborne, Next: legs(t.Next), Stranded: legs(t.Stranded), Free: len(t.Next) == 0 && len(t.Stranded) == 0}
 		if t.Since >= 0 {
 			sig.Since = hhmm(t.Since)
 		}

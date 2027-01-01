@@ -4,9 +4,10 @@
 //
 // An aircraft has up to 4 cabins: first (F), business (C), premium
 // economy (W) and the main cabin (Y). The codes and their order are
-// jetway's (pkg/cabin). A layout is of a type and a kind of carrier. Each
-// layout names the page that it was read on, or says that it is the
-// world's own. docs/business.md has the table under "Cabins".
+// jetway's (pkg/cabin). A layout is of a type and a carrier, or of a type
+// and a kind of carrier. Each layout names the page that it was read on,
+// or says that it is the world's own. docs/business.md has the table
+// under "Cabins".
 //
 // The seats of a flight in the schedule, the seat map of departure
 // control, the inventory, the loadsheet and the growth tool all read the
@@ -17,11 +18,14 @@ package cabins
 import (
 	"fmt"
 	"sort"
+	"strconv"
 	"strings"
+	"sync"
 
 	"github.com/adamf/jetway/pkg/cabin"
 
 	"github.com/adamf/wholesky/internal/equipment"
+	"github.com/adamf/wholesky/internal/refdata"
 )
 
 // The cabins, from the front.
@@ -88,9 +92,11 @@ type Layout struct {
 	Type string `json:"type"`
 	// Seats is the seats of each cabin that the aircraft has.
 	Seats map[string]int `json:"seats"`
-	// Source is the carrier whose aircraft the layout follows, and the
-	// page. It is empty for a layout that is the world's own.
+	// Source is the carrier whose aircraft the layout follows, and Page
+	// the page that it was read on. Source is empty for a layout that is
+	// the world's own.
 	Source string `json:"source,omitempty"`
+	Page   string `json:"page,omitempty"`
 }
 
 // Total is the seats of the aircraft.
@@ -117,18 +123,33 @@ func Version(seats map[string]int) string {
 	return b.String()
 }
 
+// The rows of the wide-bodies, from first to the main cabin. nine is the
+// Boeing 787 and each wide-body with no rows of its own, with 9 seats
+// across the main cabin. ten is the Boeing 777-300ER, the 747 and the
+// Airbus A380, eight the Airbus A330 and seven the Boeing 767. The rows
+// of the 787-9 and the 777-300ER were here before. The others are the
+// world's own: no page was read for them. Abreast has the rows of the
+// 787-9 and the 777-300ER only, and RowOf those of each wide-body.
+var (
+	nine  = [4]string{"A DG K", "A DG K", "AC DEF HK", "ABC DEF HJK"}
+	ten   = [4]string{"A DG K", "A DG K", "AC DEFG HK", "ABC DEFG HJK"}
+	eight = [4]string{"A DG K", "A DG K", "AC DEF HK", "AC DEFG HK"}
+	seven = [4]string{"A DG K", "A DG K", "AC DF HK", "AB DEF HK"}
+
+	abreast = map[string][4]string{
+		"789": nine, "77W": ten, "744": ten, "74H": ten, "388": ten,
+		"332": eight, "333": eight, "339": eight, "763": seven,
+	}
+)
+
 // Abreast is the seat letters across a row of a cabin on a type, with a
 // blank at each aisle. The front cabin of a narrow-body has 2 seats on
 // each side. Business and first on a wide-body have 4 seats in a row,
 // each at an aisle. Premium economy has 1 seat fewer on each side and in
 // the middle than the main cabin behind it.
 func Abreast(code, cab string) string {
-	wide := map[string][4]string{
-		"789": {"A DG K", "A DG K", "AC DEF HK", "ABC DEF HJK"},
-		"77W": {"A DG K", "A DG K", "AC DEFG HK", "ABC DEFG HJK"},
-	}
-	if w, ok := wide[code]; ok && cabin.Rank(cab) >= 0 {
-		return w[cabin.Rank(cab)]
+	if Wide(code) && cabin.Rank(cab) >= 0 {
+		return abreast[code][cabin.Rank(cab)]
 	}
 	switch code {
 	case "AT7":
@@ -154,11 +175,13 @@ func Abreast(code, cab string) string {
 // search result, and the document was not opened. docs/business.md says
 // what agrees with them on the pages that were opened ("Who chooses
 // which cabin"). A regional jet has the room of a narrow-body.
-func Room(code, cab string) float64 {
+func Room(code, cab string) float64 { return room(Wide(code), cab) }
+
+func room(wide bool, cab string) float64 {
 	if cab == Main || cab == "" {
 		return 1
 	}
-	if !Wide(code) {
+	if !wide {
 		return 1.5
 	}
 	switch cab {
@@ -172,8 +195,34 @@ func Room(code, cab string) float64 {
 	return 1
 }
 
-// Wide reports whether a type of the world's layouts is a wide-body.
+// Wide reports whether a type of the layouts of the kinds is a
+// wide-body: the Boeing 787-9 and the 777-300ER. WideBody has each
+// wide-body of the reference table.
 func Wide(code string) bool { return code == "789" || code == "77W" }
+
+// WideBody reports whether a type is a wide-body by the reference table.
+// An aircraft whose manifest names its cabins is read with it (RoomOf,
+// RowOf): a business seat of an Airbus A330 then has the room of 4 seats
+// of the main cabin, where Room gives it 1.5.
+func WideBody(code string) bool {
+	a, ok := refdata.AircraftType(code)
+	return ok && a.Widebody()
+}
+
+// RoomOf is Room for an aircraft whose manifest names its cabins.
+func RoomOf(code, cab string) float64 { return room(WideBody(code), cab) }
+
+// RowOf is Abreast for an aircraft whose manifest names its cabins: each
+// wide-body of the reference table has the rows of a wide-body.
+func RowOf(code, cab string) string {
+	if !WideBody(code) || cabin.Rank(cab) < 0 {
+		return Abreast(code, cab)
+	}
+	if w, ok := abreast[code]; ok {
+		return w[cabin.Rank(cab)]
+	}
+	return nine[cabin.Rank(cab)]
+}
 
 // Seat seats the passengers whom their own cabins cannot seat in the
 // free seats of the other cabins, as the airport does when check-in
@@ -219,185 +268,134 @@ func Seat(short, free map[string]int, up, down bool) (ups, downs, denied map[str
 	return ups, downs, denied
 }
 
-type seats = map[string]int
-
-// The layouts by kind of carrier and type. Each layout with a source was
-// read in the fleet table of the carrier's article in Wikipedia on 26
-// December 2026: the carriers' own fleet pages refused the reader.
-// docs/business.md has the table ("Cabins"). A network carrier's
-// aircraft follow American Airlines' fleet, because 1 carrier's table
-// gives each type of the world with 2, 3 and 4 cabins. A carrier's
-// seats with more room for the legs are seats of its main cabin. A
-// low-cost carrier's narrow-bodies have 1 cabin. An ultra-low-cost
-// carrier has 1 cabin on each type. A layout with no source is the
-// world's own.
+// The layouts.
 //
-// The 15 types from CNC to 7M9 came with the schedule by the local clock
-// (internal/world). A type of 50 seats or fewer has 1 cabin at each kind
-// of carrier. The seats of the Embraer 170 and 195, the Boeing 717 and
-// the Boeing 737 MAX 9 are the figures of the type's article in
-// Wikipedia, read on 30 December 2026: 6 and 60, 12 and 88, 106 in 2
-// classes, and 16 and 177. The 717's 106 are divided as the Embraer
-// 195's. A network carrier's CRJ700 has the business share of its
-// Embraer 175, 12 in 76, and its 737-900 the seats of its 737-800 for
-// 180 seats in place of 174. The other counts are the seats of the
-// reference table, and the most seats that the article gives for an
-// ultra-low-cost carrier's 737-900, 737 MAX 9 and Embraer 195. Each of
-// those is the world's own.
+// The table of the layouts is internal/refdata/data/cabin-layouts.csv,
+// and each row with a source names the page that it was read on. A row
+// is of a carrier or of a kind of carrier.
 //
-// The 17 types from 319 to 744 are the types with no layout that the
-// schedule by the local clock has on more than 200 flights a day. A
-// layout with a carrier's name was read on 30 December 2026 in the fleet
-// table of that carrier's article in Wikipedia; seats with more room
-// for the legs are seats of the main cabin. A network carrier's A320neo
-// has the cabin of its A320. A layout with no source at a low-cost or
-// an ultra-low-cost carrier is 1 cabin of the seats of the reference
-// table, and is the world's own.
-var layouts = map[equipment.Model]map[string]Layout{
-	equipment.Network: {
-		"AT7": {Type: "AT7", Seats: seats{Main: 70}},
-		"E75": {Type: "E75", Seats: seats{Business: 12, Main: 64}, Source: "American Eagle, Embraer 175"},
-		"320": {Type: "320", Seats: seats{Business: 12, Main: 138}, Source: "American Airlines, Airbus A320-200"},
-		"73H": {Type: "73H", Seats: seats{Business: 16, Main: 156}, Source: "American Airlines, Boeing 737-800"},
-		"321": {Type: "321", Seats: seats{Business: 20, Main: 170}, Source: "American Airlines, Airbus A321-200"},
-		"789": {Type: "789", Seats: seats{Business: 30, PremiumEconomy: 21, Main: 234}, Source: "American Airlines, Boeing 787-9"},
-		"77W": {Type: "77W", Seats: seats{First: 8, Business: 52, PremiumEconomy: 28, Main: 216}, Source: "American Airlines, Boeing 777-300ER"},
-		"CNC": {Type: "CNC", Seats: seats{Main: 9}},
-		"BE1": {Type: "BE1", Seats: seats{Main: 19}},
-		"DHT": {Type: "DHT", Seats: seats{Main: 19}},
-		"SF3": {Type: "SF3", Seats: seats{Main: 34}},
-		"DH1": {Type: "DH1", Seats: seats{Main: 37}},
-		"DH3": {Type: "DH3", Seats: seats{Main: 50}},
-		"AT5": {Type: "AT5", Seats: seats{Main: 48}},
-		"CR2": {Type: "CR2", Seats: seats{Main: 50}},
-		"ER4": {Type: "ER4", Seats: seats{Main: 50}},
-		"CR7": {Type: "CR7", Seats: seats{Business: 11, Main: 59}},
-		"E70": {Type: "E70", Seats: seats{Business: 6, Main: 60}, Source: "Embraer 170, 2 classes"},
-		"E95": {Type: "E95", Seats: seats{Business: 12, Main: 88}, Source: "Embraer 195, 2 classes"},
-		"717": {Type: "717", Seats: seats{Business: 13, Main: 93}, Source: "Boeing 717-200, 106 seats in 2 classes"},
-		"739": {Type: "739", Seats: seats{Business: 17, Main: 161}},
-		"7M9": {Type: "7M9", Seats: seats{Business: 16, Main: 177}, Source: "Boeing 737 MAX 9, 2 classes"},
-		"319": {Type: "319", Seats: seats{Business: 8, Main: 120}, Source: "American Airlines, Airbus A319"},
-		"73G": {Type: "73G", Seats: seats{Business: 12, Main: 114}, Source: "United Airlines, Boeing 737-700"},
-		"E90": {Type: "E90", Seats: seats{Business: 20, Main: 80}, Source: "KLM Cityhopper, Embraer 190"},
-		"7M8": {Type: "7M8", Seats: seats{Business: 16, Main: 150}, Source: "United Airlines, Boeing 737 MAX 8"},
-		"CR9": {Type: "CR9", Seats: seats{Business: 12, Main: 64}, Source: "American Eagle, Bombardier CRJ900"},
-		"DH4": {Type: "DH4", Seats: seats{PremiumEconomy: 10, Main: 68}, Source: "WestJet Encore, De Havilland Dash 8-400"},
-		"333": {Type: "333", Seats: seats{Business: 34, PremiumEconomy: 21, Main: 227}, Source: "Delta Air Lines, Airbus A330-300"},
-		"752": {Type: "752", Seats: seats{Business: 20, Main: 179}, Source: "Delta Air Lines, Boeing 757-200"},
-		"32Q": {Type: "32Q", Seats: seats{Business: 20, Main: 176}, Source: "American Airlines, Airbus A321neo"},
-		"763": {Type: "763", Seats: seats{Business: 26, PremiumEconomy: 18, Main: 172}, Source: "Delta Air Lines, Boeing 767-300ER"},
-		"332": {Type: "332", Seats: seats{Business: 34, PremiumEconomy: 21, Main: 168}, Source: "Delta Air Lines, Airbus A330-200"},
-		"788": {Type: "788", Seats: seats{Business: 20, PremiumEconomy: 28, Main: 186}, Source: "American Airlines, Boeing 787-8"},
-		"772": {Type: "772", Seats: seats{Business: 37, PremiumEconomy: 24, Main: 212}, Source: "American Airlines, Boeing 777-200ER"},
-		"223": {Type: "223", Seats: seats{Business: 12, Main: 118}, Source: "Delta Air Lines, Airbus A220-300"},
-		"32N": {Type: "32N", Seats: seats{Business: 12, Main: 138}},
-		"359": {Type: "359", Seats: seats{Business: 40, PremiumEconomy: 40, Main: 195}, Source: "Delta Air Lines, Airbus A350-900"},
-		"744": {Type: "744", Seats: seats{Business: 67, PremiumEconomy: 32, Main: 272}, Source: "Lufthansa, Boeing 747-400"},
-	},
-	equipment.LowCost: {
-		"AT7": {Type: "AT7", Seats: seats{Main: 70}},
-		"E75": {Type: "E75", Seats: seats{Main: 76}},
-		"320": {Type: "320", Seats: seats{Main: 180}, Source: "easyJet, Airbus A320-200"},
-		"73H": {Type: "73H", Seats: seats{Main: 175}, Source: "Southwest Airlines, Boeing 737-800"},
-		"321": {Type: "321", Seats: seats{Main: 220}},
-		"789": {Type: "789", Seats: seats{Business: 35, Main: 340}, Source: "Scoot, Boeing 787-9"},
-		"77W": {Type: "77W", Seats: seats{Business: 40, Main: 380}},
-		"CNC": {Type: "CNC", Seats: seats{Main: 9}},
-		"BE1": {Type: "BE1", Seats: seats{Main: 19}},
-		"DHT": {Type: "DHT", Seats: seats{Main: 19}},
-		"SF3": {Type: "SF3", Seats: seats{Main: 34}},
-		"DH1": {Type: "DH1", Seats: seats{Main: 37}},
-		"DH3": {Type: "DH3", Seats: seats{Main: 50}},
-		"AT5": {Type: "AT5", Seats: seats{Main: 48}},
-		"CR2": {Type: "CR2", Seats: seats{Main: 50}},
-		"ER4": {Type: "ER4", Seats: seats{Main: 50}},
-		"CR7": {Type: "CR7", Seats: seats{Main: 70}},
-		"E70": {Type: "E70", Seats: seats{Main: 72}},
-		"E95": {Type: "E95", Seats: seats{Main: 122}},
-		"717": {Type: "717", Seats: seats{Main: 117}, Source: "Boeing 717-200, 1 class"},
-		"739": {Type: "739", Seats: seats{Main: 180}},
-		"7M9": {Type: "7M9", Seats: seats{Main: 193}},
-		"319": {Type: "319", Seats: seats{Main: 156}, Source: "easyJet, Airbus A319"},
-		"73G": {Type: "73G", Seats: seats{Main: 137}, Source: "Southwest Airlines, Boeing 737-700"},
-		"E90": {Type: "E90", Seats: seats{Main: 100}},
-		"7M8": {Type: "7M8", Seats: seats{Main: 175}, Source: "Southwest Airlines, Boeing 737 MAX 8"},
-		"CR9": {Type: "CR9", Seats: seats{Main: 76}},
-		"DH4": {Type: "DH4", Seats: seats{Main: 78}},
-		"333": {Type: "333", Seats: seats{Main: 290}},
-		"752": {Type: "752", Seats: seats{Main: 190}},
-		"32Q": {Type: "32Q", Seats: seats{Main: 200}, Source: "JetBlue, Airbus A321neo"},
-		"763": {Type: "763", Seats: seats{Main: 240}},
-		"332": {Type: "332", Seats: seats{Main: 260}},
-		"788": {Type: "788", Seats: seats{Main: 240}},
-		"772": {Type: "772", Seats: seats{Main: 300}},
-		"223": {Type: "223", Seats: seats{Main: 140}, Source: "JetBlue, Airbus A220-300"},
-		"32N": {Type: "32N", Seats: seats{Main: 186}, Source: "easyJet, Airbus A320neo"},
-		"359": {Type: "359", Seats: seats{Main: 315}},
-		"744": {Type: "744", Seats: seats{Main: 400}},
-	},
-	equipment.UltraLowCost: {
-		"AT7": {Type: "AT7", Seats: seats{Main: 70}},
-		"E75": {Type: "E75", Seats: seats{Main: 76}},
-		"320": {Type: "320", Seats: seats{Main: 180}, Source: "Frontier Airlines, Airbus A320-200"},
-		"73H": {Type: "73H", Seats: seats{Main: 189}, Source: "Ryanair, Boeing 737-800"},
-		"321": {Type: "321", Seats: seats{Main: 230}, Source: "Frontier Airlines, Airbus A321-200"},
-		"789": {Type: "789", Seats: seats{Main: 290}},
-		"77W": {Type: "77W", Seats: seats{Main: 360}},
-		"CNC": {Type: "CNC", Seats: seats{Main: 9}},
-		"BE1": {Type: "BE1", Seats: seats{Main: 19}},
-		"DHT": {Type: "DHT", Seats: seats{Main: 19}},
-		"SF3": {Type: "SF3", Seats: seats{Main: 34}},
-		"DH1": {Type: "DH1", Seats: seats{Main: 37}},
-		"DH3": {Type: "DH3", Seats: seats{Main: 50}},
-		"AT5": {Type: "AT5", Seats: seats{Main: 48}},
-		"CR2": {Type: "CR2", Seats: seats{Main: 50}},
-		"ER4": {Type: "ER4", Seats: seats{Main: 50}},
-		"CR7": {Type: "CR7", Seats: seats{Main: 70}},
-		"E70": {Type: "E70", Seats: seats{Main: 72}},
-		"E95": {Type: "E95", Seats: seats{Main: 124}},
-		"717": {Type: "717", Seats: seats{Main: 117}, Source: "Boeing 717-200, 1 class"},
-		"739": {Type: "739", Seats: seats{Main: 215}},
-		"7M9": {Type: "7M9", Seats: seats{Main: 220}},
-		"319": {Type: "319", Seats: seats{Main: 156}, Source: "Allegiant Air, Airbus A319"},
-		"73G": {Type: "73G", Seats: seats{Main: 137}},
-		"E90": {Type: "E90", Seats: seats{Main: 100}},
-		"7M8": {Type: "7M8", Seats: seats{Main: 197}, Source: "Ryanair, Boeing 737 MAX 8-200"},
-		"CR9": {Type: "CR9", Seats: seats{Main: 76}},
-		"DH4": {Type: "DH4", Seats: seats{Main: 78}},
-		"333": {Type: "333", Seats: seats{Main: 290}},
-		"752": {Type: "752", Seats: seats{Main: 190}},
-		"32Q": {Type: "32Q", Seats: seats{Main: 240}, Source: "Frontier Airlines, Airbus A321neo"},
-		"763": {Type: "763", Seats: seats{Main: 240}},
-		"332": {Type: "332", Seats: seats{Main: 260}},
-		"788": {Type: "788", Seats: seats{Main: 240}},
-		"772": {Type: "772", Seats: seats{Main: 300}},
-		"223": {Type: "223", Seats: seats{Main: 140}},
-		"32N": {Type: "32N", Seats: seats{Main: 186}, Source: "Frontier Airlines, Airbus A320neo"},
-		"359": {Type: "359", Seats: seats{Main: 315}},
-		"744": {Type: "744", Seats: seats{Main: 400}},
-	},
+// A carrier's aircraft of a type have the first of these that the table
+// has (At):
+//
+//  1. The carrier's own row: the fleet table of its article in
+//     Wikipedia, read on 31 December 2026. A type with 2 or more
+//     configurations has the one of the most aircraft, where the page
+//     has the count of each, and the first of the page where not. Seats
+//     with more room for the legs are seats of the main cabin. A cabin
+//     for which the page has no count ("var." for the business cabin of
+//     a European short-haul aircraft) has no seats in the world: the
+//     aircraft has 1 cabin of the seats of the page.
+//  2. The row of the carrier of its kind and its region that has the
+//     most aircraft of the type, of the carriers that have a row. The
+//     region is that of refdata.CarrierRegion.
+//  3. The row of its kind. Each such row was in this file until 31
+//     December 2026: a network carrier's aircraft follow American
+//     Airlines' fleet, with the types that American does not fly from
+//     the carrier that the row names. A layout with no source is the
+//     world's own.
+//  4. For a type with no row of its kind, the row of the carrier of its
+//     kind that has the most aircraft of the type.
+//
+// Until 31 December 2026 the world had only the rows of a kind. Each
+// network carrier had American's Boeing 777-300ER, with 304 seats.
+// Emirates' has 324 on the first line of its page, and British Airways'
+// 256. The Airbus A380 had no row, so it had 1 cabin. A world by the UTC
+// clock has the rows of a kind still: a manifest says which layouts its
+// aircraft have (world.Manifest.Layouts), and each aircraft of a manifest
+// with the layouts by carrier has its cabins beside it
+// (world.Flight.Cabins). No value of this package says it.
+type table struct {
+	own, region, kind, any map[string]map[string]Layout
 }
 
-// Of a kind of carrier and a type: the layout, and whether the world has
-// one. The map of the answer is a copy.
-func LayoutOf(model equipment.Model, code string) (Layout, bool) {
-	l, ok := layouts[model][code]
-	if !ok {
-		return Layout{}, false
+var (
+	tableOnce sync.Once
+	rows      table
+)
+
+// kinds is the name of each kind of carrier in the table.
+var kinds = map[string]equipment.Model{"network": equipment.Network, "lcc": equipment.LowCost, "ulcc": equipment.UltraLowCost}
+
+func layoutTable() *table {
+	tableOnce.Do(func() {
+		rows = table{own: map[string]map[string]Layout{}, region: map[string]map[string]Layout{}, kind: map[string]map[string]Layout{}, any: map[string]map[string]Layout{}}
+		put := func(m map[string]map[string]Layout, key string, l Layout) {
+			if m[key] == nil {
+				m[key] = map[string]Layout{}
+			}
+			m[key][l.Type] = l
+		}
+		// most is the count of aircraft of the row that a region or a
+		// kind has for a type so far.
+		most := map[string]int{}
+		for _, r := range refdata.CabinLayouts() {
+			l := Layout{Type: r.Type, Seats: map[string]int{}, Source: r.Source, Page: r.Page}
+			for cab, n := range map[string]int{First: r.First, Business: r.Business, PremiumEconomy: r.PremiumEconomy, Main: r.Main} {
+				if n > 0 {
+					l.Seats[cab] = n
+				}
+			}
+			if model, ok := kinds[r.Carrier]; ok {
+				put(rows.kind, string(model), l)
+				continue
+			}
+			put(rows.own, r.Carrier, l)
+			// The row is also the row of its region and of its kind for
+			// the type, when no carrier before it in the file has as many
+			// aircraft of the type.
+			l.Source = r.Carrier + ": " + l.Source
+			model := string(equipment.ModelOf(r.Carrier))
+			for _, into := range []struct {
+				m   map[string]map[string]Layout
+				key string
+			}{{rows.region, model + "/" + refdata.CarrierRegion(r.Carrier)}, {rows.any, model}} {
+				if at := into.key + "/" + r.Type; r.Aircraft > most[at] {
+					most[at] = r.Aircraft
+					put(into.m, into.key, l)
+				}
+			}
+		}
+	})
+	return &rows
+}
+
+// At is the layout of an aircraft type at a carrier, and whether the
+// world has one. The map of the answer is a copy.
+func At(carrier, code string) (Layout, bool) {
+	t := layoutTable()
+	carrier = strings.ToUpper(carrier)
+	model := string(equipment.ModelOf(carrier))
+	for _, m := range []map[string]Layout{t.own[carrier], t.region[model+"/"+refdata.CarrierRegion(carrier)], t.kind[model], t.any[model]} {
+		if l, ok := m[code]; ok {
+			return l.copy(), true
+		}
 	}
-	out := Layout{Type: l.Type, Source: l.Source, Seats: make(map[string]int, len(l.Seats))}
+	return Layout{}, false
+}
+
+func (l Layout) copy() Layout {
+	out := Layout{Type: l.Type, Source: l.Source, Page: l.Page, Seats: make(map[string]int, len(l.Seats))}
 	for k, v := range l.Seats {
 		out.Seats[k] = v
 	}
-	return out, true
+	return out
+}
+
+// Of a kind of carrier and a type: the layout of the kind, and whether
+// the world has one. A carrier's own aircraft can have another (At). The
+// map of the answer is a copy.
+func LayoutOf(model equipment.Model, code string) (Layout, bool) {
+	if l, ok := layoutTable().kind[string(model)][code]; ok {
+		return l.copy(), true
+	}
+	return Layout{}, false
 }
 
 // Layouts is each layout of a kind of carrier, in the order of the type
 // codes.
 func Layouts(model equipment.Model) []Layout {
 	var out []Layout
-	for code := range layouts[model] {
+	for code := range layoutTable().kind[string(model)] {
 		l, _ := LayoutOf(model, code)
 		out = append(out, l)
 	}
@@ -405,14 +403,59 @@ func Layouts(model equipment.Model) []Layout {
 	return out
 }
 
-// On is the seats by cabin of an aircraft type at a carrier. A type with
-// no layout has 1 cabin of the seats that the caller gives: the seats of
-// the schedule, or of the reference table.
+// Fleet is each layout that a carrier has by its own rows, in the order
+// of the type codes: its own, and those of its region and its kind for
+// the types that it has no row for (At).
+func Fleet(carrier string) []Layout {
+	t := layoutTable()
+	carrier = strings.ToUpper(carrier)
+	model := string(equipment.ModelOf(carrier))
+	codes := map[string]bool{}
+	for _, m := range []map[string]Layout{t.own[carrier], t.region[model+"/"+refdata.CarrierRegion(carrier)], t.kind[model], t.any[model]} {
+		for code := range m {
+			codes[code] = true
+		}
+	}
+	out := make([]Layout, 0, len(codes))
+	for code := range codes {
+		l, _ := At(carrier, code)
+		out = append(out, l)
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].Type < out[j].Type })
+	return out
+}
+
+// On is the seats by cabin of an aircraft type at a carrier of a world
+// with the layouts of each kind of carrier (LayoutOf). A type with no
+// layout has 1 cabin of the seats that the caller gives: the seats of
+// the schedule, or of the reference table. An aircraft of a world with
+// the layouts by carrier has its cabins in its manifest
+// (world.Flight.Cabins, world.Manifest.CabinsOf).
 func On(carrier, code string, fallback int) map[string]int {
 	if l, ok := LayoutOf(equipment.ModelOf(carrier), code); ok {
 		return l.Seats
 	}
 	return map[string]int{Main: fallback}
+}
+
+// Parse reads a configuration as Version writes it, as F6C38W24Y256: the
+// seats of each cabin. It reports false for a text that is no
+// configuration.
+func Parse(version string) (map[string]int, bool) {
+	out := map[string]int{}
+	for i := 0; i < len(version); {
+		cab := version[i : i+1]
+		j := i + 1
+		for j < len(version) && version[j] >= '0' && version[j] <= '9' {
+			j++
+		}
+		n, err := strconv.Atoi(version[i+1 : j])
+		if cabin.Rank(cab) < 0 || err != nil || n <= 0 || out[cab] != 0 {
+			return nil, false
+		}
+		out[cab], i = n, j
+	}
+	return out, len(out) > 0
 }
 
 // Total is the seats of an aircraft type at a carrier: the sum of its

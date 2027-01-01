@@ -2298,6 +2298,136 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   flight, an aircraft, a crew member or a slot. Each now names its class
   and tells the moves that it made. A swap that gives no flight another
   aircraft, and a ready message that improves no slot, are refusals.
+- **On the recorded day an aircraft began its day where it would be 20
+  hours later.** **reported.** The owner saw aircraft go from 1 city to
+  another with no flight, on the day of 26 November 2025. The record is
+  of a date by the clock of each airport: its flights leave from 0500
+  UTC of the date to 1000 UTC of the next day. `CompileReplay` put each
+  flight in the UTC day of the date, so a flight of the evening of the
+  United States had a minute before the flights of its aircraft's
+  morning. `world.LineLaws` (`internal/world/laws.go`) holds a manifest
+  to laws L1 to L3 of `internal/laws`: it gives `laws.Lines` the legs of
+  the manifest, and a law that is broken is a `laws.Violation`. An
+  aircraft is in 1 place, it has its minimum turn between 2 legs, and no
+  leg is shorter than its distance at 1,000 km/h, or 700 for a
+  turboprop. In that day 3,557 of the 22,889 legs left an airport
+  at which their aircraft was not and 374 left before the turn, on 3,547
+  of 5,313 aircraft. Fixed on 31 December 2026 for a recorded day that
+  is compiled in operating days, `worldc -bts ... -clock local`. Each
+  carrier has a `day_start`: the first minute of the UTC day at which
+  the fewest of its aircraft are between their first departure and
+  their last landing. A flight's minute is from there on. The record has
+  the tail that flew a flight and the time of its schedule, and a
+  carrier that gives a flight another aircraft flies it late. So the
+  legs of a tail are in the order of the recorded times, and the laws
+  are held against those times for 2 recorded legs: the aircraft keeps
+  its name, the flight keeps the minute of its schedule, and it leaves
+  late by its recorded delay. 56 legs are before, by the schedule, a
+  leg that their aircraft flew first. 2 diverted legs ended at the
+  airport of the diversion, where their aircraft's next leg leaves
+  (`ended_at`). After that 129 legs are no leg of the same aircraft. 126
+  leave an airport at which the aircraft is not, and 3 left before the
+  leg before them landed, by the recorded times. The record has no
+  flight to another country, no ferry and no charter. For 95 of the 126
+  the aircraft has the time to fly there: the block time of the
+  distance and a turn at each end. `worldc -ferries` gives the day a
+  ferry for each, a leg with no seats that is marked (`ferry`), and the
+  aircraft keeps its name. The 34 other legs have an aircraft with a
+  name of its own, as `N806DN-2`: the record has 1 tail number on 2
+  aircraft there, or a fault. They are N2243U, N238AK, N247AK, N283AK,
+  N326DU, N37513, N389HA, N395FR, N427AN, N433AN, N462AS, N468AN,
+  N479AS, N487AS, N518AS, N536AS, N552AS, N553NW, N585AS, N613FR,
+  N614AS, N64809, N67846, N697NK, N77537, N8009T, N806DN 2 times,
+  N813AN, N844UA, N847DN, N889DN, N956AK and N990NK. Without
+  `-ferries` each of the 129 has an aircraft with a name of its own,
+  and the day has 5,442 aircraft for its 5,313 tail numbers. With them
+  it has 5,347 aircraft and 22,984 flights. No aircraft breaks a law in
+  both. The simulator of 31 December 2026 sells each flight of a
+  manifest and does not know a ferry: compile with `-ferries` for a
+  simulator that does. A recorded day by the UTC clock, which is the
+  default and which the demo of Thanksgiving flies, is as before, to the
+  byte. The simulator did not fly the recorded day in operating days in
+  a test of this change.
+- **A turn of the schedule was under the minimum turn of its type.**
+  `ScheduledTurn` gave a Boeing 747-400 with 344 seats 71 minutes on a
+  short leg, and the minimum turn of the type is 75. 39 legs of the
+  schedule by the local clock, on 27 aircraft, left before their
+  aircraft could. Fixed on 31 December 2026: the turn of a schedule is
+  the minimum turn at the least. The schedule by the UTC clock had no
+  such leg and compiles to the same bytes.
+- **Each network carrier of the world by the local clock had American's
+  layouts, and the Airbus A380 had 1 cabin.** `internal/cabins` had 1
+  layout of a type for each kind of carrier. Each network carrier had
+  American's Boeing 777-300ER, with 304 seats and 60 of them in first
+  and business, and 171 of Emirates' 303 flights are on that type. 6
+  types that the schedule by the local clock flies had no layout: the
+  Airbus A380, A350-1000, A330-900 and A220-100, and the Boeing 787-10
+  and 747-8. Emirates' 68 flights of an A380 and British Airways' 14
+  sold no seat in front. Fixed on 31 December 2026. The table of the
+  layouts is `internal/refdata/data/cabin-layouts.csv`: 266 rows of 33
+  carriers from their fleet tables in Wikipedia, each with its page, and
+  the 117 rows of the 3 kinds. A carrier has its own row, then the row
+  of the carrier of its kind and its region with the most aircraft of
+  the type, then the row of its kind
+  ([business.md](business.md#the-layouts)). Emirates' 777-300ER has 324
+  seats and its A380 has 468 in 4 cabins. The seats of the schedule move
+  by -0.51 %, from 16,038,421 to 15,956,822, and 46,637 of the 105,073
+  flights have other seats. The departure control and the inventory have
+  the same cabins (`fleetOf` in `internal/host/ground.go`). A wide-body
+  is each type with the body `W` of the reference table: a business seat
+  of an Airbus A330 had the room of a narrow-body's. The layouts of a
+  world are in its manifest: `layouts` says that its aircraft have the
+  layout of their carrier, and each flight and each spare then has its
+  `cabins`. The compiler writes them for the schedule by the local
+  clock. A manifest with none written, which each world by the UTC
+  clock is, has the layouts of before and compiles to the same bytes. 2
+  worlds of 1 process have their own cabins at the inventory, the
+  departure control, the fill and the load sheet.
+- **The flight out of a long rotation had a minute with no aircraft in
+  it.** A rotation with a flight of more than 3,500 km had a minute of
+  its own draw, of the minutes that the windows of a long flight prefer,
+  and its flight back waited up to 8 hours for a window. A Boeing
+  777-300ER of Emirates stood 7.0 hours at the other airport of its mean
+  long rotation from Dubai, where its turn is 2 hours. When the aircraft
+  is not back, with its turn, 1,440 minutes after it left, the rotation
+  takes 2 aircraft. Emirates had 192 aircraft in lines that flew 10.1
+  block hours on the mean day, and British Airways 235 at 9.9. Fixed on
+  31 December 2026: of the minutes at which the flight out can leave,
+  the draw is among those from which the rotation comes back in a day
+  (`inDay` in `internal/world/local.go`). The windows that the schedule
+  prefers are first, and then the hours of the airports' days. Emirates
+  has 170 aircraft at 11.5 hours, British Airways 222 at 10.4 and
+  Lufthansa 312 at 8.8, where it had 332 at 8.3. The world has 28,353
+  aircraft in lines where it had 28,863, and its 4,579 wide-bodies fly
+  10.64 block hours a day where 4,925 flew 10.05. The 1,054 aircraft
+  with no line were no fault: they are the spares and the aircraft in a
+  heavy check ([noc.md](noc.md#the-aircraft-out-of-the-lines)), and the
+  world has 1,040 now. The part that stays open is under
+  [the schedule by the local clock](#open-the-schedule-by-the-local-clock).
+- **A flight that did not fly each day was off on Tuesday and
+  Saturday.** In the schedule by the local clock, a pair of the record
+  of the United States with a rest of 5/14 to 6/7 of a flight a day had
+  1 rotation on 5 days of the week, and each such rotation had the days
+  `13457`. Frontier had 0.52 of its mean day on a Tuesday and on a
+  Saturday and 1.19 on a Wednesday, and United 0.82 on a Tuesday and on
+  a Saturday. Fixed on 31 December 2026. `data/us-weekdays.csv` has the
+  flights of each day of the week as a part of the mean day, for 10
+  carriers and for all carriers, from the on-time record of 1 to 22
+  November 2025 (`scripts/weekdays_bts.py`). Such a rotation flies on 3
+  to 6 days: 7 times the rest of its pair, rounded. A carrier's
+  rotations take the days that its shares need the most
+  ([noc.md](noc.md#the-schedule-by-the-local-clock)). United has 0.965
+  of its mean day on a Tuesday, 0.991 on a Wednesday and 0.925 on a
+  Saturday, and the record has 0.963, 0.991 and 0.921. Frontier has
+  0.611, 0.605 and 0.831, and the record has 0.447, 0.451 and 0.885. A
+  carrier outside the record has the shares of all carriers: 0.935,
+  0.945 and 0.900. The mean day of the world has 99,740 flights where it
+  had 100,627. The figures of the whole month of November are 0.976,
+  0.984 and 0.935 for all carriers and 0.633, 0.629 and 0.907 for
+  Frontier. The table leaves out the 8 dates of the week of
+  Thanksgiving: the Tuesday and the Wednesday before the holiday had
+  22,842 and 22,905 flights, where another Tuesday of that month had
+  19,500 to 19,900.
 
 ## Open: the day and its clock
 
@@ -3050,16 +3180,21 @@ the fixed list, because the world still flies the schedule of before.
   1.3 hours a day at the other airport for a bank, and its night is 10.5
   hours: no flight of 3,500 km or less leaves after 2230. Outside the
   United States a hub with 4 banks has them 285 minutes apart.
-- **31 in 100 of the lines end the day where they do not begin it.**
-  8,719 of 28,863 lines. The count of aircraft at each airport holds
-  from 1 day to the next, and the simulator has a line begin where its
-  first leg leaves. The schedule of the UTC clock has 13,627 of 31,552.
-- **The seats are those of the layout.** American's Boeing 737-800 has
-  172 seats in the world, as its layout has, and each carrier's type
-  has the layout of its kind of carrier. JetBlue has 178.1 seats for a
-  departure in the world and 159.5 in the T-100 table, because a
-  low-cost carrier's A320 has 180 seats in the world and JetBlue's has
-  162.
+- **27 in 100 of the lines end the day where they do not begin it.**
+  7,769 of 28,353 lines, and 8,719 of 28,863 before 31 December 2026.
+  The count of aircraft at each airport holds from 1 day to the next,
+  and the simulator has a line begin where its first leg leaves. The
+  schedule of the UTC clock has 13,627 of 31,552.
+- **The seats are those of the layout, and the record has other seats
+  for some fleets.** A flight has the seats of its carrier's layout. The
+  record of the United States has the mean seats of a departure for a
+  carrier and a type, and a type with no layout has those. The 32,354
+  flights whose carrier and type are in the record have 0.48 % fewer
+  seats than the record: 4,832,473 and 4,856,013. Before the layouts by
+  carrier they had 0.06 % more. A page with 2 or more configurations
+  gives 1 row, and the record has the mean of them: Emirates' Boeing
+  777-300ER has 324 seats in the world and 353 in the record. JetBlue's
+  Airbus A320 has 162 in both, where it had 180 in the world.
 - **327 departures a day of the table are not in the world.** 317 are at
   airports that the airport file of 2014 does not have, most of them in
   Alaska. The table's own codes of 3 characters are of 11 small
@@ -3072,6 +3207,55 @@ the fixed list, because the world still flies the schedule of before.
   when its last leg of the day before is in the air: 1,308 of 31,552
   lines. The schedule by the local clock has the check. The default
   schedule must stay as it is until the simulator flies the other.
+- **A long-haul aircraft flies 11 hours a day.** Emirates' 170 aircraft
+  fly 11.5 block hours on the mean day, and the 4,579 wide-bodies of the
+  world 10.64. The wide-body fleets of American, Delta and United flew
+  12.6 to 13.7 block hours a day in 2019 (the MIT Airline Data Project,
+  from Form 41, "Average Daily Block Hour Utilization of Total Widebody
+  Fleet", read on 31 December 2026). 3 causes are left. First, a long
+  flight does not leave from 0000 to 0600 and does not land from 0100 to
+  0500 by the clocks of its airports, and it waits up to 8 hours for a
+  window that the schedule prefers. Those hours are the world's own. A
+  777-300ER of Emirates stands 4.1 hours at the other airport of its
+  mean long rotation, and 1 page has 2 to 3 hours for the turn of a
+  long-haul wide-body (aerocorner.com, "Airline aircraft turnaround",
+  read on that day). Second, a hub outside the United States has 4 to 6
+  banks, hours apart, and a flight to a hub lands in a wave. Third, an
+  aircraft of the simulator flies the same line each day. The schedule
+  needs 28,137 aircraft when an aircraft can fly another line each day,
+  and it has 28,353 lines: Emirates needs 165 and has 170. The count of
+  the need is the aircraft in the air or in a turn at 1 minute of the
+  day, and the most that each airport must have on the ground beside
+  them. For the simulator to fly it, a line needs the line that its
+  aircraft flies on the next day.
+- **The carriers outside the United States have the flights of the 2014
+  file, and its count of aircraft.** The lines of the carriers of the
+  record are near the fleets of their pages in Wikipedia: United has
+  1,543 aircraft in lines and 1,629 on its pages, American 1,736 and
+  1,607, Delta 1,389 and 1,344, Southwest 772 and 819, and Frontier 153
+  and 174. Outside the record the compiler gives a route of the 2014
+  file its flights a day by the count of the carrier's routes at its 2
+  airports. Ryanair has 7,880 flights a day and 1,518 aircraft, and its
+  page has 651. easyJet has 647 and 356, Norwegian 287 and 96, and
+  Condor 293 and 55. Emirates has 170 and 272, Qatar Airways 145 and 256,
+  and Turkish Airlines 277 and 388. The types are those of 2014: British
+  Airways flies the Boeing 747-400 and the 767 in the world. Each page
+  was read on 31 December 2026. It is the fault that the owner reported
+  as a route map of 2014, and it is open.
+- **The business cabin of a short-haul aircraft of Europe is as its page
+  has it.** Lufthansa's page has "var." for the cabins of its Airbus
+  A320, and the aircraft has 1 cabin of 168 seats in the world: a
+  passenger of a business class has a seat of the main cabin. British
+  Airways' page has 48 seats of business and 108 of economy, which is
+  the cabin with its divider far back, and the world has those 48 on
+  each flight. Through the rule of the region, a network carrier of
+  Europe with no row has British Airways' A319, with 40 seats of
+  business in 123. A layout is a decision of a carrier and has no lever
+  ([missing-systems.md](missing-systems.md)).
+- **Frontier's Tuesday has 0.61 of its mean day, and the record has
+  0.447.** The rotations of Frontier that fly each day are 0.61 of its
+  mean day. The compiler takes no day from a rotation of a pair with 1
+  flight a day or more in the record of 12 months.
 
 ## Open: cancellations and recovery
 
@@ -3746,7 +3930,9 @@ the fixed list, because the world still flies the schedule of before.
   British Airways has 235 at 9.9 hours and 170 at 11.5. The fix is in
   the compiler and its tables (`internal/cabins`, `internal/world`): a
   layout for each carrier and type from the carrier's fleet table, and
-  lines that turn a long flight back on the same day. It was not made.
+  lines that turn a long flight back on the same day. Both were made on
+  31 December 2026 ([fixed](#fixed)), and the figures of this entry are
+  of before them.
   The denied boarding of that world was a fault of the departure
   control, which the stream of the operating day fixed on 31 December
   2026. With that fix and the fixes of the money, Emirates has -22.8 %
@@ -3764,7 +3950,9 @@ the fixed list, because the world still flies the schedule of before.
   Saturday, and Frontier 0.508. November 2025 has a holiday on a
   Thursday and the flight cuts of a government shutdown. The fix is in
   the compiler (`internal/world`): the days of each flight from the
-  record. It was not made.
+  record. It was made on 31 December 2026 for the schedule by the local
+  clock ([fixed](#fixed)): United has 0.965 of its flights of the mean
+  day on a Tuesday and 0.925 on a Saturday there.
 - **A trip over 2 legs in a market that the carrier flies nonstop is
   counted at the fares of its 2 legs.** The traveller is shown the fare
   of the market and chooses by it. That fare has no routing over the
@@ -3932,7 +4120,10 @@ the fixed list, because the world still flies the schedule of before.
   Frontier had -39.3 % of margin at 0.749 of its seats, and its crews
   were 22 % of its cost. The crews and the aircraft are costs of a
   day. The days of each flight are from the compiler of the schedule,
-  and they were not checked against a table of flights by day.
+  and they were not checked against a table of flights by day. Since 31
+  December 2026 they are from such a table ([fixed](#fixed)): Frontier
+  has 0.61 of its flights of the mean day on a Tuesday and on a
+  Wednesday, and 0.83 on a Saturday.
 - **The fares follow the fuel, and the margins do not.** Each fare has
   a fuel part since 27 December 2026
   ([business.md](business.md#a-week-of-money-with-the-fuel-part)). In a

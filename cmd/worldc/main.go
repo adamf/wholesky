@@ -8,6 +8,7 @@
 //	worldc -o whole-sky.json
 //	worldc -clock local -o local-sky.json
 //	worldc -bts data/bts/2025-11-26.csv -date 2025-11-26 -o thanksgiving.json
+//	worldc -bts data/bts/2025-11-26.csv -date 2025-11-26 -clock local -o thanksgiving-local.json
 //	worldc -in world.json -grow state.json -o next-season.json
 package main
 
@@ -38,7 +39,8 @@ func main() {
 		ssimOut   = flag.String("ssim", "", "also write the schedule as an SSIM chapter 7 file, one carrier after another")
 		in        = flag.String("in", "", "start from this manifest and do not compile one: with -grow, the world file of a world on several machines")
 		grow      = flag.String("grow", "", "a world's state file: add the services its carriers have ordered that have come due")
-		clock     = flag.String("clock", world.ClockUTC, "the clock of the schedule: utc is each departure from 06:00 to 22:00 UTC; local is the schedule by the local clock of each airport, with banks at the hubs, which the simulator does not fly yet")
+		ferries   = flag.Bool("ferries", false, "replay with -clock local: add a ferry where the record has no leg between 2 legs of an aircraft and the time for one; for a simulator that flies a ferry with no seat for sale")
+		clock     = flag.String("clock", world.ClockUTC, "the clock of the schedule: utc is each departure from 06:00 to 22:00 UTC; local is the schedule by the local clock of each airport, with banks at the hubs, which the simulator does not fly yet; with -bts, local is the recorded day in operating days, in which each aircraft is in 1 place")
 	)
 	flag.Parse()
 
@@ -57,7 +59,7 @@ func main() {
 			err = json.Unmarshal(b, m)
 		}
 	} else if *bts != "" {
-		m, err = world.CompileReplay(world.ReplayOptions{DataDir: *dataDir, BTS: *bts, Date: *date})
+		m, err = world.CompileReplay(world.ReplayOptions{DataDir: *dataDir, BTS: *bts, Date: *date, Clock: *clock, Ferries: *ferries})
 	} else {
 		m, err = world.Compile(world.CompileOptions{
 			DataDir: *dataDir, Seed: *seed, Scale: *scale,

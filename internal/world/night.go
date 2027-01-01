@@ -152,6 +152,10 @@ type rotation struct {
 	ground    int
 	draw      uint32
 	quiet     bool
+	// days is the count of the days of the week on which a quiet
+	// rotation flies, and 0 for the week less the quiet days. The
+	// schedule by the local clock reads it (planLocalDays).
+	days int
 	// i is the place of the rotation among its route's rotations of the
 	// day, of is their count, and h is the rotation's first draw. The
 	// schedule by the local clock reads them (local.go).
