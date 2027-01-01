@@ -1,9 +1,11 @@
 # Research notes
 
-These 8 notes are the research behind the business model that
+These 9 notes are the research behind the business model that
 [../business.md](../business.md) describes. They were compiled on
 18 November 2026 from public sources: government data, court records,
-regulators' manuals, company reports, academic papers and the press.
+regulators' manuals, company reports, academic papers and the press. The
+note on shared money is of 31 December 2026, and it opened no PDF and no
+report file.
 
 | Note | Subject |
 | --- | --- |
@@ -14,6 +16,7 @@ regulators' manuals, company reports, academic papers and the press.
 | [rm-fares.md](rm-fares.md) | Fare construction, fare rules, revenue management, the traveller model |
 | [distribution.md](distribution.md) | Sales channels, booking fees, commissions, what carriers did about them |
 | [alliances.md](alliances.md) | Alliances, codeshares, joint ventures, proration and settlement |
+| [shared-money.md](shared-money.md) | The money of a coupon and its shares: when a fare is revenue, the coupon's statuses, refunds, the agency's settlement, the fare of a child |
 | [competition.md](competition.md) | Fare changes and matching, fare wars, entry and predation cases |
 
 ## How to read them

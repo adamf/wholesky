@@ -121,6 +121,7 @@ func (s *Sim) initCommerce(m *world.Manifest) {
 		}
 		s.Ledger.Charge = c.charge
 		s.Ledger.Sale = s.costOfSale
+		s.Ledger.Flight = operatingFlights(m)
 	}
 }
 

@@ -3552,13 +3552,25 @@ Lufthansa group cover the flights between North America and Europe.
 1. Each party puts the revenue of its own flights on those routes into
    the pool.
 2. Each party takes out a share of the pool. The share is the party's
-   part of the seat-kilometres that the parties flew on the routes.
+   part of the seat-kilometres that the parties flew on the routes. A
+   flight that was cancelled flew no seat: its seats and its fares are
+   not in the pool, and a venture of which 1 party flies has no pool
+   that day.
 3. A party that earned more than its share pays the difference. A party
    that earned less receives it.
 
 A party therefore gains nothing when it takes a passenger from a
 partner. This is the purpose of a pool
 ([Brueckner and Singer, 2019](research/alliances.md)).
+
+The division by the seats that were flown is the model's estimate. No
+free page gives the formula of a venture
+([research/shared-money.md](research/shared-money.md), section 5). The
+rule is 1 function with a name, the venture's agreement
+(`laws.Agreement`), and `/ventures.json` shows the name for each
+venture. The pool is a machine of the laws
+([laws-money.md](laws-money.md)): the code asks it, and it refuses a
+division with fewer than 2 parties that flew.
 
 An example from the tests: United and Lufthansa both fly between Chicago
 and Frankfurt with the same aircraft. United earns $600,000 on 3 flights

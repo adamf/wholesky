@@ -79,6 +79,29 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Fixed
 
+- **A partner of a joint venture that cancelled a flight kept its full
+  part of the pool.** The pool counted the seats and the fares of each
+  flight of the day on the venture's routes, also of a flight that was
+  cancelled. The owner named it on 31 December 2026. The pool is now a
+  machine of the laws ([laws-money.md](laws-money.md)), and a flight
+  that is cancelled adds no seat and no fare. The test: United flies 2
+  flights and earns $300,000, Lufthansa flies 1 and earns $120,000 and
+  cancels 1 with $130,000 of fares. United flew 2 parts in 3 of the
+  seats, its part of the pool of $420,000 is $280,000, and it pays
+  $20,000. Before, the pool was $550,000 in 2 equal parts, and United
+  paid $25,000.
+- **A seat that a carrier sold under its own number on another
+  carrier's flight was on no flight in the ledger.** The ledger named
+  the leg by the carrier that flies and the number that was sold:
+  UA8840 on Lufthansa's LH400 was "LH8840", which no flight has. The
+  scorecard of Lufthansa, the load of LH400 and the pool of the venture
+  did not have the fare. The owner named it on 31 December 2026. The
+  ledger now asks for the flight that flies (`Ledger.Flight`) and names
+  the leg by its carrier and its number. 1 line is not changed, because
+  the file is another stream's: the ledger that counts the books again
+  record by record (`internal/sim/sim.go`, `rebuildLedger`) does not
+  have the new function yet.
+
 - **A load was the bookings at midnight in the flag and the passengers
   who flew in a report.** `skyd -fill` said "the load factor the day's
   flights already carry at 00:00". The fill's own test holds the load of
@@ -3083,6 +3106,44 @@ the fixed list, because the world still flies the schedule of before.
   from one day to the next. Measured on 25 December 2026.
 
 ## Open: money
+
+- **The books of shared money do not follow the machine yet.** Found on
+  31 December 2026 against the rules of
+  [research/shared-money.md](research/shared-money.md), section 11.
+  Each is a move that the table of [laws-money.md](laws-money.md) has
+  and that a ledger writes in another way:
+  - A carrier that flies a passenger whom another carrier moved has no
+    revenue for the seat. The first carrier has the cost "seats on other
+    carriers". The money leaves the world.
+  - The ledger writes the part of the carrier that is to fly, and the
+    charge that the seller keeps, when the ticket is sold. The rule
+    writes them when the coupon is flown.
+  - A passenger of a cancelled flight who is left with no flight has
+    the fare back on the scorecard, and no coupon is refunded.
+  - A passenger who did not come and whose booking another system holds
+    has no refund in any book.
+  - The ledger counts an infant on a lap as a seat of the leg.
+  - The carrier's fees of a ticket are divided between the segments
+    with integer division, and the remainder is in no account.
+  - The advance sales count each seat of a party at the adult's fare,
+    and the record of the party is priced with a child at 75 % and an
+    infant on a lap at 10 %.
+  - The tariff has 1 table of the fares of children for each market of
+    the world. `laws.KindRuleOf` has the table by the kind of market,
+    and no code asks it yet.
+- **The inventory sells a class with a forced answer past the cabin.**
+  Jetway's inventory gives a forced answer to each request and counts
+  the seats with no look at the cabin's level
+  (`pkg/inventory/inventory.go`, `Decide`). A program or a lever that
+  sets the forced answer KK sells past the cabin. The owner named it on
+  31 December 2026: "class with a status of open can oversell the
+  class". The rule is in [laws-money.md](laws-money.md), under the
+  cabin.
+- **A trial of a strategy for 1 cabin shows an empty scope.** The
+  revenue desk's trial reads the scope of a cabin (`@Y`) as a market.
+  The answer has no words for the 2 strategies and no flights in the
+  scope. Found on 31 December 2026 (`internal/sim/revdesk.go`,
+  `RMWhatIf` and `sellArm`).
 
 - **A flight has the load of the fill, and not the load of its own
   record.** The table T-100 has the passengers and the seats of each

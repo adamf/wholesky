@@ -27,6 +27,13 @@ type Ledger struct {
 	// leg that flies it: a distribution system's record says DL5203, the
 	// aircraft in the air is 9E5203.
 	Resolve func(carrier, number, board string) (operating string, ok bool)
+	// Flight, when set, gives the flight that flies a segment that was
+	// sold under a marketing code and number: UA8840 from FRA is LH400. A
+	// flight has 1 name in the ledger, the carrier and the number that fly
+	// it, whatever number a seat of it was sold under. Until 31 December
+	// 2026 the ledger put such a coupon on a leg with the operating
+	// carrier's code and the marketing number, which no flight has.
+	Flight func(carrier, number, board string) (operating, operatingNumber string, ok bool)
 	// Wire, when set, is the day the world flies as the wire writes it
 	// (26NOV): a segment on another date is a return not flown today, and
 	// its money is not today's revenue.
@@ -211,12 +218,29 @@ func (l *Ledger) Fill(legs []store.LegRevenue) {
 }
 
 func (l *Ledger) key(carrier, number, board string) string {
+	// The flight is asked by the code and the number that were sold.
+	if op, n, ok := l.flies(carrier, number, board); ok {
+		return Key(op, n, board)
+	}
 	if l.Resolve != nil {
 		if op, ok := l.Resolve(carrier, number, board); ok && op != "" {
 			carrier = op
 		}
 	}
 	return Key(carrier, number, board)
+}
+
+// flies is the flight that flies a segment sold under a marketing code
+// and number, when the ledger knows it.
+func (l *Ledger) flies(carrier, number, board string) (operating, operatingNumber string, ok bool) {
+	if l.Flight == nil {
+		return "", "", false
+	}
+	op, n, ok := l.Flight(carrier, number, board)
+	if !ok || op == "" || n == "" {
+		return "", "", false
+	}
+	return strings.ToUpper(op), n, true
 }
 
 // New returns an empty ledger.
@@ -322,6 +346,10 @@ func (l *Ledger) record(r *pnr.PNR, keep bool) {
 				flown = strings.ToUpper(op)
 			}
 		}
+		number := s.FlightNum
+		if op, n, ok := l.flies(s.Carrier, s.FlightNum, s.Board); ok {
+			flown, number = op, n
+		}
 		var value int64
 		for _, pp := range r.Pricing.Passengers {
 			if idx < len(pp.Segments) {
@@ -333,7 +361,7 @@ func (l *Ledger) record(r *pnr.PNR, keep bool) {
 		if flown != ticketing && l.Charge != nil {
 			charge = value * int64(l.Charge(ticketing, flown)) / 10000
 		}
-		key := Key(flown, s.FlightNum, s.Board)
+		key := Key(flown, number, s.Board)
 		// The surcharge is the ticketing carrier's; it goes with the leg
 		// only when that carrier flies it.
 		fees := int64(0)
