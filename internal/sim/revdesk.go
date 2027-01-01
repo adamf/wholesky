@@ -17,6 +17,7 @@ import (
 	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/loyalty"
 	"github.com/adamf/wholesky/internal/rm"
 	"github.com/adamf/wholesky/internal/tariff"
@@ -235,7 +236,7 @@ func (w seatWorld) cabinScope(code string, a airline.Action) (scope, words strin
 
 // actRevenue is the revenue management levers. done is false for a kind
 // that is not one of them.
-func (w seatWorld) actRevenue(code string, a airline.Action) (result string, done bool, err error) {
+func (w seatWorld) actRevenue(ctx context.Context, code string, a airline.Action) (result string, done bool, err error) {
 	s := w.s
 	t := s.Tenants[code]
 	day := s.dateOf(code)
@@ -468,6 +469,14 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 		return "", true, fmt.Errorf("%s has departed", a.Flight)
 	}
 	name := f.Carrier + strings.TrimLeft(f.Number, "0")
+	// Each of the 3 is a move of the cabin (internal/laws/cabin.go): the
+	// cabin is asked first, and a flight that is cancelled has no cabin
+	// to change.
+	on := map[string]laws.Event{"authorize": laws.CabinHoldClass, "capacity": laws.CabinAuthorize, "lift": laws.CabinLift}[a.Kind]
+	made, err := s.cabinMove(t, f, on, "")
+	if err != nil {
+		return "", true, err
+	}
 	switch a.Kind {
 	case "authorize":
 		if a.Class == "" {
@@ -479,7 +488,7 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 		if err := t.HoldClass(f, day, a.Class, a.Count); err != nil {
 			return "", true, err
 		}
-		return fmt.Sprintf("%s and the classes below it may hold %d bookings on %s, until the day ends or the hold is lifted", strings.ToUpper(a.Class), a.Count, name), true, nil
+		result = fmt.Sprintf("%s and the classes below it may hold %d bookings on %s, until the day ends or the hold is lifted", strings.ToUpper(a.Class), a.Count, name)
 	case "capacity":
 		if a.Count <= 0 {
 			return "", true, fmt.Errorf("a cabin's limit is a number of bookings over 0")
@@ -492,10 +501,14 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 		if cabin == "" {
 			cabin = "Y"
 		}
-		return fmt.Sprintf("cabin %s of %s may hold %d bookings in its %d seats, until the day ends or the hold is lifted", cabin, name, a.Count, seats), true, nil
+		result = fmt.Sprintf("cabin %s of %s may hold %d bookings in its %d seats, until the day ends or the hold is lifted", cabin, name, a.Count, seats)
+	default:
+		t.LiftHolds(f, day)
+		result = name + " is the optimiser's again"
 	}
-	t.LiftHolds(f, day)
-	return name + " is the optimiser's again", true, nil
+	made.What = result
+	airline.Made(ctx, made)
+	return result, true, nil
 }
 
 // clearOrNone refuses a status of a lever that takes the status clear

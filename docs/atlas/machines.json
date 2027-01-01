@@ -65,6 +65,172 @@
       ]
     },
     {
+      "id": "the-seats-of-a-cabin",
+      "class": "cabin",
+      "name": "the seats of a cabin",
+      "start": "loading",
+      "states": [
+        "loading",
+        "on sale",
+        "closed",
+        "cancelled"
+      ],
+      "ends": [],
+      "moves": [
+        {
+          "from": "loading",
+          "on": "open",
+          "to": "on sale",
+          "needs": [
+            "the count has the seats of each booking of the flight that the books hold"
+          ],
+          "source": "a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book"
+        },
+        {
+          "from": "on sale",
+          "on": "sell",
+          "to": "on sale",
+          "needs": [
+            "the seats that are sold, with the seats of the request, are not over the authorised capacity of the cabin",
+            "the class is open: by its ladder, or by an analyst's forced status that confirms. A forced status opens the class to the capacity of its cabin and not past it",
+            "the request is for the flight that flies: a partner's number is a door to that flight's count, and has no count of its own"
+          ],
+          "source": "inventory control counts the seats that are available in each fare class and opens and closes a class for sale, and overbooking is sold on purpose, to a level (en.wikipedia.org/wiki/Airline_reservations_system, en.wikipedia.org/wiki/Overselling). Seats are protected for the higher fares (en.wikipedia.org/wiki/Expected_marginal_seat_revenue). A partner that sells the flight under its own number asks the inventory of the carrier that flies, by message, for each sale: a free flow (en.wikipedia.org/wiki/Codeshare_agreement)"
+        },
+        {
+          "from": "on sale",
+          "on": "give back",
+          "to": "on sale",
+          "needs": [
+            "the cabin has the seats sold that come back"
+          ],
+          "source": "the seat of a passenger who has another flight or the money back is for sale again: not read. The model: the count falls by the seats of the coupon"
+        },
+        {
+          "from": "on sale",
+          "on": "authorize",
+          "to": "on sale",
+          "needs": [
+            "the new capacity is not under 0",
+            "the count is not over the seats of the cabin and a fifth of them"
+          ],
+          "source": "inventory control has an interface to the yield management system in real time (en.wikipedia.org/wiki/Airline_reservations_system). A level under the seats that are sold refuses each later request and takes no seat from a passenger. overbooking is sold to set off the passengers who do not come (en.wikipedia.org/wiki/Overselling). How far over its seats a carrier sells is its policy: not read. The fifth is the model's figure"
+        },
+        {
+          "from": "on sale",
+          "on": "hold a class",
+          "to": "on sale",
+          "needs": [
+            "the class is on the ladder of the flight",
+            "the count is 0 or more",
+            "the count is not over the seats of the cabin and a fifth of them"
+          ],
+          "source": "overbooking is sold to set off the passengers who do not come (en.wikipedia.org/wiki/Overselling). How far over its seats a carrier sells is its policy: not read. The fifth is the model's figure"
+        },
+        {
+          "from": "on sale",
+          "on": "force a class",
+          "to": "on sale",
+          "needs": [
+            "the class is on the ladder of the flight",
+            "the status is a reply code or a holding code, or none: the inventory refuses another word",
+            "a status that confirms opens the class to the authorised capacity of its cabin and not past it"
+          ],
+          "source": "inventory control opens and closes a class for sale (en.wikipedia.org/wiki/Airline_reservations_system). The inventory of jetway holds the rule of a forced status"
+        },
+        {
+          "from": "on sale",
+          "on": "lift the holds",
+          "to": "on sale",
+          "needs": [
+            "none: each hold and each forced status of the flight goes, and the optimiser has the cabins again"
+          ],
+          "source": "inventory control has an interface to the yield management system in real time (en.wikipedia.org/wiki/Airline_reservations_system). A level under the seats that are sold refuses each later request and takes no seat from a passenger"
+        },
+        {
+          "from": "on sale",
+          "on": "change the aircraft",
+          "to": "on sale",
+          "needs": [
+            "the flight has an aircraft of another layout (the machine of the flight)"
+          ],
+          "source": "what an inventory does when the aircraft changes: not read. The model: the seats are those of the new aircraft, the bookings stay, and the airport denies boarding or moves passengers"
+        },
+        {
+          "from": "on sale",
+          "on": "load again",
+          "to": "loading",
+          "needs": [
+            "the day of the carrier ended, or the world started again: the book is written again"
+          ],
+          "source": "a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book"
+        },
+        {
+          "from": "on sale",
+          "on": "close",
+          "to": "closed",
+          "needs": [
+            "the flight is out (the machine of the flight)"
+          ],
+          "source": "a flight that has left or is cancelled is not sold: not read"
+        },
+        {
+          "from": "on sale",
+          "on": "cancel",
+          "to": "cancelled",
+          "needs": [
+            "the flight is cancelled (the machine of the flight)"
+          ],
+          "source": "a flight that has left or is cancelled is not sold: not read"
+        },
+        {
+          "from": "cancelled",
+          "on": "give back",
+          "to": "cancelled",
+          "needs": [
+            "the cabin has the seats sold that come back"
+          ],
+          "source": "the seat of a passenger who has another flight or the money back is for sale again: not read. The model: the count falls by the seats of the coupon"
+        },
+        {
+          "from": "cancelled",
+          "on": "reinstate",
+          "to": "on sale",
+          "needs": [
+            "the flight is reinstated (the machine of the flight)"
+          ],
+          "source": "a flight that has left or is cancelled is not sold: not read"
+        },
+        {
+          "from": "cancelled",
+          "on": "load again",
+          "to": "loading",
+          "needs": [
+            "the day of the carrier ended"
+          ],
+          "source": "a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book"
+        },
+        {
+          "from": "closed",
+          "on": "give back",
+          "to": "closed",
+          "needs": [
+            "a passenger who was not on board has the money back or another flight"
+          ],
+          "source": "the seat of a passenger who has another flight or the money back is for sale again: not read. The model: the count falls by the seats of the coupon"
+        },
+        {
+          "from": "closed",
+          "on": "load again",
+          "to": "loading",
+          "needs": [
+            "the day of the carrier ended"
+          ],
+          "source": "a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book"
+        }
+      ]
+    },
+    {
       "id": "the-coupon-of-a-leg",
       "class": "coupon",
       "name": "the coupon of a leg",

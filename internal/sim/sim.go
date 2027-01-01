@@ -1221,6 +1221,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			LinkToken:             linkToken(linkSecretOf(opts), c.Designator),
 			DayPos:                func() float64 { return s.posOf(c.Designator, time.Now()) },
 			ClockRuns:             func() bool { return s.clock == nil || s.clock.Warp() > 0 },
+			PartnerRoom:           s.partnerRoom,
 			Taxi:                  s.taxi,
 			Tariff:                s.tariff,
 			Miles:                 s.tariff.Miles,
@@ -1843,6 +1844,25 @@ func (s *Sim) recountLedger(ctx context.Context, books []slowBook, coarse []stor
 // store says is sold.
 func (s *Sim) rebuildInventories(ctx context.Context) { s.rebuildInventoriesOf(ctx, nil) }
 
+// beginLoad closes the doors of some carriers while their books are
+// written, and endLoad opens them when their counts have the books
+// (host.Tenant.BeginLoad). only has the carriers, and nil is each carrier.
+func (s *Sim) beginLoad(only map[string]bool) {
+	for code, t := range s.Tenants {
+		if only == nil || only[code] {
+			t.BeginLoad()
+		}
+	}
+}
+
+func (s *Sim) endLoad(only map[string]bool) {
+	for code, t := range s.Tenants {
+		if only == nil || only[code] {
+			t.EndLoad()
+		}
+	}
+}
+
 // rebuildInventoriesOf is rebuildInventories for some carriers: only has
 // them, and nil is each carrier.
 func (s *Sim) rebuildInventoriesOf(ctx context.Context, only map[string]bool) {
@@ -2363,6 +2383,9 @@ func (s *Sim) FlyDay(ctx context.Context) {
 	// earlier run left is purged and the day's bookings written before the
 	// first tick, so the first name lists out are the full ones.
 	release := func() {}
+	// The carriers sell nothing until their counts have their books: the
+	// books that the world writes now, and the books that it keeps.
+	s.beginLoad(nil)
 	if s.fill > 0 {
 		// A restart in the middle of a filled day keeps the day: the books
 		// already hold it, and refilling would cost the first departures
@@ -2393,10 +2416,16 @@ func (s *Sim) FlyDay(ctx context.Context) {
 				s.fillDay(ctx)
 			}
 		}
-		// The groups that want space on tomorrow's flights ask today.
-		s.askGroups(ctx, s.utcDay()+1)
 	}
 	s.rebuildInventories(ctx)
+	s.endLoad(nil)
+	if s.fill > 0 {
+		// The groups that want space on tomorrow's flights ask today.
+		// They ask when the counts have the books: until 31 December 2026
+		// they asked before the count, and each group was answered
+		// against a count of 0.
+		s.askGroups(ctx, s.utcDay()+1)
+	}
 	s.holdFor("settling what was sold before the day")
 	s.rebuildLedger(ctx)
 	// The plan settles what was sold for the day: the advance sales the
@@ -5206,9 +5235,12 @@ func (s *Sim) wrapDay(ctx context.Context) bool {
 		if left := s.awaitCoupons(ctx, couponGrace); left > 0 {
 			s.log.Warn("the day's books go, and coupon messages of the day have no answer", "messages", left)
 		}
+		// The carriers sell nothing while their books are written.
+		s.beginLoad(nil)
 		s.purgeTenants(ctx, before)
 		s.fillDay(ctx)
 		s.rebuildInventories(ctx)
+		s.endLoad(nil)
 		if filled {
 			release()
 		}

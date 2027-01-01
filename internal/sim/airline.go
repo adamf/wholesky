@@ -1019,7 +1019,7 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		pos := w.at(code)
 		return s.applyPolicy(ctx, code, md, s.forecast(code, pos, md), pol), nil
 	}
-	if result, done, err := w.actRevenue(code, a); done {
+	if result, done, err := w.actRevenue(ctx, code, a); done {
 		return result, err
 	}
 	if result, done, err := w.actRecovery(code, a); done {
@@ -1136,15 +1136,16 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		// The lever's word for a closed class is C. The inventory's is the
 		// reply a closed class gives, UC: it took a C for a code it did not
 		// know and left the class open.
+		//
+		// Each other word goes to the inventory as it is. The inventory
+		// has the rule of a forced status: a reply or a holding code, and
+		// a code that confirms opens the class to the capacity of its
+		// cabin and not past it (jetway, inventory.SetOverride). A word
+		// that is no such code is refused there, and the lever gives that
+		// refusal: it has no second rule.
 		status := strings.ToUpper(strings.TrimSpace(a.Status))
-		switch status {
-		case "C", "CLOSED":
+		if status == "C" || status == "CLOSED" {
 			status = "UC"
-		case "":
-		default:
-			// Until 31 December 2026 a status that is none was forced on
-			// the class as it was given.
-			return "", fmt.Errorf("the status of a class is C, which closes it, or empty, which gives it back to the ladder: %q is neither", a.Status)
 		}
 		// The class is one of the ladder of the flight. A class that is
 		// none had an override that no sale read, and the answer "done".
@@ -1159,12 +1160,23 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		if !known {
 			return "", fmt.Errorf("class %q is not on the ladder of %s%s", a.Class, f.Carrier, f.Number)
 		}
-		t.Inventory.SetOverride(f.Carrier, f.Number, strings.ToUpper(day.Format("02Jan")), f.From, strings.ToUpper(a.Class), status)
-		t.Touch(f.Number, f.From)
-		if status == "" {
-			return a.Class + " back on the ladder", nil
+		said := a.Class + " back on the ladder"
+		if status != "" {
+			said = a.Class + " forced " + status + " on " + f.Carrier + f.Number
 		}
-		return a.Class + " forced " + status + " on " + f.Carrier + f.Number, nil
+		// The cabin is asked: a flight that is cancelled or has left has
+		// no class to force.
+		made, err := s.cabinMove(t, f, laws.CabinForce, said)
+		if err != nil {
+			return "", err
+		}
+		// Until 31 December 2026 the lever did not read the inventory's
+		// answer.
+		if err := t.ForceClass(f, day, class, status); err != nil {
+			return "", fmt.Errorf("class %s of %s%s keeps the status that it had: %w", class, f.Carrier, f.Number, err)
+		}
+		airline.Made(ctx, made)
+		return said, nil
 	case "ready":
 		if fate.CTOT <= 0 {
 			return "", fmt.Errorf("%s holds no slot", a.Flight)

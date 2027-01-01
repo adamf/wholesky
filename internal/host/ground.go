@@ -2133,14 +2133,25 @@ func (t *Tenant) ForgetCancelled(ctx context.Context, f world.Flight, day time.T
 }
 
 // sales forces the answer every class of a flight gives a request, or
-// with an empty status gives the classes back to their ladder.
+// with an empty status gives the classes back: each to the status that a
+// seat of revenue management forced on it (ForceClass), and the others to
+// their ladder. The flight that is put back has its cabins as they were.
 func (t *Tenant) sales(f world.Flight, day time.Time, status string) {
 	if t.Inventory == nil {
 		return
 	}
 	wire := strings.ToUpper(day.Format("02Jan"))
 	for _, class := range tariff.Ladder() {
-		t.Inventory.SetOverride(f.Carrier, f.Number, wire, f.From, class, status)
+		to := status
+		if status == "" {
+			t.forcedMu.Lock()
+			to = t.forced[forcedKey(f, wire, class)]
+			t.forcedMu.Unlock()
+		}
+		if err := t.Inventory.SetOverride(f.Carrier, f.Number, wire, f.From, class, to); err != nil {
+			t.log.Warn("the classes of a flight did not take a forced status", "flight", f.Carrier+f.Number, "status", to, "err", err)
+			return
+		}
 	}
 }
 

@@ -11,8 +11,10 @@ package host
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"log/slog"
+	"reflect"
 	"sort"
 	"strings"
 	"sync"
@@ -126,6 +128,7 @@ type Tenant struct {
 	rushDecision func(ctx context.Context, f world.Flight, day time.Time, bags int) bool
 	dayPos       func() float64
 	clockRuns    func() bool
+	partnerRoom  atomic.Pointer[PartnerRoom]
 	taxi         func(f world.Flight) (out, in int)
 	tariff       fare.Tariff
 	learned      func(carrier, flightNum, board, off, compartment string) []inventory.ClassDemand
@@ -160,6 +163,17 @@ type Tenant struct {
 	Gateway     *gateway.Gateway
 	Store       store.Store
 	Inventory   *inventory.Inventory
+	// doors keeps 2 things apart: a request that the inventory decides,
+	// and the count that is made again from the book. loading says that
+	// the book of the carrier's day is being written: no request is
+	// confirmed until the count has it (BeginLoad). It is read without
+	// the doors.
+	doors   sync.RWMutex
+	loading atomic.Bool
+	// forced is the status that a seat of revenue management forced on a
+	// class of a departure (ForceClass), under forcedMu.
+	forcedMu sync.Mutex
+	forced   map[string]string
 
 	flights []world.Flight
 	// dayOfWeek is Options.DayOfWeek, and ofDay keeps the flights of each
@@ -219,9 +233,10 @@ type Tenant struct {
 	flightsByNum map[string]world.Flight
 	// marketed are the legs this carrier sells but does not fly, by
 	// marketing number and boarding point.
-	marketed     map[string]world.Flight
-	codeshares   atomic.Int64
-	inboundDelay func(world.Flight, time.Time) int
+	marketed       map[string]world.Flight
+	codeshares     atomic.Int64
+	partnerRefused atomic.Int64
+	inboundDelay   func(world.Flight, time.Time) int
 	// inboundCancelled is Options.InboundCancelled.
 	inboundCancelled func(world.Flight, time.Time) bool
 	// connect and departureDelay are Options.Connect and
@@ -358,6 +373,10 @@ type Options struct {
 	// for a message of its own carrier counts its limit in the time in
 	// which the clock runs (wire.go). Unset, the clock runs always.
 	ClockRuns func() bool
+	// PartnerRoom is the view that the carrier has of the counts of the
+	// carriers that fly the legs which it sells. Unset, each sale of such
+	// a leg is confirmed and the answer of the carrier that flies decides.
+	PartnerRoom PartnerRoom
 	// Taxi is a flight's taxi times on the day, in minutes: from the gate
 	// to the take-off, and from the landing to the gate. Unset, a flight
 	// taxies 12 minutes out and 8 in.
@@ -736,6 +755,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	t.traced = map[dcs.Key]string{}
 	t.dayPos, t.tariff, t.capacity, t.bookingDate = opts.DayPos, opts.Tariff, capacity, opts.BookingDate
 	t.clockRuns = opts.ClockRuns
+	t.SetPartnerRoom(opts.PartnerRoom)
 	t.begins = c.DayStart
 	t.couponMode = opts.Coupons
 	t.taxi = opts.Taxi
@@ -1025,6 +1045,7 @@ func (t *Tenant) availabilityOf(groups []flightDate, date time.Time, now time.Ti
 		}
 	}
 	entries := t.Inventory.Availability(keys, now)
+	t.asThePartnerShows(entries)
 	t.forDistribution(entries, date)
 	return append(entries, notFlown(off, now)...)
 }
@@ -1104,6 +1125,7 @@ func (t *Tenant) ladderOfTheDay(date time.Time) []avail.Entry {
 		}
 		ladder()
 		es := t.Inventory.Availability(keys, now)
+		t.asThePartnerShows(es)
 		t.forDistribution(es, date)
 		for _, e := range es {
 			if !broadcastClasses[e.Key.Class] {
@@ -1819,9 +1841,64 @@ type codeshareResponder struct {
 }
 
 func (r *codeshareResponder) Decide(ctx context.Context, p *pnr.PNR, peer *gateway.Peer) (map[string]string, error) {
-	out, err := r.inv.Decide(ctx, p, peer)
+	// A request is decided with the doors open, and not while the count
+	// is made again (RebuildInventory).
+	r.t.doors.RLock()
+	defer r.t.doors.RUnlock()
+	if r.t.loading.Load() {
+		// The book of the day is being written: the count does not have
+		// it yet, and a request that was decided now was decided against
+		// a count of 0. The cabin is not on sale.
+		out := map[string]string{}
+		for _, s := range p.Segments {
+			if s.Type == pnr.SegmentAir && s.Carrier == r.t.Carrier.Designator && awaitsDecision(s.Status) {
+				out[s.Key()] = "UC"
+			}
+		}
+		return out, nil
+	}
+	// A leg that the carrier sells under its own number and a partner
+	// flies has no count here. The number is a door to the count of the
+	// flight that flies: the seat is asked for from that carrier, by
+	// message (forwardCodeshare), and its inventory decides. The request
+	// is confirmed here when that inventory shows room for it, and the
+	// passenger is taken off the leg when the partner then refuses the
+	// seat.
+	//
+	// Until 31 December 2026 this inventory had the whole cabin of such a
+	// leg under the carrier's own number, and the carrier that flies it
+	// had the cabin again: 1 cabin had 2 counts, each sold to its own
+	// limit, and /invariants.json read both.
+	own := *p
+	own.Segments = append([]pnr.Segment(nil), p.Segments...)
+	doors := map[string]world.Flight{}
+	for i := range own.Segments {
+		s := &own.Segments[i]
+		if s.Type != pnr.SegmentAir || s.Carrier != r.t.Carrier.Designator || !awaitsDecision(s.Status) {
+			continue
+		}
+		if op, sells := r.t.marketedLeg(s.FlightNum, s.Board); sells {
+			doors[s.Key()] = op
+			// The inventory is not asked for this segment.
+			s.Status = "HK"
+		}
+	}
+	out, err := r.inv.Decide(ctx, &own, peer)
 	if err != nil {
 		return out, err
+	}
+	if out == nil {
+		out = map[string]string{}
+	}
+	for _, s := range p.Segments {
+		op, door := doors[s.Key()]
+		if !door {
+			continue
+		}
+		out[s.Key()] = "KK"
+		if room, known := r.t.roomAt(op, s.WireDate, s.Class); known && s.Seats > room {
+			out[s.Key()] = "UC"
+		}
 	}
 	for _, s := range p.Segments {
 		if _, decided := out[s.Key()]; decided {
@@ -1829,20 +1906,49 @@ func (r *codeshareResponder) Decide(ctx context.Context, p *pnr.PNR, peer *gatew
 		}
 	}
 	for _, s := range p.Segments {
-		if out[s.Key()] != "KK" || s.Carrier != r.t.Carrier.Designator {
-			continue
+		if op, door := doors[s.Key()]; door && out[s.Key()] == "KK" {
+			go r.t.forwardCodeshare(p.RecordLocator, s, op)
 		}
-		op, ok := r.t.marketedLeg(s.FlightNum, s.Board)
-		if !ok {
-			continue
-		}
-		go r.t.forwardCodeshare(p.RecordLocator, s, op)
 	}
 	return out, nil
 }
 
+// awaitsDecision says a segment asks the inventory for an answer: a
+// request code, or a holding that is requested or pending.
+func awaitsDecision(status string) bool {
+	return status == "HN" || status == "PN" || rescode.ActionCode(status).NeedsReply()
+}
+
+// BeginLoad says that the book of the carrier's day is given up and
+// written again. From now each request is answered as unable, until
+// EndLoad: the cabins are not on sale while the count does not have the
+// bookings that they hold.
+//
+// Until 31 December 2026 the carrier sold while the fill wrote its book.
+// The inventory was counted from the book after the fill, so each sale of
+// those minutes was decided against a count of 0, and the fill's bookings
+// came on top: a cabin of 64 seats with 68 authorised had 73 sold on the
+// first day.
+//
+// A request that is being decided at this moment can still be confirmed.
+// Its record goes into the book, and the count that is made before
+// EndLoad has it.
+func (t *Tenant) BeginLoad() { t.loading.Store(true) }
+
+// EndLoad says that the count has the book: the cabins are on sale.
+func (t *Tenant) EndLoad() { t.loading.Store(false) }
+
+// Loading reports whether the book of the carrier's day is being written.
+// It takes no lock: a carrier asks it of a partner while its own doors
+// are held.
+func (t *Tenant) Loading() bool { return t.loading.Load() }
+
 func (r *codeshareResponder) Release(ctx context.Context, s pnr.Segment, was string) {
-	r.inv.Release(ctx, s, was)
+	// A leg that a partner flies has no count here to give a seat back
+	// to: the partner is told, and its inventory gives the seat back.
+	if _, sells := r.t.marketedLeg(s.FlightNum, s.Board); !sells || s.Carrier != r.t.Carrier.Designator {
+		r.inv.Release(ctx, s, was)
+	}
 	r.t.Touch(s.FlightNum, s.Board)
 }
 
@@ -1888,10 +1994,159 @@ func (t *Tenant) forwardCodeshare(locator string, sold pnr.Segment, op world.Fli
 	if _, err := t.Gateway.AddSegment(ctx, locator, seg, "codeshare",
 		fmt.Sprintf("operating leg of %s%s", sold.Carrier, strings.TrimLeft(sold.FlightNum, "0"))); err != nil {
 		t.log.Debug("codeshare forward failed", "locator", locator, "marketed", sold.Carrier+sold.FlightNum, "operator", op.Carrier+op.Number, "err", err)
+		// The carrier that flies was not asked, so no count has the
+		// seat: the leg that was sold goes.
+		t.withoutASeat(locator, sold, op, nil, "was not asked for the seat: "+err.Error())
 		return
 	}
 	t.codeshares.Add(1)
+	t.awaitPartner(locator, sold, op)
 }
+
+// partnerLooks is the times, after the carrier that flies a leg was asked
+// for a seat, at which the carrier that sold the leg looks at the answer.
+var partnerLooks = []time.Duration{200 * time.Millisecond, 400 * time.Millisecond, 1200 * time.Millisecond, 3600 * time.Millisecond, 10800 * time.Millisecond}
+
+// legOf is the segment of a record that is the leg as the partner flies
+// it, for a leg that this carrier sold under its own number.
+func legOf(rec *pnr.PNR, sold pnr.Segment, op world.Flight) *pnr.Segment {
+	if rec == nil {
+		return nil
+	}
+	var leg *pnr.Segment
+	for i := range rec.Segments {
+		if s := &rec.Segments[i]; s.Type == pnr.SegmentAir && s.LegOf == sold.Ref && s.Carrier == op.Carrier {
+			leg = s
+		}
+	}
+	return leg
+}
+
+// awaitPartner looks at the answer of the carrier that flies a leg which
+// this carrier sold under its own number. When that carrier does not
+// confirm the seat, the passenger has no seat on the flight: the leg as it
+// was sold is cancelled, and the record says why. The count of the cabin
+// is the partner's, and its answer is the answer.
+//
+// The leg is looked at each time. A leg that the gateway held at once,
+// from the availability that the partner sent, is confirmed before the
+// partner answers, and the partner can still refuse it.
+//
+// Until 31 December 2026 the leg that was sold stayed confirmed when the
+// partner refused the seat.
+func (t *Tenant) awaitPartner(locator string, sold pnr.Segment, op world.Flight) {
+	for _, gap := range partnerLooks {
+		select {
+		case <-t.bootCtx.Done():
+			return
+		case <-time.After(gap):
+		}
+		ctx, cancel := context.WithTimeout(t.bootCtx, 20*time.Second)
+		rec, err := t.Store.GetPNR(ctx, locator)
+		cancel()
+		if err != nil {
+			return
+		}
+		leg := legOf(rec, sold, op)
+		if leg == nil {
+			return
+		}
+		if !awaitsDecision(leg.Status) && !rescode.ActionCode(leg.Status).Confirmed() {
+			// Refused, or on the partner's waitlist: no seat.
+			t.withoutASeat(locator, sold, op, leg, "did not confirm the seat ("+leg.Status+")")
+			return
+		}
+	}
+}
+
+// withoutASeat cancels a leg that this carrier sold under its own number,
+// and the leg as the partner flies it when the record has one that is
+// live: the carrier that flies has no seat for the passenger.
+func (t *Tenant) withoutASeat(locator string, sold pnr.Segment, op world.Flight, leg *pnr.Segment, why string) {
+	ctx, cancel := context.WithTimeout(t.bootCtx, 20*time.Second)
+	defer cancel()
+	if leg == nil {
+		// The record can have the leg from an earlier request.
+		rec, err := t.Store.GetPNR(ctx, locator)
+		if err != nil {
+			return
+		}
+		if have := legOf(rec, sold, op); have != nil && (awaitsDecision(have.Status) || rescode.ActionCode(have.Status).Confirmed()) {
+			return
+		}
+	}
+	refs := []int{sold.Ref}
+	if leg != nil && leg.Status != "XX" {
+		refs = append(refs, leg.Ref)
+	}
+	_, err := t.Gateway.Cancel(ctx, locator, gateway.CancelOptions{Segments: refs, By: "codeshare",
+		Reason: fmt.Sprintf("%s%s %s", op.Carrier, op.Number, why)})
+	switch {
+	case err == nil:
+		t.partnerRefused.Add(1)
+	case !errors.Is(err, gateway.ErrNothingToCancel):
+		t.log.Debug("a leg that the partner did not confirm was not cancelled", "locator", locator, "marketed", sold.Carrier+sold.FlightNum, "err", err)
+	}
+}
+
+// PartnerRoom is the seats that a class of a flight of another carrier
+// can still sell on a date of the wire, as that carrier's inventory shows
+// it: the view that a partner has of the count. A carrier that sells the
+// flight under its own number asks it before it confirms a sale, and
+// shows those seats as the availability of its own number. known is false
+// when that inventory is not here to ask.
+type PartnerRoom func(op world.Flight, wireDate, class string) (room int, known bool)
+
+// SetPartnerRoom gives the carrier its view of the counts of the carriers
+// that fly the legs which it sells (Options.PartnerRoom). nil is no view:
+// the answer of the carrier that flies decides alone.
+func (t *Tenant) SetPartnerRoom(room PartnerRoom) {
+	if room == nil {
+		t.partnerRoom.Store(nil)
+		return
+	}
+	t.partnerRoom.Store(&room)
+}
+
+// roomAt asks the view of a partner's count.
+func (t *Tenant) roomAt(op world.Flight, wireDate, class string) (int, bool) {
+	view := t.partnerRoom.Load()
+	if view == nil {
+		return 0, false
+	}
+	return (*view)(op, wireDate, class)
+}
+
+// asThePartnerShows gives each class of a leg that a partner flies the
+// seats that the partner's count has left. The carrier has no count of
+// such a leg: what its own inventory says of it is the whole cabin, at
+// each hour of the day. With no view of the partner's count the entry
+// stays as it is.
+func (t *Tenant) asThePartnerShows(entries []avail.Entry) {
+	for i := range entries {
+		e := &entries[i]
+		op, sells := t.marketedLeg(e.Key.FlightNum, e.Key.Board)
+		if !sells || e.Key.Carrier != t.Carrier.Designator {
+			continue
+		}
+		day, err := time.Parse("2006-01-02", e.Key.Date)
+		if err != nil {
+			continue
+		}
+		room, known := t.roomAt(op, strings.ToUpper(day.Format("02Jan")), e.Key.Class)
+		if !known {
+			continue
+		}
+		e.Seats, e.SeatsKnown, e.Status = max(room, 0), true, avail.Open
+		if room <= 0 {
+			e.Status = avail.Closed
+		}
+	}
+}
+
+// PartnerRefused reports how many sales of a leg under this carrier's own
+// number the carrier that flies the leg did not confirm.
+func (t *Tenant) PartnerRefused() int64 { return t.partnerRefused.Load() }
 
 // Codeshares reports how many marketed sales this carrier forwarded to the
 // operating carriers.
@@ -1901,19 +2156,50 @@ func (t *Tenant) Codeshares() int64 { return t.codeshares.Load() }
 // every seat a live record holds on every flight, so the first sell after
 // a start is answered from what was already sold, not from an empty cabin.
 func (t *Tenant) RebuildInventory(ctx context.Context) (int, error) {
+	// No request is decided while the count is made: the doors are held
+	// for the read of the book and for the seeding. A request that was
+	// decided before them can still be on its way to the book. Its record
+	// is written a moment after its decision, so when the carrier sells
+	// the book is read until 2 reads agree.
+	t.doors.Lock()
+	defer t.doors.Unlock()
 	rows, err := t.Store.SoldSeats(ctx, t.Carrier.Designator, "")
 	if err != nil {
 		return 0, err
 	}
+	for tries := 0; !t.loading.Load() && tries < recountReads; tries++ {
+		time.Sleep(recountGap)
+		again, err := t.Store.SoldSeats(ctx, t.Carrier.Designator, "")
+		if err != nil {
+			return 0, err
+		}
+		same := reflect.DeepEqual(rows, again)
+		rows = again
+		if same {
+			break
+		}
+	}
 	t.Inventory.Reset()
 	seats := 0
 	for _, r := range rows {
+		// A leg that the carrier sells and a partner flies is counted in
+		// the partner's inventory, from the partner's own book.
+		if _, sells := t.marketedLeg(r.FlightNum, r.Board); sells {
+			continue
+		}
 		t.Inventory.Seed(pnr.Segment{Type: pnr.SegmentAir, Carrier: r.Carrier, FlightNum: r.FlightNum, WireDate: r.WireDate,
 			Board: r.Board, Class: r.Class, Status: r.Status, Seats: r.Seats})
 		seats += r.Seats
 	}
 	return seats, nil
 }
+
+// recountReads is the most reads of the book that a count takes while the
+// carrier sells, and recountGap the time between 2 of them.
+var (
+	recountReads = 20
+	recountGap   = 50 * time.Millisecond
+)
 
 // airportAddresses is where a name list goes: the carrier's check-in at the
 // departure airport, and the operations watch that sees everything.

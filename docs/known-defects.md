@@ -2067,6 +2067,57 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   override of 100,000 was set to 1,000, and `webonly` with a count of 7
   and a channel was on for each channel. Weather with a factor of 5 had
   0.5, and an event that lasts -10 minutes lasted 180. Each is refused.
+- **A carrier sold while its book was written, against a count of 0.**
+  Fixed on 31 December 2026. The fill wrote the bookings of a day, and
+  the inventory was counted from the book after it. Each request of
+  those minutes was decided against a count that did not have the book,
+  and the bookings of the fill came on top: on the first day a cabin of
+  64 seats with 68 authorised had 73 sold. The groups of the first day
+  asked before the count and were answered against a count of 0. A
+  carrier now answers each request as unable while its book is written,
+  at the start of the world, at midnight and at the start of its own
+  day, and a partner that sells 1 of its flights refuses too. The count
+  is made with the doors of the carrier held, so no request is decided
+  between the read of the book and the last seat that is counted
+  (`host.Tenant.BeginLoad`, `RebuildInventory`). The owner named the
+  oversold first day and the seat that a count can lose.
+- **A flight that 2 carriers sell had 2 counts.** Fixed on 31 December
+  2026. The carrier that sold a partner's flight under its own number
+  had the whole cabin of the flight in its own inventory, and the
+  carrier that flies had the cabin again. Each sold to its own limit,
+  and `/invariants.json` read both: in the world of Thanksgiving, with
+  7,157 flights that 2 carriers sell, the report read 52,998 cabins
+  with 2,392,268 seats, and the 20 seats that Delta sold on DL4869 were
+  counted a second time in the 39 of Endeavor's 9E4869. A leg that the
+  partner refused stayed confirmed in the seller's book. The seller now
+  has no count for such a leg. It asks the carrier that flies, whose
+  inventory decides, and it cancels the leg when that carrier does not
+  confirm. The availability that it sends for its own number is the
+  room of the partner's count. Law L14 in `/invariants.json` names a second count, a cabin
+  sold over the most that it was authorised to hold, and a confirmed
+  seat of the book that the count does not have
+  ([laws-cabin.md](laws-cabin.md)). The owner named it.
+- **Revenue management changed the cabins of a cancelled flight.**
+  Fixed on 31 December 2026. The levers `class`, `authorize`, `capacity`
+  and `lift` each answered "done" for a flight that was cancelled. Each
+  is now a move of the cabin (`internal/laws/cabin.go`), and a cabin
+  whose flight is cancelled or has left refuses it, with the state of
+  the flight in the reason. A class that a seat had closed was open
+  after its flight was cancelled and put back: the carrier now
+  remembers the status, and the flight that is put back has its cabins
+  as they were.
+- **A class took a hold of 100,000 bookings.** Fixed on 31 December
+  2026. `authorize` held a class of a cabin of 180 seats at any count.
+  A class now holds no more than its cabin can be authorised to hold,
+  which is the seats and a fifth of them, as the lever `capacity` had
+  it. The fifth is the model's figure.
+- **The lever of a class did not read the answer of the inventory.**
+  Fixed on 31 December 2026. The lever `class` had a rule of its own
+  for the words of a status. It now gives each word to the inventory of
+  jetway, which refuses a word that is no reply code and no holding
+  code, and the lever answers with that refusal. A status that confirms,
+  such as KK, opens the class to the capacity of its cabin and not past
+  it.
 
 ## Open: the day and its clock
 
@@ -3148,15 +3199,29 @@ the fixed list, because the world still flies the schedule of before.
 
 ## Open: selling
 
-- **5 fields of the levers of revenue management take a value that is
+- **The agent is not told when a seller cancels a leg that its partner
+  refused.** Found on 31 December 2026. A carrier that sells a
+  partner's flight confirms the request and asks the partner. When the
+  partner refuses, the seller cancels the leg in its own book. jetway
+  has no message from a carrier to the agent for a seat that the
+  carrier takes back, so the agent's copy keeps the segment as
+  confirmed. When the 2 carriers are on 1 machine the seller reads the
+  partner's room first, and the fault needs 2 requests for the last
+  seats at the same moment. A seller on another machine has no such
+  read. The seller looks for the partner's answer for 16 seconds: an
+  answer that comes later is not read.
+
+- **The fill does not ask the count for a booking that it writes.**
+  The fill has targets of its own for each cabin. It writes the records
+  while no request is confirmed, and the count is then made from the
+  book. A fill that writes more than a cabin is authorised to hold is
+  seen by law L14 and is not refused.
+
+- **3 fields of the levers of revenue management take a value that is
   no value.** Found on 31 December 2026 by the guard of the levers
   (`TestNoLeverSaysDoneForAnArgumentThatIsNoValue` in `cmd/skyagent`,
-  which lists them as open). `class` forces a class that the ladder of
-  the flight does not have, such as KK, and forces a status that is no
-  status, such as X. `strategy`, `brand` and `upgrades` drop a status
-  that is not `clear` and set the value. Each answers "done".
-  `authorize` takes a count of 100,000 bookings for a cabin of 180
-  seats.
+  which lists them as open). `strategy`, `brand` and `upgrades` drop a
+  status that is not `clear` and set the value. Each answers "done".
 
 - **A carrier's travellers are its own in the booking window.** Each
   flight draws its own travellers. One that the carrier turns away does

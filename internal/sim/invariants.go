@@ -10,10 +10,12 @@ import (
 	"strings"
 	"time"
 
+	"github.com/adamf/jetway/pkg/inventory"
 	"github.com/adamf/jetway/pkg/pnr"
 
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -164,8 +166,12 @@ func (s *Sim) Invariants() Invariants { return s.invariants(context.Background()
 
 func (s *Sim) invariants(ctx context.Context) Invariants {
 	v := checkInventories(s.Tenants)
-	v.L13 = s.checkBooks(ctx)
-	v.Laws = s.lawChecks(s.Tenants)
+	// The counts are read before the books and after them: a sale or a
+	// cancellation of that time is then no breach.
+	before, flights := s.cabinPools(), s.openFlights()
+	books := s.readBooks(ctx)
+	v.L13 = s.checkBooks(flights, books)
+	v.Laws = append(s.lawChecks(s.Tenants), s.checkCabins(before, books))
 	return v
 }
 
@@ -179,42 +185,90 @@ func (s *Sim) serveInvariants(w http.ResponseWriter, r *http.Request) {
 // come in that time is in the count of the books that were not read.
 var booksRead = 30 * time.Second
 
-// checkBooks is law L13: a passenger's booking is in the book until the
-// flight has left, or the passenger has another flight or the money back.
-//
-// The inventory of a carrier counts a seat as sold from the sale until
-// the passenger is moved or gets the money back, and the book has a
-// place on the flight for the same time. So for each flight of a
-// carrier's day that has not left, and for each that is cancelled, the
-// books have no fewer seats on the flight than its inventory has sold.
-// The books are those of each carrier here: a seat of a flight that 2
-// carriers sell is in the book of the carrier that sold it, under that
-// carrier's flight number.
-//
-// A sale that is made while the check reads is in the inventory and not
-// yet in the book, or the other way. The check reads the inventory
-// before the books and after them and takes the smaller count, so such a
-// sale is not a flight that is short.
-func (s *Sim) checkBooks(ctx context.Context) BooksLaw {
-	var law BooksLaw
+// bookSeats is the seats that the book of each carrier here holds on the
+// flights that the carrier flies, on its day: by flight, and by flight and
+// cabin. unread has the carriers whose book gave no read.
+type bookSeats struct {
+	codes    []string
+	byFlight map[string]int
+	byCabin  map[string]int
+	unread   map[string]bool
+}
+
+// readBooks reads the store's count of seats by flight of each carrier
+// here, 1 read for a carrier and no record. A seat of a leg that a carrier
+// sells under its own number and a partner flies is not counted for the
+// seller: the carrier that flies has the booking in its own book, and the
+// seat is counted there, 1 time.
+func (s *Sim) readBooks(ctx context.Context) bookSeats {
+	b := bookSeats{byFlight: map[string]int{}, byCabin: map[string]int{}, unread: map[string]bool{}}
 	if !s.planned() {
-		return law
+		return b
 	}
-	codes := make([]string, 0, len(s.Tenants))
-	for code, t := range s.Tenants {
-		if t != nil && t.Inventory != nil && !s.External(code) {
-			codes = append(codes, code)
+	b.codes = tenantCodesOf(s)
+	all, cancel := context.WithTimeout(ctx, booksRead)
+	defer cancel()
+	for _, code := range b.codes {
+		t := s.Tenants[code]
+		wire := strings.ToUpper(s.dateOf(code).Format("02Jan"))
+		rows, err := t.Store.SoldSeats(all, code, "")
+		if err != nil {
+			b.unread[code] = true
+			continue
+		}
+		for _, r := range rows {
+			if !holdsSeat(r.Status) || r.WireDate != wire {
+				continue
+			}
+			f, own := s.ownFlight(code, r.FlightNum, r.Board)
+			if !own {
+				continue
+			}
+			key := dayplan.Key(f)
+			b.byFlight[key] += r.Seats
+			b.byCabin[key+"/"+inventory.CompartmentIn(t.Inventory.Classes, r.Class, host.Cabins(f, s.capacity))] += r.Seats
 		}
 	}
-	sort.Strings(codes)
-	// The flights that the law is about, and what their inventories have
-	// sold before the books are read.
-	type open struct {
-		f    world.Flight
-		sold int
+	return b
+}
+
+// holdsSeat says a segment of a book has a confirmed seat: the statuses
+// that the inventory counts as sold (jetway, inventory.Seed). A segment
+// on the waitlist is a booking with no seat.
+func holdsSeat(status string) bool {
+	switch status {
+	case "HK", "KK", "KL", "TK":
+		return true
 	}
-	var flights []open
-	for _, code := range codes {
+	return false
+}
+
+// ownFlight is the flight of a carrier's own schedule with a number from
+// a boarding point. A number that the carrier sells and a partner flies
+// is not one.
+func (s *Sim) ownFlight(code, number, board string) (world.Flight, bool) {
+	if _, known := s.scheduled(pnr.Segment{Carrier: code, FlightNum: number, Board: board}); !known {
+		return world.Flight{}, false
+	}
+	f := s.depOf[code+strings.TrimLeft(number, "0")+"/"+board]
+	return f, f.Carrier == code
+}
+
+// openFlight is a flight that law L13 is about, with the seats that its
+// inventory had sold before the books were read.
+type openFlight struct {
+	f    world.Flight
+	sold int
+}
+
+// openFlights is each flight of a carrier here that has not left and has
+// a seat sold, with its count.
+func (s *Sim) openFlights() []openFlight {
+	var out []openFlight
+	if !s.planned() {
+		return out
+	}
+	for _, code := range tenantCodesOf(s) {
 		for _, f := range s.flying(code) {
 			if s.flightHasLeft(f) {
 				continue
@@ -223,39 +277,47 @@ func (s *Sim) checkBooks(ctx context.Context) BooksLaw {
 			if !ok || sold == 0 {
 				continue
 			}
-			flights = append(flights, open{f, sold})
+			out = append(out, openFlight{f, sold})
 		}
 	}
-	// The seats that the books have on each flight, by the flight that
-	// flies them.
-	inBook := map[string]int{}
-	unread := map[string]bool{}
-	all, cancel := context.WithTimeout(ctx, booksRead)
-	defer cancel()
-	for _, code := range codes {
-		wire := strings.ToUpper(s.dateOf(code).Format("02Jan"))
-		// The store counts the seats of its records by flight, class and
-		// status: 1 read for a carrier, and no record comes here.
-		rows, err := s.Tenants[code].Store.SoldSeats(all, code, "")
-		if err != nil {
-			unread[code] = true
-			continue
-		}
-		for _, r := range rows {
-			if !liveSegment(r.Status) || r.WireDate != wire {
-				continue
-			}
-			sg := pnr.Segment{Carrier: r.Carrier, FlightNum: r.FlightNum, Board: r.Board}
-			if _, known := s.scheduled(sg); !known {
-				continue
-			}
-			f := s.depOf[sg.Carrier+strings.TrimLeft(sg.FlightNum, "0")+"/"+sg.Board]
-			inBook[dayplan.Key(f)] += r.Seats
+	return out
+}
+
+// tenantCodesOf is the carriers of this process that have an inventory,
+// in order.
+func tenantCodesOf(s *Sim) []string {
+	var codes []string
+	for code, t := range s.Tenants {
+		if t != nil && t.Inventory != nil && !s.External(code) {
+			codes = append(codes, code)
 		}
 	}
-	law.Unread = len(unread)
+	sort.Strings(codes)
+	return codes
+}
+
+// checkBooks is law L13: a passenger's booking is in the book until the
+// flight has left, or the passenger has another flight or the money back.
+//
+// The inventory of a carrier counts a seat as sold from the sale until
+// the passenger is moved or gets the money back, and the book has a
+// place on the flight for the same time. So for each flight of a
+// carrier's day that has not left, and for each that is cancelled, the
+// book of the carrier that flies it has no fewer confirmed seats on the
+// flight than its inventory has sold. A seat that a partner sold under
+// its own number is in that book too: the partner asked for it, and the
+// carrier that flies has a record of its own.
+//
+// A sale that is made while the check reads is in the inventory and not
+// yet in the book, or the other way. The check reads the inventory
+// before the books and after them and takes the smaller count, so such a
+// sale is not a flight that is short. A carrier whose book is being
+// written is not read: its cabins are not on sale.
+func (s *Sim) checkBooks(flights []openFlight, books bookSeats) BooksLaw {
+	var law BooksLaw
+	law.Unread = len(books.unread)
 	for _, o := range flights {
-		if unread[o.f.Carrier] {
+		if books.unread[o.f.Carrier] || s.Tenants[o.f.Carrier].Loading() {
 			continue
 		}
 		law.Flights++
@@ -263,13 +325,112 @@ func (s *Sim) checkBooks(ctx context.Context) BooksLaw {
 		if again, _, ok := (seatWorld{s}).inInventory(o.f); ok && again < sold {
 			sold = again
 		}
-		if have := inBook[dayplan.Key(o.f)]; have < sold {
+		if have := books.byFlight[dayplan.Key(o.f)]; have < sold {
 			law.Short++
 			law.Seats += sold - have
 			if law.First == "" {
 				law.First = fmt.Sprintf("%s%s from %s: the inventory has %d seats sold and the books have %d", o.f.Carrier, o.f.Number, o.f.From, sold, have)
 			}
 		}
+	}
+	return law
+}
+
+// cabinPools is the count of each cabin with a seat sold, by carrier.
+func (s *Sim) cabinPools() map[string][]inventory.Pool {
+	out := map[string][]inventory.Pool{}
+	for code, t := range s.Tenants {
+		if t != nil && t.Inventory != nil && !s.External(code) {
+			out[code] = t.Inventory.Snapshot()
+		}
+	}
+	return out
+}
+
+// booksAgainst is the seats of the books of a cabin that are held against
+// its count. before is the count before the books were read and after is
+// the count after them. A seat that was given back while the books were
+// read is in the first count, and a seat that was sold then is in the
+// second: the books are over the count only when they are over both.
+func booksAgainst(before, after, inBooks int) int {
+	if inBooks > max(before, after) {
+		return inBooks
+	}
+	return min(inBooks, after)
+}
+
+// checkCabins is law L14: a cabin has 1 count, at the flight that flies;
+// the count allowed each sale; and no booking holds a seat that the count
+// does not have (laws.CabinCount.Breaks).
+//
+// before is the counts as they were before the books were read. A seat
+// that was given back while the check read is in the first count and not
+// in the books, and a seat that was sold then is in the second: the check
+// takes the larger count of a cabin, so neither is a seat in no count.
+func (s *Sim) checkCabins(before map[string][]inventory.Pool, books bookSeats) LawCheck {
+	law := LawCheck{Law: string(laws.Cabin), About: "a cabin has 1 count, at the flight that flies; the count allowed each sale; no booking holds a seat that the count does not have"}
+	was := map[string]int{}
+	for code, pools := range before {
+		for _, p := range pools {
+			was[code+"/"+p.Flight+"/"+p.Board+"/"+p.Compartment] = p.Sold
+		}
+	}
+	counts := map[string]*laws.CabinCount{}
+	var order []string
+	second := map[string]map[string]int{}
+	for _, code := range books.codes {
+		t := s.Tenants[code]
+		for _, p := range t.Inventory.Snapshot() {
+			number := strings.TrimPrefix(p.Flight, code)
+			if op, sells := t.Markets(number, p.Board); sells {
+				// A count of the partner under its own number: a second
+				// count of the cabin of the flight that flies.
+				k := op.Carrier + "/" + op.Carrier + strings.TrimLeft(op.Number, "0") + "/" + p.Board + "/" + p.Compartment
+				if second[k] == nil {
+					second[k] = map[string]int{}
+				}
+				second[k][p.Flight] += p.Sold
+				continue
+			}
+			c := &laws.CabinCount{Flight: p.Flight, Board: p.Board, Cabin: p.Compartment, State: laws.CabinOnSale,
+				Seats: p.Seats, Authorized: p.Authorized, Most: t.MostAuthorized(number, p.Board, p.Compartment, p.Seats),
+				Sold: p.Sold, InBooks: -1, Downgauged: t.Downgauged(number, p.Board)}
+			k := code + "/" + p.Flight + "/" + p.Board + "/" + p.Compartment
+			if f, own := s.ownFlight(code, number, p.Board); own {
+				switch {
+				case t.Loading():
+					c.State = laws.CabinLoading
+				case s.planned() && s.fateOf(f).Cancelled:
+					c.State = laws.CabinCancelled
+				case s.flightHasLeft(f):
+					c.State = laws.CabinClosed
+				}
+				// The books are held against the count of a cabin that is
+				// on sale: the pass that forgets flown records takes the
+				// bookings of a flight that has left, and a book that is
+				// being written is not whole.
+				if c.State == laws.CabinOnSale && !books.unread[code] {
+					c.InBooks = booksAgainst(was[k], c.Sold, books.byCabin[dayplan.Key(f)+"/"+p.Compartment])
+				}
+			}
+			counts[k], order = c, append(order, k)
+		}
+	}
+	for k, others := range second {
+		c := counts[k]
+		if c == nil {
+			// The cabin of the flight that flies has no seat sold in its
+			// own count: the second count is the only one.
+			parts := strings.Split(k, "/")
+			c = &laws.CabinCount{Flight: parts[1], Board: parts[2], Cabin: parts[3], State: laws.CabinOnSale, InBooks: -1, Downgauged: true}
+			counts[k], order = c, append(order, k)
+		}
+		c.Others = others
+	}
+	sort.Strings(order)
+	for _, k := range order {
+		law.Checked++
+		law.add(counts[k].Breaks())
 	}
 	return law
 }

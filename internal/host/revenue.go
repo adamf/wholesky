@@ -10,6 +10,7 @@ import (
 	"github.com/adamf/jetway/pkg/inventory"
 
 	"github.com/adamf/wholesky/internal/cabins"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -170,8 +171,15 @@ func (t *Tenant) HoldClass(f world.Flight, day time.Time, class string, n int) e
 	known := false
 	for _, c := range cabins {
 		for _, cl := range c.Classes {
-			if cl.Class == class && cl.Authorized >= 0 {
-				known = true
+			if cl.Class != class || cl.Authorized < 0 {
+				continue
+			}
+			known = true
+			// A class holds no more than its cabin can be authorised to
+			// hold. Until 31 December 2026 a class of a cabin of 180
+			// seats took a hold of 100,000 bookings.
+			if n > laws.CabinMost(c.Seats) {
+				return fmt.Errorf("class %s of %s%s sells from a cabin of %d seats: a limit of %d is more than a fifth over them", class, f.Carrier, f.Number, c.Seats, n)
 			}
 		}
 	}
@@ -204,7 +212,7 @@ func (t *Tenant) HoldCabin(f world.Flight, day time.Time, cabin string, n int) (
 		}
 		// No hold is believed past a fifth over the seats, which is the
 		// most a record of who came is believed.
-		if n > c.Seats+c.Seats/5 {
+		if n > laws.CabinMost(c.Seats) {
 			return c.Seats, fmt.Errorf("cabin %s of %s%s has %d seats: a limit of %d is more than a fifth over them", cabin, f.Carrier, f.Number, c.Seats, n)
 		}
 		t.Inventory.SetCapacity(f.Carrier, f.Number, wire, f.From, cabin, n)
@@ -235,5 +243,47 @@ func (t *Tenant) LiftHolds(f world.Flight, day time.Time) {
 		return
 	}
 	t.Inventory.Lift(f.Carrier, f.Number, wire, f.From)
+	t.forcedMu.Lock()
+	for _, class := range tariff.Ladder() {
+		delete(t.forced, forcedKey(f, wire, class))
+	}
+	t.forcedMu.Unlock()
 	t.Touch(f.Number, f.From)
+}
+
+// ForceClass forces the answer that a class of a departure gives a
+// request, for a seat of revenue management. With no status the class is
+// back on its ladder. The inventory refuses a word that is no reply code
+// and no holding code, and the class then keeps what it had.
+//
+// The carrier remembers the status. A flight that is cancelled has each
+// class closed, and when it is reinstated its classes are as the seat
+// left them (sales). Until 31 December 2026 a class that a seat had
+// closed was open after its flight was cancelled and reinstated.
+func (t *Tenant) ForceClass(f world.Flight, day time.Time, class, status string) error {
+	if t.Inventory == nil {
+		return fmt.Errorf("%s keeps no inventory here", f.Carrier)
+	}
+	class = strings.ToUpper(strings.TrimSpace(class))
+	wire := strings.ToUpper(day.Format("02Jan"))
+	if err := t.Inventory.SetOverride(f.Carrier, f.Number, wire, f.From, class, status); err != nil {
+		return err
+	}
+	t.forcedMu.Lock()
+	if status == "" {
+		delete(t.forced, forcedKey(f, wire, class))
+	} else {
+		if t.forced == nil {
+			t.forced = map[string]string{}
+		}
+		t.forced[forcedKey(f, wire, class)] = status
+	}
+	t.forcedMu.Unlock()
+	t.Touch(f.Number, f.From)
+	return nil
+}
+
+// forcedKey names a class of a departure.
+func forcedKey(f world.Flight, wire, class string) string {
+	return f.Carrier + strings.TrimLeft(f.Number, "0") + "/" + wire + "/" + f.From + "/" + class
 }

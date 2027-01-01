@@ -98,6 +98,13 @@ func (t *Tenant) marketedLeg(number, board string) (world.Flight, bool) {
 	return f, ok
 }
 
+// Markets reports the leg that the carrier sells under a number of its own
+// from a boarding point and that a partner flies. The seats of such a leg
+// are counted 1 time, in the inventory of the carrier that flies it.
+func (t *Tenant) Markets(number, board string) (world.Flight, bool) {
+	return t.marketedLeg(number, board)
+}
+
 // marketedBy is the legs that a carrier markets, by number and boarding
 // point.
 func marketedBy(legs []world.Flight) map[string]world.Flight {

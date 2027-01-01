@@ -351,6 +351,9 @@ func (s *Sim) rollCarriers(ctx context.Context, day time.Time, r dayRoll, sky *s
 			}
 		}
 		s.od.mu.RUnlock()
+		// The carriers sell nothing while their books are written: the
+		// count has the new book when endLoad is called below.
+		s.beginLoad(only)
 		s.purgeTenantsOf(ctx, before, only)
 		s.rebuildInventoriesOf(ctx, only)
 	}
@@ -406,6 +409,7 @@ func (s *Sim) rollCarriers(ctx context.Context, day time.Time, r dayRoll, sky *s
 		s.loopAt("the books of the new operating day of " + strings.Join(r.codes, " "))
 		s.fillDayOf(ctx, only)
 		s.rebuildInventoriesOf(ctx, only)
+		s.endLoad(only)
 	}
 	s.setOverheads()
 	s.openEarly(ctx, day, only)
