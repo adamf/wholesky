@@ -1,0 +1,862 @@
+{
+  "about": "The state machines of internal/laws, as the code has them. The test TestTheDocsDataHasEachMachine of that package writes this file, with each field of a move: `LAWS_DOCS=write go test ./internal/laws -run TheDocs`. Do not edit it by hand. scripts/atlas.py draws each machine from it, for the pages of the laws (docs/laws/ID.svg) and for the plates of the atlas. The hints of the drawing are in machine-hints.json, and the examples in machine-examples.json.",
+  "machines": [
+    {
+      "id": "an-aircraft",
+      "class": "aircraft",
+      "name": "an aircraft",
+      "start": "on the ground, fit",
+      "states": [
+        "on the ground, fit",
+        "on a leg",
+        "on the ground, not fit"
+      ],
+      "ends": [],
+      "moves": [
+        {
+          "from": "on the ground, fit",
+          "on": "take a leg",
+          "to": "on a leg",
+          "needs": [
+            "the aircraft is at the origin of the leg (L1)",
+            "it is on no other leg (L2)",
+            "it has been on the ground for the turn of the leg (L2)",
+            "the leg has a flight crew (L5)"
+          ],
+          "source": "nothing moves an aircraft but a leg: the owner's rule of 31 December 2026. The turn is the model's: the minimum of the type, and no more than the schedule gives"
+        },
+        {
+          "from": "on a leg",
+          "on": "end the leg",
+          "to": "on the ground, fit",
+          "needs": [
+            "the leg is no shorter than its distance at the speed of its type (L3)"
+          ],
+          "source": "the OOOI time in (en.wikipedia.org/wiki/OOOI)"
+        },
+        {
+          "from": "on the ground, fit",
+          "on": "become unfit",
+          "to": "on the ground, not fit",
+          "needs": [],
+          "source": "the model: a check that is due, or a defect that the minimum equipment list does not let fly. The list of a type: not read"
+        },
+        {
+          "from": "on the ground, not fit",
+          "on": "become fit",
+          "to": "on the ground, fit",
+          "needs": [
+            "the check or the work is done"
+          ],
+          "source": "the model: the hours of a check and of the work on a defect are the world's"
+        },
+        {
+          "from": "on the ground, not fit",
+          "on": "fly to a place of repair",
+          "to": "on a leg",
+          "needs": [
+            "the leg is a ferry with no passengers",
+            "the ferry lands at a station where the work can be done",
+            "the aircraft is at the origin of the ferry (L1)",
+            "the ferry has a flight crew (L5)"
+          ],
+          "source": "14 CFR 21.197(a)(1): a special flight permit for a flight to a base where repairs, alterations or maintenance are to be performed (law.cornell.edu/cfr/text/14/21.197)"
+        }
+      ]
+    },
+    {
+      "id": "the-coupon-of-a-leg",
+      "class": "coupon",
+      "name": "the coupon of a leg",
+      "start": "open",
+      "states": [
+        "open",
+        "airport control",
+        "checked in",
+        "lifted",
+        "flown",
+        "exchanged",
+        "refunded",
+        "suspended"
+      ],
+      "ends": [
+        "flown",
+        "exchanged",
+        "refunded",
+        "suspended"
+      ],
+      "moves": [
+        {
+          "from": "open",
+          "on": "take control",
+          "to": "airport control",
+          "needs": [
+            "another carrier flies the leg"
+          ],
+          "source": "Travelport, Electronic ticket, the coupon statuses: ARPT"
+        },
+        {
+          "from": "open",
+          "on": "check in",
+          "to": "checked in",
+          "needs": [
+            "the passenger holds the leg",
+            "the flight is not cancelled"
+          ],
+          "source": "Travelport, Electronic ticket, the coupon statuses: CKIN"
+        },
+        {
+          "from": "airport control",
+          "on": "check in",
+          "to": "checked in",
+          "needs": [
+            "the passenger holds the leg",
+            "the flight is not cancelled"
+          ],
+          "source": "Travelport, Electronic ticket, the coupon statuses: CKIN"
+        },
+        {
+          "from": "airport control",
+          "on": "give back",
+          "to": "open",
+          "needs": [
+            "the carrier that flies the leg gives the coupon back"
+          ],
+          "source": "the model"
+        },
+        {
+          "from": "checked in",
+          "on": "board",
+          "to": "lifted",
+          "needs": [
+            "the passenger is at the gate"
+          ],
+          "source": "Travelport, Electronic ticket, the coupon statuses: LFTD"
+        },
+        {
+          "from": "checked in",
+          "on": "offload",
+          "to": "open",
+          "needs": [
+            "the door is open"
+          ],
+          "source": "the model"
+        },
+        {
+          "from": "lifted",
+          "on": "offload",
+          "to": "open",
+          "needs": [
+            "the door is open"
+          ],
+          "source": "the model"
+        },
+        {
+          "from": "lifted",
+          "on": "fly",
+          "to": "flown",
+          "needs": [
+            "the flight has left"
+          ],
+          "source": "Travelport, Electronic ticket, the coupon statuses: FLWN"
+        },
+        {
+          "from": "open",
+          "on": "exchange",
+          "to": "exchanged",
+          "needs": [
+            "the passenger holds another leg in its place"
+          ],
+          "source": "Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be exchanged"
+        },
+        {
+          "from": "airport control",
+          "on": "exchange",
+          "to": "exchanged",
+          "needs": [
+            "the passenger holds another leg in its place"
+          ],
+          "source": "Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be exchanged"
+        },
+        {
+          "from": "open",
+          "on": "refund",
+          "to": "refunded",
+          "needs": [
+            "the right to the money by the last delay, or by the fare"
+          ],
+          "source": "Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be refunded"
+        },
+        {
+          "from": "airport control",
+          "on": "refund",
+          "to": "refunded",
+          "needs": [
+            "the right to the money by the last delay, or by the fare"
+          ],
+          "source": "Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be refunded"
+        },
+        {
+          "from": "open",
+          "on": "suspend",
+          "to": "suspended",
+          "needs": [
+            "the flight left, and the passenger did not come"
+          ],
+          "source": "Travelport, Electronic ticket, the coupon statuses: SUSP"
+        }
+      ]
+    },
+    {
+      "id": "the-passenger-of-a-disrupted-leg",
+      "class": "coupon",
+      "name": "the passenger of a disrupted leg",
+      "start": "on the flight",
+      "states": [
+        "on the flight",
+        "moved",
+        "left",
+        "refunded"
+      ],
+      "ends": [
+        "refunded"
+      ],
+      "moves": [
+        {
+          "from": "on the flight",
+          "on": "move",
+          "to": "moved",
+          "needs": [
+            "the flight is cancelled, or its delay gives the right",
+            "a way with room under the carrier's policy"
+          ],
+          "source": "Regulation (EC) 261/2004, Article 8(1)(b)"
+        },
+        {
+          "from": "on the flight",
+          "on": "find no flight",
+          "to": "left",
+          "needs": [
+            "the flight is cancelled",
+            "a pass tried each way of the policy"
+          ],
+          "source": "the model"
+        },
+        {
+          "from": "on the flight",
+          "on": "refund",
+          "to": "refunded",
+          "needs": [
+            "the delay as it is now gives the right to the money",
+            "the coupon is open"
+          ],
+          "source": "Regulation 261, Article 6(1)(iii); 14 CFR 260.2"
+        },
+        {
+          "from": "left",
+          "on": "move",
+          "to": "moved",
+          "needs": [
+            "a later pass finds a way"
+          ],
+          "source": "Regulation 261, Article 8(1)(b)"
+        },
+        {
+          "from": "left",
+          "on": "put back",
+          "to": "on the flight",
+          "needs": [
+            "the flight is reinstated"
+          ],
+          "source": "the model"
+        },
+        {
+          "from": "moved",
+          "on": "refund",
+          "to": "refunded",
+          "needs": [
+            "the passenger declines the new flights",
+            "no coupon of them is flown or at another carrier's airport"
+          ],
+          "source": "Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund"
+        }
+      ]
+    },
+    {
+      "id": "a-crew-member",
+      "class": "crew member",
+      "name": "a crew member",
+      "start": "at rest",
+      "states": [
+        "at rest",
+        "on duty",
+        "on reserve",
+        "on a leg as crew",
+        "on a leg as a passenger",
+        "sick"
+      ],
+      "ends": [],
+      "moves": [
+        {
+          "from": "at rest",
+          "on": "report",
+          "to": "on duty",
+          "needs": [
+            "10 hours of rest before the duty, and 30 hours free in the 168 before",
+            "the member has a duty of the day"
+          ],
+          "source": "14 CFR 117.25(b) and (e) (law.cornell.edu/cfr/text/14/117.25). The report is 1 hour before the first leg: the model"
+        },
+        {
+          "from": "at rest",
+          "on": "go on call",
+          "to": "on reserve",
+          "needs": [
+            "10 hours of rest before the duty, and 30 hours free in the 168 before",
+            "the member holds a reserve line, or is brought in for the day"
+          ],
+          "source": "14 CFR 117.21 (law.cornell.edu/cfr/text/14/117.21). The model has 1 kind of reserve"
+        },
+        {
+          "from": "on reserve",
+          "on": "be called out",
+          "to": "on duty",
+          "needs": [
+            "the member is on call at a crew base",
+            "the callout time has passed before the member is at an aircraft",
+            "the rest of the duty is inside the limits from the report of the callout"
+          ],
+          "source": "14 CFR 117.21(c). The callout of 90 minutes is the model's: the notice of a short-call reserve is the carrier's contract, not read"
+        },
+        {
+          "from": "on duty",
+          "on": "fly a leg",
+          "to": "on a leg as crew",
+          "needs": [
+            "the member is at the origin of the leg, by a leg or by the start of the duty (L4)",
+            "the member is off the leg before, with the connection when the aircraft is another (L4)",
+            "the duty to the end of the leg is inside the flight duty period and the flight time (L5)",
+            "the member is not sick"
+          ],
+          "source": "14 CFR 117.11 and Table A, 117.13 and Table B, 117.19(a)(1) (law.cornell.edu/cfr/text/14/part-117)"
+        },
+        {
+          "from": "on duty",
+          "on": "ride a leg",
+          "to": "on a leg as a passenger",
+          "needs": [
+            "the member is at the origin of the leg, by a leg or by the start of the duty (L4)",
+            "the leg flies",
+            "the member reports 1 hour before it"
+          ],
+          "source": "the model: a positioning is a seat on a leg that flies. Duty and not flight time (14 CFR 117.3, deadhead transportation: not read)"
+        },
+        {
+          "from": "on a leg as crew",
+          "on": "end the leg",
+          "to": "on duty",
+          "needs": [],
+          "source": "the OOOI time in (en.wikipedia.org/wiki/OOOI)"
+        },
+        {
+          "from": "on a leg as a passenger",
+          "on": "end the leg",
+          "to": "on duty",
+          "needs": [],
+          "source": "the OOOI time in (en.wikipedia.org/wiki/OOOI)"
+        },
+        {
+          "from": "on duty",
+          "on": "be released",
+          "to": "at rest",
+          "needs": [
+            "15 minutes after the last arrival"
+          ],
+          "source": "the model: the release of 15 minutes is the world's"
+        },
+        {
+          "from": "on reserve",
+          "on": "be released",
+          "to": "at rest",
+          "needs": [],
+          "source": "the model: a reserve that is not called is released when the day ends"
+        },
+        {
+          "from": "at rest",
+          "on": "call in sick",
+          "to": "sick",
+          "needs": [],
+          "source": "the model: a member who has not reported can call in sick"
+        },
+        {
+          "from": "on reserve",
+          "on": "call in sick",
+          "to": "sick",
+          "needs": [],
+          "source": "the model: a reserve who calls in sick is off the list of reserves"
+        },
+        {
+          "from": "on duty",
+          "on": "call in sick",
+          "to": "sick",
+          "needs": [
+            "the member has flown no leg of the duty"
+          ],
+          "source": "the model: a call at the report. A member who is flying is not asked"
+        },
+        {
+          "from": "sick",
+          "on": "be fit again",
+          "to": "at rest",
+          "needs": [],
+          "source": "the model: the next day"
+        }
+      ]
+    },
+    {
+      "id": "the-day-of-a-flight",
+      "class": "flight",
+      "name": "the day of a flight",
+      "start": "scheduled",
+      "states": [
+        "scheduled",
+        "uncovered",
+        "cancelled",
+        "out",
+        "off",
+        "on",
+        "diverted",
+        "in"
+      ],
+      "ends": [
+        "diverted",
+        "in"
+      ],
+      "moves": [
+        {
+          "from": "scheduled",
+          "on": "retime",
+          "to": "scheduled",
+          "needs": [
+            "the time is after the present (L6)",
+            "the time is not before the time of the schedule (L7)",
+            "an aircraft is at the airport, fit to fly and turned (the aircraft's machine)",
+            "each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine)",
+            "the time is not before the slot, when a programme has the flight (the slot's machine)"
+          ],
+          "source": "the model: the estimate of a flight is data of the state scheduled"
+        },
+        {
+          "from": "scheduled",
+          "on": "take another aircraft",
+          "to": "scheduled",
+          "needs": [
+            "the other aircraft is of the type of the flight",
+            "an aircraft is at the airport, fit to fly and turned (the aircraft's machine)"
+          ],
+          "source": "the carrier's own rule: not read. The model has the lever of a seat (swap)"
+        },
+        {
+          "from": "scheduled",
+          "on": "substitute",
+          "to": "scheduled",
+          "needs": [
+            "the other aircraft is at the airport, fit to fly and turned",
+            "the crew can fly the other type: the model's crews are qualified for 1 of 3 fleets (regional, narrow-body, wide-body)",
+            "the cabin crew is enough for the seats of the other type (14 CFR 121.391(a))",
+            "the other type can fly the distance of the leg",
+            "each passenger has a seat, or is moved or denied by the rules (the cabin's machine and the coupon's)",
+            "departure control has the flight open (stream irops)"
+          ],
+          "source": "the carrier's own rule: not read. The model has the lever of a seat (substitute). A pilot flies the types of the pilot's rating (14 CFR 61.31(a), not read)"
+        },
+        {
+          "from": "scheduled",
+          "on": "wait for connections",
+          "to": "scheduled",
+          "needs": [
+            "the wait is 20 minutes at the most",
+            "the counter's last wave has not passed",
+            "the flight holds no slot",
+            "each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine)",
+            "each leg after it leaves no later than those minutes less its buffers (L7)"
+          ],
+          "source": "the model: the desk of the connections (stream irops)"
+        },
+        {
+          "from": "scheduled",
+          "on": "lose its aircraft or its crew",
+          "to": "uncovered",
+          "needs": [
+            "no aircraft or no crew can be there"
+          ],
+          "source": "the model: the plan finds that the aircraft or the crew cannot be there"
+        },
+        {
+          "from": "uncovered",
+          "on": "get an aircraft and a crew",
+          "to": "scheduled",
+          "needs": [
+            "the world has heard no cancellation",
+            "an aircraft is at the airport, fit to fly and turned (the aircraft's machine)",
+            "each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine)",
+            "the time is after the present (L6)"
+          ],
+          "source": "the model: a swap, a ferry, a reserve or a positioned crew"
+        },
+        {
+          "from": "scheduled",
+          "on": "cancel",
+          "to": "cancelled",
+          "needs": [],
+          "source": "the carrier's own rule: not read. The model has the lever of a seat (cancel)"
+        },
+        {
+          "from": "uncovered",
+          "on": "cancel",
+          "to": "cancelled",
+          "needs": [],
+          "source": "the carrier's own rule: not read. The model has the lever of a seat (cancel), and the desk 2 hours before the time of the flight"
+        },
+        {
+          "from": "cancelled",
+          "on": "reinstate",
+          "to": "scheduled",
+          "needs": [
+            "the time is the notice or more after the present",
+            "the time is not before the time of the schedule (L7)",
+            "an aircraft is at the airport, fit to fly and turned (the aircraft's machine)",
+            "each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine)",
+            "the time is not before the slot, when a programme has the flight (the slot's machine)"
+          ],
+          "source": "the carrier's own rule: not read. The model has the lever of a seat (reinstate)"
+        },
+        {
+          "from": "scheduled",
+          "on": "leave the gate",
+          "to": "out",
+          "needs": [
+            "the time is after the present (L6)",
+            "the time is not before the time of the schedule (L7)",
+            "an aircraft is at the airport, fit to fly and turned (the aircraft's machine)",
+            "each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine)",
+            "the time is not before the slot, when a programme has the flight (the slot's machine)"
+          ],
+          "source": "the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read"
+        },
+        {
+          "from": "out",
+          "on": "return to the gate",
+          "to": "scheduled",
+          "needs": [],
+          "source": "the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read. The model does not make this move"
+        },
+        {
+          "from": "out",
+          "on": "take off",
+          "to": "off",
+          "needs": [],
+          "source": "the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read"
+        },
+        {
+          "from": "off",
+          "on": "land",
+          "to": "on",
+          "needs": [
+            "the leg is no shorter than its distance at the speed of its type (L3)"
+          ],
+          "source": "the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read"
+        },
+        {
+          "from": "off",
+          "on": "land at another airport",
+          "to": "diverted",
+          "needs": [
+            "the destination takes no landing, or a night rule closes it"
+          ],
+          "source": "the model: a diversion ends the leg, and an air return is a diversion to the origin"
+        },
+        {
+          "from": "on",
+          "on": "arrive at the gate",
+          "to": "in",
+          "needs": [],
+          "source": "the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read"
+        }
+      ]
+    },
+    {
+      "id": "what-a-party-knows-of-a-flights-time",
+      "class": "flight",
+      "name": "what a party knows of a flight's time",
+      "start": "holds the schedule",
+      "states": [
+        "holds the schedule",
+        "holds a new time",
+        "knows it is cancelled"
+      ],
+      "ends": [],
+      "moves": [
+        {
+          "from": "holds the schedule",
+          "on": "tell a time",
+          "to": "holds a new time",
+          "needs": [
+            "the time is another one than the schedule's",
+            "the flight has not left"
+          ],
+          "source": "the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes)"
+        },
+        {
+          "from": "holds a new time",
+          "on": "tell a time",
+          "to": "holds a new time",
+          "needs": [
+            "the time is another one than the party holds",
+            "the flight has not left"
+          ],
+          "source": "the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes)"
+        },
+        {
+          "from": "holds the schedule",
+          "on": "tell the cancellation",
+          "to": "knows it is cancelled",
+          "needs": [
+            "the world has heard the cancellation"
+          ],
+          "source": "the segment status UN; Regulation (EC) 261/2004, Article 5(4)"
+        },
+        {
+          "from": "holds a new time",
+          "on": "tell the cancellation",
+          "to": "knows it is cancelled",
+          "needs": [
+            "the world has heard the cancellation"
+          ],
+          "source": "the segment status UN; Regulation (EC) 261/2004, Article 5(4)"
+        },
+        {
+          "from": "knows it is cancelled",
+          "on": "tell that it flies again",
+          "to": "holds the schedule",
+          "needs": [
+            "the flight is reinstated"
+          ],
+          "source": "the model"
+        }
+      ]
+    },
+    {
+      "id": "the-money-of-a-coupon",
+      "class": "share",
+      "name": "the money of a coupon",
+      "start": "priced",
+      "states": [
+        "priced",
+        "held",
+        "earned",
+        "unflown",
+        "refunded",
+        "exchanged",
+        "kept"
+      ],
+      "ends": [
+        "earned",
+        "refunded",
+        "exchanged",
+        "kept"
+      ],
+      "moves": [
+        {
+          "from": "priced",
+          "on": "sell",
+          "to": "held",
+          "needs": [
+            "the fare is the fare of the passenger's kind",
+            "the cabin's count gave the seat",
+            "1 carrier issues the ticket",
+            "the leg is named by the carrier and the number that fly it"
+          ],
+          "source": "14 CFR part 241, section 6, account 2160 (a): the value of unused transportation sold"
+        },
+        {
+          "from": "held",
+          "on": "earn",
+          "to": "earned",
+          "needs": [
+            "the passenger was on board of a flight that left",
+            "the flight that flew is named"
+          ],
+          "source": "14 CFR part 241, section 6, account 2160 (b); the carriers' statements of revenue"
+        },
+        {
+          "from": "held",
+          "on": "no show",
+          "to": "unflown",
+          "needs": [
+            "the flight left",
+            "the coupon was not lifted"
+          ],
+          "source": "the agency pages of Air Canada and of Qantas on a passenger who did not come, read as search excerpts"
+        },
+        {
+          "from": "held",
+          "on": "refund",
+          "to": "refunded",
+          "needs": [
+            "the coupon is open or under airport control",
+            "the carrier that issued the ticket makes the refund",
+            "the fare's rule gives the money back, or the law does"
+          ],
+          "source": "Travelport's table of coupon statuses; Virgin Atlantic, conditions of carriage, article 10.4 (c)"
+        },
+        {
+          "from": "held",
+          "on": "exchange",
+          "to": "exchanged",
+          "needs": [
+            "the coupon is open or under airport control",
+            "a new coupon takes the value"
+          ],
+          "source": "Travelport, EXCH: the value was used as payment for a new transaction"
+        },
+        {
+          "from": "unflown",
+          "on": "keep",
+          "to": "kept",
+          "needs": [
+            "the fare's rule gives no money back after the flight left"
+          ],
+          "source": "Air Canada's page for agencies; Delta's words on breakage, read as search excerpts"
+        },
+        {
+          "from": "unflown",
+          "on": "refund",
+          "to": "refunded",
+          "needs": [
+            "the fare's rule gives the money back after the flight left, less its fee",
+            "the carrier that issued the ticket makes the refund"
+          ],
+          "source": "Qantas's page for agencies, read as a search excerpt; Virgin Atlantic, article 10.4 (c)"
+        },
+        {
+          "from": "unflown",
+          "on": "exchange",
+          "to": "exchanged",
+          "needs": [
+            "the fare's rule lets the value pay for a new ticket, less its fee"
+          ],
+          "source": "Qantas's page for agencies, read as a search excerpt"
+        }
+      ]
+    },
+    {
+      "id": "the-pool-of-a-joint-venture",
+      "class": "share",
+      "name": "the pool of a joint venture",
+      "start": "open",
+      "states": [
+        "open",
+        "divided",
+        "settled"
+      ],
+      "ends": [
+        "settled"
+      ],
+      "moves": [
+        {
+          "from": "open",
+          "on": "divide",
+          "to": "divided",
+          "needs": [
+            "the period ended",
+            "2 or more partners flew seats on the venture's routes",
+            "the parts are those of the venture's agreement"
+          ],
+          "source": "the pooling: Navan's glossary and DWU Consulting. The division by the capacity that was flown: the model. No page gives the formula of a venture"
+        },
+        {
+          "from": "divided",
+          "on": "settle",
+          "to": "settled",
+          "needs": [
+            "the payments between the partners add up to 0"
+          ],
+          "source": "Navan's glossary: the difference is equalized according to a pre-negotiated formula"
+        }
+      ]
+    },
+    {
+      "id": "a-slot-of-a-programme",
+      "class": "slot",
+      "name": "a slot of a programme",
+      "start": "open",
+      "states": [
+        "open",
+        "held",
+        "used",
+        "ended"
+      ],
+      "ends": [
+        "used",
+        "ended"
+      ],
+      "moves": [
+        {
+          "from": "open",
+          "on": "be assigned",
+          "to": "held",
+          "needs": [
+            "the flight can be at the airport at the time: the time is not before its time of the schedule there (L7)",
+            "no other flight holds the time"
+          ],
+          "source": "a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program). Compression moves a flight up into a slot that nobody uses"
+        },
+        {
+          "from": "held",
+          "on": "be exchanged",
+          "to": "held",
+          "needs": [
+            "the 2 flights are of 1 carrier",
+            "each of the 2 has a slot of the programme",
+            "the flight can be at the airport at the time: the time is not before its time of the schedule there (L7)",
+            "the 2 times after the exchange are the 2 times before it (L9)"
+          ],
+          "source": "the substitution of a carrier's own flights in a ground delay program: the FAA's pages were not read (faa.gov answered 403). The model: internal/dayplan, flow.go"
+        },
+        {
+          "from": "held",
+          "on": "be given back",
+          "to": "open",
+          "needs": [
+            "the flight is cancelled, or has a later time"
+          ],
+          "source": "a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program)"
+        },
+        {
+          "from": "held",
+          "on": "be used",
+          "to": "used",
+          "needs": [
+            "the flight leaves at the controlled time"
+          ],
+          "source": "a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program)"
+        },
+        {
+          "from": "open",
+          "on": "end with the programme",
+          "to": "ended",
+          "needs": [],
+          "source": "the end of a programme: not read. The model: the times end, and the rate is the airport's own"
+        },
+        {
+          "from": "held",
+          "on": "end with the programme",
+          "to": "ended",
+          "needs": [],
+          "source": "the end of a programme: not read. The model: the times end, and the rate is the airport's own"
+        }
+      ]
+    }
+  ]
+}

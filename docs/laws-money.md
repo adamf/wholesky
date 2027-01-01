@@ -44,6 +44,8 @@ of seats, sold or not, and the lines of its coupons are another table.
 
 Class: share. Machine: the money of a coupon. A new thing is priced.
 
+![The state machine of the money of a coupon, as a diagram. Each of its 7 states is a row: priced; held; earned; unflown; refunded; exchanged; kept. Each of its 8 moves is a mark from the row of the state before to the row of the state after. A new thing is priced. No move leaves: earned; refunded; exchanged; kept.](laws/the-money-of-a-coupon.svg)
+
 | From | Event | To | Needs | Source |
 | --- | --- | --- | --- | --- |
 | priced | sell | held | the fare is the fare of the passenger's kind. the cabin's count gave the seat. 1 carrier issues the ticket. the leg is named by the carrier and the number that fly it | 14 CFR part 241, section 6, account 2160 (a): the value of unused transportation sold |
@@ -54,30 +56,6 @@ Class: share. Machine: the money of a coupon. A new thing is priced.
 | unflown | keep | kept | the fare's rule gives no money back after the flight left | Air Canada's page for agencies; Delta's words on breakage, read as search excerpts |
 | unflown | refund | refunded | the fare's rule gives the money back after the flight left, less its fee. the carrier that issued the ticket makes the refund | Qantas's page for agencies, read as a search excerpt; Virgin Atlantic, article 10.4 (c) |
 | unflown | exchange | exchanged | the fare's rule lets the value pay for a new ticket, less its fee | Qantas's page for agencies, read as a search excerpt |
-
-```mermaid
-stateDiagram-v2
-    state "priced" as s0
-    state "held" as s1
-    state "earned" as s2
-    state "unflown" as s3
-    state "refunded" as s4
-    state "exchanged" as s5
-    state "kept" as s6
-    [*] --> s0
-    s0 --> s1: sell
-    s1 --> s2: earn
-    s1 --> s3: no show
-    s1 --> s4: refund
-    s1 --> s5: exchange
-    s3 --> s6: keep
-    s3 --> s4: refund
-    s3 --> s5: exchange
-    s2 --> [*]
-    s4 --> [*]
-    s5 --> [*]
-    s6 --> [*]
-```
 
 <!-- end of the machine -->
 
@@ -200,21 +178,12 @@ The limits of the table, with what was read:
 
 Class: share. Machine: the pool of a joint venture. A new thing is open.
 
+![The state machine of the pool of a joint venture, as a diagram. Each of its 3 states is a row: open; divided; settled. Each of its 2 moves is a mark from the row of the state before to the row of the state after. A new thing is open. No move leaves: settled.](laws/the-pool-of-a-joint-venture.svg)
+
 | From | Event | To | Needs | Source |
 | --- | --- | --- | --- | --- |
 | open | divide | divided | the period ended. 2 or more partners flew seats on the venture's routes. the parts are those of the venture's agreement | the pooling: Navan's glossary and DWU Consulting. The division by the capacity that was flown: the model. No page gives the formula of a venture |
 | divided | settle | settled | the payments between the partners add up to 0 | Navan's glossary: the difference is equalized according to a pre-negotiated formula |
-
-```mermaid
-stateDiagram-v2
-    state "open" as s0
-    state "divided" as s1
-    state "settled" as s2
-    [*] --> s0
-    s0 --> s1: divide
-    s1 --> s2: settle
-    s2 --> [*]
-```
 
 <!-- end of the machine -->
 

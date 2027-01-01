@@ -26,6 +26,23 @@ mark of the machine and the end mark, and runs
 reads this page, [laws-money.md](laws-money.md) and
 [laws-cabin.md](laws-cabin.md): a machine has its 2 marks in 1 of the 3.
 
+The diagram of a machine is a file of `docs/laws/` with the name of the
+machine. No hand draws it. The same command writes the tables to
+`docs/atlas/machines.json`, and `python3 scripts/atlas.py` draws each
+machine from that file, for this page and for the plates of
+[the atlas](https://wholesky.io/atlas.html). The test
+`TestTheDocsDataHasEachMachine` fails when that file is not the tables of
+the code, and `python3 scripts/atlas.py --check` fails when a diagram is
+not what the file gives.
+
+In a diagram a row is a state, and a mark is a move: its dot is on the
+row of the state before, and its point is on the row of the state after.
+The dot at the left is the state of a new thing, and the heavy line is
+the usual day of a thing. A ring under a row has the moves that leave a
+thing in its state. A bar ends the row of a state that no move leaves.
+`docs/atlas/machine-hints.json` has the order of the rows and the moves
+of the usual day, which the tables do not have.
+
 A move that the table does not have, or whose needs do not hold, gives a
 refusal (`laws.Refusal`). A refusal says what the thing is, what was
 asked, the need that did not hold with its figures, and what can be
@@ -83,6 +100,8 @@ and the 3 ways in which a leg does not end at its gate.
 
 Class: flight. Machine: the day of a flight. A new thing is scheduled.
 
+![The state machine of the day of a flight, as a diagram. Each of its 8 states is a row: scheduled; uncovered; cancelled; out; off; on; diverted; in. Each of its 15 moves is a mark from the row of the state before to the row of the state after. A new thing is scheduled. No move leaves: diverted; in.](laws/the-day-of-a-flight.svg)
+
 | From | Event | To | Needs | Source |
 | --- | --- | --- | --- | --- |
 | scheduled | retime | scheduled | the time is after the present (L6). the time is not before the time of the schedule (L7). an aircraft is at the airport, fit to fly and turned (the aircraft's machine). each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine). the time is not before the slot, when a programme has the flight (the slot's machine) | the model: the estimate of a flight is data of the state scheduled |
@@ -100,36 +119,6 @@ Class: flight. Machine: the day of a flight. A new thing is scheduled.
 | off | land | on | the leg is no shorter than its distance at the speed of its type (L3) | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read |
 | off | land at another airport | diverted | the destination takes no landing, or a night rule closes it | the model: a diversion ends the leg, and an air return is a diversion to the origin |
 | on | arrive at the gate | in | None | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read |
-
-```mermaid
-stateDiagram-v2
-    state "scheduled" as s0
-    state "uncovered" as s1
-    state "cancelled" as s2
-    state "out" as s3
-    state "off" as s4
-    state "on" as s5
-    state "diverted" as s6
-    state "in" as s7
-    [*] --> s0
-    s0 --> s0: retime
-    s0 --> s0: take another aircraft
-    s0 --> s0: substitute
-    s0 --> s0: wait for connections
-    s0 --> s1: lose its aircraft or its crew
-    s1 --> s0: get an aircraft and a crew
-    s0 --> s2: cancel
-    s1 --> s2: cancel
-    s2 --> s0: reinstate
-    s0 --> s3: leave the gate
-    s3 --> s0: return to the gate
-    s3 --> s4: take off
-    s4 --> s5: land
-    s4 --> s6: land at another airport
-    s5 --> s7: arrive at the gate
-    s6 --> [*]
-    s7 --> [*]
-```
 
 <!-- end of the machine -->
 
@@ -217,6 +206,8 @@ passengers: it needs a flight crew, a time and a turn as each leg does.
 
 Class: aircraft. Machine: an aircraft. A new thing is on the ground, fit.
 
+![The state machine of an aircraft, as a diagram. Each of its 3 states is a row: on the ground, fit; on a leg; on the ground, not fit. Each of its 5 moves is a mark from the row of the state before to the row of the state after. A new thing is on the ground, fit.](laws/an-aircraft.svg)
+
 | From | Event | To | Needs | Source |
 | --- | --- | --- | --- | --- |
 | on the ground, fit | take a leg | on a leg | the aircraft is at the origin of the leg (L1). it is on no other leg (L2). it has been on the ground for the turn of the leg (L2). the leg has a flight crew (L5) | nothing moves an aircraft but a leg: the owner's rule of 31 December 2026. The turn is the model's: the minimum of the type, and no more than the schedule gives |
@@ -224,19 +215,6 @@ Class: aircraft. Machine: an aircraft. A new thing is on the ground, fit.
 | on the ground, fit | become unfit | on the ground, not fit | None | the model: a check that is due, or a defect that the minimum equipment list does not let fly. The list of a type: not read |
 | on the ground, not fit | become fit | on the ground, fit | the check or the work is done | the model: the hours of a check and of the work on a defect are the world's |
 | on the ground, not fit | fly to a place of repair | on a leg | the leg is a ferry with no passengers. the ferry lands at a station where the work can be done. the aircraft is at the origin of the ferry (L1). the ferry has a flight crew (L5) | 14 CFR 21.197(a)(1): a special flight permit for a flight to a base where repairs, alterations or maintenance are to be performed (law.cornell.edu/cfr/text/14/21.197) |
-
-```mermaid
-stateDiagram-v2
-    state "on the ground, fit" as s0
-    state "on a leg" as s1
-    state "on the ground, not fit" as s2
-    [*] --> s0
-    s0 --> s1: take a leg
-    s1 --> s0: end the leg
-    s0 --> s2: become unfit
-    s2 --> s0: become fit
-    s2 --> s1: fly to a place of repair
-```
 
 <!-- end of the machine -->
 
@@ -294,6 +272,8 @@ flies: a positioning is a seat on a leg.
 
 Class: crew member. Machine: a crew member. A new thing is at rest.
 
+![The state machine of a crew member, as a diagram. Each of its 6 states is a row: at rest; on duty; on reserve; on a leg as crew; on a leg as a passenger; sick. Each of its 13 moves is a mark from the row of the state before to the row of the state after. A new thing is at rest.](laws/a-crew-member.svg)
+
 | From | Event | To | Needs | Source |
 | --- | --- | --- | --- | --- |
 | at rest | report | on duty | 10 hours of rest before the duty, and 30 hours free in the 168 before. the member has a duty of the day | 14 CFR 117.25(b) and (e) (law.cornell.edu/cfr/text/14/117.25). The report is 1 hour before the first leg: the model |
@@ -309,30 +289,6 @@ Class: crew member. Machine: a crew member. A new thing is at rest.
 | on reserve | call in sick | sick | None | the model: a reserve who calls in sick is off the list of reserves |
 | on duty | call in sick | sick | the member has flown no leg of the duty | the model: a call at the report. A member who is flying is not asked |
 | sick | be fit again | at rest | None | the model: the next day |
-
-```mermaid
-stateDiagram-v2
-    state "at rest" as s0
-    state "on duty" as s1
-    state "on reserve" as s2
-    state "on a leg as crew" as s3
-    state "on a leg as a passenger" as s4
-    state "sick" as s5
-    [*] --> s0
-    s0 --> s1: report
-    s0 --> s2: go on call
-    s2 --> s1: be called out
-    s1 --> s3: fly a leg
-    s1 --> s4: ride a leg
-    s3 --> s1: end the leg
-    s4 --> s1: end the leg
-    s1 --> s0: be released
-    s2 --> s0: be released
-    s0 --> s5: call in sick
-    s2 --> s5: call in sick
-    s1 --> s5: call in sick
-    s5 --> s0: be fit again
-```
 
 <!-- end of the machine -->
 
@@ -429,6 +385,8 @@ those times.
 
 Class: slot. Machine: a slot of a programme. A new thing is open.
 
+![The state machine of a slot of a programme, as a diagram. Each of its 4 states is a row: open; held; used; ended. Each of its 6 moves is a mark from the row of the state before to the row of the state after. A new thing is open. No move leaves: used; ended.](laws/a-slot-of-a-programme.svg)
+
 | From | Event | To | Needs | Source |
 | --- | --- | --- | --- | --- |
 | open | be assigned | held | the flight can be at the airport at the time: the time is not before its time of the schedule there (L7). no other flight holds the time | a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program). Compression moves a flight up into a slot that nobody uses |
@@ -437,23 +395,6 @@ Class: slot. Machine: a slot of a programme. A new thing is open.
 | held | be used | used | the flight leaves at the controlled time | a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program) |
 | open | end with the programme | ended | None | the end of a programme: not read. The model: the times end, and the rate is the airport's own |
 | held | end with the programme | ended | None | the end of a programme: not read. The model: the times end, and the rate is the airport's own |
-
-```mermaid
-stateDiagram-v2
-    state "open" as s0
-    state "held" as s1
-    state "used" as s2
-    state "ended" as s3
-    [*] --> s0
-    s0 --> s1: be assigned
-    s1 --> s1: be exchanged
-    s1 --> s0: be given back
-    s1 --> s2: be used
-    s0 --> s3: end with the programme
-    s1 --> s3: end with the programme
-    s2 --> [*]
-    s3 --> [*]
-```
 
 <!-- end of the machine -->
 
@@ -838,6 +779,8 @@ of this page holds them.
 
 Class: coupon. Machine: the coupon of a leg. A new thing is open.
 
+![The state machine of the coupon of a leg, as a diagram. Each of its 8 states is a row: open; airport control; checked in; lifted; flown; exchanged; refunded; suspended. Each of its 13 moves is a mark from the row of the state before to the row of the state after. A new thing is open. No move leaves: flown; exchanged; refunded; suspended.](laws/the-coupon-of-a-leg.svg)
+
 | From | Event | To | Needs | Source |
 | --- | --- | --- | --- | --- |
 | open | take control | airport control | another carrier flies the leg | Travelport, Electronic ticket, the coupon statuses: ARPT |
@@ -854,41 +797,13 @@ Class: coupon. Machine: the coupon of a leg. A new thing is open.
 | airport control | refund | refunded | the right to the money by the last delay, or by the fare | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be refunded |
 | open | suspend | suspended | the flight left, and the passenger did not come | Travelport, Electronic ticket, the coupon statuses: SUSP |
 
-```mermaid
-stateDiagram-v2
-    state "open" as s0
-    state "airport control" as s1
-    state "checked in" as s2
-    state "lifted" as s3
-    state "flown" as s4
-    state "exchanged" as s5
-    state "refunded" as s6
-    state "suspended" as s7
-    [*] --> s0
-    s0 --> s1: take control
-    s0 --> s2: check in
-    s1 --> s2: check in
-    s1 --> s0: give back
-    s2 --> s3: board
-    s2 --> s0: offload
-    s3 --> s0: offload
-    s3 --> s4: fly
-    s0 --> s5: exchange
-    s1 --> s5: exchange
-    s0 --> s6: refund
-    s1 --> s6: refund
-    s0 --> s7: suspend
-    s4 --> [*]
-    s5 --> [*]
-    s6 --> [*]
-    s7 --> [*]
-```
-
 <!-- end of the machine -->
 
 <!-- machine: coupon / the passenger of a disrupted leg -->
 
 Class: coupon. Machine: the passenger of a disrupted leg. A new thing is on the flight.
+
+![The state machine of the passenger of a disrupted leg, as a diagram. Each of its 4 states is a row: on the flight; moved; left; refunded. Each of its 6 moves is a mark from the row of the state before to the row of the state after. A new thing is on the flight. No move leaves: refunded.](laws/the-passenger-of-a-disrupted-leg.svg)
 
 | From | Event | To | Needs | Source |
 | --- | --- | --- | --- | --- |
@@ -899,27 +814,13 @@ Class: coupon. Machine: the passenger of a disrupted leg. A new thing is on the 
 | left | put back | on the flight | the flight is reinstated | the model |
 | moved | refund | refunded | the passenger declines the new flights. no coupon of them is flown or at another carrier's airport | Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund |
 
-```mermaid
-stateDiagram-v2
-    state "on the flight" as s0
-    state "moved" as s1
-    state "left" as s2
-    state "refunded" as s3
-    [*] --> s0
-    s0 --> s1: move
-    s0 --> s2: find no flight
-    s0 --> s3: refund
-    s2 --> s1: move
-    s2 --> s0: put back
-    s1 --> s3: refund
-    s3 --> [*]
-```
-
 <!-- end of the machine -->
 
 <!-- machine: flight / what a party knows of a flight's time -->
 
 Class: flight. Machine: what a party knows of a flight's time. A new thing is holds the schedule.
+
+![The state machine of what a party knows of a flight's time, as a diagram. Each of its 3 states is a row: holds the schedule; holds a new time; knows it is cancelled. Each of its 5 moves is a mark from the row of the state before to the row of the state after. A new thing is holds the schedule.](laws/what-a-party-knows-of-a-flights-time.svg)
 
 | From | Event | To | Needs | Source |
 | --- | --- | --- | --- | --- |
@@ -928,19 +829,6 @@ Class: flight. Machine: what a party knows of a flight's time. A new thing is ho
 | holds the schedule | tell the cancellation | knows it is cancelled | the world has heard the cancellation | the segment status UN; Regulation (EC) 261/2004, Article 5(4) |
 | holds a new time | tell the cancellation | knows it is cancelled | the world has heard the cancellation | the segment status UN; Regulation (EC) 261/2004, Article 5(4) |
 | knows it is cancelled | tell that it flies again | holds the schedule | the flight is reinstated | the model |
-
-```mermaid
-stateDiagram-v2
-    state "holds the schedule" as s0
-    state "holds a new time" as s1
-    state "knows it is cancelled" as s2
-    [*] --> s0
-    s0 --> s1: tell a time
-    s1 --> s1: tell a time
-    s0 --> s2: tell the cancellation
-    s1 --> s2: tell the cancellation
-    s2 --> s0: tell that it flies again
-```
 
 <!-- end of the machine -->
 

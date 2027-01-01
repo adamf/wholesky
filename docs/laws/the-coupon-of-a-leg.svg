@@ -1,0 +1,108 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 589 200" role="img" aria-label="The machine the coupon of a leg. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves." width="589" height="200">
+<style>
+text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;fill:#111111;font-size:12px}
+.ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
+.tg{fill:#55554f}.tg2{fill:#8b8b82}.ta{fill:#a00000}.ti{font-style:italic}.fb{font-weight:700}.tx{font-size:9.4px}
+.sc{font-variant-caps:all-small-caps;letter-spacing:.06em;font-size:1.06em}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.halo{paint-order:stroke;stroke:#fffff8;stroke-width:3.4px;stroke-linejoin:round}
+.l{stroke:#111111;stroke-width:.8;fill:none}
+.lb{stroke:#111111;stroke-width:1.3;fill:none}
+.lg{stroke:#8b8b82;stroke-width:.8;fill:none}
+.lh{stroke:#d2d2c6;stroke-width:.6;fill:none}
+.la{stroke:#a00000;stroke-width:1;fill:none}
+.lA{stroke:#a00000;stroke-width:2.6;fill:none}
+.dash{stroke-dasharray:3 2.4}
+.hit{stroke:transparent;stroke-width:9;fill:none}
+.d{fill:#111111}.d1{fill:#55554f}.dg{fill:#8b8b82}.dh{fill:#d2d2c6}.da{fill:#a00000}.dp{fill:#fffff8}
+.bo{fill:none;stroke:#8b8b82;stroke-width:.6}
+.band{fill:#d2d2c6}.band2{fill:#8b8b82}
+</style>
+<rect width="589" height="200" fill="#fffff8"/>
+<line x1="91.8" y1="26" x2="549.5" y2="26" class="lh"/>
+<text x="0" y="30">suspended</text>
+<line x1="91.8" y1="48" x2="549.5" y2="48" class="lh"/>
+<text x="0" y="52">refunded</text>
+<line x1="91.8" y1="70" x2="549.5" y2="70" class="lh"/>
+<text x="0" y="74">exchanged</text>
+<line x1="91.8" y1="92" x2="549.5" y2="92" class="lh"/>
+<text x="0" y="96">open</text>
+<line x1="91.8" y1="114" x2="549.5" y2="114" class="lh"/>
+<text x="0" y="118">airport control</text>
+<line x1="91.8" y1="136" x2="549.5" y2="136" class="lh"/>
+<text x="0" y="140">checked in</text>
+<line x1="91.8" y1="158" x2="549.5" y2="158" class="lh"/>
+<text x="0" y="162">lifted</text>
+<line x1="91.8" y1="180" x2="549.5" y2="180" class="lh"/>
+<text x="0" y="184">flown</text>
+<line x1="549.5" y1="175" x2="549.5" y2="185" class="lb"/>
+<text x="554.5" y="183.5" class="ts tg ti">end</text>
+<line x1="549.5" y1="65" x2="549.5" y2="75" class="lb"/>
+<text x="554.5" y="73.5" class="ts tg ti">end</text>
+<line x1="549.5" y1="43" x2="549.5" y2="53" class="lb"/>
+<text x="554.5" y="51.5" class="ts tg ti">end</text>
+<line x1="549.5" y1="21" x2="549.5" y2="31" class="lb"/>
+<text x="554.5" y="29.5" class="ts tg ti">end</text>
+<circle cx="91.8" cy="92" r="3" class="d"/>
+<text x="98.8" y="86" class="ts tg ti">start</text>
+<path d="M91.8 92 L424.1 92 L424.1 136 L502.9 136 L502.9 158 L518.9 158 L518.9 180 L549.5 180" class="lb"/>
+<g>
+<title>Take control, from open to airport control. It needs: another carrier flies the leg. Source: Travelport, Electronic ticket, the coupon statuses: ARPT.</title>
+<line x1="137.8" y1="92" x2="137.8" y2="109" class="l"/>
+<path d="M137.8 114 l-2.6 -6 h5.2z" class="d"/>
+<circle cx="137.8" cy="92" r="2" class="d"/>
+<text x="143.8" y="107"><tspan class="ti">take control</tspan></text>
+</g>
+<g>
+<title>Give back, from airport control to open. It needs: the carrier that flies the leg gives the coupon back. Source: the model.</title>
+<line x1="218.8" y1="114" x2="218.8" y2="97" class="l"/>
+<path d="M218.8 92 l-2.6 6 h5.2z" class="d"/>
+<circle cx="218.8" cy="114" r="2" class="d"/>
+<text x="224.8" y="107"><tspan class="ti">give back</tspan></text>
+</g>
+<g>
+<title>Exchange, from open to exchanged. It needs: the passenger holds another leg in its place. Source: Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be exchanged. Exchange, from airport control to exchanged. It needs: the passenger holds another leg in its place. Source: Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be exchanged.</title>
+<line x1="287.3" y1="114" x2="287.3" y2="75" class="l"/>
+<path d="M287.3 70 l-2.6 6 h5.2z" class="d"/>
+<circle cx="287.3" cy="92" r="2" class="d"/>
+<circle cx="287.3" cy="114" r="2" class="d"/>
+<text x="293.3" y="85"><tspan class="ti">exchange</tspan></text>
+</g>
+<g>
+<title>Refund, from open to refunded. It needs: the right to the money by the last delay, or by the fare. Source: Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be refunded. Refund, from airport control to refunded. It needs: the right to the money by the last delay, or by the fare. Source: Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be refunded.</title>
+<line x1="354.4" y1="114" x2="354.4" y2="53" class="l"/>
+<path d="M354.4 48 l-2.6 6 h5.2z" class="d"/>
+<circle cx="354.4" cy="92" r="2" class="d"/>
+<circle cx="354.4" cy="114" r="2" class="d"/>
+<text x="360.4" y="85"><tspan class="ti">refund</tspan></text>
+</g>
+<g>
+<title>Suspend, from open to suspended. It needs: the flight left, and the passenger did not come. Source: Travelport, Electronic ticket, the coupon statuses: SUSP.</title>
+<line x1="408.1" y1="92" x2="408.1" y2="31" class="l"/>
+<path d="M408.1 26 l-2.6 6 h5.2z" class="d"/>
+<circle cx="408.1" cy="92" r="2" class="d"/>
+<text x="414.1" y="85"><tspan class="ti">suspend</tspan></text>
+</g>
+<g>
+<title>Check in, from open to checked in. It needs: the passenger holds the leg; the flight is not cancelled. Source: Travelport, Electronic ticket, the coupon statuses: CKIN. Check in, from airport control to checked in. It needs: the passenger holds the leg; the flight is not cancelled. Source: Travelport, Electronic ticket, the coupon statuses: CKIN.</title>
+<line x1="424.1" y1="92" x2="424.1" y2="92" class="l"/>
+<circle cx="424.1" cy="114" r="2.8" class="d"/>
+<text x="430.1" y="107"><tspan class="ti">check in</tspan></text>
+</g>
+<g>
+<title>Offload, from checked in to open. It needs: the door is open. Source: the model. Offload, from lifted to open. It needs: the door is open. Source: the model.</title>
+<line x1="486.9" y1="158" x2="486.9" y2="97" class="l"/>
+<path d="M486.9 92 l-2.6 6 h5.2z" class="d"/>
+<circle cx="486.9" cy="136" r="2" class="d"/>
+<circle cx="486.9" cy="158" r="2" class="d"/>
+<text x="492.9" y="129"><tspan class="ti">offload</tspan></text>
+</g>
+<g>
+<title>Board, from checked in to lifted. It needs: the passenger is at the gate. Source: Travelport, Electronic ticket, the coupon statuses: LFTD.</title>
+<text x="508.9" y="151"><tspan class="ti">board</tspan></text>
+</g>
+<g>
+<title>Fly, from lifted to flown. It needs: the flight has left. Source: Travelport, Electronic ticket, the coupon statuses: FLWN.</title>
+<text x="524.9" y="173"><tspan class="ti">fly</tspan></text>
+</g>
+</svg>

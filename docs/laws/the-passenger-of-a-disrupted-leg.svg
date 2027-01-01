@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 369 112" role="img" aria-label="The machine the passenger of a disrupted leg. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves." width="369" height="112">
+<style>
+text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;fill:#111111;font-size:12px}
+.ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
+.tg{fill:#55554f}.tg2{fill:#8b8b82}.ta{fill:#a00000}.ti{font-style:italic}.fb{font-weight:700}.tx{font-size:9.4px}
+.sc{font-variant-caps:all-small-caps;letter-spacing:.06em;font-size:1.06em}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.halo{paint-order:stroke;stroke:#fffff8;stroke-width:3.4px;stroke-linejoin:round}
+.l{stroke:#111111;stroke-width:.8;fill:none}
+.lb{stroke:#111111;stroke-width:1.3;fill:none}
+.lg{stroke:#8b8b82;stroke-width:.8;fill:none}
+.lh{stroke:#d2d2c6;stroke-width:.6;fill:none}
+.la{stroke:#a00000;stroke-width:1;fill:none}
+.lA{stroke:#a00000;stroke-width:2.6;fill:none}
+.dash{stroke-dasharray:3 2.4}
+.hit{stroke:transparent;stroke-width:9;fill:none}
+.d{fill:#111111}.d1{fill:#55554f}.dg{fill:#8b8b82}.dh{fill:#d2d2c6}.da{fill:#a00000}.dp{fill:#fffff8}
+.bo{fill:none;stroke:#8b8b82;stroke-width:.6}
+.band{fill:#d2d2c6}.band2{fill:#8b8b82}
+</style>
+<rect width="369" height="112" fill="#fffff8"/>
+<line x1="76.2" y1="26" x2="329.4" y2="26" class="lh"/>
+<text x="0" y="30">on the flight</text>
+<line x1="76.2" y1="48" x2="329.4" y2="48" class="lh"/>
+<text x="0" y="52">left</text>
+<line x1="76.2" y1="70" x2="329.4" y2="70" class="lh"/>
+<text x="0" y="74">moved</text>
+<line x1="76.2" y1="92" x2="329.4" y2="92" class="lh"/>
+<text x="0" y="96">refunded</text>
+<line x1="329.4" y1="87" x2="329.4" y2="97" class="lb"/>
+<text x="334.4" y="95.5" class="ts tg ti">end</text>
+<circle cx="76.2" cy="26" r="3" class="d"/>
+<text x="83.2" y="20" class="ts tg ti">start</text>
+<path d="M76.2 26 L284.7 26 L284.7 70 L329.4 70" class="lb"/>
+<g>
+<title>Find no flight, from on the flight to left. It needs: the flight is cancelled; a pass tried each way of the policy. Source: the model.</title>
+<line x1="122.2" y1="26" x2="122.2" y2="43" class="l"/>
+<path d="M122.2 48 l-2.6 -6 h5.2z" class="d"/>
+<circle cx="122.2" cy="26" r="2" class="d"/>
+<text x="128.2" y="41"><tspan class="ti">find no flight</tspan></text>
+</g>
+<g>
+<title>Refund, from on the flight to refunded. It needs: the delay as it is now gives the right to the money; the coupon is open. Source: Regulation 261, Article 6(1)(iii); 14 CFR 260.2. Refund, from moved to refunded. It needs: the passenger declines the new flights; no coupon of them is flown or at another carrier&#x27;s airport. Source: Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund.</title>
+<line x1="205.9" y1="26" x2="205.9" y2="87" class="l"/>
+<path d="M205.9 92 l-2.6 -6 h5.2z" class="d"/>
+<circle cx="205.9" cy="26" r="2" class="d"/>
+<circle cx="205.9" cy="70" r="2" class="d"/>
+<text x="211.9" y="85"><tspan class="ti">refund</tspan></text>
+</g>
+<g>
+<title>Put back, from left to on the flight. It needs: the flight is reinstated. Source: the model.</title>
+<line x1="221.9" y1="48" x2="221.9" y2="31" class="l"/>
+<path d="M221.9 26 l-2.6 6 h5.2z" class="d"/>
+<circle cx="221.9" cy="48" r="2" class="d"/>
+<text x="227.9" y="41"><tspan class="ti">put back</tspan></text>
+</g>
+<g>
+<title>Move, from on the flight to moved. It needs: the flight is cancelled, or its delay gives the right; a way with room under the carrier&#x27;s policy. Source: Regulation (EC) 261/2004, Article 8(1)(b). Move, from left to moved. It needs: a later pass finds a way. Source: Regulation 261, Article 8(1)(b).</title>
+<line x1="284.7" y1="26" x2="284.7" y2="26" class="l"/>
+<circle cx="284.7" cy="48" r="2.8" class="d"/>
+<text x="290.7" y="41"><tspan class="ti">move</tspan></text>
+</g>
+</svg>

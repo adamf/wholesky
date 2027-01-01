@@ -1,0 +1,41 @@
+{
+  "about": "The hints of the drawings of the state machines. machines.json has the tables, and a test of internal/laws writes it from the code. A hint adds only what a table does not have: `rows` is the order of the states from top to bottom, and `line` is the events of the usual day of a thing, in their order from the state of a new thing. scripts/atlas.py draws the moves of the line as 1 heavy line. A machine with no hint has its states in the order of its table. The check fails on a hint that names a state or a move that the table does not have.",
+  "machines": {
+    "the-day-of-a-flight": {
+      "rows": ["cancelled", "uncovered", "scheduled", "out", "off", "on", "in", "diverted"],
+      "line": ["leave the gate", "take off", "land", "arrive at the gate"]
+    },
+    "an-aircraft": {
+      "rows": ["on the ground, not fit", "on the ground, fit", "on a leg"],
+      "line": ["take a leg", "end the leg"]
+    },
+    "a-crew-member": {
+      "rows": ["sick", "on reserve", "at rest", "on duty", "on a leg as crew", "on a leg as a passenger"],
+      "line": ["report", "fly a leg", "end the leg", "be released"]
+    },
+    "a-slot-of-a-programme": {
+      "rows": ["open", "held", "used", "ended"],
+      "line": ["be assigned", "be used"]
+    },
+    "the-coupon-of-a-leg": {
+      "rows": ["suspended", "refunded", "exchanged", "open", "airport control", "checked in", "lifted", "flown"],
+      "line": ["check in", "board", "fly"]
+    },
+    "the-passenger-of-a-disrupted-leg": {
+      "rows": ["on the flight", "left", "moved", "refunded"],
+      "line": ["move"]
+    },
+    "what-a-party-knows-of-a-flights-time": {
+      "rows": ["holds the schedule", "holds a new time", "knows it is cancelled"],
+      "line": []
+    },
+    "the-money-of-a-coupon": {
+      "rows": ["priced", "held", "earned", "unflown", "kept", "refunded", "exchanged"],
+      "line": ["sell", "earn"]
+    },
+    "the-pool-of-a-joint-venture": {
+      "rows": ["open", "divided", "settled"],
+      "line": ["divide", "settle"]
+    }
+  }
+}

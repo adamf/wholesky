@@ -33,7 +33,7 @@
           ]
         },
         {
-          "p": "4 marks are less than they look. The world sends no SSM: its schedule is a file, and a change on the day is an ASM. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release is a document of the dispatch desk and crosses no socket: the flight plan carries its alternate and its endurance, and the loadsheet has its fuel. [{Plate built}](#built) has what the world has of each system of an airline.",
+          "p": "4 marks are less than they look. The world sends no SSM: its schedule is a file, and a change on the day is an ASM. The fares are a synthetic tariff, and a filing reaches each machine as an event. The traveller is a draw of the market model and has no terminal. The dispatch release is a document of the dispatch desk and crosses no socket: the flight plan carries its alternate and its endurance, and the loadsheet has its fuel. [{Plate built}](#built) has what the world has of each system of an airline. {Plate flight-machine}, {plate crew-machine} and {plate coupon-machine} have the state machines of a flight, an aircraft, a crew member and a coupon, each with a day of a test on its rows.",
           "n": [
             "[missing-systems.md](docs/missing-systems.md#large-systems-on-the-wire) lists what each system of the sheet lacks."
           ]
@@ -733,6 +733,133 @@
           ]
         }
       ]
+    },
+    {
+      "id": "flight-machine",
+      "no": 14,
+      "title": "A flight and its machine",
+      "body": [
+        {
+          "p": "Each class of thing of the world has a state machine: the states that a thing of the class can be in, and each move from 1 state to another. The code that changes a thing asks the machine first, and a change that the table does not have is refused. The 2 figures have the machine of the day of a flight at the left. At the right, on the same rows, they have 1 day of a test.",
+          "n": [
+            "The tables are in `internal/laws`, 1 file for each class: [flight.go](internal/laws/flight.go) has the flight, and [aircraft.go](internal/laws/aircraft.go) the aircraft. [laws.md](docs/laws.md#how-the-page-and-the-code-agree) has each table with the source of each move.",
+            "A test of that package writes the tables to [machines.json](docs/atlas/machines.json), and the generator draws each machine from that file. The order of the rows and the moves of the usual day are in [machine-hints.json](docs/atlas/machine-hints.json)."
+          ]
+        },
+        {
+          "p": "A row is a state. A mark is a move: its dot is on the row of the state before, and its point is on the row of the state after. The heavy line at the left is the usual day of a flight: it leaves the gate, takes off, lands and arrives. A ring under a row has the moves that leave the flight in its state. At the right, time runs across, and the heavy line is 1 flight. The line is level while the flight stays in a state, and it steps to another row at the minute of a move.",
+          "n": [
+            "The marks are those of {plate whole-system}, where a dot is on the stave of the sender and a point on the stave of the receiver. Point at a mark to read what the move needs and where the rule is from."
+          ]
+        },
+        {
+          "fig": "machine_late",
+          "cap": "The machine of the day of a flight and the machine of an aircraft, with the day of flight UA3 and of aircraft N1 on their rows. Each minute is a figure that the test works by hand.",
+          "n": [
+            "The day is that of the test `TestALegIsNotPutBackBehindItsAircraft`, in [chain_test.go](internal/dayplan/chain_test.go). N1 flies UA1 from Chicago to Boston, UA2 back, UA3 to Boston and UA4 back. The aircraft needs 30 minutes on the ground between 2 legs.",
+            "The model has 1 time for out and off, and 1 for on and in. The path is on the row off between the 2 times. [laws.md, The flight](docs/laws.md#the-flight)"
+          ]
+        },
+        {
+          "p": "At 08:00 a seat cancels UA2, the second leg of aircraft N1. N1 then stays at Boston, and UA3, which is to leave Chicago at 12:30, has no aircraft: it is uncovered. The world has heard no cancellation of UA3, and the flight can be saved. At 12:00 the seat puts UA2 back. UA2 leaves Boston at 12:45 and brings N1 to Chicago at 14:45. UA3 has its aircraft again, and leaves at 15:15, 165 minutes late.",
+          "n": [
+            "The state uncovered is the model's. The plan has found that the aircraft or the crew of a flight cannot be there, and nobody has heard a cancellation. [laws.md, The flight](docs/laws.md#the-flight)",
+            "UA4 then leaves Boston at 17:45, 150 minutes late. Its crew reported at 06:00, and the duty is 14 hours: the crew flies the leg with the extension of its limit."
+          ]
+        },
+        {
+          "fig": "machine_refused",
+          "cap": "The same day with no command at 12:00. At 15:30 a seat asks to put UA2 back. A red mark is a command that the machine refused, on the row where the thing stayed. The red words are the refusal as the seat reads it.",
+          "n": [
+            "The test compares the whole sentence of the flight's refusal. The refusal of the aircraft is that of `TestTheAircraft` in [classes_test.go](internal/laws/classes_test.go), for the same facts.",
+            "In this test the world has not heard the cancellation of UA2. The flight is uncovered from 08:00, and the table has no move with the name reinstate from that state. A test of `internal/laws` holds the words of each refusal of these plates against the code."
+          ]
+        },
+        {
+          "p": "A refusal says 4 things: what the thing is, what was asked, why it cannot be, and what can be asked. At 15:30 N1 has been in the air for 15 minutes on UA4, and the rows of the aircraft show it. The machine of the flight asks the machine of the aircraft, and the answer of the aircraft is the reason in the refusal of the flight. A command that the machine refuses changes nothing: the test holds that each leg is after the refusal as it was before.",
+          "n": [
+            "Until 31 December 2026 the plan put UA2 back with N1 and its crew, which were in the air. [laws.md, The laws](docs/laws.md#the-laws) has each law with the words of the owner that it came from."
+          ]
+        }
+      ]
+    },
+    {
+      "id": "crew-machine",
+      "no": 15,
+      "title": "An aircraft and its crew",
+      "body": [
+        {
+          "p": "A move of a flight is not made until the moves of its aircraft and of its crew are made. The figure has 3 machines and 1 morning: flight UA2, the 2 aircraft N1 and N2, and 2 crews. The grey lines are the second aircraft and the second crew.",
+          "n": [
+            "[laws.md, The flight](docs/laws.md#the-flight) has a table of what each move of a flight does to the aircraft, the crew member, the slot, the coupon and the cabin.",
+            "The morning is that of the test `TestAfterASwapALegWaitsForItsCrew`, in [chain_test.go](internal/dayplan/chain_test.go). The table of the crew member is in [crew.go](internal/laws/crew.go)."
+          ]
+        },
+        {
+          "fig": "machine_swap",
+          "cap": "The machines of a flight, of an aircraft and of a crew member, with 1 morning on their rows. N2 flies its first leg with the crew of UA5, and its second leg with the crew of UA1. The test gives no minute at which a crew reports, and the figure has none.",
+          "n": [
+            "The ring on the row scheduled is a move that leaves the flight in its state: at 09:40 UA2 takes another aircraft.",
+            "A crew needs 40 minutes from 1 aircraft to another. [laws.md, The crew member](docs/laws.md#the-crew-member)"
+          ]
+        },
+        {
+          "p": "UA1 and UA2 are 1 duty of 1 crew, on aircraft N1. UA1 leaves Chicago 100 minutes late, at 08:40, and is at Boston at 10:40. UA2 is to leave Boston at 10:00. At 09:40 a seat swaps N1 and N2: UA2 takes N2, which has been at Boston since 09:30. The aircraft is there, and the crew is in the air. The crew ends its leg at 10:40, needs 40 minutes from N1 to N2, and flies UA2 at 11:20, 80 minutes late.",
+          "n": [
+            "Until 31 December 2026 the plan had UA2 leave at 10:00, with a crew that was in the air for 40 minutes more.",
+            "With no swap UA2 waits for N1 and leaves at 11:10, 70 minutes late. The swap costs this flight 10 minutes."
+          ]
+        },
+        {
+          "p": "The rows give the rule that the plan broke. A crew member is in 1 place and does 1 thing at a time. From the row of a leg as crew the table has 1 move, which ends the leg: a member who is flying is not asked to fly another leg. A flight leaves when the last thing that it needs is there, and here that is the crew.",
+          "n": [
+            "These are the laws L4, L5 and L7. [laws.md, The laws](docs/laws.md#the-laws)",
+            "The limits of a duty are those of 14 CFR part 117 where the model has them. [laws.md, The crew member](docs/laws.md#the-crew-member)"
+          ]
+        }
+      ]
+    },
+    {
+      "id": "coupon-machine",
+      "no": 16,
+      "title": "A coupon and its money",
+      "body": [
+        {
+          "p": "A coupon is the right of 1 passenger to 1 leg. Its status is what the carriers pass to each other, and its money is a debt of the carrier that issued the ticket until the coupon is flown. The 2 figures have the machine of the coupon and the machine of its money. They have no clock: the steps are in the order of the events.",
+          "n": [
+            "The tables are in [coupon.go](internal/laws/coupon.go) and [share.go](internal/laws/share.go). [laws.md, The coupon](docs/laws.md#the-coupon) has the statuses with the page that was read. [laws-money.md](docs/laws-money.md#the-money-of-a-coupon) has the money, and [a table there](docs/laws-money.md#what-each-move-does-to-things-of-other-classes) says which move of the coupon goes with each move of the money.",
+            "The amounts are the hand-worked figures of [share_test.go](internal/laws/share_test.go), in dollars. The path of a coupon that is flown is that of `TestTheLifeOfACoupon` in [coupon_test.go](internal/laws/coupon_test.go)."
+          ]
+        },
+        {
+          "fig": "machine_flown",
+          "cap": "1 coupon that United sells and Lufthansa flies, and its money. The red mark is a refund that Lufthansa asks for. The machine refuses it: the carrier that issued the ticket makes the refund.",
+          "n": [
+            "The passenger pays 521.50: the fare of 400.00, the fee of 25.00 of United, 61.50 of taxes, and 35.00 to the agency.",
+            "The charge of 9 % is what United keeps of the fare when another carrier flies the coupon: 36.00. The 2 carriers of a joint venture have no charge, and the fare is in their pool."
+          ]
+        },
+        {
+          "p": "When United sells the coupon, no carrier has revenue. United holds 425.00 as a debt to the passenger, and 61.50 of taxes. Lufthansa takes control of the coupon at the airport, checks the passenger in and boards the passenger. When LH400 leaves, the coupon is flown and the money is earned: Lufthansa has 364.00 and bills United, and United keeps 36.00 and its fee of 25.00.",
+          "n": [
+            "A coupon that is not flown is revenue of no carrier that was to fly it. [research/shared-money.md](docs/research/shared-money.md) has the rules with their sources."
+          ]
+        },
+        {
+          "fig": "machine_moved",
+          "cap": "2 passengers of LH400, which Lufthansa cancels 2 times. The grey lines are the coupon and the money of passenger 11, who has no flight. The red mark is a second refund of the same coupon.",
+          "n": [
+            "The test has 15 passengers of LH400: 10 are moved and 5 have the money back. Lufthansa has 2,794.00 of them and United 1,456.00, and the taxes are 615.00.",
+            "A refund or an exchange for the carrier's own cause takes no fee of the fare's rule."
+          ]
+        },
+        {
+          "p": "The first cancellation moves passenger 5 to UA961. The first coupon is exchanged with no fee, and a new coupon has its value. The money is earned by the carrier that flies: United flies the new coupon and has 364.00, Lufthansa keeps 61.00, and LH400, which did not fly, earns nothing. Passenger 11 has no flight after each cancellation. Lufthansa gives the 486.50 back 1 time. The money is then refunded, and the table has no move from that state.",
+          "n": [
+            "Until 31 December 2026 each ledger had its own rule, and a carrier that flew a passenger whom another carrier had moved had no line for the money. [laws-money.md, The share](docs/laws-money.md#the-share)"
+          ]
+        }
+      ]
     }
   ],
   "keeping": {
@@ -746,6 +873,7 @@
           "Run `python3 scripts/atlas.py --lint`. It prints each label of {plate whole-system} that another mark covers. Move a label with `dx`, `dy`, `side` or `at` in `sheet`.",
           "An entry that is not on the main branch has `\"pending\": true`, and the page draws it dashed. Remove the key when the work is merged, and give the entry its `src`.",
           "To add a plate, add its function to `FIGS` in `scripts/atlas.py` and its words to `plates.json`, with its number in `no`. To name another plate in the words, write the word plate and the id of that plate in braces, and the page has its number. The check fails on a number that is not the place of its plate.",
+          "The plates of the state machines draw `machines.json`. A test writes that file from the tables of `internal/laws`: run `LAWS_DOCS=write go test ./internal/laws -run TheDocs`, and then `python3 scripts/atlas.py`, which also writes the diagram of each machine to `docs/laws/`. Do not edit `machines.json` or a diagram by hand. `machine-hints.json` has the order of the rows and the moves of the usual day. An example is in `machine-examples.json` with the test that has its figures. The check fails on a step that is no move of the table, and on a minute that its test does not name.",
           "Run `python3 scripts/atlas.py`, then `python3 scripts/atlas.py --check` and `python3 scripts/prose.py .`.",
           "Open the page at a width of 1440 px and of 390 px, in the light theme and in the dark theme, and read each plate.",
           "Give each number its source: a link to the section of a document, or the file and where it is from. The check fails on a link that names no heading.",

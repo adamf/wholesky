@@ -1,0 +1,60 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 507 90" role="img" aria-label="The machine an aircraft. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day." width="507" height="90">
+<style>
+text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;fill:#111111;font-size:12px}
+.ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
+.tg{fill:#55554f}.tg2{fill:#8b8b82}.ta{fill:#a00000}.ti{font-style:italic}.fb{font-weight:700}.tx{font-size:9.4px}
+.sc{font-variant-caps:all-small-caps;letter-spacing:.06em;font-size:1.06em}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.halo{paint-order:stroke;stroke:#fffff8;stroke-width:3.4px;stroke-linejoin:round}
+.l{stroke:#111111;stroke-width:.8;fill:none}
+.lb{stroke:#111111;stroke-width:1.3;fill:none}
+.lg{stroke:#8b8b82;stroke-width:.8;fill:none}
+.lh{stroke:#d2d2c6;stroke-width:.6;fill:none}
+.la{stroke:#a00000;stroke-width:1;fill:none}
+.lA{stroke:#a00000;stroke-width:2.6;fill:none}
+.dash{stroke-dasharray:3 2.4}
+.hit{stroke:transparent;stroke-width:9;fill:none}
+.d{fill:#111111}.d1{fill:#55554f}.dg{fill:#8b8b82}.dh{fill:#d2d2c6}.da{fill:#a00000}.dp{fill:#fffff8}
+.bo{fill:none;stroke:#8b8b82;stroke-width:.6}
+.band{fill:#d2d2c6}.band2{fill:#8b8b82}
+</style>
+<rect width="507" height="90" fill="#fffff8"/>
+<line x1="120.5" y1="26" x2="467.1" y2="26" class="lh"/>
+<text x="0" y="30">on the ground, not fit</text>
+<line x1="120.5" y1="48" x2="467.1" y2="48" class="lh"/>
+<text x="0" y="52">on the ground, fit</text>
+<line x1="120.5" y1="70" x2="467.1" y2="70" class="lh"/>
+<text x="0" y="74">on a leg</text>
+<circle cx="120.5" cy="48" r="3" class="d"/>
+<text x="127.5" y="42" class="ts tg ti">start</text>
+<path d="M120.5 48 L267.7 48 L267.7 70 L353.5 70 L353.5 48 L467.1 48" class="lb"/>
+<g>
+<title>Become unfit, from on the ground, fit to on the ground, not fit. It needs nothing. Source: the model: a check that is due, or a defect that the minimum equipment list does not let fly. The list of a type: not read.</title>
+<line x1="166.5" y1="48" x2="166.5" y2="31" class="l"/>
+<path d="M166.5 26 l-2.6 6 h5.2z" class="d"/>
+<circle cx="166.5" cy="48" r="2" class="d"/>
+<text x="172.5" y="41"><tspan class="ti">become unfit</tspan></text>
+</g>
+<g>
+<title>Become fit, from on the ground, not fit to on the ground, fit. It needs: the check or the work is done. Source: the model: the hours of a check and of the work on a defect are the world&#x27;s.</title>
+<line x1="251.7" y1="26" x2="251.7" y2="43" class="l"/>
+<path d="M251.7 48 l-2.6 -6 h5.2z" class="d"/>
+<circle cx="251.7" cy="26" r="2" class="d"/>
+<text x="257.7" y="41"><tspan class="ti">become fit</tspan></text>
+</g>
+<g>
+<title>Take a leg, from on the ground, fit to on a leg. It needs: the aircraft is at the origin of the leg (L1); it is on no other leg (L2); it has been on the ground for the turn of the leg (L2); the leg has a flight crew (L5). Source: nothing moves an aircraft but a leg: the owner&#x27;s rule of 31 December 2026. The turn is the model&#x27;s: the minimum of the type, and no more than the schedule gives.</title>
+<text x="273.7" y="63"><tspan class="ti">take a leg</tspan></text>
+</g>
+<g>
+<title>Fly to a place of repair, from on the ground, not fit to on a leg. It needs: the leg is a ferry with no passengers; the ferry lands at a station where the work can be done; the aircraft is at the origin of the ferry (L1); the ferry has a flight crew (L5). Source: 14 CFR 21.197(a)(1): a special flight permit for a flight to a base where repairs, alterations or maintenance are to be performed (law.cornell.edu/cfr/text/14/21.197).</title>
+<line x1="337.5" y1="26" x2="337.5" y2="65" class="l"/>
+<path d="M337.5 70 l-2.6 -6 h5.2z" class="d"/>
+<circle cx="337.5" cy="26" r="2" class="d"/>
+<text x="343.5" y="41"><tspan class="ti">fly to a place of repair</tspan></text>
+</g>
+<g>
+<title>End the leg, from on a leg to on the ground, fit. It needs: the leg is no shorter than its distance at the speed of its type (L3). Source: the OOOI time in (en.wikipedia.org/wiki/OOOI).</title>
+<text x="359.5" y="63"><tspan class="ti">end the leg</tspan></text>
+</g>
+</svg>

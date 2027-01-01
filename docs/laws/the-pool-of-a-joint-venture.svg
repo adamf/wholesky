@@ -1,0 +1,41 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 90" role="img" aria-label="The machine the pool of a joint venture. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves." width="200" height="90">
+<style>
+text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;fill:#111111;font-size:12px}
+.ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
+.tg{fill:#55554f}.tg2{fill:#8b8b82}.ta{fill:#a00000}.ti{font-style:italic}.fb{font-weight:700}.tx{font-size:9.4px}
+.sc{font-variant-caps:all-small-caps;letter-spacing:.06em;font-size:1.06em}
+.num{font-variant-numeric:tabular-nums lining-nums}
+.halo{paint-order:stroke;stroke:#fffff8;stroke-width:3.4px;stroke-linejoin:round}
+.l{stroke:#111111;stroke-width:.8;fill:none}
+.lb{stroke:#111111;stroke-width:1.3;fill:none}
+.lg{stroke:#8b8b82;stroke-width:.8;fill:none}
+.lh{stroke:#d2d2c6;stroke-width:.6;fill:none}
+.la{stroke:#a00000;stroke-width:1;fill:none}
+.lA{stroke:#a00000;stroke-width:2.6;fill:none}
+.dash{stroke-dasharray:3 2.4}
+.hit{stroke:transparent;stroke-width:9;fill:none}
+.d{fill:#111111}.d1{fill:#55554f}.dg{fill:#8b8b82}.dh{fill:#d2d2c6}.da{fill:#a00000}.dp{fill:#fffff8}
+.bo{fill:none;stroke:#8b8b82;stroke-width:.6}
+.band{fill:#d2d2c6}.band2{fill:#8b8b82}
+</style>
+<rect width="200" height="90" fill="#fffff8"/>
+<line x1="53.2" y1="26" x2="160.5" y2="26" class="lh"/>
+<text x="0" y="30">open</text>
+<line x1="53.2" y1="48" x2="160.5" y2="48" class="lh"/>
+<text x="0" y="52">divided</text>
+<line x1="53.2" y1="70" x2="160.5" y2="70" class="lh"/>
+<text x="0" y="74">settled</text>
+<line x1="160.5" y1="65" x2="160.5" y2="75" class="lb"/>
+<text x="165.5" y="73.5" class="ts tg ti">end</text>
+<circle cx="53.2" cy="26" r="3" class="d"/>
+<text x="60.2" y="20" class="ts tg ti">start</text>
+<path d="M53.2 26 L99.2 26 L99.2 48 L115.2 48 L115.2 70 L160.5 70" class="lb"/>
+<g>
+<title>Divide, from open to divided. It needs: the period ended; 2 or more partners flew seats on the venture&#x27;s routes; the parts are those of the venture&#x27;s agreement. Source: the pooling: Navan&#x27;s glossary and DWU Consulting. The division by the capacity that was flown: the model. No page gives the formula of a venture.</title>
+<text x="105.2" y="41"><tspan class="ti">divide</tspan></text>
+</g>
+<g>
+<title>Settle, from divided to settled. It needs: the payments between the partners add up to 0. Source: Navan&#x27;s glossary: the difference is equalized according to a pre-negotiated formula.</title>
+<text x="121.2" y="63"><tspan class="ti">settle</tspan></text>
+</g>
+</svg>

@@ -1,8 +1,9 @@
 #!/usr/bin/env python3
-"""Write the atlas: docs/atlas.html and docs/atlas/whole-system.svg.
+"""Write the atlas: docs/atlas.html, docs/atlas/whole-system.svg, and the
+diagram of each state machine, docs/laws/ID.svg.
 
-Usage: scripts/atlas.py           write the page and the sheet
-       scripts/atlas.py --check   fail when the page is not what the data gives
+Usage: scripts/atlas.py           write the page, the sheet and the diagrams of the machines
+       scripts/atlas.py --check   fail when the page or a diagram is not what the data gives
        scripts/atlas.py --lint    print the labels of plate 1 that collide
        scripts/atlas.py --only ID FILE   write a page with 1 plate to FILE
 
@@ -2416,6 +2417,615 @@ def fig_fuel_rule(D):
 FIGS["fuel_rule"] = fig_fuel_rule
 
 
+# ---------------------------------------------------------------- the machines
+
+# A machine is drawn as staves. A row is a state. A move is a vertical mark
+# from the row of the state before to the row of the state after, with a dot
+# where it leaves and a point where it lands. The moves of the usual day are
+# 1 heavy line that steps from row to row. The tables are machines.json,
+# which a test of internal/laws writes from the code. The hints of the
+# drawing are machine-hints.json, and the examples machine-examples.json.
+
+# A table can say by which command a party asks a move, in the field `by`
+# of the move. A move with no command is one that the world makes. When the
+# tables have the field, the name of a move that a party asks is in full ink
+# with the command first, in the type of code, and a move that the world
+# makes is grey. A table with no such field is drawn in full ink.
+
+LAWS = os.path.join(ROOT, "docs", "laws")
+MROW, MSELF = 22, 14  # px between 2 rows, and between 2 lines of a list of moves
+MONO = "font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em"
+BY_WORDS = " A name in the type of code is the command with which a party asks the move. A grey name is a move that the world makes."
+FIG_SAYS = {}  # words that a figure adds to its caption, by the name of the figure
+
+
+def says_by(M):
+    """The table of a machine says by which command a party asks a move."""
+    return any("by" in m for m in M["moves"])
+
+
+def move_name(M, ms):
+    """The name of the moves of 1 mark: its SVG, its width at 12 px, and
+    whether the world makes each of them."""
+    on = ms[0]["on"]
+    if not says_by(M):
+        return '<tspan class="ti">%s</tspan>' % esc(on), tw(on, 12), False
+    cmds = []
+    for m in ms:
+        if m.get("by") and m["by"] not in cmds:
+            cmds.append(m["by"])
+    if not cmds:
+        return '<tspan class="ti tg">%s</tspan>' % esc(on), tw(on, 12), True
+    code = ", ".join(cmds)
+    svg, w = '<tspan style="%s">%s</tspan>' % (MONO, esc(code)), len(code) * 6.4
+    if cmds != [on]:
+        svg += ' <tspan class="ti">%s</tspan>' % esc(on)
+        w += 4 + tw(on, 12)
+    return svg, w, False
+
+
+def machine_of(D, mid):
+    for M in D["machines"]["machines"]:
+        if M["id"] == mid:
+            return M
+    raise KeyError("machines.json has no machine %s" % mid)
+
+
+def machine_plan(M, hint=None):
+    """The drawing of a machine before it has a place: the order of its rows,
+    the moves of its usual day, and its columns from left to right. A
+    column is 1 event to 1 state, from each state that has that move on 1
+    side of it, or the list of the moves that stay in 1 state."""
+    hint = hint or {}
+    states, moves = M["states"], M["moves"]
+    rows = [s for s in hint.get("rows", []) if s in states]
+    rows += [s for s in states if s not in rows]
+    ri = {s: i for i, s in enumerate(rows)}
+    by = {(m["from"], m["on"]): m for m in moves}
+    line, at = [], M["start"]
+    if "line" in hint:
+        for e in hint["line"]:
+            m = by.get((at, e))
+            if m is None or m["from"] == m["to"] or m in line:
+                break
+            line.append(m)
+            at = m["to"]
+    else:  # with no hint: the first move of the table to a state that is new
+        seen = {at}
+        while True:
+            m = next((m for m in moves if m["from"] == at and m["to"] not in seen), None)
+            if m is None:
+                break
+            line.append(m)
+            seen.add(m["to"])
+            at = m["to"]
+    visits = [M["start"]] + [m["to"] for m in line]
+    first = {}
+    for k, s in enumerate(visits):
+        first.setdefault(s, k)
+    stays, groups = {}, []
+    for i, m in enumerate(moves):
+        if m["from"] == m["to"]:
+            stays.setdefault(m["from"], []).append(m)
+            continue
+        down = ri[m["from"]] < ri[m["to"]]
+        c = next((c for c in groups if c["on"] == m["on"] and c["to"] == m["to"] and c["down"] == down), None)
+        if c is None:
+            c = {"kind": "move", "on": m["on"], "to": m["to"], "down": down, "moves": [], "i": i, "main": None, "home": None}
+            groups.append(c)
+        c["moves"].append(m)
+        if m in line:
+            c["main"], c["from"] = line.index(m), m["from"]
+    # a column that is not of the line stands where the line is in a state of it
+    for c in groups:
+        if c["main"] is None:
+            fr = [first[m["from"]] for m in c["moves"] if m["from"] in first]
+            if fr or c["to"] in first:
+                c["home"], c["key"] = (min(fr) if fr else first[c["to"]]), (c["i"],)
+    grew = True
+    while grew:
+        grew = False
+        for c in groups:
+            if c["main"] is None and c["home"] is None:
+                f = next((h for h in groups if h["main"] is None and h["home"] is not None and h["to"] in [m["from"] for m in c["moves"]]), None)
+                if f is not None:
+                    c["home"], c["key"], grew = f["home"], f["key"] + (c["i"],), True
+    for c in groups:
+        if c["main"] is None and c["home"] is None:
+            c["home"], c["key"] = len(visits) - 1, (c["i"],)
+    cols, placed = [], set()
+
+    def stay(s):
+        if s in stays and s not in placed:
+            placed.add(s)
+            cols.append({"kind": "stay", "state": s, "moves": stays[s]})
+
+    for k, s in enumerate(visits):
+        stay(s)
+        for c in sorted((c for c in groups if c["main"] is None and c["home"] == k), key=lambda c: c["key"]):
+            cols.append(c)
+            stay(c["to"])
+        if k < len(line):
+            cols.append(next(c for c in groups if c["main"] == k))
+    for s in rows:
+        stay(s)
+    y, yy = [], 0
+    for s in rows:
+        y.append(yy)
+        yy += max(MROW, len(stays.get(s, [])) * MSELF + 12)
+    P = {"rows": rows, "ri": ri, "line": line, "visits": visits, "cols": cols, "y": y, "by": by,
+         "below": yy - y[-1] - MROW + 12}
+    # the place of each column, from the left end of the staves. A band is the
+    # room between 2 rows: band k is over row k. The name of a move stands in
+    # a band that its mark crosses, and no later mark crosses a name.
+    R = len(rows)
+    edge = [10.0] * (R + 1)
+    r0 = ri[M["start"]]
+    edge[r0] = edge[r0 + 1] = 42.0  # the dot of the start, and its word
+
+    def crossed(c):
+        if c["kind"] == "stay":
+            return [ri[c["state"]] + 1]
+        rr = [ri[m["from"]] for m in c["moves"]] + [ri[c["to"]]]
+        return list(range(min(rr) + 1, max(rr) + 1))
+
+    need = [0] * (R + 1)
+    for c in cols:
+        for k in crossed(c):
+            need[k] += 1
+    x = 0.0
+    for c in cols:
+        bands = crossed(c)
+        for k in bands:
+            need[k] -= 1
+        x = max([x + 16] + [edge[k] + 4 for k in bands])
+        c["x"] = x
+        if c["kind"] == "stay":
+            edge[bands[0]] = x + 10 + max(move_name(M, [m])[1] for m in c["moves"]) + 12
+            edge[bands[0] - 1] = max(edge[bands[0] - 1], x + 8)
+            continue
+        rf = ri[c.get("from", c["moves"][0]["from"])]
+        near = rf + 1 if c["down"] else rf
+        c["band"] = min(bands, key=lambda k: (need[k], abs(k - near)))
+        for k in bands:
+            edge[k] = max(edge[k], x + 7)
+        edge[c["band"]] = x + 6 + move_name(M, c["moves"])[1] + 12
+    P["w"] = max(edge)
+    return P
+
+
+def machine_labw(P):
+    """The width of the names of the states of a machine."""
+    return max(tw(s, 12) for s in P["rows"]) + 18
+
+
+def move_tip(m):
+    needs = "It needs: %s." % "; ".join(m["needs"]) if m["needs"] else "It needs nothing."
+    who = ""
+    if "by" in m:
+        who = " A party asks it with the command %s." % m["by"] if m["by"] else " The world makes this move."
+    return "%s, from %s to %s.%s %s Source: %s." % (m["on"][0].upper() + m["on"][1:], m["from"], m["to"], who, needs, m["source"].rstrip("."))
+
+
+def band_y(ys, k):
+    """The line of words of band k: the band over row k, and under the last row."""
+    top = ys[k - 1] if k > 0 else ys[0] - MROW
+    return top + 15
+
+
+def loop(g, x, y, cls="l"):
+    """The mark of a move that stays in its state: a small ring under the row."""
+    g.add('<circle cx="%s" cy="%s" r="3.6" class="%s"/>' % (num(x), num(y + 3.6), cls))
+
+
+def machine_draw(g, M, P, lab, x0, y0, xm, xr):
+    """Draw a machine: the names of its states from lab, its staves from x0 to
+    xr, and its moves from x0 to xm. y0 is the first row."""
+    rows, ri = P["rows"], P["ri"]
+    ys = [y0 + v for v in P["y"]]
+    for s in rows:
+        yy = ys[ri[s]]
+        g.line(x0, yy, xr, yy, "lh")
+        g.text(lab, yy + 4, s)
+    for s in M["ends"]:
+        yy = ys[ri[s]]
+        g.line(xr, yy - 5, xr, yy + 5, "lb")
+        g.text(xr + 5, yy + 3.5, "end", "ts tg ti")
+    r0 = ri[M["start"]]
+    g.dot(x0, ys[r0], 3, "d")
+    g.text(x0 + 7, ys[r0] - 6, "start", "ts tg ti")
+    pts = [(x0, ys[r0])]
+    for m in P["line"]:
+        c = next(c for c in P["cols"] if c["kind"] == "move" and m in c["moves"])
+        pts += [(x0 + c["x"], ys[ri[m["from"]]]), (x0 + c["x"], ys[ri[m["to"]]])]
+    pts.append((xm, ys[ri[P["visits"][-1]]]))
+    g.path("M" + " L".join("%s %s" % (num(px), num(py)) for px, py in pts), "lb")
+    for c in P["cols"]:
+        x = x0 + c["x"]
+        g.open(" ".join(move_tip(m) for m in c["moves"]))
+        if c["kind"] == "stay":
+            yy = ys[ri[c["state"]]]
+            loop(g, x, yy, "lg" if all(move_name(M, [m])[2] for m in c["moves"]) else "l")
+            for i, m in enumerate(c["moves"]):
+                g.text(x + 10, yy + 15 + i * MSELF, move_name(M, [m])[0], raw=True)
+            g.close()
+            continue
+        name, _, world = move_name(M, c["moves"])
+        ln, dt = ("lg", "dg") if world else ("l", "d")
+        yt = ys[ri[c["to"]]]
+        d = 1 if c["down"] else -1
+        froms = [ys[ri[m["from"]]] for m in c["moves"] if c["main"] is None or m["from"] != c["from"]]
+        if c["main"] is None:
+            g.line(x, (min if c["down"] else max)(froms), x, yt - d * 5, ln)
+            g.add('<path d="M%s %s l-2.6 %s h5.2z" class="%s"/>' % (num(x), num(yt), num(-d * 6), dt))
+        elif froms:  # the move of the line has the same move from another state
+            g.line(x, (min if c["down"] else max)(froms + [ys[ri[c["from"]]]]), x, ys[ri[c["from"]]], ln)
+        for fy in froms:
+            g.dot(x, fy, 2 if c["main"] is None else 2.8, dt)
+        g.text(x + 6, band_y(ys, c["band"]), name, raw=True)
+        g.close()
+    return ys
+
+
+def machine_alone(D, M):
+    """A machine as a figure of its own, for the pages of the laws."""
+    P = machine_plan(M, D["machine-hints"]["machines"].get(M["id"]))
+    lab = machine_labw(P)
+    W = int(lab + P["w"] + 40)
+    H = int(26 + P["y"][-1] + P["below"] + 8)
+    ends = " A bar ends the row of a state that no move leaves." if M["ends"] else ""
+    g = Fig(W, H, "The machine %s. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day.%s%s" % (M["name"], ends, BY_WORDS if says_by(M) else ""))
+    machine_draw(g, M, P, 0, lab, 26, lab + P["w"], lab + P["w"])
+    return g.svg(standalone=True)
+
+
+def clock4(t):
+    return "%02d%02d" % ((t // 60) % 24, t % 60)
+
+
+def path_marks(P, ys, th, X, xa, xb):
+    """The path of a thing on the rows of its machine: the lines of the path,
+    and a mark for each minute at which it moves or is refused."""
+    ri, by = P["ri"], P["by"]
+    off = 3.2 * th.get("lane", 0)  # a second thing on the same rows runs beside the first
+    ys = [v + off for v in ys]
+    xb = X(th["until"]) if "until" in th else xb
+    state = th.get("begins") or P["visits"][0]
+    xprev = X(th["from"]) if "from" in th else xa
+    segs, dots, marks = [], [], []
+    start = (xprev, ys[ri[state]], ri[state])
+    steps, i = th["steps"], 0
+    while i < len(steps):
+        j = i
+        while j < len(steps) and steps[j]["at"] == steps[i]["at"]:
+            j += 1
+        x = X(steps[i]["at"])
+        segs.append((xprev, ys[ri[state]], x, ys[ri[state]]))
+        was, made, mvs = state, [], []
+        for st in steps[i:j]:
+            if st.get("refused"):
+                marks.append({"kind": "no", "x": x, "a": ri[state], "b": ri[state], "steps": [st], "moves": []})
+                continue
+            mv = by[(state, st["on"])]
+            to = mv["to"]
+            if to == state:
+                marks.append({"kind": "stay", "x": x, "a": ri[state], "b": ri[state], "steps": [st], "moves": [mv]})
+                continue
+            if made:
+                dots.append((x, ys[ri[state]]))
+            segs.append((x, ys[ri[state]], x, ys[ri[to]]))
+            made.append(st)
+            mvs.append(mv)
+            state = to
+        if made:
+            marks.append({"kind": "move", "x": x, "a": min(ri[was], ri[state]), "b": max(ri[was], ri[state]), "steps": made, "moves": mvs})
+        xprev, i = x, j
+    segs.append((xprev, ys[ri[state]], xb, ys[ri[state]]))
+    return {"segs": segs, "dots": dots, "marks": marks, "start": start, "th": th, "off": off}
+
+
+def step_words(ex, M, m, said):
+    """The words of a mark of a path, and their width: the minute, the name
+    of each move, and a note. A move that the path has named before has its
+    minute and its note only."""
+    st = m["steps"][0]
+    parts, w = [], 0.0
+    if "t0" in ex:
+        parts.append('<tspan class="num">%s</tspan>' % hhmm(st["at"]))
+        w = tw(hhmm(st["at"]), 12)
+    ev = ", ".join(s["on"] for s in m["steps"])
+    note = next((s["note"] for s in m["steps"] if s.get("note")), "")
+    if ev not in said:
+        said.add(ev)
+        names = [move_name(M, [mv]) for mv in m["moves"]]
+        parts.append((" " if parts else "") + '<tspan class="ti">, </tspan>'.join(n[0] for n in names))
+        w += 4 + sum(n[1] + 6 for n in names)
+        if note:
+            parts.append('<tspan class="tg">: %s</tspan>' % caps(note, "tspan"))
+            w += tw(": " + note, 12)
+    elif note:
+        parts.append('%s<tspan class="tg">%s</tspan>' % (" " if parts else "", caps(note, "tspan")))
+        w += tw(" " + note, 12)
+    return "".join(parts), w
+
+
+def fig_machine_example(D, eid, narrow=False):
+    """A machine at the left and, on its rows, the day of a thing at the
+    right: time runs across, and the path steps from row to row. The
+    narrow figure is for a small screen: the day is under its machine, on
+    rows of its own with the names of the states again."""
+    ex = D["machine-examples"]["examples"][eid]
+    REFS.append(ex["src"])
+    hints = D["machine-hints"]["machines"]
+    W = 860 if narrow else 1500
+    systems = []
+    for th in ex["things"]:
+        s = next((s for s in systems if s["M"]["id"] == th["machine"]), None)
+        if s is None:
+            M = machine_of(D, th["machine"])
+            s = {"M": M, "P": machine_plan(M, hints.get(M["id"])), "things": []}
+            systems.append(s)
+        s["things"].append(th)
+    lab = max(machine_labw(s["P"]) for s in systems)
+    xm = lab + max(s["P"]["w"] for s in systems)
+    tx0, tx1 = xm + 50, W - 32
+    if narrow:
+        W = max(W, int(xm + 44))
+        tx0, tx1 = lab + 14, W - 34
+    clock = "t0" in ex
+    if clock:
+        def X(t):
+            return tx0 + (t - ex["t0"]) * (tx1 - tx0) / float(ex["t1"] - ex["t0"])
+    else:
+        def X(k):
+            return tx0 + (k + 0.5) * (tx1 - tx0) / float(ex["n"])
+    sub_lines = wrap(ex["sub"], int((W if narrow else tx1 - tx0) / 4.9))
+    yy = 86 + (30 + 13 * len(sub_lines) if narrow else 13 * (len(sub_lines) - 1))
+    for s in systems:
+        s["y0"] = yy
+        s["no"] = [(th, st) for th in s["things"] for st in th["steps"] if st.get("refused")]
+        s["lines"] = [wrap(st["says"], 66) for th, st in s["no"]]
+        s["rows_h"] = s["P"]["y"][-1] + max(s["P"]["below"], 22)
+        s["ty"] = yy + s["rows_h"] + 50 if narrow else yy  # the first row of the day
+        yy = s["ty"] + s["rows_h"] + sum(16 + 14 * len(ln) for ln in s["lines"]) + 74
+    H = int(yy - 52)
+    g = Fig(W, H, ex["label"], minw=680 if narrow else 1240)
+    if narrow:
+        g.text(0, 14, ex["title"], "fb")
+        for i, ln in enumerate(sub_lines):
+            g.text(0, 28 + 13 * i, ln, "ts tg")
+    for n, s in enumerate(systems):
+        M, P, y0, ty = s["M"], s["P"], s["y0"], s["ty"]
+        g.text(0, y0 - 58, M["name"][0].upper() + M["name"][1:], "fb")
+        g.text(0, y0 - 44, "%d states and %d moves, as the table of the code has them" % (len(M["states"]), len(M["moves"])), "ts tg")
+        if n == 0 and not narrow:
+            g.text(tx0, y0 - 58 - 13 * (len(sub_lines) - 1), ex["title"], "fb")
+            for i, ln in enumerate(sub_lines):
+                g.text(tx0, y0 - 44 - 13 * (len(sub_lines) - 1 - i), ln, "ts tg")
+        ys = machine_draw(g, M, P, 0, lab, y0, xm, xm if narrow else tx1)
+        if narrow:  # the rows again, for the day
+            ys = [ty + v for v in P["y"]]
+            for state, yv in zip(P["rows"], ys):
+                g.line(lab, yv, tx1, yv, "lh")
+                g.text(0, yv + 4, state)
+                if state in M["ends"]:
+                    g.line(tx1, yv - 5, tx1, yv + 5, "lb")
+                    g.text(tx1 + 5, yv + 3.5, "end", "ts tg ti")
+        # the scale of time, or the steps in their order
+        ay = ty - 22
+        if clock:
+            g.line(tx0, ay, tx1, ay, "lg")
+            px = (tx1 - tx0) * 60.0 / (ex["t1"] - ex["t0"])
+            every = 1 if px >= 38 else 2
+            for h in range((ex["t0"] + 59) // 60, ex["t1"] // 60 + 1):
+                g.line(X(h * 60), ay, X(h * 60), ay + (4 if h % every == 0 else 2.5), "lg")
+                if h % every == 0:
+                    g.text(X(h * 60), ay - 5, "%02d:00" % (h % 24), "ts tg num", "middle")
+        else:
+            for c in ex.get("cols", []):
+                g.text(X(c["at"]), ay - 1, c["name"], "ts tg", "middle")
+                g.line(X(c["at"]), ay + 4, X(c["at"]), ay + 8, "lg")
+        paths = [path_marks(P, ys, th, X, tx0, tx1) for th in s["things"]]
+        boxes = []
+        for p in paths:
+            for (x1, y1, x2, y2) in p["segs"]:
+                if x1 == x2:
+                    boxes.append((x1 - 4, min(y1, y2) + 1, x1 + 4, max(y1, y2) - 1))
+            for m in p["marks"]:
+                if m["kind"] != "move":
+                    boxes.append((m["x"] - 6, ys[m["a"]] - 6, m["x"] + 6, ys[m["a"]] + 8))
+                if m["kind"] == "no":  # the line from a refusal to its words
+                    boxes.append((m["x"] - 4, ys[m["a"]], m["x"] + 4, ty + s["rows_h"] + 40))
+
+        def put(x, a, b, w, side=None, band=None):
+            """A free place for words of the width w beside a mark at x that
+            crosses the rows a to b: in a band that the mark crosses, or in
+            the band over it or under it, at the right or at the left."""
+            inner = list(range(a + 1, b + 1))
+            bands = inner + [k for k in (a, b + 1) if k not in inner]
+            if band is not None:
+                bands = [band]
+            tries = [(k, sd) for k in bands for sd in ((side,) if side else ("r", "l"))]
+            for k, sd in tries:
+                by_ = band_y(ys, k)
+                bx = (x + 6, by_ - 11, x + 6 + w, by_ + 4) if sd == "r" else (x - 6 - w, by_ - 11, x - 6, by_ + 4)
+                if bx[0] < tx0 - 2 or bx[2] > tx1 + 2:
+                    continue
+                if all(bx[2] <= o[0] or bx[0] >= o[2] or bx[3] <= o[1] or bx[1] >= o[3] for o in boxes):
+                    boxes.append(bx)
+                    return k, sd
+            sys.stderr.write("atlas: the words of a mark of %s have no free place at x %d\n" % (eid, x))
+            k, sd = tries[0]
+            return k, sd
+
+        for p in paths:
+            th = p["th"]
+            g.open(("%s %s: %s" % (M["class"], th["subject"], th["what"])).rstrip(": "))
+            grey = th.get("tone") == "grey"
+            pts = [p["segs"][0][:2]] + [sg[2:] for sg in p["segs"]]
+            g.add('<path d="M%s" class="%s" style="stroke-width:1.9"/>' % (" L".join("%s %s" % (num(px), num(py)) for px, py in pts), "lg" if grey else "lb"))
+            for (dx, dy) in p["dots"]:
+                g.dot(dx, dy, 2.4, "dg" if grey else "d")
+            g.close()
+        paths.sort(key=lambda p: p["th"].get("lane", 0))
+        for p in paths:
+            th = p["th"]
+            sx, sy, sr = p["start"]
+            if "name_at" in th:
+                sx = X(th["name_at"])
+            if not th["name"]:
+                continue
+            name = '<tspan class="fb">%s</tspan><tspan class="ts tg" dx="6">%s</tspan>' % (caps(th["name"], "tspan"), caps(th["what"], "tspan"))
+            w = tw(th["name"], 12) + 8 + tw(th["what"], 10.4)
+            k, sd = put(sx - 4, sr, sr, w, "r", th.get("band"))
+            g.text(sx + 2, band_y(ys, k), name, "", raw=True)
+        said = set()
+        for p in paths:
+            for m in p["marks"]:
+                st = m["steps"][0]
+                if m["kind"] == "no":
+                    continue
+                if m["kind"] == "stay":
+                    loop(g, m["x"], ys[m["a"]] + p["off"], "lg" if p["th"].get("tone") == "grey" else "lb")
+                words, wd = step_words(ex, M, m, said)
+                if not words:
+                    continue
+                k, sd = put(m["x"], m["a"], m["b"], wd * 1.06 + 2, st.get("side"), st.get("band"))
+                if sd == "r":
+                    g.text(m["x"] + 6, band_y(ys, k), words, "", raw=True)
+                else:
+                    g.text(m["x"] - 6, band_y(ys, k), words, "", "end", raw=True)
+        # the commands that the machine refused, with the words of each refusal
+        by_ = ty + s["rows_h"] + 12
+        for p in paths:
+            for m in p["marks"]:
+                if m["kind"] != "no":
+                    continue
+                st = m["steps"][0]
+                x, yr = m["x"], ys[m["a"]]
+                g.add('<path d="M%s %s l7 7 m-7 0 l7 -7" class="la"/>' % (num(x - 3.5), num(yr - 3.5)))
+                lines = wrap(st["says"], 66)
+                cmd = next((x["by"] for x in M["moves"] if x["on"] == st["on"] and x.get("by")), "")
+                asked = '<tspan class="ti">%s</tspan>' % esc(st["on"])
+                if cmd:
+                    asked = '<tspan style="%s">%s</tspan>' % (MONO, esc(cmd)) + (" " + asked if cmd != st["on"] else "")
+                head = ('<tspan class="num">%s</tspan> ' % hhmm(st["at"]) if clock else "") + asked + ", refused"
+                head += ": " + caps(st["note"], "tspan") if st.get("note") else ""
+                wd = max(tw(ln, 12) for ln in lines + [st["on"] + ", refused: " + st.get("note", "") + "00:00 "]) * 1.08
+                g.line(x, yr + 7, x, by_ + 14 * len(lines) + 6, "la")
+                left = x + 8 + wd > tx1 + 26  # the words do not fit at the right of the line
+                lx = x - 8 - wd if left else x + 8
+                for i, ln in enumerate([None] + lines):
+                    g.text(lx, by_ + 4 + 14 * i, head if ln is None else caps(ln, "tspan"), "ta", raw=True)
+                by_ += 16 + 14 * len(lines)
+    if any(says_by(s["M"]) for s in systems):
+        FIG_SAYS["machine_" + eid.replace("-", "_")] = BY_WORDS
+    return g.svg()
+
+
+def machine_figure(D, eid):
+    """The figure of an example 2 times: for a wide page, and for a small
+    screen. The page shows 1 of the 2."""
+    wide, small = fig_machine_example(D, eid), fig_machine_example(D, eid, narrow=True)
+    return wide.replace("<svg ", '<svg class="mw" ', 1) + "\n" + small.replace("<svg ", '<svg class="mn" ', 1)
+
+
+def register_machine_figs(D):
+    for eid in D.get("machine-examples", {}).get("examples", {}):
+        FIGS["machine_" + eid.replace("-", "_")] = lambda D, eid=eid: machine_figure(D, eid)
+
+
+def machine_files(D):
+    """The file of the diagram of each machine, by its path."""
+    return {os.path.join(LAWS, M["id"] + ".svg"): machine_alone(D, M) for M in D["machines"]["machines"]}
+
+
+def check_machines(D, bad):
+    """The hints and the examples name only what the tables have."""
+    ms = {M["id"]: M for M in D["machines"]["machines"]}
+    for mid, h in sorted(D["machine-hints"]["machines"].items()):
+        M = ms.get(mid)
+        if M is None:
+            bad.append("machine-hints.json names the machine %s, which machines.json does not have" % mid)
+            continue
+        for s in h.get("rows", []):
+            if s not in M["states"]:
+                bad.append("the hint of %s names the state %s, which the table does not have" % (mid, s))
+        if len(set(h.get("rows", []))) != len(h.get("rows", [])):
+            bad.append("the hint of %s names a state 2 times" % mid)
+        at, used = M["start"], []
+        for e in h.get("line", []):
+            m = next((m for m in M["moves"] if m["from"] == at and m["on"] == e), None)
+            if m is None:
+                bad.append("the line of %s has the event %s, and the table has no such move from %s" % (mid, e, at))
+                break
+            if m in used or m["from"] == m["to"]:
+                bad.append("the line of %s has the move %s from %s 2 times, or it stays in its state" % (mid, e, at))
+                break
+            used.append(m)
+            at = m["to"]
+    texts = {}
+
+    def test_text(path, name):
+        """The words of a test: the comment over it and its body."""
+        if path not in texts:
+            with open(os.path.join(ROOT, path), encoding="utf-8") as fh:
+                texts[path] = fh.read()
+        src = texts[path]
+        i = src.find("\nfunc %s(" % name)
+        if i < 0:
+            return None
+        j = src.find("\nfunc ", i + 1)
+        head = src[:i].split("\n")
+        k = len(head)
+        while k > 0 and head[k - 1].startswith("//"):
+            k -= 1
+        return "\n".join(head[k:]) + src[i:j if j > 0 else len(src)]
+
+    for eid, ex in sorted(D["machine-examples"]["examples"].items()):
+        for th in ex["things"]:
+            M = ms.get(th["machine"])
+            if M is None:
+                bad.append("the example %s names the machine %s, which machines.json does not have" % (eid, th["machine"]))
+                continue
+            at = th.get("begins") or M["start"]
+            if at not in M["states"]:
+                bad.append("the example %s has %s begin as %s, which is no state of its machine" % (eid, th["name"], at))
+                continue
+            last = None
+            for st in th["steps"]:
+                if last is not None and st["at"] < last:
+                    bad.append("the example %s has the steps of %s out of their order at %s" % (eid, th["name"], st["at"]))
+                last = st["at"]
+                path, name = st.get("src", th.get("src", ex["src"])), st.get("test", th.get("test", ex["test"]))
+                wpath, wname = st.get("why_src", path), st.get("why_test", name)
+                missing = [f for f in (path, wpath) if not os.path.exists(os.path.join(ROOT, f))]
+                if missing:
+                    bad.append("the example %s names the file %s, which does not exist" % (eid, missing[0]))
+                    continue
+                words, why_words = test_text(path, name), test_text(wpath, wname)
+                if words is None or why_words is None:
+                    bad.append("the example %s names the test %s or %s, which its file does not have" % (eid, name, wname))
+                    continue
+                if "t0" in ex and not st.get("model"):
+                    flat = words.replace(":", "")
+                    if not re.search(r"(?<!\d)(%s|%d)(?!\d)" % (clock4(st["at"]), st["at"]), flat):
+                        bad.append("the example %s has %s %s at %s, and the test %s does not name that minute" % (eid, th["name"], st["on"], hhmm(st["at"]), name))
+                if st.get("note_in") and st["note_in"] not in words:
+                    bad.append("the example %s says %r, and the test %s does not" % (eid, st["note_in"], name))
+                m = next((m for m in M["moves"] if m["from"] == at and m["on"] == st["on"]), None)
+                if st.get("refused"):
+                    if st.get("why") and st["why"] not in why_words:
+                        bad.append("the example %s has the reason %r, and the test %s does not have those words" % (eid, st["why"], wname))
+                    if not st["says"].startswith("%s %s is %s and cannot " % (M["class"], th["subject"], at)):
+                        bad.append("the example %s has a refusal for %s that is not of the class %s and the state %s" % (eid, th["name"], M["class"], at))
+                    continue
+                if m is None:
+                    bad.append("the example %s has %s %s from %s, and the table has no such move" % (eid, th["name"], st["on"], at))
+                    break
+                at = m["to"]
+
+
 # ---------------------------------------------------------------- the page
 
 CSS = """
@@ -2447,6 +3057,7 @@ figure.wide{width:106%%;margin-left:-3%%}
 figure.col{width:55%%;clear:none}
 figure .scroll{overflow-x:auto;overflow-y:hidden;max-width:100%%}
 figure svg{display:block;width:100%%;height:auto}
+figure svg.mn{display:none}
 figcaption{font-size:.86rem;line-height:1.42;color:var(--g1)}
 figure .row{margin-top:.8rem}
 table{border-collapse:collapse;font-size:.86rem;line-height:1.35;font-variant-numeric:tabular-nums lining-nums}
@@ -2510,6 +3121,8 @@ h1,h2,h3,p,ul,ol,figcaption,figure.col{width:100%%}
 h1{font-size:2rem}h2{font-size:1.45rem;margin-top:3.5rem}
 .row{display:block}
 figure.wide{width:100%%;margin-left:0}
+figure svg.mw{display:none}
+figure svg.mn{display:block}
 aside.mn{margin:0 0 1rem 1.1rem;padding-top:0}
 figure aside.mn{margin-top:.7rem}
 nav ol{columns:1}
@@ -2556,7 +3169,7 @@ def blocks(body, D):
             out.append(FIGS[b["fig"]](D))
             out.append("</div>")
             out.append('<div class="row">')
-            out.append("<figcaption>%s</figcaption>" % prose(b.get("cap", "")))
+            out.append("<figcaption>%s</figcaption>" % prose(b.get("cap", "") + FIG_SAYS.pop(b["fig"], "")))
             out.extend(notes(b))
             out.append("</div>")
             out.append("</figure>")
@@ -2606,7 +3219,9 @@ def build(D, only=None):
 
 
 def data():
-    return {n: load(n) for n in sorted(f[:-5] for f in os.listdir(DATA) if f.endswith(".json"))}
+    D = {n: load(n) for n in sorted(f[:-5] for f in os.listdir(DATA) if f.endswith(".json"))}
+    register_machine_figs(D)
+    return D
 
 
 # ---------------------------------------------------------------- the check
@@ -2719,7 +3334,11 @@ def check(D, page, sheet):
     for m in re.finditer(r'href="#([^"]+)"', page):
         if m.group(1) not in ids:
             bad.append("the link #%s names no id of the page" % m.group(1))
-    for path, want in ((PAGE, page), (SHEET, sheet)):
+    drawn = machine_files(D)
+    for name in sorted(os.listdir(LAWS)) if os.path.isdir(LAWS) else []:
+        if os.path.join(LAWS, name) not in drawn:
+            bad.append("docs/laws/%s is the diagram of no machine of machines.json: remove it" % name)
+    for path, want in [(PAGE, page), (SHEET, sheet)] + sorted(drawn.items()):
         try:
             with open(path, encoding="utf-8") as fh:
                 got = fh.read()
@@ -2736,6 +3355,13 @@ def check(D, page, sheet):
 
 def main():
     D = data()
+    # a hint or an example that is not of the tables is found before a figure is drawn
+    bad = []
+    check_machines(D, bad)
+    if bad:
+        for b in bad:
+            print("FAIL: " + b)
+        return 1
     if "--lint" in sys.argv:
         whole_system(D, lint=True)
         return 0
@@ -2753,7 +3379,13 @@ def main():
         fh.write(page)
     with open(SHEET, "w", encoding="utf-8") as fh:
         fh.write(sheet)
-    print("wrote %s and %s" % (os.path.relpath(PAGE, ROOT), os.path.relpath(SHEET, ROOT)))
+    drawn = machine_files(D)
+    if not os.path.isdir(LAWS):
+        os.mkdir(LAWS)
+    for path, svg in sorted(drawn.items()):
+        with open(path, "w", encoding="utf-8") as fh:
+            fh.write(svg)
+    print("wrote %s, %s and %d diagrams of machines in %s" % (os.path.relpath(PAGE, ROOT), os.path.relpath(SHEET, ROOT), len(drawn), os.path.relpath(LAWS, ROOT)))
     return 0
 
 

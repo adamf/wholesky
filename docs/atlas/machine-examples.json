@@ -1,0 +1,151 @@
+{
+  "about": "The examples of the plates of the state machines: things that move through their machines. Each example names the test whose hand-worked figures it has, in `src` and `test`. A thing or a step can name its own. A thing has its machine, its name in a refusal (`subject`), and its steps. A step has the minute of the day `at`, the event `on`, and a note. An example with no `t0` has no clock: `at` is then the place of the step in the order of the events, and `cols` names the places. A step with `refused` is a command that the machine refused: `why` is the reason as the test of `why_test` has it, and `says` is the whole refusal as the code gives it. The test TestTheDocsExamplesAreMovesOfTheMachines of internal/laws holds each step and each refusal against the code. The check of scripts/atlas.py holds each step against machines.json, each minute against the words of its test, and each reason against the words of its test. A step with `model` is the second move of 1 minute: the model has 1 time for out and off, and 1 for on and in. `begins`, `from` and `until` give a path its first state, its first minute and its last. `lane` and `tone` draw a second thing beside the first on the same rows, and `name_at` gives its name a place. A thing with no name has no words at the start of its path.",
+  "examples": {
+    "late": {
+      "label": "The machine of the day of a flight and the machine of an aircraft, and on their rows the day of flight UA3 and of aircraft N1. UA3 loses its aircraft at 08:00, gets it again at 12:00 and leaves 165 minutes late.",
+      "title": "UA3 loses its aircraft, gets it again and leaves 165 minutes late",
+      "sub": "N1 flies 4 legs between Chicago and Boston. At 08:00 a seat cancels the second leg, UA2. At 12:00 the seat puts UA2 back.",
+      "src": "internal/dayplan/chain_test.go",
+      "test": "TestALegIsNotPutBackBehindItsAircraft",
+      "t0": 390, "t1": 1215,
+      "things": [
+        {"machine": "the-day-of-a-flight", "subject": "UA0003 from ORD", "name": "UA3", "what": "Chicago to Boston, 12:30 to 14:30", "steps": [
+          {"at": 480, "on": "lose its aircraft or its crew", "note": "N1 is at BOS"},
+          {"at": 720, "on": "get an aircraft and a crew", "note": "N1 comes on UA2"},
+          {"at": 915, "on": "leave the gate", "note": "165 minutes late"},
+          {"at": 915, "on": "take off", "model": true},
+          {"at": 1035, "on": "land"},
+          {"at": 1035, "on": "arrive at the gate", "model": true}
+        ]},
+        {"machine": "an-aircraft", "subject": "N1", "name": "N1", "what": "the aircraft of the 4 legs", "steps": [
+          {"at": 420, "on": "take a leg", "note": "UA1"},
+          {"at": 540, "on": "end the leg", "note": "at BOS"},
+          {"at": 765, "on": "take a leg", "note": "UA2"},
+          {"at": 885, "on": "end the leg"},
+          {"at": 915, "on": "take a leg", "note": "UA3"},
+          {"at": 1035, "on": "end the leg"},
+          {"at": 1065, "on": "take a leg", "note": "UA4"},
+          {"at": 1185, "on": "end the leg"}
+        ]}
+      ]
+    },
+    "refused": {
+      "label": "The machine of the day of a flight and the machine of an aircraft, and on their rows the same day with no seat that puts UA2 back at 12:00. At 15:30 a seat asks to put UA2 back, and the machine refuses: aircraft N1 left Boston at 15:15 on UA4.",
+      "title": "The same command at 15:30 is refused",
+      "sub": "The day's plan holds UA2 cancelled from 08:00, and the world has not heard: UA2 is uncovered. N1 stays at Boston, and leaves on UA4.",
+      "src": "internal/dayplan/chain_test.go",
+      "test": "TestALegIsNotPutBackBehindItsAircraft",
+      "t0": 390, "t1": 1215,
+      "things": [
+        {"machine": "the-day-of-a-flight", "subject": "UA0002 from BOS", "name": "UA2", "what": "Boston to Chicago, 09:45 to 11:45", "begins": "uncovered", "from": 480, "steps": [
+          {"at": 930, "on": "reinstate", "refused": true, "note": "a seat asks to put UA2 back",
+           "why": "no aircraft: N1 left BOS at 1515 on UA4",
+           "says": "flight UA0002 from BOS is uncovered and cannot reinstate: no aircraft: N1 left BOS at 1515 on UA4. It can: cancel, get an aircraft and a crew."}
+        ]},
+        {"machine": "an-aircraft", "subject": "N1", "name": "N1", "what": "the aircraft of the 4 legs", "steps": [
+          {"at": 420, "on": "take a leg", "note": "UA1"},
+          {"at": 540, "on": "end the leg", "note": "at BOS"},
+          {"at": 915, "on": "take a leg", "note": "UA4"},
+          {"at": 930, "on": "take a leg", "refused": true, "note": "UA2 needs N1",
+           "why": "N1 left BOS at 1515 on UA4", "why_src": "internal/laws/classes_test.go", "why_test": "TestTheAircraft",
+           "says": "aircraft N1 is on a leg and cannot take a leg: N1 left BOS at 1515 on UA4. It can: end the leg."},
+          {"at": 1035, "on": "end the leg"}
+        ]}
+      ]
+    },
+    "swap": {
+      "label": "The machines of a flight, of an aircraft and of a crew member, and on their rows 1 morning of flight UA2, of aircraft N1 and N2, and of 2 crews. UA2 takes aircraft N2 at 09:40 and leaves at 11:20, when its crew has come from N1.",
+      "title": "UA2 takes another aircraft, and waits 80 minutes for its crew",
+      "sub": "UA1 leaves Chicago 100 minutes late with N1. UA1 and UA2 are 1 duty of 1 crew. At 09:40 a seat swaps N1 and N2.",
+      "src": "internal/dayplan/chain_test.go",
+      "test": "TestAfterASwapALegWaitsForItsCrew",
+      "t0": 330, "t1": 780,
+      "things": [
+        {"machine": "the-day-of-a-flight", "subject": "UA0002 from BOS", "name": "UA2", "what": "Boston to Chicago, 10:00 to 12:00", "steps": [
+          {"at": 580, "on": "take another aircraft", "note": "N2 for N1"},
+          {"at": 680, "on": "leave the gate", "note": "80 minutes late"},
+          {"at": 680, "on": "take off", "model": true}
+        ]},
+        {"machine": "an-aircraft", "subject": "N2", "name": "N2", "what": "at Denver", "steps": [
+          {"at": 360, "on": "take a leg", "note": "UA5 to BOS"},
+          {"at": 570, "on": "end the leg", "note": "at BOS"},
+          {"at": 680, "on": "take a leg", "note": "UA2, with the crew of UA1"}
+        ]},
+        {"machine": "an-aircraft", "subject": "N1", "name": "N1", "what": "at Chicago", "name_at": 410, "lane": 1, "tone": "grey", "steps": [
+          {"at": 520, "on": "take a leg", "note": "UA1 to BOS"},
+          {"at": 640, "on": "end the leg", "note": "at BOS"}
+        ]},
+        {"machine": "a-crew-member", "subject": "the crew of UA1", "name": "The crew of UA1 and UA2", "what": "", "begins": "on duty", "from": 490, "steps": [
+          {"at": 520, "on": "fly a leg", "note": "UA1 on N1"},
+          {"at": 640, "on": "end the leg", "note": "40 minutes from N1 to N2"},
+          {"at": 680, "on": "fly a leg", "note": "UA2 on N2"}
+        ]},
+        {"machine": "a-crew-member", "subject": "the crew of UA5", "name": "The crew of UA5", "what": "", "begins": "on duty", "from": 330, "until": 600, "lane": 1, "tone": "grey", "steps": [
+          {"at": 360, "on": "fly a leg", "note": "UA5 on N2"},
+          {"at": 570, "on": "end the leg"}
+        ]}
+      ]
+    },
+    "flown": {
+      "label": "The machine of the coupon of a leg and the machine of the money of a coupon, and on their rows 1 coupon that United sells and Lufthansa flies. The money is United's debt until the flight leaves. Lufthansa then has 364.00, and United keeps 61.00.",
+      "title": "United sells a coupon, and Lufthansa flies it",
+      "sub": "Coupon 016-1/1 is for LH400 from Frankfurt: a fare of 400.00, a fee of 25.00 of United and 61.50 of taxes. The 2 carriers have a charge of 9 %.",
+      "src": "internal/laws/share_test.go",
+      "test": "TestTheMoneyOfACouponByEachMoveOfTheTable",
+      "n": 5,
+      "cols": [{"at": 0, "name": "the sale"}, {"at": 1, "name": "the airport has the coupon"}, {"at": 2, "name": "check-in"}, {"at": 3, "name": "the gate"}, {"at": 4, "name": "LH400 leaves"}],
+      "things": [
+        {"machine": "the-coupon-of-a-leg", "subject": "016-1/1", "name": "016-1/1", "what": "the coupon", "from": 0, "src": "internal/laws/coupon_test.go", "test": "TestTheLifeOfACoupon", "steps": [
+          {"at": 1, "on": "take control", "note": "LH flies the leg"},
+          {"at": 2, "on": "check in"},
+          {"at": 3, "on": "board"},
+          {"at": 4, "on": "fly"}
+        ]},
+        {"machine": "the-money-of-a-coupon", "subject": "016-1/1", "name": "016-1/1", "what": "its money", "from": -0.4, "steps": [
+          {"at": 0, "on": "sell", "note": "UA holds 425.00 as a debt"},
+          {"at": 2, "on": "refund", "refused": true, "note": "LH asks to give the money back",
+           "why": "UA issued the ticket, and \"LH\" cannot make its refund", "why_test": "TestTheMoneyOfACouponRefuses",
+           "says": "share 016-1/1 is held and cannot refund: UA issued the ticket, and \"LH\" cannot make its refund. It can: earn, exchange, no show, refund."},
+          {"at": 4, "on": "earn", "note": "LH has 364.00, and UA keeps 61.00"}
+        ]}
+      ]
+    },
+    "moved": {
+      "label": "The machine of the coupon of a leg and the machine of the money of a coupon, and on their rows 2 passengers of LH400, which is cancelled 2 times. Lufthansa moves the first to UA961: the coupon is exchanged, and United has 364.00 of the new coupon. The second has no flight, and has 486.50 back.",
+      "title": "LH400 is cancelled: 1 coupon is exchanged, and 1 is refunded",
+      "sub": "Lufthansa issued each ticket: 400.00, a fee of 25.00 and 61.50 of taxes. Passenger 5 is moved to UA961. Passenger 11 has no flight.",
+      "src": "internal/laws/share_test.go",
+      "test": "TestAFlightThatIsCancelledBroughtBackAndCancelledAgain",
+      "n": 5,
+      "cols": [{"at": 0, "name": "the sale"}, {"at": 1, "name": "LH400 is cancelled"}, {"at": 2, "name": "it comes back"}, {"at": 3, "name": "it is cancelled again"}, {"at": 4, "name": "UA961 leaves"}],
+      "things": [
+        {"machine": "the-coupon-of-a-leg", "subject": "220-05/1", "name": "220-05/1", "what": "passenger 5", "from": 0, "steps": [
+          {"at": 1, "on": "exchange", "note": "the passenger holds UA961"}
+        ]},
+        {"machine": "the-coupon-of-a-leg", "subject": "220-05/2", "name": "220-05/2", "what": "UA961", "from": 1.12, "src": "internal/laws/coupon_test.go", "test": "TestTheLifeOfACoupon", "steps": [
+          {"at": 4, "on": "take control"},
+          {"at": 4, "on": "check in"},
+          {"at": 4, "on": "board"},
+          {"at": 4, "on": "fly"}
+        ]},
+        {"machine": "the-coupon-of-a-leg", "subject": "220-11/1", "name": "220-11/1", "what": "passenger 11", "from": 0, "lane": 1, "tone": "grey", "steps": [
+          {"at": 3.4, "on": "refund", "note": "no flight has room"}
+        ]},
+        {"machine": "the-money-of-a-coupon", "subject": "220-05/1", "name": "220-05/1", "what": "", "from": -0.4, "steps": [
+          {"at": 0, "on": "sell"},
+          {"at": 1, "on": "exchange", "note": "with no fee: the cause is the carrier's"}
+        ]},
+        {"machine": "the-money-of-a-coupon", "subject": "220-05/2", "name": "220-05/2", "what": "", "from": 1.12, "steps": [
+          {"at": 1.24, "on": "sell", "note": "it has the value of the first"},
+          {"at": 4, "on": "earn", "note": "UA has 364.00, and LH keeps 61.00"}
+        ]},
+        {"machine": "the-money-of-a-coupon", "subject": "220-11/1", "name": "", "what": "", "from": -0.4, "lane": 1, "tone": "grey", "steps": [
+          {"at": 0, "on": "sell"},
+          {"at": 3.4, "on": "refund", "note": "LH gives passenger 11 486.50 back"},
+          {"at": 3.7, "on": "refund", "refused": true, "note": "a second refund",
+           "why": "", "says": "share 220-11/1 is refunded and cannot refund. Nothing more can be asked of it."}
+        ]}
+      ]
+    }
+  }
+}
