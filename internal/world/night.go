@@ -12,7 +12,8 @@ import (
 // landings in the hours of the rule (internal/airport/curfew.go). The
 // compiler plans no flight in those hours. It also leaves room before a
 // ban begins: a flight that is NightRoom minutes late still takes off, or
-// lands, before the ban.
+// lands, before the ban. The schedule by the local clock has the room of
+// each airport (nightRooms).
 //
 // A schedule has each flight at a minute of the UTC day, and the world
 // flies it on any date. An airport's clock is 1 hour from UTC in the
@@ -33,6 +34,43 @@ import (
 // the table gives a flight that is late: 60 minutes at Frankfurt, at
 // Hamburg and at Long Beach.
 const NightRoom = 60
+
+// nightRooms is the room of each airport whose rule was read for the
+// hour before its ban. Each of these rules has the hours to which a
+// flight is planned, and a leave for a flight that is late: a flight is
+// planned to the minute at which the ban begins, and the room is 0.
+//
+// Frankfurt: no planned flight from 2300 to 0500, and take-offs and
+// landings that are late to 2400. An average of 133 movements a night is
+// permitted from 2200 to 0600. Hamburg: the ban is from 2300 to 0600, and
+// take-offs and landings that are late go to 2400. Duesseldorf: planned
+// landings to 2300 and late landings to 2330. Zurich: take-offs and
+// landings from 0600 to 2300, and a delay is flown off to 2330 with no
+// permit. Each is from de.wikipedia.org/wiki/Nachtflugverbot, read on 31
+// December 2026.
+//
+// The flights that were flown agree for Frankfurt: from 29 June to 27
+// September 2026 the mean day of Lufthansa has 34 take-offs there from
+// 2200 to 2244 by the clock of the airport, and none from 2245
+// (data/adsb-times.csv). With 60 minutes of room the schedule by the
+// local clock had no departure of Lufthansa there after 2100 of the
+// winter clock.
+//
+// The schedule by the UTC clock has NightRoom at each airport, as
+// before: its bytes do not change. The rule of each other airport of
+// the table was not read for the hour before its ban, and it keeps
+// NightRoom.
+var nightRooms = map[string]int{"FRA": 0, "HAM": 0, "DUS": 0, "ZRH": 0}
+
+// RoomAt is the minutes that the schedule by the local clock leaves
+// between a take-off or a landing at an airport and the start of its
+// ban.
+func RoomAt(iata string) int {
+	if room, ok := nightRooms[iata]; ok {
+		return room
+	}
+	return NightRoom
+}
 
 // nightYear is the year whose clock changes the schedule is planned for.
 const nightYear = 2027
@@ -57,6 +95,16 @@ type Nights struct {
 // NewNights reads the rules of a schedule's airports. flights is the
 // schedule: an airport's taxi times follow its count of departures.
 func NewNights(airports []Airport, flights []Flight) *Nights {
+	return newNights(airports, flights, func(string) int { return NightRoom })
+}
+
+// NewLocalNights is NewNights for the schedule by the local clock: each
+// airport has its own room (RoomAt).
+func NewLocalNights(airports []Airport, flights []Flight) *Nights {
+	return newNights(airports, flights, RoomAt)
+}
+
+func newNights(airports []Airport, flights []Flight, room func(string) int) *Nights {
 	n := &Nights{off: map[string]*[24 * 60]bool{}, on: map[string]*[24 * 60]bool{}, out: map[string]int{}, in: map[string]int{}}
 	perDay := map[string]int{}
 	for _, f := range flights {
@@ -72,8 +120,8 @@ func NewNights(airports []Airport, flights []Flight) *Nights {
 			continue
 		}
 		n.out[a.IATA], n.in[a.IATA] = airport.Taxi(a.IATA, perDay[a.IATA])
-		n.off[a.IATA] = closedMinutes(loc, rule.DepFrom, rule.DepTo+rule.Sunday)
-		n.on[a.IATA] = closedMinutes(loc, rule.ArrFrom, rule.ArrTo+rule.Sunday)
+		n.off[a.IATA] = closedMinutes(loc, rule.DepFrom, rule.DepTo+rule.Sunday, room(a.IATA))
+		n.on[a.IATA] = closedMinutes(loc, rule.ArrFrom, rule.ArrTo+rule.Sunday, room(a.IATA))
 	}
 	return n
 }
@@ -87,13 +135,13 @@ func (n *Nights) SetTaxi(iata string, out, in int) {
 
 // closedMinutes is the minutes of the UTC day at which a ban from from to
 // to, in minutes of the airport's clock, is in force or begins within
-// NightRoom minutes, under any offset of that clock in nightYear. It is
-// nil for a ban with from and to equal, which is no ban.
-func closedMinutes(loc *time.Location, from, to int) *[24 * 60]bool {
+// room minutes, under any offset of that clock in nightYear. It is nil
+// for a ban with from and to equal, which is no ban.
+func closedMinutes(loc *time.Location, from, to, room int) *[24 * 60]bool {
 	if from == to {
 		return nil
 	}
-	start, end := wrapDay(from-NightRoom), wrapDay(to)
+	start, end := wrapDay(from-room), wrapDay(to)
 	var closed [24 * 60]bool
 	for month := time.January; month <= time.December; month++ {
 		_, sec := time.Date(nightYear, month, 15, 12, 0, 0, 0, time.UTC).In(loc).Zone()
@@ -154,8 +202,14 @@ type rotation struct {
 	quiet     bool
 	// days is the count of the days of the week on which a quiet
 	// rotation flies, and 0 for the week less the quiet days. The
-	// schedule by the local clock reads it (planLocalDays).
+	// schedule by the local clock reads it (planWeek).
 	days int
+	// on is the days of the week on which the flight out of the rotation
+	// flies, 1 bit for each day from Monday, and 0 for each day. The
+	// schedule by the local clock gives it before the minutes
+	// (planWeek): an aircraft of a base flies 1 rotation on Monday and
+	// another on Tuesday at the same hour (week.go).
+	on uint8
 	// i is the place of the rotation among its route's rotations of the
 	// day, of is their count, and h is the rotation's first draw. The
 	// schedule by the local clock reads them (local.go).

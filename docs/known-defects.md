@@ -2441,6 +2441,62 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   26 flights of the Boeing 767 and 40 of the 737-800, and
   has none. 25,225 flights of the day are from the tables. The
   schedule by the UTC clock is not changed.
+- **A line of an aircraft was the same on each day of the week.**
+  **reported.** The owner's list has "Aircraft are picked by distance,
+  which isn't correct", and the fleets of the low-cost carriers were the
+  largest fault of it that was left: Ryanair had 1,114 aircraft in lines
+  for the flights that 647 aircraft flew. A rotation that flies on 3
+  days of 7 held its place in a line on each day, and 60 in 100 of
+  Ryanair's flights are in such rotations. A rotation that flies each
+  day left at its minute of the tables, with 1 more aircraft when none
+  of the base was free within 30 minutes, and its flight back left at
+  its own minute of the tables: an aircraft of Ryanair flew 3.2 legs a
+  day, and the file has 5.9. Fixed on 1 January 2027
+  (`internal/world/week.go`, [noc.md](noc.md#the-flights-that-were-flown)).
+  An aircraft has a line for each day of the week, the days of the
+  rotations of a base are level, and a base of a low-cost carrier fills
+  the day of its aircraft. Ryanair has 694 aircraft in lines, easyJet
+  347 where it had 489 and the tables have 366, and Wizz Air 254 where
+  it had 324 and the tables have 226. The world has 27,112 aircraft in
+  lines where it had 28,193. A test holds the 3 carriers to 15 in 100 of
+  the aircraft of the tables.
+- **A part of a world lost the facts of the whole.** A part of a
+  manifest was made field by field, and it had the facts that its writer
+  named on the day of the writing. The measure of the money lost the
+  clock until 30 December 2026 and the layouts until 31 December. The
+  plan of a play of the operations centre (`internal/noc/model.go`) had
+  the UTC days of a world by the local clock. The schedule file in the
+  start pack of a carrier that joins a world with the layouts by carrier
+  had 1 cabin for an aircraft whose cabins are not those of its kind:
+  Y324 for Emirates' Boeing 777-300ER, where the world has F6C38W24Y256.
+  Fixed on 1 January 2027: a part is made with `Manifest.Part`, which
+  keeps each fact that is not a list, a schedule file has the cabins
+  that a flight names, and `TestNoManifestIsMadeFieldByFieldFromAnother`
+  reads the source and fails on a manifest that is made field by field
+  outside a test, or in a test with a fact of another manifest. The copy
+  of the measure of the money (`onlyCarriers`) is in the list of that
+  test: it has the seed and the clock and not the layouts.
+- **The night room closed the evening bank of Frankfurt.** The schedule
+  left 60 minutes before each ban, by the 2 clocks of the year. The
+  tables have 55 departures a day of Lufthansa from 21:00 to 23:00 by the
+  clock of Frankfurt, and the schedule had none, with 77 from 20:00 to
+  21:00. The rule of Frankfurt has no planned flight from 2300 to 0500
+  and lets a flight be planned to 2300. Fixed on 1 January 2027 for the
+  schedule by the local clock: the room is 0 at Frankfurt, Hamburg,
+  Duesseldorf and Zurich, whose rules were read for the hour before the
+  ban. Lufthansa has 58 departures from 21:00 to 22:00 by the winter
+  clock and 19 from 20:00 to 21:00.
+- **British Airways had 40 seats of business on an Airbus A319, and
+  Lufthansa none on a short flight.** The layouts table had each
+  carrier's page, and the page of British Airways has the cabin in front
+  with its divider far back. That cabin has the seats of the main cabin
+  with the middle seat kept free. Fixed on 1 January 2027: the table
+  marks the 12 rows with a divider, an aircraft has the seats of its
+  page for the divider at the front (143 on the A319), and a flight
+  begins its sale with 2 rows in front on an A319, 3 on an A320 and 5 on
+  an A321neo. The 617 flights of the narrow-bodies of British Airways
+  have 7,820 seats of business in 106,720, where they had 27,800 in
+  96,730.
 
 ## Open: the day and its clock
 
@@ -3270,16 +3326,15 @@ the fixed list, because the world still flies the schedule of before.
   carriers of the tables, where Ryanair had 7,880 flights a day and
   1,518 aircraft. It is open for the 331 carriers with a
   flight of the 2014 file.
-- **The business cabin of a short-haul aircraft of Europe is as its page
-  has it.** Lufthansa's page has "var." for the cabins of its Airbus
-  A320, and the aircraft has 1 cabin of 168 seats in the world: a
-  passenger of a business class has a seat of the main cabin. British
-  Airways' page has 48 seats of business and 108 of economy, which is
-  the cabin with its divider far back, and the world has those 48 on
-  each flight. Through the rule of the region, a network carrier of
-  Europe with no row has British Airways' A319, with 40 seats of
-  business in 123. A layout is a decision of a carrier and has no lever
-  ([missing-systems.md](missing-systems.md)).
+- **The divider of a short-haul aircraft of Europe does not move.** A
+  flight of a network carrier of Europe begins its sale with the divider
+  behind the rows that the business seats of its kind's layout fill, and
+  the divider stays there: 8 seats of business on each flight of an
+  Airbus A319 ([business.md](business.md#cabins)). A carrier moves it
+  with what was sold. The move is a move of the cabin machine that is
+  not built. KLM's page has 20 seats of business for its Boeing 737, and
+  the world has those as a cabin of its own. An Embraer and an Airbus
+  A220 of these carriers have 1 cabin.
 - **Frontier's Tuesday has 0.61 of its mean day, and the record has
   0.447.** The rotations of Frontier that fly each day are 0.61 of its
   mean day. The compiler takes no day from a rotation of a pair with 1
@@ -3297,21 +3352,35 @@ the fixed list, because the world still flies the schedule of before.
   that join, Israir 94.88 and Arkia 94.65, and they are covered.
   Solaseed Air has both airports by the track for 49.56 in 100 of its
   flights and is covered. SunExpress has 49.19 and is not.
-- **The fleet of a low-cost carrier of the tables is too large.** Ryanair
-  has 1,114 aircraft in lines, the tables have 647, and it had
-  1,518. easyJet has 489, 366 and had 647. Wizz Air has
-  324, 226 and had 251. A line of an aircraft is the same on
-  each day, and a rotation that flies 3 or 4 days of 7 holds its place
-  in a line on each day. 60 in 100 of Ryanair's flights are in
-  such rotations: the day of the full schedule has 4,425 flights
-  and the mean day 3,278. The fleets of the network carriers are
-  near: Lufthansa 360 and 364, Air France 276 and 282,
-  Emirates 254 and 264, Cathay Pacific 166 and 169.
-- **The night room closes the evening bank of Frankfurt.** The tables
-  have 55 departures a day of Lufthansa from 21:00 to 23:00 by the
-  clock of Frankfurt. The schedule has none, and 75 from 20:00 to
-  21:00: the night rule has a room of 60 minutes and the 2 clocks of the
-  year.
+- **The aircraft of each carrier with bases fly a full day.** The
+  compiler fills the day of the aircraft of a base in the same way for
+  each low-cost carrier ([noc.md](noc.md#the-flights-that-were-flown)).
+  The aircraft of Ryanair flew 5.9 legs a day in the file and fly 5.0 in
+  the schedule: it has 694 aircraft in lines, and the tables have 647.
+  Wizz Air has 254 and 226, and Eurowings 120 and 121. The aircraft of
+  WestJet flew 3.2 legs a day and fly 4.0: it has 114 aircraft in lines,
+  and the tables have 160. Transavia France has 66 and 101. The tables
+  have the flights and the aircraft of each carrier, and the compiler
+  does not read the legs that an aircraft of a carrier flew in a day.
+- **A flight of the evening at an airport with a ban is closed by the
+  other clock of the year.** The schedule has a flight at 1 minute of
+  the UTC day on each date. The ban of Frankfurt begins at 2300 by its
+  clock, which is 2100 UTC on a summer date and 2200 UTC on a winter
+  date, and the schedule is closed from 2100 UTC. By the winter clock no
+  flight leaves Frankfurt after 2200, and the tables have 34 take-offs
+  of Lufthansa from 2200 to 2244 by the summer clock. A schedule for
+  each season is the fix, and the world has 1 schedule.
+- **The room of 11 airports with a ban is 60 minutes, and their rules
+  were not read for it.** Munich, Berlin, Stuttgart, Geneva, Sydney,
+  Toronto City, Tokyo Narita, Santa Ana, San Diego, Long Beach and Aspen
+  keep the room of the schedule by the UTC clock. The growth desk of the
+  simulator fits a new service of a world by the local clock with 60
+  minutes at each airport (`internal/sim/growth.go`, `world.NewNights`).
+- **The lines of a hub and of a base of the 2014 file are planned for 1
+  day.** A rotation of them that does not fly each day has its minutes
+  as if it flew each day. Its days are those of the record, which are
+  the same days for most rotations of a carrier, so few places of a line
+  are free: Frontier has 153 aircraft in lines before and after.
 - **The hours of the tables are the hours that were flown.** A flight
   that left late in the summer of 2026 is late in the tables. A flight
   out leaves up to 30 minutes after its minute of the tables, and a
@@ -3329,6 +3398,16 @@ the fixed list, because the world still flies the schedule of before.
   United States.
 - **The test of the script of the tables needs `duckdb`.** It is skipped
   on a machine without the command, and CI has none.
+- **A world with lines by the day of the week is not flown with each
+  flight on 1 day.** The simulator flies each flight of the schedule on
+  a day when it has no calendar (`sim.Options.Calendar`), as each test
+  does, and the measure of the money of an ordinary day. The aircraft of
+  the schedule by the local clock have a line for each day of the week
+  (`Manifest.Lines`), and 589 of them break L1 or L2 on such a day:
+  Ryanair's, easyJet's and Wizz Air's first. `skyd` has the calendar by
+  default, and no aircraft breaks a law there, where 343 legs did before
+  1 January 2027. The simulator does not read `Manifest.Lines`: a boot
+  of such a world with no calendar is to turn it on, or to be refused.
 
 ## Open: cancellations and recovery
 

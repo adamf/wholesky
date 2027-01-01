@@ -103,13 +103,13 @@ func TestTheScheduleTakesTheSundayHourOfSantaAnaOnEachDay(t *testing.T) {
 // midnight. With the room it closes the minutes from 0100 to 0459. A ban
 // with its 2 times equal is no ban.
 func TestABanThatDoesNotCrossMidnight(t *testing.T) {
-	closed := closedMinutes(time.UTC, 2*60, 5*60)
+	closed := closedMinutes(time.UTC, 2*60, 5*60, NightRoom)
 	for minute, want := range map[int]bool{59: false, 60: true, 299: true, 300: false, 23 * 60: false} {
 		if closed[minute] != want {
 			t.Errorf("minute %d: closed %v, want %v", minute, closed[minute], want)
 		}
 	}
-	if closedMinutes(time.UTC, 0, 0) != nil {
+	if closedMinutes(time.UTC, 0, 0, NightRoom) != nil {
 		t.Error("a ban from 0000 to 0000 closes minutes, and it is no ban")
 	}
 }
@@ -391,5 +391,61 @@ func TestTheCompiledSkyPlansNoFlightIntoANightRule(t *testing.T) {
 	// 3,457 departures and 3,449 arrivals a day at the 13 airports.
 	if movements != 4*(3457+3449) {
 		t.Errorf("the test looked at %d movements, want %d", movements, 4*(3457+3449))
+	}
+}
+
+// The schedule by the local clock has the room of each airport.
+//
+// Frankfurt has no planned flight from 2300 to 0500 by its clock, and a
+// flight is planned to the minute at which the ban begins: its room is
+// 0. The clock of Frankfurt is 2 hours from UTC in the summer and 1 hour
+// in the winter, so the ban is from 2100 to 0300 UTC on a summer date and
+// from 2200 to 0400 UTC on a winter date. A minute of the schedule is
+// closed when it is closed on either: from 2100 to 0359 UTC. With the 60
+// minutes of the schedule by the UTC clock the closed minutes begin at
+// 2000 UTC.
+//
+// Sydney keeps the 60 minutes: its rule was not read for the hour before
+// the ban. A flight that takes off from Frankfurt at 2030 UTC is open to
+// the schedule by the local clock and closed to the schedule by the UTC
+// clock, and a flight from Sydney is the same for both.
+func TestTheRoomBeforeABanIsThatOfTheAirport(t *testing.T) {
+	for iata, want := range map[string]int{"FRA": 0, "HAM": 0, "DUS": 0, "ZRH": 0, "SYD": 60, "MUC": 60, "LHR": 60} {
+		if got := RoomAt(iata); got != want {
+			t.Errorf("the room at %s is %d minutes, want %d", iata, got, want)
+		}
+	}
+	berlin, err := time.LoadLocation("Europe/Berlin")
+	if err != nil {
+		t.Fatal(err)
+	}
+	closed, before := closedMinutes(berlin, 23*60, 5*60, 0), closedMinutes(berlin, 23*60, 5*60, NightRoom)
+	for minute, want := range map[int][2]bool{
+		19*60 + 59: {false, false}, 20 * 60: {false, true}, 20*60 + 59: {false, true}, 21 * 60: {true, true},
+		3*60 + 59: {true, true}, 4 * 60: {false, false},
+	} {
+		if closed[minute] != want[0] || before[minute] != want[1] {
+			t.Errorf("minute %d UTC at Frankfurt: closed %v with no room and %v with 60 minutes, want %v and %v", minute, closed[minute], before[minute], want[0], want[1])
+		}
+	}
+	local, utc := NewLocalNights(nightAirports, nil), NewNights(nightAirports, nil)
+	for _, n := range []*Nights{local, utc} {
+		n.SetTaxi("FRA", 0, 0)
+		n.SetTaxi("SYD", 0, 0)
+	}
+	// 2030 UTC is 2230 at Frankfurt in the summer. 1130 UTC is 2230 at
+	// Sydney in its summer, when its clock is 11 hours from UTC.
+	if local.Closed("FRA", "LHR", 20*60+30, 22*60) || !utc.Closed("FRA", "LHR", 20*60+30, 22*60) {
+		t.Errorf("a take-off from Frankfurt at 2030 UTC: closed %v by the local clock and %v by the UTC clock, want false and true",
+			local.Closed("FRA", "LHR", 20*60+30, 22*60), utc.Closed("FRA", "LHR", 20*60+30, 22*60))
+	}
+	if !local.Closed("SYD", "LHR", 11*60+30, 13*60) || !utc.Closed("SYD", "LHR", 11*60+30, 13*60) {
+		t.Error("a take-off from Sydney at 1130 UTC, 30 minutes before its ban, is open")
+	}
+	if local.Closed("LHR", "FRA", 19*60, 20*60+30) || !utc.Closed("LHR", "FRA", 19*60, 20*60+30) {
+		t.Error("a landing at Frankfurt at 2030 UTC: want open by the local clock and closed by the UTC clock")
+	}
+	if local.Closed("FRA", "LHR", 21*60, 22*60) == false {
+		t.Error("a take-off from Frankfurt at 2100 UTC, which is 2300 in the summer, is open")
 	}
 }

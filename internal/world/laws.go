@@ -139,6 +139,12 @@ func leastTurn(before, next Flight) int {
 // A leg has the minutes at which it left and landed (outAt, inAt), and
 // ends where endOf says. The turn before a leg is 0 when it and the leg
 // before it on its aircraft are recorded, and the minimum turn when not.
+//
+// The laws are of 1 day. An aircraft of a schedule that has a leg that
+// does not fly each day has a line for each day of the week (week.go),
+// and each of the 7 lines is held to the laws: the legs of a day are
+// those that fly on it. A violation that 2 days have is in the answer 1
+// time.
 func LineLaws(m *Manifest) []laws.Violation {
 	leg := func(f Flight, turn int) laws.Leg {
 		return laws.Leg{
@@ -147,15 +153,31 @@ func LineLaws(m *Manifest) []laws.Violation {
 			Turn: turn, MinBlock: leastBlock(f.Equipment, f.KM),
 		}
 	}
-	var legs []laws.Leg
-	byTail := map[string][]Flight{}
+	// chain is the legs of 1 aircraft on 1 day, each with its turn.
+	chain := func(of []Flight) []laws.Leg {
+		out := make([]laws.Leg, len(of))
+		for i, f := range of {
+			turn := 0
+			if i > 0 && (of[i-1].Actual == nil || f.Actual == nil) {
+				turn = leastTurn(of[i-1], f)
+			}
+			out[i] = leg(f, turn)
+		}
+		return out
+	}
+	var each []laws.Leg
+	var byDay [7][]laws.Leg
+	byTail, weekly := map[string][]Flight{}, map[string]bool{}
 	for _, f := range m.Flights {
 		switch {
 		case !flown(f):
 		case f.Tail == "":
-			legs = append(legs, leg(f, 0))
+			each = append(each, leg(f, 0))
 		default:
 			byTail[f.Tail] = append(byTail[f.Tail], f)
+			if weekBits(f.Days) != eachDay {
+				weekly[f.Tail] = true
+			}
 		}
 	}
 	tails := make([]string, 0, len(byTail))
@@ -166,15 +188,40 @@ func LineLaws(m *Manifest) []laws.Violation {
 	for _, tail := range tails {
 		of := byTail[tail]
 		byOut(of)
-		for i, f := range of {
-			turn := 0
-			if i > 0 && (of[i-1].Actual == nil || f.Actual == nil) {
-				turn = leastTurn(of[i-1], f)
+		if !weekly[tail] {
+			each = append(each, chain(of)...)
+			continue
+		}
+		for d := range byDay {
+			var on []Flight
+			for _, f := range of {
+				if weekBits(f.Days)&(1<<d) != 0 {
+					on = append(on, f)
+				}
 			}
-			legs = append(legs, leg(f, turn))
+			byDay[d] = append(byDay[d], chain(on)...)
 		}
 	}
-	return laws.Lines(legs)
+	found := laws.Lines(each)
+	if len(weekly) == 0 {
+		return found
+	}
+	seen := map[string]bool{}
+	for d := range byDay {
+		for _, v := range laws.Lines(byDay[d]) {
+			if key := v.String(); !seen[key] {
+				seen[key] = true
+				found = append(found, v)
+			}
+		}
+	}
+	sort.SliceStable(found, func(a, b int) bool {
+		if found[a].Law != found[b].Law {
+			return found[a].Law < found[b].Law
+		}
+		return found[a].Subject < found[b].Subject
+	})
+	return found
 }
 
 // LawCount is the count of the violations of each law, and of the

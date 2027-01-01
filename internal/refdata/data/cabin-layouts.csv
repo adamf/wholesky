@@ -1,384 +1,384 @@
-carrier,type,first,business,premium_economy,main,aircraft,source,page
-network,AT7,0,0,0,70,0,,
-network,E75,0,12,0,64,0,"American Eagle, Embraer 175",
-network,320,0,12,0,138,0,"American Airlines, Airbus A320-200",
-network,73H,0,16,0,156,0,"American Airlines, Boeing 737-800",
-network,321,0,20,0,170,0,"American Airlines, Airbus A321-200",
-network,789,0,30,21,234,0,"American Airlines, Boeing 787-9",
-network,77W,8,52,28,216,0,"American Airlines, Boeing 777-300ER",
-network,CNC,0,0,0,9,0,,
-network,BE1,0,0,0,19,0,,
-network,DHT,0,0,0,19,0,,
-network,SF3,0,0,0,34,0,,
-network,DH1,0,0,0,37,0,,
-network,DH3,0,0,0,50,0,,
-network,AT5,0,0,0,48,0,,
-network,CR2,0,0,0,50,0,,
-network,ER4,0,0,0,50,0,,
-network,CR7,0,11,0,59,0,,
-network,E70,0,6,0,60,0,"Embraer 170, 2 classes",
-network,E95,0,12,0,88,0,"Embraer 195, 2 classes",
-network,717,0,13,0,93,0,"Boeing 717-200, 106 seats in 2 classes",
-network,739,0,17,0,161,0,,
-network,7M9,0,16,0,177,0,"Boeing 737 MAX 9, 2 classes",
-network,319,0,8,0,120,0,"American Airlines, Airbus A319",
-network,73G,0,12,0,114,0,"United Airlines, Boeing 737-700",
-network,E90,0,20,0,80,0,"KLM Cityhopper, Embraer 190",
-network,7M8,0,16,0,150,0,"United Airlines, Boeing 737 MAX 8",
-network,CR9,0,12,0,64,0,"American Eagle, Bombardier CRJ900",
-network,DH4,0,0,10,68,0,"WestJet Encore, De Havilland Dash 8-400",
-network,333,0,34,21,227,0,"Delta Air Lines, Airbus A330-300",
-network,752,0,20,0,179,0,"Delta Air Lines, Boeing 757-200",
-network,32Q,0,20,0,176,0,"American Airlines, Airbus A321neo",
-network,763,0,26,18,172,0,"Delta Air Lines, Boeing 767-300ER",
-network,332,0,34,21,168,0,"Delta Air Lines, Airbus A330-200",
-network,788,0,20,28,186,0,"American Airlines, Boeing 787-8",
-network,772,0,37,24,212,0,"American Airlines, Boeing 777-200ER",
-network,223,0,12,0,118,0,"Delta Air Lines, Airbus A220-300",
-network,32N,0,12,0,138,0,,
-network,359,0,40,40,195,0,"Delta Air Lines, Airbus A350-900",
-network,744,0,67,32,272,0,"Lufthansa, Boeing 747-400",
-lcc,AT7,0,0,0,70,0,,
-lcc,E75,0,0,0,76,0,,
-lcc,320,0,0,0,180,0,"easyJet, Airbus A320-200",
-lcc,73H,0,0,0,175,0,"Southwest Airlines, Boeing 737-800",
-lcc,321,0,0,0,220,0,,
-lcc,789,0,35,0,340,0,"Scoot, Boeing 787-9",
-lcc,77W,0,40,0,380,0,,
-lcc,CNC,0,0,0,9,0,,
-lcc,BE1,0,0,0,19,0,,
-lcc,DHT,0,0,0,19,0,,
-lcc,SF3,0,0,0,34,0,,
-lcc,DH1,0,0,0,37,0,,
-lcc,DH3,0,0,0,50,0,,
-lcc,AT5,0,0,0,48,0,,
-lcc,CR2,0,0,0,50,0,,
-lcc,ER4,0,0,0,50,0,,
-lcc,CR7,0,0,0,70,0,,
-lcc,E70,0,0,0,72,0,,
-lcc,E95,0,0,0,122,0,,
-lcc,717,0,0,0,117,0,"Boeing 717-200, 1 class",
-lcc,739,0,0,0,180,0,,
-lcc,7M9,0,0,0,193,0,,
-lcc,319,0,0,0,156,0,"easyJet, Airbus A319",
-lcc,73G,0,0,0,137,0,"Southwest Airlines, Boeing 737-700",
-lcc,E90,0,0,0,100,0,,
-lcc,7M8,0,0,0,175,0,"Southwest Airlines, Boeing 737 MAX 8",
-lcc,CR9,0,0,0,76,0,,
-lcc,DH4,0,0,0,78,0,,
-lcc,333,0,0,0,290,0,,
-lcc,752,0,0,0,190,0,,
-lcc,32Q,0,0,0,200,0,"JetBlue, Airbus A321neo",
-lcc,763,0,0,0,240,0,,
-lcc,332,0,0,0,260,0,,
-lcc,788,0,0,0,240,0,,
-lcc,772,0,0,0,300,0,,
-lcc,223,0,0,0,140,0,"JetBlue, Airbus A220-300",
-lcc,32N,0,0,0,186,0,"easyJet, Airbus A320neo",
-lcc,359,0,0,0,315,0,,
-lcc,744,0,0,0,400,0,,
-ulcc,AT7,0,0,0,70,0,,
-ulcc,E75,0,0,0,76,0,,
-ulcc,320,0,0,0,180,0,"Frontier Airlines, Airbus A320-200",
-ulcc,73H,0,0,0,189,0,"Ryanair, Boeing 737-800",
-ulcc,321,0,0,0,230,0,"Frontier Airlines, Airbus A321-200",
-ulcc,789,0,0,0,290,0,,
-ulcc,77W,0,0,0,360,0,,
-ulcc,CNC,0,0,0,9,0,,
-ulcc,BE1,0,0,0,19,0,,
-ulcc,DHT,0,0,0,19,0,,
-ulcc,SF3,0,0,0,34,0,,
-ulcc,DH1,0,0,0,37,0,,
-ulcc,DH3,0,0,0,50,0,,
-ulcc,AT5,0,0,0,48,0,,
-ulcc,CR2,0,0,0,50,0,,
-ulcc,ER4,0,0,0,50,0,,
-ulcc,CR7,0,0,0,70,0,,
-ulcc,E70,0,0,0,72,0,,
-ulcc,E95,0,0,0,124,0,,
-ulcc,717,0,0,0,117,0,"Boeing 717-200, 1 class",
-ulcc,739,0,0,0,215,0,,
-ulcc,7M9,0,0,0,220,0,,
-ulcc,319,0,0,0,156,0,"Allegiant Air, Airbus A319",
-ulcc,73G,0,0,0,137,0,,
-ulcc,E90,0,0,0,100,0,,
-ulcc,7M8,0,0,0,197,0,"Ryanair, Boeing 737 MAX 8-200",
-ulcc,CR9,0,0,0,76,0,,
-ulcc,DH4,0,0,0,78,0,,
-ulcc,333,0,0,0,290,0,,
-ulcc,752,0,0,0,190,0,,
-ulcc,32Q,0,0,0,240,0,"Frontier Airlines, Airbus A321neo",
-ulcc,763,0,0,0,240,0,,
-ulcc,332,0,0,0,260,0,,
-ulcc,788,0,0,0,240,0,,
-ulcc,772,0,0,0,300,0,,
-ulcc,223,0,0,0,140,0,,
-ulcc,32N,0,0,0,186,0,"Frontier Airlines, Airbus A320neo",
-ulcc,359,0,0,0,315,0,,
-ulcc,744,0,0,0,400,0,,
-EK,77W,6,38,24,256,113,"Boeing 777-300ER, the first of 6 configurations of the page",https://en.wikipedia.org/wiki/Emirates_fleet
-EK,388,14,76,56,322,116,"Airbus A380-800, the first of 9 configurations of the page",https://en.wikipedia.org/wiki/Emirates_fleet
-EK,359,0,32,28,238,33,"Airbus A350-900, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Emirates_fleet
-EK,772,0,38,24,214,10,Boeing 777-200LR,https://en.wikipedia.org/wiki/Emirates_fleet
-QR,320,0,12,0,120,27,"Airbus A320-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Qatar_Airways_fleet
-QR,77W,0,42,0,312,57,"Boeing 777-300ER, the first of 5 configurations of the page",https://en.wikipedia.org/wiki/Qatar_Airways_fleet
-QR,788,0,22,0,232,32,"Boeing 787-8, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Qatar_Airways_fleet
-QR,789,0,30,0,281,27,Boeing 787-9,https://en.wikipedia.org/wiki/Qatar_Airways_fleet
-QR,351,0,46,0,281,28,"Airbus A350-1000, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Qatar_Airways_fleet
-QR,359,0,36,0,247,34,Airbus A350-900,https://en.wikipedia.org/wiki/Qatar_Airways_fleet
-QR,772,0,42,0,230,7,"Boeing 777-200LR, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Qatar_Airways_fleet
-QR,388,8,48,0,461,8,Airbus A380-800,https://en.wikipedia.org/wiki/Qatar_Airways_fleet
-SV,320,0,12,0,132,37,"Airbus A320-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Saudia
-SV,321,0,20,0,145,15,Airbus A321-200,https://en.wikipedia.org/wiki/Saudia
-SV,333,0,36,0,262,31,"Airbus A330-300, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Saudia
-SV,77W,12,36,0,242,37,"Boeing 777-300ER, the first of 5 configurations of the page",https://en.wikipedia.org/wiki/Saudia
-SV,789,0,24,0,274,13,Boeing 787-9,https://en.wikipedia.org/wiki/Saudia
-TK,319,0,0,0,132,6,Airbus A319-100; the page has no count for business,https://en.wikipedia.org/wiki/Turkish_Airlines_fleet
-TK,320,0,0,0,159,21,"Airbus A320-200, the first of 3 configurations of the page; the page has no count for business",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet
-TK,321,0,20,0,158,67,"Airbus A321-200, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet
-TK,332,0,24,0,222,12,"Airbus A330-200, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet
-TK,333,0,28,0,261,37,"Airbus A330-300, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet
-TK,359,0,28,0,288,36,"Airbus A350-900, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet
-TK,73H,0,16,0,135,40,Boeing 737-800,https://en.wikipedia.org/wiki/Turkish_Airlines_fleet
-TK,739,0,16,0,135,15,"Boeing 737-900ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet
-TK,77W,0,49,0,300,34,"Boeing 777-300ER, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet
-TK,789,0,30,0,270,25,Boeing 787-9,https://en.wikipedia.org/wiki/Turkish_Airlines_fleet
-LH,319,0,0,0,138,22,"Airbus A319-100; the page has ""var."" for business and economy",https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,320,0,0,0,168,44,"Airbus A320-200; the page has ""var."" for business and economy",https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,321,0,0,0,200,52,"Airbus A321-100 and A321-200; the page has ""var."" for business and economy",https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,32N,0,0,0,180,43,"Airbus A320neo; the page has ""var."" for business and economy",https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,32Q,0,0,0,215,20,"Airbus A321neo; the page has ""var."" for business and economy",https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,333,0,42,28,185,3,Airbus A330-300,https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,359,0,48,21,224,31,"Airbus A350-900, the configuration of 17 of 31 aircraft",https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,351,4,49,35,212,1,Airbus A350-1000,https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,388,8,78,52,371,8,Airbus A380-800,https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,744,0,67,32,272,8,Boeing 747-400,https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,74H,8,80,32,244,17,Boeing 747-8I,https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,789,0,28,28,231,21,"Boeing 787-9, the configuration of 17 of 21 aircraft",https://en.wikipedia.org/wiki/Lufthansa_fleet
-LH,CR9,0,0,0,90,27,"Bombardier CRJ900 of Lufthansa CityLine; the page has ""var"" for the cabins",https://en.wikipedia.org/wiki/Lufthansa_CityLine
-BA,319,0,40,0,83,23,Airbus A319-100,https://en.wikipedia.org/wiki/British_Airways_fleet
-BA,320,0,48,0,108,47,Airbus A320-200,https://en.wikipedia.org/wiki/British_Airways_fleet
-BA,32N,0,48,0,108,36,Airbus A320neo,https://en.wikipedia.org/wiki/British_Airways_fleet
-BA,32Q,0,56,0,136,20,Airbus A321neo,https://en.wikipedia.org/wiki/British_Airways_fleet
-BA,351,0,56,56,219,18,Airbus A350-1000,https://en.wikipedia.org/wiki/British_Airways_fleet
-BA,388,14,97,55,303,12,Airbus A380-800,https://en.wikipedia.org/wiki/British_Airways_fleet
-BA,772,8,49,40,138,43,"Boeing 777-200ER, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/British_Airways_fleet
-BA,77W,8,76,40,132,16,Boeing 777-300ER; the cabins of the page are 256 seats and its total is 258,https://en.wikipedia.org/wiki/British_Airways_fleet
-BA,789,8,37,39,130,18,"Boeing 787-9, the first of 2 configurations of the page; its cabins are 214 seats and its total is 215",https://en.wikipedia.org/wiki/British_Airways_fleet
-BA,788,0,31,37,136,12,Boeing 787-8,https://en.wikipedia.org/wiki/British_Airways_fleet
-BA,781,8,48,35,165,14,Boeing 787-10,https://en.wikipedia.org/wiki/British_Airways_fleet
-BA,E90,0,0,0,106,20,Embraer E190 of BA CityFlyer; the page has 1 count of passengers,https://en.wikipedia.org/wiki/BA_CityFlyer
-AF,319,0,0,0,142,1,"Airbus A319-100, the first of 2 configurations of the page; the page has no count for business",https://en.wikipedia.org/wiki/Air_France_fleet
-AF,320,0,0,0,174,35,"Airbus A320-200, the first of 2 configurations of the page; the page has no count for business",https://en.wikipedia.org/wiki/Air_France_fleet
-AF,321,0,0,0,200,8,"Airbus A321-200, the first of 2 configurations of the page; the page has no count for business",https://en.wikipedia.org/wiki/Air_France_fleet
-AF,223,0,0,0,148,60,Airbus A220-300; the page has no count for business,https://en.wikipedia.org/wiki/Air_France_fleet
-AF,332,0,36,21,167,5,Airbus A330-200,https://en.wikipedia.org/wiki/Air_France_fleet
-AF,359,0,48,32,212,44,"Airbus A350-900, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Air_France_fleet
-AF,772,0,28,32,268,18,Boeing 777-200ER,https://en.wikipedia.org/wiki/Air_France_fleet
-AF,77W,4,58,28,206,43,"Boeing 777-300ER, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/Air_France_fleet
-AF,789,0,30,21,228,10,Boeing 787-9,https://en.wikipedia.org/wiki/Air_France_fleet
-AF,E70,0,0,0,76,10,Embraer 170 of Air France Hop; the page has 1 count of passengers,https://en.wikipedia.org/wiki/Air_France_Hop
-AF,E90,0,0,0,100,28,Embraer 190 of Air France Hop; the page has 1 count of passengers,https://en.wikipedia.org/wiki/Air_France_Hop
-KL,332,0,18,0,246,5,Airbus A330-200; 36 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet
-KL,333,0,30,0,262,5,Airbus A330-300; 40 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet
-KL,359,0,34,26,271,1,Airbus A350-900; 33 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet
-KL,73G,0,20,0,112,6,Boeing 737-700; 6 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet
-KL,73H,0,20,0,156,26,Boeing 737-800; 6 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet
-KL,739,0,20,0,162,5,Boeing 737-900; 30 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet
-KL,772,0,35,24,229,15,Boeing 777-200ER; 54 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet
-KL,77W,0,35,24,322,16,Boeing 777-300ER; 56 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet
-KL,789,0,30,21,224,13,Boeing 787-9; 48 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet
-KL,781,0,38,28,252,15,Boeing 787-10; 39 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet
-KL,32Q,0,30,0,197,18,Airbus A321neo; 6 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet
-KL,E75,0,20,0,68,17,Embraer 175 of KLM Cityhopper; 8 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_Cityhopper
-KL,E90,0,20,0,80,16,Embraer 190 of KLM Cityhopper; 8 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_Cityhopper
-UA,319,0,12,0,114,62,Airbus A319-100,https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,320,0,12,0,138,59,Airbus A320-200,https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,32Q,0,20,0,180,83,"Airbus A321neo, the configuration of 77 of 83 aircraft",https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,73G,0,12,0,114,40,Boeing 737-700,https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,73H,0,16,0,150,141,Boeing 737-800,https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,739,0,20,0,159,148,Boeing 737-900 and 737-900ER,https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,7M8,0,16,0,150,123,Boeing 737 MAX 8,https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,7M9,0,20,0,159,197,Boeing 737 MAX 9,https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,752,0,16,0,160,40,Boeing 757-200,https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,763,0,46,22,99,37,"Boeing 767-300ER, the configuration of 24 of 37 aircraft",https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,772,0,50,24,202,74,"Boeing 777-200ER, the configuration of 51 of 74 Boeing 777-200 and 777-200ER",https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,77W,0,60,24,266,22,Boeing 777-300ER,https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,788,0,28,21,194,12,Boeing 787-8,https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,789,0,48,21,188,66,"Boeing 787-9, the configuration of 48 of 66 aircraft",https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,781,0,44,21,253,21,Boeing 787-10,https://en.wikipedia.org/wiki/United_Airlines_fleet
-UA,E75,0,12,0,64,252,"Embraer 175 of United Express, the configuration of 153 of 252 aircraft",https://en.wikipedia.org/wiki/United_Express
-UA,CR7,0,10,0,40,103,"Bombardier CRJ550 of United Express, which the record of the United States has as a CRJ700",https://en.wikipedia.org/wiki/United_Express
-UA,CR2,0,0,0,50,60,Bombardier CRJ200 of United Express,https://en.wikipedia.org/wiki/United_Express
-UA,ER4,0,0,0,50,46,Embraer ERJ 145 of United Express,https://en.wikipedia.org/wiki/United_Express
-AA,319,0,8,0,120,132,"Airbus A319-100, the configuration of 126 of 132 aircraft",https://en.wikipedia.org/wiki/American_Airlines_fleet
-AA,320,0,12,0,138,48,Airbus A320-200,https://en.wikipedia.org/wiki/American_Airlines_fleet
-AA,321,0,20,0,170,218,"Airbus A321-200, the configuration of 203 of 218 aircraft",https://en.wikipedia.org/wiki/American_Airlines_fleet
-AA,32Q,0,20,0,176,84,"Airbus A321neo, the configuration of 74 of 84 aircraft",https://en.wikipedia.org/wiki/American_Airlines_fleet
-AA,73H,0,16,0,156,303,Boeing 737-800,https://en.wikipedia.org/wiki/American_Airlines_fleet
-AA,772,0,37,24,212,47,Boeing 777-200ER,https://en.wikipedia.org/wiki/American_Airlines_fleet
-AA,77W,8,52,28,216,20,"Boeing 777-300ER, the configuration of 19 of 20 aircraft",https://en.wikipedia.org/wiki/American_Airlines_fleet
-AA,788,0,20,28,186,37,Boeing 787-8,https://en.wikipedia.org/wiki/American_Airlines_fleet
-AA,789,0,30,21,234,33,"Boeing 787-9, the configuration of 22 of 33 aircraft",https://en.wikipedia.org/wiki/American_Airlines_fleet
-AA,CR7,0,9,0,56,131,Bombardier CRJ700 of American Eagle,https://en.wikipedia.org/wiki/American_Eagle_(airline_brand)
-AA,CR9,0,12,0,64,103,Bombardier CRJ900 of American Eagle,https://en.wikipedia.org/wiki/American_Eagle_(airline_brand)
-AA,ER4,0,0,0,50,67,Embraer ERJ 145 of American Eagle,https://en.wikipedia.org/wiki/American_Eagle_(airline_brand)
-AA,E70,0,12,0,54,56,Embraer 170 of American Eagle; the page has 65 seats with 1 seat blocked,https://en.wikipedia.org/wiki/American_Eagle_(airline_brand)
-AA,E75,0,12,0,64,220,Embraer 175 of American Eagle,https://en.wikipedia.org/wiki/American_Eagle_(airline_brand)
-DL,221,0,12,0,97,45,Airbus A220-100,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,223,0,12,0,118,47,Airbus A220-300,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,319,0,12,0,120,57,Airbus A319-100,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,320,0,16,0,141,40,Airbus A320-200,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,321,0,20,0,171,127,Airbus A321-200,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,332,0,34,21,168,11,Airbus A330-200,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,333,0,34,21,227,31,Airbus A330-300,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,339,0,29,28,224,39,Airbus A330-900,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,359,0,40,40,195,41,"Airbus A350-900, the configuration of 24 of 41 aircraft",https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,717,0,12,0,98,74,Boeing 717-200,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,73H,0,16,0,144,77,Boeing 737-800,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,739,0,20,0,160,163,"Boeing 737-900ER, the configuration of 130 of 163 aircraft",https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,752,0,20,0,179,72,"Boeing 757-200, the configuration of 43 of 72 aircraft",https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,763,0,26,18,172,37,"Boeing 767-300ER, the configuration of 32 of 37 aircraft",https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet
-DL,CR7,0,9,0,60,24,Bombardier CRJ700 of Delta Connection,https://en.wikipedia.org/wiki/Delta_Connection
-DL,CR9,0,12,0,64,162,"Bombardier CRJ900 of Delta Connection, the configuration of 106 aircraft or more of 162",https://en.wikipedia.org/wiki/Delta_Connection
-DL,E75,0,12,0,64,132,"Embraer 175 of Delta Connection, the configuration of 95 of 132 aircraft",https://en.wikipedia.org/wiki/Delta_Connection
-AC,223,0,12,0,125,47,Airbus A220-300,https://en.wikipedia.org/wiki/Air_Canada_fleet
-AC,320,0,12,0,156,16,Airbus A320-200,https://en.wikipedia.org/wiki/Air_Canada_fleet
-AC,333,0,32,24,241,20,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_Canada_fleet
-AC,772,0,40,24,236,6,Boeing 777-200LR,https://en.wikipedia.org/wiki/Air_Canada_fleet
-AC,77W,0,40,24,336,19,"Boeing 777-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_Canada_fleet
-AC,788,0,20,21,214,8,Boeing 787-8,https://en.wikipedia.org/wiki/Air_Canada_fleet
-AC,789,0,30,21,247,32,Boeing 787-9,https://en.wikipedia.org/wiki/Air_Canada_fleet
-AC,7M8,0,16,0,153,35,"Boeing 737 MAX 8, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_Canada_fleet
-AC,319,0,12,0,124,12,Airbus A319-100 of Air Canada Rouge,https://en.wikipedia.org/wiki/Air_Canada_Rouge
-AC,CR9,0,12,0,64,31,Bombardier CRJ900 of Air Canada Express,https://en.wikipedia.org/wiki/Air_Canada_Express
-AC,E75,0,12,0,64,25,Embraer 175 of Air Canada Express,https://en.wikipedia.org/wiki/Air_Canada_Express
-AC,DH4,0,0,0,78,41,"De Havilland Canada Dash 8-400 of Air Canada Express, the configuration of 31 of 41 aircraft",https://en.wikipedia.org/wiki/Air_Canada_Express
-AS,73G,0,12,0,112,11,Boeing 737-700,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet
-AS,73H,0,16,0,145,59,Boeing 737-800,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet
-AS,739,0,16,0,162,79,Boeing 737-900ER,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet
-AS,7M8,0,16,0,151,20,"Boeing 737 MAX 8, the configuration of 16 of 20 aircraft",https://en.wikipedia.org/wiki/Alaska_Airlines_fleet
-AS,7M9,0,16,0,162,80,Boeing 737 MAX 9,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet
-AS,789,0,34,0,266,5,Boeing 787-9,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet
-AS,E75,0,12,0,64,93,Embraer 175 of Horizon Air and SkyWest Airlines,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet
-AS,332,0,18,0,260,24,"Airbus A330-200 of Hawaiian Airlines, which Alaska Airlines operates",https://en.wikipedia.org/wiki/Hawaiian_Airlines
-AS,717,0,8,0,120,19,Boeing 717-200 of Hawaiian Airlines,https://en.wikipedia.org/wiki/Hawaiian_Airlines
-AS,32Q,0,16,0,173,18,Airbus A321neo of Hawaiian Airlines,https://en.wikipedia.org/wiki/Hawaiian_Airlines
-WN,73G,0,0,0,137,271,Boeing 737-700,https://en.wikipedia.org/wiki/Southwest_Airlines_fleet
-WN,73H,0,0,0,175,189,Boeing 737-800,https://en.wikipedia.org/wiki/Southwest_Airlines_fleet
-WN,7M8,0,0,0,175,358,Boeing 737 MAX 8,https://en.wikipedia.org/wiki/Southwest_Airlines_fleet
-B6,223,0,0,0,140,67,Airbus A220-300,https://en.wikipedia.org/wiki/JetBlue_fleet
-B6,320,0,0,0,162,129,"Airbus A320-200, the configuration of 123 of 129 aircraft",https://en.wikipedia.org/wiki/JetBlue_fleet
-B6,321,0,16,0,143,63,"Airbus A321-200, the configuration of 35 of 63 aircraft",https://en.wikipedia.org/wiki/JetBlue_fleet
-B6,32Q,0,0,0,200,28,"Airbus A321neo, the configuration of 16 of 28 aircraft",https://en.wikipedia.org/wiki/JetBlue_fleet
-F9,320,0,0,0,180,6,Airbus A320-200,https://en.wikipedia.org/wiki/Frontier_Airlines_fleet
-F9,32N,0,0,0,186,94,Airbus A320neo,https://en.wikipedia.org/wiki/Frontier_Airlines_fleet
-F9,321,0,0,0,230,21,Airbus A321-200,https://en.wikipedia.org/wiki/Frontier_Airlines_fleet
-F9,32Q,0,0,0,240,62,Airbus A321neo,https://en.wikipedia.org/wiki/Frontier_Airlines_fleet
-FR,73H,0,0,0,189,410,Boeing 737-800,https://en.wikipedia.org/wiki/Ryanair
-FR,7M8,0,0,0,197,210,Boeing 737 MAX 8-200,https://en.wikipedia.org/wiki/Ryanair
-FR,320,0,0,0,180,26,Airbus A320-200 of Lauda Europe,https://en.wikipedia.org/wiki/Ryanair
-U2,319,0,0,0,156,82,Airbus A319-100,https://en.wikipedia.org/wiki/EasyJet
-U2,320,0,0,0,186,180,"Airbus A320-200, the configuration of 155 of 180 aircraft",https://en.wikipedia.org/wiki/EasyJet
-U2,32N,0,0,0,186,75,"Airbus A320neo, the configuration of 72 of 75 aircraft",https://en.wikipedia.org/wiki/EasyJet
-U2,32Q,0,0,0,235,21,Airbus A321neo,https://en.wikipedia.org/wiki/EasyJet
-W6,320,0,0,0,180,12,"Airbus A320-200, the first of 2 counts of seats of the page",https://en.wikipedia.org/wiki/Wizz_Air
-W6,321,0,0,0,230,35,Airbus A321-200,https://en.wikipedia.org/wiki/Wizz_Air
-W6,32Q,0,0,0,239,71,Airbus A321neo,https://en.wikipedia.org/wiki/Wizz_Air
-DY,73H,0,0,0,186,61,"Boeing 737-800, the first of 2 counts of seats of the page",https://en.wikipedia.org/wiki/Norwegian_Air_Shuttle
-DY,7M8,0,0,0,189,35,Boeing 737 MAX 8,https://en.wikipedia.org/wiki/Norwegian_Air_Shuttle
-TO,73H,0,0,0,189,64,Boeing 737-800,https://en.wikipedia.org/wiki/Transavia_France
-TO,32N,0,0,0,186,31,Airbus A320neo,https://en.wikipedia.org/wiki/Transavia_France
-AK,320,0,0,0,180,70,"Airbus A320-200, the first of 2 counts of seats of the page",https://en.wikipedia.org/wiki/AirAsia
-AK,32N,0,0,0,186,29,Airbus A320neo,https://en.wikipedia.org/wiki/AirAsia
-AK,32Q,0,0,0,236,8,Airbus A321neo,https://en.wikipedia.org/wiki/AirAsia
-CZ,320,0,8,24,120,93,"Airbus A320-200, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet
-CZ,32N,0,4,24,138,74,Airbus A320neo,https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet
-CZ,321,0,12,24,143,81,"Airbus A321-200, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet
-CZ,32Q,0,4,24,167,94,"Airbus A321neo, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet
-CZ,333,0,30,0,253,25,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet
-CZ,359,0,28,24,262,20,"Airbus A350-900, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet
-CZ,73H,0,8,24,132,153,"Boeing 737-800, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet
-CZ,7M8,0,4,24,150,48,Boeing 737 MAX 8,https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet
-CZ,77W,0,28,28,305,15,Boeing 777-300ER,https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet
-CZ,789,0,28,28,220,21,"Boeing 787-9, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet
-MU,319,0,8,0,114,31,Airbus A319-100,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet
-MU,320,0,8,0,150,134,Airbus A320-200,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet
-MU,32N,0,8,18,132,123,Airbus A320neo,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet
-MU,321,0,20,0,155,74,"Airbus A321-200, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet
-MU,332,0,30,0,202,30,"Airbus A330-200, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet
-MU,333,0,38,0,262,26,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet
-MU,359,4,36,32,216,20,Airbus A350-900,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet
-MU,73G,0,8,0,126,36,"Boeing 737-700, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet
-MU,73H,0,20,0,138,100,"Boeing 737-800, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet
-MU,77W,6,52,0,258,20,Boeing 777-300ER,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet
-MU,789,4,26,28,227,7,Boeing 787-9,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet
-CA,319,0,8,0,120,19,Airbus A319-100,https://en.wikipedia.org/wiki/Air_China_fleet
-CA,320,0,8,0,150,38,Airbus A320-200,https://en.wikipedia.org/wiki/Air_China_fleet
-CA,321,0,16,0,161,61,"Airbus A321-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_China_fleet
-CA,332,0,30,0,207,15,"Airbus A330-200, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Air_China_fleet
-CA,333,0,30,16,255,28,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_China_fleet
-CA,359,0,32,24,256,30,Airbus A350-900,https://en.wikipedia.org/wiki/Air_China_fleet
-CA,73G,0,8,0,120,14,Boeing 737-700,https://en.wikipedia.org/wiki/Air_China_fleet
-CA,73H,0,12,0,147,98,"Boeing 737-800, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Air_China_fleet
-CA,744,10,42,0,292,2,Boeing 747-400,https://en.wikipedia.org/wiki/Air_China_fleet
-CA,74H,12,54,66,233,7,Boeing 747-8I,https://en.wikipedia.org/wiki/Air_China_fleet
-CA,77W,8,42,0,261,28,"Boeing 777-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_China_fleet
-CA,789,0,30,34,229,14,Boeing 787-9,https://en.wikipedia.org/wiki/Air_China_fleet
-HU,32N,0,8,0,164,10,Airbus A320neo,https://en.wikipedia.org/wiki/Hainan_Airlines
-HU,332,0,36,0,178,6,"Airbus A330-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Hainan_Airlines
-HU,333,0,32,0,260,22,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Hainan_Airlines
-HU,339,0,24,0,277,1,Airbus A330-900,https://en.wikipedia.org/wiki/Hainan_Airlines
-HU,73H,0,8,0,156,126,"Boeing 737-800, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/Hainan_Airlines
-HU,788,0,36,0,177,10,Boeing 787-8,https://en.wikipedia.org/wiki/Hainan_Airlines
-HU,789,0,30,0,259,28,"Boeing 787-9, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Hainan_Airlines
-KE,223,0,0,0,140,10,Airbus A220-300,https://en.wikipedia.org/wiki/Korean_Air_fleet
-KE,321,0,12,0,162,10,Airbus A321-200,https://en.wikipedia.org/wiki/Korean_Air_fleet
-KE,333,0,24,0,248,31,"Airbus A330-300, the first of 5 configurations of the page",https://en.wikipedia.org/wiki/Korean_Air_fleet
-KE,359,0,28,0,283,18,Airbus A350-900,https://en.wikipedia.org/wiki/Korean_Air_fleet
-KE,388,12,94,0,301,11,"Airbus A380-800, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Korean_Air_fleet
-KE,73H,0,12,0,126,2,Boeing 737-800,https://en.wikipedia.org/wiki/Korean_Air_fleet
-KE,739,0,8,0,180,15,"Boeing 737-900, the configuration of 9 of 15 Boeing 737-900 and 737-900ER",https://en.wikipedia.org/wiki/Korean_Air_fleet
-KE,74H,6,48,0,314,4,Boeing 747-8I,https://en.wikipedia.org/wiki/Korean_Air_fleet
-KE,772,0,22,0,278,9,"Boeing 777-200ER, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/Korean_Air_fleet
-KE,77W,8,42,0,227,25,"Boeing 777-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Korean_Air_fleet
-KE,789,0,24,0,245,14,"Boeing 787-9, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Korean_Air_fleet
-KE,781,0,36,0,289,18,Boeing 787-10,https://en.wikipedia.org/wiki/Korean_Air_fleet
-NH,32N,0,8,0,138,11,Airbus A320neo,https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet
-NH,321,0,8,0,186,4,Airbus A321-200,https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet
-NH,388,8,56,73,383,3,Airbus A380-800,https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet
-NH,73H,0,8,0,158,38,"Boeing 737-800, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet
-NH,763,0,35,0,167,15,"Boeing 767-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet
-NH,772,0,28,0,364,8,Boeing 777-200ER,https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet
-NH,77W,8,68,24,112,13,"Boeing 777-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet
-NH,788,0,32,14,138,34,"Boeing 787-8, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet
-NH,789,0,48,21,137,44,"Boeing 787-9, the first of 5 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet
-NH,781,0,38,21,235,8,"Boeing 787-10, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet
-CX,32Q,0,12,0,190,17,"Airbus A321neo, the configuration of 16 of 17 aircraft",https://en.wikipedia.org/wiki/Cathay_Pacific_fleet
-CX,333,0,39,21,191,43,"Airbus A330-300, the first of 6 configurations of the page",https://en.wikipedia.org/wiki/Cathay_Pacific_fleet
-CX,359,0,38,28,214,30,Airbus A350-900,https://en.wikipedia.org/wiki/Cathay_Pacific_fleet
-CX,351,0,46,32,256,18,Airbus A350-1000,https://en.wikipedia.org/wiki/Cathay_Pacific_fleet
-CX,77W,0,45,48,268,35,"Boeing 777-300ER, the configuration of 19 of 35 aircraft",https://en.wikipedia.org/wiki/Cathay_Pacific_fleet
-SQ,359,0,42,24,187,58,"Airbus A350-900, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Singapore_Airlines_fleet
-SQ,388,6,78,44,343,12,Airbus A380-800; the 6 are the suites,https://en.wikipedia.org/wiki/Singapore_Airlines_fleet
-SQ,7M8,0,10,0,144,26,Boeing 737 MAX 8,https://en.wikipedia.org/wiki/Singapore_Airlines_fleet
-SQ,77W,4,48,28,184,22,Boeing 777-300ER,https://en.wikipedia.org/wiki/Singapore_Airlines_fleet
-SQ,781,0,36,0,301,28,Boeing 787-10,https://en.wikipedia.org/wiki/Singapore_Airlines_fleet
-SU,320,0,20,0,120,52,"Airbus A320-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Aeroflot_fleet
-SU,32N,0,12,0,144,6,Airbus A320neo,https://en.wikipedia.org/wiki/Aeroflot_fleet
-SU,321,0,28,0,142,32,"Airbus A321-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Aeroflot_fleet
-SU,333,0,28,0,268,12,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Aeroflot_fleet
-SU,359,0,28,24,264,7,Airbus A350-900,https://en.wikipedia.org/wiki/Aeroflot_fleet
-SU,73H,0,20,0,138,37,Boeing 737-800,https://en.wikipedia.org/wiki/Aeroflot_fleet
-SU,77W,0,30,48,324,22,"Boeing 777-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Aeroflot_fleet
-QF,332,0,27,0,224,16,"Airbus A330-200, the first of 2 configurations of 8 aircraft each",https://en.wikipedia.org/wiki/Qantas_fleet
-QF,333,0,28,0,269,13,"Airbus A330-300, the configuration of 10 of 13 aircraft",https://en.wikipedia.org/wiki/Qantas_fleet
-QF,388,14,70,60,341,10,Airbus A380-800,https://en.wikipedia.org/wiki/Qantas_fleet
-QF,73H,0,12,0,156,76,"Boeing 737-800, the configuration of 72 of 76 aircraft",https://en.wikipedia.org/wiki/Qantas_fleet
-QF,789,0,42,28,166,14,Boeing 787-9,https://en.wikipedia.org/wiki/Qantas_fleet
-QF,223,0,10,0,127,18,Airbus A220-300 of QantasLink,https://en.wikipedia.org/wiki/QantasLink
-QF,DH4,0,0,0,74,43,"De Havilland Canada Dash 8-400 of QantasLink, the configuration of 31 of 43 aircraft",https://en.wikipedia.org/wiki/QantasLink
-DE,320,0,24,0,156,9,Airbus A320-200,https://en.wikipedia.org/wiki/Condor_(airline)
-DE,32N,0,24,0,156,7,Airbus A320neo,https://en.wikipedia.org/wiki/Condor_(airline)
-DE,321,0,24,0,186,12,"Airbus A321-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Condor_(airline)
-DE,339,0,30,64,216,18,Airbus A330-900,https://en.wikipedia.org/wiki/Condor_(airline)
+carrier,type,first,business,premium_economy,main,aircraft,source,page,divider
+network,AT7,0,0,0,70,0,,,
+network,E75,0,12,0,64,0,"American Eagle, Embraer 175",,
+network,320,0,12,0,138,0,"American Airlines, Airbus A320-200",,
+network,73H,0,16,0,156,0,"American Airlines, Boeing 737-800",,
+network,321,0,20,0,170,0,"American Airlines, Airbus A321-200",,
+network,789,0,30,21,234,0,"American Airlines, Boeing 787-9",,
+network,77W,8,52,28,216,0,"American Airlines, Boeing 777-300ER",,
+network,CNC,0,0,0,9,0,,,
+network,BE1,0,0,0,19,0,,,
+network,DHT,0,0,0,19,0,,,
+network,SF3,0,0,0,34,0,,,
+network,DH1,0,0,0,37,0,,,
+network,DH3,0,0,0,50,0,,,
+network,AT5,0,0,0,48,0,,,
+network,CR2,0,0,0,50,0,,,
+network,ER4,0,0,0,50,0,,,
+network,CR7,0,11,0,59,0,,,
+network,E70,0,6,0,60,0,"Embraer 170, 2 classes",,
+network,E95,0,12,0,88,0,"Embraer 195, 2 classes",,
+network,717,0,13,0,93,0,"Boeing 717-200, 106 seats in 2 classes",,
+network,739,0,17,0,161,0,,,
+network,7M9,0,16,0,177,0,"Boeing 737 MAX 9, 2 classes",,
+network,319,0,8,0,120,0,"American Airlines, Airbus A319",,
+network,73G,0,12,0,114,0,"United Airlines, Boeing 737-700",,
+network,E90,0,20,0,80,0,"KLM Cityhopper, Embraer 190",,
+network,7M8,0,16,0,150,0,"United Airlines, Boeing 737 MAX 8",,
+network,CR9,0,12,0,64,0,"American Eagle, Bombardier CRJ900",,
+network,DH4,0,0,10,68,0,"WestJet Encore, De Havilland Dash 8-400",,
+network,333,0,34,21,227,0,"Delta Air Lines, Airbus A330-300",,
+network,752,0,20,0,179,0,"Delta Air Lines, Boeing 757-200",,
+network,32Q,0,20,0,176,0,"American Airlines, Airbus A321neo",,
+network,763,0,26,18,172,0,"Delta Air Lines, Boeing 767-300ER",,
+network,332,0,34,21,168,0,"Delta Air Lines, Airbus A330-200",,
+network,788,0,20,28,186,0,"American Airlines, Boeing 787-8",,
+network,772,0,37,24,212,0,"American Airlines, Boeing 777-200ER",,
+network,223,0,12,0,118,0,"Delta Air Lines, Airbus A220-300",,
+network,32N,0,12,0,138,0,,,
+network,359,0,40,40,195,0,"Delta Air Lines, Airbus A350-900",,
+network,744,0,67,32,272,0,"Lufthansa, Boeing 747-400",,
+lcc,AT7,0,0,0,70,0,,,
+lcc,E75,0,0,0,76,0,,,
+lcc,320,0,0,0,180,0,"easyJet, Airbus A320-200",,
+lcc,73H,0,0,0,175,0,"Southwest Airlines, Boeing 737-800",,
+lcc,321,0,0,0,220,0,,,
+lcc,789,0,35,0,340,0,"Scoot, Boeing 787-9",,
+lcc,77W,0,40,0,380,0,,,
+lcc,CNC,0,0,0,9,0,,,
+lcc,BE1,0,0,0,19,0,,,
+lcc,DHT,0,0,0,19,0,,,
+lcc,SF3,0,0,0,34,0,,,
+lcc,DH1,0,0,0,37,0,,,
+lcc,DH3,0,0,0,50,0,,,
+lcc,AT5,0,0,0,48,0,,,
+lcc,CR2,0,0,0,50,0,,,
+lcc,ER4,0,0,0,50,0,,,
+lcc,CR7,0,0,0,70,0,,,
+lcc,E70,0,0,0,72,0,,,
+lcc,E95,0,0,0,122,0,,,
+lcc,717,0,0,0,117,0,"Boeing 717-200, 1 class",,
+lcc,739,0,0,0,180,0,,,
+lcc,7M9,0,0,0,193,0,,,
+lcc,319,0,0,0,156,0,"easyJet, Airbus A319",,
+lcc,73G,0,0,0,137,0,"Southwest Airlines, Boeing 737-700",,
+lcc,E90,0,0,0,100,0,,,
+lcc,7M8,0,0,0,175,0,"Southwest Airlines, Boeing 737 MAX 8",,
+lcc,CR9,0,0,0,76,0,,,
+lcc,DH4,0,0,0,78,0,,,
+lcc,333,0,0,0,290,0,,,
+lcc,752,0,0,0,190,0,,,
+lcc,32Q,0,0,0,200,0,"JetBlue, Airbus A321neo",,
+lcc,763,0,0,0,240,0,,,
+lcc,332,0,0,0,260,0,,,
+lcc,788,0,0,0,240,0,,,
+lcc,772,0,0,0,300,0,,,
+lcc,223,0,0,0,140,0,"JetBlue, Airbus A220-300",,
+lcc,32N,0,0,0,186,0,"easyJet, Airbus A320neo",,
+lcc,359,0,0,0,315,0,,,
+lcc,744,0,0,0,400,0,,,
+ulcc,AT7,0,0,0,70,0,,,
+ulcc,E75,0,0,0,76,0,,,
+ulcc,320,0,0,0,180,0,"Frontier Airlines, Airbus A320-200",,
+ulcc,73H,0,0,0,189,0,"Ryanair, Boeing 737-800",,
+ulcc,321,0,0,0,230,0,"Frontier Airlines, Airbus A321-200",,
+ulcc,789,0,0,0,290,0,,,
+ulcc,77W,0,0,0,360,0,,,
+ulcc,CNC,0,0,0,9,0,,,
+ulcc,BE1,0,0,0,19,0,,,
+ulcc,DHT,0,0,0,19,0,,,
+ulcc,SF3,0,0,0,34,0,,,
+ulcc,DH1,0,0,0,37,0,,,
+ulcc,DH3,0,0,0,50,0,,,
+ulcc,AT5,0,0,0,48,0,,,
+ulcc,CR2,0,0,0,50,0,,,
+ulcc,ER4,0,0,0,50,0,,,
+ulcc,CR7,0,0,0,70,0,,,
+ulcc,E70,0,0,0,72,0,,,
+ulcc,E95,0,0,0,124,0,,,
+ulcc,717,0,0,0,117,0,"Boeing 717-200, 1 class",,
+ulcc,739,0,0,0,215,0,,,
+ulcc,7M9,0,0,0,220,0,,,
+ulcc,319,0,0,0,156,0,"Allegiant Air, Airbus A319",,
+ulcc,73G,0,0,0,137,0,,,
+ulcc,E90,0,0,0,100,0,,,
+ulcc,7M8,0,0,0,197,0,"Ryanair, Boeing 737 MAX 8-200",,
+ulcc,CR9,0,0,0,76,0,,,
+ulcc,DH4,0,0,0,78,0,,,
+ulcc,333,0,0,0,290,0,,,
+ulcc,752,0,0,0,190,0,,,
+ulcc,32Q,0,0,0,240,0,"Frontier Airlines, Airbus A321neo",,
+ulcc,763,0,0,0,240,0,,,
+ulcc,332,0,0,0,260,0,,,
+ulcc,788,0,0,0,240,0,,,
+ulcc,772,0,0,0,300,0,,,
+ulcc,223,0,0,0,140,0,,,
+ulcc,32N,0,0,0,186,0,"Frontier Airlines, Airbus A320neo",,
+ulcc,359,0,0,0,315,0,,,
+ulcc,744,0,0,0,400,0,,,
+EK,77W,6,38,24,256,113,"Boeing 777-300ER, the first of 6 configurations of the page",https://en.wikipedia.org/wiki/Emirates_fleet,
+EK,388,14,76,56,322,116,"Airbus A380-800, the first of 9 configurations of the page",https://en.wikipedia.org/wiki/Emirates_fleet,
+EK,359,0,32,28,238,33,"Airbus A350-900, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Emirates_fleet,
+EK,772,0,38,24,214,10,Boeing 777-200LR,https://en.wikipedia.org/wiki/Emirates_fleet,
+QR,320,0,12,0,120,27,"Airbus A320-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Qatar_Airways_fleet,
+QR,77W,0,42,0,312,57,"Boeing 777-300ER, the first of 5 configurations of the page",https://en.wikipedia.org/wiki/Qatar_Airways_fleet,
+QR,788,0,22,0,232,32,"Boeing 787-8, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Qatar_Airways_fleet,
+QR,789,0,30,0,281,27,Boeing 787-9,https://en.wikipedia.org/wiki/Qatar_Airways_fleet,
+QR,351,0,46,0,281,28,"Airbus A350-1000, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Qatar_Airways_fleet,
+QR,359,0,36,0,247,34,Airbus A350-900,https://en.wikipedia.org/wiki/Qatar_Airways_fleet,
+QR,772,0,42,0,230,7,"Boeing 777-200LR, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Qatar_Airways_fleet,
+QR,388,8,48,0,461,8,Airbus A380-800,https://en.wikipedia.org/wiki/Qatar_Airways_fleet,
+SV,320,0,12,0,132,37,"Airbus A320-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Saudia,
+SV,321,0,20,0,145,15,Airbus A321-200,https://en.wikipedia.org/wiki/Saudia,
+SV,333,0,36,0,262,31,"Airbus A330-300, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Saudia,
+SV,77W,12,36,0,242,37,"Boeing 777-300ER, the first of 5 configurations of the page",https://en.wikipedia.org/wiki/Saudia,
+SV,789,0,24,0,274,13,Boeing 787-9,https://en.wikipedia.org/wiki/Saudia,
+TK,319,0,0,0,132,6,Airbus A319-100; the page has no count for business,https://en.wikipedia.org/wiki/Turkish_Airlines_fleet,
+TK,320,0,0,0,159,21,"Airbus A320-200, the first of 3 configurations of the page; the page has no count for business",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet,
+TK,321,0,20,0,158,67,"Airbus A321-200, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet,
+TK,332,0,24,0,222,12,"Airbus A330-200, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet,
+TK,333,0,28,0,261,37,"Airbus A330-300, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet,
+TK,359,0,28,0,288,36,"Airbus A350-900, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet,
+TK,73H,0,16,0,135,40,Boeing 737-800,https://en.wikipedia.org/wiki/Turkish_Airlines_fleet,
+TK,739,0,16,0,135,15,"Boeing 737-900ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet,
+TK,77W,0,49,0,300,34,"Boeing 777-300ER, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Turkish_Airlines_fleet,
+TK,789,0,30,0,270,25,Boeing 787-9,https://en.wikipedia.org/wiki/Turkish_Airlines_fleet,
+LH,319,0,0,0,138,22,"Airbus A319-100; the page has ""var."" for business and economy",https://en.wikipedia.org/wiki/Lufthansa_fleet,4/6
+LH,320,0,0,0,168,44,"Airbus A320-200; the page has ""var."" for business and economy",https://en.wikipedia.org/wiki/Lufthansa_fleet,4/6
+LH,321,0,0,0,200,52,"Airbus A321-100 and A321-200; the page has ""var."" for business and economy",https://en.wikipedia.org/wiki/Lufthansa_fleet,4/6
+LH,32N,0,0,0,180,43,"Airbus A320neo; the page has ""var."" for business and economy",https://en.wikipedia.org/wiki/Lufthansa_fleet,4/6
+LH,32Q,0,0,0,215,20,"Airbus A321neo; the page has ""var."" for business and economy",https://en.wikipedia.org/wiki/Lufthansa_fleet,4/6
+LH,333,0,42,28,185,3,Airbus A330-300,https://en.wikipedia.org/wiki/Lufthansa_fleet,
+LH,359,0,48,21,224,31,"Airbus A350-900, the configuration of 17 of 31 aircraft",https://en.wikipedia.org/wiki/Lufthansa_fleet,
+LH,351,4,49,35,212,1,Airbus A350-1000,https://en.wikipedia.org/wiki/Lufthansa_fleet,
+LH,388,8,78,52,371,8,Airbus A380-800,https://en.wikipedia.org/wiki/Lufthansa_fleet,
+LH,744,0,67,32,272,8,Boeing 747-400,https://en.wikipedia.org/wiki/Lufthansa_fleet,
+LH,74H,8,80,32,244,17,Boeing 747-8I,https://en.wikipedia.org/wiki/Lufthansa_fleet,
+LH,789,0,28,28,231,21,"Boeing 787-9, the configuration of 17 of 21 aircraft",https://en.wikipedia.org/wiki/Lufthansa_fleet,
+LH,CR9,0,0,0,90,27,"Bombardier CRJ900 of Lufthansa CityLine; the page has ""var"" for the cabins",https://en.wikipedia.org/wiki/Lufthansa_CityLine,
+BA,319,0,40,0,83,23,Airbus A319-100,https://en.wikipedia.org/wiki/British_Airways_fleet,4/6
+BA,320,0,48,0,108,47,Airbus A320-200,https://en.wikipedia.org/wiki/British_Airways_fleet,4/6
+BA,32N,0,48,0,108,36,Airbus A320neo,https://en.wikipedia.org/wiki/British_Airways_fleet,4/6
+BA,32Q,0,56,0,136,20,Airbus A321neo,https://en.wikipedia.org/wiki/British_Airways_fleet,4/6
+BA,351,0,56,56,219,18,Airbus A350-1000,https://en.wikipedia.org/wiki/British_Airways_fleet,
+BA,388,14,97,55,303,12,Airbus A380-800,https://en.wikipedia.org/wiki/British_Airways_fleet,
+BA,772,8,49,40,138,43,"Boeing 777-200ER, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/British_Airways_fleet,
+BA,77W,8,76,40,132,16,Boeing 777-300ER; the cabins of the page are 256 seats and its total is 258,https://en.wikipedia.org/wiki/British_Airways_fleet,
+BA,789,8,37,39,130,18,"Boeing 787-9, the first of 2 configurations of the page; its cabins are 214 seats and its total is 215",https://en.wikipedia.org/wiki/British_Airways_fleet,
+BA,788,0,31,37,136,12,Boeing 787-8,https://en.wikipedia.org/wiki/British_Airways_fleet,
+BA,781,8,48,35,165,14,Boeing 787-10,https://en.wikipedia.org/wiki/British_Airways_fleet,
+BA,E90,0,0,0,106,20,Embraer E190 of BA CityFlyer; the page has 1 count of passengers,https://en.wikipedia.org/wiki/BA_CityFlyer,
+AF,319,0,0,0,142,1,"Airbus A319-100, the first of 2 configurations of the page; the page has no count for business",https://en.wikipedia.org/wiki/Air_France_fleet,4/6
+AF,320,0,0,0,174,35,"Airbus A320-200, the first of 2 configurations of the page; the page has no count for business",https://en.wikipedia.org/wiki/Air_France_fleet,4/6
+AF,321,0,0,0,200,8,"Airbus A321-200, the first of 2 configurations of the page; the page has no count for business",https://en.wikipedia.org/wiki/Air_France_fleet,4/6
+AF,223,0,0,0,148,60,Airbus A220-300; the page has no count for business,https://en.wikipedia.org/wiki/Air_France_fleet,
+AF,332,0,36,21,167,5,Airbus A330-200,https://en.wikipedia.org/wiki/Air_France_fleet,
+AF,359,0,48,32,212,44,"Airbus A350-900, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Air_France_fleet,
+AF,772,0,28,32,268,18,Boeing 777-200ER,https://en.wikipedia.org/wiki/Air_France_fleet,
+AF,77W,4,58,28,206,43,"Boeing 777-300ER, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/Air_France_fleet,
+AF,789,0,30,21,228,10,Boeing 787-9,https://en.wikipedia.org/wiki/Air_France_fleet,
+AF,E70,0,0,0,76,10,Embraer 170 of Air France Hop; the page has 1 count of passengers,https://en.wikipedia.org/wiki/Air_France_Hop,
+AF,E90,0,0,0,100,28,Embraer 190 of Air France Hop; the page has 1 count of passengers,https://en.wikipedia.org/wiki/Air_France_Hop,
+KL,332,0,18,0,246,5,Airbus A330-200; 36 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet,
+KL,333,0,30,0,262,5,Airbus A330-300; 40 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet,
+KL,359,0,34,26,271,1,Airbus A350-900; 33 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet,
+KL,73G,0,20,0,112,6,Boeing 737-700; 6 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet,
+KL,73H,0,20,0,156,26,Boeing 737-800; 6 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet,
+KL,739,0,20,0,162,5,Boeing 737-900; 30 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet,
+KL,772,0,35,24,229,15,Boeing 777-200ER; 54 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet,
+KL,77W,0,35,24,322,16,Boeing 777-300ER; 56 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet,
+KL,789,0,30,21,224,13,Boeing 787-9; 48 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet,
+KL,781,0,38,28,252,15,Boeing 787-10; 39 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet,
+KL,32Q,0,30,0,197,18,Airbus A321neo; 6 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_fleet,
+KL,E75,0,20,0,68,17,Embraer 175 of KLM Cityhopper; 8 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_Cityhopper,
+KL,E90,0,20,0,80,16,Embraer 190 of KLM Cityhopper; 8 of the main cabin's seats have more room,https://en.wikipedia.org/wiki/KLM_Cityhopper,
+UA,319,0,12,0,114,62,Airbus A319-100,https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,320,0,12,0,138,59,Airbus A320-200,https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,32Q,0,20,0,180,83,"Airbus A321neo, the configuration of 77 of 83 aircraft",https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,73G,0,12,0,114,40,Boeing 737-700,https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,73H,0,16,0,150,141,Boeing 737-800,https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,739,0,20,0,159,148,Boeing 737-900 and 737-900ER,https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,7M8,0,16,0,150,123,Boeing 737 MAX 8,https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,7M9,0,20,0,159,197,Boeing 737 MAX 9,https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,752,0,16,0,160,40,Boeing 757-200,https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,763,0,46,22,99,37,"Boeing 767-300ER, the configuration of 24 of 37 aircraft",https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,772,0,50,24,202,74,"Boeing 777-200ER, the configuration of 51 of 74 Boeing 777-200 and 777-200ER",https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,77W,0,60,24,266,22,Boeing 777-300ER,https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,788,0,28,21,194,12,Boeing 787-8,https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,789,0,48,21,188,66,"Boeing 787-9, the configuration of 48 of 66 aircraft",https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,781,0,44,21,253,21,Boeing 787-10,https://en.wikipedia.org/wiki/United_Airlines_fleet,
+UA,E75,0,12,0,64,252,"Embraer 175 of United Express, the configuration of 153 of 252 aircraft",https://en.wikipedia.org/wiki/United_Express,
+UA,CR7,0,10,0,40,103,"Bombardier CRJ550 of United Express, which the record of the United States has as a CRJ700",https://en.wikipedia.org/wiki/United_Express,
+UA,CR2,0,0,0,50,60,Bombardier CRJ200 of United Express,https://en.wikipedia.org/wiki/United_Express,
+UA,ER4,0,0,0,50,46,Embraer ERJ 145 of United Express,https://en.wikipedia.org/wiki/United_Express,
+AA,319,0,8,0,120,132,"Airbus A319-100, the configuration of 126 of 132 aircraft",https://en.wikipedia.org/wiki/American_Airlines_fleet,
+AA,320,0,12,0,138,48,Airbus A320-200,https://en.wikipedia.org/wiki/American_Airlines_fleet,
+AA,321,0,20,0,170,218,"Airbus A321-200, the configuration of 203 of 218 aircraft",https://en.wikipedia.org/wiki/American_Airlines_fleet,
+AA,32Q,0,20,0,176,84,"Airbus A321neo, the configuration of 74 of 84 aircraft",https://en.wikipedia.org/wiki/American_Airlines_fleet,
+AA,73H,0,16,0,156,303,Boeing 737-800,https://en.wikipedia.org/wiki/American_Airlines_fleet,
+AA,772,0,37,24,212,47,Boeing 777-200ER,https://en.wikipedia.org/wiki/American_Airlines_fleet,
+AA,77W,8,52,28,216,20,"Boeing 777-300ER, the configuration of 19 of 20 aircraft",https://en.wikipedia.org/wiki/American_Airlines_fleet,
+AA,788,0,20,28,186,37,Boeing 787-8,https://en.wikipedia.org/wiki/American_Airlines_fleet,
+AA,789,0,30,21,234,33,"Boeing 787-9, the configuration of 22 of 33 aircraft",https://en.wikipedia.org/wiki/American_Airlines_fleet,
+AA,CR7,0,9,0,56,131,Bombardier CRJ700 of American Eagle,https://en.wikipedia.org/wiki/American_Eagle_(airline_brand),
+AA,CR9,0,12,0,64,103,Bombardier CRJ900 of American Eagle,https://en.wikipedia.org/wiki/American_Eagle_(airline_brand),
+AA,ER4,0,0,0,50,67,Embraer ERJ 145 of American Eagle,https://en.wikipedia.org/wiki/American_Eagle_(airline_brand),
+AA,E70,0,12,0,54,56,Embraer 170 of American Eagle; the page has 65 seats with 1 seat blocked,https://en.wikipedia.org/wiki/American_Eagle_(airline_brand),
+AA,E75,0,12,0,64,220,Embraer 175 of American Eagle,https://en.wikipedia.org/wiki/American_Eagle_(airline_brand),
+DL,221,0,12,0,97,45,Airbus A220-100,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,223,0,12,0,118,47,Airbus A220-300,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,319,0,12,0,120,57,Airbus A319-100,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,320,0,16,0,141,40,Airbus A320-200,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,321,0,20,0,171,127,Airbus A321-200,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,332,0,34,21,168,11,Airbus A330-200,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,333,0,34,21,227,31,Airbus A330-300,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,339,0,29,28,224,39,Airbus A330-900,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,359,0,40,40,195,41,"Airbus A350-900, the configuration of 24 of 41 aircraft",https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,717,0,12,0,98,74,Boeing 717-200,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,73H,0,16,0,144,77,Boeing 737-800,https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,739,0,20,0,160,163,"Boeing 737-900ER, the configuration of 130 of 163 aircraft",https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,752,0,20,0,179,72,"Boeing 757-200, the configuration of 43 of 72 aircraft",https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,763,0,26,18,172,37,"Boeing 767-300ER, the configuration of 32 of 37 aircraft",https://en.wikipedia.org/wiki/Delta_Air_Lines_fleet,
+DL,CR7,0,9,0,60,24,Bombardier CRJ700 of Delta Connection,https://en.wikipedia.org/wiki/Delta_Connection,
+DL,CR9,0,12,0,64,162,"Bombardier CRJ900 of Delta Connection, the configuration of 106 aircraft or more of 162",https://en.wikipedia.org/wiki/Delta_Connection,
+DL,E75,0,12,0,64,132,"Embraer 175 of Delta Connection, the configuration of 95 of 132 aircraft",https://en.wikipedia.org/wiki/Delta_Connection,
+AC,223,0,12,0,125,47,Airbus A220-300,https://en.wikipedia.org/wiki/Air_Canada_fleet,
+AC,320,0,12,0,156,16,Airbus A320-200,https://en.wikipedia.org/wiki/Air_Canada_fleet,
+AC,333,0,32,24,241,20,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_Canada_fleet,
+AC,772,0,40,24,236,6,Boeing 777-200LR,https://en.wikipedia.org/wiki/Air_Canada_fleet,
+AC,77W,0,40,24,336,19,"Boeing 777-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_Canada_fleet,
+AC,788,0,20,21,214,8,Boeing 787-8,https://en.wikipedia.org/wiki/Air_Canada_fleet,
+AC,789,0,30,21,247,32,Boeing 787-9,https://en.wikipedia.org/wiki/Air_Canada_fleet,
+AC,7M8,0,16,0,153,35,"Boeing 737 MAX 8, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_Canada_fleet,
+AC,319,0,12,0,124,12,Airbus A319-100 of Air Canada Rouge,https://en.wikipedia.org/wiki/Air_Canada_Rouge,
+AC,CR9,0,12,0,64,31,Bombardier CRJ900 of Air Canada Express,https://en.wikipedia.org/wiki/Air_Canada_Express,
+AC,E75,0,12,0,64,25,Embraer 175 of Air Canada Express,https://en.wikipedia.org/wiki/Air_Canada_Express,
+AC,DH4,0,0,0,78,41,"De Havilland Canada Dash 8-400 of Air Canada Express, the configuration of 31 of 41 aircraft",https://en.wikipedia.org/wiki/Air_Canada_Express,
+AS,73G,0,12,0,112,11,Boeing 737-700,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet,
+AS,73H,0,16,0,145,59,Boeing 737-800,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet,
+AS,739,0,16,0,162,79,Boeing 737-900ER,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet,
+AS,7M8,0,16,0,151,20,"Boeing 737 MAX 8, the configuration of 16 of 20 aircraft",https://en.wikipedia.org/wiki/Alaska_Airlines_fleet,
+AS,7M9,0,16,0,162,80,Boeing 737 MAX 9,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet,
+AS,789,0,34,0,266,5,Boeing 787-9,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet,
+AS,E75,0,12,0,64,93,Embraer 175 of Horizon Air and SkyWest Airlines,https://en.wikipedia.org/wiki/Alaska_Airlines_fleet,
+AS,332,0,18,0,260,24,"Airbus A330-200 of Hawaiian Airlines, which Alaska Airlines operates",https://en.wikipedia.org/wiki/Hawaiian_Airlines,
+AS,717,0,8,0,120,19,Boeing 717-200 of Hawaiian Airlines,https://en.wikipedia.org/wiki/Hawaiian_Airlines,
+AS,32Q,0,16,0,173,18,Airbus A321neo of Hawaiian Airlines,https://en.wikipedia.org/wiki/Hawaiian_Airlines,
+WN,73G,0,0,0,137,271,Boeing 737-700,https://en.wikipedia.org/wiki/Southwest_Airlines_fleet,
+WN,73H,0,0,0,175,189,Boeing 737-800,https://en.wikipedia.org/wiki/Southwest_Airlines_fleet,
+WN,7M8,0,0,0,175,358,Boeing 737 MAX 8,https://en.wikipedia.org/wiki/Southwest_Airlines_fleet,
+B6,223,0,0,0,140,67,Airbus A220-300,https://en.wikipedia.org/wiki/JetBlue_fleet,
+B6,320,0,0,0,162,129,"Airbus A320-200, the configuration of 123 of 129 aircraft",https://en.wikipedia.org/wiki/JetBlue_fleet,
+B6,321,0,16,0,143,63,"Airbus A321-200, the configuration of 35 of 63 aircraft",https://en.wikipedia.org/wiki/JetBlue_fleet,
+B6,32Q,0,0,0,200,28,"Airbus A321neo, the configuration of 16 of 28 aircraft",https://en.wikipedia.org/wiki/JetBlue_fleet,
+F9,320,0,0,0,180,6,Airbus A320-200,https://en.wikipedia.org/wiki/Frontier_Airlines_fleet,
+F9,32N,0,0,0,186,94,Airbus A320neo,https://en.wikipedia.org/wiki/Frontier_Airlines_fleet,
+F9,321,0,0,0,230,21,Airbus A321-200,https://en.wikipedia.org/wiki/Frontier_Airlines_fleet,
+F9,32Q,0,0,0,240,62,Airbus A321neo,https://en.wikipedia.org/wiki/Frontier_Airlines_fleet,
+FR,73H,0,0,0,189,410,Boeing 737-800,https://en.wikipedia.org/wiki/Ryanair,
+FR,7M8,0,0,0,197,210,Boeing 737 MAX 8-200,https://en.wikipedia.org/wiki/Ryanair,
+FR,320,0,0,0,180,26,Airbus A320-200 of Lauda Europe,https://en.wikipedia.org/wiki/Ryanair,
+U2,319,0,0,0,156,82,Airbus A319-100,https://en.wikipedia.org/wiki/EasyJet,
+U2,320,0,0,0,186,180,"Airbus A320-200, the configuration of 155 of 180 aircraft",https://en.wikipedia.org/wiki/EasyJet,
+U2,32N,0,0,0,186,75,"Airbus A320neo, the configuration of 72 of 75 aircraft",https://en.wikipedia.org/wiki/EasyJet,
+U2,32Q,0,0,0,235,21,Airbus A321neo,https://en.wikipedia.org/wiki/EasyJet,
+W6,320,0,0,0,180,12,"Airbus A320-200, the first of 2 counts of seats of the page",https://en.wikipedia.org/wiki/Wizz_Air,
+W6,321,0,0,0,230,35,Airbus A321-200,https://en.wikipedia.org/wiki/Wizz_Air,
+W6,32Q,0,0,0,239,71,Airbus A321neo,https://en.wikipedia.org/wiki/Wizz_Air,
+DY,73H,0,0,0,186,61,"Boeing 737-800, the first of 2 counts of seats of the page",https://en.wikipedia.org/wiki/Norwegian_Air_Shuttle,
+DY,7M8,0,0,0,189,35,Boeing 737 MAX 8,https://en.wikipedia.org/wiki/Norwegian_Air_Shuttle,
+TO,73H,0,0,0,189,64,Boeing 737-800,https://en.wikipedia.org/wiki/Transavia_France,
+TO,32N,0,0,0,186,31,Airbus A320neo,https://en.wikipedia.org/wiki/Transavia_France,
+AK,320,0,0,0,180,70,"Airbus A320-200, the first of 2 counts of seats of the page",https://en.wikipedia.org/wiki/AirAsia,
+AK,32N,0,0,0,186,29,Airbus A320neo,https://en.wikipedia.org/wiki/AirAsia,
+AK,32Q,0,0,0,236,8,Airbus A321neo,https://en.wikipedia.org/wiki/AirAsia,
+CZ,320,0,8,24,120,93,"Airbus A320-200, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet,
+CZ,32N,0,4,24,138,74,Airbus A320neo,https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet,
+CZ,321,0,12,24,143,81,"Airbus A321-200, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet,
+CZ,32Q,0,4,24,167,94,"Airbus A321neo, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet,
+CZ,333,0,30,0,253,25,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet,
+CZ,359,0,28,24,262,20,"Airbus A350-900, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet,
+CZ,73H,0,8,24,132,153,"Boeing 737-800, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet,
+CZ,7M8,0,4,24,150,48,Boeing 737 MAX 8,https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet,
+CZ,77W,0,28,28,305,15,Boeing 777-300ER,https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet,
+CZ,789,0,28,28,220,21,"Boeing 787-9, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Southern_Airlines_fleet,
+MU,319,0,8,0,114,31,Airbus A319-100,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet,
+MU,320,0,8,0,150,134,Airbus A320-200,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet,
+MU,32N,0,8,18,132,123,Airbus A320neo,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet,
+MU,321,0,20,0,155,74,"Airbus A321-200, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet,
+MU,332,0,30,0,202,30,"Airbus A330-200, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet,
+MU,333,0,38,0,262,26,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet,
+MU,359,4,36,32,216,20,Airbus A350-900,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet,
+MU,73G,0,8,0,126,36,"Boeing 737-700, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet,
+MU,73H,0,20,0,138,100,"Boeing 737-800, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet,
+MU,77W,6,52,0,258,20,Boeing 777-300ER,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet,
+MU,789,4,26,28,227,7,Boeing 787-9,https://en.wikipedia.org/wiki/China_Eastern_Airlines_fleet,
+CA,319,0,8,0,120,19,Airbus A319-100,https://en.wikipedia.org/wiki/Air_China_fleet,
+CA,320,0,8,0,150,38,Airbus A320-200,https://en.wikipedia.org/wiki/Air_China_fleet,
+CA,321,0,16,0,161,61,"Airbus A321-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_China_fleet,
+CA,332,0,30,0,207,15,"Airbus A330-200, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Air_China_fleet,
+CA,333,0,30,16,255,28,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_China_fleet,
+CA,359,0,32,24,256,30,Airbus A350-900,https://en.wikipedia.org/wiki/Air_China_fleet,
+CA,73G,0,8,0,120,14,Boeing 737-700,https://en.wikipedia.org/wiki/Air_China_fleet,
+CA,73H,0,12,0,147,98,"Boeing 737-800, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Air_China_fleet,
+CA,744,10,42,0,292,2,Boeing 747-400,https://en.wikipedia.org/wiki/Air_China_fleet,
+CA,74H,12,54,66,233,7,Boeing 747-8I,https://en.wikipedia.org/wiki/Air_China_fleet,
+CA,77W,8,42,0,261,28,"Boeing 777-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Air_China_fleet,
+CA,789,0,30,34,229,14,Boeing 787-9,https://en.wikipedia.org/wiki/Air_China_fleet,
+HU,32N,0,8,0,164,10,Airbus A320neo,https://en.wikipedia.org/wiki/Hainan_Airlines,
+HU,332,0,36,0,178,6,"Airbus A330-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Hainan_Airlines,
+HU,333,0,32,0,260,22,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Hainan_Airlines,
+HU,339,0,24,0,277,1,Airbus A330-900,https://en.wikipedia.org/wiki/Hainan_Airlines,
+HU,73H,0,8,0,156,126,"Boeing 737-800, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/Hainan_Airlines,
+HU,788,0,36,0,177,10,Boeing 787-8,https://en.wikipedia.org/wiki/Hainan_Airlines,
+HU,789,0,30,0,259,28,"Boeing 787-9, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Hainan_Airlines,
+KE,223,0,0,0,140,10,Airbus A220-300,https://en.wikipedia.org/wiki/Korean_Air_fleet,
+KE,321,0,12,0,162,10,Airbus A321-200,https://en.wikipedia.org/wiki/Korean_Air_fleet,
+KE,333,0,24,0,248,31,"Airbus A330-300, the first of 5 configurations of the page",https://en.wikipedia.org/wiki/Korean_Air_fleet,
+KE,359,0,28,0,283,18,Airbus A350-900,https://en.wikipedia.org/wiki/Korean_Air_fleet,
+KE,388,12,94,0,301,11,"Airbus A380-800, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Korean_Air_fleet,
+KE,73H,0,12,0,126,2,Boeing 737-800,https://en.wikipedia.org/wiki/Korean_Air_fleet,
+KE,739,0,8,0,180,15,"Boeing 737-900, the configuration of 9 of 15 Boeing 737-900 and 737-900ER",https://en.wikipedia.org/wiki/Korean_Air_fleet,
+KE,74H,6,48,0,314,4,Boeing 747-8I,https://en.wikipedia.org/wiki/Korean_Air_fleet,
+KE,772,0,22,0,278,9,"Boeing 777-200ER, the first of 4 configurations of the page",https://en.wikipedia.org/wiki/Korean_Air_fleet,
+KE,77W,8,42,0,227,25,"Boeing 777-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Korean_Air_fleet,
+KE,789,0,24,0,245,14,"Boeing 787-9, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Korean_Air_fleet,
+KE,781,0,36,0,289,18,Boeing 787-10,https://en.wikipedia.org/wiki/Korean_Air_fleet,
+NH,32N,0,8,0,138,11,Airbus A320neo,https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet,
+NH,321,0,8,0,186,4,Airbus A321-200,https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet,
+NH,388,8,56,73,383,3,Airbus A380-800,https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet,
+NH,73H,0,8,0,158,38,"Boeing 737-800, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet,
+NH,763,0,35,0,167,15,"Boeing 767-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet,
+NH,772,0,28,0,364,8,Boeing 777-200ER,https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet,
+NH,77W,8,68,24,112,13,"Boeing 777-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet,
+NH,788,0,32,14,138,34,"Boeing 787-8, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet,
+NH,789,0,48,21,137,44,"Boeing 787-9, the first of 5 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet,
+NH,781,0,38,21,235,8,"Boeing 787-10, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/All_Nippon_Airways_fleet,
+CX,32Q,0,12,0,190,17,"Airbus A321neo, the configuration of 16 of 17 aircraft",https://en.wikipedia.org/wiki/Cathay_Pacific_fleet,
+CX,333,0,39,21,191,43,"Airbus A330-300, the first of 6 configurations of the page",https://en.wikipedia.org/wiki/Cathay_Pacific_fleet,
+CX,359,0,38,28,214,30,Airbus A350-900,https://en.wikipedia.org/wiki/Cathay_Pacific_fleet,
+CX,351,0,46,32,256,18,Airbus A350-1000,https://en.wikipedia.org/wiki/Cathay_Pacific_fleet,
+CX,77W,0,45,48,268,35,"Boeing 777-300ER, the configuration of 19 of 35 aircraft",https://en.wikipedia.org/wiki/Cathay_Pacific_fleet,
+SQ,359,0,42,24,187,58,"Airbus A350-900, the first of 3 configurations of the page",https://en.wikipedia.org/wiki/Singapore_Airlines_fleet,
+SQ,388,6,78,44,343,12,Airbus A380-800; the 6 are the suites,https://en.wikipedia.org/wiki/Singapore_Airlines_fleet,
+SQ,7M8,0,10,0,144,26,Boeing 737 MAX 8,https://en.wikipedia.org/wiki/Singapore_Airlines_fleet,
+SQ,77W,4,48,28,184,22,Boeing 777-300ER,https://en.wikipedia.org/wiki/Singapore_Airlines_fleet,
+SQ,781,0,36,0,301,28,Boeing 787-10,https://en.wikipedia.org/wiki/Singapore_Airlines_fleet,
+SU,320,0,20,0,120,52,"Airbus A320-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Aeroflot_fleet,
+SU,32N,0,12,0,144,6,Airbus A320neo,https://en.wikipedia.org/wiki/Aeroflot_fleet,
+SU,321,0,28,0,142,32,"Airbus A321-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Aeroflot_fleet,
+SU,333,0,28,0,268,12,"Airbus A330-300, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Aeroflot_fleet,
+SU,359,0,28,24,264,7,Airbus A350-900,https://en.wikipedia.org/wiki/Aeroflot_fleet,
+SU,73H,0,20,0,138,37,Boeing 737-800,https://en.wikipedia.org/wiki/Aeroflot_fleet,
+SU,77W,0,30,48,324,22,"Boeing 777-300ER, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Aeroflot_fleet,
+QF,332,0,27,0,224,16,"Airbus A330-200, the first of 2 configurations of 8 aircraft each",https://en.wikipedia.org/wiki/Qantas_fleet,
+QF,333,0,28,0,269,13,"Airbus A330-300, the configuration of 10 of 13 aircraft",https://en.wikipedia.org/wiki/Qantas_fleet,
+QF,388,14,70,60,341,10,Airbus A380-800,https://en.wikipedia.org/wiki/Qantas_fleet,
+QF,73H,0,12,0,156,76,"Boeing 737-800, the configuration of 72 of 76 aircraft",https://en.wikipedia.org/wiki/Qantas_fleet,
+QF,789,0,42,28,166,14,Boeing 787-9,https://en.wikipedia.org/wiki/Qantas_fleet,
+QF,223,0,10,0,127,18,Airbus A220-300 of QantasLink,https://en.wikipedia.org/wiki/QantasLink,
+QF,DH4,0,0,0,74,43,"De Havilland Canada Dash 8-400 of QantasLink, the configuration of 31 of 43 aircraft",https://en.wikipedia.org/wiki/QantasLink,
+DE,320,0,24,0,156,9,Airbus A320-200,https://en.wikipedia.org/wiki/Condor_(airline),
+DE,32N,0,24,0,156,7,Airbus A320neo,https://en.wikipedia.org/wiki/Condor_(airline),
+DE,321,0,24,0,186,12,"Airbus A321-200, the first of 2 configurations of the page",https://en.wikipedia.org/wiki/Condor_(airline),
+DE,339,0,30,64,216,18,Airbus A330-900,https://en.wikipedia.org/wiki/Condor_(airline),

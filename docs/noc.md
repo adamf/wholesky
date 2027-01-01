@@ -3386,17 +3386,77 @@ whole, and China Southern has 1.84 and is not.
 - The carrier has the name and the country of the table, and the mark
   `source` with the value `adsb-2026q3` in the manifest.
 
-**The lines.** The tables have no line of an aircraft. A rotation that
-flies each day leaves at its minute, or up to 30 minutes after it when
-an aircraft of its base is free then. A rotation that does not fly each
-day has 1 hour in the tables where its flights left at 3 or 4 hours of
-the week. It takes a time in which an aircraft of its base is free, the
-nearest to its minute.
+**The lines.** The tables have no line of an aircraft. A rotation of a
+carrier with a hub that flies each day leaves at its minute, or up to 30
+minutes after it when an aircraft of its base is free then. A rotation
+that does not fly each day has 1 hour in the tables where its flights
+left at 3 or 4 hours of the week. It takes a time in which an aircraft
+of its base is free, the nearest to its minute.
+
+**The week of an aircraft.** A planner makes the lines of the aircraft
+for each day of the week, and an aircraft flies 1 rotation on Monday and
+another on Tuesday at the same hour. The on-time record of the United
+States has the tail number of each flight: from 1 to 22 November 2025
+Frontier flew 632 pairs of airports with a direction in 1 week and 181
+to 536 of them on a day, with 96 aircraft on a Tuesday and 150 on a
+Sunday. The compiler has 4 rules for it (`internal/world/week.go`).
+
+- The days of the week of a rotation are before its minutes. The
+  rotations of a base of a carrier with bases, which is a low-cost
+  carrier, have their days so that each day of the week has the same
+  work at the base. The other rotations have the days of the record of
+  their carrier, as before.
+- A rotation of a base of the tables takes a time between 2 rotations of
+  an aircraft on the days on which it flies. A rotation of 3 days and a
+  rotation of the 4 other days have the same time of the same aircraft.
+- A carrier with bases has no bank. Its aircraft come back when the turn
+  at the other airport ends, and each of its rotations leaves when an
+  aircraft of the base is free, at the time nearest to its minute of the
+  tables. The base has 1 more aircraft only when no aircraft has the
+  time in its day.
+- An aircraft has a line for each day of the week. It takes a leg when
+  it is at the airport and through its turn on each day of the leg, and
+  each of its 7 lines is held to laws L1 to L3.
+
+| Carrier | Aircraft in lines before | Aircraft in lines | Aircraft in the tables | Legs for an aircraft and a day | The same in the file |
+| --- | --- | --- | --- | --- | --- |
+| Ryanair | 1,114 | 694 | 647 | 5.0 | 5.9 |
+| easyJet | 489 | 347 | 366 | 4.7 | 4.9 |
+| Wizz Air | 324 | 254 | 226 | 4.2 | 5.2 |
+| Vueling Airlines | 169 | 117 | 131 | 5.8 | 5.7 |
+| Eurowings | 160 | 120 | 121 | 4.1 | 4.9 |
+| Jetstar Airways | 136 | 97 | 97 | 4.2 | 4.1 |
+| Norwegian Air Shuttle | 123 | 81 | 100 | 5.3 | 5.4 |
+| Jet2.com | 138 | 108 | 143 | 3.6 | 3.9 |
+| WestJet | 155 | 114 | 160 | 4.0 | 3.2 |
+| Transavia France | 108 | 66 | 101 | 5.2 | 4.3 |
+
+The 36 carriers with bases whose lines changed had 5,598 aircraft in
+lines and have 4,595, and the tables have 4,649 of them. The world has
+27,112 aircraft in lines where it had 28,193. Jet2.com and Norwegian
+have fewer aircraft than the tables because the schedule has fewer of
+their flights: a pair with less than 5/14 of a flight a day is not in
+it. WestJet and Transavia France fly more legs a day in the schedule
+than their aircraft flew, and Ryanair, Wizz Air and Eurowings fewer:
+the rule fills the day of each carrier's aircraft in the same way.
+
+**The room before a ban.** The schedule by the local clock plans a
+flight to the minute at which a night ban begins at Frankfurt, Hamburg,
+Duesseldorf and Zurich: the rule of each has the hours of a planned
+flight and a leave for a flight that is late
+(de.wikipedia.org/wiki/Nachtflugverbot, read on 31 December 2026). At
+each other airport with a ban it leaves 60 minutes, as the schedule by
+the UTC clock does at each airport. The tables have 34 take-offs of
+Lufthansa at Frankfurt from 22:00 to 22:44 by the clock of the summer
+and none from 22:45. Lufthansa had 77 departures there from 20:00 to
+21:00 by the winter clock and none later. It has 19 and 58 from 21:00 to
+22:00, and 336 aircraft in lines where it had 359. Frankfurt has 47
+movements from 22:00 to 06:00, and its rule permits an average of 133.
 
 **The world of 31 December 2026, before and after.** The world has
 438 carriers where it had 432, and 101,818 flights on the
 day of the full schedule where it had 105,073. The mean day has
-93,261 flights and had 99,740. 28,193 aircraft are in
+93,261 flights and had 99,740. 27,112 aircraft are in
 lines, and 28,353 were. Of the flights of the day, 27,675 touch
 the United States and are of the T-100 table, 25,225 are of the tables
 of the flown flights, and 48,918 are of the 2014 file. Before,
@@ -3405,29 +3465,29 @@ of the flown flights, and 48,918 are of the 2014 file. Before,
 
 | Carrier | Flights a day in the tables | Flights of the mean day in the world | Aircraft in lines | Aircraft in the tables | Aircraft in lines before | Fleet on the carrier's page |
 | --- | --- | --- | --- | --- | --- | --- |
-| Ryanair | 3,718 | 3,278 | 1,114 | 647 | 1,518 | 651 |
-| easyJet | 1,771 | 1,546 | 489 | 366 | 647 | 356 |
-| Wizz Air | 1,110 | 973 | 324 | 226 | 251 | 118, and 127 at Wizz Air Malta |
-| Lufthansa | 1,090 | 1,061 | 360 | 364 | 312 | 274 |
-| Air France | 736 | 704 | 276 | 282 | 357 | no figure |
+| Ryanair | 3,718 | 3,278 | 694 | 647 | 1,518 | 651 |
+| easyJet | 1,771 | 1,546 | 347 | 366 | 647 | 356 |
+| Wizz Air | 1,110 | 973 | 254 | 226 | 251 | 118, and 127 at Wizz Air Malta |
+| Lufthansa | 1,090 | 1,061 | 336 | 364 | 312 | 274 |
+| Air France | 736 | 704 | 274 | 282 | 357 | no figure |
 | KLM | 634 | 621 | 213 | 202 | 142 | 126 |
-| British Airways | 840 | 815 | 322 | 299 | 222 | 254 |
-| Iberia | 490 | 460 | 165 | 150 | 114 | 92 |
-| Vueling Airlines | 685 | 659 | 169 | 131 | 163 | 136 |
+| British Airways | 840 | 815 | 319 | 299 | 222 | 254 |
+| Iberia | 490 | 460 | 168 | 150 | 114 | 92 |
+| Vueling Airlines | 685 | 659 | 117 | 131 | 163 | 136 |
 | SAS | 726 | 667 | 194 | 172 | 259 | 139 |
 | Emirates | 456 | 445 | 254 | 264 | 170 | 290, of which 24 are freighters |
-| Air Canada | 1,027 | 960 | 397 | 333 | 270 | 210 |
+| Air Canada | 1,027 | 960 | 395 | 333 | 270 | 210 |
 | ANA | 673 | 668 | 231 | 210 | 214 | 259 |
 | Cathay Pacific | 335 | 334 | 166 | 169 | 140 | 180 with its freighters |
 | Air New Zealand | 412 | 407 | 126 | 113 | 62 | 115 |
 | Virgin Australia | 404 | 394 | 124 | 157 | 38 | 109 |
-| Jetstar Airways | 361 | 354 | 136 | 97 | 89 | 99 |
-| Norwegian Air Shuttle | 507 | 413 | 123 | 100 | 287 | 94 |
-| Jet2.com | 492 | 364 | 138 | 143 | 183 | 120 |
-| Eurowings | 550 | 481 | 160 | 121 | 219 | 90 |
+| Jetstar Airways | 361 | 354 | 97 | 97 | 89 | 99 |
+| Norwegian Air Shuttle | 507 | 413 | 81 | 100 | 287 | 94 |
+| Jet2.com | 492 | 364 | 108 | 143 | 183 | 120 |
+| Eurowings | 550 | 481 | 120 | 121 | 219 | 90 |
 | TAP Portugal | 330 | 322 | 136 | 109 | 117 | 94 |
 | ITA Airways | 342 | 325 | 110 | 93 | 217 | 110 |
-| Qantas | 729 | 705 | 257 | 281 | 142 | 132, and 96 at QantasLink |
+| Qantas | 729 | 705 | 258 | 281 | 142 | 132, and 96 at QantasLink |
 
 The flights of the mean day in the world are fewer than those of the
 tables because a pair with less than 5/14 of a flight a day is not in

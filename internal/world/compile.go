@@ -410,12 +410,15 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 		for _, a := range apts {
 			off[a.IATA] = SeasonOffset(a)
 		}
-		planLocal(carriers, flights, rots, off, NewNights(apts, flights))
+		// The days of the week of a rotation are before its minutes: a
+		// rotation has its minutes where an aircraft is free on its days.
 		weekdays, err := readWeekdays(filepath.Join(opts.DataDir, weekdaysFile))
 		if err != nil {
 			return nil, err
 		}
-		planLocalDays(flights, rots, weekdays)
+		planWeek(flights, rots, weekdays)
+		planLocal(carriers, flights, rots, off, NewLocalNights(apts, flights))
+		writeDays(flights, rots)
 		assignLocal(flights, rots)
 	} else {
 		planNights(flights, rots, NewNights(apts, flights))
@@ -438,6 +441,7 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 		// The schedule by the local clock has the layout of each carrier,
 		// and each aircraft has its cabins beside it.
 		m.Layouts = LayoutsByCarrier
+		m.Lines = LinesByWeek
 		m.FitCabins()
 	}
 	return m, nil

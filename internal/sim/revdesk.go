@@ -1624,7 +1624,7 @@ func (w seatWorld) RMWhatIf(ctx context.Context, carrier string, raw json.RawMes
 	}
 	defer s.rev.trials.Delete(code)
 
-	sub := &world.Manifest{Flights: append([]world.Flight(nil), today...)}
+	sub := s.part(append([]world.Flight(nil), today...))
 	if s.Manifest != nil {
 		sub.Airports, sub.Carriers = s.Manifest.Airports, s.Manifest.Carriers
 	}

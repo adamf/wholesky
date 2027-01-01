@@ -184,7 +184,7 @@ func (s *Sim) burnIn(ctx context.Context) {
 		if !date.IsZero() {
 			date = date.AddDate(0, 0, -back)
 		}
-		sub := &world.Manifest{Flights: s.flightsOn(date)}
+		sub := s.part(s.flightsOn(date))
 		flights = max(flights, len(sub.Flights))
 		if _, err := s.dryDay(ctx, sub, day-int64(back), date); err != nil {
 			s.log.Warn("burn-in stopped", "err", err)

@@ -130,7 +130,7 @@ func TestACarrierHasItsOwnLayout(t *testing.T) {
 	}{
 		{"EK", "77W", "F6C38W24Y256", 324}, {"EK", "388", "F14C76W56Y322", 468}, {"BA", "77W", "F8C76W40Y132", 256},
 		{"AA", "77W", "F8C52W28Y216", 304}, {"UA", "73H", "C16Y150", 166}, {"UA", "789", "C48W21Y188", 257},
-		{"LH", "320", "Y168", 168}, {"B6", "321", "C16Y143", 159}, {"F3", "321", "Y220", 220}, {"ek", "77W", "F6C38W24Y256", 324},
+		{"LH", "320", "C12Y150", 162}, {"B6", "321", "C16Y143", 159}, {"F3", "321", "Y220", 220}, {"ek", "77W", "F6C38W24Y256", 324},
 	} {
 		if v, n := versionAt(c.carrier, c.code); v != c.version || n != c.seats {
 			t.Errorf("%s %s is %s with %d seats, want %s with %d", c.carrier, c.code, v, n, c.version, c.seats)
@@ -155,7 +155,9 @@ func TestACarrierHasItsOwnLayout(t *testing.T) {
 // 43 aircraft, Aeroflot 22, British Airways 16 and KLM 16: Iberia has
 // Air France's 4, 58, 28 and 206, which is 296 seats. Lufthansa and
 // British Airways have 20 Airbus A321neo each and KLM 18: the row is
-// Lufthansa's, which is first in the file, with 215 seats in 1 cabin.
+// Lufthansa's, which is first in the file, with 215 seats. It has a
+// divider, and 5 rows in front of it for the 20 seats in front of the
+// kind's layout: 20 seats of business and 215 - 30 = 185 of economy.
 // For the Airbus A380, British Airways has 12 and Lufthansa 8.
 //
 // Japan Airlines is a network carrier of Asia: Cathay Pacific has the
@@ -175,7 +177,7 @@ func TestTheLayoutOfAKindAndARegion(t *testing.T) {
 		carrier, code, version string
 		seats                  int
 	}{
-		{"IB", "77W", "F4C58W28Y206", 296}, {"IB", "32Q", "Y215", 215}, {"IB", "388", "F14C97W55Y303", 469},
+		{"IB", "77W", "F4C58W28Y206", 296}, {"IB", "32Q", "C20Y185", 205}, {"IB", "388", "F14C97W55Y303", 469},
 		{"JL", "77W", "C45W48Y268", 361}, {"JL", "388", "F6C78W44Y343", 471},
 		{"EY", "77W", "F6C38W24Y256", 324}, {"EY", "388", "F14C76W56Y322", 468},
 		{"LA", "77W", "F8C52W28Y216", 304}, {"LA", "388", "F14C76W56Y322", 468},
@@ -321,5 +323,82 @@ func TestPassengersWithNoSeatMoveUpBeforeDown(t *testing.T) {
 	// A free count under 0 is no seat.
 	if ups, _, denied = Seat(map[string]int{"Y": 1}, map[string]int{"C": -2}, true, true); len(ups) != 0 || denied["Y"] != 1 {
 		t.Errorf("a cabin with a free count under 0 gave a seat: up %v, denied %v", ups, denied)
+	}
+}
+
+// The cabin in front of a short-haul aircraft of a network carrier of
+// Europe has the seats of the main cabin, with the middle seat of each
+// side kept free, behind a divider that moves.
+//
+// British Airways' page has 40 seats of business and 83 of economy for
+// its Airbus A319. 4 seats of a row of 6 are sold in front of the
+// divider, so the 40 seats are 10 rows, which are 60 seats of the
+// aircraft: it has 83 + 60 = 143 seats, and 10 rows are the most of the
+// page. Its A320 has 108 + 48 x 6 / 4 = 180 seats and its A321neo 136 +
+// 56 x 6 / 4 = 220.
+//
+// A flight begins its sale with the divider behind the rows that the
+// seats in front of its kind's layout need. A network carrier's A319 has
+// 8 seats in front: 2 rows. British Airways' A319 has 8 seats of
+// business and 143 - 12 = 131 of economy, 139 seats. Its A320 has 12 and
+// 180 - 18 = 162, and its A321neo 20 and 220 - 30 = 190.
+//
+// With the divider behind row 10 the A319 has the 40 and 83 of the page.
+// Row 11 is over the most of the page. With no row in front the aircraft
+// has 143 seats in 1 cabin.
+//
+// Lufthansa's page has "var." for the 2 cabins of its A320 of 168
+// seats, so the page has no most: 28 rows are the whole aircraft, and 29
+// are more than it has. American's A320 has no divider.
+func TestTheCabinInFrontOfAShortHaulAircraftOfEurope(t *testing.T) {
+	for _, c := range []struct {
+		carrier, code, version string
+		seats, all, most       int
+	}{
+		{"BA", "319", "C8Y131", 139, 143, 10}, {"BA", "320", "C12Y162", 174, 180, 12}, {"BA", "32Q", "C20Y190", 210, 220, 14},
+		// Air France's page has 174 seats and no figure for business.
+		{"LH", "320", "C12Y150", 162, 168, 0}, {"AF", "320", "C12Y156", 168, 174, 0},
+	} {
+		l, ok := At(c.carrier, c.code)
+		if !ok || l.Version() != c.version || l.Total() != c.seats || l.Divider == nil {
+			t.Errorf("%s %s is %s with %d seats, want %s with %d and a divider", c.carrier, c.code, l.Version(), l.Total(), c.version, c.seats)
+			continue
+		}
+		if d := l.Divider; d.Sold != 4 || d.Row != 6 || d.Seats != c.all || d.Most != c.most {
+			t.Errorf("the divider of %s %s is %+v, want 4 of 6, %d seats and %d rows at the most", c.carrier, c.code, *d, c.all, c.most)
+		}
+	}
+	ba, _ := At("BA", "319")
+	if ba.Rows() != 2 {
+		t.Errorf("the divider of British Airways' A319 is behind row %d, want 2", ba.Rows())
+	}
+	for rows, want := range map[int]string{0: "Y143", 1: "C4Y137", 10: "C40Y83", 11: "", -1: ""} {
+		got, ok := ba.Divide(rows)
+		if ok != (want != "") || (ok && got.Version() != want) {
+			t.Errorf("British Airways' A319 with %d rows in front: %s and %v, want %q", rows, got.Version(), ok, want)
+		}
+	}
+	if ba.Version() != "C8Y131" {
+		t.Errorf("a move of the divider changed the layout that it was asked of: %s", ba.Version())
+	}
+	lh, _ := At("LH", "320")
+	if all, ok := lh.Divide(28); !ok || all.Version() != "C112" {
+		t.Errorf("Lufthansa's A320 with 28 rows in front is %s and %v, want C112", all.Version(), ok)
+	}
+	if _, ok := lh.Divide(29); ok {
+		t.Error("Lufthansa's A320 has 29 rows in front of its divider, and it has 28 rows")
+	}
+	aa, _ := At("AA", "320")
+	if _, ok := aa.Divide(1); ok || aa.Divider != nil || aa.Rows() != 0 {
+		t.Error("American's A320 has a divider")
+	}
+	if same, ok := aa.Divide(0); !ok || same.Version() != aa.Version() {
+		t.Error("American's A320 with no row in front of a divider is another layout")
+	}
+	// Iberia has no row: it has the layout of the carrier of its kind and
+	// region with the most aircraft of the type, with its divider.
+	// British Airways has 23 Airbus A319 and Lufthansa 22.
+	if ib, ok := At("IB", "319"); !ok || ib.Divider == nil || ib.Version() != "C8Y131" {
+		t.Errorf("Iberia's A319 is %s, want British Airways' C8Y131 with a divider", ib.Version())
 	}
 }

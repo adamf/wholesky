@@ -241,9 +241,21 @@ func minutesUTC(hm, variation string, mode ssim.TimeMode) (int, error) {
 }
 
 // configuration is the aircraft configuration of a flight in a schedule:
-// the seats of each cabin from the front, as C12Y138. A flight whose
-// seats are not those of its type's layout has 1 cabin of its seats.
+// the seats of each cabin from the front, as C12Y138. A flight that
+// names its cabins has them, whatever the manifest says of its layouts:
+// the schedule of 1 carrier of a world is written from a part of the
+// world. A flight whose seats are not those of its type's layout has 1
+// cabin of its seats.
 func configuration(fl Flight, byCarrier bool) string {
+	if own, ok := fl.Layout(); ok {
+		sum := 0
+		for _, n := range own {
+			sum += n
+		}
+		if sum == fl.Seats {
+			return fl.Cabins
+		}
+	}
 	if l, ok := layoutAt(byCarrier, fl.Carrier, fl.Equipment); ok && l.Total() == fl.Seats {
 		return l.Version()
 	}

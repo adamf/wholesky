@@ -97,6 +97,69 @@ type Layout struct {
 	// the world's own.
 	Source string `json:"source,omitempty"`
 	Page   string `json:"page,omitempty"`
+	// Divider is the movable divider of the aircraft, and nil for an
+	// aircraft whose cabins have their own seats.
+	Divider *Divider `json:"divider,omitempty"`
+}
+
+// Divider is the movable divider of a short-haul aircraft of a network
+// carrier of Europe.
+//
+// The cabin in front has the seats of the main cabin. On an Airbus with
+// 3 seats on each side the middle seat is kept free, so 4 seats of a row
+// of 6 are sold, and a divider behind the last row of the cabin moves
+// with what was sold. "European carriers generally offer a business
+// class consisting of similar seating to economy class", with "a curtain
+// to separate business from economy class, based on demand"
+// (en.wikipedia.org/wiki/Business_class, read on 31 December 2026).
+// British Airways: "The middle seat of the standard Airbus configured
+// cabin is left free" (en.wikipedia.org/wiki/British_Airways). Its fleet
+// page has 40 seats of business and 83 of economy for the Airbus A319:
+// the divider behind row 10, with 40 of 60 seats sold in front of it.
+// The aircraft has 83 + 60 = 143 seats.
+type Divider struct {
+	// Sold seats of a row of Row seats are sold in front of the divider.
+	Sold int `json:"sold"`
+	Row  int `json:"row"`
+	// Seats is the seats of the aircraft with no row in front of the
+	// divider, less the seats of the cabins that do not move.
+	Seats int `json:"seats"`
+	// Most is the most rows in front of the divider that the page of the
+	// carrier has, and 0 when the page has no figure.
+	Most int `json:"most,omitempty"`
+}
+
+// Divide is the layout with its divider behind some rows of the cabin in
+// front, and whether the aircraft can have it there: the rows are not
+// under 0, not over the most of the carrier's page, and not more than
+// the aircraft has. A layout with no divider stays as it is with 0 rows
+// and cannot have another count.
+func (l Layout) Divide(rows int) (Layout, bool) {
+	d := l.Divider
+	if d == nil {
+		return l.copy(), rows == 0
+	}
+	if rows < 0 || (d.Most > 0 && rows > d.Most) || rows*d.Row > d.Seats {
+		return l.copy(), false
+	}
+	out := l.copy()
+	delete(out.Seats, Business)
+	delete(out.Seats, Main)
+	if rows > 0 {
+		out.Seats[Business] = rows * d.Sold
+	}
+	if left := d.Seats - rows*d.Row; left > 0 {
+		out.Seats[Main] = left
+	}
+	return out, true
+}
+
+// Rows is the rows in front of the divider of the layout.
+func (l Layout) Rows() int {
+	if l.Divider == nil || l.Divider.Sold == 0 {
+		return 0
+	}
+	return l.Seats[Business] / l.Divider.Sold
 }
 
 // Total is the seats of the aircraft.
@@ -339,6 +402,9 @@ func layoutTable() *table {
 				put(rows.kind, string(model), l)
 				continue
 			}
+			if r.Sold > 0 && r.Row > 0 {
+				l.Divider = &Divider{Sold: r.Sold, Row: r.Row, Seats: r.Main + r.Business*r.Row/r.Sold, Most: r.Business / r.Sold}
+			}
 			put(rows.own, r.Carrier, l)
 			// The row is also the row of its region and of its kind for
 			// the type, when no carrier before it in the file has as many
@@ -367,14 +433,30 @@ func At(carrier, code string) (Layout, bool) {
 	model := string(equipment.ModelOf(carrier))
 	for _, m := range []map[string]Layout{t.own[carrier], t.region[model+"/"+refdata.CarrierRegion(carrier)], t.kind[model], t.any[model]} {
 		if l, ok := m[code]; ok {
-			return l.copy(), true
+			return placed(l, t.kind[model][code]), true
 		}
 	}
 	return Layout{}, false
 }
 
+// placed is a layout with its divider where a flight begins its sale:
+// behind the whole rows that the seats of business of the
+// kind's layout of the type fill. A kind with no layout of the type, or
+// with 1 cabin, has no row in front. The layout of a network carrier's
+// Airbus A319 has 8 seats in front: 2 rows of 4. The divider moves from
+// there with what is sold, and that move is the cabin machine's
+// (internal/laws/cabin.go). A layout with no divider is a copy, and so
+// is a layout that cannot have those rows.
+func placed(l, kind Layout) Layout {
+	if l.Divider == nil {
+		return l.copy()
+	}
+	out, _ := l.Divide(kind.Seats[Business] / l.Divider.Sold)
+	return out
+}
+
 func (l Layout) copy() Layout {
-	out := Layout{Type: l.Type, Source: l.Source, Page: l.Page, Seats: make(map[string]int, len(l.Seats))}
+	out := Layout{Type: l.Type, Source: l.Source, Page: l.Page, Divider: l.Divider, Seats: make(map[string]int, len(l.Seats))}
 	for k, v := range l.Seats {
 		out.Seats[k] = v
 	}

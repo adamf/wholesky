@@ -278,7 +278,12 @@ func (m *Model) sub(r Realisation) *world.Manifest {
 	for _, s := range append(append([]dayplan.GroundStop(nil), m.FixedStops...), r.Stops...) {
 		touched[s.Airport] = true
 	}
-	out := &world.Manifest{Airports: m.World.Airports, Carriers: m.World.Carriers}
+	// A part of the world: the plan of the play reads its clock
+	// (dayplan.DaysOf). Until 31 December 2026 the part was made field by
+	// field with no clock, and the play of a world by the local clock
+	// was planned in UTC days.
+	out := m.World.Part()
+	out.Airports, out.Carriers = m.World.Airports, m.World.Carriers
 	for _, f := range m.World.Flights {
 		if f.Carrier == m.Carrier || touched[f.To] || touched[f.From] {
 			out.Flights = append(out.Flights, f)

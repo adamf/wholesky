@@ -469,11 +469,12 @@ func TestAnAircraftIsNotInTwoDays(t *testing.T) {
 	}
 }
 
-// The lines of a compiled world by the local clock. No aircraft is in 2
-// places: each leg begins where the leg before ended, after the turn of
-// the type. The same holds from the last leg of a day to the first leg
-// of the next day, which is 1,440 minutes after the first leg of this
-// day. Each flight leaves in its carrier's operating day.
+// The lines of a compiled world by the local clock. An aircraft has a
+// line for each day of the week: the legs that fly on that day. No
+// aircraft is in 2 places: each leg of a day begins where the leg before
+// ended, after the turn of the type. The turn holds also from the last
+// leg of a day to the first leg of the next day on which the aircraft
+// flies. Each flight leaves in its carrier's operating day.
 //
 // The test compiles 2 worlds. The first is from a data directory
 // without the tables of the flights that were flown (flown.go): the
@@ -562,23 +563,45 @@ func linesHold(t *testing.T, dir string, flights int, planned bool) {
 		}
 		byTail[f.Tail] = append(byTail[f.Tail], f)
 	}
-	closed, first := 0, map[bool]int{}
+	closed, days, first := 0, 0, map[bool]int{}
 	for tail, legs := range byTail {
 		sort.Slice(legs, func(a, b int) bool { return legs[a].DepMin < legs[b].DepMin })
 		model := equipment.ModelOf(legs[0].Carrier)
-		for i := range legs {
-			prev, next, day := legs[i], legs[(i+1)%len(legs)], 0
-			if i == len(legs)-1 {
-				day = 24 * 60
-				if next.From == prev.To {
-					closed++
+		// An aircraft has a line for each day of the week: the legs that
+		// fly on that day (week.go).
+		var week [7][]Flight
+		for _, f := range legs {
+			for d := range week {
+				if weekBits(f.Days)&(1<<d) != 0 {
+					week[d] = append(week[d], f)
 				}
-			} else if next.From != prev.To {
-				t.Errorf("aircraft %s is in 2 places: it lands at %s and leaves %s", tail, prev.To, next.From)
 			}
-			turn := ScheduledTurn(next.Equipment, next.Seats, model, max(prev.KM, next.KM))
-			if next.DepMin+day < prev.ArrMin+turn {
-				t.Errorf("aircraft %s has %d minutes from %s%s to %s%s, want %d", tail, next.DepMin+day-prev.ArrMin, prev.Carrier, prev.Number, next.Carrier, next.Number, turn)
+		}
+		for d, line := range week {
+			if len(line) == 0 {
+				continue
+			}
+			days++
+			for i := range line {
+				prev, night := line[i], 0
+				var next Flight
+				if i < len(line)-1 {
+					if next = line[i+1]; next.From != prev.To {
+						t.Errorf("aircraft %s is in 2 places on day %d: it lands at %s and leaves %s", tail, d+1, prev.To, next.From)
+					}
+				} else {
+					// The first leg of the next day on which the aircraft
+					// flies.
+					for night = 1; len(week[(d+night)%7]) == 0; night++ {
+					}
+					if next = week[(d+night)%7][0]; next.From == prev.To {
+						closed++
+					}
+				}
+				turn := ScheduledTurn(next.Equipment, next.Seats, model, max(prev.KM, next.KM))
+				if next.DepMin+night*24*60 < prev.ArrMin+turn {
+					t.Errorf("aircraft %s has %d minutes from %s%s to %s%s on day %d, want %d", tail, next.DepMin+night*24*60-prev.ArrMin, prev.Carrier, prev.Number, next.Carrier, next.Number, d+1, turn)
+				}
 			}
 		}
 		if tabled[legs[0].Carrier] {
@@ -599,12 +622,12 @@ func linesHold(t *testing.T, dir string, flights int, planned bool) {
 			first[at >= 5*60 && at < 10*60]++
 		}
 	}
-	t.Logf("%d flights, %d aircraft, %d end the day where they begin it; low-cost first wave %v; from the tables %v", len(m.Flights), len(byTail), closed, first, tabled)
+	t.Logf("%d flights, %d aircraft, %d of their %d days end where the next begins; low-cost first wave %v; from the tables %v", len(m.Flights), len(byTail), closed, days, first, tabled)
 	if !planned {
 		return
 	}
-	if closed*10 < len(byTail)*7 {
-		t.Errorf("%d of %d aircraft end the day where they begin it", closed, len(byTail))
+	if closed*10 < days*7 {
+		t.Errorf("%d of the %d days of the aircraft end where the next begins", closed, days)
 	}
 	if first[true] == 0 || first[false]*10 > first[true] {
 		t.Errorf("%d aircraft of the low-cost carriers leave from 05:00 to 10:00 and %d do not", first[true], first[false])
@@ -614,12 +637,20 @@ func linesHold(t *testing.T, dir string, flights int, planned bool) {
 // No flight of the schedule by the local clock is in the hours or the
 // room of a night rule. The Germany of the route file has 5 airports
 // with a rule: Frankfurt, Munich, Duesseldorf, Hamburg and Stuttgart.
+//
+// The room is that of each airport (RoomAt). Frankfurt has none, and
+// the schedule has flights that leave its gates from 2100 to 2159 by
+// its winter clock, which is 2200 to 2259 in the summer: with 60 minutes
+// of room it had none after 2059. The rule of Frankfurt permits an
+// average of 133 movements a night from 2200 to 0600, and the schedule
+// of this world has fewer there by each of the 2 clocks. The whole world
+// has 47 by the winter clock.
 func TestTheLocalClockPlansNoFlightIntoANightRule(t *testing.T) {
 	m, err := Compile(CompileOptions{DataDir: "../../data", Seed: 1, Clock: ClockLocal, Countries: []string{"Germany"}})
 	if err != nil {
 		t.Fatal(err)
 	}
-	n := NewNights(m.Airports, m.Flights)
+	n := NewLocalNights(m.Airports, m.Flights)
 	if len(n.off) != 5 {
 		t.Fatalf("%d airports with a night rule, want 5", len(n.off))
 	}
@@ -634,6 +665,30 @@ func TestTheLocalClockPlansNoFlightIntoANightRule(t *testing.T) {
 	}
 	if ruled < 100 {
 		t.Errorf("%d flights at an airport with a night rule", ruled)
+	}
+	late, night := 0, [2]int{}
+	for _, f := range m.Flights {
+		if out := wrapDay(f.DepMin + 60); f.From == "FRA" && out >= 21*60 && out < 22*60 {
+			late++
+		}
+		// A movement from 2200 to 0600 by the winter clock, 1 hour from
+		// UTC, and by the summer clock, 2 hours from UTC.
+		for k, off := range []int{60, 120} {
+			for _, at := range []struct {
+				apt    string
+				minute int
+			}{{f.From, f.DepMin + n.out[f.From]}, {f.To, f.ArrMin - n.in[f.To]}} {
+				if local := wrapDay(at.minute + off); at.apt == "FRA" && (local >= 22*60 || local < 6*60) {
+					night[k]++
+				}
+			}
+		}
+	}
+	if late == 0 {
+		t.Error("no flight leaves a gate of Frankfurt from 2100 to 2159 by its winter clock")
+	}
+	if night[0] > 133 || night[1] > 133 || night[0]+night[1] == 0 {
+		t.Errorf("Frankfurt has %d movements from 2200 to 0600 by its winter clock and %d by its summer clock, and its rule permits 133", night[0], night[1])
 	}
 }
 

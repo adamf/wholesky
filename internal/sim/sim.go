@@ -1959,7 +1959,7 @@ func (s *Sim) fillDayOf(ctx context.Context, only map[string]bool) {
 	if s.fill <= 0 || len(s.Tenants) == 0 {
 		return
 	}
-	sub := &world.Manifest{Flights: s.flightsOn(s.calendarDay())}
+	sub := s.part(s.flightsOn(s.calendarDay()))
 	if only != nil {
 		// A fill writes 1 date of the wire. The carriers of a world by the
 		// local clock have the date at their hubs, which can be 2 dates.
@@ -3411,7 +3411,8 @@ func (s *Sim) Pack(designator string) (*StartPack, error) {
 	if err != nil {
 		return nil, err
 	}
-	sub := &world.Manifest{Airports: s.Manifest.Airports, Carriers: []world.Carrier{c}, Flights: s.timetable(code)}
+	sub := s.part(s.timetable(code))
+	sub.Airports, sub.Carriers = s.Manifest.Airports, []world.Carrier{c}
 	var ssim bytes.Buffer
 	if err := world.WriteSSIM(&ssim, sub, s.dateOf(designator)); err != nil {
 		return nil, err

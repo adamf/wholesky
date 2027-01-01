@@ -74,6 +74,14 @@ order in which a carrier's layout is found.
 | 266 rows of 33 carriers | The table of the current fleet in the carrier's article in Wikipedia, or in the article of its fleet, read on 31 December 2026. The `page` column has the page of each row, and the `source` column says which aircraft and which configuration the row is. `aircraft` is the carrier's count of aircraft of the type on that page. | S |
 | 117 rows of the 3 kinds `network`, `lcc` and `ulcc` | The layouts that were in `internal/cabins/cabins.go` until 31 December 2026, with the source that each had there. A row with no source is the world's own. | S or E by row |
 
+The column `divider` is `4/6` for an aircraft whose cabin in front has
+the seats of the main cabin behind a divider that moves: 4 seats of a
+row of 6 are sold there. The 12 rows are the Airbus narrow-bodies of
+British Airways, Lufthansa and Air France. The business seats of such a
+row are the seats with the divider as far back as the page has it, and
+0 where the page has no figure. The rule and its pages are in the
+comment of `cabins.Divider`.
+
 How a row of a carrier was read:
 
 - A type with 2 or more configurations has the configuration of the
@@ -89,7 +97,7 @@ How a row of a carrier was read:
   "var." for the business and economy cabins of its Airbus A320 family,
   and the pages of Air France and Turkish Airlines have no count for
   business on some short-haul types. Each such aircraft has 1 cabin of
-  the seats of the page.
+  the seats of the page, or the divider of its row.
 - 2 rows of British Airways have cabins that do not add to the total of
   the page: the Boeing 777-300ER has 8, 76, 40 and 132 seats and a total
   of 258, and the first Boeing 787-9 has 8, 37, 39 and 130 and a total

@@ -1083,6 +1083,31 @@ and each system reads the cabins of the flight from there. A manifest
 with no `layouts` has the row of the kind for each carrier, as the
 schedule by the UTC clock has.
 
+**The cabin in front of a short-haul aircraft of Europe.** A network
+carrier of Europe has no business seat on its short flights. The cabin
+in front has the seats of the main cabin: "European carriers generally
+offer a business class consisting of similar seating to economy class",
+with "a curtain to separate business from economy class, based on
+demand" ([Business class](https://en.wikipedia.org/wiki/Business_class),
+read on 31 December 2026). At British Airways "The middle seat of the
+standard Airbus configured cabin is left free"
+([British Airways](https://en.wikipedia.org/wiki/British_Airways)). So 4
+seats of a row of 6 are sold in front of a divider that moves by the
+row. The fleet page of British Airways has 40 seats of business and 83
+of economy for the Airbus A319, which is the divider behind row 10: the
+aircraft has 83 + 60 = 143 seats. Lufthansa's page has "var." for the 2
+cabins.
+
+The layouts table marks 12 rows with such a divider: the Airbus
+narrow-bodies of British Airways, Lufthansa and Air France. A flight
+begins its sale with the divider behind the rows that the business
+seats of its kind's layout fill: 2 rows on an A319, which is 8 seats of
+business and 131 of economy. Through the rule of the region, a network
+carrier of Europe with no row has the divider too. 3,618 flights of the
+schedule by the local clock have such an aircraft. Until 1 January 2027
+British Airways had 40 seats of business on each flight of an A319 and
+Lufthansa had none on any short flight.
+
 Until 31 December 2026 each carrier had the row of its kind. Each
 network carrier then had American's Boeing 777-300ER with 304 seats.
 Emirates' has 324 on the first line of its page (F6 C38 W24 Y256),
@@ -1102,7 +1127,10 @@ of 168 seats.
 These parts are not built or not checked.
 
 - A carrier cannot change a layout. A layout is a decision of a carrier,
-  and it has no lever, no tool and no page.
+  and it has no lever, no tool and no page. The divider of a short-haul
+  aircraft of Europe stays where the flight began its sale: the move of
+  the divider is a move of the cabin machine
+  ([laws-cabin.md](laws-cabin.md)) that is not built.
 - The short-haul cabin of a network carrier of Europe has a divider that
   moves. British Airways' page has 48 seats of business and 108 of
   economy on an Airbus A320, which is the cabin with the divider far

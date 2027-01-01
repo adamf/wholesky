@@ -348,6 +348,14 @@ type CabinLayout struct {
 	// Aircraft is the count of the carrier's aircraft of the type on the
 	// page, and 0 in a row of a kind.
 	Aircraft int
+	// Sold and Row are the divider of a cabin in front that has the seats
+	// of the main cabin: Sold seats of a row of Row seats are sold in
+	// front of the divider, as 4 of 6 with the middle seat of each side
+	// kept free. Both are 0 for an aircraft whose cabins have their own
+	// seats. Business and Main are then the seats with the divider as
+	// far back as the page has it, and Business is 0 when the page has
+	// no figure.
+	Sold, Row int
 	// Source says which aircraft and which configuration the row is, and
 	// Page is the page that it was read on. A row with no source is the
 	// world's own.
@@ -364,11 +372,15 @@ var (
 func CabinLayouts() []CabinLayout {
 	layoutOnce.Do(func() {
 		for _, r := range rows("cabin-layouts.csv") {
-			layouts = append(layouts, CabinLayout{
+			l := CabinLayout{
 				Carrier: r[0], Type: r[1],
 				First: int(num(r[2])), Business: int(num(r[3])), PremiumEconomy: int(num(r[4])), Main: int(num(r[5])),
 				Aircraft: int(num(r[6])), Source: r[7], Page: r[8],
-			})
+			}
+			if sold, row, ok := strings.Cut(r[9], "/"); ok {
+				l.Sold, l.Row = int(num(sold)), int(num(row))
+			}
+			layouts = append(layouts, l)
 		}
 	})
 	return append([]CabinLayout(nil), layouts...)

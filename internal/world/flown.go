@@ -356,9 +356,12 @@ const flownWait = 30
 // Then the rotations that do not fly each day, in the same order. The
 // flights of such a rotation left at other hours on other days of the
 // week, and the tables have 1 hour for them. The rotation takes a time
-// between 2 rotations of an aircraft of the base, or before its first
-// or after its last, in which it leaves from dayEarly and its flight
-// back leaves by dayShuts by the clock of the base. It leaves when the
+// between 2 rotations of an aircraft of the base on the days of the week
+// on which it flies, or before the first or after the last of them, in
+// which it leaves from dayEarly and its flight back leaves by dayShuts
+// by the clock of the base. A rotation of Monday, Wednesday and Friday
+// and a rotation of the 4 other days can then have the same time of
+// the same aircraft (week.go). It leaves when the
 // aircraft is free. Before the first rotation of an aircraft it leaves
 // as late as that rotation lets it. Of those times it takes the one
 // nearest to its minute of the tables. With no such time it has 1 more
@@ -366,11 +369,30 @@ const flownWait = 30
 // base (firstWaveMinute), or at its minute of the tables when that is
 // earlier. Each such rotation was at its minute of the tables at first,
 // and Ryanair then had 1,132 aircraft in lines.
+//
+// A carrier with bases and no banks, which is a low-cost carrier, has
+// the second rule for each of its rotations. Its aircraft go out and
+// come back when the turn at the other airport ends, and the hour of a
+// flight is the hour at which an aircraft of the base is free: the
+// minute of the tables says where in the day the planner looks first.
+// The base has 1 more aircraft only when no aircraft has the time in
+// its day. With the first rule, and the flight back at its minute of
+// the tables, an aircraft of Ryanair flew 3.2 legs on a day, and the
+// tables have 5.9 for an aircraft and a day.
 func (p *localPlan) flownLines(ns []int, rots []rotation, model equipment.Model) {
 	groups := map[string][]int{}
+	// bases says the carrier flies from bases and has no banks: a
+	// low-cost carrier. The hour of a flight of such a carrier is the
+	// hour at which an aircraft of the base is free (week.go).
+	bases := model != equipment.Network
 	for _, n := range ns {
 		r := &rots[n]
 		out := p.flights[r.out]
+		if bases && r.back >= 0 {
+			// The aircraft comes back when its turn at the other airport
+			// ends.
+			r.backMin = r.outMin + up5(out.BlockMin+r.ground)
+		}
 		if r.back < 0 || r.backMin-r.outMin+p.flights[r.back].BlockMin+r.ground > lineDay {
 			p.fix(r, r.outMin, r.outMin)
 			continue
@@ -409,26 +431,59 @@ func (p *localPlan) flownLines(ns []int, rots []rotation, model equipment.Model)
 			f := p.flights[r.out]
 			return ScheduledTurn(f.Equipment, f.Seats, model, max(f.KM, km))
 		}
-		var lines [][]leg
+		// lines is the line of each aircraft of the base on each day of
+		// the week, in the order of the minutes. A rotation is in the
+		// lines of its days (week.go).
+		var lines [][7][]leg
+		put := func(j int, on uint8, l leg) {
+			for d := 0; d < 7; d++ {
+				if on&(1<<d) == 0 {
+					continue
+				}
+				line := append(lines[j][d], leg{})
+				k := len(line) - 1
+				for ; k > 0 && line[k-1].from > l.from; k-- {
+					line[k] = line[k-1]
+				}
+				line[k] = l
+				lines[j][d] = line
+			}
+		}
+		// busy is the rotations of an aircraft on some days, in the order
+		// of the minutes at which they leave.
+		busy := func(j int, on uint8) []leg {
+			var all []leg
+			for d := 0; d < 7; d++ {
+				if on&(1<<d) != 0 {
+					all = append(all, lines[j][d]...)
+				}
+			}
+			sort.SliceStable(all, func(a, b int) bool { return all[a].from < all[b].from })
+			return all
+		}
 		for _, n := range g {
 			r := &rots[n]
 			out, back := p.flights[r.out], p.flights[r.back]
 			want := at(r)
 			best, d := -1, want
-			if !r.quiet {
-				for j, line := range lines {
-					last := line[len(line)-1]
-					free := max(want, up5(last.to+turn(r, last.km)))
+			if !r.quiet && !bases {
+				for j := range lines {
+					// A rotation that flies each day is after each
+					// rotation of the aircraft: those are of each day too.
+					free := want
+					for _, last := range lines[j][0] {
+						free = max(free, up5(last.to+turn(r, last.km)))
+					}
 					if free <= want+flownWait && (best == -1 || free < d) {
 						best, d = j, free
 					}
 				}
 				if best == -1 {
-					lines = append(lines, nil)
+					lines = append(lines, [7][]leg{})
 					best = len(lines) - 1
 				}
 				to := p.fix(r, want, d)
-				lines[best] = append(lines[best], leg{p.flights[r.out].DepMin, to, out.KM})
+				put(best, eachDay, leg{p.flights[r.out].DepMin, to, out.KM})
 				continue
 			}
 			// span is the minutes from the gate of the base to the gate of
@@ -438,27 +493,32 @@ func (p *localPlan) flownLines(ns []int, rots []rotation, model equipment.Model)
 			away := up5(out.BlockMin + r.ground)
 			span := away + back.BlockMin
 			first, last := day+dayEarly-3*60, day+dayShuts-3*60
-			place, far := -1, 0
-			for j, line := range lines {
+			far := 0
+			for j := range lines {
+				// The times between 2 rotations of the aircraft on the
+				// days of this rotation. lo is the minute from which the
+				// aircraft is free of each rotation before the time.
+				line := busy(j, r.week())
+				lo := first
 				for k := 0; k <= len(line); k++ {
-					lo, hi := first, last-away
-					if k > 0 {
-						lo = max(lo, up5(line[k-1].to+turn(r, line[k-1].km)))
-					}
+					hi := last - away
 					if k < len(line) {
 						hi = min(hi, down5(line[k].from-turn(r, line[k].km)-span))
 					}
-					if lo > hi {
-						continue
+					if lo <= hi {
+						// The rotation leaves when the aircraft is free, or
+						// as late as the first rotation of the aircraft
+						// lets it.
+						t := lo
+						if k == 0 {
+							t = hi
+						}
+						if gap := max(t-want, want-t); best == -1 || gap < far {
+							best, far, d = j, gap, t
+						}
 					}
-					// The rotation leaves when the aircraft is free, or as
-					// late as the first rotation of the aircraft lets it.
-					t := lo
-					if k == 0 {
-						t = hi
-					}
-					if gap := max(t-want, want-t); best == -1 || gap < far {
-						best, place, far, d = j, k, gap, t
+					if k < len(line) {
+						lo = max(lo, up5(line[k].to+turn(r, line[k].km)))
 					}
 				}
 			}
@@ -467,8 +527,8 @@ func (p *localPlan) flownLines(ns []int, rots []rotation, model equipment.Model)
 				// wave of a base, or at the minute of the tables when
 				// that is before it.
 				d = min(want, first+firstWaveMinute(len(lines)))
-				lines = append(lines, nil)
-				best, place = len(lines)-1, 0
+				lines = append(lines, [7][]leg{})
+				best = len(lines) - 1
 			}
 			// The flight back of a rotation that has another minute than
 			// that of the tables leaves when the turn ends.
@@ -476,10 +536,7 @@ func (p *localPlan) flownLines(ns []int, rots []rotation, model equipment.Model)
 				r.backMin = r.outMin + away
 			}
 			to := p.fix(r, d, d)
-			line := append(lines[best], leg{})
-			copy(line[place+1:], line[place:])
-			line[place] = leg{p.flights[r.out].DepMin, to, out.KM}
-			lines[best] = line
+			put(best, r.week(), leg{p.flights[r.out].DepMin, to, out.KM})
 		}
 	}
 }

@@ -911,31 +911,41 @@ func planLocal(carriers []Carrier, flights []Flight, rots []rotation, off map[st
 // need, the earlier day is first. A carrier that the table does not have
 // has the shares of all carriers.
 func planLocalDays(flights []Flight, rots []rotation, weekdays map[string][7]float64) {
-	set := func(r rotation, days string) {
-		back := days
-		for k := 0; k < r.shift; k++ {
-			back = dayAfter(back)
-		}
-		flights[r.out].Days, flights[r.back].Days = days, back
-	}
+	planWeek(flights, rots, weekdays)
+	writeDays(flights, rots)
+}
+
+// planWeek gives each quiet rotation the days of the week of its flight
+// out (rotation.on), by the rule of planLocalDays. The compiler calls it
+// before it gives the rotations their minutes: the minutes of a rotation
+// are those at which an aircraft is free on its days (week.go).
+func planWeek(flights []Flight, rots []rotation, weekdays map[string][7]float64) {
 	if weekdays == nil {
-		for _, r := range rots {
-			if r.quiet && r.back >= 0 {
-				set(r, Without(QuietDays))
+		for n := range rots {
+			if r := &rots[n]; r.quiet && r.back >= 0 {
+				r.on = weekBits(Without(QuietDays))
 			}
 		}
 		return
 	}
 	// each is the count of a carrier's rotations that fly each day, and
-	// thin its quiet rotations.
-	each, thin := map[string]int{}, map[string][]int{}
+	// thin its quiet rotations. level is the quiet rotations of the
+	// tables of each base of a carrier with bases (levelWeek).
+	each, thin, level := map[string]int{}, map[string][]int{}, map[string][]int{}
 	for n, r := range rots {
-		code := flights[r.out].Carrier
-		if r.quiet && r.back >= 0 {
-			thin[code] = append(thin[code], n)
-		} else {
-			each[code]++
+		out := flights[r.out]
+		switch {
+		case !r.quiet || r.back < 0:
+			each[out.Carrier]++
+		case r.fixed && based(out.Carrier):
+			key := out.Carrier + "/" + out.From + "/" + out.Equipment + "/" + out.Operator
+			level[key] = append(level[key], n)
+		default:
+			thin[out.Carrier] = append(thin[out.Carrier], n)
 		}
+	}
+	for _, key := range sortedKeys(level) {
+		levelWeek(rots, level[key])
 	}
 	for _, code := range sortedKeys(thin) {
 		ns := thin[code]
@@ -963,19 +973,29 @@ func planLocalDays(flights []Flight, rots []rotation, weekdays map[string][7]flo
 		for _, n := range ns {
 			order := []int{0, 1, 2, 3, 4, 5, 6}
 			sort.SliceStable(order, func(a, b int) bool { return need[order[a]] > need[order[b]] })
-			var flies [7]bool
+			rots[n].on = 0
 			for _, d := range order[:min(rots[n].days, 7)] {
-				flies[d] = true
+				rots[n].on |= 1 << d
 				need[d]--
 			}
-			days := ""
-			for d, on := range flies {
-				if on {
-					days += string(EachDay[d])
-				}
-			}
-			set(rots[n], days)
 		}
+	}
+}
+
+// writeDays writes the days of each quiet rotation on its 2 flights. The
+// flight back of a rotation that stands 1 night or more away flies on
+// the days that are that count of days after (rotation.shift).
+func writeDays(flights []Flight, rots []rotation) {
+	for _, r := range rots {
+		if !r.quiet || r.back < 0 || r.on == 0 {
+			continue
+		}
+		days := weekDays(r.on)
+		back := days
+		for k := 0; k < r.shift; k++ {
+			back = dayAfter(back)
+		}
+		flights[r.out].Days, flights[r.back].Days = days, back
 	}
 }
 
@@ -1024,15 +1044,38 @@ func holdRotations(flights []Flight, rots []rotation) (held map[int]int, nightOu
 	return held, nightOut
 }
 
+// nightBacks is the flight back of each rotation that stands the night
+// at the other airport, with the base of the rotation: the airport at
+// which its aircraft is on the other days.
+func nightBacks(flights []Flight, rots []rotation) map[int]string {
+	back := map[int]string{}
+	for _, r := range rots {
+		if r.back >= 0 && r.shift != 0 {
+			back[r.back] = flights[r.out].From
+		}
+	}
+	return back
+}
+
 // assignLocal chains each carrier's flights into the lines of its
 // aircraft, in the carrier's operating day. It is assignTails with 3
 // more rules.
 //
-// Each day is the same day. An aircraft whose last leg lands at a
-// minute is not free on the next day before that minute less 1,440 and
-// its turn. An aircraft therefore takes a leg only when that leg, as
-// the last of its day, leaves it the turn before its own first leg of
-// the day. assignTails gave each aircraft its day free at minute 0.
+// An aircraft has a line for each day of the week (week.go). It takes a
+// leg when it is at the airport of the leg and through its turn on each
+// day on which the leg flies. A leg that flies on Monday and a leg that
+// flies on Tuesday can then have the same aircraft at the same minute.
+// On a day on which the aircraft has no leg yet it is at the airport at
+// which it begins that day: the airport of its first leg. The aircraft
+// of the flight back of a rotation that stands the night away begins
+// there the days of that flight, and the other days at the base of the
+// rotation.
+//
+// An aircraft whose last leg of a day lands at a minute is not free on
+// the next day before that minute less 1,440 and its turn. An aircraft
+// therefore takes a leg only when that leg, as the last of its day,
+// leaves it the turn before its first leg of the day after. assignTails
+// gave each aircraft its day free at minute 0.
 //
 // The flight back of each rotation has the aircraft of its flight out,
 // when the rule above lets it: the aircraft waits at the other airport.
@@ -1046,6 +1089,7 @@ func holdRotations(flights []Flight, rots []rotation) (held map[int]int, nightOu
 // began it.
 func assignLocal(flights []Flight, rots []rotation) {
 	held, nightOut := holdRotations(flights, rots)
+	nightBack := nightBacks(flights, rots)
 	waits := make(map[int]int, len(held))
 	for back, out := range held {
 		waits[out] = back
@@ -1070,58 +1114,133 @@ func assignLocal(flights []Flight, rots []rotation) {
 			}
 			return fa.Number < fb.Number
 		})
+		// A tail has a state for each day of the week: where the aircraft
+		// is, from which minute it is free, and its first leg of the day.
+		// On a day with no leg yet the aircraft is where it begins that
+		// day (start).
 		type tail struct {
-			at, eq, home, op string
-			freeMin, lastKM  int
-			first, firstKM   int
-			held             bool
-			legs             int
+			eq, op          string
+			start, at       [7]string
+			freeMin, lastKM [7]int
+			first, firstKM  [7]int
+			held            [7]bool
+			legs            [7]int
 		}
-		var tails []tail
+		var tails []*tail
+		turn := func(f *Flight, km int) int {
+			return ScheduledTurn(f.Equipment, f.Seats, model, max(f.KM, km))
+		}
 		// again says the aircraft has its turn between the leg, as the
-		// last of its day, and its first leg of the next day.
-		again := func(tl tail, f *Flight) bool {
-			return f.ArrMin-24*60+ScheduledTurn(f.Equipment, f.Seats, model, max(f.KM, tl.firstKM)) <= tl.first
+		// last of each of its days, and its first leg of the day after.
+		again := func(tl *tail, f *Flight, on uint8) bool {
+			for d := 0; d < 7; d++ {
+				next := (d + 1) % 7
+				if on&(1<<d) == 0 || tl.legs[next] == 0 {
+					continue
+				}
+				if f.ArrMin-24*60+turn(f, tl.firstKM[next]) > tl.first[next] {
+					return false
+				}
+			}
+			return true
+		}
+		// sleeps says the aircraft begins, at the airport at which the leg
+		// ends, the day after each day of the leg: the leg, as the last
+		// of its day, leaves the aircraft where its next day begins.
+		sleeps := func(tl *tail, f *Flight, on uint8) bool {
+			for d := 0; d < 7; d++ {
+				if on&(1<<d) != 0 && tl.start[(d+1)%7] != f.To {
+					return false
+				}
+			}
+			return true
+		}
+		// ready says the aircraft is at the airport of the leg and through
+		// its turn on each day of the leg, and gives the last minute at
+		// which 1 of those days left it free.
+		ready := func(tl *tail, f *Flight, on uint8) (int, bool) {
+			last := math.MinInt
+			for d := 0; d < 7; d++ {
+				switch {
+				case on&(1<<d) == 0:
+				case tl.legs[d] == 0:
+					if tl.start[d] != f.From {
+						return 0, false
+					}
+				case tl.held[d] || tl.at[d] != f.From || tl.freeMin[d]+turn(f, tl.lastKM[d]) > f.DepMin:
+					return 0, false
+				default:
+					last = max(last, tl.freeMin[d])
+				}
+			}
+			return last, true
 		}
 		for _, i := range idx {
 			f := &flights[i]
+			on := weekBits(f.Days)
 			best := -1
 			if out, ok := held[i]; ok {
 				if j, flown := flew[out]; flown {
-					if again(tails[j], f) {
+					if again(tails[j], f, on) {
 						best = j
 					} else {
-						tails[j].held = false
+						for d := 0; d < 7; d++ {
+							if on&(1<<d) != 0 {
+								tails[j].held[d] = false
+							}
+						}
 					}
 				}
 			}
 			if best == -1 {
-				home := false
+				home, last := false, 0
 				for j, tl := range tails {
-					if tl.held || tl.at != f.From || tl.eq != f.Equipment || tl.op != f.Operator {
+					if tl.eq != f.Equipment || tl.op != f.Operator {
 						continue
 					}
-					if tl.freeMin+ScheduledTurn(f.Equipment, f.Seats, model, max(tl.lastKM, f.KM)) > f.DepMin || !again(tl, f) {
+					at, ok := ready(tl, f, on)
+					if !ok || !again(tl, f, on) {
 						continue
 					}
-					isHome := nightOut[i] && tl.home == f.To
+					isHome := nightOut[i] && sleeps(tl, f, on)
 					switch {
 					case best == -1, isHome && !home:
-						best, home = j, isHome
-					case isHome == home && tl.freeMin > tails[best].freeMin:
-						best = j
+						best, home, last = j, isHome, at
+					case isHome == home && at > last:
+						best, last = j, at
 					}
 				}
 			}
 			if best == -1 {
-				tails = append(tails, tail{home: f.From, op: f.Operator, first: f.DepMin, firstKM: f.KM})
+				// 1 more aircraft. It begins each day at the airport of
+				// this leg. The flight back of a rotation that stands the
+				// night away begins the days of the flight there, and the
+				// other days at the base of the rotation: the aircraft is
+				// at the other airport only after the nights on which it
+				// flew out.
+				tl := &tail{eq: f.Equipment, op: f.Operator}
+				base, night := nightBack[i]
+				for d := range tl.start {
+					if tl.start[d] = f.From; night && on&(1<<d) == 0 {
+						tl.start[d] = base
+					}
+				}
+				tails = append(tails, tl)
 				best = len(tails) - 1
 			}
 			f.Tail = fmt.Sprintf("W%s%03d", code, best+1)
 			_, wait := waits[i]
-			tl := &tails[best]
-			tl.at, tl.eq, tl.freeMin, tl.lastKM, tl.held = f.To, f.Equipment, f.ArrMin, f.KM, wait
-			tl.legs++
+			tl := tails[best]
+			for d := 0; d < 7; d++ {
+				if on&(1<<d) == 0 {
+					continue
+				}
+				if tl.legs[d] == 0 {
+					tl.first[d], tl.firstKM[d] = f.DepMin, f.KM
+				}
+				tl.at[d], tl.freeMin[d], tl.lastKM[d], tl.held[d] = f.To, f.ArrMin, f.KM, wait
+				tl.legs[d]++
+			}
 			if wait {
 				flew[i] = best
 			}

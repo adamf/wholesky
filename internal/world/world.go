@@ -164,6 +164,16 @@ type Manifest struct {
 	// compiler writes it for a schedule by the local clock.
 	Layouts string `json:"layouts,omitempty"`
 
+	// Lines says which lines the aircraft of the manifest have.
+	// LinesByWeek is a line for each day of the week: an aircraft flies 1
+	// rotation on Monday and another on Tuesday at the same hour
+	// (week.go), so the day on which each flight flies is no day that the
+	// aircraft can fly. Such a world is flown with the calendar, in
+	// which a flight flies on its days (Flight.Days). Empty is 1 line for
+	// each aircraft, which holds on a day with each flight too. The
+	// compiler writes it for a schedule by the local clock.
+	Lines string `json:"lines,omitempty"`
+
 	Airports []Airport `json:"airports"`
 	Carriers []Carrier `json:"carriers"`
 	Flights  []Flight  `json:"flights"`
@@ -224,6 +234,10 @@ func haversineKM(lat1, lon1, lat2, lon2 float64) float64 {
 	return 2 * r * math.Asin(math.Sqrt(a))
 }
 
+// LinesByWeek is the value of Manifest.Lines for a manifest whose
+// aircraft have a line for each day of the week.
+const LinesByWeek = "week"
+
 // LayoutsByCarrier is the value of Manifest.Layouts for a manifest whose
 // aircraft have the layout of their carrier.
 const LayoutsByCarrier = "carrier"
@@ -279,6 +293,24 @@ func (m *Manifest) FitCabins() int {
 		}
 	}
 	return changed
+}
+
+// Part is a manifest with each fact of this one that says how a flight
+// of it is read: the clock of its minutes, the layouts of its aircraft,
+// the seed. It has no airports, carriers, operators, flights and spares,
+// and no record of a day: the caller gives it the lists that it wants.
+//
+// A part of a world is made with Part, and not field by field. A
+// manifest that is made field by field from another loses each fact
+// that its writer did not name: the measure of the money lost the clock
+// until 30 December 2026 and the layouts until 31 December, and the plan
+// of a play of the operations centre had the UTC days of a world by the
+// local clock. TestNoManifestIsMadeFieldByFieldFromAnother reads the
+// source and fails on such a copy.
+func (m *Manifest) Part() *Manifest {
+	p := *m
+	p.Airports, p.Carriers, p.Operators, p.Flights, p.Spares, p.Replay = nil, nil, nil, nil, nil, nil
+	return &p
 }
 
 // CabinsOf is the seats by cabin of an aircraft type at a carrier of
