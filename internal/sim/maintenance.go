@@ -177,9 +177,9 @@ func (s *Sim) routeToChecks(ctx context.Context, code string) {
 		if _, asked := s.askedCheck.LoadOrStore(code+"/"+c.Tail, true); asked {
 			continue
 		}
-		s.desksBusy.Add(1)
+		done := s.deskAtWork(code)
 		go func(c dayplan.Check, tl dayplan.Tail) {
-			defer s.desksBusy.Add(-1)
+			defer done()
 			// The question is open until it is answered: a world that
 			// stops meanwhile does not keep it as asked (daystate.go).
 			s.deciding.Store(checkKey(code+"/"+c.Tail), true)

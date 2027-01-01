@@ -268,9 +268,9 @@ func (s *Sim) announceReinstatement(ctx context.Context, t *host.Tenant, f world
 	case now.CTOT > 0:
 		res += fmt.Sprintf(", a slot with CTOT %s under %s", hhmm(now.CTOT), now.Regulation)
 	}
-	s.desksBusy.Add(1)
+	done := s.deskAtWork(f.Carrier)
 	go func() {
-		defer s.desksBusy.Add(-1)
+		defer done()
 		s.groundAgain(context.WithoutCancel(ctx), t, f, day, re)
 	}()
 	res += fmt.Sprintf(". %d passengers are still on it and fly on it: %d of our own book, and %d whose bookings a distribution system holds", out.Staying, out.Own, out.Staying-out.Own)

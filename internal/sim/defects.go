@@ -327,9 +327,9 @@ func (s *Sim) defectTick(ctx context.Context, prev, cur int) {
 		if _, asked := s.askedCheck.LoadOrStore(key, true); asked {
 			continue
 		}
-		s.desksBusy.Add(1)
+		done := s.deskAtWork(code)
 		go func(fd dayplan.FoundDefect) {
-			defer s.desksBusy.Add(-1)
+			defer done()
 			s.deciding.Store(checkKey(key), true)
 			defer s.deciding.Delete(checkKey(key))
 			s.askDefect(ctx, fd)

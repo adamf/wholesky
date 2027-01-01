@@ -15,6 +15,7 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"sync/atomic"
 	"time"
 
 	"github.com/adamf/jetway/pkg/mvt"
@@ -785,9 +786,9 @@ func (s *Sim) sendHome(ctx context.Context, code string) {
 		if _, done := s.askedTomorrow.LoadOrStore(code+"/"+st.Tail, true); done {
 			continue
 		}
-		s.desksBusy.Add(1)
+		done := s.deskAtWork(code)
 		go func(st dayplan.Stray) {
-			defer s.desksBusy.Add(-1)
+			defer done()
 			// The question is open until it is answered: a world that
 			// stops meanwhile does not keep it as asked (daystate.go).
 			s.deciding.Store(tomorrowKey(code+"/"+st.Tail), true)
@@ -883,9 +884,9 @@ func (s *Sim) askStranded(ctx context.Context, changed []world.Flight) {
 		}
 	}
 	for _, g := range first {
-		s.desksBusy.Add(1)
+		done := s.deskAtWork(g.Carrier)
 		go func(g world.Flight) {
-			defer s.desksBusy.Add(-1)
+			defer done()
 			s.askAircraft(ctx, g)
 		}(g)
 	}
@@ -900,15 +901,63 @@ func (s *Sim) askStranded(ctx context.Context, changed []world.Flight) {
 // is left to its answer.
 func (s *Sim) lastCall(ctx context.Context, day time.Time) { s.lastCallOf(ctx, day, nil) }
 
+// lastCallWait is the longest time that the last call waits for the desks.
+const lastCallWait = 3 * time.Second
+
+// deskAtWork counts a desk of a carrier that starts work beside the loop,
+// a ground story or a decision, and gives the function that counts it out.
+func (s *Sim) deskAtWork(code string) (done func()) {
+	of := s.desksOf(code)
+	s.desksBusy.Add(1)
+	of.Add(1)
+	return func() {
+		of.Add(-1)
+		s.desksBusy.Add(-1)
+	}
+}
+
+// desksOf is the count of the desks of a carrier that are at work.
+func (s *Sim) desksOf(code string) *atomic.Int64 {
+	if n, ok := s.desksBusyOf.Load(code); ok {
+		return n.(*atomic.Int64)
+	}
+	n, _ := s.desksBusyOf.LoadOrStore(code, new(atomic.Int64))
+	return n.(*atomic.Int64)
+}
+
+// desksAtWork says that a desk is at work: a desk of a carrier of only, or
+// of any carrier when only is nil.
+func (s *Sim) desksAtWork(only map[string]bool) bool {
+	if only == nil {
+		return s.desksBusy.Load() > 0
+	}
+	for code := range only {
+		if s.desksOf(code).Load() > 0 {
+			return true
+		}
+	}
+	return false
+}
+
+// awaitDesks waits until no desk of the carriers of only is at work, and
+// for limit at the most. A desk cancels the flights of its own carrier, so
+// the day of a carrier waits for the desks of that carrier. Before, the
+// turn of 1 carrier's day waited for each desk of the world: in a world of
+// 24 carriers some desk is at work at each hour, and each turn held the
+// clock of each carrier for the 3 seconds of the limit.
+func (s *Sim) awaitDesks(only map[string]bool, limit time.Duration) {
+	for wait := time.Now().Add(limit); s.desksAtWork(only) && time.Now().Before(wait); {
+		time.Sleep(10 * time.Millisecond)
+	}
+}
+
 // lastCallOf is lastCall for some carriers: only has them, and nil is each
 // carrier.
 func (s *Sim) lastCallOf(ctx context.Context, day time.Time, only map[string]bool) {
 	if !s.planned() {
 		return
 	}
-	for wait := time.Now().Add(3 * time.Second); s.desksBusy.Load() > 0 && time.Now().Before(wait); {
-		time.Sleep(10 * time.Millisecond)
-	}
+	s.awaitDesks(only, lastCallWait)
 	for code, t := range s.Tenants {
 		if t == nil || s.External(code) || (only != nil && !only[code]) {
 			continue

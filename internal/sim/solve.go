@@ -574,9 +574,9 @@ func (s *Sim) recoveryTick(ctx context.Context, prev, cur int) {
 		if !s.recoveryDue(code, cur) {
 			continue
 		}
-		s.desksBusy.Add(1)
+		done := s.deskAtWork(code)
 		go func(code string) {
-			defer s.desksBusy.Add(-1)
+			defer done()
 			s.solveDay(ctx, code, "")
 		}(code)
 	}

@@ -599,7 +599,11 @@ type Sim struct {
 	loopFrom atomic.Int64
 	// desksBusy counts the ground stories and the desks' decisions that
 	// run beside the loop: the day does not close while they are at work.
-	desksBusy atomic.Int64
+	// desksBusyOf has the same count for each carrier, a *atomic.Int64 by
+	// designator: the day of a carrier does not close while its own desks
+	// are at work (deskAtWork, awaitDesks).
+	desksBusy   atomic.Int64
+	desksBusyOf sync.Map
 	// hourAsked says an hour of the clock has come whose pass of the
 	// desks is not made, and hourAtWork that a pass is at work: see
 	// desksOfTheHour.
@@ -2926,9 +2930,9 @@ func (s *Sim) flyFlights(ctx context.Context, day time.Time, prev, cur int, sky 
 					}
 				}
 				if len(due) > 0 || announceAfter {
-					s.desksBusy.Add(1)
+					done := s.deskAtWork(f.Carrier)
 					go func(f world.Flight, due []groundEvent, announce bool) {
-						defer s.desksBusy.Add(-1)
+						defer done()
 						for _, g := range due {
 							err := g.do(ctx, s, t, f, day)
 							if err == nil || errors.Is(err, dcs.ErrFlightNotFound) {
