@@ -1020,12 +1020,16 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		return s, nil
 	}
 	nSwitches := switchCount(opts)
+	// The instruments are public; their controls are the operator's,
+	// behind the world's secret, and the weather is one act per visitor
+	// per half-minute. The guards are set here, 1 time, before a handler
+	// is built. Until 1 January 2027 the function below set them, and it
+	// runs for each handler that is built from the switch's API: a second
+	// handler (a test's own server on a world that serves its console)
+	// wrote the 2 guards while the first read them.
+	s.Eye.Guard, s.Fleet.Guard = s.requireSecret, s.requireSecret
+	s.Eye.Allow = func(r *http.Request) bool { return s.chaosLimiter == nil || s.chaosLimiter.allow(clientIP(r)) }
 	sw, err := buildSwitch(ctx, m, opts, 0, nSwitches, "", func(mux *http.ServeMux) {
-		// The instruments are public; their controls are the operator's,
-		// behind the world's secret, and the weather is one act per
-		// visitor per half-minute.
-		s.Eye.Guard, s.Fleet.Guard = s.requireSecret, s.requireSecret
-		s.Eye.Allow = func(r *http.Request) bool { return s.chaosLimiter == nil || s.chaosLimiter.allow(clientIP(r)) }
 		s.frontRoutes(mux)
 		s.Eye.Routes(mux)
 		s.Fleet.Routes(mux)

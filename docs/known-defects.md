@@ -2559,6 +2559,17 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the gate, and the law summed each leg as it was flown, with the waits
   of the last leg. The law holds the flying at the decision now, as 14
   CFR 117.11 has it.
+- **2 handlers of the world's address that were built at 1 time wrote the
+  same 2 fields.** The world gives jetway a function that puts its routes
+  on a handler, and jetway runs it for each handler that is built from
+  the switch's API. That function also set the guards of the eye and of
+  the fleet board. A world that serves its console builds 1 handler, and
+  a test with a server of its own builds a second: on a loaded machine
+  the race detector stopped a test of the tools (1 January 2027). No
+  guard was lost: each write was of the same value. Fixed on 1 January
+  2027: the guards are set 1 time, before the switch is built
+  (`TestAHandlerOfTheWorldIsBuiltByTwoAtATime`, which fails on the old
+  code under the race detector).
 
 ## Open: the day and its clock
 
