@@ -60,8 +60,18 @@ func actions(s *Sim, code, has string) []string {
 //
 // After the swap the aircraft of the line of N2 has flown 1 day since its
 // check when the next day begins, and can fly 2 days more: the desk looks
-// for its check from the day after. It swaps on each second day, the days
-// 1, 3, 5 and 7 of 8, and no flight is cancelled on any of them.
+// for its check from the day after.
+//
+// From the second day the days have the delays that the world draws, and
+// UA1 is late at BOS. The crews stay with their legs in a swap: the crew
+// of UA2 comes off N1 when UA1 is in, and needs 40 minutes to N2
+// (dayplan.CrewConnect). With the swap UA2 waits for its crew, longer
+// than it waits for N1 without the swap. The desk makes no swap that
+// costs delay while the aircraft can wait a day, and makes it on the
+// aircraft's last day: the days 1, 4 and 7 of 8. No flight is cancelled
+// on any of them. Until 31 December 2026 a crew changed aircraft in no
+// time, the swap cost nothing, and the desk swapped on the days 1, 3, 5
+// and 7.
 func TestTheDeskSwapsAnAircraftThatIsDueItsCheck(t *testing.T) {
 	s, m := checkWorld(3, 60)
 	ctx := context.Background()
@@ -107,10 +117,17 @@ func TestTheDeskSwapsAnAircraftThatIsDueItsCheck(t *testing.T) {
 		}
 		if len(actions(s, "UA", "has its check")) > before {
 			swaps = append(swaps, day)
+			// UA2 has N2, and leaves when its crew is there: 40 minutes
+			// after UA1 is in.
+			one := s.fate.Of(m.Flights[0])
+			wait := m.Flights[0].ArrMin + one.ArrDelay + dayplan.CrewConnect - two.DepMin
+			if a := s.fate.Of(two); s.fate.Aircraft(two) != "N2" || wait <= 0 || a.LateCrew != wait || a.DepDelay != wait {
+				t.Errorf("day %d: UA2 with %s waits %d minutes for its crew, want %d: %+v", day, s.fate.Aircraft(two), a.LateCrew, wait, a)
+			}
 		}
 	}
-	if !reflect.DeepEqual(swaps, []int{1, 3, 5, 7}) {
-		t.Fatalf("the desk swapped on the days %v, want 1, 3, 5 and 7", swaps)
+	if !reflect.DeepEqual(swaps, []int{1, 4, 7}) {
+		t.Fatalf("the desk swapped on the days %v, want 1, 4 and 7", swaps)
 	}
 }
 

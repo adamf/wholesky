@@ -851,7 +851,15 @@ func (p *Plan) RouteToCheck(m *world.Manifest, carrier, tail string, now int, ke
 		// United take 1 night from each other each hour. The aircraft
 		// waits a day, and on its last day it takes the night of any
 		// aircraft that can fly the day after.
-		good := night != "" && fixed && spare && (!again || min(need.Left, fix.Left) < 1) && cancelled <= wasCancelled && delay <= wasDelay
+		//
+		// A swap can make a flight later: the crews stay with their legs,
+		// and a crew whose leg is on the other aircraft needs the minutes
+		// of a connection (workLeg). An aircraft that can wait a day waits
+		// for a day on which the swap costs no delay. On its last day it
+		// has no other day, and the swap is kept when it cancels no flight:
+		// an aircraft that is due does not fly, and its legs are cancelled.
+		lastDay := min(need.Left, fix.Left) < 1
+		good := night != "" && fixed && spare && (!again || lastDay) && cancelled <= wasCancelled && (delay <= wasDelay || lastDay)
 		if !good || !keep {
 			p.swap(m, carrier, tail, t.with, now, t.from) //nolint:errcheck
 		}

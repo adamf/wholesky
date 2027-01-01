@@ -66,6 +66,14 @@ the next loop right. The parts that the first reading left out were
 then read whole. The items are at the end of the fixed list, and what
 is still open is under "Open: the day and its clock".
 
+A tenth pass on 31 December 2026 was the laws of a day of flying. The
+owner sent 3 lists of faults of recovery, and asked for state machines
+and invariants for each class of thing. [laws.md](laws.md) has them. A
+test gives a small world sequences of commands and holds each state
+against the laws. The items that are fixed are at the end of the fixed
+list, and what the test still finds is under "Open: cancellations and
+recovery".
+
 The counts of flights are from the 2 bundled worlds: `world.json` has
 103,688 flights and `thanksgiving.json` has 22,889.
 
@@ -1784,6 +1792,52 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   created`, and the end of a day deleted the day's records row by row.
   jetway v0.1.136 makes a partition a day of UTC. A database in UTC had
   no fault.
+- **2 swaps moved an aircraft with no leg.** The owner reported it on
+  31 December 2026. An aircraft flew leg 1 of its line, a swap gave leg 2
+  to another aircraft, and a second swap gave leg 3 back. The plan took
+  the gap between leg 1 and leg 3 for a positioning flight that the
+  schedule does not have, and had the aircraft at the origin of leg 3.
+  The same happened when the desk's own recovery swapped 2 aircraft
+  after a cancellation: of 300 sequences of commands on a world of 20
+  flights, 26 had an aircraft at 2 airports after a cancellation. The
+  plan now takes a gap of the schedule for a positioning only when the
+  aircraft flew the leg before the gap (`internal/dayplan`, `workLeg` and
+  the list of the aircraft).
+- **A late flight that got another aircraft left in the past.** The
+  owner reported it on 31 December 2026. A flight waited for a late
+  aircraft, and a swap gave it an aircraft at the station. The plan had
+  it leave at its own time, which was before the minute of the swap, and
+  the world flew it with that time. A flight that has not left now leaves
+  in the minute after the present at the earliest, and the minutes to
+  the present are of its late aircraft.
+- **After a swap a flight left while its crew was in the air.** The
+  owner reported it on 31 December 2026. The crews stay with their legs
+  in a swap. The plan had a leg wait for its aircraft, and knew a change
+  of aircraft only where the schedule had one. A leg whose crew comes off
+  another aircraft now waits for the arrival and 40 minutes more, as for
+  a change that the schedule has, and the desk's rule for a late crew
+  holds: a reserve when the crew is more than 90 minutes late and one
+  answers, and a cancellation when it is more than 180. A swap can now
+  cost some minutes of delay. The desk of the checks kept no swap that
+  cost delay, and with the new wait it let an aircraft come to its limit:
+  on the fifth day of the test of that desk 2 flights were cancelled. The
+  plan now keeps a swap that costs delay and cancels no flight on the
+  last day of an aircraft, and waits for a day with no cost while the
+  aircraft can wait (`RouteToCheck`).
+- **A flight was put back with an aircraft and a crew that had left.**
+  The owner reported it on 31 December 2026. A seat cancelled leg 2 of a
+  line, leg 4 left with the aircraft and the crew, and the seat then put
+  leg 2 back with a delay. The plan worked the legs in the order of the
+  schedule and had the aircraft for leg 2 where leg 1 left it. 1 aircraft
+  and 1 crew flew 2 legs at 1 time. The plan now refuses a leg whose
+  aircraft or whose crew has gone on with a later leg. The reinstatement
+  gives the refusal of the flight's machine, with "no aircraft: N1 left
+  BOS at 1515 on UA4".
+- **A defect delayed a flight that had left.** Found on 31 December 2026
+  by the walk of the laws. The event `aog` of `/noc/inject` gave a flight
+  150 minutes of delay, also a flight that was in the air or had landed:
+  the flight left 2 times. The event is now refused for a flight that is
+  not scheduled, with the refusal of the flight's machine.
 
 ## Open: the day and its clock
 
@@ -2542,6 +2596,26 @@ the fixed list, because the world still flies the schedule of before.
 
 ## Open: cancellations and recovery
 
+- **What the walk of the laws finds and nobody has fixed.** The test
+  `TestTheWorldObeysTheLaws` flies sequences of commands on a small world
+  and holds each state against the laws of [laws.md](laws.md). On 31
+  December 2026 it counts these and does not fail for them (`lawsOpen`).
+  A ferry for a flight can leave from an airport where its aircraft is
+  not. A ferry with reserve pilots leaves later each time the plan is
+  made again. After a swap the roster has a crew for a duty that the plan
+  does not, until the plan is made again. A swap that the desk tries and
+  takes back does not leave the day as it was. A reserve pilot of a
+  ferry can call in sick and stay on the ferry. The answers of cancel
+  and of retime are not true of each flight.
+- **A leg that is put back behind its crew gets no reserve.** The plan
+  cancels such a leg for crew. A reserve at the station could fly it, and
+  the plan does not ask: the pass of a line has 1 crew for a duty in the
+  order of the schedule. Found on 31 December 2026.
+- **The minutes of a leg that left in the minute after the present are
+  all of the late aircraft.** A leg whose time has passed, and that a
+  swap gives an aircraft at the station, has the minutes to the present
+  as late aircraft. The plan does not keep the cause that the leg had
+  before. Found on 31 December 2026.
 - **A flight of the day before that is in the air to a closed airport
   at midnight is let go.** **reported.** A person closes an airport
   from the globe and does not open it. The plan of the new day has the

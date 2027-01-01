@@ -799,7 +799,11 @@ func (p *Plan) keep(visit *dutyRun, f world.Flight, pf *Flight, wants, free bool
 // the 2 legs: the record is trusted, and a crew that the plan has change
 // aircraft there did so in that time or did not change.
 func (p *Plan) crewConnect(dr *dutyRun, f world.Flight, a *acRun) int {
-	from := dr.legs[dr.lo-1]
+	return p.connectAfter(dr.legs[dr.lo-1], f, a)
+}
+
+// connectAfter is crewConnect for a crew that comes off the leg from.
+func (p *Plan) connectAfter(from, f world.Flight, a *acRun) int {
 	c := CrewConnect
 	if p.aircraft(from) == a.name {
 		// A swap gave the 2 legs to 1 aircraft, and the crew is on it.

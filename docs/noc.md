@@ -1587,7 +1587,7 @@ it has no more legs today.
 
 | Lever | What it does |
 | --- | --- |
-| `swap` (`flight` and `board`, or `tail`; `with`, a tail or a flight; `with_board`) | The 2 aircraft take each other's legs that have not left. The crews stay with their legs. The aircraft must be of 1 type: the crews are qualified on it, and the cabin that was sold is the cabin that flies. |
+| `swap` (`flight` and `board`, or `tail`; `with`, a tail or a flight; `with_board`) | The 2 aircraft take each other's legs that have not left. The crews stay with their legs. A leg whose crew comes off the other aircraft waits for that crew and 40 minutes more, and a leg that has not left leaves in the minute after the swap at the earliest ([laws.md](laws.md)). The aircraft must be of 1 type: the crews are qualified on it, and the cabin that was sold is the cabin that flies. |
 | `ferry` (`flight` and `board`, or `tail` and `to`; `minutes`) | The aircraft flies empty to where the leg begins, or to the airport `to`. It leaves 45 minutes from now, or in `minutes` when that is more, and takes the shortest block time that the schedule has over the pair. The leg waits for it. |
 | `position` (`flight`, `board`, `from`) | A reserve crew from a crew base rides one of the carrier's flights to the station of a flight that is cancelled for crew. The reserve must be able to report an hour before that flight, and the first flight to land is taken. The flight leaves 30 minutes after the crew lands, or at its own time when that is later. |
 

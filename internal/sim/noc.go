@@ -29,6 +29,7 @@ import (
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/fuel"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/noc"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/workforce"
@@ -625,6 +626,14 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 		if err != nil {
 			return "", err
 		}
+		// The delay of a defect is a retime, and only a flight that is
+		// scheduled has that move (laws.FlightDay). Until 31 December 2026
+		// the event gave a flight that had left a new time 150 minutes
+		// later: the flight left 2 times, and its aircraft and its crew
+		// were on 2 legs.
+		if is := s.flightState(f, int(pos)); is != laws.FlightScheduled {
+			return "", laws.FlightDay.Refuse(f.Carrier+f.Number+" from "+f.From, is, laws.FlightRetime, "")
+		}
 		s.flightPlan(f).Update(f, func(pf *dayplan.Flight) {
 			pf.Own += 150
 			pf.DepDelay = max(pf.DepDelay, pf.Own)
@@ -746,8 +755,11 @@ func (s *Sim) serveInject(w http.ResponseWriter, r *http.Request) {
 	res, err := s.inject(r.Context(), ev)
 	w.Header().Set("Content-Type", "application/json")
 	if err != nil {
-		w.WriteHeader(http.StatusBadRequest)
-		json.NewEncoder(w).Encode(map[string]string{"error": err.Error()}) //nolint:errcheck
+		// A refusal of a machine goes out whole, with the status 409, as
+		// the answer of a lever does (airline.RefusalBodyOf).
+		body, status := airline.RefusalBodyOf(err, http.StatusBadRequest)
+		w.WriteHeader(status)
+		json.NewEncoder(w).Encode(body) //nolint:errcheck
 		return
 	}
 	json.NewEncoder(w).Encode(map[string]string{"ok": res}) //nolint:errcheck

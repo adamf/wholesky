@@ -406,8 +406,18 @@ func TestAnAircraftTakesNoNightFromOneAsNearItsLimit(t *testing.T) {
 // from an aircraft that needs it.
 //
 // With a turn of 45 minutes, N2 lands at Boston at 0930 and cannot leave
-// at 1000: UA2 would be 15 minutes late. The plan finds no swap, and the
-// day is as it was.
+// at 1000: UA2 would be 15 minutes late. N2 has flown 2 days and can wait
+// a day: the plan finds no swap, and the day is as it was.
+//
+// On its last day N2 cannot wait. The swap cancels no flight, and the
+// plan keeps it: UA2 leaves at 1015 with N2, 15 minutes late. An aircraft
+// that is due does not fly, and the 2 legs of its line would be cancelled
+// on the next day. Until 31 December 2026 the plan kept no swap that cost
+// a minute of delay, on the last day too. A crew then changed aircraft in
+// no time and most swaps cost nothing. With the 40 minutes of a crew's
+// connection a swap can cost some minutes on each day, and the desk of a
+// carrier let an aircraft come to its limit (internal/sim,
+// TestTheDeskSwapsAnAircraftThatIsDueItsCheck).
 //
 // N1 came to Chicago at 0140 and has stood 5 hours 20 minutes at 0700: it
 // had no check in the night, and it is on its last day too. Its own line
@@ -419,13 +429,21 @@ func TestThePlanKeepsNoSwapThatCostsAFlightOrACheck(t *testing.T) {
 	two := m.Flights[1]
 	due := CheckState{Days: 3, Since: 15*60 - 24*60}
 	p := BuildWith(m, testDay, onTime, Options{Calm: true, MinTurn: func(world.Flight) int { return 45 },
-		Checks: map[string]CheckState{"UA/N1": {Days: 1, Since: 12*60 - 24*60}, "UA/N2": due}})
+		Checks: map[string]CheckState{"UA/N1": {Days: 1, Since: 12*60 - 24*60}, "UA/N2": {Days: 2, Since: 15*60 - 24*60}}})
 	before := p.Snapshot(m)
 	if r, _, ok := p.RouteToCheck(m, "UA", "N2", 0, true); ok {
-		t.Fatalf("the plan kept a swap that makes UA2 late: %+v, %+v", r, p.Of(two))
+		t.Fatalf("the plan kept a swap that makes UA2 late, for an aircraft that can wait a day: %+v, %+v", r, p.Of(two))
 	}
 	if after := p.Snapshot(m); !reflect.DeepEqual(before, after) {
 		t.Fatal("the day changed when the plan tried a swap and did not keep it")
+	}
+	p = BuildWith(m, testDay, onTime, Options{Calm: true, MinTurn: func(world.Flight) int { return 45 },
+		Checks: map[string]CheckState{"UA/N1": {Days: 1, Since: 12*60 - 24*60}, "UA/N2": due}})
+	if _, _, ok := p.RouteToCheck(m, "UA", "N2", 0, true); !ok {
+		t.Fatal("the plan kept no swap for an aircraft on its last day")
+	}
+	if a := p.Of(two); p.Aircraft(two) != "N2" || a.Cancelled || a.DepDelay != 15 || a.LateAircraft != 15 || p.Summary.Cancelled != 0 {
+		t.Fatalf("on its last day N2 takes UA2, which leaves at 1015: %+v with %s, %d flights cancelled", a, p.Aircraft(two), p.Summary.Cancelled)
 	}
 
 	p = BuildWith(m, testDay, onTime, Options{Calm: true,

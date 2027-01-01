@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/adamf/jetway/pkg/crew"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -355,9 +356,10 @@ type acRun struct {
 	in, sched int
 	prev      world.Flight
 	// line is the line of the leg that it flew last, and onLine says it is
-	// where that line has it.
+	// where that line has it. last is the plan's key of that leg.
 	line   string
 	onLine bool
+	last   string
 	// crew is the duty whose crew is with the aircraft, where a leg of
 	// that duty did not fly, and crewAt is the minute at which that leg
 	// was to leave: the crew is at the aircraft from then.
@@ -398,11 +400,29 @@ type event struct {
 	rank  int // a ferry before the leg that it is for
 	key   string
 	// prevArr is the scheduled arrival of the leg before this one on its
-	// line; -1 for the line's first leg.
+	// line; -1 for the line's first leg. prevKey is the plan's key of that
+	// leg, and "" for the line's first leg.
 	prevArr int
+	prevKey string
+	// passed is a leg or a ferry of the leg's aircraft that comes after the
+	// leg in the order of the pass and has left: the aircraft has gone on
+	// without the leg. crewGone is the same for the leg's crew: a later leg
+	// of the leg's duty that has left. See gone-on, in work.
+	passed, crewGone *wentOn
 	// left says the leg's time of departure was before the present when
 	// the pass began.
 	left bool
+}
+
+// wentOn is a leg or a ferry that has left, for a leg that the pass works
+// before it: its name, where it left and the minute at which it left.
+type wentOn struct {
+	name, from string
+	at         int
+}
+
+func (w *wentOn) String() string {
+	return fmt.Sprintf("left %s at %s on %s", w.from, clock(w.at), w.name)
 }
 
 // tally is what one flight adds to the day's summary.
@@ -611,11 +631,11 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 				}
 				at := f.DepMin
 				legAt[Key(f)] = at
-				prevArr := -1
+				prevArr, prevKey := -1, ""
 				if i := place[Key(f)]; i > 0 {
-					prevArr = legs[i-1].ArrMin
+					prevArr, prevKey = legs[i-1].ArrMin, Key(legs[i-1])
 				}
-				evs = append(evs, event{f: f, line: lk, duty: dr, k: k, at: at, rank: 1, key: Key(f), prevArr: prevArr, left: left[Key(f)]})
+				evs = append(evs, event{f: f, line: lk, duty: dr, k: k, at: at, rank: 1, key: Key(f), prevArr: prevArr, prevKey: prevKey, left: left[Key(f)]})
 			}
 			if !again && sr.part == 0 {
 				p.dutiesCut++
@@ -732,6 +752,39 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 		}
 		return a.key < b.key
 	})
+	// Gone on. The pass works the legs in the order of the schedule, and has
+	// each aircraft and each crew where the leg before left them. A leg that
+	// is still to come can be before a leg that has left: a seat put it back
+	// with a delay after the later leg left, or a ferry of its aircraft left
+	// before it. The aircraft of the later leg has left the airport, and so
+	// has its crew: the earlier leg does not have them. Until 31 December
+	// 2026 the pass gave the earlier leg that aircraft and that crew, and 1
+	// aircraft and 1 crew then flew 2 legs at 1 time.
+	if now >= 0 {
+		lastAc, lastCrew := map[string]*wentOn{}, map[*dutyRun]*wentOn{}
+		for i := len(evs) - 1; i >= 0; i-- {
+			ev := &evs[i]
+			if fe := ev.ferry; fe != nil {
+				if k := lineKey(fe.Carrier, fe.Aircraft); fe.left(now) && lastAc[k] == nil {
+					lastAc[k] = &wentOn{name: fe.Carrier + fe.Number, from: fe.From, at: fe.Out}
+				}
+				continue
+			}
+			pf := p.Flights[ev.key]
+			k := lineKey(ev.f.Carrier, p.aircraft(ev.f))
+			if ev.left && !pf.Cancelled {
+				w := &wentOn{name: ev.f.Carrier + shortNumber(ev.f.Number), from: ev.f.From, at: ev.f.DepMin + pf.DepDelay}
+				if lastAc[k] == nil {
+					lastAc[k] = w
+				}
+				if lastCrew[ev.duty] == nil {
+					lastCrew[ev.duty] = w
+				}
+				continue
+			}
+			ev.passed, ev.crewGone = lastAc[k], lastCrew[ev.duty]
+		}
+	}
 	// A ferry whose aircraft has no crew with it yet waits for one: a leg
 	// that is cancelled is still to come in the order, and the crew of
 	// that leg is at the aircraft from the minute the leg was to leave.
@@ -1004,7 +1057,7 @@ func stay(a *acRun, dr *dutyRun, f world.Flight) {
 // flew moves an aircraft and a crew with a leg that left.
 func flew(a *acRun, dr *dutyRun, f world.Flight, pf *Flight, line string) {
 	a.at, a.in, a.sched, a.prev = f.To, f.ArrMin+pf.ArrDelay, f.ArrMin, f
-	a.line, a.onLine, a.crew, a.night = line, true, nil, false
+	a.line, a.onLine, a.crew, a.night, a.last = line, true, nil, false, Key(f)
 	a.came(a.in)
 	dr.stuck = ""
 	if pf.Divert != "" {
@@ -1060,9 +1113,13 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 			p.handOff(dr, f, pf)
 		}
 	}()
-	// The schedule's own gap: the aircraft that flew the line's last leg
-	// is where the line's next leg begins, however the 2 legs join.
-	if a.onLine && a.line == ev.line && a.at != f.From {
+	// The schedule's own gap: the aircraft that flew the leg before this
+	// one on the line is where this leg begins, however the 2 legs join.
+	// The leg that it flew last must be that leg. After 2 swaps an aircraft
+	// can have 2 legs of 1 line and not the leg between them, which another
+	// aircraft flew: it is where its last leg left it, and no gap of the
+	// schedule moves it.
+	if a.onLine && a.line == ev.line && a.last == ev.prevKey && a.at != f.From {
 		a.at = f.From
 	}
 	if a.at == "" {
@@ -1075,7 +1132,7 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 		// fly.
 		settle(false, true, "")
 		if a.at == f.From {
-			a.at, a.in, a.sched, a.line, a.onLine = f.To, -1, -1, ev.line, true
+			a.at, a.in, a.sched, a.line, a.onLine, a.last = f.To, -1, -1, ev.line, true, key
 			a.came(f.ArrMin)
 		}
 		return
@@ -1123,10 +1180,27 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	// The leg has no aircraft when the aircraft is at another airport, or
 	// is over the limit of its check. An aircraft that has stood long
 	// enough at a station has had the check.
+	//
+	// The aircraft's machine is asked for the move that takes the leg
+	// (laws.Taking). Its refusal is the reason of the leg: the aircraft is
+	// at another airport, or it has gone on with a later leg.
 	elsewhere, why := a.at != f.From, ""
+	taking := laws.Taking{Tail: a.name, Leg: key, At: a.at, From: f.From}
+	if ev.passed != nil {
+		taking.Gone, taking.GoneOn = true, ev.passed.String()
+	}
+	refused := taking.Check()
+	if ev.passed != nil {
+		// The aircraft has gone on without the leg: see gone-on, in work.
+		// It and its crew are where the later leg has them.
+		settle(false, true, "")
+		pf.Cancelled, pf.Code, pf.Reason = true, "A", reasonNoAircraft+": "+laws.Why(refused)
+		a.onLine = false
+		return
+	}
 	switch {
-	case elsewhere:
-		why = fmt.Sprintf("%s: %s is at %s", reasonNoAircraft, a.name, a.at)
+	case refused != nil:
+		why = reasonNoAircraft + ": " + laws.Why(refused)
 		if due := p.dueWhy(a); due != "" {
 			why += " and " + due
 		}
@@ -1164,11 +1238,29 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	if a.sched >= 0 && a.line == ev.line {
 		turn = p.recordedTurn(a.prev, f, turn)
 	}
-	if dep := f.DepMin + pf.DepDelay; a.in >= 0 && a.in+turn > dep {
-		late := a.in + turn - dep
+	//
+	// The flight's machine is asked for the move from scheduled to out
+	// (laws.Departure): the leg leaves when the last thing that it needs is
+	// there. The first need is the aircraft.
+	out := laws.Departure{Leg: key, Now: -1, Standing: f.DepMin + pf.DepDelay}
+	if a.in >= 0 {
+		out.Needs = []laws.Ready{{What: "aircraft", At: a.in + turn}}
+	}
+	if at, _, _ := out.Leaves(); at > out.Standing {
+		late := at - out.Standing
 		pf.LateAircraft = late
 		pf.DepDelay += late
 		pf.ArrDelay += late
+	}
+	if ev.crewGone != nil && !(pf.ByHand && p.Staff == nil) {
+		// The crew of the leg's duty has gone on with a later leg, on
+		// another aircraft than this one: see gone-on, in work. The crew
+		// member's machine refuses the move that flies the leg.
+		settle(false, true, "")
+		refused := laws.Boarding{Who: "the crew", Leg: key, From: f.From, Gone: true, GoneOn: ev.crewGone.String()}.Check()
+		pf.Cancelled, pf.Code, pf.Reason = true, "A", reasonCrew+": "+laws.Why(refused)
+		a.onLine = false
+		return
 	}
 	// The desk's hold for a night rule comes on the leg's delay with the
 	// late aircraft, and the crew is checked with it: a hold of hours can
@@ -1186,7 +1278,25 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	// runway are asked for. They are in the duty when the crew's next leg
 	// is checked. A check with them would have no answer that stands: a
 	// reserve's callout moves the leg to a time with another wait.
+	//
+	// The last need is the present (L6). Nothing leaves in the past: a leg
+	// that has not left is at its gate at the present, and leaves in the
+	// next minute at the earliest. A late leg that a swap gives an aircraft
+	// at the station has no late aircraft now, and its own time is before
+	// the present. The minutes to the present are those that it waited for
+	// its first aircraft. Until 31 December 2026 the plan had such a leg
+	// leave at its own time, and the world flew it with that time. The
+	// need is asked when each other wait of the leg is known: a leg that is
+	// worked again with nothing changed has its time after the present, and
+	// keeps it.
 	surface := func() {
+		standing := f.DepMin + pf.DepDelay
+		if at, _, _ := (laws.Departure{Leg: key, Now: now, Standing: standing, Held: pf.Hold + pf.DeIce}).Leaves(); at > standing {
+			late := at - standing
+			pf.LateAircraft += late
+			pf.DepDelay += late
+			pf.ArrDelay += late
+		}
 		pf.DepDelay += pf.Hold + pf.DeIce
 		pf.ArrDelay = landed(pf.ArrDelay+pf.Hold+pf.DeIce, pf.Queue) + pf.GateWait + pf.Bus
 	}
@@ -1230,17 +1340,43 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	// flight lands, without that flight's wait for a gate. The desk
 	// decides from it, and the leg waits for the crew with that wait.
 	late := 0
-	if k == dr.lo && dr.part > 0 && dr.start < dr.lo && dr.stuck == "" && dr.in >= 0 {
-		connect := p.crewConnect(dr, f, a)
-		if wait := dr.in + connect - (f.DepMin + pf.DepDelay); wait > 0 {
-			late = dr.land + connect - (f.DepMin + pf.DepDelay)
+	// in and land are the minute at which the crew is off its last leg on
+	// another aircraft, with that leg's wait for a gate and without it,
+	// and from is that leg. A crew changes aircraft where the schedule has
+	// it change (a stint that begins), and where a swap gave this leg to
+	// another aircraft than the leg before it in the duty: the crews stay
+	// with their legs. Until 31 December 2026 the plan knew only the first
+	// change, and after a swap a leg left when its new aircraft had turned,
+	// with a crew that was in the air on the old one.
+	in, land, connect, from := -1, -1, 0, world.Flight{}
+	switch {
+	case k == dr.lo && dr.part > 0 && dr.start < dr.lo && dr.stuck == "" && dr.in >= 0:
+		in, land, from = dr.in, dr.land, dr.legs[dr.lo-1]
+		connect = p.crewConnect(dr, f, a)
+	case k > dr.lo && k > dr.start && dr.stuck == "":
+		if g := dr.legs[dr.d.idx[k-1]]; p.aircraft(g) != a.name {
+			if pg := p.Flights[Key(g)]; pg != nil && !pg.Cancelled {
+				in, from = g.ArrMin+pg.ArrDelay, g
+				land, connect = in-pg.GateWait-pg.Bus, p.connectAfter(g, f, a)
+			}
+		}
+	}
+	if in >= 0 {
+		// The leg leaves when its crew is at the aircraft: the same move of
+		// the flight's machine, with the crew as the need.
+		standing := f.DepMin + pf.DepDelay
+		at, _, _ := laws.Departure{Leg: key, Now: -1, Standing: standing, Needs: []laws.Ready{{What: "crew", At: in + connect}}}.Leaves()
+		if wait := at - standing; wait > 0 {
+			// The desk holds the crew's lateness against the minute at which
+			// the leg can leave without it: its own time, and the minute
+			// after the present for a leg whose time has passed.
+			late = land + connect - max(standing, now+1)
 			if late > ReserveCall && p.relieve(ev, pf, hubs, true) {
 				surface()
 				flew(a, dr, f, pf, ev.line)
 				return
 			}
 			if late > MaxCrewWait {
-				from := dr.legs[dr.lo-1]
 				pf.Cancelled, pf.Code = true, "A"
 				pf.Reason = fmt.Sprintf("%s: the crew is %d minutes late off %s%s", reasonCrew, late, from.Carrier, shortNumber(from.Number))
 				stay(a, dr, f)
@@ -1269,7 +1405,9 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	var v crew.Verdict
 	enforce := !p.Replay
 	if away {
-		v = crew.Verdict{Reason: "the crew is at " + dr.stuck}
+		// The crew member's machine refuses the move that flies the leg: the
+		// crew is at another airport.
+		v = crew.Verdict{Reason: laws.Why(laws.Boarding{Who: "the crew", Leg: key, At: dr.stuck, From: f.From}.Check())}
 		enforce = true
 	} else {
 		v = check(asFlown)
@@ -1879,15 +2017,20 @@ func (p *Plan) fleetOfType(m *world.Manifest, carrier string, now int, typ strin
 		at    int
 	}
 	by := map[string][]item{}
+	// before is the leg before each leg on its line, by their keys.
+	before := map[string]string{}
 	var tails []string
 	for _, lk := range p.linesOf(all, carrier) {
 		if typ != "" && typeOf(all, carrier, lk[len(carrier)+1:]) != typ {
 			continue
 		}
 		tails = append(tails, lk[len(carrier)+1:])
-		for _, f := range all[lk] {
+		for i, f := range all[lk] {
 			a := p.aircraft(f)
 			by[a] = append(by[a], item{f: f, at: f.DepMin})
+			if i > 0 {
+				before[Key(f)] = Key(all[lk][i-1])
+			}
 		}
 		for _, fe := range p.ferries[lk] {
 			by[fe.Aircraft] = append(by[fe.Aircraft], item{ferry: fe, at: fe.Out})
@@ -1908,8 +2051,9 @@ func (p *Plan) fleetOfType(m *world.Manifest, carrier string, now int, typ strin
 		// The aircraft is followed as the pass follows it, up to the next
 		// leg that it is to fly: a leg that left moves it, a leg that the
 		// day cancelled leaves it, and a gap in its line's own legs is
-		// taken for a positioning that the schedule does not have.
-		onLine, last := false, ""
+		// taken for a positioning that the schedule does not have, when the
+		// aircraft flew the leg before the gap (workLeg).
+		onLine, last, lastKey := false, "", ""
 		for _, it := range items {
 			if fe := it.ferry; fe != nil {
 				if fe.left(now) {
@@ -1937,20 +2081,20 @@ func (p *Plan) fleetOfType(m *world.Manifest, carrier string, now int, typ strin
 				continue
 			}
 			line := lineKey(f.Carrier, f.Tail)
-			if onLine && last == line && t.At != f.From {
+			if onLine && last == line && lastKey == before[Key(f)] && t.At != f.From {
 				t.At, t.Airborne = f.From, false
 			}
 			switch {
 			case pf.Cancelled && p.rec[Key(f)].Cancelled:
 				if t.At == f.From {
-					t.At, onLine, last = f.To, true, line
+					t.At, onLine, last, lastKey = f.To, true, line, Key(f)
 				}
 			case pf.Cancelled:
 				onLine = false
 			default:
 				t.At, t.Since = f.To, f.ArrMin+pf.ArrDelay
 				t.Airborne = t.Since > now
-				onLine, last = true, line
+				onLine, last, lastKey = true, line, Key(f)
 				if pf.Divert != "" {
 					// The leg lands at another airport, and the aircraft
 					// is there, as the pass has it (flew).

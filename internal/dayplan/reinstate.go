@@ -4,6 +4,7 @@ import (
 	"errors"
 	"fmt"
 
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -48,9 +49,22 @@ func (e *TooSoonError) Error() string {
 
 // AgainError says the plan cancelled the flight again when it worked the
 // day with the flight put back. Reason is the plan's reason.
-type AgainError struct{ Reason string }
+type AgainError struct {
+	Reason string
+	// subject names the flight, and is its state before the trial:
+	// cancelled, or uncovered when the world had heard no cancellation.
+	subject string
+	is      laws.State
+}
 
 func (e *AgainError) Error() string { return "the plan cancels the flight again: " + e.Reason }
+
+// Unwrap is the refusal of the flight's machine: the flight stays as it
+// is, and Reason is the need that did not hold. A lever that returns the
+// error with %w gives the seat the refusal whole.
+func (e *AgainError) Unwrap() error {
+	return laws.FlightDay.Refuse(e.subject, e.is, laws.FlightReinstate, e.Reason)
+}
 
 // Reinstate puts back a flight that the day cancelled, at now minutes
 // into the day (-1 before the day). With minutes, the flight leaves at
@@ -146,7 +160,11 @@ func (p *Plan) Reinstate(m *world.Manifest, f world.Flight, minutes, now, notice
 		back()
 		again()
 		rippled(before)
-		return nil, &AgainError{Reason: reason}
+		is := laws.FlightUncovered
+		if heard {
+			is = laws.FlightCancelled
+		}
+		return nil, &AgainError{Reason: reason, subject: f.Carrier + f.Number + " from " + f.From, is: is}
 	}
 	var changed []world.Flight
 	if onLine {
