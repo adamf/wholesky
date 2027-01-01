@@ -127,7 +127,7 @@ func TestAWorldThatStartsInAFirstDayHasItsAircraftInPlace(t *testing.T) {
 		}
 	}
 	at := 600.0
-	s, err := Boot(ctx, m, Options{GDSCount: 1, Warp: 600, clockAt: &at, Log: slog.New(&errorLines{})})
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Warp: 600, clockAt: &at, Log: slog.New(&errorLines{})})
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -136,7 +136,7 @@ func flyShiftedWorld(t *testing.T, start int, zone string, wire time.Time, first
 	ctx, cancel := context.WithTimeout(context.Background(), 30*time.Minute)
 	defer cancel()
 	logged := &errorLines{}
-	s, err := Boot(ctx, shiftedWorld(start, zone, first), Options{GDSCount: 1, Fill: 0.8, Warp: 600, Day: wire, Log: slog.New(logged)})
+	s, err := Boot(ctx, shiftedWorld(start, zone, first), Options{GDSCount: 1, Still: true, Fill: 0.8, Warp: 600, Day: wire, Log: slog.New(logged)})
 	if err != nil {
 		t.Fatal(err)
 	}

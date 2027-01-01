@@ -134,6 +134,13 @@ func TestAFlightInTheAirWhenADayBegins(t *testing.T) {
 	other, own := flight("AA", "0001"), flight("BB", "0006")
 	inBook := func(code string, fl *dcs.Flight) (names, kept int) {
 		for _, p := range fl.Passengers {
+			// A passenger who came to the airport with no booking has
+			// no record in a book, on each day. Until 31 December 2026
+			// the test counted such a passenger, and failed on a date
+			// on which the flight of AA had 1.
+			if p.Locator == "" {
+				continue
+			}
 			names++
 			if _, err := s.Tenants[code].Store.GetPNR(ctx, p.Locator); err == nil {
 				kept++

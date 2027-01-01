@@ -41,7 +41,7 @@ func TestALateFlightKeepsItsBookingsUntilItHasLeft(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	m := smallWorld(t)
-	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

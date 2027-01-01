@@ -365,9 +365,9 @@ func TestAClosedAirportCancelsWhatHasNotLeft(t *testing.T) {
 //
 // 4 February is a day with weather in the world of this file. The plan of
 // a world that is not still has weather systems on it and on the day
-// after, flights that are de-iced, aircraft with a defect, and flights that
-// wait for a gate or for a runway. The same world with Options.Still has
-// none of the 4 on the 2 days.
+// after, flights that are de-iced, aircraft with a defect, flights that
+// wait for a gate or for a runway, and flights with a delay of their own.
+// The same world with Options.Still has none of the 5 on the 2 days.
 //
 // The tests of the turn of the day and of the cancellations ask for a
 // still world and say each delay and each cancellation themselves. Until
@@ -381,8 +381,9 @@ func TestAStillWorldDrawsNothingOnEachDay(t *testing.T) {
 	day := time.Date(2027, 2, 4, 0, 0, 0, 0, time.UTC)
 	// drawn is what the plans of the first 2 days have: the weather
 	// systems of each, and over the 2 days the minutes of de-icing, the
-	// aircraft with a defect, and the minutes of waits at the airports.
-	type drawn struct{ first, next, deIce, defects, airport int }
+	// aircraft with a defect, the minutes of waits at the airports, and
+	// the minutes of the flights' own delays.
+	type drawn struct{ first, next, deIce, defects, airport, own int }
 	of := func(still bool) drawn {
 		s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Still: still, Day: day, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 		if err != nil {
@@ -395,6 +396,7 @@ func TestAStillWorldDrawsNothingOnEachDay(t *testing.T) {
 				for _, f := range s.flying(code) {
 					pf := s.fate.Of(f)
 					d.deIce += pf.DeIce
+					d.own += pf.Own
 					d.airport += pf.Queue + pf.Hold + pf.GateWait + pf.Stand + pf.Curfew
 				}
 				d.defects += len(s.fate.Defects(s.Manifest, code, 0))
@@ -407,8 +409,8 @@ func TestAStillWorldDrawsNothingOnEachDay(t *testing.T) {
 		count()
 		return d
 	}
-	if d := of(false); d.first == 0 || d.next == 0 || d.deIce == 0 || d.defects == 0 || d.airport == 0 {
-		t.Fatalf("a world that is not still has %+v on 4 and 5 February; the test needs weather on each day, de-icing, an aircraft with a defect and a wait at an airport", d)
+	if d := of(false); d.first == 0 || d.next == 0 || d.deIce == 0 || d.defects == 0 || d.airport == 0 || d.own == 0 {
+		t.Fatalf("a world that is not still has %+v on 4 and 5 February; the test needs weather on each day, de-icing, an aircraft with a defect, a wait at an airport and a flight with a delay of its own", d)
 	}
 	if d := of(true); d != (drawn{}) {
 		t.Errorf("a still world has %+v on its first 2 days; want nothing", d)

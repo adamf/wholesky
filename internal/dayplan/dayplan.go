@@ -410,8 +410,10 @@ type Plan struct {
 	// noAirports says the airports are not worked: Options.NoAirports.
 	noAirports bool
 	// calm says the day was built with no weather, and the next day is
-	// built the same: Options.Calm.
-	calm bool
+	// built the same: Options.Calm. onTime says the same of the delays
+	// of each flight's own: Options.OnTime.
+	calm   bool
+	onTime bool
 	// taxi, when not nil, is each airport's taxi times in place of
 	// airport.Taxi: Options.Taxi.
 	taxi func(iata string, departuresPerDay int) (out, in int)
@@ -570,9 +572,12 @@ func Build(m *world.Manifest, day time.Time, own Own) *Plan {
 // cancellations in place of the drawn ones, and a crew roster.
 func BuildWith(m *world.Manifest, day time.Time, own Own, opts Options) *Plan {
 	p := &Plan{Day: day, Calendar: opts.Calendar, rotDay: opts.Calendar, Replay: m.Replay != nil, Flights: map[string]*Flight{}, Staff: opts.Staff, MinTurn: opts.MinTurn, released: map[string]bool{}, ready: map[string]bool{},
-		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports, calm: opts.Calm, taxi: opts.Taxi,
+		starts: opts.Starts, left: map[string]leftAt{}, checks: opts.Checks, noAirports: opts.NoAirports, calm: opts.Calm, onTime: opts.OnTime, taxi: opts.Taxi,
 		climate: opts.Climate, iceHold: copySet(opts.DeIceHold)}
 	p.calNow.Store(&opts.Calendar)
+	if opts.OnTime {
+		own = nil
+	}
 	p.od = DaysOf(m, day)
 	p.odNow.Store(p.od)
 	p.startDefects(opts)

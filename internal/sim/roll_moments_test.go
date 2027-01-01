@@ -78,7 +78,7 @@ func TestTwoCarriersMeetAtAUTCMoment(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
-	s, err := Boot(ctx, momentsWorld(), Options{GDSCount: 1, Warp: 600, Log: slog.New(slog.DiscardHandler)})
+	s, err := Boot(ctx, momentsWorld(), Options{GDSCount: 1, Still: true, Warp: 600, Log: slog.New(slog.DiscardHandler)})
 	if err != nil {
 		t.Fatal(err)
 	}

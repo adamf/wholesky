@@ -42,7 +42,7 @@ func flyMidday(t *testing.T, start int, zone string) (steps []string, onBoard []
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
 	defer cancel()
 	logged := &errorLines{}
-	s, err := Boot(ctx, middayWorld(start, zone), Options{GDSCount: 1, Fill: 0.8, Warp: 600, Log: slog.New(logged)})
+	s, err := Boot(ctx, middayWorld(start, zone), Options{GDSCount: 1, Still: true, Fill: 0.8, Warp: 600, Log: slog.New(logged)})
 	if err != nil {
 		t.Fatal(err)
 	}

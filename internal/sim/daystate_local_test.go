@@ -44,7 +44,7 @@ func TestAWorldByTheLocalClockThatStopsAndStartsAgain(t *testing.T) {
 	defer cancel()
 	carriers := []localCarrier{{"AA", 0, "Etc/UTC"}, {"BB", 540, "Etc/GMT+9"}, {"CC", 1140, "Etc/GMT-5"}}
 	boot := func(at float64) *Sim {
-		s, err := Boot(ctx, localWorld(carriers...), Options{Log: log, GDSCount: 1, StateFile: path, clockAt: &at})
+		s, err := Boot(ctx, localWorld(carriers...), Options{Log: log, GDSCount: 1, Still: true, StateFile: path, clockAt: &at})
 		if err != nil {
 			t.Fatal(err)
 		}

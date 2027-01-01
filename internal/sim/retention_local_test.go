@@ -37,7 +37,7 @@ func TestTheBookKeepsAFlightThatLeavesAfterTheUTCMidnight(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	at := 700.0
-	s, err := Boot(ctx, earlyWorld(), Options{GDSCount: 1, Warp: 600, clockAt: &at, Log: slog.New(&errorLines{})})
+	s, err := Boot(ctx, earlyWorld(), Options{GDSCount: 1, Still: true, Warp: 600, clockAt: &at, Log: slog.New(&errorLines{})})
 	if err != nil {
 		t.Fatal(err)
 	}

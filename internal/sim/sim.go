@@ -365,11 +365,11 @@ type Options struct {
 	Log      *slog.Logger
 	// Still makes each day of the world draw nothing of its own: no
 	// weather, and so no de-icing and no regulation for it, no defect of
-	// an aircraft, and the airports are not worked (no gate, no queue for
-	// a runway, no night rule). It is for a test that says each delay and
+	// an aircraft, no delay of a flight's own, and the airports are not
+	// worked (no gate, no queue for a runway, no night rule). It is for a test that says each delay and
 	// each cancellation itself, so that it holds on each date of the
-	// year. The delays of each flight's own are the test's to take away
-	// (the helper flies). A world that a person runs does not set it, and
+	// year. No flight has a delay of its own. A world that a person runs
+	// does not set it, and
 	// skyd has no flag for it (cmd/skyd, TestSkydHasNoFlagForAStillWorld).
 	Still bool
 	// NoCrew flies the day with any crew and reserves at every hub, as
@@ -925,7 +925,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	s.initCommerce(m)
 	planOpts := dayplan.Options{Staff: staff, MinTurn: minTurn, Climate: opts.climateOf}
 	if opts.Still {
-		planOpts.Calm, planOpts.NoAirports, planOpts.NoDefects = true, true, true
+		planOpts.Calm, planOpts.NoAirports, planOpts.NoDefects, planOpts.OnTime = true, true, true, true
 	}
 	if opts.Calendar {
 		s.calendar = true

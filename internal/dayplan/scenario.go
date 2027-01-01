@@ -21,6 +21,10 @@ type Options struct {
 	// scenario's cost is measured against. The plan keeps it: the next day
 	// that a calm plan builds is calm too.
 	Calm bool
+	// OnTime builds the day with no delay of a flight's own: a flight is
+	// late only for what the plan works out. The plan keeps it, as it
+	// keeps Calm.
+	OnTime bool
 	// GroundStops hold departures to an airport for a window.
 	GroundStops []GroundStop
 	// Cancel are flights cancelled before the day runs, by Key, with the
@@ -435,7 +439,7 @@ func (p *Plan) SetCalendar(m *world.Manifest, own Own, day time.Time) {
 // day of the week, and as the day dayN of the world.
 func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, checks map[string]CheckState, calendar time.Time, dayN int) {
 	fresh := BuildWith(m, p.Day, own, Options{Staff: p.Staff, MinTurn: p.MinTurn, Starts: starts, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi, Calendar: calendar,
-		Calm: p.calm, DayN: dayN, NoDefects: p.noDefects, Defects: p.mxPolicies(), Climate: p.climate, DeIceHold: p.deIceHolds()})
+		Calm: p.calm, OnTime: p.onTime, DayN: dayN, NoDefects: p.noDefects, Defects: p.mxPolicies(), Climate: p.climate, DeIceHold: p.deIceHolds()})
 	p.mu.Lock()
 	// The lines, the stations and the duties are of the legs that fly on
 	// the day of the week. The new day worked them out, and the plan

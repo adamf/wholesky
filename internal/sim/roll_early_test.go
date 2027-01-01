@@ -61,7 +61,7 @@ func bootEarly(ctx context.Context, t *testing.T) *Sim {
 // the week.
 func bootEarlyWith(ctx context.Context, t *testing.T, m *world.Manifest, calendar bool) *Sim {
 	t.Helper()
-	s, err := Boot(ctx, m, Options{GDSCount: 1, Fill: 0.8, Warp: 600, Calendar: calendar, Log: slog.New(&errorLines{})})
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Fill: 0.8, Warp: 600, Calendar: calendar, Log: slog.New(&errorLines{})})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -240,8 +240,15 @@ func TestAFlightJustAfterADayStartHasTheBookOfItsDay(t *testing.T) {
 	}
 	// seats is the passengers of the list who have a seat: an infant on
 	// a lap is a name of the list and has none.
+	// A passenger who came to the airport with no booking is a name of
+	// the list with no locator: the fill did not sell that seat, and no
+	// book has a record. Until 31 December 2026 the test counted such a
+	// passenger, and failed on a date on which flight 0001 had 1.
 	gone, seats := 0, 0
 	for _, p := range fl.Passengers {
+		if p.Locator == "" {
+			continue
+		}
 		if _, err := tn.Store.GetPNR(ctx, p.Locator); err != nil {
 			gone++
 		}

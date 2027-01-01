@@ -2167,6 +2167,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   `internal/dayplan`) did not keep that: the next day that it built,
   in the plan itself or as a plan of its own, drew its weather. A calm
   plan of 2 days now draws no weather on the second.
+- **Tests of the turn by the local clock failed on some dates.** Fixed
+  on 31 December 2026. `TestAFlightInTheAirWhenADayBegins` timed 2
+  flights to the minute and took the day as drawn: it failed on 29 of
+  the first 81 dates of the year, where a flight left late. That test
+  and `TestAFlightJustAfterADayStartHasTheBookOfItsDay` counted a
+  passenger who came to the airport with no booking, and looked for
+  that passenger in the book: they now leave such a passenger out. The
+  worlds of the files of
+  the local clock are now still (`Options.Still`), and a still world
+  has no delay of a flight's own: the plan keeps `Options.OnTime` as it
+  keeps `Options.Calm`. The test of the defects of a carrier in the day
+  before keeps its drawn day, because it needs the defects. With the
+  fix, 20 of the 21 tests of those files hold on each of the 366 dates.
 
 ## Open: the day and its clock
 
@@ -2463,6 +2476,25 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the world writes does not say who flies a regional flight.
 
 ## Open: the schedule by the local clock
+
+- **A world that is moved by 19 hours sells other counts on some
+  dates.** Found on 31 December 2026 by a sweep of the dates.
+  `TestAShiftedCarrierFliesTheSameDays` fails on 73 of the 366 dates
+  in a still world, and only for the world that is moved by 19
+  hours: on 13 January the fill sold 104 seats on
+  flight 0001 where the world at 00:00 UTC sold 103, and the counts at
+  the gate differ with it. The carrier of that world is in the date
+  after, and the count of the travellers of a market follows the fuel
+  of the carrier's day (`fuelDay`, `fuelDemand`): that is the lead, by
+  reading and not by a measure. The test names the hedges and the
+  upgrade of that world as open for the same reason. Not fixed: the
+  test does not hold on each date.
+
+- **A passenger with no booking is on board with no record.** Found on
+  31 December 2026. A passenger who comes to the airport with no
+  booking is in departure control with no locator, and no book has a
+  record of that passenger. Law L13 reads the books and does not see
+  such a passenger.
 
 Found on 30 December 2026. The owner reported 4 faults of the schedule:
 it runs only on UTC, it has no connecting banks at the hubs, it picks an

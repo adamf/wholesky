@@ -223,7 +223,7 @@ func (p *Plan) Next(m *world.Manifest, own Own, day time.Time, staff Staff) *Pla
 		left[lk] = at
 	}
 	return BuildWith(m, p.Day, own, Options{Staff: staff, MinTurn: p.MinTurn, Starts: left, Checks: checks, NoAirports: p.noAirports, Taxi: p.taxi, Calendar: day,
-		Calm: p.calm, DayN: p.DayN() + 1, NoDefects: p.noDefects, Defects: p.mxPolicies(), Climate: p.climate, DeIceHold: p.deIceHolds()})
+		Calm: p.calm, OnTime: p.onTime, DayN: p.DayN() + 1, NoDefects: p.noDefects, Defects: p.mxPolicies(), Climate: p.climate, DeIceHold: p.deIceHolds()})
 }
 
 // StartCarrier begins a carrier's operating day in the plan: before is the

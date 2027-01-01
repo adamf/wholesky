@@ -168,7 +168,7 @@ func TestEachCarrierTurnsItsOwnDay(t *testing.T) {
 	defer cancel()
 	logged := &errorLines{}
 	carriers := []localCarrier{{"AA", 0, "Etc/UTC"}, {"BB", 540, "Etc/GMT+9"}, {"CC", 1140, "Etc/GMT-5"}}
-	s, err := Boot(ctx, localWorld(carriers...), Options{GDSCount: 1, Fill: 0.8, Warp: 600, Log: slog.New(logged)})
+	s, err := Boot(ctx, localWorld(carriers...), Options{GDSCount: 1, Still: true, Fill: 0.8, Warp: 600, Log: slog.New(logged)})
 	if err != nil {
 		t.Fatal(err)
 	}
