@@ -241,6 +241,9 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 	day := s.dateOf(code)
 	switch a.Kind {
 	case "upgrades":
+		if err := clearOrNone("upgrades", a.Status); err != nil {
+			return "", true, err
+		}
 		offer := s.upgradesOf(code)
 		if strings.EqualFold(a.Status, "clear") {
 			s.rev.mu.Lock()
@@ -303,6 +306,9 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 		s.strategyChanged(code)
 		return fmt.Sprintf("a passenger whose cabin has no seat: %s. The airports follow it now", policy), true, nil
 	case "strategy":
+		if err := clearOrNone("strategy", a.Status); err != nil {
+			return "", true, err
+		}
 		scope, words, err := w.cabinScope(code, a)
 		if err != nil {
 			return "", true, err
@@ -369,6 +375,9 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 	case "brand":
 		if s.tariff == nil {
 			return "", true, fmt.Errorf("this world files no fares")
+		}
+		if err := clearOrNone("brand", a.Status); err != nil {
+			return "", true, err
 		}
 		if strings.EqualFold(a.Status, "clear") {
 			s.rev.mu.Lock()
@@ -487,6 +496,16 @@ func (w seatWorld) actRevenue(code string, a airline.Action) (result string, don
 	}
 	t.LiftHolds(f, day)
 	return name + " is the optimiser's again", true, nil
+}
+
+// clearOrNone refuses a status of a lever that takes the status clear
+// and no other. Until 31 December 2026 the strategy, brand and upgrades
+// levers dropped a status that was not clear and set the value.
+func clearOrNone(lever, status string) error {
+	if s := strings.TrimSpace(status); s != "" && !strings.EqualFold(s, "clear") {
+		return fmt.Errorf("the status of the %s lever is clear, or it is not given: %q is neither", lever, status)
+	}
+	return nil
 }
 
 // stepped is a ladder with 1 brand of a cabin at another step, checked.

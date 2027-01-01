@@ -429,13 +429,7 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 // and say "done", each with the stream that has the lever. The guard does
 // not fail for them. An entry that is not needed fails the guard, so the
 // list is the list of what is open, and each fix takes its line out.
-var openLevers = map[string]string{
-	"class.class":     "money: a class that the ladder of the flight does not have is forced closed, and the answer is done",
-	"class.status":    "money: a status that is not C, closed or empty is forced as it is given",
-	"strategy.status": "money: a status that is not clear is dropped, and the strategy is set",
-	"brand.status":    "money: a status that is not clear is dropped, and the step is set",
-	"upgrades.status": "money: a status that is not clear is dropped, and the offer is set",
-}
+var openLevers = map[string]string{}
 
 // No lever says "done" for an argument that is no value. For each lever
 // of the table, and each field of it, the call has a right value in each

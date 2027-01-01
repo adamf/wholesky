@@ -1117,9 +1117,28 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		// The lever's word for a closed class is C. The inventory's is the
 		// reply a closed class gives, UC: it took a C for a code it did not
 		// know and left the class open.
-		status := strings.ToUpper(a.Status)
-		if status == "C" || status == "CLOSED" {
+		status := strings.ToUpper(strings.TrimSpace(a.Status))
+		switch status {
+		case "C", "CLOSED":
 			status = "UC"
+		case "":
+		default:
+			// Until 31 December 2026 a status that is none was forced on
+			// the class as it was given.
+			return "", fmt.Errorf("the status of a class is C, which closes it, or empty, which gives it back to the ladder: %q is neither", a.Status)
+		}
+		// The class is one of the ladder of the flight. A class that is
+		// none had an override that no sale read, and the answer "done".
+		class, known := strings.ToUpper(strings.TrimSpace(a.Class)), false
+		if cabins, ok := t.Inventory.Departure(f.Carrier, f.Number, strings.ToUpper(day.Format("02Jan")), f.From); ok {
+			for _, c := range cabins {
+				for _, cl := range c.Classes {
+					known = known || cl.Class == class
+				}
+			}
+		}
+		if !known {
+			return "", fmt.Errorf("class %q is not on the ladder of %s%s", a.Class, f.Carrier, f.Number)
 		}
 		t.Inventory.SetOverride(f.Carrier, f.Number, strings.ToUpper(day.Format("02Jan")), f.From, strings.ToUpper(a.Class), status)
 		t.Touch(f.Number, f.From)
