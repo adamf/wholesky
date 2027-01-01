@@ -4048,6 +4048,29 @@ the fixed list, because the world still flies the schedule of before.
   with no margin. A booking on a regional flight does not name the
   carrier that flies it.
 
+- **A measure of the money that names no flown day compares 2 days.** The
+  measure of a day (`TestWhatAWeekOfMoneyIsOnAWorld`) names the date of the
+  economy with `WHOLESKY_DATE`. The day that the plan flies is another
+  thing: with no named day it is 30 days out from the wall clock
+  (`world.SellingDate`), and each flight's own delay is drawn from that
+  date. A run before 00:00 UTC on 1 January 2027 flew 30 January, and a
+  run after it flew 31 January. The line passenger rights of 8 carriers
+  differed by 2.38 million dollars between the 2. About 1.18 million were
+  the day: on 31 January British Airways has 9 flights that land 3 hours
+  late where it has 1 on 30 January, Lufthansa 6 where it has none, and
+  KLM 3 cancellations where it has none. The rest is the regime of
+  Canada, which `internal/rights` has since 31 December 2026: WestJet and
+  Air Canada paid nothing for a delay before it. The cure: a run names its
+  day with `WHOLESKY_TEST_DAY`, as the CI does.
+- **A passenger who misses a connection off a flight that lands 3 hours
+  late is owed 2 times.** The scorecard charges the line passenger rights
+  for each passenger of a flight that lands 2 hours late or more, and then
+  for each passenger who missed a connection off that flight, by the wait
+  for the next flight. Regulation 261 and Canada's rules count 1 delay for
+  a passenger, at the final destination. The size is not measured. The
+  cure: the first sum leaves out the passengers of the flight who missed
+  their connection.
+
 ## Open: a world on several machines
 
 - **A region does not put the core's closure in its plan.**
