@@ -232,6 +232,10 @@ type Positioning struct {
 	Failed  string `json:"failed,omitempty"`
 	// Used says the plan gave the leg to this crew.
 	Used bool `json:"used"`
+	// Lost says why a crew that the plan had given the leg does not come.
+	// It is empty for a positioning that the plan never used, and when the
+	// crew comes again.
+	Lost string `json:"lost,omitempty"`
 }
 
 // Reasons that begin with these words are the plan's own cancellations.
@@ -792,7 +796,18 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			if ok || p.Replay {
 				continue
 			}
+			// The legs of a duty that its base cannot crew do not fly. A leg
+			// for which a seat positioned a crew, and the legs of the duty
+			// after it, are not cancelled here: that crew flies the rest of
+			// the duty when it comes, and the leg is asked in its turn
+			// (workLeg). Until 31 December 2026 each leg of such a duty was
+			// cancelled here, the leg never asked for the positioned crew,
+			// and the position lever refused a flight that a reserve crew
+			// of another base could fly.
 			for k := st.lo; k < st.hi; k++ {
+				if p.posn[Key(d.legs[k])] != nil {
+					break
+				}
 				if pf := p.Flights[Key(d.legs[k])]; !pf.Cancelled {
 					pf.Cancelled, pf.Code, pf.Reason = true, "A", reasonCrew+": "+reason
 				}
@@ -995,6 +1010,20 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 	// reserve pilots first: the order is that of the ferries' numbers. It
 	// was the order of a Go map, and which of 2 ferries had the last
 	// reserve pilots was by chance.
+	// A positioned crew does not go without a word. A leg that has no crew,
+	// and had a positioned crew that does not come, says so in its reason.
+	for _, ev := range evs {
+		if ev.ferry != nil {
+			continue
+		}
+		pos := p.posn[ev.key]
+		if pos == nil || pos.Lost == "" {
+			continue
+		}
+		if pf := p.Flights[ev.key]; pf.Cancelled && !ev.left && strings.HasPrefix(pf.Reason, reasonCrew) && !p.released[ev.key] {
+			pf.Reason += ", and the reserve crew from " + pos.Base + " does not come: " + pos.Lost
+		}
+	}
 	rest := make([]string, 0, len(flown))
 	for k := range flown {
 		rest = append(rest, k)
@@ -1547,6 +1576,17 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 	if pair {
 		settle(p.wish(dr, f, pf, a))
 	}
+	if !dr.staffed && !p.Replay && p.posn[key] != nil {
+		// The roster gave the duty no crew, and a seat positioned a crew
+		// for this leg. That crew is a whole crew: it flies the leg and the
+		// rest of the duty, and the leg waits for it.
+		if p.relieve(ev, pf, hubs, true) {
+			dr.staffed = true
+			surface()
+			flew(a, dr, f, pf, ev.line)
+			return
+		}
+	}
 	if nobody() {
 		return
 	}
@@ -1700,7 +1740,15 @@ func (p *Plan) relieve(ev event, pf *Flight, hubs map[string]string, whole bool)
 		return true
 	}
 	if pos := p.posn[Key(f)]; pos != nil {
-		pos.Used, pos.Failed = false, ""
+		// had says the plan had given the leg to this crew, in the pass
+		// before this one or in an earlier one that lost it.
+		had := pos.Used || pos.Lost != ""
+		pos.Used, pos.Failed, pos.Lost = false, "", ""
+		defer func() {
+			if had && !pos.Used {
+				pos.Lost = pos.Failed
+			}
+		}()
 		pg := p.Flights[Key(pos.On)]
 		switch {
 		case pg == nil || pg.Cancelled:
@@ -2149,7 +2197,74 @@ func (p *Plan) SwapCovered(m *world.Manifest, carrier, a, b string, now int) ([]
 	why := fmt.Sprintf("with the swap of %s and %s, %d legs that have an aircraft have none: %s", a, b, len(lost), strings.Join(parts, ", "))
 	p.swap(m, carrier, a, b, now, -1) //nolint:errcheck
 	first := lost[0]
-	return nil, laws.RefuseFlight(first.Carrier+first.Number+" from "+first.From, laws.FlightScheduled, laws.FlightReassign, why)
+	return nil, laws.FlightDay.Refuse(first.Carrier+first.Number+" from "+first.From, laws.FlightScheduled, laws.FlightReassign, why)
+}
+
+// AddFerryCovered is AddFerry for a lever: the ferry is made only when
+// each leg that had an aircraft has one after it, as a swap is
+// (SwapCovered). A ferry that takes an aircraft away from legs that it
+// was to fly is taken back, and the day is as it was. The error is then
+// the refusal of the aircraft's machine, with the first legs that would
+// have no aircraft. A ferry that the plan does not fly for another cause
+// comes back with its Failed and no error, as AddFerry gives it. The
+// desk's own recovery tries a swap and a ferry together, and does not
+// come here (Recover).
+func (p *Plan) AddFerryCovered(m *world.Manifest, fe Ferry, now int) (Ferry, []world.Flight, error) {
+	if p == nil {
+		return fe, nil, nil
+	}
+	all, _ := p.lines(m)
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	none := func() map[string]bool {
+		out := map[string]bool{}
+		for _, lk := range p.linesOf(all, fe.Carrier) {
+			for _, f := range all[lk] {
+				if pf := p.Flights[Key(f)]; pf != nil && pf.NoAircraft() {
+					out[Key(f)] = true
+				}
+			}
+		}
+		return out
+	}
+	had := none()
+	seq := p.ferrySeq
+	got, changed := p.addFerry(m, fe, now)
+	if got.Failed != "" {
+		return got, changed, nil
+	}
+	var lost []world.Flight
+	for _, f := range changed {
+		if pf := p.Flights[Key(f)]; pf.NoAircraft() && !had[Key(f)] {
+			lost = append(lost, f)
+		}
+	}
+	if len(lost) == 0 {
+		return got, changed, nil
+	}
+	sort.Slice(lost, func(i, j int) bool {
+		if lost[i].DepMin != lost[j].DepMin {
+			return lost[i].DepMin < lost[j].DepMin
+		}
+		return Key(lost[i]) < Key(lost[j])
+	})
+	var parts []string
+	for _, f := range lost[:min(3, len(lost))] {
+		parts = append(parts, fmt.Sprintf("%s%s from %s", f.Carrier, shortNumber(f.Number), f.From))
+	}
+	if len(lost) > 3 {
+		parts = append(parts, fmt.Sprintf("and %d more", len(lost)-3))
+	}
+	count := fmt.Sprintf("%d legs that have an aircraft have none", len(lost))
+	if len(lost) == 1 {
+		count = "1 leg that has an aircraft has none"
+	}
+	why := fmt.Sprintf("with the ferry of %s from %s to %s, %s: %s", got.Aircraft, got.From, got.To, count, strings.Join(parts, ", "))
+	// The ferry is taken back with its number: the next ferry of the day
+	// has the number that this one had.
+	p.removeFerry(m, got.Carrier, got.Aircraft, got.Number, now)
+	p.ferrySeq = seq
+	return got, nil, laws.Airframe.Refuse(got.Aircraft, laws.AircraftReady, laws.AircraftTake, why)
 }
 
 // AddFerry adds a positioning flight for an aircraft and works its lines

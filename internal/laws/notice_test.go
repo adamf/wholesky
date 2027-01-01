@@ -62,7 +62,7 @@ func TestATellingThatSaysNothingNew(t *testing.T) {
 	told := Known{Party: "booking PAX001", Is: HoldsNewTime, Dep: 650, Arr: 750}
 	same, err := told.Tell("BA0100", 650, 750, false)
 	var r *Refusal
-	if !errors.As(err, &r) || same != told || !strings.Contains(r.Why, "10:50") || !strings.Contains(r.Why, "12:30") || r.Subject != "BA0100 for booking PAX001" || r.Class != ClassFlight {
+	if !errors.As(err, &r) || same != told || !strings.Contains(r.Why, "1050") || !strings.Contains(r.Why, "1230") || r.Subject != "BA0100 for booking PAX001" || r.Class != ClassNotice {
 		t.Errorf("told the time that it holds: %+v, %v", same, err)
 	}
 	if _, err := Knows(PartyControl, 600, 700).Tell("BA0100", 600, 700, false); !errors.As(err, &r) {
@@ -72,7 +72,7 @@ func TestATellingThatSaysNothingNew(t *testing.T) {
 		t.Errorf("a party was told a time of a flight that has left: %v", err)
 	}
 	gone := Known{Party: PartyDistribution, Is: KnowsCancelled, Dep: 600, Arr: 700}
-	if _, err := gone.Tell("BA0100", 700, 800, false); !errors.As(err, &r) || r.Why != "" || len(r.Can) != 2 || r.Can[0] != TellFliesAgain || r.Can[1] != TellFliesAgainLate {
+	if _, err := gone.Tell("BA0100", 700, 800, false); !errors.As(err, &r) || r.Why != "" || len(r.Can) != 1 || r.Can[0] != "reinstate" {
 		t.Errorf("a party that knows of the cancellation was told a time: %v", err)
 	}
 	if _, err := gone.Cancel("BA0100"); !errors.As(err, &r) {
@@ -102,7 +102,7 @@ func TestEachPartyHoldsOneTime(t *testing.T) {
 	}
 	first := []Known{at(PartyControl, HoldsNewTime, 840, 940), at(PartyDistribution, HoldsNewTime, 650, 750), at("booking PAX001", HoldsSchedule, 600, 700), at("booking PAX002", KnowsCancelled, 600, 700)}
 	b := OneTime("BA0100", 840, 940, first)
-	if len(b) != 2 || b[0].Law != "N1" || !strings.Contains(b[0].Text, "distribution has the departure at 10:50") || !strings.Contains(b[0].Text, "leaves at 14:00") || !strings.Contains(b[1].Text, "booking PAX001 has the departure at 10:00") {
+	if len(b) != 2 || b[0].Law != "N1" || !strings.Contains(b[0].Text, "distribution has the departure at 1050") || !strings.Contains(b[0].Text, "leaves at 1400") || !strings.Contains(b[1].Text, "booking PAX001 has the departure at 1000") {
 		t.Errorf("distribution holds 10:50 and a booking the schedule: %v", b)
 	}
 	nobody := []Known{Knows(PartyControl, 600, 700), Knows(PartyDistribution, 600, 700)}

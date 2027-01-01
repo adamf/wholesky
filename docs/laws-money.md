@@ -46,16 +46,16 @@ Class: share. Machine: the money of a coupon. A new thing is priced.
 
 ![The state machine of the money of a coupon, as a diagram. Each of its 7 states is a row: priced; held; earned; unflown; refunded; exchanged; kept. Each of its 8 moves is a mark from the row of the state before to the row of the state after. A new thing is priced. No move leaves: earned; refunded; exchanged; kept.](laws/the-money-of-a-coupon.svg)
 
-| From | Event | To | Needs | Source |
-| --- | --- | --- | --- | --- |
-| priced | sell | held | the fare is the fare of the passenger's kind. the cabin's count gave the seat. 1 carrier issues the ticket. the leg is named by the carrier and the number that fly it | 14 CFR part 241, section 6, account 2160 (a): the value of unused transportation sold |
-| held | earn | earned | the passenger was on board of a flight that left. the flight that flew is named | 14 CFR part 241, section 6, account 2160 (b); the carriers' statements of revenue |
-| held | no show | unflown | the flight left. the coupon was not lifted | the agency pages of Air Canada and of Qantas on a passenger who did not come, read as search excerpts |
-| held | refund | refunded | the coupon is open or under airport control. the carrier that issued the ticket makes the refund. the fare's rule gives the money back, or the law does | Travelport's table of coupon statuses; Virgin Atlantic, conditions of carriage, article 10.4 (c) |
-| held | exchange | exchanged | the coupon is open or under airport control. a new coupon takes the value | Travelport, EXCH: the value was used as payment for a new transaction |
-| unflown | keep | kept | the fare's rule gives no money back after the flight left | Air Canada's page for agencies; Delta's words on breakage, read as search excerpts |
-| unflown | refund | refunded | the fare's rule gives the money back after the flight left, less its fee. the carrier that issued the ticket makes the refund | Qantas's page for agencies, read as a search excerpt; Virgin Atlantic, article 10.4 (c) |
-| unflown | exchange | exchanged | the fare's rule lets the value pay for a new ticket, less its fee | Qantas's page for agencies, read as a search excerpt |
+| From | Event | To | By the command | Needs | Source |
+| --- | --- | --- | --- | --- | --- |
+| priced | sell | held | None | the fare is the fare of the passenger's kind. the cabin's count gave the seat. 1 carrier issues the ticket. the leg is named by the carrier and the number that fly it | 14 CFR part 241, section 6, account 2160 (a): the value of unused transportation sold |
+| held | earn | earned | None | the passenger was on board of a flight that left. the flight that flew is named | 14 CFR part 241, section 6, account 2160 (b); the carriers' statements of revenue |
+| held | no show | unflown | None | the flight left. the coupon was not lifted | the agency pages of Air Canada and of Qantas on a passenger who did not come, read as search excerpts |
+| held | refund | refunded | None | the coupon is open or under airport control. the carrier that issued the ticket makes the refund. the fare's rule gives the money back, or the law does | Travelport's table of coupon statuses; Virgin Atlantic, conditions of carriage, article 10.4 (c) |
+| held | exchange | exchanged | reaccommodate | the coupon is open or under airport control. a new coupon takes the value | Travelport, EXCH: the value was used as payment for a new transaction |
+| unflown | keep | kept | None | the fare's rule gives no money back after the flight left | Air Canada's page for agencies; Delta's words on breakage, read as search excerpts |
+| unflown | refund | refunded | None | the fare's rule gives the money back after the flight left, less its fee. the carrier that issued the ticket makes the refund | Qantas's page for agencies, read as a search excerpt; Virgin Atlantic, article 10.4 (c) |
+| unflown | exchange | exchanged | reaccommodate | the fare's rule lets the value pay for a new ticket, less its fee | Qantas's page for agencies, read as a search excerpt |
 
 <!-- end of the machine -->
 
@@ -180,10 +180,10 @@ Class: share. Machine: the pool of a joint venture. A new thing is open.
 
 ![The state machine of the pool of a joint venture, as a diagram. Each of its 3 states is a row: open; divided; settled. Each of its 2 moves is a mark from the row of the state before to the row of the state after. A new thing is open. No move leaves: settled.](laws/the-pool-of-a-joint-venture.svg)
 
-| From | Event | To | Needs | Source |
-| --- | --- | --- | --- | --- |
-| open | divide | divided | the period ended. 2 or more partners flew seats on the venture's routes. the parts are those of the venture's agreement | the pooling: Navan's glossary and DWU Consulting. The division by the capacity that was flown: the model. No page gives the formula of a venture |
-| divided | settle | settled | the payments between the partners add up to 0 | Navan's glossary: the difference is equalized according to a pre-negotiated formula |
+| From | Event | To | By the command | Needs | Source |
+| --- | --- | --- | --- | --- | --- |
+| open | divide | divided | None | the period ended. 2 or more partners flew seats on the venture's routes. the parts are those of the venture's agreement | the pooling: Navan's glossary and DWU Consulting. The division by the capacity that was flown: the model. No page gives the formula of a venture |
+| divided | settle | settled | None | the payments between the partners add up to 0 | Navan's glossary: the difference is equalized according to a pre-negotiated formula |
 
 <!-- end of the machine -->
 

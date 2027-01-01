@@ -1022,9 +1022,16 @@ func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 	if r == nil {
 		return false
 	}
-	ds, ok := r.duties[d.ID()]
-	if !ok || !r.IsBase(base) {
+	if !r.IsBase(base) {
 		return false
+	}
+	ds, ok := r.duties[d.ID()]
+	if !ok || len(ds.crew) == 0 {
+		// The roster gave the duty no crew: its own base had no legal
+		// member for a position. A whole crew of reserves of the base that
+		// is asked takes the duty. Until 31 December 2026 the answer was
+		// no: a relief replaced members of a crew, and this duty had none.
+		return d.Whole && w.wholeCrew(r, d, base)
 	}
 	failing := append([]int32(nil), ds.failing...)
 	switch {
@@ -1083,6 +1090,79 @@ func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 	ds.crew = append(keep, got...)
 	ds.called = append(ds.called, got...)
 	ds.reliefs = append(ds.reliefs, relief{got: got, out: failing, report: d.Duty.Report})
+	ds.failing = nil
+	ds.dirty = true
+	return true
+}
+
+// wholeCrew gives a duty that has no crew a crew, with reserves of a crew
+// base that is asked. The duty's own base lacks a legal member for 1
+// position or more (Assign). Each position is filled by a member of the
+// duty's own base who is free and legal, where it has one: a member of the
+// line who works today, and then a reserve on call. A position that the
+// own base cannot fill has a reserve who is on call at the base that is
+// asked. Each member is of the duty's fleet, not called, not sick and
+// legal for the duty as d has it. All of the positions or none.
+//
+// The members are looked for in the order of the roster, and no member
+// is brought in from a day off: the plan takes the crew back and asks
+// again each time it works the line (Rewind), and the answer is the same
+// each time. The crew is 1 callout of the duty. The caller holds the
+// lock.
+func (w *Workforce) wholeCrew(r *Roster, d dayplan.DutyRef, base string) bool {
+	id := d.ID()
+	block, length := dutySpan(d.Duty)
+	fl := FleetOf(d.Equipment, d.Seats, d.LongHaul)
+	own := r.baseFor(d.From)
+	free := func(k poolKey) int32 {
+		for _, j := range r.pools[k] {
+			m := &r.Members[j]
+			if m.called || m.duty != "" || m.sick || !(m.line.On(r.dayN) || (k.reserve && m.Standby)) {
+				continue
+			}
+			if w.legal(m, d, true).Legal {
+				return j
+			}
+		}
+		return -1
+	}
+	need := complement(d.Seats, d.LongHaul, block, length)
+	var got []int32
+	for _, g := range []Group{Captain, FirstOfficer, FlightAttendant} {
+		for n := 0; n < need[g]; n++ {
+			found := free(poolKey{own, fl, g, false})
+			if found < 0 {
+				found = free(poolKey{own, fl, g, true})
+			}
+			if found < 0 && base != own {
+				found = free(poolKey{base, fl, g, true})
+			}
+			if found < 0 {
+				for _, j := range got {
+					r.Members[j].called, r.Members[j].duty = false, ""
+				}
+				return false
+			}
+			m := &r.Members[found]
+			m.called, m.duty = m.Reserve, id
+			got = append(got, found)
+		}
+	}
+	ds := r.duties[id]
+	if ds == nil {
+		ds = &dutyState{sched: d, fleet: fl, base: own, layover: own != d.From}
+		r.duties[id] = ds
+		tailKey := d.Carrier + "/" + d.Tail
+		r.byTail[tailKey] = appendOnce(r.byTail[tailKey], id)
+	}
+	ds.actual = d.Duty
+	ds.crew = append([]int32(nil), got...)
+	for _, j := range got {
+		if r.Members[j].called {
+			ds.called = append(ds.called, j)
+		}
+	}
+	ds.reliefs = append(ds.reliefs, relief{got: got, report: d.Duty.Report})
 	ds.failing = nil
 	ds.dirty = true
 	return true

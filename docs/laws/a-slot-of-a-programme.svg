@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 312 116" role="img" aria-label="The machine a slot of a programme. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves." width="312" height="116">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 343 130" role="img" aria-label="The machine a slot of a programme. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves. A name in the type of code is the command with which a party asks the move. A grey name is a move that the world makes." width="343" height="130">
 <style>
 text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;fill:#111111;font-size:12px}
 .ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
@@ -18,48 +18,49 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 .bo{fill:none;stroke:#8b8b82;stroke-width:.6}
 .band{fill:#d2d2c6}.band2{fill:#8b8b82}
 </style>
-<rect width="312" height="116" fill="#fffff8"/>
-<line x1="46.2" y1="26" x2="272.8" y2="26" class="lh"/>
+<rect width="343" height="130" fill="#fffff8"/>
+<line x1="46.2" y1="26" x2="303.4" y2="26" class="lh"/>
 <text x="0" y="30">open</text>
-<line x1="46.2" y1="48" x2="272.8" y2="48" class="lh"/>
+<line x1="46.2" y1="48" x2="303.4" y2="48" class="lh"/>
 <text x="0" y="52">held</text>
-<line x1="46.2" y1="74" x2="272.8" y2="74" class="lh"/>
-<text x="0" y="78">used</text>
-<line x1="46.2" y1="96" x2="272.8" y2="96" class="lh"/>
-<text x="0" y="100">ended</text>
-<line x1="272.8" y1="69" x2="272.8" y2="79" class="lb"/>
-<text x="277.8" y="77.5" class="ts tg ti">end</text>
-<line x1="272.8" y1="91" x2="272.8" y2="101" class="lb"/>
-<text x="277.8" y="99.5" class="ts tg ti">end</text>
+<line x1="46.2" y1="88" x2="303.4" y2="88" class="lh"/>
+<text x="0" y="92">used</text>
+<line x1="46.2" y1="110" x2="303.4" y2="110" class="lh"/>
+<text x="0" y="114">ended</text>
+<line x1="303.4" y1="83" x2="303.4" y2="93" class="lb"/>
+<text x="308.4" y="91.5" class="ts tg ti">end</text>
+<line x1="303.4" y1="105" x2="303.4" y2="115" class="lb"/>
+<text x="308.4" y="113.5" class="ts tg ti">end</text>
 <circle cx="46.2" cy="26" r="3" class="d"/>
 <text x="53.2" y="20" class="ts tg ti">start</text>
-<path d="M46.2 26 L108.2 26 L108.2 48 L215.7 48 L215.7 74 L272.8 74" class="lb"/>
+<path d="M46.2 26 L108.2 26 L108.2 48 L248.1 48 L248.1 88 L303.4 88" class="lb"/>
 <g>
-<title>End with the programme, from open to ended. It needs nothing. Source: the end of a programme: not read. The model: the times end, and the rate is the airport&#x27;s own. End with the programme, from held to ended. It needs nothing. Source: the end of a programme: not read. The model: the times end, and the rate is the airport&#x27;s own.</title>
-<line x1="92.2" y1="26" x2="92.2" y2="91" class="l"/>
-<path d="M92.2 96 l-2.6 -6 h5.2z" class="d"/>
-<circle cx="92.2" cy="26" r="2" class="d"/>
-<circle cx="92.2" cy="48" r="2" class="d"/>
-<text x="98.2" y="89"><tspan class="ti">end with the programme</tspan></text>
+<title>End with the programme, from open to ended. The world makes this move. It needs nothing. Source: the end of a programme: not read. The model: the times end, and the rate is the airport&#x27;s own. End with the programme, from held to ended. The world makes this move. It needs nothing. Source: the end of a programme: not read. The model: the times end, and the rate is the airport&#x27;s own.</title>
+<line x1="92.2" y1="26" x2="92.2" y2="105" class="lg"/>
+<path d="M92.2 110 l-2.6 -6 h5.2z" class="dg"/>
+<circle cx="92.2" cy="26" r="2" class="dg"/>
+<circle cx="92.2" cy="48" r="2" class="dg"/>
+<text x="98.2" y="103"><tspan class="ti tg">end with the programme</tspan></text>
 </g>
 <g>
-<title>Be assigned, from open to held. It needs: the flight can be at the airport at the time: the time is not before its time of the schedule there (L7); no other flight holds the time. Source: a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program). Compression moves a flight up into a slot that nobody uses.</title>
-<text x="114.2" y="41"><tspan class="ti">be assigned</tspan></text>
+<title>Be assigned, from open to held. The world makes this move. It needs: the flight can be at the airport at the time: the time is not before its time of the schedule there (L7); no other flight holds the time. Source: a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program). Compression moves a flight up into a slot that nobody uses.</title>
+<text x="114.2" y="41"><tspan class="ti tg">be assigned</tspan></text>
 </g>
 <g>
-<title>Be exchanged, from held to held. It needs: the 2 flights are of 1 carrier; each of the 2 has a slot of the programme; the flight can be at the airport at the time: the time is not before its time of the schedule there (L7); the 2 times after the exchange are the 2 times before it (L9). Source: the substitution of a carrier&#x27;s own flights in a ground delay program: the FAA&#x27;s pages were not read (faa.gov answered 403). The model: internal/dayplan, flow.go.</title>
+<title>Be exchanged, from held to held. A party asks it with the command subs. It needs: the 2 flights are of 1 carrier; each of the 2 has a slot of the programme; the flight can be at the airport at the time: the time is not before its time of the schedule there (L7); the 2 times after the exchange are the 2 times before it (L9). Source: the substitution of a carrier&#x27;s own flights in a ground delay program: the FAA&#x27;s pages were not read (faa.gov answered 403). The model: internal/dayplan, flow.go. Be improved, from held to held. A party asks it with the command ready. It needs: the slot is of a regulation that takes the message, and not of a program of the command centre of the United States; an earlier time of the regulation is free; the flight can be at the airport at the time: the time is not before its time of the schedule there (L7). Source: the ready message (REA) of a flight that can leave before its slot, and the slot revision that answers it: Eurocontrol&#x27;s manual for the users of the flow management was not read. The model: internal/dayplan, Plan.Ready.</title>
 <circle cx="124.2" cy="51.6" r="3.6" class="l"/>
-<text x="134.2" y="63"><tspan class="ti">be exchanged</tspan></text>
+<text x="134.2" y="63"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">subs</tspan> <tspan class="ti">be exchanged</tspan></text>
+<text x="134.2" y="77"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">ready</tspan> <tspan class="ti">be improved</tspan></text>
 </g>
 <g>
-<title>Be given back, from held to open. It needs: the flight is cancelled, or has a later time. Source: a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program).</title>
-<line x1="187.9" y1="48" x2="187.9" y2="31" class="l"/>
-<path d="M187.9 26 l-2.6 6 h5.2z" class="d"/>
-<circle cx="187.9" cy="48" r="2" class="d"/>
-<text x="193.9" y="41"><tspan class="ti">be given back</tspan></text>
+<title>Be given back, from held to open. The world makes this move. It needs: the flight is cancelled, or has a later time. Source: a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program).</title>
+<line x1="187.9" y1="48" x2="187.9" y2="31" class="lg"/>
+<path d="M187.9 26 l-2.6 6 h5.2z" class="dg"/>
+<circle cx="187.9" cy="48" r="2" class="dg"/>
+<text x="193.9" y="41"><tspan class="ti tg">be given back</tspan></text>
 </g>
 <g>
-<title>Be used, from held to used. It needs: the flight leaves at the controlled time. Source: a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program).</title>
-<text x="221.7" y="63"><tspan class="ti">be used</tspan></text>
+<title>Be used, from held to used. The world makes this move. It needs: the flight leaves at the controlled time. Source: a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program).</title>
+<text x="254.1" y="63"><tspan class="ti tg">be used</tspan></text>
 </g>
 </svg>

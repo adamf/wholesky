@@ -41,19 +41,19 @@ const travelport = "Travelport, Electronic ticket, the coupon statuses"
 
 // Coupon is the status of the coupon of an electronic ticket.
 var Coupon = Register(&Machine{Class: ClassCoupon, Name: "the coupon of a leg", Start: CouponOpen, Moves: []Move{
-	{CouponOpen, TakeControl, CouponAirport, []string{"another carrier flies the leg"}, travelport + ": ARPT"},
-	{CouponOpen, CheckIn, CouponCheckedIn, []string{"the passenger holds the leg", "the flight is not cancelled"}, travelport + ": CKIN"},
-	{CouponAirport, CheckIn, CouponCheckedIn, []string{"the passenger holds the leg", "the flight is not cancelled"}, travelport + ": CKIN"},
-	{CouponAirport, GiveBack, CouponOpen, []string{"the carrier that flies the leg gives the coupon back"}, "the model"},
-	{CouponCheckedIn, Board, CouponLifted, []string{"the passenger is at the gate"}, travelport + ": LFTD"},
-	{CouponCheckedIn, Offload, CouponOpen, []string{"the door is open"}, "the model"},
-	{CouponLifted, Offload, CouponOpen, []string{"the door is open"}, "the model"},
-	{CouponLifted, Fly, CouponFlown, []string{"the flight has left"}, travelport + ": FLWN"},
-	{CouponOpen, Exchange, CouponExchanged, []string{"the passenger holds another leg in its place"}, travelport + ": an OPEN or ARPT coupon can be exchanged"},
-	{CouponAirport, Exchange, CouponExchanged, []string{"the passenger holds another leg in its place"}, travelport + ": an OPEN or ARPT coupon can be exchanged"},
-	{CouponOpen, Refund, CouponRefunded, []string{"the right to the money by the last delay, or by the fare"}, travelport + ": an OPEN or ARPT coupon can be refunded"},
-	{CouponAirport, Refund, CouponRefunded, []string{"the right to the money by the last delay, or by the fare"}, travelport + ": an OPEN or ARPT coupon can be refunded"},
-	{CouponOpen, Suspend, CouponSuspended, []string{"the flight left, and the passenger did not come"}, travelport + ": SUSP"},
+	{CouponOpen, TakeControl, CouponAirport, "", []string{"another carrier flies the leg"}, travelport + ": ARPT"},
+	{CouponOpen, CheckIn, CouponCheckedIn, "", []string{"the passenger holds the leg", "the flight is not cancelled"}, travelport + ": CKIN"},
+	{CouponAirport, CheckIn, CouponCheckedIn, "", []string{"the passenger holds the leg", "the flight is not cancelled"}, travelport + ": CKIN"},
+	{CouponAirport, GiveBack, CouponOpen, "", []string{"the carrier that flies the leg gives the coupon back"}, "the model"},
+	{CouponCheckedIn, Board, CouponLifted, "", []string{"the passenger is at the gate"}, travelport + ": LFTD"},
+	{CouponCheckedIn, Offload, CouponOpen, "", []string{"the door is open"}, "the model"},
+	{CouponLifted, Offload, CouponOpen, "", []string{"the door is open"}, "the model"},
+	{CouponLifted, Fly, CouponFlown, "", []string{"the flight has left"}, travelport + ": FLWN"},
+	{CouponOpen, Exchange, CouponExchanged, "reaccommodate", []string{"the passenger holds another leg in its place"}, travelport + ": an OPEN or ARPT coupon can be exchanged"},
+	{CouponAirport, Exchange, CouponExchanged, "reaccommodate", []string{"the passenger holds another leg in its place"}, travelport + ": an OPEN or ARPT coupon can be exchanged"},
+	{CouponOpen, Refund, CouponRefunded, "", []string{"the right to the money by the last delay, or by the fare"}, travelport + ": an OPEN or ARPT coupon can be refunded"},
+	{CouponAirport, Refund, CouponRefunded, "", []string{"the right to the money by the last delay, or by the fare"}, travelport + ": an OPEN or ARPT coupon can be refunded"},
+	{CouponOpen, Suspend, CouponSuspended, "", []string{"the flight left, and the passenger did not come"}, travelport + ": SUSP"},
 }})
 
 // couponLetters is the state of each status letter of jetway's pkg/pnr
@@ -88,12 +88,12 @@ const (
 // Disrupted is the passenger of a flight that is cancelled, or delayed
 // long enough for the money back.
 var Disrupted = Register(&Machine{Class: ClassCoupon, Name: "the passenger of a disrupted leg", Start: OnTheFlight, Moves: []Move{
-	{OnTheFlight, MoveToAnother, PaxMoved, []string{"the flight is cancelled, or its delay gives the right", "a way with room under the carrier's policy"}, "Regulation (EC) 261/2004, Article 8(1)(b)"},
-	{OnTheFlight, FindNoFlight, PaxLeft, []string{"the flight is cancelled", "a pass tried each way of the policy"}, "the model"},
-	{OnTheFlight, Refund, PaxRefunded, []string{"the delay as it is now gives the right to the money", "the coupon is open"}, "Regulation 261, Article 6(1)(iii); 14 CFR 260.2"},
-	{PaxLeft, MoveToAnother, PaxMoved, []string{"a later pass finds a way"}, "Regulation 261, Article 8(1)(b)"},
-	{PaxLeft, PutBack, OnTheFlight, []string{"the flight is reinstated"}, "the model"},
-	{PaxMoved, Refund, PaxRefunded, []string{"the passenger declines the new flights", "no coupon of them is flown or at another carrier's airport"}, "Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund"},
+	{OnTheFlight, MoveToAnother, PaxMoved, "reaccommodate", []string{"the flight is cancelled, or its delay gives the right", "a way with room under the carrier's policy"}, "Regulation (EC) 261/2004, Article 8(1)(b)"},
+	{OnTheFlight, FindNoFlight, PaxLeft, "", []string{"the flight is cancelled", "a pass tried each way of the policy"}, "the model"},
+	{OnTheFlight, Refund, PaxRefunded, "", []string{"the delay as it is now gives the right to the money", "the coupon is open"}, "Regulation 261, Article 6(1)(iii); 14 CFR 260.2"},
+	{PaxLeft, MoveToAnother, PaxMoved, "reaccommodate", []string{"a later pass finds a way"}, "Regulation 261, Article 8(1)(b)"},
+	{PaxLeft, PutBack, OnTheFlight, "reinstate", []string{"the flight is reinstated"}, "the model"},
+	{PaxMoved, Refund, PaxRefunded, "", []string{"the passenger declines the new flights", "no coupon of them is flown or at another carrier's airport"}, "Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund"},
 }})
 
 // Passenger is the facts of 1 booking of a disrupted leg, for the needs

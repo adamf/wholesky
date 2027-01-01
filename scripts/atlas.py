@@ -2456,7 +2456,15 @@ def move_name(M, ms):
             cmds.append(m["by"])
     if not cmds:
         return '<tspan class="ti tg">%s</tspan>' % esc(on), tw(on, 12), True
-    code = ", ".join(cmds)
+    # A move that more than 3 commands ask has the first 2 and the count of
+    # the others: the whole list is in the table of the page, and in the
+    # words that a reader has when the reader points at the mark. The 6
+    # commands of 1 move of the flight made its diagram 1,045 px wide, and
+    # the day of the test at its right had 140 px.
+    each = [c.strip() for c in ", ".join(cmds).split(",")]
+    code = ", ".join(each)
+    if len(each) > 3:
+        code = "%s +%d" % (", ".join(each[:2]), len(each) - 2)
     svg, w = '<tspan style="%s">%s</tspan>' % (MONO, esc(code)), len(code) * 6.4
     if cmds != [on]:
         svg += ' <tspan class="ti">%s</tspan>' % esc(on)
@@ -2724,6 +2732,26 @@ def path_marks(P, ys, th, X, xa, xb):
     return {"segs": segs, "dots": dots, "marks": marks, "start": start, "th": th, "off": off}
 
 
+def step_name(M, mv, st):
+    """The name of 1 move of a path: the command that asked it and its
+    event. A step of an example names its command with `by` when the table
+    has more than 1 command for the move: the path is what 1 test did, and
+    the test gave 1 command. With no `by` such a move has its event only:
+    it came with the move of another thing, and no party asked it."""
+    cmd = st.get("by") or mv.get("by", "")
+    if "," in cmd:
+        cmd = ""
+    if not cmd:
+        if mv.get("by", "") == "" and says_by(M):
+            return '<tspan class="ti tg">%s</tspan>' % esc(mv["on"]), tw(mv["on"], 12), True
+        return '<tspan class="ti">%s</tspan>' % esc(mv["on"]), tw(mv["on"], 12), False
+    svg, w = '<tspan style="%s">%s</tspan>' % (MONO, esc(cmd)), len(cmd) * 6.4
+    if cmd != mv["on"]:
+        svg += ' <tspan class="ti">%s</tspan>' % esc(mv["on"])
+        w += 4 + tw(mv["on"], 12)
+    return svg, w, False
+
+
 def step_words(ex, M, m, said):
     """The words of a mark of a path, and their width: the minute, the name
     of each move, and a note. A move that the path has named before has its
@@ -2737,7 +2765,7 @@ def step_words(ex, M, m, said):
     note = next((s["note"] for s in m["steps"] if s.get("note")), "")
     if ev not in said:
         said.add(ev)
-        names = [move_name(M, [mv]) for mv in m["moves"]]
+        names = [step_name(M, mv, sp) for mv, sp in zip(m["moves"], m["steps"])]
         parts.append((" " if parts else "") + '<tspan class="ti">, </tspan>'.join(n[0] for n in names))
         w += 4 + sum(n[1] + 6 for n in names)
         if note:
@@ -2905,7 +2933,9 @@ def fig_machine_example(D, eid, narrow=False):
                 x, yr = m["x"], ys[m["a"]]
                 g.add('<path d="M%s %s l7 7 m-7 0 l7 -7" class="la"/>' % (num(x - 3.5), num(yr - 3.5)))
                 lines = wrap(st["says"], 66)
-                cmd = next((x["by"] for x in M["moves"] if x["on"] == st["on"] and x.get("by")), "")
+                cmd = st.get("by") or next((x["by"] for x in M["moves"] if x["on"] == st["on"] and x.get("by")), "")
+                if "," in cmd:
+                    cmd = ""
                 asked = '<tspan class="ti">%s</tspan>' % esc(st["on"])
                 if cmd:
                     asked = '<tspan style="%s">%s</tspan>' % (MONO, esc(cmd)) + (" " + asked if cmd != st["on"] else "")

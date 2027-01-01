@@ -54,6 +54,9 @@ const (
 	// of: a fare over 2 carriers, a pool of a joint venture, an agency's
 	// sale.
 	ClassShare Class = "share"
+	// ClassNotice is what 1 party knows of 1 flight: the time that it was
+	// told, and whether it was told that the flight does not fly.
+	ClassNotice Class = "notice"
 )
 
 // State is a state of a thing, and Event what moves it.
@@ -68,6 +71,12 @@ type Move struct {
 	From State
 	On   Event
 	To   State
+	// By is the command by which a party asks the move: the name that the
+	// party gives to ask it. It is empty for a move that no party asks,
+	// and that happens by itself. It is 1 line. When more than 1 command
+	// asks the move, By has each of them, with a comma and a space
+	// between.
+	By string
 	// Needs is the conditions of the move, each in a few words. The code
 	// of the class checks them with the facts of the thing, and a refusal
 	// names the one that did not hold.
@@ -149,16 +158,38 @@ func (m *Machine) Ends() []State {
 	return out
 }
 
+// Asked is the commands that a party can give for a thing in a state: the
+// commands of the moves from the state that have one, in the order of the
+// table, each 1 time. An event is not a command. A move that no party
+// asks has none, and a command can have another name than its event.
+func (m *Machine) Asked(from State) []string {
+	var out []string
+	seen := map[string]bool{}
+	for _, mv := range m.Moves {
+		if mv.From != from || mv.By == "" {
+			continue
+		}
+		for _, by := range strings.Split(mv.By, ", ") {
+			if by = strings.TrimSpace(by); by != "" && !seen[by] {
+				seen[by] = true
+				out = append(out, by)
+			}
+		}
+	}
+	return out
+}
+
 // Refuse is the refusal of an event for a thing in a state. why is 1
 // sentence with the figures of the condition that did not hold, or empty
 // when the machine has no such move at all.
 func (m *Machine) Refuse(subject string, is State, asked Event, why string) *Refusal {
-	return &Refusal{Class: m.Class, Subject: subject, Is: is, Asked: asked, Why: why, Can: m.Can(is)}
+	return &Refusal{Class: m.Class, Subject: subject, Is: is, Asked: asked, Why: why, Can: m.Asked(is)}
 }
 
 // Sound reports what is wrong with the table: a name that is empty, 2
 // moves for 1 state and 1 event, a state that no chain of moves reaches
-// from the start, a move with no source.
+// from the start, a move with no source, a command of a move that is more
+// than 1 line.
 func (m *Machine) Sound() error {
 	if m.Class == "" || m.Name == "" || m.Start == "" {
 		return fmt.Errorf("laws: a machine needs a class, a name and a start: %q, %q, %q", m.Class, m.Name, m.Start)
@@ -174,6 +205,9 @@ func (m *Machine) Sound() error {
 		}
 		if mv.Source == "" {
 			return fmt.Errorf("laws: %s: the move from %q on %q has no source", m.Name, mv.From, mv.On)
+		}
+		if strings.ContainsAny(mv.By, "\n\r") {
+			return fmt.Errorf("laws: %s: the command of the move from %q on %q is more than 1 line", m.Name, mv.From, mv.On)
 		}
 		k := key{mv.From, mv.On}
 		if seen[k] {
@@ -245,8 +279,10 @@ type Refusal struct {
 	// Why is the condition that did not hold, with its figures. It is
 	// empty when a thing in that state has no such move.
 	Why string
-	// Can is what can be asked of the thing in its state.
-	Can []Event
+	// Can is the commands that a party can give for the thing in its
+	// state (Machine.Asked). It is empty when no move from the state has
+	// a command.
+	Can []string
 }
 
 func (r *Refusal) Error() string {
@@ -257,14 +293,10 @@ func (r *Refusal) Error() string {
 	}
 	b.WriteString(". ")
 	if len(r.Can) == 0 {
-		b.WriteString("Nothing more can be asked of it.")
+		b.WriteString("Nothing can be asked of it.")
 		return b.String()
 	}
-	can := make([]string, len(r.Can))
-	for i, e := range r.Can {
-		can[i] = string(e)
-	}
-	b.WriteString("It can: " + strings.Join(can, ", ") + ".")
+	b.WriteString("It can: " + strings.Join(r.Can, ", ") + ".")
 	return b.String()
 }
 

@@ -11,14 +11,14 @@
       "things": [
         {"machine": "the-day-of-a-flight", "subject": "UA0003 from ORD", "name": "UA3", "what": "Chicago to Boston, 12:30 to 14:30", "steps": [
           {"at": 480, "on": "lose its aircraft or its crew", "note": "N1 is at BOS"},
-          {"at": 720, "on": "get an aircraft and a crew", "note": "N1 comes on UA2"},
+          {"at": 720, "on": "be covered", "note": "N1 comes on UA2"},
           {"at": 915, "on": "leave the gate", "note": "165 minutes late"},
           {"at": 915, "on": "take off", "model": true},
           {"at": 1035, "on": "land"},
           {"at": 1035, "on": "arrive at the gate", "model": true}
         ]},
         {"machine": "an-aircraft", "subject": "N1", "name": "N1", "what": "the aircraft of the 4 legs", "steps": [
-          {"at": 420, "on": "take a leg", "note": "UA1"},
+          {"at": 420, "on": "take a leg", "note": "UA1", "side": "r", "band": 0},
           {"at": 540, "on": "end the leg", "note": "at BOS"},
           {"at": 765, "on": "take a leg", "note": "UA2"},
           {"at": 885, "on": "end the leg"},
@@ -37,18 +37,19 @@
       "test": "TestALegIsNotPutBackBehindItsAircraft",
       "t0": 390, "t1": 1215,
       "things": [
-        {"machine": "the-day-of-a-flight", "subject": "UA0002 from BOS", "name": "UA2", "what": "Boston to Chicago, 09:45 to 11:45", "begins": "uncovered", "from": 480, "steps": [
-          {"at": 930, "on": "reinstate", "refused": true, "note": "a seat asks to put UA2 back",
+        {"machine": "the-day-of-a-flight", "subject": "UA0002 from BOS", "name": "UA2", "what": "Boston to Chicago, 09:45 to 11:45", "steps": [
+          {"at": 480, "on": "be cancelled in the plan"},
+          {"at": 930, "on": "be covered", "by": "reinstate", "refused": true, "note": "a seat asks to put UA2 back",
            "why": "no aircraft: N1 left BOS at 1515 on UA4",
-           "says": "flight UA0002 from BOS is uncovered and cannot reinstate: no aircraft: N1 left BOS at 1515 on UA4. It can: cancel, get an aircraft and a crew."}
+           "says": "flight UA0002 from BOS is uncovered and cannot be covered: no aircraft: N1 left BOS at 1515 on UA4. It can: swap, ferry, position, reserves, retime, reinstate, cancel."}
         ]},
         {"machine": "an-aircraft", "subject": "N1", "name": "N1", "what": "the aircraft of the 4 legs", "steps": [
-          {"at": 420, "on": "take a leg", "note": "UA1"},
+          {"at": 420, "on": "take a leg", "note": "UA1", "side": "r", "band": 0},
           {"at": 540, "on": "end the leg", "note": "at BOS"},
           {"at": 915, "on": "take a leg", "note": "UA4"},
           {"at": 930, "on": "take a leg", "refused": true, "note": "UA2 needs N1",
            "why": "N1 left BOS at 1515 on UA4", "why_src": "internal/laws/classes_test.go", "why_test": "TestTheAircraft",
-           "says": "aircraft N1 is on a leg and cannot take a leg: N1 left BOS at 1515 on UA4. It can: end the leg."},
+           "says": "aircraft N1 is on a leg and cannot take a leg: N1 left BOS at 1515 on UA4. Nothing can be asked of it."},
           {"at": 1035, "on": "end the leg"}
         ]}
       ]
@@ -62,22 +63,22 @@
       "t0": 330, "t1": 780,
       "things": [
         {"machine": "the-day-of-a-flight", "subject": "UA0002 from BOS", "name": "UA2", "what": "Boston to Chicago, 10:00 to 12:00", "steps": [
-          {"at": 580, "on": "take another aircraft", "note": "N2 for N1"},
+          {"at": 580, "on": "take another aircraft", "side": "l"},
           {"at": 680, "on": "leave the gate", "note": "80 minutes late"},
           {"at": 680, "on": "take off", "model": true}
         ]},
         {"machine": "an-aircraft", "subject": "N2", "name": "N2", "what": "at Denver", "steps": [
           {"at": 360, "on": "take a leg", "note": "UA5 to BOS"},
           {"at": 570, "on": "end the leg", "note": "at BOS"},
-          {"at": 680, "on": "take a leg", "note": "UA2, with the crew of UA1"}
+          {"at": 680, "on": "take a leg", "note": "UA2, with the crew of UA1", "side": "l", "band": 0}
         ]},
         {"machine": "an-aircraft", "subject": "N1", "name": "N1", "what": "at Chicago", "name_at": 410, "lane": 1, "tone": "grey", "steps": [
           {"at": 520, "on": "take a leg", "note": "UA1 to BOS"},
           {"at": 640, "on": "end the leg", "note": "at BOS"}
         ]},
         {"machine": "a-crew-member", "subject": "the crew of UA1", "name": "The crew of UA1 and UA2", "what": "", "begins": "on duty", "from": 490, "steps": [
-          {"at": 520, "on": "fly a leg", "note": "UA1 on N1"},
-          {"at": 640, "on": "end the leg", "note": "40 minutes from N1 to N2"},
+          {"at": 520, "on": "fly a leg", "note": "UA1 on N1", "side": "l"},
+          {"at": 640, "on": "end the leg", "note": "40 minutes from N1 to N2", "side": "l", "band": 0},
           {"at": 680, "on": "fly a leg", "note": "UA2 on N2"}
         ]},
         {"machine": "a-crew-member", "subject": "the crew of UA5", "name": "The crew of UA5", "what": "", "begins": "on duty", "from": 330, "until": 600, "lane": 1, "tone": "grey", "steps": [
@@ -105,7 +106,7 @@
           {"at": 0, "on": "sell", "note": "UA holds 425.00 as a debt"},
           {"at": 2, "on": "refund", "refused": true, "note": "LH asks to give the money back",
            "why": "UA issued the ticket, and \"LH\" cannot make its refund", "why_test": "TestTheMoneyOfACouponRefuses",
-           "says": "share 016-1/1 is held and cannot refund: UA issued the ticket, and \"LH\" cannot make its refund. It can: earn, exchange, no show, refund."},
+           "says": "share 016-1/1 is held and cannot refund: UA issued the ticket, and \"LH\" cannot make its refund. It can: reaccommodate."},
           {"at": 4, "on": "earn", "note": "LH has 364.00, and UA keeps 61.00"}
         ]}
       ]
@@ -143,7 +144,7 @@
           {"at": 0, "on": "sell"},
           {"at": 3.4, "on": "refund", "note": "LH gives passenger 11 486.50 back"},
           {"at": 3.7, "on": "refund", "refused": true, "note": "a second refund",
-           "why": "", "says": "share 220-11/1 is refunded and cannot refund. Nothing more can be asked of it."}
+           "why": "", "says": "share 220-11/1 is refunded and cannot refund. Nothing can be asked of it."}
         ]}
       ]
     }

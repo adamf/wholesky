@@ -122,7 +122,7 @@ func TestDistributionHoldsTheLastTimeOfAFlight(t *testing.T) {
 		t.Errorf("with each party at 12:00 the world reports %+v, want 1 flight and no breach", c)
 	}
 	s.fate.Update(f, func(pf *dayplan.Flight) { pf.DepDelay, pf.ArrDelay, pf.LateAircraft = 90, 90, 90 })
-	if c := n1(); c.Checked != 1 || c.Breaches != 2 || c.First == nil || !strings.Contains(c.First.Text, "departure control has the departure at 12:00") || !strings.Contains(c.First.Text, "the flight leaves at 13:30") {
+	if c := n1(); c.Checked != 1 || c.Breaches != 2 || c.First == nil || !strings.Contains(c.First.Text, "departure control has the departure at 1200") || !strings.Contains(c.First.Text, "the flight leaves at 1330") {
 		t.Errorf("with the plan at 13:30 and the parties at 12:00 the world reports %+v, want 2 breaches, the first of the airport", c)
 	}
 	ba.AtTheAirport(361)
@@ -660,13 +660,13 @@ func TestACommandSaysWhatTheMachineSays(t *testing.T) {
 	if !s.heard(gone) || !ba.Cancelled(gone, day) || s.flightState(gone, s.minuteOf(gone.Carrier)) != laws.FlightCancelled {
 		t.Errorf("after the cancel the world heard %v, the airport has it cancelled %v, and the flight is %s", s.heard(gone), ba.Cancelled(gone, day), s.flightState(gone, s.minuteOf(gone.Carrier)))
 	}
-	if _, refused = act("cancel", "BA0104", 0); refused == nil || refused.Is != laws.FlightCancelled || refused.Asked != laws.FlightCancel || len(refused.Can) != 1 || refused.Can[0] != laws.FlightReinstate {
+	if _, refused = act("cancel", "BA0104", 0); refused == nil || refused.Is != laws.FlightCancelled || refused.Asked != laws.FlightCancel || len(refused.Can) != 1 || refused.Can[0] != "reinstate" {
 		t.Errorf("a second cancel: %v, want the refusal of a flight that is cancelled and can be reinstated", refused)
 	}
 	if res, refused = act("substitute", "BA0100", 0); refused == nil || refused.Asked != laws.FlightSubstitute || !strings.Contains(refused.Why, "departure control does not have the flight yet") {
 		t.Errorf("substitute with no flight at the airport: %q, %v", res, refused)
 	}
-	if _, refused = act("retime", "BA0098", 30); refused == nil || refused.Is != laws.FlightOut || len(refused.Can) != 0 {
+	if _, refused = act("retime", "BA0098", 30); refused == nil || refused.Is != laws.FlightOff || len(refused.Can) != 0 {
 		t.Errorf("a retime of a flight that has left: %v", refused)
 	}
 	if res, refused = act("retime", "BA0100", 120); refused != nil || !strings.Contains(res, "leaves at 1200 (+120)") {

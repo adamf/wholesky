@@ -27,6 +27,7 @@ const (
 const (
 	SlotAssign   Event = "be assigned"
 	SlotExchange Event = "be exchanged"
+	SlotImprove  Event = "be improved"
 	SlotGiveBack Event = "be given back"
 	SlotUse      Event = "be used"
 	SlotEnd      Event = "end with the programme"
@@ -37,16 +38,18 @@ const (
 	sourceGDP    = "a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program)"
 	sourceSubs   = "the substitution of a carrier's own flights in a ground delay program: the FAA's pages were not read (faa.gov answered 403). The model: internal/dayplan, flow.go"
 	sourceEndGDP = "the end of a programme: not read. The model: the times end, and the rate is the airport's own"
+	sourceREA    = "the ready message (REA) of a flight that can leave before its slot, and the slot revision that answers it: Eurocontrol's manual for the users of the flow management was not read. The model: internal/dayplan, Plan.Ready"
 )
 
 // SlotDay is the machine of a slot.
 var SlotDay = Register(&Machine{Class: ClassSlot, Name: "a slot of a programme", Start: SlotOpen, Moves: []Move{
-	{SlotOpen, SlotAssign, SlotHeld, []string{needCanUse, "no other flight holds the time"}, sourceGDP + ". Compression moves a flight up into a slot that nobody uses"},
-	{SlotHeld, SlotExchange, SlotHeld, []string{"the 2 flights are of 1 carrier", "each of the 2 has a slot of the programme", needCanUse, "the 2 times after the exchange are the 2 times before it (L9)"}, sourceSubs},
-	{SlotHeld, SlotGiveBack, SlotOpen, []string{"the flight is cancelled, or has a later time"}, sourceGDP},
-	{SlotHeld, SlotUse, SlotUsed, []string{"the flight leaves at the controlled time"}, sourceGDP},
-	{SlotOpen, SlotEnd, SlotEnded, nil, sourceEndGDP},
-	{SlotHeld, SlotEnd, SlotEnded, nil, sourceEndGDP},
+	{SlotOpen, SlotAssign, SlotHeld, "", []string{needCanUse, "no other flight holds the time"}, sourceGDP + ". Compression moves a flight up into a slot that nobody uses"},
+	{SlotHeld, SlotExchange, SlotHeld, "subs", []string{"the 2 flights are of 1 carrier", "each of the 2 has a slot of the programme", needCanUse, "the 2 times after the exchange are the 2 times before it (L9)"}, sourceSubs},
+	{SlotHeld, SlotImprove, SlotHeld, "ready", []string{"the slot is of a regulation that takes the message, and not of a program of the command centre of the United States", "an earlier time of the regulation is free", needCanUse}, sourceREA},
+	{SlotHeld, SlotGiveBack, SlotOpen, "", []string{"the flight is cancelled, or has a later time"}, sourceGDP},
+	{SlotHeld, SlotUse, SlotUsed, "", []string{"the flight leaves at the controlled time"}, sourceGDP},
+	{SlotOpen, SlotEnd, SlotEnded, "", nil, sourceEndGDP},
+	{SlotHeld, SlotEnd, SlotEnded, "", nil, sourceEndGDP},
 }})
 
 // Swap is the facts of an exchange of the slots of 2 flights: for each

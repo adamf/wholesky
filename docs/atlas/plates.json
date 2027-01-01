@@ -772,7 +772,7 @@
           "cap": "The same day with no command at 12:00. At 15:30 a seat asks to put UA2 back. A red mark is a command that the machine refused, on the row where the thing stayed. The red words are the refusal as the seat reads it.",
           "n": [
             "The test compares the whole sentence of the flight's refusal. The refusal of the aircraft is that of `TestTheAircraft` in [classes_test.go](internal/laws/classes_test.go), for the same facts.",
-            "In this test the world has not heard the cancellation of UA2. The flight is uncovered from 08:00, and the table has no move with the name reinstate from that state. A test of `internal/laws` holds the words of each refusal of these plates against the code."
+            "In this test the world has not heard the cancellation of UA2. The flight is uncovered from 08:00. From that state the command reinstate asks the move be covered, and the refusal names that move. A test of `internal/laws` holds the words of each refusal of these plates against the code."
           ]
         },
         {

@@ -445,16 +445,33 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 				}
 			}
 		}
-		if n != 3 || done == 0 {
-			t.Errorf("%d levers name a class and %d calls were done with a move: the test was written for 3 levers, and 1 call or more is done", n, done)
+		if n != 14 || done == 0 {
+			t.Errorf("%d levers name a class and %d calls were done with a move: the test was written for 14 levers, and 1 call or more is done", n, done)
 		}
 		if cancelled.Number == "" {
 			t.Fatal("no flight was cancelled")
 		}
+		// A lever of the class flight that needs no more than the flight
+		// asks the machine of the flight first. To put a flight back is
+		// the 1 move of a cancelled flight, so reinstate is not in this
+		// list. A swap needs its second aircraft before it asks. A lever
+		// of another class (a cabin, a crew member, a slot, an aircraft)
+		// asks the machine of its own thing.
+		asked := 0
 		for _, info := range airline.Actions {
-			if info.Class == "" {
+			if string(info.Class) != "flight" || info.Kind == "reinstate" {
 				continue
 			}
+			more := false
+			for _, fd := range info.Fields {
+				if !fd.Optional && fd.Name != "flight" && fd.Name != "board" && fd.Name != "minutes" {
+					more = true
+				}
+			}
+			if more {
+				continue
+			}
+			asked++
 			args := map[string]any{"kind": info.Kind, "flight": cancelled.Carrier + cancelled.Number, "board": cancelled.From, "minutes": 30}
 			if info.Kind != "retime" {
 				delete(args, "minutes")
@@ -465,6 +482,9 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 			if want := "flight " + subject + " is cancelled and cannot " + info.Kind + ". It can: reinstate."; refused != want || r["class"] != "flight" || r["subject"] != subject || r["is"] != "cancelled" || r["asked"] != info.Kind || fmt.Sprint(r["can"]) != "[reinstate]" {
 				t.Errorf("%s on a cancelled flight answered %q with %v, want %q with its fields", info.Kind, refused, r, want)
 			}
+		}
+		if asked != 3 {
+			t.Errorf("%d levers asked the machine of a cancelled flight: the test was written for 3 (cancel, retime, substitute)", asked)
 		}
 	})
 	t.Run("a session holds 1 seat", func(t *testing.T) {

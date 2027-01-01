@@ -82,8 +82,11 @@ func TestACouponThatIsNotOpenIsNotRefunded(t *testing.T) {
 			t.Errorf("a coupon that is %s takes the event %s: %v", c.is, c.asked, err)
 			continue
 		}
-		can := make([]string, len(r.Can))
-		for i, e := range r.Can {
+		// The events of the table from the state. A refusal lists the
+		// commands of a party, and a coupon at the airport has none.
+		events := Coupon.Can(c.is)
+		can := make([]string, len(events))
+		for i, e := range events {
 			can[i] = string(e)
 		}
 		if got := strings.Join(can, ", "); got != c.can || r.Is != c.is || r.Asked != c.asked {

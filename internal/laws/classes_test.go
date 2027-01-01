@@ -21,7 +21,9 @@ func path(t *testing.T, m *Machine, from State, events ...Event) State {
 }
 
 // refused says a machine has no move for an event in a state, and that the
-// refusal names what can be asked.
+// table has the events can for a thing in that state. The refusal lists
+// the commands of those events, and not the events: see the test of what
+// a command can ask.
 func refused(t *testing.T, m *Machine, from State, on Event, can string) {
 	t.Helper()
 	_, err := m.Next("X", from, on)
@@ -30,8 +32,11 @@ func refused(t *testing.T, m *Machine, from State, on Event, can string) {
 		t.Errorf("%s: a thing that is %s can %s", m.Name, from, on)
 		return
 	}
+	if r.Is != from || r.Asked != on {
+		t.Errorf("%s: the refusal is of a thing that is %s and was asked to %s", m.Name, r.Is, r.Asked)
+	}
 	var list []string
-	for _, e := range r.Can {
+	for _, e := range m.Can(from) {
 		list = append(list, string(e))
 	}
 	if got := strings.Join(list, ", "); got != can {
@@ -64,8 +69,8 @@ func TestTheDayOfAFlight(t *testing.T) {
 	refused(t, m, FlightOff, FlightCancel, "land, land at another airport")
 	refused(t, m, FlightCancelled, FlightCancel, "reinstate")
 	refused(t, m, FlightCancelled, FlightLeave, "reinstate")
-	refused(t, m, FlightUncovered, FlightLeave, "cancel, get an aircraft and a crew")
-	refused(t, m, FlightScheduled, FlightReinstate, "cancel, leave the gate, lose its aircraft or its crew, retime, substitute, take another aircraft, wait for connections")
+	refused(t, m, FlightUncovered, FlightLeave, "be covered, cancel")
+	refused(t, m, FlightScheduled, FlightReinstate, "be cancelled in the plan, cancel, leave the gate, lose its aircraft or its crew, retime, substitute, take another aircraft, wait for connections")
 	refused(t, m, FlightIn, FlightRetime, "")
 	refused(t, m, FlightDiverted, FlightArrive, "")
 	if ends := m.Ends(); len(ends) != 2 || ends[0] != FlightDiverted || ends[1] != FlightIn {
@@ -92,7 +97,7 @@ func TestTheStateOfALeg(t *testing.T) {
 		{"before it leaves", func(l Leg) Leg { return l }, 500, FlightScheduled},
 		{"cancelled by the plan", func(l Leg) Leg { l.Cancelled = true; return l }, 500, FlightUncovered},
 		{"cancelled, and the world has heard", func(l Leg) Leg { l.Cancelled, l.Final = true, true; return l }, 500, FlightCancelled},
-		{"left, at 1159", func(l Leg) Leg { l.Left = true; return l }, 719, FlightOut},
+		{"left, at 1159", func(l Leg) Leg { l.Left = true; return l }, 719, FlightOff},
 		{"left, at 1200", func(l Leg) Leg { l.Left = true; return l }, 720, FlightIn},
 		{"left for another airport, at 1200", func(l Leg) Leg { l.Left, l.Diverted = true, true; return l }, 720, FlightDiverted},
 	} {
@@ -182,9 +187,9 @@ func TestTheAircraft(t *testing.T) {
 		want string
 	}{
 		{"at the origin", Taking{Tail: "N1", At: "BOS", From: "BOS"}, ""},
-		{"at another airport", Taking{Tail: "N1", At: "BOS", From: "ORD"}, "aircraft N1 is on the ground, fit and cannot take a leg: N1 is at BOS. It can: become unfit, take a leg."},
-		{"gone on a later leg", Taking{Tail: "N1", At: "BOS", From: "BOS", Gone: true, GoneOn: "left BOS at 1515 on UA4"}, "aircraft N1 is on a leg and cannot take a leg: N1 left BOS at 1515 on UA4. It can: end the leg."},
-		{"not fit", Taking{Tail: "N1", At: "BOS", From: "BOS", Unfit: "N1 is due its check"}, "aircraft N1 is on the ground, not fit and cannot take a leg: N1 is due its check. It can: become fit, fly to a place of repair."},
+		{"at another airport", Taking{Tail: "N1", At: "BOS", From: "ORD"}, "aircraft N1 is on the ground, fit and cannot take a leg: N1 is at BOS. It can: swap, ferry."},
+		{"gone on a later leg", Taking{Tail: "N1", At: "BOS", From: "BOS", Gone: true, GoneOn: "left BOS at 1515 on UA4"}, "aircraft N1 is on a leg and cannot take a leg: N1 left BOS at 1515 on UA4. Nothing can be asked of it."},
+		{"not fit", Taking{Tail: "N1", At: "BOS", From: "BOS", Unfit: "N1 is due its check"}, "aircraft N1 is on the ground, not fit and cannot take a leg: N1 is due its check. It can: ferry."},
 	} {
 		got := ""
 		if err := c.t.Check(); err != nil {
@@ -236,7 +241,7 @@ func TestTheCrewMember(t *testing.T) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
-	if err := (Boarding{Who: "the crew", At: "BOS", From: "ORD"}).Check(); err.Error() != "crew member the crew is on duty and cannot fly a leg: the crew is at BOS. It can: be released, call in sick, fly a leg, ride a leg." {
+	if err := (Boarding{Who: "the crew", At: "BOS", From: "ORD"}).Check(); err.Error() != "crew member the crew is on duty and cannot fly a leg: the crew is at BOS. Nothing can be asked of it." {
 		t.Errorf("the refusal says %q", err)
 	}
 }
@@ -297,11 +302,11 @@ func TestTheChangeOfAFlightIsAChainOfMoves(t *testing.T) {
 	only(t, "a flight that flew", Walked(at(540, nil), at(780, left)), "")
 	// Out at 1000, and then scheduled again: no command has a flight
 	// return to the gate.
-	only(t, "a flight that left and has not", Walked(at(600, left), at(610, nil)), Moved, "UA2 was out and is scheduled")
+	only(t, "a flight that left and has not", Walked(at(600, left), at(610, nil)), Moved, "UA2 was off and is scheduled")
 	// Out at 1000, and then cancelled.
-	only(t, "a flight that left and is cancelled", Walked(at(600, left), at(610, func(l *Leg) { l.Cancelled, l.Final = true, true })), Moved, "was out and is cancelled")
+	only(t, "a flight that left and is cancelled", Walked(at(600, left), at(610, func(l *Leg) { l.Cancelled, l.Final = true, true })), Moved, "was off and is cancelled")
 	// In at 1300, and then out again at 1310 with a new time of arrival.
-	only(t, "a flight that arrived and is in the air", Walked(at(780, left), at(790, func(l *Leg) { l.Left, l.Arr = true, 900 })), Moved, "was in and is out")
+	only(t, "a flight that arrived and is in the air", Walked(at(780, left), at(790, func(l *Leg) { l.Left, l.Arr = true, 900 })), Moved, "was in and is off")
 	// Out at 1000, and out at 1010 with another time of departure.
 	only(t, "a flight that left 2 times", Walked(at(600, left), at(610, func(l *Leg) { l.Left, l.Dep = true, 605 })), Moved, "left at 0950, and now it left at 1005")
 	// Cancelled and put back, and uncovered and saved.
@@ -333,13 +338,15 @@ func TestTheInvariantsOfAClass(t *testing.T) {
 	}
 }
 
-// The refusal of a command says what the carrier can ask next. The table
-// has 7 moves from scheduled: 5 are asked with a command, and to leave
-// the gate and to lose its aircraft or its crew are the world's. A flight
-// that is uncovered can be cancelled or covered. A flight that is
-// cancelled can be reinstated. A flight that is out has 2 moves in the
-// table, return to the gate and take off: both are the world's, and
-// nothing more can be asked of it.
+// The refusal of a command says what the carrier can ask next: the
+// commands of the moves from the state, and not the events. The table has
+// 8 moves from scheduled. 5 have a command: retime, swap (the flight takes
+// another aircraft), substitute, wait N (the answer of the decision of a
+// wait, with its minutes) and cancel. To leave the gate, to lose its aircraft or its crew and to be
+// cancelled in the plan have none: no party asks them. A flight that is
+// uncovered can be covered by 6 commands, or cancelled. A flight that is cancelled can be reinstated.
+// A flight that is out has 2 moves in the table, return to the gate and
+// take off, and neither has a command: nothing can be asked of it.
 func TestTheRefusalOfACommandListsWhatACommandCanAsk(t *testing.T) {
 	cases := []struct {
 		is    State
@@ -347,33 +354,30 @@ func TestTheRefusalOfACommandListsWhatACommandCanAsk(t *testing.T) {
 		moves int
 		want  string
 	}{
-		{FlightScheduled, FlightReinstate, 7, "flight UA1 from ORD is scheduled and cannot reinstate. It can: cancel, retime, substitute, take another aircraft, wait for connections."},
-		{FlightUncovered, FlightReinstate, 2, "flight UA1 from ORD is uncovered and cannot reinstate. It can: cancel, get an aircraft and a crew."},
+		{FlightScheduled, FlightReinstate, 8, "flight UA1 from ORD is scheduled and cannot reinstate. It can: retime, swap, substitute, wait N, cancel."},
+		{FlightUncovered, FlightCover, 2, "flight UA1 from ORD is uncovered and cannot be covered. It can: swap, ferry, position, reserves, retime, reinstate, cancel."},
 		{FlightCancelled, FlightCancel, 1, "flight UA1 from ORD is cancelled and cannot cancel. It can: reinstate."},
-		{FlightOut, FlightRetime, 2, "flight UA1 from ORD is out and cannot retime. Nothing more can be asked of it."},
-		{FlightOff, FlightCancel, 2, "flight UA1 from ORD is off and cannot cancel. Nothing more can be asked of it."},
-		{FlightIn, FlightCancel, 0, "flight UA1 from ORD is in and cannot cancel. Nothing more can be asked of it."},
+		{FlightOut, FlightRetime, 2, "flight UA1 from ORD is out and cannot retime. Nothing can be asked of it."},
+		{FlightOff, FlightCancel, 2, "flight UA1 from ORD is off and cannot cancel. Nothing can be asked of it."},
+		{FlightIn, FlightCancel, 0, "flight UA1 from ORD is in and cannot cancel. Nothing can be asked of it."},
 	}
 	for _, c := range cases {
 		if got := len(FlightDay.Can(c.is)); got != c.moves {
 			t.Errorf("the table has %d moves from %s, want %d", got, c.is, c.moves)
 		}
-		r := RefuseFlight("UA1 from ORD", c.is, c.asked, "")
+		r := FlightDay.Refuse("UA1 from ORD", c.is, c.asked, "")
 		if r.Error() != c.want || r.Is != c.is || r.Asked != c.asked {
 			t.Errorf("the refusal of %s for a flight that is %s:\n got %s\nwant %s", c.asked, c.is, r.Error(), c.want)
 		}
 	}
-	// Each event that a command asks is an event of the table.
-	for _, a := range FlightAsked {
-		found := false
-		for _, mv := range FlightDay.Moves {
-			found = found || mv.On == a
-		}
-		if !found {
-			t.Errorf("%q is asked with a command, and the table of the flight has no such event", a)
-		}
-	}
-	if r := RefuseFlight("UA1 from ORD", FlightScheduled, FlightReinstate, "it was not cancelled"); r.Why != "it was not cancelled" || r.Class != ClassFlight || r.Subject != "UA1 from ORD" {
+	if r := FlightDay.Refuse("UA1 from ORD", FlightScheduled, FlightReinstate, "it was not cancelled"); r.Why != "it was not cancelled" || r.Class != ClassFlight || r.Subject != "UA1 from ORD" {
 		t.Errorf("the refusal keeps its reason, its class and its subject: %+v", r)
+	}
+	// Each machine that is registered is sound with its commands, and a
+	// command is 1 line.
+	for _, m := range Machines() {
+		if err := m.Sound(); err != nil {
+			t.Error(err)
+		}
 	}
 }

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 814 246" role="img" aria-label="The machine the day of a flight. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves." width="814" height="246">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 975 246" role="img" aria-label="The machine the day of a flight. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves. A name in the type of code is the command with which a party asks the move. A grey name is a move that the world makes." width="975" height="246">
 <style>
 text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;fill:#111111;font-size:12px}
 .ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
@@ -18,95 +18,102 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 .bo{fill:none;stroke:#8b8b82;stroke-width:.6}
 .band{fill:#d2d2c6}.band2{fill:#8b8b82}
 </style>
-<rect width="814" height="246" fill="#fffff8"/>
-<line x1="68.8" y1="26" x2="774.1" y2="26" class="lh"/>
+<rect width="975" height="246" fill="#fffff8"/>
+<line x1="68.8" y1="26" x2="935.2" y2="26" class="lh"/>
 <text x="0" y="30">cancelled</text>
-<line x1="68.8" y1="48" x2="774.1" y2="48" class="lh"/>
+<line x1="68.8" y1="48" x2="935.2" y2="48" class="lh"/>
 <text x="0" y="52">uncovered</text>
-<line x1="68.8" y1="70" x2="774.1" y2="70" class="lh"/>
+<line x1="68.8" y1="70" x2="935.2" y2="70" class="lh"/>
 <text x="0" y="74">scheduled</text>
-<line x1="68.8" y1="138" x2="774.1" y2="138" class="lh"/>
+<line x1="68.8" y1="138" x2="935.2" y2="138" class="lh"/>
 <text x="0" y="142">out</text>
-<line x1="68.8" y1="160" x2="774.1" y2="160" class="lh"/>
+<line x1="68.8" y1="160" x2="935.2" y2="160" class="lh"/>
 <text x="0" y="164">off</text>
-<line x1="68.8" y1="182" x2="774.1" y2="182" class="lh"/>
+<line x1="68.8" y1="182" x2="935.2" y2="182" class="lh"/>
 <text x="0" y="186">on</text>
-<line x1="68.8" y1="204" x2="774.1" y2="204" class="lh"/>
+<line x1="68.8" y1="204" x2="935.2" y2="204" class="lh"/>
 <text x="0" y="208">in</text>
-<line x1="68.8" y1="226" x2="774.1" y2="226" class="lh"/>
+<line x1="68.8" y1="226" x2="935.2" y2="226" class="lh"/>
 <text x="0" y="230">diverted</text>
-<line x1="774.1" y1="221" x2="774.1" y2="231" class="lb"/>
-<text x="779.1" y="229.5" class="ts tg ti">end</text>
-<line x1="774.1" y1="199" x2="774.1" y2="209" class="lb"/>
-<text x="779.1" y="207.5" class="ts tg ti">end</text>
+<line x1="935.2" y1="221" x2="935.2" y2="231" class="lb"/>
+<text x="940.2" y="229.5" class="ts tg ti">end</text>
+<line x1="935.2" y1="199" x2="935.2" y2="209" class="lb"/>
+<text x="940.2" y="207.5" class="ts tg ti">end</text>
 <circle cx="68.8" cy="70" r="3" class="d"/>
 <text x="75.8" y="64" class="ts tg ti">start</text>
-<path d="M68.8 70 L515.5 70 L515.5 138 L621.7 138 L621.7 160 L653.7 160 L653.7 182 L669.7 182 L669.7 204 L774.1 204" class="lb"/>
+<path d="M68.8 70 L676.6 70 L676.6 138 L782.8 138 L782.8 160 L814.8 160 L814.8 182 L830.8 182 L830.8 204 L935.2 204" class="lb"/>
 <g>
-<title>Retime, from scheduled to scheduled. It needs: the time is after the present (L6); the time is not before the time of the schedule (L7); an aircraft is at the airport, fit to fly and turned (the aircraft&#x27;s machine); each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member&#x27;s machine); the time is not before the slot, when a programme has the flight (the slot&#x27;s machine). Source: the model: the estimate of a flight is data of the state scheduled. Take another aircraft, from scheduled to scheduled. It needs: the other aircraft is of the type of the flight; an aircraft is at the airport, fit to fly and turned (the aircraft&#x27;s machine). Source: the carrier&#x27;s own rule: not read. The model has the lever of a seat (swap). Substitute, from scheduled to scheduled. It needs: the other aircraft is at the airport, fit to fly and turned; the crew can fly the other type: the model&#x27;s crews are qualified for 1 of 3 fleets (regional, narrow-body, wide-body); the cabin crew is enough for the seats of the other type (14 CFR 121.391(a)); the other type can fly the distance of the leg; each passenger has a seat, or is moved or denied by the rules (the cabin&#x27;s machine and the coupon&#x27;s); departure control has the flight open (stream irops). Source: the carrier&#x27;s own rule: not read. The model has the lever of a seat (substitute). A pilot flies the types of the pilot&#x27;s rating (14 CFR 61.31(a), not read). Wait for connections, from scheduled to scheduled. It needs: the wait is 20 minutes at the most; the counter&#x27;s last wave has not passed; the flight holds no slot; each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member&#x27;s machine); each leg after it leaves no later than those minutes less its buffers (L7). Source: the model: the desk of the connections (stream irops).</title>
+<title>Retime, from scheduled to scheduled. A party asks it with the command retime. It needs: the time is after the present (L6); the time is not before the time of the schedule (L7); an aircraft is at the airport, fit to fly and turned (the aircraft&#x27;s machine); each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member&#x27;s machine); the time is not before the slot, when a programme has the flight (the slot&#x27;s machine). Source: the model: the estimate of a flight is data of the state scheduled. Take another aircraft, from scheduled to scheduled. A party asks it with the command swap. It needs: the other aircraft is of the type of the flight; an aircraft is at the airport, fit to fly and turned (the aircraft&#x27;s machine). Source: the carrier&#x27;s own rule: not read. The model has the lever of a seat (swap). Substitute, from scheduled to scheduled. A party asks it with the command substitute. It needs: the other aircraft is at the airport, fit to fly and turned; the crew can fly the other type: the model&#x27;s crews are qualified for 1 of 3 fleets (regional, narrow-body, wide-body); the cabin crew is enough for the seats of the other type (14 CFR 121.391(a)); the other type can fly the distance of the leg; each passenger has a seat, or is moved or denied by the rules (the cabin&#x27;s machine and the coupon&#x27;s); departure control has the flight open (stream irops). Source: the carrier&#x27;s own rule: not read. The model has the lever of a seat (substitute). A pilot flies the types of the pilot&#x27;s rating (14 CFR 61.31(a), not read). Wait for connections, from scheduled to scheduled. A party asks it with the command wait N. It needs: the wait is 20 minutes at the most; the counter&#x27;s last wave has not passed; the flight holds no slot; each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member&#x27;s machine); each leg after it leaves no later than those minutes less its buffers (L7). Source: the model: the desk of the connections (stream irops).</title>
 <circle cx="114.8" cy="73.6" r="3.6" class="l"/>
-<text x="124.8" y="85"><tspan class="ti">retime</tspan></text>
-<text x="124.8" y="99"><tspan class="ti">take another aircraft</tspan></text>
-<text x="124.8" y="113"><tspan class="ti">substitute</tspan></text>
-<text x="124.8" y="127"><tspan class="ti">wait for connections</tspan></text>
+<text x="124.8" y="85"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">retime</tspan></text>
+<text x="124.8" y="99"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">swap</tspan> <tspan class="ti">take another aircraft</tspan></text>
+<text x="124.8" y="113"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">substitute</tspan></text>
+<text x="124.8" y="127"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">wait N</tspan> <tspan class="ti">wait for connections</tspan></text>
 </g>
 <g>
-<title>Lose its aircraft or its crew, from scheduled to uncovered. It needs: no aircraft or no crew can be there. Source: the model: the plan finds that the aircraft or the crew cannot be there.</title>
-<line x1="130.8" y1="70" x2="130.8" y2="53" class="l"/>
-<path d="M130.8 48 l-2.6 6 h5.2z" class="d"/>
-<circle cx="130.8" cy="70" r="2" class="d"/>
-<text x="136.8" y="63"><tspan class="ti">lose its aircraft or its crew</tspan></text>
+<title>Lose its aircraft or its crew, from scheduled to uncovered. The world makes this move. It needs: no aircraft or no crew can be there. Source: the model: the plan finds that the aircraft or the crew cannot be there.</title>
+<line x1="130.8" y1="70" x2="130.8" y2="53" class="lg"/>
+<path d="M130.8 48 l-2.6 6 h5.2z" class="dg"/>
+<circle cx="130.8" cy="70" r="2" class="dg"/>
+<text x="136.8" y="63"><tspan class="ti tg">lose its aircraft or its crew</tspan></text>
 </g>
 <g>
-<title>Get an aircraft and a crew, from uncovered to scheduled. It needs: the world has heard no cancellation; an aircraft is at the airport, fit to fly and turned (the aircraft&#x27;s machine); each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member&#x27;s machine); the time is after the present (L6). Source: the model: a swap, a ferry, a reserve or a positioned crew.</title>
-<line x1="292.4" y1="48" x2="292.4" y2="65" class="l"/>
-<path d="M292.4 70 l-2.6 -6 h5.2z" class="d"/>
-<circle cx="292.4" cy="48" r="2" class="d"/>
-<text x="298.4" y="63"><tspan class="ti">get an aircraft and a crew</tspan></text>
+<title>Be cancelled in the plan, from scheduled to uncovered. The world makes this move. It needs: the plan holds the flight cancelled for another cause than its aircraft or its crew: the record of a recorded day, a desk, an airport that closed; the world has heard no cancellation. Source: the model: the world is told of a cancellation 2 hours before the time of the flight, and the plan holds it before that.</title>
+<line x1="292.4" y1="70" x2="292.4" y2="53" class="lg"/>
+<path d="M292.4 48 l-2.6 6 h5.2z" class="dg"/>
+<circle cx="292.4" cy="70" r="2" class="dg"/>
+<text x="298.4" y="63"><tspan class="ti tg">be cancelled in the plan</tspan></text>
 </g>
 <g>
-<title>Cancel, from scheduled to cancelled. It needs nothing. Source: the carrier&#x27;s own rule: not read. The model has the lever of a seat (cancel). Cancel, from uncovered to cancelled. It needs nothing. Source: the carrier&#x27;s own rule: not read. The model has the lever of a seat (cancel), and the desk 2 hours before the time of the flight.</title>
-<line x1="445.8" y1="70" x2="445.8" y2="31" class="l"/>
-<path d="M445.8 26 l-2.6 6 h5.2z" class="d"/>
-<circle cx="445.8" cy="70" r="2" class="d"/>
-<circle cx="445.8" cy="48" r="2" class="d"/>
-<text x="451.8" y="63"><tspan class="ti">cancel</tspan></text>
+<title>Be covered, from uncovered to scheduled. A party asks it with the command swap, ferry, position, reserves, retime, reinstate. It needs: the world has heard no cancellation; an aircraft is at the airport, fit to fly and turned (the aircraft&#x27;s machine); each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member&#x27;s machine); the time is after the present (L6). Source: the model: a swap, a ferry, a reserve or a positioned crew.</title>
+<line x1="430.4" y1="48" x2="430.4" y2="65" class="l"/>
+<path d="M430.4 70 l-2.6 -6 h5.2z" class="d"/>
+<circle cx="430.4" cy="48" r="2" class="d"/>
+<text x="436.4" y="63"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">swap, ferry +4</tspan> <tspan class="ti">be covered</tspan></text>
 </g>
 <g>
-<title>Reinstate, from cancelled to scheduled. It needs: the time is the notice or more after the present; the time is not before the time of the schedule (L7); an aircraft is at the airport, fit to fly and turned (the aircraft&#x27;s machine); each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member&#x27;s machine); the time is not before the slot, when a programme has the flight (the slot&#x27;s machine). Source: the carrier&#x27;s own rule: not read. The model has the lever of a seat (reinstate).</title>
-<line x1="499.5" y1="26" x2="499.5" y2="65" class="l"/>
-<path d="M499.5 70 l-2.6 -6 h5.2z" class="d"/>
-<circle cx="499.5" cy="26" r="2" class="d"/>
-<text x="505.5" y="41"><tspan class="ti">reinstate</tspan></text>
+<title>Cancel, from scheduled to cancelled. A party asks it with the command cancel. It needs nothing. Source: the carrier&#x27;s own rule: not read. The model has the lever of a seat (cancel). Cancel, from uncovered to cancelled. A party asks it with the command cancel. It needs nothing. Source: the carrier&#x27;s own rule: not read. The model has the lever of a seat (cancel), and the desk 2 hours before the time of the flight.</title>
+<line x1="600.2" y1="70" x2="600.2" y2="31" class="l"/>
+<path d="M600.2 26 l-2.6 6 h5.2z" class="d"/>
+<circle cx="600.2" cy="70" r="2" class="d"/>
+<circle cx="600.2" cy="48" r="2" class="d"/>
+<text x="606.2" y="63"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">cancel</tspan></text>
 </g>
 <g>
-<title>Leave the gate, from scheduled to out. It needs: the time is after the present (L6); the time is not before the time of the schedule (L7); an aircraft is at the airport, fit to fly and turned (the aircraft&#x27;s machine); each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member&#x27;s machine); the time is not before the slot, when a programme has the flight (the slot&#x27;s machine). Source: the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA&#x27;s Airport Handling Manual 780: not read.</title>
-<text x="521.5" y="85"><tspan class="ti">leave the gate</tspan></text>
+<title>Reinstate, from cancelled to scheduled. A party asks it with the command reinstate. It needs: the time is the notice or more after the present; the time is not before the time of the schedule (L7); an aircraft is at the airport, fit to fly and turned (the aircraft&#x27;s machine); each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member&#x27;s machine); the time is not before the slot, when a programme has the flight (the slot&#x27;s machine). Source: the carrier&#x27;s own rule: not read. The model has the lever of a seat (reinstate).</title>
+<line x1="660.6" y1="26" x2="660.6" y2="65" class="l"/>
+<path d="M660.6 70 l-2.6 -6 h5.2z" class="d"/>
+<circle cx="660.6" cy="26" r="2" class="d"/>
+<text x="666.6" y="41"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">reinstate</tspan></text>
 </g>
 <g>
-<title>Return to the gate, from out to scheduled. It needs nothing. Source: the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA&#x27;s Airport Handling Manual 780: not read. The model does not make this move.</title>
-<line x1="605.7" y1="138" x2="605.7" y2="75" class="l"/>
-<path d="M605.7 70 l-2.6 6 h5.2z" class="d"/>
-<circle cx="605.7" cy="138" r="2" class="d"/>
-<text x="611.7" y="85"><tspan class="ti">return to the gate</tspan></text>
+<title>Leave the gate, from scheduled to out. The world makes this move. It needs: the time is after the present (L6); the time is not before the time of the schedule (L7); an aircraft is at the airport, fit to fly and turned (the aircraft&#x27;s machine); each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member&#x27;s machine); the time is not before the slot, when a programme has the flight (the slot&#x27;s machine). Source: the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA&#x27;s Airport Handling Manual 780: not read.</title>
+<text x="682.6" y="85"><tspan class="ti tg">leave the gate</tspan></text>
 </g>
 <g>
-<title>Take off, from out to off. It needs nothing. Source: the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA&#x27;s Airport Handling Manual 780: not read.</title>
-<text x="627.7" y="153"><tspan class="ti">take off</tspan></text>
+<title>Return to the gate, from out to scheduled. The world makes this move. It needs nothing. Source: the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA&#x27;s Airport Handling Manual 780: not read. The model does not make this move.</title>
+<line x1="766.8" y1="138" x2="766.8" y2="75" class="lg"/>
+<path d="M766.8 70 l-2.6 6 h5.2z" class="dg"/>
+<circle cx="766.8" cy="138" r="2" class="dg"/>
+<text x="772.8" y="85"><tspan class="ti tg">return to the gate</tspan></text>
 </g>
 <g>
-<title>Land at another airport, from off to diverted. It needs: the destination takes no landing, or a night rule closes it. Source: the model: a diversion ends the leg, and an air return is a diversion to the origin.</title>
-<line x1="637.7" y1="160" x2="637.7" y2="221" class="l"/>
-<path d="M637.7 226 l-2.6 -6 h5.2z" class="d"/>
-<circle cx="637.7" cy="160" r="2" class="d"/>
-<text x="643.7" y="219"><tspan class="ti">land at another airport</tspan></text>
+<title>Take off, from out to off. The world makes this move. It needs nothing. Source: the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA&#x27;s Airport Handling Manual 780: not read.</title>
+<text x="788.8" y="153"><tspan class="ti tg">take off</tspan></text>
 </g>
 <g>
-<title>Land, from off to on. It needs: the leg is no shorter than its distance at the speed of its type (L3). Source: the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA&#x27;s Airport Handling Manual 780: not read.</title>
-<text x="659.7" y="175"><tspan class="ti">land</tspan></text>
+<title>Land at another airport, from off to diverted. The world makes this move. It needs: the destination takes no landing, or a night rule closes it. Source: the model: a diversion ends the leg, and an air return is a diversion to the origin.</title>
+<line x1="798.8" y1="160" x2="798.8" y2="221" class="lg"/>
+<path d="M798.8 226 l-2.6 -6 h5.2z" class="dg"/>
+<circle cx="798.8" cy="160" r="2" class="dg"/>
+<text x="804.8" y="219"><tspan class="ti tg">land at another airport</tspan></text>
 </g>
 <g>
-<title>Arrive at the gate, from on to in. It needs nothing. Source: the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA&#x27;s Airport Handling Manual 780: not read.</title>
-<text x="675.7" y="197"><tspan class="ti">arrive at the gate</tspan></text>
+<title>Land, from off to on. The world makes this move. It needs: the leg is no shorter than its distance at the speed of its type (L3). Source: the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA&#x27;s Airport Handling Manual 780: not read.</title>
+<text x="820.8" y="175"><tspan class="ti tg">land</tspan></text>
+</g>
+<g>
+<title>Arrive at the gate, from on to in. The world makes this move. It needs nothing. Source: the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA&#x27;s Airport Handling Manual 780: not read.</title>
+<text x="836.8" y="197"><tspan class="ti tg">arrive at the gate</tspan></text>
 </g>
 </svg>

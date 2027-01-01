@@ -41,15 +41,18 @@ const (
 	FlightSubstitute Event = "substitute"
 	FlightWait       Event = "wait for connections"
 	FlightUncover    Event = "lose its aircraft or its crew"
-	FlightCover      Event = "get an aircraft and a crew"
-	FlightCancel     Event = "cancel"
-	FlightReinstate  Event = "reinstate"
-	FlightLeave      Event = "leave the gate"
-	FlightReturn     Event = "return to the gate"
-	FlightTakeOff    Event = "take off"
-	FlightLand       Event = "land"
-	FlightDivert     Event = "land at another airport"
-	FlightArrive     Event = "arrive at the gate"
+	// FlightHeldBack: the plan holds the flight cancelled, and the world
+	// has not heard. The flight has its aircraft and its crew.
+	FlightHeldBack  Event = "be cancelled in the plan"
+	FlightCover     Event = "be covered"
+	FlightCancel    Event = "cancel"
+	FlightReinstate Event = "reinstate"
+	FlightLeave     Event = "leave the gate"
+	FlightReturn    Event = "return to the gate"
+	FlightTakeOff   Event = "take off"
+	FlightLand      Event = "land"
+	FlightDivert    Event = "land at another airport"
+	FlightArrive    Event = "arrive at the gate"
 )
 
 // The needs of the moves, in the words of the table.
@@ -70,52 +73,31 @@ const (
 
 // FlightDay is the machine of the day of a flight.
 var FlightDay = Register(&Machine{Class: ClassFlight, Name: "the day of a flight", Start: FlightScheduled, Moves: []Move{
-	{FlightScheduled, FlightRetime, FlightScheduled, []string{needNotPast, needSchedule, needAircraft, needCrew, needSlot}, sourceModel + ": the estimate of a flight is data of the state scheduled"},
-	{FlightScheduled, FlightReassign, FlightScheduled, []string{needSameType, needAircraft}, sourceCarrier + " (swap)"},
-	{FlightScheduled, FlightSubstitute, FlightScheduled, []string{"the other aircraft is at the airport, fit to fly and turned", "the crew can fly the other type: the model's crews are qualified for 1 of 3 fleets (regional, narrow-body, wide-body)", "the cabin crew is enough for the seats of the other type (14 CFR 121.391(a))", "the other type can fly the distance of the leg", "each passenger has a seat, or is moved or denied by the rules (the cabin's machine and the coupon's)", "departure control has the flight open (stream irops)"},
+	{FlightScheduled, FlightRetime, FlightScheduled, "retime", []string{needNotPast, needSchedule, needAircraft, needCrew, needSlot}, sourceModel + ": the estimate of a flight is data of the state scheduled"},
+	{FlightScheduled, FlightReassign, FlightScheduled, "swap", []string{needSameType, needAircraft}, sourceCarrier + " (swap)"},
+	{FlightScheduled, FlightSubstitute, FlightScheduled, "substitute", []string{"the other aircraft is at the airport, fit to fly and turned", "the crew can fly the other type: the model's crews are qualified for 1 of 3 fleets (regional, narrow-body, wide-body)", "the cabin crew is enough for the seats of the other type (14 CFR 121.391(a))", "the other type can fly the distance of the leg", "each passenger has a seat, or is moved or denied by the rules (the cabin's machine and the coupon's)", "departure control has the flight open (stream irops)"},
 		sourceCarrier + " (substitute). A pilot flies the types of the pilot's rating (14 CFR 61.31(a), not read)"},
-	{FlightScheduled, FlightWait, FlightScheduled, []string{"the wait is 20 minutes at the most", "the counter's last wave has not passed", "the flight holds no slot", needCrew, "each leg after it leaves no later than those minutes less its buffers (L7)"}, sourceModel + ": the desk of the connections (stream irops)"},
-	{FlightScheduled, FlightUncover, FlightUncovered, []string{needNoCover}, sourceModel + ": the plan finds that the aircraft or the crew cannot be there"},
-	{FlightUncovered, FlightCover, FlightScheduled, []string{needNotHeard, needAircraft, needCrew, needNotPast}, sourceModel + ": a swap, a ferry, a reserve or a positioned crew"},
-	{FlightScheduled, FlightCancel, FlightCancelled, nil, sourceCarrier + " (cancel)"},
-	{FlightUncovered, FlightCancel, FlightCancelled, nil, sourceCarrier + " (cancel), and the desk 2 hours before the time of the flight"},
-	{FlightCancelled, FlightReinstate, FlightScheduled, []string{needNotice, needSchedule, needAircraft, needCrew, needSlot}, sourceCarrier + " (reinstate)"},
-	{FlightScheduled, FlightLeave, FlightOut, []string{needNotPast, needSchedule, needAircraft, needCrew, needSlot}, sourceOOOI},
-	{FlightOut, FlightReturn, FlightScheduled, nil, sourceOOOI + ". The model does not make this move"},
-	{FlightOut, FlightTakeOff, FlightOff, nil, sourceOOOI},
-	{FlightOff, FlightLand, FlightOn, []string{"the leg is no shorter than its distance at the speed of its type (L3)"}, sourceOOOI},
-	{FlightOff, FlightDivert, FlightDiverted, []string{"the destination takes no landing, or a night rule closes it"}, sourceModel + ": a diversion ends the leg, and an air return is a diversion to the origin"},
-	{FlightOn, FlightArrive, FlightIn, nil, sourceOOOI},
+	{FlightScheduled, FlightWait, FlightScheduled, "wait N", []string{"the wait is 20 minutes at the most", "the counter's last wave has not passed", "the flight holds no slot", needCrew, "each leg after it leaves no later than those minutes less its buffers (L7)"}, sourceModel + ": the desk of the connections (stream irops)"},
+	{FlightScheduled, FlightUncover, FlightUncovered, "", []string{needNoCover}, sourceModel + ": the plan finds that the aircraft or the crew cannot be there"},
+	{FlightScheduled, FlightHeldBack, FlightUncovered, "", []string{"the plan holds the flight cancelled for another cause than its aircraft or its crew: the record of a recorded day, a desk, an airport that closed", needNotHeard}, sourceModel + ": the world is told of a cancellation 2 hours before the time of the flight, and the plan holds it before that"},
+	{FlightUncovered, FlightCover, FlightScheduled, "swap, ferry, position, reserves, retime, reinstate", []string{needNotHeard, needAircraft, needCrew, needNotPast}, sourceModel + ": a swap, a ferry, a reserve or a positioned crew"},
+	{FlightScheduled, FlightCancel, FlightCancelled, "cancel", nil, sourceCarrier + " (cancel)"},
+	{FlightUncovered, FlightCancel, FlightCancelled, "cancel", nil, sourceCarrier + " (cancel), and the desk 2 hours before the time of the flight"},
+	{FlightCancelled, FlightReinstate, FlightScheduled, "reinstate", []string{needNotice, needSchedule, needAircraft, needCrew, needSlot}, sourceCarrier + " (reinstate)"},
+	{FlightScheduled, FlightLeave, FlightOut, "", []string{needNotPast, needSchedule, needAircraft, needCrew, needSlot}, sourceOOOI},
+	{FlightOut, FlightReturn, FlightScheduled, "", nil, sourceOOOI + ". The model does not make this move"},
+	{FlightOut, FlightTakeOff, FlightOff, "", nil, sourceOOOI},
+	{FlightOff, FlightLand, FlightOn, "", []string{"the leg is no shorter than its distance at the speed of its type (L3)"}, sourceOOOI},
+	{FlightOff, FlightDivert, FlightDiverted, "", []string{"the destination takes no landing, or a night rule closes it"}, sourceModel + ": a diversion ends the leg, and an air return is a diversion to the origin"},
+	{FlightOn, FlightArrive, FlightIn, "", nil, sourceOOOI},
 }})
 
-// FlightAsked is the events of the day of a flight that a carrier asks
-// with a command. The other events of the table are the world's: nobody
-// asks a flight to take off, to land or to lose its crew.
-var FlightAsked = []Event{FlightCancel, FlightCover, FlightReassign, FlightReinstate, FlightRetime, FlightSubstitute, FlightWait}
-
-// RefuseFlight is the refusal of a command for a flight in a state. It is
-// the refusal of the machine, and its list of what the flight can do has
-// only the events that a command asks (FlightAsked): the answer of a
-// command says what the carrier can ask next. A flight that has left has
-// an empty list.
-func RefuseFlight(subject string, is State, asked Event, why string) *Refusal {
-	r := FlightDay.Refuse(subject, is, asked, why)
-	var can []Event
-	for _, e := range r.Can {
-		for _, a := range FlightAsked {
-			if e == a {
-				can = append(can, e)
-			}
-		}
-	}
-	r.Can = can
-	return r
-}
-
 // FlightStateOf is the state of a leg of a picture at the minute of the
-// picture. The model has 1 time for out and off and 1 for on and in: a leg
-// that has left and has not arrived is out, and a leg that has arrived is
-// in.
+// picture. The model has 1 time for out and off and 1 for on and in. A leg
+// that has left and has not arrived is in the air for most of that time,
+// and its state is off: that is what a person says of it. A leg that has
+// arrived is in. The states out and on are in the table, and a leg of the
+// model is in them for no minute.
 func FlightStateOf(l Leg, now int) State {
 	switch {
 	case l.Cancelled && l.Final:
@@ -125,7 +107,7 @@ func FlightStateOf(l Leg, now int) State {
 	case !l.Left:
 		return FlightScheduled
 	case now < l.Arr:
-		return FlightOut
+		return FlightOff
 	case l.Diverted:
 		return FlightDiverted
 	}

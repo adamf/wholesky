@@ -21,8 +21,8 @@ import (
 // gate is a machine of these tests: a flight that is scheduled is
 // cancelled, and a cancelled flight is put back.
 var gate = &laws.Machine{Class: laws.ClassFlight, Name: "the gate of the refusal tests", Start: "scheduled", Moves: []laws.Move{
-	{From: "scheduled", On: "cancel", To: "cancelled", Source: "the model"},
-	{From: "cancelled", On: "reinstate", To: "scheduled", Needs: []string{"45 minutes before the flight leaves"}, Source: "the model"},
+	{From: "scheduled", On: "cancel", To: "cancelled", By: "cancel", Source: "the model"},
+	{From: "cancelled", On: "reinstate", To: "scheduled", By: "reinstate", Needs: []string{"45 minutes before the flight leaves"}, Source: "the model"},
 }}
 
 // gateWorld is a world of 1 flight, UA0117 from ORD, that changes only by

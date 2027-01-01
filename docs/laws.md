@@ -48,13 +48,21 @@ refusal (`laws.Refusal`). A refusal says what the thing is, what was
 asked, the need that did not hold with its figures, and what can be
 asked. The refusal is the answer of the command.
 
+Each table has the column "By the command": the command by which a party
+asks the move (`Move.By`), such as the kind of a lever or the name of a
+decision. "None" is a move that no party asks. What a refusal says can
+be asked is the commands of the moves from the state, in the order of
+the table, each 1 time. It is not the events: a reader takes each word
+after "It can" for the name of a command.
+
 | Class | File | Stream | Part of this page |
 | --- | --- | --- | --- |
 | flight | `flight.go` | laws | [The flight](#the-flight) |
 | aircraft | `aircraft.go` | laws | [The aircraft](#the-aircraft) |
 | crew member | `crew.go` | laws | [The crew member](#the-crew-member) |
 | slot | `slot.go` | laws | [The slot](#the-slot) |
-| coupon | `coupon.go`, `notice.go` | irops | [The coupon](#the-coupon) |
+| coupon | `coupon.go` | irops | [The coupon](#the-coupon) |
+| notice | `notice.go` | irops | [The coupon](#the-coupon) |
 | cabin | `cabin.go` | day | [The cabin](#the-cabin) |
 | share | `share.go`, `fare.go` | money | [The share](#the-share) |
 
@@ -100,25 +108,26 @@ and the 3 ways in which a leg does not end at its gate.
 
 Class: flight. Machine: the day of a flight. A new thing is scheduled.
 
-![The state machine of the day of a flight, as a diagram. Each of its 8 states is a row: scheduled; uncovered; cancelled; out; off; on; diverted; in. Each of its 15 moves is a mark from the row of the state before to the row of the state after. A new thing is scheduled. No move leaves: diverted; in.](laws/the-day-of-a-flight.svg)
+![The state machine of the day of a flight, as a diagram. Each of its 8 states is a row: scheduled; uncovered; cancelled; out; off; on; diverted; in. Each of its 16 moves is a mark from the row of the state before to the row of the state after. A new thing is scheduled. No move leaves: diverted; in.](laws/the-day-of-a-flight.svg)
 
-| From | Event | To | Needs | Source |
-| --- | --- | --- | --- | --- |
-| scheduled | retime | scheduled | the time is after the present (L6). the time is not before the time of the schedule (L7). an aircraft is at the airport, fit to fly and turned (the aircraft's machine). each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine). the time is not before the slot, when a programme has the flight (the slot's machine) | the model: the estimate of a flight is data of the state scheduled |
-| scheduled | take another aircraft | scheduled | the other aircraft is of the type of the flight. an aircraft is at the airport, fit to fly and turned (the aircraft's machine) | the carrier's own rule: not read. The model has the lever of a seat (swap) |
-| scheduled | substitute | scheduled | the other aircraft is at the airport, fit to fly and turned. the crew can fly the other type: the model's crews are qualified for 1 of 3 fleets (regional, narrow-body, wide-body). the cabin crew is enough for the seats of the other type (14 CFR 121.391(a)). the other type can fly the distance of the leg. each passenger has a seat, or is moved or denied by the rules (the cabin's machine and the coupon's). departure control has the flight open (stream irops) | the carrier's own rule: not read. The model has the lever of a seat (substitute). A pilot flies the types of the pilot's rating (14 CFR 61.31(a), not read) |
-| scheduled | wait for connections | scheduled | the wait is 20 minutes at the most. the counter's last wave has not passed. the flight holds no slot. each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine). each leg after it leaves no later than those minutes less its buffers (L7) | the model: the desk of the connections (stream irops) |
-| scheduled | lose its aircraft or its crew | uncovered | no aircraft or no crew can be there | the model: the plan finds that the aircraft or the crew cannot be there |
-| uncovered | get an aircraft and a crew | scheduled | the world has heard no cancellation. an aircraft is at the airport, fit to fly and turned (the aircraft's machine). each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine). the time is after the present (L6) | the model: a swap, a ferry, a reserve or a positioned crew |
-| scheduled | cancel | cancelled | None | the carrier's own rule: not read. The model has the lever of a seat (cancel) |
-| uncovered | cancel | cancelled | None | the carrier's own rule: not read. The model has the lever of a seat (cancel), and the desk 2 hours before the time of the flight |
-| cancelled | reinstate | scheduled | the time is the notice or more after the present. the time is not before the time of the schedule (L7). an aircraft is at the airport, fit to fly and turned (the aircraft's machine). each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine). the time is not before the slot, when a programme has the flight (the slot's machine) | the carrier's own rule: not read. The model has the lever of a seat (reinstate) |
-| scheduled | leave the gate | out | the time is after the present (L6). the time is not before the time of the schedule (L7). an aircraft is at the airport, fit to fly and turned (the aircraft's machine). each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine). the time is not before the slot, when a programme has the flight (the slot's machine) | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read |
-| out | return to the gate | scheduled | None | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read. The model does not make this move |
-| out | take off | off | None | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read |
-| off | land | on | the leg is no shorter than its distance at the speed of its type (L3) | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read |
-| off | land at another airport | diverted | the destination takes no landing, or a night rule closes it | the model: a diversion ends the leg, and an air return is a diversion to the origin |
-| on | arrive at the gate | in | None | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read |
+| From | Event | To | By the command | Needs | Source |
+| --- | --- | --- | --- | --- | --- |
+| scheduled | retime | scheduled | retime | the time is after the present (L6). the time is not before the time of the schedule (L7). an aircraft is at the airport, fit to fly and turned (the aircraft's machine). each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine). the time is not before the slot, when a programme has the flight (the slot's machine) | the model: the estimate of a flight is data of the state scheduled |
+| scheduled | take another aircraft | scheduled | swap | the other aircraft is of the type of the flight. an aircraft is at the airport, fit to fly and turned (the aircraft's machine) | the carrier's own rule: not read. The model has the lever of a seat (swap) |
+| scheduled | substitute | scheduled | substitute | the other aircraft is at the airport, fit to fly and turned. the crew can fly the other type: the model's crews are qualified for 1 of 3 fleets (regional, narrow-body, wide-body). the cabin crew is enough for the seats of the other type (14 CFR 121.391(a)). the other type can fly the distance of the leg. each passenger has a seat, or is moved or denied by the rules (the cabin's machine and the coupon's). departure control has the flight open (stream irops) | the carrier's own rule: not read. The model has the lever of a seat (substitute). A pilot flies the types of the pilot's rating (14 CFR 61.31(a), not read) |
+| scheduled | wait for connections | scheduled | wait N | the wait is 20 minutes at the most. the counter's last wave has not passed. the flight holds no slot. each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine). each leg after it leaves no later than those minutes less its buffers (L7) | the model: the desk of the connections (stream irops) |
+| scheduled | lose its aircraft or its crew | uncovered | None | no aircraft or no crew can be there | the model: the plan finds that the aircraft or the crew cannot be there |
+| scheduled | be cancelled in the plan | uncovered | None | the plan holds the flight cancelled for another cause than its aircraft or its crew: the record of a recorded day, a desk, an airport that closed. the world has heard no cancellation | the model: the world is told of a cancellation 2 hours before the time of the flight, and the plan holds it before that |
+| uncovered | be covered | scheduled | swap, ferry, position, reserves, retime, reinstate | the world has heard no cancellation. an aircraft is at the airport, fit to fly and turned (the aircraft's machine). each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine). the time is after the present (L6) | the model: a swap, a ferry, a reserve or a positioned crew |
+| scheduled | cancel | cancelled | cancel | None | the carrier's own rule: not read. The model has the lever of a seat (cancel) |
+| uncovered | cancel | cancelled | cancel | None | the carrier's own rule: not read. The model has the lever of a seat (cancel), and the desk 2 hours before the time of the flight |
+| cancelled | reinstate | scheduled | reinstate | the time is the notice or more after the present. the time is not before the time of the schedule (L7). an aircraft is at the airport, fit to fly and turned (the aircraft's machine). each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine). the time is not before the slot, when a programme has the flight (the slot's machine) | the carrier's own rule: not read. The model has the lever of a seat (reinstate) |
+| scheduled | leave the gate | out | None | the time is after the present (L6). the time is not before the time of the schedule (L7). an aircraft is at the airport, fit to fly and turned (the aircraft's machine). each crew member that the type needs is at the aircraft, not sick and inside the limits (the crew member's machine). the time is not before the slot, when a programme has the flight (the slot's machine) | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read |
+| out | return to the gate | scheduled | None | None | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read. The model does not make this move |
+| out | take off | off | None | None | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read |
+| off | land | on | None | the leg is no shorter than its distance at the speed of its type (L3) | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read |
+| off | land at another airport | diverted | None | the destination takes no landing, or a night rule closes it | the model: a diversion ends the leg, and an air return is a diversion to the origin |
+| on | arrive at the gate | in | None | None | the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read |
 
 <!-- end of the machine -->
 
@@ -126,23 +135,48 @@ The state of a flight has 1 reader, `Sim.flightState` in
 `internal/sim/laws.go`. A flight is cancelled when the world has heard
 its cancellation: the simulator announced it, the plan holds it as heard,
 or the carrier's departure control has the flight cancelled. It is
-uncovered when only the plan holds it cancelled. It is out from its time
-of departure and in from its time of arrival, as the plan has them.
+uncovered when only the plan holds it cancelled. It is off from its time
+of departure and in from its time of arrival, as the plan has them. The
+model has 1 time for out and off, and 1 for on and in. A flight between
+the 2 times is in the air for most of them, and a person says that it is
+off: the reader says off. The states out and on are in the table, as the
+4 times of a real flight are, and a flight of the model is in them for no
+minute.
 
 The present minute is not the past. A leg that has not left does not
 leave before the minute of the decision, and can leave in it. The plan,
 the retime of a seat and the checker have that 1 rule (L6).
 
-The refusal of a command lists the events that a command can ask of the
-flight in its state (`laws.RefuseFlight`): cancel, retime, substitute,
-take another aircraft, wait for connections, reinstate, and get an
-aircraft and a crew. The other events of the table are the world's. A
-flight that has left has an empty list: nothing more can be asked of it.
+A refusal lists the commands that a party can give for the flight in its
+state: the column "By the command" of the table. A command is not an
+event. The event "take another aircraft" has the command `swap`, and the
+event "wait for connections" has `wait N`, the answer that a seat sends
+to the decision of a wait, with its minutes. The refund of a coupon has
+no command: the passenger asks it in the answer of a notice, or the desk
+gives it under the carrier's policy, and a seat has no lever for it. A flight that
+is uncovered gets an aircraft and a crew by 1 of 6 commands. A move with
+no command is one that no party asks: a flight leaves the gate, takes
+off and lands by itself. A flight that has left has an empty list:
+nothing can be asked of it.
 
-The state uncovered is the model's. The plan has found that the aircraft
-or the crew of the flight cannot be there, and the world has not heard a
-cancellation. A flight in that state can be saved or cancelled: "already
+The state uncovered is the model's: the plan holds the flight cancelled,
+and the world has not heard a cancellation. 2 moves go into it. The plan
+has found that the aircraft or the crew of the flight cannot be there
+("lose its aircraft or its crew"). Or the plan holds the flight
+cancelled for another cause, and the flight has its aircraft and its
+crew ("be cancelled in the plan"): the record of a recorded day, a desk,
+or an airport that closed. The world is told 2 hours before the time of
+the flight. A flight in that state can be saved or cancelled: "already
 cancelled" is true only of a flight in the state cancelled.
+
+1 command has 1 name for its move. A retime or a reinstatement of a
+flight that is uncovered asks the move "be covered": the
+refusal names that event, and the answer of a command that was done has
+it too. The command is in the column "By the command".
+
+A time in a refusal, and in the sentence of a broken invariant, is 4
+digits of the carrier's clock, as `laws.Clock` writes it: 1515. That is a
+rule of this frame for each class.
 
 What each move of a flight does to things of other classes. A move of
 a flight is not made until each of these is made. The faults of the
@@ -157,7 +191,7 @@ slot that made time, a leg that left with an aircraft that had gone.
 | cancel | It takes no leg and stays where it is. Each later leg that it cannot reach loses its aircraft | Each member stays where the member is, and is free for a later leg of the duty that leaves from there | The slot is given back, and the flights behind it can move up | Stream irops: each coupon is moved, left or refunded. Stream day: the cabin is no longer for sale |
 | reinstate | It takes the leg again, when it is at the origin and has not gone on with a later leg | The crew flies the leg again, when it is at the origin and has not gone on | The flight is assigned the first slot that is free at or after its time | Stream irops: the coupons that were not moved are open again. Stream day: the cabin is for sale again |
 | lose its aircraft or its crew | None: it is where it is | None: each member is where the member is | None: the flight keeps its slot until the world hears a cancellation | None: the world has heard nothing |
-| get an aircraft and a crew | An aircraft takes the leg: by a swap, or after a ferry that is a leg of its own | A reserve is called out, or rides a leg to the station | None | None |
+| be covered | An aircraft takes the leg: by a swap, or after a ferry that is a leg of its own | A reserve is called out, or rides a leg to the station | None | None |
 | take another aircraft | The 2 aircraft exchange their legs that are still to come. The lever of a seat makes no swap that leaves a leg with no aircraft that had one | The crews stay with their legs. A member whose next leg is on the other aircraft needs the connection (L4) | None | None: the type is the same, and the cabin is the cabin that was sold |
 | substitute | An aircraft of another type takes the leg | The crew must be qualified for the fleet of the other type | None | Stream irops and stream day: the seats of the cabin change, and a passenger with no seat is moved or denied |
 | retime, wait for connections | Each later leg of the aircraft leaves a turn or more after the new arrival (L2) | Each later leg of the crew leaves after the new arrival, and the duty is held against its limits (L4, L5) | A flight that cannot use its slot gives it back | Stream irops: each party that was told a time is told the new time |
@@ -208,13 +242,13 @@ Class: aircraft. Machine: an aircraft. A new thing is on the ground, fit.
 
 ![The state machine of an aircraft, as a diagram. Each of its 3 states is a row: on the ground, fit; on a leg; on the ground, not fit. Each of its 5 moves is a mark from the row of the state before to the row of the state after. A new thing is on the ground, fit.](laws/an-aircraft.svg)
 
-| From | Event | To | Needs | Source |
-| --- | --- | --- | --- | --- |
-| on the ground, fit | take a leg | on a leg | the aircraft is at the origin of the leg (L1). it is on no other leg (L2). it has been on the ground for the turn of the leg (L2). the leg has a flight crew (L5) | nothing moves an aircraft but a leg: the owner's rule of 31 December 2026. The turn is the model's: the minimum of the type, and no more than the schedule gives |
-| on a leg | end the leg | on the ground, fit | the leg is no shorter than its distance at the speed of its type (L3) | the OOOI time in (en.wikipedia.org/wiki/OOOI) |
-| on the ground, fit | become unfit | on the ground, not fit | None | the model: a check that is due, or a defect that the minimum equipment list does not let fly. The list of a type: not read |
-| on the ground, not fit | become fit | on the ground, fit | the check or the work is done | the model: the hours of a check and of the work on a defect are the world's |
-| on the ground, not fit | fly to a place of repair | on a leg | the leg is a ferry with no passengers. the ferry lands at a station where the work can be done. the aircraft is at the origin of the ferry (L1). the ferry has a flight crew (L5) | 14 CFR 21.197(a)(1): a special flight permit for a flight to a base where repairs, alterations or maintenance are to be performed (law.cornell.edu/cfr/text/14/21.197) |
+| From | Event | To | By the command | Needs | Source |
+| --- | --- | --- | --- | --- | --- |
+| on the ground, fit | take a leg | on a leg | swap, ferry | the aircraft is at the origin of the leg (L1). it is on no other leg (L2). it has been on the ground for the turn of the leg (L2). the leg has a flight crew (L5) | nothing moves an aircraft but a leg: the owner's rule of 31 December 2026. The turn is the model's: the minimum of the type, and no more than the schedule gives |
+| on a leg | end the leg | on the ground, fit | None | the leg is no shorter than its distance at the speed of its type (L3) | the OOOI time in (en.wikipedia.org/wiki/OOOI) |
+| on the ground, fit | become unfit | on the ground, not fit | None | None | the model: a check that is due, or a defect that the minimum equipment list does not let fly. The list of a type: not read |
+| on the ground, not fit | become fit | on the ground, fit | None | the check or the work is done | the model: the hours of a check and of the work on a defect are the world's |
+| on the ground, not fit | fly to a place of repair | on a leg | ferry | the leg is a ferry with no passengers. the ferry lands at a station where the work can be done. the aircraft is at the origin of the ferry (L1). the ferry has a flight crew (L5) | 14 CFR 21.197(a)(1): a special flight permit for a flight to a base where repairs, alterations or maintenance are to be performed (law.cornell.edu/cfr/text/14/21.197) |
 
 <!-- end of the machine -->
 
@@ -274,21 +308,21 @@ Class: crew member. Machine: a crew member. A new thing is at rest.
 
 ![The state machine of a crew member, as a diagram. Each of its 6 states is a row: at rest; on duty; on reserve; on a leg as crew; on a leg as a passenger; sick. Each of its 13 moves is a mark from the row of the state before to the row of the state after. A new thing is at rest.](laws/a-crew-member.svg)
 
-| From | Event | To | Needs | Source |
-| --- | --- | --- | --- | --- |
-| at rest | report | on duty | 10 hours of rest before the duty, and 30 hours free in the 168 before. the member has a duty of the day | 14 CFR 117.25(b) and (e) (law.cornell.edu/cfr/text/14/117.25). The report is 1 hour before the first leg: the model |
-| at rest | go on call | on reserve | 10 hours of rest before the duty, and 30 hours free in the 168 before. the member holds a reserve line, or is brought in for the day | 14 CFR 117.21 (law.cornell.edu/cfr/text/14/117.21). The model has 1 kind of reserve |
-| on reserve | be called out | on duty | the member is on call at a crew base. the callout time has passed before the member is at an aircraft. the rest of the duty is inside the limits from the report of the callout | 14 CFR 117.21(c). The callout of 90 minutes is the model's: the notice of a short-call reserve is the carrier's contract, not read |
-| on duty | fly a leg | on a leg as crew | the member is at the origin of the leg, by a leg or by the start of the duty (L4). the member is off the leg before, with the connection when the aircraft is another (L4). the duty to the end of the leg is inside the flight duty period and the flight time (L5). the member is not sick | 14 CFR 117.11 and Table A, 117.13 and Table B, 117.19(a)(1) (law.cornell.edu/cfr/text/14/part-117) |
-| on duty | ride a leg | on a leg as a passenger | the member is at the origin of the leg, by a leg or by the start of the duty (L4). the leg flies. the member reports 1 hour before it | the model: a positioning is a seat on a leg that flies. Duty and not flight time (14 CFR 117.3, deadhead transportation: not read) |
-| on a leg as crew | end the leg | on duty | None | the OOOI time in (en.wikipedia.org/wiki/OOOI) |
-| on a leg as a passenger | end the leg | on duty | None | the OOOI time in (en.wikipedia.org/wiki/OOOI) |
-| on duty | be released | at rest | 15 minutes after the last arrival | the model: the release of 15 minutes is the world's |
-| on reserve | be released | at rest | None | the model: a reserve that is not called is released when the day ends |
-| at rest | call in sick | sick | None | the model: a member who has not reported can call in sick |
-| on reserve | call in sick | sick | None | the model: a reserve who calls in sick is off the list of reserves |
-| on duty | call in sick | sick | the member has flown no leg of the duty | the model: a call at the report. A member who is flying is not asked |
-| sick | be fit again | at rest | None | the model: the next day |
+| From | Event | To | By the command | Needs | Source |
+| --- | --- | --- | --- | --- | --- |
+| at rest | report | on duty | None | 10 hours of rest before the duty, and 30 hours free in the 168 before. the member has a duty of the day | 14 CFR 117.25(b) and (e) (law.cornell.edu/cfr/text/14/117.25). The report is 1 hour before the first leg: the model |
+| at rest | go on call | on reserve | standby | 10 hours of rest before the duty, and 30 hours free in the 168 before. the member holds a reserve line, or is brought in for the day | 14 CFR 117.21 (law.cornell.edu/cfr/text/14/117.21). The model has 1 kind of reserve |
+| on reserve | be called out | on duty | reserves, position | the member is on call at a crew base. the callout time has passed before the member is at an aircraft. the rest of the duty is inside the limits from the report of the callout | 14 CFR 117.21(c). The callout of 90 minutes is the model's: the notice of a short-call reserve is the carrier's contract, not read |
+| on duty | fly a leg | on a leg as crew | None | the member is at the origin of the leg, by a leg or by the start of the duty (L4). the member is off the leg before, with the connection when the aircraft is another (L4). the duty to the end of the leg is inside the flight duty period and the flight time (L5). the member is not sick | 14 CFR 117.11 and Table A, 117.13 and Table B, 117.19(a)(1) (law.cornell.edu/cfr/text/14/part-117) |
+| on duty | ride a leg | on a leg as a passenger | None | the member is at the origin of the leg, by a leg or by the start of the duty (L4). the leg flies. the member reports 1 hour before it | the model: a positioning is a seat on a leg that flies. Duty and not flight time (14 CFR 117.3, deadhead transportation: not read) |
+| on a leg as crew | end the leg | on duty | None | None | the OOOI time in (en.wikipedia.org/wiki/OOOI) |
+| on a leg as a passenger | end the leg | on duty | None | None | the OOOI time in (en.wikipedia.org/wiki/OOOI) |
+| on duty | be released | at rest | None | 15 minutes after the last arrival | the model: the release of 15 minutes is the world's |
+| on reserve | be released | at rest | None | None | the model: a reserve that is not called is released when the day ends |
+| at rest | call in sick | sick | None | None | the model: a member who has not reported can call in sick |
+| on reserve | call in sick | sick | None | None | the model: a reserve who calls in sick is off the list of reserves |
+| on duty | call in sick | sick | None | the member has flown no leg of the duty | the model: a call at the report. A member who is flying is not asked |
+| sick | be fit again | at rest | None | None | the model: the next day |
 
 <!-- end of the machine -->
 
@@ -385,16 +419,17 @@ those times.
 
 Class: slot. Machine: a slot of a programme. A new thing is open.
 
-![The state machine of a slot of a programme, as a diagram. Each of its 4 states is a row: open; held; used; ended. Each of its 6 moves is a mark from the row of the state before to the row of the state after. A new thing is open. No move leaves: used; ended.](laws/a-slot-of-a-programme.svg)
+![The state machine of a slot of a programme, as a diagram. Each of its 4 states is a row: open; held; used; ended. Each of its 7 moves is a mark from the row of the state before to the row of the state after. A new thing is open. No move leaves: used; ended.](laws/a-slot-of-a-programme.svg)
 
-| From | Event | To | Needs | Source |
-| --- | --- | --- | --- | --- |
-| open | be assigned | held | the flight can be at the airport at the time: the time is not before its time of the schedule there (L7). no other flight holds the time | a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program). Compression moves a flight up into a slot that nobody uses |
-| held | be exchanged | held | the 2 flights are of 1 carrier. each of the 2 has a slot of the programme. the flight can be at the airport at the time: the time is not before its time of the schedule there (L7). the 2 times after the exchange are the 2 times before it (L9) | the substitution of a carrier's own flights in a ground delay program: the FAA's pages were not read (faa.gov answered 403). The model: internal/dayplan, flow.go |
-| held | be given back | open | the flight is cancelled, or has a later time | a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program) |
-| held | be used | used | the flight leaves at the controlled time | a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program) |
-| open | end with the programme | ended | None | the end of a programme: not read. The model: the times end, and the rate is the airport's own |
-| held | end with the programme | ended | None | the end of a programme: not read. The model: the times end, and the rate is the airport's own |
+| From | Event | To | By the command | Needs | Source |
+| --- | --- | --- | --- | --- | --- |
+| open | be assigned | held | None | the flight can be at the airport at the time: the time is not before its time of the schedule there (L7). no other flight holds the time | a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program). Compression moves a flight up into a slot that nobody uses |
+| held | be exchanged | held | subs | the 2 flights are of 1 carrier. each of the 2 has a slot of the programme. the flight can be at the airport at the time: the time is not before its time of the schedule there (L7). the 2 times after the exchange are the 2 times before it (L9) | the substitution of a carrier's own flights in a ground delay program: the FAA's pages were not read (faa.gov answered 403). The model: internal/dayplan, flow.go |
+| held | be improved | held | ready | the slot is of a regulation that takes the message, and not of a program of the command centre of the United States. an earlier time of the regulation is free. the flight can be at the airport at the time: the time is not before its time of the schedule there (L7) | the ready message (REA) of a flight that can leave before its slot, and the slot revision that answers it: Eurocontrol's manual for the users of the flow management was not read. The model: internal/dayplan, Plan.Ready |
+| held | be given back | open | None | the flight is cancelled, or has a later time | a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program) |
+| held | be used | used | None | the flight leaves at the controlled time | a ground delay program assigns arrival slots, and each flight has an EDCT and leaves within 5 minutes of it (en.wikipedia.org/wiki/Ground_delay_program, nbaa.org on the ground delay program) |
+| open | end with the programme | ended | None | None | the end of a programme: not read. The model: the times end, and the rate is the airport's own |
+| held | end with the programme | ended | None | None | the end of a programme: not read. The model: the times end, and the rate is the airport's own |
 
 <!-- end of the machine -->
 
@@ -450,7 +485,7 @@ L8, L10, L11 and L12 are held with 2 pictures of the day.
 
 This part is of the stream "irops": the coupon of a passenger, and what
 each party knows of a flight's time, which is a machine of the class
-flight. The code is in `internal/laws/coupon.go` and
+notice. The code is in `internal/laws/coupon.go` and
 `internal/laws/notice.go`.
 
 ### The coupon of a leg
@@ -792,21 +827,21 @@ Class: coupon. Machine: the coupon of a leg. A new thing is open.
 
 ![The state machine of the coupon of a leg, as a diagram. Each of its 8 states is a row: open; airport control; checked in; lifted; flown; exchanged; refunded; suspended. Each of its 13 moves is a mark from the row of the state before to the row of the state after. A new thing is open. No move leaves: flown; exchanged; refunded; suspended.](laws/the-coupon-of-a-leg.svg)
 
-| From | Event | To | Needs | Source |
-| --- | --- | --- | --- | --- |
-| open | take control | airport control | another carrier flies the leg | Travelport, Electronic ticket, the coupon statuses: ARPT |
-| open | check in | checked in | the passenger holds the leg. the flight is not cancelled | Travelport, Electronic ticket, the coupon statuses: CKIN |
-| airport control | check in | checked in | the passenger holds the leg. the flight is not cancelled | Travelport, Electronic ticket, the coupon statuses: CKIN |
-| airport control | give back | open | the carrier that flies the leg gives the coupon back | the model |
-| checked in | board | lifted | the passenger is at the gate | Travelport, Electronic ticket, the coupon statuses: LFTD |
-| checked in | offload | open | the door is open | the model |
-| lifted | offload | open | the door is open | the model |
-| lifted | fly | flown | the flight has left | Travelport, Electronic ticket, the coupon statuses: FLWN |
-| open | exchange | exchanged | the passenger holds another leg in its place | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be exchanged |
-| airport control | exchange | exchanged | the passenger holds another leg in its place | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be exchanged |
-| open | refund | refunded | the right to the money by the last delay, or by the fare | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be refunded |
-| airport control | refund | refunded | the right to the money by the last delay, or by the fare | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be refunded |
-| open | suspend | suspended | the flight left, and the passenger did not come | Travelport, Electronic ticket, the coupon statuses: SUSP |
+| From | Event | To | By the command | Needs | Source |
+| --- | --- | --- | --- | --- | --- |
+| open | take control | airport control | None | another carrier flies the leg | Travelport, Electronic ticket, the coupon statuses: ARPT |
+| open | check in | checked in | None | the passenger holds the leg. the flight is not cancelled | Travelport, Electronic ticket, the coupon statuses: CKIN |
+| airport control | check in | checked in | None | the passenger holds the leg. the flight is not cancelled | Travelport, Electronic ticket, the coupon statuses: CKIN |
+| airport control | give back | open | None | the carrier that flies the leg gives the coupon back | the model |
+| checked in | board | lifted | None | the passenger is at the gate | Travelport, Electronic ticket, the coupon statuses: LFTD |
+| checked in | offload | open | None | the door is open | the model |
+| lifted | offload | open | None | the door is open | the model |
+| lifted | fly | flown | None | the flight has left | Travelport, Electronic ticket, the coupon statuses: FLWN |
+| open | exchange | exchanged | reaccommodate | the passenger holds another leg in its place | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be exchanged |
+| airport control | exchange | exchanged | reaccommodate | the passenger holds another leg in its place | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be exchanged |
+| open | refund | refunded | None | the right to the money by the last delay, or by the fare | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be refunded |
+| airport control | refund | refunded | None | the right to the money by the last delay, or by the fare | Travelport, Electronic ticket, the coupon statuses: an OPEN or ARPT coupon can be refunded |
+| open | suspend | suspended | None | the flight left, and the passenger did not come | Travelport, Electronic ticket, the coupon statuses: SUSP |
 
 <!-- end of the machine -->
 
@@ -816,31 +851,31 @@ Class: coupon. Machine: the passenger of a disrupted leg. A new thing is on the 
 
 ![The state machine of the passenger of a disrupted leg, as a diagram. Each of its 4 states is a row: on the flight; moved; left; refunded. Each of its 6 moves is a mark from the row of the state before to the row of the state after. A new thing is on the flight. No move leaves: refunded.](laws/the-passenger-of-a-disrupted-leg.svg)
 
-| From | Event | To | Needs | Source |
-| --- | --- | --- | --- | --- |
-| on the flight | move | moved | the flight is cancelled, or its delay gives the right. a way with room under the carrier's policy | Regulation (EC) 261/2004, Article 8(1)(b) |
-| on the flight | find no flight | left | the flight is cancelled. a pass tried each way of the policy | the model |
-| on the flight | refund | refunded | the delay as it is now gives the right to the money. the coupon is open | Regulation 261, Article 6(1)(iii); 14 CFR 260.2 |
-| left | move | moved | a later pass finds a way | Regulation 261, Article 8(1)(b) |
-| left | put back | on the flight | the flight is reinstated | the model |
-| moved | refund | refunded | the passenger declines the new flights. no coupon of them is flown or at another carrier's airport | Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund |
+| From | Event | To | By the command | Needs | Source |
+| --- | --- | --- | --- | --- | --- |
+| on the flight | move | moved | reaccommodate | the flight is cancelled, or its delay gives the right. a way with room under the carrier's policy | Regulation (EC) 261/2004, Article 8(1)(b) |
+| on the flight | find no flight | left | None | the flight is cancelled. a pass tried each way of the policy | the model |
+| on the flight | refund | refunded | None | the delay as it is now gives the right to the money. the coupon is open | Regulation 261, Article 6(1)(iii); 14 CFR 260.2 |
+| left | move | moved | reaccommodate | a later pass finds a way | Regulation 261, Article 8(1)(b) |
+| left | put back | on the flight | reinstate | the flight is reinstated | the model |
+| moved | refund | refunded | None | the passenger declines the new flights. no coupon of them is flown or at another carrier's airport | Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund |
 
 <!-- end of the machine -->
 
-<!-- machine: flight / what a party knows of a flight's time -->
+<!-- machine: notice / what a party knows of a flight's time -->
 
-Class: flight. Machine: what a party knows of a flight's time. A new thing is holds the schedule.
+Class: notice. Machine: what a party knows of a flight's time. A new thing is holds the schedule.
 
 ![The state machine of what a party knows of a flight's time, as a diagram. Each of its 3 states is a row: holds the schedule; holds a new time; knows it is cancelled. Each of its 6 moves is a mark from the row of the state before to the row of the state after. A new thing is holds the schedule.](laws/what-a-party-knows-of-a-flights-time.svg)
 
-| From | Event | To | Needs | Source |
-| --- | --- | --- | --- | --- |
-| holds the schedule | tell a time | holds a new time | the time is another one than the schedule's. the flight has not left | the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes) |
-| holds a new time | tell a time | holds a new time | the time is another one than the party holds. the flight has not left | the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes) |
-| holds the schedule | tell the cancellation | knows it is cancelled | the world has heard the cancellation | the segment status UN; Regulation (EC) 261/2004, Article 5(4) |
-| holds a new time | tell the cancellation | knows it is cancelled | the world has heard the cancellation | the segment status UN; Regulation (EC) 261/2004, Article 5(4) |
-| knows it is cancelled | tell that it flies again | holds the schedule | the flight is reinstated. the party held the schedule's time | the model |
-| knows it is cancelled | tell that it flies again at the time that it held | holds a new time | the flight is reinstated. the party held another time than the schedule's | the model |
+| From | Event | To | By the command | Needs | Source |
+| --- | --- | --- | --- | --- | --- |
+| holds the schedule | tell a time | holds a new time | retime | the time is another one than the schedule's. the flight has not left | the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes) |
+| holds a new time | tell a time | holds a new time | retime | the time is another one than the party holds. the flight has not left | the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes) |
+| holds the schedule | tell the cancellation | knows it is cancelled | cancel | the world has heard the cancellation | the segment status UN; Regulation (EC) 261/2004, Article 5(4) |
+| holds a new time | tell the cancellation | knows it is cancelled | cancel | the world has heard the cancellation | the segment status UN; Regulation (EC) 261/2004, Article 5(4) |
+| knows it is cancelled | tell that it flies again | holds the schedule | reinstate | the flight is reinstated. the party held the schedule's time | the model |
+| knows it is cancelled | tell that it flies again at the time that it held | holds a new time | reinstate | the flight is reinstated. the party held another time than the schedule's | the model |
 
 <!-- end of the machine -->
 

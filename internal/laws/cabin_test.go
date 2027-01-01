@@ -104,8 +104,13 @@ func TestACabinSellsToItsAuthorisedCapacity(t *testing.T) {
 		t.Errorf("a cabin whose capacity was put under its seats sold breaks %v; want no law: it was authorised to hold 68 when it sold", b)
 	}
 	c = CabinCount{Flight: "UA3397", Board: "LAX", Cabin: "Y", State: CabinLoading, Seats: 64, Authorized: 68, InBooks: -1}
-	if _, err := c.Sell(1); !errors.As(err, &r) || r.Is != CabinLoading || len(r.Can) != 1 || r.Can[0] != CabinOpen {
-		t.Errorf("a sale while the book is written: %v; want a refusal that says the cabin is loading and can open", err)
+	// The table has 1 move from loading: the cabin opens. No party asks
+	// that move, so the refusal lists no command.
+	if _, err := c.Sell(1); !errors.As(err, &r) || r.Is != CabinLoading || len(r.Can) != 0 {
+		t.Errorf("a sale while the book is written: %v; want a refusal that says the cabin is loading, with no command", err)
+	}
+	if events := CabinSeats.Can(CabinLoading); len(events) != 1 || events[0] != CabinOpen {
+		t.Errorf("a cabin that is loading has the events %v; want open and no other", events)
 	}
 }
 

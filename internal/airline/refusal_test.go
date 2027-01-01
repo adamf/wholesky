@@ -15,8 +15,8 @@ import (
 // lamp is a machine of these tests: a lamp that is off is lit, and a lamp
 // that is on is put out.
 var lamp = &laws.Machine{Class: laws.ClassAircraft, Name: "the lamp of the refusal tests", Start: "off", Moves: []laws.Move{
-	{From: "off", On: "light", To: "on", Source: "the model"},
-	{From: "on", On: "put out", To: "off", Source: "the model"},
+	{From: "off", On: "light", To: "on", By: "light", Source: "the model"},
+	{From: "on", On: "put out", To: "off", By: "put out", Source: "the model"},
 }}
 
 // A decision takes 1 answer. The decision d000001 has the options hold

@@ -167,7 +167,8 @@ type exampleData struct {
 // the state in which the step before left the thing. A step that the
 // example has as refused has the words of the machine's refusal: the plates
 // of the atlas quote those words, and a table that changes them fails this
-// test. A command to a flight has the refusal of a command (RefuseFlight).
+// test. A refusal lists the commands of the moves from the state
+// (Machine.Asked), for each class.
 //
 // LAWS_DOCS=write puts the words of each refusal in the file as the code
 // gives them now. It changes those words and no other byte of the file.
@@ -212,9 +213,6 @@ func TestTheDocsExamplesAreMovesOfTheMachines(t *testing.T) {
 			for i, st := range th.Steps {
 				if st.Refused {
 					r := m.Refuse(th.Subject, at, st.On, st.Why)
-					if m == FlightDay {
-						r = RefuseFlight(th.Subject, at, st.On, st.Why)
-					}
 					if _, ok := m.Move(at, st.On); ok && st.Why == "" {
 						t.Errorf("%s: step %d of %s is refused with no reason, and %s has the move %q from %q", name, i+1, th.Subject, m.Name, st.On, at)
 					}

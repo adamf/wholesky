@@ -75,13 +75,13 @@ func (s *Sim) retime(ctx context.Context, t *host.Tenant, f world.Flight, day ti
 	case errors.As(err, &not):
 		return "", nil, s.refuseFlight(f, laws.FlightRetime, fmt.Sprintf("with %d minutes of its own the plan does not fly it: %s", minutes, not.Reason))
 	case errors.Is(err, dayplan.ErrLeft):
-		return "", nil, laws.RefuseFlight(flightSubject(f), laws.FlightOut, laws.FlightRetime, "")
+		return "", nil, laws.FlightDay.Refuse(flightSubject(f), laws.FlightOff, laws.FlightRetime, "")
 	case errors.Is(err, dayplan.ErrCancelled) && was == laws.FlightUncovered:
 		// The plan holds a cancellation that it does not take back by
 		// itself: somebody made it, or the record of the day has it.
 		return "", nil, s.refuseFlight(f, laws.FlightRetime, fmt.Sprintf("the day's plan holds it cancelled (%s), and a retime does not take that back", before.Reason))
 	case errors.Is(err, dayplan.ErrCancelled):
-		return "", nil, laws.RefuseFlight(flightSubject(f), laws.FlightCancelled, laws.FlightRetime, "")
+		return "", nil, laws.FlightDay.Refuse(flightSubject(f), laws.FlightCancelled, laws.FlightRetime, "")
 	case err != nil:
 		return "", nil, err
 	}

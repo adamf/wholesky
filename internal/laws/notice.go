@@ -43,13 +43,13 @@ const (
 )
 
 // Notice is what 1 party knows of the time of 1 flight.
-var Notice = Register(&Machine{Class: ClassFlight, Name: "what a party knows of a flight's time", Start: HoldsSchedule, Moves: []Move{
-	{HoldsSchedule, TellTime, HoldsNewTime, []string{"the time is another one than the schedule's", "the flight has not left"}, "the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes)"},
-	{HoldsNewTime, TellTime, HoldsNewTime, []string{"the time is another one than the party holds", "the flight has not left"}, "the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes)"},
-	{HoldsSchedule, TellCancelled, KnowsCancelled, []string{"the world has heard the cancellation"}, "the segment status UN; Regulation (EC) 261/2004, Article 5(4)"},
-	{HoldsNewTime, TellCancelled, KnowsCancelled, []string{"the world has heard the cancellation"}, "the segment status UN; Regulation (EC) 261/2004, Article 5(4)"},
-	{KnowsCancelled, TellFliesAgain, HoldsSchedule, []string{"the flight is reinstated", "the party held the schedule's time"}, "the model"},
-	{KnowsCancelled, TellFliesAgainLate, HoldsNewTime, []string{"the flight is reinstated", "the party held another time than the schedule's"}, "the model"},
+var Notice = Register(&Machine{Class: ClassNotice, Name: "what a party knows of a flight's time", Start: HoldsSchedule, Moves: []Move{
+	{HoldsSchedule, TellTime, HoldsNewTime, "retime", []string{"the time is another one than the schedule's", "the flight has not left"}, "the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes)"},
+	{HoldsNewTime, TellTime, HoldsNewTime, "retime", []string{"the time is another one than the party holds", "the flight has not left"}, "the segment status TK, Confirmed seg - Timings Changed (Travelport, Galileo air status codes)"},
+	{HoldsSchedule, TellCancelled, KnowsCancelled, "cancel", []string{"the world has heard the cancellation"}, "the segment status UN; Regulation (EC) 261/2004, Article 5(4)"},
+	{HoldsNewTime, TellCancelled, KnowsCancelled, "cancel", []string{"the world has heard the cancellation"}, "the segment status UN; Regulation (EC) 261/2004, Article 5(4)"},
+	{KnowsCancelled, TellFliesAgain, HoldsSchedule, "reinstate", []string{"the flight is reinstated", "the party held the schedule's time"}, "the model"},
+	{KnowsCancelled, TellFliesAgainLate, HoldsNewTime, "reinstate", []string{"the flight is reinstated", "the party held another time than the schedule's"}, "the model"},
 }})
 
 // StatusChange is the minutes from which a move of a flight's time is a
@@ -86,7 +86,7 @@ func Knows(party string, dep, arr int) Known {
 // clock writes a minute of the day as HH:MM.
 func clock(min int) string {
 	min = ((min % 1440) + 1440) % 1440
-	return fmt.Sprintf("%02d:%02d", min/60, min%60)
+	return Clock(min)
 }
 
 // Tell is the party after it is told a time of a flight. left says the

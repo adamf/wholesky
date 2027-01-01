@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 90" role="img" aria-label="The machine the pool of a joint venture. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves." width="200" height="90">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 90" role="img" aria-label="The machine the pool of a joint venture. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves. A name in the type of code is the command with which a party asks the move. A grey name is a move that the world makes." width="200" height="90">
 <style>
 text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;fill:#111111;font-size:12px}
 .ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
@@ -31,11 +31,11 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 <text x="60.2" y="20" class="ts tg ti">start</text>
 <path d="M53.2 26 L99.2 26 L99.2 48 L115.2 48 L115.2 70 L160.5 70" class="lb"/>
 <g>
-<title>Divide, from open to divided. It needs: the period ended; 2 or more partners flew seats on the venture&#x27;s routes; the parts are those of the venture&#x27;s agreement. Source: the pooling: Navan&#x27;s glossary and DWU Consulting. The division by the capacity that was flown: the model. No page gives the formula of a venture.</title>
-<text x="105.2" y="41"><tspan class="ti">divide</tspan></text>
+<title>Divide, from open to divided. The world makes this move. It needs: the period ended; 2 or more partners flew seats on the venture&#x27;s routes; the parts are those of the venture&#x27;s agreement. Source: the pooling: Navan&#x27;s glossary and DWU Consulting. The division by the capacity that was flown: the model. No page gives the formula of a venture.</title>
+<text x="105.2" y="41"><tspan class="ti tg">divide</tspan></text>
 </g>
 <g>
-<title>Settle, from divided to settled. It needs: the payments between the partners add up to 0. Source: Navan&#x27;s glossary: the difference is equalized according to a pre-negotiated formula.</title>
-<text x="121.2" y="63"><tspan class="ti">settle</tspan></text>
+<title>Settle, from divided to settled. The world makes this move. It needs: the payments between the partners add up to 0. Source: Navan&#x27;s glossary: the difference is equalized according to a pre-negotiated formula.</title>
+<text x="121.2" y="63"><tspan class="ti tg">settle</tspan></text>
 </g>
 </svg>

@@ -17,13 +17,16 @@ func Doc(m *Machine) string {
 	var b strings.Builder
 	fmt.Fprintf(&b, "Class: %s. Machine: %s. A new thing is %s.\n\n", m.Class, m.Name, m.Start)
 	fmt.Fprintf(&b, "![%s](laws/%s.svg)\n\n", DocAlt(m), DocID(m))
-	b.WriteString("| From | Event | To | Needs | Source |\n| --- | --- | --- | --- | --- |\n")
+	b.WriteString("| From | Event | To | By the command | Needs | Source |\n| --- | --- | --- | --- | --- | --- |\n")
 	for _, mv := range m.Moves {
-		needs := "None"
+		needs, by := "None", "None"
 		if len(mv.Needs) > 0 {
 			needs = strings.Join(mv.Needs, ". ")
 		}
-		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s |\n", mv.From, mv.On, mv.To, needs, mv.Source)
+		if mv.By != "" {
+			by = mv.By
+		}
+		fmt.Fprintf(&b, "| %s | %s | %s | %s | %s | %s |\n", mv.From, mv.On, mv.To, by, needs, mv.Source)
 	}
 	return b.String()
 }

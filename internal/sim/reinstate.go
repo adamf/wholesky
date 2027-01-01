@@ -149,13 +149,8 @@ func (s *Sim) reinstate(ctx context.Context, t *host.Tenant, f world.Flight, day
 	// put it back is the move that covers it. A flight in another state
 	// has no such move, and the seat has the machine's refusal. Until 31
 	// December 2026 the lever answered in words of its own.
-	is := s.flightState(f, s.minuteOf(f.Carrier))
-	on := laws.FlightReinstate
-	if is == laws.FlightUncovered {
-		on = laws.FlightCover
-	}
-	if _, ok := laws.FlightDay.Move(is, on); !ok {
-		return "", laws.RefuseFlight(flightSubject(f), is, laws.FlightReinstate, "")
+	if _, err := s.askFlight(f, laws.FlightReinstate); err != nil {
+		return "", err
 	}
 	// A flight of a day leaves less than 24 hours after its schedule, as
 	// for a retime. This need is asked before the plan: with 100,000

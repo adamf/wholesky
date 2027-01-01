@@ -1936,10 +1936,12 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 - **A refused command said that a flight in the air can take off.** A
   refusal listed each move that the table of the flight has for its
   state. For a flight that had left, the answer of a retime ended with
-  "It can: return to the gate, take off", and no command asks those. The
-  refusal of a command now lists only the events that a command can ask
-  (`laws.RefuseFlight`). A flight that has left has an empty list:
-  "Nothing more can be asked of it."
+  "It can: return to the gate, take off", and no command asks those. For
+  an aircraft it ended with "It can: become unfit, take a leg". A reader
+  takes each word after "It can" for the name of a command. Each move of
+  a table now has the command by which a party asks it (`Move.By`), or
+  none, and a refusal lists the commands: "It can: swap, ferry." A
+  flight that has left has an empty list: "Nothing can be asked of it."
 - **The reason of a leg with no crew became that of its aircraft with no
   news.** The plan expects to cancel a leg that it cannot crew, and works
   the leg again until the world hears. When a later leg of the aircraft
@@ -2266,6 +2268,36 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   change of status: 30 minutes or more from the time that the parties
   hold, which is the delay that 14 CFR 259.8 has as a change in the
   status of a flight. A command of a seat tells its time to the minute.
+- **The position lever refused a flight that a reserve crew could fly.**
+  The owner reported it on 31 December 2026. When the base of a duty had
+  no legal member for 1 position, the plan cancelled each leg of the duty
+  before it asked for a crew, and the roster replaced members of a crew
+  only: a duty with no crew had none to replace. The answer was "the plan
+  asks no positioned crew for the leg". A leg with a positioned crew now
+  asks for it. The reserve of the base that the seat names takes each
+  position that the duty's own base cannot fill, and free members of the
+  own base take the others (`internal/dayplan`, `work` and `workLeg`;
+  `internal/workforce`, `wholeCrew`).
+- **A positioned crew went without a word.** The owner reported it on 31
+  December 2026. When the flight that a positioned crew was to ride was
+  cancelled, or the roster no longer gave the crew, the leg was cancelled
+  for its crew again and nothing said what became of the positioned crew.
+  The reason of the leg now says it: "and the reserve crew from ORD does
+  not come", with the cause. Still open: a positioned crew that has
+  reported for its ride is asked of the roster again each time the plan
+  is made, and another leg of the same pass can take its members first.
+- **A ferry left legs with no aircraft and answered done.** The stream
+  "tools" found it on 31 December 2026. The swap lever refused a swap that
+  left a leg with no aircraft, and the ferry lever did not. A ferry can
+  take an aircraft to a leg that then does not fly for its crew: the
+  aircraft stays there, and its later legs have none. A ferry is now held
+  to the rule of a swap (`dayplan.AddFerryCovered`), and the refusal is
+  that of the aircraft's machine with the legs.
+- **7 levers answered done and told no move.** The levers reinstate,
+  swap, ferry, standby, position, reserves and ready are moves of a
+  flight, an aircraft, a crew member or a slot. Each now names its class
+  and tells the moves that it made. A swap that gives no flight another
+  aircraft, and a ready message that improves no slot, are refusals.
 
 ## Open: the day and its clock
 

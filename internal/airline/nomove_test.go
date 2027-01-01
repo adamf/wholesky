@@ -73,9 +73,11 @@ func (w *doorWorld) Policy(_ string, a Action) (string, bool) {
 // "done", with a note. fares names no class and moves no thing: its
 // answer is done with was and is, and no moves.
 //
-// The levers that name a class in the table are counted here. On 31
-// December 2026 they are cancel, retime and substitute, of the class
-// flight: a lever whose stream moves it to a machine names its class, and
+// The levers that name a class in the table are counted here. On 1
+// January 2027 they are 14: cancel, reinstate, retime, substitute and
+// swap of the class flight, the 4 levers of a cabin, ready of a slot,
+// ferry of an aircraft, and reserves, position and standby of a crew
+// member. A lever whose author moves it to a machine names its class, and
 // its author reads this test.
 func TestALeverOfAClassSaysDoneWithAMove(t *testing.T) {
 	var classed []string
@@ -84,7 +86,7 @@ func TestALeverOfAClassSaysDoneWithAMove(t *testing.T) {
 			classed = append(classed, a.Kind+" "+string(a.Class))
 		}
 	}
-	if want := []string{"cancel flight", "retime flight", "substitute flight"}; !reflect.DeepEqual(classed, want) {
+	if want := []string{"cancel flight", "reinstate flight", "retime flight", "substitute flight", "class cabin", "authorize cabin", "capacity cabin", "lift cabin", "ready slot", "reserves crew member", "swap flight", "ferry aircraft", "position crew member", "standby crew member"}; !reflect.DeepEqual(classed, want) {
 		t.Errorf("the levers that name a class are %v, and this test was written for %v", classed, want)
 	}
 	reg := New(time.Minute)
@@ -231,7 +233,7 @@ func TestThePagesShowTheAnswerOfACommand(t *testing.T) {
 		"✓ cancelled",
 		"moved: flight UA0117 from ORD: cancel · was scheduled · is cancelled · no crew",
 		"--",
-		"✕ flight UA0117 from ORD is cancelled and cannot cancel. Nothing more can be asked of it.",
+		"✕ flight UA0117 from ORD is cancelled and cannot cancel. Nothing can be asked of it.",
 		"flight UA0117 from ORD is cancelled · asked: cancel · it can: nothing more",
 		"--",
 		"? retimed by 30 minutes",
@@ -242,7 +244,7 @@ func TestThePagesShowTheAnswerOfACommand(t *testing.T) {
 		"--",
 		"✕ the lever fares has from and no to: the 2 name 1 thing, and 1 of them alone names nothing. Give the 2, or neither where the lever takes none",
 		"--",
-		"✕ flight UA0117 from ORD is cancelled and cannot cancel. Nothing more can be asked of it.",
+		"✕ flight UA0117 from ORD is cancelled and cannot cancel. Nothing can be asked of it.",
 		"flight UA0117 from ORD is cancelled · asked: cancel · it can: nothing more",
 		"the decision " + id + " is closed with the answer cancel: it takes no second answer",
 		"--",

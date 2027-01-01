@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 351 178" role="img" aria-label="The machine the money of a coupon. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves." width="351" height="178">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 438 178" role="img" aria-label="The machine the money of a coupon. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves. A name in the type of code is the command with which a party asks the move. A grey name is a move that the world makes." width="438" height="178">
 <style>
 text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;fill:#111111;font-size:12px}
 .ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
@@ -18,68 +18,68 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 .bo{fill:none;stroke:#8b8b82;stroke-width:.6}
 .band{fill:#d2d2c6}.band2{fill:#8b8b82}
 </style>
-<rect width="351" height="178" fill="#fffff8"/>
-<line x1="68.8" y1="26" x2="311.1" y2="26" class="lh"/>
+<rect width="438" height="178" fill="#fffff8"/>
+<line x1="68.8" y1="26" x2="398.3" y2="26" class="lh"/>
 <text x="0" y="30">priced</text>
-<line x1="68.8" y1="48" x2="311.1" y2="48" class="lh"/>
+<line x1="68.8" y1="48" x2="398.3" y2="48" class="lh"/>
 <text x="0" y="52">held</text>
-<line x1="68.8" y1="70" x2="311.1" y2="70" class="lh"/>
+<line x1="68.8" y1="70" x2="398.3" y2="70" class="lh"/>
 <text x="0" y="74">earned</text>
-<line x1="68.8" y1="92" x2="311.1" y2="92" class="lh"/>
+<line x1="68.8" y1="92" x2="398.3" y2="92" class="lh"/>
 <text x="0" y="96">unflown</text>
-<line x1="68.8" y1="114" x2="311.1" y2="114" class="lh"/>
+<line x1="68.8" y1="114" x2="398.3" y2="114" class="lh"/>
 <text x="0" y="118">kept</text>
-<line x1="68.8" y1="136" x2="311.1" y2="136" class="lh"/>
+<line x1="68.8" y1="136" x2="398.3" y2="136" class="lh"/>
 <text x="0" y="140">refunded</text>
-<line x1="68.8" y1="158" x2="311.1" y2="158" class="lh"/>
+<line x1="68.8" y1="158" x2="398.3" y2="158" class="lh"/>
 <text x="0" y="162">exchanged</text>
-<line x1="311.1" y1="65" x2="311.1" y2="75" class="lb"/>
-<text x="316.1" y="73.5" class="ts tg ti">end</text>
-<line x1="311.1" y1="131" x2="311.1" y2="141" class="lb"/>
-<text x="316.1" y="139.5" class="ts tg ti">end</text>
-<line x1="311.1" y1="153" x2="311.1" y2="163" class="lb"/>
-<text x="316.1" y="161.5" class="ts tg ti">end</text>
-<line x1="311.1" y1="109" x2="311.1" y2="119" class="lb"/>
-<text x="316.1" y="117.5" class="ts tg ti">end</text>
+<line x1="398.3" y1="65" x2="398.3" y2="75" class="lb"/>
+<text x="403.3" y="73.5" class="ts tg ti">end</text>
+<line x1="398.3" y1="131" x2="398.3" y2="141" class="lb"/>
+<text x="403.3" y="139.5" class="ts tg ti">end</text>
+<line x1="398.3" y1="153" x2="398.3" y2="163" class="lb"/>
+<text x="403.3" y="161.5" class="ts tg ti">end</text>
+<line x1="398.3" y1="109" x2="398.3" y2="119" class="lb"/>
+<text x="403.3" y="117.5" class="ts tg ti">end</text>
 <circle cx="68.8" cy="26" r="3" class="d"/>
 <text x="75.8" y="20" class="ts tg ti">start</text>
-<path d="M68.8 26 L114.8 26 L114.8 48 L264 48 L264 70 L311.1 70" class="lb"/>
+<path d="M68.8 26 L114.8 26 L114.8 48 L264 48 L264 70 L398.3 70" class="lb"/>
 <g>
-<title>Sell, from priced to held. It needs: the fare is the fare of the passenger&#x27;s kind; the cabin&#x27;s count gave the seat; 1 carrier issues the ticket; the leg is named by the carrier and the number that fly it. Source: 14 CFR part 241, section 6, account 2160 (a): the value of unused transportation sold.</title>
-<text x="120.8" y="41"><tspan class="ti">sell</tspan></text>
+<title>Sell, from priced to held. The world makes this move. It needs: the fare is the fare of the passenger&#x27;s kind; the cabin&#x27;s count gave the seat; 1 carrier issues the ticket; the leg is named by the carrier and the number that fly it. Source: 14 CFR part 241, section 6, account 2160 (a): the value of unused transportation sold.</title>
+<text x="120.8" y="41"><tspan class="ti tg">sell</tspan></text>
 </g>
 <g>
-<title>No show, from held to unflown. It needs: the flight left; the coupon was not lifted. Source: the agency pages of Air Canada and of Qantas on a passenger who did not come, read as search excerpts.</title>
-<line x1="130.8" y1="48" x2="130.8" y2="87" class="l"/>
-<path d="M130.8 92 l-2.6 -6 h5.2z" class="d"/>
-<circle cx="130.8" cy="48" r="2" class="d"/>
-<text x="136.8" y="85"><tspan class="ti">no show</tspan></text>
+<title>No show, from held to unflown. The world makes this move. It needs: the flight left; the coupon was not lifted. Source: the agency pages of Air Canada and of Qantas on a passenger who did not come, read as search excerpts.</title>
+<line x1="130.8" y1="48" x2="130.8" y2="87" class="lg"/>
+<path d="M130.8 92 l-2.6 -6 h5.2z" class="dg"/>
+<circle cx="130.8" cy="48" r="2" class="dg"/>
+<text x="136.8" y="85"><tspan class="ti tg">no show</tspan></text>
 </g>
 <g>
-<title>Keep, from unflown to kept. It needs: the fare&#x27;s rule gives no money back after the flight left. Source: Air Canada&#x27;s page for agencies; Delta&#x27;s words on breakage, read as search excerpts.</title>
-<line x1="146.8" y1="92" x2="146.8" y2="109" class="l"/>
-<path d="M146.8 114 l-2.6 -6 h5.2z" class="d"/>
-<circle cx="146.8" cy="92" r="2" class="d"/>
-<text x="152.8" y="107"><tspan class="ti">keep</tspan></text>
+<title>Keep, from unflown to kept. The world makes this move. It needs: the fare&#x27;s rule gives no money back after the flight left. Source: Air Canada&#x27;s page for agencies; Delta&#x27;s words on breakage, read as search excerpts.</title>
+<line x1="146.8" y1="92" x2="146.8" y2="109" class="lg"/>
+<path d="M146.8 114 l-2.6 -6 h5.2z" class="dg"/>
+<circle cx="146.8" cy="92" r="2" class="dg"/>
+<text x="152.8" y="107"><tspan class="ti tg">keep</tspan></text>
 </g>
 <g>
-<title>Refund, from held to refunded. It needs: the coupon is open or under airport control; the carrier that issued the ticket makes the refund; the fare&#x27;s rule gives the money back, or the law does. Source: Travelport&#x27;s table of coupon statuses; Virgin Atlantic, conditions of carriage, article 10.4 (c). Refund, from unflown to refunded. It needs: the fare&#x27;s rule gives the money back after the flight left, less its fee; the carrier that issued the ticket makes the refund. Source: Qantas&#x27;s page for agencies, read as a search excerpt; Virgin Atlantic, article 10.4 (c).</title>
-<line x1="194.3" y1="48" x2="194.3" y2="131" class="l"/>
-<path d="M194.3 136 l-2.6 -6 h5.2z" class="d"/>
-<circle cx="194.3" cy="48" r="2" class="d"/>
-<circle cx="194.3" cy="92" r="2" class="d"/>
-<text x="200.3" y="85"><tspan class="ti">refund</tspan></text>
+<title>Refund, from held to refunded. The world makes this move. It needs: the coupon is open or under airport control; the carrier that issued the ticket makes the refund; the fare&#x27;s rule gives the money back, or the law does. Source: Travelport&#x27;s table of coupon statuses; Virgin Atlantic, conditions of carriage, article 10.4 (c). Refund, from unflown to refunded. The world makes this move. It needs: the fare&#x27;s rule gives the money back after the flight left, less its fee; the carrier that issued the ticket makes the refund. Source: Qantas&#x27;s page for agencies, read as a search excerpt; Virgin Atlantic, article 10.4 (c).</title>
+<line x1="194.3" y1="48" x2="194.3" y2="131" class="lg"/>
+<path d="M194.3 136 l-2.6 -6 h5.2z" class="dg"/>
+<circle cx="194.3" cy="48" r="2" class="dg"/>
+<circle cx="194.3" cy="92" r="2" class="dg"/>
+<text x="200.3" y="85"><tspan class="ti tg">refund</tspan></text>
 </g>
 <g>
-<title>Exchange, from held to exchanged. It needs: the coupon is open or under airport control; a new coupon takes the value. Source: Travelport, EXCH: the value was used as payment for a new transaction. Exchange, from unflown to exchanged. It needs: the fare&#x27;s rule lets the value pay for a new ticket, less its fee. Source: Qantas&#x27;s page for agencies, read as a search excerpt.</title>
+<title>Exchange, from held to exchanged. A party asks it with the command reaccommodate. It needs: the coupon is open or under airport control; a new coupon takes the value. Source: Travelport, EXCH: the value was used as payment for a new transaction. Exchange, from unflown to exchanged. A party asks it with the command reaccommodate. It needs: the fare&#x27;s rule lets the value pay for a new ticket, less its fee. Source: Qantas&#x27;s page for agencies, read as a search excerpt.</title>
 <line x1="248" y1="48" x2="248" y2="153" class="l"/>
 <path d="M248 158 l-2.6 -6 h5.2z" class="d"/>
 <circle cx="248" cy="48" r="2" class="d"/>
 <circle cx="248" cy="92" r="2" class="d"/>
-<text x="254" y="85"><tspan class="ti">exchange</tspan></text>
+<text x="254" y="85"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">reaccommodate</tspan> <tspan class="ti">exchange</tspan></text>
 </g>
 <g>
-<title>Earn, from held to earned. It needs: the passenger was on board of a flight that left; the flight that flew is named. Source: 14 CFR part 241, section 6, account 2160 (b); the carriers&#x27; statements of revenue.</title>
-<text x="270" y="63"><tspan class="ti">earn</tspan></text>
+<title>Earn, from held to earned. The world makes this move. It needs: the passenger was on board of a flight that left; the flight that flew is named. Source: 14 CFR part 241, section 6, account 2160 (b); the carriers&#x27; statements of revenue.</title>
+<text x="270" y="63"><tspan class="ti tg">earn</tspan></text>
 </g>
 </svg>

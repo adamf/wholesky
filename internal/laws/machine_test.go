@@ -11,10 +11,10 @@ import (
 // opens or is locked, an open door closes, and a locked door is unlocked.
 func door() *Machine {
 	return &Machine{Class: "door", Name: "a door", Start: "closed", Moves: []Move{
-		{From: "closed", On: "open", To: "open", Source: "the model"},
-		{From: "open", On: "close", To: "closed", Source: "the model"},
-		{From: "closed", On: "lock", To: "locked", Needs: []string{"the key"}, Source: "the model"},
-		{From: "locked", On: "unlock", To: "closed", Needs: []string{"the key"}, Source: "the model"},
+		{From: "closed", On: "open", To: "open", By: "open", Source: "the model"},
+		{From: "open", On: "close", To: "closed", By: "close", Source: "the model"},
+		{From: "closed", On: "lock", To: "locked", By: "lock", Needs: []string{"the key"}, Source: "the model"},
+		{From: "locked", On: "unlock", To: "closed", By: "unlock", Needs: []string{"the key"}, Source: "the model"},
 	}}
 }
 
@@ -45,7 +45,7 @@ func TestAMachineMovesByItsTableAndRefusesTheRest(t *testing.T) {
 	}
 	// A refusal with the condition that did not hold.
 	if got, want := m.Refuse("1", "closed", "lock", "the key is with the agent at gate 4").Error(),
-		"door 1 is closed and cannot lock: the key is with the agent at gate 4. It can: lock, open."; got != want {
+		"door 1 is closed and cannot lock: the key is with the agent at gate 4. It can: open, lock."; got != want {
 		t.Errorf("the refusal says %q, want %q", got, want)
 	}
 }
@@ -65,13 +65,36 @@ func TestTheStatesAndTheEndsOfAMachine(t *testing.T) {
 	if got := m.Ends(); len(got) != 0 {
 		t.Errorf("the ends of a door are %v, want none", got)
 	}
-	m.Moves = append(m.Moves, Move{From: "open", On: "take off its hinges", To: "gone", Source: "the model"})
+	m.Moves = append(m.Moves, Move{From: "open", On: "take off its hinges", To: "gone", By: "unhinge", Source: "the model"})
 	if got := fmt.Sprint(m.Ends()); got != "[gone]" {
 		t.Errorf("the ends are %s, want [gone]", got)
 	}
 	_, err := m.Next("1", "gone", "open")
-	if err == nil || !strings.HasSuffix(err.Error(), "Nothing more can be asked of it.") {
-		t.Errorf("a door that is gone and is opened gave %v, want a refusal that says nothing more can be asked", err)
+	if err == nil || !strings.HasSuffix(err.Error(), "Nothing can be asked of it.") {
+		t.Errorf("a door that is gone and is opened gave %v, want a refusal that says nothing can be asked", err)
+	}
+	// A command is not an event. The wind slams an open door: the move has
+	// no command, because no party asks it. An open door can be closed or
+	// taken off its hinges, and a refusal there does not list the wind. A
+	// move whose command has another name than its event is listed by the
+	// command. 2 moves with 1 command list it 1 time.
+	m.Moves = append(m.Moves, Move{From: "open", On: "slam in the wind", To: "closed", Source: "the model"},
+		Move{From: "open", On: "be propped", To: "open", By: "wedge, close", Source: "the model"})
+	if got := fmt.Sprint(m.Can("open")); got != "[be propped close slam in the wind take off its hinges]" {
+		t.Errorf("the events of an open door are %s", got)
+	}
+	if got := fmt.Sprint(m.Asked("open")); got != "[close unhinge wedge]" {
+		t.Errorf("the commands for an open door are %s, want [close unhinge wedge]", got)
+	}
+	if got, want := m.Refuse("1", "open", "lock", "").Error(), "door 1 is open and cannot lock. It can: close, unhinge, wedge."; got != want {
+		t.Errorf("the refusal says %q, want %q", got, want)
+	}
+	m.Moves = []Move{{From: "closed", On: "rust", To: "stuck", Source: "the model"}}
+	if got, want := m.Refuse("1", "closed", "open", "").Error(), "door 1 is closed and cannot open. Nothing can be asked of it."; got != want {
+		t.Errorf("a door whose only move has no command: the refusal says %q, want %q", got, want)
+	}
+	if err := (&Machine{Class: "door", Name: "a door", Start: "closed", Moves: []Move{{From: "closed", On: "open", To: "open", By: "open\nnow", Source: "the model"}}}).Sound(); err == nil {
+		t.Error("a command of 2 lines is sound")
 	}
 }
 

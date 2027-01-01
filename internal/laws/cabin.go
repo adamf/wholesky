@@ -79,26 +79,26 @@ const (
 
 // CabinSeats is the machine of the seats of a cabin.
 var CabinSeats = Register(&Machine{Class: ClassCabin, Name: "the seats of a cabin", Start: CabinLoading, Moves: []Move{
-	{CabinLoading, CabinOpen, CabinOnSale, []string{"the count has the seats of each booking of the flight that the books hold"}, sourceLoad},
-	{CabinOnSale, CabinSell, CabinOnSale, []string{needUnderLevel, needClass, "the request is for the flight that flies: a partner's number is a door to that flight's count, and has no count of its own"}, sourceCount},
-	{CabinOnSale, CabinGiveBack, CabinOnSale, []string{needHeld}, sourceBack},
+	{CabinLoading, CabinOpen, CabinOnSale, "", []string{"the count has the seats of each booking of the flight that the books hold"}, sourceLoad},
+	{CabinOnSale, CabinSell, CabinOnSale, "", []string{needUnderLevel, needClass, "the request is for the flight that flies: a partner's number is a door to that flight's count, and has no count of its own"}, sourceCount},
+	{CabinOnSale, CabinGiveBack, CabinOnSale, "", []string{needHeld}, sourceBack},
 	// By the lever capacity, and by the optimiser.
-	{CabinOnSale, CabinAuthorize, CabinOnSale, []string{"the new capacity is not under 0", needMost}, sourceLevel + ". " + sourceMost},
+	{CabinOnSale, CabinAuthorize, CabinOnSale, "capacity", []string{"the new capacity is not under 0", needMost}, sourceLevel + ". " + sourceMost},
 	// By the lever authorize.
-	{CabinOnSale, CabinHoldClass, CabinOnSale, []string{"the class is on the ladder of the flight", "the count is 0 or more", needMost}, sourceMost},
+	{CabinOnSale, CabinHoldClass, CabinOnSale, "authorize", []string{"the class is on the ladder of the flight", "the count is 0 or more", needMost}, sourceMost},
 	// By the lever class.
-	{CabinOnSale, CabinForce, CabinOnSale, []string{"the class is on the ladder of the flight", "the status is a reply code or a holding code, or none: the inventory refuses another word", "a status that confirms opens the class to the authorised capacity of its cabin and not past it"}, sourceForce},
+	{CabinOnSale, CabinForce, CabinOnSale, "class", []string{"the class is on the ladder of the flight", "the status is a reply code or a holding code, or none: the inventory refuses another word", "a status that confirms opens the class to the authorised capacity of its cabin and not past it"}, sourceForce},
 	// By the lever lift.
-	{CabinOnSale, CabinLift, CabinOnSale, []string{"none: each hold and each forced status of the flight goes, and the optimiser has the cabins again"}, sourceLevel},
-	{CabinOnSale, CabinChange, CabinOnSale, []string{"the flight has an aircraft of another layout (the machine of the flight)"}, sourceAircraft},
-	{CabinOnSale, CabinLoad, CabinLoading, []string{"the day of the carrier ended, or the world started again: the book is written again"}, sourceLoad},
-	{CabinOnSale, CabinClose, CabinClosed, []string{"the flight is out (the machine of the flight)"}, sourceEnd},
-	{CabinOnSale, CabinCancel, CabinCancelled, []string{"the flight is cancelled (the machine of the flight)"}, sourceEnd},
-	{CabinCancelled, CabinGiveBack, CabinCancelled, []string{needHeld}, sourceBack},
-	{CabinCancelled, CabinReinstate, CabinOnSale, []string{"the flight is reinstated (the machine of the flight)"}, sourceEnd},
-	{CabinCancelled, CabinLoad, CabinLoading, []string{"the day of the carrier ended"}, sourceLoad},
-	{CabinClosed, CabinGiveBack, CabinClosed, []string{"a passenger who was not on board has the money back or another flight"}, sourceBack},
-	{CabinClosed, CabinLoad, CabinLoading, []string{"the day of the carrier ended"}, sourceLoad},
+	{CabinOnSale, CabinLift, CabinOnSale, "lift", []string{"none: each hold and each forced status of the flight goes, and the optimiser has the cabins again"}, sourceLevel},
+	{CabinOnSale, CabinChange, CabinOnSale, "", []string{"the flight has an aircraft of another layout (the machine of the flight)"}, sourceAircraft},
+	{CabinOnSale, CabinLoad, CabinLoading, "", []string{"the day of the carrier ended, or the world started again: the book is written again"}, sourceLoad},
+	{CabinOnSale, CabinClose, CabinClosed, "", []string{"the flight is out (the machine of the flight)"}, sourceEnd},
+	{CabinOnSale, CabinCancel, CabinCancelled, "", []string{"the flight is cancelled (the machine of the flight)"}, sourceEnd},
+	{CabinCancelled, CabinGiveBack, CabinCancelled, "", []string{needHeld}, sourceBack},
+	{CabinCancelled, CabinReinstate, CabinOnSale, "", []string{"the flight is reinstated (the machine of the flight)"}, sourceEnd},
+	{CabinCancelled, CabinLoad, CabinLoading, "", []string{"the day of the carrier ended"}, sourceLoad},
+	{CabinClosed, CabinGiveBack, CabinClosed, "", []string{"a passenger who was not on board has the money back or another flight"}, sourceBack},
+	{CabinClosed, CabinLoad, CabinLoading, "", []string{"the day of the carrier ended"}, sourceLoad},
 }})
 
 // CabinCount is the count of 1 cabin of 1 flight, as the inventory of the

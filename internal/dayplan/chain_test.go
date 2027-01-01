@@ -2,6 +2,7 @@ package dayplan
 
 import (
 	"errors"
+	"fmt"
 	"reflect"
 	"testing"
 	"time"
@@ -274,7 +275,7 @@ func TestALegIsNotPutBackBehindItsAircraft(t *testing.T) {
 	// The error is the refusal of the flight's machine. The world has heard
 	// no cancellation of UA2 in this test: the flight is uncovered.
 	var no *laws.Refusal
-	if !errors.As(err, &no) || no.Error() != "flight UA0002 from BOS is uncovered and cannot reinstate: no aircraft: N1 left BOS at 1515 on UA4. It can: cancel, get an aircraft and a crew." {
+	if !errors.As(err, &no) || no.Error() != "flight UA0002 from BOS is uncovered and cannot be covered: no aircraft: N1 left BOS at 1515 on UA4. It can: swap, ferry, position, reserves, retime, reinstate, cancel." {
 		t.Errorf("the refusal of the reinstatement: %v", no)
 	}
 	for n, a := range fates(p, m) {
@@ -747,5 +748,175 @@ func TestALegWithNoCrewKeepsItsReasonWhenItsAircraftHasGoneOn(t *testing.T) {
 	}
 	if _, _, after := p.Picture(); after != before {
 		t.Errorf("the summary of the day is %+v, and it was %+v", after, before)
+	}
+}
+
+// noCrewAtDEN is the staff of the test of a duty that its base cannot
+// crew: the roster has no legal captain at DEN for the duty of N1, and
+// has a reserve crew on call at ORD. asked is each question of a
+// positioned crew, with the base and the hour of the report.
+type noCrewAtDEN struct{ asked []string }
+
+func (s *noCrewAtDEN) Assign(d DutyRef) (bool, string) {
+	if d.Tail == "N1" {
+		return false, "no legal captain at DEN for the 1000 duty"
+	}
+	return true, ""
+}
+func (s *noCrewAtDEN) Check(DutyRef) crew.Verdict   { return crew.Verdict{Legal: true} }
+func (s *noCrewAtDEN) Could(DutyRef) crew.Verdict   { return crew.Verdict{Legal: true} }
+func (s *noCrewAtDEN) Reserve(DutyRef, string) bool { return false }
+func (s *noCrewAtDEN) Position(d DutyRef, base string) bool {
+	s.asked = append(s.asked, fmt.Sprintf("%s whole %v from %s, report %s", d.ID(), d.Whole, base, d.Duty.Report.Format("1504")))
+	return base == "ORD" && d.Whole
+}
+func (s *noCrewAtDEN) Rewind(DutyRef, int)                 {}
+func (s *noCrewAtDEN) Flown(DutyRef)                       {}
+func (s *noCrewAtDEN) Base(_, _, station string) bool      { return station == "ORD" || station == "DEN" }
+func (s *noCrewAtDEN) BaseFor(_, _, station string) string { return "DEN" }
+func (s *noCrewAtDEN) Ferry(DutyRef, string) bool          { return false }
+func (s *noCrewAtDEN) Unassign(DutyRef)                    {}
+
+// A crew that is positioned flies a duty that its base could not crew
+// (item 11 of the list of 31 December 2026: "position refuses flights that
+// a reserve crew could fly").
+//
+//	N1: UA1 DEN-BOS 1000-1330, UA2 BOS-DEN 1500-1830
+//	N2: UA5 ORD-DEN 0700-0900, UA6 DEN-ORD 1000-1200
+//
+// UA1 and UA2 are 1 duty, and DEN has no legal captain for it: the plan
+// expects to cancel the 2 legs for their crew. ORD has a reserve crew. At
+// 0500 a seat positions that crew for UA1 on UA5. The crew reports at
+// 0600, is at DEN at 0900 and at N1 at 0930, 30 minutes after it lands.
+// UA1 leaves on time at 1000 with the reserve crew, and UA2 flies with it
+// too. The roster is asked 1 time, for a whole crew from ORD that reports
+// at 0600. Until 31 December 2026 the plan cancelled each leg of such a
+// duty before it asked for a crew, and the answer of the lever was "the
+// plan asks no positioned crew for the leg".
+//
+// Then operations cancel UA5, and the plan is made again at 0530. The
+// crew does not come. UA1 has no crew again, and its reason says what
+// became of the crew that was positioned: a positioned crew does not go
+// without a word.
+func TestAPositionedCrewFliesADutyThatItsBaseCouldNotCrew(t *testing.T) {
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		chainLeg("0001", "N1", "DEN", "BOS", 600, 810), chainLeg("0002", "N1", "BOS", "DEN", 900, 1110),
+		chainLeg("0005", "N2", "ORD", "DEN", 420, 540), chainLeg("0006", "N2", "DEN", "ORD", 600, 720)}}
+	staff := &noCrewAtDEN{}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true, NoDefects: true, Staff: staff})
+	one, two, five := m.Flights[0], m.Flights[1], m.Flights[2]
+	const noCrew = "crew: no legal captain at DEN for the 1000 duty"
+	if a, b := p.Of(one), p.Of(two); !a.Cancelled || a.Reason != noCrew || !b.Cancelled {
+		t.Fatalf("the duty with no crew: UA1 %+v, UA2 %+v", a, b)
+	}
+	// A positioning that the roster refuses is not made, and leaves no
+	// word on the leg: BOS has no reserve.
+	if none, _ := p.Position(m, one, "BOS", five, 300); none.Used || none.Failed != "no reserve at BOS can fly the rest of the duty" || none.Lost != "" || p.Of(one).Reason != noCrew {
+		t.Fatalf("a positioning from BOS: %+v, and UA1 has the reason %q", none, p.Of(one).Reason)
+	}
+	staff.asked = nil
+	pos, _ := p.Position(m, one, "ORD", five, 300)
+	if !pos.Used || pos.Failed != "" || pos.Arrives != 540 {
+		t.Fatalf("the positioning of a crew from ORD on UA5: %+v, want a crew that is at DEN at 0900", pos)
+	}
+	if a, b := p.Of(one), p.Of(two); a.Cancelled || a.DepDelay != 0 || !a.Reserve || b.Cancelled || b.DepDelay != 0 {
+		t.Errorf("with the positioned crew UA1 and UA2 leave on time: UA1 %+v, UA2 %+v", a, b)
+	}
+	if len(staff.asked) != 1 || staff.asked[0] != "UA/N1/1 whole true from ORD, report 0600" {
+		t.Errorf("the roster was asked %q, want 1 whole crew from ORD that reports at 0600", staff.asked)
+	}
+	// The plan made again with no news keeps the positioned crew.
+	if changed := p.Replan(m, "UA", "N1", 300); len(changed) != 0 || p.Of(one).Cancelled {
+		t.Errorf("the plan made again changes %d legs, and UA1 is %+v", len(changed), p.Of(one))
+	}
+	p.Update(five, func(pf *Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "cancelled by operations", "A" })
+	p.Replan(m, "UA", "N1", 330)
+	const lost = noCrew + ", and the reserve crew from ORD does not come: the flight that the crew was to ride is cancelled"
+	if a := p.Of(one); !a.Cancelled || a.Reason != lost {
+		t.Errorf("UA1 after the ride of its crew was cancelled: %q\nwant %q", a.Reason, lost)
+	}
+	if got, ok := p.Positioned(one); !ok || got.Used || got.Lost != "the flight that the crew was to ride is cancelled" {
+		t.Errorf("the positioning after its ride was cancelled: %+v", got)
+	}
+}
+
+// oneLegCrew is the staff of the test of a ferry that strands a leg: each
+// duty has a crew, and a crew has the hours for 1 leg more. No reserve is
+// on call.
+type oneLegCrew struct{}
+
+func (oneLegCrew) Assign(DutyRef) (bool, string) { return true, "" }
+func (oneLegCrew) Check(d DutyRef) crew.Verdict {
+	return crew.Verdict{Legal: len(d.Duty.Legs) <= 1}
+}
+func (s oneLegCrew) Could(d DutyRef) crew.Verdict      { return s.Check(d) }
+func (oneLegCrew) Reserve(DutyRef, string) bool        { return false }
+func (oneLegCrew) Position(DutyRef, string) bool       { return false }
+func (oneLegCrew) Rewind(DutyRef, int)                 {}
+func (oneLegCrew) Flown(DutyRef)                       {}
+func (oneLegCrew) Base(_, _, station string) bool      { return station == "ORD" }
+func (oneLegCrew) BaseFor(_, _, station string) string { return "ORD" }
+func (oneLegCrew) Ferry(DutyRef, string) bool          { return false }
+func (oneLegCrew) Unassign(DutyRef)                    {}
+
+// A ferry is held to the rule of a swap: it is made only when each leg
+// that had an aircraft has one after it. The stream "tools" found on 31
+// December 2026 that `ferry` with a tail and an airport answered done and
+// left 3 legs with no aircraft, which the swap lever refuses.
+//
+//	N1: UA1 ORD-BOS 0700-0900, UA9 MSP-ORD 0930-1100, UA2 BOS-ORD 1000-1200, UA3 ORD-DEN 1300-1530
+//
+// UA9 leaves MSP, where N1 does not come when UA1 does not fly: it has no
+// aircraft before the ferry and none after it, and is no leg that the
+// ferry costs.
+//
+// The crew of N1 has the hours for 1 leg more. At 0500 operations cancel
+// UA1: N1 stays at ORD, UA2 has no aircraft at BOS, and UA3 leaves ORD
+// with N1 and its crew. A seat ferries N1 to BOS, and the ferry is for
+// UA2. The crew flies the ferry, and has no hours for UA2 after it: BOS
+// has no reserve, UA2 does not fly, and N1 is at BOS. UA3 had an aircraft
+// and would have none. The ferry is refused by the aircraft's machine
+// with that leg, the plan has no ferry, and the day is as it was.
+//
+// A ferry that takes no leg's aircraft is made. With no staff each duty
+// has a crew with hours. The crew of UA1 is with N1 from 0700, the time
+// of UA1: the same ferry leaves at 0700 and is at BOS at 0900, UA2 flies,
+// and UA3 has N1 at ORD.
+func TestAFerryLeavesNoLegWithNoAircraft(t *testing.T) {
+	legs := []world.Flight{chainLeg("0001", "N1", "ORD", "BOS", 420, 540), chainLeg("0002", "N1", "BOS", "ORD", 600, 720), chainLeg("0003", "N1", "ORD", "DEN", 780, 930),
+		chainLeg("0009", "N1", "MSP", "ORD", 570, 660)}
+	cancelOne := func(p *Plan, m *world.Manifest) {
+		p.Update(m.Flights[0], func(pf *Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "cancelled by operations", "A" })
+		p.Replan(m, "UA", "N1", 300)
+	}
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: legs}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, NoAirports: true, NoDefects: true, Staff: oneLegCrew{}})
+	cancelOne(p, m)
+	if a, b, c := p.Of(m.Flights[1]), p.Of(m.Flights[2]), p.Of(m.Flights[3]); a.Reason != "no aircraft: N1 is at ORD" || b.Cancelled || !c.NoAircraft() {
+		t.Fatalf("after UA1 was cancelled UA2 is %+v, UA3 is %+v and UA9 is %+v", a, b, c)
+	}
+	before := p.Snapshot(m)
+	ask := Ferry{Carrier: "UA", Aircraft: "N1", From: "ORD", To: "BOS", Dep: 345, Block: 120}
+	_, _, err := p.AddFerryCovered(m, ask, 300)
+	var no *laws.Refusal
+	const why = "with the ferry of N1 from ORD to BOS, 1 leg that has an aircraft has none: UA3 from ORD"
+	if !errors.As(err, &no) || no.Class != laws.ClassAircraft || no.Subject != "N1" || no.Asked != laws.AircraftTake || no.Why != why {
+		t.Fatalf("the ferry of N1 to BOS with a crew that has 1 leg: %v\nwant the refusal %q", err, why)
+	}
+	if after := p.Snapshot(m); !reflect.DeepEqual(before, after) || len(p.Ferries("UA")) != 0 {
+		t.Errorf("the day changed when a ferry was refused, or the plan has a ferry: %+v", p.Ferries("UA"))
+	}
+	if a := p.Of(m.Flights[2]); a.Cancelled {
+		t.Errorf("after the refusal UA3 is %+v", a)
+	}
+	// With a crew that has the hours the same ferry is made.
+	q, m2 := chainPlan(nil, legs...)
+	cancelOne(q, m2)
+	fe, _, err := q.AddFerryCovered(m2, ask, 300)
+	if err != nil || fe.Failed != "" || fe.Out != 420 || fe.In != 540 || fe.Before != Key(m2.Flights[1]) || len(q.Ferries("UA")) != 1 {
+		t.Fatalf("the ferry of N1 to BOS for UA2: %+v, %v", fe, err)
+	}
+	if a, b := q.Of(m2.Flights[1]), q.Of(m2.Flights[2]); a.Cancelled || a.DepDelay != 0 || b.Cancelled || b.DepDelay != 0 {
+		t.Errorf("with the ferry UA2 and UA3 leave on time: %+v, %+v", a, b)
 	}
 }

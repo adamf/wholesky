@@ -10,6 +10,7 @@ import (
 	"sort"
 	"strconv"
 	"strings"
+	"sync"
 	"testing"
 	"time"
 
@@ -86,30 +87,57 @@ const lawsStart = 5 * 60
 
 // bootLaws boots the world of the laws at 0500 with its clock stopped,
 // and a ground delay program at ORD from 1500 to 1900 with 1 arrival an
-// hour: the 4 arrivals of those hours have slots.
+// hour: the 4 arrivals of those hours have slots. The world is stopped
+// when the test ends.
 func bootLaws(t testing.TB) *Sim {
 	t.Helper()
-	s := bootLawsOf(t, lawsManifest())
-	if _, err := s.inject(context.Background(), nocEvent{Kind: "gdp", Airport: "ORD", Start: 15 * 60, Duration: 240, Called: 1}); err != nil {
-		t.Fatalf("the program at ORD: %v", err)
-	}
+	s, stop := bootLawsRun(t)
+	t.Cleanup(stop)
 	return s
 }
 
+// bootLawsRun is bootLaws for a test that boots many worlds: the caller
+// stops each world when it has flown it, and the test holds no world
+// after that. Until 31 December 2026 the walk stopped each world and the
+// test still held each of them to its end, 600 for 300 sequences.
+func bootLawsRun(t testing.TB) (*Sim, func()) {
+	t.Helper()
+	s, stop := bootLawsWorld(t, lawsManifest())
+	if _, err := s.inject(context.Background(), nocEvent{Kind: "gdp", Airport: "ORD", Start: 15 * 60, Duration: 240, Called: 1}); err != nil {
+		stop()
+		t.Fatalf("the program at ORD: %v", err)
+	}
+	return s, stop
+}
+
 // bootLawsOf boots a small world of 1 carrier at 0500 with its clock
-// stopped and no program.
+// stopped and no program. The world is stopped when the test ends.
 func bootLawsOf(t testing.TB, m *world.Manifest) *Sim {
 	t.Helper()
+	s, stop := bootLawsWorld(t, m)
+	t.Cleanup(stop)
+	return s
+}
+
+// bootLawsWorld boots a small world of 1 carrier at 0500 with its clock
+// stopped and no program. stop stops the world, 1 time.
+func bootLawsWorld(t testing.TB, m *world.Manifest) (*Sim, func()) {
+	t.Helper()
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
-	t.Cleanup(cancel)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, IROPSInterval: time.Hour, DecisionWindow: 20 * time.Second, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
+		cancel()
 		t.Fatal(err)
 	}
-	t.Cleanup(s.Stop)
 	s.DSP = nil
 	s.clock.Sync(time.Now(), lawsStart, 0)
-	return s
+	var once sync.Once
+	return s, func() {
+		once.Do(func() {
+			s.Stop()
+			cancel()
+		})
+	}
 }
 
 // lawCmd is 1 command of a sequence. It names its flights, its aircraft
@@ -329,9 +357,14 @@ func (r *lawsRun) do(step int, c lawCmd) {
 func flyLaws(t testing.TB, cmds []lawCmd, twice bool) []lawFinding {
 	t.Helper()
 	fly := func() *lawsRun {
-		r := &lawsRun{s: bootLaws(t), m: lawsManifest(), now: lawsStart, seen: map[string]bool{}}
-		defer r.s.Stop()
-		r.m = r.s.Manifest
+		s, stop := bootLawsRun(t)
+		r := &lawsRun{s: s, m: s.Manifest, now: lawsStart, seen: map[string]bool{}}
+		// The world is stopped and let go when the sequence has flown: the
+		// run keeps its pictures and its findings.
+		defer func() {
+			stop()
+			r.s = nil
+		}()
 		r.note(-1, lawCmd{Kind: "boot"}, laws.Check(r.s.lawsPictureAt("UA", r.now)))
 		for i, c := range cmds {
 			r.do(i, c)

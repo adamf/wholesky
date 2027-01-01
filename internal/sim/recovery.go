@@ -133,9 +133,28 @@ func (s *Sim) heard(f world.Flight) bool {
 	return done
 }
 
-// swapTails is the swap lever.
+// swapTails is the swap lever for a desk, which hears no moves.
 func (s *Sim) swapTails(code, one, two string) (string, error) {
+	return s.swapTailsFor(context.Background(), code, one, two)
+}
+
+// swapTailsFor is the swap lever. It tells the command each move that it
+// made: each flight that has another aircraft, and each flight that lost
+// its crew by it. A swap that gives no flight another aircraft is
+// refused: the 2 aircraft have no leg that has not left.
+func (s *Sim) swapTailsFor(ctx context.Context, code, one, two string) (string, error) {
 	pos := s.minuteOf(code)
+	type before struct {
+		f        world.Flight
+		aircraft string
+		was      laws.State
+	}
+	var legs []before
+	for _, f := range s.flying(code) {
+		if ac := s.flightPlan(f).Aircraft(f); ac == one || ac == two {
+			legs = append(legs, before{f, ac, s.flightState(f, pos)})
+		}
+	}
 	// The swap is a move of each flight that takes another aircraft, and
 	// the move needs an aircraft at the airport of the flight. A swap that
 	// leaves a leg with no aircraft is not made, and the answer is the
@@ -145,12 +164,36 @@ func (s *Sim) swapTails(code, one, two string) (string, error) {
 	if err != nil {
 		return "", err
 	}
+	moved := 0
+	for _, l := range legs {
+		now := s.flightPlan(l.f).Aircraft(l.f)
+		if now == l.aircraft {
+			continue
+		}
+		moved++
+		what := "it has " + now + ", and had " + l.aircraft
+		if fate := s.fateOf(l.f); fate.Cancelled {
+			what += ": " + fate.Reason
+		}
+		s.flightMoved(ctx, l.f, l.was, what, laws.FlightReassign, laws.FlightUncover, laws.FlightCover)
+	}
+	if moved == 0 {
+		return "", laws.Airframe.Refuse(one, laws.AircraftReady, laws.AircraftTake, fmt.Sprintf("%s and %s have no leg that has not left: a swap of the 2 changes nothing", one, two))
+	}
 	return fmt.Sprintf("%s and %s have each other's legs from now. %s", one, two, s.tell(changed)), nil
 }
 
-// ferryTail is the ferry lever: an aircraft flies empty to an airport. f,
-// when it is a flight, is the leg that the aircraft is positioned for.
+// ferryTail is the ferry lever for a desk, which hears no moves.
 func (s *Sim) ferryTail(code, tail, to string, f *world.Flight, inMinutes int) (string, error) {
+	return s.ferryTailFor(context.Background(), code, tail, to, f, inMinutes)
+}
+
+// ferryTailFor is the ferry lever: an aircraft flies empty to an airport.
+// f, when it is a flight, is the leg that the aircraft is positioned for.
+// It tells the command the move of the aircraft, which takes the ferry as
+// a leg, and the move of the flight that the ferry is for, when that
+// flight has an aircraft by it.
+func (s *Sim) ferryTailFor(ctx context.Context, code, tail, to string, f *world.Flight, inMinutes int) (string, error) {
 	pos := s.minuteOf(code)
 	tl, ok := s.tailNow(code, tail, pos)
 	if !ok {
@@ -171,7 +214,15 @@ func (s *Sim) ferryTail(code, tail, to string, f *world.Flight, inMinutes int) (
 	}
 	if f != nil {
 		if at := s.flightState(*f, pos); at != laws.FlightScheduled && at != laws.FlightUncovered {
-			return "", laws.RefuseFlight(flightSubject(*f), at, laws.FlightCover, "a ferry is for a flight that is still to leave")
+			return "", laws.FlightDay.Refuse(flightSubject(*f), at, laws.FlightCover, "a ferry is for a flight that is still to leave")
+		}
+	}
+	// The state of each flight from the airport of the ferry, before it:
+	// the ferry is for 1 of them.
+	wasBefore := map[string]laws.State{}
+	for _, g := range s.flying(code) {
+		if g.From == to {
+			wasBefore[dayplan.Key(g)] = s.flightState(g, pos)
 		}
 	}
 	fe := dayplan.Ferry{Carrier: code, Aircraft: tail, From: tl.At, To: to, Dep: pos + max(inMinutes, dayplan.FerryNotice), Block: s.ferryBlock(tl.At, to)}
@@ -182,7 +233,13 @@ func (s *Sim) ferryTail(code, tail, to string, f *world.Flight, inMinutes int) (
 	if f != nil {
 		fe.Before = dayplan.Key(*f)
 	}
-	got, changed := s.dayPlan(fe.Carrier).AddFerry(s.Manifest, fe, pos)
+	// The ferry is held to the rule of a swap: it is not made when it
+	// leaves a leg that had an aircraft with none (dayplan.AddFerryCovered).
+	// The refusal is that of the aircraft's machine.
+	got, changed, err := s.dayPlan(fe.Carrier).AddFerryCovered(s.Manifest, fe, pos)
+	if err != nil {
+		return "", fmt.Errorf("the ferry does not fly: %w", err)
+	}
 	crew := "the crew that is with it"
 	if got.Reserve {
 		crew = "a reserve crew"
@@ -195,13 +252,31 @@ func (s *Sim) ferryTail(code, tail, to string, f *world.Flight, inMinutes int) (
 		for _, r := range list[:min(3, len(list))] {
 			on := r.on
 			fe.Base, fe.Ride = r.base, &on
-			if got, changed = s.dayPlan(fe.Carrier).AddFerry(s.Manifest, fe, pos); got.Failed == "" {
+			if got, changed, err = s.dayPlan(fe.Carrier).AddFerryCovered(s.Manifest, fe, pos); err != nil {
+				return "", fmt.Errorf("the ferry does not fly: %w", err)
+			}
+			if got.Failed == "" {
 				crew = fmt.Sprintf("reserve pilots from %s, who ride %s", r.base, flightName(r.on))
 				break
 			}
 		}
 		if got.Failed != "" {
 			return "", fmt.Errorf("the ferry does not fly: %w", laws.Airframe.Refuse(tail, is, laws.AircraftTake, why))
+		}
+	}
+	from := laws.AircraftReady
+	if _, ok := laws.Airframe.Move(is, laws.AircraftTake); ok {
+		from = is
+	}
+	if made, err := laws.Airframe.Make(tail, from, laws.AircraftTake, fmt.Sprintf("the ferry %s%s %s-%s with %s: off %s, in %s", code, got.Number, got.From, got.To, crew, hhmm(got.Out), hhmm(got.In))); err == nil {
+		airline.Made(ctx, made)
+	}
+	for _, g := range s.flying(code) {
+		if dayplan.Key(g) != got.Before {
+			continue
+		}
+		if was, ok := wasBefore[got.Before]; ok {
+			s.flightMoved(ctx, g, was, "it has "+tail+", which the ferry "+code+got.Number+" brings to "+got.To+" at "+hhmm(got.In), laws.FlightCover)
 		}
 	}
 	return fmt.Sprintf("%s flies %s-%s empty as %s%s with %s: off %s, in %s. %s", tail, got.From, got.To, code, got.Number, crew, hhmm(got.Out), hhmm(got.In), s.tell(changed)), nil
@@ -276,10 +351,18 @@ func (s *Sim) rides(code, flown, station, only string, pos int) []ride {
 	return out
 }
 
-// positionCrew is the position lever: a reserve crew from a crew base
-// rides a flight to the station of a leg that has no crew.
+// positionCrew is the position lever for a desk, which hears no moves.
 func (s *Sim) positionCrew(f world.Flight, base string) (string, error) {
+	return s.positionCrewFor(context.Background(), f, base)
+}
+
+// positionCrewFor is the position lever: a reserve crew from a crew base
+// rides a flight to the station of a leg that has no crew. It tells the
+// command the move of the crew, which is called out, and the move of the
+// flight, which has a crew.
+func (s *Sim) positionCrewFor(ctx context.Context, f world.Flight, base string) (string, error) {
 	pos := s.minuteOf(f.Carrier)
+	was := s.flightState(f, pos)
 	fate := s.fateOf(f)
 	if !fate.ForCrew() {
 		return "", fmt.Errorf("%s is not cancelled for crew", flightName(f))
@@ -308,6 +391,9 @@ func (s *Sim) positionCrew(f world.Flight, base string) (string, error) {
 			if len(after) > 0 {
 				res += ". " + s.tell(after)
 			}
+			what := fmt.Sprintf("it rides %s from %s, and is at %s at %s", flightName(r.on), r.base, f.From, hhmm(got.Arrives))
+			airline.Made(ctx, laws.Made{Class: laws.ClassCrew, Subject: "a reserve crew of " + r.base + " for " + flightSubject(f), Was: laws.CrewReserve, On: laws.CrewCall, Is: laws.CrewDuty, What: what})
+			s.flightMoved(ctx, f, was, fmt.Sprintf("it has a reserve crew from %s and leaves at %s (+%d)", r.base, hhmm(f.DepMin+now.DepDelay), now.DepDelay), laws.FlightCover)
 			return res, nil
 		}
 		why = got.Failed
@@ -317,7 +403,7 @@ func (s *Sim) positionCrew(f world.Flight, base string) (string, error) {
 
 // actRecovery is the levers swap, ferry and position. done says the kind
 // was one of them.
-func (w seatWorld) actRecovery(code string, a airline.Action) (result string, done bool, err error) {
+func (w seatWorld) actRecovery(ctx context.Context, code string, a airline.Action) (result string, done bool, err error) {
 	s := w.s
 	if a.Kind != "swap" && a.Kind != "ferry" && a.Kind != "position" {
 		return "", false, nil
@@ -356,7 +442,7 @@ func (w seatWorld) actRecovery(code string, a airline.Action) (result string, do
 		if two == "" {
 			return "", true, fmt.Errorf("a swap needs the other aircraft: with, a tail or a flight")
 		}
-		res, err := s.swapTails(code, one, two)
+		res, err := s.swapTailsFor(ctx, code, one, two)
 		return res, true, err
 	case "ferry":
 		tail, f, err := aircraft(a.Tail, a.Flight, a.Board)
@@ -370,14 +456,14 @@ func (w seatWorld) actRecovery(code string, a airline.Action) (result string, do
 		if to == "" {
 			return "", true, fmt.Errorf("a ferry needs the flight that it is for, or a tail and the airport to")
 		}
-		res, err := s.ferryTail(code, tail, to, f, a.Minutes)
+		res, err := s.ferryTailFor(ctx, code, tail, to, f, a.Minutes)
 		return res, true, err
 	}
 	f, err := w.flightToday(code, a.Flight, a.Board)
 	if err != nil {
 		return "", true, err
 	}
-	res, err := s.positionCrew(f, a.From)
+	res, err := s.positionCrewFor(ctx, f, a.From)
 	return res, true, err
 }
 

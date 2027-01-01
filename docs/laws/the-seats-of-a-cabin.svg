@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 491 208" role="img" aria-label="The machine the seats of a cabin. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day." width="491" height="208">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 517 208" role="img" aria-label="The machine the seats of a cabin. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A name in the type of code is the command with which a party asks the move. A grey name is a move that the world makes." width="517" height="208">
 <style>
 text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;fill:#111111;font-size:12px}
 .ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
@@ -18,68 +18,68 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 .bo{fill:none;stroke:#8b8b82;stroke-width:.6}
 .band{fill:#d2d2c6}.band2{fill:#8b8b82}
 </style>
-<rect width="491" height="208" fill="#fffff8"/>
-<line x1="64.4" y1="26" x2="451" y2="26" class="lh"/>
+<rect width="517" height="208" fill="#fffff8"/>
+<line x1="64.4" y1="26" x2="477.5" y2="26" class="lh"/>
 <text x="0" y="30">loading</text>
-<line x1="64.4" y1="48" x2="451" y2="48" class="lh"/>
+<line x1="64.4" y1="48" x2="477.5" y2="48" class="lh"/>
 <text x="0" y="52">on sale</text>
-<line x1="64.4" y1="158" x2="451" y2="158" class="lh"/>
+<line x1="64.4" y1="158" x2="477.5" y2="158" class="lh"/>
 <text x="0" y="162">closed</text>
-<line x1="64.4" y1="184" x2="451" y2="184" class="lh"/>
+<line x1="64.4" y1="184" x2="477.5" y2="184" class="lh"/>
 <text x="0" y="188">cancelled</text>
 <circle cx="64.4" cy="26" r="3" class="d"/>
 <text x="71.4" y="20" class="ts tg ti">start</text>
-<path d="M64.4 26 L110.4 26 L110.4 48 L332.3 48 L332.3 158 L451 158" class="lb"/>
+<path d="M64.4 26 L110.4 26 L110.4 48 L358.8 48 L358.8 158 L477.5 158" class="lb"/>
 <g>
-<title>Open, from loading to on sale. It needs: the count has the seats of each booking of the flight that the books hold. Source: a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book.</title>
-<text x="116.4" y="41"><tspan class="ti">open</tspan></text>
+<title>Open, from loading to on sale. The world makes this move. It needs: the count has the seats of each booking of the flight that the books hold. Source: a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book.</title>
+<text x="116.4" y="41"><tspan class="ti tg">open</tspan></text>
 </g>
 <g>
-<title>Sell, from on sale to on sale. It needs: the seats that are sold, with the seats of the request, are not over the authorised capacity of the cabin; the class is open: by its ladder, or by an analyst&#x27;s forced status that confirms. A forced status opens the class to the capacity of its cabin and not past it; the request is for the flight that flies: a partner&#x27;s number is a door to that flight&#x27;s count, and has no count of its own. Source: inventory control counts the seats that are available in each fare class and opens and closes a class for sale, and overbooking is sold on purpose, to a level (en.wikipedia.org/wiki/Airline_reservations_system, en.wikipedia.org/wiki/Overselling). Seats are protected for the higher fares (en.wikipedia.org/wiki/Expected_marginal_seat_revenue). A partner that sells the flight under its own number asks the inventory of the carrier that flies, by message, for each sale: a free flow (en.wikipedia.org/wiki/Codeshare_agreement). Give back, from on sale to on sale. It needs: the cabin has the seats sold that come back. Source: the seat of a passenger who has another flight or the money back is for sale again: not read. The model: the count falls by the seats of the coupon. Authorize, from on sale to on sale. It needs: the new capacity is not under 0; the count is not over the seats of the cabin and a fifth of them. Source: inventory control has an interface to the yield management system in real time (en.wikipedia.org/wiki/Airline_reservations_system). A level under the seats that are sold refuses each later request and takes no seat from a passenger. overbooking is sold to set off the passengers who do not come (en.wikipedia.org/wiki/Overselling). How far over its seats a carrier sells is its policy: not read. The fifth is the model&#x27;s figure. Hold a class, from on sale to on sale. It needs: the class is on the ladder of the flight; the count is 0 or more; the count is not over the seats of the cabin and a fifth of them. Source: overbooking is sold to set off the passengers who do not come (en.wikipedia.org/wiki/Overselling). How far over its seats a carrier sells is its policy: not read. The fifth is the model&#x27;s figure. Force a class, from on sale to on sale. It needs: the class is on the ladder of the flight; the status is a reply code or a holding code, or none: the inventory refuses another word; a status that confirms opens the class to the authorised capacity of its cabin and not past it. Source: inventory control opens and closes a class for sale (en.wikipedia.org/wiki/Airline_reservations_system). The inventory of jetway holds the rule of a forced status. Lift the holds, from on sale to on sale. It needs: none: each hold and each forced status of the flight goes, and the optimiser has the cabins again. Source: inventory control has an interface to the yield management system in real time (en.wikipedia.org/wiki/Airline_reservations_system). A level under the seats that are sold refuses each later request and takes no seat from a passenger. Change the aircraft, from on sale to on sale. It needs: the flight has an aircraft of another layout (the machine of the flight). Source: what an inventory does when the aircraft changes: not read. The model: the seats are those of the new aircraft, the bookings stay, and the airport denies boarding or moves passengers.</title>
+<title>Sell, from on sale to on sale. The world makes this move. It needs: the seats that are sold, with the seats of the request, are not over the authorised capacity of the cabin; the class is open: by its ladder, or by an analyst&#x27;s forced status that confirms. A forced status opens the class to the capacity of its cabin and not past it; the request is for the flight that flies: a partner&#x27;s number is a door to that flight&#x27;s count, and has no count of its own. Source: inventory control counts the seats that are available in each fare class and opens and closes a class for sale, and overbooking is sold on purpose, to a level (en.wikipedia.org/wiki/Airline_reservations_system, en.wikipedia.org/wiki/Overselling). Seats are protected for the higher fares (en.wikipedia.org/wiki/Expected_marginal_seat_revenue). A partner that sells the flight under its own number asks the inventory of the carrier that flies, by message, for each sale: a free flow (en.wikipedia.org/wiki/Codeshare_agreement). Give back, from on sale to on sale. The world makes this move. It needs: the cabin has the seats sold that come back. Source: the seat of a passenger who has another flight or the money back is for sale again: not read. The model: the count falls by the seats of the coupon. Authorize, from on sale to on sale. A party asks it with the command capacity. It needs: the new capacity is not under 0; the count is not over the seats of the cabin and a fifth of them. Source: inventory control has an interface to the yield management system in real time (en.wikipedia.org/wiki/Airline_reservations_system). A level under the seats that are sold refuses each later request and takes no seat from a passenger. overbooking is sold to set off the passengers who do not come (en.wikipedia.org/wiki/Overselling). How far over its seats a carrier sells is its policy: not read. The fifth is the model&#x27;s figure. Hold a class, from on sale to on sale. A party asks it with the command authorize. It needs: the class is on the ladder of the flight; the count is 0 or more; the count is not over the seats of the cabin and a fifth of them. Source: overbooking is sold to set off the passengers who do not come (en.wikipedia.org/wiki/Overselling). How far over its seats a carrier sells is its policy: not read. The fifth is the model&#x27;s figure. Force a class, from on sale to on sale. A party asks it with the command class. It needs: the class is on the ladder of the flight; the status is a reply code or a holding code, or none: the inventory refuses another word; a status that confirms opens the class to the authorised capacity of its cabin and not past it. Source: inventory control opens and closes a class for sale (en.wikipedia.org/wiki/Airline_reservations_system). The inventory of jetway holds the rule of a forced status. Lift the holds, from on sale to on sale. A party asks it with the command lift. It needs: none: each hold and each forced status of the flight goes, and the optimiser has the cabins again. Source: inventory control has an interface to the yield management system in real time (en.wikipedia.org/wiki/Airline_reservations_system). A level under the seats that are sold refuses each later request and takes no seat from a passenger. Change the aircraft, from on sale to on sale. The world makes this move. It needs: the flight has an aircraft of another layout (the machine of the flight). Source: what an inventory does when the aircraft changes: not read. The model: the seats are those of the new aircraft, the bookings stay, and the airport denies boarding or moves passengers.</title>
 <circle cx="126.4" cy="51.6" r="3.6" class="l"/>
-<text x="136.4" y="63"><tspan class="ti">sell</tspan></text>
-<text x="136.4" y="77"><tspan class="ti">give back</tspan></text>
-<text x="136.4" y="91"><tspan class="ti">authorize</tspan></text>
-<text x="136.4" y="105"><tspan class="ti">hold a class</tspan></text>
-<text x="136.4" y="119"><tspan class="ti">force a class</tspan></text>
-<text x="136.4" y="133"><tspan class="ti">lift the holds</tspan></text>
-<text x="136.4" y="147"><tspan class="ti">change the aircraft</tspan></text>
+<text x="136.4" y="63"><tspan class="ti tg">sell</tspan></text>
+<text x="136.4" y="77"><tspan class="ti tg">give back</tspan></text>
+<text x="136.4" y="91"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">capacity</tspan> <tspan class="ti">authorize</tspan></text>
+<text x="136.4" y="105"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">authorize</tspan> <tspan class="ti">hold a class</tspan></text>
+<text x="136.4" y="119"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">class</tspan> <tspan class="ti">force a class</tspan></text>
+<text x="136.4" y="133"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">lift</tspan> <tspan class="ti">lift the holds</tspan></text>
+<text x="136.4" y="147"><tspan class="ti tg">change the aircraft</tspan></text>
 </g>
 <g>
-<title>Load again, from on sale to loading. It needs: the day of the carrier ended, or the world started again: the book is written again. Source: a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book. Load again, from cancelled to loading. It needs: the day of the carrier ended. Source: a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book. Load again, from closed to loading. It needs: the day of the carrier ended. Source: a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book.</title>
-<line x1="246.6" y1="184" x2="246.6" y2="31" class="l"/>
-<path d="M246.6 26 l-2.6 6 h5.2z" class="d"/>
-<circle cx="246.6" cy="48" r="2" class="d"/>
-<circle cx="246.6" cy="184" r="2" class="d"/>
-<circle cx="246.6" cy="158" r="2" class="d"/>
-<text x="252.6" y="41"><tspan class="ti">load again</tspan></text>
+<title>Load again, from on sale to loading. The world makes this move. It needs: the day of the carrier ended, or the world started again: the book is written again. Source: a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book. Load again, from cancelled to loading. The world makes this move. It needs: the day of the carrier ended. Source: a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book. Load again, from closed to loading. The world makes this move. It needs: the day of the carrier ended. Source: a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book.</title>
+<line x1="273.1" y1="184" x2="273.1" y2="31" class="lg"/>
+<path d="M273.1 26 l-2.6 6 h5.2z" class="dg"/>
+<circle cx="273.1" cy="48" r="2" class="dg"/>
+<circle cx="273.1" cy="184" r="2" class="dg"/>
+<circle cx="273.1" cy="158" r="2" class="dg"/>
+<text x="279.1" y="41"><tspan class="ti tg">load again</tspan></text>
 </g>
 <g>
-<title>Cancel, from on sale to cancelled. It needs: the flight is cancelled (the machine of the flight). Source: a flight that has left or is cancelled is not sold: not read.</title>
-<line x1="262.6" y1="48" x2="262.6" y2="179" class="l"/>
-<path d="M262.6 184 l-2.6 -6 h5.2z" class="d"/>
-<circle cx="262.6" cy="48" r="2" class="d"/>
-<text x="268.6" y="63"><tspan class="ti">cancel</tspan></text>
+<title>Cancel, from on sale to cancelled. The world makes this move. It needs: the flight is cancelled (the machine of the flight). Source: a flight that has left or is cancelled is not sold: not read.</title>
+<line x1="289.1" y1="48" x2="289.1" y2="179" class="lg"/>
+<path d="M289.1 184 l-2.6 -6 h5.2z" class="dg"/>
+<circle cx="289.1" cy="48" r="2" class="dg"/>
+<text x="295.1" y="63"><tspan class="ti tg">cancel</tspan></text>
 </g>
 <g>
-<title>Give back, from cancelled to cancelled. It needs: the cabin has the seats sold that come back. Source: the seat of a passenger who has another flight or the money back is for sale again: not read. The model: the count falls by the seats of the coupon.</title>
-<circle cx="278.6" cy="187.6" r="3.6" class="l"/>
-<text x="288.6" y="199"><tspan class="ti">give back</tspan></text>
+<title>Give back, from cancelled to cancelled. The world makes this move. It needs: the cabin has the seats sold that come back. Source: the seat of a passenger who has another flight or the money back is for sale again: not read. The model: the count falls by the seats of the coupon.</title>
+<circle cx="305.1" cy="187.6" r="3.6" class="lg"/>
+<text x="315.1" y="199"><tspan class="ti tg">give back</tspan></text>
 </g>
 <g>
-<title>Reinstate, from cancelled to on sale. It needs: the flight is reinstated (the machine of the flight). Source: a flight that has left or is cancelled is not sold: not read.</title>
-<line x1="316.3" y1="184" x2="316.3" y2="53" class="l"/>
-<path d="M316.3 48 l-2.6 6 h5.2z" class="d"/>
-<circle cx="316.3" cy="184" r="2" class="d"/>
-<text x="322.3" y="173"><tspan class="ti">reinstate</tspan></text>
+<title>Reinstate, from cancelled to on sale. The world makes this move. It needs: the flight is reinstated (the machine of the flight). Source: a flight that has left or is cancelled is not sold: not read.</title>
+<line x1="342.8" y1="184" x2="342.8" y2="53" class="lg"/>
+<path d="M342.8 48 l-2.6 6 h5.2z" class="dg"/>
+<circle cx="342.8" cy="184" r="2" class="dg"/>
+<text x="348.8" y="173"><tspan class="ti tg">reinstate</tspan></text>
 </g>
 <g>
-<title>Close, from on sale to closed. It needs: the flight is out (the machine of the flight). Source: a flight that has left or is cancelled is not sold: not read.</title>
-<text x="338.3" y="63"><tspan class="ti">close</tspan></text>
+<title>Close, from on sale to closed. The world makes this move. It needs: the flight is out (the machine of the flight). Source: a flight that has left or is cancelled is not sold: not read.</title>
+<text x="364.8" y="63"><tspan class="ti tg">close</tspan></text>
 </g>
 <g>
-<title>Give back, from closed to closed. It needs: a passenger who was not on board has the money back or another flight. Source: the seat of a passenger who has another flight or the money back is for sale again: not read. The model: the count falls by the seats of the coupon.</title>
-<circle cx="382.6" cy="161.6" r="3.6" class="l"/>
-<text x="392.6" y="173"><tspan class="ti">give back</tspan></text>
+<title>Give back, from closed to closed. The world makes this move. It needs: a passenger who was not on board has the money back or another flight. Source: the seat of a passenger who has another flight or the money back is for sale again: not read. The model: the count falls by the seats of the coupon.</title>
+<circle cx="409" cy="161.6" r="3.6" class="lg"/>
+<text x="419" y="173"><tspan class="ti tg">give back</tspan></text>
 </g>
 </svg>

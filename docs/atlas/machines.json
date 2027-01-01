@@ -17,6 +17,7 @@
           "from": "on the ground, fit",
           "on": "take a leg",
           "to": "on a leg",
+          "by": "swap, ferry",
           "needs": [
             "the aircraft is at the origin of the leg (L1)",
             "it is on no other leg (L2)",
@@ -29,6 +30,7 @@
           "from": "on a leg",
           "on": "end the leg",
           "to": "on the ground, fit",
+          "by": "",
           "needs": [
             "the leg is no shorter than its distance at the speed of its type (L3)"
           ],
@@ -38,6 +40,7 @@
           "from": "on the ground, fit",
           "on": "become unfit",
           "to": "on the ground, not fit",
+          "by": "",
           "needs": [],
           "source": "the model: a check that is due, or a defect that the minimum equipment list does not let fly. The list of a type: not read"
         },
@@ -45,6 +48,7 @@
           "from": "on the ground, not fit",
           "on": "become fit",
           "to": "on the ground, fit",
+          "by": "",
           "needs": [
             "the check or the work is done"
           ],
@@ -54,6 +58,7 @@
           "from": "on the ground, not fit",
           "on": "fly to a place of repair",
           "to": "on a leg",
+          "by": "ferry",
           "needs": [
             "the leg is a ferry with no passengers",
             "the ferry lands at a station where the work can be done",
@@ -81,6 +86,7 @@
           "from": "loading",
           "on": "open",
           "to": "on sale",
+          "by": "",
           "needs": [
             "the count has the seats of each booking of the flight that the books hold"
           ],
@@ -90,6 +96,7 @@
           "from": "on sale",
           "on": "sell",
           "to": "on sale",
+          "by": "",
           "needs": [
             "the seats that are sold, with the seats of the request, are not over the authorised capacity of the cabin",
             "the class is open: by its ladder, or by an analyst's forced status that confirms. A forced status opens the class to the capacity of its cabin and not past it",
@@ -101,6 +108,7 @@
           "from": "on sale",
           "on": "give back",
           "to": "on sale",
+          "by": "",
           "needs": [
             "the cabin has the seats sold that come back"
           ],
@@ -110,6 +118,7 @@
           "from": "on sale",
           "on": "authorize",
           "to": "on sale",
+          "by": "capacity",
           "needs": [
             "the new capacity is not under 0",
             "the count is not over the seats of the cabin and a fifth of them"
@@ -120,6 +129,7 @@
           "from": "on sale",
           "on": "hold a class",
           "to": "on sale",
+          "by": "authorize",
           "needs": [
             "the class is on the ladder of the flight",
             "the count is 0 or more",
@@ -131,6 +141,7 @@
           "from": "on sale",
           "on": "force a class",
           "to": "on sale",
+          "by": "class",
           "needs": [
             "the class is on the ladder of the flight",
             "the status is a reply code or a holding code, or none: the inventory refuses another word",
@@ -142,6 +153,7 @@
           "from": "on sale",
           "on": "lift the holds",
           "to": "on sale",
+          "by": "lift",
           "needs": [
             "none: each hold and each forced status of the flight goes, and the optimiser has the cabins again"
           ],
@@ -151,6 +163,7 @@
           "from": "on sale",
           "on": "change the aircraft",
           "to": "on sale",
+          "by": "",
           "needs": [
             "the flight has an aircraft of another layout (the machine of the flight)"
           ],
@@ -160,6 +173,7 @@
           "from": "on sale",
           "on": "load again",
           "to": "loading",
+          "by": "",
           "needs": [
             "the day of the carrier ended, or the world started again: the book is written again"
           ],
@@ -169,6 +183,7 @@
           "from": "on sale",
           "on": "close",
           "to": "closed",
+          "by": "",
           "needs": [
             "the flight is out (the machine of the flight)"
           ],
@@ -178,6 +193,7 @@
           "from": "on sale",
           "on": "cancel",
           "to": "cancelled",
+          "by": "",
           "needs": [
             "the flight is cancelled (the machine of the flight)"
           ],
@@ -187,6 +203,7 @@
           "from": "cancelled",
           "on": "give back",
           "to": "cancelled",
+          "by": "",
           "needs": [
             "the cabin has the seats sold that come back"
           ],
@@ -196,6 +213,7 @@
           "from": "cancelled",
           "on": "reinstate",
           "to": "on sale",
+          "by": "",
           "needs": [
             "the flight is reinstated (the machine of the flight)"
           ],
@@ -205,6 +223,7 @@
           "from": "cancelled",
           "on": "load again",
           "to": "loading",
+          "by": "",
           "needs": [
             "the day of the carrier ended"
           ],
@@ -214,6 +233,7 @@
           "from": "closed",
           "on": "give back",
           "to": "closed",
+          "by": "",
           "needs": [
             "a passenger who was not on board has the money back or another flight"
           ],
@@ -223,6 +243,7 @@
           "from": "closed",
           "on": "load again",
           "to": "loading",
+          "by": "",
           "needs": [
             "the day of the carrier ended"
           ],
@@ -256,6 +277,7 @@
           "from": "open",
           "on": "take control",
           "to": "airport control",
+          "by": "",
           "needs": [
             "another carrier flies the leg"
           ],
@@ -265,6 +287,7 @@
           "from": "open",
           "on": "check in",
           "to": "checked in",
+          "by": "",
           "needs": [
             "the passenger holds the leg",
             "the flight is not cancelled"
@@ -275,6 +298,7 @@
           "from": "airport control",
           "on": "check in",
           "to": "checked in",
+          "by": "",
           "needs": [
             "the passenger holds the leg",
             "the flight is not cancelled"
@@ -285,6 +309,7 @@
           "from": "airport control",
           "on": "give back",
           "to": "open",
+          "by": "",
           "needs": [
             "the carrier that flies the leg gives the coupon back"
           ],
@@ -294,6 +319,7 @@
           "from": "checked in",
           "on": "board",
           "to": "lifted",
+          "by": "",
           "needs": [
             "the passenger is at the gate"
           ],
@@ -303,6 +329,7 @@
           "from": "checked in",
           "on": "offload",
           "to": "open",
+          "by": "",
           "needs": [
             "the door is open"
           ],
@@ -312,6 +339,7 @@
           "from": "lifted",
           "on": "offload",
           "to": "open",
+          "by": "",
           "needs": [
             "the door is open"
           ],
@@ -321,6 +349,7 @@
           "from": "lifted",
           "on": "fly",
           "to": "flown",
+          "by": "",
           "needs": [
             "the flight has left"
           ],
@@ -330,6 +359,7 @@
           "from": "open",
           "on": "exchange",
           "to": "exchanged",
+          "by": "reaccommodate",
           "needs": [
             "the passenger holds another leg in its place"
           ],
@@ -339,6 +369,7 @@
           "from": "airport control",
           "on": "exchange",
           "to": "exchanged",
+          "by": "reaccommodate",
           "needs": [
             "the passenger holds another leg in its place"
           ],
@@ -348,6 +379,7 @@
           "from": "open",
           "on": "refund",
           "to": "refunded",
+          "by": "",
           "needs": [
             "the right to the money by the last delay, or by the fare"
           ],
@@ -357,6 +389,7 @@
           "from": "airport control",
           "on": "refund",
           "to": "refunded",
+          "by": "",
           "needs": [
             "the right to the money by the last delay, or by the fare"
           ],
@@ -366,6 +399,7 @@
           "from": "open",
           "on": "suspend",
           "to": "suspended",
+          "by": "",
           "needs": [
             "the flight left, and the passenger did not come"
           ],
@@ -392,6 +426,7 @@
           "from": "on the flight",
           "on": "move",
           "to": "moved",
+          "by": "reaccommodate",
           "needs": [
             "the flight is cancelled, or its delay gives the right",
             "a way with room under the carrier's policy"
@@ -402,6 +437,7 @@
           "from": "on the flight",
           "on": "find no flight",
           "to": "left",
+          "by": "",
           "needs": [
             "the flight is cancelled",
             "a pass tried each way of the policy"
@@ -412,6 +448,7 @@
           "from": "on the flight",
           "on": "refund",
           "to": "refunded",
+          "by": "",
           "needs": [
             "the delay as it is now gives the right to the money",
             "the coupon is open"
@@ -422,6 +459,7 @@
           "from": "left",
           "on": "move",
           "to": "moved",
+          "by": "reaccommodate",
           "needs": [
             "a later pass finds a way"
           ],
@@ -431,6 +469,7 @@
           "from": "left",
           "on": "put back",
           "to": "on the flight",
+          "by": "reinstate",
           "needs": [
             "the flight is reinstated"
           ],
@@ -440,6 +479,7 @@
           "from": "moved",
           "on": "refund",
           "to": "refunded",
+          "by": "",
           "needs": [
             "the passenger declines the new flights",
             "no coupon of them is flown or at another carrier's airport"
@@ -467,6 +507,7 @@
           "from": "at rest",
           "on": "report",
           "to": "on duty",
+          "by": "",
           "needs": [
             "10 hours of rest before the duty, and 30 hours free in the 168 before",
             "the member has a duty of the day"
@@ -477,6 +518,7 @@
           "from": "at rest",
           "on": "go on call",
           "to": "on reserve",
+          "by": "standby",
           "needs": [
             "10 hours of rest before the duty, and 30 hours free in the 168 before",
             "the member holds a reserve line, or is brought in for the day"
@@ -487,6 +529,7 @@
           "from": "on reserve",
           "on": "be called out",
           "to": "on duty",
+          "by": "reserves, position",
           "needs": [
             "the member is on call at a crew base",
             "the callout time has passed before the member is at an aircraft",
@@ -498,6 +541,7 @@
           "from": "on duty",
           "on": "fly a leg",
           "to": "on a leg as crew",
+          "by": "",
           "needs": [
             "the member is at the origin of the leg, by a leg or by the start of the duty (L4)",
             "the member is off the leg before, with the connection when the aircraft is another (L4)",
@@ -510,6 +554,7 @@
           "from": "on duty",
           "on": "ride a leg",
           "to": "on a leg as a passenger",
+          "by": "",
           "needs": [
             "the member is at the origin of the leg, by a leg or by the start of the duty (L4)",
             "the leg flies",
@@ -521,6 +566,7 @@
           "from": "on a leg as crew",
           "on": "end the leg",
           "to": "on duty",
+          "by": "",
           "needs": [],
           "source": "the OOOI time in (en.wikipedia.org/wiki/OOOI)"
         },
@@ -528,6 +574,7 @@
           "from": "on a leg as a passenger",
           "on": "end the leg",
           "to": "on duty",
+          "by": "",
           "needs": [],
           "source": "the OOOI time in (en.wikipedia.org/wiki/OOOI)"
         },
@@ -535,6 +582,7 @@
           "from": "on duty",
           "on": "be released",
           "to": "at rest",
+          "by": "",
           "needs": [
             "15 minutes after the last arrival"
           ],
@@ -544,6 +592,7 @@
           "from": "on reserve",
           "on": "be released",
           "to": "at rest",
+          "by": "",
           "needs": [],
           "source": "the model: a reserve that is not called is released when the day ends"
         },
@@ -551,6 +600,7 @@
           "from": "at rest",
           "on": "call in sick",
           "to": "sick",
+          "by": "",
           "needs": [],
           "source": "the model: a member who has not reported can call in sick"
         },
@@ -558,6 +608,7 @@
           "from": "on reserve",
           "on": "call in sick",
           "to": "sick",
+          "by": "",
           "needs": [],
           "source": "the model: a reserve who calls in sick is off the list of reserves"
         },
@@ -565,6 +616,7 @@
           "from": "on duty",
           "on": "call in sick",
           "to": "sick",
+          "by": "",
           "needs": [
             "the member has flown no leg of the duty"
           ],
@@ -574,6 +626,7 @@
           "from": "sick",
           "on": "be fit again",
           "to": "at rest",
+          "by": "",
           "needs": [],
           "source": "the model: the next day"
         }
@@ -603,6 +656,7 @@
           "from": "scheduled",
           "on": "retime",
           "to": "scheduled",
+          "by": "retime",
           "needs": [
             "the time is after the present (L6)",
             "the time is not before the time of the schedule (L7)",
@@ -616,6 +670,7 @@
           "from": "scheduled",
           "on": "take another aircraft",
           "to": "scheduled",
+          "by": "swap",
           "needs": [
             "the other aircraft is of the type of the flight",
             "an aircraft is at the airport, fit to fly and turned (the aircraft's machine)"
@@ -626,6 +681,7 @@
           "from": "scheduled",
           "on": "substitute",
           "to": "scheduled",
+          "by": "substitute",
           "needs": [
             "the other aircraft is at the airport, fit to fly and turned",
             "the crew can fly the other type: the model's crews are qualified for 1 of 3 fleets (regional, narrow-body, wide-body)",
@@ -640,6 +696,7 @@
           "from": "scheduled",
           "on": "wait for connections",
           "to": "scheduled",
+          "by": "wait N",
           "needs": [
             "the wait is 20 minutes at the most",
             "the counter's last wave has not passed",
@@ -653,15 +710,28 @@
           "from": "scheduled",
           "on": "lose its aircraft or its crew",
           "to": "uncovered",
+          "by": "",
           "needs": [
             "no aircraft or no crew can be there"
           ],
           "source": "the model: the plan finds that the aircraft or the crew cannot be there"
         },
         {
+          "from": "scheduled",
+          "on": "be cancelled in the plan",
+          "to": "uncovered",
+          "by": "",
+          "needs": [
+            "the plan holds the flight cancelled for another cause than its aircraft or its crew: the record of a recorded day, a desk, an airport that closed",
+            "the world has heard no cancellation"
+          ],
+          "source": "the model: the world is told of a cancellation 2 hours before the time of the flight, and the plan holds it before that"
+        },
+        {
           "from": "uncovered",
-          "on": "get an aircraft and a crew",
+          "on": "be covered",
           "to": "scheduled",
+          "by": "swap, ferry, position, reserves, retime, reinstate",
           "needs": [
             "the world has heard no cancellation",
             "an aircraft is at the airport, fit to fly and turned (the aircraft's machine)",
@@ -674,6 +744,7 @@
           "from": "scheduled",
           "on": "cancel",
           "to": "cancelled",
+          "by": "cancel",
           "needs": [],
           "source": "the carrier's own rule: not read. The model has the lever of a seat (cancel)"
         },
@@ -681,6 +752,7 @@
           "from": "uncovered",
           "on": "cancel",
           "to": "cancelled",
+          "by": "cancel",
           "needs": [],
           "source": "the carrier's own rule: not read. The model has the lever of a seat (cancel), and the desk 2 hours before the time of the flight"
         },
@@ -688,6 +760,7 @@
           "from": "cancelled",
           "on": "reinstate",
           "to": "scheduled",
+          "by": "reinstate",
           "needs": [
             "the time is the notice or more after the present",
             "the time is not before the time of the schedule (L7)",
@@ -701,6 +774,7 @@
           "from": "scheduled",
           "on": "leave the gate",
           "to": "out",
+          "by": "",
           "needs": [
             "the time is after the present (L6)",
             "the time is not before the time of the schedule (L7)",
@@ -714,6 +788,7 @@
           "from": "out",
           "on": "return to the gate",
           "to": "scheduled",
+          "by": "",
           "needs": [],
           "source": "the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read. The model does not make this move"
         },
@@ -721,6 +796,7 @@
           "from": "out",
           "on": "take off",
           "to": "off",
+          "by": "",
           "needs": [],
           "source": "the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read"
         },
@@ -728,6 +804,7 @@
           "from": "off",
           "on": "land",
           "to": "on",
+          "by": "",
           "needs": [
             "the leg is no shorter than its distance at the speed of its type (L3)"
           ],
@@ -737,6 +814,7 @@
           "from": "off",
           "on": "land at another airport",
           "to": "diverted",
+          "by": "",
           "needs": [
             "the destination takes no landing, or a night rule closes it"
           ],
@@ -746,6 +824,7 @@
           "from": "on",
           "on": "arrive at the gate",
           "to": "in",
+          "by": "",
           "needs": [],
           "source": "the OOOI times of ACARS: out, off, on, in (en.wikipedia.org/wiki/OOOI). The movement message of IATA's Airport Handling Manual 780: not read"
         }
@@ -753,7 +832,7 @@
     },
     {
       "id": "what-a-party-knows-of-a-flights-time",
-      "class": "flight",
+      "class": "notice",
       "name": "what a party knows of a flight's time",
       "start": "holds the schedule",
       "states": [
@@ -767,6 +846,7 @@
           "from": "holds the schedule",
           "on": "tell a time",
           "to": "holds a new time",
+          "by": "retime",
           "needs": [
             "the time is another one than the schedule's",
             "the flight has not left"
@@ -777,6 +857,7 @@
           "from": "holds a new time",
           "on": "tell a time",
           "to": "holds a new time",
+          "by": "retime",
           "needs": [
             "the time is another one than the party holds",
             "the flight has not left"
@@ -787,6 +868,7 @@
           "from": "holds the schedule",
           "on": "tell the cancellation",
           "to": "knows it is cancelled",
+          "by": "cancel",
           "needs": [
             "the world has heard the cancellation"
           ],
@@ -796,6 +878,7 @@
           "from": "holds a new time",
           "on": "tell the cancellation",
           "to": "knows it is cancelled",
+          "by": "cancel",
           "needs": [
             "the world has heard the cancellation"
           ],
@@ -805,6 +888,7 @@
           "from": "knows it is cancelled",
           "on": "tell that it flies again",
           "to": "holds the schedule",
+          "by": "reinstate",
           "needs": [
             "the flight is reinstated",
             "the party held the schedule's time"
@@ -815,6 +899,7 @@
           "from": "knows it is cancelled",
           "on": "tell that it flies again at the time that it held",
           "to": "holds a new time",
+          "by": "reinstate",
           "needs": [
             "the flight is reinstated",
             "the party held another time than the schedule's"
@@ -848,6 +933,7 @@
           "from": "priced",
           "on": "sell",
           "to": "held",
+          "by": "",
           "needs": [
             "the fare is the fare of the passenger's kind",
             "the cabin's count gave the seat",
@@ -860,6 +946,7 @@
           "from": "held",
           "on": "earn",
           "to": "earned",
+          "by": "",
           "needs": [
             "the passenger was on board of a flight that left",
             "the flight that flew is named"
@@ -870,6 +957,7 @@
           "from": "held",
           "on": "no show",
           "to": "unflown",
+          "by": "",
           "needs": [
             "the flight left",
             "the coupon was not lifted"
@@ -880,6 +968,7 @@
           "from": "held",
           "on": "refund",
           "to": "refunded",
+          "by": "",
           "needs": [
             "the coupon is open or under airport control",
             "the carrier that issued the ticket makes the refund",
@@ -891,6 +980,7 @@
           "from": "held",
           "on": "exchange",
           "to": "exchanged",
+          "by": "reaccommodate",
           "needs": [
             "the coupon is open or under airport control",
             "a new coupon takes the value"
@@ -901,6 +991,7 @@
           "from": "unflown",
           "on": "keep",
           "to": "kept",
+          "by": "",
           "needs": [
             "the fare's rule gives no money back after the flight left"
           ],
@@ -910,6 +1001,7 @@
           "from": "unflown",
           "on": "refund",
           "to": "refunded",
+          "by": "",
           "needs": [
             "the fare's rule gives the money back after the flight left, less its fee",
             "the carrier that issued the ticket makes the refund"
@@ -920,6 +1012,7 @@
           "from": "unflown",
           "on": "exchange",
           "to": "exchanged",
+          "by": "reaccommodate",
           "needs": [
             "the fare's rule lets the value pay for a new ticket, less its fee"
           ],
@@ -945,6 +1038,7 @@
           "from": "open",
           "on": "divide",
           "to": "divided",
+          "by": "",
           "needs": [
             "the period ended",
             "2 or more partners flew seats on the venture's routes",
@@ -956,6 +1050,7 @@
           "from": "divided",
           "on": "settle",
           "to": "settled",
+          "by": "",
           "needs": [
             "the payments between the partners add up to 0"
           ],
@@ -983,6 +1078,7 @@
           "from": "open",
           "on": "be assigned",
           "to": "held",
+          "by": "",
           "needs": [
             "the flight can be at the airport at the time: the time is not before its time of the schedule there (L7)",
             "no other flight holds the time"
@@ -993,6 +1089,7 @@
           "from": "held",
           "on": "be exchanged",
           "to": "held",
+          "by": "subs",
           "needs": [
             "the 2 flights are of 1 carrier",
             "each of the 2 has a slot of the programme",
@@ -1003,8 +1100,21 @@
         },
         {
           "from": "held",
+          "on": "be improved",
+          "to": "held",
+          "by": "ready",
+          "needs": [
+            "the slot is of a regulation that takes the message, and not of a program of the command centre of the United States",
+            "an earlier time of the regulation is free",
+            "the flight can be at the airport at the time: the time is not before its time of the schedule there (L7)"
+          ],
+          "source": "the ready message (REA) of a flight that can leave before its slot, and the slot revision that answers it: Eurocontrol's manual for the users of the flow management was not read. The model: internal/dayplan, Plan.Ready"
+        },
+        {
+          "from": "held",
           "on": "be given back",
           "to": "open",
+          "by": "",
           "needs": [
             "the flight is cancelled, or has a later time"
           ],
@@ -1014,6 +1124,7 @@
           "from": "held",
           "on": "be used",
           "to": "used",
+          "by": "",
           "needs": [
             "the flight leaves at the controlled time"
           ],
@@ -1023,6 +1134,7 @@
           "from": "open",
           "on": "end with the programme",
           "to": "ended",
+          "by": "",
           "needs": [],
           "source": "the end of a programme: not read. The model: the times end, and the rate is the airport's own"
         },
@@ -1030,6 +1142,7 @@
           "from": "held",
           "on": "end with the programme",
           "to": "ended",
+          "by": "",
           "needs": [],
           "source": "the end of a programme: not read. The model: the times end, and the rate is the airport's own"
         }

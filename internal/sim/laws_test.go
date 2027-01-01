@@ -149,7 +149,7 @@ func TestThePictureOfAReserve(t *testing.T) {
 	// A flight whose time has passed is out, also when the loop has not
 	// flown it, and it is in at its time of arrival: UA1 leaves at 1700
 	// (1020) and is at ORD at 1900 (1140).
-	for now, want := range map[int]laws.State{1019: laws.FlightScheduled, 1020: laws.FlightOut, 1139: laws.FlightOut, 1140: laws.FlightIn} {
+	for now, want := range map[int]laws.State{1019: laws.FlightScheduled, 1020: laws.FlightOff, 1139: laws.FlightOff, 1140: laws.FlightIn} {
 		if got := s.flightState(m.Flights[0], now); got != want {
 			t.Errorf("UA1 at %s is %s, want %s", laws.Clock(now), got, want)
 		}
@@ -180,7 +180,7 @@ func TestADefectDoesNotDelayAFlightThatHasLeft(t *testing.T) {
 	}
 	_, err := s.inject(ctx, nocEvent{Kind: "aog", Flight: "UA0113", Board: "DEN"})
 	var no *laws.Refusal
-	if !errors.As(err, &no) || no.Is != laws.FlightOut || no.Asked != laws.FlightRetime || no.Error() != "flight UA0113 from DEN is out and cannot retime. Nothing more can be asked of it." {
+	if !errors.As(err, &no) || no.Is != laws.FlightOff || no.Asked != laws.FlightRetime || no.Error() != "flight UA0113 from DEN is off and cannot retime. Nothing can be asked of it." {
 		t.Errorf("a defect before a flight that has left: %v", err)
 	}
 	if a := s.fateOf(left); a.DepDelay != 0 || a.Own != 0 {
@@ -196,7 +196,7 @@ func TestADefectDoesNotDelayAFlightThatHasLeft(t *testing.T) {
 		} `json:"refusal"`
 	}
 	json.Unmarshal(rec.Body.Bytes(), &body) //nolint:errcheck
-	if rec.Code != 409 || body.Refusal == nil || body.Refusal.Class != "flight" || body.Refusal.Is != "out" || body.Refusal.Asked != "retime" {
+	if rec.Code != 409 || body.Refusal == nil || body.Refusal.Class != "flight" || body.Refusal.Is != "off" || body.Refusal.Asked != "retime" {
 		t.Errorf("the route answers %d %s", rec.Code, rec.Body.String())
 	}
 	if _, err := s.inject(ctx, nocEvent{Kind: "aog", Flight: "UA0116", Board: "MSP"}); err != nil {
@@ -286,7 +286,7 @@ func TestAFerryThroughTheToolIsALegOfTheWorld(t *testing.T) {
 		s.fate.Depart(f, 7*60)
 	}
 	code, body := act(airline.Action{Kind: "ferry", Flight: "UA0101", Board: "ORD"})
-	if class, is, asked, why := refusalOf(body); code != 409 || class != "flight" || is != "out" || asked != "get an aircraft and a crew" || why != "a ferry is for a flight that is still to leave" {
+	if class, is, asked, why := refusalOf(body); code != 409 || class != "flight" || is != "off" || asked != "be covered" || why != "a ferry is for a flight that is still to leave" {
 		t.Errorf("a ferry for a flight that has left: %d %v", code, body)
 	}
 	if got := s.fate.Ferries("UA"); len(got) != 0 {
@@ -500,7 +500,7 @@ func TestARetimeCoversAFlightThatWaitsForItsCrew(t *testing.T) {
 		t.Fatalf("UA2 after the swap: %+v with %s, %s\nwant a flight with N2 that the plan expects to cancel for a crew that is 185 minutes late", a, s.fate.Aircraft(two), s.flightState(two, now))
 	}
 	code, body = act(airline.Action{Kind: "retime", Flight: "UA0002", Board: "BOS", Minutes: 100})
-	if class, is, asked, why := refusalOf(body); code != 409 || class != "flight" || is != "uncovered" || asked != "retime" || !strings.Contains(why, "it cannot leave at 1210, 100 minutes after its schedule") || !strings.Contains(why, "The soonest that it can leave is 1410, with 220 minutes") {
+	if class, is, asked, why := refusalOf(body); code != 409 || class != "flight" || is != "uncovered" || asked != "be covered" || !strings.Contains(why, "it cannot leave at 1210, 100 minutes after its schedule") || !strings.Contains(why, "The soonest that it can leave is 1410, with 220 minutes") {
 		t.Errorf("a retime of UA2 to 1210: %d %v\nwant the refusal of an uncovered flight with the soonest time, 1410", code, body)
 	}
 	if a := s.fateOf(two); !a.Cancelled || s.flightState(two, now) != laws.FlightUncovered {
@@ -515,8 +515,8 @@ func TestARetimeCoversAFlightThatWaitsForItsCrew(t *testing.T) {
 		t.Fatalf("the retime of UA2 has no move: %v", body)
 	}
 	first, _ := moves[0].(map[string]any)
-	if first["class"] != "flight" || first["subject"] != "UA0002 from BOS" || first["was"] != "uncovered" || first["on"] != "get an aircraft and a crew" || first["is"] != "scheduled" {
-		t.Errorf("the first move of the retime is %v\nwant UA0002 from BOS: uncovered, get an aircraft and a crew, scheduled", first)
+	if first["class"] != "flight" || first["subject"] != "UA0002 from BOS" || first["was"] != "uncovered" || first["on"] != "be covered" || first["is"] != "scheduled" {
+		t.Errorf("the first move of the retime is %v\nwant UA0002 from BOS: uncovered, be covered, scheduled", first)
 	}
 	if a := s.fateOf(two); a.Cancelled || a.DepDelay != 220 || a.ArrDelay != 220 || s.fate.Aircraft(two) != "N2" || s.flightState(two, now) != laws.FlightScheduled {
 		t.Errorf("UA2 after the retime: %+v with %s, %s", a, s.fate.Aircraft(two), s.flightState(two, now))
@@ -585,5 +585,83 @@ func TestTheWorldHasHeardACancellationFromTheFirstThatHoldsIt(t *testing.T) {
 	}
 	if final["UA103 ORD-DEN"] || !final["UA107 DEN-ORD"] || !final["UA111 ORD-DEN"] {
 		t.Errorf("the picture has heard UA103 %v, UA107 %v, UA111 %v\nwant false, true, true", final["UA103 ORD-DEN"], final["UA107 DEN-ORD"], final["UA111 ORD-DEN"])
+	}
+}
+
+// A lever that is a move of a machine answers with its moves, and not with
+// "done" alone. The stream "tools" found on 31 December 2026 that the
+// levers reinstate, swap, ferry, standby, position, reserves and ready
+// named no class and told no move.
+//
+// In the world of the laws at 0500, through the route of a seat:
+//
+//   - standby, 1 crew at ORD: 1 move of the class crew member, "go on
+//     call", from at rest to on reserve.
+//   - swap of N1 and N3: each has 4 legs that have not left. 8 flights take
+//     another aircraft: 8 moves of the class flight, each from scheduled to
+//     scheduled.
+//   - cancel of UA120, then reinstate: the move of the reinstate is of the
+//     class flight, from cancelled to scheduled.
+//   - cancel of UA113, DEN to MSP at 0700: N4 stays at DEN, and UA114 has no
+//     aircraft at MSP. The ferry of N4 to MSP is for UA114: the first move
+//     is of the class aircraft, "take a leg", and the second is of the
+//     flight UA114, which gets an aircraft and a crew.
+//   - a ferry of N2 to BOS, by tail. N2 has 4 legs, and no leg from BOS
+//     waits for an aircraft: the ferry is for no leg, and flies when N2
+//     has flown its last leg. UA108 is at DEN at 1845, and the ferry
+//     leaves 30 minutes later, at 1915. No leg loses its aircraft, and the
+//     answer has the move of N2. A ferry that takes an aircraft from a leg
+//     is refused: the test of that is in internal/dayplan.
+func TestTheLeversOfRecoveryTellTheirMoves(t *testing.T) {
+	s := bootLawsOf(t, lawsManifest())
+	act := lawsSeat(t, s)
+	moves := func(body map[string]any) []map[string]any {
+		var out []map[string]any
+		list, _ := body["moves"].([]any)
+		for _, m := range list {
+			mv, _ := m.(map[string]any)
+			out = append(out, mv)
+		}
+		return out
+	}
+	code, body := act(airline.Action{Kind: "standby", Board: "ORD", Count: 1})
+	if mv := moves(body); code != 200 || len(mv) != 1 || mv[0]["class"] != "crew member" || mv[0]["on"] != "go on call" || mv[0]["was"] != "at rest" || mv[0]["is"] != "on reserve" {
+		t.Errorf("standby: %d %v", code, body)
+	}
+	code, body = act(airline.Action{Kind: "swap", Tail: "N1", With: "N3"})
+	mv := moves(body)
+	if code != 200 || len(mv) != 8 {
+		t.Fatalf("the swap of N1 and N3: %d with %d moves, want 8: %v", code, len(mv), body)
+	}
+	for _, m := range mv {
+		if m["class"] != "flight" || m["on"] != "take another aircraft" || m["was"] != "scheduled" || m["is"] != "scheduled" {
+			t.Errorf("a move of the swap: %v", m)
+		}
+	}
+	if code, body = act(airline.Action{Kind: "cancel", Flight: "UA0120", Board: "MSP"}); code != 200 {
+		t.Fatalf("cancel of UA120: %d %v", code, body)
+	}
+	code, body = act(airline.Action{Kind: "reinstate", Flight: "UA0120", Board: "MSP"})
+	if mv := moves(body); code != 200 || len(mv) == 0 || mv[0]["class"] != "flight" || mv[0]["subject"] != "UA0120 from MSP" || mv[0]["on"] != "reinstate" || mv[0]["was"] != "cancelled" || mv[0]["is"] != "scheduled" {
+		t.Errorf("reinstate of UA120: %d %v", code, body)
+	}
+	if code, body = act(airline.Action{Kind: "cancel", Flight: "UA0113", Board: "DEN"}); code != 200 {
+		t.Fatalf("cancel of UA113: %d %v", code, body)
+	}
+	code, body = act(airline.Action{Kind: "ferry", Tail: "N4", To: "MSP"})
+	mv = moves(body)
+	if code != 200 || len(mv) != 2 || mv[0]["class"] != "aircraft" || mv[0]["subject"] != "N4" || mv[0]["on"] != "take a leg" ||
+		mv[1]["class"] != "flight" || mv[1]["subject"] != "UA0114 from MSP" || mv[1]["on"] != "be covered" || mv[1]["was"] != "uncovered" || mv[1]["is"] != "scheduled" {
+		t.Errorf("the ferry of N4 to MSP: %d %v", code, body)
+	}
+	code, body = act(airline.Action{Kind: "ferry", Tail: "N2", To: "BOS"})
+	mv = moves(body)
+	if said, _ := body["result"].(string); code != 200 || len(mv) != 1 || mv[0]["class"] != "aircraft" || mv[0]["subject"] != "N2" || !strings.Contains(said, "off 1915") {
+		t.Errorf("the ferry of N2 to BOS: %d %v", code, body)
+	}
+	for _, l := range s.lawsPictureAt("UA", lawsStart).Legs {
+		if l.Cancelled && l.ID != "UA113 DEN-MSP" {
+			t.Errorf("%s is cancelled after the ferries", l.ID)
+		}
 	}
 }

@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 369 112" role="img" aria-label="The machine the passenger of a disrupted leg. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves." width="369" height="112">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 518 112" role="img" aria-label="The machine the passenger of a disrupted leg. A row is a state, and a mark is a move from the row with its dot to the row with its point. The dot at the left is the state of a new thing, and the heavy line is the usual day. A bar ends the row of a state that no move leaves. A name in the type of code is the command with which a party asks the move. A grey name is a move that the world makes." width="518" height="112">
 <style>
 text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book Antiqua',Georgia,serif;fill:#111111;font-size:12px}
 .ts{font-size:10.4px}.tb{font-size:13px}.tt{font-size:17px}
@@ -18,46 +18,46 @@ text{font-family:'ET Book','Iowan Old Style','Palatino Linotype',Palatino,'Book 
 .bo{fill:none;stroke:#8b8b82;stroke-width:.6}
 .band{fill:#d2d2c6}.band2{fill:#8b8b82}
 </style>
-<rect width="369" height="112" fill="#fffff8"/>
-<line x1="76.2" y1="26" x2="329.4" y2="26" class="lh"/>
+<rect width="518" height="112" fill="#fffff8"/>
+<line x1="76.2" y1="26" x2="478.2" y2="26" class="lh"/>
 <text x="0" y="30">on the flight</text>
-<line x1="76.2" y1="48" x2="329.4" y2="48" class="lh"/>
+<line x1="76.2" y1="48" x2="478.2" y2="48" class="lh"/>
 <text x="0" y="52">left</text>
-<line x1="76.2" y1="70" x2="329.4" y2="70" class="lh"/>
+<line x1="76.2" y1="70" x2="478.2" y2="70" class="lh"/>
 <text x="0" y="74">moved</text>
-<line x1="76.2" y1="92" x2="329.4" y2="92" class="lh"/>
+<line x1="76.2" y1="92" x2="478.2" y2="92" class="lh"/>
 <text x="0" y="96">refunded</text>
-<line x1="329.4" y1="87" x2="329.4" y2="97" class="lb"/>
-<text x="334.4" y="95.5" class="ts tg ti">end</text>
+<line x1="478.2" y1="87" x2="478.2" y2="97" class="lb"/>
+<text x="483.2" y="95.5" class="ts tg ti">end</text>
 <circle cx="76.2" cy="26" r="3" class="d"/>
 <text x="83.2" y="20" class="ts tg ti">start</text>
-<path d="M76.2 26 L284.7 26 L284.7 70 L329.4 70" class="lb"/>
+<path d="M76.2 26 L346.3 26 L346.3 70 L478.2 70" class="lb"/>
 <g>
-<title>Find no flight, from on the flight to left. It needs: the flight is cancelled; a pass tried each way of the policy. Source: the model.</title>
-<line x1="122.2" y1="26" x2="122.2" y2="43" class="l"/>
-<path d="M122.2 48 l-2.6 -6 h5.2z" class="d"/>
-<circle cx="122.2" cy="26" r="2" class="d"/>
-<text x="128.2" y="41"><tspan class="ti">find no flight</tspan></text>
+<title>Find no flight, from on the flight to left. The world makes this move. It needs: the flight is cancelled; a pass tried each way of the policy. Source: the model.</title>
+<line x1="122.2" y1="26" x2="122.2" y2="43" class="lg"/>
+<path d="M122.2 48 l-2.6 -6 h5.2z" class="dg"/>
+<circle cx="122.2" cy="26" r="2" class="dg"/>
+<text x="128.2" y="41"><tspan class="ti tg">find no flight</tspan></text>
 </g>
 <g>
-<title>Refund, from on the flight to refunded. It needs: the delay as it is now gives the right to the money; the coupon is open. Source: Regulation 261, Article 6(1)(iii); 14 CFR 260.2. Refund, from moved to refunded. It needs: the passenger declines the new flights; no coupon of them is flown or at another carrier&#x27;s airport. Source: Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund.</title>
-<line x1="205.9" y1="26" x2="205.9" y2="87" class="l"/>
-<path d="M205.9 92 l-2.6 -6 h5.2z" class="d"/>
-<circle cx="205.9" cy="26" r="2" class="d"/>
-<circle cx="205.9" cy="70" r="2" class="d"/>
-<text x="211.9" y="85"><tspan class="ti">refund</tspan></text>
+<title>Refund, from on the flight to refunded. The world makes this move. It needs: the delay as it is now gives the right to the money; the coupon is open. Source: Regulation 261, Article 6(1)(iii); 14 CFR 260.2. Refund, from moved to refunded. The world makes this move. It needs: the passenger declines the new flights; no coupon of them is flown or at another carrier&#x27;s airport. Source: Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund.</title>
+<line x1="205.9" y1="26" x2="205.9" y2="87" class="lg"/>
+<path d="M205.9 92 l-2.6 -6 h5.2z" class="dg"/>
+<circle cx="205.9" cy="26" r="2" class="dg"/>
+<circle cx="205.9" cy="70" r="2" class="dg"/>
+<text x="211.9" y="85"><tspan class="ti tg">refund</tspan></text>
 </g>
 <g>
-<title>Put back, from left to on the flight. It needs: the flight is reinstated. Source: the model.</title>
+<title>Put back, from left to on the flight. A party asks it with the command reinstate. It needs: the flight is reinstated. Source: the model.</title>
 <line x1="221.9" y1="48" x2="221.9" y2="31" class="l"/>
 <path d="M221.9 26 l-2.6 6 h5.2z" class="d"/>
 <circle cx="221.9" cy="48" r="2" class="d"/>
-<text x="227.9" y="41"><tspan class="ti">put back</tspan></text>
+<text x="227.9" y="41"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">reinstate</tspan> <tspan class="ti">put back</tspan></text>
 </g>
 <g>
-<title>Move, from on the flight to moved. It needs: the flight is cancelled, or its delay gives the right; a way with room under the carrier&#x27;s policy. Source: Regulation (EC) 261/2004, Article 8(1)(b). Move, from left to moved. It needs: a later pass finds a way. Source: Regulation 261, Article 8(1)(b).</title>
-<line x1="284.7" y1="26" x2="284.7" y2="26" class="l"/>
-<circle cx="284.7" cy="48" r="2.8" class="d"/>
-<text x="290.7" y="41"><tspan class="ti">move</tspan></text>
+<title>Move, from on the flight to moved. A party asks it with the command reaccommodate. It needs: the flight is cancelled, or its delay gives the right; a way with room under the carrier&#x27;s policy. Source: Regulation (EC) 261/2004, Article 8(1)(b). Move, from left to moved. A party asks it with the command reaccommodate. It needs: a later pass finds a way. Source: Regulation 261, Article 8(1)(b).</title>
+<line x1="346.3" y1="26" x2="346.3" y2="26" class="l"/>
+<circle cx="346.3" cy="48" r="2.8" class="d"/>
+<text x="352.3" y="41"><tspan style="font-family:ui-monospace,Menlo,Consolas,monospace;font-size:.86em">reaccommodate</tspan> <tspan class="ti">move</tspan></text>
 </g>
 </svg>

@@ -1007,6 +1007,8 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		if got < n {
 			res += fmt.Sprintf(": %d were asked for, and no more members of %s are on a day off", n, base)
 		}
+		airline.Made(ctx, laws.Made{Class: laws.ClassCrew, Subject: fmt.Sprintf("%d crews of %s at %s on a day off", got, code, base), Was: laws.CrewRest, On: laws.CrewStandby, Is: laws.CrewReserve,
+			What: fmt.Sprintf("%d captains, %d first officers and %d flight attendants are on call for the rest of the day", got, got, 2*got)})
 		return res, nil
 	case "respond":
 		if s.Workforce == nil {
@@ -1028,7 +1030,7 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 	if result, done, err := w.actRevenue(ctx, code, a); done {
 		return result, err
 	}
-	if result, done, err := w.actRecovery(code, a); done {
+	if result, done, err := w.actRecovery(ctx, code, a); done {
 		return result, err
 	}
 	if result, done, err := w.actSolve(ctx, code, a); done {
@@ -1113,7 +1115,14 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		}
 		return res, nil
 	case "reinstate":
-		return s.reinstate(ctx, t, f, day, a.Minutes)
+		was := s.flightState(f, s.minuteOf(f.Carrier))
+		res, err := s.reinstate(ctx, t, f, day, a.Minutes)
+		if err == nil {
+			// The move of the flight: it was cancelled and flies again, or
+			// the plan expected to cancel it and has it again.
+			s.flightMoved(ctx, f, was, res, laws.FlightReinstate, laws.FlightCover)
+		}
+		return res, err
 	case "retime":
 		// The moves that were made are a value of the lever (retime.go):
 		// 1 line gives them to the seat when the edge is on main.
@@ -1190,7 +1199,24 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		if fate.Program != "" {
 			return "", fmt.Errorf("%s is in the %s %s of the command centre of the United States, which takes no REA: its time improves by compression, by subs or by moveup", a.Flight, kindName(fate.Program), fate.Regulation)
 		}
-		return s.readyForImprovement(ctx, t, f, day)
+		// The slot of the flight is the thing that the lever moves: it is
+		// improved, or given back when the flight is no longer held. A
+		// message that improves nothing is a refusal of the slot's machine,
+		// and not "done".
+		slot := "the slot of " + flightSubject(f) + " in " + fate.Regulation
+		res, err := s.readyForImprovement(ctx, t, f, day)
+		if err != nil {
+			return "", err
+		}
+		switch now := s.fateOf(f); {
+		case now.CTOT <= 0:
+			airline.Made(ctx, laws.Made{Class: laws.ClassSlot, Subject: slot, Was: laws.SlotHeld, On: laws.SlotGiveBack, Is: laws.SlotOpen, What: "the flight is no longer held, and leaves at " + hhmm(f.DepMin+now.DepDelay)})
+		case now.ATFM < fate.ATFM:
+			airline.Made(ctx, laws.Made{Class: laws.ClassSlot, Subject: slot, Was: laws.SlotHeld, On: laws.SlotImprove, Is: laws.SlotHeld, What: fmt.Sprintf("the controlled time is %s, and was %s", hhmm(now.CTOT), hhmm(fate.CTOT))})
+		default:
+			return "", laws.SlotDay.Refuse(slot, laws.SlotHeld, laws.SlotImprove, fmt.Sprintf("the message was sent, and no time is free before %s in %s", hhmm(fate.CTOT), fate.Regulation))
+		}
+		return res, nil
 	case "reserves":
 		if !fate.Cancelled || !strings.HasPrefix(fate.Reason, "crew") {
 			return "", fmt.Errorf("%s is not a crew cancellation", a.Flight)
@@ -1198,8 +1224,19 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		if pos >= float64(f.DepMin-cancelledBefore) {
 			return "", fmt.Errorf("too late: the cancellation has been announced")
 		}
+		was := s.flightState(f, int(pos))
+		// called tells the moves of the lever: a reserve crew is called out,
+		// and the flight has a crew.
+		called := func(res string) {
+			airline.Made(ctx, laws.Made{Class: laws.ClassCrew, Subject: "a reserve crew at " + f.From + " for " + flightSubject(f), Was: laws.CrewReserve, On: laws.CrewCall, Is: laws.CrewDuty, What: res})
+			s.flightMoved(ctx, f, was, res, laws.FlightCover)
+		}
 		if s.Workforce != nil && s.Workforce.Roster(code) != nil {
-			return s.callStandbyReserve(f)
+			res, err := s.callStandbyReserve(f)
+			if err == nil {
+				called(res)
+			}
+			return res, err
 		}
 		s.dayPlan(carrier).Update(f, func(pf *dayplan.Flight) {
 			pf.Cancelled, pf.Reason, pf.Code = false, "", ""
@@ -1208,7 +1245,9 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 			pf.ArrDelay += dayplan.ReserveCall
 		})
 		s.replan(f)
-		return fmt.Sprintf("reserves called: departs %s", hhmm(f.DepMin+fate.DepDelay+dayplan.ReserveCall)), nil
+		res := fmt.Sprintf("reserves called: departs %s", hhmm(f.DepMin+fate.DepDelay+dayplan.ReserveCall))
+		called(res)
+		return res, nil
 	}
 	return "", fmt.Errorf("no such action %q", a.Kind)
 }

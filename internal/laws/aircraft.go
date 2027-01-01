@@ -32,12 +32,12 @@ const (
 
 // Airframe is the machine of an aircraft.
 var Airframe = Register(&Machine{Class: ClassAircraft, Name: "an aircraft", Start: AircraftReady, Moves: []Move{
-	{AircraftReady, AircraftTake, AircraftOnLeg, []string{"the aircraft is at the origin of the leg (L1)", "it is on no other leg (L2)", "it has been on the ground for the turn of the leg (L2)", "the leg has a flight crew (L5)"},
+	{AircraftReady, AircraftTake, AircraftOnLeg, "swap, ferry", []string{"the aircraft is at the origin of the leg (L1)", "it is on no other leg (L2)", "it has been on the ground for the turn of the leg (L2)", "the leg has a flight crew (L5)"},
 		"nothing moves an aircraft but a leg: the owner's rule of 31 December 2026. The turn is the model's: the minimum of the type, and no more than the schedule gives"},
-	{AircraftOnLeg, AircraftFinish, AircraftReady, []string{"the leg is no shorter than its distance at the speed of its type (L3)"}, "the OOOI time in (en.wikipedia.org/wiki/OOOI)"},
-	{AircraftReady, AircraftGround, AircraftGrounded, nil, "the model: a check that is due, or a defect that the minimum equipment list does not let fly. The list of a type: not read"},
-	{AircraftGrounded, AircraftRelease, AircraftReady, []string{"the check or the work is done"}, "the model: the hours of a check and of the work on a defect are the world's"},
-	{AircraftGrounded, AircraftPermit, AircraftOnLeg, []string{"the leg is a ferry with no passengers", "the ferry lands at a station where the work can be done", "the aircraft is at the origin of the ferry (L1)", "the ferry has a flight crew (L5)"},
+	{AircraftOnLeg, AircraftFinish, AircraftReady, "", []string{"the leg is no shorter than its distance at the speed of its type (L3)"}, "the OOOI time in (en.wikipedia.org/wiki/OOOI)"},
+	{AircraftReady, AircraftGround, AircraftGrounded, "", nil, "the model: a check that is due, or a defect that the minimum equipment list does not let fly. The list of a type: not read"},
+	{AircraftGrounded, AircraftRelease, AircraftReady, "", []string{"the check or the work is done"}, "the model: the hours of a check and of the work on a defect are the world's"},
+	{AircraftGrounded, AircraftPermit, AircraftOnLeg, "ferry", []string{"the leg is a ferry with no passengers", "the ferry lands at a station where the work can be done", "the aircraft is at the origin of the ferry (L1)", "the ferry has a flight crew (L5)"},
 		"14 CFR 21.197(a)(1): a special flight permit for a flight to a base where repairs, alterations or maintenance are to be performed (law.cornell.edu/cfr/text/14/21.197)"},
 }})
 

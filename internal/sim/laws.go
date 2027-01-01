@@ -8,8 +8,10 @@ package sim
 // limits of a duty.
 
 import (
+	"context"
 	"fmt"
 	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/host"
 	"sort"
 	"strings"
@@ -269,8 +271,9 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 				m := member(sm, st, start)
 				if came && sm.Called && len(m.Tasks) == 0 && dl.f != nil {
 					// A reserve from another crew base rides a flight to
-					// the station of the leg.
-					if pos, ok := p.Positioned(*dl.f); ok && pos.Used {
+					// the station of the leg. A member of the duty's own
+					// base is at the station, and rides nothing.
+					if pos, ok := p.Positioned(*dl.f); ok && pos.Used && sm.Base == pos.Base {
 						m.Tasks = append(m.Tasks, laws.Task{Leg: lawID(pos.On), Ride: true})
 					}
 				}
@@ -337,7 +340,7 @@ func (s *Sim) flightState(f world.Flight, now int) laws.State {
 // flight gets an aircraft and a crew, and the new time is a fact of that
 // move. The table has 1 way from uncovered to scheduled.
 func flightEvent(is laws.State, on laws.Event) laws.Event {
-	if is == laws.FlightUncovered && on == laws.FlightRetime {
+	if is == laws.FlightUncovered && (on == laws.FlightRetime || on == laws.FlightReinstate) {
 		return laws.FlightCover
 	}
 	return on
@@ -345,12 +348,12 @@ func flightEvent(is laws.State, on laws.Event) laws.Event {
 
 // askFlight asks the machine of a flight for an event of a command. It
 // gives the state of the flight, and the *laws.Refusal when a flight in
-// that state has no such move. The refusal lists the events that a
-// command can ask of the flight in that state (laws.RefuseFlight).
+// that state has no such move. The refusal lists the commands that a
+// party can give for the flight in that state (Machine.Asked).
 func (s *Sim) askFlight(f world.Flight, on laws.Event) (laws.State, error) {
 	is := s.flightState(f, s.minuteOf(f.Carrier))
 	if _, ok := laws.FlightDay.Move(is, flightEvent(is, on)); !ok {
-		return is, laws.RefuseFlight(flightSubject(f), is, on, "")
+		return is, laws.FlightDay.Refuse(flightSubject(f), is, on, "")
 	}
 	return is, nil
 }
@@ -358,7 +361,8 @@ func (s *Sim) askFlight(f world.Flight, on laws.Event) (laws.State, error) {
 // refuseFlight is the refusal of an event whose needs do not hold. why is
 // the need, with its figures.
 func (s *Sim) refuseFlight(f world.Flight, on laws.Event, why string) *laws.Refusal {
-	return laws.RefuseFlight(flightSubject(f), s.flightState(f, s.minuteOf(f.Carrier)), on, why)
+	is := s.flightState(f, s.minuteOf(f.Carrier))
+	return laws.FlightDay.Refuse(flightSubject(f), is, flightEvent(is, on), why)
 }
 
 // madeFlight is a move of a flight that was made.
@@ -366,6 +370,22 @@ func madeFlight(f world.Flight, was laws.State, on laws.Event, what string) laws
 	on = flightEvent(was, on)
 	mv, _ := laws.FlightDay.Move(was, on)
 	return laws.Made{Class: laws.ClassFlight, Subject: flightSubject(f), Was: was, On: on, Is: mv.To, What: what}
+}
+
+// flightMoved tells a command the move of a flight that a lever made. The
+// move is the one of the table that goes from the state that the flight
+// was in to the state that it is in, by the first of the events that has
+// such a move. It says no, and tells nothing, when the table has none:
+// for its machine the flight is as it was.
+func (s *Sim) flightMoved(ctx context.Context, f world.Flight, was laws.State, what string, events ...laws.Event) bool {
+	is := s.flightState(f, s.minuteOf(f.Carrier))
+	for _, on := range events {
+		if mv, ok := laws.FlightDay.Move(was, on); ok && mv.To == is {
+			airline.Made(ctx, laws.Made{Class: laws.ClassFlight, Subject: flightSubject(f), Was: was, On: on, Is: is, What: what})
+			return true
+		}
+	}
+	return false
 }
 
 // whyNoSubstitute is the need of a substitution that did not hold, when
