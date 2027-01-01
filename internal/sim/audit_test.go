@@ -209,10 +209,10 @@ func TestTheWorldsAuditHasTheSeatsAndTheAutopilot(t *testing.T) {
 		}
 	}
 	// A lever that the world refuses is a record with the refusal, and no values.
-	if code, _ := call("POST", "/carrier/"+cc+"/act", token, airline.Action{Kind: "cancel", Flight: fl.Carrier + fl.Number, Board: fl.From}); code != 400 {
+	if code, _ := call("POST", "/carrier/"+cc+"/act", token, airline.Action{Kind: "cancel", Flight: fl.Carrier + fl.Number, Board: fl.From}); code != 409 {
 		t.Fatalf("a second cancellation of the flight answered %d", code)
 	}
-	if r := last(airline.AuditFilter{Carrier: cc, Act: "lever"}); !strings.Contains(r.Refused, "already cancelled") || r.Before != "" || r.After != "" || r.Result != "" {
+	if r := last(airline.AuditFilter{Carrier: cc, Act: "lever"}); !strings.Contains(r.Refused, "is cancelled and cannot cancel") || r.Before != "" || r.After != "" || r.Result != "" {
 		t.Errorf("the record of the lever that the world refused: %+v", r)
 	}
 	// The levers of the cabins that the world refuses, each with what is

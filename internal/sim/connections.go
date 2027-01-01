@@ -11,6 +11,7 @@ package sim
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"math"
 	"sort"
@@ -21,6 +22,7 @@ import (
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -308,11 +310,16 @@ func (s *Sim) waitForConnections(ctx context.Context, t *host.Tenant, f world.Fl
 		// No wait within the bound brings a passenger.
 		return nil
 	}
-	pick := s.askWait(ctx, f, fate, late, choices)
-	if pick.Minutes == 0 {
+	do := func(ctx context.Context, c waitChoice) (string, error) {
+		return s.applyWait(ctx, t, f, day, fate.DepDelay+c.Minutes, c.Saved)
+	}
+	pick, done := s.askWaitThen(ctx, f, fate, late, choices, do)
+	if done || pick.Minutes == 0 {
+		// A seat chose, and has the outcome of its choice in the answer to
+		// the decision: the wait with its moves, or the refusal.
 		return nil
 	}
-	res, err := s.applyWait(ctx, t, f, day, fate.DepDelay+pick.Minutes, pick.Saved)
+	res, err := do(ctx, pick)
 	if err != nil {
 		res = fmt.Sprintf("%s does not wait: %v", flightName(f), err)
 	}
@@ -328,9 +335,19 @@ func (s *Sim) waitForConnections(ctx context.Context, t *host.Tenant, f world.Fl
 // before the counter's last wave when the seat has not answered, and the
 // default then stands: a wait must be made before that wave.
 func (s *Sim) askWait(ctx context.Context, f world.Flight, fate dayplan.Flight, late []host.LateConnection, choices []waitChoice) waitChoice {
-	pick := bestWait(choices)
+	pick, _ := s.askWaitThen(ctx, f, fate, late, choices, nil)
+	return pick
+}
+
+// askWaitThen is askWait, and carries a seat's choice out. do makes the
+// wait of a choice. A seat's choice is carried out here, with
+// Registry.AskThen, and done is then true: the seat hears what the wait
+// did, or why the flight does not wait. The autopilot's choice is given
+// back for the caller to carry out.
+func (s *Sim) askWaitThen(ctx context.Context, f world.Flight, fate dayplan.Flight, late []host.LateConnection, choices []waitChoice, do func(context.Context, waitChoice) (string, error)) (pick waitChoice, done bool) {
+	pick = bestWait(choices)
 	if s.Airline == nil || !s.Airline.Manual(f.Carrier, "ops") {
-		return pick
+		return pick, false
 	}
 	offered := []waitChoice{choices[0], bestWait(choices[1:])}
 	if most := choices[len(choices)-1]; most.Minutes != offered[1].Minutes {
@@ -375,8 +392,8 @@ func (s *Sim) askWait(ctx context.Context, f world.Flight, fate dayplan.Flight, 
 	detail := fmt.Sprintf("The flight leaves at %s as the day stands. %d passengers who connect miss it: %s. %s Wait: the flight leaves later, the passengers learn of it at the gate, the counter and the door follow the new time, and the later legs of the aircraft leave later where the turn has no room. Distribution is told when the flight is then 46 minutes late or more. Leave: the passengers miss the flight, and the carrier owes them what the law gives for the wait until its next flight. Each cost is what the scorecard charges for the delay and for the passengers who miss the flight.",
 		hhmm(leaves), total, strings.Join(from, "; "), next)
 	closes := f.DepMin - lastCounterWave - 2
-	ctx, done := s.untilMinute(ctx, f.Carrier, closes)
-	defer done()
+	ctx, closed := s.untilMinute(ctx, f.Carrier, closes)
+	defer closed()
 	// The question closes by the world's clock. The seat is shown that
 	// time, where the clock runs: at 60 times real time it is 27 seconds
 	// away, and the seat's own window would say 45.
@@ -384,20 +401,29 @@ func (s *Sim) askWait(ctx context.Context, f world.Flight, fate dayplan.Flight, 
 	if warp := s.clock.Warp(); warp > 0 {
 		deadline = time.Now().Add(time.Duration(float64(closes-s.minuteOf(f.Carrier)) / float64(warp) * float64(time.Minute)))
 	}
-	key := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
+	picked := choices[0]
+	s.Airline.AskThen(ctx, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From, //nolint:errcheck
 		Deadline: deadline,
 		Title:    fmt.Sprintf("%s: %d connecting passengers miss it", flightName(f), total),
 		Detail:   detail,
 		Options:  opts, Default: pick.key(),
 		// The size is the delay of the flight with the longest wait on
 		// offer, in minutes, as a delay announcement's size is its delay.
-		Size: fate.DepDelay + offered[len(offered)-1].Minutes})
-	for _, c := range offered {
-		if c.key() == key {
-			return c
-		}
-	}
-	return choices[0]
+		Size: fate.DepDelay + offered[len(offered)-1].Minutes},
+		func(ctx context.Context, key string) (string, error) {
+			for _, c := range offered {
+				if c.key() == key {
+					picked = c
+				}
+			}
+			if picked.Minutes == 0 || do == nil {
+				return "", nil
+			}
+			// The question's context ends when the question closes, and
+			// the wait is made after that.
+			return do(context.WithoutCancel(ctx), picked)
+		})
+	return picked, true
 }
 
 // untilMinute is a context that ends when the world's clock reaches a
@@ -432,22 +458,26 @@ func (s *Sim) applyWait(ctx context.Context, t *host.Tenant, f world.Flight, day
 		return "", err
 	}
 	fate := s.fateOf(f)
+	airline.Made(ctx, madeFlight(f, flightScheduled, doWait, fmt.Sprintf("it waits %d minutes for %d connecting passengers and leaves at %s (+%d)", minutes, saved, hhmm(f.DepMin+fate.DepDelay), fate.DepDelay)))
 	// A wait is a delay of minutes, and the passengers learn of it at the
 	// gate. Distribution is told, as of any delay, when the flight is then
 	// 46 minutes late or more: a schedule message for each wait moved the
-	// sold segments of 177 flights a day for 8 minutes each. The carrier
-	// sends 1 schedule message for a flight in a day, and a flight whose
-	// delay was announced 2 hours before keeps those times in
-	// distribution.
+	// sold segments of 177 flights a day for 8 minutes each. A flight whose
+	// delay was announced before has its new time told to each party that
+	// holds the old one: until 31 December 2026 distribution kept the time
+	// of the first announcement.
 	told := "the passengers learn of it at the gate"
-	if fate.DepDelay >= announceFrom {
+	_, before, _, _ := t.DayNotes(f, day)
+	if fate.DepDelay >= announceFrom || before != "" {
+		// A party that was told a time of the flight hears each time
+		// after it (laws.Notice).
 		told = "ASM TIM to distribution"
-		if _, before, _, _ := t.DayNotes(f, day); before != "" {
-			told = "distribution keeps the delay that was announced before"
-		}
-		if err := t.Retime(ctx, f, day, fate.DepDelay, fate.ArrDelay); err != nil {
+		tl, err := t.TellTime(ctx, f, day, fate.DepDelay, fate.ArrDelay)
+		var same *laws.Refusal
+		if err != nil && !errors.As(err, &same) {
 			s.log.Debug("wait not announced", "flight", f.Carrier+f.Number, "err", err)
 		}
+		airline.Made(ctx, tl.Moves...)
 	}
 	return fmt.Sprintf("%s waits %d minutes for %d connecting passengers and leaves at %s: %s, and the counter and the door follow", flightName(f), minutes, saved, hhmm(f.DepMin+fate.DepDelay), told), nil
 }
@@ -462,23 +492,33 @@ func (s *Sim) planWait(f world.Flight, delay, saved int) (int, error) {
 	if pos := s.minuteOf(f.Carrier); pos >= f.DepMin-lastCounterWave {
 		return 0, fmt.Errorf("the counter has taken its last passengers")
 	}
-	var was, now int
-	s.flightPlan(f).Update(f, func(pf *dayplan.Flight) {
-		was, now = pf.DepDelay, pf.DepDelay
-		if pf.Cancelled || pf.DepDelay >= delay {
-			return
-		}
-		pf.ArrDelay += delay - pf.DepDelay
-		pf.DepDelay = delay
-		pf.Own = max(pf.Own, delay)
-		now = delay
-	})
-	if now <= was {
+	// The machine of the flight is asked, and then the day's plan: a wait
+	// is its minutes on the time that the flight has, and what follows
+	// down the line is those minutes at the most (dayplan.Wait).
+	if _, err := s.askFlight(f, doWait); err != nil {
+		return 0, err
+	}
+	was := s.fateOf(f).DepDelay
+	if delay <= was {
 		return 0, fmt.Errorf("the day has it leaving at %s with no wait", hhmm(f.DepMin+was))
 	}
+	changed, err := s.flightPlan(f).Wait(s.Manifest, f, delay-was, s.minuteOf(f.Carrier))
+	if err != nil {
+		return 0, err
+	}
+	now := s.fateOf(f).DepDelay
 	fw := &flightWait{carrier: f.Carrier, minutes: now - was, saved: saved}
 	fw.from.Store(unseen)
 	s.waits.Store(dayplan.Key(f), fw)
-	s.replan(f)
+	// The later legs that the wait reaches.
+	var others []world.Flight
+	for _, g := range changed {
+		if dayplan.Key(g) != dayplan.Key(f) {
+			others = append(others, g)
+		}
+	}
+	if len(others) > 0 {
+		s.tell(others)
+	}
 	return now - was, nil
 }

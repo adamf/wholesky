@@ -38,8 +38,9 @@ const (
 	Causes Law = "L7"
 	// Again: to plan again with no news changes nothing.
 	Again Law = "L8"
-	// Exchange: an exchange exchanges.
-	Exchange Law = "L9"
+	// Exchanges: an exchange exchanges.
+	// The event of a coupon has the name Exchange (coupon.go).
+	Exchanges Law = "L9"
 	// Trial: a trial changes nothing.
 	Trial Law = "L10"
 	// Choice: a choice among equals has a rule.
@@ -76,7 +77,7 @@ var Rules = []Rule{
 	{NoPast, "nothing leaves in the past", "A leg that has not left has no departure before the present.", "Picture.Now and Picture.Grace, the length of a turn of the loop that flies the departures.", ClassFlight},
 	{Causes, "a leg leaves when the last thing that it needs is there", "A leg does not leave before its time of the schedule or before its slot, and each minute of its delay has a cause.", "Leg.Earliest, Leg.Slot and Leg.Waits.", ClassFlight},
 	{Again, "to plan again with no news changes nothing", "A plan that is made again from its own result is that result.", "None.", ""},
-	{Exchange, "an exchange exchanges", "2 legs that exchange slots have the 2 times that they had before, and each can be at its new time.", "Leg.SlotAt and Leg.SchedArr.", ClassSlot},
+	{Exchanges, "an exchange exchanges", "2 legs that exchange slots have the 2 times that they had before, and each can be at its new time.", "Leg.SlotAt and Leg.SchedArr.", ClassSlot},
 	{Trial, "a trial changes nothing", "A question of what a change would do leaves the day as it was.", "None.", ""},
 	{Choice, "a choice among equals has a rule", "The same day and the same command give the same result in each run.", "None.", ""},
 	{TrueAnswer, "an answer is true", "A command that says done has changed the day as it was asked, and a command that says no gives the state as it is.", "Leg.Final, which says the world has heard a cancellation.", ""},
@@ -594,15 +595,15 @@ func Exchanged(before, after Picture, one, two string) []Violation {
 	}
 	a0, b0, a1, b1 := find(before, one), find(before, two), find(after, one), find(after, two)
 	if a0 == nil || b0 == nil || a1 == nil || b1 == nil {
-		return []Violation{{Law: Exchange, Subject: one, Text: fmt.Sprintf("%s and %s are not 2 legs of the day before and after the exchange", one, two)}}
+		return []Violation{{Law: Exchanges, Subject: one, Text: fmt.Sprintf("%s and %s are not 2 legs of the day before and after the exchange", one, two)}}
 	}
 	if a1.SlotAt != b0.SlotAt || b1.SlotAt != a0.SlotAt {
-		out = append(out, Violation{Law: Exchange, Subject: one, Text: fmt.Sprintf("%s had the slot at %s and %s the slot at %s: after the exchange they have %s and %s",
+		out = append(out, Violation{Law: Exchanges, Subject: one, Text: fmt.Sprintf("%s had the slot at %s and %s the slot at %s: after the exchange they have %s and %s",
 			one, Clock(a0.SlotAt), two, Clock(b0.SlotAt), Clock(a1.SlotAt), Clock(b1.SlotAt))})
 	}
 	for _, l := range []*Leg{a1, b1} {
 		if l.SlotAt > 0 && l.SlotAt < l.SchedArr {
-			out = append(out, Violation{Law: Exchange, Subject: l.ID, Text: fmt.Sprintf("%s has the slot at %s, and its schedule has it there at %s", l.ID, Clock(l.SlotAt), Clock(l.SchedArr))})
+			out = append(out, Violation{Law: Exchanges, Subject: l.ID, Text: fmt.Sprintf("%s has the slot at %s, and its schedule has it there at %s", l.ID, Clock(l.SlotAt), Clock(l.SchedArr))})
 		}
 	}
 	return sortViolations(out)

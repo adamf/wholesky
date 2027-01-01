@@ -54,6 +54,9 @@ type Invariants struct {
 	// until the flight has left, or the passenger has another flight or
 	// the money back (checkBooks).
 	L13 BooksLaw `json:"l13_bookings"`
+	// Laws is the laws of the coupon and of the time of a flight
+	// (invariants_laws.go).
+	Laws []LawCheck `json:"laws,omitempty"`
 }
 
 // BooksLaw is what the law of the bookings found. Flights is the flights
@@ -89,6 +92,7 @@ func (v *Invariants) Merge(o Invariants) {
 		v.L13.First = o.L13.First
 	}
 	v.Oversold = append(v.Oversold, o.Oversold...)
+	v.Laws = mergeLaws(v.Laws, o.Laws)
 }
 
 // What a cabin that holds more bookings than seats is.
@@ -161,6 +165,7 @@ func (s *Sim) Invariants() Invariants { return s.invariants(context.Background()
 func (s *Sim) invariants(ctx context.Context) Invariants {
 	v := checkInventories(s.Tenants)
 	v.L13 = s.checkBooks(ctx)
+	v.Laws = s.lawChecks(s.Tenants)
 	return v
 }
 

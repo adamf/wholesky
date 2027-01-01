@@ -277,3 +277,77 @@ func TestTheCompensationByTheNewFlight(t *testing.T) {
 		t.Errorf("a cancellation for weather: %d cents, want 0", got)
 	}
 }
+
+// Canada's rules, with the amounts of the Canadian Transportation
+// Agency's page. A Canadian dollar is 0.73 dollars of the United States in
+// the world.
+//
+//   - A crew that times out is within the carrier's control. An arrival
+//     200 minutes late is 400 Canadian dollars at a large carrier: 29,200
+//     cents. 370 minutes is 700: 51,100 cents. 540 minutes is 1,000:
+//     73,000 cents. 179 minutes is nothing.
+//   - A small carrier pays 125, 250 and 500: 9,125, 18,250 and 36,500
+//     cents.
+//   - Weather is outside the carrier's control: no compensation and no
+//     care. An aircraft that goes technical is required for safety: no
+//     compensation, and a meal of 1,500 cents from a departure 2 hours
+//     late.
+//   - The right to the money back is from a departure 3 hours late, which
+//     is the model's number, and for each cancellation.
+func TestTheRulesOfCanada(t *testing.T) {
+	late := func(arr int, cause Cause, small bool) Owed {
+		return For(Disruption{Regime: Canada, KM: 3300, Intra: true, Cause: cause, ArrDelay: arr, DepDelay: arr, Small: small})
+	}
+	for _, c := range []struct {
+		arr   int
+		small bool
+		want  int64
+	}{{179, false, 0}, {180, false, 29200}, {200, false, 29200}, {359, false, 29200}, {360, false, 51100}, {370, false, 51100}, {539, false, 51100}, {540, false, 73000},
+		{200, true, 9125}, {370, true, 18250}, {540, true, 36500}} {
+		if got := late(c.arr, Crew, c.small).Compensation; got != c.want {
+			t.Errorf("an arrival %d minutes late, small carrier %v: %d cents, want %d", c.arr, c.small, got, c.want)
+		}
+	}
+	if o := late(400, Weather, false); o.Compensation != 0 || o.Care != 0 || !o.RefundRight {
+		t.Errorf("weather, 400 minutes: %+v, want no compensation, no care and the right to the money", o)
+	}
+	if o := late(400, Technical, false); o.Compensation != 0 || o.Care != 1500 {
+		t.Errorf("an aircraft that went technical, 400 minutes: %+v, want no compensation and a meal", o)
+	}
+	if o := late(119, Crew, false); o.Care != 0 || o.RefundRight {
+		t.Errorf("119 minutes: %+v, want no meal and no right to the money", o)
+	}
+	if o := late(120, Crew, false); o.Care != 1500 || o.RefundRight {
+		t.Errorf("120 minutes: %+v, want a meal and no right to the money", o)
+	}
+	if o := late(179, Crew, false); o.RefundRight {
+		t.Errorf("179 minutes gives the right to the money: %+v", o)
+	}
+	if o := late(180, Crew, false); !o.RefundRight {
+		t.Errorf("180 minutes gives no right to the money: %+v", o)
+	}
+	if o := For(Disruption{Regime: Canada, Cause: Carrier, Cancelled: true, Rerouted: true, ArrDelay: 60, Overnight: true}); !o.RefundRight || o.Compensation != 0 || o.Care != 16500 {
+		t.Errorf("a cancellation with a new flight 60 minutes late, over the night: %+v, want the right to the money, no compensation, a meal and a hotel", o)
+	}
+	for _, c := range []struct {
+		from, to, carrier string
+		want              Regime
+	}{
+		{"Canada", "Canada", "Canada", Canada},
+		{"Canada", "United States", "United States", Canada},
+		{"United States", "Canada", "United States", Canada},
+		{"Mexico", "Japan", "Canada", Canada},
+		{"France", "Canada", "Canada", EU261},
+		{"Canada", "France", "France", EU261},
+		{"Canada", "France", "Canada", Canada},
+		{"United Kingdom", "Canada", "Canada", UK261},
+		{"United States", "Mexico", "United States", US},
+	} {
+		if got := Of(c.from, c.to, c.carrier); got != c.want {
+			t.Errorf("a flight from %s to %s by a carrier of %s is under %s, want %s", c.from, c.to, c.carrier, got, c.want)
+		}
+	}
+	if !Intra(Canada, "Canada", "Canada") || Intra(Canada, "Canada", "United States") {
+		t.Error("a flight is domestic in Canada when its 2 ends are there")
+	}
+}

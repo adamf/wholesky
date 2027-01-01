@@ -11,11 +11,15 @@
 // when the passenger does not take the alternative, and the large
 // carriers' own customer service commitments, published on the
 // Department of Transportation's dashboard, give meals and hotels when
-// the carrier caused it.
+// the carrier caused it. Canada's Air Passenger Protection Regulations pay
+// fixed compensation by the length of the delay at arrival, for a cause
+// that is within the carrier's control and is not required for safety.
 //
 // The amounts of compensation and the thresholds are the regulations'
 // (Articles 5 to 9 of the adopted text, read on legislation.gov.uk; 14
-// CFR 260.2 from the eCFR). What a meal or a hotel costs, and the
+// CFR 260.2 from the eCFR; Canada's amounts from the Canadian
+// Transportation Agency's page "Flight delays and cancellations", read on
+// 31 December 2026). What a meal or a hotel costs, and the
 // exchange rates, are the world's numbers. So is the rule that a
 // passenger who waits at home is owed no care (Disruption.AtHome).
 package rights
@@ -31,7 +35,9 @@ const (
 	EU261 Regime = "EU261"
 	UK261 Regime = "UK261"
 	US    Regime = "US"
-	None  Regime = "none"
+	// Canada is the Air Passenger Protection Regulations.
+	Canada Regime = "Canada"
+	None   Regime = "none"
 )
 
 // Cause is why a flight was disrupted, as the law weighs it.
@@ -49,6 +55,11 @@ const (
 // relieves it of compensation, though not of care.
 func (c Cause) Extraordinary() bool { return c == Weather || c == ATC }
 
+// ForSafety says the cause is within the carrier's control and is
+// required for safety: an aircraft that goes technical. Canada's rules pay
+// no compensation for it, and Regulation 261 does.
+func (c Cause) ForSafety() bool { return c == Technical }
+
 // eea are the countries where 261/2004 applies: the European Union, the
 // European Economic Area and Switzerland, by the names the world's airport
 // data uses.
@@ -63,8 +74,11 @@ var eea = map[string]bool{
 
 // Of is the regime that covers a flight from one country to another by a
 // carrier of a third: Article 3, departing a member state, or arriving in
-// one on a carrier of one; the UK's copy for the United Kingdom; United
-// States law for a flight touching the United States.
+// one on a carrier of one; the UK's copy for the United Kingdom; Canada's
+// rules for a flight to, from or within Canada, and for a flight of a
+// Canadian carrier; United States law for a flight touching the United
+// States. The page that was read for Canada does not say which flights
+// its rules cover: that scope is the model's.
 func Of(fromCountry, toCountry, carrierCountry string) Regime {
 	switch {
 	case eea[fromCountry]:
@@ -75,6 +89,8 @@ func Of(fromCountry, toCountry, carrierCountry string) Regime {
 		return EU261
 	case toCountry == "United Kingdom" && (carrierCountry == "United Kingdom" || eea[carrierCountry]):
 		return UK261
+	case fromCountry == "Canada" || toCountry == "Canada" || carrierCountry == "Canada":
+		return Canada
 	case fromCountry == "United States" || toCountry == "United States":
 		return US
 	}
@@ -92,15 +108,18 @@ func Intra(r Regime, fromCountry, toCountry string) bool {
 		return fromCountry == "United Kingdom" && toCountry == "United Kingdom"
 	case US:
 		return fromCountry == "United States" && toCountry == "United States"
+	case Canada:
+		return fromCountry == "Canada" && toCountry == "Canada"
 	}
 	return false
 }
 
-// The world's prices, in US cents: a euro and a pound in dollars, a meal
-// voucher, a night in a hotel with the transport to it.
+// The world's prices, in US cents: a euro, a pound and a Canadian dollar
+// in dollars, a meal voucher, a night in a hotel with the transport to it.
 const (
 	EURinUSD   = 1.08
 	GBPinUSD   = 1.27
+	CADinUSD   = 0.73
 	mealCents  = 1500
 	hotelCents = 15000
 )
@@ -124,6 +143,46 @@ func compensation(r Regime, b int) int64 {
 		return int64(math.Round([]float64{250, 400, 600}[b] * EURinUSD * 100))
 	case UK261:
 		return int64(math.Round([]float64{220, 350, 520}[b] * GBPinUSD * 100))
+	}
+	return 0
+}
+
+// The rules of Canada, as the Canadian Transportation Agency's page has
+// them. A passenger who arrives 3 hours late or more, and was told 14
+// days or less before the departure, has 400, 700 or 1,000 Canadian
+// dollars at a large carrier, for an arrival 3, 6 or 9 hours late, and
+// 125, 250 or 500 at a small one. The cause is within the carrier's
+// control and is not required for safety.
+//
+// Not read: the regulations themselves, and the agency's page on food,
+// drink and a hotel. The model takes 3 numbers in their place, and each
+// is the model's. The right to the money back is from a departure 3 hours
+// late, which is the delay from which the page counts the compensation.
+// A meal is owed from a departure 2 hours late, and a hotel for a wait
+// over the night, for a cause within the carrier's control. Each carrier
+// is large unless Disruption.Small says that it is not.
+const (
+	canadaLate   = 180
+	canadaLater  = 360
+	canadaLatest = 540
+	canadaRefund = 180
+	canadaCare   = 120
+)
+
+// canadaCompensation is the compensation of Canada's rules in US cents,
+// by the minutes that the passenger arrives late.
+func canadaCompensation(arrDelay int, small bool) int64 {
+	cad := []float64{400, 700, 1000}
+	if small {
+		cad = []float64{125, 250, 500}
+	}
+	switch {
+	case arrDelay >= canadaLatest:
+		return int64(math.Round(cad[2] * CADinUSD * 100))
+	case arrDelay >= canadaLater:
+		return int64(math.Round(cad[1] * CADinUSD * 100))
+	case arrDelay >= canadaLate:
+		return int64(math.Round(cad[0] * CADinUSD * 100))
 	}
 	return 0
 }
@@ -158,6 +217,9 @@ type Disruption struct {
 	// AtHome says the passenger was told before leaving home, where the
 	// trip begins, and waits there.
 	AtHome bool
+	// Small says the carrier is a small carrier of Canada's rules. The
+	// world takes each carrier as large.
+	Small bool
 }
 
 // Owed is what a passenger is owed, in US cents.
@@ -221,6 +283,23 @@ func For(d Disruption) Owed {
 				o.Care += hotelCents
 			}
 		}
+	case Canada:
+		// The compensation is by the delay at arrival: of the flight, or of
+		// the new flights after a cancellation. The page does not say what a
+		// passenger who has no new flight is owed, and the model counts that
+		// passenger by the delay that the caller gives.
+		if !d.Cause.Extraordinary() && !d.Cause.ForSafety() {
+			o.Compensation = canadaCompensation(d.ArrDelay, d.Small)
+		}
+		if !d.Cause.Extraordinary() {
+			if d.Cancelled || d.DepDelay >= canadaCare {
+				o.Care += mealCents
+			}
+			if d.Overnight {
+				o.Care += hotelCents
+			}
+		}
+		o.RefundRight = d.Cancelled || d.DepDelay >= canadaRefund
 	default:
 		// No rule was read for a flight that neither law covers. The world
 		// takes the carrier's own conditions to give the money back for a

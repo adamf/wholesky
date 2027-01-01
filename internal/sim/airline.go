@@ -1058,20 +1058,33 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 	pos := w.at(code)
 	switch a.Kind {
 	case "cancel":
-		if fate.Cancelled {
-			return "", fmt.Errorf("%s is already cancelled", a.Flight)
+		// The machine of the flight is asked first. A flight that the world
+		// has heard is cancelled is refused. A flight that the plan expects
+		// to cancel is uncovered: it is still there to be cancelled, and
+		// the world hears now. Until 31 December 2026 the lever read the
+		// plan, and answered "already cancelled" for such a flight.
+		was, err := s.askFlight(f, doCancel)
+		if err != nil {
+			return "", err
 		}
-		if pos >= float64(f.DepMin+fate.DepDelay) {
-			return "", fmt.Errorf("%s has departed", a.Flight)
-		}
-		reason := a.Reason
+		reason, code := a.Reason, "A"
 		if reason == "" {
 			reason = "cancelled by operations"
+			if was == flightUncovered && fate.Reason != "" {
+				reason, code = fate.Reason, fate.Code
+			}
 		}
-		s.flightPlan(f).Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, reason, "A" })
+		s.flightPlan(f).Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, reason, code })
 		s.announceCancellation(ctx, t, f, day, reason)
+		if !s.heard(f) {
+			return "", s.refuseFlight(f, doCancel, "the day's plan does not hold the cancellation, and nothing was announced")
+		}
+		airline.Made(ctx, madeFlight(f, was, doCancel, reason))
 		changed := s.replan(f)
 		res := "cancelled: ASM CNL to distribution, the airport told, the flight plan withdrawn"
+		if was == flightUncovered {
+			res = fmt.Sprintf("cancelled: the plan expected to cancel it (%s), and the world has now heard. ASM CNL to distribution, the airport told, the flight plan withdrawn", fate.Reason)
+		}
 		// The aircraft stays where it is, and the legs that it cannot
 		// reach have none.
 		var stranded []string
@@ -1088,27 +1101,25 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 	case "reinstate":
 		return s.reinstate(ctx, t, f, day, a.Minutes)
 	case "retime":
-		if a.Minutes <= 0 {
-			return "", fmt.Errorf("a retime needs minutes")
-		}
-		if pos >= float64(f.DepMin+fate.DepDelay) {
-			return "", fmt.Errorf("%s has departed", a.Flight)
-		}
-		s.dayPlan(carrier).Update(f, func(pf *dayplan.Flight) {
-			pf.DepDelay = max(pf.DepDelay, a.Minutes)
-			pf.ArrDelay = max(pf.ArrDelay, a.Minutes)
-			pf.Own = max(pf.Own, a.Minutes)
-		})
-		if err := t.Retime(ctx, f, day, a.Minutes, a.Minutes); err != nil {
+		// The moves that were made are a value of the lever (retime.go):
+		// 1 line gives them to the seat when the edge is on main.
+		res, _, err := s.retime(ctx, t, f, day, a.Minutes)
+		return res, err
+	case "substitute":
+		if _, err := s.askFlight(f, doSubstitute); err != nil {
 			return "", err
 		}
-		s.replan(f)
-		return fmt.Sprintf("retimed to %s: ASM TIM to distribution, bookings moved to TK", hhmm(f.DepMin+a.Minutes)), nil
-	case "substitute":
 		typ, err := t.Substitute(ctx, f, day)
 		if err != nil {
 			return "", err
 		}
+		if typ == "" {
+			// The carrier's systems gave the flight no other aircraft.
+			// Until 31 December 2026 the lever answered "substituted: now
+			// a" with no type.
+			return "", s.refuseFlight(f, doSubstitute, s.whyNoSubstitute(t, f, day))
+		}
+		airline.Made(ctx, madeFlight(f, flightScheduled, doSubstitute, "now a "+typ))
 		return "substituted: now a " + typ + "; distribution hears the EQT", nil
 	case "class":
 		if a.Class == "" {
@@ -1330,10 +1341,27 @@ func (s *Sim) askRetime(ctx context.Context, f world.Flight, dep, arr int) bool 
 	if s.Airline == nil {
 		return true
 	}
-	choice := s.Airline.Ask(ctx, airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
+	d := airline.Decision{Carrier: f.Carrier, Department: "ops", Flight: f.Carrier + f.Number, Board: f.From,
 		Title:   fmt.Sprintf("%s%s %s-%s will leave %d minutes late", f.Carrier, strings.TrimLeft(f.Number, "0"), f.From, f.To, dep),
-		Detail:  fmt.Sprintf("STD %s, now expected %s. Announce: an ASM TIM goes to distribution, the systems that sold the flight move their bookings to the new times and queue the advice. Hold: passengers learn of the delay at the airport.", hhmm(f.DepMin), hhmm(f.DepMin+dep)),
-		Options: []airline.Option{{Key: "announce", Label: "announce the delay (ASM TIM)"}, {Key: "hold", Label: "hold the announcement"}}, Default: "announce", Size: dep})
+		Detail:  fmt.Sprintf("STD %s, now expected %s. Announce: an ASM TIM goes to distribution, the systems that sold the flight move their bookings to the new times and queue the advice, and the passengers of your own book are told. Each party then hears each time that the flight's time moves. Hold: passengers learn of the delay at the airport.", hhmm(f.DepMin), hhmm(f.DepMin+dep)),
+		Options: []airline.Option{{Key: "announce", Label: "announce the delay (ASM TIM)"}, {Key: "hold", Label: "hold the announcement"}}, Default: "announce", Size: dep}
+	t := s.Tenants[f.Carrier]
+	if t == nil || !s.Airline.Manual(f.Carrier, "ops") {
+		return s.Airline.Ask(ctx, d) == "announce"
+	}
+	// A seat that chose hears what the telling did: the moves, or the
+	// refusal. The caller's own telling then says nothing new.
+	choice, _, _ := s.Airline.AskThen(ctx, d, func(ctx context.Context, choice string) (string, error) {
+		if choice != "announce" {
+			return "", nil
+		}
+		told, err := t.TellTime(context.WithoutCancel(ctx), f, s.dateOf(f.Carrier), dep, arr)
+		if err != nil {
+			return "", err
+		}
+		airline.Made(ctx, told.Moves...)
+		return fmt.Sprintf("%s: each party has its time. It leaves at %s (+%d): ASM TIM to distribution, the airport told, and %d notices to %d passengers of our own book", flightName(f), hhmm(told.Dep), dep, told.Notices, told.Passengers), nil
+	})
 	return choice == "announce"
 }
 
@@ -1386,7 +1414,12 @@ func (s *Sim) goneTechnical(ctx context.Context, t *host.Tenant, f world.Flight,
 		s.askStranded(ctx, s.replan(f))
 		return nil
 	}
-	_, err := t.Substitute(ctx, f, day)
+	typ, err := t.Substitute(ctx, f, day)
+	if err == nil && typ == "" && s.Airline != nil {
+		// No aircraft took the flight. The tape has the refusal: until 31
+		// December 2026 nothing said so.
+		s.Airline.Did(f.Carrier, flightName(f)+" has gone technical: substitute a smaller aircraft", "", s.refuseFlight(f, doSubstitute, s.whyNoSubstitute(t, f, day)))
+	}
 	return err
 }
 

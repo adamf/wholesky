@@ -518,3 +518,310 @@ seed.
   delay program, and on its end.
 - Eurocontrol's pages on the calculated take-off time.
 - The minimum equipment list of a type.
+# Laws
+
+This file is the part of the stream "irops": the coupon of a passenger and
+what each party knows of a flight's time. The frame of the file and the
+machines of the other classes are the work of other streams. The code is in
+`internal/laws/coupon.go` and `internal/laws/notice.go`.
+
+## The coupon of a leg
+
+A coupon is the right of 1 passenger to 1 leg. An electronic ticket has 1
+coupon for each leg, and each coupon has a status. The carriers pass the
+status to each other. Jetway keeps the status (`pkg/pnr`), and jetway's
+gateway and departure control change it. The simulator asks this machine
+before it asks jetway for a refund, an exchange or an offload.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> open: the ticket is issued
+    open --> airport_control: take control
+    open --> checked_in: check in
+    airport_control --> checked_in: check in
+    airport_control --> open: give back
+    checked_in --> lifted: board
+    checked_in --> open: offload
+    lifted --> open: offload
+    lifted --> flown: fly
+    open --> exchanged: exchange
+    airport_control --> exchanged: exchange
+    open --> refunded: refund
+    airport_control --> refunded: refund
+    open --> suspended: suspend
+    flown --> [*]
+    exchanged --> [*]
+    refunded --> [*]
+    suspended --> [*]
+```
+
+| From | Event | To | Needs | Source |
+| --- | --- | --- | --- | --- |
+| open (O) | take control | airport control (A) | another carrier flies the leg | Travelport, ARPT |
+| open (O) | check in | checked in (C) | the passenger holds the leg, and the flight is not cancelled | Travelport, CKIN |
+| airport control (A) | check in | checked in (C) | the passenger holds the leg, and the flight is not cancelled | Travelport, CKIN |
+| airport control (A) | give back | open (O) | the carrier that flies the leg gives the coupon back | the model |
+| checked in (C) | board | lifted (L) | the passenger is at the gate | Travelport, LFTD |
+| checked in (C) | offload | open (O) | the door is open | the model |
+| lifted (L) | offload | open (O) | the door is open | the model |
+| lifted (L) | fly | flown (F) | the flight has left | Travelport, FLWN |
+| open (O) | exchange | exchanged (E) | the passenger holds another leg in its place | Travelport: an OPEN or ARPT coupon can be exchanged |
+| airport control (A) | exchange | exchanged (E) | the passenger holds another leg in its place | Travelport: an OPEN or ARPT coupon can be exchanged |
+| open (O) | refund | refunded (R) | the passenger has the right to the money by the last delay, or the fare gives it | Travelport: an OPEN or ARPT coupon can be refunded |
+| airport control (A) | refund | refunded (R) | the passenger has the right to the money by the last delay, or the fare gives it | Travelport: an OPEN or ARPT coupon can be refunded |
+| open (O) | suspend | suspended (S) | the flight left, and the passenger did not come | the model |
+
+The move to suspended is the model's. The page that was read says that the
+status exists: the carrier that issued the ticket has restricted the use of
+the coupon. It does not say that the coupon of a passenger who did not come
+goes there. Jetway's gateway (`pkg/gateway/noshow.go`) gives that status to
+the coupon of the flight that left, and to the coupon of each later flight
+that the carrier cancels for the passenger. It gives the status refunded in
+its place when the fare has a refund. Jetway's source names a page of Delta
+for agents and a decision of the Canadian Transportation Agency for this,
+and neither was read here. The money: the carrier keeps the fare of a
+suspended coupon (`kept` under `no_shows` on the scorecard), and pays back
+the fare of a refunded one on the cost line refunds. What part of a coupon
+that is not flown each carrier has is the stream "money"'s.
+
+Flown, exchanged, refunded and suspended are ends. A coupon that is checked
+in or lifted is not refunded and not exchanged: the passenger is taken off
+the flight first, and the coupon is open again. The simulator once asked for
+the refund first. The refund then found a coupon that was checked in, and
+the passenger kept the seat with a refund on the scorecard.
+
+What each move of a coupon does to things of other classes:
+
+| Event | The cabin | The money | The flight |
+| --- | --- | --- | --- |
+| check in, board | no change: the seat was counted at the sale | none | needs the flight scheduled and its departure control open |
+| offload | departure control frees the seat on the aircraft. The booking keeps the leg, and the cabin's count stays | none | needs the door open |
+| fly | none | the fare of the leg is revenue from this move, and not before | needs the flight out |
+| exchange | the seat of the old leg goes back to sale, and a seat of the new leg is taken. A seat on another carrier is asked for over the link | the fare stays on the leg that it was sold for. When another carrier flies the new leg, the first carrier pays it the coupon's share less the service charge | needs the old flight cancelled or its delay long, and the new flight scheduled with its check-in open |
+| refund | each seat that the passenger gives up goes back to sale | the fare of the leg is on the cost line refunds | needs the flight cancelled, or the right by the delay as it is now |
+| suspend | the seat flew empty. Under the policy "cancel the rest", the seats of the later flights go back to sale | the carrier keeps the fare | needs the flight out |
+| take control, give back | none | the carrier that flies the leg bills the first carrier when the coupon is flown | another carrier's flight |
+
+The functions at these joins: jetway's `Gateway.Exchange`, `Gateway.Refund`
+and `Gateway.Cancel` move the coupon and the seat together. The world is
+told a refund before it is made (`ReaccomWorld.Refunded`), and the stream
+"money" has what follows.
+
+Sources that were read:
+
+- Travelport, "Electronic ticket", the table of coupon statuses
+  (support.travelport.com/webhelp/formats/Content/DocProd/Eticket.htm). It
+  has OPEN, ARPT, CKIN, LFTD, FLWN, EXCH, RFND, SUSP, IREG, VOID, UNVL, CLSD
+  and REMV. It says that only an OPEN or ARPT coupon allows an exchange, a
+  refund and a void.
+
+Not read: IATA Resolution 722f, which has the status indicators as letters.
+The letters here are those of jetway's `pkg/pnr`. Not built: void (V),
+irregular operations (I), unavailable (U), closed (Z) and the exchange
+against a flight interruption manifest (G). The simulator makes none of
+those moves. A passenger whom the carrier moves for its own cause has an
+exchanged coupon and a new ticket.
+
+## The passenger of a disrupted leg
+
+A passenger whose flight is cancelled, or is delayed long enough for the
+money back, is in 1 of 4 states. The state is a view of the booking and of
+the coupon. It is the state that the carrier's list of the flight has for
+the passenger's booking (`host.Moved`, `host.DelayedParty`).
+
+| State | The booking | The coupon of the leg |
+| --- | --- | --- |
+| on the flight | holds the leg, and no pass has tried it | open |
+| moved | holds other flights in its place | exchanged, and a new coupon that is open |
+| left | holds the leg, and a pass found no flight | open |
+| refunded | holds nothing in its place | refunded |
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> on_the_flight: the flight is cancelled, or its delay is long
+    on_the_flight --> moved: move
+    on_the_flight --> left: find no flight
+    on_the_flight --> refunded: refund
+    left --> moved: move
+    left --> on_the_flight: put back
+    moved --> refunded: refund
+    refunded --> [*]
+```
+
+| From | Event | To | Needs | Source |
+| --- | --- | --- | --- | --- |
+| on the flight | move | moved | the flight is cancelled, or its delay gives the right; a way with room under the carrier's policy | Regulation (EC) 261/2004, Article 8(1)(b) |
+| on the flight | find no flight | left | the flight is cancelled; a pass tried each way of the policy | the model |
+| on the flight | refund | refunded | the delay as it is now gives the right to the money; the coupon is open | Regulation 261, Article 6(1)(iii); 14 CFR 260.2 |
+| left | move | moved | a later pass finds a way | Regulation 261, Article 8(1)(b) |
+| left | put back | on the flight | the flight is reinstated | the model |
+| moved | refund | refunded | the passenger declines the new flights; no coupon of them is flown or at another carrier's airport | Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund |
+
+A passenger who is moved and asks for another flight stays moved. A
+passenger who is on a flight that is put back stays on the flight, and
+flies.
+
+A passenger who was moved holds the new flight when the cancelled flight is
+put back. The exchange is an end of the old coupon: the old seat went back
+to the cabin when the passenger was moved, and it is for sale when the
+flight flies again. The carrier does not move the passenger back. A
+passenger who then asks for another flight is given the next way with room
+under the carrier's policy, and the flight that was put back is 1 of those
+ways. No page that was read has a rule for this: it is the model's.
+
+What each move of a passenger does to things of other classes:
+
+| Event | The coupon | The cabin | The money | The flight |
+| --- | --- | --- | --- | --- |
+| move | the old coupon is exchanged, and a new ticket has an open coupon for each new leg | the old seat goes back, and a seat of each new leg is taken | when another carrier flies the passenger, the first carrier pays it the share of the cancelled leg less the service charge | needs the new flight scheduled, and its check-in open for 45 minutes more |
+| find no flight | stays open | none | the scorecard counts the fare as paid back in full, and no coupon is refunded: the stream "money" has that join | needs the flight cancelled |
+| refund | refunded | each seat that the passenger held in its place goes back to sale | the fare of the leg is on the cost line refunds | needs the flight cancelled, or the right by the delay as it is now |
+| put back | stays open | the flight is for sale again | the refunds of the passengers who were left go | the event reinstate of the flight |
+
+Invariants:
+
+- **C1. The states add up.** At each moment, the passengers of a cancelled
+  flight in the carrier's own book are the passengers on the flight, moved,
+  left and refunded, and no count is below 0.
+- **C2. A passenger is counted 1 time.** A flight that is cancelled, put
+  back and cancelled again has each passenger that it had at either time 1
+  time. A passenger who was moved the first time is not counted again. A
+  passenger who bought a seat after the flight came back is counted.
+- **C3. A right follows the last time.** A refund for a delay needs the
+  right by the delay as it is now. When the delay grows, each passenger who
+  holds the flight answers again. When the delay falls under the limit, a
+  passenger who has not answered has no refund.
+
+What a passenger is owed, as the pages have it:
+
+| Rule | Where | The model |
+| --- | --- | --- |
+| Care after a delay of 2, 3 or 4 hours of the departure, by distance. The money back when the delay is 5 hours or more. A hotel when the departure is on the next day | Regulation 261, Article 6(1) (legislation.gov.uk/eur/2004/261/article/6/adopted) | `internal/rights`: `careAfter`, and `RefundRight` from 300 minutes of the departure |
+| No compensation for a cancellation that is told 2 weeks before. With less than 7 days, none when the new flight leaves no more than 1 hour early and lands less than 2 hours late | Regulation 261, Article 5(1)(c) (article/5/adopted) | `internal/rights`: the third case only, because the world cancels on the day |
+| 250, 400 or 600 euros by distance, and half when the new flight lands no more than 2, 3 or 4 hours late | Regulation 261, Article 7(1) and 7(2) (article/7/adopted) | `internal/rights`: `compensation`, and the half |
+| The choice of the money back in 7 days, another flight at the earliest opportunity, or another flight at a later date | Regulation 261, Article 8(1) (article/8/adopted) | the answers refund, accepted and another flight |
+| A flight is significantly delayed when it arrives 3 hours or more late on a domestic itinerary, or 6 hours or more on an international one. An automatic refund is one that the carrier gives with no request, when the passenger rejected the alternative or had none | 14 CFR 260.2 (law.cornell.edu/cfr/text/14/260.2) | `internal/rights`: `RefundRight` from 180 or 360 minutes of the arrival |
+| 400, 700 or 1,000 Canadian dollars at a large carrier for an arrival 3, 6 or 9 hours late, and 125, 250 or 500 at a small one, when the passenger was told 14 days or less before, for a cause within the carrier's control that is not required for safety. Another carrier's flight when the carrier cannot give its own within 9 hours of the first departure. The money back when the new flight does not meet the passenger's needs | Canadian Transportation Agency, "Flight delays and cancellations" (protection-passager-passenger.otc-cta.gc.ca) | `internal/rights`: the regime `Canada` since 31 December 2026, for a flight to, from or within Canada and for a flight of a Canadian carrier. The amounts are the page's. 3 numbers are the model's, because the page does not have them: the money back from a departure 3 hours late, a meal from 2 hours, and each carrier as a large one. The page does not say which flights the rules cover |
+
+Not read: the compensation for an arrival 3 hours late under Regulation 261
+is from the Court of Justice's judgment in Sturgeon, and the page of the
+judgment was not read. Not read: IATA Resolution 735d, for a passenger whom
+a carrier moves to another carrier. Not read: Canada's regulations
+themselves, the agency's page on food, drink and a hotel, and what Canada
+owes a passenger who is denied boarding. Not built: the other carrier's
+flight after 9 hours under Canada's rules. The carrier's own policy of
+reaccommodation decides how far a passenger goes.
+
+## What a party knows of a flight's time
+
+A flight has 1 time of departure and 1 time of arrival at a moment. The
+carrier tells 4 kinds of party a time: its departure control, each
+distribution system that sells the flight, each partner that sells the
+flight under its own code, and each booking of its own book that has a
+contact. Each of them holds the schedule's time until it is told another.
+The class of this machine is the flight: the thing is 1 flight as 1 party
+knows it.
+
+```mermaid
+stateDiagram-v2
+    direction LR
+    [*] --> holds_the_schedule
+    holds_the_schedule --> holds_a_new_time: tell a time
+    holds_a_new_time --> holds_a_new_time: tell a time
+    holds_the_schedule --> knows_it_is_cancelled: tell the cancellation
+    holds_a_new_time --> knows_it_is_cancelled: tell the cancellation
+    knows_it_is_cancelled --> holds_the_schedule: tell that it flies again
+```
+
+| From | Event | To | Needs | Source |
+| --- | --- | --- | --- | --- |
+| holds the schedule | tell a time | holds a new time | the time is another one than the schedule's; the flight has not left | the status TK of a segment: "Confirmed seg – Timings Changed" (Travelport, Galileo air status codes) |
+| holds a new time | tell a time | holds a new time | the time is another one than the party holds; the flight has not left | the same |
+| holds the schedule | tell the cancellation | knows it is cancelled | the world has heard the cancellation | the status UN, "Unable – Service not Provided"; Regulation 261, Article 5(4) |
+| holds a new time | tell the cancellation | knows it is cancelled | the world has heard the cancellation | the same |
+| knows it is cancelled | tell that it flies again | holds the schedule | the flight is reinstated | the model |
+
+What each telling does to things of other classes:
+
+| Event | The flight | The passenger and the coupon | The cabin and the money |
+| --- | --- | --- | --- |
+| tell a time | follows the event retime, or wait for connections, of the flight, or a move of its time that the plan made | each passenger who holds the flight has the rights of the new time (C3), and answers again when the delay grew | none by itself. A passenger who then takes the money or another flight moves a coupon |
+| tell the cancellation | follows the event cancel of the flight | each passenger of the flight is a passenger of a disrupted leg | the flight is closed for sale |
+| tell that it flies again | follows the event reinstate | each passenger who was left is on the flight again | the flight is for sale again |
+
+1 function makes each telling of a time: `host.Tenant.TellTime`. The retime
+lever, the ground timetable 125 minutes before a departure, a wait for
+connecting passengers, a hold for a defect and a flight that is put back
+call it. The carrier's reservation system hears each minute of the world,
+and tells the parties of a flight whose time in the plan is another one
+than they hold.
+
+Not built: the simulator does not move a party's record when a flight is
+cancelled or put back. The messages of a cancellation and of a
+reinstatement go out from the world's own code (`announceCancellation`,
+`announceReinstatement`), and a distribution system's segment keeps its
+times through the statuses UN and TK. While a flight is cancelled, a
+telling of a time is refused. After it is put back, the carrier tells its
+time again when the plan's time is another one than the parties hold.
+
+A telling of the time that the party holds is refused: nothing is sent 2
+times. That refusal is the answer "nothing changed" of a retime that asks
+for the time that the flight has. A flight that is put back with a delay is
+told to fly again, and is then told its time.
+
+Invariants:
+
+- **N1. 1 time.** After the carrier tells 1 party a time, each party of
+  the 4 kinds holds that time. A party that holds another time than the
+  flight has in the day's plan, when another party was told, is a
+  violation. A booking with no contact, or one whose passenger refused to
+  give a contact, cannot be told. It is counted as not reached, and it is
+  no violation. A booking that is made after the last telling is not told
+  until the time moves again: that is a known limit.
+- **N2. The time moves both ways.** A time that is told can be later than
+  the time before or sooner. A carrier that shortens a delay tells each
+  party the sooner time.
+- **N3. An answer has the time.** The answer of a command that changes the
+  time of a flight has the time that each party now holds, and it is the
+  time of the day's plan.
+
+Sources that were read:
+
+- Travelport, "Galileo air status codes"
+  (support.travelport.com/webhelp/GWS/Content/XML_Select_Web_Service/Codes/galileo_air_status_codes.htm):
+  HK is "Holds Confirmed", TK is "Confirmed seg – Timings Changed", UN is
+  "Unable – Service not Provided", UC is "Unable – Segment Closed" and HX
+  is "Cancelled – Inventory Adjusted".
+- Regulation 261, Article 5(4): the carrier has the burden of proof of
+  whether and when it told a passenger of a cancellation.
+
+Not read: the Standard Schedules Information Manual of IATA, which has the
+ad hoc schedule message with the action TIM, and the Airport Handling
+Manual 780, which has the movement message. Jetway's `pkg/ssim` has the
+message. No rule that was read says how soon a carrier tells a passenger a
+new time. The model tells each party in the minute in which the time moves.
+
+## What these machines need of the flight's machine
+
+The stream "laws" has the day of a flight in `flight.go`, with 8 states:
+scheduled, uncovered, cancelled, out, off, on, in and diverted. A flight is
+uncovered when the plan has no aircraft or no crew for it and the world has
+heard no cancellation. The commands of a seat that this part works on are
+events of that machine. Until it is on main, `internal/sim/flightask.go`
+has those states and the events below in a table that is not registered,
+and 1 function, `askFlight`, that the commands call.
+
+| State | Event | To | Needs |
+| --- | --- | --- | --- |
+| scheduled, uncovered | cancel | cancelled | the flight has not left. "Already cancelled" is the refusal of a flight that is cancelled, and of no other |
+| scheduled, uncovered | retime | scheduled | the time asked is not before the schedule, the present, the record of a recorded day, the slot, the aircraft and the crew, and it is less than 24 hours after the schedule: a flight that leaves later is no flight of its day. The plan flies the flight at that time. The refusal has what holds the flight and the soonest time, or the latest time. A flight that the plan holds cancelled for a cause that the plan does not take back is not retimed |
+| scheduled | wait for connections | scheduled | 20 minutes at the most, before the counter's last wave; the flight holds no slot. The wait makes no leg later by more than its minutes, and cancels none |
+| scheduled | substitute | scheduled | departure control has the flight open; the carrier has a smaller type |
+| cancelled | reinstate | scheduled | the record of the day did not cancel it; its aircraft and a crew are there; it leaves 45 minutes or more from the present |
+| out, off, on, in, diverted | none of these | | a flight that has left is not cancelled, retimed or substituted |
+
+The plan's side of the events retime and wait for connections is in
+`internal/dayplan/retime.go`: `Plan.Retime` and `Plan.Wait`. Each is a trial
+with the plan's lock held, and the plan is as it was after a refusal.

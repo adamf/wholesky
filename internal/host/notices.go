@@ -72,6 +72,7 @@ import (
 	"github.com/adamf/jetway/pkg/rescode"
 	"github.com/adamf/jetway/pkg/store"
 
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -142,7 +143,10 @@ func (s noticeSink) Deliver(_ context.Context, n notify.Notice) error {
 		// The new times of a delay: the party answers when the delay is
 		// long (delays.go).
 		if n.Flight.Carrier == s.carrier {
-			s.r.heardTimes(strings.TrimLeft(n.Flight.Number, "0")+"/"+n.Flight.Board, n.Locator, at)
+			key := strings.TrimLeft(n.Flight.Number, "0") + "/" + n.Flight.Board
+			s.r.heardTimes(key, n.Locator, at)
+			// The booking holds the times of this notice (retime.go).
+			s.r.toldTimes(key, n.Locator, at, n.Departs, n.Arrives)
 		}
 		return nil
 	}
@@ -243,15 +247,16 @@ func segmentOn(rec *pnr.PNR, f world.Flight, wire string) *pnr.Segment {
 
 // tell hands the notifier an event for each booking of the carrier's own
 // book on a flight, in the order of the locators. make gives the event for
-// a booking's segment.
-func (t *Tenant) tell(ctx context.Context, f world.Flight, day time.Time, event func(sg pnr.Segment) notify.Event) {
+// a booking's segment. It returns the notices that the sink took, and the
+// passengers whom they were for.
+func (t *Tenant) tell(ctx context.Context, f world.Flight, day time.Time, event func(sg pnr.Segment) notify.Event) (notices, passengers int) {
 	r := t.desk()
 	if r == nil {
-		return
+		return 0, 0
 	}
 	n := r.telling()
 	if n == nil {
-		return
+		return 0, 0
 	}
 	on := t.ownOnFlight(ctx, f, day)
 	recs := make([]*pnr.PNR, 0, len(on))
@@ -260,8 +265,12 @@ func (t *Tenant) tell(ctx context.Context, f world.Flight, day time.Time, event 
 	}
 	sort.Slice(recs, func(i, j int) bool { return recs[i].RecordLocator < recs[j].RecordLocator })
 	for _, rec := range recs {
-		n.Notify(ctx, rec, event(*on[rec]))
+		for _, sent := range n.Notify(ctx, rec, event(*on[rec])).Notices {
+			notices++
+			passengers += len(sent.Passengers)
+		}
 	}
+	return notices, passengers
 }
 
 // tellCancelled tells the passengers of a flight that it is cancelled,
@@ -279,9 +288,10 @@ func (t *Tenant) tellCancelled(ctx context.Context, r *reaccom, f world.Flight, 
 }
 
 // tellRetimed tells the passengers of a flight its new times, when the
-// carrier announces a delay.
-func (t *Tenant) tellRetimed(ctx context.Context, f world.Flight, day time.Time, depDelay, arrDelay int) {
-	t.tell(ctx, f, day, func(sg pnr.Segment) notify.Event {
+// carrier announces a delay. It returns the notices and the passengers
+// whom they were for.
+func (t *Tenant) tellRetimed(ctx context.Context, f world.Flight, day time.Time, depDelay, arrDelay int) (notices, passengers int) {
+	return t.tell(ctx, f, day, func(sg pnr.Segment) notify.Event {
 		return notify.Event{Kind: notify.Retimed, Segment: sg, Departs: hhmmOf(f.DepMin + depDelay), Arrives: hhmmOf(f.ArrMin + arrDelay)}
 	})
 }
@@ -389,11 +399,71 @@ func answerFor(u float64, tomorrow bool) string {
 // the flight has none, and neither has one whose coupon another carrier's
 // airport has: it keeps the flight.
 func (t *Tenant) refundAsked(ctx context.Context, r *reaccom, job reaccomJob) bool {
+	// The machine of the passenger is asked 2 times (laws.Disrupted): for
+	// the right to the money before the party is taken off the flight, and
+	// for the coupons after it.
+	p := t.passengerOf(r, job)
+	if _, err := p.Ask(laws.Refund); err != nil {
+		t.log.Debug("a refund was refused", "locator", job.again, "err", err)
+		return false
+	}
 	if !t.takeOff(ctx, job.again, job.refs) {
+		return false
+	}
+	p.Coupons = t.couponsOf(ctx, job)
+	if _, err := p.Ask(laws.Refund); err != nil {
+		t.log.Debug("a refund was refused", "locator", job.again, "err", err)
 		return false
 	}
 	t.refund(ctx, r, job)
 	return true
+}
+
+// passengerOf is the party of a job as the machine of the passenger of a
+// disrupted leg has it (laws.Disrupted). A party of a cancelled flight
+// answers with new flights: it is moved. A party of a delayed flight is on
+// the flight, and its right is by the delay as it is now.
+func (t *Tenant) passengerOf(r *reaccom, job reaccomJob) laws.Passenger {
+	p := laws.Passenger{Booking: job.again, Is: laws.PaxMoved, Cancelled: true}
+	if !job.delay {
+		return p
+	}
+	p.Is, p.Cancelled = laws.OnTheFlight, false
+	r.mu.Lock()
+	defer r.mu.Unlock()
+	if fl := r.delays[reaccomKey(job.f)]; fl != nil {
+		p.DepDelay, p.ArrDelay, p.RefundRight = fl.DepDelay, fl.ArrDelay, fl.right
+	}
+	return p
+}
+
+// couponsOf is the states of the coupons of the segments that a job
+// names, as the book has them now. A booking with no ticket has none.
+func (t *Tenant) couponsOf(ctx context.Context, job reaccomJob) []laws.State {
+	rec, err := t.Store.GetPNR(ctx, job.again)
+	if err != nil {
+		return nil
+	}
+	named := map[int]bool{}
+	for _, ref := range job.refs {
+		named[ref] = true
+	}
+	var out []laws.State
+	for _, tk := range rec.FlightTickets() {
+		for _, c := range tk.Coupons {
+			if !named[c.SegmentRef] || c.Status == pnr.CouponExchanged || c.Status == pnr.CouponExchFIM {
+				// An exchanged coupon of the old ticket can name the segment
+				// too: the coupon of the new ticket is the right.
+				continue
+			}
+			state, ok := laws.CouponOf(string(c.Status))
+			if !ok {
+				state = laws.State(c.Status)
+			}
+			out = append(out, state)
+		}
+	}
+	return out
 }
 
 // refund is the refund of a party that no airport has on the flights that
@@ -509,6 +579,9 @@ func (t *Tenant) AtTheAirport(minute int) {
 	if start {
 		go t.workReaccom(r)
 	}
+	// Each party of a flight whose time moved hears the new time
+	// (retime.go).
+	t.timesMoved(minute)
 }
 
 // endAnswer counts 1 answer of a flight's party as done, and changes the

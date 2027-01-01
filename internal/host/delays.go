@@ -41,7 +41,8 @@ package host
 // A party whose booking has a flight onward that the delay makes it miss
 // does not answer. The airport's own draw of who misses a connection has
 // such a passenger on the carrier's next flight (ground.go), so a
-// passenger answers 1 time. A party answers 1 delay in a day.
+// passenger answers 1 time. A party answers for 1 flight in a day, and
+// answers again for that flight when its delay grows (answerDelay).
 
 import (
 	"context"
@@ -53,6 +54,7 @@ import (
 	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/jetway/pkg/rescode"
 
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -126,6 +128,8 @@ type Delayed struct {
 // delayedFlight is the desk's record of a delayed flight.
 type delayedFlight struct {
 	Delayed
+	// right says the delay as it is now gives the right to the money back.
+	right   bool
 	waiting int
 	by      map[string]DelayedParty
 	// waits are the parties that were not told and are not at the airport
@@ -210,12 +214,75 @@ func (t *Tenant) breaksConnection(r *reaccom, rec *pnr.PNR, sg *pnr.Segment, f w
 // carrier has announced, when the delay is long enough for the money back.
 // The parties that were told answer now, on the desk's list. The others
 // answer at the airport (AtTheAirport).
+//
+// A right follows the last time (docs/laws.md, C3). The carrier calls
+// this each time that it tells a time of the flight. When the delay grows,
+// each party that still holds the flight answers again, against the new
+// times: a party that accepted 3 hours can ask for the money back when the
+// flight now leaves on the next day. When the delay is shorter and still
+// long, the parties that wait answer against the new times. When the delay
+// falls under the limit, a party that has not answered has no refund and
+// no other flight. Until 31 December 2026 the passengers answered the
+// first delay that the carrier announced, and no other.
 func (t *Tenant) answerDelay(ctx context.Context, f world.Flight, day time.Time, depDelay, arrDelay int) {
 	r := t.desk()
-	if r == nil || r.world.MayRefund == nil || !r.world.MayRefund(f, depDelay, arrDelay) {
+	if r == nil || r.world.MayRefund == nil {
 		return
 	}
 	key := reaccomKey(f)
+	may := r.world.MayRefund(f, depDelay, arrDelay)
+	r.mu.Lock()
+	fl := r.delays[key]
+	if !may {
+		if fl != nil {
+			// The delay as it is now gives no right.
+			fl.DepDelay, fl.ArrDelay, fl.right = depDelay, arrDelay, false
+			for loc := range fl.waits {
+				if m, ok := fl.by[loc]; ok {
+					m.AnswersAt = 0
+					fl.by[loc] = m
+				}
+			}
+			fl.waits = map[string]reaccomJob{}
+			fl.tally()
+		}
+		r.mu.Unlock()
+		return
+	}
+	if r.delays == nil {
+		r.delays = map[string]*delayedFlight{}
+	}
+	first := fl == nil
+	if first {
+		fl = &delayedFlight{by: map[string]DelayedParty{}, waits: map[string]reaccomJob{}}
+		fl.Flight, fl.Board, fl.Off, fl.DepMin = f.Carrier+f.Number, f.From, f.To, f.DepMin
+		r.delays[key] = fl
+	}
+	grew := first || !fl.right || depDelay > fl.DepDelay || arrDelay > fl.ArrDelay
+	fl.DepDelay, fl.ArrDelay, fl.right = depDelay, arrDelay, true
+	sooner, tomorrow := f.ArrMin+arrDelay, t.leavesNextDay(f.DepMin+depDelay)
+	if !grew {
+		for loc, w := range fl.waits {
+			w.sooner, w.tomorrow = sooner, tomorrow
+			fl.waits[loc] = w
+		}
+		fl.tally()
+		r.mu.Unlock()
+		return
+	}
+	policy := r.policy
+	heard := map[string]int{}
+	for loc, at := range r.newTimes[key] {
+		heard[loc] = at
+	}
+	if ft := r.times[key]; ft != nil {
+		// The minute of the last notice: the one of the times as they are.
+		for loc, at := range ft.at {
+			heard[loc] = at
+		}
+	}
+	r.mu.Unlock()
+
 	wire := strings.ToUpper(day.Format("02Jan"))
 	recs, err := t.Store.FindPNRsByFlight(ctx, f.Carrier+f.Number, wire, 5000)
 	if err != nil {
@@ -227,24 +294,6 @@ func (t *Tenant) answerDelay(ctx context.Context, f world.Flight, day time.Time,
 	if r.world.Minute != nil {
 		now = r.world.Minute()
 	}
-	r.mu.Lock()
-	if r.delays == nil {
-		r.delays = map[string]*delayedFlight{}
-	}
-	if r.delays[key] != nil {
-		r.mu.Unlock()
-		return
-	}
-	fl := &delayedFlight{by: map[string]DelayedParty{}, waits: map[string]reaccomJob{}}
-	fl.Flight, fl.Board, fl.Off, fl.DepMin, fl.DepDelay, fl.ArrDelay = f.Carrier+f.Number, f.From, f.To, f.DepMin, depDelay, arrDelay
-	r.delays[key] = fl
-	policy := r.policy
-	heard := map[string]int{}
-	for loc, at := range r.newTimes[key] {
-		heard[loc] = at
-	}
-	r.mu.Unlock()
-
 	// Each party of the carrier's own book, and the question for it. The
 	// counter's draw and the day's times are read with no lock held.
 	type asked struct {
@@ -276,7 +325,7 @@ func (t *Tenant) answerDelay(ctx context.Context, f world.Flight, day time.Time,
 			}
 			a.asks = true
 			a.ask = reaccomJob{f: f, day: day, reason: whyDelayed, policy: policy, again: rec.RecordLocator, refs: []int{sg.Ref},
-				delay: true, sooner: f.ArrMin + arrDelay, tomorrow: t.leavesNextDay(f.DepMin + depDelay)}
+				delay: true, sooner: sooner, tomorrow: tomorrow}
 			a.ask.at = t.CounterMinute(rec.RecordLocator, lead, sg.Class, f, day)
 		}
 		parties = append(parties, a)
@@ -284,18 +333,20 @@ func (t *Tenant) answerDelay(ctx context.Context, f world.Flight, day time.Time,
 
 	r.mu.Lock()
 	if r.answered == nil {
-		r.answered = map[string]bool{}
+		r.answered = map[string]string{}
 	}
-	fl.Elsewhere = elsewhere
+	fl.Elsewhere = max(fl.Elsewhere, elsewhere)
+	asksAgain := map[string]bool{}
 	var due []reaccomJob
 	var known []string
 	for _, a := range parties {
-		fl.Bookings++
-		fl.Seats += a.m.Seats
-		// A party answers 1 delay in a day.
-		if a.asks && !r.answered[a.m.Locator] {
-			r.answered[a.m.Locator] = true
+		// A party answers for 1 flight in a day, and again for that flight
+		// when its delay grows.
+		if on := r.answered[a.m.Locator]; a.asks && (on == "" || on == key) {
+			r.answered[a.m.Locator] = key
+			asksAgain[a.m.Locator] = true
 			known = append(known, a.m.Locator)
+			delete(fl.waits, a.m.Locator)
 			if !a.m.Told && now < a.ask.at {
 				a.m.AnswersAt = a.ask.at
 				fl.waits[a.m.Locator] = a.ask
@@ -305,6 +356,17 @@ func (t *Tenant) answerDelay(ctx context.Context, f world.Flight, day time.Time,
 		}
 		fl.by[a.m.Locator] = a.m
 	}
+	// An answer to the delay as it was, which the desk has not taken yet,
+	// is not taken: the party answers the delay as it is.
+	rest := r.jobs[:0]
+	for _, job := range r.jobs {
+		if job.delay && reaccomKey(job.f) == key && asksAgain[job.again] {
+			fl.waiting--
+			continue
+		}
+		rest = append(rest, job)
+	}
+	r.jobs = rest
 	fl.waiting += len(due)
 	fl.tally()
 	r.jobs = append(r.jobs, due...)
@@ -380,6 +442,12 @@ func (t *Tenant) answerDelayed(r *reaccom, job reaccomJob) {
 		sg = rec.SegmentByRef(job.refs[0])
 	}
 	if sg == nil || !rescode.ActionCode(sg.Status).Confirmed() || t.isCancelled(job.f, job.day) {
+		r.endDelay(key, job.again, func(m *DelayedParty) { m.AnswersAt = 0 })
+		return
+	}
+	// The machine of the passenger is asked first (laws.Disrupted): a
+	// refund and another flight need the right by the delay as it is now.
+	if _, err := t.passengerOf(r, job).Ask(laws.MoveToAnother); err != nil {
 		r.endDelay(key, job.again, func(m *DelayedParty) { m.AnswersAt = 0 })
 		return
 	}
@@ -486,9 +554,11 @@ func (t *Tenant) landsBefore(r *reaccom, rt irops.Routing, job reaccomJob) bool 
 func (fl *delayedFlight) tally() {
 	fl.Working = fl.waiting > 0
 	fl.Connecting, fl.Told, fl.ToAnswer, fl.Refunded, fl.Moved = 0, 0, 0, 0, 0
+	fl.Bookings, fl.Seats = len(fl.by), 0
 	fl.Answers, fl.ByKind = nil, nil
 	fl.List = fl.List[:0]
 	for _, m := range fl.by {
+		fl.Seats += m.Seats
 		if m.Connects {
 			fl.Connecting += m.Seats
 		}

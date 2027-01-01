@@ -2532,41 +2532,6 @@ func legLine(f world.Flight, depMin, arrMin int) string {
 	return fmt.Sprintf("%s%s %s%s", f.From, hhmmOf(depMin), f.To, hhmmOf(arrMin))
 }
 
-// Retime is the carrier learning, a couple of hours out, that the flight
-// will leave late enough to tell people: an ASM TIM with the new times goes
-// to every distribution system, whose held segments move to the new times
-// at TK -- confirming, advise times changed -- and whose agents get the
-// task. Short delays are not announced; the movement message says what
-// happened, the schedule change says what will.
-func (t *Tenant) Retime(ctx context.Context, f world.Flight, day time.Time, depDelay, arrDelay int) error {
-	if depDelay <= 0 || t.isCancelled(f, day) {
-		return nil
-	}
-	key := flightKey(f, day)
-	t.groundMu.Lock()
-	_, done := t.retimed[key]
-	t.groundMu.Unlock()
-	if done {
-		return nil
-	}
-	if arrDelay < 0 {
-		arrDelay = 0
-	}
-	err := t.sendASM(ctx, f, day, fmt.Sprintf("TIM\n%s%s/%s\n%s", "%s", "%s", "%s", legLine(f, f.DepMin+depDelay, f.ArrMin+arrDelay)))
-	if err != nil {
-		return err
-	}
-	t.groundMu.Lock()
-	t.retimed[key] = fmt.Sprintf("STD %s → ETD %s (+%d), ASM TIM to distribution", hhmmOf(f.DepMin), hhmmOf(f.DepMin+depDelay), depDelay)
-	t.groundMu.Unlock()
-	// The passengers in the carrier's own book are told the new times.
-	t.tellRetimed(ctx, f, day, depDelay, arrDelay)
-	// A passenger of a long delay may ask for the money back (delays.go).
-	t.answerDelay(ctx, f, day, depDelay, arrDelay)
-	t.log.Info("flight retimed", "flight", key.Flight, "board", key.Board, "delay", depDelay)
-	return nil
-}
-
 func (t *Tenant) retimedFor(fl *dcs.Flight) string {
 	t.groundMu.Lock()
 	defer t.groundMu.Unlock()

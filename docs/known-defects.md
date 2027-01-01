@@ -188,6 +188,70 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   together, and the flights that are left are counted as not read. The
   desk carries out no plan whose book is not whole, as before
   ([noc.md](noc.md#what-the-solver-has)).
+- **A carrier told a time of a flight 1 time in a day.** The owner
+  reported it on 31 December 2026: when a delay grows, distribution and
+  the passengers keep the first time, no refund is given, and the retime
+  reports success. `Tenant.Retime` kept a note of the first telling and
+  sent nothing after it. A flight that was told 50 minutes and then had 4
+  hours kept 10:50 in each distribution system and with each passenger,
+  and no passenger was asked whether the money back was wanted. Fixed on
+  31 December 2026. 1 function, `Tenant.TellTime`, tells the departure
+  control, distribution, the partner that sells the flight and each
+  booking, and each of them hears each time that the time moves
+  (docs/laws.md, "What a party knows of a flight's time"). The carrier's
+  reservation system hears each minute of the world, and tells the parties
+  of a flight whose time in the plan is another one than they hold. A
+  passenger who holds the flight answers again when the delay grows, and a
+  passenger who has not answered has no refund when the delay falls under
+  the limit.
+- **A retime made a delay longer and never shorter.** The owner reported
+  it on 31 December 2026. The lever took the larger of the delay that the
+  flight had and the minutes asked, told distribution the minutes asked,
+  and answered "retimed" in each case. Fixed on 31 December 2026:
+  `Plan.Retime` gives the flight the time asked, later or sooner, as a
+  trial with the plan's lock held. A time that the flight cannot fly is
+  refused with what holds the flight and the soonest time: the present,
+  the schedule, the record of a recorded day, the slot, the aircraft or
+  the crew. The answer has the time that the plan then has, and the same
+  time again is refused as no move. A retime of 24 hours or more is
+  refused: the stream of the tools found that the lever took 100,000
+  minutes. A flight of a day leaves 1,439 minutes after its schedule at
+  the most, which is the world's number.
+- **The cancel lever said "already cancelled" for a flight that the plan
+  expected to cancel.** The owner reported it on 31 December 2026. The
+  lever read the plan's fate. A flight with no aircraft or no crew, whose
+  cancellation nobody had heard, could not be cancelled by the seat until
+  the world announced it 2 hours before the departure. Fixed on 31
+  December 2026: the lever asks the state of the flight. Such a flight is
+  uncovered, it is cancelled when the seat says so, and the world hears at
+  once. "Cancelled" is the refusal of a flight that the world has heard is
+  cancelled.
+- **A flight that was put back, sold more seats and was cancelled again
+  had more passengers moved and left than passengers.** The owner reported
+  it on 31 December 2026. The list of a cancelled flight kept the count of
+  its first pass. In the book of the tests the list had 10 moved and 5
+  left for 12 passengers. Fixed on 31 December 2026: the list counts each
+  booking that the flight had at a time when it was cancelled 1 time, and
+  `on_flight`, `moved`, `left` and `refunded` add up to `seats` at each
+  moment. /invariants.json has the check as the law C1.
+- **The substitute lever answered "substituted: now a" with no type.** The
+  owner reported it on 31 December 2026. `Tenant.Substitute` gives no type
+  and no error when departure control does not have the flight, when the
+  flight is closed, and when the carrier has no smaller type. The lever
+  wrote the empty type into its answer. Fixed on 31 December 2026: the
+  lever refuses with the reason. A flight that goes technical on a carrier
+  with no smaller type has the refusal on the carrier's tape.
+- **A wait of a few minutes for connecting passengers made a flight hours
+  late.** The owner reported it on 31 December 2026. The wait wrote the
+  whole delay of the flight as the flight's own delay. That delay had the
+  hold for a night rule, the de-icing, the tower's hold and the minutes of
+  a remote stand in it, and the plan added those again when it worked the
+  line. A wait of 5 minutes for a flight that a night rule held for 180
+  minutes made it leave 365 minutes late. Fixed on 31 December 2026:
+  `Plan.Wait` puts the minutes of the wait on the time that the flight
+  has, and counts what the airports add 1 time. A wait that would make a
+  leg later by more than its minutes, or would cancel a leg, is not made.
+
 - **A traveller who comes back with no Saturday night was shown no fare
   of a round trip.** A network carrier files its 4 lowest classes on a
   market between 2 regions as fares of a round trip with a Saturday
@@ -2702,6 +2766,32 @@ the fixed list, because the world still flies the schedule of before.
   smaller type said "substituted: now a" with no type, 2 times. `swap`
   with 2 flights was made when it left 6 legs with no aircraft, and the
   answer said so.
+- **A booking that is made after a carrier told a time holds the
+  schedule's time.** The carrier tells the bookings that hold the flight
+  when the time moves. A passenger who buys a seat on a flight whose delay
+  was announced is told when the time moves again, and not before. The
+  check N1 does not hold such a booking.
+- **A flight that goes technical on a carrier with no smaller type flies
+  with its aircraft.** The desk's choice for such a flight is a smaller
+  aircraft. When the carrier has none, nothing is substituted. Since 31
+  December 2026 the carrier's tape has the refusal. The flight is not
+  cancelled and is not delayed.
+- **3 numbers of Canada's rules are the model's.** `internal/rights` has
+  the regime of Canada since 31 December 2026, with the amounts of the
+  Canadian Transportation Agency's page. The page does not have the delay
+  from which a passenger may take the money back, the delay from which a
+  meal is owed, or which flights the rules cover. The model takes 3 hours,
+  2 hours, and each flight to, from or within Canada with each flight of a
+  Canadian carrier. Each carrier is a large one. The rule that sends a
+  passenger to another carrier after 9 hours is not built.
+- **The checks of the laws C1 and N1 do not fail /invariants.json.** The
+  report has the count of the breaches and the first one. `OK` reads the
+  inventory alone, and `skycheck` does not fail on a breach of a law.
+- **The reinstate lever and the choice for a flight that goes technical do
+  not ask the machine of the flight.** The reinstate lever keeps its own
+  refusals. The decision for a flight that goes technical is asked with
+  `Ask`: a seat that chose a substitution that was not made reads the
+  refusal on the tape, and not in the answer to the decision.
 
 - **A flight of the day before that is in the air to a closed airport
   at midnight is let go.** **reported.** A person closes an airport

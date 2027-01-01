@@ -70,8 +70,8 @@ system must handle.
 | `swap` (`flight` and `board`, or `tail`; `with`; `with_board`) | 2 aircraft of 1 type take each other's legs that have not left. The crews stay with their legs. A leg whose crew comes off the other aircraft waits for that crew and 40 minutes more, and a leg that has not left leaves in the minute after the swap at the earliest ([laws.md](laws.md)). A swap is also how an aircraft that is due its check gets to a maintenance station for the night: swap it when the 2 aircraft are at 1 airport. [noc.md](noc.md) describes this lever and the 2 below. |
 | `ferry` (`flight` and `board`, or `tail` and `to`; `minutes`) | An aircraft flies empty to where a leg needs it, with the crew that is with it, or with reserve pilots when no crew is with it or its crew cannot fly. The leg waits for it. With `tail` and `to` it is how an aircraft gets to where its line begins the next day, and how an aircraft that is over its limit gets to a maintenance station. |
 | `position` (`flight`, `board`, `from`) | A reserve crew from a crew base rides a flight to the station of a flight that is cancelled for crew. |
-| `retime` by N minutes | The carrier sends ASM TIM. The systems that sold the flight move their segments to TK. The flight departs at the new time. |
-| `substitute` the aircraft | The carrier rebuilds the cabin to a smaller type and re-seats or denies passengers. It sends ASM EQT to the distribution systems. |
+| `retime` to N minutes after the schedule | The flight has that time, later or sooner than it had, and 0 is its schedule. A time that the flight cannot fly is refused with what holds it and the soonest time: the present, its aircraft, its crew or its slot. Each party hears the time, each time that it moves: the carrier sends ASM TIM, the systems that sold the flight move their segments to the new times at TK, the airport has it, and the passengers of the carrier's own book are told. A passenger of a delay that is then long enough for the money back answers again (docs/laws.md). |
+| `substitute` the aircraft | The carrier rebuilds the cabin to a smaller type and re-seats or denies passengers. It sends ASM EQT to the distribution systems. The lever is refused when departure control does not have the flight yet, and when the carrier has no smaller type. |
 | `class` closed or reopened on a flight | The carrier overrides the inventory. It sends availability status (AVS) messages as the availability changes. |
 | `authorize`, `capacity`, `lift` | The carrier holds a class's limit or a cabin's limit on a departure, over what its revenue management sets, or takes the holds off. [revenue-management.md](revenue-management.md) describes these and the 2 below. |
 | `strategy` (`protect`, `overbook`, `floor`, `overflow`, for a flight, a market or every flight, and `class` for 1 cabin) | The carrier leans on its revenue management until the strategy is changed: the seats held back for higher fares, the bookings taken over the seats, and the lowest class sold. |
@@ -300,7 +300,9 @@ the longest wait of 20 minutes, and the scorecard's $50 and 15 minutes.
 These are not done. The `retime` lever does not move a flight's ground
 events. A flight that is late for another reason has its ground events
 at their scheduled times, and a wait moves them by the wait alone. A
-flight whose delay was announced sends no second schedule message. A
+flight whose delay was announced has a schedule message for the wait:
+since 31 December 2026 each party that was told a time hears each time
+after it. A
 departure in the first 75 minutes of the day does not wait, and neither
 does a flight that holds a slot or a flight of a carrier on its own
 node. The rule does not count the connections that the departure's own

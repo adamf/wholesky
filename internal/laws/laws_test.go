@@ -303,14 +303,14 @@ func TestAnExchangeExchanges(t *testing.T) {
 	before := pic(1110, 1170, 1030)
 	only(t, "the 2 times", Exchanged(before, pic(1170, 1110, 1030), "UA601", "UA602"), "")
 	// UA602 at 1800 (1080) is a time that no leg had.
-	only(t, "a time that is made", Exchanged(before, pic(1170, 1080, 1030), "UA601", "UA602"), Exchange,
+	only(t, "a time that is made", Exchanged(before, pic(1170, 1080, 1030), "UA601", "UA602"), Exchanges,
 		"UA601 had the slot at 1830 and UA602 the slot at 1930: after the exchange they have 1930 and 1800")
 	// A leg whose schedule has it at the airport at 1900 (1140) cannot have
 	// the slot at 1830.
 	late := pic(1110, 1170, 1140)
-	only(t, "a time that the leg cannot be at", Exchanged(late, pic(1170, 1110, 1140), "UA601", "UA602"), Exchange,
+	only(t, "a time that the leg cannot be at", Exchanged(late, pic(1170, 1110, 1140), "UA601", "UA602"), Exchanges,
 		"UA602 has the slot at 1830, and its schedule has it there at 1900")
-	only(t, "a leg that is not there", Exchanged(before, before, "UA601", "UA999"), Exchange, "are not 2 legs of the day")
+	only(t, "a leg that is not there", Exchanged(before, before, "UA601", "UA999"), Exchanges, "are not 2 legs of the day")
 }
 
 // L12. An answer is true.

@@ -102,6 +102,15 @@ func (r *reinstatement) due(f world.Flight, g groundEvent) int {
 	return f.DepMin + r.later - g.before
 }
 
+// because is an error with words of its own that unwraps to its cause.
+type because struct {
+	words string
+	cause error
+}
+
+func (e *because) Error() string { return e.words }
+func (e *because) Unwrap() error { return e.cause }
+
 // reinstatedOf is a flight's record when it was put back today.
 func (s *Sim) reinstatedOf(f world.Flight) *reinstatement {
 	v, ok := s.reinstated.Load(dayplan.Key(f))
@@ -152,7 +161,10 @@ func (s *Sim) reinstate(ctx context.Context, t *host.Tenant, f world.Flight, day
 		return "", fmt.Errorf("%s is not reinstated: it would leave at %s, less than %d minutes from now. Give it minutes: with %d it leaves %d minutes from now",
 			name, hhmm(soon.Leaves), soon.Notice, pos+soon.Notice-f.DepMin, soon.Notice)
 	case errors.As(err, &again):
-		return "", fmt.Errorf("%s is not reinstated: %s. Nothing is announced", name, again.Reason)
+		// The words are the lever's, and the cause is the plan's: when the
+		// plan's error unwraps to the refusal of the flight's machine, the
+		// seat has that refusal.
+		return "", &because{words: fmt.Sprintf("%s is not reinstated: %s. Nothing is announced", name, again.Reason), cause: again}
 	case err != nil:
 		return "", err
 	}

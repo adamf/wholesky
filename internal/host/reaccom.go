@@ -30,6 +30,7 @@ import (
 	"github.com/adamf/jetway/pkg/queue"
 	"github.com/adamf/jetway/pkg/store"
 
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -150,11 +151,20 @@ type Reaccommodated struct {
 	Passes  int    `json:"passes"`
 	Working bool   `json:"working"`
 	// Bookings and Seats are what the carrier's own book held on the
-	// flight. Elsewhere is the seats of the bookings that a distribution
-	// system holds and moves itself.
+	// flight: each booking that the flight had at a time when it was
+	// cancelled, 1 time. A booking that was moved before the flight was put
+	// back is in the count, and so is one that was sold after it came back
+	// and is on it when it is cancelled again. Elsewhere is the seats of
+	// the bookings that a distribution system holds and moves itself,
+	// counted in the same way.
 	Bookings  int `json:"bookings"`
 	Seats     int `json:"seats"`
 	Elsewhere int `json:"elsewhere"`
+	// OnFlight is the seats of Seats that no pass has come to: they are
+	// on the flight still. On a flight that was put back they fly on it.
+	// OnFlight, Moved, Left and Refunded add up to Seats at each moment
+	// (laws.Counted).
+	OnFlight int `json:"on_flight"`
 	// Moved is the seats that have another way to travel, and ByKind the
 	// same by the kind of routing. Left is the seats still on the
 	// cancelled flight.
@@ -234,7 +244,16 @@ type reaccom struct {
 	// bookings that have answered a delay today (delays.go).
 	delays   map[string]*delayedFlight
 	newTimes map[string]map[string]int
-	answered map[string]bool
+	// answered is the flight whose delay each booking has answered today,
+	// by the booking's locator: a party answers for 1 flight in a day, and
+	// again for that flight when its delay grows.
+	answered map[string]string
+	// times is what each party holds of the time of each flight
+	// (retime.go). timeMu is held for 1 telling, and sweeping says the
+	// minute's pass is telling.
+	times    map[string]*flightTimes
+	timeMu   sync.Mutex
+	sweeping bool
 }
 
 type reaccomFlight struct {
@@ -250,6 +269,64 @@ type reaccomFlight struct {
 	// waits are the parties that were not told and are not at the airport
 	// yet, by their locators: each answers when it is there (notices.go).
 	waits map[string]reaccomJob
+	// had is the seats of each booking of the carrier's own book that the
+	// flight had at a time when it was cancelled, by the locator, and
+	// elsewhere the same for the bookings that a distribution system holds.
+	had, elsewhere map[string]int
+}
+
+// count takes the bookings that a pass found on the flight into the
+// flight's count. on is the seats of each booking of the carrier's own
+// book that holds the flight now, and elsewhere those of the bookings
+// that a distribution system holds. The caller holds the lock.
+//
+// A booking is counted 1 time, however many times the flight is cancelled.
+// Until 31 December 2026 the count was that of the first pass. A flight
+// that was put back, sold more seats and was cancelled again then had more
+// passengers moved, left and refunded than passengers.
+func (fl *reaccomFlight) count(on, elsewhere map[string]int) {
+	for loc, m := range fl.by {
+		_, here := on[loc]
+		switch {
+		case !here && m.Left != "":
+			// A party that a pass left with no flight, and that holds the
+			// flight no more, is no passenger of it.
+			delete(fl.by, loc)
+		case here && m.Left == "":
+			// A party that was moved, and holds the flight again: it is on
+			// the flight, and this pass says what becomes of it.
+			delete(fl.by, loc)
+		}
+	}
+	fl.had = map[string]int{}
+	for loc, n := range on {
+		fl.had[loc] = n
+	}
+	for loc, m := range fl.by {
+		if _, here := fl.had[loc]; !here {
+			fl.had[loc] = m.Seats
+		}
+	}
+	if fl.elsewhere == nil {
+		fl.elsewhere = map[string]int{}
+	}
+	for loc, n := range elsewhere {
+		fl.elsewhere[loc] = n
+	}
+	fl.Bookings, fl.Seats, fl.Elsewhere = len(fl.had), 0, 0
+	for _, n := range fl.had {
+		fl.Seats += n
+	}
+	for _, n := range fl.elsewhere {
+		fl.Elsewhere += n
+	}
+	fl.tally()
+}
+
+// Counted is the passengers of the flight by their state, for the
+// invariant that the states add up (laws.Counted).
+func (r Reaccommodated) Counted() laws.Counted {
+	return laws.Counted{Flight: r.Flight + " from " + r.Board, Had: r.Seats, OnFlight: r.OnFlight, Moved: r.Moved, Left: r.Left, Refunded: r.Refunded}
 }
 
 // view is the flight's record as a caller reads it, with each booking
@@ -532,18 +609,17 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 	begins := map[string]bool{}
 	// held is the other flights that each booking holds before the pass.
 	held := map[string]map[string]bool{}
-	bookings, seats, elsewhere := 0, 0, 0
+	on, elsewhere := map[string]int{}, map[string]int{}
 	for _, rec := range recs {
 		sg := onFlight(rec)
 		if sg == nil {
 			continue
 		}
 		if !reaccomMoves(rec) {
-			elsewhere += sg.Seats
+			elsewhere[rec.RecordLocator] = sg.Seats
 			continue
 		}
-		bookings++
-		seats += sg.Seats
+		on[rec.RecordLocator] = sg.Seats
 		class[rec.RecordLocator] = sg.Class
 		if len(rec.Passengers) > 0 {
 			lead[rec.RecordLocator] = rec.Passengers[0].Surname
@@ -555,8 +631,8 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 		}
 	}
 	r.mu.Lock()
-	if fl := r.flights[key]; fl != nil && fl.Passes == 0 {
-		fl.Bookings, fl.Seats, fl.Elsewhere = bookings, seats, elsewhere
+	if fl := r.flights[key]; fl != nil {
+		fl.count(on, elsewhere)
 	}
 	r.mu.Unlock()
 
@@ -613,6 +689,10 @@ func (t *Tenant) reaccommodate(r *reaccom, job reaccomJob) {
 				case AnswerRefund:
 					// The party was moved in this pass. No airport has it on
 					// the new flight yet, and it has the refund.
+					if _, err := (laws.Passenger{Booking: o.Locator, Is: laws.PaxMoved, Cancelled: true}).Ask(laws.Refund); err != nil {
+						m.Answer = AnswerNoRefund
+						break
+					}
 					t.refund(ctx, r, ask)
 					m.Refunded = true
 				case AnswerAnother:
@@ -814,6 +894,7 @@ func (fl *reaccomFlight) tally() {
 		}
 		fl.List = append(fl.List, m)
 	}
+	fl.OnFlight = fl.Seats - fl.Moved - fl.Left - fl.Refunded
 	sort.Slice(fl.List, func(i, j int) bool {
 		a, b := fl.List[i], fl.List[j]
 		if (a.Left != "") != (b.Left != "") {
@@ -883,7 +964,7 @@ func (t *Tenant) resetReaccom() {
 	r.mu.Lock()
 	r.jobs = nil
 	r.flights = map[string]*reaccomFlight{}
-	r.delays, r.newTimes, r.answered = nil, nil, nil
+	r.delays, r.newTimes, r.answered, r.times = nil, nil, nil, nil
 	r.deaf = map[string]int{}
 	if r.stop != nil {
 		r.stop()
