@@ -38,9 +38,10 @@ func (w *gateWorld) Act(ctx context.Context, _ string, a airline.Action) (string
 		// The machine has the move, and its condition does not hold.
 		return "", fmt.Errorf("the desk tried: %w", gate.Refuse(subject, w.state, "reinstate", fmt.Sprintf("it leaves in %d minutes, and a flight is put back 45 minutes before it leaves or sooner", a.Minutes)))
 	}
-	if a.Kind == "half" {
+	if a.Kind == "substitute" {
 		// A lever that makes a move and then stops with an error that no
-		// machine gave.
+		// machine gave. The kind is a lever of the table: the server
+		// refuses a kind that is none before the world has it.
 		made, err := gate.Make(subject, w.state, "cancel", "")
 		if err != nil {
 			return "", err
@@ -176,7 +177,7 @@ func TestARefusalOfAMachineIsTheAnswerOfTheTool(t *testing.T) {
 
 	// A lever that made a move and then stopped says the error and the
 	// move, and no refusal of a machine.
-	got, refused = call("act", with("half", 0))
+	got, refused = call("act", with("substitute", 0))
 	if want := (map[string]any{"error": "the airport did not answer",
 		"moves": []any{map[string]any{"class": "flight", "subject": "UA0117 from ORD", "was": "scheduled", "on": "cancel", "is": "cancelled"}}}); !refused || !reflect.DeepEqual(got, want) {
 		t.Errorf("the lever that stopped after a move answered %v (an error: %v), want %v", got, refused, want)

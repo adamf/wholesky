@@ -521,16 +521,10 @@ func (r *Registry) SetManual(carrier, token, dept string, manual bool) error {
 // SetAskFrom sets the least size of event that a manual department asks
 // its seat about. 0 asks about each event.
 func (r *Registry) SetAskFrom(carrier, token, dept string, from int) error {
-	d, ok := departmentOf(dept)
-	if !ok {
-		return fmt.Errorf("airline: no department %q", dept)
+	if err := checkAskFrom(dept, from); err != nil {
+		return err
 	}
-	if d.Measure == "" {
-		return fmt.Errorf("airline: %s asks about each of its events: they have no size", dept)
-	}
-	if from < 0 || from > 100000 {
-		return fmt.Errorf("airline: the size to ask from is 0 or more")
-	}
+	d, _ := departmentOf(dept)
 	carrier = strings.ToUpper(carrier)
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -554,6 +548,32 @@ func (r *Registry) SetAskFrom(carrier, token, dept string, from int) error {
 	r.emit(Event{At: r.Now(), Carrier: carrier, Kind: "department", Text: fmt.Sprintf("%s now asks from %d %s", dept, from, d.Measure)})
 	r.changed()
 	return nil
+}
+
+// checkAskFrom says what is wrong with a size to ask from for a
+// department: the department has no measure, or the size is out of range.
+func checkAskFrom(dept string, from int) error {
+	d, ok := departmentOf(dept)
+	if !ok {
+		return fmt.Errorf("airline: no department %q", dept)
+	}
+	if d.Measure == "" {
+		return fmt.Errorf("airline: %s asks about each of its events: they have no size", dept)
+	}
+	if from < 0 || from > 100000 {
+		return fmt.Errorf("airline: the size to ask from is from 0 to 100000 %s", d.Measure)
+	}
+	return nil
+}
+
+// holderKind says what is wrong with the kind of a holder. Until 31
+// December 2026 a kind that is not one was taken as a person.
+func holderKind(kind string) error {
+	switch kind {
+	case "", Person, Model:
+		return nil
+	}
+	return fmt.Errorf("airline: a holder is a %s or a %s, and %q is neither", Person, Model, kind)
 }
 
 // Manual says whether a department of a carrier is run by its seat.

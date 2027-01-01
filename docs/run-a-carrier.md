@@ -81,7 +81,7 @@ system must handle.
 | `upgrades` (`price`, `before`, `check_in`, `keep`, `first`, or `status` `clear`) | The carrier sets its offer of a seat in the next cabin in front to a passenger of the cabin behind: the price before the day and the price at check-in, each as a share of the difference between the lowest fares of the 2 cabins, the days before departure of the offer, the seats of each cabin that it keeps, and who has a free seat first at the airport. The money is revenue of the extras, under `UPG`. See [business.md](business.md#upgrades). |
 | `oversold` (`status`) | The carrier says what its airports do with a passenger whose cabin has no seat: `up then down`, `up` or `stay`. A passenger who is moved down is owed a part of the fare, which is the cost line `downgrades`. See [business.md](business.md#an-oversold-cabin). |
 | `brand` (`unit`, `step`, `class` for the cabin, or `status` `clear`) | The carrier sets the step of 1 brand of the ladder that it sells a cabin as. The fares of each class in that brand change in the pricing of every distribution system on every machine. [business.md](business.md) describes the brands. |
-| `fares` multiplier, optionally a market (`from`, `to`) | From now on, the multiplier scales every fare that the carrier files, in the pricing of every distribution system on every machine. With a market, it scales only the fares of that market, in both directions. The other carriers' desks see the change at the next filing. |
+| `fares` multiplier, optionally a market (`from`, `to`) | From now on, the multiplier scales every fare that the carrier files, in the pricing of every distribution system on every machine. With a market, it scales only the fares of that market, in both directions. The market is one that the carrier flies, and it has its 2 ends: `from` with no `to` is refused. The multiplier is 0, which restores the filing, or from 0.1 to 10. The multiplier of a market stands over the multiplier of the carrier. The other carriers' desks see the change at the next filing. |
 | `fuelfares` (`count`, or `status` `off`, or `status` `clear`) | The carrier sets the share of the change in the cost of fuel that its prices carry. The count is the per cent, from 1 to 200, and 100 is the autopilot's rule. `off` carries none of it, and `clear` goes back to the rule. The world compares what the carrier pays for a gallon over 60 days, with its hedges, with the $2.12 of the months that the fares are of, in whole steps of 15 cents. Each fare of a flight has the amount, the same for each class. A ticket that is sold keeps its price. The answer says the policy as it is now. [business.md](business.md#the-fuel-part-of-a-fare) has the rule and its sources. |
 | `hedge` (`policy`, `count`, `minutes`) | The carrier fixes the price of a share of its fuel. The policy is `swap`, `cap` or `collar`. The count is the per cent of the fuel, and the minutes are the days that the hedge runs. |
 | `channel` (`choice`, `unit`, `count`) | The carrier changes how it sells. The choice is the lever: `leave` or `join` a channel, `surcharge` it by `count` cents, pay it an `override` of `count` hundredths of a percent, `webonly`, `directfirst`, `fullcontent` or `connect` with `count` 1 or 0. The unit is the channel: `ota`, `tmc` or `agency`. [business.md](business.md) describes each lever. |
@@ -185,6 +185,49 @@ In the tools of `skyagent` a refused call is an error result with 1
 object: `error`, and `refusal`, `decided` and `moves` as above. The tools
 over HTTP (`skyagent -http`) give that object with the status 409 when it
 has `refusal` or `decided`, and 400 for each other refusal.
+
+## A call that is wrong
+
+A lever names what it acts on with its fields. The world checks each
+lever against the table of the levers before it acts, and refuses with
+the status 400 and 1 sentence that says what was wrong and what the
+lever takes:
+
+- The kind is a lever of the table. A kind that is none is refused with
+  the list of the levers.
+- Each field that the call has is a field of that lever. `fares` with a
+  `flight` is refused: it does not move the fares of each market.
+- Each number that the lever needs is there. A number that is 0 is
+  there. `authorize` with no `count` is refused: it does not hold the
+  class at 0 bookings. A text that a lever needs and that is not there is
+  refused by the world, which for a policy says what the policy is now.
+- The 2 fields that name 1 thing come together: `flight` with `board`,
+  `from` with `to`, and for a ferry `tail` with `to`. `fares` with `from`
+  and no `to` is refused: half of a market is not each market. `strategy`
+  with `board` and no `flight` is refused: it is not each flight.
+- A number is in its range. The multiplier of `fares` is 0 or from 0.1
+  to 10. `standby` brings in 1 to 10 crews. A hedge runs 1 to 730 days.
+- A market of `fares` is one that the carrier flies.
+
+A read of a carrier that the world does not have is refused with the
+status 404. The tools refuse a carrier that is no code of 2 or 3 letters
+and digits, half of a pair, a count under 0 and a word that is not one of
+an argument's words, and they refuse an argument that a tool does not
+have. A session of the tools holds 1 seat or 1 role.
+
+A request to set a department is checked whole before a part of it is
+done. `ask_from` with `manual` false is refused.
+
+2 tests hold the next tool and the next lever to this. `skyagent`'s
+`TestEachArgumentOfEachToolIsRead` reads each tool's schema: a call with
+an argument that the schema does not have is refused, and each argument
+of the schema changes what the world is asked or what the tool answers.
+`TestNoLeverSaysDoneForAnArgumentThatIsNoValue` sends each field of each
+lever with a value that is no value to a world that runs, and the world
+refuses each one. The test has the list of the fields that the world
+still takes: 5 fields of the levers of revenue management on 31 December
+2026. The 2 tests do not find a number that is a number and is out of
+the range of the thing, such as a delay of 100,000 minutes.
 
 ## The wait for connecting passengers
 

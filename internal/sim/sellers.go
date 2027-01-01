@@ -270,6 +270,23 @@ func (s *Sim) setChannel(carrier, lever, channel string, amount int) (string, er
 	if needs[lever] && channel != market.OTA && channel != market.TMC && channel != market.Agency {
 		return "", fmt.Errorf("%s needs a channel: ota, tmc or agency", lever)
 	}
+	// What a lever does not take is refused. Until 31 December 2026 an
+	// amount under 0 took a surcharge off, an override over 1000 was set
+	// to 1000, a count of 7 was "on", and a channel that was given with a
+	// lever for each channel was dropped: each with the answer "done".
+	onOff := map[string]bool{"webonly": true, "directfirst": true, "fullcontent": true, "connect": true}
+	switch {
+	case onOff[lever] && channel != "":
+		return "", fmt.Errorf("%s is for each channel of the carrier: it takes no unit, and the unit was %q. count 1 is on, and count 0 or no count is off", lever, channel)
+	case onOff[lever] && amount != 0 && amount != 1:
+		return "", fmt.Errorf("%s takes count 1 for on, and count 0 or no count for off: %d is neither", lever, amount)
+	case (lever == "leave" || lever == "join") && amount != 0:
+		return "", fmt.Errorf("%s takes a channel and no count: the count was %d", lever, amount)
+	case (lever == "surcharge" || lever == "override") && amount < 0:
+		return "", fmt.Errorf("the amount of a %s is 0 or more, and 0 takes it off: %d is under 0", lever, amount)
+	case lever == "override" && amount > maxOverride:
+		return "", fmt.Errorf("an override is %d hundredths of a percent at the most, which is 10 %%: %d is over that", maxOverride, amount)
+	}
 	on := amount != 0
 	var problem error
 	pol := s.setPolicy(carrier, func(p *distribution.Policy) {
@@ -289,7 +306,7 @@ func (s *Sim) setChannel(carrier, lever, channel string, amount int) (string, er
 			if amount <= 0 {
 				delete(p.Override, channel)
 			} else {
-				p.Override[channel] = min(amount, 1000)
+				p.Override[channel] = amount
 			}
 		case "webonly":
 			p.WebOnly = on
@@ -321,3 +338,7 @@ func (s *Sim) setChannel(carrier, lever, channel string, amount int) (string, er
 	b, _ := json.Marshal(pol)
 	return "selling policy now " + string(b), nil
 }
+
+// maxOverride is the most that an override pays an agency, in hundredths
+// of a percent of the fare.
+const maxOverride = 1000

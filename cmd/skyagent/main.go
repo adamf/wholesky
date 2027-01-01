@@ -32,6 +32,7 @@ import (
 	"net/http"
 	"net/url"
 	"os"
+	"regexp"
 	"sort"
 	"strconv"
 	"strings"
@@ -126,9 +127,74 @@ func (s *seat) call(ctx context.Context, method, path string, body any) (map[str
 	return out, nil
 }
 
+// carrierRe is the form of a carrier's code, as the world's server has it.
+var carrierRe = regexp.MustCompile(`^[A-Z0-9]{2,3}$`)
+
+// carrierCode is the code of a carrier that a call names. The code goes
+// into the address of the world's route. Until 31 December 2026 the tools
+// put what the call gave there as it was: an empty carrier asked the
+// world for a route that it does not have, and a carrier of U2/../A5 read
+// the state of A5 as the state of U2.
+func carrierCode(given string) (string, error) {
+	code := strings.ToUpper(strings.TrimSpace(given))
+	if !carrierRe.MatchString(code) {
+		return "", fmt.Errorf("%q is not the code of a carrier: a code is 2 or 3 letters and digits, as lobby lists them", given)
+	}
+	return code, nil
+}
+
+// noArgs is the arguments of a tool that takes none: a call with an
+// argument is refused, and the argument is not dropped.
+type noArgs struct{}
+
+// both refuses 1 of 2 arguments that name 1 thing together: a flight with
+// its boarding point, the 2 ends of a market. Half of the pair names
+// nothing, and a tool does not read it as each flight or each market.
+func both(nameA, a, nameB, b string) error {
+	if (strings.TrimSpace(a) == "") == (strings.TrimSpace(b) == "") {
+		return nil
+	}
+	have, lack := nameA, nameB
+	if strings.TrimSpace(a) == "" {
+		have, lack = nameB, nameA
+	}
+	return fmt.Errorf("the call has %s and no %s: the 2 name 1 thing, and 1 of them alone names nothing. Give the 2, or neither", have, lack)
+}
+
+// count refuses a number of an argument that is under 0. 0 is the
+// argument that was not given, and the tool's text says what that means.
+func count(name string, v int) error {
+	if v < 0 {
+		return fmt.Errorf("%s is %d: it is a count from 1, and the tool's text says what it is when it is not given", name, v)
+	}
+	return nil
+}
+
+// oneOf refuses a word of an argument that is not one of its words. The
+// empty word is the argument that was not given.
+func oneOf(name, v string, words ...string) error {
+	v = strings.ToLower(strings.TrimSpace(v))
+	if v == "" {
+		return nil
+	}
+	for _, w := range words {
+		if v == w {
+			return nil
+		}
+	}
+	return fmt.Errorf("%s is %q: it is %s", name, v, strings.Join(words, ", "))
+}
+
+// holding is the carrier and the token that the session holds.
+func (s *seat) holding() (code, token string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.code, s.token
+}
+
 func (s *seat) carrier(given string) (string, error) {
 	if given != "" {
-		return strings.ToUpper(given), nil
+		return carrierCode(given)
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -343,11 +409,11 @@ type actArgs struct {
 	Minutes    int      `json:"minutes,omitempty" jsonschema:"retime: the delay to announce. reinstate: the minutes by which the flight leaves later than its schedule, 0 when not given. hedge: the days it runs. ferry: the minutes from now at which the aircraft can leave, 45 at the least"`
 	Class      string   `json:"class,omitempty" jsonschema:"the booking class letter, or the cabin (Y, W, C or F: main cabin, premium economy, business, first) for capacity, for brand and for strategy"`
 	Status     string   `json:"status,omitempty" jsonschema:"oversold: the policy for a passenger whose cabin has no seat (up then down, up or stay), or clear. upgrades: clear puts the default offer back. class: C to close, empty to return it to the ladder. strategy, plan: clear takes it out of force. brand: clear goes back to the default ladder. awards: closed opens no award seat, and clear goes back to the default of 8. fuelfares: off carries none of the change in the cost of fuel, and clear goes back to the rule of the autopilot"`
-	Multiplier float64  `json:"multiplier,omitempty" jsonschema:"fares: factor over the filing; 0 restores it"`
-	From       string   `json:"from,omitempty" jsonschema:"fares, grow, strategy: one end of the market, an airport's IATA code. position: the crew base that the reserve crew comes from"`
+	Multiplier float64  `json:"multiplier,omitempty" jsonschema:"fares: factor over the filing, from 0.1 to 10; 0 restores the filing"`
+	From       string   `json:"from,omitempty" jsonschema:"fares, grow, strategy: one end of the market, an airport's IATA code, with to: from with no to is refused. position: the crew base that the reserve crew comes from"`
 	To         string   `json:"to,omitempty" jsonschema:"fares, grow, strategy: the other end of the market. ferry: the airport that the aircraft flies to, with tail"`
 	Reason     string   `json:"reason,omitempty"`
-	Count      int      `json:"count,omitempty" jsonschema:"standby: how many crews. hedge: per cent of the fuel. grow: round trips a day. channel: the amount, or 1 and 0 for on and off. authorize, capacity: the number of bookings. awards: the per cent of each main cabin that is open to awards, from 1 to 30. fuelfares: the per cent of the change in the cost of fuel that your prices carry, from 1 to 200"`
+	Count      int      `json:"count,omitempty" jsonschema:"standby: how many crews, from 1 to 10. hedge: per cent of the fuel. grow: round trips a day. channel: the amount, or 1 and 0 for on and off. authorize, capacity: the number of bookings. awards: the per cent of each main cabin that is open to awards, from 1 to 30. fuelfares: the per cent of the change in the cost of fuel that your prices carry, from 1 to 200"`
 	Unit       string   `json:"unit,omitempty" jsonschema:"respond: pilots, flight attendants or ground. channel: ota, tmc or agency. brand: the brand's code, as rm lists the ladder. fix: the defect, by its id or by the number of its item, as aircraft lists them"`
 	Choice     string   `json:"choice,omitempty" jsonschema:"respond: accept, counter or refuse. channel: the lever. reroute: around (fly the route around the airspace) or ground (wait at the gate). defects: the order in which a station closes the open defects: due, limits or short. fix: fix or defer"`
 	Policy     string   `json:"policy,omitempty" jsonschema:"noc: absorb, thin 15%, thin 30% or standby crews. recovery: name=value parts, passengers= cost= morning= (weights from 0 to 10), cancels= (flights from 0 to 500) and auto= (on or off). hedge: swap, cap or collar. grow: the aircraft type. forecaster: the forecaster's name. reaccommodate: own, partners or any. tell: at once, with the flight or nobody. noshow: cancel the rest or keep the rest. defects: limits, fix or defer. deice: hold or again"`
@@ -427,6 +493,9 @@ type waitArgs struct {
 	Seconds int    `json:"seconds,omitempty" jsonschema:"how long to wait for a decision, 20 when not given, 50 at most"`
 }
 
+// memberRe is the form of an employee number.
+var memberRe = regexp.MustCompile(`^[A-Za-z0-9-]{1,40}$`)
+
 type memberArgs struct {
 	Carrier string `json:"carrier,omitempty"`
 	ID      string `json:"id" jsonschema:"the employee number, e.g. UA-CA-00042"`
@@ -447,9 +516,9 @@ type injectArgs struct {
 	Airport  string  `json:"airport,omitempty" jsonschema:"IATA code: weather, groundstop, closure, gdp, mit. afp, reroute: the airport at the centre of the airspace, when lat and lon are not given"`
 	Carrier  string  `json:"carrier,omitempty" jsonschema:"sickout: the carrier"`
 	Flight   string  `json:"flight,omitempty" jsonschema:"aog: the flight"`
-	In       int     `json:"in,omitempty" jsonschema:"minutes from now until it starts"`
+	In       int     `json:"in,omitempty" jsonschema:"minutes from now until it starts, 0 or more"`
 	Duration int     `json:"duration,omitempty" jsonschema:"minutes it lasts. fuel: the days in which the step fades by half, 120 when not given"`
-	Factor   float64 `json:"factor,omitempty" jsonschema:"weather: the share of the arrival rate kept, e.g. 0.5. fuel: the size of the step in the price, from -1.5 to 1.5: 0.4 is about half as much again"`
+	Factor   float64 `json:"factor,omitempty" jsonschema:"weather: the share of the arrival rate kept, over 0 and under 1, e.g. 0.5, and 0.5 when not given. fuel: the size of the step in the price, from -1.5 to 1.5: 0.4 is about half as much again"`
 	Rate     float64 `json:"rate,omitempty" jsonschema:"sickout: the share of crews calling in sick, e.g. 0.1"`
 	Wx       string  `json:"wx,omitempty" jsonschema:"weather: the kind of weather. snow or freezing rain puts de-icing in force at the airport. Another word, such as rain or fog, does not, and neither does none"`
 	// The fields of an initiative of the command centre of the United
@@ -470,22 +539,32 @@ type injectArgs struct {
 // newServer builds the MCP server over one world.
 func newServer(s *seat) *mcp.Server {
 	srv := mcp.NewServer(&mcp.Implementation{Name: "skyagent", Version: "0.1"}, nil)
-	addTool(srv, &mcp.Tool{Name: "lobby", Description: "The carriers in the world with their scorecards, ranked, and the holder of each seat. A seat that is shared has roles: each role's holder and its departments. pos is the sim clock in minutes of the day; warp is its speed."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
+	addTool(srv, &mcp.Tool{Name: "lobby", Description: "The carriers in the world with their scorecards, ranked, and the holder of each seat. A seat that is shared has roles: each role's holder and its departments. pos is the sim clock in minutes of the day; warp is its speed. The holder of each seat is as it is now. A scorecard of the lobby can be some seconds old: carrier_state has the carrier now. The tool takes no argument."},
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
 			out, err := s.call(ctx, "GET", "/carriers.json", nil)
 			if err != nil {
 				return nil, nil, err
 			}
 			return money(compactLobby(out, s.held())), nil, nil
 		})
-	addTool(srv, &mcp.Tool{Name: "take_seat", Description: "Take a carrier. You run it until you release it. Every department stays on autopilot until you set it to manual. The seat token is kept for this session."},
+	addTool(srv, &mcp.Tool{Name: "take_seat", Description: "Take a carrier. You run it until you release it. Every department stays on autopilot until you set it to manual. The seat token is kept for this session. A session holds 1 seat or 1 role: call release_seat before you take another, and a second take_seat is refused. carrier is the carrier's code of 2 or 3 letters and digits, as lobby lists them."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a takeArgs) (*mcp.CallToolResult, any, error) {
-			out, err := s.call(ctx, "POST", "/carrier/"+strings.ToUpper(a.Carrier)+"/take", map[string]string{"holder": a.Holder, "kind": "model", "model": s.model})
+			code, err := carrierCode(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			// A session keeps 1 token. Until 31 December 2026 a second
+			// take_seat put the new token in its place: the first seat
+			// stayed held, and nobody had its token to release it.
+			if held, token := s.holding(); token != "" {
+				return nil, nil, fmt.Errorf("this session holds %s: a session holds 1 seat or 1 role. Call release_seat first, and then take_seat for %s", held, code)
+			}
+			out, err := s.call(ctx, "POST", "/carrier/"+code+"/take", map[string]string{"holder": a.Holder, "kind": "model", "model": s.model})
 			if err != nil {
 				return nil, nil, err
 			}
 			s.mu.Lock()
-			s.code = strings.ToUpper(a.Carrier)
+			s.code = code
 			s.token, _ = out["token"].(string)
 			s.mu.Unlock()
 			delete(out, "token")
@@ -525,9 +604,15 @@ func newServer(s *seat) *mcp.Server {
 		})
 	addTool(srv, &mcp.Tool{Name: "take_role", Description: "Take a role of a carrier that its seat's holder gave you, with the role's token. The token is kept for this session. The answer says the role's id and its departments: you set those to manual, answer their decisions and use their levers, and the world refuses you in the others. You read everything of the carrier. inbox and wait give you the decisions of your departments only. release_seat gives the role back."},
 		func(ctx context.Context, _ *mcp.CallToolRequest, a takeRoleArgs) (*mcp.CallToolResult, any, error) {
-			code := strings.ToUpper(strings.TrimSpace(a.Carrier))
-			if code == "" || strings.TrimSpace(a.Token) == "" {
+			if strings.TrimSpace(a.Carrier) == "" || strings.TrimSpace(a.Token) == "" {
 				return nil, nil, fmt.Errorf("a role needs its carrier and its token")
+			}
+			code, err := carrierCode(a.Carrier)
+			if err != nil {
+				return nil, nil, err
+			}
+			if held, token := s.holding(); token != "" {
+				return nil, nil, fmt.Errorf("this session holds %s: a session holds 1 seat or 1 role. Call release_seat first, and then take_role for %s", held, code)
 			}
 			s.mu.Lock()
 			wasCode, wasToken := s.code, s.token
@@ -593,7 +678,9 @@ func newServer(s *seat) *mcp.Server {
 				return nil, nil, err
 			}
 			body := map[string]any{"department": a.Department, "manual": a.Manual}
-			if a.AskFrom != nil && a.Manual {
+			// The size goes to the world as it was given. The world refuses
+			// it with manual false: the tool does not drop it.
+			if a.AskFrom != nil {
 				body["ask_from"] = *a.AskFrom
 			}
 			out, err := s.call(ctx, "POST", "/carrier/"+code+"/departments", body)
@@ -615,12 +702,12 @@ func newServer(s *seat) *mcp.Server {
 			return text(out), nil, nil
 		})
 	addTool(srv, &mcp.Tool{Name: "act", Description: actionsText()},
-		func(ctx context.Context, _ *mcp.CallToolRequest, a actArgs) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, req *mcp.CallToolRequest, a actArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
 				return nil, nil, err
 			}
-			out, err := s.call(ctx, "POST", "/carrier/"+code+"/act", actBody(a))
+			out, err := s.call(ctx, "POST", "/carrier/"+code+"/act", leverBody(req, a))
 			if err != nil {
 				return nil, nil, err
 			}
@@ -630,6 +717,9 @@ func newServer(s *seat) *mcp.Server {
 		func(ctx context.Context, _ *mcp.CallToolRequest, a flightsArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
+				return nil, nil, err
+			}
+			if err := count("limit", a.Limit); err != nil {
 				return nil, nil, err
 			}
 			out, err := s.call(ctx, "GET", "/carrier/"+code+"/state", nil)
@@ -642,6 +732,9 @@ func newServer(s *seat) *mcp.Server {
 		func(ctx context.Context, _ *mcp.CallToolRequest, a rmArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
+				return nil, nil, err
+			}
+			if err := count("limit", a.Limit); err != nil {
 				return nil, nil, err
 			}
 			limit := a.Limit
@@ -672,6 +765,9 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
+			if err := errors.Join(both("flight", a.Flight, "board", a.Board), both("from", a.From, "to", a.To)); err != nil {
+				return nil, nil, err
+			}
 			q := url.Values{}
 			for k, v := range map[string]string{"flight": a.Flight, "board": a.Board, "from": a.From, "to": a.To} {
 				if v != "" {
@@ -690,6 +786,9 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
+			if err := errors.Join(both("flight", a.Flight, "board", a.Board), both("from", a.From, "to", a.To), count("days", a.Days), count("learn", a.Learn)); err != nil {
+				return nil, nil, err
+			}
 			b, _ := json.Marshal(a)
 			body := map[string]any{}
 			json.Unmarshal(b, &body) //nolint:errcheck
@@ -706,10 +805,13 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
+			if err := count("seconds", a.Seconds); err != nil {
+				return nil, nil, err
+			}
 			return money(s.wait(ctx, code, a.Seconds)), nil, nil
 		})
 	addTool(srv, &mcp.Tool{Name: "world", Description: "The world now: the minute of the day (pos), the pace against real time, whether the clock is held, the date, which day of this world it is (world_day, from 1), how many carriers, flights and airports it has, which seats are held and by whom, with the roles of a seat that is shared, how long a seat has to answer a decision, and the run in progress with the day of the run (run_day, from 1) and how many days it has (run_days)."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
 			out, err := s.call(ctx, "GET", "/world.json", nil)
 			if err != nil {
 				return nil, nil, err
@@ -717,7 +819,7 @@ func newServer(s *seat) *mcp.Server {
 			return text(compactWorld(out)), nil, nil
 		})
 	addTool(srv, &mcp.Tool{Name: "run", Description: "The run in progress, when the world's operator has started one: its name, the day of the run and how many it has, how it is scored (score, profit, margin, or against autopilot: the run's margin less the airline's own margin on autopilot before the run), the events planned for it with what the world said of each, and the standings: the seats first, then the airlines on autopilot. With no run, the world's own day by score."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
 			out, err := s.call(ctx, "GET", "/runs.json", nil)
 			if err != nil {
 				return nil, nil, err
@@ -725,7 +827,7 @@ func newServer(s *seat) *mcp.Server {
 			return money(compactRuns(out, s.held())), nil, nil
 		})
 	addTool(srv, &mcp.Tool{Name: "fares", Description: "The fare levels in force: each carrier's multiplier over its filing, by market where it has one, and the moves the pricing desks have open against each other. fuel is the fuel part of the prices of each carrier. index is the mean price of jet fuel over the 60 days to today, fare_months is the mean of that index in the months that the fares are of (April 2025 to March 2026), and step is 1 step of the price: each is in US dollars a gallon. Under fuel, carriers has for each carrier: share (the share of the change in the cost of fuel that its prices carry: 1 is all of it and 0 is none), default (true when no lever set the share, and it is the rule of the autopilot), paid (what the carrier pays for a gallon with its hedges, in US dollars), steps (the whole steps from fare_months to paid, under 0 when it pays less) and cents_at_1000_miles (the fuel part of its fare for a flight of 1,000 miles, in US cents). market_cents_at_1000_miles is the amount of a carrier with no hedge at a share of 1 for that flight, in US cents. The fuel part of a market is the mean of what its carriers carry at a share of 1, each with its hedges, by their seats. A traveller measures what to pay from the lowest regular fare of the market with that part, and the count of the travellers of a market falls as it rises, with an elasticity of -0.8. A carrier whose amount is over the part of its market has a dearer fare than the market's. A carrier whose amount is under yours takes travellers from you in the markets that you share. What you can do: act with kind fuelfares sets your share, and economy has your amounts at each length (fuel.fares)."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
 			out, err := s.call(ctx, "GET", "/fares.json", nil)
 			if err != nil {
 				return nil, nil, err
@@ -809,7 +911,7 @@ func newServer(s *seat) *mcp.Server {
 			return text(out), nil, nil
 		})
 	addTool(srv, &mcp.Tool{Name: "weather", Description: "The weather systems and the regulations for the day: the airports with reduced rates, the times, the fraction of the normal rate, and the kind of each system when it says one. A regulation with no kind is the Network Manager's. A regulation with a kind is an initiative of the command centre of the United States (gdp, gs, afp, mit or reroute), with rates (the called rate of each hour, in flights an hour), scope, max_delay (minutes), and miles for a miles-in-trail restriction: read flow for your flights in it. Snow or freezing rain puts de-icing in force at the airports under the system. A system that the world draws says no kind and has drawn true. air is the degrees Celsius by which the day under it is warmer than the mean of the month, or colder when it is less than 0, the same at each airport under it. snow is the airports under it to which it brings snow: those where the mean temperature of the month and air are 1.0 degrees or less. De-icing is in force at those airports for the hours of the system. A system that somebody adds with inject brings snow only when it says so (wx)."},
-		func(ctx context.Context, _ *mcp.CallToolRequest, _ any) (*mcp.CallToolResult, any, error) {
+		func(ctx context.Context, _ *mcp.CallToolRequest, _ noArgs) (*mcp.CallToolResult, any, error) {
 			out, err := s.call(ctx, "GET", "/dayplan.json", nil)
 			if err != nil {
 				return nil, nil, err
@@ -833,6 +935,10 @@ func newServer(s *seat) *mcp.Server {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
 				return nil, nil, err
+			}
+			// The number goes into the address of the world's route.
+			if !memberRe.MatchString(a.ID) {
+				return nil, nil, fmt.Errorf("%q is not an employee number: a number is letters, digits and dashes, such as %s-CA-00042, as crew lists them", a.ID, code)
 			}
 			out, err := s.call(ctx, "GET", "/carrier/"+code+"/crew/"+a.ID, nil)
 			if err != nil {
@@ -894,7 +1000,10 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
-			if a.Daily <= 0 {
+			if err := count("daily", a.Daily); err != nil {
+				return nil, nil, err
+			}
+			if a.Daily == 0 {
 				a.Daily = 1
 			}
 			out, err := s.call(ctx, "GET", fmt.Sprintf("/carrier/%s/growth?from=%s&to=%s&type=%s&daily=%d", code, url.QueryEscape(a.From), url.QueryEscape(a.To), url.QueryEscape(a.Type), a.Daily), nil)
@@ -945,6 +1054,9 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
+			if err := both("flight", a.Flight, "board", a.Board); err != nil {
+				return nil, nil, err
+			}
 			path := "/carrier/" + code + "/reaccom"
 			if a.Flight != "" {
 				path += "?flight=" + url.QueryEscape(a.Flight) + "&board=" + url.QueryEscape(a.Board)
@@ -962,9 +1074,14 @@ func newServer(s *seat) *mcp.Server {
 			if err != nil {
 				return nil, nil, err
 			}
+			// Each field that was given goes to the world: a board with no
+			// flight is refused there, and is not dropped here.
 			body := map[string]any{"kind": "reaccommodate", "policy": a.Policy}
 			if a.Flight != "" {
-				body["flight"], body["board"] = a.Flight, a.Board
+				body["flight"] = a.Flight
+			}
+			if a.Board != "" {
+				body["board"] = a.Board
 			}
 			out, err := s.call(ctx, "POST", "/carrier/"+code+"/act", body)
 			if err != nil {
@@ -976,6 +1093,9 @@ func newServer(s *seat) *mcp.Server {
 		func(ctx context.Context, _ *mcp.CallToolRequest, a projectArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
+				return nil, nil, err
+			}
+			if err := errors.Join(count("trials", a.Trials), oneOf("method", a.Method, "lhs", "mc")); err != nil {
 				return nil, nil, err
 			}
 			body := map[string]any{"trials": a.Trials, "method": a.Method, "policies": a.Policies, "sensitivity": a.Sensitivity, "taf": a.TAF, "events": a.Events}
@@ -1231,7 +1351,23 @@ func compactState(out map[string]any) map[string]any {
 // day's 4 cancellations were not in it.
 const compactTouched = 40
 
-// actBody is a lever as the world takes it: the fields that were given.
+// leverBody is a lever as the model gave it: each field of the call, and
+// no other. A field with the value 0 or an empty text is sent as it was
+// given: the world tells a count of 0 from a count that was not given,
+// and refuses a lever that lacks a field that it needs. Until 31 December
+// 2026 the tool dropped each field that was 0 or empty, so a count that a
+// model did not give and a count of 0 were 1 call.
+func leverBody(req *mcp.CallToolRequest, a actArgs) map[string]any {
+	body := map[string]any{}
+	if req != nil && req.Params != nil && len(req.Params.Arguments) > 0 && json.Unmarshal(req.Params.Arguments, &body) == nil && len(body) > 0 {
+		delete(body, "carrier")
+		return body
+	}
+	return actBody(a)
+}
+
+// actBody is a lever from its fields: the fields that are not 0 and not
+// empty.
 func actBody(a actArgs) map[string]any {
 	b, _ := json.Marshal(a)
 	body := map[string]any{}

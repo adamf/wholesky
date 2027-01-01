@@ -206,6 +206,9 @@ func addExportTool(srv *mcp.Server, s *seat) {
 			if format != "csv" && format != "jsonl" {
 				return nil, nil, fmt.Errorf("an export is csv or jsonl")
 			}
+			if err := count("rows", a.Rows); err != nil {
+				return nil, nil, err
+			}
 			if a.WorldDay < 0 {
 				return nil, nil, fmt.Errorf("a world day counts from 1, as the world tool gives world_day")
 			}
@@ -215,7 +218,7 @@ func addExportTool(srv *mcp.Server, s *seat) {
 				return nil, nil, err
 			}
 			n := a.Rows
-			if n <= 0 {
+			if n == 0 {
 				n = 5
 			}
 			cols, rows := firstRows(body, format, min(n, 50))

@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"html"
+	"io"
 	"math"
 	"net/http"
 	"regexp"
@@ -456,8 +457,9 @@ type Action struct {
 	Class      string  `json:"class,omitempty"`
 	Status     string  `json:"status,omitempty"`
 	Multiplier float64 `json:"multiplier,omitempty"`
-	// From and To name a market for the fares action; empty means every
-	// market the carrier files.
+	// From and To are the 2 ends of a market, for the fares, the strategy
+	// and the grow levers. With neither, the fares lever is for each
+	// market that the carrier files. 1 of the 2 alone is refused.
 	From   string `json:"from,omitempty"`
 	To     string `json:"to,omitempty"`
 	Reason string `json:"reason,omitempty"`
@@ -584,7 +586,7 @@ var Actions = []ActionInfo{
 		[]Field{fFlight, fBoard}, false, ""},
 	{"class", "pricing", "Close or reopen a class", "flight, board, class, status", "close a booking class on the departure (status C) or return it to the ladder (empty status)",
 		[]Field{fFlight, fBoard, {Name: "class", Label: "class", Hint: "K"}, {Name: "status", Label: "set it", Type: "select", Options: []string{"C", ""}}}, false, ""},
-	{"fares", "pricing", "Move the fares", "multiplier, optionally from and to", "multiply the carrier's fares, in every market or in the one that from and to name. 0.9 is a sale, 1.2 a premium, 0 restores the filing. Fares above the filing lose price-sensitive passengers",
+	{"fares", "pricing", "Move the fares", "multiplier, optionally from and to", "multiply the carrier's fares. With from and to, the 2 ends of a market that the carrier flies, the lever moves the fares of that market in both directions. With neither it moves the fares of each market of the carrier. from with no to, or to with no from, is refused: half of a market is not each market. multiplier is over the filing: 0.9 is a sale, 1.2 a premium, and 0 restores the filing. It is 0, or from 0.1 to 10. The multiplier of a market stands over the multiplier of the carrier: with 0.8 for each market and 0.9 for 1 market, the fares of that market are at 0.72. Fares above the filing lose price-sensitive passengers. The answer says the multiplier in force, and the fares tool has each one",
 		[]Field{{Name: "multiplier", Label: "multiplier", Hint: "0.95", Type: "number"}, {Name: "from", Label: "market from", Hint: "ORD", Optional: true}, {Name: "to", Label: "to", Hint: "DEN", Optional: true}}, false, ""},
 	{"fuelfares", "pricing", "Set the fuel part of the fares", "count, or status off, or status clear", "set the share of the change in the cost of jet fuel that your prices carry. count is the per cent, from 1 to 200: 100 is the change in the cost of the fuel that you burn for a passenger, and it is the rule of the autopilot. status off carries none of it, and status clear goes back to the rule. The world compares what you pay for a gallon over 60 days, with your hedges, with what carriers paid in the months that the fares are of, in whole steps of 15 cents. Each fare of a flight has the amount, the same for each class, and the amount follows the distance. A ticket that is sold keeps its price. A traveller measures what to pay from the lowest regular fare with the fuel part of the market, which is the mean of what its carriers carry at 100. A higher price loses the travellers who will not pay it, and a carrier that carries less than its rivals takes travellers from them. The economy tool has the amounts (fuel.fares)",
 		[]Field{{Name: "count", Label: "per cent of the change in the cost of fuel", Hint: "100", Type: "number", Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "off", "clear"}, Optional: true}}, false, ""},
@@ -602,7 +604,7 @@ var Actions = []ActionInfo{
 	{"plan", "pricing", "Set a revenue management plan", "plan, or status clear", "put a whole plan of your own in force, in place of the plan before it: for the day's selling at once and for each later day's booking window. plan is an object. name is your name for it. cabins is the strategies for 1 cabin, by a scope, an at sign and the cabin: @C is business on every flight, DEN-ORD@W premium economy on a market, and 117/ORD@Y the main cabin of a flight. upgrades is the offer of a seat in front, as the upgrades lever sets one: price, days, check_in, keep and first. oversold is the policy for a passenger whose cabin has no seat: up then down, up or stay. rules is a list, and each rule has a scope, a part of the booking window and what it sets. The scope is flight and board, or from and to for a market in both directions, or neither for every flight: of 2 rules that set the same thing the narrower scope stands, and then the later rule. days_from and days_to are the days before departure that the rule is in force, both counted, and without them it is the whole window. A rule sets any of: limits, the bookings that a class and every class below it may hold, by class, as {\"Q\": 40, \"V\": 12}; cabin_limit, the bookings the main cabin may take, over its seats or under them; floor, the lowest class sold; bid_price, the least a seat on the leg is sold for in cents, with a trip over 2 legs needing the 2 prices together; demand, which multiplies the forecast by class or for every class under *, as {\"*\": 1.3}. all, markets (by DEN-ORD) and flights (by 117/ORD) are strategies as the strategy lever sets them. forecaster is as the forecaster lever. network false has each leg sold by its own classes, with no network programme. brands is the ladder of brands by cabin (Y, C or F), the lowest first, as {\"Y\": [{\"code\": \"BASIC\", \"step\": -0.2, \"classes\": \"KLVSN\", \"refund\": \"no\", \"changes\": \"none\", \"no_seat\": true, \"bags\": 0, \"miles\": 0}, {\"code\": \"MAIN\", \"step\": 0}, {\"code\": \"FLEX\", \"step\": 1.75, \"classes\": \"BMHQKLVSN\", \"refund\": \"yes\", \"changes\": \"free\", \"bags\": 1, \"priority\": true}]}: step is the brand's price over the class's fare as filed, as a share of the market's lowest regular fare, 1 brand of a cabin has step 0 and is the fare as filed, classes is the classes that the brand is filed on (each class when not given), refund is yes or no, changes is free or none, and each of the 2 is the rule of the class when not given; {} sells with no brands, and a plan with no brands keeps the default ladder of the carrier's kind. awards is the per cent of each main cabin that is open to the awards of your frequent flyer programme, from 0 to 30, and a plan with no awards keeps the default of 8. What a plan does not name is as each flight's record sets. status clear takes the plan away. Try a plan first with rm_whatif",
 		[]Field{{Name: "plan", Label: "the plan, as JSON", Hint: `{"name":"mine","rules":[{"from":"ORD","to":"DEN","days_to":8,"floor":"Q"}]}`, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false, ""},
 	{"brand", "pricing", "Set a step of the brand ladder", "unit and step, optionally class; or status clear", "set the price of 1 brand of the ladder that the carrier sells a cabin as. unit is the brand's code: BASIC, MAIN or FLEX on the default ladder of a network or a low-cost carrier. step is the brand's price over the fare of the class as filed, as a share of the market's lowest regular fare, which is the fare of class V: -0.2 is a fifth of that fare under the class's fare, and 1.75 is that fare and three quarters over. The brand of step 0 is the fare as filed, and a cabin's ladder has 1. class names the cabin (Y, W, C or F), Y when not given. status clear goes back to the default ladder of the carrier's kind. A traveller is shown each class that is on sale as each brand that is filed on it, and chooses 1. A brand with no refund or no change costs a traveller what that traveller puts on them, and a brand with no seat costs the price of a seat to a traveller who wants one. The answer says what the ladder is now. The day's own sales follow it at once, and each booking window from the next midnight. To add or remove a brand, or to change what a brand includes, set a whole ladder under brands with the plan lever. Try a step first with rm_whatif (brand and step)",
-		[]Field{{Name: "unit", Label: "brand", Hint: "BASIC"}, {Name: "step", Label: "step, as a share of the lowest regular fare", Hint: "-0.2", Type: "number", Optional: true},
+		[]Field{{Name: "unit", Label: "brand", Hint: "BASIC", Optional: true}, {Name: "step", Label: "step, as a share of the lowest regular fare", Hint: "-0.2", Type: "number", Optional: true},
 			{Name: "class", Label: "cabin", Type: "select", Options: []string{"Y", "W", "C", "F"}, Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "clear"}, Optional: true}}, false, ""},
 	{"awards", "pricing", "Open award seats", "count, or status closed, or status clear", "set the share of the main cabin of each flight that a member of your frequent flyer programme can book with miles. count is the per cent, from 1 to 30. status closed opens no award seat, and status clear goes back to the default of 8. Of 100 members 30 want to pay for a trip of 1 flight with miles: a member has an award when the flight has an award seat left, and shops for a fare when it has none. An award seat earns no fare. It earns what its miles are in your accounts when the flight leaves: 100 miles for each dollar of the market's lowest regular fare, at 0.83 cents a mile. Your members remember the award seats that they find: found on rm is the share of their award wishes that they remember as met, and each day moves it 1 part in 3 of the way to that day's share. With a lower found the miles are worth less to a member, the programme brings fewer members to your flights, and your partners buy fewer miles. So fewer award seats sell more fares on the first day, and cost members and partners' cash on the days after. The answer says how many seats in 100 are open now, and each booking window follows it from the next midnight. Read rm for what the programme did today",
 		[]Field{{Name: "count", Label: "per cent of each main cabin", Hint: "8", Type: "number", Optional: true}, {Name: "status", Label: "or", Type: "select", Options: []string{"", "closed", "clear"}, Optional: true}}, false, ""},
@@ -650,14 +652,14 @@ var Actions = []ActionInfo{
 		[]Field{{Name: "tail", Label: "tail", Hint: "N12345"}, {Name: "unit", Label: "defect id or item", Hint: "49-11"}, {Name: "choice", Label: "choice", Type: "select", Options: []string{"fix", "defer"}, Optional: true}}, false, ""},
 	{"position", "crew", "Position a reserve crew", "flight, board, optionally from", "send a reserve crew from a crew base to the station of a flight that is cancelled for crew, on one of the carrier's own flights there. from names the crew base, and the first flight to land is taken when it is not given. The flight waits for the crew and 30 minutes more",
 		[]Field{fFlight, fBoard, {Name: "from", Label: "crew base", Hint: "ORD", Optional: true}}, false, ""},
-	{"hedge", "treasury", "Hedge fuel", "policy, count, minutes", "fix the price of fuel: policy is swap, cap or collar, count the per cent of the fuel to cover, minutes the days it runs (180 when not given)",
+	{"hedge", "treasury", "Hedge fuel", "policy, count, minutes", "fix the price of fuel: policy is swap, cap or collar, count the per cent of the fuel to cover, minutes the days it runs, from 1 to 730 (180 when not given)",
 		[]Field{{Name: "policy", Label: "kind", Type: "select", Options: []string{"swap", "cap", "collar"}}, {Name: "count", Label: "per cent of the fuel", Hint: "30", Type: "number"}, {Name: "minutes", Label: "days", Hint: "180", Type: "number", Optional: true}}, false, ""},
-	{"channel", "sales", "Change a channel", "choice, unit, count", "change how the carrier sells. choice is the lever and unit the channel (ota, tmc or agency) where the lever needs one: leave or join a channel, surcharge it by count cents, pay it an override of count hundredths of a percent, webonly (count 1 keeps the lowest fares to the carrier's own site), directfirst (count 1 holds the last seats of each class for its own channels and gives up the full-content deal), fullcontent (count 1 takes the deal back), connect (count 1 offers agencies a direct connection)",
+	{"channel", "sales", "Change a channel", "choice, unit, count", "change how the carrier sells. choice is the lever and unit the channel (ota, tmc or agency) where the lever needs one: leave or join a channel, surcharge it by count cents, pay it an override of count hundredths of a percent, webonly (count 1 keeps the lowest fares to the carrier's own site), directfirst (count 1 holds the last seats of each class for its own channels and gives up the full-content deal), fullcontent (count 1 takes the deal back), connect (count 1 offers agencies a direct connection). For webonly, directfirst, fullcontent and connect, count 1 is on, and count 0 or no count is off: they are for each channel and take no unit. A surcharge or an override of 0 takes it off, an override is 1000 at the most, and leave and join take no count. The answer says the selling policy as it is now",
 		[]Field{{Name: "choice", Label: "lever", Type: "select", Options: []string{"leave", "join", "surcharge", "override", "webonly", "directfirst", "fullcontent", "connect"}}, {Name: "unit", Label: "channel", Type: "select", Options: []string{"", "ota", "tmc", "agency"}, Optional: true}, {Name: "count", Label: "amount, or 1 and 0 for on and off", Hint: "1", Type: "number", Optional: true}}, false, ""},
 	{"grow", "network", "Order a new service", "from, to, policy, count, days", "order a new service: count daily round trips between from and to on the aircraft type that policy names (320, 738, 77W). days is the days of the week on which it flies, as the digits 1 for Monday to 7 for Sunday (13457 is each day but Tuesday and Saturday), and empty is each day. A world with no calendar flies each flight each day, and refuses days. No flight of it is planned in the hours of an airport's night rule: the order is refused when the rules leave no room for it, and the answer says how many round trips fit. The lessors' deposits and the price of any slots leave the cash now. The service comes due in 6 weeks, or 3 months at a new station, and a world on one machine starts again at the end of that day and flies it. Ask /carrier/XX/growth first for what it would do, and /carrier/XX/schedule for the flights of each day of the week",
 		[]Field{{Name: "from", Label: "from", Hint: "ORD"}, {Name: "to", Label: "to", Hint: "AUS"}, {Name: "policy", Label: "aircraft type", Hint: "738"}, {Name: "count", Label: "round trips a day", Hint: "2", Type: "number"},
 			{Name: "days", Label: "days of the week, 1 for Monday to 7 for Sunday", Hint: "13457", Optional: true}}, true, ""},
-	{"standby", "crew", "Bring in standby crews", "board, count", "bring standby crews in at a crew base for the rest of the day: volunteers on a day off, paid half again to sit reserve",
+	{"standby", "crew", "Bring in standby crews", "board, count", "bring standby crews in at a crew base for the rest of the day: volunteers on a day off, paid half again to sit reserve. board is the crew base, and the hub when it is not given. count is from 1 to 10 crews",
 		[]Field{{Name: "board", Label: "crew base", Hint: "ORD"}, {Name: "count", Label: "crews", Hint: "2", Type: "number"}}, false, ""},
 	{"noc", "noc", "Act on the forecast now", "policy", "act on the operations centre's forecast now: absorb, thin 15%, thin 30% or standby crews",
 		[]Field{{Name: "policy", Label: "policy", Type: "select", Options: []string{"absorb", "thin 15%", "thin 30%", "standby crews"}}}, false, ""},
@@ -939,9 +941,20 @@ func (s *Server) carriers(w http.ResponseWriter, r *http.Request) {
 	} else {
 		list = s.view().Carriers()
 	}
+	// The rows are the world's, and the world can give the same list to
+	// each request: the answer is made on a copy. Until 31 December 2026
+	// the seats were written into the world's own rows and the rows were
+	// sorted in place, by each request at the same time, and a seat that
+	// was released stayed in the lobby until the world made its rows again.
+	list = append([]CarrierInfo(nil), list...)
 	for i := range list {
+		// The seat of a carrier of this machine is as the registry has it
+		// now. The row of a carrier of another machine keeps the seat that
+		// its machine gave.
 		if seat, ok := s.Reg.Seat(list[i].Code); ok {
 			list[i].Seat = &seat
+		} else if s.Local == nil || s.Local(list[i].Code) {
+			list[i].Seat = nil
 		}
 	}
 	sort.Slice(list, func(i, j int) bool {
@@ -954,8 +967,35 @@ func (s *Server) carriers(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, map[string]any{"carriers": list, "pos": pos, "warp": warp, "departments": Departments, "actions": Actions})
 }
 
+// known says the world has a carrier.
+func (s *Server) known(code string) bool {
+	if h, ok := s.view().(HasCarrier); ok {
+		return h.Has(code)
+	}
+	for _, c := range s.view().Carriers() {
+		if c.Code == code {
+			return true
+		}
+	}
+	return false
+}
+
+// unknown answers a read of a carrier that the world does not have, and
+// says true when it did. Until 31 December 2026 such a read gave a state
+// with no flight, an inbox with no decision and a tape of null, with the
+// status 200: a model that wrote a wrong code read an airline with
+// nothing in it.
+func (s *Server) unknown(w http.ResponseWriter, r *http.Request) bool {
+	code := strings.ToUpper(r.PathValue("carrier"))
+	if s.known(code) {
+		return false
+	}
+	fail(w, http.StatusNotFound, fmt.Errorf("no carrier %s in this world: the lobby lists the carriers", code))
+	return true
+}
+
 func (s *Server) state(w http.ResponseWriter, r *http.Request) {
-	if s.forwarded(w, r) {
+	if s.forwarded(w, r) || s.unknown(w, r) {
 		return
 	}
 	code := strings.ToUpper(r.PathValue("carrier"))
@@ -982,7 +1022,7 @@ func (s *Server) state(w http.ResponseWriter, r *http.Request) {
 // and the token of a holder, it is the decisions of the departments that
 // the holder has.
 func (s *Server) inbox(w http.ResponseWriter, r *http.Request) {
-	if s.forwarded(w, r) {
+	if s.forwarded(w, r) || s.unknown(w, r) {
 		return
 	}
 	if r.URL.Query().Get("mine") == "1" {
@@ -1012,10 +1052,15 @@ func (s *Server) open(w http.ResponseWriter, r *http.Request) {
 }
 
 func (s *Server) tape(w http.ResponseWriter, r *http.Request) {
-	if s.forwarded(w, r) {
+	if s.forwarded(w, r) || s.unknown(w, r) {
 		return
 	}
-	writeJSON(w, s.Reg.Tape(r.PathValue("carrier")))
+	// A carrier with no line yet has a tape that is an empty list.
+	tape := s.Reg.Tape(r.PathValue("carrier"))
+	if tape == nil {
+		tape = []Event{}
+	}
+	writeJSON(w, tape)
 }
 
 func (s *Server) take(w http.ResponseWriter, r *http.Request) {
@@ -1033,18 +1078,12 @@ func (s *Server) take(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 	code := strings.ToUpper(r.PathValue("carrier"))
-	known := false
-	if h, ok := s.view().(HasCarrier); ok {
-		known = h.Has(code)
-	} else {
-		for _, c := range s.view().Carriers() {
-			if c.Code == code {
-				known = true
-			}
-		}
-	}
-	if !known {
+	if !s.known(code) {
 		fail(w, http.StatusNotFound, fmt.Errorf("no carrier %s in this world", code))
+		return
+	}
+	if err := holderKind(req.Kind); err != nil {
+		fail(w, http.StatusBadRequest, err)
 		return
 	}
 	seat, token, err := s.Reg.TakeAs(code, req.Holder, req.Kind, req.Model)
@@ -1089,6 +1128,10 @@ func (s *Server) giveRole(w http.ResponseWriter, r *http.Request) {
 	}
 	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 4096)).Decode(&req); err != nil {
 		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
+		return
+	}
+	if err := holderKind(req.Kind); err != nil {
+		fail(w, http.StatusBadRequest, err)
 		return
 	}
 	role, token, err := s.Reg.Give(r.PathValue("carrier"), s.token(r), req.Holder, req.Kind, req.Model, req.Departments)
@@ -1157,6 +1200,20 @@ func (s *Server) departments(w http.ResponseWriter, r *http.Request) {
 	if req.Manual == nil && req.AskFrom == nil {
 		refuse(fmt.Errorf("airline: say manual (true or false), ask_from (a size), or both"))
 		return
+	}
+	// The whole request is checked before a part of it is done. Until 31
+	// December 2026 a request with manual true and a size that the
+	// department does not take set the department to manual and was then
+	// refused, and a size with manual false was dropped with no word.
+	if req.AskFrom != nil {
+		if req.Manual != nil && !*req.Manual {
+			refuse(fmt.Errorf("airline: ask_from is the size from which a manual department asks: it does not go with manual false"))
+			return
+		}
+		if err := checkAskFrom(req.Department, *req.AskFrom); err != nil {
+			refuse(err)
+			return
+		}
 	}
 	if req.Manual != nil {
 		if err := s.Reg.SetManual(r.PathValue("carrier"), s.token(r), req.Department, *req.Manual); err != nil {
@@ -1230,13 +1287,25 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 	}
 	var a Action
 	// A plan of revenue management can be a rule for each flight.
-	if err := json.NewDecoder(http.MaxBytesReader(w, r.Body, 8<<20)).Decode(&a); err != nil {
+	body, err := io.ReadAll(http.MaxBytesReader(w, r.Body, 8<<20))
+	if err != nil {
+		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
+		return
+	}
+	// The request is read 2 times: as the lever, and as the fields that
+	// were given, which the check of the arguments needs.
+	var raw map[string]json.RawMessage
+	if err := json.Unmarshal(body, &raw); err != nil {
+		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: a lever is a JSON object: %w", err))
+		return
+	}
+	if err := json.Unmarshal(body, &a); err != nil {
 		fail(w, http.StatusBadRequest, fmt.Errorf("malformed request: %w", err))
 		return
 	}
 	a.clean()
 	// A lever is used by the holder of its department. A kind that is no
-	// lever goes on to the world, which says so.
+	// lever is refused by the check of the arguments, with the levers.
 	who, _, _ := s.Reg.Holder(code, s.token(r))
 	dept, isLever := DepartmentOfAction(a.Kind)
 	if isLever {
@@ -1245,6 +1314,16 @@ func (s *Server) act(w http.ResponseWriter, r *http.Request) {
 			fail(w, http.StatusForbidden, err)
 			return
 		}
+	}
+	// The fields of the request against the table of the levers: a field
+	// that the lever does not take, a field that it needs, half of a pair
+	// (check.go). The world does not have a lever that is refused here.
+	if err := CheckAction(raw); err != nil {
+		if isLever {
+			s.Reg.AuditLever(code, who, dept, a, "", "", "", err)
+		}
+		fail(w, http.StatusBadRequest, err)
+		return
 	}
 	ctx, cancel := context.WithTimeout(r.Context(), 30*time.Second)
 	defer cancel()

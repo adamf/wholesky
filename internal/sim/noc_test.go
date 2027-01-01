@@ -95,6 +95,30 @@ func TestCrewsAndOperationsCentreThroughTheAPI(t *testing.T) {
 	// Weather added to the day at the hub, from 10:00 for five hours.
 	_, regs0, _ := s.fate.Picture()
 	before := len(regs0)
+	// An event with a number that is none is refused, and the day has no
+	// event of it. Until 31 December 2026 weather with a factor of 5 or of
+	// -1 was weather with 0.5, an event that lasts -10 minutes lasted 180,
+	// and an event that starts in -500 minutes started now: each was
+	// answered as added.
+	systems, _, _ := s.fate.Picture()
+	for body, want := range map[string]string{
+		`{"kind":"weather","airport":"` + hub + `","start":600,"duration":300,"factor":5}`:   "the factor of weather is the share of the arrival rate that it keeps, over 0 and under 1: 5 is not. With no factor it is 0.5",
+		`{"kind":"weather","airport":"` + hub + `","start":600,"duration":300,"factor":-1}`:  "the factor of weather is the share of the arrival rate that it keeps, over 0 and under 1: -1 is not. With no factor it is 0.5",
+		`{"kind":"weather","airport":"` + hub + `","start":600,"duration":300,"factor":1}`:   "the factor of weather is the share of the arrival rate that it keeps, over 0 and under 1: 1 is not. With no factor it is 0.5",
+		`{"kind":"weather","airport":"` + hub + `","start":600,"duration":-10,"factor":0.4}`: "an event starts in 0 minutes or more and lasts 0 minutes or more: in is 0 and duration is -10. With no duration it lasts 180 minutes",
+		`{"kind":"closure","airport":"` + hub + `","in":-500,"duration":30}`:                 "an event starts in 0 minutes or more and lasts 0 minutes or more: in is -500 and duration is 30. With no duration it lasts 180 minutes",
+	} {
+		var ev map[string]any
+		if err := json.Unmarshal([]byte(body), &ev); err != nil {
+			t.Fatal(err)
+		}
+		if code, out := call("POST", "/noc/inject", "", ev); code != 400 || out["error"] != want {
+			t.Errorf("the event %s answered %d %v, want 400 %q", body, code, out, want)
+		}
+	}
+	if after, _, _ := s.fate.Picture(); len(after) != len(systems) {
+		t.Errorf("the events that were refused added %d weather systems to the day", len(after)-len(systems))
+	}
 	code, out := call("POST", "/noc/inject", "", map[string]any{"kind": "weather", "airport": hub, "start": 600, "duration": 300, "factor": 0.4})
 	if code != 200 || !strings.Contains(fmt.Sprint(out["ok"]), "flights changed") {
 		t.Fatalf("inject %d %v", code, out)

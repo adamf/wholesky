@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"net/url"
 	"strconv"
 
@@ -44,6 +45,12 @@ func addRecoveryTool(srv *mcp.Server, s *seat) {
 		func(ctx context.Context, _ *mcp.CallToolRequest, a recoveryArgs) (*mcp.CallToolResult, any, error) {
 			code, err := s.carrier(a.Carrier)
 			if err != nil {
+				return nil, nil, err
+			}
+			// An event has its kind and its airport. The numbers are of the
+			// event, and a number under 0 is none of them.
+			if err := errors.Join(both("event", a.Event, "airport", a.Airport), oneOf("event", a.Event, "closure", "rate"),
+				count("in", a.In), count("duration", a.Duration), count("rate", a.Rate), count("seconds", a.Seconds)); err != nil {
 				return nil, nil, err
 			}
 			q := url.Values{}

@@ -34,6 +34,9 @@ func addDispatchTool(srv *mcp.Server, s *seat) {
 			if err != nil {
 				return nil, nil, err
 			}
+			if err := both("flight", a.Flight, "board", a.Board); err != nil {
+				return nil, nil, err
+			}
 			q := url.Values{}
 			if a.Flight != "" {
 				q.Set("flight", a.Flight)

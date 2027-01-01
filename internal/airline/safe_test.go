@@ -33,25 +33,27 @@ func TestTheAnswersCarryMarkupAsText(t *testing.T) {
 	const mark = "<img src=x onerror=a()>'\""
 	reg := New(0)
 	reg.Audit = NewAudit()
-	_, token, err := reg.TakeAs("BA", "holder"+mark, "model", "model"+mark)
+	_, token, err := reg.TakeAs("UA", "holder"+mark, "model", "model"+mark)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := reg.Give("BA", token, "role"+mark, "model", "rmodel"+mark, []string{"ops"}); err != nil {
+	if _, _, err := reg.Give("UA", token, "role"+mark, "model", "rmodel"+mark, []string{"ops"}); err != nil {
 		t.Fatal(err)
 	}
-	if err := reg.Note("BA", token, "note"+mark); err != nil {
+	if err := reg.Note("UA", token, "note"+mark); err != nil {
 		t.Fatal(err)
 	}
 	mux := http.NewServeMux()
+	// The carrier is one that the world of the test has: a read of a
+	// carrier that the world does not have is refused.
 	(&Server{Reg: reg, World: &actWorld{}}).Routes(mux)
 	// A lever with markup in its reason and in the code of its flight:
 	// the audit has the lever as it was asked.
-	post := httptest.NewRequest(http.MethodPost, "/carrier/BA/act", strings.NewReader("{\"kind\":\"cancel\",\"flight\":\"BA1<b>\",\"board\":\"LHR\",\"reason\":\"reason<i>'\"}"))
+	post := httptest.NewRequest(http.MethodPost, "/carrier/UA/act", strings.NewReader("{\"kind\":\"cancel\",\"flight\":\"BA1<b>\",\"board\":\"LHR\",\"reason\":\"reason<i>'\"}"))
 	post.Header.Set("X-Seat-Token", token)
 	mux.ServeHTTP(httptest.NewRecorder(), post)
 	seen := map[string]bool{}
-	for _, p := range []string{"/carrier/BA/tape", "/carrier/BA/audit", "/audit.json", "/carrier/BA/recording.json", "/carrier/BA/open", "/recordings.json"} {
+	for _, p := range []string{"/carrier/UA/tape", "/carrier/UA/audit", "/audit.json", "/carrier/UA/recording.json", "/carrier/UA/open", "/recordings.json"} {
 		rec := httptest.NewRecorder()
 		req := httptest.NewRequest(http.MethodGet, p, nil)
 		req.Header.Set("X-Seat-Token", token)

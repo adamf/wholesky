@@ -350,7 +350,11 @@ func (s *Sim) hedge(carrier string, kind fuel.Kind, percent, days int) (string, 
 	if percent <= 0 || percent > 100 {
 		return "", fmt.Errorf("a hedge covers 1 to 100 per cent of the fuel")
 	}
-	if days <= 0 {
+	// Until 31 December 2026 a count of days under 0 was taken as 180.
+	if days < 0 {
+		return "", fmt.Errorf("a hedge runs 1 to 730 days: %d is under 0. With no days it runs 180", days)
+	}
+	if days == 0 {
 		days = 180
 	}
 	if days > 730 {

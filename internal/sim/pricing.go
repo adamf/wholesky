@@ -141,6 +141,55 @@ func (s *Sim) fileFare(carrier, a, b string, mult float64) {
 	s.saveState()
 }
 
+// The least and the most multiplier that the fares lever takes. They are
+// the limits of the tariff, which until 31 December 2026 moved a value
+// outside them to the nearest limit and said "done".
+const (
+	faresLeast = 0.1
+	faresMost  = 10.0
+)
+
+// actFares is the fares lever: the carrier's multiplier over its filing,
+// in the market that from and to name, or in each market with neither.
+//
+// Until 31 December 2026 the lever read a market only when it had the 2
+// ends. With from and no to, or to and no from, it moved the fares of
+// each market of the carrier and said "done". A multiplier under 0
+// restored the filing. A market that the carrier does not fly, or that
+// is not in the world, had a multiplier filed for it that no fare read.
+func (w seatWorld) actFares(code string, a airline.Action) (string, error) {
+	s := w.s
+	if s.tariff == nil {
+		return "", fmt.Errorf("this world files no fares")
+	}
+	m := a.Multiplier
+	if m != 0 && (math.IsNaN(m) || m < faresLeast || m > faresMost) {
+		return "", fmt.Errorf("a multiplier of %g is not allowed: it is 0, which restores the filing, or from %g to %g", m, faresLeast, faresMost)
+	}
+	from, to := strings.ToUpper(strings.TrimSpace(a.From)), strings.ToUpper(strings.TrimSpace(a.To))
+	if (from == "") != (to == "") {
+		return "", fmt.Errorf("a market has 2 ends: from and to. The lever with neither moves the fares of each market of %s", code)
+	}
+	if from == "" {
+		// A fare filed here is the fare every machine quotes, and the
+		// other carriers' desks see it at the next filing.
+		s.fileFare(code, "", "", m)
+		return fmt.Sprintf("fares now ×%.2f over the filing", s.tariff.Multiplier(code)), nil
+	}
+	flown := false
+	for _, f := range s.timetable(code) {
+		if (f.From == from && f.To == to) || (f.From == to && f.To == from) {
+			flown = true
+			break
+		}
+	}
+	if !flown {
+		return "", fmt.Errorf("%s flies nothing between %s and %s: the fares lever moves a market that the carrier flies", code, from, to)
+	}
+	s.fileFare(code, from, to, m*s.tariff.Multiplier(code))
+	return fmt.Sprintf("%s-%s fares now ×%.2f over the filing, both ways", from, to, s.tariff.EffectiveMultiplier(code, from, to)), nil
+}
+
 // handPriced reports whether somebody prices a carrier by hand: a seat on
 // this machine, or one the lobby has seen on another.
 func (s *Sim) handPriced(code string) bool {

@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"net/url"
 	"strconv"
@@ -89,6 +90,12 @@ func addAuditTool(srv *mcp.Server, s *seat) {
 			}
 			to, err := auditTime(a.To)
 			if err != nil {
+				return nil, nil, err
+			}
+			// A word that is no kind and no act matched no record, and the
+			// answer was an empty list with no word of why.
+			if err := errors.Join(count("limit", a.Limit), oneOf("kind", a.Kind, "person", "model", "autopilot"),
+				oneOf("act", a.Act, "lever", "decision", "default", "department", "role", "seat")); err != nil {
 				return nil, nil, err
 			}
 			limit := a.Limit

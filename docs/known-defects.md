@@ -1839,6 +1839,58 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the flight left 2 times. The event is now refused for a flight that is
   not scheduled, with the refusal of the flight's machine.
 
+- **The fares lever with 1 end of a market moved the fares of each
+  market.** Fixed on 31 December 2026. The owner reported it. The lever
+  read a market only when it had `from` and `to`. With 1 of the 2 it
+  set the carrier's multiplier for each market and said "done". A
+  multiplier under 0 restored each filing, 1,000 was taken as 10, and a
+  market that the carrier does not fly had a multiplier filed that no
+  fare read. The lever now refuses each of these, and the test has the
+  fares of 3 markets before and after each call.
+- **A lever read the fields that it knew and dropped the others.** Fixed
+  on 31 December 2026. `fares` with a flight moved each market.
+  `strategy` with `board` and no `flight` set the strategy of each
+  flight. `authorize` with no `count` held the class at 0 bookings. A
+  lever with a flight and no boarding point took the first leg of that
+  number. A kind that is no lever was answered with "no departure from
+  today". The seats' server now holds each lever to the table of the
+  levers before the world has it (`internal/airline/check.go`). The
+  tools sent no field whose value was 0, so a count of 0 and a count
+  that was not given were 1 call: they now send each field as the model
+  gave it.
+- **A second answer to a decision stood.** Fixed on 31 December 2026. A
+  holder who answered second, with another option, had "decided", and
+  so had the first: the first answer was dropped. A decision now takes 1
+  answer.
+- **A seat did not hear what the world did with the choice of a
+  decision.** Fixed on 31 December 2026 for a decision that the world
+  asks with `AskThen`: the answer has the outcome, and the tape has it.
+  The decisions of the simulator move to it lever by lever.
+- **A request that was refused set a department to manual.** Fixed on 31
+  December 2026. `manual` true with a size that the department does not
+  take was refused after the department was manual. A size with `manual`
+  false was dropped.
+- **The lobby kept a seat that was released.** Fixed on 31 December
+  2026. Each request wrote the seats into the rows that the world gives
+  to each request, and sorted those rows in place. A seat that was
+  released stayed in the lobby until the world made its rows again, and
+  2 requests at 1 time wrote the same rows.
+- **A read of a carrier that is not in the world answered an airline
+  with nothing in it.** Fixed on 31 December 2026 for the state, the
+  inbox and the tape: the status is 404. A carrier of `U2/../A5` in a
+  tool read the state of A5, and an employee number of `../state` read
+  the carrier's state as a crew member: the tools now refuse both.
+- **A second `take_seat` in 1 session of the tools lost the first
+  seat.** Fixed on 31 December 2026. The session kept the new token, and
+  the first seat stayed held with no token to release it. A session now
+  holds 1 seat or 1 role.
+- **Levers and events took a number out of its range.** Fixed on 31
+  December 2026. `standby` took a count of 0 as 1 and of 50 as 10. A
+  hedge of -5 days ran 180. A surcharge of -5 took the surcharge off, an
+  override of 100,000 was set to 1,000, and `webonly` with a count of 7
+  and a channel was on for each channel. Weather with a factor of 5 had
+  0.5, and an event that lasts -10 minutes lasted 180. Each is refused.
+
 ## Open: the day and its clock
 
 - **The tables of 14 days that were made before 25 December 2026 are of
@@ -2616,6 +2668,18 @@ the fixed list, because the world still flies the schedule of before.
   swap gives an aircraft at the station, has the minutes to the present
   as late aircraft. The plan does not keep the cause that the leg had
   before. Found on 31 December 2026.
+- **Levers on a flight and on an aircraft that the tools' probe of 31
+  December 2026 found.** Each was seen through the tools on a world of 4
+  carriers, and the stream that has the lever has the finding. `ferry`
+  with a tail and an airport that the world does not have flew the
+  aircraft there: the answer was "WU2100 flies NCE-ZZZ empty", and the
+  aircraft was then "at ZZZ". `retime` took 100,000 minutes. `retime`
+  with fewer minutes than the delay in force said "retimed to" the
+  earlier time and changed nothing. `substitute` on a flight with no
+  smaller type said "substituted: now a" with no type, 2 times. `swap`
+  with 2 flights was made when it left 6 legs with no aircraft, and the
+  answer said so.
+
 - **A flight of the day before that is in the air to a closed airport
   at midnight is let go.** **reported.** A person closes an airport
   from the globe and does not open it. The plan of the new day has the
@@ -2865,6 +2929,16 @@ the fixed list, because the world still flies the schedule of before.
   cancelled. See the first item of this section.
 
 ## Open: selling
+
+- **5 fields of the levers of revenue management take a value that is
+  no value.** Found on 31 December 2026 by the guard of the levers
+  (`TestNoLeverSaysDoneForAnArgumentThatIsNoValue` in `cmd/skyagent`,
+  which lists them as open). `class` forces a class that the ladder of
+  the flight does not have, such as KK, and forces a status that is no
+  status, such as X. `strategy`, `brand` and `upgrades` drop a status
+  that is not `clear` and set the value. Each answers "done".
+  `authorize` takes a count of 100,000 bookings for a cabin of 180
+  seats.
 
 - **A carrier's travellers are its own in the booking window.** Each
   flight draws its own travellers. One that the carrier turns away does

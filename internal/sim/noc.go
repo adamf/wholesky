@@ -527,10 +527,16 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 	pos := s.utcPos(time.Now())
 	ev.Airport = strings.ToUpper(ev.Airport)
 	ev.Carrier = strings.ToUpper(ev.Carrier)
-	if ev.Start == 0 {
-		ev.Start = int(pos) + max(0, ev.In)
+	// A time under 0 is no time. Until 31 December 2026 the world took a
+	// start under 0 as now and a length under 0 as 180 minutes, and said
+	// that the event was added.
+	if ev.In < 0 || ev.Duration < 0 {
+		return "", fmt.Errorf("an event starts in 0 minutes or more and lasts 0 minutes or more: in is %d and duration is %d. With no duration it lasts 180 minutes", ev.In, ev.Duration)
 	}
-	if ev.Duration <= 0 {
+	if ev.Start == 0 {
+		ev.Start = int(pos) + ev.In
+	}
+	if ev.Duration == 0 {
 		ev.Duration = 180
 	}
 	if ev.Duration > dayMinutes {
@@ -544,7 +550,12 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 			return "", fmt.Errorf("no airport %q in this world", ev.Airport)
 		}
 		if ev.Kind == "weather" {
-			if ev.Factor <= 0 || ev.Factor >= 1 {
+			// The factor is the share of the arrival rate that the weather
+			// keeps. A factor that is not one was taken as 0.5.
+			if ev.Factor < 0 || ev.Factor >= 1 {
+				return "", fmt.Errorf("the factor of weather is the share of the arrival rate that it keeps, over 0 and under 1: %g is not. With no factor it is 0.5", ev.Factor)
+			}
+			if ev.Factor == 0 {
 				ev.Factor = 0.5
 			}
 			c := dayplan.Cell{Name: fmt.Sprintf("%sX%02d", ev.Airport, ev.Start/60), Lat: a.Lat, Lon: a.Lon, RadiusKM: math.Min(ev.RadiusKM, 600),

@@ -959,6 +959,10 @@ func normaliseFlightNumber(s string) string {
 	return s[:2] + strings.TrimLeft(s[2:], "0")
 }
 
+// maxStandby is the most standby crews that 1 lever brings in at a crew
+// base.
+const maxStandby = 10
+
 // Act implements airline.World: a lever pulled by the seat.
 func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (string, error) {
 	s := w.s
@@ -973,7 +977,12 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		if s.Workforce == nil || s.Workforce.Roster(code) == nil {
 			return "", fmt.Errorf("this world keeps no rosters")
 		}
-		n := min(max(a.Count, 1), 10)
+		// Until 31 December 2026 a count of 0 or under was taken as 1 and
+		// a count over 10 as 10, and the answer said "done".
+		if a.Count < 1 || a.Count > maxStandby {
+			return "", fmt.Errorf("standby brings in 1 to %d crews at a time: %d is not in that range", maxStandby, a.Count)
+		}
+		n := a.Count
 		base := strings.ToUpper(a.Board)
 		if base == "" {
 			base = s.carriers[code].Hub
@@ -1039,14 +1048,7 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		return s.actFuelFares(code, a)
 	}
 	if a.Kind == "fares" {
-		// A fare filed here is the fare every machine quotes, and the
-		// other carriers' desks see it at the next filing.
-		if a.From != "" && a.To != "" {
-			s.fileFare(code, a.From, a.To, a.Multiplier*s.tariff.Multiplier(code))
-			return fmt.Sprintf("%s-%s fares now ×%.2f over the filing, both ways", strings.ToUpper(a.From), strings.ToUpper(a.To), s.tariff.EffectiveMultiplier(code, a.From, a.To)), nil
-		}
-		s.fileFare(code, "", "", a.Multiplier)
-		return fmt.Sprintf("fares now ×%.2f over the filing", s.tariff.Multiplier(code)), nil
+		return w.actFares(code, a)
 	}
 	f, err := w.flightToday(code, a.Flight, a.Board)
 	if err != nil {
