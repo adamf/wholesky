@@ -37,13 +37,20 @@ func listed(ctx context.Context, t *testing.T, tn *host.Tenant, f world.Flight, 
 		t.Fatal(err)
 	}
 	key := dcs.Key{Flight: f.Carrier + f.Number, Date: strings.ToUpper(day.Format("02Jan")), Board: f.From}
-	for wait := time.Now().Add(5 * time.Second); time.Now().Before(wait); time.Sleep(25 * time.Millisecond) {
+	// The list goes over 2 links and is applied by the station's reader. On
+	// a machine with other work, under the race detector, that took more
+	// than the 5 seconds that this wait had: on 31 December 2026 it failed 2 runs of 3.
+	for wait := time.Now().Add(listedWait); time.Now().Before(wait); time.Sleep(25 * time.Millisecond) {
 		if _, err := tn.DCS.Flight(key); err == nil {
 			return true
 		}
 	}
 	return false
 }
+
+// listedWait is how long listed waits for departure control to open a
+// flight. A flight that opens ends the wait at once.
+const listedWait = 60 * time.Second
 
 // flies gives a flight the new day's plan: on time and not cancelled. The
 // crews of a new day are drawn again, so the test says what it needs.

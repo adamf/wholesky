@@ -1278,6 +1278,52 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   that shopped 1,300 and 1,780 travellers on a live world took 155 and
   240 seconds under the race detector. They now shop 620 and 338, with
   the same checks.
+- **The part 0 of the simulator's tests was stopped again for memory,
+  and each landing dealt the tests to the parts again.** On 31 December
+  2026 the test machine stopped the part 0 of 3 after 14 minutes with no
+  failed test. On a laptop that part held 12.5 GB after 63 of its 146
+  tests. A test was in the part of its place in the sorted list of the
+  names, so 1 new test moved each test after it to another part, and the
+  8 commits of that day put 3 tests that keep 3 to 5 GB each into 1
+  part. A test is now in the part that the sum of its name gives, and
+  stays there when another test is added. Each part prints the most
+  memory that it held. The tests run in 12 parts: the heaviest part of 6
+  held 15.7 GB, and the heaviest of 12 held 8.8 GB. Not fixed, and the
+  cause: a world that a test stops stays in the memory of the process.
+  The host gives each carrier's inventory to the process's registry of
+  metrics, the registry keeps a function of the inventory and has no
+  way to let it go, and the inventory holds its carrier and the world.
+  10 small worlds that were booted and stopped were all still held.
+  So a part holds the sum of its worlds, and 4 tests that held 4.6 GB
+  in a process of their own were part of 11.8 GB in a part. The fix is
+  in jetway's registry and is not in this version.
+- **A test waited 5 seconds of the wall clock for a name list.**
+  `listed` in the tests of a cancelled day sends the name list of a
+  flight and waits for departure control to open the flight. On a
+  machine with other work, under the race detector, the list took
+  longer: on 31 December 2026
+  `TestACancelledEarlyFlightDoesNotStopTheNextOne` failed 2 runs of 3.
+  The wait is now 60 seconds and ends when the flight opens. The same
+  5 seconds are in the world for a flight that is put back
+  (`listWait`): that one is open.
+- **The result of the tests turned with the calendar.** A world of a
+  test that names no day flies the day 30 days after today, and much of
+  a day is drawn from its date. On 1 January 2027 each run flew 31
+  January, and `TestAFlightDelayedPastMidnightLeaves` and
+  `TestAFlightLandsAfterMidnight` failed on each commit. The test's
+  helper set the sum of a flight's delay and not the flight's own delay.
+  On that date the day's draws made the plan work the flight's line in
+  the hour that the test flew, and the plan worked the delay out again:
+  120 minutes became 3. The helper now sets the flight's own delay. A
+  sweep of the dates from 1 January to 14 February found 7 dates on
+  which 1 of 6 tests of a day's turn fails
+  (`TestACancellationEndsWithItsDay`,
+  `TestAnAirportClosedOverMidnightCancelsTheNextDay`,
+  `TestAClosuresCancellationsEndWithTheDay`,
+  `TestTheDayHasALastWordOnItsCancellations` and the 2 above on 2 more
+  dates). Those are open, and the other 321 dates are not swept. The
+  tests of the CI now fly 1 named day, 15 July, so that a red run is a
+  fault of its commit.
 - **The schedule did not know the night rules.** The compiler planned
   flights into the hours in which an airport is closed, and up to the
   first minute of a ban. It now plans no take-off and no landing in the

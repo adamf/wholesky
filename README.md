@@ -583,7 +583,7 @@ they need time and memory. CI runs the tests on each push
 (`.github/workflows/ci.yml`). It runs `gofmt` and `go vet`. It runs the
 tests of every package but the simulator under the race detector, and 5
 tests of the market without it. It runs the simulator's tests under the
-race detector in 3 parts (`scripts/sim-shard.sh`). A second workflow,
+race detector in 12 parts (`scripts/sim-shard.sh`), on 1 named day. A second workflow,
 `gate.yml`, flies a world of 20 carriers and checks its invariants.
 
 To develop against an unreleased Jetway, add a `replace` directive that

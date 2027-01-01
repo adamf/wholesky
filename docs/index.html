@@ -1601,7 +1601,7 @@ go run ./cmd/skyd -world thanksgiving.json -carriers 5 -gds 3 -fill 0.85 -warp 3
             <li>Store changes must pass the conformance suite against both backends (<code>JETWAY_TEST_DSN</code>).</li>
             <li>Write a scenario for anything that crosses a link. Unit tests do not catch faults that appear only with a partner on the other end.</li>
             <li>CI runs <code>gofmt</code>, <code>go vet</code> and the tests under the race detector. Watch the run after every push.</li>
-            <li>The simulator's tests run in 3 parts, each on a machine of its own (<code>scripts/sim-shard.sh</code>). One race run of them all held 22.1 GB on a laptop.</li>
+            <li>The simulator's tests run in 12 parts, each on a machine of its own (<code>scripts/sim-shard.sh</code>). One race run of them all held 22.1 GB on a laptop.</li>
             <li>A second workflow flies a world of 20 carriers and checks its invariants.</li>
           </ul></div>
           <div class="card"><h4>Conventions</h4><ul>

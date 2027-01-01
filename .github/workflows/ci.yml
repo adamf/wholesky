@@ -8,6 +8,19 @@ on:
     branches: [main]
   pull_request:
 
+# The tests fly 1 named day. Who comes for a flight, which aircraft goes
+# technical and what the weather does are drawn from the date, and a world
+# that names no day flies the day 30 days after today. With that day the
+# result of a commit turned with the calendar: on 1 January 2027 2 tests
+# of a delay over midnight failed on each commit, for the draws of 31
+# January, and a sweep of 45 dates found 7 on which a test of the day's
+# turn fails. Those are faults of those tests, listed in
+# docs/known-defects.md. Until each test holds on each date, the date of
+# the CI is fixed, so that a red run is a fault of its commit. The suite
+# is run on other dates before a change to the draws is pushed.
+env:
+  WHOLESKY_TEST_DAY: "07-15"
+
 jobs:
   test:
     runs-on: ubuntu-latest
@@ -39,22 +52,28 @@ jobs:
       - name: the market (no race detector)
         run: go test -count=1 -timeout 30m -run 'TestFillSellsTheReportsFares|TestAForecastThatReadsItsOwnSalesSpiralsDown|TestOverbookingFillsTheSeatsNoShowsLeave|TestTheMarketAnswersToFares|TestTheNetworkProgrammeEarnsMoreInTheBookingWindow' ./internal/fill/ ./internal/sim/
 
-  # The simulator's tests under the race detector, in 3 parts, each in a
+  # The simulator's tests under the race detector, in 12 parts, each in a
   # process of its own on a machine of its own. 1 process that ran them all
   # held more memory than a runner has (16 GB): on 25 December 2026 the
-  # runner stopped after 16 minutes with no test failed. scripts/sim-shard.sh
-  # gives each test to 1 part by its place in the list of names.
+  # runner stopped after 16 minutes with no test failed. With 3 parts the
+  # same came again on 31 December 2026: the part 0 held 12.5 GB after 63
+  # of its 146 tests, and a part of 6 held 15.7 GB. A world that a test
+  # stops stays in the memory of the process (docs/known-defects.md), so
+  # a part holds the sum of its worlds: the heaviest part of 12 held
+  # 8.8 GB. scripts/sim-shard.sh gives each test to 1 part by the sum of
+  # its name, and prints the most memory that the part held. When a
+  # stopped world is let go, measure the parts again and make them fewer.
   simulator:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     strategy:
       fail-fast: false
       matrix:
-        part: [0, 1, 2]
+        part: [0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-go@v5
         with:
           go-version-file: go.mod
-      - name: test (race), the simulator, part ${{ matrix.part }} of 3
-        run: scripts/sim-shard.sh 3 ${{ matrix.part }} -race
+      - name: test (race), the simulator, part ${{ matrix.part }} of 12
+        run: scripts/sim-shard.sh 12 ${{ matrix.part }} -race

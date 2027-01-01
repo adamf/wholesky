@@ -32,9 +32,16 @@ func flightAt(t *testing.T, s *Sim, code string, depMin, depDelay int) world.Fli
 	}
 	f := &fs[0]
 	f.DepMin, f.ArrMin, f.BlockMin = depMin, depMin+120, 120
+	// The delay is the flight's own, with nothing made up in the air and no
+	// other cause. The plan works a flight's delay out again from those
+	// when it works the flight's line. A test that set only the sum had a
+	// flight 120 minutes late on 30 January and 3 minutes late on 31
+	// January, where the day's draws made the plan work that line.
 	s.fate.Update(*f, func(pf *dayplan.Flight) {
 		pf.Cancelled, pf.Reason, pf.Code = false, "", ""
 		pf.DepDelay, pf.ArrDelay, pf.CTOT = depDelay, depDelay, 0
+		pf.Own, pf.Recover, pf.ATFM, pf.LateAircraft, pf.LateCrew = depDelay, 0, 0, 0, 0
+		pf.Regulation, pf.Cause = "", nil
 	})
 	if d, a := s.flightDelays(*f, s.BookingDate); d != depDelay || a != depDelay {
 		t.Fatalf("the plan gives the flight %d and %d minutes; the test set %d", d, a, depDelay)
