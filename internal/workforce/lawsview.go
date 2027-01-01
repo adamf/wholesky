@@ -64,6 +64,10 @@ func (w *Workforce) DutyCrews(carrier string) []DutyCrew {
 	defer w.mu.Unlock()
 	var out []DutyCrew
 	for _, r := range w.rosters {
+		if r == nil {
+			// A carrier that this machine does not staff.
+			continue
+		}
 		for id, ds := range r.duties {
 			if ds.sched.Carrier != carrier {
 				continue

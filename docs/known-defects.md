@@ -1401,6 +1401,18 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   The wait is now 60 seconds and ends when the flight opens. The same
   5 seconds are in the world for a flight that is put back
   (`listWait`): that one is open.
+- **The report of the invariants of a world that does not staff each of
+  its carriers ended with no answer.** The report works the laws of a
+  flight, an aircraft and a crew member for each carrier, and asks the
+  workforce for the crews of the duties. The workforce keeps no roster
+  for a carrier that the machine does not staff, and the new read of
+  the crews did not pass such a carrier: the request ended with a
+  closed connection. `skyd -carriers 12` on a world of 20 carriers is
+  such a world, and it is the world of the release gate of the CI,
+  which failed on 1 January 2027 on the commit that brought the laws
+  into the report. The read passes a carrier with no roster
+  (`TestTheCrewsOfTheDutiesPassACarrierThatIsNotStaffed`). The checks
+  before a landing did not fly the world of the gate: they do now.
 - **A world read its table of carriers while its boot wrote it.** The
   boot started 2 loops that read the world's tables on a timer, the
   lobby refresher each 10 seconds and the score sampler each 30, before
