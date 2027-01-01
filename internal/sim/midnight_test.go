@@ -59,7 +59,7 @@ func TestAFlightLandsAfterMidnight(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	m := smallWorld(t)
-	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -143,7 +143,7 @@ func TestAFlightDelayedPastMidnightLeaves(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	m := smallWorld(t)
-	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -220,7 +220,7 @@ func TestACancellationDecidedLateIsAnnounced(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	m := smallWorld(t)
-	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -299,7 +299,7 @@ func TestAClosedAirportCancelsWhatHasNotLeft(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	m := smallWorld(t)
-	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -358,5 +358,59 @@ func TestAClosedAirportCancelsWhatHasNotLeft(t *testing.T) {
 	s.flyFlights(ctx, day, later.DepMin+dep-1, later.DepMin+dep, sky)
 	if sky.air[dayplan.Key(later)] != nil {
 		t.Error("after the airport opened again, a flight that had been cancelled left")
+	}
+}
+
+// A still world draws nothing on its first day or on the next.
+//
+// 4 February is a day with weather in the world of this file. The plan of
+// a world that is not still has weather systems on it and on the day
+// after, flights that are de-iced, aircraft with a defect, and flights that
+// wait for a gate or for a runway. The same world with Options.Still has
+// none of the 4 on the 2 days.
+//
+// The tests of the turn of the day and of the cancellations ask for a
+// still world and say each delay and each cancellation themselves. Until
+// 31 December 2026 they took the day as it was drawn, and 7 of them
+// failed on some dates of the year: a flight that was de-iced left 10
+// minutes after its time, and a flight of the next day was cancelled for
+// the weather of that day.
+func TestAStillWorldDrawsNothingOnEachDay(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	defer cancel()
+	day := time.Date(2027, 2, 4, 0, 0, 0, 0, time.UTC)
+	// drawn is what the plans of the first 2 days have: the weather
+	// systems of each, and over the 2 days the minutes of de-icing, the
+	// aircraft with a defect, and the minutes of waits at the airports.
+	type drawn struct{ first, next, deIce, defects, airport int }
+	of := func(still bool) drawn {
+		s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Still: still, Day: day, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer s.Stop()
+		var d drawn
+		count := func() {
+			for _, code := range tenantCodes(s) {
+				for _, f := range s.flying(code) {
+					pf := s.fate.Of(f)
+					d.deIce += pf.DeIce
+					d.airport += pf.Queue + pf.Hold + pf.GateWait + pf.Stand + pf.Curfew
+				}
+				d.defects += len(s.fate.Defects(s.Manifest, code, 0))
+			}
+		}
+		d.first = len(s.fate.Weather)
+		count()
+		s.newDay()
+		d.next = len(s.fate.Weather)
+		count()
+		return d
+	}
+	if d := of(false); d.first == 0 || d.next == 0 || d.deIce == 0 || d.defects == 0 || d.airport == 0 {
+		t.Fatalf("a world that is not still has %+v on 4 and 5 February; the test needs weather on each day, de-icing, an aircraft with a defect and a wait at an airport", d)
+	}
+	if d := of(true); d != (drawn{}) {
+		t.Errorf("a still world has %+v on its first 2 days; want nothing", d)
 	}
 }

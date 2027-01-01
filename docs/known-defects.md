@@ -2145,6 +2145,28 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   out when its context ends (`host.Tenant.Stop`).
   `TestAWorldThatIsStoppedIsLetGo` boots and stops a world 5 times and
   holds the process to none of the 5, by weak pointers.
+- **7 tests of the turn of the day failed on some dates of the year.**
+  Fixed on 31 December 2026. The tests of
+  `internal/sim/midnight_test.go` and `cancel_day_test.go` took each
+  day as it was drawn for its date. On a date with snow a flight was
+  de-iced and left 10 minutes after the minute at which the test
+  looked. On other dates the plan of a next day cancelled the test's
+  flight for the weather of that day and a defect of its aircraft, or
+  gave it another delay. A sweep of the dates of the year with the
+  tests of 31 December 2026 had a failure on 41 of 358 dates, 25 of
+  them in 1 test. With the fix each of the 366 dates has none. Each was a fault of a test, and none
+  was a fault of the world. The tests now ask for a still world
+  (`Options.Still`): no weather, no defect of an aircraft and no work
+  of the airports, on the first day and on each next day, and they say
+  each delay and each cancellation themselves. A world that a person
+  runs does not set the option, and `skyd` has no flag for it. 1 more
+  test chose its 3 flights in the order of a map and failed on 2 runs
+  of 358: it now chooses the same 3 each time.
+- **A calm plan drew weather on its next day.** Fixed on 31 December
+  2026. A plan that was built with no weather (`Options.Calm` of
+  `internal/dayplan`) did not keep that: the next day that it built,
+  in the plan itself or as a plan of its own, drew its weather. A calm
+  plan of 2 days now draws no weather on the second.
 
 ## Open: the day and its clock
 
