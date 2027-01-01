@@ -193,8 +193,19 @@ type Leg struct {
 	Fleet string         `json:"fleet,omitempty"`
 	// GateArr is the arrival that the desk had when it decided on the
 	// crew at the gate, before the waits for de-icing, for the runway and
-	// for a gate. The limits of a duty are held against it. 0 is Arr.
+	// for a gate, and before a hold in the air. The limits of a duty are
+	// held against it. 0 is Arr. GateDep is the departure that the desk
+	// had at that decision, before the tower's hold and the de-icing. 0
+	// is Dep.
+	//
+	// A limit is held at the decision, before the leg leaves: a carrier
+	// does not give, and a pilot does not take, a leg that will pass the
+	// limit. A wait that comes after the take-off can pass it: 14 CFR
+	// 117.11(b) lets the flight time go over "to the extent necessary to
+	// safely land the aircraft at the next destination airport", and
+	// 117.19(b) says the same of the duty period.
 	GateArr int `json:"gate_arr,omitempty"`
+	GateDep int `json:"gate_dep,omitempty"`
 }
 
 // Wait is 1 cause of a delay and its minutes.
@@ -451,20 +462,28 @@ func checkCrews(p Picture, byID map[string]*Leg) []Violation {
 				say(HasCrew, l.ID, "%s needs a %s crew, and %s is qualified for %s", l.ID, l.Fleet, name, m.Fleet)
 			}
 			worked++
+			// The flying of the member at the decision on this leg: each
+			// leg before it as it was flown, and this leg as the desk had
+			// it at the gate. The waits of this leg that come after the
+			// decision are in the flying when the next leg is decided.
+			end, begin := l.GateArr, l.GateDep
+			if end == 0 {
+				end = l.Arr
+			}
+			if begin == 0 {
+				begin = l.Dep
+			}
+			planned := block + end - begin
 			block += l.Arr - l.Dep
 			if len(m.FDP) == 0 {
 				continue
 			}
 			limit := m.FDP[min(worked, len(m.FDP))-1]
-			end := l.GateArr
-			if end == 0 {
-				end = l.Arr
-			}
 			if fdp := end + m.Release - m.Report; fdp > limit {
 				say(HasCrew, l.ID, "%s ends the duty of %s at %s, %d minutes after the report at %s: the limit with %d legs is %d", l.ID, name, Clock(end+m.Release), fdp, Clock(m.Report), worked, limit)
 			}
-			if m.Block > 0 && block > m.Block {
-				say(HasCrew, l.ID, "%s gives %s %d minutes of flying: the limit is %d", l.ID, name, block, m.Block)
+			if m.Block > 0 && planned > m.Block {
+				say(HasCrew, l.ID, "%s gives %s %d minutes of flying: the limit is %d", l.ID, name, planned, m.Block)
 			}
 		}
 	}

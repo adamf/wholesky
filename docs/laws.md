@@ -903,6 +903,40 @@ seed.
 | `LAWS_TABLE` | With `1`, the walk counts each violation and fails for none | None |
 | `LAWS_SAY` | With `1`, the walk prints each command and its answer | None |
 
+## The laws in the report of a running world
+
+`/invariants.json` has a list `laws`. For each law it has the count of
+the things that were held against it (`checked`), the count of those
+that break it (`breaches`) and the first of them (`first`). L1 to L7 are
+held on the picture of each carrier at the present.
+
+A recorded day is not held to L4, L5 and L7. The record of the day has
+the times of each leg and the aircraft that flew it. It does not say who
+flew a leg or which slot the leg had. The crews of a recorded day are
+the model's pairing of the schedule, and the slots are the model's. The
+plan flies each leg at the minute of the record, and makes no decision
+for a crew or for a slot on such a day. For those 3 laws the report has
+the things of a recorded day as `not_held`, with the cause in
+`why_not_held`. They are not in `checked` and not in `breaches`. L1, L2,
+L3 and L6 are held on a recorded day: the record says which aircraft
+flew each leg, and when.
+
+The limits of a pilot are held at the desk's decision on a leg, before
+the leg leaves (14 CFR 117.11(a)). The flying of a pilot at a leg is each
+leg before it as it was flown, and the leg as the desk had it at the
+gate. A wait that comes after the decision, for the runway, in the air
+or for a gate, is in the flying when the next leg is decided. Such a
+wait can take a pilot over the limit on the last leg, and 117.11(b) lets
+it. Source: law.cornell.edu/cfr/text/14/117.11.
+
+The least block of a leg (L3) is the great circle at the speed of its
+type and 16 minutes on the ground. It is no more than the block of the
+schedule, less the minutes that the leg makes up in the air and on the
+ground. Not held: the compiler gives each type a block at 820 km an
+hour, and a turboprop flies 510. For 682 of 1,034 legs of the ATR 72 in
+the world of the CI's gate the block of the schedule is under the least
+of the law, by 8 minutes at the most. The law takes the schedule there.
+
 ## Sources that were not read
 
 - IATA's Airport Handling Manual 780, the movement message.

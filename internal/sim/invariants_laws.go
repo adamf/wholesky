@@ -37,6 +37,12 @@ type LawCheck struct {
 	Checked  int             `json:"checked"`
 	Breaches int             `json:"breaches"`
 	First    *laws.Violation `json:"first,omitempty"`
+	// NotHeld is the things that the law was not held against, and
+	// WhyNot says why. They are not in Checked and not in Breaches: a
+	// reader does not take a day that the law does not bind for a day
+	// that is broken.
+	NotHeld int    `json:"not_held,omitempty"`
+	WhyNot  string `json:"why_not_held,omitempty"`
 }
 
 func (c *LawCheck) add(breaches []laws.Violation) {
@@ -62,6 +68,10 @@ func mergeLaws(into, other []LawCheck) []LawCheck {
 				into[i].First = o.First
 			}
 			into[i].Breaches += o.Breaches
+			into[i].NotHeld += o.NotHeld
+			if into[i].WhyNot == "" {
+				into[i].WhyNot = o.WhyNot
+			}
 		}
 		if !found {
 			into = append(into, o)
@@ -109,6 +119,9 @@ func (s *Sim) disruptionChecks(codes []string, tenants map[string]*host.Tenant) 
 // subject of a breach has the carrier first. A running world takes a leg
 // whose time has come for a leg that has left, so L6 has no breach here:
 // the walk of the laws holds it, with a loop of its own.
+//
+// A recorded day is not held to 3 of the laws (recordedNotHeld): their
+// things are counted as not held, with the cause, and not as broken.
 func (s *Sim) pictureChecks(codes []string, tenants map[string]*host.Tenant) []LawCheck {
 	rules := laws.Rules[:7]
 	out := make([]LawCheck, len(rules))
@@ -124,19 +137,25 @@ func (s *Sim) pictureChecks(codes []string, tenants map[string]*host.Tenant) []L
 			continue
 		}
 		pic := s.lawsLive(code)
+		recorded := s.dayPlan(code).Replay
 		for _, r := range rules {
+			n := len(pic.Legs)
 			switch r.Class {
 			case laws.ClassAircraft:
-				out[at[r.Law]].Checked += len(pic.Aircraft)
+				n = len(pic.Aircraft)
 			case laws.ClassCrew:
-				out[at[r.Law]].Checked += len(pic.Members)
-			default:
-				out[at[r.Law]].Checked += len(pic.Legs)
+				n = len(pic.Members)
 			}
+			if why := recordedNotHeld[r.Law]; recorded && why != "" {
+				out[at[r.Law]].NotHeld += n
+				out[at[r.Law]].WhyNot = why
+				continue
+			}
+			out[at[r.Law]].Checked += n
 		}
 		for _, v := range laws.Check(pic) {
 			i, ok := at[v.Law]
-			if !ok {
+			if !ok || (recorded && recordedNotHeld[v.Law] != "") {
 				continue
 			}
 			v.Subject = code + " " + v.Subject
@@ -144,4 +163,20 @@ func (s *Sim) pictureChecks(codes []string, tenants map[string]*host.Tenant) []L
 		}
 	}
 	return out
+}
+
+// recordedNotHeld is the laws of a picture that a recorded day is not held
+// to, each with the cause. A recorded day has the times of each leg from
+// the record of the day, and the plan flies each leg at those times. The
+// plan makes no decision for the crew of a leg or for its slot on such a
+// day (dayplan, Replay), and the record does not say who flew a leg or
+// which slot it had.
+//
+// The laws of an aircraft and of the time of a leg (L1, L2, L3, L6) are
+// held on a recorded day: the record says which aircraft flew each leg,
+// and when.
+var recordedNotHeld = map[laws.Law]string{
+	laws.CrewPlace: "a recorded day: the record has the times of each leg and not its crew. The crews are the model's pairing of the schedule, and the plan does not hold a leg for its crew on such a day",
+	laws.HasCrew:   "a recorded day: the record does not say who flew a leg. The plan flies each leg of the record, also when a member of the model's crew is sick or over a limit",
+	laws.Causes:    "a recorded day: a leg leaves at the minute of the record. The slots and the causes of a delay are the model's, and the record does not have them",
 }

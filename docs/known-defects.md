@@ -2540,6 +2540,25 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   was refused and the test failed. The stream "tools" found it on 1
   January 2027, before the test was on the main branch. A world now has
   `HoldClock`, and the tests of `cmd/skyagent` hold 0600.
+- **The report of a recorded day counted the crews and the slots as
+  broken.** The world of Thanksgiving, a recorded day, had 1,765
+  breaches of L4, 215 of L5 and 1,471 of L7 in `/invariants.json` with no
+  minute flown. A recorded day has the times of the record, and the plan
+  makes no decision for a crew or a slot on it. The report now has those
+  things as not held, with the cause, and not as checked or broken
+  ([laws.md](laws.md)).
+- **A leg that made up minutes on the ground broke L3.** The world of
+  the CI's gate had 73 legs of 4,752 that were 1 to 3 minutes under the
+  least block of the law. The block of a schedule has a reference wait
+  for the runway in it, and a leg that waits less makes up delay. The
+  least of the law took off the minutes made up in the air and not
+  those made up on the ground. It takes off both now.
+- **1 minute of a wait after the take-off broke the limit of a pilot's
+  flying.** The same world had "541 minutes of flying: the limit is 540"
+  for 2 pilots. The desk holds the limit at its decision on a leg, at
+  the gate, and the law summed each leg as it was flown, with the waits
+  of the last leg. The law holds the flying at the decision now, as 14
+  CFR 117.11 has it.
 
 ## Open: the day and its clock
 

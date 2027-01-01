@@ -210,6 +210,45 @@ func TestALegThatLeavesHasItsCrew(t *testing.T) {
 	only(t, "249 minutes of flying", Check(p), HasCrew, "UA2 gives captain C1 250 minutes of flying: the limit is 249")
 	p.Members[0].Block = 250
 	only(t, "250 minutes of flying", Check(p), "")
+	// The flying is held at the decision on a leg (14 CFR 117.11). The 2
+	// legs are the limit of 250 minutes and no more. UA2 then waits 1
+	// minute for a gate at ORD, and is in at 1201: the captain has flown
+	// 251 minutes. The desk decided at the gate at BOS with 250, and a
+	// wait that comes after the take-off is no breach (117.11(b)). The
+	// owner's world had "541 minutes of flying: the limit is 540" for such
+	// a minute on 1 January 2027.
+	p.Legs[1].Arr, p.Legs[1].GateArr = 721, 720
+	only(t, "a wait for a gate after the decision", Check(p), "")
+	// A leg that the desk gives the captain with 251 minutes is a breach.
+	p.Legs[1].GateArr = 0
+	only(t, "251 minutes at the decision", Check(p), HasCrew, "UA2 gives captain C1 251 minutes of flying: the limit is 250")
+	// The tower holds UA2 at its gate for 10 minutes after the decision:
+	// it leaves at 1000 and is in at 1210. The desk had 0950 and 1200. The
+	// hold is not flying that the desk gave: 250.
+	p = day()
+	p.Members[0].Block = 250
+	p.Legs[1].Dep, p.Legs[1].Arr, p.Legs[1].GateDep, p.Legs[1].GateArr = 600, 730, 590, 720
+	p.Legs[1].Waits = []Wait{{"tower", 10}}
+	only(t, "a hold at the gate after the decision", Check(p), "")
+	// The wait of a leg is in the flying when the next leg is decided.
+	// UA2 waited 1 minute for its gate: 251 minutes flown. UA3 leaves ORD
+	// at 1300 and is at BOS at 1500: 120 minutes more are 371. With a
+	// limit of 371 the captain flies it, and with 370 the captain does
+	// not.
+	third := func(limit int) Picture {
+		p := day()
+		p.Legs[1].Arr, p.Legs[1].GateArr = 721, 720
+		p.Legs = append(p.Legs, Leg{ID: "UA3", Aircraft: "N1", From: "ORD", To: "BOS", SchedDep: 780, SchedArr: 900, Dep: 780, Arr: 900, Earliest: 780, Turn: 30, MinBlock: 100,
+			Needs: map[string]int{"captain": 1, "first officer": 1}})
+		for i := range p.Members {
+			p.Members[i].Tasks = append(p.Members[i].Tasks, Task{Leg: "UA3"})
+			p.Members[i].FDP = []int{840, 840, 840}
+		}
+		p.Members[0].Block = limit
+		return p
+	}
+	only(t, "371 minutes at the decision on the third leg", Check(third(371)), "")
+	only(t, "the wait of the second leg at the decision on the third", Check(third(370)), HasCrew, "UA3 gives captain C1 371 minutes of flying: the limit is 370")
 	// A member is qualified for 1 fleet: a pilot of the regional fleet does
 	// not fly a narrow-body leg.
 	p = day()

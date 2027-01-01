@@ -102,8 +102,14 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 		}
 		if !p.Replay {
 			// The least block is no more than the block of the schedule,
-			// less the minutes that the leg makes up in the air.
-			l.MinBlock = min(lawBlock(f.Equipment, f.Seats, f.KM), f.ArrMin-f.DepMin-fate.Recover)
+			// less the minutes that the leg makes up in the air, and less
+			// those that it makes up on the ground. The block of a schedule
+			// has a reference wait for the runway in it, and a leg that
+			// waits less than that makes up delay: its Queue is under 0
+			// (dayplan, landed). Until 1 January 2027 the least had the
+			// minutes of the air and not those of the ground, and 73 legs
+			// of a world of 4,752 were 1 to 3 minutes under it.
+			l.MinBlock = min(lawBlock(f.Equipment, f.Seats, f.KM), f.ArrMin-f.DepMin-fate.Recover+min(fate.Queue, 0))
 		} else {
 			// A recorded leg leaves and lands as the record has it.
 			l.Earliest = min(l.Earliest, f.DepMin+v.Standing)
@@ -114,7 +120,12 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 		if l.SlotAt = fate.CTA; l.SlotAt == 0 {
 			l.SlotAt = fate.CTOT
 		}
-		l.GateArr = l.Arr - fate.Hold - fate.DeIce - max(fate.Queue, 0) - fate.GateWait - fate.Bus
+		// What the desk had when it decided on the crew at the gate: the
+		// leg before the tower's hold and the de-icing, and its arrival
+		// before those, the wait for the runway, a hold in the air and the
+		// wait for a gate.
+		l.GateDep = l.Dep - fate.Hold - fate.DeIce
+		l.GateArr = l.Arr - fate.Hold - fate.DeIce - max(fate.Queue, 0) - fate.AirHold - fate.GateWait - fate.Bus
 		l.Waits = []laws.Wait{{Cause: "its own delay or its slot", Min: v.Standing}, {Cause: "late aircraft", Min: fate.LateAircraft},
 			{Cause: "late crew", Min: fate.LateCrew}, {Cause: "night rule", Min: fate.Curfew}, {Cause: "remote stand", Min: fate.Stand},
 			{Cause: "tower", Min: fate.Hold}, {Cause: "de-icing", Min: fate.DeIce}, {Cause: "defect", Min: fate.Fix}}

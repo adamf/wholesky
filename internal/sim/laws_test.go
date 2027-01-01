@@ -665,3 +665,139 @@ func TestTheLeversOfRecoveryTellTheirMoves(t *testing.T) {
 		}
 	}
 }
+
+// A leg that waits less for the runway than the schedule has is not too
+// short. The gate's world of the CI had 73 legs of 4,752 that broke L3 by
+// 1 to 3 minutes on 1 January 2027: "4U146 LEJ-DUS takes 54 minutes from
+// LEJ to DUS, and the least is 56".
+//
+// N1 is an E75, which flies 800 km in an hour. UA1 is ORD to MSP, 540 km:
+// 40 minutes in the air and 16 on the ground at the 2 ends are 56, and the
+// schedule has those 56 minutes, 0700 to 0756. UA1 leaves 10 minutes late
+// for a cause of its own. The block of a schedule has a reference wait for
+// the runway in it, and UA1 waits 2 minutes less than that: it is in 8
+// minutes late, at 0804, after 54 minutes. It made up 2 minutes on the
+// ground, and the least of the law is 54. A leg that is in at 0803, after
+// 53 minutes, with the same 2 minutes, is too short by 1.
+func TestALegThatWaitsLessForTheRunwayIsNotTooShort(t *testing.T) {
+	m := lawsManifest()
+	m.Flights = []world.Flight{
+		{Carrier: "UA", Number: "0001", From: "ORD", To: "MSP", DepMin: 420, ArrMin: 476, BlockMin: 56, Equipment: "E75", Seats: 76, KM: 540, Tail: "N1"},
+		{Carrier: "UA", Number: "0002", From: "MSP", To: "ORD", DepMin: 540, ArrMin: 596, BlockMin: 56, Equipment: "E75", Seats: 76, KM: 540, Tail: "N1"},
+	}
+	s := bootLawsOf(t, m)
+	one := s.Flights["UA"][0]
+	for _, f := range s.Flights["UA"] {
+		flies(s, f)
+	}
+	short := func(arr int) []string {
+		s.fate.Update(one, func(pf *dayplan.Flight) { pf.Own, pf.DepDelay, pf.ArrDelay, pf.Queue = 10, 10, arr, -2 })
+		var out []string
+		for _, v := range laws.Check(s.lawsPictureAt("UA", lawsStart)) {
+			if v.Law == laws.TakesTime {
+				out = append(out, v.Text)
+			}
+		}
+		return out
+	}
+	if got := short(8); len(got) != 0 {
+		t.Errorf("UA1 in at 0804 after 54 minutes, with 2 minutes made up on the ground: %q", got)
+	}
+	if got := short(7); len(got) != 1 || got[0] != "UA1 ORD-MSP takes 53 minutes from ORD to MSP, and the least is 54" {
+		t.Errorf("UA1 in at 0803 after 53 minutes: %q, want 1 breach of L3 with the least of 54", got)
+	}
+	// What the desk had at the gate. The tower holds UA1 for 4 minutes
+	// after the decision, and UA1 holds 3 minutes in the air and waits 2
+	// for a gate: it leaves at 0714 and is in at 0815. The desk had 0710
+	// and 0806 (its own 10 minutes, and the 56 of the schedule).
+	s.fate.Update(one, func(pf *dayplan.Flight) {
+		pf.Own, pf.Queue, pf.Hold, pf.AirHold, pf.GateWait = 10, 0, 4, 3, 2
+		pf.DepDelay, pf.ArrDelay = 14, 19
+	})
+	for _, l := range s.lawsPictureAt("UA", lawsStart).Legs {
+		if l.ID == "UA1 ORD-MSP" && (l.Dep != 434 || l.Arr != 495 || l.GateDep != 430 || l.GateArr != 486) {
+			t.Errorf("UA1 leaves at %d and is in at %d, and the desk had %d and %d: want 434, 495, 430 and 486", l.Dep, l.Arr, l.GateDep, l.GateArr)
+		}
+	}
+}
+
+// The checks of a law of 2 parts of a world add up, with the things that
+// were not held: 3 and 4 members are 7.
+func TestTheChecksOfALawOf2PartsAddUp(t *testing.T) {
+	got := mergeLaws([]LawCheck{{Law: "L4", NotHeld: 3, WhyNot: "a recorded day"}}, []LawCheck{{Law: "L4", Checked: 2, NotHeld: 4, WhyNot: "a recorded day"}, {Law: "L5", Checked: 1}})
+	if len(got) != 2 || got[0].NotHeld != 7 || got[0].Checked != 2 || got[0].WhyNot != "a recorded day" || got[1].Law != "L5" {
+		t.Errorf("the checks of 2 parts are %+v, want L4 with 7 not held and 2 checked, and L5", got)
+	}
+	got = mergeLaws([]LawCheck{{Law: "L4", Checked: 5}}, []LawCheck{{Law: "L4", NotHeld: 4, WhyNot: "a recorded day"}})
+	if got[0].NotHeld != 4 || got[0].WhyNot != "a recorded day" || got[0].Checked != 5 {
+		t.Errorf("a part that is recorded and a part that is not: %+v", got)
+	}
+}
+
+// The report of a recorded day says which laws the day is not held to, and
+// does not count them as broken. The owner's world of Thanksgiving, a
+// recorded day, had 1,765 breaches of L4, 215 of L5 and 1,471 of L7 with
+// no minute flown on 1 January 2027.
+//
+// A recorded day has the times of each leg from the record, and the plan
+// flies each leg at those times. It makes no decision for a crew or for a
+// slot. In the world of the laws, as a recorded day: a sick call of the
+// crews leaves sick members on the legs that the record flies, and UA116
+// has a time 30 minutes before its schedule. The picture of the day breaks
+// L5 and L7. The report has the 20 legs of L7 and the members of L4 and L5
+// as not held, each with its cause, with 0 checked and 0 breaches. The 5
+// aircraft of L1 and L2 and the 20 legs of L3 and L6 are held.
+func TestTheReportOfARecordedDaySaysWhatItIsNotHeldTo(t *testing.T) {
+	s := bootLaws(t)
+	var later world.Flight
+	for _, f := range s.Flights["UA"] {
+		flies(s, f)
+		if f.Number == "0116" {
+			later = f
+		}
+	}
+	s.fate.Replay = true
+	if _, err := s.inject(context.Background(), nocEvent{Kind: "sickout", Carrier: "UA", Rate: 0.5}); err != nil {
+		t.Fatal(err)
+	}
+	for _, tail := range lawsTails {
+		s.fate.Replan(s.Manifest, "UA", tail, lawsStart)
+	}
+	s.fate.Update(later, func(pf *dayplan.Flight) { pf.DepDelay, pf.ArrDelay = -30, -30 })
+	pic := s.lawsPictureAt("UA", lawsStart)
+	raw := map[laws.Law]int{}
+	for _, v := range laws.Check(pic) {
+		raw[v.Law]++
+	}
+	if raw[laws.HasCrew] == 0 || raw[laws.Causes] == 0 {
+		t.Fatalf("the picture of the recorded day breaks %v, want breaches of L5 and of L7 for the report to leave out", raw)
+	}
+	members := len(pic.Members)
+	got := map[string]LawCheck{}
+	for _, c := range s.Invariants().Laws {
+		got[c.Law] = c
+	}
+	for law, n := range map[string]int{"L4": members, "L5": members, "L7": 20} {
+		if c := got[law]; c.Checked != 0 || c.Breaches != 0 || c.First != nil || c.NotHeld != n || !strings.HasPrefix(c.WhyNot, "a recorded day: ") || n == 0 {
+			t.Errorf("%s of the recorded day: %+v, want %d things not held, with the cause, and none checked", law, c, n)
+		}
+	}
+	for law, n := range map[string]int{"L1": 5, "L2": 5, "L3": 20, "L6": 20} {
+		if c := got[law]; c.Checked != n || c.NotHeld != 0 || c.WhyNot != "" {
+			t.Errorf("%s of the recorded day: %+v, want %d things held", law, c, n)
+		}
+	}
+	// The same day, not recorded: the laws are held, and L7 has the breach
+	// of UA116.
+	s.fate.Replay = false
+	got = map[string]LawCheck{}
+	for _, c := range s.Invariants().Laws {
+		got[c.Law] = c
+	}
+	if c := got["L7"]; c.Checked != 20 || c.NotHeld != 0 || c.Breaches == 0 {
+		t.Errorf("L7 of the same day when it is not recorded: %+v, want 20 legs held and a breach", c)
+	}
+	if c := got["L5"]; c.Checked != members || c.NotHeld != 0 {
+		t.Errorf("L5 of the same day when it is not recorded: %+v, want the members held", c)
+	}
+}
