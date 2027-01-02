@@ -67,6 +67,16 @@ func TestTheReadyLeverThroughTheToolHasThreeOutcomes(t *testing.T) {
 	if _, refused := b.call("take_seat", map[string]any{"carrier": "LH", "holder": "the model"}); refused != "" {
 		t.Fatalf("the seat of LH was not taken: %s", refused)
 	}
+	// Before the weather no regulation holds LH0511: its slot is open, and
+	// the answer is the refusal of the slot's machine, with no command.
+	{
+		why := "no regulation and no program holds the flight: it has no controlled time"
+		want := map[string]any{"error": "the slot of LH0511 from OUT is open and cannot be improved: " + why + ". Nothing can be asked of it.",
+			"refusal": map[string]any{"class": "slot", "subject": "the slot of LH0511 from OUT", "is": "open", "asked": "be improved", "why": why, "can": []any{}}}
+		if out, said := b.call("act", map[string]any{"kind": "ready", "flight": "LH0511", "board": "OUT"}); said == "" || !reflect.DeepEqual(out, want) {
+			t.Fatalf("LH0511 ready with no slot answered %v\nwant the refusal %v", out, want)
+		}
+	}
 	if out, refused := b.call("inject", map[string]any{"kind": "weather", "airport": "HUB", "in": 480, "duration": 120, "factor": 0.5}); refused != "" {
 		t.Fatalf("the weather at HUB: %v %s", out, refused)
 	}
@@ -79,7 +89,7 @@ func TestTheReadyLeverThroughTheToolHasThreeOutcomes(t *testing.T) {
 	reg := ""
 	refused := func(number, before string) map[string]any {
 		subject, why := "the slot of LH"+number+" from OUT in "+reg, "the message was sent, and no time is free before "+before+" in "+reg
-		return map[string]any{"error": "slot " + subject + " is held and cannot be improved: " + why + ". It can: subs, ready.",
+		return map[string]any{"error": subject + " is held and cannot be improved: " + why + ". It can: subs, ready.",
 			"refusal": map[string]any{"class": "slot", "subject": subject, "is": "held", "asked": "be improved", "why": why, "can": []any{"subs", "ready"}}}
 	}
 	// No time is free.
@@ -154,5 +164,49 @@ func TestTheNocToolHasABrokenLawWithItsWords(t *testing.T) {
 	if n1["law"] != "N1" || n1["checked"] != 1.0 || n1["breaches"] != 2.0 || !strings.HasPrefix(fmt.Sprint(n1["about"]), "each party that was told a time of a flight holds the time") ||
 		first["subject"] != "BA0102 from XAA" || first["text"] != "departure control has the departure at 1300 and the arrival at 1440, and the flight leaves at 1330 and lands at 1510" {
 		t.Errorf("the law N1, which is broken, is %v: want 2 breaches in 1 flight, the words of the law and the first breach", n1)
+	}
+}
+
+// The tools give 2 lines that a page shows: what a carrier earned for the
+// passengers of other carriers, and the waits for connecting passengers.
+// The world is a stub with the 2 views as a world gives them.
+//
+// United flew passengers of another carrier for fares of 412.50: the
+// scorecard has carried_for_others 41250 under sales, the tool
+// carrier_state gives it, and its text says what the line is. On the day 3
+// departures waited for connecting passengers, 41 minutes in all, and 17
+// connections were saved: the tool noc gives the 3 figures under day.
+func TestTheToolsHaveTheFaresCarriedForOthersAndTheWaits(t *testing.T) {
+	world := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		switch r.URL.Path {
+		case "/carrier/UA/state":
+			w.Write([]byte(`{"carrier":"UA","pos":600,"score":{"revenue":1041250,"sales":{"tickets":3,"carried_for_others":41250}},"flights":[]}`)) //nolint:errcheck
+		case "/carrier/UA/noc":
+			w.Write([]byte(`{"carrier":"UA","day":{"waited":3,"wait_min":41,"connections_saved":17}}`)) //nolint:errcheck
+		default:
+			w.Write([]byte(`{}`)) //nolint:errcheck
+		}
+	}))
+	defer world.Close()
+	tools, sess, ctx := listTools(t, &seat{world: world.URL, client: &http.Client{Timeout: 5 * time.Second}, code: "UA", token: "tok"})
+	state, refused := callOn(t, sess, ctx, "carrier_state", map[string]any{})
+	score, _ := state["score"].(map[string]any)
+	sales, _ := score["sales"].(map[string]any)
+	if refused != "" || sales["carried_for_others"] != 41250.0 {
+		t.Errorf("carrier_state answered %v %s, want carried_for_others 41250 under score.sales", state, refused)
+	}
+	if !strings.Contains(tools["carrier_state"], "carried_for_others is revenue in cents") {
+		t.Errorf("the text of carrier_state does not say what carried_for_others is")
+	}
+	noc, refused := callOn(t, sess, ctx, "noc", map[string]any{})
+	day, _ := noc["day"].(map[string]any)
+	if refused != "" || day["waited"] != 3.0 || day["wait_min"] != 41.0 || day["connections_saved"] != 17.0 {
+		t.Errorf("noc answered %v %s, want 3 waits, 41 minutes and 17 connections saved under day", noc, refused)
+	}
+	for _, word := range []string{"waited", "wait_min", "connections_saved"} {
+		if !strings.Contains(tools["noc"], word) {
+			t.Errorf("the text of noc does not name %s", word)
+		}
 	}
 }

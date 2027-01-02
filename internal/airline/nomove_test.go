@@ -214,6 +214,10 @@ func TestThePagesShowTheAnswerOfACommand(t *testing.T) {
 	// The refusal of a machine with commands, as the world answers a swap
 	// of 2 aircraft that have no leg still to leave (the test of the swap
 	// through the route in package sim has this body).
+	// A refusal of a thing whose subject begins with an article: the page
+	// leaves out the class word, as the sentence does. It is the answer of
+	// the ready lever for a flight that no regulation holds.
+	add(false, `{"error":"the slot of LH0511 from OUT is open and cannot be improved: no regulation and no program holds the flight: it has no controlled time. Nothing can be asked of it.","refusal":{"class":"slot","subject":"the slot of LH0511 from OUT","is":"open","asked":"be improved","why":"no regulation and no program holds the flight: it has no controlled time","can":[]}}`)
 	add(false, `{"error":"aircraft N1 is on the ground, fit and cannot take a leg: N1 and N2 have no leg that has not left: a swap of the 2 changes nothing. It can: swap, ferry.","refusal":{"class":"aircraft","subject":"N1","is":"on the ground, fit","asked":"take a leg","why":"N1 and N2 have no leg that has not left: a swap of the 2 changes nothing","can":["swap","ferry"]}}`)
 	// A decision whose choice the world cannot carry out.
 	if err := reg.SetManual("UA", token, "ops", true); err != nil {
@@ -231,7 +235,7 @@ func TestThePagesShowTheAnswerOfACommand(t *testing.T) {
 	}
 	add(post("/carrier/UA/decide", `{"id":"`+id+`","option":"cancel"}`))
 	// The script of the page, and each answer through it.
-	script := regexp.MustCompile(`(?s)function moveText.*?\nfunction showAnswer`).FindString(get("/ops/UA"))
+	script := regexp.MustCompile(`(?s)function named.*?\nfunction showAnswer`).FindString(get("/ops/UA"))
 	if script == "" {
 		t.Fatal("the page has no script of the answer to run")
 	}
@@ -261,6 +265,9 @@ func TestThePagesShowTheAnswerOfACommand(t *testing.T) {
 		"was: ×1.00 · is: ×0.90",
 		"--",
 		"✕ the lever fares has from and no to: the 2 name 1 thing, and 1 of them alone names nothing. Give the 2, or neither where the lever takes none",
+		"--",
+		"✕ the slot of LH0511 from OUT is open and cannot be improved: no regulation and no program holds the flight: it has no controlled time. Nothing can be asked of it.",
+		"the slot of LH0511 from OUT is open · asked: be improved · Nothing can be asked of it.",
 		"--",
 		"✕ aircraft N1 is on the ground, fit and cannot take a leg: N1 and N2 have no leg that has not left: a swap of the 2 changes nothing. It can: swap, ferry.",
 		"aircraft N1 is on the ground, fit · asked: take a leg · It can: swap, ferry.",
@@ -330,5 +337,61 @@ func TestTheSameNoteIsWrittenOneTime(t *testing.T) {
 		if said := note(st.text); said != st.said || notes() != st.lines {
 			t.Errorf("step %d, %q: the answer is %q and the tape has %d notes, want %q and %d", i+1, st.text, said, notes(), st.said, st.lines)
 		}
+	}
+}
+
+// The pages show 2 things that the tools have: what a child and an infant
+// pay, on the page of revenue management, and the layout of an aircraft,
+// in the flights of the airline's page and in the fleet of the operations
+// centre.
+//
+// The script of the fares is run with node on the 2 rules of the model.
+// International: a child pays 75 %, an infant on a lap 10 % and an infant
+// in a seat 75 %. Inside the United States: 100 %, 0 % and 100 %.
+func TestThePagesShowTheFaresOfAChildAndTheLayoutOfAnAircraft(t *testing.T) {
+	mux := http.NewServeMux()
+	(&Server{Reg: New(time.Minute), World: &doorWorld{mult: 1}}).Routes(mux)
+	get := func(path string) string {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("GET", path, nil))
+		if rec.Code != 200 {
+			t.Fatalf("GET %s: %d", path, rec.Code)
+		}
+		return rec.Body.String()
+	}
+	rm := get("/rm/UA")
+	if !strings.Contains(rm, `(d.kinds?"<p class='how' style='margin-bottom:6px'>"+esc(kindsText(d.kinds))+"</p>":"")`) {
+		t.Errorf("the page of revenue management does not show the fares of a child and an infant of a departure")
+	}
+	if ops := get("/ops/UA"); !strings.Contains(ops, `(f.type?" "+f.type:"")+(f.cabins?" "+f.cabins:"")`) {
+		t.Errorf("the flights of the airline's page do not show the layout of the aircraft")
+	}
+	if noc := nocHTML; !strings.Contains(noc, `cell(tr, a.type + (a.cabins ? " " + a.cabins : ""));`) {
+		t.Errorf("the fleet of the operations centre does not show the layout of each aircraft")
+	}
+	script := regexp.MustCompile(`(?m)^function kindsText\(k\).*$`).FindString(rm)
+	if script == "" {
+		t.Fatal("the page of revenue management has no script for the fares of the kinds")
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	file := filepath.Join(t.TempDir(), "kinds.js")
+	script += `
+console.log(kindsText({market:"international",child:0.75,lap_infant:0.1,seat_infant:0.75}));
+console.log(kindsText({market:"United States",child:1,lap_infant:0,seat_infant:1}));
+`
+	if err := os.WriteFile(file, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(node, file).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the script of the fares does not run: %v\n%s", err, out)
+	}
+	want := "Fares of a party (international): a child of 2 to 11 pays 75 % of the adult's fare, an infant on a lap 10 %, an infant in a seat 75 %.\n" +
+		"Fares of a party (United States): a child of 2 to 11 pays 100 % of the adult's fare, an infant on a lap 0 %, an infant in a seat 100 %.\n"
+	if string(out) != want {
+		t.Errorf("the page shows\n%s\nwant\n%s", out, want)
 	}
 }

@@ -10,8 +10,10 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"reflect"
+	"regexp"
 	"runtime/debug"
 	"sort"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -499,6 +501,121 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 			t.Errorf("%d levers asked the machine of a cancelled flight: the test was written for 3 (cancel, retime, substitute)", asked)
 		}
 	})
+	t.Run("a departure has its cabin's counts, the fares of a child and the layout of its aircraft", func(t *testing.T) {
+		b.t = t
+		// A flight of the carrier that leaves after 1400, through 3 tools.
+		// The world has carriers of the United Kingdom, France and Germany:
+		// each trip has the international fares of a child and an infant,
+		// 75 %, 10 % on a lap and 75 % in a seat (laws.KindRuleOf).
+		//
+		// The layout of the aircraft is the seats of each cabin from the
+		// front, as C12Y138, and its figures add up to the seats of the
+		// flight. The tools flights and aircraft have it.
+		//
+		// The main cabin has seats, a limit and a count of the bookings.
+		// The capacity lever holds the limit at 3 under the seats: the
+		// answer is done with a move of the cabin, and the tool then reads
+		// that limit, held. The lift lever takes the hold off.
+		var f world.Flight
+		for _, g := range b.sim.Flights[b.code] {
+			if g.DepMin >= 14*60 && (f.Number == "" || g.DepMin < f.DepMin || (g.DepMin == f.DepMin && g.Number < f.Number)) {
+				f = g
+			}
+		}
+		at := map[string]any{"flight": f.Carrier + f.Number, "board": f.From}
+		main := func() map[string]any {
+			t.Helper()
+			out, refused := b.call("rm_flight", at)
+			if refused != "" {
+				t.Fatalf("rm_flight for %v: %s", at, refused)
+			}
+			if want := map[string]any{"market": "international", "child": 0.75, "lap_infant": 0.1, "seat_infant": 0.75}; !reflect.DeepEqual(out["kinds"], want) {
+				t.Errorf("rm_flight has the fares of the kinds %v, want %v", out["kinds"], want)
+			}
+			cabins, _ := out["cabins"].([]any)
+			for _, c := range cabins {
+				if cab, _ := c.(map[string]any); cab["cabin"] == "Y" {
+					return cab
+				}
+			}
+			t.Fatalf("rm_flight for %v has no main cabin: %v", at, out["cabins"])
+			return nil
+		}
+		layout := regexp.MustCompile(`^(?:[FCWY]\d+)+$`)
+		figures := regexp.MustCompile(`\d+`)
+		adds := func(cabins any, seats float64) bool {
+			text, _ := cabins.(string)
+			sum := 0
+			for _, x := range figures.FindAllString(text, -1) {
+				n, _ := strconv.Atoi(x)
+				sum += n
+			}
+			return layout.MatchString(text) && float64(sum) == seats
+		}
+		state, refused := b.call("flights", map[string]any{"find": at["flight"], "limit": 200})
+		found := false
+		list, _ := state["flights"].([]any)
+		for _, x := range list {
+			if fl, _ := x.(map[string]any); fl["flight"] == at["flight"] && fl["from"] == at["board"] {
+				found = true
+				if seats, _ := fl["seats"].(float64); !adds(fl["cabins"], seats) {
+					t.Errorf("flights has the layout %v for %v seats: want the seats of each cabin, which add up", fl["cabins"], fl["seats"])
+				}
+			}
+		}
+		if refused != "" || !found {
+			t.Errorf("the tool flights has no %v (%d flights) %s", at, len(list), refused)
+		}
+		// The tool aircraft has lists of aircraft. A list that has the
+		// layout has it in each row, and 1 list or more has it. The list
+		// of the checks that are due has the tail and the type alone.
+		fleet, refused := b.call("aircraft", map[string]any{})
+		tails := 0
+		var keys []string
+		for key, v := range fleet {
+			keys = append(keys, key)
+			rows, _ := v.([]any)
+			with, bad := 0, ""
+			for _, x := range rows {
+				a, _ := x.(map[string]any)
+				if a["tail"] == nil {
+					continue
+				}
+				if a["cabins"] != nil {
+					with++
+				}
+				if bad == "" && !layout.MatchString(fmt.Sprint(a["cabins"])) {
+					bad = fmt.Sprintf("%v has the layout %v", a["tail"], a["cabins"])
+				}
+			}
+			if tails += with; with > 0 && bad != "" {
+				t.Errorf("in the list %s of the tool aircraft, %s", key, bad)
+			}
+		}
+		if refused != "" || tails == 0 {
+			t.Errorf("the tool aircraft has no aircraft with a layout in its lists %v %s", keys, refused)
+		}
+		cab := main()
+		seats, _ := cab["seats"].(float64)
+		if seats < 50 || cab["limit_held"] == true {
+			t.Fatalf("the main cabin of %v is %v: want 50 seats or more and no hold", at, cab)
+		}
+		hold := map[string]any{"kind": "capacity", "flight": at["flight"], "board": at["board"], "count": int(seats) - 3}
+		out, refused := b.call("act", hold)
+		moves, _ := out["moves"].([]any)
+		if refused != "" || out["ok"] != "done" || len(moves) == 0 || moves[0].(map[string]any)["class"] != "cabin" {
+			t.Fatalf("the capacity lever answered %v %s, want done with a move of the cabin", out, refused)
+		}
+		if cab = main(); cab["limit"] != seats-3 || cab["limit_held"] != true {
+			t.Errorf("after the hold the main cabin has the limit %v, held %v: want %v, held", cab["limit"], cab["limit_held"], seats-3)
+		}
+		if out, refused := b.call("act", map[string]any{"kind": "lift", "flight": at["flight"], "board": at["board"]}); refused != "" || out["ok"] != "done" {
+			t.Fatalf("the lift lever answered %v %s", out, refused)
+		}
+		if cab = main(); cab["limit_held"] == true {
+			t.Errorf("after the lift the main cabin is %v, want no hold", cab)
+		}
+	})
 	t.Run("the crew levers move a crew member", func(t *testing.T) {
 		b.t = t
 		// The clock is held at 0600. The model adds a sick-out of its own
@@ -522,6 +639,12 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 			}
 			return flights[i].Number+flights[i].From < flights[j].Number+flights[j].From
 		})
+		classes := map[string]int{}
+		defer func() {
+			if classes["flight"] == 0 || classes["crew member"] == 0 {
+				t.Errorf("the refusals were of the classes %v: want some of a flight and some of a crew member", classes)
+			}
+		}()
 		for _, kind := range []string{"position", "reserves"} {
 			tried, found := 0, false
 			for _, f := range flights {
@@ -531,6 +654,23 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 				tried++
 				out, refused := b.call("act", map[string]any{"kind": kind, "flight": f.Carrier + f.Number, "board": f.From})
 				if refused != "" {
+					// Each refusal is that of a machine: the flight's, for
+					// a flight that has its crew or cannot have one, or
+					// the crew member's, when no reserve is free.
+					r, _ := out["refusal"].(map[string]any)
+					switch r["class"] {
+					case "flight":
+						if r["asked"] != "be covered" || r["subject"] != f.Carrier+f.Number+" from "+f.From || r["is"] == nil {
+							t.Errorf("%s for %s%s: the refusal of the flight is %v", kind, f.Carrier, f.Number, r)
+						}
+					case "crew member":
+						if r["asked"] != "be called out" || r["is"] != "on reserve" || r["why"] == nil || !reflect.DeepEqual(r["can"], []any{"reserves", "position"}) {
+							t.Errorf("%s for %s%s: the refusal of the crew member is %v", kind, f.Carrier, f.Number, r)
+						}
+					default:
+						t.Errorf("%s for %s%s is refused with no machine: %v %s", kind, f.Carrier, f.Number, out, refused)
+					}
+					classes[fmt.Sprint(r["class"])]++
 					continue
 				}
 				found = true

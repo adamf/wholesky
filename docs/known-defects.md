@@ -2705,6 +2705,57 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   departures at half the rate took off 6 minutes apart for 88 minutes
   after the weather had gone. The interval is now that of the minute at
   which the flight takes the runway (`internal/dayplan/surface.go`).
+- **The crew levers and the ready lever refused in plain words.** The
+  stream "tools" found it on 1 January 2027. The answers had the status
+  400 and 1 sentence, with no state and no command. Each is now the
+  refusal of a machine, with the status 409. The flight's machine refuses
+  a crew lever for a flight that is not uncovered ("flight U20283 from LGW
+  is scheduled and cannot be covered. It can: retime, swap, substitute,
+  wait N, cancel."), for a flight that is uncovered for another cause
+  than its crew, for a call after the cancellation is announced, and the
+  reserves lever at an airport that is no crew base. The crew member's
+  machine refuses when no reserve can be called. The slot's machine
+  refuses a ready message for a flight that holds no slot ("the slot of
+  U20338 from LGW is open and cannot be improved") and for a flight in a
+  program of the command centre of the United States.
+- **The position lever named a limit of the duty that no member was
+  over.** After a sick-out of 1 member in 2 at the carrier with the most
+  flights of the small world, 134 flights away from a base had no crew.
+  The lever positioned a crew for 7. It refused 107 with "no reserve at
+  LGW can fly the rest of the duty". In each case that was looked at no
+  reserve was over a limit: of 13 reserve first officers of LGW, 8 were
+  sick, 3 were called out and 2 had a day off. The roster now says that:
+  "no reserve first officer of LGW is free for the duty: of 13, 8 sick, 3
+  called out, 2 on a day off", and a reserve whom a limit of the duty
+  does not admit is counted with the limit (`internal/workforce`,
+  `noRelief`). The lever refused the other 20 with "no flight of U2 goes
+  from a crew base to BRS in time", where the carrier flies no leg from
+  its base to that airport at any time. The words now say which of 2
+  things is so: "U2 flies no leg from a crew base (LGW) to BRS, and a
+  reserve crew rides a flight of the carrier", or that each leg from a
+  base to the airport is cancelled or leaves before the time at which a
+  reserve can report, with the count of the legs and that time.
+- **The sentence of a refusal began with 2 names of its thing.** "slot
+  the slot of LH0511 from OUT", "crew member a reserve crew of LGW" and
+  "coupon the passengers of BA0100 from XAA is moved". A subject that
+  begins with an article now has no class word before it, in the
+  sentence and on a page (`laws.Named`), and the passengers of a flight
+  are 1 thing: "the group of passengers of BA0100 from XAA is moved and
+  cannot move".
+- **The tile of a law on the operations centre read as a count of
+  flights.** "law N1: breaches in 2 flights" with the figure 2 was 2
+  breaches of 1 flight, with 2 flights held against the law. The tile
+  now says "law N1: breaches (2 flights held against it)".
+- **4 things of the tools were not on a page, or of a page not in the
+  tools.** An audit of 1 January 2027 found them. What a child and an
+  infant pay was in no tool and on no page: the tool `rm_flight` has it
+  under `kinds`, and the page of revenue management has 1 line for a
+  departure. The layout of an aircraft was in the tools `flights` and
+  `aircraft` and on no list of a page: the flights of the airline's page
+  and the fleet of the operations centre show it. The text of
+  `carrier_state` did not say what `carried_for_others` is. The table of
+  the agreements made the page of the operations centre 815 pixels wide
+  in a window of 800: it has its own scroll.
 
 ## Open: the day and its clock
 
@@ -3884,15 +3935,32 @@ the fixed list, because the world still flies the schedule of before.
   holds that its answer has a move when the call has a flight. That rule
   is for this 1 lever (`internal/airline`, `classWith`), and no machine
   has it. The cure: the policy is a value of a lever of its own.
-- **The crew levers and the ready lever refuse in plain words.** The
-  stream "tools" found it on 1 January 2027. These answers have the
-  status 400 and 1 sentence, with no state and no command: "no crew could
-  be positioned for U21 BFS-BHX: no reserve at LGW can fly the rest of
-  the duty", "no flight of U2 goes from a crew base to BRS in time",
-  "U20283 is not a crew cancellation" and "U20338 holds no slot".
-  Each is a move that a machine does not have for the state of its thing:
-  the crew member's, the flight's or the slot's. The cure: the refusal of
-  that machine, as the swap and the ferry have it.
+- **A reserves call that is refused leaves a standby crew.** The lever
+  brings in a standby crew at the base, at the premium of the agreement,
+  and then asks the plan if the flight flies. When the crew cannot fly
+  the flight the answer is a refusal, and the standby crew stays on the
+  roster for the day (`internal/sim`, `callStandbyReserve`). A refusal
+  changes nothing: the cure is to ask first, or to send the crew home.
+- **A positioned crew rides only a leg of its own carrier from a crew
+  base, with no change.** A carrier with 1 base positions no crew at an
+  airport that the base has no leg to: after the sick-out of the entry
+  above, 20 of 134 flights. A real carrier also sends a crew on another
+  carrier, over 2 legs, or by road. The model has none of the 3.
+- **The machine of a disrupted passenger has the event "move".** A
+  refusal of it reads "is moved and cannot move". The events of a slot
+  and of a flight are in the passive ("be improved", "be covered"). The
+  cure is the word "be moved" in the table of `internal/laws`, with the
+  diagram and the plates made again.
+- **4 things have no tool and no page.** The audit of 1 January 2027
+  found them, and they are not built. The time that each party holds of
+  a flight is in a view only when it breaks law N1, as the first breach
+  (`host.TimesKnown` has the list). The laws of `/invariants.json`, with
+  `not_held` and `why_not_held`, are the operator's report: no tool of a
+  seat reads it and no page shows it. The line of 1 aircraft by the day
+  of the week is in no view: the tool `schedule` has the week of the
+  carrier. The figures of the cabin's machine (its state, the most that
+  it can hold, the bookings in the books) are not in `rm_flight`, which
+  has the seats, the limit and the bookings.
 - **A test of another package cannot make the day of a small world by
   hand.** The tests of the swap, the ferry and the reaccommodate lever
   with hand-worked answers are at the seat's route, in package `sim`:

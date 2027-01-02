@@ -227,6 +227,10 @@ rule, which is category 19 of the rules that the carriers file
 fare of a kind from the adult's fare and the rule of the tariff. Each
 place of the simulator that prices or counts a sale asks it.
 
+A seat reads the rule of a departure: the tool `rm_flight` has it under
+`kinds`, as shares of the adult's fare, and the page of revenue
+management says it in 1 line for the departure.
+
 | Kind | Seat | What was read (research 9) | The model's tariff today |
 | --- | --- | --- | --- |
 | adult | 1 | the fare as filed | 1 |

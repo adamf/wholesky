@@ -285,9 +285,25 @@ type Refusal struct {
 	Can []string
 }
 
+// Named is a thing in words that a sentence can begin with. A subject that
+// is a name has its class word before it: "flight UA0117 from ORD",
+// "aircraft N1". A subject that begins with an article names its thing
+// itself, and has no class word: "the slot of LH0511 from OUT", "a reserve
+// crew of LGW for U20021 from BFS". Until 1 January 2027 each subject had
+// the class word, and a refusal began "slot the slot of", "crew member a
+// reserve crew of" or "coupon the passengers of".
+func Named(class Class, subject string) string {
+	for _, article := range []string{"the ", "a ", "an ", "each "} {
+		if strings.HasPrefix(subject, article) {
+			return subject
+		}
+	}
+	return string(class) + " " + subject
+}
+
 func (r *Refusal) Error() string {
 	var b strings.Builder
-	fmt.Fprintf(&b, "%s %s is %s and cannot %s", r.Class, r.Subject, r.Is, r.Asked)
+	fmt.Fprintf(&b, "%s is %s and cannot %s", Named(r.Class, r.Subject), r.Is, r.Asked)
 	if r.Why != "" {
 		b.WriteString(": " + r.Why)
 	}

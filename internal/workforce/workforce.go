@@ -163,6 +163,9 @@ type relief struct {
 
 // Roster is one carrier's crew.
 type Roster struct {
+	// whyNot is why the last relief of a duty that the roster refused was
+	// refused, by the duty (WhyNoRelief).
+	whyNot map[string]string
 	// dayN is the number of the day of the world that the roster is in.
 	// A roster turns its day when its carrier's operating day begins, and
 	// that can be after the UTC day of the world has turned (NextDayOf).
@@ -1014,6 +1017,60 @@ func (w *Workforce) Position(d dayplan.DutyRef, base string) bool {
 	return w.relieve(d, base)
 }
 
+// noRelief keeps why no reserve of a pool takes a position of a duty: the
+// count of the reserves of the base for the position, and what each one
+// that is not free is. A reserve who is sick, called out or on a day off
+// is not asked. A reserve who is free and whom the limits of the duty do
+// not admit is counted with the limit. The caller holds the lock.
+//
+// Until 1 January 2027 the plan said "no reserve at LGW can fly the rest
+// of the duty" for each of these. After a sick-out of 1 member in 2 at
+// easyJet that was the answer to 107 of 134 calls, and in each that was
+// looked at no reserve was over a limit: none was free.
+func (w *Workforce) noRelief(r *Roster, d dayplan.DutyRef, k poolKey) {
+	n, sick, busy, off, over, limit := 0, 0, 0, 0, 0, ""
+	for _, j := range r.pools[k] {
+		m := &r.Members[j]
+		n++
+		switch {
+		case m.sick:
+			sick++
+		case m.called || m.duty != "":
+			busy++
+		case !(m.line.On(r.dayN) || m.Standby):
+			off++
+		default:
+			if v := w.legal(m, d, true); !v.Legal {
+				over++
+				limit = v.Reason
+			}
+		}
+	}
+	why := fmt.Sprintf("no reserve %s of %s is free for the duty: of %d, %d sick, %d called out, %d on a day off", k.group, k.base, n, sick, busy, off)
+	if over > 0 {
+		why += fmt.Sprintf(", %d over a limit of the duty (%s)", over, limit)
+	}
+	if n == 0 {
+		why = fmt.Sprintf("%s has no reserve %s for the type of the flight", k.base, k.group)
+	}
+	if r.whyNot == nil {
+		r.whyNot = map[string]string{}
+	}
+	r.whyNot[d.ID()] = why
+}
+
+// WhyNoRelief is why the roster last refused a reserve crew of a base for
+// a duty (Reserve and Position), in words for a person, or "" when it
+// refused none.
+func (w *Workforce) WhyNoRelief(d dayplan.DutyRef) string {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	if r := w.crew(d.Carrier, d.Tail); r != nil {
+		return r.whyNot[d.ID()]
+	}
+	return ""
+}
+
 // relieve replaces members of a duty with reserves on call at a crew base.
 func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 	w.mu.Lock()
@@ -1062,6 +1119,7 @@ func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 			break
 		}
 		if found < 0 {
+			w.noRelief(r, d, k)
 			for _, j := range got {
 				r.Members[j].called, r.Members[j].duty = false, ""
 			}
@@ -1138,6 +1196,7 @@ func (w *Workforce) wholeCrew(r *Roster, d dayplan.DutyRef, base string) bool {
 				found = free(poolKey{base, fl, g, true})
 			}
 			if found < 0 {
+				w.noRelief(r, d, poolKey{base, fl, g, true})
 				for _, j := range got {
 					r.Members[j].called, r.Members[j].duty = false, ""
 				}

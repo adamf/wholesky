@@ -254,12 +254,15 @@ function curve(svg, c){
     tipAt(e.clientX,e.clientY,(fr[i].from?"through the frame from "+fr[i].from+" days out":"through the day of departure"),["the record's departures: "+rec[i].toFixed(1)+" booked"].concat(has?["today's departure: "+last[i]+" booked"]:[])); });
   hit.addEventListener("pointerleave",()=>{ tip.style.display="none"; cross.setAttribute("visibility","hidden"); d1.setAttribute("visibility","hidden"); d2.setAttribute("visibility","hidden"); });
 }
+/* What a child and an infant pay on a trip that is this flight alone, in
+   words. The tool rm_flight has the same figures under kinds. */
+function kindsText(k){ const p=x=>Math.round(x*100)+" %"; return "Fares of a party ("+k.market+"): a child of 2 to 11 pays "+p(k.child)+" of the adult's fare, an infant on a lap "+p(k.lap_infant)+", an infant in a seat "+p(k.seat_infant)+"."; }
 async function show(flight, from, scroll){
   let d; try{ const r=await fetch("/carrier/"+CODE+"/rm/flight?flight="+flight+"&board="+from); d=await r.json(); if(!r.ok) throw new Error(d.error||r.status); }catch(e){ $("#one").hidden=false; $("#obody").innerHTML="<p class='bad'>"+esc(e.message)+"</p>"; return; }
   open={flight,from}; $("#one").hidden=false;
   $("#otitle").innerHTML=esc(d.flight)+" "+esc(d.from)+"–"+esc(d.to)+" <span class='n muted'>STD "+esc(d.std)+" · "+esc(d.status)+" · at "+esc(d.clock)+"</span>";
   const w=d.window, gone=d.status==="departed"||d.status==="landed"||d.status==="cancelled", can=mine&&!gone, dis=can?"":" disabled";
-  let h="<p class='how' style='margin-bottom:6px'><b style='color:var(--plane)'>Sold under:</b> "+esc(d.words)+(d.sources.length?" <span class='muted'>("+d.sources.map(esc).join("; ")+")</span>":"")+". "+((d.rules||[]).length?"<b style='color:var(--plane)'>Rules:</b> "+d.rules.map(esc).join(" · ")+". ":"")+
+  let h=(d.kinds?"<p class='how' style='margin-bottom:6px'>"+esc(kindsText(d.kinds))+"</p>":"")+"<p class='how' style='margin-bottom:6px'><b style='color:var(--plane)'>Sold under:</b> "+esc(d.words)+(d.sources.length?" <span class='muted'>("+d.sources.map(esc).join("; ")+")</span>":"")+". "+((d.rules||[]).length?"<b style='color:var(--plane)'>Rules:</b> "+d.rules.map(esc).join(" · ")+". ":"")+
     (w?"Its booking window booked <b style='color:var(--plane)'>"+esc(w.booked)+"</b> for "+money(w.fares)+", "+money(w.yield)+" a booking. Of them "+esc(w.no_shows)+" are expected not to come, "+esc(w.boarded)+" to fly"+(w.denied?", and "+esc(w.denied)+" to be denied boarding":"")+".":"")+" Revenue so far "+money(d.revenue)+".</p>"+
     "<div class='row'><button id='o-lift'"+dis+">lift every hold on this flight</button><button id='o-scope'>set a strategy for this flight</button><span class='muted' id='omsg'>"+(mine?(gone?"This flight has gone: its limits are no longer set.":""):"Take the seat to set a hold.")+"</span></div>";
   d.cabins.forEach((c,ci)=>{

@@ -241,7 +241,7 @@ func TestTheCrewMember(t *testing.T) {
 			t.Errorf("%s: %q, want %q", c.name, got, c.want)
 		}
 	}
-	if err := (Boarding{Who: "the crew", At: "BOS", From: "ORD"}).Check(); err.Error() != "crew member the crew is on duty and cannot fly a leg: the crew is at BOS. Nothing can be asked of it." {
+	if err := (Boarding{Who: "the crew", At: "BOS", From: "ORD"}).Check(); err.Error() != "the crew is on duty and cannot fly a leg: the crew is at BOS. Nothing can be asked of it." {
 		t.Errorf("the refusal says %q", err)
 	}
 }

@@ -53,6 +53,7 @@ func (d *DayStaff) Rewind(r dayplan.DutyRef, keep int)        { d.of(r.Carrier).
 func (d *DayStaff) Position(r dayplan.DutyRef, base string) bool {
 	return d.of(r.Carrier).Position(r, base)
 }
+func (d *DayStaff) WhyNoRelief(r dayplan.DutyRef) string { return d.of(r.Carrier).WhyNoRelief(r) }
 func (d *DayStaff) Base(carrier, tail, station string) bool {
 	return d.of(carrier).Base(carrier, tail, station)
 }

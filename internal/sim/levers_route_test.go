@@ -220,13 +220,13 @@ func TestTheReaccommodateLeverThroughTheRouteTellsAMoveForEachBooking(t *testing
 	}
 	again := map[string]any{"kind": "reaccommodate", "policy": "any", "flight": "BA0100", "board": "XAA"}
 	refusal := func(is, why string, can []any) map[string]any {
-		said := "coupon the passengers of BA0100 from XAA is " + is + " and cannot move: " + why + ". "
+		said := "the group of passengers of BA0100 from XAA is " + is + " and cannot move: " + why + ". "
 		if len(can) == 0 {
 			said += "Nothing can be asked of it."
 		} else {
 			said += "It can: reaccommodate."
 		}
-		return map[string]any{"error": said, "refusal": map[string]any{"class": "coupon", "subject": "the passengers of BA0100 from XAA", "is": is, "asked": "move", "why": why, "can": can}}
+		return map[string]any{"error": said, "refusal": map[string]any{"class": "coupon", "subject": "the group of passengers of BA0100 from XAA", "is": is, "asked": "move", "why": why, "can": can}}
 	}
 	// The flight flies: no passenger of it has the right to another flight.
 	code, out := act(again)
@@ -291,6 +291,121 @@ func bootedRoute(t *testing.T, s *Sim, code string) func(path string, body map[s
 	}
 }
 
+// queueOf is a world of 1 carrier, 2 airports and 48 flights in 1 country:
+// LH has an arrival at HUB each 10 minutes from 0800 to 1550, each 75
+// minutes from OUT. LH0500 to LH0511 land from 1400. In the United States
+// the 2 airports are inside the contiguous states, where a program of the
+// command centre takes the departures.
+func queueOf(country string) *world.Manifest {
+	m := &world.Manifest{Airports: []world.Airport{{IATA: "HUB", ICAO: "XHUB", Country: country, Lat: 50, Lon: 8}, {IATA: "OUT", ICAO: "XOUT", Country: country, Lat: 48, Lon: 11}},
+		Carriers: []world.Carrier{{Designator: "LH", ICAO: "DLH", Hub: "HUB"}}}
+	if country == "United States" {
+		m.Airports[0].Lat, m.Airports[0].Lon = 41, -88
+		m.Airports[1].Lat, m.Airports[1].Lon = 39, -85
+	}
+	arrival := func(number, arr int) {
+		m.Flights = append(m.Flights, world.Flight{Carrier: "LH", Number: fmt.Sprintf("%04d", number), From: "OUT", To: "HUB", DepMin: arr - 75, ArrMin: arr, BlockMin: 75, KM: 400, Seats: 100})
+	}
+	for i := 0; i < 36; i++ {
+		arrival(100+i, 8*60+i*10)
+	}
+	for i := 0; i < 12; i++ {
+		arrival(500+i, 14*60+i*10)
+	}
+	return m
+}
+
+// A ready message for a flight in a program of the command centre of the
+// United States is refused by the machine of the slot: the slot is held,
+// and the condition of the move does not hold, because a program takes no
+// such message. The world is the queue of 48 flights in the United States,
+// booted. Weather halves the rate of HUB from 1400 to 1600, and the
+// command centre issues a ground delay program: LH0511 has a slot of it.
+// Until 1 January 2027 the answer was an error in plain words with the
+// status 400.
+func TestAReadyMessageInAProgramIsRefusedByTheSlot(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	s, err := Boot(ctx, queueOf("United States"), Options{GDSCount: 1, NoCrew: true, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Stop)
+	s.clock.Sync(time.Now(), 360, 0)
+	post := bootedRoute(t, s, "LH")
+	if code, out := post("/noc/inject", map[string]any{"kind": "weather", "airport": "HUB", "start": 840, "duration": 120, "factor": 0.5}); code != 200 {
+		t.Fatalf("the weather at HUB: %d %v", code, out)
+	}
+	var f world.Flight
+	for _, g := range s.flying("LH") {
+		if g.Number == "0511" {
+			f = g
+		}
+	}
+	fate := s.fateOf(f)
+	if fate.Program != "gdp" || fate.CTOT <= 0 || fate.Regulation == "" {
+		t.Fatalf("LH0511 is in the program %q %q with the controlled time %d, want a ground delay program", fate.Program, fate.Regulation, fate.CTOT)
+	}
+	subject := "the slot of LH0511 from OUT in " + fate.Regulation
+	why := "it is in the ground delay program " + fate.Regulation + " of the command centre of the United States, which takes no REA: its time improves by compression, by subs or by moveup"
+	want := map[string]any{"error": subject + " is held and cannot be improved: " + why + ". It can: subs, ready.",
+		"refusal": map[string]any{"class": "slot", "subject": subject, "is": "held", "asked": "be improved", "why": why, "can": []any{"subs", "ready"}}}
+	if code, out := post("/carrier/LH/act", map[string]any{"kind": "ready", "flight": "LH0511", "board": "OUT"}); code != 409 || !reflect.DeepEqual(out, want) {
+		t.Errorf("LH0511 ready in a program answered %d %v\nwant 409 %v", code, out, want)
+	}
+	if now := s.fateOf(f); now.CTOT != fate.CTOT {
+		t.Errorf("the refused message moved the controlled time from %d to %d", fate.CTOT, now.CTOT)
+	}
+	// The view of the departure for revenue management, which the tool
+	// rm_flight reads, has the fares of a child and an infant. The 2
+	// airports are in the United States: a child pays the adult's fare, an
+	// infant on a lap pays nothing, and an infant in a seat pays the
+	// adult's fare.
+	mux := http.NewServeMux()
+	s.airlineSrv.Routes(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/carrier/LH/rm/flight?flight=LH0511&board=OUT", nil))
+	var dep struct {
+		Kinds map[string]any `json:"kinds"`
+	}
+	json.Unmarshal(rec.Body.Bytes(), &dep) //nolint:errcheck
+	if wantKinds := map[string]any{"market": "United States", "child": 1.0, "lap_infant": 0.0, "seat_infant": 1.0}; rec.Code != 200 || !reflect.DeepEqual(dep.Kinds, wantKinds) {
+		t.Errorf("the departure of a flight inside the United States has the fares %v (%d), want %v", dep.Kinds, rec.Code, wantKinds)
+	}
+}
+
+// whyNoCrew holds the why of a crew member's refusal to its 4 forms. The
+// roster's count of the reserves adds up: "of 13, 8 sick, 3 called out, 2
+// on a day off" is 13 reserves, and none is free.
+var (
+	noFigures  = regexp.MustCompile(`\b\d+\b`)
+	noReserve  = regexp.MustCompile(`^no reserve (captain|first officer|flight attendant) of [A-Z]{3} is free for the duty: of (\d+), (\d+) sick, (\d+) called out, (\d+) on a day off(?:, (\d+) over a limit of the duty \(.+\))?$`)
+	noRideForm = regexp.MustCompile(`^(?:[A-Z0-9]{2} flies no leg from a crew base \([A-Z, ]+\) to [A-Z]{3}, and a reserve crew rides a flight of the carrier|each of the \d+ legs of [A-Z0-9]{2} from a crew base to [A-Z]{3} is cancelled or leaves before \d{4}: a reserve crew reports 60 minutes before its ride)$`)
+)
+
+func whyNoCrew(why string) bool {
+	if m := noReserve.FindStringSubmatch(why); m != nil {
+		sum := 0
+		for _, x := range m[3:] {
+			n, _ := strconv.Atoi(x)
+			sum += n
+		}
+		of, _ := strconv.Atoi(m[2])
+		return sum == of
+	}
+	return noRideForm.MatchString(why) || strings.HasPrefix(why, "the standby crew cannot fly it either: ") || regexp.MustCompile(`^[A-Z]{3} has no reserve `).MatchString(why)
+}
+
+// noSlot is the answer of the ready lever for a flight that no regulation
+// and no program holds: the refusal of the slot's machine for a slot that
+// is open. Until 1 January 2027 it was "LH0511 holds no slot", with the
+// status 400.
+func noSlot(flight string) map[string]any {
+	why := "no regulation and no program holds the flight: it has no controlled time"
+	return map[string]any{"error": "the slot of " + flight + " is open and cannot be improved: " + why + ". Nothing can be asked of it.",
+		"refusal": map[string]any{"class": "slot", "subject": "the slot of " + flight, "is": "open", "asked": "be improved", "why": why, "can": []any{}}}
+}
+
 // The 3 outcomes of the ready lever through the seat's route, on a booted
 // world of 1 carrier, 2 airports and 48 flights: the queue of the plan's
 // own tests of a slot. LH has an arrival at HUB each 10 minutes from 0800,
@@ -324,23 +439,14 @@ func bootedRoute(t *testing.T, s *Sim, code string) func(path string, body map[s
 // still held. The same lever again is refused: no time before 1356 is
 // free.
 func TestTheReadyLeverThroughTheRouteHasThreeOutcomes(t *testing.T) {
-	m := &world.Manifest{Airports: []world.Airport{{IATA: "HUB", ICAO: "XHUB", Country: "Germany", Lat: 50, Lon: 8}, {IATA: "OUT", ICAO: "XOUT", Country: "Germany", Lat: 48, Lon: 11}},
-		Carriers: []world.Carrier{{Designator: "LH", ICAO: "DLH", Hub: "HUB"}}}
-	arrival := func(number, arr int) {
-		m.Flights = append(m.Flights, world.Flight{Carrier: "LH", Number: fmt.Sprintf("%04d", number), From: "OUT", To: "HUB", DepMin: arr - 75, ArrMin: arr, BlockMin: 75, KM: 400, Seats: 100})
-	}
-	for i := 0; i < 36; i++ {
-		arrival(100+i, 8*60+i*10)
-	}
-	for i := 0; i < 12; i++ {
-		arrival(500+i, 14*60+i*10)
-	}
+	m := queueOf("Germany")
 	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
 	defer cancel()
-	// The day is 1 day of the world, so that the weather that the world
-	// draws for a date is the same each time: on 31 January 2027 no system
-	// is over HUB. The flights are then put on time.
-	s, err := Boot(ctx, m, Options{GDSCount: 1, NoCrew: true, Day: time.Date(2027, 1, 31, 0, 0, 0, 0, time.UTC), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	// The world is still: it draws no weather and no delay of its own, so
+	// the day holds on each date of the year and the test names no day.
+	// Until 1 January 2027 the test named 31 January, a day with no weather
+	// system over HUB, and put each flight on time by hand.
+	s, err := Boot(ctx, m, Options{GDSCount: 1, NoCrew: true, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -350,7 +456,11 @@ func TestTheReadyLeverThroughTheRouteHasThreeOutcomes(t *testing.T) {
 	by := map[string]world.Flight{}
 	for _, f := range s.flying("LH") {
 		by[f.Number] = f
-		flies(s, f)
+	}
+	// Before the weather no regulation holds LH0511: its slot is open, and
+	// an open slot has no move that a command asks.
+	if code, out := post("/carrier/LH/act", map[string]any{"kind": "ready", "flight": "LH0511", "board": "OUT"}); code != 409 || !reflect.DeepEqual(out, noSlot("LH0511 from OUT")) {
+		t.Fatalf("LH0511 ready with no slot answered %d %v\nwant 409 %v", code, out, noSlot("LH0511 from OUT"))
 	}
 	if code, out := post("/noc/inject", map[string]any{"kind": "weather", "airport": "HUB", "start": 840, "duration": 120, "factor": 0.5}); code != 200 {
 		t.Fatalf("the weather at HUB: %d %v", code, out)
@@ -366,7 +476,7 @@ func TestTheReadyLeverThroughTheRouteHasThreeOutcomes(t *testing.T) {
 	}
 	refused := func(number, before string) map[string]any {
 		subject, why := "the slot of LH"+number+" from OUT in "+reg, "the message was sent, and no time is free before "+before+" in "+reg
-		return map[string]any{"error": "slot " + subject + " is held and cannot be improved: " + why + ". It can: subs, ready.",
+		return map[string]any{"error": subject + " is held and cannot be improved: " + why + ". It can: subs, ready.",
 			"refusal": map[string]any{"class": "slot", "subject": subject, "is": "held", "asked": "be improved", "why": why, "can": []any{"subs", "ready"}}}
 	}
 	// No time is free: the refusal of the slot's machine.
@@ -459,6 +569,68 @@ func TestTheCrewLeversThroughTheRouteMoveACrewMember(t *testing.T) {
 		n, _ := strconv.Atoi(hhmm)
 		return n/100*60 + n%100
 	}
+	// The flight's machine refuses a crew lever for a flight that has its
+	// crew: a scheduled flight has no move "be covered". It refuses the
+	// reserves lever at an airport that is no crew base, with the way that
+	// is open. It refuses a call that is too late: at 0600 the carrier has
+	// announced the cancellation of each flight that leaves before 0800.
+	var flies, away, soon *world.Flight
+	for _, f := range s.flying(cc) {
+		f, fate := f, s.fateOf(f)
+		switch {
+		case flies == nil && !fate.Cancelled && f.DepMin > 10*60:
+			flies = &f
+		case away == nil && fate.ForCrew() && !s.heard(f) && f.DepMin > 10*60 && !roster.IsBase(f.From):
+			away = &f
+		case soon == nil && fate.ForCrew() && !s.heard(f) && f.DepMin > 6*60 && f.DepMin <= 8*60 && roster.IsBase(f.From):
+			soon = &f
+		}
+	}
+	if flies == nil || away == nil {
+		t.Fatalf("the world has no flight that flies after 1000, or no flight with no crew away from a base: %v %v", flies, away)
+	}
+	flightRefusal := func(f world.Flight, is, why string, can ...any) map[string]any {
+		said := "flight " + flightSubject(f) + " is " + is + " and cannot be covered"
+		r := map[string]any{"class": "flight", "subject": flightSubject(f), "is": is, "asked": "be covered", "can": can}
+		if why != "" {
+			said += ": " + why
+			r["why"] = why
+		}
+		return map[string]any{"error": said + ". It can: " + strings.Join(strings.Fields(fmt.Sprint(can...)), ", ") + ".", "refusal": r}
+	}
+	scheduled := []any{"retime", "swap", "substitute", "wait N", "cancel"}
+	uncovered := []any{"swap", "ferry", "position", "reserves", "retime", "reinstate", "cancel"}
+	for _, kind := range []string{"reserves", "position"} {
+		want := flightRefusal(*flies, "scheduled", "", scheduled...)
+		want["error"] = "flight " + flightSubject(*flies) + " is scheduled and cannot be covered. It can: retime, swap, substitute, wait N, cancel."
+		if code, out := post("/carrier/"+cc+"/act", map[string]any{"kind": kind, "flight": flies.Carrier + flies.Number, "board": flies.From}); code != 409 || !reflect.DeepEqual(out, want) {
+			t.Errorf("%s for %s, which has its crew, answered %d %v\nwant 409 %v", kind, flightName(*flies), code, out, want)
+		}
+	}
+	{
+		why := away.From + " is no crew base of " + cc + ", and no reserve is on call there: a reserve crew of a base can ride to it (position)"
+		want := flightRefusal(*away, "uncovered", why, uncovered...)
+		want["error"] = "flight " + flightSubject(*away) + " is uncovered and cannot be covered: " + why + ". It can: swap, ferry, position, reserves, retime, reinstate, cancel."
+		if code, out := post("/carrier/"+cc+"/act", map[string]any{"kind": "reserves", "flight": away.Carrier + away.Number, "board": away.From}); code != 409 || !reflect.DeepEqual(out, want) {
+			t.Errorf("reserves for %s, away from a base, answered %d %v\nwant 409 %v", flightName(*away), code, out, want)
+		}
+	}
+	if soon != nil {
+		why := "it is too late: the carrier announces a cancellation 120 minutes before the flight, and that was at " + hhmm(soon.DepMin-120)
+		want := flightRefusal(*soon, "uncovered", why, uncovered...)
+		want["error"] = "flight " + flightSubject(*soon) + " is uncovered and cannot be covered: " + why + ". It can: swap, ferry, position, reserves, retime, reinstate, cancel."
+		if code, out := post("/carrier/"+cc+"/act", map[string]any{"kind": "reserves", "flight": soon.Carrier + soon.Number, "board": soon.From}); code != 409 || !reflect.DeepEqual(out, want) {
+			t.Errorf("reserves for %s, which leaves at %s, answered %d %v\nwant 409 %v", flightName(*soon), hhmm(soon.DepMin), code, out, want)
+		}
+	} else {
+		t.Log("no flight with no crew leaves a base before 0800 on this date: the refusal of a call that is too late was not asked")
+	}
+	reasons := map[string]int{}
+	defer func() {
+		for why, n := range reasons {
+			t.Logf("refused %d: %s", n, why)
+		}
+	}()
 	for _, kind := range []string{"position", "reserves"} {
 		tried, found := 0, false
 		for _, f := range s.flying(cc) {
@@ -470,9 +642,17 @@ func TestTheCrewLeversThroughTheRouteMoveACrewMember(t *testing.T) {
 			code, out := post("/carrier/"+cc+"/act", map[string]any{"kind": kind, "flight": f.Carrier + f.Number, "board": f.From})
 			if code != 200 {
 				// No reserve can take this duty, or no flight goes there in
-				// time: the lever says why, and the next flight is tried.
-				if said, _ := out["error"].(string); said == "" {
-					t.Errorf("%s for %s was refused with no word: %d %v", kind, flightName(f), code, out)
+				// time: the answer is the refusal of the crew member's
+				// machine, and the next flight is tried.
+				r, _ := out["refusal"].(map[string]any)
+				crew := map[string]string{"position": "a reserve crew of ", "reserves": "a reserve crew at " + f.From}[kind]
+				if why, _ := r["why"].(string); code != 409 || r["class"] != "crew member" || r["is"] != "on reserve" || r["asked"] != "be called out" || why == "" ||
+					!reflect.DeepEqual(r["can"], []any{"reserves", "position"}) || !strings.HasPrefix(fmt.Sprint(r["subject"]), crew) || !strings.HasSuffix(fmt.Sprint(r["subject"]), " for "+flightSubject(f)) {
+					t.Errorf("%s for %s answered %d %v\nwant 409 with the refusal of a crew member on reserve that is asked to be called out, with why and the commands reserves and position", kind, flightName(f), code, out)
+				} else if !whyNoCrew(why) {
+					t.Errorf("%s for %s is refused with %q: want the count of the reserves, which adds up, or the legs from a base, or the standby crew", kind, flightName(f), why)
+				} else {
+					reasons[kind+": "+noFigures.ReplaceAllString(why, "N")]++
 				}
 				continue
 			}
@@ -580,7 +760,7 @@ func TestABrokenLawIsOnTheOperationsCentreWithItsWords(t *testing.T) {
 	if !strings.Contains(page, `<div id="laws"></div>`) || !strings.Contains(page, `lawLines($("laws"), v.laws)`) {
 		t.Errorf("the page of the operations centre has no place for a broken law, or does not fill it from the view")
 	}
-	script := regexp.MustCompile(`(?m)^function lawText\(l\).*\nfunction lawTexts\(laws\).*$`).FindString(page)
+	script := regexp.MustCompile(`(?m)^function lawText\(l\).*\nfunction lawTile\(l\).*\nfunction lawTexts\(laws\).*$`).FindString(page)
 	if script == "" {
 		t.Fatal("the page has no script for the words of a broken law")
 	}
@@ -590,14 +770,15 @@ func TestABrokenLawIsOnTheOperationsCentreWithItsWords(t *testing.T) {
 	}
 	raw, _ := json.Marshal(got)
 	file := filepath.Join(t.TempDir(), "laws.js")
-	if err := os.WriteFile(file, []byte(script+"\nconsole.log(lawTexts("+string(raw)+").join(\"\\n\"));\n"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(script+"\nconsole.log(lawTexts("+string(raw)+").join(\"\\n\")); console.log("+string(raw)+".map(lawTile).join(\"\\n\"));\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out, err := exec.Command(node, file).CombinedOutput()
 	if err != nil {
 		t.Fatalf("the script of the laws does not run: %v\n%s", err, out)
 	}
-	if want := "law N1 is broken: 2 breaches. The world held 1 flight against it. The law: " + about + ". The first breach: BA0102 from XAA: " + first + ".\n"; string(out) != want {
+	if want := "law N1 is broken: 2 breaches. The world held 1 flight against it. The law: " + about + ". The first breach: BA0102 from XAA: " + first + ".\n" +
+		"law C1: breaches (0 flights held against it)\nlaw N1: breaches (1 flight held against it)\n"; string(out) != want {
 		t.Errorf("the page shows\n%s\nwant\n%s", out, want)
 	}
 }

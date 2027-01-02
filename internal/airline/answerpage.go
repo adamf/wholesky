@@ -18,9 +18,14 @@ package airline
 // showed nothing when it was taken. Until 1 January 2027 the page said "it
 // can: nothing more" for a thing with no command.
 //
+// named is the thing of a move or of a refusal in words: the class word
+// and the subject, or the subject alone when it begins with an article
+// (laws.Named has the rule).
+//
 // answerLines gives the answer as lines of text. showAnswer puts them in
 // an element as text, so markup in a name is shown and not run.
-const answerJS = `function moveText(m){ return m.class+" "+m.subject+": "+m.on+" · was "+m.was+" · is "+m.is+(m.what?" · "+m.what:""); }
+const answerJS = `function named(x){ return /^(the|a|an|each) /.test(x.subject) ? x.subject : x.class+" "+x.subject; }
+function moveText(m){ return named(m)+": "+m.on+" · was "+m.was+" · is "+m.is+(m.what?" · "+m.what:""); }
 function answerLines(ok,d){ d=d||{}; const out=[];
   if(ok){ out.push((d.ok==="no move"?"? ":"✓ ")+(d.result||d.ok||"done"));
     (d.moves||[]).forEach(m=>out.push("moved: "+moveText(m)));
@@ -29,7 +34,7 @@ function answerLines(ok,d){ d=d||{}; const out=[];
     return out; }
   out.push("✕ "+(d.error||"the world did not answer"));
   const r=d.refusal;
-  if(r) out.push(r.class+" "+r.subject+" is "+r.is+" · asked: "+r.asked+" · "+((r.can||[]).length?"It can: "+r.can.join(", ")+".":"Nothing can be asked of it."));
+  if(r) out.push(named(r)+" is "+r.is+" · asked: "+r.asked+" · "+((r.can||[]).length?"It can: "+r.can.join(", ")+".":"Nothing can be asked of it."));
   if(d.decided) out.push("the decision "+d.decided.id+" is closed with the answer "+d.decided.option+": it takes no second answer");
   (d.moves||[]).forEach(m=>out.push("made before it stopped: "+moveText(m)));
   return out; }

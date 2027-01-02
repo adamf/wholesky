@@ -1120,6 +1120,31 @@ type RevDeparture struct {
 	// filled.
 	Window  *RevWindow `json:"window,omitempty"`
 	Revenue int64      `json:"revenue"`
+	// Kinds is what a child and an infant pay on a trip that is this
+	// flight alone, as shares of the adult's fare.
+	Kinds KindFares `json:"kinds"`
+}
+
+// KindFares is the fares of the kinds of passenger in a sale, as shares of
+// the fare of an adult (laws.KindRule). Market is "international" or
+// "United States": a trip with a leg outside the United States has the
+// international shares on each of its legs. A child is 2 to 11 years old.
+// An infant is under 2, on a lap or in a seat of its own.
+type KindFares struct {
+	Market     string  `json:"market"`
+	Child      float64 `json:"child"`
+	LapInfant  float64 `json:"lap_infant"`
+	SeatInfant float64 `json:"seat_infant"`
+}
+
+// kindFaresOf is the shares of a trip of these legs, as a view has them.
+func (s *Sim) kindFaresOf(legs []world.Flight) KindFares {
+	r := s.kindRuleOf(legs)
+	market := "international"
+	if r == laws.KindRuleOf(laws.FareUnitedStates) {
+		market = "United States"
+	}
+	return KindFares{Market: market, Child: r.Child, LapInfant: r.LapInfant, SeatInfant: r.SeatInfant}
 }
 
 // RMFlight implements airline.RevenueDesk: one departure.
@@ -1144,7 +1169,7 @@ func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
 	plan := s.planOf(code)
 	st := plan.For(f.Number, f.From, f.To)
 	out := RevDeparture{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), Status: w.flightStatus(f, s.fateOf(f), pos), Clock: hhmm(int(pos)),
-		Strategy: st, Words: st.String(), Sources: []string{}, Revenue: s.legRevenue(f)}
+		Strategy: st, Words: st.String(), Sources: []string{}, Revenue: s.legRevenue(f), Kinds: s.kindFaresOf([]world.Flight{f})}
 	if !plan.All.Empty() {
 		out.Sources = append(out.Sources, "every flight: "+plan.All.String())
 	}

@@ -116,7 +116,7 @@ var nocHTML = `<!doctype html><meta charset="utf-8"><title>wholesky — operatio
 <section class="wide"><h2>Crews and agreements</h2><div class="kpis" id="crewk"></div>
 <div class="row" style="align-items:flex-start;gap:18px;margin-top:10px">
 <div style="flex:1;min-width:320px"><h2>Pilots nearest a limit after today's duty</h2><table><thead><tr><th>pilot</th><th>base</th><th>fleet</th><th>status</th><th>tightest limit</th><th>left</th></tr></thead><tbody id="watch"></tbody></table></div>
-<div style="flex:1;min-width:320px"><h2>Agreements</h2><table><thead><tr><th>unit</th><th>standing</th><th>amendable</th><th>open ask</th><th>sick calls</th></tr></thead><tbody id="contracts"></tbody></table>
+<div style="flex:1;min-width:320px"><h2>Agreements</h2><div style="overflow-x:auto"><table><thead><tr><th>unit</th><th>standing</th><th>amendable</th><th>open ask</th><th>sick calls</th></tr></thead><tbody id="contracts"></tbody></table></div>
 <h2 style="margin-top:10px">By base</h2><div class="scroll" style="max-height:30vh"><table><thead><tr><th>base</th><th>fleet</th><th>position</th><th>line</th><th>on today</th><th>flying</th><th>reserves on call</th><th>called</th><th>sick</th></tr></thead><tbody id="heads"></tbody></table></div></div>
 </div></section>
 </main>
@@ -133,8 +133,12 @@ function rows(tbody, list, fn) { tbody.replaceChildren(); for (const x of list) 
    and the first breach as the world says it. 1 flight can have 2 breaches:
    a breach is 1 party that holds another time. The noc tool of a seat has the
    same words under laws: about, and subject and text of first. A law that
-   holds has its tile and no line. */
+   holds has its tile and no line. The figure of a tile is the breaches,
+   and its label has the flights that were held against the law: until 1
+   January 2027 the label was "breaches in 2 flights" for 2 breaches of 1
+   flight. */
 function lawText(l) { const n=(k,w,ws)=>k+" "+(k===1?w:ws); return "law "+l.law+" is broken: "+n(l.breaches,"breach","breaches")+". The world held "+n(l.checked,"flight","flights")+" against it. The law: "+l.about+"."+(l.first ? " The first breach: "+l.first.subject+": "+l.first.text+"." : ""); }
+function lawTile(l) { return "law "+l.law+": breaches ("+l.checked+(l.checked===1?" flight":" flights")+" held against it)"; }
 function lawTexts(laws) { return (laws||[]).filter(l=>l.breaches>0).map(lawText); }
 function lawLines(box, laws) { if(!box) return; box.textContent=""; lawTexts(laws).forEach(x=>{ const p=document.createElement("p"); p.textContent=x; p.style.color="var(--warn)"; box.appendChild(p); }); }
 function tile(box, label, value, cls) { const d = document.createElement("div"); d.className = "kpi " + (cls||""); const b = document.createElement("b"); b.textContent = value; const s = document.createElement("span"); s.textContent = label; d.append(b, s); box.appendChild(d); }
@@ -219,7 +223,7 @@ function showProjection(p) {
 let aircraft = [];
 function shown() {
   const q = $("fleetq").value.trim().toUpperCase().split(/\s+/).filter(Boolean), free = $("fleetfree").checked;
-  return aircraft.filter(a => (!free || a.free) && q.every(w => (a.tail + " " + a.type + " " + a.at).toUpperCase().includes(w)));
+  return aircraft.filter(a => (!free || a.free) && q.every(w => (a.tail + " " + a.type + " " + (a.cabins || "") + " " + a.at).toUpperCase().includes(w)));
 }
 // The next check of an aircraft in words: where the day gives it one in
 // the night to come, or by when it must have one.
@@ -233,7 +237,7 @@ function checkWords(a) {
 function drawFleet() {
   const list = shown();
   $("fleetn").textContent = "· " + (list.length === aircraft.length ? aircraft.length : list.length + " of " + aircraft.length);
-  rows($("fleet"), list.slice(0, 400), (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, a.airborne ? "lands at " + a.at + (a.since ? " at " + a.since : "") : a.at + (a.since ? " since " + a.since : "")); cell(tr, a.free ? "free" : ""); cell(tr, a.days_since_check + (a.checked ? ", checked at " + a.checked : "")); cell(tr, checkWords(a), a.overdue || (!a.check_tonight && a.days_left < 2) ? "bad" : ""); cell(tr, (a.next || []).slice(0, 4).join(", ") + ((a.next || []).length > 4 ? " and " + ((a.next || []).length - 4) + " more" : ""), "wrap"); cell(tr, (a.stranded || []).join(", "), "wrap"); });
+  rows($("fleet"), list.slice(0, 400), (tr, a) => { cell(tr, a.tail); cell(tr, a.type + (a.cabins ? " " + a.cabins : "")); cell(tr, a.airborne ? "lands at " + a.at + (a.since ? " at " + a.since : "") : a.at + (a.since ? " since " + a.since : "")); cell(tr, a.free ? "free" : ""); cell(tr, a.days_since_check + (a.checked ? ", checked at " + a.checked : "")); cell(tr, checkWords(a), a.overdue || (!a.check_tonight && a.days_left < 2) ? "bad" : ""); cell(tr, (a.next || []).slice(0, 4).join(", ") + ((a.next || []).length > 4 ? " and " + ((a.next || []).length - 4) + " more" : ""), "wrap"); cell(tr, (a.stranded || []).join(", "), "wrap"); });
   if (list.length > 400) { const tr = document.createElement("tr"); cell(tr, (list.length - 400) + " more: narrow the list with the box above").colSpan = 8; $("fleet").appendChild(tr); }
 }
 // The checks that are due are the aircraft that must have a check in the
@@ -293,7 +297,7 @@ async function state() {
   tile(d, "cancelled", v.day.cancelled, v.day.cancelled ? "bad" : ""); tile(d, "of them for crew", v.day.crew_cancelled); tile(d, "slotted", v.day.slotted);
   tile(d, "reserves called", v.day.reserves); tile(d, "on the extension", v.day.extended); tile(d, "legs with no aircraft", v.day.no_aircraft, v.day.no_aircraft ? "bad" : "");
   tile(d, "crews that change aircraft", v.day.crew_changes); tile(d, "crews that kept their aircraft", v.day.crew_kept); tile(d, "legs that wait for such a crew", v.day.late_crew, v.day.late_crew ? "bad" : ""); tile(d, "minutes for a crew", v.day.late_crew_min);
-  (v.laws||[]).forEach(l=>tile(d, "law "+l.law+": breaches in "+l.checked+" flights", l.breaches, l.breaches ? "bad" : "")); lawLines($("laws"), v.laws); tile(d, "waited for connections", v.day.waited); tile(d, "minutes waited", v.day.wait_min); tile(d, "connections saved", v.day.connections_saved);
+  (v.laws||[]).forEach(l=>tile(d, lawTile(l), l.breaches, l.breaches ? "bad" : "")); lawLines($("laws"), v.laws); tile(d, "waited for connections", v.day.waited); tile(d, "minutes waited", v.day.wait_min); tile(d, "connections saved", v.day.connections_saved);
   tile(d, "wait longer for a runway", v.day.queued); tile(d, "minutes for a runway", v.day.queue_min); tile(d, "stopped by a night rule", v.day.night, v.day.night ? "bad" : "");
   tile(d, "wait for a gate", v.day.gate_waits); tile(d, "minutes for a gate", v.day.gate_wait_min); tile(d, "sent to a remote stand", v.day.remote_stands, v.day.remote_stands ? "bad" : ""); tile(d, "wide-body arrivals that wait", v.day.gate_waits_wide); tile(d, "de-iced", v.day.deiced); tile(d, "minutes of de-icing", v.day.deice_min); tile(d, "cost of de-icing", money(v.day.deice_cost || 0));
   rows($("tails"), v.out_of_place || [], (tr, a) => { cell(tr, a.tail); cell(tr, a.type); cell(tr, (a.airborne ? "lands at " : "") + a.at + (a.since ? " since " + a.since : "")); cell(tr, (a.stranded || []).join(", "), "wrap"); cell(tr, (a.next || []).slice(0, 3).join(", "), "wrap"); });

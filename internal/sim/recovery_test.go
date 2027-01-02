@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
+	"errors"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -17,6 +18,7 @@ import (
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/revenue"
 	"github.com/adamf/wholesky/internal/workforce"
 	"github.com/adamf/wholesky/internal/world"
@@ -247,7 +249,7 @@ func TestAReserveRidesTheFirstFlightFromABase(t *testing.T) {
 		t.Errorf("UA5 with the positioned crew: %+v", a)
 	}
 	// A flight with a crew is not given another.
-	if _, err := s.positionCrew(m.Flights[0], ""); err == nil || !strings.Contains(err.Error(), "UA1 ORD-BOS is not cancelled for crew") {
+	if _, err := s.positionCrew(m.Flights[0], ""); err == nil || !strings.Contains(err.Error(), "flight UA0001 from ORD is in and cannot be covered") {
 		t.Errorf("a crew positioned for a flight that has one: %v", err)
 	}
 }
@@ -996,4 +998,56 @@ func TestARegionalCrewRidesFromItsOwnBase(t *testing.T) {
 	if got := numbers(s.rides("AA", "AA", "XBB", "", 0)); got != "XAA 5003, XAA 0001" {
 		t.Errorf("a crew of AA can ride %q to XBB, want XAA 5003, XAA 0001", got)
 	}
+}
+
+// The position lever says why no reserve crew can ride, in 1 of 2 ways,
+// and each is the refusal of the crew member's machine. The world is that
+// of the test above: the hub and the 1 crew base is Los Angeles.
+//
+// At 0500 UA2 from Boston has no crew. United flies no leg from Los
+// Angeles to Boston on this day, at any time: the answer says that.
+//
+// At 2000 UA5 from Chicago has no crew. 3 legs go from Los Angeles to
+// Chicago: UA4, UA40 and UA41. Each is cancelled. A reserve reports 60
+// minutes before its ride, so a ride leaves at 2100 or later: the answer
+// has the 3 legs and that time. Until 1 January 2027 the answer to the 2
+// was "no flight of UA goes from a crew base to the airport in time",
+// with no machine.
+func TestThePositionLeverSaysWhyNoCrewCanRide(t *testing.T) {
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "LAX"}}, Flights: []world.Flight{
+		{Carrier: "UA", Number: "0001", From: "ORD", To: "BOS", DepMin: 7 * 60, ArrMin: 9 * 60, Tail: "N1"},
+		{Carrier: "UA", Number: "0002", From: "BOS", To: "ORD", DepMin: 9*60 + 50, ArrMin: 12 * 60, Tail: "N1"},
+		{Carrier: "UA", Number: "0003", From: "ORD", To: "LAX", DepMin: 13 * 60, ArrMin: 17 * 60, Tail: "N1"},
+		{Carrier: "UA", Number: "0004", From: "LAX", To: "ORD", DepMin: 18 * 60, ArrMin: 22 * 60, Tail: "N1"},
+		{Carrier: "UA", Number: "0005", From: "ORD", To: "BOS", DepMin: 23 * 60, ArrMin: 25 * 60, Tail: "N1"},
+		{Carrier: "UA", Number: "0041", From: "LAX", To: "ORD", DepMin: 27 * 60, ArrMin: 31 * 60, Tail: "N5"},
+		{Carrier: "UA", Number: "0040", From: "LAX", To: "ORD", DepMin: 26 * 60, ArrMin: 30 * 60, Tail: "N4"},
+	}}
+	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
+		fate: dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true}), Flights: map[string][]world.Flight{"UA": m.Flights}}
+	noCrew := func(f world.Flight) {
+		s.fate.Update(f, func(pf *dayplan.Flight) {
+			pf.Cancelled, pf.Reason, pf.Code = true, "crew: the captain called in sick", "A"
+		})
+	}
+	refused := func(f world.Flight, why string) {
+		t.Helper()
+		_, err := s.positionCrew(f, "")
+		var r *laws.Refusal
+		want := "a reserve crew of a base of UA for " + flightSubject(f) + " is on reserve and cannot be called out: " + why + ". It can: reserves, position."
+		if !errors.As(err, &r) || r.Class != laws.ClassCrew || r.Is != laws.CrewReserve || r.Asked != laws.CrewCall || r.Why != why || err.Error() != want {
+			t.Errorf("the position lever for %s answered %v\nwant %s", flightName(f), err, want)
+		}
+	}
+	s.clock.Sync(time.Now(), 5*60, 0)
+	two, five := m.Flights[1], m.Flights[4]
+	noCrew(two)
+	refused(two, "UA flies no leg from a crew base (LAX) to BOS, and a reserve crew rides a flight of the carrier")
+	s.clock.Sync(time.Now(), 20*60, 0)
+	noCrew(five)
+	for _, i := range []int{3, 5, 6} {
+		s.fate.Update(m.Flights[i], func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "cancelled by operations", "A" })
+	}
+	refused(five, "each of the 3 legs of UA from a crew base to ORD is cancelled or leaves before 2100: a reserve crew reports 60 minutes before its ride")
 }

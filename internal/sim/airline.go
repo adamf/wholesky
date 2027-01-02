@@ -1196,11 +1196,17 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		airline.Made(ctx, made)
 		return said, nil
 	case "ready":
+		// A flight that no regulation and no program holds has a slot that
+		// is open, and an open slot has no such move. A flight in a program
+		// of the command centre has a slot that is held, and the condition
+		// of the move does not hold. Each is a refusal of the slot's
+		// machine. Until 1 January 2027 the 2 were errors in plain words.
 		if fate.CTOT <= 0 {
-			return "", fmt.Errorf("%s holds no slot", a.Flight)
+			return "", laws.SlotDay.Refuse("the slot of "+flightSubject(f), laws.SlotOpen, laws.SlotImprove, "no regulation and no program holds the flight: it has no controlled time")
 		}
 		if fate.Program != "" {
-			return "", fmt.Errorf("%s is in the %s %s of the command centre of the United States, which takes no REA: its time improves by compression, by subs or by moveup", a.Flight, kindName(fate.Program), fate.Regulation)
+			return "", laws.SlotDay.Refuse("the slot of "+flightSubject(f)+" in "+fate.Regulation, laws.SlotHeld, laws.SlotImprove,
+				fmt.Sprintf("it is in the %s %s of the command centre of the United States, which takes no REA: its time improves by compression, by subs or by moveup", kindName(fate.Program), fate.Regulation))
 		}
 		// The slot of the flight is the thing that the lever moves: it is
 		// improved, or given back when the flight is no longer held. A
@@ -1221,13 +1227,22 @@ func (w seatWorld) Act(ctx context.Context, carrier string, a airline.Action) (s
 		}
 		return res, nil
 	case "reserves":
+		// A reserve crew covers a flight that is uncovered for its crew.
+		// The machine of the flight refuses each other call: a flight in
+		// another state has no such move, and a flight that is uncovered
+		// for another cause, or too late, does not meet its condition.
+		// Until 1 January 2027 these were errors in plain words.
+		was, no := s.askFlight(f, laws.FlightCover)
+		if no != nil {
+			return "", no
+		}
 		if !fate.Cancelled || !strings.HasPrefix(fate.Reason, "crew") {
-			return "", fmt.Errorf("%s is not a crew cancellation", a.Flight)
+			return "", laws.FlightDay.Refuse(flightSubject(f), was, laws.FlightCover, "it is not uncovered for its crew, and a reserve crew does not cover it: "+fate.Reason)
 		}
 		if pos >= float64(f.DepMin-cancelledBefore) {
-			return "", fmt.Errorf("too late: the cancellation has been announced")
+			return "", laws.FlightDay.Refuse(flightSubject(f), was, laws.FlightCover,
+				fmt.Sprintf("it is too late: the carrier announces a cancellation %d minutes before the flight, and that was at %s", cancelledBefore, hhmm(f.DepMin-cancelledBefore)))
 		}
-		was := s.flightState(f, int(pos))
 		// called tells the moves of the lever: a reserve crew is called out,
 		// and the flight has a crew.
 		called := func(res string) {
@@ -1295,21 +1310,26 @@ const positionWithin = 180
 func (s *Sim) callStandbyReserve(f world.Flight) (string, error) {
 	// The crews of a flight are those of the carrier that flies it.
 	r := s.Workforce.Roster(f.FlownBy())
+	// A refusal here is a refusal of a machine. The flight's: no reserve
+	// is on call at an airport that is no crew base, and a cancellation
+	// that the world has heard is final. The crew member's: the standby
+	// crew is called and cannot fly the duty.
 	if r == nil || !r.IsBase(f.From) {
-		return "", fmt.Errorf("%s is not a crew base: no reserve can reach the aircraft", f.From)
+		return "", laws.FlightDay.Refuse(flightSubject(f), laws.FlightUncovered, laws.FlightCover,
+			fmt.Sprintf("%s is no crew base of %s, and no reserve is on call there: a reserve crew of a base can ride to it (position)", f.From, f.FlownBy()))
 	}
 	// A cancellation that the world has heard is final. A seat's answer
 	// can come after that moment, and it used to bring the flight back:
 	// with its passengers moved and its flight plan withdrawn.
 	if s.heard(f) {
-		return "", fmt.Errorf("too late: the cancellation of %s has been announced", flightName(f))
+		return "", laws.FlightDay.Refuse(flightSubject(f), laws.FlightCancelled, laws.FlightCover, "the world has heard the cancellation, and it is final")
 	}
 	s.Workforce.AddStandby(f.FlownBy(), f.From, 1)
 	s.flightPlan(f).Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = false, "", "" })
 	s.replan(f)
 	fate := s.fateOf(f)
 	if fate.Cancelled {
-		return "", fmt.Errorf("the standby crew cannot fly it either: %s", fate.Reason)
+		return "", laws.CrewDay.Refuse("a reserve crew at "+f.From+" for "+flightSubject(f), laws.CrewReserve, laws.CrewCall, "the standby crew cannot fly it either: "+fate.Reason)
 	}
 	return fmt.Sprintf("standby crew called: %s%s departs %s", f.Carrier, strings.TrimLeft(f.Number, "0"), hhmm(f.DepMin+fate.DepDelay)), nil
 }

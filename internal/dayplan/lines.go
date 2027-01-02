@@ -1757,7 +1757,9 @@ func (p *Plan) relieve(ev event, pf *Flight, hubs map[string]string, whole bool)
 			pos.Arrives = pos.On.ArrMin + pg.ArrDelay
 			wait := max(0, pos.Arrives+PositionConnect-(f.DepMin+pf.DepDelay))
 			report := p.report(f.Carrier, pos.On.DepMin+pg.DepDelay)
+			var asked DutyRef
 			ok := take(wait, report, func(r DutyRef) bool {
+				asked = r
 				if staff != nil {
 					return staff.Position(r, pos.Base)
 				}
@@ -1767,7 +1769,15 @@ func (p *Plan) relieve(ev event, pf *Flight, hubs map[string]string, whole bool)
 				pos.Used = true
 				return true
 			}
+			// A roster that knows why says it: no reserve is free, or the
+			// limits of the duty admit none. A day with no roster has the
+			// sentence of the plan.
 			pos.Failed = "no reserve at " + pos.Base + " can fly the rest of the duty"
+			if w, knows := staff.(interface{ WhyNoRelief(DutyRef) string }); knows {
+				if why := w.WhyNoRelief(asked); why != "" {
+					pos.Failed = why
+				}
+			}
 		}
 	}
 	// A reserve crew reports for the rest of the duty, and the flight

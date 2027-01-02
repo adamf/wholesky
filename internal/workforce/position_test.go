@@ -127,3 +127,61 @@ func TestAReserveOfAnotherBaseTakesThePositionThatABaseCannotFill(t *testing.T) 
 		}
 	}
 }
+
+// The roster says why no reserve takes a duty, with the count of the
+// reserves and what each one is. The world is positionWorld. Each captain
+// of the small type at DEN has other work, so the duty of N1 has no crew,
+// and a crew from ORD is asked for UA1 on the ride UA5.
+//
+// ORD has 1 reserve captain of the small type. He is sick: the plan says
+// "of 1, 1 sick, 0 called out, 0 on a day off". Then he is well and is
+// called out for another duty: "of 1, 0 sick, 1 called out, 0 on a day
+// off". In the 2 cases no reserve is over a limit of the duty: none is
+// free to be asked. Until 1 January 2027 the plan said "no reserve at ORD
+// can fly the rest of the duty", which names a limit that no member was
+// over.
+func TestTheRosterSaysWhyNoReserveTakesADuty(t *testing.T) {
+	m := positionWorld()
+	w := New(m, day, nil)
+	r := w.Roster("UA")
+	well(r)
+	small := FleetOf("E75", 76, false)
+	var reserve *Member
+	n := 0
+	for i := range r.Members {
+		mb := &r.Members[i]
+		if mb.Group != Captain || mb.Fleet != small {
+			continue
+		}
+		switch {
+		case mb.Base == "DEN":
+			mb.duty, mb.called = "another day's work", mb.Reserve
+		case mb.Base == "ORD" && mb.Reserve:
+			reserve = mb
+			n++
+		}
+	}
+	if n != 1 {
+		t.Fatalf("ORD has %d reserve captains of the small type, and the test was written for 1", n)
+	}
+	p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, NoAirports: true, NoDefects: true, Staff: w})
+	one, five := m.Flights[0], m.Flights[2]
+	if a := p.Of(one); !a.Cancelled {
+		t.Fatalf("UA1 with no captain at DEN: %+v", a)
+	}
+	reserve.sick = true
+	want := "no reserve captain of ORD is free for the duty: of 1, 1 sick, 0 called out, 0 on a day off"
+	if pos, _ := p.Position(m, one, "ORD", five, 300); pos.Used || pos.Failed != want {
+		t.Errorf("with the reserve sick the positioning of a crew from ORD is %+v\nwant the refusal %q", pos, want)
+	}
+	reserve.sick, reserve.duty, reserve.called = false, "another duty", true
+	want = "no reserve captain of ORD is free for the duty: of 1, 0 sick, 1 called out, 0 on a day off"
+	if pos, _ := p.Position(m, one, "ORD", five, 300); pos.Used || pos.Failed != want {
+		t.Errorf("with the reserve called out the positioning of a crew from ORD is %+v\nwant the refusal %q", pos, want)
+	}
+	// The reserve is free: the crew is positioned, as the test above has it.
+	reserve.duty, reserve.called = "", false
+	if pos, _ := p.Position(m, one, "ORD", five, 300); !pos.Used {
+		t.Errorf("with the reserve free the positioning of a crew from ORD is %+v, want a crew", pos)
+	}
+}

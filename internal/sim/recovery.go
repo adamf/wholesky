@@ -378,17 +378,50 @@ func (s *Sim) positionCrewFor(ctx context.Context, f world.Flight, base string) 
 	pos := s.minuteOf(f.Carrier)
 	was := s.flightState(f, pos)
 	fate := s.fateOf(f)
+	// A refusal is that of a machine. The flight's: a flight that is not
+	// uncovered has no such move, a flight that is uncovered for another
+	// cause than its crew does not meet the condition, and a cancellation
+	// that the world has heard is final. The crew member's: no reserve of
+	// a base can be at the aircraft in time, or none can fly the rest of
+	// the duty. Until 1 January 2027 each was an error in plain words.
+	if _, no := s.askFlight(f, laws.FlightCover); no != nil {
+		return "", no
+	}
 	if !fate.ForCrew() {
-		return "", fmt.Errorf("%s is not cancelled for crew", flightName(f))
+		return "", laws.FlightDay.Refuse(flightSubject(f), was, laws.FlightCover, "it is not uncovered for its crew, and a reserve crew does not cover it: "+fate.Reason)
 	}
 	if s.heard(f) {
-		return "", fmt.Errorf("too late: the cancellation of %s has been announced", flightName(f))
+		return "", laws.FlightDay.Refuse(flightSubject(f), laws.FlightCancelled, laws.FlightCover, "the world has heard the cancellation, and it is final")
+	}
+	reserve := func(base string) string {
+		if base == "" {
+			return "a reserve crew of a base of " + f.FlownBy() + " for " + flightSubject(f)
+		}
+		return "a reserve crew of " + base + " for " + flightSubject(f)
 	}
 	list := s.rides(f.Carrier, f.FlownBy(), f.From, strings.ToUpper(base), pos)
 	if len(list) == 0 {
-		return "", fmt.Errorf("no flight of %s goes from a crew base to %s in time", f.Carrier, f.From)
+		// The words say which of 2 things is so: the carrier flies no leg
+		// from a crew base to the airport, or each such leg of the day is
+		// cancelled or leaves too soon. Until 1 January 2027 the answer to
+		// the 2 was "no flight goes from a crew base to the airport in
+		// time", also where the carrier had no such flight at any time.
+		bases, legs := s.crewBases(f.Carrier, f.FlownBy()), 0
+		for _, g := range s.flying(f.Carrier) {
+			for _, b := range bases {
+				if g.From == b && g.To == f.From && b != f.From && (base == "" || b == strings.ToUpper(base)) {
+					legs++
+				}
+			}
+		}
+		why := fmt.Sprintf("%s flies no leg from a crew base (%s) to %s, and a reserve crew rides a flight of the carrier", f.Carrier, strings.Join(bases, ", "), f.From)
+		if legs > 0 {
+			why = fmt.Sprintf("each of the %d legs of %s from a crew base to %s is cancelled or leaves before %s: a reserve crew reports %d minutes before its ride",
+				legs, f.Carrier, f.From, hhmm(pos+int(dayplan.ReportLead/time.Minute)), int(dayplan.ReportLead/time.Minute))
+		}
+		return "", laws.CrewDay.Refuse(reserve(strings.ToUpper(base)), laws.CrewReserve, laws.CrewCall, why)
 	}
-	why := ""
+	why, from := "", ""
 	for _, r := range list[:min(3, len(list))] {
 		got, changed := s.flightPlan(f).Position(s.Manifest, f, r.base, r.on, pos)
 		if got.Used {
@@ -410,9 +443,9 @@ func (s *Sim) positionCrewFor(ctx context.Context, f world.Flight, base string) 
 			s.flightMoved(ctx, f, was, fmt.Sprintf("it has a reserve crew from %s and leaves at %s (+%d)", r.base, hhmm(f.DepMin+now.DepDelay), now.DepDelay), laws.FlightCover)
 			return res, nil
 		}
-		why = got.Failed
+		why, from = got.Failed, r.base
 	}
-	return "", fmt.Errorf("no crew could be positioned for %s: %s", flightName(f), why)
+	return "", laws.CrewDay.Refuse(reserve(from), laws.CrewReserve, laws.CrewCall, why)
 }
 
 // actRecovery is the levers swap, ferry and position. done says the kind
