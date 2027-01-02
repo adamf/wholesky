@@ -32,7 +32,7 @@ func bootWorld(t *testing.T, opts Options) *Sim {
 // system read it.
 func bootManifest(t *testing.T, m *world.Manifest, opts Options) *Sim {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	t.Cleanup(cancel)
 	if opts.Log == nil {
 		opts.Log = slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -50,7 +50,7 @@ func bootManifest(t *testing.T, m *world.Manifest, opts Options) *Sim {
 func settleAll(t *testing.T, s *Sim, locators []string) {
 	t.Helper()
 	ctx := context.Background()
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for _, l := range locators {
 		for {
 			if ok, _ := s.Settled(ctx, l); ok {
@@ -72,7 +72,7 @@ func settleAll(t *testing.T, s *Sim, locators []string) {
 func quiesce(t *testing.T, s *Sim) {
 	t.Helper()
 	ctx := context.Background()
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		msgs, err := s.Switch.Store.ListMessages(ctx, store.MessageFilter{Limit: 10000})
 		if err != nil {
@@ -327,7 +327,7 @@ func TestInvariantCancelledFlightQueuesEveryBooking(t *testing.T) {
 		t.Fatalf("close %s: %v", f.From, err)
 	}
 
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		items, err := s.GDSStore.ListQueue(ctx, store.QueueFilter{Queue: store.QueueScheduleChange})
 		if err != nil {
@@ -376,7 +376,7 @@ func TestInvariantNoOversellAcrossChannels(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := avail.NewKey(f.Carrier, f.Number, depart, f.From, f.To, "Y")
-	warm := time.Now().Add(45 * time.Second)
+	warm := time.Now().Add(worldWait)
 	for {
 		n := 0
 		for _, g := range s.GDSes {
@@ -427,7 +427,7 @@ func TestInvariantNoOversellAcrossChannels(t *testing.T) {
 		}
 		all = append(all, placed{g, res.PNR.RecordLocator})
 	}
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for _, p := range all {
 		for {
 			if ok, _ := settledIn(ctx, p.g.Store, p.loc); ok {

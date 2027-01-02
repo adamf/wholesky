@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"log/slog"
 	"strings"
 	"testing"
@@ -37,7 +36,7 @@ func TestTheFirstDayOfAWorldIsOfTheSchedule(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s := bootEarly(ctx, t)
 	if starts := s.utcPlan().Snapshot(s.Manifest).Starts; len(starts) != 0 {
@@ -118,7 +117,7 @@ func TestAWorldThatStartsInAFirstDayHasItsAircraftInPlace(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := earlyWorld()
 	for i := range m.Flights {

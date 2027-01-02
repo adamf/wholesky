@@ -138,7 +138,7 @@ func TestTheDeskAsksASeatAboutAnArrivalThatWaitsForAGate(t *testing.T) {
 	if want := "Tow: a tug takes N2 to a remote stand. Of the aircraft at a gate that the arrival can take, it leaves its gate the latest, at 1255. The tug has it off 15 minutes after the order, and no sooner than the arrival asks for the gate. Its next leg then leaves from the stand, 15 minutes later than it would."; !strings.HasSuffix(d.Detail, want) {
 		t.Errorf("the question does not say %q: %q", want, d.Detail)
 	}
-	for wait := time.Now().Add(10 * time.Second); s.fate.Of(in3).GateChoice != dayplan.GateRemote || s.fate.Of(in3).ArrDelay != 15; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); s.fate.Of(in3).GateChoice != dayplan.GateRemote || s.fate.Of(in3).ArrDelay != 15; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("UA31 after the seat answered remote: %+v", s.fate.Of(in3))
 		}
@@ -149,7 +149,7 @@ func TestTheDeskAsksASeatAboutAnArrivalThatWaitsForAGate(t *testing.T) {
 	if a := s.fate.Of(in4); a.GateWait != 20 || a.Remote {
 		t.Errorf("UA41 still waits 20 minutes: %+v", a)
 	}
-	for wait := time.Now().Add(5 * time.Second); len(incidents()) < 3; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(incidents()) < 3; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("the carrier's tape: %q", incidents())
 		}
@@ -301,7 +301,7 @@ func TestTheSeatHasATugTakeAnAircraftOffItsGate(t *testing.T) {
 	if optionKeys(d) != "wait, remote, tow" {
 		t.Errorf("the choices are %q", optionKeys(d))
 	}
-	for wait := time.Now().Add(10 * time.Second); s.fate.Of(out2).TowAt == 0; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); s.fate.Of(out2).TowAt == 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("UA22 after the seat answered tow: %+v", s.fate.Of(out2))
 		}
@@ -313,7 +313,7 @@ func TestTheSeatHasATugTakeAnAircraftOffItsGate(t *testing.T) {
 		t.Errorf("UA41 finds a gate free: %+v", a)
 	}
 	var tape []string
-	for wait := time.Now().Add(5 * time.Second); len(tape) == 0; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(tape) == 0; time.Sleep(10 * time.Millisecond) {
 		for _, e := range s.Airline.Tape("UA") {
 			if e.Kind == "action" {
 				tape = append(tape, e.Text)
@@ -353,7 +353,7 @@ func TestTheSeatHasATugTakeAnAircraftOffItsGate(t *testing.T) {
 	if !strings.Contains(d.Options[2].Label, "the gate is free at 1144, and UA22 HUB-BBB leaves from a remote stand 15 minutes later, at 1310") {
 		t.Errorf("the choice of the tow at 1129: %q", d.Options[2].Label)
 	}
-	for wait := time.Now().Add(10 * time.Second); s.fate.Of(out2).TowAt == 0; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); s.fate.Of(out2).TowAt == 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("UA22 after the seat answered tow at 1129: %+v", s.fate.Of(out2))
 		}

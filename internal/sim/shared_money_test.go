@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -113,7 +112,7 @@ func TestACodeshareUnderAnotherNumberIsOnTheFlightThatFlies(t *testing.T) {
 // Until 31 December 2026 BA had the cost and LH had nothing: the 2
 // together had 67.50 more, and 682.50 left the world.
 func TestTheCarrierThatFliesAMovedPassengerHasTheFare(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, dead := s.Tenants["BA"], by["BA0100"]
@@ -171,7 +170,7 @@ func TestTheCarrierThatFliesAMovedPassengerHasTheFare(t *testing.T) {
 // LH0902, their share of the fares is 600.00, BA keeps 9 per cent and
 // pays LH 546.00.
 func TestTheCarrierThatFliesAPartyOfADelayedFlightHasTheFare(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookDelayed(ctx, t)
 	s, ba, late := b.s, b.ba, b.by["BA0100"]
@@ -186,7 +185,12 @@ func TestTheCarrierThatFliesAPartyOfADelayedFlightHasTheFare(t *testing.T) {
 	if d := delayEnds(t, ba, late); d.ByKind[kindOther] != 4 {
 		t.Fatalf("at 06:00 under the policy any: %+v, want 4 on another airline", d)
 	}
-	time.Sleep(300 * time.Millisecond)
+	until(func() bool {
+		s.commerce.carriedMu.Lock()
+		s.commerce.carriedAt = time.Time{}
+		s.commerce.carriedMu.Unlock()
+		return w.scoreAt("BA", 360).Costs[costOtherCarriers] == 54600 && w.scoreAt("LH", 360).Sales.Carried == 54600
+	})
 	s.commerce.carriedMu.Lock()
 	s.commerce.carriedAt = time.Time{}
 	s.commerce.carriedMu.Unlock()

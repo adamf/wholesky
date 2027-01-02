@@ -107,7 +107,7 @@ func TestACarriersOwnNodeSpeaksForItsOwnCarrierAtTheSwitch(t *testing.T) {
 		}
 		return count
 	}
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for refused() < len(words) && time.Now().Before(deadline) {
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -129,7 +129,7 @@ func TestACarriersOwnNodeSpeaksForItsOwnCarrierAtTheSwitch(t *testing.T) {
 		}
 		return false
 	}
-	deadline = time.Now().Add(20 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for !reached(mark) && time.Now().Before(deadline) {
 		time.Sleep(100 * time.Millisecond)
 	}

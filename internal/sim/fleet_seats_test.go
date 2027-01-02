@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -26,7 +25,7 @@ import (
 // default type, an Airbus A320: 150 seats at a network carrier and 180 at
 // a low-cost carrier. It denied boarding to each other passenger who came.
 func TestAFlightOfATypeThatTheFleetDoesNotHaveSeatsItsPassengers(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	at := -1
@@ -79,7 +78,7 @@ func TestAFlightOfATypeThatTheFleetDoesNotHaveSeatsItsPassengers(t *testing.T) {
 	if err := tn.SendPNL(ctx, f, day); err != nil {
 		t.Fatal(err)
 	}
-	for wait := time.Now().Add(30 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ; time.Sleep(50 * time.Millisecond) {
 		if fl, err := tn.DCS.Flight(key); err == nil && fl.Counts().Listed == booked {
 			break
 		}

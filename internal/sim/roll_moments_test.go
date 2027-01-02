@@ -1,12 +1,10 @@
 package sim
 
 import (
-	"context"
 	"log/slog"
 	"math/rand"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -76,7 +74,7 @@ func TestTwoCarriersMeetAtAUTCMoment(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, momentsWorld(), Options{GDSCount: 1, Still: true, Warp: 600, Log: slog.New(slog.DiscardHandler)})
 	if err != nil {

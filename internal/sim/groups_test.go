@@ -2,7 +2,6 @@ package sim
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -40,7 +39,7 @@ func TestTheGroupsFromTheRequestToTheBooks(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world and fills 3 days")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, BurnIn: 2, Groups: true, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -196,7 +195,7 @@ func TestTheGroupsFromTheRequestToTheBooks(t *testing.T) {
 		}
 		return n
 	}
-	for wait := time.Now().Add(10 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ; time.Sleep(20 * time.Millisecond) {
 		if g = desk(); len(g.Tomorrow) > 0 && answered(g.Tomorrow) == len(g.Tomorrow) {
 			break
 		}
@@ -235,7 +234,7 @@ func TestTheGroupsFromTheRequestToTheBooks(t *testing.T) {
 	}
 	s.askGroups(ctx, day+2)
 	var inbox []airline.Decision
-	for wait := time.Now().Add(10 * time.Second); len(inbox) < len(want); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(inbox) < len(want); time.Sleep(20 * time.Millisecond) {
 		inbox = s.Airline.Inbox(code)
 		if time.Now().After(wait) {
 			t.Fatalf("%d decisions were opened for %d groups", len(inbox), len(want))
@@ -243,6 +242,7 @@ func TestTheGroupsFromTheRequestToTheBooks(t *testing.T) {
 	}
 	// A day is asked 1 time: no second decision is opened for a group.
 	s.askGroups(ctx, day+2)
+	// A window for a thing that must not come: a second decision for a group.
 	time.Sleep(300 * time.Millisecond)
 	if n := len(s.Airline.Inbox(code)); n != len(want) {
 		t.Fatalf("after the day was asked again the inbox has %d decisions for %d groups", n, len(want))
@@ -283,7 +283,7 @@ func TestTheGroupsFromTheRequestToTheBooks(t *testing.T) {
 		if c, body := call("POST", "/carrier/"+code+"/decide", map[string]string{"id": byName[l.Name].ID, "option": option}, nil); c != 200 {
 			t.Fatalf("decide %s for %s: %d %s", option, l.Name, c, body)
 		}
-		for wait := time.Now().Add(10 * time.Second); lines()[l.Name].Answer == ""; time.Sleep(20 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); lines()[l.Name].Answer == ""; time.Sleep(20 * time.Millisecond) {
 			if time.Now().After(wait) {
 				t.Fatalf("the answer %s for %s was not kept", option, l.Name)
 			}
@@ -336,6 +336,7 @@ func TestTheGroupsFromTheRequestToTheBooks(t *testing.T) {
 			other = groups.Accept
 		}
 		call("POST", "/carrier/"+code+"/decide", map[string]string{"id": byName[want[3].Name].ID, "option": other}, nil)
+		// A window for a thing that must not come: a change of the group by an answer after the fill.
 		time.Sleep(300 * time.Millisecond)
 		if after := lines()[want[3].Name]; after.Answer != before.Answer || after.Held != before.Held {
 			t.Errorf("an answer after the fill changed the group from %+v to %+v", before, after)
@@ -350,7 +351,7 @@ func TestTheGroupsFromTheRequestToTheBooks(t *testing.T) {
 // too late, and flew 10 for 1,400.00. The carrier's day has 2 groups, 27
 // seats, 4 and 6 given back, 4 too late, 17 passengers and 2,750.00.
 func TestTheDeskAddsUpTheGroupsOfTheDay(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, Groups: true, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -384,7 +385,7 @@ func TestTheDeskAddsUpTheGroupsOfTheDay(t *testing.T) {
 // A world with no groups has none on its desk and none on its scorecard,
 // and its fill holds no group.
 func TestAWorldWithNoGroups(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {

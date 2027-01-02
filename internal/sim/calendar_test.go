@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -163,7 +162,7 @@ func TestACarriersScheduleByTheDayOfTheWeek(t *testing.T) {
 func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
 	m := smallWorld(t)
@@ -372,6 +371,7 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	at := off.DepMin - cancelledBefore
 	s.clock.Sync(time.Now(), float64(at), 0)
 	s.flyFlights(ctx, s.BookingDate, at-1, at, s.aloftAt(s.BookingDate, at-1))
+	// A window for a thing that must not come: the announcement of a flight that is off.
 	time.Sleep(300 * time.Millisecond)
 	if _, said := s.announced.Load(dayplan.Key(off)); said {
 		t.Error("the world announced the cancellation of a flight that is off")
@@ -460,7 +460,7 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 // order with days: nothing would fly them.
 func TestAWorldWithNoCalendarFliesEachFlight(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{Log: log, AllowPrivatePeers: true, LinkSecret: "keep", EconomyStart: time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)})
@@ -506,7 +506,7 @@ func TestAWorldWithNoCalendarFliesEachFlight(t *testing.T) {
 // with no date.
 func TestTheFillSellsToTheTravellersOfTheDate(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
 	m := smallWorld(t)

@@ -24,7 +24,7 @@ import (
 // and spent goes to its cash, and the book says how the carrier is
 // doing in the units an airline counts in.
 func TestADayIsClosedIntoTheBook(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -122,7 +122,7 @@ func TestADayIsClosedIntoTheBook(t *testing.T) {
 func TestAServiceIsProjectedOrderedAndFlown(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{Log: log, AllowPrivatePeers: true, StateFile: path, LinkSecret: "keep"})
@@ -267,7 +267,7 @@ func TestAServiceIsProjectedOrderedAndFlown(t *testing.T) {
 // marked as flying. The world does not stop again for the same order.
 func TestARunningWorldTakesAScheduleChangeOvernight(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	before := len(m.Flights)
@@ -372,7 +372,7 @@ func TestARunningWorldTakesAScheduleChangeOvernight(t *testing.T) {
 		if err != nil {
 			t.Errorf("the world ended with %v", err)
 		}
-	case <-time.After(30 * time.Second):
+	case <-time.After(worldWait):
 		t.Error("the world did not end with its context")
 	}
 }
@@ -385,7 +385,7 @@ func TestARunningWorldTakesAScheduleChangeOvernight(t *testing.T) {
 // carrier whose network planning is in a seat's hands is left to decide.
 func TestAnIncumbentAnswersAWeakEntrant(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{Log: log, AllowPrivatePeers: true, LinkSecret: "keep"})
@@ -513,7 +513,7 @@ func TestAnIncumbentAnswersAWeakEntrant(t *testing.T) {
 	title := fmt.Sprintf("%s has entered %s-%s with 2 round trips a day", rival, hub, far)
 	seen := map[string]bool{}
 	before := len(answers(inc))
-	for wait := time.Now().Add(10 * time.Second); len(seen) < 2; time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(seen) < 2; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("the seat was asked %d questions about the rival's 2 services: %+v", len(seen), s.Airline.Inbox(inc))
 		}
@@ -537,7 +537,7 @@ func TestAnIncumbentAnswersAWeakEntrant(t *testing.T) {
 			}
 		}
 	}
-	for wait := time.Now().Add(10 * time.Second); len(answers(inc)) != before+1; time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(answers(inc)) != before+1; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("the seat ordered once, and the carrier's answers went from %d to %+v", before, answers(inc))
 		}
@@ -547,6 +547,7 @@ func TestAnIncumbentAnswersAWeakEntrant(t *testing.T) {
 	}
 	// The service that the seat declined is not asked about again.
 	s.closeDay()
+	// A window for a thing that must not come: a second question about a service that the seat has answered.
 	time.Sleep(300 * time.Millisecond)
 	if open := s.Airline.Inbox(inc); len(open) != 0 {
 		t.Errorf("the seat was asked again about a service that it has answered: %+v", open)
@@ -562,7 +563,7 @@ func TestAnIncumbentAnswersAWeakEntrant(t *testing.T) {
 func TestANewServiceIsPlannedAroundANightRule(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{Log: log, AllowPrivatePeers: true, StateFile: path, LinkSecret: "keep"})

@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -60,7 +59,7 @@ import (
 // on is for each of the 40, at 1,250 cents: 50,000. The line "passenger
 // rights" is the same 1,534,600.
 func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	airport := func(iata, country string, lat, lon float64) world.Airport {
 		return world.Airport{IATA: iata, ICAO: "X" + iata, Name: iata, City: iata, Country: country, Lat: lat, Lon: lon, TZ: "UTC"}
@@ -174,7 +173,7 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		key := dcs.Key{Flight: out.Carrier + out.Number, Date: wire, Board: out.From}
-		for wait := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); ; time.Sleep(20 * time.Millisecond) {
 			if fl, err := tn.DCS.Flight(key); err == nil && fl.Counts().Listed == onSecond {
 				break
 			}
@@ -542,7 +541,7 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 			t.Fatal(err)
 		}
 		key := dcs.Key{Flight: back.Carrier + back.Number, Date: wire, Board: back.From}
-		for wait := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); ; time.Sleep(20 * time.Millisecond) {
 			if fl, err := tn.DCS.Flight(key); err == nil && fl.Counts().Listed == onSecond {
 				break
 			}

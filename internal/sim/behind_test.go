@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -120,7 +119,7 @@ func TestAStoppedClockIsHeldWhileTheBooksAreWritten(t *testing.T) {
 // they took 3 minutes, the clock ran 17 hours into the new day meanwhile,
 // and the flights of those hours never left.
 func TestTheClockIsHeldWhileTheDayTurns(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Warp: 120, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {

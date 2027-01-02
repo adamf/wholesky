@@ -197,7 +197,7 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 			}
 			g := s.GDSes[0]
 			for _, sl := range sales {
-				for until := time.Now().Add(time.Minute); time.Now().Before(until); time.Sleep(20 * time.Millisecond) {
+				for until := time.Now().Add(worldWait); time.Now().Before(until); time.Sleep(20 * time.Millisecond) {
 					if ok, _ := s.Settled(ctx, sl.locator); ok {
 						break
 					}
@@ -225,7 +225,7 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 				}
 				return n
 			}
-			for until := time.Now().Add(20 * time.Second); time.Now().Before(until) && have() < fg.daySold; time.Sleep(500 * time.Millisecond) {
+			for until := time.Now().Add(worldWait); time.Now().Before(until) && have() < fg.daySold; time.Sleep(500 * time.Millisecond) {
 			}
 			fg.advised = have()
 		}
@@ -339,7 +339,7 @@ func TestWhatTheCouponsCostADayOnAWorld(t *testing.T) {
 			return b.Coupons, b.Net, ofDay
 		}
 		fg.billed, fg.net, fg.dayBilled = billing()
-		for until, last := time.Now().Add(30*time.Second), -1; len(soldDocs) > 0 && time.Now().Before(until) && last != fg.dayBilled; {
+		for until, last := time.Now().Add(worldWait), -1; len(soldDocs) > 0 && time.Now().Before(until) && last != fg.dayBilled; {
 			last = fg.dayBilled
 			time.Sleep(2 * time.Second)
 			fg.billed, fg.net, fg.dayBilled = billing()

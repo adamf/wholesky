@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"runtime"
@@ -32,7 +31,7 @@ type stoppedWorld struct {
 //go:noinline
 func bootAndStop(t *testing.T) stoppedWorld {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, lawsManifest(), Options{GDSCount: 1, IROPSInterval: time.Hour, DecisionWindow: 20 * time.Second, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -104,7 +103,7 @@ func TestAWorldThatIsStoppedIsLetGo(t *testing.T) {
 	// The goroutines of a world end after Stop, and each holds the world
 	// until it ends.
 	var n [4]int
-	for wait := time.Now().Add(30 * time.Second); time.Now().Before(wait); time.Sleep(100 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(100 * time.Millisecond) {
 		runtime.GC()
 		if n = held(worlds); n == [4]int{} {
 			break

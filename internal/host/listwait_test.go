@@ -140,7 +140,7 @@ func TestAStepWaitsForItsListWhileTheClockStands(t *testing.T) {
 		if d := time.Since(start); got || d < 80*time.Millisecond {
 			t.Errorf("the wait ended after %s, with the list: %v; want 80 milliseconds or more and no list", d, got)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the wait for a list that does not come did not end while the clock ran")
 	}
 	ListWait = time.Hour
@@ -150,7 +150,7 @@ func TestAStepWaitsForItsListWhileTheClockStands(t *testing.T) {
 		if got {
 			t.Error("the second wait ended with the list, and 1 message of the 2 has come")
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the second wait for the list of the same flight did not end at once")
 	}
 
@@ -170,7 +170,7 @@ func TestAStepWaitsForItsListWhileTheClockStands(t *testing.T) {
 		if !got {
 			t.Error("the wait ended with no list after the message came")
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the wait did not end when the message came")
 	}
 
@@ -183,7 +183,7 @@ func TestAStepWaitsForItsListWhileTheClockStands(t *testing.T) {
 		if d := time.Since(start); got || d < 100*time.Millisecond {
 			t.Errorf("the wait ended after %s, with the list: %v; want 100 milliseconds or more and no list", d, got)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the wait for a message that does not come did not end while the clock stood")
 	}
 }
@@ -283,7 +283,7 @@ func TestADeskWaitsForItsBagsWhileTheClockStands(t *testing.T) {
 		if !got {
 			t.Error("the report went without the 3 bags after their messages came")
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the report did not go when the bag messages came")
 	}
 }

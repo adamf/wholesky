@@ -152,7 +152,7 @@ func TestASeatIsAskedAboutAnAircraftThatIsDueItsCheck(t *testing.T) {
 		}
 		s.routeToChecks(context.Background(), "UA")
 		var asked []airline.Decision
-		for wait := time.Now().Add(10 * time.Second); len(asked) == 0; time.Sleep(10 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); len(asked) == 0; time.Sleep(10 * time.Millisecond) {
 			if time.Now().After(wait) {
 				t.Fatal("the seat was asked nothing")
 			}
@@ -172,7 +172,7 @@ func TestASeatIsAskedAboutAnAircraftThatIsDueItsCheck(t *testing.T) {
 		if d.Department != "maintenance" || d.Title != "N2 must have its check in the night to come: swap it with N1 at BOS from 1000" || d.Default != "swap" || optionKeys(d) != "swap, leave" {
 			t.Fatalf("the question: %+v", d)
 		}
-		for wait := time.Now().Add(10 * time.Second); s.desksBusy.Load() > 0; time.Sleep(10 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); s.desksBusy.Load() > 0; time.Sleep(10 * time.Millisecond) {
 			if time.Now().After(wait) {
 				t.Fatal("the desk is still busy after the answer")
 			}

@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"testing"
@@ -97,7 +96,7 @@ func TestAFilledWorldFliesItsFirstDayFromTheStart(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Fill: 0.8, Warp: 600, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -113,7 +112,7 @@ func TestAFilledWorldFliesItsFirstDayFromTheStart(t *testing.T) {
 	// midnight, which holds the clock too, is 114 seconds of running
 	// clock away.
 	var sawHold bool
-	deadline := time.Now().Add(90 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for time.Now().Before(deadline) {
 		if _, held := s.Held(); held {
 			if pos := s.clock.Pos(time.Now()); pos < 5*60 || pos > 5*60+15 {
@@ -150,7 +149,7 @@ func TestTheClockWaitsAtMidnightForTheNewDaysBooks(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Fill: 0.8, Warp: 600, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -201,7 +200,7 @@ func TestAFilledCarrierKeepsItsFirstFlightsBookings(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Fill: 0.8, MaxRecords: 40, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {

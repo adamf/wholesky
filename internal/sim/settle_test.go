@@ -38,7 +38,7 @@ func TestSettlementHandsEachAirlineAHOTThatReconciles(t *testing.T) {
 	quiesce(t, s)
 	// The carrier hears its ticket numbers over the wire (SSR TKNE); wait
 	// until its book holds them before the plan reconciles against it.
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		held, _ := s.Tenants[c.Designator].Store.ListPNRs(ctx, 1000)
 		n := 0

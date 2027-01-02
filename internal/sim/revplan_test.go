@@ -2,7 +2,6 @@ package sim
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -30,7 +29,7 @@ func TestAPlanOfTheAnalystsOwnFromTheLeverToTheNextWindow(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world and fills 12 days")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	state := filepath.Join(t.TempDir(), "state.json")
 	// The economy of the world is of 26 November 2025, in the months that

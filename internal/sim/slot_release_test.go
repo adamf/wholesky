@@ -106,7 +106,7 @@ func TestACancellationGivesItsSlotToTheFlightsBehind(t *testing.T) {
 	// A flight that already held its slot message hears the revision.
 	if s.ANSP != nil {
 		s.slotsImproved(ctx, changes, "the test says so", 26*60)
-		deadline := time.Now().Add(15 * time.Second)
+		deadline := time.Now().Add(worldWait)
 		for {
 			heard := 0
 			for _, c := range changes {

@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -34,7 +33,7 @@ import (
 // of who came gets the true count, and the scorecard charges each denied
 // boarding the carrier's offer or what the law gives.
 func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	// The day is named, because who comes is drawn from the date.
@@ -103,7 +102,7 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 		}
 		locs = append(locs, res.PNR.RecordLocator)
 	}
-	deadline := time.Now().Add(60 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for _, l := range locs {
 		for {
 			if ok, _ := s.Settled(ctx, l); ok {
@@ -133,7 +132,7 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 	if err := tn.SendPNL(ctx, f, day); err != nil {
 		t.Fatalf("SendPNL: %v", err)
 	}
-	for wait := time.Now().Add(30 * time.Second); ; {
+	for wait := time.Now().Add(worldWait); ; {
 		if fl, err := tn.DCS.Flight(key); err == nil && fl.Counts().Listed == limit {
 			break
 		}
@@ -333,7 +332,7 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 		more = append(more, res.PNR.RecordLocator)
 	}
 	for _, l := range more {
-		for wait := time.Now().Add(30 * time.Second); ; {
+		for wait := time.Now().Add(worldWait); ; {
 			if ok, _ := s.Settled(ctx, l); ok {
 				break
 			}
@@ -348,7 +347,7 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 	if err := tn.SendPNL(ctx, g, day); err != nil {
 		t.Fatal(err)
 	}
-	for wait := time.Now().Add(30 * time.Second); ; {
+	for wait := time.Now().Add(worldWait); ; {
 		if fl, err := tn.DCS.Flight(gkey); err == nil && fl.Counts().Listed == 6 {
 			break
 		}
@@ -402,7 +401,7 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 			locs = append(locs, res.PNR.RecordLocator)
 		}
 		for _, l := range locs {
-			for wait := time.Now().Add(30 * time.Second); ; {
+			for wait := time.Now().Add(worldWait); ; {
 				if ok, _ := s.Settled(ctx, l); ok {
 					break
 				}
@@ -420,7 +419,7 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 	if err := tn.SendPNL(ctx, h, day); err != nil {
 		t.Fatal(err)
 	}
-	for wait := time.Now().Add(30 * time.Second); ; {
+	for wait := time.Now().Add(worldWait); ; {
 		if fl, err := tn.DCS.Flight(hkey); err == nil && fl.Counts().Listed == 4 {
 			break
 		}
@@ -463,7 +462,7 @@ func TestAnOversoldFlightFromBookingToScorecard(t *testing.T) {
 // oversold flight failed for that, at 3 of its steps on different runs.
 func inTheCarriersBook(t *testing.T, tn *host.Tenant, f world.Flight, day time.Time, want int) {
 	t.Helper()
-	for wait := time.Now().Add(30 * time.Second); soldOn(tn, f, day) < want; time.Sleep(25 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); soldOn(tn, f, day) < want; time.Sleep(25 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("the carrier's book has %d of the %d bookings on %s%s", soldOn(tn, f, day), want, f.Carrier, f.Number)
 		}
@@ -545,7 +544,7 @@ func TestADeniedBoardingOnARoundTripFareIsPaidByItsHalf(t *testing.T) {
 // it carried in seats, and revenue management's count of the cabin has
 // the 12 bookings: an infant is in neither. Nobody is denied boarding.
 func TestAnInfantOnALapFromBookingToTheCount(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -597,7 +596,7 @@ func TestAnInfantOnALapFromBookingToTheCount(t *testing.T) {
 	if err := tn.SendPNL(ctx, f, day); err != nil {
 		t.Fatal(err)
 	}
-	for wait := time.Now().Add(30 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ; time.Sleep(50 * time.Millisecond) {
 		if fl, err := tn.DCS.Flight(key); err == nil && fl.Counts().Listed == 18 {
 			break
 		}

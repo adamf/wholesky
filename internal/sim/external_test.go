@@ -77,16 +77,17 @@ func TestExternalCarrierGetsAPackAndTheSwitchChecksItsToken(t *testing.T) {
 	// Without the token the link is refused after the hello: the switch
 	// never counts the carrier live, however often the node reconnects.
 	dial("")
+	// A window for a thing that must not come: the switch counts a node with no token as live.
 	time.Sleep(700 * time.Millisecond)
 	if strings.Contains(strings.Join(s.Switch.LivePeers(), ","), code) {
 		t.Fatal("the switch admitted a node without the token")
 	}
 	select {
 	case <-dial(pack.Token):
-	case <-time.After(5 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the switch never admitted the node with the token")
 	}
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for !strings.Contains(strings.Join(s.Switch.LivePeers(), ","), code) {
 		if time.Now().After(deadline) {
 			t.Fatalf("%s is not live on the switch: %v", code, s.Switch.LivePeers())

@@ -164,7 +164,7 @@ func TestEachCarrierTurnsItsOwnDay(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	logged := &errorLines{}
 	carriers := []localCarrier{{"AA", 0, "Etc/UTC"}, {"BB", 540, "Etc/GMT+9"}, {"CC", 1140, "Etc/GMT-5"}}

@@ -92,7 +92,7 @@ func TestACarrierInTheDayBeforeIsShownAtItsOwnMinute(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s := bootEarly(ctx, t)
 	w := seatWorld{s}
@@ -169,7 +169,7 @@ func TestAFlightJustAfterADayStartHasTheBookOfItsDay(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s := bootEarly(ctx, t)
 	day := s.BookingDate
@@ -293,7 +293,7 @@ func TestTheInventoryOfADayGoesBeforeTheDayTurns(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	// The day of the week of the carrier's day -1, from a world that is
 	// booted for that question alone.
@@ -397,7 +397,7 @@ func TestTheBookOfACarrierGoesAtItsOwnTurn(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	unfilled := func(m *world.Manifest) *Sim {
 		s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Warp: 600, Calendar: true, Log: slog.New(&errorLines{})})

@@ -88,7 +88,7 @@ func sample(s *Sim, n int, seed int64, carriers []string) marketSample {
 
 func bootQuiet(t *testing.T) (*Sim, []string, context.Context) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	t.Cleanup(cancel)
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -184,7 +184,7 @@ func TestTheMarketAnswersToFares(t *testing.T) {
 // fares. The scorecard is read at the end of the day, when each flight
 // has left and each fare is revenue.
 func TestScorecardCountsTheSelling(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -242,7 +242,7 @@ func morning(s *Sim) { s.clock.Sync(time.Now(), 4*60, 0) }
 // count runs is in the book the count reads and is also recorded as it
 // is made: it is counted once, whichever of the two comes first.
 func TestLedgerIsRecountedFromADatabase(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -258,6 +258,13 @@ func TestLedgerIsRecountedFromADatabase(t *testing.T) {
 		want[code] = s.Ledger.AccountOf(code)
 	}
 	total := s.Ledger.Total()
+	// A fill and a count stop when their context ends, and leave a ledger
+	// with nothing in it. On a machine that gave this test 33 seconds of
+	// processor in 24 minutes the context ended in the fill, and the test
+	// said that the fill sold nothing.
+	if err := ctx.Err(); err != nil {
+		t.Fatalf("the context of the test ended before the fill and the count were done: %v", err)
+	}
 	if total == 0 {
 		t.Fatal("the fill sold nothing")
 	}
@@ -335,7 +342,7 @@ func TestLedgerIsRecountedFromADatabase(t *testing.T) {
 	s.rebuildLedger(ctx)
 	s.Ledger.Record(first)
 	tickets := func() int { return s.Ledger.AccountOf(f.Carrier).Tickets }
-	for deadline := time.Now().Add(60 * time.Second); tickets() < want[f.Carrier].Tickets+2; time.Sleep(20 * time.Millisecond) {
+	for deadline := time.Now().Add(worldWait); tickets() < want[f.Carrier].Tickets+2; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(deadline) {
 			t.Fatalf("the accounts never came back: %+v, want %+v and 2 more tickets", s.Ledger.AccountOf(f.Carrier), want[f.Carrier])
 		}

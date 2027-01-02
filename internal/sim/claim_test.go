@@ -43,7 +43,7 @@ func TestClaimHandsARunningCarrierToANode(t *testing.T) {
 		t.Error("the lobby does not mark the carrier external")
 	}
 	// The tenant's link is cut; the switch drops the carrier.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for strings.Contains(strings.Join(s.Switch.LivePeers(), ","), code) {
 		if time.Now().After(deadline) {
 			t.Fatalf("%s is still live on the switch after the claim", code)
@@ -65,10 +65,10 @@ func TestClaimHandsARunningCarrierToANode(t *testing.T) {
 	go cl.Run(ctx)
 	select {
 	case <-up:
-	case <-time.After(5 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the node with the token never came up")
 	}
-	deadline = time.Now().Add(5 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for !strings.Contains(strings.Join(s.Switch.LivePeers(), ","), code) {
 		if time.Now().After(deadline) {
 			t.Fatalf("%s with the token is not live", code)

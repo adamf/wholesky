@@ -60,7 +60,7 @@ func TestTwoSwitchesSettleABookingAcrossTheTrunk(t *testing.T) {
 		t.Fatalf("the sell across the trunk did not confirm: %+v", rec.Segments)
 	}
 	// The carrier holds the record: it heard the sell over its own switch.
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		held, _ := s.Tenants[remote.Designator].Store.FindPNRsByFlight(ctx, f.Carrier+strings.TrimLeft(f.Number, "0"), rec.Segments[0].WireDate, 100)
 		found := false

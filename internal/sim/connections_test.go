@@ -191,13 +191,13 @@ func TestTheSeatIsAskedWhetherADepartureWaits(t *testing.T) {
 		if got.Minutes != 19 || got.Saved != 8 {
 			t.Errorf("the seat answered 19 minutes and the flight waits %+v", got)
 		}
-	case <-time.After(5 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the answer never came back")
 	}
 
 	// Nobody answers. At 0912 the question closes with the default.
 	go func() { took <- s.askWait(context.Background(), f, fate, late, choices) }()
-	for wait := time.Now().Add(5 * time.Second); len(s.Airline.Inbox("UA")) == 0; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(s.Airline.Inbox("UA")) == 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatal("the seat was not asked again")
 		}
@@ -213,7 +213,7 @@ func TestTheSeatIsAskedWhetherADepartureWaits(t *testing.T) {
 		if got.Minutes != 7 {
 			t.Errorf("the question closed with a wait of %d minutes, want the default, 7", got.Minutes)
 		}
-	case <-time.After(3 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("at 0912 the question is still open: the default would come after the counter's last wave")
 	}
 
@@ -225,7 +225,7 @@ func TestTheSeatIsAskedWhetherADepartureWaits(t *testing.T) {
 	asked := time.Now()
 	go func() { took <- s.askWait(context.Background(), f, fate, late, choices) }()
 	var shown time.Time
-	for wait := time.Now().Add(2 * time.Second); shown.IsZero(); time.Sleep(5 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); shown.IsZero(); time.Sleep(5 * time.Millisecond) {
 		if in := s.Airline.Inbox("UA"); len(in) == 1 {
 			shown = in[0].Deadline
 		}
@@ -241,7 +241,7 @@ func TestTheSeatIsAskedWhetherADepartureWaits(t *testing.T) {
 		if got.Minutes != 7 {
 			t.Errorf("the question closed with a wait of %d minutes, want the default, 7", got.Minutes)
 		}
-	case <-time.After(6 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the question did not close by the world's clock")
 	}
 }
@@ -368,7 +368,7 @@ func TestAWaitIsInThePlanAndTheGroundFollows(t *testing.T) {
 // flight leaves at the new time. The operations centre counts 1 departure,
 // its minutes and the passengers.
 func TestADepartureWaitsForItsConnections(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Day: testDay(time.June, 8), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -448,7 +448,7 @@ func TestADepartureWaitsForItsConnections(t *testing.T) {
 	}
 	until := func(what string, ok func() bool) {
 		t.Helper()
-		for wait := time.Now().Add(30 * time.Second); !ok(); time.Sleep(20 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); !ok(); time.Sleep(20 * time.Millisecond) {
 			if time.Now().After(wait) {
 				t.Fatalf("%s: never. The airport has %+v, state %q", what, at().Counts(), at().State)
 			}
@@ -457,7 +457,7 @@ func TestADepartureWaitsForItsConnections(t *testing.T) {
 	// steady waits until a count has not changed for half a second.
 	steady := func(count func() int) int {
 		last, since := count(), time.Now()
-		for wait := time.Now().Add(30 * time.Second); time.Since(since) < 500*time.Millisecond && time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); time.Since(since) < 500*time.Millisecond && time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
 			if n := count(); n != last {
 				last, since = n, time.Now()
 			}

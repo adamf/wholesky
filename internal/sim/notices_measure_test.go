@@ -179,7 +179,7 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 				if err != nil {
 					continue
 				}
-				for wait := time.Now().Add(10 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+				for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
 					if ok, _ := s.Settled(ctx, res.PNR.RecordLocator); ok {
 						booked[f.Carrier+f.Number+f.From]++
 						break
@@ -201,7 +201,7 @@ func TestWhatTheNoticesDoToADayOnAWorld(t *testing.T) {
 			return k
 		}
 		queued := func(f world.Flight) {
-			for wait := time.Now().Add(15 * time.Second); time.Now().Before(wait) && heldOn(f) < booked[f.Carrier+f.Number+f.From]; time.Sleep(20 * time.Millisecond) {
+			for wait := time.Now().Add(worldWait); time.Now().Before(wait) && heldOn(f) < booked[f.Carrier+f.Number+f.From]; time.Sleep(20 * time.Millisecond) {
 			}
 		}
 		// Each flight is cancelled 2 hours before it leaves, in the order

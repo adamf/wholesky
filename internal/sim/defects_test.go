@@ -520,7 +520,7 @@ func TestTheSeatIsAskedAboutADefectThatIsFound(t *testing.T) {
 			t.Errorf("the question does not say %q: %s", words, d.Detail)
 		}
 	}
-	for wait := time.Now().Add(10 * time.Second); s.fate.Of(m.Flights[0]).Fix != 80; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); s.fate.Of(m.Flights[0]).Fix != 80; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("UA1 after the answer: %+v", s.fate.Of(m.Flights[0]))
 		}
@@ -685,7 +685,7 @@ func TestTheSeatIsNotAskedWhenTheStationCannotFix(t *testing.T) {
 	}
 	s.defectTick(context.Background(), at-1, at)
 	answer(t, s, "UA", token, "defer")
-	for wait := time.Now().Add(5 * time.Second); s.desksBusy.Load() > 0 && time.Now().Before(wait); {
+	for wait := time.Now().Add(worldWait); s.desksBusy.Load() > 0 && time.Now().Before(wait); {
 		time.Sleep(5 * time.Millisecond)
 	}
 	if got := actions(s, "UA", ""); len(got) != 0 || s.fate.Of(m.Flights[0]).Fix != 0 {

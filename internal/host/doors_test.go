@@ -182,7 +182,7 @@ func TestTheCountIsMadeAgainWithTheDoorsHeld(t *testing.T) {
 	tn.doors.RUnlock()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the count was not made when the request was decided")
 	}
 	// A count holds the doors: a request waits for it, and is then
@@ -205,7 +205,7 @@ func TestTheCountIsMadeAgainWithTheDoorsHeld(t *testing.T) {
 		if got != "KK" {
 			t.Errorf("seat 10 of 10, asked while the count was made, was answered %q; want KK", got)
 		}
-	case <-time.After(10 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the request was not decided when the count was made")
 	}
 	// The book is written: 1 read.

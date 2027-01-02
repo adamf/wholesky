@@ -23,15 +23,15 @@ import (
 
 // within waits for a thing that the world's messages bring about. A
 // message crosses 2 sockets and a switch, and a machine under load takes
-// its time: the wait is 5 minutes at the most.
-func within(t *testing.T, what string, cond func() bool) {
+// its time: the wait is worldWait at the most (wait_limits_test.go).
+func within(t testing.TB, what string, cond func() bool) {
 	t.Helper()
-	for until := time.Now().Add(5 * time.Minute); time.Now().Before(until); time.Sleep(20 * time.Millisecond) {
+	for end := time.Now().Add(worldWait); time.Now().Before(end); time.Sleep(20 * time.Millisecond) {
 		if cond() {
 			return
 		}
 	}
-	t.Fatalf("after 5 minutes: %s", what)
+	t.Fatalf("after %s: %s", worldWait, what)
 }
 
 // atTheCounter has a carrier's airport open a flight from its name list
@@ -629,7 +629,7 @@ func TestADistributionSystemIsToldOfTheCouponOfItsTicket(t *testing.T) {
 // carrier writes at each step. A world that names the door has each
 // carrier write there, and a choice that is none of the 3 starts no world.
 func TestAWorldSaysWhenItsCarriersChangeTheCoupons(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	for choice, want := range map[string]string{"": host.CouponsAtEachStep, host.CouponsAtTheDoor: host.CouponsAtTheDoor} {

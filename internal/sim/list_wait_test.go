@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -33,7 +32,7 @@ func TestEachStepOfAFlightWaitsForItsNameList(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	at := 700.0
 	s, err := Boot(ctx, earlyWorld(), Options{GDSCount: 1, Warp: 600, clockAt: &at, Log: slog.New(&errorLines{})})
@@ -104,7 +103,7 @@ func TestEachStepOfAFlightWaitsForItsNameList(t *testing.T) {
 		}
 		select {
 		case <-done:
-		case <-time.After(30 * time.Second):
+		case <-time.After(worldWait):
 			t.Fatalf("%s did not run when the message came", step.name)
 		}
 	}

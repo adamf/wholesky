@@ -136,7 +136,7 @@ func linesByTail(s *Sim, code string) (map[string][]world.Flight, []string) {
 func TestAWorldThatStopsAndStartsAgainContinuesItsDay(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	boot := func(at float64) *Sim {
@@ -179,7 +179,7 @@ func TestAWorldThatStopsAndStartsAgainContinuesItsDay(t *testing.T) {
 		t.Fatalf("%s after the cancellation: %+v", flightName(second), a)
 	}
 	answer(t, s, cc, token, "ferry")
-	for wait := time.Now().Add(10 * time.Second); s.fate.Of(second).Cancelled || len(keysOfMap(&s.deciding)) > 0; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); s.fate.Of(second).Cancelled || len(keysOfMap(&s.deciding)) > 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("%s after the seat answered ferry: %+v", flightName(second), s.fate.Of(second))
 		}
@@ -224,7 +224,7 @@ func TestAWorldThatStopsAndStartsAgainContinuesItsDay(t *testing.T) {
 	// first, and then what changes after that.
 	written := func(what string, ok func(st *dayState) bool) {
 		t.Helper()
-		for wait := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); ; time.Sleep(50 * time.Millisecond) {
 			if _, st, err := readDayFile(path + ".day"); err == nil && ok(st) {
 				return
 			}
@@ -439,7 +439,7 @@ func TestAWorldThatStopsAndStartsAgainContinuesItsDay(t *testing.T) {
 	s4.closed["XXX"] = true
 	s4.closedMu.Unlock()
 	cancel()
-	for wait := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ; time.Sleep(50 * time.Millisecond) {
 		if _, st, err := readDayFile(path + ".day"); err == nil && strings.Contains(strings.Join(st.Closed, " "), "XXX") {
 			break
 		}
@@ -458,7 +458,7 @@ func TestAWorldThatStopsAndStartsAgainContinuesItsDay(t *testing.T) {
 func TestTheCarriersSystemHearsAgainOfACancellation(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	boot := func(at float64) *Sim {
@@ -496,7 +496,7 @@ func TestTheCarriersSystemHearsAgainOfACancellation(t *testing.T) {
 		t.Fatalf("at the start of the second world the cancellation is heard %v and the carrier's system has it %v, want true and false", s2.heard(f), s2.Tenants[cc].Cancelled(f, s2.BookingDate))
 	}
 	go s2.FlyDay(ctx)
-	for wait := time.Now().Add(60 * time.Second); !s2.Tenants[cc].Cancelled(f, s2.BookingDate); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !s2.Tenants[cc].Cancelled(f, s2.BookingDate); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("the day's loop did not tell the carrier's system that %s is cancelled", flightName(f))
 		}
@@ -619,7 +619,7 @@ func TestAQuestionThatIsOpenAtTheStopIsAskedAgain(t *testing.T) {
 	s.askedAircraft.Store(dayplan.Key(m.Flights[2]), true)
 	s.deciding.Store(dayplan.Key(m.Flights[2]), true)
 	s.positionForTomorrow(context.Background(), "UA")
-	for wait := time.Now().Add(10 * time.Second); len(s.Airline.Inbox("UA")) == 0; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(s.Airline.Inbox("UA")) == 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatal("the seat was not asked about N1")
 		}
@@ -630,7 +630,7 @@ func TestAQuestionThatIsOpenAtTheStopIsAskedAgain(t *testing.T) {
 	}
 	answer(t, s, "UA", token, "leave")
 	s.deciding.Delete(dayplan.Key(m.Flights[2]))
-	for wait := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ; time.Sleep(10 * time.Millisecond) {
 		st, _ = s.dayNow(false)
 		if len(st.AskedTomorrow) == 1 {
 			break

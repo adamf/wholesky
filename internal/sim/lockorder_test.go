@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"sync/atomic"
@@ -23,7 +22,7 @@ import (
 // where the tariff asks a carrier whether it sells on the web only, which
 // only a list asks.
 func TestABookIsPricedWithTheEconomysLockFree(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {

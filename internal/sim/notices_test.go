@@ -194,7 +194,7 @@ func byLocator(r host.Reaccommodated) map[string]host.Moved {
 func atTheAirport(t *testing.T, tn *host.Tenant, f world.Flight, minute int) host.Reaccommodated {
 	t.Helper()
 	tn.AtTheAirport(minute)
-	for wait := time.Now().Add(30 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
 		if r, ok := tn.ReaccommodationOf(f); ok && !r.Working {
 			return r
 		}
@@ -249,7 +249,7 @@ func agentsFor(s *Sim, f world.Flight, atCounter int) int64 {
 // there D asks for the money back and H accepts: 4 are moved, 4 are left
 // and 5 have 75,000 cents back. The refunds are 138,750.
 func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookTold(ctx, t)
 	s, ba, day, dead := b.s, b.ba, b.day, b.by["BA0100"]
@@ -350,6 +350,7 @@ func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
 	}
 
 	// The money.
+	// A window for a thing that must not come: a change of the total of the ledger when B has its money back.
 	time.Sleep(300 * time.Millisecond)
 	if got := s.Ledger.Total(); got != 210000 || !s.Ledger.Holds(b.b) {
 		t.Errorf("the ledger has %d cents after B had its money back, and holds B %v: want the 210000 that it had, and true", got, s.Ledger.Holds(b.b))
@@ -401,7 +402,10 @@ func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
 			t.Errorf("with D and H at the airport %s has %d seats sold, want %d", n, got, want)
 		}
 	}
-	time.Sleep(300 * time.Millisecond)
+	until(func() bool {
+		sc := w.scoreAt("BA", 360)
+		return sc.Costs["refunds"] == 138750 && sc.Costs["passenger rights"] == 7500 && sc.Costs["ground staff"] == atCounter && s.Ledger.Total() == 210000
+	})
 	sc = w.scoreAt("BA", 360)
 	if sc.Costs["refunds"] != 138750 || sc.Costs["passenger rights"] != 7500 || sc.Costs["ground staff"] != atCounter || s.Ledger.Total() != 210000 {
 		t.Errorf("with D and H at the airport: refunds %d, rights %d, agents %d, and the ledger has %d\nwant 138750, 7500, %d and 210000",
@@ -477,7 +481,7 @@ func TestTheCarrierTellsThePassengersOfACancelledFlightAtOnce(t *testing.T) {
 // back: 6 seats, 90,000 cents. The refunds are 93,750 with the quarter of
 // the booking held elsewhere. D and H have not been to the airport.
 func TestAPartyThatIsMovedToTomorrowAsksForItsMoneyMore(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookToldWith(ctx, t, 0.20, 0.25)
 	s, ba, dead := b.s, b.ba, b.by["BA0100"]
@@ -530,7 +534,7 @@ func TestAPartyThatIsMovedToTomorrowAsksForItsMoneyMore(t *testing.T) {
 // The passenger's trip did not begin on BA0302, so the passenger did
 // not wait at home.
 func TestAPartyKeepsTheFlightThatHasLeft(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
 	s.clock.Sync(time.Now(), 660, 0)
@@ -593,7 +597,7 @@ func TestAPartyKeepsTheFlightThatHasLeft(t *testing.T) {
 // BA owes 1 meal: 1,500 cents. The 2 fares of 15,000 cents for the leg
 // are not refunded.
 func TestAPartyWhoseTripBeganBeforeIsNotAtHome(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
 	s.clock.Sync(time.Now(), 360, 0)
@@ -689,7 +693,7 @@ func TestTheFaresOfPassengersWhoAskedForTheMoneyBack(t *testing.T) {
 // notices are 5, for 10 passengers: 4 text messages and 1 e-mail. A
 // carrier that tells at once sent 8.
 func TestTheCarrierHoldsTheWordUntilThePassengerHasAFlight(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookTold(ctx, t)
 	s, ba, day, dead := b.s, b.ba, b.day, b.by["BA0100"]
@@ -776,7 +780,10 @@ func TestTheCarrierHoldsTheWordUntilThePassengerHasAFlight(t *testing.T) {
 		t.Errorf("the notices: policy %q, sent %q, by kind %q, for %d passengers, not reached %q, %d with the money back\nwant with the flight, email=1 sms=4, cancelled=1 moved=4, 10, no contact=3 refused=1 and 2",
 			n.Policy, counts(n.Sent), counts(n.ByKind), n.Passengers, counts(n.NotReached), n.Refunded)
 	}
-	time.Sleep(300 * time.Millisecond)
+	until(func() bool {
+		sc := w.scoreAt("BA", 360)
+		return sc.Revenue == 210000 && sc.Costs["refunds"] == 93750 && sc.Costs["passenger rights"] == 7500 && s.Ledger.Total() == 210000
+	})
 	sc := w.scoreAt("BA", 360)
 	if sc.Revenue != 210000 || sc.Costs["refunds"] != 93750 || sc.Costs["passenger rights"] != 7500 || s.Ledger.Total() != 210000 {
 		t.Errorf("revenue %d, refunds %d, rights %d, and the ledger has %d\nwant 210000, 93750, 7500 and 210000", sc.Revenue, sc.Costs["refunds"], sc.Costs["passenger rights"], s.Ledger.Total())
@@ -790,7 +797,10 @@ func TestTheCarrierHoldsTheWordUntilThePassengerHasAFlight(t *testing.T) {
 	// tells at once: 4 moved, 4 left, 5 with the money back, and 138,750
 	// cents of refunds.
 	r = atTheAirport(t, ba, dead, 554)
-	time.Sleep(300 * time.Millisecond)
+	until(func() bool {
+		sc := w.scoreAt("BA", 360)
+		return sc.Costs["refunds"] == 138750 && sc.Costs["passenger rights"] == 7500 && sc.Costs["ground staff"] == agentsFor(s, dead, 5)
+	})
 	if sc = w.scoreAt("BA", 360); r.Moved != 4 || r.Left != 4 || r.Refunded != 5 || r.ToAnswer != 0 || sc.Costs["refunds"] != 138750 || sc.Costs["passenger rights"] != 7500 || sc.Costs["ground staff"] != agentsFor(s, dead, 5) {
 		t.Errorf("with D and H at the airport: %+v\nrefunds %d, rights %d, agents %d\nwant 4 moved, 4 left, 5 with the money back, and 138750, 7500 and the %d of 5 passengers at the counter",
 			r, sc.Costs["refunds"], sc.Costs["passenger rights"], sc.Costs["ground staff"], agentsFor(s, dead, 5))
@@ -819,7 +829,7 @@ func TestTheCarrierHoldsTheWordUntilThePassengerHasAFlight(t *testing.T) {
 // that tells them owes 7,500. Until the parties were at the airport the
 // 5 seats of B and D were held, and no other passenger could have them.
 func TestACarrierThatTellsNobody(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookTold(ctx, t)
 	s, ba, day, dead := b.s, b.ba, b.day, b.by["BA0100"]
@@ -834,7 +844,7 @@ func TestACarrierThatTellsNobody(t *testing.T) {
 	onList := func(when string, want int) {
 		t.Helper()
 		got := -1
-		for wait := time.Now().Add(5 * time.Second); got != want && time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); got != want && time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
 			c := listedAt(t, ba, b.by["BA0202"], day)
 			got = c.Listed + c.Accepted
 		}
@@ -915,7 +925,10 @@ func TestACarrierThatTellsNobody(t *testing.T) {
 	// The airport's list for BA0202 lost the 3 of D, who have the money
 	// back, and gained C.
 	onList("with the parties at the airport, with C alone,", 1)
-	time.Sleep(300 * time.Millisecond)
+	until(func() bool {
+		sc := w.scoreAt("BA", 360)
+		return sc.Costs["refunds"] == 138750 && sc.Costs["passenger rights"] == 21000 && sc.Costs["ground staff"] == agentsFor(s, dead, 14) && s.Ledger.Total() == 210000
+	})
 	sc = w.scoreAt("BA", 360)
 	if sc.Costs["refunds"] != 138750 || sc.Costs["passenger rights"] != 21000 || sc.Costs["ground staff"] != agentsFor(s, dead, 14) || s.Ledger.Total() != 210000 {
 		t.Errorf("with the parties at the airport: refunds %d, rights %d, agents %d, and the ledger has %d\nwant 138750, 21000, the %d of 14 passengers at the counter, and 210000",
@@ -961,7 +974,7 @@ func TestACarrierThatTellsNobody(t *testing.T) {
 // with a new flight has answered if the minute of its own draw has come,
 // and has not if it is later.
 func TestAPartyAtTheAirportAnswersWhenItHasAFlight(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookTold(ctx, t)
 	s, ba, day, dead := b.s, b.ba, b.day, b.by["BA0100"]
@@ -1015,7 +1028,7 @@ func TestAPartyAtTheAirportAnswersWhenItHasAFlight(t *testing.T) {
 // draw. Each party of that minute has answered when the turn has ended,
 // and each later party has not.
 func TestTheDaysLoopHasThePartiesAtTheAirportAnswer(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookTold(ctx, t)
 	s, ba, day, dead := b.s, b.ba, b.day, b.by["BA0100"]

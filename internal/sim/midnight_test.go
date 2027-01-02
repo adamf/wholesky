@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"errors"
 	"io"
 	"log/slog"
@@ -56,7 +55,7 @@ func flightAt(t *testing.T, s *Sim, code string, depMin, depDelay int) world.Fli
 // open. A flight that landed after midnight once never landed, and every
 // later day's name list was refused.
 func TestAFlightLandsAfterMidnight(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -73,7 +72,7 @@ func TestAFlightLandsAfterMidnight(t *testing.T) {
 		t.Fatal(err)
 	}
 	open := func() bool { _, err := tn.DCS.Flight(key); return err == nil }
-	for wait := time.Now().Add(20 * time.Second); !open(); {
+	for wait := time.Now().Add(worldWait); !open(); {
 		if time.Now().After(wait) {
 			t.Fatal("departure control never opened the flight")
 		}
@@ -140,7 +139,7 @@ func TestAFlightLandsAfterMidnight(t *testing.T) {
 // with the delay its own day gave it, and then lands. It once never left:
 // its fares were counted and no flight was flown.
 func TestAFlightDelayedPastMidnightLeaves(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -217,7 +216,7 @@ func TestTheTurnOfTheDay(t *testing.T) {
 // unannounced it kept its flight plan and its slots, and its passengers
 // stayed checked in.
 func TestACancellationDecidedLateIsAnnounced(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -248,7 +247,7 @@ func TestACancellationDecidedLateIsAnnounced(t *testing.T) {
 	// 60 minutes out the crew times out.
 	s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "crew: no legal crew", "A" })
 	s.flyFlights(ctx, day, f.DepMin-61, f.DepMin-60, sky)
-	for wait := time.Now().Add(20 * time.Second); !tn.Cancelled(f, day); {
+	for wait := time.Now().Add(worldWait); !tn.Cancelled(f, day); {
 		if time.Now().After(wait) {
 			t.Fatal("a flight cancelled 1 hour before departure was never announced: departure control still has it")
 		}
@@ -296,7 +295,7 @@ func TestACancellationDecidedLateIsAnnounced(t *testing.T) {
 // as it was, so the flights after the reopening departed although their
 // cancellations had gone out.
 func TestAClosedAirportCancelsWhatHasNotLeft(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -376,7 +375,7 @@ func TestAClosedAirportCancelsWhatHasNotLeft(t *testing.T) {
 // minutes after its time, and a flight of the next day was cancelled for
 // the weather of that day.
 func TestAStillWorldDrawsNothingOnEachDay(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	// drawn is what the plans of the first 2 days have: the weather
 	// systems of each, and over the 2 days the minutes of de-icing, the

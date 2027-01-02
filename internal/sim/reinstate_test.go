@@ -30,7 +30,7 @@ import (
 // the day's loop.
 func desksIdle(t *testing.T, s *Sim) {
 	t.Helper()
-	for wait := time.Now().Add(20 * time.Second); s.desksBusy.Load() > 0; time.Sleep(5 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); s.desksBusy.Load() > 0; time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatal("the desks did not come to rest")
 		}
@@ -48,7 +48,7 @@ func desksIdle(t *testing.T, s *Sim) {
 func listedAt(t *testing.T, tn *host.Tenant, f world.Flight, day time.Time) dcs.Counts {
 	t.Helper()
 	key := dcs.Key{Flight: f.Carrier + f.Number, Date: strings.ToUpper(day.Format("02Jan")), Board: f.From}
-	for wait := time.Now().Add(10 * time.Second); time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
 		if fl, err := tn.DCS.Flight(key); err == nil && !fl.Cancelled {
 			c := fl.Counts()
 			for _, p := range fl.Passengers {
@@ -105,7 +105,7 @@ func listedAt(t *testing.T, tn *host.Tenant, f world.Flight, day time.Time) dcs.
 // to 1005: the counter closes, the gate boards, and the door counts no
 // more than the 6.
 func TestACancelledFlightIsPutBack(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
 	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
@@ -197,7 +197,7 @@ func TestACancelledFlightIsPutBack(t *testing.T) {
 	}
 	// Every machine.
 	told := false
-	for wait := time.Now().Add(5 * time.Second); !told && time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !told && time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
 		mu.Lock()
 		for _, ev := range events {
 			told = told || (ev.Kind == evReinstate && ev.Carrier == "BA" && ev.Number == "0100" && ev.From == "XAA" && ev.Pos == 540 && string(ev.Body) == `{"minutes":0}`)
@@ -209,7 +209,7 @@ func TestACancelledFlightIsPutBack(t *testing.T) {
 	}
 	// Distribution.
 	heard := false
-	for wait := time.Now().Add(15 * time.Second); !heard && time.Now().Before(wait); time.Sleep(50 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !heard && time.Now().Before(wait); time.Sleep(50 * time.Millisecond) {
 		msgs, _ := s.GDSStore.ListMessages(ctx, store.MessageFilter{Limit: 10000})
 		for _, m := range msgs {
 			if m.Direction == store.Inbound && strings.HasPrefix(m.Kind, "ASM") {
@@ -333,7 +333,7 @@ func TestACancelledFlightIsPutBack(t *testing.T) {
 // who were moved, and the flight costs what it did before it was put
 // back: 3,750 refunded and 68,250 to LH, counted once.
 func TestAFlightThatIsPutBackPaysForThePassengersOnOtherCarriers(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
@@ -411,7 +411,7 @@ func TestAFlightThatIsPutBackPaysForThePassengersOnOtherCarriers(t *testing.T) {
 	for i := 0; i < 2; i++ {
 		select {
 		case <-done:
-		case <-time.After(20 * time.Second):
+		case <-time.After(worldWait):
 			t.Fatal("the announcement or the lever did not end")
 		}
 	}
@@ -437,7 +437,7 @@ func TestAFlightThatIsPutBackPaysForThePassengersOnOtherCarriers(t *testing.T) {
 // let the departure go then: it is the departure of the flight in the
 // air.
 func TestAFlightThatIsPutBackHasItsGroundTimetableFromItsNewTime(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
@@ -480,7 +480,7 @@ func TestAFlightThatIsPutBackHasItsGroundTimetableFromItsNewTime(t *testing.T) {
 		t.Errorf("the airport has %d passengers on the new list, want 6", c.Listed+c.Accepted)
 	}
 	// The other machines have the minutes.
-	for wait := time.Now().Add(5 * time.Second); time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
 		mu.Lock()
 		n := len(bodies)
 		mu.Unlock()
@@ -769,7 +769,7 @@ func TestADistributionSystemLeavesThePassengersOfAFlightThatWasPutBack(t *testin
 // is confirmed one when the flight is put back. At midnight the world
 // lets the day's reinstatements go.
 func TestAFlightThatIsPutBackHearsOfItsSlot(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, day := s.Tenants["BA"], s.BookingDate
@@ -789,7 +789,7 @@ func TestAFlightThatIsPutBackHearsOfItsSlot(t *testing.T) {
 		if err != nil {
 			return "refused: " + err.Error()
 		}
-		for wait := time.Now().Add(20 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
 			if ok, _ := s.Settled(ctx, res.PNR.RecordLocator); ok {
 				rec, err := s.GDSStore.GetPNR(ctx, res.PNR.RecordLocator)
 				if err != nil {
@@ -881,7 +881,7 @@ func TestAFlightThatIsPutBackHearsOfItsSlot(t *testing.T) {
 // filed when the flight is put back. The loop then flies from 1005 to
 // 1110, and does not file the plan a second time.
 func TestAFlightThatIsPutBackAtTheLastMinuteHasItsCounter(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
@@ -964,7 +964,7 @@ func TestAFlightThatIsPutBackAtTheLastMinuteHasItsCounter(t *testing.T) {
 // ends that booking: the 2 go to BA0102. It moves no other. 11 passengers
 // fly on BA0100, and 2 stay where they were moved.
 func TestAFlightThatIsPutBackKeepsThePassengersNotYetMoved(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
@@ -1002,7 +1002,7 @@ func TestAFlightThatIsPutBackKeepsThePassengersNotYetMoved(t *testing.T) {
 			if got != number {
 				t.Fatalf("the desk is at a booking of BA%s, want BA%s", got, number)
 			}
-		case <-time.After(20 * time.Second):
+		case <-time.After(worldWait):
 			t.Fatalf("the desk never came to a booking of BA%s", number)
 		}
 	}
@@ -1056,7 +1056,7 @@ func TestAFlightThatIsPutBackKeepsThePassengersNotYetMoved(t *testing.T) {
 	close(gates["0100"])
 	select {
 	case res = <-answer:
-	case <-time.After(20 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the lever did not answer")
 	}
 	if !strings.Contains(res, "11 passengers are still on it and fly on it: 10 of our own book") || !strings.Contains(res, ". 2 of our own book were moved to other flights") {

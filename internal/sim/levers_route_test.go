@@ -2,7 +2,6 @@ package sim
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -194,7 +193,7 @@ func TestAFerryThatLeavesALegIsRefusedThroughTheRoute(t *testing.T) {
 // booking PAX003, from left to moved. The same lever again is refused: 12
 // of the 12 passengers have another flight, and nothing can be asked.
 func TestTheReaccommodateLeverThroughTheRouteTellsAMoveForEachBooking(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	if len(s.Manifest.Flights) != 14 || len(s.Manifest.Carriers) != 2 {
@@ -326,7 +325,7 @@ func queueOf(country string) *world.Manifest {
 // Until 1 January 2027 the answer was an error in plain words with the
 // status 400.
 func TestAReadyMessageInAProgramIsRefusedByTheSlot(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, queueOf("United States"), Options{GDSCount: 1, NoCrew: true, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -442,7 +441,7 @@ func noSlot(flight string) map[string]any {
 // free.
 func TestTheReadyLeverThroughTheRouteHasThreeOutcomes(t *testing.T) {
 	m := queueOf("Germany")
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	// The world is still: it draws no weather and no delay of its own, so
 	// the day holds on each date of the year and the test names no day.
@@ -716,7 +715,7 @@ func TestTheCrewLeversThroughTheRouteMoveACrewMember(t *testing.T) {
 // the count of the breaches, the count of the flights that were held, the
 // words of the law, and the first breach.
 func TestABrokenLawIsOnTheOperationsCentreWithItsWords(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	s.clock.Sync(time.Now(), 360, 0)
@@ -852,7 +851,7 @@ func dividerWorld(t *testing.T) *world.Manifest {
 // then have 36 and 89 seats, with 8 and 84 sold. BA0300 has no divider:
 // refused.
 func TestTheDividerLeverThroughTheRoute(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, dividerWorld(t), Options{GDSCount: 1, NoCrew: true, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -988,7 +987,7 @@ func TestTheDividerLeverThroughTheRoute(t *testing.T) {
 	airport := func(typ string, seats int) {
 		t.Helper()
 		var last string
-		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(25 * time.Millisecond) {
+		for end := time.Now().Add(worldWait); time.Now().Before(end); time.Sleep(25 * time.Millisecond) {
 			fl, err := ba.DCS.Flight(key)
 			if err != nil {
 				last = err.Error()
@@ -1017,7 +1016,7 @@ func TestTheDividerLeverThroughTheRoute(t *testing.T) {
 // parties hold 1300 and 1440, and neither agrees. That is the state that
 // law N1 has as 2 breaches.
 func TestTheTimesThatEachPartyHoldsForAFlight(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	s.clock.Sync(time.Now(), 360, 0)

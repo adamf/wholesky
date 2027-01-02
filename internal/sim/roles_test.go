@@ -43,7 +43,7 @@ func serveMux(t *testing.T, ctx context.Context, addr string, mux *http.ServeMux
 // fleet board carries every peer's rows and proxies their drill-downs; and
 // a warp change on the core reaches the region on the next heartbeat.
 func TestMultiMachineWorld(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -82,7 +82,7 @@ func TestMultiMachineWorld(t *testing.T) {
 
 	waitFor := func(what string, cond func() bool) {
 		t.Helper()
-		deadline := time.Now().Add(30 * time.Second)
+		deadline := time.Now().Add(worldWait)
 		for !cond() {
 			if time.Now().After(deadline) {
 				t.Fatalf("timed out waiting for %s", what)
@@ -209,7 +209,7 @@ func TestMultiMachineWorld(t *testing.T) {
 // departure reaches its datalink provider, which reports it to the airline
 // over the core's switch, and the movement comes out the other side.
 func TestRegionFliesItsDay(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -227,7 +227,7 @@ func TestRegionFliesItsDay(t *testing.T) {
 	}
 	defer r.Sim.Stop()
 	serveMux(t, ctx, regAddr, r.Mux)
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for len(core.Sim.Switch.LivePeers()) < len(m.Carriers)+2 && time.Now().Before(deadline) {
 		time.Sleep(100 * time.Millisecond)
 	}
@@ -245,7 +245,7 @@ func TestRegionFliesItsDay(t *testing.T) {
 		t.Fatal("RunStats on a region returned nothing")
 	}
 	go r.Sim.FlyDay(ctx)
-	deadline = time.Now().Add(40 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for time.Now().Before(deadline) {
 		msgs, _ := r.Sim.DSP.Store.ListMessages(ctx, store.MessageFilter{Limit: 5})
 		if len(msgs) > 0 && core.Sim.Movements.Load() > 0 {
@@ -254,5 +254,5 @@ func TestRegionFliesItsDay(t *testing.T) {
 		time.Sleep(200 * time.Millisecond)
 	}
 	msgs, _ := r.Sim.DSP.Store.ListMessages(ctx, store.MessageFilter{Limit: 5})
-	t.Fatalf("after 40s at warp 60 the region's datalink provider holds %d messages and the core saw %d movements (departures issued %d, report failures %d)", len(msgs), core.Sim.Movements.Load(), r.Sim.Departures.Load(), r.Sim.reportErrs.Load())
+	t.Fatalf("after %s at warp 60 the region's datalink provider holds %d messages and the core saw %d movements (departures issued %d, report failures %d)", worldWait, len(msgs), core.Sim.Movements.Load(), r.Sim.Departures.Load(), r.Sim.reportErrs.Load())
 }

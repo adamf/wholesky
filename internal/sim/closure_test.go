@@ -2,7 +2,6 @@ package sim
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"fmt"
 	"net/http"
@@ -51,7 +50,7 @@ import (
 // 1224: the carrier's tape has the passengers at XHB at the end of the
 // day.
 func TestAnAirportThatIsClosedFromTheGlobe(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "",
 		world.Flight{Carrier: "BA", Number: "0210", From: "XAA", To: "XHB", DepMin: 640, ArrMin: 700, BlockMin: 60, Seats: 10, KM: 500})
@@ -163,7 +162,7 @@ func TestAnAirportThatIsClosedFromTheGlobe(t *testing.T) {
 		"BA200 XAA-XHB lands at its alternate XAA, 54 minutes later than its time: XHB is closed when it comes",
 		"BA210 XAA-XHB lands at its alternate XAA, 54 minutes later than its time: XHB is closed when it comes",
 	}
-	for wait := time.Now().Add(20 * time.Second); count(told[0])+count(told[1]) < 2 && time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); count(told[0])+count(told[1]) < 2 && time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
 	}
 	fly(694, 695)
 	n, raw := sent()
@@ -172,7 +171,7 @@ func TestAnAirportThatIsClosedFromTheGlobe(t *testing.T) {
 	}
 	// The globe turns the aircraft when the message reaches it.
 	turned := false
-	for wait := time.Now().Add(20 * time.Second); !turned && time.Now().Before(wait); time.Sleep(25 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !turned && time.Now().Before(wait); time.Sleep(25 * time.Millisecond) {
 		for _, p := range s.Eye.PlanesTo("XAA") {
 			turned = turned || (p.Flight == "BA200" && p.Diverted)
 		}

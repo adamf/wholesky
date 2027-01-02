@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"sort"
 	"testing"
 	"time"
@@ -27,7 +26,7 @@ import (
 // A flight that the plan flies is not announced: no message goes out, and
 // nothing is kept of it, so that a later cancellation of it is announced.
 func TestTheWorldTellsThePlanOfACancellationBeforeItsMessages(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s := bootWorld(t, Options{DecisionWindow: 3 * time.Second})
 	s.clock.Sync(time.Now(), 1, 0)

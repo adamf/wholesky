@@ -2,7 +2,6 @@ package sim
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -28,7 +27,7 @@ import (
 // flight. Each record then holds 1 flight that is not BA0100, in the
 // brand that was sold. Until 24 December 2026 a record had no brand.
 func TestAPassengerWhoIsMovedKeepsTheBrand(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, day := s.Tenants["BA"], s.BookingDate
@@ -88,7 +87,7 @@ func TestTheBrandLadderFromTheLeverToTheBooks(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world and fills 3 days")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	state := filepath.Join(t.TempDir(), "state.json")
 	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, BurnIn: 2, StateFile: state, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -381,7 +380,7 @@ func TestAWorldWithNoBrands(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, NoBrands: true, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {

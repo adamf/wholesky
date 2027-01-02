@@ -156,7 +156,7 @@ func TestALiveTravellerIsShownEachBrand(t *testing.T) {
 		seller := sh.codes[0][0]
 		s.bookOffer(ctx, s.GDSes[0], rand.New(rand.NewSource(int64(n))), tr, *sh, n)
 		surname := "DEMAND" + strings.Repeat("0", 6-len(itoa(n))) + itoa(n)
-		for wait := time.Now().Add(20 * time.Second); time.Now().Before(wait); time.Sleep(50 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(50 * time.Millisecond) {
 			recs, err := s.Tenants[seller].Store.ListPNRs(ctx, 1<<20)
 			if err != nil {
 				t.Fatal(err)
@@ -167,7 +167,7 @@ func TestALiveTravellerIsShownEachBrand(t *testing.T) {
 				}
 			}
 		}
-		t.Fatalf("%s has no record of %s after 20 seconds", seller, surname)
+		t.Fatalf("%s has no record of %s after %s", seller, surname, worldWait)
 		return nil
 	}
 	check := func(r *pnr.PNR, sh *shopped, seat bool) {

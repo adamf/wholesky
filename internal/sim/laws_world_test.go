@@ -123,7 +123,7 @@ func bootLawsOf(t testing.TB, m *world.Manifest) *Sim {
 // stopped and no program. stop stops the world, 1 time.
 func bootLawsWorld(t testing.TB, m *world.Manifest) (*Sim, func()) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, IROPSInterval: time.Hour, DecisionWindow: 20 * time.Second, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		cancel()
@@ -235,7 +235,7 @@ func (f lawFinding) String() string { return fmt.Sprintf("after %d (%s): %s", f.
 // idle waits until no desk is at work: a desk decides beside the command
 // that asked it.
 func (s *Sim) idle() {
-	for until := time.Now().Add(10 * time.Second); s.desksBusy.Load() > 0 && time.Now().Before(until); {
+	for until := time.Now().Add(worldWait); s.desksBusy.Load() > 0 && time.Now().Before(until); {
 		time.Sleep(200 * time.Microsecond)
 	}
 }

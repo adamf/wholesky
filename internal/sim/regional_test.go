@@ -439,7 +439,7 @@ func TestTheCrewsOfARegionalFlightAreItsOperators(t *testing.T) {
 // callsign is RRX4001. AA's own designator is AAX. One seat sold on
 // AA5001 is one record in AA's book and none in RR's.
 func TestARegionalFlightIsSoldByItsSellerAndFliesAsItsOperator(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, regionalRecord(), Options{GDSCount: 1, NoCrew: true, Regionals: RegionalsMainline,
 		Day: testDay(time.November, 26), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -461,7 +461,7 @@ func TestARegionalFlightIsSoldByItsSellerAndFliesAsItsOperator(t *testing.T) {
 	wire := strings.ToUpper(day.Format("02Jan"))
 	waitFor := func(what string, cond func() bool) {
 		t.Helper()
-		deadline := time.Now().Add(20 * time.Second)
+		deadline := time.Now().Add(worldWait)
 		for !cond() {
 			if time.Now().After(deadline) {
 				t.Fatalf("never saw %s", what)

@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"encoding/json"
 	"github.com/adamf/wholesky/internal/fill"
 	"io"
@@ -31,7 +30,7 @@ func TestTheRevenueDeskFromTheLeversToTheNextWindow(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world and fills 12 days")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	state := filepath.Join(t.TempDir(), "state.json")
 	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, BurnIn: 9, StateFile: state, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})

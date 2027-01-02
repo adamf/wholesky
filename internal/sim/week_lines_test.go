@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"testing"
@@ -27,7 +26,7 @@ import (
 // no calendar holds that).
 func TestAWorldOfWeekLinesIsFlownWithTheCalendar(t *testing.T) {
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
 	m := smallWorld(t)

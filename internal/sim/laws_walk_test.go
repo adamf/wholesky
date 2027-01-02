@@ -55,7 +55,7 @@ func oneTime(t *testing.T, step string, s *Sim, tn *host.Tenant, f world.Flight,
 // The same time again is no move: the lever refuses, and says that each
 // party holds the time.
 func TestDistributionHoldsTheLastTimeOfAFlight(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
 	s.clock.Sync(time.Now(), 360, 0)
@@ -69,7 +69,7 @@ func TestDistributionHoldsTheLastTimeOfAFlight(t *testing.T) {
 	held := func(want string) {
 		t.Helper()
 		got := "no record"
-		for until := time.Now().Add(20 * time.Second); time.Now().Before(until); time.Sleep(25 * time.Millisecond) {
+		for until := time.Now().Add(worldWait); time.Now().Before(until); time.Sleep(25 * time.Millisecond) {
 			rec, err := s.GDSStore.GetPNR(ctx, res.PNR.RecordLocator)
 			if err == nil && len(rec.Segments) > 0 {
 				if got = rec.Segments[0].DepartTime + " " + rec.Segments[0].Status; got == want+" TK" {
@@ -205,7 +205,7 @@ func TestDistributionHoldsTheLastTimeOfAFlight(t *testing.T) {
 //
 // After each step each party holds the time that the plan has.
 func TestARightFollowsTheLastTime(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookDelayed(ctx, t)
 	s, ba, day, late := b.s, b.ba, b.day, b.by["BA0100"]
@@ -325,7 +325,7 @@ func TestAWalkOfRetimes(t *testing.T) {
 // walkOfRetimes is the walk of 1 seed.
 func walkOfRetimes(t *testing.T, seed int64) {
 	{
-		ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+		ctx, cancel := testContext(t)
 		defer cancel()
 		b := bookDelayed(ctx, t)
 		s, ba, late := b.s, b.ba, b.by["BA0100"]
@@ -402,7 +402,7 @@ func acceptor(from int) int {
 // Until 31 December 2026 the list kept the 12 of the first pass, and had
 // 10 moved and 5 left for them.
 func TestAFlightThatIsCancelledAgainCountsEachPassengerOnce(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
@@ -550,7 +550,7 @@ func TestAFlightThatIsCancelledAgainCountsEachPassengerOnce(t *testing.T) {
 // and the refusal whole: the flight is scheduled, and the retime changes
 // nothing.
 func TestASeatHearsTheMovesAndTheRefusalOfARetime(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, _ := bootRerouteWorld(ctx, t, time.Hour)
 	mux := http.NewServeMux()
@@ -617,7 +617,7 @@ func TestASeatHearsTheMovesAndTheRefusalOfARetime(t *testing.T) {
 //     the latest time, 1,439 minutes after its schedule. It keeps its 120
 //     minutes.
 func TestACommandSaysWhatTheMachineSays(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, day := s.Tenants["BA"], s.BookingDate

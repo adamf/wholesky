@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -26,7 +25,7 @@ import (
 // 4,000,000 is revenue with the 200,000 and the 400,000, as it was before
 // fares were counted by the flight.
 func TestAFareIsRevenueWhenItsFlightLeaves(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	w := seatWorld{s}

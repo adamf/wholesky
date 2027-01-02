@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -39,7 +38,7 @@ func middayWorld(start int, zone string) *world.Manifest {
 // with the whole name list.
 func flyMidday(t *testing.T, start int, zone string) (steps []string, onBoard []int) {
 	t.Helper()
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	logged := &errorLines{}
 	s, err := Boot(ctx, middayWorld(start, zone), Options{GDSCount: 1, Still: true, Fill: 0.8, Warp: 600, Log: slog.New(logged)})

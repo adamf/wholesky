@@ -52,8 +52,8 @@ func TestAProjectionOfAVisitorHasBounds(t *testing.T) {
 		if rec.Code != 200 || len(out.Results) != 1 {
 			t.Fatalf("the projection: %d, %d results, want 200 and 1 result for 1 policy; %.200s", rec.Code, len(out.Results), rec.Body.String())
 		}
-	case <-time.After(90 * time.Second):
-		t.Fatal("a projection with 1e18 aircraft on the ground did not end in 90 s")
+	case <-time.After(worldWait):
+		t.Fatalf("a projection with 1e18 aircraft on the ground did not end in %s", worldWait)
 	}
 }
 

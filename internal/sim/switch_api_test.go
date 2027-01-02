@@ -34,7 +34,7 @@ func TestTheSwitchsOwnAPIIsTheOperators(t *testing.T) {
 	// The reads of the console's page stay open under /switch/, and the
 	// list of messages gives a stranger the id of a message that came in.
 	var id string
-	deadline := time.Now().Add(90 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for id == "" {
 		rec := do("GET", "/switch/api/messages?limit=200", "", nil)
 		if rec.Code != 200 {
@@ -54,7 +54,7 @@ func TestTheSwitchsOwnAPIIsTheOperators(t *testing.T) {
 		}
 		if id == "" {
 			if time.Now().After(deadline) {
-				t.Fatal("no message came in to the switch in 90 s")
+				t.Fatalf("no message came in to the switch in %s", worldWait)
 			}
 			time.Sleep(250 * time.Millisecond)
 		}

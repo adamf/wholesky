@@ -376,7 +376,7 @@ func TestTheWorldsServerPassesEveryPartOn(t *testing.T) {
 func answer(t *testing.T, s *Sim, code, token, option string) airline.Decision {
 	t.Helper()
 	var inbox []airline.Decision
-	for wait := time.Now().Add(10 * time.Second); len(inbox) == 0; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(inbox) == 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("%s was asked nothing", code)
 		}
@@ -434,7 +434,7 @@ func TestTheSeatIsAskedAboutLegsWithNoAircraft(t *testing.T) {
 	s.fate.Update(one, func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
 	s.askStranded(context.Background(), s.replan(one))
 	var asked []airline.Decision
-	for wait := time.Now().Add(10 * time.Second); len(asked) == 0; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(asked) == 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatal("the seat was asked nothing")
 		}
@@ -456,7 +456,7 @@ func TestTheSeatIsAskedAboutLegsWithNoAircraft(t *testing.T) {
 	if !strings.Contains(d.Options[2].Label, "ferry N1 ORD-BOS, 120 minutes in the air") || !strings.Contains(d.Options[3].Label, "its next leg UA22 BOS-JFK leaves at 1500") {
 		t.Errorf("the labels: %q and %q", d.Options[2].Label, d.Options[3].Label)
 	}
-	for wait := time.Now().Add(10 * time.Second); s.fate.Of(two).Cancelled; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); s.fate.Of(two).Cancelled; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("UA2 after the seat answered ferry: %+v", s.fate.Of(two))
 		}
@@ -465,7 +465,7 @@ func TestTheSeatIsAskedAboutLegsWithNoAircraft(t *testing.T) {
 	if fe := s.fate.Ferries("UA"); len(fe) != 1 || fe[0].Out != 7*60 || fe[0].In != 9*60 || fe[0].To != "BOS" {
 		t.Errorf("the ferry: %+v", fe)
 	}
-	for wait := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ; time.Sleep(10 * time.Millisecond) {
 		if _, held := s.deciding.Load(dayplan.Key(two)); !held {
 			break
 		}
@@ -576,7 +576,7 @@ func TestTheCrewSeatMayPositionAReserve(t *testing.T) {
 	}
 	go s.askCrew(context.Background(), back, s.fate.Of(back))
 	// While the seat is asked, the cancellation is not announced.
-	for wait := time.Now().Add(10 * time.Second); len(s.Airline.Inbox("UA")) == 0; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(s.Airline.Inbox("UA")) == 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatal("the seat was asked nothing")
 		}
@@ -591,7 +591,7 @@ func TestTheCrewSeatMayPositionAReserve(t *testing.T) {
 	if want := "position a reserve crew from ORD on UA13 ORD-LAX (leaves 1845)"; d.Options[1].Label != want {
 		t.Errorf("the choice reads %q, want %q", d.Options[1].Label, want)
 	}
-	for wait := time.Now().Add(10 * time.Second); s.fate.Of(back).Cancelled; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); s.fate.Of(back).Cancelled; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("the 1700 after the seat positioned a crew: %+v", s.fate.Of(back))
 		}
@@ -639,7 +639,7 @@ func TestACarrierThatNobodyRunsRecoversALine(t *testing.T) {
 		s.askStranded(context.Background(), s.replan(one))
 	}
 	said := func(s *Sim, words string) bool {
-		for wait := time.Now().Add(10 * time.Second); time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
 			for _, e := range s.Airline.Tape("UA") {
 				if e.Kind == "action" && strings.Contains(e.Text, words) {
 					return true
@@ -879,7 +879,7 @@ func TestTheDeskSendsHomeAnAircraftThatHasNoMoreLegs(t *testing.T) {
 		return s
 	}
 	said := func(s *Sim, words string) bool {
-		for wait := time.Now().Add(5 * time.Second); time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
 			for _, e := range s.Airline.Tape("UA") {
 				if e.Kind == "action" && strings.Contains(e.Text, words) {
 					return true

@@ -2,7 +2,6 @@ package sim
 
 import (
 	"bytes"
-	"context"
 	"encoding/json"
 	"io"
 	"log/slog"
@@ -76,7 +75,7 @@ func TestATrialThatTeachesTheForecaster(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world, fills 10 days and sells 19 days of trials")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	dir := t.TempDir()
 	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, BurnIn: 9, StateFile: filepath.Join(dir, "state.json"), Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})

@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"testing"
@@ -23,7 +22,7 @@ func TestTheReadersStartWhenTheTablesAreInPlace(t *testing.T) {
 	wasLobby, wasScores := lobbyEvery, scoresEvery
 	lobbyEvery, scoresEvery = time.Millisecond, time.Millisecond
 	defer func() { lobbyEvery, scoresEvery = wasLobby, wasScores }()
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -40,9 +39,9 @@ func TestTheReadersStartWhenTheTablesAreInPlace(t *testing.T) {
 		defer s.lobby.mu.RUnlock()
 		return len(s.lobby.rows)
 	}
-	for wait := time.Now().Add(10 * time.Second); rows() == 0; time.Sleep(5 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); rows() == 0; time.Sleep(5 * time.Millisecond) {
 		if time.Now().After(wait) {
-			t.Fatal("the lobby refresher did not read the world in 10 seconds")
+			t.Fatalf("the lobby refresher did not read the world in %s", worldWait)
 		}
 	}
 }

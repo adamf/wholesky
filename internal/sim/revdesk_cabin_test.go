@@ -220,7 +220,7 @@ func TestAStrategyForOneCabinMovesThatCabinsFrames(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world and fills 10 days")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s := bootManifest(t, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, BurnIn: 9, Day: oversoldDay})
 	// The clock is at 00:00 before the world sells anything: see

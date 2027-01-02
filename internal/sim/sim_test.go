@@ -62,7 +62,7 @@ func smallWorld(t *testing.T) *world.Manifest {
 // sockets, bookings settled in both dialects, and a flight day that reaches
 // the watcher. This is the claim the README makes, run on every go test.
 func TestBootBookAndFly(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 
 	m := smallWorld(t)
@@ -87,7 +87,7 @@ func TestBootBookAndFly(t *testing.T) {
 			t.Fatalf("book with %s (%s): %v", c.Designator, c.Format, err)
 		}
 		loc := res.PNR.RecordLocator
-		deadline := time.Now().Add(15 * time.Second)
+		deadline := time.Now().Add(worldWait)
 		for {
 			ok, err := s.Settled(ctx, loc)
 			if err != nil {
@@ -118,7 +118,7 @@ func TestBootBookAndFly(t *testing.T) {
 	if err := s.Tenants[tenant].Depart(ctx, f, time.Now().UTC().Truncate(24*time.Hour), "SKY001", 0); err != nil {
 		t.Fatalf("depart: %v", err)
 	}
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for s.Movements.Load() == before {
 		if time.Now().After(deadline) {
 			t.Fatalf("a departure was emitted and no movement event arrived at the watcher")
@@ -178,7 +178,7 @@ func TestBootBookAndFly(t *testing.T) {
 	// the Eye should hold carrier-to-GDS conversations and -- because
 	// availability goes to interline partners too -- at least one
 	// carrier-to-carrier edge. The switch never appears: it is plumbing.
-	deadline = time.Now().Add(20 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		edges := s.Eye.LogicalEdges()
 		toGDS, c2c, hasSwitch := false, false, false
@@ -249,7 +249,7 @@ func TestCompileIsDeterministic(t *testing.T) {
 // and every booking it holds on an affected flight lands on the
 // schedule-change queue -- which is what the map's halo counts.
 func TestChaosCloseAirportCascades(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -265,7 +265,7 @@ func TestChaosCloseAirportCascades(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		if ok, _ := s.Settled(ctx, res.PNR.RecordLocator); ok {
 			break
@@ -285,7 +285,7 @@ func TestChaosCloseAirportCascades(t *testing.T) {
 	}
 
 	// The cascade must reach the queue: at least the booking above.
-	deadline = time.Now().Add(20 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		// Worked or pending: the irops engine may already have moved them.
 		items, err := s.GDSStore.ListQueue(ctx, store.QueueFilter{Queue: store.QueueScheduleChange, IncludeWorked: true})
@@ -327,7 +327,7 @@ func TestChaosCloseAirportCascades(t *testing.T) {
 // settle again. The dashboards' link dots and the undeliverable series are
 // fed by what this test asserts from the stores.
 func TestChaosSeverAndRestoreLink(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -349,7 +349,7 @@ func TestChaosSeverAndRestoreLink(t *testing.T) {
 	}
 	waitFor := func(what string, cond func() bool) {
 		t.Helper()
-		deadline := time.Now().Add(20 * time.Second)
+		deadline := time.Now().Add(worldWait)
 		for !cond() {
 			if time.Now().After(deadline) {
 				t.Fatalf("timed out waiting for %s", what)
@@ -376,6 +376,7 @@ func TestChaosSeverAndRestoreLink(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Book during sever: %v", err)
 	}
+	// A window for a thing that must not come: the booking settles while the link of the carrier is cut.
 	time.Sleep(2 * time.Second)
 	if ok, _ := s.Settled(ctx, res.PNR.RecordLocator); ok {
 		t.Error("a booking settled while the carrier's link was severed")
@@ -468,7 +469,7 @@ func TestDelaysAreDeterministicAndShaped(t *testing.T) {
 // cancellation, and the bag messages tag real parties. All of it crosses
 // the switch to the watcher like any other traffic.
 func TestGroundStoryFromNameListToLoadsheet(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -489,7 +490,7 @@ func TestGroundStoryFromNameListToLoadsheet(t *testing.T) {
 		}
 		locs = append(locs, res.PNR.RecordLocator)
 	}
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for _, l := range locs {
 		for {
 			if ok, _ := s.Settled(ctx, l); ok {
@@ -520,7 +521,7 @@ func TestGroundStoryFromNameListToLoadsheet(t *testing.T) {
 	}
 	waitAt := func(st store.Store, kind string) *store.Message {
 		t.Helper()
-		deadline := time.Now().Add(15 * time.Second)
+		deadline := time.Now().Add(worldWait)
 		for {
 			if m := findAt(st, kind); m != nil {
 				return m
@@ -534,7 +535,7 @@ func TestGroundStoryFromNameListToLoadsheet(t *testing.T) {
 	key := dcs.Key{Flight: f.Carrier + f.Number, Date: strings.ToUpper(day.Format("02Jan")), Board: f.From}
 	waitDCS := func(cond func(*dcs.Flight) bool, what string) *dcs.Flight {
 		t.Helper()
-		deadline := time.Now().Add(15 * time.Second)
+		deadline := time.Now().Add(worldWait)
 		for {
 			if fl, err := tn.DCS.Flight(key); err == nil && cond(fl) {
 				return fl
@@ -573,7 +574,7 @@ func TestGroundStoryFromNameListToLoadsheet(t *testing.T) {
 	if _, err := s.GDS.Cancel(ctx, locs[0], gateway.CancelOptions{By: "test"}); err != nil {
 		t.Fatalf("Cancel: %v", err)
 	}
-	deadline = time.Now().Add(15 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		recs, _ := tn.Store.FindPNRsByFlight(ctx, f.Carrier+f.Number, key.Date, 100)
 		if len(recs) == 11 {
@@ -663,7 +664,7 @@ func TestGroundStoryFromNameListToLoadsheet(t *testing.T) {
 	// A no-show is written back onto the booking, which is the point of
 	// telling reservations at all.
 	if cnt.NoShow > 0 {
-		deadline = time.Now().Add(10 * time.Second)
+		deadline = time.Now().Add(worldWait)
 		for {
 			marked := 0
 			recs, _ := tn.Store.FindPNRsByFlight(ctx, f.Carrier+f.Number, key.Date, 100)
@@ -717,7 +718,7 @@ func TestGroundStoryFromNameListToLoadsheet(t *testing.T) {
 // The globe's drill-through: an aircraft resolves to the bookings riding on
 // it, straight from whichever channel sold them.
 func TestFlightDrillThroughFindsTheBookings(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 2, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -815,7 +816,7 @@ func TestSetWarpBounds(t *testing.T) {
 // The end of a simulated day clears the tenants' books of record: what was
 // booked for it has flown or not, and the next day starts clean.
 func TestEndOfDayPurgeClearsTenantBooks(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -829,7 +830,7 @@ func TestEndOfDayPurgeClearsTenantBooks(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		if ok, _ := s.Settled(ctx, res.PNR.RecordLocator); ok {
 			break
@@ -882,7 +883,7 @@ func TestSimClockSyncFollowsAnotherClock(t *testing.T) {
 // same city pair: the engine at the distribution system does the desk's
 // work, and the record ends up holding a live segment on another flight.
 func TestIROPSRebooksOffACancelledFlight(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, AVSInterval: 2 * time.Second, IROPSInterval: 500 * time.Millisecond,
@@ -921,7 +922,7 @@ func TestIROPSRebooksOffACancelledFlight(t *testing.T) {
 		t.Fatal(err)
 	}
 	loc := res.PNR.RecordLocator
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		if ok, _ := s.Settled(ctx, loc); ok {
 			break
@@ -934,7 +935,7 @@ func TestIROPSRebooksOffACancelledFlight(t *testing.T) {
 	// The alternative must be on free sale at the GDS before the engine
 	// looks, which is what the availability broadcast does.
 	altKey := avail.NewKey(alt.Carrier, alt.Number, s.BookingDate, alt.From, alt.To, "Y")
-	deadline = time.Now().Add(20 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		if _, ok, fresh := s.GDS.Avail.Lookup(altKey); ok && fresh {
 			break
@@ -955,7 +956,7 @@ func TestIROPSRebooksOffACancelledFlight(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	deadline = time.Now().Add(30 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		rec, err := s.GDSStore.GetPNR(ctx, loc)
 		if err != nil {
@@ -1018,7 +1019,7 @@ func TestIROPSRebooksOffACancelledFlight(t *testing.T) {
 // provider becomes the airline's MVT, the airline's flight plan reaches
 // air traffic services, and the tower's DEP reaches the airline.
 func TestAircraftReportsAndATSDriveTheDay(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -1036,7 +1037,7 @@ func TestAircraftReportsAndATSDriveTheDay(t *testing.T) {
 
 	waitFor := func(what string, cond func() bool) {
 		t.Helper()
-		deadline := time.Now().Add(20 * time.Second)
+		deadline := time.Now().Add(worldWait)
 		for !cond() {
 			if time.Now().After(deadline) {
 				t.Fatalf("never saw %s", what)
@@ -1129,7 +1130,7 @@ func TestAircraftReportsAndATSDriveTheDay(t *testing.T) {
 // goes out at T-180 is a real one, dozens of names from records written
 // before the day ran, and the same seed writes the same books.
 func TestFilledDayOpensWithFullNameLists(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -1170,7 +1171,7 @@ func TestFilledDayOpensWithFullNameLists(t *testing.T) {
 	}
 	// The list crosses the wire to the airport; give it a moment to land.
 	var sum *host.Summary
-	deadline := time.Now().Add(15 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for time.Now().Before(deadline) {
 		if got, ok := tn.Summarise(f.Carrier+f.Number, f.From); ok && got.Total >= len(recs) {
 			sum = got
@@ -1274,7 +1275,7 @@ func TestFilledDayOpensWithFullNameLists(t *testing.T) {
 // classes under the ladder, so a cheap class is unable while full fare is
 // still open.
 func TestBookingsArePricedAndClassesNest(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	// The world flies 30 days from now, which is what the advance purchase
@@ -1302,8 +1303,25 @@ func TestBookingsArePricedAndClassesNest(t *testing.T) {
 	if rec.Pricing == nil || rec.Pricing.Currency != "USD" || rec.Pricing.Total <= 0 || rec.Segments[0].FareBasis != "YOW" {
 		t.Fatalf("a booking at the GDS should be priced at full fare: %+v basis=%q", rec.Pricing, rec.Segments[0].FareBasis)
 	}
+	// The sell returns when the distribution system has the record. The
+	// carrier counts the seat when the sell has crossed the switch, some
+	// 300 microseconds later on a machine with no other work. The ladder
+	// below is read from the carrier's count, and a seat that is sold
+	// takes 1 from what each class under it may sell. On 31 December 2026,
+	// in a run of the package on a machine with other work, the carrier
+	// counted the seat between the read of the authorisation of N, 17,
+	// and the ask for 17 seats, and the answer was UC. So the test waits
+	// for the carrier's count before it reads the ladder.
+	booked, bookedOn := f, strings.ToUpper(s.BookingDate.Format("02Jan"))
+	within(t, "the carrier counts the seat that the distribution system sold", func() bool {
+		sold := 0
+		for _, n := range s.Tenants[booked.Carrier].Inventory.SoldByClass(booked.Carrier, booked.Number, bookedOn, booked.From, "Y") {
+			sold += n
+		}
+		return sold == 1
+	})
 	// The instrument panel counts the price when the record is first written.
-	for wait := time.Now().Add(5 * time.Second); s.Stats.RevenueTotal() == 0 && time.Now().Before(wait); {
+	for wait := time.Now().Add(worldWait); s.Stats.RevenueTotal() == 0 && time.Now().Before(wait); {
 		time.Sleep(50 * time.Millisecond)
 	}
 	if got := s.Stats.RevenueTotal(); got != rec.Pricing.Total {
@@ -1314,7 +1332,7 @@ func TestBookingsArePricedAndClassesNest(t *testing.T) {
 	// The leg earned the fare and the carrier's own fees. The taxes on the
 	// ticket are the governments' and the airports'.
 	earned := rec.Pricing.Base + rec.Pricing.CarrierFees
-	ledgerDeadline := time.Now().Add(5 * time.Second)
+	ledgerDeadline := time.Now().Add(worldWait)
 	for s.Ledger.Sum([]string{revenue.Key(f.Carrier, f.Number, f.From)}) != earned && time.Now().Before(ledgerDeadline) {
 		time.Sleep(25 * time.Millisecond)
 	}
@@ -1389,7 +1407,7 @@ func TestBookingsArePricedAndClassesNest(t *testing.T) {
 // anything has flown. The core's version of this panicked on a nil stats
 // collector and took every viewer's bar with it.
 func TestEyeStreamCarriesTheMoney(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -1401,7 +1419,9 @@ func TestEyeStreamCarriesTheMoney(t *testing.T) {
 	s.Eye.Routes(mux)
 	srv := httptest.NewServer(mux)
 	defer srv.Close()
-	rctx, rcancel := context.WithTimeout(ctx, 6*time.Second)
+	// The read ends at the first stats event. The limit is for a stream
+	// that has none.
+	rctx, rcancel := context.WithTimeout(ctx, worldWait)
 	defer rcancel()
 	req, _ := http.NewRequestWithContext(rctx, "GET", srv.URL+"/eye/stream", nil)
 	resp, err := http.DefaultClient.Do(req)

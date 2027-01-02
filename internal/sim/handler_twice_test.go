@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -28,7 +27,7 @@ import (
 // of a carrier on the fleet board, are refused with 403 without the
 // world's key. Under the race detector the old code fails here.
 func TestAHandlerOfTheWorldIsBuiltByTwoAtATime(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, lawsManifest(), Options{Console: "127.0.0.1:0", AllowPrivatePeers: true, GDSCount: 1, IROPSInterval: time.Hour, LinkSecret: "keep", Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {

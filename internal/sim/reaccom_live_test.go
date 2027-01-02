@@ -144,7 +144,7 @@ func bootRerouteWorldIn(ctx context.Context, t *testing.T, interval time.Duratio
 // BA's own system leaves the booking alone, and counts its 1 seat as
 // held elsewhere.
 func TestADistributionSystemsBookingGoesTheSameWays(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, 200*time.Millisecond)
 	ba, day := s.Tenants["BA"], s.BookingDate
@@ -162,7 +162,7 @@ func TestADistributionSystemsBookingGoesTheSameWays(t *testing.T) {
 		t.Fatal(err)
 	}
 	loc := res.PNR.RecordLocator
-	for wait := time.Now().Add(20 * time.Second); ; time.Sleep(25 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ; time.Sleep(25 * time.Millisecond) {
 		if ok, _ := s.Settled(ctx, loc); ok {
 			break
 		}
@@ -189,7 +189,7 @@ func TestADistributionSystemsBookingGoesTheSameWays(t *testing.T) {
 		}
 		return strings.Join(out, ", ")
 	}
-	for wait := time.Now().Add(40 * time.Second); held() != "BA0400 HK"; time.Sleep(50 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); held() != "BA0400 HK"; time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("the distribution system's record holds %q, want BA0400 alone", held())
 		}
@@ -205,7 +205,7 @@ func TestADistributionSystemsBookingGoesTheSameWays(t *testing.T) {
 		}
 		return true
 	}
-	for wait := time.Now().Add(20 * time.Second); !agreed(); time.Sleep(50 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !agreed(); time.Sleep(50 * time.Millisecond) {
 		if time.Now().After(wait) {
 			for n, k := range want {
 				t.Errorf("%s has %d seats sold, want %d", n, soldOn(ba, by[n], day), k)
@@ -263,7 +263,7 @@ func TestADistributionSystemsBookingGoesTheSameWays(t *testing.T) {
 // engine finds it no other way to XCC, and it keeps BA0400. Until 24
 // December 2026 no party answered.
 func TestTheCarrierMovesThePassengersOfItsOwnBook(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, lh, day := s.Tenants["BA"], s.Tenants["LH"], s.BookingDate
@@ -343,6 +343,7 @@ func TestTheCarrierMovesThePassengersOfItsOwnBook(t *testing.T) {
 	}
 	// A booking that is moved is no new sale: the ledger has its fare
 	// once.
+	// A window for a thing that must not come: a second count of the fare of a booking that is moved.
 	time.Sleep(300 * time.Millisecond)
 	if got := s.Ledger.Total(); got != 60000 {
 		t.Errorf("the ledger has %d cents after the passengers were moved, want the 60000 it had", got)
@@ -369,7 +370,7 @@ func TestTheCarrierMovesThePassengersOfItsOwnBook(t *testing.T) {
 	// The airport of BA0102 hears of the 2 in an ADL.
 	key := dcs.Key{Flight: "BA0102", Date: wire, Board: "XAA"}
 	onList := 0
-	for wait := time.Now().Add(10 * time.Second); time.Now().Before(wait) && onList != 2; time.Sleep(25 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); time.Now().Before(wait) && onList != 2; time.Sleep(25 * time.Millisecond) {
 		onList = 0
 		if fl, err := ba.DCS.Flight(key); err == nil {
 			for _, p := range fl.Passengers {
@@ -462,7 +463,7 @@ func TestACancelledFlightOfAFilledDayGivesUpItsSeats(t *testing.T) {
 	if raceEnabled {
 		t.Skip("a filled world and 1,175 passengers moved: the 2 tests of the world worked by hand run the same code under the race detector")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Fill: 0.85, FillSeed: 3, IROPSInterval: time.Hour, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {

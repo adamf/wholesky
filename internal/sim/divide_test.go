@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"sort"
 	"strings"
 	"testing"
@@ -29,7 +28,7 @@ import (
 // 3: law L13 had the flight as short until it left ("AF0013 from CDG: the
 // inventory has 3 seats sold and the books have 1" in 2 live worlds).
 func TestADividedBookingKeepsItsSeatsInTheBook(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s := bootWorld(t, Options{GDSCount: 1, Still: true})
 	s.clock.Sync(time.Now(), 6*60, 0)

@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"os"
@@ -80,7 +79,7 @@ func testDay(month time.Month, day int, other ...time.Time) time.Time {
 // A world that names its day flies that day and month, on the next such
 // date, and says so in its books.
 func TestAWorldFliesTheDayItNames(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	// 8 June, or 8 December on the days of the year when no world can fly
 	// 8 June.
@@ -171,7 +170,7 @@ func TestAWorldRefusesADayThatItCannotFly(t *testing.T) {
 	if today.Hour() == 0 && today.Minute() == 0 {
 		t.Skip("at 00:00 UTC the date 14 days back can be named")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	for _, back := range []int{1, 14} {
 		s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Day: today.AddDate(0, 0, -back), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})

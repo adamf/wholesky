@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"net/http"
@@ -17,7 +16,7 @@ import (
 // the agent's book, the region settles its carriers' books, and the core
 // merges the two views and proxies for a file it does not hold.
 func TestSettlementFederatesAcrossMachines(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -45,7 +44,7 @@ func TestSettlementFederatesAcrossMachines(t *testing.T) {
 
 	waitFor := func(what string, cond func() bool) {
 		t.Helper()
-		deadline := time.Now().Add(30 * time.Second)
+		deadline := time.Now().Add(worldWait)
 		for !cond() {
 			if time.Now().After(deadline) {
 				t.Fatalf("timed out waiting for %s", what)

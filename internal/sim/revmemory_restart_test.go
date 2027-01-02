@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"testing"
 	"time"
 
@@ -27,7 +26,7 @@ func TestAWorldThatStartsAgainHasWhatItsCarriersLearned(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world and sells 14 days")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	state := t.TempDir() + "/state.json"
 	// Monday 25 January 2027: the 14 days before it have 2 Tuesdays and 2

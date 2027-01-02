@@ -1,12 +1,10 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"math/rand"
 	"testing"
-	"time"
 
 	"github.com/adamf/jetway/pkg/pnr"
 )
@@ -16,7 +14,7 @@ import (
 // parties divide, and NDC orders arrive over HTTP. Driving travellers
 // synchronously with a fixed seed, all of it must show up in the GDS store.
 func TestDemandWalksEveryLifecyclePath(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})

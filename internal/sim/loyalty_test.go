@@ -65,7 +65,7 @@ func TestTheProgrammeFromTheLeverToTheBooks(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world and fills 3 days")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	state := filepath.Join(t.TempDir(), "state.json")
 	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, BurnIn: 2, Loyalty: true, StateFile: state, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -751,7 +751,7 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world, fills a day and flies 60 flights")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, Loyalty: true, IROPSInterval: time.Hour, Day: memberDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -785,12 +785,12 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 		if err := tn.SendPNL(ctx, f, day); err != nil {
 			t.Fatalf("%s: the name list: %v", key, err)
 		}
-		for until := time.Now().Add(time.Minute); ; time.Sleep(2 * time.Millisecond) {
+		for until := time.Now().Add(worldWait); ; time.Sleep(2 * time.Millisecond) {
 			if fl, err := tn.DCS.Flight(key); err == nil && fl.Complete {
 				break
 			}
 			if time.Now().After(until) {
-				t.Fatalf("%s: the airport did not have the name list after 1 minute", key)
+				t.Fatalf("%s: the airport did not have the name list after %s", key, worldWait)
 			}
 		}
 		for _, minutes := range []int{150, 120, 90, 60, 46} {
@@ -924,7 +924,7 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 // A world with no programmes has none on its desk and none on its
 // scorecard, its fill runs none, and the lever says so.
 func TestAWorldWithNoProgramme(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {

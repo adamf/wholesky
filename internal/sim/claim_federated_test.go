@@ -16,7 +16,7 @@ import (
 // the token; the pack names the core's switch (the internal address, since
 // this world publishes none); a node with the token comes up on the core.
 func TestClaimAcrossMachinesSetsTheTokenOnTheCore(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -44,7 +44,7 @@ func TestClaimAcrossMachinesSetsTheTokenOnTheCore(t *testing.T) {
 		}
 	}
 	live := func() bool { return strings.Contains(strings.Join(core.Sim.Switch.LivePeers(), ","), code) }
-	deadline := time.Now().Add(30 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for !live() {
 		if time.Now().After(deadline) {
 			t.Fatal("the region's tenant never dialled the core")
@@ -60,7 +60,7 @@ func TestClaimAcrossMachinesSetsTheTokenOnTheCore(t *testing.T) {
 	if pack.Switch == "" || len(pack.Token) != 32 || pack.Token == linkToken("fed", code) {
 		t.Fatalf("pack from the region: switch %q token %q", pack.Switch, pack.Token)
 	}
-	deadline = time.Now().Add(10 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for live() {
 		if time.Now().After(deadline) {
 			t.Fatal("the core still counts the severed tenant live")
@@ -90,10 +90,10 @@ func TestClaimAcrossMachinesSetsTheTokenOnTheCore(t *testing.T) {
 	go cl.Run(nctx)
 	select {
 	case <-up:
-	case <-time.After(10 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatalf("the node never came up on the core at %s", pack.Switch)
 	}
-	deadline = time.Now().Add(10 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for !live() {
 		if time.Now().After(deadline) {
 			t.Fatal("the node with the token is not live on the core")
@@ -104,7 +104,7 @@ func TestClaimAcrossMachinesSetsTheTokenOnTheCore(t *testing.T) {
 	if err := r.Sim.Unclaim(code); err != nil {
 		t.Fatal(err)
 	}
-	deadline = time.Now().Add(10 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for core.Sim.External(code) {
 		if time.Now().After(deadline) {
 			t.Fatal("the core still holds the carrier external after unclaim")
@@ -117,7 +117,7 @@ func TestClaimAcrossMachinesSetsTheTokenOnTheCore(t *testing.T) {
 	// The core's switch asks for the token of the region's tenant again,
 	// and the tenant has its link. Before, the core's switch had no token
 	// for the carrier, and it refused the tenant from then on.
-	deadline = time.Now().Add(60 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for !live() {
 		if time.Now().After(deadline) {
 			t.Fatal("the region's tenant is not on the core's switch 60 s after the carrier was given back")

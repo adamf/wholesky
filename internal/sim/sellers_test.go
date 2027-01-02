@@ -105,7 +105,7 @@ func TestWhoSoldTheTicket(t *testing.T) {
 	}
 	// The ledger: the carriers' own sales are counted, and the agencies
 	// have accounts with what the distribution system paid them.
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	var direct, incentive int64
 	var sold []string
 	for time.Now().Before(deadline) {
@@ -178,7 +178,7 @@ func TestACarrierHoldsItsLastSeatsForItsOwnSite(t *testing.T) {
 		return g.GW.Avail.Status(avail.NewKey(code, f.Number, s.BookingDate, f.From, f.To, class))
 	}
 	told := func(code string, f worldFlight, class string, want avail.Status) bool {
-		for deadline := time.Now().Add(30 * time.Second); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+		for deadline := time.Now().Add(worldWait); time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 			if status(code, f, class) == want {
 				return true
 			}
@@ -246,7 +246,7 @@ func TestACarrierHoldsItsLastSeatsForItsOwnSite(t *testing.T) {
 		t.Fatal(err)
 	}
 	answer := "HN"
-	for deadline := time.Now().Add(30 * time.Second); answer == "HN" && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
+	for deadline := time.Now().Add(worldWait); answer == "HN" && time.Now().Before(deadline); time.Sleep(50 * time.Millisecond) {
 		if rec, err := s.GDSStore.GetPNR(ctx, res.PNR.RecordLocator); err == nil {
 			answer = rec.Segments[0].Status
 		}

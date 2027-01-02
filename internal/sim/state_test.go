@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"os"
@@ -17,7 +16,7 @@ import (
 func TestStateSurvivesARestart(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{Log: log, AllowPrivatePeers: true, StateFile: path, LinkSecret: "keep"})
@@ -40,7 +39,7 @@ func TestStateSurvivesARestart(t *testing.T) {
 	// A fare filed is a fare after the restart.
 	f := s.Flights[code][0]
 	s.fileFare(code, f.From, f.To, 0.85)
-	deadline := time.Now().Add(5 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		if b, err := os.ReadFile(path); err == nil && len(b) > 0 && time.Since(time.Now()) < time.Second {
 			if string(b) != "" && containsAll(string(b), code, "Adam", "node.example", "0.85") {
@@ -111,7 +110,7 @@ func indexOf(s, sub string) int {
 func TestAStoppedWorldWritesItsStateOnceAndNoMore(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{Log: log, AllowPrivatePeers: true, StateFile: path, LinkSecret: "keep"})
@@ -135,6 +134,7 @@ func TestAStoppedWorldWritesItsStateOnceAndNoMore(t *testing.T) {
 		t.Fatal(err)
 	}
 	s.saveState()
+	// A window for a thing that must not come: a write of the state by a world that is stopped.
 	time.Sleep(800 * time.Millisecond)
 	// The day's files are the day keeper's: they are written at the stop
 	// and they stay.

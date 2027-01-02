@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"fmt"
 	"log/slog"
 	"strings"
@@ -62,7 +61,7 @@ func TestTheAlternativesAfterACancellationAreOfTheCarriersMinute(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s := bootEarly(ctx, t)
 	date := s.dateOf("BB")
@@ -101,7 +100,7 @@ func TestAFlightInTheAirWhenADayBegins(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := earlyWorld()
 	for j, iata := range []string{"XAH", "XAS"} {
@@ -207,7 +206,7 @@ func TestACarrierInTheDayBeforeHearsOfItsDefects(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 6*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	first := ""
 	for i := 100; i < 400000 && first == ""; i++ {

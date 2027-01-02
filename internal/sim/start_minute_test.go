@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"math"
@@ -49,7 +48,7 @@ func TestAWorldStartsAtTheMinuteThatItNames(t *testing.T) {
 	}
 
 	for _, bad := range []float64{dayMinutes, -1} {
-		ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+		ctx, cancel := testContext(t)
 		minute := bad
 		w, err := Boot(ctx, smallWorld(t), Options{Warp: warp, StartMinute: &minute, AllowPrivatePeers: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 		if err == nil {

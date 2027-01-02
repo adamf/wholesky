@@ -74,7 +74,7 @@ func TestSeatRunsACarrier(t *testing.T) {
 		tn.Retime(ctx, f, s.BookingDate, 52, 47) //nolint:errcheck
 	}()
 	var inbox []airline.Decision
-	deadline := time.Now().Add(2 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for len(inbox) == 0 && time.Now().Before(deadline) {
 		time.Sleep(20 * time.Millisecond)
 		inbox = s.Airline.Inbox(cc)
@@ -157,7 +157,7 @@ func TestSeatRunsACarrier(t *testing.T) {
 // done to a flight before the airport has the flight, and it shows no
 // passengers boarded on a flight whose door has not reported.
 func TestTheBoardShowsTheCarriersNotesBeforeTheAirportHasTheFlight(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {

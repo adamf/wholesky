@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"strings"
@@ -45,7 +44,7 @@ func TestTheEveningIsOfTomorrowsFlightAndTheMorningOfYesterdays(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	monday := time.Date(2027, 1, 25, 0, 0, 0, 0, time.UTC)
 	m := smallWorld(t)
@@ -98,7 +97,7 @@ func TestTheEveningIsOfTomorrowsFlightAndTheMorningOfYesterdays(t *testing.T) {
 			at := f.DepMin - 180 + 24*60
 			fly(at-2, at+2)
 		}
-		for wait := time.Now().Add(30 * time.Second); !open(control); time.Sleep(25 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); !open(control); time.Sleep(25 * time.Millisecond) {
 			if time.Now().After(wait) {
 				t.Fatalf("the name list of %s%s, which flies each day, did not open its flight at the airport", control.Carrier, control.Number)
 			}
@@ -129,6 +128,7 @@ func TestTheEveningIsOfTomorrowsFlightAndTheMorningOfYesterdays(t *testing.T) {
 		}
 	}
 	evening()
+	// A window for a thing that must not come: the name list of a flight that is off.
 	time.Sleep(300 * time.Millisecond)
 	if open(early) {
 		t.Errorf("on the Monday evening the airport got the name list of %s%s, which is off on the Tuesday", early.Carrier, early.Number)
@@ -147,7 +147,7 @@ func TestTheEveningIsOfTomorrowsFlightAndTheMorningOfYesterdays(t *testing.T) {
 		t.Errorf("a world that starts in the first hours of the Tuesday does not have %s%s in the air: it left at %s on the Monday and lands at %s", late.Carrier, late.Number, hhmm(late.DepMin), hhmm(late.ArrMin))
 	}
 	evening()
-	for wait := time.Now().Add(30 * time.Second); !open(early); time.Sleep(25 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !open(early); time.Sleep(25 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("on the Tuesday evening the airport did not get the name list of %s%s, which flies on the Wednesday at %s", early.Carrier, early.Number, hhmm(early.DepMin))
 		}

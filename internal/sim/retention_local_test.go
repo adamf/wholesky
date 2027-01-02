@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"log/slog"
 	"strings"
 	"testing"
@@ -34,7 +33,7 @@ func TestTheBookKeepsAFlightThatLeavesAfterTheUTCMidnight(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	at := 700.0
 	s, err := Boot(ctx, earlyWorld(), Options{GDSCount: 1, Still: true, Warp: 600, clockAt: &at, Log: slog.New(&errorLines{})})

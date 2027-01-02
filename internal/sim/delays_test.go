@@ -39,7 +39,7 @@ func delayedWith(t *testing.T, from int, lo, hi float64) int {
 // flight, and gives the flight's list.
 func delayEnds(t *testing.T, tn *host.Tenant, f world.Flight) host.Delayed {
 	t.Helper()
-	for wait := time.Now().Add(30 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
 		if d, ok := tn.DelayOf(f); ok && !d.Working {
 			return d
 		}
@@ -191,7 +191,7 @@ func couponsOf(t *testing.T, tn *host.Tenant, locator string) (rec *pnr.PNR, by 
 // flight, and BA0100 has 9 seats sold: A, E, J and the booking held
 // elsewhere. Each fare stays in the ledger.
 func TestThePassengersOfALongDelayAnswer(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookDelayed(ctx, t)
 	s, ba, day, late := b.s, b.ba, b.day, b.by["BA0100"]
@@ -340,6 +340,7 @@ func TestThePassengersOfALongDelayAnswer(t *testing.T) {
 	if page.Code != http.StatusOK || len(one.List) != 8 || answered != 5 || connects != 1 {
 		t.Errorf("the server has the delayed flight as %d with %d bookings, %d answers and %d that connect, want 200, 8, 5 and 1", page.Code, len(one.List), answered, connects)
 	}
+	// A window for a thing that must not come: a change of the total of the ledger when B has its money back.
 	time.Sleep(300 * time.Millisecond)
 	if got := s.Ledger.Total(); got != 330000 || !s.Ledger.Holds(b.b) {
 		t.Errorf("the ledger has %d cents after B had its money back, and holds B %v: want the 330000 that it had, and true", got, s.Ledger.Holds(b.b))
@@ -378,6 +379,7 @@ func TestThePassengersOfALongDelayAnswer(t *testing.T) {
 	if _, by := couponsOf(t, ba, b.e); by[pnr.CouponOpen] != 4 {
 		t.Errorf("E has the coupons %v, want its 4 open", by)
 	}
+	// A window for a thing that must not come: a change of the total of the ledger.
 	time.Sleep(300 * time.Millisecond)
 	if got := s.Ledger.Total(); got != 330000 {
 		t.Errorf("the ledger has %d cents at the end, want the 330000 that it had", got)
@@ -424,7 +426,7 @@ func TestAPartyOfALongDelayAtTheAirportAsksForTheMoneyBack(t *testing.T) {
 		refunded bool
 	}{{"checked in", true}, {"another airport", false}} {
 		t.Run(c.name, func(t *testing.T) {
-			ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+			ctx, cancel := testContext(t)
 			defer cancel()
 			b := bookDelayed(ctx, t)
 			s, ba, day, late := b.s, b.ba, b.day, b.by["BA0100"]
@@ -559,7 +561,7 @@ func TestTheFaresOfADelayedFlight(t *testing.T) {
 // the delay has nobody with the money back, and the cancellation has the 5
 // passengers left.
 func TestAPartyOfADelayedFlightThatIsThenCancelled(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
 	s.clock.Sync(time.Now(), 360, 0)
@@ -616,7 +618,7 @@ func TestAPartyOfADelayedFlightThatIsThenCancelled(t *testing.T) {
 // A cancels its own booking at 06:30, before it comes to the airport. A
 // party that no longer holds the flight is not asked: nobody accepted.
 func TestTheAnswersToADelayAreTheSameWithNobodyTold(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookDelayed(ctx, t)
 	s, ba, day, late := b.s, b.ba, b.day, b.by["BA0100"]
@@ -691,7 +693,7 @@ func TestTheAnswersToADelayAreTheSameWithNobodyTold(t *testing.T) {
 // asked about BA0304: that flight has 2 passengers, and 1 with the money
 // back.
 func TestTheLengthOfADelayThatAPassengerAnswers(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
 	s.clock.Sync(time.Now(), 360, 0)
@@ -767,7 +769,7 @@ func TestTheLengthOfADelayThatAPassengerAnswers(t *testing.T) {
 // Q on BA0200, as in the test above. BA0102 is 299 minutes late, and
 // nobody answers. BA0200 is 300 minutes late, and Q has the money back.
 func TestTheLengthOfADelayUnderRegulation261(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "Germany")
 	s.clock.Sync(time.Now(), 360, 0)
@@ -816,7 +818,7 @@ func TestTheLengthOfADelayUnderRegulation261(t *testing.T) {
 // carriers with no agreement, 9 per cent: 54,600 cents. B has its 30,000
 // back.
 func TestAPartyOfADelayedFlightGoesToAnotherCarrier(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookDelayed(ctx, t)
 	s, ba, late := b.s, b.ba, b.by["BA0100"]
@@ -837,7 +839,10 @@ func TestAPartyOfADelayedFlightGoesToAnotherCarrier(t *testing.T) {
 	if m := partiesOf(d)[b.j]; m.Kind != kindOther || m.Carrier != "LH" || len(m.To) != 1 || !strings.HasPrefix(m.To[0], "LH0902 ") {
 		t.Errorf("J is %+v, want it on LH0902", m)
 	}
-	time.Sleep(300 * time.Millisecond)
+	until(func() bool {
+		sc := w.scoreAt("BA", 360)
+		return sc.Costs["refunds"] == 30000 && sc.Costs[costOtherCarriers] == 54600
+	})
 	if sc := w.scoreAt("BA", 360); sc.Costs["refunds"] != 30000 || sc.Costs[costOtherCarriers] != 54600 {
 		t.Errorf("the scorecard has refunds of %d and %d for seats on other carriers, want 30000 and 54600", sc.Costs["refunds"], sc.Costs[costOtherCarriers])
 	}
@@ -866,7 +871,7 @@ func TestAPartyOfADelayedFlightGoesToAnotherCarrier(t *testing.T) {
 //
 // The line is the same when D and H have been to the airport.
 func TestTheCompensationOfACancelledFlightByTheNewFlights(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	b := bookToldIn(ctx, t, "Germany", 0, 1)
 	s, ba, dead := b.s, b.ba, b.by["BA0100"]
@@ -885,7 +890,7 @@ func TestTheCompensationOfACancelledFlightByTheNewFlights(t *testing.T) {
 	if list[b.e].Left == "" || !list[b.b].Refunded || list[b.c].Answer != host.AnswerAnother {
 		t.Fatalf("E is %+v, B %+v and C %+v: want E left, B with the money back and C on another flight", list[b.e], list[b.b], list[b.c])
 	}
-	time.Sleep(300 * time.Millisecond)
+	until(func() bool { return w.scoreAt("BA", 360).Costs["passenger rights"] == 264000 })
 	if sc := w.scoreAt("BA", 360); sc.Costs["passenger rights"] != 264000 {
 		t.Errorf("the scorecard owes the passengers %d cents at 06:00, want 264000", sc.Costs["passenger rights"])
 	}
@@ -946,7 +951,7 @@ func TestTheCompensationOfACancelledFlightByTheNewFlights(t *testing.T) {
 // more. Read against the cancelled flight alone, BA0602 lands 660 minutes
 // after BA0100, and K was owed 27,000 cents.
 func TestAPartyThatKeepsItsFlightOnwardIsNotLate(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "Germany")
 	s.clock.Sync(time.Now(), 360, 0)
@@ -981,7 +986,7 @@ func TestAPartyThatKeepsItsFlightOnwardIsNotLate(t *testing.T) {
 	if m := byLocator(r)[recs[0].RecordLocator]; m.Late != 0 || m.Early != 0 || m.Kind != kindConnection {
 		t.Errorf("K is %+v, want it over a connection of the carrier's own, 0 minutes late", m)
 	}
-	time.Sleep(300 * time.Millisecond)
+	until(func() bool { return w.scoreAt("BA", 360).Costs["passenger rights"] == 1500 })
 	if sc := w.scoreAt("BA", 360); sc.Costs["passenger rights"] != 1500 {
 		t.Errorf("the scorecard owes the passengers %d cents, want the 1500 of the meal of K", sc.Costs["passenger rights"])
 	}

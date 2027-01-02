@@ -344,7 +344,7 @@ func TestTheDeskSendsTheAircraftOfADivertedFlightHome(t *testing.T) {
 // line, the carrier sends 1 diversion message, and the operations centre
 // lists the flight.
 func TestTheTapeSaysWhereThePassengersOfADivertedFlightGo(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, day, f := s.Tenants["BA"], s.BookingDate, by["BA0200"]

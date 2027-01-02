@@ -70,7 +70,7 @@ func TestThroughCheckInCrossesCarriers(t *testing.T) {
 	key2 := dcs.Key{Flight: f2.Carrier + f2.Number, Date: date, Board: f2.From}
 	waitFlight := func(tn *host.Tenant, key dcs.Key, cond func(*dcs.Flight) bool, what string) *dcs.Flight {
 		t.Helper()
-		deadline := time.Now().Add(20 * time.Second)
+		deadline := time.Now().Add(worldWait)
 		for {
 			fl, err := tn.DCS.Flight(key)
 			if err == nil && cond(fl) {

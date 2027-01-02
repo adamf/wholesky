@@ -80,7 +80,7 @@ func flies(s *Sim, f world.Flight) {
 // cancellation and never after it, so the flight stayed cancelled and
 // closed for sale all the next day, with no check-in.
 func TestACancellationEndsWithItsDay(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -107,7 +107,7 @@ func TestACancellationEndsWithItsDay(t *testing.T) {
 	s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "cancelled by operations", "A" })
 	sky := s.aloftAt(day, 20*60)
 	s.flyFlights(ctx, day, 20*60, 21*60, sky)
-	for wait := time.Now().Add(20 * time.Second); !tn.Cancelled(f, day); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !tn.Cancelled(f, day); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatal("the cancellation was never announced")
 		}
@@ -164,7 +164,7 @@ func TestACancellationEndsWithItsDay(t *testing.T) {
 // same number. At 01:00 today's flight is still cancelled at the
 // airport: the hour belongs to a cancellation that ended at midnight.
 func TestYesterdaysCancelledFlightLeavesTodaysAlone(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -180,7 +180,7 @@ func TestYesterdaysCancelledFlightLeavesTodaysAlone(t *testing.T) {
 	s.fate.Update(f, why)
 	sky := s.aloftAt(day, 20*60)
 	s.flyFlights(ctx, day, 20*60, 24*60, sky)
-	for wait := time.Now().Add(20 * time.Second); !tn.Cancelled(f, day); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !tn.Cancelled(f, day); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatal("the cancellation was never announced")
 		}
@@ -217,7 +217,7 @@ func TestYesterdaysCancelledFlightLeavesTodaysAlone(t *testing.T) {
 // still there: the day's end gives the flight back for sale, and does
 // not take what is the next flight's.
 func TestACancelledEarlyFlightDoesNotStopTheNextOne(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -236,7 +236,7 @@ func TestACancelledEarlyFlightDoesNotStopTheNextOne(t *testing.T) {
 	s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "crew: no legal crew", "A" })
 	sky := s.aloftAt(day, 0)
 	s.flyFlights(ctx, day, -1, 10, sky)
-	for wait := time.Now().Add(20 * time.Second); !tn.Cancelled(f, day); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !tn.Cancelled(f, day); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatal("the cancellation was never announced")
 		}
@@ -283,7 +283,7 @@ func TestACancelledEarlyFlightDoesNotStopTheNextOne(t *testing.T) {
 // each day. The landing once took everything under the key with it, the
 // cancellation also, and today's flight went back on sale.
 func TestALandingLeavesTodaysCancellationAlone(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -392,7 +392,7 @@ func eveningFlightAt(t *testing.T, s *Sim) (string, world.Flight) {
 // later day. The carrier also kept it cancelled: the hour it would have
 // landed was passed over while the airport was closed.
 func TestAClosuresCancellationsEndWithTheDay(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, NoCrew: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -456,7 +456,7 @@ func TestAClosuresCancellationsEndWithTheDay(t *testing.T) {
 // Left to the plan alone, the new day's flights at a closed airport were
 // neither flown nor cancelled, and nobody told their passengers.
 func TestAnAirportClosedOverMidnightCancelsTheNextDay(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, NoCrew: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -478,7 +478,7 @@ func TestAnAirportClosedOverMidnightCancelsTheNextDay(t *testing.T) {
 		_, told := s.announced.Load(dayplan.Key(f))
 		return told && s.fate.Of(f).Cancelled && tn.Cancelled(f, day)
 	}
-	for wait := time.Now().Add(20 * time.Second); !cancelled(); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !cancelled(); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			_, told := s.announced.Load(dayplan.Key(f))
 			t.Fatalf("the airport is still closed, and the new day's flight is not cancelled: plan %v, airport %v, announced %v", s.fate.Of(f).Cancelled, tn.Cancelled(f, day), told)
@@ -512,7 +512,7 @@ func TestAnAirportClosedOverMidnightCancelsTheNextDay(t *testing.T) {
 // reached when its departure minute comes was once passed over: it did
 // not leave and it was not cancelled.
 func TestAFlightDueAtAClosedAirportIsCancelled(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, NoCrew: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -541,7 +541,7 @@ func TestAFlightDueAtAClosedAirportIsCancelled(t *testing.T) {
 	if !fate.Cancelled || fate.Code != "B" || !strings.Contains(fate.Reason, iata) {
 		t.Fatalf("a flight due out of a closed airport is not cancelled in the plan: %+v", fate)
 	}
-	for wait := time.Now().Add(20 * time.Second); !tn.Cancelled(f, day); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !tn.Cancelled(f, day); time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatal("the cancellation was never announced")
 		}
@@ -563,7 +563,7 @@ func TestAFlightDueAtAClosedAirportIsCancelled(t *testing.T) {
 // flight cancelled at the airport after midnight had let the day's
 // cancellations go. The mark then stood all the next day.
 func TestACancellationIsAnnouncedWithinItsDay(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, NoCrew: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -598,7 +598,7 @@ func TestACancellationIsAnnouncedWithinItsDay(t *testing.T) {
 	s.turn.Unlock()
 	select {
 	case <-done:
-	case <-time.After(20 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the announcement never went out")
 	}
 	if !told() || !tn.Cancelled(f, day) {
@@ -619,7 +619,7 @@ func TestACancellationIsAnnouncedWithinItsDay(t *testing.T) {
 	s.turn.RUnlock()
 	select {
 	case <-turned:
-	case <-time.After(20 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("the day never ended")
 	}
 	if tn.Cancelled(f, day) || told() || s.fate.Of(f).Cancelled {
@@ -640,7 +640,7 @@ func TestACancellationIsAnnouncedWithinItsDay(t *testing.T) {
 // its end, and at each step a flight is cancelled at its airport, or
 // closed for sale, only if the new day's plan cancels it.
 func TestNoCancellationOutlivesItsDay(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -680,7 +680,7 @@ func TestNoCancellationOutlivesItsDay(t *testing.T) {
 	}
 	settle := func() {
 		// The announcements go out beside the day's loop.
-		for wait, last := time.Now().Add(10*time.Second), -1; time.Now().Before(wait); time.Sleep(100 * time.Millisecond) {
+		for wait, last := time.Now().Add(worldWait), -1; time.Now().Before(wait); time.Sleep(100 * time.Millisecond) {
 			n := 0
 			s.announced.Range(func(_, _ any) bool { n++; return true })
 			if n == last {
@@ -732,7 +732,7 @@ func TestNoCancellationOutlivesItsDay(t *testing.T) {
 	// of 209 were. The count is taken again until it holds, for 30 seconds
 	// at most.
 	held, planned, open := 0, 0, ""
-	for until := time.Now().Add(30 * time.Second); ; time.Sleep(200 * time.Millisecond) {
+	for until := time.Now().Add(worldWait); ; time.Sleep(200 * time.Millisecond) {
 		held, planned, open = 0, 0, ""
 		for _, f := range all {
 			if !s.fate.Of(f).Cancelled {
@@ -789,7 +789,7 @@ func TestNoCancellationOutlivesItsDay(t *testing.T) {
 // still asked about is left to the seat's answer, and a flight that the
 // world has flown is not announced.
 func TestTheDayHasALastWordOnItsCancellations(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -863,7 +863,7 @@ func TestTheDayHasALastWordOnItsCancellations(t *testing.T) {
 // cancellation only until the flight's time, and such a flight was neither
 // flown nor closed for sale.
 func TestAFlightCancelledAfterItsTimeIsAnnounced(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -887,7 +887,7 @@ func TestAFlightCancelledAfterItsTimeIsAnnounced(t *testing.T) {
 		t.Fatal("the world has no 2 flights due out between 1000 and 1100")
 	}
 	told := func(f world.Flight) bool {
-		for wait := time.Now().Add(5 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
 			if _, ok := s.announced.Load(dayplan.Key(f)); ok {
 				return true
 			}
@@ -934,6 +934,7 @@ func TestAFlightCancelledAfterItsTimeIsAnnounced(t *testing.T) {
 	s.loopFrom.Store(11*60 + 30)
 	cancelNow(picked[1])
 	s.flyFlights(ctx, day, 12*60, 12*60+30, sky)
+	// A window for a thing that must not come: the announcement of a flight whose time was before the world started.
 	time.Sleep(300 * time.Millisecond)
 	if _, ok := s.announced.Load(dayplan.Key(picked[1])); ok {
 		t.Errorf("%s%s left before the world started, and its cancellation was announced", picked[1].Carrier, picked[1].Number)
@@ -949,7 +950,7 @@ func TestAFlightCancelledAfterItsTimeIsAnnounced(t *testing.T) {
 // ran side by side, and the leg was announced cancelled while its desk got
 // it back.
 func TestAFlightThatItsDeskGetsBackIsNotAnnounced(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -993,7 +994,7 @@ func TestAFlightThatItsDeskGetsBackIsNotAnnounced(t *testing.T) {
 	sky := s.aloftAt(day, T-deskBefore-10)
 	s.flyFlights(ctx, day, T-deskBefore-10, T-cancelledBefore+10, sky)
 	recovered := false
-	for wait := time.Now().Add(10 * time.Second); !recovered && time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !recovered && time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
 		for _, e := range s.Airline.Tape(code) {
 			if e.Kind == "action" && strings.Contains(e.Text, "the desk recovered the line of "+flightName(second)) {
 				recovered = true
@@ -1003,6 +1004,7 @@ func TestAFlightThatItsDeskGetsBackIsNotAnnounced(t *testing.T) {
 	if !recovered {
 		t.Fatalf("the desk did not recover %s: %+v", flightName(second), s.Airline.Tape(code))
 	}
+	// A window for a thing that must not come: the cancellation and the announcement of a flight that its desk got back.
 	time.Sleep(300 * time.Millisecond)
 	if a := s.fate.Of(second); a.Cancelled {
 		t.Fatalf("%s after the desk's recovery: %+v", flightName(second), a)

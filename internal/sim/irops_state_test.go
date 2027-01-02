@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"strings"
@@ -30,7 +29,7 @@ import (
 //   - A flight retimed today can be retimed again tomorrow, and a smaller
 //     aircraft put on a flight today is not on it tomorrow.
 func TestADeparturesStateIsItsOwn(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -129,7 +128,7 @@ func TestADeparturesStateIsItsOwn(t *testing.T) {
 		if err := tn.SendPNL(ctx, h, day); err != nil {
 			t.Fatal(err)
 		}
-		for wait := time.Now().Add(20 * time.Second); ; {
+		for wait := time.Now().Add(worldWait); ; {
 			if _, err := tn.DCS.Flight(key); err == nil {
 				return
 			}
@@ -173,7 +172,7 @@ func TestADeparturesStateIsItsOwn(t *testing.T) {
 // day has also cancelled is not offered, and one that has already left is
 // offered for tomorrow and not for today.
 func TestReprotectionOffersFlightsThatStillFly(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -312,7 +311,7 @@ func TestEachCarrierHasItsOwnTicketStock(t *testing.T) {
 // has left, they let it go. The booking has a date and no time, and it
 // was once dropped at 03:00, before the name list was made.
 func TestABookingMadeOnTheDayIsKeptUntilItsFlightLeaves(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -337,7 +336,7 @@ func TestABookingMadeOnTheDayIsKeptUntilItsFlightLeaves(t *testing.T) {
 		t.Fatal(err)
 	}
 	loc := res.PNR.RecordLocator
-	for wait := time.Now().Add(20 * time.Second); ; {
+	for wait := time.Now().Add(worldWait); ; {
 		if ok, _ := s.Settled(ctx, loc); ok {
 			break
 		}

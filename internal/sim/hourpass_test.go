@@ -114,9 +114,9 @@ func TestOnePassOfTheHourIsAtWorkAtATime(t *testing.T) {
 	<-held
 	wait := func(what string, ok func() bool) {
 		t.Helper()
-		for end := time.Now().Add(60 * time.Second); !ok(); time.Sleep(time.Millisecond) {
+		for end := time.Now().Add(worldWait); !ok(); time.Sleep(time.Millisecond) {
 			if time.Now().After(end) {
-				t.Fatalf("after 60 seconds %s", what)
+				t.Fatalf("after %s %s", worldWait, what)
 			}
 		}
 	}

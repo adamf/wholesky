@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"strings"
@@ -38,7 +37,7 @@ import (
 // before the flight left, and GONE01 went at the same age: a flight that
 // was cancelled then had nobody to give another flight to.
 func TestALateFlightKeepsItsBookingsUntilItHasLeft(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})

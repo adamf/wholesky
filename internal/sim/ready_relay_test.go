@@ -49,7 +49,7 @@ func TestACarriersREAReachesTheNetworkManager(t *testing.T) {
 		return nil
 	}
 	var at, back *store.Message
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for time.Now().Before(deadline) {
 		if at = find(s.Switch.Store, store.Inbound); at != nil && at.Status != store.StatusReceived {
 			if back = find(s.ANSP.GW.Store, store.Inbound); back != nil {

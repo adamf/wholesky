@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"os"
@@ -24,7 +23,7 @@ import (
 // day's forecaster then reads the booking curve on what a flight's record
 // says it draws, and not on the tariff's fixed mix.
 func TestCarriersBeginWithWhatTheirFlightsTaughtThem(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	state := filepath.Join(t.TempDir(), "state.json")
 	opts := Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, BurnIn: 9, StateFile: state, Log: slog.New(slog.NewTextHandler(io.Discard, nil))}

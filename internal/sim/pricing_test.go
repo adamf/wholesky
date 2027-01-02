@@ -150,7 +150,7 @@ func TestRivalsAnswerAFareChange(t *testing.T) {
 	for try := 0; try < 6 && len(asked) == 0; try++ {
 		w.Act(ctx, cutter, airline.Action{Kind: "fares", From: a, To: b, Multiplier: 0.8 - 0.02*float64(try)}) //nolint:errcheck
 		proposals := file()
-		for wait := time.Now().Add(2 * time.Second); len(asked) == 0 && len(proposals) > 0 && time.Now().Before(wait); {
+		for wait := time.Now().Add(worldWait); len(asked) == 0 && len(proposals) > 0 && time.Now().Before(wait); {
 			time.Sleep(20 * time.Millisecond)
 			asked = s.Airline.Inbox(mv.Carrier)
 		}

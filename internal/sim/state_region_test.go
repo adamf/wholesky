@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"path/filepath"
@@ -13,7 +12,7 @@ import (
 // kept at the core, under the region's name, and comes back when the region
 // boots again against the same core.
 func TestRegionStateLivesAtTheCore(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
@@ -34,7 +33,7 @@ func TestRegionStateLivesAtTheCore(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		if b, ok := core.Sim.peerState("region0"); ok && len(b) > 0 && containsAll(string(b), code, "Adam") {
 			break

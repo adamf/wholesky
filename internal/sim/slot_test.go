@@ -39,7 +39,7 @@ func TestSlotReachesTheOperationsCentre(t *testing.T) {
 	if err := s.ANSP.Slot(ctx, s.carriers[code], f, s.BookingDate, fate); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		if tn.SlotsHeard()["SAM"] >= 1 {
 			break
@@ -53,7 +53,7 @@ func TestSlotReachesTheOperationsCentre(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := dcs.Key{Flight: f.Carrier + f.Number, Date: strings.ToUpper(s.BookingDate.Format("02Jan")), Board: f.From}
-	deadline = time.Now().Add(20 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		if _, err := tn.DCS.Flight(key); err == nil {
 			break
@@ -73,7 +73,7 @@ func TestSlotReachesTheOperationsCentre(t *testing.T) {
 	if err := s.ANSP.Slot(ctx, s.carriers[code], other, s.BookingDate, fate); err != nil {
 		t.Fatal(err)
 	}
-	time.Sleep(300 * time.Millisecond)
+	until(func() bool { return tn.SlotsHeard()["SAM"] == 2 })
 	if n := tn.SlotsHeard()["SAM"]; n != 2 {
 		t.Errorf("slots heard %d, want 2", n)
 	}

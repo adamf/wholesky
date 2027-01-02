@@ -25,7 +25,7 @@ import (
 // distribution system on the first world's carrier crosses the trunk and
 // lands in that carrier's book.
 func TestTwoWorldsJoinAndSellEachOthersFlights(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
 	mA := smallWorld(t)
@@ -74,7 +74,7 @@ func TestTwoWorldsJoinAndSellEachOthersFlights(t *testing.T) {
 	defer stopBravo()
 
 	// The trunk comes up on both sides, named for the other world's switch.
-	deadline := time.Now().Add(60 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		aSees, bSees := strings.Join(a.Switch.LivePeers(), ","), strings.Join(b.Switch.LivePeers(), ",")
 		live := func(list, code string) bool {
@@ -96,7 +96,7 @@ func TestTwoWorldsJoinAndSellEachOthersFlights(t *testing.T) {
 	// Each world knows the other's carriers and flights.
 	cA := mA.Carriers[1].Designator // the EDIFACT carrier of the small world
 	cB := mB.Carriers[0].Designator
-	deadline = time.Now().Add(90 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		_, okA := b.foreignCarrier(cA)
 		_, okB := a.foreignCarrier(cB)
@@ -148,7 +148,7 @@ func TestTwoWorldsJoinAndSellEachOthersFlights(t *testing.T) {
 	if err != nil {
 		t.Fatalf("book across worlds: %v", err)
 	}
-	deadline = time.Now().Add(60 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		recs, _ := a.Tenants[cA].Store.ListPNRs(ctx, 1000)
 		found := false
@@ -173,7 +173,7 @@ func TestTwoWorldsJoinAndSellEachOthersFlights(t *testing.T) {
 	if err != nil {
 		t.Fatalf("book back across worlds: %v", err)
 	}
-	deadline = time.Now().Add(60 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		recs, _ := b.Tenants[cB].Store.ListPNRs(ctx, 1000)
 		found := false
@@ -228,7 +228,7 @@ func TestTwoWorldsJoinAndSellEachOthersFlights(t *testing.T) {
 	go cl.Run(rectx)
 	select {
 	case <-upCh:
-	case <-time.After(10 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatal("alpha did not take bravo's new token")
 	}
 	recancel()

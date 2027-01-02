@@ -58,7 +58,7 @@ import (
 // bags of passengers on board that the hold did not report, and they go
 // on BA0102, the next flight to XBB, as each bag that misses its flight.
 func TestTheBagsThatAReleaseLeavesAreRushed(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, ba, f := releasedBA0700(ctx, t, 100)
 	day := s.BookingDate
@@ -161,7 +161,7 @@ func TestTheBagsThatAReleaseLeavesAreRushed(t *testing.T) {
 	// Each message goes to 2 desks of BA, the sortation system at XAA and
 	// the station at XBB, and XBB expects each bag 1 time (the test of
 	// package host has the count).
-	for wait := time.Now().Add(20 * time.Second); ba.RushExpected("XBB") < 2 && time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ba.RushExpected("XBB") < 2 && time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
 	}
 	if n := ba.RushExpected("XBB"); n != 2 {
 		t.Errorf("the station at XBB expects %d bags without their passengers, want 2", n)
@@ -250,7 +250,7 @@ func boardedBA0700(ctx context.Context, t *testing.T, ba *host.Tenant, f world.F
 // the hold has reported. Without that word departure control weighs each
 // checked bag, because it has heard of no bag in the hold.
 func TestAFlightThatLeavesEachBagHasNoBagOnItsLoadsheet(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, ba, f := releasedBA0700(ctx, t, 110)
 	day := s.BookingDate

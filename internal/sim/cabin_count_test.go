@@ -111,7 +111,7 @@ func cabinLaw(t *testing.T, v Invariants) LawCheck {
 // sale, BA sold its count to 10 with no regard for LH's sales, and a leg
 // that LH refused stayed confirmed in BA's book.
 func TestACabinHasOneCountAtTheFlightThatFlies(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, _ := bootRerouteWorldIn(ctx, t, time.Hour, "", lhShared)
 	ba, lh := s.Tenants["BA"], s.Tenants["LH"]
@@ -173,7 +173,7 @@ func TestACabinHasOneCountAtTheFlightThatFlies(t *testing.T) {
 // most that were authorised, 1 breach. While LH's book is written the
 // book is not held against the count.
 func TestTheLawOfTheCabinNamesEachBreach(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, _ := bootRerouteWorldIn(ctx, t, time.Hour, "", lhShared)
 	ba, lh := s.Tenants["BA"], s.Tenants["LH"]
@@ -223,7 +223,7 @@ func TestTheLawOfTheCabinNamesEachBreach(t *testing.T) {
 // refused by BA, which sees that LH's cabins are not on sale. LH's count
 // has no seat. The book is in: 1 seat on LH0960 is confirmed.
 func TestACarrierSellsNothingWhileItsBookIsWritten(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, _ := bootRerouteWorldIn(ctx, t, time.Hour, "", lhShared)
 	ba, lh := s.Tenants["BA"], s.Tenants["LH"]
@@ -345,7 +345,7 @@ func afterTheFill(ctx context.Context, t *testing.T, s *Sim, asked, confirmed *a
 // and the bookings of the fill came on top: the first day began with
 // cabins sold over their authorised capacity.
 func TestASaleWhileTheFirstDaysBooksAreWrittenIsRefused(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s := filledShare(ctx, t)
 	s.clock.Sync(time.Now(), 5*60, 0)
@@ -358,7 +358,7 @@ func TestASaleWhileTheFirstDaysBooksAreWrittenIsRefused(t *testing.T) {
 // A sale while the new day's books are written at midnight is refused,
 // and the count that is made then has each seat of the book.
 func TestASaleWhileTheBooksAreWrittenAtMidnightIsRefused(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s := filledShare(ctx, t)
 	s.clock.Sync(time.Now(), 0, 0)
@@ -388,7 +388,7 @@ func TestASaleWhileTheBooksAreWrittenAtMidnightIsRefused(t *testing.T) {
 // Until 31 December 2026 the lever did not read the answer of the
 // inventory, and had a rule of its own for the words.
 func TestTheLeverOfAClassPassesOnTheRefusalOfTheInventory(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, _ := bootRerouteWorldIn(ctx, t, time.Hour, "", lhShared)
 	lh := s.Tenants["LH"]
@@ -477,7 +477,7 @@ func TestTheBooksAreHeldAgainstTheCountBeforeAndAfterTheRead(t *testing.T) {
 // flight, a class took a hold of 100,000 bookings, and a class that a
 // seat had closed was open after its flight was put back.
 func TestRevenueManagementChangesNoCabinOfACancelledFlight(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, _ := bootRerouteWorldIn(ctx, t, time.Hour, "", lhShared)
 	lh, w := s.Tenants["LH"], seatWorld{s}

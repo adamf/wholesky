@@ -56,7 +56,7 @@ func TestAJetwayNodeFromThePackFliesTheCarrier(t *testing.T) {
 	}
 	defer n.Close()
 
-	deadline := time.Now().Add(10 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for !strings.Contains(strings.Join(s.Switch.LivePeers(), ","), code) {
 		if time.Now().After(deadline) {
 			t.Fatalf("the node never came up on the switch as %s: %v", code, s.Switch.LivePeers())
@@ -71,7 +71,7 @@ func TestAJetwayNodeFromThePackFliesTheCarrier(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	deadline = time.Now().Add(20 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		recs, _ := n.Store.ListPNRs(ctx, 100)
 		found := false
@@ -132,7 +132,7 @@ func TestAJetwayNodeFromThePackFliesTheCarrier(t *testing.T) {
 		t.Fatalf("the node's desk holds %d legs, the world %d", len(n.Ops.Legs()), len(s.Flights[code]))
 	}
 	s.departure(ctx, nil, f, s.BookingDate, "N1BYO", 7)
-	deadline = time.Now().Add(20 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		msgs, _ := s.GDSStore.ListMessages(ctx, store.MessageFilter{Limit: 500})
 		found := false

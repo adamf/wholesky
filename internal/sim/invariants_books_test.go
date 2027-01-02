@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"io"
 	"log/slog"
 	"strings"
@@ -33,7 +32,7 @@ func TestTheLawOfTheBookingsCountsAFlightWhoseBookIsShort(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Fill: 0.8, Warp: 600, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {

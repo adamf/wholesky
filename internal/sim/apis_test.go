@@ -51,7 +51,7 @@ func TestBorderAgencyReceivesTheFlightCloseList(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := dcs.Key{Flight: f.Carrier + f.Number, Date: strings.ToUpper(day.Format("02Jan")), Board: f.From}
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		fl, err := tn.DCS.Flight(key)
 		if err == nil && len(fl.Passengers) >= 3 {
@@ -83,7 +83,7 @@ func TestBorderAgencyReceivesTheFlightCloseList(t *testing.T) {
 	if sum, ok := tn.Summarise(f.Carrier+f.Number, f.From); !ok || sum.Load == nil || sum.Load.TakeOffFuel != 7777 || sum.Load.TripFuel != 5555 || sum.Load.Cargo != 0 {
 		t.Fatalf("the loadsheet does not have the fuel of the release and no cargo: %+v", sum.Load)
 	}
-	deadline = time.Now().Add(20 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for s.Border.Lists() == 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("the border agency never received the passenger list")

@@ -227,7 +227,7 @@ func cabinLawOf(s *Sim, reads int) (oversold, breaches, checked int, first strin
 // cabin had 1 key for the cabins of the 2 dates of a flight: it held the
 // 3 seats in the book of W against the count of W+8, which is 2.
 func TestTheBookOfADayGoesAtItsEnd(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	sunday := time.Date(2027, 1, 24, 0, 0, 0, 0, time.UTC)
 	turns := &turnsLogged{}
@@ -319,7 +319,7 @@ func TestTheBookOfADayGoesAtItsEnd(t *testing.T) {
 // day took the book first. For the time of the purge, which waits 20
 // milliseconds after each carrier, the cabin had 2 seats sold of 0.
 func TestTheBookGoesBeforeTheDayTurns(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	monday := time.Date(2027, 1, 25, 0, 0, 0, 0, time.UTC)
 	turns := &turnsLogged{}
@@ -381,7 +381,7 @@ func TestTheBookGoesBeforeTheDayTurns(t *testing.T) {
 // book and the count have them. After the second midnight they are more
 // than 1 day old, and the purge of the turn takes them.
 func TestAWorldWithNoCalendarKeepsARecordForADay(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	turns := &turnsLogged{}
 	s := bootWorld(t, Options{GDSCount: 1, Still: true, Log: slog.New(turns)})
@@ -427,7 +427,7 @@ func TestAWorldWithNoCalendarKeepsARecordForADay(t *testing.T) {
 // books hold 3 seats and the count has 2. The breach names the flight
 // with its date, as A59 of 08FEB when W is 31 January.
 func TestTheLawOfTheCabinNamesTheDate(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s := bootWorld(t, Options{GDSCount: 1, Still: true})
 	f, w := daysFlight(t, s), s.BookingDate

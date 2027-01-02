@@ -175,7 +175,7 @@ func bookCancelledDay(ctx context.Context, t *testing.T, s *Sim, by map[string]w
 // at the airport at the world's minute, has not answered then.
 func passEnds(t *testing.T, tn *host.Tenant, f world.Flight, n int) host.Reaccommodated {
 	t.Helper()
-	for wait := time.Now().Add(30 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
 		if r, ok := tn.ReaccommodationOf(f); ok && r.Passes == n && !r.Working {
 			return r
 		}
@@ -197,7 +197,7 @@ func passOver(t *testing.T, tn *host.Tenant, f world.Flight, n int) host.Reaccom
 	t.Helper()
 	passEnds(t, tn, f, n)
 	tn.AtTheAirport(24 * 60)
-	for wait := time.Now().Add(30 * time.Second); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(20 * time.Millisecond) {
 		if r, ok := tn.ReaccommodationOf(f); ok && !r.Working && r.ToAnswer == 0 {
 			return r
 		}
@@ -230,7 +230,7 @@ func passOver(t *testing.T, tn *host.Tenant, f world.Flight, n int) host.Reaccom
 // announced, its 2 passengers' 30,000 is charged the flat quarter: 7,500
 // more in refunds, 11,250 in all.
 func TestTheScorecardChargesACancelledFlightByItsPassengers(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, dead := s.Tenants["BA"], by["BA0100"]
@@ -315,7 +315,7 @@ func TestTheScorecardChargesACancelledFlightByItsPassengers(t *testing.T) {
 // flight had, 22,500. The count of the seats sold is 13 after the pass,
 // and a scorecard that owed by it lost 2 passengers and 3,000 cents.
 func TestTheBoardHasThePassengersStillOnACancelledFlight(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
 	ba, day, dead := s.Tenants["BA"], s.BookingDate, by["BA0100"]
@@ -457,7 +457,7 @@ func documents(t *testing.T, tn *host.Tenant, locator string) string {
 // flight, and the billing had no coupon that LH flew. Until 24 December
 // 2026 the billing had the 5 coupons from the reissue on, flown or not.
 func TestTheCarrierReissuesTheTicketOfAPassengerItMoves(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorld(ctx, t, time.Hour)
 	ba, dead := s.Tenants["BA"], by["BA0100"]

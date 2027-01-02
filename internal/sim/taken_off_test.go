@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"fmt"
 	"io"
 	"log/slog"
@@ -36,7 +35,7 @@ import (
 // second flight when the door of its first flight closed was accepted for
 // the second flight in 1 run of a world and not in the next.
 func TestAPartyThatTheCarrierTookOffAFlightIsNotAtItsCounter(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
@@ -77,7 +76,7 @@ func TestAPartyThatTheCarrierTookOffAFlightIsNotAtItsCounter(t *testing.T) {
 	if err := tn.SendPNL(ctx, f, day); err != nil {
 		t.Fatal(err)
 	}
-	for wait := time.Now().Add(30 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ; time.Sleep(50 * time.Millisecond) {
 		if fl, err := tn.DCS.Flight(key); err == nil && fl.Counts().Listed == parties {
 			break
 		}

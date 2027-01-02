@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -50,7 +49,7 @@ func TestAFlightThatIsOffIsNoCancellationAtMidnight(t *testing.T) {
 		t.Skip("boots a world")
 	}
 	started := time.Now()
-	ctx, cancel := context.WithTimeout(context.Background(), 12*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
 	// The carriers' records are of the 6 days before: from the Wednesday,
@@ -235,6 +234,7 @@ func TestAFlightThatIsOffIsNoCancellationAtMidnight(t *testing.T) {
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
+	// A window for a thing that must not come: a line in leak.
 	time.Sleep(500 * time.Millisecond)
 	for l := range leak {
 		t.Error(l)

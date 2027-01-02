@@ -83,7 +83,7 @@ func TestTheDeskAsksASeatAboutAFlightThatANightRuleStops(t *testing.T) {
 	}
 	held := func(f world.Flight, want func(dayplan.Flight) bool, what string) {
 		t.Helper()
-		for wait := time.Now().Add(10 * time.Second); !want(s.fate.Of(f)); time.Sleep(10 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); !want(s.fate.Of(f)); time.Sleep(10 * time.Millisecond) {
 			if time.Now().After(wait) {
 				t.Fatalf("%s: %+v", what, s.fate.Of(f))
 			}
@@ -95,7 +95,7 @@ func TestTheDeskAsksASeatAboutAFlightThatANightRuleStops(t *testing.T) {
 	}
 	free := func(f world.Flight) {
 		t.Helper()
-		for wait := time.Now().Add(5 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); ; time.Sleep(10 * time.Millisecond) {
 			if _, asking := s.deciding.Load(dayplan.Key(f)); !asking {
 				return
 			}
@@ -108,7 +108,7 @@ func TestTheDeskAsksASeatAboutAFlightThatANightRuleStops(t *testing.T) {
 
 	// UA3 cannot land. The cancellation is held while the seat is asked.
 	go s.askNight(ctx, three)
-	for wait := time.Now().Add(10 * time.Second); len(s.Airline.Inbox("UA")) == 0; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(s.Airline.Inbox("UA")) == 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatal("the seat was not asked about UA3")
 		}

@@ -37,7 +37,7 @@ func TestStateReceivesThePNRPushBeforeAndAtTheDoor(t *testing.T) {
 	if err := tn.PushPNRGOV(ctx, f, day); err != nil {
 		t.Fatal(err)
 	}
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for s.Border.Pushes() == 0 {
 		if time.Now().After(deadline) {
 			t.Fatal("the state never received the first push")
@@ -52,7 +52,7 @@ func TestStateReceivesThePNRPushBeforeAndAtTheDoor(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := dcs.Key{Flight: f.Carrier + f.Number, Date: strings.ToUpper(day.Format("02Jan")), Board: f.From}
-	deadline = time.Now().Add(20 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		fl, err := tn.DCS.Flight(key)
 		if err == nil && len(fl.Passengers) >= 3 {
@@ -77,7 +77,7 @@ func TestStateReceivesThePNRPushBeforeAndAtTheDoor(t *testing.T) {
 	if err := tn.Close(ctx, f, day); err != nil {
 		t.Fatal(err)
 	}
-	deadline = time.Now().Add(20 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for s.Border.Pushes() < 2 {
 		if time.Now().After(deadline) {
 			t.Fatal("the state never received the door's push")

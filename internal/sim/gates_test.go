@@ -431,7 +431,7 @@ func TestTheBoardAndTheOperationsCentreShowTheGatesAndTheDeIcing(t *testing.T) {
 func TestAWorldThatStopsAndStartsAgainHasItsGatesAndItsDeIcing(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "state.json")
 	log := slog.New(slog.NewTextHandler(io.Discard, nil))
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := smallWorld(t)
 	boot := func(at float64) *Sim {
@@ -454,7 +454,7 @@ func TestAWorldThatStopsAndStartsAgainHasItsGatesAndItsDeIcing(t *testing.T) {
 	if sum.DeIced == 0 {
 		t.Fatalf("no departure is de-iced in the snow at %s: %+v", hub, sum)
 	}
-	for wait := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ; time.Sleep(50 * time.Millisecond) {
 		if _, st, err := readDayFile(path + ".day"); err == nil && st.Plan.Summary.DeIced == sum.DeIced && len(st.Plan.DeIceHold) == 1 {
 			break
 		}

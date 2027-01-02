@@ -1,7 +1,6 @@
 package sim
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -45,7 +44,7 @@ func TestASeatInFrontSoldBeforeTheDayOnAFlownDay(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world, sells 8 days and a day, and flies some flights")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, BurnIn: 8, IROPSInterval: time.Hour, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -206,12 +205,12 @@ func TestASeatInFrontSoldBeforeTheDayOnAFlownDay(t *testing.T) {
 		if err := tn.SendPNL(ctx, f, day); err != nil {
 			t.Fatalf("%s: the name list: %v", key, err)
 		}
-		for until := time.Now().Add(time.Minute); ; time.Sleep(2 * time.Millisecond) {
+		for until := time.Now().Add(worldWait); ; time.Sleep(2 * time.Millisecond) {
 			if fl, err := tn.DCS.Flight(key); err == nil && fl.Complete {
 				break
 			}
 			if time.Now().After(until) {
-				t.Fatalf("%s: the airport did not have the name list after 1 minute", key)
+				t.Fatalf("%s: the airport did not have the name list after %s", key, worldWait)
 			}
 		}
 		for _, minutes := range []int{150, 120, 90, 60, 46} {

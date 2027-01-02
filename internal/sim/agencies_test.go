@@ -141,7 +141,7 @@ func agencyBooks(ctx context.Context, t *testing.T, s *Sim, a distribution.Agenc
 		t.Fatal(err)
 	}
 	loc := res.PNR.RecordLocator
-	for wait := time.Now().Add(20 * time.Second); ; time.Sleep(25 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ; time.Sleep(25 * time.Millisecond) {
 		if ok, _ := s.Settled(ctx, loc); ok {
 			return loc
 		}
@@ -155,7 +155,7 @@ func agencyBooks(ctx context.Context, t *testing.T, s *Sim, a distribution.Agenc
 // the distribution system has put it on its queue.
 func heldBy(t *testing.T, s *Sim, locator, event string) *HeldBooking {
 	t.Helper()
-	for wait := time.Now().Add(20 * time.Second); time.Now().Before(wait); time.Sleep(25 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(25 * time.Millisecond) {
 		s.agencies.mu.Lock()
 		for _, hb := range s.agencies.held {
 			if hb.Locator == locator && hb.Event == event {
@@ -191,7 +191,7 @@ func gdsHolds(ctx context.Context, t *testing.T, s *Sim, locator string) (held s
 // for an agency's booking.
 func movedBy(t *testing.T, s *Sim, hb *HeldBooking) {
 	t.Helper()
-	for wait := time.Now().Add(40 * time.Second); time.Now().Before(wait); time.Sleep(50 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); time.Now().Before(wait); time.Sleep(50 * time.Millisecond) {
 		s.agencies.mu.Lock()
 		moved := hb.moved
 		s.agencies.mu.Unlock()
@@ -247,7 +247,7 @@ func fullTomorrow(s *Sim) {
 // another flight, holds its flights as HK with no task left. The booking
 // of a customer who asks for the money back holds nothing.
 func TestAnAgencyTellsItsCustomerOfACancelledFlight(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, 200*time.Millisecond, "United States")
 	s.clock.Sync(time.Now(), 240, 0)
@@ -435,7 +435,7 @@ func TestAnAgencyTellsItsCustomerOfACancelledFlight(t *testing.T) {
 // has the fare back in full, which is half of the flight's fares, and the
 // second has none back. Before, a quarter of the fares of both was taken.
 func TestTheMoneyBackAndAnotherFlightThroughAnAgency(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, 200*time.Millisecond, "United States")
 	s.clock.Sync(time.Now(), 240, 0)
@@ -457,7 +457,7 @@ func TestTheMoneyBackAndAnotherFlightThroughAnAgency(t *testing.T) {
 	movedBy(t, s, b)
 	sold := func(flight string, want int) {
 		t.Helper()
-		for wait := time.Now().Add(20 * time.Second); ; time.Sleep(50 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); ; time.Sleep(50 * time.Millisecond) {
 			if got := soldOn(ba, by[flight], day); got == want {
 				return
 			} else if time.Now().After(wait) {
@@ -490,6 +490,7 @@ func TestTheMoneyBackAndAnotherFlightThroughAnAgency(t *testing.T) {
 	a.done, a.Refunded, a.Answer = true, true, host.AnswerRefund
 	b.done, b.Answer = true, host.AnswerAnother
 	s.agencies.mu.Unlock()
+	// A window for a thing that must not come: a sum that the money back adds to the total of the ledger or takes from it.
 	time.Sleep(300 * time.Millisecond)
 	if got := s.Ledger.Total(); got != ledger {
 		t.Errorf("the ledger has %d cents after the money came back, want the %d that it had", got, ledger)
@@ -513,12 +514,17 @@ func TestTheMoneyBackAndAnotherFlightThroughAnAgency(t *testing.T) {
 	// customer so: the passenger is left, and has the fare back in full.
 	fourth := agencyBooks(ctx, t, s, ota, "FOURTH", by["BA0602"], "", "", false)
 	last := by["BA0602"]
+	// The ledger hears of a sale from the bus, a moment after the booking
+	// is confirmed. Starved of processor, the test read the fare of the leg
+	// before that moment: 0.
+	until(func() bool { return s.legRevenue(last) != 0 })
 	fare := s.legRevenue(last)
 	if _, err := w.Act(ctx, "BA", airline.Action{Kind: "cancel", Flight: "BA0602", Board: "XBB", Reason: "aircraft unserviceable"}); err != nil {
 		t.Fatal(err)
 	}
 	d := heldBy(t, s, fourth, heldCancelled)
 	passEnds(t, ba, last, 1)
+	// A pause before the turn of the agency, with no condition that the test can read.
 	time.Sleep(600 * time.Millisecond)
 	s.agenciesAt(ctx, d.TellsAt)
 	s.agencies.wg.Wait()
@@ -528,7 +534,7 @@ func TestTheMoneyBackAndAnotherFlightThroughAnAgency(t *testing.T) {
 	if refunds, _ := s.cancelledRefunds(last); fare == 0 || refunds != fare {
 		t.Errorf("the refunds of BA0602 are %d cents, want the fare of its 1 passenger, %d", refunds, fare)
 	}
-	time.Sleep(300 * time.Millisecond)
+	until(func() bool { return w.scoreAt("BA", 240).Costs["refunds"] == fares/2+fare })
 	if sc := w.scoreAt("BA", 240); sc.Costs["refunds"] != fares/2+fare {
 		t.Errorf("the refunds are %d cents, want the fare of the first passenger and that of the passenger of BA0602, %d", sc.Costs["refunds"], fares/2+fare)
 	}
@@ -545,7 +551,7 @@ func TestTheMoneyBackAndAnotherFlightThroughAnAgency(t *testing.T) {
 // A second booking has a contact, and BA tells nobody: no notice goes out,
 // and that passenger finds out at the airport too.
 func TestAPassengerOfAnAgencyFindsOutAtTheAirport(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, 200*time.Millisecond, "United States")
 	s.clock.Sync(time.Now(), 240, 0)
@@ -594,7 +600,7 @@ func TestAPassengerOfAnAgencyFindsOutAtTheAirport(t *testing.T) {
 // BA0102 as HK. One who asks for the money back holds nothing. One who asks
 // for another flight has none that lands sooner, and keeps BA0102.
 func TestAnAgencyTellsItsCustomerOfNewTimes(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, 200*time.Millisecond, "United States")
 	s.clock.Sync(time.Now(), 240, 0)
@@ -605,6 +611,19 @@ func TestAnAgencyTellsItsCustomerOfNewTimes(t *testing.T) {
 	long := agencyBooks(ctx, t, s, ota, "LONG", by["BA0102"], "", "", false)
 	gone := agencyBooks(ctx, t, s, ota, "GONE", by["BA0304"], "", "", false)
 	back := agencyBooks(ctx, t, s, ota, "BACK", by["BA0202"], "", "", false)
+	// A delay takes the fares that its flight has in the ledger, 1 time
+	// (mayRefund). The ledger hears of a sale from the bus, a moment after
+	// the booking is confirmed. Starved of processor, the test delayed
+	// BA0202 before that moment, the delay took fares of 0, and the refund
+	// of its passenger was 0 for as long as the test waited.
+	until(func() bool {
+		for _, n := range []string{"BA0200", "BA0102", "BA0304", "BA0202"} {
+			if s.legRevenue(by[n]) == 0 {
+				return false
+			}
+		}
+		return true
+	})
 	for _, c := range []struct {
 		flight, board string
 		minutes       int
@@ -617,12 +636,13 @@ func TestAnAgencyTellsItsCustomerOfNewTimes(t *testing.T) {
 	// here by hand: the fare of the flight's 1 passenger is on the line
 	// of refunds.
 	y := heldBy(t, s, back, heldRetimed)
+	until(func() bool { return s.legRevenue(by["BA0202"]) != 0 })
 	fareBack := s.legRevenue(by["BA0202"])
 	s.refund(ctx, y, []int{y.ref}, "the flight is delayed, and the passenger asked for the money back")
 	s.agencies.mu.Lock()
 	y.done, y.Told, y.ToldBy, y.Refunded, y.Answer = true, true, toldByAgency, true, host.AnswerRefund
 	s.agencies.mu.Unlock()
-	time.Sleep(300 * time.Millisecond)
+	until(func() bool { return w.scoreAt("BA", 240).Costs["refunds"] == fareBack })
 	if sc := w.scoreAt("BA", 240); fareBack == 0 || sc.Costs["refunds"] != fareBack {
 		t.Errorf("the refunds are %d cents, want the fare of the passenger of BA0202, %d", sc.Costs["refunds"], fareBack)
 	}
@@ -634,7 +654,7 @@ func TestAnAgencyTellsItsCustomerOfNewTimes(t *testing.T) {
 	}
 	heldBy(t, s, gone, heldCancelled)
 	a, b := heldBy(t, s, short, heldRetimed), heldBy(t, s, long, heldRetimed)
-	for wait := time.Now().Add(20 * time.Second); ; time.Sleep(25 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); ; time.Sleep(25 * time.Millisecond) {
 		x, _ := gdsHolds(ctx, t, s, short)
 		y, _ := gdsHolds(ctx, t, s, long)
 		if x == "BA0200 TK" && y == "BA0102 TK" {
@@ -837,7 +857,7 @@ func TestAnAgencysCustomerAndTheDaysTimes(t *testing.T) {
 // customer that the flight flies again and accepts: the segment is HK, no
 // task is left, and the passenger is not left with no flight.
 func TestAnAgencysBookingOfAFlightThatIsPutBack(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s, by := bootRerouteWorldIn(ctx, t, time.Hour, "United States")
 	s.clock.Sync(time.Now(), 240, 0)
@@ -845,7 +865,7 @@ func TestAnAgencysBookingOfAFlightThatIsPutBack(t *testing.T) {
 	loc := agencyBooks(ctx, t, s, agencyOfKind(t, s, market.OTA), "BACK", by["BA0100"], "", "", false)
 	holds := func(want string) {
 		t.Helper()
-		for wait := time.Now().Add(20 * time.Second); ; time.Sleep(25 * time.Millisecond) {
+		for wait := time.Now().Add(worldWait); ; time.Sleep(25 * time.Millisecond) {
 			got, _ := gdsHolds(ctx, t, s, loc)
 			if got == want {
 				return

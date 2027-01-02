@@ -67,7 +67,7 @@ func bootFlowWorld(t *testing.T) (*Sim, map[string]world.Flight) {
 		land("UA", 700+i, "NTH", "STH", 14*60+45+i*5, 60, 150)
 		land("UA", 800+i, "NTH", "STH", 18*60+i*5, 60, 150)
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	t.Cleanup(cancel)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, IROPSInterval: time.Hour, NoCrew: true, DecisionWindow: 20 * time.Second, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -203,7 +203,7 @@ func TestTheFlowDeskThroughTheServer(t *testing.T) {
 	}
 	// The carrier's own node hears the advisory over the network.
 	var heard []any
-	for wait := time.Now().Add(15 * time.Second); len(heard) == 0; time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(heard) == 0; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("UA's node did not hear the advisory: %v", s.Tenants["UA"].Advisories())
 		}
@@ -489,7 +489,7 @@ func TestTheFlowDeskIsAskedAboutATimeInAProgram(t *testing.T) {
 	quiet(t, s, "UA")
 	go s.askEDCT(ctx, d, s.fate.Of(d))
 	answer(t, s, "UA", token, "subs")
-	for wait := time.Now().Add(10 * time.Second); s.fate.Of(d).ATFM != 10; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); s.fate.Of(d).ATFM != 10; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("after the seat took the exchange D waits %d and C %d, want 10 and 100", s.fate.Of(d).ATFM, s.fate.Of(by["UA0603"]).ATFM)
 		}
@@ -506,7 +506,7 @@ func TestTheFlowDeskIsAskedAboutATimeInAProgram(t *testing.T) {
 		}
 		return false
 	}
-	for wait := time.Now().Add(10 * time.Second); !exchanged(); time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !exchanged(); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("the tape does not say what the desk did: %+v", s.Airline.Tape("UA"))
 		}
@@ -575,7 +575,7 @@ func TestTheFlowDeskAnswersARequiredReroute(t *testing.T) {
 		!strings.Contains(asked.Options[1].Label, "+10 minutes at the gate") {
 		t.Errorf("the question: %+v", asked)
 	}
-	for wait := time.Now().Add(10 * time.Second); s.fate.Of(second).ATFM != 10; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); s.fate.Of(second).ATFM != 10; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("the flight after the seat answered ground: %+v", s.fate.Of(second))
 		}
@@ -617,7 +617,7 @@ func bootCrewFlowWorld(t *testing.T) (*Sim, map[string]world.Flight) {
 	land("UA", 601, "IND", "ORD", 16*60+50, 60, "N1")
 	land("AA", 506, "IND", "ORD", 17*60, 100, "")
 	land("UA", 602, "IND", "ORD", 17*60+10, 180, "")
-	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
+	ctx, cancel := testContext(t)
 	t.Cleanup(cancel)
 	s, err := Boot(ctx, m, Options{GDSCount: 1, IROPSInterval: time.Hour, NoCrew: true, DecisionWindow: 20 * time.Second, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
@@ -700,7 +700,7 @@ func TestAnExchangeThatCancelsAFlightIsRefusedThroughTheServer(t *testing.T) {
 		}
 		return false
 	}
-	for wait := time.Now().Add(10 * time.Second); !said(); time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); !said(); time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("the tape does not say that the exchange was not made: %+v", s.Airline.Tape("UA"))
 		}
@@ -762,7 +762,7 @@ func TestOperationsKeepTheTimesAndTheAdvisories(t *testing.T) {
 	if err != nil {
 		t.Fatalf("the advisory %q: %v", text, err)
 	}
-	for wait := time.Now().Add(15 * time.Second); len(tn.Advisories()) == 0; time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(tn.Advisories()) == 0; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatal("UA's node did not hear the advisory")
 		}
@@ -834,7 +834,7 @@ func TestTheLoopAsksTheFlowDeskTwoHoursBeforeAFlight(t *testing.T) {
 	}
 	wait := func(what string, done func() bool) {
 		t.Helper()
-		for until := time.Now().Add(15 * time.Second); !done(); time.Sleep(20 * time.Millisecond) {
+		for until := time.Now().Add(worldWait); !done(); time.Sleep(20 * time.Millisecond) {
 			if time.Now().After(until) {
 				t.Fatalf("%s: the tape is %+v", what, s.Airline.Tape("UA"))
 			}
@@ -994,7 +994,7 @@ func TestTheCommandCentreSendsAnAdvisoryOnce(t *testing.T) {
 // last question is taken.
 func quiet(t *testing.T, s *Sim, code string) {
 	t.Helper()
-	for wait := time.Now().Add(10 * time.Second); len(s.Airline.Inbox(code)) != 0; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); len(s.Airline.Inbox(code)) != 0; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("%s has a decision open still: %+v", code, s.Airline.Inbox(code))
 		}
@@ -1124,7 +1124,7 @@ func TestTheDeskOffersNoRouteThatDoesNotExist(t *testing.T) {
 	if asked := answer(t, s, "UA", token, "ground"); asked.Default != "around" {
 		t.Errorf("the question about the reroute: %+v", asked)
 	}
-	for wait := time.Now().Add(10 * time.Second); s.fate.Of(third).ATFM != 3; time.Sleep(10 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); s.fate.Of(third).ATFM != 3; time.Sleep(10 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("the flight after the seat answered ground: %+v", s.fate.Of(third))
 		}
@@ -1507,7 +1507,7 @@ func TestACarrierHearsTheBetterTimeOfAFlightInAProgram(t *testing.T) {
 		}
 		return n
 	}
-	for wait := time.Now().Add(15 * time.Second); heard("UA") != 3 || heard("AA") != 4; time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); heard("UA") != 3 || heard("AA") != 4; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("UA heard %d times and AA %d, want 3 and 4", heard("UA"), heard("AA"))
 		}
@@ -1614,7 +1614,7 @@ func TestACarrierHearsAtOnceOfAFlightThatIsNearItsGate(t *testing.T) {
 		return n
 	}
 	a, b, d := by["UA0601"], by["UA0602"], by["UA0604"]
-	for wait := time.Now().Add(15 * time.Second); told("UA601 IND-ORD has an EDCT") == 0 || told("UA602 IND-ORD has an EDCT") == 0; time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); told("UA601 IND-ORD has an EDCT") == 0 || told("UA602 IND-ORD has an EDCT") == 0; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("UA did not hear the times of A and B: %+v", s.Airline.Tape("UA"))
 		}
@@ -1639,7 +1639,7 @@ func TestACarrierHearsAtOnceOfAFlightThatIsNearItsGate(t *testing.T) {
 	if _, err := s.inject(ctx, nocEvent{Kind: "reroute", Name: "NO_J6", Lat: 35, Lon: -90, RadiusKM: 111.19, Start: 16*60 + 55, Duration: 20}); err != nil {
 		t.Fatal(err)
 	}
-	for wait := time.Now().Add(15 * time.Second); told("UA800 NTH-STH is in the required reroute NO_J6") == 0; time.Sleep(20 * time.Millisecond) {
+	for wait := time.Now().Add(worldWait); told("UA800 NTH-STH is in the required reroute NO_J6") == 0; time.Sleep(20 * time.Millisecond) {
 		if time.Now().After(wait) {
 			t.Fatalf("UA was not asked about the route of UA800: %+v", s.Airline.Tape("UA"))
 		}

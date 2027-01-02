@@ -54,7 +54,7 @@ func TestAircraftSubstitutionReseatsShrinksAndTellsDistribution(t *testing.T) {
 		t.Fatal(err)
 	}
 	key := dcs.Key{Flight: f.Carrier + f.Number, Date: strings.ToUpper(day.Format("02Jan")), Board: f.From}
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		fl, err := tn.DCS.Flight(key)
 		if err == nil && len(fl.Passengers) >= 6 {
@@ -108,7 +108,7 @@ func TestAircraftSubstitutionReseatsShrinksAndTellsDistribution(t *testing.T) {
 	if !tn.Downgauged(f.Number, f.From) {
 		t.Fatal("the leg is marked downgauged for the invariant check")
 	}
-	deadline = time.Now().Add(15 * time.Second)
+	deadline = time.Now().Add(worldWait)
 	for {
 		msgs, _ := s.GDSStore.ListMessages(ctx, store.MessageFilter{Limit: 10000})
 		heard := false

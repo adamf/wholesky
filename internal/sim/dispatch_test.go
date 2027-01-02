@@ -784,7 +784,7 @@ func TestTheDeskAsksNoSeatAboutAFlightThatGoesToItsAlternate(t *testing.T) {
 	}()
 	select {
 	case <-done:
-	case <-time.After(10 * time.Second):
+	case <-time.After(worldWait):
 		t.Fatalf("the desk asked the seat about UA1: %+v", s.Airline.Inbox("UA"))
 	}
 	if open := s.Airline.Inbox("UA"); len(open) != 0 {

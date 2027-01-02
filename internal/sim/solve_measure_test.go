@@ -235,7 +235,7 @@ func TestWhatTheDeskThatSolvesTheDayDoesOnAWorld(t *testing.T) {
 				d.start(s)
 			}
 			idle := func() {
-				for wait := time.Now().Add(20 * time.Second); s.desksBusy.Load() > 0 && time.Now().Before(wait); {
+				for wait := time.Now().Add(worldWait); s.desksBusy.Load() > 0 && time.Now().Before(wait); {
 					time.Sleep(10 * time.Millisecond)
 				}
 			}

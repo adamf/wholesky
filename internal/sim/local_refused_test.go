@@ -1,10 +1,8 @@
 package sim
 
 import (
-	"context"
 	"strings"
 	"testing"
-	"time"
 
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -12,7 +10,7 @@ import (
 // A manifest with a day start and no clock does not start, on any road
 // into the simulator, and the message says what to do.
 func TestAManifestWithADayStartAndNoClockDoesNotStart(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	m := earlyWorld()
 	m.Clock = ""
@@ -29,7 +27,7 @@ func TestAManifestWithADayStartAndNoClockDoesNotStart(t *testing.T) {
 // several machines refuses its manifest, and says which role runs it. A
 // manifest by the UTC clock is not refused for its clock.
 func TestAWorldByTheLocalClockRunsOnOneMachine(t *testing.T) {
-	ctx, cancel := context.WithTimeout(context.Background(), time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	local := earlyWorld()
 	for _, role := range []string{"core", "gds", "region"} {
@@ -57,7 +55,7 @@ func TestAWorldByTheLocalClockJoinsNoWorld(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots a world")
 	}
-	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
+	ctx, cancel := testContext(t)
 	defer cancel()
 	s := bootEarly(ctx, t)
 	for _, accepting := range []bool{false, true} {

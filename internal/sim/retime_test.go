@@ -27,7 +27,7 @@ func TestRetimeMovesTheSoldSegmentToTK(t *testing.T) {
 		t.Fatal(err)
 	}
 	wantDep := hhmm(f.DepMin + 52)
-	deadline := time.Now().Add(20 * time.Second)
+	deadline := time.Now().Add(worldWait)
 	for {
 		rec, err := s.GDSStore.GetPNR(ctx, res.PNR.RecordLocator)
 		if err == nil && len(rec.Segments) > 0 && rec.Segments[0].DepartTime == wantDep && rec.Segments[0].Status == "TK" {
