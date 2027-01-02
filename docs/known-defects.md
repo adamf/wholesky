@@ -2921,6 +2921,26 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   whose ride is cancelled, or that cannot fly the leg at its new time,
   does not come, and its members are on call again
   (`internal/dayplan/lines.go`, `riding` in `work`, and `relieve`).
+- **For some minutes, the count of a flight had seats that no booking
+  held: a booking that a distribution system divided.** Fixed on 1
+  January 2027, in jetway. 2 live worlds of 12 carriers had 1 flight
+  short in law L13 at 21 of 45 readings, the same flights at the same
+  minutes: "AF0013 from CDG: the inventory has 3 seats sold and the
+  books have 1". Each such flight was a leg of a booking that the
+  demand divided a moment after it was confirmed: 12 parties in 100
+  divide ("somebody's plans changed"). The system advises a carrier
+  with an EDIFACT link of the division. The carrier had no path for
+  the advisory and took it as a request: its 1 record for the party
+  got the seats of the half that moved, 1 seat, and the count kept the
+  3 that it had sold. The count was right and the book was wrong,
+  until the flight left. A carrier with a teletype link is not told of
+  a division and keeps 1 record with each seat, so it had no breach.
+  The carrier's gateway now divides its own record in the same way
+  (`pkg/gateway/divide.go` of jetway, after v0.1.146): 2 records with
+  2 seats and 1 seat, and no word to the inventory.
+  `TestADividedBookingKeepsItsSeatsInTheBook` has the steps by hand.
+  The release gate does not excuse L13 any more. Not done: the system
+  is not told the locator of the carrier's new record.
 
 ## Open: the day and its clock
 
@@ -4414,16 +4434,6 @@ the fixed list, because the world still flies the schedule of before.
   $6.1 million for the miles earned and the partners' miles, and its
   award seats bring $3.0 million back. The world keeps no liability
   from one day to the next. Measured on 25 December 2026.
-- **For some minutes, the count of a flight has seats that no booking
-  holds.** Found on 1 January 2027 in 2 live worlds of 12 carriers with
-  no fill, 45 minutes each. Law L13 had 1 flight short at 21 of the 45
-  readings of each world, in the first day and in the second: BE0058
-  from MAN with 2 seats in the count and 1 in the books, then AF0013
-  and AF0053 from CDG with 3 and 1. A flight stays short for about 10
-  readings, until it has left. The 2 worlds had the same flights at
-  the same minutes, so it is of the world and not of a run. The count
-  and the books are both read for the date that the world flies. Not
-  found. The release gate excuses L13 with this entry.
 
 ## Open: money
 

@@ -398,7 +398,7 @@ The owner's coordinator made decisions 10 to 18 below on 31 December
   its error, to the size of the body, which is 8 MB. It repeats 40
   characters.
 
-Decisions 14 to 17 are built in the version of jetway after v0.1.144.
+Decisions 14 to 17 are built in jetway v0.1.146.
 Decision 16 is the
 rule of who speaks for a carrier: a schedule message, an availability
 message and a reply are the words of a carrier, and the switch refuses

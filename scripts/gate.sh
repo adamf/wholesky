@@ -43,7 +43,6 @@ MORE=220
 # (internal/laws/gate_test.go).
 EXCUSED='
 L4|After a midnight, a pilot is at an aircraft that no leg carried the pilot to
-L13|For some minutes, the count of a flight has seats that no booking holds
 '
 export EXCUSED
 # The calendar of the world starts on the Monday of the week of its date,

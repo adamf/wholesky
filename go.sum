@@ -1,5 +1,5 @@
-github.com/adamf/jetway v0.1.145 h1:Q6GdCbOylGdNFoDutJ0TyOrFKC6AiTx+mFuj6pxdGwg=
-github.com/adamf/jetway v0.1.145/go.mod h1:+C/Oxa+UQMksIVBkmiKBZOz8UrNWS7qDWq664ICoZzw=
+github.com/adamf/jetway v0.1.147 h1:UWQfwsAV626cySiO/VR1sAxi5rir+V+FMSY7UKvvn00=
+github.com/adamf/jetway v0.1.147/go.mod h1:+C/Oxa+UQMksIVBkmiKBZOz8UrNWS7qDWq664ICoZzw=
 github.com/cespare/xxhash/v2 v2.3.0 h1:UL815xU9SqsFlibzuggzjXhog7bL6oX9BbNZnL2UFvs=
 github.com/cespare/xxhash/v2 v2.3.0/go.mod h1:VGX0DQ3Q6kWi7AoAeZDth3/j3BFtOZR5XLFGgcrjCOs=
 github.com/davecgh/go-spew v1.1.0/go.mod h1:J7Y8YcW2NihsgmVo/mv3lAwl/skON4iLHjSsI+c5H38=

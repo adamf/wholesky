@@ -9,7 +9,7 @@ import (
 // excusesOfTheGate is the most laws that the release gate may excuse. It
 // gets smaller and not larger: a law comes off the list of
 // scripts/gate.sh when its open entry is closed, and this figure with it.
-const excusesOfTheGate = 2
+const excusesOfTheGate = 1
 
 // The release gate excuses a law only with an open entry, and its list
 // gets shorter.
@@ -19,7 +19,7 @@ const excusesOfTheGate = 2
 // its list EXCUSED: on each line a law, a bar, and the title of an entry
 // of docs/known-defects.md. Each law of the list is a law of this
 // package, 1 time, and its entry is in an open part of the file. The
-// list has 2 lines at most.
+// list has 1 line at most.
 func TestTheGateExcusesALawOnlyWithAnOpenEntry(t *testing.T) {
 	gate, err := os.ReadFile("../../scripts/gate.sh")
 	if err != nil {
