@@ -110,6 +110,18 @@ type Member struct {
 	line pattern
 	hist history
 
+	// at is the airport where the member is when the ops day begins: where
+	// the member's last duty or ride ended as it was flown, or the base.
+	// It is "" for a member with no day before. out is the days of the
+	// member's pairing so far: 0 at the base. Roster.land writes both, and
+	// nothing else does (night.go).
+	at  string
+	out uint8
+	// sent is the duty of today for which the member rode to the station
+	// the day before, and "" for each other member. The join gives the
+	// member that duty before it asks anybody (nightOf).
+	sent string
+
 	// The ops day: whether the member works it, the duty they fly, and
 	// what happened.
 	duty  string
@@ -152,13 +164,59 @@ type dutyState struct {
 	perDiem int64
 	hotel   int64
 	dirty   bool
+	// why is why the roster gave the duty no whole crew, for a duty with a
+	// position open (Assign).
+	why string
+	// end is the airport where the duty, as the roster's record has it,
+	// leaves its crew (dayplan.DutyRef.Ends).
+	end string
 }
 
 // relief is one callout: the reserves that took a duty over part way,
-// the members they relieved, and when the reserves reported.
+// the members they relieved, and when the reserves reported. at is the
+// station where the reserves took the duty over: the members they
+// relieved are there.
 type relief struct {
 	got, out []int32
 	report   time.Time
+	at       string
+	// before is the legs that the crew flew before the callout and after
+	// the callout before it: a member who stays on the duty has them in
+	// the member's own duty (Check). A roster that starts again from a
+	// saved day does not have them.
+	before []crew.Leg
+}
+
+// flownBefore is the legs of the roster's record of a duty that its crew
+// flew before a callout: those that are not legs of the callout, and that
+// left before its first leg.
+func flownBefore(ds *dutyState, d dayplan.DutyRef) []crew.Leg {
+	if len(d.Duty.Legs) == 0 {
+		return nil
+	}
+	var out []crew.Leg
+	for _, l := range ds.actual.Legs {
+		later := !l.Depart.Before(d.Duty.Legs[0].Depart)
+		for _, g := range d.Duty.Legs {
+			later = later || g.Flight == l.Flight
+		}
+		if !later {
+			out = append(out, l)
+		}
+	}
+	return out
+}
+
+// endOf is the airport where a duty leaves its crew, as the plan
+// describes it.
+func endOf(d dayplan.DutyRef) string {
+	switch {
+	case d.Ends != "":
+		return d.Ends
+	case len(d.Duty.Legs)+len(d.Later) > 0:
+		return d.To
+	}
+	return d.From
 }
 
 // Roster is one carrier's crew.
@@ -194,6 +252,17 @@ type Roster struct {
 	// them, and flownAll is their sum.
 	flown    map[string]int
 	flownAll int
+	// night is the join of the roster's day, and nil until it is made.
+	// placed says the roster has had a day: each member has a place. cut
+	// is the duties of a day as the plan cuts them, by the day's number
+	// (night.go).
+	night  *night
+	placed bool
+	cut    map[int][]jduty
+	// ended is where the duty of a day that a state carried left each of
+	// its members, by the member's place in the roster (Carry). The turn
+	// of the day reads it, and the join of a day forgets it.
+	ended map[int32]string
 }
 
 // share is the part of the roster's flying that it does for a carrier, by
@@ -238,6 +307,13 @@ type Workforce struct {
 	// copies counts the copies taken of this workforce (Clone). A copy is
 	// made with the lock held.
 	copies atomic.Int64
+	// day0 is the calendar date of day 0 of the world, and the zero time
+	// in a world with no calendar. flew says a flight of the day that ends
+	// has flown. rideIdx is the flights of a day for a ride (night.go).
+	day0    time.Time
+	flew    func(world.Flight) (ok bool, out, in int)
+	flown   func(carrier string) map[string]string
+	rideIdx map[int]*rideIndex
 }
 
 // Copies is how many copies have been taken of this workforce.
@@ -353,37 +429,50 @@ func (w *Workforce) Roster(code string) *Roster {
 	return w.roster(strings.ToUpper(code))
 }
 
-// bases are where the carrier keeps crews: its hub, and up to two more of
-// its busiest stations when each has a tenth of its departures.
+// BaseLines is the count of lines that makes a station a crew base of a
+// carrier: that many lines or more begin their day at the station, and
+// that many or more end it there. It is the model's number. A page of
+// easyJet has "29 bases across Europe"
+// (https://en.wikipedia.org/wiki/EasyJet, read on 1 January 2027), and no
+// page that was read says what makes a station a base.
+const BaseLines = 2
+
+// bases are where the carrier keeps crews: its hub, and each station
+// where BaseLines or more of its lines begin their day and BaseLines or
+// more end it. A line is the flights of 1 aircraft under the carrier that
+// sells them. The stations after the hub are in the order of their codes.
+//
+// Until 1 January 2027 the bases were the hub and no more than 2 stations
+// with a tenth of the carrier's departures each. A carrier whose aircraft
+// spend the night at 30 airports had 1 base, and a crew of that base began
+// each duty at each of the 30.
 func bases(c world.Carrier, fs []world.Flight) []string {
-	out := []string{c.Hub}
-	count := map[string]int{}
+	first, last := map[string]world.Flight{}, map[string]world.Flight{}
 	for _, f := range fs {
-		count[f.From]++
-	}
-	type st struct {
-		code string
-		n    int
-	}
-	var list []st
-	for code, n := range count {
-		if code != c.Hub {
-			list = append(list, st{code, n})
+		if f.Tail == "" {
+			continue
+		}
+		k := lineOf(f.Carrier, f.Tail)
+		if g, ok := first[k]; !ok || f.DepMin < g.DepMin {
+			first[k] = f
+		}
+		if g, ok := last[k]; !ok || f.DepMin > g.DepMin {
+			last[k] = f
 		}
 	}
-	sort.Slice(list, func(i, j int) bool {
-		if list[i].n != list[j].n {
-			return list[i].n > list[j].n
-		}
-		return list[i].code < list[j].code
-	})
-	for _, s := range list {
-		if len(out) == 3 || s.n*10 < len(fs) || s.n < 8 {
-			break
-		}
-		out = append(out, s.code)
+	begin, end := map[string]int{}, map[string]int{}
+	for k := range first {
+		begin[first[k].From]++
+		end[last[k].To]++
 	}
-	return out
+	var more []string
+	for st, n := range begin {
+		if st != c.Hub && n >= BaseLines && end[st] >= BaseLines {
+			more = append(more, st)
+		}
+	}
+	sort.Strings(more)
+	return append([]string{c.Hub}, more...)
 }
 
 // complement is the crew a duty needs: two pilots, or three or four on an
@@ -693,6 +782,10 @@ func rulesFor(long bool) crew.Rules {
 // legal says whether a member may fly the duty.
 func (w *Workforce) legal(m *Member, d dayplan.DutyRef, scheduled bool) crew.Verdict {
 	v := view{h: &m.hist, day: w.day}
+	if scheduled && !w.rested(m, d.Duty.Report) {
+		// The rest of a night, for each position (NightRest).
+		return crew.Verdict{Reason: fmt.Sprintf("rest of %s before report, under the %s of a night", d.Duty.Report.Sub(w.released(m)).Round(time.Minute), NightRest)}
+	}
 	if m.Group == FlightAttendant {
 		if !scheduled {
 			// 121.467(b)(14): a cabin crew is not over its limit when the
@@ -721,7 +814,8 @@ func (w *Workforce) pick(r *Roster, base string, fl Fleet, g Group, d dayplan.Du
 		for n := 0; n < len(pool); n++ {
 			i := pool[(start+n)%len(pool)]
 			m := &r.Members[i]
-			if m.duty != "" || m.called || (m.sick && !m.short) || !eligible(m) {
+			if m.duty != "" || m.called || (m.sick && !m.short) || !r.home(m) || !eligible(m) {
+				// A member who is away is not in the pool of the base.
 				continue
 			}
 			if !w.legal(m, d, true).Legal {
@@ -769,25 +863,63 @@ func (w *Workforce) Assign(d dayplan.DutyRef) (bool, string) {
 		// crews of every duty that the next member in turn would have
 		// had.
 		if len(old.crew) > 0 {
-			return true, ""
+			if len(r.lack(old)) == 0 {
+				return true, ""
+			}
+			// A position is open. The members who are at the station stay
+			// on the duty, and the answer is the one that the roster gave.
+			return false, old.why
 		}
 		r.free(old)
 	}
 	block, length := dutySpan(d.Duty)
 	fl := FleetOf(d.Equipment, d.Seats, d.LongHaul)
 	base := r.baseFor(d.From)
-	ds := &dutyState{sched: d, actual: d.Duty, layover: base != d.From, fleet: fl, base: base, dirty: true}
+	night := w.nightOf(r)
+	ds := &dutyState{sched: d, actual: d.Duty, end: endOf(d), layover: base != d.From, fleet: fl, base: base, dirty: true}
 	need := complement(d.Seats, d.LongHaul, block, length)
+	// The pool of a base is at the base. On the first day of a roster no
+	// member has a place, and each begins where the duty begins.
+	pool := r.IsBase(d.From) || !r.placed
 	for _, g := range []Group{Captain, FirstOfficer, FlightAttendant} {
 		for n := 0; n < need[g]; n++ {
-			i, _ := w.pick(r, base, fl, g, d)
-			if i < 0 {
+			// The members whom the night left at the station, and then
+			// the pool of the base when the station is that base.
+			i := w.present(r, night, d, fl, g)
+			if i >= 0 && r.Members[i].Reserve {
+				r.Members[i].called = true
+			}
+			if i < 0 && pool {
+				i, _ = w.pick(r, base, fl, g, d)
+			}
+			if i < 0 && pool {
 				r.free(ds)
 				return false, fmt.Sprintf("no legal %s at %s for the %s duty", g, base, d.Duty.Report.Add(dayplan.ReportLead).Format("1504"))
+			}
+			if i < 0 {
+				// The station is no base: the position is open, and the
+				// other positions are asked. The first that is open says
+				// why.
+				if ds.why == "" {
+					ds.why = w.whyOpen(r, night, d, fl, g, base)
+				}
+				continue
 			}
 			r.Members[i].duty = id
 			ds.crew = append(ds.crew, i)
 		}
+	}
+	if ds.why != "" {
+		// A duty with a position open is not a duty with no crew. The
+		// members who are at the station are on it, and a member of a base
+		// who rides there takes the open position (Position). The plan
+		// does not fly the duty as it stands.
+		if len(ds.crew) > 0 {
+			r.duties[id] = ds
+			tailKey := d.Carrier + "/" + d.Tail
+			r.byTail[tailKey] = appendOnce(r.byTail[tailKey], id)
+		}
+		return false, ds.why
 	}
 	r.duties[id] = ds
 	tailKey := d.Carrier + "/" + d.Tail
@@ -844,7 +976,7 @@ func (w *Workforce) Check(d dayplan.DutyRef) crew.Verdict {
 	// and the legs that the crew then flies on another aircraft. The
 	// record stands when the line of that aircraft gave it (DutyRef.Kept).
 	if !d.Kept {
-		ds.actual = d.Duty
+		ds.actual, ds.end = d.Duty, endOf(d)
 		if len(d.Later) > 0 {
 			ds.actual.Legs = append(append([]crew.Leg(nil), d.Duty.Legs...), d.Later...)
 		}
@@ -907,7 +1039,21 @@ func (w *Workforce) Check(d dayplan.DutyRef) crew.Verdict {
 		if m.Group == FlightAttendant {
 			continue
 		}
-		v := w.legal(m, d, false)
+		// A pilot who was on the duty before its last callout reported
+		// before the members who came at that callout, and flew the legs
+		// before it: the duty of that pilot is from the pilot's own report,
+		// with those legs. Until 1 January 2027 each leg after a callout
+		// was held against the report of the members who came, with the
+		// legs from the callout on. A pilot who reported at 2316 flew to
+		// 1224 behind a member who was sent, 803 minutes with a limit of
+		// 720. A first officer who stayed when a reserve captain came flew
+		// a fifth leg to 2217, 911 minutes after the report, with a limit
+		// of 870 for 5 legs.
+		mine := d
+		if d.Relief > 0 && ds.came(i) < len(ds.reliefs) {
+			mine = ds.own(i, d, nil)
+		}
+		v := w.legal(m, mine, false)
 		if v.Extended {
 			out.Extended = true
 		}
@@ -920,6 +1066,40 @@ func (w *Workforce) Check(d dayplan.DutyRef) crew.Verdict {
 		}
 	}
 	return out
+}
+
+// own is the duty of a member who is on a duty after a callout at which
+// the member did not come, as the member flies it: d, which has the legs
+// from the last callout on, with the report of the member and the legs
+// that the member flew before. more is the legs of the crew before a
+// callout that the roster is about to make.
+func (ds *dutyState) own(i int32, d dayplan.DutyRef, more []crew.Leg) dayplan.DutyRef {
+	n := ds.came(i)
+	d.Duty.Report = ds.sched.Duty.Report
+	if n > 0 {
+		d.Duty.Report = ds.reliefs[n-1].report
+	}
+	var legs []crew.Leg
+	for _, rl := range ds.reliefs[n:] {
+		legs = append(legs, rl.before...)
+	}
+	d.Duty.Legs = append(append(legs, more...), d.Duty.Legs...)
+	return d
+}
+
+// came is the number of the callout at which a member came on the duty,
+// from 1: a reserve, or a member whom the plan sent from a crew base. It
+// is 0 for a member of the crew that the roster first gave the duty.
+func (ds *dutyState) came(i int32) int {
+	at := 0
+	for n, rl := range ds.reliefs {
+		for _, j := range rl.got {
+			if j == i {
+				at = n + 1
+			}
+		}
+	}
+	return at
 }
 
 // Could implements dayplan.Staff: the verdict of Check for the duty, and
@@ -998,7 +1178,7 @@ func (w *Workforce) Flown(d dayplan.DutyRef) {
 		return
 	}
 	if ds, ok := r.duties[d.ID()]; ok {
-		ds.actual, ds.dirty = d.Duty, true
+		ds.actual, ds.end, ds.dirty = d.Duty, endOf(d), true
 	}
 }
 
@@ -1083,11 +1263,12 @@ func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 		return false
 	}
 	ds, ok := r.duties[d.ID()]
-	if !ok || len(ds.crew) == 0 {
-		// The roster gave the duty no crew: its own base had no legal
-		// member for a position. A whole crew of reserves of the base that
-		// is asked takes the duty. Until 31 December 2026 the answer was
-		// no: a relief replaced members of a crew, and this duty had none.
+	if !ok || len(ds.crew) == 0 || (d.Whole && len(r.lack(ds)) > 0) {
+		// The roster gave the duty no whole crew: its own base had no
+		// legal member for a position, or a position is open at a station
+		// that is no base. Members of the base that is asked take each
+		// position that is open. Until 31 December 2026 the answer was no:
+		// a relief replaced members of a crew, and this duty had none.
 		return d.Whole && w.wholeCrew(r, d, base)
 	}
 	failing := append([]int32(nil), ds.failing...)
@@ -1101,6 +1282,25 @@ func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 				failing = append(failing, i)
 			}
 		}
+	default:
+		// A pilot who stays flies the rest of the duty as d has it, with
+		// the wait for the reserve: the pilot's own duty, from the pilot's
+		// own report, must still be within its limits. A pilot for whom it
+		// is not comes off with the others, and a reserve takes that
+		// position too. Until 1 January 2027 nobody asked: a first officer
+		// who was legal at the gate flew behind a reserve captain who came
+		// 90 minutes later, 41 minutes over the limit.
+		before := flownBefore(ds, d)
+		for _, i := range ds.crew {
+			m := &r.Members[i]
+			stays := m.Group != FlightAttendant
+			for _, j := range failing {
+				stays = stays && j != i
+			}
+			if stays && !w.legal(m, ds.own(i, d, before), false).Legal {
+				failing = append(failing, i)
+			}
+		}
 	}
 	var got []int32
 	for _, i := range failing {
@@ -1109,7 +1309,7 @@ func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 		k := poolKey{base, ds.fleet, g, true}
 		for _, j := range r.pools[k] {
 			m := &r.Members[j]
-			if m.called || m.duty != "" || m.sick || !(m.line.On(r.dayN) || m.Standby) {
+			if m.called || m.duty != "" || m.sick || !r.home(m) || !(m.line.On(r.dayN) || m.Standby) {
 				continue
 			}
 			if !w.legal(m, d, true).Legal {
@@ -1147,7 +1347,7 @@ func (w *Workforce) relieve(d dayplan.DutyRef, base string) bool {
 	}
 	ds.crew = append(keep, got...)
 	ds.called = append(ds.called, got...)
-	ds.reliefs = append(ds.reliefs, relief{got: got, out: failing, report: d.Duty.Report})
+	ds.reliefs = append(ds.reliefs, relief{got: got, out: failing, report: d.Duty.Report, at: crewPlace(d), before: flownBefore(ds, d)})
 	ds.failing = nil
 	ds.dirty = true
 	return true
@@ -1173,9 +1373,14 @@ func (w *Workforce) wholeCrew(r *Roster, d dayplan.DutyRef, base string) bool {
 	fl := FleetOf(d.Equipment, d.Seats, d.LongHaul)
 	own := r.baseFor(d.From)
 	free := func(k poolKey) int32 {
+		if k.base != base && k.base != d.From {
+			// The members of the duty's own base are not at a station that
+			// is no base, and nobody asked them to ride there.
+			return -1
+		}
 		for _, j := range r.pools[k] {
 			m := &r.Members[j]
-			if m.called || m.duty != "" || m.sick || !(m.line.On(r.dayN) || (k.reserve && m.Standby)) {
+			if m.called || m.duty != "" || m.sick || !r.home(m) || !(m.line.On(r.dayN) || (k.reserve && m.Standby)) {
 				continue
 			}
 			if w.legal(m, d, true).Legal {
@@ -1184,10 +1389,41 @@ func (w *Workforce) wholeCrew(r *Roster, d dayplan.DutyRef, base string) bool {
 		}
 		return -1
 	}
+	// The members of the duty who are at its station stay on it, when the
+	// limits of each still hold at the times that d has. A pilot over a
+	// limit comes off, and that position is open too.
+	var kept, dropped []int32
+	have := map[Group]int{}
+	if ds := r.duties[id]; ds != nil {
+		// The members who are there reported when the duty began, and not
+		// when those who come report for their ride: their duty is from
+		// that report to the end of the legs as d has them, with the wait.
+		before := flownBefore(ds, d)
+		// A member stays only when the member is at the station of the
+		// leg. A leg of the duty that did not fly left its members where
+		// it began (crewPlace): they come off, and each position is open.
+		// Until 1 January 2027 nobody asked where they were. On that day a
+		// release gate had 2 flight attendants who were at Nuremberg on
+		// AF29 from Paris: their duty began at Nuremberg with a position
+		// open, its first leg did not fly, and a reserve took that
+		// position at Paris.
+		here := crewPlace(d) == d.From
+		for _, i := range ds.crew {
+			// A member who called in sick does not fly, and that position
+			// is open too: the check of a duty at its report finds a call
+			// only for the crew that the roster first gave it.
+			if m := &r.Members[i]; !here || m.sick || (m.Group != FlightAttendant && !w.legal(m, ds.own(i, d, before), false).Legal) {
+				dropped = append(dropped, i)
+				continue
+			}
+			kept = append(kept, i)
+			have[r.Members[i].Group]++
+		}
+	}
 	need := complement(d.Seats, d.LongHaul, block, length)
 	var got []int32
 	for _, g := range []Group{Captain, FirstOfficer, FlightAttendant} {
-		for n := 0; n < need[g]; n++ {
+		for n := have[g]; n < need[g]; n++ {
 			found := free(poolKey{own, fl, g, false})
 			if found < 0 {
 				found = free(poolKey{own, fl, g, true})
@@ -1214,14 +1450,19 @@ func (w *Workforce) wholeCrew(r *Roster, d dayplan.DutyRef, base string) bool {
 		tailKey := d.Carrier + "/" + d.Tail
 		r.byTail[tailKey] = appendOnce(r.byTail[tailKey], id)
 	}
-	ds.actual = d.Duty
-	ds.crew = append([]int32(nil), got...)
+	before := flownBefore(ds, d)
+	ds.actual, ds.end = d.Duty, endOf(d)
+	ds.crew = append(append([]int32(nil), kept...), got...)
+	for _, i := range dropped {
+		r.Members[i].relieve = true
+		ds.off = append(ds.off, i)
+	}
 	for _, j := range got {
 		if r.Members[j].called {
 			ds.called = append(ds.called, j)
 		}
 	}
-	ds.reliefs = append(ds.reliefs, relief{got: got, report: d.Duty.Report})
+	ds.reliefs = append(ds.reliefs, relief{got: got, out: dropped, report: d.Duty.Report, at: crewPlace(d), before: before})
 	ds.failing = nil
 	ds.dirty = true
 	return true
@@ -1293,7 +1534,7 @@ func (w *Workforce) Ferry(d dayplan.DutyRef, base string) bool {
 		delete(r.duties, id)
 	}
 	fl := FleetOf(d.Equipment, d.Seats, d.LongHaul)
-	ds := &dutyState{sched: d, actual: d.Duty, layover: base != d.From, fleet: fl, base: base, dirty: true}
+	ds := &dutyState{sched: d, actual: d.Duty, end: endOf(d), layover: base != d.From, fleet: fl, base: base, dirty: true}
 	block, length := dutySpan(d.Duty)
 	need := complement(d.Seats, d.LongHaul, block, length)
 	for _, g := range []Group{Captain, FirstOfficer} {
@@ -1301,7 +1542,7 @@ func (w *Workforce) Ferry(d dayplan.DutyRef, base string) bool {
 			found := int32(-1)
 			for _, j := range r.pools[poolKey{base, fl, g, true}] {
 				m := &r.Members[j]
-				if m.called || m.duty != "" || m.sick || !(m.line.On(r.dayN) || m.Standby) {
+				if m.called || m.duty != "" || m.sick || !r.home(m) || !(m.line.On(r.dayN) || m.Standby) {
 					continue
 				}
 				if !w.legal(m, d, true).Legal {
@@ -1477,6 +1718,10 @@ func (w *Workforce) Standby(carrier, base string, n int) (int, error) {
 			r.Standby++
 			id := fmt.Sprintf("%s-%s-S%04d", r.Carrier, g.code(), r.Standby)
 			m := Member{ID: id, Group: g, Base: base, Fleet: fl, Reserve: true, Standby: true, Years: 1 + int(draw(id, "years")*24)}
+			if r.placed {
+				// A member who comes in from a day off is at the base.
+				m.at = base
+			}
 			m.line = pattern{on: 1, off: 6}
 			r.add(m)
 		}
@@ -1582,11 +1827,12 @@ func (w *Workforce) SendHome(carrier, base string, n int) int {
 // was flown, the line moves on a day, the sick calls are drawn again, and
 // every duty is forgotten. The plan staffs the new day afresh.
 func (w *Workforce) NextDay() {
+	de := w.dayEnd(func(string) bool { return true })
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for _, r := range w.rosters {
 		if r != nil {
-			w.turn(r)
+			w.turn(r, de)
 		}
 	}
 	w.dayN++
@@ -1605,11 +1851,12 @@ func (w *Workforce) TurnDay() {
 // its own, and that of each operator that flies for it and has its day
 // (dayCarrier).
 func (w *Workforce) NextDayOf(carrier string) {
+	de := w.dayEnd(func(code string) bool { return w.dayCarrier(code) == carrier })
 	w.mu.Lock()
 	defer w.mu.Unlock()
 	for code, r := range w.rosters {
 		if r != nil && w.dayCarrier(code) == carrier {
-			w.turn(r)
+			w.turn(r, de)
 		}
 	}
 }
@@ -1623,23 +1870,62 @@ func (w *Workforce) SetBehind(behind func(carrier string) bool) {
 	w.behind = behind
 }
 
-// turn closes the day of 1 roster and begins its next. The caller holds
-// w.mu.
-func (w *Workforce) turn(r *Roster) {
+// turn closes the day of 1 roster and begins its next. Each member's
+// record takes the day, and each member's place is where the day left the
+// member as it was flown (Roster.land). de is what the world says of the
+// day. The caller holds w.mu.
+func (w *Workforce) turn(r *Roster, de dayEnd) {
 	for i := range r.Members {
 		m := &r.Members[i]
 		rec := dayRec{}
+		var rd *Ride
+		if r.night != nil {
+			rd = r.night.rides[int32(i)]
+		}
 		if ds, ok := r.duties[m.duty]; ok && m.duty != "" {
 			block, length := dutySpan(ds.actual)
 			if length > 0 {
 				rep := ds.actual.Report.Sub(w.day)
 				rec = dayRec{report: uint16(max(0, int(rep/time.Minute))), length: uint16(length / time.Minute), flight: uint16(block / time.Minute), kind: kindFlight}
 			}
-		} else if m.Reserve && m.line.On(r.dayN) && !m.sick {
-			rec = dayRec{report: uint16(w.clockOf(r.Carrier)(reserveFrom)), length: reserveFor, kind: kindReserve}
+			r.land(int32(i), r.left(int32(i), m.duty, ds, length > 0, de), ds.sched.From)
+		} else if rd != nil {
+			// A ride is duty and no flight time. The member goes as far as
+			// the flights of the ride carried the member (Carried): a ride
+			// on a flight that did not fly moves nobody, and a member who
+			// did not make the connection is at its airport, released when
+			// the flight that carried the member was in.
+			where, release := "", rd.release
+			n := Carried(rd.Legs, de.ride)
+			if n > 0 {
+				where = rd.Legs[n-1].To
+				if n < len(rd.Legs) {
+					release = w.day.Add(time.Duration(rd.Legs[n-1].ArrMin) * time.Minute).Add(dayplan.Release)
+				}
+				rep := rd.report.Sub(w.day)
+				rec = dayRec{report: uint16(max(0, int(rep/time.Minute))), length: uint16(release.Sub(rd.report) / time.Minute), kind: kindRide}
+			}
+			r.land(int32(i), where, m.Base)
+			m.hist.roll(rec)
+			// A member who rode in has the duty that the ride was for, when
+			// the ride reached its station.
+			m.sent = ""
+			if n == len(rd.Legs) && !rd.Home {
+				m.sent = rd.For
+			}
+			continue
+		} else {
+			if m.Reserve && m.line.On(r.dayN) && !m.sick {
+				rec = dayRec{report: uint16(w.clockOf(r.Carrier)(reserveFrom)), length: reserveFor, kind: kindReserve}
+			}
+			// A day with no duty: the member is where the member was, or
+			// where the day of a state that was carried left the member.
+			r.land(int32(i), r.ended[int32(i)], m.Base)
 		}
+		m.sent = ""
 		m.hist.roll(rec)
 	}
+	r.night, r.ended, r.placed = nil, nil, true
 	// Standby members came for one day.
 	keep := r.Members[:0]
 	for _, m := range r.Members {
@@ -1669,7 +1955,7 @@ func (w *Workforce) Clone(carriers ...string) *Workforce {
 	defer w.mu.Unlock()
 	w.copies.Add(1)
 	c := &Workforce{m: w.m, day: w.day, od: w.od, behind: w.behind, dayN: w.dayN, owns: w.owns, rosters: map[string]*Roster{}, carriers: w.carriers, flights: w.flights,
-		operator: w.operator, operators: w.operators, sellers: w.sellers}
+		operator: w.operator, operators: w.operators, sellers: w.sellers, day0: w.day0}
 	mine := map[string]bool{}
 	for _, code := range carriers {
 		mine[code] = true
@@ -1688,7 +1974,12 @@ func (w *Workforce) Clone(carriers ...string) *Workforce {
 		if r == nil {
 			continue
 		}
+		// The copy has the join of the day that the roster has: the
+		// members whom the night left at each station, and the rides. A
+		// member who rides today is not free in the copy.
+		w.nightOf(r)
 		cp := *r
+		cp.cut = nil
 		// A copy begins with no refused relief of its own. Until 1
 		// January 2027 a copy had the map of the world's roster, and
 		// each projection wrote its refusals into it: 2 projections at
@@ -1696,6 +1987,7 @@ func (w *Workforce) Clone(carriers ...string) *Workforce {
 		// writes". A test holds each map, slice and pointer of a roster
 		// against its copy (TestACopyOfARosterSharesNoMapThatACopyWrites).
 		cp.whyNot = nil
+		cp.night = r.night.copy()
 		cp.Members = append([]Member(nil), r.Members...)
 		for i := range cp.Members {
 			// A member who flies today for a carrier that the copy does
@@ -1793,10 +2085,52 @@ func (w *Workforce) SickCalls(carrier string, rate float64, seed string, now tim
 		if draw(m.ID, seed, "sickout") >= rate {
 			continue
 		}
-		m.sick, m.short, m.sickAt = true, onDuty, now
+		w.sickCall(r, int32(i), onDuty, now)
 		n++
 	}
 	return n
+}
+
+// sickCall is the call of 1 member who has not reported, at a minute of
+// the day. onDuty says the member has a duty still to come: the call is
+// then known at the report of that duty. The caller holds w.mu.
+//
+// A pilot whom the roster named for a ferry's own duty comes off that
+// duty at the call. The plan finds the call of a member of a line's duty
+// when it checks the duty at its report (Check). It checks no duty of a
+// ferry: it asks the roster for the pilots 1 time, at the callout (Ferry).
+// The next reserve of the same base, fleet and position who is on call and
+// can fly the ferry takes the position. With none the position is open:
+// the ferry has no crew, and it does not fly when its line is worked
+// again.
+//
+// Until 1 January 2027 the pilot stayed on the ferry. An aircraft whose
+// only leg to come was the ferry was not worked again after a sick-out,
+// and the ferry left with a pilot who was sick: 2 live worlds had "LS9047
+// has first officer LS-FO-00312, who is sick" as a breach of L5.
+func (w *Workforce) sickCall(r *Roster, i int32, onDuty bool, now time.Time) {
+	m := &r.Members[i]
+	m.sick, m.short, m.sickAt = true, onDuty, now
+	id := m.duty
+	ds := r.duties[id]
+	if id == "" || ds == nil || len(ds.sched.Keys) != 0 {
+		return
+	}
+	// A ferry's own duty has no leg of the schedule. The member is off it,
+	// and off the list of reserves: the call is known now, and not at a
+	// report.
+	ds.crew, ds.called = without(ds.crew, []int32{i}), without(ds.called, []int32{i})
+	m.duty, m.called, m.short = "", false, false
+	ds.dirty = true
+	for _, j := range r.pools[poolKey{ds.base, ds.fleet, m.Group, true}] {
+		next := &r.Members[j]
+		if next.called || next.duty != "" || next.sick || !r.home(next) || !(next.line.On(r.dayN) || next.Standby) || !w.legal(next, ds.sched, true).Legal {
+			continue
+		}
+		next.called, next.duty = true, id
+		ds.crew, ds.called = append(ds.crew, j), append(ds.called, j)
+		return
+	}
 }
 
 // CrewOf names the crew on a duty: position and employee number.

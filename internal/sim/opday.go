@@ -73,6 +73,10 @@ type opDays struct {
 	// day of the world, and was the plan of that day.
 	back map[string]bool
 	was  *dayplan.Plan
+	// ending is the plan of the day that ends, while the rosters of the
+	// carriers whose day turns close that day (turnRosters). It is nil at
+	// each other moment.
+	ending atomic.Pointer[dayplan.Plan]
 	// from is the minute before the first minute that the loop has not
 	// flown for a carrier whose day just turned. started is when each
 	// carrier's day began, by the wall clock. closed is the scorecard

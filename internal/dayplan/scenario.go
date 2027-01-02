@@ -175,6 +175,12 @@ type DutyRef struct {
 	Seats     int
 	// From is where the duty starts and To where its last leg lands.
 	From, To string
+	// Ends is the airport where the duty leaves its crew, as the legs of
+	// Duty and of Later have it: where the last of them lands, and From
+	// when the duty has no leg. A leg that was diverted lands at the
+	// airport of the diversion. The roster has a member's place from it
+	// (workforce, night.go).
+	Ends string
 	// Keys are the plan's keys of every leg of the duty, cancelled or not.
 	// Tails is the aircraft that the schedule gives each of those legs: 2
 	// aircraft where the crew changes from one to the other. Tail is the
@@ -184,6 +190,13 @@ type DutyRef struct {
 	// Whole says nobody of the duty's crew is at the station: a reserve
 	// must take every position, the cabin's too.
 	Whole bool
+	// CrewAt is the airport where the members of the duty are when the
+	// legs of Duty begin, when that is not From: a leg of the duty that
+	// did not fly left them where it began. It is "" when the crew is at
+	// From, or comes to it on its own legs. The plan says it with each
+	// callout (relieve), and the roster keeps a member on the duty only
+	// when the member is at the station of the leg (workforce, crewPlace).
+	CrewAt string
 	// Later and Kept are for the roster's record of the duty as the day
 	// flies it, and not for a check. A crew that changes aircraft has legs
 	// on 2 lines, and the plan works a line alone. A check from the line
@@ -469,7 +482,10 @@ func (p *Plan) rebuild(m *world.Manifest, own Own, starts map[string]string, che
 	p.Flights, p.Weather, p.Regulations, p.Summary = fresh.Flights, fresh.Weather, fresh.Regulations, fresh.Summary
 	p.released, p.ready, p.rec = fresh.released, fresh.ready, fresh.rec
 	p.setSwaps(nil, nil)
-	p.ferries, p.posn, p.dutiesCut = nil, nil, fresh.dutiesCut
+	// The crews that the new day's own plan sent for a position that is
+	// open are of the new day (send). A crew that a seat positioned on the
+	// day before is not.
+	p.ferries, p.posn, p.dutiesCut = nil, fresh.posn, fresh.dutiesCut
 	p.starts, p.left = fresh.starts, fresh.left
 	p.checks, p.night, p.maint, p.stands = fresh.checks, fresh.night, fresh.maint, fresh.stands
 	// A choice for a defect is of its day: a defect that is still open has

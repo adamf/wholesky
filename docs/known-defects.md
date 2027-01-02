@@ -3275,6 +3275,206 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   and some of them have a seat on the flight that the aircraft takes, so
   the search does not try some changes that cost less.
 
+- **A crew was wherever its duty began.** Fixed on 1 January 2027. The
+  owner's words of 31 December 2026: "planes needing crews, crews not
+  being able to relocate instantly". The roster took the members of a
+  crew base in their turn for each duty, and did not ask where the day
+  before had left them: a member had no place. In the gate's world 1,753
+  of 2,211 duties began away from the base of their members, and in
+  1,748 of those no member had ended the day before at that station. A
+  carrier had its hub and 2 more bases at most, so easyJet had 1 base
+  and lines at 30 airports. A member now has a place, which
+  `Roster.land` writes when the day ends, and a duty takes the members
+  who are at its station (`internal/workforce/night.go`,
+  [laws.md](laws.md)). The bases are the hub and each station where 2
+  or more lines begin their day and 2 or more end it. The cost,
+  measured on 1 January 2027 on a calm day with no airport limit, by a
+  plan and a roster with no minute flown: the gate's world cancelled 9,
+  7 and 7 legs for crew on days 1, 2 and 3 before, and 3, 8 and 22
+  after; its first 12 carriers had 30,324 members before and 30,949
+  after. The open entries at the end of this file have what the 8 and
+  the 22 are.
+- **A ferry left with a pilot who was sick.** Fixed on 1 January 2027.
+  2 live worlds had a breach of L5 at 1 minute: "LS9047 has first
+  officer LS-FO-00312, who is sick". The roster names the reserve pilots
+  of a ferry 1 time, at the callout. A sick-out in the day asks each
+  member who has not reported, and a pilot of a ferry whose report was
+  still to come could call (`internal/workforce/workforce.go`,
+  `SickCalls`). The plan finds such a call for the duty of a line when
+  it checks the duty at its report, and it checks no duty of a ferry.
+  The world worked again only the line of an aircraft with a flight to
+  come (`internal/sim/noc.go`, the event "sickout"), and an aircraft
+  whose only leg to come was the ferry kept the pilot. The roster now
+  takes the pilot off the ferry at the call, and the next reserve of the
+  base who is on call and can fly it has the position
+  (`sickCall`). With no such reserve the position is open, the world
+  works the line of the ferry's aircraft again, and the ferry does not
+  fly. The world's part has no test of its own.
+
+- **A member rode a flight that left before the member was in.** Fixed
+  on 1 January 2027. The roster decides a ride when its day begins, at
+  the times of the schedule, and nothing held a ride of 2 flights
+  against the day as it was flown. A release gate had 8 members of
+  TUIfly on a ride from Duesseldorf to Munich by Palma: the first
+  flight landed 24 minutes late, 7 minutes before the second left, and
+  the picture of the laws had the 8 on both. L4 had 8 breaches. A
+  member now goes as far as the flights of a ride carry the member
+  (`internal/workforce/night.go`, `Carried`): a flight that does not
+  fly carries nobody, and a flight that leaves less than 30 minutes
+  after the flight before it landed leaves without the member. The
+  roster puts the member at the last airport that a flight reached,
+  with a record to that flight, and the picture has the same flights as
+  tasks (`internal/sim/laws.go`). Until then a ride with 1 flight that
+  did not fly moved nobody, also when the first flight had flown. The
+  picture's part has no test of its own.
+- **The plan did not look again at the ride of a member whom it had
+  sent.** Fixed on 1 January 2027. The plan names the flight that a crew
+  rides to a leg when it works the line of the leg. The flight is on
+  another line, and a later pass can make it late or cancel it. On a
+  calm day of the gate's world 2 members were on a leg that left 6
+  hours before their ride did, and 13 of the first 54 breaches of L4 of
+  the default world were of this kind. 2 causes. The
+  plan sent a member on a later leg of the leg's own aircraft, which
+  leaves when the leg has flown: U2764 from Fuerteventura waited 600
+  minutes for a captain on U2761. And no line was worked again when the
+  flight of a ride had another time. The plan now sends nobody on a
+  flight that the aircraft of the leg flies after the leg, and refuses
+  a seat that names one (`internal/dayplan/lines.go`, `send`,
+  `flownAfter`). A leg is worked again when the flight of its ride does
+  not land at the minute that the leg was worked with, or no longer
+  flies (`rideAgain`). A crew that the plan sent, and that has not
+  reported, is chosen again when its flight no longer brings it within
+  180 minutes of the leg. A flight that a pass has put back and not yet
+  worked has the minute of the pass before (`landsAt`): that part has
+  no test.
+- **The picture of the laws had the crews of a duty in the order of the
+  departures as flown.** Fixed on 1 January 2027. The roster has the
+  crews of a duty as stages, 1 for each callout, in the order of the
+  schedule. A leg that a swap gave to another aircraft can leave before
+  an earlier leg of its duty, with a reserve crew. The picture then had
+  the reserve crew on the earlier leg: 18 breaches of L4 on a calm day
+  of the default world, each a fault of the picture
+  (`internal/sim/laws.go`, `inDutyOrder`).
+- **A pilot who stayed on a duty after a callout was held against the
+  report of the members who came.** Fixed on 1 January 2027. After a
+  callout the plan describes a duty to the roster from the leg of the
+  callout, with the report of the members who came. A pilot who stayed
+  had reported before, and had flown the legs before. 2 cases on a calm
+  day of the default world: a pilot who reported at 2316 flew to 1224
+  behind a flight attendant who was sent, 803 minutes with a limit of
+  720; and a first officer who was legal at the gate flew a fifth leg
+  behind a reserve captain who came 90 minutes later, 911 minutes with
+  a limit of 870. The roster now holds a pilot who stays against the
+  pilot's own report with the legs before the callout, in each check
+  after it and when the callout is made (`internal/workforce/workforce.go`,
+  `Check`, `relieve`, `wholeCrew`, `own`). A pilot who cannot fly the
+  rest of the duty comes off with the others. A roster that starts again
+  from a saved day does not have the legs before a callout.
+- **In a world by the local clock the roster closed a carrier's day with
+  the plan of the new day.** Fixed on 1 January 2027. The world took a
+  carrier out of the day that ended, and then had its roster close that
+  day (`internal/sim/roll.go`). The roster asks the world how each duty
+  was flown, and the world answered from the plan of the carrier's day
+  at that moment: the new day, with no leg cancelled. A crew whose last
+  leg operations had cancelled was at the end of that leg. The world now
+  names the plan of the day that ends while the rosters turn
+  (`internal/sim/laws.go`, `turnRosters`). No world by the local clock
+  was flown with it: the test is of that function.
+- **The report of the world had the words of 3 breaches of a law.** Fixed
+  on 1 January 2027. `/invariants.json` has the first 20 breaches of
+  each law with their words (`firsts`), and the view of a carrier's
+  operations centre the first 3 (`internal/sim/invariants_laws.go`).
+  A gate with 13 breaches of L4 had the cause of 3 in its report.
+- **The world said that its day's loop stood, and not what it waited
+  for.** Fixed on 1 January 2027. A flown world of 8 carriers stood for
+  31 and 33 seconds "between 2 turns" in its second day, and 1 carrier
+  lost its link to the switch in the same minute. The warning had the
+  count of the goroutines, 347 and 1,480, and no more: the profile of
+  `skyd -pprof` must be asked for at that minute, and nobody was there.
+  With `skyd -stall-dir DIR` the world writes what each goroutine does
+  to a new file of the directory when the loop has not turned for 30
+  seconds, 1 file for each time that the loop stands, and the warning
+  names the file (`watchOnce`, `writeStall` in
+  `internal/sim/behind.go`). Only the user of the process can read the
+  file. The cause of that stall is not found yet: see "A carrier's side
+  of its link did not read for 30 seconds" in the open list of the day.
+- **A flight between 2 regions earned less than the reports.** A market
+  between 2 regions had the line of the fare report of the United
+  States at its length, and that report has no such market. On the
+  world by the local clock, in a week at $2.06 a gallon, a passenger of
+  the world's United brought 14.22 cents for a mile on the Atlantic
+  with the fares, the extras and the award travel together. United,
+  Delta and American report 16.73 to 19.11. Found and fixed on 1
+  January 2027. Such a market now has a factor of its 2 regions
+  (`tariff.BetweenFare`). With it the fares, the extras and the award
+  travel of a passenger of a region together, less the miles earned,
+  are the passenger revenue that carriers report for the region:
+  United's 10-K has the fees of a trip and the award travel in its
+  passenger revenue. The figures are of the forms 10-K of the 3
+  carriers with the table T-100, and of Lufthansa Group's traffic
+  regions for the markets of Europe. After the rule the world's United
+  has 17.90 cents on the Atlantic, 15.42 on the Pacific and 18.26 to
+  Latin America. A pair of regions with no report keeps the line
+  ([business.md](business.md#carriers-outside-the-united-states), "The
+  long flights against the reports"). "Open: money" has what is left.
+- **The rate for staff and overheads took the cost table at a haul by
+  seats.** The table of the Airline Data Project is at a stage of 1,152
+  miles, and a stage there is the miles that the aircraft fly over
+  their departures: its glossary says so, and the base is a row of its
+  table "Average Stage Length Flown of Total Operating Fleet". The rate
+  took the table at the seat-miles of a carrier's own flights over
+  their seats. A carrier whose large aircraft fly its long flights has
+  a longer haul by seats, and the table gave it a cost that was too
+  low. The world's United had 1,667 miles where its stage by departures
+  is 1,479, and 11.79 cents where the table has 12.52. Air Canada had
+  2,162 miles against 1,565, and 10.35 cents against 12.17. Found and
+  fixed on 1 January 2027. A carrier that has the table itself, or an
+  estimate of a share of it, now has the table at its stage by
+  departures. A carrier whose share is from a report keeps its haul by
+  seats, because the haul of the report is a sector length or a
+  passenger's trip (`stage` in `internal/sim/overheads.go`). The
+  version of the models is 6, and a saved rate is worked out again
+  ([business.md](business.md#staff-and-overheads-that-the-world-does-not-model),
+  "The haul"). "Open: money" has what is left.
+- **A member stayed on a duty at a callout while the member was at
+  another airport.** A duty began at a station that is no crew base
+  with a position open, and its first leg did not fly. At a crew base
+  the plan then asked for a crew for the next leg of the duty. The
+  roster gave the open position to a reserve and kept each member of
+  the duty, and nobody asked where they were (`wholeCrew`). A release
+  gate of 1 January 2027 had "flight attendant AF-FA-00521 is at NUE
+  (the day before ended there), and AF29 CDG-CLY leaves CDG at 0321+1"
+  for 2 members. Found and fixed on 1 January 2027. The plan says with
+  each callout where a leg that did not fly left the crew
+  (`dayplan.DutyRef.CrewAt`). The roster keeps a member only when the
+  member is at the station of the leg, and the others come off the duty
+  where they are (`crewPlace`). A crew that reserves relieve while it is
+  at another airport stays there too: until that day the roster had its
+  members where the reserves took the duty over.
+- **A leg with a reserve for a part of its crew left before the members
+  who stayed were at the aircraft.** When a crew comes off another
+  aircraft late and a member of it cannot fly, a reserve takes that
+  place. The plan took the wait for the crew off the leg, because a
+  callout is 90 minutes and a crew that is later is not waited for.
+  Since 31 December 2026 a call with a known minute has a shorter
+  callout. The same gate had "TO188 STN-LPA leaves at 1703, 37 minutes
+  after flight attendant TO-FA-01252 came in on TO187 LPA-STN at 1626:
+  the connection is 40 minutes" for 5 members. Found and fixed on 1
+  January 2027: the leg leaves at the later of the callout and the
+  minute at which the members who stay are at the aircraft
+  (`relieve` in `internal/dayplan/lines.go`).
+- **A ferry left before the flight that its pilots rode had landed.**
+  The pilots of a ferry can ride a flight to the aircraft. The plan read
+  the arrival of that flight when it worked the ferry, and not again
+  when the flight became late afterwards. On a calm day of the default
+  world, by a plan and a roster with no loop, the law of a crew
+  member's place had "DL9455 leaves at 1706, and captain DL-CA-03196 is
+  on DL2095 NRT-BKK until 1806". Found and fixed on 1 January 2027: the
+  look again at a positioned crew also holds for the ride of a ferry's
+  pilots, and the line of the ferry's aircraft is worked again
+  (`rideAgain`). A ferry on a line with no leg of the schedule is not
+  looked at again.
+
 ## Open: the day and its clock
 
 - **The tables of 14 days that were made before 25 December 2026 are of
@@ -4390,6 +4590,22 @@ the fixed list, because the world still flies the schedule of before.
   the minute of the landing in the wave of 11:45 again for a block of
   455 minutes, and the minutes 23:25, 07:00 and 08:30 of the other
   clock.
+- **In a world by the UTC clock the night of a crew of America or of
+  Asia is the cut of the day.** Found on 1 January 2027. The day of
+  such a world is cut at 0000 UTC, which is the evening of a carrier of
+  America. A duty ends at 23:xx and the next duty of the aircraft begins
+  at 00:xx at the same station, so the crew that lands never has the
+  600 minutes for it. Counted on the schedule of the default world, day
+  8, with a ride on the carrier's own direct flight only: members with a
+  night and no duty were 1,492 of the 8,240 on duty at AA, 2,341 of
+  7,838 at DL, 1,196 of 6,557 at UA and 2,134 of 9,327 at US, and 226 of
+  21,275 at FR. With the roster, on day 2 of a calm day, the first 12
+  carriers of that world lose 591 legs for crew where they lost 106: AA
+  66, DL 81, UA 87 and US 109 of them. These counts are of the cut and
+  not of the carriers' real lines. The repair is the world by the local
+  clock (`worldc -clock local`), which was not measured with the roster.
+  In such a world a ride is on the flights of the roster's own carrier
+  only: the minutes of 2 carriers are not of 1 day.
 
 ## Open: cancellations and recovery
 
@@ -5676,3 +5892,94 @@ are in their rest make a ferry at a crew base leave later than 90
 minutes after the callout, and a base with no reserve pilots of the
 type refuses it. That is part of the reserves in the solver's problem,
 above.
+The repair has 2 parts. In jetway an aircraft of the problem has the
+first minute at which it can leave as a ferry from where it stands, or
+the word that it cannot, and the solver holds a ferry to it. In the
+world the plan of the day gives that minute from its own rule for the
+pilots of a ferry: a crew that is with the aircraft, reserves at a crew
+base after their callout, or the flight that a crew can ride to the
+aircraft. The desk that carries a plan out asks for the ride too.
+The night of a crew, built on 1 January 2027 (`internal/workforce/night.go`),
+leaves these open:
+
+- **A sick call at a station that is no base can lose the duty.** A
+  member who is away and calls in sick the evening before is not in the
+  join of the day, and the position is open. The station has no reserve.
+  The plan sends a member of a crew base on a flight of the carrier
+  (`internal/dayplan/lines.go`, `send`), and the leg waits 180 minutes
+  at most. A duty of the early morning has no such flight, and does not
+  fly. On a calm day of the gate's world, with no minute flown, 2 legs
+  of day 2 and 6 of day 3 were lost for this, and 4, 75 and 57 on days
+  1, 2 and 3 in the first 12 carriers of the default world. The look 1 day on cannot know
+  the call: it is drawn when the day turns. A repair to decide: a duty
+  that lacks only flight attendants, and has 1 or more, flies with their
+  seats blocked, as it does today for a call at the report.
+- **A member over a limit at a station that is no base.** The look 1
+  day on holds each member against the duty of the next day, with the
+  duty of today as it is scheduled, and sends a ride in for a position
+  that nobody fills. The join of the next day can give a member another
+  duty than the look did, when a member who was in the look is sick. On
+  the same calm day 1 leg of day 2 and 5 of day 3 were lost for a limit
+  in the gate's world. In the default world they were 86 and 44, most
+  of them at the carriers of America: see the entry on the UTC clock in
+  "Open: the schedule by the local clock".
+- **A leg that loses its crew leaves its aircraft behind.** Each leg
+  that was cancelled for another cause on those days was a leg with no
+  aircraft, on a line that had lost a leg for crew: 4 and 27 in the
+  gate's world, 535 and 244 in the default world.
+- **A ride in for a whole crew is the day before only.** The plan sends
+  the members who are missing for a duty that has members at its
+  station. A duty with nobody at its station has a ride in the day
+  before, or a crew that a seat positions. On the same calm day, which
+  has no seat, 1 leg of day 2 and 4 of day 3 had nobody in the gate's
+  world, and 7 and 17 in the default world.
+- **The crew of a duty is at another airport than the duty's first.**
+  The plan has such a crew report for the first leg of the duty that
+  leaves the airport where it is, and a duty with no such leg does not
+  fly. 3 legs of day 3 in the gate's world, and 1 of day 2 and 1 of day
+  3 in the default world. The cause was not looked for.
+- **A member who misses a ride is not put on another flight.** The join
+  names the flights of a ride when the day begins. A member goes as far
+  as those flights carry the member: when the second flight of a ride
+  leaves without the member, the member is at the airport of the
+  connection for the night, and the join of the next day sends the
+  member home or gives the member a duty there. The roster does not
+  look for a later flight in the day. A member who rode in for a duty
+  and did not reach its station leaves a position open there. A ride
+  takes no seat from the flight's cabin.
+- **The line and the pairing.** A member away flies what the pairing
+  has, whatever the line says, with no premium. On day 2 of the gate's
+  world 1,427 of the 6,593 members that the join gave a duty were on a
+  day that their line has as off, and 1,882 of 5,084 on day 3. The
+  limits of the member's record still hold.
+- **A seat that a carrier buys has no line in the scorecard.**
+  `workforce.Costs` has the count and the fare (`SeatsBought`,
+  `SeatFares`), and `Total` does not have them. The fare is the world's
+  own: 5,000 cents a flight and 8 cents a kilometre. A member who rides
+  is paid as the agreement pays a deadhead (`RidePay`, which is in
+  `Pay`).
+- **The record of a duty for pay has a leg that the world has not
+  heard is cancelled.** The place of a member is from the duty as it
+  was flown, which the plan gives the roster when the day ends
+  (`dayplan.Plan.DutyEnds`). The pay and the limits of the member are
+  still from the duty as the plan last described it to the roster.
+
+- **The legs cancelled for crew are more than before the night of a
+  crew.** On the calm day of the entries above, the gate's world had 9,
+  7 and 7 legs cancelled for crew on days 1, 2 and 3 before, each at a
+  crew base, and has 3, 8 and 22. The default world had 100, 106 and
+  100, and has 32, 221 and 152. At a crew base the counts are lower: 3,
+  4 and 4 in the gate's world and 28, 52 and 33 in the default world,
+  because a crew base is now each station where 2 lines begin and end.
+  The rest is the 4 kinds at a station that is no base, each with its
+  entry above: a sick call, a limit, nobody at the station, and a crew
+  at another airport.
+- **A flight that goes 1 flight attendant short has no rule of a
+  regulation.** When a flight attendant calls in sick at the report and
+  another is on the duty, the duty flies 1 short "with seats blocked"
+  (`internal/workforce/workforce.go`, `Check`). On the calm day above
+  84, 58 and 62 legs a day of the gate's world flew so, and 536, 534 and
+  441 of the default world. 14 CFR 121.391 counts the least number by
+  the seats of the airplane and has no such case
+  (law.cornell.edu/cfr/text/14/121.391, read on 1 January 2027). It is
+  the model's rule until the owner decides.

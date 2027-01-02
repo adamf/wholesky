@@ -572,19 +572,29 @@ func leftOf(st dayplan.PlanState) map[string]string {
 }
 
 // withRecords is the ops day of the rosters with each roster's records
-// from the file of records, where that file has the roster.
+// from the file of records, where that file has the roster. The place of
+// each member goes with the member's record: the file of records is
+// written at a midnight, and it has where that midnight left each member.
 func withRecords(day workforce.State, rec *workforce.State) workforce.State {
 	out := day
 	out.Rosters = append([]workforce.RosterState(nil), day.Rosters...)
 	if rec == nil {
 		return out
 	}
-	by := map[string][]byte{}
-	for _, r := range rec.Rosters {
-		by[r.Carrier] = r.Records
+	by := map[string]*workforce.RosterState{}
+	for i := range rec.Rosters {
+		by[rec.Rosters[i].Carrier] = &rec.Rosters[i]
 	}
 	for i := range out.Rosters {
-		out.Rosters[i].Records = by[out.Rosters[i].Carrier]
+		r := by[out.Rosters[i].Carrier]
+		if r == nil {
+			out.Rosters[i].Records = nil
+			continue
+		}
+		out.Rosters[i].Records = r.Records
+		if len(r.Place) > 0 {
+			out.Rosters[i].Airports, out.Rosters[i].Place, out.Rosters[i].Out, out.Rosters[i].Placed = r.Airports, r.Place, r.Out, r.Placed
+		}
 	}
 	return out
 }

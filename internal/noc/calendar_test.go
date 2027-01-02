@@ -65,15 +65,20 @@ func TestACalendarDayInTheModel(t *testing.T) {
 // then, and no flight has a fault. Before, the flights that were off took
 // the faults.
 //
-// A calm Tuesday has 64 flights. The crews' duties cancel 8 of them: the
-// last flight from Boston of aircraft 8 to 15. The roster has the crews
-// of the week's lines, and on the Tuesday the duty of those aircraft is
-// cut at Boston, where the roster has no captain (the plan cuts a day's
-// duties from the day's legs: see docs/known-defects.md). The ground
-// staff's overtime is for the passengers of those 8 flights, at 123
-// passengers a flight: 82 in 100 of 150 seats. Before, the model costed
-// each of the 32 flights that were off as 1 more cancelled flight: 40
-// flights, 5 times the cost.
+// A calm Tuesday has 64 flights, and none is cancelled: the ground staff
+// has no overtime for a cancelled flight. Before, the model costed each of
+// the 32 flights that were off as 1 more cancelled flight.
+//
+// On the Tuesday the duty of aircraft 8 to 15 is cut at Boston. Boston is
+// no crew base of B6: each line begins and ends its day at New York. The
+// roster of the model is in its first day, which has no day before: each
+// member begins where the member's duty begins, and a crew of New York
+// flies the duty from Boston. Until 1 January 2027 Boston was a base by
+// its departures, the roster was sized from the week's lines and had no
+// captain there, and the crews' duties cancelled the last flight from
+// Boston of those 8 aircraft. The ground staff's overtime for 1 cancelled
+// flight is still more than 0, at 123 passengers a flight: 82 in 100 of
+// 150 seats.
 func TestTheModelHasTheFlightsOfItsDay(t *testing.T) {
 	w := hubWorld()
 	for i := range w.Flights {
@@ -161,7 +166,7 @@ func TestTheModelHasTheFlightsOfItsDay(t *testing.T) {
 
 	im := on(tuesday).Play(Realisation{Technical: map[string]int{}}, Decided{})
 	moved := workforce.New(w, day, nil).GroundCost("B6", 150, 0, true, 123)
-	if im.Flights != 64 || im.Cancelled != 8 || moved <= 0 || im.Ground != 8*moved {
-		t.Errorf("a calm Tuesday: %d flights, %d cancelled, %d cents of ground overtime; want 64, 8 and 8 times the %d cents of 1 cancelled flight", im.Flights, im.Cancelled, im.Ground, moved)
+	if im.Flights != 64 || im.Cancelled != 0 || moved <= 0 || im.Ground != 0 {
+		t.Errorf("a calm Tuesday: %d flights, %d cancelled, %d cents of ground overtime; want 64, 0 and 0, where 1 cancelled flight is %d cents", im.Flights, im.Cancelled, im.Ground, moved)
 	}
 }

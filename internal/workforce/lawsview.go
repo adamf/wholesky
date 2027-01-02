@@ -51,6 +51,10 @@ type StageMember struct {
 	Base   string
 	Called bool
 	Sick   bool
+	// At is the airport where the member was when the day began: where
+	// the member's day before ended, or the member's base. It is "" on
+	// the first day of a roster, which has no day before.
+	At string
 }
 
 // DutyCrews is the crews of the duties of the lines that a carrier sells,
@@ -83,6 +87,14 @@ func (w *Workforce) DutyCrews(carrier string) []DutyCrew {
 			if dc.Need[FlightAttendant] > 0 {
 				dc.Need[FlightAttendant] = max(dc.Need[FlightAttendant]-ds.short, 0)
 			}
+			// A roster with no day before says no place: each member
+			// begins where the member's duty begins.
+			at := func(m *Member) string {
+				if !r.placed {
+					return ""
+				}
+				return m.at
+			}
 			rules := rulesFor(ds.sched.LongHaul)
 			stage := func(members []int32, report time.Time, from int) Stage {
 				st := Stage{Report: report, Block: int(rules.FlightTimeLimit(report) / time.Minute)}
@@ -100,7 +112,7 @@ func (w *Workforce) DutyCrews(carrier string) []DutyCrew {
 					if ferry {
 						called = true
 					}
-					st.Members = append(st.Members, StageMember{ID: m.ID, Group: m.Group, Fleet: m.Fleet, Base: m.Base, Called: called, Sick: m.sick})
+					st.Members = append(st.Members, StageMember{ID: m.ID, Group: m.Group, Fleet: m.Fleet, Base: m.Base, Called: called, Sick: m.sick, At: at(m)})
 				}
 				return st
 			}

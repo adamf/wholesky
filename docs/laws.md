@@ -330,7 +330,12 @@ Invariants of a crew member:
 
 - L4: a member is in 1 place and does 1 thing at a time. The legs of a
   member are a chain, and a member comes to another airport only on a
-  leg that flies.
+  leg that flies. A thing begins a day where its day before ended: an
+  aircraft where its last leg landed, and a crew member where the
+  member's last duty or ride ended, or at the member's base when the
+  member has had no duty. The first day of a world has no day before:
+  each member begins where the member's first duty begins, and the
+  report of the laws has L4 as not held on that day, with the cause.
 - L5: a leg that leaves has each member that its type needs. No member
   of it is sick, and each is inside the limits of the duty at the end of
   the leg. A ferry needs 2 pilots and no cabin crew.
@@ -391,12 +396,70 @@ member's crew base. A crew that is sent rides a leg of the carrier that
 flies from its base to the airport of the aircraft, and reports 1 hour
 before that leg. With no such leg the crew is not at the aircraft, and
 the refusal is the reason of a ferry that does not fly. A crew of a
-duty reports where the night left its aircraft only at its own base.
-The roster does not yet know where the day before left a member: a duty
-that begins away from a crew base has members of the base, and the
-picture has them at the first station of the duty
-([known-defects.md](known-defects.md), "Open: cancellations and
-recovery").
+duty reports where the night left its aircraft only when the crew is
+there.
+
+The roster has the place of each member (`internal/workforce/night.go`).
+`Roster.land` writes it when the day ends, and nothing else writes it.
+Its 1 input is where the day left the member as it was flown. The plan
+gives the roster each duty as flown when the day ends
+(`dayplan.Plan.DutyEnds`): the crew is where the last leg that flew
+landed, and a leg that was cancelled did not fly, also when the world
+had not heard of it. A crew with no leg that flew is where it began. A
+duty that begins at a
+station takes the members who are at that station, of its fleet and
+positions, with 600 minutes from the release to the report (14 CFR
+117.25(e), law.cornell.edu/cfr/text/14/117.25; for a carrier of Europe
+it is the model: ORO.FTL.235 was not read on a page, and
+eur-lex.europa.eu CELEX:32014R0083, legislation.gov.uk/eur/2014/83/annex/II
+and skybrary.aero/articles/rest-period refused the request). The pool of
+a crew base gives a duty members only at that base. A crew base is the
+hub, and each station where 2 or more lines of the carrier begin their
+day and 2 or more end it: the count is the model's.
+
+The join of a day is made 1 time, when the roster's day begins. A member
+away takes the duty that ends at the member's base, and the member who
+was released first is asked first. A pairing has 4 days at most, which
+is the model's number: on day 4 a member takes only a duty that ends at
+the member's base. A trip is a "combination of flights starting at a crew
+base and returning to that crew base", and "returning crew to their base
+at the end of their trip" is deadheading
+(en.wikipedia.org/wiki/Crew_scheduling). A member whom no duty takes
+stays for a duty of the next day from the station, or rides home: on a
+flight of the carrier, then on 2 flights of the carrier, then on the
+flights of any carrier with 1 connection at most, where the carrier buys
+the seat.
+
+When the plan has staffed a day the roster looks 1 day on. Each member
+whom the day leaves away is held against the duties of the next day:
+the rest, the limits of the member's own record with the duty of today
+in it, and the days of the pairing. A position of a duty at a station
+that is no base, which nobody there will fill, has a ride in from a
+base on the day before, with the rest, and the member who rode in has
+that duty. With no such flight the duty has no crew, the refusal of
+`laws.Sending.Check` is the reason, and the desk can position a crew in
+the day.
+
+A duty at a station that is no base which lacks a member is a duty with
+a position open, and not a duty with no crew: a member there called in
+sick, or is over a limit. The members who are there stay on the duty.
+The plan sends the member who is missing from a crew base, on a flight
+of the carrier that lands 30 minutes or more before the leg, and the
+leg waits 180 minutes at most (`dayplan`, `send`). The limits of the
+members who wait are held from their own report.
+
+A ride is duty and no flight time, and it is a task of the member in
+the picture. A member who rides goes as far as the flights of the ride
+carry the member: a flight that does not fly carries nobody, and a
+flight that leaves less than 30 minutes after the flight before it
+landed leaves without the member, who is then at the airport of the
+connection (`workforce`, `Carried`). The plan works a leg again when
+the flight that its crew rides has another time or no longer flies, and
+sends nobody on a flight that the aircraft of the leg flies after the
+leg (`dayplan`, `rideAgain`, `flownAfter`). A member who rides is paid as the agreement pays a
+deadhead: the model, because 14 CFR 117.3 says that deadhead
+transportation is duty and says nothing of pay. The picture has each member at the roster's
+place, with the words "the day before ended there".
 
 The limits, and where the model is simpler:
 

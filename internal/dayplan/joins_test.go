@@ -502,7 +502,7 @@ func TestTheWholePlanIsReadInNamedPlaces(t *testing.T) {
 		"flow.go":     2, // a list of airports that is named all
 		"gates.go":    1, // the gates of each airport
 		"joins.go":    1, // the index of the joined lines made again
-		"lines.go":    3, // the lines that rested, Left and Ferries
+		"lines.go":    4, // the lines that rested, Left and Ferries, and the look again at the ride of a ferry's pilots (rideAgain: the lines that have a ferry, which are few)
 		"maint.go":    1, // the maintenance stations of the schedule
 		"pairing.go":  1, // the duties of the schedule
 		"snapshot.go": 2, // the saved day

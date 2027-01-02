@@ -1,149 +1,161 @@
 package sim
 
 import (
-	"context"
+	"sort"
 	"strings"
 	"testing"
 	"time"
 
-	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
-	"github.com/adamf/wholesky/internal/host"
-	"github.com/adamf/wholesky/internal/world"
 )
 
-// The operations desk asks a seat about a flight that a night rule stops.
-// Santa Ana lets no flight take off from 2200 to 0700 of its clock, and
-// lets none land from 2300, with 30 minutes more for a late flight. Its
-// 2200 is 0600 of the plan's day.
+// memberIDs is the numbers of the members of a duty, in order.
+func memberIDs(s *Sim, tail string, n int) []string {
+	var out []string
+	for _, tag := range s.Workforce.CrewOf("UA", tail, n) {
+		if f := strings.Fields(tag); len(f) > 1 {
+			out = append(out, f[1])
+		}
+	}
+	sort.Strings(out)
+	return out
+}
+
+// The first day of a world has no day before: the report has L4 as not
+// held on it, with the cause, and not as a pass. From the second day L4 is
+// held, and the picture has each member where the roster has the member's
+// place, with the words "the day before ended there".
 //
-// UA1 leaves Santa Ana at 2100 and is 79 minutes late: it would take off
-// at 2230, and the desk cancels it, because the airport opens in 510
-// minutes. The seat is asked, and holds it: it leaves 510 minutes later.
-// Its crew is then over the limit of its duty. Santa Ana is the carrier's
-// hub, a reserve crew answers there, and the flight leaves 90 minutes
-// after the hold: 679 minutes late, at 1619 of the plan's day. UA3 from
-// Denver is 55 minutes late and would land at 2330: the desk
-// cancels it, and the seat has it fly to the nearest airport that is
-// open, which is Ontario. While a seat is asked, the cancellation is not
-// announced. A carrier is told of a flight once.
-func TestTheDeskAsksASeatAboutAFlightThatANightRuleStops(t *testing.T) {
-	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
-	leg := func(n, from, to string, dep, arr int, tail string) world.Flight {
-		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, BlockMin: arr - dep, Tail: tail, Equipment: "738"}
-	}
-	m := &world.Manifest{
-		Airports: []world.Airport{
-			{IATA: "SNA", Lat: 33.68, Lon: -117.87, TZ: "America/Los_Angeles"},
-			{IATA: "ONT", Lat: 34.06, Lon: -117.60, TZ: "America/Los_Angeles"},
-			{IATA: "DEN", Lat: 39.86, Lon: -104.67, TZ: "America/Denver"},
-		},
-		Carriers: []world.Carrier{{Designator: "UA", Hub: "SNA"}},
-		Flights: []world.Flight{
-			leg("0001", "SNA", "DEN", 300, 420, "N1"),
-			leg("0003", "DEN", "SNA", 240, 400, "N3"),
-			leg("0009", "DEN", "ONT", 600, 760, "N9"),
-		},
-	}
-	late := func(f world.Flight, _ time.Time) (int, int) {
-		switch f.Number {
-		case "0001":
-			return 79, 79
-		case "0003":
-			return 55, 55
+// In the world of the laws the first duty of N1 is ORD-DEN, DEN-ORD and
+// ORD-DEN: its crew, of Chicago, lands at Denver at 1500 and is released
+// at 1515. On day 2 the first duty from Denver that ends at Chicago is the
+// first duty of N2, with a report at 0530: 14 hours 15 minutes of rest.
+// Its members fly it, and the picture has them at Denver when the day
+// begins.
+func TestTheReportHoldsL4FromTheSecondDay(t *testing.T) {
+	s := bootLaws(t)
+	l4 := func() LawCheck {
+		for _, c := range s.Invariants().Laws {
+			if c.Law == "L4" {
+				return c
+			}
 		}
-		return 0, 0
+		return LawCheck{}
 	}
-	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
-		fate: dayplan.BuildWith(m, day, late, dayplan.Options{Calm: true, Taxi: nightTaxi}), Flights: map[string][]world.Flight{"UA": m.Flights},
-		Airline: airline.New(20 * time.Second), Tenants: map[string]*host.Tenant{"UA": {}}}
-	s.clock.Sync(time.Now(), 60, 0)
-	one, three := m.Flights[0], m.Flights[1]
-	if a, b := s.fate.Of(one), s.fate.Of(three); !a.ForCurfew() || !b.ForCurfew() {
-		t.Fatalf("the desk cancels UA1 and UA3 for the night rule: %+v, %+v", a, b)
+	pic := s.lawsPictureAt("UA", lawsStart)
+	if c := l4(); len(pic.Members) == 0 || c.Checked != 0 || c.Breaches != 0 || c.NotHeld != len(pic.Members) || !strings.HasPrefix(c.WhyNot, "the first day of a world has no day before") {
+		t.Fatalf("L4 on the first day: %+v, want the %d members not held, with the cause", c, len(pic.Members))
 	}
-	if text, choice := nightText(one, s.fate.Of(one)); choice != dayplan.CurfewCancel || text != "is cancelled: curfew at SNA: the flight cannot take off there for 510 minutes" {
-		t.Errorf("what the rule does to UA1: %q, %q", text, choice)
+	for _, m := range pic.Members {
+		if m.Night {
+			t.Errorf("%s has a day before on the first day", m.ID)
+		}
 	}
-	_, token, err := s.Airline.Take("UA", "ops")
-	if err != nil {
-		t.Fatal(err)
+	out := memberIDs(s, "N1", 1)
+	if len(out) != 5 {
+		t.Fatalf("the first duty of N1 has %v, want 5 members", out)
 	}
-	if err := s.Airline.SetManual("UA", token, "ops", true); err != nil {
-		t.Fatal(err)
+	s.Workforce.NextDay()
+	s.planNewDay()
+	for _, id := range out {
+		if at := s.Workforce.Place("UA", id); at != "DEN" {
+			t.Errorf("%s is at %q after day 1, want DEN", id, at)
+		}
 	}
-	ctx := context.Background()
-	go s.askNight(ctx, one)
-	d := answer(t, s, "UA", token, dayplan.CurfewHold)
-	if d.Department != "ops" || d.Default != dayplan.CurfewCancel || optionKeys(d) != "hold, cancel" || !strings.HasPrefix(d.Title, "UA1 SNA-DEN is cancelled: curfew at SNA") {
-		t.Errorf("the question about UA1: %+v", d)
+	// Each member of a duty from Denver was at Denver when the day began.
+	// The night left 2 crews of Chicago at Denver: the crew of N1, and the
+	// crew of N3, which is to land at 1530. 2 duties of day 2 from Denver
+	// end at Chicago: the first duty of N2, with a report at 0530, and the
+	// second duty of N1, with a report at 1445. The crew that was
+	// released first has the first of the 2, and the other crew the
+	// second. The world of the laws draws delays for its day: on a day
+	// with none the crew of N1 is released first, and on 1 January 2027
+	// its last leg was 92 minutes late and the crew of N3 was. Until then
+	// this test had the crew of N1 on the first duty of N2 on each day.
+	// A member of the crew who is sick on day 2, or over a limit of the
+	// member's own record, does not fly: 4 of the 5 or more are the same.
+	var back []string
+	same := -1
+	for _, duty := range []struct {
+		tail string
+		n    int
+	}{{"N2", 1}, {"N1", 2}} {
+		ids, n := memberIDs(s, duty.tail, duty.n), 0
+		for _, id := range ids {
+			if at := s.Workforce.Place("UA", id); at != "DEN" {
+				t.Errorf("%s flies duty %d of %s from Denver on day 2, and began the day at %q", id, duty.n, duty.tail, at)
+			}
+			for _, was := range out {
+				if id == was {
+					n++
+				}
+			}
+		}
+		if n > same {
+			back, same = ids, n
+		}
 	}
-	if !strings.Contains(d.Detail, "ocair.com") {
-		t.Errorf("the question names the airport's rule: %q", d.Detail)
+	if len(back) != 5 || same < 4 {
+		t.Errorf("of the 2 duties of day 2 from Denver to Chicago, the one with the most of the crew that the night left at Denver, %v, has %v\nwant 4 or more of that crew on 1 duty", out, back)
 	}
-	held := func(f world.Flight, want func(dayplan.Flight) bool, what string) {
-		t.Helper()
-		for wait := time.Now().Add(worldWait); !want(s.fate.Of(f)); time.Sleep(10 * time.Millisecond) {
-			if time.Now().After(wait) {
-				t.Fatalf("%s: %+v", what, s.fate.Of(f))
+	pic = s.lawsPictureAt("UA", lawsStart)
+	seen := 0
+	for _, m := range pic.Members {
+		at := s.Workforce.Place("UA", m.ID)
+		if !m.Night || at == "" || m.Start != at {
+			t.Errorf("%s begins day 2 at %q in the picture (the day before: %v), and the roster has the member at %q", m.ID, m.Start, m.Night, at)
+		}
+		for _, id := range out {
+			if m.ID == id {
+				seen++
+				if m.Start != "DEN" {
+					t.Errorf("%s begins day 2 at %q in the picture, want DEN", id, m.Start)
+				}
 			}
 		}
 	}
-	held(one, func(a dayplan.Flight) bool { return !a.Cancelled && a.Curfew == 510 && a.Reserve && a.DepDelay == 679 }, "UA1 is held 510 minutes after the seat chose it, and waits 90 more for a reserve crew")
-	if text, choice := nightText(one, s.fate.Of(one)); choice != dayplan.CurfewHold || text != "is held 510 minutes at its gate and leaves at 1619: SNA is closed for the night" {
-		t.Errorf("what the rule does to UA1 now: %q, %q", text, choice)
+	if seen != 5 {
+		t.Errorf("the picture of day 2 has %d of the 5 members", seen)
 	}
-	free := func(f world.Flight) {
-		t.Helper()
-		for wait := time.Now().Add(worldWait); ; time.Sleep(10 * time.Millisecond) {
-			if _, asking := s.deciding.Load(dayplan.Key(f)); !asking {
-				return
-			}
-			if time.Now().After(wait) {
-				t.Fatalf("%s is still held from its announcement after the answer", flightName(f))
-			}
-		}
+	if c := l4(); c.Checked != len(pic.Members) || c.Checked == 0 || c.NotHeld != 0 || c.WhyNot != "" || c.Breaches != 0 {
+		t.Errorf("L4 on the second day: %+v, want the %d members held and no breach", c, len(pic.Members))
 	}
-	free(one)
+}
 
-	// UA3 cannot land. The cancellation is held while the seat is asked.
-	go s.askNight(ctx, three)
-	for wait := time.Now().Add(worldWait); len(s.Airline.Inbox("UA")) == 0; time.Sleep(10 * time.Millisecond) {
-		if time.Now().After(wait) {
-			t.Fatal("the seat was not asked about UA3")
+// The roster of a carrier whose own day turns is told how the day that
+// ends was flown. In a world by the local clock the carrier is in the new
+// day of the world when its roster closes the day, and the world has the
+// plan of the new day by then.
+//
+// The line of N1 is UA1 BOS-ORD 0700-0900 and UA2 ORD-BOS 1000-1200. UA1
+// flies, and operations cancel UA2. The world then has the plan of the
+// next day, in which each leg flies. The roster closes the day of UA with
+// the plan of the day that ends: the last leg that flew landed at ORD, and
+// the 5 members of the duty are at ORD. By the plan of the new day the
+// duty ends at BOS.
+func TestTheRosterOfACarrierWhoseOwnDayTurnsHasTheDayThatEnds(t *testing.T) {
+	s := nightWorldFrom("BOS", "ORD", false)
+	one, two := s.Manifest.Flights[0], s.Manifest.Flights[1]
+	crew := memberIDs(s, "N1", 1)
+	if len(crew) != 5 {
+		t.Fatalf("the duty of N1 has %v, want 5 members", crew)
+	}
+	s.clock.Sync(time.Now(), 9*60+30, 0)
+	s.fate.Depart(one, 7*60)
+	s.fate.Update(two, func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+	s.replan(two)
+	old := s.fate
+	s.fate = dayplan.BuildWith(s.Manifest, old.Day.AddDate(0, 0, 1), nil, dayplan.Options{Calm: true, NoAirports: true, NoDefects: true})
+	if s.dayPlan("UA") == old || s.fateOf(two).Cancelled {
+		t.Fatal("the world does not have the plan of the new day, in which UA2 flies")
+	}
+	s.turnRosters(old, []string{"UA"})
+	for _, id := range crew {
+		if at := s.Workforce.Place("UA", id); at != "ORD" {
+			t.Errorf("%s is at %q after the day, want ORD: UA2 did not fly", id, at)
 		}
 	}
-	if _, asking := s.deciding.Load(dayplan.Key(three)); !asking {
-		t.Error("the cancellation of UA3 is not held while the seat is asked about it")
-	}
-	d = answer(t, s, "UA", token, dayplan.CurfewDivert)
-	if optionKeys(d) != "hold, cancel, divert" || d.Default != dayplan.CurfewCancel {
-		t.Errorf("the question about UA3: %+v", d)
-	}
-	held(three, func(a dayplan.Flight) bool { return !a.Cancelled && a.Divert == "ONT" && a.DepDelay == 55 }, "UA3 flies to Ontario after the seat chose it")
-	if text, choice := nightText(three, s.fate.Of(three)); choice != dayplan.CurfewDivert || text != "lands at ONT: SNA is closed for the night when it comes" {
-		t.Errorf("what the rule does to UA3 now: %q, %q", text, choice)
-	}
-	free(three)
-	// The board's lines have both.
-	if delay, _ := fateLines(s.fate.Of(one), ""); !strings.Contains(delay, "held for the night rule of SNA 510m") {
-		t.Errorf("the board's line for the delay of UA1: %q", delay)
-	}
-	if line := s.airportLine(three, s.fate.Of(three)); !strings.Contains(line, "lands at ONT: SNA is closed for the night") {
-		t.Errorf("the board's line for the airports of UA3: %q", line)
-	}
-
-	// The seat has chosen for both: the desk asks nothing more, and tells
-	// the carrier of each flight once.
-	s.nightDesk(ctx)
-	s.nightDesk(ctx)
-	time.Sleep(200 * time.Millisecond)
-	if open := s.Airline.Inbox("UA"); len(open) != 0 {
-		t.Errorf("the seat is asked again: %+v", open)
-	}
-	n := 0
-	s.nightTold.Range(func(_, _ any) bool { n++; return true })
-	if n != 2 {
-		t.Errorf("the desk told the carrier of %d flights, want 2", n)
+	if s.od.ending.Load() != nil || s.endPlan("UA") != s.fate {
+		t.Error("after the turn the world still answers from the plan of the day that ended")
 	}
 }

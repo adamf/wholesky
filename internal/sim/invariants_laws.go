@@ -37,8 +37,10 @@ type LawCheck struct {
 	Checked  int             `json:"checked"`
 	Breaches int             `json:"breaches"`
 	First    *laws.Violation `json:"first,omitempty"`
-	// Firsts is the first 3 breaches, with their words: a reader of a
+	// Firsts is the first breaches, with their words: a reader of a
 	// tool or of a page sees if the breaches are of 1 thing or of more.
+	// The report of the world has the first 20 (reportFirsts), and the
+	// view of a carrier's operations centre the first 3 (viewFirsts).
 	Firsts []laws.Violation `json:"firsts,omitempty"`
 	// NotHeld is the things that the law was not held against, and
 	// WhyNot says why. They are not in Checked and not in Breaches: a
@@ -48,12 +50,33 @@ type LawCheck struct {
 	WhyNot  string `json:"why_not_held,omitempty"`
 }
 
+// reportFirsts is the count of breaches of a law that the report of the
+// world has with their words (/invariants.json). On 1 January 2027 a
+// release gate had 13 breaches of L4, and the report had the words of 3:
+// the causes of the other 10 were not in it. viewFirsts is the count that
+// the view of a carrier's operations centre has.
+const (
+	reportFirsts = 20
+	viewFirsts   = 3
+)
+
+// brief cuts the list of the first breaches of each law to the count of
+// a carrier's view.
+func brief(checks []LawCheck) []LawCheck {
+	for i := range checks {
+		if len(checks[i].Firsts) > viewFirsts {
+			checks[i].Firsts = checks[i].Firsts[:viewFirsts]
+		}
+	}
+	return checks
+}
+
 func (c *LawCheck) add(breaches []laws.Violation) {
 	for i := range breaches {
 		if c.Breaches == 0 {
 			c.First = &breaches[i]
 		}
-		if len(c.Firsts) < 3 {
+		if len(c.Firsts) < reportFirsts {
 			c.Firsts = append(c.Firsts, breaches[i])
 		}
 		c.Breaches++
@@ -75,7 +98,7 @@ func mergeLaws(into, other []LawCheck) []LawCheck {
 			}
 			into[i].Breaches += o.Breaches
 			for _, v := range o.Firsts {
-				if len(into[i].Firsts) < 3 {
+				if len(into[i].Firsts) < reportFirsts {
 					into[i].Firsts = append(into[i].Firsts, v)
 				}
 			}
@@ -149,6 +172,9 @@ func (s *Sim) pictureChecks(codes []string, tenants map[string]*host.Tenant) []L
 		}
 		pic := s.lawsLive(code)
 		recorded := s.dayPlan(code).Replay
+		// The first day of a roster has no day before: L4 is not held on
+		// it, and a day that the law does not bind is not a pass.
+		first := s.Workforce.FirstDay(code)
 		for _, r := range rules {
 			n := len(pic.Legs)
 			switch r.Class {
@@ -162,11 +188,16 @@ func (s *Sim) pictureChecks(codes []string, tenants map[string]*host.Tenant) []L
 				out[at[r.Law]].WhyNot = why
 				continue
 			}
+			if r.Law == laws.CrewPlace && first {
+				out[at[r.Law]].NotHeld += n
+				out[at[r.Law]].WhyNot = firstDayNotHeld
+				continue
+			}
 			out[at[r.Law]].Checked += n
 		}
 		for _, v := range laws.Check(pic) {
 			i, ok := at[v.Law]
-			if !ok || (recorded && recordedNotHeld[v.Law] != "") {
+			if !ok || (recorded && recordedNotHeld[v.Law] != "") || (first && v.Law == laws.CrewPlace) {
 				continue
 			}
 			v.Subject = code + " " + v.Subject
@@ -175,6 +206,9 @@ func (s *Sim) pictureChecks(codes []string, tenants map[string]*host.Tenant) []L
 	}
 	return out
 }
+
+// firstDayNotHeld is why L4 is not held on the first day of a roster.
+const firstDayNotHeld = "the first day of a world has no day before: each crew member begins where the member's first duty begins, and the roster has the member's place from the second day"
 
 // recordedNotHeld is the laws of a picture that a recorded day is not held
 // to, each with the cause. A recorded day has the times of each leg from

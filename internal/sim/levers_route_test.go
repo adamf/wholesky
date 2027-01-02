@@ -632,8 +632,10 @@ func TestTheCrewLeversThroughTheRouteMoveACrewMember(t *testing.T) {
 			t.Logf("refused %d: %s", n, why)
 		}
 	}()
-	for _, kind := range []string{"position", "reserves"} {
-		tried, found := 0, false
+	// try asks a lever for each flight with no crew until 1 call moves a
+	// crew member.
+	var try func(kind string) (tried int, found bool)
+	try = func(kind string) (tried int, found bool) {
 		for _, f := range s.flying(cc) {
 			fate := s.fateOf(f)
 			if !fate.ForCrew() || s.heard(f) || f.DepMin <= 10*60 || roster.IsBase(f.From) != (kind == "reserves") {
@@ -691,6 +693,23 @@ func TestTheCrewLeversThroughTheRouteMoveACrewMember(t *testing.T) {
 					flightName(f), in[1], out2[1], out2[2], hhmm(f.DepMin+now.DepDelay), now.DepDelay, hhmm(f.DepMin))
 			}
 			break
+		}
+		return tried, found
+	}
+	for _, kind := range []string{"reserves", "position"} {
+		tried, found := try(kind)
+		if !found && kind == "position" {
+			// A crew member is where the member's day before ended, and a
+			// reserve answers only at the member's own base (1 January
+			// 2027). After a sick-out of half of the members the reserves
+			// of a base can all be sick or called out. The carrier then has
+			// 2 standby crews come in at each crew base, and the lever is
+			// asked again.
+			for _, base := range roster.Bases {
+				s.Workforce.AddStandby(cc, base, 2)
+			}
+			more, again := try(kind)
+			tried, found = tried+more, again
 		}
 		if !found {
 			t.Errorf("the lever %s moved no crew member: %d flights with no crew were tried", kind, tried)

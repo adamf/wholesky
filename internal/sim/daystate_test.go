@@ -571,6 +571,9 @@ func handWorld(m *world.Manifest, day time.Time, starts map[string]string) *Sim 
 	for _, f := range m.Flights {
 		s.Flights[f.Carrier] = append(s.Flights[f.Carrier], f)
 	}
+	// As a booted world has it: the roster asks the plan how each duty
+	// was flown when the day ends.
+	s.watchRosters()
 	return s
 }
 

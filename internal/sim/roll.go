@@ -377,10 +377,8 @@ func (s *Sim) rollCarriers(ctx context.Context, day time.Time, r dayRoll, sky *s
 		s.od.started[code] = time.Now()
 	}
 	s.od.mu.Unlock()
+	s.turnRosters(old, r.codes)
 	for _, code := range r.codes {
-		if s.Workforce != nil {
-			s.Workforce.NextDayOf(code)
-		}
 		s.od.mu.Lock()
 		fresh := s.od.fresh[code]
 		delete(s.od.fresh, code)

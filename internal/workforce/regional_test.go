@@ -284,10 +284,14 @@ func TestThePilotsOfAFerryAreOfTheCarrierThatFliesTheAircraft(t *testing.T) {
 			r.Members[i].hist = history{}
 		}
 	}
-	// Madison is a crew base of RR, and no station of AA's own flights.
-	if w.Base("AA", "NRA0", "BOS") || w.BaseFor("AA", "NRA0", "BOS") != "ORD" || !w.Base("AA", "NRA0", "MSN") || w.BaseFor("AA", "NRA0", "MSN") != "MSN" || w.Base("AA", "NA0", "MSN") {
-		t.Fatalf("the bases for an aircraft that RR flies for AA: RR has %v; at BOS %v, for BOS %q, at MSN %v, for MSN %q; AA's own aircraft at MSN %v",
-			r.Bases, w.Base("AA", "NRA0", "BOS"), w.BaseFor("AA", "NRA0", "BOS"), w.Base("AA", "NRA0", "MSN"), w.BaseFor("AA", "NRA0", "MSN"), w.Base("AA", "NA0", "MSN"))
+	// The bases of RR are Chicago, its hub, and Denver, where 4 of its
+	// lines begin their day and 4 end it. Madison is no base: each line
+	// that comes to it begins and ends its day at Chicago. Until 1 January
+	// 2027 a base was a station with a tenth of the departures, Madison
+	// was a base of RR by its 8 departures of 24, and Denver was one too.
+	if w.Base("AA", "NRA0", "BOS") || w.BaseFor("AA", "NRA0", "BOS") != "ORD" || w.Base("AA", "NRA0", "MSN") || w.BaseFor("AA", "NRA0", "MSN") != "ORD" || !w.Base("BB", "NRB0", "DEN") || w.Base("AA", "NA0", "DEN") || len(r.Bases) != 2 {
+		t.Fatalf("the bases for an aircraft that RR flies for AA: RR has %v; at BOS %v, for BOS %q, at MSN %v, for MSN %q; at DEN for an aircraft that RR flies for BB %v; AA's own aircraft at DEN %v",
+			r.Bases, w.Base("AA", "NRA0", "BOS"), w.BaseFor("AA", "NRA0", "BOS"), w.Base("AA", "NRA0", "MSN"), w.BaseFor("AA", "NRA0", "MSN"), w.Base("BB", "NRB0", "DEN"), w.Base("AA", "NA0", "DEN"))
 	}
 	p := dayplan.BuildWith(m, day, noDelay, dayplan.Options{Calm: true, Staff: w, Starts: map[string]string{"AA/NRA0": "BOS"}})
 	var first world.Flight

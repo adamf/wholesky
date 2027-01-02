@@ -406,6 +406,14 @@ func TestTheReportOfTheWorldHasTheLawsOfThePicture(t *testing.T) {
 	}
 	got := byLaw()
 	for law, checked := range map[string]int{"L1": 5, "L2": 5, "L3": 20, "L4": members, "L5": members, "L6": 20, "L7": 20} {
+		if c := got[law]; law == "L4" {
+			// The first day of a world has no day before: L4 is not held
+			// on it, and the report says so (night_test.go has day 2).
+			if c.Checked != 0 || c.Breaches != 0 || c.NotHeld != checked || !strings.HasPrefix(c.WhyNot, "the first day of a world has no day before") || checked == 0 {
+				t.Errorf("L4 in the report of the first day: %+v, want %d members not held, with the cause", c, checked)
+			}
+			continue
+		}
 		if c := got[law]; c.Checked != checked || c.Breaches != 0 || c.About == "" || checked == 0 {
 			t.Errorf("%s in the report: %+v, want %d things and no breach", law, c, checked)
 		}
@@ -734,6 +742,35 @@ func TestTheChecksOfALawOf2PartsAddUp(t *testing.T) {
 	got = mergeLaws([]LawCheck{{Law: "L4", Checked: 5}}, []LawCheck{{Law: "L4", NotHeld: 4, WhyNot: "a recorded day"}})
 	if got[0].NotHeld != 4 || got[0].WhyNot != "a recorded day" || got[0].Checked != 5 {
 		t.Errorf("a part that is recorded and a part that is not: %+v", got)
+	}
+}
+
+// The report of the world has the first 20 breaches of a law with their
+// words, and the view of a carrier's operations centre the first 3. A
+// part of the world with 15 breaches and a part with 10 are 25 breaches:
+// the report has the 15 and the first 5 of the 10, and the view of a
+// carrier with 15 has 3.
+func TestTheReportHasTheFirst20BreachesOfALaw(t *testing.T) {
+	part := func(tag string, n int) LawCheck {
+		c := LawCheck{Law: "L4"}
+		for i := 0; i < n; i++ {
+			c.add([]laws.Violation{{Law: laws.CrewPlace, Subject: fmt.Sprintf("%s%02d", tag, i+1)}})
+		}
+		return c
+	}
+	a := part("A", 15)
+	if a.Breaches != 15 || len(a.Firsts) != 15 || a.First == nil || a.First.Subject != "A01" {
+		t.Fatalf("a part with 15 breaches has %d, %d with their words and the first %+v", a.Breaches, len(a.Firsts), a.First)
+	}
+	if b := part("B", 25); b.Breaches != 25 || len(b.Firsts) != 20 || b.Firsts[19].Subject != "B20" {
+		t.Errorf("a part with 25 breaches has %d, and %d with their words: want 25 and the first 20", b.Breaches, len(b.Firsts))
+	}
+	got := mergeLaws([]LawCheck{a}, []LawCheck{part("B", 10)})
+	if len(got) != 1 || got[0].Breaches != 25 || len(got[0].Firsts) != 20 || got[0].Firsts[14].Subject != "A15" || got[0].Firsts[19].Subject != "B05" {
+		t.Errorf("the report of the 2 parts has %d breaches and %d with their words, want 25 and 20: A01 to A15 and B01 to B05", got[0].Breaches, len(got[0].Firsts))
+	}
+	if view := brief([]LawCheck{part("A", 15), part("B", 2)}); len(view[0].Firsts) != 3 || view[0].Firsts[2].Subject != "A03" || view[0].Breaches != 15 || len(view[1].Firsts) != 2 {
+		t.Errorf("the view of a carrier has %d and %d breaches with their words, want 3 of the 15 and the 2", len(view[0].Firsts), len(view[1].Firsts))
 	}
 }
 

@@ -45,6 +45,9 @@ func nightWorldFrom(from, to string, rides bool) *Sim {
 	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]}, Workforce: wf,
 		fate:    dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true, NoAirports: true, NoDefects: true, Staff: wf}),
 		Flights: map[string][]world.Flight{"UA": m.Flights}, Airline: airline.New(20 * time.Second), log: slog.New(slog.NewTextHandler(io.Discard, nil))}
+	// As a booted world has it: the roster asks the plan how each duty
+	// was flown when the day ends.
+	s.watchRosters()
 	return s
 }
 
@@ -208,71 +211,77 @@ func TestANightFerryWithNoRideDoesNotFly(t *testing.T) {
 	}
 }
 
-// An aircraft that the night left at a crew base is ferried by the
-// reserve pilots of that base, as before. The line of N1 is UA1 BOS-ORD
-// 0700-0900 and UA2 ORD-BOS 1000-1200, and day 1 leaves N1 at ORD, the
-// crew base. At 0000 of day 2 UA1 has no aircraft at BOS, and the desk's
-// night asks for a ferry of N1 to BOS. The reserve pilots of ORD were on
-// call on day 1 from 0500 to 1900, and a pilot has 10 hours of rest before
-// a duty: they report at 0500 at the earliest, 1 hour before the ferry.
-// The ferry leaves at 0600, flies 120 minutes, and is in at 0800. UA1 has
-// N1 after a turn of 30 minutes and leaves BOS at 0830, 90 minutes late.
-// It is at ORD at 1030, and UA2 leaves at 1100, 60 minutes late. The
-// pilots of the ferry begin at ORD, and the ferry leaves ORD: the day
-// breaks no law.
+// A crew is where its day before ended, as it was flown. The line of N1
+// is UA1 BOS-ORD 0700-0900 and UA2 ORD-BOS 1000-1200. On day 1 UA1 flies,
+// and operations cancel UA2: the last leg that flew landed at ORD, so N1
+// is at ORD and the 5 members of the duty are at ORD, their base.
 //
-// With operations held by hand the desk's night does nothing. UA1 has no
-// aircraft. The crew of the duty of UA1 and UA2 is of ORD, and N1 is at
-// ORD: the crew reports there, at its base, and flies UA2 on time. The
-// picture has each of its 5 members at ORD at the start, where the first
-// leg that they fly leaves, and the day breaks no law. Until 1 January
-// 2027 the picture had them at BOS, where the duty begins: "is at BOS (the
-// duty began there), and UA2 ORD-BOS leaves ORD at 1000".
+// On day 2 the duty of UA1 and UA2 begins at BOS. BOS is no crew base, and
+// the night left no member there. The roster is asked at ORD, where the
+// night left N1, for the duty from UA2: the pool of ORD gives its 5
+// members. UA1 has no aircraft. UA2 leaves ORD at 1000, on time, with its
+// own crew. The picture has each of the 5 at ORD at the start, and the
+// day breaks no law.
+//
+// The desk's night makes no ferry. A ferry of N1 to BOS brings the
+// aircraft to a station where no crew is: UA1 then has no crew, and UA2
+// no aircraft. With operations held by hand the day is the same.
+//
+// Until 1 January 2027 the roster had the end of a duty as the plan had
+// last described it: UA2 was in that description, and the crew was at BOS
+// with the aircraft at ORD. Before that the plan had a crew wherever its
+// duty began: the desk ferried N1 to BOS with the reserve pilots of ORD,
+// and UA1 left BOS 90 minutes late with a crew that no leg had brought.
+//
+// Nobody rides: the crew of UA2 is at BOS in the evening, for the duty of
+// day 3.
 func TestAnAircraftThatTheNightLeftAtACrewBaseHasItsPilotsThere(t *testing.T) {
-	s := nightWorldFrom("BOS", "ORD", false)
-	nightLeavesN1(t, s, "ORD")
-	one, two := s.Manifest.Flights[0], s.Manifest.Flights[1]
-	fes := s.fate.Ferries("UA")
-	if len(fes) != 1 || fes[0].From != "ORD" || fes[0].To != "BOS" || fes[0].Out != 6*60 || fes[0].In != 8*60 || !fes[0].Reserve || fes[0].Ride != nil {
-		t.Fatalf("the desk's ferry: %+v\nwant ORD to BOS with the reserve pilots of ORD: off 0600, in 0800", fes)
-	}
-	if a, b := s.fate.Of(one), s.fate.Of(two); a.Cancelled || a.DepDelay != 90 || b.Cancelled || b.DepDelay != 60 {
-		t.Errorf("UA1 %+v and UA2 %+v after the ferry\nwant 90 and 60 minutes late", a, b)
-	}
-	pic := s.lawsPictureAt("UA", 0)
-	pilots := 0
-	for _, mem := range pic.Members {
-		if len(mem.Tasks) == 1 && mem.Tasks[0].Leg == "UA"+fes[0].Number {
-			pilots++
-			if mem.Start != "ORD" || mem.Base != "ORD" {
-				t.Errorf("a pilot of the ferry: %+v", mem)
+	for _, hand := range []bool{false, true} {
+		s := nightWorldFrom("BOS", "ORD", false)
+		if hand {
+			byHand(t, s)
+		}
+		one, two := s.Manifest.Flights[0], s.Manifest.Flights[1]
+		was := map[string]bool{}
+		for _, tag := range s.Workforce.CrewOf("UA", "N1", 1) {
+			if f := strings.Fields(tag); len(f) > 1 {
+				was[f[1]] = true
 			}
 		}
-	}
-	if got := laws.Check(pic); pilots != 2 || len(got) != 0 {
-		t.Errorf("%d pilots have the ferry, and day 2 breaks %v", pilots, got)
-	}
-
-	s = nightWorldFrom("BOS", "ORD", false)
-	byHand(t, s)
-	nightLeavesN1(t, s, "ORD")
-	if fes := s.fate.Ferries("UA"); len(fes) != 0 {
-		t.Fatalf("with operations held by hand the night made the ferries %+v", fes)
-	}
-	if a, b := s.fate.Of(one), s.fate.Of(two); a.Reason != "no aircraft: N1 is at ORD" || b.Cancelled || b.DepDelay != 0 || b.Reserve {
-		t.Errorf("UA1 %+v and UA2 %+v\nwant UA1 with no aircraft, and UA2 on time with its own crew", a, b)
-	}
-	pic = s.lawsPictureAt("UA", 0)
-	crew := 0
-	for _, mem := range pic.Members {
-		if len(mem.Tasks) > 0 {
-			crew++
-			if mem.Start != "ORD" || mem.Base != "ORD" {
-				t.Errorf("a member of the duty: %+v\nwant the member at ORD at the start", mem)
+		nightLeavesN1(t, s, "ORD")
+		if len(was) != 5 {
+			t.Fatalf("by hand %v: the crew of day 1 is %v, want 5 members", hand, was)
+		}
+		for id := range was {
+			if at := s.Workforce.Place("UA", id); at != "ORD" {
+				t.Errorf("by hand %v: %s is at %q after day 1, want ORD: UA2 did not fly", hand, id, at)
 			}
 		}
-	}
-	if got := laws.Check(pic); crew != 5 || len(got) != 0 {
-		t.Errorf("%d members have a leg, and day 2 breaks %v\nwant 5 members and no breach", crew, got)
+		if fes := s.fate.Ferries("UA"); len(fes) != 0 {
+			t.Fatalf("by hand %v: the night made the ferries %+v, want none", hand, fes)
+		}
+		if a, b := s.fate.Of(one), s.fate.Of(two); a.Reason != "no aircraft: N1 is at ORD" || b.Cancelled || b.DepDelay != 0 || b.Reserve {
+			t.Errorf("by hand %v: UA1 %+v and UA2 %+v\nwant UA1 with no aircraft, and UA2 on time with its own crew", hand, a, b)
+		}
+		pic := s.lawsPictureAt("UA", 0)
+		crew, riders := 0, 0
+		for _, mem := range pic.Members {
+			switch {
+			case len(mem.Tasks) == 0:
+			case mem.Tasks[0].Ride:
+				riders++
+				if mem.Start != "ORD" || len(mem.Tasks) != 1 || mem.Tasks[0].Leg != "UA2 ORD-BOS" {
+					t.Errorf("by hand %v: a member who rides: %+v\nwant a ride on UA2 from ORD", hand, mem)
+				}
+			default:
+				crew++
+				if mem.Start != "ORD" || mem.Base != "ORD" || !mem.Night || len(mem.Tasks) != 1 || mem.Tasks[0].Leg != "UA2 ORD-BOS" {
+					t.Errorf("by hand %v: a member of the duty: %+v\nwant the member at ORD at the start, on UA2", hand, mem)
+				}
+			}
+		}
+		if got := laws.Check(pic); crew != 5 || riders != 0 || len(got) != 0 {
+			t.Errorf("by hand %v: %d members fly a leg and %d ride, and day 2 breaks %v\nwant 5, 0 and no breach", hand, crew, riders, got)
+		}
 	}
 }

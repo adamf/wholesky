@@ -404,6 +404,9 @@ type Plan struct {
 	// line of the aircraft (noteCrew).
 	with map[string][]crewWith
 	posn map[string]*Positioning
+	// pend is the legs that the pass at work put back to their own delay
+	// and has not worked yet, by the plan's key (work, rides).
+	pend map[string]bool
 	// dutiesCut is the duties that the schedule cuts the day into.
 	dutiesCut int
 	// starts is where the aircraft of a line begins the day when the day
@@ -739,6 +742,12 @@ func (p *Plan) workAll(m *world.Manifest) {
 	// worked again with that crew as the day has it.
 	p.follow(m, -1, nil)
 	p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
+	// The day is staffed. A roster that looks 1 day on does it now, with
+	// the crews that it named: a station that will have no crew for a duty
+	// of the next day has a ride in today (workforce, ahead).
+	if roster, ok := p.Staff.(interface{ Staffed() }); ok {
+		roster.Staffed()
+	}
 }
 
 // ReasonOff begins the reason of a flight that the schedule does not have
@@ -1211,7 +1220,7 @@ const (
 func (p *Plan) ref(dr *dutyRun, idx []int, relief int, times int, report time.Time) DutyRef {
 	legs := dr.legs
 	f := legs[idx[0]]
-	r := DutyRef{Carrier: f.Carrier, Tail: dr.tail, N: dr.n, Relief: relief, LongHaul: dr.d.long, Equipment: f.Equipment, Seats: f.Seats, From: f.From, To: legs[idx[len(idx)-1]].To}
+	r := DutyRef{Carrier: f.Carrier, Tail: dr.tail, N: dr.n, Relief: relief, LongHaul: dr.d.long, Equipment: f.Equipment, Seats: f.Seats, From: f.From, To: legs[idx[len(idx)-1]].To, Ends: f.From}
 	r.Duty = crew.Duty{Rules: crew.Part117, Report: report, Release: Release}
 	for _, i := range idx {
 		g := legs[i]
@@ -1238,6 +1247,9 @@ func (p *Plan) ref(dr *dutyRun, idx []int, relief int, times int, report time.Ti
 		}
 		r.Duty.Legs = append(r.Duty.Legs, crew.Leg{Flight: g.Carrier + g.Number, Depart: p.at(dep), Arrive: p.at(arr)})
 		r.Seats = max(r.Seats, g.Seats)
+		if r.Ends = g.To; times != asScheduled && fate.Divert != "" {
+			r.Ends = fate.Divert
+		}
 	}
 	return r
 }

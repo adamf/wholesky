@@ -225,6 +225,10 @@ type Member struct {
 	// Start is the airport where the member is before the first task, and
 	// "" when the picture does not say.
 	Start string `json:"start,omitempty"`
+	// Night says Start is where the member's day before ended, as the
+	// roster has it. Without it Start is where the member's duty begins:
+	// the first day of a roster has no day before.
+	Night bool `json:"night,omitempty"`
 	// Sick says the member cannot fly.
 	Sick  bool   `json:"sick,omitempty"`
 	Tasks []Task `json:"tasks"`
@@ -424,6 +428,9 @@ func checkCrews(p Picture, byID map[string]*Leg) []Violation {
 		})
 		name := m.Position + " " + m.ID
 		at, came := m.Start, "the duty began there"
+		if m.Night {
+			came = "the day before ended there"
+		}
 		var prev *job
 		worked, block := 0, 0
 		for k := range jobs {

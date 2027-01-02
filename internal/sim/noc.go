@@ -640,6 +640,17 @@ func (s *Sim) applyInject(ctx context.Context, ev nocEvent) (string, error) {
 			seen[f.Tail] = true
 			changed = append(changed, s.dayPlan(f.Carrier).Replan(s.Manifest, f.Carrier, f.Tail, int(pos))...)
 		}
+		// An aircraft whose only leg to come is a ferry has no flight in
+		// that list. Its line is worked again too: the plan asks the
+		// roster for the ferry's pilots again, and a ferry that lost a
+		// pilot to the calls and has no other does not fly.
+		for _, fe := range s.dayPlan(ev.Carrier).Ferries(ev.Carrier) {
+			if seen[fe.Aircraft] || !fe.Flew() || fe.Gone(int(pos)) {
+				continue
+			}
+			seen[fe.Aircraft] = true
+			changed = append(changed, s.dayPlan(ev.Carrier).Replan(s.Manifest, ev.Carrier, fe.Aircraft, int(pos))...)
+		}
 	case "aog":
 		code := ev.Carrier
 		if code == "" && len(ev.Flight) >= 2 {
@@ -1416,7 +1427,7 @@ func (w seatWorld) NOC(code string) (any, bool) {
 	// the picture of its day, L1 to L7 (the aircraft, the legs and the
 	// crews). Until 1 January 2027 the view had C1 and N1 alone, and the
 	// other laws were in the operator's report only.
-	v.Laws = append(s.disruptionChecks([]string{code}, s.Tenants), s.pictureChecks([]string{code}, s.Tenants)...)
+	v.Laws = brief(append(s.disruptionChecks([]string{code}, s.Tenants), s.pictureChecks([]string{code}, s.Tenants)...))
 	return v, true
 }
 

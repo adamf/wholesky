@@ -64,3 +64,14 @@ func (d *DayStaff) Ferry(r dayplan.DutyRef, base string) bool { return d.of(r.Ca
 func (d *DayStaff) Unassign(r dayplan.DutyRef)                { d.of(r.Carrier).Unassign(r) }
 func (d *DayStaff) Could(r dayplan.DutyRef) crew.Verdict      { return d.of(r.Carrier).Could(r) }
 func (d *DayStaff) Flown(r dayplan.DutyRef)                   { d.of(r.Carrier).Flown(r) }
+
+// CrewAt is where the crew of a duty was when the day began (Workforce.CrewAt).
+func (d *DayStaff) CrewAt(r dayplan.DutyRef) string { return d.of(r.Carrier).CrewAt(r) }
+
+// Staffed is the plan's word that it has staffed its day: the rosters of
+// the carriers that are in that day look 1 day on (Workforce.Staffed).
+func (d *DayStaff) Staffed() { d.w.StaffedFor(d.in) }
+
+// PartOpen says a duty has members who can fly it and a position with
+// none (Workforce.PartOpen).
+func (d *DayStaff) PartOpen(r dayplan.DutyRef) bool { return d.of(r.Carrier).PartOpen(r) }

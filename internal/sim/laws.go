@@ -55,14 +55,6 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 	legs := p.LawLegs(s.Manifest, code)
 	starts := p.Starts()
 	seen := map[string]bool{}
-	type dutyLeg struct {
-		id      string
-		at      int
-		rank    int
-		reserve bool
-		flies   bool
-		f       *world.Flight
-	}
 	byDuty := map[string][]dutyLeg{}
 	for i := range legs {
 		v := &legs[i]
@@ -207,6 +199,11 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 		m := members[sm.ID]
 		if m == nil {
 			m = &laws.Member{ID: sm.ID, Position: string(sm.Group), Fleet: string(sm.Fleet), Base: sm.Base, Start: start, Sick: sm.Sick, Release: release}
+			if sm.At != "" {
+				// The roster has the member's place: the day before ended
+				// there. It is the 1 source of where a member begins a day.
+				m.Start, m.Night = sm.At, true
+			}
 			if !p.Replay && sm.Group != workforce.FlightAttendant {
 				// The limits of a pilot. A cabin crew is not over its limit
 				// when the day runs late (14 CFR 121.467(b)(14)), and the
@@ -246,12 +243,7 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 			}
 			continue
 		}
-		sort.SliceStable(list, func(i, j int) bool {
-			if list[i].at != list[j].at {
-				return list[i].at < list[j].at
-			}
-			return list[i].rank < list[j].rank
-		})
+		list = inDutyOrder(list)
 		stage := 0
 		for _, dl := range list {
 			if !dl.flies {
@@ -271,7 +263,15 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 				if sm.Called {
 					start = sm.Base
 				}
-				m := member(sm, st, start)
+				// A member of the crew that the roster first gave the duty
+				// reported when the duty began, also when the first leg
+				// that the member flies is after a callout: the members who
+				// were at the station wait for the member who is sent.
+				own := st
+				if stage > 0 && !sm.Called {
+					own = dc.Stages[0]
+				}
+				m := member(sm, own, start)
 				if came && sm.Called && len(m.Tasks) == 0 && dl.f != nil {
 					// A reserve from another crew base rides a flight to
 					// the station of the leg. A member of the duty's own
@@ -293,11 +293,50 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 	// The tasks of a member are the legs that fly, in the order of their
 	// departures.
 	for _, m := range members {
-		if len(m.Tasks) == 0 {
+		if len(m.Tasks) == 0 || m.Night {
 			continue
 		}
 		if l := byLeg[m.Tasks[0].Leg]; l != nil && l.From == m.Base {
 			m.Start = m.Base
+		}
+	}
+	// The rides of the day: a member who rides home at the end of a
+	// pairing, or to the station of a duty of the next day. Each flight of
+	// a ride is a task. A flight of another carrier is not a leg of this
+	// picture, and the laws do not hold the member against it.
+	first := s.Workforce.FirstDay(code)
+	for _, rd := range s.Workforce.Rides(code) {
+		m := members[rd.Member]
+		if m == nil {
+			m = &laws.Member{ID: rd.Member, Position: string(rd.Group), Fleet: string(rd.Fleet), Base: rd.Base, Start: rd.From, Night: !first, Release: release}
+			members[rd.Member] = m
+			order = append(order, rd.Member)
+		}
+		// The member goes as far as the flights of the ride carry the
+		// member, at the times of the day as it is now: a flight that does
+		// not fly, or that leaves before the member can be off the flight
+		// before it, is no task, and no flight after it is. The roster
+		// puts the member by the same rule when the day ends (workforce,
+		// Carried and turn).
+		for _, f := range rd.Legs[:workforce.Carried(rd.Legs, s.rideFlew)] {
+			l := byLeg[lawID(f)]
+			if l != nil && l.Cancelled {
+				// The picture has the leg cancelled, and the plan of its
+				// day does not yet: the member goes no further.
+				break
+			}
+			if l == nil {
+				// A flight of another carrier is no leg of this picture.
+				// When it is the first of the ride, the member is where it
+				// lands. Until 1 January 2027 the picture left the member
+				// at the first airport, and the next flight of the ride,
+				// from the airport of the connection, broke L4.
+				if len(m.Tasks) == 0 {
+					m.Start, m.Night = f.To, false
+				}
+				continue
+			}
+			m.Tasks = append(m.Tasks, laws.Task{Leg: lawID(f), Ride: true})
 		}
 	}
 	sort.Strings(order)
@@ -305,6 +344,120 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 		pic.Members = append(pic.Members, *members[id])
 	}
 	return pic
+}
+
+// dutyLeg is a leg or a ferry of a duty in the picture of the laws: its
+// name, the minute at which the plan has it leave, and for a leg the
+// flight. A ferry has rank 0 and no flight.
+type dutyLeg struct {
+	id      string
+	at      int
+	rank    int
+	reserve bool
+	flies   bool
+	f       *world.Flight
+}
+
+// inDutyOrder puts the legs and the ferries of a duty in the order in
+// which their crews are: the legs in the order of the schedule, and a
+// ferry at the minute at which it leaves. The roster has the crews of a
+// duty as stages, 1 for each callout, in the order in which the plan
+// asked for them, and the plan asks in the order of the schedule. A leg
+// that a swap gave to another aircraft can leave before an earlier leg of
+// its duty, with a reserve crew: it is still after that leg in the duty.
+// Such a leg has the minute of the leg before it for the order.
+//
+// Until 1 January 2027 the order was that of the departures as flown. On
+// a calm day of the default world US135 from Washington, the fifth leg of
+// a duty, left at 1947 with a reserve crew, before the second leg of the
+// duty left Charlotte at 2008. The picture then had the reserve crew on
+// the second leg and the first crew on no leg after it: 18 breaches of
+// the law of a crew member's place, and each was a fault of the picture.
+func inDutyOrder(list []dutyLeg) []dutyLeg {
+	var legs, out []dutyLeg
+	for _, dl := range list {
+		if dl.f == nil {
+			out = append(out, dl)
+			continue
+		}
+		legs = append(legs, dl)
+	}
+	sort.SliceStable(legs, func(i, j int) bool {
+		if legs[i].f.DepMin != legs[j].f.DepMin {
+			return legs[i].f.DepMin < legs[j].f.DepMin
+		}
+		return legs[i].id < legs[j].id
+	})
+	for i := range legs {
+		if i > 0 && legs[i].at < legs[i-1].at {
+			legs[i].at = legs[i-1].at
+		}
+	}
+	out = append(out, legs...)
+	sort.SliceStable(out, func(i, j int) bool {
+		if out[i].at != out[j].at {
+			return out[i].at < out[j].at
+		}
+		return out[i].rank < out[j].rank
+	})
+	return out
+}
+
+// rideFlew says a flight that a crew member rode as a passenger has flown
+// to its destination: the plan of the flight's day does not have it
+// cancelled or diverted. out and in are the minutes at which the plan has
+// it leave and land. The roster asks it when the day ends
+// (workforce.SetFlew), and the picture of the laws for each ride of the
+// day.
+func (s *Sim) rideFlew(f world.Flight) (ok bool, out, in int) {
+	return rideIn(s.flightPlan(f), f)
+}
+
+// rideIn is rideFlew by a plan.
+func rideIn(p *dayplan.Plan, f world.Flight) (ok bool, out, in int) {
+	fate := p.Of(f)
+	return !fate.Cancelled && fate.Divert == "", f.DepMin + fate.DepDelay, f.ArrMin + fate.ArrDelay
+}
+
+// endPlan is the plan of the day of a carrier that ends, for a roster
+// that closes the day: the plan that turnRosters names, and else the plan
+// of the carrier's day.
+func (s *Sim) endPlan(code string) *dayplan.Plan {
+	if p := s.od.ending.Load(); p != nil {
+		return p
+	}
+	return s.dayPlan(code)
+}
+
+// turnRosters closes the day of the rosters of some carriers whose own
+// day turns, in a world by the local clock. old is the plan of the day
+// that ends. The roster asks the world how that day was flown (SetFlew,
+// SetFlown), and the answer is from old.
+//
+// Until 1 January 2027 the world answered from the plan of the carrier's
+// day at that moment. The carriers were in the new day by then: the plan
+// of the new day has no leg cancelled and none late, and each crew was
+// where the schedule ends its duty. A crew whose last leg operations had
+// cancelled was at the end of that leg, and its aircraft was not.
+func (s *Sim) turnRosters(old *dayplan.Plan, codes []string) {
+	if s.Workforce == nil {
+		return
+	}
+	s.od.ending.Store(old)
+	defer s.od.ending.Store(nil)
+	for _, code := range codes {
+		s.Workforce.NextDayOf(code)
+	}
+}
+
+// watchRosters gives the roster the world's 2 answers for the end of a
+// day: the flights of a ride that flew, and each duty as it was flown.
+func (s *Sim) watchRosters() {
+	if s.Workforce == nil {
+		return
+	}
+	s.Workforce.SetFlew(func(f world.Flight) (bool, int, int) { return rideIn(s.endPlan(f.Carrier), f) })
+	s.Workforce.SetFlown(func(code string) map[string]string { return s.endPlan(code).DutyEnds(s.Manifest, code) })
 }
 
 // lawsLive is the picture of a carrier's day at the present for a running

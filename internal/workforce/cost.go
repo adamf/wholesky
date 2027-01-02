@@ -23,6 +23,19 @@ type Costs struct {
 	Grievances int64 `json:"grievances"`
 	Total      int64 `json:"total"`
 	Duties     int   `json:"duties"`
+	// Rides is the members of the carrier's own roster who ride as
+	// passengers today: home at the end of a pairing, or to the station of
+	// a duty of the next day (night.go). SeatsBought is the seats of those
+	// rides on another carrier, and SeatFares what the carrier pays for
+	// them, in cents. SeatFares is a figure of its own: it is not in Total,
+	// and no line of the scorecard has it yet.
+	Rides       int   `json:"rides,omitempty"`
+	SeatsBought int   `json:"seats_bought,omitempty"`
+	SeatFares   int64 `json:"seat_fares,omitempty"`
+	// RidePay is what the members who ride are paid for the ride. It is
+	// in Pay too. The per diem and the hotel of a ride are in PerDiem and
+	// in Hotels.
+	RidePay int64 `json:"ride_pay,omitempty"`
 }
 
 // hotelNight is a crew room for a night, in dollars, before the
@@ -44,13 +57,13 @@ func (r *Roster) price(ds *dutyState) {
 	if length == 0 {
 		_, length = dutySpan(ds.sched.Duty)
 	}
+	// A member is away for the night when the duty ends at another airport
+	// than the member's own base: the layover is in the time away, and the
+	// carrier pays a hotel. Until 1 January 2027 the duty was away when it
+	// ended at no base of the carrier, and a member of Chicago who ended
+	// the day at the base of Denver had no hotel.
 	away := length
-	// A duty that ends away from every base sleeps out.
-	endsAway := false
-	if to := ds.sched.To; to != "" && !r.IsBase(to) {
-		endsAway = true
-		away += layoverRest
-	}
+	endsAway := func(m *Member) bool { return ds.sched.To != "" && ds.sched.To != m.Base }
 	lvl := countryLevel(r.Country)
 	purser := true
 	var flown crew.Duty
@@ -67,11 +80,14 @@ func (r *Roster) price(ds *dutyState) {
 		}
 		rules := r.Contracts[m.Group.unit()].Rules(m.Fleet, senior, m.Years)
 		a.Junior = m.junior
+		if a.Away == away && endsAway(m) {
+			a.Away += layoverRest
+		}
 		st := rules.Pay(a)
 		ds.pay += st.Pay
 		ds.premium += st.Premium
 		ds.perDiem += st.PerDiem
-		if endsAway {
+		if a.Away > length {
 			ds.hotel += int64(hotelNight * lvl * 100)
 		}
 	}
@@ -92,7 +108,7 @@ func (r *Roster) price(ds *dutyState) {
 			continue // sick leave is the member's own bank, not the day's cost
 		}
 		// Timed out part way: protected to the schedule.
-		bill(i, crew.Assignment{Scheduled: ds.sched.Duty, Flown: crew.Duty{Report: ds.sched.Duty.Report, Release: ds.sched.Duty.Release}, Away: length})
+		bill(i, crew.Assignment{Scheduled: ds.sched.Duty, Flown: crew.Duty{Report: ds.sched.Duty.Report, Release: ds.sched.Duty.Release}, Away: length - 1})
 	}
 }
 
@@ -151,6 +167,40 @@ func (w *Workforce) Purchased(carrier string, pos float64) (Costs, bool) {
 // w.mu.
 func (w *Workforce) costs(r *Roster, seller string, pos float64) Costs {
 	var c Costs
+	if r.night != nil && seller == r.Carrier {
+		n := r.night.counts
+		c.Rides, c.SeatsBought, c.SeatFares = n.RidesHome+n.RidesIn, n.SeatsBought, n.SeatFares
+		// A member who rides is on duty, and is paid as the agreement pays
+		// a deadhead: each flight of the ride is credited at the
+		// agreement's share of its block (crew.PayRules.DeadheadShare,
+		// which is 1 in each agreement of the model), and the duty earns
+		// the minimum day. The member has the per diem for the time away,
+		// and a member who rides in sleeps out: the layover is in that
+		// time, and the carrier pays a hotel. The rule is the model's: 14
+		// CFR 117.3 has deadhead transportation as duty, and it says
+		// nothing of pay.
+		lvl := countryLevel(r.Country)
+		for i, rd := range r.night.rides {
+			if len(rd.Legs) == 0 || pos < float64(rd.Legs[0].DepMin) {
+				continue
+			}
+			m := &r.Members[i]
+			rules := r.Contracts[m.Group.unit()].Rules(m.Fleet, m.Group == Captain, m.Years)
+			a := crew.Assignment{Scheduled: crew.Duty{Report: rd.report}, Flown: crew.Duty{Report: rd.report}, Away: rd.release.Sub(rd.report)}
+			for _, f := range rd.Legs {
+				a.Deadhead = append(a.Deadhead, crew.Leg{Flight: f.Carrier + f.Number,
+					Depart: w.day.Add(time.Duration(f.DepMin) * time.Minute), Arrive: w.day.Add(time.Duration(f.ArrMin) * time.Minute)})
+			}
+			if !rd.Home {
+				a.Away += layoverRest
+				c.Hotels += int64(hotelNight * lvl * 100)
+			}
+			st := rules.Pay(a)
+			c.Pay += st.Pay
+			c.RidePay += st.Pay
+			c.PerDiem += st.PerDiem
+		}
+	}
 	for _, ds := range r.duties {
 		if len(ds.sched.Duty.Legs) == 0 || ds.sched.Carrier != seller {
 			continue

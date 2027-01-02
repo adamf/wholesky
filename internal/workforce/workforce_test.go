@@ -161,10 +161,22 @@ func TestCumulativeLimitKeepsAPilotOff(t *testing.T) {
 
 // A long delay pushes a crew over Table B. Eight hours late out of BOS,
 // the morning crew (report 05:00) would release at 19:15, over the 14
-// hours its table and extension allow; BOS is no crew base, so no reserve
-// answers there and the leg is cancelled for crew. Six hours late, the
-// crew is legal home on the extension and times out on the next leg,
-// out of ORD, where reserves wait: that leg flies ninety minutes later.
+// hours its table and extension allow. BOS is no crew base, and no
+// reserve is on call there. The 2 pilots are over the limit and the
+// flight attendants are not: the duty has positions open, and the plan
+// sends reserve pilots of ORD. They ride the last flight of UA that lands
+// at BOS 30 minutes or more before the late leg, which is UA0144. Its
+// schedule has it in at 0950. With each departure of BOS 8 hours late it
+// waits 75 minutes for a gate there, and is in at 1105: the plan has the
+// pilots at BOS at that minute. Until 1 January 2027 it had 0950, because
+// the line of UA0144 was worked after the line of the late leg, and
+// nothing looked at the ride again (dayplan, rideAgain).
+// ORD has fewer reserve pilots than the 12 late legs need: a leg
+// for which none is left is cancelled for crew, as before. Until 1
+// January 2027 each of the 12 was cancelled: only a seat could position a
+// crew. Six hours late, the crew is legal home on the extension and times
+// out on the next leg, out of ORD, where reserves wait: that leg flies
+// ninety minutes later.
 func TestReservesAnswerOnlyAtABase(t *testing.T) {
 	m := testWorld()
 	lateBy := func(min int) dayplan.Own {
@@ -177,18 +189,21 @@ func TestReservesAnswerOnlyAtABase(t *testing.T) {
 	}
 	w := New(m, day, nil)
 	p := dayplan.BuildWith(m, day, lateBy(480), dayplan.Options{Calm: true, Staff: w})
-	away := 0
+	away, sent := 0, 0
 	for _, f := range m.Flights {
 		fate := p.Of(f)
 		if f.From == "BOS" && fate.Cancelled && strings.HasPrefix(fate.Reason, "crew duty limit") {
 			away++
 		}
 		if f.From == "BOS" && fate.Reserve {
-			t.Errorf("%s%s has a reserve at BOS", f.Carrier, f.Number)
+			sent++
+			if pos, ok := p.Positioned(f); !ok || !pos.Used || !pos.Auto || pos.Base != "ORD" || pos.On.Number != "0144" || pos.Arrives != 11*60+5 || p.Of(pos.On).ArrDelay != 75 {
+				t.Errorf("%s%s has a reserve at BOS, and the plan sent %+v, want pilots of ORD on UA0144, in at 1105", f.Carrier, f.Number, pos)
+			}
 		}
 	}
-	if away == 0 {
-		t.Fatalf("no crew cancellation at BOS: %+v", p.Summary)
+	if away == 0 || sent == 0 {
+		t.Fatalf("%d legs from BOS have pilots whom the plan sent and %d are cancelled for crew, want some of each: %+v", sent, away, p.Summary)
 	}
 	w = New(m, day, nil)
 	p = dayplan.BuildWith(m, day, lateBy(360), dayplan.Options{Calm: true, Staff: w})

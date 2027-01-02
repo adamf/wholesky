@@ -81,6 +81,31 @@ type RosterState struct {
 	Contracts  []Contract
 	Grievances int
 	Junior     int
+	// Airports and Place are the place of each member, standby too: Place
+	// is 0 for a member with no place, and else 1 more than a place in
+	// Airports. Out is the days of each member's pairing. Placed says the
+	// roster has had a day. A state of before 1 January 2027 has none of
+	// these, and its roster comes back with no day before.
+	Airports []string
+	Place    []uint16
+	Out      []uint8
+	Placed   bool
+	// Night says the join of the day was made, and Rides is the rides of
+	// the day.
+	Night bool
+	Rides []RideState
+	// Sent is the duty of today for which a member rode in the day before,
+	// by the member's place in the roster.
+	Sent map[int32]string
+}
+
+// RideState is the ride of 1 member: the member as a place in the roster,
+// and the report and the release in minutes from the midnight of the ops
+// day.
+type RideState struct {
+	At              int32
+	Ride            Ride
+	Report, Release int
 }
 
 // The bits of a member's flags.
@@ -116,6 +141,10 @@ type DutyState struct {
 	Fleet   Fleet
 	Base    string
 	Reliefs []ReliefState
+	// End is the airport where the duty leaves its crew. Why is why the
+	// duty has a position open, for a duty that has one.
+	End string
+	Why string
 }
 
 // RefState is a duty as the plan handed it to the roster.
@@ -152,6 +181,8 @@ type LegState struct {
 type ReliefState struct {
 	Got, Out []int32
 	Report   int
+	// At is the station where the reserves took the duty over.
+	At string
 }
 
 func (w *Workforce) minuteOf(t time.Time) int { return int(t.Sub(w.day) / time.Minute) }
@@ -283,17 +314,42 @@ func (w *Workforce) rosterState(r *Roster, records bool) RosterState {
 		place[id] = int32(i)
 		ds := r.duties[id]
 		d := DutyState{ID: id, Actual: w.times(ds.actual), Crew: ints(ds.crew), Off: ints(ds.off), Called: ints(ds.called), Failing: ints(ds.failing),
-			Layover: ds.layover, Short: ds.short, Fleet: ds.fleet, Base: ds.base}
+			Layover: ds.layover, Short: ds.short, Fleet: ds.fleet, Base: ds.base, End: ds.end, Why: ds.why}
 		s := ds.sched
 		d.Sched = RefState{Carrier: s.Carrier, Tail: s.Tail, N: s.N, Relief: s.Relief, Duty: w.times(s.Duty), LongHaul: s.LongHaul,
 			Equipment: s.Equipment, Seats: s.Seats, From: s.From, To: s.To, Keys: append([]string(nil), s.Keys...), Tails: append([]string(nil), s.Tails...), Whole: s.Whole}
 		for _, rl := range ds.reliefs {
-			d.Reliefs = append(d.Reliefs, ReliefState{Got: ints(rl.got), Out: ints(rl.out), Report: w.minuteOf(rl.report)})
+			d.Reliefs = append(d.Reliefs, ReliefState{Got: ints(rl.got), Out: ints(rl.out), Report: w.minuteOf(rl.report), At: rl.at})
 		}
 		rs.Duties = append(rs.Duties, d)
 	}
 	rs.Duty = make([]int32, len(r.Members))
 	rs.Flags = make([]uint8, len(r.Members))
+	rs.Place, rs.Out, rs.Placed, rs.Night = make([]uint16, len(r.Members)), make([]uint8, len(r.Members)), r.placed, r.night != nil
+	airports := map[string]uint16{}
+	for i := range r.Members {
+		m := &r.Members[i]
+		rs.Out[i] = m.out
+		if m.sent != "" {
+			if rs.Sent == nil {
+				rs.Sent = map[int32]string{}
+			}
+			rs.Sent[int32(i)] = m.sent
+		}
+		if m.at != "" {
+			if _, ok := airports[m.at]; !ok {
+				rs.Airports = append(rs.Airports, m.at)
+				airports[m.at] = uint16(len(rs.Airports))
+			}
+			rs.Place[i] = airports[m.at]
+		}
+	}
+	if r.night != nil {
+		for i, rd := range r.night.rides {
+			rs.Rides = append(rs.Rides, RideState{At: i, Ride: *rd, Report: w.minuteOf(rd.report), Release: w.minuteOf(rd.release)})
+		}
+		sort.Slice(rs.Rides, func(i, j int) bool { return rs.Rides[i].At < rs.Rides[j].At })
+	}
 	for i := range r.Members {
 		m := &r.Members[i]
 		rs.Duty[i] = -1
@@ -458,6 +514,21 @@ func (w *Workforce) Restore(st State) error {
 			f := rs.Flags[i]
 			m.sick, m.short, m.called = f&flagSick != 0, f&flagShort != 0, f&flagCalled != 0
 			m.junior, m.relieve = f&flagJunior != 0, f&flagRelieve != 0
+			m.at, m.out = "", 0
+			if i < len(rs.Place) && rs.Place[i] > 0 && int(rs.Place[i]) <= len(rs.Airports) {
+				m.at = rs.Airports[rs.Place[i]-1]
+			}
+			if i < len(rs.Out) {
+				m.out = rs.Out[i]
+			}
+			m.sent = rs.Sent[int32(i)]
+		}
+		// The join of the day: the rides stand, and a duty that is staffed
+		// after this takes the members at its station in the order of
+		// their release (present).
+		r.placed, r.night, r.cut = rs.Placed, nil, nil
+		if rs.Night {
+			r.night = w.restoredNight(r, rs.Rides)
 		}
 		r.cursor = map[poolKey]int{}
 		for _, c := range rs.Cursor {
@@ -467,11 +538,11 @@ func (w *Workforce) Restore(st State) error {
 		for _, d := range rs.Duties {
 			s := d.Sched
 			ds := &dutyState{actual: w.duty(d.Actual), crew: ints(d.Crew), off: ints(d.Off), called: ints(d.Called), failing: ints(d.Failing),
-				layover: d.Layover, short: d.Short, fleet: d.Fleet, base: d.Base, dirty: true}
+				layover: d.Layover, short: d.Short, fleet: d.Fleet, base: d.Base, end: d.End, why: d.Why, dirty: true}
 			ds.sched = dayplan.DutyRef{Carrier: s.Carrier, Tail: s.Tail, N: s.N, Relief: s.Relief, Duty: w.duty(s.Duty), LongHaul: s.LongHaul,
 				Equipment: s.Equipment, Seats: s.Seats, From: s.From, To: s.To, Keys: append([]string(nil), s.Keys...), Tails: append([]string(nil), s.Tails...), Whole: s.Whole}
 			for _, rl := range d.Reliefs {
-				ds.reliefs = append(ds.reliefs, relief{got: ints(rl.Got), out: ints(rl.Out), report: w.timeOf(rl.Report)})
+				ds.reliefs = append(ds.reliefs, relief{got: ints(rl.Got), out: ints(rl.Out), report: w.timeOf(rl.Report), at: rl.At})
 			}
 			r.duties[d.ID] = ds
 		}
@@ -529,14 +600,26 @@ func (w *Workforce) Carry(st State) {
 		r.duties, r.byTail = map[string]*dutyState{}, map[string][]string{}
 		r.cursor = map[poolKey]int{}
 		r.Junior, r.Grievances = 0, 0
+		r.ended = nil
 		if rs := saved[code]; rs != nil {
 			at, seen := 0, map[poolKey]int{}
+			// now is the place in this roster of each member of the state.
+			now := map[int32]int32{}
 			for _, p := range rs.Pools {
 				k := poolKey{p.Base, p.Fleet, p.Group, p.Reserve}
 				pool := r.pools[k]
 				for n := 0; n < p.N; n, at = n+1, at+1 {
 					if place := seen[k] + n; place < len(pool) && len(rs.Records) >= (at+1)*RecordBytes {
 						r.Members[pool[place]].hist.unpack(rs.Records[at*RecordBytes:])
+					}
+					// The member's place goes with the member's record.
+					if place := seen[k] + n; place < len(pool) && at < len(rs.Place) && at < len(rs.Out) {
+						now[int32(at)] = pool[place]
+						m := &r.Members[pool[place]]
+						m.at, m.out = "", rs.Out[at]
+						if rs.Place[at] > 0 && int(rs.Place[at]) <= len(rs.Airports) {
+							m.at = rs.Airports[rs.Place[at]-1]
+						}
 					}
 				}
 				seen[k] += p.N
@@ -546,8 +629,69 @@ func (w *Workforce) Carry(st State) {
 			}
 			r.agreements(rs.Contracts)
 			r.Standby = rs.StandbyN
+			// Where the day of the state left each member: the end of the
+			// member's duty as the roster had it, or of the member's ride.
+			// The turn of the day takes it. A day that is built again from
+			// its start does not.
+			r.ended = map[int32]string{}
+			for _, d := range rs.Duties {
+				for _, i := range d.Crew {
+					if j, ok := now[i]; ok && d.End != "" {
+						r.ended[j] = d.End
+					}
+				}
+			}
+			for _, rd := range rs.Rides {
+				if j, ok := now[rd.At]; ok {
+					r.ended[j] = rd.Ride.To
+				}
+			}
 		}
+		// The join of the day is made again when the day is staffed. The
+		// roster is of another schedule than the state: a member keeps the
+		// place that the state has for the member, and the new schedule
+		// has no day before. A station where the state left nobody has the
+		// members of its base, as on a first day, and the day that is
+		// built is not held to L4 (Assign, FirstDay). Until 1 January 2027
+		// the roster had each member at the base after a carry, and a duty
+		// that began at another station had no crew.
+		r.night, r.cut, r.placed = nil, nil, false
 		r.dayN = w.dayN
 		r.today(w.dayN)
 	}
+}
+
+// restoredNight is the join of a day that a state had: the rides, and the
+// members who began the day away from their base, by the station, in the
+// order of their release. The caller holds w.mu.
+func (w *Workforce) restoredNight(r *Roster, rides []RideState) *night {
+	// The state is of a day that the plan had staffed: the look 1 day on
+	// was made, and its rides are in the state.
+	n := &night{joined: map[string][]int32{}, of: map[int32]string{}, from: map[string]string{}, away: map[string][]int32{}, rides: map[int32]*Ride{}, ahead: true}
+	for _, rs := range rides {
+		if rs.At < 0 || int(rs.At) >= len(r.Members) {
+			continue
+		}
+		rd := rs.Ride
+		rd.report, rd.release = w.timeOf(rs.Report), w.timeOf(rs.Release)
+		n.rides[rs.At] = &rd
+		r.Members[rs.At].duty = rideDuty
+	}
+	var away []int32
+	for i := range r.Members {
+		if m := &r.Members[i]; !r.home(m) {
+			away = append(away, int32(i))
+		}
+	}
+	sort.Slice(away, func(i, j int) bool {
+		a, b := &r.Members[away[i]], &r.Members[away[j]]
+		if fa, fb := w.released(a), w.released(b); !fa.Equal(fb) {
+			return fa.Before(fb)
+		}
+		return a.ID < b.ID
+	})
+	for _, i := range away {
+		n.away[r.Members[i].at] = append(n.away[r.Members[i].at], i)
+	}
+	return n
 }

@@ -964,6 +964,7 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	var staff dayplan.Staff
 	if !opts.NoCrew {
 		s.Workforce = workforce.New(m, opts.day(m), opts.crewFor)
+		s.watchRosters()
 		staff = s.Workforce
 	}
 	s.initEconomy(m, opts)
@@ -979,6 +980,12 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	if opts.Calendar || m.Lines == world.LinesByWeek {
 		s.calendar = true
 		_, planOpts.Calendar = s.Day()
+		if s.Workforce != nil {
+			// The roster joins the duties of a day of the week, as the
+			// plan of that day cuts them.
+			d, date := s.Day()
+			s.Workforce.SetCalendar(date.AddDate(0, 0, -d))
+		}
 	}
 	if s.localClock() {
 		s.bootPlans(m, opts.day(m), planOpts)

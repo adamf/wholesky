@@ -1,6 +1,7 @@
 package dayplan
 
 import (
+	"fmt"
 	"sort"
 
 	"github.com/adamf/wholesky/internal/world"
@@ -97,4 +98,53 @@ func (p *Plan) Heard(f world.Flight) bool {
 	p.mu.RLock()
 	defer p.mu.RUnlock()
 	return p.released[Key(f)]
+}
+
+// DutyEnds is where each duty of a carrier's lines left its crew, as the
+// plan has the day flown: the airport where the last leg of the duty that
+// is not cancelled lands, by the duty's name (DutyRef.ID). A leg that was
+// diverted lands at the airport of the diversion, and a ferry that flew is
+// a leg of the duty whose crew flew it. A duty with no leg that flies is
+// not in the map: its crew is where it began. When a day ends each leg
+// that is not cancelled has flown, and the roster has each member's place
+// from this (workforce, Roster.left). It is nil for no plan.
+func (p *Plan) DutyEnds(m *world.Manifest, carrier string) map[string]string {
+	if p == nil {
+		return nil
+	}
+	all, _ := p.lines(m)
+	p.mu.RLock()
+	defer p.mu.RUnlock()
+	out, last := map[string]string{}, map[string]int{}
+	set := func(id string, at int, to string) {
+		if t, ok := last[id]; !ok || at > t {
+			last[id], out[id] = at, to
+		}
+	}
+	for _, lk := range p.linesOf(all, carrier) {
+		tail := tailOf(lk)
+		for _, f := range all[lk] {
+			pf := p.Flights[Key(f)]
+			if pf == nil || pf.Off || pf.Cancelled || pf.Duty == 0 {
+				continue
+			}
+			to := f.To
+			if pf.Divert != "" {
+				to = pf.Divert
+			}
+			set(fmt.Sprintf("%s/%s/%d", carrier, pf.DutyOn(tail), pf.Duty), f.ArrMin+pf.ArrDelay, to)
+		}
+		for _, fe := range p.ferries[lk] {
+			if !fe.Flew() {
+				continue
+			}
+			switch {
+			case fe.own:
+				set(p.ferryDuty(fe, p.at(fe.Out), "", 0).ID(), fe.In, fe.To)
+			case fe.crewLine != "":
+				set(fmt.Sprintf("%s/%d", fe.crewLine, fe.crewDuty), fe.In, fe.To)
+			}
+		}
+	}
+	return out
 }

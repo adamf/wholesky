@@ -15,6 +15,9 @@ const (
 	kindNone uint8 = iota
 	kindFlight
 	kindReserve
+	// kindRide is a day on which the member rode as a passenger: duty, and
+	// no flight time and no flight duty period.
+	kindRide
 )
 
 // dayRec is one past day of a member's record: the duty's report and its

@@ -347,6 +347,32 @@ func Duties(flights []world.Flight, day time.Time) [][]world.Flight {
 // DutiesOf is Duties for the operating days of a schedule's carriers: a
 // crew reports by the clock that the plan of those days gives it.
 func DutiesOf(flights []world.Flight, od *Days) [][]world.Flight {
+	var out [][]world.Flight
+	for _, c := range CutsOf(flights, od) {
+		out = append(out, c.Legs)
+	}
+	return out
+}
+
+// Cut is 1 duty as the plan of a day cuts it from a schedule: the name
+// that the plan gives it, and its legs in order. Long says it is a
+// long-haul leg, which is a duty of its own.
+type Cut struct {
+	Carrier, Tail string
+	N             int
+	Long          bool
+	Legs          []world.Flight
+}
+
+// ID is the name of the duty, as DutyRef.ID has it.
+func (c Cut) ID() string { return fmt.Sprintf("%s/%s/%d", c.Carrier, c.Tail, c.N) }
+
+// CutsOf is the duties that the plan of a day cuts from some flights, with
+// their names, in the order of the names of their lines and then of their
+// first legs. The flights are those that fly on the day. A roster joins
+// the duties of a day to the members that the night left at each station
+// from them (workforce, night.go).
+func CutsOf(flights []world.Flight, od *Days) []Cut {
 	p := &Plan{Day: od.day, od: od}
 	cr := pair(rotations(&world.Manifest{Flights: flights}, nil), p.cut, p.scheduled)
 	lines := make([]string, 0, len(cr.byLine))
@@ -354,11 +380,11 @@ func DutiesOf(flights []world.Flight, od *Days) [][]world.Flight {
 		lines = append(lines, lk)
 	}
 	sort.Strings(lines)
-	var out [][]world.Flight
+	var out []Cut
 	for _, lk := range lines {
 		for _, sr := range cr.byLine[lk] {
 			if sr.part == 0 {
-				out = append(out, sr.d.legs)
+				out = append(out, Cut{Carrier: sr.d.legs[0].Carrier, Tail: tailOf(sr.d.line), N: sr.d.n, Long: sr.d.long, Legs: sr.d.legs})
 			}
 		}
 	}
@@ -630,6 +656,9 @@ func (p *Plan) rest(dr *dutyRun, r *DutyRef) {
 		g := dr.legs[k]
 		if pf := p.Flights[Key(g)]; !pf.Cancelled {
 			r.Later = append(r.Later, crew.Leg{Flight: g.Carrier + g.Number, Depart: p.at(g.DepMin + pf.DepDelay), Arrive: p.at(g.ArrMin + pf.ArrDelay)})
+			if r.Ends = g.To; pf.Divert != "" {
+				r.Ends = pf.Divert
+			}
 		}
 	}
 }
@@ -646,6 +675,18 @@ func (p *Plan) restale(key string) {
 	}
 	delete(p.seen, key)
 	p.stale[key], p.forced[key] = true, true
+}
+
+// again has the line of a leg worked again by follow, alone: the leg is
+// in the list, and the line of the leg before it in its duty is not
+// worked with it. It is for a leg whose crew rides a flight to it
+// (rideAgain). A leg of that kind can be the first of its duty.
+func (p *Plan) again(key string) {
+	if p.hand == nil {
+		p.hand, p.seen, p.stale = map[string]Handoff{}, map[string]Handoff{}, map[string]bool{}
+	}
+	delete(p.seen, key)
+	p.stale[key] = true
 }
 
 // The crew that is at the station keeps its aircraft.

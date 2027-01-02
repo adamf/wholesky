@@ -382,19 +382,22 @@ func TestTheCrewsOfARegionalFlightAreItsOperators(t *testing.T) {
 	if rr, aa := s.Workforce.Roster("RR").Standby, s.Workforce.Roster("AA").Standby; rr != 4 || aa != 0 {
 		t.Errorf("the standby crew is %d members of RR's roster and %d of AA's, want 4 and 0", rr, aa)
 	}
-	// BB5007 leaves XBB, which is a crew base of BB and not of RR, who
-	// flies it. No standby crew of RR can come there.
+	// BB5008 leaves XDD, which is no crew base of RR, who flies it: no
+	// line of RR begins or ends its day there. No standby crew of RR can
+	// come there. Until 1 January 2027 the test asked at XBB, which was no
+	// base of RR by its departures. 2 lines of RR begin their day at XBB
+	// and 2 end it, and XBB is a base of RR now.
 	for _, g := range s.Flights["BB"] {
-		if g.Number == "5007" {
+		if g.Number == "5008" {
 			f = g
 		}
 	}
-	if f.From != "XBB" || f.Operator != "RR" || !s.Workforce.Roster("BB").IsBase("XBB") {
-		t.Fatalf("BB5007 is %+v, want a flight of RR's from BB's base XBB", f)
+	if f.From != "XDD" || f.Operator != "RR" || s.Workforce.Roster("RR").IsBase("XDD") || !s.Workforce.Roster("RR").IsBase("XBB") {
+		t.Fatalf("BB5008 is %+v, want a flight of RR's from XDD, which is no base of RR, and XBB a base of RR", f)
 	}
 	s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "crew: no legal captain" })
 	if res, err := s.callStandbyReserve(f); err == nil {
-		t.Errorf("a standby crew came for BB5007 at XBB, where RR has no crews: %s", res)
+		t.Errorf("a standby crew came for BB5008 at XDD, where RR has no crews: %s", res)
 	}
 	// The quote for a standby crew is at the operator's agreements: a
 	// captain, a first officer and 2 flight attendants on reserve for a
