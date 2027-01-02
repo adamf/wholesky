@@ -49,11 +49,23 @@ const (
 	Crew      Cause = "crew"
 	Technical Cause = "technical"
 	Carrier   Cause = "carrier"
+	// NoDisruption is the cause of a missed connection when no flight of
+	// the booking is the cause: the flight before it flew, and the
+	// passenger had the minimum connecting time. The Commission's
+	// guidelines on Regulation 261 (C/2024/5687, section 4.4.8) give no
+	// compensation to a passenger who misses a connection because of a
+	// delay at a security check, or who is not at the gate at the
+	// boarding time. Canada's rules are for a delay, a cancellation and a
+	// denial of boarding, and 14 CFR 260.2 for a delay or a change that
+	// the carrier made. No page that was read gives this passenger care:
+	// the model keeps the care of Regulation 261, and gives none under
+	// the other rules, as for a cause that the carrier did not control.
+	NoDisruption Cause = "no disruption"
 )
 
 // Extraordinary says the carrier did not control the cause: Article 5(3)
 // relieves it of compensation, though not of care.
-func (c Cause) Extraordinary() bool { return c == Weather || c == ATC }
+func (c Cause) Extraordinary() bool { return c == Weather || c == ATC || c == NoDisruption }
 
 // ForSafety says the cause is within the carrier's control and is
 // required for safety: an aircraft that goes technical. Canada's rules pay

@@ -296,6 +296,13 @@ func TestJointVenturePoolsItsRoutes(t *testing.T) {
 // later nobody is owed anything. With no later flight they stay the
 // night, at 150 dollars more. An American passenger at Dallas is owed
 // the meal and no compensation.
+//
+// The flight from Munich lands 60 minutes before the flight to Madrid
+// leaves, at a station that needs 45: the connection has 15 minutes of
+// room. The flight is 90 minutes late, and that is the cause. A party
+// whose flight was 10 minutes late had the minimum connecting time: no
+// flight of the booking is the cause, and the party is owed the meal
+// under Regulation 261 and no compensation.
 func TestWhatAMissedConnectionCosts(t *testing.T) {
 	fl := func(c, n, from, to string, dep, km int) world.Flight {
 		return world.Flight{Carrier: c, Number: n, From: from, To: to, DepMin: dep, ArrMin: dep + 120, KM: km}
@@ -309,7 +316,11 @@ func TestWhatAMissedConnectionCosts(t *testing.T) {
 	s.airports = map[string]world.Airport{"MUC": {Country: "Germany"}, "FRA": {Country: "Germany"}, "MAD": {Country: "Spain"},
 		"ORD": {Country: "United States"}, "DFW": {Country: "United States"}, "AUS": {Country: "United States"}}
 	s.carriers = map[string]world.Carrier{"LH": {Designator: "LH", Country: "Germany"}, "AA": {Designator: "AA", Country: "United States"}}
-	party := host.Missed{Flight: out, Inbound: in, Pax: 2}
+	party := host.Missed{Flight: out, Inbound: in, Pax: 2, Late: 90, Room: 15}
+	hadTheTime := host.Missed{Flight: out, Inbound: in, Pax: 2, Late: 10, Room: 15}
+	if got := s.misconnectCost([]host.Missed{hadTheTime}); got != 2*1500 {
+		t.Errorf("a party of 2 that had the minimum connecting time is owed %d cents, want the 2 meals, %d", got, 2*1500)
+	}
 	if got := s.misconnectCost([]host.Missed{party}); got != 2*(43200+1500) {
 		t.Errorf("a party of 2 with 4 hours to the next flight is owed %d cents, want %d", got, 2*(43200+1500))
 	}
@@ -324,7 +335,7 @@ func TestWhatAMissedConnectionCosts(t *testing.T) {
 		t.Errorf("a night in Frankfurt for 2 is %d cents, want %d", got, 2*(43200+1500+15000))
 	}
 	// United States law: a meal after 3 hours, and no compensation.
-	us := host.Missed{Flight: s.Flights["AA"][1], Inbound: s.Flights["AA"][0], Pax: 1}
+	us := host.Missed{Flight: s.Flights["AA"][1], Inbound: s.Flights["AA"][0], Pax: 1, Late: 90, Room: 15}
 	if got := s.misconnectCost([]host.Missed{us}); got != 1500 {
 		t.Errorf("a passenger at Dallas with 4 hours to wait is owed %d cents, want 1500", got)
 	}

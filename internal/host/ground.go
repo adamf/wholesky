@@ -956,7 +956,7 @@ func (t *Tenant) arrival(pt party, f world.Flight, day time.Time) (minutesOut in
 		// The inbound flight was cancelled: the passenger is not here.
 		if t.inboundCancelled != nil && t.inboundCancelled(inb, day) {
 			t.missedMu.Lock()
-			t.missed[pt.key+f.Carrier+f.Number] = Missed{Flight: f, Inbound: inb, Pax: len(pt.pax)}
+			t.missed[pt.key+f.Carrier+f.Number] = Missed{Flight: f, Inbound: inb, Pax: len(pt.pax), NoFlight: true}
 			t.missedMu.Unlock()
 			return 0, nil, false
 		}
@@ -968,10 +968,10 @@ func (t *Tenant) arrival(pt party, f world.Flight, day time.Time) (minutesOut in
 			held = t.departureDelay(f, day)
 		}
 		gap := f.DepMin - t.inDay(inb.ArrMin)
-		if missesConnection(h, gap-t.connectTime(inb, f), delay, held) {
+		if slack := gap - t.connectTime(inb, f); missesConnection(h, slack, delay, held) {
 			// Misconnected: they are not on this flight.
 			t.missedMu.Lock()
-			t.missed[pt.key+f.Carrier+f.Number] = Missed{Flight: f, Inbound: inb, Pax: len(pt.pax)}
+			t.missed[pt.key+f.Carrier+f.Number] = Missed{Flight: f, Inbound: inb, Pax: len(pt.pax), Late: delay, Room: slack + held}
 			t.missedMu.Unlock()
 			return 0, nil, false
 		}
@@ -1106,7 +1106,18 @@ func missesConnection(h, slack, inbound, outbound int) bool {
 type Missed struct {
 	Flight, Inbound world.Flight
 	Pax             int
+	// Late is the minutes by which the arrival was late when the counter
+	// counted the party. Room is the minutes that the connection had over
+	// the minimum connecting time, with the minutes by which the
+	// departure left late. NoFlight says the arrival was cancelled.
+	Late, Room int
+	NoFlight   bool
 }
+
+// HadTheTime says the party had the minimum connecting time and missed
+// the departure: the arrival flew, and was not later than the room of
+// the connection. No flight of the booking is then the cause.
+func (m Missed) HadTheTime() bool { return !m.NoFlight && m.Late <= m.Room }
 
 // Misconnected is the passengers who missed a connection onto one of
 // this carrier's departures today because their inbound flight was late.
@@ -1134,8 +1145,10 @@ func (t *Tenant) Missed() []Missed {
 type LateConnection struct {
 	Inbound world.Flight
 	Pax     int
-	// Late is the minutes by which the inbound flight lands late.
-	Late int
+	// Late is the minutes by which the inbound flight lands late, and
+	// Room the minutes that the connection has over the minimum
+	// connecting time as the day stands (Missed).
+	Late, Room int
 	// Wait is the least number of minutes that the departure must leave
 	// later than the day has it for the party to make it. It is 0 when no
 	// wait within the bound brings the party.
@@ -1182,7 +1195,7 @@ func (t *Tenant) lateConnections(parties []party, f world.Flight, day time.Time,
 		if !missesConnection(h, slack, delay, held) {
 			continue
 		}
-		out = append(out, LateConnection{Inbound: inb, Pax: len(pt.pax), Late: delay, Wait: leastWait(h, slack, delay, held, bound)})
+		out = append(out, LateConnection{Inbound: inb, Pax: len(pt.pax), Late: delay, Room: slack + held, Wait: leastWait(h, slack, delay, held, bound)})
 	}
 	return out
 }

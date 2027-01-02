@@ -294,6 +294,42 @@ func TestTheCompensationByTheNewFlight(t *testing.T) {
 //     late.
 //   - The right to the money back is from a departure 3 hours late, which
 //     is the model's number, and for each cancellation.
+//
+// A passenger who had the minimum connecting time and missed the flight
+// is owed for no disruption of a flight. The passenger is 4 hours late at
+// the final destination of a booking of 1,720 km. Regulation 261 owes
+// the meal, 1,500 cents, and a hotel of 15,000 for a night, and no
+// compensation. Canada's rules and the rule of the United States owe
+// nothing. With the carrier's delay as the cause the same passenger is
+// owed 400 euros and the meal, 44,700 cents, 400 Canadian dollars and the
+// meal, 30,700, and the meal under the rule of the United States.
+func TestAMissedConnectionWithNoDisruptionOfAFlight(t *testing.T) {
+	for _, c := range []struct {
+		regime           Regime
+		none, night, own int64
+	}{
+		{EU261, 1500, 16500, 44700},
+		{Canada, 0, 0, 30700},
+		{US, 0, 0, 1500},
+	} {
+		d := Disruption{Regime: c.regime, KM: 1720, Intra: true, Domestic: true, Cause: NoDisruption, ArrDelay: 240, DepDelay: 240}
+		if o := For(d); o.Compensation != 0 || o.Care != c.none {
+			t.Errorf("%s, no disruption of a flight: %d cents of compensation and %d of care, want 0 and %d", c.regime, o.Compensation, o.Care, c.none)
+		}
+		d.Overnight = true
+		if o := For(d); o.Compensation != 0 || o.Care != c.night {
+			t.Errorf("%s, no disruption of a flight and a night: %d cents of compensation and %d of care, want 0 and %d", c.regime, o.Compensation, o.Care, c.night)
+		}
+		d.Overnight, d.Cause = false, Carrier
+		if o := For(d); o.Compensation+o.Care != c.own {
+			t.Errorf("%s, the carrier's delay: %d cents, want %d", c.regime, o.Compensation+o.Care, c.own)
+		}
+	}
+	if !NoDisruption.Extraordinary() || NoDisruption.ForSafety() {
+		t.Error("no disruption of a flight is a cause that the carrier did not control, and is not a cause for safety")
+	}
+}
+
 func TestTheRulesOfCanada(t *testing.T) {
 	late := func(arr int, cause Cause, small bool) Owed {
 		return For(Disruption{Regime: Canada, KM: 3300, Intra: true, Cause: cause, ArrDelay: arr, DepDelay: arr, Small: small})

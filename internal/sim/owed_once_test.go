@@ -12,6 +12,7 @@ import (
 	"github.com/adamf/jetway/pkg/dcs"
 	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -157,9 +158,16 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 				t.Fatalf("the counter's wave of %d for %s: %v", minutes, flightName(out), err)
 			}
 		}
+		// 0100 lands 90 minutes before 0200 leaves: the room of the
+		// connection is 90 less the minimum connecting time, and 0100 is
+		// later than that.
+		room := 90 - s.connectTime(in, out)
 		for _, x := range tn.Missed() {
 			if x.Flight.Number != "0200" || x.Inbound.Number != "0100" {
 				t.Fatalf("%s has a missed connection of %s off %s, want 0200 off 0100 only", code, flightName(x.Flight), flightName(x.Inbound))
+			}
+			if x.Late != 180 || x.Room != room || x.NoFlight || x.HadTheTime() {
+				t.Fatalf("%s: the counter keeps %+v for a party that missed: want 0100 180 minutes late, a room of %d minutes, and a party that had not the time", code, x, room)
 			}
 			missedOff[code] += x.Pax
 		}
@@ -200,6 +208,57 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 		if got := sc.Costs["passenger rights"]; got != c.want {
 			t.Errorf("%s, %s: the line passenger rights is %d cents, want %d: %d passengers at %d and %d at %d\n(each of the %d passengers of 0100 and the %d again is %d)",
 				c.code, c.law, got, c.want, onFirst-c.missed, c.each, c.missed, c.last, onFirst, c.missed, int64(onFirst)*c.each+int64(c.missed)*c.last)
+		}
+	}
+	// Why the passenger missed the flight says what the passenger is owed
+	// (docs/laws.md). A passenger who had the minimum connecting time is
+	// owed for no disruption of a flight: the meal under Regulation 261,
+	// and nothing under the other 2 laws. Each row is 1 passenger, in
+	// cents, under Regulation 261, Canada's rules and the rule of the
+	// United States.
+	codes := []string{"LH", "AC", "UA"}
+	owedFor := func(what string, late int, want [3]int64) {
+		t.Helper()
+		for i, code := range codes {
+			in, out := by[code+"0100"], by[code+"0200"]
+			room := 90 - s.connectTime(in, out)
+			if room < 20 {
+				t.Fatalf("%s: the connection has %d minutes of room, and the test needs 20", code, room)
+			}
+			owed := s.owedMisconnect(host.Missed{Flight: out, Inbound: in, Pax: 1, Late: late, Room: room})
+			if got := owed.Compensation + owed.Care; got != want[i] {
+				t.Errorf("%s, %s: the passenger is owed %d cents, want %d", code, what, got, want[i])
+			}
+		}
+	}
+	owedFor("0100 on time", 0, [3]int64{1500, 0, 0})
+	owedFor("0100 late by 20 minutes, which is less than the room", 20, [3]int64{1500, 0, 0})
+	owedFor("0100 late by 180 minutes for the carrier's cause", 180, [3]int64{44700, 52600, 1500})
+	// The desk that holds a departure reads the same rule. 2 parties
+	// miss the German 0200 because 0100 is 5 minutes later than the room.
+	// A wait of 10 minutes brings the party of 2. No wait brings the
+	// party of 1. With no wait the 3 passengers are owed 44,700 cents
+	// each, 134,100. With the wait the passenger who is left had the
+	// minimum connecting time, and is owed the meal: 1,500.
+	{
+		in, out := by["LH0100"], by["LH0200"]
+		room := 90 - s.connectTime(in, out)
+		choices := s.waitChoices(out, []host.LateConnection{{Inbound: in, Pax: 2, Late: room + 5, Room: room, Wait: 10}, {Inbound: in, Pax: 1, Late: room + 5, Room: room}})
+		if len(choices) != 2 || choices[0].Left != 3 || choices[0].Missed != 134100 || choices[1].Minutes != 10 || choices[1].Saved != 2 || choices[1].Left != 1 || choices[1].Missed != 1500 {
+			t.Errorf("the desk's choices are %+v\nwant 3 passengers left for 134100 cents with no wait, and 1 left for 1500 with a wait of 10 minutes", choices)
+		}
+	}
+	// 0100 is 180 minutes late for a slot of air traffic control. The
+	// carrier did not control the cause. Regulation 261 owes the meal to
+	// each of the 40 passengers and no compensation: 60,000 cents. The
+	// other 2 laws owe nothing.
+	for _, code := range codes {
+		s.fate.Update(by[code+"0100"], func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty, ATFM: 180, DepDelay: 180, ArrDelay: 180} })
+	}
+	owedFor("0100 late by 180 minutes for air traffic control", 180, [3]int64{1500, 0, 0})
+	for i, want := range []int64{60000, 0, 0} {
+		if got := w.scoreAt(codes[i], 900).Costs["passenger rights"]; got != want {
+			t.Errorf("%s, 0100 late for air traffic control: the line passenger rights is %d cents, want %d", codes[i], got, want)
 		}
 	}
 	// The Canadian 0100 lands 60 minutes late at XCR, 50 km from the hub.

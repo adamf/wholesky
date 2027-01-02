@@ -143,7 +143,7 @@ func (s *Sim) waitChoices(f world.Flight, late []host.LateConnection) []waitChoi
 		for _, lc := range late {
 			if lc.Wait == 0 || lc.Wait > m {
 				c.Left += lc.Pax
-				left = append(left, host.Missed{Flight: f, Inbound: lc.Inbound, Pax: lc.Pax})
+				left = append(left, host.Missed{Flight: f, Inbound: lc.Inbound, Pax: lc.Pax, Late: lc.Late, Room: lc.Room + m})
 			} else {
 				c.Saved += lc.Pax
 			}

@@ -59,6 +59,81 @@ func TestTheLeastWaitThatBringsAPassenger(t *testing.T) {
 	}
 }
 
+// The counter keeps why a party missed its flight. A departure from
+// Denver has 1 inbound flight, which lands 90 minutes before it at a
+// station that needs 45: the connection has 45 minutes of room.
+//
+// The inbound flight is 60 minutes late, which is more than the room:
+// the delay is the cause, and no party that misses had the time. When
+// the departure leaves 20 minutes late the room is 65 minutes: the 47
+// parties in 1,000 that miss all the same had the minimum connecting
+// time. When the inbound flight is cancelled no party had it.
+//
+// A second station has a connection of the minimum time, 45 minutes,
+// and both flights on time. x is (0 - 0 - 10)/5 = -2, and the curve has
+// 119 in 1,000 of the connecting passengers miss. Each had the time.
+func TestTheCounterKeepsWhyAPartyMissed(t *testing.T) {
+	out := world.Flight{Carrier: "ZZ", Number: "0200", From: "DEN", To: "SFO", DepMin: 600, ArrMin: 750}
+	in := world.Flight{Carrier: "ZZ", Number: "0100", From: "ORD", To: "DEN", DepMin: 350, ArrMin: 510}
+	short := world.Flight{Carrier: "ZZ", Number: "0102", From: "ORD", To: "DEN", DepMin: 395, ArrMin: 555}
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	late, held, cancelled := 60, 0, false
+	parties := make([]party, 2000)
+	for i := range parties {
+		parties[i] = party{key: fmt.Sprintf("P%04d", i), pax: make([]*dcs.Passenger, 1+i%3)}
+	}
+	counter := func(flights ...world.Flight) (connected, missed, hadTheTime int) {
+		tn := &Tenant{flights: flights, missed: map[string]Missed{},
+			inboundDelay:     func(world.Flight, time.Time) int { return late },
+			departureDelay:   func(world.Flight, time.Time) int { return held },
+			inboundCancelled: func(world.Flight, time.Time) bool { return cancelled }}
+		for _, pt := range parties {
+			if _, _, comes, connects := tn.drawn(pt, out, day); comes && connects {
+				connected += len(pt.pax)
+			}
+			tn.arrival(pt, out, day)
+		}
+		room := out.DepMin - flights[0].ArrMin - 45 + held
+		for _, lc := range tn.lateConnections(parties, out, day, 20) {
+			if lc.Late != late || lc.Room != room {
+				t.Fatalf("the desk reads %+v: want an arrival %d minutes late and a room of %d minutes", lc, late, room)
+			}
+		}
+		for _, m := range tn.Missed() {
+			missed += m.Pax
+			if m.HadTheTime() {
+				hadTheTime += m.Pax
+			}
+			if m.NoFlight != cancelled || (!cancelled && (m.Late != late || m.Room != room)) {
+				t.Fatalf("the counter keeps %+v: want an arrival %d minutes late, a room of %d minutes, and cancelled %v", m, late, room, cancelled)
+			}
+		}
+		return connected, missed, hadTheTime
+	}
+	connected, missed, had := counter(in, out)
+	if share := float64(missed) / float64(connected); had != 0 || share < 0.66 || share > 0.80 {
+		t.Errorf("60 minutes late with 45 of room: %d of %d connecting passengers miss and %d had the time; about 731 in 1,000 should miss, and none had the time", missed, connected, had)
+	}
+	held = 20
+	if _, missed, had = counter(in, out); had != missed || missed == 0 || float64(missed)/float64(connected) > 0.08 {
+		t.Errorf("the departure 20 minutes late: %d of %d miss and %d had the time; about 47 in 1,000 should miss, and each had the time", missed, connected, had)
+	}
+	held, cancelled = 0, true
+	if _, missed, had = counter(in, out); missed != connected || had != 0 {
+		t.Errorf("the arrival cancelled: %d of %d miss and %d had the time, want each and none", missed, connected, had)
+	}
+	// The room is the limit: an arrival that is late by the room left the
+	// minimum connecting time.
+	if !(Missed{Late: 15, Room: 15}).HadTheTime() || (Missed{Late: 16, Room: 15}).HadTheTime() || (Missed{NoFlight: true}).HadTheTime() {
+		t.Error("a party had the time when the arrival was late by the room or less, and had not when it was later or was cancelled")
+	}
+	late, cancelled = 0, false
+	connected, missed, had = counter(short, out)
+	if share := float64(missed) / float64(connected); had != missed || share < 0.09 || share > 0.15 {
+		t.Errorf("a connection of the minimum time with both flights on time: %d of %d miss and %d had the time; about 119 in 1,000 should miss, and each had the time", missed, connected, had)
+	}
+}
+
 // The desk reads the draw that the counter reads. A departure from
 // Denver has 1 inbound flight, which lands 90 minutes before it at a
 // station that needs 45: 45 minutes in hand. The inbound flight is 60

@@ -2967,6 +2967,40 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   of the cabin's machine were not in `rm_flight`: each cabin now has its
   state, the most that it was authorised to hold, and the seats in the
   books, and the page of revenue management shows them.
+- **A passenger who missed a connection off a late flight was owed 2
+  times.** The scorecard charged the line passenger rights for each
+  passenger of a flight that landed 2 hours late or more, and then for
+  each passenger who missed a connection off that flight. The law counts 1
+  delay for a passenger, at the final destination of the booking: the
+  Court of Justice in Folkerts (C-11/11) for Regulation 261, the Canadian
+  Transportation Agency's page for Canada, and 14 CFR 260.2 for the United
+  States. The sum of a late flight now leaves out the passengers who
+  missed a connection off it, and so does the sum of a flight that lands
+  at another airport (`owedHere` in `internal/sim/airline.go`;
+  `docs/laws.md`, C4). On 30 January 2027, the day of the measure, the 8
+  carriers had 638 passengers in the 2 sums. The line was 3.083 million
+  dollars with them and is 3.060 million without: 23.5 thousand dollars,
+  of which 14.0 were Air Canada's, 5.9 British Airways', 1.5 WestJet's,
+  1.2 United's and 0.8 Lufthansa's. Still open: a passenger who misses a
+  connection off a cancelled flight, and a passenger who makes the next
+  flight. The list of the money has the 2 entries.
+- **A passenger who had the minimum connecting time and missed the
+  flight was owed compensation.** The scorecard took the cause of the
+  flight before, and a flight with no delay has the carrier's cause. The
+  Commission's guidelines on Regulation 261 give no compensation to a
+  passenger who misses a connection because of a delay at a security
+  check, or who is not at the gate at the boarding time (C/2024/5687,
+  section 4.4.8). The counter now keeps why a party missed: the minutes by
+  which the arrival was late, and the room of the connection over the
+  minimum connecting time (`host.Missed`). A passenger whose arrival was
+  late by no more than the room is owed for no disruption of a flight
+  (`rights.NoDisruption`): the next flight, the care of Regulation 261,
+  and no compensation. The desk that holds a departure counts a passenger
+  whom its wait leaves by the same rule. On 30 January 2027, 517 of the
+  5,112 missed connections of the 8 carriers had the time: 279 with the
+  arrival on time and 238 with an arrival that was late by no more than
+  the room. The line passenger rights was 3.060 million dollars and is
+  2.884 million: 175.8 thousand dollars.
 
 ## Open: the day and its clock
 
@@ -5005,6 +5039,42 @@ the fixed list, because the world still flies the schedule of before.
   more. The sums of a carrier are right. The fares of 1 flight, and
   the fares of the short flights of a hub carrier, are low beside a
   report by traffic region. Found on 1 January 2027.
+- **The curve of a missed connection has no source.**
+  `airport.Misconnect` (internal/airport/airport.go) is a logistic curve:
+  a passenger needs 10 minutes less than the minimum connecting time, and
+  the scale is 5 minutes. Its comment says that no published curve was
+  found. On 30 January 2027 the 8 carriers of the measure had 91,360
+  connecting passengers, and 5,112 missed the flight: 5.6 in 100. 279 of
+  the 49,679 whose arrival was on time missed, 969 of the 28,815 whose
+  arrival was less than 30 minutes late, 2,799 of the 11,436 with 30 to
+  120 minutes, 613 of the 978 with more, and each of the 452 whose arrival
+  was cancelled. No page of an airport, a carrier or a regulator that was
+  read has the share of connecting passengers who miss. A page of
+  statistics has Heathrow's figure for bags: 98.8 in 100 transfer bags
+  made the connection in 2025 (airadvisor.com). A summary of a study of
+  2007 has the itineraries of more than 10 in 100 passengers disrupted
+  for a transfer at Newark, O'Hare, LaGuardia, Kennedy, Dulles or
+  Philadelphia (library.hbs.edu, "Improving fairness in flight delays").
+  The curve stays until a page has a figure for it. With a scale of
+  2.757 minutes, which is a standard deviation of 5, the same draw gives
+  4,566 missed and 41 with the arrival on time.
+- **The cause of a delay is the carrier's for 96 in 100 missed
+  connections.** `causeOf` (internal/sim/airline.go) gives weather or air
+  traffic control to a flight whose own slot is its longest delay, and the
+  carrier to each other flight: a flight that is late because its aircraft
+  came late from a slot, a de-icing, a wait for a stand. On 30 January
+  2027, 4,892 of the 5,112 missed connections of the 8 carriers had the
+  carrier's cause, and 37 had weather. Canada's rules take a disruption
+  that an earlier one outside the carrier's control causes as outside its
+  control too (sections 10(2) and 11(2), in the agency's guide). The
+  analysis with Canada's regulations took up to 34 in 100 delayed
+  passengers as delayed by an event under the carrier's control, and
+  about 2.73 Canadian dollars for each passenger segment as the cost to
+  the carriers (Canada Gazette, Part II, 29 May 2019). Air Canada's line
+  passenger rights on that day is 8.25 United States dollars for each
+  passenger carried, and WestJet's 5.84. Not measured: the minutes of each
+  delay by their first cause. The cure: a delay has the cause of the
+  event that began it.
 
 ## Open: a world on several machines
 

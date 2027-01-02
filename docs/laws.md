@@ -728,6 +728,26 @@ Canada's rules, with 14 who miss, is 26 at 30,700 and 14 at 52,600:
 1,534,600 cents. Under the rule of the United States, with 5 who miss, each
 of the 40 is owed 1 meal: 60,000 cents.
 
+Why the passenger missed the flight decides what is owed. The counter
+keeps it for each passenger whom it counts as a missed connection
+(`host.Missed`): the minutes by which the first flight was late, and the
+room of the connection, which is the minutes that it had over the minimum
+connecting time with the minutes by which the next flight left late. A
+first flight that is late by no more than the room left the passenger the
+minimum connecting time, and its delay is not the cause.
+
+| Why | Regulation 261 | Canada | United States | The model |
+| --- | --- | --- | --- | --- |
+| The first flight is on time | No compensation for a passenger who misses a connection because of a delay at a security check, or who is not at the gate at the boarding time (the Commission's guidelines, C/2024/5687, section 4.4.8, eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=OJ:C_202405687; the page "Air passenger rights"). No page that was read has the care | The agency's guide "Flight delays and cancellations" does not have this case (otc-cta.gc.ca/eng/publication/flight-delays-and-cancellations-a-guide) | 14 CFR 260.2 is for a delay or a change that the carrier made | The cause `rights.NoDisruption`: the next flight, the meal and the hotel under Regulation 261, and nothing under the other 2 rules |
+| The first flight is late by no more than the room | No page that was read has this case | No page that was read has this case | No page that was read has this case | As for a first flight that is on time: the passenger had the minimum connecting time |
+| The first flight is late by more than the room, for the carrier's cause | Compensation by the delay at the final destination, 3 hours or more, and care (Folkerts; the guidelines, section 4.4.8) | Compensation by the arrival "at the destination that is indicated on the original ticket" (SOR/2019-150, section 19(1)(a)(i), gazette.gc.ca/rp-pr/p2/2019/2019-05-29/html/sor-dors150-eng.html). Food and drink after a wait of 2 hours, and a hotel for a night (the agency's guide) | No compensation. The money back for a passenger who does not travel (14 CFR 260.2) | The cause of the first flight's delay. The meal under the rule of the United States is the model's |
+| The same for weather, air traffic control or the airport | No compensation. The delay of an extraordinary circumstance is taken off the delay (the guidelines, section 3.3.3). Care is owed | No compensation, and no food or hotel: the assistance is not owed for a cause outside the carrier's control. A later disruption that an earlier one causes is outside its control too (sections 10(2) and 11(2), in Annex A of the agency's guide) | Nothing | A cause that the carrier did not control: the care of Regulation 261 only |
+
+Not read: the pages of the Department of Transportation of the United
+States on what a carrier gives for a delay that it controls (the server
+gave 403). Not read: a page that says what a carrier owes, in care, to a
+passenger who had the minimum connecting time.
+
 The model does not hold C4 for 2 kinds of passenger. A passenger who
 connects off a late flight and makes the next flight is in the late
 flight's own sum, and the law counts the delay at the final destination,

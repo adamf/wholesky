@@ -949,8 +949,13 @@ func (s *Sim) nextFlight(f world.Flight) (wait int, overnight bool) {
 // The passenger arrives there on the carrier's next flight over the
 // same pair, later that day or the next morning, and that wait is the
 // delay the law counts: under Regulation 261 the delay at the final
-// destination of one booking (Folkerts, C-11/11). The cause is the
-// inbound flight's.
+// destination of one booking (Folkerts, C-11/11).
+//
+// The cause is the cause of the inbound flight's delay, when the delay
+// is the cause: it left the passenger less than the minimum connecting
+// time. A passenger who had that time and missed the flight is owed for
+// no disruption of a flight (rights.NoDisruption): the inbound flight was
+// on time, or was late by no more than the room of the connection.
 func (s *Sim) owedMisconnect(m host.Missed) rights.Owed {
 	f, in := m.Flight, m.Inbound
 	wait, overnight := s.nextFlight(f)
@@ -963,7 +968,11 @@ func (s *Sim) owedMisconnect(m host.Missed) rights.Owed {
 			km = d
 		}
 	}
-	return rights.For(rights.Disruption{Regime: reg, KM: km, Intra: intra, Domestic: intra, Cause: causeOf(s.fateOf(in)),
+	cause := causeOf(s.fateOf(in))
+	if m.HadTheTime() {
+		cause = rights.NoDisruption
+	}
+	return rights.For(rights.Disruption{Regime: reg, KM: km, Intra: intra, Domestic: intra, Cause: cause,
 		ArrDelay: wait, DepDelay: wait, Overnight: overnight})
 }
 
