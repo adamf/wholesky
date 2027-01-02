@@ -3,6 +3,7 @@ package world
 import (
 	"reflect"
 	"testing"
+	"time"
 
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/laws"
@@ -177,6 +178,126 @@ func TestAnAircraftWithNoLineFliesAnEmptyLeg(t *testing.T) {
 		by, _ := LawCount(LineLaws(m))
 		if _, broken := m.Airframes(); by[laws.Place] != 2 || len(by) != 1 || len(broken) != lines {
 			t.Errorf("the line of Tuesday is followed by %s: %v and %d lines in no chain, want 2 of L1 and %d", next, by, len(broken), lines)
+		}
+	}
+}
+
+// 1 function says which line an aircraft flies on a day.
+//
+// The tail X flies GGG to HHH each day and is in at 1,430, and the tail
+// Y flies HHH to GGG each day from 1,445: 2 aircraft fly the 2 tails,
+// and each flies the line of X on 1 day and the line of Y on the next
+// (TestTheAircraftThatCameInFirstGoesOutFirst). The chain has the line
+// of X of Monday, of Y of Tuesday, of X of Wednesday, and so on, and
+// takes 2 weeks.
+//
+// An aircraft has the name of the first line that it flies in the week
+// of the epoch, which is the week of Monday 4 January 2027. The aircraft
+// X flies the line of X on that Monday and the line of Y on the Tuesday,
+// from HHH, where Monday left it. The aircraft Y flies the line of Y on
+// the Monday and the line of X on the Tuesday. 1 week later they have
+// changed: the aircraft Y flies the line of X on Monday 11 January. On
+// Sunday 3 January, the day before the epoch, the aircraft X flies the
+// line of Y, which ends at GGG, where its line of the Monday begins.
+// After 2 weeks each aircraft is on its first line again.
+//
+// The tail A flies AAA to BBB each day, and the tail B flies back after
+// its turn: 1 aircraft flies both lines on each day, and its name is A.
+// A tail with no line on a day has no aircraft then.
+func TestOneFunctionSaysWhichLineAnAircraftFlies(t *testing.T) {
+	wednesday := daily("W", "0005", "AAA", "EEE", 1000, 1060)
+	wednesday.Days = "3"
+	back := daily("W", "0006", "EEE", "AAA", 1110, 1170)
+	back.Days = "3"
+	m := week(nil, daily("X", "0001", "GGG", "HHH", 1370, 1430), daily("Y", "0002", "HHH", "GGG", 1445, 1505),
+		daily("A", "0003", "AAA", "BBB", 600, 660), daily("B", "0004", "BBB", "AAA", 720, 780), wednesday, back)
+	r := m.Rotations()
+	if got := r.Names(); !reflect.DeepEqual(got, []string{"A", "W", "X", "Y"}) {
+		t.Fatalf("the aircraft are %v, want A, W, X and Y", got)
+	}
+	day := func(n int) time.Time { return RotationEpoch.AddDate(0, 0, n) }
+	for _, c := range []struct {
+		tail     string
+		day      int
+		aircraft string
+	}{
+		{"X", 0, "X"}, {"Y", 0, "Y"}, {"Y", 1, "X"}, {"X", 1, "Y"}, {"X", 2, "X"},
+		{"X", 7, "Y"}, {"Y", 7, "X"}, {"X", 14, "X"}, {"X", -1, "Y"}, {"Y", -1, "X"}, {"X", -7, "Y"},
+		{"A", 0, "A"}, {"B", 0, "A"}, {"B", 6, "A"}, {"A", 7, "A"}, {"W", 2, "W"}, {"W", 9, "W"},
+	} {
+		if got, ok := r.Aircraft(c.tail, day(c.day)); got != c.aircraft || !ok {
+			t.Errorf("day %d: the line of %s has the aircraft %s (%v), want %s", c.day, c.tail, got, ok, c.aircraft)
+		}
+	}
+	for _, c := range []struct {
+		aircraft string
+		day      int
+		lines    []string
+	}{
+		{"X", 0, []string{"X"}}, {"X", 1, []string{"Y"}}, {"Y", 1, []string{"X"}}, {"X", 7, []string{"Y"}},
+		{"A", 0, []string{"A", "B"}}, {"A", 13, []string{"A", "B"}}, {"W", 2, []string{"W"}}, {"W", 3, nil}, {"Q", 0, nil},
+	} {
+		if got := r.Lines(c.aircraft, day(c.day)); !reflect.DeepEqual(got, c.lines) {
+			t.Errorf("day %d: the aircraft %s flies the lines %v, want %v", c.day, c.aircraft, got, c.lines)
+		}
+	}
+	if got, ok := r.Aircraft("W", day(0)); ok || got != "W" {
+		t.Errorf("the tail W has the aircraft %s on a Monday (%v), and it has no line then", got, ok)
+	}
+	// 2 aircraft of 1 tail. The tail C flies CCC to DDD each day, and DDD
+	// is at the other side of the earth: the empty leg back takes more
+	// than a day, so the aircraft of Monday has the line of Wednesday.
+	// The chain takes 2 weeks, and both aircraft fly the line of C first:
+	// their names are C and C-2. C flies on Monday and Wednesday of the
+	// week of the epoch, and C-2 on Tuesday.
+	far := week([]Airport{{IATA: "CCC"}, {IATA: "DDD", Lon: 180}}, daily("C", "0001", "CCC", "DDD", 600, 700))
+	fr := far.Rotations()
+	if got := fr.Names(); !reflect.DeepEqual(got, []string{"C", "C-2"}) {
+		t.Fatalf("the aircraft of the far tail are %v, want C and C-2", got)
+	}
+	for n, want := range []string{"C", "C-2", "C", "C-2", "C", "C-2", "C", "C-2", "C"} {
+		if got, _ := fr.Aircraft("C", day(n)); got != want {
+			t.Errorf("day %d: the line of C has the aircraft %s, want %s", n, got, want)
+		}
+	}
+	// 3 aircraft of 1 tail. The flight takes 1,700 minutes, and with the
+	// empty leg back an aircraft has the line 3 days later: the chain
+	// takes 3 weeks. The aircraft C flies on Monday, Thursday and Sunday
+	// of the week of the epoch, C-2 on Wednesday and Saturday, and C-3 on
+	// Tuesday and Friday: each flies each third day, also in the second
+	// week.
+	farther := week([]Airport{{IATA: "CCC"}, {IATA: "DDD", Lon: 180}}, daily("C", "0001", "CCC", "DDD", 600, 2300)).Rotations()
+	if got := farther.Names(); !reflect.DeepEqual(got, []string{"C", "C-2", "C-3"}) {
+		t.Fatalf("the aircraft of the farther tail are %v, want C, C-2 and C-3", got)
+	}
+	for n := 0; n < 14; n++ {
+		want := []string{"C", "C-3", "C-2"}[n%3]
+		if got, _ := farther.Aircraft("C", day(n)); got != want {
+			t.Errorf("day %d: the line of the farther tail has the aircraft %s, want %s", n, got, want)
+		}
+		if got := farther.Lines(want, day(n)); !reflect.DeepEqual(got, []string{"C"}) || farther.Lines(want, day(n+1)) != nil {
+			t.Errorf("day %d: the aircraft %s flies %v, and %v on the next day; want the line of C and none", n, want, got, farther.Lines(want, day(n+1)))
+		}
+	}
+	// The tail N is in at HHH at 1,430 and the tail M leaves HHH at 1,480:
+	// 1 aircraft flies N and then M on each day. Its chain begins at the
+	// line of M, which is the first by its name, and its name is M.
+	nm := week(nil, daily("N", "0001", "GGG", "HHH", 1370, 1430), daily("M", "0002", "HHH", "GGG", 1480, 1540)).Rotations()
+	if got := nm.Lines("M", day(0)); !reflect.DeepEqual(nm.Names(), []string{"M"}) || !reflect.DeepEqual(got, []string{"N", "M"}) {
+		t.Errorf("the aircraft are %v, and M flies %v on a Monday; want 1 aircraft M that flies N and then M", nm.Names(), got)
+	}
+	// The line of each tail of each day of 3 weeks has 1 aircraft, and
+	// that aircraft has that line.
+	for n := -7; n < 14; n++ {
+		for _, tail := range []string{"X", "Y", "A", "B"} {
+			a, _ := r.Aircraft(tail, day(n))
+			found := false
+			for _, l := range r.Lines(a, day(n)) {
+				found = found || l == tail
+			}
+			if !found {
+				t.Errorf("day %d: the line of %s has the aircraft %s, which flies %v", n, tail, a, r.Lines(a, day(n)))
+			}
 		}
 	}
 }

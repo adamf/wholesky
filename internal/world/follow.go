@@ -2,6 +2,8 @@ package world
 
 import (
 	"sort"
+	"strconv"
+	"time"
 
 	"github.com/adamf/wholesky/internal/equipment"
 )
@@ -440,4 +442,134 @@ func (m *Manifest) Aircraft() map[string]int {
 		count[byKey[tail]] += c.Weeks
 	}
 	return count
+}
+
+// RotationEpoch is the Monday from which the weeks of a chain are
+// counted: 4 January 2027. It is the world's own, and any Monday gives
+// each aircraft a chain that it keeps.
+var RotationEpoch = time.Date(2027, time.January, 4, 0, 0, 0, 0, time.UTC)
+
+// Rotations says which line an aircraft flies on a day, and which
+// aircraft flies a line. It is made from a manifest 1 time
+// (Manifest.Rotations).
+//
+// A chain of lines that takes k weeks has k aircraft, 1 week apart. In
+// the week of the epoch, aircraft j of the chain flies the lines of week
+// j of the chain, and 1 week later those of the week after. An aircraft
+// has 1 name over its chain: the tail of the first line that it flies in
+// the week of the epoch. A second aircraft with that name has -2 after
+// it, as the second aircraft of a tail of a recorded day has.
+type Rotations struct {
+	// at is the chain and the week of the chain of each line.
+	at map[string]lineAt
+	// names is the names of the aircraft of each chain, and lines the
+	// tails of each day of each week of each chain, in the order in
+	// which the aircraft flies them: an aircraft can fly the lines of 2
+	// tails on 1 day.
+	names [][]string
+	lines [][][7][]string
+	of    map[string]lineAt // the chain and the place of each aircraft
+}
+
+type lineAt struct{ chain, week int }
+
+// Rotations is the rotations of the aircraft of a manifest.
+func (m *Manifest) Rotations() *Rotations {
+	lines, at := weekLines(m.Flights)
+	m.linkLines(lines, at)
+	chains, _ := m.Airframes()
+	r := &Rotations{at: map[string]lineAt{}, of: map[string]lineAt{}}
+	used := map[string]int{}
+	for c, chain := range chains {
+		weeks := make([][7][]string, chain.Weeks)
+		first := make([]string, chain.Weeks)
+		t := lines[at[chain.Lines[0]]].dep
+		for _, key := range chain.Lines {
+			l := lines[at[key]]
+			// A line that is after the last week of the chain is in its
+			// first week: the chain closes.
+			w := (t / weekMin) % chain.Weeks
+			r.at[key] = lineAt{c, w}
+			weeks[w][l.day] = append(weeks[w][l.day], l.tail)
+			if first[w] == "" {
+				first[w] = l.tail
+			}
+			t += l.gap
+		}
+		// The lines of a day are in the order of their first legs.
+		deps := map[string]int{}
+		for _, key := range chain.Lines {
+			deps[lines[at[key]].tail+"/"+strconv.Itoa(lines[at[key]].day)] = lines[at[key]].dep
+		}
+		for w := range weeks {
+			for d := range weeks[w] {
+				day := weeks[w][d]
+				sort.SliceStable(day, func(a, b int) bool {
+					return deps[day[a]+"/"+strconv.Itoa(d)] < deps[day[b]+"/"+strconv.Itoa(d)]
+				})
+			}
+		}
+		names := make([]string, chain.Weeks)
+		for j := range names {
+			// An aircraft with no line in its week of the epoch has the
+			// name of the first line of the chain.
+			base := first[j]
+			if base == "" {
+				base = lines[at[chain.Lines[0]]].tail
+			}
+			used[base]++
+			names[j] = base
+			if n := used[base]; n > 1 {
+				names[j] = base + "-" + strconv.Itoa(n)
+			}
+			r.of[names[j]] = lineAt{c, j}
+		}
+		r.names = append(r.names, names)
+		r.lines = append(r.lines, weeks)
+	}
+	return r
+}
+
+// weekOf is the weeks from the epoch to a date, and the day of the week
+// of the date from 0 for Monday.
+func weekOf(date time.Time) (week, day int) {
+	days := int(date.Truncate(24*time.Hour).Sub(RotationEpoch).Hours()) / 24
+	if days < 0 {
+		days -= 6
+	}
+	return days / 7, (int(date.Weekday()) + 6) % 7
+}
+
+// Aircraft is the name of the aircraft that flies the line of a tail on
+// a date. It is the tail itself, and false, for a tail with no line on
+// that day of the week.
+func (r *Rotations) Aircraft(tail string, date time.Time) (string, bool) {
+	week, day := weekOf(date)
+	a, ok := r.at[LineKey(tail, day)]
+	if !ok {
+		return tail, false
+	}
+	k := len(r.names[a.chain])
+	return r.names[a.chain][((a.week-week)%k+k)%k], true
+}
+
+// Lines is the tails whose lines an aircraft flies on a date, in the
+// order in which it flies them: none when it has no line on that date.
+func (r *Rotations) Lines(aircraft string, date time.Time) []string {
+	a, ok := r.of[aircraft]
+	if !ok {
+		return nil
+	}
+	week, day := weekOf(date)
+	k := len(r.names[a.chain])
+	return r.lines[a.chain][((a.week+week)%k+k)%k][day]
+}
+
+// Names is the names of the aircraft, in the order of the chains.
+func (r *Rotations) Names() []string {
+	var out []string
+	for _, names := range r.names {
+		out = append(out, names...)
+	}
+	return out
 }
