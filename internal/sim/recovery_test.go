@@ -277,7 +277,12 @@ func TestAnAnswerAfterTheAnnouncementBringsNoFlightBack(t *testing.T) {
 	}
 	s.fate.Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "crew duty limit: a test" })
 	s.announced.Store(dayplan.Key(f), true)
-	if _, err := s.callStandbyReserve(f); err == nil || !strings.Contains(err.Error(), "too late") {
+	// The answer is the refusal of the flight's machine: a flight whose
+	// cancellation the world has heard is cancelled, and it has no move
+	// that covers it. Until 1 January 2027 the lever said "too late" in
+	// words of its own.
+	var refused *laws.Refusal
+	if _, err := s.callStandbyReserve(f); !errors.As(err, &refused) || refused.Is != laws.FlightCancelled || !strings.Contains(refused.Why, "the world has heard the cancellation") {
 		t.Errorf("a standby crew after the announcement: %v", err)
 	}
 	if !s.fate.Of(f).Cancelled {

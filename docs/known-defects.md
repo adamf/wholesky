@@ -2558,17 +2558,56 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the gate, and the law summed each leg as it was flown, with the waits
   of the last leg. The law holds the flying at the decision now, as 14
   CFR 117.11 has it.
-- **2 handlers of the world's address that were built at 1 time wrote the
-  same 2 fields.** The world gives jetway a function that puts its routes
-  on a handler, and jetway runs it for each handler that is built from
-  the switch's API. That function also set the guards of the eye and of
-  the fleet board. A world that serves its console builds 1 handler, and
-  a test with a server of its own builds a second: on a loaded machine
-  the race detector stopped a test of the tools (1 January 2027). No
-  guard was lost: each write was of the same value. Fixed on 1 January
-  2027: the guards are set 1 time, before the switch is built
-  (`TestAHandlerOfTheWorldIsBuiltByTwoAtATime`, which fails on the old
-  code under the race detector).
+- **A runway kept the rate of the weather when the weather had gone.**
+  The owner reported it on 31 December 2026. The interval between 2
+  take-offs was that of the minute at which a flight asked for the
+  runway. A flight that asked in bad weather and took the runway after it
+  took the interval of the weather, and so did each flight behind it: 24
+  departures at half the rate took off 6 minutes apart for 88 minutes
+  after the weather had gone. The interval is now that of the minute at
+  which the flight takes the runway (`internal/dayplan/surface.go`).
+- **The ferry of the night had pilots whom no leg carried.** 2 live
+  worlds showed it on 1 January 2027 after their first midnight, as 4
+  and then 6 breaches of L4: "captain A5-CA-00256 is at LYS (the duty
+  began there), and A59071 leaves LRH at 0600". An aircraft had stood
+  the night at a station that is no crew base, and the plan had pilots
+  of the crew base at it from 0600, "sent when the day before ended"
+  (`internal/dayplan/lines.go`, `ownCrew`). The pilots of such a ferry
+  now ride a flight of the carrier from a crew base to the aircraft, as
+  the pilots of each other ferry from such a station do, and the ferry
+  leaves 30 minutes after that flight is in. With no such flight the
+  ferry does not fly, the aircraft stays, and the lever and the desk
+  say why in the words of the crew member's machine (`laws.Sending`).
+  The desk tries the first 3 flights that fly: it had the first 3 of the
+  schedule, and found no ride when those were cancelled.
+- **A crew reported where the night left its aircraft, at an airport
+  that was not its base.** Found on 1 January 2027 with the fault above:
+  with the ferry gone, the gate's world had 4 breaches of L4 at a leg of
+  the schedule, "captain A5-CA-00220 is at ORY (the duty began there),
+  and A5238 LRH-ORY leaves LRH at 0944". The plan had the crew of a duty
+  report at each airport where the night had left the aircraft of the
+  duty. No leg had brought the crew there. The crew now reports there
+  only when that airport is its own crew base. At another airport the
+  leg has an aircraft and no crew: it is cancelled for crew, with the
+  refusal of the crew member's machine, unless a reserve crew is
+  positioned for it (`internal/dayplan/lines.go`, `reportAtAircraft`).
+  The picture of the laws has a member whose first leg leaves the
+  member's own base at that base (`internal/sim/laws.go`). This costs
+  flights on the day after an aircraft is left out of place: the figures
+  of the 14 days in [noc.md](noc.md) are from before it.
+- **A positioned crew that was in the air lost its leg.** The rest of
+  the owner's report of 31 December 2026, "a positioned reserve crew can
+  vanish without a word". Each time the plan was made again it took the
+  callout of a positioned crew back and asked the roster again at the
+  turn of the leg. A leg that the pass worked first could have the
+  members, and the leg lost a crew that had reported for its ride or was
+  in the air to it. A positioned crew that has reported, 1 hour before
+  the flight that it rides, now stands: the roster keeps its callout,
+  the leg waits for it, and no other leg of the pass has its members. A
+  crew that has not reported is at its base and can be taken. A crew
+  whose ride is cancelled, or that cannot fly the leg at its new time,
+  does not come, and its members are on call again
+  (`internal/dayplan/lines.go`, `riding` in `work`, and `relieve`).
 
 - **A world that joined took a name or an address of this world.** A
   join needs no key. The code of a hello is the name of the trunk on the
@@ -2656,7 +2695,7 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   pack's token. Down that link it sent a cancellation of another
   carrier's flight, an availability of it and a reply for its segment,
   and the switch passed each on to the distribution systems, which
-  applied them. Fixed on 31 December 2026, with the version of jetway after v0.1.144: a link
+  applied them. Fixed on 31 December 2026, with jetway v0.1.146: a link
   speaks for its own carriers, and the world says for each of its links
   which carriers those are (`internal/host/links.go`). The test sends 5
   such messages down the link of a claimed carrier: the switch refuses
@@ -2697,14 +2736,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the airport has a passenger with no booking on BA0100, and
   `TestACancelledFlightIsPutBack` counted 7 passengers where the book
   has 6. The count of the test leaves such a passenger out.
-- **A runway kept the rate of the weather when the weather had gone.**
-  The owner reported it on 31 December 2026. The interval between 2
-  take-offs was that of the minute at which a flight asked for the
-  runway. A flight that asked in bad weather and took the runway after it
-  took the interval of the weather, and so did each flight behind it: 24
-  departures at half the rate took off 6 minutes apart for 88 minutes
-  after the weather had gone. The interval is now that of the minute at
-  which the flight takes the runway (`internal/dayplan/surface.go`).
 - **The crew levers and the ready lever refused in plain words.** The
   stream "tools" found it on 1 January 2027. The answers had the status
   400 and 1 sentence, with no state and no command. Each is now the
@@ -2879,48 +2910,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   of the list in the script, each with its open entry in this file. A
   test holds each line of the list against the entries, and the count
   of the lines (`internal/laws/gate_test.go`).
-- **The ferry of the night had pilots whom no leg carried.** 2 live
-  worlds showed it on 1 January 2027 after their first midnight, as 4
-  and then 6 breaches of L4: "captain A5-CA-00256 is at LYS (the duty
-  began there), and A59071 leaves LRH at 0600". An aircraft had stood
-  the night at a station that is no crew base, and the plan had pilots
-  of the crew base at it from 0600, "sent when the day before ended"
-  (`internal/dayplan/lines.go`, `ownCrew`). The pilots of such a ferry
-  now ride a flight of the carrier from a crew base to the aircraft, as
-  the pilots of each other ferry from such a station do, and the ferry
-  leaves 30 minutes after that flight is in. With no such flight the
-  ferry does not fly, the aircraft stays, and the lever and the desk
-  say why in the words of the crew member's machine (`laws.Sending`).
-  The desk tries the first 3 flights that fly: it had the first 3 of the
-  schedule, and found no ride when those were cancelled.
-- **A crew reported where the night left its aircraft, at an airport
-  that was not its base.** Found on 1 January 2027 with the fault above:
-  with the ferry gone, the gate's world had 4 breaches of L4 at a leg of
-  the schedule, "captain A5-CA-00220 is at ORY (the duty began there),
-  and A5238 LRH-ORY leaves LRH at 0944". The plan had the crew of a duty
-  report at each airport where the night had left the aircraft of the
-  duty. No leg had brought the crew there. The crew now reports there
-  only when that airport is its own crew base. At another airport the
-  leg has an aircraft and no crew: it is cancelled for crew, with the
-  refusal of the crew member's machine, unless a reserve crew is
-  positioned for it (`internal/dayplan/lines.go`, `reportAtAircraft`).
-  The picture of the laws has a member whose first leg leaves the
-  member's own base at that base (`internal/sim/laws.go`). This costs
-  flights on the day after an aircraft is left out of place: the figures
-  of the 14 days in [noc.md](noc.md) are from before it.
-- **A positioned crew that was in the air lost its leg.** The rest of
-  the owner's report of 31 December 2026, "a positioned reserve crew can
-  vanish without a word". Each time the plan was made again it took the
-  callout of a positioned crew back and asked the roster again at the
-  turn of the leg. A leg that the pass worked first could have the
-  members, and the leg lost a crew that had reported for its ride or was
-  in the air to it. A positioned crew that has reported, 1 hour before
-  the flight that it rides, now stands: the roster keeps its callout,
-  the leg waits for it, and no other leg of the pass has its members. A
-  crew that has not reported is at its base and can be taken. A crew
-  whose ride is cancelled, or that cannot fly the leg at its new time,
-  does not come, and its members are on call again
-  (`internal/dayplan/lines.go`, `riding` in `work`, and `relieve`).
 - **For some minutes, the count of a flight had seats that no booking
   held: a booking that a distribution system divided.** Fixed on 1
   January 2027, in jetway. 2 live worlds of 12 carriers had 1 flight
@@ -5082,13 +5071,27 @@ late. The desk of a carrier with `auto=on` solves the day from 3 lines,
 so it solves each day of that world and not only a day that broke. The
 count of an ordinary day must come out of that number before the default
 changes.
-- **After a midnight, a pilot is at an aircraft that no leg carried
-  the pilot to.** Found on 1 January 2027 in live worlds of 12
-  carriers: from the first midnight law L4 has 4 to 13 breaches, as
-  "captain A5-CA-00254 is at LYS (the duty began there), and A59032
-  leaves LRH at 0600". An aircraft that stood the night at a station
-  that is no crew base has pilots of the crew base at it from 0600:
-  the ferry of the night has pilots whom no leg carried. The stream
-  "laws" has the fix, which is not on this tree. The release gate
-  excuses L4 with this entry: the line of the gate and the entry go
-  when the fix is in.
+
+**The desk's solver plans a ferry for an aircraft that no crew can come
+to.** Found on 1 January 2027, when the plan of the day stopped putting
+pilots at an aircraft with no leg that carried them. The solver of
+jetway (`pkg/recovery`) has a ferry leave after a notice of 45 minutes
+from any airport, and it has no pilots for a ferry in its problem. The
+plan of the day then refuses such a ferry with the words of the crew
+member's machine, so the world stays in its laws, but the day that the
+desk gets is not the day that the plan said. In the test of the desk
+(`TestTheDeskThatSolvesTheDayThroughTheWorldsServer`) an aircraft of UA
+begins the day at Denver, which is no crew base. The plan says 503,000
+cents with 1 ferry. The desk carries it out, the ferry does not fly, 2
+flights are cancelled, and the day costs 2,400,000 cents. With no move
+it costs 5,700,000. The desk that mends line by line does better: it
+asks for a ferry with a crew that rides a flight from a crew base, and
+the solver's desk does not.
+
+The repair has 2 parts. In jetway an aircraft of the problem has the
+first minute at which it can leave as a ferry from where it stands, or
+the word that it cannot, and the solver holds a ferry to it. In the
+world the plan of the day gives that minute from its own rule for the
+pilots of a ferry: a crew that is with the aircraft, reserves at a crew
+base after their callout, or the flight that a crew can ride to the
+aircraft. The desk that carries a plan out asks for the ride too.

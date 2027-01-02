@@ -114,8 +114,8 @@ func TestTheEventsOfADayComeOutOfTheRateOfEachKind(t *testing.T) {
 	}
 	// The basis of a rate has the events at the carrier's haul.
 	p := costPlan{seatMiles: 288 * 180 * 10, seats: 180 * 10, flights: 10, nonFuel: int64(5.70 * 288 * 180 * 10)}
-	if b := basisOf(equipment.UltraLowCost, refdata.NorthAmerica, p, 0); math.Abs(b.Events-1.04) > 0.0005 || math.Abs(b.Rate-6.824) > 0.005 || b.Models != 4 {
-		t.Errorf("the basis of an ultra-low-cost carrier at 288 miles: events %.3f, rate %.3f, models %d; want 1.040, 6.824 and 4", b.Events, b.Rate, b.Models)
+	if b := basisOf(equipment.UltraLowCost, refdata.NorthAmerica, p, 0); math.Abs(b.Events-1.04) > 0.0005 || math.Abs(b.Rate-6.824) > 0.005 || b.Models != overheadModels {
+		t.Errorf("the basis of an ultra-low-cost carrier at 288 miles: events %.3f, rate %.3f, models %d; want 1.040, 6.824 and %d", b.Events, b.Rate, b.Models, overheadModels)
 	}
 }
 

@@ -16,6 +16,7 @@ import (
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/extras"
 	"github.com/adamf/wholesky/internal/fuel"
 	"github.com/adamf/wholesky/internal/host"
@@ -663,9 +664,13 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		sc.Costs["aircraft ownership"] += own
 		bought += e.regionalAircraft(code, share)
 		sc.Costs["staff and overheads"] += w.s.overheadFor(code, seatMiles, share)
-		if b, ok := e.basisOfCarrier(code); ok {
-			sc.CostShare, sc.CostShareFrom = b.Share, b.Source
-		}
+		// The share of the cost table is a fact of the carrier and not of
+		// its day, so the scorecard has it from the first day. It was read
+		// from the basis of the carrier's rate, which is set when the
+		// first books are in: the first day of a world by the UTC clock
+		// closed with no share, and the same carrier in a world that is
+		// moved by 9 hours closed with it.
+		sc.CostShare, sc.CostShareFrom = shareOf(code, w.s.regionOf(code), equipment.ModelOf(code))
 		sc.Costs["fuel hedges"] -= e.hedgeResult(code, share)
 		sc.Costs["fuel hedges"] += e.premiumsToday(code)
 	}

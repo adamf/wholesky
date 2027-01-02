@@ -42,7 +42,6 @@ MORE=220
 # each line against the entries, and holds the count of the lines
 # (internal/laws/gate_test.go).
 EXCUSED='
-L4|After a midnight, a pilot is at an aircraft that no leg carried the pilot to
 '
 export EXCUSED
 # The calendar of the world starts on the Monday of the week of its date,
@@ -58,7 +57,20 @@ for i in $(seq 1 60); do
   if curl -sf -o /dev/null http://127.0.0.1:$PORT/stats/data.json; then break; fi
   sleep 2
 done
+# The world that answers on the port must be the world of this gate. On 1
+# January 2027 a gate read the laws of another world, which had the port
+# first: its own skyd had ended with "address already in use", and the
+# answers came from the other program.
+alive() {
+  if ! kill -0 $PID 2>/dev/null || grep -q "address already in use" "$DIR/gate-skyd.log"; then
+    echo "the gate's world does not have port $PORT ($1): another program has it, or the world ended. From its log:"
+    grep -m 2 "address already in use" "$DIR/gate-skyd.log" || tail -3 "$DIR/gate-skyd.log"
+    exit 1
+  fi
+}
+alive "it did not start"
 sleep "$SECS"
+alive "it ended in the flight"
 # The world is asked where it is: it must be past its midnight.
 python3 - "http://127.0.0.1:$PORT" "$UNTIL" "$MORE" "$SECS" <<'PY'
 import json, sys, time, urllib.request

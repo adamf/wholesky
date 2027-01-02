@@ -188,13 +188,22 @@ func TestAWorldByTheLocalClockThatStopsAndStartsAgain(t *testing.T) {
 		"AA": {day: 1, plan: 1, roster: 1},
 		"BB": {day: 0, back: true, plan: 0, roster: 0, closed: 1},
 		// Flight 0001 of CC's day 0 leaves the hub with the first aircraft,
-		// which is at the other airport: it has no aircraft.
-		"CC": {day: 0, back: true, plan: 0, roster: 0, another: true},
+		// which is at the other airport: it has no aircraft. Flight 0002
+		// was to bring the aircraft back. Its crew is at the hub, and the
+		// 1 flight that could carry a crew to the other airport is 0001,
+		// which does not fly: so 0002 has no crew, the aircraft stays, and
+		// flight 0003 has no aircraft. Until 1 January 2027 the crew of
+		// 0002 was at the aircraft with no leg that brought it, and 0003
+		// flew.
+		"CC": {day: 0, back: true, plan: 0, roster: 0, third: true, reason: "no aircraft: " + last.Tail + " is at XCS", another: true},
 	}
 	for code, w := range next {
 		if got := read(s4, code); got != w {
 			t.Errorf("after the start at 01:00 UTC of the next day %s is %+v, want %+v", code, got, w)
 		}
+	}
+	if a := s4.fateOf(flight(s4, "CC", "0002")); !a.Cancelled || a.Reason != "crew: the crew is at XCH" {
+		t.Errorf("flight 0002 of CC's day 0 is %+v; want it cancelled for its crew, which is at the hub XCH: no leg brings it to XCS", a)
 	}
 	if a := s4.fateOf(flight(s4, "CC", "0001")); a.Reason != "no aircraft: "+last.Tail+" is at XCS" {
 		t.Errorf("flight 0001 of CC's day 0 is %+v; want it cancelled for no aircraft: the aircraft is at XCS", a)

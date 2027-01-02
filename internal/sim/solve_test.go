@@ -189,12 +189,23 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 	if plan, _ = v["plan"].(map[string]any); num(plan["before"]) != 5400000 {
 		t.Errorf("with the morning at 0 the day with no move is %v, want 5400000", plan["before"])
 	}
-	// The lever that solves: the desk carries the plan out. The plan of
-	// the day has a ferry on the ground for 30 minutes before it leaves
-	// (dayplan, lines.go). It lands at 0800 and UA21 leaves at 0830, 30
-	// minutes late where the solver has 15: 15 x 5,000, and 20 passengers
-	// x 30 x 10, are 81,000. The count of the day as flown has the flights
-	// and the passengers, and no ferry.
+	// The lever that solves: the desk carries the plan out. N2 gets the 2
+	// legs of N1, and N1 the 2 legs of N2. The ferry of N1 does not fly:
+	// N1 is at Denver, which is no crew base of UA, and the 1 flight of UA
+	// from Chicago to Denver is UA21, which waits for N1. No leg brings
+	// pilots to N1, and the crew member's machine refuses them. Until 1
+	// January 2027 the plan of the day had pilots of Chicago at N1 with
+	// no leg that carried them, and the ferry flew.
+	//
+	// So UA21 has no aircraft, and UA22, which N1 can fly from Denver,
+	// has its crew at Chicago: 2 cancelled flights, 1,200,000, and their
+	// 40 passengers with no seat, 1,200,000. The day costs
+	// 2,400,000, where it cost 5,700,000 with no move and where the plan
+	// said 503,000. That the solver plans a ferry which no crew can fly
+	// is an open entry of docs/known-defects.md ("The desk's solver plans
+	// a ferry for an aircraft that no crew can come to"): when it is
+	// closed, the plan that is asked for above has no ferry in it, and
+	// this part has the figures of that plan.
 	code, out = call("POST", "/carrier/UA/act", token, airline.Action{Kind: "solve"})
 	if code != 200 || !strings.Contains(fmt.Sprint(out["result"]), "the desk solved the day (a seat asked) and carried the plan out") {
 		t.Fatalf("the lever that solves: %d %v", code, out)
@@ -205,14 +216,19 @@ func TestTheDeskThatSolvesTheDayThroughTheWorldsServer(t *testing.T) {
 	if last == nil || last["choice"] != "take" || last["why"] != "a seat asked" || done == nil {
 		t.Fatalf("the last plan of the desk: %v", last)
 	}
-	if num(done["swapped"]) != 4 || num(done["ferried"]) != 1 || num(done["refused"]) != 0 || num(done["cancelled"]) != 0 || len(done["steps"].([]any)) != 5 {
-		t.Errorf("the desk did %v: want 4 legs with another aircraft and 1 ferry", done)
+	steps, _ := done["steps"].([]any)
+	const noFerry = "no ferry N1 DEN-ORD: no crew is with N1 at DEN: the reserve crew is at ORD, and N1 is at DEN: a crew comes to an aircraft only on a leg that flies there"
+	if num(done["swapped"]) != 4 || num(done["ferried"]) != 0 || num(done["refused"]) != 1 || num(done["cancelled"]) != 0 || len(steps) != 5 || steps[4] != noFerry {
+		t.Errorf("the desk did %v: want 4 legs with another aircraft, and the ferry refused with the words %q", done, noFerry)
 	}
-	if then := done["then"].(map[string]any); num(then["cancelled"]) != 0 || num(then["no_seat"]) != 0 || num(then["delay_min"]) != 30 || num(then["late"]) != 1 || num(then["pax_delay_min"]) != 600 || num(done["then_cost"]) != 81000 {
-		t.Errorf("the day after the plan: %v at %v, want no flight cancelled, 30 minutes of delay and 81,000", then, done["then_cost"])
+	if then := done["then"].(map[string]any); num(then["cancelled"]) != 2 || num(then["no_seat"]) != 40 || num(then["delay_min"]) != 0 || num(then["late"]) != 0 || num(then["pax_delay_min"]) != 0 || num(then["ferries"]) != 0 || num(done["then_cost"]) != 2400000 {
+		t.Errorf("the day after the plan: %v at %v, want 2 flights cancelled, 40 passengers with no seat, no delay and 2,400,000", then, done["then_cost"])
 	}
-	if a := s.fate.Of(one); a.Cancelled || a.DepDelay != 0 || s.fate.Aircraft(one) != "N2" || s.fate.Of(s.Manifest.Flights[2]).DepDelay != 30 || len(s.fate.Ferries("UA")) != 1 {
-		t.Errorf("UA1 after the plan: %+v with %s; UA21 is %d minutes late; %d ferries", a, s.fate.Aircraft(one), s.fate.Of(s.Manifest.Flights[2]).DepDelay, len(s.fate.Ferries("UA")))
+	to, back := s.fate.Of(s.Manifest.Flights[2]), s.fate.Of(s.Manifest.Flights[3])
+	if a := s.fate.Of(one); a.Cancelled || a.DepDelay != 0 || s.fate.Aircraft(one) != "N2" || !to.Cancelled || to.Reason != "no aircraft: N1 is at DEN" ||
+		!back.Cancelled || back.Reason != "crew: the crew is at ORD" || len(s.fate.Ferries("UA")) != 0 {
+		t.Errorf("UA1 after the plan: %+v with %s; UA21 is %q and UA22 %q; %d ferries: want UA1 on time with N2, UA21 with no aircraft, UA22 with its crew at ORD, and no ferry",
+			a, s.fate.Aircraft(one), to.Reason, back.Reason, len(s.fate.Ferries("UA")))
 	}
 }
 

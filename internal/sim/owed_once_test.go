@@ -83,7 +83,13 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 	m.Flights = append(m.Flights, three("AC", "XCA", "XCH", "XCB", 920, 3350)...)
 	m.Flights = append(m.Flights, three("UA", "XUA", "XUH", "XUB", 1430, 1380)...)
 	// The day is named: who connects is drawn from the date.
-	s, err := Boot(ctx, m, Options{GDSCount: 1, IROPSInterval: time.Hour, Day: time.Date(2000, 6, 8, 0, 0, 0, 0, time.UTC), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	// The counts of this test are of the draw of 8 June. On the days of
+	// the year when no world can fly 8 June (the 16 days after it), the
+	// helper gives another day, and the test does not run.
+	if d := testDay(time.June, 8); d.Month() != time.June || d.Day() != 8 {
+		t.Skipf("the counts of this test are of the draw of 8 June, and today a world flies %s in its place", d.Format("2 January"))
+	}
+	s, err := Boot(ctx, m, Options{GDSCount: 1, IROPSInterval: time.Hour, Day: testDay(time.June, 8), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

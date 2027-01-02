@@ -9,7 +9,12 @@ import (
 // excusesOfTheGate is the most laws that the release gate may excuse. It
 // gets smaller and not larger: a law comes off the list of
 // scripts/gate.sh when its open entry is closed, and this figure with it.
-const excusesOfTheGate = 1
+// L4 for the pilots of a night ferry whom no leg carried, and L13 for a
+// booking that a distribution system divided, came off the list on 1
+// January 2027 with their fixes, and the list has no line. A law that
+// the gate is to excuse needs this figure raised by a person who says
+// why.
+const excusesOfTheGate = 0
 
 // The release gate excuses a law only with an open entry, and its list
 // gets shorter.
@@ -19,14 +24,16 @@ const excusesOfTheGate = 1
 // its list EXCUSED: on each line a law, a bar, and the title of an entry
 // of docs/known-defects.md. Each law of the list is a law of this
 // package, 1 time, and its entry is in an open part of the file. The
-// list has 1 line at most.
+// list has no line today.
 func TestTheGateExcusesALawOnlyWithAnOpenEntry(t *testing.T) {
 	gate, err := os.ReadFile("../../scripts/gate.sh")
 	if err != nil {
 		t.Fatal(err)
 	}
 	_, list, found := strings.Cut(string(gate), "\nEXCUSED='\n")
-	list, _, closed := strings.Cut(list, "\n'\n")
+	// The list ends at the line that is a quote alone. A list with no
+	// line has that line first.
+	list, _, closed := strings.Cut("\n"+list, "\n'\n")
 	if !found || !closed {
 		t.Fatal("scripts/gate.sh has no list EXCUSED")
 	}
