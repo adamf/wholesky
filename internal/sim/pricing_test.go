@@ -146,20 +146,34 @@ func TestRivalsAnswerAFareChange(t *testing.T) {
 	// lead of a fare increase and the next cut as that increase
 	// withdrawn, so after 1 cut let go it answered none of the next 19,
 	// and the test failed 1 run in 10.
+	// The decision that the test is about is the answer to the cut. A
+	// carrier whose pricing is by hand is asked other things too: on 2
+	// January 2027 the first decision in its inbox was "Your MRS-ORY
+	// increase was not followed", of a move of its own desk before the
+	// seat was taken, and the test read that one.
+	theCut := func(ds []airline.Decision) []airline.Decision {
+		var out []airline.Decision
+		for _, d := range ds {
+			if strings.Contains(d.Title, cutter+" has cut") {
+				out = append(out, d)
+			}
+		}
+		return out
+	}
 	var asked []airline.Decision
 	for try := 0; try < 6 && len(asked) == 0; try++ {
 		w.Act(ctx, cutter, airline.Action{Kind: "fares", From: a, To: b, Multiplier: 0.8 - 0.02*float64(try)}) //nolint:errcheck
 		proposals := file()
 		for wait := time.Now().Add(worldWait); len(asked) == 0 && len(proposals) > 0 && time.Now().Before(wait); {
 			time.Sleep(20 * time.Millisecond)
-			asked = s.Airline.Inbox(mv.Carrier)
+			asked = theCut(s.Airline.Inbox(mv.Carrier))
 		}
 	}
 	if len(asked) == 0 {
-		t.Fatal("the hand-priced carrier was never asked")
+		t.Fatalf("the hand-priced carrier was never asked of the cut; its inbox: %+v", s.Airline.Inbox(mv.Carrier))
 	}
 	d := asked[0]
-	if d.Department != "pricing" || !strings.Contains(d.Title, cutter+" has cut") || d.Default != "act" {
+	if d.Department != "pricing" || d.Default != "act" {
 		t.Fatalf("decision %+v", d)
 	}
 	if got := s.tariff.EffectiveMultiplier(mv.Carrier, a, b); math.Abs(got-1) > 0.005 {

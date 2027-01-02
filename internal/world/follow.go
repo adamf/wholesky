@@ -15,7 +15,7 @@ import (
 // the other, and the chain closes after some weeks. The line that an
 // aircraft flies next begins at the airport at which its line ended.
 //
-// Until 2 January 2027 the manifest had a tail for each flight and no
+// Until 1 January 2027 the manifest had a tail for each flight and no
 // more, and the simulator had an aircraft begin its day where the first
 // leg of its tail left. 57,631 of the 184,152 lines of the week by the
 // local clock ended at another airport than the next line of their tail

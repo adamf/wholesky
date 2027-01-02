@@ -16,6 +16,7 @@ var sharedWithACopy = map[string]string{
 	"Bases":   "written 1 time, when the roster is built",
 	"planned": "written 1 time, when the roster is built",
 	"flown":   "written 1 time, when the roster is built",
+	"ended":   "the roster that a saved day is carried to gets a new map, and no copy writes one",
 }
 
 // A copy of a roster, which a projection staffs by itself beside the

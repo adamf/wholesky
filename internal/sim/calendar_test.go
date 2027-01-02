@@ -212,8 +212,22 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	if offs != quiet || len(board) != flying+quiet {
 		t.Errorf("the board has %d flights off of %d, want %d of %d", offs, len(board), quiet, flying+quiet)
 	}
-	if sc := w.scoreAt(code, 12*60); sc.Flights != flying || sc.Cancelled != 0 {
-		t.Errorf("the scorecard counts %d flights and %d cancelled, want %d and 0", sc.Flights, sc.Cancelled, flying)
+	// A flight that is off is no cancellation. A flight that the plan of
+	// the day cancels for a cause is one, from 2 hours before it was to
+	// leave: the day of a test draws its own defects and weather, and on
+	// some days 1 flight of this carrier has no aircraft before 1200. The
+	// test counts those from the plan, and holds that the scorecard and
+	// the operations centre count them and no flight that is off. Until
+	// 1 January 2027 it wanted 0, which was true of the days and the
+	// schedule that it was written with.
+	cancelled := 0
+	for _, f := range s.flying(code) {
+		if a := s.fateOf(f); a.Cancelled && !a.Off && f.DepMin-120 <= 12*60 {
+			cancelled++
+		}
+	}
+	if sc := w.scoreAt(code, 12*60); sc.Flights != flying || sc.Cancelled != cancelled {
+		t.Errorf("the scorecard counts %d flights and %d cancelled, want %d and the %d that the plan cancelled for a cause", sc.Flights, sc.Cancelled, flying, cancelled)
 	}
 	// The operations centre counts the flights of the Tuesday, and a
 	// weather system over the airport where the flight would land has the
@@ -225,8 +239,8 @@ func TestAWorldFliesAFlightOnItsDays(t *testing.T) {
 	// at which the test ran.
 	s.clock.Sync(time.Now(), 12*60, 0)
 	nv, ok := w.NOC(code)
-	if d := nv.(nocView).Day; !ok || d.Flights != flying || d.Cancelled != 0 {
-		t.Errorf("the operations centre counts %d flights and %d cancelled, want %d and 0", d.Flights, d.Cancelled, flying)
+	if d := nv.(nocView).Day; !ok || d.Flights != flying || d.Cancelled != cancelled {
+		t.Errorf("the operations centre counts %d flights and %d cancelled, want %d and the %d that the plan cancelled for a cause", d.Flights, d.Cancelled, flying, cancelled)
 	}
 	// The lobby and the front door count the flights of the Tuesday too,
 	// as the scorecard does.

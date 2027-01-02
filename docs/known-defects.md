@@ -3092,35 +3092,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   empty legs of the week. The compiler's laws hold each chain: no line
   of the week breaks L1, L2 or L3, by day or by night. No flight has
   another minute. The schedule has 27,322 aircraft for its 27,116 tails.
-- **The world said that its day's loop stood, and not what it waited
-  for.** Fixed on 1 January 2027. A flown world of 8 carriers stood for
-  31 and 33 seconds "between 2 turns" in its second day, and 1 carrier
-  lost its link to the switch in the same minute. The warning had the
-  count of the goroutines, 347 and 1,480, and no more: the profile of
-  `skyd -pprof` must be asked for at that minute, and nobody was there.
-  With `skyd -stall-dir DIR` the world writes what each goroutine does
-  to a new file of the directory when the loop has not turned for 30
-  seconds, 1 file for each time that the loop stands, and the warning
-  names the file (`watchOnce`, `writeStall` in
-  `internal/sim/behind.go`). Only the user of the process can read the
-  file. The cause of that stall is not found yet: see "A carrier's side
-  of its link did not read for 30 seconds" in the open list of the day.
-- **A flown world ended with "concurrent map writes" in a roster.**
-  Fixed on 1 January 2027. A projection of the operations centre
-  staffs a copy of a carrier's roster beside the world, and the centre
-  plays several projections together. A copy is the struct of the
-  roster with its own of each map that a copy writes. The map of why a
-  relief was refused (`whyNot`), which came with v0.1.28, was not given
-  to the copy: each projection wrote the map of the world's roster. A
-  world of 8 carriers by the local clock ended 48 minutes after its
-  start, at minute 564 of its second day, when 2 projections wrote it
-  in the same moment. No test met it, because a roster has the map only
-  after its first refusal. A copy now begins with no refusal of its
-  own. `TestACopyOfARosterSharesNoMapThatACopyWrites` holds each map,
-  slice and pointer of a roster against its copy, so a field that is
-  added to the roster and not to the copy fails a test, and
-  `TestARefusalOfACopyIsNotARefusalOfTheRoster` staffs 8 copies
-  together under the race detector.
 - **The compiler gave each aircraft type the block time of the distance
   at 820 km an hour.** The law of a leg's least time and dispatch use
   the speed of the type. An ATR 72 flies 510 km an hour: its leg of 496
@@ -3474,6 +3445,22 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   pilots, and the line of the ferry's aircraft is worked again
   (`rideAgain`). A ferry on a line with no leg of the schedule is not
   looked at again.
+- **A flown world ended with "concurrent map writes" in a roster.**
+  Fixed on 1 January 2027. A projection of the operations centre
+  staffs a copy of a carrier's roster beside the world, and the centre
+  plays several projections together. A copy is the struct of the
+  roster with its own of each map that a copy writes. The map of why a
+  relief was refused (`whyNot`), which came with v0.1.28, was not given
+  to the copy: each projection wrote the map of the world's roster. A
+  world of 8 carriers by the local clock ended 48 minutes after its
+  start, at minute 564 of its second day, when 2 projections wrote it
+  in the same moment. No test met it, because a roster has the map only
+  after its first refusal. A copy now begins with no refusal of its
+  own. `TestACopyOfARosterSharesNoMapThatACopyWrites` holds each map,
+  slice and pointer of a roster against its copy, so a field that is
+  added to the roster and not to the copy fails a test, and
+  `TestARefusalOfACopyIsNotARefusalOfTheRoster` staffs 8 copies
+  together under the race detector.
 
 ## Open: the day and its clock
 
@@ -3809,45 +3796,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   a goroutine that still runs. To wait for each, each of the 88 `go`
   statements of `internal/sim` and `internal/host` must start its
   goroutine through 1 function of the world.
-- **A carrier's side of its link did not read for 30 seconds.** Found
-  on 1 January 2027 in a flown world of 8 carriers by the local clock,
-  at minute 1010 of its second day. The day's loop had not turned for
-  31 seconds and then for 33, "between 2 turns", and the goroutines
-  went from 347 to 1,480. The world told 11 late flights of United
-  their new times. 52 seconds later the switch closed United's link:
-  1 write to United did not end in 30 seconds. United's side found the
-  close 83 seconds later, at its own next write, so its reader was not
-  in a read. The 15 other links stayed up. The cause is not found. By
-  reading, no 2 locks are taken in 2 orders on that path. 1 wait is
-  there with no lock: the handler of a carrier's link sends its answers
-  through the outbox of the same link, and a send waits up to 5 seconds
-  for room, so a full outbox costs the reader up to 5 seconds for each
-  message that needs an answer. The telling of a new time also holds 1
-  lock of the tenant for all the messages of 1 flight
-  (`internal/host/retime.go`). A world that is started with
-  `skyd -stall-dir` writes what each goroutine does at the next such
-  stall. What came after the link was up again is a fault of the
-  gateway and is told in jetway: the backlog of the peer waited out its
-  backoff, and 373 messages were given up.
-- **The delay of a leg at its gate has the late aircraft of the record
-  in it.** `delayFor` draws 62 legs in 100 with no delay, 20 with 1 to
-  15 minutes, 12 with 16 to 45, 5 with 46 to 120 and 1 with more. Each
-  leg of the on-time record of November 2025 has 66.0, 14.9, 9.3, 6.7
-  and 3.0, with its late aircraft. The plan then adds the late aircraft
-  of the world. The first leg of a tail on a day of the record has no
-  late aircraft: it has 79.1, 10.6, 4.8, 3.4 and 2.1. The record has 86
-  to 93 legs in 100 on time on the first leg of a line, and the flown
-  world has 78 to 86. The draw of the flown block has 2 legs in 100 that
-  land 15 minutes late or more after a departure on time, and the record
-  has 5.4: the ends of the record are the waits that the plan makes.
-- **The estimate of the arrival in a departure message is the scheduled
-  arrival and the delay of the departure.** The leg lands at its
-  scheduled arrival and its arrival delay, which has the flown block of
-  the leg in it since 1 January 2027. The estimate is later than the
-  landing for 3 legs in 4, by 7 minutes at the middle. Until that day it
-  was 0 to 8 minutes later, for a leg that left late. The ground system
-  needs the arrival delay of the leg for a better estimate
-  (`internal/host/host.go`). It is not changed.
 - **A leg that lands before its time meets 3 rules that were made for a
   leg on time.** The figures are of the plan of 1 Tuesday of 8 carriers,
   12,679 legs, built with and without the draw of the flown block. A
@@ -3883,6 +3831,26 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   minutes for an aircraft that is early
   (`internal/sim/connections.go`). The play of the desk has the draw of
   the day of the world (`noc.Model.Flown`), and no test reads it.
+- **A carrier's side of its link did not read for 30 seconds.** Found
+  on 1 January 2027 in a flown world of 8 carriers by the local clock,
+  at minute 1010 of its second day. The day's loop had not turned for
+  31 seconds and then for 33, "between 2 turns", and the goroutines
+  went from 347 to 1,480. The world told 11 late flights of United
+  their new times. 52 seconds later the switch closed United's link:
+  1 write to United did not end in 30 seconds. United's side found the
+  close 83 seconds later, at its own next write, so its reader was not
+  in a read. The 15 other links stayed up. The cause is not found. By
+  reading, no 2 locks are taken in 2 orders on that path. 1 wait is
+  there with no lock: the handler of a carrier's link sends its answers
+  through the outbox of the same link, and a send waits up to 5 seconds
+  for room, so a full outbox costs the reader up to 5 seconds for each
+  message that needs an answer. The telling of a new time also holds 1
+  lock of the tenant for all the messages of 1 flight
+  (`internal/host/retime.go`). A world that is started with
+  `skyd -stall-dir` writes what each goroutine does at the next such
+  stall. What came after the link was up again is a fault of the
+  gateway and is told in jetway: the backlog of the peer waited out its
+  backoff, and 373 messages were given up.
 
 ## Open: the schedule by the local clock
 
@@ -5157,6 +5125,22 @@ the fixed list, because the world still flies the schedule of before.
   $6.1 million for the miles earned and the partners' miles, and its
   award seats bring $3.0 million back. The world keeps no liability
   from one day to the next. Measured on 25 December 2026.
+- **The share of travellers at the full fare has no source.** The
+  calibration of the fill holds class Y to a band of the world's own.
+  Its lower end was 0.05, and the world stood on it at 0.0500 to
+  0.0503. On 2 January 2027 the blocks of a schedule became the minutes
+  that were flown and an allowance, 150 minutes in the mean of the
+  calibration's world where they were 137. A seat in front is worth its
+  room for the minutes of the flight, so the front cabin books 0.704 of
+  its seats where it booked 0.671, and class Y has 0.0497 of the
+  travellers. The lower end of the band is 0.045 now
+  (`TestFillSellsTheReportsFares`). What was looked for on 1 and 2
+  January 2027: the fare class of the ticket sample of the Bureau of
+  Transportation Statistics, which its own page calls "defined by
+  carriers" and "not recommended for analysis", and the reports of the
+  carriers, which give no share of tickets at the full fare. The worth
+  of a seat in front (`comfortMean`) was set on the blocks with no
+  allowance and is not set again.
 
 ## Open: money
 

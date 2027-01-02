@@ -1157,8 +1157,10 @@ links the list of it.
   operations desk can then give the carrier's whole day to a solver,
   jetway's `pkg/recovery`, and carry its plan out. A plan has the
   aircraft of each leg, the flights that it cancels, the flights that
-  wait and the ferries. Its cost has the passengers of each flight and
-  their trips. The tool `recovery` and
+  wait and the ferries. The solver holds a ferry to its pilots: a crew
+  with the aircraft, reserves at a crew base after 90 minutes, or
+  pilots who ride a flight of the carrier. Its cost has the passengers
+  of each flight and their trips. The tool `recovery` and
   `GET /carrier/<code>/recovery?plan=1` give a seat or a model a plan,
   and carry nothing out. The lever `solve` has the desk solve the day
   and carry the plan out, and the lever `recovery` sets the carrier's
@@ -1688,8 +1690,8 @@ names its sources where it uses them.
 
 | Source | What the world takes from it | Described in |
 | --- | --- | --- |
-| US Bureau of Transportation Statistics (BTS), the on-time performance record | The recorded day of 26 November 2025, in `data/bts/`. The mean taxi times of 321 airports of the United States, from November 2025. The 109 columns of the `flights` export. | [The recorded day](#the-recorded-day), [docs/noc.md](docs/noc.md#taxi-times), [docs/run-a-carrier.md](docs/run-a-carrier.md#the-flights-as-the-on-time-record-has-them) |
-| US Bureau of Transportation Statistics, the T-100 Segment record of July 2025 to June 2026 | For the schedule by the local clock: the routes, the aircraft types, the departures, the seats and the ramp minutes of the carriers that fly in, to or from the United States, and the regional operators that fly for them | [docs/noc.md](docs/noc.md#the-schedule-by-the-local-clock) |
+| US Bureau of Transportation Statistics (BTS), the on-time performance record | The recorded day of 26 November 2025, in `data/bts/`. The mean taxi times of 321 airports of the United States, from November 2025. The 109 columns of the `flights` export. The minutes that a schedule has over the mean flown minutes of a leg, and the spread of the flown minutes, by 6 bands of distance: `internal/refdata/data/block-allowance.csv`, made by `scripts/block_allowance.py` from the 612,628 flown flights of November 2025. | [The recorded day](#the-recorded-day), [docs/noc.md](docs/noc.md#taxi-times), [docs/noc.md](docs/noc.md#the-schedule-by-the-local-clock), [docs/run-a-carrier.md](docs/run-a-carrier.md#the-flights-as-the-on-time-record-has-them) |
+| US Bureau of Transportation Statistics, the T-100 Segment record of July 2025 to June 2026 | For the schedule by the local clock: the routes, the aircraft types, the departures, the seats and the ramp minutes of the carriers that fly in, to or from the United States, and the regional operators that fly for them. For each schedule: the block time of 33 aircraft types over a distance, from the ramp minutes that were flown (`internal/refdata/data/block-times.csv`, made by `scripts/block_table.py`) | [docs/noc.md](docs/noc.md#the-schedule-by-the-local-clock) |
 | `MrAirspace/aircraft-flight-schedules` at GitHub, the release of the third quarter of 2026. The publisher made each flight from the ADS-B tracks of ADSB.lol, with the aircraft types of adsbdb.com and the routes by callsign of Virtual Radar Server. Open Database License 1.0 | For the schedule by the local clock: the routes, the aircraft types, the count of flights, the hours of the day and the fleet of 62 carriers outside the United States. The 5 tables `data/adsb-*.csv` are made from the file and are in this repository under the same licence. The file is not in the repository | [docs/noc.md](docs/noc.md#the-flights-that-were-flown) |
 | US Department of Transportation, the Consumer Airfare Report | The level of the fares by distance, from the 1,000 largest city pairs of the United States, and the passengers a day of a market | [docs/business.md](docs/business.md#fares) |
 | US Energy Information Administration | The Gulf Coast spot price of jet fuel for each trading day from April 1990 | [docs/business.md](docs/business.md#fuel) |

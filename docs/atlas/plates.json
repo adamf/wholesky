@@ -129,7 +129,7 @@
           "p": "A compiled world gives each aircraft a line of flights. By the UTC clock it is 1 line for each day. By the local clock an aircraft has a line for each day of the week, the manifest names the line that follows each line, and such a world is flown with the calendar. The graph has 7 of the 17 lines of Binter Canarias in the compiled sky by the UTC clock, between 7 airports of the Canary Islands. Time runs across. An aircraft in the air is a diagonal, and an aircraft on the ground is a level line on its airport.",
           "n": [
             "The lines are read from `world.json` of 26 December 2026: 518 carriers, 2,883 airports and 103,688 flights. The 7 lines are in [marey.json](docs/atlas/marey.json).",
-            "The carrier and its airports are from OpenFlights. The aircraft type, the tail numbers and the times are the compiler's, and no airline flew this day."
+            "The carrier and its airports are from OpenFlights. The aircraft type, the tail numbers and the times are the compiler's, and no airline flew this day. In a world that is compiled now, the scheduled block of a leg is the mean minutes that its type flew over the distance and an allowance of 4 to 8 minutes, and on a day the leg flies the minutes of a draw around the flown figure: 3 legs in 4 fly their block or less, and such a leg lands before its time. [noc.md, The schedule by the local clock](docs/noc.md#the-schedule-by-the-local-clock)"
           ]
         },
         {
@@ -399,7 +399,7 @@
           "p": "A day that breaks many lines of a carrier is more than the line desk can mend, because the lines want the same aircraft and the same seats. The operations desk can give the whole day of the carrier to a solver, jetway's `pkg/recovery`, and carry its plan out. A carrier that sets nothing has `auto=off`: its desk mends line by line, and it solves the day when a seat pulls the lever `solve`. A plan that cancels more flights than the carrier's policy takes is a decision of the operations seat: take the plan, mend line by line, or leave the day.",
           "n": [
             "A line is in trouble when a leg that is still to come has no aircraft or no crew, or leaves more than 60 minutes late. With `auto=on` the desk solves from 3 lines in trouble. The numbers 3 and 60 are the world's. [noc.md, A desk that solves the day](docs/noc.md#a-desk-that-solves-the-day)",
-            "A plan has the moves of a desk: a flight that waits up to 20 minutes for passengers who connect, a cancelled flight, a leg that another aircraft of the type flies, and a ferry. [noc.md, What the solver has](docs/noc.md#what-the-solver-has)"
+            "A plan has the moves of a desk: a flight that waits up to 20 minutes for passengers who connect, a cancelled flight, a leg that another aircraft of the type flies, and a ferry. An aircraft says when the pilots of a ferry are with it where it stands, the flight that they ride to it, or that none come, and the plan has no ferry without them. [noc.md, What the solver has](docs/noc.md#what-the-solver-has)"
           ]
         },
         {
@@ -811,7 +811,7 @@
           ]
         },
         {
-          "p": "The rows give the rule that the plan broke. A crew member is in 1 place and does 1 thing at a time. From the row of a leg as crew the table has 1 move, which ends the leg: a member who is flying is not asked to fly another leg. A flight leaves when the last thing that it needs is there, and here that is the crew.",
+          "p": "The rows give the rule that the plan broke. A crew member is in 1 place and does 1 thing at a time. From the row of a leg as crew the table has 1 move, which ends the leg: a member who is flying is not asked to fly another leg. A flight leaves when the last thing that it needs is there, and here that is the crew. A crew member who rides a flight is held against the day as flown: the member goes as far as the flights carry the member, and the plan works a leg again when the flight that its crew rides changes.",
           "n": [
             "These are the laws L4, L5 and L7. [laws.md, The laws](docs/laws.md#the-laws)",
             "The limits of a duty are those of 14 CFR part 117 where the model has them. [laws.md, The crew member](docs/laws.md#the-crew-member)"

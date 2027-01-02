@@ -360,10 +360,24 @@ func TestFillSellsTheReportsFares(t *testing.T) {
 	for _, c := range cs {
 		t.Logf("  class %s %.3f", c, share(c))
 	}
-	// One traveller in 11 pays full fare, booking in the last days. More
-	// than half fly on the deep discounts they bought weeks ahead.
-	if y := share("Y"); y < 0.05 || y > 0.12 {
-		t.Errorf("full fare is %.3f of travellers", y)
+	// About 1 traveller in 20 pays full fare, booking in the last days.
+	// More than half fly on the deep discounts they bought weeks ahead.
+	//
+	// The band is the world's own: no published figure is behind it. The
+	// fare class of the ticket sample of the Bureau of Transportation
+	// Statistics is "defined by carriers" and "not recommended for
+	// analysis" by its own page. The lower end was 0.05 until 2 January
+	// 2027, and the world stood on it: 0.0500 to 0.0503. A seat in front
+	// is worth its room for the minutes of the flight, and the blocks of
+	// a schedule are now the minutes that were flown and an allowance,
+	// 150 minutes in the mean of this world where they were 137. The
+	// front cabin books 0.704 of its seats, where it booked 0.671 and a
+	// carrier's report has about 0.75, and class Y has 0.0497 of the
+	// travellers. The lower end is 0.045, so that the test holds the
+	// shape (some pay the full fare, and not many) and not the third
+	// figure of a number that has no source.
+	if y := share("Y"); y < 0.045 || y > 0.12 {
+		t.Errorf("full fare is %.4f of travellers", y)
 	}
 	if deep := share("N", "S", "V", "L"); deep < 0.45 || deep > 0.65 {
 		t.Errorf("the deep discounts are %.3f of travellers", deep)
