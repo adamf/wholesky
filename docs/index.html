@@ -255,7 +255,7 @@ td.mono{font-family:var(--mono);font-size:.82rem}
     <div class="tabs" role="tablist">
       <button class="cat" id="watch" aria-expanded="false" aria-controls="p-watch"><span class="n">01 · Watch</span><span class="t">A recorded day</span><span class="s">The globe, and an agent's day in a seat, on one clock.</span></button>
       <button class="cat" id="take" aria-expanded="false" aria-controls="p-take"><span class="n">02 · Take a carrier</span><span class="t">In your own world</span><span class="s">The decisions an airline gives to people become yours.</span></button>
-      <button class="cat" id="agent" aria-expanded="false" aria-controls="p-agent"><span class="n">03 · Point an agent at it</span><span class="t">The same API as 45 tools</span><span class="s">Over MCP for Claude Code or Claude Desktop, or over HTTP.</span></button>
+      <button class="cat" id="agent" aria-expanded="false" aria-controls="p-agent"><span class="n">03 · Point an agent at it</span><span class="t">The same API as 47 tools</span><span class="s">Over MCP for Claude Code or Claude Desktop, or over HTTP.</span></button>
       <button class="cat" id="own" aria-expanded="false" aria-controls="p-own"><span class="n">04 · Run your own world</span><span class="t">Three commands</span><span class="s">Clone, compile a world, fly it.</span></button>
     </div>
 
@@ -274,7 +274,7 @@ td.mono{font-family:var(--mono);font-size:.82rem}
       <div>
         <h3>Take a carrier in the browser</h3>
         <p>Every carrier runs on autopilot. Rules make the decisions that an airline gives to people. When you take a seat, you choose which of the 11 departments to run yourself. 9 of them send you decisions: operations control, crew, flow management, pricing, ground, the operations centre, labour relations, maintenance control and network planning. Each decision states the situation, the options, the cost of each, a default and a deadline. If you do not answer before the deadline, the simulator applies the default.</p>
-        <p class="small">A seat also has 41 levers, which it uses at any moment. Examples are cancel, retime, swap 2 aircraft, ferry an aircraft, set a revenue management plan, move the fares, exchange 2 slots, solve the day and hedge fuel. The leaderboard has revenue, cost, profit, on-time rate, cancellations, load factor and score for every carrier. Every run is recorded and replays at <code>/replay/&lt;id&gt;</code>.</p>
+        <p class="small">A seat also has 42 levers, which it uses at any moment. Examples are cancel, retime, swap 2 aircraft, ferry an aircraft, set a revenue management plan, move the fares, exchange 2 slots, solve the day and hedge fuel. The leaderboard has revenue, cost, profit, on-time rate, cancellations, load factor and score for every carrier. Every run is recorded and replays at <code>/replay/&lt;id&gt;</code>.</p>
         <p class="small">Start a world, open <code>/ops/</code>, type a name, take a carrier, switch departments to manual, and answer the decisions. The holder of a seat can give departments to other people or models as roles.</p>
         <a class="go" href="#ways/own">Run your own world</a>
         <a class="go quiet" href="#run/people">The departments and the levers</a>
@@ -285,8 +285,8 @@ td.mono{font-family:var(--mono);font-size:.82rem}
     <div class="panel" id="p-agent" role="region" aria-labelledby="agent">
       <div>
         <h3>Point an agent at it</h3>
-        <p>Every action on a world's pages is JSON over HTTP. <code>cmd/skyagent</code> serves that API as 45 tools. Claude Code or Claude Desktop starts it as a Model Context Protocol (MCP) server over stdio. A model that has a shell and no MCP uses <code>skyagent -http</code>, which serves the same tools as plain HTTP. An agent has no action that a person lacks. A seat can pass between a person and an agent during the day.</p>
-        <p class="small"><code>wait</code> returns when a decision is open, <code>decide</code> answers it, <code>act</code> has each lever, and <code>note</code> puts the agent's reasons on the tape. <a href="#run/agents">Run a carrier</a> lists the 45 tools by what they are for. The configuration for Claude Code or Claude Desktop is:</p>
+        <p>Every action on a world's pages is JSON over HTTP. <code>cmd/skyagent</code> serves that API as 47 tools. Claude Code or Claude Desktop starts it as a Model Context Protocol (MCP) server over stdio. A model that has a shell and no MCP uses <code>skyagent -http</code>, which serves the same tools as plain HTTP. An agent has no action that a person lacks. A seat can pass between a person and an agent during the day.</p>
+        <p class="small"><code>wait</code> returns when a decision is open, <code>decide</code> answers it, <code>act</code> has each lever, and <code>note</code> puts the agent's reasons on the tape. <a href="#run/agents">Run a carrier</a> lists the 47 tools by what they are for. The configuration for Claude Code or Claude Desktop is:</p>
 <pre>{ "mcpServers": { "wholesky": {
     "command": "go",
     "args": ["run", "github.com/adamf/wholesky/cmd/skyagent@latest",
@@ -1213,8 +1213,8 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
   <section class="row" id="run" aria-labelledby="run-h">
     <h2 id="run-h">Run a carrier <span>one of 518, against the autopilot</span></h2>
     <div class="tabs n6" role="tablist">
-      <button class="cat" id="people" aria-expanded="false" aria-controls="p-people"><span class="n">For people</span><span class="t">The operations centre</span><span class="s">The inbox, 11 departments, 41 levers, the board.</span></button>
-      <button class="cat" id="agents" aria-expanded="false" aria-controls="p-agents"><span class="n">For agents</span><span class="t">The same API as 45 tools</span><span class="s">Over MCP or plain HTTP. The note tool writes to the tape.</span></button>
+      <button class="cat" id="people" aria-expanded="false" aria-controls="p-people"><span class="n">For people</span><span class="t">The operations centre</span><span class="s">The inbox, 11 departments, 42 levers, the board.</span></button>
+      <button class="cat" id="agents" aria-expanded="false" aria-controls="p-agents"><span class="n">For agents</span><span class="t">The same API as 47 tools</span><span class="s">Over MCP or plain HTTP. The note tool writes to the tape.</span></button>
       <button class="cat" id="roles" aria-expanded="false" aria-controls="p-roles"><span class="n">A seat for several holders</span><span class="t">Roles, the audit of the seats, the export</span><span class="s">Who holds which department, who changed what, the day as data.</span></button>
       <button class="cat" id="runs" aria-expanded="false" aria-controls="p-runs"><span class="n">A stretch of days</span><span class="t">Runs</span><span class="s">A pace, a way to score it, events planned ahead.</span></button>
       <button class="cat" id="claude" aria-expanded="false" aria-controls="p-claude"><span class="n">A recorded run</span><span class="t">Claude's day at Jet2</span><span class="s">159 decisions, none defaulted, no flights cancelled.</span></button>
@@ -1225,7 +1225,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
       <div>
         <h3>For people: the operations centre</h3>
         <p>Every carrier runs on autopilot. Rules make the decisions that an airline gives to people. When you take a carrier, you choose which departments to run yourself. In each of those, the simulator sends you a decision for each event. Each decision states the situation, the options, the cost of each, a default and a deadline. If you do not answer before the deadline, the simulator applies the default. The scorecard uses the same formula for every carrier.</p>
-        <p>The lobby is a leaderboard of revenue, cost, profit, on-time rate, cancellations, load factor, score and seat holder. It has a search box and favourites, answers in under a second, and links each seat's last run. A carrier has 11 departments. 9 of them send decisions, and sales and treasury have levers only. A seat has 41 levers, which it uses at any moment. The departures board shows the state of each flight, with the slot and its cause, the crew's legality, the late aircraft and the bags. It also has the dispatch release of each flight: its alternate, its fuel at the gate and its take-off weight against the limit.</p>
+        <p>The lobby is a leaderboard of revenue, cost, profit, on-time rate, cancellations, load factor, score and seat holder. It has a search box and favourites, answers in under a second, and links each seat's last run. A carrier has 11 departments. 9 of them send decisions, and sales and treasury have levers only. A seat has 42 levers, which it uses at any moment. The departures board shows the state of each flight, with the slot and its cause, the crew's legality, the late aircraft and the bags. It also has the dispatch release of each flight: its alternate, its fuel at the gate and its take-off weight against the limit.</p>
         <div class="table-wrap"><table>
           <tr><th>department</th><th>the simulator asks the seat</th><th>levers</th></tr>
           <tr><td>operations control</td><td>a delay to announce, a spare or a smaller aircraft, legs with no aircraft, an aircraft out of place, a night rule, an arrival that no gate is free for, a wait for connecting passengers, a plan of the desk that solves the day</td><td class="mono">cancel reinstate retime substitute swap ferry reaccommodate tell noshow deice extrafuel tanker recovery solve</td></tr>
@@ -1255,8 +1255,8 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
 
     <div class="panel" id="p-agents" role="region" aria-labelledby="agents">
       <div>
-        <h3>For agents: the same API as 45 tools</h3>
-        <p>Every action on a world's pages is JSON over HTTP. <code>cmd/skyagent</code> serves that API as 45 tools, in 2 ways. An agent has no action that a person lacks. A seat can pass between a person and an agent during the day, because whoever holds the seat token holds the seat.</p>
+        <h3>For agents: the same API as 47 tools</h3>
+        <p>Every action on a world's pages is JSON over HTTP. <code>cmd/skyagent</code> serves that API as 47 tools, in 2 ways. An agent has no action that a person lacks. A seat can pass between a person and an agent during the day, because whoever holds the seat token holds the seat.</p>
         <ul>
           <li><b>MCP over stdio.</b> Claude Code or Claude Desktop starts <code>skyagent</code> as its MCP server, with the configuration below, and runs an airline with no code.</li>
           <li><b>Plain HTTP.</b> <code>skyagent -http 127.0.0.1:8791</code> serves the same tools to a model that has a shell and no MCP. <code>GET /tools</code> lists each tool with its arguments, and <code>POST /call/&lt;tool&gt;</code> takes the arguments as JSON. The seat token stays in the <code>skyagent</code> process. Any program that can reach the address controls the carrier, so use a loopback address.</li>
@@ -1272,7 +1272,7 @@ go run ./cmd/skyd -world europe.json -carriers 12 -demand 8 -warp 240 -console 1
           <tr><td>runs and records</td><td class="mono">run audit export</td></tr>
           <tr><td>a node of your own</td><td class="mono">pack claim unclaim register_node</td></tr>
         </table></div>
-        <p><code>wait</code> returns when a decision is open, so a model does not poll. <code>act</code> has each of the 41 levers. <code>dispatch</code> is the dispatch desk: the releases of the day, 1 release in full, and the fuel cost of a policy before the seat sets it. <code>recovery</code> is the desk that solves the day. It gives a plan for the rest of the day, also with an event added, and carries nothing out. <code>finance</code> has the bridge of the carrier's lines to an airline's. <code>economy</code> has the fuel part of the carrier's prices, and <code>fares</code> has that of each carrier. <code>rm</code> has each cabin and the offer of a seat in front. <code>flights</code> has the passengers of a flight who flew in another cabin than the booked one. <code>note</code> puts the agent's reasons on the carrier's tape. The core records the run from take to release, and <code>/replay/&lt;id&gt;</code> plays it back against the scorecard while the agent holds the seat and after.</p>
+        <p><code>wait</code> returns when a decision is open, so a model does not poll. <code>act</code> has each of the 42 levers. <code>dispatch</code> is the dispatch desk: the releases of the day, 1 release in full, and the fuel cost of a policy before the seat sets it. <code>recovery</code> is the desk that solves the day. It gives a plan for the rest of the day, also with an event added, and carries nothing out. <code>finance</code> has the bridge of the carrier's lines to an airline's. <code>economy</code> has the fuel part of the carrier's prices, and <code>fares</code> has that of each carrier. <code>rm</code> has each cabin and the offer of a seat in front. <code>flights</code> has the passengers of a flight who flew in another cabin than the booked one. <code>note</code> puts the agent's reasons on the carrier's tape. The core records the run from take to release, and <code>/replay/&lt;id&gt;</code> plays it back against the scorecard while the agent holds the seat and after.</p>
 <pre>{ "mcpServers": { "wholesky": {
     "command": "go", "args": ["run", "github.com/adamf/wholesky/cmd/skyagent@latest", "-world", "http://127.0.0.1:8080"] } } }</pre>
         <p class="small">Then give the agent this instruction: <em>take the seat for BA, switch ops and crew to manual, and answer the inbox as the day goes; beat the autopilot's score.</em></p>
@@ -1375,7 +1375,7 @@ go run github.com/adamf/jetway/cmd/jetwayd@latest -config ba.yaml</pre>
     <div class="tabs n6" role="tablist">
       <button class="cat" id="mp1" aria-expanded="false" aria-controls="p-mp1"><span class="n">1</span><span class="t">A group on one world</span><span class="s">One seat per carrier, shared by role. One leaderboard.</span></button>
       <button class="cat" id="mp2" aria-expanded="false" aria-controls="p-mp2"><span class="n">2</span><span class="t">Your own world for a group</span><span class="s">One machine runs the day.</span></button>
-      <button class="cat" id="mp3" aria-expanded="false" aria-controls="p-mp3"><span class="n">3</span><span class="t">Agents in the seats</span><span class="s">The same API, as 45 tools.</span></button>
+      <button class="cat" id="mp3" aria-expanded="false" aria-controls="p-mp3"><span class="n">3</span><span class="t">Agents in the seats</span><span class="s">The same API, as 47 tools.</span></button>
       <button class="cat" id="mp4" aria-expanded="false" aria-controls="p-mp4"><span class="n">4</span><span class="t">Bring your own jetway</span><span class="s">Your node on the world's wire.</span></button>
       <button class="cat" id="mp5" aria-expanded="false" aria-controls="p-mp5"><span class="n">5</span><span class="t">Worlds joined to worlds</span><span class="s">Two switches, one trunk.</span></button>
       <button class="cat" id="limits" aria-expanded="false" aria-controls="p-limits"><span class="n">Read first</span><span class="t">Known limits</span><span class="s">No accounts. Synthetic fares. Memory for a large world.</span></button>
@@ -1402,7 +1402,7 @@ go run ./cmd/skyd -world world.json -warp 6 -console :8080 -decision-window 90s
     <div class="panel one" id="p-mp3" role="region" aria-labelledby="mp3">
       <div>
         <h3>3 · Agents in the seats</h3>
-        <p>An agent runs a carrier through the same API a person uses. <code>cmd/skyagent</code> serves it as 45 tools, as an MCP server over stdio or as plain HTTP with <code>skyagent -http</code>. Claude Code or Claude Desktop needs only the configuration under <a href="#ways/agent">Point an agent at it</a>. <code>scripts/seat-model.sh</code> seats a model in a carrier with 1 command, and <a href="#run/agents">Run a carrier</a> has the tools by what they are for.</p>
+        <p>An agent runs a carrier through the same API a person uses. <code>cmd/skyagent</code> serves it as 47 tools, as an MCP server over stdio or as plain HTTP with <code>skyagent -http</code>. Claude Code or Claude Desktop needs only the configuration under <a href="#ways/agent">Point an agent at it</a>. <code>scripts/seat-model.sh</code> seats a model in a carrier with 1 command, and <a href="#run/agents">Run a carrier</a> has the tools by what they are for.</p>
         <p>The core records every run, the agent narrates with the <code>note</code> tool, and <code>/replay/&lt;id&gt;</code> plays its reasoning back against the tape and the scorecard. People and agents share one leaderboard, and a seat can pass between them during the day. A <a href="#run/runs">run</a> sets the pace and the time to answer, and can rank each seat against its own airline's days on autopilot. <a href="#run/claude">Claude's day at Jet2</a> is one recorded day of an agent.</p>
       </div>
     </div>

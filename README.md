@@ -692,7 +692,7 @@ deadline, the simulator applies the default.
 
 A carrier has 11 departments. 9 of them send decisions to a seat that
 sets them to manual. Sales and treasury have levers only. A lever is an
-action that a seat takes at any moment, and the 41 levers are all kinds
+action that a seat takes at any moment, and the 42 levers are all kinds
 of `POST /carrier/<code>/act`.
 
 | Department | The simulator asks the seat | Levers |
@@ -765,7 +765,7 @@ solver is not one of the policies of the projection.
 ### Tools for a model
 
 Agents have the same controls. The JSON API is under `/carrier/<code>/…`.
-`cmd/skyagent` serves that API as 45 tools, in 2 ways.
+`cmd/skyagent` serves that API as 47 tools, in 2 ways.
 
 - **MCP over stdio.** Claude Code or Claude Desktop starts
   `skyagent -world URL` as its MCP server.

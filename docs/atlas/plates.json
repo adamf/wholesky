@@ -695,16 +695,16 @@
           ]
         },
         {
-          "p": "Operations control and pricing have 27 of the 41 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 13 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.",
+          "p": "Operations control and pricing have 28 of the 42 levers. The departments of the day ask about 1 flight at a time: a delay, a slot, a crew, a bag. Pricing asks twice and has 13 levers, because its work is a plan that stands for days. A seat can be shared: its holder gives 1 department or more to another person or model as a role, and a seat has 11 roles at the most.",
           "n": ["[run-a-carrier.md, A seat shared by role](docs/run-a-carrier.md#a-seat-shared-by-role)"]
         },
         {
-          "p": "A model has the same controls as a person. `cmd/skyagent` serves the API of a carrier as 45 tools, over the Model Context Protocol or over plain HTTP. `wait` returns when a decision is open, `decide` answers it, and `act` has each lever.",
+          "p": "A model has the same controls as a person. `cmd/skyagent` serves the API of a carrier as 47 tools, over the Model Context Protocol or over plain HTTP. `wait` returns when a decision is open, `decide` answers it, and `act` has each lever.",
           "n": [
             "The groups are those of [README, Tools for a model](README.md#tools-for-a-model). The names are those that `cmd/skyagent` registers. The tools `dispatch` and `recovery` are with the tools of operations. `recovery` has the policy of the desk that solves the day, and a plan with nothing carried out. The tool `finance` has the bridge of a carrier, with the region of its hub and the published figures of airlines of that region. The bridge has no lever. The tool `economy` has the fuel part of the carrier's prices as `fuel.fares`, the tool `fares` has it for each carrier as `fuel`, and the tool `flights` has `cabin_moves` on a flight that has left. The tool `rm` has the cabins, the offer of an upgrade and the strategy of each cabin."
           ]
         },
-        {"fig": "tools", "cls": "col", "cap": "The 45 tools of a model in a seat, by what they are for."}
+        {"fig": "tools", "cls": "col", "cap": "The 47 tools of a model in a seat, by what they are for."}
       ]
     },
     {
