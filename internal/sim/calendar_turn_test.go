@@ -5,6 +5,7 @@ import (
 	"log/slog"
 	"sort"
 	"strings"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -18,13 +19,25 @@ import (
 )
 
 // turnsLogged counts the purges at the end of a day that a world logs.
-type turnsLogged struct{ n atomic.Int64 }
+// When it has the world, it keeps the number of the day in which each
+// purge was logged.
+type turnsLogged struct {
+	n    atomic.Int64
+	of   atomic.Pointer[Sim]
+	mu   sync.Mutex
+	days []int64
+}
 
 func (l *turnsLogged) Enabled(_ context.Context, lv slog.Level) bool { return lv >= slog.LevelInfo }
 func (l *turnsLogged) WithAttrs([]slog.Attr) slog.Handler            { return l }
 func (l *turnsLogged) WithGroup(string) slog.Handler                 { return l }
 func (l *turnsLogged) Handle(_ context.Context, r slog.Record) error {
 	if r.Message == "end-of-day purge" {
+		if s := l.of.Load(); s != nil {
+			l.mu.Lock()
+			l.days = append(l.days, s.utcDay())
+			l.mu.Unlock()
+		}
 		l.n.Add(1)
 	}
 	return nil
@@ -289,6 +302,75 @@ func TestTheBookOfADayGoesAtItsEnd(t *testing.T) {
 		t.Error("day 3: a seat on a Tuesday, W or W+7, was confirmed, and the flight is off")
 	}
 	law("day 3", 0)
+}
+
+// The book of a day goes before the world is in the next day.
+//
+// The world starts on Monday 25 January 2027, with the calendar and no
+// fill. 2 seats of A50009 are sold on W: the flight flies on a Monday and
+// has 150 seats. The world goes through 1 midnight, and beside the turn
+// /invariants.json is read again and again. On the Tuesday the flight is
+// off: no seat, no seat in the count and none in the book. No reading has
+// a cabin sold over its seats, and the purge of the turn was logged in
+// the day that ended.
+//
+// Until 1 January 2027 the turn of the UTC day moved the day first and
+// took the book after it, beside the loop. The turn of a carrier's own
+// day took the book first. For the time of the purge, which waits 20
+// milliseconds after each carrier, the cabin had 2 seats sold of 0.
+func TestTheBookGoesBeforeTheDayTurns(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Minute)
+	defer cancel()
+	monday := time.Date(2027, 1, 25, 0, 0, 0, 0, time.UTC)
+	turns := &turnsLogged{}
+	s := bootWorld(t, Options{GDSCount: 1, Calendar: true, EconomyStart: monday, Still: true, Log: slog.New(turns)})
+	turns.of.Store(s)
+	f, w := daysFlight(t, s), s.BookingDate
+	tn := s.Tenants[f.Carrier]
+	s.clock.Sync(time.Now(), 6*60, 0)
+	if !askSeatsOn(ctx, t, s, f, w, "MONDAY", 2, true) {
+		t.Fatal("2 seats on the Monday, W, were not confirmed")
+	}
+	if got, want := cabinAt(ctx, t, tn, f, w, cabinOf{150, 2, 2}), (cabinOf{150, 2, 2}); got != want {
+		t.Fatalf("on the Monday W has %+v, want %+v", got, want)
+	}
+	day := s.utcDay()
+	stop, done := make(chan struct{}), make(chan struct{})
+	var seen []Oversold
+	reads := 0
+	go func() {
+		defer close(done)
+		for {
+			select {
+			case <-stop:
+				return
+			default:
+			}
+			if v := s.Invariants(); len(v.Oversold) > 0 && seen == nil {
+				seen = v.Oversold
+			}
+			reads++
+			time.Sleep(200 * time.Microsecond)
+		}
+	}()
+	turnADay(ctx, t, s, turns, 1)
+	close(stop)
+	<-done
+	if got := s.calendarDay(); got.Weekday() != time.Tuesday || s.utcDay() != day+1 {
+		t.Fatalf("after 1 midnight the world flies a %s in day %d, want a Tuesday in day %d", got.Weekday(), s.utcDay(), day+1)
+	}
+	if len(seen) > 0 {
+		t.Errorf("while the day turned, %d cabins were sold over their seats: the first is %+v", len(seen), seen[0])
+	}
+	turns.mu.Lock()
+	logged := append([]int64(nil), turns.days...)
+	turns.mu.Unlock()
+	if len(logged) != 1 || logged[0] != day {
+		t.Errorf("the purge of the turn was logged in the days %v, want 1 purge in day %d, the day that ended", logged, day)
+	}
+	if got := cabinAt(ctx, t, tn, f, w, cabinOf{}); got != (cabinOf{}) || reads < 10 {
+		t.Errorf("on the Tuesday W has %+v after %d reads of the check; want no seat, no seat sold, no booking, and 10 reads or more", got, reads)
+	}
 }
 
 // A world with no fill and no calendar keeps a record for 1 day after

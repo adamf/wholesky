@@ -404,6 +404,14 @@ type Options struct {
 	// crewFor says which carriers this machine staffs; nil staffs every
 	// carrier it has.
 	crewFor func(string) bool
+	// StartMinute is the minute of the world's day at which its clock
+	// starts, 0 to 1,439, when it is not nil. The clock goes on from there
+	// at the pace of the world. With nil the clock has the minute that the
+	// wall clock gives: each process and each restart of a world agree on
+	// it, and the hours that a run flies are those of its start. A release
+	// gate names the minute, so that each run flies the same hours, and
+	// the midnight with them (scripts/gate.sh).
+	StartMinute *float64
 	// clockAt is the tests' clock: the minute of the day at which the
 	// world starts, with the clock stopped. A world reads its clock when
 	// it puts a saved day back, before a test can set it.
@@ -838,6 +846,9 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	if err := opts.dayNamed(m, time.Now().UTC()); err != nil {
 		return nil, err
 	}
+	if at := opts.StartMinute; at != nil && (*at < 0 || *at >= dayMinutes) {
+		return nil, fmt.Errorf("the world cannot start at minute %v: a day has the minutes 0 to 1,439", *at)
+	}
 	if opts.Carriers > 0 && opts.Carriers < len(m.Carriers) {
 		m.Carriers = m.Carriers[:opts.Carriers]
 	}
@@ -900,6 +911,9 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 		log:      log, ctx: ctx, cancel: cancel,
 	}
 	s.loyal.Store(opts.Loyalty)
+	if opts.StartMinute != nil {
+		s.clock.Sync(time.Now(), *opts.StartMinute, warp)
+	}
 	if opts.clockAt != nil {
 		s.clock.Sync(time.Now(), *opts.clockAt, 0)
 	}
@@ -5420,8 +5434,8 @@ func aogHash(key string) int {
 }
 
 // wrapDay ends a day and begins the next: the carriers' books close, the
-// calendar moves on, and the books of record are purged and written
-// again for the new day. It reports true when the world has instead
+// books of record are purged, the calendar moves on, and the books are
+// written again for the new day. It reports true when the world has instead
 // stopped for a schedule change, and its owner must start it again.
 func (s *Sim) wrapDay(ctx context.Context) bool {
 	s.dayMu.Lock()
@@ -5436,6 +5450,22 @@ func (s *Sim) wrapDay(ctx context.Context) bool {
 	release := s.holdClock("closing the day and starting the next", len(s.Tenants))
 	s.loopAt("closing the day into the books")
 	s.closeDay()
+	// The book of the day that ends goes before the world is in the new
+	// day, and the counts with it, as at the turn of a carrier's own day
+	// (rollCarriers): the 2 kinds of turn have 1 order. The seats of a
+	// flight are those of the day that the world is in, so a flight that
+	// is off on the new day of the week has no seat from the moment that
+	// the day turns. Until 1 January 2027 this turn moved the day first
+	// and took the book after it, beside the loop: for that time each
+	// cabin of such a flight had the bookings of the day before and no
+	// seat, and /invariants.json had it as sold over its seats.
+	//
+	// A world that ends here for a schedule change keeps its books: the
+	// world that starts from its state reads them.
+	ends := s.reschedules && s.scheduleDueIn(1)
+	if !ends {
+		s.booksOfTheDayGo(ctx, before)
+	}
 	s.loopAt("starting the new day: it waits for each cancellation that is being announced")
 	s.newDay()
 	s.loopAt("the new day's books")
@@ -5452,6 +5482,10 @@ func (s *Sim) wrapDay(ctx context.Context) bool {
 		close(s.rescheduled)
 		return true
 	}
+	if ends {
+		// The schedule was due before the day turned and is not now.
+		s.booksOfTheDayGo(ctx, before)
+	}
 	// A world that writes its books at midnight keeps the hold until
 	// they are in.
 	filled := s.fill > 0 && len(s.Tenants) > 0
@@ -5461,16 +5495,13 @@ func (s *Sim) wrapDay(ctx context.Context) bool {
 		release()
 	}
 	go func() {
-		// The coupon messages of the day's last doors are answered before
-		// the day's books go.
-		if left := s.awaitCoupons(ctx, couponGrace); left > 0 {
-			s.log.Warn("the day's books go, and coupon messages of the day have no answer", "messages", left)
+		// The carriers sell nothing until the new day's books are
+		// written and counted: the doors are closed from the moment that
+		// the book of the day before went.
+		if filled {
+			s.fillDay(ctx)
+			s.rebuildInventories(ctx)
 		}
-		// The carriers sell nothing while their books are written.
-		s.beginLoad(nil)
-		s.purgeTenants(ctx, before)
-		s.fillDay(ctx)
-		s.rebuildInventories(ctx)
 		s.endLoad(nil)
 		if filled {
 			release()
@@ -5484,17 +5515,37 @@ func (s *Sim) wrapDay(ctx context.Context) bool {
 	return false
 }
 
+// booksOfTheDayGo takes the book of the day that ends at a turn of the
+// UTC day, and makes the counts again from what is left. The carriers
+// sell nothing from here until the new day's books are counted (endLoad).
+func (s *Sim) booksOfTheDayGo(ctx context.Context, before time.Time) {
+	s.loopAt("the books of the day that ends")
+	// The coupon messages of the day's last doors are answered before the
+	// day's books go.
+	if left := s.awaitCoupons(ctx, couponGrace); left > 0 {
+		s.log.Warn("the day's books go, and coupon messages of the day have no answer", "messages", left)
+	}
+	s.beginLoad(nil)
+	s.purgeTenants(ctx, before)
+	s.rebuildInventories(ctx)
+}
+
 // Rescheduled closes when the world has ended its day to take a schedule
 // change. It never closes in a world booted without Options.Reschedule.
 func (s *Sim) Rescheduled() <-chan struct{} { return s.rescheduled }
 
 // scheduleDue reports whether a service a carrier ordered has come due
 // and is not in the schedule this world was built from.
-func (s *Sim) scheduleDue() bool {
+func (s *Sim) scheduleDue() bool { return s.scheduleDueIn(0) }
+
+// scheduleDueIn is scheduleDue for the day that is some days after the
+// day of the world: the turn asks it about the day that begins, before
+// it is in that day.
+func (s *Sim) scheduleDueIn(days int64) bool {
 	if s.econ == nil {
 		return false
 	}
-	day := s.utcDay()
+	day := s.utcDay() + days
 	s.econ.mu.Lock()
 	defer s.econ.mu.Unlock()
 	for _, b := range s.econ.books {

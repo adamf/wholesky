@@ -81,6 +81,7 @@ func run() error {
 		nocTrials  = flag.Int("noc-trials", 120, "plays of the day in each live projection")
 		dayFlag    = flag.String("day", "", "the day and month the world sells and flies, MM-DD, taken as the next such date; who comes for a flight and what breaks are drawn from the date, so a named day is the same each time; empty is the recorded day of a replay, or 30 days from now")
 		econStart  = flag.String("economy-start", "", "the calendar date of the world's first day, YYYY-MM-DD: jet fuel costs what it cost on that date while the record lasts (from 1990-04-02), so 2008-01-02 lives the 2008 spike; empty starts on the day the world sells")
+		startAt    = flag.Int("start-minute", -1, "the minute of the world's day at which its clock starts, 0 to 1439: 1200 starts the world at 20:00 UTC of its day, whatever the hour of the wall clock; the default is the minute that the wall clock gives, on which each process and each restart of a world agree")
 		liveWx     = flag.Bool("live-weather", false, "add the real terminal forecasts of the busiest airports (aviationweather.gov) to the day; meaningful at -warp 1")
 		gdsCount   = flag.Int("gds", 0, "how many distribution systems to run; 0 runs all five")
 		statsSnap  = flag.String("stats-snapshot", "", "persist the stats rings here across restarts; empty disables")
@@ -182,8 +183,14 @@ func run() error {
 			return fmt.Errorf("bad -memlimit: %w", err)
 		}
 	}
+	var startMinute *float64
+	if *startAt >= 0 {
+		at := float64(*startAt)
+		startMinute = &at
+	}
 	opts := sim.Options{
-		Carriers: *carriers, Console: *console, Warp: *warp, Log: log, Switches: *switches, DecisionWindow: *decision, NoCrew: *noCrew, Calendar: *calendar, NOCAutopilot: *nocAuto, NOCTrials: *nocTrials, LiveWeather: *liveWx, EconomyStart: parseDay(*econStart), Day: parseMonthDay(*dayFlag), External: splitList(*external), PublicSwitch: *pubSwitch, LinkPort: *linkPort, WorldName: *worldName, WorldCode: *worldCode, WorldCity: *worldCity, PublicURL: *publicURL, PeerWorlds: splitList(*peerWorld), WantPeerMovements: *wantMoves, AllowPrivatePeers: *privPeers, StateFile: *stateFile, KeepDays: *keepDays, LinkSecret: *linkSecret,
+		StartMinute: startMinute,
+		Carriers:    *carriers, Console: *console, Warp: *warp, Log: log, Switches: *switches, DecisionWindow: *decision, NoCrew: *noCrew, Calendar: *calendar, NOCAutopilot: *nocAuto, NOCTrials: *nocTrials, LiveWeather: *liveWx, EconomyStart: parseDay(*econStart), Day: parseMonthDay(*dayFlag), External: splitList(*external), PublicSwitch: *pubSwitch, LinkPort: *linkPort, WorldName: *worldName, WorldCode: *worldCode, WorldCity: *worldCity, PublicURL: *publicURL, PeerWorlds: splitList(*peerWorld), WantPeerMovements: *wantMoves, AllowPrivatePeers: *privPeers, StateFile: *stateFile, KeepDays: *keepDays, LinkSecret: *linkSecret,
 		MaxMessages: *maxMsgs, MaxRecords: *maxRecs, AVSInterval: *avsEvery,
 		TenantMaxMessages: *tMaxMsgs, TenantMaxRecords: *tMaxRecs,
 		GDSCount:        *gdsCount,

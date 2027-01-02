@@ -2848,6 +2848,37 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   was sold to its books. The key has the date now, the books of a date
   are held against the count of that date, and a breach of a cabin of
   another date names the date.
+- **At a turn of the UTC day, a cabin had the bookings of the day
+  before and the seats of the new day, for the time of the purge.**
+  Fixed on 1 January 2027. The turn moved the day first and took the
+  book after it, beside the loop; the turn of a carrier's own day took
+  the book first. The purge waits 20 milliseconds after each carrier,
+  and the counts were made again after it. For that time a flight that
+  is off on the new day had the seats that were sold on the day before
+  and no seat: a test that reads /invariants.json beside the turn had
+  "2 sold of 0" on each run. The 2 kinds of turn now have 1 order
+  (`wrapDay`, `rollCarriers`): the day is closed into the books, the
+  coupon messages of the last doors get their answers, the doors
+  close, the book goes and the counts are made again, and then the
+  world is in the new day. A world that ends its day for a schedule
+  change keeps its books, as before.
+- **The release gate never flew past a midnight.** Fixed on 1 January
+  2027. `scripts/gate.sh` flew 200 seconds at warp 240 from the minute
+  that the wall clock gave, about 13 hours of the world: a run saw a
+  midnight or not by the minute at which it began, and it asked for the
+  oversold cabins only. 3 faults of 1 week came after the first turn
+  and passed each gate: a cabin of a later date with bookings and no
+  seat, the pilots of a night ferry, and a crew at an aircraft that the
+  night left. The gate now names its hours: `skyd -start-minute 1200`
+  starts the world at 20:00, on the Monday of the week of its date. At
+  the pace the 200 seconds end at 09:20 of the Tuesday, on which a
+  flight of the days 13457 is off. A slower machine gets 220 seconds
+  more, until 06:30 of the second day, and a world that has not passed
+  its midnight by then fails the gate. The gate then asks
+  /invariants.json for each law: a breach fails it, but for the laws
+  of the list in the script, each with its open entry in this file. A
+  test holds each line of the list against the entries, and the count
+  of the lines (`internal/laws/gate_test.go`).
 
 ## Open: the day and its clock
 
@@ -3142,15 +3173,6 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the simulator chains, and a chain can have flights for 2 carriers.
   Those flights stay with the regional carrier. The schedule file that
   the world writes does not say who flies a regional flight.
-- **For about 1 second of a turn of the UTC day, a cabin can have the
-  bookings of the day before and the seats of the new day.** Found by
-  reading on 1 January 2027, not measured. The turn moves the calendar
-  first (`newDay`). The book goes after it, when the coupon messages of
-  the last doors have their answers. A reading of /invariants.json in
-  that time has a flight that is off on the new day with bookings and
-  no seat. The turn of a carrier's own day takes the book first
-  (`rollCarriers`). In 2 live worlds of 12 carriers the time from the
-  new day to the purge was 0.8 seconds.
 - **A world with no fill and no calendar keeps the travellers of a day
   in its book on the day after.** Found on 1 January 2027, by a test:
   3 seats that were sold on a flight are in its book and in its count
@@ -4323,6 +4345,16 @@ the fixed list, because the world still flies the schedule of before.
   $6.1 million for the miles earned and the partners' miles, and its
   award seats bring $3.0 million back. The world keeps no liability
   from one day to the next. Measured on 25 December 2026.
+- **For some minutes, the count of a flight has seats that no booking
+  holds.** Found on 1 January 2027 in 2 live worlds of 12 carriers with
+  no fill, 45 minutes each. Law L13 had 1 flight short at 21 of the 45
+  readings of each world, in the first day and in the second: BE0058
+  from MAN with 2 seats in the count and 1 in the books, then AF0013
+  and AF0053 from CDG with 3 and 1. A flight stays short for about 10
+  readings, until it has left. The 2 worlds had the same flights at
+  the same minutes, so it is of the world and not of a run. The count
+  and the books are both read for the date that the world flies. Not
+  found. The release gate excuses L13 with this entry.
 
 ## Open: money
 
@@ -4971,3 +5003,13 @@ late. The desk of a carrier with `auto=on` solves the day from 3 lines,
 so it solves each day of that world and not only a day that broke. The
 count of an ordinary day must come out of that number before the default
 changes.
+- **After a midnight, a pilot is at an aircraft that no leg carried
+  the pilot to.** Found on 1 January 2027 in live worlds of 12
+  carriers: from the first midnight law L4 has 4 to 13 breaches, as
+  "captain A5-CA-00254 is at LYS (the duty began there), and A59032
+  leaves LRH at 0600". An aircraft that stood the night at a station
+  that is no crew base has pilots of the crew base at it from 0600:
+  the ferry of the night has pilots whom no leg carried. The stream
+  "laws" has the fix, which is not on this tree. The release gate
+  excuses L4 with this entry: the line of the gate and the entry go
+  when the fix is in.

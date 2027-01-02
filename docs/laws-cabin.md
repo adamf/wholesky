@@ -149,9 +149,12 @@ bookings and no seat.
 So the book of a day goes whole at its end, and the count with it, in
 a world that writes its books again and in a world with the calendar
 (`booksGo` in `internal/sim/opday.go`). The turn of the UTC day and the
-turn of a carrier's own day ask that 1 function. A world with no fill
-and no calendar keeps a record for 1 day more: no cabin loses its seats
-there. Step 4 of [the calendar](the-calendar.md) takes the rule away:
+turn of a carrier's own day ask that 1 function, and they have 1
+order: the day is closed into the books, the doors close, the book goes
+and the counts are made again, and then the world is in the new day.
+No reading has a cabin with the bookings of 1 day and the seats of the
+next. A world with no fill and no calendar keeps a record for 1 day
+more: no cabin loses its seats there. Step 4 of [the calendar](the-calendar.md) takes the rule away:
 a date of the wire is then 1 day for good.
 
 ### 1 count for a flight that 2 carriers sell
