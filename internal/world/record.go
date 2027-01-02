@@ -478,10 +478,34 @@ func typesFor(n int, sg, back *segment) []string {
 	return out
 }
 
+// mainType is the type with the most departures of a pair of a record,
+// and the first by code of 2 types with the same count. back is the
+// record of the other direction, or nil.
+func mainType(sg, back *segment) string {
+	deps := map[string]float64{}
+	for _, s := range []*segment{sg, back} {
+		if s != nil {
+			for typ, d := range s.types {
+				deps[typ] += d
+			}
+		}
+	}
+	best := ""
+	for typ, d := range deps {
+		if best == "" || d > deps[best] || (d == deps[best] && typ < best) {
+			best = typ
+		}
+	}
+	return best
+}
+
 // blockOf is the block time of a direction of the record, or the block
-// time of the distance when the record has none that can be right.
-func blockOf(sg *segment, km float64) int {
-	plain := blockMinutes(km)
+// time of the schedule for the main type of the pair when the record has
+// none that can be right (ScheduledBlock). A block time of the record is
+// a time that was flown. It can be under the least block of the type,
+// which has no wind: the compiler keeps it.
+func blockOf(sg *segment, typ string, km float64) int {
+	plain := ScheduledBlock(typ, 0, km)
 	if sg == nil || sg.departures <= 0 {
 		return plain
 	}

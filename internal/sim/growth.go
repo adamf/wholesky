@@ -493,7 +493,7 @@ func (s *Sim) proposal(carrier, from, to, typ string, daily int) (growth.Proposa
 	}
 	model := equipment.ModelOf(code)
 	p = growth.Proposal{Carrier: code, Model: model, Level: tariff.Level(code) * s.tariff.Multiplier(code), From: from, To: to, KM: km,
-		BlockMin: world.BlockMinutes(float64(km)), TurnMin: world.ScheduledTurn(ac.IATA, ac.Seats, model, km), Aircraft: ac, Daily: daily}
+		BlockMin: world.ScheduledBlock(ac.IATA, ac.Seats, float64(km)), TurnMin: world.ScheduledTurn(ac.IATA, ac.Seats, model, km), Aircraft: ac, Daily: daily}
 	m := s.marketFor(code, from, to, km)
 
 	// One flight's costs, by the figures the scorecard uses, at four
@@ -649,7 +649,7 @@ func GrowManifest(m *world.Manifest, state []byte) int {
 			}
 			km := int(world.Haversine(from.Lat, from.Lon, to.Lat, to.Lon))
 			model := equipment.ModelOf(code)
-			fs := growth.Schedule(code, o, by[code], taken, km, world.BlockMinutes(float64(km)), world.ScheduledTurn(ac.IATA, ac.Seats, model, km), ac.Seats, nights)
+			fs := growth.Schedule(code, o, by[code], taken, km, world.ScheduledBlock(ac.IATA, ac.Seats, float64(km)), world.ScheduledTurn(ac.IATA, ac.Seats, model, km), ac.Seats, nights)
 			m.Flights = append(m.Flights, fs...)
 			by[code] = append(by[code], fs...)
 			added += len(fs)

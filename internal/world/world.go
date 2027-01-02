@@ -23,6 +23,7 @@ import (
 
 	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/equipment"
+	"github.com/adamf/wholesky/internal/refdata"
 )
 
 // Airport is a place a flight can touch.
@@ -406,27 +407,36 @@ func equipmentFor(km float64) (string, int) {
 	}
 }
 
-// blockMinutes estimates scheduled block time from distance.
+// TableBlock is the block time of a type over km kilometres of great
+// circle by the table of the block times (refdata.BlockTime): the line
+// of the minutes ramp to ramp that were flown. It is a source of
+// equipment.ScheduledBlockBy, and it has no figure for a type that the
+// table does not have.
+func TableBlock(code string, seats, km int) (int, bool) {
+	ground, kmh, ok := refdata.BlockTime(code)
+	if !ok || km <= 0 {
+		return 0, false
+	}
+	return int(math.Round(ground + float64(km)*60/kmh)), true
+}
+
+// ScheduledBlock is the block time that the schedule gives a leg of a
+// type over km kilometres of great circle: the figure of the table of
+// the block times, and never under the least block of the type
+// (equipment.ScheduledBlockBy with TableBlock). A type that the table
+// does not have has the least block and the allowance of the model.
 //
-// Cruise plus a fixed taxi-and-climb allowance; padded a little on short legs
-// the way real schedules are.
-// BlockMinutes is the block time the schedule gives a flight of a
-// length: cruise at 820 kilometres an hour and 30 or 40 minutes for the
-// ground and the climb.
-func BlockMinutes(km float64) int { return blockMinutes(km) }
+// Until 1 January 2027 each type had the block of the distance at 820
+// kilometres an hour and 30 or 40 minutes. An ATR 72 flies 510 kilometres
+// an hour: its leg of 496 km from London Luton to Belfast had 66 minutes
+// in the schedule, and the least that the type can fly is 78.
+func ScheduledBlock(code string, seats int, km float64) int {
+	return equipment.ScheduledBlockBy(code, seats, int(km), TableBlock)
+}
 
 // Haversine is the great-circle distance between two points in
 // kilometres.
 func Haversine(lat1, lon1, lat2, lon2 float64) float64 { return haversineKM(lat1, lon1, lat2, lon2) }
-
-func blockMinutes(km float64) int {
-	cruise := km / 820 * 60 // km/h to minutes
-	pad := 40.0
-	if km < 800 {
-		pad = 30
-	}
-	return int(math.Round(cruise + pad))
-}
 
 // icaoDesignator gives a carrier a three-letter ICAO designator: the one the
 // snapshot has, or one made from its IATA code so callsigns and AFTN

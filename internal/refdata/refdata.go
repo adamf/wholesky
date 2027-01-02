@@ -424,3 +424,29 @@ const (
 	Asia         = "Asia"
 	Oceania      = "Oceania"
 )
+
+var (
+	blockOnce sync.Once
+	blockBy   map[string][2]float64
+)
+
+// BlockTime is the line of the block time of a type: the minutes of a
+// leg from gate to gate are ground + kilometres of great circle x 60 /
+// kmh. The table is block-times.csv, which scripts/block_table.py makes.
+// For 33 types it is the line of the minutes ramp to ramp of the T-100
+// Segment table of the Bureau of Transportation Statistics, July 2025 to
+// June 2026. For 6 types it is the line of the minutes in the air of
+// flights that were flown in the summer of 2026 (data/adsb-segments.csv)
+// and the minutes on the ground of its body. 6 types have the figures of the nearest
+// type of their body, which the table names. It reports false for a type
+// that the table does not have.
+func BlockTime(code string) (ground, kmh float64, ok bool) {
+	blockOnce.Do(func() {
+		blockBy = map[string][2]float64{}
+		for _, r := range rows("block-times.csv") {
+			blockBy[r[0]] = [2]float64{num(r[4]), num(r[5])}
+		}
+	})
+	b, ok := blockBy[strings.ToUpper(code)]
+	return b[0], b[1], ok && b[1] > 0
+}

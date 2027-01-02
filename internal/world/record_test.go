@@ -108,13 +108,14 @@ func recordWorld(t *testing.T) string {
 // MA between UAA and XDD: 730 departures each way, 2 a day. The 737-800
 // has 980 of the 1,460 and the A220-100 480: 1.34 and 0.66 rotations.
 // Each has 1. The A220-100 has no layout: it has the 109 seats of the
-// record. The block time of the distance is 203 minutes
+// record. The block time of the schedule is 208 minutes
 // and the record has 200.
 //
 // MA between UAA and UCC: 950 departures, 2.60 a day: 2 rotations each
 // day and 1 that does not fly on a Tuesday or a Saturday. The record
 // has no minutes from UAA, and 500 back, which is more than 1.8 times
-// the 113 of the distance: both block times are those of the distance.
+// the 116 of a Boeing 737-800 over the distance: both block times are
+// those of the table of the block times.
 //
 // RG between UAA and UCC, 2 a day, is sold by MA. RG between UBB and
 // UCC, 1 a day, is not in the table of the selling carriers: MA has the
@@ -192,7 +193,7 @@ func TestTheUnitedStatesIsFromTheRecord(t *testing.T) {
 		}
 	}
 	for _, f := range m.Flights {
-		block := map[string]int{"MA UAA>UBB ": 75, "MA UBB>UAA ": 85, "MA UAA>XDD ": 200, "MA XDD>UAA ": 200, "MA UAA>UCC ": 113, "MA UCC>UAA ": 113,
+		block := map[string]int{"MA UAA>UBB ": 75, "MA UBB>UAA ": 85, "MA UAA>XDD ": 200, "MA XDD>UAA ": 200, "MA UAA>UCC ": 116, "MA UCC>UAA ": 116,
 			"MA UAA>UBB RG": 80, "MA UAA>UCC RG": 110, "MA UBB>UCC RG": 60, "NW UBB>UCC ": 60, "OB UFF>XDD RG": 70}[f.Carrier+" "+f.From+">"+f.To+" "+f.Operator]
 		if block != 0 && f.BlockMin != block {
 			t.Errorf("%s%s %s-%s has %d minutes of block time, want %d", f.Carrier, f.Number, f.From, f.To, f.BlockMin, block)
@@ -283,17 +284,18 @@ func TestTheTypesOfAPairOfTheRecord(t *testing.T) {
 	}
 }
 
-// The block time of the record. 1,000 kilometres have 113 minutes by
-// the distance. The record's time is taken from 0.6 to 1.8 of that: 68
-// to 203 minutes.
+// The block time of the record. 1,000 kilometres have 117 minutes for an
+// Airbus A320 by the table of the block times: 42.5 minutes and 1,000 km
+// at 808 km an hour, which is 74.3. The record's time is taken from 0.6
+// to 1.8 of that: 71 to 210 minutes.
 func TestTheBlockTimeOfTheRecord(t *testing.T) {
-	for _, c := range []struct{ ramp, departures, want int }{{120 * 50, 50, 120}, {68 * 50, 50, 68}, {67 * 50, 50, 113}, {203 * 50, 50, 203}, {204 * 50, 50, 113}, {0, 50, 113}, {100, 0, 113}, {0, 0, 113}} {
-		if got := blockOf(&segment{ramp: float64(c.ramp), departures: float64(c.departures)}, 1000); got != c.want {
+	for _, c := range []struct{ ramp, departures, want int }{{120 * 50, 50, 120}, {71 * 50, 50, 71}, {70 * 50, 50, 117}, {210 * 50, 50, 210}, {211 * 50, 50, 117}, {0, 50, 117}, {100, 0, 117}, {0, 0, 117}} {
+		if got := blockOf(&segment{ramp: float64(c.ramp), departures: float64(c.departures)}, "320", 1000); got != c.want {
 			t.Errorf("%d minutes in %d departures: a block time of %d, want %d", c.ramp, c.departures, got, c.want)
 		}
 	}
-	if got := blockOf(nil, 1000); got != 113 {
-		t.Errorf("no record: a block time of %d, want 113", got)
+	if got := blockOf(nil, "320", 1000); got != 117 {
+		t.Errorf("no record: a block time of %d, want 117", got)
 	}
 }
 

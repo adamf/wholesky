@@ -15,7 +15,7 @@ import (
 // the other, and the chain closes after some weeks. The line that an
 // aircraft flies next begins at the airport at which its line ended.
 //
-// Until 1 January 2027 the manifest had a tail for each flight and no
+// Until 2 January 2027 the manifest had a tail for each flight and no
 // more, and the simulator had an aircraft begin its day where the first
 // leg of its tail left. 57,631 of the 184,152 lines of the week by the
 // local clock ended at another airport than the next line of their tail
@@ -170,8 +170,17 @@ func followLines(flights []Flight, airports []Airport) (follows map[string]strin
 // time, and the turn after it.
 func emptyGround(last, first Flight, km int) int {
 	model := equipment.ModelOf(first.Carrier)
-	return ScheduledTurn(last.Equipment, last.Seats, model, max(last.KM, km)) + blockMinutes(float64(km)) +
+	return ScheduledTurn(last.Equipment, last.Seats, model, max(last.KM, km)) + emptyBlock(last, km) +
 		ScheduledTurn(first.Equipment, first.Seats, model, max(km, first.KM))
+}
+
+// emptyBlock is the block time of an empty leg of km kilometres that the
+// aircraft of the leg last flies. An empty leg has no passengers and no
+// published time: its block is the flown figure of its type, with no
+// allowance of a schedule, and never under the least block, as the empty
+// leg of a recorded day has (ferryBetween).
+func emptyBlock(last Flight, km int) int {
+	return equipment.ScheduledBlockBy(last.Equipment, last.Seats, km, TableBlock)
 }
 
 // after is the least minutes from the first departure of a line to the
@@ -326,7 +335,7 @@ func joinLines(flights []Flight, lines []dayLine, airports []Airport) {
 			}
 			a := &lines[spare[best]]
 			spare[best] = -1
-			a.ferry = &Position{Line: a.tail, Day: a.day + 1, From: a.to, To: b.from, KM: far, BlockMin: blockMinutes(float64(far))}
+			a.ferry = &Position{Line: a.tail, Day: a.day + 1, From: a.to, To: b.from, KM: far, BlockMin: emptyBlock(flights[a.legs[len(a.legs)-1]], far)}
 			a.next, a.gap = j, gap
 		}
 	}

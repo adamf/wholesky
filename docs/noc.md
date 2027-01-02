@@ -3048,6 +3048,27 @@ more types gives them to the route's rotations of the day in turn, from
 a type that is the route's own draw. `equipmentFor` gives a type by the
 distance only to a route with no type in the data.
 
+**The block time of a leg.** A leg with no record of its own has the
+block time of its aircraft type over the distance, by both clocks
+(`world.ScheduledBlock`). `internal/refdata/data/block-times.csv` has a
+line for each of the 45 types: minutes on the ground and kilometres an
+hour over the great circle. `scripts/block_table.py` makes it. 33 types
+have the line of least squares of the minutes ramp to ramp of the T-100
+table, July 2025 to June 2026, over 69,419 segments: an Airbus A320 has
+42.5 minutes and 808 km an hour, and a Boeing 777-300ER 56.9 and 886. 6
+types that the carriers of the United States do not fly have the line
+of the minutes in the air of the flown flights of the summer of 2026,
+and the minutes on the ground of their body. For a regional jet and a
+wide-body those are the ramp minutes less the air minutes of the T-100
+table, 31.0 and 35.2. For a turboprop they are the 16 minutes of
+EUROCONTROL for a small airport, because the T-100 table has only
+turboprops of 9 and 19 seats. 6 types have the figures of the nearest
+type of their body, and the table names it. A block time is never under
+the least block of the type (`equipment.ScheduledBlockBy`). Until 1
+January 2027 each type had the distance at 820 km an hour and 30 or 40
+minutes. The times of the table are times that were flown: a timetable
+has some minutes more.
+
 **The United States.** For each flight that touches the United States
 the compiler reads the T-100 Segment (All Carriers) table of the Bureau
 of Transportation Statistics, July 2025 to June 2026, in place of the
@@ -3069,8 +3090,8 @@ of Transportation Statistics, July 2025 to June 2026, in place of the
   has the mean seats of a departure of that type of the carrier that
   flew it.
 - The block time is the minutes ramp to ramp of a direction divided by
-  its departures, when that is from 0.6 to 1.8 of the block time of the
-  distance.
+  its departures, when that is from 0.6 to 1.8 of the block time that
+  the schedule gives the main type of the pair over the distance.
 - The table has the carrier that flew a flight. The on-time record of
   November 2025 has the carrier that sold it too
   (`data/us-selling-carriers.csv`, made by `scripts/selling_bts.py`). A

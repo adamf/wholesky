@@ -3121,6 +3121,21 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   added to the roster and not to the copy fails a test, and
   `TestARefusalOfACopyIsNotARefusalOfTheRoster` staffs 8 copies
   together under the race detector.
+- **The compiler gave each aircraft type the block time of the distance
+  at 820 km an hour.** The law of a leg's least time and dispatch use
+  the speed of the type. An ATR 72 flies 510 km an hour: its leg of 496
+  km from London Luton to Belfast had 66 minutes in the schedule, and
+  the least that the type can fly is 78. 11,301 of the 103,688 legs of
+  the default world were under the least block of their type. The block
+  time of a leg is now the figure of its type in a table of the minutes
+  ramp to ramp that were flown (`scripts/block_table.py`,
+  `internal/refdata/data/block-times.csv`), and it is never under the
+  least block (`world.ScheduledBlock`). The leg from Luton has 90
+  minutes. On the mean leg of the default world the Airbus A320 has 6.7
+  minutes more, the A321 6.3 more and the ATR 72 12.9 more. The Boeing
+  787-9 has 15.1 fewer and the 777-300ER 35.5 fewer. The default world
+  has 32,115 aircraft in lines, where it had 31,552, and no leg under
+  the least block.
 
 ## Open: the day and its clock
 
@@ -4110,6 +4125,34 @@ the fixed list, because the world still flies the schedule of before.
   with the line that it reaches first, and the longest chain takes 156
   weeks. A carrier's planner puts each aircraft through a station each
   few days, and the chains do not.
+- **The block times of the table are times that were flown.** A
+  timetable has some minutes more than the mean time that was flown, and
+  the table has none of them. 33 types have the line of the T-100 table
+  of the United States, with the taxi times of its airports: 26 to 31
+  minutes for a narrow-body. 6 types have the minutes in the air of the
+  flown flights of the summer of 2026 and the minutes on the ground of
+  their body (31.0 for a regional jet and 35.2 for a wide-body from the
+  T-100 table, and 16 for a turboprop from EUROCONTROL): the
+  ATR 72, the Dash 8-400, the Dash 8-300, the Embraer 195, the Airbus
+  A350-1000 and the A380. 6 types have the figures of another type: the
+  Boeing 747-400 and the 747-8 those of the A350-1000, the Twin Otter
+  and the Saab 340 those of the Beechcraft 1900, and the Dash 8-100 and
+  the ATR 42 those of the Dash 8-300. The line of the Dash 8-300 is from
+  legs of 200 to 500 km and has 862 km an hour: from about 600 km its
+  block is the least block.
+- **A block time of a type is the same in both directions.** The world
+  has no wind. In the T-100 table a Boeing 777-300ER flew a pair of
+  11,228 km in 754 minutes ramp to ramp in 1 direction, and the line of
+  the type has 817.
+- **2,343 legs of the schedule by the local clock are under the least
+  block of their type.** They were 6,048. Each has the block time of its
+  own record, a pair of the T-100 table or of the flown flights, and the
+  compiler keeps that time. The least block has no wind, 1.05 of the
+  great circle and 16 minutes on the ground. 27 to 42 in 100 of the
+  departures of the wide-bodies of the T-100 table have fewer minutes
+  than it, and 6 to 13 in 100 of those of the Airbus A321, the A321neo
+  and the Boeing 737 MAX 8. The least block of a Dash 8-400 is at the
+  510 km an hour of a turboprop, and 137 of its legs are under it.
 
 ## Open: cancellations and recovery
 

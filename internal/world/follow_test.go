@@ -28,7 +28,7 @@ func week(airports []Airport, flights ...Flight) *Manifest {
 // ZZ is a network carrier, and the turn of its Airbus A320 is 50
 // minutes. The tail A flies AAA to BBB each day, from 600 to 660. The
 // tail B flies BBB to AAA each day, from 720 to 780. The line of A ends
-// at BBB, and its own next line begins at AAA: until 1 January 2027 the
+// at BBB, and its own next line begins at AAA: until 2 January 2027 the
 // aircraft of A was at AAA each morning with no flight from BBB.
 //
 // The aircraft that is at BBB at 660 is through its turn at 710, and
@@ -132,18 +132,23 @@ func TestTheAircraftThatCameInFirstGoesOutFirst(t *testing.T) {
 // The tail C flies CCC to DDD each day, from 600 to 700, and the
 // schedule has no flight back. CCC and DDD are 600 km apart. Each day
 // an aircraft is at DDD with no line, and a line at CCC has no
-// aircraft. An empty leg of 600 km takes 600 x 60 / 820 + 30 = 74
-// minutes, with a turn of 50 minutes at each end: the aircraft can be
-// at the gate of CCC 174 minutes after it is in at DDD. The line of a
-// Tuesday has the aircraft of the Monday, which waits the least for
-// it. The manifest has 7 empty legs in the week, and 1 aircraft flies
-// the tail. Without the empty legs the aircraft breaks L1 on each
-// night.
+// aircraft. An empty leg has the flown figure of its type, with no
+// allowance of a schedule (emptyBlock). The line of the Airbus A320 in
+// the table of the block times has 42.5 minutes on the ground and 808
+// km an hour: 42.5 + 600 x 60 / 808 = 87.05, and the empty leg of 600
+// km takes 87 minutes. With a turn of 50 minutes at each end the
+// aircraft can be at the gate of CCC 187 minutes after it is in at
+// DDD. Until 1 January 2027 the empty leg had the block of the
+// distance at 820 km an hour, 600 x 60 / 820 + 30 = 74 minutes, and
+// the aircraft had 174. The line of a Tuesday has the aircraft of the
+// Monday, which waits the least for it. The manifest has 7 empty legs
+// in the week, and 1 aircraft flies the tail. Without the empty legs
+// the aircraft breaks L1 on each night.
 func TestAnAircraftWithNoLineFliesAnEmptyLeg(t *testing.T) {
 	airports := []Airport{{IATA: "CCC", Lat: 0, Lon: 0}, {IATA: "DDD", Lat: 0, Lon: 5.4}}
 	m := week(airports, daily("C", "0001", "CCC", "DDD", 600, 700))
-	if len(m.Positions) != 7 || m.Positions[0] != (Position{Line: "C", Day: 1, From: "DDD", To: "CCC", KM: 600, BlockMin: 74}) {
-		t.Fatalf("the empty legs are %+v, want 7, the first after the line of a Monday from DDD to CCC: 600 km and 74 minutes", m.Positions)
+	if len(m.Positions) != 7 || m.Positions[0] != (Position{Line: "C", Day: 1, From: "DDD", To: "CCC", KM: 600, BlockMin: 87}) {
+		t.Fatalf("the empty legs are %+v, want 7, the first after the line of a Monday from DDD to CCC: 600 km and 87 minutes", m.Positions)
 	}
 	if m.Follows["C/1"] != "C/2" || m.Follows["C/7"] != "C/1" {
 		t.Errorf("the lines follow each other as %v, want C/1 then C/2, and C/7 then C/1", m.Follows)
@@ -155,12 +160,12 @@ func TestAnAircraftWithNoLineFliesAnEmptyLeg(t *testing.T) {
 	if by, _ := LawCount(LineLaws(m)); by[laws.Place] != 7 {
 		t.Errorf("with no empty leg the aircraft breaks %v, want 7 of L1", by)
 	}
-	// A second tail flies CCC to DDD each day too. When it leaves at 880,
-	// 180 minutes after the first is in, the aircraft of the first has
-	// the time for the empty leg (174 minutes) and flies it on the same
+	// A second tail flies CCC to DDD each day too. When it leaves at 890,
+	// 190 minutes after the first is in, the aircraft of the first has
+	// the time for the empty leg (187 minutes) and flies it on the same
 	// day: 1 aircraft flies the 2 tails with 14 empty legs. When it leaves
-	// at 870 the aircraft has 170 minutes, and 2 aircraft fly them.
-	for dep, want := range map[int]int{880: 1, 870: 2} {
+	// at 880 the aircraft has 180 minutes, and 2 aircraft fly them.
+	for dep, want := range map[int]int{890: 1, 880: 2} {
 		m = week(airports, daily("C", "0001", "CCC", "DDD", 600, 700), daily("G", "0002", "CCC", "DDD", dep, dep+100))
 		if got := m.Aircraft()["ZZ"]; got != want || len(m.Positions) != 14 || len(LineLaws(m)) != 0 {
 			t.Errorf("the second tail leaves at %d: %d aircraft, %d empty legs and %v, want %d aircraft, 14 and no law broken", dep, got, len(m.Positions), LineLaws(m), want)

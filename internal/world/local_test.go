@@ -63,9 +63,10 @@ func localMinute(m *Manifest, iata string, min int) int {
 	return wrapDay(min + SeasonOffset(*m.ByIATA()[iata]))
 }
 
-// A carrier has 1 route between 2 airports on the equator, 12 degrees of
+// A carrier has 1 route between 2 airports on the equator, 11.57 degrees of
 // longitude apart, and both have the clock of Tokyo: 9 hours ahead of UTC.
-// The route is 1,334 kilometres and its block time is 138 minutes. The
+// The route is 1,286 kilometres and its block time is 138 minutes for
+// an Airbus A320, by the table of the block times (42.5 + 1,286 x 60 / 808). The
 // carrier has no hub with banks, so its aircraft leaves the base in the
 // first wave. The first aircraft of a base has minute 65 of the wave
 // (TestTheFirstWaveOfABase): 06:05 by the clock of the base, which is
@@ -75,7 +76,7 @@ func localMinute(m *Manifest, iata string, min int) int {
 // minute 1,140, and no aircraft is in the air then.
 func TestADepartureIsByTheClockOfItsAirport(t *testing.T) {
 	dir := localData(t,
-		[]string{"EAA 0 135 Asia/Tokyo", "EAB 0 147 Asia/Tokyo"},
+		[]string{"EAA 0 135 Asia/Tokyo", "EAB 0 146.57 Asia/Tokyo"},
 		[]string{"ZZ East Air"}, both("ZZ", "EAA", "EAB"))
 	m, err := Compile(CompileOptions{DataDir: dir, Seed: 1, Clock: ClockLocal})
 	if err != nil {
@@ -85,7 +86,7 @@ func TestADepartureIsByTheClockOfItsAirport(t *testing.T) {
 		t.Fatalf("%d flights, want 2", len(m.Flights))
 	}
 	out, back := m.Flights[0], m.Flights[1]
-	if out.From != "EAA" || out.KM != 1334 || out.BlockMin != 138 {
+	if out.From != "EAA" || out.KM != 1286 || out.BlockMin != 138 {
 		t.Fatalf("the flight out is %+v", out)
 	}
 	if out.DepMin != 1265 || out.ArrMin != 1403 {
@@ -121,8 +122,8 @@ func TestADepartureIsByTheClockOfItsAirport(t *testing.T) {
 }
 
 // A long flight has the windows of a long flight. The route is 60
-// degrees of longitude on the equator: 6,672 kilometres and a block time
-// of 528 minutes. The clock of the west airport is UTC and the clock of
+// degrees of longitude on the equator: 6,953 kilometres and a block time
+// of 528 minutes for a Boeing 787-9 (54.5 + 6,953 x 60 / 881). The clock of the west airport is UTC and the clock of
 // the east airport is 4 hours ahead.
 //
 // To the east the flight lands 528 + 240 = 768 minutes later by the
@@ -147,14 +148,14 @@ func TestALongFlightHasItsWindows(t *testing.T) {
 	}()
 	for seed := int64(1); seed <= 40; seed++ {
 		dir := localData(t,
-			[]string{"WAA 0 0 Africa/Accra", "WAB 0 60 Asia/Dubai"},
+			[]string{"WAA 0 0 Africa/Accra", "WAB 0 62.53 Asia/Dubai"},
 			[]string{"ZX Long Air"}, both("ZX", "WAA", "WAB"))
 		m, err := Compile(CompileOptions{DataDir: dir, Seed: seed, Clock: ClockLocal})
 		if err != nil {
 			t.Fatal(err)
 		}
 		out, back := m.Flights[0], m.Flights[1]
-		if out.From != "WAA" || out.KM != 6671 || out.BlockMin != 528 {
+		if out.From != "WAA" || out.KM != 6953 || out.BlockMin != 528 {
 			t.Fatalf("the flight out is %+v", out)
 		}
 		dep, arr := localMinute(m, "WAA", out.DepMin), localMinute(m, "WAB", out.ArrMin)
@@ -187,7 +188,7 @@ func TestALongFlightHasItsWindows(t *testing.T) {
 	}
 }
 
-// A flight of 6,672 kilometres between 2 airports with the clock of UTC
+// A flight of 6,953 kilometres between 2 airports with the clock of UTC
 // lands 528 minutes later by the clocks. It leaves in the morning from
 // 06:00 to 12:55 and lands from 14:48 to 21:43, or it leaves in the
 // evening from 20:15 to 23:55 and lands from 05:03 to 08:43. A departure
@@ -197,7 +198,7 @@ func TestALongFlightLeavesInTheMorningOrTheEvening(t *testing.T) {
 	seen := map[bool]int{}
 	for seed := int64(1); seed <= 40; seed++ {
 		dir := localData(t,
-			[]string{"WAA 0 0 Africa/Accra", "WAC 60 0 Africa/Accra"},
+			[]string{"WAA 0 0 Africa/Accra", "WAC 62.53 0 Africa/Accra"},
 			[]string{"ZW North Air"}, both("ZW", "WAA", "WAC"))
 		m, err := Compile(CompileOptions{DataDir: dir, Seed: seed, Clock: ClockLocal})
 		if err != nil {
@@ -694,17 +695,20 @@ func TestTheLocalClockPlansNoFlightIntoANightRule(t *testing.T) {
 
 // The default clock compiles the manifests that the compiler made before
 // it had a clock, byte for byte. The 4 sums are of the files that
-// `worldc` of 277a94b wrote, with the time of the compilation taken out.
+// `worldc` wrote on 1 January 2027, with the time of the compilation
+// taken out. Until that day the sums were those of 277a94b: the block
+// time of a leg was by its distance only, and it is now by its type
+// (ScheduledBlock).
 func TestTheDefaultClockCompilesTheSameWorld(t *testing.T) {
 	for _, c := range []struct {
 		name string
 		opts CompileOptions
 		sum  string
 	}{
-		{"the United Kingdom and France", CompileOptions{Countries: []string{"United Kingdom", "France"}, MaxCarriers: 6}, "0c9256eb6c79668a58e5d17dff0232d6c1142196e40f5e80c7e784b311a0d8e1"},
-		{"the United States", CompileOptions{Countries: []string{"United States"}, MaxCarriers: 12}, "248b02bcc99239776a6c0f7b2152078d0d0a4d5c072c3787275ec0573111de94"},
-		{"1 part in 20", CompileOptions{Scale: 0.05}, "cac6c7d526c9bd978fc933ff2f5509663ffe197531fa62f1824c12e0552a72c4"},
-		{"the whole sky", CompileOptions{}, "1079c20f65045b5cd6958adba0825018651af36b1eb1c32d9a5181513ed91e4e"},
+		{"the United Kingdom and France", CompileOptions{Countries: []string{"United Kingdom", "France"}, MaxCarriers: 6}, "1f9e2e45c3b0a28cbfe73af6948af2ca3a8e0bfeb380110cfa19270dd63ba4f6"},
+		{"the United States", CompileOptions{Countries: []string{"United States"}, MaxCarriers: 12}, "6f364f98bfdbe28978acf8d2bd49c4339d37800280c8d8327306b2738b25b651"},
+		{"1 part in 20", CompileOptions{Scale: 0.05}, "83a1ca497212691128e340b00ad0b69781548e03fb0f9b7083a1e2f5356a8124"},
+		{"the whole sky", CompileOptions{}, "5a90f9c9e902c74f23dd305a5d34932fcbfbc5c3475fedfd661e0e4a3e5a9c58"},
 	} {
 		for _, clock := range []string{"", ClockUTC} {
 			opts := c.opts
@@ -959,8 +963,8 @@ func tailsOf(flights []Flight) int {
 }
 
 // A base and 2 stations, with 2 long rotations of the Boeing 787-9, and
-// each airport with the clock of UTC. WAC is 6,671 kilometres and 528
-// minutes from the base, and WAD 5,559 kilometres and 447 minutes. The
+// each airport with the clock of UTC. WAC is 6,953 kilometres and 528
+// minutes from the base, and WAD 5,763 kilometres and 447 minutes. The
 // turn of the type is 90 minutes, and the schedule rounds it up by 0 to
 // 15 more.
 //
@@ -979,7 +983,7 @@ func tailsOf(flights []Flight) int {
 func TestALongRotationComesBackInADay(t *testing.T) {
 	for seed := int64(1); seed <= 40; seed++ {
 		dir := localData(t,
-			[]string{"WAA 0 0 Africa/Accra", "WAC 60 0 Africa/Accra", "WAD 0 50 Africa/Accra"},
+			[]string{"WAA 0 0 Africa/Accra", "WAC 62.53 0 Africa/Accra", "WAD 0 51.83 Africa/Accra"},
 			[]string{"ZW North Air"}, append(both("ZW", "WAA", "WAC"), both("ZW", "WAA", "WAD")...))
 		m, err := Compile(CompileOptions{DataDir: dir, Seed: seed, Clock: ClockLocal})
 		if err != nil {
@@ -1034,7 +1038,7 @@ func TestALongRotationComesBackInADay(t *testing.T) {
 func TestALongRotationComesBackInADayOutsideItsWindows(t *testing.T) {
 	for seed := int64(1); seed <= 20; seed++ {
 		dir := localData(t,
-			[]string{"WAA 0 0 Africa/Accra", "WAH 60 0 Pacific/Honolulu"},
+			[]string{"WAA 0 0 Africa/Accra", "WAH 62.53 0 Pacific/Honolulu"},
 			[]string{"ZW North Air"}, both("ZW", "WAA", "WAH"))
 		m, err := Compile(CompileOptions{DataDir: dir, Seed: seed, Clock: ClockLocal})
 		if err != nil {
@@ -1078,7 +1082,7 @@ func TestALongRotationOfAHubComesBackInADay(t *testing.T) {
 		waves []int
 	}{{"Africa/Accra", []int{765, 1335}}, {"America/Los_Angeles", []int{1050}}} {
 		for seed := int64(1); seed <= 12; seed++ {
-			airports := []string{"HBB 0 0 Africa/Accra", "LSS 50 0 " + c.zone}
+			airports := []string{"HBB 0 0 Africa/Accra", "LSS 51.83 0 " + c.zone}
 			routes := both("ZY", "HBB", "LSS")
 			for i := 0; i < 12; i++ {
 				code := "S" + string(rune('A'+i)) + string(rune('A'+i))

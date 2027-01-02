@@ -218,7 +218,9 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 			// The seats of the schedule are the seats of the cabins that
 			// a carrier of this kind fits to the type.
 			seats = seatsAt(local, c.Designator, eq, seats)
-			block := blockMinutes(km)
+			// The block time of a leg is by its type (ScheduledBlock). A
+			// pair of a record has the block time of the record (blockOf).
+			block := 0
 
 			// Frequency by how busy both ends are, capped by stage length:
 			// trunk routes between busy stations run several rotations a day,
@@ -261,7 +263,8 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 					quietDays = daysOf(r.seg, r.back)
 				}
 				plan, quietLast = typesFor(freq, r.seg, r.back), quiet
-				block, blockBack = blockOf(r.seg, km), blockOf(r.back, km)
+				main := mainType(r.seg, r.back)
+				block, blockBack = blockOf(r.seg, main, km), blockOf(r.back, main, km)
 				if a.flown {
 					outs, backs = fl.gates(c.Designator, *src, *dst, freq), fl.gates(c.Designator, *dst, *src, freq)
 				}
@@ -305,6 +308,11 @@ func Compile(opts CompileOptions) (*Manifest, error) {
 					// on its routes of the record and on its other routes.
 					eq = types[(first+i)%len(types)]
 					seats = seatsAt(local, c.Designator, eq, rec.seatsOf(c.Designator, eq))
+				}
+				if r.seg == nil {
+					// A leg with no record has the block time of its type.
+					block = ScheduledBlock(eq, seats, km)
+					blockBack = block
 				}
 				numbers[c.Designator]++
 				n := numbers[c.Designator]

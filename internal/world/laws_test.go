@@ -172,18 +172,19 @@ func writeRecord(t *testing.T) string {
 // diverted flight of N7 went to Colorado Springs and its next flight
 // leaves Denver, where it was going: it came there. The flight of N8
 // has no time in the record. Its 967 miles are 1,555 km, and the block
-// time of that distance is 1,555 / 820 x 60 + 40 = 154 minutes. By the
+// time of a Boeing 737-800 over that distance is 41.2 + 1,555 x 60 / 802
+// = 158 minutes, by the table of the block times. By the
 // UTC clock it has 60, where a jet needs 93.
 //
 // 4 aircraft are at 1 airport when their next flight leaves another. N2
 // lands at San Francisco at minute 1,050 and its flight leaves Phoenix
-// at 1,320. The 1,049 km take 117 minutes: a ferry leaves at 1,090, when
-// the turn of 36 ends, in steps of 5, and lands at 1,207, 113 minutes
+// at 1,320. The 1,049 km take 120 minutes: a ferry leaves at 1,090, when
+// the turn of 36 ends, in steps of 5, and lands at 1,210, 110 minutes
 // before the flight. N5 lands at Denver at 1,070, its flight to Phoenix
 // is cancelled, and its next flight leaves Phoenix at 1,440: a ferry
-// from 1,110 to 1,221. The diverted flight of N9 has no end in the
+// from 1,110 to 1,224. The diverted flight of N9 has no end in the
 // record: it lands at Seattle at 1,060 by its schedule, and a ferry to
-// San Francisco from 1,100 to 1,220 is before its flight of 1,380. N11
+// San Francisco from 1,100 to 1,224 is before its flight of 1,380. N11
 // lands at Denver at 1,070 and its next flight leaves Los Angeles at
 // 1,215: the 1,387 km take 141 minutes, a ferry would land at 1,251, and
 // the flight has the aircraft N11-2.
@@ -205,12 +206,12 @@ func TestARecordedDayInOperatingDays(t *testing.T) {
 		"0012": {"N5", 900, 1070}, "0013": {"N5", 1200, 1310}, "0014": {"N5-2", 1440, 1530},
 		"0015": {"N6", 1020, 1140}, "0016": {"N6", 1320, 1420},
 		"0017": {"N7", 1080, 1220}, "0018": {"N7", 1380, 1530},
-		"0019": {"N8", 1080, 1234},
+		"0019": {"N8", 1080, 1238},
 		"0020": {"N9", 900, 1060}, "0021": {"N9-2", 1380, 1470},
 		"0022": {"N10", 1320, 1430}, "0023": {"N10", 1260, 1370},
 		"0024": {"N11", 900, 1070}, "0025": {"N11-2", 1215, 1305},
 	}
-	ferries := map[string]leg{"9999": {"N2", 1090, 1207}, "9998": {"N5", 1110, 1221}, "9997": {"N9", 1100, 1220}}
+	ferries := map[string]leg{"9999": {"N2", 1090, 1210}, "9998": {"N5", 1110, 1224}, "9997": {"N9", 1100, 1224}}
 	for _, with := range []bool{false, true} {
 		m, err := CompileReplay(ReplayOptions{DataDir: "../../data", BTS: path, Date: "2025-11-26", Clock: ClockLocal, Ferries: with})
 		if err != nil {

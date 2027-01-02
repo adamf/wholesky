@@ -255,11 +255,12 @@ func CompileReplay(opts ReplayOptions) (*Manifest, error) {
 			// The record has no time for the leg. By the local clock it has
 			// the block time of its distance: 60 minutes for each distance
 			// is less than a long leg takes.
-			if block = 60; local {
-				block = blockMinutes(km)
-			}
+			block = 60
 		}
 		equip, seats := replayEquipment(carrier, from, to, km)
+		if local && num(rec, "CRSElapsedTime") <= 0 {
+			block = ScheduledBlock(equip, seats, km)
+		}
 		seats = seatsAt(false, carrier, equip, seats)
 		number := fmt.Sprintf("%04d", num(rec, "Flight_Number_Operating_Airline"))
 		f := Flight{
@@ -579,7 +580,7 @@ func ferryBetween(before, next Flight, airports map[string]*Airport) (Flight, bo
 	km := haversineKM(from.Lat, from.Lon, to.Lat, to.Lon)
 	ferry := Flight{
 		Carrier: before.Carrier, From: from.IATA, To: to.IATA,
-		BlockMin: blockMinutes(km), KM: int(km), Equipment: before.Equipment, Ferry: true,
+		BlockMin: ScheduledBlock(before.Equipment, before.Seats, km), KM: int(km), Equipment: before.Equipment, Ferry: true,
 	}
 	ferry.DepMin = up5(inAt(before) + leastTurn(before, ferry))
 	ferry.ArrMin = ferry.DepMin + ferry.BlockMin
