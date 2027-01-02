@@ -37,6 +37,10 @@ type Ride struct {
 	On   world.Flight
 }
 
+// RideTries is the most flights that the desk tries as the ride of the
+// pilots of 1 ferry. Each try works the lines of the aircraft again.
+const RideTries = 3
+
 // RecoverOptions is what the plan needs from the world to recover a line.
 type RecoverOptions struct {
 	// Spares are aircraft that a swap could give the legs to, the best
@@ -57,6 +61,10 @@ type RecoverOptions struct {
 type Recovery struct {
 	// Steps are the levers pulled, in words. None says nothing helped.
 	Steps []string `json:"steps"`
+	// NoFerry says why a ferry that the desk tried does not fly, and is
+	// "" when it tried none or each one flew. With no step, it is why the
+	// aircraft stays where it is.
+	NoFerry string `json:"no_ferry,omitempty"`
 	// Cancelled and DelayMin are the flights cancelled and the minutes of
 	// delay among the legs concerned, before and after. Left is the
 	// passengers on those cancelled flights. The legs concerned are those
@@ -189,6 +197,10 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 		}
 		return Tail{}, false
 	}
+	// noFerry is why the last ferry that the desk tried and that did not
+	// fly does not. The ferries of 1 recovery are of 1 aircraft, from where
+	// it is to where the first leg of its line leaves.
+	noFerry := ""
 	ferry := func(w *way, tail string, to world.Flight) bool {
 		t, ok := where(tail)
 		if !ok || t.At == "" || t.At == to.From || opt.Block == nil {
@@ -203,8 +215,19 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 		how := ""
 		if fe.Failed != "" && opt.Rides != nil {
 			// No crew is with the aircraft and none is on call where it
-			// is: a crew from a crew base rides a flight to it.
+			// is: a crew from a crew base rides a flight to it. The desk
+			// tries the first RideTries flights that fly. A flight that the
+			// plan holds cancelled is no ride, and is not 1 of the tries:
+			// the flights of the aircraft's own line to the station are
+			// the first in the list, and they have no aircraft.
+			tried := 0
 			for _, r := range opt.Rides(t.At) {
+				if pg := p.Flights[Key(r.On)]; pg == nil || pg.Cancelled {
+					continue
+				}
+				if tried++; tried > RideTries {
+					break
+				}
 				on := r.On
 				ask.Base, ask.Ride = r.Base, &on
 				if fe, _ = p.addFerry(m, ask, now); fe.Failed == "" {
@@ -214,6 +237,7 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 			}
 		}
 		if fe.Failed != "" {
+			noFerry = fmt.Sprintf("The ferry of %s from %s to %s does not fly: %s", tail, t.At, to.From, fe.Failed)
 			return false
 		}
 		w.ferry += fe.Block
@@ -322,6 +346,7 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 		crews(w)
 		rec.Steps = w.words
 	}
+	rec.NoFerry = noFerry
 	now2, others := measure()
 	was := wasWith(others)
 	rec.WasCancelled, rec.WasDelayMin, rec.WasLeft = was.cancelled, was.plain, was.left

@@ -99,3 +99,51 @@ func (b Boarding) Check() error {
 	}
 	return nil
 }
+
+// Sending is the facts of a crew that a carrier sends to an aircraft at
+// another airport: the reserve pilots of a ferry. A member is at an
+// airport because a leg that flew brought the member there, because the
+// member's day before ended there, or because it is the member's crew
+// base. A crew of a crew base is at an aircraft at another airport only
+// after a leg that it rode there.
+type Sending struct {
+	// Who names the crew, as "the reserve crew". Aircraft is the tail that
+	// waits for it, and At the airport where that aircraft is.
+	Who, Aircraft, At string
+	// Base is the crew base where the crew is. NoBase says the carrier has
+	// no crew base there, and so no reserve on call.
+	Base   string
+	NoBase bool
+	// Ride is the leg that the crew rides, in words, and "" when the
+	// carrier named none. From and To are its airports. Cancelled says it
+	// does not fly.
+	Ride, From, To string
+	Cancelled      bool
+	// Report is the time at which the crew reports for the ride, and Now
+	// the present, each as 4 digits. Passed says the report is before the
+	// present, and the crew was not named before it.
+	Report, Now string
+	Passed      bool
+}
+
+// Check is the answer of the crew member's machine to the moves that
+// bring the crew to the aircraft: nil when the crew rides a leg that
+// flies from its base to the airport of the aircraft, and else a refusal
+// with the need that does not hold.
+func (s Sending) Check() error {
+	switch {
+	case s.Ride == "":
+		return CrewDay.Refuse(s.Who, CrewDuty, CrewBoard, fmt.Sprintf("%s is at %s, and %s is at %s: a crew comes to an aircraft only on a leg that flies there", s.Who, s.Base, s.Aircraft, s.At))
+	case s.NoBase:
+		return CrewDay.Refuse(s.Who, CrewReserve, CrewCall, fmt.Sprintf("%s is no crew base: no reserve is on call there", s.Base))
+	case s.From != s.Base:
+		return CrewDay.Refuse(s.Who, CrewDuty, CrewRide, fmt.Sprintf("%s is at %s, and %s leaves %s", s.Who, s.Base, s.Ride, s.From))
+	case s.Cancelled:
+		return CrewDay.Refuse(s.Who, CrewDuty, CrewRide, fmt.Sprintf("%s does not fly", s.Ride))
+	case s.To != s.At:
+		return CrewDay.Refuse(s.Who, CrewDuty, CrewBoard, fmt.Sprintf("%s lands at %s, and %s is at %s", s.Ride, s.To, s.Aircraft, s.At))
+	case s.Passed:
+		return CrewDay.Refuse(s.Who, CrewDuty, CrewRide, fmt.Sprintf("%s reports for %s at %s, and it is %s", s.Who, s.Ride, s.Report, s.Now))
+	}
+	return nil
+}

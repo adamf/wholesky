@@ -284,6 +284,22 @@ func (s *Sim) lawsPictureAt(code string, now int) laws.Picture {
 			}
 		}
 	}
+	// A member whose first leg that flies leaves the member's own base
+	// began the day at that base. The crew of a duty that begins at another
+	// station reports at its base when the night left the aircraft of the
+	// duty there (dayplan, reportAtAircraft). Until 1 January 2027 the
+	// picture had such a member at the first station of the duty, and the
+	// leg from the base broke L4.
+	// The tasks of a member are the legs that fly, in the order of their
+	// departures.
+	for _, m := range members {
+		if len(m.Tasks) == 0 {
+			continue
+		}
+		if l := byLeg[m.Tasks[0].Leg]; l != nil && l.From == m.Base {
+			m.Start = m.Base
+		}
+	}
 	sort.Strings(order)
 	for _, id := range order {
 		pic.Members = append(pic.Members, *members[id])

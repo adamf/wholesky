@@ -373,3 +373,64 @@ func TestTheDeskCountsALegOfAnotherLineThatLosesItsCrew(t *testing.T) {
 		t.Errorf("before and after: %+v, want 4 cancelled and 3, the leg from Hartford in both", rec)
 	}
 }
+
+// The desk tries the first 3 flights that fly as the ride of a ferry's
+// pilots, and a flight that is cancelled is not 1 of the 3. N1 stood the
+// night at Boston, which is no crew base, and UA1 from Chicago at 0700 has
+// no aircraft. 4 flights go from Chicago to Boston: UA31 is in at 0700,
+// UA32 at 0730, UA33 at 0800 and UA34 at 0900.
+//
+// Operations have cancelled UA31, UA32 and UA33. The pilots ride UA34: the
+// ferry leaves Boston at 0930 and is at Chicago at 1130. Until 1 January
+// 2027 the world gave the desk the first 3 flights of the schedule, and
+// the desk found no ride.
+//
+// The desk tries 3 rides and no more. UA35 leaves Chicago at 2150 and is
+// at Boston at 2350: a ferry whose pilots ride it leaves at 0020 of the
+// next day, and the plan is of 1 day. A list that has UA35 3 times and
+// then UA34 gives no ferry: UA34 is the 4th, and the desk does not try it.
+// The recovery says why the last ferry that it tried does not fly.
+func TestTheDeskTriesTheFirst3RidesThatFly(t *testing.T) {
+	flight := func(n, tail, from, to string, dep, arr int) world.Flight {
+		return world.Flight{Carrier: "UA", Number: n, From: from, To: to, DepMin: dep, ArrMin: arr, Tail: tail, Equipment: "738"}
+	}
+	m := &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		flight("0001", "N1", "ORD", "BOS", 7*60, 9*60),
+		flight("0002", "N1", "BOS", "ORD", 10*60, 12*60),
+		flight("0031", "N31", "ORD", "BOS", 5*60, 7*60),
+		flight("0032", "N32", "ORD", "BOS", 5*60+30, 7*60+30),
+		flight("0033", "N33", "ORD", "BOS", 6*60, 8*60),
+		flight("0034", "N34", "ORD", "BOS", 7*60, 9*60),
+		flight("0035", "N35", "ORD", "BOS", 21*60+50, 23*60+50),
+	}}
+	one := m.Flights[0]
+	build := func(cancel ...int) *Plan {
+		p := BuildWith(m, testDay, onTime, Options{Calm: true, Starts: map[string]string{"UA/N1": "BOS"}})
+		for _, i := range cancel {
+			p.Update(m.Flights[i], func(pf *Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+		}
+		return p
+	}
+	rides := func(order ...int) func(string) []Ride {
+		return func(station string) []Ride {
+			var out []Ride
+			for _, i := range order {
+				out = append(out, Ride{Base: "ORD", On: m.Flights[i]})
+			}
+			return out
+		}
+	}
+	block := func(string, string) int { return 120 }
+	p := build(2, 3, 4)
+	rec, _ := p.Recover(m, one, 0, RecoverOptions{Block: block, Rides: rides(2, 3, 4, 5)})
+	fes := p.Ferries("UA")
+	if strings.Join(rec.Steps, "; ") != "ferry N1 BOS-ORD with a crew from ORD" || len(fes) != 1 || fes[0].Ride == nil || fes[0].Ride.Number != "0034" || fes[0].Out != 9*60+30 || fes[0].In != 11*60+30 || rec.NoFerry != "" {
+		t.Errorf("with UA31, UA32 and UA33 cancelled: %+v, and the ferries %+v\nwant a ferry whose pilots ride UA34: off 0930, in 1130", rec, fes)
+	}
+	// UA35 3 times, and then UA34: the desk tries 3.
+	p = build()
+	rec, _ = p.Recover(m, one, 0, RecoverOptions{Block: block, Rides: rides(6, 6, 6, 5)})
+	if want := "The ferry of N1 from BOS to ORD does not fly: it cannot leave before midnight"; len(rec.Steps) != 0 || len(p.Ferries("UA")) != 0 || rec.NoFerry != want {
+		t.Errorf("with 3 rides that land at 2350 before UA34 in the list: %+v, and the ferries %+v\nwant no step, and: %s", rec, p.Ferries("UA"), want)
+	}
+}

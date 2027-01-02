@@ -295,20 +295,20 @@ func TestTheNewDayIsOfTheDateThatTheWorldGives(t *testing.T) {
 func TestAnAircraftThatRestsOutOfPlaceStaysThere(t *testing.T) {
 	m := weekLines()
 	tuesday := time.Date(2027, 1, 26, 0, 0, 0, 0, time.UTC)
-	// N1 begins the Tuesday at Boston. Its first leg has no aircraft, and
-	// it flies its line from its second leg: the day ends with it in
-	// place, and it has no start to keep.
+	// N1 begins the Tuesday at Boston, which is no crew base. Its first leg
+	// has no aircraft, and its second leg leaves Boston with no crew: the
+	// crew is at Chicago. N1 flies no leg, and stays at Boston too.
 	p := BuildWith(m, testDay, onTime, Options{Calm: true, Calendar: tuesday, Starts: map[string]string{"UA/N2": "DEN", "UA/N1": "BOS"}})
 	p.RebuildFrom(m, onTime, p.Starts(), nil)
 	if got := p.Starts(); got["UA/N2"] != "DEN" || got["UA/N1"] != "BOS" {
 		t.Fatalf("the Tuesday that is built again begins with %v, want N2 at DEN and N1 at BOS", got)
 	}
-	if first, second := p.Of(m.Flights[0]), p.Of(m.Flights[1]); !first.NoAircraft() || second.Cancelled {
+	if first, second := p.Of(m.Flights[0]), p.Of(m.Flights[1]); !first.NoAircraft() || second.Reason != "crew: the crew is at ORD" {
 		t.Fatalf("N1 from Boston: UA1 %+v, UA2 %+v", first, second)
 	}
 	p.Rebuild(m, onTime)
-	if got := p.Starts(); len(got) != 1 || got["UA/N2"] != "DEN" {
-		t.Errorf("the Wednesday begins with %v, want N2 at DEN and no other aircraft out of place", got)
+	if got := p.Starts(); len(got) != 2 || got["UA/N2"] != "DEN" || got["UA/N1"] != "BOS" {
+		t.Errorf("the Wednesday begins with %v, want N2 at DEN and N1 at BOS", got)
 	}
 	if fate := p.Of(m.Flights[6]); !fate.Cancelled || !fate.NoAircraft() {
 		t.Errorf("UA11 on the Wednesday, with its aircraft at Denver: %+v", fate)

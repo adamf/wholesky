@@ -260,10 +260,16 @@ func (s *Sim) ferryTailFor(ctx context.Context, code, tail, to string, f *world.
 	}
 	if got.Failed != "" {
 		// No crew is with the aircraft and none is on call where it is:
-		// pilots from a crew base ride a flight to it.
-		why := got.Failed
+		// pilots from a crew base ride a flight to it. The refusal has the
+		// need of the first try, and what the rides gave: that no flight
+		// goes there from a crew base, or why the pilots of the last ride
+		// that was tried do not fly the ferry.
+		why, got0 := got.Failed, got.Failed
 		list := s.rides(code, s.flies(code, tail), tl.At, "", pos)
-		for _, r := range list[:min(3, len(list))] {
+		if len(list) == 0 {
+			why += fmt.Sprintf(". No flight of %s goes from a crew base to %s that a crew can still report for", code, tl.At)
+		}
+		for _, r := range list[:min(dayplan.RideTries, len(list))] {
 			on := r.on
 			fe.Base, fe.Ride = r.base, &on
 			if got, changed, err = s.dayPlan(fe.Carrier).AddFerryCovered(s.Manifest, fe, pos); err != nil {
@@ -272,6 +278,9 @@ func (s *Sim) ferryTailFor(ctx context.Context, code, tail, to string, f *world.
 			if got.Failed == "" {
 				crew = fmt.Sprintf("reserve pilots from %s, who ride %s", r.base, flightName(r.on))
 				break
+			}
+			if got.Failed != got0 {
+				why = fmt.Sprintf("%s. With a ride on %s from %s: %s", got0, flightName(r.on), r.base, got.Failed)
 			}
 		}
 		if got.Failed != "" {
@@ -622,7 +631,7 @@ func (s *Sim) askAircraft(ctx context.Context, f world.Flight) {
 		// the ferry leaves when its crew is at the aircraft, and the plan
 		// works that out when the ferry is asked for.
 		opts = append(opts, airline.Option{Key: "ferry", Label: fmt.Sprintf("ferry %s %s-%s, %d minutes in the air", tail, tl.At, f.From, block), Cost: s.ferryCost(f.Carrier, tail, tl.At, f.From, block)})
-		detail += fmt.Sprintf(" Ferry: %s flies empty to %s with the crew that is with it, when that crew is at the aircraft, and %s waits for it. Reserve pilots from a crew base fly it when no crew is with it.", tail, f.From, flightName(f))
+		detail += fmt.Sprintf(" Ferry: %s flies empty to %s with the crew that is with it, when that crew is at the aircraft, and %s waits for it. Reserve pilots from a crew base fly it when no crew is with it: they ride a flight of the carrier to it when it is at no crew base.", tail, f.From, flightName(f))
 	}
 	// The list is read 1 time. It was read 2 times, for its length and for
 	// its entries, and a plan that changed between the 2 gave a length that
@@ -704,7 +713,10 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 		// from the schedule alone: the plan itself passes over a ride that
 		// is cancelled, and counts a ride's delay. An answer that read the
 		// day's fates waited for the plan's lock, which its caller held,
-		// and the world stopped.
+		// and the world stopped. The answer is each such flight, and the
+		// plan tries the first 3 that fly (dayplan.RideTries). Until 1
+		// January 2027 the answer was the first 3 of the schedule, and the
+		// plan found no ride when those 3 were cancelled.
 		Rides: func(station string) []dayplan.Ride {
 			var out []dayplan.Ride
 			for _, g := range s.flying(f.Carrier) {
@@ -718,11 +730,17 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 				}
 				return dayplan.Key(out[i].On) < dayplan.Key(out[j].On)
 			})
-			return out[:min(3, len(out))]
+			return out
 		},
 	})
 	if len(rec.Steps) == 0 {
-		return fmt.Sprintf("the desk found no way to give %s an aircraft: the legs stay cancelled", flightName(f))
+		said := fmt.Sprintf("the desk found no way to give %s an aircraft: the legs stay cancelled", flightName(f))
+		if rec.NoFerry != "" {
+			// The aircraft stays where it is, and the desk says why in the
+			// words of the machine that refused.
+			said += ". " + rec.NoFerry
+		}
+		return said
 	}
 	with := ""
 	if booked != nil {

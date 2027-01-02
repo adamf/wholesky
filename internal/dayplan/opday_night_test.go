@@ -148,8 +148,12 @@ func flyNight(t *testing.T, start int, zone string, utc time.Time, n nightNames)
 	p := BuildWith(m, utc, onTime, opts)
 	var out []string
 	say := func(format string, args ...any) { out = append(out, name(fmt.Sprintf(format, args...))) }
-	ferry := func(d int, what, tail, from, to string, dep, block, now int) {
-		fe, _ := p.AddFerry(m, Ferry{Carrier: "YY", Aircraft: tail, From: from, To: to, Dep: dep, Block: block}, now)
+	ferry := func(d int, what, tail, from, to string, dep, block, now int, ride *world.Flight) {
+		ask := Ferry{Carrier: "YY", Aircraft: tail, From: from, To: to, Dep: dep, Block: block}
+		if ride != nil {
+			ask.Base, ask.Ride = ride.From, ride
+		}
+		fe, _ := p.AddFerry(m, ask, now)
 		if fe.Failed != "" {
 			fe.Out, fe.In = start, start
 		}
@@ -160,8 +164,8 @@ func flyNight(t *testing.T, start int, zone string, utc time.Time, n nightNames)
 			// At 09:30 the airline asks for a ferry of the aircraft that
 			// found a defect to STN, and at 14:00 for one of the aircraft
 			// with none, to leave at 16:00.
-			ferry(d, "of finds to STN", n.finds, "HUB", "STN", local(1000), 60, local(930))
-			ferry(d, "of away to STN", n.clean[2], "HUB", "STN", local(1600), 60, local(1400))
+			ferry(d, "of finds to STN", n.finds, "HUB", "STN", local(1000), 60, local(930), nil)
+			ferry(d, "of away to STN", n.clean[2], "HUB", "STN", local(1600), 60, local(1400), nil)
 			// At 13:00 a seat chooses to fix the defect of stray, which
 			// stands at STN with the part for it.
 			id := n.seeded[1] + "#-1"
@@ -170,8 +174,12 @@ func flyNight(t *testing.T, start int, zone string, utc time.Time, n nightNames)
 			}
 		} else {
 			// Before the day begins it asks for a ferry from STN, which is
-			// no crew base, as early as it can leave.
-			ferry(d, "of away from STN", n.clean[2], "STN", "HUB", local(0), 60, -1)
+			// no crew base, as early as it can leave. No pilot is at STN.
+			// Then it asks for the same ferry with pilots of the hub who
+			// ride the 2000 of b1 to STN.
+			ferry(d, "of away from STN", n.clean[2], "STN", "HUB", local(0), 60, -1, nil)
+			ride := m.Flights[1]
+			ferry(d, "of away from STN with a ride", n.clean[2], "STN", "HUB", local(0), 60, -1, &ride)
 		}
 		flights := append([]world.Flight(nil), m.Flights...)
 		sort.Slice(flights, func(i, j int) bool { return flights[i].Number < flights[j].Number })
@@ -276,9 +284,12 @@ func TestTheNightOfAShiftedCarrierIsTheSameNight(t *testing.T) {
 	// the hours of the work, and the defect is open at STN in the night.
 	_, drawn, _ := drawDefect("YY/"+n.finds, 0)
 	has(fmt.Sprintf("day 0 open defect of finds: found on day 0 at %d, last day ", drawn))
-	// Pilots are at an aircraft that stood the night away from a crew
-	// base at 06:00 by the clock of the airport: minute 360.
-	has(`day 1 ferry of away from STN: out 360 in 420 failed ""`)
+	// No pilot is at an aircraft that stood the night away from a crew
+	// base: the ferry does not fly. Pilots of the hub ride the 2000 of b1,
+	// which is at STN at 2100: the ferry leaves 30 minutes later, at
+	// minute 1,290, and is in at 1,350.
+	has(`day 1 ferry of away from STN: out 0 in 0 failed "no crew is with away at STN: the reserve crew is at HUB, and away is at STN: a crew comes to an aircraft only on a leg that flies there"`)
+	has(`day 1 ferry of away from STN with a ride: out 1290 in 1350 failed ""`)
 	if testing.Verbose() {
 		t.Log("\n" + strings.Join(base, "\n"))
 	}

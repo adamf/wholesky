@@ -760,10 +760,21 @@ func TestTheDeskBringsBackAnAircraftThatTheNightLeft(t *testing.T) {
 // Angeles at 1815. The lever asks for a ferry to Chicago: the standby
 // pilots ride UA13, are at N0 at 1845, and fly it in 4 hours, in at 2245.
 //
-// An aircraft that stood for the night away from a crew base has pilots
-// from 0600: the airline sent them when the day before ended. N1 is at
-// Denver, and its line begins at Chicago at 1200. The ferry is 2 hours:
-// off at 0600, in at 0800.
+// An aircraft that stood for the night away from a crew base has no
+// pilots with it: they come on a flight. N1 is at Denver, and its line
+// begins at Chicago at 1200. UA61 leaves Chicago at 0600 and is at Denver
+// at 0800. At 0000 the lever asks for a ferry: the pilots of Chicago report
+// at 0500 and ride UA61, the ferry leaves 30 minutes after it is in, at
+// 0830, flies the 2 hours of the shortest block from Denver to Chicago,
+// and is in at 1030. UA51 leaves on time at 1200. Until 1 January 2027
+// the pilots were at N1 at 0600 with no leg that carried them.
+//
+// Without UA61 no flight goes from Chicago to Denver. The ferry does not
+// fly, and the answer is the refusal of the aircraft's machine with the
+// need of the crew member's machine: the leg has no flight crew. With
+// UA63 in place of UA61, which is at Denver at 2350, the pilots have a
+// ride, and the ferry would leave at 0020 of the next day: the refusal
+// says that too.
 func TestTheFerryLeverFindsPilots(t *testing.T) {
 	s, back := sickCrewAtAnOutstation(t, 17*60, 21*60)
 	res, err := s.ferryTail("UA", "N0", "ORD", nil, 0)
@@ -784,15 +795,40 @@ func TestTheFerryLeverFindsPilots(t *testing.T) {
 		{Carrier: "UA", Number: "0062", From: "DEN", To: "ORD", DepMin: 9 * 60, ArrMin: 11 * 60, Tail: "N2", Equipment: "738"},
 	}}
 	one := m.Flights[0]
-	s = &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
-		fate:    dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true, Starts: map[string]string{"UA/N1": "DEN"}}),
-		Flights: map[string][]world.Flight{"UA": m.Flights}, Airline: airline.New(20 * time.Second)}
-	s.clock.Sync(time.Now(), 0, 0)
+	build := func() *Sim {
+		s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]},
+			fate:    dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true, Starts: map[string]string{"UA/N1": "DEN"}}),
+			Flights: map[string][]world.Flight{"UA": m.Flights}, Airline: airline.New(20 * time.Second)}
+		s.clock.Sync(time.Now(), 0, 0)
+		return s
+	}
+	s = build()
+	_, err = s.ferryTail("UA", "N1", "ORD", &one, 0)
+	var no *laws.Refusal
+	const why = "no crew is with N1 at DEN: the reserve crew is at ORD, and N1 is at DEN: a crew comes to an aircraft only on a leg that flies there. No flight of UA goes from a crew base to DEN that a crew can still report for"
+	if !errors.As(err, &no) || no.Class != laws.ClassAircraft || no.Subject != "N1" || no.Is != laws.AircraftReady || no.Asked != laws.AircraftTake || no.Why != why {
+		t.Errorf("with no flight from Chicago to Denver the lever says %v\nwant the refusal of the aircraft N1: %s", err, why)
+	}
+	if fe := s.fate.Ferries("UA"); len(fe) != 0 || !s.fate.Of(one).NoAircraft() {
+		t.Errorf("after the refusal the plan has the ferries %+v, and UA51 is %+v", fe, s.fate.Of(one))
+	}
+	// A flight that lands at Denver at 2350 is a ride, and the ferry that
+	// waits for it cannot leave before midnight: the refusal has the need
+	// of the first try and what the ride gave.
+	m.Flights = append(m.Flights, world.Flight{Carrier: "UA", Number: "0063", From: "ORD", To: "DEN", DepMin: 21*60 + 50, ArrMin: 23*60 + 50, Tail: "N3", Equipment: "738"})
+	s = build()
+	_, err = s.ferryTail("UA", "N1", "ORD", &one, 0)
+	const late = "no crew is with N1 at DEN: the reserve crew is at ORD, and N1 is at DEN: a crew comes to an aircraft only on a leg that flies there. With a ride on UA63 ORD-DEN from ORD: it cannot leave before midnight"
+	if !errors.As(err, &no) || no.Why != late {
+		t.Errorf("with a ride that lands at 2350 the lever says %v\nwant the refusal: %s", err, late)
+	}
+	m.Flights = append(m.Flights[:len(m.Flights)-1], world.Flight{Carrier: "UA", Number: "0061", From: "ORD", To: "DEN", DepMin: 6 * 60, ArrMin: 8 * 60, Tail: "N2", Equipment: "738"})
+	s = build()
 	res, err = s.ferryTail("UA", "N1", "ORD", &one, 0)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if want := "N1 flies DEN-ORD empty as UA9001 with a reserve crew: off 0600, in 0800."; !strings.Contains(res, want) {
+	if want := "with reserve pilots from ORD, who ride UA61 ORD-DEN: off 0830, in 1030."; !strings.HasPrefix(res, "N1 flies DEN-ORD empty as UA90") || !strings.Contains(res, want) {
 		t.Errorf("the lever says %q, want it to say %q", res, want)
 	}
 	if a := s.fate.Of(one); a.Cancelled || a.DepDelay != 0 {

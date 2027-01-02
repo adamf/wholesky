@@ -59,10 +59,6 @@ const (
 	// FerryWait is the longest that a ferry at a crew base waits, after
 	// the callout, for reserve pilots who have had their rest.
 	FerryWait = 8 * 60
-	// NightCrew is the minute of the day from which pilots are at an
-	// aircraft that stood for the night away from a crew base. The
-	// airline sent them when the day before ended.
-	NightCrew = 6 * 60
 	// PositionConnect is the time from the arrival of the flight that a
 	// positioned crew rides to the departure of the flight that it takes.
 	PositionConnect = 30
@@ -120,12 +116,25 @@ func (p *Plan) ferryDuty(fe *Ferry, report time.Time, equipment string, seats in
 			Legs: []crew.Leg{{Flight: fe.Carrier + fe.Number, Depart: p.at(fe.Out), Arrive: p.at(fe.In)}}}}
 }
 
+// ferryCrew names the pilots of a ferry's own in a refusal of the crew
+// member's machine.
+const ferryCrew = "the reserve crew"
+
 // ownCrew gives a ferry a crew of its own, when no crew is with the
 // aircraft: reserves at the crew base where the aircraft is, after their
 // callout, or a crew that rides a flight from a crew base to the
-// aircraft. It sets when the ferry leaves and reports whether a crew
-// flies it.
-func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) bool {
+// aircraft. It sets when the ferry leaves. It returns nil when a crew
+// flies the ferry, and else the refusal of the crew member's machine.
+//
+// A crew is at an aircraft because a leg brought it there, or because the
+// aircraft is at the crew's base. Until 1 January 2027 the plan had pilots
+// of the crew base at an aircraft that stood the night at a station that
+// is no crew base, from 0600, with the words "the airline sent pilots when
+// the day before ended". No leg carried them: 2 live worlds showed it
+// after their first midnight as breaches of L4. Those pilots ride a flight
+// to the aircraft, as the pilots of each other ferry from such a station
+// do, and with no such flight the ferry has no crew.
+func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) error {
 	staff := p.Staff
 	isBase := func(station string) bool {
 		if staff != nil {
@@ -148,39 +157,22 @@ func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) boo
 		return true
 	}
 	switch {
-	case a.night && !isBase(fe.From):
-		// The aircraft stood for the night at a station that is no crew
-		// base. The airline sent pilots when the day before ended, as it
-		// sends the crew of each duty that begins away from a crew base.
-		// They are at the aircraft NightCrew minutes into the day.
-		base := hubs[fe.Carrier]
-		if staff != nil {
-			base = staff.BaseFor(fe.Carrier, fe.Aircraft, fe.From)
-		}
-		out = max(out, p.od.LocalMinute(fe.Carrier, fe.From, NightCrew))
-		ok := base != ""
-		for wait := 0; wait <= FerryWait && ok; wait += 30 {
-			if try(out+wait, base, p.report(fe.Carrier, out+wait)) {
-				break
-			}
-			ok = wait+30 <= FerryWait
-		}
-		if !ok {
-			return false
-		}
 	case fe.Ride != nil && fe.Base != "":
 		pg := p.Flights[Key(*fe.Ride)]
-		if pg == nil || pg.Cancelled || !isBase(fe.Base) || fe.Ride.To != fe.From {
-			return false
+		ride := fe.Ride.Carrier + shortNumber(fe.Ride.Number)
+		send := laws.Sending{Who: ferryCrew, Aircraft: fe.Aircraft, At: fe.From, Base: fe.Base, NoBase: !isBase(fe.Base),
+			Ride: ride, From: fe.Ride.From, To: fe.Ride.To, Cancelled: pg == nil || pg.Cancelled}
+		if pg != nil {
+			// The pilots report an hour before the flight that they ride.
+			report := fe.Ride.DepMin + pg.DepDelay - int(ReportLead/time.Minute)
+			send.Report, send.Now, send.Passed = p.hhmm(fe.Carrier, report), p.hhmm(fe.Carrier, max(now, 0)), !fe.Callout && report < now
 		}
-		if !fe.Callout && fe.Ride.DepMin+pg.DepDelay-int(ReportLead/time.Minute) < now {
-			// The pilots report an hour before the flight that they ride,
-			// and that hour has passed.
-			return false
+		if refused := send.Check(); refused != nil {
+			return refused
 		}
 		out = max(out, fe.Ride.ArrMin+pg.ArrDelay+PositionConnect)
 		if !try(out, fe.Base, p.report(fe.Carrier, fe.Ride.DepMin+pg.DepDelay)) {
-			return false
+			return laws.CrewDay.Refuse(ferryCrew, laws.CrewReserve, laws.CrewCall, fmt.Sprintf("no reserve pilots at %s can ride %s and fly %s from %s at %s", fe.Base, ride, fe.Aircraft, fe.From, p.hhmm(fe.Carrier, out)))
 		}
 		// Pilots who were named before their report are on their way: the
 		// plan made again after that hour keeps them. Until 31 December
@@ -209,14 +201,20 @@ func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) boo
 			ok = try(out+wait, fe.From, p.report(fe.Carrier, out+wait))
 		}
 		if !ok {
-			return false
+			return laws.CrewDay.Refuse(ferryCrew, laws.CrewReserve, laws.CrewCall, fmt.Sprintf("no reserve pilots at %s can fly %s from %s to %s", fe.From, fe.Aircraft, p.hhmm(fe.Carrier, out), p.hhmm(fe.Carrier, out+FerryWait)))
 		}
 		fe.Callout, fe.CalledAt = true, called
 	default:
-		return false
+		// The aircraft is at a station that is no crew base, and the ferry
+		// names no flight that brings pilots to it.
+		base := hubs[fe.Carrier]
+		if staff != nil {
+			base = staff.BaseFor(fe.Carrier, fe.Aircraft, fe.From)
+		}
+		return laws.Sending{Who: ferryCrew, Aircraft: fe.Aircraft, At: fe.From, Base: base}.Check()
 	}
 	fe.own, fe.Reserve = true, true
-	return true
+	return nil
 }
 
 // Positioning is a reserve crew sent from a crew base to the station of a
@@ -236,6 +234,13 @@ type Positioning struct {
 	// It is empty for a positioning that the plan never used, and when the
 	// crew comes again.
 	Lost string `json:"lost,omitempty"`
+	// Reported says the crew had reported for the flight that it rides
+	// when the plan last gave it the leg: the hour before that flight had
+	// begun. Such a crew is on its way. The plan made again keeps it for
+	// the leg, and no other leg of the pass has its members (riding, in
+	// work). stands says so for the pass that is at work.
+	Reported bool `json:"reported,omitempty"`
+	stands   bool
 }
 
 // Reasons that begin with these words are the plan's own cancellations.
@@ -644,6 +649,41 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 		}
 		return n
 	}
+	// reserveWas says a leg of these lines that has not left had a reserve
+	// crew, as the day stood before this pass.
+	reserveWas := map[string]bool{}
+	// riding is the callout in some legs of a duty that stands because a
+	// positioned crew has reported for its ride: 1 or 0. The crew is on
+	// its way to the station of the leg, and the roster holds its members
+	// for the leg. Until 1 January 2027 each pass took the callout back
+	// and asked the roster again at the turn of the leg: a leg that the
+	// pass worked before it could have the members first, and the leg lost
+	// a crew that was in the air to it.
+	//
+	// The roster keeps the first callouts of a duty (Rewind). The callout
+	// of the positioned crew is the next after those that stand only when
+	// no leg before it, still to leave, had a reserve crew: with such a
+	// leg nothing stands here, and each callout is asked again.
+	riding := func(d *crewDuty, lo, hi int) int {
+		for k := lo; k < hi; k++ {
+			key := Key(d.legs[k])
+			if went(d, k) {
+				continue
+			}
+			if pos := p.posn[key]; pos != nil && pos.Reported {
+				pos.stands = true
+				return 1
+			}
+			had := p.Flights[key].Reserve
+			if here[d.on[k]] {
+				had = reserveWas[key]
+			}
+			if had {
+				return 0
+			}
+		}
+		return 0
+	}
 	// keptWas says the 2 crews of a pair each kept its aircraft at a leg,
 	// as the day stood before this pass.
 	was := map[string]bool{}
@@ -683,6 +723,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			// a world stood: one that the plan had called at the hub, or
 			// had positioned, kept its 90 minutes when the plan worked the
 			// line again and no longer needed it.
+			reserveWas[Key(f)] = pf.Reserve
 			pf.Reserve = pf.ByHand && staff == nil
 			pf.LateAircraft, pf.LateCrew, pf.Extended, pf.Over = 0, 0, false, false
 			pf.DepDelay, pf.ArrDelay = p.unqueued(f, pf)
@@ -743,7 +784,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 					break
 				}
 			}
-			kept, rewind, owns := ferried(d, sr.part)+stand(d, st.lo, st.hi), again, false
+			kept, rewind, owns := ferried(d, sr.part)+stand(d, st.lo, st.hi)+riding(d, st.lo, st.hi), again, false
 			switch {
 			case sr.part == 0 && len(d.stints) > 1:
 				mate := Key(d.legs[d.stints[1].lo])
@@ -1249,15 +1290,32 @@ func (p *Plan) Left() map[string]string {
 	return out
 }
 
-// reportAtAircraft has a crew report where the night left its aircraft.
-// Leg k of the crew's duty has no aircraft: the aircraft began the day at
-// another airport and has not moved. The airline knew in the night where
-// it was. A crew whose duty comes to that airport reports there, and not
+// reportAtAircraft has a crew report where the night left its aircraft,
+// when that is the crew's own base. Leg k of the crew's duty has no
+// aircraft: the aircraft began the day at another airport and has not
+// moved. The airline knew in the night where it was. A crew whose duty
+// comes to that airport, and whose base it is, reports there, and not
 // where the duty was to begin, and flies the duty from the leg that leaves
 // that airport. A cancellation in the day is not known in the night, and
 // its crew is where its duty began.
-func (p *Plan) reportAtAircraft(a *acRun, dr *dutyRun, k int) {
+//
+// The crew of a duty is of the crew base that flies the duties from the
+// station where the duty begins (Staff.BaseFor). Until 1 January 2027 the
+// crew reported at each airport where the night had left its aircraft.
+// Where that was no base of the crew, no leg had brought the crew there:
+// the picture of the laws has each member where the duty begins, and the
+// leg from the airport of the aircraft broke L4. Such a leg has no crew
+// now, unless a reserve crew is positioned for it.
+func (p *Plan) reportAtAircraft(a *acRun, dr *dutyRun, k int, hubs map[string]string) {
 	if !a.night || dr.stuck != "" {
+		return
+	}
+	first := dr.legs[dr.d.idx[0]]
+	base := hubs[first.Carrier]
+	if p.Staff != nil {
+		base = p.Staff.BaseFor(first.Carrier, dr.tail, first.From)
+	}
+	if a.at != base {
 		return
 	}
 	for j := k + 1; j < dr.hi; j++ {
@@ -1375,7 +1433,7 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 		// that closed, or the plan with the world told.
 		settle(false, true, "")
 		if pf.NoAircraft() && a.at != f.From {
-			p.reportAtAircraft(a, dr, k)
+			p.reportAtAircraft(a, dr, k, hubs)
 		}
 		stay(a, dr, f)
 		return
@@ -1460,7 +1518,7 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 		}
 		pf.Cancelled, pf.Code, pf.Reason = true, "A", why
 		if elsewhere {
-			p.reportAtAircraft(a, dr, k)
+			p.reportAtAircraft(a, dr, k, hubs)
 		}
 		stay(a, dr, f)
 		return
@@ -1580,7 +1638,7 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 		// The roster gave the duty no crew, and a seat positioned a crew
 		// for this leg. That crew is a whole crew: it flies the leg and the
 		// rest of the duty, and the leg waits for it.
-		if p.relieve(ev, pf, hubs, true) {
+		if p.relieve(ev, pf, hubs, true, now) {
 			dr.staffed = true
 			surface()
 			flew(a, dr, f, pf, ev.line)
@@ -1588,6 +1646,14 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 		}
 	}
 	if nobody() {
+		return
+	}
+	// A positioned crew that has reported for its ride has the leg and the
+	// rest of the duty: the pass kept its callout (riding, in work), and
+	// the leg waits for it.
+	if pos := p.posn[key]; pos != nil && pos.stands && p.relieve(ev, pf, hubs, true, now) {
+		surface()
+		flew(a, dr, f, pf, ev.line)
 		return
 	}
 	//
@@ -1632,7 +1698,7 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 			// the leg can leave without it: its own time, and the present
 			// minute for a leg whose time has passed.
 			late = land + connect - max(standing, now)
-			if late > ReserveCall && p.relieve(ev, pf, hubs, true) {
+			if late > ReserveCall && p.relieve(ev, pf, hubs, true, now) {
 				surface()
 				flew(a, dr, f, pf, ev.line)
 				return
@@ -1692,7 +1758,7 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 		pf.DepDelay -= pf.LateCrew
 		pf.ArrDelay -= pf.LateCrew
 		pf.LateCrew = 0
-		if p.relieve(ev, pf, hubs, away || late > ReserveCall) {
+		if p.relieve(ev, pf, hubs, away || late > ReserveCall, now) {
 			break
 		}
 		pf.Cancelled, pf.Code = true, "A"
@@ -1719,8 +1785,8 @@ func (p *Plan) workLeg(ev event, a *acRun, runs map[string]*dutyRun, hubs map[st
 // relieve finds another crew for the rest of a duty from one leg: a crew
 // that was positioned for the leg, or a reserve on call at the station.
 // The leg waits for the crew. whole says nobody of the scheduled crew is
-// at the station.
-func (p *Plan) relieve(ev event, pf *Flight, hubs map[string]string, whole bool) bool {
+// at the station. now is the minute of the pass.
+func (p *Plan) relieve(ev event, pf *Flight, hubs map[string]string, whole bool, now int) bool {
 	f, dr, k := ev.f, ev.duty, ev.k
 	staff := p.Staff
 	take := func(wait int, report time.Time, ask func(DutyRef) bool) bool {
@@ -1744,15 +1810,45 @@ func (p *Plan) relieve(ev event, pf *Flight, hubs map[string]string, whole bool)
 		// before this one or in an earlier one that lost it.
 		had := pos.Used || pos.Lost != ""
 		pos.Used, pos.Failed, pos.Lost = false, "", ""
+		// stands says the pass kept the callout of this crew in the roster:
+		// the crew has reported for its ride (riding, in work).
+		stands := pos.stands
+		pos.stands = false
+		pg := p.Flights[Key(pos.On)]
 		defer func() {
 			if had && !pos.Used {
 				pos.Lost = pos.Failed
 			}
+			// The crew reports ReportLead before the flight that it rides.
+			pos.Reported = pos.Used && now >= pos.On.DepMin+pg.DepDelay-int(ReportLead/time.Minute)
 		}()
-		pg := p.Flights[Key(pos.On)]
 		switch {
 		case pg == nil || pg.Cancelled:
 			pos.Failed = "the flight that the crew was to ride is cancelled"
+			if stands {
+				// The crew does not come, and its members are on call again.
+				staff.Rewind(p.ref(dr, dr.d.idx[k:], dr.relief+1, asFlown, dr.report), dr.relief)
+			}
+		case stands:
+			// The roster holds the crew for the leg, and is not asked for it
+			// again. It says whether the crew can still fly the rest of the
+			// duty at the times of the day as it is now. A crew that cannot
+			// does not take the leg, and its members are on call again.
+			// The leg is then as a leg with no positioned crew that has
+			// reported: the roster is asked as for each other leg.
+			pos.Arrives = pos.On.ArrMin + pg.ArrDelay
+			wait := max(0, pos.Arrives+PositionConnect-(f.DepMin+pf.DepDelay))
+			if take(wait, p.report(f.Carrier, pos.On.DepMin+pg.DepDelay), func(r DutyRef) bool {
+				if staff.Check(r).Legal {
+					return true
+				}
+				staff.Rewind(r, dr.relief)
+				return false
+			}) {
+				pos.Used = true
+				return true
+			}
+			pos.Failed = "the reserve crew that rode from " + pos.Base + " cannot fly the rest of the duty"
 		default:
 			pos.Arrives = pos.On.ArrMin + pg.ArrDelay
 			wait := max(0, pos.Arrives+PositionConnect-(f.DepMin+pf.DepDelay))
@@ -1907,8 +2003,8 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 		// No crew is with the aircraft: it was left here by the day
 		// before, or the crew of its leg could not be found. A crew of the
 		// ferry's own flies it, where one can be had.
-		if !p.ownCrew(fe, a, hubs, now) {
-			fe.Failed = "no crew is with " + a.name + " at " + fe.From
+		if refused := p.ownCrew(fe, a, hubs, now); refused != nil {
+			fe.Failed = "no crew is with " + a.name + " at " + fe.From + ": " + laws.Why(refused)
 			return
 		}
 		move(nil)
@@ -1964,7 +2060,7 @@ func (p *Plan) workFerry(fe *Ferry, a *acRun, duties map[string]*dutyRun, hubs m
 		fe.Out, fe.In = 0, 0
 		// Pilots of the ferry's own, where they can be had: reserves at a
 		// crew base who come on call later, or pilots who ride to it.
-		if p.ownCrew(fe, a, hubs, now) {
+		if p.ownCrew(fe, a, hubs, now) == nil {
 			move(nil)
 			return
 		}

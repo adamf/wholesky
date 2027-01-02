@@ -102,11 +102,13 @@ func TestALegHasTheReservePilotsBeforeAFerryOfItsLine(t *testing.T) {
 		t.Fatalf("the reserves that are called are %v, want the captain and the first officer of the ferry", got)
 	}
 	callsInSick(t, w, 240)
+	// The ferry can leave from 1500, and waits 8 hours for reserve pilots.
+	const noPilots = "no crew is with N1 at ORD: no reserve pilots at ORD can fly N1 from 1500 to 2300"
 	p.Replan(m, "UA", "N1", 240)
 	if a := p.Of(m.Flights[0]); a.Cancelled || !a.Reserve || a.DepDelay != 0 {
 		t.Fatalf("UA1 with the reserve captain leaves at 0700: %+v", a)
 	}
-	if got := p.Ferries("UA"); len(got) != 1 || got[0].Failed != "no crew is with N1 at ORD" {
+	if got := p.Ferries("UA"); len(got) != 1 || got[0].Failed != noPilots {
 		t.Errorf("the ferry after UA1 took the reserve captain: %+v", got)
 	}
 	// The plan made again is the same plan.
@@ -114,7 +116,7 @@ func TestALegHasTheReservePilotsBeforeAFerryOfItsLine(t *testing.T) {
 	if a := p.Of(m.Flights[0]); a.Cancelled || !a.Reserve || a.DepDelay != 0 {
 		t.Errorf("UA1 after the plan was made again: %+v", a)
 	}
-	if got := p.Ferries("UA"); len(got) != 1 || got[0].Failed != "no crew is with N1 at ORD" {
+	if got := p.Ferries("UA"); len(got) != 1 || got[0].Failed != noPilots {
 		t.Errorf("the ferry after the plan was made again: %+v", got)
 	}
 }

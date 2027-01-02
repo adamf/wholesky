@@ -303,8 +303,10 @@ func TestTheDeskRoutesTheAircraftNearestItsLimitFirst(t *testing.T) {
 // there empty when it has flown its last leg. At 1030 N1 has left Boston
 // and no swap is left for N2, which has UA12 to fly: the desk does
 // nothing. At 1600 N2 is at Denver with no more legs, and the desk asks
-// for a ferry to Chicago. No crew is with N2 and Denver is no crew base:
-// the ferry does not fly, and the desk says so once.
+// for a ferry to Chicago. No crew is with N2 and Denver is no crew base.
+// The pilots of Chicago come to Denver only on a flight, and after 1600
+// the carrier has none from Chicago to Denver: the ferry does not fly, and
+// the desk says so once, in the words of the aircraft's machine.
 func TestTheDeskFerriesAnAircraftOnItsLastDayAfterItsLastLeg(t *testing.T) {
 	s, _ := checkWorld(3, 10*60+30)
 	ctx := context.Background()
@@ -316,7 +318,7 @@ func TestTheDeskFerriesAnAircraftOnItsLastDayAfterItsLastLeg(t *testing.T) {
 		s.clock.Sync(time.Now(), float64(minute), 0)
 		s.routeToChecks(ctx, "UA")
 	}
-	want := "N2 is due its check and stays at DEN: the ferry does not fly: no crew is with N2 at DEN"
+	want := "N2 is due its check and stays at DEN: the ferry does not fly: no crew is with N2 at DEN: the reserve crew is at ORD, and N2 is at DEN: a crew comes to an aircraft only on a leg that flies there. No flight of UA goes from a crew base to DEN that a crew can still report for"
 	if got := actions(s, "UA", ""); len(got) != 1 || got[0] != want {
 		t.Fatalf("the tape after the desk looked at 1600 and at 1700: %q", got)
 	}

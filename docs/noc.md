@@ -485,11 +485,15 @@ aircraft's check carry over too: see [the checks](#the-checks).
   line before that airport have no aircraft on the new day. The aircraft
   flies the line from the leg that leaves that airport, and ends the day
   in place.
-- **The crew reports where the aircraft is.** The airline knows in the
-  night where its aircraft are. A crew whose duty comes to the airport
-  where its aircraft stood reports there, an hour before the leg that
-  leaves it, and not where the duty was to begin. A cancellation in the
-  day is not known in the night, and its crew is where its duty began.
+- **The crew reports where the aircraft is, at its own base.** The
+  airline knows in the night where its aircraft are. A crew whose duty
+  comes to the airport where its aircraft stood, and whose crew base
+  that airport is, reports there, an hour before the leg that leaves it,
+  and not where the duty was to begin. At an airport that is not its
+  base the crew is not there: no leg brought it. The leg from that
+  airport has an aircraft and no crew, and is cancelled for crew unless
+  a reserve crew is positioned for it. A cancellation in the day is not
+  known in the night, and its crew is where its duty began.
 - **The desk sends an aircraft home in the day.** An aircraft that has
   no more legs to fly, and that the day leaves where its line does not
   begin, is ferried to where the line begins. The desk does this each
@@ -1632,11 +1636,14 @@ with a crew that is 1 member short.
 - Away from a crew base, reserve pilots from a crew base ride one of the
   carrier's flights to the station. They must be able to report an hour
   before that flight, and the ferry leaves 30 minutes after it lands.
-  The lever tries the first 3 flights to land.
-- An aircraft that stood for the night away from a crew base has pilots
-  from 0600. The airline sent them when the day before ended, as it
-  sends the crew of each duty that begins away from a crew base. They
-  are reserves of the base whose crews lay over at that station.
+  The lever and the desk try the first 3 flights to land that fly.
+- An aircraft that stood for the night away from a crew base has no
+  pilots with it. A crew is at an aircraft because a leg brought it
+  there, or because the aircraft is at the crew's base. The pilots ride
+  a flight as above, and with no such flight the ferry does not fly: the
+  answer is the refusal of the crew member's machine ([laws.md](laws.md),
+  `laws.Sending`). Until 1 January 2027 the plan had pilots at such an
+  aircraft from 0600, with no leg that carried them.
 
 The pilots are 2. A ferry of 8 hours or more has relief pilots, as a
 long-haul leg has. No cabin crew flies an empty aircraft. A ferry leaves
@@ -1646,7 +1653,11 @@ found, the ferry does not fly, and the lever says why.
 
 A positioned reserve is on duty from the report for the flight that it
 rides, as 14 CFR 117.3 counts a deadhead before a flight segment. It
-does not count the ride as flight time.
+does not count the ride as flight time. From that report the crew is on
+its way: the plan made again keeps it for its leg, and no other leg has
+its members. Before the report the crew is at its base, and a leg that
+leaves earlier and asks first can have it. A crew whose ride is then
+cancelled does not come, and is on call again.
 
 A ferry sends a movement message when it leaves and when it lands, with
 nobody on board. The scorecard has a line for ferry flights: the fuel,
@@ -1699,8 +1710,8 @@ morning, the day's cancellations fall from 675 to 305.
 
 The numbers of this section are the world's: 45 minutes of notice for a
 ferry, 30 minutes on the ground before one, 30 minutes from the arrival
-of a positioned crew to its departure, 0600 for the pilots who are sent
-in the night, 8 hours of waiting for rested pilots, and 3 hours as the
+of a positioned crew to its departure, 8 hours of waiting for rested
+pilots, 3 flights tried as the ride of a ferry's pilots, and 3 hours as the
 longest delay for which the crew desk positions a reserve.
 
 ## A desk that solves the day

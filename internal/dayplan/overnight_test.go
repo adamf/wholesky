@@ -128,11 +128,24 @@ func overnightLine() *world.Manifest {
 // Boston on time at 0800 with its own crew, and UA42 leaves Chicago on
 // time with that crew.
 //
-// Denver is no crew base. The airline sent pilots to an aircraft that
-// stood there for the night, and they are at it at 0600: off at 0600, 4
-// hours, in at 1000. N1 has turned at 1030 and UA41 leaves then, 150
-// minutes late. It lands at 1230, and UA42 leaves at 1300, 120 minutes
+// Denver is no crew base, and the pilots of Chicago are not at an aircraft
+// that stood there for the night: no leg brought them. The ferry does not
+// fly, and the reason is the refusal of the crew member's machine. Until 1
+// January 2027 the plan had pilots at the aircraft at 0600, "sent when the
+// day before ended", and the ferry left then.
+//
+// With a second aircraft the schedule has UA61, Chicago to Denver from
+// 0500 to 0700. The pilots report at Chicago at 0400 and ride it. The
+// ferry leaves 30 minutes after UA61 is in, at 0730, and is at Boston 4
+// hours later, at 1130. N1 has turned at 1200 and UA41 leaves then, 240
+// minutes late. It lands at 1400, and UA42 leaves at 1430, 210 minutes
 // late.
+//
+// A ride is a leg that flies from the crew base to the aircraft. UA62
+// leaves Boston for Denver: the pilots are not at Boston, and Boston is no
+// crew base. UA63 leaves Chicago for Boston: N1 is not there. A ride that
+// is cancelled carries nobody. A ride whose report has passed is not made:
+// at 0430 the report for UA61 was 30 minutes before.
 func TestAFerryFromACrewBaseFliesWithReservePilots(t *testing.T) {
 	m := overnightLine()
 	one, two := m.Flights[0], m.Flights[1]
@@ -166,15 +179,66 @@ func TestAFerryFromACrewBaseFliesWithReservePilots(t *testing.T) {
 	}
 
 	p = BuildWith(m, testDay, onTime, Options{Calm: true, Starts: map[string]string{"UA/N1": "DEN"}})
-	fe, _ = p.AddFerry(m, Ferry{Carrier: "UA", Aircraft: "N1", From: "DEN", To: "BOS", Dep: FerryNotice, Block: 240, Before: Key(one)}, 0)
-	if fe.Failed != "" || fe.Out != 6*60 || fe.In != 10*60 || !fe.Reserve {
-		t.Fatalf("a ferry from Denver, where the aircraft stood for the night: %+v", fe)
+	ask := Ferry{Carrier: "UA", Aircraft: "N1", From: "DEN", To: "BOS", Dep: FerryNotice, Block: 240, Before: Key(one)}
+	fe, _ = p.AddFerry(m, ask, 0)
+	if want := "no crew is with N1 at DEN: the reserve crew is at ORD, and N1 is at DEN: a crew comes to an aircraft only on a leg that flies there"; fe.Failed != want || len(p.Ferries("UA")) != 0 {
+		t.Fatalf("a ferry from Denver, where the aircraft stood for the night: %+v\nwant it not to fly: %s", fe, want)
 	}
-	if a := p.Of(one); a.Cancelled || a.DepDelay != 150 || a.LateAircraft != 150 {
+	if a := p.Of(one); !a.NoAircraft() {
+		t.Errorf("UA41 with no ferry: %+v", a)
+	}
+
+	m.Flights = append(m.Flights,
+		world.Flight{Carrier: "UA", Number: "0061", From: "ORD", To: "DEN", DepMin: 5 * 60, ArrMin: 7 * 60, Tail: "N2", Equipment: "738"},
+		world.Flight{Carrier: "UA", Number: "0062", From: "BOS", To: "DEN", DepMin: 5 * 60, ArrMin: 7 * 60, Tail: "N3", Equipment: "738"},
+		world.Flight{Carrier: "UA", Number: "0063", From: "ORD", To: "BOS", DepMin: 5 * 60, ArrMin: 7 * 60, Tail: "N4", Equipment: "738"})
+	ride, other, elsewhere := m.Flights[2], m.Flights[3], m.Flights[4]
+	build := func() *Plan {
+		return BuildWith(m, testDay, onTime, Options{Calm: true, Starts: map[string]string{"UA/N1": "DEN"}})
+	}
+	p = build()
+	ask.Base, ask.Ride = "ORD", &ride
+	fe, _ = p.AddFerry(m, ask, 0)
+	if fe.Failed != "" || fe.Out != 7*60+30 || fe.In != 11*60+30 || !fe.Reserve || !fe.Callout {
+		t.Fatalf("a ferry from Denver with pilots who ride UA61: %+v\nwant off 0730, in 1130", fe)
+	}
+	if a := p.Of(one); a.Cancelled || a.DepDelay != 240 || a.LateAircraft != 240 {
 		t.Errorf("UA41 after the ferry from Denver: %+v", a)
 	}
-	if a := p.Of(two); a.Cancelled || a.DepDelay != 120 || a.Reserve {
+	if a := p.Of(two); a.Cancelled || a.DepDelay != 210 || a.Reserve {
 		t.Errorf("UA42 after the ferry from Denver: %+v", a)
+	}
+	// The pilots were named before their report: the plan made again at
+	// 0430, after the report, keeps them and the time of the ferry.
+	p.Replan(m, "UA", "N1", 4*60+30)
+	if got := p.Ferries("UA"); len(got) != 1 || got[0].Failed != "" || got[0].Out != 7*60+30 {
+		t.Errorf("the ferry after the plan was made again at 0430: %+v", got)
+	}
+	for _, tc := range []struct {
+		name string
+		with func(p *Plan, fe *Ferry) int
+		want string
+	}{
+		{"a ride from an airport where the pilots are not", func(p *Plan, fe *Ferry) int { fe.Ride = &other; return 0 },
+			"no crew is with N1 at DEN: the reserve crew is at ORD, and UA62 leaves BOS"},
+		{"a crew from an airport that is no crew base", func(p *Plan, fe *Ferry) int { fe.Ride, fe.Base = &other, "BOS"; return 0 },
+			"no crew is with N1 at DEN: BOS is no crew base: no reserve is on call there"},
+		{"a ride that is cancelled", func(p *Plan, fe *Ferry) int {
+			p.Update(ride, func(pf *Flight) { pf.Cancelled, pf.Code, pf.Reason = true, "A", "cancelled by operations" })
+			return 0
+		}, "no crew is with N1 at DEN: UA61 does not fly"},
+		{"a ride that lands at another airport", func(p *Plan, fe *Ferry) int { fe.Ride = &elsewhere; return 0 },
+			"no crew is with N1 at DEN: UA63 lands at BOS, and N1 is at DEN"},
+		{"a ride whose report has passed", func(p *Plan, fe *Ferry) int { return 4*60 + 30 },
+			"no crew is with N1 at DEN: the reserve crew reports for UA61 at 0400, and it is 0430"},
+	} {
+		p := build()
+		fe := ask
+		now := tc.with(p, &fe)
+		got, _ := p.AddFerry(m, fe, now)
+		if got.Failed != tc.want || len(p.Ferries("UA")) != 0 {
+			t.Errorf("%s: %+v\nwant it not to fly: %s", tc.name, got, tc.want)
+		}
 	}
 }
 
@@ -362,37 +426,46 @@ func TestPilotsOfItsOwnFlyAFerryThatTheCrewAtTheAircraftCannot(t *testing.T) {
 	}
 }
 
-// A crew reports where the night left its aircraft. N1 begins the day at
-// Boston, and its line begins at Chicago with UA1 at 0700. UA1 has no
-// aircraft. The duty of UA1, UA2 and UA3 comes to Boston with UA2 at 0950:
-// the airline knew in the night where N1 was, and the crew reports at
-// Boston at 0850. UA2 leaves on time with that crew and no reserve, and
-// the rest of the line flies. Only UA1 is cancelled, and the day ends
-// with N1 where its line has it.
+// A crew reports where the night left its aircraft, when that is the
+// crew's own base. The line of N1 is UA41 BOS-ORD 0800-1000 and UA42
+// ORD-DEN 1100-1300, 1 duty, and Chicago is the crew base: the crew of a
+// duty that begins at Boston is of Chicago. N1 begins the day at Chicago.
+// UA41 has no aircraft. The airline knew in the night where N1 was, and
+// the crew reports at Chicago, its base, at 1000. UA42 leaves on time with
+// that crew and no reserve. Only UA41 is cancelled, and the day ends with
+// N1 where its line has it.
+//
+// A crew does not report at an airport that is not its base: no leg
+// brought it there. The line of 5 legs begins at Chicago with UA1 at 0700,
+// and N1 begins the day at Boston. UA1 has no aircraft. The crew of UA1,
+// UA2 and UA3 is at Chicago, and UA2 leaves Boston: the crew member's
+// machine refuses the move, and UA2 is cancelled for crew. N1 stays at
+// Boston and each of the 5 legs is cancelled. Until 1 January 2027 that
+// crew reported at Boston at 0850 with no leg that carried it, and the
+// picture of the laws had each of its members at Chicago: the day broke
+// L4.
 //
 // A cancellation in the day is not known in the night. Operations cancel
 // UA1 at 0600 and swap N1 with N2, which is at Boston. UA2 has an aircraft
 // there, and its crew is at Chicago: TestASwapAndAFerryRecoverALine.
 func TestACrewReportsWhereTheNightLeftItsAircraft(t *testing.T) {
-	m := lineOfFive()
-	staff := &stubStaff{}
-	p := BuildWith(m, testDay, onTime, Options{Calm: true, Staff: staff, Starts: map[string]string{"UA/N1": "BOS"}})
+	m := overnightLine()
+	staff := &stubStaff{home: "ORD"}
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Staff: staff, Starts: map[string]string{"UA/N1": "ORD"}})
 	got := fates(p, m)
-	if a := got["1"]; a.Reason != "no aircraft: N1 is at BOS" {
-		t.Fatalf("UA1 with N1 at Boston: %+v", a)
+	if a := got["41"]; a.Reason != "no aircraft: N1 is at ORD" {
+		t.Fatalf("UA41 with N1 at Chicago: %+v", a)
 	}
-	for _, n := range []string{"2", "3", "4", "5"} {
-		if a := got[n]; a.Cancelled || a.DepDelay != 0 || a.Reserve {
-			t.Errorf("UA%s flies on time with its own crew: %+v", n, a)
-		}
+	if a := got["42"]; a.Cancelled || a.DepDelay != 0 || a.Reserve {
+		t.Errorf("UA42 flies on time with its own crew: %+v", a)
 	}
 	if p.Summary.Cancelled != 1 {
-		t.Errorf("%d flights cancelled, want UA1", p.Summary.Cancelled)
+		t.Errorf("%d flights cancelled, want UA41", p.Summary.Cancelled)
 	}
 	if left := p.Left(); len(left) != 0 {
 		t.Errorf("the day leaves %v out of place", left)
 	}
-	// The roster checks the duty from UA2, with the report at 0850.
+	// The roster checks the duty from UA42, with the report at 1000.
 	var first *DutyRef
 	for i := range staff.checked {
 		if d := staff.checked[i]; d.N == 1 {
@@ -400,22 +473,71 @@ func TestACrewReportsWhereTheNightLeftItsAircraft(t *testing.T) {
 			break
 		}
 	}
-	if first == nil || len(first.Duty.Legs) != 1 || first.Duty.Legs[0].Flight != "UA0002" || !first.Duty.Report.Equal(testDay.Add(8*time.Hour+50*time.Minute)) {
+	if first == nil || len(first.Duty.Legs) != 1 || first.Duty.Legs[0].Flight != "UA0042" || !first.Duty.Report.Equal(testDay.Add(10*time.Hour)) {
 		t.Errorf("the first check of the duty: %+v", first)
+	}
+
+	m = lineOfFive()
+	p = BuildWith(m, testDay, onTime, Options{Calm: true, Staff: &stubStaff{home: "ORD"}, Starts: map[string]string{"UA/N1": "BOS"}})
+	got = fates(p, m)
+	if a := got["1"]; a.Reason != "no aircraft: N1 is at BOS" {
+		t.Fatalf("UA1 with N1 at Boston: %+v", a)
+	}
+	if a := got["2"]; a.Reason != "crew: the crew is at ORD" {
+		t.Errorf("UA2 from Boston, with its crew at Chicago: %+v\nwant it cancelled for crew: the crew is at ORD", a)
+	}
+	for _, n := range []string{"3", "4", "5"} {
+		if a := got[n]; !a.NoAircraft() {
+			t.Errorf("UA%s with N1 at Boston: %+v", n, a)
+		}
+	}
+	if fl := p.Fleet(m, "UA", 24*60); p.Summary.Cancelled != 5 || len(fl) != 1 || fl[0].At != "BOS" {
+		t.Errorf("%d flights cancelled, and the day ends with %+v: want 5, and N1 at BOS", p.Summary.Cancelled, fl)
+	}
+
+	// The base is the crew's own. The carrier has 2 crew bases, Chicago
+	// and Denver. The line of N1 is UA41 DEN-ORD 0800-1000 and UA42 ORD-BOS
+	// 1100-1300: the crew of that duty is of Denver. The night left N1 at
+	// Chicago, which is a crew base and not that crew's. The crew is at
+	// Denver, and UA42 leaves Chicago with no crew.
+	m = &world.Manifest{Carriers: []world.Carrier{{Designator: "UA", Hub: "ORD"}}, Flights: []world.Flight{
+		{Carrier: "UA", Number: "0041", From: "DEN", To: "ORD", DepMin: 8 * 60, ArrMin: 10 * 60, Tail: "N1", Equipment: "738"},
+		{Carrier: "UA", Number: "0042", From: "ORD", To: "BOS", DepMin: 11 * 60, ArrMin: 13 * 60, Tail: "N1", Equipment: "738"},
+	}}
+	p = BuildWith(m, testDay, onTime, Options{Calm: true, Staff: &basesStaff{bases: map[string]bool{"ORD": true, "DEN": true}}, Starts: map[string]string{"UA/N1": "ORD"}})
+	got = fates(p, m)
+	if a, b := got["41"], got["42"]; a.Reason != "no aircraft: N1 is at ORD" || b.Reason != "crew: the crew is at DEN" {
+		t.Errorf("UA41 %+v and UA42 %+v\nwant UA42 from Chicago with no crew: the crew of Denver is at DEN", a, b)
 	}
 }
 
-// The night rule holds when the line is worked again in the day. At 0800
-// UA1 has passed with no aircraft, and the crew is still at Boston for
-// UA2: nothing changes.
+// basesStaff is stubStaff for a carrier with more than 1 crew base. A
+// station that is a base is the base for the duties that begin there, and
+// ORD is the base for each other station. No base has a reserve.
+type basesStaff struct {
+	stubStaff
+	bases map[string]bool
+}
+
+func (s *basesStaff) Base(_, _, station string) bool { return s.bases[station] }
+func (s *basesStaff) BaseFor(_, _, station string) string {
+	if s.bases[station] {
+		return station
+	}
+	return "ORD"
+}
+
+// The night rule holds when the line is worked again in the day. At 0900
+// UA41 has passed with no aircraft, and the crew is still at Chicago for
+// UA42: nothing changes.
 func TestACrewAtItsAircraftStaysThereWhenTheLineIsWorkedAgain(t *testing.T) {
-	m := lineOfFive()
-	p := BuildWith(m, testDay, onTime, Options{Calm: true, Starts: map[string]string{"UA/N1": "BOS"}})
-	if changed := p.Replan(m, "UA", "N1", 8*60); len(changed) != 0 {
-		t.Errorf("the line worked again at 0800 changed %v", changed)
+	m := overnightLine()
+	p := BuildWith(m, testDay, onTime, Options{Calm: true, Starts: map[string]string{"UA/N1": "ORD"}})
+	if changed := p.Replan(m, "UA", "N1", 9*60); len(changed) != 0 {
+		t.Errorf("the line worked again at 0900 changed %v", changed)
 	}
 	if a := p.Of(m.Flights[1]); a.Cancelled || a.Reserve || a.DepDelay != 0 {
-		t.Errorf("UA2 at 0800, with the crew at Boston: %+v", a)
+		t.Errorf("UA42 at 0900, with the crew at Chicago: %+v", a)
 	}
 }
 

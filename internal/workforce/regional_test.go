@@ -271,9 +271,9 @@ func TestAMachineKeepsThePartOfARegionalRosterThatFliesForItsCarriers(t *testing
 // The pilots of a ferry are of the carrier that flies the aircraft. NRA0
 // is an aircraft of 76 seats that RR flies for AA, and its line begins at
 // Chicago. It stood for the night at Boston, which is no crew base of RR.
-// The airline sent 2 reserve pilots of RR from Chicago, RR's hub, and they
-// fly the ferry of 2 hours from 0600. AA's own pilots do not fly an
-// aircraft of RR.
+// 2 reserve pilots of RR from Chicago, RR's hub, ride the 0600 of AA's own
+// NA0, which is at Boston at 0800. They fly the ferry of 2 hours from
+// 0830. AA's own pilots do not fly an aircraft of RR.
 func TestThePilotsOfAFerryAreOfTheCarrierThatFliesTheAircraft(t *testing.T) {
 	m := regionalWorld(t)
 	w := New(m, day, nil)
@@ -299,9 +299,18 @@ func TestThePilotsOfAFerryAreOfTheCarrierThatFliesTheAircraft(t *testing.T) {
 	if a := p.Of(first); a.Reason != "no aircraft: NRA0 is at BOS" {
 		t.Fatalf("the first leg of NRA0 with the aircraft at Boston: %+v", a)
 	}
-	fe, _ := p.AddFerry(m, dayplan.Ferry{Carrier: "AA", Aircraft: "NRA0", From: "BOS", To: "ORD", Dep: dayplan.FerryNotice, Block: 120, Before: dayplan.Key(first)}, 0)
-	if fe.Failed != "" || fe.Out != 6*60 || fe.In != 8*60 {
-		t.Fatalf("the ferry: %+v", fe)
+	var ride world.Flight
+	for _, f := range m.Flights {
+		if f.Tail == "NA0" && f.From == "ORD" {
+			ride = f
+		}
+	}
+	if ride.To != "BOS" || ride.DepMin != 6*60 || ride.ArrMin != 8*60 {
+		t.Fatalf("the flight that the pilots ride: %+v", ride)
+	}
+	fe, _ := p.AddFerry(m, dayplan.Ferry{Carrier: "AA", Aircraft: "NRA0", From: "BOS", To: "ORD", Dep: dayplan.FerryNotice, Block: 120, Before: dayplan.Key(first), Base: "ORD", Ride: &ride}, 0)
+	if fe.Failed != "" || fe.Out != 8*60+30 || fe.In != 10*60+30 {
+		t.Fatalf("the ferry: %+v\nwant off 0830, in 1030", fe)
 	}
 	ds := r.duties["AA/NRA0/"+fe.Number]
 	if ds == nil || len(ds.crew) != 2 {

@@ -511,7 +511,9 @@ func TestTheFerryThatWasAskedFirstHasTheLastPilots(t *testing.T) {
 		for _, fe := range got {
 			byNumber[fe.Number] = fe
 		}
-		if a, b := byNumber["9001"], byNumber["9002"]; a.Failed != "" || a.Out != 390 || b.Failed != "no crew is with N2 at ORD" {
+		// The reserves were called at 0500 and are at N2 at 0630 at the
+		// earliest. The ferry waits 8 hours for them, to 1430.
+		if a, b := byNumber["9001"], byNumber["9002"]; a.Failed != "" || a.Out != 390 || b.Failed != "no crew is with N2 at ORD: no reserve pilots at ORD can fly N2 from 0630 to 1430" {
 			t.Fatalf("pass %d: UA9001 is %+v and UA9002 %+v, want the first with the pilots", i+1, a, b)
 		}
 	}

@@ -361,10 +361,14 @@ func TestReservePilotsFlyAFerryAndNoCabinCrew(t *testing.T) {
 }
 
 // Pilots of the hub fly an aircraft that stood for the night away from a
-// crew base. N000UA is at Los Angeles, which is no crew base, and its line
-// begins at Chicago with the 0600. The airline sent 2 reserve pilots of
-// Chicago in the night, and they are at the aircraft at 0600: the ferry of
-// 4 hours is in at 1000. The duty is a layover for them.
+// crew base, and a leg brings them to it. N000UA is at Los Angeles, which
+// is no crew base, and its line begins at Chicago with the 0600. No pilot
+// is at Los Angeles: a ferry that names no flight for the pilots does not
+// fly. 2 reserve pilots of Chicago ride the 1155 of N001UA, which is at
+// Los Angeles at 1625. The ferry leaves 30 minutes later, at 1655, and the
+// ferry of 4 hours is in at 2055. The duty is a layover for them. Until 1
+// January 2027 the pilots were at the aircraft at 0600 with no leg that
+// carried them.
 func TestPilotsOfTheHubFlyAnAircraftThatStoodForTheNight(t *testing.T) {
 	m := outstationWorld()
 	w := New(m, day, nil)
@@ -383,9 +387,22 @@ func TestPilotsOfTheHubFlyAnAircraftThatStoodForTheNight(t *testing.T) {
 	if a := p.Of(first); a.Reason != "no aircraft: N000UA is at LAX" {
 		t.Fatalf("the 0600 from Chicago with the aircraft at Los Angeles: %+v", a)
 	}
-	fe, _ := p.AddFerry(m, dayplan.Ferry{Carrier: "UA", Aircraft: "N000UA", From: "LAX", To: "ORD", Dep: dayplan.FerryNotice, Block: 240, Before: dayplan.Key(first)}, 0)
-	if fe.Failed != "" || fe.Out != 6*60 || fe.In != 10*60 || !fe.Reserve {
-		t.Fatalf("the ferry: %+v", fe)
+	ask := dayplan.Ferry{Carrier: "UA", Aircraft: "N000UA", From: "LAX", To: "ORD", Dep: dayplan.FerryNotice, Block: 240, Before: dayplan.Key(first)}
+	fe, _ := p.AddFerry(m, ask, 0)
+	if want := "no crew is with N000UA at LAX: the reserve crew is at ORD, and N000UA is at LAX: a crew comes to an aircraft only on a leg that flies there"; fe.Failed != want {
+		t.Fatalf("the ferry with no flight for the pilots: %+v\nwant it not to fly: %s", fe, want)
+	}
+	if got := called(r); len(got) != 0 {
+		t.Fatalf("the reserves that are called for a ferry that does not fly: %v", got)
+	}
+	ride := m.Flights[6]
+	if ride.From != "ORD" || ride.To != "LAX" || ride.Tail != "N001UA" || ride.DepMin != 11*60+55 || ride.ArrMin != 16*60+25 {
+		t.Fatalf("the flight that the pilots ride: %+v", ride)
+	}
+	ask.Base, ask.Ride = "ORD", &ride
+	fe, _ = p.AddFerry(m, ask, 0)
+	if fe.Failed != "" || fe.Out != 16*60+55 || fe.In != 20*60+55 || !fe.Reserve {
+		t.Fatalf("the ferry: %+v\nwant off 1655, in 2055", fe)
 	}
 	ds := r.duties["UA/N000UA/"+fe.Number]
 	if ds == nil || len(ds.crew) != 2 || !ds.layover || ds.base != "ORD" {
@@ -402,8 +419,9 @@ func TestPilotsOfTheHubFlyAnAircraftThatStoodForTheNight(t *testing.T) {
 // long-haul aircraft of 300 seats, each with a 1000 from Chicago of 13
 // hours. N900UA stood for the night at Los Angeles, which is no crew base.
 // A ferry of 10 hours to Chicago is flown by 1 captain and 2 first
-// officers, reserves of the long-haul fleet at Chicago: off at 0600, in at
-// 1600. A ferry of 13 hours is over 12 and has 2 captains and 2 first
+// officers, reserves of the long-haul fleet at Chicago. They ride the 1145
+// of N000UA, which is at Los Angeles at 1615: off at 1645, in 10 hours
+// later. A ferry of 13 hours is over 12 and has 2 captains and 2 first
 // officers. 2 pilots may not fly either: the limit of flight time without
 // relief is 9 hours.
 func TestALongFerryHasReliefPilots(t *testing.T) {
@@ -425,8 +443,12 @@ func TestALongFerryHasReliefPilots(t *testing.T) {
 		if a := p.Of(long); a.Reason != "no aircraft: N900UA is at LAX" {
 			t.Fatalf("the 1000 of N900UA: %+v", a)
 		}
-		fe, _ := p.AddFerry(m, dayplan.Ferry{Carrier: "UA", Aircraft: "N900UA", From: "LAX", To: "ORD", Dep: dayplan.FerryNotice, Block: tc.block, Before: dayplan.Key(long)}, 0)
-		if fe.Failed != "" || fe.Out != 6*60 || fe.In != 6*60+tc.block {
+		ride := m.Flights[2]
+		if ride.From != "ORD" || ride.To != "LAX" || ride.DepMin != 11*60+45 || ride.ArrMin != 16*60+15 {
+			t.Fatalf("the flight that the pilots ride: %+v", ride)
+		}
+		fe, _ := p.AddFerry(m, dayplan.Ferry{Carrier: "UA", Aircraft: "N900UA", From: "LAX", To: "ORD", Dep: dayplan.FerryNotice, Block: tc.block, Before: dayplan.Key(long), Base: "ORD", Ride: &ride}, 0)
+		if fe.Failed != "" || fe.Out != 16*60+45 || fe.In != 16*60+45+tc.block {
 			t.Fatalf("the ferry of %d minutes: %+v", tc.block, fe)
 		}
 		ds := r.duties["UA/N900UA/"+fe.Number]

@@ -383,6 +383,21 @@ of its own line.
 `laws.Boarding.Check` is the function of the move that flies a leg. Its
 refusal is the reason of a flight that has no crew.
 
+`laws.Sending.Check` is the function of the moves that bring a crew to
+an aircraft at another airport: the reserve pilots of a ferry. A member
+is at an airport because a leg that flew brought the member there,
+because the member's day before ended there, or because it is the
+member's crew base. A crew that is sent rides a leg of the carrier that
+flies from its base to the airport of the aircraft, and reports 1 hour
+before that leg. With no such leg the crew is not at the aircraft, and
+the refusal is the reason of a ferry that does not fly. A crew of a
+duty reports where the night left its aircraft only at its own base.
+The roster does not yet know where the day before left a member: a duty
+that begins away from a crew base has members of the base, and the
+picture has them at the first station of the duty
+([known-defects.md](known-defects.md), "Open: cancellations and
+recovery").
+
 The limits, and where the model is simpler:
 
 | Limit | The rule | The page | The model |

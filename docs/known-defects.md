@@ -2282,9 +2282,9 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   cancelled, or the roster no longer gave the crew, the leg was cancelled
   for its crew again and nothing said what became of the positioned crew.
   The reason of the leg now says it: "and the reserve crew from ORD does
-  not come", with the cause. Still open: a positioned crew that has
-  reported for its ride is asked of the roster again each time the plan
-  is made, and another leg of the same pass can take its members first.
+  not come", with the cause. The part that was still open, a positioned
+  crew that has reported for its ride, was fixed on 1 January 2027: see
+  "A positioned crew that was in the air lost its leg" in this list.
 - **A ferry left legs with no aircraft and answered done.** The stream
   "tools" found it on 31 December 2026. The swap lever refused a swap that
   left a leg with no aircraft, and the ferry lever did not. A ferry can
@@ -2879,6 +2879,48 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   of the list in the script, each with its open entry in this file. A
   test holds each line of the list against the entries, and the count
   of the lines (`internal/laws/gate_test.go`).
+- **The ferry of the night had pilots whom no leg carried.** 2 live
+  worlds showed it on 1 January 2027 after their first midnight, as 4
+  and then 6 breaches of L4: "captain A5-CA-00256 is at LYS (the duty
+  began there), and A59071 leaves LRH at 0600". An aircraft had stood
+  the night at a station that is no crew base, and the plan had pilots
+  of the crew base at it from 0600, "sent when the day before ended"
+  (`internal/dayplan/lines.go`, `ownCrew`). The pilots of such a ferry
+  now ride a flight of the carrier from a crew base to the aircraft, as
+  the pilots of each other ferry from such a station do, and the ferry
+  leaves 30 minutes after that flight is in. With no such flight the
+  ferry does not fly, the aircraft stays, and the lever and the desk
+  say why in the words of the crew member's machine (`laws.Sending`).
+  The desk tries the first 3 flights that fly: it had the first 3 of the
+  schedule, and found no ride when those were cancelled.
+- **A crew reported where the night left its aircraft, at an airport
+  that was not its base.** Found on 1 January 2027 with the fault above:
+  with the ferry gone, the gate's world had 4 breaches of L4 at a leg of
+  the schedule, "captain A5-CA-00220 is at ORY (the duty began there),
+  and A5238 LRH-ORY leaves LRH at 0944". The plan had the crew of a duty
+  report at each airport where the night had left the aircraft of the
+  duty. No leg had brought the crew there. The crew now reports there
+  only when that airport is its own crew base. At another airport the
+  leg has an aircraft and no crew: it is cancelled for crew, with the
+  refusal of the crew member's machine, unless a reserve crew is
+  positioned for it (`internal/dayplan/lines.go`, `reportAtAircraft`).
+  The picture of the laws has a member whose first leg leaves the
+  member's own base at that base (`internal/sim/laws.go`). This costs
+  flights on the day after an aircraft is left out of place: the figures
+  of the 14 days in [noc.md](noc.md) are from before it.
+- **A positioned crew that was in the air lost its leg.** The rest of
+  the owner's report of 31 December 2026, "a positioned reserve crew can
+  vanish without a word". Each time the plan was made again it took the
+  callout of a positioned crew back and asked the roster again at the
+  turn of the leg. A leg that the pass worked first could have the
+  members, and the leg lost a crew that had reported for its ride or was
+  in the air to it. A positioned crew that has reported, 1 hour before
+  the flight that it rides, now stands: the roster keeps its callout,
+  the leg waits for it, and no other leg of the pass has its members. A
+  crew that has not reported is at its base and can be taken. A crew
+  whose ride is cancelled, or that cannot fly the leg at its new time,
+  does not come, and its members are on call again
+  (`internal/dayplan/lines.go`, `riding` in `work`, and `relieve`).
 
 ## Open: the day and its clock
 
@@ -4104,6 +4146,33 @@ the fixed list, because the world still flies the schedule of before.
   those. The tool gives the answer of the route whole, and a test holds
   that. The ready lever and the crew levers have tests through the tool
   too, on a booted world.
+- **The pilots of a ferry ride only a flight of the carrier.** An
+  aircraft at a station that is no crew base is ferried by pilots of a
+  crew base who ride a flight of the carrier from that base to the
+  station on the day. A real carrier also sends a crew by road, or on a
+  flight of another carrier. With no flight of its own the ferry does
+  not fly, and the aircraft stays until a flight goes there. The same
+  limit holds for a positioned crew. Found on 1 January 2027.
+- **A duty that begins away from a crew base has a crew that no leg
+  brought there.** The roster gives each duty to members of the crew
+  base for the station where the duty begins, in their turn, and does
+  not ask where the day before left a member. The picture of the laws
+  has each member at the first station of the duty, so L4 says nothing
+  of it. On the gate's world of 12 carriers, as planned for 2 days with
+  no loop on 1 January 2027: of the 2,211 duties of day 2, 458 begin at
+  the crew base of their members and 1,753 begin away from it. In 5 of
+  the 1,753 each member ended day 1 at that station, and in 1,748 a
+  member or more did not. 1,004 members begin a duty of day 2 at their
+  base after day 1 left them at another airport. A crew that the day
+  before left with its aircraft at a station is not the crew of that
+  aircraft on the next day. Not changed: the answer is a roster that
+  pairs the duties of 2 days, and it changes the crews of each day.
+- **A ferry and a positioned crew keep their time when their ride is
+  late.** The time of a ferry whose pilots ride a flight, and of a leg
+  that waits for a positioned crew, is worked out when the line of the
+  ferry or of the leg is worked. A later delay or cancellation of the
+  ride is in another line, and that line does not have the first line
+  worked again. Not measured: read in the code on 1 January 2027.
 
 ## Open: passengers and bags
 
