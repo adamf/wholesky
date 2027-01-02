@@ -108,13 +108,14 @@ type waitChoice struct {
 	// Saved is the passengers who make the flight because it waits, and
 	// Left the passengers who miss it all the same.
 	Saved, Left int
-	// Delay is what the scorecard charges for the wait, and Missed what
-	// it charges for the passengers left, in cents.
-	Delay, Missed int64
+	// Delay is what the scorecard charges for the wait, Missed what it
+	// charges for the passengers left, and Made what the late arrivals owe
+	// the passengers that the wait brings, in cents (Sim.owedMade).
+	Delay, Missed, Made int64
 }
 
 // Cost is what the choice costs the carrier, in cents.
-func (c waitChoice) Cost() int64 { return c.Delay + c.Missed }
+func (c waitChoice) Cost() int64 { return c.Delay + c.Missed + c.Made }
 
 func (c waitChoice) key() string {
 	if c.Minutes == 0 {
@@ -146,6 +147,10 @@ func (s *Sim) waitChoices(f world.Flight, late []host.LateConnection) []waitChoi
 				left = append(left, host.Missed{Flight: f, Inbound: lc.Inbound, Pax: lc.Pax, Late: lc.Late, Room: lc.Room + m})
 			} else {
 				c.Saved += lc.Pax
+				// A passenger whom the wait brings made the connection, and
+				// the scorecard then has what the late arrival owes for it.
+				o := s.owedMade(host.Missed{Flight: f, Inbound: lc.Inbound, Pax: lc.Pax, Late: lc.Late, Room: lc.Room + m})
+				c.Made += int64(lc.Pax) * (o.Compensation + o.Care)
 			}
 		}
 		c.Missed = s.misconnectCost(left)

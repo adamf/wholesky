@@ -151,7 +151,7 @@ func (s *Sim) diversionOf(f world.Flight, fate dayplan.Flight, passengers int, p
 	intra := rights.Intra(reg, from.Country, to.Country)
 	owed := rights.For(rights.Disruption{Regime: reg, KM: f.KM, Intra: intra, Domestic: intra, Cause: s.causeOf(f, fate, reg),
 		ArrDelay: d.Late, DepDelay: d.Late, Overnight: how == flownOn})
-	d.Owed = int64(s.owedHere(f, passengers)) * (owed.Compensation + owed.Care)
+	d.Owed = int64(s.owedHere(f, passengers))*(owed.Compensation+owed.Care) + s.madeCost(f, passengers)
 	switch {
 	case pos < float64(landed):
 		d.Where = "on the flight"

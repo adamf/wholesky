@@ -78,7 +78,9 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 		for i := range line {
 			line[i].Tail = "T" + code
 		}
-		return append(line, leg(code, "0200", hub, to, 630, 200, km2, 80), leg(code, "0202", hub, to, 1030, 200, km2, 80))
+		// 0204 goes back from the hub at 13:30, 270 minutes after 0100 is
+		// to land: a passenger off 0100, which lands at 12:00, makes it.
+		return append(line, leg(code, "0200", hub, to, 630, 200, km2, 80), leg(code, "0202", hub, to, 1030, 200, km2, 80), leg(code, "0204", hub, from, 810, 60, km1, 80))
 	}
 	m := &world.Manifest{
 		Airports: []world.Airport{
@@ -145,11 +147,11 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 		for i := 0; i < n; i++ {
 			// Each fifth booking of the second flight is a party of 2.
 			seats := 1
-			if f.Number == "0200" && i%5 == 0 {
+			if (f.Number == "0200" || f.Number == "0204") && i%5 == 0 {
 				seats = 2
 			}
 			surname := fmt.Sprintf("ONCE%c%c", 'A'+i/26, 'A'+i%26)
-			rec := &pnr.PNR{RecordLocator: fmt.Sprintf("%s%s%02d", f.Carrier, f.Number[1:3], i), Status: pnr.StatusTicketed,
+			rec := &pnr.PNR{RecordLocator: fmt.Sprintf("%s%s%s%02d", f.Carrier, f.Number[1:2], f.Number[3:4], i), Status: pnr.StatusTicketed,
 				Segments: []pnr.Segment{{Ref: 1, Type: pnr.SegmentAir, Carrier: f.Carrier, FlightNum: f.Number, Class: "Y", Depart: day, WireDate: wire,
 					DepartTime: hhmmDigits(f.DepMin), Board: f.From, Off: f.To, Status: "HK", Seats: seats}},
 			}
@@ -282,6 +284,21 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 		if len(choices) != 2 || choices[0].Left != 3 || choices[0].Missed != 134100 || choices[1].Minutes != 10 || choices[1].Saved != 2 || choices[1].Left != 1 || choices[1].Missed != 1500 {
 			t.Errorf("the desk's choices are %+v\nwant 3 passengers left for 134100 cents with no wait, and 1 left for 1500 with a wait of 10 minutes", choices)
 		}
+		// The 2 passengers whom the wait brings made the connection off
+		// 0100, which is 180 minutes late for the carrier's cause: 0100
+		// owes each the meal, and the desk counts 3,000 cents for them, as
+		// the scorecard does (owedMade). With no wait nobody is brought.
+		if choices[0].Made != 0 || choices[1].Made != 3000 || choices[1].Cost() != choices[1].Delay+1500+3000 {
+			t.Errorf("the desk counts %d cents for the passengers whom no wait brings and %d for the 2 whom the wait brings, want 0 and 3000: %+v", choices[0].Made, choices[1].Made, choices)
+		}
+		// A flight that leaves 125 minutes late and lands 115 late has no
+		// sum of its own in the scorecard, and owes the passengers whom
+		// the wait brings nothing.
+		s.fate.Update(in, func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty, Own: 125, DepDelay: 125, ArrDelay: 115} })
+		if c := s.waitChoices(out, []host.LateConnection{{Inbound: in, Pax: 2, Late: room + 5, Room: room, Wait: 10}}); len(c) != 2 || c[1].Made != 0 {
+			t.Errorf("0100 lands 115 minutes late: the desk's choices are %+v, want nothing for the 2 whom the wait brings", c)
+		}
+		s.fate.Update(in, func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty, Own: 180, DepDelay: 180, ArrDelay: 180} })
 	}
 	// A delay has the cause of the event that began it (cause.go). A slot
 	// of air traffic control holds 0050 for 180 minutes, and 0060 and 0100
@@ -492,5 +509,65 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 	})
 	if d := s.diversionOf(in, s.fate.Of(in), onFirst, 900); d == nil || d.Late != 180 || d.Owed != 0 || d.Cost != 50000 {
 		t.Errorf("the diversion of AC0100 behind a slot on 0050 is %+v\nwant the passengers 180 minutes late, nothing owed, and 50000 cents for the way on", d)
+	}
+	// A passenger who makes a connection off a late flight (docs/laws.md,
+	// C4). 0100 is 180 minutes late for the carrier's cause again, and
+	// lands at 12:00. 0204 leaves the hub at 13:30 with 60 bookings, and
+	// the counter counts K of its 72 passengers as connecting off 0100:
+	// each makes the flight. 0100 owes each of them the meal, 1,500 cents,
+	// and no compensation: the delay at the final destination is 0204's,
+	// and 0204 is on time. The line is (40 - M - K) passengers in full, K
+	// meals, and the M who missed 0200:
+	//
+	//	Regulation 261, K = 9    14 * 28,500 + 9 * 1,500 + 17 * 44,700 = 1,172,400
+	//	Canada, K = 6            20 * 30,700 + 6 * 1,500 + 14 * 52,600 = 1,359,400
+	//	United States, K = 2     33 *  1,500 + 2 * 1,500 +  5 *  1,500 =    60,000
+	//
+	// Before 1 January 2027 the K passengers were owed in full for 0100:
+	// 1,415,400, 1,534,600 and 60,000.
+	for _, code := range codes {
+		for _, n := range []string{"0050", "0060", "0200", "0202", "0204"} {
+			s.fate.Update(by[code+n], func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty} })
+		}
+		s.fate.Update(by[code+"0100"], func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty, Own: 180, DepDelay: 180, ArrDelay: 180} })
+	}
+	for i, c := range []struct {
+		made int
+		want int64
+	}{{9, 1172400}, {6, 1359400}, {2, 60000}} {
+		code := codes[i]
+		tn, back := s.Tenants[code], by[code+"0204"]
+		book(back, 60)
+		if err := tn.SendPNL(ctx, back, day); err != nil {
+			t.Fatal(err)
+		}
+		key := dcs.Key{Flight: back.Carrier + back.Number, Date: wire, Board: back.From}
+		for wait := time.Now().Add(30 * time.Second); ; time.Sleep(20 * time.Millisecond) {
+			if fl, err := tn.DCS.Flight(key); err == nil && fl.Counts().Listed == onSecond {
+				break
+			}
+			if time.Now().After(wait) {
+				t.Fatalf("the name list of %s never had its %d passengers", flightName(back), onSecond)
+			}
+		}
+		for _, minutes := range []int{150, 120, 90, 60, 46} {
+			if err := tn.CheckIn(ctx, back, day, minutes); err != nil {
+				t.Fatalf("the counter's wave of %d for %s: %v", minutes, flightName(back), err)
+			}
+		}
+		made := 0
+		for _, x := range tn.Made() {
+			if x.Flight.Number != "0204" || x.Inbound.Number != "0100" || x.Late != 180 {
+				t.Fatalf("%s: the counter keeps %+v for a party that made a connection, want 0204 off 0100, 180 minutes late", code, x)
+			}
+			made += x.Pax
+		}
+		if made != c.made {
+			t.Errorf("%s: %d passengers made 0204 off 0100, and the figures of the test are for %d", code, made, c.made)
+			continue
+		}
+		if got := w.scoreAt(code, 900).Costs["passenger rights"]; got != c.want {
+			t.Errorf("%s: with %d passengers who made their connection the line passenger rights is %d cents, want %d", code, made, got, c.want)
+		}
 	}
 }

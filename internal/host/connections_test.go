@@ -116,6 +116,21 @@ func TestTheCounterKeepsWhyAPartyMissed(t *testing.T) {
 				t.Fatalf("the counter keeps %+v: want an arrival %d minutes late, a room of %d minutes, and cancelled %v", m, late, room, cancelled)
 			}
 		}
+		// The counter keeps the parties that made the connection too: each
+		// connecting passenger is in 1 of the 2 lists.
+		made := 0
+		for _, m := range tn.Made() {
+			made += m.Pax
+			if m.NoFlight || m.Late != late || m.Room != room {
+				t.Fatalf("the counter keeps %+v for a party that made the connection: want an arrival %d minutes late and a room of %d minutes", m, late, room)
+			}
+		}
+		if want := connected - missed; !cancelled && made != want {
+			t.Fatalf("%d passengers made the connection in the counter's list, want the %d of the %d connecting who did not miss", made, want, connected)
+		}
+		if cancelled && made != 0 {
+			t.Fatalf("%d passengers made a connection off a cancelled arrival", made)
+		}
 		return connected, missed, hadTheTime
 	}
 	connected, missed, had := counter(in, out)
@@ -162,6 +177,25 @@ func TestTheCounterKeepsWhyAPartyMissed(t *testing.T) {
 		}
 		if got != want || want == 0 || here == 0 {
 			t.Errorf("the arrival cancelled: %d passengers are counted as missed and %d are here; want the %d whose booking has the flight, and the others here", got, here, want)
+		}
+	}
+	// A party that made the connection at 1 wave of the counter and
+	// misses it at the next, because the arrival is later, is in the list
+	// of those that missed and not in the list of those that made it.
+	{
+		minutes := 0
+		tn := &Tenant{flights: []world.Flight{in, out}, missed: map[string]Missed{},
+			inboundDelay: func(world.Flight, time.Time) int { return minutes }}
+		for _, pt := range parties {
+			tn.arrival(pt, out, day)
+		}
+		before := len(tn.Made())
+		minutes = 300
+		for _, pt := range parties {
+			tn.arrival(pt, out, day)
+		}
+		if before == 0 || len(tn.Made()) != 0 || len(tn.Missed()) != before {
+			t.Errorf("%d parties made the connection with the arrival on time; with the arrival 300 minutes late %d are in the list of those that made it and %d missed, want 0 and %d", before, len(tn.Made()), len(tn.Missed()), before)
 		}
 	}
 	// The room is the limit: an arrival that is late by the room left the

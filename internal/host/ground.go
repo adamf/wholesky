@@ -961,6 +961,7 @@ func (t *Tenant) arrival(pt party, f world.Flight, day time.Time) (minutesOut in
 			if e.f.To == f.From && t.inboundCancelled(e.f, day) {
 				t.missedMu.Lock()
 				t.missed[pt.key+f.Carrier+f.Number] = Missed{Flight: f, Inbound: e.f, Pax: len(pt.pax), NoFlight: true}
+				delete(t.made, pt.key+f.Carrier+f.Number)
 				t.missedMu.Unlock()
 				return 0, nil, false
 			}
@@ -973,6 +974,9 @@ func (t *Tenant) arrival(pt party, f world.Flight, day time.Time) (minutesOut in
 		// counted as a missed connection, and the passengers of the
 		// cancelled flight were counted too.
 		connects = false
+		t.missedMu.Lock()
+		delete(t.made, pt.key+f.Carrier+f.Number)
+		t.missedMu.Unlock()
 	}
 	if connects {
 		delay, held := 0, 0
@@ -987,9 +991,20 @@ func (t *Tenant) arrival(pt party, f world.Flight, day time.Time) (minutesOut in
 			// Misconnected: they are not on this flight.
 			t.missedMu.Lock()
 			t.missed[pt.key+f.Carrier+f.Number] = Missed{Flight: f, Inbound: inb, Pax: len(pt.pax), Late: delay, Room: slack + held}
+			delete(t.made, pt.key+f.Carrier+f.Number)
 			t.missedMu.Unlock()
 			return 0, nil, false
 		}
+		// The party makes the connection. The counter keeps it, as it
+		// keeps a party that misses: the law owes a connecting passenger
+		// by the delay at the final destination, and the flight that
+		// brought the party late owes it the care only.
+		t.missedMu.Lock()
+		if t.made == nil {
+			t.made = map[string]Missed{}
+		}
+		t.made[pt.key+f.Carrier+f.Number] = Missed{Flight: f, Inbound: inb, Pax: len(pt.pax), Late: delay, Room: gap - t.connectTime(inb, f) + held}
+		t.missedMu.Unlock()
 		arrives := gap - delay + held // minutes before the departure leaves
 		conn := &dcs.Connection{Flight: inb.Carrier + inb.Number, Date: strings.ToUpper(day.Format("02Jan")), Station: f.From, Dest: f.To}
 		// A passenger who makes the connection was checked in where the
@@ -1144,6 +1159,19 @@ func (t *Tenant) Misconnected() int {
 	return n
 }
 
+// Made is the parties that made a connection today: the departure, the
+// arrival that brought the party, and how late that arrival was when the
+// counter last counted the party.
+func (t *Tenant) Made() []Missed {
+	t.missedMu.Lock()
+	defer t.missedMu.Unlock()
+	out := make([]Missed, 0, len(t.made))
+	for _, m := range t.made {
+		out = append(out, m)
+	}
+	return out
+}
+
 // Missed is the parties that missed a connection today.
 func (t *Tenant) Missed() []Missed {
 	t.missedMu.Lock()
@@ -1265,6 +1293,7 @@ func (t *Tenant) NewDay() {
 	t.resetReaccom()
 	t.missedMu.Lock()
 	t.missed = map[string]Missed{}
+	t.made = map[string]Missed{}
 	t.denied = nil
 	t.missedMu.Unlock()
 	for _, m := range lifted {

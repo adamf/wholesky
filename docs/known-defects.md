@@ -3065,6 +3065,22 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   connections went from 5,112 to 5,017, and the passengers carried from
   695,966 to 696,060. The sums of the 28 cancelled flights have 461.8
   thousand dollars for 4,726 passengers.
+- **A passenger who made a connection off a late flight was owed in full
+  for the late flight, and the desk counted the passenger at nothing.**
+  The sum of a late flight had each passenger that the flight carried,
+  less those who missed a connection. A passenger who made the next
+  flight is at the final destination with that flight, and the law counts
+  the delay there. The desk that holds a departure counted a passenger
+  whom its wait brings as owed nothing, so the desk and the scorecard had
+  2 answers. The counter now keeps the parties that made a connection
+  (`host.Tenant.Made`), and 1 function says what the flight that came late
+  owes such a passenger: the care of its own delay, and no compensation
+  (`owedMade`). The sum of the late flight and the desk both ask it. On 30
+  January 2027 with the 8 carriers of the measure, 372 passengers made a
+  connection off a flight 2 hours late: the sums of the late flights had
+  11.9 thousand dollars for them and now have 9.6, the meals. The line
+  passenger rights went from 1,865.5 to 1,863.2 thousand dollars, and the
+  desk held the same departures.
 
 ## Open: the day and its clock
 

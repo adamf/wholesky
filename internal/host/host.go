@@ -251,6 +251,9 @@ type Tenant struct {
 	delayCodes func(world.Flight, time.Time) []DelayCode
 	missedMu   sync.Mutex
 	missed     map[string]Missed
+	// made is the parties that made a connection today, as missed is those
+	// that missed one.
+	made map[string]Missed
 	// denied is the passengers denied boarding today, and shown is how
 	// revenue management hears who came for a closed flight.
 	denied []Denied

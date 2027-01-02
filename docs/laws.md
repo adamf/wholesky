@@ -713,7 +713,7 @@ which passengers each sum keeps:
 
 | Sum | Passengers | Owed by |
 | --- | --- | --- |
-| The late flight's own (`owedHere`) | the passengers that the flight carried, less those who missed a connection off it: the passengers whose booking ends at its airport, and those who made their next flight | the flight's own delay. For a flight that lands at another airport, the time at which the passengers are at their own airport |
+| The late flight's own (`owedHere`, `madeCost`) | the passengers that the flight carried, less those who missed a connection off it. Those who made their next flight are owed the care only | the flight's own delay. For a flight that lands at another airport, the time at which the passengers are at their own airport |
 | The missed connections (`misconnectCost`) | each passenger who missed a flight because the flight before it was late | the delay at the final destination of the booking |
 
 An example, which is the test
@@ -859,13 +859,17 @@ passenger whom the counter's draw gives a cancelled arrival that is not of
 the booking was not on that flight: the passenger does not connect, and
 comes for the departure.
 
-The model does not hold C4 for 1 kind of passenger. A passenger who
-connects off a late flight and makes the next flight is in the late
-flight's own sum, and the law counts the delay at the final destination,
-which is the next flight's. The counter draws the arrival that a passenger
-connects off, and that arrival is not a flight of the passenger's booking.
-`docs/known-defects.md` has the entry, with what it was on a day of 8
-carriers.
+A passenger who connects off a late flight and makes the next flight is at
+the final destination with the next flight. The compensation is by the
+delay there, and the sum of the next flight has the passenger for it. The
+flight that came late owes the passenger the care of its own delay, and no
+compensation (`owedMade` in `internal/sim/airline.go`). The counter keeps
+the parties that made a connection as it keeps those that missed
+(`host.Tenant.Made`). The desk that holds a departure counts a passenger
+whom its wait brings by the same function, so the desk and the scorecard
+have 1 answer. The counter draws the arrival that a passenger connects off:
+that arrival is not a flight of the passenger's booking, but for a
+cancelled arrival.
 
 Not read: Article 2(h) of Regulation 261 on a page of the regulation: the
 judgment quotes it. Not read: Canada's regulations themselves on a

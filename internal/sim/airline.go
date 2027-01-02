@@ -512,7 +512,7 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 					// passenger who missed a flight here is in the sum of
 					// the missed connections below (owedHere).
 					owed := w.s.owed(f, fate, false)
-					sc.Costs["passenger rights"] += int64(w.s.owedHere(f, booked)) * (owed.Compensation + owed.Care)
+					sc.Costs["passenger rights"] += int64(w.s.owedHere(f, booked))*(owed.Compensation+owed.Care) + w.s.madeCost(f, booked)
 				}
 			}
 		default:
@@ -770,9 +770,71 @@ func (s *Sim) missedOff(f world.Flight) int {
 	return n
 }
 
-// owedHere is the passengers of a flight whom the law owes by the time at
-// which the flight brings them to its airport: the passengers that the
-// flight carried, less those who missed a connection off it.
+// madeOff is the passengers who made a connection off a flight of the
+// day, as the counters of the carrier's departures count them.
+func (s *Sim) madeOff(f world.Flight) []host.Missed {
+	t := s.Tenants[f.Carrier]
+	if t == nil {
+		return nil
+	}
+	var out []host.Missed
+	for _, m := range t.Made() {
+		if m.Inbound.Number == f.Number && m.Inbound.From == f.From {
+			out = append(out, m)
+		}
+	}
+	return out
+}
+
+// owedMade is what the law owes a passenger who made a connection off a
+// flight that came late, for that flight. The passenger is at the final
+// destination of the booking with the next flight, and the compensation
+// is by the delay there: the sum of the next flight has the passenger for
+// it. The flight that came late owes the care of its own delay, and no
+// compensation (docs/laws.md, C4). A flight that is not late enough for a
+// sum of its own owes nothing. The sum of a late flight and the desk that
+// holds a departure both ask this.
+func (s *Sim) owedMade(m host.Missed) rights.Owed {
+	in := m.Inbound
+	fate := s.fateOf(in)
+	if fate.Cancelled {
+		return rights.Owed{}
+	}
+	if _, _, there, _, ok := s.carriedOn(in, fate); ok {
+		// The flight landed at another airport: the care is by the time
+		// at which its passengers are at their own airport.
+		late := there - in.ArrMin
+		from, to := s.airports[in.From], s.airports[in.To]
+		reg := rights.Of(from.Country, to.Country, s.carriers[in.Carrier].Country)
+		intra := rights.Intra(reg, from.Country, to.Country)
+		o := rights.For(rights.Disruption{Regime: reg, KM: in.KM, Intra: intra, Domestic: intra, Cause: s.causeOf(in, fate, reg), ArrDelay: late, DepDelay: late})
+		return rights.Owed{Care: o.Care}
+	}
+	if fate.DepDelay <= 15 || fate.ArrDelay < 120 {
+		return rights.Owed{}
+	}
+	return rights.Owed{Care: s.owed(in, fate, false).Care}
+}
+
+// madeCost is what a flight that came late owes the passengers who made
+// a connection off it, in cents: no more of them than the flight carried
+// less those who missed.
+func (s *Sim) madeCost(f world.Flight, carried int) int64 {
+	room := max(carried-s.missedOff(f), 0)
+	var cents int64
+	for _, m := range s.madeOff(f) {
+		n := min(m.Pax, room)
+		room -= n
+		o := s.owedMade(m)
+		cents += int64(n) * (o.Compensation + o.Care)
+	}
+	return cents
+}
+
+// owedHere is the passengers of a flight whom the law owes in full by the
+// time at which the flight brings them to its airport: the passengers
+// that the flight carried, less those who missed a connection off it and
+// those who made one (madeCost has those).
 //
 // The law owes a passenger 1 time (docs/laws.md, C4). A passenger with 1
 // booking of 2 flights is owed by the delay at the final destination of
@@ -789,7 +851,11 @@ func (s *Sim) missedOff(f world.Flight) int {
 // arrival. When it draws more than the arrival carried, the arrival has
 // no passenger left in its own sum.
 func (s *Sim) owedHere(f world.Flight, carried int) int {
-	return max(carried-s.missedOff(f), 0)
+	made := 0
+	for _, m := range s.madeOff(f) {
+		made += m.Pax
+	}
+	return max(carried-s.missedOff(f)-made, 0)
 }
 
 // misconnectCost is what a carrier owes the passengers who missed a
