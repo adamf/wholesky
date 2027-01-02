@@ -3415,6 +3415,35 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   database keeps the records of the run before.** Not measured. The
   start of a world takes the books only when the world writes them
   again.
+- **A turn of a carrier's day holds the clock of the world while the
+  book of the new day is written.** On 1 January 2027 a world of 6
+  carriers by the local clock ran for 300 seconds at a pace of 480, with
+  its books in memory, a fill of 0.85 and 2 workers of the fill. 3 days
+  turned, and the clock was held for 16.7, 13.0 and 8.7 seconds. 87 in
+  100 of a turn was the fill of the new day (`fillDayOf`), 5 in 100 the
+  first steps of the early flights, 5 in 100 the wait for the lock of
+  the turn, and 3 in 100 the close of the day. At that pace 1 second is
+  8 minutes of the day: the 3 holds are the time in which the world
+  flies 134, 104 and 70 minutes. A clock for the carrier that turns, with
+  the other carriers not held, would leave that carrier as many minutes
+  behind them, and a passenger who connects between 2 carriers would
+  meet 2 times of day. The start of the world holds the clock 80 to 97
+  seconds for the same work. The cure is step 5 of `docs/the-calendar.md`,
+  the book of 2 dates: the book of the new day is written while the
+  clock runs, and the turn loads nothing.
+- **A world that is stopped does not wait for each of its goroutines.**
+  `Sim.Stop` ends the day's loop, and it waits for the loop and for the
+  desks at work, 2 seconds at the most. A small world has about 80
+  goroutines more: the links of the tenants, the readers of the lobby
+  and of the scores, the taps of the bus, and those of the jetway nodes.
+  They end when the context of the world ends, and Stop does not wait
+  for them. On a machine with no other work each of a world that only
+  booted was gone 50 ms after Stop. Of a world that flew, 5 were there
+  when Stop returned, 2 after 2 seconds and 0 after 10. A process that
+  stops a world and then reads its files or its memory at once can meet
+  a goroutine that still runs. To wait for each, each of the 88 `go`
+  statements of `internal/sim` and `internal/host` must start its
+  goroutine through 1 function of the world.
 
 ## Open: the schedule by the local clock
 
