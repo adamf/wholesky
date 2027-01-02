@@ -287,17 +287,45 @@ func backMinute(free *[]int, ready int) int {
 	return max(at, ready)
 }
 
+// nightStep is the most flights that a night rule moves to 1 step of 5
+// minutes at an airport. It is the world's own: 4 in 5 minutes are 48 in
+// an hour, and the tables have 41 take-offs at Frankfurt in the hour
+// before its ban.
+const nightStep = 4
+
 // open is the minute nearest to from, in steps of 5 and not before
 // floor, that no night rule closes to the flight. Of 2 minutes that are
 // as near, it is the earlier one. A flight that each minute of a day is
 // closed to leaves at from.
+//
+// A flight that a rule moves does not take a step of 5 minutes in which
+// the rule has moved nightStep flights to the runway of that airport:
+// it takes the nearest step with room. Until 1 January 2027 each flight
+// that a rule moved took the same last minute before the ban. 37 flights
+// left the gates of Frankfurt at 20:45 UTC and 29 those of Munich, and
+// no runway takes 37 aircraft in 1 minute.
 func (p *localPlan) open(f *Flight, from, floor int) int {
 	from = max(from, floor)
-	for k := 0; k < 24*60; k += 5 {
+	ruled, _ := p.nights.Moves(f.From, f.To, from, from+f.BlockMin, from, from+f.BlockMin)
+	if ruled == "" {
+		// No rule closes the minute: the flight is not moved.
+		return from
+	}
+	for k := 5; k < 24*60; k += 5 {
 		for _, t := range []int{from - k, from + k} {
-			if t >= floor && !p.nights.Closed(f.From, f.To, t, t+f.BlockMin) {
-				return t
+			if t < floor || p.nights.Closed(f.From, f.To, t, t+f.BlockMin) {
+				continue
 			}
+			_, at := p.nights.Moves(f.From, f.To, from, from+f.BlockMin, t, t+f.BlockMin)
+			step := ruled + "/" + strconv.Itoa(at/5)
+			if p.moved[step] >= nightStep {
+				continue
+			}
+			if p.moved == nil {
+				p.moved = map[string]int{}
+			}
+			p.moved[step]++
+			return t
 		}
 	}
 	return from

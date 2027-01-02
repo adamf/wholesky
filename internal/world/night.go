@@ -176,6 +176,24 @@ func (n *Nights) Closed(from, to string, dep, arr int) bool {
 	return false
 }
 
+// Moves says which airport's rule closes a flight that leaves its gate at
+// dep and is at its gate at arr, and the minute of the day at which the
+// flight takes off there, or lands there: the airport where it leaves
+// first, and "" for a flight that no rule closes. at is that minute for
+// the same flight at other minutes of its gates, dep2 and arr2.
+func (n *Nights) Moves(from, to string, dep, arr, dep2, arr2 int) (airport string, at int) {
+	if n == nil {
+		return "", 0
+	}
+	if t := n.off[from]; t != nil && t[wrapDay(dep+n.out[from])] {
+		return from, wrapDay(dep2 + n.out[from])
+	}
+	if t := n.on[to]; t != nil && t[wrapDay(arr-n.in[to])] {
+		return to, wrapDay(arr2 - n.in[to])
+	}
+	return "", 0
+}
+
 // Next is the first minute at or after dep at which a flight of block
 // minutes can leave its gate, with no night rule in its way at either
 // airport. It reports false when no minute of a day is open to the

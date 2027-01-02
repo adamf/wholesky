@@ -3081,6 +3081,19 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   11.9 thousand dollars for them and now have 9.6, the meals. The line
   passenger rights went from 1,865.5 to 1,863.2 thousand dollars, and the
   desk held the same departures.
+- **Each flight that a night rule moved took the same last minute
+  before the ban.** The schedule by the local clock moves a flight of
+  the tables that a night rule closes to the nearest open minute. 37
+  flights left the gates of Frankfurt at 20:45 UTC and 29 those of
+  Munich, and no runway takes 37 aircraft in 1 minute. Fixed on 1
+  January 2027: the flights that a rule moves take the steps of 5
+  minutes before the ban in turn, 4 movements of the runway at a step
+  (`nightStep`, `internal/world/flown.go`). The busiest 5 minutes of the
+  day at Frankfurt have 16 departures where they had 37, and those of
+  Munich 11 where they had 29. The fix is of the schedule. It does not
+  take away the flights that the ban of Frankfurt cancels on a flown
+  day: a Monday of 8 carriers had 9 before it and 7 after it, and 5 of
+  the 7 were 71 to 232 minutes late at the gate for other causes.
 
 ## Open: the day and its clock
 
@@ -4003,6 +4016,20 @@ the fixed list, because the world still flies the schedule of before.
   default, and no aircraft breaks a law there, where 343 legs did before
   1 January 2027. The simulator does not read `Manifest.Lines`: a boot
   of such a world with no calendar is to turn it on, or to be refused.
+- **An aircraft of a carrier with a hub begins the day where it did not
+  end the last one.** A line of the schedule is the legs of 1 tail on 1
+  day, and the simulator has an aircraft begin its day where the first
+  leg of its line leaves. 57,631 of the 184,152 lines of the week by the
+  local clock end at another airport than the next line of their tail
+  begins: 1,658 of Lufthansa's 2,290, 5,255 of United's 10,395, and 171
+  of Ryanair's 4,557. Law L1 is held in a day and not over the night, so
+  the report of a flown world has no breach for it. For 50,832 of those
+  lines another line of the same carrier, type and operator begins the
+  next day at that airport, and with the first aircraft in on the first
+  line out 725 have less than 30 minutes: an aircraft of a carrier flies
+  a chain of lines, 1 each day. The manifest has a tail for a flight and
+  no line that follows a line, and the simulator has no aircraft that
+  goes from 1 line to another.
 
 ## Open: cancellations and recovery
 

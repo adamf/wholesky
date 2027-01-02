@@ -3471,6 +3471,16 @@ and none from 22:45. Lufthansa had 77 departures there from 20:00 to
 22:00, and 336 aircraft in lines where it had 359. Frankfurt has 47
 movements from 22:00 to 06:00, and its rule permits an average of 133.
 
+A flight of the tables that a night rule closes moves to the nearest
+open minute. The flights that a rule moves take the steps of 5 minutes
+before the ban in turn, 4 movements of the runway at a step: 4 in 5
+minutes are 48 in an hour, and the tables have 41 take-offs at Frankfurt
+in the hour before its ban. Before this rule 37 flights left the gates
+of Frankfurt at 20:45 UTC. With the rule Lufthansa has 340 aircraft in
+lines, and the world 27,116. On a flown Monday of 8 carriers the ban of
+Frankfurt cancelled 9 flights before the rule and 7 after it: the
+flights that it cancels are late for other causes.
+
 **The world of 31 December 2026, before and after.** The world has
 438 carriers where it had 432, and 101,818 flights on the
 day of the full schedule where it had 105,073. The mean day has

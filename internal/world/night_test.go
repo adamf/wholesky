@@ -449,3 +449,57 @@ func TestTheRoomBeforeABanIsThatOfTheAirport(t *testing.T) {
 		t.Error("a take-off from Frankfurt at 2100 UTC, which is 2300 in the summer, is open")
 	}
 }
+
+// The flights that a night rule moves take the steps before the ban in
+// turn, 4 at a step of 5 minutes.
+//
+// Frankfurt has no room by the local clock, and its ban closes the
+// minutes from 2100 UTC to 0359 UTC. The taxi times of the test are 0.
+// 10 flights of the tables leave Frankfurt at 2130 UTC. The nearest open
+// step is 2055: 4 flights leave then, 4 at 2050 and 2 at 2045. Until 1
+// January 2027 the 10 left at 2055.
+//
+// 6 flights land at Frankfurt at 2150 UTC, after 60 minutes. A take-off
+// and a landing are each 1 movement of the runway. The steps of 2055 and
+// 2050 have their 4 movements, and the step of 2045 has 2: 2 flights
+// land at 2045, which is a gate at 1945, and 4 land at 2040. Hamburg has
+// its own count: 4 flights of 2130 leave it at 2055. A flight of 2000 is open, is not moved and takes no place: 5
+// of them leave at 2000.
+func TestTheFlightsThatANightRuleMovesTakeTheStepsInTurn(t *testing.T) {
+	nights := NewLocalNights(nightAirports, nil)
+	for _, iata := range []string{"FRA", "HAM", "LHR"} {
+		nights.SetTaxi(iata, 0, 0)
+	}
+	p := &localPlan{nights: nights}
+	at := func(from, to string, minute, block, n int) map[int]int {
+		got := map[int]int{}
+		for i := 0; i < n; i++ {
+			f := &Flight{From: from, To: to, BlockMin: block}
+			got[p.open(f, minute, minute-24*60)]++
+		}
+		return got
+	}
+	same := func(got, want map[int]int) bool {
+		if len(got) != len(want) {
+			return false
+		}
+		for k, v := range want {
+			if got[k] != v {
+				return false
+			}
+		}
+		return true
+	}
+	if got := at("FRA", "LHR", 20*60, 90, 5); !same(got, map[int]int{20 * 60: 5}) {
+		t.Errorf("5 flights of 2000, which is open, leave at %v, want 5 at 1200", got)
+	}
+	if got := at("FRA", "LHR", 21*60+30, 90, 10); !same(got, map[int]int{20*60 + 55: 4, 20*60 + 50: 4, 20*60 + 45: 2}) {
+		t.Errorf("10 flights of 2130 leave Frankfurt at %v, want 4 at 1255, 4 at 1250 and 2 at 1245", got)
+	}
+	if got := at("LHR", "FRA", 20*60+50, 60, 6); !same(got, map[int]int{19*60 + 45: 2, 19*60 + 40: 4}) {
+		t.Errorf("6 flights that land at Frankfurt at 2150 leave at %v, want 2 at 1185 and 4 at 1180", got)
+	}
+	if got := at("HAM", "LHR", 21*60+30, 90, 4); !same(got, map[int]int{20*60 + 55: 4}) {
+		t.Errorf("4 flights of 2130 leave Hamburg at %v, want 4 at 1255", got)
+	}
+}

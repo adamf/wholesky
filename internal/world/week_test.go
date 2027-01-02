@@ -286,8 +286,9 @@ var europe = strings.Split("Ireland,United Kingdom,Spain,Portugal,France,Italy,G
 //
 // 2 carriers of the tables with a hub keep their lines: British Airways
 // has 177 and Air France 141, where they had 178 and 141. Lufthansa has
-// 220 where it had 244, and that is the room of Frankfurt
-// (nightRooms): with 60 minutes of room there it has 244 as before.
+// 224 where it had 244, and that is the room of Frankfurt and the steps
+// before a ban (nightRooms, nightStep): with 60 minutes of room there
+// it has 244 as before.
 func TestTheLinesOfALowCostCarrierAreTheAircraftThatWereSeen(t *testing.T) {
 	m, err := Compile(CompileOptions{DataDir: "../../data", Seed: 1, Clock: ClockLocal, Countries: europe})
 	if err != nil {
@@ -322,7 +323,7 @@ func TestTheLinesOfALowCostCarrierAreTheAircraftThatWereSeen(t *testing.T) {
 			t.Errorf("%s has %d aircraft in lines and the tables have %d: more than 15 in 100 apart", code, got, want)
 		}
 	}
-	for code, want := range map[string]int{"LH": 220, "BA": 177, "AF": 141} {
+	for code, want := range map[string]int{"LH": 224, "BA": 177, "AF": 141} {
 		if got := len(tails[code]); got != want {
 			t.Errorf("%s has %d aircraft in lines, want %d", code, got, want)
 		}

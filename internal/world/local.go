@@ -129,6 +129,9 @@ type localPlan struct {
 	flights []Flight
 	off     map[string]int
 	nights  *Nights
+	// moved is the flights that a night rule moved to each step of 5
+	// minutes of each airport with a rule (open, in flown.go).
+	moved map[string]int
 }
 
 // fits says a flight can leave its gate at the UTC minute dep. Level 0
