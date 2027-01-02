@@ -3105,6 +3105,22 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   `internal/sim/behind.go`). Only the user of the process can read the
   file. The cause of that stall is not found yet: see "A carrier's side
   of its link did not read for 30 seconds" in the open list of the day.
+- **A flown world ended with "concurrent map writes" in a roster.**
+  Fixed on 1 January 2027. A projection of the operations centre
+  staffs a copy of a carrier's roster beside the world, and the centre
+  plays several projections together. A copy is the struct of the
+  roster with its own of each map that a copy writes. The map of why a
+  relief was refused (`whyNot`), which came with v0.1.28, was not given
+  to the copy: each projection wrote the map of the world's roster. A
+  world of 8 carriers by the local clock ended 48 minutes after its
+  start, at minute 564 of its second day, when 2 projections wrote it
+  in the same moment. No test met it, because a roster has the map only
+  after its first refusal. A copy now begins with no refusal of its
+  own. `TestACopyOfARosterSharesNoMapThatACopyWrites` holds each map,
+  slice and pointer of a roster against its copy, so a field that is
+  added to the roster and not to the copy fails a test, and
+  `TestARefusalOfACopyIsNotARefusalOfTheRoster` staffs 8 copies
+  together under the race detector.
 
 ## Open: the day and its clock
 

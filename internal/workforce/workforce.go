@@ -1689,6 +1689,13 @@ func (w *Workforce) Clone(carriers ...string) *Workforce {
 			continue
 		}
 		cp := *r
+		// A copy begins with no refused relief of its own. Until 1
+		// January 2027 a copy had the map of the world's roster, and
+		// each projection wrote its refusals into it: 2 projections at
+		// work together ended a flown world with "concurrent map
+		// writes". A test holds each map, slice and pointer of a roster
+		// against its copy (TestACopyOfARosterSharesNoMapThatACopyWrites).
+		cp.whyNot = nil
 		cp.Members = append([]Member(nil), r.Members...)
 		for i := range cp.Members {
 			// A member who flies today for a carrier that the copy does
