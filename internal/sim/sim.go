@@ -2403,6 +2403,37 @@ func (s *Sim) Settled(ctx context.Context, locator string) (bool, error) {
 	return settledIn(ctx, s.GDSStore, locator)
 }
 
+// fillAtStart writes the books of the day at the start of a world: 1 fill
+// for each carrier in a world by the UTC clock, and 1 fill for the carriers
+// of each operating day in a world by the local clock.
+//
+// A fill counts into the ledger each book that it writes. After the fill
+// of each carrier the ledger that is rebuilt reads the books of the
+// distribution systems and no book of a carrier (ledgerFilled). In a world
+// by the local clock each carrier is in 1 of the sets of daysNow, so the
+// same holds after the fills of the sets. Until 1 January 2027 only the
+// fill of each carrier said so, and a world by the local clock read each
+// book again at its start, with the clock held: 3.2 seconds for the
+// 294,000 records of 6 carriers, and each record back from a database.
+//
+// That recount also lost money. A fill tells the ledger the fares that a
+// carrier kept of bookings that were cancelled before the day, and the
+// money of the awards: no record holds them (Ledger.Keep, Ledger.Award).
+// A ledger that is made again from the books has not those sums. The
+// first day of a world by the local clock had them not, and each later
+// day had them: in a world of 2 carriers the kept fares were 3 in 100 of
+// the money of the day.
+func (s *Sim) fillAtStart(ctx context.Context) {
+	if !s.localClock() {
+		s.fillDay(ctx)
+		return
+	}
+	for _, in := range s.daysNow() {
+		s.fillDayOf(ctx, in)
+	}
+	s.ledgerFilled.Store(true)
+}
+
 // FlyDay walks the schedule and emits departures and arrivals as they come
 // due, at warp sim-minutes per wall-minute.
 //
@@ -2453,13 +2484,7 @@ func (s *Sim) FlyDay(ctx context.Context) {
 			release = s.holdClock("writing the bookings that the day's flights already hold", len(s.Tenants))
 			s.purgeTenants(ctx, time.Now())
 			s.burnIn(ctx)
-			if s.localClock() {
-				for _, in := range s.daysNow() {
-					s.fillDayOf(ctx, in)
-				}
-			} else {
-				s.fillDay(ctx)
-			}
+			s.fillAtStart(ctx)
 		}
 	}
 	s.rebuildInventories(ctx)

@@ -2756,6 +2756,24 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   `carrier_state` did not say what `carried_for_others` is. The table of
   the agreements made the page of the operations centre 815 pixels wide
   in a window of 800: it has its own scroll.
+- **The first day of a world by the local clock had not the fares that
+  the carriers kept.** The start of such a world writes its books with 1
+  fill for the carriers of each operating day. A fill tells the ledger
+  the fares that a carrier kept of bookings that were cancelled before
+  the day, and the money of the awards: no record holds them. Then the
+  start made the ledger again from the books, because only the fill of
+  each carrier of a world said that the books were counted. The kept
+  fares and the awards of the first day were lost, and each later day had
+  them: in a world of 2 carriers the kept fares were 3 in 100 of the
+  money of the day. The recount also read each book again with the clock
+  held: 3.2 seconds for the 294,000 records of 6 carriers with books in
+  memory. With a book of 245,000 records in a database it was an
+  aggregate of 3 to 6 seconds and a read of 15 seconds. Fixed on 1
+  January 2027: the fills of the start say that the books are counted
+  (`Sim.fillAtStart`), as the fill of each carrier does.
+  `TestTheStartOfAWorldByTheLocalClockCountsEachBookOnce` holds the
+  start to 1 book read where it read 3, and the ledger of the start to
+  the ledger of the books with the kept fares.
 
 ## Open: the day and its clock
 
