@@ -117,6 +117,19 @@ func NetFare(km int) float64 { return (MarketFare(km) - nonstopTaxes) / (1 + exc
 // Estimates: no other country publishes what the United States does.
 // The factor scales the line without the taxes. The world collects no
 // tax in most other countries, so a traveller there pays the base fare.
+//
+// A factor is not a carrier's yield over the line. The line is the mean
+// fare of a market, and a network carrier files above it and sells
+// cabins in front. Lufthansa Group's report for 2025 has 21.62 US cents
+// for a passenger-mile on its flights of Europe (13,007 million euros on
+// 109,422 million revenue seat-kilometres, 109,323 thousand passengers, a
+// mean trip of 622 miles), which is 0.78 of the line at that length. The
+// world's Lufthansa earned 6 % more than that report with the factor
+// 0.60, and the world's easyJet 1 % less than easyJet's, in the measure
+// of a world of Europe of 27 December 2026 (docs/business.md, "Carriers
+// outside the United States"). So 0.60 is an estimate that 2 reports
+// were held against, and the 4 other factors are estimates that nothing
+// was held against (regionFareHeld, RegionFare).
 var regionFare = map[string]float64{
 	refdata.NorthAmerica: 1.00,
 	refdata.Europe:       0.60,
@@ -125,6 +138,29 @@ var regionFare = map[string]float64{
 	refdata.LatinAmerica: 0.70,
 	refdata.Africa:       0.90,
 	refdata.Oceania:      0.80,
+}
+
+// regionFareHeld names the reports that the factor of a region was held
+// against in a measure. No factor is read from a report.
+var regionFareHeld = map[string]string{
+	refdata.Europe: "an estimate, held against the reports of easyJet and of Lufthansa Group in a measure",
+}
+
+// RegionFare is the fares of a region's own markets as a share of the
+// line of the United States, and what the share is: the line itself, an
+// estimate that a measure held against reports, or an estimate.
+func RegionFare(region string) (factor float64, source string) {
+	if region == refdata.NorthAmerica {
+		return 1, "the line is of the fare report of the United States"
+	}
+	factor, ok := regionFare[region]
+	if !ok {
+		return 0.8, "an estimate: no factor for this region"
+	}
+	if held := regionFareHeld[region]; held != "" {
+		return factor, held
+	}
+	return factor, "an estimate"
 }
 
 // step is one rung of the ladder: the class, the basis, the fare as a

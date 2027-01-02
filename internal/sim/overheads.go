@@ -2,6 +2,7 @@ package sim
 
 import (
 	"math"
+	"strings"
 
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/refdata"
@@ -102,7 +103,11 @@ var sinceTable = map[equipment.Model]float64{
 //	   from a week with the cabins. Until then an ultra-low-cost carrier
 //	   had none taken out, and the 2 other kinds had the figures of 1 day
 //	   of before the cabins.
-const overheadModels = 4
+//	5  1 January 2027: a carrier whose own report was read has its own
+//	   share of the table (carrierCost): the network airlines of
+//	   Lufthansa Group and of Air France-KLM. Until then each had the
+//	   mean of the 2 groups.
+const overheadModels = 5
 
 // regionCost is what a carrier of a region and a kind spends without fuel
 // for an equivalent seat-mile, as a share of the table's figure for the
@@ -186,6 +191,55 @@ func regionShare(region string, model equipment.Model) (share float64, source st
 	return share, "an estimate: the share of the region's fares"
 }
 
+// carrierCost is the share of the table of a carrier whose own report was
+// read: the figure of its group, for each network airline of the group.
+// It goes before the share of the region (regionCost), which for Europe
+// is the mean of these 2 groups. The working from the reports' figures is
+// in the test of the table. A group's low-cost airline is not here: the
+// group's figure is of its network, and that airline has the share of
+// its kind.
+//
+// Read on a page: Lufthansa Group's annual report for 2025, "Passenger
+// Airlines business segment" (report.lufthansagroup.com). Air
+// France-KLM's figure is from its results for 2025, read on 27 December
+// 2026. The reports of IAG, Emirates, Qantas and Air Canada were not
+// read on a page: their carriers have the share of their region.
+var carrierCost = map[string]struct {
+	share  float64
+	source string
+}{
+	"LH": {0.955, lufthansaRead}, "LX": {0.955, lufthansaRead}, "OS": {0.955, lufthansaRead}, "SN": {0.955, lufthansaRead},
+	"AF": {0.986, airFranceRead}, "KL": {0.986, airFranceRead},
+}
+
+const (
+	lufthansaRead = "Lufthansa Group's own report for 2025"
+	airFranceRead = "Air France-KLM's own report for 2025"
+)
+
+// shareOf is the share of the table that a carrier has, and where the
+// share is from: its own report where one was read, and if not the share
+// of its region and its kind, which is from the reports of the region's
+// carriers or is an estimate (regionShare).
+func shareOf(code, region string, model equipment.Model) (share float64, source string) {
+	if own, ok := carrierCost[strings.ToUpper(code)]; ok && model == equipment.Network {
+		return own.share, own.source
+	}
+	return regionShare(region, model)
+}
+
+// basisOfCarrier is what a carrier's rate was worked out from, when it
+// has one.
+func (e *economy) basisOfCarrier(code string) (overheadBasis, bool) {
+	if e == nil {
+		return overheadBasis{}, false
+	}
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	b, ok := e.overheadBasis[code]
+	return b, ok
+}
+
 // eventsPerESM is what the events of a day cost a carrier for an
 // equivalent seat-mile, in cents, by its kind. The plan of a day has no
 // price for them: a defect, a de-icing, a delay and what the law owes a
@@ -247,10 +301,16 @@ const (
 // less what the world's models cost for the plan. It is never less than
 // nothing.
 func overheadRate(model equipment.Model, region string, haulMiles, modelled float64) float64 {
+	return rateAt(tableIn(model, region), model, haulMiles, modelled)
+}
+
+// rateAt is overheadRate from the table's figure for the carrier, in
+// cents for an equivalent seat-mile.
+func rateAt(table float64, model equipment.Model, haulMiles, modelled float64) float64 {
 	if haulMiles <= 0 {
 		return 0
 	}
-	return math.Max(0, (tableIn(model, region)-eventsPerESM[model])*math.Sqrt(baseHaul/haulMiles)-modelled)
+	return math.Max(0, (table-eventsPerESM[model])*math.Sqrt(baseHaul/haulMiles)-modelled)
 }
 
 // overheadBasis is what a carrier's rate was worked out from. A seat
@@ -285,19 +345,27 @@ type overheadBasis struct {
 	Regional bool `json:"regional,omitempty"`
 }
 
-// basisOf works a carrier's rate out from its plan.
+// basisOf works the rate of a carrier of a kind and a region out from its
+// plan, with the share of the region.
 func basisOf(model equipment.Model, region string, p costPlan, day int64) overheadBasis {
+	return basisFor("", model, region, p, day)
+}
+
+// basisFor works a carrier's rate out from its plan, with the carrier's
+// own share where its report was read (shareOf).
+func basisFor(code string, model equipment.Model, region string, p costPlan, day int64) overheadBasis {
 	haul := p.seatMiles / p.seats
 	adjust := math.Sqrt(baseHaul / haul)
-	share, source := regionShare(region, model)
+	share, source := shareOf(code, region, model)
+	table := tableAt(model) * share
 	b := overheadBasis{Models: overheadModels, Day: day, Kind: kindWords(model), Table: tableAt(model), Year: costYear,
 		Region: region, Share: share, Source: source, Haul: haul,
-		AtHaul: tableIn(model, region) * adjust, Events: eventsPerESM[model] * adjust, Modelled: float64(p.nonFuel) / p.seatMiles}
+		AtHaul: table * adjust, Events: eventsPerESM[model] * adjust, Modelled: float64(p.nonFuel) / p.seatMiles}
 	if p.seats/p.flights < regionalSeats {
 		b.Regional = true
 		return b
 	}
-	b.Rate = overheadRate(model, region, haul, b.Modelled)
+	b.Rate = rateAt(table, model, haul, b.Modelled)
 	return b
 }
 
@@ -393,7 +461,7 @@ func (s *Sim) setOverheads() {
 		if p.flights == 0 || p.seatMiles <= 0 {
 			continue
 		}
-		b := basisOf(equipment.ModelOf(code), s.regionOf(code), p, e.utcDay())
+		b := basisFor(code, equipment.ModelOf(code), s.regionOf(code), p, e.utcDay())
 		e.mu.Lock()
 		if e.overhead == nil {
 			e.overhead = map[string]float64{}

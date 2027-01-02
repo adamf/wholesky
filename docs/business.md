@@ -674,6 +674,31 @@ The share of a network carrier of Europe is the mean of the 2 groups,
 share with no report is the share of the region's fares, which is an
 estimate and the world's own.
 
+A carrier whose own report was read has its own share, since 1 January
+2027: the network airlines of Lufthansa Group (Lufthansa, Swiss,
+Austrian and Brussels Airlines) have 0.955, and Air France and KLM
+have 0.986. Each other network carrier of Europe has the mean, 0.97.
+The scorecard of a carrier has the share and where it is from
+(`cost_share`, `cost_share_from`): the carrier's own report, the
+reports of the carriers of its region, or an estimate. A margin whose
+share is an estimate is an estimate.
+
+What is read and what is an estimate, for a network carrier:
+
+| Region | Cost share of the table | Where it is from | Fare factor of a market inside the region | What it is |
+| --- | --- | --- | --- | --- |
+| North America | 1 | the table is of the carriers of the United States | 1 | the line of the fare report of the United States |
+| Europe | 0.955, 0.986, and 0.97 for each other | the reports of Lufthansa Group and Air France-KLM | 0.60 | an estimate, held against the reports of easyJet and Lufthansa Group in a measure |
+| Latin America | 0.47 | the reports of Copa and LATAM | 0.70 | an estimate |
+| Middle East | 0.75 | an estimate: the fare factor | 0.75 | an estimate |
+| Oceania | 0.80 | an estimate: the fare factor | 0.80 | an estimate |
+| Asia | 0.55 | an estimate: the fare factor | 0.55 | an estimate |
+| Africa | 0.90 | an estimate: the fare factor | 0.90 | an estimate |
+
+A market between 2 regions has the line of the United States at its
+length, with the factor 1. No report gave that line: the fare report of
+the United States has no such market.
+
 **A day of 4 carriers of Europe.** The measure flew Lufthansa, Air
 France, easyJet and Transavia France of a European world, sold to 0.85,
 on the world's default day of 26 January 2027. The world has seed 1,
@@ -787,6 +812,101 @@ What the lines say:
 No fault of a model was fixed in this step. The table by region was
 the fault, and it is fixed. Each other line is true by a published
 figure, or is an estimate that no page gave a better figure for.
+
+**The owner's day, 8 carriers of a world of each region.** On 1 January
+2027 the day of 26 January 2027 was held line by line for British
+Airways, Lufthansa and KLM, which lose 5 to 11 % there, beside Emirates,
+Qantas and United, which earn. The figures are US cents for a
+seat-mile, at $3.33 a gallon and a fill of 0.85.
+
+| Line | British Airways | Lufthansa | KLM | Emirates | Qantas | United |
+| --- | --- | --- | --- | --- | --- | --- |
+| Mean haul, miles | 2,702 | 1,999 | 3,556 | 3,346 | 2,300 | 1,989 |
+| Seats full | 0.779 | 0.757 | 0.769 | 0.772 | 0.778 | 0.786 |
+| Revenue | 13.51 | 14.64 | 13.37 | 13.97 | 14.37 | 16.92 |
+| Fuel, less hedges | 5.14 | 5.25 | 5.50 | 4.97 | 4.93 | 5.05 |
+| Cost without fuel | 9.57 | 10.96 | 8.49 | 6.87 | 8.35 | 11.38 |
+| Of it, staff and overheads | 1.41 | 2.58 | 1.14 | 0.00 | 0.33 | 3.84 |
+| Cost | 14.71 | 16.20 | 13.98 | 11.84 | 13.27 | 16.43 |
+| Margin | -8.9 % | -10.7 % | -4.6 % | 15.3 % | 7.6 % | 2.9 % |
+
+What the lines say:
+
+- **Emirates and Qantas earn by an estimate.** Their cost without fuel
+  is 0.75 and 0.80 of the table, which is the fare factor of a market
+  inside their region. 96 % of Emirates' seat-miles and 61 % of Qantas'
+  are on markets between 2 regions, where the fare factor is 1. KLM has
+  1.62 cents more cost without fuel than Emirates at the same haul.
+  With the share of Europe, Emirates has 6.7 % and Qantas -4.2 %. The
+  2 shares were not changed: no report of the 2 carriers was read on a
+  page, and 1 estimate in the place of another is no gain.
+- **A long flight earns less than the reports.** Lufthansa's flights
+  to the Americas report 8,673 million euros on 95,447 million revenue
+  seat-kilometres and 12,715 thousand passengers: 16.5 US cents for a
+  passenger-mile and 771 dollars for a passenger, on a trip of 4,665
+  miles. The world's Lufthansa has 13.2 cents and 533 dollars on long
+  flights of 4,106 miles. A market between 2 regions has the line of
+  the fare report of the United States, which has no such market. Open.
+- **The seats are less full than a report's.** Lufthansa Group reports
+  0.832, and the 3 carriers fly 0.757 to 0.779. 7 points are 9 % of
+  the revenue. At $1.97 a gallon the same day gave British Airways
+  -4.7 %, Lufthansa -6.4 % and KLM -0.8 %. No carrier of the world
+  answers the price of fuel with fewer seats or other fares. Open.
+- **The fuel is of the owner's day.** It is 5.14 to 5.50 cents where
+  Lufthansa Group's report has 3.72 (6,922 million euros on 338,552
+  million seat-kilometres). The fuel part of the fares brings 1.53 to
+  1.62 cents of it back.
+- **The flights inside Europe of a network carrier lose money, in the
+  world and by the reports.** Lufthansa Group's whole cost is 9.06 euro
+  cents for a seat-kilometre on a trip of 1,297 miles, and its flights
+  of Europe earn 9.68 on a trip of 622 miles. The long flights pay for
+  them. The figures of the fill for 1 flight do not show this: a leg
+  has its part of a through fare by its distance, and a report gives a
+  short leg more.
+
+What the carriers report, each for 2025 or its year to 2025:
+
+| Carrier | Margin | Seats full | Where it was read |
+| --- | --- | --- | --- |
+| Lufthansa Group, passenger airlines | 3.6 % | 0.832 | the group's annual report, on its pages |
+| Emirates | 14.9 % | 0.789 | a search excerpt; the costs were not read |
+| British Airways | 15.2 % | not read | a search excerpt of its group's results |
+| Air France-KLM | 6.1 % | 0.872 | a search excerpt of the group's results |
+| Qantas Group | 11.1 % | 0.847 | a search excerpt of the group's report |
+| Air Canada | 4.1 % | not read | a search excerpt of its results |
+| United | 8.0 % | 0.822 | its results as filed |
+| WestJet | not read | not read | it publishes no report |
+
+The model has 1 cost share and 1 fare factor for a region and a kind.
+Nothing in it makes British Airways another carrier than Lufthansa,
+and British Airways reports 15 % where Lufthansa's airlines report 4 %.
+
+The same 8 carriers with the carriers' own shares, flown on 30 January
+with the economy of 26 January 2027 and of 26 January 2026. The first
+has fuel at $3.33 a gallon and 9 steps of the fuel part. The second has
+$2.06, of which the carriers pay $1.97, and no step.
+
+| Carrier | Margin at $3.33 | Seats full | Margin at $2.06 | Seats full | Its report |
+| --- | --- | --- | --- | --- | --- |
+| Air Canada | -0.6 % | 0.753 | 5.8 % | 0.805 | 4.1 % |
+| United | 2.8 % | 0.787 | 7.8 % | 0.821 | 8.0 % |
+| British Airways | -9.9 % | 0.778 | -4.8 % | 0.825 | 15.2 % |
+| Lufthansa | -9.7 % | 0.757 | -5.1 % | 0.798 | 3.6 % |
+| KLM | -6.3 % | 0.769 | -1.8 % | 0.806 | 6.1 %, its group |
+| Emirates | 15.2 % | 0.773 | 22.5 % | 0.824 | 14.9 % |
+| Qantas | 7.6 % | 0.779 | 11.5 % | 0.818 | 11.1 % |
+| WestJet | 13.0 % | 0.802 | 17.5 % | 0.837 | not read |
+
+At the price of fuel of the reports' year the carriers of North America
+and Qantas are within 2 points of their reports. The 3 network carriers
+of Europe are 8 to 20 points under theirs, and Emirates is 8 over. The
+own share moved Lufthansa from -10.8 to -9.7 % and KLM from -5.3 to
+-6.3 % at $3.33; no other figure of the day moved.
+
+Air Canada, the owner's example: between the 2 prices its fuel is 2.01
+cents more for a seat-mile (3.01 and 5.02) and its revenue 1.03 more
+(14.12 and 15.15), with 5 points fewer seats full. That is the whole of
+5.8 % against -0.6 %.
 
 ### A week of money with the fuel part
 

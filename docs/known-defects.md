@@ -4638,6 +4638,44 @@ the fixed list, because the world still flies the schedule of before.
   cure: the first sum leaves out the passengers of the flight who missed
   their connection.
 
+- **No carrier answers the price of fuel.** At $3.33 a gallon the fuel
+  part of a fare is 7 steps, fewer travellers come, and the 8 carriers
+  of the measure fly 0.752 to 0.801 of their seats with the fill at
+  0.85. The carriers report 0.82 to 0.87. No carrier flies fewer seats,
+  and no carrier sells another fare, for the price of fuel or for a
+  quiet month. 7 points of load are 9 % of a carrier's revenue. At
+  $1.97 the same day gave British Airways -4.7 %, Lufthansa -6.4 % and
+  KLM -0.8 %, where they have -8.9, -10.7 and -4.6 % at $3.33. Found
+  on 30 December 2026, with the figures of 1 January 2027
+  ([business.md](business.md#carriers-outside-the-united-states)). Not
+  built: a capacity answer and a fare answer are each a mechanic.
+- **A flight between 2 regions earns less than the reports.** A market
+  between 2 regions has the line of the fare report of the United
+  States at its length. That report has no such market. Lufthansa's
+  flights to the Americas report 16.5 US cents for a passenger-mile and
+  771 dollars for a passenger on 4,665 miles, and the world's Lufthansa
+  has 13.2 cents and 533 dollars on 4,106 miles. Emirates reports 16.1
+  cents (a search excerpt) where the world's has 13.7. Found on 1
+  January 2027. The cure is a line for such markets from the long
+  yields of the reports, held against them in a measure as the factor
+  of Europe was. No factor was set: a carrier's yield over the line is
+  not the factor, because a network carrier earns more than the mean
+  fare of a market.
+- **The cost of a carrier of the Middle East, Oceania, Asia or Africa
+  is an estimate.** Its share of the cost table is the fare factor of
+  a market inside its region. Emirates has 96 % of its seat-miles
+  between 2 regions and Qantas 61 %, where the fare factor is 1. So
+  Emirates earns 15.3 % and Qantas 7.6 % on the owner's day by an
+  estimate. No report of the 2 was read on a page. The scorecard says
+  that the share is an estimate (`cost_share_from`). Found on 1 January
+  2027.
+- **A leg's part of a through fare is by its distance.** The fill gives
+  each flight of a trip its part of the fare by kilometres. The
+  carriers divide a fare by prorate factors, which give a short leg
+  more. The sums of a carrier are right. The fares of 1 flight, and
+  the fares of the short flights of a hub carrier, are low beside a
+  report by traffic region. Found on 1 January 2027.
+
 ## Open: a world on several machines
 
 - **A region does not put the core's closure in its plan.**

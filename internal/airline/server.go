@@ -239,12 +239,19 @@ type Scorecard struct {
 	// it is the air traffic liability. The fares of a cancelled flight
 	// are counted when it is cancelled, with the refunds and the seats on
 	// other carriers that are their cost.
-	Revenue int64            `json:"revenue"`
-	Unflown int64            `json:"unflown"`
-	Cost    int64            `json:"cost"`
-	Profit  int64            `json:"profit"`
-	Margin  float64          `json:"margin"`
-	Costs   map[string]int64 `json:"costs"`
+	Revenue int64 `json:"revenue"`
+	Unflown int64 `json:"unflown"`
+	// CostShare is the share of the cost table of the United States that
+	// the carrier's cost without fuel is held to, and CostShareFrom where
+	// the share is from: the carrier's own report, the reports of the
+	// carriers of its region, or an estimate. A margin whose share is an
+	// estimate is an estimate.
+	CostShare     float64          `json:"cost_share,omitempty"`
+	CostShareFrom string           `json:"cost_share_from,omitempty"`
+	Cost          int64            `json:"cost"`
+	Profit        int64            `json:"profit"`
+	Margin        float64          `json:"margin"`
+	Costs         map[string]int64 `json:"costs"`
 	// Score is the composite the leaderboard ranks by: margin points plus
 	// punctuality points less a penalty per cancellation.
 	Score float64 `json:"score"`

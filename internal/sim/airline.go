@@ -655,6 +655,9 @@ func (w seatWorld) scoreAt(carrier string, pos float64) airline.Scorecard {
 		sc.Costs["aircraft ownership"] += own
 		bought += e.regionalAircraft(code, share)
 		sc.Costs["staff and overheads"] += w.s.overheadFor(code, seatMiles, share)
+		if b, ok := e.basisOfCarrier(code); ok {
+			sc.CostShare, sc.CostShareFrom = b.Share, b.Source
+		}
 		sc.Costs["fuel hedges"] -= e.hedgeResult(code, share)
 		sc.Costs["fuel hedges"] += e.premiumsToday(code)
 	}
