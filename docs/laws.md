@@ -806,6 +806,39 @@ flight loses after the gate are the air system's. They are 8.4 in 100 of
 the minutes of the record. The draw has the shares of the 2 together,
 because the plan has no draw of the flown time yet.
 
+A party that reads the movement message of a departure has the cause that
+the law has. The message gives the parts of the delay, each with its delay
+code and its minutes: the 2 parts of the most minutes in the element DL,
+and the others in EDL (`internal/host/delaycodes.go`; jetway's `pkg/mvt`
+has both elements). The codes are IATA's, as the page
+en.wikipedia.org/wiki/IATA_delay_codes has them. Not read: IATA's manual,
+AHM 730 and 780.
+
+| Code | The page's words | The part of the delay in the plan |
+| --- | --- | --- |
+| 99 MX | Miscellaneous, not elsewhere specified | The minutes that the day drew with the carrier's cause. The draw names no event |
+| 81 AT | ATC restriction en-route or capacity | The minutes that the day drew for the air system, and a slot that is not for weather and not at the destination |
+| 83 AE | ATC restriction at destination | A slot at the destination |
+| 84 AW | ATC restriction due to weather at destination | A slot for weather |
+| 71 WO | Departure station (weather) | The minutes that the day drew for weather |
+| 85 AS | Mandatory security | The minutes that the day drew for security |
+| 96 RO | Operations control | The minutes of the carrier's new time |
+| 91 RL | Passenger or load connection, awaiting load or passengers from another flight | The minutes that the desk held the departure for its connections |
+| 93 RA | Aircraft rotation, late arrival of aircraft from another flight or previous sector | `LateAircraft` |
+| 95 RC | Crew rotation, awaiting crew from another flight | `LateCrew` |
+| 41 TD | Aircraft defects | The wait for the work on a defect |
+| 75 WI | De-icing of aircraft | `DeIce` |
+| 87 AF | Airport facilities, parking stands | A remote stand |
+| 88 AD | Restrictions at airport of destination | The hold for a night rule |
+| 89 AM | Restrictions at airport of departure | The tower's hold at the gate |
+
+A reader has the weather for the codes 71 to 77, the air system for 81 to
+89, and the carrier for each other code but 93, 94 and 95. Those 3 do not
+say what began the delay: the reader asks the message of the flight that
+brought the aircraft or the crew, as the law looks back. A flight of a
+recorded day sends the codes of its record. Until 1 January 2027 each delay
+of a drawn day had the code 93.
+
 An example, which is the test
 `TestADelayHasTheCauseOfTheEventThatBeganIt`. A slot of air traffic control
 holds the first leg of an aircraft for 90 minutes. The second leg and the

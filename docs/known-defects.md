@@ -3036,6 +3036,16 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   2,887.4 thousand dollars and is 1,976.9. For each passenger carried it
   is 2.84 United States dollars: Air Canada 6.63 where it was 8.25,
   WestJet 3.20 where it was 5.84, and Canada's analysis has about 2.0.
+- **A movement message gave each delay of a drawn day the code 93.** The
+  message of a departure said that each delay was the late arrival of the
+  aircraft. The plan has the minutes of a delay by cause, and the message
+  now gives each part with its code and its minutes: the 2 parts of the
+  most minutes in the element DL, and the others in EDL
+  (`internal/host/delaycodes.go`). `docs/laws.md` names the 15 codes that
+  the world sends, with the words of the page for each. A party that reads
+  the message has the cause that the law has: the weather for the codes 71
+  to 77, the air system for 81 to 89, and for 93 and 95 the cause of the
+  message of the flight that brought the aircraft or the crew.
 ## Open: the day and its clock
 
 - **The tables of 14 days that were made before 25 December 2026 are of
@@ -5108,14 +5118,6 @@ the fixed list, because the world still flies the schedule of before.
   minutes. Canada's rule for an earlier delay needs that the carrier took
   all reasonable measures: the model does not ask.
 
-- **A movement message gives each delay of a drawn day the code 93.**
-  `internal/host/host.go` sends the delay codes of the record for a flight
-  of a recorded day, and the code 93, the late arrival of the aircraft,
-  for each other delay. The plan has the minutes by cause now. The cure:
-  the codes of the cause, as the manual has them: 81 to 84 and 89 for the
-  air system, 71 to 77 for weather, 85 for security, 93 for a late
-  aircraft, 95 for a crew and 91 for a wait for passengers. Not read:
-  IATA's manual for the codes of the carrier's own causes.
 - **The causes of a drawn delay are those of the United States in each
   region, and a recorded day has none.** The shares of `drawCause` are of
   the on-time record of the United States for November 2025. No page with
@@ -5158,6 +5160,15 @@ the fixed list, because the world still flies the schedule of before.
   8.6 for weather and 0.2 for security, and the minutes after the gate
   are the air system's.
 
+- **The scorecard pays each passenger whom the law owes.** A passenger
+  is paid the compensation when the passenger claims it. No free page
+  that was read has the share of owed passengers who claim. A search
+  result has 38 in 100 for the compensation of Regulation 261 in 2018,
+  from the study for the European Commission, and a later estimate of 45
+  to 50: the documents are not pages and were not read. Nothing was found
+  for Canada's rules. The cure, when a page is read: a share of the
+  compensation that is paid, by regime, as a named rule with its source.
+  The care is given at the airport and has no such share.
 ## Open: a world on several machines
 
 - **A region does not put the core's closure in its plan.**

@@ -42,8 +42,10 @@ package sim
 
 import (
 	"sort"
+	"time"
 
 	"github.com/adamf/wholesky/internal/dayplan"
+	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/rights"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -204,4 +206,50 @@ func (s *Sim) causeOf(f world.Flight, fate dayplan.Flight, reg rights.Regime) ri
 		return own(g)
 	}
 	return c.of(f, reg)
+}
+
+// delayCodes is the parts of the delay of a departure, each with the
+// delay code that its movement message has (host/delaycodes.go). The
+// drawn minutes have the code of the cause that the day drew. The other
+// minutes of the flight's own are a wait for connecting passengers, when
+// the desk has one on record for the flight, and a new time of the
+// carrier's.
+func (s *Sim) delayCodes(f world.Flight, _ time.Time) []host.DelayCode {
+	if !s.planned() {
+		return nil
+	}
+	fate := s.fateOf(f)
+	own := max(fate.Own, 0)
+	drawn := min(own, max(fate.Drawn, 0))
+	code := host.CodeCarrier
+	switch fate.DrawnCause {
+	case dayplan.DrawnAirSystem:
+		code = host.CodeAirSystem
+	case dayplan.DrawnWeather:
+		code = host.CodeWeather
+	case dayplan.DrawnSecurity:
+		code = host.CodeSecurity
+	}
+	parts := []host.DelayCode{{Code: code, Minutes: drawn}}
+	wait := 0
+	if v, ok := s.waits.Load(dayplan.Key(f)); ok {
+		wait = min(v.(*flightWait).minutes, own-drawn)
+	}
+	parts = append(parts, host.DelayCode{Code: host.CodeConnection, Minutes: wait}, host.DelayCode{Code: host.CodeNewTime, Minutes: own - drawn - wait})
+	slot := host.CodeAirSystem
+	switch c := fate.Cause; {
+	case c != nil && c.Code == 'W':
+		slot = host.CodeSlotWeather
+	case c != nil && c.Location == 'A':
+		slot = host.CodeSlotAtArrival
+	}
+	return append(parts,
+		host.DelayCode{Code: slot, Minutes: fate.ATFM},
+		host.DelayCode{Code: host.CodeLateAircraft, Minutes: fate.LateAircraft},
+		host.DelayCode{Code: host.CodeLateCrew, Minutes: fate.LateCrew},
+		host.DelayCode{Code: host.CodeDefect, Minutes: fate.Fix},
+		host.DelayCode{Code: host.CodeDeIcing, Minutes: fate.DeIce},
+		host.DelayCode{Code: host.CodeStand, Minutes: fate.Stand},
+		host.DelayCode{Code: host.CodeNightRule, Minutes: fate.Curfew},
+		host.DelayCode{Code: host.CodeTowerHold, Minutes: fate.Hold})
 }

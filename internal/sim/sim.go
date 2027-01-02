@@ -1311,6 +1311,7 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 			DayOfWeek:             func(date time.Time) (time.Weekday, bool) { return s.weekdayOf(c.Designator, date) },
 			Connect:               s.connectTime,
 			DepartureDelay:        s.departureDelay,
+			DelayCodes:            s.delayCodes,
 			Learned:               s.learned,
 			Authorized:            s.authorized,
 			MostAuthorized:        s.mostAuthorized,

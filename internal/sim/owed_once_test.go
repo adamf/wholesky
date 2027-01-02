@@ -9,10 +9,13 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adamf/jetway/pkg/atfm"
 	"github.com/adamf/jetway/pkg/dcs"
+	"github.com/adamf/jetway/pkg/mvt"
 	"github.com/adamf/jetway/pkg/pnr"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
+	"github.com/adamf/wholesky/internal/rights"
 	"github.com/adamf/wholesky/internal/world"
 )
 
@@ -363,6 +366,92 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 	// and the cause is the carrier's.
 	drawn(180, 60, dayplan.DrawnAirSystem)
 	owedFor("0100 180 minutes late by the carrier's new time, 60 of them drawn for the air system", 180, [3]int64{44700, 52600, 1500})
+	// A party that reads the movement message of 0100 has the cause that
+	// the law has (host/delaycodes.go). The message is built and read
+	// again, as the wire has it. A reader weighs the minutes of each code:
+	// the weather's and the air system's against the carrier's, as the law
+	// does. For the minutes of a late aircraft the reader asks the message
+	// of the leg before.
+	var read func(f world.Flight) (carrier, outside int)
+	read = func(f world.Flight) (carrier, outside int) {
+		m := &mvt.Message{Kind: mvt.KindMVT, Flight: "LH100", Day: "08", Registration: "N1", Station: f.From,
+			AD: &mvt.TimePair{First: "1100", Second: "1112"}, EA: &mvt.ETA{Time: "1200", Airport: f.To}}
+		m.Delays, m.ExtraDelays = s.Tenants["LH"].MovementDelays(f, day, s.fate.Of(f).DepDelay)
+		text, err := m.Build()
+		if err != nil {
+			t.Fatal(err)
+		}
+		back, err := mvt.Parse(text)
+		if err != nil {
+			t.Fatal(err)
+		}
+		for _, d := range append(back.Delays, back.ExtraDelays...) {
+			minutes := int(d.Duration[0]-'0')*600 + int(d.Duration[1]-'0')*60 + int(d.Duration[2]-'0')*10 + int(d.Duration[3]-'0')
+			switch host.CauseOfDelayCode(d.Code) {
+			case host.ReadWeather, host.ReadAirSystem:
+				outside += minutes
+			case host.ReadLateAircraft:
+				c, o := read(by["LH0060"])
+				if c+o > 0 {
+					carrier, outside = carrier+minutes*c/(c+o), outside+minutes*o/(c+o)
+				} else {
+					carrier += minutes
+				}
+			default:
+				carrier += minutes
+			}
+		}
+		return carrier, outside
+	}
+	reads := func(what string, want string, law rights.Cause) {
+		t.Helper()
+		in := by["LH0100"]
+		text, _ := (&mvt.Message{Kind: mvt.KindMVT, Flight: "LH100", Day: "08", Registration: "N1", Station: in.From,
+			AD: &mvt.TimePair{First: "1100", Second: "1112"}, EA: &mvt.ETA{Time: "1200", Airport: in.To},
+			Delays: func() []mvt.Delay {
+				dl, _ := s.Tenants["LH"].MovementDelays(in, day, s.fate.Of(in).DepDelay)
+				return dl
+			}()}).Build()
+		if !strings.Contains(text, want) {
+			t.Errorf("%s: the message of LH0100 is\n%s\nwant the element %s", what, text, want)
+		}
+		carrier, outside := read(in)
+		reader := rights.Carrier
+		if outside > 0 && outside >= carrier {
+			reader = rights.ATC
+		}
+		lawful := s.causeOf(in, s.fate.Of(in), rights.EU261)
+		if lawful == rights.Weather {
+			lawful = rights.ATC
+		}
+		if reader != law || lawful != law {
+			t.Errorf("%s: the reader of the message has the cause %q and the law has %q, want %q for both", what, reader, lawful, law)
+		}
+	}
+	drawn(180, 180, dayplan.DrawnAirSystem)
+	reads("drawn for the air system", "DL81/0300", rights.ATC)
+	drawn(180, 180, dayplan.DrawnWeather)
+	reads("drawn for weather", "DL71/0300", rights.ATC)
+	drawn(180, 180, dayplan.DrawnSecurity)
+	reads("drawn for security", "DL85/0300", rights.ATC)
+	drawn(180, 180, dayplan.DrawnCarrier)
+	reads("drawn for the carrier's cause", "DL99/0300", rights.Carrier)
+	drawn(180, 60, dayplan.DrawnAirSystem)
+	reads("a new time of 180 minutes, 60 of them drawn", "DL96/81/0200/0100", rights.Carrier)
+	s.fate.Update(by["LH0100"], func(pf *dayplan.Flight) {
+		*pf = dayplan.Flight{Duty: pf.Duty, Fix: 50, ATFM: 40, Cause: &atfm.Cause{Code: 'W', Location: 'A', IATA: "XGH"}, DepDelay: 90, ArrDelay: 90}
+	})
+	reads("a defect of 50 minutes and a slot of 40 for weather", "DL41/84/0050/0040", rights.Carrier)
+	s.fate.Update(by["LH0060"], func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty, ATFM: 180, DepDelay: 180, ArrDelay: 180} })
+	s.fate.Update(by["LH0100"], func(pf *dayplan.Flight) {
+		*pf = dayplan.Flight{Duty: pf.Duty, LateAircraft: 180, DepDelay: 180, ArrDelay: 180}
+	})
+	reads("late for its aircraft, which a slot held on the leg before", "DL93/0300", rights.ATC)
+	s.fate.Update(by["LH0100"], func(pf *dayplan.Flight) {
+		*pf = dayplan.Flight{Duty: pf.Duty, LateAircraft: 120, Own: 60, Drawn: 60, DrawnCause: dayplan.DrawnCarrier, DepDelay: 180, ArrDelay: 180}
+	})
+	reads("120 minutes for its aircraft behind a slot, and 60 drawn for the carrier", "DL93/99/0200/0100", rights.ATC)
+	s.fate.Update(by["LH0060"], func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty} })
 	// 0100 is 180 minutes late for a slot of air traffic control. The
 	// carrier did not control the cause. Regulation 261 owes the meal to
 	// each of the 40 passengers and no compensation: 60,000 cents. The

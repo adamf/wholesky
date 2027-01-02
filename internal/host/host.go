@@ -247,8 +247,10 @@ type Tenant struct {
 	// connection today, each counted once.
 	connect        func(in, out world.Flight) int
 	departureDelay func(world.Flight, time.Time) int
-	missedMu       sync.Mutex
-	missed         map[string]Missed
+	// delayCodes is Options.DelayCodes.
+	delayCodes func(world.Flight, time.Time) []DelayCode
+	missedMu   sync.Mutex
+	missed     map[string]Missed
 	// denied is the passengers denied boarding today, and shown is how
 	// revenue management hears who came for a closed flight.
 	denied []Denied
@@ -460,6 +462,9 @@ type Options struct {
 	// leaves on a day, in minutes: a late departure waits for a late
 	// connection without meaning to.
 	DepartureDelay func(f world.Flight, day time.Time) int
+	// DelayCodes is the parts of the delay of a departure as the day has
+	// them, each with its delay code, for the movement message.
+	DelayCodes func(f world.Flight, day time.Time) []DelayCode
 	// InboundDelay reports how late one of this carrier's arrivals runs on
 	// a day, so a connecting passenger can miss their onward flight for the
 	// reason people really do. Nil means every inbound is on time.
@@ -741,6 +746,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 		dayOfWeek:        opts.DayOfWeek,
 		connect:          opts.Connect,
 		departureDelay:   opts.DepartureDelay,
+		delayCodes:       opts.DelayCodes,
 		missed:           map[string]Missed{},
 		icao:             opts.ICAO,
 	}
@@ -1321,19 +1327,8 @@ func (t *Tenant) Depart(ctx context.Context, f world.Flight, day time.Time, reg 
 		EA:           &mvt.ETA{Time: eta.Format("1504"), Airport: f.To},
 		Pax:          []int{t.boardedFor(f, day)},
 	}
-	if delayMin > 0 {
-		// A recorded flight says why it was late, in the record's five
-		// causes; a synthetic one blames the inbound aircraft, which is the
-		// commonest reason on any real day.
-		if f.Actual != nil {
-			for _, c := range f.Actual.DelayCodes() {
-				m.Delays = append(m.Delays, mvt.Delay{Code: c.Code, Duration: fmt.Sprintf("%02d%02d", c.Minutes/60, c.Minutes%60)})
-			}
-		}
-		if len(m.Delays) == 0 {
-			m.Delays = []mvt.Delay{{Code: "93", Duration: fmt.Sprintf("%02d%02d", delayMin/60, delayMin%60)}}
-		}
-	}
+	m.Delays, m.ExtraDelays = t.MovementDelays(f, day, delayMin)
+
 	text, err := m.Build()
 	if err != nil {
 		return err
