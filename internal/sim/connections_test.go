@@ -371,7 +371,7 @@ func TestADepartureWaitsForItsConnections(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
 	m := smallWorld(t)
-	s, err := Boot(ctx, m, Options{GDSCount: 1, Day: time.Date(2000, 6, 8, 0, 0, 0, 0, time.UTC), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	s, err := Boot(ctx, m, Options{GDSCount: 1, Day: testDay(time.June, 8), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

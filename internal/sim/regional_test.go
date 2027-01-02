@@ -442,7 +442,7 @@ func TestARegionalFlightIsSoldByItsSellerAndFliesAsItsOperator(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 2*time.Minute)
 	defer cancel()
 	s, err := Boot(ctx, regionalRecord(), Options{GDSCount: 1, NoCrew: true, Regionals: RegionalsMainline,
-		Day: time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+		Day: testDay(time.November, 26), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

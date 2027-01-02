@@ -753,7 +753,7 @@ func TestTheProgrammeAtTheAirport(t *testing.T) {
 	}
 	ctx, cancel := context.WithTimeout(context.Background(), 4*time.Minute)
 	defer cancel()
-	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, Loyalty: true, IROPSInterval: time.Hour, Day: oversoldDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	s, err := Boot(ctx, oneCarrier(t), Options{GDSCount: 1, Fill: 0.8, FillSeed: 3, Loyalty: true, IROPSInterval: time.Hour, Day: memberDay, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 	if err != nil {
 		t.Fatal(err)
 	}

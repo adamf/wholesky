@@ -669,4 +669,7 @@ func hhmmDigits(minute int) string { return fmt.Sprintf("%02d%02d", minute/60%24
 // 1 passenger takes the offer and 3 are turned away. On 2 dates in 3 the
 // draw gives no passenger without a seat, or volunteers alone, and the
 // test had nothing to check: it failed on those dates.
-var oversoldDay = time.Date(2000, 6, 8, 0, 0, 0, 0, time.UTC)
+//
+// On the days of the year when no world can fly 8 June the day is 8
+// December (testDay), which has a passenger without a seat too.
+var oversoldDay = testDay(time.June, 8)

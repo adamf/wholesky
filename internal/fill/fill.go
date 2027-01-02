@@ -71,6 +71,19 @@ type Options struct {
 	Seed int64
 	// Day is the flown date: segments depart on it and carry its wire date.
 	Day time.Time
+	// Clock is the minute of the day at which a flight leaves by the clock
+	// of its airport. A traveller books at a minute of a day that is no
+	// later than that hour. Unset, it is the flight's own minute, which is
+	// a minute of the UTC day.
+	//
+	// Until 1 January 2027 the fill read the flight's own minute in each
+	// world. A world whose carrier begins its day 9 hours after 00:00 UTC
+	// has a flight of 19:00 at the minute 240, so its bookings were made
+	// at other minutes than in the same world at 00:00 UTC. The desk that
+	// moves the passengers of a cancelled flight takes the first booked
+	// first: it moved another passenger to the last seat, and the day had
+	// another refund.
+	Clock func(f world.Flight) int
 	// Hour, when set, is the hour of the day at which a flight leaves, 0
 	// to 23, by the clock of its airport: the bands of the load by the
 	// hour are by that clock. Unset, the hour is of the UTC clock, as the
@@ -3241,7 +3254,11 @@ func record(rng *rand.Rand, carrier, acct string, legs []world.Flight, seats int
 	if who != nil {
 		// At some minute of that day no later than the hour the flight
 		// leaves, so the days in hand are whole.
-		booked = booked.Add(time.Duration(rng.Intn(max(legs[0].DepMin, 1))) * time.Minute)
+		leaves := legs[0].DepMin
+		if opts.Clock != nil {
+			leaves = opts.Clock(legs[0])
+		}
+		booked = booked.Add(time.Duration(rng.Intn(max(leaves, 1))) * time.Minute)
 	} else {
 		booked = booked.Add(time.Duration(rng.Intn(14*60)+7*60) * time.Minute)
 	}

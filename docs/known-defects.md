@@ -2219,9 +2219,8 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   a carrier of the world has (`firstDate`), and the day of the economy
   of a carrier's operating day is counted from that date (`fuelDay`).
   The test has no excuse for the hedges. The upgrade that the gate of
-  that world sells more is another cause, and it stays open: on 15
-  July it sells 6 where the world at 00:00 UTC sells 5.
-
+  that world sold more had another cause, which is fixed too: the
+  minute at which a booking is made, in an item below.
 - **A page showed the result or the error of a command, and no more.**
   Fixed on 31 December 2026. The airline's page and the page of revenue
   management now show each move of a command that was done, the value
@@ -2663,6 +2662,41 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   such messages down the link of a claimed carrier: the switch refuses
   each, none reaches a distribution system, and an availability of the
   carrier's own flight goes through.
+- **A booking was made at a UTC minute, so a world that was moved had
+  other first bookers.** Fixed on 1 January 2027. The fill dates a
+  booking at a minute of a day no later than the hour at which the
+  flight leaves, and it read that hour on the UTC clock. A world whose
+  carrier begins its day 9 hours after 00:00 UTC has its flight of
+  19:00 at the minute 240, so each booking was made at another minute
+  than in the same world at 00:00 UTC. The desk that moves the
+  passengers of a cancelled flight takes the first booked first. On
+  20 March it gave the last seat of the next day's flight to another
+  passenger, who answered in another way, and the refunds of the day
+  were 8,295.74 and not 8,416.80. The gate sold 1 upgrade more on 15
+  July for the same cause. The fill now has the clock of the flight's
+  airport (`Options.Clock` of `internal/fill`, beside `Hour`). With it
+  `TestAShiftedCarrierFliesTheSameDays` has no excuse for the upgrade,
+  and 30 of the 37 dates on which it failed hold.
+- **A world that named a day that it could not fly flew another day,
+  or a day that was past.** Fixed on 1 January 2027. A message has a
+  day and a month and no year, and the gateway reads it as a date from
+  14 days back to 350 days ahead. A world that named a day of the last
+  14 days flew a date that was past: with the named day 31 December on
+  1 January, demand made no order, a carrier sold no seat and nothing
+  was settled, and 4 tests failed. A world that named the 1 or 2 dates
+  after the 350 days, as 18 December is on 1 January, flew the day 30
+  days out and said nothing. The boot now refuses each (`dayNamed`).
+  A test names its day through 1 function (`testDay`), which gives the
+  day when a world can fly it today, and a second day on the other
+  days: about 16 days of a year, and for 29 February 3 years in 4.
+  `WHOLESKY_TEST_DAY` takes 2 days in the same way, and with 1 day the
+  second is the day 6 months after it. A test that reads the source
+  holds that no other test names a day itself.
+- **2 tests counted a passenger with no booking on the list of a
+  flight that was put back.** Fixed on 1 January 2027. On 3 January
+  the airport has a passenger with no booking on BA0100, and
+  `TestACancelledFlightIsPutBack` counted 7 passengers where the book
+  has 6. The count of the test leaves such a passenger out.
 
 ## Open: the day and its clock
 
@@ -2960,18 +2994,16 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
 
 ## Open: the schedule by the local clock
 
-- **A world that is moved from 00:00 UTC is not the same world on
-  some dates.** Found on 31 December 2026 by a sweep of the dates with
-  `TestAShiftedCarrierFliesTheSameDays`. 1 cause is fixed (the economy
-  of a world whose carriers are each in the date after, in the fixed
-  list). With that fix the test fails on 37 of the 366 dates, where it
-  failed on 73: 30 dates from 17 March to 20 April, 4 in late August,
-  2 in November and 19 December. 2 more causes were seen and not read.
-  On 20 March the cost of the refunds of the first day is 8,416.80 at
-  00:00 UTC and 8,295.74 in the world that is moved by 9 hours and in
-  the world that is moved by 19 hours. On 19 December the world that is
-  moved by 19 hours flies 1 February: the test names its day as the
-  date before, and that date did not resolve from 1 January.
+- **A world that is moved from 00:00 UTC differs on some runs in late
+  August.** Found on 1 January 2027 by a sweep of the dates with
+  `TestAShiftedCarrierFliesTheSameDays`. On 23 to 29 August the test
+  fails on some runs and passes on others, with the same program. On
+  the second day, 2 passengers miss a connection in 1 world and none
+  in the other, or flight 0014 leaves 4 minutes late in 1 world and on
+  time in the other. It is not a draw of the date: the same date gives
+  the 2 results. The lead, by reading: the desk that holds a flight
+  for connecting passengers works beside the loop, and the 2 do not
+  have 1 order on those days. Not read further.
 
 - **A passenger with no booking is on board with no record.** Found on
   31 December 2026. A passenger who comes to the airport with no

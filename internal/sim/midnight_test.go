@@ -378,14 +378,13 @@ func TestAClosedAirportCancelsWhatHasNotLeft(t *testing.T) {
 func TestAStillWorldDrawsNothingOnEachDay(t *testing.T) {
 	ctx, cancel := context.WithTimeout(context.Background(), 3*time.Minute)
 	defer cancel()
-	day := time.Date(2027, 2, 4, 0, 0, 0, 0, time.UTC)
 	// drawn is what the plans of the first 2 days have: the weather
 	// systems of each, and over the 2 days the minutes of de-icing, the
 	// aircraft with a defect, the minutes of waits at the airports, and
 	// the minutes of the flights' own delays.
 	type drawn struct{ first, next, deIce, defects, airport, own int }
 	of := func(still bool) drawn {
-		s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Still: still, Day: day, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+		s, err := Boot(ctx, smallWorld(t), Options{GDSCount: 1, Still: still, Day: testDay(time.February, 4, winterDay), Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
 		if err != nil {
 			t.Fatal(err)
 		}

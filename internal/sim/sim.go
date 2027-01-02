@@ -830,6 +830,9 @@ func bootBase(ctx context.Context, m *world.Manifest, opts Options, withSwitch b
 	if err := m.CheckClock(); err != nil {
 		return nil, err
 	}
+	if err := opts.dayNamed(m, time.Now().UTC()); err != nil {
+		return nil, err
+	}
 	if opts.Carriers > 0 && opts.Carriers < len(m.Carriers) {
 		m.Carriers = m.Carriers[:opts.Carriers]
 	}
@@ -2053,6 +2056,10 @@ func (s *Sim) fillDayOf(ctx context.Context, only map[string]bool) {
 		// The bands of the load are by the clock of each airport.
 		days := s.utcPlan().Days()
 		opts.Hour = func(f world.Flight) int { return days.ClockAt(f.From, f.DepMin).Hour() }
+		opts.Clock = func(f world.Flight) int {
+			at := days.ClockAt(f.From, f.DepMin)
+			return at.Hour()*60 + at.Minute()
+		}
 	}
 	opts.Remembered = s.remembered(day)
 	opts.Done = s.filled
@@ -3077,6 +3084,36 @@ func (o Options) day(m *world.Manifest) time.Time {
 		}
 	}
 	return sellingDate(m)
+}
+
+// dayNamed refuses a day that a world names and cannot fly today. A
+// message has a day and a month and no year, and the gateway reads it as
+// a date from 14 days back to 350 days ahead (pnr.ResolveDate). So a day
+// and a month of the last 14 days is a date that is past, and a day and a
+// month of the 1 or 2 dates after the 350 days, as 18 December is on 1
+// January, is no date of a booking. The world flies a date from today on.
+//
+// Until 1 January 2027 a world that named a day of the first kind flew a
+// date that was past, and a world that named a day of the second kind
+// flew the day 30 days out and said nothing.
+func (o Options) dayNamed(m *world.Manifest, now time.Time) error {
+	if o.Day.IsZero() || m.Replay != nil {
+		return nil
+	}
+	return canFly(o.Day, now)
+}
+
+// canFly says whether a world can fly a day and a month from a day on: a
+// message of that day can name it, and the date is not before that day.
+func canFly(day, now time.Time) error {
+	d, err := pnr.ResolveDate(strings.ToUpper(day.Format("02Jan")), now)
+	if err != nil {
+		return fmt.Errorf("the world cannot fly %s today: a message names a date from 14 days back to 350 days ahead, and that day and month is neither", day.Format("2 January"))
+	}
+	if d.Before(now.Truncate(24 * time.Hour)) {
+		return fmt.Errorf("the world cannot fly %s today: a message reads that day and month as %s, which is past", day.Format("2 January"), d.Format("2 January 2006"))
+	}
+	return nil
 }
 
 // defaultDay names the day of every synthetic world that does not name

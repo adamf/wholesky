@@ -38,13 +38,32 @@ func desksIdle(t *testing.T, s *Sim) {
 }
 
 // listedAt waits for departure control to have a flight open, and gives
-// its counts.
+// its counts of the passengers who have a booking.
+//
+// A passenger who comes to the airport with no booking is accepted there
+// and has no locator. The airport draws such a passenger from the date,
+// so a test that counts the passengers of a book leaves that passenger
+// out. Until 1 January 2027 this count had each passenger: on 3 January
+// the flight that was put back had 7 on its list, and 6 with a booking.
 func listedAt(t *testing.T, tn *host.Tenant, f world.Flight, day time.Time) dcs.Counts {
 	t.Helper()
 	key := dcs.Key{Flight: f.Carrier + f.Number, Date: strings.ToUpper(day.Format("02Jan")), Board: f.From}
 	for wait := time.Now().Add(10 * time.Second); time.Now().Before(wait); time.Sleep(10 * time.Millisecond) {
 		if fl, err := tn.DCS.Flight(key); err == nil && !fl.Cancelled {
-			return fl.Counts()
+			c := fl.Counts()
+			for _, p := range fl.Passengers {
+				if p.Locator != "" {
+					continue
+				}
+				t.Logf("%s%s has a passenger with no booking, %s %s, who is %s: not counted", f.Carrier, f.Number, p.Surname, p.Given, p.Status)
+				switch p.Status {
+				case dcs.StatusListed:
+					c.Listed--
+				case dcs.StatusAccepted:
+					c.Accepted--
+				}
+			}
+			return c
 		}
 	}
 	t.Fatalf("departure control never opened %s%s again", f.Carrier, f.Number)

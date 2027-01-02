@@ -9,6 +9,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/adamf/jetway/pkg/pnr"
+
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/growth"
 	"github.com/adamf/wholesky/internal/world"
@@ -89,21 +91,6 @@ func gateWords(line string) (exact, gate string) {
 		}
 	}
 	return strings.Join(e, " "), strings.Join(g, " ")
-}
-
-// upgradeIn19 is the words of a scorecard that differ in the world that is
-// moved by 19 hours, by 1 cause that is open (docs/known-defects.md): its
-// gate sells 1 upgrade more. They are the 3 words of the upgrades, and the
-// revenue, the profit, the margin and the ancillary revenue that have them
-// in them. Until 1 January 2027 the words of the cost of the hedges were
-// open too: that cause is fixed (firstDate in economy.go).
-func upgradeIn19(w string) bool {
-	for _, key := range []string{"Revenue:", "Profit:", "Margin:", "Ancillary:", "UPG:", "UpgradesSold:", "UpgradeCents:"} {
-		if strings.Contains(w, key) {
-			return true
-		}
-	}
-	return false
 }
 
 // shiftTurn is the minutes of 1 turn of the loop in this test. The loop
@@ -270,18 +257,19 @@ func flyShiftedWorld(t *testing.T, start int, zone string, wire time.Time, first
 // at 05:00 by the carrier's clock in the 3 worlds, and changes nothing for
 // the carrier.
 //
-// 2 figures of the passengers' day are open, each by a cause with a name
-// (docs/known-defects.md), and the test says each one that it meets: 1
-// upgrade at the gate in the world that is moved by 19 hours, and the
+// 1 figure of the passengers' day is open, by a cause with a name
+// (docs/known-defects.md), and the test says it when it meets it: the
 // passengers of a connection across 00:00 UTC after a cancellation. Each
 // other figure that differs fails the test, on each date.
 //
-// Until 1 January 2027 the test excused the cost of the hedges in the
-// world that is moved by 19 hours too, and it failed on some dates for
-// the seats that the fill of that world sold. The 2 had 1 cause: the
-// economy of that world started on the date of the wire, 1 date before
-// the first day of its carrier, so the carrier's fuel was of another day
-// (firstDate in economy.go).
+// Until 1 January 2027 the test excused 2 more things in the world that
+// is moved by 19 hours, and it failed on 73 dates of the year. The cost
+// of the hedges and the seats that the fill sold had 1 cause: the economy
+// of that world started 1 date before the first day of its carrier
+// (firstDate in economy.go). The upgrade at the gate and the refunds of a
+// cancelled flight had another: the fill made each booking at a minute of
+// the UTC clock, so a world that was moved had other first bookers
+// (Options.Clock of internal/fill).
 func TestAShiftedCarrierFliesTheSameDays(t *testing.T) {
 	if testing.Short() {
 		t.Skip("boots 3 worlds")
@@ -313,6 +301,13 @@ func TestAShiftedCarrierFliesTheSameDays(t *testing.T) {
 		zone  string
 		wire  time.Time
 	}{{"9 hours", 540, "Etc/GMT+9", wire}, {"19 hours", 1140, "Etc/GMT-5", wire.AddDate(0, 0, -1)}} {
+		// On 1 or 2 dates of the year the date before cannot be named
+		// in a message today (Options.dayNamed), and no world can fly it:
+		// the world that is moved by 19 hours is then not flown.
+		if _, err := pnr.ResolveDate(strings.ToUpper(r.wire.Format("02Jan")), time.Now().UTC()); err != nil {
+			t.Logf("moved by %s: not flown, because its date of the wire, %s, cannot be named today", r.name, r.wire.Format("2 January"))
+			continue
+		}
 		got, across := flyShiftedWorld(t, r.start, r.zone, r.wire, first)
 		if len(got) != len(base) {
 			t.Errorf("moved by %s the carrier has %d figures, and %d at 00:00 UTC", r.name, len(got), len(base))
@@ -323,25 +318,19 @@ func TestAShiftedCarrierFliesTheSameDays(t *testing.T) {
 				if strings.HasPrefix(base[i], gateFigure) {
 					a, b := strings.Fields(base[i]), strings.Fields(got[i])
 					var was, now []string
-					in19 := len(a) == len(b) && r.start == 1140
 					for k := range a {
 						if k < len(b) && a[k] != b[k] {
 							was, now = append(was, a[k]), append(now, b[k])
-							in19 = in19 && upgradeIn19(a[k])
 						}
 					}
 					// Each figure of the passengers' day is the same, but
-					// for 2 causes that are open and have a name each
-					// (docs/known-defects.md): the upgrade of the world
-					// that is moved by 19 hours, and a connection across
-					// 00:00 UTC after a cancellation.
+					// for 1 cause that is open and has a name
+					// (docs/known-defects.md): a connection across 00:00
+					// UTC after a cancellation.
 					var d int64
 					fmt.Sscanf(strings.TrimPrefix(base[i], gateFigure), "day %d", &d)
 					why := ""
-					switch {
-					case in19:
-						why = "the upgrade of the world that is moved by 19 hours"
-					case across[d]:
+					if across[d] {
 						why = "a connection across 00:00 UTC after a cancellation"
 					}
 					if why == "" {
