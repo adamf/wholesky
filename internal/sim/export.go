@@ -187,7 +187,7 @@ func cancellationCode(fate dayplan.Flight) string {
 	case "A", "B", "C", "D":
 		return fate.Code
 	}
-	if causeOf(fate) == rights.Weather {
+	if ownCause(fate) == rights.Weather {
 		return "B"
 	}
 	return "A"

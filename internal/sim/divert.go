@@ -149,7 +149,7 @@ func (s *Sim) diversionOf(f world.Flight, fate dayplan.Flight, passengers int, p
 	from, to := s.airports[f.From], s.airports[f.To]
 	reg := rights.Of(from.Country, to.Country, s.carriers[f.Carrier].Country)
 	intra := rights.Intra(reg, from.Country, to.Country)
-	owed := rights.For(rights.Disruption{Regime: reg, KM: f.KM, Intra: intra, Domestic: intra, Cause: causeOf(fate),
+	owed := rights.For(rights.Disruption{Regime: reg, KM: f.KM, Intra: intra, Domestic: intra, Cause: s.causeOf(f, fate, reg),
 		ArrDelay: d.Late, DepDelay: d.Late, Overnight: how == flownOn})
 	d.Owed = int64(s.owedHere(f, passengers)) * (owed.Compensation + owed.Care)
 	switch {

@@ -3001,6 +3001,21 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   arrival on time and 238 with an arrival that was late by no more than
   the room. The line passenger rights was 3.060 million dollars and is
   2.884 million: 175.8 thousand dollars.
+- **A flight that waited for a late aircraft had the carrier's cause.**
+  The cause of a delay was read from the flight's own slot. A flight
+  that is late because a slot held its aircraft 2 legs before has no slot
+  of its own, and the law read the carrier's cause. Canada's rules take a
+  delay that an earlier one outside the carrier's control causes as
+  outside its control too (sections 10(2) and 11(2)), and the Court of
+  Justice lets a carrier rely on an extraordinary circumstance of a
+  previous flight of the same aircraft (C-74/19). The minutes that a leg
+  waits for its aircraft now have the causes of the leg before, in the
+  same shares, and under Canada's rules the minutes of a late crew too
+  (`internal/sim/cause.go`). The size is small: on 30 January 2027 the
+  cause of 7 of the 5,112 missed connections of the 8 carriers changed,
+  from weather to the carrier's, and the line passenger rights went from
+  2,884.0 to 2,887.4 thousand dollars. The delays of that day are not of
+  slots: the entry on the delay that the world draws has the figures.
 
 ## Open: the day and its clock
 
@@ -5058,23 +5073,44 @@ the fixed list, because the world still flies the schedule of before.
   The curve stays until a page has a figure for it. With a scale of
   2.757 minutes, which is a standard deviation of 5, the same draw gives
   4,566 missed and 41 with the arrival on time.
-- **The cause of a delay is the carrier's for 96 in 100 missed
-  connections.** `causeOf` (internal/sim/airline.go) gives weather or air
-  traffic control to a flight whose own slot is its longest delay, and the
-  carrier to each other flight: a flight that is late because its aircraft
-  came late from a slot, a de-icing, a wait for a stand. On 30 January
-  2027, 4,892 of the 5,112 missed connections of the 8 carriers had the
-  carrier's cause, and 37 had weather. Canada's rules take a disruption
-  that an earlier one outside the carrier's control causes as outside its
-  control too (sections 10(2) and 11(2), in the agency's guide). The
-  analysis with Canada's regulations took up to 34 in 100 delayed
+- **The delay that the world draws for a flight has no cause, and the
+  law reads it as the carrier's.** `delayFor` (internal/sim/sim.go) draws
+  the delay of each flight from its number and the date: 38 flights in 100
+  are late, and 6 in 100 by more than 45 minutes. Its comment calls it the
+  operational noise of a day. The plan keeps the minutes as the flight's
+  own, and the cause of the flight's own minutes is the carrier's. On 30
+  January 2027 the flights of the 8 carriers of the measure had 52,331
+  minutes of their own, 1,047 of a slot, 12,571 of a late aircraft and 111
+  of a late crew. By the event that began them, 98 in 100 minutes were the
+  carrier's, and 97 in 100 delayed passengers had the carrier's cause. So
+  4,382 of the 5,112 missed connections had the carrier's cause. The
+  on-time record of the United States for November 2025 (data/bts) has
+  another split of the minutes of delay: the carrier 29.8 in 100, weather
+  4.6, the air system 26.2, security 0.1 and a late aircraft 39.3. Of the
+  minutes that are not of a late aircraft, 49.1 in 100 are the carrier's.
+  The analysis with Canada's regulations took up to 34 in 100 delayed
   passengers as delayed by an event under the carrier's control, and
   about 2.73 Canadian dollars for each passenger segment as the cost to
   the carriers (Canada Gazette, Part II, 29 May 2019). Air Canada's line
   passenger rights on that day is 8.25 United States dollars for each
-  passenger carried, and WestJet's 5.84. Not measured: the minutes of each
-  delay by their first cause. The cure: a delay has the cause of the
-  event that began it.
+  passenger carried, and WestJet's 5.84. The cure: the draw gives a delay
+  its cause, in the shares of a record, and the carrier's own minutes are
+  those that the carrier decided: a wait for passengers, a new time, an
+  aircraft that is not ready.
+- **The operations centre's model of a plan reads the cause of a flight's
+  own slot.** `internal/noc/model.go` has its own reading of the cause of
+  a delay, and it does not look back to the leg that brought the aircraft
+  (`internal/sim/cause.go`). The 2 readings differ for a flight that waits
+  for an aircraft which a slot held. The cure: 1 reading, in a package
+  that both can ask.
+- **Some minutes of a delay have no cause in the law's reading.** The
+  hold of a night rule, a remote stand, the tower's hold, a de-icing and
+  the wait for the runway are not weighed when the cause of a delay is
+  asked. Regulation 261 takes the minutes of an extraordinary circumstance
+  off the delay and asks for 3 hours of the rest (the Commission's
+  guidelines, section 3.3.3): the model asks for the cause of the most
+  minutes. Canada's rule for an earlier delay needs that the carrier took
+  all reasonable measures: the model does not ask.
 
 ## Open: a world on several machines
 

@@ -748,6 +748,34 @@ States on what a carrier gives for a delay that it controls (the server
 gave 403). Not read: a page that says what a carrier owes, in care, to a
 passenger who had the minimum connecting time.
 
+The cause of a delay is the cause of the event that began it
+(`internal/sim/cause.go`). A leg is late by minutes of its own, by the
+minutes of a slot, by the minutes that it waits for its aircraft and by the
+minutes that it waits for a crew off another aircraft. The minutes of a
+late aircraft have the causes of the delay of the leg that the aircraft
+flew before, in the same shares, back to the first leg of its day. The
+cause that the law weighs is the cause of the most minutes: weather or air
+traffic control when their minutes are no fewer than the carrier's.
+
+| Rule | Where | The model |
+| --- | --- | --- |
+| A delay "that is directly attributable to an earlier delay or cancellation" outside the carrier's control is outside its control too, if the carrier took all reasonable measures to mitigate the earlier one. The same for a cause within its control that safety requires | Canada, SOR/2019-150, sections 10(2) and 11(2) (gazette.gc.ca/rp-pr/p2/2019/2019-05-29/html/sor-dors150-eng.html) | The minutes of a late aircraft and of a late crew have the causes of the leg that brought them. Not built: the condition of the reasonable measures |
+| A carrier may rely on an extraordinary circumstance "which affected a previous flight which it operated using the same aircraft", with a direct causal link to the delay of the later flight. The judgment does not say that the flight is the one before: an aircraft flies several flights in 1 day | The Court of Justice in Transportes Aereos Portugueses, C-74/19, paragraphs 51 to 55 and the ruling, point 2 (eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:62019CJ0074) | The legs of the same aircraft, back to the first of its day. The minutes of a late crew stay the carrier's under Regulation 261 |
+| The delay of an extraordinary circumstance is taken off the delay of the flight, and the 3 hours are of the rest | The Commission's guidelines, C/2024/5687, section 3.3.3 | Not built: the cause of the most minutes decides |
+| A movement message gives the minutes of each delay code. Code 93 is "aircraft rotation, late arrival of aircraft from another flight or previous sector", and code 95 the wait for a crew from another flight | en.wikipedia.org/wiki/IATA_delay_codes. Not read: IATA's manual, AHM 730 and 780 | `dayplan.Flight`: `LateAircraft` and `LateCrew` |
+| The on-time record of the United States has the minutes of a late aircraft as a column of their own, beside the carrier's, the weather's, the air system's and security's | The columns of the record, as `internal/world/replay.go` reads them. Not read: the page of the Bureau of Transportation Statistics that explains them (403) | The model gives those minutes their first cause |
+
+An example, which is the test
+`TestADelayHasTheCauseOfTheEventThatBeganIt`. A slot of air traffic control
+holds the first leg of an aircraft for 90 minutes. The second leg and the
+third wait 90 minutes for the aircraft. A passenger misses a connection off
+the third leg. The cause is air traffic control: Regulation 261 owes the
+meal, and Canada's rules and the rule of the United States owe nothing.
+Before 1 January 2027 the cause was the carrier's, because the third leg
+has no slot of its own: 400 euros and the meal, or 700 Canadian dollars
+and the meal, for a passenger who is 400 minutes late at the final
+destination.
+
 The model does not hold C4 for 2 kinds of passenger. A passenger who
 connects off a late flight and makes the next flight is in the late
 flight's own sum, and the law counts the delay at the final destination,

@@ -701,7 +701,7 @@ func (s *Sim) disrupted(f world.Flight, fate dayplan.Flight, cancelled bool) rig
 	from, to := s.airports[f.From], s.airports[f.To]
 	reg := rights.Of(from.Country, to.Country, s.carriers[f.Carrier].Country)
 	intra := rights.Intra(reg, from.Country, to.Country)
-	d := rights.Disruption{Regime: reg, KM: f.KM, Intra: intra, Domestic: intra, Cause: causeOf(fate), Cancelled: cancelled,
+	d := rights.Disruption{Regime: reg, KM: f.KM, Intra: intra, Domestic: intra, Cause: s.causeOf(f, fate, reg), Cancelled: cancelled,
 		ArrDelay: fate.ArrDelay, DepDelay: fate.DepDelay, Overnight: f.DepMin+fate.DepDelay >= s.dayEnds(f.Carrier)}
 	if cancelled {
 		d.Rerouted, d.ArrDelay, d.DepDelay = true, 180, 180
@@ -797,8 +797,9 @@ func (s *Sim) owedHere(f world.Flight, carried int) int {
 // that brought them late (owedHere).
 func (s *Sim) misconnectCost(missed []host.Missed) int64 {
 	var cents int64
+	c := s.causer()
 	for _, m := range missed {
-		owed := s.owedMisconnect(m)
+		owed := s.owedMisconnectBy(c, m)
 		cents += int64(m.Pax) * (owed.Compensation + owed.Care)
 	}
 	return cents
@@ -957,6 +958,12 @@ func (s *Sim) nextFlight(f world.Flight) (wait int, overnight bool) {
 // no disruption of a flight (rights.NoDisruption): the inbound flight was
 // on time, or was late by no more than the room of the connection.
 func (s *Sim) owedMisconnect(m host.Missed) rights.Owed {
+	return s.owedMisconnectBy(s.causer(), m)
+}
+
+// owedMisconnectBy is owedMisconnect with a causer that the caller keeps
+// for the passengers of 1 sum.
+func (s *Sim) owedMisconnectBy(c *causer, m host.Missed) rights.Owed {
 	f, in := m.Flight, m.Inbound
 	wait, overnight := s.nextFlight(f)
 	from, to := s.airports[in.From], s.airports[f.To]
@@ -968,7 +975,7 @@ func (s *Sim) owedMisconnect(m host.Missed) rights.Owed {
 			km = d
 		}
 	}
-	cause := causeOf(s.fateOf(in))
+	cause := c.of(in, reg)
 	if m.HadTheTime() {
 		cause = rights.NoDisruption
 	}
@@ -976,8 +983,11 @@ func (s *Sim) owedMisconnect(m host.Missed) rights.Owed {
 		ArrDelay: wait, DepDelay: wait, Overnight: overnight})
 }
 
-// causeOf is why a flight was disrupted, as the law weighs it.
-func causeOf(fate dayplan.Flight) rights.Cause {
+// ownCause is why a flight was disrupted by what happened to the flight
+// itself: its cancellation, its slot, its crew. A flight that is late
+// because its aircraft or its crew came late has the cause of the leg that
+// brought them (causeOf, cause.go).
+func ownCause(fate dayplan.Flight) rights.Cause {
 	switch {
 	case fate.Cancelled && strings.HasPrefix(fate.Reason, "crew"):
 		return rights.Crew

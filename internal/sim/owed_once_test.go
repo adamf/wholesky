@@ -68,8 +68,14 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 	leg := func(code, number, from, to string, dep, block, km, seats int) world.Flight {
 		return world.Flight{Carrier: code, Number: number, From: from, To: to, DepMin: dep, ArrMin: dep + block, BlockMin: block, Seats: seats, KM: km}
 	}
+	// The aircraft of 0100 flies 0050 and 0060 before it: out to the hub
+	// at 03:00 and back at 05:30.
 	three := func(code, from, hub, to string, km1, km2 int) []world.Flight {
-		return []world.Flight{leg(code, "0100", from, hub, 480, 60, km1, 60), leg(code, "0200", hub, to, 630, 200, km2, 80), leg(code, "0202", hub, to, 1030, 200, km2, 80)}
+		line := []world.Flight{leg(code, "0050", from, hub, 180, 60, km1, 60), leg(code, "0060", hub, from, 330, 60, km1, 60), leg(code, "0100", from, hub, 480, 60, km1, 60)}
+		for i := range line {
+			line[i].Tail = "T" + code
+		}
+		return append(line, leg(code, "0200", hub, to, 630, 200, km2, 80), leg(code, "0202", hub, to, 1030, 200, km2, 80))
 	}
 	m := &world.Manifest{
 		Airports: []world.Airport{
@@ -248,6 +254,52 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 			t.Errorf("the desk's choices are %+v\nwant 3 passengers left for 134100 cents with no wait, and 1 left for 1500 with a wait of 10 minutes", choices)
 		}
 	}
+	// A delay has the cause of the event that began it (cause.go). A slot
+	// of air traffic control holds 0050 for 180 minutes, and 0060 and 0100
+	// wait 180 minutes for the late aircraft. 0100 has no slot of its own.
+	// The passenger who misses 0200 is owed the meal under Regulation
+	// 261 and nothing under the other 2 laws, and so is each passenger of
+	// 0100: the lines are 60,000, 0 and 0 cents. Before 1 January 2027 the
+	// cause was the carrier's: 44,700, 52,600 and 1,500 cents for the
+	// passenger, and the lines of the carrier's own delay.
+	for _, code := range codes {
+		if a, b, c := s.flightPlan(by[code+"0050"]).Aircraft(by[code+"0050"]), s.flightPlan(by[code+"0060"]).Aircraft(by[code+"0060"]), s.flightPlan(by[code+"0100"]).Aircraft(by[code+"0100"]); a == "" || a != b || b != c {
+			t.Fatalf("%s: 0050, 0060 and 0100 fly on %q, %q and %q, want 1 aircraft", code, a, b, c)
+		}
+		s.fate.Update(by[code+"0050"], func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty, ATFM: 180, DepDelay: 180, ArrDelay: 180} })
+		for _, n := range []string{"0060", "0100"} {
+			s.fate.Update(by[code+n], func(pf *dayplan.Flight) {
+				*pf = dayplan.Flight{Duty: pf.Duty, LateAircraft: 180, DepDelay: 180, ArrDelay: 180}
+			})
+		}
+	}
+	lines := func(what string, want [3]int64) {
+		t.Helper()
+		for i, code := range codes {
+			if got := w.scoreAt(code, 900).Costs["passenger rights"]; got != want[i] {
+				t.Errorf("%s, %s: the line passenger rights is %d cents, want %d", code, what, got, want[i])
+			}
+		}
+	}
+	owedFor("0100 late by 180 minutes for its aircraft, which a slot held 2 legs before", 180, [3]int64{1500, 0, 0})
+	lines("a slot on 0050", [3]int64{60000, 0, 0})
+	// The same with 180 minutes of the carrier's own on 0050.
+	for _, code := range codes {
+		s.fate.Update(by[code+"0050"], func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty, Own: 180, DepDelay: 180, ArrDelay: 180} })
+	}
+	owedFor("0100 late by 180 minutes for its aircraft, which the carrier's own delay held 2 legs before", 180, [3]int64{44700, 52600, 1500})
+	lines("the carrier's own delay on 0050", [3]int64{1415400, 1534600, 60000})
+	// The leg before 0100 is 0060, and not the first leg of the aircraft:
+	// with a slot of 180 minutes on 0060 the cause is air traffic control.
+	for _, code := range codes {
+		s.fate.Update(by[code+"0060"], func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty, ATFM: 180, DepDelay: 180, ArrDelay: 180} })
+	}
+	owedFor("0100 late by 180 minutes for its aircraft, which a slot held on the leg before", 180, [3]int64{1500, 0, 0})
+	for _, code := range codes {
+		for _, n := range []string{"0050", "0060"} {
+			s.fate.Update(by[code+n], func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty} })
+		}
+	}
 	// 0100 is 180 minutes late for a slot of air traffic control. The
 	// carrier did not control the cause. Regulation 261 owes the meal to
 	// each of the 40 passengers and no compensation: 60,000 cents. The
@@ -276,5 +328,17 @@ func TestAPassengerWhoMissesAConnectionIsOwedOnce(t *testing.T) {
 	}
 	if d := s.diversionOf(in, s.fate.Of(in), onFirst, 900); d == nil || d.Passengers != onFirst || d.Owed != 26*30700 {
 		t.Errorf("the diversion of AC0100 is %+v\nwant 40 passengers, and %d cents owed to the 26 who did not miss a flight at the hub", d, 26*30700)
+	}
+	// The same flight, late for its aircraft, which a slot held on 0050:
+	// the cause is air traffic control, and Canada's rules owe nothing.
+	s.fate.Update(by["AC0050"], func(pf *dayplan.Flight) { *pf = dayplan.Flight{Duty: pf.Duty, ATFM: 60, DepDelay: 60, ArrDelay: 60} })
+	s.fate.Update(by["AC0060"], func(pf *dayplan.Flight) {
+		*pf = dayplan.Flight{Duty: pf.Duty, LateAircraft: 60, DepDelay: 60, ArrDelay: 60}
+	})
+	s.fate.Update(in, func(pf *dayplan.Flight) {
+		*pf = dayplan.Flight{Duty: pf.Duty, LateAircraft: 60, DepDelay: 60, ArrDelay: 60, Divert: "XCR"}
+	})
+	if d := s.diversionOf(in, s.fate.Of(in), onFirst, 900); d == nil || d.Late != 180 || d.Owed != 0 || d.Cost != 50000 {
+		t.Errorf("the diversion of AC0100 behind a slot on 0050 is %+v\nwant the passengers 180 minutes late, nothing owed, and 50000 cents for the way on", d)
 	}
 }
