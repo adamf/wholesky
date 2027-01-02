@@ -457,7 +457,7 @@ func (w seatWorld) actRevenue(ctx context.Context, code string, a airline.Action
 		s.rev.mu.Unlock()
 		s.strategyChanged(code)
 		return code + " now reads its flights' records " + rm.MethodName(method), true, nil
-	case "authorize", "capacity", "lift":
+	case "authorize", "capacity", "lift", "divider":
 	default:
 		return "", false, nil
 	}
@@ -472,12 +472,32 @@ func (w seatWorld) actRevenue(ctx context.Context, code string, a airline.Action
 	// Each of the 3 is a move of the cabin (internal/laws/cabin.go): the
 	// cabin is asked first, and a flight that is cancelled has no cabin
 	// to change.
-	on := map[string]laws.Event{"authorize": laws.CabinHoldClass, "capacity": laws.CabinAuthorize, "lift": laws.CabinLift}[a.Kind]
+	on := map[string]laws.Event{"authorize": laws.CabinHoldClass, "capacity": laws.CabinAuthorize, "lift": laws.CabinLift, "divider": laws.CabinDivide}[a.Kind]
 	made, err := s.cabinMove(t, f, on, "")
 	if err != nil {
 		return "", true, err
 	}
 	switch a.Kind {
+	case "divider":
+		// The divider parts 2 cabins, and the move is 1 move of each: the
+		// cabin in front and the cabin behind have other seats in 1 step
+		// (host.MoveDivider). The machine of the cabin refuses the move
+		// with the figures of the condition that does not hold.
+		was, is, err := t.MoveDivider(ctx, f, day, a.Row)
+		if err != nil {
+			return "", true, err
+		}
+		result = fmt.Sprintf("the divider of %s stands behind row %d, and stood behind row %d: cabin %s has %d seats and cabin %s has %d, for the day. The bookings stay: %d in cabin %s and %d in cabin %s",
+			name, is.Row, was.Row, is.Front, is.Seats[is.Front], is.Behind, is.Seats[is.Behind], is.Sold[is.Front], is.Front, is.Sold[is.Behind], is.Behind)
+		for _, c := range []string{is.Front, is.Behind} {
+			m, err := laws.CabinSeats.Make(laws.CabinCount{Flight: f.Carrier + f.Number, Board: f.From, Cabin: c}.Subject(), laws.CabinOnSale, laws.CabinDivide,
+				fmt.Sprintf("it has %d seats with the divider behind row %d, and had %d with it behind row %d; %d are sold", is.Seats[c], is.Row, was.Seats[c], was.Row, is.Sold[c]))
+			if err != nil {
+				return "", true, err
+			}
+			airline.Made(ctx, m)
+		}
+		return result, true, nil
 	case "authorize":
 		if a.Class == "" {
 			return "", true, fmt.Errorf("a hold needs a class")
@@ -990,7 +1010,7 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 		}
 		m.Flights, m.Seats, m.Booked, m.Revenue = m.Flights+1, m.Seats+seats, m.Booked+booked, m.Revenue+rev
 		if s.rm != nil {
-			for comp := range host.Cabins(f, s.capacity) {
+			for comp := range s.cabinsOf(f) {
 				if cab := s.rm.Peek(rm.Key(code, f.Number, f.From, comp)); cab != nil {
 					d.Cabins++
 					if cab.Learned() {
@@ -1020,7 +1040,7 @@ func (w seatWorld) RM(carrier, find string, limit int) (any, bool) {
 			continue
 		}
 		row := RevFlight{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), Status: status, Seats: seats, Limit: seats, Booked: booked, Revenue: rev}
-		layout := host.Cabins(f, s.capacity)
+		layout := s.cabinsOf(f)
 		row.Strategy = rowStrategy(plan, f, func(cab string) bool { return layout[cab] > 0 })
 		if n := len(plan.Selling(f.Number, f.From, f.To).Words()); n > 0 {
 			row.Strategy = strings.TrimPrefix(row.Strategy+fmt.Sprintf("; %d rules", n), "; ")
@@ -1075,6 +1095,15 @@ type RevFrame struct {
 // and the booking window frame by frame.
 type RevCabin struct {
 	host.CabinRM
+	// State is the state of the cabin's machine: loading, on sale, closed
+	// or cancelled. Most is the most bookings that the cabin was
+	// authorised to hold at a time when it sold, and 0 where the carrier
+	// keeps no such figure. InBooks is the seats that the bookings of the
+	// carrier's own book hold in the cabin, and -1 when the book was not
+	// read: law L14 holds the count of the cabin against it.
+	State   string `json:"state"`
+	Most    int    `json:"most"`
+	InBooks int    `json:"in_books"`
 	// Departures is how many departures the cabin's record holds, and
 	// Learned says its limits come from the record.
 	Departures int  `json:"departures"`
@@ -1120,6 +1149,11 @@ type RevDeparture struct {
 	// filled.
 	Window  *RevWindow `json:"window,omitempty"`
 	Revenue int64      `json:"revenue"`
+	// Divider is the movable divider of the aircraft, for a flight that
+	// has one: the rows in front of it now, the most that the layout
+	// allows, and the seats and the bookings of the 2 cabins that it
+	// parts. The lever divider moves it.
+	Divider *host.DividerView `json:"divider,omitempty"`
 	// Kinds is what a child and an infant pay on a trip that is this
 	// flight alone, as shares of the adult's fare.
 	Kinds KindFares `json:"kinds"`
@@ -1167,9 +1201,13 @@ func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
 	}
 	pos := w.at(code)
 	plan := s.planOf(code)
+	inBooks := s.seatsInBooks(t, f)
 	st := plan.For(f.Number, f.From, f.To)
 	out := RevDeparture{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), Status: w.flightStatus(f, s.fateOf(f), pos), Clock: hhmm(int(pos)),
 		Strategy: st, Words: st.String(), Sources: []string{}, Revenue: s.legRevenue(f), Kinds: s.kindFaresOf([]world.Flight{f})}
+	if d, has := t.Divider(f, s.dateOf(carrier)); has {
+		out.Divider = &d
+	}
 	if !plan.All.Empty() {
 		out.Sources = append(out.Sources, "every flight: "+plan.All.String())
 	}
@@ -1197,6 +1235,10 @@ func (w seatWorld) RMFlight(carrier, flight, board string) (any, bool) {
 		// the cabin, with each strategy for the cabin over it.
 		st := plan.ForCabin(f.Number, f.From, f.To, c.Cabin)
 		rc := RevCabin{CabinRM: c, Frames: []RevFrame{}, Ladder: []string{}, Strategy: st, Words: st.String()}
+		// The figures of the cabin's machine (laws.CabinCount): its state,
+		// the most that it was authorised to hold at a time when it sold,
+		// and the seats that the bookings of the carrier's book hold.
+		rc.State, rc.Most, rc.InBooks = string(s.cabinState(t, f)), t.MostAuthorized(f.Number, f.From, c.Cabin, c.Seats), inBooks[c.Cabin]
 		for _, cl := range c.Classes {
 			if cl.Authorized >= 0 {
 				rc.Ladder = append(rc.Ladder, cl.Class)

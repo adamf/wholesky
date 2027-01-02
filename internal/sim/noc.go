@@ -1412,7 +1412,11 @@ func (w seatWorld) NOC(code string) (any, bool) {
 		}
 	}
 	s.noc.mu.Unlock()
-	v.Laws = s.disruptionChecks([]string{code}, s.Tenants)
+	// The laws of the carrier's things: C1 and N1, and then the laws of
+	// the picture of its day, L1 to L7 (the aircraft, the legs and the
+	// crews). Until 1 January 2027 the view had C1 and N1 alone, and the
+	// other laws were in the operator's report only.
+	v.Laws = append(s.disruptionChecks([]string{code}, s.Tenants), s.pictureChecks([]string{code}, s.Tenants)...)
 	return v, true
 }
 

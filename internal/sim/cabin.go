@@ -5,8 +5,11 @@ package sim
 // the cabins of a flight (internal/laws/cabin.go, docs/laws-cabin.md).
 
 import (
+	"context"
 	"fmt"
 	"strings"
+
+	"github.com/adamf/jetway/pkg/inventory"
 
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/laws"
@@ -71,4 +74,56 @@ func (s *Sim) partnerRoom(op world.Flight, wireDate, class string) (room int, kn
 	// The ladder of the flight does not have the class: the carrier that
 	// flies decides.
 	return 0, false
+}
+
+// cabinsOf is the seats of each cabin of a flight today: those of its
+// schedule, or those that a move of the divider gave it for the day
+// (host.MoveDivider). Each reader of the world asks here, so that a view,
+// the optimiser and the report of the laws have the cabins that the
+// inventory sells.
+func (s *Sim) cabinsOf(f world.Flight) map[string]int {
+	if t := s.Tenants[f.Carrier]; t != nil {
+		if comps, ok := t.CabinsToday(f); ok {
+			return comps
+		}
+	}
+	return host.Cabins(f, s.capacity)
+}
+
+// cabinState is the state of the machine of the cabins of a flight.
+func (s *Sim) cabinState(t *host.Tenant, f world.Flight) laws.State {
+	switch {
+	case t.Loading():
+		return laws.CabinLoading
+	case s.planned() && s.fateOf(f).Cancelled:
+		return laws.CabinCancelled
+	case s.flightHasLeft(f):
+		return laws.CabinClosed
+	}
+	return laws.CabinOnSale
+}
+
+// seatsInBooks is the seats that the bookings of a carrier's own book
+// hold on 1 flight of today, by cabin. It is 1 read of the book of the
+// carrier's day. Each cabin has -1 when the book was not read.
+func (s *Sim) seatsInBooks(t *host.Tenant, f world.Flight) map[string]int {
+	out := map[string]int{}
+	comps := s.cabinsOf(f)
+	ctx, cancel := context.WithTimeout(context.Background(), booksRead)
+	defer cancel()
+	wire := strings.ToUpper(s.dateOf(f.Carrier).Format("02Jan"))
+	rows, err := t.Store.SoldSeats(ctx, f.Carrier, wire)
+	if err != nil {
+		for c := range comps {
+			out[c] = -1
+		}
+		return out
+	}
+	for _, r := range rows {
+		if !holdsSeat(r.Status) || r.WireDate != wire || r.Board != f.From || strings.TrimLeft(r.FlightNum, "0") != strings.TrimLeft(f.Number, "0") {
+			continue
+		}
+		out[inventory.CompartmentIn(t.Inventory.Classes, r.Class, comps)] += r.Seats
+	}
+	return out
 }

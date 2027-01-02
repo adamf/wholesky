@@ -975,7 +975,7 @@ var passWait = 10 * time.Second
 func (s *Sim) reaccommodateAgain(t *host.Tenant, f world.Flight, policy string) (string, []laws.Made, error) {
 	code, name := f.Carrier, flightName(f)
 	// The subject is 1 thing, so that the sentence of a refusal reads: "the
-	// group of passengers of BA0100 from XAA is moved and cannot move".
+	// group of passengers of BA0100 from XAA is moved and cannot be moved".
 	who := "the group of passengers of " + flightSubject(f)
 	if !t.Cancelled(f, s.dateOf(code)) {
 		fate := s.fateOf(f)

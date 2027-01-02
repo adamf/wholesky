@@ -80,7 +80,7 @@ const (
 
 // The events of the passenger of a disrupted leg. Refund is the coupon's.
 const (
-	MoveToAnother Event = "move"
+	MoveToAnother Event = "be moved"
 	FindNoFlight  Event = "find no flight"
 	PutBack       Event = "put back"
 )

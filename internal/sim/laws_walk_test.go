@@ -535,8 +535,11 @@ func TestAFlightThatIsCancelledAgainCountsEachPassengerOnce(t *testing.T) {
 	page = httptest.NewRecorder()
 	mux.ServeHTTP(page, httptest.NewRequest(http.MethodGet, "/carrier/BA/noc", nil))
 	json.Unmarshal(page.Body.Bytes(), &noc) //nolint:errcheck
-	if len(noc.Laws) != 2 || noc.Laws[0].Law != "C1" || noc.Laws[0].Checked != 1 || noc.Laws[1].Law != "N1" || noc.Laws[1].Checked != 1 || noc.Laws[0].Breaches+noc.Laws[1].Breaches != 0 {
-		t.Errorf("the operations centre has the laws %+v, want C1 and N1 with 1 flight each and no breach", noc.Laws)
+	// From 1 January 2027 the view has each law of the carrier's things:
+	// C1 and N1 first, and then the 7 laws of the picture of its day, L1
+	// to L7. It had C1 and N1 alone, and this test held it at 2 laws.
+	if len(noc.Laws) != 9 || noc.Laws[0].Law != "C1" || noc.Laws[0].Checked != 1 || noc.Laws[1].Law != "N1" || noc.Laws[1].Checked != 1 || noc.Laws[0].Breaches+noc.Laws[1].Breaches != 0 || noc.Laws[2].Law != "L1" || noc.Laws[8].Law != "L7" {
+		t.Errorf("the operations centre has the laws %+v, want C1 and N1 with 1 flight each and no breach, and then L1 to L7", noc.Laws)
 	}
 }
 

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"reflect"
@@ -1091,4 +1092,107 @@ func TestThePositionLeverSaysWhyNoCrewCanRide(t *testing.T) {
 		s.fate.Update(m.Flights[i], func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = true, "cancelled by operations", "A" })
 	}
 	refused(five, "each of the 3 legs of UA from a crew base to ORD is cancelled or leaves before 2100: a reserve crew reports 60 minutes before its ride")
+}
+
+// A reserves call that is refused changes nothing. The world is the world
+// of the laws: United with its hub and a crew base at Chicago, aircraft of
+// 150 seats and of 76, and a roster. Each member of United who has not
+// reported calls in sick, so no flight has a crew, and the plan cancels
+// each for its crew. Each call of the lever here is the lever's own
+// function.
+//
+// A standby crew is 1 captain, 1 first officer and 2 flight attendants
+// who come in from a day off. Chicago has such members: 1 crew comes in,
+// the roster has 4 members more, and it sends them home again.
+//
+// The seat calls reserves at 0500 for UA106, from Chicago at 0945. N2
+// flies it, and N2 starts its day at Denver: UA105 is to bring it to
+// Chicago, and UA105 is cancelled for its crew. A standby crew comes in
+// at Chicago, and it has no aircraft there to fly: the plan cancels UA106
+// again, and the answer is the refusal of the crew member's machine.
+//
+// After the refusal the roster has the members that it had, no standby
+// crew is on call, and the flight is cancelled with the reason of before.
+// No other flight of the day changed. The pay of the reserves at 0500 is
+// what it was. Until 1 January 2027 the 4 members stayed on call for the
+// day at 1.5 times the pay of a reserve day: at 0500, 300 of the 1,440
+// minutes of the day, the carrier owed 300/1440 of 1.5 times each of
+// their 4 reserve days more, and the plan gave the crew to UA108, a later
+// flight of the same aircraft, which then had a crew and no aircraft.
+func TestAReservesCallThatIsRefusedLeavesNoStandbyCrew(t *testing.T) {
+	day := time.Date(2026, 11, 26, 0, 0, 0, 0, time.UTC)
+	m := lawsManifest()
+	wf := workforce.New(m, day, nil)
+	wf.SetSickRate("UA", 1, "each member")
+	s := &Sim{clock: &simClock{}, noc: &nocDesk{}, Manifest: m, carriers: map[string]world.Carrier{"UA": m.Carriers[0]}, Workforce: wf,
+		fate: dayplan.BuildWith(m, day, nil, dayplan.Options{Calm: true, Staff: wf}), Flights: map[string][]world.Flight{"UA": m.Flights}}
+	s.clock.Sync(time.Now(), 5*60, 0)
+	var f world.Flight
+	for _, g := range m.Flights {
+		if g.Number == "0106" {
+			f = g
+		}
+	}
+	was := s.fate.Of(f)
+	if f.From != "ORD" || f.Tail != "N2" || !was.ForCrew() {
+		t.Fatalf("UA106 is %+v with %+v, want a flight of N2 from ORD that is cancelled for its crew", f, was)
+	}
+	r := wf.Roster("UA")
+	members, standby := len(r.Members), r.Standby
+	day1 := func() string {
+		var b strings.Builder
+		for _, g := range m.Flights {
+			a := s.fate.Of(g)
+			fmt.Fprintf(&b, "%s cancelled %v for %q, +%d\n", flightName(g), a.Cancelled, a.Reason, a.DepDelay)
+		}
+		return b.String()
+	}
+	plan := day1()
+	// A standby crew can come in at ORD, and it can go home again.
+	if came, err := wf.Standby("UA", "ORD", 1); came != 1 || err != nil || len(r.Members) != members+4 {
+		t.Fatalf("a standby crew at ORD: %d came (%v), and the roster has %d members, want 1 and %d", came, err, len(r.Members), members+4)
+	}
+	with, _ := wf.Costs("UA", 5*60)
+	// The pay of the crew by hand: a standby member has 1.5 times the pay
+	// of a reserve day of the agreement, and at 0500 the day has 300 of its
+	// 1,440 minutes. The pay is in whole cents for each member.
+	var owed int64
+	for _, mb := range r.Members[members:] {
+		unit := workforce.Pilots
+		if mb.Group == workforce.FlightAttendant {
+			unit = workforce.FlightAttendants
+		}
+		k, _ := wf.Contract("UA", unit)
+		owed += int64(float64(k.Rules(mb.Fleet, mb.Group == workforce.Captain, mb.Years).ReserveDay()*3/2) * 300 / 1440)
+	}
+	if went := wf.SendHome("UA", "ORD", 1); went != 1 || len(r.Members) != members || r.Standby != standby {
+		t.Fatalf("the standby crew sent home: %d went, and the roster has %d members and %d standby members, want 1, %d and %d", went, len(r.Members), r.Standby, members, standby)
+	}
+	pay, _ := wf.Costs("UA", 5*60)
+	if owed <= 0 || with.Reserves-pay.Reserves != owed {
+		t.Fatalf("a standby crew on call costs %d cents at 0500 and no standby crew %d: want %d more with the crew, by the agreement", with.Reserves, pay.Reserves, owed)
+	}
+	_, err := s.callStandbyReserve(f)
+	var no *laws.Refusal
+	if !errors.As(err, &no) || no.Class != laws.ClassCrew || no.Is != laws.CrewReserve || no.Asked != laws.CrewCall || !strings.HasPrefix(no.Why, "the standby crew cannot fly it either: ") {
+		t.Fatalf("the reserves call for %s answered %v, want the refusal of a crew member that the standby crew cannot fly the flight", flightName(f), err)
+	}
+	if got := len(r.Members); got != members || r.Standby != standby {
+		t.Errorf("after the refusal the roster has %d members and %d standby members, and it had %d and %d: the crew that came in did not go home", got, r.Standby, members, standby)
+	}
+	if now := s.fate.Of(f); !now.Cancelled || now.Reason != was.Reason || now.Code != was.Code {
+		t.Errorf("after the refusal the plan has %s with the reason %q and the code %q, and it had %q and %q", flightName(f), now.Reason, now.Code, was.Reason, was.Code)
+	}
+	// No other flight of the day changed: the plan did not give a member
+	// of the crew to another duty of the line.
+	if now := day1(); now != plan {
+		t.Errorf("after the refusal the day is\n%s\nand it was\n%s", now, plan)
+	}
+	if after, _ := wf.Costs("UA", 5*60); after.Reserves != pay.Reserves {
+		t.Errorf("after the refusal the reserves cost %d cents at 0500, and they cost %d before it: a crew that cannot fly is paid %d", after.Reserves, pay.Reserves, with.Reserves-pay.Reserves)
+	}
+	// A second call brings a crew in again and sends it home again.
+	if _, err := s.callStandbyReserve(f); err == nil || len(r.Members) != members || r.Standby != standby {
+		t.Errorf("a second call: %v, with %d members and %d standby members, want the refusal and %d and %d", err, len(r.Members), r.Standby, members, standby)
+	}
 }

@@ -74,6 +74,7 @@ system must handle.
 | `substitute` the aircraft | The carrier rebuilds the cabin to a smaller type and re-seats or denies passengers. It sends ASM EQT to the distribution systems. The lever is refused when departure control does not have the flight yet, and when the carrier has no smaller type. |
 | `class` closed or reopened on a flight | The carrier overrides the inventory. It sends availability status (AVS) messages as the availability changes. |
 | `authorize`, `capacity`, `lift` | The carrier holds a class's limit or a cabin's limit on a departure, over what its revenue management sets, or takes the holds off. [revenue-management.md](revenue-management.md) describes these and the 2 below. |
+| `divider` (`flight`, `board`, `row`) | The carrier puts the movable divider of a short-haul aircraft behind another row, for the day of the flight. The rows in front are business, with 4 seats sold of a row of 6, and the rows behind are the main cabin. The 2 cabins change their seats in 1 step, and the bookings stay. The tool `rm_flight` and the page of revenue management have the row of now and the most that the layout allows. The answer is done with 2 moves, 1 of each cabin, or the refusal of the cabin's machine: an aircraft with no divider, a row outside the layout, or a cabin with more seats sold than it would have. [laws-cabin.md](laws-cabin.md#the-divider) has the rule. |
 | `strategy` (`protect`, `overbook`, `floor`, `overflow`, for a flight, a market or every flight, and `class` for 1 cabin) | The carrier leans on its revenue management until the strategy is changed: the seats held back for higher fares, the bookings taken over the seats, and the lowest class sold. |
 | `plan` (`plan`, or `status` `clear`) | The carrier puts a whole revenue management plan of its own in force, in place of the plan before it. A plan is a JSON object with a name and a list of rules. Each rule has a scope (a flight, a market, or every flight), a part of the booking window, and what it sets: a floor, limits by class, a demand multiplier, or a bid price. `clear` goes back to the plan that the strategies make. Try a plan with `rm/whatif` first. [revenue-management.md](revenue-management.md) describes the rules. |
 | `forecaster` (`policy`) | The carrier chooses how it reads its flights' booking records. |
@@ -1674,8 +1675,14 @@ GET  /carrier/{XX}/recording.json        the run of the seat so far, as a record
 `economy`, `turnaround`, `finance`, `schedule`, `growth`, `noc`, `aircraft`,
 `flow`, `project`, `inject`, `reaccommodation`, `reaccommodate`, `dispatch`, `pack`,
 `claim`, `unclaim`, `register_node`, `give_role`, `take_back_role`,
-`take_role`, `audit`, `export`, `recovery` and `release_seat`. These are
-45 tools.
+`take_role`, `audit`, `export`, `recovery`, `laws`, `times_held` and
+`release_seat`. These are 47 tools.
+`laws` is each law that the world holds the things of the carrier
+against, with its counts and the first 3 breaches in words.
+`times_held` is the time of 1 flight as each party holds it: departure
+control, distribution, and each booking that a notice of a time reached.
+`aircraft` with `tail` is the line of that 1 aircraft for each day of
+the week.
 `schedule` is the carrier's schedule by the day of the week.
 `economy` has the fuel part of the carrier's prices as `fuel.fares`.
 `share` is the share of the change in the cost of fuel that the prices

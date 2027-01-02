@@ -579,8 +579,9 @@ Found on 31 December 2026, with the layouts by carrier
 - **A carrier cannot change a layout.** A layout is a decision of a
   carrier. It has no lever, no tool of `skyagent` and no page: the table
   of `internal/cabins` gives it. The lever needs the cost and the days
-  of a refit, the seats of the flights that are sold already, and the
-  divider of a short-haul cabin of Europe that moves for each flight.
+  of a refit, and the seats of the flights that are sold already. The
+  divider of a short-haul cabin of Europe moves for 1 flight, with the
+  lever `divider`.
 - **An aircraft flies the same line each day.** A planner gives an
   aircraft another line each day, and the schedule by the local clock
   then needs 216 aircraft fewer than its 28,353 lines. A line of the

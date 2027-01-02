@@ -37,6 +37,9 @@ type LawCheck struct {
 	Checked  int             `json:"checked"`
 	Breaches int             `json:"breaches"`
 	First    *laws.Violation `json:"first,omitempty"`
+	// Firsts is the first 3 breaches, with their words: a reader of a
+	// tool or of a page sees if the breaches are of 1 thing or of more.
+	Firsts []laws.Violation `json:"firsts,omitempty"`
 	// NotHeld is the things that the law was not held against, and
 	// WhyNot says why. They are not in Checked and not in Breaches: a
 	// reader does not take a day that the law does not bind for a day
@@ -49,6 +52,9 @@ func (c *LawCheck) add(breaches []laws.Violation) {
 	for i := range breaches {
 		if c.Breaches == 0 {
 			c.First = &breaches[i]
+		}
+		if len(c.Firsts) < 3 {
+			c.Firsts = append(c.Firsts, breaches[i])
 		}
 		c.Breaches++
 	}
@@ -68,6 +74,11 @@ func mergeLaws(into, other []LawCheck) []LawCheck {
 				into[i].First = o.First
 			}
 			into[i].Breaches += o.Breaches
+			for _, v := range o.Firsts {
+				if len(into[i].Firsts) < 3 {
+					into[i].Firsts = append(into[i].Firsts, v)
+				}
+			}
 			into[i].NotHeld += o.NotHeld
 			if into[i].WhyNot == "" {
 				into[i].WhyNot = o.WhyNot

@@ -1416,7 +1416,14 @@ world's numbers.
 ## The operations centre
 
 Each carrier's operations centre is at `/noc/<code>`. Its JSON is at
-`/carrier/<code>/noc`. It shows these signals:
+`/carrier/<code>/noc`. It has the laws that the world holds the
+carrier's things against, 1 row for each in the table "The laws of your
+day": C1, N1 and L1 to L7, each with the things that were held, the
+breaches, and the first 3 breaches in words ([laws.md](laws.md)). Under
+the table a form gives the time that each party holds for 1 flight
+(`/carrier/<code>/times`). In the part of the aircraft a form gives the
+line of 1 aircraft for each day of the week (`/carrier/<code>/line`). It
+shows these signals:
 
 - the weather systems forecast or in force over the carrier's stations,
   with the carrier's arrivals in each,

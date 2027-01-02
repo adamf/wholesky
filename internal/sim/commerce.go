@@ -18,7 +18,6 @@ import (
 	"github.com/adamf/wholesky/internal/distribution"
 	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/extras"
-	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/loyalty"
 	"github.com/adamf/wholesky/internal/market"
 	"github.com/adamf/wholesky/internal/partners"
@@ -640,7 +639,7 @@ func (s *Sim) shop(rng *rand.Rand, g *GDSNode, t market.Traveller, ag distributi
 func (s *Sim) cabinFor(t market.Traveller, seller string, p path) string {
 	have := map[string]bool{}
 	for i, f := range p {
-		on := host.Cabins(f, s.capacity)
+		on := s.cabinsOf(f)
 		for _, c := range cabins.Order() {
 			_, ok := on[c]
 			have[c] = ok && (i == 0 || have[c])

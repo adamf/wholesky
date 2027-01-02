@@ -459,8 +459,8 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 				}
 			}
 		}
-		if n != 15 || done == 0 {
-			t.Errorf("%d levers name a class and %d calls were done with a move: the test was written for 15 levers, and 1 call or more is done", n, done)
+		if n != 16 || done == 0 {
+			t.Errorf("%d levers name a class and %d calls were done with a move: the test was written for 16 levers, and 1 call or more is done", n, done)
 		}
 		if cancelled.Number == "" {
 			t.Fatal("no flight was cancelled")
@@ -614,6 +614,105 @@ func TestTheToolsOnAWorldThatRuns(t *testing.T) {
 		}
 		if cab = main(); cab["limit_held"] == true {
 			t.Errorf("after the lift the main cabin is %v, want no hold", cab)
+		}
+	})
+	t.Run("a flight has the times that each party holds, and an aircraft its line", func(t *testing.T) {
+		b.t = t
+		// A flight of the carrier that leaves after 1500, through 3 tools.
+		// Before a telling times_held has no party. The model gives the
+		// flight 30 minutes with the retime lever: the carrier tells each
+		// party, and each holds the new time and agrees with the plan.
+		//
+		// The tool flights has the aircraft of the flight. Its line has 7
+		// days, and the flight is a leg of the day that the world flies.
+		// The schedule of this world has 1 line for each day: by_week is
+		// false.
+		var f world.Flight
+		for _, g := range b.sim.Flights[b.code] {
+			if g.DepMin >= 15*60 && (f.Number == "" || g.DepMin < f.DepMin || (g.DepMin == f.DepMin && g.Number < f.Number)) {
+				f = g
+			}
+		}
+		at := map[string]any{"flight": f.Carrier + f.Number, "board": f.From}
+		hhmm := func(m int) string { return fmt.Sprintf("%02d%02d", (m/60)%24, m%60) }
+		before, refused := b.call("times_held", at)
+		if parties, _ := before["parties"].([]any); refused != "" || before["told"] != false || len(parties) != 0 || before["std"] != hhmm(f.DepMin) {
+			t.Fatalf("before a telling times_held answered %v %s, want no party and the schedule %s", before, refused, hhmm(f.DepMin))
+		}
+		if out, refused := b.call("act", map[string]any{"kind": "retime", "flight": at["flight"], "board": at["board"], "minutes": 30}); refused != "" {
+			t.Fatalf("the retime: %v %s", out, refused)
+		}
+		after, refused := b.call("times_held", at)
+		parties, _ := after["parties"].([]any)
+		names := map[string]bool{}
+		for _, x := range parties {
+			p, _ := x.(map[string]any)
+			names[fmt.Sprint(p["party"])] = true
+			if p["holds"] != "holds a new time" || p["dep"] != hhmm(f.DepMin+30) || p["agrees"] != true {
+				t.Errorf("after the retime the party %v holds %v at %v and agrees %v: want a new time, %s, and true", p["party"], p["holds"], p["dep"], p["agrees"], hhmm(f.DepMin+30))
+			}
+		}
+		if refused != "" || after["told"] != true || after["leaves"] != hhmm(f.DepMin+30) || !names["departure control"] || !names["distribution"] {
+			t.Errorf("after the retime times_held answered %v %s, want departure control and distribution at %s", after, refused, hhmm(f.DepMin+30))
+		}
+		state, _ := b.call("flights", map[string]any{"find": at["flight"], "limit": 200})
+		tail := ""
+		list, _ := state["flights"].([]any)
+		for _, x := range list {
+			if fl, _ := x.(map[string]any); fl["flight"] == at["flight"] && fl["from"] == at["board"] {
+				tail = fmt.Sprint(fl["tail"])
+			}
+		}
+		line, refused := b.call("aircraft", map[string]any{"tail": tail})
+		week, _ := line["week"].([]any)
+		flies, today := false, 0
+		for _, x := range week {
+			day, _ := x.(map[string]any)
+			if day["today"] == true {
+				today++
+				legs, _ := day["legs"].([]any)
+				for _, l := range legs {
+					if leg, _ := l.(map[string]any); leg["flight"] == at["flight"] && leg["from"] == at["board"] {
+						flies = true
+					}
+				}
+			}
+		}
+		if refused != "" || tail == "" || len(week) != 7 || today != 1 || !flies || line["by_week"] != false {
+			t.Errorf("the line of the aircraft %q is %v %s: want 7 days, 1 of them today with %v among its legs, and by_week false", tail, line, refused, at["flight"])
+		}
+	})
+	t.Run("the tool laws has each law of the carrier and of the world", func(t *testing.T) {
+		b.t = t
+		// For the carrier of the seat: C1, N1 and the 7 laws of the picture
+		// of its day, 9 laws, each with what it says and its counts. With
+		// world true: each law of the operator's report, which has those 9
+		// names and the law of the cabins, L14.
+		names := func(out map[string]any) []string {
+			var got []string
+			list, _ := out["laws"].([]any)
+			for _, x := range list {
+				l, _ := x.(map[string]any)
+				if _, counted := l["checked"].(float64); !counted || l["about"] == "" || l["breaches"] == nil {
+					t.Errorf("the law %v has no words or no count: %v", l["law"], l)
+				}
+				got = append(got, fmt.Sprint(l["law"]))
+			}
+			return got
+		}
+		own, refused := b.call("laws", map[string]any{})
+		if want := []string{"C1", "N1", "L1", "L2", "L3", "L4", "L5", "L6", "L7"}; refused != "" || own["of"] != b.code || !reflect.DeepEqual(names(own), want) {
+			t.Errorf("the tool laws answered %v %s for %s, want the laws %v", own, refused, b.code, want)
+		}
+		all, refused := b.call("laws", map[string]any{"world": true})
+		got := strings.Join(names(all), " ")
+		for _, law := range []string{"C1", "N1", "L1", "L7", "L14"} {
+			if !strings.Contains(" "+got+" ", " "+law+" ") {
+				t.Errorf("the laws of the world are %q, want %s among them", got, law)
+			}
+		}
+		if refused != "" || all["of"] != "the world" {
+			t.Errorf("the tool laws with world true answered of %v %s", all["of"], refused)
 		}
 	})
 	t.Run("the crew levers move a crew member", func(t *testing.T) {
@@ -907,9 +1006,10 @@ func TestNoLeverSaysDoneForAnArgumentThatIsNoValue(t *testing.T) {
 			t.Errorf("%s is in the list of the open levers (%s), and the world refuses it now: take it out", key, whose)
 		}
 	}
-	// The count by hand: the table has 115 fields, of which 2 are a reason
-	// and 1 the plan.
-	if tried != 112 {
-		t.Errorf("the guard tried %d fields of levers, want 112", tried)
+	// The count by hand: the table has 118 fields, of which 2 are a reason
+	// and 1 the plan. The lever divider has 3 of them: flight, board and
+	// row.
+	if tried != 115 {
+		t.Errorf("the guard tried %d fields of levers, want 115", tried)
 	}
 }

@@ -2772,7 +2772,8 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   begins with an article now has no class word before it, in the
   sentence and on a page (`laws.Named`), and the passengers of a flight
   are 1 thing: "the group of passengers of BA0100 from XAA is moved and
-  cannot move".
+  cannot move". The event of that machine is now "be moved": the
+  sentence ends "cannot be moved".
 - **The tile of a law on the operations centre read as a count of
   flights.** "law N1: breaches in 2 flights" with the figure 2 was 2
   breaches of 1 flight, with 2 flights held against the law. The tile
@@ -2930,6 +2931,42 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   `TestADividedBookingKeepsItsSeatsInTheBook` has the steps by hand.
   The release gate does not excuse L13 any more. Not done: the system
   is not told the locator of the carrier's new record.
+- **The divider of a short-haul aircraft of Europe did not move.** The
+  move was a move of the cabin's machine that was not built. The lever
+  `divider` now puts the divider of 1 flight behind another row, for the
+  day: the 2 cabins change their seats in 1 step, the bookings stay, and
+  the airport takes the type of the aircraft with its divider at that
+  row ([laws-cabin.md](laws-cabin.md#the-divider)). The tool `rm_flight`
+  and the page of revenue management have the row and the most.
+- **The laws of a carrier's day were in the operator's report alone.**
+  The operations centre had C1 and N1. The laws of the picture, L1 to
+  L7, with `not_held` and its cause, were in `/invariants.json`, which
+  no tool of a seat read and no page showed. The view of the operations
+  centre now has the 9 laws of the carrier's things, its page has a
+  table of them, and the tool `laws` gives them, or each law of the
+  world with `world` true. A law has its first 3 breaches in words.
+- **A reserves call that was refused left a standby crew.** The lever
+  brought a standby crew in at the base, at the premium of the
+  agreement, and then asked the plan if the flight flew. When it did not,
+  the answer was a refusal, the crew stayed on call for the day, and the
+  plan gave its members to a later flight of the same aircraft: UA108
+  then had a crew and no aircraft. A call that is refused now changes
+  nothing: the crew is taken off call, the plan works the line again
+  with no member of it, and the crew goes home with no pay
+  (`internal/workforce`, `Withdraw` and `SendHome`).
+- **The event of a disrupted passenger was "move".** A refusal read "is
+  moved and cannot move". The event is "be moved", as the events of a
+  slot and of a flight are in the passive. The table, the diagram and
+  the plates were made again.
+- **3 things of the audit had no tool and no page.** The time that each
+  party holds of a flight was in a view only as the first breach of law
+  N1: the tool `times_held` and a form of the operations centre now give
+  the list for 1 flight, also when no law is broken. The line of 1
+  aircraft by the day of the week was in no view: the tool `aircraft`
+  with `tail`, and a form of the operations centre, give it. The figures
+  of the cabin's machine were not in `rm_flight`: each cabin now has its
+  state, the most that it was authorised to hold, and the seats in the
+  books, and the page of revenue management shows them.
 
 ## Open: the day and its clock
 
@@ -3769,15 +3806,16 @@ the fixed list, because the world still flies the schedule of before.
   carriers of the tables, where Ryanair had 7,880 flights a day and
   1,518 aircraft. It is open for the 331 carriers with a
   flight of the 2014 file.
-- **The divider of a short-haul aircraft of Europe does not move.** A
-  flight of a network carrier of Europe begins its sale with the divider
-  behind the rows that the business seats of its kind's layout fill, and
-  the divider stays there: 8 seats of business on each flight of an
-  Airbus A319 ([business.md](business.md#cabins)). A carrier moves it
-  with what was sold. The move is a move of the cabin machine that is
-  not built. KLM's page has 20 seats of business for its Boeing 737, and
-  the world has those as a cabin of its own. An Embraer and an Airbus
-  A220 of these carriers have 1 cabin.
+- **The autopilot does not move the divider of a short-haul aircraft of
+  Europe.** A flight of a network carrier of Europe begins its sale with
+  the divider behind the rows that the business seats of its kind's
+  layout fill: 8 seats of business on each flight of an Airbus A319
+  ([business.md](business.md#cabins)). A seat moves it with the lever
+  `divider`, and the desk of revenue management does not: the rule would
+  weigh the demand of the 2 cabins against their fares. KLM's page has
+  20 seats of business for its Boeing 737, and the world has those as a
+  cabin of its own. An Embraer and an Airbus A220 of these carriers have
+  1 cabin.
 - **Frontier's Tuesday has 0.61 of its mean day, and the record has
   0.447.** The rotations of Frontier that fly each day are 0.61 of its
   mean day. The compiler takes no day from a rotation of a pair with 1
@@ -4121,32 +4159,11 @@ the fixed list, because the world still flies the schedule of before.
   holds that its answer has a move when the call has a flight. That rule
   is for this 1 lever (`internal/airline`, `classWith`), and no machine
   has it. The cure: the policy is a value of a lever of its own.
-- **A reserves call that is refused leaves a standby crew.** The lever
-  brings in a standby crew at the base, at the premium of the agreement,
-  and then asks the plan if the flight flies. When the crew cannot fly
-  the flight the answer is a refusal, and the standby crew stays on the
-  roster for the day (`internal/sim`, `callStandbyReserve`). A refusal
-  changes nothing: the cure is to ask first, or to send the crew home.
 - **A positioned crew rides only a leg of its own carrier from a crew
   base, with no change.** A carrier with 1 base positions no crew at an
   airport that the base has no leg to: after the sick-out of the entry
   above, 20 of 134 flights. A real carrier also sends a crew on another
   carrier, over 2 legs, or by road. The model has none of the 3.
-- **The machine of a disrupted passenger has the event "move".** A
-  refusal of it reads "is moved and cannot move". The events of a slot
-  and of a flight are in the passive ("be improved", "be covered"). The
-  cure is the word "be moved" in the table of `internal/laws`, with the
-  diagram and the plates made again.
-- **4 things have no tool and no page.** The audit of 1 January 2027
-  found them, and they are not built. The time that each party holds of
-  a flight is in a view only when it breaks law N1, as the first breach
-  (`host.TimesKnown` has the list). The laws of `/invariants.json`, with
-  `not_held` and `why_not_held`, are the operator's report: no tool of a
-  seat reads it and no page shows it. The line of 1 aircraft by the day
-  of the week is in no view: the tool `schedule` has the week of the
-  carrier. The figures of the cabin's machine (its state, the most that
-  it can hold, the bookings in the books) are not in `rm_flight`, which
-  has the seats, the limit and the bookings.
 - **A test of another package cannot make the day of a small world by
   hand.** The tests of the swap, the ferry and the reaccommodate lever
   with hand-worked answers are at the seat's route, in package `sim`:

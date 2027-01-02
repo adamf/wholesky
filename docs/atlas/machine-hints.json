@@ -23,7 +23,7 @@
     },
     "the-passenger-of-a-disrupted-leg": {
       "rows": ["on the flight", "left", "moved", "refunded"],
-      "line": ["move"]
+      "line": ["be moved"]
     },
     "what-a-party-knows-of-a-flights-time": {
       "rows": ["holds the schedule", "holds a new time", "knows it is cancelled"],

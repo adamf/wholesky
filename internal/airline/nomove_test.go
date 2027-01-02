@@ -89,7 +89,7 @@ func TestALeverOfAClassSaysDoneWithAMove(t *testing.T) {
 			classed = append(classed, a.Kind+" "+string(a.Class))
 		}
 	}
-	if want := []string{"cancel flight", "reinstate flight", "retime flight", "substitute flight", "class cabin", "authorize cabin", "capacity cabin", "lift cabin", "reaccommodate coupon", "ready slot", "reserves crew member", "swap flight", "ferry aircraft", "position crew member", "standby crew member"}; !reflect.DeepEqual(classed, want) {
+	if want := []string{"cancel flight", "reinstate flight", "retime flight", "substitute flight", "class cabin", "authorize cabin", "capacity cabin", "lift cabin", "divider cabin", "reaccommodate coupon", "ready slot", "reserves crew member", "swap flight", "ferry aircraft", "position crew member", "standby crew member"}; !reflect.DeepEqual(classed, want) {
 		t.Errorf("the levers that name a class are %v, and this test was written for %v", classed, want)
 	}
 	reg := New(time.Minute)
@@ -393,5 +393,125 @@ console.log(kindsText({market:"United States",child:1,lap_infant:0,seat_infant:1
 		"Fares of a party (United States): a child of 2 to 11 pays 100 % of the adult's fare, an infant on a lap 0 %, an infant in a seat 100 %.\n"
 	if string(out) != want {
 		t.Errorf("the page shows\n%s\nwant\n%s", out, want)
+	}
+}
+
+// The page of revenue management has the movable divider of a departure:
+// 1 line with its row, the rows that the layout allows, and the seats and
+// the bookings of the 2 cabins, with a field for the row and a button
+// that sends the lever divider.
+//
+// The script is run with node on the view of British Airways' A319 with
+// its divider behind row 2: 8 seats of business with 6 sold, and 131 of
+// the main cabin with 84 sold.
+func TestThePageOfRevenueManagementHasTheDivider(t *testing.T) {
+	mux := http.NewServeMux()
+	(&Server{Reg: New(time.Minute), World: &doorWorld{mult: 1}}).Routes(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/rm/UA", nil))
+	page := rec.Body.String()
+	for _, want := range []string{`(d.divider?"<div class='row'><span>"+esc(dividerText(d.divider))+"</span>`, `id='o-row' type='number' min='0' max='"+esc(d.divider.most)+"'`,
+		`$("#o-divider").onclick=()=>act(Object.assign({kind:"divider",row:+$("#o-row").value},base),msg);`} {
+		if !strings.Contains(page, want) {
+			t.Errorf("the page of revenue management has no %s", want)
+		}
+	}
+	// The answer of a lever of the panel is shown again after the panel is
+	// drawn again.
+	if !strings.Contains(page, `const again=msgEl&&msgEl.id?document.getElementById(msgEl.id):null; if(again&&again!==msgEl) showAnswer(again,ok,d);`) {
+		t.Errorf("the page of revenue management does not keep the answer of a lever when it draws the departure again")
+	}
+	script := regexp.MustCompile(`(?m)^function dividerText\(v\).*$`).FindString(page)
+	if script == "" {
+		t.Fatal("the page has no script for the words of the divider")
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	file := filepath.Join(t.TempDir(), "divider.js")
+	script += `
+console.log(dividerText({row:2,most:10,front:"C",behind:"Y",sold_of_a_row:4,row_seats:6,seats:{C:8,Y:131},sold:{C:6,Y:84}}));
+console.log(dividerText({row:0,most:10,front:"C",behind:"Y",sold_of_a_row:4,row_seats:6,seats:{Y:143},sold:{Y:84}}));
+`
+	if err := os.WriteFile(file, []byte(script), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(node, file).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the script of the divider does not run: %v\n%s", err, out)
+	}
+	want := "The divider stands behind row 2 of 0 to 10: cabin C has 8 seats and 6 sold, cabin Y has 131 seats and 84 sold. In front of it 4 seats of a row of 6 are sold.\n" +
+		"The divider stands behind row 0 of 0 to 10: cabin C has 0 seats and 0 sold, cabin Y has 143 seats and 84 sold. In front of it 4 seats of a row of 6 are sold.\n"
+	if string(out) != want {
+		t.Errorf("the page shows\n%s\nwant\n%s", out, want)
+	}
+}
+
+// The pages have 3 views that the tools have: the time of 1 flight as
+// each party holds it and the line of 1 aircraft by the day of the week,
+// on the page of the operations centre, and the figures of a cabin's
+// machine, on the page of revenue management. Each script is run with
+// node on a view by hand.
+//
+// BA0102 is told 1300 and 1440, and the plan then has 1330 and 1510: the
+// 2 parties do not hold the plan's times. N1 flies 2 legs from Monday to
+// Friday and 1 on a Sunday, and the world flies a Sunday. Cabin C is on
+// sale, was authorised for 8 when it sold, and has 8 seats in the books.
+func TestThePagesHaveTheTimesTheLineAndTheFiguresOfACabin(t *testing.T) {
+	mux := http.NewServeMux()
+	(&Server{Reg: New(time.Minute), World: &doorWorld{mult: 1}}).Routes(mux)
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/rm/UA", nil))
+	rm := rec.Body.String()
+	for _, want := range []string{`id="tread"`, `id="trows"`, `id="lread"`, `id="lrows"`, `"/times?flight="`, `"/line?tail="`} {
+		if !strings.Contains(nocHTML, want) {
+			t.Errorf("the page of the operations centre has no %s", want)
+		}
+	}
+	if !strings.Contains(rm, `+esc(cabinFigures(c))+`) {
+		t.Errorf("the page of revenue management does not show the figures of a cabin's machine")
+	}
+	script := regexp.MustCompile(`(?m)^function (timesHead|timesRows|lineHead|lineRows)\(v\).*$`).FindAllString(nocHTML, -1)
+	figures := regexp.MustCompile(`(?m)^function cabinFigures\(c\).*$`).FindString(rm)
+	if len(script) != 4 || figures == "" {
+		t.Fatalf("the pages have %d of the 4 scripts of the operations centre, and the script of the cabin %q", len(script), figures)
+	}
+	node, err := exec.LookPath("node")
+	if err != nil {
+		t.Skip("node is not installed")
+	}
+	file := filepath.Join(t.TempDir(), "views.js")
+	js := strings.Join(script, "\n") + "\n" + figures + `
+const times={flight:"BA0102",from:"XAA",to:"XBB",std:"1200",sta:"1340",leaves:"1330",lands:"1510",told:true,parties:[
+  {party:"departure control",holds:"holds a new time",dep:"1300",arr:"1440",agrees:false},{party:"distribution",holds:"holds a new time",dep:"1300",arr:"1440",agrees:false}]};
+console.log(timesHead(times)); console.log(timesRows(times).map(r=>r.join(" | ")).join("\n"));
+console.log(timesHead({flight:"BA0098",from:"XAA",to:"XBB",std:"0800",sta:"0940",leaves:"0800",lands:"0940",told:false,parties:[],note:"the carrier told no time of the flight today: each party holds the schedule"}));
+const line={tail:"N1",type:"319",cabins:"C8Y131",by_week:true,today:"Sun",week:[
+  {day:"Mon",digit:1,legs:[{flight:"UA0001",from:"ORD",to:"BOS",std:"0700",sta:"0900"},{flight:"UA0002",from:"BOS",to:"ORD",std:"1000",sta:"1200"}]},
+  {day:"Sat",digit:6,legs:[]},{day:"Sun",digit:7,today:true,legs:[{flight:"UA0003",from:"ORD",to:"DEN",std:"0900",sta:"1130"}]}]};
+console.log(lineHead(line)); console.log(lineRows(line).map(r=>r.join(" | ")).join("\n"));
+console.log(cabinFigures({state:"on sale",most:8,in_books:8})); console.log(cabinFigures({state:"closed",most:0,in_books:-1}));
+`
+	if err := os.WriteFile(file, []byte(js), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	out, err := exec.Command(node, file).CombinedOutput()
+	if err != nil {
+		t.Fatalf("the scripts do not run: %v\n%s", err, out)
+	}
+	want := `BA0102 XAA–XBB: the plan has it leave at 1330 and land at 1510 (schedule 1200 and 1340). 2 of 2 parties do not hold that.
+departure control | holds a new time | 1300 | 1440 | no
+distribution | holds a new time | 1300 | 1440 | no
+BA0098 XAA–XBB: the plan has it leave at 0800 and land at 0940 (schedule 0800 and 0940). the carrier told no time of the flight today: each party holds the schedule.
+N1 319 C8Y131: the schedule has a line for each day of the week. Today is Sun.
+Mon | UA0001 ORD–BOS 0700–0900 · UA0002 BOS–ORD 1000–1200
+Sat | no leg
+Sun (today) | UA0003 ORD–DEN 0900–1130
+on sale · authorised for 8 at the most when it sold · 8 seats in the books
+closed · the books were not read
+`
+	if string(out) != want {
+		t.Errorf("the pages show\n%s\nwant\n%s", out, want)
 	}
 }

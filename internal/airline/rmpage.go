@@ -127,7 +127,11 @@ let token=""; try{ token=localStorage.getItem("seat:"+CODE)||""; }catch(e){}
 let desk=null, mine=false, open=null, clicked=null;
 document.addEventListener("click",e=>{ const b=e.target.closest("button"); if(!b) return; if(b.disabled||b.classList.contains("busy")){ e.stopImmediatePropagation(); e.preventDefault(); return; } clicked=b; }, true);
 async function send(path, body){ const b=clicked; if(b){ b.classList.add("busy"); b.disabled=true; } try{ const r=await fetch(path,{method:"POST",headers:{"content-type":"application/json","X-Seat-Token":token},body:JSON.stringify(body)}); let d={}; try{ d=await r.json(); }catch(e){} return {ok:r.ok,d}; } catch(e){ return {ok:false,d:{error:String(e)}}; } finally{ if(b){ b.disabled=false; b.classList.remove("busy"); } } }
-async function act(body, msgEl){ const {ok,d}=await send("/carrier/"+CODE+"/act", body); showAnswer(msgEl,ok,d); await load(); if(open) await show(open.flight, open.from); return ok; }
+/* The answer of a lever stays on the page. The panel of a departure is
+   drawn again after each lever, with a new place for the answer: the
+   answer is shown again there. Until 1 January 2027 the answer of a lever
+   of that panel, and so each refusal, was gone as soon as it came. */
+async function act(body, msgEl){ const {ok,d}=await send("/carrier/"+CODE+"/act", body); showAnswer(msgEl,ok,d); await load(); if(open) await show(open.flight, open.from); const again=msgEl&&msgEl.id?document.getElementById(msgEl.id):null; if(again&&again!==msgEl) showAnswer(again,ok,d); return ok; }
 const tile=(v,l,cls,t)=>"<div class='kpi "+esc(cls||"")+"' title='"+esc(t||"")+"'><b>"+esc(v)+"</b><span>"+esc(l)+"</span></div>";
 function scopeBody(){ const k=$("#s-scope").value, b={}; if(k==="market"){ b.from=$("#s-from").value.trim().toUpperCase(); b.to=$("#s-to").value.trim().toUpperCase(); } if(k==="flight"){ b.flight=$("#s-flight").value.trim().toUpperCase(); b.board=$("#s-board").value.trim().toUpperCase(); } return b; }
 function strategyBody(){ const b=scopeBody(); const p=$("#s-protect").value, o=$("#s-overbook").value, f=$("#s-floor").value; if(p!=="") b.protect=+p; if(o!=="") b.overbook=+o; if(f!=="") b.floor=f==="every class"?"":f; return b; }
@@ -256,7 +260,17 @@ function curve(svg, c){
 }
 /* What a child and an infant pay on a trip that is this flight alone, in
    words. The tool rm_flight has the same figures under kinds. */
+/* The figures of the machine of a cabin, in words: its state, the most
+   that it was authorised to hold when it sold, and the seats that the
+   bookings of the carrier's book hold. The tool rm_flight has them as
+   state, most and in_books. */
+function cabinFigures(c){ return c.state+(c.most?" · authorised for "+c.most+" at the most when it sold":"")+" · "+(c.in_books<0?"the books were not read":c.in_books+" seats in the books"); }
 function kindsText(k){ const p=x=>Math.round(x*100)+" %"; return "Fares of a party ("+k.market+"): a child of 2 to 11 pays "+p(k.child)+" of the adult's fare, an infant on a lap "+p(k.lap_infant)+", an infant in a seat "+p(k.seat_infant)+"."; }
+/* The movable divider of the aircraft of a departure, in words: the row
+   that it stands behind, the rows that the layout allows, and the seats
+   and the bookings of the 2 cabins that it parts. The tool rm_flight has
+   the same figures under divider. */
+function dividerText(v){ return "The divider stands behind row "+v.row+" of 0 to "+v.most+": cabin "+v.front+" has "+(v.seats[v.front]||0)+" seats and "+(v.sold[v.front]||0)+" sold, cabin "+v.behind+" has "+(v.seats[v.behind]||0)+" seats and "+(v.sold[v.behind]||0)+" sold. In front of it "+v.sold_of_a_row+" seats of a row of "+v.row_seats+" are sold."; }
 async function show(flight, from, scroll){
   let d; try{ const r=await fetch("/carrier/"+CODE+"/rm/flight?flight="+flight+"&board="+from); d=await r.json(); if(!r.ok) throw new Error(d.error||r.status); }catch(e){ $("#one").hidden=false; $("#obody").innerHTML="<p class='bad'>"+esc(e.message)+"</p>"; return; }
   open={flight,from}; $("#one").hidden=false;
@@ -264,9 +278,10 @@ async function show(flight, from, scroll){
   const w=d.window, gone=d.status==="departed"||d.status==="landed"||d.status==="cancelled", can=mine&&!gone, dis=can?"":" disabled";
   let h=(d.kinds?"<p class='how' style='margin-bottom:6px'>"+esc(kindsText(d.kinds))+"</p>":"")+"<p class='how' style='margin-bottom:6px'><b style='color:var(--plane)'>Sold under:</b> "+esc(d.words)+(d.sources.length?" <span class='muted'>("+d.sources.map(esc).join("; ")+")</span>":"")+". "+((d.rules||[]).length?"<b style='color:var(--plane)'>Rules:</b> "+d.rules.map(esc).join(" · ")+". ":"")+
     (w?"Its booking window booked <b style='color:var(--plane)'>"+esc(w.booked)+"</b> for "+money(w.fares)+", "+money(w.yield)+" a booking. Of them "+esc(w.no_shows)+" are expected not to come, "+esc(w.boarded)+" to fly"+(w.denied?", and "+esc(w.denied)+" to be denied boarding":"")+".":"")+" Revenue so far "+money(d.revenue)+".</p>"+
+    (d.divider?"<div class='row'><span>"+esc(dividerText(d.divider))+"</span><label class='muted'>behind row <input id='o-row' type='number' min='0' max='"+esc(d.divider.most)+"' value='"+esc(d.divider.row)+"' style='width:64px'"+dis+"></label><button id='o-divider'"+dis+">move the divider</button></div>":"")+
     "<div class='row'><button id='o-lift'"+dis+">lift every hold on this flight</button><button id='o-scope'>set a strategy for this flight</button><span class='muted' id='omsg'>"+(mine?(gone?"This flight has gone: its limits are no longer set.":""):"Take the seat to set a hold.")+"</span></div>";
   d.cabins.forEach((c,ci)=>{
-    h+="<div class='cab'><h3>Cabin "+esc(c.cabin)+"<span>"+esc(c.seats)+" seats · may hold "+esc(c.limit)+(c.limit_held?" <span class='tag'>held</span> (the optimiser: "+esc(c.optimal)+")":"")+" · "+esc(c.sold)+" booked · next seat "+money(c.bid_price)+(c.network?" by the network programme":"")+
+    h+="<div class='cab'><h3>Cabin "+esc(c.cabin)+"<span>"+esc(c.seats)+" seats · may hold "+esc(c.limit)+(c.limit_held?" <span class='tag'>held</span> (the optimiser: "+esc(c.optimal)+")":"")+" · "+esc(c.sold)+" booked · "+esc(cabinFigures(c))+" · next seat "+money(c.bid_price)+(c.network?" by the network programme":"")+
       (c.show_known?" · "+pct(c.show_rate)+" of the booked come, ± "+(c.show_deviation*100).toFixed(1)+" points · at this limit "+c.expected_denied.toFixed(1)+" denied and "+c.expected_spoiled.toFixed(1)+" seats empty are expected":"")+
       " · "+(c.learned?"sells by its record of "+esc(c.departures)+" departures":"sells by the tariff's fixed limits: "+esc(c.departures)+" departures on record, 7 needed")+(c.words&&c.words!==d.words?" · sold under: "+esc(c.words):"")+"</span></h3>"+
       "<div class='row' style='margin-bottom:6px'><span class='muted'>hold the cabin at</span><input type='number' id='cap-"+esc(ci)+"' placeholder='"+esc(c.limit)+"'><span class='muted'>bookings</span><button data-cap='"+esc(ci)+"' data-cabin='"+esc(c.cabin)+"'"+dis+">hold</button></div>"+
@@ -284,6 +299,7 @@ async function show(flight, from, scroll){
   d.cabins.forEach((c,ci)=>{ const svg=document.getElementById("cv-"+ci); if(svg) curve(svg,c); });
   const msg=$("#omsg"), base={flight:d.flight,board:d.from};
   $("#o-lift").onclick=()=>act(Object.assign({kind:"lift"},base),msg);
+  if($("#o-divider")) $("#o-divider").onclick=()=>act(Object.assign({kind:"divider",row:+$("#o-row").value},base),msg);
   $("#o-scope").onclick=()=>{ $("#s-scope").value="flight"; scopeShow(); $("#s-flight").value=d.flight; $("#s-board").value=d.from; $("#s-protect").focus(); scrollTo({top:0,behavior:"smooth"}); };
   document.querySelectorAll("button[data-cap]").forEach(b=>b.onclick=()=>{ const v=document.getElementById("cap-"+b.dataset.cap).value; if(v==="") return; act(Object.assign({kind:"capacity",class:b.dataset.cabin,count:+v},base),msg); });
   document.querySelectorAll("button[data-au]").forEach(b=>b.onclick=()=>{ const v=document.getElementById("au-"+b.dataset.au).value; if(v==="") return; act(Object.assign({kind:"authorize",class:b.dataset.class,count:+v},base),msg); });

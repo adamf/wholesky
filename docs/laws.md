@@ -919,10 +919,10 @@ Class: coupon. Machine: the passenger of a disrupted leg. A new thing is on the 
 
 | From | Event | To | By the command | Needs | Source |
 | --- | --- | --- | --- | --- | --- |
-| on the flight | move | moved | reaccommodate | the flight is cancelled, or its delay gives the right. a way with room under the carrier's policy | Regulation (EC) 261/2004, Article 8(1)(b) |
+| on the flight | be moved | moved | reaccommodate | the flight is cancelled, or its delay gives the right. a way with room under the carrier's policy | Regulation (EC) 261/2004, Article 8(1)(b) |
 | on the flight | find no flight | left | None | the flight is cancelled. a pass tried each way of the policy | the model |
 | on the flight | refund | refunded | None | the delay as it is now gives the right to the money. the coupon is open | Regulation 261, Article 6(1)(iii); 14 CFR 260.2 |
-| left | move | moved | reaccommodate | a later pass finds a way | Regulation 261, Article 8(1)(b) |
+| left | be moved | moved | reaccommodate | a later pass finds a way | Regulation 261, Article 8(1)(b) |
 | left | put back | on the flight | reinstate | the flight is reinstated | the model |
 | moved | refund | refunded | None | the passenger declines the new flights. no coupon of them is flown or at another carrier's airport | Regulation 261, Article 8(1)(a); 14 CFR 260.2, automatic refund |
 
@@ -973,8 +973,19 @@ seed.
 
 `/invariants.json` has a list `laws`. For each law it has the count of
 the things that were held against it (`checked`), the count of those
-that break it (`breaches`) and the first of them (`first`). L1 to L7 are
-held on the picture of each carrier at the present.
+that break it (`breaches`), the first of them (`first`) and the first 3
+(`firsts`). L1 to L7 are held on the picture of each carrier at the
+present.
+
+A seat reads what N1 is held on for 1 flight: the tool `times_held` and
+the page of the operations centre give the time that each party holds,
+beside the times of the plan, also when no law is broken.
+
+A seat reads the laws of its own carrier: C1, N1 and L1 to L7. The
+operations centre has them (`/carrier/<code>/noc`, under `laws`), its
+page has a table with 1 row for each law, and the tool `laws` gives the
+same list. With `world` true the tool gives the list of
+`/invariants.json`, for the operator.
 
 A recorded day is not held to L4, L5 and L7. The record of the day has
 the times of each leg and the aircraft that flew it. It does not say who

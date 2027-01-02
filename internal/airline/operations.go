@@ -59,6 +59,15 @@ type Fleet interface {
 	Aircraft(carrier string) (any, bool)
 }
 
+// Details is 2 views of 1 thing of a carrier. TimesHeld is the time of 1
+// flight as each party holds it: the airport, distribution, and each
+// booking that a notice of a time reached. LineOf is the line of 1
+// aircraft for each day of the week.
+type Details interface {
+	TimesHeld(carrier, flight, board string) (any, bool)
+	LineOf(carrier, tail string) (any, bool)
+}
+
 // FlowDesk is what a world that keeps the day's plan tells about a
 // carrier's flights in the initiatives of the command centre of the
 // United States: the ground delay programs, the ground stops, the
@@ -321,6 +330,46 @@ func (s *Server) turn(w http.ResponseWriter, r *http.Request) {
 	writeJSON(w, v)
 }
 
+// timesHeld is GET /carrier/{carrier}/times?flight=&board=: the time of 1
+// flight as each party holds it.
+func (s *Server) timesHeld(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	code := strings.ToUpper(r.PathValue("carrier"))
+	d, ok := s.view().(Details)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("this world keeps no times of the parties"))
+		return
+	}
+	v, ok := d.TimesHeld(code, r.URL.Query().Get("flight"), r.URL.Query().Get("board"))
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("no departure %s from %s", r.URL.Query().Get("flight"), r.URL.Query().Get("board")))
+		return
+	}
+	writeJSON(w, v)
+}
+
+// lineOf is GET /carrier/{carrier}/line?tail=: the line of 1 aircraft for
+// each day of the week.
+func (s *Server) lineOf(w http.ResponseWriter, r *http.Request) {
+	if s.forwarded(w, r) {
+		return
+	}
+	code := strings.ToUpper(r.PathValue("carrier"))
+	d, ok := s.view().(Details)
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("this world keeps no lines of its aircraft"))
+		return
+	}
+	v, ok := d.LineOf(code, r.URL.Query().Get("tail"))
+	if !ok {
+		fail(w, http.StatusNotFound, fmt.Errorf("no aircraft %s of %s has a flight in the schedule", r.URL.Query().Get("tail"), code))
+		return
+	}
+	writeJSON(w, v)
+}
+
 func (s *Server) operations() (Operations, bool) {
 	o, ok := s.view().(Operations)
 	return o, ok
@@ -331,6 +380,8 @@ func (s *Server) operationsRoutes(mux *http.ServeMux) {
 	mux.HandleFunc("GET /carrier/{carrier}/crew/{id}", s.crewMember)
 	mux.HandleFunc("GET /carrier/{carrier}/noc", s.nocState)
 	mux.HandleFunc("GET /carrier/{carrier}/aircraft", s.aircraft)
+	mux.HandleFunc("GET /carrier/{carrier}/times", s.timesHeld)
+	mux.HandleFunc("GET /carrier/{carrier}/line", s.lineOf)
 	mux.HandleFunc("GET /carrier/{carrier}/flow", s.flow)
 	mux.HandleFunc("POST /carrier/{carrier}/noc/project", s.nocProject)
 	mux.HandleFunc("GET /noc/{carrier}", s.nocPage)

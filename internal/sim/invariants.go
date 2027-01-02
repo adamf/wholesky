@@ -228,7 +228,7 @@ func (s *Sim) readBooks(ctx context.Context) bookSeats {
 			if r.WireDate == wire {
 				b.byFlight[key] += r.Seats
 			}
-			b.byCabin[cabinOn(key, r.WireDate, inventory.CompartmentIn(t.Inventory.Classes, r.Class, host.Cabins(f, s.capacity)))] += r.Seats
+			b.byCabin[cabinOn(key, r.WireDate, inventory.CompartmentIn(t.Inventory.Classes, r.Class, s.cabinsOf(f)))] += r.Seats
 		}
 	}
 	return b

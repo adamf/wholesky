@@ -20,8 +20,10 @@ import (
 	"time"
 
 	"github.com/adamf/jetway/pkg/crew"
+	"github.com/adamf/jetway/pkg/dcs"
 
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/cabins"
 	"github.com/adamf/wholesky/internal/dayplan"
 	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/revenue"
@@ -220,13 +222,13 @@ func TestTheReaccommodateLeverThroughTheRouteTellsAMoveForEachBooking(t *testing
 	}
 	again := map[string]any{"kind": "reaccommodate", "policy": "any", "flight": "BA0100", "board": "XAA"}
 	refusal := func(is, why string, can []any) map[string]any {
-		said := "the group of passengers of BA0100 from XAA is " + is + " and cannot move: " + why + ". "
+		said := "the group of passengers of BA0100 from XAA is " + is + " and cannot be moved: " + why + ". "
 		if len(can) == 0 {
 			said += "Nothing can be asked of it."
 		} else {
 			said += "It can: reaccommodate."
 		}
-		return map[string]any{"error": said, "refusal": map[string]any{"class": "coupon", "subject": "the group of passengers of BA0100 from XAA", "is": is, "asked": "move", "why": why, "can": can}}
+		return map[string]any{"error": said, "refusal": map[string]any{"class": "coupon", "subject": "the group of passengers of BA0100 from XAA", "is": is, "asked": "be moved", "why": why, "can": can}}
 	}
 	// The flight flies: no passenger of it has the right to another flight.
 	code, out := act(again)
@@ -244,7 +246,7 @@ func TestTheReaccommodateLeverThroughTheRouteTellsAMoveForEachBooking(t *testing
 	date := strings.ToUpper(s.BookingDate.Format("02Jan"))
 	want := map[string]any{"ok": "done",
 		"result": `5 passengers of BA100 XAA-XBB in 1 bookings have another flight under the policy "any" (5 other airline, 5 own connection, 2 own flight); 0 are still left. Read reaccommodation for each booking`,
-		"moves":  []any{map[string]any{"class": "coupon", "subject": "booking PAX003 of BA0100 from XAA", "was": "left", "on": "move", "is": "moved", "what": "5 passengers, other airline: LH0902 XAA-XBB " + date + " 1010"}}}
+		"moves":  []any{map[string]any{"class": "coupon", "subject": "booking PAX003 of BA0100 from XAA", "was": "left", "on": "be moved", "is": "moved", "what": "5 passengers, other airline: LH0902 XAA-XBB " + date + " 1010"}}}
 	if code != 200 || !reflect.DeepEqual(out, want) {
 		t.Fatalf("the lever with the policy any answered %d %v\nwant 200 %v", code, out, want)
 	}
@@ -744,23 +746,44 @@ func TestABrokenLawIsOnTheOperationsCentreWithItsWords(t *testing.T) {
 	}
 	c1 := map[string]any{"law": "C1", "about": "the passengers of a cancelled flight are on the flight, moved, left or refunded, and the counts add up", "checked": 0.0, "breaches": 0.0}
 	about := "each party that was told a time of a flight holds the time that the day's plan has, and each party of the carrier knows of a cancellation"
-	if got, want := view(), []any{c1, map[string]any{"law": "N1", "about": about, "checked": 1.0, "breaches": 0.0}}; !reflect.DeepEqual(got, want) {
-		t.Fatalf("with each party at 1300 the view has the laws\n%v\nwant\n%v", got, want)
+	// The view has each law of the carrier's things: C1 and N1, and then
+	// the 7 laws of the picture of the day, L1 to L7. No law of the
+	// picture is broken in this world.
+	picture := func(all []any) {
+		t.Helper()
+		if len(all) != 9 {
+			t.Fatalf("the view has %d laws, want 9: C1, N1 and L1 to L7", len(all))
+		}
+		for i, x := range all[2:] {
+			if l, _ := x.(map[string]any); l["law"] != fmt.Sprintf("L%d", i+1) || l["breaches"] != 0.0 || l["about"] == "" {
+				t.Errorf("law %d of the view is %v, want L%d with no breach", i+3, l, i+1)
+			}
+		}
+	}
+	if got, want := view(), []any{c1, map[string]any{"law": "N1", "about": about, "checked": 1.0, "breaches": 0.0}}; !reflect.DeepEqual(got[:min(2, len(got))], want) {
+		t.Fatalf("with each party at 1300 the view has the laws\n%v\nwant first\n%v", got, want)
+	} else {
+		picture(got)
 	}
 	s.fate.Update(f, func(pf *dayplan.Flight) { pf.DepDelay, pf.ArrDelay, pf.LateAircraft = 90, 90, 90 })
 	first := "departure control has the departure at 1300 and the arrival at 1440, and the flight leaves at 1330 and lands at 1510"
+	// The 2 breaches are of 1 flight: the 2 parties of the carrier, and
+	// the view has the words of each.
+	second := "distribution has the departure at 1300 and the arrival at 1440, and the flight leaves at 1330 and lands at 1510"
 	broken := []any{c1, map[string]any{"law": "N1", "about": about, "checked": 1.0, "breaches": 2.0,
-		"first": map[string]any{"law": "N1", "subject": "BA0102 from XAA", "text": first}}}
+		"first":  map[string]any{"law": "N1", "subject": "BA0102 from XAA", "text": first},
+		"firsts": []any{map[string]any{"law": "N1", "subject": "BA0102 from XAA", "text": first}, map[string]any{"law": "N1", "subject": "BA0102 from XAA", "text": second}}}}
 	got := view()
-	if !reflect.DeepEqual(got, broken) {
-		t.Fatalf("with the plan at 1330 and the parties at 1300 the view has the laws\n%v\nwant\n%v", got, broken)
+	if !reflect.DeepEqual(got[:min(2, len(got))], broken) {
+		t.Fatalf("with the plan at 1330 and the parties at 1300 the view has the laws\n%v\nwant first\n%v", got, broken)
 	}
+	picture(got)
 	// The page: its script on the laws of the view.
 	page := string(get("/noc/BA"))
 	if !strings.Contains(page, `<div id="laws"></div>`) || !strings.Contains(page, `lawLines($("laws"), v.laws)`) {
 		t.Errorf("the page of the operations centre has no place for a broken law, or does not fill it from the view")
 	}
-	script := regexp.MustCompile(`(?m)^function lawText\(l\).*\nfunction lawTile\(l\).*\nfunction lawTexts\(laws\).*$`).FindString(page)
+	script := regexp.MustCompile(`(?ms)^function lawText\(l\).*?^function lawTexts\(laws\)[^\n]*$`).FindString(page)
 	if script == "" {
 		t.Fatal("the page has no script for the words of a broken law")
 	}
@@ -770,15 +793,338 @@ func TestABrokenLawIsOnTheOperationsCentreWithItsWords(t *testing.T) {
 	}
 	raw, _ := json.Marshal(got)
 	file := filepath.Join(t.TempDir(), "laws.js")
-	if err := os.WriteFile(file, []byte(script+"\nconsole.log(lawTexts("+string(raw)+").join(\"\\n\")); console.log("+string(raw)+".map(lawTile).join(\"\\n\"));\n"), 0o600); err != nil {
+	if err := os.WriteFile(file, []byte(script+"\nconsole.log(lawTexts("+string(raw)+").join(\"\\n\")); console.log("+string(raw)+".slice(0,2).map(lawTile).join(\"\\n\")); console.log("+string(raw)+".slice(0,2).map(l=>lawRow(l).join(\" | \")).join(\"\\n\")); console.log(lawRow({law:\"L4\",about:\"a crew member is in 1 place\",checked:0,breaches:0,not_held:40,why_not_held:\"a recorded day\"}).join(\" | \"));\n"), 0o600); err != nil {
 		t.Fatal(err)
 	}
 	out, err := exec.Command(node, file).CombinedOutput()
 	if err != nil {
 		t.Fatalf("the script of the laws does not run: %v\n%s", err, out)
 	}
-	if want := "law N1 is broken: 2 breaches. The world held 1 flight against it. The law: " + about + ". The first breach: BA0102 from XAA: " + first + ".\n" +
-		"law C1: breaches (0 flights held against it)\nlaw N1: breaches (1 flight held against it)\n"; string(out) != want {
+	if want := "law N1 is broken: 2 breaches. The world held 1 thing against it. The law: " + about + ". The first breach: BA0102 from XAA: " + first + ".\n" +
+		"law C1: breaches (0 things held against it)\nlaw N1: breaches (1 thing held against it)\n" +
+		"C1 | " + fmt.Sprint(c1["about"]) + " | 0 | 0 | 0 | \n" +
+		"N1 | " + about + " | 1 | 2 | 0 | BA0102 from XAA: " + first + " · BA0102 from XAA: " + second + "\n" +
+		// A law that a recorded day is not held to says so in its row.
+		"L4 | a crew member is in 1 place | 0 | 0 | 40 | not held: a recorded day\n"; string(out) != want {
 		t.Errorf("the page shows\n%s\nwant\n%s", out, want)
+	}
+}
+
+// dividerWorld is a world of 1 carrier, 2 airports and 2 flights, with the
+// layouts of each carrier. BA0100 is an Airbus A319 of British Airways: a
+// row has 6 seats, 4 of a row are sold in front of the movable divider,
+// and the aircraft has 143 seats with no row in front. The sale starts
+// with the divider behind row 2: 8 seats of business and 131 of the main
+// cabin. BA0300 is a wide-body, which has no divider.
+func dividerWorld(t *testing.T) *world.Manifest {
+	t.Helper()
+	wide, ok := cabins.At("BA", "77W")
+	if !ok || wide.Divider != nil {
+		t.Fatalf("the Boeing 777-300ER of British Airways has the layout %+v (%v), want a layout with no divider", wide, ok)
+	}
+	airport := func(iata string, lon float64) world.Airport {
+		return world.Airport{IATA: iata, ICAO: "X" + iata, Name: iata, City: iata, Country: "Testland", Lat: 50, Lon: lon, TZ: "UTC"}
+	}
+	return &world.Manifest{Layouts: world.LayoutsByCarrier,
+		Airports: []world.Airport{airport("XAA", 0), airport("XBB", 7)},
+		Carriers: []world.Carrier{{Designator: "BA", Name: "BA Airways", Country: "Testland", ICAO: "BAX", Hub: "XAA", TTYAddress: "XAARMBA", Format: "typeb", Transport: "tcp"}},
+		Flights: []world.Flight{
+			{Carrier: "BA", Number: "0100", From: "XAA", To: "XBB", DepMin: 600, ArrMin: 700, BlockMin: 100, KM: 500, Equipment: "319", Seats: 139, Cabins: "C8Y131"},
+			{Carrier: "BA", Number: "0300", From: "XAA", To: "XBB", DepMin: 900, ArrMin: 1000, BlockMin: 100, KM: 500, Equipment: "77W", Seats: wide.Total(), Cabins: wide.Version()},
+		}}
+}
+
+// The lever divider through the seat's route, with each figure by hand.
+// The world is dividerWorld, booted and still. At 0600 BA0100 has its
+// divider behind row 2: 8 seats of business and 131 of the main cabin. 8
+// seats of business are sold.
+//
+// Behind row 4 the cabins have 16 and 143 - 24 = 119 seats: the answer is
+// done with 2 moves, 1 of each cabin, and the bookings stay. Behind row 2
+// again: done with 2 moves, because 8 seats hold the 8 that are sold.
+// Behind row 1 the cabin in front has 4 seats for 8 that are sold: the
+// machine of the cabin refuses. It refuses row 11, which the layout does
+// not have, and row 2 a second time, which changes nothing.
+//
+// Then 84 seats of the main cabin are sold. Behind row 10 the main cabin
+// has 143 - 60 = 83 seats: refused. Behind row 9 it has 89, and business
+// has 36: done. The view of the departure and the list of the flights
+// then have 36 and 89 seats, with 8 and 84 sold. BA0300 has no divider:
+// refused.
+func TestTheDividerLeverThroughTheRoute(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	s, err := Boot(ctx, dividerWorld(t), Options{GDSCount: 1, NoCrew: true, Still: true, Log: slog.New(slog.NewTextHandler(io.Discard, nil))})
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(s.Stop)
+	s.clock.Sync(time.Now(), 360, 0)
+	post := bootedRoute(t, s, "BA")
+	var f world.Flight
+	for _, g := range s.flying("BA") {
+		if g.Number == "0100" {
+			f = g
+		}
+	}
+	book := func(class string, n int) {
+		t.Helper()
+		var locators []string
+		for i := 0; i < n; i++ {
+			res, err := s.Book(ctx, f, class, 0, fmt.Sprintf("%s%03d", map[string]string{"J": "FRONT", "Y": "MAIN"}[class], i))
+			if err != nil {
+				t.Fatalf("booking %d in %s: %v", i+1, class, err)
+			}
+			locators = append(locators, res.PNR.RecordLocator)
+		}
+		settleAll(t, s, locators)
+	}
+	mux := http.NewServeMux()
+	s.airlineSrv.Routes(mux)
+	view := func() (divider map[string]any, cabinSeats, cabinSold map[string]float64, layout string) {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("GET", "/carrier/BA/rm/flight?flight=BA0100&board=XAA", nil))
+		var dep struct {
+			Divider map[string]any `json:"divider"`
+			Cabins  []struct {
+				Cabin   string  `json:"cabin"`
+				Seats   float64 `json:"seats"`
+				Sold    float64 `json:"sold"`
+				State   string  `json:"state"`
+				Most    float64 `json:"most"`
+				InBooks float64 `json:"in_books"`
+			} `json:"cabins"`
+		}
+		json.Unmarshal(rec.Body.Bytes(), &dep) //nolint:errcheck
+		cabinSeats, cabinSold = map[string]float64{}, map[string]float64{}
+		for _, c := range dep.Cabins {
+			cabinSeats[c.Cabin], cabinSold[c.Cabin] = c.Seats, c.Sold
+			// The figures of the cabin's machine: the cabin is on sale, the
+			// bookings of the book hold the seats that the count has as
+			// sold, and the cabin was authorised for its bookings when it
+			// sold them.
+			if c.State != "on sale" || c.InBooks != c.Sold || c.Most < c.Sold {
+				t.Fatalf("cabin %s is %q with %v seats in the books, %v sold and %v at the most: want on sale, the same seats in the books as sold, and a most that is not under them", c.Cabin, c.State, c.InBooks, c.Sold, c.Most)
+			}
+		}
+		rec = httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("GET", "/carrier/BA/state", nil))
+		var st struct {
+			Flights []struct {
+				Flight string `json:"flight"`
+				Cabins string `json:"cabins"`
+			} `json:"flights"`
+		}
+		json.Unmarshal(rec.Body.Bytes(), &st) //nolint:errcheck
+		for _, x := range st.Flights {
+			if x.Flight == "BA0100" {
+				layout = x.Cabins
+			}
+		}
+		return dep.Divider, cabinSeats, cabinSold, layout
+	}
+	dividerIs := func(row, c, y, soldC, soldY float64) {
+		t.Helper()
+		want := map[string]any{"row": row, "most": 10.0, "front": "C", "behind": "Y", "sold_of_a_row": 4.0, "row_seats": 6.0,
+			"seats": map[string]any{"C": c, "Y": y}, "sold": map[string]any{"C": soldC, "Y": soldY}}
+		got, seats, sold, layout := view()
+		if !reflect.DeepEqual(got, want) || seats["C"] != c || seats["Y"] != y || sold["C"] != soldC || sold["Y"] != soldY || layout != fmt.Sprintf("C%.0fY%.0f", c, y) {
+			t.Fatalf("the departure has the divider %v, the seats %v, the bookings %v and the layout %q\nwant %v, with the same seats and bookings in its cabins and in the list of the flights", got, seats, sold, layout, want)
+		}
+	}
+	move := func(flight string, row int) (int, map[string]any) {
+		return post("/carrier/BA/act", map[string]any{"kind": "divider", "flight": flight, "board": "XAA", "row": row})
+	}
+	done := func(row, was int, c, y, cWas, yWas, soldC, soldY int) {
+		t.Helper()
+		code, out := move("BA0100", row)
+		result := fmt.Sprintf("the divider of BA100 stands behind row %d, and stood behind row %d: cabin C has %d seats and cabin Y has %d, for the day. The bookings stay: %d in cabin C and %d in cabin Y", row, was, c, y, soldC, soldY)
+		cabin := func(name string, seats, before, sold int) map[string]any {
+			return map[string]any{"class": "cabin", "subject": "BA0100 from XAA, cabin " + name, "was": "on sale", "on": "move the divider", "is": "on sale",
+				"what": fmt.Sprintf("it has %d seats with the divider behind row %d, and had %d with it behind row %d; %d are sold", seats, row, before, was, sold)}
+		}
+		if moves := []any{cabin("C", c, cWas, soldC), cabin("Y", y, yWas, soldY)}; code != 200 || out["ok"] != "done" || out["result"] != result || !reflect.DeepEqual(out["moves"], moves) {
+			t.Fatalf("the divider behind row %d answered %d %v\nwant done with the result %q and the moves %v", row, code, out, result, moves)
+		}
+		dividerIs(float64(row), float64(c), float64(y), float64(soldC), float64(soldY))
+	}
+	refused := func(flight string, row int, why string) {
+		t.Helper()
+		subject := flight + " from XAA, cabin C"
+		want := map[string]any{"error": "cabin " + subject + " is on sale and cannot move the divider: " + why + ". It can: capacity, authorize, class, divider, lift.",
+			"refusal": map[string]any{"class": "cabin", "subject": subject, "is": "on sale", "asked": "move the divider", "why": why, "can": []any{"capacity", "authorize", "class", "divider", "lift"}}}
+		if code, out := move(flight, row); code != 409 || !reflect.DeepEqual(out, want) {
+			t.Errorf("the divider of %s behind row %d answered %d %v\nwant 409 %v", flight, row, code, out, want)
+		}
+	}
+	book("J", 8)
+	dividerIs(2, 8, 131, 8, 0)
+	done(4, 2, 16, 119, 8, 131, 8, 0)
+	done(2, 4, 8, 131, 16, 119, 8, 0)
+	refused("BA0100", 1, "8 seats are sold in front of the divider, and 1 row has 4 at the most: 4 of a row of 6")
+	refused("BA0100", 11, "row 11 is outside the layout: the divider stands behind 0 to 10 rows")
+	refused("BA0100", 2, "the divider stands behind row 2 already")
+	dividerIs(2, 8, 131, 8, 0)
+	book("Y", 84)
+	refused("BA0100", 10, "84 seats are sold in cabin Y, and it has 83 seats with the divider behind row 10")
+	done(9, 2, 36, 89, 8, 131, 8, 84)
+	refused("BA0300", 2, "the aircraft has no movable divider: each of its cabins has its own seats")
+	// A call with no row is an error of the arguments, and moves nothing.
+	if code, out := post("/carrier/BA/act", map[string]any{"kind": "divider", "flight": "BA0100", "board": "XAA"}); code != 400 || out["refusal"] != nil {
+		t.Errorf("the divider lever with no row answered %d %v, want 400", code, out)
+	}
+	dividerIs(9, 36, 89, 8, 84)
+	// The airport has the same cabins. The name list of BA0100 goes out
+	// with the divider behind row 9, and the departure control opens the
+	// flight with the type of that place: "319/9", with 36 + 89 = 125
+	// seats. Then the divider goes behind row 8: 32 and 143 - 48 = 95
+	// seats. The airport takes the type "319/8", with 127 seats.
+	ba := s.Tenants["BA"]
+	if err := ba.SendPNL(ctx, f, s.BookingDate); err != nil {
+		t.Fatal(err)
+	}
+	key := dcs.Key{Flight: "BA0100", Date: strings.ToUpper(s.BookingDate.Format("02Jan")), Board: "XAA"}
+	airport := func(typ string, seats int) {
+		t.Helper()
+		var last string
+		for end := time.Now().Add(20 * time.Second); time.Now().Before(end); time.Sleep(25 * time.Millisecond) {
+			fl, err := ba.DCS.Flight(key)
+			if err != nil {
+				last = err.Error()
+				continue
+			}
+			if last = fmt.Sprintf("the type %q with %d seats (%s) and %d passengers", fl.Equipment, fl.Cabin.Seats(), fl.Version, len(fl.Passengers)); fl.Equipment == typ && fl.Cabin.Seats() == seats && len(fl.Passengers) == 92 {
+				return
+			}
+		}
+		t.Fatalf("the airport has %s for BA0100, want the type %q with %d seats and the 92 passengers", last, typ, seats)
+	}
+	airport("319/9", 125)
+	done(8, 9, 32, 95, 36, 89, 8, 84)
+	airport("319/8", 127)
+}
+
+// The time of 1 flight as each party holds it, at the seat's route. The
+// world is the booted world of 2 carriers and 14 flights. BA0102 leaves
+// XAA at 1200 and lands at 1340.
+//
+// Before a telling the view has no party: the carrier told no time, and
+// each party holds the schedule. The seat gives the flight 60 minutes:
+// the carrier tells departure control and distribution 1300 and 1440,
+// and each agrees with the plan. Then the plan moves the flight by 90
+// minutes with no command: it leaves at 1330 and lands at 1510, the 2
+// parties hold 1300 and 1440, and neither agrees. That is the state that
+// law N1 has as 2 breaches.
+func TestTheTimesThatEachPartyHoldsForAFlight(t *testing.T) {
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Minute)
+	defer cancel()
+	s, by := bootRerouteWorld(ctx, t, time.Hour)
+	s.clock.Sync(time.Now(), 360, 0)
+	post := bootedRoute(t, s, "BA")
+	mux := http.NewServeMux()
+	s.airlineSrv.Routes(mux)
+	times := func() map[string]any {
+		t.Helper()
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("GET", "/carrier/BA/times?flight=BA0102&board=XAA", nil))
+		var v map[string]any
+		if json.Unmarshal(rec.Body.Bytes(), &v); rec.Code != 200 {
+			t.Fatalf("GET the times of BA0102: %d %s", rec.Code, rec.Body.String())
+		}
+		return v
+	}
+	base := func(leaves, lands string, told bool) map[string]any {
+		return map[string]any{"flight": "BA0102", "from": "XAA", "to": "XBB", "std": "1200", "sta": "1340", "leaves": leaves, "lands": lands, "told": told}
+	}
+	want := base("1200", "1340", false)
+	want["parties"], want["note"] = []any{}, "the carrier told no time of the flight today: each party holds the schedule"
+	if got := times(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("before a telling the view is\n%v\nwant\n%v", got, want)
+	}
+	if code, out := post("/carrier/BA/act", map[string]any{"kind": "retime", "flight": "BA0102", "board": "XAA", "minutes": 60}); code != 200 {
+		t.Fatalf("the retime of BA0102: %d %v", code, out)
+	}
+	party := func(name string, agrees bool) map[string]any {
+		return map[string]any{"party": name, "holds": "holds a new time", "dep": "1300", "arr": "1440", "agrees": agrees}
+	}
+	want = base("1300", "1440", true)
+	want["parties"] = []any{party("departure control", true), party("distribution", true)}
+	if got := times(); !reflect.DeepEqual(got, want) {
+		t.Fatalf("after the retime the view is\n%v\nwant\n%v", got, want)
+	}
+	s.fate.Update(by["BA0102"], func(pf *dayplan.Flight) { pf.DepDelay, pf.ArrDelay, pf.LateAircraft = 90, 90, 90 })
+	want = base("1330", "1510", true)
+	want["parties"] = []any{party("departure control", false), party("distribution", false)}
+	if got := times(); !reflect.DeepEqual(got, want) {
+		t.Errorf("with the plan at 1330 the view is\n%v\nwant\n%v", got, want)
+	}
+	// A flight that the carrier does not have is no view.
+	rec := httptest.NewRecorder()
+	mux.ServeHTTP(rec, httptest.NewRequest("GET", "/carrier/BA/times?flight=BA9999&board=XAA", nil))
+	if rec.Code != 404 {
+		t.Errorf("the times of a flight that BA does not have: %d, want 404", rec.Code)
+	}
+}
+
+// The line of 1 aircraft for each day of the week, at the seat's route.
+// The world is made by hand, with no booted system: United with 2
+// aircraft and a schedule that has a line for each day of the week. N1
+// flies UA1 and UA2 from Monday to Friday (days 12345), UA3 and UA4 on a
+// Saturday and a Sunday (days 67), and UA5 on a Saturday alone (day 6).
+// N2 flies UA11 on each day. The world flies Sunday 24 January 2027.
+//
+// The view of N1 has 7 days: 2 legs on each of the 5 first days, 3 on the
+// Saturday and 2 on the Sunday, which is marked as today. The view of N2
+// has the same leg on each day. An aircraft that no flight names is no
+// view.
+func TestTheLineOfAnAircraftByTheDayOfTheWeek(t *testing.T) {
+	leg := func(number, tail, from, to string, dep, arr int, days string) world.Flight {
+		f := routeLeg(number, tail, from, to, dep, arr)
+		f.Days = days
+		return f
+	}
+	s, _ := routeWorld(t, 6*60, nil,
+		leg("0001", "N1", "ORD", "BOS", 7*60, 9*60, "12345"), leg("0002", "N1", "BOS", "ORD", 10*60, 12*60, "12345"),
+		leg("0003", "N1", "ORD", "DEN", 9*60, 11*60+30, "67"), leg("0004", "N1", "DEN", "ORD", 13*60, 15*60+30, "67"),
+		leg("0005", "N1", "ORD", "BOS", 17*60, 19*60, "6"), leg("0011", "N2", "ORD", "DEN", 8*60, 10*60+30, ""))
+	s.Manifest.Lines = world.LinesByWeek
+	mux := http.NewServeMux()
+	(&airline.Server{Reg: s.Airline, World: &lobbyCache{inner: seatWorld{s}}}).Routes(mux)
+	line := func(tail string) (int, map[string]any) {
+		rec := httptest.NewRecorder()
+		mux.ServeHTTP(rec, httptest.NewRequest("GET", "/carrier/UA/line?tail="+tail, nil))
+		var v map[string]any
+		json.Unmarshal(rec.Body.Bytes(), &v) //nolint:errcheck
+		return rec.Code, v
+	}
+	l := func(flight, from, to, std, sta string) map[string]any {
+		return map[string]any{"flight": flight, "from": from, "to": to, "std": std, "sta": sta}
+	}
+	weekday := []any{l("UA0001", "ORD", "BOS", "0700", "0900"), l("UA0002", "BOS", "ORD", "1000", "1200")}
+	weekend := []any{l("UA0003", "ORD", "DEN", "0900", "1130"), l("UA0004", "DEN", "ORD", "1300", "1530")}
+	var week []any
+	for i, name := range []string{"Mon", "Tue", "Wed", "Thu", "Fri"} {
+		week = append(week, map[string]any{"day": name, "digit": float64(i + 1), "legs": weekday})
+	}
+	week = append(week, map[string]any{"day": "Sat", "digit": 6.0, "legs": append(append([]any{}, weekend...), l("UA0005", "ORD", "BOS", "1700", "1900"))},
+		map[string]any{"day": "Sun", "digit": 7.0, "today": true, "legs": weekend})
+	code, got := line("N1")
+	// Each leg of this world is a Boeing 737-800 of 160 seats in 1 cabin.
+	if want := map[string]any{"tail": "N1", "type": "738", "cabins": "Y160", "by_week": true, "today": "Sun", "week": week}; code != 200 || !reflect.DeepEqual(got, want) {
+		t.Errorf("the line of N1 is %d\n%v\nwant\n%v", code, got, want)
+	}
+	code, got = line("n2")
+	days, _ := got["week"].([]any)
+	for _, d := range days {
+		if day, _ := d.(map[string]any); !reflect.DeepEqual(day["legs"], []any{l("UA0011", "ORD", "DEN", "0800", "1030")}) {
+			t.Errorf("N2 on %v has the legs %v, want UA0011 on each day", day["day"], day["legs"])
+		}
+	}
+	if code != 200 || len(days) != 7 || got["tail"] != "N2" {
+		t.Errorf("the line of N2 is %d %v, want 7 days", code, got)
+	}
+	if code, got := line("N9"); code != 404 {
+		t.Errorf("the line of an aircraft that no flight names: %d %v, want 404", code, got)
 	}
 }

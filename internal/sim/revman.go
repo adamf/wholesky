@@ -90,7 +90,7 @@ func (s *Sim) fillOptionsOn(day int64, date time.Time) fill.Options {
 		s.rm.SetKind(market.KindOfDay(date))
 	}
 	return fill.Options{LoadFactor: s.fill, Seed: s.fillSeed + day*7919, Day: s.utcDate(), Tariff: s.tariff, KindRule: s.kindRuleOf,
-		Cabins: func(f world.Flight) map[string]int { return host.Cabins(f, s.capacity) },
+		Cabins: func(f world.Flight) map[string]int { return s.cabinsOf(f) },
 		// The seats sold before the day are sold to the same travellers
 		// the day's own are: the market's, at the carrier's fares, in the
 		// channels it sells in. The travellers of a date follow its day of

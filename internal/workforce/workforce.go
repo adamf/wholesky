@@ -1485,6 +1485,99 @@ func (w *Workforce) Standby(carrier, base string, n int) (int, error) {
 	return added, nil
 }
 
+// Withdraw takes the last n standby crews that came in today at a base
+// off call: no duty takes a member of them from now. A crew is 1 captain,
+// 1 first officer and 2 flight attendants. The plan then works its lines
+// again and gives back each duty that had such a member, and SendHome
+// takes the crews off the roster. It gives the count of the crews.
+func (w *Workforce) Withdraw(carrier, base string, n int) int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := w.roster(carrier)
+	if r == nil {
+		return 0
+	}
+	took := 0
+	for last := len(r.Members); took < n && last >= 4; last, took = last-4, took+1 {
+		for i := last - 4; i < last; i++ {
+			if m := &r.Members[i]; !m.Standby || m.Base != base {
+				return took
+			}
+		}
+		for i := last - 4; i < last; i++ {
+			// A duty that has a member of the crew gives its whole crew
+			// back, and is forgotten: the plan asks for it again.
+			if id := r.Members[i].duty; id != "" {
+				if ds, ok := r.duties[id]; ok {
+					r.free(ds)
+					delete(r.duties, id)
+				}
+				for key, list := range r.byTail {
+					keep := list[:0]
+					for _, x := range list {
+						if x != id {
+							keep = append(keep, x)
+						}
+					}
+					r.byTail[key] = keep
+				}
+			}
+			r.Members[i].duty, r.Members[i].called = "", false
+			r.Members[i].sick = true
+		}
+	}
+	return took
+}
+
+// SendHome takes standby crews that came in today at a base off the
+// roster again: the last n that came, when each of the 4 members of a
+// crew is on no duty. It gives the count of the crews that went. A crew
+// with a member on a duty stays, and so does each crew that came before
+// it.
+//
+// A reserves call that is refused uses the 2: the call brings a standby
+// crew in and then asks the plan, and a crew that cannot fly the flight
+// goes home with no pay. Until 1 January 2027 that crew stayed on call
+// for the day, at the premium of the agreement, and the plan gave its
+// members to other duties of the line.
+func (w *Workforce) SendHome(carrier, base string, n int) int {
+	w.mu.Lock()
+	defer w.mu.Unlock()
+	r := w.roster(carrier)
+	if r == nil {
+		return 0
+	}
+	went := 0
+	for ; went < n; went++ {
+		last := len(r.Members)
+		if last < 4 {
+			break
+		}
+		free := true
+		for _, m := range r.Members[last-4:] {
+			free = free && m.Standby && m.Base == base && !m.called && m.duty == ""
+		}
+		if !free {
+			break
+		}
+		for i := last - 1; i >= last-4; i-- {
+			m := r.Members[i]
+			delete(r.byID, m.ID)
+			k := poolKey{m.Base, m.Fleet, m.Group, m.Reserve}
+			pool := r.pools[k]
+			for j := len(pool) - 1; j >= 0; j-- {
+				if pool[j] == int32(i) {
+					r.pools[k] = append(pool[:j], pool[j+1:]...)
+					break
+				}
+			}
+			r.Standby--
+		}
+		r.Members = r.Members[:last-4]
+	}
+	return went
+}
+
 // NextDay closes the ops day: every member's record takes the day as it
 // was flown, the line moves on a day, the sick calls are drawn again, and
 // every duty is forgotten. The plan staffs the new day afresh.

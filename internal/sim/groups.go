@@ -10,7 +10,6 @@ import (
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/fill"
 	"github.com/adamf/wholesky/internal/groups"
-	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/tariff"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -91,7 +90,7 @@ func (s *Sim) groupRequests(carrier string, day int64) []groups.Request {
 	// day was answered and counted, and then held no seat.
 	flights := s.flyingOn(carrier, s.dateOf(carrier).AddDate(0, 0, int(day-s.dayOf(carrier))))
 	return groups.Requests(carrier, flights, day, s.fillSeed,
-		func(f world.Flight) int { return host.Cabins(f, s.capacity)["Y"] }, s.groupLow)
+		func(f world.Flight) int { return s.cabinsOf(f)["Y"] }, s.groupLow)
 }
 
 // groupLow is the fare that a group's offer is a share of: the lowest

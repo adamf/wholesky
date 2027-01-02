@@ -48,6 +48,10 @@ const (
 	CabinForce     Event = "force a class"
 	CabinLift      Event = "lift the holds"
 	CabinChange    Event = "change the aircraft"
+	// CabinDivide: the movable divider of the aircraft goes behind another
+	// row, and the cabin in front and the cabin behind change their seats
+	// in 1 step.
+	CabinDivide    Event = "move the divider"
 	CabinLoad      Event = "load again"
 	CabinClose     Event = "close"
 	CabinCancel    Event = "cancel"
@@ -77,6 +81,67 @@ const (
 	sourceForce    = "inventory control opens and closes a class for sale (en.wikipedia.org/wiki/Airline_reservations_system). The inventory of jetway holds the rule of a forced status"
 )
 
+const (
+	needDivider   = "the aircraft has a movable divider, and the row is one that its layout allows and not the row of now"
+	needFront     = "the seats that are sold in front of the divider are not over the seats of the rows in front: 4 of a row of 6"
+	needBehind    = "the seats that are sold behind the divider are not over the seats behind it, and a hold of a cabin is not over the most that the cabin then has"
+	sourceDivider = "European carriers have \"a curtain to separate business from economy class, based on demand\" (en.wikipedia.org/wiki/Business_class), and \"the middle seat of the standard Airbus configured cabin is left free\" (en.wikipedia.org/wiki/British_Airways). How late a carrier moves it, and what it tells the airport: not read. The model: the 2 cabins change in 1 step, and the bookings stay"
+)
+
+// Dividing is the facts of a move of the divider of 1 flight: the rows in
+// front of it that are asked, the layout, and what each of the 2 cabins
+// has sold.
+type Dividing struct {
+	Flight, Board string
+	// Movable says that the aircraft has a movable divider and that the 2
+	// cabins of the flight are those of a place of it.
+	Movable bool
+	// Rows is the rows in front of the divider that are asked, Now those
+	// of now, and Most the most that the layout allows.
+	Rows, Now, Most int
+	// PerRow seats of a row of Across seats are sold in front.
+	PerRow, Across int
+	// Front and Behind are the 2 cabins, as C and Y.
+	Front, Behind string
+	// SoldFront and SoldBehind are the seats that each has sold, and
+	// SeatsBehind the seats of the cabin behind after the move.
+	SoldFront, SoldBehind, SeatsBehind int
+	// HeldFront and HeldBehind are the bookings that a hold of a seat lets
+	// each cabin take, and 0 for a cabin with no hold.
+	HeldFront, HeldBehind int
+}
+
+// Check is nil for a move that the machine has, and the refusal of the
+// cabin in front when a condition does not hold.
+func (d Dividing) Check() error {
+	no := func(why string) error {
+		return CabinSeats.Refuse(CabinCount{Flight: d.Flight, Board: d.Board, Cabin: d.Front}.Subject(), CabinOnSale, CabinDivide, why)
+	}
+	rows := func(n int) string {
+		if n == 1 {
+			return "1 row has"
+		}
+		return fmt.Sprintf("%d rows have", n)
+	}
+	switch {
+	case !d.Movable:
+		return no("the aircraft has no movable divider: each of its cabins has its own seats")
+	case d.Rows < 0 || d.Rows > d.Most:
+		return no(fmt.Sprintf("row %d is outside the layout: the divider stands behind 0 to %d rows", d.Rows, d.Most))
+	case d.Rows == d.Now:
+		return no(fmt.Sprintf("the divider stands behind row %d already", d.Now))
+	case d.SoldFront > d.Rows*d.PerRow:
+		return no(fmt.Sprintf("%d seats are sold in front of the divider, and %s %d at the most: %d of a row of %d", d.SoldFront, rows(d.Rows), d.Rows*d.PerRow, d.PerRow, d.Across))
+	case d.SoldBehind > d.SeatsBehind:
+		return no(fmt.Sprintf("%d seats are sold in cabin %s, and it has %d seats with the divider behind row %d", d.SoldBehind, d.Behind, d.SeatsBehind, d.Rows))
+	case d.HeldFront > CabinMost(d.Rows*d.PerRow):
+		return no(fmt.Sprintf("cabin %s is held at %d bookings, and with %d seats it holds %d at the most: lift the hold first", d.Front, d.HeldFront, d.Rows*d.PerRow, CabinMost(d.Rows*d.PerRow)))
+	case d.HeldBehind > CabinMost(d.SeatsBehind):
+		return no(fmt.Sprintf("cabin %s is held at %d bookings, and with %d seats it holds %d at the most: lift the hold first", d.Behind, d.HeldBehind, d.SeatsBehind, CabinMost(d.SeatsBehind)))
+	}
+	return nil
+}
+
 // CabinSeats is the machine of the seats of a cabin.
 var CabinSeats = Register(&Machine{Class: ClassCabin, Name: "the seats of a cabin", Start: CabinLoading, Moves: []Move{
 	{CabinLoading, CabinOpen, CabinOnSale, "", []string{"the count has the seats of each booking of the flight that the books hold"}, sourceLoad},
@@ -88,6 +153,8 @@ var CabinSeats = Register(&Machine{Class: ClassCabin, Name: "the seats of a cabi
 	{CabinOnSale, CabinHoldClass, CabinOnSale, "authorize", []string{"the class is on the ladder of the flight", "the count is 0 or more", needMost}, sourceMost},
 	// By the lever class.
 	{CabinOnSale, CabinForce, CabinOnSale, "class", []string{"the class is on the ladder of the flight", "the status is a reply code or a holding code, or none: the inventory refuses another word", "a status that confirms opens the class to the authorised capacity of its cabin and not past it"}, sourceForce},
+	// By the lever divider.
+	{CabinOnSale, CabinDivide, CabinOnSale, "divider", []string{needDivider, needFront, needBehind}, sourceDivider},
 	// By the lever lift.
 	{CabinOnSale, CabinLift, CabinOnSale, "lift", []string{"none: each hold and each forced status of the flight goes, and the optimiser has the cabins again"}, sourceLevel},
 	{CabinOnSale, CabinChange, CabinOnSale, "", []string{"the flight has an aircraft of another layout (the machine of the flight)"}, sourceAircraft},

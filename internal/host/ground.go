@@ -160,6 +160,18 @@ func groundFleet(carrier string, flights []world.Flight) *dcs.FleetData {
 	}
 	for code, by := range named {
 		own.Types[code] = typeNamed(base, code, by)
+		// A type with a movable divider has 1 type more for each place of
+		// the divider (dividerType), so that the airport can have the
+		// cabins of a leg whose divider a seat moved.
+		if l, ok := cabins.At(carrier, code); ok && l.Divider != nil {
+			for rows := 0; rows <= 60; rows++ {
+				at, fits := l.Divide(rows)
+				if !fits {
+					break
+				}
+				own.Types[dividerType(code, rows)] = typeNamed(base, code, at.Seats)
+			}
+		}
 	}
 	return own
 }
@@ -683,7 +695,13 @@ func (t *Tenant) startGround(accountingCode string) {
 		if !ok {
 			return dcs.Equipment{}, false
 		}
-		return dcs.Equipment{Type: f.Equipment, Registration: registrationOf(f), Dest: f.To, Crew: crewFor(f.Equipment)}, true
+		// A leg whose divider was moved today has the type with its
+		// divider at that row (divider.go).
+		typ := f.Equipment
+		if _, rows, ok := t.divided.get(f.Carrier, f.Number, k.Board); ok && k.Board == f.From {
+			typ = dividerType(f.Equipment, rows)
+		}
+		return dcs.Equipment{Type: typ, Registration: registrationOf(f), Dest: f.To, Crew: crewFor(f.Equipment)}, true
 	}
 	t.DCS = st
 	t.sortation = map[string]map[string]bool{}
@@ -2177,6 +2195,7 @@ func (t *Tenant) Forget(ctx context.Context, f world.Flight, day time.Time) {
 	if t.overrides != nil {
 		t.overrides.clear(f.Carrier, f.Number, f.From)
 	}
+	t.divided.clear(f.Carrier, f.Number, f.From)
 }
 
 // ForgetCancelled releases a cancelled flight at the hour it would have
@@ -2565,7 +2584,7 @@ func (t *Tenant) Substitute(ctx context.Context, f world.Flight, day time.Time) 
 	if err != nil || fl.State == dcs.StateClosed {
 		return "", nil
 	}
-	best := SmallerType(f.Carrier, fl.Equipment)
+	best := SmallerType(f.Carrier, typeOf(fl.Equipment))
 	if best == "" {
 		return "", nil
 	}
@@ -2575,6 +2594,7 @@ func (t *Tenant) Substitute(ctx context.Context, f world.Flight, day time.Time) 
 		return "", err
 	}
 	t.overrides.set(f.Carrier, f.Number, f.From, best)
+	t.divided.clear(f.Carrier, f.Number, f.From)
 	t.groundMu.Lock()
 	t.substituted[key] = fmt.Sprintf("%s → %s, %d re-seated, %d denied boarding", ch.From, ch.To, len(ch.Reseated), len(ch.Displaced))
 	t.groundMu.Unlock()

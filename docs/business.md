@@ -1247,10 +1247,10 @@ of 168 seats.
 These parts are not built or not checked.
 
 - A carrier cannot change a layout. A layout is a decision of a carrier,
-  and it has no lever, no tool and no page. The divider of a short-haul
-  aircraft of Europe stays where the flight began its sale: the move of
-  the divider is a move of the cabin machine
-  ([laws-cabin.md](laws-cabin.md)) that is not built.
+  and it has no lever, no tool and no page. A seat moves the divider of
+  a short-haul aircraft of Europe for 1 flight, with the lever `divider`
+  ([laws-cabin.md](laws-cabin.md#the-divider)). The autopilot does not
+  move it: a flight keeps the row that its sale started with.
 - The short-haul cabin of a network carrier of Europe has a divider that
   moves. British Airways' page has 48 seats of business and 108 of
   economy on an Airbus A320, which is the cabin with the divider far

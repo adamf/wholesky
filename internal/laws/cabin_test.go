@@ -25,6 +25,7 @@ func TestTheMovesOfACabin(t *testing.T) {
 		{CabinOnSale, CabinHoldClass, CabinOnSale},
 		{CabinOnSale, CabinForce, CabinOnSale},
 		{CabinOnSale, CabinLift, CabinOnSale},
+		{CabinOnSale, CabinDivide, CabinOnSale},
 		{CabinOnSale, CabinChange, CabinOnSale},
 		{CabinOnSale, CabinLoad, CabinLoading},
 		{CabinOnSale, CabinClose, CabinClosed},
@@ -39,8 +40,8 @@ func TestTheMovesOfACabin(t *testing.T) {
 			t.Errorf("from %s on %s: %s, %v; want %s", c.from, c.on, to, err, c.to)
 		}
 	}
-	if n := len(CabinSeats.Moves); n != 16 {
-		t.Errorf("the table has %d moves, and the test names 16", n)
+	if n := len(CabinSeats.Moves); n != 17 {
+		t.Errorf("the table has %d moves, and the test names 17", n)
 	}
 	// Revenue management changes no cabin that is not on sale: not while
 	// the book is written, not after the flight has left, and not while
@@ -146,6 +147,74 @@ func TestTheInvariantsOfACabin(t *testing.T) {
 			t.Errorf("%s: %v; want no breach", c.name, got)
 		case c.want != "" && (len(got) != 1 || got[0].Law != Cabin || got[0].Subject != "UA3397 from LAX, cabin Y" || !strings.Contains(got[0].Text, c.want)):
 			t.Errorf("%s: %v; want 1 breach of L14 that says %q", c.name, got, c.want)
+		}
+	}
+}
+
+// The move of the divider, with figures by hand. British Airways' Airbus
+// A319 has rows of 6 seats. In front of the divider 4 seats of a row are
+// sold: the middle seat of each side stays free. The divider stands
+// behind row 10, and the layout allows 0 to 10 rows. 8 seats of business
+// are sold, and 80 of the main cabin.
+//
+// Behind row 2 the cabin in front has 8 seats, and 8 are sold: the move
+// is one of the machine. Behind row 1 it has 4 seats for 8 that are sold:
+// refused. Behind row 11 is outside the layout, and behind row 10 changes
+// nothing. The aircraft has 143 seats with no row in front: behind row 10
+// the main cabin has 83, and with 84 sold there the move is refused. An
+// aircraft with no divider has no such move.
+func TestTheDividerOfACabin(t *testing.T) {
+	if mv, ok := CabinSeats.Move(CabinOnSale, CabinDivide); !ok || mv.To != CabinOnSale || mv.By != "divider" {
+		t.Fatalf("the cabin's machine has the move of the divider as %+v (%v), want on sale to on sale by the lever divider", mv, ok)
+	}
+	base := Dividing{Flight: "BA0100", Board: "XAA", Movable: true, Now: 10, Most: 10, PerRow: 4, Across: 6, Front: "C", Behind: "Y", SoldFront: 8, SoldBehind: 80}
+	behind := func(rows int) int { return 143 - 6*rows }
+	for _, c := range []struct {
+		name string
+		d    func(Dividing) Dividing
+		why  string
+	}{
+		{"behind row 2", func(d Dividing) Dividing { d.Rows, d.SeatsBehind = 2, behind(2); return d }, ""},
+		{"behind row 1", func(d Dividing) Dividing { d.Rows, d.SeatsBehind = 1, behind(1); return d },
+			"8 seats are sold in front of the divider, and 1 row has 4 at the most: 4 of a row of 6"},
+		{"behind row 11", func(d Dividing) Dividing { d.Rows = 11; return d }, "row 11 is outside the layout: the divider stands behind 0 to 10 rows"},
+		{"behind a row under 0", func(d Dividing) Dividing { d.Rows = -1; return d }, "row -1 is outside the layout: the divider stands behind 0 to 10 rows"},
+		{"behind the row of now", func(d Dividing) Dividing { d.Rows, d.SeatsBehind = 10, behind(10); return d }, "the divider stands behind row 10 already"},
+		{"84 sold behind, from row 2 to row 10", func(d Dividing) Dividing {
+			d.Now, d.Rows, d.SoldBehind, d.SeatsBehind = 2, 10, 84, behind(10)
+			return d
+		}, "84 seats are sold in cabin Y, and it has 83 seats with the divider behind row 10"},
+		{"84 sold behind, from row 2 to row 9", func(d Dividing) Dividing {
+			d.Now, d.Rows, d.SoldBehind, d.SeatsBehind = 2, 9, 84, behind(9)
+			return d
+		}, ""},
+		{"no divider", func(d Dividing) Dividing { d.Movable, d.Rows = false, 2; return d }, "the aircraft has no movable divider: each of its cabins has its own seats"},
+		// A hold of 131 bookings on the main cabin, from row 2 to row 9: the
+		// cabin then has 89 seats and holds 89 + 17 = 106 at the most.
+		{"a hold behind, from row 2 to row 9", func(d Dividing) Dividing {
+			d.Now, d.Rows, d.SeatsBehind, d.HeldBehind = 2, 9, behind(9), 131
+			return d
+		}, "cabin Y is held at 131 bookings, and with 89 seats it holds 106 at the most: lift the hold first"},
+		{"a hold behind that the cabin still has", func(d Dividing) Dividing {
+			d.Now, d.Rows, d.SeatsBehind, d.HeldBehind = 2, 9, behind(9), 106
+			return d
+		}, ""},
+		{"a hold in front, from row 10 to row 2", func(d Dividing) Dividing {
+			d.Rows, d.SeatsBehind, d.HeldFront = 2, behind(2), 12
+			return d
+		}, "cabin C is held at 12 bookings, and with 8 seats it holds 9 at the most: lift the hold first"},
+	} {
+		err := c.d(base).Check()
+		if c.why == "" {
+			if err != nil {
+				t.Errorf("%s: refused with %v, want the move", c.name, err)
+			}
+			continue
+		}
+		var r *Refusal
+		want := "cabin BA0100 from XAA, cabin C is on sale and cannot move the divider: " + c.why + ". It can: capacity, authorize, class, divider, lift."
+		if !errors.As(err, &r) || r.Class != ClassCabin || r.Is != CabinOnSale || r.Asked != CabinDivide || r.Why != c.why || err.Error() != want {
+			t.Errorf("%s: %v\nwant %s", c.name, err, want)
 		}
 	}
 }

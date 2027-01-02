@@ -231,7 +231,7 @@ func (w seatWorld) inInventory(f world.Flight) (sold, seats int, ok bool) {
 		return 0, 0, false
 	}
 	wire := strings.ToUpper(w.s.dateOf(f.Carrier).Format("02Jan"))
-	for comp, n := range host.Cabins(f, w.s.capacity) {
+	for comp, n := range w.s.cabinsOf(f) {
 		seats += n
 		for _, k := range t.Inventory.SoldByClass(f.Carrier, f.Number, wire, f.From, comp) {
 			sold += k
@@ -263,7 +263,7 @@ func (w seatWorld) Flights(carrier string) []airline.FlightState {
 			}
 		}
 		st := airline.FlightState{Flight: f.Carrier + f.Number, From: f.From, To: f.To, STD: hhmm(f.DepMin), ETD: hhmm(f.DepMin + fate.DepDelay), STA: hhmm(f.ArrMin + fate.ArrDelay),
-			DelayMin: fate.DepDelay, Status: status, Tail: w.s.reg(f), Type: f.Equipment, Operator: f.Operator, Seats: seats, Cabins: cabins.Version(host.Cabins(f, w.s.capacity)), Booked: booked,
+			DelayMin: fate.DepDelay, Status: status, Tail: w.s.reg(f), Type: f.Equipment, Operator: f.Operator, Seats: seats, Cabins: cabins.Version(w.s.cabinsOf(f)), Booked: booked,
 			Revenue: w.s.legRevenue(f)}
 		st.Delay, st.Crew = fateLines(fate, w.s.crewFrom(f))
 		if !fate.Cancelled {
@@ -1378,11 +1378,23 @@ func (s *Sim) callStandbyReserve(f world.Flight) (string, error) {
 	if s.heard(f) {
 		return "", laws.FlightDay.Refuse(flightSubject(f), laws.FlightCancelled, laws.FlightCover, "the world has heard the cancellation, and it is final")
 	}
-	s.Workforce.AddStandby(f.FlownBy(), f.From, 1)
+	// A call that is refused changes nothing. The standby crew that it
+	// brought in goes home again, with no pay, and the plan has the line
+	// of the flight as it had it, with no member of that crew on a duty.
+	before := s.fateOf(f)
+	came := s.Workforce.AddStandby(f.FlownBy(), f.From, 1)
 	s.flightPlan(f).Update(f, func(pf *dayplan.Flight) { pf.Cancelled, pf.Reason, pf.Code = false, "", "" })
 	s.replan(f)
 	fate := s.fateOf(f)
 	if fate.Cancelled {
+		// The crew is off call, the plan works the line again with no
+		// member of it, and the crew goes home.
+		s.Workforce.Withdraw(f.FlownBy(), f.From, came)
+		s.replan(f)
+		s.Workforce.SendHome(f.FlownBy(), f.From, came)
+		if now := s.fateOf(f); now.Cancelled {
+			s.flightPlan(f).Update(f, func(pf *dayplan.Flight) { pf.Reason, pf.Code = before.Reason, before.Code })
+		}
 		return "", laws.CrewDay.Refuse("a reserve crew at "+f.From+" for "+flightSubject(f), laws.CrewReserve, laws.CrewCall, "the standby crew cannot fly it either: "+fate.Reason)
 	}
 	return fmt.Sprintf("standby crew called: %s%s departs %s", f.Carrier, strings.TrimLeft(f.Number, "0"), hhmm(f.DepMin+fate.DepDelay)), nil
@@ -1839,6 +1851,20 @@ func (c *lobbyCache) Project(ctx context.Context, code string, req json.RawMessa
 func (c *lobbyCache) Flow(code string) (any, bool) {
 	if f, ok := c.inner.(airline.FlowDesk); ok {
 		return f.Flow(code)
+	}
+	return nil, false
+}
+
+func (c *lobbyCache) TimesHeld(code, flight, board string) (any, bool) {
+	if d, ok := c.inner.(airline.Details); ok {
+		return d.TimesHeld(code, flight, board)
+	}
+	return nil, false
+}
+
+func (c *lobbyCache) LineOf(code, tail string) (any, bool) {
+	if d, ok := c.inner.(airline.Details); ok {
+		return d.LineOf(code, tail)
 	}
 	return nil, false
 }

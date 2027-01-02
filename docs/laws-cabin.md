@@ -34,13 +34,20 @@ is a view of that number. It is not a second rule. The stream "money"
 has the rule of the limit of a class and of its status
 ([laws-money.md](laws-money.md)).
 
+A seat reads the figures of 1 departure: the tool `rm_flight` and the
+page of revenue management have, for each cabin, the seats, the
+authorised capacity (`limit`), the bookings (`sold`), the state of the
+machine (`state`), the most that the cabin was authorised to hold when
+it sold (`most`), and the seats that the bookings of the carrier's book
+hold (`in_books`).
+
 ### The machine
 
 <!-- machine: cabin / the seats of a cabin -->
 
 Class: cabin. Machine: the seats of a cabin. A new thing is loading.
 
-![The state machine of the seats of a cabin, as a diagram. Each of its 4 states is a row: loading; on sale; closed; cancelled. Each of its 16 moves is a mark from the row of the state before to the row of the state after. A new thing is loading.](laws/the-seats-of-a-cabin.svg)
+![The state machine of the seats of a cabin, as a diagram. Each of its 4 states is a row: loading; on sale; closed; cancelled. Each of its 17 moves is a mark from the row of the state before to the row of the state after. A new thing is loading.](laws/the-seats-of-a-cabin.svg)
 
 | From | Event | To | By the command | Needs | Source |
 | --- | --- | --- | --- | --- | --- |
@@ -50,6 +57,7 @@ Class: cabin. Machine: the seats of a cabin. A new thing is loading.
 | on sale | authorize | on sale | capacity | the new capacity is not under 0. the count is not over the seats of the cabin and a fifth of them | inventory control has an interface to the yield management system in real time (en.wikipedia.org/wiki/Airline_reservations_system). A level under the seats that are sold refuses each later request and takes no seat from a passenger. overbooking is sold to set off the passengers who do not come (en.wikipedia.org/wiki/Overselling). How far over its seats a carrier sells is its policy: not read. The fifth is the model's figure |
 | on sale | hold a class | on sale | authorize | the class is on the ladder of the flight. the count is 0 or more. the count is not over the seats of the cabin and a fifth of them | overbooking is sold to set off the passengers who do not come (en.wikipedia.org/wiki/Overselling). How far over its seats a carrier sells is its policy: not read. The fifth is the model's figure |
 | on sale | force a class | on sale | class | the class is on the ladder of the flight. the status is a reply code or a holding code, or none: the inventory refuses another word. a status that confirms opens the class to the authorised capacity of its cabin and not past it | inventory control opens and closes a class for sale (en.wikipedia.org/wiki/Airline_reservations_system). The inventory of jetway holds the rule of a forced status |
+| on sale | move the divider | on sale | divider | the aircraft has a movable divider, and the row is one that its layout allows and not the row of now. the seats that are sold in front of the divider are not over the seats of the rows in front: 4 of a row of 6. the seats that are sold behind the divider are not over the seats behind it, and a hold of a cabin is not over the most that the cabin then has | European carriers have "a curtain to separate business from economy class, based on demand" (en.wikipedia.org/wiki/Business_class), and "the middle seat of the standard Airbus configured cabin is left free" (en.wikipedia.org/wiki/British_Airways). How late a carrier moves it, and what it tells the airport: not read. The model: the 2 cabins change in 1 step, and the bookings stay |
 | on sale | lift the holds | on sale | lift | none: each hold and each forced status of the flight goes, and the optimiser has the cabins again | inventory control has an interface to the yield management system in real time (en.wikipedia.org/wiki/Airline_reservations_system). A level under the seats that are sold refuses each later request and takes no seat from a passenger |
 | on sale | change the aircraft | on sale | None | the flight has an aircraft of another layout (the machine of the flight) | what an inventory does when the aircraft changes: not read. The model: the seats are those of the new aircraft, the bookings stay, and the airport denies boarding or moves passengers |
 | on sale | load again | loading | None | the day of the carrier ended, or the world started again: the book is written again | a real inventory is not counted again from its bookings while it sells: not read. The model writes the book of a day at its start, and no request is confirmed until the count has the book |
@@ -111,6 +119,43 @@ seats of the cabin and a fifth of them: 216 for a cabin of 180 seats. A
 carrier sells over its seats on purpose, and how far over is its policy.
 The fifth is the model's figure (`laws.CabinMost`), and no source was
 read for it.
+
+### The divider
+
+A short-haul aircraft of a network carrier of Europe has 1 kind of seat
+in each row. Business is the rows in front of a divider, with the middle
+seat of each side left free: 4 seats of a row of 6 are sold. "European
+carriers generally offer a business class consisting of similar seating
+to economy class", with "a curtain to separate business from economy
+class, based on demand" (en.wikipedia.org/wiki/Business_class). "The
+middle seat of the standard Airbus configured cabin is left free"
+(en.wikipedia.org/wiki/British_Airways). How late a carrier moves the
+divider, and what it tells the airport, was not read: those parts are
+the model's.
+
+The lever `divider` (flight, board, row) is the move "move the divider"
+of the machine. British Airways' Airbus A319 has 143 seats with no row
+in front. The sale starts with the divider behind row 2: 8 seats of
+business and 143 - 12 = 131 of the main cabin. Behind row 4 the cabins
+have 16 and 119 seats. The layout allows 0 to 10 rows.
+
+- The 2 cabins change in 1 step, under the doors: no request is decided
+  between the 2 changes. The bookings stay, so the count of each cabin
+  after the move is the count before it.
+- The machine refuses an aircraft with no divider, a row outside the
+  layout, and the row of now. It refuses a row that leaves a cabin with
+  more seats sold than it has: with 8 seats of business sold, 1 row has
+  4 seats at the most.
+- The move is for the day of the flight. An aircraft that is substituted
+  has the cabins of its own type.
+- The airport has the same cabins. The departure control has 1 layout
+  for each type, so each place of a divider is a type of its fleet, as
+  "319/4", and a flight takes the type of its divider.
+- The optimiser sets the limits of the 2 cabins again from their new
+  seats, where no hold stands.
+
+The autopilot does not move the divider. A flight keeps the row that its
+sale started with until a seat moves it.
 
 ### Invariants of a cabin (L14)
 

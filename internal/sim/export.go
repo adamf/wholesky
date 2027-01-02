@@ -12,7 +12,6 @@ import (
 
 	"github.com/adamf/wholesky/internal/airline"
 	"github.com/adamf/wholesky/internal/dayplan"
-	"github.com/adamf/wholesky/internal/host"
 	"github.com/adamf/wholesky/internal/rights"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -404,7 +403,7 @@ func (w seatWorld) bookingsTable(code string, day int64, date time.Time, pos flo
 		if own {
 			// The carrier's own inventory has the passengers who hold a
 			// seat in each class now.
-			cabins := host.Cabins(f, s.capacity)
+			cabins := s.cabinsOf(f)
 			comps := make([]string, 0, len(cabins))
 			for comp := range cabins {
 				comps = append(comps, comp)

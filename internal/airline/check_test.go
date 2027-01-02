@@ -32,8 +32,8 @@ func sample(f Field) json.RawMessage {
 // so is a request with a field that no lever has. Half of a pair is
 // refused for each lever that has the 2 fields of the pair.
 func TestEachLeverIsHeldToItsFields(t *testing.T) {
-	if len(Actions) != 41 {
-		t.Fatalf("the table has %d levers, and this test was written for 41: read the new lever against the check", len(Actions))
+	if len(Actions) != 42 {
+		t.Fatalf("the table has %d levers, and this test was written for 42: read the new lever against the check", len(Actions))
 	}
 	needed, pairs := 0, 0
 	for _, info := range Actions {
@@ -121,8 +121,8 @@ func TestEachLeverIsHeldToItsFields(t *testing.T) {
 	// board for 18 levers, from with to for fares, strategy and grow, and
 	// tail with to for ferry. A lever that is added changes the counts,
 	// and its author reads this test.
-	if needed != 7 || pairs != 22 {
-		t.Errorf("the table has %d needed numbers and %d pairs, want 7 and 22", needed, pairs)
+	if needed != 8 || pairs != 23 {
+		t.Errorf("the table has %d needed numbers and %d pairs, want 8 and 23", needed, pairs)
 	}
 }
 

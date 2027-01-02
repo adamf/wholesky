@@ -478,7 +478,10 @@ type Action struct {
 	// Count is how many standby crews; Unit and Choice answer a union
 	// (pilots, flight attendants, ground; accept, counter, refuse); Policy
 	// names the operations centre's plan for the forecast.
-	Count  int    `json:"count,omitempty"`
+	Count int `json:"count,omitempty"`
+	// Row is the rows in front of the movable divider of a cabin, for the
+	// lever divider. 0 is a value: the aircraft then has 1 cabin.
+	Row    int    `json:"row,omitempty"`
 	Unit   string `json:"unit,omitempty"`
 	Choice string `json:"choice,omitempty"`
 	Policy string `json:"policy,omitempty"`
@@ -608,6 +611,8 @@ var Actions = []ActionInfo{
 		[]Field{fFlight, fBoard, {Name: "count", Label: "bookings", Hint: "186", Type: "number"}, {Name: "class", Label: "cabin", Type: "select", Options: []string{"Y", "W", "C", "F"}, Optional: true}}, false, laws.ClassCabin},
 	{"lift", "pricing", "Lift the holds on a flight", "flight, board", "take every hold and every forced class status off the departure, and give it back to the optimiser",
 		[]Field{fFlight, fBoard}, false, laws.ClassCabin},
+	{"divider", "pricing", "Move the divider of a cabin", "flight, board, row", "put the movable divider of the aircraft behind row: the rows in front are business, with 4 seats sold of a row of 6, and the rows behind are the main cabin. The 2 cabins change their seats in 1 step, for the day, and the bookings stay. Refused for an aircraft with no divider, for a row that the layout does not have, and when a cabin has more seats sold than it would have. Read rm_flight for the row of now and the most",
+		[]Field{fFlight, fBoard, {Name: "row", Label: "rows in front", Hint: "8", Type: "number"}}, false, laws.ClassCabin},
 	{"strategy", "pricing", "Set the booking strategy", "protect, overbook, floor or overflow, for a flight (flight, board), a market (from, to) or every flight, optionally class for 1 cabin", "lean on what each flight's own record sets, from now on: for the day's selling at once and for each later day's booking window. protect multiplies the seats held back for higher fares (1 as the record sets, 0 first come first served, 1.5 half as many again). overbook multiplies the bookings taken over the seats (0 none, 1 as the record of who came sets). floor is the lowest class sold. Name a flight, or a market in both directions, or neither for all the carrier's flights; the narrowest stands. class names 1 cabin (F, C, W or Y): a strategy for a cabin stands over each strategy with no cabin. A carrier overbooks its main cabin alone, and overbook with class C, W or F makes it overbook that cabin by its own record of who came. overflow is of the main cabin: the share, from 0 to 1, of the seats that the records expect empty in the cabins in front that the main cabin may sell over its own seats in the last 7 days. The airport seats those passengers in front, and denies boarding when the front fills. status clear takes the scope's strategy away. Try it first with the what-if of the revenue management desk",
 		[]Field{{Name: "protect", Label: "protect ×", Hint: "1.2", Type: "number", Optional: true}, {Name: "overbook", Label: "overbook ×", Hint: "1", Type: "number", Optional: true}, {Name: "floor", Label: "lowest class sold", Hint: "Q", Optional: true},
 			{Name: "overflow", Label: "overflow, share of the empty seats in front", Hint: "0.5", Type: "number", Optional: true}, {Name: "class", Label: "cabin", Type: "select", Options: []string{"", "Y", "W", "C", "F"}, Optional: true},

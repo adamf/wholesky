@@ -71,9 +71,12 @@ type Tenant struct {
 	controller *inventory.Controller
 	// interline offers other carriers' flights to connect onto; pendingThrough
 	// are through check-in requests awaiting their DCRCKA.
-	interline   func(f world.Flight) []world.Flight
-	border      string
-	overrides   *equipmentOverrides
+	interline func(f world.Flight) []world.Flight
+	border    string
+	overrides *equipmentOverrides
+	// divided is the cabins of the legs whose divider a seat moved today
+	// (divider.go).
+	divided     *dividedCabins
 	substituted map[dcs.Key]string
 	countryOf   func(iata string) string
 	// brands gives a carrier's ladder of brands, and legBrand is the brand
@@ -517,6 +520,9 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	// An aircraft substitution changes a leg's cabins for the day; the
 	// override is consulted before the schedule's type.
 	overrides := &equipmentOverrides{by: map[string]string{}}
+	// A divider that a seat moved changes the 2 cabins of a leg for the
+	// day. An aircraft that was substituted has the cabins of its type.
+	divided := &dividedCabins{by: map[string]map[string]int{}, rows: map[string]int{}}
 	fleet := groundFleet(c.Designator, flights)
 	capacity := func(cr, flightNum, wireDate, board string) (map[string]int, bool) {
 		if typ := overrides.get(cr, flightNum, board); typ != "" {
@@ -526,6 +532,11 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 					perRow := len(strings.ReplaceAll(sec.Letters, " ", ""))
 					comps[sec.Compartment] += perRow * (sec.ToRow - sec.FromRow + 1)
 				}
+				return comps, true
+			}
+		}
+		if cr == c.Designator {
+			if comps, _, ok := divided.get(cr, flightNum, board); ok {
 				return comps, true
 			}
 		}
@@ -752,6 +763,7 @@ func Start(ctx context.Context, c world.Carrier, flights []world.Flight, opts Op
 	t.brands, t.legBrand = opts.Brands, map[string]map[string]string{}
 	t.loyal = opts.Loyalty
 	t.overrides = overrides
+	t.divided = divided
 	t.substituted = map[dcs.Key]string{}
 	t.apisSent = map[dcs.Key]int{}
 	t.pnrgovSent = map[dcs.Key]int{}

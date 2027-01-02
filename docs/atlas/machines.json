@@ -151,6 +151,18 @@
         },
         {
           "from": "on sale",
+          "on": "move the divider",
+          "to": "on sale",
+          "by": "divider",
+          "needs": [
+            "the aircraft has a movable divider, and the row is one that its layout allows and not the row of now",
+            "the seats that are sold in front of the divider are not over the seats of the rows in front: 4 of a row of 6",
+            "the seats that are sold behind the divider are not over the seats behind it, and a hold of a cabin is not over the most that the cabin then has"
+          ],
+          "source": "European carriers have \"a curtain to separate business from economy class, based on demand\" (en.wikipedia.org/wiki/Business_class), and \"the middle seat of the standard Airbus configured cabin is left free\" (en.wikipedia.org/wiki/British_Airways). How late a carrier moves it, and what it tells the airport: not read. The model: the 2 cabins change in 1 step, and the bookings stay"
+        },
+        {
+          "from": "on sale",
           "on": "lift the holds",
           "to": "on sale",
           "by": "lift",
@@ -424,7 +436,7 @@
       "moves": [
         {
           "from": "on the flight",
-          "on": "move",
+          "on": "be moved",
           "to": "moved",
           "by": "reaccommodate",
           "needs": [
@@ -457,7 +469,7 @@
         },
         {
           "from": "left",
-          "on": "move",
+          "on": "be moved",
           "to": "moved",
           "by": "reaccommodate",
           "needs": [
