@@ -2774,6 +2774,20 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   `TestTheStartOfAWorldByTheLocalClockCountsEachBookOnce` holds the
   start to 1 book read where it read 3, and the ledger of the start to
   the ledger of the books with the kept fares.
+- **A world that was stopped flew on.** `Sim.Stop` returned at once. A
+  day loop that flew with a context of its caller went on in the stopped
+  world until that context ended: 10 seconds after Stop its 3 goroutines
+  were there. Stop closed the switches and the databases while the loop
+  and the desks could be at work on the books. Fixed on 1 January 2027:
+  Stop ends the day's loop, and it waits for the loop and for the desks at
+  work before it closes the switches and the databases, 2 seconds at the
+  most, and a line of the log says what did not end. A world that flew
+  stopped in 37 ms with no goroutine of its loop. The other goroutines of
+  a world end with its context, within 50 ms of Stop on a machine with no
+  other work, and Stop does not wait for them.
+  `TestStopEndsTheDaysLoopAndWaitsForIt`,
+  `TestStopWaitsForADeskAtWorkAndForItsLimitAtTheMost` and
+  `TestTheWaitOfStopIsForTheDaysLoop` hold it.
 
 ## Open: the day and its clock
 

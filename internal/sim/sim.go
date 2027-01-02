@@ -813,6 +813,11 @@ type Sim struct {
 	log    *slog.Logger
 	ctx    context.Context
 	cancel context.CancelFunc
+	// loops counts the day loops that run (FlyDay). Stop ends them and
+	// waits for them, and for the desks at work, for stopWait at the most:
+	// 0 is stopWaitDefault.
+	loops    atomic.Int64
+	stopWait time.Duration
 }
 
 // Boot stands the topology up and waits for every link.
@@ -1382,11 +1387,26 @@ func Boot(ctx context.Context, m *world.Manifest, opts Options) (*Sim, error) {
 	return s, nil
 }
 
+// stopWaitDefault is the longest time that Stop waits for the day's loop
+// and for the desks at work.
+const stopWaitDefault = 2 * time.Second
+
 // Stop tears the world down. The day is written first, as it stands.
+//
+// Stop ends the day's loop, also one that flies with a context of its
+// caller that has not ended, and it waits for the loop and for the desks
+// at work before it closes the switches and the databases: they read and
+// write the books. Until 1 January 2027 Stop returned at once. A loop with
+// a context of its own flew on in a world that was stopped, and a fill or
+// a desk that was at work met a database that was closed. The wait has a
+// limit, and a line of the log says what did not end in it. The other
+// goroutines of a world end when its context ends, within 50 ms of Stop on
+// a machine with no other work, and Stop does not wait for them.
 func (s *Sim) Stop() {
 	s.stopDay()
 	s.stopState()
 	s.cancel()
+	s.awaitStopped()
 	if s.Airline != nil && s.Airline.Audit != nil {
 		s.Airline.Audit.Close()
 	}
@@ -1398,6 +1418,24 @@ func (s *Sim) Stop() {
 	}
 	if s.gdsDB != nil {
 		s.gdsDB.Close()
+	}
+}
+
+// awaitStopped waits, when the context of the world has ended, until no
+// day loop runs and no desk is at work, and for the limit of Stop at the
+// most.
+func (s *Sim) awaitStopped() {
+	limit := s.stopWait
+	if limit <= 0 {
+		limit = stopWaitDefault
+	}
+	for wait := time.Now().Add(limit); s.loops.Load() > 0 || s.desksBusy.Load() > 0; time.Sleep(2 * time.Millisecond) {
+		if time.Now().After(wait) {
+			if s.log != nil {
+				s.log.Warn("the world stops, and work that it started has not ended", "loops", s.loops.Load(), "desks", s.desksBusy.Load(), "waited", limit.String())
+			}
+			return
+		}
 	}
 }
 
@@ -2445,6 +2483,15 @@ func (s *Sim) fillAtStart(ctx context.Context) {
 // a thaw jumps the day to where it should be; the catch-up is clamped so the
 // first tick replays the recent past rather than a whole frozen week.
 func (s *Sim) FlyDay(ctx context.Context) {
+	// The loop ends when the context of its caller ends, and when the
+	// world stops: Stop waits for it (awaitStopped).
+	s.loops.Add(1)
+	defer s.loops.Add(-1)
+	ctx, end := context.WithCancel(ctx)
+	defer end()
+	if s.ctx != nil {
+		defer context.AfterFunc(s.ctx, end)()
+	}
 	pos := func(at time.Time) int { return int(s.utcPos(at)) }
 	// The day the world flies is the day it sold: bookings are for the
 	// selling date, so that is the date the name lists ask the stores about
