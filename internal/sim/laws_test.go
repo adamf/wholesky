@@ -24,8 +24,10 @@ import (
 // narrow-body of 150 seats. The 2 legs are 1 duty with a report at 0600.
 //
 // The picture has N1 at ORD at the start, and 2 legs with a turn of 30
-// minutes. The least block of 1,390 km at 829 km in an hour is 100
-// minutes in the air and 16 of taxi: 116. A leg needs 1 captain, 1 first
+// minutes. The least block of 1,390 km: the route is 1.05 of that, 106
+// minutes in the air at 829 km in an hour, and 16 on the ground are 122.
+// The schedule of this test has 120, and the picture takes the smaller
+// of the 2: 120. A leg needs 1 captain, 1 first
 // officer and 3 flight attendants: 2 for 100 seats and 1 for the 50 above
 // (14 CFR 121.391). Each of the 5 members has the 2 legs, begins at ORD
 // and is of the narrow-body fleet. A pilot's duty of 2 legs with a report
@@ -46,7 +48,7 @@ func TestThePictureOfADay(t *testing.T) {
 		t.Fatalf("the picture: %+v", p)
 	}
 	one, two := p.Legs[0], p.Legs[1]
-	if one.ID != "UA1 ORD-BOS" || one.Aircraft != "N1" || one.Dep != 420 || one.Arr != 540 || one.Turn != 30 || one.MinBlock != 116 || one.Fleet != "narrowbody" ||
+	if one.ID != "UA1 ORD-BOS" || one.Aircraft != "N1" || one.Dep != 420 || one.Arr != 540 || one.Turn != 30 || one.MinBlock != 120 || one.Fleet != "narrowbody" ||
 		one.Needs["captain"] != 1 || one.Needs["first officer"] != 1 || one.Needs["flight attendant"] != 3 || two.Dep != 600 || two.Earliest != 600 {
 		t.Errorf("the legs: %+v and %+v", one, two)
 	}
@@ -672,18 +674,19 @@ func TestTheLeversOfRecoveryTellTheirMoves(t *testing.T) {
 // LEJ to DUS, and the least is 56".
 //
 // N1 is an E75, which flies 800 km in an hour. UA1 is ORD to MSP, 540 km:
-// 40 minutes in the air and 16 on the ground at the 2 ends are 56, and the
-// schedule has those 56 minutes, 0700 to 0756. UA1 leaves 10 minutes late
-// for a cause of its own. The block of a schedule has a reference wait for
-// the runway in it, and UA1 waits 2 minutes less than that: it is in 8
-// minutes late, at 0804, after 54 minutes. It made up 2 minutes on the
-// ground, and the least of the law is 54. A leg that is in at 0803, after
-// 53 minutes, with the same 2 minutes, is too short by 1.
+// the route is 567 km, 43 minutes in the air, and 16 on the ground at the
+// 2 ends are 59. The schedule of this test has those 59 minutes, 0700 to
+// 0759. UA1 leaves 10 minutes late for a cause of its own. The block of a
+// schedule has a reference wait for the runway in it, and UA1 waits 2
+// minutes less than that: it is in 8 minutes late, at 0807, after 57
+// minutes. It made up 2 minutes on the ground, and the least of the law is
+// 57. A leg that is in at 0806, after 56 minutes, with the same 2 minutes,
+// is too short by 1.
 func TestALegThatWaitsLessForTheRunwayIsNotTooShort(t *testing.T) {
 	m := lawsManifest()
 	m.Flights = []world.Flight{
-		{Carrier: "UA", Number: "0001", From: "ORD", To: "MSP", DepMin: 420, ArrMin: 476, BlockMin: 56, Equipment: "E75", Seats: 76, KM: 540, Tail: "N1"},
-		{Carrier: "UA", Number: "0002", From: "MSP", To: "ORD", DepMin: 540, ArrMin: 596, BlockMin: 56, Equipment: "E75", Seats: 76, KM: 540, Tail: "N1"},
+		{Carrier: "UA", Number: "0001", From: "ORD", To: "MSP", DepMin: 420, ArrMin: 479, BlockMin: 59, Equipment: "E75", Seats: 76, KM: 540, Tail: "N1"},
+		{Carrier: "UA", Number: "0002", From: "MSP", To: "ORD", DepMin: 540, ArrMin: 599, BlockMin: 59, Equipment: "E75", Seats: 76, KM: 540, Tail: "N1"},
 	}
 	s := bootLawsOf(t, m)
 	one := s.Flights["UA"][0]
@@ -701,22 +704,22 @@ func TestALegThatWaitsLessForTheRunwayIsNotTooShort(t *testing.T) {
 		return out
 	}
 	if got := short(8); len(got) != 0 {
-		t.Errorf("UA1 in at 0804 after 54 minutes, with 2 minutes made up on the ground: %q", got)
+		t.Errorf("UA1 in at 0807 after 57 minutes, with 2 minutes made up on the ground: %q", got)
 	}
-	if got := short(7); len(got) != 1 || got[0] != "UA1 ORD-MSP takes 53 minutes from ORD to MSP, and the least is 54" {
-		t.Errorf("UA1 in at 0803 after 53 minutes: %q, want 1 breach of L3 with the least of 54", got)
+	if got := short(7); len(got) != 1 || got[0] != "UA1 ORD-MSP takes 56 minutes from ORD to MSP, and the least is 57" {
+		t.Errorf("UA1 in at 0806 after 56 minutes: %q, want 1 breach of L3 with the least of 57", got)
 	}
 	// What the desk had at the gate. The tower holds UA1 for 4 minutes
 	// after the decision, and UA1 holds 3 minutes in the air and waits 2
-	// for a gate: it leaves at 0714 and is in at 0815. The desk had 0710
-	// and 0806 (its own 10 minutes, and the 56 of the schedule).
+	// for a gate: it leaves at 0714 and is in at 0818. The desk had 0710
+	// and 0809 (its own 10 minutes, and the 59 of the schedule).
 	s.fate.Update(one, func(pf *dayplan.Flight) {
 		pf.Own, pf.Queue, pf.Hold, pf.AirHold, pf.GateWait = 10, 0, 4, 3, 2
 		pf.DepDelay, pf.ArrDelay = 14, 19
 	})
 	for _, l := range s.lawsPictureAt("UA", lawsStart).Legs {
-		if l.ID == "UA1 ORD-MSP" && (l.Dep != 434 || l.Arr != 495 || l.GateDep != 430 || l.GateArr != 486) {
-			t.Errorf("UA1 leaves at %d and is in at %d, and the desk had %d and %d: want 434, 495, 430 and 486", l.Dep, l.Arr, l.GateDep, l.GateArr)
+		if l.ID == "UA1 ORD-MSP" && (l.Dep != 434 || l.Arr != 498 || l.GateDep != 430 || l.GateArr != 489) {
+			t.Errorf("UA1 leaves at %d and is in at %d, and the desk had %d and %d: want 434, 498, 430 and 489", l.Dep, l.Arr, l.GateDep, l.GateArr)
 		}
 	}
 }

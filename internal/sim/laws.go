@@ -12,32 +12,24 @@ import (
 	"fmt"
 	"github.com/adamf/jetway/pkg/dcs"
 	"github.com/adamf/wholesky/internal/airline"
+	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/host"
 	"sort"
 	"strings"
 	"time"
 
 	"github.com/adamf/wholesky/internal/dayplan"
-	"github.com/adamf/wholesky/internal/dispatch"
 	"github.com/adamf/wholesky/internal/laws"
 	"github.com/adamf/wholesky/internal/workforce"
 	"github.com/adamf/wholesky/internal/world"
 )
 
-// lawTaxi is the least minutes that a leg has on the ground at its 2 ends:
-// the taxi out and the taxi in of an airport of fewer than 206 departures
-// a day (internal/airport, Taxi).
-const lawTaxi = 11 + 5
-
-// lawBlock is the least minutes of a leg of a type over a distance: the
-// great circle at the speed of the type, and the taxi at the 2 ends. The
-// world has no wind.
-func lawBlock(equipment string, seats, km int) int {
-	speed := dispatch.Of(equipment, seats, nil).SpeedKMH
-	if speed <= 0 || km <= 0 {
-		return 0
-	}
-	return int(float64(km)/speed*60) + lawTaxi
+// lawBlock is the least minutes of a leg of a type over a distance. It is
+// the 1 function of the time of a leg (internal/equipment, LeastBlock):
+// the route at the speed of the type, and the least minutes on the ground
+// at the 2 ends. The world has no wind.
+func lawBlock(code string, seats, km int) int {
+	return equipment.LeastBlock(code, seats, km)
 }
 
 // lawID names a leg in a picture.

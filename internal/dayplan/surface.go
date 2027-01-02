@@ -1046,7 +1046,14 @@ func (p *Plan) surfaceOnce(m *world.Manifest, now int, g *ground, all map[string
 		}
 		done[e.i] = true
 		want := float64(e.at + g.out[f.From])
-		iv := 60 / (g.rate[f.From] * p.rateFactor(f.From, want))
+		// The runway is taken at the rate of the minute at which the flight
+		// takes it, and not of the minute at which the flight asks for it.
+		// A flight that asks in bad weather and takes the runway after the
+		// weather has gone takes it at the airport's own rate. Until 1
+		// January 2027 the rate was that of the minute of the asking, and
+		// the queue that the weather left took off at the rate of the
+		// weather for as long as it lasted.
+		iv := 60 / (g.rate[f.From] * p.rateFactor(f.From, math.Max(want, q.free[f.From])))
 		was := q.free[f.From]
 		_, wait := q.take(f.From, want, iv)
 		if left {

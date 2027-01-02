@@ -57,6 +57,7 @@ import (
 	"github.com/adamf/jetway/pkg/dcs"
 	jd "github.com/adamf/jetway/pkg/dispatch"
 
+	"github.com/adamf/wholesky/internal/equipment"
 	"github.com/adamf/wholesky/internal/refdata"
 	"github.com/adamf/wholesky/internal/world"
 )
@@ -64,8 +65,9 @@ import (
 // The world's own numbers.
 const (
 	// RouteFactor is the length of a route for each kilometre of the great
-	// circle.
-	RouteFactor = 1.05
+	// circle. The time of a leg has it in 1 place (internal/equipment,
+	// block.go).
+	RouteFactor = equipment.RouteFactor
 	// TaxiShare is the share of the fuel of a landing and take-off cycle
 	// that its CycleTaxi minutes of taxi burn.
 	TaxiShare = 0.40
@@ -92,12 +94,6 @@ const (
 	ApproachVisibility = 800
 )
 
-// speeds is the cruise speed of a type in kilometres an hour.
-var speeds = map[string]float64{"AT7": 510, "320": 829, "321": 829, "789": 903, "77W": 892}
-
-// bodySpeed is the cruise speed of a type that has no row, by its body.
-var bodySpeed = map[string]float64{"T": 510, "R": 800, "N": 829, "W": 900}
-
 // tanks is the usable fuel that the tanks of a type hold, in kilograms. A
 // figure in litres is at the weight of a gallon that the fuel market has
 // (3.04 kg for 3.785 litres).
@@ -120,15 +116,13 @@ type Figures struct {
 }
 
 // Of is the figures of a type. fleet is the fleet data of load control.
-func Of(equipment string, seats int, fleet *dcs.FleetData) Figures {
-	a, ok := refdata.AircraftType(equipment)
+func Of(code string, seats int, fleet *dcs.FleetData) Figures {
+	a, ok := refdata.AircraftType(code)
 	if !ok {
-		a = nearest(seats)
+		a = equipment.NearestBySeats(seats)
 	}
-	speed := speeds[strings.ToUpper(equipment)]
-	if speed == 0 {
-		speed = bodySpeed[a.Body]
-	}
+	// The speed of a type is in 1 place, with the time of a leg.
+	speed := equipment.SpeedKMH(code, seats)
 	// A denser cabin is heavier: a tenth of the difference in seats, as
 	// the scorecard had it.
 	dense := 1.0
@@ -143,26 +137,15 @@ func Of(equipment string, seats int, fleet *dcs.FleetData) Figures {
 	mtow := int(math.Round(a.MTOW * 1000))
 	f.Weights = jd.Weights{DryOperating: mtow * 55 / 100, MaxZeroFuel: mtow * 80 / 100, MaxTakeOff: mtow, MaxLanding: mtow * 85 / 100, MaxFuel: mtow * 26 / 100}
 	if fleet != nil {
-		if t, ok := fleet.Type(equipment); ok {
+		if t, ok := fleet.Type(code); ok {
 			f.Weights = jd.Weights{DryOperating: t.DOW, MaxZeroFuel: t.MZFW, MaxTakeOff: t.MTOW, MaxLanding: t.MLW, MaxFuel: t.MTOW * 26 / 100}
 		}
 	}
-	if kg, ok := tanks[strings.ToUpper(equipment)]; ok {
+	if kg, ok := tanks[strings.ToUpper(code)]; ok {
 		f.Weights.MaxFuel = kg
 	}
 	f.Performance.Carry = cruise / float64(f.Weights.MaxLanding)
 	return f
-}
-
-// nearest is the type of the table that is nearest by seats.
-func nearest(seats int) refdata.Aircraft {
-	var best refdata.Aircraft
-	for i, a := range refdata.AircraftTypes() {
-		if i == 0 || math.Abs(float64(a.Seats-seats)) < math.Abs(float64(best.Seats-seats)) {
-			best = a
-		}
-	}
-	return best
 }
 
 // UnitedStates is the country of a carrier that plans under 14 CFR Part
@@ -191,7 +174,7 @@ func RulesFor(carrierCountry string, contiguous bool, body string) jd.Rules {
 // AirMinutes is the minutes of a route of km kilometres of great circle in
 // still air, at the speed of the type. The world has no wind.
 func (f Figures) AirMinutes(km int) float64 {
-	return float64(km) * RouteFactor / f.SpeedKMH * 60
+	return equipment.AirMinutesAt(f.SpeedKMH, km)
 }
 
 // Input is what the desk knows of a flight when it releases it.

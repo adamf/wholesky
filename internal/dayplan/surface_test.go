@@ -275,9 +275,17 @@ func TestTheAirportsFollowAChangeInTheDay(t *testing.T) {
 // minutes apart from 1110. UA24 asks at 1111 and takes off at 1219: its
 // schedule has a wait of 68 minutes. That wait is in its block time: it
 // is not a delay, and the tower holds nothing for it, though it is longer
-// than 60 minutes. At half the rate the 24 take off 6 minutes apart, and
-// UA24 waits 137 minutes. The tower holds it for the 69 minutes beyond
-// its schedule's wait, and it leaves and lands 69 minutes late.
+// than 60 minutes.
+//
+// The weather is over RWY from 1000 to 1200, at half the rate: 6 minutes
+// apart. The first 9 take off at 1110, 1116 and so on to 1158. The runway
+// is free again at 1204, when the weather has gone: the tenth takes off
+// then, and the others 3 minutes apart. UA24 takes off at 1246, 27 minutes
+// after the 1219 of its schedule. The tower holds it at its gate for
+// those 27 minutes, and it leaves and lands 27 minutes late. Until 1
+// January 2027 the 24 took off 6 minutes apart to 1328, 88 minutes after
+// the weather had gone, and UA24 was 69 minutes late: the owner reported
+// that a runway kept the rate of the weather.
 func TestTheSchedulesOwnRateAndWaitsStand(t *testing.T) {
 	var apart []int
 	for i := 0; i < 30; i++ {
@@ -307,14 +315,45 @@ func TestTheSchedulesOwnRateAndWaitsStand(t *testing.T) {
 		t.Errorf("UA24 is 74 minutes from its gate to its take-off: %d", out)
 	}
 	p = BuildWith(m, testDay, calm, Options{Weather: runwayWeather(0.5)})
-	if a := fates(p, m)["24"]; a.Hold != 69 || a.Queue != 0 || a.DepDelay != 69 || a.ArrDelay != 69 {
-		t.Errorf("UA24 waits 137 minutes: 69 at its gate, and its schedule's 68 in the queue: %+v", a)
+	if a := fates(p, m)["24"]; a.Hold != 27 || a.Queue != 0 || a.DepDelay != 27 || a.ArrDelay != 27 {
+		t.Errorf("UA24 waits 95 minutes: 27 at its gate, and its schedule's 68 in the queue: %+v", a)
 	}
-	// Each flight after the first waits 3 minutes more than its schedule
-	// has for each flight before it: 3 x (1 + 2 + ... + 23) = 828 minutes.
-	// UA22, UA23 and UA24 have all of it at the gate.
-	if _, _, sum := p.Picture(); sum.Queued != 23 || sum.QueueMin != 828 {
-		t.Errorf("23 flights wait 828 minutes: %+v", sum)
+	// Each of the first 9 waits 3 minutes more than its schedule has for
+	// each flight before it: 3 x (0 + 1 + ... + 8) = 108 minutes. Each of
+	// the other 15 waits 27 minutes more: 405. Together 513 minutes.
+	if _, _, sum := p.Picture(); sum.Queued != 23 || sum.QueueMin != 513 {
+		t.Errorf("23 flights wait 513 minutes: %+v", sum)
+	}
+}
+
+// When the weather has gone, the runway has its own rate again (the owner,
+// 31 December 2026: "after a bad weather ends, we keep taking planes off
+// at the bad weather rate").
+//
+// 6 flights leave RWY at 1130 and ask for the runway at 1136. Their
+// schedule has them take off 3 minutes apart, with waits of 0, 3, 6, 9, 12
+// and 15 minutes. The weather is over RWY to 1200 at a quarter of the
+// rate: 12 minutes apart. UA1 takes off at 1136, UA2 at 1148 and UA3 at
+// 1200. At 1200 the weather has gone, and the runway gives 20 an hour:
+// UA4 takes off at 1203, UA5 at 1206 and UA6 at 1209. They wait 0, 12, 24,
+// 27, 30 and 33 minutes, which is 0, 9, 18, 18, 18 and 18 minutes more
+// than their schedule has. Until 1 January 2027 the interval was that of
+// the minute at which a flight asked for the runway: UA4, UA5 and UA6
+// took off at 1212, 1224 and 1236, and waited 27, 36 and 45 minutes more.
+func TestTheRunwayHasItsOwnRateWhenTheWeatherHasGone(t *testing.T) {
+	m := runwayWorld(690, 690, 690, 690, 690, 690)
+	p := BuildWith(m, testDay, calm, Options{Weather: runwayWeather(0.25)})
+	got := fates(p, m)
+	for n, more := range map[string]int{"1": 0, "2": 9, "3": 18, "4": 18, "5": 18, "6": 18} {
+		if a := got[n]; a.Queue+a.Hold != more || a.ArrDelay != more {
+			t.Errorf("UA%s waits %d minutes more than its schedule has, and lands that late: %+v", n, more, a)
+		}
+	}
+	if _, now := p.RunwayRate("RWY", 719); now != 5 {
+		t.Errorf("the runway gives 5 an hour at 1159, under the weather: %v", now)
+	}
+	if _, now := p.RunwayRate("RWY", 720); now != 20 {
+		t.Errorf("the runway gives 20 an hour at 1200: %v", now)
 	}
 }
 

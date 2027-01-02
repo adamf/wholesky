@@ -929,13 +929,27 @@ or for a gate, is in the flying when the next leg is decided. Such a
 wait can take a pilot over the limit on the last leg, and 117.11(b) lets
 it. Source: law.cornell.edu/cfr/text/14/117.11.
 
-The least block of a leg (L3) is the great circle at the speed of its
-type and 16 minutes on the ground. It is no more than the block of the
-schedule, less the minutes that the leg makes up in the air and on the
-ground. Not held: the compiler gives each type a block at 820 km an
-hour, and a turboprop flies 510. For 682 of 1,034 legs of the ATR 72 in
-the world of the CI's gate the block of the schedule is under the least
-of the law, by 8 minutes at the most. The law takes the schedule there.
+The time of a leg is 1 function, in `internal/equipment/block.go`. The
+minutes in the air are the route, 1.05 of the great circle, at the speed
+of the type, with no wind. The least block of a leg (L3) is those
+minutes, as whole minutes and no less, and 16 minutes on the ground at
+the 2 ends (`LeastBlock`). Dispatch reads the minutes in the air for the
+fuel of the route. The block of a schedule is the least block and an
+allowance of 14 minutes for a leg of less than 800 km and 24 for a
+longer one (`ScheduledBlock`): it is never under the least. The
+allowance is the model's. en.wikipedia.org/wiki/Schedule_padding says
+that airlines schedule about 110 per cent of the expected flight time.
+
+Not held yet: the compiler does not read the 1 function. It gives each
+type a block at 820 km an hour over the great circle and 30 or 40
+minutes (`internal/world/world.go`). A turboprop flies 510 km an hour,
+and for most legs of the ATR 72 the block of the schedule is under the
+least of the law. The picture takes the smaller of the 2 there, less the
+minutes that a leg makes up in the air and on the ground, so L3 reports
+none of them. With the 1 function in the compiler, each leg of each
+world has another block: 3 minutes more for the A320 as a mean, 7 more
+for the A321, 16 more for the ATR 72, 19 less for the 787 and 24 less
+for the 777, and 496 more aircraft in the lines of the default world.
 
 ## Sources that were not read
 

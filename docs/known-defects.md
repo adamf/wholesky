@@ -2697,6 +2697,14 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   the airport has a passenger with no booking on BA0100, and
   `TestACancelledFlightIsPutBack` counted 7 passengers where the book
   has 6. The count of the test leaves such a passenger out.
+- **A runway kept the rate of the weather when the weather had gone.**
+  The owner reported it on 31 December 2026. The interval between 2
+  take-offs was that of the minute at which a flight asked for the
+  runway. A flight that asked in bad weather and took the runway after it
+  took the interval of the weather, and so did each flight behind it: 24
+  departures at half the rate took off 6 minutes apart for 88 minutes
+  after the weather had gone. The interval is now that of the minute at
+  which the flight takes the runway (`internal/dayplan/surface.go`).
 
 ## Open: the day and its clock
 
