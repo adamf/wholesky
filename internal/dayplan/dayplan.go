@@ -397,7 +397,10 @@ type Plan struct {
 	reads      readCount
 	ferries    map[string][]*Ferry
 	ferrySeq   int
-	posn       map[string]*Positioning
+	// with is the crews that the last pass left with an aircraft, by the
+	// line of the aircraft (noteCrew).
+	with map[string][]crewWith
+	posn map[string]*Positioning
 	// dutiesCut is the duties that the schedule cuts the day into.
 	dutiesCut int
 	// starts is where the aircraft of a line begins the day when the day

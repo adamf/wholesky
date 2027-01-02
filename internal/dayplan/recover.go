@@ -211,30 +211,16 @@ func (p *Plan) Recover(m *world.Manifest, f world.Flight, now int, opt RecoverOp
 			return false
 		}
 		ask := Ferry{Carrier: carrier, Aircraft: tail, From: t.At, To: to.From, Dep: now + FerryNotice, Block: block, Before: Key(to)}
-		fe, _ := p.addFerry(m, ask, now)
+		// No crew is with the aircraft and none is on call where it is: a
+		// crew from a crew base rides a flight to it (askFerry).
+		var rides func() []Ride
+		if opt.Rides != nil {
+			rides = func() []Ride { return opt.Rides(t.At) }
+		}
+		fe, base := p.askFerry(m, ask, now, rides)
 		how := ""
-		if fe.Failed != "" && opt.Rides != nil {
-			// No crew is with the aircraft and none is on call where it
-			// is: a crew from a crew base rides a flight to it. The desk
-			// tries the first RideTries flights that fly. A flight that the
-			// plan holds cancelled is no ride, and is not 1 of the tries:
-			// the flights of the aircraft's own line to the station are
-			// the first in the list, and they have no aircraft.
-			tried := 0
-			for _, r := range opt.Rides(t.At) {
-				if pg := p.Flights[Key(r.On)]; pg == nil || pg.Cancelled {
-					continue
-				}
-				if tried++; tried > RideTries {
-					break
-				}
-				on := r.On
-				ask.Base, ask.Ride = r.Base, &on
-				if fe, _ = p.addFerry(m, ask, now); fe.Failed == "" {
-					how = fmt.Sprintf(" with a crew from %s", r.Base)
-					break
-				}
-			}
+		if base != "" {
+			how = fmt.Sprintf(" with a crew from %s", base)
 		}
 		if fe.Failed != "" {
 			noFerry = fmt.Sprintf("The ferry of %s from %s to %s does not fly: %s", tail, t.At, to.From, fe.Failed)

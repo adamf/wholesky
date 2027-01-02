@@ -374,6 +374,39 @@ func (s *Sim) rides(code, flown, station, only string, pos int) []ride {
 	return out
 }
 
+// scheduleRides is the flights of a carrier from a crew base to a station
+// that a reserve crew can still report for at a minute, the first to land
+// first, for the plan of the day. The crew bases are those of the carrier
+// that flies the aircraft, flown. The desk that mends a line and the desk
+// that solves the day have these rides: the 2 ask here.
+//
+// The plan asks for rides with its lock held, so this answer is from the
+// schedule alone: the plan itself passes over a ride that is cancelled,
+// and counts a ride's delay. An answer that read the day's fates waited
+// for the plan's lock, which its caller held, and the world stopped. The
+// answer is each such flight, and the plan tries the first 3 that fly
+// (dayplan.RideTries). Until 1 January 2027 the answer was the first 3 of
+// the schedule, and the plan found no ride when those 3 were cancelled.
+func (s *Sim) scheduleRides(code, flown, station string, pos int) []dayplan.Ride {
+	isBase := map[string]bool{}
+	for _, b := range s.crewBases(code, flown) {
+		isBase[b] = true
+	}
+	var out []dayplan.Ride
+	for _, g := range s.flying(code) {
+		if isBase[g.From] && g.From != station && g.To == station && g.DepMin >= pos+int(dayplan.ReportLead/time.Minute) {
+			out = append(out, dayplan.Ride{Base: g.From, On: g})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool {
+		if out[i].On.ArrMin != out[j].On.ArrMin {
+			return out[i].On.ArrMin < out[j].On.ArrMin
+		}
+		return dayplan.Key(out[i].On) < dayplan.Key(out[j].On)
+	})
+	return out
+}
+
 // positionCrew is the position lever for a desk, which hears no moves.
 func (s *Sim) positionCrew(f world.Flight, base string) (string, error) {
 	return s.positionCrewFor(context.Background(), f, base)
@@ -678,10 +711,6 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 			tails = append(tails, sp.tail)
 		}
 	}
-	isBase := map[string]bool{}
-	for _, b := range s.crewBases(f.Carrier, f.FlownBy()) {
-		isBase[b] = true
-	}
 	// The desk weighs the passengers where the world counts them. The
 	// count is the carrier's inventory and the ledger: it does not read
 	// the plan, which asks for it with its lock held.
@@ -709,29 +738,7 @@ func (s *Sim) deskRecovers(f world.Flight) string {
 			}
 			return block
 		},
-		// The plan asks for rides with its lock held, so this answer is
-		// from the schedule alone: the plan itself passes over a ride that
-		// is cancelled, and counts a ride's delay. An answer that read the
-		// day's fates waited for the plan's lock, which its caller held,
-		// and the world stopped. The answer is each such flight, and the
-		// plan tries the first 3 that fly (dayplan.RideTries). Until 1
-		// January 2027 the answer was the first 3 of the schedule, and the
-		// plan found no ride when those 3 were cancelled.
-		Rides: func(station string) []dayplan.Ride {
-			var out []dayplan.Ride
-			for _, g := range s.flying(f.Carrier) {
-				if isBase[g.From] && g.From != station && g.To == station && g.DepMin >= pos+int(dayplan.ReportLead/time.Minute) {
-					out = append(out, dayplan.Ride{Base: g.From, On: g})
-				}
-			}
-			sort.Slice(out, func(i, j int) bool {
-				if out[i].On.ArrMin != out[j].On.ArrMin {
-					return out[i].On.ArrMin < out[j].On.ArrMin
-				}
-				return dayplan.Key(out[i].On) < dayplan.Key(out[j].On)
-			})
-			return out
-		},
+		Rides: func(station string) []dayplan.Ride { return s.scheduleRides(f.Carrier, f.FlownBy(), station, pos) },
 	})
 	if len(rec.Steps) == 0 {
 		said := fmt.Sprintf("the desk found no way to give %s an aircraft: the legs stay cancelled", flightName(f))

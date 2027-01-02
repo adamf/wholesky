@@ -3186,6 +3186,41 @@ The counts of flights are from the 2 bundled worlds: `world.json` has
   that leaves on time and flies 7 minutes less than its block has an
   estimate 7 minutes before its scheduled arrival.
 
+- **The desk's solver planned a ferry for an aircraft that no crew could
+  come to.** Fixed on 1 January 2027, in jetway and in the world. The
+  solver of jetway (`pkg/recovery`) had a ferry leave after a notice of
+  45 minutes from any airport, and it had no pilots for a ferry in its
+  problem. The plan of the day refused such a ferry with the words of
+  the crew member's machine, so the day that the desk got was not the
+  day that the plan said. In the test of the desk
+  (`TestTheDeskThatSolvesTheDayThroughTheWorldsServer`) an aircraft of
+  UA begins the day at Denver, which is no crew base. The plan said
+  503,000 cents with 1 ferry at 0545. The desk carried it out, the ferry
+  did not fly, 2 flights were cancelled, and the day cost 2,400,000
+  cents. An aircraft of the problem now says when it can leave as a
+  ferry from where it stands: a minute (`Aircraft.FerryFrom`), the
+  flight of the problem that its pilots ride (`Aircraft.FerryRide`), or
+  the word that no pilots come. The plan of the day fills that from its
+  own rule for the pilots of a ferry (`ownPilots` in
+  `internal/dayplan/lines.go`, which the plan itself asks before the
+  roster names the pilots): a crew that a leg which did not fly left
+  with the aircraft, reserves at a crew base 90 minutes after a callout,
+  or pilots who ride a flight of the carrier from a crew base and are
+  there 30 minutes after it lands. The desk that carries a plan out now
+  asks for a ferry as the desk that mends a line does, with the ride
+  (`askFerry`). In the test the plan now says 2,800,000 cents with no
+  ferry, the desk asks for none, and the day as flown costs 2,400,000:
+  the plan less 100,000 of legs with another aircraft and 300,000 of an
+  aircraft out of place, which the count of the day as flown does not
+  have. `TestTheDeskThatSolvesHoldsAFerryToItsPilots` has a ferry after
+  a ride, out at 1030 in the plan and in the day, and a ferry at a crew
+  base, out at 0630 in both. A ride is a flight and not a minute,
+  because a plan can give the ride to the aircraft that waits for the
+  pilots: with a minute alone and the passengers at 2 the plan of that
+  test said 3,548,000 cents with a ferry that waited for its own ride.
+  Not done: the 3 entries at the end of
+  [the desk that solves the day and the crews](#open-the-desk-that-solves-the-day-and-the-crews).
+
 ## Open: the day and its clock
 
 - **The tables of 14 days that were made before 25 December 2026 are of
@@ -5559,26 +5594,50 @@ so it solves each day of that world and not only a day that broke. The
 count of an ordinary day must come out of that number before the default
 changes.
 
-**The desk's solver plans a ferry for an aircraft that no crew can come
-to.** Found on 1 January 2027, when the plan of the day stopped putting
-pilots at an aircraft with no leg that carried them. The solver of
-jetway (`pkg/recovery`) has a ferry leave after a notice of 45 minutes
-from any airport, and it has no pilots for a ferry in its problem. The
-plan of the day then refuses such a ferry with the words of the crew
-member's machine, so the world stays in its laws, but the day that the
-desk gets is not the day that the plan said. In the test of the desk
-(`TestTheDeskThatSolvesTheDayThroughTheWorldsServer`) an aircraft of UA
-begins the day at Denver, which is no crew base. The plan says 503,000
-cents with 1 ferry. The desk carries it out, the ferry does not fly, 2
-flights are cancelled, and the day costs 2,400,000 cents. With no move
-it costs 5,700,000. The desk that mends line by line does better: it
-asks for a ferry with a crew that rides a flight from a crew base, and
-the solver's desk does not.
+**After a leg that it flew, an aircraft has pilots for a ferry in the
+solver's day and none in the plan of the day.** Found on 1 January
+2027. The field of an aircraft that says when it can leave as a ferry
+is of the aircraft where it stands at the present. After the aircraft
+has flown a flight of the problem, the solver has pilots for a ferry of
+it at each airport, after the turn and 45 minutes. The plan of the day
+has no crew with an aircraft after a leg that flew (`flew` in
+`internal/dayplan/lines.go`): the crew goes on with its duty. A ferry
+of such an aircraft has reserves at a crew base, or pilots who ride a
+flight, or it is refused. So a plan of the solver with a ferry after a
+flown leg, as the ferry to the airport where an aircraft must end the
+day, can still have that ferry refused for its pilots. The rule that is
+not built: the crew that flew the aircraft there flies the ferry when
+its duty has no later leg and its limits allow it. Not counted: the
+measure of the desk (`TestWhatTheDeskThatSolvesTheDayDoesOnAWorld`)
+now logs the ferries that were refused for their pilots, and of them
+those of an aircraft that had flown a leg, and it was not run.
 
-The repair has 2 parts. In jetway an aircraft of the problem has the
-first minute at which it can leave as a ferry from where it stands, or
-the word that it cannot, and the solver holds a ferry to it. In the
-world the plan of the day gives that minute from its own rule for the
-pilots of a ferry: a crew that is with the aircraft, reserves at a crew
-base after their callout, or the flight that a crew can ride to the
-aircraft. The desk that carries a plan out asks for the ride too.
+The roster is also not asked for the minute of the field. Reserves who
+are in their rest make a ferry at a crew base leave later than 90
+minutes after the callout, and a base with no reserve pilots of the
+type refuses it. That is part of the reserves in the solver's problem,
+above.
+
+**The desk's solver does not take an aircraft from an earlier flight
+of its own.** Found on 1 January 2027, in the test of the desk. N1 is
+at Denver and its 2 flights from Chicago, with 140 passengers, have no
+aircraft. The solver's plan costs 2,800,000 cents: N2 flies the 2
+flights, and the 2 flights of N2 with 40 passengers are cancelled. A
+plan by hand costs 1,300,000 cents: N3 flies the 2 flights in place of
+UA31, which leaves Chicago 1 hour earlier with no passenger. That is
+600,000 for UA31 cancelled, 100,000 for 2 legs with another aircraft,
+and 600,000 for N1 and N3 out of place at night. The search of
+`pkg/recovery` gives a flight in trouble to an aircraft that is at the
+station when the flight leaves. N3 has left on UA31 by then, so the
+search does not try it.
+
+**The plan of the day cancels a flight that the solver holds for its
+own aircraft.** Found on 1 January 2027, in the same test with the
+passengers at 2 in the policy. The solver's plan has N2 fly the 2
+flights of N1, come back to Chicago at 1200, and fly its own UA21 at
+1230, 270 minutes late: 3,943,000 cents, 57,000 less than with UA21
+cancelled. The desk carries the plan out and holds UA21 for 270
+minutes. The plan of the day works UA21 at the place of its scheduled
+time, when N2 is at Boston, and cancels it for its aircraft. The day as
+flown has 2 flights cancelled where the plan said 1, and costs
+3,600,000 cents. No move is refused, so the desk does not see it.

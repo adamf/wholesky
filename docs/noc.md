@@ -1775,6 +1775,19 @@ The desk gives the solver the day of the carrier from the present
   in the night to come must end the day at the station of the check, at 4
   times the cost. An aircraft may not fly a leg that a limit of a defect
   stops.
+- **The pilots of a ferry.** An aircraft on the ground says when it can
+  leave as a ferry from where it stands, by the rule of the plan of the
+  day for the pilots of a ferry. A crew that a leg which did not fly
+  left with the aircraft flies it, from the minute at which that leg
+  was to leave. At a crew base, reserves are with the aircraft 90
+  minutes after a callout at the present. At another station the pilots
+  ride the first flight of the carrier from a crew base that flies and
+  whose report has not passed. The aircraft then names that flight, and
+  the solver has the ferry leave 30 minutes after the flight lands in
+  its own plan. With none of the 3, the aircraft flies no ferry from
+  there. An aircraft in the air says nothing, and after an aircraft has
+  flown a flight of the plan the solver has pilots for a ferry at each
+  airport after 45 minutes.
 - **The crews**, as the duties of the plan. A crew keeps its legs, and is
   where its duty has brought it. A leg that the plan has cancelled for
   its crew has no crew.
@@ -1893,8 +1906,12 @@ again with the solver's numbers and keeps the 2 counts (`done.then`).
   reservation system moves its passengers as after any cancellation
   ([run-a-carrier.md](run-a-carrier.md#the-passengers-of-a-cancelled-flight)).
 - A ferry flies under the rules of the lever `ferry`: its crew, its 45
-  minutes of notice and its 30 minutes on the ground. A ferry that the
-  day refuses is in the count `refused`.
+  minutes of notice and its 30 minutes on the ground. The desk asks for
+  it as the desk that mends a line does: when no crew is with the
+  aircraft and none is on call where it is, pilots from a crew base
+  ride a flight to it, and the desk tries the first 3 such flights that
+  fly. The step then says `with a crew from` and the crew base. A ferry
+  that the day refuses is in the count `refused`.
 - A flight that has left, and a flight whose cancellation was announced,
   are not changed.
 
@@ -2068,6 +2085,11 @@ for 1 event that is certain.
   solver's day has no limit of a duty.
 - A swap between 2 types in the world, with the cabin sold on one and
   flown on the other. The solver has it.
+- The pilots of a ferry after a leg that the aircraft flew, and the
+  roster's answer for the pilots of a ferry. The solver holds a ferry to
+  its pilots only for an aircraft where it stands at the present, and it
+  does not ask the roster whether reserves are in their rest
+  ([known-defects.md](known-defects.md#open-the-desk-that-solves-the-day-and-the-crews)).
 - A spare aircraft in the plan. The desk gives a spare by its own rule,
   as before.
 - A plan that is tried on the day and undone when the day is then worse.

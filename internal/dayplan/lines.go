@@ -136,12 +136,6 @@ const ferryCrew = "the reserve crew"
 // do, and with no such flight the ferry has no crew.
 func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) error {
 	staff := p.Staff
-	isBase := func(station string) bool {
-		if staff != nil {
-			return staff.Base(fe.Carrier, fe.Aircraft, station)
-		}
-		return hubs[fe.Carrier] == station
-	}
 	out := max(fe.Dep, now, a.hold)
 	if a.in >= 0 {
 		out = max(out, a.in+FerryTurn)
@@ -156,6 +150,78 @@ func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) err
 		}
 		return true
 	}
+	// The rule says from which minute the pilots can be with the aircraft,
+	// or that none can come. The roster then names them.
+	ready, refused := p.ownPilots(fe, hubs, now)
+	if refused != nil {
+		return refused
+	}
+	out = max(out, ready)
+	if fe.Ride != nil && fe.Base != "" {
+		pg := p.Flights[Key(*fe.Ride)]
+		ride := fe.Ride.Carrier + shortNumber(fe.Ride.Number)
+		if !try(out, fe.Base, p.report(fe.Carrier, fe.Ride.DepMin+pg.DepDelay)) {
+			return laws.CrewDay.Refuse(ferryCrew, laws.CrewReserve, laws.CrewCall, fmt.Sprintf("no reserve pilots at %s can ride %s and fly %s from %s at %s", fe.Base, ride, fe.Aircraft, fe.From, p.hhmm(fe.Carrier, out)))
+		}
+		// Pilots who were named before their report are on their way: the
+		// plan made again after that hour keeps them. Until 31 December
+		// 2026 a pass after the report found the hour passed, and the
+		// pilots of the ferry were gone with no word.
+		if !fe.Callout {
+			fe.Callout, fe.CalledAt = true, max(now, 0)
+		}
+	} else {
+		// Reserves on call at the base: the ferry waits for the callout,
+		// and for pilots who have had their rest. At night the reserves
+		// of the day before are in their rest, and those of the new day
+		// are not yet on call. The roster is asked for each half hour.
+		called := fe.called(now)
+		ok := false
+		for wait := 0; wait <= FerryWait && !ok; wait += 30 {
+			ok = try(out+wait, fe.From, p.report(fe.Carrier, out+wait))
+		}
+		if !ok {
+			return laws.CrewDay.Refuse(ferryCrew, laws.CrewReserve, laws.CrewCall, fmt.Sprintf("no reserve pilots at %s can fly %s from %s to %s", fe.From, fe.Aircraft, p.hhmm(fe.Carrier, out), p.hhmm(fe.Carrier, out+FerryWait)))
+		}
+		fe.Callout, fe.CalledAt = true, called
+	}
+	fe.own, fe.Reserve = true, true
+	return nil
+}
+
+// called is the minute at which the reserve pilots of a ferry are called.
+// The reserves are called 1 time, at the minute of the pass that first
+// asks for them, and that minute stands. Each pass once counted the
+// callout from its own present, and a ferry with reserve pilots left
+// later each time the plan was made again.
+func (fe *Ferry) called(now int) int {
+	if fe.Callout {
+		return fe.CalledAt
+	}
+	return max(now, 0)
+}
+
+// ownPilots is the rule for the pilots of a ferry's own: the first minute
+// at which they can be with the aircraft, or the refusal of the crew
+// member's machine when none can come. It has 3 cases. Pilots of a crew
+// base ride a flight that the ferry names to the aircraft, and are there
+// PositionConnect minutes after that flight lands, when the flight flies
+// and its report has not passed. At a crew base the reserves are there
+// ReserveCall minutes after their callout. At another station, with no
+// flight named, no pilots come.
+//
+// It asks the roster for nobody and changes nothing. ownCrew asks it and
+// then has the roster name the pilots. The problem of the desk that
+// solves the day asks it too (ferryFrom): a plan that is only asked for
+// names nobody.
+func (p *Plan) ownPilots(fe *Ferry, hubs map[string]string, now int) (int, error) {
+	staff := p.Staff
+	isBase := func(station string) bool {
+		if staff != nil {
+			return staff.Base(fe.Carrier, fe.Aircraft, station)
+		}
+		return hubs[fe.Carrier] == station
+	}
 	switch {
 	case fe.Ride != nil && fe.Base != "":
 		pg := p.Flights[Key(*fe.Ride)]
@@ -168,53 +234,118 @@ func (p *Plan) ownCrew(fe *Ferry, a *acRun, hubs map[string]string, now int) err
 			send.Report, send.Now, send.Passed = p.hhmm(fe.Carrier, report), p.hhmm(fe.Carrier, max(now, 0)), !fe.Callout && report < now
 		}
 		if refused := send.Check(); refused != nil {
-			return refused
+			return 0, refused
 		}
-		out = max(out, fe.Ride.ArrMin+pg.ArrDelay+PositionConnect)
-		if !try(out, fe.Base, p.report(fe.Carrier, fe.Ride.DepMin+pg.DepDelay)) {
-			return laws.CrewDay.Refuse(ferryCrew, laws.CrewReserve, laws.CrewCall, fmt.Sprintf("no reserve pilots at %s can ride %s and fly %s from %s at %s", fe.Base, ride, fe.Aircraft, fe.From, p.hhmm(fe.Carrier, out)))
-		}
-		// Pilots who were named before their report are on their way: the
-		// plan made again after that hour keeps them. Until 31 December
-		// 2026 a pass after the report found the hour passed, and the
-		// pilots of the ferry were gone with no word.
-		if !fe.Callout {
-			fe.Callout, fe.CalledAt = true, max(now, 0)
-		}
+		return fe.Ride.ArrMin + pg.ArrDelay + PositionConnect, nil
 	case isBase(fe.From):
-		// Reserves on call at the base: the ferry waits for the callout,
-		// and for pilots who have had their rest. At night the reserves
-		// of the day before are in their rest, and those of the new day
-		// are not yet on call. The roster is asked for each half hour.
-		//
-		// The reserves are called 1 time, at the minute of the pass that
-		// first asks for them, and that minute stands. Each pass once
-		// counted the callout from its own present, and a ferry with
-		// reserve pilots left later each time the plan was made again.
-		called := max(now, 0)
-		if fe.Callout {
-			called = fe.CalledAt
-		}
-		out = max(out, called+ReserveCall)
-		ok := false
-		for wait := 0; wait <= FerryWait && !ok; wait += 30 {
-			ok = try(out+wait, fe.From, p.report(fe.Carrier, out+wait))
-		}
-		if !ok {
-			return laws.CrewDay.Refuse(ferryCrew, laws.CrewReserve, laws.CrewCall, fmt.Sprintf("no reserve pilots at %s can fly %s from %s to %s", fe.From, fe.Aircraft, p.hhmm(fe.Carrier, out), p.hhmm(fe.Carrier, out+FerryWait)))
-		}
-		fe.Callout, fe.CalledAt = true, called
-	default:
-		// The aircraft is at a station that is no crew base, and the ferry
-		// names no flight that brings pilots to it.
-		base := hubs[fe.Carrier]
-		if staff != nil {
-			base = staff.BaseFor(fe.Carrier, fe.Aircraft, fe.From)
-		}
-		return laws.Sending{Who: ferryCrew, Aircraft: fe.Aircraft, At: fe.From, Base: base}.Check()
+		return fe.called(now) + ReserveCall, nil
 	}
-	fe.own, fe.Reserve = true, true
-	return nil
+	// The aircraft is at a station that is no crew base, and the ferry
+	// names no flight that brings pilots to it.
+	base := hubs[fe.Carrier]
+	if staff != nil {
+		base = staff.BaseFor(fe.Carrier, fe.Aircraft, fe.From)
+	}
+	return 0, laws.Sending{Who: ferryCrew, Aircraft: fe.Aircraft, At: fe.From, Base: base}.Check()
+}
+
+// crewWith is a crew that the pass left with an aircraft: the crew of a
+// leg that did not fly, at the airport where the leg began, from the
+// minute at which the leg was to leave. That crew flies a ferry of the
+// aircraft (workFerry).
+type crewWith struct {
+	at   string
+	from int
+}
+
+// noteCrew keeps the crew that the pass has with an aircraft, for the
+// problem of the desk that solves the day. A duty that the roster gave no
+// crew is not kept: no crew of it is there.
+func (p *Plan) noteCrew(k string, a *acRun) {
+	if a.crew == nil || !a.crew.staffed {
+		return
+	}
+	w := crewWith{at: a.at, from: a.crewAt}
+	list := p.with[k]
+	if n := len(list); n > 0 && list[n-1] == w {
+		return
+	}
+	if p.with == nil {
+		p.with = map[string][]crewWith{}
+	}
+	p.with[k] = append(list, w)
+}
+
+// ferryFrom is the first minute at which an aircraft can leave the airport
+// where it stands as a ferry, for the solver (recovery.Aircraft.FerryFrom).
+// ok is false when no pilots can come to it. It is the rule by which the plan
+// works a ferry, with nobody named. A crew that the pass left with the
+// aircraft flies it, from the minute at which that crew's leg was to
+// leave. With no such crew the pilots are of the ferry's own (ownPilots):
+// reserves at a crew base after a callout at the present, or pilots who
+// ride the first flight of rides that flies and whose report has not
+// passed. ride is then that flight, and the minute is PositionConnect
+// after it lands as the day has it. The caller holds the minute to the
+// notice of a ferry.
+//
+// The roster is not asked. A ferry that the desk then asks for can leave
+// later than this minute, when the reserves of the base are in their rest,
+// or not fly, when the base has no reserve pilots for the type.
+func (p *Plan) ferryFrom(carrier string, t Tail, hubs map[string]string, now int, rides func(tail, station string) []Ride) (from int, ride *world.Flight, ok bool) {
+	for _, w := range p.with[lineKey(carrier, t.Tail)] {
+		// The crew of this stand of the aircraft: of no stand at the
+		// airport before it, and of none after its next leg.
+		if w.at == t.At && (t.Since < 0 || w.from >= t.Since) && (len(t.Next) == 0 || w.from <= t.Next[0].DepMin) {
+			return w.from, nil, true
+		}
+	}
+	ask := Ferry{Carrier: carrier, Aircraft: t.Tail, From: t.At}
+	if ready, refused := p.ownPilots(&ask, hubs, now); refused == nil {
+		return ready, nil, true
+	}
+	if rides == nil {
+		return 0, nil, false
+	}
+	for _, r := range rides(t.Tail, t.At) {
+		on := r.On
+		ask.Base, ask.Ride = r.Base, &on
+		if ready, refused := p.ownPilots(&ask, hubs, now); refused == nil {
+			return ready, &on, true
+		}
+	}
+	return 0, nil, false
+}
+
+// askFerry asks for a ferry as a desk does. It asks first with no flight
+// named: the crew that is with the aircraft flies it, or reserves of the
+// crew base where it is. When that ferry does not fly, pilots from a crew
+// base ride a flight to the aircraft. The desk tries the first RideTries
+// flights of rides that fly. A flight that the plan holds cancelled is no
+// ride, and is not 1 of the tries: the flights of the aircraft's own line
+// to the station are the first in the list, and they have no aircraft.
+// It returns the ferry as the plan has it, and the crew base of the pilots
+// who ride, or "". The desk that mends a line and the desk that carries a
+// plan of the solver out ask here. The caller holds the lock.
+func (p *Plan) askFerry(m *world.Manifest, ask Ferry, now int, rides func() []Ride) (Ferry, string) {
+	fe, _ := p.addFerry(m, ask, now)
+	if fe.Failed == "" || rides == nil {
+		return fe, ""
+	}
+	tried := 0
+	for _, r := range rides() {
+		if pg := p.Flights[Key(r.On)]; pg == nil || pg.Cancelled {
+			continue
+		}
+		if tried++; tried > RideTries {
+			break
+		}
+		on := r.On
+		ask.Base, ask.Ride = r.Base, &on
+		if fe, _ = p.addFerry(m, ask, now); fe.Failed == "" {
+			return fe, r.Base
+		}
+	}
+	return fe, ""
 }
 
 // Positioning is a reserve crew sent from a crew base to the station of a
@@ -545,6 +676,11 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 	}
 	all, hubs := p.lines(m)
 	staff := p.Staff
+	// The crews that the pass before left with the aircraft of these lines
+	// are worked out again (noteCrew).
+	for _, lk := range lineKeys {
+		delete(p.with, lk)
+	}
 	var evs []event
 	acs := map[string]*acRun{}
 	ac := func(carrier, tail string) *acRun {
@@ -1035,6 +1171,7 @@ func (p *Plan) work(m *world.Manifest, lineKeys []string, now int, again bool) {
 			}
 			flushFor(a, ev.key)
 			p.workLeg(ev, a, duties, hubs, now)
+			p.noteCrew(k, a)
 			if a.crew != nil && len(waiting[a]) > 0 {
 				flush(a)
 			}

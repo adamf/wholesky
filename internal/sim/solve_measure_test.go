@@ -240,6 +240,12 @@ func TestWhatTheDeskThatSolvesTheDayDoesOnAWorld(t *testing.T) {
 				}
 			}
 			var first *airline.RecoveryPlan
+			// The ferries that the plan of the day refused for their pilots,
+			// in the plans that the desk carried out: the plans with one,
+			// the ferries, and of them those of an aircraft that had flown
+			// a leg of the day. counted is the last plan that was read.
+			var counted *airline.RecoveryPlan
+			noPilots := [3]int{}
 			for at := 0; at < 24*60; at += 30 {
 				s.clock.Sync(time.Now(), float64(at), 0)
 				if d.event != nil && at == d.at {
@@ -250,6 +256,26 @@ func TestWhatTheDeskThatSolvesTheDayDoesOnAWorld(t *testing.T) {
 					s.solveDay(ctx, code, "")
 					if first == nil {
 						first = s.rec.last[code]
+					}
+					if last := s.rec.last[code]; last != nil && last != counted && last.Done != nil {
+						counted = last
+						flown := map[string]bool{}
+						for _, tl := range s.fate.Fleet(&m, code, at) {
+							flown[tl.Tail] = tl.Since >= 0
+						}
+						in := 0
+						for _, step := range last.Done.Steps {
+							if tail, ok := strings.CutPrefix(step, "no ferry "); ok && strings.Contains(step, ": no crew is with ") {
+								in++
+								noPilots[1]++
+								if flown[strings.SplitN(tail, " ", 2)[0]] {
+									noPilots[2]++
+								}
+							}
+						}
+						if in > 0 {
+							noPilots[0]++
+						}
 					}
 				}
 				for _, f := range s.flying(code) {
@@ -318,6 +344,7 @@ func TestWhatTheDeskThatSolvesTheDayDoesOnAWorld(t *testing.T) {
 			}()
 			if solver {
 				t.Logf("      the desk made %d plans and carried out %d, with %d moves that it chose; the solver worked %s in all", s.rec.plans, s.rec.taken, s.rec.moves, s.rec.solveTime.Round(time.Millisecond))
+				t.Logf("      %d plans that were carried out had a ferry that the day refused for its pilots: %d ferries, %d of them of an aircraft that had flown a leg of the day", noPilots[0], noPilots[1], noPilots[2])
 				if first != nil {
 					t.Logf("      the first plan, at %s: %d flights, %d aircraft, %d passengers; the day at $%d with no move and $%d under the plan, bound $%d; cancelled %d to %d, no seat %d to %d, missed %d to %d; %d ms, stopped %v; choice %s",
 						first.At, first.Flights, first.Aircraft, first.Passengers, first.Before/100, first.Cost/100, first.Bound/100, first.BeforeCount.Cancelled, first.Count.Cancelled,

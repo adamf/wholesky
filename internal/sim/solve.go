@@ -445,7 +445,19 @@ func (s *Sim) solveOptions(code string, add map[string]recovery.Airport) (daypla
 		}
 	}
 	parties, book := s.partiesOf(code)
-	return dayplan.SolveOptions{Costs: s.recoveryCosts(code), Parties: parties, Add: add,
+	// The rides of the pilots of a ferry are those of the desk that mends
+	// a line (scheduleRides), from the crew bases of the carrier that flies
+	// the aircraft. The plan asks with its lock held: the answer is from
+	// the schedule alone.
+	pos := s.minuteOf(code)
+	flown := map[string]string{}
+	for _, f := range s.timetable(code) {
+		if _, ok := flown[f.Tail]; !ok {
+			flown[f.Tail] = f.FlownBy()
+		}
+	}
+	rides := func(tail, station string) []dayplan.Ride { return s.scheduleRides(code, flown[tail], station, pos) }
+	return dayplan.SolveOptions{Costs: s.recoveryCosts(code), Parties: parties, Add: add, Rides: rides,
 		Final: func(f world.Flight) bool { return s.heard(f) },
 		Block: func(from, to string) int {
 			if s.closedAt(from) || s.closedAt(to) {

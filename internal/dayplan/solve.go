@@ -32,6 +32,13 @@ const (
 	ReasonPlan = "cancelled by the recovery plan"
 )
 
+// sameWait does not compile when the solver's wait of a crew after a
+// flight that it rides (recovery.Problem.Sit, which Problem sets to
+// MinTurnMin) is other than the plan's wait of the pilots of a ferry after
+// their ride (PositionConnect). The solver and the plan of the day then
+// have a ferry leave at the same minute after the same ride.
+var sameWait = [1]struct{}{}[PositionConnect-MinTurnMin]
+
 // SolveOptions is what the plan needs from the world to give a carrier's
 // day to the solver.
 type SolveOptions struct {
@@ -47,6 +54,12 @@ type SolveOptions struct {
 	// Block is the minutes that a ferry takes between 2 airports, and 0
 	// when none can fly.
 	Block func(from, to string) int
+	// Rides are the flights from a crew base to a station that reserve
+	// pilots of an aircraft can still report for, the first to land first:
+	// the flights that the desk which mends a line has (RecoverOptions).
+	// The pilots of a ferry ride one to an aircraft that has no crew with
+	// it and is at no crew base. With nil, no pilots ride.
+	Rides func(tail, station string) []Ride
 	// Final says the world has heard the cancellation of a flight: no
 	// plan puts the flight back.
 	Final func(f world.Flight) bool
@@ -81,11 +94,27 @@ type SolveOptions struct {
 // the solver's day. A leg that the plan has cancelled for its crew has no
 // crew. The solver has no limit of a duty and no reserve: the plan of the
 // day works those when the plan is carried out.
+//
+// An aircraft says from which minute it can leave as a ferry from where it
+// stands, or that it cannot (ferryFrom): the plan's own rule for the
+// pilots of a ferry. Until 1 January 2027 the solver had pilots for a
+// ferry at each airport after 45 minutes, and the plan of the day then
+// refused a ferry from a station that no crew could come to. An aircraft
+// that is in the air says nothing: it is not at the airport of the field.
+//
+// Pilots who ride a flight to the aircraft ride a flight of the problem:
+// the rule takes a flight of the carrier that has not left. The aircraft
+// then names that flight (recovery.Aircraft.FerryRide), and the solver has
+// the ferry leave Sit minutes after the flight lands in its own plan, and
+// not fly when its plan does not fly that flight before the ferry. A plan
+// can give the ride to the aircraft that waits for the pilots, and a
+// minute alone does not say that. A ride that is no flight of the problem
+// gives the minute alone: 30 minutes after it lands as the day has it.
 func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOptions) recovery.Problem {
 	if p == nil {
 		return recovery.Problem{}
 	}
-	all, _ := p.lines(m)
+	all, hubs := p.lines(m)
 	checks := p.Checks(m, carrier)
 	shuts := p.Shuts()
 	p.mu.RLock()
@@ -124,6 +153,9 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 		in, flew bool
 	}
 	duties := map[string][]dutyLeg{}
+	// inProblem is the flights of the problem: the flights that the pilots
+	// of a ferry can ride in the solver's plan.
+	inProblem := map[string]bool{}
 	for _, lk := range lines {
 		legs := all[lk]
 		for i, f := range legs {
@@ -200,6 +232,7 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 			}
 			fl.Turn = max(turn, 1)
 			pr.Flights = append(pr.Flights, fl)
+			inProblem[key] = true
 		}
 	}
 	if opt.AsFlown {
@@ -214,6 +247,10 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 		crews = append(crews, id)
 	}
 	sort.Strings(crews)
+	// Sit is also the minutes after which the pilots of a ferry are at the
+	// aircraft when the flight that they ride has landed, in the solver.
+	// The plan of the day has PositionConnect for that: sameWait holds the
+	// 2 to the same minutes.
 	pr.FixedCrews, pr.Sit = true, MinTurnMin
 	for _, id := range crews {
 		legs := duties[id]
@@ -252,6 +289,19 @@ func (p *Plan) Problem(m *world.Manifest, carrier string, now int, opt SolveOpti
 		if f, ok := air[t.Tail]; ok {
 			// The leg that it is on brings it to where the fleet has it.
 			ac.At, ac.Free = f.From, 0
+		} else if opt.Block != nil {
+			// No ferry leaves before the notice. The pilots who ride a
+			// flight of the problem have their minute from the solver's
+			// plan, and the notice is the solver's own.
+			from, ride, ok := p.ferryFrom(carrier, t, hubs, now, opt.Rides)
+			switch {
+			case !ok:
+				ac.FerryFrom = -1
+			case ride != nil && inProblem[Key(*ride)]:
+				ac.FerryRide = Key(*ride)
+			default:
+				ac.FerryFrom = max(from, pr.Now+FerryNotice)
+			}
 		}
 		own := all[lineKey(carrier, t.Tail)]
 		if len(own) > 0 {
@@ -407,14 +457,26 @@ func (p *Plan) CarryOut(m *world.Manifest, carrier string, pl *recovery.Plan, no
 			done.Steps = append(done.Steps, fmt.Sprintf("no ferry %s %s-%s: an airport takes none", mv.Aircraft, mv.From, mv.To))
 			continue
 		}
-		fe, _ := p.addFerry(m, Ferry{Carrier: carrier, Aircraft: mv.Aircraft, From: mv.From, To: mv.To, Dep: max(now, 0) + FerryNotice, Block: block, Before: mv.Flight}, now)
+		// The desk asks as the desk that mends a line does: with pilots who
+		// ride a flight to the aircraft, when no crew is with it and none
+		// is on call where it is (askFerry). Until 1 January 2027 it asked
+		// with no ride.
+		var rides func() []Ride
+		if opt.Rides != nil {
+			rides = func() []Ride { return opt.Rides(mv.Aircraft, mv.From) }
+		}
+		fe, base := p.askFerry(m, Ferry{Carrier: carrier, Aircraft: mv.Aircraft, From: mv.From, To: mv.To, Dep: max(now, 0) + FerryNotice, Block: block, Before: mv.Flight}, now, rides)
 		if fe.Failed != "" {
 			done.Refused++
 			done.Steps = append(done.Steps, fmt.Sprintf("no ferry %s %s-%s: %s", mv.Aircraft, mv.From, mv.To, fe.Failed))
 			continue
 		}
 		done.Ferried++
-		done.Steps = append(done.Steps, fmt.Sprintf("ferry %s %s-%s", mv.Aircraft, fe.From, fe.To))
+		how := ""
+		if base != "" {
+			how = " with a crew from " + base
+		}
+		done.Steps = append(done.Steps, fmt.Sprintf("ferry %s %s-%s%s", mv.Aircraft, fe.From, fe.To, how))
 	}
 	p.Summary.Duties = p.dutiesCut + p.Summary.Reserves
 	var changed []world.Flight
